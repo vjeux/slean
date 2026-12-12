@@ -392,16 +392,30 @@ fn decl_line(src: &str, decl: &str) -> Option<usize> {
         .map(|i| i + 1)
 }
 
-/// The crate's active ports.txt entries: Lean name → Rust path.
+/// The crate's active ports.txt entries: Lean name → Rust path. A hygienic name (a macro's
+/// declaration, `X._@.M._hygCtx._hyg.N`) is also found by its name with the macro scope erased
+/// (`X`), the name its registrations use, when no other entry has that name.
 fn ports(root: &Path, krate: &str) -> Result<HashMap<String, String>, String> {
     let p = root.join("crates").join(krate).join("ports.txt");
     let text = std::fs::read_to_string(&p).map_err(|e| format!("{}: {e}", p.display()))?;
-    Ok(text
+    let mut out: HashMap<String, String> = text
         .lines()
         .filter(|l| !l.trim_start().starts_with('#'))
         .filter_map(|l| l.split_once(" = "))
         .map(|(a, b)| (a.trim().to_string(), b.trim().to_string()))
-        .collect())
+        .collect();
+    let mut erased: HashMap<String, Vec<String>> = HashMap::new();
+    for (k, v) in &out {
+        if let Some((base, _)) = k.split_once("._@.") {
+            erased.entry(base.to_string()).or_default().push(v.clone());
+        }
+    }
+    for (base, paths) in erased {
+        if let [one] = paths.as_slice() {
+            out.entry(base).or_insert_with(|| one.clone());
+        }
+    }
+    Ok(out)
 }
 
 /// The file defining a Rust path's function and the function's name: the longest module prefix
@@ -684,9 +698,9 @@ pub(crate) struct Fr19 {
     decl: String,
     /// `KeyedDeclsAttribute.addBuiltin attr key decl v`: the attribute and the key.
     keyed: Option<Result<(&'static str, String), String>>,
-    /// The keys of its later Declare steps (a declaration Lean registers under several keys): one
-    /// more attribute each, of ordinal 1, 2, …
-    more_keyed: Vec<Result<(&'static str, String), String>>,
+    /// Its other Declare steps' registrations (a later key of a declaration Lean registers under
+    /// several, a registrar's call), each with its ordinal: one more attribute each.
+    extra: Vec<(u32, Result<Extra, String>)>,
     /// `addBuiltinParser cat decl leading p prio`: the category, whether leading, the priority.
     parser: Option<Result<(String, bool, u64), String>>,
     /// `addBuiltinDocString decl doc`.
@@ -696,6 +710,30 @@ pub(crate) struct Fr19 {
     /// Registrations this mode does not read: kind and callee.
     other: Vec<String>,
 }
+
+/// A Declare step's registration besides a declaration's first keyed or parser one: a later key
+/// (attribute and key), or a registrar's call (its Lean name, its name arguments, and the arity of
+/// the declaration's value, `None` when the call takes none).
+#[derive(Debug)]
+pub(crate) enum Extra {
+    Keyed(&'static str, String),
+    Call(&'static str, Vec<String>, Option<u32>),
+}
+
+/// The registrars `builtin_registrar` covers: Lean function, number of name arguments, and
+/// whether a value follows them.
+const REGISTRARS: &[(&str, usize, bool)] = &[
+    ("Lean.Elab.addBuiltinIncrementalElab", 1, false),
+    ("Lean.Linter.MissingDocs.addBuiltinHandler", 1, true),
+    ("Lean.Server.addBuiltinCodeActionProvider", 1, true),
+    ("Lean.Doc.addBuiltinCodeSuggester", 1, true),
+    ("Lean.Doc.addBuiltinCodeBlockSuggester", 1, true),
+    ("Lean.Doc.addBuiltinRoleExpander", 2, true),
+    ("Lean.Doc.addBuiltinCodeBlockExpander", 2, true),
+    ("Lean.Doc.addBuiltinDirectiveExpander", 2, true),
+    ("Lean.Doc.addBuiltinCommandExpander", 2, true),
+    ("Lean.Widget.addBuiltinModule", 1, true),
+];
 
 /// The keyed attributes' tables (lean-obj's `BuiltinTable`) and the attributes adding to them.
 const KEYED: &[(&str, &str)] = &[
@@ -747,6 +785,10 @@ const KEYED: &[(&str, &str)] = &[
     (
         "Lean.Elab.Command.inductiveElabAttr",
         "builtin_inductive_elab",
+    ),
+    (
+        "Lean.Elab.Tactic.Try.tryTacticElabAttribute",
+        "builtin_try_tactic",
     ),
 ];
 
@@ -875,59 +917,74 @@ pub(crate) fn fr19_attribute(
         Some(Err(e)) => return Err(format!("doc string: {e}")),
         None => None,
     };
-    if let Some(Err(e)) = &d.parser {
-        return Err(format!("parser registration: {e}"));
-    }
-    let mut fields: Vec<String> = Vec::new();
-    let attr = match (&d.keyed, &d.parser) {
+    // One attribute per Declare step (its macro, leading fields and ordinal), in ordinal order:
+    // the first keyed or parser registration is ordinal 0, the others carry theirs.
+    let mut heads: Vec<(&str, Vec<String>, u32)> = Vec::new();
+    match (&d.keyed, &d.parser) {
         (Some(_), Some(_)) => return Err("a keyed and a parser registration".into()),
+        (Some(Err(e)), _) => return Err(format!("keyed registration: {e}")),
+        (_, Some(Err(e))) => return Err(format!("parser registration: {e}")),
+        (Some(Ok((a, k))), None) => heads.push((a, vec![format!("{k:?}")], 0)),
         (None, Some(Ok((cat, leading, prio)))) => {
-            fields.push(format!("{cat:?}"));
+            let mut f = vec![format!("{cat:?}")];
             if !leading {
-                fields.push("trailing".into());
+                f.push("trailing".into());
             }
             if *prio != 1000 {
-                fields.push(format!("prio = \"{prio}\""));
+                f.push(format!("prio = \"{prio}\""));
             }
-            "builtin_parser"
+            heads.push(("builtin_parser", f, 0));
         }
-        (Some(Ok((a, k))), None) => {
-            fields.push(format!("{k:?}"));
-            *a
+        (None, None) => {}
+    }
+    for (ord, e) in &d.extra {
+        match e {
+            Ok(Extra::Keyed(a, k)) => heads.push((a, vec![format!("{k:?}")], *ord)),
+            Ok(Extra::Call(r, names, arity)) => {
+                let mut f = vec![format!("{r:?}"), format!("names = {:?}", names.join(" "))];
+                if let Some(n) = arity {
+                    f.push(format!("arity = \"{n}\""));
+                }
+                heads.push(("builtin_registrar", f, *ord));
+            }
+            Err(e) => return Err(format!("registration: {e}")),
         }
-        (Some(Err(e)), _) => return Err(format!("keyed registration: {e}")),
-        (None, _) if doc.is_some() => "builtin_doc",
-        (None, _) => return Err("neither a keyed registration nor a doc string".into()),
-    };
+    }
+    heads.sort_by_key(|h| h.2);
+    if heads.is_empty() {
+        if doc.is_none() {
+            return Err("neither a registration nor a doc string".into());
+        }
+        heads.push(("builtin_doc", Vec::new(), 0));
+    }
     let line = range.map_or(fallback_line as u64, |r| (r.0).0.0);
-    fields.push(format!("decl = {:?}", d.decl));
-    fields.push(format!("lean_src = \"{src_rel}:{line}\""));
-    if doc.is_some() {
-        fields.push("doc".into());
-    }
-    if let Some(r) = range {
-        fields.push(format!("range = \"{}\"", fr19_range_text(&r.0)));
-        fields.push(format!("selection = \"{}\"", fr19_range_text(&r.1)));
-    }
     let mut s = String::new();
     if let Some(doc) = doc {
         s.push_str(&fr19_doc_lines(doc, indent));
     }
-    s.push_str(&format!("{indent}#[lean_obj::{attr}(\n"));
-    for (i, f) in fields.iter().enumerate() {
-        let comma = if i + 1 < fields.len() { "," } else { "" };
-        s.push_str(&format!("{indent}    {f}{comma}\n"));
-    }
-    s.push_str(&format!("{indent})]\n"));
-    // The later keys of a declaration Lean registers under several: one attribute each, of its
-    // Declare step's ordinal, with no doc string or ranges (the first attribute's).
-    for (i, k) in d.more_keyed.iter().enumerate() {
-        let (a, k) = k.as_ref().map_err(|e| format!("keyed registration: {e}"))?;
-        s.push_str(&format!(
-            "{indent}#[lean_obj::{a}(\n{indent}    {k:?},\n{indent}    decl = {:?},\n{indent}    lean_src = \"{src_rel}:{line}\",\n{indent}    ordinal = \"{}\"\n{indent})]\n",
-            d.decl,
-            i + 1
-        ));
+    for (i, (attr, leading, ord)) in heads.iter().enumerate() {
+        let mut fields = leading.clone();
+        fields.push(format!("decl = {:?}", d.decl));
+        fields.push(format!("lean_src = \"{src_rel}:{line}\""));
+        if *ord > 0 {
+            fields.push(format!("ordinal = \"{ord}\""));
+        }
+        // The doc string and ranges are the declaration's, registered once (by the first).
+        if i == 0 {
+            if doc.is_some() {
+                fields.push("doc".into());
+            }
+            if let Some(r) = range {
+                fields.push(format!("range = \"{}\"", fr19_range_text(&r.0)));
+                fields.push(format!("selection = \"{}\"", fr19_range_text(&r.1)));
+            }
+        }
+        s.push_str(&format!("{indent}#[lean_obj::{attr}(\n"));
+        for (j, f) in fields.iter().enumerate() {
+            let comma = if j + 1 < fields.len() { "," } else { "" };
+            s.push_str(&format!("{indent}    {f}{comma}\n"));
+        }
+        s.push_str(&format!("{indent})]\n"));
     }
     Ok(s)
 }
@@ -1091,6 +1148,8 @@ fn run_fr19(
                 decl: decl.clone(),
                 ..Fr19::default()
             };
+            // The ordinal of each Declare step among the declaration's.
+            let mut ord = 0u32;
             for (sym, kind, _) in steps {
                 let Some(Decl::Fdecl { body, .. }) = by_sym.get(sym) else {
                     d.other.push(format!("{kind}: {sym} is not in the IR"));
@@ -1136,10 +1195,10 @@ fn run_fr19(
                                 args.iter().filter_map(|a| a.0.clone()).collect::<Vec<_>>()
                             )),
                         };
-                        if d.keyed.is_none() {
+                        if d.keyed.is_none() && ord == 0 {
                             d.keyed = Some(k);
                         } else {
-                            d.more_keyed.push(k);
+                            d.extra.push((ord, k.map(|(a, k)| Extra::Keyed(a, k))));
                         }
                     }
                     "Lean.Parser.addBuiltinLeadingParser"
@@ -1152,17 +1211,36 @@ fn run_fr19(
                             other => Err(format!("{other:?}")),
                         });
                     }
+                    r if REGISTRARS.iter().any(|(n, _, _)| *n == r) => {
+                        let &(reg, names, value) =
+                            REGISTRARS.iter().find(|(n, _, _)| *n == r).expect("found");
+                        let names: Result<Vec<String>, String> = (0..names)
+                            .map(|i| match val(i) {
+                                Ok(V::Name(c)) => dotted(&c),
+                                Ok(o) => Err(format!("a name argument {o:?}")),
+                                Err(e) => Err(e),
+                            })
+                            .collect();
+                        // The value's arity: the declaration's own parameters (0: a constant).
+                        let arity = value.then(|| match decls.get(&Name::parse_escaped(decl)) {
+                            Some(Decl::Fdecl { params, .. })
+                            | Some(Decl::Extern { params, .. }) => params.len() as u32,
+                            None => 0,
+                        });
+                        d.extra
+                            .push((ord, names.map(|ns| Extra::Call(reg, ns, arity))));
+                    }
                     other => d.other.push(format!("{kind}: {other}")),
                 }
+                if kind == "Declare" {
+                    ord += 1;
+                }
             }
-            // A declaration Lean registers under several keys gets one attribute per key, the
-            // later ones with their ordinal; every Declare step must have been read as a key.
+            // One attribute per Declare step: every one must have been read.
             let declares = steps.iter().filter(|s| s.1 == "Declare").count();
-            if declares > 1 && declares != 1 + d.more_keyed.len() {
-                problems.push(format!(
-                    "{decl}: {declares} Declare steps, {} read as keys",
-                    usize::from(d.keyed.is_some()) + d.more_keyed.len()
-                ));
+            let read = usize::from(d.keyed.is_some() || d.parser.is_some()) + d.extra.len();
+            if declares != read && !(declares == 0 && read == 0) {
+                problems.push(format!("{decl}: {declares} Declare steps, {read} read"));
                 continue;
             }
             let Some(path) = ports.get(decl) else {

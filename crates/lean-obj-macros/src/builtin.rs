@@ -47,6 +47,8 @@ fn keyed(attr: &str) -> Option<(Tokens, u32)> {
             quote!(::lean_obj::builtin::BuiltinTable::ControlInfoElem),
             8,
         ),
+        // `TryTactic := TSyntax `tactic → TryTacticM (TSyntax `tactic)`.
+        "builtin_try_tactic" => (quote!(::lean_obj::builtin::BuiltinTable::TryTactic), 11),
         // Descriptors, not closures: the declaration's constant (arity 0).
         "builtin_inductive_elab" => (quote!(::lean_obj::builtin::BuiltinTable::InductiveElab), 0),
         _ => return None,
@@ -84,6 +86,10 @@ struct Args {
     /// Which of the declaration's Declare steps the attribute's key is, from 0 (default 0): a
     /// declaration Lean registers under several keys carries one attribute per key.
     ordinal: Option<LitStr>,
+    /// A registrar's name arguments, space-separated, and its value's closure arity (`0`: the
+    /// declaration's constant; absent: no value) (`builtin_registrar`).
+    names: Option<LitStr>,
+    arity: Option<LitStr>,
 }
 
 impl Parse for Args {
@@ -98,6 +104,7 @@ impl Parse for Args {
         let mut trailing = false;
         let (mut keys, mut sets, mut phase, mut prio) = (None, None, None, None);
         let mut ordinal = None;
+        let (mut names, mut arity) = (None, None);
         let mut first = key.is_none();
         while !input.is_empty() {
             if !first {
@@ -132,6 +139,8 @@ impl Parse for Args {
                 "phase" => phase = Some(v),
                 "prio" => prio = Some(v),
                 "ordinal" => ordinal = Some(v),
+                "names" => names = Some(v),
+                "arity" => arity = Some(v),
                 n => {
                     return Err(syn::Error::new(
                         name.span(),
@@ -162,6 +171,8 @@ impl Parse for Args {
             trailing,
             prio,
             ordinal,
+            names,
+            arity,
         })
     }
 }
@@ -528,7 +539,12 @@ pub(crate) fn expand(attr: &str, args: Tokens, item: Tokens) -> syn::Result<Toke
     // The registrations of spec 016 FR44 (hygienic `declare_N` init entries).
     let declared = matches!(
         attr,
-        "builtin_simproc" | "builtin_dsimproc" | "builtin_cbv_simproc" | "builtin_grind_propagator"
+        "builtin_simproc"
+            | "builtin_dsimproc"
+            | "builtin_cbv_simproc"
+            | "builtin_grind_propagator"
+            | "builtin_parser"
+            | "builtin_registrar"
     );
     if keyed.is_none() && !declared && attr != "builtin_doc" {
         return Err(syn::Error::new(
@@ -619,6 +635,48 @@ pub(crate) fn expand(attr: &str, args: Tokens, item: Tokens) -> syn::Result<Toke
     )?;
     only(!args.trailing || attr == "builtin_parser", "trailing")?;
     only(args.prio.is_none() || attr == "builtin_parser", "prio")?;
+    only(
+        (args.names.is_none() && args.arity.is_none()) || attr == "builtin_registrar",
+        "names/arity",
+    )?;
+    if attr == "builtin_registrar" {
+        let registrar = args.key.as_ref().ok_or_else(|| {
+            syn::Error::new(
+                proc_macro2::Span::call_site(),
+                "`#[builtin_registrar]` needs the registrar first (its Lean name, a string)",
+            )
+        })?;
+        let names: Vec<String> = args
+            .names
+            .as_ref()
+            .map(|n| n.value().split_whitespace().map(str::to_string).collect())
+            .unwrap_or_default();
+        // No `arity`: the call takes no value; `0`: the declaration's constant (its global);
+        // else the closure of its boxed entry.
+        let (boxed, arity) = match &args.arity {
+            None => (String::new(), 0u32),
+            Some(a) => {
+                let n: u32 = a
+                    .value()
+                    .parse()
+                    .map_err(|_| syn::Error::new(a.span(), "`arity` is a number"))?;
+                if n == 0 {
+                    (symbol(&decl), 0)
+                } else {
+                    (boxed_symbol(&decl), n)
+                }
+            }
+        };
+        out.extend(entry(
+            "DECLARE",
+            quote!(::lean_obj::builtin::BuiltinData::Call {
+                registrar: #registrar,
+                names: &[#(#names),*],
+                boxed: #boxed,
+                arity: #arity,
+            }),
+        ));
+    }
     if attr == "builtin_parser" {
         let category = args.key.as_ref().ok_or_else(|| {
             syn::Error::new(
@@ -676,7 +734,11 @@ pub(crate) fn expand(attr: &str, args: Tokens, item: Tokens) -> syn::Result<Toke
                 format!("`#[{attr}]` needs its key first (the full name, a string)"),
             ));
         }
-        (None, Some(_)) if attr == "builtin_grind_propagator" || attr == "builtin_parser" => {}
+        (None, Some(_))
+            if matches!(
+                attr,
+                "builtin_grind_propagator" | "builtin_parser" | "builtin_registrar"
+            ) => {}
         (None, Some(key)) => {
             return Err(syn::Error::new(
                 key.span(),
