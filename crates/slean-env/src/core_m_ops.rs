@@ -628,8 +628,8 @@ lean_obj::import! {
     fn io_get_task_state_c(t: &Obj) -> u8 = "lean_io_get_task_state";
 }
 
-/// `traceBlock tag t`: a finished task's value; waiting on an unfinished one (under its trace node
-/// and profile) is done by the original.
+/// `traceBlock tag t`: a finished task's value; an unfinished one waited for under an
+/// `Elab.block` trace node tagged `tag` (its message `tag`), the wait profiled as `blocked`.
 pub fn trace_block(
     m: &mut CoreM<'_>,
     tag: lean_obj::LString,
@@ -638,7 +638,46 @@ pub fn trace_block(
     if io_get_task_state_c(&lean_obj::Value::into_obj(t.clone())) == 2 {
         return Ok(t.get().clone());
     }
-    crate::exports::lean_corem::originals::trace_block(m, tag, t)
+    let tag_str = tag.as_str().to_owned();
+    slean_core::rt::trace::with_trace_node(
+        m,
+        TRACE_BLOCK_ELAB_BLOCK.get(),
+        slean_core::rt::trace::default_trace_result::<Obj>,
+        |_, _| {
+            Ok(lean_calls::lean::message::string_to_message_data(
+                tag.clone(),
+            ))
+        },
+        |m| {
+            let opts = checked_options(m.ctx());
+            if !slean_data::data::options::get_bool(&opts, TRACE_BLOCK_PROFILER.get(), false) {
+                return Ok(t.get().clone());
+            }
+            // `profileitM Exception "blocked" opts (IO.wait t)`
+            let wait = lean_obj::closure::Closure::from_fn_with(
+                vec![lean_obj::Value::into_obj(t.clone())],
+                1,
+                |caps, _| {
+                    lean_obj::closure::est_out(Ok(lean_types::Task::<Obj>::cast_ref(&caps[0])
+                        .get()
+                        .clone()))
+                },
+            );
+            lean_calls::lean::util::profile::profileit_io_unsafe::<Exception, Obj>(
+                &lean_obj::LString::new("blocked"),
+                &opts,
+                lean_obj::Value::into_obj(wait),
+                Name::anonymous(),
+            )
+        },
+        true,
+        &tag_str,
+    )
+}
+
+slean_core::static_name! {
+    TRACE_BLOCK_ELAB_BLOCK = "Elab.block";
+    TRACE_BLOCK_PROFILER = "profiler";
 }
 
 // ----- `Core.wrapAsync` (its returned closure a pap of its exported lambda) -----
@@ -825,11 +864,101 @@ pub fn wans_lam_0(_m: &mut CoreM<'_>, desc: Obj, _r: &Obj) -> Result<Obj, Except
     )
 }
 
-/// `wrapAsyncAsSnapshot`'s isolated action (`_lam_2`, given `act` and the trace message): the
-/// action with its own message log, trace state and snapshot tasks, its output captured, through
-/// the original.
+/// `wrapAsyncAsSnapshot`'s isolated action (`_lam_2`, given `act` and the trace message, on `a`):
+/// `IO.FS.withIsolatedStreams (isolateStderr := stderrAsMessages.get opts)` of `_lam_1`, the
+/// output and the final state.
 pub fn wans_lam_2(m: &mut CoreM<'_>, act: Obj, msg: Obj, a: Obj) -> Result<Obj, Exception> {
-    crate::exports::lean_corem::originals::wans_lam_2(m, act, msg, a)
+    use lean_types::prelude::*;
+    let opts = checked_options(m.ctx());
+    let o = lean_calls::lean::core_m::STDERR_AS_MESSAGES.get();
+    let isolate = slean_core::rt::options::get_bool(&opts, o.name(), o.def_value().get());
+    let (out, st) = crate::isolated_streams::with_isolated_streams_with(m, isolate, |m| {
+        wans_lam_1(m, &act, a, &msg)
+    })?;
+    Ok(lean_types::Prod::new(out.into_obj(), st).into_obj())
+}
+
+slean_core::static_name! {
+    WANS_ELAB_ASYNC = "Elab.async";
+}
+
+/// `wrapAsyncAsSnapshot`'s action (`_lam_1`): the message log marked reported, the trace state
+/// reset to this thread's, no snapshot tasks and an empty info state, then `act a` under an
+/// `Elab.async` trace node, its exception logged as an error (an interrupt only dropped), then
+/// `addTraceAsMessages` (`finally`, whose error wins); the final state.
+fn wans_lam_1(m: &mut CoreM<'_>, act: &Obj, a: Obj, msg: &Obj) -> Result<Obj, Exception> {
+    use lean_types::lean::elab::info_tree::types::{InfoState, InfoStateApi as _};
+    use lean_types::lean::util::trace::TraceState;
+    use lean_types::prelude::*;
+    let tid = slean_rt::io::lean_io_get_tid();
+    m.state().update(|s| {
+        let msgs = lean_calls::lean::message::mark_all_reported(s.messages().clone());
+        s.with_messages(msgs)
+            .with_trace_state(TraceState::mk(
+                tid,
+                lean_calls::lean::data::persistent_array::empty(),
+            ))
+            .with_snapshot_tasks(LArray::new())
+            .with_info_state(InfoState::mk(
+                true,
+                lean_types::lean::data::persistent_hash_map::PersistentHashMap::empty(),
+                lean_types::lean::data::persistent_hash_map::PersistentHashMap::empty(),
+                lean_calls::lean::data::persistent_array::empty(),
+            ))
+    });
+    let r = slean_core::rt::trace::with_trace_node(
+        m,
+        WANS_ELAB_ASYNC.get(),
+        slean_core::rt::trace::default_trace_result::<Obj>,
+        |m, res| {
+            use lean_types::init::prelude::{Except, ExceptApi as _};
+            let ex: Except<Exception, Obj> = match res {
+                Ok(v) => Except::ok(v.clone()),
+                Err(e) => Except::error(e.clone()),
+            };
+            lean_obj::closure::Closure::cast_ref(msg)
+                .call(m, vec![ex.into_obj()])
+                .map(lean_obj::Value::from_obj)
+                .map_err(Exception::from_obj)
+        },
+        |m| {
+            lean_obj::closure::Closure::cast_ref(act)
+                .call(m, vec![a])
+                .map_err(Exception::from_obj)
+        },
+        true,
+        "",
+    );
+    // `catch e => unless e.isInterrupt do logError e.toMessageData`
+    let r = match r {
+        Ok(_) => Ok(()),
+        Err(e) if lean_calls::lean::exception::is_interrupt(&e) => Ok(()),
+        Err(e) => {
+            let md = lean_calls::lean::exception::to_message_data(e);
+            slean_core::rt::log::log_error(m, md)
+        }
+    };
+    // `finally addTraceAsMessages`, at CoreM's instances
+    let act = lean_calls::lean::util::trace::add_trace_as_messages::<Obj>(
+        lean_calls::lean::core_m::INST_MONAD_OPTIONS_CORE_M
+            .get()
+            .clone(),
+        lean_calls::lean::core_m::INST_MONAD_CORE_M.get().clone(),
+        lean_calls::lean::core_m::INST_MONAD_REF_CORE_M
+            .get()
+            .clone(),
+        lean_calls::lean::core_m::INST_MONAD_LOG_CORE_M
+            .get()
+            .clone(),
+        lean_calls::lean::core_m::INST_MONAD_TRACE_CORE_M
+            .get()
+            .clone(),
+    );
+    lean_obj::closure::Closure::from_obj(act)
+        .call(m, vec![])
+        .map_err(Exception::from_obj)?;
+    r?;
+    Ok(m.get_state().into_obj())
 }
 
 /// `toSnapshotTree (default : SnapshotLeaf)`: the tree of a forked action that reports nothing.

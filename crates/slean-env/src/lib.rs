@@ -30,6 +30,7 @@ pub mod free_regions;
 pub mod globals;
 pub mod hygiene;
 pub mod internal_exception_id;
+pub mod isolated_streams;
 pub mod keyed_decls_attribute;
 pub mod label_attribute;
 pub mod label_attribute_startup;
