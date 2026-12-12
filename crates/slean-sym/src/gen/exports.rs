@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: c869ad3518a6bd07
+//! ports.txt fingerprint: a56a44eb2307d390
 
 lean_obj::export! {
     module lean_cadical = "Lean.Cadical";
@@ -5804,6 +5804,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [constant l_Lean_Meta_Tactic_BVDecide_External_SatOptions_ofMode___closed__3___boxed__const__1 "Lean.Meta.Tactic.BVDecide.External.SatOptions.ofMode._closed_3._boxed_const_1", constant l_Lean_Meta_Tactic_BVDecide_External_SatOptions_addIncremental___closed__2___boxed__const__1 "Lean.Meta.Tactic.BVDecide.External.SatOptions.addIncremental._closed_2._boxed_const_1"] meta [];
     port "Lean.Meta.Tactic.BVDecide.External.throwSatTimeout" = crate::bv_decide::external::entry_throw_sat_timeout {
         fn l_Lean_Meta_Tactic_BVDecide_External_throwSatTimeout(x0: _ O, x1: slot, x2: slot cell, x3: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
         boxed l_Lean_Meta_Tactic_BVDecide_External_throwSatTimeout___boxed;
@@ -5870,6 +5871,8 @@ lean_obj::export! {
         fn l_Lean_Meta_Tactic_BVDecide_External_runInterruptible___lam__1(x0: &lean_obj::Obj, x1: void) -> lean_obj::Obj;
         boxed l_Lean_Meta_Tactic_BVDecide_External_runInterruptible___lam__1___boxed;
     }
+    global l_Lean_Meta_Tactic_BVDecide_External_SatOptions_ofMode___closed__3___boxed__const__1 = crate::bv_external_consts::sat_options_of_mode_boxed_const_1;
+    global l_Lean_Meta_Tactic_BVDecide_External_SatOptions_addIncremental___closed__2___boxed__const__1 = crate::bv_external_consts::sat_options_add_incremental_boxed_const_1;
 }
 
 lean_obj::export! {
