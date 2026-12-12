@@ -438,15 +438,7 @@ fn theorem_telescope(
 ) -> R<(Expr, Vec<Expr>, Vec<BinderInfo>, Expr)> {
     let val = crate::simp_theorems::get_value(m.meta_m(), thm)?;
     let ty = m.meta_m().infer_type(val.clone())?;
-    let t = lc::meta::basic::forall_meta_telescope_reducing(
-        m.meta_m(),
-        ty,
-        lean_types::Option::from_option(None),
-        0,
-    )?;
-    let xs: Vec<Expr> = t.fst().iter().cloned().collect();
-    let bis: Vec<BinderInfo> = t.snd().fst().iter().map(|b| b.get()).collect();
-    let ty = t.snd().snd().clone();
+    let (xs, bis, ty) = crate::main::forall_meta_telescope_reducing(m.meta_m(), ty)?;
     let ty = m.meta_m().instantiate_mvars(ty);
     let ty = m.meta_m().whnf(ty)?;
     Ok((val, xs, bis, ty))

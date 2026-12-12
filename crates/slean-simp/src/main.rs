@@ -1062,15 +1062,7 @@ pub fn try_simp_congr_theorem_q(
             let thm_type = m.meta_m().infer_type(thm.clone())?;
             let thm_has_binder_name_hint =
                 slean_meta::binder_name_hint::has_binder_name_hint(&thm_type);
-            let t = lc::meta::basic::forall_meta_telescope_reducing(
-                m.meta_m(),
-                thm_type,
-                lean_types::Option::from_option(None),
-                0,
-            )?;
-            let xs: Vec<Expr> = t.fst().iter().cloned().collect();
-            let bis: Vec<BinderInfo> = t.snd().fst().iter().map(|b| b.get()).collect();
-            let ty = t.snd().snd().clone();
+            let (xs, bis, ty) = crate::main::forall_meta_telescope_reducing(m.meta_m(), thm_type)?;
             let hyps: Vec<usize> = c
                 .hypotheses_pos()
                 .iter()
@@ -1303,13 +1295,51 @@ pub fn simp_step(m: &mut SimpM<'_>, e: &Expr) -> R<SimpResult> {
     }
 }
 
-/// `pre e` / `post e` (`(← getMethods).pre e`).
+/// `forallMetaTelescopeReducing e`: slean-meta's telescope directly, as Rust vectors (no round
+/// trip through the exported entry and its arrays), unless `SLEAN_RUST` switches the module off.
+pub(crate) fn forall_meta_telescope_reducing(
+    m: &mut MetaM<'_>,
+    e: Expr,
+) -> R<(Vec<Expr>, Vec<BinderInfo>, Expr)> {
+    if slean_leanobj::port::enabled("Lean.Meta.Basic") {
+        slean_meta::meta_telescope::forall_meta_telescope_reducing_aux(
+            m,
+            e,
+            true,
+            None,
+            lean_types::lean::metavar_context::MetavarKind::Natural,
+        )
+    } else {
+        let t = lc::meta::basic::forall_meta_telescope_reducing(
+            m,
+            e,
+            lean_types::Option::from_option(None),
+            0,
+        )?;
+        Ok((
+            t.fst().iter().cloned().collect(),
+            t.snd().fst().iter().map(|b| b.get()).collect(),
+            t.snd().snd().clone(),
+        ))
+    }
+}
+
+/// `pre e` / `post e` (`(← getMethods).pre e`): the ports directly (no round trip through the
+/// exported entries), unless `SLEAN_RUST` switches their module off.
 fn pre(m: &mut SimpM<'_>, e: Expr) -> R<Step> {
-    lc::meta::tactic::simp::types::pre(m, e)
+    if slean_leanobj::port::enabled("Lean.Meta.Tactic.Simp.Types") {
+        crate::types::pre(m, e)
+    } else {
+        lc::meta::tactic::simp::types::pre(m, e)
+    }
 }
 
 fn post(m: &mut SimpM<'_>, e: Expr) -> R<Step> {
-    lc::meta::tactic::simp::types::post(m, e)
+    if slean_leanobj::port::enabled("Lean.Meta.Tactic.Simp.Types") {
+        crate::types::post(m, e)
+    } else {
+        lc::meta::tactic::simp::types::post(m, e)
+    }
 }
 
 /// `simpLoop e`.
