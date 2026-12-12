@@ -17,7 +17,9 @@ use lean_obj::{LArray, LeanLazy, Nat, Obj, Value};
 use lean_types::init::prelude::{Name, Syntax, TSyntax};
 use lean_types::lean::elab::binders::{LetConfig, LetConfigApi, LetIdDeclViewApi};
 use lean_types::lean::elab::builtin_do::r#let::{LetOrReassign, LetOrReassignView};
-use lean_types::lean::elab::r#do::basic::{ContextApi, DoElemCont, DoElemContApi, MutVarApi};
+use lean_types::lean::elab::r#do::basic::{
+    ContextApi, DoElemCont, DoElemContApi, DoElemContKind, MutVarApi,
+};
 use lean_types::lean::expr::Expr;
 use lean_types::prelude::*;
 use lean_types::{Option as LOption, OptionApi, Prod};
@@ -776,7 +778,6 @@ pub fn elab_do_let_arrow(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> 
     };
     let n = mk_fresh_user_name(m, name_of(&["__x"]))?;
     let x = lean_calls::init::meta::defs::mk_ident_from(&pattern, n, false);
-    let kind = dec.kind();
     let x2 = raw(&x);
     let k = dm::do_fn(0, move |m, _| {
         let q = Q::of_core(dm::core_ctx(m));
@@ -828,7 +829,18 @@ pub fn elab_do_let_arrow(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> 
         };
         Ok(crate::do_::basic::elab_do_elem(m, t(elem), dec.clone(), true)?.into_obj())
     });
-    elab_do_id_decl(m, x, pat_type_q, rhs, k.into_obj(), kind)
+    // Unlike the two forms above, this `elabDoIdDecl` call passes no `kind` (Let.lean:278), so
+    // its continuation is `elabDoIdDecl`'s default `.nonDuplicable`: an `if` or `match` on the
+    // right-hand side shares it through a `__do_jp` join point instead of copying it into each
+    // branch.
+    elab_do_id_decl(
+        m,
+        x,
+        pat_type_q,
+        rhs,
+        k.into_obj(),
+        DoElemContKind::NonDuplicable,
+    )
 }
 
 // ---- Quotation-built declarations (`crate::quote`). ----
