@@ -73,7 +73,13 @@ const ASAN_CFLAGS: &[&str] = &[
 ];
 /// The target an `--asan` or PGO build names explicitly (so that its RUSTFLAGS stay off build
 /// scripts and procedural macros).
-const HOST_TARGET: &str = "x86_64-unknown-linux-gnu";
+const HOST_TARGET: &str = if cfg!(all(target_os = "macos", target_arch = "aarch64")) {
+    "aarch64-apple-darwin"
+} else if cfg!(all(target_os = "linux", target_arch = "aarch64")) {
+    "aarch64-unknown-linux-gnu"
+} else {
+    "x86_64-unknown-linux-gnu"
+};
 
 pub const USAGE: &str =
     "  stdlib [--lean-build DIR] [--include DIR] [--out DIR] [--cc CC] [--ar AR] [--jobs N]
@@ -110,7 +116,8 @@ pub const USAGE: &str =
       --toolchain-base, default elan's v4.36.0 release if installed, else the Lean build)
       for `elan toolchain link slean target/slean-toolchain`.
       Thin-LTO builds (--lto, PGO) compile the binaries with -C relocation-model=static, for
-      the host target (target/x86_64-unknown-linux-gnu/release): direct calls, no GOT.
+      the host target (target/x86_64-unknown-linux-gnu/release): direct calls, no GOT (x86-64
+      Linux only: Mach-O executables on Apple Silicon are position-independent).
       Profile-guided optimization (thin LTO): --pgo-generate builds target/slean-pgo-gen-toolchain
       instrumented (its lean only; raw profiles where LLVM_PROFILE_FILE says); --pgo-use FILE
       builds target/slean-pgo-toolchain with a merged profile; --pgo does both, training on every
@@ -875,9 +882,13 @@ fn pgo_mode(args: &Args) -> Result<Pgo, String> {
 /// Under the PIE default, rustc's x86-64 Linux target calls every function it cannot prove local
 /// (one of another codegen unit) through the GOT, with relocations the linker cannot relax; the
 /// static relocation model makes those calls, and accesses to statics, direct.
+/// Whether thin-LTO builds compile non-PIC (spec 004 FR22): the GOT detour it removes is x86-64's.
+const STATIC_RELOCATION: bool = cfg!(all(target_os = "linux", target_arch = "x86_64"));
+
 fn binary_rustflags(profile: &str, instrumented: bool, pgo: &Pgo) -> Vec<String> {
     let mut flags = Vec::new();
-    if profile == "release" && !instrumented {
+    // (x86-64 Linux only: an Apple Silicon executable must be position-independent, spec 035 FR7.)
+    if profile == "release" && !instrumented && STATIC_RELOCATION {
         flags.push("-Crelocation-model=static".to_string());
     }
     match pgo {
@@ -2281,17 +2292,28 @@ mod tests {
     #[test]
     fn thin_lto_builds_compile_non_pic() {
         use super::{Pgo, binary_rustflags};
-        let static_reloc = vec!["-Crelocation-model=static".to_string()];
+        // (x86-64 Linux; spec 035 FR7: Apple Silicon executables stay position-independent.)
+        let static_reloc: Vec<String> = if super::STATIC_RELOCATION {
+            vec!["-Crelocation-model=static".to_string()]
+        } else {
+            vec![]
+        };
+        assert_eq!(
+            super::STATIC_RELOCATION,
+            cfg!(all(target_os = "linux", target_arch = "x86_64"))
+        );
         assert_eq!(binary_rustflags("release", false, &Pgo::Off), static_reloc);
         assert!(binary_rustflags("gate", false, &Pgo::Off).is_empty());
         assert!(binary_rustflags("release", true, &Pgo::Off).is_empty());
+        let mut generate = static_reloc.clone();
+        generate.push("-Cprofile-generate".to_string());
         assert_eq!(
-            binary_rustflags("release", false, &Pgo::Generate)[..2],
-            [static_reloc[0].clone(), "-Cprofile-generate".to_string()]
+            binary_rustflags("release", false, &Pgo::Generate)[..generate.len()],
+            generate[..]
         );
         let p = std::path::PathBuf::from("/t/slean.profdata");
         assert_eq!(
-            binary_rustflags("release", false, &Pgo::Use(p))[1],
+            binary_rustflags("release", false, &Pgo::Use(p))[static_reloc.len()],
             "-Cprofile-use=/t/slean.profdata"
         );
     }

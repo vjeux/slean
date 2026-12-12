@@ -797,6 +797,22 @@ fn strip_binary(src: &Path, dst: &Path) -> Result<(), String> {
             String::from_utf8_lossy(&o.stderr)
         ));
     }
+    // Apple Silicon runs only signed code, and stripping voids the linker's ad-hoc signature:
+    // sign the stripped binary again, ad hoc (spec 035 FR7).
+    if cfg!(target_vendor = "apple") {
+        let o = Command::new("codesign")
+            .args(["--force", "--sign", "-"])
+            .arg(dst)
+            .output()
+            .map_err(|e| format!("codesign: {e}"))?;
+        if !o.status.success() {
+            return Err(format!(
+                "codesign {}: {}",
+                dst.display(),
+                String::from_utf8_lossy(&o.stderr)
+            ));
+        }
+    }
     std::fs::set_permissions(dst, std::fs::Permissions::from_mode(0o755)).map_err(|e| e.to_string())
 }
 
