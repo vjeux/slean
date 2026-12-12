@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 2ee73ec3fcce7918
+//! ports.txt fingerprint: b9df84df70d806ae
 
 lean_obj::export! {
     module lean_elab_builtindo_basic = "Lean.Elab.BuiltinDo.Basic";
@@ -993,6 +993,10 @@ lean_obj::export! {
         fn l___private_Lean_Elab_Do_Basic_0__Lean_Elab_Do_initFn_00___x40_Lean_Elab_Do_Basic_2778424898____hygCtx___hyg_2_(x0: void) -> eio ();
         boxed l___private_Lean_Elab_Do_Basic_0__Lean_Elab_Do_initFn_00___x40_Lean_Elab_Do_Basic_2778424898____hygCtx___hyg_2____boxed;
     }
+    port "_private.Lean.Elab.Do.Basic.0.Lean.Elab.Do.initFn._@.Lean.Elab.Do.Basic.3836101110._hygCtx._hyg.2" = crate::trace_startup::init_fn_do_elem_elab_attribute {
+        fn l___private_Lean_Elab_Do_Basic_0__Lean_Elab_Do_initFn_00___x40_Lean_Elab_Do_Basic_3836101110____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::keyed_decls_attribute::KeyedDeclsAttribute<lean_obj::Obj>;
+        boxed l___private_Lean_Elab_Do_Basic_0__Lean_Elab_Do_initFn_00___x40_Lean_Elab_Do_Basic_3836101110____hygCtx___hyg_2____boxed;
+    }
     port "Lean.Elab.Do.warnIntrinsicExperimental" = crate::do_::basic::warn_intrinsic_experimental {
         fn l_Lean_Elab_Do_warnIntrinsicExperimental(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::lean::log::MonadLog<lean_obj::Obj>, x3: lean_types::lean::message::AddMessageContext<lean_obj::Obj>, x4: lean_types::lean::data::options::MonadOptions<lean_obj::Obj>, x5: lean_types::init::prelude::Syntax, x6: lean_types::lean::message::MessageData) -> lean_obj::Obj;
         red_arg l_Lean_Elab_Do_warnIntrinsicExperimental___redArg(x1, x2, x3, x4, x5, x6);
@@ -1181,6 +1185,10 @@ lean_obj::export! {
     port "Lean.Elab.Do.mkControlInfoElemAttributeUnsafe" = crate::do_::infer_control_info::mk_control_info_elem_attribute_unsafe {
         fn l_Lean_Elab_Do_mkControlInfoElemAttributeUnsafe(x0: lean_types::init::prelude::Name, x1: void) -> eio lean_types::lean::keyed_decls_attribute::KeyedDeclsAttribute<lean_obj::Obj>;
         boxed l_Lean_Elab_Do_mkControlInfoElemAttributeUnsafe___boxed;
+    }
+    port "_private.Lean.Elab.Do.InferControlInfo.0.Lean.Elab.Do.initFn._@.Lean.Elab.Do.InferControlInfo.1357362724._hygCtx._hyg.2" = crate::trace_startup::init_fn_control_info_elem_attribute {
+        fn l___private_Lean_Elab_Do_InferControlInfo_0__Lean_Elab_Do_initFn_00___x40_Lean_Elab_Do_InferControlInfo_1357362724____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::keyed_decls_attribute::KeyedDeclsAttribute<lean_obj::Obj>;
+        boxed l___private_Lean_Elab_Do_InferControlInfo_0__Lean_Elab_Do_initFn_00___x40_Lean_Elab_Do_InferControlInfo_1357362724____hygCtx___hyg_2____boxed;
     }
 }
 

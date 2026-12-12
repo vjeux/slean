@@ -129,3 +129,19 @@ pub fn init_fn_bitvec_to_nat() -> Result<Obj, IoError> {
 lean_obj::import! {
     pap fn no_fallback_validate() -> lean_obj::closure::Closure = "l___private_Lean_Elab_Tactic_Basic_0__Lean_Elab_Tactic_initFn___lam__0_00___x40_Lean_Elab_Tactic_Basic_661363189____hygCtx___hyg_2____boxed" / 4;
 }
+
+/// `src/Lean/Elab/Tactic/Basic.lean`'s `unsafe builtin_initialize tacticElabAttribute :
+/// KeyedDeclsAttribute Tactic ← mkElabAttribute Tactic `builtin_tactic `tactic `Lean.Parser.Tactic
+/// `Lean.Elab.Tactic.Tactic "tactic"`: its `initFn`, every value multi-threaded (spec 002 FR25).
+pub fn init_fn_tactic_elab_attribute() -> Result<Obj, IoError> {
+    let s = |p: &[&str]| lean_obj::Shared::new(slean_core::rt::names::name(p)).into_inner();
+    slean_elab::util::mk_elab_attribute(
+        s(&["builtin_tactic"]),
+        s(&["tactic"]),
+        s(&["Lean", "Parser", "Tactic"]),
+        s(&["Lean", "Elab", "Tactic", "Tactic"]),
+        lean_obj::Shared::new(lean_obj::LString::new("tactic")).into_inner(),
+        s(&["Lean", "Elab", "Tactic", "tacticElabAttribute"]),
+    )
+    .map(lean_obj::Value::into_obj)
+}

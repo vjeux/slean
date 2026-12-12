@@ -283,6 +283,10 @@ _private.Lean.Elab.Tactic.Grind.Lint.0.Lean.Elab.Tactic.Grind.initFn._lam_0._@.L
 _private.Lean.Elab.Tactic.Grind.Annotated.0.Lean.Elab.Tactic.Grind.initFn._@.Lean.Elab.Tactic.Grind.Annotated.476932661._hygCtx._hyg.2 = ext_startup::init_fn_grind_annotated_ext
 _private.Lean.Elab.Tactic.Grind.Annotated.0.Lean.Elab.Tactic.Grind.initFn._lam_0._@.Lean.Elab.Tactic.Grind.Annotated.476932661._hygCtx._hyg.2 = ext_startup::to_array_fn
 _private.Lean.Elab.Tactic.Grind.Annotated.0.Lean.Elab.Tactic.Grind.initFn._lam_1._@.Lean.Elab.Tactic.Grind.Annotated.476932661._hygCtx._hyg.2 = ext_startup::annotated_imported
+_private.Lean.Elab.Tactic.Grind.Basic.0.Lean.Elab.Tactic.Grind.initFn._@.Lean.Elab.Tactic.Grind.Basic.3052342337._hygCtx._hyg.2 = ext_startup::init_fn_grind_tac_elab_attribute
+_private.Lean.Elab.Tactic.Grind.DSimprocDSL.0.Lean.Elab.Tactic.Grind.initFn._@.Lean.Elab.Tactic.Grind.DSimprocDSL.94594544._hygCtx._hyg.2 = ext_startup::init_fn_sym_dsimproc_elab_attribute
+_private.Lean.Elab.Tactic.Grind.SimprocDSL.0.Lean.Elab.Tactic.Grind.initFn._@.Lean.Elab.Tactic.Grind.SimprocDSL.3970955078._hygCtx._hyg.2 = ext_startup::init_fn_sym_simproc_elab_attribute
+_private.Lean.Elab.Tactic.Grind.SimprocDSL.0.Lean.Elab.Tactic.Grind.initFn._@.Lean.Elab.Tactic.Grind.SimprocDSL.2342394239._hygCtx._hyg.2 = ext_startup::init_fn_sym_discharger_elab_attribute
 # unreferenced (refscan 2ed6342d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Elab.Tactic.Grind.instInhabitedGrindTacticM
 # unreferenced (refscan 2ed6342d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Elab.Tactic.Grind.instOrElseGrindTacticM
 # unreferenced (refscan 2ed6342d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Elab.Tactic.Grind.instMonadGrindTacticM
