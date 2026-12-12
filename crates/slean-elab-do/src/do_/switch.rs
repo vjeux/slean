@@ -71,9 +71,10 @@ pub fn to_do_elem(
 }
 
 macro_rules! to_do_elem_macro {
-    ($(#[$doc:meta] $f:ident = $k:literal;)*) => {
+    // each entry's attributes (its doc comment, spec 002 FR19's registration) pass through
+    ($($(#[$a:meta])* $f:ident = $k:literal;)*) => {
         $(
-            #[$doc]
+            $(#[$a])*
             pub fn $f(
                 stx: Syntax,
                 ctx: &lean_types::init::prelude::Context,
