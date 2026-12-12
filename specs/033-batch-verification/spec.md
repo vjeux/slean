@@ -10,7 +10,7 @@ Reinforcement learning on proofs checks thousands of independent small files: th
 
 ## Requirements
 
-- **FR1 — Command.** `slean verify-batch [IN | -] [--out OUT] [--jobs N] [--timeout-ms T] [--forbid-axioms]` MUST read one JSON object per line, `{id, code}` or `{id, path}`, and write one JSON line per input, in input order: `{id, ok, errors, sorry, axioms, messages, elapsedMs}`. `messages` are `{severity, line, column, text}`, lines counted in the whole file. A summary goes to stderr.
+- **FR1 — Command.** `slean verify-batch [IN | -] [--out OUT] [--jobs N] [--timeout-ms T] [--forbid-axioms] [--kernel-replay] [--strict]` MUST read one JSON object per line, `{id, code}` or `{id, path}`, and write one JSON line per input, in input order: `{id, ok, errors, sorry, axioms, messages, elapsedMs}`. `messages` are `{severity, line, column, text}`, lines counted in the whole file. A summary goes to stderr.
 - **FR2 — Header groups.** Files MUST be grouped by their header: the leading `module`, `prelude` and `import` lines, comments and blank lines skipped. Each group MUST run in one process (a child `slean verify-batch --worker`, FR6), because an import's initializers register environment extensions that an earlier import set's environments do not know. That process imports the group's header once (`Lean.Elab.processHeaderCore`, as `lean` does).
 - **FR3 — Elaboration.** Each file's commands MUST be elaborated on its group's imported environment by `Lean.Elab.process`, the command loop `lean` runs after the header, with the options `lean` runs a file with (`internal.cmdlineSnapshots` and `Elab.async` on), on up to `--jobs` (default: the machine's parallelism) tasks of Lean's thread pool. Files are independent: a declaration of one file is not visible in another.
 - **FR4 — Verdict.** `errors` MUST count the file's error messages, `sorry` MUST say whether a "declaration uses `sorry`" warning was logged, and `ok` MUST mean neither. A header that fails to import MUST fail every file of its group with the import's error.
@@ -18,6 +18,7 @@ Reinforcement learning on proofs checks thousands of independent small files: th
 - **FR6 — Crash isolation.** A file that brings its checking process down (a stack overflow, an abort) MUST NOT take any other file with it. Workers report each file as it starts and as it finishes; when one dies, the files it had not started MUST run in a new worker, and each file it was running MUST run alone, failing with "the checker crashed on this file" (and the worker's exit status) if its worker dies again. Workers write no core files. A worker's reports carry a nonce its parent gives it on its first input line, and the parent MUST ignore every other line, so that a checked file writing to the worker's stdout (around `#eval`'s stream isolation) cannot forge a verdict; a file that ends its worker (`IO.Process.exit` in `#eval`) fails as a crash, where `lean <file>` would report no error.
 - **FR7 — Wall-clock limit.** With `--timeout-ms T`, a file still running T ms after it started MUST fail with a `timeout` error: its worker is stopped, and the worker's other unfinished files run again as in FR6 (a stopped worker's files are not crash suspects). Without it, files are limited by heartbeats (the `maxHeartbeats` option), as in `lean`.
 - **FR8 — Axioms.** Each result MUST list in `axioms` the axioms the file's declarations depend on beyond `propext`, `Classical.choice` and `Quot.sound` (`sorryAx` being the `sorry` verdict): an `axiom` the file declares, the axiom `native_decide` adds for its result (`<decl>._native.native_decide.ax_…`). `lean <file>` accepts such files, and so does `ok` by default (FR5); with `--forbid-axioms`, a file with any is not `ok`.
+- **FR9 — Kernel replay.** With `--kernel-replay`, the constants a file added MUST be replayed through the kernel from the imported environment (`Lean.Kernel.Environment.replay`, what `leanchecker` runs), whatever options or metaprograms added them, and a file whose replay fails is not `ok`: `set_option debug.skipKernelTC true` with a metaprogram's `addDecl` proves `False` with no error, no `sorry` and no axiom, which `lean <file>` accepts. `--strict` is `--forbid-axioms` and `--kernel-replay`.
 
 ## Verification plan
 
@@ -31,6 +32,7 @@ Reinforcement learning on proofs checks thousands of independent small files: th
 | FR6 | `xtask verify-batch` | integration |
 | FR7 | `xtask verify-batch` | integration |
 | FR8 | `xtask verify-batch` | integration |
+| FR9 | `xtask verify-batch` | integration |
 
 ## Decision log
 

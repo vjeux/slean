@@ -22,6 +22,7 @@ use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Instant;
 
 const USAGE: &str = "usage: slean verify-batch [IN.jsonl | -] [--out OUT.jsonl] [--jobs N] [--timeout-ms T]
+                          [--forbid-axioms] [--kernel-replay] [--strict]
 
 Checks many independent Lean files in one warm process per header: each header (its imports) is
 imported once, and the files' commands are elaborated on it in parallel. Input: one JSON object
@@ -35,6 +36,9 @@ where ok means no error and no declaration using `sorry`. A summary goes to stde
                   run again), on top of the `maxHeartbeats` limit
   --forbid-axioms a file whose declarations use an axiom beyond propext, Classical.choice and
                   Quot.sound (its `axioms`, always reported) is not ok
+  --kernel-replay check each file's constants again with the kernel, from the imported
+                  environment, whatever options or metaprograms added them (as leanchecker)
+  --strict        --forbid-axioms and --kernel-replay
   --out F         write the results to F instead of stdout";
 
 /// One input file.
@@ -54,6 +58,53 @@ static JOB: OnceLock<Mutex<Option<Job>>> = OnceLock::new();
 
 /// `--forbid-axioms`: a file whose declarations use an axiom beyond the standard ones is not `ok`.
 static FORBID_AXIOMS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// `--kernel-replay`: each file's constants are checked again by the kernel (spec 033 FR9).
+static KERNEL_REPLAY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+lean_obj::import! {
+    /// `Lean.Kernel.Environment.replay newConstants env` (`Lean.Replay`, what `leanchecker` runs).
+    fn kernel_replay(
+        new_constants: lean_types::lean_std::data::hash_map::basic::HashMap<Name, lean_types::lean::declaration::ConstantInfo>,
+        env: lean_types::lean::environment::KernelEnvironment,
+    ) -> Result<lean_types::lean::environment::KernelEnvironment, lean_types::init::system::io_error::Error> = "l_Lean_Kernel_Environment_replay";
+}
+
+/// The constants `after` added to the imported environment `imported`, replayed through the
+/// kernel into it: the kernel's error, if one is not accepted.
+fn replay_file(
+    imported: &lean_types::lean::environment::LeanEnvironment,
+    after: &lean_types::lean::environment::LeanEnvironment,
+) -> Result<(), String> {
+    use lean_containers::hash_map::HashMapExt as _;
+    use lean_types::lean::data::s_map::SMapApi as _;
+    use lean_types::lean::environment::KernelEnvironmentApi as _;
+    let kenv = slean_env::environment::to_kernel_env(after.clone());
+    let constants = kenv.constants();
+    let new_constants = lean_containers::phash_map::raw::foldl(
+        constants.map2(),
+        lean_types::lean_std::data::hash_map::basic::HashMap::<
+            Name,
+            lean_types::lean::declaration::ConstantInfo,
+        >::empty(),
+        |m, n, c| {
+            m.insert(
+                Name::cast_ref(n).clone(),
+                lean_types::lean::declaration::ConstantInfo::cast_ref(c).clone(),
+            )
+        },
+    );
+    kernel_replay(
+        new_constants,
+        slean_env::environment::to_kernel_env(imported.clone()),
+    )
+    .map(|_| ())
+    .map_err(|e| {
+        lean_calls::init::system::io_error::to_string(e)
+            .as_str()
+            .to_string()
+    })
+}
 
 /// `slean verify-batch <args>`; returns the exit code.
 pub fn main(args: &[String]) -> i32 {
@@ -93,6 +144,11 @@ fn run(args: &[String]) -> Result<i32, String> {
             // Internal: run one header group in this process (the parent splits the groups).
             "--worker" => worker = true,
             "--forbid-axioms" => FORBID_AXIOMS.store(true, Ordering::Relaxed),
+            "--kernel-replay" => KERNEL_REPLAY.store(true, Ordering::Relaxed),
+            "--strict" => {
+                FORBID_AXIOMS.store(true, Ordering::Relaxed);
+                KERNEL_REPLAY.store(true, Ordering::Relaxed);
+            }
             s if s.starts_with("--") => return Err(format!("unknown flag {s}\n\n{USAGE}")),
             s => input = Some(s.to_string()),
         }
@@ -319,6 +375,11 @@ fn run_worker_once(
             FORBID_AXIOMS
                 .load(Ordering::Relaxed)
                 .then_some("--forbid-axioms"),
+        )
+        .args(
+            KERNEL_REPLAY
+                .load(Ordering::Relaxed)
+                .then_some("--kernel-replay"),
         )
         .stdin(std::process::Stdio::piped())
         .stdout(std::process::Stdio::piped())
@@ -705,7 +766,18 @@ impl Work {
                 return failure(&s.id, e.as_str(), ms(started));
             }
         };
-        let messages = messages_of(&msgs, line_offset);
+        let mut messages = messages_of(&msgs, line_offset);
+        // `--kernel-replay`: the file's constants checked again by the kernel, from the imported
+        // environment (`Lean.Kernel.Environment.replay`, as `leanchecker` does), whatever options
+        // or metaprograms added them (`debug.skipKernelTC`, `addDecl` from `run_cmd`).
+        if KERNEL_REPLAY.load(Ordering::Relaxed)
+            && let Err(e) = replay_file(self.env.get(), &env_after)
+        {
+            messages.push(json!({
+                "severity": "error", "line": 1, "column": 0,
+                "text": format!("kernel replay: {e}"),
+            }));
+        }
         let errors = messages.iter().filter(|m| m["severity"] == "error").count();
         let sorry = messages.iter().any(|m| {
             m["severity"] == "warning"

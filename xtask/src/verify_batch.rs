@@ -206,6 +206,12 @@ fn e2e_files() -> Vec<(&'static str, &'static str)> {
             "axiom cheat : 1 = 2\ntheorem uses_cheat : 1 = 2 := cheat\n",
         ),
         ("native", "theorem nd : 2 + 2 = 4 := by native_decide\n"),
+        // `False` proved without an axiom or `sorry`: a metaprogram adds an unchecked theorem
+        // (`debug.skipKernelTC`). `lean` accepts it; `--kernel-replay` rejects it (FR9).
+        (
+            SKIP_KERNEL,
+            "import Lean\nopen Lean Elab Command in\nset_option debug.skipKernelTC true in\nrun_cmd liftCoreM <| addDecl <| .thmDecl {\n  name := `bad, levelParams := [], type := mkConst ``False, value := mkConst ``True.intro }\ntheorem exploit : False := bad\n",
+        ),
         // Writes forged reports (every index `ok`) straight to the worker's stdout, around
         // Lean's stream isolation: the parent ignores lines without its nonce (spec 033 FR6),
         // so this file fails for its wrong theorem and no other file changes.
@@ -223,6 +229,8 @@ const CRASH: &str = "crash";
 const EXIT: &str = "exit";
 /// The end-to-end file that proves `1 = 2` from an axiom it declares.
 const AXIOM: &str = "axiom";
+/// The end-to-end file that proves `False` through a theorem the kernel never checked.
+const SKIP_KERNEL: &str = "skip-kernel";
 
 fn test(a: &crate::util::Args) -> Result<(), String> {
     let slean = a
@@ -328,6 +336,33 @@ fn test(a: &crate::util::Args) -> Result<(), String> {
         "--forbid-axioms fails the file proved by an axiom, not the others".into(),
         ares.len() == 2 && ares.iter().all(|r| (r["ok"] == true) == (r["id"] == "ok")),
         format!("{ares:?}"),
+    );
+    // FR9: `--kernel-replay` rejects the theorem the kernel never checked, not the others.
+    let rdir = dir.join("replay");
+    std::fs::create_dir_all(&rdir).map_err(|e| e.to_string())?;
+    let replayed: Vec<(String, String)> = files
+        .iter()
+        .filter(|(i, _)| i == SKIP_KERNEL || i == "lean" || i == "foo1" || i == AXIOM)
+        .cloned()
+        .collect();
+    let (rres, _, _) = run_batch(&slean, &rdir, &replayed, &["--kernel-replay"], None)?;
+    check(
+        "--kernel-replay fails the file whose theorem the kernel never checked, not the others"
+            .into(),
+        rres.len() == replayed.len()
+            && rres.iter().all(|r| {
+                let skip = r["id"] == SKIP_KERNEL;
+                (r["ok"] == true) == !skip
+                    && (!skip
+                        || r["messages"].as_array().is_some_and(|m| {
+                            m.iter().any(|x| {
+                                x["text"]
+                                    .as_str()
+                                    .is_some_and(|t| t.starts_with("kernel replay"))
+                            })
+                        }))
+            }),
+        format!("{rres:?}"),
     );
     // FR7: a wall-clock limit stops a file that runs past it, not the others.
     let tdir = dir.join("timeout");
