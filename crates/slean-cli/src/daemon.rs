@@ -411,6 +411,17 @@ impl Engine for LeanEngine {
         self.to_free.clear();
     }
 
+    /// Lean marks an imported environment persistent (it is never freed), so every import a
+    /// process makes stays: past `SLEAN_DAEMON_IMPORTS` imports (default 3), a new process
+    /// serves the next check (spec 030 FR17).
+    fn should_exit(&self) -> Option<String> {
+        let max = std::env::var("SLEAN_DAEMON_IMPORTS")
+            .ok()
+            .and_then(|v| v.parse::<usize>().ok())
+            .unwrap_or(3);
+        (self.reported.len() > max).then(|| format!("{} imports", self.reported.len()))
+    }
+
     fn status(&self) -> Json {
         json!({
             "checks": self.checks,

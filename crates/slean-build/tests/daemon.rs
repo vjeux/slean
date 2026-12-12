@@ -296,6 +296,19 @@ fn daemons_exit_over_budget_or_when_their_binary_changes() {
         "over budget, the daemon exits"
     );
     assert_eq!(run(&c, &["A.lean"]).0, Route::Done(0));
+    // An engine that holds memory it cannot free asks for a new process the same way.
+    let e = ctx(&d, &[("LEAN_TEST_DAEMON", "engine")]);
+    std::fs::write(d.join("E.lean"), "exit-after\nout e\n").unwrap();
+    assert_eq!(
+        run(&e, &["E.lean"]),
+        (Route::Done(0), "e\n".into(), String::new())
+    );
+    let deadline = Instant::now() + Duration::from_secs(10);
+    while e.socket().unwrap().exists() && Instant::now() < deadline {
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    assert!(!e.socket().unwrap().exists(), "the engine asked to exit");
+    assert_eq!(run(&e, &["A.lean"]).0, Route::Done(0));
     // A copy of the daemon's binary, rebuilt while it runs.
     let exe = d.join("fake-daemon");
     std::fs::copy(env!("CARGO_BIN_EXE_slean-fake-daemon"), &exe).unwrap();
