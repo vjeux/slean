@@ -395,16 +395,27 @@ fn stub_object(tmp: &Path, syms: &[(String, char)], log: bool) -> Result<PathBuf
 }
 
 /// spec 040 FR43: the symbols the all-Rust link keeps out of the binary's dynamic symbol table:
-/// the stubs of `syms` but the originals'. They still resolve the static link's references, but a
-/// run-time lookup (`dlsym`: slean-ir's interpreter and JIT) misses them, as it misses a native
-/// the final all-Rust binary does not provide, and runs the declaration's IR instead, logging the
-/// miss to the probe log (spec 015 FR17). The originals' stubs (`slean_lean_*`, log mode), which
-/// only the port machinery's `dlsym` reaches, stay visible.
-fn all_rust_hidden(syms: &[(String, char)]) -> BTreeSet<String> {
-    syms.iter()
+/// the stubs of `syms` but the originals', and the forwarders of the generated export! blocks
+/// whose module's compiled original the link drops ([`crate::originals::forward_symbols`]: such
+/// a forwarder can only reach a missing original). They still resolve the static link's
+/// references, but a run-time lookup (`dlsym`: slean-ir's interpreter and JIT) misses them, as it
+/// misses a native the final all-Rust binary does not provide, and runs the declaration's IR
+/// instead, logging the miss to the probe log (spec 015 FR17). The originals' stubs
+/// (`slean_lean_*`, log mode), which only the port machinery's `dlsym` reaches, stay visible.
+fn all_rust_hidden(root: &Path, syms: &[(String, char)]) -> BTreeSet<String> {
+    let mut hidden: BTreeSet<String> = syms
+        .iter()
         .map(|(s, _)| s.clone())
         .filter(|s| !s.starts_with("slean_lean_"))
-        .collect()
+        .collect();
+    hidden.extend(crate::originals::forward_symbols(root, original_kept));
+    hidden
+}
+
+/// Whether the all-Rust link keeps `module`'s compiled original: libLeanOriginals.a's Init and
+/// Std members (spec 040 FR27).
+fn original_kept(module: &str) -> bool {
+    module == "Init" || module == "Std" || module.starts_with("Init.") || module.starts_with("Std.")
 }
 
 /// A linker version script keeping every symbol the binary exports (it is linked `-rdynamic`)
@@ -448,7 +459,7 @@ fn build_stubbed(
     let _ = std::fs::remove_file(&bin);
     // spec 040 FR43: the stubs resolve the link's references only.
     let script = tmp.join(format!("all-rust-{tag}.ver"));
-    std::fs::write(&script, version_script(&all_rust_hidden(syms)))
+    std::fs::write(&script, version_script(&all_rust_hidden(root, syms)))
         .map_err(|e| format!("{}: {e}", script.display()))?;
     let (ok, err) = link.link(
         &bin,
@@ -2112,7 +2123,7 @@ mod stub_visibility_tests {
         let main = tmp.join("main.rs");
         std::fs::write(&main, "fn main() {}\n").unwrap();
         let script = tmp.join("all-rust.ver");
-        std::fs::write(&script, version_script(&all_rust_hidden(&syms))).unwrap();
+        std::fs::write(&script, version_script(&all_rust_hidden(&tmp, &syms))).unwrap();
         for log in [false, true] {
             let stubs = stub_object(&tmp, &syms, log).expect("the stub object");
             let link = |out: &str, with_script: bool| {
@@ -2160,9 +2171,55 @@ mod stub_visibility_tests {
             .map(|(s, t)| (s.to_string(), *t))
             .collect();
         assert_eq!(
-            version_script(&all_rust_hidden(&syms)),
+            version_script(&all_rust_hidden(Path::new("/nonexistent"), &syms)),
             "{\n  global: *;\n  local:\n    l_a;\n    l_b;\n};\n"
         );
         assert_eq!(version_script(&BTreeSet::new()), "{\n  global: *;\n};\n");
+    }
+
+    /// spec 040 FR43: a forwarder of a generated export! block whose module's original the link
+    /// drops (Lake) is hidden: under the version script `dlsym` (the interpreter's lookup) misses
+    /// it while the link still resolves calls to it; a kept module's (Std) stays visible.
+    #[test]
+    fn a_hidden_forward_is_not_found_by_dlsym() {
+        let tmp = std::env::temp_dir().join(format!("slean-hidden-fwd-{}", std::process::id()));
+        let gen_dir = tmp.join("crates/c/src/gen");
+        std::fs::create_dir_all(&gen_dir).unwrap();
+        std::fs::write(
+            gen_dir.join("exports.rs"),
+            "lean_obj::export! {\n    module a = \"Lake.Config.Glob\";\n    forward [\n        slean_fwd_probe_lake() -> u32; // Lake\n    ];\n}\nlean_obj::export! {\n    module b = \"Std.Data.X\";\n    forward [\n        slean_fwd_probe_std() -> u32; // Std\n    ];\n}\n",
+        )
+        .unwrap();
+        let hidden = all_rust_hidden(&tmp, &[]);
+        assert_eq!(hidden, BTreeSet::from(["slean_fwd_probe_lake".to_string()]));
+        let script = tmp.join("all-rust.ver");
+        std::fs::write(&script, version_script(&hidden)).unwrap();
+        let src = tmp.join("probe.rs");
+        std::fs::write(
+            &src,
+            "use std::ffi::{c_char, c_void};\n\
+             unsafe extern \"C\" {\n    fn dlsym(h: *mut c_void, s: *const c_char) -> *mut c_void;\n}\n\
+             #[unsafe(no_mangle)]\npub extern \"C\" fn slean_fwd_probe_lake() -> u32 {\n    1\n}\n\
+             #[unsafe(no_mangle)]\npub extern \"C\" fn slean_fwd_probe_std() -> u32 {\n    2\n}\n\
+             fn main() {\n    // RTLD_DEFAULT\n    let l = unsafe { dlsym(std::ptr::null_mut(), c\"slean_fwd_probe_lake\".as_ptr()) };\n    let s = unsafe { dlsym(std::ptr::null_mut(), c\"slean_fwd_probe_std\".as_ptr()) };\n    println!(\"{} {} {}\", !l.is_null(), !s.is_null(), slean_fwd_probe_lake() + slean_fwd_probe_std());\n}\n",
+        )
+        .unwrap();
+        let bin = tmp.join("probe");
+        let st = Command::new("rustc")
+            .args(["--edition", "2024", "-O", "-C", "link-arg=-rdynamic"])
+            .arg("-C")
+            .arg(format!(
+                "link-arg=-Wl,--version-script={}",
+                script.display()
+            ))
+            .arg(&src)
+            .arg("-o")
+            .arg(&bin)
+            .status()
+            .expect("rustc");
+        assert!(st.success(), "linking the probe");
+        let out = Command::new(&bin).output().expect("the probe runs");
+        let _ = std::fs::remove_dir_all(&tmp);
+        assert_eq!(String::from_utf8_lossy(&out.stdout).trim(), "false true 3");
     }
 }
