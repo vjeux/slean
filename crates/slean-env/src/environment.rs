@@ -1,11 +1,8 @@
-//! Lean/Environment.lean on the safe API: the declarations slean extends with recording for
-//! incremental elaboration (INCREMENTAL.md 11, spec 030). Extension state reads and writes, local
-//! constant lookups and constant additions record, then run Lean's compiled original (export!'s
-//! typed `originals`), so their results are the original's exactly. Every other declaration of the
-//! module is Lean's compiled code, whose calls to these declarations bind to the ports (spec 002
-//! DEC-8, FR9).
+//! Lean/Environment.lean on the safe API, with slean's recording for incremental elaboration
+//! (INCREMENTAL.md 11, spec 030): extension state reads and writes, constant lookups and
+//! additions, and every path of theirs, Lean's panics included, in Rust (the all-Rust binary has no
+//! compiled original to fall back on).
 
-use crate::exports::lean_environment::originals as orig;
 use lean_calls::lean::declaration as decl;
 use lean_containers::name::quick_cmp;
 use lean_containers::{HashMapExt, PersistentHashMapExt, SMapExt, TreeMapExt};
@@ -154,12 +151,66 @@ pub fn get_state_unsafe(
     if slean_record::active() {
         slean_record::record_ext(ext_key(ext));
     }
-    match get_state_port(ext, &env, async_mode, &async_decl, gen_recorded) {
-        Some(s) => s,
-        // A panic (an unrecorded read, `async` without `asyncDecl`, an invalid extension): the
-        // original's, with its message.
-        None => orig::get_state_unsafe(inst, ext, env, async_mode, async_decl, gen_recorded),
+    get_state_port(ext, &env, async_mode, &async_decl, gen_recorded)
+        .unwrap_or_else(|| state_panic(inst, ext, &env, gen_recorded))
+}
+
+/// `getStateUnsafe`'s panics, `inst`'s default after the message: a read that
+/// `Environment.isRecordingDeps` forbids (`panicUnrecordedRead`), else an index past the extension
+/// states (`getStateImpl`'s `invalidExtMsg`).
+pub(crate) fn state_panic(
+    inst: &Inhabited<Obj>,
+    ext: &EnvExtension<Obj>,
+    env: &LeanEnvironment,
+    gen_recorded: bool,
+) -> Obj {
+    if unrecorded_read(ext, env, gen_recorded) {
+        return panic_unrecorded_read(inst, ext);
     }
+    get_state_impl_panic(inst)
+}
+
+/// `getStateImpl`'s panic on an index past the extension states (`invalidExtMsg`), `inst`'s
+/// default after it.
+fn get_state_impl_panic(inst: &Inhabited<Obj>) -> Obj {
+    lean_calls::init::prelude::panic_core(
+        inst,
+        lean_obj::LString::new(
+            "PANIC at _private.Lean.Environment.0.Lean.EnvExtension.getStateImpl \
+             Lean.Environment:1611:4: invalid environment extension has been accessed",
+        ),
+    )
+}
+
+/// `arr[i]!` past the end (`lean_array_get_panic`): its message, then `#[]` (the default of the
+/// arrays it is used on here).
+fn array_get_panic() -> LArray<Obj> {
+    lean_calls::init::prelude::panic_core(
+        &Inhabited::mk(LArray::<Obj>::from_vec(Vec::new())),
+        lean_obj::LString::new("Error: index out of bounds"),
+    )
+}
+
+/// `instInhabitedPersistentEnvExtensionState`: no imported entries, the default state.
+fn default_persistent_state(inst: &Inhabited<Obj>) -> Inhabited<Obj> {
+    Inhabited::mk(
+        PersistentEnvExtensionState::<Obj, Obj>::mk(
+            LArray::from_vec(Vec::new()),
+            inst.default().clone(),
+        )
+        .into_obj(),
+    )
+}
+
+/// `env.isRecordingDeps && (if ext.isGenTracked then !genRecorded else !ext.logWrites)`.
+fn unrecorded_read(ext: &EnvExtension<Obj>, env: &LeanEnvironment, gen_recorded: bool) -> bool {
+    let tracked = ext.gen_idx_q().get().is_some();
+    env.is_recording_deps()
+        && (if tracked {
+            !gen_recorded
+        } else {
+            !ext.log_writes()
+        })
 }
 
 /// `EnvExtension.getState` on a borrowed environment, the default built only on the original's
@@ -175,20 +226,8 @@ pub(crate) fn env_state_ref(
     if slean_record::active() {
         slean_record::record_ext(ext_key(ext));
     }
-    match get_state_port(ext, env, async_mode, async_decl, gen_recorded) {
-        Some(s) => s,
-        None => {
-            let inst = Inhabited::mk(default());
-            orig::get_state_unsafe(
-                &inst,
-                ext,
-                env.clone(),
-                async_mode,
-                async_decl.clone(),
-                gen_recorded,
-            )
-        }
-    }
+    get_state_port(ext, env, async_mode, async_decl, gen_recorded)
+        .unwrap_or_else(|| state_panic(&Inhabited::mk(default()), ext, env, gen_recorded))
 }
 /// `getStateUnsafe`'s state, `None` where it panics.
 pub(crate) fn get_state_port(
@@ -198,14 +237,7 @@ pub(crate) fn get_state_port(
     async_decl: &Name,
     gen_recorded: bool,
 ) -> Option<Obj> {
-    let tracked = ext.gen_idx_q().get().is_some();
-    if env.is_recording_deps()
-        && (if tracked {
-            !gen_recorded
-        } else {
-            !ext.log_writes()
-        })
-    {
+    if unrecorded_read(ext, env, gen_recorded) {
         return None;
     }
     let idx = usize::try_from(ext.idx().to_u64()?).ok()?;
@@ -216,12 +248,8 @@ pub(crate) fn get_state_port(
         AsyncModeView::Async { branch } => branch,
         _ => return at(local),
     };
-    if matches!(
-        async_decl.view(),
-        lean_types::init::prelude::NameView::Anonymous
-    ) {
-        return None;
-    }
+    // `asyncDecl` anonymous: Lean's `panic!` there is discarded by its compiler (its `Unit` result
+    // is unused), so the lookups below run on the anonymous name
     if base_get(env).constants().contains(async_decl) {
         return at(local);
     }
@@ -529,7 +557,7 @@ fn imported_entries(state: &Obj, m: &Nat) -> Option<LArray<Obj>> {
         .cloned()
 }
 /// `PersistentEnvExtension.getModuleEntries ext env m level`: module `m`'s exported entries (or
-/// the server's); an invalid extension or module panics as the original does.
+/// the server's); an invalid extension or module panics as Lean does.
 pub fn get_module_entries(
     inst: Inhabited<Obj>,
     ext: &PersistentEnvExtension<Obj, Obj, Obj>,
@@ -546,13 +574,12 @@ pub fn get_module_entries(
         .idx()
         .to_u64()
         .and_then(|i| usize::try_from(i).ok());
-    match idx
-        .and_then(|i| exts.get(i))
-        .and_then(|s| imported_entries(s, m))
-    {
-        Some(es) => es,
-        None => orig::get_module_entries(inst, ext, env, m, level as u8),
-    }
+    // `(ext.toEnvExtension.getStateImpl exts).importedEntries[m]!`
+    let state = match idx.and_then(|i| exts.get(i)) {
+        Some(s) => s.clone(),
+        None => get_state_impl_panic(&default_persistent_state(&inst)),
+    };
+    imported_entries(&state, m).unwrap_or_else(array_get_panic)
 }
 /// `PersistentEnvExtension.getModuleIREntries ext env m`: the interpreter's, `#[]` past the end.
 pub fn get_module_ir_entries(
@@ -567,10 +594,11 @@ pub fn get_module_ir_entries(
         .idx()
         .to_u64()
         .and_then(|i| usize::try_from(i).ok());
-    match idx.and_then(|i| exts.get(i)) {
-        Some(s) => imported_entries(s, m).unwrap_or_else(|| LArray::from_vec(Vec::new())),
-        None => orig::get_module_ir_entries(inst, ext, env, m),
-    }
+    let state = match idx.and_then(|i| exts.get(i)) {
+        Some(s) => s.clone(),
+        None => get_state_impl_panic(&default_persistent_state(&inst)),
+    };
+    imported_entries(&state, m).unwrap_or_else(|| LArray::from_vec(Vec::new()))
 }
 /// `PersistentEnvExtension.getState ext env asyncMode asyncDecl genRecorded`: the state part of
 /// `EnvExtension.getState` (recorded there).
@@ -617,14 +645,7 @@ pub(crate) fn persistent_state_ref(
                 )
                 .into_obj(),
             );
-            orig::get_state_unsafe(
-                &pinst,
-                e,
-                env.clone(),
-                async_mode,
-                async_decl.clone(),
-                gen_recorded,
-            )
+            state_panic(&pinst, e, env, gen_recorded)
         }
     };
     PersistentEnvExtensionState::<Obj, Obj>::cast_ref(&s)
@@ -1480,16 +1501,23 @@ pub fn async_context_descr(ctx: lean_types::lean::environment::AsyncContext) -> 
     lean_obj::LString::new(&s)
 }
 /// `AsyncConsts.add aconsts aconst`: indexed by name and by user name (a duplicate user name is
-/// Lean's panic, left to the original).
+/// Lean's panic, then `aconsts`).
 pub fn async_consts_add(aconsts: AsyncConsts, aconst: AsyncConst) -> AsyncConsts {
     let name = aconst.const_info().name().clone();
     let normalized = private_to_user_name(&name);
     let trie = aconsts.normalized_trie().clone();
-    if slean_data::data::name_trie::find_q(trie.clone(), &normalized)
-        .get()
-        .is_some()
-    {
-        return orig::async_consts_add(aconsts, aconst);
+    if let Some(prev) = slean_data::data::name_trie::find_q(trie.clone(), &normalized).get() {
+        let prev = AsyncConst::cast_ref(prev);
+        let msg = format!(
+            "PANIC at _private.Lean.Environment.0.Lean.AsyncConsts.add Lean.Environment:476:4: \
+             duplicate normalized declaration name {} vs. {}",
+            name_str_of(&name),
+            name_str_of(prev.const_info().name())
+        );
+        return lean_calls::init::prelude::panic_core(
+            &Inhabited::mk(aconsts),
+            lean_obj::LString::new(&msg),
+        );
     }
     let size = aconsts.size().add(&Nat::small(1));
     let rev = List::cons(aconst.clone(), aconsts.rev_list().clone());
@@ -1681,21 +1709,34 @@ pub fn env_ext_set_state(
 pub fn env_ext_is_gen_tracked(ext: &EnvExtension<Obj>) -> bool {
     ext.gen_idx_q().get().is_some()
 }
-/// `EnvExtension.getGenAt env genIdx`: `extGens[genIdx]!` (the out-of-range panic is the
-/// original's).
+/// `EnvExtension.getGenAt env genIdx`: `extGens[genIdx]!` (past the end, `lean_array_get_panic`'s
+/// message and 0).
 pub fn env_ext_get_gen_at(env: &LeanEnvironment, gen_idx: &Nat) -> Nat {
     let gens = base_get(env).ext_gens();
     match gen_idx.to_small().and_then(|i| gens.get(i)) {
         Some(g) => g.clone(),
-        None => orig::env_ext_get_gen_at(env, gen_idx),
+        None => lean_calls::init::prelude::panic_core(
+            &Inhabited::mk(Nat::small(0)),
+            lean_obj::LString::new("Error: index out of bounds"),
+        ),
     }
 }
-/// `EnvExtension.getGen ext env` (an extension without generation tracking is the original's
-/// panic).
+/// `EnvExtension.getGen ext env` (an extension without generation tracking: Lean's panic, then 0).
 pub fn env_ext_get_gen(ext: EnvExtension<Obj>, env: &LeanEnvironment) -> Nat {
     match ext.gen_idx_q().get() {
         Some(i) => env_ext_get_gen_at(env, i),
-        None => orig::env_ext_get_gen(ext, env),
+        None => {
+            let msg = format!(
+                "PANIC at Lean.EnvExtension.getGen Lean.Environment:1809:4: environment extension \
+                 `{}` (index {}) is not generation-tracked",
+                ext_name_string(&ext),
+                ext.idx()
+            );
+            lean_calls::init::prelude::panic_core(
+                &Inhabited::mk(Nat::small(0)),
+                lean_obj::LString::new(&msg),
+            )
+        }
     }
 }
 /// `EnvExtension.asyncMayModify ext env asyncDecl asyncMode`.
@@ -1841,7 +1882,7 @@ pub fn enter_async_realizing(decl_name: Name, env: LeanEnvironment) -> LeanEnvir
     with_async_ctx(env, Some(ctx))
 }
 /// `Environment.mkFallbackConstInfo constName kind`: a `sorry`-typed stand-in (Lean's panic for
-/// another kind is the original's).
+/// another kind).
 pub fn mk_fallback_const_info(const_name: Name, kind: ConstantKind) -> ConstantInfo {
     use lean_types::lean::declaration::{
         AxiomVal, AxiomValApi, ConstantInfoApi, ConstantVal, ConstantValApi, DefinitionSafety,
@@ -1877,8 +1918,30 @@ pub fn mk_fallback_const_info(const_name: Name, kind: ConstantKind) -> ConstantI
             List::cons(const_name, List::nil()),
         )),
         ConstantKind::Axiom => ConstantInfo::axiom_info(AxiomVal::mk(val, false)),
-        // pending: becomes `orig::mk_fallback_const_info` when the entry is switched on (spec 016 FR26).
-        k => lean_calls::lean::environment::mk_fallback_const_info(const_name, k as u8),
+        // `panic! s!"unsupported constant kind {repr k}"` (the derived `Repr`: the constructor's full
+        // name), then `instInhabitedConstantInfo`'s default
+        k => {
+            let ctor = match k {
+                ConstantKind::Opaque => "opaque",
+                ConstantKind::Quot => "quot",
+                ConstantKind::Induct => "induct",
+                ConstantKind::Ctor => "ctor",
+                _ => "recursor",
+            };
+            let msg = format!(
+                "PANIC at _private.Lean.Environment.0.Lean.Environment.mkFallbackConstInfo \
+                 Lean.Environment:1153:11: unsupported constant kind Lean.ConstantKind.{ctor}"
+            );
+            lean_calls::init::prelude::panic_core(
+                &Inhabited::mk(ConstantInfo::from_obj(
+                    lean_calls::lean::declaration::INST_INHABITED_CONSTANT_INFO
+                        .get()
+                        .clone()
+                        .into_obj(),
+                )),
+                lean_obj::LString::new(&msg),
+            )
+        }
     }
 }
 
@@ -2183,14 +2246,22 @@ pub fn promise_checked(
 }
 
 /// `PromiseCheckedResult.commitChecked res env`: `env`'s kernel environment resolves the
-/// promise (outside an asynchronous branch the `assert!` is the original's).
+/// promise (outside an asynchronous branch, Lean's `assert!` panic).
 pub fn promise_checked_result_commit_checked(
     res: &lean_types::lean::environment::PromiseCheckedResult,
     env: LeanEnvironment,
 ) -> Obj {
     use lean_types::lean::environment::PromiseCheckedResultApi;
     if env.async_ctx_q().get().is_none() {
-        return orig::promise_checked_result_commit_checked(res, env);
+        // `assert! env.asyncCtx?.isSome`: Lean's panic, then nothing resolved
+        lean_calls::init::prelude::panic_core(
+            &Inhabited::mk(Obj::boxed(0)),
+            lean_obj::LString::new(
+                "PANIC at Lean.Environment.PromiseCheckedResult.commitChecked \
+                 Lean.Environment:1097:2: assertion violation: env.asyncCtx?.isSome\n  ",
+            ),
+        );
+        return Obj::boxed(0);
     }
     lean_calls::init::system::promise::resolve(to_kernel_env(env), res.checked_env_promise());
     Obj::boxed(0)
@@ -2309,19 +2380,43 @@ lean_obj::import! {
 }
 
 /// `Environment.enableRealizationsForConst env opts c`: a realization context for `c` (an unknown
-/// constant, or one outside the async context, panics through the original, with its message).
+/// constant, or one outside the async context, is Lean's panic, then `env`).
 pub fn enable_realizations_for_const(
     env: LeanEnvironment,
     opts: lean_types::lean::data::options::Options,
     c: Name,
 ) -> LeanEnvironment {
     use lean_types::lean::environment::{RealizationContext, RealizationContextApi};
+    // Lean's panics (a `BaseIO Unit` default), then `return env`
+    let panic = |line: u32, col: u32, msg: String| {
+        let m = format!(
+            "PANIC at Lean.Environment.enableRealizationsForConst Lean.Environment:{line}:{col}: {msg}"
+        );
+        lean_calls::init::prelude::panic_core(
+            &Inhabited::mk(Obj::boxed(0)),
+            lean_obj::LString::new(&m),
+        );
+    };
     if !contains(set_exporting(env.clone(), false), c.clone(), false) {
-        return orig::enable_realizations_for_const(env, opts, c);
+        panic(
+            1018,
+            4,
+            format!("declaration {} not found in environment", name_str_of(&c)),
+        );
+        return env;
     }
     if let Some(ctx) = env.async_ctx_q().get() {
         if !async_context_may_contain(ctx, &c) {
-            return orig::enable_realizations_for_const(env, opts, c);
+            panic(
+                1022,
+                6,
+                format!(
+                    "{} is outside current context {}",
+                    name_str_of(&c),
+                    name_str_of(ctx.decl_prefix())
+                ),
+            );
+            return env;
         }
     }
     if local_realization_ctxs(&env).contains(quick_cmp, &c) {
@@ -2480,7 +2575,7 @@ lean_obj::import! {
 }
 
 /// `setDefHeightOverride`'s write-once update (`_lam_0`, given the declaration and the height):
-/// the height recorded; a different one already recorded panics through the original.
+/// the height recorded; a different one already recorded is Lean's panic, then the map.
 pub fn sdho_lam_0(decl_name: Obj, height: u32, m: Obj) -> Obj {
     let dm = NameMapOf::<Obj>::from_obj(m);
     let n = Name::from_obj(decl_name);
@@ -2489,7 +2584,17 @@ pub fn sdho_lam_0(decl_name: Obj, height: u32, m: Obj) -> Obj {
             .insert(quick_cmp, n, Obj::boxed(height as usize))
             .into_obj(),
         Some(prev) if prev.unbox() == Some(height as usize) => dm.into_obj(),
-        Some(_) => orig::sdho_lam_0(n.into_obj(), height, dm.into_obj()),
+        Some(_) => {
+            let msg = format!(
+                "PANIC at Lean.setDefHeightOverride Lean.Environment:3262:8: definition height \
+                 override for `{}` is already set",
+                name_str_of(&n)
+            );
+            lean_calls::init::prelude::panic_core(
+                &Inhabited::mk(dm.into_obj()),
+                lean_obj::LString::new(&msg),
+            )
+        }
     }
 }
 
@@ -4275,7 +4380,7 @@ pub fn kernel_is_def_eq_guarded(
 }
 
 /// `toString n` of an extension's name, for the panic messages below.
-fn ext_name_string<S: Value>(ext: &EnvExtension<S>) -> String {
+pub(crate) fn ext_name_string<S: Value>(ext: &EnvExtension<S>) -> String {
     use lean_types::lean::environment::EnvExtensionApi;
     lean_calls::init::data::to_string::name::to_string(ext.name().clone(), true)
         .as_str()
