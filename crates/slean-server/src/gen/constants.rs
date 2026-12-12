@@ -3,11 +3,34 @@
 //! once and kept persistent; a constant's is ported as its `global`.
 
 lean_obj::import! {
+    fn f_l_lean_addmessagecontextfull_at_00lean_throwerror_at_00lean_throwerrorat_at_00lean_throwunknownidentifierat_at_00lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstinfo_at_00_private_lean_librarysuggestions_symbolfrequency_0_lean_librarysuggestions_importedrelevantconstants_spec_0_spec_0_spec_1_spec_10_spec_12_spec_14_spec_15(a0: lean_obj::Obj, a1: &lean_obj::Obj, a2: &lean_obj::Obj, a3: &lean_obj::Obj, a4: &lean_obj::Obj) -> lean_obj::Obj = "l_Lean_addMessageContextFull___at___00Lean_throwError___at___00Lean_throwErrorAt___at___00Lean_throwUnknownIdentifierAt___at___00Lean_throwUnknownConstantAt___at___00Lean_throwUnknownConstant___at___00Lean_getConstInfo___at___00__private_Lean_LibrarySuggestions_SymbolFrequency_0__Lean_LibrarySuggestions_importedRelevantConstants_spec__0_spec__0_spec__1_spec__10_spec__12_spec__14_spec__15";
+    fn f_l_lean_environment_contains(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: u8) -> u8 = "l_Lean_Environment_contains";
+    fn f_l_lean_environment_find_x3f(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: u8) -> lean_obj::Obj = "l_Lean_Environment_find_x3f";
+    fn f_l_lean_environment_getmoduleidxfor_x3f(a0: &lean_obj::Obj, a1: &lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Environment_getModuleIdxFor_x3f";
+    fn f_l_lean_environment_header(a0: &lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Environment_header";
+    fn f_l_lean_environment_setexporting(a0: lean_obj::Obj, a1: u8) -> lean_obj::Obj = "l_Lean_Environment_setExporting";
+    fn f_l_lean_environment_setrecordingdeps(a0: lean_obj::Obj, a1: u8) -> lean_obj::Obj = "l_Lean_Environment_setRecordingDeps";
+    fn f_l_lean_isprivatename(a0: &lean_obj::Obj) -> u8 = "l_Lean_isPrivateName";
+    fn f_l_lean_messagedata_note(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_MessageData_note";
+    fn f_l_lean_messagedata_ofconstname(a0: lean_obj::Obj, a1: u8) -> lean_obj::Obj = "l_Lean_MessageData_ofConstName";
+    fn f_l_lean_messagedata_ofname(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_MessageData_ofName";
+    fn f_l_lean_mkunknownidentifiermessage_at_00lean_throwunknownidentifierat_at_00lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstinfo_at_00_private_lean_librarysuggestions_symbolfrequency_0_lean_librarysuggestions_importedrelevantconstants_spec_0_spec_0_spec_1_spec_10_spec_11(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: &lean_obj::Obj, a3: &lean_obj::Obj, a4: &lean_obj::Obj, a5: &lean_obj::Obj) -> lean_obj::Obj = "l_Lean_mkUnknownIdentifierMessage___at___00Lean_throwUnknownIdentifierAt___at___00Lean_throwUnknownConstantAt___at___00Lean_throwUnknownConstant___at___00Lean_getConstInfo___at___00__private_Lean_LibrarySuggestions_SymbolFrequency_0__Lean_LibrarySuggestions_importedRelevantConstants_spec__0_spec__0_spec__1_spec__10_spec__11";
+    fn f_l_lean_mkunknownidentifiermessagecore_at_00lean_mkunknownidentifiermessage_at_00lean_throwunknownidentifierat_at_00lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstinfo_at_00_private_lean_librarysuggestions_symbolfrequency_0_lean_librarysuggestions_importedrelevantconstants_spec_0_spec_0_spec_1_spec_10_spec_11_spec_12_redarg(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: &lean_obj::Obj) -> lean_obj::Obj = "l_Lean_mkUnknownIdentifierMessageCore___at___00Lean_mkUnknownIdentifierMessage___at___00Lean_throwUnknownIdentifierAt___at___00Lean_throwUnknownConstantAt___at___00Lean_throwUnknownConstant___at___00Lean_getConstInfo___at___00__private_Lean_LibrarySuggestions_SymbolFrequency_0__Lean_LibrarySuggestions_importedRelevantConstants_spec__0_spec__0_spec__1_spec__10_spec__11_spec__12___redArg";
+    fn f_l_lean_name_isanonymous(a0: &lean_obj::Obj) -> u8 = "l_Lean_Name_isAnonymous";
     fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
     fn f_l_lean_name_mkstr2(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr2";
     fn f_l_lean_name_mkstr3(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr3";
     fn f_l_lean_name_mkstr4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr4";
     fn f_l_lean_name_mkstr5(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj, a4: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr5";
+    fn f_l_lean_persistenthashmap_mkemptyentriesarray_redarg() -> lean_obj::Obj = "l_Lean_PersistentHashMap_mkEmptyEntriesArray___redArg";
+    fn f_l_lean_replaceref(a0: &lean_obj::Obj, a1: &lean_obj::Obj) -> lean_obj::Obj = "l_Lean_replaceRef";
+    fn f_l_lean_stringtomessagedata(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_stringToMessageData";
+    fn f_l_lean_throwerror_at_00lean_throwerrorat_at_00lean_throwunknownidentifierat_at_00lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstinfo_at_00_private_lean_librarysuggestions_symbolfrequency_0_lean_librarysuggestions_importedrelevantconstants_spec_0_spec_0_spec_1_spec_10_spec_12_spec_14_redarg(a0: lean_obj::Obj, a1: &lean_obj::Obj, a2: &lean_obj::Obj, a3: &lean_obj::Obj, a4: &lean_obj::Obj) -> lean_obj::Obj = "l_Lean_throwError___at___00Lean_throwErrorAt___at___00Lean_throwUnknownIdentifierAt___at___00Lean_throwUnknownConstantAt___at___00Lean_throwUnknownConstant___at___00Lean_getConstInfo___at___00__private_Lean_LibrarySuggestions_SymbolFrequency_0__Lean_LibrarySuggestions_importedRelevantConstants_spec__0_spec__0_spec__1_spec__10_spec__12_spec__14___redArg";
+    fn f_l_lean_throwerrorat_at_00lean_throwunknownidentifierat_at_00lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstinfo_at_00_private_lean_librarysuggestions_symbolfrequency_0_lean_librarysuggestions_importedrelevantconstants_spec_0_spec_0_spec_1_spec_10_spec_12_redarg(a0: &lean_obj::Obj, a1: lean_obj::Obj, a2: &lean_obj::Obj, a3: &lean_obj::Obj, a4: &lean_obj::Obj, a5: &lean_obj::Obj) -> lean_obj::Obj = "l_Lean_throwErrorAt___at___00Lean_throwUnknownIdentifierAt___at___00Lean_throwUnknownConstantAt___at___00Lean_throwUnknownConstant___at___00Lean_getConstInfo___at___00__private_Lean_LibrarySuggestions_SymbolFrequency_0__Lean_LibrarySuggestions_importedRelevantConstants_spec__0_spec__0_spec__1_spec__10_spec__12___redArg";
+    fn f_l_lean_throwunknownconstant_at_00lean_getconstinfo_at_00_private_lean_librarysuggestions_symbolfrequency_0_lean_librarysuggestions_importedrelevantconstants_spec_0_spec_0_redarg(a0: lean_obj::Obj, a1: &lean_obj::Obj, a2: &lean_obj::Obj, a3: &lean_obj::Obj, a4: &lean_obj::Obj) -> lean_obj::Obj = "l_Lean_throwUnknownConstant___at___00Lean_getConstInfo___at___00__private_Lean_LibrarySuggestions_SymbolFrequency_0__Lean_LibrarySuggestions_importedRelevantConstants_spec__0_spec__0___redArg";
+    fn f_l_lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstinfo_at_00_private_lean_librarysuggestions_symbolfrequency_0_lean_librarysuggestions_importedrelevantconstants_spec_0_spec_0_spec_1_redarg(a0: &lean_obj::Obj, a1: lean_obj::Obj, a2: &lean_obj::Obj, a3: &lean_obj::Obj, a4: &lean_obj::Obj, a5: &lean_obj::Obj) -> lean_obj::Obj = "l_Lean_throwUnknownConstantAt___at___00Lean_throwUnknownConstant___at___00Lean_getConstInfo___at___00__private_Lean_LibrarySuggestions_SymbolFrequency_0__Lean_LibrarySuggestions_importedRelevantConstants_spec__0_spec__0_spec__1___redArg";
+    fn f_l_lean_throwunknownidentifierat_at_00lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstinfo_at_00_private_lean_librarysuggestions_symbolfrequency_0_lean_librarysuggestions_importedrelevantconstants_spec_0_spec_0_spec_1_spec_10_redarg(a0: &lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: &lean_obj::Obj, a4: &lean_obj::Obj, a5: &lean_obj::Obj, a6: &lean_obj::Obj) -> lean_obj::Obj = "l_Lean_throwUnknownIdentifierAt___at___00Lean_throwUnknownConstantAt___at___00Lean_throwUnknownConstant___at___00Lean_getConstInfo___at___00__private_Lean_LibrarySuggestions_SymbolFrequency_0__Lean_LibrarySuggestions_importedRelevantConstants_spec__0_spec__0_spec__1_spec__10___redArg";
+    fn f_lean_st_ref_get(a0: &lean_obj::Obj) -> lean_obj::Obj = "lean_st_ref_get";
     pap fn p_l_lean_ir_emitllvm_insttostringrefcountkind_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_IR_EmitLLVM_instToStringRefcountKind___lam__0___boxed" / 1;
     pap fn p_l_lean_server_instinhabitedrpcprocedure_default_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Server_instInhabitedRpcProcedure_default___lam__0___boxed" / 4;
     pap fn p_l_lean_widget_instrpcencodablegetgotolocationparams_dec_00_x40_lean_server_fileworker_widgetrequests_1564534894_hygctx_hyg_1_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Widget_instRpcEncodableGetGoToLocationParams_dec_00___x40_Lean_Server_FileWorker_WidgetRequests_1564534894____hygCtx___hyg_1____boxed" / 2;
@@ -40,6 +63,12 @@ lean_obj::import! {
     pap fn p_l_lean_widget_instrpcencodablewidgetinstance_enc_00_x40_lean_widget_types_2243429567_hygctx_hyg_1_0() -> lean_obj::closure::Closure = "l_Lean_Widget_instRpcEncodableWidgetInstance_enc_00___x40_Lean_Widget_Types_2243429567____hygCtx___hyg_1_" / 2;
 }
 
+lean_obj::global! {
+    pub static G_L_LEAN_INSTINHABITEDSYNTHNORMMEMOSLOT_DEFAULT: lean_obj::Obj = "l_Lean_instInhabitedSynthNormMemoSlot_default";
+    pub static G_L_LEAN_OPTIONS_EMPTY: lean_obj::Obj = "l_Lean_Options_empty";
+    pub static G_L_LEAN_UNKNOWNIDENTIFIERMESSAGETAG: lean_obj::Obj = "l_Lean_unknownIdentifierMessageTag";
+}
+
 /// `Lean.IR.EmitLLVM.instToStringRefcountKind`
 pub fn c_l_lean_ir_emitllvm_insttostringrefcountkind() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
@@ -51,6 +80,232 @@ pub fn c_l_lean_ir_emitllvm_insttostringrefcountkind() -> lean_obj::Obj {
 pub fn c_l_lean_ir_emitllvm_insttostringrefcountkind_closed_0() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         lean_obj::Value::into_obj(p_l_lean_ir_emitllvm_insttostringrefcountkind_lam_0_boxed_0())
+    });
+    V.get().clone()
+}
+
+/// `Lean.mkUnknownIdentifierMessageCore._at_.Lean.mkUnknownIdentifierMessage._at_.Lean.throwUnknownIdentifierAt._at_.Lean.throwUnknownConstantAt._at_.Lean.throwUnknownConstant._at_.Lean.getConstInfo._at_._private.Lean.LibrarySuggestions.SymbolFrequency.0.Lean.LibrarySuggestions.importedRelevantConstants.spec_0.spec_0.spec_1.spec_10.spec_11.spec_12._redArg._closed_0`
+pub fn c_l_lean_mkunknownidentifiermessagecore_at_00lean_mkunknownidentifiermessage_at_00lean_throwunknownidentifierat_at_00lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstinfo_at_00_private_lean_librarysuggestions_symbolfrequency_0_lean_librarysuggestions_importedrelevantconstants_spec_0_spec_0_spec_1_spec_10_spec_11_spec_12_redarg_closed_0()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| f_l_lean_persistenthashmap_mkemptyentriesarray_redarg());
+    V.get().clone()
+}
+
+/// `Lean.mkUnknownIdentifierMessageCore._at_.Lean.mkUnknownIdentifierMessage._at_.Lean.throwUnknownIdentifierAt._at_.Lean.throwUnknownConstantAt._at_.Lean.throwUnknownConstant._at_.Lean.getConstInfo._at_._private.Lean.LibrarySuggestions.SymbolFrequency.0.Lean.LibrarySuggestions.importedRelevantConstants.spec_0.spec_0.spec_1.spec_10.spec_11.spec_12._redArg._closed_1`
+pub fn c_l_lean_mkunknownidentifiermessagecore_at_00lean_mkunknownidentifiermessage_at_00lean_throwunknownidentifierat_at_00lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstinfo_at_00_private_lean_librarysuggestions_symbolfrequency_0_lean_librarysuggestions_importedrelevantconstants_spec_0_spec_0_spec_1_spec_10_spec_11_spec_12_redarg_closed_1()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_mkunknownidentifiermessagecore_at_00lean_mkunknownidentifiermessage_at_00lean_throwunknownidentifierat_at_00lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstinfo_at_00_private_lean_librarysuggestions_symbolfrequency_0_lean_librarysuggestions_importedrelevantconstants_spec_0_spec_0_spec_1_spec_10_spec_11_spec_12_redarg_closed_0();
+        lean_obj::Obj::new_ctor(0, [x_1.clone()], 0).finish()
+    });
+    V.get().clone()
+}
+
+/// `Lean.mkUnknownIdentifierMessageCore._at_.Lean.mkUnknownIdentifierMessage._at_.Lean.throwUnknownIdentifierAt._at_.Lean.throwUnknownConstantAt._at_.Lean.throwUnknownConstant._at_.Lean.getConstInfo._at_._private.Lean.LibrarySuggestions.SymbolFrequency.0.Lean.LibrarySuggestions.importedRelevantConstants.spec_0.spec_0.spec_1.spec_10.spec_11.spec_12._redArg._closed_10`
+pub fn c_l_lean_mkunknownidentifiermessagecore_at_00lean_mkunknownidentifiermessage_at_00lean_throwunknownidentifierat_at_00lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstinfo_at_00_private_lean_librarysuggestions_symbolfrequency_0_lean_librarysuggestions_importedrelevantconstants_spec_0_spec_0_spec_1_spec_10_spec_11_spec_12_redarg_closed_10()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        lean_obj::Value::into_obj(lean_obj::LString::new("A public declaration `"))
+    });
+    V.get().clone()
+}
+
+/// `Lean.mkUnknownIdentifierMessageCore._at_.Lean.mkUnknownIdentifierMessage._at_.Lean.throwUnknownIdentifierAt._at_.Lean.throwUnknownConstantAt._at_.Lean.throwUnknownConstant._at_.Lean.getConstInfo._at_._private.Lean.LibrarySuggestions.SymbolFrequency.0.Lean.LibrarySuggestions.importedRelevantConstants.spec_0.spec_0.spec_1.spec_10.spec_11.spec_12._redArg._closed_11`
+pub fn c_l_lean_mkunknownidentifiermessagecore_at_00lean_mkunknownidentifiermessage_at_00lean_throwunknownidentifierat_at_00lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstinfo_at_00_private_lean_librarysuggestions_symbolfrequency_0_lean_librarysuggestions_importedrelevantconstants_spec_0_spec_0_spec_1_spec_10_spec_11_spec_12_redarg_closed_11()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_mkunknownidentifiermessagecore_at_00lean_mkunknownidentifiermessage_at_00lean_throwunknownidentifierat_at_00lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstinfo_at_00_private_lean_librarysuggestions_symbolfrequency_0_lean_librarysuggestions_importedrelevantconstants_spec_0_spec_0_spec_1_spec_10_spec_11_spec_12_redarg_closed_10();
+        f_l_lean_stringtomessagedata(x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `Lean.mkUnknownIdentifierMessageCore._at_.Lean.mkUnknownIdentifierMessage._at_.Lean.throwUnknownIdentifierAt._at_.Lean.throwUnknownConstantAt._at_.Lean.throwUnknownConstant._at_.Lean.getConstInfo._at_._private.Lean.LibrarySuggestions.SymbolFrequency.0.Lean.LibrarySuggestions.importedRelevantConstants.spec_0.spec_0.spec_1.spec_10.spec_11.spec_12._redArg._closed_12`
+pub fn c_l_lean_mkunknownidentifiermessagecore_at_00lean_mkunknownidentifiermessage_at_00lean_throwunknownidentifierat_at_00lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstinfo_at_00_private_lean_librarysuggestions_symbolfrequency_0_lean_librarysuggestions_importedrelevantconstants_spec_0_spec_0_spec_1_spec_10_spec_11_spec_12_redarg_closed_12()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        lean_obj::Value::into_obj(lean_obj::LString::new(
+            "` exists but is imported privately; consider adding `public import ",
+        ))
+    });
+    V.get().clone()
+}
+
+/// `Lean.mkUnknownIdentifierMessageCore._at_.Lean.mkUnknownIdentifierMessage._at_.Lean.throwUnknownIdentifierAt._at_.Lean.throwUnknownConstantAt._at_.Lean.throwUnknownConstant._at_.Lean.getConstInfo._at_._private.Lean.LibrarySuggestions.SymbolFrequency.0.Lean.LibrarySuggestions.importedRelevantConstants.spec_0.spec_0.spec_1.spec_10.spec_11.spec_12._redArg._closed_13`
+pub fn c_l_lean_mkunknownidentifiermessagecore_at_00lean_mkunknownidentifiermessage_at_00lean_throwunknownidentifierat_at_00lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstinfo_at_00_private_lean_librarysuggestions_symbolfrequency_0_lean_librarysuggestions_importedrelevantconstants_spec_0_spec_0_spec_1_spec_10_spec_11_spec_12_redarg_closed_13()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_mkunknownidentifiermessagecore_at_00lean_mkunknownidentifiermessage_at_00lean_throwunknownidentifierat_at_00lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstinfo_at_00_private_lean_librarysuggestions_symbolfrequency_0_lean_librarysuggestions_importedrelevantconstants_spec_0_spec_0_spec_1_spec_10_spec_11_spec_12_redarg_closed_12();
+        f_l_lean_stringtomessagedata(x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `Lean.mkUnknownIdentifierMessageCore._at_.Lean.mkUnknownIdentifierMessage._at_.Lean.throwUnknownIdentifierAt._at_.Lean.throwUnknownConstantAt._at_.Lean.throwUnknownConstant._at_.Lean.getConstInfo._at_._private.Lean.LibrarySuggestions.SymbolFrequency.0.Lean.LibrarySuggestions.importedRelevantConstants.spec_0.spec_0.spec_1.spec_10.spec_11.spec_12._redArg._closed_14`
+pub fn c_l_lean_mkunknownidentifiermessagecore_at_00lean_mkunknownidentifiermessage_at_00lean_throwunknownidentifierat_at_00lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstinfo_at_00_private_lean_librarysuggestions_symbolfrequency_0_lean_librarysuggestions_importedrelevantconstants_spec_0_spec_0_spec_1_spec_10_spec_11_spec_12_redarg_closed_14()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("`.")));
+    V.get().clone()
+}
+
+/// `Lean.mkUnknownIdentifierMessageCore._at_.Lean.mkUnknownIdentifierMessage._at_.Lean.throwUnknownIdentifierAt._at_.Lean.throwUnknownConstantAt._at_.Lean.throwUnknownConstant._at_.Lean.getConstInfo._at_._private.Lean.LibrarySuggestions.SymbolFrequency.0.Lean.LibrarySuggestions.importedRelevantConstants.spec_0.spec_0.spec_1.spec_10.spec_11.spec_12._redArg._closed_15`
+pub fn c_l_lean_mkunknownidentifiermessagecore_at_00lean_mkunknownidentifiermessage_at_00lean_throwunknownidentifierat_at_00lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstinfo_at_00_private_lean_librarysuggestions_symbolfrequency_0_lean_librarysuggestions_importedrelevantconstants_spec_0_spec_0_spec_1_spec_10_spec_11_spec_12_redarg_closed_15()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_mkunknownidentifiermessagecore_at_00lean_mkunknownidentifiermessage_at_00lean_throwunknownidentifierat_at_00lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstinfo_at_00_private_lean_librarysuggestions_symbolfrequency_0_lean_librarysuggestions_importedrelevantconstants_spec_0_spec_0_spec_1_spec_10_spec_11_spec_12_redarg_closed_14();
+        f_l_lean_stringtomessagedata(x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `Lean.mkUnknownIdentifierMessageCore._at_.Lean.mkUnknownIdentifierMessage._at_.Lean.throwUnknownIdentifierAt._at_.Lean.throwUnknownConstantAt._at_.Lean.throwUnknownConstant._at_.Lean.getConstInfo._at_._private.Lean.LibrarySuggestions.SymbolFrequency.0.Lean.LibrarySuggestions.importedRelevantConstants.spec_0.spec_0.spec_1.spec_10.spec_11.spec_12._redArg._closed_16`
+pub fn c_l_lean_mkunknownidentifiermessagecore_at_00lean_mkunknownidentifiermessage_at_00lean_throwunknownidentifierat_at_00lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstinfo_at_00_private_lean_librarysuggestions_symbolfrequency_0_lean_librarysuggestions_importedrelevantconstants_spec_0_spec_0_spec_1_spec_10_spec_11_spec_12_redarg_closed_16()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("` (from `")));
+    V.get().clone()
+}
+
+/// `Lean.mkUnknownIdentifierMessageCore._at_.Lean.mkUnknownIdentifierMessage._at_.Lean.throwUnknownIdentifierAt._at_.Lean.throwUnknownConstantAt._at_.Lean.throwUnknownConstant._at_.Lean.getConstInfo._at_._private.Lean.LibrarySuggestions.SymbolFrequency.0.Lean.LibrarySuggestions.importedRelevantConstants.spec_0.spec_0.spec_1.spec_10.spec_11.spec_12._redArg._closed_17`
+pub fn c_l_lean_mkunknownidentifiermessagecore_at_00lean_mkunknownidentifiermessage_at_00lean_throwunknownidentifierat_at_00lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstinfo_at_00_private_lean_librarysuggestions_symbolfrequency_0_lean_librarysuggestions_importedrelevantconstants_spec_0_spec_0_spec_1_spec_10_spec_11_spec_12_redarg_closed_17()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_mkunknownidentifiermessagecore_at_00lean_mkunknownidentifiermessage_at_00lean_throwunknownidentifierat_at_00lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstinfo_at_00_private_lean_librarysuggestions_symbolfrequency_0_lean_librarysuggestions_importedrelevantconstants_spec_0_spec_0_spec_1_spec_10_spec_11_spec_12_redarg_closed_16();
+        f_l_lean_stringtomessagedata(x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `Lean.mkUnknownIdentifierMessageCore._at_.Lean.mkUnknownIdentifierMessage._at_.Lean.throwUnknownIdentifierAt._at_.Lean.throwUnknownConstantAt._at_.Lean.throwUnknownConstant._at_.Lean.getConstInfo._at_._private.Lean.LibrarySuggestions.SymbolFrequency.0.Lean.LibrarySuggestions.importedRelevantConstants.spec_0.spec_0.spec_1.spec_10.spec_11.spec_12._redArg._closed_18`
+pub fn c_l_lean_mkunknownidentifiermessagecore_at_00lean_mkunknownidentifiermessage_at_00lean_throwunknownidentifierat_at_00lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstinfo_at_00_private_lean_librarysuggestions_symbolfrequency_0_lean_librarysuggestions_importedrelevantconstants_spec_0_spec_0_spec_1_spec_10_spec_11_spec_12_redarg_closed_18()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        lean_obj::Value::into_obj(lean_obj::LString::new(
+            "`) exists but would need to be public to access here.",
+        ))
+    });
+    V.get().clone()
+}
+
+/// `Lean.mkUnknownIdentifierMessageCore._at_.Lean.mkUnknownIdentifierMessage._at_.Lean.throwUnknownIdentifierAt._at_.Lean.throwUnknownConstantAt._at_.Lean.throwUnknownConstant._at_.Lean.getConstInfo._at_._private.Lean.LibrarySuggestions.SymbolFrequency.0.Lean.LibrarySuggestions.importedRelevantConstants.spec_0.spec_0.spec_1.spec_10.spec_11.spec_12._redArg._closed_19`
+pub fn c_l_lean_mkunknownidentifiermessagecore_at_00lean_mkunknownidentifiermessage_at_00lean_throwunknownidentifierat_at_00lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstinfo_at_00_private_lean_librarysuggestions_symbolfrequency_0_lean_librarysuggestions_importedrelevantconstants_spec_0_spec_0_spec_1_spec_10_spec_11_spec_12_redarg_closed_19()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_mkunknownidentifiermessagecore_at_00lean_mkunknownidentifiermessage_at_00lean_throwunknownidentifierat_at_00lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstinfo_at_00_private_lean_librarysuggestions_symbolfrequency_0_lean_librarysuggestions_importedrelevantconstants_spec_0_spec_0_spec_1_spec_10_spec_11_spec_12_redarg_closed_18();
+        f_l_lean_stringtomessagedata(x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `Lean.mkUnknownIdentifierMessageCore._at_.Lean.mkUnknownIdentifierMessage._at_.Lean.throwUnknownIdentifierAt._at_.Lean.throwUnknownConstantAt._at_.Lean.throwUnknownConstant._at_.Lean.getConstInfo._at_._private.Lean.LibrarySuggestions.SymbolFrequency.0.Lean.LibrarySuggestions.importedRelevantConstants.spec_0.spec_0.spec_1.spec_10.spec_11.spec_12._redArg._closed_2`
+pub fn c_l_lean_mkunknownidentifiermessagecore_at_00lean_mkunknownidentifiermessage_at_00lean_throwunknownidentifierat_at_00lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstinfo_at_00_private_lean_librarysuggestions_symbolfrequency_0_lean_librarysuggestions_importedrelevantconstants_spec_0_spec_0_spec_1_spec_10_spec_11_spec_12_redarg_closed_2()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = G_L_LEAN_INSTINHABITEDSYNTHNORMMEMOSLOT_DEFAULT
+            .get()
+            .clone();
+        let x_2 = c_l_lean_mkunknownidentifiermessagecore_at_00lean_mkunknownidentifiermessage_at_00lean_throwunknownidentifierat_at_00lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstinfo_at_00_private_lean_librarysuggestions_symbolfrequency_0_lean_librarysuggestions_importedrelevantconstants_spec_0_spec_0_spec_1_spec_10_spec_11_spec_12_redarg_closed_1();
+        let x_3 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(0));
+        lean_obj::Obj::new_ctor(
+            0,
+            [
+                x_3.clone(),
+                x_3.clone(),
+                x_3.clone(),
+                x_3.clone(),
+                x_2.clone(),
+                x_2.clone(),
+                x_2.clone(),
+                x_2.clone(),
+                x_2.clone(),
+                x_2.clone(),
+                x_2.clone(),
+                x_1.clone(),
+            ],
+            0,
+        )
+        .finish()
+    });
+    V.get().clone()
+}
+
+/// `Lean.mkUnknownIdentifierMessageCore._at_.Lean.mkUnknownIdentifierMessage._at_.Lean.throwUnknownIdentifierAt._at_.Lean.throwUnknownConstantAt._at_.Lean.throwUnknownConstant._at_.Lean.getConstInfo._at_._private.Lean.LibrarySuggestions.SymbolFrequency.0.Lean.LibrarySuggestions.importedRelevantConstants.spec_0.spec_0.spec_1.spec_10.spec_11.spec_12._redArg._closed_3`
+pub fn c_l_lean_mkunknownidentifiermessagecore_at_00lean_mkunknownidentifiermessage_at_00lean_throwunknownidentifierat_at_00lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstinfo_at_00_private_lean_librarysuggestions_symbolfrequency_0_lean_librarysuggestions_importedrelevantconstants_spec_0_spec_0_spec_1_spec_10_spec_11_spec_12_redarg_closed_3()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let _x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(32));
+        let x_2 = lean_obj::Value::into_obj(lean_obj::LArray::<lean_obj::Obj>::new());
+        lean_obj::Obj::new_ctor(0, [x_2.clone()], 0).finish()
+    });
+    V.get().clone()
+}
+
+/// `Lean.mkUnknownIdentifierMessageCore._at_.Lean.mkUnknownIdentifierMessage._at_.Lean.throwUnknownIdentifierAt._at_.Lean.throwUnknownConstantAt._at_.Lean.throwUnknownConstant._at_.Lean.getConstInfo._at_._private.Lean.LibrarySuggestions.SymbolFrequency.0.Lean.LibrarySuggestions.importedRelevantConstants.spec_0.spec_0.spec_1.spec_10.spec_11.spec_12._redArg._closed_4`
+pub fn c_l_lean_mkunknownidentifiermessagecore_at_00lean_mkunknownidentifiermessage_at_00lean_throwunknownidentifierat_at_00lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstinfo_at_00_private_lean_librarysuggestions_symbolfrequency_0_lean_librarysuggestions_importedrelevantconstants_spec_0_spec_0_spec_1_spec_10_spec_11_spec_12_redarg_closed_4()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = 5usize;
+        let x_2 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(0));
+        let _x_3 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(32));
+        let x_4 = lean_obj::Value::into_obj(lean_obj::LArray::<lean_obj::Obj>::new());
+        let x_5 = c_l_lean_mkunknownidentifiermessagecore_at_00lean_mkunknownidentifiermessage_at_00lean_throwunknownidentifierat_at_00lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstinfo_at_00_private_lean_librarysuggestions_symbolfrequency_0_lean_librarysuggestions_importedrelevantconstants_spec_0_spec_0_spec_1_spec_10_spec_11_spec_12_redarg_closed_3();
+        lean_obj::Obj::new_ctor(0, [x_5.clone(), x_4.clone(), x_2.clone(), x_2.clone()], 8)
+            .usize(0, x_1)
+            .finish()
+    });
+    V.get().clone()
+}
+
+/// `Lean.mkUnknownIdentifierMessageCore._at_.Lean.mkUnknownIdentifierMessage._at_.Lean.throwUnknownIdentifierAt._at_.Lean.throwUnknownConstantAt._at_.Lean.throwUnknownConstant._at_.Lean.getConstInfo._at_._private.Lean.LibrarySuggestions.SymbolFrequency.0.Lean.LibrarySuggestions.importedRelevantConstants.spec_0.spec_0.spec_1.spec_10.spec_11.spec_12._redArg._closed_5`
+pub fn c_l_lean_mkunknownidentifiermessagecore_at_00lean_mkunknownidentifiermessage_at_00lean_throwunknownidentifierat_at_00lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstinfo_at_00_private_lean_librarysuggestions_symbolfrequency_0_lean_librarysuggestions_importedrelevantconstants_spec_0_spec_0_spec_1_spec_10_spec_11_spec_12_redarg_closed_5()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = lean_obj::Obj::boxed(1);
+        let x_2 = c_l_lean_mkunknownidentifiermessagecore_at_00lean_mkunknownidentifiermessage_at_00lean_throwunknownidentifierat_at_00lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstinfo_at_00_private_lean_librarysuggestions_symbolfrequency_0_lean_librarysuggestions_importedrelevantconstants_spec_0_spec_0_spec_1_spec_10_spec_11_spec_12_redarg_closed_4();
+        let x_3 = c_l_lean_mkunknownidentifiermessagecore_at_00lean_mkunknownidentifiermessage_at_00lean_throwunknownidentifierat_at_00lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstinfo_at_00_private_lean_librarysuggestions_symbolfrequency_0_lean_librarysuggestions_importedrelevantconstants_spec_0_spec_0_spec_1_spec_10_spec_11_spec_12_redarg_closed_1();
+        lean_obj::Obj::new_ctor(0, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
+    });
+    V.get().clone()
+}
+
+/// `Lean.mkUnknownIdentifierMessageCore._at_.Lean.mkUnknownIdentifierMessage._at_.Lean.throwUnknownIdentifierAt._at_.Lean.throwUnknownConstantAt._at_.Lean.throwUnknownConstant._at_.Lean.getConstInfo._at_._private.Lean.LibrarySuggestions.SymbolFrequency.0.Lean.LibrarySuggestions.importedRelevantConstants.spec_0.spec_0.spec_1.spec_10.spec_11.spec_12._redArg._closed_6`
+pub fn c_l_lean_mkunknownidentifiermessagecore_at_00lean_mkunknownidentifiermessage_at_00lean_throwunknownidentifierat_at_00lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstinfo_at_00_private_lean_librarysuggestions_symbolfrequency_0_lean_librarysuggestions_importedrelevantconstants_spec_0_spec_0_spec_1_spec_10_spec_11_spec_12_redarg_closed_6()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        lean_obj::Value::into_obj(lean_obj::LString::new("A private declaration `"))
+    });
+    V.get().clone()
+}
+
+/// `Lean.mkUnknownIdentifierMessageCore._at_.Lean.mkUnknownIdentifierMessage._at_.Lean.throwUnknownIdentifierAt._at_.Lean.throwUnknownConstantAt._at_.Lean.throwUnknownConstant._at_.Lean.getConstInfo._at_._private.Lean.LibrarySuggestions.SymbolFrequency.0.Lean.LibrarySuggestions.importedRelevantConstants.spec_0.spec_0.spec_1.spec_10.spec_11.spec_12._redArg._closed_7`
+pub fn c_l_lean_mkunknownidentifiermessagecore_at_00lean_mkunknownidentifiermessage_at_00lean_throwunknownidentifierat_at_00lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstinfo_at_00_private_lean_librarysuggestions_symbolfrequency_0_lean_librarysuggestions_importedrelevantconstants_spec_0_spec_0_spec_1_spec_10_spec_11_spec_12_redarg_closed_7()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_mkunknownidentifiermessagecore_at_00lean_mkunknownidentifiermessage_at_00lean_throwunknownidentifierat_at_00lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstinfo_at_00_private_lean_librarysuggestions_symbolfrequency_0_lean_librarysuggestions_importedrelevantconstants_spec_0_spec_0_spec_1_spec_10_spec_11_spec_12_redarg_closed_6();
+        f_l_lean_stringtomessagedata(x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `Lean.mkUnknownIdentifierMessageCore._at_.Lean.mkUnknownIdentifierMessage._at_.Lean.throwUnknownIdentifierAt._at_.Lean.throwUnknownConstantAt._at_.Lean.throwUnknownConstant._at_.Lean.getConstInfo._at_._private.Lean.LibrarySuggestions.SymbolFrequency.0.Lean.LibrarySuggestions.importedRelevantConstants.spec_0.spec_0.spec_1.spec_10.spec_11.spec_12._redArg._closed_8`
+pub fn c_l_lean_mkunknownidentifiermessagecore_at_00lean_mkunknownidentifiermessage_at_00lean_throwunknownidentifierat_at_00lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstinfo_at_00_private_lean_librarysuggestions_symbolfrequency_0_lean_librarysuggestions_importedrelevantconstants_spec_0_spec_0_spec_1_spec_10_spec_11_spec_12_redarg_closed_8()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        lean_obj::Value::into_obj(lean_obj::LString::new(
+            "` (from the current module) exists but would need to be public to access here.",
+        ))
+    });
+    V.get().clone()
+}
+
+/// `Lean.mkUnknownIdentifierMessageCore._at_.Lean.mkUnknownIdentifierMessage._at_.Lean.throwUnknownIdentifierAt._at_.Lean.throwUnknownConstantAt._at_.Lean.throwUnknownConstant._at_.Lean.getConstInfo._at_._private.Lean.LibrarySuggestions.SymbolFrequency.0.Lean.LibrarySuggestions.importedRelevantConstants.spec_0.spec_0.spec_1.spec_10.spec_11.spec_12._redArg._closed_9`
+pub fn c_l_lean_mkunknownidentifiermessagecore_at_00lean_mkunknownidentifiermessage_at_00lean_throwunknownidentifierat_at_00lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstinfo_at_00_private_lean_librarysuggestions_symbolfrequency_0_lean_librarysuggestions_importedrelevantconstants_spec_0_spec_0_spec_1_spec_10_spec_11_spec_12_redarg_closed_9()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_mkunknownidentifiermessagecore_at_00lean_mkunknownidentifiermessage_at_00lean_throwunknownidentifierat_at_00lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstinfo_at_00_private_lean_librarysuggestions_symbolfrequency_0_lean_librarysuggestions_importedrelevantconstants_spec_0_spec_0_spec_1_spec_10_spec_11_spec_12_redarg_closed_8();
+        f_l_lean_stringtomessagedata(x_1.clone())
     });
     V.get().clone()
 }
@@ -987,6 +1242,43 @@ pub fn c_l_lean_server_test_cancel_tacticwait_for_unblock_closed_4() -> lean_obj
         let x_2 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(1024));
         let x_3 = c_l_lean_server_test_cancel_tacticwait_for_unblock_closed_1();
         lean_obj::Obj::new_ctor(3, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
+    });
+    V.get().clone()
+}
+
+/// `Lean.throwUnknownConstantAt._at_.Lean.throwUnknownConstant._at_.Lean.getConstInfo._at_._private.Lean.LibrarySuggestions.SymbolFrequency.0.Lean.LibrarySuggestions.importedRelevantConstants.spec_0.spec_0.spec_1._redArg._closed_0`
+pub fn c_l_lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstinfo_at_00_private_lean_librarysuggestions_symbolfrequency_0_lean_librarysuggestions_importedrelevantconstants_spec_0_spec_0_spec_1_redarg_closed_0()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        lean_obj::Value::into_obj(lean_obj::LString::new("Unknown constant `"))
+    });
+    V.get().clone()
+}
+
+/// `Lean.throwUnknownConstantAt._at_.Lean.throwUnknownConstant._at_.Lean.getConstInfo._at_._private.Lean.LibrarySuggestions.SymbolFrequency.0.Lean.LibrarySuggestions.importedRelevantConstants.spec_0.spec_0.spec_1._redArg._closed_1`
+pub fn c_l_lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstinfo_at_00_private_lean_librarysuggestions_symbolfrequency_0_lean_librarysuggestions_importedrelevantconstants_spec_0_spec_0_spec_1_redarg_closed_1()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstinfo_at_00_private_lean_librarysuggestions_symbolfrequency_0_lean_librarysuggestions_importedrelevantconstants_spec_0_spec_0_spec_1_redarg_closed_0();
+        f_l_lean_stringtomessagedata(x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `Lean.throwUnknownConstantAt._at_.Lean.throwUnknownConstant._at_.Lean.getConstInfo._at_._private.Lean.LibrarySuggestions.SymbolFrequency.0.Lean.LibrarySuggestions.importedRelevantConstants.spec_0.spec_0.spec_1._redArg._closed_2`
+pub fn c_l_lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstinfo_at_00_private_lean_librarysuggestions_symbolfrequency_0_lean_librarysuggestions_importedrelevantconstants_spec_0_spec_0_spec_1_redarg_closed_2()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("`")));
+    V.get().clone()
+}
+
+/// `Lean.throwUnknownConstantAt._at_.Lean.throwUnknownConstant._at_.Lean.getConstInfo._at_._private.Lean.LibrarySuggestions.SymbolFrequency.0.Lean.LibrarySuggestions.importedRelevantConstants.spec_0.spec_0.spec_1._redArg._closed_3`
+pub fn c_l_lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstinfo_at_00_private_lean_librarysuggestions_symbolfrequency_0_lean_librarysuggestions_importedrelevantconstants_spec_0_spec_0_spec_1_redarg_closed_3()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstinfo_at_00_private_lean_librarysuggestions_symbolfrequency_0_lean_librarysuggestions_importedrelevantconstants_spec_0_spec_0_spec_1_redarg_closed_2();
+        f_l_lean_stringtomessagedata(x_1.clone())
     });
     V.get().clone()
 }
@@ -2334,4 +2626,429 @@ pub fn c_l_private_lean_widget_taggedtext_0_lean_widget_taggedtext_instmonadpret
         lean_obj::Obj::boxed(x_1 as usize)
     });
     V.get().clone()
+}
+
+/// `Lean.addMessageContextFull._at_.Lean.throwError._at_.Lean.throwErrorAt._at_.Lean.throwUnknownIdentifierAt._at_.Lean.throwUnknownConstantAt._at_.Lean.throwUnknownConstant._at_.Lean.getConstInfo._at_._private.Lean.LibrarySuggestions.SymbolFrequency.0.Lean.LibrarySuggestions.importedRelevantConstants.spec_0.spec_0.spec_1.spec_10.spec_12.spec_14.spec_15` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lean_addmessagecontextfull_at_00lean_throwerror_at_00lean_throwerrorat_at_00lean_throwunknownidentifierat_at_00lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstinfo_at_00_private_lean_librarysuggestions_symbolfrequency_0_lean_librarysuggestions_importedrelevantconstants_spec_0_spec_0_spec_1_spec_10_spec_12_spec_14_spec_15(
+    p_1: lean_obj::Obj,
+    p_2: &lean_obj::Obj,
+    p_3: &lean_obj::Obj,
+    p_4: &lean_obj::Obj,
+    p_5: &lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2.clone();
+    let mut x_3 = p_3.clone();
+    let mut x_4 = p_4.clone();
+    let mut x_5 = p_5.clone();
+    let mut _x_6 = lean_obj::Obj::boxed(0);
+    let x_7 = f_lean_st_ref_get(&x_5);
+    let x_8 = x_7.ctor().expect("a constructor object").field(0).clone();
+    let x_9 = 0u8;
+    let x_10 = f_l_lean_environment_setrecordingdeps(x_8.clone(), x_9);
+    let x_11 = f_lean_st_ref_get(&x_3);
+    let x_12 = x_4.ctor().expect("a constructor object").field(0).clone();
+    let x_13 = x_11.ctor().expect("a constructor object").field(0).clone();
+    let x_14 = x_2.ctor().expect("a constructor object").field(2).clone();
+    let x_15 = x_12.ctor().expect("a constructor object").field(2).clone();
+    let mut x_16 = lean_obj::Obj::new_ctor(
+        0,
+        [x_10.clone(), x_13.clone(), x_14.clone(), x_15.clone()],
+        0,
+    )
+    .finish();
+    let mut x_17 = lean_obj::Obj::new_ctor(3, [x_16.clone(), x_1.clone()], 0).finish();
+    let mut x_18 = lean_obj::Obj::new_ctor(0, [x_17.clone()], 0).finish();
+    return x_18;
+}
+
+/// `Lean.getConstInfo._at_._private.Lean.LibrarySuggestions.SymbolFrequency.0.Lean.LibrarySuggestions.importedRelevantConstants.spec_0` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lean_getconstinfo_at_00_private_lean_librarysuggestions_symbolfrequency_0_lean_librarysuggestions_importedrelevantconstants_spec_0(
+    p_1: lean_obj::Obj,
+    p_2: &lean_obj::Obj,
+    p_3: &lean_obj::Obj,
+    p_4: &lean_obj::Obj,
+    p_5: &lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2.clone();
+    let mut x_3 = p_3.clone();
+    let mut x_4 = p_4.clone();
+    let mut x_5 = p_5.clone();
+    let mut _x_6 = lean_obj::Obj::boxed(0);
+    let x_7 = f_lean_st_ref_get(&x_5);
+    let x_8 = x_7.ctor().expect("a constructor object").field(0).clone();
+    let x_9 = 0u8;
+    let x_10 = f_l_lean_environment_find_x3f(x_8.clone(), x_1.clone(), x_9);
+    match x_10
+        .unbox()
+        .unwrap_or_else(|| usize::from(x_10.tag().expect("an object")))
+    {
+        0 => {
+            let x_11 = f_l_lean_throwunknownconstant_at_00lean_getconstinfo_at_00_private_lean_librarysuggestions_symbolfrequency_0_lean_librarysuggestions_importedrelevantconstants_spec_0_spec_0_redarg(x_1.clone(), &x_2, &x_3, &x_4, &x_5);
+            return x_11;
+        }
+        1 => {
+            let x_12 = x_10.ctor().expect("a constructor object").field(0).clone();
+            let mut _x_13 = lean_obj::Obj::boxed(0);
+            let mut x_16 = lean_obj::Obj::new_ctor(0, [x_12.clone()], 0).finish();
+            let mut x_15 = x_16.clone();
+            return x_15;
+        }
+        _ => unreachable!("a case with no alternative for its value"),
+    }
+}
+
+/// `Lean.mkUnknownIdentifierMessage._at_.Lean.throwUnknownIdentifierAt._at_.Lean.throwUnknownConstantAt._at_.Lean.throwUnknownConstant._at_.Lean.getConstInfo._at_._private.Lean.LibrarySuggestions.SymbolFrequency.0.Lean.LibrarySuggestions.importedRelevantConstants.spec_0.spec_0.spec_1.spec_10.spec_11` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lean_mkunknownidentifiermessage_at_00lean_throwunknownidentifierat_at_00lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstinfo_at_00_private_lean_librarysuggestions_symbolfrequency_0_lean_librarysuggestions_importedrelevantconstants_spec_0_spec_0_spec_1_spec_10_spec_11(
+    p_1: lean_obj::Obj,
+    p_2: lean_obj::Obj,
+    p_3: &lean_obj::Obj,
+    p_4: &lean_obj::Obj,
+    p_5: &lean_obj::Obj,
+    p_6: &lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2;
+    let mut _x_3 = p_3.clone();
+    let mut _x_4 = p_4.clone();
+    let mut _x_5 = p_5.clone();
+    let mut x_6 = p_6.clone();
+    let mut _x_7 = lean_obj::Obj::boxed(0);
+    let x_8 = f_l_lean_mkunknownidentifiermessagecore_at_00lean_mkunknownidentifiermessage_at_00lean_throwunknownidentifierat_at_00lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstinfo_at_00_private_lean_librarysuggestions_symbolfrequency_0_lean_librarysuggestions_importedrelevantconstants_spec_0_spec_0_spec_1_spec_10_spec_11_spec_12_redarg(x_1.clone(), x_2.clone(), &x_6);
+    let x_9 = x_8.ctor().expect("a constructor object").field(0).clone();
+    let mut _x_10 = lean_obj::Obj::boxed(0);
+    let x_12 = G_L_LEAN_UNKNOWNIDENTIFIERMESSAGETAG.get().clone();
+    let mut x_13 = lean_obj::Obj::new_ctor(8, [x_12.clone(), x_9.clone()], 0).finish();
+    let mut x_15 = lean_obj::Obj::new_ctor(0, [x_13.clone()], 0).finish();
+    let mut x_14 = x_15.clone();
+    return x_14;
+}
+
+/// `Lean.mkUnknownIdentifierMessageCore._at_.Lean.mkUnknownIdentifierMessage._at_.Lean.throwUnknownIdentifierAt._at_.Lean.throwUnknownConstantAt._at_.Lean.throwUnknownConstant._at_.Lean.getConstInfo._at_._private.Lean.LibrarySuggestions.SymbolFrequency.0.Lean.LibrarySuggestions.importedRelevantConstants.spec_0.spec_0.spec_1.spec_10.spec_11.spec_12._redArg` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lean_mkunknownidentifiermessagecore_at_00lean_mkunknownidentifiermessage_at_00lean_throwunknownidentifierat_at_00lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstinfo_at_00_private_lean_librarysuggestions_symbolfrequency_0_lean_librarysuggestions_importedrelevantconstants_spec_0_spec_0_spec_1_spec_10_spec_11_spec_12_redarg(
+    p_1: lean_obj::Obj,
+    p_2: lean_obj::Obj,
+    p_3: &lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2;
+    let mut x_3 = p_3.clone();
+    let mut _x_4 = lean_obj::Obj::boxed(0);
+    let mut x_5 = lean_obj::Obj::boxed(0);
+    let x_6 = f_lean_st_ref_get(&x_3);
+    let x_7 = x_6.ctor().expect("a constructor object").field(0).clone();
+    let x_8 = f_l_lean_name_isanonymous(&x_2);
+    match x_8 {
+        0 => {
+            let x_9 = {
+                let c = x_7.ctor().expect("a constructor object");
+                c.u8(8 * (13 - c.num_objs()) + 0)
+            };
+            match x_9 {
+                0 => {
+                    let mut x_10 = lean_obj::Obj::new_ctor(0, [x_1.clone()], 0).finish();
+                    return x_10;
+                }
+                1 => {
+                    let x_11 = f_l_lean_environment_setexporting(x_7.clone(), x_8);
+                    let x_12 = f_l_lean_environment_contains(x_11.clone(), x_2.clone(), x_9);
+                    match x_12 {
+                        0 => {
+                            let mut x_13 = lean_obj::Obj::new_ctor(0, [x_1.clone()], 0).finish();
+                            return x_13;
+                        }
+                        1 => {
+                            let x_14 = c_l_lean_mkunknownidentifiermessagecore_at_00lean_mkunknownidentifiermessage_at_00lean_throwunknownidentifierat_at_00lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstinfo_at_00_private_lean_librarysuggestions_symbolfrequency_0_lean_librarysuggestions_importedrelevantconstants_spec_0_spec_0_spec_1_spec_10_spec_11_spec_12_redarg_closed_2();
+                            let x_15 = c_l_lean_mkunknownidentifiermessagecore_at_00lean_mkunknownidentifiermessage_at_00lean_throwunknownidentifierat_at_00lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstinfo_at_00_private_lean_librarysuggestions_symbolfrequency_0_lean_librarysuggestions_importedrelevantconstants_spec_0_spec_0_spec_1_spec_10_spec_11_spec_12_redarg_closed_5();
+                            let x_16 = G_L_LEAN_OPTIONS_EMPTY.get().clone();
+                            let mut x_17 = lean_obj::Obj::new_ctor(
+                                0,
+                                [x_11.clone(), x_14.clone(), x_15.clone(), x_16.clone()],
+                                0,
+                            )
+                            .finish();
+                            let x_18 = f_l_lean_messagedata_ofconstname(x_2.clone(), x_8);
+                            let mut x_19 =
+                                lean_obj::Obj::new_ctor(3, [x_17.clone(), x_18.clone()], 0)
+                                    .finish();
+                            let x_20 = f_l_lean_environment_getmoduleidxfor_x3f(&x_7, &x_2);
+                            match x_20
+                                .unbox()
+                                .unwrap_or_else(|| usize::from(x_20.tag().expect("an object")))
+                            {
+                                0 => {
+                                    let x_21 = c_l_lean_mkunknownidentifiermessagecore_at_00lean_mkunknownidentifiermessage_at_00lean_throwunknownidentifierat_at_00lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstinfo_at_00_private_lean_librarysuggestions_symbolfrequency_0_lean_librarysuggestions_importedrelevantconstants_spec_0_spec_0_spec_1_spec_10_spec_11_spec_12_redarg_closed_7();
+                                    let mut x_22 =
+                                        lean_obj::Obj::new_ctor(7, [x_21.clone(), x_19.clone()], 0)
+                                            .finish();
+                                    let x_23 = c_l_lean_mkunknownidentifiermessagecore_at_00lean_mkunknownidentifiermessage_at_00lean_throwunknownidentifierat_at_00lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstinfo_at_00_private_lean_librarysuggestions_symbolfrequency_0_lean_librarysuggestions_importedrelevantconstants_spec_0_spec_0_spec_1_spec_10_spec_11_spec_12_redarg_closed_9();
+                                    let mut x_24 =
+                                        lean_obj::Obj::new_ctor(7, [x_22.clone(), x_23.clone()], 0)
+                                            .finish();
+                                    let x_25 = f_l_lean_messagedata_note(x_24.clone());
+                                    let mut x_26 =
+                                        lean_obj::Obj::new_ctor(7, [x_1.clone(), x_25.clone()], 0)
+                                            .finish();
+                                    let mut x_27 =
+                                        lean_obj::Obj::new_ctor(0, [x_26.clone()], 0).finish();
+                                    return x_27;
+                                }
+                                1 => {
+                                    let x_28 =
+                                        x_20.ctor().expect("a constructor object").field(0).clone();
+                                    let mut _x_29 = lean_obj::Obj::boxed(0);
+                                    let x_31 = f_l_lean_environment_header(&x_7);
+                                    let x_32 =
+                                        x_31.ctor().expect("a constructor object").field(4).clone();
+                                    let x_33 = <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_28)).to_u64().and_then(|i| <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_32)).get(i as usize)).cloned().unwrap_or_else(|| std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_5).clone());
+                                    let x_34 = f_l_lean_isprivatename(&x_2);
+                                    match x_34 {
+                                        0 => {
+                                            let x_35 = c_l_lean_mkunknownidentifiermessagecore_at_00lean_mkunknownidentifiermessage_at_00lean_throwunknownidentifierat_at_00lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstinfo_at_00_private_lean_librarysuggestions_symbolfrequency_0_lean_librarysuggestions_importedrelevantconstants_spec_0_spec_0_spec_1_spec_10_spec_11_spec_12_redarg_closed_11();
+                                            let mut x_36 = lean_obj::Obj::new_ctor(
+                                                7,
+                                                [x_35.clone(), x_19.clone()],
+                                                0,
+                                            )
+                                            .finish();
+                                            let x_37 = c_l_lean_mkunknownidentifiermessagecore_at_00lean_mkunknownidentifiermessage_at_00lean_throwunknownidentifierat_at_00lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstinfo_at_00_private_lean_librarysuggestions_symbolfrequency_0_lean_librarysuggestions_importedrelevantconstants_spec_0_spec_0_spec_1_spec_10_spec_11_spec_12_redarg_closed_13();
+                                            let mut x_38 = lean_obj::Obj::new_ctor(
+                                                7,
+                                                [x_36.clone(), x_37.clone()],
+                                                0,
+                                            )
+                                            .finish();
+                                            let x_39 = f_l_lean_messagedata_ofname(x_33.clone());
+                                            let mut x_40 = lean_obj::Obj::new_ctor(
+                                                7,
+                                                [x_38.clone(), x_39.clone()],
+                                                0,
+                                            )
+                                            .finish();
+                                            let x_41 = c_l_lean_mkunknownidentifiermessagecore_at_00lean_mkunknownidentifiermessage_at_00lean_throwunknownidentifierat_at_00lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstinfo_at_00_private_lean_librarysuggestions_symbolfrequency_0_lean_librarysuggestions_importedrelevantconstants_spec_0_spec_0_spec_1_spec_10_spec_11_spec_12_redarg_closed_15();
+                                            let mut x_42 = lean_obj::Obj::new_ctor(
+                                                7,
+                                                [x_40.clone(), x_41.clone()],
+                                                0,
+                                            )
+                                            .finish();
+                                            let x_43 = f_l_lean_messagedata_note(x_42.clone());
+                                            let mut x_44 = lean_obj::Obj::new_ctor(
+                                                7,
+                                                [x_1.clone(), x_43.clone()],
+                                                0,
+                                            )
+                                            .finish();
+                                            let mut x_46 =
+                                                lean_obj::Obj::new_ctor(0, [x_44.clone()], 0)
+                                                    .finish();
+                                            let mut x_45 = x_46.clone();
+                                            return x_45;
+                                        }
+                                        1 => {
+                                            let x_47 = c_l_lean_mkunknownidentifiermessagecore_at_00lean_mkunknownidentifiermessage_at_00lean_throwunknownidentifierat_at_00lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstinfo_at_00_private_lean_librarysuggestions_symbolfrequency_0_lean_librarysuggestions_importedrelevantconstants_spec_0_spec_0_spec_1_spec_10_spec_11_spec_12_redarg_closed_7();
+                                            let mut x_48 = lean_obj::Obj::new_ctor(
+                                                7,
+                                                [x_47.clone(), x_19.clone()],
+                                                0,
+                                            )
+                                            .finish();
+                                            let x_49 = c_l_lean_mkunknownidentifiermessagecore_at_00lean_mkunknownidentifiermessage_at_00lean_throwunknownidentifierat_at_00lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstinfo_at_00_private_lean_librarysuggestions_symbolfrequency_0_lean_librarysuggestions_importedrelevantconstants_spec_0_spec_0_spec_1_spec_10_spec_11_spec_12_redarg_closed_17();
+                                            let mut x_50 = lean_obj::Obj::new_ctor(
+                                                7,
+                                                [x_48.clone(), x_49.clone()],
+                                                0,
+                                            )
+                                            .finish();
+                                            let x_51 = f_l_lean_messagedata_ofname(x_33.clone());
+                                            let mut x_52 = lean_obj::Obj::new_ctor(
+                                                7,
+                                                [x_50.clone(), x_51.clone()],
+                                                0,
+                                            )
+                                            .finish();
+                                            let x_53 = c_l_lean_mkunknownidentifiermessagecore_at_00lean_mkunknownidentifiermessage_at_00lean_throwunknownidentifierat_at_00lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstinfo_at_00_private_lean_librarysuggestions_symbolfrequency_0_lean_librarysuggestions_importedrelevantconstants_spec_0_spec_0_spec_1_spec_10_spec_11_spec_12_redarg_closed_19();
+                                            let mut x_54 = lean_obj::Obj::new_ctor(
+                                                7,
+                                                [x_52.clone(), x_53.clone()],
+                                                0,
+                                            )
+                                            .finish();
+                                            let x_55 = f_l_lean_messagedata_note(x_54.clone());
+                                            let mut x_56 = lean_obj::Obj::new_ctor(
+                                                7,
+                                                [x_1.clone(), x_55.clone()],
+                                                0,
+                                            )
+                                            .finish();
+                                            let mut x_58 =
+                                                lean_obj::Obj::new_ctor(0, [x_56.clone()], 0)
+                                                    .finish();
+                                            let mut x_57 = x_58.clone();
+                                            return x_57;
+                                        }
+                                        _ => {
+                                            unreachable!("a case with no alternative for its value")
+                                        }
+                                    }
+                                }
+                                _ => unreachable!("a case with no alternative for its value"),
+                            }
+                        }
+                        _ => unreachable!("a case with no alternative for its value"),
+                    }
+                }
+                _ => unreachable!("a case with no alternative for its value"),
+            }
+        }
+        1 => {
+            let mut x_60 = lean_obj::Obj::new_ctor(0, [x_1.clone()], 0).finish();
+            return x_60;
+        }
+        _ => unreachable!("a case with no alternative for its value"),
+    }
+}
+
+/// `Lean.throwError._at_.Lean.throwErrorAt._at_.Lean.throwUnknownIdentifierAt._at_.Lean.throwUnknownConstantAt._at_.Lean.throwUnknownConstant._at_.Lean.getConstInfo._at_._private.Lean.LibrarySuggestions.SymbolFrequency.0.Lean.LibrarySuggestions.importedRelevantConstants.spec_0.spec_0.spec_1.spec_10.spec_12.spec_14._redArg` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lean_throwerror_at_00lean_throwerrorat_at_00lean_throwunknownidentifierat_at_00lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstinfo_at_00_private_lean_librarysuggestions_symbolfrequency_0_lean_librarysuggestions_importedrelevantconstants_spec_0_spec_0_spec_1_spec_10_spec_12_spec_14_redarg(
+    p_1: lean_obj::Obj,
+    p_2: &lean_obj::Obj,
+    p_3: &lean_obj::Obj,
+    p_4: &lean_obj::Obj,
+    p_5: &lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2.clone();
+    let mut x_3 = p_3.clone();
+    let mut x_4 = p_4.clone();
+    let mut x_5 = p_5.clone();
+    let mut _x_6 = lean_obj::Obj::boxed(0);
+    let x_7 = x_4.ctor().expect("a constructor object").field(2).clone();
+    let x_8 = f_l_lean_addmessagecontextfull_at_00lean_throwerror_at_00lean_throwerrorat_at_00lean_throwunknownidentifierat_at_00lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstinfo_at_00_private_lean_librarysuggestions_symbolfrequency_0_lean_librarysuggestions_importedrelevantconstants_spec_0_spec_0_spec_1_spec_10_spec_12_spec_14_spec_15(x_1.clone(), &x_2, &x_3, &x_4, &x_5);
+    let x_9 = x_8.ctor().expect("a constructor object").field(0).clone();
+    let mut _x_10 = lean_obj::Obj::boxed(0);
+    let mut x_12 = lean_obj::Obj::new_ctor(0, [x_7.clone(), x_9.clone()], 0).finish();
+    let mut x_14 = lean_obj::Obj::new_ctor(1, [x_12.clone()], 0).finish();
+    let mut x_13 = x_14.clone();
+    return x_13;
+}
+
+/// `Lean.throwErrorAt._at_.Lean.throwUnknownIdentifierAt._at_.Lean.throwUnknownConstantAt._at_.Lean.throwUnknownConstant._at_.Lean.getConstInfo._at_._private.Lean.LibrarySuggestions.SymbolFrequency.0.Lean.LibrarySuggestions.importedRelevantConstants.spec_0.spec_0.spec_1.spec_10.spec_12._redArg` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lean_throwerrorat_at_00lean_throwunknownidentifierat_at_00lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstinfo_at_00_private_lean_librarysuggestions_symbolfrequency_0_lean_librarysuggestions_importedrelevantconstants_spec_0_spec_0_spec_1_spec_10_spec_12_redarg(
+    p_1: &lean_obj::Obj,
+    p_2: lean_obj::Obj,
+    p_3: &lean_obj::Obj,
+    p_4: &lean_obj::Obj,
+    p_5: &lean_obj::Obj,
+    p_6: &lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1.clone();
+    let mut x_2 = p_2;
+    let mut x_3 = p_3.clone();
+    let mut x_4 = p_4.clone();
+    let mut x_5 = p_5.clone();
+    let mut x_6 = p_6.clone();
+    let mut _x_7 = lean_obj::Obj::boxed(0);
+    let x_8 = x_5.ctor().expect("a constructor object").field(0).clone();
+    let x_9 = x_5.ctor().expect("a constructor object").field(1).clone();
+    let x_10 = x_5.ctor().expect("a constructor object").field(2).clone();
+    let x_11 = {
+        let c = x_5.ctor().expect("a constructor object");
+        c.u16(8 * (3 - c.num_objs()) + 0)
+    };
+    let x_12 = {
+        let c = x_5.ctor().expect("a constructor object");
+        c.u8(8 * (3 - c.num_objs()) + 2)
+    };
+    let x_13 = {
+        let c = x_5.ctor().expect("a constructor object");
+        c.u8(8 * (3 - c.num_objs()) + 3)
+    };
+    let x_14 = f_l_lean_replaceref(&x_1, &x_10);
+    let mut x_15 = lean_obj::Obj::new_ctor(0, [x_8.clone(), x_9.clone(), x_14.clone()], 4)
+        .u16(0, x_11)
+        .u8(2, x_12)
+        .u8(3, x_13)
+        .finish();
+    let x_16 = f_l_lean_throwerror_at_00lean_throwerrorat_at_00lean_throwunknownidentifierat_at_00lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstinfo_at_00_private_lean_librarysuggestions_symbolfrequency_0_lean_librarysuggestions_importedrelevantconstants_spec_0_spec_0_spec_1_spec_10_spec_12_spec_14_redarg(x_2.clone(), &x_3, &x_4, &x_15, &x_6);
+    return x_16;
+}
+
+/// `Lean.throwUnknownConstant._at_.Lean.getConstInfo._at_._private.Lean.LibrarySuggestions.SymbolFrequency.0.Lean.LibrarySuggestions.importedRelevantConstants.spec_0.spec_0._redArg` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lean_throwunknownconstant_at_00lean_getconstinfo_at_00_private_lean_librarysuggestions_symbolfrequency_0_lean_librarysuggestions_importedrelevantconstants_spec_0_spec_0_redarg(
+    p_1: lean_obj::Obj,
+    p_2: &lean_obj::Obj,
+    p_3: &lean_obj::Obj,
+    p_4: &lean_obj::Obj,
+    p_5: &lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2.clone();
+    let mut x_3 = p_3.clone();
+    let mut x_4 = p_4.clone();
+    let mut x_5 = p_5.clone();
+    let mut _x_6 = lean_obj::Obj::boxed(0);
+    let x_7 = x_4.ctor().expect("a constructor object").field(2).clone();
+    let x_8 = f_l_lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstinfo_at_00_private_lean_librarysuggestions_symbolfrequency_0_lean_librarysuggestions_importedrelevantconstants_spec_0_spec_0_spec_1_redarg(&x_7, x_1.clone(), &x_2, &x_3, &x_4, &x_5);
+    return x_8;
+}
+
+/// `Lean.throwUnknownConstantAt._at_.Lean.throwUnknownConstant._at_.Lean.getConstInfo._at_._private.Lean.LibrarySuggestions.SymbolFrequency.0.Lean.LibrarySuggestions.importedRelevantConstants.spec_0.spec_0.spec_1._redArg` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstinfo_at_00_private_lean_librarysuggestions_symbolfrequency_0_lean_librarysuggestions_importedrelevantconstants_spec_0_spec_0_spec_1_redarg(
+    p_1: &lean_obj::Obj,
+    p_2: lean_obj::Obj,
+    p_3: &lean_obj::Obj,
+    p_4: &lean_obj::Obj,
+    p_5: &lean_obj::Obj,
+    p_6: &lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1.clone();
+    let mut x_2 = p_2;
+    let mut x_3 = p_3.clone();
+    let mut x_4 = p_4.clone();
+    let mut x_5 = p_5.clone();
+    let mut x_6 = p_6.clone();
+    let mut _x_7 = lean_obj::Obj::boxed(0);
+    let x_8 = c_l_lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstinfo_at_00_private_lean_librarysuggestions_symbolfrequency_0_lean_librarysuggestions_importedrelevantconstants_spec_0_spec_0_spec_1_redarg_closed_1();
+    let x_9 = 0u8;
+    let x_10 = f_l_lean_messagedata_ofconstname(x_2.clone(), x_9);
+    let mut x_11 = lean_obj::Obj::new_ctor(7, [x_8.clone(), x_10.clone()], 0).finish();
+    let x_12 = c_l_lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstinfo_at_00_private_lean_librarysuggestions_symbolfrequency_0_lean_librarysuggestions_importedrelevantconstants_spec_0_spec_0_spec_1_redarg_closed_3();
+    let mut x_13 = lean_obj::Obj::new_ctor(7, [x_11.clone(), x_12.clone()], 0).finish();
+    let x_14 = f_l_lean_throwunknownidentifierat_at_00lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstinfo_at_00_private_lean_librarysuggestions_symbolfrequency_0_lean_librarysuggestions_importedrelevantconstants_spec_0_spec_0_spec_1_spec_10_redarg(&x_1, x_13.clone(), x_2.clone(), &x_3, &x_4, &x_5, &x_6);
+    return x_14;
+}
+
+/// `Lean.throwUnknownIdentifierAt._at_.Lean.throwUnknownConstantAt._at_.Lean.throwUnknownConstant._at_.Lean.getConstInfo._at_._private.Lean.LibrarySuggestions.SymbolFrequency.0.Lean.LibrarySuggestions.importedRelevantConstants.spec_0.spec_0.spec_1.spec_10._redArg` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lean_throwunknownidentifierat_at_00lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstinfo_at_00_private_lean_librarysuggestions_symbolfrequency_0_lean_librarysuggestions_importedrelevantconstants_spec_0_spec_0_spec_1_spec_10_redarg(
+    p_1: &lean_obj::Obj,
+    p_2: lean_obj::Obj,
+    p_3: lean_obj::Obj,
+    p_4: &lean_obj::Obj,
+    p_5: &lean_obj::Obj,
+    p_6: &lean_obj::Obj,
+    p_7: &lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1.clone();
+    let mut x_2 = p_2;
+    let mut x_3 = p_3;
+    let mut x_4 = p_4.clone();
+    let mut x_5 = p_5.clone();
+    let mut x_6 = p_6.clone();
+    let mut x_7 = p_7.clone();
+    let mut _x_8 = lean_obj::Obj::boxed(0);
+    let x_9 = f_l_lean_mkunknownidentifiermessage_at_00lean_throwunknownidentifierat_at_00lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstinfo_at_00_private_lean_librarysuggestions_symbolfrequency_0_lean_librarysuggestions_importedrelevantconstants_spec_0_spec_0_spec_1_spec_10_spec_11(x_2.clone(), x_3.clone(), &x_4, &x_5, &x_6, &x_7);
+    let x_10 = x_9.ctor().expect("a constructor object").field(0).clone();
+    let x_11 = f_l_lean_throwerrorat_at_00lean_throwunknownidentifierat_at_00lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstinfo_at_00_private_lean_librarysuggestions_symbolfrequency_0_lean_librarysuggestions_importedrelevantconstants_spec_0_spec_0_spec_1_spec_10_spec_12_redarg(&x_1, x_10.clone(), &x_4, &x_5, &x_6, &x_7);
+    return x_11;
 }
