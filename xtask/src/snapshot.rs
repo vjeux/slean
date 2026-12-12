@@ -510,6 +510,37 @@ fn run_test(
         }
         None => c.check("the mid-proof tactic is in the file", false, String::new),
     }
+    // FR9: a candidate that adds a declaration the kernel never checked (`addDecl` under
+    // `debug.skipKernelTC` from `run_tac`) and proves `False` with it is not closed; the
+    // reference Lean accepts the same proof in a file.
+    let rsrc = crate::util::repo_root().join("tests/snapshot/replay.lean");
+    let rfile = dir.join("Replay.lean");
+    std::fs::copy(&rsrc, &rfile).map_err(|e| format!("{}: {e}", rsrc.display()))?;
+    let rtext = std::fs::read_to_string(&rfile).map_err(|e| e.to_string())?;
+    let rhole = find_sorries(&rtext)
+        .into_iter()
+        .next()
+        .ok_or("tests/snapshot/replay.lean: no sorry")?;
+    let mut rs = SnapshotSession::open(&slean, &rfile, &[], None)?;
+    let rcap = rs
+        .capture(rhole.line, rhole.character, Some(600_000))
+        .map_err(|e| format!("capture (replay): {e}"))?;
+    let rid = rcap["snapshotId"].as_str().unwrap_or_default().to_string();
+    let exploit = "run_tac do\n  Lean.withOptions (fun o => o.setBool `debug.skipKernelTC true) <| Lean.addDecl <| .thmDecl {\n    name := `bad2, levelParams := [], type := Lean.mkConst ``False, value := Lean.mkConst ``True.intro }\nexact bad2";
+    let rb = rs
+        .branch(&rid, &[exploit.to_string()], &BranchArgs::default())
+        .map_err(|e| format!("branch (replay): {e}"))?;
+    rs.close();
+    let r0 = &rb["results"][0];
+    c.check(
+        "a proof resting on a declaration the kernel never checked is not closed (kernel replay)",
+        r0["ok"] == true
+            && r0["closed"] == false
+            && r0["error"]
+                .as_str()
+                .is_some_and(|t| t.contains("kernel replay")),
+        || rb.to_string(),
+    );
 
     // FR3: branches, parallel and sequential, identical verdicts.
     let mut verdicts: Vec<Vec<bool>> = vec![];

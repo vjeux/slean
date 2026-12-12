@@ -667,6 +667,58 @@ fn nat_to_usize(n: &Nat) -> usize {
     n.to_small().unwrap_or(usize::MAX)
 }
 
+lean_obj::import! {
+    /// `Lean.Kernel.Environment.replay newConstants env` (`Lean.Replay`, what `leanchecker` runs).
+    fn kernel_replay(
+        new_constants: lean_types::lean_std::data::hash_map::basic::HashMap<Name, lean_types::lean::declaration::ConstantInfo>,
+        env: lean_types::lean::environment::KernelEnvironment,
+    ) -> Result<lean_types::lean::environment::KernelEnvironment, lean_types::init::system::io_error::Error> = "l_Lean_Kernel_Environment_replay";
+}
+
+/// The constants `after` has that `before` lacks, replayed through the kernel into `before`:
+/// the kernel's error if one is not accepted.
+fn replay_added(before: &LeanEnvironment, after: &LeanEnvironment) -> Result<(), String> {
+    use lean_containers::hash_map::HashMapExt as _;
+    use lean_types::lean::data::s_map::SMapApi as _;
+    use lean_types::lean::environment::KernelEnvironmentApi as _;
+    let kbefore = slean_env::environment::to_kernel_env(before.clone());
+    let kafter = slean_env::environment::to_kernel_env(after.clone());
+    let constants = kafter.constants();
+    let mut added = 0usize;
+    let new_constants = lean_containers::phash_map::raw::foldl(
+        constants.map2(),
+        lean_types::lean_std::data::hash_map::basic::HashMap::<
+            Name,
+            lean_types::lean::declaration::ConstantInfo,
+        >::empty(),
+        |acc, n, c| {
+            let n = Name::cast_ref(n);
+            if slean_env::environment::kernel_find_q(kbefore.clone(), n.clone())
+                .get()
+                .is_some()
+            {
+                acc
+            } else {
+                added += 1;
+                acc.insert(
+                    n.clone(),
+                    lean_types::lean::declaration::ConstantInfo::cast_ref(c).clone(),
+                )
+            }
+        },
+    );
+    if added == 0 {
+        return Ok(());
+    }
+    kernel_replay(new_constants, kbefore)
+        .map(|_| ())
+        .map_err(|e| {
+            lean_calls::init::system::io_error::to_string(e)
+                .as_str()
+                .to_string()
+        })
+}
+
 /// The auxiliary local of `g`'s context (a recursive declaration's own name) that `proof` uses,
 /// if any.
 fn recursive_reference(
@@ -746,6 +798,7 @@ pub fn run_candidate(
         Shared::new(stx),
         parent.guard.clone(),
     );
+    let parent_env = Shared::new(env.clone());
     let (kernel, max_hb_usize) = (opts.kernel_check, nat_to_usize(&max_hb));
     let x = crate::support::closure_monadic_fn::<lean_types::monad::TermFamily>(0, move |tm, _| {
         let goals = goals.get().clone();
@@ -770,6 +823,15 @@ pub fn run_candidate(
             s.proof_done = true;
             let m = tm.inner_mut();
             let env = m.env();
+            // The constants the candidate added (a metaprogram's `addDecl`, perhaps with
+            // `debug.skipKernelTC`): replayed through the kernel first, so that a proof cannot
+            // rest on a declaration the kernel never checked (spec 032 FR9).
+            if kernel && let Err(e) = replay_added(parent_env.get(), &env) {
+                s.not_closed = Some(format!("kernel replay: {e}"));
+                s.kernel_checked = Some(false);
+                *sc.lock().expect("branch scratch") = s;
+                return Ok(remaining.into_obj());
+            }
             let sorry_ax = crate::support::name(&["sorryAx"]);
             let mut checked = true;
             for g in goals.iter() {
