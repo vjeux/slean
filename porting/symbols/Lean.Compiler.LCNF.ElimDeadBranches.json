@@ -1,0 +1,4 @@
+{"module": "Lean.Compiler.LCNF.ElimDeadBranches", "symbols": [
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Compiler.LCNF.ElimDeadBranches","form":"init","modules":1,"references":1,"symbol":"initialize_Lean_Compiler_LCNF_ElimDeadBranches"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Compiler.LCNF.elimDeadBranches","form":"global","modules":1,"references":1,"symbol":"l_Lean_Compiler_LCNF_elimDeadBranches"}
+]}

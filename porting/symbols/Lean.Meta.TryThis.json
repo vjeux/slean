@@ -1,0 +1,9 @@
+{"module": "Lean.Meta.TryThis", "symbols": [
+{"boxed":null,"by_library":{"Batteries":1,"Lean":3,"Mathlib":3},"decl":"Lean.Meta.TryThis","form":"init","modules":7,"references":7,"symbol":"initialize_Lean_Meta_TryThis"},
+{"boxed":"l_Lean_Meta_Tactic_TryThis_SuggestionText_prettyExtra___boxed","by_library":{"Mathlib":1},"decl":"Lean.Meta.Tactic.TryThis.SuggestionText.prettyExtra","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Tactic_TryThis_SuggestionText_prettyExtra"},
+{"boxed":"l_Lean_Meta_Tactic_TryThis_Suggestion_processEdit___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.Tactic.TryThis.Suggestion.processEdit","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Tactic_TryThis_Suggestion_processEdit"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Meta.Tactic.TryThis.format.inputWidth","form":"global","modules":1,"references":1,"symbol":"l_Lean_Meta_Tactic_TryThis_format_inputWidth"},
+{"boxed":null,"by_library":{"Aesop":1},"decl":"Lean.Meta.Tactic.TryThis.getIndentAndColumn","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Tactic_TryThis_getIndentAndColumn"},
+{"boxed":null,"by_library":{"Lean":3,"Mathlib":1},"decl":"Lean.Meta.Tactic.TryThis.instImpl._@.Lean.Meta.TryThis.3141183573._hygCtx._hyg.12","form":"global","modules":4,"references":4,"symbol":"l_Lean_Meta_Tactic_TryThis_instImpl_00___x40_Lean_Meta_TryThis_3141183573____hygCtx___hyg_12_"},
+{"boxed":null,"by_library":{"Lean":5},"decl":"Lean.Meta.Tactic.TryThis.instInhabitedSuggestion.default","form":"global","modules":4,"references":5,"symbol":"l_Lean_Meta_Tactic_TryThis_instInhabitedSuggestion_default"}
+]}

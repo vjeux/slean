@@ -1,0 +1,5 @@
+{"module": "Lake.Util.Cycle", "symbols": [
+{"boxed":null,"by_library":{"Lake":3},"decl":"Lake.Util.Cycle","form":"init","modules":3,"references":3,"symbol":"initialize_Lake_Util_Cycle"},
+{"boxed":null,"by_library":{"Lake":1},"decl":"Lake.instMonadCallStackOfCallStackTOfMonad._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lake_instMonadCallStackOfCallStackTOfMonad___redArg"},
+{"boxed":null,"by_library":{"Lake":1},"decl":"Lake.instMonadCallStackOfOfMonadLiftOfMonadFunctor._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lake_instMonadCallStackOfOfMonadLiftOfMonadFunctor___redArg"}
+]}

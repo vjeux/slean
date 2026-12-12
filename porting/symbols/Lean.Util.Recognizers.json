@@ -1,0 +1,11 @@
+{"module": "Lean.Util.Recognizers", "symbols": [
+{"boxed":null,"by_library":{"Lean":6},"decl":"Lean.Util.Recognizers","form":"init","modules":6,"references":6,"symbol":"initialize_Lean_Util_Recognizers"},
+{"boxed":"l_Lean_Expr_arrayLit_x3f___boxed","by_library":{"Lean":3},"decl":"Lean.Expr.arrayLit?","form":"call","modules":2,"references":3,"symbol":"l_Lean_Expr_arrayLit_x3f"},
+{"boxed":"l_Lean_Expr_isDIte___boxed","by_library":{"Lean":4,"Mathlib":1},"decl":"Lean.Expr.isDIte","form":"call","modules":4,"references":5,"symbol":"l_Lean_Expr_isDIte"},
+{"boxed":"l_Lean_Expr_isEq___boxed","by_library":{"Lean":13,"Mathlib":3},"decl":"Lean.Expr.isEq","form":"call","modules":12,"references":16,"symbol":"l_Lean_Expr_isEq"},
+{"boxed":"l_Lean_Expr_isHEq___boxed","by_library":{"Lean":19,"Mathlib":2},"decl":"Lean.Expr.isHEq","form":"call","modules":15,"references":21,"symbol":"l_Lean_Expr_isHEq"},
+{"boxed":"l_Lean_Expr_isIte___boxed","by_library":{"Lean":4,"Mathlib":1},"decl":"Lean.Expr.isIte","form":"call","modules":4,"references":5,"symbol":"l_Lean_Expr_isIte"},
+{"boxed":null,"by_library":{"Lean":4},"decl":"Lean.Expr.name?","form":"call","modules":3,"references":4,"symbol":"l_Lean_Expr_name_x3f"},
+{"boxed":"l_Lean_Expr_natAdd_x3f___boxed","by_library":{"Lean":4},"decl":"Lean.Expr.natAdd?","form":"call","modules":1,"references":4,"symbol":"l_Lean_Expr_natAdd_x3f"},
+{"boxed":"l_Lean_Expr_prod_x3f___boxed","by_library":{"Lean":1},"decl":"Lean.Expr.prod?","form":"call","modules":1,"references":1,"symbol":"l_Lean_Expr_prod_x3f"}
+]}

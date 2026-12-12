@@ -1,0 +1,36 @@
+# spec 040 FR41: the ports whose call into compiled Lean (lean_calls, import!) is their own
+# symbol, known when the check landed (Dec 12, 2026). In the all-Rust binary each recurses until
+# the stack overflows. `cargo xtask byname-check --check` fails on any site not listed; the
+# port's owner deletes its line when the site is fixed. Format: port<TAB>symbol.
+core_m_ops::instantiate_value_level_params	l_Lean_Core_instantiateValueLevelParams
+environment::mk_fallback_const_info	l___private_Lean_Environment_0__Lean_Environment_mkFallbackConstInfo
+vocab::declaration::inductive_val_bang	l_Lean_ConstantInfo_inductiveVal_x21
+vocab::declaration::value_bang	l_Lean_ConstantInfo_value_x21
+vocab::expr::app_arg_bang	l_Lean_Expr_appArg_x21
+vocab::expr::app_arg_bang_prime	l_Lean_Expr_appArg_x21_x27
+vocab::expr::app_fn_bang	l_Lean_Expr_appFn_x21
+vocab::expr::app_fn_bang_prime	l_Lean_Expr_appFn_x21_x27
+vocab::expr::binding_body_bang	l_Lean_Expr_bindingBody_x21
+vocab::expr::binding_domain_bang	l_Lean_Expr_bindingDomain_x21
+vocab::expr::binding_info_bang	l_Lean_Expr_bindingInfo_x21
+vocab::expr::binding_name_bang	l_Lean_Expr_bindingName_x21
+vocab::expr::bvar_idx_bang	l_Lean_Expr_bvarIdx_x21
+vocab::expr::const_levels_bang	l_Lean_Expr_constLevels_x21
+vocab::expr::const_name_bang	l_Lean_Expr_constName_x21
+vocab::expr::fvar_id_bang	l_Lean_Expr_fvarId_x21
+vocab::expr::let_body_bang	l_Lean_Expr_letBody_x21
+vocab::expr::let_name_bang	l_Lean_Expr_letName_x21
+vocab::expr::let_nondep_bang	l_Lean_Expr_letNondep_x21
+vocab::expr::let_type_bang	l_Lean_Expr_letType_x21
+vocab::expr::let_value_bang	l_Lean_Expr_letValue_x21
+vocab::expr::lit_value_bang	l_Lean_Expr_litValue_x21
+vocab::expr::mdata_expr_bang	l_Lean_Expr_mdataExpr_x21
+vocab::expr::mvar_id_bang	l_Lean_Expr_mvarId_x21
+vocab::expr::proj_expr_bang	l_Lean_Expr_projExpr_x21
+vocab::expr::proj_idx_bang	l_Lean_Expr_projIdx_x21
+vocab::expr::sort_level_bang	l_Lean_Expr_sortLevel_x21
+vocab::level::mvar_id_bang	l_Lean_Level_mvarId_x21
+vocab::local_context::get_at_q	l_Lean_LocalContext_getAt_x3f
+vocab::local_context::last_decl	l_Lean_LocalContext_lastDecl
+vocab::local_context::set_binder_info	l_Lean_LocalDecl_setBinderInfo
+vocab::local_context::value	l_Lean_LocalDecl_value

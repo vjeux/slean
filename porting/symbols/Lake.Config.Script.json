@@ -1,0 +1,4 @@
+{"module": "Lake.Config.Script", "symbols": [
+{"boxed":null,"by_library":{"Lake":2},"decl":"Lake.Config.Script","form":"init","modules":2,"references":2,"symbol":"initialize_Lake_Config_Script"},
+{"boxed":"l_Lake_Script_run___boxed","by_library":{"Lake":2},"decl":"Lake.Script.run","form":"call","modules":1,"references":2,"symbol":"l_Lake_Script_run"}
+]}

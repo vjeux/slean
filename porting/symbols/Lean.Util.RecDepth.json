@@ -1,0 +1,4 @@
+{"module": "Lean.Util.RecDepth", "symbols": [
+{"boxed":null,"by_library":{"Lean":3},"decl":"Lean.Util.RecDepth","form":"init","modules":3,"references":3,"symbol":"initialize_Lean_Util_RecDepth"},
+{"boxed":null,"by_library":{"Aesop":3,"Batteries":5,"Lake":1,"Lean":97,"Mathlib":37,"Qq":1},"decl":"Lean.maxRecDepth","form":"global","modules":82,"references":144,"symbol":"l_Lean_maxRecDepth"}
+]}

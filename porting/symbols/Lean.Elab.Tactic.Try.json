@@ -1,0 +1,4 @@
+{"module": "Lean.Elab.Tactic.Try", "symbols": [
+{"boxed":null,"by_library":{"Lean":2,"Mathlib":2},"decl":"Lean.Elab.Tactic.Try","form":"init","modules":4,"references":4,"symbol":"initialize_Lean_Elab_Tactic_Try"},
+{"boxed":"l_Lean_Elab_Tactic_Try_collectTryCoreSuggestions___boxed","by_library":{"Lean":1},"decl":"Lean.Elab.Tactic.Try.collectTryCoreSuggestions","form":"call","modules":1,"references":1,"symbol":"l_Lean_Elab_Tactic_Try_collectTryCoreSuggestions"}
+]}
