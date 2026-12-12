@@ -5,6 +5,41 @@
 use crate::fx::FxHashSet;
 use crate::obj::*;
 use slean_rt::lean::*;
+use std::cell::RefCell;
+use std::thread::LocalKey;
+
+thread_local! {
+    /// The emptied visited sets of finished [`ForEach`]es and [`ForEachOffset`]s, reused by the
+    /// next ones (stacks: the callbacks nest traversals), as replace.rs pools its caches. A fresh
+    /// set per traversal (every `Expr.find?`, `forEach`, `hasAnyFVar`, ...) was allocated,
+    /// rehashed while it grew and freed. The visiting decisions are unchanged; only the sets'
+    /// memory is reused.
+    static VISITED: RefCell<Vec<FxHashSet<usize>>> = const { RefCell::new(Vec::new()) };
+    static VISITED_OFFSET: RefCell<Vec<FxHashSet<(usize, u32)>>> =
+        const { RefCell::new(Vec::new()) };
+}
+
+/// A set above this capacity is freed instead of pooled (replace.rs's bound: `clear` costs the
+/// capacity, which a small traversal reusing a large set would pay in full).
+const POOLED_SET_CAPACITY: usize = 448;
+
+/// A pooled set, or a fresh one.
+fn take_set<T>(pool: &'static LocalKey<RefCell<Vec<FxHashSet<T>>>>) -> FxHashSet<T> {
+    pool.try_with(|p| p.borrow_mut().pop())
+        .ok()
+        .flatten()
+        .unwrap_or_default()
+}
+
+/// `set` emptied back into `pool`, unless it never allocated or grew too large (then freed).
+fn give_set<T>(pool: &'static LocalKey<RefCell<Vec<FxHashSet<T>>>>, mut set: FxHashSet<T>) {
+    if set.capacity() == 0 || set.capacity() > POOLED_SET_CAPACITY {
+        return;
+    }
+    set.clear();
+    // During thread teardown the pool may be gone: the set is then just freed.
+    let _ = pool.try_with(|p| p.borrow_mut().push(set));
+}
 
 /// C++ `for_each_fn<partial_apps>`: `f(e)` returns whether to visit `e`'s children. With
 /// `PARTIAL_APPS`, the function parts of applications (`g a` in `g a b`) are visited too;
@@ -14,10 +49,16 @@ pub struct ForEach<F: FnMut(&Expr) -> bool, const PARTIAL_APPS: bool> {
     f: F,
 }
 
+impl<F: FnMut(&Expr) -> bool, const PARTIAL_APPS: bool> Drop for ForEach<F, PARTIAL_APPS> {
+    fn drop(&mut self) {
+        give_set(&VISITED, std::mem::take(&mut self.cache));
+    }
+}
+
 impl<F: FnMut(&Expr) -> bool, const PARTIAL_APPS: bool> ForEach<F, PARTIAL_APPS> {
     pub fn new(f: F) -> Self {
         ForEach {
-            cache: FxHashSet::default(),
+            cache: take_set(&VISITED),
             f,
         }
     }
@@ -86,10 +127,16 @@ pub struct ForEachOffset<F: FnMut(&Expr, u32) -> bool> {
     f: F,
 }
 
+impl<F: FnMut(&Expr, u32) -> bool> Drop for ForEachOffset<F> {
+    fn drop(&mut self) {
+        give_set(&VISITED_OFFSET, std::mem::take(&mut self.cache));
+    }
+}
+
 impl<F: FnMut(&Expr, u32) -> bool> ForEachOffset<F> {
     pub fn new(f: F) -> Self {
         ForEachOffset {
-            cache: FxHashSet::default(),
+            cache: take_set(&VISITED_OFFSET),
             f,
         }
     }

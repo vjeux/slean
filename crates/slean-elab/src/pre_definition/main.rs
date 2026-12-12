@@ -25,13 +25,11 @@ fn name_beq(a: &Name, b: &Name) -> bool {
 /// `isNonRecursive preDef`: the value does not mention the definition.
 pub fn is_non_recursive(pre_def: PreDefinition) -> bool {
     let n = pre_def.decl_name().clone();
-    let (p, _scope_p) = crate::scoped::scoped_fn(1, move |args| {
-        let hit = matches!(Expr::cast_ref(&args[0]).view(), ExprView::Const { decl_name, .. } if name_beq(&n, decl_name));
-        Obj::boxed(hit as usize)
-    });
-    lean_calls::lean::util::find_expr::find_q(p.as_obj(), pre_def.value())
-        .get()
-        .is_none()
+    crate::port_util::expr_find(
+        pre_def.value(),
+        |e| matches!(e.view(), ExprView::Const { decl_name, .. } if name_beq(&n, decl_name)),
+    )
+    .is_none()
 }
 
 /// `setLevelMVarsAtPreDef preDef`: lingering universe metavariables set to zero, for error
@@ -69,13 +67,7 @@ pub fn beta_reduce_let_rec_apps(
 ) -> MetaResult<LArray<PreDefinition>> {
     let mut out = Vec::with_capacity(pre_defs.len());
     for pre_def in pre_defs.iter() {
-        let pds = pre_defs.clone();
-        let (p, _scope_p) = crate::scoped::scoped_fn(1, move |args| {
-            Obj::boxed(is_rec_fn_const(Expr::cast_ref(&args[0]), &pds) as usize)
-        });
-        if lean_calls::lean::util::find_expr::find_q(p.as_obj(), pre_def.value())
-            .get()
-            .is_none()
+        if crate::port_util::expr_find(pre_def.value(), |e| is_rec_fn_const(e, &pre_defs)).is_none()
         {
             out.push(pre_def.clone());
             continue;

@@ -406,3 +406,51 @@ pub(crate) fn closure_monadic_fn<M: lean_obj::closure::MonadFamily>(
 ) -> lean_obj::closure::Closure {
     lean_obj::closure::Closure::from_monadic_fn::<M>(arity, f)
 }
+
+/// `e.find? p` (Lean/Util/FindExpr.lean: `Expr.findImpl?`, C++ `find` over `for_each_fn<true>`)
+/// for a native predicate: the first subterm satisfying `p` in that traversal's pre-order (an
+/// application's function part, partial applications included, before its argument; a shared
+/// subterm visited once), without the Lean closure call per subterm that `find?` through a
+/// closure makes (about 2% of lean-bench core/Simp in the predefinition checks).
+pub(crate) fn expr_find(e: &Expr, mut p: impl FnMut(&Expr) -> bool) -> Option<Expr> {
+    use lean_types::lean::expr::ExprView;
+    fn go(
+        e: &Expr,
+        p: &mut impl FnMut(&Expr) -> bool,
+        seen: &mut slean_leanobj::fx::FxHashSet<usize>,
+    ) -> Option<Expr> {
+        let view = e.view();
+        if let ExprView::Const { .. } | ExprView::Bvar { .. } | ExprView::Sort { .. } = view {
+            return p(e).then(|| e.clone());
+        }
+        // C++ `visited`: only subterms that may be shared are remembered.
+        if !e.as_obj().is_exclusive() && !seen.insert(e.as_obj().addr()) {
+            return None;
+        }
+        if p(e) {
+            return Some(e.clone());
+        }
+        match view {
+            ExprView::Mdata { expr, .. } => go(expr, p, seen),
+            ExprView::Proj { r#struct, .. } => go(r#struct, p, seen),
+            ExprView::App { r#fn, arg } => go(r#fn, p, seen).or_else(|| go(arg, p, seen)),
+            ExprView::Lam {
+                binder_type, body, ..
+            }
+            | ExprView::ForallE {
+                binder_type, body, ..
+            } => go(binder_type, p, seen).or_else(|| go(body, p, seen)),
+            ExprView::LetE {
+                r#type,
+                value,
+                body,
+                ..
+            } => go(r#type, p, seen)
+                .or_else(|| go(value, p, seen))
+                .or_else(|| go(body, p, seen)),
+            _ => None,
+        }
+    }
+    let mut seen = slean_leanobj::fx::FxHashSet::default();
+    go(e, &mut p, &mut seen)
+}

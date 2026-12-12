@@ -171,12 +171,7 @@ fn is_rec_fn_const(e: &Expr, rec_fn_names: &LArray<Name>) -> bool {
 
 /// `containsRecFn recFnNames e`: whether `e` mentions a recursive function.
 pub fn contains_rec_fn(rec_fn_names: LArray<Name>, e: &Expr) -> bool {
-    let (p, _scope_p) = crate::scoped::scoped_fn(1, move |args| {
-        Obj::boxed(is_rec_fn_const(Expr::cast_ref(&args[0]), &rec_fn_names) as usize)
-    });
-    lean_calls::lean::util::find_expr::find_q(p.as_obj(), e)
-        .get()
-        .is_some()
+    crate::port_util::expr_find(e, |e| is_rec_fn_const(e, &rec_fn_names)).is_some()
 }
 
 /// `ensureNoRecFn recFnNames e`: an error at the first application of a recursive function.
@@ -212,13 +207,7 @@ pub fn ensure_no_rec_fn(m: &mut MetaM<'_>, rec_fn_names: LArray<Name>, e: Expr) 
 
 /// `eraseRecAppSyntaxExpr e`: the `RecApp` annotations with syntax removed.
 pub fn erase_rec_app_syntax_expr(m: &mut CoreM<'_>, e: Expr) -> Result<Expr> {
-    let (p, _scope_p) = crate::scoped::scoped_fn(1, |args| {
-        Obj::boxed(crate::rec_app_syntax::has_rec_app_syntax(Expr::cast_ref(&args[0])) as usize)
-    });
-    if lean_calls::lean::util::find_expr::find_q(p.as_obj(), &e)
-        .get()
-        .is_none()
-    {
+    if crate::port_util::expr_find(&e, crate::rec_app_syntax::has_rec_app_syntax).is_none() {
         return Ok(e);
     }
     // `Core.transform e (post := fun e => return .done (if hasRecAppSyntax e then e.mdataExpr! else e))`

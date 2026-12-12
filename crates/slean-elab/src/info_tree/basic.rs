@@ -240,28 +240,94 @@ pub fn find_info_q(p: Obj, t: InfoTree) -> LOption<Info> {
 }
 
 /// `InfoTree.substitute tree assignment`: the holes replaced by their assigned trees, which are
-/// substituted in turn.
+/// substituted in turn. A subtree with no assigned hole is returned as is: Lean rebuilds it (in
+/// place when it is exclusive) into an equal tree, and nothing observes the difference, so only
+/// the paths to substituted holes are rebuilt here (the elaborator substitutes every tree a
+/// `withInfoContext` level saves, most of them hole-free).
 pub fn substitute(tree: InfoTree, assignment: &PersistentHashMap<MVarId, InfoTree>) -> InfoTree {
-    enum Parts {
-        Context(PartialContextInfo, InfoTree),
-        Node(Info, Trees),
+    if assignment.is_empty() {
+        return tree;
     }
-    let parts = match tree.view() {
-        InfoTreeView::Context { i, t } => Parts::Context(i.clone(), t.clone()),
-        InfoTreeView::Node { i, children } => Parts::Node(i.clone(), children.clone()),
-        InfoTreeView::Hole { mvar_id } => {
-            return match assignment.find(mvar_id) {
-                None => tree,
-                Some(t) => substitute(t.clone(), assignment),
-            };
+    substitute_changed(&tree, assignment).unwrap_or(tree)
+}
+
+/// `substitute tree assignment` when it differs from `tree`, `None` when `tree` has no assigned
+/// hole.
+fn substitute_changed(
+    tree: &InfoTree,
+    assignment: &PersistentHashMap<MVarId, InfoTree>,
+) -> Option<InfoTree> {
+    match tree.view() {
+        InfoTreeView::Context { i, t } => {
+            substitute_changed(t, assignment).map(|t| InfoTree::context(i.clone(), t))
         }
+        InfoTreeView::Node { i, children } => {
+            pa_map_changed(children, &mut |t| substitute_changed(t, assignment))
+                .map(|c| InfoTree::node(i.clone(), c))
+        }
+        InfoTreeView::Hole { mvar_id } => assignment
+            .find(mvar_id)
+            .map(|t| substitute(t.clone(), assignment)),
         _ => unreachable!(),
-    };
-    drop(tree);
-    match parts {
-        Parts::Context(i, t) => InfoTree::context(i, substitute(t, assignment)),
-        Parts::Node(i, c) => InfoTree::node(i, pa_map(c, &mut |t| substitute(t, assignment))),
     }
+}
+
+/// `PersistentArray.mapM f t` at `Id` for an `f` that reports a change (`Some`) or none: `None`
+/// when no element changes, else the array with the changed elements, the unchanged nodes and
+/// tail shared.
+fn pa_map_changed<T: Value>(
+    t: &PersistentArray<T>,
+    f: &mut impl FnMut(&T) -> Option<T>,
+) -> Option<PersistentArray<T>> {
+    fn node<T: Value>(
+        n: &PersistentArrayNode<T>,
+        f: &mut impl FnMut(&T) -> Option<T>,
+    ) -> Option<PersistentArrayNode<T>> {
+        match n.view() {
+            PersistentArrayNodeView::Node { cs } => {
+                array_map_changed(cs, &mut |c| node(c, f)).map(PersistentArrayNode::node)
+            }
+            PersistentArrayNodeView::Leaf { vs } => {
+                array_map_changed(vs, f).map(PersistentArrayNode::leaf)
+            }
+            _ => unreachable!(),
+        }
+    }
+    let root = node(t.root(), f);
+    let tail = array_map_changed(t.tail(), f);
+    if root.is_none() && tail.is_none() {
+        return None;
+    }
+    Some(PersistentArray::mk(
+        root.unwrap_or_else(|| t.root().clone()),
+        tail.unwrap_or_else(|| t.tail().clone()),
+        t.size().clone(),
+        t.shift(),
+        t.tail_off().clone(),
+    ))
+}
+
+/// `Array.map f a` for an `f` that reports a change (`Some`) or none: `None` when no element
+/// changes.
+fn array_map_changed<T: Value>(
+    a: &LArray<T>,
+    f: &mut impl FnMut(&T) -> Option<T>,
+) -> Option<LArray<T>> {
+    let mut out: Option<Vec<T>> = None;
+    for (i, v) in a.iter().enumerate() {
+        match (f(v), out.as_mut()) {
+            (Some(w), Some(o)) => o.push(w),
+            (Some(w), None) => {
+                let mut o = Vec::with_capacity(a.len());
+                o.extend(a.iter().take(i).cloned());
+                o.push(w);
+                out = Some(o);
+            }
+            (None, Some(o)) => o.push(v.clone()),
+            (None, None) => {}
+        }
+    }
+    out.map(LArray::from_vec)
 }
 
 /// `Info.ofCustomInfo { stx := .missing, value := Dynamic.mk (⟨⟩ : LinterInfoGroup) }` (a closed
