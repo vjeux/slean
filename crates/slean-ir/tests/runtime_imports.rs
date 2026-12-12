@@ -1,0 +1,32 @@
+//! spec 015 FR15: the C functions just-in-time and ahead-of-time code imports by name exist where
+//! compiled code runs.
+
+use slean_ir::abi;
+
+/// spec 015 FR15: every `lean_…` name of `JIT_RUNTIME_IMPORTS` is an entry of Lean's runtime (it
+/// resolves once Lean's shared runtime is loaded, as the JIT resolves it), and every `slean_…`
+/// one an export of slean-ir's binary (its dynamic symbols), which object code reaches.
+#[test]
+fn runtime_imports_resolve() {
+    let dir = abi::toolchain_dir().expect("Lean v4.36.0 toolchain");
+    abi::load_toolchain(&dir).expect("load libleanshared");
+    let bin = std::fs::read(env!("CARGO_BIN_EXE_slean-ir")).expect("the slean-ir binary");
+    let exported: std::collections::HashSet<String> = {
+        use cranelift_object::object::read::{Object, ObjectSymbol};
+        let f = cranelift_object::object::File::parse(&*bin).expect("an object file");
+        f.dynamic_symbols()
+            .filter(|s| s.is_definition())
+            .filter_map(|s| s.name().ok().map(str::to_string))
+            .collect()
+    };
+    for name in slean_ir::jit::JIT_RUNTIME_IMPORTS {
+        if name.starts_with("slean_") {
+            assert!(exported.contains(*name), "{name}: not exported by slean-ir");
+        } else {
+            assert!(
+                !abi::lookup_symbol(name).is_null(),
+                "{name}: not an entry of Lean's runtime"
+            );
+        }
+    }
+}
