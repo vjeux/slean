@@ -155,3 +155,141 @@ fn contended_slot_timing() {
         run("read, pause, yield", work, read_pause_yield);
     }
 }
+
+/// Waiting strategies under many threads with short, frequent holds (`ST.Ref.get` traffic on one
+/// shared cache, perf-db's LazyDiscrTree build: ~30 threads): `cargo test -p slean-rt-std
+/// --release --test st_refs -- --ignored --nocapture get_heavy`. Prints wall time and the
+/// process's user and system CPU ticks per strategy.
+#[test]
+#[ignore]
+fn get_heavy_slot_timing() {
+    /// The process's (user, system) CPU time so far, in clock ticks (`/proc/self/stat`).
+    fn cpu() -> (u64, u64) {
+        let stat = std::fs::read_to_string("/proc/self/stat").unwrap_or_default();
+        let after = stat.rsplit_once(')').map_or("", |(_, s)| s);
+        let f: Vec<&str> = after.split_whitespace().collect();
+        let n = |i: usize| f.get(i).and_then(|s| s.parse::<u64>().ok()).unwrap_or(0);
+        (n(11), n(12))
+    }
+    type Take = fn(&AtomicPtr<u8>) -> *mut u8;
+    fn run(name: &str, threads: usize, take: Take) {
+        let slot = Arc::new(AtomicPtr::new(Box::into_raw(Box::new(0u8))));
+        let (t, (u0, s0)) = (std::time::Instant::now(), cpu());
+        let hs: Vec<_> = (0..threads)
+            .map(|_| {
+                let slot = slot.clone();
+                std::thread::spawn(move || {
+                    let mut x = 1u64;
+                    for _ in 0..100_000 {
+                        // `get`: the value out, a count, the value back
+                        let v = take(&slot);
+                        x = std::hint::black_box(x.wrapping_mul(3) + v as u64);
+                        slot.store(v, Ordering::SeqCst);
+                        // the caller's own work between two gets
+                        for _ in 0..200 {
+                            x = std::hint::black_box(x.wrapping_mul(6364136223846793005) + 1);
+                        }
+                    }
+                    std::hint::black_box(x);
+                })
+            })
+            .collect();
+        for h in hs {
+            h.join().unwrap();
+        }
+        let (u1, s1) = cpu();
+        eprintln!(
+            "{name}, {threads} threads: wall {:?}, user {} ticks, system {} ticks",
+            t.elapsed(),
+            u1 - u0,
+            s1 - s0
+        );
+    }
+    let swap_loop: Take = |s| loop {
+        let v = s.swap(std::ptr::null_mut(), Ordering::SeqCst);
+        if !v.is_null() {
+            return v;
+        }
+    };
+    let yield_after_128: Take = |s| loop {
+        let v = s.swap(std::ptr::null_mut(), Ordering::SeqCst);
+        if !v.is_null() {
+            return v;
+        }
+        let mut spins = 0;
+        while s.load(Ordering::Relaxed).is_null() {
+            if spins < 128 {
+                std::hint::spin_loop();
+                spins += 1;
+            } else {
+                std::thread::yield_now();
+            }
+        }
+    };
+    let yield_after_1024: Take = |s| loop {
+        let v = s.swap(std::ptr::null_mut(), Ordering::SeqCst);
+        if !v.is_null() {
+            return v;
+        }
+        let mut spins = 0;
+        while s.load(Ordering::Relaxed).is_null() {
+            if spins < 1024 {
+                std::hint::spin_loop();
+                spins += 1;
+            } else {
+                std::thread::yield_now();
+            }
+        }
+    };
+    let reads_then_pauses: Take = |s| {
+        let mut spins = 0u32;
+        loop {
+            let v = s.swap(std::ptr::null_mut(), Ordering::SeqCst);
+            if !v.is_null() {
+                return v;
+            }
+            while s.load(Ordering::Relaxed).is_null() {
+                spins += 1;
+                if spins < 1024 {
+                    // plain reads first: a pause can exit to the hypervisor on a VM
+                } else if spins < 2048 {
+                    std::hint::spin_loop();
+                } else {
+                    std::thread::yield_now();
+                }
+            }
+        }
+    };
+    let spin_only: Take = |s| loop {
+        let v = s.swap(std::ptr::null_mut(), Ordering::SeqCst);
+        if !v.is_null() {
+            return v;
+        }
+        while s.load(Ordering::Relaxed).is_null() {
+            std::hint::spin_loop();
+        }
+    };
+    for threads in [8, 24] {
+        run("swap loop", threads, swap_loop);
+        run("read, pause, yield after 128", threads, yield_after_128);
+        run("read, pause, yield after 1024", threads, yield_after_1024);
+        run(
+            "1024 reads, 1024 pauses, then yield",
+            threads,
+            reads_then_pauses,
+        );
+        run("read, pause, never yield", threads, spin_only);
+    }
+}
+
+/// The cost of one pause instruction on this machine (`cargo test -p slean-rt-std --release
+/// --test st_refs -- --ignored --nocapture pause_cost`).
+#[test]
+#[ignore]
+fn pause_cost() {
+    let t = std::time::Instant::now();
+    for _ in 0..10_000_000 {
+        std::hint::spin_loop();
+    }
+    eprintln!("pause: {:.1} ns each", t.elapsed().as_nanos() as f64 / 1e7);
+}
