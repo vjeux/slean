@@ -19,6 +19,7 @@ slean-core = { path = "../slean-core" }
 # The typed register_builtin_option helper (the startup code of the options it registers).
 slean-data = { path = "../slean-data" }
 slean-meta = { path = "../slean-meta" }
+slean-meta-match = { path = "../slean-meta-match" }
 # The attribute checks of the `cpass` attribute's `add` (ensureNoArgs, throwAttrMustBeGlobal,
 # ensureAttrDeclIsMeta).
 slean-env = { path = "../slean-env" }

@@ -696,7 +696,7 @@ pub fn constant_replacer_csimp(
     })
 }
 
-/// `constantReplacer e`: the first of `replaceUnsafeRecName`, `inlineMatcher` (compiled), `csimp`
+/// `constantReplacer e`: the first of `replaceUnsafeRecName`, `inlineMatcher`, `csimp`
 /// and `macroInline` that applies to `e`'s head and arguments.
 pub fn constant_replacer(m: &mut ToLcnfM<'_>, e: Expr) -> Res<lean_types::Option<Expr>> {
     let f = e.get_app_fn().clone();
@@ -705,7 +705,7 @@ pub fn constant_replacer(m: &mut ToLcnfM<'_>, e: Expr) -> Res<lean_types::Option
     if r.get().is_some() {
         return Ok(r);
     }
-    let r = lt::inline_matcher(m, e.clone(), f.clone(), args.clone())?;
+    let r = constant_replacer_inline_matcher(m, &e, &f, &args)?;
     if r.get().is_some() {
         return Ok(r);
     }
@@ -2585,4 +2585,189 @@ pub fn to_lcnf(
         let a = lt::visit(m, e)?;
         lt::to_code(m, a)
     })
+}
+
+slean_core::static_name! {
+    ALT_NAME = "_alt";
+    K_NAME = "_k";
+}
+
+/// `constantReplacer.inlineMatcher e fn args` (ToLCNF.lean): a matcher application inlined, its
+/// alternatives let-bound (`_alt`, each normalized to its parameter count) so that none is
+/// duplicated and the overapplied arguments applied again; an under-applied one eta-expanded; a
+/// matcher-like declaration (`match_on_same_ctor.het`) beta-reduced.
+pub fn constant_replacer_inline_matcher(
+    m: &mut ToLcnfM<'_>,
+    e: &Expr,
+    f: &Expr,
+    args: &LArray<Expr>,
+) -> Res<lean_types::Option<Expr>> {
+    use slean_meta_match::match_::matcher_info as mi;
+    let ExprView::Const { decl_name, us } = f.view() else {
+        return Ok(lean_types::Option::none());
+    };
+    let env = m.inner().inner().env().clone();
+    if let Some(info) = mi::get_matcher_info_core_q(&env, decl_name) {
+        let arity = mi::arity(&info);
+        let all: Vec<Expr> = args.iter().cloned().collect();
+        if all.len() < arity {
+            let n = Nat::from_u64((arity - all.len()) as u64);
+            return Ok(lean_types::Option::some(eta_expand_n(m, e.clone(), n)?));
+        }
+        let alt_num_params = mi::alt_num_params(&info);
+        let app = MatcherApp {
+            decl_name,
+            us,
+            first_alt: mi::get_first_alt_pos(&info),
+            alt_num_params: &alt_num_params,
+        };
+        let inlined = lift_meta(m, |meta| {
+            inline_matcher_aux(meta, &app, 0, all[..arity].to_vec(), Vec::new())
+        })?;
+        let over = LArray::from_vec(all[arity..].to_vec());
+        return Ok(lean_types::Option::some(mk_app_n(inlined, &over)));
+    }
+    if mi::is_matcher_like_core(&env, decl_name) {
+        let info = slean_core::rt::monad_env::get_const_info(
+            m.inner_mut().inner_mut(),
+            decl_name.clone(),
+        )?;
+        let value = lean_calls::lean::core_m::instantiate_value_level_params(
+            m.inner_mut().inner_mut(),
+            &info,
+            us.clone(),
+            false,
+        )?;
+        return Ok(lean_types::Option::some(lean_calls::lean::expr::beta(
+            value,
+            args.clone(),
+        )));
+    }
+    Ok(lean_types::Option::none())
+}
+
+/// What `inlineMatcher`'s `aux` keeps fixed: the matcher, its universe levels, the position of
+/// its first alternative and each alternative's parameter count.
+struct MatcherApp<'a> {
+    decl_name: &'a Name,
+    us: &'a lean_types::List<lean_types::lean::level::Level>,
+    first_alt: usize,
+    alt_num_params: &'a [usize],
+}
+
+/// `inlineMatcher.aux i args letFVars` (MetaM): alternative `i` on normalized and let-bound, the
+/// matcher's value applied to the arguments once every alternative is a let variable.
+fn inline_matcher_aux(
+    m: &mut lean_types::monad::MetaM<'_>,
+    app: &MatcherApp<'_>,
+    i: usize,
+    mut args: Vec<Expr>,
+    mut let_fvars: Vec<Expr>,
+) -> Result<Expr, Exception> {
+    use lean_types::lean::expr::BinderInfo;
+    use slean_meta::basic::MetaOps;
+    if i < app.alt_num_params.len() {
+        let alt_idx = i + app.first_alt;
+        let alt = normalize_alt(m, args[alt_idx].clone(), app.alt_num_params[i])?;
+        let n = lean_calls::lean::core_m::mk_fresh_user_name(m.core_mut(), ALT_NAME.get().clone())?;
+        let ty = slean_meta::imports::infer_type(m, alt.clone())?;
+        m.with_let_decl(n, ty, alt, false, 0, |m, x| {
+            args[alt_idx] = x.clone();
+            let_fvars.push(x);
+            inline_matcher_aux(m, app, i + 1, args, let_fvars)
+        })
+    } else {
+        let info = slean_core::rt::monad_env::get_const_info(m, app.decl_name.clone())?;
+        let value = lean_calls::lean::core_m::instantiate_value_level_params(
+            m.core_mut(),
+            &info,
+            app.us.clone(),
+            false,
+        )?;
+        let value = lean_calls::lean::expr::beta(value, LArray::from_vec(args));
+        slean_meta::binding::exports::mk_let_fvars(
+            m,
+            &LArray::from_vec(let_fvars),
+            value,
+            true,
+            true,
+            BinderInfo::Implicit,
+        )
+    }
+}
+
+/// `mkLambdaFVars xs e` with Lean's defaults.
+fn lambda_fvars(
+    m: &mut lean_types::monad::MetaM<'_>,
+    xs: Vec<Expr>,
+    e: Expr,
+) -> Result<Expr, Exception> {
+    slean_meta::imports::mk_lambda_fvars(
+        m,
+        &LArray::from_vec(xs),
+        e,
+        false,
+        true,
+        false,
+        true,
+        lean_types::lean::expr::BinderInfo::Implicit,
+    )
+}
+
+/// `inlineMatcher.normalizeAlt e numParams` (MetaM): `e` with exactly `numParams` leading
+/// lambdas: the extra ones folded into a let-bound `_k`, the missing ones eta-expanded.
+fn normalize_alt(
+    m: &mut lean_types::monad::MetaM<'_>,
+    e: Expr,
+    num_params: usize,
+) -> Result<Expr, Exception> {
+    use lean_types::lean::expr::BinderInfo;
+    use slean_meta::basic::MetaOps;
+    let e0 = e.clone();
+    slean_meta::imports::lambda_telescope_imp(
+        m,
+        e,
+        true,
+        false,
+        true,
+        false,
+        None,
+        false,
+        |m, xs, body| {
+            if xs.len() == num_params {
+                return Ok(e0);
+            }
+            if xs.len() > num_params {
+                let body = lambda_fvars(m, xs[num_params..].to_vec(), body)?;
+                let n = lean_calls::lean::core_m::mk_fresh_user_name(
+                    m.core_mut(),
+                    K_NAME.get().clone(),
+                )?;
+                let ty = slean_meta::imports::infer_type(m, body.clone())?;
+                let body = m.with_let_decl(n, ty, body, false, 0, |m, x| {
+                    slean_meta::binding::exports::mk_let_fvars(
+                        m,
+                        &LArray::from_vec(vec![x.clone()]),
+                        x,
+                        true,
+                        true,
+                        BinderInfo::Implicit,
+                    )
+                })?;
+                return lambda_fvars(m, xs[..num_params].to_vec(), body);
+            }
+            let ty = slean_meta::imports::infer_type(m, e0.clone())?;
+            m.forall_telescope_reducing_aux(
+                ty,
+                Some(num_params - xs.len()),
+                false,
+                false,
+                |m, ys, _| {
+                    let all: Vec<Expr> = xs.iter().chain(ys.iter()).cloned().collect();
+                    let applied = mk_app_n(e0.clone(), &LArray::from_vec(ys.to_vec()));
+                    lambda_fvars(m, all, applied)
+                },
+            )
+        },
+    )
 }
