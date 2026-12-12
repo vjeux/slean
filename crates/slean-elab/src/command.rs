@@ -558,29 +558,26 @@ fn run_term_elab_m_body(
                     .map_err(|e| e.into_obj())
             },
         );
-        let n = xs.len() as u64;
-        let telescope = Closure::from_monadic_fn_with::<lean_types::monad::TermFamily>(
-            vec![ctx_type.into_obj(), k.into_obj()],
-            0,
-            move |m, caps, _args| {
-                lean_calls::lean::elab::command::forall_bounded_telescope_at_run_term_elab_m(
-                    m,
-                    lean_types::lean::expr::Expr::from_obj(caps[0].clone()),
-                    lean_types::Option::some(Nat::from_u64(n)),
-                    caps[1].clone(),
-                    false,
-                    false,
-                )
-                .map_err(|e| e.into_obj())
-            },
-        );
-        let empty_insts = lean_obj::LArray::<Obj>::new().into_obj();
-        lean_calls::lean::elab::command::with_lctx_at_run_term_elab_m(
-            m,
-            lean_calls::lean::local_context::EMPTY.get().clone(),
-            empty_insts,
-            telescope.into_obj(),
-        )
+        // `withLCtx {} {} <| forallBoundedTelescope ctxType xs.size fun xs _ => …`
+        let n = xs.len();
+        let meta_ctx = {
+            use lean_types::lean::meta::basic::ContextApi as _;
+            m.inner()
+                .ctx()
+                .clone()
+                .with_lctx(lean_calls::lean::local_context::EMPTY.get().clone())
+                .with_local_instances(lean_obj::LArray::new())
+        };
+        crate::term::term_elab_m::with_meta_ctx(m, &meta_ctx, |m| {
+            crate::term::term_elab_m::forall_bounded_telescope(
+                m,
+                ctx_type,
+                Some(n),
+                k.into_obj(),
+                false,
+                false,
+            )
+        })
     })
 }
 

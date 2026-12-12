@@ -77,8 +77,3 @@ lean_obj::import! {
     #[slot]
     pub fn get_pattern_vars(m: &mut lean_types::monad::TermM<'_>, pattern_stx0: lean_types::init::prelude::Syntax) -> core::result::Result<lean_obj::LArray<lean_types::init::prelude::Syntax>, lean_types::lean::exception::Exception> = "l_Lean_Elab_Term_getPatternVars"(pattern_stx0, m..6);
 }
-// From calls-aux.txt, checked against the IR:
-lean_obj::import! {
-    /// `Lean.Elab.liftMacroM._at_.Lean.Elab.Term.getPatternVars.spec_0._redArg` (calls-aux.txt)
-    pub fn lift_macro_m_at_get_pattern_vars(m: &mut lean_types::monad::TermM<'_>, x: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_liftMacroM___at___00Lean_Elab_Term_getPatternVars_spec__0___redArg"(x, m..6);
-}

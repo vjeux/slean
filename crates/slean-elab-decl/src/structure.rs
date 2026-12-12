@@ -1825,7 +1825,7 @@ fn add_default(
                 text("Internal error: Default value contains fvars"),
                 lean_calls::lean::message::indent_d(lean_calls::lean::message::of_expr(v2)),
             );
-            lean_calls::lean::elab::r#match::log_error_at_report_matcher_result_errors(m, msg)?;
+            slean_core::rt::log::log_error(m, msg)?;
             Ok(())
         })?;
     }

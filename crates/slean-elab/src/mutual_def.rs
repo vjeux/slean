@@ -844,12 +844,10 @@ pub fn decl_val_to_term(
                     lean_types::init::prelude::State::from_obj(it.next().expect("macro state"));
                 f(&ctx, st)
             });
-            Ok(Syntax::from_obj(
-                lean_calls::lean::elab::r#match::lift_macro_m_at_elab_match_aux(
-                    m,
-                    action.into_obj(),
-                )?,
-            ))
+            Ok(Syntax::from_obj(crate::util::lift_macro_m(
+                m,
+                &action.into_obj(),
+            )?))
         };
         if is_of_kind(&dv, &cmd("declValSimple")) {
             let (w, b) = (arg(&dv, 3), arg(&dv, 1));

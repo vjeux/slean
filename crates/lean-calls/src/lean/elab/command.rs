@@ -115,10 +115,6 @@ lean_obj::global! {
 lean_obj::import! {
     /// `Lean.throwError._at_._private.Lean.Elab.Command.0.Lean.Elab.Command.elabCommandUsing.spec_0` (calls-aux.txt)
     pub fn command_throw_error(m: &mut lean_types::monad::CommandM<'_>, msg: lean_types::lean::message::MessageData) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_throwError___at___00__private_Lean_Elab_Command_0__Lean_Elab_Command_elabCommandUsing_spec__0"(_, msg, m..2);
-    /// `Lean.Meta.forallBoundedTelescope._at_.Lean.Elab.Command.runTermElabM.spec_2._redArg` (calls-aux.txt)
-    pub fn forall_bounded_telescope_at_run_term_elab_m(m: &mut lean_types::monad::TermM<'_>, ty: lean_types::lean::expr::Expr, max_fvars: lean_types::Option<lean_obj::Nat>, k: lean_obj::Obj, cleanup_annotations: bool, whnf_type: bool) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_forallBoundedTelescope___at___00Lean_Elab_Command_runTermElabM_spec__2___redArg"(ty, max_fvars, k, cleanup_annotations, whnf_type, m..6);
-    /// `Lean.Meta.withLCtx._at_.Lean.Elab.Command.runTermElabM.spec_3._redArg` (calls-aux.txt)
-    pub fn with_lctx_at_run_term_elab_m(m: &mut lean_types::monad::TermM<'_>, lctx: lean_types::lean::local_context::LocalContext, local_insts: lean_obj::Obj, x: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_withLCtx___at___00Lean_Elab_Command_runTermElabM_spec__3___redArg"(lctx, local_insts, x, m..6);
     /// `Lean.Elab.logException._at_.Lean.Elab.Command.runLinters.spec_4` (calls-aux.txt)
     pub fn log_exception_at_run_linters(m: &mut lean_types::monad::CommandM<'_>, ex: lean_types::lean::exception::Exception) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_logException___at___00Lean_Elab_Command_runLinters_spec__4"(ex, m..2);
     /// `Lean.recordExtraModUseFromDecl._at_.Lean.Elab.liftMacroM._at_._private.Lean.Elab.Command.0.Lean.Elab.Command.elabCommand.go.spec_2.spec_4` (calls-aux.txt)

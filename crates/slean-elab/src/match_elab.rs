@@ -2311,10 +2311,8 @@ fn elab_match_aux_body(
         let st = lean_types::init::prelude::State::from_obj(it.next().expect("macro state"));
         compiled::expand_macros_in_patterns(&k, alt_views.clone(), &ctx, st).into_obj()
     });
-    let match_alts = LArray::<MatchAltView>::from_obj(compiled::lift_macro_m_at_elab_match_aux(
-        m,
-        action.into_obj(),
-    )?);
+    let match_alts =
+        LArray::<MatchAltView>::from_obj(crate::util::lift_macro_m(m, &action.into_obj())?);
     let mt2 = match_type.clone();
     trace_match(m, move || slean_core::m!("matchType: ", mt2))?;
     let r = elab_match_alt_views(m, generalizing_q, discrs, match_type, match_alts)?;
@@ -2542,10 +2540,7 @@ pub fn elab_match_default(
         let st = lean_types::init::prelude::State::from_obj(it.next().expect("macro state"));
         lean_calls::lean::elab::binders_util::expand_match_alts_q(s2.clone(), &ctx, st).into_obj()
     });
-    let r = LOption::<Syntax>::from_obj(compiled::lift_macro_m_at_elab_match_aux(
-        m,
-        action.into_obj(),
-    )?);
+    let r = LOption::<Syntax>::from_obj(crate::util::lift_macro_m(m, &action.into_obj())?);
     if let Some(stx_new) = r.get().cloned() {
         return with_macro_expansion_t(m, stx.clone(), stx_new.clone(), |m| {
             tem::elab_term(m, stx_new, expected_type_q, true, true)
@@ -3166,12 +3161,10 @@ pub fn report_matcher_result_errors(
         let r = m.inner().inner().ref_();
         match lean_calls::init::meta::defs::get_head_q(r).get().cloned() {
             None => {
-                compiled::log_error_at_report_matcher_result_errors(m, msg)?;
+                slean_core::rt::log::log_error(m, msg)?;
             }
             Some(head) => {
-                tem::with_ref(m, &head, |m| {
-                    compiled::log_error_at_report_matcher_result_errors(m, msg)
-                })?;
+                tem::with_ref(m, &head, |m| slean_core::rt::log::log_error(m, msg))?;
             }
         }
         return Ok(());
