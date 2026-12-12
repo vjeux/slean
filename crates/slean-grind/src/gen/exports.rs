@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: bef6442bd58d547e
+//! ports.txt fingerprint: e954a949c23e308d
 
 lean_obj::export! {
     module lean_meta_tactic_grind = "Lean.Meta.Tactic.Grind";
@@ -11495,9 +11495,6 @@ lean_obj::export! {
         l_Lean_Meta_Grind_instBEqEMatchDiagNode_beq___boxed(O, O) -> O; // Lean.Meta.Grind.instBEqEMatchDiagNode.beq (boxed)
         l_Lean_Meta_Grind_instHashableEMatchDiagNode_hash(O) -> u64; // Lean.Meta.Grind.instHashableEMatchDiagNode.hash def (@& Object) : UInt64
         l_Lean_Meta_Grind_instHashableEMatchDiagNode_hash___boxed(O) -> O; // Lean.Meta.Grind.instHashableEMatchDiagNode.hash (boxed)
-        l_Lean_Meta_Grind_instInhabitedGoalM(O) -> O; // Lean.Meta.Grind.instInhabitedGoalM def (Erased) : Object
-        l_Lean_Meta_Grind_instInhabitedGoalM___redArg() -> O; // Lean.Meta.Grind.instInhabitedGoalM._redArg def (Void) : TObject
-        l_Lean_Meta_Grind_instInhabitedGoalM___redArg___boxed(O) -> O; // Lean.Meta.Grind.instInhabitedGoalM._redArg (boxed)
     ];
     extern_boxed [
         l_Lean_Meta_Grind_internalize___boxed = lean_grind_internalize(O, O, O, O, O, O, O, O, O, O, O, O, O, void) -> O; // Lean.Meta.Grind.internalize (boxed, over its extern symbol)
@@ -11744,6 +11741,13 @@ lean_obj::export! {
         fn l_Lean_Meta_Grind_getENode_x3f(x0: &lean_types::lean::expr::Expr, x1: slot restored, x2: slot, x3: slot, x4: slot restored, x5: slot, x6: slot restored, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_types::Option<lean_types::lean::meta::tactic::grind::types::ENode> via lean_types::monad::GoalM<'_>;
         boxed l_Lean_Meta_Grind_getENode_x3f___boxed;
         red_arg l_Lean_Meta_Grind_getENode_x3f___redArg(x0 borrowed, x1 borrowed, void) boxed l_Lean_Meta_Grind_getENode_x3f___redArg___boxed;
+    }
+    port "Lean.Meta.Grind.instInhabitedGoalM" = crate::goal_types::inst_inhabited_goal_m {
+        fn l_Lean_Meta_Grind_instInhabitedGoalM(x0: _ O) -> lean_types::init::prelude::Inhabited<lean_obj::Obj>;
+    }
+    port "Lean.Meta.Grind.instInhabitedGoalM._redArg" = crate::goal_types::inst_inhabited_goal_m_red_arg {
+        fn l_Lean_Meta_Grind_instInhabitedGoalM___redArg(x0: void) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Grind_instInhabitedGoalM___redArg___boxed;
     }
     port "Lean.Meta.Grind.Goal.getENode" = crate::goal_types::goal_get_enode {
         fn l_Lean_Meta_Grind_Goal_getENode(x0: &lean_types::lean::meta::tactic::grind::types::Goal, x1: lean_types::lean::expr::Expr, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::lean::meta::tactic::grind::types::ENode via lean_types::monad::MetaM<'_>;

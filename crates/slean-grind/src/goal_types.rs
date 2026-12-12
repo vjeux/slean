@@ -848,3 +848,21 @@ pub fn entry_throw_non_internalized_expr(
 ) -> Res<lean_obj::Obj> {
     throw_non_internalized_expr(m, &e)
 }
+
+/// `instance : Inhabited (GoalM σ) where default := throwError "<GoalM action default value>"`,
+/// the `_redArg` form: the default action, a closure of the monad's arguments throwing at the
+/// current reference with the full message context.
+pub fn inst_inhabited_goal_m_red_arg() -> lean_obj::Obj {
+    lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::GoalFamily>(0, |g, _| {
+        let msg = lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(
+            "<GoalM action default value>",
+        ));
+        throw_error::<lean_obj::Obj>(g, msg).map_err(lean_obj::Value::into_obj)
+    })
+    .into_obj()
+}
+
+/// `instInhabitedGoalM`, its erased `σ` dropped.
+pub fn inst_inhabited_goal_m() -> lean_obj::Obj {
+    inst_inhabited_goal_m_red_arg()
+}
