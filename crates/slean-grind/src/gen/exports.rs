@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 9414a8303bc7b62a
+//! ports.txt fingerprint: e8536b53f1cfa272
 
 lean_obj::export! {
     module lean_meta_tactic_grind = "Lean.Meta.Tactic.Grind";
@@ -839,6 +839,14 @@ lean_obj::export! {
     }
     global l_Lean_Meta_Grind_AC_instInhabitedEqCnstrProof = crate::inhabited::ac_eq_cnstr_proof;
     global l_Lean_Meta_Grind_AC_instInhabitedEqCnstr = crate::inhabited::ac_eq_cnstr;
+    port "_private.Lean.Meta.Tactic.Grind.AC.Types.0.Lean.Meta.Grind.AC.initFn._@.Lean.Meta.Tactic.Grind.AC.Types.2212383860._hygCtx._hyg.2" = crate::ac_types_startup::init_fn_ac_ext {
+        fn l___private_Lean_Meta_Tactic_Grind_AC_Types_0__Lean_Meta_Grind_AC_initFn_00___x40_Lean_Meta_Tactic_Grind_AC_Types_2212383860____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::meta::tactic::grind::types::SolverExtension<lean_types::lean::meta::tactic::grind::ac::types::State>;
+        boxed l___private_Lean_Meta_Tactic_Grind_AC_Types_0__Lean_Meta_Grind_AC_initFn_00___x40_Lean_Meta_Tactic_Grind_AC_Types_2212383860____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Grind.AC.Types.0.Lean.Meta.Grind.AC.initFn._lam_0._@.Lean.Meta.Tactic.Grind.AC.Types.2212383860._hygCtx._hyg.2" = crate::ac_types_startup::init_fn_lam_0 {
+        fn l___private_Lean_Meta_Tactic_Grind_AC_Types_0__Lean_Meta_Grind_AC_initFn___lam__0_00___x40_Lean_Meta_Tactic_Grind_AC_Types_2212383860____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: void) -> lean_obj::Obj;
+        boxed l___private_Lean_Meta_Tactic_Grind_AC_Types_0__Lean_Meta_Grind_AC_initFn___lam__0_00___x40_Lean_Meta_Tactic_Grind_AC_Types_2212383860____hygCtx___hyg_2____boxed;
+    }
 }
 
 lean_obj::export! {
@@ -7091,6 +7099,21 @@ lean_obj::export! {
         fn l___private_Lean_Meta_Tactic_Grind_EMatchTheorem_0__Lean_Meta_Grind_Extension_addGrindEqAttr(x0: lean_obj::Obj, x1: lean_types::init::prelude::Name, x2: u8 as lean_types::lean::attributes::AttributeKind, x3: &lean_types::lean::meta::tactic::grind::extension::EMatchTheoremKind, x4: bool, x5: bool, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio () via lean_types::monad::MetaM<'_>;
         boxed l___private_Lean_Meta_Tactic_Grind_EMatchTheorem_0__Lean_Meta_Grind_Extension_addGrindEqAttr___boxed;
     }
+    port "_private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.initFn._@.Lean.Meta.Tactic.Grind.EMatchTheorem.2275318982._hygCtx._hyg.2" = crate::ematch_theorem_startup::init_fn_symbol_prio_ext {
+        fn l___private_Lean_Meta_Tactic_Grind_EMatchTheorem_0__Lean_Meta_Grind_initFn_00___x40_Lean_Meta_Tactic_Grind_EMatchTheorem_2275318982____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+        boxed l___private_Lean_Meta_Tactic_Grind_EMatchTheorem_0__Lean_Meta_Grind_initFn_00___x40_Lean_Meta_Tactic_Grind_EMatchTheorem_2275318982____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.initFn._lam_0._@.Lean.Meta.Tactic.Grind.EMatchTheorem.2275318982._hygCtx._hyg.2" = crate::ematch_theorem_startup::add_entry {
+        fn l___private_Lean_Meta_Tactic_Grind_EMatchTheorem_0__Lean_Meta_Grind_initFn___lam__0_00___x40_Lean_Meta_Tactic_Grind_EMatchTheorem_2275318982____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "_private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.initFn._lam_1._@.Lean.Meta.Tactic.Grind.EMatchTheorem.2275318982._hygCtx._hyg.2" = crate::ematch_theorem_startup::export_entry {
+        fn l___private_Lean_Meta_Tactic_Grind_EMatchTheorem_0__Lean_Meta_Grind_initFn___lam__1_00___x40_Lean_Meta_Tactic_Grind_EMatchTheorem_2275318982____hygCtx___hyg_2_(x0: &lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lean_Meta_Tactic_Grind_EMatchTheorem_0__Lean_Meta_Grind_initFn___lam__1_00___x40_Lean_Meta_Tactic_Grind_EMatchTheorem_2275318982____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.initFn._lam_2._@.Lean.Meta.Tactic.Grind.EMatchTheorem.2275318982._hygCtx._hyg.2" = crate::ematch_theorem_startup::finalize_import_id {
+        fn l___private_Lean_Meta_Tactic_Grind_EMatchTheorem_0__Lean_Meta_Grind_initFn___lam__2_00___x40_Lean_Meta_Tactic_Grind_EMatchTheorem_2275318982____hygCtx___hyg_2_(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lean_Meta_Tactic_Grind_EMatchTheorem_0__Lean_Meta_Grind_initFn___lam__2_00___x40_Lean_Meta_Tactic_Grind_EMatchTheorem_2275318982____hygCtx___hyg_2____boxed;
+    }
 }
 
 lean_obj::export! {
@@ -7679,6 +7702,33 @@ lean_obj::export! {
         fn l_Lean_Meta_Grind_addHomoAttr(x0: lean_types::init::prelude::Name, x1: u8 as lean_types::lean::attributes::AttributeKind, x2: bool, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio () via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Meta_Grind_addHomoAttr___boxed;
     }
+    port "_private.Lean.Meta.Tactic.Grind.Homo.0.Lean.Meta.Grind.initFn._@.Lean.Meta.Tactic.Grind.Homo.2438845489._hygCtx._hyg.2" = crate::homo_startup::init_fn_homo_ext {
+        fn l___private_Lean_Meta_Tactic_Grind_Homo_0__Lean_Meta_Grind_initFn_00___x40_Lean_Meta_Tactic_Grind_Homo_2438845489____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+        boxed l___private_Lean_Meta_Tactic_Grind_Homo_0__Lean_Meta_Grind_initFn_00___x40_Lean_Meta_Tactic_Grind_Homo_2438845489____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Grind.Homo.0.Lean.Meta.Grind.initFn._@.Lean.Meta.Tactic.Grind.Homo.1405043254._hygCtx._hyg.2" = crate::homo_startup::init_fn_homo_source_types_ext {
+        fn l___private_Lean_Meta_Tactic_Grind_Homo_0__Lean_Meta_Grind_initFn_00___x40_Lean_Meta_Tactic_Grind_Homo_1405043254____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+        boxed l___private_Lean_Meta_Tactic_Grind_Homo_0__Lean_Meta_Grind_initFn_00___x40_Lean_Meta_Tactic_Grind_Homo_1405043254____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Grind.Homo.0.Lean.Meta.Grind.initFn._lam_0._@.Lean.Meta.Tactic.Grind.Homo.1405043254._hygCtx._hyg.2" = crate::homo_startup::export_entry {
+        fn l___private_Lean_Meta_Tactic_Grind_Homo_0__Lean_Meta_Grind_initFn___lam__0_00___x40_Lean_Meta_Tactic_Grind_Homo_1405043254____hygCtx___hyg_2_(x0: &lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lean_Meta_Tactic_Grind_Homo_0__Lean_Meta_Grind_initFn___lam__0_00___x40_Lean_Meta_Tactic_Grind_Homo_1405043254____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Grind.Homo.0.Lean.Meta.Grind.initFn._lam_1._@.Lean.Meta.Tactic.Grind.Homo.1405043254._hygCtx._hyg.2" = crate::homo_startup::finalize_import_id {
+        fn l___private_Lean_Meta_Tactic_Grind_Homo_0__Lean_Meta_Grind_initFn___lam__1_00___x40_Lean_Meta_Tactic_Grind_Homo_1405043254____hygCtx___hyg_2_(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lean_Meta_Tactic_Grind_Homo_0__Lean_Meta_Grind_initFn___lam__1_00___x40_Lean_Meta_Tactic_Grind_Homo_1405043254____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Grind.Homo.0.Lean.Meta.Grind.initFn._@.Lean.Meta.Tactic.Grind.Homo.2929944344._hygCtx._hyg.2" = crate::homo_startup::init_fn_homo_pred_ext {
+        fn l___private_Lean_Meta_Tactic_Grind_Homo_0__Lean_Meta_Grind_initFn_00___x40_Lean_Meta_Tactic_Grind_Homo_2929944344____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+        boxed l___private_Lean_Meta_Tactic_Grind_Homo_0__Lean_Meta_Grind_initFn_00___x40_Lean_Meta_Tactic_Grind_Homo_2929944344____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Grind.Homo.0.Lean.Meta.Grind.initFn._lam_0._@.Lean.Meta.Tactic.Grind.Homo.2929944344._hygCtx._hyg.2" = crate::homo_startup::pred_add_entry {
+        fn l___private_Lean_Meta_Tactic_Grind_Homo_0__Lean_Meta_Grind_initFn___lam__0_00___x40_Lean_Meta_Tactic_Grind_Homo_2929944344____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "_private.Lean.Meta.Tactic.Grind.Homo.0.Lean.Meta.Grind.initFn._lam_1._@.Lean.Meta.Tactic.Grind.Homo.2929944344._hygCtx._hyg.2" = crate::homo_startup::pred_export_entry {
+        fn l___private_Lean_Meta_Tactic_Grind_Homo_0__Lean_Meta_Grind_initFn___lam__1_00___x40_Lean_Meta_Tactic_Grind_Homo_2929944344____hygCtx___hyg_2_(x0: &lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lean_Meta_Tactic_Grind_Homo_0__Lean_Meta_Grind_initFn___lam__1_00___x40_Lean_Meta_Tactic_Grind_Homo_2929944344____hygCtx___hyg_2____boxed;
+    }
 }
 
 lean_obj::export! {
@@ -7756,6 +7806,38 @@ lean_obj::export! {
         fn l___private_Lean_Meta_Tactic_Grind_Homomorphism_0__Lean_Meta_Grind_Homo_mkRewriter___redArg___lam__0(x0: &lean_obj::Obj, x1: u8, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: lean_obj::Obj, x5: slot, x6: slot, x7: slot restored, x8: slot, x9: slot restored, x10: slot, x11: slot cell, x12: slot, x13: slot cell, x14: void) -> eio lean_obj::Obj via lean_types::monad::SimpM<'_>;
         boxed l___private_Lean_Meta_Tactic_Grind_Homomorphism_0__Lean_Meta_Grind_Homo_mkRewriter___redArg___lam__0___boxed;
     }
+    port "_private.Lean.Meta.Tactic.Grind.Homomorphism.0.Lean.Meta.Grind.Homo.initFn._@.Lean.Meta.Tactic.Grind.Homomorphism.3754153130._hygCtx._hyg.2" = crate::grind_module_trace_startup::init_fn_grind_hom {
+        fn l___private_Lean_Meta_Tactic_Grind_Homomorphism_0__Lean_Meta_Grind_Homo_initFn_00___x40_Lean_Meta_Tactic_Grind_Homomorphism_3754153130____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Meta_Tactic_Grind_Homomorphism_0__Lean_Meta_Grind_Homo_initFn_00___x40_Lean_Meta_Tactic_Grind_Homomorphism_3754153130____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Grind.Homomorphism.0.Lean.Meta.Grind.Homo.initFn._@.Lean.Meta.Tactic.Grind.Homomorphism.2531264644._hygCtx._hyg.2" = crate::grind_module_trace_startup::init_fn_grind_hom_pred {
+        fn l___private_Lean_Meta_Tactic_Grind_Homomorphism_0__Lean_Meta_Grind_Homo_initFn_00___x40_Lean_Meta_Tactic_Grind_Homomorphism_2531264644____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Meta_Tactic_Grind_Homomorphism_0__Lean_Meta_Grind_Homo_initFn_00___x40_Lean_Meta_Tactic_Grind_Homomorphism_2531264644____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Grind.Homomorphism.0.Lean.Meta.Grind.Homo.initFn._@.Lean.Meta.Tactic.Grind.Homomorphism.4000635665._hygCtx._hyg.2" = crate::homomorphism_startup::init_fn_hom_ext {
+        fn l___private_Lean_Meta_Tactic_Grind_Homomorphism_0__Lean_Meta_Grind_Homo_initFn_00___x40_Lean_Meta_Tactic_Grind_Homomorphism_4000635665____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::meta::tactic::grind::types::SolverExtension<lean_types::lean::meta::tactic::grind::homomorphism::State>;
+        boxed l___private_Lean_Meta_Tactic_Grind_Homomorphism_0__Lean_Meta_Grind_Homo_initFn_00___x40_Lean_Meta_Tactic_Grind_Homomorphism_4000635665____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Grind.Homomorphism.0.Lean.Meta.Grind.Homo.initFn._lam_0._@.Lean.Meta.Tactic.Grind.Homomorphism.4000635665._hygCtx._hyg.2" = crate::homomorphism_startup::init_fn_lam_0 {
+        fn l___private_Lean_Meta_Tactic_Grind_Homomorphism_0__Lean_Meta_Grind_Homo_initFn___lam__0_00___x40_Lean_Meta_Tactic_Grind_Homomorphism_4000635665____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: void) -> lean_obj::Obj;
+        boxed l___private_Lean_Meta_Tactic_Grind_Homomorphism_0__Lean_Meta_Grind_Homo_initFn___lam__0_00___x40_Lean_Meta_Tactic_Grind_Homomorphism_4000635665____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Grind.Homomorphism.0.Lean.Meta.Grind.Homo.initFn._@.Lean.Meta.Tactic.Grind.Homomorphism.3099954765._hygCtx._hyg.2" = crate::homomorphism_startup::init_fn_set_methods {
+        fn l___private_Lean_Meta_Tactic_Grind_Homomorphism_0__Lean_Meta_Grind_Homo_initFn_00___x40_Lean_Meta_Tactic_Grind_Homomorphism_3099954765____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Meta_Tactic_Grind_Homomorphism_0__Lean_Meta_Grind_Homo_initFn_00___x40_Lean_Meta_Tactic_Grind_Homomorphism_3099954765____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Grind.Homomorphism.0.Lean.Meta.Grind.Homo.initFn._lam_0._@.Lean.Meta.Tactic.Grind.Homomorphism.3099954765._hygCtx._hyg.2" = crate::homomorphism_startup::set_methods_lam_0 {
+        fn l___private_Lean_Meta_Tactic_Grind_Homomorphism_0__Lean_Meta_Grind_Homo_initFn___lam__0_00___x40_Lean_Meta_Tactic_Grind_Homomorphism_3099954765____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: &lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: lean_obj::Obj, x6: lean_obj::Obj, x7: lean_obj::Obj, x8: lean_obj::Obj, x9: lean_obj::Obj, x10: lean_obj::Obj, x11: lean_obj::Obj, x12: void) -> lean_obj::Obj;
+        boxed l___private_Lean_Meta_Tactic_Grind_Homomorphism_0__Lean_Meta_Grind_Homo_initFn___lam__0_00___x40_Lean_Meta_Tactic_Grind_Homomorphism_3099954765____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Grind.Homomorphism.0.Lean.Meta.Grind.Homo.initFn._lam_1._@.Lean.Meta.Tactic.Grind.Homomorphism.3099954765._hygCtx._hyg.2" = crate::homomorphism_startup::set_methods_lam_1 {
+        fn l___private_Lean_Meta_Tactic_Grind_Homomorphism_0__Lean_Meta_Grind_Homo_initFn___lam__1_00___x40_Lean_Meta_Tactic_Grind_Homomorphism_3099954765____hygCtx___hyg_2_(x0: u8, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: &lean_obj::Obj, x7: &lean_obj::Obj, x8: &lean_obj::Obj, x9: &lean_obj::Obj, x10: &lean_obj::Obj, x11: void) -> lean_obj::Obj;
+        boxed l___private_Lean_Meta_Tactic_Grind_Homomorphism_0__Lean_Meta_Grind_Homo_initFn___lam__1_00___x40_Lean_Meta_Tactic_Grind_Homomorphism_3099954765____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Grind.Homomorphism.0.Lean.Meta.Grind.Homo.initFn._lam_2._@.Lean.Meta.Tactic.Grind.Homomorphism.3099954765._hygCtx._hyg.2" = crate::homomorphism_startup::set_methods_lam_2 {
+        fn l___private_Lean_Meta_Tactic_Grind_Homomorphism_0__Lean_Meta_Grind_Homo_initFn___lam__2_00___x40_Lean_Meta_Tactic_Grind_Homomorphism_3099954765____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: &lean_obj::Obj, x7: &lean_obj::Obj, x8: &lean_obj::Obj, x9: &lean_obj::Obj, x10: &lean_obj::Obj, x11: void) -> lean_obj::Obj;
+        boxed l___private_Lean_Meta_Tactic_Grind_Homomorphism_0__Lean_Meta_Grind_Homo_initFn___lam__2_00___x40_Lean_Meta_Tactic_Grind_Homomorphism_3099954765____hygCtx___hyg_2____boxed;
+    }
 }
 
 lean_obj::export! {
@@ -7802,6 +7884,18 @@ lean_obj::export! {
     port "Lean.Meta.Grind.Extension.addInjectiveAttr" = crate::injective::extension_add_injective_attr {
         fn l_Lean_Meta_Grind_Extension_addInjectiveAttr(x0: lean_obj::Obj, x1: lean_types::init::prelude::Name, x2: u8 as lean_types::lean::attributes::AttributeKind, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio () via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Meta_Grind_Extension_addInjectiveAttr___boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Grind.Injective.0.Lean.Meta.Grind.initFn._@.Lean.Meta.Tactic.Grind.Injective.3173337487._hygCtx._hyg.2" = crate::grind_module_trace_startup::init_fn_grind_inj {
+        fn l___private_Lean_Meta_Tactic_Grind_Injective_0__Lean_Meta_Grind_initFn_00___x40_Lean_Meta_Tactic_Grind_Injective_3173337487____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Meta_Tactic_Grind_Injective_0__Lean_Meta_Grind_initFn_00___x40_Lean_Meta_Tactic_Grind_Injective_3173337487____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Grind.Injective.0.Lean.Meta.Grind.initFn._@.Lean.Meta.Tactic.Grind.Injective.1215188614._hygCtx._hyg.2" = crate::grind_module_trace_startup::init_fn_grind_inj_assert {
+        fn l___private_Lean_Meta_Tactic_Grind_Injective_0__Lean_Meta_Grind_initFn_00___x40_Lean_Meta_Tactic_Grind_Injective_1215188614____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Meta_Tactic_Grind_Injective_0__Lean_Meta_Grind_initFn_00___x40_Lean_Meta_Tactic_Grind_Injective_1215188614____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Grind.Injective.0.Lean.Meta.Grind.initFn._@.Lean.Meta.Tactic.Grind.Injective.3941467707._hygCtx._hyg.2" = crate::grind_module_trace_startup::init_fn_grind_debug_inj {
+        fn l___private_Lean_Meta_Tactic_Grind_Injective_0__Lean_Meta_Grind_initFn_00___x40_Lean_Meta_Tactic_Grind_Injective_3941467707____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Meta_Tactic_Grind_Injective_0__Lean_Meta_Grind_initFn_00___x40_Lean_Meta_Tactic_Grind_Injective_3941467707____hygCtx___hyg_2____boxed;
     }
 }
 
@@ -8545,6 +8639,10 @@ lean_obj::export! {
     port "Lean.Meta.Grind.mkNormSymDSimpMethods" = crate::norm_sym::mk_norm_sym_d_simp_methods {
         fn l_Lean_Meta_Grind_mkNormSymDSimpMethods(x0: &lean_types::init::grind::config::Config, x1: lean_types::lean::meta::tactic::grind::norm_sym::NormSymTheorems) -> lean_types::lean::meta::sym::d_simp::d_simp_m::Methods;
         boxed l_Lean_Meta_Grind_mkNormSymDSimpMethods___boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Grind.NormSym.0.Lean.Meta.Grind.initFn._@.Lean.Meta.Tactic.Grind.NormSym.448808965._hygCtx._hyg.2" = crate::grind_module_trace_startup::init_fn_grind_norm_sym {
+        fn l___private_Lean_Meta_Tactic_Grind_NormSym_0__Lean_Meta_Grind_initFn_00___x40_Lean_Meta_Tactic_Grind_NormSym_448808965____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Meta_Tactic_Grind_NormSym_0__Lean_Meta_Grind_initFn_00___x40_Lean_Meta_Tactic_Grind_NormSym_448808965____hygCtx___hyg_2____boxed;
     }
 }
 

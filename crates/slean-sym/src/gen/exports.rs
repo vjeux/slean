@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 45d3fead789a2e09
+//! ports.txt fingerprint: f4ad960ab517c834
 
 lean_obj::export! {
     module lean_cadical = "Lean.Cadical";
@@ -5724,6 +5724,14 @@ lean_obj::export! {
     port "Lean.Meta.Sym.expandReportDbgIssueMacro" = crate::sym_m::expand_report_dbg_issue_macro {
         fn l_Lean_Meta_Sym_expandReportDbgIssueMacro(x0: lean_types::init::prelude::Syntax, x1: &lean_types::init::prelude::Context, x2: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_types::init::prelude::TSyntax>;
         boxed l_Lean_Meta_Sym_expandReportDbgIssueMacro___boxed;
+    }
+    port "_private.Lean.Meta.Sym.SymM.0.Lean.Meta.Sym.initFn._@.Lean.Meta.Sym.SymM.2410647589._hygCtx._hyg.2" = crate::sym_m_startup::init_fn_sym_issues {
+        fn l___private_Lean_Meta_Sym_SymM_0__Lean_Meta_Sym_initFn_00___x40_Lean_Meta_Sym_SymM_2410647589____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Meta_Sym_SymM_0__Lean_Meta_Sym_initFn_00___x40_Lean_Meta_Sym_SymM_2410647589____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Meta.Sym.SymM.0.Lean.Meta.Sym.initFn._@.Lean.Meta.Sym.SymM.1317853661._hygCtx._hyg.2" = crate::sym_m_startup::init_fn_sym_extensions_ref {
+        fn l___private_Lean_Meta_Sym_SymM_0__Lean_Meta_Sym_initFn_00___x40_Lean_Meta_Sym_SymM_1317853661____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+        boxed l___private_Lean_Meta_Sym_SymM_0__Lean_Meta_Sym_initFn_00___x40_Lean_Meta_Sym_SymM_1317853661____hygCtx___hyg_2____boxed;
     }
 }
 
