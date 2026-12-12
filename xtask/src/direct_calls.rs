@@ -7,12 +7,15 @@ use crate::util;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
-pub const USAGE: &str = "  direct-calls --crate NAME [--write]
+pub const USAGE: &str = "  direct-calls --crate NAME [--own-only] [--write]
       The crate's fully qualified calls `lean_calls::<module>::<fn>` whose Lean declaration (the
-      lean-calls function's doc line) the crate's own ports.txt ports (an active line, not a
-      global's) are listed with the Rust function they would call (`crate::<path>`). --write
-      rewrites them, then runs `cargo check -p NAME` and reverts every rewritten line the
-      compiler rejects (a signature that differs), until it builds; it reports what stayed.";
+      lean-calls function's doc line) a ports.txt ports (an active line, not a generated
+      constant's) are listed with the Rust function they would call: the crate's own ports as
+      `crate::<path>`, a workspace dependency's as `<dependency>::<path>` (not with
+      --own-only). --write rewrites them, then runs `cargo check -p NAME`: an argument a
+      rewritten call rejects as a Purity or Phase passed as its index is converted, and every
+      rewrite the compiler still rejects (a signature that differs, a private function) is
+      reverted, until it builds; it reports what stayed.";
 
 /// The lean-calls functions: (`<module path>::<fn>` under `lean_calls::`) → Lean declaration.
 pub fn lean_calls_decls(root: &Path) -> BTreeMap<String, String> {
@@ -89,7 +92,83 @@ pub fn port_paths(text: &str) -> BTreeMap<String, String> {
         .collect()
 }
 
-/// One rewrite: the file, its 1-based line, the lean-calls path and the crate path.
+/// A crate's dependencies on workspace crates: the crate directory each `path = "../<dir>"`
+/// names → the identifier the crate uses for it (the dependency key, `-` as `_`).
+pub fn workspace_deps(cargo_toml: &str) -> BTreeMap<String, String> {
+    let mut out = BTreeMap::new();
+    let mut in_deps = false;
+    for line in cargo_toml.lines() {
+        let t = line.trim();
+        if t.starts_with('[') {
+            in_deps = t == "[dependencies]";
+            continue;
+        }
+        if !in_deps || t.starts_with('#') {
+            continue;
+        }
+        let Some((key, rest)) = t.split_once('=') else {
+            continue;
+        };
+        let Some(p) = rest.split("path = \"../").nth(1) else {
+            continue;
+        };
+        let dir: String = p.chars().take_while(|c| *c != '"').collect();
+        out.insert(dir, key.trim().replace('-', "_"));
+    }
+    out
+}
+
+/// Every crate's active ports: Lean declaration → (crate directory, Rust path). A declaration two
+/// crates claim is left out.
+pub fn all_port_paths(root: &Path) -> BTreeMap<String, (String, String)> {
+    let mut out: BTreeMap<String, (String, String)> = BTreeMap::new();
+    let mut twice = BTreeSet::new();
+    let Ok(dirs) = std::fs::read_dir(root.join("crates")) else {
+        return out;
+    };
+    let mut dirs: Vec<_> = dirs.flatten().map(|e| e.path()).collect();
+    dirs.sort();
+    for d in dirs {
+        let Ok(text) = std::fs::read_to_string(d.join("ports.txt")) else {
+            continue;
+        };
+        let name = d
+            .file_name()
+            .unwrap_or_default()
+            .to_string_lossy()
+            .to_string();
+        for (decl, path) in port_paths(&text) {
+            if out.insert(decl.clone(), (name.clone(), path)).is_some() {
+                twice.insert(decl);
+            }
+        }
+    }
+    for d in twice {
+        out.remove(&d);
+    }
+    out
+}
+
+/// The Rust paths `krate` can call each ported declaration by: its own ports as `crate::<path>`,
+/// a workspace dependency's as `<ident>::<path>`.
+pub fn callable_ports(
+    krate: &str,
+    all: &BTreeMap<String, (String, String)>,
+    deps: &BTreeMap<String, String>,
+) -> BTreeMap<String, String> {
+    all.iter()
+        .filter_map(|(decl, (c, p))| {
+            let base = if c == krate {
+                "crate".to_string()
+            } else {
+                deps.get(c)?.clone()
+            };
+            Some((decl.clone(), format!("{base}::{p}")))
+        })
+        .collect()
+}
+
+/// One rewrite: the file, its 1-based line, the lean-calls path and the Rust path.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Rewrite {
     pub file: PathBuf,
@@ -99,7 +178,7 @@ pub struct Rewrite {
 }
 
 /// The rewrites of one source text: fully qualified `lean_calls::<key>` call sites (followed by
-/// `(` or `::<`) whose declaration `ports` maps, to `crate::<path>`.
+/// `(` or `::<`) whose declaration `ports` maps (to a full Rust path).
 pub fn rewrites_of(
     file: &Path,
     text: &str,
@@ -135,7 +214,7 @@ pub fn rewrites_of(
                 file: file.to_path_buf(),
                 line: i + 1,
                 from: format!("lean_calls::{path}"),
-                to: format!("crate::{target}"),
+                to: target.clone(),
             });
         }
     }
@@ -249,6 +328,55 @@ fn wrap(file: &Path, mut edits: Vec<(usize, usize, &str)>) -> Result<(), String>
     std::fs::write(file, text).map_err(|e| e.to_string())
 }
 
+/// Undoes the `<wrapper>::from_repr(…)` conversions inside the argument list of the call
+/// through `r.to` (before `r` itself is reverted: lean-calls takes the index again).
+fn unwrap_in(r: &Rewrite) -> Result<(), String> {
+    let mut text = std::fs::read_to_string(&r.file).map_err(|e| e.to_string())?;
+    let Some((open, mut close)) = call_extent(&text, r.line, &r.to) else {
+        return Ok(());
+    };
+    let mut at = open;
+    while at < close {
+        let found = REPR_ENUMS
+            .iter()
+            .filter_map(|(_, w)| {
+                let pat = format!("{w}::from_repr(");
+                text[at..close].find(&pat).map(|p| (at + p, pat.len()))
+            })
+            .min();
+        let Some((p, len)) = found else {
+            break;
+        };
+        let inner_open = p + len - 1;
+        let Some(inner_close) = matching_paren(&text, inner_open) else {
+            break;
+        };
+        let inner = text[inner_open + 1..inner_close].to_string();
+        text.replace_range(p..=inner_close, &inner);
+        close -= inner_close + 1 - p - inner.len();
+        at = p + inner.len();
+    }
+    std::fs::write(&r.file, text).map_err(|e| e.to_string())
+}
+
+/// The `)` matching the `(` at byte `open`.
+fn matching_paren(text: &str, open: usize) -> Option<usize> {
+    let mut depth = 0i32;
+    for (i, b) in text.as_bytes().iter().enumerate().skip(open) {
+        match b {
+            b'(' => depth += 1,
+            b')' => {
+                depth -= 1;
+                if depth == 0 {
+                    return Some(i);
+                }
+            }
+            _ => {}
+        }
+    }
+    None
+}
+
 /// The byte range of the argument list (from `(` to its `)`) of the call through `to` on
 /// 1-based `line` of `text`, skipping a turbofish; strings and characters are not parsed (the
 /// codemod's rewritten calls take expressions, not literals with parentheses).
@@ -303,20 +431,27 @@ pub fn call_extent(text: &str, line: usize, to: &str) -> Option<(usize, usize)> 
 pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let mut krate = None;
     let mut write = false;
+    let mut own_only = false;
     let mut args = args;
     while let Some(a) = args.next() {
         match a.as_str() {
             "--crate" => krate = Some(args.next().ok_or("--crate needs a name")?),
             "--write" => write = true,
+            "--own-only" => own_only = true,
             _ => return Err(format!("unknown argument {a}\n{USAGE}")),
         }
     }
     let krate = krate.ok_or(USAGE)?;
     let root = util::repo_root();
     let dir = root.join("crates").join(&krate);
-    let ports_text = std::fs::read_to_string(dir.join("ports.txt"))
-        .map_err(|e| format!("{}: {e}", dir.join("ports.txt").display()))?;
-    let ports = port_paths(&ports_text);
+    let cargo = std::fs::read_to_string(dir.join("Cargo.toml"))
+        .map_err(|e| format!("{}: {e}", dir.join("Cargo.toml").display()))?;
+    let deps = if own_only {
+        BTreeMap::new()
+    } else {
+        workspace_deps(&cargo)
+    };
+    let ports = callable_ports(&krate, &all_port_paths(&root), &deps);
     let calls = lean_calls_decls(&root);
     let mut files = vec![];
     util::walk(&dir.join("src"), &mut files);
@@ -340,7 +475,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             );
         }
         println!(
-            "direct-calls: {} call(s) of {krate}'s own ports through lean-calls",
+            "direct-calls: {} call(s) through lean-calls of declarations {krate} or its dependencies port",
             all.len()
         );
         return Ok(());
@@ -394,12 +529,25 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             .into_iter()
             .partition(|r| lines.contains(&(r.file.clone(), r.line)));
         kept = good;
+        // An error no rewritten line carries (a type inferred from a rewritten call, reported at
+        // the enclosing `?` or closure) reverts the rewrites within three lines of its spans.
+        let (bad, good): (Vec<Rewrite>, Vec<Rewrite>) = if bad.is_empty() {
+            kept.into_iter().partition(|r| {
+                lines
+                    .iter()
+                    .any(|(f, l)| *f == r.file && r.line.abs_diff(*l) <= 3)
+            })
+        } else {
+            (bad, kept)
+        };
+        kept = good;
         if bad.is_empty() {
             return Err(format!(
                 "cargo check -p {krate} still fails at lines no rewrite touched: {lines:?}"
             ));
         }
         for r in &bad {
+            unwrap_in(r)?;
             apply(r, true)?;
         }
     }
@@ -421,7 +569,11 @@ mod tests {
     #[test]
     fn calls_of_own_ports_become_direct() {
         let lc = "lean_obj::import! {\n    /// `Lean.A.f`\n    #[slot]\n    pub fn f(m: &mut M, x: X) -> R = \"l_Lean_A_f\";\n    /// `Lean.A.g`\n    #[slot]\n    pub fn g(x: X) -> R = \"l_Lean_A_g\";\n    /// `Lean.A.h`\n    pub fn h() -> R = \"l_Lean_A_h\";\n}\n";
-        let calls: BTreeMap<String, String> = decls_of("lean::a", lc).into_iter().collect();
+        let mut calls: BTreeMap<String, String> = decls_of("lean::a", lc).into_iter().collect();
+        calls.extend(decls_of(
+            "lean::b",
+            "lean_obj::import! {\n    /// `Lean.B.k`\n    #[slot]\n    pub fn k(x: X) -> R = \"l_Lean_B_k\";\n}\n",
+        ));
         assert_eq!(
             calls.get("lean::a::f").map(String::as_str),
             Some("Lean.A.f")
@@ -433,10 +585,33 @@ mod tests {
         let ports = port_paths(
             "Lean.A.f = a::entries::f (via M)\n# unreferenced (x): Lean.A.g\nLean.A.h = gen_constants::d_h\n",
         );
-        let src = "use lean_calls::lean::a::f;\nlet y = lean_calls::lean::a::f(m, x)?;\nlet z = lean_calls::lean::a::g(x);\nlet p = lean_calls::lean::a::f;\nlet q = lean_calls::lean::a::h();\n";
+        let all: BTreeMap<String, (String, String)> = ports
+            .into_iter()
+            .map(|(d, p)| (d, ("me".to_string(), p)))
+            .chain([(
+                "Lean.B.k".to_string(),
+                ("dep-crate".to_string(), "b::k".to_string()),
+            )])
+            .collect();
+        let deps = workspace_deps(
+            "[package]\nname = \"me\"\n\n[dependencies]\n# a comment\ndep-crate = { path = \"../dep-crate\" }\nrustc-hash = \"2\"\n\n[dev-dependencies]\nother = { path = \"../other\" }\n",
+        );
+        assert_eq!(deps.get("dep-crate").map(String::as_str), Some("dep_crate"));
+        assert!(!deps.contains_key("other"));
+        let ports = callable_ports("me", &all, &deps);
+        assert_eq!(
+            ports.get("Lean.B.k").map(String::as_str),
+            Some("dep_crate::b::k")
+        );
+        assert_eq!(
+            ports.get("Lean.A.f").map(String::as_str),
+            Some("crate::a::entries::f")
+        );
+        let src = "use lean_calls::lean::a::f;\nlet y = lean_calls::lean::a::f(m, x)?;\nlet z = lean_calls::lean::a::g(x);\nlet p = lean_calls::lean::a::f;\nlet q = lean_calls::lean::a::h();\nlet k = lean_calls::lean::b::k(x);\n";
         let rs = rewrites_of(Path::new("x.rs"), src, &calls, &ports);
-        assert_eq!(rs.len(), 1, "{rs:?}");
+        assert_eq!(rs.len(), 2, "{rs:?}");
         assert_eq!((rs[0].line, rs[0].to.as_str()), (2, "crate::a::entries::f"));
+        assert_eq!((rs[1].line, rs[1].to.as_str()), (6, "dep_crate::b::k"));
         // A purity passed as its index is converted for the port; other mismatches are not.
         assert_eq!(
             repr_wrapper("expected `Purity`, found `u8`"),
@@ -455,5 +630,38 @@ mod tests {
         let (open, close) = call_extent(text, 5, "crate::a::f").unwrap();
         assert_eq!(&text[open..=close], "(\n    m,\n    pu,\n)");
         assert_eq!(call_extent(text, 2, "crate::a::f"), None);
+    }
+
+    /// PLAN.md Phase 2 (spec 016 FR56): reverting a rewrite also restores the index its
+    /// converted arguments had, and only inside its own call.
+    #[test]
+    fn a_reverted_rewrite_gets_its_indices_back() {
+        let dir = std::env::temp_dir().join(format!("slean-direct-calls-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let f = dir.join("a.rs");
+        let p = "lean_types::lean::compiler::lcnf::basic::Purity";
+        let q = "lean_types::lean::compiler::lcnf::compiler_m::Phase";
+        std::fs::write(
+            &f,
+            format!(
+                "let r = crate::a::run(m, {p}::from_repr(pu), g({q}::from_repr(ph as u8)));\nlet s = h({p}::from_repr(pu));\n"
+            ),
+        )
+        .unwrap();
+        let r = Rewrite {
+            file: f.clone(),
+            line: 1,
+            from: "lean_calls::lean::a::run".to_string(),
+            to: "crate::a::run".to_string(),
+        };
+        unwrap_in(&r).unwrap();
+        apply(&r, true).unwrap();
+        assert_eq!(
+            std::fs::read_to_string(&f).unwrap(),
+            format!(
+                "let r = lean_calls::lean::a::run(m, pu, g(ph as u8));\nlet s = h({p}::from_repr(pu));\n"
+            )
+        );
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }
