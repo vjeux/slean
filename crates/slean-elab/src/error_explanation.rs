@@ -480,7 +480,7 @@ fn cmd_record_extra_mod_use(
 }
 
 /// `recordExtraModUseFromDecl n isMeta` at `CoreM`.
-fn core_record_extra_mod_use(
+pub(crate) fn core_record_extra_mod_use(
     m: &mut lean_types::monad::CoreM<'_>,
     n: Name,
     is_meta: u8,

@@ -326,7 +326,6 @@ mod elab_attribute_imports {
         pub fn declare_builtin_doc_string_and_ranges(m: &mut lean_types::monad::CoreM<'_>, decl_name: lean_types::init::prelude::Name) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> =
             "l_Lean_declareBuiltinDocStringAndRanges"(decl_name, m..2);
         pub pap fn on_added() -> lean_obj::closure::Closure = "l_Lean_Elab_mkElabAttribute___redArg___lam__0___boxed" / 6;
-        pub pap fn eval_key(parser_namespace: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_mkElabAttribute___redArg___lam__1___boxed" / 6;
     }
 }
 
@@ -389,7 +388,7 @@ pub fn mk_elab_attribute(
         attr_name,
         descr,
         type_name,
-        elab_attribute_imports::eval_key(parser_namespace.into_obj()).into_obj(),
+        eval_key_pap(parser_namespace).into_obj(),
         elab_attribute_imports::on_added().into_obj(),
     );
     lean_calls::lean::keyed_decls_attribute::init(def, attr_decl_name)
@@ -1547,4 +1546,61 @@ fn core_check_syntax_node_kind_at_namespaces(
             lean_calls::lean::message::string_to_message_data(lean_obj::LString::new("failed")),
         ),
     }
+}
+
+/// `mkElabAttribute`'s `evalKey` (its `_lam_1`): the attribute parameter's syntax node kind;
+/// a kind naming a declaration is recorded as a module use, with its constant info when info
+/// trees are on.
+pub fn mk_elab_attribute_eval_key(
+    m: &mut lean_types::monad::CoreM<'_>,
+    parser_namespace: Name,
+    _builtin: u8,
+    stx: Syntax,
+) -> core::result::Result<Name, lean_types::lean::exception::Exception> {
+    use lean_types::lean::core_m::StateApi as _;
+    let kind = syntax_node_kind_of_attr_param(m, parser_namespace, stx.clone())?;
+    let env = m.with_state(|s| s.env().clone());
+    if lean_calls::lean::environment::contains(env, kind.clone(), true) {
+        crate::error_explanation::core_record_extra_mod_use(m, kind.clone(), 0)?;
+        use lean_types::lean::elab::info_tree::types::InfoStateApi as _;
+        if crate::info_tree::main::InfoTreeM::get_info_state(m).enabled() {
+            crate::info_tree::main::add_const_info(m, &crate::quot::arg(&stx, 1), &kind, None)?;
+        }
+    }
+    Ok(kind)
+}
+
+/// `mkElabAttribute`'s `evalKey` for `parserNamespace`, as a closure over [`mk_elab_attribute_eval_key`].
+fn eval_key_pap(parser_namespace: Name) -> lean_obj::closure::Closure {
+    lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::CoreFamily>(
+        vec![parser_namespace.into_obj()],
+        2,
+        |m, caps, args| {
+            let builtin = args[0].unbox().unwrap_or(0) as u8;
+            mk_elab_attribute_eval_key(
+                m,
+                Name::from_obj(caps[0].clone()),
+                builtin,
+                Syntax::from_obj(args[1].clone()),
+            )
+            .map(lean_obj::Value::into_obj)
+            .map_err(lean_obj::Value::into_obj)
+        },
+    )
+}
+
+/// The port entry of `mkElabAttribute`'s `evalKey` lambda: [`mk_elab_attribute_eval_key`].
+pub fn mk_elab_attribute_eval_key_entry(
+    m: &mut lean_types::monad::CoreM<'_>,
+    parser_namespace: lean_obj::Obj,
+    builtin: u8,
+    stx: lean_obj::Obj,
+) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> {
+    mk_elab_attribute_eval_key(
+        m,
+        Name::from_obj(parser_namespace),
+        builtin,
+        Syntax::from_obj(stx),
+    )
+    .map(lean_obj::Value::into_obj)
 }
