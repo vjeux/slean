@@ -857,6 +857,9 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let tmp = std::env::temp_dir().join(format!("slean-link-check-{}", std::process::id()));
     std::fs::create_dir_all(&tmp).map_err(|e| e.to_string())?;
     let (ok, stderr) = link.link(&tmp.join("slean"), &["-Wl,--error-limit=0".into()])?;
+    // The linker's report, kept beside unresolved.tsv: its `>>> referenced by` lines name the
+    // Rust function (or generated glue) behind each unresolved symbol.
+    std::fs::write(tmp.join("link-stderr.txt"), &stderr).map_err(|e| e.to_string())?;
     let undefined = undefined_symbols(&stderr);
     if !ok && undefined.is_empty() {
         return Err(format!(
@@ -935,6 +938,10 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     println!(
         "\nall unresolved symbols (owner, module, symbol): {}",
         tmp.join("unresolved.tsv").display()
+    );
+    println!(
+        "the linker's report (who references each symbol): {}",
+        tmp.join("link-stderr.txt").display()
     );
     if startup_gap {
         return startup_gap_report(&root, &tmp, &head, &undefined, &index);
