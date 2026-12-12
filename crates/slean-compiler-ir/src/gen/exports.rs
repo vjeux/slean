@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 5635dacd01a874d1
+//! ports.txt fingerprint: eff30c4514185ab5
 
 lean_obj::export! {
     module lean_compiler = "Lean.Compiler";
@@ -290,6 +290,22 @@ lean_obj::export! {
     port "Lean.getExternNameFor" = crate::compiler::extern_attr::get_extern_name_for {
         fn l_Lean_getExternNameFor(x0: lean_types::lean::environment::LeanEnvironment, x1: &lean_types::init::prelude::Name, x2: lean_types::init::prelude::Name) -> lean_types::Option<lean_obj::LString>;
         boxed l_Lean_getExternNameFor___boxed;
+    }
+    port "_private.Lean.Compiler.ExternAttr.0.Lean.initFn._@.Lean.Compiler.ExternAttr.2498400062._hygCtx._hyg.2" = crate::compiler::extern_attr::init_fn {
+        fn l___private_Lean_Compiler_ExternAttr_0__Lean_initFn_00___x40_Lean_Compiler_ExternAttr_2498400062____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::attributes::ParametricAttribute<lean_types::lean::compiler::extern_attr::ExternAttrData>;
+        boxed l___private_Lean_Compiler_ExternAttr_0__Lean_initFn_00___x40_Lean_Compiler_ExternAttr_2498400062____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Compiler.ExternAttr.0.Lean.initFn._lam_0._@.Lean.Compiler.ExternAttr.2498400062._hygCtx._hyg.2" = crate::compiler::extern_attr::init_fn_lam_0 {
+        fn l___private_Lean_Compiler_ExternAttr_0__Lean_initFn___lam__0_00___x40_Lean_Compiler_ExternAttr_2498400062____hygCtx___hyg_2_(x0: &lean_obj::Obj, x1: &lean_obj::Obj, x2: slot, x3: slot cell, x4: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+        boxed l___private_Lean_Compiler_ExternAttr_0__Lean_initFn___lam__0_00___x40_Lean_Compiler_ExternAttr_2498400062____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Compiler.ExternAttr.0.Lean.initFn._lam_1._@.Lean.Compiler.ExternAttr.2498400062._hygCtx._hyg.2" = crate::compiler::extern_attr::init_fn_lam_1 {
+        fn l___private_Lean_Compiler_ExternAttr_0__Lean_initFn___lam__1_00___x40_Lean_Compiler_ExternAttr_2498400062____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: slot, x3: slot cell, x4: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+        boxed l___private_Lean_Compiler_ExternAttr_0__Lean_initFn___lam__1_00___x40_Lean_Compiler_ExternAttr_2498400062____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Compiler.ExternAttr.0.Lean.initFn._lam_2._@.Lean.Compiler.ExternAttr.2498400062._hygCtx._hyg.2" = crate::compiler::extern_attr::init_fn_lam_2 {
+        fn l___private_Lean_Compiler_ExternAttr_0__Lean_initFn___lam__2_00___x40_Lean_Compiler_ExternAttr_2498400062____hygCtx___hyg_2_(x0: u8, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: &lean_obj::Obj) -> u8;
+        boxed l___private_Lean_Compiler_ExternAttr_0__Lean_initFn___lam__2_00___x40_Lean_Compiler_ExternAttr_2498400062____hygCtx___hyg_2____boxed;
     }
 }
 
