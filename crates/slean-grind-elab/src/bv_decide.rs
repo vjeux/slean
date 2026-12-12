@@ -73,7 +73,7 @@ pub fn elab_bv_decide_config(
     let ctx = lean_types::lean::elab::tactic::basic::Context::mk(elaborator, true);
     let s = TacticState::mk(List::cons(goal, List::nil()));
     let (r, _) = Layer::run(&ctx, s, m.reborrow(), |l| {
-        lean_calls::lean::meta::tactic::bv_decide::attr::elab_bv_decide_config(
+        slean_sym::bv_decide::attr::elab_bv_decide_config(
             &mut l.reborrow(),
             cfg,
             default_bv_decide_config(),

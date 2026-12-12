@@ -1166,6 +1166,8 @@ pub mod types_startup {
         lean_types::lean::internal_exception_id::InternalExceptionId,
         lean_types::init::system::io_error::Error,
     > {
+        // The configuration engine, for the `declare_config_elab` ports below this crate.
+        slean_core::config_elab::register(crate::config_eval::engine::elab_config_plain);
         lean_calls::lean::internal_exception_id::register_internal_exception_id(
             lean_obj::Shared::new(slean_core::rt::names::name(&[
                 "ConfigEval",
