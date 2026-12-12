@@ -848,6 +848,16 @@ pub fn lander(args: impl Iterator<Item = String>) -> Result<(), String> {
         if args.iter().any(|a| a == "--once") {
             return Ok(());
         }
+        // A graceful stop between attempts (`touch ~/.cache/slean/lander-stop`): a restart never
+        // kills an attempt midway, whose children would go on in their own process groups.
+        if let Some(stop) = std::env::var_os("HOME")
+            .map(|h| std::path::PathBuf::from(h).join(".cache/slean/lander-stop"))
+            && stop.exists()
+        {
+            let _ = std::fs::remove_file(&stop);
+            println!("lander: stopping between attempts (lander-stop)");
+            return Ok(());
+        }
         if !attempted {
             std::thread::sleep(std::time::Duration::from_secs(60));
         }
