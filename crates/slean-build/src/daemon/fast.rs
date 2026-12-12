@@ -1,0 +1,226 @@
+//! The daemon's fast path for an edit inside one command (spec 030 FR18). Lean's language
+//! processor reuses every command before an edit and elaborates every command after it again;
+//! when the edit stays inside one command, keeps every line break, and the edited command leaves
+//! the state the later commands read as it was, the daemon elaborates that command alone and
+//! reports the later commands' messages from the previous run. This module holds the decisions
+//! that need no Lean objects: where the edit is, and whether a later command's recorded reads
+//! (slean-record, collected with the tasks it spawned) touch what the edited command changed.
+
+use crate::record::{ConstPart, Fp, Read};
+use std::collections::{HashMap, HashSet};
+
+/// The bytes that differ between two texts: the edit replaced `old[start..old_end]` by
+/// `new[start..new_end]`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Edit {
+    pub start: usize,
+    pub old_end: usize,
+    pub new_end: usize,
+}
+
+/// The edit that turns `old` into `new` (the common prefix and suffix left out, the suffix not
+/// overlapping the prefix), or `None` for equal texts.
+pub fn edit(old: &str, new: &str) -> Option<Edit> {
+    let (a, b) = (old.as_bytes(), new.as_bytes());
+    let start = a.iter().zip(b).take_while(|(x, y)| x == y).count();
+    if start == a.len() && start == b.len() {
+        return None;
+    }
+    let max_suffix = a.len().min(b.len()) - start;
+    let suffix = a
+        .iter()
+        .rev()
+        .zip(b.iter().rev())
+        .take(max_suffix)
+        .take_while(|(x, y)| x == y)
+        .count();
+    Some(Edit {
+        start,
+        old_end: a.len() - suffix,
+        new_end: b.len() - suffix,
+    })
+}
+
+/// Whether the edit keeps the number of line breaks, so that every later line keeps its number
+/// and the later commands' messages their positions.
+pub fn keeps_lines(old: &str, new: &str, e: &Edit) -> bool {
+    let breaks = |s: &[u8]| s.iter().filter(|&&c| c == b'\n').count();
+    breaks(&old.as_bytes()[e.start..e.old_end]) == breaks(&new.as_bytes()[e.start..e.new_end])
+}
+
+/// The command whose text holds the whole edit, given each command's byte range in the old text
+/// (a command's text runs to the next command's start, its trailing whitespace and comments
+/// included), if a command follows it.
+pub fn edited_command(spans: &[(usize, usize)], e: &Edit) -> Option<usize> {
+    let i = spans
+        .iter()
+        .position(|&(s, end)| s <= e.start && e.start < end)?;
+    (e.old_end <= spans[i].1 && i + 1 < spans.len()).then_some(i)
+}
+
+/// What the edited command changed, against the previous run, as recording keys.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Changed {
+    /// Constants by name fingerprint, with the first of their parts that changed (in the order
+    /// existence, kind, interface, body: a change to a part changes what later parts read).
+    pub consts: HashMap<Fp, ConstPart>,
+    /// Whether the set of constants changed (one added or removed): iterations over constants
+    /// see it.
+    pub const_set: bool,
+    /// Extensions whose state changed, by fingerprint, with the keys that changed when only
+    /// some keys did (`None`: any key may have).
+    pub exts: HashMap<Fp, Option<HashSet<Fp>>>,
+}
+
+impl Changed {
+    /// Notes a change to `part` of the constant `name`.
+    pub fn constant(&mut self, name: Fp, part: ConstPart) {
+        let e = self.consts.entry(name).or_insert(part);
+        *e = (*e).min(part);
+        if part == ConstPart::Exists {
+            self.const_set = true;
+        }
+    }
+
+    /// Notes a change to the extension `ext`, to the keys `keys` only when known.
+    pub fn extension(&mut self, ext: Fp, keys: Option<HashSet<Fp>>) {
+        match (self.exts.get_mut(&ext), keys) {
+            (Some(Some(old)), Some(keys)) => old.extend(keys),
+            (Some(slot), None) => *slot = None,
+            (Some(None), Some(_)) => {}
+            (None, keys) => {
+                self.exts.insert(ext, keys);
+            }
+        }
+    }
+}
+
+/// The first read of a later command that saw something the edited command changed, if any:
+/// such a command (and every command after it) must be elaborated again. The daemon also
+/// compares what recordings do not cover (the command state's scopes, options and name
+/// generators, the line numbers) before it trusts this.
+pub fn conflict(reads: &[(Read, Fp)], changed: &Changed) -> Option<Read> {
+    reads.iter().map(|&(r, _)| r).find(|r| match *r {
+        Read::Const { name, part } => changed
+            .consts
+            .get(&name)
+            .is_some_and(|&first| part >= first),
+        Read::ConstSet { .. } => changed.const_set,
+        Read::Ext { ext } => changed.exts.contains_key(&ext),
+        Read::ExtKey { ext, key } => match changed.exts.get(&ext) {
+            Some(Some(keys)) => keys.contains(&key),
+            Some(None) => true,
+            None => false,
+        },
+        Read::Index { index, .. } | Read::IndexAll { index, .. } => {
+            changed.exts.contains_key(&index)
+        }
+        Read::Realized { for_const, .. } => changed.consts.contains_key(&for_const),
+        // Compared directly: the options and scopes, the name generators, the environment.
+        Read::Option { .. } | Read::FreshIdBase | Read::IoEnv { .. } | Read::TcCache { .. } => {
+            false
+        }
+        // The text and the positions moved; files, globals and the clock are not tracked.
+        Read::Source
+        | Read::Position
+        | Read::IoFile { .. }
+        | Read::Global { .. }
+        | Read::Volatile => true,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// spec 030 FR18: the edit is the differing middle of the two texts, its suffix never
+    /// overlapping its prefix (an insertion of text that repeats its neighbor).
+    #[test]
+    fn edits_are_the_differing_middle() {
+        assert_eq!(edit("abc", "abc"), None);
+        assert_eq!(
+            edit("theorem a := x\n", "theorem a := yz\n"),
+            Some(Edit {
+                start: 13,
+                old_end: 14,
+                new_end: 15
+            })
+        );
+        // Inserting "aa" into "aaaa": the suffix stops where the prefix ends.
+        assert_eq!(
+            edit("aaaa", "aaaaaa"),
+            Some(Edit {
+                start: 4,
+                old_end: 4,
+                new_end: 6
+            })
+        );
+        assert_eq!(
+            edit("ab", "b"),
+            Some(Edit {
+                start: 0,
+                old_end: 1,
+                new_end: 0
+            })
+        );
+        let e = edit("a\nb\nc", "a\nB\nc").unwrap();
+        assert!(keeps_lines("a\nb\nc", "a\nB\nc", &e));
+        let e = edit("a\nb\nc", "a\nb\n\nc").unwrap();
+        assert!(!keeps_lines("a\nb\nc", "a\nb\n\nc", &e));
+    }
+
+    /// spec 030 FR18: only an edit inside one command, with a command after it, takes the fast
+    /// path; an edit across two commands, or in the last one, does not.
+    #[test]
+    fn the_edited_command_holds_the_whole_edit() {
+        let spans = [(0, 10), (10, 25), (25, 40), (40, 41)];
+        let at = |start, old_end| Edit {
+            start,
+            old_end,
+            new_end: old_end,
+        };
+        assert_eq!(edited_command(&spans, &at(12, 20)), Some(1));
+        assert_eq!(edited_command(&spans, &at(10, 25)), Some(1));
+        assert_eq!(edited_command(&spans, &at(20, 30)), None);
+        assert_eq!(edited_command(&spans, &at(41, 41)), None);
+        assert_eq!(edited_command(&spans, &at(40, 41)), None);
+        assert_eq!(edited_command(&spans, &at(9, 9)), Some(0));
+    }
+
+    /// spec 030 FR18: a later command conflicts with the edited command's changes exactly when it
+    /// read a changed part of a constant (or a later part), the set of constants after a
+    /// constant came or went, a changed extension (a changed key of a keyed one), or something
+    /// the daemon does not track.
+    #[test]
+    fn later_commands_conflict_only_on_what_changed() {
+        let mut changed = Changed::default();
+        changed.constant(1, ConstPart::Body);
+        changed.extension(10, Some([100].into_iter().collect()));
+        changed.extension(11, None);
+        let read = |r: Read| vec![(r, 0)];
+        let c = |name, part| Read::Const { name, part };
+        assert_eq!(conflict(&read(c(1, ConstPart::Interface)), &changed), None);
+        assert!(conflict(&read(c(1, ConstPart::Body)), &changed).is_some());
+        assert_eq!(conflict(&read(c(2, ConstPart::Body)), &changed), None);
+        assert_eq!(conflict(&read(Read::ConstSet { scope: 0 }), &changed), None);
+        assert_eq!(
+            conflict(&read(Read::ExtKey { ext: 10, key: 101 }), &changed),
+            None
+        );
+        assert!(conflict(&read(Read::ExtKey { ext: 10, key: 100 }), &changed).is_some());
+        assert!(conflict(&read(Read::ExtKey { ext: 11, key: 5 }), &changed).is_some());
+        assert!(conflict(&read(Read::Ext { ext: 10 }), &changed).is_some());
+        assert_eq!(conflict(&read(Read::Ext { ext: 12 }), &changed), None);
+        assert!(conflict(&read(Read::Volatile), &changed).is_some());
+        assert_eq!(conflict(&read(Read::Option { name: 3 }), &changed), None);
+        // A constant that came or went: its existence, and every iteration over constants.
+        changed.constant(2, ConstPart::Exists);
+        assert!(conflict(&read(c(2, ConstPart::Exists)), &changed).is_some());
+        assert!(conflict(&read(Read::ConstSet { scope: 0 }), &changed).is_some());
+        // The earliest changed part wins; a whole-extension change covers every key.
+        changed.constant(1, ConstPart::Kind);
+        assert!(conflict(&read(c(1, ConstPart::Interface)), &changed).is_some());
+        changed.extension(10, None);
+        assert!(conflict(&read(Read::ExtKey { ext: 10, key: 101 }), &changed).is_some());
+    }
+}

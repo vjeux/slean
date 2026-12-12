@@ -23,6 +23,7 @@
 //! (see `olean_check`).
 
 mod daemon;
+mod daemon_fast;
 mod export;
 mod olean_check;
 

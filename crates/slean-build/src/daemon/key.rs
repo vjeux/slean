@@ -2,13 +2,14 @@
 //! environment. The key is a BLAKE3-128 digest of the binary's identity (its canonical path,
 //! size, modification time and inode, so a rebuilt `slean` gets a new daemon) and of the
 //! variables that Lean, Lake, slean and the libraries they run read: `LEAN*`, `LAKE*`, `ELAN*`,
-//! `SLEAN_*` (but the daemon's own `SLEAN_DAEMON*`), `CI`, `PATH`, `HOME`, the toolchain and
-//! locale variables, and the names `SLEAN_DAEMON_ENV_KEY` lists (comma-separated). Other
-//! variables come from the environment the daemon started in, as in Lean's language server: AI
-//! agents' harnesses set new values in every command they run (call ids, tokens), which would
-//! otherwise start a daemon per command. `SLEAN_DAEMON_ENV=all` keys on every variable instead
-//! (but the shell's bookkeeping). When `LEAN_PATH` or `LEAN_SRC_PATH` has a relative entry, the
-//! working directory is part of the key too (Lean resolves them against it once, at start).
+//! `SLEAN_*` (but the daemon's own `SLEAN_DAEMON*`, except `SLEAN_DAEMON_FAST`), `CI`, `PATH`,
+//! `HOME`, the toolchain and locale variables, and the names `SLEAN_DAEMON_ENV_KEY` lists
+//! (comma-separated). Other variables come from the environment the daemon started in, as in
+//! Lean's language server: AI agents' harnesses set new values in every command they run (call
+//! ids, tokens), which would otherwise start a daemon per command. `SLEAN_DAEMON_ENV=all` keys on
+//! every variable instead (but the shell's bookkeeping). When `LEAN_PATH` or `LEAN_SRC_PATH` has a
+//! relative entry, the working directory is part of the key too (Lean resolves them against it
+//! once, at start).
 
 use std::ffi::{OsStr, OsString};
 use std::os::unix::ffi::OsStrExt;
@@ -75,7 +76,8 @@ pub fn key_env(env: impl Iterator<Item = (OsString, OsString)>) -> Vec<(OsString
         .iter()
         .filter(|(k, _)| {
             let n = k.as_bytes();
-            if n.starts_with(b"SLEAN_DAEMON") {
+            // The daemon's own variables, but the one that changes how it answers (spec 030 FR18).
+            if n.starts_with(b"SLEAN_DAEMON") && n != b"SLEAN_DAEMON_FAST" {
                 return false;
             }
             if strict {
@@ -213,6 +215,11 @@ mod tests {
             &[("LEAN_PATH", "/a:/b"), ("CI", "1"), ("SLEAN_RUST", "none")],
             &[("LEAN_PATH", "/a:/b"), ("CI", "1"), ("ELAN_TOOLCHAIN", "x")],
             &[("LEAN_PATH", "/a:/b"), ("CI", "1"), ("LC_ALL", "C")],
+            &[
+                ("LEAN_PATH", "/a:/b"),
+                ("CI", "1"),
+                ("SLEAN_DAEMON_FAST", "1"),
+            ],
         ] {
             assert_ne!(k, key(changed, "/x"), "{changed:?}");
         }

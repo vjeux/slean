@@ -18,6 +18,7 @@
 pub mod args;
 pub mod cache;
 pub mod client;
+pub mod fast;
 pub mod key;
 pub mod protocol;
 pub mod server;
