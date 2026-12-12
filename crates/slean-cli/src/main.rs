@@ -25,6 +25,7 @@
 mod daemon;
 mod daemon_fast;
 mod export;
+mod verify_batch;
 
 use slean_term::Terms;
 use std::io::Write;
@@ -81,6 +82,14 @@ fn main() {
                 .map(|a| a.to_string_lossy().into_owned())
                 .collect();
             std::process::exit(slean_snapshot_client::cli::main(&rest));
+        }
+        // Many independent files checked in one warm process per header (spec 033).
+        Some("verify-batch") => {
+            let rest: Vec<String> = args[2..]
+                .iter()
+                .map(|a| a.to_string_lossy().into_owned())
+                .collect();
+            std::process::exit(verify_batch::main(&rest));
         }
         Some("--slean-ported") => {
             // One JSON line per module of Lean's implementation (not `Init`/`Std`): whether a

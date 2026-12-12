@@ -26,13 +26,13 @@ pub const USAGE: &str = "  snapshot test [--slean BIN] [--lean REF] [--keep DIR]
       directories of DIR, a Mathlib checkout after `lake exe cache get`.
 ";
 
-fn default_slean() -> PathBuf {
+pub(crate) fn default_slean() -> PathBuf {
     crate::util::repo_root().join("target/slean-toolchain/bin/lean")
 }
 
 /// The LEAN_PATH of a built Lake checkout (a Mathlib clone after `lake exe cache get`): its own
 /// library directory, then each package's.
-fn lake_lean_path(root: &Path) -> Result<String, String> {
+pub(crate) fn lake_lean_path(root: &Path) -> Result<String, String> {
     let mut dirs = vec![root.join(".lake/build/lib/lean")];
     let pkgs = root.join(".lake/packages");
     let mut entries: Vec<PathBuf> = std::fs::read_dir(&pkgs)
@@ -110,13 +110,13 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
 
 /// One message of `lean FILE`'s output: `FILE:line:col: severity: text` (line 1-based).
 #[derive(Debug, Clone)]
-struct LeanMsg {
-    line: u64,
-    severity: String,
-    text: String,
+pub(crate) struct LeanMsg {
+    pub line: u64,
+    pub severity: String,
+    pub text: String,
 }
 
-fn parse_lean_output(out: &str, file_name: &str) -> Vec<LeanMsg> {
+pub(crate) fn parse_lean_output(out: &str, file_name: &str) -> Vec<LeanMsg> {
     let mut msgs: Vec<LeanMsg> = Vec::new();
     for l in out.lines() {
         let rest = match l.find(file_name) {
@@ -150,7 +150,7 @@ fn parse_lean_output(out: &str, file_name: &str) -> Vec<LeanMsg> {
 
 /// The 0-based line ranges `[start, end)` of the file's declarations (lines starting with a
 /// declaration keyword).
-fn decl_ranges(text: &str) -> Vec<(u64, u64)> {
+pub(crate) fn decl_ranges(text: &str) -> Vec<(u64, u64)> {
     let starts: Vec<u64> = text
         .lines()
         .enumerate()
@@ -178,7 +178,7 @@ fn decl_ranges(text: &str) -> Vec<(u64, u64)> {
 }
 
 /// Lean's "declaration uses `sorry`" warning (v4.36 quotes `sorry` in backticks).
-fn uses_sorry_warning(text: &str) -> bool {
+pub(crate) fn uses_sorry_warning(text: &str) -> bool {
     text.starts_with("declaration uses") && text.contains("sorry")
 }
 
@@ -202,7 +202,7 @@ fn full_file_verdict(
 }
 
 /// Runs `lean` on `file` (in its directory); its output and the run's usage.
-fn run_lean(
+pub(crate) fn run_lean(
     lean: &Path,
     file: &Path,
     lean_path: Option<&str>,

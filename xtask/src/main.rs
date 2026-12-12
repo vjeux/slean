@@ -65,6 +65,7 @@ mod symbols;
 mod tactic_prof;
 mod unsafe_report;
 mod util;
+mod verify_batch;
 
 /// Each task's own usage text, concatenated: a list rather than a format string with one
 /// placeholder per task, so that tasks added concurrently cannot leave the two out of step.
@@ -117,6 +118,7 @@ fn usage() -> String {
         scoreboard::USAGE,
         specs::USAGE,
         snapshot::USAGE,
+        verify_batch::USAGE,
         downstream::USAGE,
         interfaces::USAGE,
         abi_gen::USAGE,
@@ -201,6 +203,7 @@ fn main() {
         Some("scoreboard") => scoreboard::run(args),
         Some("spec-check") => specs::run(args),
         Some("snapshot") => snapshot::run_cmd(args),
+        Some("verify-batch") => verify_batch::run_cmd(args),
         Some("lint-exceptions") => lint_exceptions::run(args),
         Some("downstream-api") => downstream::run(args),
         Some("interfaces") => interfaces::run(args),
