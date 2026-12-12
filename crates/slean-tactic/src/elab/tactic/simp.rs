@@ -2309,12 +2309,24 @@ fn elab_simp_config_aux(
     init: lean_types::lean::elab::tactic::simp::SimpConfigWithOptions,
     eval_config: fn(&mut lean_types::monad::TermM<'_>, &Syntax) -> TacticResult<Obj>,
 ) -> TacticResult<lean_types::lean::elab::tactic::simp::SimpConfigWithOptions> {
+    elab_simp_config_aux_log(t, opt_config, init, eval_config, true)
+}
+
+/// `elabSimpConfigAux` with its `logExceptions` argument: errors are logged (and the option
+/// skipped) when it is set and the tactic framework recovers.
+fn elab_simp_config_aux_log(
+    t: &mut TacticM<'_>,
+    opt_config: Syntax,
+    init: lean_types::lean::elab::tactic::simp::SimpConfigWithOptions,
+    eval_config: fn(&mut lean_types::monad::TermM<'_>, &Syntax) -> TacticResult<Obj>,
+    log_exceptions: bool,
+) -> TacticResult<lean_types::lean::elab::tactic::simp::SimpConfigWithOptions> {
     use lean_types::lean::elab::tactic::simp::{
         SimpConfigWithOptions, SimpConfigWithOptionsApi as _,
     };
     use slean_elab::config_eval::engine::{Handler, View};
     use std::sync::Arc;
-    let log = t.recover();
+    let log = log_exceptions && t.recover();
     let mut handlers = vec![Handler {
         key: "config",
         wildcard: false,
@@ -2353,6 +2365,38 @@ fn elab_simp_config_aux(
         log,
     )
     .map(SimpConfigWithOptions::from_obj)
+}
+
+thread_local! {
+    /// The `evalConfig` closures of the exported `elabSimpConfigAux` calls in progress (innermost
+    /// last): config_eval's handlers are `Send + Sync`, so the handler reads the Lean closure here.
+    static EVAL_CONFIG_CLOSURES: std::cell::RefCell<Vec<Obj>> =
+        const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// The innermost exported `elabSimpConfigAux` call's `evalConfig item.value`.
+fn eval_config_closure(m: &mut lean_types::monad::TermM<'_>, stx: &Syntax) -> TacticResult<Obj> {
+    let f = EVAL_CONFIG_CLOSURES
+        .with(|s| s.borrow().last().cloned())
+        .expect("an exported elabSimpConfigAux call's evalConfig");
+    lean_obj::closure::Closure::from_obj(f)
+        .call(m, vec![stx.clone().into_obj()])
+        .map_err(lean_types::lean::exception::Exception::from_obj)
+}
+
+/// The export of `elabSimpConfigAux evalConfig optConfig init logExceptions` (private): the
+/// shared elaborator with `evalConfig` the caller's `Term → TermElabM Simp.Config` closure.
+pub fn entry_elab_simp_config_aux(
+    t: &mut TacticM<'_>,
+    eval_config: Obj,
+    opt_config: Syntax,
+    init: lean_types::lean::elab::tactic::simp::SimpConfigWithOptions,
+    log_exceptions: bool,
+) -> TacticResult<lean_types::lean::elab::tactic::simp::SimpConfigWithOptions> {
+    EVAL_CONFIG_CLOSURES.with(|s| s.borrow_mut().push(eval_config));
+    let r = elab_simp_config_aux_log(t, opt_config, init, eval_config_closure, log_exceptions);
+    EVAL_CONFIG_CLOSURES.with(|s| s.borrow_mut().pop());
+    r
 }
 
 /// `evalExprWithElab c : TermElabM Simp.Config` through its derived `EvalExpr` instance
