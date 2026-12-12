@@ -257,6 +257,9 @@ mod tests {
         }
     }
 
+    // glibc's `inet_pton` is the reference (it rejects `01.2.3.4` as libuv does); Darwin's
+    // accepts leading zeros, so the comparison holds on Linux only.
+    #[cfg(target_os = "linux")]
     #[test]
     fn matches_glibc() {
         for s in [

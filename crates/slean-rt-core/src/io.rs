@@ -69,8 +69,13 @@ unsafe extern "C-unwind" {
 }
 
 unsafe extern "C" {
+    // Darwin's <stdio.h> defines `stdin`/`stdout`/`stderr` as macros over `__stdinp`/
+    // `__stdoutp`/`__stderrp`: its libc has no symbols by the macro names.
+    #[cfg_attr(target_vendor = "apple", link_name = "__stdinp")]
     static mut stdin: *mut libc::FILE;
+    #[cfg_attr(target_vendor = "apple", link_name = "__stdoutp")]
     pub(crate) static mut stdout: *mut libc::FILE;
+    #[cfg_attr(target_vendor = "apple", link_name = "__stderrp")]
     static mut stderr: *mut libc::FILE;
     fn flockfile(f: *mut libc::FILE);
     fn funlockfile(f: *mut libc::FILE);
