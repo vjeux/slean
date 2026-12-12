@@ -253,3 +253,72 @@ pub fn str_args(args: &LArray<LString>) -> Vec<&str> {
 fn fresh_all() -> Name {
     Name::str(Name::anonymous(), LString::new("all"))
 }
+
+/// `builtin_initialize externAttr : ParametricAttribute ExternAttrData ←
+/// registerParametricAttribute { name := `extern, descr := "builtin and foreign functions",
+/// getParam, afterSet }`: its `initFn`, the callbacks the paps the compiled closed terms build
+/// (spec 002 FR26), `filterExport` the default (`env.contains n`, `skipRealize := false`).
+pub fn init_fn() -> Result<Obj, lean_types::init::system::io_error::Error> {
+    use lean_types::lean::attributes::{
+        AttributeApplicationTime, AttributeImplCore, AttributeImplCoreApi as _,
+        ParametricAttributeImpl, ParametricAttributeImplApi as _,
+    };
+    let name = |p: &[&str]| lean_obj::Shared::new(slean_core::rt::names::name(p)).into_inner();
+    let core = AttributeImplCore::mk(
+        name(&["Lean", "externAttr"]),
+        name(&["extern"]),
+        lean_obj::Shared::new(LString::new("builtin and foreign functions")).into_inner(),
+        AttributeApplicationTime::AfterTypeChecking,
+    );
+    let r#impl = ParametricAttributeImpl::<Obj>::mk(
+        core,
+        init_fn_get_param().into_obj(),
+        init_fn_after_set().into_obj(),
+        false,
+        init_fn_filter_export(0).into_obj(),
+    );
+    lean_calls::lean::attributes::register_parametric_attribute(crate::shared(r#impl))
+        .map(Value::into_obj)
+}
+
+/// `externAttr`'s `getParam := fun _ stx => syntaxToExternAttrData stx` (`initFn._lam_0`).
+pub fn init_fn_lam_0(m: &mut CoreM<'_>, _decl: &Obj, stx: &Obj) -> Result<Obj, Exception> {
+    syntax_to_extern_attr_data(m, Syntax::cast_ref(stx)).map(Value::into_obj)
+}
+
+/// `externAttr`'s `afterSet` (`initFn._lam_1`): a projection or constructor marked `extern` is
+/// compiled right away (`compileDecls #[declName]`), unless it is a theorem.
+pub fn init_fn_lam_1(m: &mut CoreM<'_>, decl_name: Obj, _data: &Obj) -> Result<Obj, Exception> {
+    use slean_core::rt::core_m::CoreOps as _;
+    let decl_name = Name::from_obj(decl_name);
+    let env = m.env();
+    if lean_calls::lean::proj_fns::environment_is_projection_fn(env.clone(), decl_name.clone())
+        || slean_env::environment::is_constructor(env.clone(), decl_name.clone())
+    {
+        use lean_types::lean::declaration::ConstantInfoView;
+        let c = slean_env::environment::find_q(env.clone(), decl_name.clone(), false);
+        if let Some(c) = c.get()
+            && let ConstantInfoView::ThmInfo { .. } = c.view()
+        {
+            return Ok(Obj::boxed(0));
+        }
+        return slean_env::core_m_ops::compile_decls(m, LArray::from_vec(vec![decl_name]), true);
+    }
+    Ok(Obj::boxed(0))
+}
+
+/// `externAttr`'s `filterExport := fun env n _ => env.contains (skipRealize := false) n`
+/// (`initFn._lam_2`), its `skipRealize` argument passed in.
+pub fn init_fn_lam_2(skip_realize: u8, env: Obj, n: Obj, _param: &Obj) -> u8 {
+    slean_env::environment::contains(
+        LeanEnvironment::from_obj(env),
+        Name::from_obj(n),
+        skip_realize != 0,
+    ) as u8
+}
+
+lean_obj::import! {
+    pap fn init_fn_get_param() -> lean_obj::closure::Closure = "l___private_Lean_Compiler_ExternAttr_0__Lean_initFn___lam__0_00___x40_Lean_Compiler_ExternAttr_2498400062____hygCtx___hyg_2____boxed" / 5;
+    pap fn init_fn_after_set() -> lean_obj::closure::Closure = "l___private_Lean_Compiler_ExternAttr_0__Lean_initFn___lam__1_00___x40_Lean_Compiler_ExternAttr_2498400062____hygCtx___hyg_2____boxed" / 5;
+    pap fn init_fn_filter_export(skip_realize: u8) -> lean_obj::closure::Closure = "l___private_Lean_Compiler_ExternAttr_0__Lean_initFn___lam__2_00___x40_Lean_Compiler_ExternAttr_2498400062____hygCtx___hyg_2____boxed" / 4;
+}
