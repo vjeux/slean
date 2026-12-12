@@ -1833,18 +1833,15 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
             cpp_libs.push(l.display().to_string());
         }
     }
-    let mut link = vec!["-Wl,--whole-archive".to_string()];
-    link.extend(archives.iter().map(|a| a.display().to_string()));
-    link.push("-Wl,--no-whole-archive".into());
+    let linker = Linker::host();
+    let mut link = linker.whole_archives(archives.iter().map(|a| a.display().to_string()));
     // Keep every replaced C++ original (`slean_cpp_<sym>`) for SLEAN_CROSSCHECK, even when
     // nothing else pulls its archive member into the link.
     let mut tail: Vec<String> = all_renamed
         .iter()
-        .map(|s| format!("-Wl,--undefined=slean_cpp_{s}"))
+        .map(|s| linker.undefined(&format!("slean_cpp_{s}")))
         .collect();
-    tail.push("-Wl,--start-group".into());
-    tail.extend(cpp_libs);
-    tail.push("-Wl,--end-group".into());
+    tail.extend(linker.group(cpp_libs));
     if !all_renamed.is_empty() {
         eprintln!(
             "stdlib: {} C++ definitions replaced by Rust: {}",
@@ -1853,47 +1850,100 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
         );
     }
     tail.extend(system_ldflags(&lean_build, &cc)?);
-    tail.push("-rdynamic".into());
+    tail.push(linker.export_dynamic().into());
     link.extend(tail.iter().cloned());
     let link_file = out.join("link-args.txt");
     write_if_changed(&link_file, &(link.join("\n") + "\n"))?;
     eprintln!("stdlib: wrote {}", link_file.display());
     // The same for slean's `lake`: Lake and its driver in full, then what `slean` links.
-    let mut lake = vec![
-        lake_main_o.display().to_string(),
-        "-Wl,--whole-archive".to_string(),
-    ];
-    lake.extend(lake_archives.iter().map(|a| a.display().to_string()));
-    lake.push("-Wl,--no-whole-archive".into());
+    let mut lake = vec![lake_main_o.display().to_string()];
+    lake.extend(linker.whole_archives(lake_archives.iter().map(|a| a.display().to_string())));
     lake.extend(tail.iter().cloned());
     let lake_file = out.join("lake-link-args.txt");
     write_if_changed(&lake_file, &(lake.join("\n") + "\n"))?;
     eprintln!("stdlib: wrote {}", lake_file.display());
     // The same for slean's `leanexport`: its driver, then LeanExport and what it imports (not
     // Lake), then what `slean` links.
-    let mut leanexport = vec![
-        leanexport_main_o.display().to_string(),
-        "-Wl,--whole-archive".to_string(),
-    ];
-    leanexport.extend(leanexport_archives.iter().map(|a| a.display().to_string()));
-    leanexport.push("-Wl,--no-whole-archive".into());
+    let mut leanexport = vec![leanexport_main_o.display().to_string()];
+    leanexport
+        .extend(linker.whole_archives(leanexport_archives.iter().map(|a| a.display().to_string())));
     leanexport.extend(tail.iter().cloned());
     let leanexport_file = out.join("leanexport-link-args.txt");
     write_if_changed(&leanexport_file, &(leanexport.join("\n") + "\n"))?;
     eprintln!("stdlib: wrote {}", leanexport_file.display());
     // The same for slean's `leanchecker`: its driver, then what slean's `lake` links (LeanChecker
     // imports Lake's manifest and LeanExport's reader), then what `slean` links.
-    let mut leanchecker = vec![
-        leanchecker_main_o.display().to_string(),
-        "-Wl,--whole-archive".to_string(),
-    ];
-    leanchecker.extend(lake_archives.iter().map(|a| a.display().to_string()));
-    leanchecker.push("-Wl,--no-whole-archive".into());
+    let mut leanchecker = vec![leanchecker_main_o.display().to_string()];
+    leanchecker
+        .extend(linker.whole_archives(lake_archives.iter().map(|a| a.display().to_string())));
     leanchecker.extend(tail);
     let leanchecker_file = out.join("leanchecker-link-args.txt");
     write_if_changed(&leanchecker_file, &(leanchecker.join("\n") + "\n"))?;
     eprintln!("stdlib: wrote {}", leanchecker_file.display());
     Ok(link_file)
+}
+
+/// The linker the link-argument files are for (spec 035 FR7): GNU ld or lld on Linux, Apple's ld64
+/// on macOS. ld64 links an archive whole with `-force_load` (one per archive), needs no group (it
+/// searches the archives until nothing more resolves), names C symbols with a leading underscore,
+/// and exports an executable's symbols to `dlsym` with `-export_dynamic`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Linker {
+    Gnu,
+    Ld64,
+}
+
+impl Linker {
+    fn host() -> Linker {
+        if cfg!(target_vendor = "apple") {
+            Linker::Ld64
+        } else {
+            Linker::Gnu
+        }
+    }
+
+    /// `archives`, every member linked.
+    fn whole_archives(self, archives: impl IntoIterator<Item = String>) -> Vec<String> {
+        match self {
+            Linker::Gnu => {
+                let mut v = vec!["-Wl,--whole-archive".to_string()];
+                v.extend(archives);
+                v.push("-Wl,--no-whole-archive".into());
+                v
+            }
+            Linker::Ld64 => archives
+                .into_iter()
+                .map(|a| format!("-Wl,-force_load,{a}"))
+                .collect(),
+        }
+    }
+
+    /// Keeps the C symbol `sym` undefined, so the archive member that defines it is linked.
+    fn undefined(self, sym: &str) -> String {
+        match self {
+            Linker::Gnu => format!("-Wl,--undefined={sym}"),
+            Linker::Ld64 => format!("-Wl,-u,_{sym}"),
+        }
+    }
+
+    /// `libs`, searched until nothing more resolves.
+    fn group(self, libs: Vec<String>) -> Vec<String> {
+        match self {
+            Linker::Gnu => std::iter::once("-Wl,--start-group".to_string())
+                .chain(libs)
+                .chain(std::iter::once("-Wl,--end-group".to_string()))
+                .collect(),
+            Linker::Ld64 => libs,
+        }
+    }
+
+    /// Exports the executable's symbols, which slean finds by `dlsym` (spec 002 FR22).
+    fn export_dynamic(self) -> &'static str {
+        match self {
+            Linker::Gnu => "-rdynamic",
+            Linker::Ld64 => "-Wl,-export_dynamic",
+        }
+    }
 }
 
 /// The directory holding `file` in `cc`'s library search path (`cc -print-file-name=file`).
@@ -2111,6 +2161,53 @@ fn asan_ignorelist(globals: &[String]) -> String {
 
 #[cfg(test)]
 mod tests {
+    /// spec 035 FR7: the link arguments of Linux's linkers, and the same link for ld64 on macOS: one
+    /// `-force_load` per whole archive, no group, `-u` with the symbol's underscore, `-export_dynamic`.
+    #[test]
+    fn link_arguments_follow_the_linker() {
+        use super::Linker;
+        let archives = || ["a/libInit.a".to_string(), "a/libLean.a".to_string()];
+        let libs = || vec!["libleancpp.a".to_string(), "libcadical.a".to_string()];
+        assert_eq!(
+            Linker::Gnu.whole_archives(archives()),
+            [
+                "-Wl,--whole-archive",
+                "a/libInit.a",
+                "a/libLean.a",
+                "-Wl,--no-whole-archive"
+            ]
+        );
+        assert_eq!(
+            Linker::Gnu.undefined("slean_cpp_f"),
+            "-Wl,--undefined=slean_cpp_f"
+        );
+        assert_eq!(
+            Linker::Gnu.group(libs()),
+            [
+                "-Wl,--start-group",
+                "libleancpp.a",
+                "libcadical.a",
+                "-Wl,--end-group"
+            ]
+        );
+        assert_eq!(Linker::Gnu.export_dynamic(), "-rdynamic");
+        assert_eq!(
+            Linker::Ld64.whole_archives(archives()),
+            ["-Wl,-force_load,a/libInit.a", "-Wl,-force_load,a/libLean.a"]
+        );
+        assert_eq!(Linker::Ld64.undefined("slean_cpp_f"), "-Wl,-u,_slean_cpp_f");
+        assert_eq!(Linker::Ld64.group(libs()), libs());
+        assert_eq!(Linker::Ld64.export_dynamic(), "-Wl,-export_dynamic");
+        assert_eq!(
+            Linker::host(),
+            if cfg!(target_vendor = "apple") {
+                Linker::Ld64
+            } else {
+                Linker::Gnu
+            }
+        );
+    }
+
     /// spec 004 FR18: a no-op `cargo xtask slean` compiles no crate: the toolchain binaries' build
     /// scripts watch only the link arguments that are files (`-l:libuv.a` names none, and a
     /// missing watched file re-runs the script, recompiling the binary, on every build).
