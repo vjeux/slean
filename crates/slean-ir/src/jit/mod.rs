@@ -95,9 +95,9 @@ fn publish_entry(code: &Arc<crate::code::Code>, addr: usize) {
     }
 }
 
-/// Compiles `code`, which ran often in the interpreter (`SLEAN_JIT=1`), and, transitively, the
-/// functions it calls that the interpreter ran (no native code, not compiled yet), with the boxed
-/// versions the interpreter calls, into one module; sets their
+/// Compiles `code`, which ran often in the interpreter (the JIT, on unless `SLEAN_JIT=0`), and,
+/// transitively, the functions it calls that the interpreter ran (no native code, not compiled
+/// yet), with the boxed versions the interpreter calls, into one module; sets their
 /// [`Code::jit`](crate::code::Code::jit). A callee the interpreter never ran is not compiled with
 /// them: compiled code calls it through its entry slot, in the interpreter until it is compiled
 /// in turn (spec 015 FR10). The code is never compiled twice, even on failure.

@@ -287,8 +287,8 @@ pub struct Code {
     /// The address of the Lean `Decl` object this code was compiled from (kept alive by the code), or
     /// 0 for code from IR files.
     pub origin: usize,
-    /// Native code compiled for this declaration just in time (`SLEAN_JIT=1`), once it ran
-    /// often enough in the interpreter (`calls`).
+    /// Native code compiled for this declaration just in time (unless `SLEAN_JIT=0`), once it
+    /// ran often enough in the interpreter (`calls`).
     pub jit: std::sync::OnceLock<Option<JitCode>>,
     pub calls: std::sync::atomic::AtomicU32,
     body: std::sync::OnceLock<Body>,
