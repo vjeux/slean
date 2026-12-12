@@ -44,33 +44,75 @@ pub fn cmp_mag(a: &[u64], b: &[u64]) -> Ord {
 }
 
 pub fn add_mag(a: &[u64], b: &[u64]) -> Vec<u64> {
+    let mut r = vec![0u64; a.len().max(b.len()) + 1];
+    let n = add_mag_into(a, b, &mut r);
+    r.truncate(n);
+    r
+}
+
+/// [`add_mag`] into `out` (at least `max(a, b) + 1` limbs): the result's length.
+pub fn add_mag_into(a: &[u64], b: &[u64], out: &mut [u64]) -> usize {
     let (a, b) = if a.len() >= b.len() { (a, b) } else { (b, a) };
-    let mut r = Vec::with_capacity(a.len() + 1);
     let mut carry = 0u64;
     for i in 0..a.len() {
         let (s1, c1) = a[i].overflowing_add(if i < b.len() { b[i] } else { 0 });
         let (s2, c2) = s1.overflowing_add(carry);
-        r.push(s2);
+        out[i] = s2;
         carry = (c1 | c2) as u64;
     }
     if carry != 0 {
-        r.push(carry);
+        out[a.len()] = carry;
+        a.len() + 1
+    } else {
+        a.len()
     }
-    r
 }
 
 /// `a - b`, requires `a >= b`.
 pub fn sub_mag(a: &[u64], b: &[u64]) -> Vec<u64> {
-    let mut r = Vec::with_capacity(a.len());
+    let mut r = vec![0u64; a.len()];
+    let n = sub_mag_into(a, b, &mut r);
+    r.truncate(n);
+    r
+}
+
+/// [`sub_mag`] into `out` (at least `a.len()` limbs), `a >= b`: the result's length, without
+/// leading zeros.
+pub fn sub_mag_into(a: &[u64], b: &[u64], out: &mut [u64]) -> usize {
     let mut borrow = 0u64;
     for i in 0..a.len() {
         let (d1, b1) = a[i].overflowing_sub(if i < b.len() { b[i] } else { 0 });
         let (d2, b2) = d1.overflowing_sub(borrow);
-        r.push(d2);
+        out[i] = d2;
         borrow = (b1 | b2) as u64;
     }
-    trim(&mut r);
-    r
+    let mut n = a.len();
+    while n > 0 && out[n - 1] == 0 {
+        n -= 1;
+    }
+    n
+}
+
+/// [`mul_mag`] into `out` (at least `a.len() + b.len()` limbs): the result's length, without
+/// leading zeros. Below the Karatsuba threshold nothing is allocated.
+pub fn mul_mag_into(a: &[u64], b: &[u64], out: &mut [u64]) -> usize {
+    if a.is_empty() || b.is_empty() {
+        return 0;
+    }
+    let n = a.len() + b.len();
+    if a.len().min(b.len()) < KARATSUBA_THRESHOLD {
+        out[..n].fill(0);
+        mul_school(a, b, &mut out[..n]);
+    } else {
+        let r = mul_mag(a, b);
+        out[..r.len()].copy_from_slice(&r);
+        out[r.len()..n].fill(0);
+    }
+    let mut k = n;
+    while k > 0 && out[k - 1] == 0 {
+        k -= 1;
+    }
+    k
 }
 
 fn mul_school(a: &[u64], b: &[u64], r: &mut [u64]) {
@@ -832,11 +874,55 @@ mod tests {
         }
     }
 
+    /// spec 010 FR2 (Lean #16098): the into-buffer forms the big-number entries use give the
+    /// allocating forms' results.
+    #[test]
+    fn into_buffer_forms_match() {
+        let mut x = 0x2545_f491_4f6c_dd1du64;
+        let mut rnd = move || {
+            x ^= x << 13;
+            x ^= x >> 7;
+            x ^= x << 17;
+            x
+        };
+        for (la, lb) in [
+            (0, 0),
+            (1, 0),
+            (1, 1),
+            (2, 1),
+            (5, 3),
+            (31, 31),
+            (32, 33),
+            (40, 7),
+            (70, 64),
+        ] {
+            let mut a: Vec<u64> = (0..la).map(|_| rnd()).collect();
+            let mut b: Vec<u64> = (0..lb).map(|_| rnd()).collect();
+            trim(&mut a);
+            trim(&mut b);
+            let mut out = vec![u64::MAX; la + lb + 1];
+            let n = add_mag_into(&a, &b, &mut out);
+            assert_eq!(&out[..n], &add_mag(&a, &b)[..], "add {la} {lb}");
+            let n = mul_mag_into(&a, &b, &mut out);
+            assert_eq!(&out[..n], &mul_mag(&a, &b)[..], "mul {la} {lb}");
+            let (hi, lo) = if cmp_mag(&a, &b) == Ord::Less {
+                (&b, &a)
+            } else {
+                (&a, &b)
+            };
+            let n = sub_mag_into(hi, lo, &mut out);
+            assert_eq!(&out[..n], &sub_mag(hi, lo)[..], "sub {la} {lb}");
+            assert_eq!(sub_mag_into(hi, hi, &mut out), 0);
+        }
+    }
+
     /// Timing of the decimal conversions on Lean #17071's 310,000-digit number (`--ignored`).
     #[test]
     #[ignore]
     fn decimal_timing() {
-        let s: String = (0..310_000).map(|i| (b'0' + ((i * 7 + 3) % 10) as u8) as char).collect();
+        let s: String = (0..310_000)
+            .map(|i| (b'0' + ((i * 7 + 3) % 10) as u8) as char)
+            .collect();
         let s = format!("1{s}");
         let t = std::time::Instant::now();
         let v = parse_decimal(s.as_bytes());
@@ -852,7 +938,9 @@ mod tests {
         let mut q = String::new();
         mag_to_decimal_simple(&v2, &mut q, 0);
         let print_q = t.elapsed();
-        eprintln!("310k digits: parse {parse:?} (quadratic {parse_q:?}), print {print:?} (quadratic {print_q:?})");
+        eprintln!(
+            "310k digits: parse {parse:?} (quadratic {parse_q:?}), print {print:?} (quadratic {print_q:?})"
+        );
     }
 
     /// spec 010 FR2 (Lean #17071): the subquadratic decimal conversions give the strings and values

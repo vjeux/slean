@@ -9,17 +9,49 @@ use lean_obj::{Int, Nat, Value};
 use slean_rt::nat::{
     Big, bit_length, cmp_mag, divrem_mag, gcd_mag, mul_mag, pow_mag, shl_mag, shr_mag,
 };
-use std::borrow::Cow;
 use std::cmp::Ordering;
 
+/// The magnitude of a number: a big number's limbs, borrowed, or a boxed number's (none for 0,
+/// else one), held inline so that a boxed operand allocates nothing.
+enum Mag<'a> {
+    Limbs(&'a [u64]),
+    Small([u64; 1], usize),
+}
+
+impl std::ops::Deref for Mag<'_> {
+    type Target = [u64];
+    fn deref(&self) -> &[u64] {
+        match self {
+            Mag::Limbs(l) => l,
+            Mag::Small(v, n) => &v[..*n],
+        }
+    }
+}
+
 /// The magnitude of `n`: its limbs, without leading zeros for a boxed number.
-fn mag(n: &Nat) -> Cow<'_, [u64]> {
+fn mag(n: &Nat) -> Mag<'_> {
     match n.limbs() {
-        Some(l) => Cow::Borrowed(l),
+        Some(l) => Mag::Limbs(l),
         None => match n.to_small() {
-            Some(0) | None => Cow::Owned(Vec::new()),
-            Some(v) => Cow::Owned(vec![v as u64]),
+            Some(0) | None => Mag::Small([0], 0),
+            Some(v) => Mag::Small([v as u64], 1),
         },
+    }
+}
+
+/// Builds a result of at most `n` limbs that `f` writes into a buffer (returning its length):
+/// on the stack when it is small, so a small big-number result allocates only its object (Lean's
+/// #16098: no intermediate copy of the number).
+fn build(n: usize, f: impl FnOnce(&mut [u64]) -> usize) -> Nat {
+    const STACK: usize = 32;
+    if n <= STACK {
+        let mut buf = [0u64; STACK];
+        let k = f(&mut buf[..n]);
+        of(&buf[..k])
+    } else {
+        let mut v = vec![0u64; n];
+        let k = f(&mut v);
+        of(&v[..k])
     }
 }
 
@@ -45,12 +77,16 @@ fn bitop(a: &[u64], b: &[u64], op: fn(u64, u64) -> u64) -> Vec<u64> {
 
 /// `n + 1` for a big `n` (`lean_nat_big_succ`).
 pub fn big_succ(a: &Nat) -> Nat {
-    of(&slean_rt::nat::add_mag(&mag(a), &[1]))
+    let x = mag(a);
+    build(x.len() + 1, |o| slean_rt::nat::add_mag_into(&x, &[1], o))
 }
 
 /// `a + b` (`lean_nat_big_add`).
 pub fn big_add(a: &Nat, b: &Nat) -> Nat {
-    of(&slean_rt::nat::add_mag(&mag(a), &mag(b)))
+    let (x, y) = (mag(a), mag(b));
+    build(x.len().max(y.len()) + 1, |o| {
+        slean_rt::nat::add_mag_into(&x, &y, o)
+    })
 }
 
 /// `a - b`, truncated at 0 (`lean_nat_big_sub`). As Lean, a boxed number is below any big one;
@@ -63,7 +99,7 @@ pub fn big_sub(a: &Nat, b: &Nat) -> Nat {
     if cmp_mag(&x, &y) == Ordering::Less {
         Nat::small(0)
     } else {
-        of(&slean_rt::nat::sub_mag(&x, &y))
+        build(x.len(), |o| slean_rt::nat::sub_mag_into(&x, &y, o))
     }
 }
 
@@ -73,7 +109,9 @@ pub fn big_mul(a: &Nat, b: &Nat) -> Nat {
     if x.is_empty() || y.is_empty() {
         return Nat::small(0);
     }
-    of(&mul_mag(&x, &y))
+    build(x.len() + y.len(), |o| {
+        slean_rt::nat::mul_mag_into(&x, &y, o)
+    })
 }
 
 /// `a * b` for two `usize`s whose product overflows a boxed number (`lean_nat_overflow_mul`).
