@@ -399,21 +399,45 @@ fn h_shift_bv(
 }
 
 /// `propagateBVNot e`: `~~~` on a literal.
+#[lean_obj::builtin_grind_propagator(
+    "Complement.complement",
+    decl = "Lean.Meta.Grind.propagateBVNot",
+    lean_src = "Lean/Meta/Tactic/Grind/BitVec.lean:136",
+    up
+)]
 pub fn propagate_bv_not(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     unary_bv(g, &e, COMPLEMENT.get(), 3, |n, v| bv::not(n, v))
 }
 
 /// `propagateBVClz e`.
+#[lean_obj::builtin_grind_propagator(
+    "BitVec.clz",
+    decl = "Lean.Meta.Grind.propagateBVClz",
+    lean_src = "Lean/Meta/Tactic/Grind/BitVec.lean:138",
+    up
+)]
 pub fn propagate_bv_clz(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     unary_bv(g, &e, CLZ.get(), 2, |n, v| bv::clz(n, v))
 }
 
 /// `propagateBVCpop e`.
+#[lean_obj::builtin_grind_propagator(
+    "BitVec.cpop",
+    decl = "Lean.Meta.Grind.propagateBVCpop",
+    lean_src = "Lean/Meta/Tactic/Grind/BitVec.lean:139",
+    up
+)]
 pub fn propagate_bv_cpop(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     unary_bv(g, &e, CPOP.get(), 2, |n, v| bv::cpop(n.clone(), v))
 }
 
 /// `propagateBVMsb e`.
+#[lean_obj::builtin_grind_propagator(
+    "BitVec.msb",
+    decl = "Lean.Meta.Grind.propagateBVMsb",
+    lean_src = "Lean/Meta/Tactic/Grind/BitVec.lean:141",
+    up
+)]
 pub fn propagate_bv_msb(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     if !is_app_of_arity(&e, MSB.get(), 2) {
         return Ok(());
@@ -427,6 +451,12 @@ pub fn propagate_bv_msb(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
 }
 
 /// `propagateBVToNat e`.
+#[lean_obj::builtin_grind_propagator(
+    "BitVec.toNat",
+    decl = "Lean.Meta.Grind.propagateBVToNat",
+    lean_src = "Lean/Meta/Tactic/Grind/BitVec.lean:147",
+    up
+)]
 pub fn propagate_bv_to_nat(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     if !is_app_of_arity(&e, TO_NAT.get(), 2) {
         return Ok(());
@@ -444,6 +474,12 @@ pub fn propagate_bv_to_nat(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
 }
 
 /// `propagateBVToInt e`.
+#[lean_obj::builtin_grind_propagator(
+    "BitVec.toInt",
+    decl = "Lean.Meta.Grind.propagateBVToInt",
+    lean_src = "Lean/Meta/Tactic/Grind/BitVec.lean:153",
+    up
+)]
 pub fn propagate_bv_to_int(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     if !is_app_of_arity(&e, TO_INT.get(), 2) {
         return Ok(());
@@ -461,6 +497,12 @@ pub fn propagate_bv_to_int(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
 }
 
 /// `propagateBVOfNat e`.
+#[lean_obj::builtin_grind_propagator(
+    "BitVec.ofNat",
+    decl = "Lean.Meta.Grind.propagateBVOfNat",
+    lean_src = "Lean/Meta/Tactic/Grind/BitVec.lean:159",
+    up
+)]
 pub fn propagate_bv_of_nat(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     if !is_app_of_arity(&e, OF_NAT.get(), 2) {
         return Ok(());
@@ -478,6 +520,12 @@ pub fn propagate_bv_of_nat(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
 }
 
 /// `propagateBVOfInt e`.
+#[lean_obj::builtin_grind_propagator(
+    "BitVec.ofInt",
+    decl = "Lean.Meta.Grind.propagateBVOfInt",
+    lean_src = "Lean/Meta/Tactic/Grind/BitVec.lean:166",
+    up
+)]
 pub fn propagate_bv_of_int(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     if !is_app_of_arity(&e, OF_INT.get(), 2) {
         return Ok(());
@@ -495,11 +543,23 @@ pub fn propagate_bv_of_int(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
 }
 
 /// `propagateBVSetWidth e`.
+#[lean_obj::builtin_grind_propagator(
+    "BitVec.setWidth",
+    decl = "Lean.Meta.Grind.propagateBVSetWidth",
+    lean_src = "Lean/Meta/Tactic/Grind/BitVec.lean:173",
+    up
+)]
 pub fn propagate_bv_set_width(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     extend_bv(g, &e, SET_WIDTH.get(), |n, m, v| bv::set_width(n, m, v))
 }
 
 /// `propagateBVSignExtend e`.
+#[lean_obj::builtin_grind_propagator(
+    "BitVec.signExtend",
+    decl = "Lean.Meta.Grind.propagateBVSignExtend",
+    lean_src = "Lean/Meta/Tactic/Grind/BitVec.lean:174",
+    up
+)]
 pub fn propagate_bv_sign_extend(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     extend_bv(g, &e, SIGN_EXTEND.get(), |n, m, v| {
         bv::sign_extend(n, m, v.clone())
@@ -507,6 +567,12 @@ pub fn propagate_bv_sign_extend(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
 }
 
 /// `propagateBVExtractLsb' e`.
+#[lean_obj::builtin_grind_propagator(
+    "BitVec.extractLsb'",
+    decl = "Lean.Meta.Grind.propagateBVExtractLsb'",
+    lean_src = "Lean/Meta/Tactic/Grind/BitVec.lean:176",
+    up
+)]
 pub fn propagate_bv_extract_lsb_prime(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     extract_bv(g, &e, EXTRACT_LSB_PRIME.get(), |n, start, len, v| {
         (len.clone(), bv::extract_lsb_prime(n, start, len, v))
@@ -514,6 +580,12 @@ pub fn propagate_bv_extract_lsb_prime(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
 }
 
 /// `propagateBVExtractLsb e`.
+#[lean_obj::builtin_grind_propagator(
+    "BitVec.extractLsb",
+    decl = "Lean.Meta.Grind.propagateBVExtractLsb",
+    lean_src = "Lean/Meta/Tactic/Grind/BitVec.lean:178",
+    up
+)]
 pub fn propagate_bv_extract_lsb(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     extract_bv(g, &e, EXTRACT_LSB.get(), |n, hi, lo, v| {
         (
@@ -524,6 +596,12 @@ pub fn propagate_bv_extract_lsb(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
 }
 
 /// `propagateBVReplicate e`.
+#[lean_obj::builtin_grind_propagator(
+    "BitVec.replicate",
+    decl = "Lean.Meta.Grind.propagateBVReplicate",
+    lean_src = "Lean/Meta/Tactic/Grind/BitVec.lean:181",
+    up
+)]
 pub fn propagate_bv_replicate(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     if !is_app_of_arity(&e, REPLICATE.get(), 3) {
         return Ok(());
@@ -541,21 +619,45 @@ pub fn propagate_bv_replicate(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
 }
 
 /// `propagateBVAnd e`.
+#[lean_obj::builtin_grind_propagator(
+    "HAnd.hAnd",
+    decl = "Lean.Meta.Grind.propagateBVAnd",
+    lean_src = "Lean/Meta/Tactic/Grind/BitVec.lean:188",
+    up
+)]
 pub fn propagate_bv_and(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     bin_bv(g, &e, HAND.get(), 6, |n, a, b| bv::and(n, a, b))
 }
 
 /// `propagateBVOr e`.
+#[lean_obj::builtin_grind_propagator(
+    "HOr.hOr",
+    decl = "Lean.Meta.Grind.propagateBVOr",
+    lean_src = "Lean/Meta/Tactic/Grind/BitVec.lean:189",
+    up
+)]
 pub fn propagate_bv_or(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     bin_bv(g, &e, HOR.get(), 6, |n, a, b| bv::or(n, a, b))
 }
 
 /// `propagateBVXor e`.
+#[lean_obj::builtin_grind_propagator(
+    "HXor.hXor",
+    decl = "Lean.Meta.Grind.propagateBVXor",
+    lean_src = "Lean/Meta/Tactic/Grind/BitVec.lean:190",
+    up
+)]
 pub fn propagate_bv_xor(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     bin_bv(g, &e, HXOR.get(), 6, |n, a, b| bv::xor(n, a, b))
 }
 
 /// `propagateBVAppend e`.
+#[lean_obj::builtin_grind_propagator(
+    "HAppend.hAppend",
+    decl = "Lean.Meta.Grind.propagateBVAppend",
+    lean_src = "Lean/Meta/Tactic/Grind/BitVec.lean:192",
+    up
+)]
 pub fn propagate_bv_append(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     if !is_app_of_arity(&e, HAPPEND.get(), 6) {
         return Ok(());
@@ -577,6 +679,12 @@ pub fn propagate_bv_append(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
 }
 
 /// `propagateBVShiftLeft e`.
+#[lean_obj::builtin_grind_propagator(
+    "BitVec.shiftLeft",
+    decl = "Lean.Meta.Grind.propagateBVShiftLeft",
+    lean_src = "Lean/Meta/Tactic/Grind/BitVec.lean:200",
+    up
+)]
 pub fn propagate_bv_shift_left(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     shift_bv(g, &e, SHIFT_LEFT.get(), 3, |n, v, i| {
         bv::shift_left(n, v, i)
@@ -584,6 +692,12 @@ pub fn propagate_bv_shift_left(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
 }
 
 /// `propagateBVUShiftRight e`.
+#[lean_obj::builtin_grind_propagator(
+    "BitVec.ushiftRight",
+    decl = "Lean.Meta.Grind.propagateBVUShiftRight",
+    lean_src = "Lean/Meta/Tactic/Grind/BitVec.lean:202",
+    up
+)]
 pub fn propagate_bv_ushift_right(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     shift_bv(g, &e, USHIFT_RIGHT.get(), 3, |n, v, i| {
         bv::ushift_right(n, v, i)
@@ -591,6 +705,12 @@ pub fn propagate_bv_ushift_right(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
 }
 
 /// `propagateBVSShiftRight e`.
+#[lean_obj::builtin_grind_propagator(
+    "BitVec.sshiftRight",
+    decl = "Lean.Meta.Grind.propagateBVSShiftRight",
+    lean_src = "Lean/Meta/Tactic/Grind/BitVec.lean:204",
+    up
+)]
 pub fn propagate_bv_sshift_right(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     shift_bv(g, &e, SSHIFT_RIGHT.get(), 3, |n, v, i| {
         bv::sshift_right(n, v.clone(), i)
@@ -598,6 +718,12 @@ pub fn propagate_bv_sshift_right(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
 }
 
 /// `propagateBVRotateLeft e`.
+#[lean_obj::builtin_grind_propagator(
+    "BitVec.rotateLeft",
+    decl = "Lean.Meta.Grind.propagateBVRotateLeft",
+    lean_src = "Lean/Meta/Tactic/Grind/BitVec.lean:206",
+    up
+)]
 pub fn propagate_bv_rotate_left(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     shift_bv(g, &e, ROTATE_LEFT.get(), 3, |n, v, i| {
         bv::rotate_left(n, v, i)
@@ -605,6 +731,12 @@ pub fn propagate_bv_rotate_left(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
 }
 
 /// `propagateBVRotateRight e`.
+#[lean_obj::builtin_grind_propagator(
+    "BitVec.rotateRight",
+    decl = "Lean.Meta.Grind.propagateBVRotateRight",
+    lean_src = "Lean/Meta/Tactic/Grind/BitVec.lean:208",
+    up
+)]
 pub fn propagate_bv_rotate_right(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     shift_bv(g, &e, ROTATE_RIGHT.get(), 3, |n, v, i| {
         bv::rotate_right(n, v, i)
@@ -612,11 +744,23 @@ pub fn propagate_bv_rotate_right(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
 }
 
 /// `propagateBVHShiftLeft e` (`<<<`: `BitVec.shiftLeft`).
+#[lean_obj::builtin_grind_propagator(
+    "HShiftLeft.hShiftLeft",
+    decl = "Lean.Meta.Grind.propagateBVHShiftLeft",
+    lean_src = "Lean/Meta/Tactic/Grind/BitVec.lean:224",
+    up
+)]
 pub fn propagate_bv_h_shift_left(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     h_shift_bv(g, &e, HSHIFT_LEFT.get(), |n, v, i| bv::shift_left(n, v, i))
 }
 
 /// `propagateBVHShiftRight e` (`>>>`: `BitVec.ushiftRight`).
+#[lean_obj::builtin_grind_propagator(
+    "HShiftRight.hShiftRight",
+    decl = "Lean.Meta.Grind.propagateBVHShiftRight",
+    lean_src = "Lean/Meta/Tactic/Grind/BitVec.lean:226",
+    up
+)]
 pub fn propagate_bv_h_shift_right(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     h_shift_bv(g, &e, HSHIFT_RIGHT.get(), |n, v, i| {
         bv::ushift_right(n, v, i)
@@ -624,16 +768,34 @@ pub fn propagate_bv_h_shift_right(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
 }
 
 /// `propagateBVGetLsbD e`.
+#[lean_obj::builtin_grind_propagator(
+    "BitVec.getLsbD",
+    decl = "Lean.Meta.Grind.propagateBVGetLsbD",
+    lean_src = "Lean/Meta/Tactic/Grind/BitVec.lean:229",
+    up
+)]
 pub fn propagate_bv_get_lsb_d(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     get_bit_bv(g, &e, GET_LSB_D.get(), |n, v, i| bv::get_lsb_d(n, v, i))
 }
 
 /// `propagateBVGetMsbD e`.
+#[lean_obj::builtin_grind_propagator(
+    "BitVec.getMsbD",
+    decl = "Lean.Meta.Grind.propagateBVGetMsbD",
+    lean_src = "Lean/Meta/Tactic/Grind/BitVec.lean:230",
+    up
+)]
 pub fn propagate_bv_get_msb_d(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     get_bit_bv(g, &e, GET_MSB_D.get(), |n, v, i| bv::get_msb_d(n, v, i))
 }
 
 /// `propagateBVGetElem e`: `x[i]` for a literal bit vector `x` and index `i`.
+#[lean_obj::builtin_grind_propagator(
+    "GetElem.getElem",
+    decl = "Lean.Meta.Grind.propagateBVGetElem",
+    lean_src = "Lean/Meta/Tactic/Grind/BitVec.lean:232",
+    up
+)]
 pub fn propagate_bv_get_elem(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     let Some(args) = slean_meta::expr_match::safe::app_args(&e, GET_ELEM.get(), 8) else {
         return Ok(());

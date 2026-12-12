@@ -1,24 +1,27 @@
 //! `cargo xtask builtin-attrs`: the registration attributes of spec 016 FR44 for a crate's ported
-//! simprocs, read from the original. For each hygienic `<…>._regBuiltin.<decl>.declare_N._@…`
-//! init entry of the crate's modules that registers a simproc or a cbv simproc, the original's IR
+//! simprocs, cbv simprocs and grind propagators, read from the original. For each hygienic
+//! `<…>._regBuiltin.<decl>.declare_N._@…` init entry of the crate's modules, the original's IR
 //! gives what the entry registers: the keys term it passes (evaluated: its closed terms build
 //! `DiscrTree.Key`s from names and literals), whether it is a dsimproc, the simp sets and the
-//! `post` flag its attribute entries pass, a cbv simproc's phase. The module's Lean source gives
-//! the declaration's line, and the crate's ports.txt the Rust function, above which `--write` puts
-//! the attribute (`#[lean_obj::builtin_simproc]`, `builtin_dsimproc`, `builtin_cbv_simproc`).
-//! `SLEAN_BUILTIN_CHECK=1` then compares every key with what the original registers.
+//! `post` flag its attribute entries pass, a cbv simproc's phase, a propagator's direction and the
+//! function symbol it is registered under (not its own name). The module's Lean source gives the
+//! declaration's line, and the crate's ports.txt the Rust function, above which `--write` puts the
+//! attribute (`#[lean_obj::builtin_simproc]`, `builtin_dsimproc`, `builtin_cbv_simproc`,
+//! `builtin_grind_propagator`). `SLEAN_BUILTIN_CHECK=1` then compares what each registers with
+//! what the original does.
 
 use slean_ir::name::{Comp, Name};
 use slean_ir::types::{Arg, Decl, Expr, FnBody, Instr, LitVal, Nat, Terminal};
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 
-pub const USAGE: &str = "  builtin-attrs --crate C [--module M]... [--write]
+pub const USAGE: &str = "  builtin-attrs --crate C [--module M]... [--propagators] [--write]
       The simproc and cbv simproc registration attributes (spec 016 FR44) for the crate's ported
       declarations whose hygienic declare_N init entries register them: keys, dsimproc, simp sets,
       pre/post and cbv phase from the original's IR, the line from the Lean source, the function
       from ports.txt. Prints them; --write puts each above its Rust function (skipping functions
-      that already carry one). --module limits it to the named modules.
+      that already carry one). --module limits it to the named modules; --propagators does the
+      grind propagators instead, each keyed by the function symbol it is registered under.
 ";
 
 /// A value of a closed term, as far as keys need.
@@ -201,6 +204,11 @@ struct Reg {
     sets: Vec<&'static str>,
     post: Option<bool>,
     phase: Option<&'static str>,
+    /// A grind propagator's key (the function symbol it is registered under, not its own name)
+    /// and directions.
+    propagator: Option<Result<String, String>>,
+    up: bool,
+    down: bool,
 }
 
 /// The registration call of an init entry's body: callee and argument values.
@@ -246,6 +254,14 @@ const KINDS: &[(&str, &str)] = &[
     (
         "Lean.Meta.Tactic.Cbv.addCbvSimprocBuiltinAttr",
         "CbvSimprocAttr",
+    ),
+    (
+        "Lean.Meta.Grind.registerBuiltinUpwardPropagator",
+        "GrindUpPropagator",
+    ),
+    (
+        "Lean.Meta.Grind.registerBuiltinDownwardPropagator",
+        "GrindDownPropagator",
     ),
 ];
 
@@ -301,6 +317,19 @@ fn registrations(module_ir: &[Decl]) -> BTreeMap<String, Reg> {
                 r.sets.sort_unstable_by_key(|s| *s != "simp");
                 r.post = bool_arg(vals.get(1)).or(r.post);
             }
+            Some(k @ ("GrindUpPropagator" | "GrindDownPropagator")) => {
+                if k == "GrindUpPropagator" {
+                    r.up = true;
+                } else {
+                    r.down = true;
+                }
+                r.propagator = Some(match vals.first() {
+                    Some(Ok(V::Name(c))) => dotted(c),
+                    Some(Ok(other)) => Err(format!("propagator key {other:?}")),
+                    Some(Err(e)) => Err(e.clone()),
+                    None => Err("no key argument".into()),
+                });
+            }
             Some("CbvSimprocAttr") => {
                 r.cbv = true;
                 r.phase = match vals.get(1) {
@@ -338,6 +367,7 @@ fn decl_line(src: &str, decl: &str) -> Option<usize> {
         t.starts_with("builtin_simproc")
             || t.starts_with("builtin_dsimproc")
             || t.starts_with("builtin_cbv_simproc")
+            || t.starts_with("builtin_grind_propagator")
     };
     let namespace = comps[..comps.len().saturating_sub(1)].join(".");
     lines
@@ -394,6 +424,19 @@ fn rust_file(root: &Path, krate: &str, path: &str) -> Option<(PathBuf, String)> 
 
 /// The attribute for `r`, at `indent`.
 fn attribute(r: &Reg, lean_src: &str, indent: &str) -> Result<String, String> {
+    if let Some(k) = &r.propagator {
+        let k = k.as_ref().map_err(|e| format!("propagator key: {e}"))?;
+        let dirs: Vec<&str> = [(r.up, "up"), (r.down, "down")]
+            .iter()
+            .filter(|(on, _)| *on)
+            .map(|(_, d)| *d)
+            .collect();
+        return Ok(format!(
+            "{indent}#[lean_obj::builtin_grind_propagator(\n{indent}    \"{k}\",\n{indent}    decl = \"{}\",\n{indent}    lean_src = \"{lean_src}\",\n{indent}    {}\n{indent})]\n",
+            r.decl,
+            dirs.join(", ")
+        ));
+    }
     let keys = match &r.keys {
         Some(Ok(k)) => k.join(" "),
         Some(Err(e)) => return Err(format!("keys: {e}")),
@@ -443,6 +486,8 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         .map(|w| w[1].clone())
         .collect();
     let write = args.iter().any(|a| a == "--write");
+    // `--propagators`: the grind propagators instead (their attribute names its key)
+    let propagators = args.iter().any(|a| a == "--propagators");
     let root = crate::util::repo_root();
     let sysroot = crate::gen_check::lean_sysroot()?;
     let search = vec![sysroot.join("lib").join("lean")];
@@ -461,9 +506,14 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         {
             current = m.strip_suffix("\";").map(str::to_string);
         } else if t.starts_with("init_steps ")
-            && ["SimprocDecl", "CbvSimprocDecl"]
-                .iter()
-                .any(|k| t.contains(k))
+            && [
+                "SimprocDecl",
+                "CbvSimprocDecl",
+                "GrindUpPropagator",
+                "GrindDownPropagator",
+            ]
+            .iter()
+            .any(|k| t.contains(k))
             && let Some(m) = current.take()
             && (only.is_empty() || only.contains(&m))
         {
@@ -478,6 +528,9 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         let src = std::fs::read_to_string(lean_src_root.join(&src_rel)).unwrap_or_default();
         println!("== {m}: {} registered declarations", regs.len());
         for r in regs.values() {
+            if r.propagator.is_some() != propagators {
+                continue;
+            }
             let Some(path) = ports.get(&r.decl) else {
                 println!("  {}: not ported (no active ports.txt entry)", r.decl);
                 continue;

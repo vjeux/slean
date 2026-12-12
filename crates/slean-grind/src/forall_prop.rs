@@ -432,6 +432,12 @@ pub fn propagate_forall_prop_down(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
 }
 
 /// `propagateExistsDown` (`↓Exists`).
+#[lean_obj::builtin_grind_propagator(
+    "Exists",
+    decl = "Lean.Meta.Grind.propagateExistsDown",
+    lean_src = "Lean/Meta/Tactic/Grind/ForallProp.lean:162",
+    down
+)]
 pub fn propagate_exists_down(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     if !is_eq_false(g, e.clone())? {
         return Ok(());

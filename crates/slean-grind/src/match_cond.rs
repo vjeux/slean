@@ -583,6 +583,12 @@ pub fn try_to_prove_false(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
 }
 
 /// `propagateMatchCondUp` (`↑Grind.MatchCond`).
+#[lean_obj::builtin_grind_propagator(
+    "Lean.Grind.MatchCond",
+    decl = "Lean.Meta.Grind.propagateMatchCondUp",
+    lean_src = "Lean/Meta/Tactic/Grind/MatchCond.lean:434",
+    up
+)]
 pub fn propagate_match_cond_up(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     let e2 = e.clone();
     trace_goal(g, CLS.get(), |_| Ok(m!("visiting", indent_expr(&e2))))?;
@@ -608,6 +614,12 @@ pub fn propagate_match_cond_up(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
 }
 
 /// `propagateMatchCondDown` (`↓Grind.MatchCond`).
+#[lean_obj::builtin_grind_propagator(
+    "Lean.Grind.MatchCond",
+    decl = "Lean.Meta.Grind.propagateMatchCondDown",
+    lean_src = "Lean/Meta/Tactic/Grind/MatchCond.lean:447",
+    down
+)]
 pub fn propagate_match_cond_down(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     if is_eq_true(g, e.clone())? && !is_satisfied(g, &e)? {
         try_to_prove_false(g, e)?;

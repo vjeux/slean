@@ -184,6 +184,12 @@ pub fn init_inj_fn(
 }
 
 /// `propagateInj` (`↓Function.Injective`).
+#[lean_obj::builtin_grind_propagator(
+    "Function.Injective",
+    decl = "_private.Lean.Meta.Tactic.Grind.PropagateInj.0.Lean.Meta.Grind.propagateInj",
+    lean_src = "Lean/Meta/Tactic/Grind/PropagateInj.lean:49",
+    down
+)]
 pub fn propagate_inj(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     let (head, args) = spine(&e);
     let Some([alpha, beta, f]) = app_of(&head, &args, INJECTIVE.get(), 3) else {
@@ -234,6 +240,12 @@ fn push_char_eq(g: &mut GoalM<'_>, e: Expr, ty: Expr, fc: Expr, n: Expr, h1: Exp
 }
 
 /// `propagateCharToNatUp` (`↑Char.toNat`).
+#[lean_obj::builtin_grind_propagator(
+    "Char.toNat",
+    decl = "Lean.Meta.Grind.propagateCharToNatUp",
+    lean_src = "Lean/Meta/Tactic/Grind/PropagateChar.lean:22",
+    up
+)]
 pub fn propagate_char_to_nat_up(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     let (head, args) = spine(&e);
     let Some([x]) = app_of(&head, &args, CHAR_TO_NAT.get(), 1) else {
@@ -255,6 +267,12 @@ pub fn propagate_char_to_nat_up(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
 }
 
 /// `propagateCharValUp` (`↑Char.val`).
+#[lean_obj::builtin_grind_propagator(
+    "Char.val",
+    decl = "Lean.Meta.Grind.propagateCharValUp",
+    lean_src = "Lean/Meta/Tactic/Grind/PropagateChar.lean:33",
+    up
+)]
 pub fn propagate_char_val_up(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     let (head, args) = spine(&e);
     let Some([x]) = app_of(&head, &args, CHAR_VAL.get(), 1) else {
@@ -283,6 +301,12 @@ fn char_of_nat(n: &Nat) -> u32 {
 }
 
 /// `propagateCharOfNatUp` (`↑Char.ofNat`).
+#[lean_obj::builtin_grind_propagator(
+    "Char.ofNat",
+    decl = "Lean.Meta.Grind.propagateCharOfNatUp",
+    lean_src = "Lean/Meta/Tactic/Grind/PropagateChar.lean:45",
+    up
+)]
 pub fn propagate_char_of_nat_up(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     let (head, args) = spine(&e);
     let Some([n]) = app_of(&head, &args, CHAR_OF_NAT.get(), 1) else {
