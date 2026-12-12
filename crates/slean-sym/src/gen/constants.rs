@@ -1185,9 +1185,10 @@ pub fn c_l_lean_meta_sym_simp_instinhabitedmethods_default_closed_1() -> lean_ob
 /// `Lean.Meta.Tactic.BVDecide.External.SatOptions.addIncremental._closed_1`
 pub fn c_l_lean_meta_tactic_bvdecide_external_satoptions_addincremental_closed_1() -> u32 {
     let x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(2));
-    <lean_obj::Nat as lean_obj::Value>::cast_ref(&x_1)
-        .to_u64()
-        .expect("a literal below 2^64") as u32
+    ({
+        let n = <lean_obj::Nat as lean_obj::Value>::cast_ref(&x_1);
+        n.to_u64().unwrap_or_else(|| n.limbs().map_or(0, |l| l[0]))
+    }) as u32
 }
 
 /// `Lean.Meta.Tactic.BVDecide.External.SatOptions.addIncremental._closed_2._boxed_const_1`
@@ -1203,9 +1204,10 @@ pub fn c_l_lean_meta_tactic_bvdecide_external_satoptions_addincremental_closed_2
 /// `Lean.Meta.Tactic.BVDecide.External.SatOptions.ofMode._closed_2`
 pub fn c_l_lean_meta_tactic_bvdecide_external_satoptions_ofmode_closed_2() -> u32 {
     let x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(0));
-    <lean_obj::Nat as lean_obj::Value>::cast_ref(&x_1)
-        .to_u64()
-        .expect("a literal below 2^64") as u32
+    ({
+        let n = <lean_obj::Nat as lean_obj::Value>::cast_ref(&x_1);
+        n.to_u64().unwrap_or_else(|| n.limbs().map_or(0, |l| l[0]))
+    }) as u32
 }
 
 /// `Lean.Meta.Tactic.BVDecide.External.SatOptions.ofMode._closed_3._boxed_const_1`
