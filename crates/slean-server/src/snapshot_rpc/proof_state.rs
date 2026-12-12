@@ -223,13 +223,21 @@ pub fn capture(
     let version = meta.version().to_small().map_or(0, |v| v as i64);
     let lsp_pos = LspPosition::mk(Nat::small(line as usize), Nat::small(character as usize));
     let pos = utf16::lsp_pos_to_utf8_pos(&text, lsp_pos);
-    let task = ServerTask::<Obj>::from_obj(find_goals_at_q(doc.clone(), pos.clone()));
-    wait_task(task.task(), deadline, cancelled)?;
-    let found: LOption<List<GoalsAtResult>> = Value::from_obj(task.task().get().clone());
     let at = format!("{}:{}", line, character);
-    // The tactic goals at the position, else a term-mode `sorry` there (spec 032 FR2).
-    let (ci, lctx, target) = match found.get().and_then(|rs| rs.iter().next().cloned()) {
-        Some(first) => {
+    // A term-mode `sorry` at the position (`:= sorry`, or `exact f sorry` inside a tactic
+    // block), else the tactic goals there (spec 032 FR2): a candidate replaces the `sorry` as a
+    // term in the first case and as a tactic in the second.
+    let (ci, lctx, target) = match term_sorry_at(&core, &text, &pos, deadline, cancelled)? {
+        Some(found) => found,
+        None => {
+            let task = ServerTask::<Obj>::from_obj(find_goals_at_q(doc.clone(), pos.clone()));
+            wait_task(task.task(), deadline, cancelled)?;
+            let found: LOption<List<GoalsAtResult>> = Value::from_obj(task.task().get().clone());
+            let Some(first) = found.get().and_then(|rs| rs.iter().next().cloned()) else {
+                return Err(CaptureError::NoState(format!(
+                    "no proof state at {at} (put the position on a tactic or on a `sorry`)"
+                )));
+            };
             let (ci, ti) = (first.ctx_info().clone(), first.tactic_info().clone());
             let (goals, mctx) = if first.use_after() {
                 (ti.goals_after().clone(), ti.mctx_after().clone())
@@ -247,14 +255,6 @@ pub fn capture(
                 Target::Goals(Shared::new(goals)),
             )
         }
-        None => match term_sorry_at(&core, &text, &pos, deadline, cancelled)? {
-            Some(found) => found,
-            None => {
-                return Err(CaptureError::NoState(format!(
-                    "no proof state at {at} (put the position on a tactic or on a `sorry`)"
-                )));
-            }
-        },
     };
     let hole_kind = match target {
         Target::Goals(_) => "tactic",

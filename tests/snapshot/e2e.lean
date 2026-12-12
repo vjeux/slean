@@ -28,3 +28,6 @@ theorem double_eq (n : Nat) : double n = n + n := by
 theorem term_hole (n : Nat) : 0 + n = n := sorry
 
 theorem term_hole_arg (a b : Nat) (h : a = b) : b = a := Eq.symm sorry
+
+theorem term_in_tactic (x : Nat) (h : x < 3) : x ≤ 3 := by
+  exact Nat.le_of_lt sorry
