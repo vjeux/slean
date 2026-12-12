@@ -25,6 +25,7 @@ Importing a large library (`import Mathlib`) builds an `Environment` from thousa
 - **FR7 — Bounded cache.** When the image directory exceeds its budget, the least recently used images MUST be evicted first.
 - **FR8 — Read-only processes.** With `SLEAN_IMAGES=load` a process MUST use images but MUST NOT write images or markers: slean's resident daemon (spec 030 FR17) runs so, since it may import one import set more than once, and a second import's snapshot also walks the first import's objects (Mathlib's Hindman.lean: 55 million objects, 1.4 GB in 36 s instead of 1.9 million, 80 MB in 1 s).
 - **FR9 — Only a process's first import saves.** A save MUST be refused (logged in `SLEAN_IMAGE_LOG` as `reimport <key>`, leaving neither an image nor a marker) when the process already started an earlier import: a later import's environment reaches the earlier imports' objects, so its snapshot would walk them all (a re-import in one process walked 1.96 GB of objects against 86 MB for the same set in a fresh process).
+- **FR10 — One saver per key.** At most one process MUST save a given key at a time: a saver takes the key's `<key>.saving` lock, created exclusively (`O_EXCL`), and the others skip saving at once (logged as `busy <key>`) without waiting; a lock older than 30 minutes (its saver died) is taken over. Concurrent `lean` processes of a parallel build importing one set would otherwise each compact and write the same image.
 
 ## Verification plan
 
@@ -39,6 +40,7 @@ Importing a large library (`import Mathlib`) builds an `Environment` from thousa
 | FR7 | `eviction_removes_least_recently_used_images` | unit |
 | FR8 | `load_only_processes_write_no_images`; `daemons_read_images_without_writing_them` (slean-build) | unit, integration |
 | FR9 | `only_the_first_import_of_a_process_saves` | unit |
+| FR10 | `concurrent_saves_of_one_key_take_one_lock` | unit |
 
 ## Decision log
 

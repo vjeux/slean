@@ -1009,6 +1009,52 @@ pub unsafe extern "C" fn slean_import_image_load(
     }
 }
 
+/// spec 011 FR10: the exclusive right to save one key: `<key>.saving`, created with `O_EXCL` and
+/// removed when dropped. Concurrent processes importing the same set (a parallel build's `lean`
+/// workers) would otherwise each compact and write the same image. A lock older than
+/// [`STALE_LOCK`] (its saver died) is taken over.
+pub struct SaveLock {
+    path: PathBuf,
+}
+
+/// How long a `.saving` lock may stand before another process takes it over.
+const STALE_LOCK: std::time::Duration = std::time::Duration::from_secs(30 * 60);
+
+impl SaveLock {
+    /// The lock of the image at `image`, unless another process holds it.
+    pub fn acquire(image: &Path) -> Option<SaveLock> {
+        let path = image.with_extension("saving");
+        for _ in 0..2 {
+            match std::fs::OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .open(&path)
+            {
+                Ok(_) => return Some(SaveLock { path }),
+                Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
+                    let stale = std::fs::metadata(&path)
+                        .and_then(|m| m.modified())
+                        .ok()
+                        .and_then(|t| t.elapsed().ok())
+                        .is_some_and(|age| age > STALE_LOCK);
+                    if !stale {
+                        return None;
+                    }
+                    let _ = std::fs::remove_file(&path);
+                }
+                Err(_) => return None,
+            }
+        }
+        None
+    }
+}
+
+impl Drop for SaveLock {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(&self.path);
+    }
+}
+
 /// spec 011 FR9: the imports this process started (its `slean_import_image_load` calls). Only a
 /// process's first import saves an image: a later import's environment reaches the objects of
 /// the imports before it, so its snapshot walks them all (a re-import in one process walked
@@ -1087,6 +1133,15 @@ pub unsafe extern "C" fn slean_import_image_save(
                 log_event("marker", &fp);
                 return None;
             }
+            // spec 011 FR10: one process saves a key at a time; the others skip without waiting.
+            let Some(_lock) = SaveLock::acquire(&path) else {
+                log_event("busy", &fp);
+                return None;
+            };
+            // saved by the previous holder meanwhile
+            if path.exists() {
+                return Some(());
+            }
             if std::env::var_os("SLEAN_IMAGE_STATS").is_some() {
                 let t = std::time::Instant::now();
                 let c = census(env, &dep_regions(regions));
@@ -1138,5 +1193,49 @@ mod import_count_tests {
         assert!(!first_import(), "a re-import does not");
         forget_imports();
         assert!(first_import());
+    }
+}
+
+#[cfg(test)]
+mod save_lock_tests {
+    use super::*;
+
+    /// spec 011 FR10: at most one process saves a key: of concurrent savers exactly one takes the
+    /// `.saving` lock and the others skip at once; the lock goes with its holder.
+    #[test]
+    fn concurrent_saves_of_one_key_take_one_lock() {
+        let dir = std::env::temp_dir().join(format!("slean-image-lock-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let image = dir.join("0123abcd.img");
+        let barrier = std::sync::Arc::new(std::sync::Barrier::new(16));
+        let held = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let threads: Vec<_> = (0..16)
+            .map(|_| {
+                let (image, barrier, held) = (image.clone(), barrier.clone(), held.clone());
+                std::thread::spawn(move || {
+                    barrier.wait();
+                    let lock = SaveLock::acquire(&image);
+                    if lock.is_some() {
+                        held.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                    }
+                    // hold it until every thread has tried
+                    barrier.wait();
+                    drop(lock);
+                })
+            })
+            .collect();
+        for t in threads {
+            t.join().unwrap();
+        }
+        assert_eq!(held.load(std::sync::atomic::Ordering::SeqCst), 1);
+        assert!(
+            !image.with_extension("saving").exists(),
+            "the lock goes with its holder"
+        );
+        let again = SaveLock::acquire(&image);
+        assert!(again.is_some());
+        assert!(SaveLock::acquire(&image).is_none());
+        drop(again);
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }
