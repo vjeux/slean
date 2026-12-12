@@ -12,6 +12,7 @@
 
 pub mod aot;
 pub mod cli;
+pub mod daemon;
 pub mod dag;
 pub mod lake;
 pub use slean_record as record;

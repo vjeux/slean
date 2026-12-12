@@ -22,6 +22,7 @@
 //! `slean check --olean --roots=A,B <search dir>...` re-verifies the declarations of .olean files
 //! (see `olean_check`).
 
+mod daemon;
 mod export;
 mod olean_check;
 
@@ -134,8 +135,21 @@ fn main() {
                 .collect();
             std::process::exit(slean_build::cli::serve(&rest));
         }
+        Some("daemon") => {
+            let rest: Vec<String> = args[2..]
+                .iter()
+                .map(|a| a.to_string_lossy().into_owned())
+                .collect();
+            std::process::exit(daemon::main(&rest));
+        }
         _ => {}
     }
+    // spec 030 FR11: with `SLEAN_DAEMON=1` or `--daemon` first, a check goes to the warm daemon
+    // (started on demand); what it does not serve runs cold, without `--daemon`.
+    let args = match slean_build::daemon::client::route(&args) {
+        slean_build::daemon::client::Route::Done(code) => std::process::exit(code),
+        slean_build::daemon::client::Route::Cold(args) => args,
+    };
     // Native code of the packages, from `slean build` (unless SLEAN_AOT=0): decided from the
     // imported modules (spec 015 FR4).
     slean_build::aot::load_from_env();

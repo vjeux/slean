@@ -27,6 +27,13 @@ After an edit, slean re-elaborates only the commands the edit can affect. Each c
 - **FR8 — Recording off changes nothing.** Without `SLEAN_RECORD_LOG`, the command frames MUST leave elaboration's results and heartbeats unchanged.
 - **FR9 — Precision on a proof edit.** On `Mathlib/Order/Basic.lean`'s `Ne.lt_of_le` proof edit, the recording SHOULD reuse every command but the edited one.
 - **FR10 — Keys are the database's name fingerprints.** A keyed read or write MUST name its declaration by the database's fingerprint of the name (DATABASE.md), whether a raw port or a port on the safe API records it (`slean_record::keyed`), so that the reads and writes of one key meet.
+- **FR11 — The daemon is opt-in.** `slean <file>` MUST be served by the resident daemon (INCREMENTAL.md 12) only when `SLEAN_DAEMON` is `1`, `true`, `on` or `yes`, or when the first argument is `--daemon`, and MUST run as before otherwise. A served check MUST print on stdout and stderr what the daemon's frontend printed for it, in the client's working directory and with its options, and exit with its code.
+- **FR12 — Served checks match cold runs.** A served check MUST print the same messages and exit with the same code as the same command line run cold, whatever the daemon checked before: other files, and earlier versions of the same file.
+- **FR13 — What the daemon does not serve runs cold.** A command line other than a check of one file with `-D`, `-E`/`--error`, `--json`, `-R`/`--root` and `-q` (writing `.olean`, `.ilean` or C files, `--run`, `--stdin`, `--setup`, the `--incr-*` flags, `-j`, memory and time limits, profiling, abbreviated or clustered options), a check the daemon declines, a daemon that cannot be reached and a daemon that stops before printing anything MUST lead to a cold run with the original arguments, `--daemon` removed, with nothing printed before it.
+- **FR14 — One daemon per binary and environment.** A check MUST be served only by a daemon running the same slean binary (path, size, modification time, inode) in the same environment, except the shell's bookkeeping variables, the daemon's own `SLEAN_DAEMON*` variables and the names `SLEAN_DAEMON_ENV_IGNORE` lists; when `LEAN_PATH` or `LEAN_SRC_PATH` has a relative entry, in the same working directory too. Clients starting it concurrently MUST share one daemon.
+- **FR15 — Stale imports are never reused.** A kept snapshot MUST be reused only while every module file its imports read has the size, modification time, inode and device it had when it was kept, and a snapshot whose module files were modified while it was made MUST NOT be kept.
+- **FR16 — Reuse up to the first change.** A check MUST start from the file's previous snapshot, from which Lean's language processor reuses the header and every command before the first change, or, for a file without one, from the most recent snapshot of a file with the same imports and options, cut to its header and given the new module's name (`--incr-header-save` then `--incr-load`, in memory). Kept snapshots MUST hold full command data (`internal.cmdlineSnapshots` off), as reuse needs.
+- **FR17 — Bounded resources.** The daemon MUST exit after `SLEAN_DAEMON_IDLE` seconds without a request (default 900) and when its socket is removed or replaced, and MUST keep at most `SLEAN_DAEMON_FILES` snapshots (default 8), dropping the least recently used.
 
 ## Verification plan
 
@@ -42,6 +49,13 @@ After an edit, slean re-elaborates only the commands the edit can affect. Each c
 | FR8 | `oracle heartbeats`; `oracle lean-tests`; `lazy_keys_compute_nothing_outside_a_recording` (crates/slean-record/tests/keyed_states.rs: no extension fingerprint, a blake3 hash, is computed outside a recording) | integration, unit |
 | FR9 | TODO: an oracle corpus that records the file before and after the edit and runs `slean-record-report` (by hand on main: 196 of 275 reused, and recording the unedited file twice reuses all 275; the other 78 depend on extraModUses read whole by recordExtraModUseCore's `contains`, which a lean-patch keying it by entry would make precise) | corpus |
 | FR10 | `name_keys_are_the_databases`; `name_fps_match_the_database` | unit |
+| FR11 | `routed_checks_relay_output_and_exit_codes`; `checks_run_in_the_clients_directory`; `frames_and_requests_round_trip` | integration, unit |
+| FR12 | TODO: `cargo xtask daemon-check` (cold and served runs of a corpus, with edit sequences, compared byte for byte) | corpus |
+| FR13 | `served_command_lines_read_as_the_shell_reads_them`; `other_command_lines_run_cold`; `unserved_command_lines_run_cold_with_nothing_printed`; `a_daemon_that_dies_falls_back_or_reports` | unit, integration |
+| FR14 | `keys_follow_the_environment`; `relative_search_paths_key_the_working_directory`; `one_daemon_per_environment_even_when_started_concurrently` | unit, integration |
+| FR15 | `snapshots_of_changed_imports_are_never_reused` | unit |
+| FR16 | `new_files_start_from_a_snapshot_with_the_same_header`; TODO: `cargo xtask daemon-check` | unit, corpus |
+| FR17 | `the_cache_keeps_the_most_recently_used`; `daemons_stop_and_exit_when_idle` | unit, integration |
 
 ## Decision log
 
@@ -61,6 +75,9 @@ A write that bypasses an extension's keyed accessors (a realization's replay, a 
 
 The compiler saves a declaration twice, the first time with fresh ids that depend on earlier commands; other commands only see the last value, so a key's version moves by it. Rejected: moving by every value written, which makes every later reader of a recompiled declaration stale. Dec 8, 2026.
 
+### DEC-5 — The daemon runs Lean's language processor on the previous snapshot
+
+The resident daemon (FR11-FR17, spec 002 DEC-9's `perf-daemon` track) serves a check the way the language server's file worker serves an edit: Lean's own language processor (`Language.Lean.process`, slean-elab's port) runs with the file's previous snapshot as `old?` and reuses the header and every command before the first change, so a served check prints what a cold run prints by construction (the same driver, `runFrontend`'s steps, and Lean's own reuse rules); declaration-level reuse after the edit (FR9) comes next, on top. One process serves all files of one binary and environment, one request at a time; the client's output streams are pipes on descriptors 1 and 2 while a check runs, relayed over the socket, so a client knows whether anything was printed when a daemon dies. Rejected: forking a pre-imported process per check (forking a process whose task manager has threads leaves the child's task manager without its workers), the `--incr-save`/`--incr-load` files alone (measured on Mathlib/Order/Basic: saving costs 2 s and the 71 MB snapshot, and loading still maps every import and runs every initializer), and a language-server client reconstructing the command line's output from diagnostics (positions in UTF-16, captions, ordering). Dec 11, 2026.
 ## Open questions
 
 - **OQ1 — Positions.** An edit that adds lines moves every later declaration range (`declRangeExt`, messages, info trees); INCREMENTAL.md 4 relocates them relative to the command. Which outputs carry absolute positions today?

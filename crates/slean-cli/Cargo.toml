@@ -29,6 +29,16 @@ slean-ir = { path = "../slean-ir" }
 # The swap machinery's startup hooks (`init!`'s constant evaluator).
 slean-leanobj = { path = "../slean-leanobj" }
 slean-coverage = { path = "../slean-coverage", optional = true }
+# `slean daemon` (src/daemon.rs): the warm frontend calls Lean's language processor (slean-elab's
+# ports) and the shell's option processing (slean-meta-match) directly; all already linked
+# through slean-frontend.
+lean-obj = { path = "../lean-obj" }
+lean-types = { path = "../lean-types" }
+lean-calls = { path = "../lean-calls" }
+lean-containers = { path = "../lean-containers" }
+slean-elab = { path = "../slean-elab" }
+slean-meta-match = { path = "../slean-meta-match" }
+serde_json = "1"
 
 [features]
 # slean-rt as the runtime (`cargo xtask slean --runtime slean`): the runtime's C ABI, the `lean`
