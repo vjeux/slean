@@ -371,5 +371,11 @@ pub mod kinds {
     #[lean(reprctor = "Std.Internal.Parsec.Error.other", variant = Other, args(s))]
     pub struct Error;
     pub struct Input<T0>(core::marker::PhantomData<fn() -> (T0,)>);
+    #[derive(lean_derive::Repr)]
+    #[lean(name = "Std.Internal.Parsec.ParseResult", rust = crate::lean_std::internal::parsec::basic::ParseResult<T0, T1>, inductive)]
+    #[lean(ctor = "success", variant = Success, mk = <crate::lean_std::internal::parsec::basic::ParseResult<T0, T1> as crate::lean_std::internal::parsec::basic::ParseResultApi<T0, T1>>::success(pos, res), fields(pos: T1 = "pos", res: T0 = "res"))]
+    #[lean(reprctor = "Std.Internal.Parsec.ParseResult.success", variant = Success, args(pos, res))]
+    #[lean(ctor = "error", variant = Error, mk = <crate::lean_std::internal::parsec::basic::ParseResult<T0, T1> as crate::lean_std::internal::parsec::basic::ParseResultApi<T0, T1>>::error(pos, err), fields(pos: T1 = "pos", err: crate::lean_std::internal::parsec::basic::Error = "err"))]
+    #[lean(reprctor = "Std.Internal.Parsec.ParseResult.error", variant = Error, args(pos, err))]
     pub struct ParseResult<T0, T1>(core::marker::PhantomData<fn() -> (T0, T1)>);
 }

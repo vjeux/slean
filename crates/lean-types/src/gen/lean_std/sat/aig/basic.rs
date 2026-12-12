@@ -1158,6 +1158,14 @@ pub mod kinds {
     pub struct ArbitraryShiftTarget<T0>(core::marker::PhantomData<fn() -> (T0,)>);
     pub struct BinaryInput<T0>(core::marker::PhantomData<fn() -> (T0,)>);
     pub struct CacheHit<T0>(core::marker::PhantomData<fn() -> (T0,)>);
+    #[derive(lean_derive::Hashable, lean_derive::Repr, lean_derive::DecidableEq)]
+    #[lean(name = "Std.Sat.AIG.Decl", rust = crate::lean_std::sat::aig::basic::Decl<T0>, inductive)]
+    #[lean(ctor = "false", variant = False, mk = <crate::lean_std::sat::aig::basic::Decl<T0> as crate::lean_std::sat::aig::basic::DeclApi<T0>>::r#false(), fields())]
+    #[lean(reprctor = "Std.Sat.AIG.Decl.false", variant = False, args())]
+    #[lean(ctor = "atom", variant = Atom, mk = <crate::lean_std::sat::aig::basic::Decl<T0> as crate::lean_std::sat::aig::basic::DeclApi<T0>>::atom(idx), fields(idx: T0 = "idx"))]
+    #[lean(reprctor = "Std.Sat.AIG.Decl.atom", variant = Atom, args(idx))]
+    #[lean(ctor = "gate", variant = Gate, mk = <crate::lean_std::sat::aig::basic::Decl<T0> as crate::lean_std::sat::aig::basic::DeclApi<T0>>::gate(l, r), fields(l: crate::lean_std::sat::aig::basic::Fanin = "l", r: crate::lean_std::sat::aig::basic::Fanin = "r"))]
+    #[lean(reprctor = "Std.Sat.AIG.Decl.gate", variant = Gate, args(l, r))]
     pub struct Decl<T0>(core::marker::PhantomData<fn() -> (T0,)>);
     pub struct Entrypoint<T0>(core::marker::PhantomData<fn() -> (T0,)>);
     pub struct ExtendTarget<T0>(core::marker::PhantomData<fn() -> (T0,)>);

@@ -36,6 +36,9 @@ struct Field {
     /// The getters from the structure to the field.
     get: Vec<Ident>,
     ty: Type,
+    /// `via = W`: the JSON goes through `W(field)`, a field whose Rust type is shared with
+    /// instances of its own (a one-field structure over a scalar: `Lean.Lsp.RpcRef`).
+    via: Option<Type>,
 }
 /// One constructor argument.
 struct Arg {
@@ -184,10 +187,18 @@ impl Parse for Item {
                 comma(input)?;
                 key(input, "ty")?;
                 let ty: Type = input.parse()?;
+                let via = if input.peek(Token![,]) {
+                    comma(input)?;
+                    key(input, "via")?;
+                    Some(input.parse::<Type>()?)
+                } else {
+                    None
+                };
                 Ok(Item::Field(Field {
                     name,
                     get: get.into_iter().collect(),
                     ty,
+                    via,
                 }))
             }
             "mk" => {
@@ -446,6 +457,10 @@ fn to_json(info: &Info) -> Tokens {
                 };
                 let k = lit(&key);
                 let get = access(quote!(self), f);
+                let get = match &f.via {
+                    Some(w) => quote!(#w(#get)),
+                    None => get,
+                };
                 if opt {
                     quote!(#pairs.extend(#rt::opt::<R, _>(#k, #get));)
                 } else {
@@ -459,10 +474,7 @@ fn to_json(info: &Info) -> Tokens {
             }
         }
         Shape::Inductive { ctors, .. } => {
-            let mut view = rust.clone();
-            if let Some(s) = view.segments.last_mut() {
-                s.ident = format_ident!("{}View", s.ident);
-            }
+            let view = view_of(rust);
             let arms = ctors.iter().map(|c| {
                 let variant = &c.variant;
                 let name = lit(&c.name);
@@ -518,8 +530,9 @@ fn to_json(info: &Info) -> Tokens {
             }
         }
     };
+    let gens = generics(&info.rust, quote!(crate::derive::ToJson));
     quote! {
-        impl #rt::ToJson for #rust {
+        impl #gens #rt::ToJson for #rust {
             fn to_json<R: #rt::JsonRt>(&self) -> #json {
                 #[allow(unused_imports)]
                 use crate::prelude::*;
@@ -548,8 +561,13 @@ fn from_json(info: &Info) -> Tokens {
                 let ty = &f.ty;
                 let key = lit(f.name.trim_end_matches('?'));
                 let fname = lit(&f.name);
-                quote! {
-                    let #v = #rt::field_error(#rt::get_obj_val_as::<R, #ty>(#j, #key), #tyname, #fname)?;
+                match &f.via {
+                    Some(w) => quote! {
+                        let #v = #rt::field_error(#rt::get_obj_val_as::<R, #w>(#j, #key), #tyname, #fname)?.0;
+                    },
+                    None => quote! {
+                        let #v = #rt::field_error(#rt::get_obj_val_as::<R, #ty>(#j, #key), #tyname, #fname)?;
+                    },
                 }
             });
             quote! {
@@ -614,8 +632,9 @@ fn from_json(info: &Info) -> Tokens {
             }
         }
     };
+    let gens = generics(&info.rust, quote!(crate::derive::FromJson));
     quote! {
-        impl #rt::FromJson for #rust {
+        impl #gens #rt::FromJson for #rust {
             fn from_json<R: #rt::JsonRt>(#j: &#json) -> Result<Self, lean_obj::LString> {
                 #[allow(unused_imports)]
                 use crate::prelude::*;
@@ -700,8 +719,9 @@ fn repr(info: &Info) -> Tokens {
             }
         }
     };
+    let gens = generics(&info.rust, quote!(crate::derive::Repr));
     quote! {
-        impl #rt::Repr for #rust {
+        impl #gens #rt::Repr for #rust {
             fn repr_prec<R: #rt::ReprRt>(&self, #prec: u64) -> crate::init::data::format::basic::Format {
                 #[allow(unused_imports)]
                 use crate::prelude::*;
@@ -718,8 +738,32 @@ fn view_of(rust: &Path) -> Path {
     let mut view = rust.clone();
     if let Some(s) = view.segments.last_mut() {
         s.ident = format_ident!("{}View", s.ident);
+        // A generic type's view in a pattern: its arguments are inferred.
+        s.arguments = syn::PathArguments::None;
     }
     view
+}
+
+/// A generic type's (`rust = crate::…::TaggedText<T0>`) impl parameters: each `T<n>` argument,
+/// bounded by the derived class, as Lean's deriving handlers ask an instance of the class for
+/// every type parameter.
+fn generics(rust: &Path, bound: Tokens) -> Tokens {
+    let Some(syn::PathArguments::AngleBracketed(a)) = rust.segments.last().map(|s| &s.arguments)
+    else {
+        return quote!();
+    };
+    let ps: Vec<&Ident> = a
+        .args
+        .iter()
+        .filter_map(|g| match g {
+            syn::GenericArgument::Type(Type::Path(p)) => p.path.get_ident(),
+            _ => None,
+        })
+        .collect();
+    if ps.is_empty() {
+        return quote!();
+    }
+    quote!(<#(#ps: #bound + lean_obj::Value),*>)
 }
 
 /// `deriving Hashable` (Lean/Elab/Deriving/Hashable.lean): `mixHash` from the constructor's
@@ -763,8 +807,9 @@ fn hashable(info: &Info) -> Tokens {
         }
         Shape::Enumeration { .. } => quote!(*self as u64),
     };
+    let gens = generics(&info.rust, quote!(crate::derive::Hashable));
     quote! {
-        impl #rt::Hashable for #rust {
+        impl #gens #rt::Hashable for #rust {
             fn hash(&self) -> u64 {
                 #[allow(unused_imports)]
                 use crate::prelude::*;
@@ -807,8 +852,9 @@ fn beq(info: &Info) -> Tokens {
         }
         Shape::Enumeration { .. } => quote!(*self == *#other),
     };
+    let gens = generics(&info.rust, quote!(crate::derive::BEq));
     quote! {
-        impl #rt::BEq for #rust {
+        impl #gens #rt::BEq for #rust {
             fn beq(&self, #other: &Self) -> bool {
                 #[allow(unused_imports)]
                 use crate::prelude::*;
@@ -1267,8 +1313,9 @@ fn dec_eq(info: &Info) -> Tokens {
         }
         Shape::Enumeration { .. } => quote!(*self == *#other),
     };
+    let gens = generics(&info.rust, quote!(crate::derive::DecEq));
     quote! {
-        impl #rt::DecEq for #rust {
+        impl #gens #rt::DecEq for #rust {
             fn dec_eq(&self, #other: &Self) -> bool {
                 #[allow(unused_imports)]
                 use crate::prelude::*;
@@ -1333,7 +1380,7 @@ fn ord(info: &Info) -> Tokens {
                 quote!(#view::#variant { .. } => #i,)
             });
             quote! {
-                let #idx = |v: &#view<'_>| -> usize {
+                let #idx = |v: &_| -> usize {
                     match v {
                         #(#idx_arms)*
                         #[allow(unreachable_patterns)]
@@ -1348,8 +1395,9 @@ fn ord(info: &Info) -> Tokens {
         }
         Shape::Enumeration { .. } => quote!((*self as u8).cmp(&(*#other as u8))),
     };
+    let gens = generics(&info.rust, quote!(crate::derive::LeanOrd));
     quote! {
-        impl #rt::LeanOrd for #rust {
+        impl #gens #rt::LeanOrd for #rust {
             fn ord(&self, #other: &Self) -> ::core::cmp::Ordering {
                 #[allow(unused_imports)]
                 use crate::prelude::*;

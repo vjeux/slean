@@ -196,6 +196,22 @@ pub fn lean_doc_inst_repr_suggestion_mode() -> lean_types::init::data::repr::Rep
         lean_doc_inst_repr_suggestion_mode_closure(),
     ))
 }
+/// `_private.Lean.Elab.DocString.0.Lean.Doc.instReprArgSpec.repr`.
+pub fn _private_lean_elab_doc_string_0_lean_doc_inst_repr_arg_spec_repr(
+    x: lean_types::lean::elab::doc_string::ArgSpec,
+    prec: &lean_obj::Nat,
+) -> lean_types::init::data::format::basic::Format {
+    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `_private.Lean.Elab.DocString.0.Lean.Doc.instReprArgSpec.repr`.
+    pap fn _private_lean_elab_doc_string_0_lean_doc_inst_repr_arg_spec_closure() -> lean_obj::closure::Closure = "l___private_Lean_Elab_DocString_0__Lean_Doc_instReprArgSpec_repr___boxed" / 2;
+}
+/// `_private.Lean.Elab.DocString.0.Lean.Doc.instReprArgSpec`: the closure over its one method.
+pub fn _private_lean_elab_doc_string_0_lean_doc_inst_repr_arg_spec()
+-> lean_types::init::data::repr::Repr<lean_types::lean::elab::doc_string::ArgSpec> {
+    <lean_types::init::data::repr::Repr<lean_types::lean::elab::doc_string::ArgSpec> as lean_types::init::data::repr::ReprApi<lean_types::lean::elab::doc_string::ArgSpec>>::mk(lean_obj::Value::into_obj(_private_lean_elab_doc_string_0_lean_doc_inst_repr_arg_spec_closure()))
+}
 /// `Lean.Doc.Data.instImpl._@.Lean.Elab.DocString.Builtin.1563348410._hygCtx._hyg.8`: `deriving TypeName`'s name of `Lean.Doc.Data.Tactic`.
 pub fn lean_doc_data_inst_impl_lean_elab_doc_string_builtin_1563348410_hyg_ctx_hyg_8()
 -> lean_types::init::prelude::Name {

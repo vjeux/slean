@@ -577,7 +577,7 @@ pub mod kinds {
     #[lean(reprfield = "numFields", get = num_fields)]
     #[lean(reprfield = "provesMotive", get = proves_motive)]
     pub struct ElimAltInfo;
-    #[derive(lean_derive::Inhabited)]
+    #[derive(lean_derive::Repr, lean_derive::Inhabited)]
     #[lean(default = <crate::lean::meta::tactic::elim_info::ElimInfo as crate::lean::meta::tactic::elim_info::ElimInfoApi>::mk(<crate::lean::expr::Expr as crate::lean::expr::ExprApi>::r#const(<crate::init::prelude::Name as crate::init::prelude::NameApi>::str(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("_inhabitedExprDummy")), <crate::List<crate::lean::level::Level> as crate::ListApi<_>>::nil()), <crate::lean::expr::Expr as crate::lean::expr::ExprApi>::r#const(<crate::init::prelude::Name as crate::init::prelude::NameApi>::str(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("_inhabitedExprDummy")), <crate::List<crate::lean::level::Level> as crate::ListApi<_>>::nil()), lean_obj::Nat::from_u64(0), lean_obj::LArray::from_vec(vec![]), lean_obj::LArray::from_vec(vec![]), lean_obj::Nat::from_u64(0)))]
     #[lean(name = "Lean.Meta.ElimInfo", rust = crate::lean::meta::tactic::elim_info::ElimInfo, structure)]
     #[lean(field = "elimExpr", get = elim_expr, ty = crate::lean::expr::Expr)]
@@ -586,5 +586,11 @@ pub mod kinds {
     #[lean(field = "targetsPos", get = targets_pos, ty = lean_obj::LArray<lean_obj::Nat>)]
     #[lean(field = "altsInfo", get = alts_info, ty = lean_obj::LArray<crate::lean::meta::tactic::elim_info::ElimAltInfo>)]
     #[lean(field = "numComplexMotiveArgs", get = num_complex_motive_args, ty = lean_obj::Nat)]
+    #[lean(reprfield = "elimExpr", get = elim_expr)]
+    #[lean(reprfield = "elimType", get = elim_type)]
+    #[lean(reprfield = "motivePos", get = motive_pos)]
+    #[lean(reprfield = "targetsPos", get = targets_pos)]
+    #[lean(reprfield = "altsInfo", get = alts_info)]
+    #[lean(reprfield = "numComplexMotiveArgs", get = num_complex_motive_args)]
     pub struct ElimInfo;
 }

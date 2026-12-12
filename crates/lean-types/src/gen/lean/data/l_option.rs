@@ -77,5 +77,10 @@ impl<T0: lean_obj::Value> LOptionApi<T0> for LOption<T0> {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::BEq)]
+    #[lean(name = "Lean.LOption", rust = crate::lean::data::l_option::LOption<T0>, inductive)]
+    #[lean(ctor = "none", variant = None, mk = <crate::lean::data::l_option::LOption<T0> as crate::lean::data::l_option::LOptionApi<T0>>::none(), fields())]
+    #[lean(ctor = "some", variant = Some, mk = <crate::lean::data::l_option::LOption<T0> as crate::lean::data::l_option::LOptionApi<T0>>::some(a0), fields(a0: T0 = _))]
+    #[lean(ctor = "undef", variant = Undef, mk = <crate::lean::data::l_option::LOption<T0> as crate::lean::data::l_option::LOptionApi<T0>>::undef(), fields())]
     pub struct LOption<T0>(core::marker::PhantomData<fn() -> (T0,)>);
 }

@@ -239,12 +239,15 @@ pub mod kinds {
     #[lean(reprfield = "all", get = all)]
     #[lean(reprfield = "numNested", get = num_nested)]
     pub struct IndGroupInfo;
-    #[derive(lean_derive::Inhabited)]
+    #[derive(lean_derive::Repr, lean_derive::Inhabited)]
     #[lean(default = <crate::lean::elab::pre_definition::structural::ind_group_info::IndGroupInst as crate::lean::elab::pre_definition::structural::ind_group_info::IndGroupInstApi>::mk(<crate::lean::elab::pre_definition::structural::ind_group_info::IndGroupInfo as crate::derive::Inhabited>::default_value(), <crate::List<crate::lean::level::Level> as crate::ListApi<_>>::nil(), <lean_obj::LArray<crate::lean::expr::Expr>>::new()))]
     #[lean(name = "Lean.Elab.Structural.IndGroupInst", rust = crate::lean::elab::pre_definition::structural::ind_group_info::IndGroupInst, structure)]
     #[lean(field = "all", get = to_ind_group_info.all, ty = lean_obj::LArray<crate::init::prelude::Name>)]
     #[lean(field = "numNested", get = to_ind_group_info.num_nested, ty = lean_obj::Nat)]
     #[lean(field = "levels", get = levels, ty = crate::List<crate::lean::level::Level>)]
     #[lean(field = "params", get = params, ty = lean_obj::LArray<crate::lean::expr::Expr>)]
+    #[lean(reprfield = "toIndGroupInfo", get = to_ind_group_info)]
+    #[lean(reprfield = "levels", get = levels)]
+    #[lean(reprfield = "params", get = params)]
     pub struct IndGroupInst;
 }

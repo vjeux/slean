@@ -1264,6 +1264,10 @@ pub mod kinds {
     pub struct Setoid<T0>(core::marker::PhantomData<fn() -> (T0,)>);
     pub struct Sigma<T0, T1>(core::marker::PhantomData<fn() -> (T0, T1)>);
     pub struct Singleton<T1>(core::marker::PhantomData<fn() -> (T1,)>);
+    #[derive(lean_derive::BEq, lean_derive::DecidableEq)]
+    #[lean(name = "Sum", rust = crate::init::core::Sum<T0, T1>, inductive)]
+    #[lean(ctor = "inl", variant = Inl, mk = <crate::init::core::Sum<T0, T1> as crate::init::core::SumApi<T0, T1>>::inl(val), fields(val: T0 = "val"))]
+    #[lean(ctor = "inr", variant = Inr, mk = <crate::init::core::Sum<T0, T1> as crate::init::core::SumApi<T0, T1>>::inr(val), fields(val: T1 = "val"))]
     pub struct Sum<T0, T1>(core::marker::PhantomData<fn() -> (T0, T1)>);
     pub struct Union<T0>(core::marker::PhantomData<fn() -> (T0,)>);
 }

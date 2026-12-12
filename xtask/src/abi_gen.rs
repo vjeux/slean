@@ -2559,10 +2559,15 @@ fn derived_exports(tdb: &TypeDb) -> Result<(), String> {
             });
         let trivial = trivial_parts.map(|(f, v, _)| (f, v));
         let tfield = trivial_parts.map_or("", |(_, _, n)| n);
-        let ty = match trivial {
-            Some((_, view)) if !view.is_empty() => format!("lean_types::{view}"),
-            Some((field, _)) => field.to_string(),
-            None => format!("lean_types::{path}"),
+        // `hand-derived:<view>`: the export calls derive_hand.rs's function for the instance.
+        let hand_derived = path
+            .strip_prefix(lean_abi_gen::derive_attrs::HAND_DERIVED_PATH)
+            .and_then(|p| lean_abi_gen::derive_attrs::hand_derived_fn(class, p).map(|f| (p, f)));
+        let ty = match (trivial, hand_derived) {
+            (Some((_, view)), _) if !view.is_empty() => format!("lean_types::{view}"),
+            (Some((field, _)), _) => field.to_string(),
+            (None, Some((p, _))) => format!("lean_types::{p}"),
+            (None, None) => format!("lean_types::{path}"),
         };
         // A one-field structure's value read as its field (the same object).
         let as_field = |x: &str| match trivial {
@@ -2716,8 +2721,12 @@ fn derived_exports(tdb: &TypeDb) -> Result<(), String> {
             } else {
                 ("lean_obj::Nat", "&prec")
             };
+            let call = match hand_derived {
+                Some((_, hf)) => format!("lean_types::derive_hand::{hf}::<Rt>"),
+                None => "Repr::repr_prec::<Rt>".to_string(),
+            };
             s.push_str(&format!(
-                "/// `{decl}`.\npub fn {f}(x: {param}, prec: {pparam}) -> lean_types::init::data::format::basic::Format {{\n    Repr::repr_prec::<Rt>({arg}, lean_types::derive::prec_of({parg}))\n}}\n"
+                "/// `{decl}`.\npub fn {f}(x: {param}, prec: {pparam}) -> lean_types::init::data::format::basic::Format {{\n    {call}({arg}, lean_types::derive::prec_of({parg}))\n}}\n"
             ));
         } else if *class == "ToJson" && scalar {
             // A structure over a scalar: the object with its one field, as the structure's derive.

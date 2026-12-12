@@ -839,5 +839,10 @@ pub mod kinds {
     pub struct BoundedReceiver<T0>(core::marker::PhantomData<fn() -> (T0,)>);
     pub struct State<T0>(core::marker::PhantomData<fn() -> (T0,)>);
     pub struct Consumer<T0>(core::marker::PhantomData<fn() -> (T0,)>);
+    #[derive(lean_derive::Repr)]
+    #[lean(name = "_private.Std.Sync.Broadcast.0.Std.Slot", rust = crate::lean_std::sync::broadcast::Slot<T0>, structure)]
+    #[lean(reprfield = "value", get = value)]
+    #[lean(reprfield = "pos", get = pos)]
+    #[lean(reprfield = "remaining", get = remaining)]
     pub struct Slot<T0>(core::marker::PhantomData<fn() -> (T0,)>);
 }

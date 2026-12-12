@@ -106,6 +106,55 @@ pub fn lean_lsp_inst_to_json_rpc_wire_format()
         lean_lsp_inst_to_json_rpc_wire_format_closure(),
     ))
 }
+/// `Lean.Server.instFromJsonCodeActionResolveData.fromJson`.
+pub fn lean_server_inst_from_json_code_action_resolve_data_from_json(
+    x: lean_types::lean::data::json::basic::Json,
+) -> lean_types::init::prelude::Except<
+    lean_obj::LString,
+    lean_types::lean::server::code_actions::basic::CodeActionResolveData,
+> {
+    except(<lean_types::lean::server::code_actions::basic::CodeActionResolveData as FromJson>::from_json::<Rt>(&x))
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Server.instFromJsonCodeActionResolveData.fromJson`.
+    pap fn lean_server_inst_from_json_code_action_resolve_data_closure() -> lean_obj::closure::Closure = "l_Lean_Server_instFromJsonCodeActionResolveData_fromJson" / 1;
+}
+/// `Lean.Server.instFromJsonCodeActionResolveData`: the closure over its one method.
+pub fn lean_server_inst_from_json_code_action_resolve_data()
+-> lean_types::lean::data::json::from_to_json::basic::FromJson<
+    lean_types::lean::server::code_actions::basic::CodeActionResolveData,
+> {
+    <lean_types::lean::data::json::from_to_json::basic::FromJson<
+        lean_types::lean::server::code_actions::basic::CodeActionResolveData,
+    > as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<
+        lean_types::lean::server::code_actions::basic::CodeActionResolveData,
+    >>::mk(lean_obj::Value::into_obj(
+        lean_server_inst_from_json_code_action_resolve_data_closure(),
+    ))
+}
+/// `Lean.Server.instToJsonCodeActionResolveData.toJson`.
+pub fn lean_server_inst_to_json_code_action_resolve_data_to_json(
+    x: lean_types::lean::server::code_actions::basic::CodeActionResolveData,
+) -> lean_types::lean::data::json::basic::Json {
+    ToJson::to_json::<Rt>(&x)
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Server.instToJsonCodeActionResolveData.toJson`.
+    pap fn lean_server_inst_to_json_code_action_resolve_data_closure() -> lean_obj::closure::Closure = "l_Lean_Server_instToJsonCodeActionResolveData_toJson" / 1;
+}
+/// `Lean.Server.instToJsonCodeActionResolveData`: the closure over its one method.
+pub fn lean_server_inst_to_json_code_action_resolve_data()
+-> lean_types::lean::data::json::from_to_json::basic::ToJson<
+    lean_types::lean::server::code_actions::basic::CodeActionResolveData,
+> {
+    <lean_types::lean::data::json::from_to_json::basic::ToJson<
+        lean_types::lean::server::code_actions::basic::CodeActionResolveData,
+    > as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<
+        lean_types::lean::server::code_actions::basic::CodeActionResolveData,
+    >>::mk(lean_obj::Value::into_obj(
+        lean_server_inst_to_json_code_action_resolve_data_closure(),
+    ))
+}
 /// `Lean.Server.instInhabitedDocumentMeta.default`.
 pub fn lean_server_inst_inhabited_document_meta_default()
 -> lean_types::lean::server::utils::DocumentMeta {
@@ -365,6 +414,465 @@ pub fn lean_server_inst_inhabited_request_error_default()
 pub fn lean_server_inst_inhabited_request_error()
 -> lean_types::init::prelude::Inhabited<lean_types::lean::server::requests::RequestError> {
     <lean_types::init::prelude::Inhabited<lean_types::lean::server::requests::RequestError> as lean_types::init::prelude::InhabitedApi<lean_types::lean::server::requests::RequestError>>::mk(<lean_types::lean::server::requests::RequestError as Inhabited>::default_value())
+}
+/// `Lean.Server.Test.Runner.Client.instFromJsonGetGoToLocationParams.fromJson`.
+pub fn lean_server_test_runner_client_inst_from_json_get_go_to_location_params_from_json(
+    x: lean_types::lean::data::json::basic::Json,
+) -> lean_types::init::prelude::Except<
+    lean_obj::LString,
+    lean_types::lean::server::test::runner::GetGoToLocationParams,
+> {
+    except(
+        <lean_types::lean::server::test::runner::GetGoToLocationParams as FromJson>::from_json::<Rt>(
+            &x,
+        ),
+    )
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Server.Test.Runner.Client.instFromJsonGetGoToLocationParams.fromJson`.
+    pap fn lean_server_test_runner_client_inst_from_json_get_go_to_location_params_closure() -> lean_obj::closure::Closure = "l_Lean_Server_Test_Runner_Client_instFromJsonGetGoToLocationParams_fromJson" / 1;
+}
+/// `Lean.Server.Test.Runner.Client.instFromJsonGetGoToLocationParams`: the closure over its one method.
+pub fn lean_server_test_runner_client_inst_from_json_get_go_to_location_params()
+-> lean_types::lean::data::json::from_to_json::basic::FromJson<
+    lean_types::lean::server::test::runner::GetGoToLocationParams,
+> {
+    <lean_types::lean::data::json::from_to_json::basic::FromJson<
+        lean_types::lean::server::test::runner::GetGoToLocationParams,
+    > as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<
+        lean_types::lean::server::test::runner::GetGoToLocationParams,
+    >>::mk(lean_obj::Value::into_obj(
+        lean_server_test_runner_client_inst_from_json_get_go_to_location_params_closure(),
+    ))
+}
+/// `Lean.Server.Test.Runner.Client.instToJsonGetGoToLocationParams.toJson`.
+pub fn lean_server_test_runner_client_inst_to_json_get_go_to_location_params_to_json(
+    x: &lean_types::lean::server::test::runner::GetGoToLocationParams,
+) -> lean_types::lean::data::json::basic::Json {
+    ToJson::to_json::<Rt>(x)
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Server.Test.Runner.Client.instToJsonGetGoToLocationParams.toJson`.
+    pap fn lean_server_test_runner_client_inst_to_json_get_go_to_location_params_closure() -> lean_obj::closure::Closure = "l_Lean_Server_Test_Runner_Client_instToJsonGetGoToLocationParams_toJson___boxed" / 1;
+}
+/// `Lean.Server.Test.Runner.Client.instToJsonGetGoToLocationParams`: the closure over its one method.
+pub fn lean_server_test_runner_client_inst_to_json_get_go_to_location_params()
+-> lean_types::lean::data::json::from_to_json::basic::ToJson<
+    lean_types::lean::server::test::runner::GetGoToLocationParams,
+> {
+    <lean_types::lean::data::json::from_to_json::basic::ToJson<
+        lean_types::lean::server::test::runner::GetGoToLocationParams,
+    > as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<
+        lean_types::lean::server::test::runner::GetGoToLocationParams,
+    >>::mk(lean_obj::Value::into_obj(
+        lean_server_test_runner_client_inst_to_json_get_go_to_location_params_closure(),
+    ))
+}
+/// `Lean.Server.Test.Runner.Client.instFromJsonHighlightedSubexprInfo.fromJson`.
+pub fn lean_server_test_runner_client_inst_from_json_highlighted_subexpr_info_from_json(
+    x: lean_types::lean::data::json::basic::Json,
+) -> lean_types::init::prelude::Except<
+    lean_obj::LString,
+    lean_types::lean::server::test::runner::HighlightedSubexprInfo,
+> {
+    except(
+        <lean_types::lean::server::test::runner::HighlightedSubexprInfo as FromJson>::from_json::<Rt>(
+            &x,
+        ),
+    )
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Server.Test.Runner.Client.instFromJsonHighlightedSubexprInfo.fromJson`.
+    pap fn lean_server_test_runner_client_inst_from_json_highlighted_subexpr_info_closure() -> lean_obj::closure::Closure = "l_Lean_Server_Test_Runner_Client_instFromJsonHighlightedSubexprInfo_fromJson" / 1;
+}
+/// `Lean.Server.Test.Runner.Client.instFromJsonHighlightedSubexprInfo`: the closure over its one method.
+pub fn lean_server_test_runner_client_inst_from_json_highlighted_subexpr_info()
+-> lean_types::lean::data::json::from_to_json::basic::FromJson<
+    lean_types::lean::server::test::runner::HighlightedSubexprInfo,
+> {
+    <lean_types::lean::data::json::from_to_json::basic::FromJson<
+        lean_types::lean::server::test::runner::HighlightedSubexprInfo,
+    > as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<
+        lean_types::lean::server::test::runner::HighlightedSubexprInfo,
+    >>::mk(lean_obj::Value::into_obj(
+        lean_server_test_runner_client_inst_from_json_highlighted_subexpr_info_closure(),
+    ))
+}
+/// `Lean.Server.Test.Runner.Client.instToJsonHighlightedSubexprInfo.toJson`.
+pub fn lean_server_test_runner_client_inst_to_json_highlighted_subexpr_info_to_json(
+    x: lean_types::lean::server::test::runner::HighlightedSubexprInfo,
+) -> lean_types::lean::data::json::basic::Json {
+    ToJson::to_json::<Rt>(&x)
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Server.Test.Runner.Client.instToJsonHighlightedSubexprInfo.toJson`.
+    pap fn lean_server_test_runner_client_inst_to_json_highlighted_subexpr_info_closure() -> lean_obj::closure::Closure = "l_Lean_Server_Test_Runner_Client_instToJsonHighlightedSubexprInfo_toJson" / 1;
+}
+/// `Lean.Server.Test.Runner.Client.instToJsonHighlightedSubexprInfo`: the closure over its one method.
+pub fn lean_server_test_runner_client_inst_to_json_highlighted_subexpr_info()
+-> lean_types::lean::data::json::from_to_json::basic::ToJson<
+    lean_types::lean::server::test::runner::HighlightedSubexprInfo,
+> {
+    <lean_types::lean::data::json::from_to_json::basic::ToJson<
+        lean_types::lean::server::test::runner::HighlightedSubexprInfo,
+    > as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<
+        lean_types::lean::server::test::runner::HighlightedSubexprInfo,
+    >>::mk(lean_obj::Value::into_obj(
+        lean_server_test_runner_client_inst_to_json_highlighted_subexpr_info_closure(),
+    ))
+}
+/// `Lean.Server.Test.Runner.Client.instFromJsonHyp.fromJson`.
+pub fn lean_server_test_runner_client_inst_from_json_hyp_from_json(
+    x: lean_types::lean::data::json::basic::Json,
+) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::server::test::runner::Hyp>
+{
+    except(<lean_types::lean::server::test::runner::Hyp as FromJson>::from_json::<Rt>(&x))
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Server.Test.Runner.Client.instFromJsonHyp.fromJson`.
+    pap fn lean_server_test_runner_client_inst_from_json_hyp_closure() -> lean_obj::closure::Closure = "l_Lean_Server_Test_Runner_Client_instFromJsonHyp_fromJson" / 1;
+}
+/// `Lean.Server.Test.Runner.Client.instFromJsonHyp`: the closure over its one method.
+pub fn lean_server_test_runner_client_inst_from_json_hyp()
+-> lean_types::lean::data::json::from_to_json::basic::FromJson<
+    lean_types::lean::server::test::runner::Hyp,
+> {
+    <lean_types::lean::data::json::from_to_json::basic::FromJson<
+        lean_types::lean::server::test::runner::Hyp,
+    > as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<
+        lean_types::lean::server::test::runner::Hyp,
+    >>::mk(lean_obj::Value::into_obj(
+        lean_server_test_runner_client_inst_from_json_hyp_closure(),
+    ))
+}
+/// `Lean.Server.Test.Runner.Client.instToJsonHyp.toJson`.
+pub fn lean_server_test_runner_client_inst_to_json_hyp_to_json(
+    x: lean_types::lean::server::test::runner::Hyp,
+) -> lean_types::lean::data::json::basic::Json {
+    ToJson::to_json::<Rt>(&x)
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Server.Test.Runner.Client.instToJsonHyp.toJson`.
+    pap fn lean_server_test_runner_client_inst_to_json_hyp_closure() -> lean_obj::closure::Closure = "l_Lean_Server_Test_Runner_Client_instToJsonHyp_toJson" / 1;
+}
+/// `Lean.Server.Test.Runner.Client.instToJsonHyp`: the closure over its one method.
+pub fn lean_server_test_runner_client_inst_to_json_hyp()
+-> lean_types::lean::data::json::from_to_json::basic::ToJson<
+    lean_types::lean::server::test::runner::Hyp,
+> {
+    <lean_types::lean::data::json::from_to_json::basic::ToJson<
+        lean_types::lean::server::test::runner::Hyp,
+    > as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<
+        lean_types::lean::server::test::runner::Hyp,
+    >>::mk(lean_obj::Value::into_obj(
+        lean_server_test_runner_client_inst_to_json_hyp_closure(),
+    ))
+}
+/// `Lean.Server.Test.Runner.Client.instFromJsonInfoPopup.fromJson`.
+pub fn lean_server_test_runner_client_inst_from_json_info_popup_from_json(
+    x: lean_types::lean::data::json::basic::Json,
+) -> lean_types::init::prelude::Except<
+    lean_obj::LString,
+    lean_types::lean::server::test::runner::InfoPopup,
+> {
+    except(<lean_types::lean::server::test::runner::InfoPopup as FromJson>::from_json::<Rt>(&x))
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Server.Test.Runner.Client.instFromJsonInfoPopup.fromJson`.
+    pap fn lean_server_test_runner_client_inst_from_json_info_popup_closure() -> lean_obj::closure::Closure = "l_Lean_Server_Test_Runner_Client_instFromJsonInfoPopup_fromJson" / 1;
+}
+/// `Lean.Server.Test.Runner.Client.instFromJsonInfoPopup`: the closure over its one method.
+pub fn lean_server_test_runner_client_inst_from_json_info_popup()
+-> lean_types::lean::data::json::from_to_json::basic::FromJson<
+    lean_types::lean::server::test::runner::InfoPopup,
+> {
+    <lean_types::lean::data::json::from_to_json::basic::FromJson<
+        lean_types::lean::server::test::runner::InfoPopup,
+    > as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<
+        lean_types::lean::server::test::runner::InfoPopup,
+    >>::mk(lean_obj::Value::into_obj(
+        lean_server_test_runner_client_inst_from_json_info_popup_closure(),
+    ))
+}
+/// `Lean.Server.Test.Runner.Client.instToJsonInfoPopup.toJson`.
+pub fn lean_server_test_runner_client_inst_to_json_info_popup_to_json(
+    x: lean_types::lean::server::test::runner::InfoPopup,
+) -> lean_types::lean::data::json::basic::Json {
+    ToJson::to_json::<Rt>(&x)
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Server.Test.Runner.Client.instToJsonInfoPopup.toJson`.
+    pap fn lean_server_test_runner_client_inst_to_json_info_popup_closure() -> lean_obj::closure::Closure = "l_Lean_Server_Test_Runner_Client_instToJsonInfoPopup_toJson" / 1;
+}
+/// `Lean.Server.Test.Runner.Client.instToJsonInfoPopup`: the closure over its one method.
+pub fn lean_server_test_runner_client_inst_to_json_info_popup()
+-> lean_types::lean::data::json::from_to_json::basic::ToJson<
+    lean_types::lean::server::test::runner::InfoPopup,
+> {
+    <lean_types::lean::data::json::from_to_json::basic::ToJson<
+        lean_types::lean::server::test::runner::InfoPopup,
+    > as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<
+        lean_types::lean::server::test::runner::InfoPopup,
+    >>::mk(lean_obj::Value::into_obj(
+        lean_server_test_runner_client_inst_to_json_info_popup_closure(),
+    ))
+}
+/// `Lean.Server.Test.Runner.Client.instFromJsonInteractiveGoal.fromJson`.
+pub fn lean_server_test_runner_client_inst_from_json_interactive_goal_from_json(
+    x: lean_types::lean::data::json::basic::Json,
+) -> lean_types::init::prelude::Except<
+    lean_obj::LString,
+    lean_types::lean::server::test::runner::InteractiveGoal,
+> {
+    except(
+        <lean_types::lean::server::test::runner::InteractiveGoal as FromJson>::from_json::<Rt>(&x),
+    )
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Server.Test.Runner.Client.instFromJsonInteractiveGoal.fromJson`.
+    pap fn lean_server_test_runner_client_inst_from_json_interactive_goal_closure() -> lean_obj::closure::Closure = "l_Lean_Server_Test_Runner_Client_instFromJsonInteractiveGoal_fromJson" / 1;
+}
+/// `Lean.Server.Test.Runner.Client.instFromJsonInteractiveGoal`: the closure over its one method.
+pub fn lean_server_test_runner_client_inst_from_json_interactive_goal()
+-> lean_types::lean::data::json::from_to_json::basic::FromJson<
+    lean_types::lean::server::test::runner::InteractiveGoal,
+> {
+    <lean_types::lean::data::json::from_to_json::basic::FromJson<
+        lean_types::lean::server::test::runner::InteractiveGoal,
+    > as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<
+        lean_types::lean::server::test::runner::InteractiveGoal,
+    >>::mk(lean_obj::Value::into_obj(
+        lean_server_test_runner_client_inst_from_json_interactive_goal_closure(),
+    ))
+}
+/// `Lean.Server.Test.Runner.Client.instToJsonInteractiveGoal.toJson`.
+pub fn lean_server_test_runner_client_inst_to_json_interactive_goal_to_json(
+    x: lean_types::lean::server::test::runner::InteractiveGoal,
+) -> lean_types::lean::data::json::basic::Json {
+    ToJson::to_json::<Rt>(&x)
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Server.Test.Runner.Client.instToJsonInteractiveGoal.toJson`.
+    pap fn lean_server_test_runner_client_inst_to_json_interactive_goal_closure() -> lean_obj::closure::Closure = "l_Lean_Server_Test_Runner_Client_instToJsonInteractiveGoal_toJson" / 1;
+}
+/// `Lean.Server.Test.Runner.Client.instToJsonInteractiveGoal`: the closure over its one method.
+pub fn lean_server_test_runner_client_inst_to_json_interactive_goal()
+-> lean_types::lean::data::json::from_to_json::basic::ToJson<
+    lean_types::lean::server::test::runner::InteractiveGoal,
+> {
+    <lean_types::lean::data::json::from_to_json::basic::ToJson<
+        lean_types::lean::server::test::runner::InteractiveGoal,
+    > as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<
+        lean_types::lean::server::test::runner::InteractiveGoal,
+    >>::mk(lean_obj::Value::into_obj(
+        lean_server_test_runner_client_inst_to_json_interactive_goal_closure(),
+    ))
+}
+/// `Lean.Server.Test.Runner.Client.instFromJsonInteractiveGoalCore.fromJson`.
+pub fn lean_server_test_runner_client_inst_from_json_interactive_goal_core_from_json(
+    x: lean_types::lean::data::json::basic::Json,
+) -> lean_types::init::prelude::Except<
+    lean_obj::LString,
+    lean_types::lean::server::test::runner::InteractiveGoalCore,
+> {
+    except(
+        <lean_types::lean::server::test::runner::InteractiveGoalCore as FromJson>::from_json::<Rt>(
+            &x,
+        ),
+    )
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Server.Test.Runner.Client.instFromJsonInteractiveGoalCore.fromJson`.
+    pap fn lean_server_test_runner_client_inst_from_json_interactive_goal_core_closure() -> lean_obj::closure::Closure = "l_Lean_Server_Test_Runner_Client_instFromJsonInteractiveGoalCore_fromJson" / 1;
+}
+/// `Lean.Server.Test.Runner.Client.instFromJsonInteractiveGoalCore`: the closure over its one method.
+pub fn lean_server_test_runner_client_inst_from_json_interactive_goal_core()
+-> lean_types::lean::data::json::from_to_json::basic::FromJson<
+    lean_types::lean::server::test::runner::InteractiveGoalCore,
+> {
+    <lean_types::lean::data::json::from_to_json::basic::FromJson<
+        lean_types::lean::server::test::runner::InteractiveGoalCore,
+    > as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<
+        lean_types::lean::server::test::runner::InteractiveGoalCore,
+    >>::mk(lean_obj::Value::into_obj(
+        lean_server_test_runner_client_inst_from_json_interactive_goal_core_closure(),
+    ))
+}
+/// `Lean.Server.Test.Runner.Client.instToJsonInteractiveGoalCore.toJson`.
+pub fn lean_server_test_runner_client_inst_to_json_interactive_goal_core_to_json(
+    x: lean_types::lean::server::test::runner::InteractiveGoalCore,
+) -> lean_types::lean::data::json::basic::Json {
+    ToJson::to_json::<Rt>(&x)
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Server.Test.Runner.Client.instToJsonInteractiveGoalCore.toJson`.
+    pap fn lean_server_test_runner_client_inst_to_json_interactive_goal_core_closure() -> lean_obj::closure::Closure = "l_Lean_Server_Test_Runner_Client_instToJsonInteractiveGoalCore_toJson" / 1;
+}
+/// `Lean.Server.Test.Runner.Client.instToJsonInteractiveGoalCore`: the closure over its one method.
+pub fn lean_server_test_runner_client_inst_to_json_interactive_goal_core()
+-> lean_types::lean::data::json::from_to_json::basic::ToJson<
+    lean_types::lean::server::test::runner::InteractiveGoalCore,
+> {
+    <lean_types::lean::data::json::from_to_json::basic::ToJson<
+        lean_types::lean::server::test::runner::InteractiveGoalCore,
+    > as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<
+        lean_types::lean::server::test::runner::InteractiveGoalCore,
+    >>::mk(lean_obj::Value::into_obj(
+        lean_server_test_runner_client_inst_to_json_interactive_goal_core_closure(),
+    ))
+}
+/// `Lean.Server.Test.Runner.Client.instFromJsonInteractiveGoals.fromJson`.
+pub fn lean_server_test_runner_client_inst_from_json_interactive_goals_from_json(
+    x: lean_types::lean::data::json::basic::Json,
+) -> lean_types::init::prelude::Except<
+    lean_obj::LString,
+    lean_types::lean::server::test::runner::InteractiveGoals,
+> {
+    except(
+        <lean_types::lean::server::test::runner::InteractiveGoals as FromJson>::from_json::<Rt>(&x),
+    )
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Server.Test.Runner.Client.instFromJsonInteractiveGoals.fromJson`.
+    pap fn lean_server_test_runner_client_inst_from_json_interactive_goals_closure() -> lean_obj::closure::Closure = "l_Lean_Server_Test_Runner_Client_instFromJsonInteractiveGoals_fromJson" / 1;
+}
+/// `Lean.Server.Test.Runner.Client.instFromJsonInteractiveGoals`: the closure over its one method.
+pub fn lean_server_test_runner_client_inst_from_json_interactive_goals()
+-> lean_types::lean::data::json::from_to_json::basic::FromJson<
+    lean_types::lean::server::test::runner::InteractiveGoals,
+> {
+    <lean_types::lean::data::json::from_to_json::basic::FromJson<
+        lean_types::lean::server::test::runner::InteractiveGoals,
+    > as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<
+        lean_types::lean::server::test::runner::InteractiveGoals,
+    >>::mk(lean_obj::Value::into_obj(
+        lean_server_test_runner_client_inst_from_json_interactive_goals_closure(),
+    ))
+}
+/// `Lean.Server.Test.Runner.Client.instToJsonInteractiveGoals.toJson`.
+pub fn lean_server_test_runner_client_inst_to_json_interactive_goals_to_json(
+    x: lean_types::lean::server::test::runner::InteractiveGoals,
+) -> lean_types::lean::data::json::basic::Json {
+    ToJson::to_json::<Rt>(&x)
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Server.Test.Runner.Client.instToJsonInteractiveGoals.toJson`.
+    pap fn lean_server_test_runner_client_inst_to_json_interactive_goals_closure() -> lean_obj::closure::Closure = "l_Lean_Server_Test_Runner_Client_instToJsonInteractiveGoals_toJson" / 1;
+}
+/// `Lean.Server.Test.Runner.Client.instToJsonInteractiveGoals`: the closure over its one method.
+pub fn lean_server_test_runner_client_inst_to_json_interactive_goals()
+-> lean_types::lean::data::json::from_to_json::basic::ToJson<
+    lean_types::lean::server::test::runner::InteractiveGoals,
+> {
+    <lean_types::lean::data::json::from_to_json::basic::ToJson<
+        lean_types::lean::server::test::runner::InteractiveGoals,
+    > as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<
+        lean_types::lean::server::test::runner::InteractiveGoals,
+    >>::mk(lean_obj::Value::into_obj(
+        lean_server_test_runner_client_inst_to_json_interactive_goals_closure(),
+    ))
+}
+/// `Lean.Server.Test.Runner.Client.instFromJsonInteractiveTermGoal.fromJson`.
+pub fn lean_server_test_runner_client_inst_from_json_interactive_term_goal_from_json(
+    x: lean_types::lean::data::json::basic::Json,
+) -> lean_types::init::prelude::Except<
+    lean_obj::LString,
+    lean_types::lean::server::test::runner::InteractiveTermGoal,
+> {
+    except(
+        <lean_types::lean::server::test::runner::InteractiveTermGoal as FromJson>::from_json::<Rt>(
+            &x,
+        ),
+    )
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Server.Test.Runner.Client.instFromJsonInteractiveTermGoal.fromJson`.
+    pap fn lean_server_test_runner_client_inst_from_json_interactive_term_goal_closure() -> lean_obj::closure::Closure = "l_Lean_Server_Test_Runner_Client_instFromJsonInteractiveTermGoal_fromJson" / 1;
+}
+/// `Lean.Server.Test.Runner.Client.instFromJsonInteractiveTermGoal`: the closure over its one method.
+pub fn lean_server_test_runner_client_inst_from_json_interactive_term_goal()
+-> lean_types::lean::data::json::from_to_json::basic::FromJson<
+    lean_types::lean::server::test::runner::InteractiveTermGoal,
+> {
+    <lean_types::lean::data::json::from_to_json::basic::FromJson<
+        lean_types::lean::server::test::runner::InteractiveTermGoal,
+    > as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<
+        lean_types::lean::server::test::runner::InteractiveTermGoal,
+    >>::mk(lean_obj::Value::into_obj(
+        lean_server_test_runner_client_inst_from_json_interactive_term_goal_closure(),
+    ))
+}
+/// `Lean.Server.Test.Runner.Client.instToJsonInteractiveTermGoal.toJson`.
+pub fn lean_server_test_runner_client_inst_to_json_interactive_term_goal_to_json(
+    x: lean_types::lean::server::test::runner::InteractiveTermGoal,
+) -> lean_types::lean::data::json::basic::Json {
+    ToJson::to_json::<Rt>(&x)
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Server.Test.Runner.Client.instToJsonInteractiveTermGoal.toJson`.
+    pap fn lean_server_test_runner_client_inst_to_json_interactive_term_goal_closure() -> lean_obj::closure::Closure = "l_Lean_Server_Test_Runner_Client_instToJsonInteractiveTermGoal_toJson" / 1;
+}
+/// `Lean.Server.Test.Runner.Client.instToJsonInteractiveTermGoal`: the closure over its one method.
+pub fn lean_server_test_runner_client_inst_to_json_interactive_term_goal()
+-> lean_types::lean::data::json::from_to_json::basic::ToJson<
+    lean_types::lean::server::test::runner::InteractiveTermGoal,
+> {
+    <lean_types::lean::data::json::from_to_json::basic::ToJson<
+        lean_types::lean::server::test::runner::InteractiveTermGoal,
+    > as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<
+        lean_types::lean::server::test::runner::InteractiveTermGoal,
+    >>::mk(lean_obj::Value::into_obj(
+        lean_server_test_runner_client_inst_to_json_interactive_term_goal_closure(),
+    ))
+}
+/// `Lean.Server.Test.Runner.Client.instFromJsonSubexprInfo.fromJson`.
+pub fn lean_server_test_runner_client_inst_from_json_subexpr_info_from_json(
+    x: lean_types::lean::data::json::basic::Json,
+) -> lean_types::init::prelude::Except<
+    lean_obj::LString,
+    lean_types::lean::server::test::runner::SubexprInfo,
+> {
+    except(<lean_types::lean::server::test::runner::SubexprInfo as FromJson>::from_json::<Rt>(&x))
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Server.Test.Runner.Client.instFromJsonSubexprInfo.fromJson`.
+    pap fn lean_server_test_runner_client_inst_from_json_subexpr_info_closure() -> lean_obj::closure::Closure = "l_Lean_Server_Test_Runner_Client_instFromJsonSubexprInfo_fromJson" / 1;
+}
+/// `Lean.Server.Test.Runner.Client.instFromJsonSubexprInfo`: the closure over its one method.
+pub fn lean_server_test_runner_client_inst_from_json_subexpr_info()
+-> lean_types::lean::data::json::from_to_json::basic::FromJson<
+    lean_types::lean::server::test::runner::SubexprInfo,
+> {
+    <lean_types::lean::data::json::from_to_json::basic::FromJson<
+        lean_types::lean::server::test::runner::SubexprInfo,
+    > as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<
+        lean_types::lean::server::test::runner::SubexprInfo,
+    >>::mk(lean_obj::Value::into_obj(
+        lean_server_test_runner_client_inst_from_json_subexpr_info_closure(),
+    ))
+}
+/// `Lean.Server.Test.Runner.Client.instToJsonSubexprInfo.toJson`.
+pub fn lean_server_test_runner_client_inst_to_json_subexpr_info_to_json(
+    x: lean_types::lean::server::test::runner::SubexprInfo,
+) -> lean_types::lean::data::json::basic::Json {
+    ToJson::to_json::<Rt>(&x)
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Server.Test.Runner.Client.instToJsonSubexprInfo.toJson`.
+    pap fn lean_server_test_runner_client_inst_to_json_subexpr_info_closure() -> lean_obj::closure::Closure = "l_Lean_Server_Test_Runner_Client_instToJsonSubexprInfo_toJson" / 1;
+}
+/// `Lean.Server.Test.Runner.Client.instToJsonSubexprInfo`: the closure over its one method.
+pub fn lean_server_test_runner_client_inst_to_json_subexpr_info()
+-> lean_types::lean::data::json::from_to_json::basic::ToJson<
+    lean_types::lean::server::test::runner::SubexprInfo,
+> {
+    <lean_types::lean::data::json::from_to_json::basic::ToJson<
+        lean_types::lean::server::test::runner::SubexprInfo,
+    > as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<
+        lean_types::lean::server::test::runner::SubexprInfo,
+    >>::mk(lean_obj::Value::into_obj(
+        lean_server_test_runner_client_inst_to_json_subexpr_info_closure(),
+    ))
 }
 /// `Lean.Server.Test.Runner.Client.instFromJsonWidgetInstance.fromJson`.
 pub fn lean_server_test_runner_client_inst_from_json_widget_instance_from_json(

@@ -1047,6 +1047,10 @@ pub mod kinds {
     #[lean(ctor = "response", variant = Response, mk = <crate::lean::data::json_rpc::MessageMetaData as crate::lean::data::json_rpc::MessageMetaDataApi>::response(id), fields(id: crate::lean::data::json_rpc::RequestID = "id"))]
     #[lean(ctor = "responseError", variant = ResponseError, mk = <crate::lean::data::json_rpc::MessageMetaData as crate::lean::data::json_rpc::MessageMetaDataApi>::response_error(id, code, message, data_q), fields(id: crate::lean::data::json_rpc::RequestID = "id", code: crate::lean::data::json_rpc::ErrorCode = "code", message: lean_obj::LString = "message", data_q: crate::Option<crate::lean::data::json::basic::Json> = "data?"))]
     pub struct MessageMetaData;
+    #[derive(lean_derive::BEq)]
+    #[lean(name = "Lean.JsonRpc.Notification", rust = crate::lean::data::json_rpc::Notification<T0>, structure)]
+    #[lean(raw = method)]
+    #[lean(raw = param)]
     pub struct Notification<T0>(core::marker::PhantomData<fn() -> (T0,)>);
     pub struct Request<T0>(core::marker::PhantomData<fn() -> (T0,)>);
     #[derive(lean_derive::Hashable, lean_derive::Inhabited)]

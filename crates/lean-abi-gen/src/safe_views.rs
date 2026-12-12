@@ -293,12 +293,27 @@ impl TypeDb {
                 }
             }
             if !classes.is_empty() && self.derive_attrs(ind, &classes).is_some() {
-                for c in classes.iter().filter(|c| **c != "LeanConfig") {
+                // A generic type's instances take their parameters' instances at runtime: their
+                // exports wait for those dictionaries (the impls serve its applications).
+                let generic = !self.type_params(ind).is_empty();
+                for c in classes.iter().filter(|c| **c != "LeanConfig" && !generic) {
                     let borrow = self.derived[&ind.name]
                         .iter()
                         .find(|(k, _)| k == c)
                         .map_or(Vec::new(), |(_, b)| b.clone());
                     derive_emitted.push((ind.name.clone(), path.clone(), *c, borrow));
+                }
+            }
+            // A derived instance whose type's lean-types impl is the hand-written one its fields get
+            // (LevelMVarId's `Repr`): exported through its derive_hand.rs function.
+            for (c, b) in self.derived.get(&ind.name).into_iter().flatten() {
+                if crate::derive_attrs::hand_derived_fn(c, &path).is_some() {
+                    derive_emitted.push((
+                        ind.name.clone(),
+                        format!("{}{path}", crate::derive_attrs::HAND_DERIVED_PATH),
+                        *c,
+                        b.clone(),
+                    ));
                 }
             }
             let (c, m) = self.emit_safe_type(ind, &rust_name, &classes);

@@ -809,7 +809,37 @@ impl<T0: lean_obj::Value, T1: lean_obj::Value, T2: lean_obj::Value> PartApi<T0, 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
     pub struct Block<T0, T1>(core::marker::PhantomData<fn() -> (T0, T1)>);
+    #[derive(lean_derive::BEq, lean_derive::Repr, lean_derive::Ord)]
+    #[lean(name = "Lean.Doc.DescItem", rust = crate::lean::doc_string::types::DescItem<T0, T1>, structure)]
+    #[lean(raw = term)]
+    #[lean(raw = desc)]
+    #[lean(reprfield = "term", get = term)]
+    #[lean(reprfield = "desc", get = desc)]
     pub struct DescItem<T0, T1>(core::marker::PhantomData<fn() -> (T0, T1)>);
+    #[derive(lean_derive::BEq, lean_derive::Repr, lean_derive::Ord)]
+    #[lean(name = "Lean.Doc.Inline", rust = crate::lean::doc_string::types::Inline<T0>, inductive)]
+    #[lean(ctor = "text", variant = Text, mk = <crate::lean::doc_string::types::Inline<T0> as crate::lean::doc_string::types::InlineApi<T0>>::text(string), fields(string: lean_obj::LString = "string"))]
+    #[lean(reprctor = "Lean.Doc.Inline.text", variant = Text, args(string))]
+    #[lean(ctor = "emph", variant = Emph, mk = <crate::lean::doc_string::types::Inline<T0> as crate::lean::doc_string::types::InlineApi<T0>>::emph(content), fields(content: lean_obj::LArray<crate::lean::doc_string::types::Inline<T0>> = "content"))]
+    #[lean(reprctor = "Lean.Doc.Inline.emph", variant = Emph, args(content))]
+    #[lean(ctor = "bold", variant = Bold, mk = <crate::lean::doc_string::types::Inline<T0> as crate::lean::doc_string::types::InlineApi<T0>>::bold(content), fields(content: lean_obj::LArray<crate::lean::doc_string::types::Inline<T0>> = "content"))]
+    #[lean(reprctor = "Lean.Doc.Inline.bold", variant = Bold, args(content))]
+    #[lean(ctor = "code", variant = Code, mk = <crate::lean::doc_string::types::Inline<T0> as crate::lean::doc_string::types::InlineApi<T0>>::code(string), fields(string: lean_obj::LString = "string"))]
+    #[lean(reprctor = "Lean.Doc.Inline.code", variant = Code, args(string))]
+    #[lean(ctor = "math", variant = Math, mk = <crate::lean::doc_string::types::Inline<T0> as crate::lean::doc_string::types::InlineApi<T0>>::math(mode, string), fields(mode: crate::lean::doc_string::types::MathMode = "mode", string: lean_obj::LString = "string"))]
+    #[lean(reprctor = "Lean.Doc.Inline.math", variant = Math, args(mode, string))]
+    #[lean(ctor = "linebreak", variant = Linebreak, mk = <crate::lean::doc_string::types::Inline<T0> as crate::lean::doc_string::types::InlineApi<T0>>::linebreak(string), fields(string: lean_obj::LString = "string"))]
+    #[lean(reprctor = "Lean.Doc.Inline.linebreak", variant = Linebreak, args(string))]
+    #[lean(ctor = "link", variant = Link, mk = <crate::lean::doc_string::types::Inline<T0> as crate::lean::doc_string::types::InlineApi<T0>>::link(content, url), fields(content: lean_obj::LArray<crate::lean::doc_string::types::Inline<T0>> = "content", url: lean_obj::LString = "url"))]
+    #[lean(reprctor = "Lean.Doc.Inline.link", variant = Link, args(content, url))]
+    #[lean(ctor = "footnote", variant = Footnote, mk = <crate::lean::doc_string::types::Inline<T0> as crate::lean::doc_string::types::InlineApi<T0>>::footnote(name, content), fields(name: lean_obj::LString = "name", content: lean_obj::LArray<crate::lean::doc_string::types::Inline<T0>> = "content"))]
+    #[lean(reprctor = "Lean.Doc.Inline.footnote", variant = Footnote, args(name, content))]
+    #[lean(ctor = "image", variant = Image, mk = <crate::lean::doc_string::types::Inline<T0> as crate::lean::doc_string::types::InlineApi<T0>>::image(alt, url), fields(alt: lean_obj::LString = "alt", url: lean_obj::LString = "url"))]
+    #[lean(reprctor = "Lean.Doc.Inline.image", variant = Image, args(alt, url))]
+    #[lean(ctor = "concat", variant = Concat, mk = <crate::lean::doc_string::types::Inline<T0> as crate::lean::doc_string::types::InlineApi<T0>>::concat(content), fields(content: lean_obj::LArray<crate::lean::doc_string::types::Inline<T0>> = "content"))]
+    #[lean(reprctor = "Lean.Doc.Inline.concat", variant = Concat, args(content))]
+    #[lean(ctor = "other", variant = Other, mk = <crate::lean::doc_string::types::Inline<T0> as crate::lean::doc_string::types::InlineApi<T0>>::other(container, content), fields(container: T0 = "container", content: lean_obj::LArray<crate::lean::doc_string::types::Inline<T0>> = "content"))]
+    #[lean(reprctor = "Lean.Doc.Inline.other", variant = Other, args(container, content))]
     pub struct Inline<T0>(core::marker::PhantomData<fn() -> (T0,)>);
     pub struct ListItem<T0>(core::marker::PhantomData<fn() -> (T0,)>);
     pub struct Part<T0, T1, T2>(core::marker::PhantomData<fn() -> (T0, T1, T2)>);

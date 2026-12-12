@@ -144,6 +144,29 @@ pub fn lean_elab_structural_inst_inhabited_rec_arg_info() -> lean_types::init::p
 > {
     <lean_types::init::prelude::Inhabited<lean_types::lean::elab::pre_definition::structural::rec_arg_info::RecArgInfo> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::pre_definition::structural::rec_arg_info::RecArgInfo>>::mk(<lean_types::lean::elab::pre_definition::structural::rec_arg_info::RecArgInfo as Inhabited>::default_value())
 }
+/// `Lean.Elab.Structural.instReprRecArgInfo.repr`.
+pub fn lean_elab_structural_inst_repr_rec_arg_info_repr(
+    x: lean_types::lean::elab::pre_definition::structural::rec_arg_info::RecArgInfo,
+    prec: &lean_obj::Nat,
+) -> lean_types::init::data::format::basic::Format {
+    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Elab.Structural.instReprRecArgInfo.repr`.
+    pap fn lean_elab_structural_inst_repr_rec_arg_info_closure() -> lean_obj::closure::Closure = "l_Lean_Elab_Structural_instReprRecArgInfo_repr___boxed" / 2;
+}
+/// `Lean.Elab.Structural.instReprRecArgInfo`: the closure over its one method.
+pub fn lean_elab_structural_inst_repr_rec_arg_info() -> lean_types::init::data::repr::Repr<
+    lean_types::lean::elab::pre_definition::structural::rec_arg_info::RecArgInfo,
+> {
+    <lean_types::init::data::repr::Repr<
+        lean_types::lean::elab::pre_definition::structural::rec_arg_info::RecArgInfo,
+    > as lean_types::init::data::repr::ReprApi<
+        lean_types::lean::elab::pre_definition::structural::rec_arg_info::RecArgInfo,
+    >>::mk(lean_obj::Value::into_obj(
+        lean_elab_structural_inst_repr_rec_arg_info_closure(),
+    ))
+}
 /// `Lean.Elab.instInhabitedTerminationMeasure.default`.
 pub fn lean_elab_inst_inhabited_termination_measure_default()
 -> lean_types::lean::elab::pre_definition::termination_measure::TerminationMeasure {
@@ -569,6 +592,23 @@ lean_obj::import! {
 pub fn lean_meta_tactic_bvdecide_normalize_inst_beq_op()
 -> lean_types::init::prelude::BEq<lean_types::lean::meta::tactic::bv_decide::normalize::ac::Op> {
     <lean_types::init::prelude::BEq<lean_types::lean::meta::tactic::bv_decide::normalize::ac::Op> as lean_types::init::prelude::BEqApi<lean_types::lean::meta::tactic::bv_decide::normalize::ac::Op>>::mk(lean_obj::Value::into_obj(lean_meta_tactic_bvdecide_normalize_inst_beq_op_closure()))
+}
+/// `Lean.Meta.Tactic.BVDecide.Normalize.instReprOp.repr`.
+pub fn lean_meta_tactic_bvdecide_normalize_inst_repr_op_repr(
+    x: lean_types::lean::meta::tactic::bv_decide::normalize::ac::Op,
+    prec: &lean_obj::Nat,
+) -> lean_types::init::data::format::basic::Format {
+    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Meta.Tactic.BVDecide.Normalize.instReprOp.repr`.
+    pap fn lean_meta_tactic_bvdecide_normalize_inst_repr_op_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Tactic_BVDecide_Normalize_instReprOp_repr___boxed" / 2;
+}
+/// `Lean.Meta.Tactic.BVDecide.Normalize.instReprOp`: the closure over its one method.
+pub fn lean_meta_tactic_bvdecide_normalize_inst_repr_op()
+-> lean_types::init::data::repr::Repr<lean_types::lean::meta::tactic::bv_decide::normalize::ac::Op>
+{
+    <lean_types::init::data::repr::Repr<lean_types::lean::meta::tactic::bv_decide::normalize::ac::Op> as lean_types::init::data::repr::ReprApi<lean_types::lean::meta::tactic::bv_decide::normalize::ac::Op>>::mk(lean_obj::Value::into_obj(lean_meta_tactic_bvdecide_normalize_inst_repr_op_closure()))
 }
 /// `Lean.Meta.Tactic.BVDecide.Normalize.instInhabitedTarget.default`.
 pub fn lean_meta_tactic_bvdecide_normalize_inst_inhabited_target_default()

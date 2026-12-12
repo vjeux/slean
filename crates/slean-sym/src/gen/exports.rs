@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 3b5e58fd88dac29a
+//! ports.txt fingerprint: 4529c5f9857eee2c
 
 lean_obj::export! {
     module lean_cadical = "Lean.Cadical";
@@ -793,16 +793,19 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Elab_PreDefinition_FixedParams, runtime_initialize_Lean_Elab_PreDefinition_Structural_IndGroupInfo] meta [];
     forward [
-        l_Lean_Elab_Structural_instReprRecArgInfo_repr(O, O) -> O; // Lean.Elab.Structural.instReprRecArgInfo.repr def (Object, @& TObject) : TObject
-        l_Lean_Elab_Structural_instReprRecArgInfo_repr___boxed(O, O) -> O; // Lean.Elab.Structural.instReprRecArgInfo.repr (boxed)
-        l_Lean_Elab_Structural_instReprRecArgInfo_repr___redArg(O) -> O; // Lean.Elab.Structural.instReprRecArgInfo.repr._redArg def (Object) : TObject
     ];
-    aliases [l_Lean_Elab_Structural_instReprRecArgInfo];
+    aliases [];
     globals [];
     scalar_globals [];
     init_steps runtime [constant l_Lean_Elab_Structural_instInhabitedRecArgInfo_default "Lean.Elab.Structural.instInhabitedRecArgInfo.default", constant l_Lean_Elab_Structural_instInhabitedRecArgInfo "Lean.Elab.Structural.instInhabitedRecArgInfo"] meta [];
     global l_Lean_Elab_Structural_instInhabitedRecArgInfo = crate::derived::lean_elab_structural_inst_inhabited_rec_arg_info;
     global l_Lean_Elab_Structural_instInhabitedRecArgInfo_default = crate::derived::lean_elab_structural_inst_inhabited_rec_arg_info_default;
+    port "Lean.Elab.Structural.instReprRecArgInfo.repr" = crate::derived::lean_elab_structural_inst_repr_rec_arg_info_repr {
+        fn l_Lean_Elab_Structural_instReprRecArgInfo_repr(x0: lean_types::lean::elab::pre_definition::structural::rec_arg_info::RecArgInfo, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Lean_Elab_Structural_instReprRecArgInfo_repr___boxed;
+        red_arg l_Lean_Elab_Structural_instReprRecArgInfo_repr___redArg(x0);
+    }
+    global l_Lean_Elab_Structural_instReprRecArgInfo = crate::derived::lean_elab_structural_inst_repr_rec_arg_info;
     port "Lean.Elab.Structural.RecArgInfo.indicesAndRecArgPos" = crate::elab::pre_definition::structural::rec_arg_info::entry_indices_and_rec_arg_pos {
         fn l_Lean_Elab_Structural_RecArgInfo_indicesAndRecArgPos(x0: lean_types::lean::elab::pre_definition::structural::rec_arg_info::RecArgInfo) -> lean_obj::LArray<lean_obj::Nat>;
     }
@@ -6180,10 +6183,8 @@ lean_obj::export! {
         l_Lean_Meta_Tactic_BVDecide_Normalize_VarStateM_run_x27___redArg___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Tactic.BVDecide.Normalize.VarStateM.run'._redArg (boxed)
         l_Lean_Meta_Tactic_BVDecide_Normalize_VarStateM_varToExpr(O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Tactic.BVDecide.Normalize.VarStateM.varToExpr def (TObject, Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Meta_Tactic_BVDecide_Normalize_VarStateM_varToExpr___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Tactic.BVDecide.Normalize.VarStateM.varToExpr (boxed)
-        l_Lean_Meta_Tactic_BVDecide_Normalize_instReprOp_repr(O, O) -> O; // Lean.Meta.Tactic.BVDecide.Normalize.instReprOp.repr def (Object, @& TObject) : TObject
-        l_Lean_Meta_Tactic_BVDecide_Normalize_instReprOp_repr___boxed(O, O) -> O; // Lean.Meta.Tactic.BVDecide.Normalize.instReprOp.repr (boxed)
     ];
-    aliases [l_Lean_Meta_Tactic_BVDecide_Normalize_instReprOp];
+    aliases [];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
@@ -6192,6 +6193,11 @@ lean_obj::export! {
         boxed l_Lean_Meta_Tactic_BVDecide_Normalize_instBEqOp_beq___boxed;
     }
     global l_Lean_Meta_Tactic_BVDecide_Normalize_instBEqOp = crate::derived::lean_meta_tactic_bvdecide_normalize_inst_beq_op;
+    port "Lean.Meta.Tactic.BVDecide.Normalize.instReprOp.repr" = crate::derived::lean_meta_tactic_bvdecide_normalize_inst_repr_op_repr {
+        fn l_Lean_Meta_Tactic_BVDecide_Normalize_instReprOp_repr(x0: lean_types::lean::meta::tactic::bv_decide::normalize::ac::Op, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Lean_Meta_Tactic_BVDecide_Normalize_instReprOp_repr___boxed;
+    }
+    global l_Lean_Meta_Tactic_BVDecide_Normalize_instReprOp = crate::derived::lean_meta_tactic_bvdecide_normalize_inst_repr_op;
     port "Lean.Meta.Tactic.BVDecide.Normalize.BitVec.mkType" = crate::bv_decide::normalize::ac::entry_mk_type {
         fn l_Lean_Meta_Tactic_BVDecide_Normalize_BitVec_mkType(x0: lean_types::lean::expr::Expr) -> lean_types::lean::expr::Expr;
     }

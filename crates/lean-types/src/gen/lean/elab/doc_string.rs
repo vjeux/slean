@@ -1376,6 +1376,18 @@ pub mod kinds {
     pub struct InternalState;
     pub struct State;
     pub struct WithSyntax<T0>(core::marker::PhantomData<fn() -> (T0,)>);
+    #[derive(lean_derive::Repr)]
+    #[lean(name = "_private.Lean.Elab.DocString.0.Lean.Doc.ArgSpec", rust = crate::lean::elab::doc_string::ArgSpec, inductive)]
+    #[lean(ctor = "positional", variant = Positional, mk = <crate::lean::elab::doc_string::ArgSpec as crate::lean::elab::doc_string::ArgSpecApi>::positional(name, r#type), fields(name: crate::init::prelude::Name = "name", r#type: crate::lean::expr::Expr = "type"))]
+    #[lean(reprctor = "_private.Lean.Elab.DocString.0.Lean.Doc.ArgSpec.positional", variant = Positional, args(name, r#type))]
+    #[lean(ctor = "named", variant = Named, mk = <crate::lean::elab::doc_string::ArgSpec as crate::lean::elab::doc_string::ArgSpecApi>::named(name, r#type, default), fields(name: crate::init::prelude::Name = "name", r#type: crate::lean::expr::Expr = "type", default: crate::lean::expr::Expr = "default"))]
+    #[lean(reprctor = "_private.Lean.Elab.DocString.0.Lean.Doc.ArgSpec.named", variant = Named, args(name, r#type, default))]
+    #[lean(ctor = "many", variant = Many, mk = <crate::lean::elab::doc_string::ArgSpec as crate::lean::elab::doc_string::ArgSpecApi>::many(name, r#type), fields(name: crate::init::prelude::Name = "name", r#type: crate::lean::expr::Expr = "type"))]
+    #[lean(reprctor = "_private.Lean.Elab.DocString.0.Lean.Doc.ArgSpec.many", variant = Many, args(name, r#type))]
+    #[lean(ctor = "flag", variant = Flag, mk = <crate::lean::elab::doc_string::ArgSpec as crate::lean::elab::doc_string::ArgSpecApi>::flag(name, default), fields(name: crate::init::prelude::Name = "name", default: bool = "default"))]
+    #[lean(reprctor = "_private.Lean.Elab.DocString.0.Lean.Doc.ArgSpec.flag", variant = Flag, args(name, default))]
+    #[lean(ctor = "view", variant = View, mk = <crate::lean::elab::doc_string::ArgSpec as crate::lean::elab::doc_string::ArgSpecApi>::view_(name, r#type, get), fields(name: crate::init::prelude::Name = "name", r#type: crate::lean::expr::Expr = "type", get: crate::init::prelude::Name = "get"))]
+    #[lean(reprctor = "_private.Lean.Elab.DocString.0.Lean.Doc.ArgSpec.view", variant = View, args(name, r#type, get))]
     pub struct ArgSpec;
     pub struct ElabFootnote;
     pub struct ElabImage;

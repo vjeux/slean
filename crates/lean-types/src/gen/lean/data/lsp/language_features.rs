@@ -7534,6 +7534,15 @@ pub mod kinds {
     #[lean(mk = <crate::lean::data::lsp::language_features::DocumentHighlightParams as crate::lean::data::lsp::language_features::DocumentHighlightParamsApi>::mk(<crate::lean::data::lsp::basic::TextDocumentPositionParams as crate::lean::data::lsp::basic::TextDocumentPositionParamsApi>::mk(text_document, position)))]
     pub struct DocumentHighlightParams;
     pub struct DocumentSymbol;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Lsp.DocumentSymbolAux", rust = crate::lean::data::lsp::language_features::DocumentSymbolAux<T0>, structure)]
+    #[lean(field = "name", get = name, ty = lean_obj::LString)]
+    #[lean(field = "detail?", get = detail_q, ty = crate::Option<lean_obj::LString>)]
+    #[lean(field = "kind", get = kind, ty = crate::lean::data::lsp::language_features::SymbolKind)]
+    #[lean(field = "range", get = range, ty = crate::lean::data::lsp::basic_aux::Range)]
+    #[lean(field = "selectionRange", get = selection_range, ty = crate::lean::data::lsp::basic_aux::Range)]
+    #[lean(field = "children?", get = children_q, ty = crate::Option<lean_obj::LArray<T0>>)]
+    #[lean(mk = <crate::lean::data::lsp::language_features::DocumentSymbolAux<T0> as crate::lean::data::lsp::language_features::DocumentSymbolAuxApi<T0>>::mk(name, detail_q, kind, range, selection_range, children_q))]
     pub struct DocumentSymbolAux<T0>(core::marker::PhantomData<fn() -> (T0,)>);
     #[derive(lean_derive::ToJson, lean_derive::FromJson)]
     #[lean(name = "Lean.Lsp.DocumentSymbolParams", rust = crate::lean::data::lsp::language_features::DocumentSymbolParams, structure)]

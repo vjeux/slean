@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: c2844d61be0f82f1
+//! ports.txt fingerprint: c49ba590f459d65d
 
 lean_obj::export! {
     module lean_compiler = "Lean.Compiler";
@@ -517,10 +517,12 @@ lean_obj::export! {
         l_Lean_IR_modifyJPsM(O, O, O, O) -> O; // Lean.IR.modifyJPsM def (Erased, Object, Object, TObject) : TObject
         l_Lean_IR_modifyJPsM___redArg(O, O, O) -> O; // Lean.IR.modifyJPsM._redArg def (Object, Object, TObject) : TObject
     ];
-    aliases [l_Lean_IR_instInhabitedAlt, l_Lean_IR_instInhabitedAlt_default__1, l_Lean_IR_instInhabitedFnBody, l_Lean_IR_instInhabitedFnBody_default__1];
+    aliases [];
     globals [];
     scalar_globals [];
     init_steps runtime [constant l_Lean_IR_instInhabitedVarId_default "Lean.IR.instInhabitedVarId.default", constant l_Lean_IR_instInhabitedVarId "Lean.IR.instInhabitedVarId", constant l_Lean_IR_instInhabitedJoinPointId_default "Lean.IR.instInhabitedJoinPointId.default", constant l_Lean_IR_instInhabitedJoinPointId "Lean.IR.instInhabitedJoinPointId", constant l_Lean_IR_instInhabitedIRType_default "Lean.IR.instInhabitedIRType.default", constant l_Lean_IR_instInhabitedIRType "Lean.IR.instInhabitedIRType", constant l_Lean_IR_FnBody_nil "Lean.IR.FnBody.nil"] meta [];
+    global l_Lean_IR_instInhabitedAlt = crate::derived::lean_ir_inst_inhabited_alt;
+    global l_Lean_IR_instInhabitedAlt_default__1 = crate::derived::lean_ir_inst_inhabited_alt_default_1;
     port "Lean.IR.instBEqArg.beq" = crate::derived::lean_ir_inst_beq_arg_beq {
         fn l_Lean_IR_instBEqArg_beq(x0: &lean_types::lean::compiler::ir::basic::Arg, x1: &lean_types::lean::compiler::ir::basic::Arg) -> bool;
         boxed l_Lean_IR_instBEqArg_beq___boxed;
@@ -550,6 +552,8 @@ lean_obj::export! {
     global l_Lean_IR_instInhabitedDecl_default = crate::derived::lean_ir_inst_inhabited_decl_default;
     global l_Lean_IR_instInhabitedExpr = crate::derived::lean_ir_inst_inhabited_expr;
     global l_Lean_IR_instInhabitedExpr_default = crate::derived::lean_ir_inst_inhabited_expr_default;
+    global l_Lean_IR_instInhabitedFnBody = crate::derived::lean_ir_inst_inhabited_fn_body;
+    global l_Lean_IR_instInhabitedFnBody_default__1 = crate::derived::lean_ir_inst_inhabited_fn_body_default_1;
     port "Lean.IR.instBEqIRType.beq" = crate::derived::lean_ir_inst_beq_irtype_beq {
         fn l_Lean_IR_instBEqIRType_beq(x0: &lean_types::lean::compiler::ir::basic::IRType, x1: &lean_types::lean::compiler::ir::basic::IRType) -> bool;
         boxed l_Lean_IR_instBEqIRType_beq___boxed;

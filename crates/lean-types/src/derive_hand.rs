@@ -489,3 +489,78 @@ impl FromJson for RequestID {
         }
     }
 }
+
+use crate::lean::level::{LevelMVarId, LevelMVarIdApi};
+/// `instance : Repr LMVarId where reprPrec n p := reprPrec n.name p` (Lean/Level.lean). It comes
+/// after the derived `instReprLevelMVarId`, so every derived field of the type gets it (`Level`'s
+/// `mvar`).
+impl Repr for LevelMVarId {
+    fn repr_prec<R: ReprRt>(&self, prec: u64) -> Format {
+        <Name as Repr>::repr_prec::<R>(self.name(), prec)
+    }
+}
+/// `Lean.instReprLevelMVarId`, the derived instance itself (`deriving Repr` on `structure
+/// LevelMVarId`): `{ name := … }`, as lean-derive writes a structure's.
+pub fn level_mvar_id_derived_repr<R: ReprRt>(x: &LevelMVarId, _prec: u64) -> Format {
+    use crate::init::data::format::basic::FormatApi;
+    let fields = app(
+        app(
+            app(<Format as FormatApi>::nil(), text("name")),
+            text(" := "),
+        ),
+        crate::derive::group(crate::derive::nest(
+            8,
+            crate::derive::repr_prec::<R, _>(x.name(), 0),
+        )),
+    );
+    crate::derive::bracket("{ ", fields, " }")
+}
+
+/// `Lean.Lsp.RpcRef`'s JSON (Lean/Server/Test/Runner.lean's test-only instances, the only ones):
+/// `{"__rpcref": p}`. An `RpcRef` is its `USize` in Rust, so fields read through this wrapper
+/// (`via`).
+pub struct RpcRefJson(pub usize);
+impl ToJson for RpcRefJson {
+    fn to_json<R: JsonRt>(&self) -> Json {
+        R::mk_obj(vec![(LString::new("__rpcref"), self.0.to_json::<R>())])
+    }
+}
+impl FromJson for RpcRefJson {
+    fn from_json<R: JsonRt>(j: &Json) -> Result<Self, LString> {
+        crate::derive::get_obj_val_as::<R, usize>(j, "__rpcref").map(RpcRefJson)
+    }
+}
+
+use crate::lean::data::lsp::diagnostics::{DiagnosticCode, DiagnosticCodeApi, DiagnosticCodeView};
+/// `instance : ToJson DiagnosticCode` (Lean/Data/Lsp/Diagnostics.lean): the integer or the
+/// string.
+impl ToJson for DiagnosticCode {
+    fn to_json<R: JsonRt>(&self) -> Json {
+        match self.view() {
+            DiagnosticCodeView::Int { i } => i.to_json::<R>(),
+            DiagnosticCodeView::String { s } => <Json as JsonApi>::str(s.clone()),
+            DiagnosticCodeView::_Phantom(n, _) => match n {},
+        }
+    }
+}
+/// `instance : FromJson DiagnosticCode`: `num (i : Int)` matches a number with exponent 0
+/// (`JsonNumber.fromInt` is a match pattern), `str s` a string.
+impl FromJson for DiagnosticCode {
+    fn from_json<R: JsonRt>(j: &Json) -> Result<Self, LString> {
+        match j.view() {
+            JsonView::Num { n } if n.exponent().is_zero() => Ok(
+                <DiagnosticCode as DiagnosticCodeApi>::int(n.mantissa().clone()),
+            ),
+            JsonView::Str { s } => Ok(<DiagnosticCode as DiagnosticCodeApi>::string(s.clone())),
+            _ => Err(LString::new(&format!(
+                "expected string or integer diagnostic code, got '{}'",
+                R::to_string(j)
+            ))),
+        }
+    }
+}
+use crate::lean::data::lsp::diagnostics::LeanDiagnosticTag;
+// Lean/Data/Lsp/Diagnostics.lean: `| .ok 1 => return .unsolvedGoals` … `| _ => throw "unknown
+// LeanDiagnosticTag"`.
+lsp_enum_json!(LeanDiagnosticTag, 2, 1, |_j| "unknown LeanDiagnosticTag"
+    .to_owned());
