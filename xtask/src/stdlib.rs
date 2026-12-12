@@ -71,8 +71,9 @@ const ASAN_CFLAGS: &[&str] = &[
     // definitions would clash with the ports' own
     "-fno-sanitize-address-use-odr-indicator",
 ];
-/// The target an `--asan` build names explicitly.
-const ASAN_TARGET: &str = "x86_64-unknown-linux-gnu";
+/// The target an `--asan` or PGO build names explicitly (so that its RUSTFLAGS stay off build
+/// scripts and procedural macros).
+const HOST_TARGET: &str = "x86_64-unknown-linux-gnu";
 
 pub const USAGE: &str =
     "  stdlib [--lean-build DIR] [--include DIR] [--out DIR] [--cc CC] [--ar AR] [--jobs N]
@@ -107,6 +108,12 @@ pub const USAGE: &str =
       the rest from
       --toolchain-base, default elan's v4.36.0 release if installed, else the Lean build)
       for `elan toolchain link slean target/slean-toolchain`.
+      Profile-guided optimization (thin LTO): --pgo-generate builds target/slean-pgo-gen-toolchain
+      instrumented (its lean only; raw profiles where LLVM_PROFILE_FILE says); --pgo-use FILE
+      builds target/slean-pgo-toolchain with a merged profile; --pgo does both, training on every
+      eighth file of lean4's tests/elab and merging with rustup's llvm-profdata (llvm-tools).
+      --pgo builds the release and benchmark toolchain (the nightly's; ~10% fewer cycles than
+      --lto); --lto is the quick build for A/B loops.
 ";
 
 struct Unit {
@@ -154,9 +161,16 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         "ar",
         "jobs",
         "runtime",
+        "pgo-use",
     ];
     let args = Args::parse(args, &flags)?;
-    args.check(&[&flags[..], &["coverage", "memcheck", "asan"]].concat())?;
+    args.check(
+        &[
+            &flags[..],
+            &["coverage", "memcheck", "asan", "pgo-generate"],
+        ]
+        .concat(),
+    )?;
     compile(&args, &BTreeSet::new()).map(|_| ())
 }
 
@@ -171,15 +185,30 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
         "jobs",
         "toolchain-base",
         "runtime",
+        "pgo-use",
     ];
-    let args = Args::parse(args, &flags)?;
-    args.check(&[&flags[..], &["coverage", "memcheck", "asan", "lto"]].concat())?;
+    let raw: Vec<String> = args.collect();
+    let args = Args::parse(raw.iter().cloned(), &flags)?;
+    args.check(
+        &[
+            &flags[..],
+            &["coverage", "memcheck", "asan", "lto", "pgo-generate", "pgo"],
+        ]
+        .concat(),
+    )?;
+    if args.has("pgo") {
+        return build_slean_pgo(&args, &raw);
+    }
     let cargo = std::env::var("CARGO").unwrap_or_else(|_| "cargo".into());
     let coverage = args.has("coverage");
     let memcheck = args.has("memcheck");
     let asan = args.has("asan");
     if [coverage, memcheck, asan].iter().filter(|b| **b).count() > 1 {
         return Err("--coverage, --memcheck and --asan are separate builds".into());
+    }
+    let pgo = pgo_mode(&args)?;
+    if pgo != Pgo::Off && (coverage || memcheck || asan) {
+        return Err("--pgo-generate and --pgo-use are builds of their own, without --coverage, --memcheck or --asan".into());
     }
     // The C symbols slean's Rust crates define replace Lean's C++ definitions.
     let features: &[&str] = if slean_runtime(&args)? {
@@ -194,16 +223,6 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
     }
     // spec 040 FR19: the build stamp goes first, so a build that fails anywhere below leaves a
     // toolchain the oracle refuses; it is written last.
-    let stamp_dir = util::repo_root().join(match (coverage, memcheck, asan) {
-        (true, _, _) => "target/slean-coverage-toolchain",
-        (_, true, _) => "target/slean-memcheck-toolchain",
-        (_, _, true) => "target/slean-asan-toolchain",
-        _ => "target/slean-toolchain",
-    });
-    let _ = std::fs::remove_file(stamp_dir.join(util::BUILD_STAMP));
-    // slean's Rust expects the Lean build's lean-patches (spec 031 FR16).
-    let lean_build = lean_build_dir(&args)?;
-    crate::lean_build::check_patch_record(&lean_build)?;
     let root = util::repo_root();
     let toolchain_dir = root.join(if coverage {
         "target/slean-coverage-toolchain"
@@ -211,23 +230,35 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
         "target/slean-memcheck-toolchain"
     } else if asan {
         "target/slean-asan-toolchain"
+    } else if pgo == Pgo::Generate {
+        "target/slean-pgo-gen-toolchain"
+    } else if pgo != Pgo::Off {
+        "target/slean-pgo-toolchain"
     } else {
         "target/slean-toolchain"
     });
+    let _ = std::fs::remove_file(toolchain_dir.join(util::BUILD_STAMP));
+    // slean's Rust expects the Lean build's lean-patches (spec 031 FR16).
+    let lean_build = lean_build_dir(&args)?;
+    crate::lean_build::check_patch_record(&lean_build)?;
     // The previous toolchain goes first: a build that fails below leaves none behind, so the
     // oracle cannot run an old binary as if it were this tree's.
     if toolchain_dir.exists() {
         std::fs::remove_dir_all(&toolchain_dir)
             .map_err(|e| format!("{}: {e}", toolchain_dir.display()))?;
     }
-    // A coverage or memcheck build has its own Cargo target directory and toolchain, beside the
-    // normal ones.
+    // A coverage, memcheck or PGO build has its own Cargo target directory and toolchain, beside
+    // the normal ones.
     let target = root.join(if coverage {
         "target/coverage"
     } else if memcheck {
         "target/memcheck"
     } else if asan {
         "target/asan"
+    } else if pgo == Pgo::Generate {
+        "target/pgo-gen"
+    } else if pgo != Pgo::Off {
+        "target/pgo"
     } else {
         "target"
     });
@@ -237,12 +268,18 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
         vec!["--features", "slean-runtime,memcheck"]
     } else if asan {
         // an explicit target keeps the sanitizer off build scripts and procedural macros
-        vec!["--features", "slean-runtime,asan", "--target", ASAN_TARGET]
+        vec!["--features", "slean-runtime,asan", "--target", HOST_TARGET]
+    } else if pgo != Pgo::Off {
+        // the same for the profile flags
+        let mut f = features.to_vec();
+        f.extend(["--target", HOST_TARGET]);
+        f
     } else {
         features.to_vec()
     };
     // AddressSanitizer on stable rustc: an unstable flag, so RUSTC_BOOTSTRAP (only for --asan:
-    // setting RUSTFLAGS at all would replace the configuration's)
+    // setting RUSTFLAGS at all would replace the configuration's). PGO's flags go to the binaries'
+    // builds only (`pgo_env`): the symbol scan below reads the normal build's libraries.
     let sanitizer_env: Vec<(&str, String)> = if asan {
         let flags = std::env::var("RUSTFLAGS").unwrap_or_default();
         vec![
@@ -255,17 +292,28 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
     } else {
         Vec::new()
     };
+    let pgo_env: Vec<(&str, String)> = match &pgo {
+        Pgo::Off => Vec::new(),
+        Pgo::Generate | Pgo::Use(_) => {
+            let flags = std::env::var("RUSTFLAGS").unwrap_or_default();
+            let flag = match &pgo {
+                Pgo::Use(p) => format!("-Cprofile-use={}", p.display()),
+                _ => "-Cprofile-generate".to_string(),
+            };
+            vec![("RUSTFLAGS", format!("{flags} {flag}").trim().to_string())]
+        }
+    };
     // The profile (spec 004 FR18, DEC-3): `gate` (no LTO, relinks in seconds) for the gates and the
-    // lander; `release` (thin LTO) with --lto, and for the debug and coverage variants, whose
+    // lander; `release` (thin LTO) with --lto, and for the debug, coverage and PGO variants, whose
     // numbers and baselines come from it.
-    let profile: &str = if args.has("lto") || coverage || memcheck || asan {
+    let profile: &str = if args.has("lto") || coverage || memcheck || asan || pgo != Pgo::Off {
         "release"
     } else {
         "gate"
     };
     // where cargo puts the binaries
-    let bin_dir = if asan {
-        target.join(ASAN_TARGET).join(profile)
+    let bin_dir = if asan || pgo != Pgo::Off {
+        target.join(HOST_TARGET).join(profile)
     } else {
         target.join(profile)
     };
@@ -317,8 +365,9 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
     // -rdynamic and the link fails on them. Each such symbol is PROVIDEd as an alias of a trap that
     // aborts with a message, in a linker script beside the link arguments; the list grows from the
     // link's own undefined-symbol errors (one retry per new batch). The gate's lean-tests catch a
-    // live call to one; LTO builds stay strict.
-    let gate = profile == "gate";
+    // live call to one; LTO builds stay strict, but for PGO's instrumented build: its counters
+    // reference every function, so no dead function (nor its bindings) is dropped either.
+    let traps = profile == "gate" || pgo == Pgo::Generate;
     // The link-argument files `compile` writes (`SLEAN_LINK_ARGS` for slean and leanir,
     // `SLEAN_LAKE_LINK_ARGS`, ...; slean's `leanchecker` (crates/slean-leanchecker) links like
     // `lake`, from its own), and their gate forms (`gate_link_files`).
@@ -338,6 +387,26 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
     let rust_symbols = {
         let mut scan: Vec<String> = cargo_args.clone();
         scan[2] = "gate".into();
+        // A PGO build reads the normal build's libraries (the same symbols, nothing compiled
+        // twice): no explicit target, no profile flags, the normal target directory and
+        // link-argument files.
+        let (scan_target, scan_links) = if pgo != Pgo::Off {
+            if let Some(i) = scan.iter().position(|a| a == "--target") {
+                scan.drain(i..i + 2);
+            }
+            let normal = root.join("target/slean");
+            (
+                root.join("target"),
+                (
+                    normal.join("link-args.txt"),
+                    normal.join("lake-link-args.txt"),
+                    normal.join("leanexport-link-args.txt"),
+                    normal.join("leanchecker-link-args.txt"),
+                ),
+            )
+        } else {
+            (target.clone(), base_links.clone())
+        };
         let features_arg = scan
             .iter()
             .position(|a| a == "--features")
@@ -354,18 +423,18 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
         c.current_dir(&root)
             .args(&scan)
             .envs(wrapper.iter().map(|(k, v)| (*k, v.as_str())))
-            .env("CARGO_TARGET_DIR", &target)
+            .env("CARGO_TARGET_DIR", &scan_target)
             .envs(sanitizer_env.iter().map(|(k, v)| (*k, v.as_str())))
             // The gate builds' values, which the libraries see: slean-frontend's build script sets
             // `cfg(slean_linked)` when SLEAN_LINK_ARGS is set (slean's and leanir's own build
             // scripts, which read it, run with their binaries only). The packages whose libraries
             // carry a binary's link arguments read their files: they see them once a build wrote
             // them (a first build compiles those three libraries again for their links).
-            .env("SLEAN_LINK_ARGS", gate_file_name(&base_links.0));
+            .env("SLEAN_LINK_ARGS", gate_file_name(&scan_links.0));
         for (var, f) in [
-            ("SLEAN_LAKE_LINK_ARGS", &base_links.1),
-            ("SLEAN_LEANEXPORT_LINK_ARGS", &base_links.2),
-            ("SLEAN_LEANCHECKER_LINK_ARGS", &base_links.3),
+            ("SLEAN_LAKE_LINK_ARGS", &scan_links.1),
+            ("SLEAN_LEANEXPORT_LINK_ARGS", &scan_links.2),
+            ("SLEAN_LEANCHECKER_LINK_ARGS", &scan_links.3),
         ] {
             let g = gate_file_name(f);
             if g.exists() {
@@ -395,7 +464,16 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
             base_links.0.display()
         ));
     }
-    let (link_file, lake_link, leanexport_link, leanchecker_link) = if gate {
+    // PGO's instrumented build starts from the gate's list of unresolved symbols (the same dead
+    // bindings), so that its first link already PROVIDEs them.
+    if pgo == Pgo::Generate {
+        let mine = out.join("gate-unresolved.txt");
+        let normal = root.join("target/slean/gate-unresolved.txt");
+        if !mine.exists() && normal.exists() {
+            std::fs::copy(&normal, &mine).map_err(|e| format!("{}: {e}", mine.display()))?;
+        }
+    }
+    let (link_file, lake_link, leanexport_link, leanchecker_link) = if traps {
         gate_link_files(
             &cc_for_trap(&args),
             &base_links.0,
@@ -417,11 +495,12 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
             .envs(wrapper.iter().map(|(k, v)| (*k, v.as_str())))
             .env("CARGO_TARGET_DIR", &target)
             .envs(sanitizer_env.iter().map(|(k, v)| (*k, v.as_str())))
+            .envs(pgo_env.iter().map(|(k, v)| (*k, v.as_str())))
             .env("SLEAN_LINK_ARGS", &link_file)
             .env("SLEAN_LAKE_LINK_ARGS", &lake_link)
             .env("SLEAN_LEANEXPORT_LINK_ARGS", &leanexport_link)
             .env("SLEAN_LEANCHECKER_LINK_ARGS", &leanchecker_link);
-        if !gate {
+        if !traps {
             let s = c.status().map_err(|e| e.to_string())?;
             return Ok((s.success(), String::new()));
         }
@@ -431,21 +510,23 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
         eprint!("{err}");
         Ok((o.status.success(), err))
     };
-    let steps: Vec<(String, Vec<String>, Vec<&str>)> = vec![
-        ("slean".into(), cargo_args.clone(), vec!["--bin", "slean"]),
-        ("lake".into(), cargo_args.clone(), vec!["--bin", "lake"]),
-        (
-            "leanexport".into(),
-            cargo_args.clone(),
-            vec!["--bin", "leanexport"],
-        ),
-        ("leanir".into(), cargo_args.clone(), vec!["--bin", "leanir"]),
-        (
-            "leanchecker".into(),
-            cargo_args.clone(),
-            vec!["--bin", "leanchecker"],
-        ),
-    ];
+    // Every toolchain binary, by its cargo name and its name in the toolchain; the instrumented PGO
+    // build makes `slean` alone (its training runs `lean`).
+    let binaries: &[(&str, &str)] = if pgo == Pgo::Generate {
+        &[("slean", "lean")]
+    } else {
+        &[
+            ("slean", "lean"),
+            ("lake", "lake"),
+            ("leanexport", "leanexport"),
+            ("leanir", "leanir"),
+            ("leanchecker", "leanchecker"),
+        ]
+    };
+    let steps: Vec<(String, Vec<String>, Vec<&str>)> = binaries
+        .iter()
+        .map(|(bin, _)| (bin.to_string(), cargo_args.clone(), vec!["--bin", *bin]))
+        .collect();
     for (name, a, b) in &steps {
         let mut tries = 0;
         loop {
@@ -453,7 +534,7 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
             if ok {
                 break;
             }
-            let new = if gate {
+            let new = if traps {
                 gate_add_unresolved(&link_file, &err)?
             } else {
                 0
@@ -465,7 +546,7 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
             eprintln!(
                 "slean: the gate link of {name} left {new} more symbol(s) unresolved: PROVIDEd as traps, relinking"
             );
-            if gate {
+            if traps {
                 gate_link_files(
                     &cc_for_trap(&args),
                     &base_links.0,
@@ -476,29 +557,18 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
             }
         }
     }
-    let slean = bin_dir.join("slean");
-    eprintln!("slean: {}", slean.display());
-    let lake = bin_dir.join("lake");
-    eprintln!("lake: {}", lake.display());
-    let leanexport = bin_dir.join("leanexport");
-    eprintln!("leanexport: {}", leanexport.display());
-    let leanir = bin_dir.join("leanir");
-    eprintln!("leanir: {}", leanir.display());
-    let leanchecker = bin_dir.join("leanchecker");
-    eprintln!("leanchecker: {}", leanchecker.display());
+    let built: Vec<(PathBuf, &str)> = binaries
+        .iter()
+        .map(|(bin, name)| (bin_dir.join(bin), *name))
+        .collect();
+    for (path, name) in &built {
+        eprintln!("{name}: {}", path.display());
+    }
     let base = match args.value("toolchain-base") {
         Some(d) => PathBuf::from(d),
         None => official_toolchain().unwrap_or(lean_build_dir(&args)?),
     };
-    let toolchain = assemble_toolchain(
-        &slean,
-        &lake,
-        &leanexport,
-        &leanir,
-        &leanchecker,
-        &base,
-        &toolchain_dir,
-    )?;
+    let toolchain = assemble_toolchain(&built, &base, &toolchain_dir)?;
     // The toolchain records the lean-patches set it links, for the oracle's check.
     let record = crate::lean_build::PATCH_RECORD;
     std::fs::copy(lean_build.join(record), toolchain.join(record))
@@ -535,6 +605,136 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
     Ok(())
 }
 
+/// `cargo xtask slean --pgo` (spec 004 FR21): the instrumented build (`--pgo-generate`), a
+/// training run of it, the merge of its profiles with the Rust toolchain's `llvm-profdata`
+/// (rustup's `llvm-tools` component: rustc's LLVM), and the optimized build (`--pgo-use`):
+/// target/slean-pgo-toolchain. The training elaborates every eighth file of lean4's tests/elab
+/// (by name), so the benchmarks (lean-bench, tests/elab_bench) stay out of it.
+fn build_slean_pgo(args: &Args, raw: &[String]) -> Result<(), String> {
+    if ["pgo-generate", "pgo-use", "coverage", "memcheck", "asan"]
+        .iter()
+        .any(|f| args.has(f))
+    {
+        return Err(
+            "--pgo makes its own --pgo-generate and --pgo-use builds, without --coverage, --memcheck or --asan".into(),
+        );
+    }
+    let root = util::repo_root();
+    let profdata_tool = llvm_profdata(&root)?;
+    let base: Vec<String> = raw.iter().filter(|a| *a != "--pgo").cloned().collect();
+    let mut generate = base.clone();
+    generate.push("--pgo-generate".into());
+    build_slean(generate.into_iter())?;
+
+    let dir = root.join("target/pgo");
+    let raw_dir = dir.join("raw");
+    let logs = dir.join("logs");
+    for d in [&raw_dir, &logs] {
+        let _ = std::fs::remove_dir_all(d);
+        std::fs::create_dir_all(d).map_err(|e| format!("{}: {e}", d.display()))?;
+    }
+    let lean = root.join("target/slean-pgo-gen-toolchain/bin/lean");
+    let tests = root.join("target/lean4/tests/elab");
+    let files = pgo_training_files(&tests)?;
+    let jobs = util::jobs(args);
+    eprintln!(
+        "pgo: training on {} files of {} ({jobs} jobs)",
+        files.len(),
+        tests.display()
+    );
+    let started = std::time::Instant::now();
+    // `%4m`: per binary, four raw profiles that the processes merge into as they exit (one per
+    // process would take hundreds of MB each)
+    let pattern = raw_dir.join("slean-%4m.profraw");
+    let outcomes = util::par_map(&files, jobs, |name| {
+        let spec = slean_oracle::process::Spec::new(&lean, &tests)
+            .arg(name)
+            .env("LLVM_PROFILE_FILE", &pattern)
+            .timeout(std::time::Duration::from_secs(300));
+        slean_oracle::process::run(&spec, &logs.join(format!("{name}.log")))
+    });
+    let errors = outcomes.iter().filter(|o| o.is_err()).count();
+    eprintln!(
+        "pgo: trained in {:.0}s ({errors} runs could not start)",
+        started.elapsed().as_secs_f64()
+    );
+    let profdata = dir.join("slean.profdata");
+    let status = Command::new(&profdata_tool)
+        .arg("merge")
+        .arg("-o")
+        .arg(&profdata)
+        .arg(&raw_dir)
+        .status()
+        .map_err(|e| format!("{}: {e}", profdata_tool.display()))?;
+    if !status.success() {
+        return Err(format!("{} merge failed", profdata_tool.display()));
+    }
+    eprintln!("pgo: profile {}", profdata.display());
+    let mut optimized = base;
+    optimized.push("--pgo-use".into());
+    optimized.push(profdata.display().to_string());
+    build_slean(optimized.into_iter())
+}
+
+/// The training files of `--pgo`: every eighth `.lean` file of `tests` (lean4's tests/elab) by
+/// name, without the ones that need a setup script.
+fn pgo_training_files(tests: &Path) -> Result<Vec<String>, String> {
+    let mut names: Vec<String> = std::fs::read_dir(tests)
+        .map_err(|e| format!("{}: {e} (run `cargo xtask lean-build`)", tests.display()))?
+        .flatten()
+        .map(|e| e.file_name().to_string_lossy().into_owned())
+        .filter(|n| n.ends_with(".lean"))
+        .filter(|n| {
+            !tests.join(format!("{n}.init.sh")).exists()
+                && !tests.join(format!("{n}.before.sh")).exists()
+        })
+        .collect();
+    names.sort();
+    Ok(names.into_iter().step_by(8).collect())
+}
+
+/// The `llvm-profdata` of rustc's LLVM (rustup's `llvm-tools`), after checking that the C compiler
+/// has the same LLVM major version (its profiles must be readable by both).
+fn llvm_profdata(root: &Path) -> Result<PathBuf, String> {
+    let run = |cmd: &str, args: &[&str]| -> Result<String, String> {
+        let o = Command::new(cmd)
+            .args(args)
+            .current_dir(root)
+            .output()
+            .map_err(|e| format!("{cmd}: {e}"))?;
+        Ok(String::from_utf8_lossy(&o.stdout).into_owned())
+    };
+    let major = |text: &str, prefix: &str| -> Option<String> {
+        let rest = &text[text.find(prefix)? + prefix.len()..];
+        Some(rest.split('.').next()?.trim().to_string())
+    };
+    let rustc = run("rustc", &["-vV"])?;
+    let cc = std::env::var("CC").unwrap_or_else(|_| "clang".into());
+    let clang = run(&resolve_cc(&cc), &["--version"])?;
+    let (r, c) = (
+        major(&rustc, "LLVM version: "),
+        major(&clang, "clang version "),
+    );
+    if r.is_none() || r != c {
+        return Err(format!(
+            "PGO needs rustc and {cc} on one LLVM major version (rustc: {r:?}, {cc}: {c:?})"
+        ));
+    }
+    let sysroot = run("rustc", &["--print", "sysroot"])?;
+    let p = PathBuf::from(sysroot.trim())
+        .join("lib/rustlib")
+        .join(HOST_TARGET)
+        .join("bin/llvm-profdata");
+    if p.is_file() {
+        Ok(p)
+    } else {
+        Err(format!(
+            "{}: missing (`rustup component add llvm-tools`)",
+            p.display()
+        ))
+    }
+}
+
 /// Elan's install of the official Lean v4.36.0 release, if present.
 pub(crate) fn official_toolchain() -> Option<PathBuf> {
     let elan = std::env::var_os("ELAN_HOME")
@@ -547,29 +747,19 @@ pub(crate) fn official_toolchain() -> Option<PathBuf> {
 /// A Lean toolchain directory around `slean`: `bin/lean` is a copy of slean (Lean finds its
 /// library relative to the real path of its executable), `bin/lake` a copy of slean's `lake` and
 /// `bin/leanexport` of slean's `leanexport`, `bin/leanir` of slean's `leanir` and `bin/leanchecker` of
-/// slean's `leanchecker`;
+/// slean's `leanchecker` (the binaries `built` names; the instrumented PGO build has `lean` only);
 /// the other executables (the bundled C compiler, ...) are hard links to those of `base`, and
 /// `lib` and `include` link to `base`'s. `base` is the official release when elan has it
 /// (self-contained, with its own C toolchain), else the Lean build.
 fn assemble_toolchain(
-    slean: &Path,
-    lake: &Path,
-    leanexport: &Path,
-    leanir: &Path,
-    leanchecker: &Path,
+    built: &[(PathBuf, &str)],
     base: &Path,
     dir: &Path,
 ) -> Result<PathBuf, String> {
     let bin = dir.join("bin");
     std::fs::create_dir_all(&bin).map_err(|e| format!("{}: {e}", bin.display()))?;
     // Replace rather than overwrite in place: the old binary may be running.
-    for (from, name) in [
-        (slean, "lean"),
-        (lake, "lake"),
-        (leanexport, "leanexport"),
-        (leanir, "leanir"),
-        (leanchecker, "leanchecker"),
-    ] {
+    for (from, name) in built {
         let tmp = bin.join(format!("{name}.tmp"));
         std::fs::copy(from, &tmp)
             .map_err(|e| format!("{} -> {}: {e}", from.display(), tmp.display()))?;
@@ -636,6 +826,52 @@ fn slean_runtime(args: &Args) -> Result<bool, String> {
     }
 }
 
+/// Profile-guided optimization (spec 004 FR21): `--pgo-generate` builds slean, its tools and
+/// Lean's generated C instrumented (LLVM's `-Cprofile-generate` / `-fprofile-generate`), each
+/// process writing a raw profile (`LLVM_PROFILE_FILE`); `--pgo-use FILE` builds them optimized
+/// with the merged profile (`-Cprofile-use` / `-fprofile-use`). rustc and the C compiler must
+/// share an LLVM version: one profile runtime, one profile format.
+#[derive(Clone, Debug, PartialEq)]
+enum Pgo {
+    Off,
+    Generate,
+    Use(PathBuf),
+}
+
+fn pgo_mode(args: &Args) -> Result<Pgo, String> {
+    match (args.has("pgo-generate"), args.value("pgo-use")) {
+        (true, Some(_)) => Err("--pgo-generate and --pgo-use are separate builds".into()),
+        (true, None) => Ok(Pgo::Generate),
+        (false, Some(f)) => std::fs::canonicalize(f)
+            .map(Pgo::Use)
+            .map_err(|e| format!("--pgo-use {f}: {e}")),
+        (false, None) => Ok(Pgo::Off),
+    }
+}
+
+/// The C compiler flags of a PGO build, and what its object cache key must also cover (the
+/// profile's content: a new profile at the same path recompiles everything).
+fn pgo_cflags(pgo: &Pgo) -> Result<(Vec<String>, String), String> {
+    Ok(match pgo {
+        Pgo::Off => (Vec::new(), String::new()),
+        Pgo::Generate => (vec!["-fprofile-generate".into()], String::new()),
+        Pgo::Use(p) => {
+            let data = std::fs::read(p).map_err(|e| format!("{}: {e}", p.display()))?;
+            (
+                vec![
+                    format!("-fprofile-use={}", p.display()),
+                    // functions the training never ran, and C changed since: no warning per
+                    // function
+                    "-Wno-profile-instr-unprofiled".into(),
+                    "-Wno-profile-instr-out-of-date".into(),
+                    "-Wno-profile-instr-missing".into(),
+                ],
+                format!("profile {}\n", content_key(&[&data])),
+            )
+        }
+    })
+}
+
 /// The output directory: `--out`, default `target/slean`.
 fn out_dir(args: &Args) -> PathBuf {
     args.value("out").map(PathBuf::from).unwrap_or_else(|| {
@@ -645,6 +881,10 @@ fn out_dir(args: &Args) -> PathBuf {
             "target/slean-memcheck"
         } else if args.has("asan") {
             "target/slean-asan"
+        } else if args.has("pgo-generate") {
+            "target/slean-pgo-gen"
+        } else if args.has("pgo-use") {
+            "target/slean-pgo"
         } else {
             "target/slean"
         })
@@ -884,8 +1124,10 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
     if args.has("asan") {
         flags.extend(ASAN_CFLAGS.iter().map(|f| f.to_string()));
     }
+    let (pgo_flags, pgo_key) = pgo_cflags(&pgo_mode(args)?)?;
+    flags.extend(pgo_flags);
     let stamp_path = out.join("obj/flags.txt");
-    let stamp = format!("{cc}\n{}\n", flags.join("\n"));
+    let stamp = format!("{cc}\n{}\n{pgo_key}", flags.join("\n"));
     // Objects are keyed by content (the coordinator, Dec 10: by mtime, a checkout or rebase that
     // touched a header recompiled all ~2,600 C files in most gates): hash(compiler, flags, every
     // header's content, the C file's content), with one object cache per machine shared by all
@@ -1877,6 +2119,40 @@ mod tests {
         );
     }
     use super::resolve_cc_in;
+
+    /// spec 004 FR21: PGO builds have their own output directories, pass their profile flags to
+    /// the C compiler, and key the objects by the profile's content (a new profile at the same
+    /// path recompiles).
+    #[test]
+    fn pgo_builds_have_their_own_directories_and_profile_flags() {
+        use super::{Pgo, out_dir, pgo_cflags, pgo_mode};
+        let args = |v: &[&str]| {
+            crate::util::Args::parse(v.iter().map(|s| s.to_string()), &["pgo-use"]).unwrap()
+        };
+        assert_eq!(pgo_mode(&args(&[])).unwrap(), Pgo::Off);
+        assert_eq!(pgo_mode(&args(&["--pgo-generate"])).unwrap(), Pgo::Generate);
+        assert!(pgo_mode(&args(&["--pgo-generate", "--pgo-use", "/x"])).is_err());
+        assert!(pgo_mode(&args(&["--pgo-use", "/nonexistent/slean.profdata"])).is_err());
+        assert!(out_dir(&args(&["--pgo-generate"])).ends_with("target/slean-pgo-gen"));
+        assert!(out_dir(&args(&["--pgo-use", "/x"])).ends_with("target/slean-pgo"));
+        assert!(out_dir(&args(&[])).ends_with("target/slean"));
+        assert_eq!(
+            pgo_cflags(&Pgo::Generate).unwrap(),
+            (vec!["-fprofile-generate".to_string()], String::new())
+        );
+        let dir = std::env::temp_dir().join(format!("slean-pgo-flags-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let p = dir.join("slean.profdata");
+        std::fs::write(&p, "one").unwrap();
+        let Pgo::Use(p) = pgo_mode(&args(&["--pgo-use", p.to_str().unwrap()])).unwrap() else {
+            panic!("--pgo-use is a Use build");
+        };
+        let (flags, key) = pgo_cflags(&Pgo::Use(p.clone())).unwrap();
+        assert_eq!(flags[0], format!("-fprofile-use={}", p.display()));
+        std::fs::write(&p, "two").unwrap();
+        assert_ne!(pgo_cflags(&Pgo::Use(p.clone())).unwrap().1, key);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     /// spec 002 FR15: an `--asan` weak compile leaves the replaced zero-initialized globals out of
     /// ASan's instrumentation (no ODR indicator), so their dead C storage does not register next to
