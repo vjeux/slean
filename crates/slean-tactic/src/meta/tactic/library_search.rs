@@ -454,10 +454,11 @@ pub fn library_search(
     collect_all: bool,
 ) -> MetaResult<Option<Vec<(List<MVarId>, MetavarContext)>>> {
     let goal2 = goal.clone();
+    // `ExceptToTraceResult ε (Option α)`: `none` (a goal closed) is a failure (❌), as in Lean.
     with_trace_node(
         m,
         TRACE_LIBRARY_SEARCH.get(),
-        default_trace_result,
+        slean_core::rt::trace::option_trace_result,
         move |m, _| {
             let ty = crate::meta::tactic::util::get_type(m, &goal2)?;
             Ok(m!(ty))
