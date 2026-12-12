@@ -36,6 +36,11 @@ lean_obj::import! {
 /// `_private.Lake.DSL.Meta.0.Lake.DSL.elabMetaIf` (`@[builtin_command_elab metaIf]`):
 /// `meta if $c then $t $[else $e?]?` elaborates the commands of `t` when `c` evaluates to
 /// `true`, else those of `e?`.
+#[lean_obj::builtin_command_elab(
+    "Lake.DSL.metaIf",
+    decl = "_private.Lake.DSL.Meta.0.Lake.DSL.elabMetaIf",
+    lean_src = "lake/Lake/DSL/Meta.lean:27"
+)]
 pub fn elab_meta_if(
     m: &mut lean_types::monad::CommandM<'_>,
     stx: Syntax,
@@ -110,6 +115,11 @@ fn text_msg(s: lean_obj::LString) -> lean_types::lean::message::MessageData {
 /// `_private.Lake.DSL.Meta.0.Lake.DSL.elabRunIO` (`@[builtin_term_elab runIO]`): `run_io $t`
 /// runs the `IO` action `do $t` at elaboration time and elaborates to its value (via `ToExpr`),
 /// logging what it printed at `run_io`.
+#[lean_obj::builtin_term_elab(
+    "Lake.DSL.runIO",
+    decl = "_private.Lake.DSL.Meta.0.Lake.DSL.elabRunIO",
+    lean_src = "lake/Lake/DSL/Meta.lean:43"
+)]
 pub fn elab_run_io(
     m: &mut lean_types::monad::TermM<'_>,
     stx: Syntax,

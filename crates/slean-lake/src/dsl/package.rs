@@ -191,6 +191,11 @@ pub(crate) fn abbrev(q: &Quot, id: Syntax, ty: Option<Syntax>, val: Syntax) -> S
 /// packageCommand]`): the configuration as a `PackageConfig` definition, then
 /// `@[package] abbrev _package : PackageDecl := {baseName, origName, keyName, config}` (as the
 /// expansion of the command), then the deprecated `_package.name`.
+#[lean_obj::builtin_command_elab(
+    "Lake.DSL.packageCommand",
+    decl = "_private.Lake.DSL.Package.0.Lake.DSL.elabPackageCommand",
+    lean_src = "lake/Lake/DSL/Package.lean:22"
+)]
 pub fn elab_package_command(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
     let bad = |m: &mut CommandM<'_>| {
         throw_error_at_cmd::<()>(m, &stx, msg("ill-formed package declaration"))
@@ -321,6 +326,11 @@ pub fn elab_package_command(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
 /// postUpdateDecl]`): a `do` hook as a `:= do` one; a `:=` hook as
 /// `def postUpdateHook : PostUpdateHookDecl := {pkg := __name__, fn := fun $pkg => $defn}` with
 /// the `post_update` attribute.
+#[lean_obj::builtin_macro(
+    "Lake.DSL.postUpdateDecl",
+    decl = "_private.Lake.DSL.Package.0.Lake.DSL.expandPostUpdateDecl",
+    lean_src = "lake/Lake/DSL/Package.lean:50"
+)]
 pub fn expand_post_update_decl(
     stx: Syntax,
     ctx: &super::script::MacroContext,
