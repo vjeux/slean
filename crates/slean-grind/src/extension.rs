@@ -191,3 +191,4 @@ pub fn mk_extension(name: Name) -> Result<Obj, lean_types::init::system::io_erro
     );
     lean_calls::lean::scoped_env_extension::register_simple_scoped_env_extension(descr)
 }
+

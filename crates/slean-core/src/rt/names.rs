@@ -46,3 +46,31 @@ pub fn hygienic_private_name(module: &[&str], name: &[&str], ctx: u64, hyg: u64)
     n = Name::str(n, LString::new("_hyg"));
     lean_obj::Shared::new(Name::num(n, Nat::from_u64(hyg))).into_inner()
 }
+
+/// `by exact decl_name%`, the tactic block of a `(ref : Name := by exact decl_name%)`
+/// auto-parameter, as the compiled `_auto_N` constants hold it (`SourceInfo.none` throughout).
+pub fn decl_name_auto_param() -> lean_types::init::prelude::Syntax {
+    use lean_obj::{LArray, LString};
+    use lean_types::init::prelude::{SourceInfo, SourceInfoApi as _, Syntax, SyntaxApi as _};
+    static SYNTAX: lean_obj::LeanLazy<Syntax> = lean_obj::LeanLazy::new(|| {
+        let node = |kind: Name, args: Vec<Syntax>| {
+            Syntax::node(SourceInfo::none(), kind, LArray::from_vec(args))
+        };
+        let atom = |s: &str| Syntax::atom(SourceInfo::none(), LString::new(s));
+        let decl_name = node(
+            name(&["Lean", "Parser", "Term", "declName"]),
+            vec![atom("decl_name%")],
+        );
+        let exact = node(
+            name(&["Lean", "Parser", "Tactic", "exact"]),
+            vec![atom("exact"), decl_name],
+        );
+        let null = node(name(&["null"]), vec![exact]);
+        let seq1 = node(
+            name(&["Lean", "Parser", "Tactic", "tacticSeq1Indented"]),
+            vec![null],
+        );
+        node(name(&["Lean", "Parser", "Tactic", "tacticSeq"]), vec![seq1])
+    });
+    SYNTAX.get().clone()
+}

@@ -325,12 +325,6 @@ pub fn is_backward_rfl_proof(m: &mut MetaM<'_>, proof: &Expr) -> R<bool> {
 // ---------------------------------------------------------------------------------------------
 // Building simp theorems
 
-/// `simpGlobalConfig`.
-pub fn simp_global_config() -> ConfigWithKey {
-    lc::meta::tactic::simp::simp_theorems::SIMP_GLOBAL_CONFIG
-        .get()
-        .clone()
-}
 
 /// `withConfigWithKey c x` in `MetaM`.
 pub fn with_config_with_key<T>(
@@ -2049,3 +2043,11 @@ pub mod exports {
         super::simp_theorems_array_is_let_decl_to_unfold(a, f)
     }
 }
+
+/// `simpGlobalConfig` (its generated constant).
+pub fn simp_global_config() -> lean_types::lean::meta::basic::ConfigWithKey {
+    lc::meta::tactic::simp::simp_theorems::SIMP_GLOBAL_CONFIG
+        .get()
+        .clone()
+}
+

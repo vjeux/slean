@@ -313,3 +313,4 @@ static INT_MODULE_VIRTUAL_PARENT_EXPR: lean_obj::LeanLazy<Expr> = lean_obj::Lean
 pub fn get_int_module_virtual_parent() -> Expr {
     INT_MODULE_VIRTUAL_PARENT_EXPR.get().clone()
 }
+
