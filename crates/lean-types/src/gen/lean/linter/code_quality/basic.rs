@@ -296,11 +296,20 @@ impl ValueApi for Value {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::ToJson)]
+    #[lean(name = "Lean.Linter.CodeQuality.Entry", rust = crate::lean::linter::code_quality::basic::Entry, structure)]
+    #[lean(field = "name", get = name, ty = lean_obj::LString)]
+    #[lean(field = "source", get = source, ty = crate::lean::linter::code_quality::basic::Source)]
+    #[lean(field = "value", get = value, ty = crate::lean::linter::code_quality::basic::Value)]
     pub struct Entry;
     #[derive(lean_derive::ToJson)]
     #[lean(name = "Lean.Linter.CodeQuality.Source", rust = crate::lean::linter::code_quality::basic::Source, inductive)]
     #[lean(ctor = "module", variant = Module, mk = <crate::lean::linter::code_quality::basic::Source as crate::lean::linter::code_quality::basic::SourceApi>::module(name), fields(name: crate::init::prelude::Name = "name"))]
     #[lean(ctor = "declaration", variant = Declaration, mk = <crate::lean::linter::code_quality::basic::Source as crate::lean::linter::code_quality::basic::SourceApi>::declaration(module, name), fields(module: crate::init::prelude::Name = "module", name: crate::init::prelude::Name = "name"))]
     pub struct Source;
+    #[derive(lean_derive::ToJson)]
+    #[lean(name = "Lean.Linter.CodeQuality.Value", rust = crate::lean::linter::code_quality::basic::Value, inductive)]
+    #[lean(ctor = "scalar", variant = Scalar, mk = <crate::lean::linter::code_quality::basic::Value as crate::lean::linter::code_quality::basic::ValueApi>::scalar(value), fields(value: f64 = "value"))]
+    #[lean(ctor = "dict", variant = Dict, mk = <crate::lean::linter::code_quality::basic::Value as crate::lean::linter::code_quality::basic::ValueApi>::dict(dictionary), fields(dictionary: crate::lean_std::data::tree_map::basic::TreeMap<lean_obj::LString, crate::Boxed<f64>> = "dictionary"))]
     pub struct Value;
 }

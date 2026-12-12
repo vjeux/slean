@@ -388,3 +388,68 @@ impl Repr for MVarId {
         <Name as Repr>::repr_prec::<R>(self.name(), prec)
     }
 }
+
+/// A natural number from its decimal digits.
+fn nat_of_decimal(digits: &str) -> Nat {
+    let mut n = Nat::small(0);
+    for chunk in digits.as_bytes().chunks(18) {
+        let s = std::str::from_utf8(chunk).unwrap_or("0");
+        let v: u64 = s.parse().unwrap_or(0);
+        n = n
+            .mul(&Nat::from_u64(10u64.pow(chunk.len() as u32)))
+            .add(&Nat::from_u64(v));
+    }
+    n
+}
+/// `Float.toJson` (Lean/Data/Json/FromToJson/Basic.lean) through `JsonNumber.fromFloat?`
+/// (Lean/Data/Json/Basic.lean): NaN and the infinities are strings, zero is `0` (never `-0`),
+/// and any other number is what `toString x` spells (`lean_float_to_string`, C's `std::to_string`:
+/// six decimals) read back by `decodeScientificLitVal?`: its digits as the mantissa, 6 as the
+/// exponent, negated for a negative number.
+impl ToJson for f64 {
+    fn to_json<R: JsonRt>(&self) -> Json {
+        let x = *self;
+        if x.is_nan() {
+            return Json::str(LString::new("NaN"));
+        }
+        if x.is_infinite() {
+            return Json::str(LString::new(if x > 0.0 { "Infinity" } else { "-Infinity" }));
+        }
+        if x == 0.0 {
+            return nat_json(0);
+        }
+        let s = format!("{:.6}", x.abs());
+        let digits: String = s.chars().filter(|c| *c != '.').collect();
+        let m = Int::of_nat(&nat_of_decimal(&digits));
+        let m = if x < 0.0 { m.neg() } else { m };
+        Json::num(JsonNumber::mk(m, Nat::small(6)))
+    }
+}
+
+use crate::lean_std::data::d_tree_map::basic::DTreeMapApi;
+use crate::lean_std::data::d_tree_map::internal::def::{Impl, ImplApi, ImplView};
+use crate::lean_std::data::tree_map::basic::{TreeMap, TreeMapApi};
+/// `Impl.map (fun _ => toJson)` (Std/Data/DTreeMap/Internal/Operations.lean): the same tree, its
+/// values converted.
+fn map_to_json<R: JsonRt, T: ToJson + lean_obj::Value>(
+    t: &Impl<LString, lean_obj::Obj>,
+) -> Impl<LString, lean_obj::Obj> {
+    match t.view() {
+        ImplView::Inner { size, k, v, l, r } => Impl::inner(
+            size.clone(),
+            k.clone(),
+            lean_obj::Value::into_obj(<T as lean_obj::Value>::cast_ref(v).to_json::<R>()),
+            map_to_json::<R, T>(l),
+            map_to_json::<R, T>(r),
+        ),
+        _ => Impl::leaf(),
+    }
+}
+/// `instance [ToJson α] : ToJson (Std.TreeMap String α compare)` (Lean/Data/Json/FromToJson/
+/// Extra.lean): `Json.obj` over the map's own tree with its values converted (`TreeMap.map`).
+impl<T: ToJson + lean_obj::Value> ToJson for TreeMap<LString, T> {
+    fn to_json<R: JsonRt>(&self) -> Json {
+        let tree = map_to_json::<R, T>(self.inner().inner());
+        <Json as JsonApi>::obj_(lean_obj::Value::from_obj(lean_obj::Value::into_obj(tree)))
+    }
+}

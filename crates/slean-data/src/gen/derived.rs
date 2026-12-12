@@ -2604,6 +2604,51 @@ pub fn lean_lsp_inst_to_json_code_action_options()
         lean_lsp_inst_to_json_code_action_options_closure(),
     ))
 }
+/// `Lean.Lsp.instToJsonColor.toJson`.
+pub fn lean_lsp_inst_to_json_color_to_json(
+    x: &lean_types::lean::data::lsp::language_features::Color,
+) -> lean_types::lean::data::json::basic::Json {
+    ToJson::to_json::<Rt>(x)
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Lsp.instToJsonColor.toJson`.
+    pap fn lean_lsp_inst_to_json_color_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonColor_toJson___boxed" / 1;
+}
+/// `Lean.Lsp.instToJsonColor`: the closure over its one method.
+pub fn lean_lsp_inst_to_json_color() -> lean_types::lean::data::json::from_to_json::basic::ToJson<
+    lean_types::lean::data::lsp::language_features::Color,
+> {
+    <lean_types::lean::data::json::from_to_json::basic::ToJson<
+        lean_types::lean::data::lsp::language_features::Color,
+    > as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<
+        lean_types::lean::data::lsp::language_features::Color,
+    >>::mk(lean_obj::Value::into_obj(
+        lean_lsp_inst_to_json_color_closure(),
+    ))
+}
+/// `Lean.Lsp.instToJsonColorInformation.toJson`.
+pub fn lean_lsp_inst_to_json_color_information_to_json(
+    x: lean_types::lean::data::lsp::language_features::ColorInformation,
+) -> lean_types::lean::data::json::basic::Json {
+    ToJson::to_json::<Rt>(&x)
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Lsp.instToJsonColorInformation.toJson`.
+    pap fn lean_lsp_inst_to_json_color_information_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonColorInformation_toJson" / 1;
+}
+/// `Lean.Lsp.instToJsonColorInformation`: the closure over its one method.
+pub fn lean_lsp_inst_to_json_color_information()
+-> lean_types::lean::data::json::from_to_json::basic::ToJson<
+    lean_types::lean::data::lsp::language_features::ColorInformation,
+> {
+    <lean_types::lean::data::json::from_to_json::basic::ToJson<
+        lean_types::lean::data::lsp::language_features::ColorInformation,
+    > as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<
+        lean_types::lean::data::lsp::language_features::ColorInformation,
+    >>::mk(lean_obj::Value::into_obj(
+        lean_lsp_inst_to_json_color_information_closure(),
+    ))
+}
 /// `Lean.Lsp.instFromJsonCommand.fromJson`.
 pub fn lean_lsp_inst_from_json_command_from_json(
     x: lean_types::lean::data::json::basic::Json,

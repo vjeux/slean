@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: fc7dbfbf07b60925
+//! ports.txt fingerprint: fcd041c39d61a985
 
 lean_obj::export! {
     module lake_build_actions = "Lake.Build.Actions";
@@ -3581,12 +3581,15 @@ lean_obj::export! {
         l_Lake_Check_instReprConfig_repr(O, O) -> O; // Lake.Check.instReprConfig.repr def (Object, @& TObject) : TObject
         l_Lake_Check_instReprConfig_repr___boxed(O, O) -> O; // Lake.Check.instReprConfig.repr (boxed)
         l_Lake_Check_instReprConfig_repr___redArg(O) -> O; // Lake.Check.instReprConfig.repr._redArg def (Object) : TObject
-        l_Lake_Check_instToJsonConfig_toJson(O) -> O; // Lake.Check.instToJsonConfig.toJson def (Object) : TObject
     ];
-    aliases [l_Lake_Check_instFromJsonConfig, l_Lake_Check_instReprConfig, l_Lake_Check_instToJsonConfig];
+    aliases [l_Lake_Check_instFromJsonConfig, l_Lake_Check_instReprConfig];
     globals [l_Lake_Check_runComparator___lam__0___closed__0___boxed__const__1];
     scalar_globals [];
     init_steps runtime [constant l_Lake_Check_runComparator___lam__0___closed__0___boxed__const__1 "Lake.Check.runComparator._lam_0._closed_0._boxed_const_1" box u32 0] meta [];
+    port "Lake.Check.instToJsonConfig.toJson" = crate::derived::lake_check_inst_to_json_config_to_json {
+        fn l_Lake_Check_instToJsonConfig_toJson(x0: lean_obj::Obj) -> lean_types::lean::data::json::basic::Json;
+    }
+    global l_Lake_Check_instToJsonConfig = crate::derived::lake_check_inst_to_json_config;
     port "_private.Lake.CLI.Check.0.Lake.Check.instHashableModuleKind.hash" = crate::derived::_private_lake_cli_check_0_lake_check_inst_hashable_module_kind_hash {
         fn l___private_Lake_CLI_Check_0__Lake_Check_instHashableModuleKind_hash(x0: u8) -> u64;
         boxed l___private_Lake_CLI_Check_0__Lake_Check_instHashableModuleKind_hash___boxed;

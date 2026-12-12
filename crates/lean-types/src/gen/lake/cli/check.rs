@@ -1351,6 +1351,15 @@ impl SandboxLocationApi for SandboxLocation {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::ToJson)]
+    #[lean(name = "Lake.Check.Config", rust = crate::lake::cli::check::Config, structure)]
+    #[lean(field = "challenge_module", get = challenge_module, ty = lean_obj::LString)]
+    #[lean(field = "solution_module", get = solution_module, ty = lean_obj::LString)]
+    #[lean(field = "theorem_names", get = theorem_names, ty = lean_obj::LArray<lean_obj::LString>)]
+    #[lean(field = "definition_names", get = definition_names, ty = crate::Option<lean_obj::LArray<lean_obj::LString>>)]
+    #[lean(field = "permitted_axioms", get = permitted_axioms, ty = lean_obj::LArray<lean_obj::LString>)]
+    #[lean(field = "enable_nanoda?", get = enable_nanoda_q, ty = crate::Option<crate::Boxed<bool>>)]
+    #[lean(field = "external_kernels?", get = external_kernels_q, ty = crate::Option<crate::lean_std::data::tree_map::basic::TreeMap<lean_obj::LString, lean_obj::LArray<lean_obj::LString>>>)]
     pub struct Config;
     pub struct Context;
     pub struct SandboxArgs;
