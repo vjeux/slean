@@ -5128,3 +5128,44 @@ pub fn without_verso_syntax_lam_0(c: lean_obj::Obj) -> lean_obj::Obj {
     );
     ParserContext::mk(core.with_to_parser_module_context(m.with_options(opts))).into_obj()
 }
+
+/// `afterMarker marker ws contents c s`, exported: the parser functions compiled code passes.
+pub fn after_marker_entry(
+    marker: Obj,
+    ws: Obj,
+    contents: Obj,
+    c: ParserContext,
+    s: ParserState,
+) -> ParserState {
+    let contents = Closure::from_obj(contents);
+    after_marker(
+        Closure::from_obj(marker),
+        Closure::from_obj(ws),
+        move |c, s| super::types::run(&contents, c, s),
+        &c,
+        s,
+    )
+}
+
+/// `afterMarker`'s `_lam_0 contents c s`: `contents c s`.
+pub fn after_marker_lam_0(contents: Obj, c: Obj, s: Obj) -> Obj {
+    Closure::from_obj(contents).apply2(c, s)
+}
+
+/// `afterMarker`'s `_lam_1 p q c s`: `andthenFn p q c s`.
+pub fn after_marker_lam_1(p: Obj, q: Obj, c: Obj, s: Obj) -> Obj {
+    let (p, q) = (Closure::from_obj(p), Closure::from_obj(q));
+    let c = ParserContext::from_obj(c);
+    b::andthen_fn(&p, &q, &c, ParserState::from_obj(s)).into_obj()
+}
+
+/// `afterMarker`'s `_lam_2 ws k c s`: `withPositionHere (withTrailing ws >> k) c s`.
+pub fn after_marker_lam_2(ws: Obj, k: Obj, c: Obj, s: Obj) -> Obj {
+    let (ws, k) = (Closure::from_obj(ws), Closure::from_obj(k));
+    let body = rs(move |c, s| {
+        let s = with_trailing(&ws, c, s);
+        ok_then(s, |s| super::types::run(&k, c, s))
+    });
+    let c = ParserContext::from_obj(c);
+    with_position_here(&body, &c, ParserState::from_obj(s)).into_obj()
+}
