@@ -86,6 +86,17 @@ pub struct State {
     success: CppMap<PairKey, ()>,
     failure: CppMap<PairKey, ()>,
     unfold: CppMap<ExprKey, Obj>,
+    /// This check's constant lookups by name object (kept, so that its address names it): the
+    /// answer and the allocations `Kernel.Environment.find?` made for it, which a repeated lookup
+    /// charges again (spec 013 FR4). Not in the C++ kernel, which asks the environment each time.
+    consts: std::cell::RefCell<rustc_hash::FxHashMap<usize, ConstLookup>>,
+}
+
+/// One cached constant lookup (see `State::consts`).
+struct ConstLookup {
+    _name: Obj,
+    info: Option<ConstantInfo>,
+    allocs: u64,
 }
 
 impl State {
@@ -99,7 +110,39 @@ impl State {
             success: CppMap::default(),
             failure: CppMap::default(),
             unfold: CppMap::default(),
+            consts: Default::default(),
         }
+    }
+
+    /// `m_env.find(n)`, answered from this check's earlier lookup of the same name object when
+    /// there is one: the same answer, the same heartbeats, the same record for a speculation.
+    pub fn find_const(&self, n: &Obj) -> Option<ConstantInfo> {
+        let key = n.raw() as usize;
+        if let Some(l) = self.consts.borrow().get(&key) {
+            slean_leanobj::abi::add_heartbeats(l.allocs);
+            if crate::spec::recording() {
+                crate::spec::record_find(n, l.info.as_ref().map(|i| &i.0));
+            }
+            return l.info.clone();
+        }
+        let hb = slean_leanobj::abi::heartbeats();
+        let info = self.env.find(n);
+        let allocs = slean_leanobj::abi::heartbeats().wrapping_sub(hb);
+        self.consts.borrow_mut().insert(
+            key,
+            ConstLookup {
+                _name: n.clone(),
+                info: info.clone(),
+                allocs,
+            },
+        );
+        info
+    }
+
+    /// `m_env.get(n)` through `find_const`.
+    pub fn get_const(&self, n: &Obj) -> R<ConstantInfo> {
+        self.find_const(n)
+            .ok_or_else(|| KernelError::unknown_constant(&self.env, n))
     }
 }
 
@@ -335,6 +378,16 @@ impl<'d> TypeChecker<'d> {
         &self.st.env
     }
 
+    /// `env().find(n)`, through this check's lookup cache (`State::find_const`).
+    pub fn find_const(&self, n: &Obj) -> Option<ConstantInfo> {
+        self.st.find_const(n)
+    }
+
+    /// `env().get(n)`, through this check's lookup cache.
+    pub fn get_const(&self, n: &Obj) -> R<ConstantInfo> {
+        self.st.get_const(n)
+    }
+
     /// Runs `f` with `m_lctx` saved and restored afterwards, like
     /// `flet<local_ctx> save_lctx(m_lctx, m_lctx)` (also on errors).
     fn with_saved_lctx<T>(&mut self, f: impl FnOnce(&mut Self) -> R<T>) -> R<T> {
@@ -393,7 +446,7 @@ impl<'d> TypeChecker<'d> {
     }
 
     fn infer_constant(&mut self, e: &Obj, infer_only: bool) -> R<Obj> {
-        let info = self.env().get(const_name(e))?;
+        let info = self.get_const(const_name(e))?;
         let ps = info.get_lparams();
         let ls = const_levels(e);
         if list_length(ps) != list_length(ls) {
@@ -438,7 +491,7 @@ impl<'d> TypeChecker<'d> {
 
     fn infer_lambda(&mut self, e0: &Obj, infer_only: bool) -> R<Obj> {
         self.with_saved_lctx(|tc| {
-            let mut fvars: Vec<Obj> = Vec::new();
+            let mut fvars: Args = Args::new();
             let mut e = e0.clone();
             while is_lambda(&e) {
                 let d = instantiate_rev(binding_domain(&e), &fvars);
@@ -462,8 +515,8 @@ impl<'d> TypeChecker<'d> {
 
     fn infer_pi(&mut self, e0: &Obj, infer_only: bool) -> R<Obj> {
         self.with_saved_lctx(|tc| {
-            let mut fvars: Vec<Obj> = Vec::new();
-            let mut us: Vec<Obj> = Vec::new();
+            let mut fvars: Args = Args::new();
+            let mut us: Args = Args::new();
             let mut e = e0.clone();
             while is_pi(&e) {
                 let d = instantiate_rev(binding_domain(&e), &fvars);
@@ -519,7 +572,7 @@ impl<'d> TypeChecker<'d> {
             }
             Ok(instantiate1(binding_body(&f_type), app_arg(e)))
         } else {
-            let mut args: Vec<Obj> = Vec::new();
+            let mut args: Args = Args::new();
             let f = get_app_args(e, &mut args);
             let mut f_type = self.infer_type_core(f, true)?;
             let mut j = 0;
@@ -540,7 +593,7 @@ impl<'d> TypeChecker<'d> {
 
     fn infer_let(&mut self, e0: &Obj, infer_only: bool) -> R<Obj> {
         self.with_saved_lctx(|tc| {
-            let mut fvars: Vec<Obj> = Vec::new();
+            let mut fvars: Args = Args::new();
             let mut e = e0.clone();
             while is_let(&e) {
                 let ty = instantiate_rev(let_type(&e), &fvars);
@@ -580,7 +633,7 @@ impl<'d> TypeChecker<'d> {
         let Some(idx) = to_proj_idx(proj_idx(e)) else {
             return Err(KernelError::invalid_proj(self.env(), &self.lctx, e));
         };
-        let mut args: Vec<Obj> = Vec::new();
+        let mut args: Args = Args::new();
         let i_fn = get_app_args(&ty, &mut args);
         if !is_const(i_fn) {
             return Err(KernelError::invalid_proj(self.env(), &self.lctx, e));
@@ -589,7 +642,7 @@ impl<'d> TypeChecker<'d> {
         if !name_eq(i_name, proj_sname(e)) {
             return Err(KernelError::invalid_proj(self.env(), &self.lctx, e));
         }
-        let i_info = self.env().get(i_name)?;
+        let i_info = self.get_const(i_name)?;
         if !i_info.is_inductive() {
             return Err(KernelError::invalid_proj(self.env(), &self.lctx, e));
         }
@@ -599,7 +652,7 @@ impl<'d> TypeChecker<'d> {
         {
             return Err(KernelError::invalid_proj(self.env(), &self.lctx, e));
         }
-        let c_info = self.env().get(list_head(i_val.ind_cnstrs()))?;
+        let c_info = self.get_const(list_head(i_val.ind_cnstrs()))?;
         let mut r = instantiate_type_lparams(&c_info, const_levels(i_fn));
         for arg in args.iter().take(i_val.ind_nparams()) {
             r = self.whnf(&r)?;
@@ -757,12 +810,12 @@ impl<'d> TypeChecker<'d> {
             let k = string_lit_to_constructor(&c);
             c = self.whnf(&k)?;
         }
-        let mut args: Vec<Obj> = Vec::new();
+        let mut args: Args = Args::new();
         let mk = get_app_args(&c, &mut args);
         if !is_const(mk) {
             return Ok(None);
         }
-        let mk_info = self.env().get(const_name(mk))?;
+        let mk_info = self.get_const(const_name(mk))?;
         if !mk_info.is_constructor() {
             return Ok(None);
         }
@@ -820,7 +873,7 @@ impl<'d> TypeChecker<'d> {
                 None => e.clone(),
             },
             ExprKind::App => {
-                let mut args: Vec<Obj> = Vec::new();
+                let mut args: Args = Args::new();
                 let f0 = get_app_rev_args(e, &mut args).clone();
                 let mut f = self.whnf_core(&f0, cheap_rec, cheap_proj)?;
                 if is_lambda(&f) {
@@ -867,7 +920,7 @@ impl<'d> TypeChecker<'d> {
     fn is_delta(&self, e: &Obj) -> Option<ConstantInfo> {
         let f = get_app_fn(e);
         if is_const(f)
-            && let Some(info) = self.env().find(const_name(f))
+            && let Some(info) = self.find_const(const_name(f))
             && info.has_value()
             && list_length(const_levels(f)) == info.get_num_lparams()
         {
@@ -904,7 +957,7 @@ impl<'d> TypeChecker<'d> {
         if is_app(e) {
             let f0 = get_app_fn(e).clone();
             if let Some(f) = self.unfold_definition_core(&f0)? {
-                let mut args: Vec<Obj> = Vec::new();
+                let mut args: Args = Args::new();
                 get_app_rev_args(e, &mut args);
                 Ok(Some(mk_rev_app(&f, &args)))
             } else {
@@ -1095,7 +1148,7 @@ impl<'d> TypeChecker<'d> {
         self.with_saved_lctx(|tc| {
             let (mut t, mut s) = (t, s);
             let k = expr_kind(&t);
-            let mut subst: Vec<Obj> = Vec::new();
+            let mut subst: Args = Args::new();
             loop {
                 let mut var_s_type: Option<Obj> = None;
                 if !is_equal(binding_domain(&t), binding_domain(&s)) {
@@ -1228,7 +1281,7 @@ impl<'d> TypeChecker<'d> {
         if !is_const(&f) {
             return Ok(false);
         }
-        let f_info = self.env().get(const_name(&f))?;
+        let f_info = self.get_const(const_name(&f))?;
         if !f_info.is_constructor() {
             return Ok(false);
         }
@@ -1245,7 +1298,7 @@ impl<'d> TypeChecker<'d> {
             return Ok(false);
         }
         drop((tt, st));
-        let mut s_args: Vec<Obj> = Vec::new();
+        let mut s_args: Args = Args::new();
         get_app_args(s, &mut s_args);
         for i in f_val.ctor_nparams()..s_args.len() {
             let proj = mk_proj(
@@ -1266,8 +1319,8 @@ impl<'d> TypeChecker<'d> {
 
     fn is_def_eq_app(&mut self, t: &Obj, s: &Obj) -> R<bool> {
         if is_app(t) && is_app(s) {
-            let mut t_args: Vec<Obj> = Vec::new();
-            let mut s_args: Vec<Obj> = Vec::new();
+            let mut t_args: Args = Args::new();
+            let mut s_args: Args = Args::new();
             let t_fn = get_app_args(t, &mut t_args).clone();
             let s_fn = get_app_args(s, &mut s_args).clone();
             if self.is_def_eq(&t_fn, &s_fn)? && t_args.len() == s_args.len() {
@@ -1502,7 +1555,7 @@ impl<'d> TypeChecker<'d> {
                 .ind_cnstrs(),
         )
         .clone();
-        let ctor_info = self.env().get(&ctor_name)?;
+        let ctor_info = self.get_const(&ctor_name)?;
         let ctor_val = ctor_info.to_constructor_val();
         if ctor_val.ctor_nfields() != 0 {
             return Ok(false);

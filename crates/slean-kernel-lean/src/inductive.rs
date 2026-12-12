@@ -268,13 +268,13 @@ pub fn inductive_reduce_rec(
     if !is_const(rec_fn) {
         return Ok(None);
     }
-    let Some(rec_info) = tc.env().find(const_name(rec_fn)) else {
+    let Some(rec_info) = tc.find_const(const_name(rec_fn)) else {
         return Ok(None);
     };
     if !rec_info.is_recursor() {
         return Ok(None);
     }
-    let mut rec_args: Vec<Obj> = Vec::new();
+    let mut rec_args: Args = Args::new();
     get_app_args(e, &mut rec_args);
     let rec_val = rec_info.to_recursor_val();
     let major_idx = rec_val.rec_major_idx();
@@ -303,7 +303,7 @@ pub fn inductive_reduce_rec(
     let Some(rule) = get_rec_rule_for(rec_val, &major) else {
         return Ok(None);
     };
-    let mut major_args: Vec<Obj> = Vec::new();
+    let mut major_args: Args = Args::new();
     get_app_args(&major, &mut major_args);
     if rule_nfields(&rule) > major_args.len() {
         return Ok(None);

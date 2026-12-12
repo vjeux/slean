@@ -168,7 +168,7 @@ pub fn cheap_beta_reduce(e: &Obj) -> Obj {
     if !is_lambda(&f) {
         return e.clone();
     }
-    let mut args: Vec<Obj> = Vec::new();
+    let mut args: Args = Args::new();
     get_app_args(e, &mut args);
     let mut i = 0;
     while is_lambda(&f) && i < args.len() {
