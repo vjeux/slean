@@ -398,3 +398,56 @@ lean_obj::import! {
     pap fn elab_without_expected_type_validate() -> lean_obj::closure::Closure = "l___private_Lean_Elab_App_0__Lean_Elab_Term_initFn___lam__0_00___x40_Lean_Elab_App_3067922437____hygCtx___hyg_2____boxed" / 4;
     pap fn incremental_validate() -> lean_obj::closure::Closure = "l___private_Lean_Elab_Term_0__Lean_Elab_initFn___lam__0_00___x40_Lean_Elab_Term_725559045____hygCtx___hyg_2____boxed" / 4;
 }
+
+/// `toArrayFn es := es.toArray` (`Lean.Elab.DeprecatedArg`'s `initFn._lam_0`).
+pub fn deprecated_arg_to_array(es: Obj) -> Obj {
+    use lean_obj::Value as _;
+    use lean_types::containers::ListApi as _;
+    lean_obj::LArray::from_iter(lean_types::List::<Obj>::from_obj(es).iter().cloned()).into_obj()
+}
+
+/// `src/Lean/Elab/DeprecatedArg.lean`'s `builtin_initialize deprecatedArgExt :
+/// SimplePersistentEnvExtension DeprecatedArgEntry DeprecatedArgState ←
+/// registerSimplePersistentEnvExtension { addEntryFn := addDeprecatedArgEntry, addImportedFn :=
+/// mkStateFromImportedEntries addDeprecatedArgEntry {} }`: its `initFn` (the callbacks the paps
+/// the compiled closed terms build, spec 002 FR26; `mkStateFromImportedEntries` slean-env's).
+pub fn init_fn_deprecated_arg_ext() -> Result<Obj, IoError> {
+    use lean_obj::Value as _;
+    use lean_types::containers::OptionApi as _;
+    use lean_types::lean::env_extension::{
+        SimplePersistentEnvExtensionDescr, SimplePersistentEnvExtensionDescrApi as _,
+    };
+    use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
+    let shared = |o: Obj| lean_obj::Shared::new(o).into_inner();
+    let empty = Obj::boxed(1); // `{}`: `Std.TreeMap`'s leaf.
+    let descr = SimplePersistentEnvExtensionDescr::<Obj, Obj>::mk(
+        lean_obj::Shared::new(slean_core::rt::names::name(&[
+            "Lean",
+            "Elab",
+            "deprecatedArgExt",
+        ]))
+        .into_inner(),
+        shared(add_deprecated_arg_entry().into_obj()),
+        shared(
+            deprecated_arg_imported(add_deprecated_arg_entry().into_obj(), empty.clone())
+                .into_obj(),
+        ),
+        shared(deprecated_arg_to_array_pap().into_obj()),
+        lean_types::Option::none(),
+        AsyncMode::main_only(),
+        lean_types::Option::none(),
+        false,
+    );
+    let inhabited = lean_types::init::prelude::Inhabited::<Obj>::from_obj(empty);
+    lean_calls::lean::env_extension::register_simple_persistent_env_extension(
+        &inhabited,
+        lean_obj::Shared::new(descr).into_inner(),
+    )
+    .map(lean_obj::Value::into_obj)
+}
+
+lean_obj::import! {
+    pap fn add_deprecated_arg_entry() -> lean_obj::closure::Closure = "l___private_Lean_Elab_DeprecatedArg_0__Lean_Elab_addDeprecatedArgEntry" / 2;
+    pap fn deprecated_arg_imported(add: Obj, init: Obj) -> lean_obj::closure::Closure = "l_Lean_mkStateFromImportedEntries___redArg" / 3;
+    pap fn deprecated_arg_to_array_pap() -> lean_obj::closure::Closure = "l___private_Lean_Elab_DeprecatedArg_0__Lean_Elab_initFn___lam__0_00___x40_Lean_Elab_DeprecatedArg_2070725456____hygCtx___hyg_2_" / 1;
+}
