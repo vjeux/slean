@@ -241,7 +241,7 @@ macro_rules! meta_entry {
             let lean = move || unsafe {
                 $crate::port::original_cached::<F>(&ORIGINAL, stringify!($sym))($($a,)* ctx, st, cctx, cst)
             };
-            if !$crate::port::enabled($module) {
+            if !$crate::__port_enabled!($module) {
                 return lean();
             }
             let $m = $crate::meta_m::Meta { ctx, st, cctx, cst };
