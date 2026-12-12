@@ -82,3 +82,205 @@ pub fn to_attribute_kind(
         _ => unreachable!("EStateM.Result has two constructors"),
     }
 }
+
+type Exception = lean_types::lean::exception::Exception;
+type Attribute = lean_types::lean::elab::attributes::Attribute;
+
+/// `elabAttr attrInstance` (Lean/Elab/Attributes.lean) over `liftMacroM`'s instances, without
+/// its `withoutExporting` (each monad's [`elab_attrs_cmd`] and [`elab_attrs_term`] run it outside
+/// the exporting scope): the kind (`toAttributeKind`), the attribute syntax with its macros
+/// expanded, and its name; the attribute must exist, and an attribute declared by `initialize`
+/// must come from a module loaded with its data (#13599), which is then recorded as a `meta` use.
+pub fn elab_attr<H: crate::util::MacroLiftM>(
+    m: &mut H,
+    attr_instance: &Syntax,
+) -> core::result::Result<Attribute, Exception> {
+    use lean_obj::Value as _;
+    use lean_types::init::prelude::{ExceptView, InhabitedApi as _, Name, NameApi as _, NameView};
+    use lean_types::lean::attributes::{AttributeImplApi as _, AttributeImplCoreApi as _};
+    use lean_types::lean::elab::attributes::AttributeApi as _;
+    use lean_types::lean::environment::{EffectiveImportApi as _, EnvironmentHeaderApi as _};
+    use lean_types::lean::message::{MessageData, MessageDataApi as _};
+    let text =
+        |s: &str| lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(s));
+    let compose = |parts: Vec<MessageData>| {
+        parts
+            .into_iter()
+            .reduce(MessageData::compose)
+            .expect("nonempty")
+    };
+    let kind_stx = crate::quot::arg(attr_instance, 0);
+    let to_kind = lean_obj::closure::Closure::from_fn_local(2, move |args| {
+        to_attribute_kind(
+            &kind_stx,
+            Context::cast_ref(&args[0]),
+            State::from_obj(args[1].clone()),
+        )
+        .into_obj()
+    });
+    let attr_kind = lean_types::Boxed::<lean_types::lean::attributes::AttributeKind>::from_obj(
+        crate::util::lift_macro_m(m, &to_kind.into_obj())?,
+    )
+    .get();
+    let attr = crate::quot::arg(attr_instance, 1);
+    // `expandMacros attr` with its default filter (stopping at `by` blocks).
+    let by_tactic = crate::quot::name(&["Lean", "Parser", "Term", "byTactic"]);
+    let p = lean_obj::closure::Closure::from_fn_local(1, move |args| {
+        Obj::boxed((Name::cast_ref(&args[0]) != &by_tactic) as usize)
+    })
+    .into_obj();
+    let expand = lean_obj::closure::Closure::from_fn_local(2, move |args| {
+        lean_calls::init::meta::defs::expand_macros(
+            attr.clone(),
+            p.clone(),
+            Context::from_obj(args[0].clone()),
+            State::from_obj(args[1].clone()),
+        )
+        .into_obj()
+    });
+    let attr = Syntax::from_obj(crate::util::lift_macro_m(m, &expand.into_obj())?);
+    let k = lean_calls::init::prelude::get_kind(attr.clone());
+    let attr_name = if k == crate::quot::name(&["Lean", "Parser", "Attr", "simple"]) {
+        lean_calls::init::prelude::erase_macro_scopes(&lean_calls::init::prelude::get_id(
+            &crate::quot::arg(&attr, 0),
+        ))
+    } else {
+        match k.view() {
+            NameView::Str { str: s, .. } => Name::str(Name::anonymous(), s.clone()),
+            _ => return Err(m.macro_error_at(attr, text("Unknown attribute"))),
+        }
+    };
+    let env = m.macro_env();
+    let r#impl =
+        match lean_calls::lean::attributes::get_attribute_impl(env.clone(), attr_name.clone())
+            .view()
+        {
+            ExceptView::Ok { a0 } => a0.clone(),
+            _ => {
+                let msg = compose(vec![
+                    text("Unknown attribute `["),
+                    lean_calls::lean::message::of_name(attr_name),
+                    text("]`"),
+                ]);
+                let r = m.macro_ref();
+                return Err(m.macro_error_at(r, msg));
+            }
+        };
+    let impl_ref = r#impl.to_attribute_impl_core().r#ref().clone();
+    // skip `builtin_initialize` attributes: `regularInitAttr.getParam? env impl.ref |>.isSome`
+    // (an `initialize` block's own `IO Unit` init function included: its parameter is anonymous,
+    // which `getRegularInitFnNameFor?` would drop).
+    if lean_calls::lean::attributes::get_param_q::<Name>(
+        lean_types::init::prelude::Inhabited::mk(Name::anonymous()),
+        lean_calls::lean::compiler::init_attr::REGULAR_INIT_ATTR.get(),
+        env.clone(),
+        impl_ref.clone(),
+    )
+    .get()
+    .is_some()
+    {
+        if let Some(idx) =
+            lean_calls::lean::environment::get_module_idx_for_q(&env, &impl_ref).get()
+        {
+            let header = lean_calls::lean::environment::header(&env);
+            if let Some(module) = idx.to_small().and_then(|i| header.modules().get(i)) {
+                if !module.has_data() {
+                    let mod_name = {
+                        use lean_types::lean::setup::ImportApi as _;
+                        module.to_import().module().clone()
+                    };
+                    let msg = compose(vec![
+                        text("Cannot use attribute `["),
+                        lean_calls::lean::message::of_name(attr_name),
+                        text("]`: module `"),
+                        lean_calls::lean::message::of_name(mod_name.clone()),
+                        text(
+                            "` is loaded for IR only (reached as a private `meta` dependency). Add an import of `",
+                        ),
+                        lean_calls::lean::message::of_name(mod_name),
+                        text("`."),
+                    ]);
+                    let r = m.macro_ref();
+                    return Err(m.macro_error_at(r, msg));
+                }
+            }
+        }
+        m.macro_record_extra_mod_use(impl_ref)?;
+    }
+    Ok(Attribute::mk(attr_kind, attr_name, attr))
+}
+
+/// `elabAttrs attrInstances` (Lean/Elab/Attributes.lean) at `CommandElabM`: each instance
+/// elaborated (`elabAttr`, outside the exporting scope) at its own reference, an error logged
+/// (`logException`; `EIO`'s `try` catches everything) and the instance dropped.
+pub fn elab_attrs_cmd(
+    m: &mut lean_types::monad::CommandM<'_>,
+    attr_instances: &[Syntax],
+) -> core::result::Result<lean_obj::LArray<Attribute>, Exception> {
+    use lean_types::lean::elab::command::ContextApi as _;
+    let mut attrs = Vec::new();
+    for attr in attr_instances {
+        let r = lean_calls::init::prelude::replace_ref(attr, m.ctx().r#ref());
+        let ctx = m.ctx().clone().with_ref(r);
+        let a = m.with_ctx(&ctx, |m| {
+            crate::mutual_def::with_exporting_cmd(m, false, |m| elab_attr(m, attr))
+        });
+        match a {
+            Ok(a) => attrs.push(a),
+            Err(ex) => crate::command::log_exception(m, ex)?,
+        }
+    }
+    Ok(lean_obj::LArray::from_vec(attrs))
+}
+
+/// `elabAttrs attrInstances` (Lean/Elab/Attributes.lean) at `TermElabM`: each instance
+/// elaborated (`elabAttr`, outside the exporting scope) at its own reference, an error logged
+/// (`logException`) and the instance dropped; interrupts and runtime exceptions propagate (Core's
+/// `tryCatch`).
+pub fn elab_attrs_term(
+    m: &mut lean_types::monad::TermM<'_>,
+    attr_instances: &[Syntax],
+) -> core::result::Result<lean_obj::LArray<Attribute>, Exception> {
+    let mut attrs = Vec::new();
+    for attr in attr_instances {
+        let a = crate::term::term_elab_m::with_ref(m, attr, |m| {
+            crate::mutual_def::with_exporting_term(m, false, |m| elab_attr(m, attr))
+        });
+        match a {
+            Ok(a) => attrs.push(a),
+            Err(ex) => {
+                if lean_calls::lean::exception::is_interrupt(&ex)
+                    || lean_calls::lean::core_m::is_runtime(ex.clone())
+                {
+                    return Err(ex);
+                }
+                slean_core::rt::log::log_exception(m, &ex)?;
+            }
+        }
+    }
+    Ok(lean_obj::LArray::from_vec(attrs))
+}
+
+/// `elabDeclAttrs stx` (`@[attr,*]`) at `CommandElabM`: `elabAttrs stx[1].getSepArgs`.
+pub fn elab_decl_attrs_cmd(
+    m: &mut lean_types::monad::CommandM<'_>,
+    stx: &Syntax,
+) -> core::result::Result<lean_obj::LArray<Attribute>, Exception> {
+    let insts: Vec<Syntax> = lean_calls::init::meta::defs::get_sep_args(&crate::quot::arg(stx, 1))
+        .iter()
+        .cloned()
+        .collect();
+    elab_attrs_cmd(m, &insts)
+}
+
+/// `elabDeclAttrs stx` (`@[attr,*]`) at `TermElabM`: `elabAttrs stx[1].getSepArgs`.
+pub fn elab_decl_attrs_term(
+    m: &mut lean_types::monad::TermM<'_>,
+    stx: &Syntax,
+) -> core::result::Result<lean_obj::LArray<Attribute>, Exception> {
+    let insts: Vec<Syntax> = lean_calls::init::meta::defs::get_sep_args(&crate::quot::arg(stx, 1))
+        .iter()
+        .cloned()
+        .collect();
+    elab_attrs_term(m, &insts)
+}

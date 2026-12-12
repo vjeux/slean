@@ -1836,3 +1836,121 @@ pub fn log_exception_spec(m: &mut CommandM<'_>, ex: Obj) -> CommandResult<Obj> {
     log_exception(m, Exception::from_obj(ex))?;
     Ok(Obj::boxed(0))
 }
+
+/// `liftMacroM`'s instances at `CommandElabM` (Lean/Elab/Command.lean): the scope's options,
+/// namespace and open declarations; the context's reference, macro scope, quotation context
+/// (`quotContext?`, else the main module) and recursion depth; the state's maximum recursion depth
+/// and next macro scope.
+impl crate::util::MacroLiftM for lean_types::monad::CommandM<'_> {
+    fn macro_env(&mut self) -> lean_types::lean::environment::LeanEnvironment {
+        use lean_types::lean::elab::command::StateApi as _;
+        self.with_state(|s| s.env().clone())
+    }
+    fn macro_options(&mut self) -> lean_types::lean::data::options::Options {
+        use lean_types::lean::elab::command::scope::ScopeApi as _;
+        crate::command::get_scope(self)
+            .expect("the scope stack is never empty")
+            .opts()
+            .clone()
+    }
+    fn macro_curr_namespace(&mut self) -> Name {
+        use lean_types::lean::elab::command::scope::ScopeApi as _;
+        crate::command::get_scope(self)
+            .expect("the scope stack is never empty")
+            .curr_namespace()
+            .clone()
+    }
+    fn macro_open_decls(&mut self) -> List<lean_types::lean::data::open_decl::OpenDecl> {
+        use lean_types::lean::elab::command::scope::ScopeApi as _;
+        crate::command::get_scope(self)
+            .expect("the scope stack is never empty")
+            .open_decls()
+            .clone()
+    }
+    fn macro_ref(&mut self) -> Syntax {
+        use lean_types::lean::elab::command::ContextApi as _;
+        self.ctx().r#ref().clone()
+    }
+    fn macro_curr_macro_scope(&mut self) -> Nat {
+        use lean_types::lean::elab::command::ContextApi as _;
+        self.ctx().curr_macro_scope().clone()
+    }
+    fn macro_quot_context(&mut self) -> Name {
+        use lean_types::OptionApi as _;
+        use lean_types::lean::elab::command::ContextApi as _;
+        match self.ctx().quot_context_q().get() {
+            Some(n) => n.clone(),
+            None => {
+                let env = crate::util::MacroLiftM::macro_env(self);
+                lean_calls::lean::environment::main_module(&env)
+            }
+        }
+    }
+    fn macro_rec_depth(&mut self) -> Nat {
+        use lean_types::lean::elab::command::ContextApi as _;
+        self.ctx().curr_rec_depth().clone()
+    }
+    fn macro_max_rec_depth(&mut self) -> Nat {
+        use lean_types::lean::elab::command::StateApi as _;
+        self.with_state(|s| s.max_rec_depth().clone())
+    }
+    fn next_macro_scope(&mut self) -> Nat {
+        use lean_types::lean::elab::command::StateApi as _;
+        self.with_state(|s| s.next_macro_scope().clone())
+    }
+    fn set_next_macro_scope(&mut self, n: Nat) {
+        use lean_types::lean::elab::command::StateApi as _;
+        self.state().update(|s| s.with_next_macro_scope(n));
+    }
+    fn macro_error_at(
+        &mut self,
+        r: Syntax,
+        msg: lean_types::lean::message::MessageData,
+    ) -> lean_types::lean::exception::Exception {
+        use lean_types::lean::elab::command::ContextApi as _;
+        // `withRef r (throwError msg)`
+        let r = lean_calls::init::prelude::replace_ref(&r, self.ctx().r#ref());
+        let ctx = self.ctx().clone().with_ref(r);
+        match self.with_ctx(&ctx, |m| crate::command::throw_error::<()>(m, msg)) {
+            Err(e) => e,
+            Ok(()) => unreachable!("throwError returns no value"),
+        }
+    }
+    fn macro_record_extra_mod_use(
+        &mut self,
+        decl_name: Name,
+    ) -> core::result::Result<(), lean_types::lean::exception::Exception> {
+        // `recordExtraModUseFromDecl (isMeta := true) declName`, its environment and trace updates
+        // through `liftCoreM`.
+        let act = lean_obj::closure::Closure::from_monadic_fn_local::<lean_types::monad::CoreFamily>(
+            0,
+            move |cm, _| {
+                crate::error_explanation::core_record_extra_mod_use(cm, decl_name.clone(), 1)
+                    .map_err(lean_types::lean::exception::Exception::into_obj)
+            },
+        );
+        crate::command::lift_core_m(self, act.into_obj()).map(|_| ())
+    }
+    fn macro_trace(
+        &mut self,
+        cls: Name,
+        msg: lean_types::lean::message::MessageData,
+    ) -> core::result::Result<(), lean_types::lean::exception::Exception> {
+        // `trace cls fun _ => msg`: `addTrace` when `isTracingEnabledFor cls`.
+        let opts = crate::util::MacroLiftM::macro_options(self);
+        // `getInheritedTraceOptions`: the default, `inheritedTraceOptions.get`.
+        let inherited = lean_obj::monad::LeanRef::<
+            lean_types::lean_std::data::hash_set::basic::HashSet<Name>,
+        >::new(
+            lean_calls::lean::util::trace::INHERITED_TRACE_OPTIONS
+                .get()
+                .clone(),
+        )
+        .expect("inheritedTraceOptions: an IO.Ref")
+        .get();
+        if slean_data::util::trace::check_trace_option(&inherited, &opts, cls.clone()) {
+            crate::syntax::add_trace_cmd(self, &cls, msg)?;
+        }
+        Ok(())
+    }
+}
