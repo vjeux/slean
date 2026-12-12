@@ -3,13 +3,9 @@
 //! (`Lean.Elab.Tactic.VCGen.SpecAttr`): spec proofs, their instantiation, and the spec theorems
 //! built from `Triple`s, `pre ⊑ wp …` entailments and equations.
 //!
-//! Stays compiled: the module's initializers (the `mvcgen_simp` simp set, the extensions and the
-//! `spec`/`spec_invariant_type` attributes), the derived and hand-written instances, the
-//! closed-term constants (`simpSPredConfig`, the priorities, `mkSpecExt`), the functions over the
-//! extensions' state and the discrimination tree (`SpecTheorems.insert`/`erase`/`isErased`,
-//! `getTheorems`, `getSpecTheorems`, `getSpecSimpTheorems`, `SpecExtension.add*`,
-//! `isSpecInvariantType`), and the legacy `mkSpecTheorem` family with
-//! `computeMVarBetaPotentialForSPred` (simp with `simpSPredConfig`).
+//! The module's computed constants are Rust too (`simpSPredConfig`, the priorities, the
+//! hand-written instances; both `mkSpecExt` descriptors are generated constants over the lambdas
+//! ported here), so its initializer has no gap left (`abi-gen --init-gaps`).
 
 use crate::do_::conjunctive_pre::{is_conjunctive_in_posts, match_expr};
 use crate::name;
@@ -1530,8 +1526,32 @@ pub fn spec_theorems_erase(
 }
 
 /// The generated entries' signatures (ports.txt, src/gen/exports.rs).
+/// `mkSpecExt`'s `exportEntry?` (`_lam_0`, its default): `.uniform (some e)`.
+pub fn mk_spec_ext_export(env: &lean_obj::Obj, e: lean_obj::Obj) -> lean_obj::Obj {
+    slean_meta::startup::export_uniform(env.clone(), e)
+}
+
+/// `mkSpecExt`'s `finalizeImport` (`_lam_1`, its default `id`).
+pub fn mk_spec_ext_finalize(s: &lean_obj::Obj) -> lean_obj::Obj {
+    s.clone()
+}
+
+/// The legacy `mkSpecExt`'s `exportEntry?` (`_lam_0`).
+pub fn do_mk_spec_ext_export(env: &lean_obj::Obj, e: lean_obj::Obj) -> lean_obj::Obj {
+    mk_spec_ext_export(env, e)
+}
+
+/// The legacy `mkSpecExt`'s `finalizeImport` (`_lam_1`).
+pub fn do_mk_spec_ext_finalize(s: &lean_obj::Obj) -> lean_obj::Obj {
+    mk_spec_ext_finalize(s)
+}
+
+
 pub mod exports {
     use super::*;
+    pub use super::{
+        do_mk_spec_ext_export, do_mk_spec_ext_finalize, mk_spec_ext_export, mk_spec_ext_finalize,
+    };
 
     pub fn do_add_spec_theorem_from_const(
         m: &mut MetaM<'_>,
