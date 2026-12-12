@@ -265,7 +265,7 @@ pub fn elab_do_let_or_reassign(
             .into_obj())
         });
         return Ok(Expr::from_obj(
-            slean_elab::term::term_elab_m::with_macro_expansion_do(m, inner, decl_new, |m| {
+            slean_elab::term::term_elab_m::with_macro_expansion_in_do(m, inner, decl_new, |m| {
                 crate::dm::run(m, k.as_obj(), vec![])
             })?,
         ));
@@ -415,7 +415,7 @@ pub fn elab_do_let_or_reassign(
                         .into_obj(),
                     )
                 });
-                slean_elab::term::term_elab_m::with_macro_expansion_do(m, r, term, |m| {
+                slean_elab::term::term_elab_m::with_macro_expansion_in_do(m, r, term, |m| {
                     crate::dm::run(m, k.as_obj(), vec![])
                 })
             },

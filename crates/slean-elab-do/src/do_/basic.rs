@@ -1811,7 +1811,7 @@ pub fn expand_nested_actions(
         return Ok(Prod::new(LArray::new(), stx));
     }
     let base_id = dm::fresh_macro_scoped_name(m, name_of(&["__do_lift"]));
-    let r = expand_nested_actions_aux(m, base_id, false, false, raw, LArray::new())?;
+    let r = expand_nested_actions_aux_top(m, base_id, false, false, raw, LArray::new())?;
     let (stx, do_elems_new) = r.view();
     Ok(Prod::new(
         do_elems_new.clone(),
@@ -2106,7 +2106,7 @@ fn elab_do_elem_core(
                                         })
                                     });
                                     Ok(Expr::from_obj(
-                                        slean_elab::term::term_elab_m::with_macro_expansion_do(
+                                        slean_elab::term::term_elab_m::with_macro_expansion_in_do(
                                             m,
                                             s4.clone(),
                                             sn4.clone(),
@@ -2315,7 +2315,7 @@ static K_DO_ELEM_CAT: LeanLazy<Name> = LeanLazy::new(|| name_of(&["doElem"]));
 /// `expandNestedActionsAux baseId inQuot inBinder stx` (private; `StateT (Array DoElem)
 /// DoElabM`): `stx` with each nested `(← e)` replaced by a fresh identifier, and the `let x ← e`
 /// elements that bind them.
-pub fn expand_nested_actions_aux(
+pub fn expand_nested_actions_aux_top(
     m: &mut DoElabM<'_>,
     base_id: Name,
     in_quot: bool,

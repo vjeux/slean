@@ -732,7 +732,7 @@ fn introduce_antiquotes_visit(m: &mut DocM<'_>, stx: &Syntax) -> R<()> {
         })?
     };
     let lctx = ds::get_state(m).lctx().clone();
-    let fv = ds::lift(m, |t| crate::elab::doc_string::term_mk_fresh_fvar_id(t))?;
+    let fv = ds::lift(m, |t| crate::elab::doc_string::mk_fresh_fvar_id_term(t))?;
     let lctx = lean_calls::lean::local_context::mk_local_decl(
         lctx,
         fv.clone(),
@@ -1033,7 +1033,7 @@ pub fn given_r(
                             lean_calls::lean::meta::basic::mk_fresh_level_m_var(t.inner_mut())
                         })?;
                         let fv =
-                            ds::lift(m, |t| crate::elab::doc_string::term_mk_fresh_fvar_id(t))?;
+                            ds::lift(m, |t| crate::elab::doc_string::mk_fresh_fvar_id_term(t))?;
                         let uni = Expr::sort(u);
                         let tv = Expr::fvar(fv.clone());
                         let mv = fresh_expr_mvar(m, LOption::some(uni.clone()), xt_id.clone())?;
@@ -1105,7 +1105,7 @@ pub fn given_r(
                 Some(v)
             }
         };
-        let fv = ds::lift(m, |t| crate::elab::doc_string::term_mk_fresh_fvar_id(t))?;
+        let fv = ds::lift(m, |t| crate::elab::doc_string::mk_fresh_fvar_id_term(t))?;
         lctx = match val {
             Some(v) => lean_calls::lean::local_context::mk_let_decl(
                 lctx,
@@ -1220,7 +1220,7 @@ pub fn given_instance_r(m: &mut DocM<'_>, show: bool, xs: Obj) -> R<Inl> {
         } else {
             (lean_calls::init::prelude::get_id(&name_colon_opt), true)
         };
-        let fv = ds::lift(m, |t| crate::elab::doc_string::term_mk_fresh_fvar_id(t))?;
+        let fv = ds::lift(m, |t| crate::elab::doc_string::mk_fresh_fvar_id_term(t))?;
         lctx = lean_calls::lean::local_context::mk_local_decl(
             lctx,
             fv.clone(),

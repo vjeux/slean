@@ -866,7 +866,7 @@ pub fn doc_m_exec_build_context(
                 binder_info: bi,
             } => {
                 let (y, bty, body) = (y.clone(), bty.clone(), body.clone());
-                let fv = term_mk_fresh_fvar_id(t)?;
+                let fv = mk_fresh_fvar_id_term(t)?;
                 let cls = with_lctx(t, lctx.clone(), local_instances.clone(), |t| {
                     lean_calls::lean::meta::basic::is_class_q(t.inner_mut(), bty.clone())
                 })?;
@@ -2541,7 +2541,7 @@ pub fn register_doc_m_var(
         unreachable!("mkFreshExprMVar makes a metavariable");
     };
     let mvar_id = mvar_id.clone();
-    term_mvar_id_assign(t, mvar_id.clone(), e.clone())?;
+    mvar_id_assign_term(t, mvar_id.clone(), e.clone())?;
     let msg = m!(
         "unresolved metavariable in `",
         element_msg,
@@ -4611,13 +4611,13 @@ pub fn name_or_builtin_name_generic(
 }
 
 /// `mkFreshFVarId` in `TermElabM` (Core's name generator, lifted).
-pub(crate) fn term_mk_fresh_fvar_id(t: &mut TermM<'_>) -> R<lean_types::lean::expr::FVarId> {
+pub(crate) fn mk_fresh_fvar_id_term(t: &mut TermM<'_>) -> R<lean_types::lean::expr::FVarId> {
     use slean_meta::basic::MetaOps as _;
     Ok(t.inner_mut().mk_fresh_fvar_id())
 }
 
 /// `mvarId.assign val` in `TermElabM` (`MetaM`'s, lifted).
-pub(crate) fn term_mvar_id_assign(
+pub(crate) fn mvar_id_assign_term(
     t: &mut TermM<'_>,
     mvar_id: lean_types::lean::expr::MVarId,
     val: lean_types::lean::expr::Expr,

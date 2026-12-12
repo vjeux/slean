@@ -901,9 +901,12 @@ pub fn elab_do_match(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<Ex
                     .into_obj())
                 });
                 return Ok(Expr::from_obj(
-                    slean_elab::term::term_elab_m::with_macro_expansion_do(m, s, new_stx, |m| {
-                        crate::dm::run(m, k.as_obj(), vec![])
-                    })?,
+                    slean_elab::term::term_elab_m::with_macro_expansion_in_do(
+                        m,
+                        s,
+                        new_stx,
+                        |m| crate::dm::run(m, k.as_obj(), vec![]),
+                    )?,
                 ));
             }
         }
@@ -970,7 +973,7 @@ fn with_macro_expansion_elab(
         .into_obj())
     });
     Ok(Expr::from_obj(
-        slean_elab::term::term_elab_m::with_macro_expansion_do(m, stx, stx_new, |m| {
+        slean_elab::term::term_elab_m::with_macro_expansion_in_do(m, stx, stx_new, |m| {
             crate::dm::run(m, k.as_obj(), vec![])
         })?,
     ))

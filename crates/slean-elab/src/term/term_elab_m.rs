@@ -6137,7 +6137,7 @@ impl crate::util::MacroLiftM for lean_types::monad::DoElabM<'_> {
 /// `Term.withMacroExpansion before after x` at `DoElabM` (`controlAt TermElabM` through the `do`
 /// reader): `f` run with `{before, after}` pushed on the term context's macro stack, its info trees
 /// under a macro-expansion node.
-pub fn with_macro_expansion_do<R: lean_obj::Value>(
+pub fn with_macro_expansion_in_do<R: lean_obj::Value>(
     m: &mut lean_types::monad::DoElabM<'_>,
     before: Syntax,
     after: Syntax,
