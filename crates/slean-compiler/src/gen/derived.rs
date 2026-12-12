@@ -427,6 +427,16 @@ pub fn lean_compiler_lcnf_inst_inhabited_signature_default<P0>(
 ) -> lean_types::lean::compiler::lcnf::basic::Signature {
     <lean_types::lean::compiler::lcnf::basic::Signature as Inhabited>::default_value()
 }
+/// `Lean.Compiler.LCNF.Simp.instInhabitedConfig.default`.
+pub fn lean_compiler_lcnf_simp_inst_inhabited_config_default()
+-> lean_types::lean::compiler::lcnf::simp::config::Config {
+    <lean_types::lean::compiler::lcnf::simp::config::Config as Inhabited>::default_value()
+}
+/// `Lean.Compiler.LCNF.Simp.instInhabitedConfig`: its default (a one-field class is its field).
+pub fn lean_compiler_lcnf_simp_inst_inhabited_config()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::compiler::lcnf::simp::config::Config> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::compiler::lcnf::simp::config::Config> as lean_types::init::prelude::InhabitedApi<lean_types::lean::compiler::lcnf::simp::config::Config>>::mk(<lean_types::lean::compiler::lcnf::simp::config::Config as Inhabited>::default_value())
+}
 /// `Lean.Compiler.LCNF.Simp.instInhabitedFunDeclInfo.default`: a scalar constant.
 pub fn lean_compiler_lcnf_simp_inst_inhabited_fun_decl_info_default() -> u8 {
     <lean_types::lean::compiler::lcnf::simp::fun_decl_info::FunDeclInfo as Inhabited>::default_value(

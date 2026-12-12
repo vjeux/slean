@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: ce30d5752cd7201a
+//! ports.txt fingerprint: d0f429e2018bfe5f
 
 lean_obj::export! {
     module lean_compiler_lcnf_alphaeqv = "Lean.Compiler.LCNF.AlphaEqv";
@@ -6706,6 +6706,12 @@ lean_obj::export! {
         fn l___private_Lean_Compiler_LCNF_ConfigOptions_0__Lean_Compiler_LCNF_initFn_00___x40_Lean_Compiler_LCNF_ConfigOptions_583794373____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
         boxed l___private_Lean_Compiler_LCNF_ConfigOptions_0__Lean_Compiler_LCNF_initFn_00___x40_Lean_Compiler_LCNF_ConfigOptions_583794373____hygCtx___hyg_4____boxed;
     }
+}
+
+lean_obj::export! {
+    pending lean_compiler_lcnf_simp_config_pending;
+    global l_Lean_Compiler_LCNF_Simp_instInhabitedConfig = crate::derived::lean_compiler_lcnf_simp_inst_inhabited_config;
+    global l_Lean_Compiler_LCNF_Simp_instInhabitedConfig_default = crate::derived::lean_compiler_lcnf_simp_inst_inhabited_config_default;
 }
 
 lean_obj::export! {
