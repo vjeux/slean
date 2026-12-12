@@ -403,6 +403,9 @@ enum Callee {
     /// A function no environment declares, in object code: a call or partial application raises
     /// the interpreter's error with this message (`get_decl` in `lookup_symbol`).
     Unknown(String),
+    /// In object code, a function of another module of the library (spec 015 FR13): called
+    /// through this object's lazy slot for its C symbol, resolved at its first use.
+    Lazy { sym: String, decl: Arc<Decl> },
 }
 
 /// Where compiled code goes.
@@ -1399,6 +1402,26 @@ impl Translator<'_, '_> {
                 self.charge_heartbeats(after)?;
                 Ok(r)
             }
+            Callee::Lazy { sym, decl } => {
+                // A function the reference interprets (a package's): no boxing to charge.
+                let mut args = Vec::new();
+                for (p, a) in decl.params().iter().zip(ys) {
+                    if matches!(p.ty, IrType::Void) {
+                        continue;
+                    }
+                    args.push(self.arg(a));
+                }
+                let args = if takes_array(decl.name(), args.len()) {
+                    vec![self.spill(&args)]
+                } else {
+                    args
+                };
+                let target = self.lazy_addr(&sym)?;
+                let sig = self.jit.signature(&decl, false);
+                let sig = self.b.import_signature(sig);
+                let c = self.b.ins().call_indirect(sig, target, &args);
+                Ok(self.b.inst_results(c)[0])
+            }
             Callee::Inline { cname, decl } => {
                 let (before, after) = if self.jit.is_aot() {
                     aot::boxing_heartbeats(&decl)
@@ -1698,6 +1721,10 @@ impl Translator<'_, '_> {
                     Callee::Direct { func, decl, .. } | Callee::Boxed { func, decl } => {
                         let fr = self.jit.m().declare_func_in_func(*func, self.b.func);
                         (self.b.ins().func_addr(types::I64, fr), decl.params().len())
+                    }
+                    Callee::Lazy { sym, decl } => {
+                        let (sym, n) = (sym.clone(), decl.params().len());
+                        (self.lazy_addr(&sym)?, n)
                     }
                     Callee::Interp(_) | Callee::Inline { .. } | Callee::Absolute { .. }
                         if !self.jit.is_aot() =>

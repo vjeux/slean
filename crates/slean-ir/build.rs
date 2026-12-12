@@ -35,7 +35,8 @@ fn main() {
     println!("cargo:rustc-env=SLEAN_IR_COMMIT={:016x}", h.finish());
     println!("cargo:rerun-if-changed=src");
     println!("cargo:rerun-if-changed=build.rs");
-    // Object code (`slean-ir aot`, then `run --dynlib`) calls `slean_ir_throw`, which the
-    // `slean-ir` binary references and exports.
+    // Object code (`slean-ir aot`, then `run --dynlib`) calls `slean_ir_throw` and
+    // `slean_aot_resolve`, which the `slean-ir` binary references and exports.
     println!("cargo:rustc-link-arg-bins=-Wl,--export-dynamic-symbol=slean_ir_throw");
+    println!("cargo:rustc-link-arg-bins=-Wl,--export-dynamic-symbol=slean_aot_resolve");
 }
