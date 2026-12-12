@@ -25,11 +25,7 @@ fn apps(f: Expr, args: Vec<Expr>) -> Expr {
 fn same(a: &Expr, b: &Expr) -> bool {
     a.as_obj().ptr_eq(b.as_obj())
 }
-macro_rules! orig {
-    ($f:ident($($a:expr),*)) => {
-        crate::exports::lean_expr::originals::$f($($a),*)
-    };
-}
+use super::expr::expr_panic;
 
 // ----- update*! -----
 
@@ -43,7 +39,8 @@ pub fn update_fvar_bang(e: &Expr, new: lean_types::lean::expr::FVarId) -> Expr {
                 Expr::fvar(new)
             }
         }
-        _ => orig!(update_fvar_bang(e, new)),
+        // `| _ => panic! "fvar expected"` (Expr.lean 1875:20)
+        _ => expr_panic("Lean.Expr.updateFVar!", 1875, 20, "fvar expected"),
     }
 }
 fn update_forall(e: &Expr, bi: BinderInfo, d: Expr, b: Expr) -> Expr {
@@ -84,14 +81,16 @@ fn update_lambda(e: &Expr, bi: BinderInfo, d: Expr, b: Expr) -> Expr {
 pub fn update_forall_e_bang(e: Expr, d: Expr, b: Expr) -> Expr {
     match e.view() {
         ExprView::ForallE { binder_info, .. } => update_forall(&e, binder_info, d, b),
-        _ => orig!(update_forall_e_bang(e, d, b)),
+        // `| _ => panic! "forall expected"` (Expr.lean 1939:24)
+        _ => expr_panic("Lean.Expr.updateForallE!", 1939, 24, "forall expected"),
     }
 }
 /// `Expr.updateLambdaE! e newDomain newBody`.
 pub fn update_lambda_e_bang(e: Expr, d: Expr, b: Expr) -> Expr {
     match e.view() {
         ExprView::Lam { binder_info, .. } => update_lambda(&e, binder_info, d, b),
-        _ => orig!(update_lambda_e_bang(e, d, b)),
+        // `| _ => panic! "lambda expected"` (Expr.lean 1959:20)
+        _ => expr_panic("Lean.Expr.updateLambdaE!", 1959, 20, "lambda expected"),
     }
 }
 /// `Expr.updateLetE! e newType newVal newBody`.
@@ -110,7 +109,8 @@ pub fn update_let_e_bang(e: Expr, t: Expr, v: Expr, b: Expr) -> Expr {
                 Expr::let_e(decl_name.clone(), t, v, b, nondep)
             }
         }
-        _ => orig!(update_let_e_bang(e, t, v, b)),
+        // `| _ => panic! "let expression expected"` (Expr.lean 1981:27)
+        _ => expr_panic("Lean.Expr.updateLetE!", 1981, 27, "let expression expected"),
     }
 }
 fn update_fn_u(e: &Expr, g: &Expr) -> Expr {
@@ -620,18 +620,21 @@ pub fn mk_int_lit(n: &Int) -> Expr {
         r
     }
 }
-/// `Expr.replaceFn e declName`: the head constant renamed; neither an application nor a
-/// constant panics as the original does.
+/// `Expr.replaceFn e declName`: the head constant renamed. A head that is neither an application
+/// nor a constant panics, and the default expression takes its place under the applications.
 pub fn replace_fn(e: Expr, n: Name) -> Expr {
-    fn go(e: &Expr, n: &Name) -> Option<Expr> {
+    fn go(e: &Expr, n: &Name) -> Expr {
         match e.view() {
-            ExprView::App { r#fn, arg } => Some(Expr::app(go(r#fn, n)?, arg.clone())),
-            ExprView::Const { us, .. } => Some(Expr::r#const(n.clone(), us.clone())),
-            _ => None,
+            ExprView::App { r#fn, arg } => Expr::app(go(r#fn, n), arg.clone()),
+            ExprView::Const { us, .. } => Expr::r#const(n.clone(), us.clone()),
+            // `| _ => panic! "function application or constant expected"` (Expr.lean 2458:9)
+            _ => expr_panic(
+                "Lean.Expr.replaceFn",
+                2458,
+                9,
+                "function application or constant expected",
+            ),
         }
     }
-    match go(&e, &n) {
-        Some(r) => r,
-        None => orig!(replace_fn(e, n)),
-    }
+    go(&e, &n)
 }

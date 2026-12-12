@@ -1077,8 +1077,25 @@ pub fn as_node(stx: &Syntax) -> lean_types::init::prelude::Subtype<Syntax, Obj> 
     };
     lean_types::init::prelude::Subtype::from_obj(n.into_obj())
 }
-/// `Syntax.eqWithInfoAndTraceReuse opts stx₁ stx₂`; the `trace.Elab.reuse` report is the
-/// original's.
+/// The `trace.Elab.reuse` report of a failed comparison: `dbg_trace "reuse stopped:\n{stx1.formatStx
+/// (showInfo := true)} !=\n{stx2.formatStx (showInfo := true)}"` (each format printed at the
+/// default width).
+fn trace_reuse_stopped(a: &Syntax, b: &Syntax) {
+    use lean_calls::init::data::format::basic::{DEF_WIDTH, pretty};
+    let show = |s: &Syntax| {
+        let f =
+            lean_calls::init::data::format::syntax::format_stx(s.clone(), LOption::none(), true);
+        pretty(f, DEF_WIDTH.get(), Nat::small(0), Nat::small(0))
+    };
+    let msg = LString::new(&format!(
+        "reuse stopped:\n{} !=\n{}",
+        show(a).as_str(),
+        show(b).as_str()
+    ));
+    let k = Closure::from_fn(1, |_| Obj::boxed(0));
+    let _: Obj = lean_calls::init::util::dbg_trace(msg, k.into_obj());
+}
+/// `Syntax.eqWithInfoAndTraceReuse opts stx₁ stx₂`.
 pub fn eq_with_info_and_trace_reuse(
     opts: &lean_types::lean::data::options::Options,
     a: Syntax,
@@ -1088,11 +1105,11 @@ pub fn eq_with_info_and_trace_reuse(
         return true;
     }
     if crate::data::options::get_bool(opts, &TRACE_ELAB_REUSE.get().clone(), false) {
-        return crate::exports::lean_syntax::originals::eq_with_info_and_trace_reuse(opts, a, b);
+        trace_reuse_stopped(&a, &b);
     }
     false
 }
-/// `Syntax.structRangeEqWithTraceReuse opts stx₁ stx₂`; the report as above.
+/// `Syntax.structRangeEqWithTraceReuse opts stx₁ stx₂`.
 pub fn struct_range_eq_with_trace_reuse(
     opts: &lean_types::lean::data::options::Options,
     a: Syntax,
@@ -1102,9 +1119,7 @@ pub fn struct_range_eq_with_trace_reuse(
         return true;
     }
     if crate::data::options::get_bool(opts, &TRACE_ELAB_REUSE.get().clone(), false) {
-        return crate::exports::lean_syntax::originals::struct_range_eq_with_trace_reuse(
-            opts, a, b,
-        );
+        trace_reuse_stopped(&a, &b);
     }
     false
 }
@@ -1216,11 +1231,28 @@ fn ident_components_u(stx: &Syntax, n_fields: Option<usize>) -> Option<(Vec<Synt
         .collect();
     Some((comps, seps))
 }
-fn n_fields_of(n: &LOption<Nat>) -> Option<Option<usize>> {
-    match n.get() {
-        None => Some(None),
-        Some(k) => k.to_u64().map(|k| Some(k as usize)),
-    }
+/// `nFields?`: a count past `usize` takes every field, as Lean's saturating subtraction does.
+fn n_fields_of(n: &LOption<Nat>) -> Option<usize> {
+    n.get().map(|k| {
+        k.to_u64()
+            .and_then(|k| usize::try_from(k).ok())
+            .unwrap_or(usize::MAX)
+    })
+}
+/// Lean's `unreachable!` in the `Lean.Syntax` declaration `decl` at `line:col`: the message, then
+/// `default`.
+fn syntax_unreachable<T: Value>(decl: &str, line: usize, col: usize, default: T) -> T {
+    let m = lean_calls::init::util::mk_panic_message_with_decl(
+        &LString::new("Lean.Syntax"),
+        &LString::new(decl),
+        Nat::small(line),
+        Nat::small(col),
+        &LString::new("unreachable code has been reached"),
+    );
+    lean_calls::init::prelude::panic_core(
+        &lean_types::init::prelude::Inhabited::from_obj(default.into_obj()),
+        m,
+    )
 }
 /// `Syntax.identComponents? stx nFields?`: the components of an identifier with original source
 /// info, and the `.` atoms between them.
@@ -1230,12 +1262,10 @@ pub fn ident_components_q(
 ) -> LOption<Prod<List<Syntax>, List<Syntax>>> {
     let stx = &stx;
     if !matches!(stx.view(), SyntaxView::Ident { .. }) {
-        // `unreachable!`, reported by the original.
-        return crate::exports::lean_syntax::originals::ident_components_q(stx.clone(), n_fields);
+        // `| _ => unreachable!` (Syntax.lean 342:9): `none`
+        return syntax_unreachable("Lean.Syntax.identComponents?", 342, 9, LOption::none());
     }
-    let Some(k) = n_fields_of(n_fields) else {
-        return crate::exports::lean_syntax::originals::ident_components_q(stx.clone(), n_fields);
-    };
+    let k = n_fields_of(n_fields);
     LOption::from_option(
         ident_components_u(stx, k).map(|(c, s)| Prod::new(List::from_vec(c), List::from_vec(s))),
     )
@@ -1248,11 +1278,10 @@ pub fn ident_components(stx: Syntax, n_fields: &LOption<Nat>) -> List<Syntax> {
         info, raw_val, val, ..
     } = stx.view()
     else {
-        return crate::exports::lean_syntax::originals::ident_components(stx.clone(), n_fields);
+        // `| _ => unreachable!` (Syntax.lean 377:9): `[]`
+        return syntax_unreachable("Lean.Syntax.identComponents", 377, 9, List::nil());
     };
-    let Some(k) = n_fields_of(n_fields) else {
-        return crate::exports::lean_syntax::originals::ident_components(stx.clone(), n_fields);
-    };
+    let k = n_fields_of(n_fields);
     let val = erase_macro_scopes(val);
     let parts = lean_calls::lean::data::name::get_num_parts(&val);
     if parts <= Nat::small(1) {

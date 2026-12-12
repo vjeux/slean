@@ -122,21 +122,43 @@ fn get_root(n: &Name) -> Name {
 fn root_string(m: &Name) -> String {
     name_to_string(get_root(m), false).as_str().to_owned()
 }
-/// `modToFilePath.go base mod`; `None` on a numeric component (the original panics).
-fn mod_path(base: &str, m: &Name) -> Option<String> {
+/// Lean's `panic! msg` in a declaration returning a path: the message for `decl` at `module`
+/// `line:col`, then the default path `""`.
+fn path_panic(module: &str, decl: &str, line: usize, col: usize, msg: &str) -> String {
+    let m = lean_calls::init::util::mk_panic_message_with_decl(
+        &LString::new(module),
+        &LString::new(decl),
+        lean_obj::Nat::small(line),
+        lean_obj::Nat::small(col),
+        &LString::new(msg),
+    );
+    let inst = lean_types::init::prelude::Inhabited::<FilePath>::from_obj(fp("").into_obj());
+    lean_calls::init::prelude::panic_core(&inst, m)
+        .to_string()
+        .as_str()
+        .to_owned()
+}
+/// `modToFilePath.go base mod`.
+fn mod_path(base: &str, m: &Name) -> String {
     match m.view() {
-        NameView::Anonymous => Some(base.to_owned()),
-        NameView::Str { pre, str } => Some(join(&mod_path(base, pre)?, str.as_str())),
-        _ => None,
+        NameView::Anonymous => base.to_owned(),
+        NameView::Str { pre, str } => join(&mod_path(base, pre), str.as_str()),
+        // `| Name.num _ _ => panic! "ill-formed import"` (Path.lean 52:20): `""`, which the
+        // components above it extend (`A.2.B` gives `/B`).
+        _ => path_panic(
+            "Lean.Util.Path",
+            "_private.Lean.Util.Path.0.Lean.modToFilePath.go",
+            52,
+            20,
+            "ill-formed import",
+        ),
     }
 }
 
 /// `modToFilePath base mod ext`.
 pub fn mod_to_file_path(base: &FilePath, m: Name, ext: &LString) -> FilePath {
-    match mod_path(base.to_string().as_str(), &m) {
-        Some(p) => fp(&add_extension(&p, ext.as_str())),
-        None => crate::exports::lean_util_path::originals::mod_to_file_path(base, m, ext),
-    }
+    let p = mod_path(base.to_string().as_str(), &m);
+    fp(&add_extension(&p, ext.as_str()))
 }
 fn find_root(sp: &List<FilePath>, ext: &str, m: &Name) -> Option<FilePath> {
     let pkg = root_string(m);
@@ -158,7 +180,7 @@ pub fn find_root_with_ext(
 }
 fn find_with(sp: &List<FilePath>, ext: &str, m: &Name) -> Option<String> {
     let root = find_root(sp, ext, m)?;
-    mod_path(root.to_string().as_str(), m).map(|p| add_extension(&p, ext))
+    Some(add_extension(&mod_path(root.to_string().as_str(), m), ext))
 }
 /// `SearchPath.findWithExt sp ext mod` (the file need not exist).
 pub fn find_with_ext(
@@ -221,15 +243,19 @@ pub fn get_src_search_path() -> Result<List<FilePath>, IoError> {
     all.push(fp(&src));
     Ok(List::from_vec(all))
 }
-/// `getBuildDir`: the parent of the binary's directory; a root directory panics as the original
-/// does.
+/// `getBuildDir`: the parent of the binary's directory.
 pub fn get_build_dir() -> Result<FilePath, IoError> {
     let dir = app_dir()?;
     match parent(dir.to_string().as_str()) {
         Some(p) => Ok(fp(p)),
-        // `get!` on a root directory: the original panics.
-        None => crate::exports::lean_util_path::originals::get_build_dir()
-            .map_err(|e| IoError::from_obj(e.into_obj())),
+        // `.get!` on a root directory (`Option.get!`, BasicAux.lean 22:14): `""`.
+        None => Ok(fp(&path_panic(
+            "Init.Data.Option.BasicAux",
+            "Option.get!",
+            22,
+            14,
+            "value is none",
+        ))),
     }
 }
 /// `realPathNormalized p` (`normalize` is the identity on Unix).
@@ -350,7 +376,7 @@ fn search_path_eq(a: &List<FilePath>, b: &List<FilePath>) -> bool {
 }
 
 /// `findOLean mod`: through the root-package cache (`oleanRootCacheRef`), valid while the search
-/// path is the one it was resolved against; an unknown package is reported by the original.
+/// path is the one it was resolved against.
 pub fn find_olean(m: Name) -> Result<FilePath, IoError> {
     use lean_types::{Prod, ProdApi};
     type Cache = List<Prod<Name, FilePath>>;
@@ -376,8 +402,17 @@ pub fn find_olean(m: Name) -> Result<FilePath, IoError> {
             olean_root_cache_ref().set(Prod::new(sp, cache).into_obj());
             Ok(mod_to_file_path(&root, m, &ext))
         }
-        None => crate::exports::lean_util_path::originals::find_olean(m)
-            .map_err(|e| IoError::from_obj(e.into_obj())),
+        None => {
+            let pkg = root_string(&m);
+            let entries: Vec<String> = sp
+                .iter()
+                .map(|p| p.to_string().as_str().to_owned())
+                .collect();
+            Err(IoError::user_error(LString::new(&format!(
+                "unknown module prefix '{pkg}'\n\nNo directory '{pkg}' or file '{pkg}.olean' in the search path entries:\n{}",
+                entries.join("\n")
+            ))))
+        }
     }
 }
 
