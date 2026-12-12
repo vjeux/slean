@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: fc30899821a11c42
+//! ports.txt fingerprint: 350dc8ee1c86be43
 
 lean_obj::export! {
     module lean_elab_deriving_typename = "Lean.Elab.Deriving.TypeName";
@@ -166,6 +166,10 @@ lean_obj::export! {
     port "Lean.Elab.Command.elabCbvSimprocPattern" = crate::elab::tactic::cbv_simproc::exports::command_elab_cbv_simproc_pattern {
         fn l_Lean_Elab_Command_elabCbvSimprocPattern(x0: lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: void) -> eio () via lean_types::monad::CommandM<'_>;
         boxed l_Lean_Elab_Command_elabCbvSimprocPattern___boxed;
+    }
+    port "Lean.Elab.Command.elabCbvSimprocPatternBuiltin" = crate::elab::tactic::cbv_simproc::exports::command_elab_cbv_simproc_pattern_builtin {
+        fn l_Lean_Elab_Command_elabCbvSimprocPatternBuiltin(x0: lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: void) -> eio () via lean_types::monad::CommandM<'_>;
+        boxed l_Lean_Elab_Command_elabCbvSimprocPatternBuiltin___boxed;
     }
     port "Lean.Elab.elabCbvSimprocPattern" = crate::elab::tactic::cbv_simproc::exports::elab_cbv_simproc_pattern {
         fn l_Lean_Elab_elabCbvSimprocPattern(x0: lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::MetaM<'_>;
@@ -681,6 +685,10 @@ lean_obj::export! {
     port "Lean.Elab.Tactic.Try.elabTryCore" = crate::elab::tactic::r#try::exports::elab_try_core {
         fn l_Lean_Elab_Tactic_Try_elabTryCore(x0: lean_types::init::prelude::Syntax, x1: lean_types::init::r#try::Config, x2: lean_types::lean::message::MessageData, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio () via lean_types::monad::TacticM<'_>;
         boxed l_Lean_Elab_Tactic_Try_elabTryCore___boxed;
+    }
+    port "Lean.Elab.Tactic.Try.elabRegisterTryTactic" = crate::elab::tactic::r#try::exports::elab_register_try_tactic {
+        fn l_Lean_Elab_Tactic_Try_elabRegisterTryTactic(x0: &lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: void) -> eio () via lean_types::monad::CommandM<'_>;
+        boxed l_Lean_Elab_Tactic_Try_elabRegisterTryTactic___boxed;
     }
     port "Lean.Elab.Tactic.Try.collectTryCoreSuggestions" = crate::elab::tactic::r#try::exports::collect_try_core_suggestions {
         fn l_Lean_Elab_Tactic_Try_collectTryCoreSuggestions(x0: lean_types::init::r#try::Config, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_obj::LArray<lean_types::init::prelude::TSyntax> via lean_types::monad::TacticM<'_>;
@@ -2194,6 +2202,10 @@ lean_obj::export! {
     port "Lean.Meta.Tactic.TryThis.addSuggestion" = crate::meta::tactic::try_this::exports::add_suggestion {
         fn l_Lean_Meta_Tactic_TryThis_addSuggestion(x0: lean_types::init::prelude::Syntax, x1: lean_types::lean::meta::try_this::Suggestion, x2: lean_types::Option<lean_types::init::prelude::Syntax>, x3: lean_obj::LString, x4: lean_types::Option<lean_obj::LString>, x5: u8 as lean_types::lean::meta::hint::DiffGranularity, x6: lean_types::lean::message::MessageData, x7: slot, x8: slot cell, x9: void) -> eio () via lean_types::monad::CoreM<'_>;
         boxed l_Lean_Meta_Tactic_TryThis_addSuggestion___boxed;
+    }
+    port "_private.Lean.Meta.Tactic.TryThis.0.Lean.Meta.Tactic.TryThis.tryThisProvider" = crate::meta::tactic::try_this::exports::try_this_provider {
+        fn l___private_Lean_Meta_Tactic_TryThis_0__Lean_Meta_Tactic_TryThis_tryThisProvider(x0: lean_types::lean::data::lsp::code_actions::CodeActionParams, x1: lean_types::lean::server::snapshots::Snapshot, x2: &lean_types::lean::server::requests::RequestContext, x3: void) -> eio lean_obj::LArray<lean_types::lean::server::code_actions::basic::LazyCodeAction>;
+        boxed l___private_Lean_Meta_Tactic_TryThis_0__Lean_Meta_Tactic_TryThis_tryThisProvider___boxed;
     }
     port "Lean.Meta.Tactic.TryThis.addSuggestions" = crate::meta::tactic::try_this::exports::add_suggestions {
         fn l_Lean_Meta_Tactic_TryThis_addSuggestions(x0: lean_types::init::prelude::Syntax, x1: lean_obj::LArray<lean_types::lean::meta::try_this::Suggestion>, x2: lean_types::Option<lean_types::init::prelude::Syntax>, x3: lean_obj::LString, x4: &lean_types::Option<lean_types::lean::data::json::basic::Json>, x5: lean_types::Option<lean_obj::LString>, x6: u8 as lean_types::lean::meta::hint::DiffGranularity, x7: lean_types::lean::message::MessageData, x8: slot, x9: slot cell, x10: void) -> eio () via lean_types::monad::CoreM<'_>;

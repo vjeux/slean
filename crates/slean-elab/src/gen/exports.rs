@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 47b7b5c15af402ae
+//! ports.txt fingerprint: be055baeb0c42ba3
 
 lean_obj::export! {
     module lean_elab = "Lean.Elab";
@@ -2904,6 +2904,26 @@ lean_obj::export! {
     port "Lean.Elab.ConfigEval.elabDeriveEvalExprUsingMeta" = crate::config_eval::builtins::entries::elab_derive_eval_expr_using_meta {
         fn l_Lean_Elab_ConfigEval_elabDeriveEvalExprUsingMeta(x0: lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: void) -> eio () via lean_types::monad::CommandM<'_>;
         boxed l_Lean_Elab_ConfigEval_elabDeriveEvalExprUsingMeta___boxed;
+    }
+    port "_private.Lean.Elab.ConfigEval.Builtins.0.Lean.Elab.ConfigEval.checkDefEvalConfigItemCmd" = crate::config_eval::builtins::missing_docs_entries::check_def_eval_config_item_cmd {
+        fn l___private_Lean_Elab_ConfigEval_Builtins_0__Lean_Elab_ConfigEval_checkDefEvalConfigItemCmd(x0: &lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: void) -> eio () via lean_types::monad::CommandM<'_>;
+        boxed l___private_Lean_Elab_ConfigEval_Builtins_0__Lean_Elab_ConfigEval_checkDefEvalConfigItemCmd___boxed;
+    }
+    port "_private.Lean.Elab.ConfigEval.Builtins.0.Lean.Elab.ConfigEval.checkDeclareCoreConfigElab" = crate::config_eval::builtins::missing_docs_entries::check_declare_core_config_elab {
+        fn l___private_Lean_Elab_ConfigEval_Builtins_0__Lean_Elab_ConfigEval_checkDeclareCoreConfigElab(x0: &lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: void) -> eio () via lean_types::monad::CommandM<'_>;
+        boxed l___private_Lean_Elab_ConfigEval_Builtins_0__Lean_Elab_ConfigEval_checkDeclareCoreConfigElab___boxed;
+    }
+    port "_private.Lean.Elab.ConfigEval.Builtins.0.Lean.Elab.ConfigEval.checkDeclareTermConfigElab" = crate::config_eval::builtins::missing_docs_entries::check_declare_term_config_elab {
+        fn l___private_Lean_Elab_ConfigEval_Builtins_0__Lean_Elab_ConfigEval_checkDeclareTermConfigElab(x0: &lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: void) -> eio () via lean_types::monad::CommandM<'_>;
+        boxed l___private_Lean_Elab_ConfigEval_Builtins_0__Lean_Elab_ConfigEval_checkDeclareTermConfigElab___boxed;
+    }
+    port "_private.Lean.Elab.ConfigEval.Builtins.0.Lean.Elab.ConfigEval.checkDeclareTacticConfig" = crate::config_eval::builtins::missing_docs_entries::check_declare_tactic_config {
+        fn l___private_Lean_Elab_ConfigEval_Builtins_0__Lean_Elab_ConfigEval_checkDeclareTacticConfig(x0: &lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: void) -> eio () via lean_types::monad::CommandM<'_>;
+        boxed l___private_Lean_Elab_ConfigEval_Builtins_0__Lean_Elab_ConfigEval_checkDeclareTacticConfig___boxed;
+    }
+    port "_private.Lean.Elab.ConfigEval.Builtins.0.Lean.Elab.ConfigEval.checkCommandConfigElab" = crate::config_eval::builtins::missing_docs_entries::check_command_config_elab {
+        fn l___private_Lean_Elab_ConfigEval_Builtins_0__Lean_Elab_ConfigEval_checkCommandConfigElab(x0: &lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: void) -> eio () via lean_types::monad::CommandM<'_>;
+        boxed l___private_Lean_Elab_ConfigEval_Builtins_0__Lean_Elab_ConfigEval_checkCommandConfigElab___boxed;
     }
     port "Lean.Elab.ConfigEval.expandEnsureEvalTermExprInstance" = crate::config_eval::builtins::macro_entries::expand_ensure_eval_term_expr_instance {
         fn l_Lean_Elab_ConfigEval_expandEnsureEvalTermExprInstance(x0: lean_types::init::prelude::Syntax, x1: &lean_types::init::prelude::Context, x2: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_types::init::prelude::Syntax>;
