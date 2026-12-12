@@ -524,10 +524,13 @@ pub fn info_state_substitute_lazy_finish(
     _done: &Obj,
 ) -> Obj {
     use lean_types::lean::elab::info_tree::types::{InfoState, InfoStateApi as _};
-    let trees = lean_calls::lean::elab::info_tree::basic::substitute_lazy_trees(
-        Value::from_obj(s),
-        Value::from_obj(trees),
+    // `s.trees.map (·.substitute <| s.lazyAssignment.map (·.get))`
+    let s = InfoState::from_obj(s);
+    let lazy: PersistentHashMap<MVarId, InfoTree> = s.lazy_assignment().foldl(
+        PersistentHashMapExt::empty(),
+        |acc: PersistentHashMap<MVarId, InfoTree>, k, t| acc.insert(k.clone(), t.get().clone()),
     );
+    let trees = pa_map(Trees::from_obj(trees), &mut |t| substitute(t, &lazy));
     InfoState::mk(
         enabled != 0,
         Value::from_obj(assignment),
