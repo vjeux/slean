@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: dbd5e908178e3cbc
+//! ports.txt fingerprint: a5522b886159b332
 
 lean_obj::export! {
     module lean = "Lean";
@@ -14160,6 +14160,10 @@ lean_obj::export! {
         fn l_Lean_Syntax_rewriteBottomUpM(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_obj::Obj, x3: lean_types::init::prelude::Syntax) -> lean_obj::Obj;
         red_arg l_Lean_Syntax_rewriteBottomUpM___redArg(x1, x2, x3);
     }
+    port "_private.Lean.Syntax.0.Lean.Syntax.chooseNiceTrailStop" = crate::vocab::syntax::choose_nice_trail_stop {
+        fn l___private_Lean_Syntax_0__Lean_Syntax_chooseNiceTrailStop(x0: &lean_types::init::prelude::SubstringRaw) -> lean_types::init::prelude::PosRaw;
+        boxed l___private_Lean_Syntax_0__Lean_Syntax_chooseNiceTrailStop___boxed;
+    }
 }
 
 lean_obj::export! {
@@ -16992,14 +16996,6 @@ lean_obj::export! {
     }
     port "Lean.Level.mvar._override" = crate::vocab::level::mvar_override {
         fn l_Lean_Level_mvar___override(x0: lean_types::lean::level::LevelMVarId) -> lean_types::lean::level::Level;
-    }
-}
-
-lean_obj::export! {
-    pending lean_syntax_pending;
-    port "_private.Lean.Syntax.0.Lean.Syntax.chooseNiceTrailStop" = crate::vocab::syntax::choose_nice_trail_stop {
-        fn l___private_Lean_Syntax_0__Lean_Syntax_chooseNiceTrailStop(x0: &lean_types::init::prelude::SubstringRaw) -> lean_types::init::prelude::PosRaw;
-        boxed l___private_Lean_Syntax_0__Lean_Syntax_chooseNiceTrailStop___boxed;
     }
 }
 
