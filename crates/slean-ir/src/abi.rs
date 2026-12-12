@@ -139,28 +139,55 @@ pub fn print_error(msg: &str) {
 
 type GetHeartbeats = unsafe extern "C" fn() -> u64;
 type SetHeartbeats = unsafe extern "C" fn(u64);
+/// `void lean::register_thread_finalizer(void (*)(void *), void *)`: no precondition.
+type RegisterThreadFinalizer = extern "C" fn(extern "C" fn(*mut c_void), *mut c_void);
 
-/// Lean's `lean::get_num_heartbeats` and `lean::set_heartbeats` (C++ symbols of the runtime,
-/// which slean-rt exports too): the only way to read and restore the count without allocating.
-/// A runtime without them is an error, not a silent change of every command's heartbeats.
-fn heartbeat_fns() -> (GetHeartbeats, SetHeartbeats) {
-    static F: std::sync::OnceLock<(usize, usize)> = std::sync::OnceLock::new();
-    let &(g, s) = F.get_or_init(|| {
-        let get = lookup_symbol("_ZN4lean18get_num_heartbeatsEv");
-        let set = lookup_symbol("_ZN4lean14set_heartbeatsEm");
-        if get.is_null() || set.is_null() {
-            panic!(
-                "slean-ir: the Lean runtime of this process does not export lean::get_num_heartbeats and lean::set_heartbeats; heartbeats would not match Lean's"
-            );
-        }
-        (get as usize, set as usize)
+/// Lean's `lean::get_num_heartbeats`, `lean::set_heartbeats` and
+/// `lean::register_thread_finalizer` (C++ symbols of the runtime, which slean-rt exports too),
+/// each `None` when the process has no such symbol (unit tests link no runtime).
+fn cxx_fns() -> (
+    Option<GetHeartbeats>,
+    Option<SetHeartbeats>,
+    Option<RegisterThreadFinalizer>,
+) {
+    static F: std::sync::OnceLock<(usize, usize, usize)> = std::sync::OnceLock::new();
+    let &(g, s, r) = F.get_or_init(|| {
+        (
+            lookup_symbol("_ZN4lean18get_num_heartbeatsEv") as usize,
+            lookup_symbol("_ZN4lean14set_heartbeatsEm") as usize,
+            lookup_symbol("_ZN4lean25register_thread_finalizerEPFvPvES0_") as usize,
+        )
     });
-    // SAFETY: the C++ functions `uint64_t get_num_heartbeats()` and `void set_heartbeats(uint64_t)`.
+    // SAFETY: each address is 0 (`None`: function pointers have the null niche) or the C++
+    // function `uint64_t get_num_heartbeats()`, `void set_heartbeats(uint64_t)` or
+    // `void register_thread_finalizer(void (*)(void *), void *)`.
     unsafe {
         (
-            std::mem::transmute::<usize, GetHeartbeats>(g),
-            std::mem::transmute::<usize, SetHeartbeats>(s),
+            std::mem::transmute::<usize, Option<GetHeartbeats>>(g),
+            std::mem::transmute::<usize, Option<SetHeartbeats>>(s),
+            std::mem::transmute::<usize, Option<RegisterThreadFinalizer>>(r),
         )
+    }
+}
+
+/// Lean's `lean::get_num_heartbeats` and `lean::set_heartbeats`: the only way to read and restore
+/// the count without allocating. A runtime without them is an error, not a silent change of every
+/// command's heartbeats.
+fn heartbeat_fns() -> (GetHeartbeats, SetHeartbeats) {
+    match cxx_fns() {
+        (Some(get), Some(set), _) => (get, set),
+        _ => panic!(
+            "slean-ir: the Lean runtime of this process does not export lean::get_num_heartbeats and lean::set_heartbeats; heartbeats would not match Lean's"
+        ),
+    }
+}
+
+/// Runs `f(p)` when this thread ends its Lean code (`lean_finalize_thread`, the end of a task
+/// manager thread): Lean's `register_thread_finalizer`, for per-thread state that must be freed
+/// while the runtime is alive. Nothing without a runtime (unit tests).
+pub fn register_thread_finalizer(f: extern "C" fn(*mut c_void), p: *mut c_void) {
+    if let (_, _, Some(register)) = cxx_fns() {
+        register(f, p);
     }
 }
 
