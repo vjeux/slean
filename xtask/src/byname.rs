@@ -129,6 +129,11 @@ pub const DYNAMIC: &[(&str, &str, &str)] = &[
         "slean-ir's test driver: the symbol given on its command line",
     ),
     (
+        "crates/slean-ir/tests/runtime_imports.rs",
+        "lookup_symbol",
+        "slean-ir's spec 015 FR15 test: each name of JIT_RUNTIME_IMPORTS (listed as jit-import rows)",
+    ),
+    (
         "crates/slean-frontend/src/cpp/dynlib.rs",
         "*",
         "Lean's loadDynlib / Symbol.runAsInit: user dynlibs and the init symbols Lean's code names",
