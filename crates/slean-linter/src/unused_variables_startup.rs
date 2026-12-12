@@ -2,8 +2,6 @@
 //! builtin `IgnoreFunction`s its `builtin_initialize addBuiltinUnusedVariablesIgnoreFn (fun _
 //! stack opts => …)` blocks register, each lambda an exported entry (spec 002 FR26) and each
 //! `initFn` its registration. Ported by kernel perf (the all-Rust finish line's init steps).
-//! The `@[extern]`/`@[implemented_by]` one (its quotation match over `declModifiers`) is still
-//! compiled.
 
 use lean_obj::closure::Closure;
 use lean_obj::{LString, Nat, Obj, Value as _};
@@ -213,6 +211,101 @@ pub fn ignore_pattern_var(_decl: &Obj, stack: Obj, opts: &Obj) -> u8 {
     }))
 }
 
+fn arg(stx: &Syntax, i: usize) -> Syntax {
+    lean_calls::init::prelude::get_arg(stx, &Nat::small(i))
+}
+
+fn matches_null(stx: &Syntax, n: usize) -> bool {
+    lean_calls::init::prelude::matches_null(stx.clone(), &Nat::small(n))
+}
+
+/// `Syntax.isNone`: `missing`, or a null node without arguments.
+fn is_none(stx: &Syntax) -> bool {
+    use lean_types::init::prelude::SyntaxView;
+    match stx.view() {
+        SyntaxView::Node { kind, args, .. } => *kind == name(&["null"]) && args.is_empty(),
+        SyntaxView::Missing => true,
+        _ => false,
+    }
+}
+
+/// An optional part `$[k]?` of a quotation pattern: absent, or a one-element null node holding
+/// a node of kind `k` (any node when `k` is `None`).
+fn optional(stx: &Syntax, k: Option<&[&str]>) -> bool {
+    is_none(stx) || (matches_null(stx, 1) && k.is_none_or(|k| kind_is(&arg(stx, 0), k)))
+}
+
+/// `match mods with | `(declModifiersT| $[$_:docComment]? @[$[$attrs:attr],*] $[$vis]?
+/// $[protected]? $[noncomputable]?) => attrs.any (fun attr => attr.raw.isOfKind
+/// ``Parser.Attr.extern || attr matches `(attr| implemented_by $_)) | _ => false`, as the
+/// quotation compiles: the attributes present, every instance without an attribute kind, no
+/// `unsafe` and no `partial`/`nonrec`.
+fn foreign_attrs(mods: &Syntax) -> bool {
+    let cmd = |k: &'static str| -> [&'static str; 4] { ["Lean", "Parser", "Command", k] };
+    if !kind_is(mods, &cmd("declModifiers")) || !optional(&arg(mods, 0), Some(&cmd("docComment"))) {
+        return false;
+    }
+    let attrs_opt = arg(mods, 1);
+    if !matches_null(&attrs_opt, 1) {
+        return false;
+    }
+    let attributes = arg(&attrs_opt, 0);
+    if !kind_is(&attributes, &["Lean", "Parser", "Term", "attributes"]) {
+        return false;
+    }
+    // `$[$attrs:attr],*`: the separated list's elements, each an `attrInstance` with an empty
+    // `attrKind`, their attributes collected.
+    let elems = lean_calls::init::prelude::get_args(&arg(&attributes, 1));
+    let mut attrs = Vec::new();
+    for inst in elems.iter().step_by(2) {
+        if !kind_is(inst, &["Lean", "Parser", "Term", "attrInstance"]) {
+            return false;
+        }
+        let kind = arg(inst, 0);
+        if !kind_is(&kind, &["Lean", "Parser", "Term", "attrKind"])
+            || !matches_null(&arg(&kind, 0), 0)
+        {
+            return false;
+        }
+        attrs.push(arg(inst, 1));
+    }
+    if !optional(&arg(mods, 2), None)
+        || !optional(&arg(mods, 3), Some(&cmd("protected")))
+        || !optional(&arg(mods, 4), Some(&cmd("noncomputable")))
+        || !matches_null(&arg(mods, 5), 0)
+        || !matches_null(&arg(mods, 6), 0)
+    {
+        return false;
+    }
+    let implemented_by = name(&["implemented_by"]);
+    attrs.iter().any(|a| {
+        kind_is(a, &["Lean", "Parser", "Attr", "extern"])
+            || (kind_is(a, &["Lean", "Parser", "Attr", "simple"])
+                && lean_calls::init::prelude::matches_ident(&arg(a, 0), &implemented_by)
+                && matches_null(&arg(a, 1), 1))
+    })
+}
+
+/// A definition with a foreign implementation, `@[extern "bla"] def foo (unused : Nat) : Nat :=
+/// …` or `@[implemented_by bla] def foo (unused : Nat) : Nat := …`.
+pub fn ignore_foreign_def_binder(_decl: &Obj, stack: Obj, _opts: &Obj) -> u8 {
+    let s = entries(&stack);
+    u8::from(
+        matches(
+            &s,
+            &[
+                NULL,
+                None,
+                NULL,
+                None,
+                None,
+                Some(&["Lean", "Parser", "Command", "declaration"]),
+            ],
+        ) && at_is_any(&s, 3, &[OPT_DECL_SIG, DECL_SIG])
+            && s.get(5).is_some_and(|(stx, _)| foreign_attrs(&arg(stx, 0))),
+    )
+}
+
 lean_obj::import! {
     pap fn variable_pap() -> Closure = "l___private_Lean_Linter_UnusedVariables_0__Lean_Linter_initFn___lam__0_00___x40_Lean_Linter_UnusedVariables_3567963054____hygCtx___hyg_2____boxed" / 3;
     pap fn structure_inductive_pap() -> Closure = "l___private_Lean_Linter_UnusedVariables_0__Lean_Linter_initFn___lam__0_00___x40_Lean_Linter_UnusedVariables_1718240125____hygCtx___hyg_2____boxed" / 3;
@@ -223,6 +316,7 @@ lean_obj::import! {
     pap fn decl_sig_fun_arg_pap() -> Closure = "l___private_Lean_Linter_UnusedVariables_0__Lean_Linter_initFn___lam__0_00___x40_Lean_Linter_UnusedVariables_3301546665____hygCtx___hyg_2____boxed" / 3;
     pap fn fun_binder_pap() -> Closure = "l___private_Lean_Linter_UnusedVariables_0__Lean_Linter_initFn___lam__0_00___x40_Lean_Linter_UnusedVariables_625197502____hygCtx___hyg_2____boxed" / 3;
     pap fn pattern_var_pap() -> Closure = "l___private_Lean_Linter_UnusedVariables_0__Lean_Linter_initFn___lam__0_00___x40_Lean_Linter_UnusedVariables_727354328____hygCtx___hyg_2____boxed" / 3;
+    pap fn foreign_def_pap() -> Closure = "l___private_Lean_Linter_UnusedVariables_0__Lean_Linter_initFn___lam__0_00___x40_Lean_Linter_UnusedVariables_1110682914____hygCtx___hyg_2____boxed" / 3;
 }
 
 /// `addBuiltinUnusedVariablesIgnoreFn h`.
@@ -257,4 +351,7 @@ pub fn init_fn_ignore_fun_binder() -> IoResult<()> {
 }
 pub fn init_fn_ignore_pattern_var() -> IoResult<()> {
     add(pattern_var_pap())
+}
+pub fn init_fn_ignore_foreign_def_binder() -> IoResult<()> {
+    add(foreign_def_pap())
 }
