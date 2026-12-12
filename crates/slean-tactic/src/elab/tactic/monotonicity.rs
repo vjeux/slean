@@ -585,6 +585,11 @@ pub mod exports {
         super::solve_mono(m, &FailK::Lean(fail_k), &goal).map(|()| Obj::boxed(0))
     }
 
+    #[lean_obj::builtin_tactic(
+        "Lean.Order.monotonicity",
+        decl = "Lean.Meta.Monotonicity.evalMonotonicity",
+        lean_src = "Lean/Elab/Tactic/Monotonicity.lean:216"
+    )]
     pub fn eval_monotonicity(
         t: &mut lean_types::monad::TacticM<'_>,
         stx: &lean_types::init::prelude::Syntax,

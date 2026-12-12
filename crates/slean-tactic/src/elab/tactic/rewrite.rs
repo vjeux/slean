@@ -575,6 +575,13 @@ pub mod exports {
         super::finish_elab_rewrite(m, r)
     }
 
+    #[lean_obj::builtin_tactic(
+        "Lean.Parser.Tactic.rewriteSeq",
+        decl = "Lean.Elab.Tactic.evalRewriteSeq",
+        lean_src = "Lean/Elab/Tactic/Rewrite.lean:71",
+        range = "71:48-78:91",
+        selection = "71:52-71:66"
+    )]
     pub fn eval_rewrite_seq(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
         crate::init_ports();
         super::eval_rewrite_seq(t, stx)

@@ -197,6 +197,13 @@ pub fn init() {
 pub mod exports {
     use super::*;
 
+    #[lean_obj::builtin_tactic(
+        "Lean.Parser.Tactic.match",
+        decl = "Lean.Elab.Tactic.evalMatch",
+        lean_src = "Lean/Elab/Tactic/Match.lean:53",
+        range = "53:0-58:52",
+        selection = "53:4-53:13"
+    )]
     pub fn eval_match(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::init_ports();
         super::eval_match(t, &stx)

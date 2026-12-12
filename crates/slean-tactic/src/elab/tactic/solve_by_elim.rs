@@ -433,16 +433,41 @@ pub mod exports {
         )
     }
 
+    #[lean_obj::builtin_tactic(
+        "Lean.Parser.Tactic.applyAssumption",
+        decl = "Lean.Elab.Tactic.SolveByElim.evalApplyAssumption",
+        lean_src = "Lean/Elab/Tactic/SolveByElim.lean:69",
+        range = "69:0-79:31",
+        selection = "69:4-69:23"
+    )]
     pub fn eval_apply_assumption(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::init_ports();
         super::eval_apply_assumption(t, &stx)
     }
 
+    /// Elaborator for apply_rules.
+    ///
+    /// See `Lean.MVarId.applyRules` for a `MetaM` level analogue of this tactic.
+    #[lean_obj::builtin_tactic(
+        "Lean.Parser.Tactic.applyRules",
+        decl = "Lean.Elab.Tactic.SolveByElim.evalApplyRules",
+        lean_src = "Lean/Elab/Tactic/SolveByElim.lean:87",
+        doc,
+        range = "87:0-95:31",
+        selection = "87:4-87:18"
+    )]
     pub fn eval_apply_rules(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::init_ports();
         super::eval_apply_rules(t, &stx)
     }
 
+    #[lean_obj::builtin_tactic(
+        "Lean.Parser.Tactic.solveByElim",
+        decl = "Lean.Elab.Tactic.SolveByElim.evalSolveByElim",
+        lean_src = "Lean/Elab/Tactic/SolveByElim.lean:98",
+        range = "98:0-111:31",
+        selection = "98:4-98:19"
+    )]
     pub fn eval_solve_by_elim(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::init_ports();
         super::eval_solve_by_elim(t, &stx)

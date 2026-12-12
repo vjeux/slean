@@ -2107,10 +2107,24 @@ pub mod exports {
         super::warn_unused_simp_args_used_thm_id_of_simp_theorem(m, &thm)
     }
 
+    #[lean_obj::builtin_tactic(
+        "Lean.Parser.Tactic.simp",
+        decl = "Lean.Elab.Tactic.evalSimp",
+        lean_src = "Lean/Elab/Tactic/Simp.lean:432",
+        range = "432:42-438:19",
+        selection = "432:46-432:54"
+    )]
     pub fn eval_simp(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         super::eval_simp(t, &stx)
     }
 
+    #[lean_obj::builtin_tactic(
+        "Lean.Parser.Tactic.simpAll",
+        decl = "Lean.Elab.Tactic.evalSimpAll",
+        lean_src = "Lean/Elab/Tactic/Simp.lean:440",
+        range = "440:45-448:19",
+        selection = "440:49-440:60"
+    )]
     pub fn eval_simp_all(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         super::eval_simp_all(t, &stx)
     }
@@ -2233,6 +2247,13 @@ pub mod exports {
         super::apply_star_arg(m, ctx)
     }
 
+    #[lean_obj::builtin_tactic(
+        "Lean.Parser.Tactic.dsimp",
+        decl = "Lean.Elab.Tactic.evalDSimp",
+        lean_src = "Lean/Elab/Tactic/Simp.lean:470",
+        range = "470:43-472:55",
+        selection = "470:47-470:56"
+    )]
     pub fn eval_dsimp(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::init_ports();
         super::eval_dsimp(t, &stx)

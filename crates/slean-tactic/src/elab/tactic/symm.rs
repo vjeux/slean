@@ -80,11 +80,25 @@ pub fn eval_symm_saturate(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()>
 pub mod exports {
     use super::*;
 
+    #[lean_obj::builtin_tactic(
+        "Lean.Parser.Tactic.symm",
+        decl = "Lean.Elab.Tactic.evalSymm",
+        lean_src = "Lean/Elab/Tactic/Symm.lean:13",
+        range = "13:0-20:31",
+        selection = "13:4-13:12"
+    )]
     pub fn eval_symm(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::init_ports();
         super::eval_symm(t, &stx)
     }
 
+    #[lean_obj::builtin_tactic(
+        "Lean.Parser.Tactic.symmSaturate",
+        decl = "Lean.Elab.Tactic.evalSymmSaturate",
+        lean_src = "Lean/Elab/Tactic/Symm.lean:23",
+        range = "23:0-27:31",
+        selection = "23:4-23:20"
+    )]
     pub fn eval_symm_saturate(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::init_ports();
         super::eval_symm_saturate(t, &stx)

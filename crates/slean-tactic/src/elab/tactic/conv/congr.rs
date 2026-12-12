@@ -319,6 +319,13 @@ pub fn congr(
 }
 
 /// `evalCongr`: `congr`.
+#[lean_obj::builtin_tactic(
+    "Lean.Parser.Tactic.Conv.congr",
+    decl = "Lean.Elab.Tactic.Conv.evalCongr",
+    lean_src = "Lean/Elab/Tactic/Conv/Congr.lean:75",
+    range = "75:48-76:64",
+    selection = "75:52-75:61"
+)]
 pub fn eval_congr(t: &mut TacticM<'_>, _stx: &Syntax) -> TacticResult<()> {
     let g = get_main_goal(t)?;
     let gs = congr(meta(t), &g, false, true)?;
@@ -664,16 +671,37 @@ pub fn elab_arg(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
 }
 
 /// `evalLhs`: `lhs`.
+#[lean_obj::builtin_tactic(
+    "Lean.Parser.Tactic.Conv.lhs",
+    decl = "Lean.Elab.Tactic.Conv.evalLhs",
+    lean_src = "Lean/Elab/Tactic/Conv/Congr.lean:97",
+    range = "97:46-99:54",
+    selection = "97:50-97:57"
+)]
 pub fn eval_lhs(t: &mut TacticM<'_>, _stx: &Syntax) -> TacticResult<()> {
     eval_arg(t, "lhs", -2, false)
 }
 
 /// `evalRhs`: `rhs`.
+#[lean_obj::builtin_tactic(
+    "Lean.Parser.Tactic.Conv.rhs",
+    decl = "Lean.Elab.Tactic.Conv.evalRhs",
+    lean_src = "Lean/Elab/Tactic/Conv/Congr.lean:101",
+    range = "101:46-103:54",
+    selection = "101:50-101:57"
+)]
 pub fn eval_rhs(t: &mut TacticM<'_>, _stx: &Syntax) -> TacticResult<()> {
     eval_arg(t, "rhs", -1, false)
 }
 
 /// `evalFun`: `fun`, the function of an application.
+#[lean_obj::builtin_tactic(
+    "Lean.Parser.Tactic.Conv.fun",
+    decl = "Lean.Elab.Tactic.Conv.evalFun",
+    lean_src = "Lean/Elab/Tactic/Conv/Congr.lean:131",
+    range = "131:48-143:37",
+    selection = "131:52-131:59"
+)]
 pub fn eval_fun(t: &mut TacticM<'_>, _stx: &Syntax) -> TacticResult<()> {
     let g = get_main_goal(t)?;
     let new_goal = meta(t).with_mvar_context(&g, |m| {
@@ -841,6 +869,13 @@ fn ext(t: &mut TacticM<'_>, user_name: Option<Name>) -> TacticResult<()> {
 }
 
 /// `evalExt`: `ext x₁ ... xₙ`.
+#[lean_obj::builtin_tactic(
+    "Lean.Parser.Tactic.Conv.ext",
+    decl = "Lean.Elab.Tactic.Conv.evalExt",
+    lean_src = "Lean/Elab/Tactic/Conv/Congr.lean:207",
+    range = "207:46-213:32",
+    selection = "207:50-207:57"
+)]
 pub fn eval_ext(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     let ids: Vec<Syntax> = syntax::args(&syntax::arg(stx, 1)).iter().cloned().collect();
     if ids.is_empty() {
@@ -877,6 +912,11 @@ pub mod exports {
 
     tactic_exports!(eval_congr, eval_lhs, eval_rhs, eval_fun, eval_ext);
 
+    #[lean_obj::builtin_tactic(
+        "Lean.Parser.Tactic.Conv.arg",
+        decl = "Lean.Elab.Tactic.Conv.elabArg",
+        lean_src = "Lean/Elab/Tactic/Conv/Congr.lean:234"
+    )]
     pub fn elab_arg(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::init_ports();
         super::elab_arg(t, &stx)

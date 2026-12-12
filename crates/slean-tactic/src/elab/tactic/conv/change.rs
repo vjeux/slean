@@ -52,6 +52,13 @@ pub fn eval_change(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
 pub mod exports {
     use super::*;
 
+    #[lean_obj::builtin_tactic(
+        "Lean.Parser.Tactic.Conv.change",
+        decl = "Lean.Elab.Tactic.Conv.evalChange",
+        lean_src = "Lean/Elab/Tactic/Conv/Change.lean:13",
+        range = "13:49-23:31",
+        selection = "13:53-13:63"
+    )]
     pub fn eval_change(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::init_ports();
         super::eval_change(t, &stx)

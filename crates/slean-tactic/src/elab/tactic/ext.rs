@@ -295,11 +295,23 @@ pub mod exports {
         super::apply_ext_theorem_at(m, &goal)
     }
 
+    /// Apply a single extensionality theorem to the current goal.
+    #[lean_obj::builtin_tactic(
+        "Lean.Elab.Tactic.Ext.applyExtTheorem",
+        decl = "_private.Lean.Elab.Tactic.Ext.0.Lean.Elab.Tactic.Ext.evalApplyExtTheorem",
+        lean_src = "Lean/Elab/Tactic/Ext.lean:245",
+        doc
+    )]
     pub fn eval_apply_ext_theorem(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
         crate::init_ports();
         super::eval_apply_ext_theorem(t, stx)
     }
 
+    #[lean_obj::builtin_tactic(
+        "Lean.Elab.Tactic.Ext.ext",
+        decl = "_private.Lean.Elab.Tactic.Ext.0.Lean.Elab.Tactic.Ext.evalExt",
+        lean_src = "Lean/Elab/Tactic/Ext.lean:305"
+    )]
     pub fn eval_ext(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::init_ports();
         super::eval_ext(t, &stx)
