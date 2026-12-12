@@ -962,7 +962,10 @@ pub mod exports {
             return Ok(scontinue());
         }
         let e = lc::expr::mk_nat_lit(n);
-        let lt = slean_meta::app_builder::mk_lt(m.meta_m(), e.clone(), lc::expr::mk_nat_lit(size))?;
+        // `mkLT` (`mkBinaryRel`: the instance synthesized), not `mkLt` (`mkAppM`, whose
+        // metavariables draw names): the name generator must advance as Lean's does.
+        let lt =
+            slean_meta::app_builder::mk_lt_rel(m.meta_m(), e.clone(), lc::expr::mk_nat_lit(size))?;
         let p = slean_meta::app_builder::mk_decide_proof(m.meta_m(), lt)?;
         let p = Expr::app(
             Expr::app(mk_const(N_USIZE_TO_NAT_OF_NAT_OF_LT_32.get()), e.clone()),

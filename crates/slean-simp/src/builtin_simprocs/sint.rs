@@ -1091,8 +1091,11 @@ pub mod exports {
                 return Ok(scontinue());
             }
             let e = lc::expr::mk_nat_lit(n);
-            let lt =
-                slean_meta::app_builder::mk_lt(m.meta_m(), e.clone(), lc::expr::mk_nat_lit(bound))?;
+            let lt = slean_meta::app_builder::mk_lt_rel(
+                m.meta_m(),
+                e.clone(),
+                lc::expr::mk_nat_lit(bound),
+            )?;
             let p = slean_meta::app_builder::mk_decide_proof(m.meta_m(), lt)?;
             let p = Expr::app(
                 Expr::app(mk_const(N_ISIZE_OF_NAT_OF_LT.get()), e.clone()),
@@ -1113,7 +1116,7 @@ pub mod exports {
         }
         let e = lc::expr::mk_nat_lit(n);
         let le =
-            slean_meta::app_builder::mk_le(m.meta_m(), e.clone(), lc::expr::mk_nat_lit(bound))?;
+            slean_meta::app_builder::mk_le_rel(m.meta_m(), e.clone(), lc::expr::mk_nat_lit(bound))?;
         let p = slean_meta::app_builder::mk_decide_proof(m.meta_m(), le)?;
         let p = Expr::app(Expr::app(mk_const(N_ISIZE_NEG_OF_NAT_OF_LE.get()), e), p);
         Ok(Step::done(mk_result(
@@ -1143,8 +1146,11 @@ pub mod exports {
                 return Ok(scontinue());
             }
             let e = lc::expr::mk_nat_lit(n.clone());
-            let lt =
-                slean_meta::app_builder::mk_lt(m.meta_m(), e.clone(), lc::expr::mk_nat_lit(bound))?;
+            let lt = slean_meta::app_builder::mk_lt_rel(
+                m.meta_m(),
+                e.clone(),
+                lc::expr::mk_nat_lit(bound),
+            )?;
             let p = slean_meta::app_builder::mk_decide_proof(m.meta_m(), lt)?;
             let p = Expr::app(Expr::app(mk_const(N_ISIZE_TO_INT_OF_NAT_OF_LT.get()), e), p);
             let v = super::super::int::to_expr(&lean_obj::Int::of_nat(&n));
@@ -1163,7 +1169,7 @@ pub mod exports {
         }
         let e = lc::expr::mk_nat_lit(n.clone());
         let le =
-            slean_meta::app_builder::mk_le(m.meta_m(), e.clone(), lc::expr::mk_nat_lit(bound))?;
+            slean_meta::app_builder::mk_le_rel(m.meta_m(), e.clone(), lc::expr::mk_nat_lit(bound))?;
         let p = slean_meta::app_builder::mk_decide_proof(m.meta_m(), le)?;
         let p = Expr::app(
             Expr::app(mk_const(N_ISIZE_TO_INT_NEG_OF_NAT_OF_LE.get()), e),
