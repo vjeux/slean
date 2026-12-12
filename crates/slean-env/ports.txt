@@ -404,8 +404,8 @@ Lean.mkMapDeclarationExtension = env_extension::mk_map_declaration_extension
 Lean.Environment.evalConst = environment::eval_const
 _private.Lean.Environment.0.Lean.Environment.throwUnexpectedType = environment::throw_unexpected_type
 Lean.Environment.evalConstCheck = environment::eval_const_check
-# pending (runtime batch 26): Lean.evalConst = monad_env::eval_const_m
-# pending (runtime batch 26): Lean.evalConstCheck = monad_env::eval_const_check_m
+Lean.evalConst = monad_env::eval_const_m
+Lean.evalConstCheck = monad_env::eval_const_check_m
 _private.Lean.Environment.0.Lean.Environment.updateBaseAfterKernelAdd = environment::update_base_after_kernel_add
 Lean.Kernel.enableDiag._lam_0 = environment::kernel_enable_diag_lam_0
 Lean.Kernel.enableDiag = environment::kernel_enable_diag
@@ -835,8 +835,8 @@ Lean.instMonadLiftImportMAttrM._lam_0 = attributes::instance_lams::monad_lift_im
 Lean.logAt = log::log_at
 _private.Lean.Log.0.Lean.MessageData.appendDescriptionWidgetIfNamed = log::append_description_widget_if_named
 _private.Lean.Log.0.Lean.MessageData.appendDescriptionWidgetIfNamed._lam_0 = log::append_description_widget_if_named_lam_0
-# pending (runtime batch 26): Lean.instMonadLogOfMonadLift = log::inst_monad_log_of_monad_lift
-# pending (runtime batch 26): Lean.instMonadLogOfMonadLift._redArg._lam_0 = log::inst_monad_log_of_monad_lift_lam_0
+Lean.instMonadLogOfMonadLift = log::inst_monad_log_of_monad_lift
+Lean.instMonadLogOfMonadLift._redArg._lam_0 = log::inst_monad_log_of_monad_lift_lam_0
 Lean.log = log::log
 
 # register_builtin_option initFns (compiler-ir, for the modules' owners, agreed per module)
