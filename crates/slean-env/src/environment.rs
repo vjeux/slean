@@ -749,6 +749,11 @@ thread_local! {
         const { std::cell::RefCell::new(IdMemo::new()) };
     static MAP1_FIND_MEMO: std::cell::RefCell<IdMemo<Option<ConstantInfo>>> =
         const { std::cell::RefCell::new(IdMemo::new()) };
+    // The same two lookups keyed by the environment object.
+    static ENV_ASYNC_FIND_MEMO: std::cell::RefCell<IdMemo<Option<AsyncConst>>> =
+        const { std::cell::RefCell::new(IdMemo::new()) };
+    static ENV_MAP1_FIND_MEMO: std::cell::RefCell<IdMemo<Option<ConstantInfo>>> =
+        const { std::cell::RefCell::new(IdMemo::new()) };
 }
 
 /// `lookup()`, the pure lookup of `key` in `map`, through the per-thread memo `memo` (see
@@ -818,12 +823,26 @@ fn async_consts_find_memo(ac: &AsyncConsts, n: &Name) -> Option<AsyncConst> {
     })
 }
 
+/// [`async_consts_find_memo`] on the environment's current `AsyncConsts` (private or public by
+/// `isExporting`), first through a memo keyed by the environment object itself: a hit skips the
+/// accessor chain to the map (about half of a map-keyed hit's instructions). Both levels memoize
+/// lookups that allocate nothing, so a hit changes no allocation (and no heartbeat count).
+fn env_async_consts_find_memo(env: &LeanEnvironment, n: &Name) -> Option<AsyncConst> {
+    id_memoized(&ENV_ASYNC_FIND_MEMO, env.as_obj(), n.obj(), || {
+        async_consts_find_memo(async_consts(env), n)
+    })
+}
+
 /// `env.constants.map₁.get? n` (the imported constants' hash map, which every lookup tries
-/// first) through the per-thread [`IdMemo`]: the map is the same object for a whole file.
+/// first) through the per-thread [`IdMemo`]s: keyed by the environment object (a hit skips the
+/// accessor chain `env.base.private.constants.map₁`), then by the map, the same object for a whole
+/// file. Neither lookup allocates.
 fn map1_find_memo(env: &LeanEnvironment, n: &Name) -> Option<ConstantInfo> {
-    let map1 = base_get(env).constants().map1();
-    id_memoized(&MAP1_FIND_MEMO, map1.obj(), n.obj(), || {
-        map1.get(n).cloned()
+    id_memoized(&ENV_MAP1_FIND_MEMO, env.as_obj(), n.obj(), || {
+        let map1 = base_get(env).constants().map1();
+        id_memoized(&MAP1_FIND_MEMO, map1.obj(), n.obj(), || {
+            map1.get(n).cloned()
+        })
     })
 }
 /// `AsyncConsts.findPrefix? aconsts declName`: the constant whose user name is the longest
@@ -891,10 +910,10 @@ fn find_async_const<'a>(
     n: &Name,
     skip_realize: bool,
 ) -> Option<Found<'a>> {
-    let ac = async_consts(env);
-    if let Some(c) = async_consts_find_memo(ac, n) {
+    if let Some(c) = env_async_consts_find_memo(env, n) {
         return Some(Found::AsyncOwned(c));
     }
+    let ac = async_consts(env);
     if let Some(c) = async_consts_find_rec(ac, n) {
         return Some(Found::AsyncOwned(c));
     }
