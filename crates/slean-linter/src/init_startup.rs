@@ -32,3 +32,19 @@ pub fn init_fn_env_linter_options_ref()
         .as_obj()
         .clone())
 }
+
+/// `builtin_initialize addBuiltinLinterSet `linter.coreInternal <| NameSet.empty |>.insert
+/// `linter.coreInternal.internalModule` (src/Lean/Linter/CoreInternal.lean): its `initFn`.
+pub fn init_fn_core_internal_linter_set() -> Result<(), lean_types::init::system::io_error::Error> {
+    use lean_containers::TreeSetExt as _;
+    let set = lean_types::lean_std::data::tree_set::basic::TreeSet::<lean_types::init::prelude::Name>::empty()
+        .insert(
+            lean_containers::name::quick_cmp,
+            slean_core::rt::names::name(&["linter", "coreInternal", "internalModule"]),
+        );
+    crate::init::add_builtin_linter_set(
+        lean_obj::Shared::new(slean_core::rt::names::name(&["linter", "coreInternal"]))
+            .into_inner(),
+        lean_obj::Shared::new(set).into_inner(),
+    )
+}

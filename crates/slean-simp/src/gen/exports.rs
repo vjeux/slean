@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 425d9f794210538b
+//! ports.txt fingerprint: 5bd67c93492c54a2
 
 lean_obj::export! {
     module lean_meta_tactic_simp = "Lean.Meta.Tactic.Simp";
@@ -495,6 +495,33 @@ lean_obj::export! {
         fn l___private_Lean_Meta_Tactic_Simp_Attr_0__Lean_Meta_initFn_00___x40_Lean_Meta_Tactic_Simp_Attr_3725168437____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
         boxed l___private_Lean_Meta_Tactic_Simp_Attr_0__Lean_Meta_initFn_00___x40_Lean_Meta_Tactic_Simp_Attr_3725168437____hygCtx___hyg_2____boxed;
     }
+}
+
+lean_obj::export! {
+    module lean_meta_tactic_simp_builtinsimprocs = "Lean.Meta.Tactic.Simp.BuiltinSimprocs";
+    initializers runtime_initialize_Lean_Meta_Tactic_Simp_BuiltinSimprocs, meta_initialize_Lean_Meta_Tactic_Simp_BuiltinSimprocs, initialize_Lean_Meta_Tactic_Simp_BuiltinSimprocs;
+    imports [
+        Lean_Meta_Tactic_Simp_BuiltinSimprocs_Core: runtime_initialize_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Core, initialize_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Core;
+        Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat: runtime_initialize_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat, initialize_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat;
+        Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin: runtime_initialize_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin, initialize_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin;
+        Lean_Meta_Tactic_Simp_BuiltinSimprocs_UInt: runtime_initialize_Lean_Meta_Tactic_Simp_BuiltinSimprocs_UInt, initialize_Lean_Meta_Tactic_Simp_BuiltinSimprocs_UInt;
+        Lean_Meta_Tactic_Simp_BuiltinSimprocs_SInt: runtime_initialize_Lean_Meta_Tactic_Simp_BuiltinSimprocs_SInt, initialize_Lean_Meta_Tactic_Simp_BuiltinSimprocs_SInt;
+        Lean_Meta_Tactic_Simp_BuiltinSimprocs_Int: runtime_initialize_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Int, initialize_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Int;
+        Lean_Meta_Tactic_Simp_BuiltinSimprocs_Char: runtime_initialize_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Char, initialize_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Char;
+        Lean_Meta_Tactic_Simp_BuiltinSimprocs_String: runtime_initialize_Lean_Meta_Tactic_Simp_BuiltinSimprocs_String, initialize_Lean_Meta_Tactic_Simp_BuiltinSimprocs_String;
+        Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec: runtime_initialize_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec, initialize_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec;
+        Lean_Meta_Tactic_Simp_BuiltinSimprocs_List: runtime_initialize_Lean_Meta_Tactic_Simp_BuiltinSimprocs_List, initialize_Lean_Meta_Tactic_Simp_BuiltinSimprocs_List;
+        Lean_Meta_Tactic_Simp_BuiltinSimprocs_Array: runtime_initialize_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Array, initialize_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Array;
+        Lean_Meta_Tactic_Simp_BuiltinSimprocs_MethodSpecs: runtime_initialize_Lean_Meta_Tactic_Simp_BuiltinSimprocs_MethodSpecs, initialize_Lean_Meta_Tactic_Simp_BuiltinSimprocs_MethodSpecs;
+        Lean_Meta_Tactic_Simp_BuiltinSimprocs_CtorIdx: runtime_initialize_Lean_Meta_Tactic_Simp_BuiltinSimprocs_CtorIdx, initialize_Lean_Meta_Tactic_Simp_BuiltinSimprocs_CtorIdx;
+    ];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Core, runtime_initialize_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat, runtime_initialize_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin, runtime_initialize_Lean_Meta_Tactic_Simp_BuiltinSimprocs_UInt, runtime_initialize_Lean_Meta_Tactic_Simp_BuiltinSimprocs_SInt, runtime_initialize_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Int, runtime_initialize_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Char, runtime_initialize_Lean_Meta_Tactic_Simp_BuiltinSimprocs_String, runtime_initialize_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec, runtime_initialize_Lean_Meta_Tactic_Simp_BuiltinSimprocs_List, runtime_initialize_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Array, runtime_initialize_Lean_Meta_Tactic_Simp_BuiltinSimprocs_MethodSpecs, runtime_initialize_Lean_Meta_Tactic_Simp_BuiltinSimprocs_CtorIdx] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
 }
 
 lean_obj::export! {
@@ -4355,5 +4382,5 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    entry_points [lean_meta_tactic_simp, lean_meta_tactic_simp_arith, lean_meta_tactic_simp_arith_int, lean_meta_tactic_simp_arith_int_basic, lean_meta_tactic_simp_arith_int_simp, lean_meta_tactic_simp_arith_nat, lean_meta_tactic_simp_arith_nat_basic, lean_meta_tactic_simp_arith_nat_simp, lean_meta_tactic_simp_arith_util, lean_meta_tactic_simp_attr, lean_meta_tactic_simp_builtinsimprocs_array, lean_meta_tactic_simp_builtinsimprocs_bitvec, lean_meta_tactic_simp_builtinsimprocs_char, lean_meta_tactic_simp_builtinsimprocs_core, lean_meta_tactic_simp_builtinsimprocs_ctoridx, lean_meta_tactic_simp_builtinsimprocs_fin, lean_meta_tactic_simp_builtinsimprocs_int, lean_meta_tactic_simp_builtinsimprocs_list, lean_meta_tactic_simp_builtinsimprocs_methodspecs, lean_meta_tactic_simp_builtinsimprocs_nat, lean_meta_tactic_simp_builtinsimprocs_sint, lean_meta_tactic_simp_builtinsimprocs_string, lean_meta_tactic_simp_builtinsimprocs_uint, lean_meta_tactic_simp_builtinsimprocs_util, lean_meta_tactic_simp_diagnostics, lean_meta_tactic_simp_loopprotection, lean_meta_tactic_simp_main, lean_meta_tactic_simp_rewrite, lean_meta_tactic_simp_simpall, lean_meta_tactic_simp_simpcongrtheorems, lean_meta_tactic_simp_simptheorems, lean_meta_tactic_simp_simproc, lean_meta_tactic_simp_types];
+    entry_points [lean_meta_tactic_simp, lean_meta_tactic_simp_arith, lean_meta_tactic_simp_arith_int, lean_meta_tactic_simp_arith_int_basic, lean_meta_tactic_simp_arith_int_simp, lean_meta_tactic_simp_arith_nat, lean_meta_tactic_simp_arith_nat_basic, lean_meta_tactic_simp_arith_nat_simp, lean_meta_tactic_simp_arith_util, lean_meta_tactic_simp_attr, lean_meta_tactic_simp_builtinsimprocs, lean_meta_tactic_simp_builtinsimprocs_array, lean_meta_tactic_simp_builtinsimprocs_bitvec, lean_meta_tactic_simp_builtinsimprocs_char, lean_meta_tactic_simp_builtinsimprocs_core, lean_meta_tactic_simp_builtinsimprocs_ctoridx, lean_meta_tactic_simp_builtinsimprocs_fin, lean_meta_tactic_simp_builtinsimprocs_int, lean_meta_tactic_simp_builtinsimprocs_list, lean_meta_tactic_simp_builtinsimprocs_methodspecs, lean_meta_tactic_simp_builtinsimprocs_nat, lean_meta_tactic_simp_builtinsimprocs_sint, lean_meta_tactic_simp_builtinsimprocs_string, lean_meta_tactic_simp_builtinsimprocs_uint, lean_meta_tactic_simp_builtinsimprocs_util, lean_meta_tactic_simp_diagnostics, lean_meta_tactic_simp_loopprotection, lean_meta_tactic_simp_main, lean_meta_tactic_simp_rewrite, lean_meta_tactic_simp_simpall, lean_meta_tactic_simp_simpcongrtheorems, lean_meta_tactic_simp_simptheorems, lean_meta_tactic_simp_simproc, lean_meta_tactic_simp_types];
 }
