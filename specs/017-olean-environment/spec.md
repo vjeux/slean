@@ -34,6 +34,7 @@ They must be indistinguishable from Lean's. A file written by slean is the file 
 - **FR11 — Extension writes without the original.** `EnvExtension.modifyStateCore` MUST run every mode (`local`, `mainOnly`, `sync`, `async`) and every panic of Lean/Environment.lean's in Rust, `sync` and `async` through `modifyCheckedAsync` with its own update closure: the all-Rust binary has no compiled original to fall back to, and `finalizePersistentExtensions` sets every imported extension state with `sync`.
 - **FR12 — Lambdas of derived defaults.** The compiled lambdas a derived `Inhabited` default holds (`instInhabitedMapDeclarationExtension.default`'s `addImportedFn`, `addEntryFn`, `exportEntriesFn` and `statsFn`) MUST be Rust entries: lean-derive's default builds paps of their symbols, which the all-Rust binary otherwise leaves unresolved.
 - **FR13 — Unknown attributes without the original.** `Attribute.add` and `Attribute.erase` on an attribute the environment does not know MUST throw `getAttributeImpl`'s error (`ofExcept` at `AttrM`: `throwError` at the current reference) in Rust.
+- **FR14 — The sorry warning without the original.** `warnIfUsesSorry` MUST find the `sorry` it names in Rust as Lean/AddDecl.lean does: `Declaration.forEachSorryM` in `MetaM` with `{}` context and state (binders entered with fresh free variables, so the name generator advances as the original's does), the first synthetic `sorry` else the first, each under `addMessageContext`; `warn.sorry` off or an error already logged: no warning.
 
 Heartbeat parity for these ports follows spec 001 FR5 (deferred until after the port, DEC-4 there).
 
@@ -54,6 +55,7 @@ Heartbeat parity for these ports follows spec 001 FR5 (deferred until after the 
 | FR11 | `oracle slean-tests` (tests/lean/env/ext_modify_state_modes.lean: sync and async .mainEnv writes, compared with the reference) | integration |
 | FR12 | `oracle slean-tests` (tests/lean/env/map_decl_ext_default.lean: each function of the default extension, compared with the reference) | integration |
 | FR13 | `oracle slean-tests` (tests/lean/env/unknown_attribute_add_erase.lean: both errors and the attribute command's, compared with the reference) | integration |
+| FR14 | `oracle slean-tests` (tests/lean/env/warn_if_uses_sorry.lean: sorries under binders, in let bodies, two in one declaration, a tactic sorry, an error first, the option off) | integration |
 
 `oracle slean-tests` runs tests/lean/env: async_branches.lean, extension_modes.lean, realizations.lean, scoped_local_entries.lean, unhygienic_run.lean and extra_mod_uses_generic.lean (FR4), import_phases.lean (FR5), extension_autoparams.lean (FR7: every extension registration written without `name`).
 
