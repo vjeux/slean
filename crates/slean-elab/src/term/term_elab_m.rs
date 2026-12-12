@@ -6879,3 +6879,107 @@ pub fn with_restore_or_save_full<A: Clone>(
     let elab = m.with_state(|s| s.clone());
     Ok((a, TermSavedState::mk(meta_saved, elab)))
 }
+
+mod tactic_parsed_snapshot_imports {
+    lean_obj::import! {
+        /// `instToSnapshotTreeTacticParsedSnapshot.go` as the closure `SnapshotTask.transform`
+        /// maps each task with (its `_spec_0`).
+        pub pap fn go() -> lean_obj::closure::Closure =
+            "l_Lean_Elab_Tactic_instToSnapshotTreeTacticParsedSnapshot_go___boxed" / 2;
+    }
+    lean_obj::global! {
+        /// `instToSnapshotTreeTacticFinishedSnapshot` (its `toSnapshotTreeM`).
+        pub static INST_TO_SNAPSHOT_TREE_TACTIC_FINISHED_SNAPSHOT: lean_obj::Obj =
+            "l_Lean_Elab_Tactic_instToSnapshotTreeTacticFinishedSnapshot";
+    }
+}
+
+/// `instance : ToSnapshotTree TacticParsedSnapshot`'s `go s` (Lean/Elab/Term/TermElabM.lean),
+/// in `ReaderT SnapshotTreeTransform Id` (`trans` the reader): the inner snapshot's tree under
+/// `trans` composed with `s.transformed.transform` (its node transformed, its `inner?` task through
+/// `go` and its `finished` task through `TacticFinishedSnapshot`'s instance), then `s.next`'s tasks
+/// through `go` under `trans` itself.
+pub fn inst_to_snapshot_tree_tactic_parsed_snapshot_go(
+    s: lean_types::lean::elab::term::term_elab_m::TacticParsedSnapshot,
+    trans: &lean_types::lean::language::basic::SnapshotTreeTransform,
+) -> Obj {
+    use crate::language::basic::{compose, snapshot_transform, transform_with};
+    use lean_types::lean::language::basic::{SnapshotTask, SnapshotTreeTransform};
+    let s = s.into_obj();
+    let fields = s.ctor().expect("a TacticParsedSnapshot");
+    let transformed = fields.field(0).ctor().expect("a TransformedSnap");
+    let raw = transformed
+        .field(0)
+        .ctor()
+        .expect("a TacticParsedSnapshotInner");
+    // `withReader (·.compose s.transformed.transform)`
+    let inner_trans = compose(
+        trans.clone(),
+        SnapshotTreeTransform::cast_ref(transformed.field(1)),
+    );
+    let element = snapshot_transform(
+        lean_types::lean::language::basic::Snapshot::from_obj(raw.field(0).clone()),
+        &inner_trans,
+    );
+    let go = || tactic_parsed_snapshot_imports::go().into_obj();
+    let mut children: Vec<Obj> = Vec::new();
+    // `inner?.toArray.map (·.transform)`
+    if let Some(t) = raw.field(2).ctor().map(|c| c.field(0).clone()) {
+        children.push(transform_with(
+            SnapshotTask::from_obj(t),
+            go(),
+            &inner_trans,
+        ));
+    }
+    // `finished.transform`
+    children.push(transform_with(
+        SnapshotTask::from_obj(raw.field(3).clone()),
+        tactic_parsed_snapshot_imports::INST_TO_SNAPSHOT_TREE_TACTIC_FINISHED_SNAPSHOT
+            .get()
+            .clone(),
+        &inner_trans,
+    ));
+    // `s.next.mapM (·.transform)`, under `trans`
+    for t in LArray::<Obj>::cast_ref(fields.field(1)).iter() {
+        children.push(transform_with(
+            SnapshotTask::from_obj(t.clone()),
+            go(),
+            trans,
+        ));
+    }
+    Obj::new_ctor(0, [element, LArray::from_vec(children).into_obj()], 0).finish()
+}
+
+/// `instance : Inhabited (TermElabM α) where default := throw default`, its `_redArg`: the action
+/// throwing `default : Exception` (`_lam_0` over it).
+pub fn inst_inhabited_term_elab_m_red_arg() -> Obj {
+    lean_obj::import! {
+        pap fn throw_default(ex: lean_obj::Obj) -> lean_obj::closure::Closure =
+            "l_Lean_Elab_Term_instInhabitedTermElabM___redArg___lam__0___boxed" / 8;
+    }
+    // `default : Exception` = `.error .missing default`
+    let ex = Obj::new_ctor(
+        0,
+        [
+            Obj::boxed(0),
+            lean_calls::lean::message::INST_INHABITED_MESSAGE_DATA_DEFAULT
+                .get()
+                .clone()
+                .into_obj(),
+        ],
+        0,
+    )
+    .finish();
+    throw_default(ex).into_obj()
+}
+
+/// `instInhabitedTermElabM α` (`α` erased): [`inst_inhabited_term_elab_m_red_arg`] as the `Inhabited` instance.
+pub fn inst_inhabited_term_elab_m() -> lean_types::init::prelude::Inhabited<Obj> {
+    lean_types::init::prelude::Inhabited::from_obj(inst_inhabited_term_elab_m_red_arg())
+}
+
+/// `levelNames.elem n` in `levelMVarToParam` (its `List.elem` specialization at `Name`).
+pub fn level_names_elem(n: &Obj, level_names: &Obj) -> u8 {
+    let n = Name::cast_ref(n);
+    List::<Name>::cast_ref(level_names).iter().any(|m| m == n) as u8
+}
