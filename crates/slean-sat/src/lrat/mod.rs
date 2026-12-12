@@ -31,6 +31,7 @@
 //! formula has 2^32 clauses.
 
 mod check;
+mod dimacs;
 pub mod format;
 pub mod model;
 mod parse;
@@ -41,6 +42,7 @@ mod tests;
 pub mod trim;
 
 pub use check::{Verdict, check};
+pub use dimacs::check_dimacs;
 pub use parse::{Reject, Sink, parse};
 pub use problem::{Int, MAX_ATOM, Nat, Problem, Unsupported};
 pub use trim::{Cert, IdProof, cert_of_lrat};

@@ -265,3 +265,38 @@ fn lrat_trim_matches_lean() {
     );
     assert!(fast > inputs.len() / 2);
 }
+
+/// spec 028 FR6: the portfolio's check accepts the real proofs in `SLEAN_SAT_PROOFS` (`.lrat`
+/// files next to the `.cnf` problems the solver was given): every one that refutes its problem.
+#[test]
+#[ignore = "needs real proofs in SLEAN_SAT_PROOFS"]
+fn lrat_check_dimacs_real() {
+    let dir = std::env::var_os("SLEAN_SAT_PROOFS").expect("SLEAN_SAT_PROOFS=<dir>");
+    let (mut valid, mut invalid, mut unreadable) = (0, 0, 0);
+    let mut files: Vec<_> = std::fs::read_dir(dir)
+        .unwrap()
+        .map(|e| e.unwrap().path())
+        .filter(|p| p.extension().is_some_and(|e| e == "lrat"))
+        .collect();
+    files.sort();
+    for f in files {
+        let proof = std::fs::read(&f).unwrap();
+        let Ok(cnf) = std::fs::read(f.with_extension("cnf")) else {
+            continue;
+        };
+        // A refutation ends with the empty clause: binary `a <id> 0 ...` with no literal, or text.
+        let refutes = slean_sat::lrat::cert_of_lrat(&proof, true).is_some();
+        match slean_sat::lrat::check_dimacs(&cnf, &proof) {
+            Some(true) => valid += 1,
+            Some(false) => {
+                assert!(!refutes, "a refutation rejected: {}", f.display());
+                invalid += 1
+            }
+            None => unreadable += 1,
+        }
+    }
+    eprintln!(
+        "real proofs: valid {valid}, invalid {invalid} (no empty clause), unreadable {unreadable}"
+    );
+    assert!(valid > 0);
+}

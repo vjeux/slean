@@ -22,6 +22,7 @@ The checker and the parsers live in `slean-sat`, plain Rust with no Lean objects
 - **FR3 — Compiled `Std` code replaced, verdicts kept.** `Std.Tactic.BVDecide.LRAT.Internal.check` (behind `LRAT.check`) and `Std.Tactic.BVDecide.Reflect.verifyCert` (behind `bv_decide`'s proof term, via `verifyBVExpr`) MUST run the flat checker, `verifyCert` parsing the certificate with FR2's parser, and MUST give Lean's verdict on every input: what the flat encoding refuses or the parser rejects goes to the compiled original (kept as `slean_lean_<symbol>`). The replacements MUST be switchable and cross-checkable like any port (`SLEAN_RUST`, `SLEAN_RUST_CHECK`).
 - **FR4 — Certificate loading.** `Lean.Meta.Tactic.BVDecide.LratCert.ofFile` MUST return exactly the text of Lean's `LRAT.lratProofToString` of the parsed proof (trimmed by `LRAT.trim` when `trimProofs`), with the same trace nodes and messages in the same order, step counts included. `slean_sat::lrat::cert_of_lrat` parses, trims and prints solvers' proofs over flat buffers: steps with consecutive ids from the first, hints naming earlier clauses, numbers within 32 bits. It MUST refuse every other input (`None`), which then goes through the ported code with Lean's own errors.
 - **FR5 — CaDiCaL in process, opt-in.** With `SLEAN_SAT_INPROCESS=1`, `External.satQuery` on the bundled `cadical` (by resolved path) MUST give the verdict, the witness, the LRAT file and the exceptions the binary gives with the same arguments, watched with `runInterruptible`'s timeout and interrupt semantics; anything the binary itself would report (a rejected option or DIMACS file) runs the binary. The environment is read once, and without the variable nothing else changes. `SLEAN_SAT_INPROCESS_LOG=<file>` also runs the binary and records whether verdict, witness and LRAT bytes are identical; the mode stays opt-in until that identity holds on every `bv_decide` test.
+- **FR6 — Solver portfolio, opt-in.** With `SLEAN_SAT_PORTFOLIO=N` (`1` meaning 4), FR5's in-process path MUST race `N` instances of the bundled solver: instance 0 with the binary's arguments, instance `k` with `--seed=k` added. The first refutation wins once `slean_sat::lrat::check_dimacs` accepts its proof against the DIMACS problem (else instance 0 runs alone); a satisfiable verdict is always instance 0's, so counterexamples are the binary's; the losers are terminated. Timeouts and interrupts behave as in FR5. Proofs, and so certificates and `.olean` files, may differ from the default mode's: the mode stays opt-in (spec 001 FR8).
 
 ## Verification plan
 
@@ -32,6 +33,7 @@ The checker and the parsers live in `slean-sat`, plain Rust with no Lean objects
 | FR3 | `oracle lean-tests` (the `bv_decide` tests, with `--rust-check Std.Tactic.BVDecide.LRAT.Internal.Checker,Std.Tactic.BVDecide.Reflect`) | integration |
 | FR4 | `lrat_trim_cases`; `lrat_trim_refuses`; `lrat_trim_matches_lean`; `oracle lean-tests` (the `bv_decide` tests, with `--rust-check Lean.Meta.Tactic.BVDecide.LRAT.Cert`) | unit, integration |
 | FR5 | `oracle lean-tests` (the `bv_decide` tests) with `SLEAN_SAT_INPROCESS=1` and the `SLEAN_SAT_INPROCESS_LOG` identity log | integration |
+| FR6 | `lrat_check_dimacs`; `lrat_check_dimacs_real`; `oracle lean-tests` (the `bv_decide` tests) with `SLEAN_SAT_PORTFOLIO=4` | unit, integration |
 
 ## Decision log
 
@@ -46,3 +48,7 @@ The flat checker is compared with a reference model written line by line from Le
 ### DEC-3 — CaDiCaL in process through its C++ API
 
 The C API (`ccadical_*`) has no `read_dimacs`, and only `read_dimacs` reserves the header's variables and clause ids the way the binary does (`reserve_ids` is internal), which fixes the input clauses' ids `1..=n` that the proof's hints name. So slean-cadical (tier 1, spec 003) calls the solver's C++ member functions by their symbols, on a solver made by Lean's own binding, with the problem and the proof in memory streams. Dec 12, 2026.
+
+### DEC-4 — The portfolio races seeds of one solver, not Kissat
+
+Every racer must produce an LRAT proof that bv_decide's certificate path can trim and check. CaDiCaL writes LRAT natively; Kissat writes DRAT only, and turning DRAT into LRAT (a `drat-trim` pass) costs about as much as the search on the hard problems where a portfolio helps. Seeds diversify CaDiCaL enough: on the hardest proof of Lean's bv tests (35 s by default), seeds 1 and 2 and `--phase=0` take 31, 24 and 25 s. Kissat stays an opportunity (perf/OPPORTUNITIES.md). Dec 12, 2026.

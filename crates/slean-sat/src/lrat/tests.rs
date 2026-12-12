@@ -659,3 +659,22 @@ fn lrat_trim_refuses() {
     assert_eq!(cert_of_lrat(refused[4], false), None);
     assert_eq!(cert_of_lrat(refused[5], false), None);
 }
+
+/// spec 028 FR6: a real solver proof checked against its DIMACS problem (the portfolio's check),
+/// and a wrong problem refused.
+#[test]
+fn lrat_check_dimacs() {
+    use super::check_dimacs;
+    // (x1 | x2) & (x1 | !x2) & (!x1 | x2) & (!x1 | !x2), refuted by resolution.
+    let dimacs = b"p cnf 2 4\n1 2 0\n1 -2 0\n-1 2 0\n-1 -2 0\n";
+    let proof = b"5 1 0 1 2 0\n6 0 5 3 4 0\n";
+    assert_eq!(check_dimacs(dimacs, proof), Some(true));
+    // Without the last clause the hint names nothing: invalid.
+    assert_eq!(
+        check_dimacs(b"p cnf 2 3\n1 2 0\n1 -2 0\n-1 2 0\n", proof),
+        Some(false)
+    );
+    // A clause left open, or a word that is not a number: unreadable.
+    assert_eq!(check_dimacs(b"p cnf 2 1\n1 2\n", proof), None);
+    assert_eq!(check_dimacs(b"p cnf 2 1\n1 x 0\n", proof), None);
+}
