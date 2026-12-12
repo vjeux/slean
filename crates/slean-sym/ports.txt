@@ -931,6 +931,8 @@ Lean.Meta.Sym.instHashableExprPtr = expr_ptr::inst_hashable_expr_ptr
 Lean.Meta.Sym.instBEqExprPtr = expr_ptr::inst_beq_expr_ptr
 Lean.Meta.Sym.instHashableAlphaKey = alpha_share_common_safe::inst_hashable_alpha_key
 Lean.Meta.Sym.instBEqAlphaKey = alpha_share_common_safe::inst_beq_alpha_key
+Lean.Meta.Sym.instHashableAlphaKey._private_1 = alpha_share_common_safe::inst_hashable_alpha_key_private_1
+Lean.Meta.Sym.instBEqAlphaKey._private_1 = alpha_share_common_safe::inst_beq_alpha_key_private_1
 Lean.Meta.Sym.Simp.instBEqTheorem._lam_0 = simp::theorems::entry_inst_beq_theorem_lam_0
 Lean.Meta.Sym.Simp.instBEqTheorem = simp::theorems::inst_beq_theorem
 # Batch T (kernel-perf): Canon's Repr and LiftLet's EnvPtr instances.
