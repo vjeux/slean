@@ -5,7 +5,9 @@ use lean_obj::closure::Closure;
 use lean_obj::{LArray, Nat, Obj, Value};
 use lean_types::init::data::r_array::{RArray, RArrayApi};
 
-/// `RArray.ofFn.go f lb ub`: a leaf when `lb + 1 = ub`, else split at the midpoint.
+/// `RArray.ofFn.go f lb ub`: a leaf when `lb + 1 = ub`, else split at the midpoint. `lb = ub`
+/// (only reachable from `ofFn` with `n = 0`, without a proof of `0 < n`) splits at `mid = lb`
+/// forever, as the compiled original does.
 fn go(leaf: &dyn Fn(usize) -> Obj, lb: usize, ub: usize) -> RArray<Obj> {
     if lb + 1 == ub {
         RArray::leaf(leaf(lb))
@@ -14,19 +16,25 @@ fn go(leaf: &dyn Fn(usize) -> Obj, lb: usize, ub: usize) -> RArray<Obj> {
         RArray::branch(Nat::small(mid), go(leaf, lb, mid), go(leaf, mid, ub))
     }
 }
+/// [`go`] on bounds past `usize` (the original's `Nat` arithmetic).
+fn go_nat(f: &Closure, lb: Nat, ub: Nat) -> RArray<Obj> {
+    if lb.add(&Nat::small(1)) == ub {
+        RArray::leaf(f.apply1(lb.into_obj()))
+    } else {
+        let mid = lb.add(&ub).div(&Nat::small(2));
+        RArray::branch(mid.clone(), go_nat(f, lb, mid.clone()), go_nat(f, mid, ub))
+    }
+}
 /// `RArray.ofFn f h` (`0 < n`).
 pub fn of_fn(n: &Nat, f: Obj) -> RArray<Obj> {
     let f = Closure::from_obj(f);
-    match n.to_u64() {
-        Some(n) if n > 0 => go(&|i| f.apply1(Nat::small(i).into_obj()), 0, n as usize),
-        _ => crate::exports::lean_data_rarray::originals::of_fn(n, f.into_obj()),
+    match n.to_u64().and_then(|n| usize::try_from(n).ok()) {
+        Some(n) => go(&|i| f.apply1(Nat::small(i).into_obj()), 0, n),
+        None => go_nat(&f, Nat::small(0), n.clone()),
     }
 }
-/// `RArray.ofArray xs h` (`0 < xs.size`).
+/// `RArray.ofArray xs h` (`0 < xs.size`): `ofFn (xs[·]) h`.
 pub fn of_array(xs: LArray<Obj>) -> RArray<Obj> {
-    if xs.is_empty() {
-        return crate::exports::lean_data_rarray::originals::of_array(xs.clone());
-    }
     go(&|i| xs.get(i).cloned().expect("in bounds"), 0, xs.len())
 }
 

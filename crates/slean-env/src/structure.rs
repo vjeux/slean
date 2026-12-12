@@ -32,11 +32,6 @@ type LOption<T> = lean_types::Option<T>;
 type Ext = PersistentEnvExtension<Obj, Obj, Obj>;
 type InfoMap = PersistentHashMap<Name, StructureInfo>;
 
-macro_rules! orig {
-    ($f:ident($($a:expr),*)) => {
-        crate::exports::lean_structure::originals::$f($($a),*)
-    };
-}
 /// The suffixes `_flat_ctor`, `_default`, `_inherited_default`, `_autoParam` (closed names).
 static FLAT_CTOR: LeanLazy<Name> = LeanLazy::new(|| atom("_flat_ctor"));
 static DEFAULT: LeanLazy<Name> = LeanLazy::new(|| atom("_default"));
@@ -136,29 +131,49 @@ fn structure_info(env: &LeanEnvironment, n: &Name) -> Option<StructureInfo> {
 pub fn get_structure_info_q(env: LeanEnvironment, n: Name) -> LOption<StructureInfo> {
     LOption::from_option(structure_info(&env, &n))
 }
-/// `getStructureInfo env structName`; not a structure panics as the original does.
+/// `getStructureInfo env structName`; not a structure is the source's `panic!`
+/// (Lean/Structure.lean:147), returning `default`.
 pub fn get_structure_info(env: LeanEnvironment, n: Name) -> StructureInfo {
     match structure_info(&env, &n) {
         Some(i) => i,
-        None => orig!(get_structure_info(env, n)),
+        None => slean_data::panic::panic_with_pos(
+            crate::derived::lean_inst_inhabited_structure_info_default(),
+            "Lean.Structure",
+            "Lean.getStructureInfo",
+            147,
+            4,
+            "structure expected",
+        ),
     }
 }
 fn info_or_panic(env: &LeanEnvironment, n: &Name) -> StructureInfo {
     get_structure_info(env.clone(), n.clone())
 }
-/// `getStructureCtor env constName`; an ill-formed structure panics as the original does.
+/// `getStructureCtor env constName`: a non-structure (or an ill-formed one) is one of the source's
+/// `panic!`s (Lean/Structure.lean:161-162), returning `default`.
 pub fn get_structure_ctor(env: LeanEnvironment, n: Name) -> ConstructorVal {
-    if let Some(ConstantInfoView::InductInfo { val }) = find_q(env.clone(), n.clone(), false)
-        .get()
-        .map(|c| c.view())
-        && let Some(ctor) = single(val.ctors())
-        && let Some(ConstantInfoView::CtorInfo { val }) = find_q(env.clone(), ctor.clone(), false)
-            .get()
-            .map(|c| c.view())
-    {
-        return val.clone();
+    let ill_formed = |line: u64, col: u64, msg: &str| {
+        slean_data::panic::panic_with_pos(
+            slean_data::derived::lean_inst_inhabited_constructor_val_default(),
+            "Lean.Structure",
+            "Lean.getStructureCtor",
+            line,
+            col,
+            msg,
+        )
+    };
+    let info = find_q(env.clone(), n.clone(), false);
+    let Some(ConstantInfoView::InductInfo { val }) = info.get().map(|c| c.view()) else {
+        return ill_formed(162, 9, "structure expected");
+    };
+    let Some(ctor) = single(val.ctors()) else {
+        return ill_formed(162, 9, "structure expected");
+    };
+    let ctor_info = find_q(env.clone(), ctor.clone(), false);
+    match ctor_info.get().map(|c| c.view()) {
+        Some(ConstantInfoView::CtorInfo { val }) => val.clone(),
+        _ => ill_formed(161, 11, "ill-formed environment"),
     }
-    orig!(get_structure_ctor(env, n))
 }
 fn single(l: &List<Name>) -> Option<&Name> {
     let mut it = l.iter();
@@ -379,13 +394,21 @@ fn non_rec_ctor(env: &LeanEnvironment, n: &Name) -> Option<Name> {
 pub fn is_non_rec_structure(env: LeanEnvironment, n: Name) -> bool {
     non_rec_ctor(&env, &n).is_some()
 }
-/// `getNonRecStructureCtor? env constName`; an ill-formed environment panics as the original does.
+/// `getNonRecStructureCtor? env constName`: a non-constructor in an ill-formed environment is the
+/// source's `panic!` (Lean/Structure.lean:382), returning `default` (`none`).
 pub fn get_non_rec_structure_ctor_q(env: LeanEnvironment, n: Name) -> LOption<ConstructorVal> {
     match non_rec_ctor(&env, &n) {
         None => LOption::from_option(None),
         Some(c) => match find_q(env.clone(), c, false).get().map(|c| c.view()) {
             Some(ConstantInfoView::CtorInfo { val }) => LOption::from_option(Some(val.clone())),
-            _ => orig!(get_non_rec_structure_ctor_q(env, n)),
+            _ => slean_data::panic::panic_with_pos(
+                LOption::from_option(None),
+                "Lean.Structure",
+                "Lean.getNonRecStructureCtor?",
+                382,
+                11,
+                "ill-formed environment",
+            ),
         },
     }
 }
@@ -443,8 +466,8 @@ pub fn get_structure_resolution_order_q(
 }
 
 /// `registerStructure env e`: the structure's info (field names in order, field infos sorted by
-/// `StructureFieldInfo.lt`), logged by its name; a second registration panics through the
-/// original.
+/// `StructureFieldInfo.lt`), logged by its name; a second registration is the source's panic,
+/// returning `env`.
 pub fn register_structure(
     env: LeanEnvironment,
     e: lean_types::lean::structure::StructureDescr,
@@ -462,7 +485,19 @@ pub fn register_structure(
         false,
     );
     if InfoMap::cast_ref(Prod::<Obj, Obj>::cast_ref(&s).snd()).contains(&name) {
-        return crate::exports::lean_structure::originals::register_structure(env, e);
+        // The source's `panic!` (Lean/Structure.lean:116), whose `default` is `env` itself.
+        let msg = format!(
+            "structure `{}` is already registered",
+            slean_data::panic::name_str(&name)
+        );
+        return slean_data::panic::panic_with_pos(
+            env,
+            "Lean.Structure",
+            "Lean.registerStructure",
+            116,
+            4,
+            &msg,
+        );
     }
     let fields: Vec<StructureFieldInfo> = e.fields().iter().cloned().collect();
     let field_names: Vec<Name> = fields.iter().map(|f| f.field_name().clone()).collect();

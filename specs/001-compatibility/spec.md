@@ -42,7 +42,7 @@ slean is a drop-in replacement for Lean v4.36.0: any project that builds with Le
 | FR8 | `oracle lean-bench`; `oracle mathlib-modules` | integration, corpus |
 | FR9 | `stable_commands_exact_varying_within_range`; `oracle heartbeats` | unit, integration |
 | FR10 | `oracle lean-tests`; `oracle lean-bench` | integration |
-| FR11 | `oracle slean-tests` (tests/lean/compiler/explicit_boxing_unreachable.lean: ExplicitBoxing's and ExplicitRC's panics, in a child lean run with LEAN_BACKTRACE=0; tests/lean/runtime/delegated_panics.lean: the error paths of slean-data's Expr, Syntax and Lean.Util.Path ports, likewise) | integration |
+| FR11 | `oracle slean-tests` (tests/lean/compiler/explicit_boxing_unreachable.lean: ExplicitBoxing's and ExplicitRC's panics, in a child lean run with LEAN_BACKTRACE=0; tests/lean/runtime/delegated_panics.lean: the error paths of slean-data's Expr, Syntax and Lean.Util.Path ports, likewise; tests/lean/meta/delegation_panics.lean: the edge paths of ported Data, MetavarContext, Message, Structure and ResolveName functions that used to call their compiled originals, and the held-compiled accessors whose fallbacks called their own symbol, each panic with its message and default) | integration |
 
 ## Decision log
 
