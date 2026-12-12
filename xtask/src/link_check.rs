@@ -675,11 +675,35 @@ fn glue_functions(root: &Path) -> BTreeSet<String> {
         let Ok(text) = std::fs::read_to_string(dir.path().join("src/gen/exports.rs")) else {
             continue;
         };
+        out.extend(glue_functions_of(&text));
+    }
+    out
+}
+
+/// The Lean symbols one exports file's port blocks define.
+fn glue_functions_of(text: &str) -> BTreeSet<String> {
+    let mut out = BTreeSet::new();
+    {
         for line in text.lines() {
-            if let Some(rest) = line.trim_start().strip_prefix("fn ")
+            let t = line.trim_start();
+            if let Some(rest) = t.strip_prefix("fn ")
                 && let Some((name, _)) = rest.split_once('(')
             {
                 out.insert(name.to_string());
+            }
+            // A port block's `boxed X;` and `red_arg X(…) [boxed Y];`: export! defines the boxed
+            // wrapper and the `_redArg` form over the port (compiler-ir, Dec 12: 520 of 536
+            // "missing" aux symbols were these). Forward entries never start with these words.
+            if let Some(rest) = t
+                .strip_prefix("boxed ")
+                .or_else(|| t.strip_prefix("red_arg "))
+            {
+                for name in rest
+                    .split(|c: char| !(c.is_ascii_alphanumeric() || c == '_'))
+                    .filter(|n| n.starts_with("l_") || n.starts_with("lean_"))
+                {
+                    out.insert(name.to_string());
+                }
             }
         }
     }
@@ -1555,5 +1579,25 @@ mod downstream_tests {
             "specialization"
         );
         assert_eq!(super::symbol_kind("l_Lean_g"), "declaration");
+    }
+}
+
+#[cfg(test)]
+mod glue_function_tests {
+    /// spec 040 FR27: a port block defines its `fn`, its `boxed` wrapper and its `red_arg` forms
+    /// (with their own boxed wrappers); a `forward [...]` entry defines nothing (positive control).
+    #[test]
+    fn boxed_and_red_arg_forms_are_defined_by_the_glue() {
+        let text = "export! {\n    module m = \"Lean.M\";\n    port \"Lean.M.f\" = crate::m::f {\n        fn l_Lean_M_f(x: O) -> O;\n        boxed l_Lean_M_f___boxed;\n        red_arg l_Lean_M_f___redArg(x0) [boxed l_Lean_M_f___redArg___boxed];\n    }\n    forward [\n        l_Lean_M_g(O) -> O; // Lean.M.g def\n    ];\n}\n";
+        let d = super::glue_functions_of(text);
+        for s in [
+            "l_Lean_M_f",
+            "l_Lean_M_f___boxed",
+            "l_Lean_M_f___redArg",
+            "l_Lean_M_f___redArg___boxed",
+        ] {
+            assert!(d.contains(s), "{s}: {d:?}");
+        }
+        assert!(!d.contains("l_Lean_M_g"), "{d:?}");
     }
 }
