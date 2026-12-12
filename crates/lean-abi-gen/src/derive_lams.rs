@@ -38,7 +38,7 @@ fn is_obj(ty: &IrType) -> bool {
 
 /// How a variable of a body is held: an owned object, a borrowed parameter, or a scalar.
 #[derive(Clone, Copy, PartialEq)]
-enum Held {
+pub(crate) enum Held {
     Owned,
     Borrowed,
     Scalar,
@@ -67,7 +67,11 @@ fn is_closed(c: &Name) -> bool {
 
 /// The Rust form of a call of a runtime primitive the compiler emits through `lean.h` (an
 /// extern with no symbol to import), when `c` is one; borrowed object arguments by reference.
-fn prim(c: &str, args: &[Arg], held: &HashMap<u32, Held>) -> Option<Result<String, String>> {
+pub(crate) fn prim(
+    c: &str,
+    args: &[Arg],
+    held: &HashMap<u32, Held>,
+) -> Option<Result<String, String>> {
     let r = |a: &Arg| -> Result<String, String> {
         match a {
             Arg::Var(y) => match held.get(y) {
@@ -215,6 +219,123 @@ fn prim(c: &str, args: &[Arg], held: &HashMap<u32, Held>) -> Option<Result<Strin
             let v = r(a)?;
             Ok(format!(
                 "lean_obj::Value::into_obj(lean_obj::Nat::from_u64({{ let o: &lean_obj::Obj = {v}; o.unbox().unwrap_or_else(|| usize::from(o.tag().expect(\"an object\"))) }} as u64))"
+            ))
+        })(),
+        _ => return None,
+    })
+}
+
+/// spec 016 FR53: the lean.h `static inline` primitives [`prim`] lacks that the downstream
+/// generator's targets call, written as calls of lean-obj's `lean_h` (each with lean.h's
+/// semantics and a unit test there); borrowed object arguments by reference.
+pub(crate) fn prim_more(
+    c: &str,
+    args: &[Arg],
+    held: &HashMap<u32, Held>,
+) -> Option<Result<String, String>> {
+    let r = |a: &Arg| -> Result<String, String> {
+        match a {
+            Arg::Var(y) => match held.get(y) {
+                Some(Held::Owned | Held::Borrowed | Held::Captured) => Ok(format!(
+                    "std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_{y})"
+                )),
+                Some(Held::Scalar) => Ok(format!("x_{y}")),
+                None => Err(format!("{c}: x_{y} not in scope")),
+            },
+            Arg::Erased => Err(format!("{c}: an erased argument")),
+        }
+    };
+    let cast = |t: &str, a: &Arg| r(a).map(|v| format!("<{t} as lean_obj::Value>::cast_ref({v})"));
+    let call2 = |f: &str, a: &Arg, b: &Arg| -> Result<String, String> {
+        Ok(format!("lean_obj::lean_h::{f}({}, {})", r(a)?, r(b)?))
+    };
+    Some(match (c, args) {
+        ("UInt64.toUSize", [a]) => r(a).map(|a| format!("lean_obj::lean_h::uint64_to_usize({a})")),
+        ("UInt64.shiftRight", [a, b]) => call2("uint64_shift_right", a, b),
+        ("USize.decLt", [a, b]) => call2("usize_dec_lt", a, b),
+        ("USize.decLe", [a, b]) => call2("usize_dec_le", a, b),
+        ("USize.land", [a, b]) => call2("usize_land", a, b),
+        ("USize.shiftRight", [a, b]) => call2("usize_shift_right", a, b),
+        ("UInt64.xor", [a, b]) => call2("uint64_xor", a, b),
+        // The runtime's addition: a sum past the small range becomes a big `Nat`.
+        ("Nat.add", [a, b]) => (|| {
+            Ok(format!(
+                "lean_obj::Value::into_obj(lean_obj::lean_h::nat_add({}, {}))",
+                cast("lean_obj::Nat", a)?,
+                cast("lean_obj::Nat", b)?
+            ))
+        })(),
+        ("Nat.mul", [a, b]) => (|| {
+            Ok(format!(
+                "lean_obj::Value::into_obj(lean_obj::lean_h::nat_mul({}, {}))",
+                cast("lean_obj::Nat", a)?,
+                cast("lean_obj::Nat", b)?
+            ))
+        })(),
+        ("Nat.div", [a, b]) => (|| {
+            Ok(format!(
+                "lean_obj::Value::into_obj(lean_obj::lean_h::nat_div({}, {}))",
+                cast("lean_obj::Nat", a)?,
+                cast("lean_obj::Nat", b)?
+            ))
+        })(),
+        ("Nat.shiftRight", [a, b]) => (|| {
+            Ok(format!(
+                "lean_obj::Value::into_obj(lean_obj::lean_h::nat_shiftr({}, {}))",
+                cast("lean_obj::Nat", a)?,
+                cast("lean_obj::Nat", b)?
+            ))
+        })(),
+        ("Int.ofNat", [a]) => cast("lean_obj::Nat", a)
+            .map(|a| format!("lean_obj::Value::into_obj(lean_obj::lean_h::nat_to_int({a}))")),
+        ("String.utf8ByteSize", [s]) => cast("lean_obj::LString", s).map(|s| {
+            format!("lean_obj::Value::into_obj(lean_obj::lean_h::string_utf8_byte_size({s}))")
+        }),
+        ("Array.uget" | "Array.ugetBorrowed", [_, a, i, _]) => (|| {
+            Ok(format!(
+                "lean_obj::lean_h::array_uget({}, {})",
+                cast("lean_obj::LArray<lean_obj::Obj>", a)?,
+                r(i)?
+            ))
+        })(),
+        // The array and the value owned (a shared array is copied, as lean.h does).
+        ("Array.set", [_, a, i, v, _]) => (|| {
+            Ok(format!(
+                "lean_obj::lean_h::array_fset({}.clone(), {}, {}.clone())",
+                r(a)?,
+                cast("lean_obj::Nat", i)?,
+                r(v)?
+            ))
+        })(),
+        ("Array.uset", [_, a, i, v, _]) => (|| {
+            Ok(format!(
+                "lean_obj::lean_h::array_uset({}.clone(), {}, {}.clone())",
+                r(a)?,
+                r(i)?,
+                r(v)?
+            ))
+        })(),
+        ("Array.swap", [_, a, i, j, _, _]) => (|| {
+            Ok(format!(
+                "lean_obj::lean_h::array_fswap({}.clone(), {}, {})",
+                r(a)?,
+                cast("lean_obj::Nat", i)?,
+                cast("lean_obj::Nat", j)?
+            ))
+        })(),
+        ("Array.set!", [_, a, i, v]) => (|| {
+            Ok(format!(
+                "lean_obj::lean_h::array_set({}.clone(), {}, {}.clone())",
+                r(a)?,
+                cast("lean_obj::Nat", i)?,
+                r(v)?
+            ))
+        })(),
+        ("Array.getInternal" | "Array.getInternalBorrowed", [_, a, i, _]) => (|| {
+            Ok(format!(
+                "lean_obj::lean_h::array_fget({}, {})",
+                cast("lean_obj::LArray<lean_obj::Obj>", a)?,
+                cast("lean_obj::Nat", i)?
             ))
         })(),
         _ => return None,
