@@ -50,7 +50,7 @@ pub fn visit_m_data(
 /// `toLCNF.visitProj`: a runtime builtin structure's projection becomes its projection
 /// function's application (`Meta.mkProjection`, the original's).
 pub fn visit_proj(m: &mut ToLcnfM<'_>, s: Name, i: Nat, e: Expr) -> Res<Arg> {
-    if lean_calls::lean::compiler::lcnf::util::is_runtime_builtin_type(&s) {
+    if crate::lcnf::util::is_runtime_builtin_type(&s) {
         return orig::visit_proj(m, s, i, e);
     }
     let r = without_expected_type(m, |m| lt::visit(m, e))?;
@@ -1397,7 +1397,7 @@ pub fn visit_proj_fn(
 ) -> Res<Arg> {
     use lean_types::lean::proj_fns::ProjectionFunctionInfoApi;
     let type_name = name_prefix(proj_info.view().ctor_name);
-    if lean_calls::lean::compiler::lcnf::util::is_runtime_builtin_type(&type_name) {
+    if crate::lcnf::util::is_runtime_builtin_type(&type_name) {
         let num_args = e.get_app_num_args();
         let arity = idx(proj_info.num_params()) + 1;
         if num_args < arity {
