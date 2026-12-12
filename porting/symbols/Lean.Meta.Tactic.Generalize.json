@@ -1,0 +1,5 @@
+{"module": "Lean.Meta.Tactic.Generalize", "symbols": [
+{"boxed":null,"by_library":{"Lean":5,"Mathlib":2},"decl":"Lean.Meta.Tactic.Generalize","form":"init","modules":7,"references":7,"symbol":"initialize_Lean_Meta_Tactic_Generalize"},
+{"boxed":"l_Lean_MVarId_generalize___boxed","by_library":{"Lean":4,"Mathlib":1},"decl":"Lean.MVarId.generalize","form":"call","modules":4,"references":5,"symbol":"l_Lean_MVarId_generalize"},
+{"boxed":"l_Lean_MVarId_generalizeHyp___boxed","by_library":{"Lean":1,"Mathlib":4},"decl":"Lean.MVarId.generalizeHyp","form":"call","modules":4,"references":5,"symbol":"l_Lean_MVarId_generalizeHyp"}
+]}

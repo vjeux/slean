@@ -1,0 +1,8 @@
+{"module": "Lean.ReducibilityAttrs", "symbols": [
+{"boxed":null,"by_library":{"Lean":4},"decl":"Lean.ReducibilityAttrs","form":"init","modules":4,"references":4,"symbol":"initialize_Lean_ReducibilityAttrs"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.allowUnsafeReducibility","form":"global","modules":1,"references":1,"symbol":"l_Lean_allowUnsafeReducibility"},
+{"boxed":"l_Lean_getReducibilityStatusCore___boxed","by_library":{"Batteries":1,"Lean":18,"Mathlib":2},"decl":"Lean.getReducibilityStatusCore","form":"call","modules":20,"references":21,"symbol":"l_Lean_getReducibilityStatusCore"},
+{"boxed":"l_Lean_instBEqReducibilityStatus_beq___boxed","by_library":{"Lean":5,"Mathlib":1},"decl":"Lean.instBEqReducibilityStatus.beq","form":"call","modules":4,"references":6,"symbol":"l_Lean_instBEqReducibilityStatus_beq"},
+{"boxed":"l_Lean_isInstanceReducibleCore___boxed","by_library":{"Lean":10},"decl":"Lean.isInstanceReducibleCore","form":"call","modules":9,"references":10,"symbol":"l_Lean_isInstanceReducibleCore"},
+{"boxed":"l___private_Lean_ReducibilityAttrs_0__Lean_setReducibilityStatusCore___boxed","by_library":{"Batteries":1,"Lean":16,"Mathlib":2},"decl":"_private.Lean.ReducibilityAttrs.0.Lean.setReducibilityStatusCore","form":"call","modules":18,"references":19,"symbol":"l___private_Lean_ReducibilityAttrs_0__Lean_setReducibilityStatusCore"}
+]}

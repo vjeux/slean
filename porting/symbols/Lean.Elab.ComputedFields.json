@@ -1,0 +1,4 @@
+{"module": "Lean.Elab.ComputedFields", "symbols": [
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Elab.ComputedFields","form":"init","modules":1,"references":1,"symbol":"initialize_Lean_Elab_ComputedFields"},
+{"boxed":"l_Lean_Elab_ComputedFields_setComputedFields___boxed","by_library":{"Lean":1},"decl":"Lean.Elab.ComputedFields.setComputedFields","form":"call","modules":1,"references":1,"symbol":"l_Lean_Elab_ComputedFields_setComputedFields"}
+]}

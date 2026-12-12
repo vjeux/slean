@@ -1,0 +1,8 @@
+{"module": "Lake.Config.Module", "symbols": [
+{"boxed":null,"by_library":{"Lake":3},"decl":"Lake.Config.Module","form":"init","modules":3,"references":3,"symbol":"initialize_Lake_Config_Module"},
+{"boxed":null,"by_library":{"Lake":1},"decl":"Lake.LeanLib.findModuleBySrc?","form":"call","modules":1,"references":1,"symbol":"l_Lake_LeanLib_findModuleBySrc_x3f"},
+{"boxed":"l_Lake_LeanLib_getModuleArray___boxed","by_library":{"Lake":1},"decl":"Lake.LeanLib.getModuleArray","form":"call","modules":1,"references":1,"symbol":"l_Lake_LeanLib_getModuleArray"},
+{"boxed":null,"by_library":{"Lake":3},"decl":"Lake.Package.findModule?","form":"call","modules":2,"references":3,"symbol":"l_Lake_Package_findModule_x3f"},
+{"boxed":null,"by_library":{"Lake":1},"decl":"Lake.instBEqModule._lam_0._boxed","form":"closure","modules":1,"references":1,"symbol":"l_Lake_instBEqModule___lam__0___boxed"},
+{"boxed":null,"by_library":{"Lake":1},"decl":"Lake.instHashableModule._lam_0._boxed","form":"closure","modules":1,"references":1,"symbol":"l_Lake_instHashableModule___lam__0___boxed"}
+]}

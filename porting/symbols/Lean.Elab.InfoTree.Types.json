@@ -1,0 +1,6 @@
+{"module": "Lean.Elab.InfoTree.Types", "symbols": [
+{"boxed":null,"by_library":{"Batteries":3,"Lean":3},"decl":"Lean.Elab.InfoTree.Types","form":"init","modules":6,"references":6,"symbol":"initialize_Lean_Elab_InfoTree_Types"},
+{"boxed":null,"by_library":{"Batteries":1,"Lean":13,"Mathlib":1},"decl":"Lean.Elab.instInhabitedInfoTree.default","form":"global","modules":11,"references":15,"symbol":"l_Lean_Elab_instInhabitedInfoTree_default"},
+{"boxed":null,"by_library":{"Lean":17},"decl":"Lean.Elab.instMonadInfoTreeOfMonadLift._redArg","form":"call","modules":4,"references":17,"symbol":"l_Lean_Elab_instMonadInfoTreeOfMonadLift___redArg"},
+{"boxed":"l_Lean_Elab_instReprDocElabKind_repr___boxed","by_library":{"Lean":1},"decl":"Lean.Elab.instReprDocElabKind.repr","form":"call","modules":1,"references":1,"symbol":"l_Lean_Elab_instReprDocElabKind_repr"}
+]}
