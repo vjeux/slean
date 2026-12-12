@@ -1,0 +1,833 @@
+//! TCP streams: a Rust port of libuv's `src/unix/stream.c` and `tcp.c` (libuv 1.48.0, MIT
+//! license, see `LICENSE-libuv`), restricted to what Lean's bindings use: lazily created
+//! non-blocking sockets, bind (with libuv's delayed `EADDRINUSE`), listen/accept (one accepted fd
+//! held until `accept`), connect, read start/stop with an allocation callback, queued writes with
+//! completion callbacks in the pending phase, shutdown after the write queue drains, and close
+//! (pending requests complete with `ECANCELED`).
+
+use super::ev::{Handle, IoWatcher, Kind, Loop};
+use super::{UV_EINVAL, uv_errno};
+use core::ffi::{c_int, c_void};
+use core::mem::offset_of;
+use core::ptr::null_mut;
+use std::collections::VecDeque;
+
+pub const UV_EOF: isize = -4095;
+pub const UV_EAGAIN: c_int = -libc::EAGAIN;
+pub const UV_EALREADY: c_int = -libc::EALREADY;
+pub const UV_ECANCELED: c_int = -libc::ECANCELED;
+pub const UV_ENOTCONN: c_int = -libc::ENOTCONN;
+pub const UV_EBADF: c_int = -libc::EBADF;
+pub const UV_EPIPE: c_int = -libc::EPIPE;
+pub const UV_ENOBUFS: isize = -(libc::ENOBUFS as isize);
+
+// stream flags
+const READABLE: u32 = 1 << 0;
+const WRITABLE: u32 = 1 << 1;
+const READING: u32 = 1 << 2;
+const READ_EOF: u32 = 1 << 3;
+const READ_PARTIAL: u32 = 1 << 4;
+const SHUT: u32 = 1 << 5;
+const BOUND: u32 = 1 << 6;
+const IPV6: u32 = 1 << 7;
+const NODELAY: u32 = 1 << 8;
+const KEEPALIVE: u32 = 1 << 9;
+
+pub type AllocCb = unsafe fn(*mut Tcp, usize) -> (*mut u8, usize);
+pub type ReadCb = unsafe fn(*mut Tcp, isize);
+pub type ConnectionCb = unsafe fn(*mut Tcp, c_int);
+pub type ConnectCb = unsafe fn(*mut ConnectReq, c_int);
+pub type WriteCb = unsafe fn(*mut WriteReq, c_int);
+pub type ShutdownCb = unsafe fn(*mut ShutdownReq, c_int);
+
+pub struct ConnectReq {
+    pub cb: ConnectCb,
+    pub data: *mut c_void,
+}
+
+pub struct WriteReq {
+    pub cb: WriteCb,
+    pub data: *mut c_void,
+    bufs: Vec<(*const u8, usize)>,
+    index: usize,
+    error: c_int,
+    done: bool,
+}
+
+impl WriteReq {
+    pub fn new(cb: WriteCb, data: *mut c_void) -> WriteReq {
+        WriteReq {
+            cb,
+            data,
+            bufs: Vec::new(),
+            index: 0,
+            error: 0,
+            done: false,
+        }
+    }
+}
+
+pub struct ShutdownReq {
+    pub cb: ShutdownCb,
+    pub data: *mut c_void,
+}
+
+#[repr(C)]
+pub struct Tcp {
+    pub handle: Handle,
+    pub io: IoWatcher,
+    flags: u32,
+    read_cb: Option<ReadCb>,
+    alloc_cb: Option<AllocCb>,
+    connection_cb: Option<ConnectionCb>,
+    connect_req: *mut ConnectReq,
+    shutdown_req: *mut ShutdownReq,
+    accepted_fd: c_int,
+    delayed_error: c_int,
+    write_queue: VecDeque<*mut WriteReq>,
+    write_completed: VecDeque<*mut WriteReq>,
+    write_queue_size: usize,
+}
+
+impl Tcp {
+    pub fn new() -> Tcp {
+        Tcp {
+            handle: Handle::new(Kind::Tcp),
+            io: IoWatcher::new(stream_io),
+            flags: 0,
+            read_cb: None,
+            alloc_cb: None,
+            connection_cb: None,
+            connect_req: null_mut(),
+            shutdown_req: null_mut(),
+            accepted_fd: -1,
+            delayed_error: 0,
+            write_queue: VecDeque::new(),
+            write_completed: VecDeque::new(),
+            write_queue_size: 0,
+        }
+    }
+    pub fn fd(&self) -> c_int {
+        self.io.fd
+    }
+}
+
+impl Default for Tcp {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+#[inline]
+unsafe fn tcp_of(w: *mut IoWatcher) -> *mut Tcp {
+    unsafe { (w as *mut u8).sub(offset_of!(Tcp, io)) as *mut Tcp }
+}
+
+fn lp() -> &'static mut Loop {
+    unsafe { &mut *super::event_loop::loop_ptr() }
+}
+
+/// `uv__socket`: non-blocking, close-on-exec.
+pub fn new_socket_fd(domain: c_int, ty: c_int) -> Result<c_int, c_int> {
+    let fd = unsafe { libc::socket(domain, ty | libc::SOCK_NONBLOCK | libc::SOCK_CLOEXEC, 0) };
+    if fd < 0 { Err(uv_errno()) } else { Ok(fd) }
+}
+
+unsafe fn setsockopt_int(fd: c_int, level: c_int, name: c_int, v: c_int) -> c_int {
+    unsafe {
+        if libc::setsockopt(fd, level, name, &v as *const c_int as *const c_void, 4) != 0 {
+            return uv_errno();
+        }
+        0
+    }
+}
+
+unsafe fn tcp_keepalive_fd(fd: c_int, on: bool, delay: u32) -> c_int {
+    unsafe {
+        let e = setsockopt_int(fd, libc::SOL_SOCKET, libc::SO_KEEPALIVE, on as c_int);
+        if e != 0 {
+            return e;
+        }
+        if !on {
+            return 0;
+        }
+        if delay == 0 {
+            return -1;
+        }
+        for (name, v) in [
+            (libc::TCP_KEEPIDLE, delay as c_int),
+            (libc::TCP_KEEPINTVL, 1),
+            (libc::TCP_KEEPCNT, 10),
+        ] {
+            let e = setsockopt_int(fd, libc::IPPROTO_TCP, name, v);
+            if e != 0 {
+                return e;
+            }
+        }
+        0
+    }
+}
+
+/// `uv__stream_open`
+unsafe fn stream_open(t: *mut Tcp, fd: c_int, flags: u32) -> c_int {
+    unsafe {
+        if !((*t).io.fd == -1 || (*t).io.fd == fd) {
+            return -libc::EBUSY;
+        }
+        (*t).flags |= flags;
+        if (*t).flags & NODELAY != 0 {
+            let e = setsockopt_int(fd, libc::IPPROTO_TCP, libc::TCP_NODELAY, 1);
+            if e != 0 {
+                return e;
+            }
+        }
+        if (*t).flags & KEEPALIVE != 0 {
+            let e = tcp_keepalive_fd(fd, true, 60);
+            if e != 0 {
+                return e;
+            }
+        }
+        (*t).io.fd = fd;
+        0
+    }
+}
+
+unsafe fn maybe_new_socket(t: *mut Tcp, domain: c_int, flags: u32) -> c_int {
+    unsafe {
+        if domain == libc::AF_UNSPEC || (*t).io.fd != -1 {
+            (*t).flags |= flags;
+            return 0;
+        }
+        let fd = match new_socket_fd(domain, libc::SOCK_STREAM) {
+            Ok(fd) => fd,
+            Err(e) => return e,
+        };
+        let e = stream_open(t, fd, flags);
+        if e != 0 {
+            libc::close(fd);
+            return e;
+        }
+        0
+    }
+}
+
+/// `uv_tcp_bind` (flags 0)
+pub unsafe fn tcp_bind(t: *mut Tcp, addr: *const libc::sockaddr, len: libc::socklen_t) -> c_int {
+    unsafe {
+        let family = (*addr).sa_family as c_int;
+        let e = maybe_new_socket(t, family, 0);
+        if e != 0 {
+            return e;
+        }
+        let fd = (*t).io.fd;
+        let e = setsockopt_int(fd, libc::SOL_SOCKET, libc::SO_REUSEADDR, 1);
+        if e != 0 {
+            return e;
+        }
+        if family == libc::AF_INET6 {
+            let e = setsockopt_int(fd, libc::IPPROTO_IPV6, libc::IPV6_V6ONLY, 0);
+            if e != 0 {
+                return e;
+            }
+        }
+        *libc::__errno_location() = 0;
+        let r = libc::bind(fd, addr, len);
+        let errno = crate::io::errno();
+        if r == -1 && errno != libc::EADDRINUSE {
+            if errno == libc::EAFNOSUPPORT {
+                return UV_EINVAL;
+            }
+            return -errno;
+        }
+        (*t).delayed_error = if r == -1 { -errno } else { 0 };
+        (*t).flags |= BOUND;
+        if family == libc::AF_INET6 {
+            (*t).flags |= IPV6;
+        }
+        0
+    }
+}
+
+/// `uv_tcp_connect`
+pub unsafe fn tcp_connect(
+    req: *mut ConnectReq,
+    t: *mut Tcp,
+    addr: *const libc::sockaddr,
+    len: libc::socklen_t,
+) -> c_int {
+    unsafe {
+        let l = lp();
+        if !(*t).connect_req.is_null() {
+            return UV_EALREADY;
+        }
+        if (*t).delayed_error == 0 {
+            let e = maybe_new_socket(t, (*addr).sa_family as c_int, READABLE | WRITABLE);
+            if e != 0 {
+                return e;
+            }
+            let r = loop {
+                *libc::__errno_location() = 0;
+                let r = libc::connect((*t).io.fd, addr, len);
+                if !(r == -1 && crate::io::errno() == libc::EINTR) {
+                    break r;
+                }
+            };
+            let errno = crate::io::errno();
+            if r == -1 && errno != 0 {
+                if errno == libc::EINPROGRESS {
+                    // not an error
+                } else if errno == libc::ECONNREFUSED {
+                    (*t).delayed_error = -libc::ECONNREFUSED;
+                } else {
+                    return -errno;
+                }
+            }
+        }
+        l.req_register();
+        (*t).connect_req = req;
+        l.io_start(&mut (*t).io, libc::EPOLLOUT as u32);
+        if (*t).delayed_error != 0 {
+            l.io_feed(&mut (*t).io);
+        }
+        0
+    }
+}
+
+/// `uv_listen`
+pub unsafe fn listen(t: *mut Tcp, backlog: c_int, cb: ConnectionCb) -> c_int {
+    unsafe {
+        if (*t).handle.is_closing() {
+            return UV_EINVAL;
+        }
+        if (*t).delayed_error != 0 {
+            return (*t).delayed_error;
+        }
+        let e = maybe_new_socket(t, libc::AF_INET, 0);
+        if e != 0 {
+            return e;
+        }
+        if libc::listen((*t).io.fd, backlog) != 0 {
+            return uv_errno();
+        }
+        (*t).connection_cb = Some(cb);
+        (*t).flags |= BOUND;
+        (*t).io.cb = server_io;
+        let l = lp();
+        l.io_start(&mut (*t).io, libc::EPOLLIN as u32);
+        l.handle_start(t as *mut Handle);
+        0
+    }
+}
+
+unsafe fn server_io(w: *mut IoWatcher, _events: u32) {
+    unsafe {
+        let t = tcp_of(w);
+        let fd = libc::accept4(
+            (*t).io.fd,
+            null_mut(),
+            null_mut(),
+            libc::SOCK_NONBLOCK | libc::SOCK_CLOEXEC,
+        );
+        if fd < 0 {
+            // EAGAIN, or an error libuv sheds (EMFILE: no handling of the reserve fd here)
+            return;
+        }
+        (*t).accepted_fd = fd;
+        if let Some(cb) = (*t).connection_cb {
+            cb(t, 0);
+        }
+        if (*t).accepted_fd != -1 {
+            // not accepted yet: stop accepting until `accept` takes it
+            lp().io_stop(&mut (*t).io, libc::EPOLLIN as u32);
+        }
+    }
+}
+
+/// `uv_accept`
+pub unsafe fn accept(server: *mut Tcp, client: *mut Tcp) -> c_int {
+    unsafe {
+        if (*server).accepted_fd == -1 {
+            return UV_EAGAIN;
+        }
+        let err = stream_open(client, (*server).accepted_fd, READABLE | WRITABLE);
+        if err != 0 {
+            libc::close((*server).accepted_fd);
+        } else {
+            (*client).flags |= BOUND;
+        }
+        (*server).accepted_fd = -1;
+        if err == 0 {
+            lp().io_start(&mut (*server).io, libc::EPOLLIN as u32);
+        }
+        err
+    }
+}
+
+/// `uv_read_start`
+pub unsafe fn read_start(t: *mut Tcp, alloc_cb: AllocCb, read_cb: ReadCb) -> c_int {
+    unsafe {
+        if (*t).handle.flags & super::ev::CLOSING != 0 {
+            return UV_EINVAL;
+        }
+        if (*t).flags & READING != 0 {
+            return UV_EALREADY;
+        }
+        if (*t).flags & READABLE == 0 {
+            return UV_ENOTCONN;
+        }
+        (*t).flags |= READING;
+        (*t).flags &= !READ_EOF;
+        (*t).read_cb = Some(read_cb);
+        (*t).alloc_cb = Some(alloc_cb);
+        let l = lp();
+        l.io_start(&mut (*t).io, libc::EPOLLIN as u32);
+        l.handle_start(t as *mut Handle);
+        0
+    }
+}
+
+/// `uv_read_stop`
+pub unsafe fn read_stop(t: *mut Tcp) {
+    unsafe {
+        if (*t).flags & READING == 0 {
+            return;
+        }
+        (*t).flags &= !READING;
+        let l = lp();
+        l.io_stop(&mut (*t).io, libc::EPOLLIN as u32);
+        l.handle_stop(t as *mut Handle);
+        (*t).read_cb = None;
+        (*t).alloc_cb = None;
+    }
+}
+
+unsafe fn stream_eof(t: *mut Tcp) {
+    unsafe {
+        (*t).flags |= READ_EOF;
+        (*t).flags &= !READING;
+        let l = lp();
+        l.io_stop(&mut (*t).io, libc::EPOLLIN as u32);
+        l.handle_stop(t as *mut Handle);
+        if let Some(cb) = (*t).read_cb {
+            cb(t, UV_EOF);
+        }
+    }
+}
+
+unsafe fn do_read(t: *mut Tcp) {
+    unsafe {
+        (*t).flags &= !READ_PARTIAL;
+        let mut count = 32;
+        while (*t).read_cb.is_some() && (*t).flags & READING != 0 && count > 0 {
+            count -= 1;
+            let (base, len) = ((*t).alloc_cb.unwrap())(t, 64 * 1024);
+            let read_cb = (*t).read_cb.unwrap();
+            if base.is_null() || len == 0 {
+                read_cb(t, UV_ENOBUFS);
+                return;
+            }
+            let n = loop {
+                let n = libc::read((*t).io.fd, base as *mut c_void, len);
+                if !(n < 0 && crate::io::errno() == libc::EINTR) {
+                    break n;
+                }
+            };
+            if n < 0 {
+                let errno = crate::io::errno();
+                if errno == libc::EAGAIN || errno == libc::EWOULDBLOCK {
+                    if (*t).flags & READING != 0 {
+                        lp().io_start(&mut (*t).io, libc::EPOLLIN as u32);
+                    }
+                    read_cb(t, 0);
+                } else {
+                    (*t).flags &= !(READABLE | WRITABLE);
+                    read_cb(t, -(errno as isize));
+                    if (*t).flags & READING != 0 {
+                        (*t).flags &= !READING;
+                        let l = lp();
+                        l.io_stop(&mut (*t).io, libc::EPOLLIN as u32);
+                        l.handle_stop(t as *mut Handle);
+                    }
+                }
+                return;
+            } else if n == 0 {
+                stream_eof(t);
+                return;
+            } else {
+                read_cb(t, n);
+                if (n as usize) < len {
+                    (*t).flags |= READ_PARTIAL;
+                    return;
+                }
+            }
+        }
+    }
+}
+
+/// `uv_write`: `bufs` must stay valid until the callback.
+pub unsafe fn write(req: *mut WriteReq, t: *mut Tcp, bufs: Vec<(*const u8, usize)>) -> c_int {
+    unsafe {
+        if (*t).io.fd < 0 {
+            return UV_EBADF;
+        }
+        if (*t).flags & WRITABLE == 0 {
+            return UV_EPIPE;
+        }
+        let empty_queue = (*t).write_queue_size == 0;
+        let l = lp();
+        l.req_register();
+        (*t).write_queue_size += bufs.iter().map(|b| b.1).sum::<usize>();
+        (*req).bufs = bufs;
+        (*req).index = 0;
+        (*req).error = 0;
+        (*req).done = false;
+        (*t).write_queue.push_back(req);
+        if !(*t).connect_req.is_null() {
+            // still connecting
+        } else if empty_queue {
+            do_write(t);
+        } else {
+            l.io_start(&mut (*t).io, libc::EPOLLOUT as u32);
+        }
+        0
+    }
+}
+
+/// Bytes of `req` not written yet.
+fn req_remaining(req: &WriteReq) -> usize {
+    req.bufs[req.index..].iter().map(|b| b.1).sum()
+}
+
+unsafe fn write_req_finish(t: *mut Tcp, req: *mut WriteReq) {
+    unsafe {
+        (*t).write_queue.pop_front();
+        if (*req).error == 0 {
+            (*req).done = true;
+        }
+        (*t).write_completed.push_back(req);
+        lp().io_feed(&mut (*t).io);
+    }
+}
+
+unsafe fn do_write(t: *mut Tcp) {
+    unsafe {
+        let mut count = 32;
+        loop {
+            let Some(&req) = (*t).write_queue.front() else {
+                return;
+            };
+            let r = &mut *req;
+            let iov: Vec<libc::iovec> = r.bufs[r.index..]
+                .iter()
+                .map(|&(p, n)| libc::iovec {
+                    iov_base: p as *mut c_void,
+                    iov_len: n,
+                })
+                .collect();
+            let iovcnt = iov.len().min(1024);
+            let n = loop {
+                let n = if iovcnt == 1 {
+                    libc::write((*t).io.fd, iov[0].iov_base, iov[0].iov_len)
+                } else {
+                    libc::writev((*t).io.fd, iov.as_ptr(), iovcnt as c_int)
+                };
+                if !(n == -1 && crate::io::errno() == libc::EINTR) {
+                    break n;
+                }
+            };
+            if n >= 0 {
+                // update the request
+                let mut left = n as usize;
+                (*t).write_queue_size -= left;
+                while left > 0 {
+                    let b = &mut r.bufs[r.index];
+                    let k = left.min(b.1);
+                    b.0 = b.0.add(k);
+                    b.1 -= k;
+                    left -= k;
+                    if b.1 == 0 {
+                        r.index += 1;
+                    }
+                }
+                while r.index < r.bufs.len() && r.bufs[r.index].1 == 0 {
+                    r.index += 1;
+                }
+                if r.index == r.bufs.len() {
+                    write_req_finish(t, req);
+                    if count > 0 {
+                        count -= 1;
+                        continue;
+                    }
+                    return;
+                }
+            } else {
+                let errno = crate::io::errno();
+                if !(errno == libc::EAGAIN || errno == libc::EWOULDBLOCK || errno == libc::ENOBUFS)
+                {
+                    (*req).error = -errno;
+                    write_req_finish(t, req);
+                    lp().io_stop(&mut (*t).io, libc::EPOLLOUT as u32);
+                    return;
+                }
+            }
+            lp().io_start(&mut (*t).io, libc::EPOLLOUT as u32);
+            return;
+        }
+    }
+}
+
+unsafe fn write_callbacks(t: *mut Tcp) {
+    unsafe {
+        let done: Vec<*mut WriteReq> = (*t).write_completed.drain(..).collect();
+        for req in done {
+            lp().req_unregister();
+            if !(*req).done {
+                (*t).write_queue_size -= req_remaining(&*req);
+            }
+            ((*req).cb)(req, (*req).error);
+        }
+    }
+}
+
+unsafe fn flush_write_queue(t: *mut Tcp, error: c_int) {
+    unsafe {
+        while let Some(req) = (*t).write_queue.pop_front() {
+            (*req).error = error;
+            (*t).write_completed.push_back(req);
+        }
+    }
+}
+
+unsafe fn drain(t: *mut Tcp) {
+    unsafe {
+        if !(*t).handle.is_closing() {
+            lp().io_stop(&mut (*t).io, libc::EPOLLOUT as u32);
+        }
+        let req = (*t).shutdown_req;
+        if req.is_null() {
+            return;
+        }
+        if (*t).handle.flags & super::ev::CLOSING != 0 || (*t).flags & SHUT == 0 {
+            (*t).shutdown_req = null_mut();
+            lp().req_unregister();
+            let err = if (*t).handle.flags & super::ev::CLOSING != 0 {
+                UV_ECANCELED
+            } else if libc::shutdown((*t).io.fd, libc::SHUT_WR) != 0 {
+                uv_errno()
+            } else {
+                (*t).flags |= SHUT;
+                0
+            };
+            ((*req).cb)(req, err);
+        }
+    }
+}
+
+/// `uv_shutdown`
+pub unsafe fn shutdown(req: *mut ShutdownReq, t: *mut Tcp) -> c_int {
+    unsafe {
+        if (*t).flags & WRITABLE == 0
+            || (*t).flags & SHUT != 0
+            || !(*t).shutdown_req.is_null()
+            || (*t).handle.is_closing()
+        {
+            return UV_ENOTCONN;
+        }
+        let l = lp();
+        l.req_register();
+        (*t).shutdown_req = req;
+        (*t).flags &= !WRITABLE;
+        if (*t).write_queue.is_empty() {
+            l.io_feed(&mut (*t).io);
+        }
+        0
+    }
+}
+
+unsafe fn stream_connect(t: *mut Tcp) {
+    unsafe {
+        let req = (*t).connect_req;
+        let error = if (*t).delayed_error != 0 {
+            let e = (*t).delayed_error;
+            (*t).delayed_error = 0;
+            e
+        } else {
+            let mut e: c_int = 0;
+            let mut sz = 4 as libc::socklen_t;
+            libc::getsockopt(
+                (*t).io.fd,
+                libc::SOL_SOCKET,
+                libc::SO_ERROR,
+                &mut e as *mut c_int as *mut c_void,
+                &mut sz,
+            );
+            -e
+        };
+        if error == -libc::EINPROGRESS {
+            return;
+        }
+        (*t).connect_req = null_mut();
+        let l = lp();
+        l.req_unregister();
+        if error < 0 || (*t).write_queue.is_empty() {
+            l.io_stop(&mut (*t).io, libc::EPOLLOUT as u32);
+        }
+        ((*req).cb)(req, error);
+        if (*t).io.fd == -1 {
+            return;
+        }
+        if error < 0 {
+            flush_write_queue(t, UV_ECANCELED);
+            write_callbacks(t);
+        }
+    }
+}
+
+unsafe fn stream_io(w: *mut IoWatcher, events: u32) {
+    unsafe {
+        let t = tcp_of(w);
+        if !(*t).connect_req.is_null() {
+            stream_connect(t);
+            return;
+        }
+        let (pin, pout, perr, phup) = (
+            libc::EPOLLIN as u32,
+            libc::EPOLLOUT as u32,
+            libc::EPOLLERR as u32,
+            libc::EPOLLHUP as u32,
+        );
+        if events & (pin | perr | phup) != 0 {
+            do_read(t);
+        }
+        if (*t).io.fd == -1 {
+            return;
+        }
+        if events & phup != 0
+            && (*t).flags & READING != 0
+            && (*t).flags & READ_PARTIAL != 0
+            && (*t).flags & READ_EOF == 0
+        {
+            stream_eof(t);
+        }
+        if (*t).io.fd == -1 {
+            return;
+        }
+        if events & (pout | perr | phup) != 0 {
+            do_write(t);
+            write_callbacks(t);
+            if (*t).write_queue.is_empty() {
+                drain(t);
+            }
+        }
+    }
+}
+
+/// The kind-specific part of `uv_close` (`uv__stream_close`).
+pub unsafe fn close(l: &mut Loop, t: *mut Tcp) {
+    unsafe {
+        l.io_close(&mut (*t).io);
+        read_stop(t);
+        l.handle_stop(t as *mut Handle);
+        (*t).flags &= !(READABLE | WRITABLE);
+        if (*t).io.fd != -1 {
+            if (*t).io.fd > 2 {
+                libc::close((*t).io.fd);
+            }
+            (*t).io.fd = -1;
+        }
+        if (*t).accepted_fd != -1 {
+            libc::close((*t).accepted_fd);
+            (*t).accepted_fd = -1;
+        }
+    }
+}
+
+/// `uv__stream_destroy`, at the end of closing: pending requests complete with `ECANCELED`.
+pub unsafe fn destroy(t: *mut Tcp) {
+    unsafe {
+        if !(*t).connect_req.is_null() {
+            let req = (*t).connect_req;
+            (*t).connect_req = null_mut();
+            lp().req_unregister();
+            ((*req).cb)(req, UV_ECANCELED);
+        }
+        flush_write_queue(t, UV_ECANCELED);
+        write_callbacks(t);
+        drain(t);
+    }
+}
+
+unsafe fn sockpeername(
+    t: *mut Tcp,
+    peer: bool,
+) -> Result<(libc::sockaddr_storage, libc::socklen_t), c_int> {
+    unsafe {
+        if (*t).delayed_error != 0 {
+            return Err((*t).delayed_error);
+        }
+        if (*t).handle.is_closing() || (*t).io.fd == -1 {
+            return Err(UV_EBADF);
+        }
+        let mut ss: libc::sockaddr_storage = core::mem::zeroed();
+        let mut len = core::mem::size_of::<libc::sockaddr_storage>() as libc::socklen_t;
+        let p = &mut ss as *mut _ as *mut libc::sockaddr;
+        let r = if peer {
+            libc::getpeername((*t).io.fd, p, &mut len)
+        } else {
+            libc::getsockname((*t).io.fd, p, &mut len)
+        };
+        if r != 0 {
+            return Err(uv_errno());
+        }
+        Ok((ss, len))
+    }
+}
+
+pub unsafe fn getsockname(t: *mut Tcp) -> Result<(libc::sockaddr_storage, libc::socklen_t), c_int> {
+    unsafe { sockpeername(t, false) }
+}
+
+pub unsafe fn getpeername(t: *mut Tcp) -> Result<(libc::sockaddr_storage, libc::socklen_t), c_int> {
+    unsafe { sockpeername(t, true) }
+}
+
+/// `uv_tcp_nodelay`
+pub unsafe fn nodelay(t: *mut Tcp, on: bool) -> c_int {
+    unsafe {
+        if (*t).io.fd != -1 {
+            let e = setsockopt_int(
+                (*t).io.fd,
+                libc::IPPROTO_TCP,
+                libc::TCP_NODELAY,
+                on as c_int,
+            );
+            if e != 0 {
+                return e;
+            }
+        }
+        if on {
+            (*t).flags |= NODELAY;
+        } else {
+            (*t).flags &= !NODELAY;
+        }
+        0
+    }
+}
+
+/// `uv_tcp_keepalive`
+pub unsafe fn keepalive(t: *mut Tcp, on: bool, delay: u32) -> c_int {
+    unsafe {
+        if (*t).io.fd != -1 {
+            let e = tcp_keepalive_fd((*t).io.fd, on, delay);
+            if e != 0 {
+                return e;
+            }
+        }
+        if on {
+            (*t).flags |= KEEPALIVE;
+        } else {
+            (*t).flags &= !KEEPALIVE;
+        }
+        0
+    }
+}

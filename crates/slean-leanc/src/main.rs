@@ -1,0 +1,348 @@
+//! `leanc`: port of Lean v4.36.0's `src/Leanc.lean` (Copyright (c) 2022 Sebastian Ullrich;
+//! Apache 2.0): the C compiler wrapper Lake and users compile C against Lean with. It runs the
+//! toolchain's C compiler (`ROOT/bin/clang`, or `LEAN_CC`) with Lean's include and library
+//! flags around the arguments, or prints those flags. The flags are `Lean.Compiler.FFI`'s
+//! (`getCFlags`, `getInternalCFlags`, `getLinkerFlags`, `getInternalLinkerFlags`) with the
+//! official release's CMake values (`lean_get_leanc_extra_flags` and friends, as slean-frontend's
+//! `cpp::config` returns them), so slean's toolchain ships its own `leanc` instead of the
+//! release's, which runs on the release's Lean library.
+#![forbid(unsafe_code)]
+
+use std::process::ExitCode;
+
+/// `LEANC_CC` of the official release (`@LEANC_CC@` in `Leanc.lean`): the bundled compiler.
+const LEANC_CC: &str = "ROOT/bin/clang";
+
+/// `LEANC_EXTRA_CC_FLAGS`: C compiler flags for code including `lean.h` (`getCFlags'`).
+const LEANC_EXTRA_CC_FLAGS: &str = "-fstack-clash-protection -ffp-contract=off -fdata-sections -ffunction-sections -fPIC -fvisibility=hidden";
+
+/// Flags for the C compiler bundled with the toolchain (`getInternalCFlags`; `ROOT` is the
+/// toolchain directory).
+const LEANC_INTERNAL_FLAGS: &str = "--sysroot ROOT -nostdinc -isystem ROOT/include/clang";
+
+/// Linker flags for linking against Lean's static libraries (`getLinkerFlags' true`).
+const LEANC_STATIC_LINKER_FLAGS: &str = "-Wl,--start-group -lleancpp -lLean -Wl,--end-group -lStd \
+     -Wl,--start-group -lInit -lleanrt -Wl,--end-group -lcadical -Wl,-Bstatic -lc++ -lc++abi -Wl,-Bdynamic \
+     -lLake -lLeanExport -Wl,--as-needed -lgmp -luv -lssl -lcrypto -lpthread -ldl -lrt -Wl,--no-as-needed \
+     -Wl,--gc-sections -lm -ldl -pthread";
+
+/// Linker flags for linking against Lean's shared libraries (`getLinkerFlags' false`).
+const LEANC_SHARED_LINKER_FLAGS: &str = "-lcadical -Wl,-Bstatic -lc++ -lc++abi -Wl,-Bdynamic \
+     -Wl,--as-needed -lLake_shared -Wl,--no-as-needed -Wl,-Bsymbolic -Wl,--as-needed -lgmp -luv -lssl \
+     -lcrypto -lpthread -ldl -lrt -Wl,--no-as-needed -Wl,--gc-sections -lm -ldl -pthread";
+
+/// Flags for the linker bundled with the toolchain (`getInternalLinkerFlags`).
+const LEANC_INTERNAL_LINKER_FLAGS: &str = "--sysroot ROOT -L ROOT/lib -L ROOT/lib/glibc -lc -lc_nonshared \
+     -Wl,--as-needed -l:ld.so -Wl,--no-as-needed -lpthread_nonshared -Wl,--as-needed -Wl,-Bstatic -lgmp \
+     -lunwind -luv -lssl -lcrypto -Wl,-Bdynamic -Wl,--no-as-needed -fuse-ld=lld";
+
+/// `flagsStringToArray`: the flags split at single spaces, empty ones dropped.
+fn flags(s: &str) -> Vec<String> {
+    s.split(' ')
+        .filter(|f| !f.is_empty())
+        .map(str::to_string)
+        .collect()
+}
+
+/// `FilePath.join` (`/`): the two joined by the separator, without normalizing.
+fn join(p: &str, sub: &str) -> String {
+    format!("{p}/{sub}")
+}
+
+/// What `main` does: print `stdout` and exit with `code`, or run the C compiler `cc` with `args`
+/// and the extra environment `env`, first printing the command to stderr when `verbose`.
+#[derive(Debug, PartialEq)]
+enum Plan {
+    Print {
+        stdout: String,
+        code: u32,
+    },
+    Run {
+        cc: String,
+        args: Vec<String>,
+        env: Vec<(String, String)>,
+        verbose: bool,
+    },
+}
+
+/// `main`'s decisions for the arguments `args`, the toolchain directory `root` and the
+/// environment `getenv` (`LEAN_CC`, `MACOSX_DEPLOYMENT_TARGET`).
+fn plan(args: &[String], root: &str, getenv: &dyn Fn(&str) -> Option<String>) -> Plan {
+    let mut cc = LEANC_CC.replace("ROOT", root);
+    if args.is_empty() {
+        return Plan::Print {
+            stdout: format!(
+                "Lean C compiler
+
+A simple wrapper around a C compiler. Defaults to `{cc}`,
+which can be overridden with the environment variable `LEAN_CC`. All parameters are passed
+as-is to the wrapped compiler.
+
+Interesting options:
+* `--print-cflags`: print C compiler flags necessary for building against the Lean runtime and exit
+* `--print-ldflags`: print C compiler flags necessary for statically linking against the Lean library and exit
+"
+            ),
+            code: 1,
+        };
+    }
+    // The linker warns that system libraries' versions are newer than the target minimum when
+    // it cannot tell the minor version; a deployment target in the far future silences it.
+    let env = match getenv("MACOSX_DEPLOYMENT_TARGET") {
+        Some(_) => vec![],
+        None => vec![("MACOSX_DEPLOYMENT_TARGET".to_string(), "99.0".to_string())],
+    };
+    let has = |a: &[String], f: &str| a.iter().any(|x| x == f);
+    let link_static = !(has(args, "-shared") || has(args, "-leanshared"));
+    // `List.erase`: the first occurrence only.
+    let mut args = args.to_vec();
+    if let Some(i) = args.iter().position(|a| a == "-leanshared") {
+        args.remove(i);
+    }
+    let cflags: Vec<String> = ["-I".to_string(), join(root, "include")]
+        .into_iter()
+        .chain(flags(LEANC_EXTRA_CC_FLAGS))
+        .collect();
+    let rooted = |s: &str| -> Vec<String> {
+        flags(s)
+            .into_iter()
+            .map(|f| f.replace("ROOT", root))
+            .collect()
+    };
+    let mut cflags_internal = rooted(LEANC_INTERNAL_FLAGS);
+    let mut ldflags_internal = rooted(LEANC_INTERNAL_LINKER_FLAGS);
+    let mut ldflags: Vec<String> = ["-L".to_string(), join(&join(root, "lib"), "lean")]
+        .into_iter()
+        .chain(flags(if link_static {
+            LEANC_STATIC_LINKER_FLAGS
+        } else {
+            LEANC_SHARED_LINKER_FLAGS
+        }))
+        .collect();
+    if cfg!(windows) && !has(&args, "-shared") {
+        ldflags.extend(
+            [
+                "-Wl,--whole-archive",
+                "-lleanmanifest",
+                "-Wl,--no-whole-archive",
+            ]
+            .map(String::from),
+        );
+    }
+    for arg in &args {
+        match arg.as_str() {
+            "--print-cflags" => {
+                return Plan::Print {
+                    stdout: format!("{}\n", cflags.join(" ")),
+                    code: 0,
+                };
+            }
+            "--print-ldflags" => {
+                let all: Vec<&String> = cflags.iter().chain(&ldflags).collect();
+                let all: Vec<&str> = all.iter().map(|s| s.as_str()).collect();
+                return Plan::Print {
+                    stdout: format!("{}\n", all.join(" ")),
+                    code: 0,
+                };
+            }
+            _ => {}
+        }
+    }
+    if let Some(c) = getenv("LEAN_CC") {
+        cc = c;
+        // These are for the bundled compiler only.
+        cflags_internal.clear();
+        ldflags_internal.clear();
+    }
+    let args: Vec<String> = cflags
+        .into_iter()
+        .chain(cflags_internal)
+        .chain(args)
+        .chain(ldflags_internal)
+        .chain(ldflags)
+        .chain(["-Wno-unused-command-line-argument".to_string()])
+        .filter(|a| !a.is_empty())
+        .collect();
+    let verbose = has(&args, "-v");
+    Plan::Run {
+        cc,
+        args,
+        env,
+        verbose,
+    }
+}
+
+/// The toolchain directory: `LEAN_SYSROOT`, else the parent of the executable's directory
+/// (`IO.appDir`, the resolved path of the running executable).
+fn root() -> String {
+    if let Some(r) = std::env::var_os("LEAN_SYSROOT") {
+        return r.to_string_lossy().into_owned();
+    }
+    let exe = std::env::current_exe().unwrap_or_else(|e| {
+        eprintln!("uncaught exception: {e}");
+        std::process::exit(1)
+    });
+    let dir = exe.parent().and_then(|d| d.parent()).unwrap_or_else(|| {
+        eprintln!("PANIC: Option.get!: value is none");
+        std::process::exit(1)
+    });
+    dir.to_string_lossy().into_owned()
+}
+
+/// `Leanc.main`: its result is the process's exit code.
+fn main() -> ExitCode {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let code = match plan(&args, &root(), &|v| std::env::var(v).ok()) {
+        Plan::Print { stdout, code } => {
+            print!("{stdout}");
+            code
+        }
+        Plan::Run {
+            cc,
+            args,
+            env,
+            verbose,
+        } => {
+            if verbose {
+                eprintln!("{cc} {}", args.join(" "));
+            }
+            match std::process::Command::new(&cc)
+                .args(&args)
+                .envs(env)
+                .status()
+            {
+                // `IO.Process.Child.wait`: the exit status, or 128 + the signal (bash's
+                // convention) for a child killed by one.
+                Ok(s) => s.code().map_or_else(
+                    || {
+                        use std::os::unix::process::ExitStatusExt;
+                        128 + s.signal().unwrap_or(0) as u32
+                    },
+                    |c| c as u32,
+                ),
+                Err(e) => {
+                    eprintln!("uncaught exception: could not execute external process '{cc}': {e}");
+                    1
+                }
+            }
+        }
+    };
+    ExitCode::from((code & 0xff) as u8)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn s(v: &[&str]) -> Vec<String> {
+        v.iter().map(|x| x.to_string()).collect()
+    }
+
+    /// The flags are the ones slean-build's Lake executable builds pass (same release values).
+    #[test]
+    fn flags_are_slean_builds() {
+        use slean_build::lake::exe;
+        assert_eq!(LEANC_EXTRA_CC_FLAGS, exe::LEANC_EXTRA_CC_FLAGS);
+        assert_eq!(LEANC_INTERNAL_FLAGS, exe::LEANC_INTERNAL_FLAGS);
+        assert_eq!(LEANC_STATIC_LINKER_FLAGS, exe::LEANC_STATIC_LINKER_FLAGS);
+        assert_eq!(
+            LEANC_INTERNAL_LINKER_FLAGS,
+            exe::LEANC_INTERNAL_LINKER_FLAGS
+        );
+    }
+
+    /// `Leanc.main`: the bundled compiler with the internal flags around the arguments, the
+    /// first `-leanshared` dropped (and shared linking), `LEAN_CC` replacing the compiler and
+    /// the internal flags, `-v` echoing the command.
+    #[test]
+    fn the_compiler_runs_with_leans_flags_around_the_arguments() {
+        let none = |_: &str| None;
+        let Plan::Run {
+            cc,
+            args,
+            env,
+            verbose,
+        } = plan(&s(&["-c", "a.c", "-o", "a.o"]), "/t", &none)
+        else {
+            panic!("a run");
+        };
+        assert_eq!(cc, "/t/bin/clang");
+        assert_eq!(args[..2], s(&["-I", "/t/include"]));
+        let at = |f: &str| args.iter().position(|a| a == f).unwrap();
+        let last = |f: &str| args.iter().rposition(|a| a == f).unwrap();
+        // Lean's order: cflags, internal cflags, the arguments, internal ldflags (with their own
+        // `-L ROOT/lib`), then `getLinkerFlags` (`-L ROOT/lib/lean` and the libraries).
+        assert!(at("--sysroot") < at("-c") && at("a.o") < at("-L"));
+        assert_eq!(args[at("--sysroot") + 1], "/t");
+        assert_eq!(args[at("-L") + 1], "/t/lib");
+        assert_eq!(args[last("-L") + 1], "/t/lib/lean");
+        assert!(args.contains(&"-lleancpp".to_string()));
+        assert_eq!(args.last().unwrap(), "-Wno-unused-command-line-argument");
+        assert_eq!(
+            env,
+            vec![("MACOSX_DEPLOYMENT_TARGET".into(), "99.0".into())]
+        );
+        assert!(!verbose);
+        let lean_cc = |v: &str| (v == "LEAN_CC").then(|| "gcc".to_string());
+        let Plan::Run {
+            cc, args, verbose, ..
+        } = plan(&s(&["-leanshared", "-v", "-leanshared"]), "/t", &lean_cc)
+        else {
+            panic!("a run");
+        };
+        assert_eq!(cc, "gcc");
+        assert!(!args.contains(&"--sysroot".to_string()));
+        assert_eq!(args.iter().filter(|a| *a == "-leanshared").count(), 1);
+        assert!(args.contains(&"-lLake_shared".to_string()));
+        assert!(verbose);
+    }
+
+    /// Without arguments it prints its usage and exits 1; the print options print and exit 0.
+    #[test]
+    fn usage_and_print_options() {
+        let none = |_: &str| None;
+        let Plan::Print { stdout, code } = plan(&[], "/t", &none) else {
+            panic!("a print");
+        };
+        assert_eq!(code, 1);
+        assert!(stdout.contains("Defaults to `/t/bin/clang`,"));
+        assert_eq!(
+            plan(&s(&["--print-cflags"]), "/t", &none),
+            Plan::Print {
+                stdout: format!("-I /t/include {LEANC_EXTRA_CC_FLAGS}\n"),
+                code: 0
+            }
+        );
+    }
+
+    /// Positive control: the release's `leanc` (`$LEAN_SYSROOT/bin/leanc`) prints the same
+    /// usage and flags for the same toolchain directory.
+    #[test]
+    fn prints_what_the_release_prints() {
+        let Some(root) = std::env::var_os("LEAN_SYSROOT") else {
+            eprintln!("LEAN_SYSROOT is not set: no release leanc to compare with");
+            return;
+        };
+        let root = root.to_string_lossy().into_owned();
+        let leanc = std::path::Path::new(&root).join("bin/leanc");
+        let none = |_: &str| None;
+        for args in [
+            vec![],
+            s(&["--print-cflags"]),
+            s(&["--print-ldflags"]),
+            s(&["-shared", "--print-ldflags"]),
+            s(&["-leanshared", "--print-ldflags"]),
+        ] {
+            let out = std::process::Command::new(&leanc)
+                .args(&args)
+                .env("LEAN_SYSROOT", &root)
+                .output()
+                .unwrap();
+            let Plan::Print { stdout, code } = plan(&args, &root, &none) else {
+                panic!("{args:?}: a print");
+            };
+            assert_eq!(String::from_utf8_lossy(&out.stdout), stdout, "{args:?}");
+            assert_eq!(out.status.code(), Some(code as i32), "{args:?}");
+        }
+    }
+}

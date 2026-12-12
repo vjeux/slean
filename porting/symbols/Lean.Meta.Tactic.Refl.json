@@ -1,0 +1,8 @@
+{"module": "Lean.Meta.Tactic.Refl", "symbols": [
+{"boxed":null,"by_library":{"Lean":18,"Mathlib":2},"decl":"Lean.Meta.Tactic.Refl","form":"init","modules":20,"references":20,"symbol":"initialize_Lean_Meta_Tactic_Refl"},
+{"boxed":"l_Lean_MVarId_eqOfHEq___boxed","by_library":{"Lean":1,"Mathlib":1},"decl":"Lean.MVarId.eqOfHEq","form":"call","modules":2,"references":2,"symbol":"l_Lean_MVarId_eqOfHEq"},
+{"boxed":"l_Lean_MVarId_heqOfEq___boxed","by_library":{"Lean":2,"Mathlib":4},"decl":"Lean.MVarId.heqOfEq","form":"call","modules":5,"references":6,"symbol":"l_Lean_MVarId_heqOfEq"},
+{"boxed":"l_Lean_MVarId_hrefl___boxed","by_library":{"Lean":2,"Mathlib":3},"decl":"Lean.MVarId.hrefl","form":"call","modules":4,"references":5,"symbol":"l_Lean_MVarId_hrefl"},
+{"boxed":"l_Lean_MVarId_refl___boxed","by_library":{"Lean":22,"Mathlib":15},"decl":"Lean.MVarId.refl","form":"call","modules":27,"references":37,"symbol":"l_Lean_MVarId_refl"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.MVarId.refl._boxed","form":"closure","modules":1,"references":1,"symbol":"l_Lean_MVarId_refl___boxed"}
+]}

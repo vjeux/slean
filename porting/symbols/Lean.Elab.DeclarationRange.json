@@ -1,0 +1,5 @@
+{"module": "Lean.Elab.DeclarationRange", "symbols": [
+{"boxed":null,"by_library":{"Lean":4,"Mathlib":3},"decl":"Lean.Elab.DeclarationRange","form":"init","modules":7,"references":7,"symbol":"initialize_Lean_Elab_DeclarationRange"},
+{"boxed":"l_Lean_Elab_getDeclarationRange_x3f___redArg___boxed","by_library":{"Lean":1},"decl":"Lean.Elab.getDeclarationRange?._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lean_Elab_getDeclarationRange_x3f___redArg"},
+{"boxed":null,"by_library":{"Lean":6},"decl":"Lean.Elab.getDeclarationSelectionRef","form":"call","modules":4,"references":6,"symbol":"l_Lean_Elab_getDeclarationSelectionRef"}
+]}

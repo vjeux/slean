@@ -1,0 +1,3 @@
+{"module": "Lean.Meta.Tactic.Simp.BuiltinSimprocs.Int", "symbols": [
+{"boxed":null,"by_library":{"Lean":3},"decl":"Lean.Meta.Tactic.Simp.BuiltinSimprocs.Int","form":"init","modules":3,"references":3,"symbol":"initialize_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Int"}
+]}

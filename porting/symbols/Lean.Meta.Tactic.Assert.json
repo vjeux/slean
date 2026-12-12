@@ -1,0 +1,10 @@
+{"module": "Lean.Meta.Tactic.Assert", "symbols": [
+{"boxed":null,"by_library":{"Aesop":1,"Lean":5,"Mathlib":2},"decl":"Lean.Meta.Tactic.Assert","form":"init","modules":8,"references":8,"symbol":"initialize_Lean_Meta_Tactic_Assert"},
+{"boxed":"l_Lean_MVarId_assert___boxed","by_library":{"Aesop":1,"Lean":16,"Mathlib":10},"decl":"Lean.MVarId.assert","form":"call","modules":21,"references":27,"symbol":"l_Lean_MVarId_assert"},
+{"boxed":"l_Lean_MVarId_assertAfter___boxed","by_library":{"Mathlib":1},"decl":"Lean.MVarId.assertAfter","form":"call","modules":1,"references":1,"symbol":"l_Lean_MVarId_assertAfter"},
+{"boxed":"l_Lean_MVarId_assertAfter_x27___boxed","by_library":{"Lean":1},"decl":"Lean.MVarId.assertAfter'","form":"call","modules":1,"references":1,"symbol":"l_Lean_MVarId_assertAfter_x27"},
+{"boxed":"l_Lean_MVarId_assertExt___boxed","by_library":{"Lean":3},"decl":"Lean.MVarId.assertExt","form":"call","modules":3,"references":3,"symbol":"l_Lean_MVarId_assertExt"},
+{"boxed":"l_Lean_MVarId_assertHypotheses___boxed","by_library":{"Aesop":3,"Lean":4,"Mathlib":1},"decl":"Lean.MVarId.assertHypotheses","form":"call","modules":7,"references":8,"symbol":"l_Lean_MVarId_assertHypotheses"},
+{"boxed":"l_Lean_MVarId_define___boxed","by_library":{"Lean":1,"Mathlib":7},"decl":"Lean.MVarId.define","form":"call","modules":7,"references":8,"symbol":"l_Lean_MVarId_define"},
+{"boxed":"l_Lean_MVarId_note___boxed","by_library":{"Lean":3,"Mathlib":4},"decl":"Lean.MVarId.note","form":"call","modules":7,"references":7,"symbol":"l_Lean_MVarId_note"}
+]}

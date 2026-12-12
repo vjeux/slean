@@ -1,0 +1,4 @@
+{"module": "Lean.Server.RequestCancellation", "types": [
+{"ctors":[{"built_by":{"Lean.Server.Completion.CompletionCollectors":2,"Lean.Server.RequestCancellation":4},"ctor":"Lean.Server.RequestCancellation.mk","field_reads":{},"fields":[],"matched_by":{}}],"type":"Lean.Server.RequestCancellation"},
+{"ctors":[{"built_by":{"Lean.Server.RequestCancellation":1},"ctor":"Lean.Server.RequestCancellationToken.mk","field_reads":{"cancelledByCancelRequest":{"Lean.Server.RequestCancellation":2},"cancelledByEdit":{"Lean.Server.RequestCancellation":2},"editCancellationPromise":{"Lean.Server.RequestCancellation":2},"requestCancellationPromise":{"Lean.Server.RequestCancellation":2}},"fields":["cancelledByCancelRequest","cancelledByEdit","requestCancellationPromise","editCancellationPromise"],"matched_by":{"Lean.Server.RequestCancellation":6}}],"type":"Lean.Server.RequestCancellationToken"}
+]}

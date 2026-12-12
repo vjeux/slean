@@ -1,0 +1,101 @@
+//! Port of Lean v4.36.0's `src/Lean/PrivateName.lean` (Copyright Microsoft Corporation, Apache
+//! 2.0): private names. A declaration `n` marked private in module `M` is named
+//! `_private.M.0 ++ n`; `_private.M.0` is its private prefix.
+
+use lean_calls::init::prelude::name_append;
+use lean_obj::{LString, LeanLazy, Nat};
+use lean_types::Option as LOption;
+use lean_types::init::prelude::{Name, NameView};
+use lean_types::prelude::*;
+
+static PRIVATE_HEADER: LeanLazy<Name> =
+    LeanLazy::new(|| Name::str(Name::anonymous(), LString::new("_private")));
+
+/// `privateHeader : Name := `_private`
+pub fn private_header() -> Name {
+    PRIVATE_HEADER.get().clone()
+}
+
+/// `mkPrivateNameCore mainModule n := Name.mkNum (privateHeader ++ mainModule) 0 ++ n`
+pub fn mk_private_name_core(main_module: Name, n: Name) -> Name {
+    name_append(
+        Name::num(name_append(private_header(), main_module), Nat::small(0)),
+        n,
+    )
+}
+
+/// `isPrivateName : Name → Bool`
+pub fn is_private_name(n: &Name) -> bool {
+    match n.view() {
+        NameView::Str { pre, .. } => n == PRIVATE_HEADER.get() || is_private_name(pre),
+        NameView::Num { pre, .. } => is_private_name(pre),
+        _ => false,
+    }
+}
+
+/// `isPrivatePrefix n`: whether `n` is of the form `_private.<module_name>.0`.
+pub fn is_private_prefix(n: &Name) -> bool {
+    match n.view() {
+        NameView::Num { pre, i } if i.is_zero() => is_private_prefix_go(pre),
+        _ => false,
+    }
+}
+
+/// `isPrivatePrefix.go`
+pub fn is_private_prefix_go(n: &Name) -> bool {
+    n == PRIVATE_HEADER.get()
+        || match n.view() {
+            NameView::Str { pre, .. } => is_private_prefix_go(pre),
+            _ => false,
+        }
+}
+
+/// `privateToUserNameAux` (private in Lean).
+pub fn private_to_user_name_aux(n: Name) -> Name {
+    match n.view() {
+        NameView::Str { pre, str } => Name::str(private_to_user_name_aux(pre.clone()), str.clone()),
+        NameView::Num { pre, i } => {
+            if is_private_prefix(&n) {
+                Name::anonymous()
+            } else {
+                Name::num(private_to_user_name_aux(pre.clone()), i.clone())
+            }
+        }
+        _ => Name::anonymous(),
+    }
+}
+
+/// `privateToUserName? n`
+pub fn private_to_user_name_q(n: Name) -> LOption<Name> {
+    if is_private_name(&n) {
+        LOption::some(private_to_user_name_aux(n))
+    } else {
+        LOption::none()
+    }
+}
+
+/// `privateToUserName n`
+pub fn private_to_user_name(n: Name) -> Name {
+    if is_private_name(&n) {
+        private_to_user_name_aux(n)
+    } else {
+        n
+    }
+}
+
+/// `privatePrefixAux` (private in Lean).
+pub fn private_prefix_aux(n: &Name) -> Name {
+    match n.view() {
+        NameView::Str { pre, .. } => private_prefix_aux(pre),
+        _ => n.clone(),
+    }
+}
+
+/// `privatePrefix? n`
+pub fn private_prefix_q(n: &Name) -> LOption<Name> {
+    if is_private_name(n) {
+        LOption::some(private_prefix_aux(n))
+    } else {
+        LOption::none()
+    }
+}

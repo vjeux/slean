@@ -1,0 +1,4 @@
+{"module": "Lean.Server.FileWorker.ExampleHover", "symbols": [
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Server.FileWorker.ExampleHover","form":"init","modules":1,"references":1,"symbol":"initialize_Lean_Server_FileWorker_ExampleHover"},
+{"boxed":"l_Lean_Server_FileWorker_Hover_rewriteExamples___boxed","by_library":{"Lean":1},"decl":"Lean.Server.FileWorker.Hover.rewriteExamples","form":"call","modules":1,"references":1,"symbol":"l_Lean_Server_FileWorker_Hover_rewriteExamples"}
+]}
