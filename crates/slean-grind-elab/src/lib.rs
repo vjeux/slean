@@ -18,6 +18,7 @@ pub mod cbv;
 pub mod config;
 pub mod d_simp;
 pub mod d_simproc_dsl_builtin;
+pub mod ext_startup;
 pub mod filter;
 pub mod have;
 pub mod let_to_have;
