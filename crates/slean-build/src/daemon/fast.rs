@@ -70,6 +70,8 @@ pub struct Changed {
     /// Extensions whose state changed, by fingerprint, with the keys that changed when only
     /// some keys did (`None`: any key may have).
     pub exts: HashMap<Fp, Option<HashSet<Fp>>>,
+    /// Names of the changed constants and extensions, for the daemon's reasons.
+    pub names: HashMap<Fp, String>,
 }
 
 impl Changed {

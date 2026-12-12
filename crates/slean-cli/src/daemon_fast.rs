@@ -214,6 +214,9 @@ pub fn changes(
     let new_names = added_after(nenv, base_gen);
     let old_set: HashSet<Fp> = old_names.iter().map(keyed::name_fp).collect();
     let new_set: HashSet<Fp> = new_names.iter().map(keyed::name_fp).collect();
+    for n in old_names.iter().chain(&new_names) {
+        changed.names.insert(keyed::name_fp(n), name_str(n));
+    }
     for fp in old_set.symmetric_difference(&new_set) {
         changed.constant(*fp, ConstPart::Exists);
     }
@@ -269,6 +272,7 @@ pub fn changes(
             continue;
         }
         let ext_fp = keyed::ext_fp(ext.name());
+        changed.names.insert(ext_fp, name_str(ext.name()));
         changed.extension(ext_fp, changed_keys(ext_fp, old_rec, new_rec));
     }
     Ok(changed)
@@ -458,4 +462,10 @@ pub fn header_tree(snap: &HeaderParsedSnapshot) -> SnapshotTree {
         ),
         snap.clone().into_obj(),
     )
+}
+
+fn name_str(n: &Name) -> String {
+    lean_calls::init::meta::defs::to_string(n.clone(), false)
+        .as_str()
+        .to_string()
 }

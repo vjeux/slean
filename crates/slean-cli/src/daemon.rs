@@ -403,7 +403,7 @@ impl LeanEngine {
         )?;
         for rec in &later {
             if let Some(r) = fast::conflict(&rec.reads, &changed) {
-                return Err(format!("a later command read {}", read_kind(&r)));
+                return Err(format!("a later command read {}", read_name(&r, &changed)));
             }
         }
         let mut report = daemon_fast::Report::new(&run.opts, run.json, &run.severity_overrides);
@@ -474,10 +474,20 @@ impl LeanEngine {
     }
 }
 
-/// A read's kind, for the reasons the fast path gives.
-fn read_kind(r: &slean_build::record::Read) -> String {
-    let s = format!("{r:?}");
-    s.split([' ', '{']).next().unwrap_or("").to_string()
+/// A read, for the reasons the fast path gives: its kind and what it read when the edited command
+/// changed it.
+fn read_name(r: &slean_build::record::Read, changed: &fast::Changed) -> String {
+    use slean_build::record::Read;
+    let named = |fp: &u128| changed.names.get(fp).cloned().unwrap_or_default();
+    match r {
+        Read::Const { name, part } => format!("{part:?} of {}", named(name)),
+        Read::Ext { ext } | Read::ExtKey { ext, .. } => format!("extension {}", named(ext)),
+        other => format!("{other:?}")
+            .split([' ', '{'])
+            .next()
+            .unwrap_or("")
+            .to_string(),
+    }
 }
 
 impl Engine for LeanEngine {
