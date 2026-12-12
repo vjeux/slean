@@ -669,7 +669,7 @@ fn tcb_lift_macro(
             lean_types::init::prelude::State::from_obj(args[1].clone()),
         )
     });
-    lean_calls::lean::elab::r#do::legacy::lift_macro_m_tcb(m, c.into_obj())
+    slean_elab::util::lift_macro_m(m.inner_mut(), &c.into_obj())
 }
 
 /// `ToCodeBlock.withNewMutableVars newVars mutable x`.
@@ -934,10 +934,7 @@ pub fn elab_do(m: &mut TermM<'_>, stx: Syntax, expected_type_q: LOption<Expr>) -
         )
         .into_obj()
     });
-    let stx_new = Syntax::from_obj(lean_calls::lean::elab::r#do::legacy::lift_macro_m_legacy(
-        m,
-        x.into_obj(),
-    )?);
+    let stx_new = Syntax::from_obj(slean_elab::util::lift_macro_m(m, &x.into_obj())?);
     if slean_core::rt::trace::is_tracing_enabled_for(m.inner().inner(), ELAB_DO.get()) {
         slean_core::rt::trace::add_trace(m, ELAB_DO.get(), dm::of_syntax(&stx_new))?;
     }
@@ -956,12 +953,7 @@ pub fn elab_do(m: &mut TermM<'_>, stx: Syntax, expected_type_q: LOption<Expr>) -
         )
     });
     Ok(Expr::from_obj(
-        lean_calls::lean::elab::r#do::legacy::with_macro_expansion_legacy(
-            m,
-            stx,
-            stx_new,
-            body.into_obj(),
-        )?,
+        slean_elab::term::term_elab_m::with_macro_expansion(m, stx, stx_new, body.into_obj())?,
     ))
 }
 
@@ -3474,10 +3466,7 @@ fn mk_jmp(
             None => macro_unreachable::<Code>(st).into_obj(),
         }
     });
-    let jp_body = Code::from_obj(lean_calls::lean::elab::r#do::legacy::lift_macro_m_legacy(
-        m,
-        x.into_obj(),
-    )?);
+    let jp_body = Code::from_obj(slean_elab::util::lift_macro_m(m, &x.into_obj())?);
     let jp = add_fresh_jp(m, jps, LArray::from_vec(ps), jp_body)?;
     Ok(Code::jmp(r, jp, args))
 }
@@ -3684,10 +3673,7 @@ pub fn concat(
         )
         .into_obj()
     });
-    let terminal = Code::from_obj(lean_calls::lean::elab::r#do::legacy::lift_macro_m_legacy(
-        m,
-        x.into_obj(),
-    )?);
+    let terminal = Code::from_obj(slean_elab::util::lift_macro_m(m, &x.into_obj())?);
     Ok(CodeBlock::mk(
         attach_jp(&jp_decl, terminal),
         k.uvars().clone(),
@@ -4925,9 +4911,7 @@ fn expand_nested_action_aux(
                     QK_DO_ELEM_CAT.get(),
                 )
                 .get()
-                .map(|c| {
-                    lean_calls::lean::elab::r#do::basic::kinds_contains_do(c.kinds().as_obj(), &ak)
-                })
+                .map(|c| crate::do_::basic::kinds_contains(c.kinds().as_obj(), &ak))
                 .unwrap_or(false)
             };
             let term_arg = if crate::dm::name_eq(&kind(&a), QK_DO_EXPR.get()) {

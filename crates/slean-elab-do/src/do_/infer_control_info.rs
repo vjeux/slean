@@ -275,10 +275,7 @@ pub fn of_elem(m: &mut TermM<'_>, stx: TSyntax) -> R<ControlInfo> {
             Name,
             lean_types::init::prelude::Except<lean_types::init::prelude::Exception, Syntax>,
         >,
-    >::from_obj(lean_calls::lean::elab::r#do::legacy::lift_macro_m_legacy(
-        m,
-        x.into_obj(),
-    )?);
+    >::from_obj(slean_elab::util::lift_macro_m(m, &x.into_obj())?);
     if let Some(p) = r.get() {
         let stx_new_q = p.view().1.clone();
         let y = lean_obj::closure::Closure::from_fn_local(2, move |args| {
@@ -298,10 +295,7 @@ pub fn of_elem(m: &mut TermM<'_>, stx: TSyntax) -> R<ControlInfo> {
                 }
             }
         });
-        let stx_new = Syntax::from_obj(lean_calls::lean::elab::r#do::legacy::lift_macro_m_legacy(
-            m,
-            y.into_obj(),
-        )?);
+        let stx_new = Syntax::from_obj(slean_elab::util::lift_macro_m(m, &y.into_obj())?);
         return of_elem(m, ts(stx_new));
     }
     if let Some(info) = of_elem_match(m, &s)? {

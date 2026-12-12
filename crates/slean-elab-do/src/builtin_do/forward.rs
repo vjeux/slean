@@ -107,7 +107,7 @@ pub fn try_elab_forward_app_q(
         .into_obj()
     });
     let r = lean_types::Prod::<LArray<Syntax>, lean_types::Prod<Syntax, lean_types::Boxed<bool>>>::from_obj(
-        lean_calls::lean::elab::r#do::legacy::lift_macro_m_legacy(dm::term(m), x.into_obj())?,
+        slean_elab::util::lift_macro_m(dm::term(m), &x.into_obj())?,
     );
     let (binders, rest) = r.view();
     let is_pattern = rest.view().1.get();

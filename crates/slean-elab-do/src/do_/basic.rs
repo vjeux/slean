@@ -399,7 +399,7 @@ pub fn find_mut_var_q(m: &mut DoElabM<'_>, n: &Name) -> R<LOption<MutVar>> {
 /// `throwUnlessMutVarDeclared x`: an error unless `x` is a declared `mut` variable.
 pub fn throw_unless_mut_var_declared(m: &mut DoElabM<'_>, x: &TSyntax) -> R<()> {
     if find_mut_var_q(m, &get_id(x))?.get().is_none() {
-        let x_msg = orig::of_user_name_at_do(m, get_id(x))?;
+        let x_msg = of_user_name(m, get_id(x));
         let msg = msg(vec![
             text("Variable `"),
             x_msg.clone(),
@@ -632,17 +632,16 @@ pub fn do_elem_cont_ensure_has_type_at(
         let ty = dec.result_type().clone();
         let s = lean_calls::lean::meta::sorry::mk_sorry(dm::meta(m), ty.clone(), true)?;
         let inner = dec.k().clone();
-        let cont = do_fn(1, move |m, _| dm::run(m, &inner, vec![]));
         // `mapLetDecl … (nondep := true) (kind := .implDetail)`
-        Ok(orig::map_let_decl_do(
+        Ok(map_let_decl(
             m,
             dec.result_name().clone(),
             ty,
             s,
-            cont.into_obj(),
             true,
             1,
             true,
+            |m, _| dm::run(m, &inner, vec![]).map(Expr::from_obj),
         )?
         .into_obj())
     });
@@ -717,15 +716,14 @@ pub fn do_elem_cont_mk_bind_unless_pure(m: &mut DoElabM<'_>, dec: DoElemCont, e:
                 })?;
                 if is_pure && is_duplicable {
                     let k2 = k.clone();
-                    let cont = do_fn(1, move |m, _| dm::run(m, &k2, vec![]));
-                    return orig::map_let_decl_zeta_do(
+                    return map_let_decl_zeta(
                         m,
                         x.clone(),
                         e_result_ty.clone(),
                         e_res,
-                        cont.into_obj(),
                         true,
                         decl_kind,
+                        |m, _| dm::run(m, &k2, vec![]).map(Expr::from_obj),
                     );
                 }
             }
@@ -745,15 +743,14 @@ pub fn do_elem_cont_continue_with_unit(m: &mut DoElabM<'_>, dec: DoElemCont) -> 
     let unit_unit = mk_p_unit_unit(m)?;
     let kind = lean_calls::lean::local_context::of_binder_name(dec.result_name());
     let inner = dec.k().clone();
-    let cont = do_fn(1, move |m, _| dm::run(m, &inner, vec![]));
-    orig::map_let_decl_zeta_do(
+    map_let_decl_zeta(
         m,
         dec.result_name().clone(),
         unit,
         unit_unit,
-        cont.into_obj(),
         true,
         kind,
+        |m, _| dm::run(m, &inner, vec![]).map(Expr::from_obj),
     )
 }
 
@@ -807,7 +804,7 @@ pub fn register_mut_var_alias(m: &mut DoElabM<'_>, x: Name) -> R<()> {
         let id = fvar_id_bang(&get_fvar_from_user_name(m, x)?);
         if !fvar_id_eq(&id, base_mut_var.base_id()) {
             let info = Info::of_f_var_alias_info(mut_var_mk_alias_info(&base_mut_var, id));
-            orig::push_info_leaf_do(m, info)?;
+            slean_elab::info_tree::main::push_info_leaf(m, info);
         }
     }
     Ok(())
@@ -881,7 +878,7 @@ pub(crate) fn with_erased_proj_r(
             None => lean_calls::lean::local_context::fvar_id(&carried),
         };
         let alias = FVarAliasInfo::mk(get_id(&x), fvar_id_bang(&xv), base_id);
-        orig::push_info_leaf_do(m, Info::of_f_var_alias_info(alias))?;
+        slean_elab::info_tree::main::push_info_leaf(m, Info::of_f_var_alias_info(alias));
         let body = k(m)?;
         let abs = abstract_m(m, body, &LArray::new().push(xv))?;
         Ok(lean_calls::lean::expr::instantiate1(&abs, &out_val2))
@@ -1982,17 +1979,24 @@ pub fn elab_do_elem(
     }
     dm::check_system(m, "do element elaborator")?;
     let opts = dm::options(m);
+    // `profileitM Exception "do element elaborator" (decl := k)`: the body directly with the
+    // profiler off, else timed as a `TermElabM` action under this `Do` context.
+    if !slean_meta::imports::get_profiler(&opts) {
+        return elab_do_elem_core(m, &k, stx, cont, catch_ex_postpone);
+    }
     let k2 = k.clone();
-    let act = do_fn(0, move |m, _| {
+    let act = dm::term_fn(dm::ctx(m).clone(), 0, move |m, _| {
         Ok(elab_do_elem_core(m, &k2, stx.clone(), cont.clone(), catch_ex_postpone)?.into_obj())
     });
-    Ok(Expr::from_obj(orig::profileit_m_do(
-        m,
-        &lean_obj::LString::new("do element elaborator"),
-        &opts,
-        act.into_obj(),
-        k,
-    )?))
+    Ok(Expr::from_obj(
+        slean_elab::term::term_elab_m::profileit_term(
+            dm::term(m),
+            "do element elaborator",
+            &opts,
+            act.into_obj(),
+            k,
+        )?,
+    ))
 }
 
 /// The body of `elabDoElem` under its `profileitM`; `k` is the element's kind.
@@ -2418,12 +2422,7 @@ fn expand_nested_actions_aux_r(
                 let ak = lean_calls::init::prelude::get_kind(a.clone());
                 lean_calls::lean::parser::extension::get_parser_category_q(env, K_DO_ELEM_CAT.get())
                     .get()
-                    .map(|c| {
-                        lean_calls::lean::elab::r#do::basic::kinds_contains_do(
-                            c.kinds().as_obj(),
-                            &ak,
-                        )
-                    })
+                    .map(|c| kinds_contains(c.kinds().as_obj(), &ak))
                     .unwrap_or(false)
             };
             let q = crate::quote::Q::of_core(dm::core_ctx(m));
@@ -2805,4 +2804,81 @@ pub fn warn_intrinsic_experimental(
         get_options,
         k.into_obj(),
     )
+}
+
+/// `MessageData.ofUserName userName` (Lean/Message.lean) in `DoElabM`: the name with its macro
+/// scopes simplified, hovering as the local declaration it names when one is in scope.
+fn of_user_name(m: &mut DoElabM<'_>, user_name: Name) -> MessageData {
+    use lean_types::init::data::format::basic::{Format, FormatApi as _};
+    use lean_types::lean::expr::ExprApi as _;
+    let lctx = dm::lctx(m);
+    let display = lean_calls::init::prelude::simp_macro_scopes(user_name.clone());
+    match slean_data::vocab::local_context::find_from_user_name_q(&lctx, &user_name).get() {
+        None => lean_calls::lean::message::of_name(display),
+        Some(decl) => {
+            let fmt = Format::text(lean_calls::init::data::to_string::name::to_string(
+                display, true,
+            ));
+            let e = Expr::fvar(slean_data::vocab::local_context::fvar_id(decl));
+            slean_data::vocab::message_inline::hover::with_expr_hover(
+                fmt,
+                e,
+                lctx,
+                LOption::none(),
+                LOption::none(),
+                LOption::none(),
+                false,
+            )
+        }
+    }
+}
+
+/// `mapLetDecl name type val k nondep kind usedLetOnly` (Lean/Meta/Basic.lean) in `DoElabM`: `k x`
+/// under the local declaration `x : type := val`, wrapped in its `let`/`have` (left out when `x`
+/// is unused and `usedLetOnly`).
+#[allow(clippy::too_many_arguments)]
+fn map_let_decl(
+    m: &mut DoElabM<'_>,
+    name: Name,
+    ty: Expr,
+    val: Expr,
+    nondep: bool,
+    kind: u8,
+    used_let_only: bool,
+    k: impl FnOnce(&mut DoElabM<'_>, Expr) -> R<Expr>,
+) -> R<Expr> {
+    dm::with_let_decl(m, name, ty, val, nondep, kind, |m, x| {
+        let e = k(m, x.clone())?;
+        mk_let_fvars(m, &LArray::new().push(x), e, used_let_only, false)
+    })
+}
+
+/// `mapLetDeclZeta name type rhs k nondep kind` (Lean/Meta/Basic.lean) in `DoElabM`: `k x` under
+/// the local declaration `x : type := rhs`, with `x` replaced by `rhs` in the result.
+fn map_let_decl_zeta(
+    m: &mut DoElabM<'_>,
+    name: Name,
+    ty: Expr,
+    rhs: Expr,
+    nondep: bool,
+    kind: u8,
+    k: impl FnOnce(&mut DoElabM<'_>, Expr) -> R<Expr>,
+) -> R<Expr> {
+    dm::with_let_decl(m, name, ty, rhs.clone(), nondep, kind, |m, x| {
+        let e = k(m, x.clone())?;
+        slean_meta::basic_misc::replace_fvars_m(
+            dm::meta(m),
+            e,
+            &LArray::new().push(x),
+            &LArray::new().push(rhs),
+        )
+    })
+}
+
+/// `kinds.contains k` for a parser category's `SyntaxNodeKindSet` (a `PersistentHashMap
+/// SyntaxNodeKind Unit`).
+pub(crate) fn kinds_contains(kinds: &Obj, k: &Name) -> bool {
+    use lean_containers::PersistentHashMapExt as _;
+    lean_types::lean::data::persistent_hash_map::PersistentHashMap::<Name, Obj>::cast_ref(kinds)
+        .contains(k)
 }
