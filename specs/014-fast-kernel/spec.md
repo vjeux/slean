@@ -26,6 +26,7 @@
 - **FR8 — A frozen store reads every id below its counts.** Interning threads reserve ids in blocks, so an id below a count may never have been written. Freezing a store MUST make every such id readable as an unused slot (a hole), including ids in chunks no write allocated. Reading a frozen store MUST never touch unallocated memory.
 - **FR9 — Inductive blocks.** When the evaluation-based checker type-checks an inductive block's own terms for the reference port, it MUST check each in the environment Lean's kernel checks it in: the types of the block's inductive types with none of the block's constants visible, its constructors' types with only its inductive types visible (not its constructors or recursors), and its recursors' types with the whole block visible, once the export's recursors are known to equal the ones the kernel generates.
 - **FR10 — Kept supports are exact.** The support an expression node keeps (`ExprNode::support_mask`: the loose bound variables its term reads) MUST be exactly that set whenever it is present. It is present for every closed term but a `let` (empty), and for an open term of range at most 31 with no open `let` or open term of a larger range inside. The evaluation-based kernel trims closures and leaves unread arguments unevaluated by it (DEC-6): a missing variable would make it unsound.
+- **FR11 — One NDJSON codec.** The export reader and `leanexport` MUST read and write the lean4export format through one codec, `slean-ndjson`. What it writes MUST be byte-identical to what the reference's `leanexport` writes for the same values, so that `leanexport`'s whole output (stdout and stderr) is the reference's for the same modules, flags and constants; its general parser and its byte-exact fast path MUST give the same record for every line the fast path accepts, and both MUST read back every record it writes.
 
 ## Verification plan
 
@@ -41,6 +42,7 @@
 | FR8 | `frozen_store_reads_reserved_unwritten_ids` | unit |
 | FR9 | `nbe_rejects_a_constructor_type_naming_its_own_constructor`; `oracle arena` | integration |
 | FR10 | `support_masks_are_exact_for_every_kind`; `oracle arena`; `oracle lean-bench` | unit |
+| FR11 | `records_read_back`; `strings_as_lean_escapes_them`; `fast_path_agrees_with_the_parser`; `xtask export-diff` | integration |
 
 ## Decision log
 

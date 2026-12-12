@@ -1,0 +1,10 @@
+[package]
+name = "slean-ndjson"
+description = "The lean4export NDJSON codec: a line's records decoded without allocation, and written as lean4export writes them"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+memchr = "2"

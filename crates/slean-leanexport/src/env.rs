@@ -2,7 +2,7 @@
 //! `src/LeanExport/Basic.lean` (v4.36.0; Copyright (c) 2025 Lean FRO, LLC, Apache 2.0): the
 //! exporter's state, and the export of an environment.
 
-use crate::basic::{IoError, M, print_json};
+use crate::basic::{IoError, M};
 use lean_containers::smap::SMapExt;
 use lean_containers::tree_map::TreeMapExt;
 use lean_containers::tree_set::TreeSetExt;
@@ -127,12 +127,29 @@ pub fn dump_env(
         }
     };
     let ctx = Context::mk(env.clone());
-    let s = init_state_go(&env, &cli_options, default_state());
-    print_json(crate::basic::export_metadata())?;
-    let mut s = s;
-    for c in &constants {
-        s = s.with_no_m_data_exprs(HashMapExt::empty());
-        s = crate::constant::dump_constant_go(c, &ctx, s)?;
-    }
-    Ok(Obj::boxed(0))
+    // The whole export runs here, so its indices are kept in Rust (crate::visited) and the
+    // state's maps, which nothing reads meanwhile, start empty.
+    crate::visited::with_session(|| {
+        let s = init_state_go(&env, &cli_options, session_state());
+        let version = lean_calls::init::meta::defs::VERSION_STRING.get().clone();
+        let githash = lean_calls::init::meta::defs::GITHASH.get().clone();
+        crate::basic::print_with(|o| {
+            slean_ndjson::write::meta(o, version.as_str(), githash.as_str())
+        })?;
+        let mut s = s;
+        for c in &constants {
+            s = s.with_no_m_data_exprs(HashMapExt::empty());
+            s = crate::constant::dump_constant_go(c, &ctx, s)?;
+        }
+        Ok(Obj::boxed(0))
+    })
+}
+
+/// [`default_state`] with empty visited maps, for a [`crate::visited`] session (which holds the
+/// indices instead): `{}`'s maps are allocated for millions of entries.
+fn session_state() -> State {
+    let s = default_state();
+    s.with_visited_names(HashMapExt::empty())
+        .with_visited_levels(HashMapExt::empty())
+        .with_visited_exprs(HashMapExt::empty())
 }

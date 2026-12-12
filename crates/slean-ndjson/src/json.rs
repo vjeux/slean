@@ -14,19 +14,19 @@ pub struct JsonError {
     pub at: usize,
 }
 
-pub(crate) type JResult<T> = Result<T, JsonError>;
+pub type JResult<T> = Result<T, JsonError>;
 
-pub(crate) struct P<'a> {
-    pub(crate) s: &'a [u8],
-    pub(crate) i: usize,
+pub struct P<'a> {
+    pub s: &'a [u8],
+    pub i: usize,
 }
 
 impl<'a> P<'a> {
-    pub(crate) fn new(s: &'a [u8]) -> Self {
+    pub fn new(s: &'a [u8]) -> Self {
         P { s, i: 0 }
     }
 
-    pub(crate) fn err<T>(&self, msg: impl Into<String>) -> JResult<T> {
+    pub fn err<T>(&self, msg: impl Into<String>) -> JResult<T> {
         Err(JsonError {
             msg: msg.into(),
             at: self.i,
@@ -45,13 +45,13 @@ impl<'a> P<'a> {
     }
 
     #[inline(always)]
-    pub(crate) fn peek(&mut self) -> u8 {
+    pub fn peek(&mut self) -> u8 {
         self.ws();
         self.s.get(self.i).copied().unwrap_or(0)
     }
 
     #[inline(always)]
-    pub(crate) fn eat(&mut self, c: u8) -> JResult<()> {
+    pub fn eat(&mut self, c: u8) -> JResult<()> {
         if self.peek() == c {
             self.i += 1;
             Ok(())
@@ -61,13 +61,13 @@ impl<'a> P<'a> {
     }
 
     /// Whether only whitespace remains.
-    pub(crate) fn at_end(&mut self) -> bool {
+    pub fn at_end(&mut self) -> bool {
         self.ws();
         self.i >= self.s.len()
     }
 
     /// Reads a string. Borrowed when it has no escapes.
-    pub(crate) fn string(&mut self) -> JResult<Cow<'a, str>> {
+    pub fn string(&mut self) -> JResult<Cow<'a, str>> {
         self.eat(b'"')?;
         let start = self.i;
         let s = self.s;
@@ -174,7 +174,7 @@ impl<'a> P<'a> {
 
     /// Reads a non-negative integer that fits in 64 bits.
     #[inline]
-    pub(crate) fn u64(&mut self) -> JResult<u64> {
+    pub fn u64(&mut self) -> JResult<u64> {
         self.ws();
         let s = self.s;
         let start = self.i;
@@ -210,7 +210,7 @@ impl<'a> P<'a> {
     }
 
     /// Reads a non-negative integer of any size as its decimal digits.
-    pub(crate) fn digits(&mut self) -> JResult<&'a str> {
+    pub fn digits(&mut self) -> JResult<&'a str> {
         self.ws();
         let start = self.i;
         while self.s.get(self.i).is_some_and(|c| c.is_ascii_digit()) {
@@ -223,7 +223,7 @@ impl<'a> P<'a> {
         Ok(std::str::from_utf8(&self.s[start..self.i]).unwrap_or("0"))
     }
 
-    pub(crate) fn bool(&mut self) -> JResult<bool> {
+    pub fn bool(&mut self) -> JResult<bool> {
         self.ws();
         if self.s[self.i..].starts_with(b"true") {
             self.i += 4;
@@ -237,19 +237,19 @@ impl<'a> P<'a> {
     }
 
     /// Starts reading an object.
-    pub(crate) fn obj(&mut self) -> JResult<Obj> {
+    pub fn obj(&mut self) -> JResult<Obj> {
         self.eat(b'{')?;
         Ok(Obj { first: true })
     }
 
     /// Starts reading an array.
-    pub(crate) fn arr(&mut self) -> JResult<Arr> {
+    pub fn arr(&mut self) -> JResult<Arr> {
         self.eat(b'[')?;
         Ok(Arr { first: true })
     }
 
     /// Skips any value.
-    pub(crate) fn skip(&mut self) -> JResult<()> {
+    pub fn skip(&mut self) -> JResult<()> {
         match self.peek() {
             b'{' => {
                 let mut o = self.obj()?;
@@ -289,7 +289,7 @@ impl<'a> P<'a> {
     }
 
     /// Reads an array of non-negative integers into `out`.
-    pub(crate) fn u64_array(&mut self, out: &mut Vec<u64>) -> JResult<()> {
+    pub fn u64_array(&mut self, out: &mut Vec<u64>) -> JResult<()> {
         let mut a = self.arr()?;
         while a.next(self)? {
             out.push(self.u64()?);
@@ -298,14 +298,14 @@ impl<'a> P<'a> {
     }
 }
 
-pub(crate) struct Obj {
+pub struct Obj {
     first: bool,
 }
 
 impl Obj {
     /// The next key, or `None` at the end of the object.
     #[inline]
-    pub(crate) fn next_key<'a>(&mut self, p: &mut P<'a>) -> JResult<Option<Cow<'a, str>>> {
+    pub fn next_key<'a>(&mut self, p: &mut P<'a>) -> JResult<Option<Cow<'a, str>>> {
         let c = p.peek();
         if self.first {
             self.first = false;
@@ -327,14 +327,14 @@ impl Obj {
     }
 }
 
-pub(crate) struct Arr {
+pub struct Arr {
     first: bool,
 }
 
 impl Arr {
     /// Whether another element follows.
     #[inline]
-    pub(crate) fn next(&mut self, p: &mut P<'_>) -> JResult<bool> {
+    pub fn next(&mut self, p: &mut P<'_>) -> JResult<bool> {
         let c = p.peek();
         if self.first {
             self.first = false;

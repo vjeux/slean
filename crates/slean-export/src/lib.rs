@@ -1,6 +1,7 @@
 //! Reader for the lean4export NDJSON format (format 3.x), the interface between Lean
 //! and the independent kernels of the Lean Kernel Arena. Lean v4.35 and later ship the
-//! exporter as `leanexport`.
+//! exporter as `leanexport`. Lines are decoded by `slean-ndjson`, the format's codec, which
+//! slean's `leanexport` writes with (spec 014 FR11).
 //!
 //! [`read_file`] parses the file on several threads and interns everything into a
 //! [`slean_term::Store`], returning it frozen together with the declarations in file
@@ -10,11 +11,9 @@
 
 #![warn(missing_docs)]
 
-mod fast;
-mod json;
-mod parse;
+use slean_ndjson::{fast, parse};
 
-use parse::{Arenas, CVal, Comp, DRec, ERec, LRec, Rec};
+use slean_ndjson::{Arenas, CVal, Comp, DRec, ERec, LRec, Rec};
 use slean_term::decl::*;
 use slean_term::*;
 use slean_term::{ExprKind, RawExpr};
@@ -25,7 +24,35 @@ use std::path::Path;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicUsize, Ordering};
 use std::sync::mpsc;
 
-pub use json::JsonError;
+pub use slean_ndjson::JsonError;
+
+/// `slean_ndjson`'s reducibility hints as the term store's.
+fn hints_of(h: slean_ndjson::ReducibilityHints) -> ReducibilityHints {
+    match h {
+        slean_ndjson::ReducibilityHints::Opaque => ReducibilityHints::Opaque,
+        slean_ndjson::ReducibilityHints::Abbrev => ReducibilityHints::Abbrev,
+        slean_ndjson::ReducibilityHints::Regular(n) => ReducibilityHints::Regular(n),
+    }
+}
+
+/// `slean_ndjson`'s definition safety as the term store's.
+fn safety_of(s: slean_ndjson::DefinitionSafety) -> DefinitionSafety {
+    match s {
+        slean_ndjson::DefinitionSafety::Unsafe => DefinitionSafety::Unsafe,
+        slean_ndjson::DefinitionSafety::Safe => DefinitionSafety::Safe,
+        slean_ndjson::DefinitionSafety::Partial => DefinitionSafety::Partial,
+    }
+}
+
+/// `slean_ndjson`'s quotient kind as the term store's.
+fn quot_kind_of(k: slean_ndjson::QuotKind) -> QuotKind {
+    match k {
+        slean_ndjson::QuotKind::Type => QuotKind::Type,
+        slean_ndjson::QuotKind::Ctor => QuotKind::Ctor,
+        slean_ndjson::QuotKind::Lift => QuotKind::Lift,
+        slean_ndjson::QuotKind::Ind => QuotKind::Ind,
+    }
+}
 
 /// The `meta` record at the start of an export.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -340,13 +367,15 @@ fn parse_chunk(
                 // the rest to that thread.
                 Rec::Name { id, pre, comp } if let Some((b, p)) = names.as_mut() => {
                     let comp = match comp {
-                        Comp::Str(s) => Comp::Sid(b.intern_str(chunk.ar.str(s))),
+                        Comp::Str(s) => Comp::Sid(b.intern_str(chunk.ar.str(s)).0),
                         c => c,
                     };
                     match p.maps.names.get(pre).filter(|_| help) {
                         Some(prefix) => {
                             let n = match comp {
-                                Comp::Sid(s) => b.intern_name(NameView::Str(NameId(prefix), s)),
+                                Comp::Sid(s) => {
+                                    b.intern_name(NameView::Str(NameId(prefix), StrId(s)))
+                                }
                                 Comp::Num(v) => b.intern_name(NameView::Num(NameId(prefix), v)),
                                 Comp::Str(_) => unreachable!("interned above"),
                             };
@@ -951,7 +980,7 @@ impl<'s, 'm> Load<'s, 'm> {
                 let pre = self.name(pre)?;
                 let n = match comp {
                     Comp::Str(s) => self.b.mk_name_str(pre, ar.str(s)),
-                    Comp::Sid(s) => self.b.intern_name(NameView::Str(pre, s)),
+                    Comp::Sid(s) => self.b.intern_name(NameView::Str(pre, StrId(s))),
                     Comp::Num(v) => self.b.mk_name_num(pre, v),
                 };
                 if !self.maps.names.insert(id, n.0) {
@@ -1035,11 +1064,11 @@ impl<'s, 'm> Load<'s, 'm> {
             }
             ERec::Lam(n, t, b, bi) => {
                 let (n, t, b) = (self.name(n)?, self.expr(t)?, self.expr(b)?);
-                self.b.mk_lam(n, t, b, bi)
+                self.b.mk_lam(n, t, b, BinderInfo::from_bits(bi as u8))
             }
             ERec::Pi(n, t, b, bi) => {
                 let (n, t, b) = (self.name(n)?, self.expr(t)?, self.expr(b)?);
-                self.b.mk_pi(n, t, b, bi)
+                self.b.mk_pi(n, t, b, BinderInfo::from_bits(bi as u8))
             }
             ERec::Let(n, t, v, b, nd) => {
                 let (n, t, v, b) = (self.name(n)?, self.expr(t)?, self.expr(v)?, self.expr(b)?);
@@ -1078,8 +1107,8 @@ impl<'s, 'm> Load<'s, 'm> {
             } => ExportDecl::Constant(ConstantInfo::Defn(DefinitionVal {
                 cval: self.cval(&cval)?,
                 value: self.expr(value)?,
-                hints,
-                safety,
+                hints: hints_of(hints),
+                safety: safety_of(safety),
                 all: self.names(&all)?,
             })),
             DRec::Thm { cval, value, all } => ExportDecl::Constant(ConstantInfo::Thm(TheoremVal {
@@ -1100,7 +1129,7 @@ impl<'s, 'm> Load<'s, 'm> {
             })),
             DRec::Quot { cval, kind } => ExportDecl::Constant(ConstantInfo::Quot(QuotVal {
                 cval: self.cval(&cval)?,
-                kind,
+                kind: quot_kind_of(kind),
             })),
             DRec::Inductive { types, ctors, recs } => {
                 let mut tv = Vec::with_capacity(types.len());

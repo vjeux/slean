@@ -1,33 +1,34 @@
 //! Parsing one NDJSON line into a record that still refers to export ids.
 
+use crate::BinderInfo;
 use crate::json::{JResult, P};
-use slean_term::decl::{DefinitionSafety, QuotKind, ReducibilityHints};
-use slean_term::{BinderInfo, StrId};
+use crate::{DefinitionSafety, QuotKind, ReducibilityHints};
 
 /// A range of bytes in a chunk's text arena.
 #[derive(Clone, Copy, Debug)]
-pub(crate) struct Span {
-    pub(crate) start: u32,
-    pub(crate) len: u32,
+pub struct Span {
+    pub start: u32,
+    pub len: u32,
 }
 
 /// A range of a chunk's number arena.
 #[derive(Clone, Copy, Debug)]
-pub(crate) struct NumSpan {
-    pub(crate) start: u32,
-    pub(crate) len: u32,
+pub struct NumSpan {
+    pub start: u32,
+    pub len: u32,
 }
 
 #[derive(Clone, Copy, Debug)]
-pub(crate) enum Comp {
+pub enum Comp {
     Str(Span),
-    /// A string component the parser already interned (the fast path).
-    Sid(StrId),
+    /// A string component its consumer already interned: the consumer's id for it (the fast
+    /// path of slean-export interns the strings of names as it parses them).
+    Sid(u32),
     Num(u64),
 }
 
 #[derive(Clone, Copy, Debug)]
-pub(crate) enum LRec {
+pub enum LRec {
     Succ(u64),
     Max(u64, u64),
     IMax(u64, u64),
@@ -35,7 +36,7 @@ pub(crate) enum LRec {
 }
 
 #[derive(Clone, Copy, Debug)]
-pub(crate) enum ERec {
+pub enum ERec {
     BVar(u64),
     Sort(u64),
     Const(u64, NumSpan),
@@ -51,57 +52,57 @@ pub(crate) enum ERec {
 }
 
 #[derive(Clone, Debug)]
-pub(crate) struct CVal {
-    pub(crate) name: u64,
-    pub(crate) lps: Vec<u64>,
-    pub(crate) ty: u64,
+pub struct CVal {
+    pub name: u64,
+    pub lps: Vec<u64>,
+    pub ty: u64,
 }
 
 #[derive(Clone, Debug)]
-pub(crate) struct IndRec {
-    pub(crate) cval: CVal,
-    pub(crate) num_params: u64,
-    pub(crate) num_indices: u64,
-    pub(crate) all: Vec<u64>,
-    pub(crate) ctors: Vec<u64>,
-    pub(crate) num_nested: u64,
-    pub(crate) is_rec: bool,
-    pub(crate) is_unsafe: bool,
-    pub(crate) is_reflexive: bool,
+pub struct IndRec {
+    pub cval: CVal,
+    pub num_params: u64,
+    pub num_indices: u64,
+    pub all: Vec<u64>,
+    pub ctors: Vec<u64>,
+    pub num_nested: u64,
+    pub is_rec: bool,
+    pub is_unsafe: bool,
+    pub is_reflexive: bool,
 }
 
 #[derive(Clone, Debug)]
-pub(crate) struct CtorRec {
-    pub(crate) cval: CVal,
-    pub(crate) induct: u64,
-    pub(crate) cidx: u64,
-    pub(crate) num_params: u64,
-    pub(crate) num_fields: u64,
-    pub(crate) is_unsafe: bool,
+pub struct CtorRec {
+    pub cval: CVal,
+    pub induct: u64,
+    pub cidx: u64,
+    pub num_params: u64,
+    pub num_fields: u64,
+    pub is_unsafe: bool,
 }
 
 #[derive(Clone, Debug)]
-pub(crate) struct RuleRec {
-    pub(crate) ctor: u64,
-    pub(crate) nfields: u64,
-    pub(crate) rhs: u64,
+pub struct RuleRec {
+    pub ctor: u64,
+    pub nfields: u64,
+    pub rhs: u64,
 }
 
 #[derive(Clone, Debug)]
-pub(crate) struct RecRec {
-    pub(crate) cval: CVal,
-    pub(crate) all: Vec<u64>,
-    pub(crate) num_params: u64,
-    pub(crate) num_indices: u64,
-    pub(crate) num_motives: u64,
-    pub(crate) num_minors: u64,
-    pub(crate) rules: Vec<RuleRec>,
-    pub(crate) k: bool,
-    pub(crate) is_unsafe: bool,
+pub struct RecRec {
+    pub cval: CVal,
+    pub all: Vec<u64>,
+    pub num_params: u64,
+    pub num_indices: u64,
+    pub num_motives: u64,
+    pub num_minors: u64,
+    pub rules: Vec<RuleRec>,
+    pub k: bool,
+    pub is_unsafe: bool,
 }
 
 #[derive(Clone, Debug)]
-pub(crate) enum DRec {
+pub enum DRec {
     Axiom {
         cval: CVal,
         is_unsafe: bool,
@@ -136,16 +137,16 @@ pub(crate) enum DRec {
 }
 
 #[derive(Clone, Debug, Default)]
-pub(crate) struct MetaRec {
-    pub(crate) exporter_name: String,
-    pub(crate) exporter_version: String,
-    pub(crate) format_version: String,
-    pub(crate) lean_version: String,
-    pub(crate) lean_githash: String,
+pub struct MetaRec {
+    pub exporter_name: String,
+    pub exporter_version: String,
+    pub format_version: String,
+    pub lean_version: String,
+    pub lean_githash: String,
 }
 
 #[derive(Debug)]
-pub(crate) enum Rec {
+pub enum Rec {
     Name { id: u64, pre: u64, comp: Comp },
     Level { id: u64, l: LRec },
     Expr { id: u64, e: ERec },
@@ -155,9 +156,9 @@ pub(crate) enum Rec {
 
 /// The arenas a chunk's records point into.
 #[derive(Default)]
-pub(crate) struct Arenas {
-    pub(crate) text: String,
-    pub(crate) nums: Vec<u64>,
+pub struct Arenas {
+    pub text: String,
+    pub nums: Vec<u64>,
 }
 
 impl Arenas {
@@ -170,11 +171,13 @@ impl Arenas {
         }
     }
 
-    pub(crate) fn str(&self, s: Span) -> &str {
+    #[inline]
+    pub fn str(&self, s: Span) -> &str {
         &self.text[s.start as usize..(s.start + s.len) as usize]
     }
 
-    pub(crate) fn nums(&self, s: NumSpan) -> &[u64] {
+    #[inline]
+    pub fn nums(&self, s: NumSpan) -> &[u64] {
         &self.nums[s.start as usize..(s.start + s.len) as usize]
     }
 }
@@ -522,7 +525,7 @@ fn meta(p: &mut P<'_>) -> JResult<MetaRec> {
 }
 
 /// Parses one line. Strings and level lists go to `ar`.
-pub(crate) fn parse_line(line: &[u8], ar: &mut Arenas) -> JResult<Rec> {
+pub fn parse_line(line: &[u8], ar: &mut Arenas) -> JResult<Rec> {
     let mut p = P::new(line);
     let (mut in_id, mut il_id, mut ie_id) = (None, None, None);
     let mut body: Option<Body> = None;

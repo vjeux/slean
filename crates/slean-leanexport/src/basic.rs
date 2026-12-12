@@ -40,6 +40,58 @@ pub fn reducibility_hints_to_json(h: &ReducibilityHints) -> Json {
     }
 }
 
+/// `ReducibilityHints` as `slean_ndjson`'s.
+pub(crate) fn ndjson_hints(h: &ReducibilityHints) -> slean_ndjson::ReducibilityHints {
+    match h.view() {
+        ReducibilityHintsView::Opaque => slean_ndjson::ReducibilityHints::Opaque,
+        ReducibilityHintsView::Abbrev => slean_ndjson::ReducibilityHints::Abbrev,
+        ReducibilityHintsView::Regular { a0 } => slean_ndjson::ReducibilityHints::Regular(a0),
+        ReducibilityHintsView::_Phantom(..) => unreachable!(),
+    }
+}
+
+/// `QuotKind` as `slean_ndjson`'s.
+pub(crate) fn ndjson_quot_kind(k: QuotKind) -> slean_ndjson::QuotKind {
+    match k {
+        QuotKind::Type => slean_ndjson::QuotKind::Type,
+        QuotKind::Ctor => slean_ndjson::QuotKind::Ctor,
+        QuotKind::Lift => slean_ndjson::QuotKind::Lift,
+        QuotKind::Ind => slean_ndjson::QuotKind::Ind,
+    }
+}
+
+/// `DefinitionSafety` as `slean_ndjson`'s.
+pub(crate) fn ndjson_safety(s: DefinitionSafety) -> slean_ndjson::DefinitionSafety {
+    match s {
+        DefinitionSafety::Unsafe => slean_ndjson::DefinitionSafety::Unsafe,
+        DefinitionSafety::Safe => slean_ndjson::DefinitionSafety::Safe,
+        DefinitionSafety::Partial => slean_ndjson::DefinitionSafety::Partial,
+    }
+}
+
+/// A `Nat` field kept for `slean_ndjson::write` ([`Num`](slean_ndjson::write::Num) borrows the
+/// digits of a number without a `u64`).
+pub(crate) enum NumField {
+    Small(u64),
+    Digits(String),
+}
+
+impl NumField {
+    pub(crate) fn of(n: &Nat) -> NumField {
+        match n.to_u64() {
+            Some(v) => NumField::Small(v),
+            None => NumField::Digits(n.to_string()),
+        }
+    }
+
+    pub(crate) fn get(&self) -> slean_ndjson::write::Num<'_> {
+        match self {
+            NumField::Small(v) => slean_ndjson::write::Num::Small(*v),
+            NumField::Digits(d) => slean_ndjson::write::Num::Digits(d),
+        }
+    }
+}
+
 /// `QuotKind.toJson`.
 pub fn quot_kind_to_json(k: QuotKind) -> Json {
     str_json(match k {
@@ -196,6 +248,119 @@ fn print_entry(j: Json, namespaced: &str, idx: &Nat) -> Result<(), IoError> {
     Ok(())
 }
 
+/// A name, level or expression record of `getIdx`: its fields, the indices of what it refers
+/// to already dumped. Its own index is added when it is printed (`getIdx`'s
+/// `s.setObjVal! namespaced idx`), and it is written by `slean_ndjson::write` with the bytes
+/// `Json.compress` gives the JSON Lean builds for it, without building that JSON.
+pub(crate) enum Line {
+    /// `.str pre s`.
+    NameStr(u64, LString),
+    /// `.num pre i`.
+    NameNum(u64, Nat),
+    /// `.succ l`.
+    Succ(u64),
+    /// `.max a b` (`false`) or `.imax a b` (`true`).
+    Max(bool, u64, u64),
+    /// `.param n`.
+    Param(u64),
+    /// `.bvar i`.
+    BVar(Nat),
+    /// `.sort l`.
+    Sort(u64),
+    /// `.const n us`.
+    Const(u64, Vec<u64>),
+    /// `.app f a`.
+    App(u64, u64),
+    /// `.lam` (`true`) or `.forallE`: name, type, body and binder info.
+    Binder(bool, u64, u64, u64, slean_ndjson::BinderInfo),
+    /// `.letE`: name, type, value, body and `nondep`.
+    Let(u64, u64, u64, u64, bool),
+    /// `.proj s i e`.
+    Proj(u64, Nat, u64),
+    /// `.lit (.natVal n)`.
+    NatLit(Nat),
+    /// `.lit (.strVal s)`.
+    StrLit(LString),
+    /// `.mdata d e`: `KVMap.toJson d` and `e`'s index.
+    MData(Json, u64),
+    /// The JSON of a case that panicked (its default, `Json.null`), printed through Lean's
+    /// `setObjVal!` and `compress`, which panic and print `null` as Lean's do.
+    Json(Json),
+}
+
+/// A `Nat` field as `slean_ndjson` writes it: its decimal digits when it has no `u64`.
+fn with_num<R>(n: &Nat, f: impl FnOnce(slean_ndjson::write::Num<'_>) -> R) -> R {
+    match n.to_u64() {
+        Some(v) => f(slean_ndjson::write::Num::Small(v)),
+        None => f(slean_ndjson::write::Num::Digits(&n.to_string())),
+    }
+}
+
+/// An index `getIdx` returned (a `HashMap`'s size, so it has a `u64`).
+pub(crate) fn idx_u64(n: &Nat) -> u64 {
+    n.to_u64().expect("an export index is a map's size")
+}
+
+thread_local! {
+    /// The line being written (kept, so lines reuse its allocation).
+    static LINE: std::cell::RefCell<Vec<u8>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// `IO.println line` of the line `f` writes: `IO.print` of it with its newline, as `println`
+/// is defined.
+pub(crate) fn print_with(f: impl FnOnce(&mut Vec<u8>)) -> Result<(), IoError> {
+    let s = LINE.with(|b| {
+        let mut b = b.borrow_mut();
+        b.clear();
+        f(&mut b);
+        b.push(b'\n');
+        LString::new(std::str::from_utf8(&b).expect("a record is UTF-8"))
+    });
+    let inst = lean_types::init::data::to_string::basic::ToString::from_obj(
+        INST_TO_STRING_STRING.get().clone(),
+    );
+    lean_calls::init::system::io::print::<LString>(inst, s)?;
+    Ok(())
+}
+
+/// `IO.println (rec.setObjVal! namespaced idx).compress` for a record `rec` of `getIdx`.
+fn print_line(line: Line, namespaced: &str, idx: &Nat) -> Result<(), IoError> {
+    use slean_ndjson::write as w;
+    let id = idx_u64(idx);
+    match line {
+        Line::Json(j) => print_entry(j, namespaced, idx),
+        Line::NameStr(pre, s) => print_with(|o| w::name_str(o, id, pre, s.as_str())),
+        Line::NameNum(pre, i) => print_with(|o| with_num(&i, |i| w::name_num(o, id, pre, i))),
+        Line::Succ(l) => print_with(|o| w::level_succ(o, id, l)),
+        Line::Max(imax, a, b) => print_with(|o| w::level_max(o, id, imax, a, b)),
+        Line::Param(n) => print_with(|o| w::level_param(o, id, n)),
+        Line::BVar(i) => print_with(|o| with_num(&i, |i| w::expr_bvar(o, id, i))),
+        Line::Sort(l) => print_with(|o| w::expr_sort(o, id, l)),
+        Line::Const(n, us) => print_with(|o| w::expr_const(o, id, n, &us)),
+        Line::App(f, a) => print_with(|o| w::expr_app(o, id, f, a)),
+        Line::Binder(true, n, t, b, bi) => print_with(|o| w::expr_lam(o, id, n, t, b, bi)),
+        Line::Binder(false, n, t, b, bi) => print_with(|o| w::expr_pi(o, id, n, t, b, bi)),
+        Line::Let(n, t, v, b, nd) => print_with(|o| w::expr_let(o, id, n, t, v, b, nd)),
+        Line::Proj(s, i, e) => print_with(|o| with_num(&i, |i| w::expr_proj(o, id, s, i, e))),
+        Line::NatLit(v) => print_with(|o| with_num(&v, |v| w::expr_nat(o, id, v))),
+        Line::StrLit(s) => print_with(|o| w::expr_str(o, id, s.as_str())),
+        Line::MData(d, e) => {
+            let d = lean_calls::lean::data::json::printer::compress(d);
+            print_with(|o| w::expr_mdata(o, id, d.as_str().as_bytes(), e))
+        }
+    }
+}
+
+/// `BinderInfo` as `slean_ndjson`'s.
+pub(crate) fn ndjson_binder_info(bi: BinderInfo) -> slean_ndjson::BinderInfo {
+    match bi {
+        BinderInfo::Default => slean_ndjson::BinderInfo::Default,
+        BinderInfo::Implicit => slean_ndjson::BinderInfo::Implicit,
+        BinderInfo::StrictImplicit => slean_ndjson::BinderInfo::StrictImplicit,
+        BinderInfo::InstImplicit => slean_ndjson::BinderInfo::InstImplicit,
+    }
+}
+
 /// `getIdx x namespaced getM setM rec` for a visited map: the cached index, or `rec`'s JSON
 /// printed with the next index.
 fn get_idx<K: lean_containers::Key + Clone>(
@@ -203,17 +368,30 @@ fn get_idx<K: lean_containers::Key + Clone>(
     namespaced: &str,
     get_m: fn(&State) -> &lean_types::lean_std::data::hash_map::basic::HashMap<K, Nat>,
     field: usize,
+    kind: fn(&mut crate::visited::Session) -> &mut crate::visited::Visited<K>,
     s: State,
-    rec: impl FnOnce(State) -> Result<(Json, State), IoError>,
+    rec: impl FnOnce(State) -> Result<(Line, State), IoError>,
 ) -> Result<(Nat, State), IoError> {
     use lean_containers::HashMapExt;
+    // Under `dumpEnv`, the indices are the session's (crate::visited), the state's maps unused.
+    if let Some(found) = crate::visited::with(kind, |v| v.get(x)) {
+        if let Some(i) = found {
+            return Ok((Nat::from_u64(i), s));
+        }
+        let (j, s) = rec(s)?;
+        let idx = crate::visited::with(kind, |v| v.len() as u64).expect("the session runs");
+        let idx = Nat::from_u64(idx);
+        print_line(j, namespaced, &idx)?;
+        crate::visited::with(kind, |v| v.insert(x.clone(), idx_u64(&idx)));
+        return Ok((idx, s));
+    }
     if let Some(idx) = get_m(&s).get(x) {
         let idx = idx.clone();
         return Ok((idx, s));
     }
     let (j, s) = rec(s)?;
     let idx = Nat::from_u64(get_m(&s).size() as u64);
-    print_entry(j, namespaced, &idx)?;
+    print_line(j, namespaced, &idx)?;
     let s = modify_field(
         s,
         field,
@@ -235,23 +413,22 @@ pub(crate) fn dump_name_go(
         "in",
         |s| s.visited_names(),
         VISITED_NAMES,
+        |v| &mut v.names,
         s,
         |s| match n.view() {
             NameView::Anonymous => {
                 lean_panic(
                     "PANIC at _private.LeanExport.Basic.0.LeanExport.dumpName LeanExport.Basic:114:18: unreachable code has been reached",
                 );
-                Ok((Json::null(), s))
+                Ok((Line::Json(Json::null()), s))
             }
             NameView::Str { pre, str } => {
                 let (p, s) = dump_name_go(pre, s)?;
-                let inner = mk_obj(vec![("pre", nat_json(p)), ("str", Json::str(str.clone()))]);
-                Ok((mk_obj(vec![("str", inner)]), s))
+                Ok((Line::NameStr(idx_u64(&p), str.clone()), s))
             }
             NameView::Num { pre, i } => {
                 let (p, s) = dump_name_go(pre, s)?;
-                let inner = mk_obj(vec![("pre", nat_json(p)), ("i", nat_json(i.clone()))]);
-                Ok((mk_obj(vec![("num", inner)]), s))
+                Ok((Line::NameNum(idx_u64(&p), i.clone()), s))
             }
             NameView::_Phantom(..) => unreachable!(),
         },
@@ -269,32 +446,28 @@ pub(crate) fn dump_level_go(
         "il",
         |s| s.visited_levels(),
         VISITED_LEVELS,
+        |v| &mut v.levels,
         s,
         |s| match l.view() {
             LevelView::Zero | LevelView::Mvar { .. } => {
                 lean_panic(
                     "PANIC at _private.LeanExport.Basic.0.LeanExport.dumpLevel LeanExport.Basic:132:23: unreachable code has been reached",
                 );
-                Ok((Json::null(), s))
+                Ok((Line::Json(Json::null()), s))
             }
             LevelView::Succ { a0 } => {
                 let (i, s) = dump_level_go(a0, s)?;
-                Ok((mk_obj(vec![("succ", nat_json(i))]), s))
+                Ok((Line::Succ(idx_u64(&i)), s))
             }
             LevelView::Max { a0, a1 } | LevelView::Imax { a0, a1 } => {
-                let key = if matches!(l.view(), LevelView::Max { .. }) {
-                    "max"
-                } else {
-                    "imax"
-                };
+                let imax = matches!(l.view(), LevelView::Imax { .. });
                 let (i1, s) = dump_level_go(a0, s)?;
                 let (i2, s) = dump_level_go(a1, s)?;
-                let arr = Json::arr(lean_obj::LArray::from_vec(vec![nat_json(i1), nat_json(i2)]));
-                Ok((mk_obj(vec![(key, arr)]), s))
+                Ok((Line::Max(imax, idx_u64(&i1), idx_u64(&i2)), s))
             }
             LevelView::Param { a0 } => {
                 let (i, s) = dump_name_go(a0, s)?;
-                Ok((mk_obj(vec![("param", nat_json(i))]), s))
+                Ok((Line::Param(idx_u64(&i)), s))
             }
             LevelView::_Phantom(..) => unreachable!(),
         },
@@ -338,44 +511,38 @@ pub(crate) fn dump_expr_aux_go(e: &Expr, ctx: &Context, s: State) -> Result<(Nat
         "ie",
         |s| s.visited_exprs(),
         VISITED_EXPRS,
+        |v| &mut v.exprs,
         s,
         |s| match e.view() {
             ExprView::Fvar { .. } | ExprView::Mvar { .. } => {
                 lean_panic(
                     "PANIC at LeanExport.dumpExprAux LeanExport.Basic:177:29: cannot export free variables or metavariables",
                 );
-                Ok((Json::null(), s))
+                Ok((Line::Json(Json::null()), s))
             }
             ExprView::Mdata { data_0, expr } => {
                 let (i, s) = dump_expr_aux_go(expr, ctx, s)?;
-                let d = kv_map_to_json(data_0.clone());
-                let inner = mk_obj(vec![("data", d), ("expr", nat_json(i))]);
-                Ok((mk_obj(vec![("mdata", inner)]), s))
+                Ok((Line::MData(kv_map_to_json(data_0.clone()), idx_u64(&i)), s))
             }
-            ExprView::Bvar { de_bruijn_index } => {
-                Ok((mk_obj(vec![("bvar", nat_json(de_bruijn_index.clone()))]), s))
-            }
+            ExprView::Bvar { de_bruijn_index } => Ok((Line::BVar(de_bruijn_index.clone()), s)),
             ExprView::Lit { a0 } => {
                 use lean_types::lean::expr::LiteralView;
                 match a0.view() {
                     LiteralView::NatVal { val } => {
                         let s = dump_const_dep("Nat", ctx, s)?;
-                        Ok((
-                            mk_obj(vec![("natVal", Json::str(LString::new(&val.to_string())))]),
-                            s,
-                        ))
+                        Ok((Line::NatLit(val.clone()), s))
                     }
                     LiteralView::StrVal { val } => {
                         let s = dump_const_dep("Char.ofNat", ctx, s)?;
                         let s = dump_const_dep("String.ofList", ctx, s)?;
-                        Ok((mk_obj(vec![("strVal", Json::str(val.clone()))]), s))
+                        Ok((Line::StrLit(val.clone()), s))
                     }
                     LiteralView::_Phantom(..) => unreachable!(),
                 }
             }
             ExprView::Sort { u } => {
                 let (i, s) = dump_level_go(u, s)?;
-                Ok((mk_obj(vec![("sort", nat_json(i))]), s))
+                Ok((Line::Sort(idx_u64(&i)), s))
             }
             ExprView::Const { decl_name, us } => {
                 let (n, mut s) = dump_name_go(decl_name, s)?;
@@ -383,24 +550,14 @@ pub(crate) fn dump_expr_aux_go(e: &Expr, ctx: &Context, s: State) -> Result<(Nat
                 for u in us.iter() {
                     let (i, s2) = dump_level_go(u, s)?;
                     s = s2;
-                    ls.push(nat_json(i));
+                    ls.push(idx_u64(&i));
                 }
-                let inner = mk_obj(vec![
-                    ("name", nat_json(n)),
-                    ("us", Json::arr(lean_obj::LArray::from_vec(ls))),
-                ]);
-                Ok((mk_obj(vec![("const", inner)]), s))
+                Ok((Line::Const(idx_u64(&n), ls), s))
             }
             ExprView::App { r#fn, arg } => {
                 let (f, s) = dump_expr_aux_go(r#fn, ctx, s)?;
                 let (a, s) = dump_expr_aux_go(arg, ctx, s)?;
-                Ok((
-                    mk_obj(vec![(
-                        "app",
-                        mk_obj(vec![("fn", nat_json(f)), ("arg", nat_json(a))]),
-                    )]),
-                    s,
-                ))
+                Ok((Line::App(idx_u64(&f), idx_u64(&a)), s))
             }
             ExprView::Lam {
                 binder_name,
@@ -414,21 +571,15 @@ pub(crate) fn dump_expr_aux_go(e: &Expr, ctx: &Context, s: State) -> Result<(Nat
                 body,
                 binder_info,
             } => {
-                let key = if matches!(e.view(), ExprView::Lam { .. }) {
-                    "lam"
-                } else {
-                    "forallE"
-                };
+                let lam = matches!(e.view(), ExprView::Lam { .. });
                 let (n, s) = dump_name_go(binder_name, s)?;
                 let (d, s) = dump_expr_aux_go(binder_type, ctx, s)?;
                 let (b, s) = dump_expr_aux_go(body, ctx, s)?;
-                let inner = mk_obj(vec![
-                    ("name", nat_json(n)),
-                    ("type", nat_json(d)),
-                    ("body", nat_json(b)),
-                    ("binderInfo", binder_info_to_json(binder_info)),
-                ]);
-                Ok((mk_obj(vec![(key, inner)]), s))
+                let bi = ndjson_binder_info(binder_info);
+                Ok((
+                    Line::Binder(lam, idx_u64(&n), idx_u64(&d), idx_u64(&b), bi),
+                    s,
+                ))
             }
             ExprView::LetE {
                 decl_name,
@@ -441,14 +592,10 @@ pub(crate) fn dump_expr_aux_go(e: &Expr, ctx: &Context, s: State) -> Result<(Nat
                 let (d, s) = dump_expr_aux_go(r#type, ctx, s)?;
                 let (v, s) = dump_expr_aux_go(value, ctx, s)?;
                 let (b, s) = dump_expr_aux_go(body, ctx, s)?;
-                let inner = mk_obj(vec![
-                    ("name", nat_json(n)),
-                    ("type", nat_json(d)),
-                    ("value", nat_json(v)),
-                    ("body", nat_json(b)),
-                    ("nondep", Json::bool(nondep)),
-                ]);
-                Ok((mk_obj(vec![("letE", inner)]), s))
+                Ok((
+                    Line::Let(idx_u64(&n), idx_u64(&d), idx_u64(&v), idx_u64(&b), nondep),
+                    s,
+                ))
             }
             ExprView::Proj {
                 type_name,
@@ -457,12 +604,7 @@ pub(crate) fn dump_expr_aux_go(e: &Expr, ctx: &Context, s: State) -> Result<(Nat
             } => {
                 let (n, s) = dump_name_go(type_name, s)?;
                 let (x, s) = dump_expr_aux_go(r#struct, ctx, s)?;
-                let inner = mk_obj(vec![
-                    ("typeName", nat_json(n)),
-                    ("idx", nat_json(idx.clone())),
-                    ("struct", nat_json(x)),
-                ]);
-                Ok((mk_obj(vec![("proj", inner)]), s))
+                Ok((Line::Proj(idx_u64(&n), idx.clone(), idx_u64(&x)), s))
             }
             ExprView::_Phantom(..) => unreachable!(),
         },
@@ -633,7 +775,9 @@ pub fn export_metadata() -> Json {
 
 /// `dumpMetadata`.
 pub fn dump_metadata(_ctx: &Context, s: State) -> M<lean_obj::Obj> {
-    print_json(export_metadata())?;
+    let version = lean_calls::init::meta::defs::VERSION_STRING.get().clone();
+    let githash = lean_calls::init::meta::defs::GITHASH.get().clone();
+    print_with(|o| slean_ndjson::write::meta(o, version.as_str(), githash.as_str()))?;
     Ok(lean_types::Prod::new(lean_obj::Obj::boxed(0), s))
 }
 

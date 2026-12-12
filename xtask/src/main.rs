@@ -18,6 +18,7 @@ mod daemon_check;
 mod downstream;
 mod downstream_summary;
 mod elab_prof;
+mod export_diff;
 mod externs;
 mod gen_check;
 mod grammar_gen;
@@ -88,6 +89,7 @@ fn usage() -> String {
         lean_build::USAGE,
         lean_patches::USAGE,
         compiler_diff::USAGE,
+        export_diff::USAGE,
         lint_exceptions::USAGE,
         lean_patches::PORT_SIGS_USAGE,
         lean_patches::DECL_SIGS_USAGE,
@@ -175,6 +177,7 @@ fn main() {
         Some("lean-build") => lean_build::build(args),
         Some("lean-patches-check") => lean_patches::run(args),
         Some("compiler-diff") => compiler_diff::run(args),
+        Some("export-diff") => export_diff::run_cmd(args),
         Some("port-sigs") => lean_patches::port_sigs(args),
         Some("decl-sigs") => lean_patches::decl_sigs(args),
         Some("c-closed") => c_closed::run(&args.collect::<Vec<_>>()),

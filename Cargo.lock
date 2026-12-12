@@ -1190,6 +1190,7 @@ name = "slean-export"
 version = "0.0.0"
 dependencies = [
  "memchr",
+ "slean-ndjson",
  "slean-term",
 ]
 
@@ -1473,6 +1474,7 @@ dependencies = [
  "slean-frontend",
  "slean-ir",
  "slean-leanobj",
+ "slean-ndjson",
  "slean-panic",
  "slean-rt",
 ]
@@ -1569,6 +1571,13 @@ dependencies = [
  "slean-leanobj",
  "slean-meta",
  "slean-rt",
+]
+
+[[package]]
+name = "slean-ndjson"
+version = "0.0.0"
+dependencies = [
+ "memchr",
 ]
 
 [[package]]

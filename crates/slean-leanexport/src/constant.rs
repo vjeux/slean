@@ -4,16 +4,16 @@
 //! one block.
 
 use crate::basic::{
-    IoError, M, definition_safety_to_json, dotted, dump_expr_go, dump_name_go, dump_names_go,
-    lean_panic, mk_obj, nat_json, nats_json, print_json, quot_kind_to_json,
-    reducibility_hints_to_json,
+    IoError, M, NumField, dotted, dump_expr_go, dump_name_go, dump_names_go, idx_u64, lean_panic,
+    mk_obj, nat_json, ndjson_hints, ndjson_quot_kind, ndjson_safety, print_json, print_with,
 };
 use lean_containers::HashSetExt;
 use lean_containers::tree_map::TreeMapExt;
 use lean_containers::tree_set::TreeSetExt;
+use slean_ndjson::write as w;
 
 use lean_types::init::prelude::Name;
-use lean_types::lean::data::json::basic::{Json, JsonApi};
+use lean_types::lean::data::json::basic::Json;
 use lean_types::lean::declaration::*;
 use lean_types::lean::expr::Expr;
 use lean_types::lean_export::basic::{Context, ContextApi, State, StateApi};
@@ -54,28 +54,30 @@ fn find_bang(ctx: &Context, n: &Name) -> ConstantInfo {
     }
 }
 
-fn bool_json(b: bool) -> Json {
-    Json::bool(b)
-}
-
 fn name(cv: &ConstantVal) -> Name {
     cv.name().clone()
 }
 
-/// `dumpUparams`, threading the state.
-fn uparams(ps: &lean_types::List<Name>, s: State) -> R<Json> {
+/// The indices `getIdx` returned for `names`.
+fn ids(idxs: &[lean_obj::Nat]) -> Vec<u64> {
+    idxs.iter().map(idx_u64).collect()
+}
+
+/// `dumpUparams`, threading the state: the names' indices.
+fn uparams(ps: &lean_types::List<Name>, s: State) -> R<Vec<u64>> {
     use lean_types::lean::level::{Level, LevelApi};
     let (idxs, mut s) = dump_names_go(ps, s)?;
     for n in ps.iter() {
         let (_, s2) = crate::basic::dump_level_go(&Level::param(n.clone()), s)?;
         s = s2;
     }
-    Ok((nats_json(idxs), s))
+    Ok((ids(&idxs), s))
 }
 
-fn names(ns: &lean_types::List<Name>, s: State) -> R<Json> {
+/// `dumpNames`, threading the state: the names' indices.
+fn names(ns: &lean_types::List<Name>, s: State) -> R<Vec<u64>> {
     let (idxs, s) = dump_names_go(ns, s)?;
-    Ok((nats_json(idxs), s))
+    Ok((ids(&idxs), s))
 }
 
 /// `dumpConstant.dumpDeps e`: every constant `e` uses.
@@ -87,34 +89,53 @@ fn dump_deps(e: &Expr, ctx: &Context, s: State) -> Result<State, IoError> {
     Ok(s)
 }
 
-/// The JSON of `name`, `levelParams` and `type`, then the kind-specific fields.
-fn header(
-    cv: &ConstantVal,
-    ctx: &Context,
-    s: State,
-) -> Result<(Vec<(&'static str, Json)>, State), IoError> {
+/// A constant's `name`, `levelParams` and `type` indices (`slean_ndjson::write::Cval`).
+struct Header {
+    name: u64,
+    level_params: Vec<u64>,
+    ty: u64,
+}
+
+impl Header {
+    fn cval(&self) -> w::Cval<'_> {
+        w::Cval {
+            name: self.name,
+            level_params: &self.level_params,
+            ty: self.ty,
+        }
+    }
+}
+
+/// `name`, `levelParams` and `type` dumped, in that order.
+fn header(cv: &ConstantVal, ctx: &Context, s: State) -> R<Header> {
     let (n, s) = dump_name_go(&name(cv), s)?;
     let (ups, s) = uparams(cv.level_params(), s)?;
     let (t, s) = dump_expr_go(cv.r#type(), ctx, s)?;
     Ok((
-        vec![
-            ("name", nat_json(n)),
-            ("levelParams", ups),
-            ("type", nat_json(t)),
-        ],
+        Header {
+            name: idx_u64(&n),
+            level_params: ups,
+            ty: idx_u64(&t),
+        },
         s,
     ))
 }
 
-/// `dumpConstant.dumpRecRule rule`.
-fn dump_rec_rule(rule: &RecursorRule, ctx: &Context, s: State) -> R<Json> {
+/// `dumpConstant.dumpRecRule rule`: the rule's `ctor` and `rhs` indices.
+fn dump_rec_rule_ids(rule: &RecursorRule, ctx: &Context, s: State) -> R<(u64, u64)> {
     let (c, s) = dump_name_go(rule.ctor(), s)?;
     let (rhs, s) = dump_expr_go(rule.rhs(), ctx, s)?;
+    Ok(((idx_u64(&c), idx_u64(&rhs)), s))
+}
+
+/// `dumpConstant.dumpRecRule rule`.
+fn dump_rec_rule(rule: &RecursorRule, ctx: &Context, s: State) -> R<Json> {
+    let ((c, rhs), s) = dump_rec_rule_ids(rule, ctx, s)?;
     Ok((
         mk_obj(vec![
-            ("ctor", nat_json(c)),
+            ("ctor", nat_json(lean_obj::Nat::from_u64(c))),
             ("nfields", nat_json(rule.nfields().clone())),
-            ("rhs", nat_json(rhs)),
+            ("rhs", nat_json(lean_obj::Nat::from_u64(rhs))),
         ]),
         s,
     ))
@@ -156,48 +177,39 @@ pub(crate) fn dump_constant_go(c: &Name, ctx: &Context, s: State) -> Result<Stat
         ConstantInfoView::AxiomInfo { val } => {
             let cv = val.to_constant_val().clone();
             let s = dump_deps(cv.r#type(), ctx, s)?;
-            let (mut fs, s) = header(&cv, ctx, s)?;
-            fs.push(("isUnsafe", bool_json(val.is_unsafe())));
-            print_json(mk_obj(vec![("axiom", mk_obj(fs))]))?;
+            let (h, s) = header(&cv, ctx, s)?;
+            print_with(|o| w::axiom(o, &h.cval(), val.is_unsafe()))?;
             Ok(s)
         }
         ConstantInfoView::DefnInfo { val } => {
             let cv = val.to_constant_val().clone();
             let s = dump_deps(cv.r#type(), ctx, s)?;
             let s = dump_deps(val.value(), ctx, s)?;
-            let (mut fs, s) = header(&cv, ctx, s)?;
+            let (h, s) = header(&cv, ctx, s)?;
             let (v, s) = dump_expr_go(val.value(), ctx, s)?;
-            fs.push(("value", nat_json(v)));
-            fs.push(("hints", reducibility_hints_to_json(val.hints())));
-            fs.push(("safety", definition_safety_to_json(val.safety())));
             let (all, s) = names(val.all(), s)?;
-            fs.push(("all", all));
-            print_json(mk_obj(vec![("def", mk_obj(fs))]))?;
+            let (hints, safety) = (ndjson_hints(val.hints()), ndjson_safety(val.safety()));
+            print_with(|o| w::def(o, &h.cval(), idx_u64(&v), hints, safety, &all))?;
             Ok(s)
         }
         ConstantInfoView::OpaqueInfo { val } => {
             let cv = val.to_constant_val().clone();
             let s = dump_deps(cv.r#type(), ctx, s)?;
             let s = dump_deps(val.value(), ctx, s)?;
-            let (mut fs, s) = header(&cv, ctx, s)?;
+            let (h, s) = header(&cv, ctx, s)?;
             let (v, s) = dump_expr_go(val.value(), ctx, s)?;
-            fs.push(("value", nat_json(v)));
             let (all, s) = names(val.all(), s)?;
-            fs.push(("all", all));
-            fs.push(("isUnsafe", bool_json(val.is_unsafe())));
-            print_json(mk_obj(vec![("opaque", mk_obj(fs))]))?;
+            print_with(|o| w::opaque(o, &h.cval(), idx_u64(&v), &all, val.is_unsafe()))?;
             Ok(s)
         }
         ConstantInfoView::ThmInfo { val } => {
             let cv = val.to_constant_val().clone();
             let s = dump_deps(cv.r#type(), ctx, s)?;
             let s = dump_deps(val.value(), ctx, s)?;
-            let (mut fs, s) = header(&cv, ctx, s)?;
+            let (h, s) = header(&cv, ctx, s)?;
             let (v, s) = dump_expr_go(val.value(), ctx, s)?;
-            fs.push(("value", nat_json(v)));
             let (all, s) = names(val.all(), s)?;
-            fs.push(("all", all));
-            print_json(mk_obj(vec![("thm", mk_obj(fs))]))?;
+            print_with(|o| w::thm(o, &h.cval(), idx_u64(&v), &all))?;
             Ok(s)
         }
         ConstantInfoView::QuotInfo { .. } => {
@@ -212,9 +224,8 @@ pub(crate) fn dump_constant_go(c: &Name, ctx: &Context, s: State) -> Result<Stat
                 let val = val.clone();
                 s = visit(s, &qn);
                 let cv = val.to_constant_val().clone();
-                let (mut fs, s2) = header(&cv, ctx, s)?;
-                fs.push(("kind", quot_kind_to_json(val.kind())));
-                print_json(mk_obj(vec![("quot", mk_obj(fs))]))?;
+                let (h, s2) = header(&cv, ctx, s)?;
+                print_with(|o| w::quot(o, &h.cval(), ndjson_quot_kind(val.kind())))?;
                 s = s2;
             }
             Ok(s)
@@ -305,65 +316,145 @@ fn dump_inductive(base: &InductiveVal, ctx: &Context, s: State) -> Result<State,
             s = dump_deps(rule.rhs(), ctx, s)?;
         }
     }
+    struct TypeF {
+        h: Header,
+        num_params: NumField,
+        num_indices: NumField,
+        all: Vec<u64>,
+        ctors: Vec<u64>,
+        num_nested: NumField,
+        is_rec: bool,
+        is_reflexive: bool,
+        is_unsafe: bool,
+    }
+    struct CtorF {
+        h: Header,
+        induct: u64,
+        cidx: NumField,
+        num_params: NumField,
+        num_fields: NumField,
+        is_unsafe: bool,
+    }
+    struct RecF {
+        h: Header,
+        all: Vec<u64>,
+        num_params: NumField,
+        num_indices: NumField,
+        num_motives: NumField,
+        num_minors: NumField,
+        rules: Vec<(u64, NumField, u64)>,
+        k: bool,
+        is_unsafe: bool,
+    }
     let mut types = Vec::new();
     for iv in &ind_vals {
-        let (mut fs, s2) = header(iv.to_constant_val(), ctx, s)?;
-        s = s2;
-        fs.push(("numParams", nat_json(iv.num_params().clone())));
-        fs.push(("numIndices", nat_json(iv.num_indices().clone())));
-        let (all, s2) = names(iv.all(), s)?;
+        let (h, s2) = header(iv.to_constant_val(), ctx, s)?;
+        let (all, s2) = names(iv.all(), s2)?;
         let (ctors, s3) = names(iv.ctors(), s2)?;
         s = s3;
-        fs.push(("all", all));
-        fs.push(("ctors", ctors));
-        fs.push(("numNested", nat_json(iv.num_nested().clone())));
-        fs.push(("isRec", bool_json(iv.is_rec())));
-        fs.push(("isReflexive", bool_json(iv.is_reflexive())));
-        fs.push(("isUnsafe", bool_json(iv.is_unsafe())));
-        types.push(mk_obj(fs));
+        types.push(TypeF {
+            h,
+            num_params: NumField::of(iv.num_params()),
+            num_indices: NumField::of(iv.num_indices()),
+            all,
+            ctors,
+            num_nested: NumField::of(iv.num_nested()),
+            is_rec: iv.is_rec(),
+            is_reflexive: iv.is_reflexive(),
+            is_unsafe: iv.is_unsafe(),
+        });
     }
     let mut ctors = Vec::new();
     for cv in &ctor_vals {
-        let (mut fs, s2) = header(cv.to_constant_val(), ctx, s)?;
+        let (h, s2) = header(cv.to_constant_val(), ctx, s)?;
         let (ind, s3) = dump_name_go(cv.induct(), s2)?;
         s = s3;
-        fs.push(("induct", nat_json(ind)));
-        fs.push(("cidx", nat_json(cv.cidx().clone())));
-        fs.push(("numParams", nat_json(cv.num_params().clone())));
-        fs.push(("numFields", nat_json(cv.num_fields().clone())));
-        fs.push(("isUnsafe", bool_json(cv.is_unsafe())));
-        ctors.push(mk_obj(fs));
+        ctors.push(CtorF {
+            h,
+            induct: idx_u64(&ind),
+            cidx: NumField::of(cv.cidx()),
+            num_params: NumField::of(cv.num_params()),
+            num_fields: NumField::of(cv.num_fields()),
+            is_unsafe: cv.is_unsafe(),
+        });
     }
     let mut recs = Vec::new();
     for rv in &rec_vals {
-        let (mut fs, s2) = header(rv.to_constant_val(), ctx, s)?;
+        let (h, s2) = header(rv.to_constant_val(), ctx, s)?;
         let (all, s3) = names(rv.all(), s2)?;
         s = s3;
-        fs.push(("all", all));
-        fs.push(("numParams", nat_json(rv.num_params().clone())));
-        fs.push(("numIndices", nat_json(rv.num_indices().clone())));
-        fs.push(("numMotives", nat_json(rv.num_motives().clone())));
-        fs.push(("numMinors", nat_json(rv.num_minors().clone())));
         let mut rules = Vec::new();
         for rule in rv.rules().iter() {
-            let (j, s2) = dump_rec_rule(rule, ctx, s)?;
+            let ((c, rhs), s2) = dump_rec_rule_ids(rule, ctx, s)?;
             s = s2;
-            rules.push(j);
+            rules.push((c, NumField::of(rule.nfields()), rhs));
         }
-        fs.push(("rules", Json::arr(lean_obj::LArray::from_vec(rules))));
-        fs.push(("k", bool_json(rv.k())));
-        fs.push(("isUnsafe", bool_json(rv.is_unsafe())));
-        recs.push(mk_obj(fs));
+        recs.push(RecF {
+            h,
+            all,
+            num_params: NumField::of(rv.num_params()),
+            num_indices: NumField::of(rv.num_indices()),
+            num_motives: NumField::of(rv.num_motives()),
+            num_minors: NumField::of(rv.num_minors()),
+            rules,
+            k: rv.k(),
+            is_unsafe: rv.is_unsafe(),
+        });
     }
-    let arr = |v: Vec<Json>| Json::arr(lean_obj::LArray::from_vec(v));
-    print_json(mk_obj(vec![(
-        "inductive",
-        mk_obj(vec![
-            ("types", arr(types)),
-            ("ctors", arr(ctors)),
-            ("recs", arr(recs)),
-        ]),
-    )]))?;
+    let types: Vec<w::Inductive<'_>> = types
+        .iter()
+        .map(|t| w::Inductive {
+            cval: t.h.cval(),
+            num_params: t.num_params.get(),
+            num_indices: t.num_indices.get(),
+            all: &t.all,
+            ctors: &t.ctors,
+            num_nested: t.num_nested.get(),
+            is_rec: t.is_rec,
+            is_reflexive: t.is_reflexive,
+            is_unsafe: t.is_unsafe,
+        })
+        .collect();
+    let ctors: Vec<w::Ctor<'_>> = ctors
+        .iter()
+        .map(|c| w::Ctor {
+            cval: c.h.cval(),
+            induct: c.induct,
+            cidx: c.cidx.get(),
+            num_params: c.num_params.get(),
+            num_fields: c.num_fields.get(),
+            is_unsafe: c.is_unsafe,
+        })
+        .collect();
+    let rules: Vec<Vec<w::Rule<'_>>> = recs
+        .iter()
+        .map(|r| {
+            r.rules
+                .iter()
+                .map(|(c, n, rhs)| w::Rule {
+                    ctor: *c,
+                    nfields: n.get(),
+                    rhs: *rhs,
+                })
+                .collect()
+        })
+        .collect();
+    let recs: Vec<w::Recursor<'_>> = recs
+        .iter()
+        .zip(&rules)
+        .map(|(r, rules)| w::Recursor {
+            cval: r.h.cval(),
+            all: &r.all,
+            num_params: r.num_params.get(),
+            num_indices: r.num_indices.get(),
+            num_motives: r.num_motives.get(),
+            num_minors: r.num_minors.get(),
+            rules,
+            k: r.k,
+            is_unsafe: r.is_unsafe,
+        })
+        .collect();
+    print_with(|o| w::inductive(o, &types, &ctors, &recs))?;
     Ok(s)
 }
 

@@ -16,6 +16,7 @@ pub mod constant;
 pub mod driver;
 pub mod env;
 pub mod parse;
+mod visited;
 
 /// The swapped symbols, referenced from the `leanexport` binary so the linker keeps them.
 pub fn entry_points() -> Vec<*const ()> {
