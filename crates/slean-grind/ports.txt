@@ -2084,7 +2084,6 @@ Lean.Meta.Tactic.Grind.Arith.CommRing.DenoteExpr = module
 # unreferenced (oracle refscan 4e1411b5: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.instAndThenVarCollector
 # unreferenced (oracle refscan 4e1411b5: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.instCoeFunVarRenameForallVar
 # unreferenced (oracle refscan 4e1411b5: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.Arith.Linear.instMonadRingStateLinearM
-# unreferenced (oracle refscan 4e1411b5: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.Tactic.Grind.AC.PP.0.Lean.Meta.Grind.AC.instMonadGetStructM
 # unreferenced (oracle refscan 00e0ff91: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.Tactic.Grind.Arith.Linear.DenoteExpr.0.Lean.Meta.Grind.Arith.Linear.denoteIneq
 # unreferenced (oracle refscan 00e0ff91: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.Tactic.Grind.Arith.Linear.DenoteExpr.0.Lean.Meta.Grind.Arith.Linear.mkEq
 # unreferenced (oracle refscan 00e0ff91: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.Tactic.Grind.Arith.Linear.DenoteExpr.0.Lean.Meta.Grind.Arith.Linear.denoteNum
@@ -2279,6 +2278,12 @@ _private.Lean.Meta.Tactic.Grind.Order.Types.0.Lean.Meta.Grind.Order.initFn._@.Le
 _private.Lean.Meta.Tactic.Grind.Order.Types.0.Lean.Meta.Grind.Order.initFn._lam_0._@.Lean.Meta.Tactic.Grind.Order.Types.4206127938._hygCtx._hyg.2 = grind_ac_order_startup::order_types_lam_0
 
 # Grind submodules' trace classes and AC.Types' acExt (kernel perf, the all-Rust finish line's init steps)
+# instance lambdas the generated constants reference (CommRing.PP)
+_private.Lean.Meta.Tactic.Grind.Arith.CommRing.PP.0.Lean.Meta.Grind.Arith.CommRing.instMonadCommRingM._lam_0 = arith::comm_ring::pp::comm_ring_get (via Lean.Meta.MetaM)
+_private.Lean.Meta.Tactic.Grind.Arith.CommRing.PP.0.Lean.Meta.Grind.Arith.CommRing.instMonadCommRingM._lam_1 = arith::comm_ring::pp::comm_ring_modify (via Lean.Meta.MetaM)
+_private.Lean.Meta.Tactic.Grind.Arith.CommRing.PP.0.Lean.Meta.Grind.Arith.CommRing.instMonadCommRingStateM._lam_0 = arith::comm_ring::pp::comm_ring_state_get (via Lean.Meta.MetaM)
+_private.Lean.Meta.Tactic.Grind.Arith.CommRing.PP.0.Lean.Meta.Grind.Arith.CommRing.instMonadCommRingStateM._lam_1 = arith::comm_ring::pp::comm_ring_state_modify (via Lean.Meta.MetaM)
+_private.Lean.Meta.Tactic.Grind.Arith.CommRing.PP.0.Lean.Meta.Grind.Arith.CommRing.instMonadGetVarM._lam_0 = arith::comm_ring::pp::comm_ring_get_var (via Lean.Meta.MetaM)
 # ---- generated constants: `cargo xtask abi-gen --constants` (spec 016 FR46); do not edit ----
 _private.Lean.Meta.Tactic.Grind.AC.PP.0.Lean.Meta.Grind.AC.instMonadGetStructM = gen_constants::c_l_private_lean_meta_tactic_grind_ac_pp_0_lean_meta_grind_ac_instmonadgetstructm
 _private.Lean.Meta.Tactic.Grind.Arith.CommRing.PP.0.Lean.Meta.Grind.Arith.CommRing.instMonadCommRingM = gen_constants::c_l_private_lean_meta_tactic_grind_arith_commring_pp_0_lean_meta_grind_arith_commring_instmonadcommringm
@@ -2321,9 +2326,6 @@ Lean.Meta.Tactic.Grind.RegisterCommand = module
 # unreferenced (refscan 2ed6342d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.Arith.CommRing.instInhabitedEqCnstrProof
 # unreferenced (refscan 2ed6342d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.Arith.CommRing.instInhabitedEqCnstr
 # unreferenced (refscan 2ed6342d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.Tactic.Grind.Arith.CommRing.PP.0.Lean.Meta.Grind.Arith.CommRing.instMonadCanonM
-# unreferenced (refscan 2ed6342d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.Tactic.Grind.Arith.CommRing.PP.0.Lean.Meta.Grind.Arith.CommRing.instMonadCommRingM
-# unreferenced (refscan 2ed6342d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.Tactic.Grind.Arith.CommRing.PP.0.Lean.Meta.Grind.Arith.CommRing.instMonadCommRingStateM
-# unreferenced (refscan 2ed6342d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.Tactic.Grind.Arith.CommRing.PP.0.Lean.Meta.Grind.Arith.CommRing.instMonadGetVarM
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.AC.DiseqCnstrProof.core.elim
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.AC.DiseqCnstrProof.core.elim._redArg
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.AC.DiseqCnstrProof.ctorElim
@@ -2516,6 +2518,7 @@ _private.Lean.Meta.Tactic.Grind.Homomorphism.0.Lean.Meta.Grind.Homo.initFn._@.Le
 _private.Lean.Meta.Tactic.Grind.Homomorphism.0.Lean.Meta.Grind.Homo.initFn._lam_0._@.Lean.Meta.Tactic.Grind.Homomorphism.3099954765._hygCtx._hyg.2 = homomorphism_startup::set_methods_lam_0
 _private.Lean.Meta.Tactic.Grind.Homomorphism.0.Lean.Meta.Grind.Homo.initFn._lam_1._@.Lean.Meta.Tactic.Grind.Homomorphism.3099954765._hygCtx._hyg.2 = homomorphism_startup::set_methods_lam_1
 _private.Lean.Meta.Tactic.Grind.Homomorphism.0.Lean.Meta.Grind.Homo.initFn._lam_2._@.Lean.Meta.Tactic.Grind.Homomorphism.3099954765._hygCtx._hyg.2 = homomorphism_startup::set_methods_lam_2
+
 
 # ---- derived instances: generated by `cargo xtask abi-gen --safe` (spec 002 FR17); do not edit ----
 Lean.Meta.Grind.Arith.Cutsat.instHashableExpr_lean.hash = derived::lean_meta_grind_arith_cutsat_inst_hashable_expr_lean_hash

@@ -612,4 +612,3 @@ pub fn default_action_lam(
         .call(m, vec![goal])
         .map_err(lean_types::lean::exception::Exception::from_obj)
 }
-

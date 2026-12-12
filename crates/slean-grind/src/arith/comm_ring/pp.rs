@@ -324,3 +324,52 @@ impl<'b, 'a> slean_sym::arith::monad::ArithM<'a> for PpArith<'b, 'a> {
         slean_sym::arith::monad::no_instance(self.meta, "MonadLiftT SymM PP.M")
     }
 }
+
+// ---- The private instances of `M := StateT RingInfo MetaM` (src/Lean/Meta/Tactic/Grind/Arith/
+// CommRing/PP.lean), as the compiled closed terms build them: `get`-based methods are
+// `StateT.bind get k` over `MetaM`'s `Monad`, the rest paps of the lambdas ported below.
+
+fn unit() -> Obj {
+    Obj::boxed(0)
+}
+
+fn pair(a: Obj, b: Obj) -> Obj {
+    Obj::new_ctor(0, [a, b], 0).finish()
+}
+
+fn field(o: &Obj, i: usize) -> Obj {
+    o.ctor().expect("a structure").field(i).clone()
+}
+
+/// `instMonadCommRingM`'s `fun s σ => pure (s.ring, σ)` (`_lam_0`).
+pub fn comm_ring_get(_m: &mut MetaM<'_>, s: Obj, sigma: Obj) -> Res<Obj> {
+    Ok(pair(field(&s, 0), sigma))
+}
+
+/// `instMonadCommRingM`'s `modifyCommRing f` (`_lam_1`): `((), { s with ring := f s.ring })`.
+pub fn comm_ring_modify(_m: &mut MetaM<'_>, f: Obj, s: Obj) -> Res<Obj> {
+    use lean_obj::Value as _;
+    let ring = lean_obj::closure::Closure::from_obj(f).apply(vec![field(&s, 0)]);
+    Ok(pair(unit(), pair(ring, field(&s, 1))))
+}
+
+/// `instMonadCommRingStateM`'s `fun s σ => pure (s.state, σ)` (`_lam_0`).
+pub fn comm_ring_state_get(_m: &mut MetaM<'_>, s: Obj, sigma: Obj) -> Res<Obj> {
+    Ok(pair(field(&s, 1), sigma))
+}
+
+/// `instMonadCommRingStateM`'s `modifyCommRingState f` (`_lam_1`): `((), { s with state := f
+/// s.state })`.
+pub fn comm_ring_state_modify(_m: &mut MetaM<'_>, f: Obj, s: Obj) -> Res<Obj> {
+    use lean_obj::Value as _;
+    let state = lean_obj::closure::Closure::from_obj(f).apply(vec![field(&s, 1)]);
+    Ok(pair(unit(), pair(field(&s, 0), state)))
+}
+
+/// `instMonadGetVarM`'s `getVar x` (`_lam_0`): `(s.state.vars[x]!, s)`.
+pub fn comm_ring_get_var(_m: &mut MetaM<'_>, _inh: &Obj, x: &Obj, s: Obj) -> Res<Obj> {
+    use lean_obj::Value as _;
+    let vars = field(&field(&field(&s, 1), 0), 0);
+    let v = crate::ac::denote_expr::vars_get_bang(&vars, &Nat::from_obj(x.clone()));
+    Ok(pair(lean_obj::Value::into_obj(v), s))
+}

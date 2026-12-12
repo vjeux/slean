@@ -32,7 +32,12 @@ slean_sym::name! {
 
 /// `s.vars[x]!`.
 fn var(s: &Struct, x: &Nat) -> Expr {
-    let vars = s.vars();
+    vars_get_bang(s.vars(), x)
+}
+
+/// `vars[x]!` over a `PersistentArray Expr` (`instInhabitedExpr`; `outOfBounds`' panic past the
+/// end), shared by the solvers' variable lookups.
+pub(crate) fn vars_get_bang(vars: &Obj, x: &Nat) -> Expr {
     use lean_types::lean::data::persistent_array::{PersistentArray, PersistentArrayApi};
     let size = PersistentArray::<Obj>::cast_ref(vars).size();
     if x < size {
