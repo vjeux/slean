@@ -1025,14 +1025,33 @@ fn write_exports(args: &[String]) -> Result<(), String> {
                 // `globals` and `scalar_globals`, and the init schedule's constant steps): every
                 // one must have a Rust value before any of them switches on.
                 let mut must: Vec<String> = vec![];
+                let mut by_init: BTreeSet<String> = BTreeSet::new();
                 if computed_mode {
                     must.extend(parts.globals.iter().cloned());
                     must.extend(parts.scalars.iter().map(|(s, _)| s.clone()));
                     for step in lean_abi_gen::calls::init_schedule(&search, module)? {
-                        if let lean_abi_gen::calls::Step::Constant { name, .. } = step {
-                            let sym = lean_abi_gen::calls::constants::Callees::symbol(&env, &name);
-                            if !must.contains(&sym) {
-                                must.push(sym);
+                        match step {
+                            lean_abi_gen::calls::Step::Constant { name, .. } => {
+                                let sym =
+                                    lean_abi_gen::calls::constants::Callees::symbol(&env, &name);
+                                if !must.contains(&sym) {
+                                    must.push(sym);
+                                }
+                            }
+                            // A global an init entry sets is covered once its `initFn` is ported:
+                            // the init step runs the Rust function.
+                            lean_abi_gen::calls::Step::Init(e) => {
+                                if let Some(f) = &e.init_fn
+                                    && skip.contains(
+                                        &lean_abi_gen::calls::constants::Callees::symbol(&env, f),
+                                    )
+                                {
+                                    by_init.insert(
+                                        lean_abi_gen::calls::constants::Callees::symbol(
+                                            &env, &e.decl,
+                                        ),
+                                    );
+                                }
                             }
                         }
                     }
@@ -1055,7 +1074,7 @@ fn write_exports(args: &[String]) -> Result<(), String> {
                     let new = &generated.port_symbols[before..];
                     let miss: Vec<&String> = must
                         .iter()
-                        .filter(|s| !new.contains(s) && !skip.contains(*s))
+                        .filter(|s| !new.contains(s) && !skip.contains(*s) && !by_init.contains(*s))
                         .collect();
                     if miss.is_empty() {
                         covered_modules += 1;
