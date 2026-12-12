@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 169422ebd1a63f88
+//! ports.txt fingerprint: d5b1649dd886f79c
 
 lean_obj::export! {
     module lean_cadical = "Lean.Cadical";
@@ -2462,6 +2462,54 @@ lean_obj::export! {
     port "_private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.normalizeRelCore" = crate::arith::norm::entry_normalize_rel_core value_only {
         fn l___private_Lean_Meta_Sym_Arith_Norm_0__Lean_Meta_Sym_Arith_normalizeRelCore(x0: u8 as lean_types::lean::meta::sym::arith::norm::RelKind, x1: lean_types::lean::expr::Expr, x2: lean_types::Option<lean_types::lean::meta::sym::arith::types::Order>, x3: lean_types::lean::expr::Expr, x4: lean_types::lean::expr::Expr, x5: lean_types::lean::expr::Expr, x6: lean_types::init::grind::ring::comm_solver::Expr, x7: lean_types::init::grind::ring::comm_solver::Expr, x8: lean_types::init::grind::ring::comm_solver::Poly, x9: lean_types::init::grind::ring::comm_solver::Poly, x10: lean_obj::LArray<lean_types::lean::expr::Expr>, x11: lean_obj::LArray<lean_types::Prod<lean_obj::Nat, lean_types::Prod<lean_obj::Nat, lean_types::lean::expr::Expr>>>, x12: bool, x13: slot, x14: slot restored, x15: slot, x16: slot restored, x17: slot, x18: slot cell, x19: slot, x20: slot cell, x21: void) -> eio lean_types::lean::meta::sym::arith::norm::CoreResult via lean_types::monad::NormM<'_>;
         boxed l___private_Lean_Meta_Sym_Arith_Norm_0__Lean_Meta_Sym_Arith_normalizeRelCore___boxed;
+    }
+    port "Lean.Meta.Sym.Arith.instMonadCommRingNormM._lam_0" = crate::arith::norm::norm_comm_ring_get {
+        fn l_Lean_Meta_Sym_Arith_instMonadCommRingNormM___lam__0(x0: &lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: &lean_obj::Obj, x4: slot, x5: slot restored, x6: slot, x7: slot restored, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio lean_obj::Obj via lean_types::monad::NormM<'_>;
+        boxed l_Lean_Meta_Sym_Arith_instMonadCommRingNormM___lam__0___boxed;
+    }
+    port "Lean.Meta.Sym.Arith.instMonadCommRingNormM._lam_2" = crate::arith::norm::norm_comm_ring_modify {
+        fn l_Lean_Meta_Sym_Arith_instMonadCommRingNormM___lam__2(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: slot, x4: slot restored, x5: slot, x6: slot restored, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_obj::Obj via lean_types::monad::NormM<'_>;
+        boxed l_Lean_Meta_Sym_Arith_instMonadCommRingNormM___lam__2___boxed;
+    }
+    port "Lean.Meta.Sym.Arith.instMonadCommSemiringNormM._lam_0" = crate::arith::norm::norm_comm_semiring_get {
+        fn l_Lean_Meta_Sym_Arith_instMonadCommSemiringNormM___lam__0(x0: &lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: &lean_obj::Obj, x4: slot, x5: slot restored, x6: slot, x7: slot restored, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio lean_obj::Obj via lean_types::monad::NormM<'_>;
+        boxed l_Lean_Meta_Sym_Arith_instMonadCommSemiringNormM___lam__0___boxed;
+    }
+    port "Lean.Meta.Sym.Arith.instMonadCommSemiringNormM._lam_2" = crate::arith::norm::norm_comm_semiring_modify {
+        fn l_Lean_Meta_Sym_Arith_instMonadCommSemiringNormM___lam__2(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: slot, x4: slot restored, x5: slot, x6: slot restored, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_obj::Obj via lean_types::monad::NormM<'_>;
+        boxed l_Lean_Meta_Sym_Arith_instMonadCommSemiringNormM___lam__2___boxed;
+    }
+    port "Lean.Meta.Sym.Arith.instMonadRingNormM._lam_0" = crate::arith::norm::norm_ring_get {
+        fn l_Lean_Meta_Sym_Arith_instMonadRingNormM___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: &lean_obj::Obj, x5: slot, x6: slot restored, x7: slot, x8: slot restored, x9: slot, x10: slot cell, x11: slot, x12: slot cell, x13: void) -> eio lean_obj::Obj via lean_types::monad::NormM<'_>;
+        boxed l_Lean_Meta_Sym_Arith_instMonadRingNormM___lam__0___boxed;
+    }
+    port "Lean.Meta.Sym.Arith.instMonadRingNormM._lam_3" = crate::arith::norm::norm_ring_modify {
+        fn l_Lean_Meta_Sym_Arith_instMonadRingNormM___lam__3(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: slot, x4: slot restored, x5: slot, x6: slot restored, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_obj::Obj via lean_types::monad::NormM<'_>;
+        boxed l_Lean_Meta_Sym_Arith_instMonadRingNormM___lam__3___boxed;
+    }
+    port "Lean.Meta.Sym.Arith.instMonadSemiringNormM._lam_0" = crate::arith::norm::norm_semiring_get {
+        fn l_Lean_Meta_Sym_Arith_instMonadSemiringNormM___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: &lean_obj::Obj, x5: slot, x6: slot restored, x7: slot, x8: slot restored, x9: slot, x10: slot cell, x11: slot, x12: slot cell, x13: void) -> eio lean_obj::Obj via lean_types::monad::NormM<'_>;
+        boxed l_Lean_Meta_Sym_Arith_instMonadSemiringNormM___lam__0___boxed;
+    }
+    port "Lean.Meta.Sym.Arith.instMonadSemiringNormM._lam_3" = crate::arith::norm::norm_semiring_modify {
+        fn l_Lean_Meta_Sym_Arith_instMonadSemiringNormM___lam__3(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: slot, x4: slot restored, x5: slot, x6: slot restored, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_obj::Obj via lean_types::monad::NormM<'_>;
+        boxed l_Lean_Meta_Sym_Arith_instMonadSemiringNormM___lam__3___boxed;
+    }
+    port "Lean.Meta.Sym.Arith.instMonadGetVarNormM._lam_0" = crate::arith::norm::norm_get_var {
+        fn l_Lean_Meta_Sym_Arith_instMonadGetVarNormM___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj, x2: slot, x3: slot restored, x4: slot, x5: slot restored, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_obj::Obj via lean_types::monad::NormM<'_>;
+        boxed l_Lean_Meta_Sym_Arith_instMonadGetVarNormM___lam__0___boxed;
+    }
+    port "Lean.Meta.Sym.Arith.instMonadCanonNormM._lam_0" = crate::arith::norm::norm_canon_expr {
+        fn l_Lean_Meta_Sym_Arith_instMonadCanonNormM___lam__0(x0: lean_obj::Obj, x1: slot, x2: slot restored, x3: slot, x4: slot restored, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_obj::Obj via lean_types::monad::NormM<'_>;
+        boxed l_Lean_Meta_Sym_Arith_instMonadCanonNormM___lam__0___boxed;
+    }
+    port "Lean.Meta.Sym.Arith.instMonadCanonNormM._lam_1" = crate::arith::norm::norm_synth_instance_q {
+        fn l_Lean_Meta_Sym_Arith_instMonadCanonNormM___lam__1(x0: lean_obj::Obj, x1: slot, x2: slot restored, x3: slot, x4: slot restored, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_obj::Obj via lean_types::monad::NormM<'_>;
+        boxed l_Lean_Meta_Sym_Arith_instMonadCanonNormM___lam__1___boxed;
+    }
+    port "Lean.Meta.Sym.Arith.instMonadMkVarNormM._lam_0" = crate::arith::norm::norm_mk_var {
+        fn l_Lean_Meta_Sym_Arith_instMonadMkVarNormM___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: slot, x4: slot restored, x5: slot, x6: slot restored, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_obj::Obj via lean_types::monad::NormM<'_>;
+        boxed l_Lean_Meta_Sym_Arith_instMonadMkVarNormM___lam__0___boxed;
     }
     global l_Lean_Meta_Sym_Arith_instMonadCanonNormM = crate::gen_constants::c_l_lean_meta_sym_arith_instmonadcanonnormm;
     global l_Lean_Meta_Sym_Arith_instMonadMkVarNormM = crate::gen_constants::c_l_lean_meta_sym_arith_instmonadmkvarnormm;
@@ -6149,6 +6197,10 @@ lean_obj::export! {
         fn l_Lean_Meta_Tactic_BVDecide_Normalize_Op_instToMessageData___lam__0(x0: lean_obj::Obj) -> lean_obj::Obj;
     }
     global l_Lean_Meta_Tactic_BVDecide_Normalize_Op_instToMessageData = crate::bv_decide::normalize::ac::inst_to_message_data_op;
+    port "Lean.Meta.Tactic.BVDecide.Normalize.bvAcNormalizePass._lam_1" = crate::bv_decide::normalize::ac::entry_bv_ac_normalize_run {
+        fn l_Lean_Meta_Tactic_BVDecide_Normalize_bvAcNormalizePass___lam__1(x0: slot, x1: slot restored, x2: slot, x3: slot, x4: slot restored, x5: slot, x6: slot restored, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_obj::Obj via lean_types::monad::PreProcessM<'_>;
+        boxed l_Lean_Meta_Tactic_BVDecide_Normalize_bvAcNormalizePass___lam__1___boxed;
+    }
     global l_Lean_Meta_Tactic_BVDecide_Normalize_bvAcNormalizePass = crate::gen_constants::c_l_lean_meta_tactic_bvdecide_normalize_bvacnormalizepass;
 }
 

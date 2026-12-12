@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 2ef7cc996e056830
+//! ports.txt fingerprint: fff306787391a320
 
 lean_obj::export! {
     module lean = "Lean";
@@ -913,6 +913,13 @@ lean_obj::export! {
     port "_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.text.isTextChar" = crate::data::html_syntax::is_text_char {
         fn l___private_Lean_Data_Html_Syntax_0__Lean_Html_Syntax_text_isTextChar(x0: char) -> bool;
         boxed l___private_Lean_Data_Html_Syntax_0__Lean_Html_Syntax_text_isTextChar___boxed;
+    }
+    port "Lean.Html.Syntax.text._lam_2" = crate::data::html_syntax::text_fn {
+        fn l_Lean_Html_Syntax_text___lam__2(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Html.Syntax.tagName._lam_0" = crate::data::html_syntax::tag_name_first_char {
+        fn l_Lean_Html_Syntax_tagName___lam__0(x0: u32) -> u8;
+        boxed l_Lean_Html_Syntax_tagName___lam__0___boxed;
     }
     port "_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.TextAcc.flushWs" = crate::data::html_syntax::flush_ws {
         fn l___private_Lean_Data_Html_Syntax_0__Lean_Html_Syntax_TextAcc_flushWs(x0: lean_types::lean::data::html::syntax::TextAcc) -> lean_types::lean::data::html::syntax::TextAcc;
@@ -11617,9 +11624,12 @@ lean_obj::export! {
         l_Lean_PostprocessTraces_TraceTree_toMessageData(O) -> O; // Lean.PostprocessTraces.TraceTree.toMessageData def (Object) : Object
         l_Lean_PostprocessTraces_TraceTree_withChildren(O, O) -> O; // Lean.PostprocessTraces.TraceTree.withChildren def (Object, Object) : Object
     ];
-    aliases [l_Lean_PostprocessTraces_instInhabitedTracePostprocessor];
-    globals [l_Lean_PostprocessTraces_instInhabitedTraceTree];
+    aliases [];
+    globals [];
     scalar_globals [];
+    init_steps runtime [constant l_Lean_PostprocessTraces_instInhabitedTraceTree "Lean.PostprocessTraces.instInhabitedTraceTree"] meta [];
+    global l_Lean_PostprocessTraces_instInhabitedTracePostprocessor = crate::gen_constants::c_l_lean_postprocesstraces_instinhabitedtracepostprocessor;
+    global l_Lean_PostprocessTraces_instInhabitedTraceTree = crate::gen_constants::c_l_lean_postprocesstraces_instinhabitedtracetree;
 }
 
 lean_obj::export! {
@@ -11634,10 +11644,11 @@ lean_obj::export! {
         l_Lean_Elab_PostprocessTraces_elabPostprocessTraces(O, O, O) -> O; // Lean.Elab.PostprocessTraces.elabPostprocessTraces def (TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Elab_PostprocessTraces_elabPostprocessTraces___boxed(O, O, O, O) -> O; // Lean.Elab.PostprocessTraces.elabPostprocessTraces (boxed)
     ];
-    aliases [l_Lean_PostprocessTraces_postprocessTracesCmd];
+    aliases [];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
+    global l_Lean_PostprocessTraces_postprocessTracesCmd = crate::gen_constants::c_l_lean_postprocesstraces_postprocesstracescmd;
 }
 
 lean_obj::export! {
@@ -15023,17 +15034,6 @@ lean_obj::export! {
     port "Lean.Level.mvar._override" = crate::vocab::level::mvar_override {
         fn l_Lean_Level_mvar___override(x0: lean_types::lean::level::LevelMVarId) -> lean_types::lean::level::Level;
     }
-}
-
-lean_obj::export! {
-    pending lean_postprocesstraces_basic_pending;
-    global l_Lean_PostprocessTraces_instInhabitedTracePostprocessor = crate::gen_constants::c_l_lean_postprocesstraces_instinhabitedtracepostprocessor;
-    global l_Lean_PostprocessTraces_instInhabitedTraceTree = crate::gen_constants::c_l_lean_postprocesstraces_instinhabitedtracetree;
-}
-
-lean_obj::export! {
-    pending lean_postprocesstraces_postprocesstracescommand_pending;
-    global l_Lean_PostprocessTraces_postprocessTracesCmd = crate::gen_constants::c_l_lean_postprocesstraces_postprocesstracescmd;
 }
 
 lean_obj::export! {

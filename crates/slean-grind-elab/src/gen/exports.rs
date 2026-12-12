@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 1addd8db2096845a
+//! ports.txt fingerprint: 755557add0e1b206
 
 lean_obj::export! {
     module lean_elab_tactic_grind = "Lean.Elab.Tactic.Grind";
@@ -438,6 +438,10 @@ lean_obj::export! {
         fn l___private_Lean_Elab_Tactic_Grind_Basic_0__Lean_Elab_Tactic_Grind_initFn_00___x40_Lean_Elab_Tactic_Grind_Basic_3052342337____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::keyed_decls_attribute::KeyedDeclsAttribute<lean_obj::Obj>;
         boxed l___private_Lean_Elab_Tactic_Grind_Basic_0__Lean_Elab_Tactic_Grind_initFn_00___x40_Lean_Elab_Tactic_Grind_Basic_3052342337____hygCtx___hyg_2____boxed;
     }
+    port "Lean.Elab.Tactic.Grind.instAlternativeGrindTacticM._lam_0" = crate::basic::alternative_failure {
+        fn l_Lean_Elab_Tactic_Grind_instAlternativeGrindTacticM___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: _ O, x3: slot, x4: slot restored, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_obj::Obj via lean_types::monad::GrindTacticM<'_>;
+        boxed l_Lean_Elab_Tactic_Grind_instAlternativeGrindTacticM___lam__0___boxed;
+    }
     global l_Lean_Elab_Tactic_Grind_instAlternativeGrindTacticM = crate::gen_constants::c_l_lean_elab_tactic_grind_instalternativegrindtacticm;
 }
 
@@ -798,6 +802,9 @@ lean_obj::export! {
     port "_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.elabGrindConfigCore._redArg._lam_0" = crate::config::lams::on_err {
         fn l___private_Lean_Elab_Tactic_Grind_Config_0__Lean_Elab_Tactic_elabGrindConfigCore___redArg___lam__0(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_obj::Obj via lean_types::monad::TermM<'_>;
         boxed l___private_Lean_Elab_Tactic_Grind_Config_0__Lean_Elab_Tactic_elabGrindConfigCore___redArg___lam__0___boxed;
+    }
+    port "_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.elabGrindConfigCore.evalConfigItem" = crate::config_item::eval_config_item {
+        fn l___private_Lean_Elab_Tactic_Grind_Config_0__Lean_Elab_Tactic_elabGrindConfigCore_evalConfigItem(x0: lean_obj::Obj) -> lean_types::lean::elab::config_eval::types::EvalConfigItem<lean_types::init::grind::config::Config>;
     }
     port "Lean.Elab.ConfigEval.evalExprWithElab._at_.Lean.Elab.Tactic.elabGrindConfig.spec_0" = crate::grind_config_eval::eval_grind_config {
         fn l_Lean_Elab_ConfigEval_evalExprWithElab___at___00Lean_Elab_Tactic_elabGrindConfig_spec__0(x0: lean_obj::Obj, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_obj::Obj via lean_types::monad::TermM<'_>;
@@ -1288,6 +1295,10 @@ lean_obj::export! {
     port "Lean.Elab.Tactic.elabGrindPattern" = crate::main_::elab_grind_pattern {
         fn l_Lean_Elab_Tactic_elabGrindPattern(x0: lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: void) -> eio () via lean_types::monad::CommandM<'_>;
         boxed l_Lean_Elab_Tactic_elabGrindPattern___boxed;
+    }
+    port "_private.Lean.Elab.Tactic.Grind.Main.0.Lean.Elab.Tactic.elabGrindPattern.go" = crate::main_::entry_elab_grind_pattern_go {
+        fn l___private_Lean_Elab_Tactic_Grind_Main_0__Lean_Elab_Tactic_elabGrindPattern_go(x0: &lean_types::Option<lean_types::init::prelude::TSyntax>, x1: lean_types::init::prelude::TSyntax, x2: lean_types::init::prelude::TSepArray, x3: lean_types::Option<lean_types::init::prelude::TSyntax>, x4: u8 as lean_types::lean::attributes::AttributeKind, x5: slot, x6: slot cell, x7: void) -> eio () via lean_types::monad::CommandM<'_>;
+        boxed l___private_Lean_Elab_Tactic_Grind_Main_0__Lean_Elab_Tactic_elabGrindPattern_go___boxed;
     }
     port "Lean.Elab.Tactic.mkGrindParams" = crate::main_::entry_mk_grind_params {
         fn l_Lean_Elab_Tactic_mkGrindParams(x0: lean_types::init::grind::config::Config, x1: bool, x2: &lean_obj::Obj, x3: lean_types::lean::expr::MVarId, x4: lean_types::Option<lean_obj::LArray<lean_types::lean::meta::tactic::grind::extension::ExtensionState>>, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_types::lean::meta::tactic::grind::main::Params via lean_types::monad::TermM<'_>;

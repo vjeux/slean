@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 1610c554e91e21c0
+//! ports.txt fingerprint: 2eb6313ade300a93
 
 lean_obj::export! {
     module lean_elab_builtindo = "Lean.Elab.BuiltinDo";
@@ -649,6 +649,9 @@ lean_obj::export! {
     port "Lean.Elab.Do.MutVar.getId" = crate::do_::basic::mut_var_get_id {
         fn l_Lean_Elab_Do_MutVar_getId(x0: &lean_types::lean::elab::r#do::basic::MutVar) -> lean_types::init::prelude::Name;
         boxed l_Lean_Elab_Do_MutVar_getId___boxed;
+    }
+    port "Lean.Elab.Do.instToMessageDataMutVar._lam_0" = crate::do_::basic::inst_to_message_data_mut_var_lam_0 {
+        fn l_Lean_Elab_Do_instToMessageDataMutVar___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
     }
     port "Lean.Elab.Do.MutVar.mkAliasInfo" = crate::do_::basic::mut_var_mk_alias_info {
         fn l_Lean_Elab_Do_MutVar_mkAliasInfo(x0: &lean_types::lean::elab::r#do::basic::MutVar, x1: lean_types::lean::expr::FVarId) -> lean_types::lean::elab::info_tree::types::FVarAliasInfo;

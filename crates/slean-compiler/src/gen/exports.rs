@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 15ba3dda27b76fda
+//! ports.txt fingerprint: 371bcdcafe46f4f7
 
 lean_obj::export! {
     module lean_compiler_lcnf_alphaeqv = "Lean.Compiler.LCNF.AlphaEqv";
@@ -5891,6 +5891,14 @@ lean_obj::export! {
         boxed l___private_Lean_Compiler_LCNF_Specialize_0__Lean_Compiler_LCNF_Specialize_main___boxed;
     }
     global l_Lean_Compiler_LCNF_specialize = crate::lcnf::specialize::specialize;
+    port "_private.Lean.Compiler.LCNF.Specialize.0.Lean.Compiler.LCNF.Specialize.instMonadScopeSpecializeM._lam_0" = crate::lcnf::specialize::monad_scope_get_scope {
+        fn l___private_Lean_Compiler_LCNF_Specialize_0__Lean_Compiler_LCNF_Specialize_instMonadScopeSpecializeM___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: &lean_obj::Obj, x7: void) -> lean_obj::Obj;
+        boxed l___private_Lean_Compiler_LCNF_Specialize_0__Lean_Compiler_LCNF_Specialize_instMonadScopeSpecializeM___lam__0___boxed;
+    }
+    port "_private.Lean.Compiler.LCNF.Specialize.0.Lean.Compiler.LCNF.Specialize.instMonadScopeSpecializeM._lam_1" = crate::lcnf::specialize::monad_scope_with_scope {
+        fn l___private_Lean_Compiler_LCNF_Specialize_0__Lean_Compiler_LCNF_Specialize_instMonadScopeSpecializeM___lam__1(x0: _ O, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: &lean_obj::Obj, x7: &lean_obj::Obj, x8: &lean_obj::Obj, x9: void) -> lean_obj::Obj;
+        boxed l___private_Lean_Compiler_LCNF_Specialize_0__Lean_Compiler_LCNF_Specialize_instMonadScopeSpecializeM___lam__1___boxed;
+    }
     port "Lean.Compiler.LCNF.Specialize.addEntry" = crate::lcnf::specialize::cache_entries::add_entry {
         fn l_Lean_Compiler_LCNF_Specialize_addEntry(x0: lean_types::lean::data::s_map::SMap<lean_types::lean::expr::Expr, lean_types::init::prelude::Name>, x1: lean_types::lean::compiler::lcnf::specialize::CacheEntry) -> lean_types::lean::data::s_map::SMap<lean_types::lean::expr::Expr, lean_types::init::prelude::Name>;
     }
