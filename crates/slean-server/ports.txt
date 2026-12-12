@@ -1344,7 +1344,6 @@ _private.Lean.Server.Completion.EligibleHeaderDecls.0.Lean.Server.Completion.ini
 _private.Lean.Server.CodeActions.Attr.0.Lean.CodeAction.initFn._@.Lean.Server.CodeActions.Attr.262607364._hygCtx._hyg.2 = server::code_actions::attr::init_fn_builtin_cmd_code_actions
 _private.Lean.Server.CodeActions.Basic.0.Lean.Server.initFn._@.Lean.Server.CodeActions.Basic.2573400817._hygCtx._hyg.2 = server::code_actions::basic::init_fn_builtin_code_action_providers
 
-# pending (runtime batch 35): Lean.Server.rpcStoreRef._redArg._boxed_const_1 = server::rpc::basic::rpc_store_ref_boxed_const_1
 
 Lean.LibrarySuggestions.Selector.intersperse._closed_2._boxed_const_1 = library_suggestions::basic::intersperse_closed_2_boxed_const_1
 Lean.LibrarySuggestions._librarySuggestions._closed_1._boxed_const_1._@.Lean.LibrarySuggestions.Default.2105568102._hygCtx._hyg.2 = library_suggestions::basic::library_suggestions_default_closed_1_boxed_const_1
@@ -1375,6 +1374,27 @@ _private.Lean.Widget.UserWidget.0.Lean.Widget.initFn._lam_2._@.Lean.Widget.UserW
 _private.Lean.Widget.UserWidget.0.Lean.Widget.initFn._lam_3._@.Lean.Widget.UserWidget.1579414551._hygCtx._hyg.2 = server_startup::widget_module_attr_add (via Lean.Core.CoreM)
 _private.Lean.Widget.UserWidget.0.Lean.Widget.initFn._lam_4._@.Lean.Widget.UserWidget.1579414551._hygCtx._hyg.2 = server_startup::widget_module_lam_4
 _private.Lean.Server.Rpc.Basic.0.Lean.Server.initFn._@.Lean.Server.Rpc.Basic.1605303199._hygCtx._hyg.2 = options_startup::init_fn_fresh_with_rpc_ref_id
+
+# pending (runtime batch 38): _private.Lean.LibrarySuggestions.Basic.0.Lean.LibrarySuggestions.initFn._@.Lean.LibrarySuggestions.Basic.2108197918._hygCtx._hyg.2 = library_suggestions_startup::init_fn_module_deny_list_ext
+# pending (runtime batch 38): _private.Lean.LibrarySuggestions.Basic.0.Lean.LibrarySuggestions.initFn._@.Lean.LibrarySuggestions.Basic.611429871._hygCtx._hyg.2 = library_suggestions_startup::init_fn_name_deny_list_ext
+# pending (runtime batch 38): _private.Lean.LibrarySuggestions.Basic.0.Lean.LibrarySuggestions.initFn._@.Lean.LibrarySuggestions.Basic.3406067637._hygCtx._hyg.2 = library_suggestions_startup::init_fn_type_prefix_deny_list_ext
+# pending (runtime batch 38): _private.Lean.LibrarySuggestions.Basic.0.Lean.LibrarySuggestions.initFn._@.Lean.LibrarySuggestions.Basic.2654663577._hygCtx._hyg.2 = library_suggestions_startup::init_fn_library_suggestions_ext
+# pending (runtime batch 38): _private.Lean.LibrarySuggestions.Basic.0.Lean.LibrarySuggestions.initFn._@.Lean.LibrarySuggestions.Basic.3716816319._hygCtx._hyg.2 = library_suggestions_startup::init_fn_library_suggestions_attr
+# pending (runtime batch 38): _private.Lean.LibrarySuggestions.Basic.0.Lean.LibrarySuggestions.initFn._lam_0._@.Lean.LibrarySuggestions.Basic.2108197918._hygCtx._hyg.2 = library_suggestions_startup::deny_add_entry
+# pending (runtime batch 38): _private.Lean.LibrarySuggestions.Basic.0.Lean.LibrarySuggestions.initFn._lam_1._@.Lean.LibrarySuggestions.Basic.2108197918._hygCtx._hyg.2 = library_suggestions_startup::deny_to_array
+# pending (runtime batch 38): Lean.mkStateFromImportedEntries._at_._private.Lean.LibrarySuggestions.Basic.0.Lean.LibrarySuggestions.initFn._@.Lean.LibrarySuggestions.Basic.2108197918._hygCtx._hyg.2.spec_0 = library_suggestions_startup::deny_add_imported
+# pending (runtime batch 38): _private.Lean.LibrarySuggestions.Basic.0.Lean.LibrarySuggestions.initFn._lam_0._@.Lean.LibrarySuggestions.Basic.3406067637._hygCtx._hyg.2 = library_suggestions_startup::prefix_add_entry
+# pending (runtime batch 38): _private.Lean.LibrarySuggestions.Basic.0.Lean.LibrarySuggestions.initFn._lam_1._@.Lean.LibrarySuggestions.Basic.3406067637._hygCtx._hyg.2 = library_suggestions_startup::prefix_to_array
+# pending (runtime batch 38): Lean.mkStateFromImportedEntries._at_._private.Lean.LibrarySuggestions.Basic.0.Lean.LibrarySuggestions.initFn._@.Lean.LibrarySuggestions.Basic.3406067637._hygCtx._hyg.2.spec_0 = library_suggestions_startup::prefix_add_imported
+# pending (runtime batch 38): _private.Lean.LibrarySuggestions.Basic.0.Lean.LibrarySuggestions.initFn._lam_0._@.Lean.LibrarySuggestions.Basic.2654663577._hygCtx._hyg.2 = library_suggestions_startup::selector_add_entry
+# pending (runtime batch 38): _private.Lean.LibrarySuggestions.Basic.0.Lean.LibrarySuggestions.initFn._lam_1._@.Lean.LibrarySuggestions.Basic.2654663577._hygCtx._hyg.2 = library_suggestions_startup::selector_add_imported
+# pending (runtime batch 38): _private.Lean.LibrarySuggestions.Basic.0.Lean.LibrarySuggestions.initFn._lam_1._@.Lean.LibrarySuggestions.Basic.3716816319._hygCtx._hyg.2 = library_suggestions_startup::attr_validate (via Lean.Core.CoreM)
+
+# pending (runtime batch 38): _private.Lean.LibrarySuggestions.SineQuaNon.0.Lean.LibrarySuggestions.SineQuaNon.initFn._@.Lean.LibrarySuggestions.SineQuaNon.4180265299._hygCtx._hyg.2 = library_suggestions_startup::init_fn_trace_sine_qua_non
+# pending (runtime batch 38): _private.Lean.LibrarySuggestions.SineQuaNon.0.Lean.LibrarySuggestions.SineQuaNon.initFn._@.Lean.LibrarySuggestions.SineQuaNon.830398421._hygCtx._hyg.2 = library_suggestions_startup::init_fn_trigger_deny_list_ext
+# pending (runtime batch 38): _private.Lean.LibrarySuggestions.SineQuaNon.0.Lean.LibrarySuggestions.SineQuaNon.initFn._@.Lean.LibrarySuggestions.SineQuaNon.2990577130._hygCtx._hyg.2 = library_suggestions_startup::init_fn_sine_qua_non_triggers_ref
+# pending (runtime batch 38): _private.Lean.LibrarySuggestions.SineQuaNon.0.Lean.LibrarySuggestions.SineQuaNon.initFn._lam_0._@.Lean.LibrarySuggestions.SineQuaNon.830398421._hygCtx._hyg.2 = library_suggestions_startup::trigger_to_array
+# pending (runtime batch 38): Lean.mkStateFromImportedEntries._at_._private.Lean.LibrarySuggestions.SineQuaNon.0.Lean.LibrarySuggestions.SineQuaNon.initFn._@.Lean.LibrarySuggestions.SineQuaNon.830398421._hygCtx._hyg.2.spec_0 = library_suggestions_startup::trigger_add_imported
 
 # ---- derived instances: generated by `cargo xtask abi-gen --safe` (spec 002 FR17); do not edit ----
 Lean.CodeAction.instInhabitedCommandCodeActionEntry = derived::lean_code_action_inst_inhabited_command_code_action_entry

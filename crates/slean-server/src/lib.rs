@@ -22,6 +22,7 @@ pub mod widget;
 /// `lean_obj::export!` invocations only (spec 016 FR12).
 #[path = "gen/exports.rs"]
 pub mod exports;
+pub mod library_suggestions_startup;
 pub mod options_startup;
 pub mod server_startup;
 
