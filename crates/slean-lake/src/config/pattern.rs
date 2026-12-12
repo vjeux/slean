@@ -315,3 +315,35 @@ pub fn str_pat_beq(s: LString) -> Obj {
     let some = Obj::new_ctor(1, [descr], 0).finish();
     Obj::new_ctor(0, [filter.into_obj(), name1("beq"), some], 0).finish()
 }
+
+/// `Lake.Pattern.star._redArg._lam_0`: `star`'s filter, `fun _ => true`.
+pub fn pattern_star_lam_0(_a: &Obj) -> u8 {
+    1
+}
+
+lean_obj::import! {
+    pap fn pattern_star_filter() -> Closure = "l_Lake_Pattern_star___redArg___lam__0___boxed" / 1;
+}
+
+/// `Lake.Pattern.star`, a closed term built once (spec 002 FR16).
+static PATTERN_STAR: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| {
+    use lean_types::init::prelude::NameApi;
+    let name = Name::str(Name::anonymous(), LString::new("star"));
+    let descr = LOption::some(pattern_descr_star()).into_obj();
+    Obj::new_ctor(
+        0,
+        [pattern_star_filter().into_obj(), name.into_obj(), descr],
+        0,
+    )
+    .finish()
+});
+
+/// `Lake.Pattern.star._redArg`: `{filter := fun _ => true, descr? := some .star, name := `star}`.
+pub fn pattern_star_red_arg() -> Obj {
+    PATTERN_STAR.get().clone()
+}
+
+/// `Lake.Pattern.star`: [`pattern_star_red_arg`], whatever the types.
+pub fn pattern_star() -> Obj {
+    pattern_star_red_arg()
+}

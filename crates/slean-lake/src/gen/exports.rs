@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 43d6c6667039bc4f
+//! ports.txt fingerprint: 0d4dbea536ee48d3
 
 lean_obj::export! {
     module lake_build_actions = "Lake.Build.Actions";
@@ -7084,49 +7084,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lake_Build_Facets, runtime_initialize_Lake_Config_LeanConfig, runtime_initialize_Lake_Config_Meta] meta [runtime_initialize_Lake_Config_Meta];
     forward [
-        l_Lake_LeanExeConfig_exeName___proj(O) -> O; // Lake.LeanExeConfig.exeName._proj def (TObject) : Object
-        l_Lake_LeanExeConfig_exeName_instConfigField(O) -> O; // Lake.LeanExeConfig.exeName.instConfigField def (TObject) : Object
-        l_Lake_LeanExeConfig_extraDepTargets___proj___redArg() -> O; // Lake.LeanExeConfig.extraDepTargets._proj._redArg def (Void) : Object
-        l_Lake_LeanExeConfig_extraDepTargets___proj___redArg___boxed(O) -> O; // Lake.LeanExeConfig.extraDepTargets._proj._redArg (boxed)
-        l_Lake_LeanExeConfig_extraDepTargets_instConfigField(O) -> O; // Lake.LeanExeConfig.extraDepTargets.instConfigField def (@& TObject) : Object
-        l_Lake_LeanExeConfig_extraDepTargets_instConfigField___boxed(O) -> O; // Lake.LeanExeConfig.extraDepTargets.instConfigField (boxed)
-        l_Lake_LeanExeConfig_extraDepTargets_instConfigField___redArg() -> O; // Lake.LeanExeConfig.extraDepTargets.instConfigField._redArg def (Void) : Object
-        l_Lake_LeanExeConfig_extraDepTargets_instConfigField___redArg___boxed(O) -> O; // Lake.LeanExeConfig.extraDepTargets.instConfigField._redArg (boxed)
-        l_Lake_LeanExeConfig_instConfigFields(O) -> O; // Lake.LeanExeConfig.instConfigFields def (@& TObject) : Object
-        l_Lake_LeanExeConfig_instConfigFields___boxed(O) -> O; // Lake.LeanExeConfig.instConfigFields (boxed)
-        l_Lake_LeanExeConfig_instConfigFields___redArg() -> O; // Lake.LeanExeConfig.instConfigFields._redArg def (Void) : Object
-        l_Lake_LeanExeConfig_instConfigFields___redArg___boxed(O) -> O; // Lake.LeanExeConfig.instConfigFields._redArg (boxed)
-        l_Lake_LeanExeConfig_instEmptyCollection(O) -> O; // Lake.LeanExeConfig.instEmptyCollection def (TObject) : Object
-        l_Lake_LeanExeConfig_nativeFacets_instConfigField(O) -> O; // Lake.LeanExeConfig.nativeFacets.instConfigField def (@& TObject) : Object
-        l_Lake_LeanExeConfig_nativeFacets_instConfigField___boxed(O) -> O; // Lake.LeanExeConfig.nativeFacets.instConfigField (boxed)
-        l_Lake_LeanExeConfig_nativeFacets_instConfigField___redArg() -> O; // Lake.LeanExeConfig.nativeFacets.instConfigField._redArg def (Void) : Object
-        l_Lake_LeanExeConfig_nativeFacets_instConfigField___redArg___boxed(O) -> O; // Lake.LeanExeConfig.nativeFacets.instConfigField._redArg (boxed)
-        l_Lake_LeanExeConfig_needs___proj___redArg() -> O; // Lake.LeanExeConfig.needs._proj._redArg def (Void) : Object
-        l_Lake_LeanExeConfig_needs___proj___redArg___boxed(O) -> O; // Lake.LeanExeConfig.needs._proj._redArg (boxed)
-        l_Lake_LeanExeConfig_needs_instConfigField(O) -> O; // Lake.LeanExeConfig.needs.instConfigField def (@& TObject) : Object
-        l_Lake_LeanExeConfig_needs_instConfigField___boxed(O) -> O; // Lake.LeanExeConfig.needs.instConfigField (boxed)
-        l_Lake_LeanExeConfig_needs_instConfigField___redArg() -> O; // Lake.LeanExeConfig.needs.instConfigField._redArg def (Void) : Object
-        l_Lake_LeanExeConfig_needs_instConfigField___redArg___boxed(O) -> O; // Lake.LeanExeConfig.needs.instConfigField._redArg (boxed)
-        l_Lake_LeanExeConfig_root___proj(O) -> O; // Lake.LeanExeConfig.root._proj def (TObject) : Object
-        l_Lake_LeanExeConfig_root_instConfigField(O) -> O; // Lake.LeanExeConfig.root.instConfigField def (TObject) : Object
-        l_Lake_LeanExeConfig_srcDir___proj___redArg() -> O; // Lake.LeanExeConfig.srcDir._proj._redArg def (Void) : Object
-        l_Lake_LeanExeConfig_srcDir___proj___redArg___boxed(O) -> O; // Lake.LeanExeConfig.srcDir._proj._redArg (boxed)
-        l_Lake_LeanExeConfig_srcDir_instConfigField(O) -> O; // Lake.LeanExeConfig.srcDir.instConfigField def (@& TObject) : Object
-        l_Lake_LeanExeConfig_srcDir_instConfigField___boxed(O) -> O; // Lake.LeanExeConfig.srcDir.instConfigField (boxed)
-        l_Lake_LeanExeConfig_srcDir_instConfigField___redArg() -> O; // Lake.LeanExeConfig.srcDir.instConfigField._redArg def (Void) : Object
-        l_Lake_LeanExeConfig_srcDir_instConfigField___redArg___boxed(O) -> O; // Lake.LeanExeConfig.srcDir.instConfigField._redArg (boxed)
-        l_Lake_LeanExeConfig_supportInterpreter___proj___redArg() -> O; // Lake.LeanExeConfig.supportInterpreter._proj._redArg def (Void) : Object
-        l_Lake_LeanExeConfig_supportInterpreter___proj___redArg___boxed(O) -> O; // Lake.LeanExeConfig.supportInterpreter._proj._redArg (boxed)
-        l_Lake_LeanExeConfig_supportInterpreter_instConfigField(O) -> O; // Lake.LeanExeConfig.supportInterpreter.instConfigField def (@& TObject) : Object
-        l_Lake_LeanExeConfig_supportInterpreter_instConfigField___boxed(O) -> O; // Lake.LeanExeConfig.supportInterpreter.instConfigField (boxed)
-        l_Lake_LeanExeConfig_supportInterpreter_instConfigField___redArg() -> O; // Lake.LeanExeConfig.supportInterpreter.instConfigField._redArg def (Void) : Object
-        l_Lake_LeanExeConfig_supportInterpreter_instConfigField___redArg___boxed(O) -> O; // Lake.LeanExeConfig.supportInterpreter.instConfigField._redArg (boxed)
-        l_Lake_LeanExeConfig_toLeanConfig___proj___redArg() -> O; // Lake.LeanExeConfig.toLeanConfig._proj._redArg def (Void) : Object
-        l_Lake_LeanExeConfig_toLeanConfig___proj___redArg___boxed(O) -> O; // Lake.LeanExeConfig.toLeanConfig._proj._redArg (boxed)
-        l_Lake_LeanExeConfig_toLeanConfig_instConfigParent(O) -> O; // Lake.LeanExeConfig.toLeanConfig.instConfigParent def (@& TObject) : Object
-        l_Lake_LeanExeConfig_toLeanConfig_instConfigParent___boxed(O) -> O; // Lake.LeanExeConfig.toLeanConfig.instConfigParent (boxed)
-        l_Lake_LeanExeConfig_toLeanConfig_instConfigParent___redArg() -> O; // Lake.LeanExeConfig.toLeanConfig.instConfigParent._redArg def (Void) : Object
-        l_Lake_LeanExeConfig_toLeanConfig_instConfigParent___redArg___boxed(O) -> O; // Lake.LeanExeConfig.toLeanConfig.instConfigParent._redArg (boxed)
         l_Lake_instInhabitedLeanExeConfig(O) -> O; // Lake.instInhabitedLeanExeConfig def (TObject) : Object
         l_Lake_instInhabitedLeanExeConfig_default(O) -> O; // Lake.instInhabitedLeanExeConfig.default def (TObject) : Object
     ];
@@ -7141,6 +7098,210 @@ lean_obj::export! {
     port "Lake.LeanExeConfig.name._redArg" = crate::config::config_target::lean_exe_config_name_red_arg {
         fn l_Lake_LeanExeConfig_name___redArg(x0: &lean_obj::Obj) -> lean_obj::Obj;
         boxed l_Lake_LeanExeConfig_name___redArg___boxed;
+    }
+    port "Lake.LeanExeConfig.toLeanConfig._proj._redArg" = crate::config::config_target::exe_to_lean_config_proj_red_arg {
+        fn l_Lake_LeanExeConfig_toLeanConfig___proj___redArg(x0: void) -> lean_obj::Obj;
+        boxed l_Lake_LeanExeConfig_toLeanConfig___proj___redArg___boxed;
+    }
+    port "Lake.LeanExeConfig.toLeanConfig.instConfigParent" = crate::config::config_target::exe_to_lean_config_inst_config_parent {
+        fn l_Lake_LeanExeConfig_toLeanConfig_instConfigParent(x0: &lean_types::init::prelude::Name) -> lean_obj::Obj;
+        boxed l_Lake_LeanExeConfig_toLeanConfig_instConfigParent___boxed;
+    }
+    port "Lake.LeanExeConfig.toLeanConfig.instConfigParent._redArg" = crate::config::config_target::exe_to_lean_config_inst_config_parent_red_arg {
+        fn l_Lake_LeanExeConfig_toLeanConfig_instConfigParent___redArg(x0: void) -> lean_obj::Obj;
+        boxed l_Lake_LeanExeConfig_toLeanConfig_instConfigParent___redArg___boxed;
+    }
+    port "Lake.LeanExeConfig.srcDir._proj._redArg" = crate::config::config_target::exe_src_dir_proj_red_arg {
+        fn l_Lake_LeanExeConfig_srcDir___proj___redArg(x0: void) -> lean_obj::Obj;
+        boxed l_Lake_LeanExeConfig_srcDir___proj___redArg___boxed;
+    }
+    port "Lake.LeanExeConfig.srcDir.instConfigField" = crate::config::config_target::exe_src_dir_inst_config_field {
+        fn l_Lake_LeanExeConfig_srcDir_instConfigField(x0: &lean_types::init::prelude::Name) -> lean_obj::Obj;
+        boxed l_Lake_LeanExeConfig_srcDir_instConfigField___boxed;
+    }
+    port "Lake.LeanExeConfig.srcDir.instConfigField._redArg" = crate::config::config_target::exe_src_dir_inst_config_field_red_arg {
+        fn l_Lake_LeanExeConfig_srcDir_instConfigField___redArg(x0: void) -> lean_obj::Obj;
+        boxed l_Lake_LeanExeConfig_srcDir_instConfigField___redArg___boxed;
+    }
+    port "Lake.LeanExeConfig.root._proj" = crate::config::config_target::exe_root_proj {
+        fn l_Lake_LeanExeConfig_root___proj(x0: lean_types::init::prelude::Name) -> lean_obj::Obj;
+    }
+    port "Lake.LeanExeConfig.root.instConfigField" = crate::config::config_target::exe_root_inst_config_field {
+        fn l_Lake_LeanExeConfig_root_instConfigField(x0: lean_types::init::prelude::Name) -> lean_obj::Obj;
+    }
+    port "Lake.LeanExeConfig.exeName._proj" = crate::config::config_target::exe_exe_name_proj {
+        fn l_Lake_LeanExeConfig_exeName___proj(x0: lean_types::init::prelude::Name) -> lean_obj::Obj;
+    }
+    port "Lake.LeanExeConfig.exeName.instConfigField" = crate::config::config_target::exe_exe_name_inst_config_field {
+        fn l_Lake_LeanExeConfig_exeName_instConfigField(x0: lean_types::init::prelude::Name) -> lean_obj::Obj;
+    }
+    port "Lake.LeanExeConfig.needs._proj._redArg" = crate::config::config_target::exe_needs_proj_red_arg {
+        fn l_Lake_LeanExeConfig_needs___proj___redArg(x0: void) -> lean_obj::Obj;
+        boxed l_Lake_LeanExeConfig_needs___proj___redArg___boxed;
+    }
+    port "Lake.LeanExeConfig.needs.instConfigField" = crate::config::config_target::exe_needs_inst_config_field {
+        fn l_Lake_LeanExeConfig_needs_instConfigField(x0: &lean_types::init::prelude::Name) -> lean_obj::Obj;
+        boxed l_Lake_LeanExeConfig_needs_instConfigField___boxed;
+    }
+    port "Lake.LeanExeConfig.needs.instConfigField._redArg" = crate::config::config_target::exe_needs_inst_config_field_red_arg {
+        fn l_Lake_LeanExeConfig_needs_instConfigField___redArg(x0: void) -> lean_obj::Obj;
+        boxed l_Lake_LeanExeConfig_needs_instConfigField___redArg___boxed;
+    }
+    port "Lake.LeanExeConfig.extraDepTargets._proj._redArg" = crate::config::config_target::exe_extra_dep_targets_proj_red_arg {
+        fn l_Lake_LeanExeConfig_extraDepTargets___proj___redArg(x0: void) -> lean_obj::Obj;
+        boxed l_Lake_LeanExeConfig_extraDepTargets___proj___redArg___boxed;
+    }
+    port "Lake.LeanExeConfig.extraDepTargets.instConfigField" = crate::config::config_target::exe_extra_dep_targets_inst_config_field {
+        fn l_Lake_LeanExeConfig_extraDepTargets_instConfigField(x0: &lean_types::init::prelude::Name) -> lean_obj::Obj;
+        boxed l_Lake_LeanExeConfig_extraDepTargets_instConfigField___boxed;
+    }
+    port "Lake.LeanExeConfig.extraDepTargets.instConfigField._redArg" = crate::config::config_target::exe_extra_dep_targets_inst_config_field_red_arg {
+        fn l_Lake_LeanExeConfig_extraDepTargets_instConfigField___redArg(x0: void) -> lean_obj::Obj;
+        boxed l_Lake_LeanExeConfig_extraDepTargets_instConfigField___redArg___boxed;
+    }
+    port "Lake.LeanExeConfig.supportInterpreter._proj._redArg" = crate::config::config_target::exe_support_interpreter_proj_red_arg {
+        fn l_Lake_LeanExeConfig_supportInterpreter___proj___redArg(x0: void) -> lean_obj::Obj;
+        boxed l_Lake_LeanExeConfig_supportInterpreter___proj___redArg___boxed;
+    }
+    port "Lake.LeanExeConfig.supportInterpreter.instConfigField" = crate::config::config_target::exe_support_interpreter_inst_config_field {
+        fn l_Lake_LeanExeConfig_supportInterpreter_instConfigField(x0: &lean_types::init::prelude::Name) -> lean_obj::Obj;
+        boxed l_Lake_LeanExeConfig_supportInterpreter_instConfigField___boxed;
+    }
+    port "Lake.LeanExeConfig.supportInterpreter.instConfigField._redArg" = crate::config::config_target::exe_support_interpreter_inst_config_field_red_arg {
+        fn l_Lake_LeanExeConfig_supportInterpreter_instConfigField___redArg(x0: void) -> lean_obj::Obj;
+        boxed l_Lake_LeanExeConfig_supportInterpreter_instConfigField___redArg___boxed;
+    }
+    port "Lake.LeanExeConfig.nativeFacets.instConfigField" = crate::config::config_target::exe_native_facets_inst_config_field {
+        fn l_Lake_LeanExeConfig_nativeFacets_instConfigField(x0: &lean_types::init::prelude::Name) -> lean_obj::Obj;
+        boxed l_Lake_LeanExeConfig_nativeFacets_instConfigField___boxed;
+    }
+    port "Lake.LeanExeConfig.nativeFacets.instConfigField._redArg" = crate::config::config_target::exe_native_facets_proj_red_arg {
+        fn l_Lake_LeanExeConfig_nativeFacets_instConfigField___redArg(x0: void) -> lean_obj::Obj;
+        boxed l_Lake_LeanExeConfig_nativeFacets_instConfigField___redArg___boxed;
+    }
+    port "Lake.LeanExeConfig.instConfigFields" = crate::config::config_target::exe_inst_config_fields {
+        fn l_Lake_LeanExeConfig_instConfigFields(x0: &lean_types::init::prelude::Name) -> lean_obj::Obj;
+        boxed l_Lake_LeanExeConfig_instConfigFields___boxed;
+    }
+    port "Lake.LeanExeConfig.instConfigFields._redArg" = crate::config::config_target::exe_inst_config_fields_red_arg {
+        fn l_Lake_LeanExeConfig_instConfigFields___redArg(x0: void) -> lean_obj::Obj;
+        boxed l_Lake_LeanExeConfig_instConfigFields___redArg___boxed;
+    }
+    port "Lake.LeanExeConfig.instEmptyCollection" = crate::config::config_target::exe_inst_empty_collection {
+        fn l_Lake_LeanExeConfig_instEmptyCollection(x0: lean_types::init::prelude::Name) -> lean_types::init::core::EmptyCollection<lean_obj::Obj>;
+    }
+    port "Lake.LeanExeConfig.toLeanConfig._proj._redArg._lam_0" = crate::config::config_target::lean_exe_config_lams::to_lean_config_get {
+        fn l_Lake_LeanExeConfig_toLeanConfig___proj___redArg___lam__0(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_LeanExeConfig_toLeanConfig___proj___redArg___lam__0___boxed;
+    }
+    port "Lake.LeanExeConfig.toLeanConfig._proj._redArg._lam_1" = crate::config::config_target::lean_exe_config_lams::to_lean_config_set {
+        fn l_Lake_LeanExeConfig_toLeanConfig___proj___redArg___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.LeanExeConfig.toLeanConfig._proj._redArg._lam_2" = crate::config::config_target::lean_exe_config_lams::to_lean_config_modify {
+        fn l_Lake_LeanExeConfig_toLeanConfig___proj___redArg___lam__2(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.LeanExeConfig.toLeanConfig._proj._redArg._lam_3" = crate::config::config_target::lean_exe_config_lams::to_lean_config_default {
+        fn l_Lake_LeanExeConfig_toLeanConfig___proj___redArg___lam__3(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_LeanExeConfig_toLeanConfig___proj___redArg___lam__3___boxed;
+    }
+    port "Lake.LeanExeConfig.srcDir._proj._redArg._lam_0" = crate::config::config_target::lean_exe_config_lams::src_dir_get {
+        fn l_Lake_LeanExeConfig_srcDir___proj___redArg___lam__0(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_LeanExeConfig_srcDir___proj___redArg___lam__0___boxed;
+    }
+    port "Lake.LeanExeConfig.srcDir._proj._redArg._lam_1" = crate::config::config_target::lean_exe_config_lams::src_dir_set {
+        fn l_Lake_LeanExeConfig_srcDir___proj___redArg___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.LeanExeConfig.srcDir._proj._redArg._lam_2" = crate::config::config_target::lean_exe_config_lams::src_dir_modify {
+        fn l_Lake_LeanExeConfig_srcDir___proj___redArg___lam__2(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.LeanExeConfig.srcDir._proj._redArg._lam_3" = crate::config::config_target::lean_exe_config_lams::src_dir_default {
+        fn l_Lake_LeanExeConfig_srcDir___proj___redArg___lam__3(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_LeanExeConfig_srcDir___proj___redArg___lam__3___boxed;
+    }
+    port "Lake.LeanExeConfig.root._proj._lam_0" = crate::config::config_target::lean_exe_config_lams::root_get {
+        fn l_Lake_LeanExeConfig_root___proj___lam__0(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_LeanExeConfig_root___proj___lam__0___boxed;
+    }
+    port "Lake.LeanExeConfig.root._proj._lam_1" = crate::config::config_target::lean_exe_config_lams::root_set {
+        fn l_Lake_LeanExeConfig_root___proj___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.LeanExeConfig.root._proj._lam_2" = crate::config::config_target::lean_exe_config_lams::root_modify {
+        fn l_Lake_LeanExeConfig_root___proj___lam__2(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.LeanExeConfig.root._proj._lam_3" = crate::config::config_target::lean_exe_config_lams::root_default {
+        fn l_Lake_LeanExeConfig_root___proj___lam__3(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_LeanExeConfig_root___proj___lam__3___boxed;
+    }
+    port "Lake.LeanExeConfig.exeName._proj._lam_0" = crate::config::config_target::lean_exe_config_lams::exe_name_get {
+        fn l_Lake_LeanExeConfig_exeName___proj___lam__0(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_LeanExeConfig_exeName___proj___lam__0___boxed;
+    }
+    port "Lake.LeanExeConfig.exeName._proj._lam_1" = crate::config::config_target::lean_exe_config_lams::exe_name_set {
+        fn l_Lake_LeanExeConfig_exeName___proj___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.LeanExeConfig.exeName._proj._lam_2" = crate::config::config_target::lean_exe_config_lams::exe_name_modify {
+        fn l_Lake_LeanExeConfig_exeName___proj___lam__2(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.LeanExeConfig.exeName._proj._lam_3" = crate::config::config_target::lean_exe_config_lams::exe_name_default {
+        fn l_Lake_LeanExeConfig_exeName___proj___lam__3(x0: lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_LeanExeConfig_exeName___proj___lam__3___boxed;
+    }
+    port "Lake.LeanExeConfig.needs._proj._redArg._lam_0" = crate::config::config_target::lean_exe_config_lams::needs_get {
+        fn l_Lake_LeanExeConfig_needs___proj___redArg___lam__0(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_LeanExeConfig_needs___proj___redArg___lam__0___boxed;
+    }
+    port "Lake.LeanExeConfig.needs._proj._redArg._lam_1" = crate::config::config_target::lean_exe_config_lams::needs_set {
+        fn l_Lake_LeanExeConfig_needs___proj___redArg___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.LeanExeConfig.needs._proj._redArg._lam_2" = crate::config::config_target::lean_exe_config_lams::needs_modify {
+        fn l_Lake_LeanExeConfig_needs___proj___redArg___lam__2(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.LeanExeConfig.needs._proj._redArg._lam_3" = crate::config::config_target::lean_exe_config_lams::needs_default {
+        fn l_Lake_LeanExeConfig_needs___proj___redArg___lam__3(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_LeanExeConfig_needs___proj___redArg___lam__3___boxed;
+    }
+    port "Lake.LeanExeConfig.extraDepTargets._proj._redArg._lam_0" = crate::config::config_target::lean_exe_config_lams::extra_dep_targets_get {
+        fn l_Lake_LeanExeConfig_extraDepTargets___proj___redArg___lam__0(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_LeanExeConfig_extraDepTargets___proj___redArg___lam__0___boxed;
+    }
+    port "Lake.LeanExeConfig.extraDepTargets._proj._redArg._lam_1" = crate::config::config_target::lean_exe_config_lams::extra_dep_targets_set {
+        fn l_Lake_LeanExeConfig_extraDepTargets___proj___redArg___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.LeanExeConfig.extraDepTargets._proj._redArg._lam_2" = crate::config::config_target::lean_exe_config_lams::extra_dep_targets_modify {
+        fn l_Lake_LeanExeConfig_extraDepTargets___proj___redArg___lam__2(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.LeanExeConfig.extraDepTargets._proj._redArg._lam_3" = crate::config::config_target::lean_exe_config_lams::extra_dep_targets_default {
+        fn l_Lake_LeanExeConfig_extraDepTargets___proj___redArg___lam__3(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_LeanExeConfig_extraDepTargets___proj___redArg___lam__3___boxed;
+    }
+    port "Lake.LeanExeConfig.supportInterpreter._proj._redArg._lam_0" = crate::config::config_target::lean_exe_config_lams::support_interpreter_get {
+        fn l_Lake_LeanExeConfig_supportInterpreter___proj___redArg___lam__0(x0: &lean_obj::Obj) -> u8;
+        boxed l_Lake_LeanExeConfig_supportInterpreter___proj___redArg___lam__0___boxed;
+    }
+    port "Lake.LeanExeConfig.supportInterpreter._proj._redArg._lam_1" = crate::config::config_target::lean_exe_config_lams::support_interpreter_set {
+        fn l_Lake_LeanExeConfig_supportInterpreter___proj___redArg___lam__1(x0: u8, x1: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_LeanExeConfig_supportInterpreter___proj___redArg___lam__1___boxed;
+    }
+    port "Lake.LeanExeConfig.supportInterpreter._proj._redArg._lam_2" = crate::config::config_target::lean_exe_config_lams::support_interpreter_modify {
+        fn l_Lake_LeanExeConfig_supportInterpreter___proj___redArg___lam__2(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.LeanExeConfig.supportInterpreter._proj._redArg._lam_3" = crate::config::config_target::lean_exe_config_lams::support_interpreter_default {
+        fn l_Lake_LeanExeConfig_supportInterpreter___proj___redArg___lam__3(x0: &lean_obj::Obj) -> u8;
+        boxed l_Lake_LeanExeConfig_supportInterpreter___proj___redArg___lam__3___boxed;
+    }
+    port "Lake.LeanExeConfig.nativeFacets._proj._redArg._lam_0" = crate::config::config_target::lean_exe_config_lams::native_facets_get {
+        fn l_Lake_LeanExeConfig_nativeFacets___proj___redArg___lam__0(x0: lean_obj::Obj, x1: u8) -> lean_obj::Obj;
+        boxed l_Lake_LeanExeConfig_nativeFacets___proj___redArg___lam__0___boxed;
+    }
+    port "Lake.LeanExeConfig.nativeFacets._proj._redArg._lam_1" = crate::config::config_target::lean_exe_config_lams::native_facets_set {
+        fn l_Lake_LeanExeConfig_nativeFacets___proj___redArg___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.LeanExeConfig.nativeFacets._proj._redArg._lam_2" = crate::config::config_target::lean_exe_config_lams::native_facets_modify {
+        fn l_Lake_LeanExeConfig_nativeFacets___proj___redArg___lam__2(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.LeanExeConfig.nativeFacets._proj._redArg._lam_3" = crate::config::config_target::lean_exe_config_lams::native_facets_default {
+        fn l_Lake_LeanExeConfig_nativeFacets___proj___redArg___lam__3(x0: &lean_obj::Obj, x1: u8) -> lean_obj::Obj;
+        boxed l_Lake_LeanExeConfig_nativeFacets___proj___redArg___lam__3___boxed;
     }
     global l_Lake_LeanExeConfig_instConfigInfo = crate::gen_constants::c_l_lake_leanexeconfig_instconfiginfo;
     global l_Lake_LeanExeConfig___fields = crate::gen_constants::c_l_lake_leanexeconfig_fields;
@@ -8799,9 +8960,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Init_System_FilePath, runtime_initialize_Std_Data_TreeMap_Basic, runtime_initialize_Lean_Data_Name, runtime_initialize_Lake_Util_Name, runtime_initialize_Init_Data_String_TakeDrop, runtime_initialize_Init_Data_String_Basic, runtime_initialize_Init_Data_Option_Coe, runtime_initialize_Init_Omega] meta [];
     forward [
-        l_Lake_Pattern_star(O, O) -> O; // Lake.Pattern.star def (Erased, Erased) : Object
-        l_Lake_Pattern_star___redArg() -> O; // Lake.Pattern.star._redArg def (Void) : Object
-        l_Lake_Pattern_star___redArg___boxed(O) -> O; // Lake.Pattern.star._redArg (boxed)
     ];
     aliases [];
     globals [];
@@ -8916,6 +9074,17 @@ lean_obj::export! {
     port "Lake.PatternDescr.star._redArg" = crate::config::pattern::pattern_descr_star_red_arg {
         fn l_Lake_PatternDescr_star___redArg(x0: void) -> lean_obj::Obj;
         boxed l_Lake_PatternDescr_star___redArg___boxed;
+    }
+    port "Lake.Pattern.star" = crate::config::pattern::pattern_star {
+        fn l_Lake_Pattern_star(x0: _ O, x1: _ O) -> lean_obj::Obj;
+    }
+    port "Lake.Pattern.star._redArg" = crate::config::pattern::pattern_star_red_arg {
+        fn l_Lake_Pattern_star___redArg(x0: void) -> lean_obj::Obj;
+        boxed l_Lake_Pattern_star___redArg___boxed;
+    }
+    port "Lake.Pattern.star._redArg._lam_0" = crate::config::pattern::pattern_star_lam_0 {
+        fn l_Lake_Pattern_star___redArg___lam__0(x0: &lean_obj::Obj) -> u8;
+        boxed l_Lake_Pattern_star___redArg___lam__0___boxed;
     }
     port "Lake.StrPatDescr.beq" = crate::config::pattern::str_pat_descr_beq {
         fn l_Lake_StrPatDescr_beq(x0: lean_obj::LString) -> lean_obj::Obj;
