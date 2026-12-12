@@ -62,18 +62,21 @@ macro_rules! handle_abi {
     ($($t:ty $(, $g:ident: $b:path)?);*) => {$(
         impl$(<$g: $b>)? Arg for $t {
             type C = *mut lean_object;
+            #[inline]
             fn arg(self) -> *mut lean_object {
                 Value::into_obj(self).into_raw()
             }
         }
         impl$(<$g: $b>)? Arg for &$t {
             type C = *mut lean_object;
+            #[inline]
             fn arg(self) -> *mut lean_object {
                 Value::as_obj(self).as_raw()
             }
         }
         impl$(<$g: $b>)? Ret for $t {
             type C = *mut lean_object;
+            #[inline]
             unsafe fn ret(c: *mut lean_object) -> Self {
                 // SAFETY: the caller's contract (an owned reference).
                 <$t as Value>::from_obj(unsafe { Obj::from_raw(c) })
@@ -87,10 +90,12 @@ macro_rules! scalar_abi {
     ($($t:ty),*) => {$(
         impl Arg for $t {
             type C = $t;
+            #[inline]
             fn arg(self) -> $t { self }
         }
         impl Ret for $t {
             type C = $t;
+            #[inline]
             unsafe fn ret(c: $t) -> $t { c }
         }
     )*};
@@ -99,24 +104,28 @@ scalar_abi!(u8, u16, u32, u64, usize, f32, f64);
 
 impl Arg for bool {
     type C = u8;
+    #[inline]
     fn arg(self) -> u8 {
         self as u8
     }
 }
 impl Ret for bool {
     type C = u8;
+    #[inline]
     unsafe fn ret(c: u8) -> bool {
         c != 0
     }
 }
 impl Arg for char {
     type C = u32;
+    #[inline]
     fn arg(self) -> u32 {
         self as u32
     }
 }
 impl Ret for char {
     type C = u32;
+    #[inline]
     unsafe fn ret(c: u32) -> char {
         char::from_u32(c).unwrap_or('\0')
     }
@@ -124,6 +133,7 @@ impl Ret for char {
 
 /// `box(0)`: an erased argument of a call into compiled Lean.
 #[doc(hidden)]
+#[inline]
 pub fn erased() -> *mut lean_object {
     Obj::boxed(0).into_raw()
 }

@@ -1,9 +1,9 @@
 //! [`Obj`], typed handles ([`Lean<K>`]) and checked access to constructor objects.
 
 use slean_rt::lean::{
-    LeanArray, LeanMaxCtorTag, LeanString, lean_alloc_ctor, lean_box, lean_ctor_get,
-    lean_ctor_num_objs, lean_ctor_obj_cptr, lean_ctor_scalar_cptr, lean_ctor_set_tag, lean_dec,
-    lean_inc, lean_internal_get_rc, lean_is_scalar, lean_object, lean_ptr_tag, lean_unbox,
+    LeanArray, LeanMaxCtorTag, LeanString, lean_alloc_ctor, lean_box, lean_ctor_num_objs,
+    lean_ctor_obj_cptr, lean_ctor_scalar_cptr, lean_ctor_set_tag, lean_dec, lean_inc,
+    lean_internal_get_rc, lean_is_scalar, lean_object, lean_ptr_tag, lean_unbox,
 };
 use std::marker::PhantomData;
 
@@ -173,25 +173,31 @@ impl Obj {
     /// `c.copy_ctor()` then an in-place `make_mut`, where `c.clone().make_mut()` would also
     /// retain and release `c` (two atomic updates on a shared object). `None` for a
     /// non-constructor.
+    #[inline]
     pub fn copy_ctor(&self) -> Option<Obj> {
-        let (tag, num_objs, scalar_size) = {
-            let c = self.ctor()?;
-            (c.tag, c.num_objs, c.scalar_size)
-        };
-        // SAFETY: a fresh object of the same shape; each field is retained once for the copy;
-        // the scalar bytes are inside both objects.
+        self.copy_ctor_map(|_, f| f.clone())
+    }
+
+    /// A copy of this constructor object (same tag, field count and scalar bytes) whose field
+    /// `i` is `f(i, field i)`, computed in order (C++'s `lean_alloc_ctor` then `lean_ctor_set`
+    /// of each new field): the copy holds no reference to the old fields while `f` runs, so
+    /// their reference counts stay as they were. `None` for a non-constructor.
+    pub fn copy_ctor_map(&self, mut f: impl FnMut(usize, &Obj) -> Obj) -> Option<Obj> {
+        let c = self.ctor()?;
+        let (tag, num_objs, scalar_size) = (c.tag, c.num_objs, c.scalar_size);
+        // SAFETY: a fresh object of the same shape whose field `i` is set once, to the owned
+        // result of `f` (should `f` unwind, the half-filled object is leaked, never read); the
+        // scalar bytes are inside both objects.
         Some(unsafe {
             let o = lean_alloc_ctor(tag as u32, num_objs as u32, scalar_size as u32);
-            for i in 0..num_objs {
-                let f = lean_ctor_get(self.ptr, i as u32);
-                lean_inc(f);
-                *lean_ctor_obj_cptr(o).add(i) = f;
-            }
             std::ptr::copy_nonoverlapping(
                 lean_ctor_scalar_cptr(self.ptr),
                 lean_ctor_scalar_cptr(o),
                 scalar_size,
             );
+            for i in 0..num_objs {
+                *lean_ctor_obj_cptr(o).add(i) = f(i, c.field(i)).into_raw();
+            }
             Obj::from_raw(o)
         })
     }

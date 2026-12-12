@@ -244,9 +244,10 @@ pub(crate) const TIER1_BUDGETS: &[(&str, usize)] = &[
     // exclusive cell reused for a constructor of its own layout (checked).
     // +1 (Dec 12, IR, the coordinator's FR19 registration assignment): `builtin::decl_global`,
     // a parser constant's global read by its symbol for `#[builtin_parser]`'s registration.
-    // -2 (Dec 12, spec 003 DEC-4): `LArray::as_slice` reads an array's slots once (`len`, `get`
-    // and `iter` on it), and `Obj::rc` replaces two test-only reads.
-    ("lean-obj", 137),
+    // -3 (Dec 12, spec 003 DEC-4): `LArray::as_slice` reads an array's slots once (`len`, `get`
+    // and `iter` on it), and `Obj::rc` (public, 0 for a scalar) serves `is_exclusive` and two
+    // test-only reads.
+    ("lean-obj", 136),
     // Development-only instrumentation (sanitizer-coverage callbacks), not linked into slean.
     ("slean-coverage", 7),
     // perf-sat (Dec 12, coordinator's OK): CaDiCaL in process for bv_decide (spec 028 FR5): the

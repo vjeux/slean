@@ -7,7 +7,7 @@
 //! is done, so the reference counts the type checker then sees (its caches test sharing) are the
 //! C++'s.
 
-use crate::obj::{Obj, ObjExt as _};
+use crate::obj::Obj;
 use lean_obj::{LArray, Value};
 use rustc_hash::FxHashMap;
 use slean_rt::lean::{
@@ -132,21 +132,12 @@ impl ShareCommonPersistent {
         if let Some(r) = self.check_cache(a) {
             return r;
         }
-        // The same tag, field count and scalar bytes (`lean_alloc_ctor` + the scalar copy); the
-        // copy's retained fields are given back before any is visited, so every child keeps its
-        // reference count (which decides what is cached) while it is visited.
-        let n = a.num_objs();
-        let mut new_a = a.copy_ctor().expect("a constructor object");
-        {
-            let mut c = new_a.make_mut().expect("a fresh constructor object");
-            for i in 0..n {
-                drop(c.take(i));
-            }
-            for i in 0..n {
-                let v = self.visit(a.field(i));
-                c.set(i, v);
-            }
-        }
+        // The same tag, field count and scalar bytes (`lean_alloc_ctor` + the scalar copy), each
+        // field the visited child: the copy holds no reference to the old children while they are
+        // visited, so every child keeps its reference count (which decides what is cached).
+        let new_a = a
+            .copy_ctor_map(|_, child| self.visit(child))
+            .expect("a constructor object");
         self.save(a, new_a)
     }
 
