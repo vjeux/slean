@@ -81,10 +81,20 @@ pub mod exports {
         super::m_left_right_core(m, right, &mvar)
     }
 
+    #[lean_obj::builtin_tactic(
+        "Lean.Parser.Tactic.mleft",
+        decl = "Lean.Elab.Tactic.Do.ProofMode.elabMLeft",
+        lean_src = "Lean/Elab/Tactic/Do/ProofMode/LeftRight.lean:31"
+    )]
     pub fn elab_m_left(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
         super::elab_m_left(t, stx)
     }
 
+    #[lean_obj::builtin_tactic(
+        "Lean.Parser.Tactic.mright",
+        decl = "Lean.Elab.Tactic.Do.ProofMode.elabMRight",
+        lean_src = "Lean/Elab/Tactic/Do/ProofMode/LeftRight.lean:38"
+    )]
     pub fn elab_m_right(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
         super::elab_m_right(t, stx)
     }

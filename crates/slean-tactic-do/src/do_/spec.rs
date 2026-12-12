@@ -369,6 +369,11 @@ pub fn elab_mspec_no_bind(
 pub mod exports {
     use super::*;
 
+    #[lean_obj::builtin_tactic(
+        "Lean.Parser.Tactic.mspecNoBind",
+        decl = "_private.Lean.Elab.Tactic.Do.Spec.0.Lean.Elab.Tactic.Do.elabMSpecNoBind",
+        lean_src = "Lean/Elab/Tactic/Do/Spec.lean:262"
+    )]
     pub fn elab_mspec_no_bind(
         t: &mut lean_types::monad::TacticM<'_>,
         stx: lean_types::init::prelude::Syntax,

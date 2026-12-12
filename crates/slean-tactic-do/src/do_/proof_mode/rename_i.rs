@@ -41,6 +41,11 @@ pub fn elab_m_rename_i(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
 pub mod exports {
     use super::*;
 
+    #[lean_obj::builtin_tactic(
+        "Lean.Parser.Tactic.mrenameI",
+        decl = "_private.Lean.Elab.Tactic.Do.ProofMode.RenameI.0.Lean.Elab.Tactic.Do.ProofMode.elabMRenameI",
+        lean_src = "Lean/Elab/Tactic/Do/ProofMode/RenameI.lean:21"
+    )]
     pub fn elab_m_rename_i(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::util::init();
         super::elab_m_rename_i(t, &stx)

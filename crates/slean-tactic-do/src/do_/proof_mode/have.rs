@@ -186,16 +186,31 @@ pub fn elab_m_replace(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
 pub mod exports {
     use super::*;
 
+    #[lean_obj::builtin_tactic(
+        "Lean.Parser.Tactic.mdup",
+        decl = "Lean.Elab.Tactic.Do.ProofMode.elabMDup",
+        lean_src = "Lean/Elab/Tactic/Do/ProofMode/Have.lean:21"
+    )]
     pub fn elab_m_dup(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::util::init();
         super::elab_m_dup(t, &stx)
     }
 
+    #[lean_obj::builtin_tactic(
+        "Lean.Parser.Tactic.mhave",
+        decl = "Lean.Elab.Tactic.Do.ProofMode.elabMHave",
+        lean_src = "Lean/Elab/Tactic/Do/ProofMode/Have.lean:41"
+    )]
     pub fn elab_m_have(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::util::init();
         super::elab_m_have(t, &stx)
     }
 
+    #[lean_obj::builtin_tactic(
+        "Lean.Parser.Tactic.mreplace",
+        decl = "Lean.Elab.Tactic.Do.ProofMode.elabMReplace",
+        lean_src = "Lean/Elab/Tactic/Do/ProofMode/Have.lean:66"
+    )]
     pub fn elab_m_replace(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::util::init();
         super::elab_m_replace(t, &stx)
