@@ -14,7 +14,8 @@
 //! - the traversal: dependencies in `Expr.getUsedConstants` order, inductive blocks with their
 //!   constructors and recursors (recursors in `NameSet` order, by `Name.quickCmp`), quotients as
 //!   a package after `Eq`, the dependencies of literals (`Nat`, `Char.ofNat`, `String.ofList`);
-//! - JSON: object keys sorted, Lean's string escapes.
+//! - JSON: object keys sorted, Lean's string escapes (`slean_ndjson::write`, the format's one
+//!   writer, spec 014 FR11).
 
 use crate::closure::{ModName, SearchPath, open_closure};
 use crate::decode::{
@@ -24,6 +25,7 @@ use crate::error::{Error, Result, corrupt};
 use crate::term::TermsSink;
 use rayon::prelude::*;
 use rustc_hash::{FxHashMap, FxHashSet};
+use slean_ndjson::write as w;
 use slean_term::{
     BinderInfo, ExprId, ExprView, Frozen, LevelId, LevelView, Local, NameId, NameView, Store,
     Terms, TermsMut,
@@ -268,66 +270,6 @@ pub fn load(search: &SearchPath, modules: &[ModName]) -> Result<ExportEnv> {
     })
 }
 
-/// A JSON value (objects keep their keys sorted when written, as Lean's `Json` does).
-enum J {
-    Num(u64),
-    Bool(bool),
-    Str(String),
-    Arr(Vec<J>),
-    Obj(Vec<(&'static str, J)>),
-}
-
-/// `Json.escape` into `out`.
-fn escape(s: &str, out: &mut String) {
-    for c in s.chars() {
-        match c {
-            '"' => out.push_str("\\\""),
-            '\\' => out.push_str("\\\\"),
-            '\n' => out.push_str("\\n"),
-            '\r' => out.push_str("\\r"),
-            c if (c as u32) < 0x20 => out.push_str(&format!("\\u{:04x}", c as u32)),
-            c => out.push(c),
-        }
-    }
-}
-
-fn write_json(j: &J, out: &mut String) {
-    match j {
-        J::Num(n) => out.push_str(&n.to_string()),
-        J::Bool(b) => out.push_str(if *b { "true" } else { "false" }),
-        J::Str(s) => {
-            out.push('"');
-            escape(s, out);
-            out.push('"');
-        }
-        J::Arr(v) => {
-            out.push('[');
-            for (i, x) in v.iter().enumerate() {
-                if i > 0 {
-                    out.push(',');
-                }
-                write_json(x, out);
-            }
-            out.push(']');
-        }
-        J::Obj(kvs) => {
-            let mut idx: Vec<usize> = (0..kvs.len()).collect();
-            idx.sort_by(|&a, &b| kvs[a].0.cmp(kvs[b].0));
-            out.push('{');
-            for (i, &k) in idx.iter().enumerate() {
-                if i > 0 {
-                    out.push(',');
-                }
-                out.push('"');
-                escape(kvs[k].0, out);
-                out.push_str("\":");
-                write_json(&kvs[k].1, out);
-            }
-            out.push('}');
-        }
-    }
-}
-
 struct Exporter<'a, W: Write> {
     t: &'a Frozen,
     env: &'a FxHashMap<NameId, CI>,
@@ -339,7 +281,8 @@ struct Exporter<'a, W: Write> {
     visited: FxHashSet<NameId>,
     recursors: FxHashMap<NameId, Vec<NameId>>,
     out: W,
-    line: String,
+    /// The line being written (`slean_ndjson::write`), kept to reuse its allocation.
+    line: Vec<u8>,
     nat: Option<NameId>,
     char_of_nat: Option<NameId>,
     string_of_list: Option<NameId>,
@@ -347,22 +290,41 @@ struct Exporter<'a, W: Write> {
     quot: [Option<NameId>; 4],
 }
 
-fn bi_str(bi: BinderInfo) -> &'static str {
+/// The term store's binder info as `slean_ndjson`'s (both number them as Lean does).
+fn ndjson_bi(bi: BinderInfo) -> slean_ndjson::BinderInfo {
     match bi {
-        BinderInfo::Default => "default",
-        BinderInfo::Implicit => "implicit",
-        BinderInfo::StrictImplicit => "strictImplicit",
-        BinderInfo::InstImplicit => "instImplicit",
+        BinderInfo::Default => slean_ndjson::BinderInfo::Default,
+        BinderInfo::Implicit => slean_ndjson::BinderInfo::Implicit,
+        BinderInfo::StrictImplicit => slean_ndjson::BinderInfo::StrictImplicit,
+        BinderInfo::InstImplicit => slean_ndjson::BinderInfo::InstImplicit,
+    }
+}
+
+/// A constant's `name`, `levelParams` and `type` indices.
+struct Header {
+    name: u64,
+    level_params: Vec<u64>,
+    ty: u64,
+}
+
+impl Header {
+    fn cval(&self) -> w::Cval<'_> {
+        w::Cval {
+            name: self.name,
+            level_params: &self.level_params,
+            ty: self.ty,
+        }
     }
 }
 
 impl<W: Write> Exporter<'_, W> {
-    fn emit(&mut self, j: J) -> Result<()> {
+    /// Writes the line `f` writes (lean4export's record, `slean_ndjson::write`) and its newline.
+    fn emit(&mut self, f: impl FnOnce(&mut Vec<u8>)) -> Result<()> {
         self.line.clear();
-        write_json(&j, &mut self.line);
-        self.line.push('\n');
+        f(&mut self.line);
+        self.line.push(b'\n');
         self.out
-            .write_all(self.line.as_bytes())
+            .write_all(&self.line)
             .map_err(|e| Error::Io("stdout".into(), e))
     }
 
@@ -373,25 +335,22 @@ impl<W: Write> Exporter<'_, W> {
         if let Some(&i) = self.names.get(&n) {
             return Ok(i);
         }
-        let j = match self.t.name_view(n) {
+        let t = self.t;
+        let idx = match t.name_view(n) {
             NameView::Str(p, s) => {
                 let pre = self.name(p)?;
-                (
-                    "str",
-                    J::Obj(vec![
-                        ("pre", J::Num(pre)),
-                        ("str", J::Str(self.t.str(s).to_string())),
-                    ]),
-                )
+                let idx = self.names.len() as u64 + 1;
+                self.emit(|o| w::name_str(o, idx, pre, t.str(s)))?;
+                idx
             }
             NameView::Num(p, v) => {
                 let pre = self.name(p)?;
-                ("num", J::Obj(vec![("pre", J::Num(pre)), ("i", J::Num(v))]))
+                let idx = self.names.len() as u64 + 1;
+                self.emit(|o| w::name_num(o, idx, pre, w::Num::Small(v)))?;
+                idx
             }
             NameView::Anonymous => unreachable!(),
         };
-        let idx = self.names.len() as u64 + 1;
-        self.emit(J::Obj(vec![j, ("in", J::Num(idx))]))?;
         self.names.insert(n, idx);
         Ok(idx)
     }
@@ -403,32 +362,41 @@ impl<W: Write> Exporter<'_, W> {
         if let Some(&i) = self.levels.get(&l) {
             return Ok(i);
         }
-        let j = match self.t.level_view(l) {
-            LevelView::Succ(a) => ("succ", J::Num(self.level(a)?)),
+        enum L {
+            Succ(u64),
+            Max(bool, u64, u64),
+            Param(u64),
+        }
+        let r = match self.t.level_view(l) {
+            LevelView::Succ(a) => L::Succ(self.level(a)?),
             LevelView::Max(a, b) => {
                 let a = self.level(a)?;
-                ("max", J::Arr(vec![J::Num(a), J::Num(self.level(b)?)]))
+                L::Max(false, a, self.level(b)?)
             }
             LevelView::IMax(a, b) => {
                 let a = self.level(a)?;
-                ("imax", J::Arr(vec![J::Num(a), J::Num(self.level(b)?)]))
+                L::Max(true, a, self.level(b)?)
             }
-            LevelView::Param(n) => ("param", J::Num(self.name(n)?)),
+            LevelView::Param(n) => L::Param(self.name(n)?),
             LevelView::MVar(_) | LevelView::Zero => {
                 return Err(corrupt("cannot export a universe metavariable"));
             }
         };
         let idx = self.levels.len() as u64 + 1;
-        self.emit(J::Obj(vec![j, ("il", J::Num(idx))]))?;
+        self.emit(|o| match r {
+            L::Succ(a) => w::level_succ(o, idx, a),
+            L::Max(imax, a, b) => w::level_max(o, idx, imax, a, b),
+            L::Param(n) => w::level_param(o, idx, n),
+        })?;
         self.levels.insert(l, idx);
         Ok(idx)
     }
 
-    /// `dumpUparams`: the names, then the levels `param n`.
-    fn uparams(&mut self, ps: &[NameId]) -> Result<J> {
+    /// `dumpUparams`: the names, then the levels `param n`; the names' indices.
+    fn uparams(&mut self, ps: &[NameId]) -> Result<Vec<u64>> {
         let mut v = Vec::with_capacity(ps.len());
         for &p in ps {
-            v.push(J::Num(self.name(p)?));
+            v.push(self.name(p)?);
         }
         // `Level.param n` objects already exist in the store whenever they are used; build them in
         // an overlay otherwise.
@@ -441,7 +409,7 @@ impl<W: Write> Exporter<'_, W> {
                 self.level(l)?;
             }
         }
-        Ok(J::Arr(v))
+        Ok(v)
     }
 
     fn local_param_level(&mut self, p: NameId) -> Result<()> {
@@ -452,17 +420,29 @@ impl<W: Write> Exporter<'_, W> {
         }
         let n = self.name(p)?;
         let idx = self.levels.len() as u64 + 1;
-        self.emit(J::Obj(vec![("param", J::Num(n)), ("il", J::Num(idx))]))?;
+        self.emit(|o| w::level_param(o, idx, n))?;
         self.levels.insert(l, idx);
         Ok(())
     }
 
-    fn names(&mut self, ns: &[NameId]) -> Result<J> {
+    fn names(&mut self, ns: &[NameId]) -> Result<Vec<u64>> {
         let mut v = Vec::with_capacity(ns.len());
         for &n in ns {
-            v.push(J::Num(self.name(n)?));
+            v.push(self.name(n)?);
         }
-        Ok(J::Arr(v))
+        Ok(v)
+    }
+
+    /// `name`, `levelParams` and `type`, in that order.
+    fn header(&mut self, cv: &crate::decode::ConstantVal<NameId, ExprId>) -> Result<Header> {
+        let name = self.name(cv.name)?;
+        let level_params = self.uparams(&cv.level_params)?;
+        let ty = self.expr(cv.ty)?;
+        Ok(Header {
+            name,
+            level_params,
+            ty,
+        })
     }
 
     /// `dumpExpr` (metadata removed: `removeMData`, then `dumpExprAux`).
@@ -477,86 +457,66 @@ impl<W: Write> Exporter<'_, W> {
         if let Some(&i) = self.exprs.get(&class) {
             return Ok(i);
         }
-        let j = match t.expr_view(e) {
-            ExprView::BVar(i) => ("bvar", J::Num(u64::from(i))),
+        /// The record's fields, its children already dumped.
+        enum R<'s> {
+            BVar(u64),
+            NatSmall(u64),
+            NatBig(String),
+            Str(&'s str),
+            Sort(u64),
+            Const(u64, Vec<u64>),
+            App(u64, u64),
+            Binder(bool, u64, u64, u64, slean_ndjson::BinderInfo),
+            Let(u64, u64, u64, u64),
+            Proj(u64, u64, u64),
+        }
+        let r = match t.expr_view(e) {
+            ExprView::BVar(i) => R::BVar(u64::from(i)),
             ExprView::NatSmall(_) | ExprView::NatBig(_) => {
                 self.dep_if_new(self.nat)?;
-                let s = match t.expr_view(e) {
-                    ExprView::NatSmall(v) => v.to_string(),
-                    ExprView::NatBig(n) => t.nat(n).to_string(),
+                match t.expr_view(e) {
+                    ExprView::NatSmall(v) => R::NatSmall(v),
+                    ExprView::NatBig(n) => R::NatBig(t.nat(n).to_string()),
                     _ => unreachable!(),
-                };
-                ("natVal", J::Str(s))
+                }
             }
             ExprView::Str(s) => {
                 self.dep_if_new(self.char_of_nat)?;
                 self.dep_if_new(self.string_of_list)?;
-                ("strVal", J::Str(t.str(s).to_string()))
+                R::Str(t.str(s))
             }
-            ExprView::Sort(l) => ("sort", J::Num(self.level(l)?)),
+            ExprView::Sort(l) => R::Sort(self.level(l)?),
             ExprView::Const(n, ls) => {
                 let name = self.name(n)?;
                 let mut us = Vec::new();
                 for &l in t.levels(ls) {
-                    us.push(J::Num(self.level(l)?));
+                    us.push(self.level(l)?);
                 }
-                (
-                    "const",
-                    J::Obj(vec![("name", J::Num(name)), ("us", J::Arr(us))]),
-                )
+                R::Const(name, us)
             }
             ExprView::App(f, a) => {
                 let f = self.expr(f)?;
                 let a = self.expr(a)?;
-                ("app", J::Obj(vec![("fn", J::Num(f)), ("arg", J::Num(a))]))
+                R::App(f, a)
             }
             ExprView::Lam(n, d, b, bi) | ExprView::Pi(n, d, b, bi) => {
-                let key = if matches!(t.expr_view(e), ExprView::Lam(..)) {
-                    "lam"
-                } else {
-                    "forallE"
-                };
+                let lam = matches!(t.expr_view(e), ExprView::Lam(..));
                 let name = self.name(n)?;
                 let d = self.expr(d)?;
                 let b = self.expr(b)?;
-                (
-                    key,
-                    J::Obj(vec![
-                        ("name", J::Num(name)),
-                        ("type", J::Num(d)),
-                        ("body", J::Num(b)),
-                        ("binderInfo", J::Str(bi_str(bi).into())),
-                    ]),
-                )
+                R::Binder(lam, name, d, b, ndjson_bi(bi))
             }
             ExprView::Let(n, ty, v, b, _) => {
                 let name = self.name(n)?;
                 let ty = self.expr(ty)?;
                 let v = self.expr(v)?;
                 let b = self.expr(b)?;
-                (
-                    "letE",
-                    J::Obj(vec![
-                        ("name", J::Num(name)),
-                        ("type", J::Num(ty)),
-                        ("value", J::Num(v)),
-                        ("body", J::Num(b)),
-                        // `removeMData` normalizes `nonDep` to false.
-                        ("nondep", J::Bool(false)),
-                    ]),
-                )
+                R::Let(name, ty, v, b)
             }
             ExprView::Proj(s, i, b) => {
                 let s = self.name(s)?;
                 let b = self.expr(b)?;
-                (
-                    "proj",
-                    J::Obj(vec![
-                        ("typeName", J::Num(s)),
-                        ("idx", J::Num(u64::from(i))),
-                        ("struct", J::Num(b)),
-                    ]),
-                )
+                R::Proj(s, u64::from(i), b)
             }
             ExprView::FVar(_) | ExprView::MVar(_) => {
                 return Err(corrupt("cannot export free variables or metavariables"));
@@ -564,7 +524,20 @@ impl<W: Write> Exporter<'_, W> {
             ExprView::MData(..) => unreachable!(),
         };
         let idx = self.exprs.len() as u64;
-        self.emit(J::Obj(vec![j, ("ie", J::Num(idx))]))?;
+        self.emit(|o| match r {
+            R::BVar(i) => w::expr_bvar(o, idx, w::Num::Small(i)),
+            R::NatSmall(v) => w::expr_nat(o, idx, w::Num::Small(v)),
+            R::NatBig(d) => w::expr_nat(o, idx, w::Num::Digits(&d)),
+            R::Str(s) => w::expr_str(o, idx, s),
+            R::Sort(l) => w::expr_sort(o, idx, l),
+            R::Const(n, us) => w::expr_const(o, idx, n, &us),
+            R::App(f, a) => w::expr_app(o, idx, f, a),
+            R::Binder(true, n, d, b, bi) => w::expr_lam(o, idx, n, d, b, bi),
+            R::Binder(false, n, d, b, bi) => w::expr_pi(o, idx, n, d, b, bi),
+            // `removeMData` normalizes `nonDep` to false.
+            R::Let(n, ty, v, b) => w::expr_let(o, idx, n, ty, v, b, false),
+            R::Proj(s, i, b) => w::expr_proj(o, idx, s, w::Num::Small(i), b),
+        })?;
         self.exprs.insert(class, idx);
         Ok(idx)
     }
@@ -653,18 +626,8 @@ impl<W: Write> Exporter<'_, W> {
         match &ci {
             ConstantInfo::Axiom { cv, is_unsafe } => {
                 self.deps(cv.ty)?;
-                let name = self.name(cv.name)?;
-                let lps = self.uparams(&cv.level_params)?;
-                let ty = self.expr(cv.ty)?;
-                self.emit(J::Obj(vec![(
-                    "axiom",
-                    J::Obj(vec![
-                        ("name", J::Num(name)),
-                        ("levelParams", lps),
-                        ("type", J::Num(ty)),
-                        ("isUnsafe", J::Bool(*is_unsafe)),
-                    ]),
-                )]))?;
+                let h = self.header(cv)?;
+                self.emit(|o| w::axiom(o, &h.cval(), *is_unsafe))?;
             }
             ConstantInfo::Defn {
                 cv,
@@ -675,38 +638,20 @@ impl<W: Write> Exporter<'_, W> {
             } => {
                 self.deps(cv.ty)?;
                 self.deps(*value)?;
-                let name = self.name(cv.name)?;
-                let lps = self.uparams(&cv.level_params)?;
-                let ty = self.expr(cv.ty)?;
+                let h = self.header(cv)?;
                 let v = self.expr(*value)?;
                 let hints = match hints {
-                    ReducibilityHints::Opaque => J::Str("opaque".into()),
-                    ReducibilityHints::Abbrev => J::Str("abbrev".into()),
-                    ReducibilityHints::Regular(h) => {
-                        J::Obj(vec![("regular", J::Num(u64::from(*h)))])
-                    }
+                    ReducibilityHints::Opaque => slean_ndjson::ReducibilityHints::Opaque,
+                    ReducibilityHints::Abbrev => slean_ndjson::ReducibilityHints::Abbrev,
+                    ReducibilityHints::Regular(h) => slean_ndjson::ReducibilityHints::Regular(*h),
                 };
-                let safety = J::Str(
-                    match safety {
-                        DefinitionSafety::Unsafe => "unsafe",
-                        DefinitionSafety::Safe => "safe",
-                        DefinitionSafety::Partial => "partial",
-                    }
-                    .into(),
-                );
+                let safety = match safety {
+                    DefinitionSafety::Unsafe => slean_ndjson::DefinitionSafety::Unsafe,
+                    DefinitionSafety::Safe => slean_ndjson::DefinitionSafety::Safe,
+                    DefinitionSafety::Partial => slean_ndjson::DefinitionSafety::Partial,
+                };
                 let all = self.names(all)?;
-                self.emit(J::Obj(vec![(
-                    "def",
-                    J::Obj(vec![
-                        ("name", J::Num(name)),
-                        ("levelParams", lps),
-                        ("type", J::Num(ty)),
-                        ("value", J::Num(v)),
-                        ("hints", hints),
-                        ("safety", safety),
-                        ("all", all),
-                    ]),
-                )]))?;
+                self.emit(|o| w::def(o, &h.cval(), v, hints, safety, &all))?;
             }
             ConstantInfo::Opaque {
                 cv,
@@ -716,41 +661,18 @@ impl<W: Write> Exporter<'_, W> {
             } => {
                 self.deps(cv.ty)?;
                 self.deps(*value)?;
-                let name = self.name(cv.name)?;
-                let lps = self.uparams(&cv.level_params)?;
-                let ty = self.expr(cv.ty)?;
+                let h = self.header(cv)?;
                 let v = self.expr(*value)?;
                 let all = self.names(all)?;
-                self.emit(J::Obj(vec![(
-                    "opaque",
-                    J::Obj(vec![
-                        ("name", J::Num(name)),
-                        ("levelParams", lps),
-                        ("type", J::Num(ty)),
-                        ("value", J::Num(v)),
-                        ("all", all),
-                        ("isUnsafe", J::Bool(*is_unsafe)),
-                    ]),
-                )]))?;
+                self.emit(|o| w::opaque(o, &h.cval(), v, &all, *is_unsafe))?;
             }
             ConstantInfo::Thm { cv, value, all } => {
                 self.deps(cv.ty)?;
                 self.deps(*value)?;
-                let name = self.name(cv.name)?;
-                let lps = self.uparams(&cv.level_params)?;
-                let ty = self.expr(cv.ty)?;
+                let h = self.header(cv)?;
                 let v = self.expr(*value)?;
                 let all = self.names(all)?;
-                self.emit(J::Obj(vec![(
-                    "thm",
-                    J::Obj(vec![
-                        ("name", J::Num(name)),
-                        ("levelParams", lps),
-                        ("type", J::Num(ty)),
-                        ("value", J::Num(v)),
-                        ("all", all),
-                    ]),
-                )]))?;
+                self.emit(|o| w::thm(o, &h.cval(), v, &all))?;
             }
             ConstantInfo::Quot { .. } => {
                 // The whole package, after `Eq`.
@@ -773,24 +695,14 @@ impl<W: Write> Exporter<'_, W> {
                         return Err(corrupt("a quotient constant is not in the environment"));
                     };
                     self.visited.insert(q);
-                    let name = self.name(cv.name)?;
-                    let lps = self.uparams(&cv.level_params)?;
-                    let ty = self.expr(cv.ty)?;
+                    let h = self.header(&cv)?;
                     let kind = match kind {
-                        QuotKind::Type => "type",
-                        QuotKind::Ctor => "ctor",
-                        QuotKind::Lift => "lift",
-                        QuotKind::Ind => "ind",
+                        QuotKind::Type => slean_ndjson::QuotKind::Type,
+                        QuotKind::Ctor => slean_ndjson::QuotKind::Ctor,
+                        QuotKind::Lift => slean_ndjson::QuotKind::Lift,
+                        QuotKind::Ind => slean_ndjson::QuotKind::Ind,
                     };
-                    self.emit(J::Obj(vec![(
-                        "quot",
-                        J::Obj(vec![
-                            ("name", J::Num(name)),
-                            ("levelParams", lps),
-                            ("type", J::Num(ty)),
-                            ("kind", J::Str(kind.into())),
-                        ]),
-                    )]))?;
+                    self.emit(|o| w::quot(o, &h.cval(), kind))?;
                 }
             }
             ConstantInfo::Induct {
@@ -873,7 +785,18 @@ impl<W: Write> Exporter<'_, W> {
                 }
             }
         }
-        let mut types_j = Vec::new();
+        struct TypeF {
+            h: Header,
+            num_params: u64,
+            num_indices: u64,
+            all: Vec<u64>,
+            ctors: Vec<u64>,
+            num_nested: u64,
+            is_rec: bool,
+            is_reflexive: bool,
+            is_unsafe: bool,
+        }
+        let mut types_f = Vec::new();
         for ty in &types {
             let ConstantInfo::Induct {
                 cv,
@@ -889,26 +812,30 @@ impl<W: Write> Exporter<'_, W> {
             else {
                 unreachable!()
             };
-            let name = self.name(cv.name)?;
-            let lps = self.uparams(&cv.level_params)?;
-            let tyi = self.expr(cv.ty)?;
+            let h = self.header(cv)?;
             let all = self.names(all)?;
             let cs = self.names(ctors)?;
-            types_j.push(J::Obj(vec![
-                ("name", J::Num(name)),
-                ("levelParams", lps),
-                ("type", J::Num(tyi)),
-                ("numParams", J::Num(*num_params)),
-                ("numIndices", J::Num(*num_indices)),
-                ("all", all),
-                ("ctors", cs),
-                ("numNested", J::Num(*num_nested)),
-                ("isRec", J::Bool(*is_rec)),
-                ("isReflexive", J::Bool(*is_reflexive)),
-                ("isUnsafe", J::Bool(*is_unsafe)),
-            ]));
+            types_f.push(TypeF {
+                h,
+                num_params: *num_params,
+                num_indices: *num_indices,
+                all,
+                ctors: cs,
+                num_nested: *num_nested,
+                is_rec: *is_rec,
+                is_reflexive: *is_reflexive,
+                is_unsafe: *is_unsafe,
+            });
         }
-        let mut ctors_j = Vec::new();
+        struct CtorF {
+            h: Header,
+            induct: u64,
+            cidx: u64,
+            num_params: u64,
+            num_fields: u64,
+            is_unsafe: bool,
+        }
+        let mut ctors_f = Vec::new();
         for c in &ctors {
             let ConstantInfo::Ctor {
                 cv,
@@ -921,22 +848,29 @@ impl<W: Write> Exporter<'_, W> {
             else {
                 unreachable!()
             };
-            let name = self.name(cv.name)?;
-            let lps = self.uparams(&cv.level_params)?;
-            let tyi = self.expr(cv.ty)?;
+            let h = self.header(cv)?;
             let ind = self.name(*induct)?;
-            ctors_j.push(J::Obj(vec![
-                ("name", J::Num(name)),
-                ("levelParams", lps),
-                ("type", J::Num(tyi)),
-                ("induct", J::Num(ind)),
-                ("cidx", J::Num(*cidx)),
-                ("numParams", J::Num(*num_params)),
-                ("numFields", J::Num(*num_fields)),
-                ("isUnsafe", J::Bool(*is_unsafe)),
-            ]));
+            ctors_f.push(CtorF {
+                h,
+                induct: ind,
+                cidx: *cidx,
+                num_params: *num_params,
+                num_fields: *num_fields,
+                is_unsafe: *is_unsafe,
+            });
         }
-        let mut recs_j = Vec::new();
+        struct RecF {
+            h: Header,
+            all: Vec<u64>,
+            num_params: u64,
+            num_indices: u64,
+            num_motives: u64,
+            num_minors: u64,
+            rules: Vec<(u64, u64, u64)>,
+            k: bool,
+            is_unsafe: bool,
+        }
+        let mut recs_f = Vec::new();
         for r in &recs {
             let ConstantInfo::Rec {
                 cv,
@@ -952,42 +886,80 @@ impl<W: Write> Exporter<'_, W> {
             else {
                 unreachable!()
             };
-            let name = self.name(cv.name)?;
-            let lps = self.uparams(&cv.level_params)?;
-            let tyi = self.expr(cv.ty)?;
+            let h = self.header(cv)?;
             let all = self.names(all)?;
-            let mut rules_j = Vec::new();
+            let mut rules_f = Vec::new();
             for RecursorRule { ctor, nfields, rhs } in rules {
                 let c = self.name(*ctor)?;
                 let rhs = self.expr(*rhs)?;
-                rules_j.push(J::Obj(vec![
-                    ("ctor", J::Num(c)),
-                    ("nfields", J::Num(*nfields)),
-                    ("rhs", J::Num(rhs)),
-                ]));
+                rules_f.push((c, *nfields, rhs));
             }
-            recs_j.push(J::Obj(vec![
-                ("name", J::Num(name)),
-                ("levelParams", lps),
-                ("type", J::Num(tyi)),
-                ("all", all),
-                ("numParams", J::Num(*num_params)),
-                ("numIndices", J::Num(*num_indices)),
-                ("numMotives", J::Num(*num_motives)),
-                ("numMinors", J::Num(*num_minors)),
-                ("rules", J::Arr(rules_j)),
-                ("k", J::Bool(*k)),
-                ("isUnsafe", J::Bool(*is_unsafe)),
-            ]));
+            recs_f.push(RecF {
+                h,
+                all,
+                num_params: *num_params,
+                num_indices: *num_indices,
+                num_motives: *num_motives,
+                num_minors: *num_minors,
+                rules: rules_f,
+                k: *k,
+                is_unsafe: *is_unsafe,
+            });
         }
-        self.emit(J::Obj(vec![(
-            "inductive",
-            J::Obj(vec![
-                ("types", J::Arr(types_j)),
-                ("ctors", J::Arr(ctors_j)),
-                ("recs", J::Arr(recs_j)),
-            ]),
-        )]))
+        let types_w: Vec<w::Inductive<'_>> = types_f
+            .iter()
+            .map(|t| w::Inductive {
+                cval: t.h.cval(),
+                num_params: w::Num::Small(t.num_params),
+                num_indices: w::Num::Small(t.num_indices),
+                all: &t.all,
+                ctors: &t.ctors,
+                num_nested: w::Num::Small(t.num_nested),
+                is_rec: t.is_rec,
+                is_reflexive: t.is_reflexive,
+                is_unsafe: t.is_unsafe,
+            })
+            .collect();
+        let ctors_w: Vec<w::Ctor<'_>> = ctors_f
+            .iter()
+            .map(|c| w::Ctor {
+                cval: c.h.cval(),
+                induct: c.induct,
+                cidx: w::Num::Small(c.cidx),
+                num_params: w::Num::Small(c.num_params),
+                num_fields: w::Num::Small(c.num_fields),
+                is_unsafe: c.is_unsafe,
+            })
+            .collect();
+        let rules_w: Vec<Vec<w::Rule<'_>>> = recs_f
+            .iter()
+            .map(|r| {
+                r.rules
+                    .iter()
+                    .map(|&(ctor, nfields, rhs)| w::Rule {
+                        ctor,
+                        nfields: w::Num::Small(nfields),
+                        rhs,
+                    })
+                    .collect()
+            })
+            .collect();
+        let recs_w: Vec<w::Recursor<'_>> = recs_f
+            .iter()
+            .zip(&rules_w)
+            .map(|(r, rules)| w::Recursor {
+                cval: r.h.cval(),
+                all: &r.all,
+                num_params: w::Num::Small(r.num_params),
+                num_indices: w::Num::Small(r.num_indices),
+                num_motives: w::Num::Small(r.num_motives),
+                num_minors: w::Num::Small(r.num_minors),
+                rules,
+                k: r.k,
+                is_unsafe: r.is_unsafe,
+            })
+            .collect();
+        self.emit(|o| w::inductive(o, &types_w, &ctors_w, &recs_w))
     }
 }
 
@@ -1027,7 +999,7 @@ pub fn export(
         visited: FxHashSet::default(),
         recursors,
         out,
-        line: String::new(),
+        line: Vec::new(),
         nat: lookup("Nat"),
         char_of_nat: lookup("Char.ofNat"),
         string_of_list: lookup("String.ofList"),
@@ -1039,26 +1011,7 @@ pub fn export(
             lookup("Quot.ind"),
         ],
     };
-    ex.emit(J::Obj(vec![(
-        "meta",
-        J::Obj(vec![
-            (
-                "exporter",
-                J::Obj(vec![
-                    ("name", J::Str("lean4export".into())),
-                    ("version", J::Str("3.1.0".into())),
-                ]),
-            ),
-            (
-                "lean",
-                J::Obj(vec![
-                    ("version", J::Str("4.36.0".into())),
-                    ("githash", J::Str(env.githash.clone())),
-                ]),
-            ),
-            ("format", J::Obj(vec![("version", J::Str("3.1.0".into()))])),
-        ]),
-    )]))?;
+    ex.emit(|o| w::meta(o, "4.36.0", &env.githash))?;
     let all: Vec<NameId> = match constants {
         Some(cs) => cs.to_vec(),
         None => env
