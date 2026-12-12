@@ -916,6 +916,7 @@ fn write_exports(args: &[String]) -> Result<(), String> {
         // set is not wholly covered, kept pending (a module with some of them ported would run
         // the rest on the IR interpreter at start-up).
         let mut forced: std::collections::BTreeSet<String> = Default::default();
+        let mut auto_on: std::collections::BTreeSet<String> = Default::default();
         let (mut covered_modules, mut pending_modules) = (0usize, 0usize);
         let mut by_module: BTreeMap<String, Vec<lean_abi_gen::calls::exports::Port>> =
             BTreeMap::new();
@@ -1105,6 +1106,13 @@ fn write_exports(args: &[String]) -> Result<(), String> {
                         .collect();
                     if miss.is_empty() {
                         covered_modules += 1;
+                        // A wholly covered module's computed constants are on, whatever `--on` says
+                        // (the lander's regeneration passes none): coverage alone decides.
+                        for ((d, f), s) in generated.ports[before..].iter().zip(new) {
+                            if must.contains(s) {
+                                auto_on.insert(format!("{d} = gen_constants::{f}"));
+                            }
+                        }
                     } else {
                         pending_modules += 1;
                         for ((d, f), s) in generated.ports[before..].iter().zip(new) {
@@ -1406,7 +1414,7 @@ fn write_exports(args: &[String]) -> Result<(), String> {
                     forced.len()
                 );
             }
-            write_constants(&dir, &text, &generated, constants_on, &forced)?;
+            write_constants(&dir, &text, &generated, constants_on, &forced, &auto_on)?;
             stamp(&dir.display().to_string(), tc);
             continue;
         }
@@ -1757,7 +1765,8 @@ fn without_constants_section(text: &str) -> String {
 /// `text` with a generated section rewritten to `entries` (the lines before and after it kept as
 /// they are, a missing section appended): an entry the old section had switched on stays on, a
 /// new one is `pending` until its landing gate.
-/// `forced` entries are written behind `forced_prefix` (pending) whatever their state or `pending`.
+/// `forced` entries are written behind `forced_prefix` (pending) whatever their state or `pending`;
+/// `auto_on` entries are written active whatever `pending` says.
 fn rewrite_section(
     text: &str,
     s: &Section,
@@ -1765,6 +1774,7 @@ fn rewrite_section(
     entries: &[String],
     forced: &std::collections::BTreeSet<String>,
     forced_prefix: &str,
+    auto_on: &std::collections::BTreeSet<String>,
 ) -> String {
     // An existing section is rewritten in place, the text around it kept byte for byte (a
     // regeneration changes nothing else); a missing one is appended after a blank line.
@@ -1783,7 +1793,7 @@ fn rewrite_section(
     for e in entries {
         if forced.contains(e.as_str()) {
             section.push_str(&format!("{forced_prefix}{e}\n"));
-        } else if active.contains(e.as_str()) {
+        } else if active.contains(e.as_str()) || auto_on.contains(e.as_str()) {
             section.push_str(&format!("{e}\n"));
         } else {
             section.push_str(&format!("{pending}{e}\n"));
@@ -1804,6 +1814,7 @@ fn rewrite_constants_section(
     pending: &str,
     entries: &[String],
     forced: &std::collections::BTreeSet<String>,
+    auto_on: &std::collections::BTreeSet<String>,
 ) -> String {
     rewrite_section(
         text,
@@ -1812,6 +1823,7 @@ fn rewrite_constants_section(
         entries,
         forced,
         CONSTANTS_PENDING,
+        auto_on,
     )
 }
 
@@ -1842,6 +1854,7 @@ fn write_lake_gen(
         &entries,
         &Default::default(),
         g.pending,
+        &Default::default(),
     );
     if ports != text {
         std::fs::write(&path, &ports).map_err(|e| e.to_string())?;
@@ -1877,6 +1890,7 @@ fn write_constants(
     g: &lean_abi_gen::calls::constants::Generated,
     on: bool,
     forced: &std::collections::BTreeSet<String>,
+    auto_on: &std::collections::BTreeSet<String>,
 ) -> Result<(), String> {
     let entries: Vec<String> = g
         .ports
@@ -1888,7 +1902,7 @@ fn write_constants(
         let t = without_constants_section(text);
         format!("{}\n", t.trim_end())
     } else {
-        rewrite_constants_section(text, pending, &entries, forced)
+        rewrite_constants_section(text, pending, &entries, forced, auto_on)
     };
     if ports != text {
         std::fs::write(dir.join("ports.txt"), &ports).map_err(|e| e.to_string())?;
@@ -3803,6 +3817,55 @@ mod tests {
                 "Lake.instInhabitedPackage.default"
             ]
         );
+    }
+
+    /// spec 016 FR46: without `--on` (the lander's regeneration), a wholly covered module's
+    /// computed constant (`auto_on`) is written active, a forced one pending, and any other new
+    /// entry pending; an entry already active stays active.
+    #[test]
+    fn covered_computed_constants_switch_on_without_on() {
+        let text = "A.x = y\n";
+        let entries = vec![
+            "M.a = gen_constants::a".to_string(),
+            "M.b = gen_constants::b".to_string(),
+            "M.c = gen_constants::c".to_string(),
+        ];
+        let forced: std::collections::BTreeSet<String> =
+            ["M.b = gen_constants::b".to_string()].into();
+        let auto_on: std::collections::BTreeSet<String> =
+            ["M.a = gen_constants::a".to_string()].into();
+        let out = super::rewrite_constants_section(
+            text,
+            super::CONSTANTS_PENDING,
+            &entries,
+            &forced,
+            &auto_on,
+        );
+        assert!(out.contains("\nM.a = gen_constants::a\n"), "{out}");
+        assert!(
+            out.contains(&format!(
+                "{}M.b = gen_constants::b\n",
+                super::CONSTANTS_PENDING
+            )),
+            "{out}"
+        );
+        assert!(
+            out.contains(&format!(
+                "{}M.c = gen_constants::c\n",
+                super::CONSTANTS_PENDING
+            )),
+            "{out}"
+        );
+        // A second pass with M.c already active keeps it active.
+        let active = out.replace(&format!("{}M.c", super::CONSTANTS_PENDING), "M.c");
+        let again = super::rewrite_constants_section(
+            &active,
+            super::CONSTANTS_PENDING,
+            &entries,
+            &forced,
+            &auto_on,
+        );
+        assert!(again.contains("\nM.c = gen_constants::c\n"), "{again}");
     }
 
     /// spec 016 FR52: a declaration recorded unreferenced keeps no forward, nor do its boxed and
