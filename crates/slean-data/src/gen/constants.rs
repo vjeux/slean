@@ -85,6 +85,7 @@ lean_obj::import! {
     pap fn p_l_lean_parser_nodefn_2(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Parser_nodeFn" / 4;
     pap fn p_l_lean_parser_rawfn_boxed_2(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Parser_rawFn___boxed" / 4;
     pap fn p_l_lean_persistenthashmap_stats_tostring_0() -> lean_obj::closure::Closure = "l_Lean_PersistentHashMap_Stats_toString" / 1;
+    pap fn p_l_lean_postprocesstraces_instinhabitedtracepostprocessor_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_PostprocessTraces_instInhabitedTracePostprocessor___lam__0___boxed" / 4;
     pap fn p_l_lean_reducibilityhints_compare_boxed_0() -> lean_obj::closure::Closure = "l_Lean_ReducibilityHints_compare___boxed" / 2;
     pap fn p_l_lean_subexpr_instfromjsonfvarid_lam_0_0() -> lean_obj::closure::Closure = "l_Lean_SubExpr_instFromJsonFVarId___lam__0" / 1;
     pap fn p_l_lean_subexpr_insttojsonfvarid_lam_0_0() -> lean_obj::closure::Closure = "l_Lean_SubExpr_instToJsonFVarId___lam__0" / 1;
@@ -103,6 +104,7 @@ lean_obj::import! {
 }
 
 lean_obj::global! {
+    pub static G_L_LEAN_MESSAGEDATA_NIL: lean_obj::Obj = "l_Lean_MessageData_nil";
     pub static G_L_LEAN_PARSER_STRLIT: lean_obj::Obj = "l_Lean_Parser_strLit";
 }
 
@@ -4534,6 +4536,40 @@ pub fn c_l_lean_persistenthashmap_insttostringstats_closed_0() -> lean_obj::Obj 
     V.get().clone()
 }
 
+/// `Lean.PostprocessTraces.instInhabitedTracePostprocessor`
+pub fn c_l_lean_postprocesstraces_instinhabitedtracepostprocessor() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        c_l_lean_postprocesstraces_instinhabitedtracepostprocessor_closed_0()
+    });
+    V.get().clone()
+}
+
+/// `Lean.PostprocessTraces.instInhabitedTracePostprocessor._closed_0`
+pub fn c_l_lean_postprocesstraces_instinhabitedtracepostprocessor_closed_0() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        lean_obj::Value::into_obj(
+            p_l_lean_postprocesstraces_instinhabitedtracepostprocessor_lam_0_boxed_0(),
+        )
+    });
+    V.get().clone()
+}
+
+/// `Lean.PostprocessTraces.instInhabitedTraceTree`
+pub fn c_l_lean_postprocesstraces_instinhabitedtracetree() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| c_l_lean_postprocesstraces_instinhabitedtracetree_closed_0());
+    V.get().clone()
+}
+
+/// `Lean.PostprocessTraces.instInhabitedTraceTree._closed_0`
+pub fn c_l_lean_postprocesstraces_instinhabitedtracetree_closed_0() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = G_L_LEAN_MESSAGEDATA_NIL.get().clone();
+        lean_obj::Obj::new_ctor(1, [x_1.clone()], 0).finish()
+    });
+    V.get().clone()
+}
+
 /// `Lean.PostprocessTraces.postprocessStoredTracesCmd`
 pub fn c_l_lean_postprocesstraces_postprocessstoredtracescmd() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
@@ -4670,6 +4706,228 @@ pub fn c_l_lean_postprocesstraces_postprocessstoredtracescmd_closed_8() -> lean_
 pub fn c_l_lean_postprocesstraces_postprocessstoredtracescmd_closed_9() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("term")));
+    V.get().clone()
+}
+
+/// `Lean.PostprocessTraces.postprocessTracesCmd`
+pub fn c_l_lean_postprocesstraces_postprocesstracescmd() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| c_l_lean_postprocesstraces_postprocesstracescmd_closed_23());
+    V.get().clone()
+}
+
+/// `Lean.PostprocessTraces.postprocessTracesCmd._closed_0`
+pub fn c_l_lean_postprocesstraces_postprocesstracescmd_closed_0() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("Lean")));
+    V.get().clone()
+}
+
+/// `Lean.PostprocessTraces.postprocessTracesCmd._closed_1`
+pub fn c_l_lean_postprocesstraces_postprocesstracescmd_closed_1() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        lean_obj::Value::into_obj(lean_obj::LString::new("PostprocessTraces"))
+    });
+    V.get().clone()
+}
+
+/// `Lean.PostprocessTraces.postprocessTracesCmd._closed_10`
+pub fn c_l_lean_postprocesstraces_postprocesstracescmd_closed_10() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(0));
+        let x_2 = c_l_lean_postprocesstraces_postprocesstracescmd_closed_9();
+        lean_obj::Obj::new_ctor(7, [x_2.clone(), x_1.clone()], 0).finish()
+    });
+    V.get().clone()
+}
+
+/// `Lean.PostprocessTraces.postprocessTracesCmd._closed_11`
+pub fn c_l_lean_postprocesstraces_postprocesstracescmd_closed_11() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_postprocesstraces_postprocesstracescmd_closed_10();
+        let x_2 = c_l_lean_postprocesstraces_postprocesstracescmd_closed_7();
+        let x_3 = c_l_lean_postprocesstraces_postprocesstracescmd_closed_5();
+        lean_obj::Obj::new_ctor(2, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
+    });
+    V.get().clone()
+}
+
+/// `Lean.PostprocessTraces.postprocessTracesCmd._closed_12`
+pub fn c_l_lean_postprocesstraces_postprocesstracescmd_closed_12() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new(" in")));
+    V.get().clone()
+}
+
+/// `Lean.PostprocessTraces.postprocessTracesCmd._closed_13`
+pub fn c_l_lean_postprocesstraces_postprocesstracescmd_closed_13() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_postprocesstraces_postprocesstracescmd_closed_12();
+        lean_obj::Obj::new_ctor(5, [x_1.clone()], 0).finish()
+    });
+    V.get().clone()
+}
+
+/// `Lean.PostprocessTraces.postprocessTracesCmd._closed_14`
+pub fn c_l_lean_postprocesstraces_postprocesstracescmd_closed_14() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_postprocesstraces_postprocesstracescmd_closed_13();
+        let x_2 = c_l_lean_postprocesstraces_postprocesstracescmd_closed_11();
+        let x_3 = c_l_lean_postprocesstraces_postprocesstracescmd_closed_5();
+        lean_obj::Obj::new_ctor(2, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
+    });
+    V.get().clone()
+}
+
+/// `Lean.PostprocessTraces.postprocessTracesCmd._closed_15`
+pub fn c_l_lean_postprocesstraces_postprocesstracescmd_closed_15() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("ppLine")));
+    V.get().clone()
+}
+
+/// `Lean.PostprocessTraces.postprocessTracesCmd._closed_16`
+pub fn c_l_lean_postprocesstraces_postprocesstracescmd_closed_16() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_postprocesstraces_postprocesstracescmd_closed_15();
+        f_l_lean_name_mkstr1(x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `Lean.PostprocessTraces.postprocessTracesCmd._closed_17`
+pub fn c_l_lean_postprocesstraces_postprocesstracescmd_closed_17() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_postprocesstraces_postprocesstracescmd_closed_16();
+        lean_obj::Obj::new_ctor(0, [x_1.clone()], 0).finish()
+    });
+    V.get().clone()
+}
+
+/// `Lean.PostprocessTraces.postprocessTracesCmd._closed_18`
+pub fn c_l_lean_postprocesstraces_postprocesstracescmd_closed_18() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_postprocesstraces_postprocesstracescmd_closed_17();
+        let x_2 = c_l_lean_postprocesstraces_postprocesstracescmd_closed_14();
+        let x_3 = c_l_lean_postprocesstraces_postprocesstracescmd_closed_5();
+        lean_obj::Obj::new_ctor(2, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
+    });
+    V.get().clone()
+}
+
+/// `Lean.PostprocessTraces.postprocessTracesCmd._closed_19`
+pub fn c_l_lean_postprocesstraces_postprocesstracescmd_closed_19() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("command")));
+    V.get().clone()
+}
+
+/// `Lean.PostprocessTraces.postprocessTracesCmd._closed_2`
+pub fn c_l_lean_postprocesstraces_postprocesstracescmd_closed_2() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        lean_obj::Value::into_obj(lean_obj::LString::new("postprocessTracesCmd"))
+    });
+    V.get().clone()
+}
+
+/// `Lean.PostprocessTraces.postprocessTracesCmd._closed_20`
+pub fn c_l_lean_postprocesstraces_postprocesstracescmd_closed_20() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_postprocesstraces_postprocesstracescmd_closed_19();
+        f_l_lean_name_mkstr1(x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `Lean.PostprocessTraces.postprocessTracesCmd._closed_21`
+pub fn c_l_lean_postprocesstraces_postprocesstracescmd_closed_21() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(0));
+        let x_2 = c_l_lean_postprocesstraces_postprocesstracescmd_closed_20();
+        lean_obj::Obj::new_ctor(7, [x_2.clone(), x_1.clone()], 0).finish()
+    });
+    V.get().clone()
+}
+
+/// `Lean.PostprocessTraces.postprocessTracesCmd._closed_22`
+pub fn c_l_lean_postprocesstraces_postprocesstracescmd_closed_22() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_postprocesstraces_postprocesstracescmd_closed_21();
+        let x_2 = c_l_lean_postprocesstraces_postprocesstracescmd_closed_18();
+        let x_3 = c_l_lean_postprocesstraces_postprocesstracescmd_closed_5();
+        lean_obj::Obj::new_ctor(2, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
+    });
+    V.get().clone()
+}
+
+/// `Lean.PostprocessTraces.postprocessTracesCmd._closed_23`
+pub fn c_l_lean_postprocesstraces_postprocesstracescmd_closed_23() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_postprocesstraces_postprocesstracescmd_closed_22();
+        let x_2 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(1022));
+        let x_3 = c_l_lean_postprocesstraces_postprocesstracescmd_closed_3();
+        lean_obj::Obj::new_ctor(3, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
+    });
+    V.get().clone()
+}
+
+/// `Lean.PostprocessTraces.postprocessTracesCmd._closed_3`
+pub fn c_l_lean_postprocesstraces_postprocesstracescmd_closed_3() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_postprocesstraces_postprocesstracescmd_closed_2();
+        let x_2 = c_l_lean_postprocesstraces_postprocesstracescmd_closed_1();
+        let x_3 = c_l_lean_postprocesstraces_postprocesstracescmd_closed_0();
+        f_l_lean_name_mkstr3(x_3.clone(), x_2.clone(), x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `Lean.PostprocessTraces.postprocessTracesCmd._closed_4`
+pub fn c_l_lean_postprocesstraces_postprocesstracescmd_closed_4() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("andthen")));
+    V.get().clone()
+}
+
+/// `Lean.PostprocessTraces.postprocessTracesCmd._closed_5`
+pub fn c_l_lean_postprocesstraces_postprocesstracescmd_closed_5() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_postprocesstraces_postprocesstracescmd_closed_4();
+        f_l_lean_name_mkstr1(x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `Lean.PostprocessTraces.postprocessTracesCmd._closed_6`
+pub fn c_l_lean_postprocesstraces_postprocesstracescmd_closed_6() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        lean_obj::Value::into_obj(lean_obj::LString::new("postprocess_traces "))
+    });
+    V.get().clone()
+}
+
+/// `Lean.PostprocessTraces.postprocessTracesCmd._closed_7`
+pub fn c_l_lean_postprocesstraces_postprocesstracescmd_closed_7() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_postprocesstraces_postprocesstracescmd_closed_6();
+        lean_obj::Obj::new_ctor(5, [x_1.clone()], 0).finish()
+    });
+    V.get().clone()
+}
+
+/// `Lean.PostprocessTraces.postprocessTracesCmd._closed_8`
+pub fn c_l_lean_postprocesstraces_postprocesstracescmd_closed_8() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("term")));
+    V.get().clone()
+}
+
+/// `Lean.PostprocessTraces.postprocessTracesCmd._closed_9`
+pub fn c_l_lean_postprocesstraces_postprocesstracescmd_closed_9() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_postprocesstraces_postprocesstracescmd_closed_8();
+        f_l_lean_name_mkstr1(x_1.clone())
+    });
     V.get().clone()
 }
 
