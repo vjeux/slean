@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 233f27750bd624e6
+//! ports.txt fingerprint: f5f55e89bd278100
 
 lean_obj::export! {
     module lean = "Lean";
@@ -1453,6 +1453,22 @@ lean_obj::export! {
         fn l_Lean_Json_instCoeRawStringStructured___lam__0(x0: lean_obj::Obj) -> lean_obj::Obj;
     }
     global l_Lean_Json_instCoeRawStringStructured = crate::data::json::inst_coe_raw_string_structured;
+}
+
+lean_obj::export! {
+    module lean_data_json_fromtojson = "Lean.Data.Json.FromToJson";
+    initializers runtime_initialize_Lean_Data_Json_FromToJson, meta_initialize_Lean_Data_Json_FromToJson, initialize_Lean_Data_Json_FromToJson;
+    imports [
+        Lean_Data_Json_FromToJson_Basic: runtime_initialize_Lean_Data_Json_FromToJson_Basic, initialize_Lean_Data_Json_FromToJson_Basic;
+        Lean_Data_Json_FromToJson_Extra: runtime_initialize_Lean_Data_Json_FromToJson_Extra, initialize_Lean_Data_Json_FromToJson_Extra;
+    ];
+    phases runtime [runtime_initialize_Lean_Data_Json_FromToJson_Basic, runtime_initialize_Lean_Data_Json_FromToJson_Extra] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
 }
 
 lean_obj::export! {
@@ -6591,8 +6607,9 @@ lean_obj::export! {
         l_Lean_instInhabitedPersistentArray_default___redArg___boxed(O) -> O; // Lean.instInhabitedPersistentArray.default._redArg (boxed)
     ];
     aliases [];
-    globals [l_Lean_PersistentArray_tooBig];
-    scalar_globals [l_Lean_PersistentArray_branching: usize, l_Lean_PersistentArray_initShift: usize];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [constant l_Lean_PersistentArray_initShift "Lean.PersistentArray.initShift" usize, constant l_Lean_PersistentArray_branching "Lean.PersistentArray.branching" usize, constant l_Lean_PersistentArray_tooBig "Lean.PersistentArray.tooBig"] meta [];
     port "Lean.PersistentArrayNode.isNode" = crate::data::persistent_array::is_node {
         fn l_Lean_PersistentArrayNode_isNode(x0: _ O, x1: &lean_types::lean::data::persistent_array::PersistentArrayNode<lean_obj::Obj>) -> bool;
         boxed l_Lean_PersistentArrayNode_isNode___boxed;
@@ -6671,6 +6688,9 @@ lean_obj::export! {
         fn l_Lean_PersistentArray_push(x0: _ O, x1: lean_types::lean::data::persistent_array::PersistentArray<lean_obj::Obj>, x2: lean_obj::Obj) -> lean_types::lean::data::persistent_array::PersistentArray<lean_obj::Obj>;
         red_arg l_Lean_PersistentArray_push___redArg(x1, x2);
     }
+    global l_Lean_PersistentArray_initShift: usize = crate::data::persistent_array::init_shift;
+    global l_Lean_PersistentArray_branching: usize = crate::data::persistent_array::branching;
+    global l_Lean_PersistentArray_tooBig = crate::data::persistent_array::too_big;
     port "Lean.PersistentArray.popLeaf" = crate::data::persistent_array::pop_leaf {
         fn l_Lean_PersistentArray_popLeaf(x0: _ O, x1: lean_types::lean::data::persistent_array::PersistentArrayNode<lean_obj::Obj>) -> lean_types::Prod<lean_types::Option<lean_obj::LArray<lean_obj::Obj>>, lean_obj::LArray<lean_types::lean::data::persistent_array::PersistentArrayNode<lean_obj::Obj>>>;
         red_arg l_Lean_PersistentArray_popLeaf___redArg(x1);
@@ -6989,13 +7009,18 @@ lean_obj::export! {
         l_Lean_PersistentHashMap_toList___redArg(O) -> O; // Lean.PersistentHashMap.toList._redArg def (Object) : TObject
     ];
     aliases [];
-    globals [l_Lean_PersistentHashMap_maxCollisions];
-    scalar_globals [l_Lean_PersistentHashMap_branching: usize, l_Lean_PersistentHashMap_maxDepth: usize, l_Lean_PersistentHashMap_shift: usize];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [constant l_Lean_PersistentHashMap_shift "Lean.PersistentHashMap.shift" usize, constant l_Lean_PersistentHashMap_branching "Lean.PersistentHashMap.branching" usize, constant l_Lean_PersistentHashMap_maxDepth "Lean.PersistentHashMap.maxDepth" usize, constant l_Lean_PersistentHashMap_maxCollisions "Lean.PersistentHashMap.maxCollisions"] meta [];
     port "Lean.PersistentHashMap.instInhabited" = crate::data::persistent_hash_map::inst_inhabited {
         fn l_Lean_PersistentHashMap_instInhabited(x0: _ O, x1: _ O, x2: &lean_types::init::prelude::BEq<lean_obj::Obj>, x3: &lean_types::init::prelude::Hashable<lean_obj::Obj>) -> lean_types::init::prelude::Inhabited<lean_types::lean::data::persistent_hash_map::PersistentHashMap<lean_obj::Obj, lean_obj::Obj>>;
         boxed l_Lean_PersistentHashMap_instInhabited___boxed;
         red_arg l_Lean_PersistentHashMap_instInhabited___redArg(void) boxed l_Lean_PersistentHashMap_instInhabited___redArg___boxed;
     }
+    global l_Lean_PersistentHashMap_shift: usize = crate::data::persistent_hash_map::shift;
+    global l_Lean_PersistentHashMap_branching: usize = crate::data::persistent_hash_map::branching;
+    global l_Lean_PersistentHashMap_maxDepth: usize = crate::data::persistent_hash_map::max_depth;
+    global l_Lean_PersistentHashMap_maxCollisions = crate::data::persistent_hash_map::max_collisions;
     port "Lean.PersistentHashMap.instForInProdOfMonad" = crate::data::persistent_hash_map::inst_for_in_prod_of_monad {
         fn l_Lean_PersistentHashMap_instForInProdOfMonad(x0: _ O, x1: _ O, x2: _ O, x3: &lean_types::init::prelude::BEq<lean_obj::Obj>, x4: &lean_types::init::prelude::Hashable<lean_obj::Obj>, x5: lean_types::init::prelude::Monad<lean_obj::Obj>) -> lean_types::init::core::ForIn<lean_obj::Obj, lean_types::lean::data::persistent_hash_map::PersistentHashMap<lean_obj::Obj, lean_obj::Obj>>;
         boxed l_Lean_PersistentHashMap_instForInProdOfMonad___boxed;
@@ -11892,8 +11917,9 @@ lean_obj::export! {
         l_Lean_SubExpr_Pos_instDecidableEq___boxed(O, O) -> O; // Lean.SubExpr.Pos.instDecidableEq (boxed)
     ];
     aliases [];
-    globals [l_Lean_SubExpr_Pos_instEmptyCollection, l_Lean_SubExpr_Pos_instInhabited, l_Lean_SubExpr_Pos_maxChildren, l_Lean_SubExpr_Pos_root, l_Lean_SubExpr_Pos_typeCoord];
+    globals [];
     scalar_globals [];
+    init_steps runtime [constant l_Lean_SubExpr_Pos_maxChildren "Lean.SubExpr.Pos.maxChildren", constant l_Lean_SubExpr_Pos_typeCoord "Lean.SubExpr.Pos.typeCoord", constant l_Lean_SubExpr_Pos_root "Lean.SubExpr.Pos.root", constant l_Lean_SubExpr_Pos_instInhabited "Lean.SubExpr.Pos.instInhabited", constant l_Lean_SubExpr_Pos_instEmptyCollection "Lean.SubExpr.Pos.instEmptyCollection", constant l_Lean_instInhabitedSubExpr_default "Lean.instInhabitedSubExpr.default", constant l_Lean_instInhabitedSubExpr "Lean.instInhabitedSubExpr"] meta [];
     global l_Lean_instInhabitedSubExpr = crate::derived::lean_inst_inhabited_sub_expr;
     global l_Lean_instInhabitedSubExpr_default = crate::derived::lean_inst_inhabited_sub_expr_default;
     port "Lean.SubExpr.instFromJsonGoalLocation.fromJson" = crate::derived::lean_sub_expr_inst_from_json_goal_location_from_json {
@@ -11924,6 +11950,11 @@ lean_obj::export! {
         fn l_Lean_SubExpr_Pos_head(x0: &lean_obj::Nat) -> lean_obj::Nat;
         boxed l_Lean_SubExpr_Pos_head___boxed;
     }
+    global l_Lean_SubExpr_Pos_maxChildren = crate::vocab::sub_expr::max_children;
+    global l_Lean_SubExpr_Pos_typeCoord = crate::vocab::sub_expr::type_coord;
+    global l_Lean_SubExpr_Pos_root = crate::vocab::sub_expr::root;
+    global l_Lean_SubExpr_Pos_instInhabited = crate::vocab::sub_expr::inst_inhabited;
+    global l_Lean_SubExpr_Pos_instEmptyCollection = crate::vocab::sub_expr::inst_empty_collection;
     port "Lean.SubExpr.Pos.tail" = crate::vocab::sub_expr::tail {
         fn l_Lean_SubExpr_Pos_tail(x0: &lean_obj::Nat) -> lean_obj::Nat;
         boxed l_Lean_SubExpr_Pos_tail___boxed;
@@ -15182,5 +15213,5 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    entry_points [lean, lean_data, lean_data_array, lean_data_assoclist, lean_data_declarationrange, lean_data_editdistance, lean_data_format, lean_data_fuzzymatching, lean_data_html_basic, lean_data_html_charref, lean_data_html_elab, lean_data_html_printer, lean_data_html_spec, lean_data_html_syntax, lean_data_iterators_producers_persistenthashmap, lean_data_json, lean_data_json_basic, lean_data_json_fromtojson_basic, lean_data_json_fromtojson_extra, lean_data_json_parser, lean_data_json_printer, lean_data_json_stream, lean_data_jsonrpc, lean_data_kvmap, lean_data_lbool, lean_data_loption, lean_data_lsp, lean_data_lsp_basic, lean_data_lsp_basicaux, lean_data_lsp_cancelparams, lean_data_lsp_capabilities, lean_data_lsp_client, lean_data_lsp_codeactions, lean_data_lsp_communication, lean_data_lsp_diagnostics, lean_data_lsp_extra, lean_data_lsp_initshutdown, lean_data_lsp_internal, lean_data_lsp_ipc, lean_data_lsp_languagefeatures, lean_data_lsp_textsync, lean_data_lsp_utf16, lean_data_lsp_window, lean_data_lsp_workspace, lean_data_name, lean_data_namemap, lean_data_namemap_basic, lean_data_nametrie, lean_data_opendecl, lean_data_options, lean_data_ppcontext, lean_data_persistentarray, lean_data_persistenthashmap, lean_data_persistenthashset, lean_data_position, lean_data_prefixtree, lean_data_rarray, lean_data_rbmap, lean_data_rbtree, lean_data_smap, lean_data_sset, lean_data_trie, lean_declaration, lean_docstring_types, lean_elab_infotree_types, lean_expr, lean_importingflag, lean_level, lean_localcontext, lean_message, lean_metavarcontext, lean_postprocesstraces, lean_postprocesstraces_storedtraces, lean_subexpr, lean_syntax, lean_toexpr, lean_util, lean_util_collectfvars, lean_util_collectlevelmvars, lean_util_collectlevelparams, lean_util_collectloosebvars, lean_util_collectmvars, lean_util_diff, lean_util_fvarsubset, lean_util_findexpr, lean_util_findlevelmvar, lean_util_findmvar, lean_util_foldconsts, lean_util_foreachexpr, lean_util_foreachexprwhere, lean_util_hasconstcache, lean_util_heartbeats, lean_util_lakepath, lean_util_leanoptions, lean_util_monadbacktrack, lean_util_monadcache, lean_util_numapps, lean_util_numobjs, lean_util_occurscheck, lean_util_paramminimizer, lean_util_path, lean_util_profile, lean_util_profiler, lean_util_profilerserver, lean_util_ptrset, lean_util_recdepth, lean_util_recognizers, lean_util_replaceexpr, lean_util_replacelevel, lean_util_scc, lean_util_sharecommon, lean_util_sorry, lean_util_sortexprs, lean_util_trace, lean_util_unusedbinders];
+    entry_points [lean, lean_data, lean_data_array, lean_data_assoclist, lean_data_declarationrange, lean_data_editdistance, lean_data_format, lean_data_fuzzymatching, lean_data_html_basic, lean_data_html_charref, lean_data_html_elab, lean_data_html_printer, lean_data_html_spec, lean_data_html_syntax, lean_data_iterators_producers_persistenthashmap, lean_data_json, lean_data_json_basic, lean_data_json_fromtojson, lean_data_json_fromtojson_basic, lean_data_json_fromtojson_extra, lean_data_json_parser, lean_data_json_printer, lean_data_json_stream, lean_data_jsonrpc, lean_data_kvmap, lean_data_lbool, lean_data_loption, lean_data_lsp, lean_data_lsp_basic, lean_data_lsp_basicaux, lean_data_lsp_cancelparams, lean_data_lsp_capabilities, lean_data_lsp_client, lean_data_lsp_codeactions, lean_data_lsp_communication, lean_data_lsp_diagnostics, lean_data_lsp_extra, lean_data_lsp_initshutdown, lean_data_lsp_internal, lean_data_lsp_ipc, lean_data_lsp_languagefeatures, lean_data_lsp_textsync, lean_data_lsp_utf16, lean_data_lsp_window, lean_data_lsp_workspace, lean_data_name, lean_data_namemap, lean_data_namemap_basic, lean_data_nametrie, lean_data_opendecl, lean_data_options, lean_data_ppcontext, lean_data_persistentarray, lean_data_persistenthashmap, lean_data_persistenthashset, lean_data_position, lean_data_prefixtree, lean_data_rarray, lean_data_rbmap, lean_data_rbtree, lean_data_smap, lean_data_sset, lean_data_trie, lean_declaration, lean_docstring_types, lean_elab_infotree_types, lean_expr, lean_importingflag, lean_level, lean_localcontext, lean_message, lean_metavarcontext, lean_postprocesstraces, lean_postprocesstraces_storedtraces, lean_subexpr, lean_syntax, lean_toexpr, lean_util, lean_util_collectfvars, lean_util_collectlevelmvars, lean_util_collectlevelparams, lean_util_collectloosebvars, lean_util_collectmvars, lean_util_diff, lean_util_fvarsubset, lean_util_findexpr, lean_util_findlevelmvar, lean_util_findmvar, lean_util_foldconsts, lean_util_foreachexpr, lean_util_foreachexprwhere, lean_util_hasconstcache, lean_util_heartbeats, lean_util_lakepath, lean_util_leanoptions, lean_util_monadbacktrack, lean_util_monadcache, lean_util_numapps, lean_util_numobjs, lean_util_occurscheck, lean_util_paramminimizer, lean_util_path, lean_util_profile, lean_util_profiler, lean_util_profilerserver, lean_util_ptrset, lean_util_recdepth, lean_util_recognizers, lean_util_replaceexpr, lean_util_replacelevel, lean_util_scc, lean_util_sharecommon, lean_util_sorry, lean_util_sortexprs, lean_util_trace, lean_util_unusedbinders];
 }
