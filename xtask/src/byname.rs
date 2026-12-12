@@ -134,6 +134,16 @@ pub const DYNAMIC: &[(&str, &str, &str)] = &[
         "slean-ir's spec 015 FR15 test: each name of JIT_RUNTIME_IMPORTS (listed as jit-import rows)",
     ),
     (
+        "crates/slean-ir/src/jit/shim.rs",
+        "lookup_symbol",
+        "the plugin shim (spec 015 FR18): the symbols a library Dynlib.load opens imports (its ELF dynamic symbols), checked against this process",
+    ),
+    (
+        "crates/slean-ir/tests/plugin_shim.rs",
+        "lookup_symbol",
+        "slean-ir's spec 015 FR18 test: the symbols Lean's prebuilt Beam plugin imports",
+    ),
+    (
         "crates/slean-frontend/src/cpp/dynlib.rs",
         "*",
         "Lean's loadDynlib / Symbol.runAsInit: user dynlibs and the init symbols Lean's code names",

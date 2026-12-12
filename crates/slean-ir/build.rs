@@ -39,4 +39,7 @@ fn main() {
     // `slean_aot_resolve`, which the `slean-ir` binary references and exports.
     println!("cargo:rustc-link-arg-bins=-Wl,--export-dynamic-symbol=slean_ir_throw");
     println!("cargo:rustc-link-arg-bins=-Wl,--export-dynamic-symbol=slean_aot_resolve");
+    // And a shim the tests load (spec 015 FR18).
+    println!("cargo:rustc-link-arg-tests=-Wl,--export-dynamic-symbol=slean_ir_throw");
+    println!("cargo:rustc-link-arg-tests=-Wl,--export-dynamic-symbol=slean_aot_resolve");
 }

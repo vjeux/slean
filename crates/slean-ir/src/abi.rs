@@ -221,12 +221,55 @@ const RTLD_GLOBAL: c_int = 0x100;
 /// `RTLD_GLOBAL`: glibc's 0x100, macOS's 0x8.
 #[cfg(target_os = "macos")]
 const RTLD_GLOBAL: c_int = 0x8;
+/// `RTLD_NOLOAD`: only a handle of a library already loaded (glibc's 4, macOS's 0x10).
+#[cfg(not(target_os = "macos"))]
+const RTLD_NOLOAD: c_int = 4;
+#[cfg(target_os = "macos")]
+const RTLD_NOLOAD: c_int = 0x10;
 /// `RTLD_DEFAULT`: null with glibc, `(void *)-2` on macOS.
 #[cfg(not(target_os = "macos"))]
 const RTLD_DEFAULT: *mut c_void = std::ptr::null_mut();
 /// `RTLD_DEFAULT`: null with glibc, `(void *)-2` on macOS.
 #[cfg(target_os = "macos")]
 const RTLD_DEFAULT: *mut c_void = std::ptr::without_provenance_mut(usize::MAX - 1);
+
+/// Whether a shared library named `name` (its SONAME, or the name it was loaded under) is loaded
+/// in this process. The handle `RTLD_NOLOAD` gives stays open: a loaded library stays loaded.
+pub fn is_loaded(name: &str) -> bool {
+    let Ok(c) = CString::new(name) else {
+        return false;
+    };
+    // RTLD_NOLOAD loads nothing.
+    dl_open(&c, RTLD_NOW | RTLD_NOLOAD).is_ok()
+}
+
+/// Runs the module initializer `sym` (`lean_object* sym(uint8_t builtin)`, as `runModInit`
+/// does) if this process has it: `None` when it has not; else whether it succeeded, an error
+/// shown on stderr as Lean shows it.
+pub fn run_initializer(sym: &str, builtin: bool) -> Option<bool> {
+    let p = lookup_symbol(sym);
+    if p.is_null() {
+        return None;
+    }
+    // SAFETY: `p` is a module initializer, `lean_object *(uint8_t)` returning an owned `IO`
+    // result; the runtime is initialized.
+    unsafe {
+        let f = std::mem::transmute::<*mut c_void, unsafe extern "C-unwind" fn(u8) -> Obj>(p);
+        let r = f(u8::from(builtin));
+        let ok = lean_io_result_is_ok(r);
+        if !ok {
+            lean_io_result_show_error(r);
+        }
+        lean_dec(r);
+        Some(ok)
+    }
+}
+
+/// Opens the shared library `path` globally (`RTLD_NOW | RTLD_GLOBAL`), and only that: no
+/// heartbeat switch, no listing among the ahead-of-time libraries ([`load_library`]).
+pub fn open_library(path: &Path) -> Result<(), String> {
+    open_global(path).map(|_| ())
+}
 
 /// Symbols defined at run time (code compiled by `slean-ir`), consulted before the process's own.
 fn registered_symbols() -> &'static std::sync::RwLock<std::collections::HashMap<String, usize>> {
@@ -259,18 +302,27 @@ pub fn lookup_symbol(name: &str) -> *mut c_void {
 /// Opens the shared library `path` globally (`RTLD_NOW | RTLD_GLOBAL`).
 fn open_global(path: &Path) -> Result<*mut c_void, String> {
     let c = CString::new(path.to_string_lossy().as_bytes()).map_err(|e| e.to_string())?;
-    // SAFETY: dlopen with a valid C string; after a failed dlopen, dlerror returns a C string.
+    dl_open(&c, RTLD_NOW | RTLD_GLOBAL).map_err(|e| format!("cannot load {}: {e}", path.display()))
+}
+
+/// `dlopen(name, flags)`: the handle, or `dlerror`'s message.
+fn dl_open(name: &std::ffi::CStr, flags: c_int) -> Result<*mut c_void, String> {
+    // SAFETY: dlopen with a valid C string; dlerror returns a C string, or null when nothing
+    // failed (a `RTLD_NOLOAD` miss sets no error).
     let (h, err) = unsafe {
-        let h = dlopen(c.as_ptr(), RTLD_NOW | RTLD_GLOBAL);
+        let h = dlopen(name.as_ptr(), flags);
         let err = h.is_null().then(|| {
-            std::ffi::CStr::from_ptr(dlerror())
-                .to_string_lossy()
-                .into_owned()
+            let e = dlerror();
+            if e.is_null() {
+                "not loaded".to_string()
+            } else {
+                std::ffi::CStr::from_ptr(e).to_string_lossy().into_owned()
+            }
         });
         (h, err)
     };
     match err {
-        Some(e) => Err(format!("cannot load {}: {e}", path.display())),
+        Some(e) => Err(e),
         None => Ok(h),
     }
 }

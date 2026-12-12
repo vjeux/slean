@@ -58,16 +58,29 @@ fn last_dl_error() -> String {
     }
 }
 
+/// spec 015 FR18 (perf-jit, slean-ir's plugin shim): before the library `file` is opened, the
+/// SONAME stubs of Lean's shared libraries, and the functions it imports that this binary lacks
+/// (Lean's specializations, on a binary without Lean's compiled code) compiled from their IR,
+/// loaded first; a failure leaves the load as it was, noted in the probe log.
+fn prepare(file: &CStr) {
+    let file = file.to_string_lossy();
+    match slean_ir::jit::shim::prepare(std::path::Path::new(&*file)) {
+        Ok(None) => {}
+        Ok(Some(lib)) => slean_ir::probe::line(&format!("plugin-shim\t{file}\t{}", lib.display())),
+        Err(e) => slean_ir::probe::line(&format!("plugin-shim-error\t{file}\t{e}")),
+    }
+}
+
 /// `Dynlib.load : System.FilePath → IO Dynlib`: `path` borrowed.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn lean_dynlib_load(path: *mut lean_object) -> *mut lean_object {
     // Both dynlibs and plugins are loaded with RTLD_GLOBAL, so the interpreter finds plugin
     // definitions that are also imported.
+    // SAFETY: `path` is a borrowed Lean string, its C string valid while it lives.
     let h = unsafe {
-        dlopen(
-            lean_string_cstr(path) as *const c_char,
-            RTLD_LAZY | RTLD_GLOBAL,
-        )
+        let file = lean_string_cstr(path) as *const c_char;
+        prepare(CStr::from_ptr(file));
+        dlopen(file, RTLD_LAZY | RTLD_GLOBAL)
     };
     if h.is_null() {
         return io_error(&format!("error loading library, {}", last_dl_error()));

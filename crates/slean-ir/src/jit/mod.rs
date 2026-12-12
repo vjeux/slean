@@ -33,6 +33,7 @@ use crate::types::*;
 
 pub mod aot;
 mod ops;
+pub mod shim;
 
 /// What the compiler needs to know about the declarations it compiles and calls.
 pub trait JitEnv: Env {
@@ -603,7 +604,7 @@ fn cranelift_settings(pic: bool, verify: bool) -> [(&'static str, &'static str);
 
 /// The Cranelift ISA for the host ([`cranelift_settings`]): position-independent code for shared
 /// libraries (`pic`), else code for this process.
-fn host_isa(pic: bool) -> Result<cranelift_codegen::isa::OwnedTargetIsa, String> {
+pub(crate) fn host_isa(pic: bool) -> Result<cranelift_codegen::isa::OwnedTargetIsa, String> {
     let mut flags = settings::builder();
     for (k, v) in cranelift_settings(pic, verify_ir()) {
         flags

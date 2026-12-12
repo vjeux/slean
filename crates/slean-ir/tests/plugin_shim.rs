@@ -1,0 +1,73 @@
+//! spec 015 FR18: a plugin's shim, compiled for a process that lacks functions the plugin imports.
+
+use std::collections::HashSet;
+
+use slean_ir::abi;
+use slean_ir::jit::shim;
+
+/// The names of the dynamic symbols the ELF shared object `path` defines and those it imports.
+fn dynamic_symbols(path: &std::path::Path) -> (HashSet<String>, HashSet<String>) {
+    use cranelift_object::object::read::{Object, ObjectSymbol};
+    let data = std::fs::read(path).unwrap();
+    let file = cranelift_object::object::File::parse(&*data).unwrap();
+    let (mut defined, mut imported) = (HashSet::new(), HashSet::new());
+    for s in file.dynamic_symbols() {
+        let name = s.name().unwrap().to_string();
+        if s.is_undefined() {
+            imported.insert(name);
+        } else {
+            defined.insert(name);
+        }
+    }
+    (defined, imported)
+}
+
+/// spec 015 FR18: for a process with Lean's runtime but neither Lake nor the specializations
+/// Lean's prebuilt Beam plugin imports, the shim defines every function and module initializer
+/// the plugin imports and the process lacks (Lake.Util.NativeLib compiled whole, the
+/// specializations closed over their callees), imports only what the process has, loads
+/// (`RTLD_NOW`), and is built once per symbol set.
+#[test]
+fn a_shim_defines_what_the_process_lacks_and_imports_what_it_has() {
+    // Object code calls these, which build.rs exports from this test binary.
+    std::hint::black_box(slean_ir::interp::slean_ir_throw as *const ());
+    std::hint::black_box(slean_ir::jit::aot::slean_aot_resolve as *const ());
+    let dir = abi::toolchain_dir().expect("Lean v4.36.0 toolchain");
+    abi::load_toolchain(&dir).expect("load libleanshared");
+    let plugin = dir.join("lib/lean-beam/libbeam_Beam_LSP.so");
+    let lacked: HashSet<String> = shim::undefined_symbols(&plugin)
+        .unwrap()
+        .into_iter()
+        .filter(|s| {
+            s.contains("_spec_") || s.starts_with("l_Lake") || s.starts_with("initialize_Lake")
+        })
+        .collect();
+    assert!(lacked.contains("initialize_Lake_Util_NativeLib"));
+    let has = |s: &str| !lacked.contains(s) && !abi::lookup_symbol(s).is_null();
+    let out = std::env::temp_dir().join(format!("slean-shim-test-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&out);
+    let search = [dir.join("lib/lean")];
+    let (lib, name) = shim::build(&plugin, &search, &out, &has)
+        .expect("the shim")
+        .expect("a shim is needed");
+    let (defined, imported) = dynamic_symbols(&lib);
+    for s in &lacked {
+        assert!(defined.contains(s), "{s}: not defined by the shim");
+    }
+    for s in imported
+        .iter()
+        .filter(|s| s.starts_with("l_") || s.starts_with("initialize_"))
+    {
+        assert!(has(s), "{s}: imported, but the process lacks it");
+    }
+    abi::load_library(&lib).expect("the shim loads");
+    // Cached: the same symbols give the same library, not rebuilt.
+    let modified = std::fs::metadata(&lib).unwrap().modified().unwrap();
+    let (again, again_name) = shim::build(&plugin, &search, &out, &has).unwrap().unwrap();
+    assert_eq!((&again, &again_name), (&lib, &name));
+    assert_eq!(
+        std::fs::metadata(&again).unwrap().modified().unwrap(),
+        modified
+    );
+    let _ = std::fs::remove_dir_all(&out);
+}
