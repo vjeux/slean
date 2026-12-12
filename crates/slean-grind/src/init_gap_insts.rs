@@ -1,8 +1,9 @@
-//! `Lean.Meta.Tactic.Grind.Arith.Linear.LinearM`'s computed instance `instMonadRingStateLinearM`
-//! (src/Lean/Meta/Tactic/Grind/Arith/Linear/LinearM.lean: `instance : MonadRingState LinearM
-//! where getRingState := withRingM getRingState; modifyRingState f := withRingM do
-//! modifyRingState f`), with its lambdas, so that the module's initializer has nothing computed
-//! left (spec 002 FR46 init-gaps). Ported by compiler-ir (kernel-perf's link-check slice).
+//! Initializer-computed instances of grind's modules, ported by hand so that each module's
+//! initializer has nothing computed left (spec 002 FR46 init-gaps; compiler-ir, from kernel-perf's
+//! link-check slice): `Arith.Linear.LinearM`'s `instMonadRingStateLinearM`
+//! (src/Lean/Meta/Tactic/Grind/Arith/Linear/LinearM.lean), `AC.PP`'s `instMonadGetStructM`
+//! (AC/PP.lean), `Types`' `instInhabitedMethods` (Types.lean), `EMatchDiagnostics`' boxed
+//! constant (EMatchDiagnostics.lean) and `Arith.Types`' `instInhabitedState` (Arith/Types.lean).
 
 use lean_obj::closure::Closure;
 use lean_obj::{LeanLazy, Obj, Value as _};
@@ -146,4 +147,15 @@ pub fn inst_inhabited_methods_default() -> Obj {
 /// `Grind.Types`' `instInhabitedMethods`: `⟨instInhabitedMethods.default⟩` (a one-field class).
 pub fn inst_inhabited_methods() -> Obj {
     inst_inhabited_methods_default()
+}
+
+/// `Arith.Types`' `instInhabitedState.default` (`structure State deriving Inhabited`): `{}`, the
+/// field-less `State.mk` (a scalar).
+pub fn arith_inst_inhabited_state_default() -> Obj {
+    Obj::boxed(0)
+}
+
+/// `Arith.Types`' `instInhabitedState`: `⟨instInhabitedState.default⟩` (a one-field class).
+pub fn arith_inst_inhabited_state() -> Obj {
+    arith_inst_inhabited_state_default()
 }
