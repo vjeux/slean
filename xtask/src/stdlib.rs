@@ -1065,6 +1065,18 @@ fn gate_file_name(f: &Path) -> PathBuf {
     f.with_file_name(format!("{stem}-gate.txt"))
 }
 
+/// The objcopy that renames symbols in objects and archives: OBJCOPY, else GNU objcopy, or on
+/// macOS, which has none, llvm-objcopy (rustup's llvm-tools), which reads Mach-O (spec 035 FR7).
+fn objcopy_program() -> String {
+    std::env::var("OBJCOPY").unwrap_or_else(|_| {
+        if cfg!(target_vendor = "apple") {
+            "llvm-objcopy".into()
+        } else {
+            "objcopy".into()
+        }
+    })
+}
+
 /// Copies `lib` into `dir` with every definition of a symbol in `replaced` renamed to
 /// `slean_cpp_<symbol>` (references inside the archive follow), so slean's Rust definition
 /// wins at link time while the C++ one stays callable for cross-checking. Returns the archive
@@ -1100,14 +1112,7 @@ fn rename_replaced(
         return Ok((out, renamed));
     }
     std::fs::write(&map, lines).map_err(|e| e.to_string())?;
-    // (macOS has no GNU objcopy: llvm-objcopy, e.g. rustup's llvm-tools, reads Mach-O archives.)
-    let objcopy = std::env::var("OBJCOPY").unwrap_or_else(|_| {
-        if cfg!(target_vendor = "apple") {
-            "llvm-objcopy".into()
-        } else {
-            "objcopy".into()
-        }
-    });
+    let objcopy = objcopy_program();
     let status = Command::new(&objcopy)
         .arg(format!("--redefine-syms={}", map.display()))
         .arg(lib)
@@ -1471,7 +1476,12 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
     // (`global:<symbol>`): instrumented, the C copy registers with ASan under the same name as the
     // Rust global and every process stops on an odr-violation.
     let asan = args.has("asan");
-    type Weak<'a> = (&'a Unit, Vec<String>, Vec<String>);
+    // Mach-O (spec 035 FR7): llvm-objcopy cannot add the `slean_lean_<symbol>` aliases there
+    // (`--add-symbol` is ELF-only), so the recompile makes them: the replaced zero-initialized
+    // globals weak as well (`#pragma weak`), and each replaced function and zero-initialized
+    // global aliased in the module's own assembly (`.set`, at the same place).
+    let mach_o = cfg!(target_vendor = "apple");
+    type Weak<'a> = (&'a Unit, Vec<String>, Vec<String>, Vec<String>);
     let weak_candidates: Vec<Weak> = units
         .iter()
         .filter(|u| {
@@ -1493,73 +1503,97 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
             } else {
                 Vec::new()
             };
-            Ok((!functions.is_empty() || !globals.is_empty()).then_some((u, functions, globals)))
+            let mut aliased = Vec::new();
+            if mach_o {
+                let zeroed = crate::symbols::object_data_symbols(&u.o)?;
+                aliased.extend(functions.iter().cloned());
+                aliased.extend(
+                    replaced_kind(false)
+                        .into_iter()
+                        .filter(|s| zeroed.get(s).copied().unwrap_or(false)),
+                );
+            }
+            Ok(
+                (!functions.is_empty() || !globals.is_empty() || !aliased.is_empty())
+                    .then_some((u, functions, globals, aliased)),
+            )
         })
         .collect::<Result<Vec<_>, String>>()?
         .into_iter()
         .flatten()
         .collect();
-    let weak_results = util::par_map(&weak_candidates, jobs, |(u, functions, globals)| {
-        let h = lib_dir.join("orig").join(format!("{}.weak.h", u.module));
-        let o = lib_dir.join("orig").join(format!("{}.weak.o", u.module));
-        let ignore = lib_dir
-            .join("orig")
-            .join(format!("{}.asan-ignore.txt", u.module));
-        let header: String = functions
-            .iter()
-            .map(|s| format!("#pragma weak {s}\n"))
-            .collect();
-        let ignored = asan_ignorelist(globals);
-        for (path, text) in [(&h, &header), (&ignore, &ignored)] {
-            if std::fs::read_to_string(path).ok().as_deref() != Some(text.as_str()) {
-                std::fs::write(path, text).map_err(|e| format!("{}: {e}", path.display()))?;
-            }
-        }
-        let fresh = match (mtime(&o), mtime(&u.o), mtime(&h), mtime(&ignore)) {
-            (Some(o), Some(plain), Some(h), Some(i)) => o > plain && o > h && o > i,
-            _ => false,
-        };
-        if !fresh {
-            let mut cmd = Command::new(&cc);
-            cmd.args(&flags);
-            if !globals.is_empty() {
-                cmd.arg(format!("-fsanitize-ignorelist={}", ignore.display()));
-            }
-            let output = cmd
-                .arg("-include")
-                .arg(&h)
-                .arg("-c")
-                .arg(&u.c)
-                .arg("-o")
-                .arg(&o)
-                .output()
-                .map_err(|e| format!("{cc}: {e}"))?;
-            if !output.status.success() {
-                let _ = std::fs::remove_file(&o);
-                return Err(format!(
-                    "{} (replaced functions weak):\n{}",
-                    u.c.display(),
-                    String::from_utf8_lossy(&output.stderr)
+    let weak_results = util::par_map(
+        &weak_candidates,
+        jobs,
+        |(u, functions, globals, aliased)| {
+            let h = lib_dir.join("orig").join(format!("{}.weak.h", u.module));
+            let o = lib_dir.join("orig").join(format!("{}.weak.o", u.module));
+            let ignore = lib_dir
+                .join("orig")
+                .join(format!("{}.asan-ignore.txt", u.module));
+            let mut header: String = functions
+                .iter()
+                .chain(aliased.iter().filter(|s| !functions.contains(*s)))
+                .map(|s| format!("#pragma weak {s}\n"))
+                .collect();
+            for s in aliased {
+                header.push_str(&format!(
+                    "__asm__(\".globl _slean_lean_{s}\\n.set _slean_lean_{s}, _{s}\");\n"
                 ));
             }
-        }
-        // Every replaced function must have come out weak, or its callers were compiled against
-        // its body.
-        let weak = crate::symbols::object_weak_definitions(&o)?;
-        let strong: Vec<&str> = functions
-            .iter()
-            .filter(|s| !weak.contains(*s))
-            .map(String::as_str)
-            .collect();
-        if !strong.is_empty() {
-            return Err(format!(
-                "{}: replaced functions still strong after `#pragma weak`: {}",
-                o.display(),
-                strong.join(" ")
-            ));
-        }
-        Ok((u.module.clone(), o))
-    });
+            let ignored = asan_ignorelist(globals);
+            for (path, text) in [(&h, &header), (&ignore, &ignored)] {
+                if std::fs::read_to_string(path).ok().as_deref() != Some(text.as_str()) {
+                    std::fs::write(path, text).map_err(|e| format!("{}: {e}", path.display()))?;
+                }
+            }
+            let fresh = match (mtime(&o), mtime(&u.o), mtime(&h), mtime(&ignore)) {
+                (Some(o), Some(plain), Some(h), Some(i)) => o > plain && o > h && o > i,
+                _ => false,
+            };
+            if !fresh {
+                let mut cmd = Command::new(&cc);
+                cmd.args(&flags);
+                if !globals.is_empty() {
+                    cmd.arg(format!("-fsanitize-ignorelist={}", ignore.display()));
+                }
+                let output = cmd
+                    .arg("-include")
+                    .arg(&h)
+                    .arg("-c")
+                    .arg(&u.c)
+                    .arg("-o")
+                    .arg(&o)
+                    .output()
+                    .map_err(|e| format!("{cc}: {e}"))?;
+                if !output.status.success() {
+                    let _ = std::fs::remove_file(&o);
+                    return Err(format!(
+                        "{} (replaced functions weak):\n{}",
+                        u.c.display(),
+                        String::from_utf8_lossy(&output.stderr)
+                    ));
+                }
+            }
+            // Every replaced function must have come out weak, or its callers were compiled against
+            // its body.
+            let weak = crate::symbols::object_weak_definitions(&o)?;
+            let strong: Vec<&str> = functions
+                .iter()
+                .chain(aliased.iter())
+                .filter(|s| !weak.contains(*s))
+                .map(String::as_str)
+                .collect();
+            if !strong.is_empty() {
+                return Err(format!(
+                    "{}: replaced functions still strong after `#pragma weak`: {}",
+                    o.display(),
+                    strong.join(" ")
+                ));
+            }
+            Ok((u.module.clone(), o))
+        },
+    );
     let mut weak_objects: BTreeMap<String, PathBuf> = BTreeMap::new();
     for r in weak_results {
         let (module, o) = r?;
@@ -1654,7 +1688,11 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
         let mut renamed = String::new();
         let mut args = vec![format!("--redefine-syms={}", map.display())];
         for s in defs.iter().filter(|s| replaced.contains(*s)) {
+            let weak_alias = locations.get(s).is_some_and(|(_, _, f)| *f)
+                || zeroed.get(s).copied().unwrap_or(false);
             match locations.get(s) {
+                // Mach-O: weak and aliased when the module was compiled again (above).
+                Some(_) if mach_o && weak_alias => {}
                 Some((section, offset, function))
                     if *function || zeroed.get(s).copied().unwrap_or(false) =>
                 {
@@ -1664,6 +1702,8 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
                         "--add-symbol=slean_lean_{s}={section}:0x{offset:x},global,{kind}"
                     ));
                 }
+                // objcopy renames object-file symbols: Mach-O's carry a leading underscore.
+                _ if mach_o => renamed.push_str(&format!("_{s} _slean_lean_{s}\n")),
                 _ => renamed.push_str(&format!("{s} slean_lean_{s}\n")),
             }
         }
@@ -1685,7 +1725,7 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
                 _ => false,
             };
         if !fresh {
-            let status = Command::new("objcopy")
+            let status = Command::new(objcopy_program())
                 .arg(format!("@{}", opts.display()))
                 .arg(obj)
                 .arg(&orig)
