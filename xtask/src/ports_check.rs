@@ -66,6 +66,31 @@ fn no_mangle_names(text: &str) -> Vec<String> {
     out
 }
 
+/// spec 004 FR20: the declarations a ports.txt marks `# unreferenced` while an active entry
+/// provides them (stale by construction), with the mark's and the entry's line numbers.
+pub fn stale_marks(text: &str) -> Vec<(String, usize, usize)> {
+    let mut marks: std::collections::BTreeMap<String, usize> = Default::default();
+    let mut active: Vec<(String, usize)> = vec![];
+    for (i, l) in text.lines().enumerate() {
+        let t = l.trim();
+        if let Some(name) = t
+            .strip_prefix("# unreferenced (")
+            .and_then(|r| r.split_once("): "))
+            .and_then(|(_, n)| n.split_whitespace().next())
+        {
+            marks.entry(name.to_string()).or_insert(i + 1);
+        } else if !t.starts_with('#')
+            && let Some((d, _)) = t.split_once(" = ")
+        {
+            active.push((d.trim().to_string(), i + 1));
+        }
+    }
+    active
+        .into_iter()
+        .filter_map(|(d, a)| marks.get(&d).map(|&m| (d, m, a)))
+        .collect()
+}
+
 /// spec 004 FR20: the declarations a ports.txt both holds off for performance (`# compiled
 /// (reason): D = path`) and switches on (`D = path`): the active line overrides the hold. Each
 /// with the hold's and the active line's numbers (1-based).
@@ -116,11 +141,16 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
                     "crates/{krate}/ports.txt: {decl} is held `# compiled` at line {h} but active at line {a} (the active line undoes the performance hold: drop it, or drop the hold with a measurement)"
                 ));
             }
+            for (decl, m, a) in stale_marks(&text) {
+                overridden.push(format!(
+                    "crates/{krate}/ports.txt: {decl} is marked `# unreferenced` at line {m} but provided by the active entry at line {a} (a stale mark: `cargo xtask refscan --drop-stale-marks` drops it)"
+                ));
+            }
         }
     }
     if !overridden.is_empty() {
         return Err(format!(
-            "ports-check: {} performance hold(s) overridden by an active line:\n{}",
+            "ports-check: {} ports.txt line(s) contradict an active entry:\n{}",
             overridden.len(),
             overridden.join("\n")
         ));
@@ -226,6 +256,17 @@ mod tests {
         assert_eq!(
             super::held_and_active(text),
             vec![("Lean.Parser.andthenInfo._lam_0".to_string(), 1, 5)]
+        );
+    }
+
+    /// spec 004 FR20: an `# unreferenced` mark beside an active entry for the same declaration
+    /// is stale and found; a mark alone is not (positive control).
+    #[test]
+    fn a_mark_beside_an_active_entry_is_stale() {
+        let text = "# unreferenced (oracle refscan c4: no reference): Lake.A.f\n# unreferenced (oracle refscan c4: no reference): Lake.A.g\nLake.A.f = util::f\n";
+        assert_eq!(
+            super::stale_marks(text),
+            vec![("Lake.A.f".to_string(), 1, 3)]
         );
     }
 
