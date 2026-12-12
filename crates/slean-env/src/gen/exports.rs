@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 814c41ac825ded8a
+//! ports.txt fingerprint: 93e52503b46f2a79
 
 lean_obj::export! {
     module lean_adddecl = "Lean.AddDecl";
@@ -1596,6 +1596,12 @@ lean_obj::export! {
         boxed l___private_Lean_Environment_0__Lean_Environment_instHashableRealizeConstKey_hash___boxed;
     }
     global l___private_Lean_Environment_0__Lean_Environment_instHashableRealizeConstKey = crate::derived::_private_lean_environment_0_lean_environment_inst_hashable_realize_const_key;
+    global l___private_Lean_Environment_0__Lean_Environment_instImpl_00___x40_Lean_Environment_2375967707____hygCtx___hyg_33_ = crate::derived::_private_lean_environment_0_lean_environment_inst_impl_lean_environment_2375967707_hyg_ctx_hyg_33;
+    global l___private_Lean_Environment_0__Lean_Environment_instImpl_00___x40_Lean_Environment_2952203382____hygCtx___hyg_53_ = crate::derived::_private_lean_environment_0_lean_environment_inst_impl_lean_environment_2952203382_hyg_ctx_hyg_53;
+    global l___private_Lean_Environment_0__Lean_Environment_instTypeNameRealizeConstKey = crate::derived::_private_lean_environment_0_lean_environment_inst_type_name_realize_const_key;
+    global l___private_Lean_Environment_0__Lean_Environment_instTypeNameRealizeConstResult = crate::derived::_private_lean_environment_0_lean_environment_inst_type_name_realize_const_result;
+    global l___private_Lean_Environment_0__Lean_instImpl_00___x40_Lean_Environment_1385329916____hygCtx___hyg_23_ = crate::derived::_private_lean_environment_0_lean_inst_impl_lean_environment_1385329916_hyg_ctx_hyg_23;
+    global l___private_Lean_Environment_0__Lean_instTypeNameAsyncConsts = crate::derived::_private_lean_environment_0_lean_inst_type_name_async_consts;
     port "_private.Lean.Environment.0.Lean.EnvExtension.getStateUnsafe" = crate::environment::get_state_unsafe {
         fn l___private_Lean_Environment_0__Lean_EnvExtension_getStateUnsafe(x0: _ O, x1: &lean_types::init::prelude::Inhabited<lean_obj::Obj>, x2: &lean_types::lean::environment::EnvExtension<lean_obj::Obj>, x3: lean_types::lean::environment::LeanEnvironment, x4: &lean_types::lean::environment::AsyncMode, x5: lean_types::init::prelude::Name, x6: bool) -> lean_obj::Obj;
         boxed l___private_Lean_Environment_0__Lean_EnvExtension_getStateUnsafe___boxed;

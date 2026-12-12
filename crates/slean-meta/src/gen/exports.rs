@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 1b13b425466f3083
+//! ports.txt fingerprint: 3f595d7b2a92f8d4
 
 lean_obj::export! {
     module lean_defeqattrib = "Lean.DefEqAttrib";
@@ -808,6 +808,9 @@ lean_obj::export! {
     global l_Lean_Meta_instInhabitedState_default = crate::derived::lean_meta_inst_inhabited_state_default;
     global l___private_Lean_Meta_Basic_0__Lean_Meta_instInhabitedPersistentSynthInstanceCache = crate::derived::_private_lean_meta_basic_0_lean_meta_inst_inhabited_persistent_synth_instance_cache;
     global l_Lean_Meta_instInhabitedPersistentSynthInstanceCache_default = crate::derived::lean_meta_inst_inhabited_persistent_synth_instance_cache_default;
+    global l___private_Lean_Meta_Basic_0__Lean_Meta_instImpl_00___x40_Lean_Meta_Basic_819381015____hygCtx___hyg_12_ = crate::derived::_private_lean_meta_basic_0_lean_meta_inst_impl_lean_meta_basic_819381015_hyg_ctx_hyg_12;
+    global l___private_Lean_Meta_Basic_0__Lean_Meta_instTypeNameRealizeConstantResult = crate::derived::_private_lean_meta_basic_0_lean_meta_inst_type_name_realize_constant_result;
+    global l___private_Lean_Meta_Basic_0__Lean_Meta_instTypeNameRealizeValueResult = crate::derived::_private_lean_meta_basic_0_lean_meta_inst_type_name_realize_value_result;
     port "Lean.Meta.whnfForall" = crate::meta_basic::exports::whnf_forall {
         fn l_Lean_Meta_whnfForall(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Meta_whnfForall___boxed;
@@ -3793,6 +3796,8 @@ lean_obj::export! {
         boxed l___private_Lean_Meta_FunInfo_0__Lean_Meta_instHashableFunInfoEnvCacheKey_hash___boxed;
     }
     global l___private_Lean_Meta_FunInfo_0__Lean_Meta_instHashableFunInfoEnvCacheKey = crate::derived::_private_lean_meta_fun_info_0_lean_meta_inst_hashable_fun_info_env_cache_key;
+    global l___private_Lean_Meta_FunInfo_0__Lean_Meta_instImpl_00___x40_Lean_Meta_FunInfo_117766202____hygCtx___hyg_65_ = crate::derived::_private_lean_meta_fun_info_0_lean_meta_inst_impl_lean_meta_fun_info_117766202_hyg_ctx_hyg_65;
+    global l___private_Lean_Meta_FunInfo_0__Lean_Meta_instTypeNameFunInfoEnvCacheKey = crate::derived::_private_lean_meta_fun_info_0_lean_meta_inst_type_name_fun_info_env_cache_key;
     port "Lean.Meta.getFunInfo" = crate::fun_info::exports::get_fun_info_ported {
         fn l_Lean_Meta_getFunInfo(x0: lean_types::lean::expr::Expr, x1: lean_types::Option<lean_obj::Nat>, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::lean::meta::basic::FunInfo via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Meta_getFunInfo___boxed;

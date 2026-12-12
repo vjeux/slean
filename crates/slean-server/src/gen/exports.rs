@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: f01cb263726feef0
+//! ports.txt fingerprint: 6c79fbe279484dd9
 
 lean_obj::export! {
     module lean_compiler_ir_emitllvm = "Lean.Compiler.IR.EmitLLVM";
@@ -1707,6 +1707,7 @@ lean_obj::export! {
     global l_Lean_Server_FileWorker_instInhabitedPartialHandlerInfo_default = crate::derived::lean_server_file_worker_inst_inhabited_partial_handler_info_default;
     global l___private_Lean_Server_FileWorker_0__Lean_Server_FileWorker_instInhabitedReportSnapshotsState = crate::derived::_private_lean_server_file_worker_0_lean_server_file_worker_inst_inhabited_report_snapshots_state;
     global l_Lean_Server_FileWorker_instInhabitedReportSnapshotsState_default = crate::derived::lean_server_file_worker_inst_inhabited_report_snapshots_state_default;
+    global l_Lean_Server_FileWorker_instImpl_00___x40_Lean_Server_FileWorker_3439114125____hygCtx___hyg_9_ = crate::derived::lean_server_file_worker_inst_impl_lean_server_file_worker_3439114125_hyg_ctx_hyg_9;
     port "Lean.Server.FileWorker.OutputMessage.ofLspResponse" = crate::server::file_worker::output_message_of_lsp_response {
         fn l_Lean_Server_FileWorker_OutputMessage_ofLspResponse(x0: lean_types::lean::data::json_rpc::RequestID, x1: lean_types::lean::server::requests::SerializedLspResponse) -> lean_types::lean::server::file_worker::OutputMessage;
     }
@@ -1966,6 +1967,7 @@ lean_obj::export! {
     init_steps runtime [init l___private_Lean_Server_FileWorker_InlayHints_0__Lean_Server_FileWorker_initFn_00___x40_Lean_Server_FileWorker_InlayHints_453813542____hygCtx___hyg_2_] meta [];
     global l_Lean_Server_FileWorker_instInhabitedInlayHintState = crate::derived::lean_server_file_worker_inst_inhabited_inlay_hint_state;
     global l_Lean_Server_FileWorker_instInhabitedInlayHintState_default = crate::derived::lean_server_file_worker_inst_inhabited_inlay_hint_state_default;
+    global l_Lean_Server_FileWorker_instImpl_00___x40_Lean_Server_FileWorker_InlayHints_3310298766____hygCtx___hyg_16_ = crate::derived::lean_server_file_worker_inst_impl_lean_server_file_worker_inlay_hints_3310298766_hyg_ctx_hyg_16;
     port "Lean.Elab.InlayHintLinkLocation.toLspLocation" = crate::server::file_worker::inlay_hints::inlay_hint_link_location_to_lsp_location {
         fn l_Lean_Elab_InlayHintLinkLocation_toLspLocation(x0: lean_types::lean::data::position::FileMap, x1: lean_types::lean::elab::info_tree::inlay_hints::InlayHintLinkLocation, x2: void) -> eio lean_types::Option<lean_types::lean::data::lsp::basic::Location>;
         boxed l_Lean_Elab_InlayHintLinkLocation_toLspLocation___boxed;
@@ -2187,6 +2189,7 @@ lean_obj::export! {
     global l_Lean_Server_FileWorker_instInhabitedSemanticTokensState_default = crate::derived::lean_server_file_worker_inst_inhabited_semantic_tokens_state_default;
     global l___private_Lean_Server_FileWorker_SemanticHighlighting_0__Lean_Server_FileWorker_instInhabitedHandleOverlapState = crate::derived::_private_lean_server_file_worker_semantic_highlighting_0_lean_server_file_worker_inst_inhabited_handle_overlap_state;
     global l_Lean_Server_FileWorker_instInhabitedHandleOverlapState_default = crate::derived::lean_server_file_worker_inst_inhabited_handle_overlap_state_default;
+    global l_Lean_Server_FileWorker_instImpl_00___x40_Lean_Server_FileWorker_SemanticHighlighting_607881837____hygCtx___hyg_7_ = crate::derived::lean_server_file_worker_inst_impl_lean_server_file_worker_semantic_highlighting_607881837_hyg_ctx_hyg_7;
     port "Lean.Server.FileWorker.computeAbsoluteLspSemanticTokens" = crate::server::file_worker::semantic_highlighting::compute_absolute_lsp_semantic_tokens {
         fn l_Lean_Server_FileWorker_computeAbsoluteLspSemanticTokens(x0: lean_types::lean::data::position::FileMap, x1: &lean_types::init::prelude::PosRaw, x2: &lean_types::Option<lean_types::init::prelude::PosRaw>, x3: &lean_obj::LArray<lean_types::lean::server::file_worker::semantic_highlighting::LeanSemanticToken>) -> lean_obj::LArray<lean_types::lean::server::file_worker::semantic_highlighting::AbsoluteLspSemanticToken>;
         boxed l_Lean_Server_FileWorker_computeAbsoluteLspSemanticTokens___boxed;
