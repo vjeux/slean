@@ -131,6 +131,20 @@ pub fn c_l_lean_linter_instemptycollectionlintersets_aux_1() -> lean_obj::Obj {
     V.get().clone()
 }
 
+/// `Lean.Linter.instInhabitedLinterSets`
+pub fn c_l_lean_linter_instinhabitedlintersets() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Obj::boxed(1));
+    V.get().clone()
+}
+
+/// `Lean.Linter.instInhabitedLinterSets._aux_1`
+pub fn c_l_lean_linter_instinhabitedlintersets_aux_1() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Obj::boxed(1));
+    V.get().clone()
+}
+
 /// `_private.Lean.Linter.EnvLinter.Basic.0.Lean.Linter.EnvLinter.getEnvLinter.unsafe_1._closed_4`
 pub fn c_l_private_lean_linter_envlinter_basic_0_lean_linter_envlinter_getenvlinter_unsafe_1_closed_4()
 -> lean_obj::Obj {

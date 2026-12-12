@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: a60d30bd2af98060
+//! ports.txt fingerprint: dccb31b0321c0eb6
 
 lean_obj::export! {
     module lean_adddecl = "Lean.AddDecl";
@@ -1274,7 +1274,7 @@ lean_obj::export! {
         l_Lean_importImageSave___boxed = slean_import_image_save(O borrowed, O borrowed, u32, u32, O borrowed, O borrowed, O borrowed, void) -> O; // Lean.importImageSave (boxed, over its extern symbol)
         l_Lean_updateEnvAttributes___boxed = lean_update_env_attributes(O, void) -> O; // Lean.updateEnvAttributes (boxed, over its extern symbol)
     ];
-    aliases [l_Lean_instBEqModuleIdx, l_Lean_instHashableModuleIdx];
+    aliases [];
     globals [l_Lean_debug_skipKernelTC, l_Lean_defHeightOverrideExt, l_Lean_instInhabitedAsyncConstantInfo, l_Lean_instInhabitedAsyncConstantInfo_default, l_Lean_persistentEnvExtensionsRef, l_Lean_Kernel_Environment___private__1, l___private_Lean_Environment_0__Lean_EnvExtension_envExtensionsRef, l___private_Lean_Environment_0__Lean_EnvExtension_numTrackedExtsRef];
     scalar_globals [];
     port "Lean.instBEqAsyncBranch.beq" = crate::derived::lean_inst_beq_async_branch_beq {
@@ -2015,6 +2015,8 @@ lean_obj::export! {
         fn lean_environment_free_regions(x0: lean_types::lean::environment::LeanEnvironment, x1: void) -> eio ();
         boxed l_Lean_Environment_freeRegions___boxed;
     }
+    global l_Lean_instBEqModuleIdx = crate::gen_constants::c_l_lean_instbeqmoduleidx;
+    global l_Lean_instHashableModuleIdx = crate::gen_constants::c_l_lean_insthashablemoduleidx;
     global l_Lean_instToStringModuleIdx = crate::gen_constants::c_l_lean_insttostringmoduleidx;
 }
 

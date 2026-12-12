@@ -79,6 +79,8 @@ lean_obj::import! {
     pap fn p_l_lean_name_insttostring_lam_0_0() -> lean_obj::closure::Closure = "l_Lean_Name_instToString___lam__0" / 1;
     pap fn p_l_lean_name_reprprec_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Name_reprPrec___boxed" / 2;
     pap fn p_l_lean_opendecl_insttostring_lam_0_2(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_OpenDecl_instToString___lam__0" / 3;
+    pap fn p_l_lean_option_fromjson_x3f_at_00lean_lsp_instfromjsonshowmessageresponse_spec_0_0() -> lean_obj::closure::Closure = "l_Lean_Option_fromJson_x3f___at___00Lean_Lsp_instFromJsonShowMessageResponse_spec__0" / 1;
+    pap fn p_l_lean_option_tojson_at_00lean_lsp_insttojsonshowmessageresponse_spec_0_0() -> lean_obj::closure::Closure = "l_Lean_Option_toJson___at___00Lean_Lsp_instToJsonShowMessageResponse_spec__0" / 1;
     pap fn p_l_lean_options_instbeq_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Options_instBEq___lam__0___boxed" / 2;
     pap fn p_l_lean_parser_nodefn_2(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Parser_nodeFn" / 4;
     pap fn p_l_lean_parser_rawfn_boxed_2(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Parser_rawFn___boxed" / 4;
@@ -1851,6 +1853,20 @@ pub fn c_l_lean_instinhabiteddata_aux_1() -> u64 {
     0u64
 }
 
+/// `Lean.instInhabitedLMVarIdSet`
+pub fn c_l_lean_instinhabitedlmvaridset() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Obj::boxed(1));
+    V.get().clone()
+}
+
+/// `Lean.instInhabitedLMVarIdSet._aux_1`
+pub fn c_l_lean_instinhabitedlmvaridset_aux_1() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Obj::boxed(1));
+    V.get().clone()
+}
+
 /// `Lean.instInhabitedMetavarContext`
 pub fn c_l_lean_instinhabitedmetavarcontext() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
@@ -2578,6 +2594,40 @@ pub fn c_l_lean_lsp_instforiniddeclsprodstringdeclinfo() -> lean_obj::Obj {
 pub fn c_l_lean_lsp_instforiniddeclsprodstringdeclinfo_closed_0() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         lean_obj::Value::into_obj(p_l_lean_lsp_instforiniddeclsprodstringdeclinfo_lam_0_boxed_0())
+    });
+    V.get().clone()
+}
+
+/// `Lean.Lsp.instFromJsonShowMessageResponse`
+pub fn c_l_lean_lsp_instfromjsonshowmessageresponse() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| c_l_lean_lsp_instfromjsonshowmessageresponse_closed_0());
+    V.get().clone()
+}
+
+/// `Lean.Lsp.instFromJsonShowMessageResponse._closed_0`
+pub fn c_l_lean_lsp_instfromjsonshowmessageresponse_closed_0() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        lean_obj::Value::into_obj(
+            p_l_lean_option_fromjson_x3f_at_00lean_lsp_instfromjsonshowmessageresponse_spec_0_0(),
+        )
+    });
+    V.get().clone()
+}
+
+/// `Lean.Lsp.instToJsonShowMessageResponse`
+pub fn c_l_lean_lsp_insttojsonshowmessageresponse() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| c_l_lean_lsp_insttojsonshowmessageresponse_closed_0());
+    V.get().clone()
+}
+
+/// `Lean.Lsp.instToJsonShowMessageResponse._closed_0`
+pub fn c_l_lean_lsp_insttojsonshowmessageresponse_closed_0() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        lean_obj::Value::into_obj(
+            p_l_lean_option_tojson_at_00lean_lsp_insttojsonshowmessageresponse_spec_0_0(),
+        )
     });
     V.get().clone()
 }

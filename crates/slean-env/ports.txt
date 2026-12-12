@@ -1554,6 +1554,8 @@ _private.Lean.Environment.0.Lean.instTypeNameAsyncConsts = derived::_private_lea
 # unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): _private.Lean.PostprocessTraces.Basic.0.Lean.Elab.PostprocessTraces.evalPostprocessor
 # ---- generated constants: `cargo xtask abi-gen --constants` (spec 016 FR46); do not edit ----
 Lean.TagDeclarationExtension.instInhabited._aux_1 = gen_constants::c_l_lean_tagdeclarationextension_instinhabited_aux_1
+Lean.instBEqModuleIdx = gen_constants::c_l_lean_instbeqmoduleidx
+Lean.instHashableModuleIdx = gen_constants::c_l_lean_insthashablemoduleidx
 Lean.instToStringModuleIdx = gen_constants::c_l_lean_insttostringmoduleidx
 # pending (generated constants, off until their landing gate): Lean.getMaxHeight._boxed_const_1 = gen_constants::c_l_lean_getmaxheight_boxed_const_1
 Lean.Unhygienic.instMonadQuotation = gen_constants::c_l_lean_unhygienic_instmonadquotation
