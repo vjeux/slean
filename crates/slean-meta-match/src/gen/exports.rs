@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: edef762e82d04834
+//! ports.txt fingerprint: 77adecce9b1dbb0b
 
 lean_obj::export! {
     module lean_compiler_lcnf_withptreq = "Lean.Compiler.LCNF.WithPtrEq";
@@ -2161,6 +2161,18 @@ lean_obj::export! {
     globals [l___private_Lean_Shell_0__Lean_ShellOptions_process___boxed__const__1, l___private_Lean_Shell_0__Lean_maxMemory, l___private_Lean_Shell_0__Lean_timeout, l___private_Lean_Shell_0__Lean_verbose];
     scalar_globals [];
     init_steps runtime [constant l___private_Lean_Shell_0__Lean_shortVersionString "_private.Lean.Shell.0.Lean.shortVersionString", constant l___private_Lean_Shell_0__Lean_versionHeader "_private.Lean.Shell.0.Lean.versionHeader", constant l___private_Lean_Shell_0__Lean_featuresString "_private.Lean.Shell.0.Lean.featuresString", init l___private_Lean_Shell_0__Lean_initFn_00___x40_Lean_Shell_1059550402____hygCtx___hyg_2_ -> l___private_Lean_Shell_0__Lean_maxMemory, init l___private_Lean_Shell_0__Lean_initFn_00___x40_Lean_Shell_2938679178____hygCtx___hyg_2_ -> l___private_Lean_Shell_0__Lean_timeout, init l___private_Lean_Shell_0__Lean_initFn_00___x40_Lean_Shell_1321479241____hygCtx___hyg_2_ -> l___private_Lean_Shell_0__Lean_verbose, constant l___private_Lean_Shell_0__Lean_defaultTrustLevel "_private.Lean.Shell.0.Lean.defaultTrustLevel" u32, constant l___private_Lean_Shell_0__Lean_defaultNumThreads "_private.Lean.Shell.0.Lean.defaultNumThreads" u32, constant l___private_Lean_Shell_0__Lean_ShellOptions_process___boxed__const__1 "_private.Lean.Shell.0.Lean.ShellOptions.process._boxed_const_1" box u32 0] meta [];
+    port "_private.Lean.Shell.0.Lean.initFn._@.Lean.Shell.1059550402._hygCtx._hyg.2" = crate::shell::init_fn_max_memory {
+        fn l___private_Lean_Shell_0__Lean_initFn_00___x40_Lean_Shell_1059550402____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::data::options::Option<lean_obj::Nat>;
+        boxed l___private_Lean_Shell_0__Lean_initFn_00___x40_Lean_Shell_1059550402____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Shell.0.Lean.initFn._@.Lean.Shell.2938679178._hygCtx._hyg.2" = crate::shell::init_fn_timeout {
+        fn l___private_Lean_Shell_0__Lean_initFn_00___x40_Lean_Shell_2938679178____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::data::options::Option<lean_obj::Nat>;
+        boxed l___private_Lean_Shell_0__Lean_initFn_00___x40_Lean_Shell_2938679178____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Shell.0.Lean.initFn._@.Lean.Shell.1321479241._hygCtx._hyg.2" = crate::shell::init_fn_verbose {
+        fn l___private_Lean_Shell_0__Lean_initFn_00___x40_Lean_Shell_1321479241____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+        boxed l___private_Lean_Shell_0__Lean_initFn_00___x40_Lean_Shell_1321479241____hygCtx___hyg_2____boxed;
+    }
     global l___private_Lean_Shell_0__Lean_shortVersionString = crate::shell::short_version_string;
     global l___private_Lean_Shell_0__Lean_versionHeader = crate::shell::version_header;
     global l___private_Lean_Shell_0__Lean_featuresString = crate::shell::features_string;
