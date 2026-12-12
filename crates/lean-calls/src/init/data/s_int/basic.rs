@@ -10,13 +10,3 @@ lean_obj::import! {
     /// `Int32.pow`
     pub fn int32_pow(x0: u32, n1: &lean_obj::Nat) -> u32 = "l_Int32_pow";
 }
-lean_obj::global! {
-    /// `Int8.instNeg`
-    pub static INT8_INST_NEG: lean_types::init::prelude::Neg<lean_types::Boxed<u8>> = "l_Int8_instNeg";
-    /// `Int64.instNeg`
-    pub static INT64_INST_NEG: lean_types::init::prelude::Neg<lean_types::Boxed<u64>> = "l_Int64_instNeg";
-    /// `Int16.instNeg`
-    pub static INT16_INST_NEG: lean_types::init::prelude::Neg<lean_types::Boxed<u16>> = "l_Int16_instNeg";
-    /// `Int32.instNeg`
-    pub static INT32_INST_NEG: lean_types::init::prelude::Neg<lean_types::Boxed<u32>> = "l_Int32_instNeg";
-}
