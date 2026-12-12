@@ -257,7 +257,9 @@ impl lean_obj::HashEq for kinds::ExtTheorem {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
-    #[derive(lean_derive::BEq, lean_derive::Repr, lean_derive::Inhabited)]
+    #[derive(
+        lean_derive::BEq, lean_derive::Hashable, lean_derive::Repr, lean_derive::Inhabited,
+    )]
     #[lean(default = <crate::lean::meta::tactic::ext::ExtTheorem as crate::lean::meta::tactic::ext::ExtTheoremApi>::mk(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), lean_obj::Nat::from_u64(0), <lean_obj::LArray<crate::lean::meta::discr_tree::types::Key>>::new()))]
     #[lean(name = "Lean.Meta.Ext.ExtTheorem", rust = crate::lean::meta::tactic::ext::ExtTheorem, structure)]
     #[lean(field = "declName", get = decl_name, ty = crate::init::prelude::Name)]

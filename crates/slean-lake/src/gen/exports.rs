@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 14512014610150f5
+//! ports.txt fingerprint: 13c72a1f52c34c95
 
 lean_obj::export! {
     module lake_build_actions = "Lake.Build.Actions";
@@ -5753,6 +5753,10 @@ lean_obj::export! {
         fn l_Lake_instInhabitedFacetConfig_default___redArg___lam__1(x0: u8, x1: &lean_obj::Obj) -> lean_obj::Obj;
         boxed l_Lake_instInhabitedFacetConfig_default___redArg___lam__1___boxed;
     }
+    port "Lake.instInhabitedFacetConfig.default._redArg._lam_0" = crate::derived::lake_inst_inhabited_facet_config_default_red_arg_lam_0 {
+        fn l_Lake_instInhabitedFacetConfig_default___redArg___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: lean_obj::Obj, x7: void) -> lean_obj::Obj;
+        boxed l_Lake_instInhabitedFacetConfig_default___redArg___lam__0___boxed;
+    }
     port "Lake.FacetConfigMap.get?" = crate::config::facet_config::facet_config_map_get_q {
         fn l_Lake_FacetConfigMap_get_x3f(x0: &lean_types::init::prelude::Name, x1: &lean_obj::Obj) -> lean_types::Option<lean_obj::Obj>;
         boxed l_Lake_FacetConfigMap_get_x3f___boxed;
@@ -7017,6 +7021,9 @@ lean_obj::export! {
     globals [];
     scalar_globals [];
     init_steps runtime [constant l_Lake_LeanLibConfig___fields "Lake.LeanLibConfig._fields", constant l_Lake_LeanLibConfig_instConfigInfo "Lake.LeanLibConfig.instConfigInfo"] meta [];
+    port "Lake.instInhabitedLeanLibConfig" = crate::derived::lake_inst_inhabited_lean_lib_config {
+        fn l_Lake_instInhabitedLeanLibConfig(x0: lean_types::init::prelude::Name) -> lean_types::init::prelude::Inhabited<lean_obj::Obj>;
+    }
     port "Lake.LeanLibConfig.isLocalModule" = crate::config::lean_lib_config::is_local_module {
         fn l_Lake_LeanLibConfig_isLocalModule(x0: &lean_types::init::prelude::Name, x1: &lean_types::init::prelude::Name, x2: &lean_obj::Obj) -> bool;
         boxed l_Lake_LeanLibConfig_isLocalModule___boxed;
@@ -8356,15 +8363,21 @@ lean_obj::export! {
         l_Lake_PackageConfig_versionTags___proj___redArg___boxed(O) -> O; // Lake.PackageConfig.versionTags._proj._redArg (boxed)
         l_Lake_PackageConfig_version___proj___redArg() -> O; // Lake.PackageConfig.version._proj._redArg def (Void) : Object
         l_Lake_PackageConfig_version___proj___redArg___boxed(O) -> O; // Lake.PackageConfig.version._proj._redArg (boxed)
-        l_Lake_instInhabitedPackageConfig_default(O, O) -> O; // Lake.instInhabitedPackageConfig.default def (@& TObject, @& TObject) : Object
-        l_Lake_instInhabitedPackageConfig_default___boxed(O, O) -> O; // Lake.instInhabitedPackageConfig.default (boxed)
-        l_Lake_instInhabitedPackageConfig_default___redArg() -> O; // Lake.instInhabitedPackageConfig.default._redArg def (Void) : Object
-        l_Lake_instInhabitedPackageConfig_default___redArg___boxed(O) -> O; // Lake.instInhabitedPackageConfig.default._redArg (boxed)
     ];
     aliases [];
     globals [];
     scalar_globals [];
     init_steps runtime [constant l_Lake_PackageConfig___fields "Lake.PackageConfig._fields", constant l_Lake_PackageConfig_instConfigInfo "Lake.PackageConfig.instConfigInfo"] meta [];
+    port "Lake.instInhabitedPackageConfig" = crate::derived::lake_inst_inhabited_package_config {
+        fn l_Lake_instInhabitedPackageConfig(x0: &lean_types::init::prelude::Name, x1: &lean_types::init::prelude::Name) -> lean_types::init::prelude::Inhabited<lean_obj::Obj>;
+        boxed l_Lake_instInhabitedPackageConfig___boxed;
+        red_arg l_Lake_instInhabitedPackageConfig___redArg(void) boxed l_Lake_instInhabitedPackageConfig___redArg___boxed;
+    }
+    port "Lake.instInhabitedPackageConfig.default" = crate::derived::lake_inst_inhabited_package_config_default {
+        fn l_Lake_instInhabitedPackageConfig_default(x0: &lean_types::init::prelude::Name, x1: &lean_types::init::prelude::Name) -> lean_obj::Obj;
+        boxed l_Lake_instInhabitedPackageConfig_default___boxed;
+        red_arg l_Lake_instInhabitedPackageConfig_default___redArg(void) boxed l_Lake_instInhabitedPackageConfig_default___redArg___boxed;
+    }
     port "Lake.defaultBuildArchive" = crate::config::package_config::default_build_archive {
         fn l_Lake_defaultBuildArchive(x0: lean_types::init::prelude::Name) -> lean_obj::LString;
     }
@@ -8615,6 +8628,10 @@ lean_obj::export! {
         fn l_Lake_instInhabitedTargetConfig_default(x0: &lean_types::init::prelude::Name, x1: &lean_types::init::prelude::Name) -> lean_obj::Obj;
         boxed l_Lake_instInhabitedTargetConfig_default___boxed;
         red_arg l_Lake_instInhabitedTargetConfig_default___redArg(void) boxed l_Lake_instInhabitedTargetConfig_default___redArg___boxed;
+    }
+    port "Lake.instInhabitedTargetConfig.default._redArg._lam_0" = crate::derived::lake_inst_inhabited_target_config_default_red_arg_lam_0 {
+        fn l_Lake_instInhabitedTargetConfig_default___redArg___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: lean_obj::Obj, x7: void) -> lean_obj::Obj;
+        boxed l_Lake_instInhabitedTargetConfig_default___redArg___lam__0___boxed;
     }
     port "Lake.instInhabitedTargetConfig.default._redArg._lam_1" = crate::derived::lake_inst_inhabited_target_config_default_red_arg_lam_1 {
         fn l_Lake_instInhabitedTargetConfig_default___redArg___lam__1(x0: u8, x1: &lean_obj::Obj) -> lean_obj::Obj;

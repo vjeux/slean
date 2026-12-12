@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 9078808955168cd7
+//! ports.txt fingerprint: cecb1d59cdd20078
 
 lean_obj::export! {
     module lean_elab_deriving_typename = "Lean.Elab.Deriving.TypeName";
@@ -1180,13 +1180,16 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Data_NameMap, runtime_initialize_Lean_ScopedEnvExtension, runtime_initialize_Lean_Elab_InfoTree, runtime_initialize_Lean_Meta_Sym_Simp_Theorems, runtime_initialize_Lean_Meta_Tactic_AuxLemma, runtime_initialize_Lean_Meta_AppBuilder] meta [];
     forward [
-        l_Lean_Meta_Tactic_Cbv_instBEqCbvEvalEntry_beq(O, O) -> u8; // Lean.Meta.Tactic.Cbv.instBEqCbvEvalEntry.beq def (@& Object, @& Object) : UInt8
-        l_Lean_Meta_Tactic_Cbv_instBEqCbvEvalEntry_beq___boxed(O, O) -> O; // Lean.Meta.Tactic.Cbv.instBEqCbvEvalEntry.beq (boxed)
     ];
-    aliases [l_Lean_Meta_Tactic_Cbv_instBEqCbvEvalEntry];
+    aliases [];
     globals [l_Lean_Meta_Tactic_Cbv_cbvEvalExt];
     scalar_globals [];
     init_steps runtime [constant l_Lean_Meta_Tactic_Cbv_instInhabitedCbvEvalEntry_default "Lean.Meta.Tactic.Cbv.instInhabitedCbvEvalEntry.default", constant l_Lean_Meta_Tactic_Cbv_instInhabitedCbvEvalEntry "Lean.Meta.Tactic.Cbv.instInhabitedCbvEvalEntry", init l___private_Lean_Meta_Tactic_Cbv_CbvEvalExt_0__Lean_Meta_Tactic_Cbv_initFn_00___x40_Lean_Meta_Tactic_Cbv_CbvEvalExt_2896192001____hygCtx___hyg_2_ -> l_Lean_Meta_Tactic_Cbv_cbvEvalExt, init l___private_Lean_Meta_Tactic_Cbv_CbvEvalExt_0__Lean_Meta_Tactic_Cbv_initFn_00___x40_Lean_Meta_Tactic_Cbv_CbvEvalExt_2146700013____hygCtx___hyg_2_] meta [];
+    port "Lean.Meta.Tactic.Cbv.instBEqCbvEvalEntry.beq" = crate::derived::lean_meta_tactic_cbv_inst_beq_cbv_eval_entry_beq {
+        fn l_Lean_Meta_Tactic_Cbv_instBEqCbvEvalEntry_beq(x0: &lean_types::lean::meta::tactic::cbv::cbv_eval_ext::CbvEvalEntry, x1: &lean_types::lean::meta::tactic::cbv::cbv_eval_ext::CbvEvalEntry) -> bool;
+        boxed l_Lean_Meta_Tactic_Cbv_instBEqCbvEvalEntry_beq___boxed;
+    }
+    global l_Lean_Meta_Tactic_Cbv_instBEqCbvEvalEntry = crate::derived::lean_meta_tactic_cbv_inst_beq_cbv_eval_entry;
     global l_Lean_Meta_Tactic_Cbv_instInhabitedCbvEvalEntry = crate::derived::lean_meta_tactic_cbv_inst_inhabited_cbv_eval_entry;
     global l_Lean_Meta_Tactic_Cbv_instInhabitedCbvEvalEntry_default = crate::derived::lean_meta_tactic_cbv_inst_inhabited_cbv_eval_entry_default;
     global l_Lean_Meta_Tactic_Cbv_instInhabitedCbvEvalState = crate::derived::lean_meta_tactic_cbv_inst_inhabited_cbv_eval_state;
@@ -1824,10 +1827,8 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Init_Data_Array_InsertionSort, runtime_initialize_Lean_Meta_DiscrTree] meta [];
     forward [
-        l_Lean_Meta_Ext_instHashableExtTheorem_hash(O) -> u64; // Lean.Meta.Ext.instHashableExtTheorem.hash def (@& Object) : UInt64
-        l_Lean_Meta_Ext_instHashableExtTheorem_hash___boxed(O) -> O; // Lean.Meta.Ext.instHashableExtTheorem.hash (boxed)
     ];
-    aliases [l_Lean_Meta_Ext_instHashableExtTheorem];
+    aliases [];
     globals [l_Lean_Meta_Ext_extExtension];
     scalar_globals [];
     init_steps runtime [constant l_Lean_Meta_Ext_instInhabitedExtTheorems_default "Lean.Meta.Ext.instInhabitedExtTheorems.default", constant l_Lean_Meta_Ext_instInhabitedExtTheorems "Lean.Meta.Ext.instInhabitedExtTheorems", init l___private_Lean_Meta_Tactic_Ext_0__Lean_Meta_Ext_initFn_00___x40_Lean_Meta_Tactic_Ext_3056382534____hygCtx___hyg_2_ -> l_Lean_Meta_Ext_extExtension] meta [];
@@ -1836,6 +1837,11 @@ lean_obj::export! {
         boxed l_Lean_Meta_Ext_instBEqExtTheorem_beq___boxed;
     }
     global l_Lean_Meta_Ext_instBEqExtTheorem = crate::derived::lean_meta_ext_inst_beq_ext_theorem;
+    port "Lean.Meta.Ext.instHashableExtTheorem.hash" = crate::derived::lean_meta_ext_inst_hashable_ext_theorem_hash {
+        fn l_Lean_Meta_Ext_instHashableExtTheorem_hash(x0: &lean_types::lean::meta::tactic::ext::ExtTheorem) -> u64;
+        boxed l_Lean_Meta_Ext_instHashableExtTheorem_hash___boxed;
+    }
+    global l_Lean_Meta_Ext_instHashableExtTheorem = crate::derived::lean_meta_ext_inst_hashable_ext_theorem;
     global l_Lean_Meta_Ext_instInhabitedExtTheorem = crate::derived::lean_meta_ext_inst_inhabited_ext_theorem;
     global l_Lean_Meta_Ext_instInhabitedExtTheorem_default = crate::derived::lean_meta_ext_inst_inhabited_ext_theorem_default;
     port "Lean.Meta.Ext.instReprExtTheorem.repr" = crate::derived::lean_meta_ext_inst_repr_ext_theorem_repr {
@@ -2052,19 +2058,21 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Init_Try, runtime_initialize_Lean_Meta_Tactic_LibrarySearch, runtime_initialize_Lean_Meta_Tactic_FunIndCollect] meta [];
     forward [
-        l_Lean_Meta_Try_Collector_instInhabitedOrdSet(O, O, O) -> O; // Lean.Meta.Try.Collector.instInhabitedOrdSet def (Erased, @& Object, @& Object) : Object
-        l_Lean_Meta_Try_Collector_instInhabitedOrdSet___boxed(O, O, O) -> O; // Lean.Meta.Try.Collector.instInhabitedOrdSet (boxed)
-        l_Lean_Meta_Try_Collector_instInhabitedOrdSet___redArg() -> O; // Lean.Meta.Try.Collector.instInhabitedOrdSet._redArg def (Void) : Object
-        l_Lean_Meta_Try_Collector_instInhabitedOrdSet___redArg___boxed(O) -> O; // Lean.Meta.Try.Collector.instInhabitedOrdSet._redArg (boxed)
-        l_Lean_Meta_Try_Collector_instInhabitedOrdSet_default(O, O, O) -> O; // Lean.Meta.Try.Collector.instInhabitedOrdSet.default def (Erased, @& Object, @& Object) : Object
-        l_Lean_Meta_Try_Collector_instInhabitedOrdSet_default___boxed(O, O, O) -> O; // Lean.Meta.Try.Collector.instInhabitedOrdSet.default (boxed)
-        l_Lean_Meta_Try_Collector_instInhabitedOrdSet_default___redArg() -> O; // Lean.Meta.Try.Collector.instInhabitedOrdSet.default._redArg def (Void) : Object
-        l_Lean_Meta_Try_Collector_instInhabitedOrdSet_default___redArg___boxed(O) -> O; // Lean.Meta.Try.Collector.instInhabitedOrdSet.default._redArg (boxed)
     ];
     aliases [];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
+    port "Lean.Meta.Try.Collector.instInhabitedOrdSet" = crate::derived::lean_meta_try_collector_inst_inhabited_ord_set {
+        fn l_Lean_Meta_Try_Collector_instInhabitedOrdSet(x0: _ O, x1: &lean_types::init::prelude::Hashable<lean_obj::Obj>, x2: &lean_types::init::prelude::BEq<lean_obj::Obj>) -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::r#try::collect::OrdSet<lean_obj::Obj>>;
+        boxed l_Lean_Meta_Try_Collector_instInhabitedOrdSet___boxed;
+        red_arg l_Lean_Meta_Try_Collector_instInhabitedOrdSet___redArg(void) boxed l_Lean_Meta_Try_Collector_instInhabitedOrdSet___redArg___boxed;
+    }
+    port "Lean.Meta.Try.Collector.instInhabitedOrdSet.default" = crate::derived::lean_meta_try_collector_inst_inhabited_ord_set_default {
+        fn l_Lean_Meta_Try_Collector_instInhabitedOrdSet_default(x0: _ O, x1: &lean_types::init::prelude::Hashable<lean_obj::Obj>, x2: &lean_types::init::prelude::BEq<lean_obj::Obj>) -> lean_types::lean::meta::tactic::r#try::collect::OrdSet<lean_obj::Obj>;
+        boxed l_Lean_Meta_Try_Collector_instInhabitedOrdSet_default___boxed;
+        red_arg l_Lean_Meta_Try_Collector_instInhabitedOrdSet_default___redArg(void) boxed l_Lean_Meta_Try_Collector_instInhabitedOrdSet_default___redArg___boxed;
+    }
     port "Lean.Meta.Try.Collector.inCurrentModule" = crate::meta::tactic::r#try::collect::exports::in_current_module {
         fn l_Lean_Meta_Try_Collector_inCurrentModule(x0: &lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: void) -> eio bool via lean_types::monad::CoreM<'_>;
         boxed l_Lean_Meta_Try_Collector_inCurrentModule___boxed;

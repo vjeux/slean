@@ -223,12 +223,15 @@ impl CbvEvalStateApi for CbvEvalState {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
-    #[derive(lean_derive::Inhabited)]
+    #[derive(lean_derive::BEq, lean_derive::Inhabited)]
     #[lean(default = <crate::lean::meta::tactic::cbv::cbv_eval_ext::CbvEvalEntry as crate::lean::meta::tactic::cbv::cbv_eval_ext::CbvEvalEntryApi>::mk(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), <crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), <crate::lean::meta::sym::simp::theorems::Theorem as crate::derive::Inhabited>::default_value()))]
     #[lean(name = "Lean.Meta.Tactic.Cbv.CbvEvalEntry", rust = crate::lean::meta::tactic::cbv::cbv_eval_ext::CbvEvalEntry, structure)]
     #[lean(field = "origin", get = origin, ty = crate::init::prelude::Name)]
     #[lean(field = "appFn", get = app_fn, ty = crate::init::prelude::Name)]
     #[lean(field = "thm", get = thm, ty = crate::lean::meta::sym::simp::theorems::Theorem)]
+    #[lean(raw = origin)]
+    #[lean(raw = app_fn)]
+    #[lean(raw = thm)]
     pub struct CbvEvalEntry;
     #[derive(lean_derive::Inhabited)]
     #[lean(default = <crate::lean::meta::tactic::cbv::cbv_eval_ext::CbvEvalState as crate::lean::meta::tactic::cbv::cbv_eval_ext::CbvEvalStateApi>::mk(lean_obj::Value::into_obj(<crate::lean_std::data::d_tree_map::internal::def::Impl<lean_obj::Obj, lean_obj::Obj> as crate::lean_std::data::d_tree_map::internal::def::ImplApi<lean_obj::Obj, lean_obj::Obj>>::leaf()), lean_obj::Value::into_obj(<crate::lean_std::data::d_tree_map::internal::def::Impl<lean_obj::Obj, lean_obj::Obj> as crate::lean_std::data::d_tree_map::internal::def::ImplApi<lean_obj::Obj, lean_obj::Obj>>::leaf())))]

@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: b225ac2d765d3b11
+//! ports.txt fingerprint: 4e60478c16af5c56
 
 lean_obj::export! {
     module lean_compiler_ir_emitllvm = "Lean.Compiler.IR.EmitLLVM";
@@ -3723,15 +3723,19 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Init_Task, runtime_initialize_Init_System_IO] meta [];
     forward [
-        l_Lean_Server_instInhabitedServerTask(O, O) -> O; // Lean.Server.instInhabitedServerTask def (Erased, TObject) : Object
-        l_Lean_Server_instInhabitedServerTask___redArg(O) -> O; // Lean.Server.instInhabitedServerTask._redArg def (TObject) : Object
-        l_Lean_Server_instInhabitedServerTask_default(O, O) -> O; // Lean.Server.instInhabitedServerTask.default def (Erased, TObject) : Object
-        l_Lean_Server_instInhabitedServerTask_default___redArg(O) -> O; // Lean.Server.instInhabitedServerTask.default._redArg def (TObject) : Object
     ];
     aliases [];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [constant l_Lean_Server_ServerTask_waitAny___auto__1 "Lean.Server.ServerTask.waitAny._auto_1"];
+    port "Lean.Server.instInhabitedServerTask" = crate::derived::lean_server_inst_inhabited_server_task {
+        fn l_Lean_Server_instInhabitedServerTask(x0: _ O, x1: lean_types::init::prelude::Inhabited<lean_obj::Obj>) -> lean_types::init::prelude::Inhabited<lean_types::lean::server::server_task::ServerTask<lean_obj::Obj>>;
+        red_arg l_Lean_Server_instInhabitedServerTask___redArg(x1);
+    }
+    port "Lean.Server.instInhabitedServerTask.default" = crate::derived::lean_server_inst_inhabited_server_task_default {
+        fn l_Lean_Server_instInhabitedServerTask_default(x0: _ O, x1: lean_types::init::prelude::Inhabited<lean_obj::Obj>) -> lean_types::lean::server::server_task::ServerTask<lean_obj::Obj>;
+        red_arg l_Lean_Server_instInhabitedServerTask_default___redArg(x1);
+    }
     port "Lean.Server.ServerTask.pure" = crate::server::server_task::pure {
         fn l_Lean_Server_ServerTask_pure(x0: _ O, x1: lean_obj::Obj) -> lean_types::lean::server::server_task::ServerTask<lean_obj::Obj>;
     }
