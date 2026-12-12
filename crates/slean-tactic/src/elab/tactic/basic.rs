@@ -2504,3 +2504,29 @@ pub fn alternative_failure(
 ) -> TacticResult<lean_obj::Obj> {
     crate::meta::tactic::util::throw_error(t.inner_mut().inner_mut(), slean_core::m!("Failed"))
 }
+/// The export of `evalTactic.handleEx declName s failures ex k` (private; `k` a `TacticM` closure
+/// over the failures).
+pub fn entry_handle_ex(
+    t: &mut TacticM<'_>,
+    decl_name: Name,
+    s: lean_types::lean::elab::term::term_elab_m::TacticSavedState,
+    failures: LArray<lean_types::lean::elab::tactic::basic::EvalTacticFailure>,
+    ex: Exception,
+    k: lean_obj::Obj,
+) -> TacticResult<()> {
+    use lean_obj::Value as _;
+    let k = lean_obj::closure::Closure::from_obj(k);
+    handle_ex(
+        t,
+        &Syntax::missing(),
+        &decl_name,
+        &s,
+        failures,
+        ex,
+        |t, fs| {
+            k.call(t, vec![fs.into_obj()])
+                .map(drop)
+                .map_err(Exception::from_obj)
+        },
+    )
+}

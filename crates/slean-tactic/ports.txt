@@ -1195,6 +1195,7 @@ _private.Lean.Meta.Tactic.NormCast.0.Lean.Meta.NormCast.initFn._@.Lean.Meta.Tact
 
 # instance lambdas the generated constants reference
 Lean.Elab.Tactic.instAlternativeTacticM._lam_0 = elab::tactic::basic::alternative_failure (via Lean.Elab.Tactic.TacticM)
+_private.Lean.Elab.Tactic.Basic.0.Lean.Elab.Tactic.evalTactic.handleEx = elab::tactic::basic::entry_handle_ex
 # The lambda of the generated ElimEmptyInductive.instMonadBacktrackSavedStateM (all-Rust finish line)
 Lean.Meta.ElimEmptyInductive.instMonadBacktrackSavedStateM._lam_0 = meta::tactic::contradiction::restore_state_lam (via Lean.Meta.MetaM)
 # ---- generated constants: `cargo xtask abi-gen --constants` (spec 016 FR46); do not edit ----

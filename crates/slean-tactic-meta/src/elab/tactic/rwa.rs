@@ -326,6 +326,36 @@ pub fn eval_rwa_at(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
 
 /// Exported entry points (Lean's ABI shapes; generated exports call these).
 pub mod exports {
+    /// `evalRwaCore ref rewrite replacement close` (private; `rewrite` a `TacticM α` closure, `close`
+    /// one over its result).
+    pub fn eval_rwa_core(
+        t: &mut TacticM<'_>,
+        r#ref: Syntax,
+        rewrite: Obj,
+        replacement: TSyntax,
+        close: Obj,
+    ) -> TacticResult<()> {
+        use lean_obj::Value as _;
+        let rewrite = lean_obj::closure::Closure::from_obj(rewrite);
+        let close = lean_obj::closure::Closure::from_obj(close);
+        super::eval_rwa_core(
+            t,
+            &r#ref,
+            |t| {
+                rewrite
+                    .call(t, vec![])
+                    .map_err(lean_types::lean::exception::Exception::from_obj)
+            },
+            &replacement,
+            |t, a| {
+                close
+                    .call(t, vec![a])
+                    .map(drop)
+                    .map_err(lean_types::lean::exception::Exception::from_obj)
+            },
+        )
+    }
+
     use super::*;
 
     pub fn eval_rwa(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {

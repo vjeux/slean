@@ -3565,7 +3565,7 @@ pub mod exports {
     pub fn mk_chain_result_go(
         m: &mut lean_types::monad::TryTacticM<'_>,
         tac1: TSyntax,
-        tacss2: LArray<LArray<TSyntax>>,
+        tacss2: &LArray<LArray<TSyntax>>,
         i: lean_obj::Nat,
         acc: List<TSyntax>,
         kind_q: lean_types::Option<Name>,
