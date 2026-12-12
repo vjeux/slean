@@ -449,7 +449,21 @@ impl Tr<'_> {
                     if args.is_empty() && d.params().is_empty() {
                         // Another module's constant: its global.
                         if scalar(d.result_type()).is_some() {
-                            return Err(format!("{f}: another module's scalar constant"));
+                            // A scalar is a value: another module's straight-line scalar constant
+                            // is computed in place (Lake.Hash.nil in Lake.Build.Common's boxed
+                            // constant), as its own initializer computes it.
+                            let Decl::Fdecl { body, .. } = &d else {
+                                return Err(format!("{f}: another module's scalar constant"));
+                            };
+                            if !self.visiting.insert(f.clone()) {
+                                return Err(format!("{f}: a cyclic constant"));
+                            }
+                            let code = self.body(body).map_err(|e| {
+                                format!("{f}: another module's scalar constant ({e})")
+                            })?;
+                            self.visiting.remove(f);
+                            let _ = writeln!(out, "        let {xn} = {{\n{code}        }};");
+                            continue;
                         }
                         let g = ident(self.names, self.taken, "G", &sym);
                         self.globals.insert(
@@ -1058,6 +1072,40 @@ mod tests {
             "{:?}",
             out.skipped
         );
+    }
+
+    /// spec 016 FR46: another module's straight-line scalar constant is computed in place.
+    #[test]
+    fn another_modules_scalar_constant_is_inlined() {
+        let k = Decl::Fdecl {
+            name: n("N.k"),
+            params: vec![],
+            ty: IrType::UInt64,
+            body: FnBody {
+                instrs: vec![Instr::Vdecl(
+                    1,
+                    IrType::UInt64,
+                    Expr::Lit(LitVal::Num(Nat::Small(1723)), LitObj(0)),
+                )],
+                term: ret(1),
+            },
+            info: Default::default(),
+        };
+        let c = def(
+            "M.c",
+            0,
+            vec![
+                Instr::Vdecl(1, IrType::UInt64, Expr::Fap(n("N.k"), vec![])),
+                Instr::Vdecl(2, IrType::Object, Expr::Box(IrType::UInt64, 1)),
+            ],
+            ret(2),
+        );
+        let out = run(&[c], vec![k], &["M.c"]);
+        assert!(out.skipped.is_empty(), "{:?}", out.skipped);
+        let f = &out.fns["c_l_m_c"];
+        assert!(f.contains("1723u64"), "{f}");
+        assert!(f.contains("IntoBoxed::into_boxed(x_1)"), "{f}");
+        assert!(out.globals.is_empty(), "{:?}", out.globals);
     }
 
     /// spec 016 FR46: a case on a scalar computed at run time is a `match`, each alternative's
