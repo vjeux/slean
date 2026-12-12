@@ -1569,51 +1569,8 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
                     .join(" ")
             ));
         }
-        let init = u.module.replace('.', "_");
-        let is_init = |s: &str| {
-            s == format!("initialize_{init}")
-                || s == format!("runtime_initialize_{init}")
-                || s == format!("meta_initialize_{init}")
-        };
-        // The native code of the module's public declarations and of their `_redArg` forms, which
-        // other modules' C and IR call by name (`l_<mangled name>`, `l_<mangled name>___redArg`, and
-        // their `___boxed` wrappers, which the interpreter tries first): falling back to the
-        // original would run its own copies of the closed terms, and interpreting the IR would
-        // allocate differently. Private names mangle to `l___private_...`, and the compiler's other
-        // auxiliary declarations (`._lam_N`, `._spec_N`, `._closed_N`, ...) to a `___` component.
-        let is_public_decl = |s: &str| {
-            let base = s.strip_suffix("___boxed").unwrap_or(s);
-            let base = base.strip_suffix("___redArg").unwrap_or(base);
-            base.starts_with("l_") && !base.starts_with("l___private") && !base.contains("___")
-        };
-        // The boxed wrapper of any function the port replaces: the original's wrapper would call
-        // the renamed original.
-        let boxed_of_replaced = |s: &str| {
-            s.strip_suffix("___boxed")
-                .is_some_and(|b| replaced.contains(b))
-        };
-        let is_new_rule = |s: &str| {
-            let base = s.strip_suffix("___boxed").unwrap_or(s);
-            base.ends_with("___redArg") || boxed_of_replaced(s)
-        };
-        // spec 016 FR52: a declaration recorded unreferenced (spec 040 FR33), and its boxed and
-        // `_redArg` forms, need no Rust counterpart: its exports keep no forward, nothing calls
-        // it, and the original's copy keeps its own definition for a call by name (the
-        // interpreter's), as the forward did.
-        let is_dead = |s: &str| {
-            let base = s.strip_suffix("___boxed").unwrap_or(s);
-            let base = base.strip_suffix("___redArg").unwrap_or(base);
-            dead.contains(base)
-        };
-        let (missing, missing_new): (Vec<&str>, Vec<&str>) = defs
-            .iter()
-            .filter(|s| {
-                (referenced.contains(*s) || is_init(s) || is_public_decl(s) || boxed_of_replaced(s))
-                    && !replaced.contains(*s)
-                    && !(is_dead(s) && !referenced.contains(*s))
-            })
-            .map(|s| s.as_str())
-            .partition(|s| referenced.contains(*s) || is_init(s) || !is_new_rule(s));
+        let (missing, missing_new) =
+            missing_required(&u.module, &defs, &replaced, &referenced, &dead);
         // The `_redArg` forms and the boxed wrappers of replaced functions are warned about until
         // every port defines them (then they join the error below).
         if !missing_new.is_empty() {
@@ -2526,4 +2483,63 @@ fn toolchain_cargo_args(profile: &str, features: &[&str], packages: &[&str]) -> 
         }
     }
     args
+}
+
+/// A swapped module's required symbols that Rust does not define (stdlib's "only partly defined"
+/// check, shared with `cargo xtask ports-check`): the ones referenced from other objects, its
+/// initializers and its public declarations (`missing`), and the `_redArg` forms and boxed wrappers
+/// of replaced functions (`missing_new`, warned about only).
+pub fn missing_required(
+    module: &str,
+    defs: &BTreeSet<String>,
+    replaced: &BTreeSet<String>,
+    referenced: &BTreeSet<String>,
+    dead: &std::collections::HashSet<String>,
+) -> (Vec<String>, Vec<String>) {
+    let init = module.replace('.', "_");
+    let is_init = |s: &str| {
+        s == format!("initialize_{init}")
+            || s == format!("runtime_initialize_{init}")
+            || s == format!("meta_initialize_{init}")
+    };
+    // The native code of the module's public declarations and of their `_redArg` forms, which
+    // other modules' C and IR call by name (`l_<mangled name>`, `l_<mangled name>___redArg`, and
+    // their `___boxed` wrappers, which the interpreter tries first): falling back to the
+    // original would run its own copies of the closed terms, and interpreting the IR would
+    // allocate differently. Private names mangle to `l___private_...`, and the compiler's other
+    // auxiliary declarations (`._lam_N`, `._spec_N`, `._closed_N`, ...) to a `___` component.
+    let is_public_decl = |s: &str| {
+        let base = s.strip_suffix("___boxed").unwrap_or(s);
+        let base = base.strip_suffix("___redArg").unwrap_or(base);
+        base.starts_with("l_") && !base.starts_with("l___private") && !base.contains("___")
+    };
+    // The boxed wrapper of any function the port replaces: the original's wrapper would call
+    // the renamed original.
+    let boxed_of_replaced = |s: &str| {
+        s.strip_suffix("___boxed")
+            .is_some_and(|b| replaced.contains(b))
+    };
+    let is_new_rule = |s: &str| {
+        let base = s.strip_suffix("___boxed").unwrap_or(s);
+        base.ends_with("___redArg") || boxed_of_replaced(s)
+    };
+    // spec 016 FR52: a declaration recorded unreferenced (spec 040 FR33), and its boxed and
+    // `_redArg` forms, need no Rust counterpart: its exports keep no forward, nothing calls
+    // it, and the original's copy keeps its own definition for a call by name (the
+    // interpreter's), as the forward did.
+    let is_dead = |s: &str| {
+        let base = s.strip_suffix("___boxed").unwrap_or(s);
+        let base = base.strip_suffix("___redArg").unwrap_or(base);
+        dead.contains(base)
+    };
+    let (missing, missing_new): (Vec<String>, Vec<String>) = defs
+        .iter()
+        .filter(|s| {
+            (referenced.contains(*s) || is_init(s) || is_public_decl(s) || boxed_of_replaced(s))
+                && !replaced.contains(*s)
+                && !(is_dead(s) && !referenced.contains(*s))
+        })
+        .cloned()
+        .partition(|s| referenced.contains(s) || is_init(s) || !is_new_rule(s));
+    (missing, missing_new)
 }

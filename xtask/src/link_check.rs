@@ -1621,7 +1621,7 @@ fn references(text: &str) -> BTreeSet<String> {
 
 /// What the all-Rust binary defines for Lean's symbols: port functions, glue globals and the
 /// swapped modules' initializers.
-fn rust_provided(root: &Path) -> BTreeSet<String> {
+pub(crate) fn rust_provided(root: &Path) -> BTreeSet<String> {
     let mut out = glue_functions(root);
     let Ok(dirs) = std::fs::read_dir(root.join("crates")) else {
         return out;

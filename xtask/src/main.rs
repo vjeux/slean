@@ -46,6 +46,7 @@ mod port_context;
 mod port_reach;
 mod port_skeleton;
 mod porting;
+mod ports_check;
 mod prepush;
 mod push;
 mod push_stats;
@@ -106,6 +107,7 @@ fn usage() -> String {
         link_check::USAGE,
         originals::USAGE,
         perf_ports::USAGE,
+        ports_check::USAGE,
         perf_tests::USAGE,
         images_aot_check::USAGE,
         gen_check::USAGE,
@@ -189,6 +191,7 @@ fn main() {
         Some("builtin-attrs") => builtin_attrs::run(args),
         Some("link-check") => link_check::run(args),
         Some("originals") => originals::run(args),
+        Some("ports-check") => ports_check::run(args),
         Some("perf-ports") => perf_ports::run(args),
         Some("perf-tests") => perf_tests::run(args),
         Some("ra") => ra::main(&args.collect::<Vec<_>>()),

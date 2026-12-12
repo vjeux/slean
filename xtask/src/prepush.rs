@@ -539,6 +539,16 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     // spec 003 FR1–FR3 (tier-3 forbid, unsafe budgets, the glue lint): CI runs it too.
     eprintln!("pre-push: unsafe-report --check");
     crate::unsafe_report::run(&["--check".to_string()])?;
+    // spec 004 FR20: `xtask slean`'s ports consistency check, without compiling: a check-only push
+    // cannot otherwise catch a union that `xtask slean` refuses (the coordinator, Dec 12).
+    if crate::util::repo_root().join("target/slean/obj").is_dir() {
+        eprintln!("pre-push: ports-check");
+        crate::ports_check::run(std::iter::empty())?;
+    } else {
+        eprintln!(
+            "pre-push: ports-check skipped (no target/slean/obj: `cargo xtask stdlib` builds it)"
+        );
+    }
     // spec 004 FR13: holding the push lock, a retry type-checks (`cargo check`, no code
     // generation) instead of building: the full pre-push before the lock built the pushed commits,
     // and CI builds the result after the push.
