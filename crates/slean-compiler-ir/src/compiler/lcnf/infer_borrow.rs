@@ -731,3 +731,84 @@ pub fn infer_borrow_lam_0(m: &mut CompilerM<'_>, start: &Obj, decls: Obj) -> Res
     }
     Ok(decls.into_obj())
 }
+
+/// `instance : MonadScope InferM where getScope := return (← read).paramSet; withScope f mx :=
+/// withReader (fun ctx => { ctx with paramSet := f ctx.paramSet }) mx`: the global, as the compiled
+/// initializer builds it. `getScope` is `ReaderT.bind read _lam_0` over `InferM`'s base monad
+/// `StateRefT'.instMonad instMonadCompilerM` (the closed term inlines `instMonadCompilerM`'s
+/// construction; the global holds the same value), `withScope` the exported `_lam_1`.
+pub fn inst_monad_scope_infer_m() -> Obj {
+    use lean_types::lean::compiler::lcnf::monad_scope::{MonadScope, MonadScopeApi as _};
+    let e = || Obj::boxed(0);
+    let base = state_ref_t_inst_monad(INST_MONAD_COMPILER_M.get().clone());
+    let read = reader_t_read(e(), e(), base.clone());
+    let get_scope = reader_t_bind(
+        e(),
+        e(),
+        base,
+        e(),
+        e(),
+        read.into_obj(),
+        get_scope_k().into_obj(),
+    );
+    MonadScope::<Obj>::mk(get_scope.into_obj(), with_scope().into_obj()).into_obj()
+}
+
+/// `instMonadScopeInferM._lam_0 ctx`: `getScope`'s continuation, `pure ctx.paramSet` (the
+/// `ReaderT`/`StateRefT` arguments after it unused).
+pub fn inst_monad_scope_infer_m_lam_0(
+    ctx: &Obj,
+    _r: &Obj,
+    _s: &Obj,
+    _cc: &Obj,
+    _cs: &Obj,
+    _c: &Obj,
+    _st: &Obj,
+) -> Obj {
+    use lean_types::lean::compiler::lcnf::infer_borrow::{Ctx, CtxApi as _};
+    lean_obj::closure::est_out(Ok(Ctx::cast_ref(ctx).param_set().clone().into_obj()))
+}
+
+/// `instMonadScopeInferM._lam_1 f mx`: `withScope f mx`, `mx` on the context with `paramSet := f
+/// ctx.paramSet`.
+#[allow(clippy::too_many_arguments)]
+pub fn inst_monad_scope_infer_m_lam_1(
+    f: Obj,
+    mx: Obj,
+    ctx: &Obj,
+    s: &Obj,
+    cc: &Obj,
+    cs: &Obj,
+    c: &Obj,
+    st: &Obj,
+) -> Obj {
+    use lean_types::lean::compiler::lcnf::infer_borrow::{Ctx, CtxApi as _};
+    let c0 = Ctx::cast_ref(ctx);
+    let ps = lean_obj::closure::Closure::cast_ref(&f).apply1(c0.param_set().clone().into_obj());
+    let ctx2 = Ctx::mk(
+        c0.decls().clone(),
+        c0.curr_decl().clone(),
+        lean_types::lean_std::data::tree_set::basic::TreeSet::from_obj(ps),
+    );
+    lean_obj::closure::Closure::cast_ref(&mx).apply(vec![
+        ctx2.into_obj(),
+        s.clone(),
+        cc.clone(),
+        cs.clone(),
+        c.clone(),
+        st.clone(),
+        Obj::boxed(0),
+    ])
+}
+
+lean_obj::global! {
+    pub static INST_MONAD_COMPILER_M: Obj = "l_Lean_Compiler_LCNF_instMonadCompilerM";
+}
+
+lean_obj::import! {
+    fn state_ref_t_inst_monad(m: Obj) -> Obj = "l_StateRefT_x27_instMonad___redArg";
+    pap fn reader_t_read(rho: Obj, m: Obj, inst: Obj) -> lean_obj::closure::Closure = "l_ReaderT_read___boxed" / 4;
+    pap fn reader_t_bind(rho: Obj, m: Obj, inst: Obj, a: Obj, b: Obj, x: Obj, f: Obj) -> lean_obj::closure::Closure = "l_ReaderT_bind___boxed" / 8;
+    pap fn get_scope_k() -> lean_obj::closure::Closure = "l___private_Lean_Compiler_LCNF_InferBorrow_0__Lean_Compiler_LCNF_instMonadScopeInferM___lam__0___boxed" / 8;
+    pap fn with_scope() -> lean_obj::closure::Closure = "l___private_Lean_Compiler_LCNF_InferBorrow_0__Lean_Compiler_LCNF_instMonadScopeInferM___lam__1___boxed" / 10;
+}
