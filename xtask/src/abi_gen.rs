@@ -727,6 +727,11 @@ fn write_exports(args: &[String]) -> Result<(), String> {
     // constants.rs and ports.txt's generated section) instead of its exports, from every crate;
     // `--on` switches every generated entry on (the landing gate's switch).
     let constants = args.iter().any(|a| a == "--constants");
+    // spec 016 FR46: the initializer-computed constants join the alias statics (`--aliases-only`:
+    // the alias statics alone).
+    let computed_mode = !args.iter().any(|a| a == "--aliases-only");
+    // Each module's coverage of its computed constants, printed (`--report`).
+    let report = args.iter().any(|a| a == "--report");
     // spec 016 FR50/FR51: slean-lake's configuration generators run whatever the exports' state.
     let lake_gen = args.iter().any(|a| a == "--encoders" || a == "--decoders");
     let constants_on = constants && args.iter().any(|a| a == "--on");
@@ -878,6 +883,11 @@ fn write_exports(args: &[String]) -> Result<(), String> {
         };
         let ports = lean_abi_gen::calls::exports::read_ports(&ports_text)?;
         let mut generated = lean_abi_gen::calls::constants::Generated::default();
+        // spec 016 FR46: the generated initializer-computed constants of modules whose constant
+        // set is not wholly covered, kept pending (a module with some of them ported would run
+        // the rest on the IR interpreter at start-up).
+        let mut forced: std::collections::BTreeSet<String> = Default::default();
+        let (mut covered_modules, mut pending_modules) = (0usize, 0usize);
         let mut by_module: BTreeMap<String, Vec<lean_abi_gen::calls::exports::Port>> =
             BTreeMap::new();
         let mut pending_by_module: BTreeMap<String, Vec<lean_abi_gen::calls::exports::Port>> =
@@ -980,10 +990,12 @@ fn write_exports(args: &[String]) -> Result<(), String> {
                 ));
             }
             if constants {
-                let ported: BTreeSet<String> = pending_by_module
-                    .get(module)
-                    .into_iter()
-                    .flatten()
+                // Every entry of the module, active or pending: a hand or derived port keeps its
+                // declaration (the initializer-computed constants come from the init schedule,
+                // not from the alias statics the skeleton already filters).
+                let ported: BTreeSet<String> = ports
+                    .iter()
+                    .chain(pending_by_module.get(module).into_iter().flatten())
                     .map(|p| p.lean.clone())
                     .collect();
                 // The alias statics only (spec 016 FR46): a module with a ported global its
@@ -1002,14 +1014,70 @@ fn write_exports(args: &[String]) -> Result<(), String> {
                     .map(|d| d.name().clone())
                     .collect();
                 let hand = lean_abi_gen::calls::hand_written(&search, module, &candidates)?;
+                // spec 016 FR46 (initializer-computed constants, measured with --computed): the
+                // module's init schedule's constant steps join the alias statics as targets, and
+                // each module's coverage is reported (generated, ported by hand or lean-derive,
+                // uncovered).
+                let mut targets = parts.aliases.clone();
+                // The globals the module's initializer computes that no entry ports (the glue's
+                // `globals` and `scalar_globals`, and the init schedule's constant steps): every
+                // one must have a Rust value before any of them switches on.
+                let mut must: Vec<String> = vec![];
+                if computed_mode {
+                    must.extend(parts.globals.iter().cloned());
+                    must.extend(parts.scalars.iter().map(|(s, _)| s.clone()));
+                    for step in lean_abi_gen::calls::init_schedule(&search, module)? {
+                        if let lean_abi_gen::calls::Step::Constant { name, .. } = step {
+                            let sym = lean_abi_gen::calls::constants::Callees::symbol(&env, &name);
+                            if !must.contains(&sym) {
+                                must.push(sym);
+                            }
+                        }
+                    }
+                    for s in &must {
+                        if !targets.contains(s) {
+                            targets.push(s.clone());
+                        }
+                    }
+                }
+                let before = generated.ports.len();
                 lean_abi_gen::calls::constants::translate(
                     &mut generated,
                     &ir.decls,
                     &env,
-                    &parts.aliases,
+                    &targets,
                     &ported,
                     &hand,
                 );
+                if computed_mode && !must.is_empty() {
+                    let new = &generated.port_symbols[before..];
+                    let miss: Vec<&String> = must
+                        .iter()
+                        .filter(|s| !new.contains(s) && !skip.contains(*s))
+                        .collect();
+                    if miss.is_empty() {
+                        covered_modules += 1;
+                    } else {
+                        pending_modules += 1;
+                        for ((d, f), s) in generated.ports[before..].iter().zip(new) {
+                            if must.contains(s) {
+                                forced.insert(format!("{d} = gen_constants::{f}"));
+                            }
+                        }
+                    }
+                    if report {
+                        eprintln!(
+                            "computed: {module} must={} generated={} uncovered={} {}",
+                            must.len(),
+                            must.iter().filter(|s| new.contains(s)).count(),
+                            miss.len(),
+                            miss.iter()
+                                .map(|s| s.as_str())
+                                .collect::<Vec<_>>()
+                                .join(" ")
+                        );
+                    }
+                }
                 continue;
             }
             let name = module.replace('.', "_").to_lowercase();
@@ -1271,7 +1339,14 @@ fn write_exports(args: &[String]) -> Result<(), String> {
             mods.push(name);
         }
         if constants {
-            write_constants(&dir, &text, &generated, constants_on)?;
+            if covered_modules + pending_modules > 0 {
+                eprintln!(
+                    "abi-gen --constants: {}: initializer-computed constants of {covered_modules} module(s) wholly covered, {pending_modules} pending ({} entries)",
+                    dir.display(),
+                    forced.len()
+                );
+            }
+            write_constants(&dir, &text, &generated, constants_on, &forced)?;
             stamp(&dir.display().to_string(), tc);
             continue;
         }
@@ -1622,7 +1697,15 @@ fn without_constants_section(text: &str) -> String {
 /// `text` with a generated section rewritten to `entries` (the lines before and after it kept as
 /// they are, a missing section appended): an entry the old section had switched on stays on, a
 /// new one is `pending` until its landing gate.
-fn rewrite_section(text: &str, s: &Section, pending: &str, entries: &[String]) -> String {
+/// `forced` entries are written behind `forced_prefix` (pending) whatever their state or `pending`.
+fn rewrite_section(
+    text: &str,
+    s: &Section,
+    pending: &str,
+    entries: &[String],
+    forced: &std::collections::BTreeSet<String>,
+    forced_prefix: &str,
+) -> String {
     // An existing section is rewritten in place, the text around it kept byte for byte (a
     // regeneration changes nothing else); a missing one is appended after a blank line.
     let (head, old, tail) = match text.split_once(s.begin) {
@@ -1638,7 +1721,9 @@ fn rewrite_section(text: &str, s: &Section, pending: &str, entries: &[String]) -
         .collect();
     let mut section = format!("{head}{}\n", s.begin);
     for e in entries {
-        if active.contains(e.as_str()) {
+        if forced.contains(e.as_str()) {
+            section.push_str(&format!("{forced_prefix}{e}\n"));
+        } else if active.contains(e.as_str()) {
             section.push_str(&format!("{e}\n"));
         } else {
             section.push_str(&format!("{pending}{e}\n"));
@@ -1654,8 +1739,20 @@ fn rewrite_section(text: &str, s: &Section, pending: &str, entries: &[String]) -
 }
 
 /// `text` with its generated-constants section rewritten to `entries`.
-fn rewrite_constants_section(text: &str, pending: &str, entries: &[String]) -> String {
-    rewrite_section(text, &CONSTANTS, pending, entries)
+fn rewrite_constants_section(
+    text: &str,
+    pending: &str,
+    entries: &[String],
+    forced: &std::collections::BTreeSet<String>,
+) -> String {
+    rewrite_section(
+        text,
+        &CONSTANTS,
+        pending,
+        entries,
+        forced,
+        CONSTANTS_PENDING,
+    )
 }
 
 /// spec 016 FR50: slean-lake's generated encoders written: `src/gen/encoders.rs` (declared by its
@@ -1678,7 +1775,14 @@ fn write_lake_gen(
         .map(|(lean, rust, _)| format!("{lean} = {}::{rust}", g.module))
         .collect();
     let pending = if on { "" } else { g.pending };
-    let ports = rewrite_section(&text, g.section, pending, &entries);
+    let ports = rewrite_section(
+        &text,
+        g.section,
+        pending,
+        &entries,
+        &Default::default(),
+        g.pending,
+    );
     if ports != text {
         std::fs::write(&path, &ports).map_err(|e| e.to_string())?;
     }
@@ -1712,6 +1816,7 @@ fn write_constants(
     text: &str,
     g: &lean_abi_gen::calls::constants::Generated,
     on: bool,
+    forced: &std::collections::BTreeSet<String>,
 ) -> Result<(), String> {
     let entries: Vec<String> = g
         .ports
@@ -1723,7 +1828,7 @@ fn write_constants(
         let t = without_constants_section(text);
         format!("{}\n", t.trim_end())
     } else {
-        rewrite_constants_section(text, pending, &entries)
+        rewrite_constants_section(text, pending, &entries, forced)
     };
     if ports != text {
         std::fs::write(dir.join("ports.txt"), &ports).map_err(|e| e.to_string())?;
@@ -2363,14 +2468,6 @@ fn derived_exports(tdb: &TypeDb) -> Result<(), String> {
         };
         let hand = text.split(BEGIN).next().unwrap_or_default();
         for line in hand.lines() {
-            // `# owns: <module>`: a module with no hand-written entry (only derived instances) is
-            // this crate's (spec 002 FR17).
-            if let Some(m) = line.strip_prefix("# owns: ") {
-                owners
-                    .entry(m.trim().to_string())
-                    .or_insert_with(|| crate_name.clone());
-                continue;
-            }
             let line = match line.strip_prefix('#') {
                 Some(rest) => match rest.split_once("): ") {
                     Some((head, entry)) if head.trim_start().starts_with("pending") => entry,
@@ -2450,11 +2547,7 @@ fn derived_exports(tdb: &TypeDb) -> Result<(), String> {
             .get(&(name.clone(), *class))
             .cloned()
             .unwrap_or_else(|| format!("{ns}inst{class}{last}"));
-        let decl = tdb
-            .derived_decl
-            .get(&(name.clone(), *class))
-            .cloned()
-            .unwrap_or_else(|| format!("{inst}.{method}"));
+        let decl = format!("{inst}.{method}");
         let module = tdb.module_of(&decl).unwrap_or_default();
         let owner = if hand_ported.contains(&decl) {
             Err(format!("{decl} (hand-ported)"))
@@ -2522,30 +2615,10 @@ fn derived_exports(tdb: &TypeDb) -> Result<(), String> {
             }
         };
         let f = snake_decl(&decl);
-        // The instance object: its own name (`derived_inst`), else `<ns>.inst<Class><Last>`, the
-        // private one of a private type even when its `.default` is public.
-        let row_inst = tdb
-            .derived_inst
-            .get(&(name.clone(), *class))
-            .cloned()
-            .unwrap_or_else(|| match name.rsplit_once('.') {
-                Some((ns, last)) => format!("{ns}.inst{class}{last}"),
-                None => format!("inst{class}{name}"),
-            });
         // A one-field structure's row names its field's Rust type (compiled code holds the field).
-        // `trivial:<field type>|<view>|<field name>` (the name for a scalar field's JSON).
-        let trivial_parts = path
+        let trivial = path
             .strip_prefix(lean_abi_gen::derive_attrs::TRIVIAL_PATH)
-            .map(|t| {
-                let mut it = t.splitn(3, '|');
-                (
-                    it.next().unwrap_or(""),
-                    it.next().unwrap_or(""),
-                    it.next().unwrap_or(""),
-                )
-            });
-        let trivial = trivial_parts.map(|(f, v, _)| (f, v));
-        let tfield = trivial_parts.map_or("", |(_, _, n)| n);
+            .map(|t| t.split_once('|').unwrap_or((t, "")));
         let ty = match trivial {
             Some((_, view)) if !view.is_empty() => format!("lean_types::{view}"),
             Some((field, _)) => field.to_string(),
@@ -2558,8 +2631,6 @@ fn derived_exports(tdb: &TypeDb) -> Result<(), String> {
             }
             _ => x.to_string(),
         };
-        // A structure over a scalar (OptionFlags): its values are the scalar, boxed inside objects.
-        let scalar = matches!(trivial, Some((f, v)) if v.is_empty() && !f.contains("::"));
         let json = "lean_types::lean::data::json::basic::Json";
         let enumeration = tdb
             .impure
@@ -2639,39 +2710,19 @@ fn derived_exports(tdb: &TypeDb) -> Result<(), String> {
                 "/// `{decl}`.\npub fn {f}(x: {param}) -> u64 {{\n    Hashable::hash({arg})\n}}\n"
             ));
         } else if *class == "Inhabited" && enumeration {
-            // An enumeration's default, and its instance (a one-field class is its field), are
-            // scalar constants: `global sym: u8 = path` (spec 016 FR36).
-            let repr = tdb
-                .impure
-                .get(name)
-                .copied()
-                .and_then(|i| i.scalar())
-                .map_or("u8", |s| s.rust());
-            s.push_str(&format!(
-                "/// `{decl}`: a scalar constant.\npub fn {f}() -> {repr} {{\n    <{ty} as Inhabited>::default_value() as {repr}\n}}\n"
-            ));
-            globals.insert(format!("{decl} = derived::{f}"));
-            let inst = row_inst.clone();
-            if hand_ported.contains(&inst) {
-                skipped.push(format!("{inst} (hand-ported)"));
-            } else if tdb.derived_fns.get(&decl).is_some_and(|d| d.inst_const) {
-                let fi = snake_decl(&inst);
-                s.push_str(&format!(
-                    "/// `{inst}`: its default (a one-field class is its field), a scalar constant.\npub fn {fi}() -> {repr} {{\n    {f}()\n}}\n"
-                ));
-                entries
-                    .get_mut(c)
-                    .expect("a derived crate")
-                    .push(format!("{inst} = derived::{fi}"));
-                globals.insert(format!("{inst} = derived::{fi}"));
-            }
+            // An enumeration's default is a scalar constant, which export!'s `global` cannot hold:
+            // it stays compiled (lean-derive's impl still serves the other defaults).
+            skipped.push(format!("{decl} (a scalar constant)"));
+            continue;
         } else if *class == "Inhabited" {
             // `<inst>.default`: a constant, the default value.
             s.push_str(&format!(
                 "/// `{decl}`.\npub fn {f}() -> {ty} {{\n    <{ty} as Inhabited>::default_value()\n}}\n"
             ));
             globals.insert(format!("{decl} = derived::{f}"));
-            let inst = row_inst.clone();
+            let inst = decl
+                .rsplit_once('.')
+                .map_or(decl.clone(), |(i, _)| i.to_string());
             if hand_ported.contains(&inst) {
                 skipped.push(format!("{inst} (hand-ported)"));
             } else if tdb.derived_fns.get(&decl).is_some_and(|d| d.inst_const) {
@@ -2705,22 +2756,6 @@ fn derived_exports(tdb: &TypeDb) -> Result<(), String> {
             };
             s.push_str(&format!(
                 "/// `{decl}`.\npub fn {f}(x: {param}, prec: {pparam}) -> lean_types::init::data::format::basic::Format {{\n    Repr::repr_prec::<Rt>({arg}, lean_types::derive::prec_of({parg}))\n}}\n"
-            ));
-        } else if *class == "ToJson" && scalar {
-            // A structure over a scalar: the object with its one field, as the structure's derive.
-            s.push_str(&format!(
-                "/// `{decl}`: its one field\x27s property.\npub fn {f}(x: {param}) -> {json} {{\n    <Rt as lean_types::derive::JsonRt>::mk_obj(vec![(lean_obj::LString::new(\"{key}\"), ToJson::to_json::<Rt>(&x))])\n}}\n",
-                key = tfield.trim_end_matches('?')
-            ));
-        } else if *class == "FromJson" && scalar {
-            let (jparam, jarg) = if b0 {
-                (format!("&{json}"), "x")
-            } else {
-                (json.to_string(), "&x")
-            };
-            s.push_str(&format!(
-                "/// `{decl}`: its one field\x27s property.\npub fn {f}(x: {jparam}) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::Boxed<{ty}>> {{\n    except(lean_types::derive::field_error(lean_types::derive::get_obj_val_as::<Rt, {ty}>({jarg}, \"{key}\"), \"{name}\", \"{tfield}\").map(<lean_types::Boxed<{ty}> as lean_types::BoxedApi<{ty}>>::new))\n}}\n",
-                key = tfield.trim_end_matches('?')
             ));
         } else if *class == "ToJson" {
             s.push_str(&format!(
@@ -2760,7 +2795,9 @@ fn derived_exports(tdb: &TypeDb) -> Result<(), String> {
             .get(&decl)
             .filter(|d| d.inst_const && d.arity > 0)
         {
-            let inst = row_inst.clone();
+            let inst = decl
+                .rsplit_once('.')
+                .map_or(decl.clone(), |(i, _)| i.to_string());
             if hand_ported.contains(&inst) {
                 // The crate builds this instance object itself (a hand-written `global`).
                 skipped.push(format!("{inst} (hand-ported)"));
@@ -2773,7 +2810,7 @@ fn derived_exports(tdb: &TypeDb) -> Result<(), String> {
             };
             if let Some(cp) = tdb.view_path(class_name) {
                 let fi = snake_decl(&inst);
-                let ity = if enumeration || scalar {
+                let ity = if enumeration {
                     format!("lean_types::Boxed<{ty}>")
                 } else {
                     ty.clone()
