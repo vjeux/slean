@@ -1,6 +1,6 @@
 [package]
 name = "slean-kcheck"
-description = "A kernel-only `slean check`, for training profile-guided builds"
+description = "A kernel-only `slean check`: the benchmarked kernel and reader (kbench, profile-guided builds) and their integration tests"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -13,3 +13,4 @@ path = "src/main.rs"
 [dependencies]
 slean-export = { path = "../slean-export" }
 slean-kernel = { path = "../slean-kernel" }
+slean-term = { path = "../slean-term" }
