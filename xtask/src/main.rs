@@ -12,6 +12,7 @@ mod ci_watch;
 mod closure_audit;
 mod compiler_diff;
 mod core_selftest;
+mod daemon_check;
 mod downstream;
 mod downstream_summary;
 mod elab_prof;
@@ -107,6 +108,7 @@ fn usage() -> String {
         grammar_gen::USAGE,
         batch_check::USAGE,
         ci_watch::USAGE,
+        daemon_check::USAGE,
         nightly::USAGE,
         bench_summary::USAGE,
         scoreboard::USAGE,
@@ -188,6 +190,7 @@ fn main() {
         Some("grammar-gen") => grammar_gen::run(args),
         Some("batch-check") => batch_check::run(args),
         Some("ci-watch") => ci_watch::run(args),
+        Some("daemon-check") => daemon_check::run_cmd(args),
         Some("nightly") => nightly::run(args),
         Some("bench-summary") => bench_summary::run(args),
         Some("scoreboard") => scoreboard::run(args),
