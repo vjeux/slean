@@ -7,7 +7,8 @@
 //! References from the declaration's own parts (`l_X___boxed`, `l_X___closed_N`, `l_X___lam_N`,
 //! its definition and declarations) don't count. Prints each name's references; exits non-zero
 //! when one has any. `--module M [--all] [--mark]` judges a module's forwarded (with `--all`, every)
-//! declarations; `--mark` appends a `# unreferenced (…)` line for each newly unreferenced one to
+//! declarations; `--owner NAME` does so for each module of an owner that still forwards an unported
+//! declaration; `--mark` appends a `# unreferenced (…)` line for each newly unreferenced one to
 //! the ports.txt of the crate exporting M.
 
 use std::path::{Path, PathBuf};
@@ -124,7 +125,10 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         .filter(|(i, a)| {
             !a.starts_with("--")
                 && !(*i > 0
-                    && matches!(args[i - 1].as_str(), "--lean-c" | "--mathlib" | "--module"))
+                    && matches!(
+                        args[i - 1].as_str(),
+                        "--lean-c" | "--mathlib" | "--module" | "--owner"
+                    ))
         })
         .map(|(_, a)| a.clone())
         .collect();
@@ -166,6 +170,30 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             all.then_some(src.as_path()),
             mark,
         );
+    }
+    // --owner NAME [--mark]: `--module` for each module of an owner that still forwards an
+    // unported declaration (`xtask originals --forwards`' modules), one after another.
+    if let Some(owner) = value("--owner") {
+        let owner = owner.display().to_string();
+        let mark = args.iter().any(|a| a == "--mark");
+        let (ported, _) = crate::remaining::port_entries(&root);
+        let mut modules = std::collections::BTreeSet::new();
+        if let Ok(dirs) = std::fs::read_dir(root.join("crates")) {
+            for d in dirs.flatten() {
+                if let Ok(t) = std::fs::read_to_string(d.path().join("src/gen/exports.rs")) {
+                    for (m, _) in crate::originals::unported_forwards(&t, &ported) {
+                        if crate::porting::owner(&m) == owner {
+                            modules.insert(m);
+                        }
+                    }
+                }
+            }
+        }
+        for m in &modules {
+            run_module(&root, &lean_c, &mathlib, m, None, mark)?;
+        }
+        println!("refscan --owner {owner}: {} module(s)", modules.len());
+        return Ok(());
     }
     if names.is_empty() {
         return Err(USAGE.into());
