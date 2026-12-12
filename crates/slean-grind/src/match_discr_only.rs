@@ -109,6 +109,12 @@ pub fn entry_is_simp_match_discrs_only(e: &Expr) -> bool {
 }
 
 /// `reduceSimpMatchDiscrsOnly`'s C entry signature.
+#[lean_obj::builtin_simproc(
+    decl = "Lean.Meta.Grind.reduceSimpMatchDiscrsOnly",
+    lean_src = "Lean/Meta/Tactic/Grind/MatchDiscrOnly.lean:25",
+    keys = "c:Lean.Grind.simpMatchDiscrsOnly:2 * *",
+    sets = ""
+)]
 pub fn entry_reduce_simp_match_discrs_only(m: &mut MetaSimpM<'_>, e: Expr) -> Res<Step> {
     reduce_simp_match_discrs_only(m, e)
 }

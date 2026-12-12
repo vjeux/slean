@@ -125,11 +125,23 @@ pub fn simp_and(d: &mut SimpM<'_>, e: &Expr) -> Res<SResult> {
 pub mod exports {
     use super::*;
 
+    #[lean_obj::builtin_cbv_simproc(
+        decl = "_private.Lean.Meta.Tactic.Cbv.BuiltinCbvSimprocs.Core.0.Lean.Meta.Sym.Simp.simpOr",
+        lean_src = "Lean/Meta/Tactic/Cbv/BuiltinCbvSimprocs/Core.lean:17",
+        keys = "c:Or:2 * *",
+        phase = "pre"
+    )]
     pub fn simp_or(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
         crate::init_ports();
         super::simp_or(d, &e)
     }
 
+    #[lean_obj::builtin_cbv_simproc(
+        decl = "_private.Lean.Meta.Tactic.Cbv.BuiltinCbvSimprocs.Core.0.Lean.Meta.Sym.Simp.simpAnd",
+        lean_src = "Lean/Meta/Tactic/Cbv/BuiltinCbvSimprocs/Core.lean:37",
+        keys = "c:And:2 * *",
+        phase = "pre"
+    )]
     pub fn simp_and(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
         crate::init_ports();
         super::simp_and(d, &e)

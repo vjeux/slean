@@ -100,9 +100,21 @@ pub mod exports {
     pub fn reduce_method(m: &mut SimpM<'_>, op_name: LString, e: Expr) -> R<Step> {
         super::reduce_method(m, op_name.as_str(), &e)
     }
+    #[lean_obj::builtin_simproc(
+        decl = "reduceBEq",
+        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/MethodSpecs.lean:40",
+        keys = "c:BEq.beq:4 * * * *",
+        sets = ""
+    )]
     pub fn reduce_beq(m: &mut SimpM<'_>, e: Expr) -> R<Step> {
         super::reduce_beq(m, &e)
     }
+    #[lean_obj::builtin_simproc(
+        decl = "reduceOrd",
+        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/MethodSpecs.lean:49",
+        keys = "c:Ord.compare:4 * * * *",
+        sets = ""
+    )]
     pub fn reduce_ord(m: &mut SimpM<'_>, e: Expr) -> R<Step> {
         super::reduce_ord(m, &e)
     }

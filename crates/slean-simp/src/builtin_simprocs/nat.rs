@@ -614,6 +614,12 @@ pub mod exports {
         Ok(lean_types::Option::from_option(super::from_expr(m, e)?))
     }
 
+    #[lean_obj::builtin_dsimproc(
+        decl = "Nat.reduceSucc",
+        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/Nat.lean:52",
+        keys = "c:Nat.succ:1 *",
+        sets = "simp seval"
+    )]
     pub fn reduce_succ(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
         reduce_unary(m, &e, N_NAT_SUCC.get(), 1, |n| n.add(&Nat::small(1)))
     }
@@ -626,34 +632,94 @@ pub mod exports {
     pub fn reduce_add(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
         reduce_bin(m, &e, N_HADD.get(), 6, |a, b| a.add(b))
     }
+    #[lean_obj::builtin_dsimproc(
+        decl = "Nat.reduceMul",
+        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/Nat.lean:65",
+        keys = "c:HMul.hMul:6 c:Nat:0 c:Nat:0 c:Nat:0 * * *",
+        sets = "simp seval"
+    )]
     pub fn reduce_mul(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
         reduce_bin(m, &e, N_HMUL.get(), 6, |a, b| a.mul(b))
     }
+    #[lean_obj::builtin_dsimproc(
+        decl = "Nat.reduceSub",
+        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/Nat.lean:67",
+        keys = "c:HSub.hSub:6 c:Nat:0 c:Nat:0 c:Nat:0 * * *",
+        sets = "simp seval"
+    )]
     pub fn reduce_sub(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
         reduce_bin(m, &e, N_HSUB.get(), 6, |a, b| a.sub(b))
     }
+    #[lean_obj::builtin_dsimproc(
+        decl = "Nat.reduceDiv",
+        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/Nat.lean:69",
+        keys = "c:HDiv.hDiv:6 c:Nat:0 c:Nat:0 c:Nat:0 * * *",
+        sets = "simp seval"
+    )]
     pub fn reduce_div(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
         reduce_bin(m, &e, N_HDIV.get(), 6, |a, b| a.div(b))
     }
+    #[lean_obj::builtin_dsimproc(
+        decl = "Nat.reduceMod",
+        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/Nat.lean:71",
+        keys = "c:HMod.hMod:6 c:Nat:0 c:Nat:0 c:Nat:0 * * *",
+        sets = "simp seval"
+    )]
     pub fn reduce_mod(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
         reduce_bin(m, &e, N_HMOD.get(), 6, |a, b| a.modulo(b))
     }
+    #[lean_obj::builtin_dsimproc(
+        decl = "Nat.reduceGcd",
+        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/Nat.lean:110",
+        keys = "c:Nat.gcd:2 * *",
+        sets = "simp seval"
+    )]
     pub fn reduce_gcd(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
         reduce_bin(m, &e, N_GCD.get(), 2, |a, b| a.gcd(b))
     }
+    #[lean_obj::builtin_simproc(
+        decl = "Nat.reduceLT",
+        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/Nat.lean:113",
+        keys = "c:LT.lt:4 c:Nat:0 * * *",
+        sets = "simp seval"
+    )]
     pub fn reduce_lt(m: &mut SimpM<'_>, e: Expr) -> R<Step> {
         reduce_bin_pred(m, &e, N_LT.get(), 4, |a, b| a < b)
     }
+    #[lean_obj::builtin_simproc(
+        decl = "Nat.reduceGT",
+        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/Nat.lean:115",
+        keys = "c:LT.lt:4 c:Nat:0 * * *",
+        sets = "simp seval"
+    )]
     pub fn reduce_gt(m: &mut SimpM<'_>, e: Expr) -> R<Step> {
         reduce_bin_pred(m, &e, N_GT.get(), 4, |a, b| a > b)
     }
+    #[lean_obj::builtin_dsimproc(
+        decl = "Nat.reduceBEq",
+        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/Nat.lean:117",
+        keys = "c:BEq.beq:4 c:Nat:0 * * *",
+        sets = "simp seval"
+    )]
     pub fn reduce_beq(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
         reduce_bool_pred(m, &e, N_BEQ.get(), 4, |a, b| a == b)
     }
+    #[lean_obj::builtin_dsimproc(
+        decl = "Nat.reduceBNe",
+        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/Nat.lean:119",
+        keys = "c:bne:4 c:Nat:0 * * *",
+        sets = "simp seval"
+    )]
     pub fn reduce_bne(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
         reduce_bool_pred(m, &e, N_BNE.get(), 4, |a, b| a != b)
     }
     /// `Nat.isValue`: `let_expr OfNat.ofNat _ _ _ ← e | continue; done e`.
+    #[lean_obj::builtin_dsimproc(
+        decl = "Nat.isValue",
+        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/Nat.lean:123",
+        keys = "c:OfNat.ofNat:3 c:Nat:0 * *",
+        sets = "seval"
+    )]
     pub fn is_value(m: &mut SimpM<'_>, e: Expr) -> R<TransformStep> {
         if let_expr_m(m, &e, N_OF_NAT.get(), 3).is_some() {
             Ok(TransformStep::done(e))
@@ -662,6 +728,12 @@ pub mod exports {
         }
     }
     /// `Nat.reducePow`.
+    #[lean_obj::builtin_dsimproc(
+        decl = "Nat.reducePow",
+        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/Nat.lean:74",
+        keys = "c:HPow.hPow:6 c:Nat:0 * c:Nat:0 * * *",
+        sets = "simp seval"
+    )]
     pub fn reduce_pow(m: &mut SimpM<'_>, e: Expr) -> R<TransformStep> {
         // `let_expr HPow.hPow _ _ _ _ n m := e`: no `instantiateMVarsIfMVarApp`.
         let Some(args) = match_expr(&e, N_HPOW.get(), 6) else {
@@ -688,12 +760,24 @@ pub mod exports {
     }
 
     /// `Nat.reduceLog2`.
+    #[lean_obj::builtin_dsimproc(
+        decl = "Nat.reduceLog2",
+        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/Nat.lean:54",
+        keys = "c:Nat.log2:1 *",
+        sets = "simp seval"
+    )]
     pub fn reduce_log2(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
         reduce_unary(m, e, N_LOG2.get(), 1, |n| {
             lean_calls::init::data::nat::log2::log2(n)
         })
     }
     /// `Nat.reducePowMod`.
+    #[lean_obj::builtin_dsimproc(
+        decl = "Nat.reducePowMod",
+        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/Nat.lean:83",
+        keys = "c:Nat.powMod:3 * * *",
+        sets = "simp seval"
+    )]
     pub fn reduce_pow_mod(m: &mut SimpM<'_>, e: Expr) -> R<TransformStep> {
         let Some(args) = match_expr(&e, N_POW_MOD.get(), 3) else {
             return Ok(dcontinue());
@@ -724,22 +808,58 @@ pub mod exports {
             &b, &k, &md,
         ))))
     }
+    #[lean_obj::builtin_dsimproc(
+        decl = "Nat.reduceAnd",
+        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/Nat.lean:95",
+        keys = "c:HAnd.hAnd:6 c:Nat:0 c:Nat:0 c:Nat:0 * * *",
+        sets = "simp seval"
+    )]
     pub fn reduce_and(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
         reduce_bin(m, e, N_HAND.get(), 6, nat_land)
     }
+    #[lean_obj::builtin_dsimproc(
+        decl = "Nat.reduceXor",
+        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/Nat.lean:97",
+        keys = "c:HXor.hXor:6 c:Nat:0 c:Nat:0 c:Nat:0 * * *",
+        sets = "simp seval"
+    )]
     pub fn reduce_xor(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
         reduce_bin(m, e, N_HXOR.get(), 6, nat_xor)
     }
+    #[lean_obj::builtin_dsimproc(
+        decl = "Nat.reduceOr",
+        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/Nat.lean:99",
+        keys = "c:HOr.hOr:6 c:Nat:0 c:Nat:0 c:Nat:0 * * *",
+        sets = "simp seval"
+    )]
     pub fn reduce_or(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
         reduce_bin(m, e, N_HOR.get(), 6, nat_lor)
     }
+    #[lean_obj::builtin_dsimproc(
+        decl = "Nat.reduceShiftLeft",
+        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/Nat.lean:102",
+        keys = "c:HShiftLeft.hShiftLeft:6 * * c:Nat:0 * * *",
+        sets = "simp seval"
+    )]
     pub fn reduce_shift_left(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
         reduce_bin(m, e, N_HSHL.get(), 6, nat_shift_left)
     }
+    #[lean_obj::builtin_dsimproc(
+        decl = "Nat.reduceShiftRight",
+        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/Nat.lean:106",
+        keys = "c:HShiftRight.hShiftRight:6 * * c:Nat:0 * * *",
+        sets = "simp seval"
+    )]
     pub fn reduce_shift_right(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
         reduce_bin(m, e, N_HSHR.get(), 6, nat_shift_right)
     }
     /// `Nat.reduceEqDiff`.
+    #[lean_obj::builtin_simproc(
+        decl = "Nat.reduceEqDiff",
+        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/Nat.lean:268",
+        keys = "c:Eq:3 c:Nat:0 * *",
+        sets = "simp seval"
+    )]
     pub fn reduce_eq_diff(m: &mut SimpM<'_>, e: Expr) -> R<Step> {
         if !is_app_of_arity(&e, N_EQ.get(), 3) {
             return Ok(scontinue());
@@ -777,6 +897,12 @@ pub mod exports {
         }
     }
     /// `Nat.reduceBeqDiff`.
+    #[lean_obj::builtin_simproc(
+        decl = "Nat.reduceBeqDiff",
+        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/Nat.lean:290",
+        keys = "c:BEq.beq:4 c:Nat:0 * * *",
+        sets = "simp seval"
+    )]
     pub fn reduce_beq_diff(m: &mut SimpM<'_>, e: &Expr) -> R<Step> {
         if !is_app_of_arity(e, N_BEQ.get(), 4) {
             return Ok(scontinue());
@@ -804,6 +930,12 @@ pub mod exports {
         }
     }
     /// `Nat.reduceBneDiff`.
+    #[lean_obj::builtin_simproc(
+        decl = "Nat.reduceBneDiff",
+        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/Nat.lean:308",
+        keys = "c:bne:4 c:Nat:0 * * *",
+        sets = "simp seval"
+    )]
     pub fn reduce_bne_diff(m: &mut SimpM<'_>, e: &Expr) -> R<Step> {
         if !is_app_of_arity(e, N_BNE.get(), 4) {
             return Ok(scontinue());
@@ -831,10 +963,22 @@ pub mod exports {
         }
     }
     /// `Nat.reduceLeDiff`.
+    #[lean_obj::builtin_simproc(
+        decl = "Nat.reduceLeDiff",
+        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/Nat.lean:362",
+        keys = "c:LE.le:4 c:Nat:0 * * *",
+        sets = "simp seval"
+    )]
     pub fn reduce_le_diff(m: &mut SimpM<'_>, e: Expr) -> R<Step> {
         reduce_lt_le(m, N_LE.get(), 4, false, &e)
     }
     /// `Nat.reduceSubDiff`.
+    #[lean_obj::builtin_simproc(
+        decl = "Nat.reduceSubDiff",
+        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/Nat.lean:365",
+        keys = "c:HSub.hSub:6 c:Nat:0 c:Nat:0 c:Nat:0 * * *",
+        sets = "simp seval"
+    )]
     pub fn reduce_sub_diff(m: &mut SimpM<'_>, e: &Expr) -> R<Step> {
         if !is_app_of_arity(e, N_HSUB.get(), 6) {
             return Ok(scontinue());
@@ -891,6 +1035,12 @@ pub mod exports {
         }
     }
     /// `Nat.reduceDvd`.
+    #[lean_obj::builtin_simproc(
+        decl = "Nat.reduceDvd",
+        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/Nat.lean:401",
+        keys = "c:Dvd.dvd:4 c:Nat:0 * * *",
+        sets = "simp seval"
+    )]
     pub fn reduce_dvd(m: &mut SimpM<'_>, e: Expr) -> R<Step> {
         let Some(args) = let_expr_m(m, &e, N_DVD.get(), 4) else {
             return Ok(scontinue());

@@ -98,11 +98,23 @@ pub mod exports {
         )
     }
 
+    #[lean_obj::builtin_cbv_simproc(
+        decl = "_private.Lean.Meta.Tactic.Cbv.BuiltinCbvSimprocs.Array.0.Lean.Meta.Tactic.Cbv.simpArrayGetElem",
+        lean_src = "Lean/Meta/Tactic/Cbv/BuiltinCbvSimprocs/Array.lean:26",
+        keys = "c:GetElem.getElem:8 c:Array:1 * c:Nat:0 * o * * * *",
+        phase = "eval"
+    )]
     pub fn simp_array_get_elem(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
         crate::init_ports();
         super::simp_array_get_elem(d, &e)
     }
 
+    #[lean_obj::builtin_cbv_simproc(
+        decl = "_private.Lean.Meta.Tactic.Cbv.BuiltinCbvSimprocs.Array.0.Lean.Meta.Tactic.Cbv.simpArrayGetElem?",
+        lean_src = "Lean/Meta/Tactic/Cbv/BuiltinCbvSimprocs/Array.lean:37",
+        keys = "c:GetElem?.getElem?:7 c:Array:1 * c:Nat:0 * o * * *",
+        phase = "eval"
+    )]
     pub fn simp_array_get_elem_q(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
         crate::init_ports();
         super::simp_array_get_elem_q(d, &e)

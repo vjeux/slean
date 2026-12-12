@@ -117,6 +117,12 @@ pub fn mk_semiring_thm(m: &mut MetaM<'_>, decl_name: Name, alpha: Expr) -> Res<L
 }
 
 /// `expandPow01 e`: `a ^ 0` and `a ^ 1` in a semiring.
+#[lean_obj::builtin_simproc(
+    decl = "Lean.Meta.Grind.Arith.expandPow01",
+    lean_src = "Lean/Meta/Tactic/Grind/Arith/Simproc.lean:44",
+    keys = "c:HPow.hPow:6 * * * * * *",
+    sets = ""
+)]
 pub fn expand_pow01(m: &mut MetaSimpM<'_>, e: Expr) -> Res<Step> {
     let (h, a) = spine(&e);
     let Some([alpha, nat, alpha2, _, x, k]) = app_of(&h, &a, HPOW.get(), 6) else {
@@ -195,6 +201,12 @@ fn synth(m: &mut MetaM<'_>, ty: Expr) -> Res<Option<Expr>> {
 }
 
 /// `expandDiv e`: `a / b` as `a * b⁻¹` in a field.
+#[lean_obj::builtin_simproc(
+    decl = "Lean.Meta.Grind.Arith.expandDiv",
+    lean_src = "Lean/Meta/Tactic/Grind/Arith/Simproc.lean:68",
+    keys = "c:HDiv.hDiv:6 * * * * * *",
+    sets = ""
+)]
 pub fn expand_div(m: &mut MetaSimpM<'_>, e: Expr) -> Res<Step> {
     let e = meta(m).instantiate_mvars(e);
     let (f, a) = spine(&e);
@@ -294,8 +306,9 @@ pub fn norm_inst(
 }
 
 macro_rules! norm_insts {
-    ($($name:ident = $pos:expr, $inst:expr;)*) => {$(
+    ($($(#[$a:meta])* $name:ident = $pos:expr, $inst:expr;)*) => {$(
         /// One of the `normInst` dsimprocs.
+        $(#[$a])*
         pub fn $name(m: &mut MetaSimpM<'_>, e: Expr) -> Res<TransformStep> {
             norm_inst(m, $pos, $inst.get(), e)
         }
@@ -303,19 +316,103 @@ macro_rules! norm_insts {
 }
 
 norm_insts! {
+    #[lean_obj::builtin_dsimproc(
+        decl = "Lean.Meta.Grind.Arith.normNatAddInst",
+        lean_src = "Lean/Meta/Tactic/Grind/Arith/Simproc.lean:114",
+        keys = "c:HAdd.hAdd:6 c:Nat:0 c:Nat:0 c:Nat:0 * * *",
+        sets = ""
+    )]
     norm_nat_add_inst = 3, lx::NAT_MK_INST_H_ADD;
+    #[lean_obj::builtin_dsimproc(
+        decl = "Lean.Meta.Grind.Arith.normNatMulInst",
+        lean_src = "Lean/Meta/Tactic/Grind/Arith/Simproc.lean:115",
+        keys = "c:HMul.hMul:6 c:Nat:0 c:Nat:0 c:Nat:0 * * *",
+        sets = ""
+    )]
     norm_nat_mul_inst = 3, lx::NAT_MK_INST_H_MUL;
+    #[lean_obj::builtin_dsimproc(
+        decl = "Lean.Meta.Grind.Arith.normNatSubInst",
+        lean_src = "Lean/Meta/Tactic/Grind/Arith/Simproc.lean:116",
+        keys = "c:HSub.hSub:6 c:Nat:0 c:Nat:0 c:Nat:0 * * *",
+        sets = ""
+    )]
     norm_nat_sub_inst = 3, lx::NAT_MK_INST_H_SUB;
+    #[lean_obj::builtin_dsimproc(
+        decl = "Lean.Meta.Grind.Arith.normNatDivInst",
+        lean_src = "Lean/Meta/Tactic/Grind/Arith/Simproc.lean:117",
+        keys = "c:HDiv.hDiv:6 c:Nat:0 c:Nat:0 c:Nat:0 * * *",
+        sets = ""
+    )]
     norm_nat_div_inst = 3, lx::NAT_MK_INST_H_DIV;
+    #[lean_obj::builtin_dsimproc(
+        decl = "Lean.Meta.Grind.Arith.normNatModInst",
+        lean_src = "Lean/Meta/Tactic/Grind/Arith/Simproc.lean:118",
+        keys = "c:HMod.hMod:6 c:Nat:0 c:Nat:0 c:Nat:0 * * *",
+        sets = ""
+    )]
     norm_nat_mod_inst = 3, lx::NAT_MK_INST_MOD;
+    #[lean_obj::builtin_dsimproc(
+        decl = "Lean.Meta.Grind.Arith.normNatPowInst",
+        lean_src = "Lean/Meta/Tactic/Grind/Arith/Simproc.lean:119",
+        keys = "c:HPow.hPow:6 c:Nat:0 * c:Nat:0 * * *",
+        sets = ""
+    )]
     norm_nat_pow_inst = 3, lx::NAT_MK_INST_H_POW;
+    #[lean_obj::builtin_dsimproc(
+        decl = "Lean.Meta.Grind.Arith.normIntNegInst",
+        lean_src = "Lean/Meta/Tactic/Grind/Arith/Simproc.lean:137",
+        keys = "c:Neg.neg:3 c:Int:0 * *",
+        sets = ""
+    )]
     norm_int_neg_inst = 1, lx::MK_INST_NEG;
+    #[lean_obj::builtin_dsimproc(
+        decl = "Lean.Meta.Grind.Arith.normIntAddInst",
+        lean_src = "Lean/Meta/Tactic/Grind/Arith/Simproc.lean:138",
+        keys = "c:HAdd.hAdd:6 c:Int:0 c:Int:0 c:Int:0 * * *",
+        sets = ""
+    )]
     norm_int_add_inst = 3, lx::INT_MK_INST_H_ADD;
+    #[lean_obj::builtin_dsimproc(
+        decl = "Lean.Meta.Grind.Arith.normIntMulInst",
+        lean_src = "Lean/Meta/Tactic/Grind/Arith/Simproc.lean:139",
+        keys = "c:HMul.hMul:6 c:Int:0 c:Int:0 c:Int:0 * * *",
+        sets = ""
+    )]
     norm_int_mul_inst = 3, lx::INT_MK_INST_H_MUL;
+    #[lean_obj::builtin_dsimproc(
+        decl = "Lean.Meta.Grind.Arith.normIntSubInst",
+        lean_src = "Lean/Meta/Tactic/Grind/Arith/Simproc.lean:140",
+        keys = "c:HSub.hSub:6 c:Int:0 c:Int:0 c:Int:0 * * *",
+        sets = ""
+    )]
     norm_int_sub_inst = 3, lx::INT_MK_INST_H_SUB;
+    #[lean_obj::builtin_dsimproc(
+        decl = "Lean.Meta.Grind.Arith.normIntDivInst",
+        lean_src = "Lean/Meta/Tactic/Grind/Arith/Simproc.lean:141",
+        keys = "c:HDiv.hDiv:6 c:Int:0 c:Int:0 c:Int:0 * * *",
+        sets = ""
+    )]
     norm_int_div_inst = 3, lx::INT_MK_INST_H_DIV;
+    #[lean_obj::builtin_dsimproc(
+        decl = "Lean.Meta.Grind.Arith.normIntModInst",
+        lean_src = "Lean/Meta/Tactic/Grind/Arith/Simproc.lean:142",
+        keys = "c:HMod.hMod:6 c:Int:0 c:Int:0 c:Int:0 * * *",
+        sets = ""
+    )]
     norm_int_mod_inst = 3, lx::INT_MK_INST_MOD;
+    #[lean_obj::builtin_dsimproc(
+        decl = "Lean.Meta.Grind.Arith.normIntPowInst",
+        lean_src = "Lean/Meta/Tactic/Grind/Arith/Simproc.lean:143",
+        keys = "c:HPow.hPow:6 c:Int:0 * c:Int:0 * * *",
+        sets = ""
+    )]
     norm_int_pow_inst = 3, lx::INT_MK_INST_H_POW;
+    #[lean_obj::builtin_dsimproc(
+        decl = "Lean.Meta.Grind.Arith.normNatCastInst",
+        lean_src = "Lean/Meta/Tactic/Grind/Arith/Simproc.lean:144",
+        keys = "c:NatCast.natCast:3 c:Int:0 * *",
+        sets = ""
+    )]
     norm_nat_cast_inst = 1, lx::MK_INST_NAT_CAST;
 }
 
@@ -347,6 +444,12 @@ fn is_norm_nat_num(alpha: &Expr, n: &Expr, inst: &Expr) -> bool {
 }
 
 /// `normNatOfNatInst e`: a `Nat` numeral in normal form (`instOfNatNat n`).
+#[lean_obj::builtin_dsimproc(
+    decl = "Lean.Meta.Grind.Arith.normNatOfNatInst",
+    lean_src = "Lean/Meta/Tactic/Grind/Arith/Simproc.lean:130",
+    keys = "c:OfNat.ofNat:3 c:Nat:0 * *",
+    sets = ""
+)]
 pub fn norm_nat_of_nat_inst(m: &mut MetaSimpM<'_>, e: Expr) -> Res<TransformStep> {
     let (h, a) = spine(&e);
     let Some([alpha, n, inst]) = app_of(&h, &a, OF_NAT.get(), 3) else {
@@ -376,6 +479,12 @@ fn is_norm_int_num(alpha: &Expr, n: &Expr, inst: &Expr) -> bool {
 }
 
 /// `normIntOfNatInst e`: an `Int` numeral in normal form (`instOfNat n`).
+#[lean_obj::builtin_dsimproc(
+    decl = "Lean.Meta.Grind.Arith.normIntOfNatInst",
+    lean_src = "Lean/Meta/Tactic/Grind/Arith/Simproc.lean:155",
+    keys = "c:OfNat.ofNat:3 c:Int:0 * *",
+    sets = ""
+)]
 pub fn norm_int_of_nat_inst(m: &mut MetaSimpM<'_>, e: Expr) -> Res<TransformStep> {
     let (h, a) = spine(&e);
     let Some([alpha, n, inst]) = app_of(&h, &a, OF_NAT.get(), 3) else {
@@ -394,6 +503,12 @@ pub fn norm_int_of_nat_inst(m: &mut MetaSimpM<'_>, e: Expr) -> Res<TransformStep
 }
 
 /// `normNatCastNum e`: `↑n` of a `Nat` numeral as a numeral of the semiring.
+#[lean_obj::builtin_simproc(
+    decl = "Lean.Meta.Grind.Arith.normNatCastNum",
+    lean_src = "Lean/Meta/Tactic/Grind/Arith/Simproc.lean:162",
+    keys = "c:NatCast.natCast:3 * * *",
+    sets = ""
+)]
 pub fn norm_nat_cast_num(m: &mut MetaSimpM<'_>, e: Expr) -> Res<Step> {
     let (f, a) = spine(&e);
     let Some([alpha, _, x]) = app_of(&f, &a, NAT_CAST.get(), 3) else {
@@ -417,6 +532,12 @@ pub fn norm_nat_cast_num(m: &mut MetaSimpM<'_>, e: Expr) -> Res<Step> {
 }
 
 /// `normIntCastNum e`: `↑i` of an `Int` numeral as a (negated) numeral of the ring.
+#[lean_obj::builtin_simproc(
+    decl = "Lean.Meta.Grind.Arith.normIntCastNum",
+    lean_src = "Lean/Meta/Tactic/Grind/Arith/Simproc.lean:173",
+    keys = "c:IntCast.intCast:3 * * *",
+    sets = ""
+)]
 pub fn norm_int_cast_num(m: &mut MetaSimpM<'_>, e: Expr) -> Res<Step> {
     let (f, a) = spine(&e);
     let Some([alpha, _, x]) = app_of(&f, &a, INT_CAST.get(), 3) else {
@@ -523,6 +644,12 @@ name! {
 
 /// `normFieldInv` (simproc): an inverse in a field normalized to its numeral value
 /// (`normFieldExpr?`, kernel-checked), unless its argument is already a cast or a numeral.
+#[lean_obj::builtin_simproc(
+    decl = "Lean.Meta.Grind.Arith.normFieldInv",
+    lean_src = "Lean/Meta/Tactic/Grind/Arith/Simproc.lean:81",
+    keys = "c:Inv.inv:3 * * *",
+    sets = ""
+)]
 pub fn norm_field_inv(m: &mut MetaSimpM<'_>, e: Expr) -> Res<Step> {
     // The monadic `let_expr`: `instantiateMVarsIfMVarApp`.
     let e = slean_meta::offset::instantiate_mvars_if_mvar_app(meta(m), &e);
@@ -557,6 +684,12 @@ name! {
 
 /// `normPowRatInt` (dsimproc): a rational numeral to a nonnegative integer numeral power
 /// evaluated (`toExpr (v₁ ^ v₂)`), when `checkExponent` allows the exponent.
+#[lean_obj::builtin_dsimproc(
+    decl = "Lean.Meta.Grind.Arith.normPowRatInt",
+    lean_src = "Lean/Meta/Tactic/Grind/Arith/Simproc.lean:190",
+    keys = "c:HPow.hPow:6 c:Rat:0 c:Int:0 c:Rat:0 * * *",
+    sets = "simp seval"
+)]
 pub fn norm_pow_rat_int(m: &mut MetaSimpM<'_>, e: Expr) -> Res<TransformStep> {
     use lean_types::init::meta_types::SimpConfigApi as _;
     use lean_types::lean::meta::tactic::simp::types::ContextApi as _;

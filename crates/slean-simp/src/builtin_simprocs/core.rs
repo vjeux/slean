@@ -84,6 +84,13 @@ pub mod exports {
     use super::*;
 
     /// `reduceIte`.
+    #[lean_obj::builtin_simproc(
+        decl = "reduceIte",
+        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/Core.lean:15",
+        keys = "c:ite:5 * * * * *",
+        sets = "simp seval",
+        pre
+    )]
     pub fn reduce_ite(m: &mut SimpM<'_>, e: Expr) -> R<Step> {
         let Some((us, args)) = let_expr_levels(m, &e, N_ITE.get(), 5) else {
             return Ok(scontinue());
@@ -110,6 +117,13 @@ pub mod exports {
     }
 
     /// `reduceDIte`.
+    #[lean_obj::builtin_simproc(
+        decl = "reduceDIte",
+        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/Core.lean:27",
+        keys = "c:dite:5 * * * * *",
+        sets = "simp seval",
+        pre
+    )]
     pub fn reduce_dite(m: &mut SimpM<'_>, e: Expr) -> R<Step> {
         let Some((us, args)) = let_expr_levels(m, &e, N_DITE.get(), 5) else {
             return Ok(scontinue());
@@ -140,6 +154,13 @@ pub mod exports {
     }
 
     /// `dreduceIte`.
+    #[lean_obj::builtin_dsimproc(
+        decl = "dreduceIte",
+        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/Core.lean:45",
+        keys = "c:ite:5 * * * * *",
+        sets = "simp seval",
+        pre
+    )]
     pub fn dreduce_ite(m: &mut SimpM<'_>, e: Expr) -> R<TransformStep> {
         if !m.simp_ctx().in_d_simp() {
             return Ok(dcontinue());
@@ -159,6 +180,13 @@ pub mod exports {
     }
 
     /// `dreduceDIte`.
+    #[lean_obj::builtin_dsimproc(
+        decl = "dreduceDIte",
+        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/Core.lean:72",
+        keys = "c:dite:5 * * * * *",
+        sets = "simp seval",
+        pre
+    )]
     pub fn dreduce_dite(m: &mut SimpM<'_>, e: Expr) -> R<TransformStep> {
         if !m.simp_ctx().in_d_simp() {
             return Ok(dcontinue());
@@ -188,6 +216,12 @@ pub mod exports {
     }
 
     /// `reduceCtorEq`.
+    #[lean_obj::builtin_simproc(
+        decl = "reduceCtorEq",
+        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/Core.lean:88",
+        keys = "c:Eq:3 * * *",
+        sets = "simp seval"
+    )]
     pub fn reduce_ctor_eq(m: &mut SimpM<'_>, e: Expr) -> R<Step> {
         // `withReducibleAndInstances do let_expr Eq _ lhs rhs ← e | …`: the transparency does not
         // reach `instantiateMVarsIfMVarApp`, so the match runs first.
