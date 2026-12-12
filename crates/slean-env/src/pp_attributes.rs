@@ -51,7 +51,14 @@ fn register_pp_tag_attribute(
     )
 }
 
-/// `ppUsingAnonymousConstructorAttr`'s `initFn`.
+/// Marks a structure to be pretty printed using the anonymous constructor notation (`⟨a, b, c⟩`).
+#[lean_obj::builtin_doc(
+    decl = "Lean.ppUsingAnonymousConstructorAttr",
+    lean_src = "Lean/PrettyPrinter/Delaborator/Attributes.lean:21",
+    doc,
+    range = "21:0-24:117",
+    selection = "23:19-23:50"
+)]
 pub fn init_fn_pp_using_anonymous_constructor_attr()
 -> Result<lean_types::lean::attributes::TagAttribute, lean_types::init::system::io_error::Error> {
     register_pp_tag_attribute(
@@ -62,7 +69,14 @@ pub fn init_fn_pp_using_anonymous_constructor_attr()
     )
 }
 
-/// `ppNoDotAttr`'s `initFn`.
+/// Marks a declaration to never be pretty printed using field notation.
+#[lean_obj::builtin_doc(
+    decl = "Lean.ppNoDotAttr",
+    lean_src = "Lean/PrettyPrinter/Delaborator/Attributes.lean:26",
+    doc,
+    range = "26:0-29:99",
+    selection = "28:19-28:30"
+)]
 pub fn init_fn_pp_no_dot_attr()
 -> Result<lean_types::lean::attributes::TagAttribute, lean_types::init::system::io_error::Error> {
     register_pp_tag_attribute(

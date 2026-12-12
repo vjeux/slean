@@ -744,6 +744,11 @@ pub fn expand_non_atomic_discrs_q(m: &mut DoElabM<'_>, discrs: &Obj) -> R<LOptio
 }
 
 /// `elabDoMatch`: a `match` element.
+#[lean_obj::builtin_do_elem_elab(
+    "Lean.Parser.Term.doMatch",
+    decl = "Lean.Elab.Do.elabDoMatch",
+    lean_src = "Lean/Elab/BuiltinDo/Match.lean:236"
+)]
 pub fn elab_do_match(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<Expr> {
     // `(doMatch| match $[(dependent := $dep)]? $[(generalizing := $gen?)]? $(motive?)? $discrs,* with $alts:matchAlt*)`
     let s = raw(&stx);

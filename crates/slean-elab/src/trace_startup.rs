@@ -339,8 +339,15 @@ pub fn register_tag_attribute(
     .map(lean_obj::Value::into_obj)
 }
 
-/// `src/Lean/Elab/App.lean`'s `builtin_initialize elabWithoutExpectedTypeAttr : TagAttribute ←
-/// registerTagAttribute `elab_without_expected_type "…"`: its `initFn`.
+/// Instructs the elaborator to elaborate applications of the given declaration without an expected
+/// type. This may prevent the elaborator from incorrectly inferring implicit arguments.
+#[lean_obj::builtin_doc(
+    decl = "Lean.Elab.Term.elabWithoutExpectedTypeAttr",
+    lean_src = "Lean/Elab/App.lean:23",
+    doc,
+    range = "23:0-29:147",
+    selection = "28:19-28:46"
+)]
 pub fn init_fn_elab_without_expected_type_attr() -> Result<Obj, IoError> {
     register_tag_attribute(
         "elab_without_expected_type",
@@ -355,8 +362,17 @@ pub fn init_fn_elab_without_expected_type_attr_lam_0(_decl: &Obj, _ctx: &Obj, _s
     validate_unit()
 }
 
-/// `src/Lean/Elab/Term.lean`'s `@[builtin_doc] builtin_initialize incrementalAttr : TagAttribute ←
-/// registerTagAttribute `incremental "…"`: its `initFn` (the builtin doc is its own registration).
+/// Marks an elaborator (tactic or command, currently) as supporting incremental elaboration.
+///
+/// For unmarked elaborators, the corresponding snapshot bundle field in the elaboration context is
+/// unset so as to prevent accidental, incorrect reuse.
+#[lean_obj::builtin_doc(
+    decl = "Lean.Elab.incrementalAttr",
+    lean_src = "Lean/Elab/Term.lean:30",
+    doc,
+    range = "30:0-40:88",
+    selection = "37:19-37:34"
+)]
 pub fn init_fn_incremental_attr() -> Result<Obj, IoError> {
     register_tag_attribute(
         "incremental",
@@ -452,8 +468,21 @@ lean_obj::import! {
     pap fn deprecated_arg_to_array_pap() -> lean_obj::closure::Closure = "l___private_Lean_Elab_DeprecatedArg_0__Lean_Elab_initFn___lam__0_00___x40_Lean_Elab_DeprecatedArg_2070725456____hygCtx___hyg_2_" / 1;
 }
 
-/// `src/Lean/Elab/Term/TermElabM.lean`'s `builtin_initialize termElabAttribute : KeyedDeclsAttribute
-/// TermElab ← mkTermElabAttribute decl_name%`: its `initFn` (`mkTermElabAttributeUnsafe`).
+/// Registers a term elaborator for the given syntax node kind.
+///
+/// A term elaborator should have type `Lean.Elab.Term.TermElab` (which is
+/// `Lean.Syntax → Option Lean.Expr → Lean.Elab.Term.TermElabM Lean.Expr`), i.e. should take syntax of
+/// the given syntax node kind and an optional expected type as parameters and produce an expression.
+///
+/// The `elab_rules` and `elab` commands should usually be preferred over using this attribute
+/// directly.
+#[lean_obj::builtin_doc(
+    decl = "Lean.Elab.Term.termElabAttribute",
+    lean_src = "Lean/Elab/Term/TermElabM.lean:643",
+    doc,
+    range = "643:0-654:100",
+    selection = "654:19-654:36"
+)]
 pub fn init_fn_term_elab_attribute() -> Result<Obj, IoError> {
     crate::term::term_elab_m::mk_term_elab_attribute_unsafe(
         lean_obj::Shared::new(slean_core::rt::names::name(&[
@@ -467,8 +496,21 @@ pub fn init_fn_term_elab_attribute() -> Result<Obj, IoError> {
     .map(lean_obj::Value::into_obj)
 }
 
-/// `src/Lean/Elab/Util.lean`'s `builtin_initialize macroAttribute : KeyedDeclsAttribute Macro ←
-/// mkMacroAttribute decl_name%`: its `initFn` (`mkMacroAttributeUnsafe`).
+/// Registers a macro expander for a given syntax node kind.
+///
+/// A macro expander should have type `Lean.Macro` (which is `Lean.Syntax → Lean.MacroM Lean.Syntax`),
+/// i.e. should take syntax of the given syntax node kind as a parameter and produce different syntax
+/// in the same syntax category.
+///
+/// The `macro_rules` and `macro` commands should usually be preferred over using this attribute
+/// directly.
+#[lean_obj::builtin_doc(
+    decl = "Lean.Elab.macroAttribute",
+    lean_src = "Lean/Elab/Util.lean:140",
+    doc,
+    range = "140:0-151:91",
+    selection = "151:19-151:33"
+)]
 pub fn init_fn_macro_attribute() -> Result<Obj, IoError> {
     crate::util::mk_macro_attribute_unsafe(
         lean_obj::Shared::new(slean_core::rt::names::name(&[
@@ -753,10 +795,20 @@ lean_obj::import! {
     pap fn assert_exists_to_array() -> lean_obj::closure::Closure = "l___private_Lean_Elab_AssertExists_0__Lean_Elab_Command_initFn___lam__0_00___x40_Lean_Elab_AssertExists_2003177635____hygCtx___hyg_2_" / 1;
 }
 
-/// `src/Lean/Elab/Quotation/Precheck.lean`'s `unsafe builtin_initialize precheckAttribute :
-/// KeyedDeclsAttribute Precheck ← KeyedDeclsAttribute.init { builtinName := `builtin_quot_precheck,
-/// name := `quot_precheck, descr := "…", valueTypeName := ``Precheck }`: its `initFn`, `evalKey`
-/// and `onAdded` the `Def` defaults (the exported `_lam_0`/`_lam_1`), every value multi-threaded.
+/// Registers a double backtick syntax quotation pre-check.
+///
+/// `@[quot_precheck k]` registers a declaration of type `Lean.Elab.Term.Quotation.Precheck` for the
+/// syntax node kind `k`. It should implement eager name analysis on the passed syntax by throwing an
+/// exception on unbound identifiers, and calling `precheck` recursively on nested terms, potentially
+/// with an extended local context (`withNewLocal`). Macros without registered precheck hook are
+/// unfolded, and identifier-less syntax is ultimately assumed to be well-formed.
+#[lean_obj::builtin_doc(
+    decl = "Lean.Elab.Term.Quotation.precheckAttribute",
+    lean_src = "Lean/Elab/Quotation/Precheck.lean:41",
+    doc,
+    range = "41:0-57:3",
+    selection = "51:26-51:43"
+)]
 pub fn init_fn_precheck_attribute() -> Result<Obj, IoError> {
     use lean_types::lean::keyed_decls_attribute::{Def, DefApi as _};
     let s = |p: &[&str]| lean_obj::Shared::new(slean_core::rt::names::name(p)).into_inner();

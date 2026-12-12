@@ -962,10 +962,15 @@ fn tagged_return_attr_name() -> Name {
     Name::str(n, lean_obj::LString::new("taggedReturnAttr"))
 }
 
-/// `builtin_initialize taggedReturnAttr : TagAttribute ← registerTagAttribute `tagged_return
-/// "mark extern definition to always return tagged values"`: its `initFn`, the defaults spelled
-/// out (`validate := fun _ => pure ()`, `ref := decl_name%`, `applicationTime :=
-/// .afterTypeChecking`, `asyncMode := .mainOnly`, `logWrites := false`).
+/// Marks an extern definition to be guaranteed to always return tagged values.
+/// This information is used to optimize reference counting in the compiler.
+#[lean_obj::builtin_doc(
+    decl = "_private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.taggedReturnAttr",
+    lean_src = "Lean/Compiler/LCNF/ToImpure.lean:18",
+    doc,
+    range = "18:0-24:93",
+    selection = "23:19-23:35"
+)]
 pub fn init_fn_tagged_return_attr()
 -> Result<lean_types::lean::attributes::TagAttribute, lean_types::init::system::io_error::Error> {
     use lean_obj::Value as _;

@@ -546,8 +546,18 @@ pub fn coe_decl_attr_validate(
     Ok(lean_obj::Obj::boxed(0))
 }
 
-/// Coe's `builtin_initialize coeDeclAttr : TagAttribute ← registerTagAttribute `coe_decl …`: its
-/// `initFn`.
+/// Tags declarations to be unfolded during coercion elaboration.
+///
+/// This is mostly used to hide coercion implementation details and show the coerced result instead of
+/// an application of auxiliary definitions (e.g. `CoeT.coe`, `Coe.coe`). This attribute only works on
+/// reducible functions and instance projections.
+#[lean_obj::builtin_doc(
+    decl = "Lean.Meta.coeDeclAttr",
+    lean_src = "Lean/Meta/Coe.lean:13",
+    doc,
+    range = "13:0-22:112",
+    selection = "21:19-21:30"
+)]
 pub fn init_fn_coe_decl_attr() -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
     lean_calls::lean::attributes::register_tag_attribute(
@@ -1175,12 +1185,25 @@ pub fn method_specs_attr_filter_export(
     ) as u8
 }
 
-/// MethodSpecs' `builtin_initialize methodSpecsAttr : ParametricAttribute MethodSpecsAttrData ←
-/// do let impl := { name := `method_specs, descr, getParam }; let ext ←
-/// registerParametricAttributeExt impl.ref impl.preserveOrder (logWrites := true)
-/// impl.filterExport; registerParametricAttributeForExt impl ext`: its `initFn`. The
-/// implementation's closures end up in the environment, so they are paps of exported symbols
-/// (`getParam` and the initFn lambdas; spec 002 FR26).
+/// Generate method specification theorems for the methods of the given type class instance.
+///
+/// This expects all (non-proof) methods of the instance to be defined via separate helper functions,
+/// which must take the same arguments as the instance itself, in the same order.
+///
+/// If it is applied to an instance
+/// ```
+/// instance instClsT : Cls T where op := opImpl
+/// ```
+/// it produces a theorem `instClsT.op_spec` based on `opImpl.eq_def`, but phrased in terms of the
+/// overloaded `Cls.op` operation, and similarly `instClsT.op_spec_<n>` based on the equational theorems
+/// `opImpl.eq_<n>`.
+#[lean_obj::builtin_doc(
+    decl = "_private.Lean.Meta.MethodSpecs.0.Lean.methodSpecsAttr",
+    lean_src = "Lean/Meta/MethodSpecs.lean:100",
+    doc,
+    range = "100:0-124:44",
+    selection = "115:19-115:34"
+)]
 pub fn init_fn_method_specs_attr()
 -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     use lean_obj::Value as _;

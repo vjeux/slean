@@ -71,8 +71,20 @@ fn q_seq(q: &Q, elems: Vec<Syntax>) -> Syntax {
     q.node(K_DO_SEQ_INDENT.get(), vec![q.null(items)])
 }
 
-/// `elabDoRepeat`: `repeat seq` is `for _ in Loop.mk do seq`, followed by `unreachable!` when the
-/// body cannot `break` and the continuation's result type is not `PUnit`.
+/// Builtin do-element elaborator for `repeat` (syntax kind `Lean.Parser.Term.doRepeat`).
+///
+/// Expands to `for _ in Loop.mk do ...`. When the body cannot `break`, the loop's own expression
+/// type is fixed to `PUnit`, yet the surrounding do block may require a different result type;
+/// we append an `unreachable!` so the continuation has a polymorphic value of any type. The
+/// `unreachable!` is never actually executed (the loop never terminates normally), and any
+/// dead-code warning that fires on the surrounding continuation is actionable — the user can
+/// remove the following code without breaking the do block's type.
+#[lean_obj::builtin_do_elem_elab(
+    "Lean.Parser.Term.doRepeat",
+    decl = "Lean.Elab.Do.elabDoRepeat",
+    lean_src = "Lean/Elab/BuiltinDo/Repeat.lean:29",
+    doc
+)]
 pub fn elab_do_repeat(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<Expr> {
     // `(doElem| repeat%$tk $[$inv?:doLoopInvariant]? $[$var?:doLoopDecreasing]? $seq)`
     let s = Syntax::cast_ref(stx.as_obj()).clone();

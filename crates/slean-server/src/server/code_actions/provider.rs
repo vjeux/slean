@@ -467,6 +467,13 @@ pub fn cmd_code_action_provider(
 /// The compiled entries.
 pub mod exports {
 
+    #[lean_obj::builtin_registrar(
+        "Lean.Server.addBuiltinCodeActionProvider",
+        names = "Lean.CodeAction.holeCodeActionProvider",
+        arity = "4",
+        decl = "Lean.CodeAction.holeCodeActionProvider",
+        lean_src = "Lean/Server/CodeActions/Provider.lean:34"
+    )]
     pub fn hole_code_action_provider(
         params: CodeActionParams,
         snap: Snapshot,
@@ -476,6 +483,13 @@ pub mod exports {
             super::hole_code_action_provider(params, snap, rc)?,
         ))
     }
+    #[lean_obj::builtin_registrar(
+        "Lean.Server.addBuiltinCodeActionProvider",
+        names = "Lean.CodeAction.cmdCodeActionProvider",
+        arity = "4",
+        decl = "Lean.CodeAction.cmdCodeActionProvider",
+        lean_src = "Lean/Server/CodeActions/Provider.lean:173"
+    )]
     pub fn cmd_code_action_provider(
         params: CodeActionParams,
         snap: Snapshot,

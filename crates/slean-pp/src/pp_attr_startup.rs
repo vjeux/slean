@@ -62,9 +62,17 @@ fn keyed_attr(
 
 // ----- `formatterAttribute`, `combinatorFormatterAttribute` (Formatter.lean) -----
 
-/// `unsafe builtin_initialize formatterAttribute : KeyedDeclsAttribute Formatter ←
-/// KeyedDeclsAttribute.init { builtinName := `builtin_formatter, name := `formatter, … }`: its
-/// `initFn`.
+/// Registers a formatter for a parser.
+///
+/// `@[formatter k]` registers a declaration of type `Lean.PrettyPrinter.Formatter` to be used for
+/// formatting syntax of kind `k`.
+#[lean_obj::builtin_doc(
+    decl = "Lean.PrettyPrinter.formatterAttribute",
+    lean_src = "Lean/PrettyPrinter/Formatter.lean:65",
+    doc,
+    range = "65:0-91:3",
+    selection = "72:26-72:44"
+)]
 pub fn init_fn_formatter_attribute() -> Result<KeyedDeclsAttribute<Obj>, IoError> {
     keyed_attr(
         "builtin_formatter",
@@ -92,9 +100,20 @@ pub fn formatter_eval_key_l(m: &mut CoreM<'_>, builtin: u8, stx: Obj) -> CoreRes
     eval_syntax_kind_key(m, builtin != 0, Syntax::from_obj(stx), "formatter").map(Value::into_obj)
 }
 
-/// `unsafe builtin_initialize combinatorFormatterAttribute : ParserCompiler.CombinatorAttribute ←
-/// ParserCompiler.registerCombinatorAttribute `combinator_formatter "…"
-/// `Lean.PrettyPrinter.mkCombinatorFormatterAttribute`: its `initFn`.
+/// Registers a formatter for a parser combinator.
+///
+/// `@[combinator_formatter c]` registers a declaration of type `Lean.PrettyPrinter.Formatter` for the
+/// `Parser` declaration `c`. Note that, unlike with `@[formatter]`, this is not a node kind since
+/// combinators usually do not introduce their own node kinds. The tagged declaration may optionally
+/// accept parameters corresponding to (a prefix of) those of `c`, where `Parser` is replaced with
+/// `Formatter` in the parameter types.
+#[lean_obj::builtin_doc(
+    decl = "Lean.PrettyPrinter.combinatorFormatterAttribute",
+    lean_src = "Lean/PrettyPrinter/Formatter.lean:93",
+    doc,
+    range = "93:0-107:54",
+    selection = "103:26-103:54"
+)]
 pub fn init_fn_combinator_formatter_attribute() -> Result<CombinatorAttribute, IoError> {
     crate::parser_compiler::register_combinator_attribute(
         name(&["combinator_formatter"]),
@@ -106,9 +125,17 @@ pub fn init_fn_combinator_formatter_attribute() -> Result<CombinatorAttribute, I
 // ----- `parenthesizerAttribute`, `categoryParenthesizerAttribute`,
 // `combinatorParenthesizerAttribute` (Parenthesizer.lean) -----
 
-/// `unsafe builtin_initialize parenthesizerAttribute : KeyedDeclsAttribute Parenthesizer ←
-/// KeyedDeclsAttribute.init { builtinName := `builtin_parenthesizer, name := `parenthesizer, … }`:
-/// its `initFn`.
+/// Registers a parenthesizer for a parser.
+///
+/// `@[parenthesizer k]` registers a declaration of type `Lean.PrettyPrinter.Parenthesizer` to be used
+/// for parenthesizing syntax of kind `k`.
+#[lean_obj::builtin_doc(
+    decl = "Lean.PrettyPrinter.parenthesizerAttribute",
+    lean_src = "Lean/PrettyPrinter/Parenthesizer.lean:122",
+    doc,
+    range = "122:0-148:3",
+    selection = "129:26-129:48"
+)]
 pub fn init_fn_parenthesizer_attribute() -> Result<KeyedDeclsAttribute<Obj>, IoError> {
     keyed_attr(
         "builtin_parenthesizer",
@@ -138,9 +165,20 @@ pub fn parenthesizer_eval_key_l(m: &mut CoreM<'_>, builtin: u8, stx: Obj) -> Cor
         .map(Value::into_obj)
 }
 
-/// `unsafe builtin_initialize categoryParenthesizerAttribute : KeyedDeclsAttribute
-/// CategoryParenthesizer ← KeyedDeclsAttribute.init { builtinName :=
-/// `builtin_category_parenthesizer, name := `category_parenthesizer, … }`: its `initFn`.
+/// Registers a parenthesizer for a syntax category.
+///
+/// `@[category_parenthesizer cat]` registers a declaration of type
+/// `Lean.PrettyPrinter.CategoryParenthesizer` for the syntax category `cat`, which is used when
+/// parenthesizing occurrences of `cat:prec` (`categoryParser cat prec`). Implementations should call
+/// `maybeParenthesize` with the precedence and `cat`. If no category parenthesizer is registered, the
+/// category will never be parenthesized, but still traversed for parenthesizing nested categories.
+#[lean_obj::builtin_doc(
+    decl = "Lean.PrettyPrinter.categoryParenthesizerAttribute",
+    lean_src = "Lean/PrettyPrinter/Parenthesizer.lean:152",
+    doc,
+    range = "152:0-179:3",
+    selection = "162:26-162:56"
+)]
 pub fn init_fn_category_parenthesizer_attribute() -> Result<KeyedDeclsAttribute<Obj>, IoError> {
     let inh = lean_calls::lean::parser::extension::INST_INHABITED_STATE
         .get()
@@ -186,9 +224,20 @@ pub fn category_parenthesizer_eval_key_l(
     Ok(id.into_obj())
 }
 
-/// `unsafe builtin_initialize combinatorParenthesizerAttribute : ParserCompiler.CombinatorAttribute
-/// ← ParserCompiler.registerCombinatorAttribute `combinator_parenthesizer "…"
-/// `Lean.PrettyPrinter.mkCombinatorParenthesizerAttribute`: its `initFn`.
+/// Registers a parenthesizer for a parser combinator.
+///
+/// `@[combinator_parenthesizer c, expose]` registers a declaration of type `Lean.PrettyPrinter.Parenthesizer`
+/// for the `Parser` declaration `c`. Note that, unlike with `@[parenthesizer]`, this is not a node kind
+/// since combinators usually do not introduce their own node kinds. The tagged declaration may
+/// optionally accept parameters corresponding to (a prefix of) those of `c`, where `Parser` is
+/// replaced with `Parenthesizer` in the parameter types.
+#[lean_obj::builtin_doc(
+    decl = "Lean.PrettyPrinter.combinatorParenthesizerAttribute",
+    lean_src = "Lean/PrettyPrinter/Parenthesizer.lean:181",
+    doc,
+    range = "181:0-195:58",
+    selection = "191:26-191:58"
+)]
 pub fn init_fn_combinator_parenthesizer_attribute() -> Result<CombinatorAttribute, IoError> {
     crate::parser_compiler::register_combinator_attribute(
         name(&["combinator_parenthesizer"]),

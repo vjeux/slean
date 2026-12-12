@@ -23,6 +23,11 @@ static K_DO_NESTED: LeanLazy<Name> =
     LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "doNested"]));
 
 /// `elabDoSkip`: `skip`, `pure PUnit.unit` with the continuation's result type checked.
+#[lean_obj::builtin_do_elem_elab(
+    "Lean.Parser.Term.InternalSyntax.doSkip",
+    decl = "Lean.Elab.Do.elabDoSkip",
+    lean_src = "Lean/Elab/BuiltinDo/Misc.lean:21"
+)]
 pub fn elab_do_skip(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<Expr> {
     // `(doSkip| skip%$tk)`
     let s = Syntax::cast_ref(stx.as_obj()).clone();
@@ -35,6 +40,11 @@ pub fn elab_do_skip(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<Exp
 }
 
 /// `elabDoExpr`: an action, bound to the continuation's result.
+#[lean_obj::builtin_do_elem_elab(
+    "Lean.Parser.Term.doExpr",
+    decl = "Lean.Elab.Do.elabDoExpr",
+    lean_src = "Lean/Elab/BuiltinDo/Misc.lean:26"
+)]
 pub fn elab_do_expr(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<Expr> {
     // `(doExpr| $e:term)`
     let s = Syntax::cast_ref(stx.as_obj()).clone();
@@ -63,6 +73,11 @@ pub fn elab_do_expr(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<Exp
 }
 
 /// `elabDoNested`: a nested `do` sequence.
+#[lean_obj::builtin_do_elem_elab(
+    "Lean.Parser.Term.doNested",
+    decl = "Lean.Elab.Do.elabDoNested",
+    lean_src = "Lean/Elab/BuiltinDo/Misc.lean:34"
+)]
 pub fn elab_do_nested(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<Expr> {
     // `(doNested| do $doSeq)`
     let s = Syntax::cast_ref(stx.as_obj()).clone();
@@ -94,6 +109,11 @@ static K_DEBUG_ASSERT: LeanLazy<Name> =
     LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "debugAssert"]));
 
 /// `elabDoUnless`: `unless c do b` elaborates `if c then skip else b`.
+#[lean_obj::builtin_do_elem_elab(
+    "Lean.Parser.Term.doUnless",
+    decl = "Lean.Elab.Do.elabDoUnless",
+    lean_src = "Lean/Elab/BuiltinDo/Misc.lean:39"
+)]
 pub fn elab_do_unless(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<Expr> {
     // `(doUnless| unless%$tk $cond do $body)`
     let s = Syntax::cast_ref(stx.as_obj()).clone();
@@ -167,6 +187,11 @@ fn elab_do_term_prefix(
 }
 
 /// `elabDoDbgTrace`: `dbg_trace msg` before the rest of the block.
+#[lean_obj::builtin_do_elem_elab(
+    "Lean.Parser.Term.doDbgTrace",
+    decl = "Lean.Elab.Do.elabDoDbgTrace",
+    lean_src = "Lean/Elab/BuiltinDo/Misc.lean:43"
+)]
 pub fn elab_do_dbg_trace(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<Expr> {
     // `(doDbgTrace| dbg_trace%$tk $msg:term)`, then `(dbg_trace $msg; $body)`
     elab_do_term_prefix(
@@ -181,6 +206,11 @@ pub fn elab_do_dbg_trace(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> 
 }
 
 /// `elabDoAssert`: `assert! cond` before the rest of the block.
+#[lean_obj::builtin_do_elem_elab(
+    "Lean.Parser.Term.doAssert",
+    decl = "Lean.Elab.Do.elabDoAssert",
+    lean_src = "Lean/Elab/BuiltinDo/Misc.lean:50"
+)]
 pub fn elab_do_assert(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<Expr> {
     // `(doAssert| assert!%$tk $cond)`, then `(assert! $cond; $body)`
     elab_do_term_prefix(
@@ -195,6 +225,11 @@ pub fn elab_do_assert(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<E
 }
 
 /// `elabDoDebugAssert`: `debug_assert! cond` before the rest of the block.
+#[lean_obj::builtin_do_elem_elab(
+    "Lean.Parser.Term.doDebugAssert",
+    decl = "Lean.Elab.Do.elabDoDebugAssert",
+    lean_src = "Lean/Elab/BuiltinDo/Misc.lean:57"
+)]
 pub fn elab_do_debug_assert(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<Expr> {
     // `(doDebugAssert| debug_assert!%$tk $cond)`, then `(debug_assert! $cond; $body)`
     elab_do_term_prefix(

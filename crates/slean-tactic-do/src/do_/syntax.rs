@@ -233,6 +233,11 @@ pub fn unexpand_post_cond_may_throw(
 pub mod exports {
     use super::*;
 
+    #[lean_obj::builtin_delab(
+        "PostCond.noThrow",
+        decl = "_private.Lean.Elab.Tactic.Do.Syntax.0.Std.Do.unexpandPostCondNoThrow",
+        lean_src = "Lean/Elab/Tactic/Do/Syntax.lean:20"
+    )]
     pub fn unexpand_post_cond_no_throw(
         m: &mut lean_types::monad::DelabM<'_>,
     ) -> Result<lean_types::init::prelude::TSyntax, Exception> {
@@ -240,6 +245,11 @@ pub mod exports {
         super::unexpand_post_cond_no_throw(m)
     }
 
+    #[lean_obj::builtin_delab(
+        "PostCond.mayThrow",
+        decl = "_private.Lean.Elab.Tactic.Do.Syntax.0.Std.Do.unexpandPostCondMayThrow",
+        lean_src = "Lean/Elab/Tactic/Do/Syntax.lean:29"
+    )]
     pub fn unexpand_post_cond_may_throw(
         m: &mut lean_types::monad::DelabM<'_>,
     ) -> Result<lean_types::init::prelude::TSyntax, Exception> {

@@ -187,11 +187,21 @@ pub fn delab_hyp_marker(m: &mut DelabM<'_>) -> R<TSyntax> {
 pub mod exports {
     use super::*;
 
+    #[lean_obj::builtin_delab(
+        "app.Std.Tactic.Do.MGoalEntails",
+        decl = "_private.Lean.Elab.Tactic.Do.ProofMode.Delab.0.Lean.Elab.Tactic.Do.ProofMode.delabMGoal",
+        lean_src = "Lean/Elab/Tactic/Do/ProofMode/Delab.lean:19"
+    )]
     pub fn delab_mgoal(m: &mut DelabM<'_>) -> R<TSyntax> {
         crate::util::init();
         super::delab_mgoal(m)
     }
 
+    #[lean_obj::builtin_delab(
+        "app.Std.Tactic.Do.MGoalHypMarker",
+        decl = "_private.Lean.Elab.Tactic.Do.ProofMode.Delab.0.Lean.Elab.Tactic.Do.ProofMode.delabHypMarker",
+        lean_src = "Lean/Elab/Tactic/Do/ProofMode/Delab.lean:71"
+    )]
     pub fn delab_hyp_marker(m: &mut DelabM<'_>) -> R<TSyntax> {
         crate::util::init();
         super::delab_hyp_marker(m)

@@ -1045,6 +1045,14 @@ pub fn kw_impl_make_hint_r(
 }
 
 /// `kw cat of xs`: the role's single code element as a reference to a syntax kind.
+#[lean_obj::builtin_registrar(
+    "Lean.Doc.addBuiltinRoleExpander",
+    names = "Lean.Doc.kw Lean.Doc.kw.getArgs",
+    arity = "12",
+    value = "Lean.Doc.kw.getArgs",
+    decl = "Lean.Doc.kw",
+    lean_src = "Lean/Elab/DocString/Builtin/Keywords.lean:424"
+)]
 pub fn kw(m: &mut lean_types::monad::DocM<'_>, cat: &TSyntax, of: TSyntax, xs: Obj) -> R<ds::Inl> {
     let s = super::parsing::only_code(m, &lean_obj::LArray::from_obj(xs))?;
     let cat = cat.clone();
@@ -1052,6 +1060,14 @@ pub fn kw(m: &mut lean_types::monad::DocM<'_>, cat: &TSyntax, of: TSyntax, xs: O
 }
 
 /// `kw? cat of xs`: `kw`, with a suggestion of the kind found.
+#[lean_obj::builtin_registrar(
+    "Lean.Doc.addBuiltinRoleExpander",
+    names = "Lean.Doc.kw? Lean.Doc.kw?.getArgs",
+    arity = "12",
+    value = "Lean.Doc.kw?.getArgs",
+    decl = "Lean.Doc.kw?",
+    lean_src = "Lean/Elab/DocString/Builtin/Keywords.lean:430"
+)]
 pub fn kw_q(
     m: &mut lean_types::monad::DocM<'_>,
     cat: &TSyntax,
@@ -1369,6 +1385,14 @@ pub fn check_kind_exists(core: &mut lean_types::monad::CoreM<'_>, d: &Obj) -> R<
     check_kind_exists_r(core, d.clone())
 }
 /// `kw!`.
+#[lean_obj::builtin_registrar(
+    "Lean.Doc.addBuiltinRoleExpander",
+    names = "Lean.Doc.kw! Lean.Doc.kw!.getArgs",
+    arity = "12",
+    value = "Lean.Doc.kw!.getArgs",
+    decl = "Lean.Doc.kw!",
+    lean_src = "Lean/Elab/DocString/Builtin/Keywords.lean:454"
+)]
 pub fn kw_bang(
     m: &mut lean_types::monad::DocM<'_>,
     of: LOption<TSyntax>,
@@ -1378,6 +1402,13 @@ pub fn kw_bang(
     kw_bang_r(m, of, scope.into_obj(), xs)
 }
 /// `suggestKw`.
+#[lean_obj::builtin_registrar(
+    "Lean.Doc.addBuiltinCodeSuggester",
+    names = "Lean.Doc.suggestKw",
+    arity = "11",
+    decl = "Lean.Doc.suggestKw",
+    lean_src = "Lean/Elab/DocString/Builtin/Keywords.lean:489"
+)]
 pub fn suggest_kw(
     m: &mut lean_types::monad::DocM<'_>,
     code: &TSyntax,

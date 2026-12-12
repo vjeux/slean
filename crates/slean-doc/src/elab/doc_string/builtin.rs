@@ -844,6 +844,14 @@ pub fn validate_cat_r(m: &mut DocM<'_>, x: &TSyntax) -> R<bool> {
 }
 
 /// `syntaxCat xs`: the role's code element as the name of a syntax category.
+#[lean_obj::builtin_registrar(
+    "Lean.Doc.addBuiltinRoleExpander",
+    names = "Lean.Doc.syntaxCat Lean.Doc.syntaxCat.getArgs",
+    arity = "12",
+    value = "Lean.Doc.syntaxCat.getArgs",
+    decl = "Lean.Doc.syntaxCat",
+    lean_src = "Lean/Elab/DocString/Builtin.lean:470"
+)]
 pub fn syntax_cat(m: &mut DocM<'_>, xs: Obj) -> R<Inl> {
     use lean_types::lean::elab::doc_string::builtin::{SyntaxCat, SyntaxCatApi};
     let s = keywords::only_code(m, xs)?;
@@ -865,6 +873,14 @@ pub fn syntax_cat(m: &mut DocM<'_>, xs: Obj) -> R<Inl> {
 
 /// `syntax cat xs`: the role's code element parsed as syntax of the category, its antiquotations
 /// introduced as variables.
+#[lean_obj::builtin_registrar(
+    "Lean.Doc.addBuiltinRoleExpander",
+    names = "Lean.Doc.syntax Lean.Doc.syntax.getArgs",
+    arity = "12",
+    value = "Lean.Doc.syntax.getArgs",
+    decl = "Lean.Doc.syntax",
+    lean_src = "Lean/Elab/DocString/Builtin.lean:66"
+)]
 pub fn syntax(m: &mut DocM<'_>, cat: TSyntax, xs: Obj) -> R<Inl> {
     use lean_types::lean::elab::doc_string::builtin::{Syntax as DataSyntax, SyntaxApi as _};
     let s = keywords::only_code(m, xs)?;
@@ -1277,6 +1293,14 @@ pub fn given_instance_r(m: &mut DocM<'_>, show: bool, xs: Obj) -> R<Inl> {
 }
 
 /// `lit xs`: the role's code element as literal code, with no suggestions.
+#[lean_obj::builtin_registrar(
+    "Lean.Doc.addBuiltinRoleExpander",
+    names = "Lean.Doc.lit Lean.Doc.lit.getArgs",
+    arity = "12",
+    value = "Lean.Doc.lit.getArgs",
+    decl = "Lean.Doc.lit",
+    lean_src = "Lean/Elab/DocString/Builtin.lean:1069"
+)]
 pub fn lit(m: &mut DocM<'_>, xs: Obj) -> R<Inl> {
     let s = keywords::only_code(m, xs)?;
     Ok(Inl::code(
@@ -1298,6 +1322,14 @@ pub fn check_name_exists(core: &mut CoreM<'_>, d: &Obj) -> R<()> {
     check_name_exists_r(core, d.clone())
 }
 /// `name`.
+#[lean_obj::builtin_registrar(
+    "Lean.Doc.addBuiltinRoleExpander",
+    names = "Lean.Doc.name Lean.Doc.name.getArgs",
+    arity = "12",
+    value = "Lean.Doc.name.getArgs",
+    decl = "Lean.Doc.name",
+    lean_src = "Lean/Elab/DocString/Builtin.lean:48"
+)]
 pub fn name(
     m: &mut DocM<'_>,
     full: LOption<TSyntax>,
@@ -1311,6 +1343,14 @@ pub fn similar_names(x: Name, xs: &LArray<Name>) -> LArray<Name> {
     similar_names_r(&x, xs)
 }
 /// `module`.
+#[lean_obj::builtin_registrar(
+    "Lean.Doc.addBuiltinRoleExpander",
+    names = "Lean.Doc.module Lean.Doc.module.getArgs",
+    arity = "12",
+    value = "Lean.Doc.module.getArgs",
+    decl = "Lean.Doc.module",
+    lean_src = "Lean/Elab/DocString/Builtin.lean:7"
+)]
 pub fn module(m: &mut DocM<'_>, checked: u8, xs: Obj) -> R<Inl> {
     module_r(m, checked != 0, xs)
 }
@@ -1331,6 +1371,14 @@ pub fn validate_cat(m: &mut DocM<'_>, x: TSyntax) -> R<bool> {
     validate_cat_r(m, &x)
 }
 /// `given`.
+#[lean_obj::builtin_registrar(
+    "Lean.Doc.addBuiltinRoleExpander",
+    names = "Lean.Doc.given Lean.Doc.given.getArgs",
+    arity = "12",
+    value = "Lean.Doc.given.getArgs",
+    decl = "Lean.Doc.given",
+    lean_src = "Lean/Elab/DocString/Builtin.lean:103"
+)]
 pub fn given(
     m: &mut DocM<'_>,
     r#type: &LOption<TSyntax>,
@@ -1341,26 +1389,69 @@ pub fn given(
     given_r(m, r#type.clone(), type_is_meta != 0, show != 0, xs)
 }
 /// `givenInstance`.
+#[lean_obj::builtin_registrar(
+    "Lean.Doc.addBuiltinRoleExpander",
+    names = "Lean.Doc.givenInstance Lean.Doc.givenInstance.getArgs",
+    arity = "12",
+    value = "Lean.Doc.givenInstance.getArgs",
+    decl = "Lean.Doc.givenInstance",
+    lean_src = "Lean/Elab/DocString/Builtin.lean:634"
+)]
 pub fn given_instance(m: &mut DocM<'_>, show: u8, xs: Obj) -> R<Inl> {
     given_instance_r(m, show != 0, xs)
 }
 /// `suggestName`.
+#[lean_obj::builtin_registrar(
+    "Lean.Doc.addBuiltinCodeSuggester",
+    names = "Lean.Doc.suggestName",
+    arity = "11",
+    decl = "Lean.Doc.suggestName",
+    lean_src = "Lean/Elab/DocString/Builtin.lean:1352"
+)]
 pub fn suggest_name(m: &mut DocM<'_>, code: &TSyntax) -> R<CodeSuggestions> {
     suggest_name_r(m, code.clone()).map(suggestions)
 }
 /// `suggestTactic`.
+#[lean_obj::builtin_registrar(
+    "Lean.Doc.addBuiltinCodeSuggester",
+    names = "Lean.Doc.suggestTactic",
+    arity = "11",
+    decl = "Lean.Doc.suggestTactic",
+    lean_src = "Lean/Elab/DocString/Builtin.lean:1428"
+)]
 pub fn suggest_tactic(m: &mut DocM<'_>, code: &TSyntax) -> R<CodeSuggestions> {
     suggest_tactic_r(m, code.clone()).map(suggestions)
 }
 /// `suggestCat`.
+#[lean_obj::builtin_registrar(
+    "Lean.Doc.addBuiltinCodeSuggester",
+    names = "Lean.Doc.suggestCat",
+    arity = "11",
+    decl = "Lean.Doc.suggestCat",
+    lean_src = "Lean/Elab/DocString/Builtin.lean:1508"
+)]
 pub fn suggest_cat(m: &mut DocM<'_>, code: &TSyntax) -> R<CodeSuggestions> {
     suggest_cat_r(m, code.clone()).map(suggestions)
 }
 /// `suggestSyntax`.
+#[lean_obj::builtin_registrar(
+    "Lean.Doc.addBuiltinCodeSuggester",
+    names = "Lean.Doc.suggestSyntax",
+    arity = "11",
+    decl = "Lean.Doc.suggestSyntax",
+    lean_src = "Lean/Elab/DocString/Builtin.lean:1520"
+)]
 pub fn suggest_syntax(m: &mut DocM<'_>, code: &TSyntax) -> R<CodeSuggestions> {
     suggest_syntax_r(m, code.clone()).map(suggestions)
 }
 /// `suggestModule`.
+#[lean_obj::builtin_registrar(
+    "Lean.Doc.addBuiltinCodeSuggester",
+    names = "Lean.Doc.suggestModule",
+    arity = "11",
+    decl = "Lean.Doc.suggestModule",
+    lean_src = "Lean/Elab/DocString/Builtin.lean:1541"
+)]
 pub fn suggest_module(m: &mut DocM<'_>, code: &TSyntax) -> R<CodeSuggestions> {
     suggest_module_r(m, code.clone()).map(suggestions)
 }
@@ -1408,6 +1499,14 @@ pub fn get_conv_tactic(m: &mut DocM<'_>, tok: &Syntax, text: LString) -> R<Name>
 }
 
 /// `conv xs`: the role's code element as a conv tactic kind or as conv syntax.
+#[lean_obj::builtin_registrar(
+    "Lean.Doc.addBuiltinRoleExpander",
+    names = "Lean.Doc.conv Lean.Doc.conv.getArgs",
+    arity = "12",
+    value = "Lean.Doc.conv.getArgs",
+    decl = "Lean.Doc.conv",
+    lean_src = "Lean/Elab/DocString/Builtin.lean:70"
+)]
 pub fn conv(m: &mut DocM<'_>, xs: Obj) -> R<Inl> {
     use lean_types::lean::elab::doc_string::builtin::{ConvTactic, ConvTacticApi};
     let s = keywords::only_code(m, xs)?;
@@ -1464,6 +1563,13 @@ pub fn conv(m: &mut DocM<'_>, xs: Obj) -> R<Inl> {
 }
 
 /// `suggestConvTactic code`: `conv` when the code names a conv tactic or parses as one.
+#[lean_obj::builtin_registrar(
+    "Lean.Doc.addBuiltinCodeSuggester",
+    names = "Lean.Doc.suggestConvTactic",
+    arity = "11",
+    decl = "Lean.Doc.suggestConvTactic",
+    lean_src = "Lean/Elab/DocString/Builtin.lean:1445"
+)]
 pub fn suggest_conv_tactic(m: &mut DocM<'_>, code: &TSyntax) -> R<CodeSuggestions> {
     let text = slean_parser::safe::doc_syntax::entries::get_verso_code(code);
     let ok = lean_obj::except::try_catch(
@@ -1513,6 +1619,14 @@ names! {
 
 /// `attr xs`: the role's code element as `@[...]` attributes or as one attribute, each simple
 /// attribute's name checked.
+#[lean_obj::builtin_registrar(
+    "Lean.Doc.addBuiltinRoleExpander",
+    names = "Lean.Doc.attr Lean.Doc.attr.getArgs",
+    arity = "12",
+    value = "Lean.Doc.attr.getArgs",
+    decl = "Lean.Doc.attr",
+    lean_src = "Lean/Elab/DocString/Builtin.lean:396"
+)]
 pub fn attr(m: &mut DocM<'_>, xs: Obj) -> R<Inl> {
     use lean_types::lean::elab::doc_string::builtin::{
         Attribute, AttributeApi, Attributes, AttributesApi,
@@ -1686,6 +1800,14 @@ fn get_option_decl(m: &mut DocM<'_>, name: Name) -> R<lean_types::lean::data::op
 
 /// `open n scoped only`: the namespaces opened (or only their scoped extensions activated, or only
 /// the given names brought into scope) for the rest of the docstring.
+#[lean_obj::builtin_registrar(
+    "Lean.Doc.addBuiltinCommandExpander",
+    names = "Lean.Doc.open Lean.Doc.open.getArgs",
+    arity = "11",
+    value = "Lean.Doc.open.getArgs",
+    decl = "Lean.Doc.open",
+    lean_src = "Lean/Elab/DocString/Builtin.lean:23"
+)]
 pub fn open(m: &mut DocM<'_>, n: TSyntax, scoped: u8, only: &Obj) -> R<Blk> {
     let only = LArray::<TSyntax>::cast_ref(only);
     use lean_types::lean::data::open_decl::{OpenDecl, OpenDeclApi};
@@ -1740,6 +1862,14 @@ pub fn open(m: &mut DocM<'_>, n: TSyntax, scoped: u8, only: &Obj) -> R<Blk> {
 }
 
 /// `set_option option value`: the option set for the rest of the docstring.
+#[lean_obj::builtin_registrar(
+    "Lean.Doc.addBuiltinCommandExpander",
+    names = "Lean.Doc.set_option Lean.Doc.set_option.getArgs",
+    arity = "11",
+    value = "Lean.Doc.set_option.getArgs",
+    decl = "Lean.Doc.set_option",
+    lean_src = "Lean/Elab/DocString/Builtin.lean:27"
+)]
 pub fn set_option(
     m: &mut DocM<'_>,
     option: TSyntax,
@@ -1779,6 +1909,14 @@ names! {
 }
 
 /// `manual domain name content`: a link to the language reference's entry `name` in `domain`.
+#[lean_obj::builtin_registrar(
+    "Lean.Doc.addBuiltinRoleExpander",
+    names = "Lean.Doc.manual Lean.Doc.manual.getArgs",
+    arity = "12",
+    value = "Lean.Doc.manual.getArgs",
+    decl = "Lean.Doc.manual",
+    lean_src = "Lean/Elab/DocString/Builtin.lean:1337"
+)]
 pub fn manual(m: &mut DocM<'_>, domain: TSyntax, name: &LString, content: Obj) -> R<Inl> {
     let content = LArray::<TSyntax>::from_obj(content);
     let dom_str = ds::name_to_string(&lean_calls::init::prelude::get_id(domain.raw()));
@@ -1814,6 +1952,13 @@ pub fn manual(m: &mut DocM<'_>, domain: TSyntax, name: &LString, content: Obj) -
 }
 
 /// `suggestGiven code`: `given` for the code `given` parses with a type or a value.
+#[lean_obj::builtin_registrar(
+    "Lean.Doc.addBuiltinCodeSuggester",
+    names = "Lean.Doc.suggestGiven",
+    arity = "11",
+    decl = "Lean.Doc.suggestGiven",
+    lean_src = "Lean/Elab/DocString/Builtin.lean:1370"
+)]
 pub fn suggest_given(m: &mut DocM<'_>, code: &TSyntax) -> R<CodeSuggestions> {
     let stx = parse_verso_code(m, parser_fn(contents::given_contents), code)?;
     if lean_calls::init::prelude::is_missing(&at(&at(&stx, 1), 1))
@@ -1828,6 +1973,13 @@ pub fn suggest_given(m: &mut DocM<'_>, code: &TSyntax) -> R<CodeSuggestions> {
 }
 
 /// `suggestAttr code`: `attr` for `@[...]` attributes, or for one attribute that exists.
+#[lean_obj::builtin_registrar(
+    "Lean.Doc.addBuiltinCodeSuggester",
+    names = "Lean.Doc.suggestAttr",
+    arity = "11",
+    decl = "Lean.Doc.suggestAttr",
+    lean_src = "Lean/Elab/DocString/Builtin.lean:1463"
+)]
 pub fn suggest_attr(m: &mut DocM<'_>, code: &TSyntax) -> R<CodeSuggestions> {
     use lean_types::lean::parser::types::ParserApi;
     let yes = || suggestions(LArray::from_vec(vec![code_suggestion(ATTR_ROLE.get())]));
@@ -1879,6 +2031,13 @@ pub fn suggest_attr(m: &mut DocM<'_>, code: &TSyntax) -> R<CodeSuggestions> {
 }
 
 /// `suggestOption code`: `option` for `set_option` syntax or the name of an option.
+#[lean_obj::builtin_registrar(
+    "Lean.Doc.addBuiltinCodeSuggester",
+    names = "Lean.Doc.suggestOption",
+    arity = "11",
+    decl = "Lean.Doc.suggestOption",
+    lean_src = "Lean/Elab/DocString/Builtin.lean:1489"
+)]
 pub fn suggest_option(m: &mut DocM<'_>, code: &TSyntax) -> R<CodeSuggestions> {
     use lean_types::lean::parser::types::ParserApi;
     let ok = lean_obj::except::try_catch(
@@ -1926,6 +2085,14 @@ names! {
 
 /// `tactic checked xs`: the role's code element as the name of exactly one tactic, else as tactic
 /// syntax.
+#[lean_obj::builtin_registrar(
+    "Lean.Doc.addBuiltinRoleExpander",
+    names = "Lean.Doc.tactic Lean.Doc.tactic.getArgs",
+    arity = "12",
+    value = "Lean.Doc.tactic.getArgs",
+    decl = "Lean.Doc.tactic",
+    lean_src = "Lean/Elab/DocString/Builtin.lean:302"
+)]
 pub fn tactic(m: &mut DocM<'_>, checked: u8, xs: Obj) -> R<Inl> {
     use lean_types::lean::elab::doc_string::builtin::{Tactic, TacticApi};
     use lean_types::lean::elab::tactic::doc::{TacticDoc, TacticDocApi};
@@ -2032,6 +2199,13 @@ fn lean_term_type(m: &mut DocM<'_>, stx: &Syntax) -> R<LOption<lean_types::lean:
 }
 
 /// `suggestLean code`: `lean` for a term that parses (an identifier only when it elaborates).
+#[lean_obj::builtin_registrar(
+    "Lean.Doc.addBuiltinCodeSuggester",
+    names = "Lean.Doc.suggestLean",
+    arity = "11",
+    decl = "Lean.Doc.suggestLean",
+    lean_src = "Lean/Elab/DocString/Builtin.lean:1380"
+)]
 pub fn suggest_lean(m: &mut DocM<'_>, code: &TSyntax) -> R<CodeSuggestions> {
     let ok = lean_obj::except::try_catch(
         m,
@@ -2063,6 +2237,13 @@ fn code_block_suggestion(name: &Name) -> lean_types::lean::elab::doc_string::Cod
 
 /// `suggestLeanTermBlock code`: `leanTerm` for a term that parses (an identifier only when it
 /// elaborates).
+#[lean_obj::builtin_registrar(
+    "Lean.Doc.addBuiltinCodeBlockSuggester",
+    names = "Lean.Doc.suggestLeanTermBlock",
+    arity = "11",
+    decl = "Lean.Doc.suggestLeanTermBlock",
+    lean_src = "Lean/Elab/DocString/Builtin.lean:1399"
+)]
 pub fn suggest_lean_term_block(
     m: &mut DocM<'_>,
     code: &TSyntax,
@@ -2090,6 +2271,13 @@ pub fn suggest_lean_term_block(
 }
 
 /// `suggestLeanBlock code`: `lean` for code that parses as commands.
+#[lean_obj::builtin_registrar(
+    "Lean.Doc.addBuiltinCodeBlockSuggester",
+    names = "Lean.Doc.suggestLeanBlock",
+    arity = "11",
+    decl = "Lean.Doc.suggestLeanBlock",
+    lean_src = "Lean/Elab/DocString/Builtin.lean:1417"
+)]
 pub fn suggest_lean_block(
     m: &mut DocM<'_>,
     code: &TSyntax,
@@ -2290,6 +2478,14 @@ pub fn lean_role(m: &mut DocM<'_>, r#type: LOption<TSyntax>, xs: Obj) -> R<Inl> 
 }
 
 /// `leanTerm code`: the code block elaborated as a term, highlighted when it produced info.
+#[lean_obj::builtin_registrar(
+    "Lean.Doc.addBuiltinCodeBlockExpander",
+    names = "Lean.Doc.leanTerm Lean.Doc.leanTerm.getArgs",
+    arity = "12",
+    value = "Lean.Doc.leanTerm.getArgs",
+    decl = "Lean.Doc.leanTerm",
+    lean_src = "Lean/Elab/DocString/Builtin.lean:1126"
+)]
 pub fn lean_term(m: &mut DocM<'_>, code: &TSyntax) -> R<Blk> {
     let text = slean_parser::safe::doc_syntax::entries::get_verso_code_block(code);
     let stx = parsing::parse_verso_code_block(m, &term_contents_parser(), &code)?;
@@ -2317,6 +2513,14 @@ names! {
 }
 
 /// `option xs`: the role's code element as `set_option` syntax or as the name of an option.
+#[lean_obj::builtin_registrar(
+    "Lean.Doc.addBuiltinRoleExpander",
+    names = "Lean.Doc.option Lean.Doc.option.getArgs",
+    arity = "12",
+    value = "Lean.Doc.option.getArgs",
+    decl = "Lean.Doc.option",
+    lean_src = "Lean/Elab/DocString/Builtin.lean:450"
+)]
 pub fn option(m: &mut DocM<'_>, xs: Obj) -> R<Inl> {
     use lean_types::lean::data::kv_map::DataValueView;
     use lean_types::lean::data::options::OptionDeclApi;
@@ -2548,6 +2752,14 @@ pub fn output_sort_by_distance(
 
 /// `output name severity code`: the code block checked against an output of the named `lean`
 /// block (and its severity), with hints of the named blocks or the nearest outputs.
+#[lean_obj::builtin_registrar(
+    "Lean.Doc.addBuiltinCodeBlockExpander",
+    names = "Lean.Doc.output Lean.Doc.output.getArgs",
+    arity = "12",
+    value = "Lean.Doc.output.getArgs",
+    decl = "Lean.Doc.output",
+    lean_src = "Lean/Elab/DocString/Builtin.lean:958"
+)]
 pub fn output(
     m: &mut DocM<'_>,
     name: TSyntax,
@@ -2726,6 +2938,14 @@ fn match_eq(
 
 /// `assert xs`: the role's code element elaborated as a type that must be an equality of
 /// definitionally equal sides, highlighted when it produced info.
+#[lean_obj::builtin_registrar(
+    "Lean.Doc.addBuiltinRoleExpander",
+    names = "Lean.Doc.assert Lean.Doc.assert.getArgs",
+    arity = "12",
+    value = "Lean.Doc.assert.getArgs",
+    decl = "Lean.Doc.assert",
+    lean_src = "Lean/Elab/DocString/Builtin.lean:1273"
+)]
 pub fn assert(m: &mut DocM<'_>, xs: Obj) -> R<Inl> {
     use lean_types::lean::parser::types::ParserApi;
     let s = keywords::only_code(m, xs)?;
@@ -2799,6 +3019,14 @@ fn doc_code_append(
 
 /// `assert' xs`: two code elements (and optionally their type) elaborated as terms that must be
 /// definitionally equal at `.all` transparency, highlighted when they produced info.
+#[lean_obj::builtin_registrar(
+    "Lean.Doc.addBuiltinRoleExpander",
+    names = "Lean.Doc.assert' Lean.Doc.assert'.getArgs",
+    arity = "12",
+    value = "Lean.Doc.assert'.getArgs",
+    decl = "Lean.Doc.assert'",
+    lean_src = "Lean/Elab/DocString/Builtin.lean:1238"
+)]
 pub fn assert_prime(m: &mut DocM<'_>, xs: &Obj) -> R<Inl> {
     use lean_types::lean::elab::doc_string::builtin::{LeanTerm, LeanTermApi};
     use slean_meta::basic::MetaOps;
@@ -3342,6 +3570,23 @@ pub fn lean(
 }
 
 /// `lean`'s entry (flags as `u8`).
+#[lean_obj::builtin_registrar(
+    "Lean.Doc.addBuiltinCodeBlockExpander",
+    names = "Lean.Doc.lean Lean.Doc.lean.getArgs",
+    arity = "12",
+    value = "Lean.Doc.lean.getArgs",
+    decl = "Lean.Doc.lean",
+    lean_src = "Lean/Elab/DocString/Builtin.lean:915"
+)]
+#[lean_obj::builtin_registrar(
+    "Lean.Doc.addBuiltinRoleExpander",
+    names = "Lean.Doc.lean Lean.Doc.leanRole.getArgs",
+    arity = "12",
+    value = "Lean.Doc.leanRole.getArgs",
+    decl = "Lean.Doc.lean",
+    lean_src = "Lean/Elab/DocString/Builtin.lean:915",
+    ordinal = "1"
+)]
 pub fn lean_entry(
     m: &mut DocM<'_>,
     name: LOption<TSyntax>,

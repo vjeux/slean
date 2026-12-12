@@ -85,8 +85,16 @@ pub fn init_fn_trace_core_3193685152() -> Result<Obj, IoError> {
     )
 }
 
-/// `src/Lean/Elab/Tactic/Basic.lean`'s `builtin_initialize noFallbackAttr : TagAttribute ←
-/// registerTagAttribute `no_fallback "…"`: its `initFn`.
+/// Disables automatic fallback of this tactic macro/elaborator to other macros/elaborators of the same
+/// syntax on failure. An elaborator that does not handle the given syntax should still signal this by
+/// throwing `unsupportedSyntax`, which is not affected by this attribute.
+#[lean_obj::builtin_doc(
+    decl = "Lean.Elab.Tactic.noFallbackAttr",
+    lean_src = "Lean/Elab/Tactic/Basic.lean:150",
+    doc,
+    range = "150:0-157:94",
+    selection = "156:19-156:33"
+)]
 pub fn init_fn_no_fallback_attr() -> Result<Obj, IoError> {
     use lean_obj::Value as _;
     use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
@@ -130,9 +138,21 @@ lean_obj::import! {
     pap fn no_fallback_validate() -> lean_obj::closure::Closure = "l___private_Lean_Elab_Tactic_Basic_0__Lean_Elab_Tactic_initFn___lam__0_00___x40_Lean_Elab_Tactic_Basic_661363189____hygCtx___hyg_2____boxed" / 4;
 }
 
-/// `src/Lean/Elab/Tactic/Basic.lean`'s `unsafe builtin_initialize tacticElabAttribute :
-/// KeyedDeclsAttribute Tactic ← mkElabAttribute Tactic `builtin_tactic `tactic `Lean.Parser.Tactic
-/// `Lean.Elab.Tactic.Tactic "tactic"`: its `initFn`, every value multi-threaded (spec 002 FR25).
+/// Registers a tactic elaborator for the given syntax node kind.
+///
+/// A tactic elaborator should have type `Lean.Elab.Tactic.Tactic` (which is
+/// `Lean.Syntax → Lean.Elab.Tactic.TacticM Unit`), i.e. should take syntax of the given syntax
+/// node kind as a parameter and alter the tactic state.
+///
+/// The `elab_rules` and `elab` commands should usually be preferred over using this attribute
+/// directly.
+#[lean_obj::builtin_doc(
+    decl = "Lean.Elab.Tactic.tacticElabAttribute",
+    lean_src = "Lean/Elab/Tactic/Basic.lean:136",
+    doc,
+    range = "136:0-148:102",
+    selection = "147:26-147:45"
+)]
 pub fn init_fn_tactic_elab_attribute() -> Result<Obj, IoError> {
     let s = |p: &[&str]| lean_obj::Shared::new(slean_core::rt::names::name(p)).into_inner();
     slean_elab::util::mk_elab_attribute(

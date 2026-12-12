@@ -638,6 +638,11 @@ fn let_config(nondep: bool) -> LetConfig {
 }
 
 /// `elabDoLet`: `let $[mut]? $config $decl`.
+#[lean_obj::builtin_do_elem_elab(
+    "Lean.Parser.Term.doLet",
+    decl = "Lean.Elab.Do.elabDoLet",
+    lean_src = "Lean/Elab/BuiltinDo/Let.lean:193"
+)]
 pub fn elab_do_let(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<Expr> {
     // `(doLet| let%$tk $[mut%$mutTk?]? $config:letConfig $decl:letDecl)`
     let s = raw(&stx);
@@ -660,6 +665,11 @@ pub fn elab_do_let(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<Expr
 }
 
 /// `elabDoHave`: `have $config $decl`.
+#[lean_obj::builtin_do_elem_elab(
+    "Lean.Parser.Term.doHave",
+    decl = "Lean.Elab.Do.elabDoHave",
+    lean_src = "Lean/Elab/BuiltinDo/Let.lean:211"
+)]
 pub fn elab_do_have(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<Expr> {
     // `(doHave| have%$tk $config:letConfig $decl:letDecl)`
     let s = raw(&stx);
@@ -678,6 +688,11 @@ pub fn elab_do_have(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<Exp
 
 /// `elabDoLetArrow`: `let $[mut]? $cfg x ← e` and `let _ ← e`; other pattern binds reach the
 /// compiled original.
+#[lean_obj::builtin_do_elem_elab(
+    "Lean.Parser.Term.doLetArrow",
+    decl = "Lean.Elab.Do.elabDoLetArrow",
+    lean_src = "Lean/Elab/BuiltinDo/Let.lean:257"
+)]
 pub fn elab_do_let_arrow(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<Expr> {
     // `(doLetArrow| let%$tk $[mut%$mutTk?]? $cfg:letConfig $decl)`
     let s = raw(&stx);
@@ -1062,6 +1077,11 @@ fn mk_node(k: &Name, args: Vec<Syntax>) -> Syntax {
 
 /// `elabDoReassign`: `x := e` or `pat := e`, through `elabDoLetOrReassign` (`doReassign` is
 /// `letIdDeclNoBinders <|> letPatDecl`).
+#[lean_obj::builtin_do_elem_elab(
+    "Lean.Parser.Term.doReassign",
+    decl = "Lean.Elab.Do.elabDoReassign",
+    lean_src = "Lean/Elab/BuiltinDo/Let.lean:227"
+)]
 pub fn elab_do_reassign(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<Expr> {
     use lean_types::lean::elab::builtin_do::r#let::LetOrReassignApi;
     let s = raw(&stx);
@@ -1133,6 +1153,11 @@ fn of_syntax_array(xs: &LArray<TSyntax>) -> lean_types::lean::message::MessageDa
 }
 
 /// `elabDoLetRec`: `let rec decls` around the rest of the block.
+#[lean_obj::builtin_do_elem_elab(
+    "Lean.Parser.Term.doLetRec",
+    decl = "Lean.Elab.Do.elabDoLetRec",
+    lean_src = "Lean/Elab/BuiltinDo/Let.lean:216"
+)]
 pub fn elab_do_let_rec(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<Expr> {
     // `(doLetRec| let%$tk rec $decls:letRecDecls)`
     let s = raw(&stx);
@@ -1195,6 +1220,11 @@ fn q_pure_unit_seq(q: &Q) -> Syntax {
 }
 
 /// `elabDoLetElse`: `let pat := rhs | otherwise; body` as a `match`.
+#[lean_obj::builtin_do_elem_elab(
+    "Lean.Parser.Term.doLetElse",
+    decl = "Lean.Elab.Do.elabDoLetElse",
+    lean_src = "Lean/Elab/BuiltinDo/Let.lean:239"
+)]
 pub fn elab_do_let_else(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<Expr> {
     use lean_types::lean::elab::builtin_do::r#let::LetOrReassignApi;
     // `(doLetElse| let $[mut%$mutTk?]? $cfg:letConfig $pattern := $rhs | $otherwise $(body?)?)`
@@ -1283,6 +1313,11 @@ pub fn elab_do_let_else(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R
 }
 
 /// `elabDoReassignArrow`: `x ← e` or `pat ← e` on `let mut` variables.
+#[lean_obj::builtin_do_elem_elab(
+    "Lean.Parser.Term.doReassignArrow",
+    decl = "Lean.Elab.Do.elabDoReassignArrow",
+    lean_src = "Lean/Elab/BuiltinDo/Let.lean:286"
+)]
 pub fn elab_do_reassign_arrow(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<Expr> {
     let s = raw(&stx);
     if !is_kind(&s, &K_DO_REASSIGN_ARROW) {
@@ -1390,6 +1425,11 @@ static K_DO_ERASED_ARROW: LeanLazy<Name> =
     LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "doErasedArrow"]));
 
 /// `elabDoErased`: `erased $[mut]? x $[: t]? := e`, a verification-only `let`.
+#[lean_obj::builtin_do_elem_elab(
+    "Lean.Parser.Term.doErased",
+    decl = "Lean.Elab.Do.elabDoErased",
+    lean_src = "Lean/Elab/BuiltinDo/Let.lean:198"
+)]
 pub fn elab_do_erased(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<Expr> {
     use lean_types::lean::elab::builtin_do::r#let::LetOrReassignApi;
     // `(doElem| erased%$tk $[mut%$mutTk?]? $x:ident $[: $t?]? := $e)`
