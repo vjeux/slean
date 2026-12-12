@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 615d7bf5225276bb
+//! ports.txt fingerprint: e481b8cb52d7028d
 
 lean_obj::export! {
     module lean_linter = "Lean.Linter";
@@ -1431,6 +1431,12 @@ lean_obj::export! {
     port "Lean.Linter.getNewDecls" = crate::util::entries::get_new_decls {
         fn l_Lean_Linter_getNewDecls(x0: lean_types::lean::elab::info_tree::types::InfoTree) -> lean_types::List<lean_types::init::prelude::Name>;
     }
+}
+
+lean_obj::export! {
+    pending lean_linter_init_pending;
+    global l_Lean_Linter_instEmptyCollectionLinterSets = crate::gen_constants::c_l_lean_linter_instemptycollectionlintersets;
+    global l_Lean_Linter_instEmptyCollectionLinterSets___aux__1 = crate::gen_constants::c_l_lean_linter_instemptycollectionlintersets_aux_1;
 }
 
 lean_obj::export! {

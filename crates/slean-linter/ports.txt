@@ -269,6 +269,8 @@ Lean.Linter.instMonadFileMapReaderTFileMapBaseIO = persistent_lint_log::inst_mon
 Lean.Linter.registerSet._auto_1 = init_globals::register_set_auto_1
 # ---- generated constants: `cargo xtask abi-gen --constants` (spec 016 FR46); do not edit ----
 Lean.Linter.EnvLinter.builtin_env_linter = gen_constants::c_l_lean_linter_envlinter_builtin_env_linter
+# pending (generated constants, off until their landing gate): Lean.Linter.instEmptyCollectionLinterSets = gen_constants::c_l_lean_linter_instemptycollectionlintersets
+# pending (generated constants, off until their landing gate): Lean.Linter.instEmptyCollectionLinterSets._aux_1 = gen_constants::c_l_lean_linter_instemptycollectionlintersets_aux_1
 # ---- end of generated constants ----
 # Lean.Linter.CodeQuality.Frontend's packageCheckExt (tactic-meta)
 _private.Lean.Linter.CodeQuality.Frontend.0.Lean.Linter.CodeQuality.initFn._@.Lean.Linter.CodeQuality.Frontend.282274628._hygCtx._hyg.2 = code_quality_frontend::init_fn_package_check_ext

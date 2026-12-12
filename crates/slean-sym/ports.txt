@@ -1511,8 +1511,25 @@ Lean.Meta.Tactic.BVDecide.LRAT = module
 Lean.Meta.Tactic.BVDecide.Prover = module
 
 # ---- generated constants: `cargo xtask abi-gen --constants` (spec 016 FR46); do not edit ----
+# pending (generated constants, off until their landing gate): Lean.Cadical.State.adding = gen_constants::c_l_lean_cadical_state_adding
+# pending (generated constants, off until their landing gate): Lean.Cadical.State.configuring = gen_constants::c_l_lean_cadical_state_configuring
+# pending (generated constants, off until their landing gate): Lean.Cadical.State.deleting = gen_constants::c_l_lean_cadical_state_deleting
+# pending (generated constants, off until their landing gate): Lean.Cadical.State.inconclusive = gen_constants::c_l_lean_cadical_state_inconclusive
+# pending (generated constants, off until their landing gate): Lean.Cadical.State.initializing = gen_constants::c_l_lean_cadical_state_initializing
+# pending (generated constants, off until their landing gate): Lean.Cadical.State.satisfied = gen_constants::c_l_lean_cadical_state_satisfied
+# pending (generated constants, off until their landing gate): Lean.Cadical.State.solving = gen_constants::c_l_lean_cadical_state_solving
+# pending (generated constants, off until their landing gate): Lean.Cadical.State.steady = gen_constants::c_l_lean_cadical_state_steady
+# pending (generated constants, off until their landing gate): Lean.Cadical.State.unsatisfied = gen_constants::c_l_lean_cadical_state_unsatisfied
+# pending (generated constants, off until their landing gate): _private.Lean.Cadical.Basic.0.Lean.Cadical.State.invalid = gen_constants::c_l_private_lean_cadical_basic_0_lean_cadical_state_invalid
+# pending (generated constants, off until their landing gate): _private.Lean.Cadical.Basic.0.Lean.Cadical.State.ready = gen_constants::c_l_private_lean_cadical_basic_0_lean_cadical_state_ready
+# pending (generated constants, off until their landing gate): _private.Lean.Cadical.Basic.0.Lean.Cadical.State.valid = gen_constants::c_l_private_lean_cadical_basic_0_lean_cadical_state_valid
+_private.Lean.Cadical.Internal.0.Lean.Cadical.Internal.SolverImpl = gen_constants::c_l_private_lean_cadical_internal_0_lean_cadical_internal_solverimpl
 Lean.Meta.Sym.Arith.instMonadCanonNormM = gen_constants::c_l_lean_meta_sym_arith_instmonadcanonnormm
 Lean.Meta.Sym.Arith.instMonadMkVarNormM = gen_constants::c_l_lean_meta_sym_arith_instmonadmkvarnormm
+# pending (generated constants, off until their landing gate): Lean.Meta.Sym.Arith.instMonadGetVarNormM = gen_constants::c_l_lean_meta_sym_arith_instmonadgetvarnormm
+# pending (generated constants, off until their landing gate): _private.Lean.Meta.Tactic.BVDecide.Attr.0.Lean.Meta.Tactic.BVDecide.instEvalExprBVDecideConfig = gen_constants::c_l_private_lean_meta_tactic_bvdecide_attr_0_lean_meta_tactic_bvdecide_instevalexprbvdecideconfig
+# pending (generated constants, off until their landing gate): _private.Lean.Meta.Tactic.BVDecide.Attr.0.Lean.Meta.Tactic.BVDecide.instEvalExprSolverMode = gen_constants::c_l_private_lean_meta_tactic_bvdecide_attr_0_lean_meta_tactic_bvdecide_instevalexprsolvermode
+# pending (generated constants, off until their landing gate): _private.Lean.Meta.Tactic.BVDecide.Attr.0.Lean.Meta.Tactic.BVDecide.instEvalTermSolverMode = gen_constants::c_l_private_lean_meta_tactic_bvdecide_attr_0_lean_meta_tactic_bvdecide_instevaltermsolvermode
 Lean.Meta.Tactic.BVDecide.Normalize.bvAcNormalizePass = gen_constants::c_l_lean_meta_tactic_bvdecide_normalize_bvacnormalizepass
 Lean.Meta.Tactic.BVDecide.Normalize.andFlatteningPass = gen_constants::c_l_lean_meta_tactic_bvdecide_normalize_andflatteningpass
 Lean.Meta.Tactic.BVDecide.Normalize.embeddedConstraintPass = gen_constants::c_l_lean_meta_tactic_bvdecide_normalize_embeddedconstraintpass
@@ -1522,6 +1539,8 @@ Lean.Meta.Tactic.BVDecide.Normalize.reductionPass = gen_constants::c_l_lean_meta
 Lean.Meta.Tactic.BVDecide.Normalize.shortCircuitPass = gen_constants::c_l_lean_meta_tactic_bvdecide_normalize_shortcircuitpass
 Lean.Meta.Tactic.BVDecide.Normalize.structuresPass = gen_constants::c_l_lean_meta_tactic_bvdecide_normalize_structurespass
 Lean.Meta.Tactic.BVDecide.Normalize.typeAnalysisPass = gen_constants::c_l_lean_meta_tactic_bvdecide_normalize_typeanalysispass
+Std.Sat.AIG.empty._at_._private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.Basic.0.Lean.Meta.Tactic.BVDecide.CegarM.TheoryState.new.spec_0 = gen_constants::c_l_std_sat_aig_empty_at_00_private_lean_meta_tactic_bvdecide_prover_cegar_basic_0_lean_meta_tactic_bvdecide_cegarm_theorystate_new_spec_0
+Std.Sat.AIG.empty._at_.Lean.Meta.Tactic.BVDecide.Cegar.checkBitVec.spec_0 = gen_constants::c_l_std_sat_aig_empty_at_00lean_meta_tactic_bvdecide_cegar_checkbitvec_spec_0
 # ---- end of generated constants ----
 # Lean.Meta.Sym.Arith.Functions' getters, monad-generic entries over the callers' dictionaries (tactics)
 Lean.Meta.Sym.Arith.getNatSMulFn = arith::functions::dict::get_nat_smul_fn
