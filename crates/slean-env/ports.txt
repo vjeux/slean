@@ -126,6 +126,14 @@ Lean.setIrreducibleAttribute = reducibility_attrs::set_irreducible_attribute
 # compiled (hot accessor: the export wrapper costs more than its body, oracle Dec 9): Lean.ClassEntry.lt = class::class_entry_lt
 Lean.ClassState.addEntry = class::class_state_add_entry
 Lean.ClassState.switch = class::class_state_switch
+_private.Lean.Class.0.Lean.initFn._@.Lean.Class.2142862903._hygCtx._hyg.2 = olean_db_startup::init_fn_class_extension
+_private.Lean.Class.0.Lean.initFn._lam_0._@.Lean.Class.2142862903._hygCtx._hyg.2 = olean_db_startup::class_extension_to_array
+_private.Lean.Class.0.Lean.initFn._lam_1._@.Lean.Class.2142862903._hygCtx._hyg.2 = olean_db_startup::class_extension_add_imported
+_private.Lean.Class.0.Lean.init = olean_db_startup::class_attr_init
+_private.Lean.Class.0.Lean.init._lam_0 = olean_db_startup::class_attr_add (via Lean.Core.CoreM)
+_private.Lean.Class.0.Lean.init._lam_1 = olean_db_startup::class_attr_erase (via Lean.Core.CoreM)
+_private.Lean.Class.0.Lean.initFn._@.Lean.Class.4052238930._hygCtx._hyg.2 = olean_db_startup::init_fn_univ_out_params_attr
+_private.Lean.Class.0.Lean.initFn._lam_1._@.Lean.Class.4052238930._hygCtx._hyg.2 = olean_db_startup::univ_out_params_add (via Lean.Core.CoreM)
 Lean.isClass = class::is_class
 Lean.getOutParamPositions? = class::get_out_param_positions_q
 Lean.hasOutParams = class::has_out_params
@@ -192,6 +200,13 @@ Lean.KeyedDeclsAttribute.evalIdentKey = keyed_decls_attribute::eval_ident_key
 Lean.getMaxHeight = environment::get_max_height
 Lean.Environment.isNamespace = namespace::is_namespace
 Lean.Environment.registerNamespace = namespace::register_namespace
+_private.Lean.Namespace.0.Lean.initFn._@.Lean.Namespace.2944694996._hygCtx._hyg.2 = olean_db_startup::init_fn_namespaces_ext
+_private.Lean.Namespace.0.Lean.initFn._lam_0._@.Lean.Namespace.2944694996._hygCtx._hyg.2 = olean_db_startup::namespaces_ext_add_entry
+_private.Lean.Namespace.0.Lean.initFn._lam_1._@.Lean.Namespace.2944694996._hygCtx._hyg.2 = olean_db_startup::namespaces_ext_stats
+_private.Lean.Namespace.0.Lean.initFn._lam_2._@.Lean.Namespace.2944694996._hygCtx._hyg.2 = olean_db_startup::namespaces_ext_export
+_private.Lean.Namespace.0.Lean.initFn._lam_3._@.Lean.Namespace.2944694996._hygCtx._hyg.2 = olean_db_startup::namespaces_ext_export_ex
+_private.Lean.Namespace.0.Lean.initFn._lam_4._@.Lean.Namespace.2944694996._hygCtx._hyg.2 = olean_db_startup::namespaces_ext_add_imported
+_private.Lean.Namespace.0.Lean.initFn._lam_5._@.Lean.Namespace.2944694996._hygCtx._hyg.2 = olean_db_startup::namespaces_ext_mk_initial
 _private.Lean.Util.CollectAxioms.0.Lean.CollectAxioms.collect = collect_axioms::collect
 _private.Lean.Util.CollectAxioms.0.Lean.CollectAxioms.collectAndGet = collect_axioms::collect_and_get
 _private.Lean.Util.CollectAxioms.0.Lean.ExportedAxiomsState.find? = collect_axioms::exported_find_q
@@ -328,9 +343,28 @@ Lean.Exception.isMaxRecDepth = exception::is_max_rec_depth
 Lean.getIndirectModUses = extra_mod_uses::get_indirect_mod_uses
 Lean.getExtraModUses = extra_mod_uses::get_extra_mod_uses
 Lean.isExtraRevModUse = extra_mod_uses::is_extra_rev_mod_use
+_private.Lean.ExtraModUses.0.Lean.initFn._@.Lean.ExtraModUses.1766255300._hygCtx._hyg.2 = olean_db_startup::init_fn_indirect_mod_use_ext
+_private.Lean.ExtraModUses.0.Lean.initFn._lam_0._@.Lean.ExtraModUses.1766255300._hygCtx._hyg.2 = olean_db_startup::indirect_mod_use_ext_to_array
+_private.Lean.ExtraModUses.0.Lean.initFn._lam_1._@.Lean.ExtraModUses.1766255300._hygCtx._hyg.2 = olean_db_startup::indirect_mod_use_ext_add_entry
+_private.Lean.ExtraModUses.0.Lean.initFn._lam_2._@.Lean.ExtraModUses.1766255300._hygCtx._hyg.2 = olean_db_startup::indirect_mod_use_ext_add_imported
+_private.Lean.ExtraModUses.0.Lean.initFn._@.Lean.ExtraModUses.231983239._hygCtx._hyg.2 = olean_db_startup::init_fn_extra_mod_uses
+_private.Lean.ExtraModUses.0.Lean.initFn._lam_0._@.Lean.ExtraModUses.231983239._hygCtx._hyg.2 = olean_db_startup::extra_mod_uses_export
+_private.Lean.ExtraModUses.0.Lean.initFn._lam_1._@.Lean.ExtraModUses.231983239._hygCtx._hyg.2 = olean_db_startup::extra_mod_uses_to_array
+_private.Lean.ExtraModUses.0.Lean.initFn._lam_2._@.Lean.ExtraModUses.231983239._hygCtx._hyg.2 = olean_db_startup::extra_mod_uses_add_imported
+_private.Lean.ExtraModUses.0.Lean.initFn._lam_3._@.Lean.ExtraModUses.231983239._hygCtx._hyg.2 = olean_db_startup::extra_mod_uses_add_entry
+Lean.PersistentHashMap.contains._at_._private.Lean.ExtraModUses.0.Lean.initFn._@.Lean.ExtraModUses.231983239._hygCtx._hyg.2.spec_0._redArg = olean_db_startup::extra_mod_uses_contains
+_private.Lean.ExtraModUses.0.Lean.initFn._@.Lean.ExtraModUses.2233475121._hygCtx._hyg.2 = olean_db_startup::init_fn_is_extra_rev_mod_use_ext
+_private.Lean.ExtraModUses.0.Lean.initFn._lam_0._@.Lean.ExtraModUses.2233475121._hygCtx._hyg.2 = olean_db_startup::is_extra_rev_mod_use_ext_add_entry
+_private.Lean.ExtraModUses.0.Lean.initFn._lam_1._@.Lean.ExtraModUses.2233475121._hygCtx._hyg.2 = olean_db_startup::is_extra_rev_mod_use_ext_add_imported
+_private.Lean.ExtraModUses.0.Lean.initFn._lam_2._@.Lean.ExtraModUses.2233475121._hygCtx._hyg.2 = olean_db_startup::is_extra_rev_mod_use_ext_to_array
+_private.Lean.ExtraModUses.0.Lean.initFn._@.Lean.ExtraModUses.4259277863._hygCtx._hyg.2 = olean_db_startup::init_fn_trace_extra_mod_uses
 Lean.addClass = class::add_class
 Lean.getErrorExplanationRaw? = error_explanation::get_error_explanation_raw_q
 Lean.getErrorExplanationsRaw = error_explanation::get_error_explanations_raw
+_private.Lean.ErrorExplanation.0.Lean.initFn._@.Lean.ErrorExplanation.3643637962._hygCtx._hyg.2 = olean_db_startup::init_fn_error_explanation_ext
+_private.Lean.ErrorExplanation.0.Lean.initFn._lam_0._@.Lean.ErrorExplanation.3643637962._hygCtx._hyg.2 = olean_db_startup::error_explanation_ext_add_entry
+_private.Lean.ErrorExplanation.0.Lean.initFn._lam_1._@.Lean.ErrorExplanation.3643637962._hygCtx._hyg.2 = olean_db_startup::error_explanation_ext_add_imported
+_private.Lean.ErrorExplanation.0.Lean.initFn._lam_2._@.Lean.ErrorExplanation.3643637962._hygCtx._hyg.2 = olean_db_startup::error_explanation_ext_to_array
 Lean.OLeanEntries.get = module_data::olean_entries_get
 Lean.OLeanEntries.uniform = module_data::olean_entries_uniform
 _private.Lean.Environment.0.Lean.Environment.enterAsync = environment::enter_async
@@ -1383,7 +1417,8 @@ Lean.labelled = label_attribute::labelled
 # unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.PostprocessTraces.selfTime
 # unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.PostprocessTraces.succeeded
 # unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.PostprocessTraces.unsuccessful
-# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): _private.Lean.CompactedRegion.0.Lean.CompactorSpec
+# Lean.CompactedRegion (olean/db; the all-Rust link's finish line): its opaque `CompactorSpec` and the boxed forms of its externs.
+_private.Lean.CompactedRegion.0.Lean.CompactorSpec = compacted_region::compactor_spec
 # unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): _private.Lean.PostprocessTraces.Postprocessors.0.Lean.PostprocessTraces.containsSubstr
 # unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): _private.Lean.PostprocessTraces.Postprocessors.0.Lean.PostprocessTraces.formatMs
 _private.Lean.PrettyPrinter.Delaborator.Attributes.0.Lean.initFn._@.Lean.PrettyPrinter.Delaborator.Attributes.4229509627._hygCtx._hyg.2 = pp_attributes::init_fn_pp_using_anonymous_constructor_attr

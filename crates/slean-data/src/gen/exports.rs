@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 493b3146acfd4938
+//! ports.txt fingerprint: 1eff81ec42ddc1fd
 
 lean_obj::export! {
     module lean = "Lean";
@@ -11497,6 +11497,14 @@ lean_obj::export! {
     init_steps runtime [] meta [init l___private_Lean_PostprocessTraces_StoredTraces_0__Lean_PostprocessTraces_initFn_00___x40_Lean_PostprocessTraces_StoredTraces_3838848863____hygCtx___hyg_2_ -> l___private_Lean_PostprocessTraces_StoredTraces_0__Lean_PostprocessTraces_storedTracesExt];
     global l_Lean_PostprocessTraces_instInhabitedStoredTrace = crate::derived::lean_postprocess_traces_inst_inhabited_stored_trace;
     global l_Lean_PostprocessTraces_instInhabitedStoredTrace_default = crate::derived::lean_postprocess_traces_inst_inhabited_stored_trace_default;
+    port "_private.Lean.PostprocessTraces.StoredTraces.0.Lean.PostprocessTraces.initFn._@.Lean.PostprocessTraces.StoredTraces.3838848863._hygCtx._hyg.2" = crate::stored_traces_startup::init_fn_stored_traces_ext {
+        fn l___private_Lean_PostprocessTraces_StoredTraces_0__Lean_PostprocessTraces_initFn_00___x40_Lean_PostprocessTraces_StoredTraces_3838848863____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::environment::EnvExtension<lean_obj::Obj>;
+        boxed l___private_Lean_PostprocessTraces_StoredTraces_0__Lean_PostprocessTraces_initFn_00___x40_Lean_PostprocessTraces_StoredTraces_3838848863____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.PostprocessTraces.StoredTraces.0.Lean.PostprocessTraces.initFn._lam_0._@.Lean.PostprocessTraces.StoredTraces.3838848863._hygCtx._hyg.2" = crate::stored_traces_startup::stored_traces_ext_mk_initial {
+        fn l___private_Lean_PostprocessTraces_StoredTraces_0__Lean_PostprocessTraces_initFn___lam__0_00___x40_Lean_PostprocessTraces_StoredTraces_3838848863____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: void) -> lean_obj::Obj;
+        boxed l___private_Lean_PostprocessTraces_StoredTraces_0__Lean_PostprocessTraces_initFn___lam__0_00___x40_Lean_PostprocessTraces_StoredTraces_3838848863____hygCtx___hyg_2____boxed;
+    }
     global l_Lean_PostprocessTraces_postprocessStoredTracesCmd = crate::gen_constants::c_l_lean_postprocesstraces_postprocessstoredtracescmd;
     global l_Lean_PostprocessTraces_storeTracesAsCmd = crate::gen_constants::c_l_lean_postprocesstraces_storetracesascmd;
 }
