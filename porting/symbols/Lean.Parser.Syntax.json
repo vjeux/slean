@@ -1,0 +1,3 @@
+{"module": "Lean.Parser.Syntax", "symbols": [
+{"boxed":null,"by_library":{"Batteries":1,"Lean":6,"Mathlib":1},"decl":"Lean.Parser.Syntax","form":"init","modules":7,"references":8,"symbol":"initialize_Lean_Parser_Syntax"}
+]}

@@ -1,0 +1,13 @@
+{"module": "Lean.PrettyPrinter.Delaborator.Builtins", "symbols": [
+{"boxed":null,"by_library":{"Lean":3,"Mathlib":10},"decl":"Lean.PrettyPrinter.Delaborator.Builtins","form":"init","modules":13,"references":13,"symbol":"initialize_Lean_PrettyPrinter_Delaborator_Builtins"},
+{"boxed":"l_Lean_PrettyPrinter_Delaborator_delabApp___boxed","by_library":{"Mathlib":16},"decl":"Lean.PrettyPrinter.Delaborator.delabApp","form":"call","modules":14,"references":16,"symbol":"l_Lean_PrettyPrinter_Delaborator_delabApp"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.PrettyPrinter.Delaborator.delabApp._boxed","form":"closure","modules":1,"references":1,"symbol":"l_Lean_PrettyPrinter_Delaborator_delabApp___boxed"},
+{"boxed":null,"by_library":{"Lean":3},"decl":"Lean.PrettyPrinter.Delaborator.delabConstWithSignature._boxed","form":"closure","modules":3,"references":3,"symbol":"l_Lean_PrettyPrinter_Delaborator_delabConstWithSignature___boxed"},
+{"boxed":null,"by_library":{"Lean":1,"Mathlib":1},"decl":"Lean.PrettyPrinter.Delaborator.delabConst._boxed","form":"closure","modules":2,"references":2,"symbol":"l_Lean_PrettyPrinter_Delaborator_delabConst___boxed"},
+{"boxed":"l_Lean_PrettyPrinter_Delaborator_delabForall___boxed","by_library":{"Mathlib":2},"decl":"Lean.PrettyPrinter.Delaborator.delabForall","form":"call","modules":1,"references":2,"symbol":"l_Lean_PrettyPrinter_Delaborator_delabForall"},
+{"boxed":null,"by_library":{"Mathlib":1},"decl":"Lean.PrettyPrinter.Delaborator.delabForallParamsWithSignature._boxed","form":"closure","modules":1,"references":1,"symbol":"l_Lean_PrettyPrinter_Delaborator_delabForallParamsWithSignature___boxed"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.PrettyPrinter.Delaborator.delabForallWithSignature._boxed","form":"closure","modules":1,"references":1,"symbol":"l_Lean_PrettyPrinter_Delaborator_delabForallWithSignature___boxed"},
+{"boxed":"l_Lean_PrettyPrinter_Delaborator_getParamKinds___boxed","by_library":{"Mathlib":1},"decl":"Lean.PrettyPrinter.Delaborator.getParamKinds","form":"call","modules":1,"references":1,"symbol":"l_Lean_PrettyPrinter_Delaborator_getParamKinds"},
+{"boxed":"l_Lean_PrettyPrinter_Delaborator_withOverApp___boxed","by_library":{"Mathlib":1},"decl":"Lean.PrettyPrinter.Delaborator.withOverApp","form":"call","modules":1,"references":1,"symbol":"l_Lean_PrettyPrinter_Delaborator_withOverApp"},
+{"boxed":null,"by_library":{"Mathlib":271},"decl":"Lean.PrettyPrinter.Delaborator.withOverApp._boxed","form":"closure","modules":121,"references":271,"symbol":"l_Lean_PrettyPrinter_Delaborator_withOverApp___boxed"}
+]}

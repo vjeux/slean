@@ -1,0 +1,60 @@
+//! Startup code (spec 002 FR24): the `builtin_initialize … : SolverExtension σ ←
+//! registerSolverExtension (return {})` initFns of Lean v4.36.0's
+//! `src/Lean/Meta/Tactic/Grind/Arith/{CommRing,Cutsat,Linear}/Types.lean` and
+//! `src/Lean/Meta/Tactic/Grind/BVDecide/Types.lean` (`ringExt`, `cutsatExt`, `linearExt`, `bvExt`).
+//! Each `mkInitial` is a pap of its module's `initFn._lam_0` (`fun s => pure s`, ported with its
+//! entry) over the state's `{}`, as the compiled closed term is (spec 002 FR26).
+
+use lean_obj::{Obj, Value};
+use lean_types::init::system::io_error::Error as IoError;
+use lean_types::lean::meta::tactic::grind::types::SolverExtension;
+
+/// `fun s => pure s` (each module's `initFn._lam_0`, applied to the state's `{}`): `EST.Out.ok s`.
+pub fn mk_initial_lam(s: Obj) -> Obj {
+    lean_obj::closure::est_out(Ok(s))
+}
+
+lean_obj::import! {
+    pap fn comm_ring_mk_initial(s: Obj) -> lean_obj::closure::Closure =
+        "l___private_Lean_Meta_Tactic_Grind_Arith_CommRing_Types_0__Lean_Meta_Grind_Arith_CommRing_initFn___lam__0_00___x40_Lean_Meta_Tactic_Grind_Arith_CommRing_Types_2273073757____hygCtx___hyg_2____boxed" / 2;
+    pap fn cutsat_mk_initial(s: Obj) -> lean_obj::closure::Closure =
+        "l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_Types_0__Lean_Meta_Grind_Arith_Cutsat_initFn___lam__0_00___x40_Lean_Meta_Tactic_Grind_Arith_Cutsat_Types_1820690160____hygCtx___hyg_2____boxed" / 2;
+    pap fn linear_mk_initial(s: Obj) -> lean_obj::closure::Closure =
+        "l___private_Lean_Meta_Tactic_Grind_Arith_Linear_Types_0__Lean_Meta_Grind_Arith_Linear_initFn___lam__0_00___x40_Lean_Meta_Tactic_Grind_Arith_Linear_Types_874591972____hygCtx___hyg_2____boxed" / 2;
+    pap fn bv_decide_mk_initial(s: Obj) -> lean_obj::closure::Closure =
+        "l___private_Lean_Meta_Tactic_Grind_BVDecide_Types_0__Lean_Meta_Grind_BVDecide_initFn___lam__0_00___x40_Lean_Meta_Tactic_Grind_BVDecide_Types_499943386____hygCtx___hyg_2____boxed" / 2;
+}
+
+/// `builtin_initialize ringExt : SolverExtension State ← registerSolverExtension (return {})`.
+pub fn init_fn_ring_ext() -> Result<SolverExtension<Obj>, IoError> {
+    let s = crate::derived::lean_meta_grind_arith_comm_ring_inst_inhabited_state_default();
+    crate::types_solvers::register_solver_extension(comm_ring_mk_initial(s.into_obj()).into_obj())
+}
+
+/// `builtin_initialize cutsatExt : SolverExtension State ← registerSolverExtension (return {})`.
+pub fn init_fn_cutsat_ext() -> Result<SolverExtension<Obj>, IoError> {
+    let s = crate::derived::lean_meta_grind_arith_cutsat_inst_inhabited_state_default();
+    crate::types_solvers::register_solver_extension(cutsat_mk_initial(s.into_obj()).into_obj())
+}
+
+/// `builtin_initialize linearExt : SolverExtension State ← registerSolverExtension (return {})`.
+pub fn init_fn_linear_ext() -> Result<SolverExtension<Obj>, IoError> {
+    let s = crate::derived::lean_meta_grind_arith_linear_inst_inhabited_state_default();
+    crate::types_solvers::register_solver_extension(linear_mk_initial(s.into_obj()).into_obj())
+}
+
+/// `public builtin_initialize bvExt : SolverExtension Caches ← registerSolverExtension (return
+/// {})`: `{}` is four empty caches (one empty `PersistentHashMap`, shared, as the closed term is).
+pub fn init_fn_bv_ext() -> Result<SolverExtension<Obj>, IoError> {
+    use lean_containers::PersistentHashMapExt as _;
+    use lean_types::lean::meta::tactic::grind::bv_decide::types::{Caches, CachesApi as _};
+    let empty = lean_types::lean::data::persistent_hash_map::PersistentHashMap::<
+        lean_types::lean::expr::Expr,
+        Obj,
+    >::empty();
+    let e: Obj = empty.into_obj();
+    let caches = Caches::mk(e.clone(), e.clone(), e.clone(), e);
+    crate::types_solvers::register_solver_extension(
+        bv_decide_mk_initial(caches.into_obj()).into_obj(),
+    )
+}

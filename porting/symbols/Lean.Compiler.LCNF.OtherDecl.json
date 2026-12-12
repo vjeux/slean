@@ -1,0 +1,4 @@
+{"module": "Lean.Compiler.LCNF.OtherDecl", "symbols": [
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Compiler.LCNF.OtherDecl","form":"init","modules":1,"references":1,"symbol":"initialize_Lean_Compiler_LCNF_OtherDecl"},
+{"boxed":"l_Lean_Compiler_LCNF_getOtherDeclType___boxed","by_library":{"Lean":1},"decl":"Lean.Compiler.LCNF.getOtherDeclType","form":"call","modules":1,"references":1,"symbol":"l_Lean_Compiler_LCNF_getOtherDeclType"}
+]}

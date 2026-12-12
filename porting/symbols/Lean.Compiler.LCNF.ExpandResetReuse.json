@@ -1,0 +1,4 @@
+{"module": "Lean.Compiler.LCNF.ExpandResetReuse", "symbols": [
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Compiler.LCNF.ExpandResetReuse","form":"init","modules":1,"references":1,"symbol":"initialize_Lean_Compiler_LCNF_ExpandResetReuse"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Compiler.LCNF.expandResetReuse","form":"global","modules":1,"references":1,"symbol":"l_Lean_Compiler_LCNF_expandResetReuse"}
+]}
