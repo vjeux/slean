@@ -95,7 +95,7 @@ Every compatibility claim about slean goes through the oracle (`cargo xtask orac
 | FR29 | `a_second_corpus_run_waits_for_the_first`; `the_niceness_is_read_from_proc_stat` | unit |
 | FR31 | `xtask oracle lean-tests --repeat` | manual |
 | FR32 | `empty_quick_slean_failures_are_transient` | unit |
-| FR33 | `downstream_references_are_references`; `package_functions_and_data_are_nodes`; `builtin_registrations_keep_what_they_register_live`; `panic_locations_do_not_name_declarations`; `exported_declarations_are_found`; `refscan_counts_only_other_functions`; `module_liveness_stops_at_on_declarations`; `marked_declarations_are_read_from_unreferenced_lines`; `module_nodes_follow_inner_blocks_and_static_closures`; `unreferenced_entries_count_as_done`; `xtask refscan --verify` | unit, run |
+| FR33 | `downstream_references_are_references`; `package_functions_and_data_are_nodes`; `builtin_registrations_keep_what_they_register_live`; `panic_locations_do_not_name_declarations`; `exported_declarations_are_found`; `refscan_counts_only_other_functions`; `module_liveness_stops_at_on_declarations`; `marked_declarations_are_read_from_unreferenced_lines`; `module_nodes_follow_inner_blocks_and_static_closures`; `unreferenced_entries_count_as_done`; `xtask refscan --verify`; `oracle slean-tests` (tests/lean/compiler/ir_format.lean: IR.Format's private formatters, reached by name from user code that inlines their instances) | unit, run |
 | FR34 | `crashed_slean_runs_are_crashes`; `overloaded_failures_are_not_cached` | unit |
 | FR35 | `ports_off_sides_share_the_switch_form`; `xtask perf --ports-off` | unit |
 | FR37 | `paps_are_checked_against_compiled_arities`; `xtask refscan --paps` | unit, run |
