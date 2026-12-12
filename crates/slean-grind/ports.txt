@@ -2083,7 +2083,6 @@ Lean.Meta.Tactic.Grind.Arith.CommRing.DenoteExpr = module
 # unreferenced (oracle refscan 4e1411b5: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.collectMapVars
 # unreferenced (oracle refscan 4e1411b5: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.instAndThenVarCollector
 # unreferenced (oracle refscan 4e1411b5: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.instCoeFunVarRenameForallVar
-# unreferenced (oracle refscan 4e1411b5: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.Arith.Linear.instMonadRingStateLinearM
 # unreferenced (oracle refscan 00e0ff91: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.Tactic.Grind.Arith.Linear.DenoteExpr.0.Lean.Meta.Grind.Arith.Linear.denoteIneq
 # unreferenced (oracle refscan 00e0ff91: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.Tactic.Grind.Arith.Linear.DenoteExpr.0.Lean.Meta.Grind.Arith.Linear.mkEq
 # unreferenced (oracle refscan 00e0ff91: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.Tactic.Grind.Arith.Linear.DenoteExpr.0.Lean.Meta.Grind.Arith.Linear.denoteNum
@@ -2278,6 +2277,9 @@ _private.Lean.Meta.Tactic.Grind.Order.Types.0.Lean.Meta.Grind.Order.initFn._@.Le
 _private.Lean.Meta.Tactic.Grind.Order.Types.0.Lean.Meta.Grind.Order.initFn._lam_0._@.Lean.Meta.Tactic.Grind.Order.Types.4206127938._hygCtx._hyg.2 = grind_ac_order_startup::order_types_lam_0
 
 # Grind submodules' trace classes and AC.Types' acExt (kernel perf, the all-Rust finish line's init steps)
+# instance lambdas the generated constants reference (Linear.instMonadRingStateLinearM)
+Lean.Meta.Grind.Arith.Linear.instMonadRingStateLinearM._lam_0 = arith::comm_ring::instances::entry_ring_state_linear_get_k (via Lean.Meta.Grind.Arith.CommRing.RingM)
+Lean.Meta.Grind.Arith.Linear.instMonadRingStateLinearM._lam_2 = arith::comm_ring::instances::entry_ring_state_linear_modify (via Lean.Meta.Grind.Arith.Linear.LinearM)
 # instance lambdas the generated constants reference (CommRing.PP)
 _private.Lean.Meta.Tactic.Grind.Arith.CommRing.PP.0.Lean.Meta.Grind.Arith.CommRing.instMonadCommRingM._lam_0 = arith::comm_ring::pp::comm_ring_get (via Lean.Meta.MetaM)
 _private.Lean.Meta.Tactic.Grind.Arith.CommRing.PP.0.Lean.Meta.Grind.Arith.CommRing.instMonadCommRingM._lam_1 = arith::comm_ring::pp::comm_ring_modify (via Lean.Meta.MetaM)

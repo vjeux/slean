@@ -261,6 +261,36 @@ pub fn inst_monad_ring_linear_m() -> Obj {
     V.get().clone()
 }
 
+/// `instMonadRingStateLinearM`'s `fun s => pure s.toRingState` (`_lam_0`, at `RingM`).
+pub fn entry_ring_state_linear_get_k(
+    _m: &mut lean_types::monad::RingM<'_>,
+    s: &Obj,
+) -> crate::handles::Res<Obj> {
+    Ok(s.ctor().expect("CommRingState").field(0).clone())
+}
+
+/// `instMonadRingStateLinearM`'s `modifyRingState f` (`_lam_2`): `withRingM` over
+/// `modifyCommRingState fun s => { s with toRingState := f s.toRingState }`.
+pub fn entry_ring_state_linear_modify(
+    m: &mut lean_types::monad::LinearM<'_>,
+    f: Obj,
+) -> crate::handles::Res<Obj> {
+    use lean_types::lean::meta::tactic::grind::arith::comm_ring::types::{
+        CommRingStateApi as _, RingState,
+    };
+    crate::arith::linear::linear_m::with_ring_m(m, |r| {
+        crate::arith::comm_ring::types::modify_comm_ring_state(r, |s| {
+            let rs = RingState::from_obj(
+                lean_obj::closure::Closure::cast_ref(&f)
+                    .apply1(s.to_ring_state().clone().into_obj()),
+            );
+            s.with_to_ring_state(rs)
+        });
+        Ok(())
+    })?;
+    Ok(Obj::boxed(0))
+}
+
 // ---------------------------------------------------------------------------------------------
 // `instance : MonadGetVar M where getVar x := return (← getRingState).vars[x]!` for RingM and
 // NonCommRingM: the lambda takes `Inhabited Expr` (for `[x]!`), fixed in the closure.
