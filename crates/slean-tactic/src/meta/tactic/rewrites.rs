@@ -667,6 +667,14 @@ pub fn find_rewrites(
 
 /// Entries for the generated exports (`ports.txt`): Lean's ABI shapes over the functions above.
 pub mod exports {
+    pub fn create_module_tree_ref(
+        m: &mut MetaM<'_>,
+    ) -> MetaResult<lean_types::lean::meta::lazy_discr_tree::ModuleDiscrTreeRef<super::RwEntry>>
+    {
+        crate::init_ports();
+        super::create_module_tree_ref(m)
+    }
+
     use super::*;
 
     #[allow(clippy::too_many_arguments)]

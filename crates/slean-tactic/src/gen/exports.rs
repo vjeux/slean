@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 39b7b7d24d3f40bb
+//! ports.txt fingerprint: 45400b22bd7f37f2
 
 lean_obj::export! {
     module lean_elab_deriving = "Lean.Elab.Deriving";
@@ -1763,7 +1763,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Meta_Tactic_Replace, runtime_initialize_Lean_Elab_Tactic_BuiltinTactic] meta [];
     forward [
-        l_Lean_Elab_Tactic_Conv_getRhs___redArg(O, O, O, O, O) -> O; // Lean.Elab.Tactic.Conv.getRhs._redArg def (@& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
     ];
     aliases [];
     globals [];
@@ -1794,6 +1793,11 @@ lean_obj::export! {
         fn l_Lean_Elab_Tactic_Conv_getLhs(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::TacticM<'_>;
         boxed l_Lean_Elab_Tactic_Conv_getLhs___boxed;
         red_arg l_Lean_Elab_Tactic_Conv_getLhs___redArg(x1 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Lean_Elab_Tactic_Conv_getLhs___redArg___boxed;
+    }
+    port "Lean.Elab.Tactic.Conv.getRhs" = crate::elab::tactic::conv::basic::exports::get_rhs {
+        fn l_Lean_Elab_Tactic_Conv_getRhs(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::TacticM<'_>;
+        boxed l_Lean_Elab_Tactic_Conv_getRhs___boxed;
+        red_arg l_Lean_Elab_Tactic_Conv_getRhs___redArg(x1 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Lean_Elab_Tactic_Conv_getRhs___redArg___boxed;
     }
     port "Lean.Elab.Tactic.Conv.updateLhs" = crate::elab::tactic::conv::basic::exports::update_lhs {
         fn l_Lean_Elab_Tactic_Conv_updateLhs(x0: lean_types::lean::expr::Expr, x1: lean_types::lean::expr::Expr, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio () via lean_types::monad::TacticM<'_>;
@@ -5563,7 +5567,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Meta_Tactic_Util, runtime_initialize_Lean_Meta_Tactic_FunIndInfo] meta [];
     forward [
-        l_Lean_Meta_FunInd_SeenCalls_push(O, O, O, O, O, O, O, O) -> O; // Lean.Meta.FunInd.SeenCalls.push def (Object, Object, @& Object, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
     ];
     aliases [];
     globals [];
@@ -5582,6 +5585,10 @@ lean_obj::export! {
     port "Lean.Meta.FunInd.collect" = crate::meta::tactic::fun_ind_collect::exports::collect {
         fn l_Lean_Meta_FunInd_collect(x0: lean_types::lean::meta::tactic::fun_ind_info::FunIndInfo, x1: lean_types::lean::expr::MVarId, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_obj::LArray<lean_types::lean::expr::Expr> via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Meta_FunInd_collect___boxed;
+    }
+    port "Lean.Meta.FunInd.SeenCalls.push" = crate::meta::tactic::fun_ind_collect::exports::seen_calls_push {
+        fn l_Lean_Meta_FunInd_SeenCalls_push(x0: lean_types::lean::expr::Expr, x1: lean_types::lean::meta::tactic::fun_ind_info::FunIndInfo, x2: &lean_obj::LArray<lean_types::lean::expr::Expr>, x3: lean_types::lean::meta::tactic::fun_ind_collect::SeenCalls, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::tactic::fun_ind_collect::SeenCalls via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_FunInd_SeenCalls_push___boxed;
     }
     global l_Lean_Meta_FunInd_instEmptyCollectionSeenCalls = crate::meta::tactic::fun_ind_collect::inst_empty_collection_seen_calls;
     port "Lean.Meta.FunInd.SeenCalls.uniques" = crate::meta::tactic::fun_ind_collect::exports::seen_calls_uniques {
@@ -6406,7 +6413,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Meta_LazyDiscrTree, runtime_initialize_Lean_Meta_Tactic_Rewrite, runtime_initialize_Lean_Meta_Tactic_Refl, runtime_initialize_Lean_Meta_Tactic_SolveByElim, runtime_initialize_Lean_Meta_Tactic_TryThis, runtime_initialize_Lean_Util_Heartbeats] meta [];
     forward [
-        l_Lean_Meta_Rewrites_createModuleTreeRef(O, O, O, O) -> O; // Lean.Meta.Rewrites.createModuleTreeRef def (@& Object, @& TObject, @& Object, @& TObject, Void) : Object
     ];
     aliases [];
     globals [l___private_Lean_Meta_Tactic_Rewrites_0__Lean_Meta_Rewrites_ext];
@@ -6450,6 +6456,10 @@ lean_obj::export! {
     port "Lean.Meta.Rewrites.rewriteResultLemma" = crate::meta::tactic::rewrites::exports::rewrite_result_lemma {
         fn l_Lean_Meta_Rewrites_rewriteResultLemma(x0: &lean_types::lean::meta::tactic::rewrite::RewriteResult) -> lean_types::Option<lean_types::lean::expr::Expr>;
         boxed l_Lean_Meta_Rewrites_rewriteResultLemma___boxed;
+    }
+    port "Lean.Meta.Rewrites.createModuleTreeRef" = crate::meta::tactic::rewrites::exports::create_module_tree_ref {
+        fn l_Lean_Meta_Rewrites_createModuleTreeRef(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio lean_types::lean::meta::lazy_discr_tree::ModuleDiscrTreeRef<lean_types::Prod<lean_types::init::prelude::Name, lean_types::Boxed<lean_types::lean::meta::tactic::rewrites::RwDirection>>> via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_Rewrites_createModuleTreeRef___boxed;
     }
     port "Lean.Meta.Rewrites.localHypotheses" = crate::meta::tactic::rewrites::exports::local_hypotheses {
         fn l_Lean_Meta_Rewrites_localHypotheses(x0: &lean_types::List<lean_types::lean::expr::FVarId>, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_obj::LArray<lean_types::Prod<lean_types::lean::expr::Expr, lean_types::Prod<lean_types::Boxed<bool>, lean_obj::Nat>>> via lean_types::monad::MetaM<'_>;

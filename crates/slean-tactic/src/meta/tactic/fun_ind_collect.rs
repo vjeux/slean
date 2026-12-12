@@ -204,15 +204,63 @@ pub fn seen_calls_uniques(
     })
 }
 
+/// `SeenCalls.push e funIndInfo args calls` on Lean's structure: `e` recorded unless an argument
+/// in a target position is not a free variable, or a call with the same function and relevant
+/// arguments (the non-dropped ones) was seen.
+pub fn seen_calls_push(
+    e: Expr,
+    info: &FunIndInfo,
+    args: &lean_obj::LArray<Expr>,
+    calls: lean_types::lean::meta::tactic::fun_ind_collect::SeenCalls,
+) -> lean_types::lean::meta::tactic::fun_ind_collect::SeenCalls {
+    use lean_containers::hash_set::HashSetExt as _;
+    use lean_types::BoxedApi as _;
+    use lean_types::ProdApi as _;
+    use lean_types::lean::meta::tactic::fun_ind_collect::{SeenCalls, SeenCallsApi as _};
+    use lean_types::lean::meta::tactic::fun_ind_info::{FunIndInfoApi as _, FunIndParamKind};
+    let params = info.params();
+    if params.len() != args.len() {
+        return calls;
+    }
+    let mut keys = Vec::new();
+    for (arg, kind) in args.iter().zip(params.iter()) {
+        let kind = kind.get();
+        if matches!(kind, FunIndParamKind::Target) && !matches!(arg.view(), ExprView::Fvar { .. }) {
+            return calls;
+        }
+        if !matches!(kind, FunIndParamKind::Dropped) {
+            keys.push(arg.clone());
+        }
+    }
+    let key = lean_types::Prod::new(info.fun_name().clone(), lean_obj::LArray::from_vec(keys));
+    if calls.seen().contains(&key) {
+        return calls;
+    }
+    let (c, s) = (calls.calls().clone(), calls.seen().clone());
+    SeenCalls::mk(c.push(e), s.insert(key))
+}
+
 pub mod exports {
+    use super::*;
+
+    pub fn seen_calls_push(
+        _m: &mut lean_types::monad::MetaM<'_>,
+        e: Expr,
+        info: FunIndInfo,
+        args: &lean_obj::LArray<Expr>,
+        calls: lean_types::lean::meta::tactic::fun_ind_collect::SeenCalls,
+    ) -> slean_meta::imports::MetaResult<lean_types::lean::meta::tactic::fun_ind_collect::SeenCalls>
+    {
+        crate::init_ports();
+        Ok(super::seen_calls_push(e, &info, args, calls))
+    }
+
     pub fn seen_calls_uniques(
         calls: &lean_types::lean::meta::tactic::fun_ind_collect::SeenCalls,
     ) -> lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::init::prelude::Name> {
         crate::init_ports();
         super::seen_calls_uniques(calls)
     }
-
-    use super::*;
 
     pub fn collect(
         m: &mut MetaM<'_>,
