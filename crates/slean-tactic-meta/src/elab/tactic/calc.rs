@@ -181,6 +181,15 @@ pub fn eval_calc(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
 pub mod exports {
     use super::*;
 
+    /// Elaborator for the `calc` tactic mode variant.
+    #[lean_obj::builtin_tactic(
+        "Lean.calcTactic",
+        decl = "Lean.Elab.Tactic.evalCalc",
+        lean_src = "Lean/Elab/Tactic/Calc.lean:15",
+        doc,
+        range = "15:0-34:25",
+        selection = "15:4-15:12"
+    )]
     pub fn eval_calc(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<Obj> {
         crate::init_ports();
         super::eval_calc(t, &stx).map(|()| Obj::boxed(0))
