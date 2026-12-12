@@ -56,6 +56,11 @@ enum Value {
     /// A monadic function (a formatter, a parenthesizer) partially applied to its explicit
     /// arguments: a closure over them.
     Pap(String, Vec<Value>),
+    /// `fun x => f x a₂ … aₙ`, a function with its arguments after the first filled in
+    /// (`(notFollowedBy · "element")`): the `initFn`'s compiled lambda for it, ported here (a
+    /// partial application of its symbol, which a startup image can hold, unlike a native
+    /// closure).
+    Lam(String, Vec<Value>),
 }
 
 /// A natural number literal (`Node::Nat`'s `Small(n)`, or `OfNat.ofNat _ n _` of one).
@@ -133,6 +138,9 @@ fn value(
     if let Some(n) = nat_lit(a, e) {
         return Ok(Value::Nat(n));
     }
+    if let Node::Lam(_, _, body) = a.exprs[e as usize] {
+        return lam_value(a, index, calls, body);
+    }
     let (h, args) = a.spine(e);
     match &a.exprs[h as usize] {
         Node::Str(s) if args.is_empty() => return Ok(Value::Str(s.clone())),
@@ -193,6 +201,38 @@ fn value(
     })
 }
 
+/// A lambda's body `f x a₂ … aₙ` (`x` the bound variable, the other arguments closed): `f` a
+/// function of lean-calls, neither a constant nor monadic.
+fn lam_value(
+    a: &Arena,
+    index: &Index,
+    calls: &BTreeMap<String, Callee>,
+    body: u32,
+) -> Result<Value, String> {
+    const UNSUPPORTED: &str = "a lambda that is not `fun x => f x …`";
+    let (h, args) = a.spine(body);
+    let Node::Const(c) = a.exprs[h as usize] else {
+        return Err(UNSUPPORTED.into());
+    };
+    let c = a.name(c);
+    match calls.get(&c) {
+        Some(g) if !g.is_static && g.monad.is_none() => {}
+        _ => return Err(format!("{c}: not a pure function of lean-calls")),
+    }
+    let xs = explicit(index, &c, &args)?;
+    let Some((first, rest)) = xs.split_first() else {
+        return Err(UNSUPPORTED.into());
+    };
+    if !matches!(a.exprs[*first as usize], Node::BVar(0)) {
+        return Err(UNSUPPORTED.into());
+    }
+    let rest = rest
+        .iter()
+        .map(|x| value(a, index, calls, *x))
+        .collect::<Result<_, _>>()?;
+    Ok(Value::Lam(c, rest))
+}
+
 /// The statements of an `initFn`'s `do` block.
 fn statements(
     a: &Arena,
@@ -250,20 +290,32 @@ fn closure_of(
     irs: &mut BTreeMap<String, slean_ir::load::ModuleIr>,
     f: &str,
 ) -> Result<(String, usize), String> {
-    use slean_ir::types::{Decl, IrType};
     let module = index
         .module_of(f)
         .ok_or_else(|| format!("{f}: no module"))?
         .to_string();
+    closure_in(lib, irs, &module, &slean_ir::name::Name::from_dotted(f))
+}
+
+/// `closure_of` for a declaration of `module` (an auxiliary one the index does not know: a
+/// lambda).
+fn closure_in(
+    lib: &Path,
+    irs: &mut BTreeMap<String, slean_ir::load::ModuleIr>,
+    module: &str,
+    name: &slean_ir::name::Name,
+) -> Result<(String, usize), String> {
+    use slean_ir::types::{Decl, IrType};
+    let module = module.to_string();
+    let f = name.to_string();
     if !irs.contains_key(&module) {
         let ir = lean_abi_gen::calls::module_ir(&[lib.to_path_buf()], &module)?;
         irs.insert(module.clone(), ir);
     }
-    let name = slean_ir::name::Name::from_dotted(f);
     let decl = irs[&module]
         .decls
         .iter()
-        .find(|d| d.name() == &name)
+        .find(|d| d.name() == name)
         .ok_or_else(|| format!("{f}: no IR declaration in {module}"))?;
     let (params, ty, is_extern) = match decl {
         Decl::Fdecl { params, ty, .. } => (params, ty, false),
@@ -338,6 +390,60 @@ fn emit_value(
                 .collect::<Vec<_>>()
                 .join(", ")
         ),
+        Value::Lam(c, _) => format!("{}().into_obj()", paps[&format!("λ{c}")]),
+    }
+}
+
+/// The compiled lambda of `initFn` `n` that is `fun x => c x …`: the `<initFn>._lam_<k>` of one
+/// parameter whose IR calls `c` (exactly one), as its name and `k`.
+fn compiled_lambda(
+    lib: &Path,
+    index: &Index,
+    irs: &mut BTreeMap<String, slean_ir::load::ModuleIr>,
+    n: &str,
+    c: &str,
+) -> Result<(String, usize), String> {
+    let module = index
+        .module_of(n)
+        .ok_or_else(|| format!("{n}: no module"))?
+        .to_string();
+    if !irs.contains_key(&module) {
+        let ir = lean_abi_gen::calls::module_ir(&[lib.to_path_buf()], &module)?;
+        irs.insert(module.clone(), ir);
+    }
+    let (head, tail) = n
+        .split_once("._@.")
+        .ok_or_else(|| format!("{n}: not a hygienic initFn name"))?;
+    let callee = format!("{:?}", slean_ir::name::Name::from_dotted(c));
+    let mut found = Vec::new();
+    for k in 0..256 {
+        let lam = format!("{head}._lam_{k}._@.{tail}");
+        let name = slean_ir::name::Name::parse_escaped(&lam);
+        if let Some(d) = irs[&module].decls.iter().find(|d| d.name() == &name)
+            && d.params().len() == 1
+            && format!("{d:?}").contains(&callee)
+        {
+            found.push((lam, k));
+        }
+    }
+    match found.as_slice() {
+        [(lam, k)] => Ok((lam.clone(), *k)),
+        _ => Err(format!(
+            "{n}: {} compiled lambdas calling {c} (one expected)",
+            found.len()
+        )),
+    }
+}
+
+/// The `fun x => c x …` arguments of a value, in order.
+fn lams(v: &Value, out: &mut Vec<(String, Vec<Value>)>) {
+    match v {
+        Value::Lam(c, args) => out.push((c.clone(), args.clone())),
+        Value::Ctor(_, args) | Value::Call(_, args) | Value::Pap(_, args) => {
+            args.iter().for_each(|x| lams(x, out))
+        }
+        Value::Some(x) => lams(x, out),
+        _ => {}
     }
 }
 
@@ -349,7 +455,7 @@ fn funs(v: &Value, out: &mut BTreeSet<String>) {
         }
         Value::Ctor(_, args) => args.iter().for_each(|x| funs(x, out)),
         Value::Some(x) => funs(x, out),
-        Value::Call(_, args) => args.iter().for_each(|x| funs(x, out)),
+        Value::Call(_, args) | Value::Lam(_, args) => args.iter().for_each(|x| funs(x, out)),
         Value::Pap(c, args) => {
             out.insert(c.clone());
             args.iter().for_each(|x| funs(x, out));
@@ -391,7 +497,7 @@ pub fn emit_init_module(
                 out.insert(c.clone(), args.len());
                 args.iter().for_each(|x| fixed_of(x, out));
             }
-            Value::Ctor(_, args) | Value::Call(_, args) => {
+            Value::Ctor(_, args) | Value::Call(_, args) | Value::Lam(_, args) => {
                 args.iter().for_each(|x| fixed_of(x, out))
             }
             Value::Some(x) => fixed_of(x, out),
@@ -425,6 +531,54 @@ pub fn emit_init_module(
             params.join(", ")
         ));
         paps.insert(f.clone(), rust);
+    }
+    // Each `fun x => c x …` argument: the `initFn`'s compiled lambda, ported here and used as a
+    // partial application of its symbol.
+    let mut lam_fns = String::new();
+    let mut lam_ports = Vec::new();
+    for (n, rust, stmts) in &fns {
+        let mut found = Vec::new();
+        for (_, vals) in stmts {
+            vals.iter().for_each(|v| lams(v, &mut found));
+        }
+        for (c, args) in found {
+            let key = format!("λ{c}");
+            if paps.contains_key(&key) {
+                continue;
+            }
+            let (lam, k) = compiled_lambda(lib, &index, &mut irs, n, &c)?;
+            let (sym, arity) = closure_in(
+                lib,
+                &mut irs,
+                &index.module_of(n).unwrap_or_default().to_string(),
+                &slean_ir::name::Name::parse_escaped(&lam),
+            )?;
+            let rust_fn = format!("{rust}_lam_{k}");
+            imports.push_str(&format!(
+                "    /// `{lam}` as a value\n    pap fn {rust_fn}_closure() -> lean_obj::closure::Closure = \"{sym}\" / {arity};\n"
+            ));
+            paps.insert(key, format!("{rust_fn}_closure"));
+            let g = &calls[&c];
+            let pass = |i: usize, s: String| {
+                if g.borrowed.get(i) == Some(&true) {
+                    format!("&{s}")
+                } else {
+                    s
+                }
+            };
+            let mut xs = vec![pass(0, "lean_obj::Value::from_obj(x)".to_string())];
+            xs.extend(
+                args.iter()
+                    .enumerate()
+                    .map(|(i, v)| pass(i + 1, emit_value(v, &calls, &paps))),
+            );
+            lam_fns.push_str(&format!(
+                "\n/// `{lam}`: `fun x => {c} x …`.\npub fn {rust_fn}(x: lean_obj::Obj) -> lean_obj::Obj {{\n    lean_obj::Value::into_obj({}({}))\n}}\n",
+                g.path,
+                xs.join(", ")
+            ));
+            lam_ports.push(format!("{lam} = {rust_fn}"));
+        }
     }
     let src = format!("src/{}.lean", module.replace('.', "/"));
     let mut out = format!(
@@ -473,6 +627,8 @@ pub fn emit_init_module(
         out.push_str("    Ok(())\n}\n");
         ports.push(format!("{n} = {rust}"));
     }
+    out.push_str(&lam_fns);
+    ports.extend(lam_ports);
     let left: Vec<(String, String)> = left_out
         .into_iter()
         .map(|s| {

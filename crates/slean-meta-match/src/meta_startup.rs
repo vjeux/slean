@@ -550,3 +550,21 @@ slean_data::builtin_trace_classes! {
     namespace ["Lean"];
     init_fn_meta_match = 3442551600: "Meta.Match", false;
 }
+
+/// Lean.Meta.Constructions.CtorElim's attribute `initFn`'s doc string (`@[builtin_doc]`, the `_regBuiltin….docString_1`
+/// entry): `addBuiltinDocString` on the `initFn`'s name (spec 002 FR24).
+pub fn init_fn_ctor_elim_attr_doc() -> Result<(), lean_types::init::system::io_error::Error> {
+    let n = slean_core::rt::names::hygienic_private_name(
+        &["Lean", "Meta", "Constructions", "CtorElim"],
+        &["Lean", "initFn"],
+        299025572,
+        2,
+    );
+    lean_calls::lean::doc_string::extension::add_builtin_doc_string(
+        lean_obj::Shared::new(n).into_inner(),
+        lean_obj::Shared::new(lean_obj::LString::new(DOC_INIT_FN_CTOR_ELIM_ATTR_DOC)).into_inner(),
+    )
+    .map(drop)
+}
+
+const DOC_INIT_FN_CTOR_ELIM_ATTR_DOC: &str = "Generate the `.toCtorIdx` and `.ctor.elim` definitions for the given inductive.\n\nThis attribute is only meant to be used in `Init.Prelude` to build these constructions for\ntypes where we did not generate them immediately (due to `set_option genCtorIdx false`).";

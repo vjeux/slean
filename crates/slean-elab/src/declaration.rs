@@ -1047,12 +1047,11 @@ fn elab_declaration_body(
     use lean_types::lean::elab::command::scope::ScopeApi as _;
     use lean_types::lean::elab::decl_modifiers::{ComputeKind, ModifiersApi as _};
     use lean_types::monad::CommandFamily;
-    let mut modifiers =
-        lean_calls::lean::elab::mutual_inductive::elab_modifiers_at_elab_mutual_inductive(
-            m,
-            lean_types::init::prelude::TSyntax::mk(modifiers),
-            false,
-        )?;
+    let mut modifiers = crate::decl_modifiers::elab_modifiers_cmd(
+        m,
+        lean_types::init::prelude::TSyntax::mk(modifiers),
+        false,
+    )?;
     if crate::command::get_scope(m)?.is_meta() && modifiers.compute_kind() == ComputeKind::Regular {
         modifiers = modifiers.with_compute_kind(ComputeKind::Meta);
     }

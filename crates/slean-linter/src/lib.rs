@@ -27,6 +27,7 @@ pub mod entries;
 pub mod env_linter_frontend;
 #[path = "gen/exports.rs"]
 pub mod exports;
+pub mod extra_startup;
 pub mod global_attribute_in;
 pub mod info_util;
 pub mod init;

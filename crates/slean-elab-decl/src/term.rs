@@ -255,10 +255,7 @@ pub(crate) fn expand_macros(m: &mut TermM<'_>, stx: Syntax) -> R<Syntax> {
         let st = lean_types::init::prelude::State::from_obj(it.next().expect("macro state"));
         lean_calls::init::meta::defs::expand_macros(stx.clone(), p.clone(), ctx, st).into_obj()
     });
-    let r = lean_calls::lean::elab::pattern_var::lift_macro_m_at_get_pattern_vars(
-        m,
-        action.into_obj(),
-    )?;
+    let r = slean_elab::util::lift_macro_m(m, &action.into_obj())?;
     Ok(Syntax::from_obj(r))
 }
 

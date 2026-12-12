@@ -37,10 +37,3 @@ lean_obj::global! {
     /// `Lean.Elab.Term.debug.proofAsSorry`
     pub static PROOF_AS_SORRY: lean_types::lean::data::options::Option<lean_types::Boxed<bool>> = "l_Lean_Elab_Term_debug_proofAsSorry";
 }
-// From calls-aux.txt, checked against the IR:
-lean_obj::import! {
-    /// `Lean.Meta.withAuxDecl._at_._private.Lean.Elab.MutualDef.0.Lean.Elab.Term.withFunLocalDecls.loop.spec_0._redArg` (calls-aux.txt)
-    pub fn with_aux_decl_at_with_fun_local_decls(m: &mut lean_types::monad::TermM<'_>, short_decl_name: lean_types::init::prelude::Name, ty: lean_types::lean::expr::Expr, decl_name: lean_types::init::prelude::Name, k: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_withAuxDecl___at___00__private_Lean_Elab_MutualDef_0__Lean_Elab_Term_withFunLocalDecls_loop_spec__0___redArg"(short_decl_name, ty, decl_name, k, m..6);
-    /// `Lean.Elab.elabModifiers._at_.Lean.Elab.Command.elabMutualDef.spec_1` (calls-aux.txt)
-    pub fn elab_modifiers_at_elab_mutual_def(m: &mut lean_types::monad::CommandM<'_>, stx: lean_types::init::prelude::TSyntax, is_example: bool) -> core::result::Result<lean_types::lean::elab::decl_modifiers::Modifiers, lean_types::lean::exception::Exception> = "l_Lean_Elab_elabModifiers___at___00Lean_Elab_Command_elabMutualDef_spec__1"(stx, is_example, m..2);
-}

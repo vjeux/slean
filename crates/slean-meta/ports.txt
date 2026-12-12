@@ -1902,6 +1902,50 @@ Lean.Meta.CheckAssignment.instMonadCacheExprCheckAssignmentM._private_1 = instan
 Lean.Meta.CheckAssignment.instMonadCacheExprCheckAssignmentM._private_3 = instance_lambdas::check_assignment_cache
 Lean.Meta.instToFormatUnificationHints._lam_0 = instance_lambdas::inst_to_format_unification_hints
 Lean.Meta.Tactic.TryThis.instToJsonSuggestionStyle._lam_0 = instance_lambdas::inst_to_json_suggestion_style
+# elab-do (elaborator core's finish-line startup items, the coordinator's Dec 11 split)
+_private.Lean.Meta.Instances.0.Lean.Meta.initFn._regBuiltin._private.Lean.Meta.Instances.0.Lean.Meta.initFn.docString_1._@.Lean.Meta.Instances.1841422150._hygCtx._hyg.2 = meta_startup::init_fn_instance_attr_doc
+# owns: Lean.Meta.ArgsPacker.Basic
+# owns: Lean.Meta.MonadSimp
+# unreferenced (oracle refscan ab32a81f: no reference in slean or Mathlib's compiled code): Lean.Meta.MonadSimp.Result.ctorElim
+# unreferenced (oracle refscan ab32a81f: no reference in slean or Mathlib's compiled code): Lean.Meta.MonadSimp.Result.ctorIdx._impl
+# unreferenced (oracle refscan ab32a81f: no reference in slean or Mathlib's compiled code): Lean.Meta.MonadSimp.Result.rfl.elim
+# unreferenced (oracle refscan ab32a81f: no reference in slean or Mathlib's compiled code): Lean.Meta.MonadSimp.Result.step.elim
+# elab-do: Lean.Meta.ExprTraverse swapped whole (spec 016 FR31/FR52): nothing references its traversals
+Lean.Meta.ExprTraverse = module
+# unreferenced (oracle refscan ab32a81f: no reference in slean or Mathlib's compiled code): Lean.Meta.traverseChildren
+# unreferenced (oracle refscan ab32a81f: no reference in slean or Mathlib's compiled code): Lean.Meta.traverseChildren._redArg
+# unreferenced (oracle refscan ab32a81f: no reference in slean or Mathlib's compiled code): Lean.Meta.traverseChildrenWithPos
+# unreferenced (oracle refscan ab32a81f: no reference in slean or Mathlib's compiled code): Lean.Meta.traverseChildrenWithPos._redArg
+# unreferenced (oracle refscan ab32a81f: no reference in slean or Mathlib's compiled code): Lean.Meta.traverseForall
+# unreferenced (oracle refscan ab32a81f: no reference in slean or Mathlib's compiled code): Lean.Meta.traverseForall._redArg
+# unreferenced (oracle refscan ab32a81f: no reference in slean or Mathlib's compiled code): Lean.Meta.traverseForallWithPos
+# unreferenced (oracle refscan ab32a81f: no reference in slean or Mathlib's compiled code): Lean.Meta.traverseForallWithPos._redArg
+# unreferenced (oracle refscan ab32a81f: no reference in slean or Mathlib's compiled code): Lean.Meta.traverseLambda
+# unreferenced (oracle refscan ab32a81f: no reference in slean or Mathlib's compiled code): Lean.Meta.traverseLambda._redArg
+# unreferenced (oracle refscan ab32a81f: no reference in slean or Mathlib's compiled code): Lean.Meta.traverseLambdaWithPos
+# unreferenced (oracle refscan ab32a81f: no reference in slean or Mathlib's compiled code): Lean.Meta.traverseLambdaWithPos._redArg
+# unreferenced (oracle refscan ab32a81f: no reference in slean or Mathlib's compiled code): Lean.Meta.traverseLet
+# unreferenced (oracle refscan ab32a81f: no reference in slean or Mathlib's compiled code): Lean.Meta.traverseLet._redArg
+# unreferenced (oracle refscan ab32a81f: no reference in slean or Mathlib's compiled code): Lean.Meta.traverseLetWithPos
+# unreferenced (oracle refscan ab32a81f: no reference in slean or Mathlib's compiled code): Lean.Meta.traverseLetWithPos._redArg
+# unreferenced (oracle refscan ab32a81f: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.ExprTraverse.0.Lean.Meta.forgetPos
+# unreferenced (oracle refscan ab32a81f: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.ExprTraverse.0.Lean.Meta.forgetPos._redArg
+# unreferenced (oracle refscan ab32a81f: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.ExprTraverse.0.Lean.Meta.forgetPos._redArg._lam_0
+# unreferenced (oracle refscan ab32a81f: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.ExprTraverse.0.Lean.Meta.traverseForallWithPos.visit
+# unreferenced (oracle refscan ab32a81f: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.ExprTraverse.0.Lean.Meta.traverseForallWithPos.visit._redArg
+# unreferenced (oracle refscan ab32a81f: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.ExprTraverse.0.Lean.Meta.traverseForallWithPos.visit._redArg._lam_0
+# unreferenced (oracle refscan ab32a81f: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.ExprTraverse.0.Lean.Meta.traverseForallWithPos.visit._redArg._lam_2
+# unreferenced (oracle refscan ab32a81f: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.ExprTraverse.0.Lean.Meta.traverseLambdaWithPos.visit
+# unreferenced (oracle refscan ab32a81f: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.ExprTraverse.0.Lean.Meta.traverseLambdaWithPos.visit._redArg
+# unreferenced (oracle refscan ab32a81f: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.ExprTraverse.0.Lean.Meta.traverseLambdaWithPos.visit._redArg._lam_0
+# unreferenced (oracle refscan ab32a81f: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.ExprTraverse.0.Lean.Meta.traverseLambdaWithPos.visit._redArg._lam_1
+# unreferenced (oracle refscan ab32a81f: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.ExprTraverse.0.Lean.Meta.traverseLambdaWithPos.visit._redArg._lam_2
+# unreferenced (oracle refscan ab32a81f: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.ExprTraverse.0.Lean.Meta.traverseLetWithPos.visit
+# unreferenced (oracle refscan ab32a81f: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.ExprTraverse.0.Lean.Meta.traverseLetWithPos.visit._redArg
+# unreferenced (oracle refscan ab32a81f: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.ExprTraverse.0.Lean.Meta.traverseLetWithPos.visit._redArg._lam_0
+# unreferenced (oracle refscan ab32a81f: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.ExprTraverse.0.Lean.Meta.traverseLetWithPos.visit._redArg._lam_1
+# unreferenced (oracle refscan ab32a81f: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.ExprTraverse.0.Lean.Meta.traverseLetWithPos.visit._redArg._lam_2
+# unreferenced (oracle refscan ab32a81f: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.ExprTraverse.0.Lean.Meta.traverseLetWithPos.visit._redArg._lam_3
 # ---- derived instances: generated by `cargo xtask abi-gen --safe` (spec 002 FR17); do not edit ----
 Lean.instInhabitedCasesAltInfo = derived::lean_inst_inhabited_cases_alt_info
 Lean.instInhabitedCasesAltInfo.default = derived::lean_inst_inhabited_cases_alt_info_default
@@ -1909,6 +1953,8 @@ Lean.Meta.instBEqAbstractMVarsResult.beq = derived::lean_meta_inst_beq_abstract_
 Lean.Meta.instBEqAbstractMVarsResult = derived::lean_meta_inst_beq_abstract_mvars_result
 Lean.Meta.instInhabitedAbstractMVarsResult = derived::lean_meta_inst_inhabited_abstract_mvars_result
 Lean.Meta.instInhabitedAbstractMVarsResult.default = derived::lean_meta_inst_inhabited_abstract_mvars_result_default
+Lean.Meta.instInhabitedArgsPacker = derived::lean_meta_inst_inhabited_args_packer
+Lean.Meta.instInhabitedArgsPacker.default = derived::lean_meta_inst_inhabited_args_packer_default
 Lean.Meta.instInhabitedCache = derived::lean_meta_inst_inhabited_cache
 Lean.Meta.instInhabitedCache.default = derived::lean_meta_inst_inhabited_cache_default
 Lean.Meta.instInhabitedCanUnfoldPredicateConfig = derived::lean_meta_inst_inhabited_can_unfold_predicate_config
@@ -1975,6 +2021,8 @@ Lean.Meta.LazyDiscrTree.instReprKey.repr = derived::lean_meta_lazy_discr_tree_in
 Lean.Meta.LazyDiscrTree.instReprKey = derived::lean_meta_lazy_discr_tree_inst_repr_key
 Lean.Meta.LazyDiscrTree.instInhabitedPartialMatch = derived::lean_meta_lazy_discr_tree_inst_inhabited_partial_match
 Lean.Meta.LazyDiscrTree.instInhabitedPartialMatch.default = derived::lean_meta_lazy_discr_tree_inst_inhabited_partial_match_default
+Lean.Meta.MonadSimp.instInhabitedResult = derived::lean_meta_monad_simp_inst_inhabited_result
+Lean.Meta.MonadSimp.instInhabitedResult.default = derived::lean_meta_monad_simp_inst_inhabited_result_default
 Lean.Meta.instInhabitedParamInfo = derived::lean_meta_inst_inhabited_param_info
 Lean.Meta.instInhabitedParamInfo.default = derived::lean_meta_inst_inhabited_param_info_default
 Lean.Meta.instInhabitedPostponedEntry = derived::lean_meta_inst_inhabited_postponed_entry

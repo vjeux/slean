@@ -607,7 +607,7 @@ fn inductive_ctor_view(
     use lean_types::lean::elab::decl_modifiers::ModifiersApi;
     use lean_types::lean::elab::mutual_inductive::{CtorView, CtorViewApi};
     let modifiers_stx = arg(&ctor, 2);
-    let mut ctor_modifiers = lean_calls::lean::elab::structure::elab_modifiers_at_expand_ctor(
+    let mut ctor_modifiers = slean_elab::decl_modifiers::elab_modifiers_term(
         m,
         lean_types::init::prelude::TSyntax::mk(modifiers_stx.clone()),
         false,

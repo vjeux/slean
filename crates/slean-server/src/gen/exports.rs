@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 6a04f05fc2a286c8
+//! ports.txt fingerprint: 0d81046d1978874d
 
 lean_obj::export! {
     module lean_compiler_ir_emitllvm = "Lean.Compiler.IR.EmitLLVM";
@@ -537,6 +537,96 @@ lean_obj::export! {
         fn l_Lean_CodeAction_insertBuiltin(x0: &lean_obj::LArray<lean_types::init::prelude::Name>, x1: lean_obj::Obj, x2: void) -> eio ();
         boxed l_Lean_CodeAction_insertBuiltin___boxed;
     }
+    port "_private.Lean.Server.CodeActions.Attr.0.Lean.CodeAction.initFn._@.Lean.Server.CodeActions.Attr.73882864._hygCtx._hyg.2" = crate::server::code_actions::attr_startup::init_fn_hole_code_action_ext {
+        fn l___private_Lean_Server_CodeActions_Attr_0__Lean_CodeAction_initFn_00___x40_Lean_Server_CodeActions_Attr_73882864____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::environment::PersistentEnvExtension<lean_types::init::prelude::Name, lean_types::Prod<lean_types::init::prelude::Name, lean_obj::Obj>, lean_types::Prod<lean_obj::LArray<lean_types::init::prelude::Name>, lean_obj::LArray<lean_obj::Obj>>>;
+        boxed l___private_Lean_Server_CodeActions_Attr_0__Lean_CodeAction_initFn_00___x40_Lean_Server_CodeActions_Attr_73882864____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Server.CodeActions.Attr.0.Lean.CodeAction.initFn._lam_0._@.Lean.Server.CodeActions.Attr.73882864._hygCtx._hyg.2" = crate::server::code_actions::attr_startup::hole_add_entry_l {
+        fn l___private_Lean_Server_CodeActions_Attr_0__Lean_CodeAction_initFn___lam__0_00___x40_Lean_Server_CodeActions_Attr_73882864____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "_private.Lean.Server.CodeActions.Attr.0.Lean.CodeAction.initFn._lam_1._@.Lean.Server.CodeActions.Attr.73882864._hygCtx._hyg.2" = crate::server::code_actions::attr_startup::hole_export_entries_ex_l {
+        fn l___private_Lean_Server_CodeActions_Attr_0__Lean_CodeAction_initFn___lam__1_00___x40_Lean_Server_CodeActions_Attr_73882864____hygCtx___hyg_2_(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lean_Server_CodeActions_Attr_0__Lean_CodeAction_initFn___lam__1_00___x40_Lean_Server_CodeActions_Attr_73882864____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Server.CodeActions.Attr.0.Lean.CodeAction.initFn._lam_2._@.Lean.Server.CodeActions.Attr.73882864._hygCtx._hyg.2" = crate::server::code_actions::attr_startup::hole_stats_l {
+        fn l___private_Lean_Server_CodeActions_Attr_0__Lean_CodeAction_initFn___lam__2_00___x40_Lean_Server_CodeActions_Attr_73882864____hygCtx___hyg_2_(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lean_Server_CodeActions_Attr_0__Lean_CodeAction_initFn___lam__2_00___x40_Lean_Server_CodeActions_Attr_73882864____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Server.CodeActions.Attr.0.Lean.CodeAction.initFn._lam_3._@.Lean.Server.CodeActions.Attr.73882864._hygCtx._hyg.2" = crate::server::code_actions::attr_startup::hole_export_entries_l {
+        fn l___private_Lean_Server_CodeActions_Attr_0__Lean_CodeAction_initFn___lam__3_00___x40_Lean_Server_CodeActions_Attr_73882864____hygCtx___hyg_2_(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lean_Server_CodeActions_Attr_0__Lean_CodeAction_initFn___lam__3_00___x40_Lean_Server_CodeActions_Attr_73882864____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Server.CodeActions.Attr.0.Lean.CodeAction.initFn._lam_4._@.Lean.Server.CodeActions.Attr.73882864._hygCtx._hyg.2" = crate::server::code_actions::attr_startup::hole_add_imported_l {
+        fn l___private_Lean_Server_CodeActions_Attr_0__Lean_CodeAction_initFn___lam__4_00___x40_Lean_Server_CodeActions_Attr_73882864____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: void) -> lean_obj::Obj;
+        boxed l___private_Lean_Server_CodeActions_Attr_0__Lean_CodeAction_initFn___lam__4_00___x40_Lean_Server_CodeActions_Attr_73882864____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Server.CodeActions.Attr.0.Lean.CodeAction.initFn._lam_5._@.Lean.Server.CodeActions.Attr.73882864._hygCtx._hyg.2" = crate::server::code_actions::attr_startup::hole_mk_initial_l {
+        fn l___private_Lean_Server_CodeActions_Attr_0__Lean_CodeAction_initFn___lam__5_00___x40_Lean_Server_CodeActions_Attr_73882864____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: void) -> lean_obj::Obj;
+        boxed l___private_Lean_Server_CodeActions_Attr_0__Lean_CodeAction_initFn___lam__5_00___x40_Lean_Server_CodeActions_Attr_73882864____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Server.CodeActions.Attr.0.Lean.CodeAction.initFn._@.Lean.Server.CodeActions.Attr.1824323934._hygCtx._hyg.2" = crate::server::code_actions::attr_startup::init_fn_hole_code_action_attr {
+        fn l___private_Lean_Server_CodeActions_Attr_0__Lean_CodeAction_initFn_00___x40_Lean_Server_CodeActions_Attr_1824323934____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Server_CodeActions_Attr_0__Lean_CodeAction_initFn_00___x40_Lean_Server_CodeActions_Attr_1824323934____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Server.CodeActions.Attr.0.Lean.CodeAction.initFn._lam_1._@.Lean.Server.CodeActions.Attr.1824323934._hygCtx._hyg.2" = crate::server::code_actions::attr_startup::hole_attr_add_l {
+        fn l___private_Lean_Server_CodeActions_Attr_0__Lean_CodeAction_initFn___lam__1_00___x40_Lean_Server_CodeActions_Attr_1824323934____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: u8, x5: slot, x6: slot cell, x7: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+        boxed l___private_Lean_Server_CodeActions_Attr_0__Lean_CodeAction_initFn___lam__1_00___x40_Lean_Server_CodeActions_Attr_1824323934____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Server.CodeActions.Attr.0.Lean.CodeAction.initFn._lam_2._@.Lean.Server.CodeActions.Attr.1824323934._hygCtx._hyg.2" = crate::server::code_actions::attr_startup::attr_erase_l {
+        fn l___private_Lean_Server_CodeActions_Attr_0__Lean_CodeAction_initFn___lam__2_00___x40_Lean_Server_CodeActions_Attr_1824323934____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: slot, x3: slot cell, x4: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+        boxed l___private_Lean_Server_CodeActions_Attr_0__Lean_CodeAction_initFn___lam__2_00___x40_Lean_Server_CodeActions_Attr_1824323934____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Server.CodeActions.Attr.0.Lean.CodeAction.initFn._@.Lean.Server.CodeActions.Attr.145477870._hygCtx._hyg.2" = crate::server::code_actions::attr_startup::init_fn_cmd_code_action_ext {
+        fn l___private_Lean_Server_CodeActions_Attr_0__Lean_CodeAction_initFn_00___x40_Lean_Server_CodeActions_Attr_145477870____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::environment::PersistentEnvExtension<lean_types::lean::server::code_actions::attr::CommandCodeActionEntry, lean_types::Prod<lean_types::lean::server::code_actions::attr::CommandCodeActionEntry, lean_obj::Obj>, lean_types::Prod<lean_obj::LArray<lean_types::lean::server::code_actions::attr::CommandCodeActionEntry>, lean_types::lean::server::code_actions::attr::CommandCodeActions>>;
+        boxed l___private_Lean_Server_CodeActions_Attr_0__Lean_CodeAction_initFn_00___x40_Lean_Server_CodeActions_Attr_145477870____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Server.CodeActions.Attr.0.Lean.CodeAction.initFn._lam_0._@.Lean.Server.CodeActions.Attr.145477870._hygCtx._hyg.2" = crate::server::code_actions::attr_startup::cmd_export_entries_l {
+        fn l___private_Lean_Server_CodeActions_Attr_0__Lean_CodeAction_initFn___lam__0_00___x40_Lean_Server_CodeActions_Attr_145477870____hygCtx___hyg_2_(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lean_Server_CodeActions_Attr_0__Lean_CodeAction_initFn___lam__0_00___x40_Lean_Server_CodeActions_Attr_145477870____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Server.CodeActions.Attr.0.Lean.CodeAction.initFn._lam_1._@.Lean.Server.CodeActions.Attr.145477870._hygCtx._hyg.2" = crate::server::code_actions::attr_startup::cmd_stats_l {
+        fn l___private_Lean_Server_CodeActions_Attr_0__Lean_CodeAction_initFn___lam__1_00___x40_Lean_Server_CodeActions_Attr_145477870____hygCtx___hyg_2_(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lean_Server_CodeActions_Attr_0__Lean_CodeAction_initFn___lam__1_00___x40_Lean_Server_CodeActions_Attr_145477870____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Server.CodeActions.Attr.0.Lean.CodeAction.initFn._lam_2._@.Lean.Server.CodeActions.Attr.145477870._hygCtx._hyg.2" = crate::server::code_actions::attr_startup::cmd_export_entries_ex_l {
+        fn l___private_Lean_Server_CodeActions_Attr_0__Lean_CodeAction_initFn___lam__2_00___x40_Lean_Server_CodeActions_Attr_145477870____hygCtx___hyg_2_(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lean_Server_CodeActions_Attr_0__Lean_CodeAction_initFn___lam__2_00___x40_Lean_Server_CodeActions_Attr_145477870____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Server.CodeActions.Attr.0.Lean.CodeAction.initFn._lam_3._@.Lean.Server.CodeActions.Attr.145477870._hygCtx._hyg.2" = crate::server::code_actions::attr_startup::cmd_add_entry_l {
+        fn l___private_Lean_Server_CodeActions_Attr_0__Lean_CodeAction_initFn___lam__3_00___x40_Lean_Server_CodeActions_Attr_145477870____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "_private.Lean.Server.CodeActions.Attr.0.Lean.CodeAction.initFn._lam_4._@.Lean.Server.CodeActions.Attr.145477870._hygCtx._hyg.2" = crate::server::code_actions::attr_startup::cmd_mk_initial_l {
+        fn l___private_Lean_Server_CodeActions_Attr_0__Lean_CodeAction_initFn___lam__4_00___x40_Lean_Server_CodeActions_Attr_145477870____hygCtx___hyg_2_(x0: &lean_obj::Obj, x1: void) -> lean_obj::Obj;
+        boxed l___private_Lean_Server_CodeActions_Attr_0__Lean_CodeAction_initFn___lam__4_00___x40_Lean_Server_CodeActions_Attr_145477870____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Server.CodeActions.Attr.0.Lean.CodeAction.initFn._lam_5._@.Lean.Server.CodeActions.Attr.145477870._hygCtx._hyg.2" = crate::server::code_actions::attr_startup::cmd_add_imported_l {
+        fn l___private_Lean_Server_CodeActions_Attr_0__Lean_CodeAction_initFn___lam__5_00___x40_Lean_Server_CodeActions_Attr_145477870____hygCtx___hyg_2_(x0: &lean_obj::Obj, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: void) -> lean_obj::Obj;
+        boxed l___private_Lean_Server_CodeActions_Attr_0__Lean_CodeAction_initFn___lam__5_00___x40_Lean_Server_CodeActions_Attr_145477870____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Server.CodeActions.Attr.0.Lean.CodeAction.initFn._@.Lean.Server.CodeActions.Attr.249496773._hygCtx._hyg.2" = crate::server::code_actions::attr_startup::init_fn_command_code_action_attr {
+        fn l___private_Lean_Server_CodeActions_Attr_0__Lean_CodeAction_initFn_00___x40_Lean_Server_CodeActions_Attr_249496773____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Server_CodeActions_Attr_0__Lean_CodeAction_initFn_00___x40_Lean_Server_CodeActions_Attr_249496773____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Server.CodeActions.Attr.0.Lean.CodeAction.initFn._lam_1._@.Lean.Server.CodeActions.Attr.249496773._hygCtx._hyg.2" = crate::server::code_actions::attr_startup::cmd_attr_add_l {
+        fn l___private_Lean_Server_CodeActions_Attr_0__Lean_CodeAction_initFn___lam__1_00___x40_Lean_Server_CodeActions_Attr_249496773____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: &lean_obj::Obj, x5: lean_obj::Obj, x6: lean_obj::Obj, x7: u8, x8: slot, x9: slot cell, x10: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+        boxed l___private_Lean_Server_CodeActions_Attr_0__Lean_CodeAction_initFn___lam__1_00___x40_Lean_Server_CodeActions_Attr_249496773____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Server.CodeActions.Attr.0.Lean.CodeAction.initFn._@.Lean.Server.CodeActions.Attr.1324802641._hygCtx._hyg.2" = crate::server::code_actions::attr_startup::init_fn_builtin_command_code_action_attr {
+        fn l___private_Lean_Server_CodeActions_Attr_0__Lean_CodeAction_initFn_00___x40_Lean_Server_CodeActions_Attr_1324802641____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Server_CodeActions_Attr_0__Lean_CodeAction_initFn_00___x40_Lean_Server_CodeActions_Attr_1324802641____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Server.CodeActions.Attr.0.Lean.CodeAction.initFn._lam_0._@.Lean.Server.CodeActions.Attr.1324802641._hygCtx._hyg.2" = crate::server::code_actions::attr_startup::builtin_cmd_attr_add_l {
+        fn l___private_Lean_Server_CodeActions_Attr_0__Lean_CodeAction_initFn___lam__0_00___x40_Lean_Server_CodeActions_Attr_1324802641____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: u8, x5: slot, x6: slot cell, x7: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+        boxed l___private_Lean_Server_CodeActions_Attr_0__Lean_CodeAction_initFn___lam__0_00___x40_Lean_Server_CodeActions_Attr_1324802641____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Server.CodeActions.Attr.0.Lean.CodeAction.addBuiltin" = crate::server::code_actions::attr_startup::add_builtin {
+        fn l___private_Lean_Server_CodeActions_Attr_0__Lean_CodeAction_addBuiltin(x0: lean_types::init::prelude::Name, x1: lean_obj::LArray<lean_types::init::prelude::Name>, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::CoreM<'_>;
+        boxed l___private_Lean_Server_CodeActions_Attr_0__Lean_CodeAction_addBuiltin___boxed;
+    }
+    port "_private.Lean.Server.CodeActions.Attr.0.Lean.CodeAction.initFn._@.Lean.Server.CodeActions.Attr.262607364._hygCtx._hyg.2" = crate::server::code_actions::attr::init_fn_builtin_cmd_code_actions {
+        fn l___private_Lean_Server_CodeActions_Attr_0__Lean_CodeAction_initFn_00___x40_Lean_Server_CodeActions_Attr_262607364____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+        boxed l___private_Lean_Server_CodeActions_Attr_0__Lean_CodeAction_initFn_00___x40_Lean_Server_CodeActions_Attr_262607364____hygCtx___hyg_2____boxed;
+    }
 }
 
 lean_obj::export! {
@@ -580,6 +670,41 @@ lean_obj::export! {
     port "Lean.Server.handleCodeActionResolve" = crate::server::code_actions::handlers::exports::handle_code_action_resolve {
         fn l_Lean_Server_handleCodeActionResolve(x0: lean_types::lean::data::lsp::code_actions::CodeAction, x1: &lean_types::lean::server::requests::RequestContext, x2: void) -> eio lean_obj::Obj;
         boxed l_Lean_Server_handleCodeActionResolve___boxed;
+    }
+    port "_private.Lean.Server.CodeActions.Basic.0.Lean.Server.initFn._@.Lean.Server.CodeActions.Basic.454587247._hygCtx._hyg.2" = crate::server::code_actions::basic_startup::init_fn_code_action_provider_ext {
+        fn l___private_Lean_Server_CodeActions_Basic_0__Lean_Server_initFn_00___x40_Lean_Server_CodeActions_Basic_454587247____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+        boxed l___private_Lean_Server_CodeActions_Basic_0__Lean_Server_initFn_00___x40_Lean_Server_CodeActions_Basic_454587247____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Server.CodeActions.Basic.0.Lean.Server.initFn._lam_0._@.Lean.Server.CodeActions.Basic.454587247._hygCtx._hyg.2" = crate::server::code_actions::basic_startup::provider_ext_add_imported_l {
+        fn l___private_Lean_Server_CodeActions_Basic_0__Lean_Server_initFn___lam__0_00___x40_Lean_Server_CodeActions_Basic_454587247____hygCtx___hyg_2_(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lean_Server_CodeActions_Basic_0__Lean_Server_initFn___lam__0_00___x40_Lean_Server_CodeActions_Basic_454587247____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Server.CodeActions.Basic.0.Lean.Server.initFn._lam_1._@.Lean.Server.CodeActions.Basic.454587247._hygCtx._hyg.2" = crate::server::code_actions::basic_startup::provider_ext_to_array_l {
+        fn l___private_Lean_Server_CodeActions_Basic_0__Lean_Server_initFn___lam__1_00___x40_Lean_Server_CodeActions_Basic_454587247____hygCtx___hyg_2_(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "_private.Lean.Server.CodeActions.Basic.0.Lean.Server.initFn._@.Lean.Server.CodeActions.Basic.1656927832._hygCtx._hyg.2" = crate::server::code_actions::basic_startup::init_fn_code_action_provider_attrs {
+        fn l___private_Lean_Server_CodeActions_Basic_0__Lean_Server_initFn_00___x40_Lean_Server_CodeActions_Basic_1656927832____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Server_CodeActions_Basic_0__Lean_Server_initFn_00___x40_Lean_Server_CodeActions_Basic_1656927832____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Server.CodeActions.Basic.0.Lean.Server.initFn._lam_0._@.Lean.Server.CodeActions.Basic.1656927832._hygCtx._hyg.2" = crate::server::code_actions::basic_startup::provider_attr_erase_l {
+        fn l___private_Lean_Server_CodeActions_Basic_0__Lean_Server_initFn___lam__0_00___x40_Lean_Server_CodeActions_Basic_1656927832____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: slot, x3: slot cell, x4: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+        boxed l___private_Lean_Server_CodeActions_Basic_0__Lean_Server_initFn___lam__0_00___x40_Lean_Server_CodeActions_Basic_1656927832____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Server.CodeActions.Basic.0.Lean.Server.initFn._lam_2._@.Lean.Server.CodeActions.Basic.1656927832._hygCtx._hyg.2" = crate::server::code_actions::basic_startup::provider_attr_add_l {
+        fn l___private_Lean_Server_CodeActions_Basic_0__Lean_Server_initFn___lam__2_00___x40_Lean_Server_CodeActions_Basic_1656927832____hygCtx___hyg_2_(x0: u8, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: lean_obj::Obj, x6: lean_obj::Obj, x7: u8, x8: slot, x9: slot cell, x10: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+        boxed l___private_Lean_Server_CodeActions_Basic_0__Lean_Server_initFn___lam__2_00___x40_Lean_Server_CodeActions_Basic_1656927832____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Server.CodeActions.Basic.0.Lean.Server.initFn._@.Lean.Server.CodeActions.Basic.275661449._hygCtx._hyg.2" = crate::server::code_actions::basic_startup::init_fn_code_action_handler {
+        fn l___private_Lean_Server_CodeActions_Basic_0__Lean_Server_initFn_00___x40_Lean_Server_CodeActions_Basic_275661449____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Server_CodeActions_Basic_0__Lean_Server_initFn_00___x40_Lean_Server_CodeActions_Basic_275661449____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Server.CodeActions.Basic.0.Lean.Server.initFn._@.Lean.Server.CodeActions.Basic.1161087171._hygCtx._hyg.2" = crate::server::code_actions::basic_startup::init_fn_code_action_resolve_handler {
+        fn l___private_Lean_Server_CodeActions_Basic_0__Lean_Server_initFn_00___x40_Lean_Server_CodeActions_Basic_1161087171____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Server_CodeActions_Basic_0__Lean_Server_initFn_00___x40_Lean_Server_CodeActions_Basic_1161087171____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Server.CodeActions.Basic.0.Lean.Server.initFn._@.Lean.Server.CodeActions.Basic.2573400817._hygCtx._hyg.2" = crate::server::code_actions::basic::init_fn_builtin_code_action_providers {
+        fn l___private_Lean_Server_CodeActions_Basic_0__Lean_Server_initFn_00___x40_Lean_Server_CodeActions_Basic_2573400817____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+        boxed l___private_Lean_Server_CodeActions_Basic_0__Lean_Server_initFn_00___x40_Lean_Server_CodeActions_Basic_2573400817____hygCtx___hyg_2____boxed;
     }
 }
 
@@ -1097,6 +1222,10 @@ lean_obj::export! {
     port "Lean.Server.Completion.forEligibleDeclsM" = crate::server::completion::eligible_header_decls::for_eligible_decls_m {
         fn l_Lean_Server_Completion_forEligibleDeclsM(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::lean::environment::MonadEnv<lean_obj::Obj>, x3: lean_types::init::prelude::MonadLiftT<lean_obj::Obj, lean_obj::Obj>, x4: lean_obj::Obj) -> lean_obj::Obj;
         red_arg l_Lean_Server_Completion_forEligibleDeclsM___redArg(x1, x2, x3, x4);
+    }
+    port "_private.Lean.Server.Completion.EligibleHeaderDecls.0.Lean.Server.Completion.initFn._@.Lean.Server.Completion.EligibleHeaderDecls.1911833064._hygCtx._hyg.2" = crate::server::completion::eligible_header_decls::init_fn_eligible_header_decls_mutex {
+        fn l___private_Lean_Server_Completion_EligibleHeaderDecls_0__Lean_Server_Completion_initFn_00___x40_Lean_Server_Completion_EligibleHeaderDecls_1911833064____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean_std::sync::mutex::Mutex<lean_types::Option<lean_types::lean_std::data::hash_map::basic::HashMap<lean_types::init::prelude::Name, lean_types::lean::server::completion::eligible_header_decls::EligibleDecl>>>;
+        boxed l___private_Lean_Server_Completion_EligibleHeaderDecls_0__Lean_Server_Completion_initFn_00___x40_Lean_Server_Completion_EligibleHeaderDecls_1911833064____hygCtx___hyg_2____boxed;
     }
 }
 
@@ -3622,6 +3751,26 @@ lean_obj::export! {
     port "Lean.Server.Test.Cancel._aux_Lean_Server_Test_Cancel___elabRules_Lean_Server_Test_Cancel_commandWait_for_cancel_once_command__1" = crate::server::test::cancel::elab_wait_for_cancel_once_command {
         fn l_Lean_Server_Test_Cancel___aux__Lean__Server__Test__Cancel______elabRules__Lean__Server__Test__Cancel__commandWait__for__cancel__once__command____1(x0: lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: void) -> eio () via lean_types::monad::CommandM<'_>;
         boxed l_Lean_Server_Test_Cancel___aux__Lean__Server__Test__Cancel______elabRules__Lean__Server__Test__Cancel__commandWait__for__cancel__once__command____1___boxed;
+    }
+    port "_private.Lean.Server.Test.Cancel.0.Lean.Server.Test.Cancel.initFn._@.Lean.Server.Test.Cancel.3167384629._hygCtx._hyg.2" = crate::server::test::cancel::init_fn_once_ref {
+        fn l___private_Lean_Server_Test_Cancel_0__Lean_Server_Test_Cancel_initFn_00___x40_Lean_Server_Test_Cancel_3167384629____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+        boxed l___private_Lean_Server_Test_Cancel_0__Lean_Server_Test_Cancel_initFn_00___x40_Lean_Server_Test_Cancel_3167384629____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Server.Test.Cancel.0.Lean.Server.Test.Cancel.initFn._@.Lean.Server.Test.Cancel.2861725383._hygCtx._hyg.2" = crate::server::test::cancel::init_fn_unblocked_cancel_tk_ref {
+        fn l___private_Lean_Server_Test_Cancel_0__Lean_Server_Test_Cancel_initFn_00___x40_Lean_Server_Test_Cancel_2861725383____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+        boxed l___private_Lean_Server_Test_Cancel_0__Lean_Server_Test_Cancel_initFn_00___x40_Lean_Server_Test_Cancel_2861725383____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Server.Test.Cancel.0.Lean.Server.Test.Cancel.initFn._@.Lean.Server.Test.Cancel.4281145543._hygCtx._hyg.2" = crate::server::test::cancel::init_fn_cmd_once_ref {
+        fn l___private_Lean_Server_Test_Cancel_0__Lean_Server_Test_Cancel_initFn_00___x40_Lean_Server_Test_Cancel_4281145543____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+        boxed l___private_Lean_Server_Test_Cancel_0__Lean_Server_Test_Cancel_initFn_00___x40_Lean_Server_Test_Cancel_4281145543____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Server.Test.Cancel.0.Lean.Server.Test.Cancel.initFn._@.Lean.Server.Test.Cancel.651650561._hygCtx._hyg.2" = crate::server::test::cancel::init_fn_test_tasks_ref {
+        fn l___private_Lean_Server_Test_Cancel_0__Lean_Server_Test_Cancel_initFn_00___x40_Lean_Server_Test_Cancel_651650561____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+        boxed l___private_Lean_Server_Test_Cancel_0__Lean_Server_Test_Cancel_initFn_00___x40_Lean_Server_Test_Cancel_651650561____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Server.Test.Cancel.0.Lean.Server.Test.Cancel.initFn._@.Lean.Server.Test.Cancel.1277954624._hygCtx._hyg.2" = crate::server::test::cancel::init_fn_sync_promises_ref {
+        fn l___private_Lean_Server_Test_Cancel_0__Lean_Server_Test_Cancel_initFn_00___x40_Lean_Server_Test_Cancel_1277954624____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+        boxed l___private_Lean_Server_Test_Cancel_0__Lean_Server_Test_Cancel_initFn_00___x40_Lean_Server_Test_Cancel_1277954624____hygCtx___hyg_2____boxed;
     }
     global l_Lean_Server_Test_Cancel_commandWait__for__cancel__once__command__ = crate::gen_constants::c_l_lean_server_test_cancel_commandwait_for_cancel_once_command;
     global l_Lean_Server_Test_Cancel_tacticBlock__until__cancelled__ = crate::gen_constants::c_l_lean_server_test_cancel_tacticblock_until_cancelled;

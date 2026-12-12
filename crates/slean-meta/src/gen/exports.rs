@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 082b753e50f9a6f3
+//! ports.txt fingerprint: 659ac1abdf3dfcc3
 
 lean_obj::export! {
     module lean_defeqattrib = "Lean.DefEqAttrib";
@@ -694,6 +694,23 @@ lean_obj::export! {
         boxed l_Lean_Meta_ArgsPacker_curryParam___boxed;
         red_arg l_Lean_Meta_ArgsPacker_curryParam___redArg(x1, x2, x3, x4, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void) boxed l_Lean_Meta_ArgsPacker_curryParam___redArg___boxed;
     }
+}
+
+lean_obj::export! {
+    module lean_meta_argspacker_basic = "Lean.Meta.ArgsPacker.Basic";
+    initializers runtime_initialize_Lean_Meta_ArgsPacker_Basic, meta_initialize_Lean_Meta_ArgsPacker_Basic, initialize_Lean_Meta_ArgsPacker_Basic;
+    imports [
+        Init_Data_Array_Basic: runtime_initialize_Init_Data_Array_Basic, initialize_Init_Data_Array_Basic;
+    ];
+    phases runtime [runtime_initialize_Init_Data_Array_Basic] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+    global l_Lean_Meta_instInhabitedArgsPacker = crate::derived::lean_meta_inst_inhabited_args_packer;
+    global l_Lean_Meta_instInhabitedArgsPacker_default = crate::derived::lean_meta_inst_inhabited_args_packer_default;
 }
 
 lean_obj::export! {
@@ -3683,6 +3700,21 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    module lean_meta_exprtraverse = "Lean.Meta.ExprTraverse";
+    initializers runtime_initialize_Lean_Meta_ExprTraverse, meta_initialize_Lean_Meta_ExprTraverse, initialize_Lean_Meta_ExprTraverse;
+    imports [
+        Lean_SubExpr: runtime_initialize_Lean_SubExpr, initialize_Lean_SubExpr;
+    ];
+    phases runtime [runtime_initialize_Lean_SubExpr] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+}
+
+lean_obj::export! {
     module lean_meta_foreachexpr = "Lean.Meta.ForEachExpr";
     initializers runtime_initialize_Lean_Meta_ForEachExpr, meta_initialize_Lean_Meta_ForEachExpr, initialize_Lean_Meta_ForEachExpr;
     imports [
@@ -4479,6 +4511,10 @@ lean_obj::export! {
     port "Lean.Meta.instBEqInstanceEntry._lam_0" = crate::instance_lambdas::inst_beq_instance_entry {
         fn l_Lean_Meta_instBEqInstanceEntry___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> u8;
         boxed l_Lean_Meta_instBEqInstanceEntry___lam__0___boxed;
+    }
+    port "_private.Lean.Meta.Instances.0.Lean.Meta.initFn._regBuiltin._private.Lean.Meta.Instances.0.Lean.Meta.initFn.docString_1._@.Lean.Meta.Instances.1841422150._hygCtx._hyg.2" = crate::meta_startup::init_fn_instance_attr_doc {
+        fn l___private_Lean_Meta_Instances_0__Lean_Meta_initFn___regBuiltin___private_Lean_Meta_Instances_0__Lean_Meta_initFn_docString__1_00___x40_Lean_Meta_Instances_1841422150____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Meta_Instances_0__Lean_Meta_initFn___regBuiltin___private_Lean_Meta_Instances_0__Lean_Meta_initFn_docString__1_00___x40_Lean_Meta_Instances_1841422150____hygCtx___hyg_2____boxed;
     }
     port "_private.Lean.Meta.Instances.0.Lean.Meta.initFn._@.Lean.Meta.Instances.583220288._hygCtx._hyg.2" = crate::meta_startup::init_fn_instance_extension {
         fn l___private_Lean_Meta_Instances_0__Lean_Meta_initFn_00___x40_Lean_Meta_Instances_583220288____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
@@ -5481,6 +5517,23 @@ lean_obj::export! {
         fn l___private_Lean_Meta_MkIffOfInductiveProp_0__Lean_Meta_initFn_00___x40_Lean_Meta_MkIffOfInductiveProp_3649998058____hygCtx___hyg_2_(x0: void) -> eio ();
         boxed l___private_Lean_Meta_MkIffOfInductiveProp_0__Lean_Meta_initFn_00___x40_Lean_Meta_MkIffOfInductiveProp_3649998058____hygCtx___hyg_2____boxed;
     }
+}
+
+lean_obj::export! {
+    module lean_meta_monadsimp = "Lean.Meta.MonadSimp";
+    initializers runtime_initialize_Lean_Meta_MonadSimp, meta_initialize_Lean_Meta_MonadSimp, initialize_Lean_Meta_MonadSimp;
+    imports [
+        Lean_Expr: runtime_initialize_Lean_Expr, initialize_Lean_Expr;
+    ];
+    phases runtime [runtime_initialize_Lean_Expr] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [constant l_Lean_Meta_MonadSimp_instInhabitedResult_default "Lean.Meta.MonadSimp.instInhabitedResult.default", constant l_Lean_Meta_MonadSimp_instInhabitedResult "Lean.Meta.MonadSimp.instInhabitedResult"] meta [];
+    global l_Lean_Meta_MonadSimp_instInhabitedResult = crate::derived::lean_meta_monad_simp_inst_inhabited_result;
+    global l_Lean_Meta_MonadSimp_instInhabitedResult_default = crate::derived::lean_meta_monad_simp_inst_inhabited_result_default;
 }
 
 lean_obj::export! {
@@ -7134,5 +7187,5 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    entry_points [lean_defeqattrib, lean_meta, lean_meta_aclt, lean_meta_abstractmvars, lean_meta_abstractnestedproofs, lean_meta_appbuilder, lean_meta_argspacker, lean_meta_basic, lean_meta_bindernamehint, lean_meta_canonicalizer, lean_meta_casesinfo, lean_meta_check, lean_meta_checktactic, lean_meta_closure, lean_meta_coe, lean_meta_coeattr, lean_meta_collectfvars, lean_meta_collectmvars, lean_meta_completionname, lean_meta_congrtheorems, lean_meta_ctoridxhinj, lean_meta_ctorrecognizer, lean_meta_declevel, lean_meta_diagnostics, lean_meta_discrtree, lean_meta_discrtree_basic, lean_meta_discrtree_main, lean_meta_discrtree_types, lean_meta_discrtree_util, lean_meta_eqns, lean_meta_eval, lean_meta_exprdefeq, lean_meta_exprlens, lean_meta_foreachexpr, lean_meta_funinfo, lean_meta_generalizetelescope, lean_meta_generalizevars, lean_meta_getunfoldableconst, lean_meta_hasassignablemvar, lean_meta_hasnotbit, lean_meta_havetelescope, lean_meta_hint, lean_meta_inductive, lean_meta_infertype, lean_meta_injective, lean_meta_instances, lean_meta_intinsttesters, lean_meta_iterator, lean_meta_kabstract, lean_meta_kexprmap, lean_meta_lazydiscrtree, lean_meta_lettohave, lean_meta_leveldefeq, lean_meta_litvalues, lean_meta_matchutil, lean_meta_methodspecs, lean_meta_mkiffofinductiveprop, lean_meta_natinsttesters, lean_meta_nattable, lean_meta_native, lean_meta_offset, lean_meta_order, lean_meta_ppbinder, lean_meta_ppgoal, lean_meta_pprodn, lean_meta_prodn, lean_meta_recext, lean_meta_recursorinfo, lean_meta_reduce, lean_meta_reduceeval, lean_meta_samectorutils, lean_meta_sorry, lean_meta_splitsparsecaseson, lean_meta_stringlitproof, lean_meta_structure, lean_meta_synthinstance, lean_meta_transform, lean_meta_transparencymode, lean_meta_trythis, lean_meta_unificationhint, lean_meta_whnf, lean_meta_wrapinstance, lean_reservednameaction, lean_util_instantiatelevelparams];
+    entry_points [lean_defeqattrib, lean_meta, lean_meta_aclt, lean_meta_abstractmvars, lean_meta_abstractnestedproofs, lean_meta_appbuilder, lean_meta_argspacker, lean_meta_argspacker_basic, lean_meta_basic, lean_meta_bindernamehint, lean_meta_canonicalizer, lean_meta_casesinfo, lean_meta_check, lean_meta_checktactic, lean_meta_closure, lean_meta_coe, lean_meta_coeattr, lean_meta_collectfvars, lean_meta_collectmvars, lean_meta_completionname, lean_meta_congrtheorems, lean_meta_ctoridxhinj, lean_meta_ctorrecognizer, lean_meta_declevel, lean_meta_diagnostics, lean_meta_discrtree, lean_meta_discrtree_basic, lean_meta_discrtree_main, lean_meta_discrtree_types, lean_meta_discrtree_util, lean_meta_eqns, lean_meta_eval, lean_meta_exprdefeq, lean_meta_exprlens, lean_meta_exprtraverse, lean_meta_foreachexpr, lean_meta_funinfo, lean_meta_generalizetelescope, lean_meta_generalizevars, lean_meta_getunfoldableconst, lean_meta_hasassignablemvar, lean_meta_hasnotbit, lean_meta_havetelescope, lean_meta_hint, lean_meta_inductive, lean_meta_infertype, lean_meta_injective, lean_meta_instances, lean_meta_intinsttesters, lean_meta_iterator, lean_meta_kabstract, lean_meta_kexprmap, lean_meta_lazydiscrtree, lean_meta_lettohave, lean_meta_leveldefeq, lean_meta_litvalues, lean_meta_matchutil, lean_meta_methodspecs, lean_meta_mkiffofinductiveprop, lean_meta_monadsimp, lean_meta_natinsttesters, lean_meta_nattable, lean_meta_native, lean_meta_offset, lean_meta_order, lean_meta_ppbinder, lean_meta_ppgoal, lean_meta_pprodn, lean_meta_prodn, lean_meta_recext, lean_meta_recursorinfo, lean_meta_reduce, lean_meta_reduceeval, lean_meta_samectorutils, lean_meta_sorry, lean_meta_splitsparsecaseson, lean_meta_stringlitproof, lean_meta_structure, lean_meta_synthinstance, lean_meta_transform, lean_meta_transparencymode, lean_meta_trythis, lean_meta_unificationhint, lean_meta_whnf, lean_meta_wrapinstance, lean_reservednameaction, lean_util_instantiatelevelparams];
 }

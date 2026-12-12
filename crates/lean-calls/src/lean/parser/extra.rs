@@ -381,6 +381,8 @@ lean_obj::global! {
     pub static SCIENTIFIC_LIT: lean_types::lean::parser::types::Parser = "l_Lean_Parser_scientificLit";
     /// `Lean.Parser.ppLine`
     pub static PP_LINE: lean_types::lean::parser::types::Parser = "l_Lean_Parser_ppLine";
+    /// `Lean.Parser.hexnum`
+    pub static HEXNUM: lean_types::lean::parser::types::Parser = "l_Lean_Parser_hexnum";
     /// `Lean.Parser.ident`
     pub static IDENT: lean_types::lean::parser::types::Parser = "l_Lean_Parser_ident";
     /// `Lean.Parser.numLit`

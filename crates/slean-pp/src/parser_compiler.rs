@@ -681,6 +681,49 @@ pub mod combinator_lams {
         );
         slean_core::rt::monad_env::throw_error(m, msg)
     }
+
+    /// `registerCombinatorAttribute._lam_4`, the attribute's `add decl stx _` (given
+    /// `recordExtraModUseFromDecl`'s `isMeta` and the extension): the parser the identifier
+    /// resolves to, its module recorded as a use, then `setEnv <| ext.addEntry env (parserDeclName,
+    /// decl)` with `env` the environment read first, as the source does (the use recorded in
+    /// between is dropped with it).
+    pub fn attr_add_lam_4(
+        m: &mut lean_types::monad::CoreM<'_>,
+        is_meta: u8,
+        ext: Obj,
+        decl: Obj,
+        stx: Obj,
+        _kind: u8,
+    ) -> Result<Obj, Exception> {
+        use lean_types::lean::core_m::StateApi as _;
+        use lean_types::lean::environment::{
+            EnvExtensionApi as _, PersistentEnvExtension, PersistentEnvExtensionApi as _, WriteLog,
+            WriteLogApi as _,
+        };
+        use lean_types::{Prod, ProdApi as _};
+        let env = m.with_state(|s| s.env().clone());
+        let id =
+            slean_env::attributes::get_ident(m, lean_types::init::prelude::Syntax::from_obj(stx))?;
+        let parser_decl =
+            lean_calls::lean::elab::info_tree::main::realize_global_const_no_overload_with_info(
+                m,
+                id,
+                lean_types::Option::from_option(None),
+            )?;
+        slean_env::extra_mod_uses::record_extra_mod_use_from_decl(m, &parser_decl, is_meta != 0)?;
+        let ext = PersistentEnvExtension::<Obj, Obj, Obj>::from_obj(ext);
+        let mode = ext.to_env_extension().async_mode().clone();
+        let env = slean_env::environment::add_entry(
+            ext,
+            env,
+            Prod::<Name, Obj>::new(parser_decl, decl).into_obj(),
+            &mode,
+            Name::anonymous(),
+            WriteLog::missing(),
+        );
+        slean_core::rt::core_m::CoreOps::modify_env(m, |_| env);
+        Ok(Obj::boxed(0))
+    }
 }
 
 /// `CombinatorAttribute.runDeclFor attr parserDecl` (`unsafe`, `CoreM`): `evalConst` of the

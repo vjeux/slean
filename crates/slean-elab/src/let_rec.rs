@@ -49,7 +49,7 @@ pub fn with_aux_local_decls_loop(
         )
         .map_err(|e| e.into_obj())
     });
-    lean_calls::lean::elab::mutual_def::with_aux_decl_at_with_fun_local_decls(
+    crate::term::term_elab_m::with_aux_decl(
         m,
         view.short_decl_name().clone(),
         view.r#type().clone(),
@@ -206,10 +206,7 @@ pub fn mk_let_rec_decl_view(
         let attrs = if is_none(&attr_opt_stx) {
             LArray::new()
         } else {
-            lean_calls::lean::elab::let_rec::elab_decl_attrs_at_mk_let_rec_decl_view(
-                m,
-                &arg(&attr_opt_stx, 0),
-            )?
+            crate::attributes::elab_decl_attrs_term(m, &arg(&attr_opt_stx, 0))?
         };
         let decl = arg(&arg(attr_decl_stx, 2), 0);
         if is_of_kind(&decl, &name(&["Lean", "Parser", "Term", "letPatDecl"])) {
@@ -327,12 +324,7 @@ pub fn mk_let_rec_decl_view(
                 )
                 .into_obj()
             });
-            Syntax::from_obj(
-                lean_calls::lean::elab::r#match::lift_macro_m_at_elab_match_aux(
-                    m,
-                    action.into_obj(),
-                )?,
-            )
+            Syntax::from_obj(crate::util::lift_macro_m(m, &action.into_obj())?)
         };
         let termination = crate::pre_definition::termination_hint::elab_termination_hints_t(
             m,

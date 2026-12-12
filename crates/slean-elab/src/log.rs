@@ -1054,10 +1054,19 @@ fn command_linter_options(
     m: &mut CommandM<'_>,
 ) -> CommandResult<lean_types::lean::linter::init::LinterOptions> {
     use lean_types::lean::elab::command::{StateApi as _, scope::ScopeApi as _};
-    use lean_types::lean::environment::{EnvExtensionApi, PersistentEnvExtensionApi};
-    use lean_types::lean::linter::init::{LinterOptions, LinterOptionsApi};
     let opts = get_scope(m)?.opts().clone();
     let env = m.with_state(|s| s.env().clone());
+    Ok(linter_options(opts, env))
+}
+
+/// `opts.toLinterOptions` in a monad whose environment is `env` (`getLinterOptions`): the options
+/// with the environment's merged linter sets.
+pub(crate) fn linter_options(
+    opts: lean_types::lean::data::options::Options,
+    env: lean_types::lean::environment::LeanEnvironment,
+) -> lean_types::lean::linter::init::LinterOptions {
+    use lean_types::lean::environment::{EnvExtensionApi, PersistentEnvExtensionApi};
+    use lean_types::lean::linter::init::{LinterOptions, LinterOptionsApi};
     let ext = lean_calls::lean::linter::init::LINTER_SETS_EXT.get();
     let async_mode = ext.to_env_extension().async_mode().clone();
     let st = lean_calls::lean::environment::get_state(
@@ -1077,7 +1086,7 @@ fn command_linter_options(
         .expect("LinterSetsState")
         .field(0)
         .clone();
-    Ok(LinterOptions::mk(opts, merged))
+    LinterOptions::mk(opts, merged)
 }
 
 /// `logLint linterOption stx msg` at `CommandElabM`: a warning at `stx` tagged with the option
@@ -1088,6 +1097,16 @@ pub fn log_lint(
     stx: &Syntax,
     msg: MessageData,
 ) -> CommandResult<()> {
+    log_warning_at(m, stx, lint_message(opt, stx, msg))
+}
+
+/// `logLint`'s warning: `msg` with how to disable the linter, tagged with the option and as a
+/// linter message, originating at `stx`.
+pub(crate) fn lint_message(
+    opt: &lean_types::lean::data::options::Option<lean_types::Boxed<bool>>,
+    stx: &Syntax,
+    msg: MessageData,
+) -> MessageData {
     use lean_types::lean::data::options::OptionApi;
     let s = |t: &str| lean_calls::lean::message::string_to_message_data(LString::new(t));
     let disable = lean_calls::lean::message::note(MessageData::compose(
@@ -1097,7 +1116,7 @@ pub fn log_lint(
         ),
         s(" false`"),
     ));
-    let msg = MessageData::of_originating_syntax(
+    MessageData::of_originating_syntax(
         stx.clone(),
         MessageData::tagged(
             opt.name().clone(),
@@ -1108,8 +1127,7 @@ pub fn log_lint(
                 MessageData::compose(msg, disable),
             ),
         ),
-    );
-    log_warning_at(m, stx, msg)
+    )
 }
 
 /// `logLintIf linterOption stx msg` at `CommandElabM`: `logLint` when the linter is on.
@@ -1138,10 +1156,30 @@ pub fn elab_visibility(
     vis_q: lean_types::Option<Syntax>,
     is_example: bool,
 ) -> CommandResult<u8> {
-    use lean_types::init::prelude::SourceInfoView;
     use lean_types::lean::elab::command::StateApi as _;
-    use lean_types::lean::environment::{EnvironmentHeaderApi, LeanEnvironmentApi};
     let env = m.with_state(|s| s.env().clone());
+    elab_visibility_with(m, env, vis_q, is_example, log_lint_if, |m, v, msg| {
+        throw_error_at(m, v, msg)
+    })
+}
+
+/// `elabVisibility vis? isExample` in a monad whose environment is `env`, given its `logLintIf`
+/// and `throwErrorAt`.
+pub(crate) fn elab_visibility_with<H>(
+    m: &mut H,
+    env: lean_types::lean::environment::LeanEnvironment,
+    vis_q: lean_types::Option<Syntax>,
+    is_example: bool,
+    log_lint_if: impl Fn(
+        &mut H,
+        &lean_types::lean::data::options::Option<lean_types::Boxed<bool>>,
+        &Syntax,
+        MessageData,
+    ) -> Result<(), Exception>,
+    throw_error_at: impl FnOnce(&mut H, &Syntax, MessageData) -> Result<u8, Exception>,
+) -> Result<u8, Exception> {
+    use lean_types::init::prelude::SourceInfoView;
+    use lean_types::lean::environment::{EnvironmentHeaderApi, LeanEnvironmentApi};
     let Some(v) = vis_q.get().cloned() else {
         return Ok(0);
     };
