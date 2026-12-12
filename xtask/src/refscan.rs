@@ -774,7 +774,7 @@ fn run_module(
             }
         }
         for n in &names {
-            if t.contains(&format!("\"{n}\"")) {
+            if names_declaration(&t, n, module) {
                 rust_named.insert(n.clone());
             }
         }
@@ -1632,5 +1632,46 @@ mod pap_tests {
         std::fs::write(&rs, "pap fn f() -> Closure = \"l_M_f\" / 2;\npap fn g() -> Closure = \"l_M_g___boxed\" / 3;\n").unwrap();
         assert!(super::pap_arities(&root, &root.join("c")).is_ok());
         let _ = std::fs::remove_dir_all(&root);
+    }
+}
+
+/// Whether Rust source `t` names declaration `n` as a string literal that something looks up
+/// (spec 040 FR33): a `"n"` literal followed by the module's own `"M"` literal is a PANIC
+/// message's location (`panic_at(m, "Lean.IR.ToIR.lowerCode", "Lean.Compiler.IR.ToIR", …)`),
+/// which names nothing (compiler-ir, Dec 11: it kept ToIR's lowerCode live).
+fn names_declaration(t: &str, n: &str, module: &str) -> bool {
+    let lit = format!("\"{n}\"");
+    let module_lit = format!("\"{module}\"");
+    let mut rest = t;
+    while let Some(i) = rest.find(&lit) {
+        let after = rest[i + lit.len()..].trim_start();
+        let location = after
+            .strip_prefix(',')
+            .is_some_and(|a| a.trim_start().starts_with(&module_lit));
+        if !location {
+            return true;
+        }
+        rest = &rest[i + lit.len()..];
+    }
+    false
+}
+
+#[cfg(test)]
+mod named_tests {
+    /// spec 040 FR33: a PANIC location's declaration literal is not a use; a lookup by name is
+    /// (positive control), even in a file that also has the location.
+    #[test]
+    fn panic_locations_do_not_name_declarations() {
+        let n = "Lean.IR.ToIR.lowerCode";
+        let m = "Lean.Compiler.IR.ToIR";
+        let panic = "crate::panic_at(m, \"Lean.IR.ToIR.lowerCode\",\n    \"Lean.Compiler.IR.ToIR\", 3, 4, msg)";
+        assert!(!super::names_declaration(panic, n, m));
+        let lookup = "find_decl(env, \"Lean.IR.ToIR.lowerCode\")";
+        assert!(super::names_declaration(lookup, n, m));
+        assert!(super::names_declaration(
+            &format!("{panic}\n{lookup}"),
+            n,
+            m
+        ));
     }
 }
