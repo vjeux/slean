@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 6b8ce2898429e15d
+//! ports.txt fingerprint: bef6442bd58d547e
 
 lean_obj::export! {
     module lean_meta_tactic_grind = "Lean.Meta.Tactic.Grind";
@@ -2287,8 +2287,6 @@ lean_obj::export! {
     phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_SynthInstance, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_Types, runtime_initialize_Lean_Meta_Sym_Arith_Functions, runtime_initialize_Lean_Meta_Sym_Arith_MonadVar, runtime_initialize_Lean_Meta_Sym_Arith_Poly] meta [];
     forward [
         l_Lean_Meta_Grind_Arith_CommRing_mkVarCore___redArg(O, O, O, O, O) -> O; // Lean.Meta.Grind.Arith.CommRing.mkVarCore._redArg def (TObject, Object, Object, TObject, Object) : TObject
-        l_Lean_Meta_Grind_Arith_CommRing_nonzeroChar_x3f(O, O, O) -> O; // Lean.Meta.Grind.Arith.CommRing.nonzeroChar? def (Erased, Object, Object) : TObject
-        l_Lean_Meta_Grind_Arith_CommRing_nonzeroChar_x3f___redArg(O, O) -> O; // Lean.Meta.Grind.Arith.CommRing.nonzeroChar?._redArg def (Object, Object) : TObject
     ];
     aliases [];
     globals [];
@@ -2362,6 +2360,12 @@ lean_obj::export! {
         fn l___private_Lean_Meta_Tactic_Grind_Arith_CommRing_RingM_0__Lean_Meta_Grind_Arith_CommRing_mkOne(x0: lean_types::lean::level::Level, x1: lean_types::lean::expr::Expr, x2: lean_types::lean::expr::Expr, x3: slot, x4: slot restored, x5: slot, x6: slot, x7: slot restored, x8: slot, x9: slot restored, x10: slot, x11: slot cell, x12: slot, x13: slot cell, x14: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::RingM<'_>;
         boxed l___private_Lean_Meta_Tactic_Grind_Arith_CommRing_RingM_0__Lean_Meta_Grind_Arith_CommRing_mkOne___boxed;
         red_arg l___private_Lean_Meta_Tactic_Grind_Arith_CommRing_RingM_0__Lean_Meta_Grind_Arith_CommRing_mkOne___redArg(x0, x1, x2, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, x13 borrowed, void) boxed l___private_Lean_Meta_Tactic_Grind_Arith_CommRing_RingM_0__Lean_Meta_Grind_Arith_CommRing_mkOne___redArg___boxed;
+    }
+    port "Lean.Meta.Grind.Arith.CommRing.nonzeroChar?" = crate::arith::comm_ring::ring_m::nonzero_char_q {
+        fn l_Lean_Meta_Grind_Arith_CommRing_nonzeroChar_x3f(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::lean::meta::sym::arith::monad_ring::MonadRing<lean_obj::Obj>) -> lean_obj::Obj;
+    }
+    port "Lean.Meta.Grind.Arith.CommRing.nonzeroChar?._redArg" = crate::arith::comm_ring::ring_m::nonzero_char_q_red_arg {
+        fn l_Lean_Meta_Grind_Arith_CommRing_nonzeroChar_x3f___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
     }
     port "Lean.Meta.Grind.Arith.CommRing.getNext?" = crate::arith::comm_ring::ring_m::entry_get_next_q {
         fn l_Lean_Meta_Grind_Arith_CommRing_getNext_x3f(x0: slot, x1: slot restored, x2: slot, x3: slot, x4: slot restored, x5: slot, x6: slot restored, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_types::Option<lean_types::lean::meta::tactic::grind::arith::comm_ring::types::EqCnstr> via lean_types::monad::RingM<'_>;
@@ -10085,7 +10089,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Order_OrderM, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_RingM, runtime_initialize_Init_Grind_Order] meta [];
     forward [
-        l_panic___at___00__private_Lean_Meta_Tactic_Grind_Order_Proof_0__Lean_Meta_Grind_Order_mkPropagateEqFalseProofCore_spec__0(O) -> O; // panic._at_._private.Lean.Meta.Tactic.Grind.Order.Proof.0.Lean.Meta.Grind.Order.mkPropagateEqFalseProofCore.spec_0 def (Object) : TObject
     ];
     aliases [];
     globals [];
@@ -10166,6 +10169,9 @@ lean_obj::export! {
     port "_private.Lean.Meta.Tactic.Grind.Order.Proof.0.Lean.Meta.Grind.Order.mkPropagateEqFalseProofCore" = crate::order::proof::mk_propagate_eq_false_proof_core {
         fn l___private_Lean_Meta_Tactic_Grind_Order_Proof_0__Lean_Meta_Grind_Order_mkPropagateEqFalseProofCore(x0: lean_types::lean::expr::Expr, x1: lean_types::lean::expr::Expr, x2: &lean_types::lean::meta::tactic::grind::order::types::Weight, x3: lean_types::lean::expr::Expr, x4: &lean_types::lean::meta::tactic::grind::order::types::Weight, x5: slot, x6: slot restored, x7: slot, x8: slot, x9: slot restored, x10: slot, x11: slot restored, x12: slot, x13: slot cell, x14: slot, x15: slot cell, x16: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::OrderM<'_>;
         boxed l___private_Lean_Meta_Tactic_Grind_Order_Proof_0__Lean_Meta_Grind_Order_mkPropagateEqFalseProofCore___boxed;
+    }
+    port "panic._at_._private.Lean.Meta.Tactic.Grind.Order.Proof.0.Lean.Meta.Grind.Order.mkPropagateEqFalseProofCore.spec_0" = crate::order::proof::mk_propagate_eq_false_proof_core_panic {
+        fn l_panic___at___00__private_Lean_Meta_Tactic_Grind_Order_Proof_0__Lean_Meta_Grind_Order_mkPropagateEqFalseProofCore_spec__0(x0: lean_obj::Obj) -> lean_obj::Obj;
     }
     port "_private.Lean.Meta.Tactic.Grind.Order.Proof.0.Lean.Meta.Grind.Order.mkPropagateEqFalseProofOffset" = crate::order::proof::mk_propagate_eq_false_proof_offset {
         fn l___private_Lean_Meta_Tactic_Grind_Order_Proof_0__Lean_Meta_Grind_Order_mkPropagateEqFalseProofOffset(x0: lean_types::lean::expr::Expr, x1: lean_types::lean::expr::Expr, x2: &lean_types::lean::meta::tactic::grind::order::types::Weight, x3: lean_types::lean::expr::Expr, x4: &lean_types::lean::meta::tactic::grind::order::types::Weight, x5: slot, x6: slot restored, x7: slot, x8: slot, x9: slot restored, x10: slot, x11: slot restored, x12: slot, x13: slot cell, x14: slot, x15: slot cell, x16: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::OrderM<'_>;
