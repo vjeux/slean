@@ -39,6 +39,10 @@ pub trait JsonRt {
     fn str_map_of_pairs(pairs: Vec<(LString, lean_obj::Obj)>) -> lean_obj::Obj;
     /// `j.setObjVal! k v` on an object: the property set (`kvPairs.insert k v`).
     fn set_obj_val(j: Json, k: &str, v: Json) -> Json;
+    /// `String.toName s`.
+    fn string_to_name(s: &LString) -> Name;
+    /// A `NameMap α` with `pairs` inserted in order into `∅` (`Name.quickCmp`): its object.
+    fn name_map_of_pairs(pairs: Vec<(Name, lean_obj::Obj)>) -> lean_obj::Obj;
 }
 
 /// `ToJson α`.

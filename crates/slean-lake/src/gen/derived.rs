@@ -1405,6 +1405,31 @@ pub fn _private_lake_cli_shake_0_lake_shake_inst_repr_needs_kind()
 -> lean_types::init::data::repr::Repr<lean_types::lake::cli::shake::NeedsKind> {
     <lean_types::init::data::repr::Repr<lean_types::lake::cli::shake::NeedsKind> as lean_types::init::data::repr::ReprApi<lean_types::lake::cli::shake::NeedsKind>>::mk(lean_obj::Value::into_obj(_private_lake_cli_shake_0_lake_shake_inst_repr_needs_kind_closure()))
 }
+/// `_private.Lake.Load.Manifest.0.Lake.instFromJsonPackageEntryV6.fromJson`.
+pub fn _private_lake_load_manifest_0_lake_inst_from_json_package_entry_v6_from_json(
+    x: lean_types::lean::data::json::basic::Json,
+) -> lean_types::init::prelude::Except<lean_obj::LString, lean_obj::Obj> {
+    lean_obj::Value::from_obj(lean_obj::Value::into_obj(except(
+        <lean_types::lake::load::manifest::PackageEntryV6 as FromJson>::from_json::<Rt>(&x),
+    )))
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `_private.Lake.Load.Manifest.0.Lake.instFromJsonPackageEntryV6.fromJson`.
+    pap fn _private_lake_load_manifest_0_lake_inst_from_json_package_entry_v6_closure() -> lean_obj::closure::Closure = "l___private_Lake_Load_Manifest_0__Lake_instFromJsonPackageEntryV6_fromJson" / 1;
+}
+/// `_private.Lake.Load.Manifest.0.Lake.instFromJsonPackageEntryV6`: the closure over its one method.
+pub fn _private_lake_load_manifest_0_lake_inst_from_json_package_entry_v6()
+-> lean_types::lean::data::json::from_to_json::basic::FromJson<
+    lean_types::lake::load::manifest::PackageEntryV6,
+> {
+    <lean_types::lean::data::json::from_to_json::basic::FromJson<
+        lean_types::lake::load::manifest::PackageEntryV6,
+    > as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<
+        lean_types::lake::load::manifest::PackageEntryV6,
+    >>::mk(lean_obj::Value::into_obj(
+        _private_lake_load_manifest_0_lake_inst_from_json_package_entry_v6_closure(),
+    ))
+}
 /// `Lake.instInhabitedPackageEntryV6.default`.
 pub fn lake_inst_inhabited_package_entry_v6_default()
 -> lean_types::lake::load::manifest::PackageEntryV6 {
@@ -1414,6 +1439,31 @@ pub fn lake_inst_inhabited_package_entry_v6_default()
 pub fn _private_lake_load_manifest_0_lake_inst_inhabited_package_entry_v6()
 -> lean_types::init::prelude::Inhabited<lean_types::lake::load::manifest::PackageEntryV6> {
     <lean_types::init::prelude::Inhabited<lean_types::lake::load::manifest::PackageEntryV6> as lean_types::init::prelude::InhabitedApi<lean_types::lake::load::manifest::PackageEntryV6>>::mk(<lean_types::lake::load::manifest::PackageEntryV6 as Inhabited>::default_value())
+}
+/// `_private.Lake.Load.Manifest.0.Lake.instToJsonPackageEntryV6.toJson`.
+pub fn _private_lake_load_manifest_0_lake_inst_to_json_package_entry_v6_to_json(
+    x: lean_obj::Obj,
+) -> lean_types::lean::data::json::basic::Json {
+    ToJson::to_json::<Rt>(
+        <lean_types::lake::load::manifest::PackageEntryV6 as lean_obj::Value>::cast_ref(&x),
+    )
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `_private.Lake.Load.Manifest.0.Lake.instToJsonPackageEntryV6.toJson`.
+    pap fn _private_lake_load_manifest_0_lake_inst_to_json_package_entry_v6_closure() -> lean_obj::closure::Closure = "l___private_Lake_Load_Manifest_0__Lake_instToJsonPackageEntryV6_toJson" / 1;
+}
+/// `_private.Lake.Load.Manifest.0.Lake.instToJsonPackageEntryV6`: the closure over its one method.
+pub fn _private_lake_load_manifest_0_lake_inst_to_json_package_entry_v6()
+-> lean_types::lean::data::json::from_to_json::basic::ToJson<
+    lean_types::lake::load::manifest::PackageEntryV6,
+> {
+    <lean_types::lean::data::json::from_to_json::basic::ToJson<
+        lean_types::lake::load::manifest::PackageEntryV6,
+    > as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<
+        lean_types::lake::load::manifest::PackageEntryV6,
+    >>::mk(lean_obj::Value::into_obj(
+        _private_lake_load_manifest_0_lake_inst_to_json_package_entry_v6_closure(),
+    ))
 }
 /// `Lake.Toml.instInhabitedElabState.default`.
 pub fn lake_toml_inst_inhabited_elab_state_default()

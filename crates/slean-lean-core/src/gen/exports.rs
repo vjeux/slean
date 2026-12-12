@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: bb69284f8db616cc
+//! ports.txt fingerprint: 1a2cc2beb1d62983
 
 lean_obj::export! {
     module lean_auxrecursor = "Lean.AuxRecursor";
@@ -386,6 +386,14 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    natives lean_runtime_natives;
+    native fn lean_get_max_ctor_num_objs(x0: lean_obj::Obj) -> lean_obj::Nat = crate::runtime::get_max_ctor_num_objs boxed l_Lean_getMaxCtorNumObjs___boxed;
+    native fn lean_get_max_ctor_scalars_size(x0: lean_obj::Obj) -> lean_obj::Nat = crate::runtime::get_max_ctor_scalars_size boxed l_Lean_getMaxCtorScalarsSize___boxed;
+    native fn lean_get_max_ctor_tag(x0: lean_obj::Obj) -> lean_obj::Nat = crate::runtime::get_max_ctor_tag boxed l_Lean_getMaxCtorTag___boxed;
+    native fn lean_get_usize_size(x0: lean_obj::Obj) -> lean_obj::Nat = crate::runtime::get_usize_size boxed l_Lean_getUSizeSize___boxed;
+}
+
+lean_obj::export! {
     module lean_runtime = "Lean.Runtime";
     initializers runtime_initialize_Lean_Runtime, meta_initialize_Lean_Runtime, initialize_Lean_Runtime;
     imports [
@@ -393,10 +401,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Init_Prelude] meta [];
     forward [
-        l_Lean_getMaxCtorNumObjs___boxed(O) -> O; // Lean.getMaxCtorNumObjs (boxed)
-        l_Lean_getMaxCtorScalarsSize___boxed(O) -> O; // Lean.getMaxCtorScalarsSize (boxed)
-        l_Lean_getMaxCtorTag___boxed(O) -> O; // Lean.getMaxCtorTag (boxed)
-        l_Lean_getUSizeSize___boxed(O) -> O; // Lean.getUSizeSize (boxed)
     ];
     extern_boxed [
         l_Lean_closureMaxArgsFn___boxed = lean_closure_max_args(O) -> O; // Lean.closureMaxArgsFn (boxed, over its extern symbol)
@@ -444,5 +448,5 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    entry_points [lean_auxrecursor, lean_headindex, lean_modifiers, lean_originalconstkind, lean_privatename, lean_projfns, lean_runtime, lean_tolevel];
+    entry_points [lean_auxrecursor, lean_headindex, lean_modifiers, lean_originalconstkind, lean_privatename, lean_projfns, lean_runtime_natives, lean_runtime, lean_tolevel];
 }
