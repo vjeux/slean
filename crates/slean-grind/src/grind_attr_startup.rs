@@ -3,7 +3,7 @@
 //! (spec 002 FR24). Ported by kernel perf (the init steps of the modules the finish line swapped
 //! whole).
 
-use lean_obj::{LString, Obj, Value as _};
+use lean_obj::{LString, Obj};
 use lean_types::init::prelude::{Name, NameApi as _};
 
 type IoResult = Result<Obj, lean_types::init::system::io_error::Error>;
