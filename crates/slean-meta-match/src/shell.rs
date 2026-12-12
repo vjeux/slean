@@ -3,8 +3,9 @@
 //! the command line (`lean_shell_options_process`) and `lean`'s main (`lean_shell_main`).
 //!
 //! The `@[extern]` declarations are the C++ runtime's (lean-calls' `lean::shell`); the option
-//! registrations (`maxMemory`, `timeout`, `verbose`) are startup code, and the module's constants
-//! (`shortVersionString`, `versionHeader`, `featuresString`) stay Lean's.
+//! registrations (`maxMemory`, `timeout`, `verbose`) are startup code, and the module's computed
+//! constants (`shortVersionString`, `versionHeader`, `featuresString`, `defaultTrustLevel`,
+//! `defaultNumThreads`) are Rust globals at the end of this file.
 
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
@@ -1028,4 +1029,82 @@ mod sh {
         /// `_private.Lean.Shell.0.Lean.versionHeader`
         pub static VERSION_HEADER: lean_obj::LString = "l___private_Lean_Shell_0__Lean_versionHeader";
     }
+}
+
+// ----- The module's computed constants (Shell.lean:102-214), so Lean.Shell starts up on
+// init_steps in the all-Rust binary (spec 016 FR37). Init's values (`versionStringCore`,
+// `githash`, `System.Platform.target`) are Init's globals; the rest come from the runtime's
+// externs, as the compiled closed terms call them. Ported by elaborator core. -----
+
+lean_obj::global! {
+    /// `Lean.versionStringCore` (Init/Meta/Defs.lean:48).
+    pub static VERSION_STRING_CORE: Obj = "l_Lean_versionStringCore";
+    /// `Lean.version.specialDesc` (Init/Meta/Defs.lean:46).
+    pub static VERSION_SPECIAL_DESC: Obj = "l_Lean_version_specialDesc";
+}
+
+lean_obj::import! {
+    /// `Lean.version.getIsRelease ()` (`version.isRelease`'s value).
+    fn version_get_is_release(u: Obj) -> bool = "lean_version_get_is_release";
+    /// `Internal.getBuildType ()` (Shell.lean:57).
+    fn internal_get_build_type(u: Obj) -> LString = "lean_internal_get_build_type";
+}
+
+fn init_string(o: &Obj) -> String {
+    LString::cast_ref(o).as_str().to_owned()
+}
+
+/// `shortVersionString` (Shell.lean:102): `versionStringCore`, with `-specialDesc` when there is
+/// one, else `-pre` unless a release.
+pub fn short_version_string() -> LString {
+    let core = init_string(VERSION_STRING_CORE.get());
+    let special = init_string(VERSION_SPECIAL_DESC.get());
+    LString::new(&if !special.is_empty() {
+        format!("{core}-{special}")
+    } else if !version_get_is_release(unit()) {
+        format!("{core}-pre")
+    } else {
+        core
+    })
+}
+
+/// `versionHeader` (Shell.lean:111): `Lean (version <short>[, <target>][, commit <githash>],
+/// <build type>)`.
+pub fn version_header() -> LString {
+    let mut ver = short_version_string().as_str().to_owned();
+    let target = lean_calls::init::system::platform::TARGET
+        .get()
+        .as_str()
+        .to_owned();
+    if !target.is_empty() {
+        ver = format!("{ver}, {target}");
+    }
+    let githash = lean_calls::init::meta::defs::GITHASH
+        .get()
+        .as_str()
+        .to_owned();
+    if !githash.is_empty() {
+        ver = format!("{ver}, commit {githash}");
+    }
+    let build = internal_get_build_type(unit());
+    LString::new(&format!("Lean (version {ver}, {})", build.as_str()))
+}
+
+/// `featuresString` (Shell.lean:124): `[LLVM]` with the LLVM backend, else `[]`.
+pub fn features_string() -> LString {
+    LString::new(if lean_calls::init::meta::defs::has_llvm_backend(unit()) {
+        "[LLVM]"
+    } else {
+        "[]"
+    })
+}
+
+/// `defaultTrustLevel` (Shell.lean:207), as the module's constant.
+pub fn default_trust_level_const() -> u32 {
+    default_trust_level()
+}
+
+/// `defaultNumThreads` (Shell.lean:211), as the module's constant.
+pub fn default_num_threads_const() -> u32 {
+    default_num_threads()
 }
