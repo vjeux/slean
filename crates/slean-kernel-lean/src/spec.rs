@@ -68,10 +68,11 @@ pub fn enabled() -> bool {
     workers() > 0
 }
 
+/// The default cap on workers: half the CPUs, at most 8 (they start only as jobs wait).
 fn default_workers() -> usize {
     std::thread::available_parallelism()
         .map_or(4, |n| n.get() / 2)
-        .clamp(1, 16)
+        .clamp(1, 8)
 }
 
 /// Registers [`hook`] with `addDecl` when speculation is on.
@@ -666,17 +667,72 @@ struct Job {
 }
 
 /// The workers' queue of speculative checks.
-fn pool() -> &'static Queue<Job> {
-    static P: OnceLock<Queue<Job>> = OnceLock::new();
-    P.get_or_init(|| {
-        for i in 0..workers() {
-            std::thread::Builder::new()
+/// The workers' queue. Workers start as jobs wait for them, up to [`workers`], and stop after
+/// [`IDLE_EXIT`] without work: a process that adds few declarations asynchronously (a `lake
+/// build` runs many) keeps few threads.
+struct Pool {
+    state: Mutex<PoolState>,
+    ready: Condvar,
+}
+
+#[derive(Default)]
+struct PoolState {
+    jobs: VecDeque<Job>,
+    /// Workers running.
+    threads: usize,
+    /// Workers waiting for a job.
+    idle: usize,
+}
+
+/// How long a worker waits for a job before it stops.
+const IDLE_EXIT: std::time::Duration = std::time::Duration::from_secs(5);
+
+impl Pool {
+    fn push(&self, job: Job) {
+        let mut st = self.state.lock().expect("speculation pool");
+        st.jobs.push_back(job);
+        if st.jobs.len() > st.idle && st.threads < workers() {
+            let i = st.threads;
+            let spawned = std::thread::Builder::new()
                 .name(format!("slean-kernel-spec-{i}"))
                 .stack_size(slean_rt::init::thread_stack_size())
                 .spawn(worker_main)
-                .expect("failed to create a speculation worker");
+                .is_ok();
+            if spawned {
+                st.threads += 1;
+            }
         }
-        Queue::new()
+        drop(st);
+        self.ready.notify_one();
+    }
+
+    /// The next job, or `None` when this worker should stop.
+    fn pop(&self) -> Option<Job> {
+        let mut st = self.state.lock().expect("speculation pool");
+        loop {
+            if let Some(j) = st.jobs.pop_front() {
+                return Some(j);
+            }
+            st.idle += 1;
+            let (g, wait) = self
+                .ready
+                .wait_timeout(st, IDLE_EXIT)
+                .expect("speculation pool");
+            st = g;
+            st.idle -= 1;
+            if wait.timed_out() && st.jobs.is_empty() {
+                st.threads -= 1;
+                return None;
+            }
+        }
+    }
+}
+
+fn pool() -> &'static Pool {
+    static P: OnceLock<Pool> = OnceLock::new();
+    P.get_or_init(|| Pool {
+        state: Mutex::new(PoolState::default()),
+        ready: Condvar::new(),
     })
 }
 
@@ -684,8 +740,7 @@ fn worker_main() {
     // A worker allows its checks a quarter of its stack less than the thread has, so that a check
     // it accepts also fits in the stack of the task that uses it (`consume` checks the room).
     crate::interrupt::set_stack_handicap(slean_rt::init::thread_stack_size() / 4);
-    loop {
-        let job = pool().pop();
+    while let Some(job) = pool().pop() {
         {
             let mut st = job.slot.state.lock().expect("speculation slot");
             if !matches!(*st, State::Queued) {
