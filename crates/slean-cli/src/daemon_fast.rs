@@ -457,6 +457,12 @@ pub struct Report<'a> {
     pub splice_at: usize,
     /// The lines the previous run's messages move by (an edit that added or removed lines).
     pub shift: i64,
+    /// The first and last lines of the edit in the previous text: a position after them moves by
+    /// `shift`, one before them stays (a later command's message can point at an earlier
+    /// declaration), one on them is [`Report::ambiguous`].
+    pub edit_lines: (u64, u64),
+    /// A reused message points into the edited lines: where it goes is unknown.
+    pub ambiguous: bool,
     /// Whether the previous run's messages are being reported.
     shifting: bool,
 }
@@ -476,6 +482,8 @@ impl<'a> Report<'a> {
             exited: false,
             splice_at: 0,
             shift: 0,
+            edit_lines: (0, 0),
+            ambiguous: false,
             shifting: false,
         }
     }
@@ -505,10 +513,18 @@ impl<'a> Report<'a> {
                 None => msg.clone(),
             };
             if self.shifting && self.shift != 0 {
-                let by = self.shift;
-                let end = msg.end_pos().get().map(|e| shifted(e, by));
-                let pos = shifted(msg.pos(), by);
-                msg = msg.with_pos(pos).with_end_pos(LOption::from_option(end));
+                let (by, lines) = (self.shift, self.edit_lines);
+                let end = msg.end_pos().get().map(|e| shifted(e, by, lines));
+                let pos = shifted(msg.pos(), by, lines);
+                match (pos, end) {
+                    (Some(pos), None) if msg.end_pos().get().is_none() => {
+                        msg = msg.with_pos(pos);
+                    }
+                    (Some(pos), Some(Some(end))) => {
+                        msg = msg.with_pos(pos).with_end_pos(LOption::some(end));
+                    }
+                    _ => self.ambiguous = true,
+                }
             }
             if msg.severity() == MessageSeverity::Error {
                 self.num_errors = self.num_errors.add(&Nat::small(1));
@@ -637,14 +653,23 @@ fn name_str(n: &Name) -> String {
         .to_string()
 }
 
-/// A message position `by` lines down (up, when negative).
+/// A reused message position in the new text: `by` lines down (up, when negative) after the
+/// edited lines `lines` (first, last), where it was before them, `None` on them.
 fn shifted(
     p: &lean_types::lean::data::position::Position,
     by: i64,
-) -> lean_types::lean::data::position::Position {
+    lines: (u64, u64),
+) -> Option<lean_types::lean::data::position::Position> {
     use lean_types::lean::data::position::{Position, PositionApi};
-    let line = p.line().to_u64().unwrap_or(0) as i64 + by;
-    Position::mk(Nat::from_u64(line.max(0) as u64), p.column().clone())
+    let line = p.line().to_u64().unwrap_or(0);
+    if line < lines.0 {
+        return Some(p.clone());
+    }
+    if line <= lines.1 {
+        return None;
+    }
+    let moved = (line as i64 + by).max(0) as u64;
+    Some(Position::mk(Nat::from_u64(moved), p.column().clone()))
 }
 
 /// Whether a command logged messages while it was parsed (a parse error, an unterminated comment
