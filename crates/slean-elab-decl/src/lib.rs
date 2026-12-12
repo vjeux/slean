@@ -25,6 +25,7 @@ pub mod structure;
 pub(crate) mod term;
 #[allow(dead_code)]
 pub(crate) mod util;
+pub mod util_commands;
 
 #[path = "gen/exports.rs"]
 pub mod exports;
