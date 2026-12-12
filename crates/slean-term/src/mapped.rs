@@ -746,6 +746,7 @@ impl Frozen {
             data,
             index: FrozenIndex::Flat(index, arena_lens),
             backing: Some(bytes),
+            deferred_exprs: None,
         })
     }
 

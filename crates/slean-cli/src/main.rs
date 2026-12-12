@@ -264,7 +264,9 @@ fn check(args: &[String]) -> i32 {
         }
     };
     let t0 = Instant::now();
-    let export = match slean_export::read_file(&a.file, a.threads) {
+    // The expression index is built while the kernel starts (see below).
+    let read_opts = slean_export::ReadOptions { defer_index: true };
+    let export = match slean_export::read_file_with(&a.file, a.threads, read_opts) {
         Ok(e) => e,
         Err(e) => {
             println!("rejected: malformed export: {e}");
@@ -305,11 +307,16 @@ fn check(args: &[String]) -> i32 {
         progress: a.progress,
         keep_going: false,
     };
-    let report = if a.nbe {
-        slean_kernel::nbe::check_export_nbe(&export.store, &export.decls, &opts)
-    } else {
-        slean_kernel::check_export_with(&export.store, &export.decls, &opts)
-    };
+    // Only the reference port looks terms up in the store's expression index: it is built
+    // beside the workers, and a lookup before it is done waits for it.
+    let report = std::thread::scope(|s| {
+        s.spawn(|| export.store.build_deferred_index());
+        if a.nbe {
+            slean_kernel::nbe::check_export_nbe(&export.store, &export.decls, &opts)
+        } else {
+            slean_kernel::check_export_with(&export.store, &export.decls, &opts)
+        }
+    });
     let result = report.result;
     if a.stats {
         eprintln!("checked in {:.2?}", t1.elapsed());

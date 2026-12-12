@@ -2,10 +2,12 @@
 //! cached data and index entries in one pass. Used by the export reader, whose files
 //! already number every expression densely and uniquely.
 
+use crate::chunked::Chunked;
 use crate::ids::*;
 use crate::node::{ExprKind, ExprNode, NodeEnv};
-use crate::store::{K_EXPR, Store, shard_of};
+use crate::store::{K_EXPR, SHARDS, Store, shard_of};
 use crate::terms::Env;
+use hashbrown::HashTable;
 use std::sync::atomic::Ordering;
 
 /// How far ahead [`Store::bulk_finish_exprs`] prefetches children.
@@ -231,6 +233,15 @@ impl Store {
         Ok(())
     }
 
+    /// Ends a bulk load of the expressions `0..n`, all built ([`Store::bulk_build_exprs`]),
+    /// without indexing them: the store must then be frozen with
+    /// [`Store::freeze_deferring_expr_index`], which builds the index later.
+    pub fn bulk_publish_exprs_unindexed(&self, n: u32) {
+        let built = self.data.bulk_built.load(Ordering::Relaxed);
+        assert_eq!(built, n, "expressions {built}..{n} are not built");
+        self.data.next[K_EXPR].store(n, Ordering::Release);
+    }
+
     /// Ends a bulk load of the expressions `0..n`, all built ([`Store::bulk_build_exprs`]):
     /// builds the hash index on `threads` threads (failing if two expressions are
     /// identical; the store then must not be used) and makes the expressions visible.
@@ -315,6 +326,72 @@ impl Store {
             None => Ok(()),
         }
     }
+}
+
+/// The expression index of the expressions `0..n` of `exprs`, one table per shard, built on
+/// `threads` threads: the deferred index of [`Store::freeze_deferring_expr_index`].
+/// Identical expressions are both indexed (equality is structural, so a duplicate costs only
+/// sharing).
+pub(crate) fn build_expr_shards(
+    exprs: &Chunked<ExprNode>,
+    n: u32,
+    threads: usize,
+) -> Box<[HashTable<u32>]> {
+    let threads = threads.max(1);
+    // Ids by shard with their hashes first, as `bulk_index_exprs` does, so that the inserts
+    // read buckets in order rather than nodes.
+    let per = n.div_ceil(threads as u32).max(1);
+    let buckets: Vec<Vec<Vec<[u32; 3]>>> = std::thread::scope(|s| {
+        let hs: Vec<_> = (0..threads as u32)
+            .map(|t| {
+                s.spawn(move || {
+                    let mut b: Vec<Vec<[u32; 3]>> = vec![Vec::new(); SHARDS];
+                    let start = t * per;
+                    let end = (start + per).min(n);
+                    for id in start..end {
+                        let h = exprs.get(id).hash();
+                        b[shard_of(h)].push([id, h as u32, (h >> 32) as u32]);
+                    }
+                    b
+                })
+            })
+            .collect();
+        hs.into_iter()
+            .map(|h| h.join().expect("partition thread"))
+            .collect()
+    });
+    let buckets = &buckets;
+    let built: Vec<Vec<(usize, HashTable<u32>)>> = std::thread::scope(|s| {
+        let hs: Vec<_> = (0..threads)
+            .map(|t| {
+                s.spawn(move || {
+                    let mut mine = Vec::new();
+                    let mut sh = t;
+                    while sh < SHARDS {
+                        let total: usize = buckets.iter().map(|b| b[sh].len()).sum();
+                        let mut table = HashTable::with_capacity(total);
+                        for b in buckets {
+                            for &[id, lo, hi] in &b[sh] {
+                                let hash = u64::from(lo) | (u64::from(hi) << 32);
+                                table.insert_unique(hash, id, |&o| exprs.get(o).hash());
+                            }
+                        }
+                        mine.push((sh, table));
+                        sh += threads;
+                    }
+                    mine
+                })
+            })
+            .collect();
+        hs.into_iter()
+            .map(|h| h.join().expect("index thread"))
+            .collect()
+    });
+    let mut tables: Vec<HashTable<u32>> = (0..SHARDS).map(|_| HashTable::new()).collect();
+    for (sh, t) in built.into_iter().flatten() {
+        tables[sh] = t;
+    }
+    tables.into_boxed_slice()
 }
 
 #[cfg(test)]

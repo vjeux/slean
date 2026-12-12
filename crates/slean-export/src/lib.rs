@@ -83,8 +83,26 @@ fn err<T>(line: Option<u64>, msg: impl Into<String>) -> Result<T, ExportError> {
     })
 }
 
+/// How the reader builds the store.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct ReadOptions {
+    /// Leave the store's expression index to be built after the read
+    /// ([`slean_term::Frozen::build_deferred_index`], or the first lookup that needs it),
+    /// so that the caller can start on the store while it is built.
+    pub defer_index: bool,
+}
+
 /// Reads an export file with `threads` parsing threads.
 pub fn read_file(path: &Path, threads: usize) -> Result<Export, ExportError> {
+    read_file_with(path, threads, ReadOptions::default())
+}
+
+/// [`read_file`] with options.
+pub fn read_file_with(
+    path: &Path,
+    threads: usize,
+    opts: ReadOptions,
+) -> Result<Export, ExportError> {
     let file = File::open(path).map_err(|e| ExportError {
         line: None,
         msg: format!("{}: {e}", path.display()),
@@ -96,12 +114,17 @@ pub fn read_file(path: &Path, threads: usize) -> Result<Export, ExportError> {
             msg: format!("{}: {e}", path.display()),
         })?
         .len();
-    read_source(&FileSource(file), size, threads)
+    read_source(&FileSource(file), size, threads, opts)
 }
 
 /// Reads an export held in memory.
 pub fn read_bytes(data: &[u8], threads: usize) -> Result<Export, ExportError> {
-    read_source(&SliceSource(data), data.len() as u64, threads)
+    read_source(
+        &SliceSource(data),
+        data.len() as u64,
+        threads,
+        ReadOptions::default(),
+    )
 }
 
 trait Source: Sync {
@@ -383,8 +406,13 @@ fn memchr(c: u8, s: &[u8], from: usize) -> Option<usize> {
     memchr::memchr(c, s.get(from..)?).map(|i| i + from)
 }
 
-fn read_source(src: &dyn Source, size: u64, threads: usize) -> Result<Export, ExportError> {
-    if let Some(e) = read_fast(src, size, threads) {
+fn read_source(
+    src: &dyn Source,
+    size: u64,
+    threads: usize,
+    opts: ReadOptions,
+) -> Result<Export, ExportError> {
+    if let Some(e) = read_fast(src, size, threads, opts) {
         return Ok(e);
     }
     read_slow(src, size, threads)
@@ -403,14 +431,20 @@ fn chunking(size: u64, threads: usize) -> (u64, usize) {
 /// chunk's records are interned, while later chunks are still parsed; the store then
 /// builds its index in bulk. Returns `None` when the file is anything else (or
 /// malformed), for the slow path to read or report it.
-fn read_fast(src: &dyn Source, size: u64, threads: usize) -> Option<Export> {
+fn read_fast(src: &dyn Source, size: u64, threads: usize, opts: ReadOptions) -> Option<Export> {
     // The parsers help with names once the records are two rounds of chunks behind.
-    read_fast_with(src, size, threads, 2 * threads.max(1))
+    read_fast_with(src, size, threads, 2 * threads.max(1), opts)
 }
 
 /// [`read_fast`], with parsers interning names while the thread interning records in file
 /// order is at least `help_lag` chunks behind theirs (0: always; `usize::MAX`: never).
-fn read_fast_with(src: &dyn Source, size: u64, threads: usize, help_lag: usize) -> Option<Export> {
+fn read_fast_with(
+    src: &dyn Source,
+    size: u64,
+    threads: usize,
+    help_lag: usize,
+    opts: ReadOptions,
+) -> Option<Export> {
     let times = std::env::var_os("SLEAN_READ_TIMES").is_some();
     let t0 = std::time::Instant::now();
     let threads = threads.max(1);
@@ -568,8 +602,10 @@ fn read_fast_with(src: &dyn Source, size: u64, threads: usize, help_lag: usize) 
     load.dense_exprs = Some(n as u32);
     let t3 = std::time::Instant::now();
     // The index takes as many threads as the pipeline before it ran (the parsers, the
-    // records thread, the fixers and the builder).
-    if store
+    // records thread, the fixers and the builder), now or after the read.
+    if opts.defer_index {
+        store.bulk_publish_exprs_unindexed(n as u32);
+    } else if store
         .bulk_index_exprs_and_publish(n as u32, 2 * threads)
         .is_err()
     {
@@ -587,7 +623,11 @@ fn read_fast_with(src: &dyn Source, size: u64, threads: usize, help_lag: usize) 
         decls, meta, line, ..
     } = load;
     Some(Export {
-        store: store.freeze(),
+        store: if opts.defer_index {
+            store.freeze_deferring_expr_index(n as u32, 2 * threads)
+        } else {
+            store.freeze()
+        },
         meta,
         decls,
         lines: line,

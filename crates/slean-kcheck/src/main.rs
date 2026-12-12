@@ -65,7 +65,12 @@ fn main() {
     }
     let file = file.unwrap_or_else(|| usage("missing input file"));
     let t0 = std::time::Instant::now();
-    let export = match slean_export::read_file(std::path::Path::new(&file), threads) {
+    // The expression index is built while the kernel starts (see below).
+    let read_opts = slean_export::ReadOptions {
+        defer_index: !read_only,
+    };
+    let export = match slean_export::read_file_with(std::path::Path::new(&file), threads, read_opts)
+    {
         Ok(e) => e,
         Err(e) => {
             println!("rejected: malformed export: {e}");
@@ -109,7 +114,12 @@ fn main() {
         progress: None,
         keep_going: false,
     };
-    let report = slean_kernel::nbe::check_export_nbe(&export.store, &export.decls, &opts);
+    // Only the reference port looks terms up in the store's expression index: it is built
+    // beside the workers, and a lookup before it is done waits for it.
+    let report = std::thread::scope(|s| {
+        s.spawn(|| export.store.build_deferred_index());
+        slean_kernel::nbe::check_export_nbe(&export.store, &export.decls, &opts)
+    });
     if stats {
         eprintln!("checked in {:.2?}", t1.elapsed());
     }
