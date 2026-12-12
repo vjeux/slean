@@ -163,15 +163,41 @@ fn is_candidate(
     None
 }
 
+/// `FindM`'s visited set (`PtrSet Expr`): a Rust set of addresses, or the Lean `PtrSet` the
+/// exported `visit`/`checkVisited` thread.
+pub(crate) trait Visited {
+    /// `checkVisited e`: `false` (the `OptionT` failure) when `e` was seen, else recorded.
+    fn check_visited(&mut self, e: &Expr) -> bool;
+}
+
+impl Visited for HashSet<usize> {
+    fn check_visited(&mut self, e: &Expr) -> bool {
+        self.insert(lean_obj::Value::as_obj(e).addr())
+    }
+}
+
+/// A Lean `PtrSet Expr` (by pointer, as `ptrAddrUnsafe` hashes it).
+pub(crate) struct LeanPtrSet(pub lean_obj::Obj);
+
+impl Visited for LeanPtrSet {
+    fn check_visited(&mut self, e: &Expr) -> bool {
+        if slean_data::util::ptr_set::ptr_set_contains(&self.0, e.clone().into_obj()) {
+            return false;
+        }
+        let s = std::mem::replace(&mut self.0, lean_obj::Obj::boxed(0));
+        self.0 = slean_data::util::ptr_set::ptr_set_insert(s, e.clone().into_obj());
+        true
+    }
+}
+
 /// `FindSplitImpl.visit e` (`OptionT FindM`): `None` is the `OptionT` failure.
-fn visit(
+fn visit<V: Visited>(
     m: &mut MetaM<'_>,
     ctx: &FindCtx<'_>,
-    visited: &mut HashSet<usize>,
+    visited: &mut V,
     e: &Expr,
 ) -> MetaResult<Option<Expr>> {
-    // `checkVisited`, by pointer.
-    if !visited.insert(lean_obj::Value::as_obj(e).addr()) {
+    if !visited.check_visited(e) {
         return Ok(None);
     }
     if let Some(c) = is_candidate(&m.env().clone(), ctx, e) {
@@ -204,10 +230,10 @@ fn visit(
 }
 
 /// `FindSplitImpl.visit.visitApp? e`.
-fn visit_app(
+fn visit_app<V: Visited>(
     m: &mut MetaM<'_>,
     ctx: &FindCtx<'_>,
-    visited: &mut HashSet<usize>,
+    visited: &mut V,
     e: &Expr,
 ) -> MetaResult<Option<Expr>> {
     let f = e.get_app_fn().clone();
@@ -722,6 +748,18 @@ pub fn mk_discharge_q(m: &mut MetaM<'_>, use_decide: bool) -> MetaResult<lean_ob
 }
 
 pub mod exports {
+    /// `getSimprocs numIndices useDecide` (private, at `MetaM`).
+    pub fn get_simprocs(
+        _m: &mut lean_types::monad::MetaM<'_>,
+        num_indices: lean_obj::Nat,
+        use_decide: bool,
+    ) -> Result<
+        lean_obj::LArray<lean_types::lean::meta::tactic::simp::types::Simprocs>,
+        lean_types::lean::exception::Exception,
+    > {
+        Ok(super::get_simprocs(&num_indices, use_decide))
+    }
+
     use super::*;
 
     fn exception_vec(s: &lean_types::lean_std::data::hash_set::basic::HashSet<Expr>) -> Vec<Expr> {
@@ -736,6 +774,71 @@ pub mod exports {
             Some(x) => lean_types::Option::some(x),
             None => lean_types::Option::none(),
         }
+    }
+
+    type StRef<T> = lean_types::init::system::st::Ref<lean_obj::Obj, T>;
+
+    /// `x` at the `MetaM` whose contexts and state references a compiled caller passed raw (the
+    /// trailing arguments of `FindM`, whose monad the glue does not name).
+    fn with_meta_refs<R>(
+        meta_ctx: &lean_types::lean::meta::basic::Context,
+        meta_st: &StRef<lean_types::lean::meta::basic::State>,
+        core_ctx: &lean_types::lean::core_m::Context,
+        core_st: &StRef<lean_types::lean::core_m::State>,
+        x: impl FnOnce(&mut MetaM<'_>) -> R,
+    ) -> R {
+        use lean_obj::monad::{Io, Layer, LeanRef, MonadHandle as _};
+        let core_ref = LeanRef::new(core_st.as_obj().clone()).expect("Core's state reference");
+        let meta_ref = LeanRef::new(meta_st.as_obj().clone()).expect("Meta's state reference");
+        Layer::with_state_ref(core_ctx, &core_ref, Io::new(), |c| {
+            Layer::with_state_ref(meta_ctx, &meta_ref, c.reborrow(), x)
+        })
+    }
+
+    /// `FindSplitImpl.visit e` (`OptionT FindM Expr`): the candidate (or `none`) with the visited
+    /// `PtrSet` after the search.
+    pub fn visit(
+        e: Expr,
+        ctx: &lean_types::lean::meta::tactic::split_if::Context,
+        visited: lean_obj::Obj,
+        meta_ctx: &lean_types::lean::meta::basic::Context,
+        meta_st: &StRef<lean_types::lean::meta::basic::State>,
+        core_ctx: &lean_types::lean::core_m::Context,
+        core_st: &StRef<lean_types::lean::core_m::State>,
+    ) -> MetaResult<lean_types::Prod<lean_types::Option<Expr>, lean_obj::Obj>> {
+        use lean_types::lean::meta::tactic::split_if::ContextApi as _;
+        crate::init_ports();
+        let ex = exception_vec(ctx.exception_set());
+        let fctx = super::FindCtx {
+            exception_set: &ex,
+            kind: SplitKind::from_u8(ctx.kind() as u8),
+        };
+        let mut v = super::LeanPtrSet(visited);
+        let r = with_meta_refs(meta_ctx, meta_st, core_ctx, core_st, |m| {
+            super::visit(m, &fctx, &mut v, &e)
+        })?;
+        Ok(lean_types::Prod::new(opt(r), v.0))
+    }
+
+    /// `FindSplitImpl.checkVisited e` (`OptionT FindM Unit`): `none` when `e` was visited, else
+    /// `some ()` with `e` added.
+    pub fn check_visited(
+        e: Expr,
+        _ctx: &lean_types::lean::meta::tactic::split_if::Context,
+        visited: lean_obj::Obj,
+        _meta_ctx: &lean_types::lean::meta::basic::Context,
+        _meta_st: &StRef<lean_types::lean::meta::basic::State>,
+        _core_ctx: &lean_types::lean::core_m::Context,
+        _core_st: &StRef<lean_types::lean::core_m::State>,
+    ) -> MetaResult<lean_types::Prod<lean_types::Option<lean_obj::Obj>, lean_obj::Obj>> {
+        use super::Visited as _;
+        let mut v = super::LeanPtrSet(visited);
+        let r = if v.check_visited(&e) {
+            lean_types::Option::<lean_obj::Obj>::some(lean_obj::Obj::boxed(0))
+        } else {
+            lean_types::Option::<lean_obj::Obj>::none()
+        };
+        Ok(lean_types::Prod::new(r, v.0))
     }
 
     /// `FindSplitImpl.isCandidate? env ctx e` (private).

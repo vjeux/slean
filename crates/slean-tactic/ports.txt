@@ -436,8 +436,11 @@ Lean.Meta.splitIfLocalDecl? = meta::tactic::split_if::exports::split_if_local_de
 _private.Lean.Meta.Tactic.SplitIf.0.Lean.Meta.getNumIndices = meta::tactic::split_if::exports::get_num_indices
 Lean.Meta.backward.split = meta::tactic::split_if::exports::backward_split
 _private.Lean.Meta.Tactic.SplitIf.0.Lean.Meta.FindSplitImpl.isCandidate? = meta::tactic::split_if::exports::is_candidate_q
+Lean.Meta.FindSplitImpl.checkVisited = meta::tactic::split_if::exports::check_visited
+Lean.Meta.FindSplitImpl.visit = meta::tactic::split_if::exports::visit
 _private.Lean.Meta.Tactic.SplitIf.0.Lean.Meta.SplitIf.getBinderName = meta::tactic::split_if::exports::get_binder_name
 _private.Lean.Meta.Tactic.SplitIf.0.Lean.Meta.SplitIf.getSimpContext' = meta::tactic::split_if::exports::get_simp_context_prime
+_private.Lean.Meta.Tactic.SplitIf.0.Lean.Meta.SplitIf.getSimprocs = meta::tactic::split_if::exports::get_simprocs
 _private.Lean.Meta.Tactic.SplitIf.0.Lean.Meta.findSplit?.find? = meta::tactic::split_if::exports::find_split_find_q
 _private.Lean.Meta.Tactic.SplitIf.0.Lean.Meta.findSplit?.go = meta::tactic::split_if::exports::find_split_go
 _private.Lean.Meta.Tactic.SplitIf.0.Lean.Meta.findIfToSplit? = meta::tactic::split_if::exports::find_if_to_split_q
@@ -1317,8 +1320,6 @@ _private.Lean.Meta.Tactic.Rewrites.0.Lean.Meta.Rewrites.constantsPerImportTask =
 # unreferenced (refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Meta.Rewrites.incPrio
 # unreferenced (refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Meta.Rewrites.rwFindDecls
 # unreferenced (refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Meta.Rewrites.takeListAux
-# unreferenced (refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Meta.FindSplitImpl.checkVisited
-# unreferenced (refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Meta.FindSplitImpl.visit
 # unreferenced (refscan 01663261 with Mathlib v4.36.0's C, the first round's lines marked dead: no reference in slean or Mathlib's compiled code): Lean.Elab.Tactic.extractLetsAddVarInfo
 
 
