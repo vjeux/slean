@@ -167,11 +167,6 @@ pub fn extension_add_injective_attr(
     attr_kind: lean_types::lean::attributes::AttributeKind,
 ) -> Res<()> {
     let thm = mk_injective_theorem(m, decl_name)?;
-    crate::handles::scoped_env_extension_add(
-        m.inner_mut(),
-        &ext,
-        Entry::inj(thm).into_obj(),
-        attr_kind,
-    )?;
+    crate::handles::scoped_env_extension_add(m, &ext, Entry::inj(thm).into_obj(), attr_kind)?;
     Ok(())
 }

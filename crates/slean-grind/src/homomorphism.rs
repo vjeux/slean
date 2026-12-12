@@ -934,7 +934,7 @@ pub fn add_homo_pred_attr(
         );
         let entry = Prod::new(key.clone(), thm);
         crate::handles::scoped_env_extension_add(
-            m.inner_mut(),
+            m,
             lean_calls::lean::meta::tactic::grind::homo::HOMO_PRED_EXT.get(),
             entry.into_obj(),
             attr_kind,
@@ -952,7 +952,7 @@ fn homo_validate(
     validate_homo_theorem(m, decl_name)?;
     if let Some(f) = check_eq_injection_q(m, decl_name)? {
         crate::handles::scoped_env_extension_add(
-            m.inner_mut(),
+            m,
             lean_calls::lean::meta::tactic::grind::homo::HOMO_SOURCE_TYPES_EXT.get(),
             f.into_obj(),
             attr_kind,
@@ -974,7 +974,7 @@ pub fn add_homo_attr(
         homo_validate(m, &decl_name, attr_kind)?;
         let thm = lean_calls::lean::meta::sym::simp::theorems::mk_theorem_from_decl(m, decl_name)?;
         crate::handles::scoped_env_extension_add(
-            m.inner_mut(),
+            m,
             lean_calls::lean::meta::tactic::grind::homo::HOMO_EXT.get(),
             thm.with_fallback(true).into_obj(),
             attr_kind,
