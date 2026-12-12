@@ -254,29 +254,22 @@ fn collect_macro_expansions_go(
     use lean_types::lean::syntax::RangeApi as _;
     match t.view() {
         InfoTreeView::Context { i, t } => {
-            let ctx = lean_calls::lean::elab::info_tree::basic::merge_into_outer_q(
-                i.clone(),
-                to_lean_option(ctx),
-            );
+            let ctx =
+                slean_elab::info_tree::basic::merge_into_outer_q(i.clone(), to_lean_option(ctx));
             collect_macro_expansions_go(range, t, ctx.get().cloned())
         }
         InfoTreeView::Node { i, children } => match ctx {
             Some(ci) => {
-                let ctx2 = lean_calls::lean::elab::info_tree::basic::update_context_q(
-                    lean_types::Option::some(ci),
-                    i,
-                );
+                let ctx2 =
+                    slean_elab::info_tree::basic::update_context_q(lean_types::Option::some(ci), i);
                 let ctx2 = ctx2.get().cloned();
-                let cs: Vec<InfoTree> = children.foldl(Vec::new(), |mut v, c| {
-                    v.push(c.clone());
-                    v
-                });
                 // `results.filterMap id |>.filterMap id`: the children's found lists.
-                let results: Vec<Vec<_>> = cs
-                    .iter()
-                    .filter_map(|c| collect_macro_expansions_go(range, c, ctx2.clone()))
-                    .flatten()
-                    .collect();
+                let results: Vec<Vec<_>> = children.foldl(Vec::new(), |mut acc, c| {
+                    if let Some(Some(r)) = collect_macro_expansions_go(range, c, ctx2.clone()) {
+                        acc.push(r);
+                    }
+                    acc
+                });
                 let mei = match i.view() {
                     InfoView::OfMacroExpansionInfo { i } => Some(i.clone()),
                     _ => None,
@@ -293,7 +286,7 @@ fn collect_macro_expansions_go(
                 let contains = |pos: &lean_types::init::prelude::PosRaw, include_stop: bool| {
                     use lean_types::init::prelude::PosRawApi as _;
                     let pos = pos.byte_idx();
-                    lean_calls::lean::elab::info_tree::util::range_q(i)
+                    slean_elab::info_tree::util::range_q(i)
                         .get()
                         .is_some_and(|r| {
                             let (start, stop) = (r.start().byte_idx(), r.stop().byte_idx());
@@ -394,13 +387,11 @@ fn pre_node(
             match ti.expr().view() {
                 ExprView::Const { .. } => {
                     if ti.is_binder() {
-                        let Some(range) = lean_calls::lean::elab::info_tree::util::range_q(info)
-                            .get()
-                            .cloned()
+                        let Some(range) = slean_elab::info_tree::util::range_q(info).get().cloned()
                         else {
                             return true;
                         };
-                        if !is_original(&lean_calls::lean::elab::info_tree::basic::info_stx(info)) {
+                        if !is_original(&slean_elab::info_tree::basic::info_stx(info)) {
                             return true;
                         }
                         let s = std::mem::replace(&mut st.const_decls, HashSet::empty());
@@ -409,13 +400,11 @@ fn pre_node(
                 }
                 ExprView::Fvar { fvar_id } => {
                     let id = fvar_id.clone();
-                    let Some(range) = lean_calls::lean::elab::info_tree::util::range_q(info)
-                        .get()
-                        .cloned()
+                    let Some(range) = slean_elab::info_tree::util::range_q(info).get().cloned()
                     else {
                         return true;
                     };
-                    let info_stx = lean_calls::lean::elab::info_tree::basic::info_stx(info);
+                    let info_stx = slean_elab::info_tree::basic::info_stx(info);
                     if !is_original(&info_stx) {
                         return true;
                     }
