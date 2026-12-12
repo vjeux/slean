@@ -3089,6 +3089,7 @@ lean::message::message_severity_to_string
 lean::message::message_to_json
 lean::message::message_to_string
 lean::message::mk_error_string_with_pos
+lean::message::msgs
 lean::message::nest_d
 lean::message::note
 lean::message::of_array

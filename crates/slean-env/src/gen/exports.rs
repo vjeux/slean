@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 3128ad62992f5675
+//! ports.txt fingerprint: 7bfa9b2a2cbc182b
 
 lean_obj::export! {
     module lean_adddecl = "Lean.AddDecl";
@@ -478,6 +478,32 @@ lean_obj::export! {
     port "Lean.instMonadLiftImportMAttrM._lam_0" = crate::attributes::instance_lams::monad_lift_import_m_attr_m_lam_0 {
         fn l_Lean_instMonadLiftImportMAttrM___lam__0(x0: _ O, x1: lean_obj::Obj, x2: slot, x3: slot cell, x4: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
         boxed l_Lean_instMonadLiftImportMAttrM___lam__0___boxed;
+    }
+    port "_private.Lean.Attributes.0.Lean.initFn._@.Lean.Attributes.285812513._hygCtx._hyg.2" = crate::attributes_startup::init_fn_attribute_map_ref {
+        fn l___private_Lean_Attributes_0__Lean_initFn_00___x40_Lean_Attributes_285812513____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+        boxed l___private_Lean_Attributes_0__Lean_initFn_00___x40_Lean_Attributes_285812513____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Attributes.0.Lean.initFn._@.Lean.Attributes.2990505691._hygCtx._hyg.2" = crate::attributes_startup::init_fn_attribute_impl_builder_table_ref {
+        fn l___private_Lean_Attributes_0__Lean_initFn_00___x40_Lean_Attributes_2990505691____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+        boxed l___private_Lean_Attributes_0__Lean_initFn_00___x40_Lean_Attributes_2990505691____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Attributes.0.Lean.initFn._@.Lean.Attributes.3560353829._hygCtx._hyg.2" = crate::attributes_startup::init_fn_attribute_extension {
+        fn l___private_Lean_Attributes_0__Lean_initFn_00___x40_Lean_Attributes_3560353829____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::environment::PersistentEnvExtension<lean_types::lean::attributes::AttributeExtensionOLeanEntry, lean_types::Prod<lean_types::lean::attributes::AttributeExtensionOLeanEntry, lean_types::lean::attributes::AttributeImpl>, lean_types::lean::attributes::AttributeExtensionState>;
+        boxed l___private_Lean_Attributes_0__Lean_initFn_00___x40_Lean_Attributes_3560353829____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Attributes.0.Lean.AttributeExtension.mkInitial" = crate::attributes_startup::attribute_extension_mk_initial {
+        fn l___private_Lean_Attributes_0__Lean_AttributeExtension_mkInitial(x0: void) -> eio lean_types::lean::attributes::AttributeExtensionState;
+        boxed l___private_Lean_Attributes_0__Lean_AttributeExtension_mkInitial___boxed;
+    }
+    port "_private.Lean.Attributes.0.Lean.initFn._lam_0._@.Lean.Attributes.3560353829._hygCtx._hyg.2" = crate::attributes_startup::attribute_extension_export_entries_ex {
+        fn l___private_Lean_Attributes_0__Lean_initFn___lam__0_00___x40_Lean_Attributes_3560353829____hygCtx___hyg_2_(x0: &lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lean_Attributes_0__Lean_initFn___lam__0_00___x40_Lean_Attributes_3560353829____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Attributes.0.Lean.initFn._lam_1._@.Lean.Attributes.3560353829._hygCtx._hyg.2" = crate::attributes_startup::attribute_extension_stats {
+        fn l___private_Lean_Attributes_0__Lean_initFn___lam__1_00___x40_Lean_Attributes_3560353829____hygCtx___hyg_2_(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "_private.Lean.Attributes.0.Lean.initFn._lam_2._@.Lean.Attributes.3560353829._hygCtx._hyg.2" = crate::attributes_startup::attribute_extension_export_entries {
+        fn l___private_Lean_Attributes_0__Lean_initFn___lam__2_00___x40_Lean_Attributes_3560353829____hygCtx___hyg_2_(x0: lean_obj::Obj) -> lean_obj::Obj;
     }
 }
 
@@ -4576,32 +4602,6 @@ lean_obj::export! {
 
 lean_obj::export! {
     pending lean_attributes_pending;
-    port "_private.Lean.Attributes.0.Lean.initFn._@.Lean.Attributes.285812513._hygCtx._hyg.2" = crate::attributes_startup::init_fn_attribute_map_ref {
-        fn l___private_Lean_Attributes_0__Lean_initFn_00___x40_Lean_Attributes_285812513____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
-        boxed l___private_Lean_Attributes_0__Lean_initFn_00___x40_Lean_Attributes_285812513____hygCtx___hyg_2____boxed;
-    }
-    port "_private.Lean.Attributes.0.Lean.initFn._@.Lean.Attributes.2990505691._hygCtx._hyg.2" = crate::attributes_startup::init_fn_attribute_impl_builder_table_ref {
-        fn l___private_Lean_Attributes_0__Lean_initFn_00___x40_Lean_Attributes_2990505691____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
-        boxed l___private_Lean_Attributes_0__Lean_initFn_00___x40_Lean_Attributes_2990505691____hygCtx___hyg_2____boxed;
-    }
-    port "_private.Lean.Attributes.0.Lean.initFn._@.Lean.Attributes.3560353829._hygCtx._hyg.2" = crate::attributes_startup::init_fn_attribute_extension {
-        fn l___private_Lean_Attributes_0__Lean_initFn_00___x40_Lean_Attributes_3560353829____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::environment::PersistentEnvExtension<lean_types::lean::attributes::AttributeExtensionOLeanEntry, lean_types::Prod<lean_types::lean::attributes::AttributeExtensionOLeanEntry, lean_types::lean::attributes::AttributeImpl>, lean_types::lean::attributes::AttributeExtensionState>;
-        boxed l___private_Lean_Attributes_0__Lean_initFn_00___x40_Lean_Attributes_3560353829____hygCtx___hyg_2____boxed;
-    }
-    port "_private.Lean.Attributes.0.Lean.AttributeExtension.mkInitial" = crate::attributes_startup::attribute_extension_mk_initial {
-        fn l___private_Lean_Attributes_0__Lean_AttributeExtension_mkInitial(x0: void) -> eio lean_types::lean::attributes::AttributeExtensionState;
-        boxed l___private_Lean_Attributes_0__Lean_AttributeExtension_mkInitial___boxed;
-    }
-    port "_private.Lean.Attributes.0.Lean.initFn._lam_0._@.Lean.Attributes.3560353829._hygCtx._hyg.2" = crate::attributes_startup::attribute_extension_export_entries_ex {
-        fn l___private_Lean_Attributes_0__Lean_initFn___lam__0_00___x40_Lean_Attributes_3560353829____hygCtx___hyg_2_(x0: &lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
-        boxed l___private_Lean_Attributes_0__Lean_initFn___lam__0_00___x40_Lean_Attributes_3560353829____hygCtx___hyg_2____boxed;
-    }
-    port "_private.Lean.Attributes.0.Lean.initFn._lam_1._@.Lean.Attributes.3560353829._hygCtx._hyg.2" = crate::attributes_startup::attribute_extension_stats {
-        fn l___private_Lean_Attributes_0__Lean_initFn___lam__1_00___x40_Lean_Attributes_3560353829____hygCtx___hyg_2_(x0: lean_obj::Obj) -> lean_obj::Obj;
-    }
-    port "_private.Lean.Attributes.0.Lean.initFn._lam_2._@.Lean.Attributes.3560353829._hygCtx._hyg.2" = crate::attributes_startup::attribute_extension_export_entries {
-        fn l___private_Lean_Attributes_0__Lean_initFn___lam__2_00___x40_Lean_Attributes_3560353829____hygCtx___hyg_2_(x0: lean_obj::Obj) -> lean_obj::Obj;
-    }
     global l_Lean_instInhabitedAttributeImpl = crate::gen_constants::c_l_lean_instinhabitedattributeimpl;
     global l_Lean_instInhabitedAttributeImpl_default = crate::gen_constants::c_l_lean_instinhabitedattributeimpl_default;
     global l_Lean_instInhabitedTagAttribute = crate::gen_constants::c_l_lean_instinhabitedtagattribute;
