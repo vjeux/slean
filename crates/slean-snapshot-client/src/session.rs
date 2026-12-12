@@ -244,12 +244,19 @@ pub fn child_pids(pid: u32) -> Vec<u32> {
 
 /// A process's peak and current resident set sizes in KiB (`VmHWM`, `VmRSS`).
 pub fn rss_kib(pid: u32) -> Option<(u64, u64)> {
+    Some((status_kib(pid, "VmHWM:")?, status_kib(pid, "VmRSS:")?))
+}
+
+/// A process's anonymous resident memory in KiB (`RssAnon`): its heap and stacks, without the
+/// mapped files (import images, .olean files) that the kernel can drop and reload.
+pub fn anon_kib(pid: u32) -> Option<u64> {
+    status_kib(pid, "RssAnon:")
+}
+
+fn status_kib(pid: u32, name: &str) -> Option<u64> {
     let s = std::fs::read_to_string(format!("/proc/{pid}/status")).ok()?;
-    let field = |name: &str| {
-        s.lines()
-            .find(|l| l.starts_with(name))
-            .and_then(|l| l.split_whitespace().nth(1))
-            .and_then(|v| v.parse::<u64>().ok())
-    };
-    Some((field("VmHWM:")?, field("VmRSS:")?))
+    s.lines()
+        .find(|l| l.starts_with(name))
+        .and_then(|l| l.split_whitespace().nth(1))
+        .and_then(|v| v.parse::<u64>().ok())
 }

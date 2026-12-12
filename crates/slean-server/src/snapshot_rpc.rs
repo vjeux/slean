@@ -272,6 +272,12 @@ fn capture(rc: &RequestContext, p: &protocol::CaptureParams) -> Result<JsonValue
     }))
 }
 
+/// `Task.Priority.max`, the highest priority of Lean's thread pool: candidates run on the pool's
+/// threads, which live on, rather than on a dedicated thread each (the request's own task is
+/// dedicated, so its watching never holds a pool thread; a candidate blocked on a task makes
+/// the pool start another thread, as `Task.get` does).
+const PRIO_MAX: usize = 8;
+
 /// One branch request's shared work: candidates handed out in order to the worker tasks.
 struct Work {
     parent: Arc<ProofState>,
@@ -353,7 +359,7 @@ fn branch(rc: &RequestContext, p: &BranchParams) -> Result<JsonValue, RequestErr
             });
             let t = lean_calls::init::system::io::io_as_task::<Obj>(
                 act.into_obj(),
-                Nat::small(crate::server::server_task::PRIO_DEDICATED as usize),
+                Nat::small(PRIO_MAX),
             );
             lean_types::Task::from_obj(t.into_obj())
         })

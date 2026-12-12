@@ -5,7 +5,7 @@ use serde_json::{Value, json};
 use slean_oracle::process::{Spec, run};
 use slean_snapshot_client::holes::{Hole, find_sorries, hole_text, splice};
 use slean_snapshot_client::lsp::LspError;
-use slean_snapshot_client::session::{BranchArgs, SnapshotSession, rss_kib};
+use slean_snapshot_client::session::{BranchArgs, SnapshotSession, anon_kib, rss_kib};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
@@ -77,6 +77,8 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
             "jobs",
             "warmup",
             "soak",
+            "soak-max-parallel",
+            "soak-no-kernel-check",
             "json",
         ],
     )?;
@@ -91,6 +93,8 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
         "jobs",
         "warmup",
         "soak",
+        "soak-max-parallel",
+        "soak-no-kernel-check",
         "snapshot-only",
         "json",
     ])?;
@@ -986,11 +990,25 @@ fn bench(a: &crate::util::Args) -> Result<(), String> {
         Some(w) => w.parse::<usize>().map_err(|_| format!("--soak: {w}"))?,
         None => 0,
     };
+    // `--soak-max-parallel K`: the soak's branches on at most K threads per request.
+    let soak_args = BranchArgs {
+        no_children: true,
+        no_kernel_check: a.has("soak-no-kernel-check"),
+        max_parallel: match a.value("soak-max-parallel") {
+            Some(k) => Some(
+                k.parse::<u64>()
+                    .map_err(|_| format!("--soak-max-parallel: {k}"))?,
+            ),
+            None => None,
+        },
+        ..Default::default()
+    };
+    let soak_start = worker.and_then(anon_kib).unwrap_or(0);
     let mut soak_rss: Vec<u64> = vec![];
     let t_soak = Instant::now();
     for r in 0..soak {
         let round = s
-            .branch_all(&requests, &no_children)
+            .branch_all(&requests, &soak_args)
             .into_iter()
             .collect::<Result<Vec<_>, _>>()
             .map_err(|e| format!("soak round {r}: {e}"))?;
@@ -1001,14 +1019,14 @@ fn bench(a: &crate::util::Args) -> Result<(), String> {
         if verdicts != round3_verdicts {
             return Err(format!("soak round {r}: verdicts changed"));
         }
-        soak_rss.push(worker.and_then(rss_kib).map_or(0, |r| r.1));
+        soak_rss.push(worker.and_then(anon_kib).unwrap_or(0));
     }
     let soak_s = t_soak.elapsed().as_secs_f64();
     if soak > 0 {
-        let first = rss_after.map_or(0, |r| r.1);
+        let first = soak_start;
         let last = *soak_rss.last().unwrap_or(&first);
         println!(
-            "soak: {soak} rounds of {n_pairs} branches in {soak_s:.2} s ({:.0} branches/s); worker RSS {} MiB -> {} MiB ({:+.1} KiB per branch); per round: {}",
+            "soak: {soak} rounds of {n_pairs} branches in {soak_s:.2} s ({:.0} branches/s); worker anonymous RSS {} MiB -> {} MiB ({:+.1} KiB per branch); per round: {}",
             (soak * n_pairs) as f64 / soak_s.max(1e-9),
             first / 1024,
             last / 1024,
