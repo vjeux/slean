@@ -11,6 +11,8 @@ clap = { version = "4", features = ["derive"] }
 object = { version = "0.37", default-features = false, features = ["read_core", "archive", "elf", "std"] }
 cpp_demangle = "0.4"
 slean-oracle = { path = "../crates/slean-oracle" }
+# `cargo xtask snapshot`: the proof-state snapshot RPC's client (spec 032).
+slean-snapshot-client = { path = "../crates/slean-snapshot-client" }
 slean-ir = { path = "../crates/slean-ir" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
