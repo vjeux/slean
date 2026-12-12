@@ -14,7 +14,6 @@
 #[path = "gen/derived.rs"]
 pub mod derived;
 
-pub mod bv_external_consts;
 pub mod init_globals;
 pub mod sym_m_startup;
 pub mod sym_simp_register_command;
