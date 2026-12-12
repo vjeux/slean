@@ -216,6 +216,36 @@ pub fn unresolve_name_global_avoiding_locals_meta(
     run_meta(m, action).map(Value::from_obj)
 }
 
+/// `unresolveNameGlobalAvoidingLocals? n₀ fullNames` at `MetaM` (the generic declaration on
+/// `MetaM`'s dictionaries; Lean source: src/Lean/ResolveName.lean).
+pub fn unresolve_name_global_avoiding_locals_q_meta(
+    m: &mut MetaM<'_>,
+    n: lean_types::init::prelude::Name,
+    full_names: bool,
+) -> Result<lean_types::Option<lean_types::init::prelude::Name>, Exception> {
+    let action = lean_calls::lean::resolve_name::unresolve_name_global_avoiding_locals_q::<Obj>(
+        lean_calls::lean::meta::basic::INST_MONAD_META_M
+            .get()
+            .clone(),
+        meta_monad_resolve_name(),
+        lean_calls::lean::meta::basic::INST_MONAD_ENV_META_M
+            .get()
+            .clone(),
+        meta_monad_options(),
+        meta_monad_log(),
+        lean_calls::lean::meta::basic::INST_ADD_MESSAGE_CONTEXT_META_M
+            .get()
+            .clone(),
+        // `MonadLCtx` is its one field.
+        lean_types::lean::local_context::MonadLCtx::from_obj(
+            crate::inst_globals::inst_monad_lctx_meta_m().into_obj(),
+        ),
+        n,
+        full_names,
+    );
+    run_meta(m, action).map(Value::from_obj)
+}
+
 /// `instantiateMVarDeclMVars mvarId` at `MetaM` (the generic declaration on `MetaM`'s
 /// dictionaries; Lean source: src/Lean/MetavarContext.lean).
 pub fn instantiate_mvar_decl_mvars_meta(
