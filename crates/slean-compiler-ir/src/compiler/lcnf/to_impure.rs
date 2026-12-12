@@ -995,3 +995,14 @@ pub fn init_fn_tagged_return_attr_lam_0(
 lean_obj::import! {
     pap fn tagged_return_attr_validate() -> lean_obj::closure::Closure = "l___private_Lean_Compiler_LCNF_ToImpure_0__Lean_Compiler_LCNF_initFn___lam__0_00___x40_Lean_Compiler_LCNF_ToImpure_1721792695____hygCtx___hyg_2____boxed" / 4;
 }
+
+/// `toImpure`'s `run := (·.mapM (·.toImpure))` (`toImpure._lam_0`).
+pub fn to_impure_lam_0(m: &mut CompilerM<'_>, decls: Obj) -> Res<Obj> {
+    use lean_obj::Value as _;
+    let ds = LArray::<Decl>::from_obj(decls);
+    let mut out = Vec::with_capacity(ds.len());
+    for d in ds.iter() {
+        out.push(decl_to_impure(m, d.clone())?);
+    }
+    Ok(LArray::from_vec(out).into_obj())
+}
