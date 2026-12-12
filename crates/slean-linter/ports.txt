@@ -274,6 +274,8 @@ _private.Lean.Linter.MissingDocs.0.Lean.Linter.MissingDocs.initFn._@.Lean.Linter
 _private.Lean.Linter.UnusedSimpArgs.0.Lean.Linter.initFn._@.Lean.Linter.UnusedSimpArgs.2198311501._hygCtx._hyg.2 = linter_init::init_fn_add_unused_simp_args
 _private.Lean.Linter.MissingDocs.0.Lean.Linter.MissingDocs.initFn._@.Lean.Linter.MissingDocs.537855421._hygCtx._hyg.2 = linter_init::init_fn_missing_docs_builtin_handlers_ref
 
+# pending (runtime batch 31): _private.Lean.Linter.Extra.0.Lean.Linter.initFn._@.Lean.Linter.Extra.4111276407._hygCtx._hyg.2 = linter_init::init_fn_linter_extra_set
+
 # Computed constants (kernel perf, abi-gen --init-gaps): Linter.Sets initializes through init! steps (spec 016 FR37)
 Lean.Linter.registerSet._auto_1 = init_globals::register_set_auto_1
 # ---- generated constants: `cargo xtask abi-gen --constants` (spec 016 FR46); do not edit ----

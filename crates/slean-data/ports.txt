@@ -3772,6 +3772,10 @@ _private.Lean.Util.Profile.0.Lean.initFn._@.Lean.Util.Profile.3464325698._hygCtx
 _private.Lean.Util.Path.0.Lean.initFn._@.Lean.Util.Path.2007882598._hygCtx._hyg.2 = util::path::init_fn_search_path_ref
 _private.Lean.Util.Path.0.Lean.initFn._@.Lean.Util.Path.182869876._hygCtx._hyg.2 = util::path::init_fn_olean_root_cache_ref
 
+Lean.Data.Html = module
+Lean.Data.Iterators = module
+Lean.Data.NameMap.AdditionalOperations = module
+
 # ---- generated constants: `cargo xtask abi-gen --constants` (spec 016 FR46); do not edit ----
 Lean.instToFormatDataValue = gen_constants::c_l_lean_insttoformatdatavalue
 Lean.instToFormatKVMap = gen_constants::c_l_lean_insttoformatkvmap

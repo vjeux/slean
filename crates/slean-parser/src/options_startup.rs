@@ -54,7 +54,6 @@ fn mk_ref(v: lean_obj::Obj) -> Result<lean_obj::Obj, lean_types::init::system::i
 /// trie.
 pub fn init_fn_builtin_token_table()
 -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
-    use lean_obj::Value as _;
     mk_ref(slean_data::data::trie::empty().into_obj())
 }
 

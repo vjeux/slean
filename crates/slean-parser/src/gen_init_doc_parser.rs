@@ -13,6 +13,7 @@ use lean_types::lean::parser::extension::{
 };
 
 /// A component of a `Name` literal.
+#[allow(dead_code)]
 enum P {
     S(&'static str),
     N(u64),
