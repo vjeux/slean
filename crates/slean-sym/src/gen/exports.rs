@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: f8665e4279d8d45b
+//! ports.txt fingerprint: c3b96bfc14dbb39c
 
 lean_obj::export! {
     module lean_cadical = "Lean.Cadical";
@@ -848,6 +848,24 @@ lean_obj::export! {
     global l_Lean_Elab_Structural_instReprRecArgInfo = crate::derived::lean_elab_structural_inst_repr_rec_arg_info;
     port "Lean.Elab.Structural.instReprRecArgInfo.repr._redArg" = crate::derived::lean_elab_structural_inst_repr_rec_arg_info_repr_red_arg {
         fn l_Lean_Elab_Structural_instReprRecArgInfo_repr___redArg(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Array.repr._at_.Lean.Elab.Structural.instReprRecArgInfo.repr.spec_1" = crate::derived::array_repr_at_lean_elab_structural_inst_repr_rec_arg_info_repr_spec_1 {
+        fn l_Array_repr___at___00Lean_Elab_Structural_instReprRecArgInfo_repr_spec__1(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Std.Format.joinSep._at_.Array.repr._at_.Lean.Elab.Structural.instReprRecArgInfo.repr.spec_0.spec_1" = crate::derived::std_format_join_sep_at_array_repr_at_lean_elab_structural_inst_repr_rec_arg_info_repr_spec_0_spec_1 {
+        fn l_Std_Format_joinSep___at___00Array_repr___at___00Lean_Elab_Structural_instReprRecArgInfo_repr_spec__0_spec__1(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "List.foldl._at_.List.foldl._at_.Std.Format.joinSep._at_.Array.repr._at_.Lean.Elab.Structural.instReprRecArgInfo.repr.spec_0.spec_1.spec_3.spec_5" = crate::derived::list_foldl_at_list_foldl_at_std_format_join_sep_at_array_repr_at_lean_elab_structural_inst_repr_rec_arg_info_repr_spec_0_spec_1_spec_3_spec_5 {
+        fn l_List_foldl___at___00List_foldl___at___00Std_Format_joinSep___at___00Array_repr___at___00Lean_Elab_Structural_instReprRecArgInfo_repr_spec__0_spec__1_spec__3_spec__5(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Std.Format.joinSep._at_.Array.repr._at_.Lean.Elab.Structural.instReprRecArgInfo.repr.spec_1.spec_3" = crate::derived::std_format_join_sep_at_array_repr_at_lean_elab_structural_inst_repr_rec_arg_info_repr_spec_1_spec_3 {
+        fn l_Std_Format_joinSep___at___00Array_repr___at___00Lean_Elab_Structural_instReprRecArgInfo_repr_spec__1_spec__3(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "List.foldl._at_.Std.Format.joinSep._at_.Array.repr._at_.Lean.Elab.Structural.instReprRecArgInfo.repr.spec_1.spec_3.spec_6" = crate::derived::list_foldl_at_std_format_join_sep_at_array_repr_at_lean_elab_structural_inst_repr_rec_arg_info_repr_spec_1_spec_3_spec_6 {
+        fn l_List_foldl___at___00Std_Format_joinSep___at___00Array_repr___at___00Lean_Elab_Structural_instReprRecArgInfo_repr_spec__1_spec__3_spec__6(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "List.foldl._at_.List.foldl._at_.Std.Format.joinSep._at_.Array.repr._at_.Lean.Elab.Structural.instReprRecArgInfo.repr.spec_1.spec_3.spec_6.spec_8" = crate::derived::list_foldl_at_list_foldl_at_std_format_join_sep_at_array_repr_at_lean_elab_structural_inst_repr_rec_arg_info_repr_spec_1_spec_3_spec_6_spec_8 {
+        fn l_List_foldl___at___00List_foldl___at___00Std_Format_joinSep___at___00Array_repr___at___00Lean_Elab_Structural_instReprRecArgInfo_repr_spec__1_spec__3_spec__6_spec__8(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
     }
     port "Lean.Elab.Structural.RecArgInfo.indicesAndRecArgPos" = crate::elab::pre_definition::structural::rec_arg_info::entry_indices_and_rec_arg_pos {
         fn l_Lean_Elab_Structural_RecArgInfo_indicesAndRecArgPos(x0: lean_types::lean::elab::pre_definition::structural::rec_arg_info::RecArgInfo) -> lean_obj::LArray<lean_obj::Nat>;
@@ -6198,6 +6216,10 @@ lean_obj::export! {
     globals [l_Lean_Meta_Tactic_BVDecide_bvNormalizeExt, l_Lean_Meta_Tactic_BVDecide_metaIntToBitVecExt, l_Lean_Meta_Tactic_BVDecide_sat_solver, l_Lean_Meta_Tactic_BVDecide_symIntToBitVecExt];
     scalar_globals [];
     init_steps runtime [init l___private_Lean_Meta_Tactic_BVDecide_Attr_0__Lean_Meta_Tactic_BVDecide_initFn_00___x40_Lean_Meta_Tactic_BVDecide_Attr_921759773____hygCtx___hyg_2_, init l___private_Lean_Meta_Tactic_BVDecide_Attr_0__Lean_Meta_Tactic_BVDecide_initFn_00___x40_Lean_Meta_Tactic_BVDecide_Attr_3575118154____hygCtx___hyg_2_, init l___private_Lean_Meta_Tactic_BVDecide_Attr_0__Lean_Meta_Tactic_BVDecide_initFn_00___x40_Lean_Meta_Tactic_BVDecide_Attr_1024257597____hygCtx___hyg_2_, init l___private_Lean_Meta_Tactic_BVDecide_Attr_0__Lean_Meta_Tactic_BVDecide_initFn_00___x40_Lean_Meta_Tactic_BVDecide_Attr_1794396972____hygCtx___hyg_4_ -> l_Lean_Meta_Tactic_BVDecide_sat_solver, constant l___private_Lean_Meta_Tactic_BVDecide_Attr_0__Lean_Meta_Tactic_BVDecide_instEvalExprBVDecideConfig "_private.Lean.Meta.Tactic.BVDecide.Attr.0.Lean.Meta.Tactic.BVDecide.instEvalExprBVDecideConfig", constant l___private_Lean_Meta_Tactic_BVDecide_Attr_0__Lean_Meta_Tactic_BVDecide_instEvalExprSolverMode "_private.Lean.Meta.Tactic.BVDecide.Attr.0.Lean.Meta.Tactic.BVDecide.instEvalExprSolverMode", constant l___private_Lean_Meta_Tactic_BVDecide_Attr_0__Lean_Meta_Tactic_BVDecide_instEvalTermSolverMode "_private.Lean.Meta.Tactic.BVDecide.Attr.0.Lean.Meta.Tactic.BVDecide.instEvalTermSolverMode", init l___private_Lean_Meta_Tactic_BVDecide_Attr_0__Lean_Meta_Tactic_BVDecide_initFn_00___x40_Lean_Meta_Tactic_BVDecide_Attr_1523930783____hygCtx___hyg_2_ -> l_Lean_Meta_Tactic_BVDecide_bvNormalizeExt, init l___private_Lean_Meta_Tactic_BVDecide_Attr_0__Lean_Meta_Tactic_BVDecide_initFn_00___x40_Lean_Meta_Tactic_BVDecide_Attr_980589113____hygCtx___hyg_2_ -> l_Lean_Meta_Tactic_BVDecide_symIntToBitVecExt, init l___private_Lean_Meta_Tactic_BVDecide_Attr_0__Lean_Meta_Tactic_BVDecide_initFn_00___x40_Lean_Meta_Tactic_BVDecide_Attr_2280756816____hygCtx___hyg_2_ -> l_Lean_Meta_Tactic_BVDecide_metaIntToBitVecExt, init l___private_Lean_Meta_Tactic_BVDecide_Attr_0__Lean_Meta_Tactic_BVDecide_initFn_00___x40_Lean_Meta_Tactic_BVDecide_Attr_846454893____hygCtx___hyg_2_] meta [];
+    port "_private.Lean.Meta.Tactic.BVDecide.Attr.0.Lean.Meta.Tactic.BVDecide.instEvalExprSolverMode.evalExpr._lam_0" = crate::derived::_private_lean_meta_tactic_bvdecide_attr_0_lean_meta_tactic_bvdecide_inst_eval_expr_solver_mode_eval_expr_lam_0 {
+        fn l___private_Lean_Meta_Tactic_BVDecide_Attr_0__Lean_Meta_Tactic_BVDecide_instEvalExprSolverMode_evalExpr___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: void) -> lean_obj::Obj;
+        boxed l___private_Lean_Meta_Tactic_BVDecide_Attr_0__Lean_Meta_Tactic_BVDecide_instEvalExprSolverMode_evalExpr___lam__0___boxed;
+    }
     port "Lean.Meta.Tactic.BVDecide.isPotentialTypeAnalysisType" = crate::bv_decide::attr::entry_is_potential_type_analysis_type {
         fn l_Lean_Meta_Tactic_BVDecide_isPotentialTypeAnalysisType(x0: &lean_types::lean_std::tactic::bv_decide::syntax::BVDecideConfig, x1: lean_types::init::prelude::Name, x2: slot, x3: slot cell, x4: void) -> eio bool via lean_types::monad::CoreM<'_>;
         boxed l_Lean_Meta_Tactic_BVDecide_isPotentialTypeAnalysisType___boxed;

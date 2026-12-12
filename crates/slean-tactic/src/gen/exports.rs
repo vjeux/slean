@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: cc387a0385c5d271
+//! ports.txt fingerprint: c99d2118e95fd631
 
 lean_obj::export! {
     module lean_elab_deriving = "Lean.Elab.Deriving";
@@ -1968,6 +1968,11 @@ lean_obj::export! {
         fn l_Lean_Elab_Tactic_Conv_extLetBodyCongr_x3f(x0: lean_types::lean::expr::MVarId, x1: lean_types::lean::expr::Expr, x2: lean_types::lean::expr::Expr, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::Option<lean_types::lean::expr::MVarId> via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Elab_Tactic_Conv_extLetBodyCongr_x3f___boxed;
     }
+    port "Lean.Elab.Tactic.Conv.evalArg" = crate::elab::tactic::conv::congr::exports::eval_arg {
+        fn l_Lean_Elab_Tactic_Conv_evalArg(x0: lean_obj::LString, x1: lean_obj::Int, x2: bool, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio () via lean_types::monad::TacticM<'_>;
+        boxed l_Lean_Elab_Tactic_Conv_evalArg___boxed;
+        red_arg l_Lean_Elab_Tactic_Conv_evalArg___redArg(x0, x1, x2, x4 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void) boxed l_Lean_Elab_Tactic_Conv_evalArg___redArg___boxed;
+    }
 }
 
 lean_obj::export! {
@@ -3258,6 +3263,10 @@ lean_obj::export! {
     port "_private.Lean.Elab.Tactic.Monotonicity.0.Lean.Meta.Monotonicity.initFn._@.Lean.Elab.Tactic.Monotonicity.4195581025._hygCtx._hyg.2" = crate::meta_startup::init_fn_monotone_ext {
         fn l___private_Lean_Elab_Tactic_Monotonicity_0__Lean_Meta_Monotonicity_initFn_00___x40_Lean_Elab_Tactic_Monotonicity_4195581025____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
         boxed l___private_Lean_Elab_Tactic_Monotonicity_0__Lean_Meta_Monotonicity_initFn_00___x40_Lean_Elab_Tactic_Monotonicity_4195581025____hygCtx___hyg_2____boxed;
+    }
+    port "Lean.Meta.Monotonicity.findMonoThms" = crate::elab::tactic::monotonicity::exports::find_mono_thms {
+        fn l_Lean_Meta_Monotonicity_findMonoThms(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_obj::LArray<lean_types::init::prelude::Name> via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_Monotonicity_findMonoThms___boxed;
     }
 }
 
@@ -5724,6 +5733,10 @@ lean_obj::export! {
     port "Lean.Meta.FunInd.SeenCalls.uniques" = crate::meta::tactic::fun_ind_collect::exports::seen_calls_uniques {
         fn l_Lean_Meta_FunInd_SeenCalls_uniques(x0: &lean_types::lean::meta::tactic::fun_ind_collect::SeenCalls) -> lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::init::prelude::Name>;
         boxed l_Lean_Meta_FunInd_SeenCalls_uniques___boxed;
+    }
+    port "Lean.Meta.FunInd.Collector.main" = crate::meta::tactic::fun_ind_collect::exports::collector_main {
+        fn l_Lean_Meta_FunInd_Collector_main(x0: lean_types::lean::meta::tactic::fun_ind_info::FunIndInfo, x1: lean_types::lean::expr::MVarId, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_obj::LArray<lean_types::lean::expr::Expr> via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_FunInd_Collector_main___boxed;
     }
 }
 

@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: e70cb6890e42714c
+//! ports.txt fingerprint: 7e8e3862f29a1b01
 
 lean_obj::export! {
     module lake_build_actions = "Lake.Build.Actions";
@@ -4714,6 +4714,9 @@ lean_obj::export! {
     }
     port "_private.Lake.CLI.Shake.0.Lake.Shake.decodeImport" = crate::cli::shake::decode_import_port {
         fn l___private_Lake_CLI_Shake_0__Lake_Shake_decodeImport(x0: lean_types::init::prelude::TSyntax) -> lean_types::lean::setup::Import;
+    }
+    port "_private.Lake.CLI.Shake.0.Lake.Shake.calcNeeds" = crate::cli::shake::calc_needs_port {
+        fn l___private_Lake_CLI_Shake_0__Lake_Shake_calcNeeds(x0: lean_obj::Obj, x1: lean_obj::Nat) -> lean_obj::Obj;
     }
     global l___private_Lake_CLI_Shake_0__Lake_Shake_instInhabitedBitset = crate::cli::shake::bitset_empty;
     global l___private_Lake_CLI_Shake_0__Lake_Shake_Bitset_instEmptyCollectionBitset = crate::cli::shake::bitset_empty;
