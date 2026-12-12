@@ -505,3 +505,189 @@ pub fn ext_lam_5(builtin_ref: &Obj, imported: &Obj, ctx: &Obj) -> Obj {
     let state = Prod::<Obj, Obj>::new(List::<Obj>::nil().into_obj(), fns.into_obj());
     lean_obj::closure::est_out(Ok(state.into_obj()))
 }
+
+// ----- `@[builtin_unused_variables_ignore_fn]` and `@[unused_variables_ignore_fn]` -----
+
+lean_obj::import! {
+    /// The attributes' `add` (`initFn._lam_2`, over `builtin`, `.anonymous`, `"Lean"`, `"Linter"`
+    /// and the attribute's name).
+    pap fn attr_add_pap(builtin: Obj, anonymous: Obj, lean: Obj, linter: Obj, attr: Obj) -> Closure = "l___private_Lean_Linter_UnusedVariables_0__Lean_Linter_initFn___lam__2_00___x40_Lean_Linter_UnusedVariables_1088826556____hygCtx___hyg_2____boxed" / 11;
+    /// Their `erase`, `AttributeImpl`'s default (`initFn._lam_0`, over the attribute's name).
+    pap fn attr_erase_pap(attr: Obj) -> Closure = "l___private_Lean_Linter_UnusedVariables_0__Lean_Linter_initFn___lam__0_00___x40_Lean_Linter_UnusedVariables_1088826556____hygCtx___hyg_2____boxed" / 5;
+}
+
+/// `mkAttr builtin name`: `registerBuiltinAttribute { name, descr, applicationTime :=
+/// .afterCompilation, add }` (`initFn._lam_3`).
+fn mk_attr(builtin: bool, attr: Name) -> IoResult<Obj> {
+    use lean_types::lean::attributes::{
+        AttributeApplicationTime, AttributeImpl, AttributeImplApi as _, AttributeImplCore,
+        AttributeImplCoreApi as _,
+    };
+    let r = slean_core::rt::names::hygienic_private_name(
+        &["Lean", "Linter", "UnusedVariables"],
+        &["Lean", "Linter", "initFn"],
+        1088826556,
+        2,
+    );
+    let descr = format!(
+        "{}Marks a function of type `Lean.Linter.IgnoreFunction` for suppressing unused variable warnings",
+        if builtin { "(builtin) " } else { "" }
+    );
+    let core = AttributeImplCore::mk(
+        r,
+        attr.clone(),
+        LString::new(&descr),
+        AttributeApplicationTime::AfterCompilation,
+    );
+    let add = attr_add_pap(
+        Obj::boxed(usize::from(builtin)),
+        Name::anonymous().into_obj(),
+        LString::new("Lean").into_obj(),
+        LString::new("Linter").into_obj(),
+        attr.clone().into_obj(),
+    );
+    let attr_impl = AttributeImpl::mk(
+        core,
+        add.into_obj(),
+        attr_erase_pap(attr.into_obj()).into_obj(),
+    );
+    lean_calls::lean::attributes::register_builtin_attribute(
+        lean_obj::Shared::new(attr_impl).into_inner(),
+    )
+    .map(|_| Obj::boxed(0))
+}
+
+/// `builtin_initialize let mkAttr … ; mkAttr true `builtin_unused_variables_ignore_fn; mkAttr false
+/// `unused_variables_ignore_fn`: its `initFn`.
+pub fn init_fn_ignore_fn_attrs() -> IoResult<Obj> {
+    mk_attr(true, name(&["builtin_unused_variables_ignore_fn"]))?;
+    mk_attr(false, name(&["unused_variables_ignore_fn"]))
+}
+
+/// The attributes' `add decl stx kind` (`initFn._lam_2`, over `builtin`, `.anonymous`, `"Lean"`,
+/// `"Linter"` and the attribute's name): no arguments, `meta` for the non-builtin one, global, a
+/// declaration of type `IgnoreFunction`; then `declareBuiltin decl (mkApp (mkConst
+/// ``addBuiltinUnusedVariablesIgnoreFn) (mkConst decl))`, or the extension's new entry `(decl, ←
+/// mkIgnoreFn decl)`.
+#[allow(clippy::too_many_arguments)]
+pub fn attr_add(
+    m: &mut lean_types::monad::CoreM<'_>,
+    builtin: u8,
+    _anonymous: Obj,
+    _lean: Obj,
+    _linter: Obj,
+    attr: Obj,
+    decl: Obj,
+    stx: Obj,
+    kind: u8,
+) -> Result<Obj, lean_types::lean::exception::Exception> {
+    use lean_types::containers::ListApi as _;
+    use lean_types::init::data::format::basic::FormatApi as _;
+    use lean_types::lean::attributes::AttributeKind;
+    use lean_types::lean::environment::{ContextApi as _, WriteLogApi as _};
+    use lean_types::lean::exception::ExceptionApi as _;
+    use lean_types::lean::expr::{Expr, ExprApi as _};
+    use lean_types::lean::message::{MessageData, MessageDataApi as _};
+    use slean_core::rt::core_m::CoreOps as _;
+    let attr = Name::from_obj(attr);
+    let decl = Name::from_obj(decl);
+    let builtin = builtin != 0;
+    slean_env::attributes::ensure_no_args(m, Syntax::from_obj(stx))?;
+    if !builtin {
+        slean_env::attributes::ensure_attr_decl_is_meta(
+            m,
+            attr.clone(),
+            decl.clone(),
+            AttributeKind::from_repr(kind),
+        )?;
+    }
+    if AttributeKind::from_repr(kind) != AttributeKind::Global {
+        return slean_env::attributes::throw_attr_must_be_global(m, &attr, kind);
+    }
+    let info = slean_core::rt::monad_env::get_const_info(m, decl.clone())?;
+    let ty = lean_calls::lean::declaration::r_type(&info);
+    let ignore_function = name(&["Lean", "Linter", "IgnoreFunction"]);
+    if !lean_calls::lean::expr::is_const_of(&ty, &ignore_function) {
+        let s = |x: &str| lean_calls::lean::message::string_to_message_data(LString::new(x));
+        let expected = Expr::r#const(ignore_function, List::nil());
+        let parts = [
+            s("Cannot add attribute `["),
+            lean_calls::lean::message::of_name(attr.clone()),
+            s("]`: Declaration `"),
+            lean_calls::lean::message::of_const_name(decl, false),
+            s("` has type"),
+            lean_calls::lean::message::indent_expr(ty),
+            s("\nbut `["),
+            lean_calls::lean::message::of_name(attr),
+            s("]` can only be added to declarations of type"),
+            lean_calls::lean::message::indent_expr(expected),
+        ];
+        let msg = parts
+            .into_iter()
+            .reduce(MessageData::compose)
+            .expect("a message");
+        return slean_core::rt::monad_env::throw_error::<_, Obj>(m, msg);
+    }
+    let env = m.env().clone();
+    if builtin {
+        let h = Expr::r#const(decl.clone(), List::nil());
+        let add = Expr::r#const(
+            name(&["Lean", "Linter", "addBuiltinUnusedVariablesIgnoreFn"]),
+            List::nil(),
+        );
+        return lean_calls::lean::compiler::init_attr::declare_builtin(m, decl, Expr::app(add, h));
+    }
+    let ctx = lean_types::lean::environment::Context::mk(
+        env.clone(),
+        slean_env::core_m_ops::checked_options(m.context()),
+    );
+    let h = match crate::unused_variables::mk_ignore_fn_impl(decl.clone(), &ctx) {
+        Ok(h) => h,
+        Err(e) => {
+            // `liftM (IO) into CoreM`: the IO error as an `Exception.error` at the current ref.
+            let text = lean_calls::init::system::io_error::to_string(e);
+            let msg = lean_calls::lean::message::of_format(
+                lean_types::init::data::format::basic::Format::text(text),
+            );
+            return Err(lean_types::lean::exception::Exception::error(m.ref_(), msg));
+        }
+    };
+    let entry = Prod::<Obj, Obj>::new(decl.into_obj(), h);
+    m.modify_env(|env| {
+        use lean_types::lean::environment::{EnvExtensionApi as _, PersistentEnvExtensionApi as _};
+        let ext = lean_types::lean::environment::PersistentEnvExtension::<Obj, Obj, Obj>::from_obj(
+            crate::unused_variables::UNUSED_VARIABLES_IGNORE_FNS_EXT
+                .get()
+                .clone(),
+        );
+        let async_mode = ext.to_env_extension().async_mode().clone();
+        lean_calls::lean::environment::add_entry(
+            ext,
+            env,
+            entry.into_obj(),
+            &async_mode,
+            Name::anonymous(),
+            lean_types::lean::environment::WriteLog::missing(),
+        )
+    });
+    Ok(Obj::boxed(0))
+}
+
+/// `AttributeImpl`'s default `erase`: ``throwError m!"Attribute `[{attr}]` cannot be erased"``
+/// (`initFn._lam_0`, over the attribute's name).
+pub fn attr_erase(
+    m: &mut lean_types::monad::CoreM<'_>,
+    attr: Obj,
+    _decl: &Obj,
+) -> Result<Obj, lean_types::lean::exception::Exception> {
+    use lean_types::lean::message::{MessageData, MessageDataApi as _};
+    let s = |x: &str| lean_calls::lean::message::string_to_message_data(LString::new(x));
+    let msg = MessageData::compose(
+        MessageData::compose(
+            s("Attribute `["),
+            lean_calls::lean::message::of_name(Name::from_obj(attr)),
+        ),
+        s("]` cannot be erased"),
+    );
+    slean_core::rt::monad_env::throw_error::<_, Obj>(m, msg)
+}
