@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: f342c067dbc23f20
+//! ports.txt fingerprint: a90cb8d2126a70c2
 
 lean_obj::export! {
     module lean_adddecl = "Lean.AddDecl";
@@ -1248,6 +1248,22 @@ lean_obj::export! {
     global l_Lean_SimplePersistentEnvExtensionDescr_name___autoParam = crate::globals::simple_persistent_env_extension_descr_name_auto_param;
     global l_Lean_mkTagDeclarationExtension___auto__1 = crate::globals::mk_tag_declaration_extension_auto_1;
     global l_Lean_mkMapDeclarationExtension___auto__3 = crate::globals::mk_map_declaration_extension_auto_3;
+    port "Lean.TagDeclarationExtension.instInhabited._aux_1._lam_0" = crate::env_extension::tde_inhabited_lam_0 {
+        fn l_Lean_TagDeclarationExtension_instInhabited___aux__1___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj, x2: void) -> lean_obj::Obj;
+        boxed l_Lean_TagDeclarationExtension_instInhabited___aux__1___lam__0___boxed;
+    }
+    port "Lean.TagDeclarationExtension.instInhabited._aux_1._lam_1" = crate::env_extension::tde_inhabited_lam_1 {
+        fn l_Lean_TagDeclarationExtension_instInhabited___aux__1___lam__1(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_TagDeclarationExtension_instInhabited___aux__1___lam__1___boxed;
+    }
+    port "Lean.TagDeclarationExtension.instInhabited._aux_1._lam_2" = crate::env_extension::tde_inhabited_lam_2 {
+        fn l_Lean_TagDeclarationExtension_instInhabited___aux__1___lam__2(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_TagDeclarationExtension_instInhabited___aux__1___lam__2___boxed;
+    }
+    port "Lean.TagDeclarationExtension.instInhabited._aux_1._lam_3" = crate::env_extension::tde_inhabited_lam_3 {
+        fn l_Lean_TagDeclarationExtension_instInhabited___aux__1___lam__3(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_TagDeclarationExtension_instInhabited___aux__1___lam__3___boxed;
+    }
     global l_Lean_TagDeclarationExtension_instInhabited___aux__1 = crate::gen_constants::c_l_lean_tagdeclarationextension_instinhabited_aux_1;
 }
 
