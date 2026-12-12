@@ -8,6 +8,7 @@ use crate::node::{ExprKind, ExprNode, NodeEnv};
 use crate::store::{K_EXPR, SHARDS, Store, shard_of};
 use crate::terms::Env;
 use hashbrown::HashTable;
+use std::sync::Mutex;
 use std::sync::atomic::Ordering;
 
 /// How far ahead [`Store::bulk_finish_exprs`] prefetches children.
@@ -328,70 +329,133 @@ impl Store {
     }
 }
 
+/// The shard groups the deferred index is built in, one after the other: a group's
+/// expressions are laid out by shard with their hashes (12 bytes an expression) before they
+/// are inserted.
+const INDEX_GROUPS: usize = 2;
+
+/// The first and the end of thread `t`'s part of the ids `0..n` split into `threads` parts.
+fn part(t: usize, n: u32, threads: usize) -> (u32, u32) {
+    let per = u64::from(n).div_ceil(threads as u64).max(1);
+    let start = (t as u64 * per).min(u64::from(n));
+    (start as u32, (start + per).min(u64::from(n)) as u32)
+}
+
+/// How many of each thread's part of the expressions `0..n` fall in each shard.
+fn shard_counts(exprs: &Chunked<ExprNode>, n: u32, threads: usize) -> Vec<Vec<u32>> {
+    std::thread::scope(|s| {
+        let hs: Vec<_> = (0..threads)
+            .map(|t| {
+                s.spawn(move || {
+                    let mut c = vec![0u32; SHARDS];
+                    let (start, end) = part(t, n, threads);
+                    for id in start..end {
+                        c[shard_of(exprs.get(id).hash())] += 1;
+                    }
+                    c
+                })
+            })
+            .collect();
+        hs.into_iter()
+            .map(|h| h.join().expect("count thread"))
+            .collect()
+    })
+}
+
 /// The expression index of the expressions `0..n` of `exprs`, one table per shard, built on
 /// `threads` threads: the deferred index of [`Store::freeze_deferring_expr_index`].
 /// Identical expressions are both indexed (equality is structural, so a duplicate costs only
 /// sharing).
+///
+/// The tables are sized from a first count, then filled in [`INDEX_GROUPS`] groups of
+/// shards: for each, the threads lay their parts' ids of the group's shards out by shard
+/// with their hashes, in one buffer reused from group to group (and freed at once), then
+/// each thread fills its shards one table at a time, from the shard's ids in increasing
+/// order, reading the buffer in order rather than the nodes (one shard's ids are about a
+/// shard count apart, so each node read would miss the caches). Laying out all the ids at
+/// once, in growing vectors as `Store::bulk_index_exprs` does, took 12 bytes an expression
+/// (1.3 GB for the Mathlib export's 107 M expressions), which stayed resident once freed
+/// (spec 014 DEC-12).
 pub(crate) fn build_expr_shards(
     exprs: &Chunked<ExprNode>,
     n: u32,
     threads: usize,
 ) -> Box<[HashTable<u32>]> {
     let threads = threads.max(1);
-    // Ids by shard with their hashes first, as `bulk_index_exprs` does, so that the inserts
-    // read buckets in order rather than nodes.
-    let per = n.div_ceil(threads as u32).max(1);
-    let buckets: Vec<Vec<Vec<[u32; 3]>>> = std::thread::scope(|s| {
-        let hs: Vec<_> = (0..threads as u32)
-            .map(|t| {
+    let counts = shard_counts(exprs, n, threads);
+    let total = |sh: usize| counts.iter().map(|c| c[sh] as usize).sum::<usize>();
+    let tables: Vec<Mutex<HashTable<u32>>> = (0..SHARDS)
+        .map(|sh| Mutex::new(HashTable::with_capacity(total(sh))))
+        .collect();
+    let per_group = SHARDS / INDEX_GROUPS;
+    let groups: Vec<std::ops::Range<usize>> = (0..INDEX_GROUPS)
+        .map(|g| g * per_group..(g + 1) * per_group)
+        .collect();
+    let longest = groups
+        .iter()
+        .map(|g| g.clone().map(total).sum::<usize>())
+        .max()
+        .unwrap_or(0);
+    let mut buf = vec![[0u32; 3]; longest];
+    for group in groups {
+        // Each thread's slots for each shard of the group: shard by shard, the threads in
+        // order, so that a shard's entries are contiguous and in increasing id order.
+        let mut starts = Vec::with_capacity(per_group + 1);
+        let mut slots: Vec<Vec<&mut [[u32; 3]]>> = (0..threads)
+            .map(|_| Vec::with_capacity(per_group))
+            .collect();
+        let mut rest: &mut [[u32; 3]] = &mut buf;
+        let mut at = 0usize;
+        for sh in group.clone() {
+            starts.push(at);
+            for (t, mine) in slots.iter_mut().enumerate() {
+                let (head, tail) = std::mem::take(&mut rest).split_at_mut(counts[t][sh] as usize);
+                at += head.len();
+                mine.push(head);
+                rest = tail;
+            }
+        }
+        starts.push(at);
+        let first = group.start;
+        std::thread::scope(|s| {
+            for (t, mut mine) in slots.into_iter().enumerate() {
+                let group = group.clone();
                 s.spawn(move || {
-                    let mut b: Vec<Vec<[u32; 3]>> = vec![Vec::new(); SHARDS];
-                    let start = t * per;
-                    let end = (start + per).min(n);
+                    let mut pos = vec![0usize; per_group];
+                    let (start, end) = part(t, n, threads);
                     for id in start..end {
                         let h = exprs.get(id).hash();
-                        b[shard_of(h)].push([id, h as u32, (h >> 32) as u32]);
-                    }
-                    b
-                })
-            })
-            .collect();
-        hs.into_iter()
-            .map(|h| h.join().expect("partition thread"))
-            .collect()
-    });
-    let buckets = &buckets;
-    let built: Vec<Vec<(usize, HashTable<u32>)>> = std::thread::scope(|s| {
-        let hs: Vec<_> = (0..threads)
-            .map(|t| {
-                s.spawn(move || {
-                    let mut mine = Vec::new();
-                    let mut sh = t;
-                    while sh < SHARDS {
-                        let total: usize = buckets.iter().map(|b| b[sh].len()).sum();
-                        let mut table = HashTable::with_capacity(total);
-                        for b in buckets {
-                            for &[id, lo, hi] in &b[sh] {
-                                let hash = u64::from(lo) | (u64::from(hi) << 32);
-                                table.insert_unique(hash, id, |&o| exprs.get(o).hash());
-                            }
+                        let sh = shard_of(h);
+                        if group.contains(&sh) {
+                            let k = sh - first;
+                            mine[k][pos[k]] = [id, h as u32, (h >> 32) as u32];
+                            pos[k] += 1;
                         }
-                        mine.push((sh, table));
-                        sh += threads;
                     }
-                    mine
-                })
-            })
-            .collect();
-        hs.into_iter()
-            .map(|h| h.join().expect("index thread"))
-            .collect()
-    });
-    let mut tables: Vec<HashTable<u32>> = (0..SHARDS).map(|_| HashTable::new()).collect();
-    for (sh, t) in built.into_iter().flatten() {
-        tables[sh] = t;
+                });
+            }
+        });
+        let (buf, starts, tables) = (&buf, &starts, &tables);
+        std::thread::scope(|s| {
+            for t in 0..threads {
+                s.spawn(move || {
+                    let mut k = t;
+                    while k < per_group {
+                        let mut table = tables[first + k].lock().unwrap_or_else(|e| e.into_inner());
+                        for &[id, lo, hi] in &buf[starts[k]..starts[k + 1]] {
+                            let hash = u64::from(lo) | (u64::from(hi) << 32);
+                            table.insert_unique(hash, id, |&o| exprs.get(o).hash());
+                        }
+                        k += threads;
+                    }
+                });
+            }
+        });
     }
-    tables.into_boxed_slice()
+    tables
+        .into_iter()
+        .map(|t| t.into_inner().unwrap_or_else(|e| e.into_inner()))
+        .collect()
 }
 
 #[cfg(test)]

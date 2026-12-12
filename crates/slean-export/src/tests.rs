@@ -196,7 +196,7 @@ fn names_interned_by_parsers_do_not_matter() {
         };
         text.push_str(&format!(
             "{{\"in\":{name},\"str\":{{\"pre\":{pre},\"str\":\"n{}\"}}}}\n",
-            i % 97
+            i
         ));
         if i % 3 == 0 {
             name += 1;
