@@ -2372,8 +2372,6 @@ _private.Lean.Elab.Util.0.Lean.Elab.initFn._@.Lean.Elab.Util.1238572749._hygCtx.
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Parser.Command.visibility.ofBool
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Parser.Command.visibility.ofAttrKind
 
-_private.Lean.Elab.ComputedFields.0.Lean.Elab.ComputedFields.initFn._@.Lean.Elab.ComputedFields.4242877025._hygCtx._hyg.2 = trace_startup::init_fn_computed_field_attr
-_private.Lean.Elab.ComputedFields.0.Lean.Elab.ComputedFields.initFn._lam_0._@.Lean.Elab.ComputedFields.4242877025._hygCtx._hyg.2 = trace_startup::init_fn_computed_field_attr_lam_0 (via Lean.Core.CoreM)
 # ---- generated constants: `cargo xtask abi-gen --constants` (spec 016 FR46); do not edit ----
 Lean.Elab.instToFormatAttribute = gen_constants::c_l_lean_elab_insttoformatattribute
 Lean.Elab.mkAttrKindGlobal = gen_constants::c_l_lean_elab_mkattrkindglobal
