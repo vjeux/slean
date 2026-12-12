@@ -133,7 +133,8 @@ pub fn eval_meta_eval(
                 2,
                 true,
             );
-            m.inner_mut().modify_env(|_| env);
+            // `withoutModifyingEnv`'s `setEnv env` in `MetaM` (the Meta cache reset too).
+            crate::port_util::meta_modify_env(m, |_| env);
             r
         },
         |m, ex| {
