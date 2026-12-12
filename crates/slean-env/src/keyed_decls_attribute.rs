@@ -562,3 +562,36 @@ pub fn init(
     ))?;
     Ok(KeyedDeclsAttribute::mk(df, table_ref, ext))
 }
+
+/// `evalIdentKey stx` (`AttrM`): the attribute's identifier as the key; for a constant, its
+/// module recorded as a (non-`meta`) extra use and, with info trees on, its constant info added
+/// (`Elab.addConstInfo`, slean-elab's port through `CoreM`'s instances).
+pub fn eval_ident_key(
+    m: &mut lean_types::monad::CoreM<'_>,
+    stx: lean_types::init::prelude::Syntax,
+) -> CoreResult<Name> {
+    use lean_calls::lean::core_m as cm;
+    use lean_types::lean::core_m::StateApi as _;
+    use lean_types::lean::elab::info_tree::types::InfoStateApi as _;
+    let stx = crate::attributes::get_ident(m, stx)?;
+    let kind = lean_calls::init::prelude::get_id(&stx);
+    let env = m.with_state(|s| s.env().clone());
+    if crate::environment::contains(env, kind.clone(), true) {
+        crate::extra_mod_uses::record_extra_mod_use_from_decl(m, &kind, false)?;
+        if m.with_state(|s| s.info_state().enabled()) {
+            let act = lean_calls::lean::elab::info_tree::main::add_const_info::<Obj>(
+                cm::INST_MONAD_CORE_M.get().clone(),
+                cm::INST_MONAD_INFO_TREE_CORE_M.get().clone(),
+                cm::INST_MONAD_ENV_CORE_M.get().clone(),
+                crate::label_attribute::CORE_MONAD_ERROR.get().clone(),
+                stx,
+                kind.clone(),
+                lean_types::Option::none(),
+            );
+            lean_obj::closure::Closure::cast_ref(&act)
+                .call(m, Vec::new())
+                .map_err(lean_types::lean::exception::Exception::from_obj)?;
+        }
+    }
+    Ok(kind)
+}

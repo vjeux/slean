@@ -742,6 +742,11 @@ pub fn category_parser_parenthesizer(
 }
 
 /// `term.parenthesizer prec`.
+#[lean_obj::builtin_category_parenthesizer(
+    "term",
+    decl = "Lean.PrettyPrinter.Parenthesizer.term.parenthesizer",
+    lean_src = "Lean/PrettyPrinter/Parenthesizer.lean:380"
+)]
 pub fn term_parenthesizer(m: &mut ParenthesizerM<'_>, prec: &Nat) -> PResult<Obj> {
     let cat = static_name!("term").clone();
     maybe_parenthesize(m, &cat, true, orig::wrap_parens, prec, |m| {
@@ -763,6 +768,11 @@ fn paren_node(k: Name, stx: Syntax) -> Syntax {
 }
 
 /// `tactic.parenthesizer prec`.
+#[lean_obj::builtin_category_parenthesizer(
+    "tactic",
+    decl = "Lean.PrettyPrinter.Parenthesizer.tactic.parenthesizer",
+    lean_src = "Lean/PrettyPrinter/Parenthesizer.lean:397"
+)]
 pub fn tactic_parenthesizer(m: &mut ParenthesizerM<'_>, prec: &Nat) -> PResult<Obj> {
     let cat = static_name!("tactic").clone();
     let k = static_name!("Lean", "Parser", "Tactic", "paren").clone();
@@ -777,6 +787,11 @@ pub fn tactic_parenthesizer(m: &mut ParenthesizerM<'_>, prec: &Nat) -> PResult<O
 }
 
 /// `level.parenthesizer prec`.
+#[lean_obj::builtin_category_parenthesizer(
+    "level",
+    decl = "Lean.PrettyPrinter.Parenthesizer.level.parenthesizer",
+    lean_src = "Lean/PrettyPrinter/Parenthesizer.lean:402"
+)]
 pub fn level_parenthesizer(m: &mut ParenthesizerM<'_>, prec: &Nat) -> PResult<Obj> {
     let cat = static_name!("level").clone();
     let k = static_name!("Lean", "Parser", "Level", "paren").clone();

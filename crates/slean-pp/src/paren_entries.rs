@@ -137,27 +137,62 @@ entries! {
     raw_stx_parenthesizer(prec: &Nat) => |m| p::go_left_parenthesizer(m);
 }
 
+/// `@[builtin_category_parenthesizer rawStx] def rawStx.parenthesizer` (spec 002 FR19): its
+/// registration; the port entry is `raw_stx_parenthesizer` above, built by the table macro.
+#[lean_obj::builtin_category_parenthesizer(
+    "rawStx",
+    decl = "Lean.PrettyPrinter.Parenthesizer.rawStx.parenthesizer",
+    lean_src = "Lean/PrettyPrinter/Parenthesizer.lean:407"
+)]
+#[allow(dead_code)]
+fn raw_stx_parenthesizer_registration() {}
+
 // src/Lean/Parser.lean:76-80: the token kinds' parenthesizers, `@[builtin_parenthesizer <kind>]`
 // registrations of the generated `Parser.Term` combinators (whose own registrations carry the
 // parser's name, not the kind).
 
 /// `ident.parenthesizer := Parser.Term.ident.parenthesizer`.
+#[lean_obj::builtin_parenthesizer(
+    "ident",
+    decl = "Lean.PrettyPrinter.Parenthesizer.ident.parenthesizer",
+    lean_src = "Lean/Parser.lean:76"
+)]
 pub fn ident_parenthesizer(m: &mut ParenthesizerM<'_>) -> PResult<()> {
     lean_calls::lean::parser::term::ident_parenthesizer(m).map(drop)
 }
 /// `numLit.parenthesizer := Parser.Term.num.parenthesizer`.
+#[lean_obj::builtin_parenthesizer(
+    "num",
+    decl = "Lean.PrettyPrinter.Parenthesizer.numLit.parenthesizer",
+    lean_src = "Lean/Parser.lean:77"
+)]
 pub fn num_lit_parenthesizer(m: &mut ParenthesizerM<'_>) -> PResult<()> {
     lean_calls::lean::parser::term::num_parenthesizer(m).map(drop)
 }
 /// `scientificLit.parenthesizer := Parser.Term.scientific.parenthesizer`.
+#[lean_obj::builtin_parenthesizer(
+    "scientific",
+    decl = "Lean.PrettyPrinter.Parenthesizer.scientificLit.parenthesizer",
+    lean_src = "Lean/Parser.lean:78"
+)]
 pub fn scientific_lit_parenthesizer(m: &mut ParenthesizerM<'_>) -> PResult<()> {
     lean_calls::lean::parser::term::scientific_parenthesizer(m).map(drop)
 }
 /// `charLit.parenthesizer := Parser.Term.char.parenthesizer`.
+#[lean_obj::builtin_parenthesizer(
+    "char",
+    decl = "Lean.PrettyPrinter.Parenthesizer.charLit.parenthesizer",
+    lean_src = "Lean/Parser.lean:79"
+)]
 pub fn char_lit_parenthesizer(m: &mut ParenthesizerM<'_>) -> PResult<()> {
     lean_calls::lean::parser::term::char_parenthesizer(m).map(drop)
 }
 /// `strLit.parenthesizer := Parser.Term.str.parenthesizer`.
+#[lean_obj::builtin_parenthesizer(
+    "str",
+    decl = "Lean.PrettyPrinter.Parenthesizer.strLit.parenthesizer",
+    lean_src = "Lean/Parser.lean:80"
+)]
 pub fn str_lit_parenthesizer(m: &mut ParenthesizerM<'_>) -> PResult<()> {
     lean_calls::lean::parser::term::str_parenthesizer(m).map(drop)
 }

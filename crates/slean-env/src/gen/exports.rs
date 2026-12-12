@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 93a11b19e6d5de2e
+//! ports.txt fingerprint: 1983037eb67eb651
 
 lean_obj::export! {
     module lean_adddecl = "Lean.AddDecl";
@@ -4353,6 +4353,14 @@ lean_obj::export! {
     port "_private.Lean.Hygiene.0.Lean.initFn._@.Lean.Hygiene.3990390237._hygCtx._hyg.4" = crate::options_startup::init_fn_pp_sanitize_names {
         fn l___private_Lean_Hygiene_0__Lean_initFn_00___x40_Lean_Hygiene_3990390237____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
         boxed l___private_Lean_Hygiene_0__Lean_initFn_00___x40_Lean_Hygiene_3990390237____hygCtx___hyg_4____boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_keyeddeclsattribute_pending;
+    port "Lean.KeyedDeclsAttribute.evalIdentKey" = crate::keyed_decls_attribute::eval_ident_key {
+        fn l_Lean_KeyedDeclsAttribute_evalIdentKey(x0: lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: void) -> eio lean_types::init::prelude::Name via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_KeyedDeclsAttribute_evalIdentKey___boxed;
     }
 }
 

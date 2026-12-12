@@ -187,6 +187,8 @@ lean_obj::global! {
     pub static INST_MONAD_CORE_M: lean_types::init::prelude::Monad<lean_obj::Obj> = "l_Lean_Core_instMonadCoreM";
     /// `Lean.Core.stderrAsMessages`
     pub static STDERR_AS_MESSAGES: lean_types::lean::data::options::Option<lean_types::Boxed<bool>> = "l_Lean_Core_stderrAsMessages";
+    /// `Lean.Core.instMonadInfoTreeCoreM`
+    pub static INST_MONAD_INFO_TREE_CORE_M: lean_types::lean::elab::info_tree::types::MonadInfoTree<lean_obj::Obj> = "l_Lean_Core_instMonadInfoTreeCoreM";
     /// `Lean.diagnostics.threshold`
     pub static THRESHOLD: lean_types::lean::data::options::Option<lean_obj::Nat> = "l_Lean_diagnostics_threshold";
     /// `Lean.useDiagnosticMsg`
