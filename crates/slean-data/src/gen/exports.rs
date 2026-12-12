@@ -12545,6 +12545,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [constant l_Lean_ForEachExprWhere_cacheSize "Lean.ForEachExprWhere.cacheSize" usize, constant l_Lean_ForEachExprWhere_initCache "Lean.ForEachExprWhere.initCache"] meta [];
     global l_Lean_ForEachExprWhere_cacheSize: usize = crate::util::for_each_expr_where::cache_size;
     global l___private_Lean_Util_ForEachExprWhere_0__Lean_ForEachExprWhere_notAnExpr = crate::util::for_each_expr_where::not_an_expr;
     global l_Lean_ForEachExprWhere_initCache = crate::util::for_each_expr_where::init_cache;
@@ -13742,6 +13743,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [constant l_Lean_Expr_ReplaceLevelImpl_cacheSize "Lean.Expr.ReplaceLevelImpl.cacheSize" usize, constant l_Lean_Expr_ReplaceLevelImpl_initCache "Lean.Expr.ReplaceLevelImpl.initCache"] meta [];
     port "Lean.Level.replace" = crate::util::replace_level::level_replace {
         fn l_Lean_Level_replace(x0: lean_obj::Obj, x1: lean_types::lean::level::Level) -> lean_types::lean::level::Level;
     }
