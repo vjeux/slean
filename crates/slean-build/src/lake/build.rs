@@ -704,15 +704,6 @@ fn resolve_target(
     roots: &mut Vec<(usize, usize, Name)>,
     exes: &mut Vec<(usize, usize)>,
 ) -> Result<(), String> {
-    let lib_modules = |pi: usize, li: usize, roots: &mut Vec<(usize, usize, Name)>| {
-        let p = &ws.packages[pi];
-        let lib = &p.config.lean_libs[li];
-        let mut names = Vec::new();
-        for g in &lib.globs {
-            glob_modules(&p.lib_src_dir(lib), g, &mut names);
-        }
-        roots.extend(names.into_iter().map(|n| (pi, li, n)));
-    };
     let (pkg, rest) = match t.split_once('/') {
         Some((p, r)) => (Some(p.trim_start_matches('@')), r),
         None if t.starts_with('@') => (Some(&t[1..]), ""),
@@ -737,12 +728,8 @@ fn resolve_target(
         // A package: its default targets, which must be libraries.
         for &pi in &pkgs {
             for d in ws.packages[pi].config.default_targets.clone() {
-                resolve_target(
-                    ws,
-                    &format!("{}/{d}", ws.packages[pi].base_name),
-                    roots,
-                    exes,
-                )?;
+                let t = format!("{}/{d}", ws.packages[pi].base_name);
+                resolve_name(ws, &t, &[pi], d, false, roots, exes)?;
             }
         }
         return Ok(());
@@ -759,8 +746,39 @@ fn resolve_target(
         roots.push((pi, li, name));
         return Ok(());
     }
-    let name = Name::from_dotted(rest);
-    for &pi in &pkgs {
+    resolve_name(
+        ws,
+        t,
+        &pkgs,
+        Name::from_dotted(rest),
+        pkg.is_none(),
+        roots,
+        exes,
+    )
+}
+
+/// The target `name` (written `t`) of the first of `pkgs` that declares it: a library's modules
+/// or an executable's root module; else, with `modules`, the module of that name. Default
+/// targets come here as names, since one like `lean-svm` reads differently once escaped.
+fn resolve_name(
+    ws: &Workspace,
+    t: &str,
+    pkgs: &[usize],
+    name: Name,
+    modules: bool,
+    roots: &mut Vec<(usize, usize, Name)>,
+    exes: &mut Vec<(usize, usize)>,
+) -> Result<(), String> {
+    let lib_modules = |pi: usize, li: usize, roots: &mut Vec<(usize, usize, Name)>| {
+        let p = &ws.packages[pi];
+        let lib = &p.config.lean_libs[li];
+        let mut names = Vec::new();
+        for g in &lib.globs {
+            glob_modules(&p.lib_src_dir(lib), g, &mut names);
+        }
+        roots.extend(names.into_iter().map(|n| (pi, li, n)));
+    };
+    for &pi in pkgs {
         let p = &ws.packages[pi];
         if let Some(li) = p.config.lean_libs.iter().position(|l| l.name == name) {
             // A library target builds its `defaultFacets`; slean-build builds `leanArts`.
@@ -791,9 +809,7 @@ fn resolve_target(
             return Ok(());
         }
     }
-    if pkg.is_none()
-        && let Some(&(pi, li)) = ws.find_modules(&name).first()
-    {
+    if modules && let Some(&(pi, li)) = ws.find_modules(&name).first() {
         roots.push((pi, li, name));
         return Ok(());
     }
@@ -814,7 +830,8 @@ impl Plan {
                 );
             }
             for d in defaults {
-                resolve_target(&ws, &d.to_string(), &mut roots, &mut exes)?;
+                let t = d.to_string();
+                resolve_name(&ws, &t, &[0], d, true, &mut roots, &mut exes)?;
             }
         } else {
             for t in targets {

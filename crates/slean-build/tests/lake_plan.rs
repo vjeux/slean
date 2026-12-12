@@ -274,6 +274,14 @@ fn executables_plan_as_lake_does() {
         plan_with(&[]).unwrap().lake_job_count(),
         1 + 2 * 4 + 3 + 1 + 1
     );
+    // A default target whose name Lean escapes (`«my-app»`).
+    write(
+        &root.join("lakefile.toml"),
+        "name = \"app\"\ndefaultTargets = [\"my-app\"]\n\n[[lean_lib]]\nname = \"Foo\"\n\n[[lean_exe]]\nname = \"my-app\"\nroot = \"Main\"\nsrcDir = \"app\"\n",
+    );
+    let p = plan_with(&[]).unwrap();
+    assert_eq!(p.exes[0].file, root.join(".lake/build/bin/my-app"));
+    assert!(!p.exes[0].support_interpreter);
     // An executable that needs other targets, or whose root a library builds, goes to Lake.
     write(
         &root.join("lakefile.toml"),
