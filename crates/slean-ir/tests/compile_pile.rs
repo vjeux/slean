@@ -15,24 +15,29 @@ fn pile(dir: &str, run_args: &[&str], min_tests: usize) {
     let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("tests")
         .join(dir);
+    // `--hot` compiles every function at its first interpreted run; `--rc-helpers` and
+    // `--rc-inline` then count references in JIT code one way in every batch (`SLEAN_JIT_RC`).
+    let mut run_env = Vec::new();
+    if run_args.contains(&"--hot") {
+        run_env.push(("SLEAN_JIT".to_string(), "1".to_string()));
+        run_env.push(("SLEAN_JIT_THRESHOLD".to_string(), "1".to_string()));
+    }
+    for (arg, mode) in [("--rc-helpers", "helpers"), ("--rc-inline", "inline")] {
+        if run_args.contains(&arg) {
+            run_env.push(("SLEAN_JIT_RC".to_string(), mode.to_string()));
+        }
+    }
     let tools = Tools {
         lean: sysroot.join("bin").join("lean"),
         slean_ir: PathBuf::from(env!("CARGO_BIN_EXE_slean-ir")),
         sysroot,
         run_args: run_args
             .iter()
-            .filter(|s| **s != "--aot" && **s != "--hot")
+            .filter(|s| !["--aot", "--hot", "--rc-helpers", "--rc-inline"].contains(*s))
             .map(|s| s.to_string())
             .collect(),
         aot: run_args.contains(&"--aot"),
-        run_env: if run_args.contains(&"--hot") {
-            vec![
-                ("SLEAN_JIT".to_string(), "1".to_string()),
-                ("SLEAN_JIT_THRESHOLD".to_string(), "1".to_string()),
-            ]
-        } else {
-            Vec::new()
-        },
+        run_env,
         tmp: std::env::temp_dir().join(format!(
             "slean-ir-pile-{}-{dir}{}",
             std::process::id(),
@@ -101,6 +106,18 @@ fn compile_pile_hot() {
 #[test]
 fn jit_pile_hot() {
     pile("jit", &["--hot"], 1);
+}
+
+/// spec 015 FR11: JIT code counting references through the shared helpers, in every batch, and
+/// inline, in every batch, runs every test as the interpreter does.
+#[test]
+fn compile_pile_hot_rc_helpers() {
+    pile("compile", &["--hot", "--rc-helpers"], 30);
+}
+
+#[test]
+fn compile_pile_hot_rc_inline() {
+    pile("compile", &["--hot", "--rc-inline"], 30);
 }
 
 /// Runs `tests/jit/<file>` with `SLEAN_JIT=1` and the threshold `threshold`: its outcome, and the

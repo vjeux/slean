@@ -616,6 +616,7 @@ fn compile_module_with(
         funcs: HashMap::new(),
         rt: HashMap::new(),
         defined: HashMap::new(),
+        inline_rc: true,
     };
     let mut stats = Stats::default();
     let regular_init: std::collections::HashSet<&Name> = info
