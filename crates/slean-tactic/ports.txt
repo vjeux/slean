@@ -610,6 +610,7 @@ _private.Lean.Elab.Deriving.ToExpr.0.Lean.Elab.Deriving.ToExpr.mkAuxFunction = e
 _private.Lean.Elab.Deriving.ToExpr.0.Lean.Elab.Deriving.ToExpr.mkAuxFunctions = elab::deriving::to_expr::exports::mk_aux_functions
 _private.Lean.Elab.Deriving.ToExpr.0.Lean.Elab.Deriving.ToExpr.mkInstanceCmds = elab::deriving::to_expr::exports::mk_instance_cmds
 _private.Lean.Elab.Deriving.ToExpr.0.Lean.Elab.Deriving.ToExpr.mkToExprInstanceCmds = elab::deriving::to_expr::exports::mk_to_expr_instance_cmds
+_private.Lean.Elab.Deriving.ToExpr.0.Lean.Elab.Deriving.ToExpr.mkToExprInstanceHandler = elab::deriving::to_expr::exports::mk_to_expr_instance_handler
 Lean.Elab.Tactic.saveState = elab::tactic::basic::exports::save_state
 Lean.Elab.Tactic.SavedState.restore = elab::tactic::basic::exports::saved_state_restore
 Lean.Elab.Tactic.mkTacticInfo = elab::tactic::basic::exports::mk_tactic_info

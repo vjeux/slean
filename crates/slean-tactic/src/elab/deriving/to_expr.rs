@@ -1,7 +1,7 @@
 //! Port of Lean v4.36.0's `Lean.Elab.Deriving.ToExpr` (Lean/Elab/Deriving/ToExpr.lean): the
 //! `ToExpr` deriving handler's code generation.
 //!
-//! Not ported yet (the compiled original runs): `mkToExprInstanceHandler` (CommandElabM).
+//! `mkToExprInstanceHandler` (CommandElabM) included.
 
 use super::util::{self as u, K_APP, K_DECL_ID, K_DECL_MODIFIERS, K_DECLARATION};
 use super::util::{K_DECL_VAL_SIMPLE, K_EXPLICIT, K_EXPLICIT_BINDER, K_LET_DECL, K_LET_ID};
@@ -799,6 +799,54 @@ fn null_args(s: &Syntax) -> Option<Vec<Syntax>> {
     }
 }
 
+/// `mkToExprInstanceHandler declNames` (private): for inductive types only (and at least one),
+/// the commands of `mkToExprInstanceCmds` built in a fresh macro scope (`liftTermElabM`) and
+/// elaborated as one null node with `autoImplicit` on (`withScope`), for universe levels.
+pub fn mk_to_expr_instance_handler(
+    c: &mut lean_types::monad::CommandM<'_>,
+    decl_names: &[Name],
+) -> MetaResult<bool> {
+    use lean_obj::Value as _;
+    use lean_types::lean::elab::command::scope::ScopeApi as _;
+    use lean_types::lean::elab::command::{ContextApi as _, StateApi as _};
+    if !(super::util::cmd::all_inductive(c, decl_names) && !decl_names.is_empty()) {
+        return Ok(false);
+    }
+    // `withFreshMacroScope <| liftTermElabM <| mkToExprInstanceCmds declNames`
+    let fresh = c.with_state(|s| s.next_macro_scope().clone());
+    let next = fresh.add(&Nat::small(1));
+    c.state().update(|s| s.with_next_macro_scope(next));
+    let ctx = c.ctx().clone().with_curr_macro_scope(fresh);
+    let names = LArray::from_vec(decl_names.to_vec());
+    let cmds = c.with_ctx(&ctx, |c| {
+        super::util::cmd::lift_term(c, vec![names.into_obj()], |t, caps| {
+            let names: Vec<Name> = LArray::<Name>::cast_ref(&caps[0]).iter().cloned().collect();
+            Ok(LArray::from_vec(mk_to_expr_instance_cmds(t, &names)?))
+        })
+    })?;
+    let stx = lean_calls::init::prelude::mk_null_node(cmds);
+    // `withScope (fun scope => { scope with opts := autoImplicit.set scope.opts true })`
+    let scopes = c.with_state(|s| s.scopes().clone());
+    let lean_types::containers::ListView::Cons { head: h, tail: t } = scopes.view() else {
+        lean_calls::lean::elab::command::elab_command(c, stx)?;
+        return Ok(true);
+    };
+    let opts = lean_calls::lean::data::options::set_bool(
+        h.opts().clone(),
+        crate::elab::deriving::dotted(&["autoImplicit"]),
+        true,
+    );
+    let h2 = h.clone().with_opts(opts);
+    let (h, t) = (h.clone(), t.clone());
+    c.state()
+        .update(|s| s.with_scopes(lean_types::List::cons(h2, t.clone())));
+    let r = lean_calls::lean::elab::command::elab_command(c, stx);
+    c.state()
+        .update(|s| s.with_scopes(lean_types::List::cons(h, t)));
+    r?;
+    Ok(true)
+}
+
 /// Exported entry points (Lean's ABI shapes; generated exports call these).
 pub mod exports {
     use super::*;
@@ -925,5 +973,14 @@ pub mod exports {
         Ok(LArray::from_vec(super::mk_to_expr_instance_cmds(
             t, &names,
         )?))
+    }
+
+    pub fn mk_to_expr_instance_handler(
+        c: &mut lean_types::monad::CommandM<'_>,
+        decl_names: LArray<Name>,
+    ) -> MetaResult<bool> {
+        crate::init_ports();
+        let names: Vec<Name> = decl_names.iter().cloned().collect();
+        super::mk_to_expr_instance_handler(c, &names)
     }
 }
