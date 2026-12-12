@@ -1,0 +1,49 @@
+**ID**: `033-batch-verification` · **Created**: 2026-12-12 · **Status**: Draft · **Decider**: vjeux · **Owner**: perf-snapshot · **Builds on**: spec 001, spec 032
+
+# Batch verification
+
+> The key words **MUST**, **MUST NOT**, **SHOULD**, **SHOULD NOT** and **MAY** are to be interpreted as described in RFC 2119 and RFC 8174 when, and only when, they appear in capitals.
+
+## Intent
+
+Reinforcement learning on proofs checks thousands of independent small files: the same header, usually `import Mathlib`, and one theorem with a candidate proof. Checking each file with its own `lean` process imports the header every time (gigabytes with Mathlib) and keeps one multi-GB process per parallel job. The Kimina Lean Server (arXiv:2504.21230) keeps REPL processes whose imports match a request's header. `slean verify-batch` goes further: one process per header imports it once and elaborates every file's commands on the imported environment in parallel, all files sharing it by reference. A file's verdict is the one `lean <file>` gives. The code is `crates/slean-cli/src/verify_batch.rs` (with `crates/slean-snapshot-client/src/batch.rs`) and `cargo xtask verify-batch`.
+
+## Requirements
+
+- **FR1 — Command.** `slean verify-batch [IN | -] [--out OUT] [--jobs N] [--timeout-ms T] [--forbid-axioms] [--kernel-replay] [--strict]` MUST read one JSON object per line, `{id, code}` or `{id, path}`, and write one JSON line per input, in input order: `{id, ok, errors, sorry, axioms, messages, elapsedMs}`. `messages` are `{severity, line, column, text}`, lines counted in the whole file. A summary goes to stderr.
+- **FR2 — Header groups.** Files MUST be grouped by their header: the leading `module`, `prelude` and `import` lines, comments and blank lines skipped. Each group MUST run in one process (a child `slean verify-batch --worker`, FR6), because an import's initializers register environment extensions that an earlier import set's environments do not know. That process imports the group's header once (`Lean.Elab.processHeaderCore`, as `lean` does).
+- **FR3 — Elaboration.** Each file's commands MUST be elaborated on its group's imported environment by `Lean.Elab.process`, the command loop `lean` runs after the header, with the options `lean` runs a file with (`internal.cmdlineSnapshots` and `Elab.async` on), on up to `--jobs` (default: the machine's parallelism) tasks of Lean's thread pool. Files are independent: a declaration of one file is not visible in another.
+- **FR4 — Verdict.** `errors` MUST count the file's error messages, `sorry` MUST say whether a "declaration uses `sorry`" warning was logged, and `ok` MUST mean neither. A header that fails to import MUST fail every file of its group with the import's error.
+- **FR5 — Agreement.** For every file of the end-to-end batch and of the Mathlib benchmark, the verdict (an error, a `sorry`, `ok`) MUST equal the reference Lean's on the file.
+- **FR6 — Crash isolation.** A file that brings its checking process down (a stack overflow, an abort) MUST NOT take any other file with it. Workers report each file as it starts and as it finishes; when one dies, the files it had not started MUST run in a new worker, and each file it was running MUST run alone, failing with "the checker crashed on this file" (and the worker's exit status) if its worker dies again. Workers write no core files. A worker's reports carry a nonce its parent gives it on its first input line, and the parent MUST ignore every other line, so that a checked file writing to the worker's stdout (around `#eval`'s stream isolation) cannot forge a verdict; a file that ends its worker (`IO.Process.exit` in `#eval`) fails as a crash, where `lean <file>` would report no error.
+- **FR7 — Wall-clock limit.** With `--timeout-ms T`, a file still running T ms after it started MUST fail with a `timeout` error: its worker is stopped, and the worker's other unfinished files run again as in FR6 (a stopped worker's files are not crash suspects). Without it, files are limited by heartbeats (the `maxHeartbeats` option), as in `lean`.
+- **FR8 — Axioms.** Each result MUST list in `axioms` the axioms the file's declarations depend on beyond `propext`, `Classical.choice` and `Quot.sound` (`sorryAx` being the `sorry` verdict): an `axiom` the file declares, the axiom `native_decide` adds for its result (`<decl>._native.native_decide.ax_…`). `lean <file>` accepts such files, and so does `ok` by default (FR5); with `--forbid-axioms`, a file with any is not `ok`.
+- **FR9 — Kernel replay.** With `--kernel-replay`, the constants a file added MUST be replayed through the kernel from the imported environment (`Lean.Kernel.Environment.replay`, what `leanchecker` runs), whatever options or metaprograms added them, and a file whose replay fails is not `ok`: `set_option debug.skipKernelTC true` with a metaprogram's `addDecl` proves `False` with no error, no `sorry` and no axiom, which `lean <file>` accepts. `--strict` is `--forbid-axioms` and `--kernel-replay`.
+
+## Verification plan
+
+| Req | Verification | Level |
+|---|---|---|
+| FR1 | `xtask verify-batch` | integration |
+| FR2 | `verify_batch_header_keys`; `xtask verify-batch` | unit, integration |
+| FR3 | `xtask verify-batch` | integration |
+| FR4 | `xtask verify-batch` | integration |
+| FR5 | `xtask verify-batch` | integration, corpus |
+| FR6 | `xtask verify-batch` | integration |
+| FR7 | `xtask verify-batch` | integration |
+| FR8 | `xtask verify-batch` | integration |
+| FR9 | `xtask verify-batch` | integration |
+
+## Decision log
+
+### DEC-1 — The Kimina row of perf/OPPORTUNITIES.md
+
+The coordinator gave the perf-snapshot track the import-header pooling row (spec 002 DEC-9 lists the optimization tracks) on Dec 12, 2026. perf-daemon's `slean daemon` (spec 030) already reuses an imported header across consecutive checks; it serves one request at a time and records what incremental builds need, so batch verification is a separate command, agreed with perf-daemon. Dec 12, 2026.
+
+### DEC-2 — In process, on the pool, one process per header
+
+A file's commands run on tasks of one process sharing the imported environment, instead of a pool of REPL processes each holding its own copy: the environment is the memory and the import is the time. Two different import sets never share a process (FR2). Files run on Lean's thread pool, whose threads live on, as the snapshot RPC's candidates do (spec 032 FR3). Dec 12, 2026.
+
+## Open questions
+
+- **OQ2 — Message order.** Messages come from the snapshots in the order Lean's language processor collects them, which can differ from `lean`'s printed order (the verdict does not depend on it).

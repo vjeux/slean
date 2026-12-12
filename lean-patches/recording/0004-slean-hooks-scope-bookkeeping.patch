@@ -1,0 +1,77 @@
+diff --git a/src/Lean/Environment.lean b/src/Lean/Environment.lean
+index e1a8b68..0aaae17 100644
+--- a/src/Lean/Environment.lean
++++ b/src/Lean/Environment.lean
+@@ -991,6 +991,12 @@ opaque sleanHookStructuralBegin (env : Environment) : Environment
+ /-- slean hook: the bookkeeping started by `sleanHookStructuralBegin` ended. The identity on `env`. -/
+ @[extern "slean_hook_structural_end"]
+ opaque sleanHookStructuralEnd (env : Environment) : Environment
++/--
++slean hook: the next extension write activates namespace `ns`'s scoped entries, so it is a
++function of `ns` and of the extension's entries. The identity on `env`.
++-/
++@[extern "slean_hook_scoped_activate"]
++opaque sleanHookScopedActivate (ns : @& Name) (env : Environment) : Environment
+ 
+ /--
+ Looks up the given declaration name in the environment, avoiding forcing any in-progress elaboration
+diff --git a/src/Lean/ScopedEnvExtension.lean b/src/Lean/ScopedEnvExtension.lean
+index 7c2c06b..f01bc77 100644
+--- a/src/Lean/ScopedEnvExtension.lean
++++ b/src/Lean/ScopedEnvExtension.lean
+@@ -228,8 +228,10 @@ to turn off delimiting of local entries across multiple implicit scope levels
+ (e.g. those introduced by compound `namespace A.B.C` expansions).
+ -/
+ def ScopedEnvExtension.setDelimitsLocal (ext : ScopedEnvExtension α β σ) (env : Environment) (depth : Nat) : Environment :=
++  -- slean's lean-patches: scope bookkeeping, like `pushScope` and `popScope`.
++  Environment.sleanHookStructuralEnd <|
+   -- only affects where later local entries go
+-  ext.modifyScopes env (changed := false) fun s =>
++  ext.modifyScopes (Environment.sleanHookStructuralBegin env) (changed := false) fun s =>
+     {s with stateStack := go depth s.stateStack}
+ where
+   go : Nat → List (State σ) → List (State σ)
+@@ -308,7 +310,9 @@ def ScopedEnvExtension.activateScoped (ext : ScopedEnvExtension α β σ) (env :
+     ext.modifyScopes env (changed := bs?.isSome) (changedDecls := decls) fun s =>
+       { s with stateStack := top :: stack }
+   if bs?.isSome then
+-    Environment.sleanHookStructuralBegin (write (Environment.sleanHookStructuralEnd env))
++    -- The write is a function of the namespace and the extension's entries.
++    Environment.sleanHookStructuralBegin
++      (write (Environment.sleanHookScopedActivate namespaceName (Environment.sleanHookStructuralEnd env)))
+   else
+     write env
+ 
+diff --git a/src/runtime/object.cpp b/src/runtime/object.cpp
+index 4190e23..3d4ead4 100644
+--- a/src/runtime/object.cpp
++++ b/src/runtime/object.cpp
+@@ -3050,6 +3050,7 @@ struct slean_hooks {
+     obj_res (*keyed_end_expr)(b_obj_arg, b_obj_arg, uint8, obj_arg);
+     obj_res (*command_output)(b_obj_arg, b_obj_arg, obj_arg);
+     obj_res (*ext_entries)(b_obj_arg, obj_arg);
++    obj_res (*scoped_activate)(b_obj_arg, obj_arg);
+ };
+ static slean_hooks g_slean_hooks;
+ extern "C" LEAN_EXPORT bool slean_hooks_register(slean_hooks const * h) {
+@@ -3112,5 +3113,8 @@ extern "C" LEAN_EXPORT obj_res slean_hook_command_output(b_obj_arg consts, b_obj
+ extern "C" LEAN_EXPORT obj_res slean_hook_ext_entries(b_obj_arg entries, obj_arg s) {
+     return g_slean_hooks.ext_entries ? g_slean_hooks.ext_entries(entries, s) : s;
+ }
++extern "C" LEAN_EXPORT obj_res slean_hook_scoped_activate(b_obj_arg ns, obj_arg env) {
++    return g_slean_hooks.scoped_activate ? g_slean_hooks.scoped_activate(ns, env) : env;
++}
+ 
+ }
+diff --git a/stage0/src/runtime/object.cpp b/stage0/src/runtime/object.cpp
+index 5929603..e8a165d 100644
+--- a/stage0/src/runtime/object.cpp
++++ b/stage0/src/runtime/object.cpp
+@@ -3036,6 +3036,7 @@ extern "C" LEAN_EXPORT obj_res l_Lean_Environment_sleanHookKeyedEndExpr___boxed(
+ extern "C" LEAN_EXPORT obj_res l_Lean_Language_Lean_sleanHooksWantOutputs___boxed(obj_arg) { return lean_box(0); }
+ extern "C" LEAN_EXPORT obj_res l_Lean_Language_Lean_sleanHookCommandOutput___boxed(obj_arg consts, obj_arg msgs, obj_arg s) { lean_dec(consts); lean_dec(msgs); return s; }
+ extern "C" LEAN_EXPORT obj_res l_Lean_Language_Lean_sleanHookExtEntries___boxed(obj_arg entries, obj_arg s) { lean_dec(entries); return s; }
++extern "C" LEAN_EXPORT obj_res l_Lean_Environment_sleanHookScopedActivate___boxed(obj_arg ns, obj_arg env) { lean_dec(ns); return env; }
+ 
+ 
+ }

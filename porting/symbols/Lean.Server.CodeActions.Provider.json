@@ -1,0 +1,5 @@
+{"module": "Lean.Server.CodeActions.Provider", "symbols": [
+{"boxed":null,"by_library":{"Batteries":3,"Lean":1},"decl":"Lean.Server.CodeActions.Provider","form":"init","modules":3,"references":4,"symbol":"initialize_Lean_Server_CodeActions_Provider"},
+{"boxed":"l_Lean_CodeAction_findInfoTree_x3f___boxed","by_library":{"Batteries":3},"decl":"Lean.CodeAction.findInfoTree?","form":"call","modules":2,"references":3,"symbol":"l_Lean_CodeAction_findInfoTree_x3f"},
+{"boxed":null,"by_library":{"Batteries":1},"decl":"Lean.CodeAction.findTactic?","form":"call","modules":1,"references":1,"symbol":"l_Lean_CodeAction_findTactic_x3f"}
+]}

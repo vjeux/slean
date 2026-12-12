@@ -1,0 +1,5 @@
+{"module": "Lean.Widget.Types", "symbols": [
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Widget.Types","form":"init","modules":1,"references":1,"symbol":"initialize_Lean_Widget_Types"},
+{"boxed":null,"by_library":{"Lean":2},"decl":"Lean.Widget.instRpcEncodableWidgetInstance.dec._redArg._@.Lean.Widget.Types.2243429567._hygCtx._hyg.1","form":"call","modules":2,"references":2,"symbol":"l_Lean_Widget_instRpcEncodableWidgetInstance_dec___redArg_00___x40_Lean_Widget_Types_2243429567____hygCtx___hyg_1_"},
+{"boxed":null,"by_library":{"Lean":2},"decl":"Lean.Widget.instRpcEncodableWidgetInstance.enc._@.Lean.Widget.Types.2243429567._hygCtx._hyg.1","form":"call","modules":2,"references":2,"symbol":"l_Lean_Widget_instRpcEncodableWidgetInstance_enc_00___x40_Lean_Widget_Types_2243429567____hygCtx___hyg_1_"}
+]}

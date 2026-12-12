@@ -1,0 +1,4 @@
+{"module": "Lean.BuiltinDocAttr", "symbols": [
+{"boxed":null,"by_library":{"Lean":3},"decl":"Lean.BuiltinDocAttr","form":"init","modules":3,"references":3,"symbol":"initialize_Lean_BuiltinDocAttr"},
+{"boxed":"l_Lean_declareBuiltinDocStringAndRanges___boxed","by_library":{"Lean":6},"decl":"Lean.declareBuiltinDocStringAndRanges","form":"call","modules":3,"references":6,"symbol":"l_Lean_declareBuiltinDocStringAndRanges"}
+]}

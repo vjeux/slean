@@ -1,0 +1,29 @@
+//! Startup code of `Lean.Compiler.LCNF.AuxDeclCache` (`src/Lean/Compiler/LCNF/AuxDeclCache.lean`):
+//! `auxDeclCacheExt`, through the generic `CacheExtension.register` port with
+//! `AuxDeclCacheKey`'s derived `BEq`/`Hashable` and `Name`'s `Inhabited` (the compiled `initFn`
+//! calls its call-site specialization; `BaseTypes`' `baseTypeExt` does the same at `Name`). Ported
+//! by kernel perf (the Sym/LCNF startup slice, for compiler-ir's startup work).
+
+use lean_obj::{Obj, Value as _};
+use lean_types::init::system::io_error::Error as IoError;
+use lean_types::lean::compiler::lcnf::compiler_m::CacheExtension;
+
+/// `builtin_initialize auxDeclCacheExt : CacheExtension AuxDeclCacheKey Name ←
+/// CacheExtension.register`: its `initFn`.
+pub fn init_fn_aux_decl_cache_ext() -> Result<CacheExtension<Obj, Obj>, IoError> {
+    use lean_calls::lean::compiler::lcnf::aux_decl_cache as adc;
+    crate::lcnf::compiler_m_ports::m_entries::cache_extension_register(
+        lean_types::init::prelude::BEq::from_obj(
+            adc::INST_B_EQ_AUX_DECL_CACHE_KEY.get().as_obj().clone(),
+        ),
+        lean_types::init::prelude::Hashable::from_obj(
+            adc::INST_HASHABLE_AUX_DECL_CACHE_KEY.get().as_obj().clone(),
+        ),
+        lean_types::init::prelude::Inhabited::from_obj(
+            lean_calls::init::prelude::INST_INHABITED_NAME
+                .get()
+                .as_obj()
+                .clone(),
+        ),
+    )
+}

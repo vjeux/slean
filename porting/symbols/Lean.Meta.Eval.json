@@ -1,0 +1,6 @@
+{"module": "Lean.Meta.Eval", "symbols": [
+{"boxed":null,"by_library":{"Aesop":1,"Lake":1,"Lean":6,"Mathlib":1,"Plausible":1,"Qq":1},"decl":"Lean.Meta.Eval","form":"init","modules":11,"references":11,"symbol":"initialize_Lean_Meta_Eval"},
+{"boxed":"l_Lean_Meta_evalExpr___redArg___boxed","by_library":{"Lake":4,"Lean":9,"Mathlib":11,"Plausible":4,"Qq":4},"decl":"Lean.Meta.evalExpr._redArg","form":"call","modules":14,"references":32,"symbol":"l_Lean_Meta_evalExpr___redArg"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Meta.evalExpr'._boxed","form":"closure","modules":1,"references":1,"symbol":"l_Lean_Meta_evalExpr_x27___boxed"},
+{"boxed":"l_Lean_Meta_evalExpr_x27___redArg___boxed","by_library":{"Aesop":1,"Lean":2},"decl":"Lean.Meta.evalExpr'._redArg","form":"call","modules":2,"references":3,"symbol":"l_Lean_Meta_evalExpr_x27___redArg"}
+]}

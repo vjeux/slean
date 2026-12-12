@@ -1,0 +1,907 @@
+//! `cargo xtask corpus` (spec 041): real-world Lean packages built end to end by the reference
+//! Lean v4.36.0 and by slean's toolchain from the same prepared tree, compared by exit code,
+//! messages and every file each build writes, with each side's wall time and peak memory.
+//!
+//! Tiers are manifests under `corpus/` ([`manifest::TIERS`]); `--manifest` names any other. A
+//! package is fetched at its pinned commit and prepared once with the reference's Lake
+//! ([`prepare::prepare`]); each side then builds a copy-on-write copy of the prepared tree at
+//! the same path ([`prepare::build_side`]), and the two builds are compared
+//! ([`compare::compare`]). Reports go to `<out>/report.{json,md}`, rewritten after every
+//! package so an interrupted run keeps what it measured.
+
+#![forbid(unsafe_code)]
+
+pub mod bench;
+pub mod bisect;
+pub mod closure;
+pub mod compare;
+pub mod manifest;
+pub mod prepare;
+pub mod report;
+
+use crate::util::repo_root;
+use clap::Parser;
+use compare::Verdict;
+use manifest::{Manifest, Package};
+use prepare::{BuildSetup, Prepared, SideRun};
+use report::{PackageResult, Report};
+use slean_oracle::process;
+use slean_oracle::toolchain::Reference;
+use std::path::{Path, PathBuf};
+use std::time::Duration;
+
+pub const USAGE: &str =
+    "  corpus [run] [--tier smoke|reservoir|mega | --manifest FILE] [--slean DIR] [--filter S]...
+      Build real-world Lake packages end to end with the reference Lean v4.36.0 and with slean's
+      toolchain from the same prepared tree (spec 041); compare exit codes, messages and every
+      file each build writes, with wall time and peak RSS; write <out>/report.{json,md}.
+      `corpus list` prints a selection, `corpus report FILE` reprints a report's table, and
+      `corpus import --harvest FILE --out FILE` makes a manifest from a harvested package list,
+      `corpus bisect REPORT --package P` finds the port behind a differing module, and
+      `corpus bench TREE --toolchain A --toolchain B --rounds N -- lake build …` times a command.
+      `cargo xtask corpus --help` lists the options.
+";
+
+/// Bumped when what a cached reference result holds changes, or how its log and outputs are
+/// normalized (a cached result keeps the normalization it was made with).
+const RESULT_VERSION: u64 = 4;
+
+#[derive(Parser)]
+#[command(
+    name = "cargo xtask corpus",
+    about = "Build real-world Lake packages with the reference Lean v4.36.0 and with slean, and compare (spec 041)"
+)]
+struct CorpusArgs {
+    /// `run` (the default), `list`, `report FILE`, `bisect FILE --package NAME`, `closure DIR...`
+    /// or `import`.
+    #[arg(default_value = "run")]
+    command: String,
+    /// The report `report` prints, or `bisect` reads.
+    files: Vec<PathBuf>,
+    /// `bench`: the toolchains to time the command with (each `bin/` first on PATH).
+    #[arg(long)]
+    toolchain: Vec<PathBuf>,
+    /// `bench`: count user-space instructions too (`perf stat`).
+    #[arg(long)]
+    instructions: bool,
+    /// `bench`: find the ports that cost instructions on the command (one slean `--toolchain`).
+    #[arg(long)]
+    rust_bisect: bool,
+    /// `bench --rust-bisect`: ports kept on in every configuration (one that crashes when
+    /// switched off alone).
+    #[arg(long)]
+    always_on: Vec<String>,
+    /// `bench --rust-bisect`: report ports costing more than this percentage of what every
+    /// port together costs.
+    #[arg(long, default_value_t = 2.0)]
+    threshold_pct: f64,
+    /// `bench`: the command to time, after `--` (its program is the toolchain's).
+    #[arg(last = true)]
+    command_args: Vec<String>,
+    /// `bisect`: the package (its name, or the part after its owner).
+    #[arg(long)]
+    package: Option<String>,
+    /// `bisect`: only these differing modules (default: every module whose outputs differ).
+    #[arg(long)]
+    module: Vec<String>,
+    /// `closure`: only modules whose names start with this.
+    #[arg(long)]
+    prefix: Option<String>,
+    /// `closure`: the smallest closure listed.
+    #[arg(long, default_value_t = 20)]
+    min: usize,
+    /// `closure`: the largest closure listed.
+    #[arg(long, default_value_t = 300)]
+    max: usize,
+    /// `bisect`: groups each group of ports is split into.
+    #[arg(long, default_value_t = 8)]
+    fanout: usize,
+    /// The tier: smoke, reservoir or mega.
+    #[arg(long, default_value = "smoke")]
+    tier: String,
+    /// A manifest instead of the tier's.
+    #[arg(long)]
+    manifest: Option<PathBuf>,
+    /// Only packages whose name contains one of these substrings.
+    #[arg(long)]
+    filter: Vec<String>,
+    /// Skip packages whose name contains one of these substrings.
+    #[arg(long)]
+    exclude: Vec<String>,
+    /// slean's toolchain directory or its `bin/lean` (default target/slean-toolchain).
+    #[arg(long)]
+    slean: Option<PathBuf>,
+    /// Extra environment of slean's builds (`K=V`).
+    #[arg(long)]
+    slean_env: Vec<String>,
+    /// The reference toolchain directory (default: elan's leanprover/lean4:v4.36.0).
+    #[arg(long)]
+    reference: Option<PathBuf>,
+    /// `report`: the verdicts again from the recorded runs with the current comparison rules
+    /// (the report is rewritten).
+    #[arg(long)]
+    recompare: bool,
+    /// Build with the reference only.
+    #[arg(long)]
+    reference_only: bool,
+    /// Fetch and prepare the packages; build nothing.
+    #[arg(long)]
+    prepare_only: bool,
+    /// Work directory: checkouts, prepared trees, build trees, cached reference results
+    /// (default $SLEAN_CORPUS_DIR, else ~/.cache/slean-corpus).
+    #[arg(long)]
+    cache: Option<PathBuf>,
+    /// Report directory (default <cache>/reports/<tier>-<UTC time>); for `import`, the manifest
+    /// to write.
+    #[arg(long)]
+    out: Option<PathBuf>,
+    /// Worker threads of each build (LEAN_NUM_THREADS: Lake's parallel jobs and each lean's
+    /// threads).
+    #[arg(long, default_value_t = 12)]
+    jobs: usize,
+    /// Pin every build to these CPUs (a taskset list such as 0-11).
+    #[arg(long)]
+    cpus: Option<String>,
+    /// Builds per side, interleaved; the fastest run without major faults counts (spec 005).
+    #[arg(long, default_value_t = 1)]
+    rounds: usize,
+    /// Packages fetched and prepared at once.
+    #[arg(long, default_value_t = 4)]
+    fetch_jobs: usize,
+    /// Keep every build tree (by default slean's trees of agreeing packages are removed).
+    #[arg(long)]
+    keep_trees: bool,
+    /// Remove each package's prepared tree and build trees after its builds (large tiers).
+    #[arg(long)]
+    prune: bool,
+    /// Reuse the results of an earlier report's packages (same slean toolchain), building only
+    /// the others: resumes an interrupted run.
+    #[arg(long)]
+    resume: Option<PathBuf>,
+    /// Build with the reference even when a cached reference result exists.
+    #[arg(long)]
+    fresh_reference: bool,
+    /// Timeout of each build in seconds (default: the manifest's, else 3600).
+    #[arg(long)]
+    timeout: Option<u64>,
+    /// `import`: the harvested package list (a JSON array of objects with `fullName`, `url`,
+    /// `rev`, `toolchain`, `source` and `v436_verified`).
+    #[arg(long)]
+    harvest: Option<PathBuf>,
+    /// `import`: only packages verified on v4.36.0.
+    #[arg(long)]
+    verified_only: bool,
+    /// `import`: only packages whose lean-toolchain is exactly leanprover/lean4:v4.36.0.
+    #[arg(long)]
+    exact_toolchain: bool,
+    /// `import`: only packages from this source (github, reservoir).
+    #[arg(long)]
+    source: Option<String>,
+    /// `import`: the manifest's description.
+    #[arg(long, default_value = "")]
+    description: String,
+}
+
+pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
+    let argv = std::iter::once("cargo xtask corpus".to_string()).chain(args);
+    let a = match CorpusArgs::try_parse_from(argv) {
+        Ok(a) => a,
+        Err(e) => e.exit(),
+    };
+    match a.command.as_str() {
+        "import" => import(&a),
+        "report" => {
+            let f = a
+                .files
+                .first()
+                .ok_or("usage: cargo xtask corpus report <report.json>")?;
+            let text = std::fs::read_to_string(f).map_err(|e| format!("{}: {e}", f.display()))?;
+            let mut r: Report = serde_json::from_str(&text).map_err(|e| e.to_string())?;
+            if a.recompare {
+                // The verdicts again from the recorded runs, with the current comparison rules.
+                for p in r.packages.iter_mut().filter(|p| !p.slean.is_empty()) {
+                    let (v, problems, notes) = judge(&p.reference, &p.slean);
+                    p.verdict = v;
+                    p.problems = problems;
+                    p.notes.retain(|n| !n.contains("heartbeat counts"));
+                    p.notes.extend(notes);
+                }
+                if let Some(dir) = f.parent() {
+                    write_report(&r, dir)?;
+                }
+            }
+            print!("{}", r.markdown());
+            Ok(())
+        }
+        "list" => {
+            let (_, m) = selection(&a)?;
+            for p in &m.packages {
+                println!(
+                    "{}\t{}\t{}\t{}",
+                    p.name,
+                    &p.rev[..12],
+                    p.category,
+                    p.targets.join(" ")
+                );
+            }
+            Ok(())
+        }
+        "run" => run_corpus(&a),
+        "bisect" => run_bisect(&a),
+        "bench" => {
+            let tree = a.files.first().ok_or(
+                "usage: cargo xtask corpus bench <tree> --toolchain DIR... -- lake build …",
+            )?;
+            let env: Vec<(String, String)> = a
+                .slean_env
+                .iter()
+                .filter_map(|kv| kv.split_once('='))
+                .map(|(k, v)| (k.to_string(), v.to_string()))
+                .collect();
+            if a.rust_bisect {
+                let tc = a
+                    .toolchain
+                    .first()
+                    .ok_or("corpus bench --rust-bisect: one --toolchain (slean's)")?;
+                return bench::rust_bisect(
+                    tree,
+                    tc,
+                    a.jobs,
+                    &env,
+                    &a.command_args,
+                    a.fanout,
+                    a.threshold_pct,
+                    &a.always_on,
+                );
+            }
+            bench::run(
+                tree,
+                &a.toolchain,
+                a.rounds,
+                a.jobs,
+                &env,
+                &a.command_args,
+                a.instructions,
+            )
+        }
+        "closure" => closure::run(&a.files, &a.module, a.prefix.as_deref(), a.min, a.max),
+        other => Err(format!(
+            "unknown corpus command `{other}` (run, list, report, import)"
+        )),
+    }
+}
+
+fn import(a: &CorpusArgs) -> Result<(), String> {
+    let h = a
+        .harvest
+        .as_ref()
+        .ok_or("corpus import needs --harvest FILE")?;
+    let out = a.out.as_ref().ok_or("corpus import needs --out FILE")?;
+    let text = std::fs::read_to_string(h).map_err(|e| format!("{}: {e}", h.display()))?;
+    let m = manifest::import(
+        &text,
+        &manifest::ImportFilter {
+            verified_only: a.verified_only,
+            exact_toolchain: a.exact_toolchain,
+            source: a.source.clone(),
+        },
+        &a.description,
+    )?;
+    std::fs::write(out, serde_json::to_string_pretty(&m).unwrap() + "\n")
+        .map_err(|e| format!("{}: {e}", out.display()))?;
+    eprintln!(
+        "corpus: {} packages written to {}",
+        m.packages.len(),
+        out.display()
+    );
+    Ok(())
+}
+
+/// The manifest's path and its packages the filters select.
+fn selection(a: &CorpusArgs) -> Result<(PathBuf, Manifest), String> {
+    let path = match &a.manifest {
+        Some(p) => p.clone(),
+        None => manifest::tier_path(&repo_root(), &a.tier)?,
+    };
+    let mut m = manifest::load(&path)?;
+    m.packages.retain(|p| {
+        (a.filter.is_empty() || a.filter.iter().any(|f| p.name.contains(f.as_str())))
+            && !a.exclude.iter().any(|x| p.name.contains(x.as_str()))
+    });
+    if m.packages.is_empty() {
+        return Err("no package selected".into());
+    }
+    Ok((path, m))
+}
+
+/// slean's toolchain directory from `--slean` (a directory holding `bin/lake`, or a binary in
+/// its `bin`).
+fn slean_toolchain(arg: Option<&Path>) -> Result<PathBuf, String> {
+    let p = match arg {
+        Some(p) => p.to_path_buf(),
+        None => repo_root().join("target").join("slean-toolchain"),
+    };
+    let dir = if p.is_file() {
+        p.parent()
+            .and_then(|b| b.parent())
+            .map(Path::to_path_buf)
+            .unwrap_or(p.clone())
+    } else {
+        p.clone()
+    };
+    let dir = std::path::absolute(&dir).map_err(|e| e.to_string())?;
+    for tool in ["lean", "lake"] {
+        if !dir.join("bin").join(tool).is_file() {
+            return Err(format!(
+                "{} has no bin/{tool}: build it with `cargo xtask slean`",
+                dir.display()
+            ));
+        }
+    }
+    Ok(dir)
+}
+
+/// slean's toolchain for reports: its build stamp's commit and source key, and its binary's hash.
+fn describe_slean(dir: &Path, env: &[(String, String)]) -> String {
+    let stamp: serde_json::Value = std::fs::read_to_string(dir.join(crate::util::BUILD_STAMP))
+        .ok()
+        .and_then(|t| serde_json::from_str(&t).ok())
+        .unwrap_or_default();
+    let bin = slean_oracle::hash::file(&dir.join("bin").join("lean"))
+        .map(|h| h.hex()[..12].to_string())
+        .unwrap_or_default();
+    let mut s = format!(
+        "commit {} (source key {}), bin/lean {bin}",
+        stamp["commit"].as_str().unwrap_or("?"),
+        stamp["source"]
+            .as_str()
+            .map(|s| &s[..s.len().min(12)])
+            .unwrap_or("?"),
+    );
+    if !env.is_empty() {
+        let e: Vec<String> = env.iter().map(|(k, v)| format!("{k}={v}")).collect();
+        s.push_str(&format!(", environment {}", e.join(" ")));
+    }
+    s
+}
+
+fn unix_now() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0)
+}
+
+fn run_corpus(a: &CorpusArgs) -> Result<(), String> {
+    process::install_signal_handlers();
+    let (manifest_path, m) = selection(a)?;
+    let cache = match &a.cache {
+        Some(c) => c.clone(),
+        None => match std::env::var_os("SLEAN_CORPUS_DIR") {
+            Some(d) => PathBuf::from(d),
+            None => PathBuf::from(std::env::var_os("HOME").unwrap_or_default())
+                .join(".cache")
+                .join("slean-corpus"),
+        },
+    };
+    let cache = std::path::absolute(&cache).map_err(|e| e.to_string())?;
+    std::fs::create_dir_all(&cache).map_err(|e| format!("{}: {e}", cache.display()))?;
+    let started = unix_now();
+    let stamp = slean_oracle::perf::utc(started).replace([':', '-'], "");
+    let tier_name = match &a.manifest {
+        Some(p) => p
+            .file_stem()
+            .unwrap_or_default()
+            .to_string_lossy()
+            .to_string(),
+        None => a.tier.clone(),
+    };
+    let out = match &a.out {
+        Some(o) => o.clone(),
+        None => cache.join("reports").join(format!("{tier_name}-{stamp}")),
+    };
+    std::fs::create_dir_all(&out).map_err(|e| format!("{}: {e}", out.display()))?;
+    let reference = Reference::locate(a.reference.as_deref(), false, &cache.join("logs"))?;
+    let slean_env: Vec<(String, String)> = a
+        .slean_env
+        .iter()
+        .map(|e| {
+            e.split_once('=')
+                .map(|(k, v)| (k.to_string(), v.to_string()))
+                .ok_or_else(|| format!("--slean-env {e}: not K=V"))
+        })
+        .collect::<Result<_, _>>()?;
+    let slean = if a.reference_only || a.prepare_only {
+        None
+    } else {
+        Some(slean_toolchain(a.slean.as_deref())?)
+    };
+    let mut rep = Report {
+        tier: tier_name,
+        manifest: manifest_path
+            .strip_prefix(repo_root())
+            .unwrap_or(&manifest_path)
+            .display()
+            .to_string(),
+        reference: reference.version.clone(),
+        slean: slean.as_ref().map(|d| describe_slean(d, &slean_env)),
+        jobs: a.jobs,
+        rounds: a.rounds.max(1),
+        cpus: a.cpus.clone(),
+        machine: report::machine(),
+        started_utc: slean_oracle::perf::utc(started),
+        packages: vec![],
+    };
+    eprintln!(
+        "corpus: {} package(s) from {}; report in {}",
+        m.packages.len(),
+        rep.manifest,
+        out.display()
+    );
+    // Results reused from an earlier report of the same slean toolchain (`--resume`).
+    let resumed: Vec<PackageResult> = match &a.resume {
+        Some(f) => {
+            let text = std::fs::read_to_string(f).map_err(|e| format!("{}: {e}", f.display()))?;
+            let old: Report = serde_json::from_str(&text).map_err(|e| e.to_string())?;
+            if old.slean == rep.slean {
+                old.packages
+                    .into_iter()
+                    .filter(|p| !p.key.is_empty() && p.verdict != Verdict::NotPrepared)
+                    .collect()
+            } else {
+                eprintln!(
+                    "corpus: --resume: {} was made with another slean ({}): nothing reused",
+                    f.display(),
+                    old.slean.as_deref().unwrap_or("none")
+                );
+                vec![]
+            }
+        }
+        None => vec![],
+    };
+    let todo: Vec<Package> = m
+        .packages
+        .iter()
+        .filter(|p| !resumed.iter().any(|r| r.key == p.key()))
+        .cloned()
+        .collect();
+    // Fetch and prepare ahead of the builds, `fetch_jobs` at once, at most `fetch_jobs + 1`
+    // packages ahead of the build (a prepared tree can hold gigabytes: Mathlib's cache).
+    let (tx, rx) = std::sync::mpsc::channel::<(usize, Result<Prepared, String>)>();
+    let gate = std::sync::Arc::new((std::sync::Mutex::new(0usize), std::sync::Condvar::new()));
+    let prep_gate = gate.clone();
+    let pkgs = todo.clone();
+    let prep_cache = cache.clone();
+    let prep_ref = reference.clone();
+    let prep_out = out.clone();
+    let fetch_jobs = a.fetch_jobs.max(1);
+    let preparer = std::thread::spawn(move || {
+        let next = std::sync::atomic::AtomicUsize::new(0);
+        let ahead = fetch_jobs + 1;
+        std::thread::scope(|s| {
+            for _ in 0..fetch_jobs {
+                s.spawn(|| {
+                    loop {
+                        let i = next.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                        if i >= pkgs.len() {
+                            break;
+                        }
+                        {
+                            let (started, cv) = &*prep_gate;
+                            let mut n = started.lock().unwrap();
+                            while i >= *n + ahead {
+                                n = cv.wait(n).unwrap();
+                            }
+                        }
+                        let p = &pkgs[i];
+                        let logs = prep_out.join(p.key());
+                        let r = prepare::prepare(p, &prep_cache, &prep_ref, &logs);
+                        if tx.send((i, r)).is_err() {
+                            break;
+                        }
+                    }
+                });
+            }
+        });
+    });
+    let mut ready: Vec<Option<Result<Prepared, String>>> = vec![None; todo.len()];
+    let mut next_todo = 0;
+    for pkg in &m.packages {
+        if let Some(old) = resumed.iter().find(|r| r.key == pkg.key()) {
+            eprintln!("corpus: {} {} (resumed)", pkg.name, old.verdict.as_str());
+            rep.packages.push(old.clone());
+            write_report(&rep, &out)?;
+            continue;
+        }
+        let i = next_todo;
+        next_todo += 1;
+        while ready[i].is_none() {
+            match rx.recv() {
+                Ok((j, r)) => ready[j] = Some(r),
+                Err(_) => break,
+            }
+        }
+        let prepared = ready[i]
+            .take()
+            .unwrap_or_else(|| Err("preparation stopped".into()));
+        {
+            let (started, cv) = &*gate;
+            *started.lock().unwrap() = i + 1;
+            cv.notify_all();
+        }
+        let result = run_package(
+            a,
+            pkg,
+            prepared,
+            &cache,
+            &out,
+            &reference,
+            slean.as_deref(),
+            &slean_env,
+        );
+        eprintln!("corpus: {} {}", pkg.name, result.verdict.as_str());
+        rep.packages.push(result);
+        write_report(&rep, &out)?;
+    }
+    let _ = preparer.join();
+    print!("{}", rep.markdown());
+    eprintln!(
+        "corpus: report written to {}",
+        out.join("report.md").display()
+    );
+    Ok(())
+}
+
+fn write_report(rep: &Report, out: &Path) -> Result<(), String> {
+    let json = serde_json::to_string_pretty(rep).map_err(|e| e.to_string())?;
+    slean_oracle::cache::write_atomic(&out.join("report.json"), json.as_bytes())?;
+    slean_oracle::cache::write_atomic(&out.join("report.md"), rep.markdown().as_bytes())
+}
+
+/// The key of a package's cached reference result.
+fn reference_key(a: &CorpusArgs, pkg: &Package, reference: &Reference) -> String {
+    let mut k = slean_oracle::hash::KeyBuilder::new("corpus-reference");
+    k.u64(RESULT_VERSION)
+        .u64(prepare::PREPARE_VERSION)
+        .str(&reference.githash)
+        .str(&serde_json::to_string(pkg).unwrap_or_default())
+        .u64(a.jobs as u64)
+        .str(a.cpus.as_deref().unwrap_or(""));
+    k.finish().hex()
+}
+
+#[allow(clippy::too_many_arguments)]
+fn run_package(
+    a: &CorpusArgs,
+    pkg: &Package,
+    prepared: Result<Prepared, String>,
+    cache: &Path,
+    out: &Path,
+    reference: &Reference,
+    slean: Option<&Path>,
+    slean_env: &[(String, String)],
+) -> PackageResult {
+    let mut res = PackageResult {
+        name: pkg.name.clone(),
+        key: pkg.key(),
+        rev: pkg.rev.clone(),
+        category: pkg.category.clone(),
+        targets: pkg.targets.clone(),
+        verdict: Verdict::NotPrepared,
+        problems: vec![],
+        prepared: None,
+        reference: vec![],
+        reference_cached: false,
+        slean: vec![],
+        olean_diffs: vec![],
+        notes: vec![],
+    };
+    let prepared = match prepared {
+        Ok(p) => p,
+        Err(e) => {
+            res.problems.push(e);
+            return res;
+        }
+    };
+    res.prepared = Some(prepared.clone());
+    if !prepared.lean_toolchain.is_empty() && prepared.lean_toolchain != manifest::TOOLCHAIN {
+        res.notes.push(format!(
+            "the workspace pins {} (both sides build with {})",
+            prepared.lean_toolchain,
+            manifest::TOOLCHAIN
+        ));
+    }
+    if a.prepare_only {
+        res.verdict = Verdict::ReferenceOnly;
+        return res;
+    }
+    let logs = out.join(pkg.key());
+    let base_listing = match compare::listing(&prepared.base) {
+        Ok(l) => l,
+        Err(e) => {
+            res.problems.push(e);
+            return res;
+        }
+    };
+    let timeout = Duration::from_secs(a.timeout.or(pkg.timeout_s).unwrap_or(3600));
+    let setup =
+        |toolchain: &'_ Path, side: &'static str, round: usize, own: Vec<(String, String)>| {
+            (toolchain.to_path_buf(), side, round, own)
+        };
+    let rounds = a.rounds.max(1);
+    let ref_cache = cache
+        .join("reference")
+        .join(format!("{}.json", reference_key(a, pkg, reference)));
+    let mut sides = vec![];
+    for round in 0..rounds {
+        let r = setup(&reference.dir, "reference", round, vec![]);
+        let s = slean.map(|d| setup(d, "slean", round, slean_env.to_vec()));
+        // Interleaved, alternating which side goes first (spec 005 FR1).
+        if round % 2 == 0 {
+            sides.push(r);
+            sides.extend(s);
+        } else {
+            sides.extend(s);
+            sides.push(r);
+        }
+    }
+    for (toolchain, side, round, own) in sides {
+        if side == "reference" && rounds == 1 && !a.fresh_reference {
+            if let Some(cached) = std::fs::read_to_string(&ref_cache)
+                .ok()
+                .and_then(|t| serde_json::from_str::<SideRun>(&t).ok())
+            {
+                res.reference.push(cached);
+                res.reference_cached = true;
+                continue;
+            }
+        }
+        let b = BuildSetup {
+            cache,
+            toolchain: &toolchain,
+            side,
+            jobs: a.jobs,
+            cpus: a.cpus.as_deref(),
+            own_env: own,
+            timeout,
+            logs: &logs,
+            round,
+        };
+        eprintln!("corpus: {} — {side} build (round {})", pkg.name, round + 1);
+        match prepare::build_side(pkg, &prepared, &base_listing, &b) {
+            Ok(run) => {
+                if side == "reference" {
+                    if run.exit != process::Exit::Timeout {
+                        let _ = std::fs::create_dir_all(ref_cache.parent().unwrap());
+                        let _ = slean_oracle::cache::write_atomic(
+                            &ref_cache,
+                            serde_json::to_string(&run).unwrap_or_default().as_bytes(),
+                        );
+                    }
+                    res.reference.push(run);
+                } else {
+                    res.slean.push(run);
+                }
+            }
+            Err(e) => {
+                res.problems.push(format!("{side} build: {e}"));
+                res.verdict = Verdict::NotPrepared;
+                return res;
+            }
+        }
+    }
+    let Some(r0) = res.reference.first().cloned() else {
+        return res;
+    };
+    let Some(s0) = res.slean.first().cloned() else {
+        res.verdict = Verdict::ReferenceOnly;
+        return res;
+    };
+    let (verdict, problems, notes) = judge(&res.reference, &res.slean);
+    res.verdict = verdict;
+    res.problems = problems;
+    res.notes.extend(notes);
+    if res.verdict == Verdict::Differs {
+        res.olean_diffs = olean_diffs(cache, reference, &prepared, &r0, &s0);
+    }
+    // Trees: slean's of an agreeing package go; everything goes with --prune, except the first
+    // round's trees of a package that differs, which `corpus bisect` replays.
+    let agree = matches!(res.verdict, Verdict::Identical | Verdict::SameFailure);
+    let differs = res.verdict == Verdict::Differs;
+    let first: Vec<&Option<PathBuf>> = [res.reference.first(), res.slean.first()]
+        .into_iter()
+        .flatten()
+        .map(|r| &r.tree)
+        .collect();
+    for r in res
+        .slean
+        .iter()
+        .chain(res.reference.iter().skip(if a.prune { 0 } else { 1 }))
+    {
+        let is_slean = res.slean.iter().any(|s| std::ptr::eq(s, r));
+        let kept_for_bisect = differs && first.iter().any(|t| std::ptr::eq(*t, &r.tree));
+        if let Some(t) = &r.tree
+            && !a.keep_trees
+            && !kept_for_bisect
+            && (a.prune || (is_slean && agree) || !is_slean)
+        {
+            let _ = prepare::remove(t);
+        }
+    }
+    if a.prune {
+        let _ = prepare::remove(&prepared.base);
+        let _ = prepare::remove(
+            &cache
+                .join("base")
+                .join(format!("{}.prepared.json", pkg.key())),
+        );
+    }
+    res
+}
+
+/// Declaration-level explanations of the `.olean` files that differ (the oracle's
+/// `diff-builds`, per build directory holding one; at most three directories).
+fn olean_diffs(
+    cache: &Path,
+    reference: &Reference,
+    prepared: &Prepared,
+    r: &SideRun,
+    s: &SideRun,
+) -> Vec<String> {
+    let (Some(rt), Some(st)) = (&r.tree, &s.tree) else {
+        return vec![];
+    };
+    if !rt.is_dir() || !st.is_dir() {
+        return vec![
+            "(build trees gone: rerun with --fresh-reference to explain .olean differences)".into(),
+        ];
+    }
+    let (differ, _, _) = compare::output_differences(&r.outputs, &s.outputs);
+    let mut roots: Vec<String> = vec![];
+    for f in differ.iter().filter(|f| f.ends_with(".olean")) {
+        if let Some(i) = f.find(".lake/build/") {
+            let root = f[..i + ".lake/build".len()].to_string();
+            if !roots.contains(&root) {
+                roots.push(root);
+            }
+        }
+    }
+    let ctx = match slean_oracle::corpus::Ctx::new(
+        cache.join("oracle"),
+        4,
+        reference.clone(),
+        None,
+        false,
+        false,
+    ) {
+        Ok(c) => c,
+        Err(e) => return vec![format!("olean explanations unavailable: {e}")],
+    };
+    let project = rt.join(&prepared.workspace_rel);
+    let mut out = vec![];
+    for root in roots.iter().take(3) {
+        match slean_oracle::edits::compare_build_dirs(
+            &ctx,
+            &project,
+            &rt.join(root),
+            &st.join(root),
+        ) {
+            Ok(lines) => out.extend(
+                lines
+                    .into_iter()
+                    .filter(|l| l.contains("declaration") || l.contains(".olean (")),
+            ),
+            Err(e) => out.push(format!("{root}: {e}")),
+        }
+    }
+    out
+}
+
+/// `corpus bisect <report.json> --package NAME [--module M]...` (spec 041 FR8).
+fn run_bisect(a: &CorpusArgs) -> Result<(), String> {
+    process::install_signal_handlers();
+    let f = a
+        .files
+        .first()
+        .ok_or("usage: cargo xtask corpus bisect <report.json> --package NAME [--module M]...")?;
+    let text = std::fs::read_to_string(f).map_err(|e| format!("{}: {e}", f.display()))?;
+    let r: Report = serde_json::from_str(&text).map_err(|e| e.to_string())?;
+    let pkg = a
+        .package
+        .as_ref()
+        .ok_or("corpus bisect needs --package NAME")?;
+    let (tree, work, mut modules) = bisect::from_report(&r, pkg)?;
+    if !a.module.is_empty() {
+        modules.retain(|(_, m)| a.module.contains(m));
+    }
+    if modules.is_empty() {
+        return Err(format!(
+            "{pkg}: no module's outputs differ (or none of --module)"
+        ));
+    }
+    let scratch = work.with_extension("bisect");
+    let reference = Reference::locate(a.reference.as_deref(), false, &scratch.join("logs"))?;
+    let slean = slean_toolchain(a.slean.as_deref())?;
+    eprintln!(
+        "corpus bisect: {} module(s) of {pkg}: {}",
+        modules.len(),
+        modules
+            .iter()
+            .map(|(_, m)| m.as_str())
+            .collect::<Vec<_>>()
+            .join(", ")
+    );
+    let b = bisect::Bisect {
+        reference_lean: reference.bin("lean"),
+        slean_lean: slean.join("bin").join("lean"),
+        cwd: &work,
+        scratch: &scratch,
+        jobs: (a.jobs / 4).max(1),
+    };
+    let lines = bisect::bisect(&tree, &work, &modules, &b, a.fanout.max(2));
+    let _ = prepare::remove(&scratch);
+    for l in lines? {
+        println!("{l}");
+    }
+    Ok(())
+}
+
+/// A package's verdict and problems from its runs (FR3–FR5, FR9): the first rounds compared, the
+/// no-op rebuilds compared, and every later round checked against its side's first.
+pub fn judge(reference: &[SideRun], slean: &[SideRun]) -> (Verdict, Vec<String>, Vec<String>) {
+    let (Some(r0), Some(s0)) = (reference.first(), slean.first()) else {
+        return (Verdict::ReferenceOnly, vec![], vec![]);
+    };
+    let mut notes = vec![];
+    let hb = compare::heartbeat_only_blocks(&r0.log, &s0.log);
+    if hb > 0 {
+        notes.push(format!(
+            "{hb} job block(s) differ only in heartbeat counts (not compared: spec 001 FR5, DEC-4)"
+        ));
+    }
+    let (verdict, mut problems) = compare::compare(
+        &compare::Side {
+            exit: r0.exit,
+            log: &r0.log,
+            outputs: &r0.outputs,
+        },
+        &compare::Side {
+            exit: s0.exit,
+            log: &s0.log,
+            outputs: &s0.outputs,
+        },
+        8,
+    );
+    // FR9: the no-op rebuilds end alike and write nothing on either side.
+    if let (Some(rn), Some(sn)) = (&r0.noop, &s0.noop) {
+        if rn.exit != sn.exit {
+            problems.push(format!(
+                "the no-op rebuild ends with {} on the reference, {} on slean",
+                rn.exit, sn.exit
+            ));
+        }
+        if rn.changed != sn.changed {
+            problems.push(format!(
+                "the no-op rebuild writes {:?} on the reference, {:?} on slean",
+                rn.changed, sn.changed
+            ));
+        }
+    }
+    // Later rounds must repeat the first round's outputs on each side (determinism).
+    for (name, runs) in [("reference", reference), ("slean", slean)] {
+        for (i, r) in runs.iter().enumerate().skip(1) {
+            if r.outputs != runs[0].outputs || r.exit != runs[0].exit {
+                problems.push(format!(
+                    "the {name}'s round {} differs from its first round",
+                    i + 1
+                ));
+            }
+        }
+    }
+    let verdict = if problems.is_empty() || verdict == Verdict::Timeout {
+        verdict
+    } else {
+        Verdict::Differs
+    };
+    (verdict, problems, notes)
+}

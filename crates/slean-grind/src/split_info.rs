@@ -1,0 +1,307 @@
+//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Types.lean`, the case-split bookkeeping:
+//! `SplitInfo`'s hash, equality, order and accessors, the known, resolved, candidate and
+//! lookahead splits, and the argument-position map; and the equivalence-class listings
+//! `getEqc`/`getEqcs`.
+//!
+//! Safe code over lean-types handles and lean-containers; entries from export!.
+
+use crate::goal_types::{goal_get_enode_q, goal_get_generation};
+use crate::handles::{Res, trace_goal};
+use lean_calls::lean::expr::expr_lt;
+use lean_containers::Key;
+use lean_containers::key::KeyOps;
+use lean_containers::{HashMapExt, PersistentArrayExt, PersistentHashSetExt};
+use lean_obj::{Nat, Obj, Value};
+use lean_types::lean::data::persistent_array::PersistentArray;
+use lean_types::lean::data::persistent_hash_set::PersistentHashSet;
+use lean_types::lean::expr::{Expr, ExprView};
+use lean_types::lean::meta::sym::expr_ptr::{ExprPtr, ExprPtrApi};
+use lean_types::lean::meta::tactic::grind::types::{
+    Goal, SplitInfo, SplitInfoView, SplitSource, SplitState,
+};
+use lean_types::lean_std::data::hash_map::basic::HashMap;
+use lean_types::monad::GoalM;
+use lean_types::prelude::*;
+use lean_types::{List, Prod};
+use slean_core::m;
+use slean_sym::name;
+
+name! {
+    CLS_SPLIT_RESOLVED = "grind.split.resolved",
+    CLS_SPLIT_CANDIDATE = "grind.split.candidate",
+    CLS_LOOKAHEAD_ADD = "grind.lookahead.add",
+}
+
+fn expr_eq(a: &Expr, b: &Expr) -> bool {
+    lean_glue::instances::lean_expr_eqv(a.obj(), b.obj())
+}
+
+/// `SplitInfo.hash s`: the hash of its term (`eq` for an argument split).
+pub fn split_info_hash(s: &SplitInfo) -> u64 {
+    match s.view() {
+        SplitInfoView::Default { e, .. } | SplitInfoView::Imp { e, .. } => e.key_hash(),
+        SplitInfoView::Arg { eq, .. } => eq.key_hash(),
+        _ => 0,
+    }
+}
+
+/// `SplitInfo.beq a b`: the same kind and structurally equal terms.
+pub fn split_info_beq(a: &SplitInfo, b: &SplitInfo) -> bool {
+    match (a.view(), b.view()) {
+        (SplitInfoView::Default { e: e1, .. }, SplitInfoView::Default { e: e2, .. }) => {
+            expr_eq(e1, e2)
+        }
+        (SplitInfoView::Imp { e: e1, .. }, SplitInfoView::Imp { e: e2, .. }) => expr_eq(e1, e2),
+        (
+            SplitInfoView::Arg {
+                a: a1,
+                b: b1,
+                i: i1,
+                eq: q1,
+                ..
+            },
+            SplitInfoView::Arg {
+                a: a2,
+                b: b2,
+                i: i2,
+                eq: q2,
+                ..
+            },
+        ) => expr_eq(a1, a2) && expr_eq(b1, b2) && i1 == i2 && expr_eq(q1, q2),
+        _ => false,
+    }
+}
+
+/// `SplitInfo.getExpr s`: the term, the domain of an implication, the equality of an argument
+/// split.
+pub fn split_info_get_expr(s: &SplitInfo) -> Expr {
+    match s.view() {
+        SplitInfoView::Default { e, .. } => e.clone(),
+        SplitInfoView::Imp { e, .. } => match e.view() {
+            ExprView::ForallE { binder_type, .. } => binder_type.clone(),
+            _ => e.clone(),
+        },
+        SplitInfoView::Arg { eq, .. } => eq.clone(),
+        _ => panic!("SplitInfo: no other constructor"),
+    }
+}
+
+/// `SplitInfo.source s`.
+pub fn split_info_source(s: &SplitInfo) -> SplitSource {
+    match s.view() {
+        SplitInfoView::Default { source, .. }
+        | SplitInfoView::Imp { source, .. }
+        | SplitInfoView::Arg { source, .. } => source.clone(),
+        _ => panic!("SplitInfo: no other constructor"),
+    }
+}
+
+/// `SplitInfo.lt a b`: by kind (`default` < `imp` < `arg`), then by `Expr.lt` of their terms.
+pub fn split_info_lt(a: &SplitInfo, b: &SplitInfo) -> bool {
+    match (a.view(), b.view()) {
+        (SplitInfoView::Default { e: e1, .. }, SplitInfoView::Default { e: e2, .. }) => {
+            expr_lt(e1, e2)
+        }
+        (SplitInfoView::Imp { e: e1, .. }, SplitInfoView::Imp { e: e2, .. }) => expr_lt(e1, e2),
+        (SplitInfoView::Arg { eq: q1, .. }, SplitInfoView::Arg { eq: q2, .. }) => expr_lt(q1, q2),
+        (SplitInfoView::Default { .. }, _) | (SplitInfoView::Imp { .. }, _) => true,
+        _ => false,
+    }
+}
+
+/// `SplitInfo`'s `Hashable`/`BEq` instances, for `Split.State.added`.
+struct SplitInfoOps;
+
+impl KeyOps for SplitInfoOps {
+    fn hash(&self, k: &Obj) -> u64 {
+        split_info_hash(SplitInfo::cast_ref(k))
+    }
+    fn eq(&self, a: &Obj, b: &Obj) -> bool {
+        split_info_beq(SplitInfo::cast_ref(a), SplitInfo::cast_ref(b))
+    }
+}
+
+fn split_state(g: &mut GoalM<'_>) -> SplitState {
+    g.with_state(|goal| goal.to_goal_state().split().clone())
+}
+
+fn modify_split(g: &mut GoalM<'_>, f: impl FnOnce(SplitState) -> SplitState) {
+    g.state().update(|goal| {
+        let gs = goal.to_goal_state().clone();
+        let s = gs.split().clone();
+        goal.with_to_goal_state(gs.with_split(f(s)))
+    });
+}
+
+/// `isKnownCaseSplit s`.
+pub fn is_known_case_split(g: &mut GoalM<'_>, s: &SplitInfo) -> Res<bool> {
+    let st = split_state(g);
+    Ok(
+        lean_containers::hash_map::raw::find_entry(&SplitInfoOps, st.added().obj(), s.obj())
+            .is_some(),
+    )
+}
+
+/// `isResolvedCaseSplit e`.
+pub fn is_resolved_case_split(g: &mut GoalM<'_>, e: &Expr) -> Res<bool> {
+    let st = split_state(g);
+    Ok(PersistentHashSet::<ExprPtr>::cast_ref(st.resolved()).contains(&ExprPtr::mk(e.clone())))
+}
+
+/// `markCaseSplitAsResolved e`.
+pub fn mark_case_split_as_resolved(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
+    if is_resolved_case_split(g, &e)? {
+        return Ok(());
+    }
+    let e2 = e.clone();
+    trace_goal(g, CLS_SPLIT_RESOLVED.get(), |_| Ok(m!(e2.clone())))?;
+    modify_split(g, move |s| {
+        let r = PersistentHashSet::<ExprPtr>::cast_ref(s.resolved())
+            .clone()
+            .insert(ExprPtr::mk(e));
+        s.with_resolved(r.into_obj())
+    });
+    Ok(())
+}
+
+/// `updateSplitArgPosMap sinfo` (private): an argument split's position recorded for its pair.
+pub fn update_split_arg_pos_map(g: &mut GoalM<'_>, sinfo: &SplitInfo) -> Res<()> {
+    let SplitInfoView::Arg { a, b, i, .. } = sinfo.view() else {
+        return Ok(());
+    };
+    let key = Prod::new(a.clone(), b.clone());
+    let i = i.clone();
+    modify_split(g, move |s| {
+        let map: HashMap<Prod<Expr, Expr>, List<Nat>> = s.arg_pos_map().clone();
+        let is = map.get(&key).cloned().unwrap_or_else(List::nil);
+        let s = s.with_arg_pos_map(HashMapExt::empty());
+        s.with_arg_pos_map(map.insert(key, List::cons(i, is)))
+    });
+    Ok(())
+}
+
+/// `addSplitCandidate sinfo`.
+pub fn add_split_candidate(g: &mut GoalM<'_>, sinfo: SplitInfo) -> Res<()> {
+    if is_known_case_split(g, &sinfo)? {
+        return Ok(());
+    }
+    let ex = split_info_get_expr(&sinfo);
+    trace_goal(g, CLS_SPLIT_CANDIDATE.get(), |_| Ok(m!(ex.clone())))?;
+    let s2 = sinfo.clone();
+    modify_split(g, move |s| {
+        // `Std.HashSet.insert`: an equal element already present stays.
+        let added = lean_containers::hash_map::raw::insert(
+            &SplitInfoOps,
+            s.added().obj().clone(),
+            s2.clone().into_obj(),
+            Obj::boxed(0),
+            false,
+        );
+        let cands = List::cons(s2, s.candidates().clone());
+        s.with_added(Value::from_obj(added)).with_candidates(cands)
+    });
+    update_split_arg_pos_map(g, &sinfo)
+}
+
+/// `addLookaheadCandidate sinfo`.
+pub fn add_lookahead_candidate(g: &mut GoalM<'_>, sinfo: SplitInfo) -> Res<()> {
+    let ex = split_info_get_expr(&sinfo);
+    trace_goal(g, CLS_LOOKAHEAD_ADD.get(), |_| Ok(m!(ex.clone())))?;
+    let s2 = sinfo.clone();
+    modify_split(g, move |s| {
+        let l = List::cons(s2, s.lookaheads().clone());
+        s.with_lookaheads(l)
+    });
+    update_split_arg_pos_map(g, &sinfo)
+}
+
+/// The class of `e` from `e` around its `next` ring (`Goal.getEqc.go`).
+fn eqc_of(goal: &Goal, e: &Expr) -> Vec<Expr> {
+    let mut acc = Vec::new();
+    let mut cur = e.clone();
+    loop {
+        let Some(n) = goal_get_enode_q(goal, &cur).get().cloned() else {
+            return acc;
+        };
+        acc.push(cur.clone());
+        let next = n.next().clone();
+        if next.ptr_eq(e) {
+            return acc;
+        }
+        cur = next;
+    }
+}
+
+/// By generation, then `Expr.lt`, as `Goal.getEqc`'s sort compares (a strict total order on the
+/// distinct terms of a class, so any sort gives `qsort`'s result).
+fn gen_lt(goal: &Goal, a: &Expr, b: &Expr) -> std::cmp::Ordering {
+    let (g1, g2) = (goal_get_generation(goal, a), goal_get_generation(goal, b));
+    if g1 != g2 {
+        return g1.cmp(&g2);
+    }
+    if expr_lt(a, b) {
+        std::cmp::Ordering::Less
+    } else if expr_lt(b, a) {
+        std::cmp::Ordering::Greater
+    } else {
+        std::cmp::Ordering::Equal
+    }
+}
+
+/// `Goal.getEqc goal e sort`.
+pub fn goal_get_eqc(goal: &Goal, e: &Expr, sort: bool) -> List<Expr> {
+    let mut eqc = eqc_of(goal, e);
+    if sort {
+        eqc.sort_by(|a, b| gen_lt(goal, a, b));
+    }
+    List::from_vec(eqc)
+}
+
+/// `getEqc e sort`.
+pub fn get_eqc(g: &mut GoalM<'_>, e: &Expr, sort: bool) -> Res<List<Expr>> {
+    Ok(g.with_state(|goal| goal_get_eqc(goal, e, sort)))
+}
+
+/// `Goal.getEqcs goal sort`: every class, from its root, in `exprs` order (by generation and
+/// `Expr.lt` of its first element when sorted).
+pub fn goal_get_eqcs(goal: &Goal, sort: bool) -> List<List<Expr>> {
+    let exprs: Vec<Expr> = PersistentArray::<Expr>::cast_ref(goal.to_goal_state().exprs()).foldl(
+        Vec::new(),
+        |mut v, e| {
+            v.push(e.clone());
+            v
+        },
+    );
+    let mut r: Vec<Vec<Expr>> = Vec::new();
+    for e in exprs {
+        let Some(n) = goal_get_enode_q(goal, &e).get().cloned() else {
+            continue;
+        };
+        if n.self_().ptr_eq(n.root()) {
+            let mut eqc = eqc_of(goal, n.self_());
+            if sort {
+                eqc.sort_by(|a, b| gen_lt(goal, a, b));
+            }
+            r.push(eqc);
+        }
+    }
+    if sort {
+        r.sort_by(|a, b| gen_lt(goal, &a[0], &b[0]));
+    }
+    List::from_vec(r.into_iter().map(List::from_vec).collect())
+}
+
+/// `getEqcs`.
+pub fn get_eqcs(g: &mut GoalM<'_>) -> Res<List<List<Expr>>> {
+    Ok(g.with_state(|goal| goal_get_eqcs(goal, false)))
+}
+
+/// `Goal.getEqc`'s C entry signature.
+pub fn entry_goal_get_eqc(goal: &Goal, e: Expr, sort: bool) -> List<Expr> {
+    goal_get_eqc(goal, &e, sort)
+}
+
+/// `getEqc`'s C entry signature.
+pub fn entry_get_eqc(g: &mut GoalM<'_>, e: Expr, sort: bool) -> Res<List<Expr>> {
+    get_eqc(g, &e, sort)
+}

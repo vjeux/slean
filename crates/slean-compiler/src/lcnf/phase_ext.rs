@@ -1,0 +1,568 @@
+//! Port of `Lean.Compiler.LCNF.PhaseExt` (`src/Lean/Compiler/LCNF/PhaseExt.lean`): the lookups and
+//! saves of the LCNF declaration extensions, recorded key by key for incremental reuse
+//! (INCREMENTAL.md §11, build's B2). Each entry records its read or write at the declaration's
+//! key (`slean_record::keyed`, keyed by the extension's `EnvExtension` name, as olean/db's
+//! EnvExtension port keys `getState`) and runs the compiled original with recording off, so the
+//! whole-extension access underneath is not recorded and the behavior is exactly the compiled
+//! one. The original's internal calls stay in the original (spec 016 DEC-3), so every exported
+//! entry that reaches a lookup or a save is ported.
+
+use crate::exports::lean_compiler_lcnf_phaseext::originals as orig;
+use lean_calls::lean::compiler::lcnf::phase_ext::{BASE_EXT, IMPURE_EXT, IMPURE_SIG_EXT, MONO_EXT};
+use lean_obj::{Obj, Value};
+use lean_types::init::prelude::Name;
+use lean_types::lean::compiler::lcnf::basic::{Decl, Purity, Signature};
+use lean_types::lean::compiler::lcnf::compiler_m::Phase;
+use lean_types::lean::environment::{self as environment, LeanEnvironment};
+use lean_types::lean::exception::Exception;
+use lean_types::monad::{CompilerM, CoreM};
+use lean_types::prelude::*;
+use slean_record::{Fp, keyed, unrecorded};
+
+type LOption<T> = lean_types::Option<T>;
+type CoreResult<T> = Result<T, Exception>;
+
+/// The recording key of a `DeclExt` or `SigExt` (a `PersistentEnvExtension`): the name of its
+/// `toEnvExtension`.
+fn persistent_fp(ext: &Obj) -> Fp {
+    let ext = ext
+        .downcast::<environment::kinds::PersistentEnvExtension<Obj, Obj, Obj>>()
+        .expect("a DeclExt or SigExt is a PersistentEnvExtension");
+    keyed::ext_fp(ext.to_env_extension().name())
+}
+
+/// `impureExt`'s recording key: the name of the `EnvExtension` it is.
+fn impure_fp() -> Fp {
+    let ext = IMPURE_EXT
+        .get()
+        .as_obj()
+        .downcast::<environment::kinds::EnvExtension<Obj>>()
+        .expect("impureExt is an EnvExtension");
+    keyed::ext_fp(ext.name())
+}
+
+/// Whether `findExtEntry?` (Basic.lean) read the local state to find `decl_name`: the declaration
+/// is not imported, or its module's entries lack it, which leaves the result `none` unless the
+/// local state has it.
+fn reads_state<T: Value>(env: &LeanEnvironment, decl_name: &Name, found: &LOption<T>) -> bool {
+    lean_calls::lean::environment::get_module_idx_for_q(env, decl_name)
+        .get()
+        .is_none()
+        || found.get().is_none()
+}
+
+/// A declaration's name (`decl.name`, a field of the `Signature` it extends).
+fn decl_name(decl: &Decl) -> &Name {
+    decl.to_signature().name()
+}
+
+/// A name as a Rust hash-map key (Lean's `Hashable Name` and `BEq Name`).
+struct NKey(Name);
+
+impl PartialEq for NKey {
+    fn eq(&self, other: &Self) -> bool {
+        use lean_containers::key::Key as _;
+        self.0.key_eq(&other.0)
+    }
+}
+
+impl Eq for NKey {}
+
+impl std::hash::Hash for NKey {
+    fn hash<H: std::hash::Hasher>(&self, h: &mut H) {
+        use lean_containers::key::Key as _;
+        h.write_u64(self.0.key_hash());
+    }
+}
+
+/// What a name's imported lookup found: not an imported name, or its module's entry (`None`: the
+/// module lacks it).
+#[derive(Clone)]
+enum Imported {
+    No,
+    Entry(Option<Obj>),
+}
+
+thread_local! {
+    /// Imported lookups by environment header, extension and name. An environment's imports, and
+    /// so its imported entries and `getModuleIdxFor?`, are fixed for its header (every environment
+    /// derived from it shares the header object).
+    static IMPORTED: std::cell::RefCell<rustc_hash::FxHashMap<(usize, usize, NKey), Imported>> =
+        std::cell::RefCell::new(rustc_hash::FxHashMap::default());
+    /// The headers the cache's keys name, kept alive so that no other header reuses an address.
+    static HEADERS: std::cell::RefCell<Vec<Obj>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// `findExtEntry? env ext declName findAtSorted? (·.find?)` (Basic.lean) for a `DeclExt` or
+/// `SigExt`, natively: the imported entry from its module's IR entries, else its module's entries
+/// (sorted by name: `binSearch` with `Name.quickLt`), else the local state's `PersistentHashMap`,
+/// always read. Imported lookups are cached ([`IMPORTED`]). The caller runs it unrecorded and
+/// records the key, as with the original.
+fn find_entry_native<T: Value>(
+    env: &LeanEnvironment,
+    ext: &Obj,
+    n: &Name,
+    find_sorted: impl Fn(&lean_obj::LArray<T>, Name) -> LOption<T>,
+) -> LOption<T> {
+    use lean_containers::phash_map::PersistentHashMapExt as _;
+    use lean_types::lean::environment::{
+        EnvExtensionApi as _, KernelEnvironmentApi as _, LeanEnvironmentApi as _,
+        PersistentEnvExtensionApi as _, VisibilityMapApi as _,
+    };
+    type State = lean_types::lean::data::persistent_hash_map::PersistentHashMap<Name, Obj>;
+    let pext = environment::PersistentEnvExtension::<Obj, Obj, Obj>::cast_ref(ext);
+    let inst = lean_types::init::prelude::Inhabited::<Obj>::from_obj(State::empty().into_obj());
+    let header = env.base().private().header().as_obj();
+    let key = (header.addr(), ext.addr(), NKey(n.clone()));
+    let cached = IMPORTED.with(|c| c.borrow().get(&key).cloned());
+    let imported = match cached {
+        Some(i) => i,
+        None => {
+            let i = match slean_env::environment::get_module_idx_for_q(env, n).get() {
+                None => Imported::No,
+                Some(idx) => {
+                    let ir =
+                        slean_env::environment::get_module_ir_entries(inst.clone(), pext, env, idx);
+                    let mut r =
+                        find_sorted(&lean_obj::LArray::<T>::from_obj(ir.into_obj()), n.clone());
+                    if r.get().is_none() {
+                        let entries = slean_env::environment::get_module_entries(
+                            inst.clone(),
+                            pext,
+                            env,
+                            idx,
+                            environment::OLeanLevel::Exported,
+                        );
+                        r = find_sorted(
+                            &lean_obj::LArray::<T>::from_obj(entries.into_obj()),
+                            n.clone(),
+                        );
+                    }
+                    Imported::Entry(r.get().map(|d| d.clone().into_obj()))
+                }
+            };
+            HEADERS.with(|h| {
+                let mut h = h.borrow_mut();
+                if !h.iter().any(|x| x.ptr_eq(header)) {
+                    h.push(header.clone());
+                }
+            });
+            IMPORTED.with(|c| c.borrow_mut().insert(key, i.clone()));
+            i
+        }
+    };
+    if let Imported::Entry(Some(e)) = imported {
+        return LOption::some(T::from_obj(e));
+    }
+    let async_mode = pext.to_env_extension().async_mode().clone();
+    let st = slean_env::environment::persistent_get_state(
+        inst,
+        pext,
+        env.clone(),
+        &async_mode,
+        Name::anonymous(),
+        false,
+    );
+    LOption::from_option(State::from_obj(st).find(n).cloned().map(T::from_obj))
+}
+
+/// `getDeclCore? env ext declName`
+pub fn get_decl_core(
+    pu: Purity,
+    env: LeanEnvironment,
+    ext: &Obj,
+    decl_name: Name,
+) -> LOption<Decl> {
+    let rec = slean_record::active().then(|| (env.clone(), decl_name.clone()));
+    let found = unrecorded(|| {
+        find_entry_native(&env, ext, &decl_name, |xs, k| {
+            find_decl_at_sorted_q(pu, xs, k)
+        })
+    });
+    if let Some((env2, key)) = &rec
+        && reads_state(env2, key, &found)
+    {
+        keyed::read_lazy(|| persistent_fp(ext), key);
+    }
+    found
+}
+
+/// `getSigCore? env ext declName`
+pub fn get_sig_core(
+    pu: Purity,
+    env: LeanEnvironment,
+    ext: &Obj,
+    decl_name: Name,
+) -> LOption<Signature> {
+    let rec = slean_record::active().then(|| (env.clone(), decl_name.clone()));
+    let found = unrecorded(|| {
+        find_entry_native(&env, ext, &decl_name, |xs, k| {
+            find_sig_at_sorted_q(pu, xs, k)
+        })
+    });
+    if let Some((env2, key)) = &rec
+        && reads_state(env2, key, &found)
+    {
+        keyed::read_lazy(|| persistent_fp(ext), key);
+    }
+    found
+}
+
+/// A `getDeclCore?`/`getSigCore?` lookup at a CoreM entry: the original runs unrecorded, and the
+/// key is read when the local state was.
+fn core_lookup<T: Value>(
+    m: &mut CoreM<'_>,
+    ext: &Obj,
+    decl_name: Name,
+    run: impl FnOnce(&mut CoreM<'_>, Name) -> CoreResult<LOption<T>>,
+) -> CoreResult<LOption<T>> {
+    let rec =
+        slean_record::active().then(|| (m.with_state(|s| s.env().clone()), decl_name.clone()));
+    let r = unrecorded(|| run(m, decl_name));
+    if let Ok(found) = &r
+        && let Some((env, key)) = &rec
+        && reads_state(env, key, found)
+    {
+        keyed::read_lazy(|| persistent_fp(ext), key);
+    }
+    r
+}
+
+/// `getBaseDecl? declName`
+pub fn get_base_decl(m: &mut CoreM<'_>, decl_name: Name) -> CoreResult<LOption<Decl>> {
+    core_lookup(m, BASE_EXT.get().as_obj(), decl_name, orig::get_base_decl)
+}
+
+/// `getMonoDecl? declName`
+pub fn get_mono_decl(m: &mut CoreM<'_>, decl_name: Name) -> CoreResult<LOption<Decl>> {
+    core_lookup(m, MONO_EXT.get().as_obj(), decl_name, orig::get_mono_decl)
+}
+
+/// `getImpureSignature? declName`
+pub fn get_impure_signature(m: &mut CoreM<'_>, decl_name: Name) -> CoreResult<LOption<Signature>> {
+    core_lookup(
+        m,
+        IMPURE_SIG_EXT.get().as_obj(),
+        decl_name,
+        orig::get_impure_signature,
+    )
+}
+
+/// `getLocalImpureDecl? declName`: `impureExt.getState env |>.find? declName`, a read at the key.
+pub fn get_local_impure_decl(m: &mut CoreM<'_>, decl_name: &Name) -> CoreResult<LOption<Decl>> {
+    keyed::read_lazy(impure_fp, decl_name);
+    unrecorded(|| orig::get_local_impure_decl(m, decl_name))
+}
+
+/// `getDeclAt? declName phase`: `getBaseDecl?`, `getMonoDecl?`, or the error of the impure phase.
+pub fn get_decl_at(m: &mut CoreM<'_>, decl_name: Name, phase: Phase) -> CoreResult<LOption<Decl>> {
+    match phase {
+        Phase::Base => core_lookup(m, BASE_EXT.get().as_obj(), decl_name, |m, n| {
+            orig::get_decl_at(m, n, Phase::Base as u8)
+        }),
+        Phase::Mono => core_lookup(m, MONO_EXT.get().as_obj(), decl_name, |m, n| {
+            orig::get_decl_at(m, n, Phase::Mono as u8)
+        }),
+        Phase::Impure => unrecorded(|| orig::get_decl_at(m, decl_name, Phase::Impure as u8)),
+    }
+}
+
+/// `getLocalDeclAt? declName phase`: the phase's extension's state, looked up at the key.
+pub fn get_local_decl_at(
+    m: &mut CompilerM<'_>,
+    decl_name: &Name,
+    phase: Phase,
+) -> CoreResult<LOption<Decl>> {
+    keyed::read_lazy(
+        || match phase {
+            Phase::Base => persistent_fp(BASE_EXT.get().as_obj()),
+            Phase::Mono => persistent_fp(MONO_EXT.get().as_obj()),
+            Phase::Impure => impure_fp(),
+        },
+        decl_name,
+    );
+    unrecorded(|| orig::get_local_decl_at(m, decl_name, phase as u8))
+}
+
+type DeclWithPurity = lean_types::init::core::Sigma<lean_types::Boxed<Purity>, Obj>;
+
+/// `⟨phase.toPurity, decl⟩`, a found declaration with its purity.
+fn with_purity(phase: Phase, d: LOption<Decl>) -> LOption<DeclWithPurity> {
+    let pu = match phase {
+        Phase::Impure => Purity::Impure,
+        Phase::Base | Phase::Mono => Purity::Pure,
+    };
+    match d.get() {
+        Some(decl) => LOption::some(DeclWithPurity::mk(
+            lean_types::Boxed::new(pu),
+            decl.clone().into_obj(),
+        )),
+        None => LOption::none(),
+    }
+}
+
+/// `getDecl? declName`: `getDeclAt? declName (← getPhase)` with the phase's purity.
+pub fn get_decl_q(m: &mut CompilerM<'_>, decl_name: Name) -> CoreResult<LOption<DeclWithPurity>> {
+    let phase = m.ctx().phase();
+    let d = get_decl_at(m.inner_mut(), decl_name, phase)?;
+    Ok(with_purity(phase, d))
+}
+
+/// `getLocalDecl? declName`: `getLocalDeclAt? declName (← getPhase)` with the phase's purity.
+pub fn get_local_decl_q(
+    m: &mut CompilerM<'_>,
+    decl_name: &Name,
+) -> CoreResult<LOption<DeclWithPurity>> {
+    let phase = m.ctx().phase();
+    let d = get_local_decl_at(m, decl_name, phase)?;
+    Ok(with_purity(phase, d))
+}
+
+/// The writes of saving `decl` in `phase`: its extension at its name (and, for the impure phase,
+/// its signature in `impureSigExt`).
+fn record_save(phase: Phase, decl: &Decl) {
+    let name = decl_name(decl);
+    match phase {
+        Phase::Base => keyed::write_lazy(
+            || persistent_fp(BASE_EXT.get().as_obj()),
+            name,
+            decl.as_obj(),
+        ),
+        Phase::Mono => keyed::write_lazy(
+            || persistent_fp(MONO_EXT.get().as_obj()),
+            name,
+            decl.as_obj(),
+        ),
+        Phase::Impure => {
+            keyed::write_lazy(impure_fp, name, decl.as_obj());
+            keyed::write_lazy(
+                || persistent_fp(IMPURE_SIG_EXT.get().as_obj()),
+                name,
+                decl.to_signature().as_obj(),
+            );
+        }
+    }
+}
+
+/// `saveBaseDeclCore env decl`
+pub fn save_base_decl_core(env: LeanEnvironment, decl: Decl) -> LeanEnvironment {
+    record_save(Phase::Base, &decl);
+    unrecorded(|| orig::save_base_decl_core(env, decl))
+}
+
+/// `saveMonoDeclCore env decl`
+pub fn save_mono_decl_core(env: LeanEnvironment, decl: Decl) -> LeanEnvironment {
+    record_save(Phase::Mono, &decl);
+    unrecorded(|| orig::save_mono_decl_core(env, decl))
+}
+
+/// `saveImpureDeclCore env decl`
+pub fn save_impure_decl_core(env: LeanEnvironment, decl: Decl) -> LeanEnvironment {
+    record_save(Phase::Impure, &decl);
+    unrecorded(|| orig::save_impure_decl_core(env, decl))
+}
+
+/// `Decl.saveBase decl`
+pub fn decl_save_base(m: &mut CoreM<'_>, decl: Decl) -> CoreResult<Obj> {
+    record_save(Phase::Base, &decl);
+    unrecorded(|| orig::decl_save_base(m, decl))
+}
+
+/// `Decl.saveMono decl`
+pub fn decl_save_mono(m: &mut CoreM<'_>, decl: Decl) -> CoreResult<Obj> {
+    record_save(Phase::Mono, &decl);
+    unrecorded(|| orig::decl_save_mono(m, decl))
+}
+
+/// `Decl.saveImpure decl`
+pub fn decl_save_impure(m: &mut CoreM<'_>, decl: Decl) -> CoreResult<Obj> {
+    record_save(Phase::Impure, &decl);
+    unrecorded(|| orig::decl_save_impure(m, decl))
+}
+
+/// `Decl.save decl`: saved in the current phase's extension (a purity mismatch throws, after a
+/// conservatively recorded write).
+pub fn decl_save(m: &mut CompilerM<'_>, pu: Purity, decl: Decl) -> CoreResult<Obj> {
+    record_save(m.ctx().phase(), &decl);
+    unrecorded(|| orig::decl_save(m, pu as u8, decl))
+}
+
+/// The value of `mkDeclExt._auto_1` and `mkSigDeclExt._auto_1` (PhaseExt.lean): the tactic of
+/// their `(name : Name := by exact decl_name%)` parameters, `exact` being `syntax (name := exact)
+/// "exact " term : tactic` (Init/Tactics.lean) and `decl_name%` the builtin term parser
+/// `Lean.Parser.Term.declName`.
+pub fn exact_decl_name_auto() -> lean_types::init::prelude::Syntax {
+    use crate::lcnf::basic::{auto_kind, auto_tactic_seq};
+    use lean_obj::{LArray, LString};
+    use lean_types::init::prelude::{SourceInfo, Syntax};
+    let decl_name = Syntax::node(
+        SourceInfo::none(),
+        auto_kind(&["Lean", "Parser", "Term", "declName"]),
+        LArray::from_vec(vec![Syntax::atom(
+            SourceInfo::none(),
+            LString::new("decl_name%"),
+        )]),
+    );
+    auto_tactic_seq(Syntax::node(
+        SourceInfo::none(),
+        auto_kind(&["Lean", "Parser", "Tactic", "exact"]),
+        LArray::from_vec(vec![
+            Syntax::atom(SourceInfo::none(), LString::new("exact")),
+            decl_name,
+        ]),
+    ))
+}
+
+lean_obj::global! {
+    /// `baseTransparentDeclsExt : EnvExtension (List Name × NameSet)`.
+    pub static BASE_TRANSPARENT_DECLS_EXT: Obj = "l___private_Lean_Compiler_LCNF_PhaseExt_0__Lean_Compiler_LCNF_baseTransparentDeclsExt";
+    /// `monoTransparentDeclsExt : EnvExtension (List Name × NameSet)`.
+    pub static MONO_TRANSPARENT_DECLS_EXT: Obj = "l___private_Lean_Compiler_LCNF_PhaseExt_0__Lean_Compiler_LCNF_monoTransparentDeclsExt";
+    /// `impureTransparentDeclsExt : EnvExtension (List Name × NameSet)`.
+    pub static IMPURE_TRANSPARENT_DECLS_EXT: Obj = "l___private_Lean_Compiler_LCNF_PhaseExt_0__Lean_Compiler_LCNF_impureTransparentDeclsExt";
+}
+
+/// `getTransparencyExt phase` as an untyped extension.
+fn transparency_ext(phase: Phase) -> environment::EnvExtension<Obj> {
+    let g = match phase {
+        Phase::Base => BASE_TRANSPARENT_DECLS_EXT.get(),
+        Phase::Mono => MONO_TRANSPARENT_DECLS_EXT.get(),
+        Phase::Impure => IMPURE_TRANSPARENT_DECLS_EXT.get(),
+    };
+    environment::EnvExtension::<Obj>::from_obj(g.clone())
+}
+
+/// `getTransparencyExt phase`: the phase's set of declarations whose bodies are exported.
+pub fn get_transparency_ext(
+    phase: Phase,
+) -> environment::EnvExtension<
+    lean_types::Prod<
+        lean_types::List<Name>,
+        lean_types::lean_std::data::tree_set::basic::TreeSet<Name>,
+    >,
+> {
+    environment::EnvExtension::from_obj(transparency_ext(phase).into_obj())
+}
+
+/// `isDeclTransparent env phase declName`: every declaration outside the module system, else the
+/// phase's transparency set's membership.
+pub fn is_decl_transparent(env: LeanEnvironment, phase: Phase, decl_name: &Name) -> bool {
+    use lean_types::lean::environment::EnvironmentHeaderApi as _;
+    if !lean_calls::lean::environment::header(&env).is_module() {
+        return true;
+    }
+    crate::lcnf::public_decls_ext::decl_set_contains(&env, &transparency_ext(phase), decl_name)
+}
+
+/// `setDeclTransparent env phase declName`: the environment itself when the declaration is already
+/// transparent, else the set's `(declName :: s.1, s.2.insert declName)`.
+pub fn set_decl_transparent(
+    env: LeanEnvironment,
+    phase: Phase,
+    decl_name: Name,
+) -> LeanEnvironment {
+    if is_decl_transparent(env.clone(), phase, &decl_name) {
+        return env;
+    }
+    crate::lcnf::public_decls_ext::decl_set_insert(env, &transparency_ext(phase), decl_name)
+}
+
+lean_obj::global! {
+    /// `declOrderExt : EnvExtension (List Name × NameSet)` (`mkOrderedDeclSetExt`): the impure
+    /// declarations in the order they were finalized.
+    pub static DECL_ORDER_EXT: Obj = "l_Lean_Compiler_LCNF_declOrderExt";
+}
+
+/// `recordFinalImpureDecl env name`: `declOrderExt.modifyState env fun s => (name :: s.1,
+/// s.2.insert name)`.
+pub fn record_final_impure_decl(env: LeanEnvironment, name: Name) -> LeanEnvironment {
+    let ext = environment::EnvExtension::<Obj>::from_obj(DECL_ORDER_EXT.get().clone());
+    crate::lcnf::public_decls_ext::decl_set_insert(env, &ext, name)
+}
+
+/// `declLt a b`: `Name.quickLt a.name b.name`.
+pub fn decl_lt(_pu: Purity, a: &Decl, b: &Decl) -> bool {
+    lean_calls::lean::data::name::quick_lt(decl_name(a), decl_name(b))
+}
+
+/// `sigLt a b`: `Name.quickLt a.name b.name`.
+pub fn sig_lt(_pu: Purity, a: &Signature, b: &Signature) -> bool {
+    lean_calls::lean::data::name::quick_lt(a.name(), b.name())
+}
+
+/// `as.binSearch k lt` (Init/Data/Array/BinSearch.lean, `binSearchAux` with its `lo`/`hi` steps and
+/// its two `none` exits) for `lt` comparing names by `Name.quickLt` and a key `k` carrying `key`.
+fn bin_search_by_name<T: Value>(
+    xs: &lean_obj::LArray<T>,
+    name_of: impl Fn(&T) -> &Name,
+    key: &Name,
+) -> LOption<T> {
+    use lean_calls::lean::data::name::quick_lt;
+    let n = xs.len();
+    if n == 0 {
+        return LOption::none();
+    }
+    let (mut lo, mut hi) = (0usize, n - 1);
+    loop {
+        let m = (lo + hi) / 2;
+        let a = xs.get(m).expect("binSearchAux's midpoint is in bounds");
+        if quick_lt(name_of(a), key) {
+            if m < hi {
+                lo = m + 1;
+            } else {
+                return LOption::none();
+            }
+        } else if quick_lt(key, name_of(a)) {
+            if m == 0 || m - 1 < lo {
+                return LOption::none();
+            }
+            hi = m - 1;
+        } else {
+            return LOption::some(a.clone());
+        }
+    }
+}
+
+/// `findDeclAtSorted? decls declName`: `decls.binSearch { default with name := declName } declLt`.
+pub fn find_decl_at_sorted_q(
+    _pu: Purity,
+    decls: &lean_obj::LArray<Decl>,
+    name: Name,
+) -> LOption<Decl> {
+    bin_search_by_name(decls, decl_name, &name)
+}
+
+/// `findSigAtSorted? sigs declName`: `sigs.binSearch { default with name := declName } sigLt`.
+pub fn find_sig_at_sorted_q(
+    _pu: Purity,
+    sigs: &lean_obj::LArray<Signature>,
+    name: Name,
+) -> LOption<Signature> {
+    bin_search_by_name(sigs, |s| s.name(), &name)
+}
+
+/// `getLocalImpureDecls` (PhaseExt.lean): the names in impureExt's state (`getState` with its
+/// defaults: the extension's asyncMode, no asyncDecl), in `PersistentHashMap.toArray`'s order (its
+/// `foldl`).
+pub fn get_local_impure_decls(m: &mut CoreM<'_>) -> CoreResult<lean_obj::LArray<Name>> {
+    use lean_containers::phash_map::PersistentHashMapExt as _;
+    use lean_types::lean::environment::EnvExtensionApi as _;
+    use slean_core::rt::core_m::CoreOps as _;
+    type DeclExtState = lean_types::lean::data::persistent_hash_map::PersistentHashMap<Name, Obj>;
+    let e = environment::EnvExtension::<Obj>::from_obj(IMPURE_EXT.get().as_obj().clone());
+    let inst =
+        lean_types::init::prelude::Inhabited::<Obj>::from_obj(DeclExtState::empty().into_obj());
+    let st = lean_calls::lean::environment::get_state_unsafe::<Obj>(
+        &inst,
+        &e,
+        m.env(),
+        e.async_mode(),
+        Name::anonymous(),
+        false,
+    );
+    let names = DeclExtState::from_obj(st).foldl(Vec::new(), |mut acc, k, _| {
+        acc.push(k.clone());
+        acc
+    });
+    Ok(lean_obj::LArray::from_vec(names))
+}

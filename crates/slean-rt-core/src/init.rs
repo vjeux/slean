@@ -1,0 +1,343 @@
+//! Runtime initialization, `main` support and platform information. Ported from
+//! `src/runtime/init_module.cpp`, `platform.cpp`, `thread.cpp`, `interrupt.cpp`, `memory.cpp`,
+//! `libuv.cpp`, `openssl.cpp` and `debug.cpp` (Lean 4, Apache 2.0).
+
+use crate::abi;
+use crate::lean::*;
+use core::ffi::c_char;
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+
+static INITIALIZED: AtomicBool = AtomicBool::new(false);
+
+/// Idempotent: called both by the generated `main` and by generated module initializers.
+#[abi]
+pub unsafe extern "C-unwind" fn lean_initialize_runtime_module() {
+    if INITIALIZED.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    unsafe { crate::io::initialize_io() };
+    crate::stack_overflow::initialize_stack_overflow();
+    // A binary built with `lean-lib` links Lean's CaDiCaL bindings (`src/runtime/cadical.cpp`),
+    // whose external class Lean's runtime registers at initialization.
+    #[cfg(feature = "lean-lib")]
+    {
+        unsafe extern "C-unwind" {
+            fn initialize_cadical();
+        }
+        unsafe { initialize_cadical() };
+    }
+}
+
+/// Prepares a thread the task manager did not create to run Lean code (Lean caches the thread's
+/// mimalloc heap there; slean-rt sets a thread's heap up on its first allocation).
+#[abi]
+pub extern "C-unwind" fn lean_initialize_thread() {}
+
+/// Ends Lean code on a thread (`lean_finalize_thread` in `src/runtime/thread.cpp`): runs the
+/// thread's finalizers. The task manager's threads end this way too; the thread's heap is handed
+/// over when the thread exits.
+#[abi]
+pub extern "C-unwind" fn lean_finalize_thread() {
+    run_thread_finalizers();
+}
+
+/// A thread finalizer of Lean's runtime (`lean::thread_finalizer`, `void (*)(void *)`) with its
+/// argument.
+type ThreadFinalizer = (
+    extern "C" fn(*mut core::ffi::c_void),
+    *mut core::ffi::c_void,
+);
+
+thread_local! {
+    /// This thread's finalizers, in registration order (`g_finalizers` in thread.cpp).
+    static THREAD_FINALIZERS: core::cell::RefCell<Vec<ThreadFinalizer>> =
+        const { core::cell::RefCell::new(Vec::new()) };
+}
+
+/// `void lean::register_thread_finalizer(thread_finalizer fn, void * p)`, ported from
+/// `src/runtime/thread.cpp`: `f(p)` runs when this thread ends its Lean code (the end of a task
+/// manager thread, `lean_finalize_thread`). For per-thread state over Lean objects (slean-ir's
+/// cached interpreter), which a thread-exit destructor could free after the runtime finalized.
+pub fn register_thread_finalizer(
+    f: extern "C" fn(*mut core::ffi::c_void),
+    p: *mut core::ffi::c_void,
+) {
+    THREAD_FINALIZERS.with(|v| v.borrow_mut().push((f, p)));
+}
+
+/// `lean::run_thread_finalizers()`: runs this thread's finalizers, the newest first, and forgets
+/// them.
+pub fn run_thread_finalizers() {
+    // One at a time, out of the list: a finalizer may register another.
+    while let Some((f, p)) = THREAD_FINALIZERS.with(|v| v.borrow_mut().pop()) {
+        f(p);
+    }
+}
+
+/// [`register_thread_finalizer`] under the C++ name of Lean's runtime, which code written against
+/// it looks up with `dlsym` (slean-ir).
+#[cfg(feature = "abi")]
+#[unsafe(export_name = "_ZN4lean25register_thread_finalizerEPFvPvES0_")]
+pub extern "C" fn cxx_register_thread_finalizer(
+    f: extern "C" fn(*mut core::ffi::c_void),
+    p: *mut core::ffi::c_void,
+) {
+    register_thread_finalizer(f, p);
+}
+
+/// [`run_thread_finalizers`] under the C++ name of Lean's runtime.
+#[cfg(feature = "abi")]
+#[unsafe(export_name = "_ZN4lean21run_thread_finalizersEv")]
+pub extern "C" fn cxx_run_thread_finalizers() {
+    run_thread_finalizers();
+}
+
+#[abi]
+pub unsafe extern "C-unwind" fn lean_setup_args(
+    argc: i32,
+    argv: *mut *mut c_char,
+) -> *mut *mut c_char {
+    unsafe { crate::uv::sys::setup_args(argc, argv) }
+}
+
+/// Default stack size of threads running Lean code (`LEAN_DEFAULT_THREAD_STACK_SIZE`, 64-bit).
+static THREAD_STACK_SIZE: AtomicUsize = AtomicUsize::new(1024 * 1024 * 1024);
+/// Extra space reserved on top of a requested stack size (`LEAN_STACK_BUFFER_SPACE`).
+const STACK_BUFFER_SPACE: usize = 128 * 1024;
+
+pub fn thread_stack_size() -> usize {
+    THREAD_STACK_SIZE.load(Ordering::Relaxed)
+}
+
+fn set_thread_stack_size(sz: usize) {
+    THREAD_STACK_SIZE.store(sz + STACK_BUFFER_SPACE, Ordering::Relaxed);
+}
+
+/// `setThreadStackSize (sz : USize) : BaseIO Unit`
+#[abi]
+pub extern "C-unwind" fn lean_internal_set_thread_stack_size(sz: usize) -> lean_obj_res {
+    set_thread_stack_size(sz);
+    lean_box(0)
+}
+
+pub(crate) fn set_thread_stack_size_from_env() {
+    if let Ok(v) = std::env::var("LEAN_STACK_SIZE_KB") {
+        let digits: String = v
+            .trim_start()
+            .chars()
+            .take_while(|c| c.is_ascii_digit())
+            .collect();
+        let sz = digits.parse::<usize>().unwrap_or(0) / 4 * 4 * 1024;
+        if sz > 0 {
+            set_thread_stack_size(sz);
+        }
+    }
+}
+
+struct SendPtr<T>(T);
+unsafe impl<T> Send for SendPtr<T> {}
+
+/// Runs the program's main function on a thread with Lean's stack size (unless
+/// `LEAN_MAIN_USE_THREAD=0`).
+#[abi]
+pub unsafe extern "C-unwind" fn lean_run_main(
+    main_fn: unsafe extern "C-unwind" fn(i32, *mut *mut c_char) -> lean_obj_res,
+    argc: i32,
+    argv: *mut *mut c_char,
+) -> lean_obj_res {
+    set_thread_stack_size_from_env();
+    if std::env::var("LEAN_MAIN_USE_THREAD").as_deref() == Ok("0") {
+        return unsafe { main_fn(argc, argv) };
+    }
+    let args = SendPtr((main_fn, argv));
+    let h = std::thread::Builder::new()
+        .stack_size(thread_stack_size())
+        .spawn(move || {
+            let a = args;
+            let _guard = crate::stack_overflow::StackGuard::new();
+            SendPtr(unsafe { (a.0.0)(argc, a.0.1) })
+        })
+        .expect("failed to create thread");
+    match h.join() {
+        Ok(r) => r.0,
+        Err(e) => std::panic::resume_unwind(e),
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Platform and build information
+
+#[abi]
+pub extern "C-unwind" fn lean_system_platform_nbits(_: lean_obj_arg) -> lean_obj_res {
+    lean_box(usize::BITS as usize)
+}
+#[abi]
+pub extern "C-unwind" fn lean_system_platform_windows(_: lean_obj_arg) -> u8 {
+    cfg!(windows) as u8
+}
+#[abi]
+pub extern "C-unwind" fn lean_system_platform_osx(_: lean_obj_arg) -> u8 {
+    cfg!(target_os = "macos") as u8
+}
+#[abi]
+pub extern "C-unwind" fn lean_system_platform_linux(_: lean_obj_arg) -> u8 {
+    cfg!(target_os = "linux") as u8
+}
+#[abi]
+pub extern "C-unwind" fn lean_system_platform_emscripten(_: lean_obj_arg) -> u8 {
+    0
+}
+
+/// The commit of the Lean release slean is compatible with (Lean v4.36.0).
+pub const LEAN_GITHASH: &str = "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9";
+
+#[abi]
+pub unsafe extern "C-unwind" fn lean_get_githash(_: lean_obj_arg) -> lean_obj_res {
+    unsafe { crate::string::mk_string(LEAN_GITHASH) }
+}
+#[abi]
+pub extern "C-unwind" fn lean_internal_has_llvm_backend(_: lean_obj_arg) -> u8 {
+    0
+}
+#[abi]
+pub extern "C-unwind" fn lean_internal_has_address_sanitizer(_: lean_obj_arg) -> u8 {
+    0
+}
+#[abi]
+pub extern "C-unwind" fn lean_internal_is_multi_thread(_: lean_obj_arg) -> u8 {
+    1
+}
+#[abi]
+pub extern "C-unwind" fn lean_internal_is_debug(_: lean_obj_arg) -> u8 {
+    0
+}
+#[abi]
+pub unsafe extern "C-unwind" fn lean_internal_get_build_type(_: lean_obj_arg) -> lean_obj_res {
+    unsafe { crate::string::mk_string("Release") }
+}
+#[abi]
+pub extern "C-unwind" fn lean_internal_get_default_max_heartbeat() -> lean_obj_res {
+    lean_box(0)
+}
+#[abi]
+pub extern "C-unwind" fn lean_internal_get_default_max_memory() -> lean_obj_res {
+    lean_box(0)
+}
+
+static MAX_HEARTBEAT: AtomicUsize = AtomicUsize::new(0);
+static MAX_MEMORY: AtomicUsize = AtomicUsize::new(0);
+
+#[abi]
+pub extern "C-unwind" fn lean_internal_set_max_heartbeat(max: usize) -> lean_obj_res {
+    MAX_HEARTBEAT.store(max, Ordering::Relaxed);
+    lean_box(0)
+}
+#[abi]
+pub extern "C-unwind" fn lean_internal_set_max_memory(max: usize) -> lean_obj_res {
+    MAX_MEMORY.store(max, Ordering::Relaxed);
+    lean_box(0)
+}
+#[abi]
+pub extern "C-unwind" fn lean_internal_get_hardware_concurrency(_: lean_obj_arg) -> u32 {
+    std::thread::available_parallelism()
+        .map(|n| n.get() as u32)
+        .unwrap_or(1)
+}
+/// `enableDebug (tag : @& String) : BaseIO Unit` (debug tags only matter in debug builds).
+#[abi]
+pub extern "C-unwind" fn lean_internal_enable_debug(_tag: b_lean_obj_arg) -> lean_obj_res {
+    lean_box(0)
+}
+/// libuv 1.48.0, the version Lean v4.36.0 bundles.
+#[abi]
+pub unsafe extern "C-unwind" fn lean_libuv_version(_: lean_obj_arg) -> lean_obj_res {
+    unsafe { lean_unsigned_to_nat(0x013000) }
+}
+/// OpenSSL 3.6.0, the version Lean v4.36.0 bundles.
+#[abi]
+pub unsafe extern "C-unwind" fn lean_openssl_version(_: lean_obj_arg) -> lean_obj_res {
+    unsafe { lean_unsigned_to_nat(0x30600000) }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Interrupt heartbeats (`src/runtime/interrupt.cpp`): a per-thread step counter, separate from the
+// allocation heartbeats, that native code checks against `maxHeartbeat`; reset for each task.
+
+thread_local! {
+    static INTERRUPT_HEARTBEAT: core::cell::Cell<usize> = const { core::cell::Cell::new(0) };
+}
+
+pub fn reset_heartbeat() {
+    INTERRUPT_HEARTBEAT.with(|h| h.set(0));
+    if let Some(f) = kernel_reset_hook() {
+        // SAFETY: slean-kernel-lean's `void slean_kernel_reset_heartbeat(void)`.
+        unsafe { f() }
+    }
+}
+
+/// slean-kernel-lean's deterministic-timeout counter is reset wherever the task manager resets
+/// the heartbeat (lean-patches/0060's contract with Lean's runtime): its
+/// `slean_kernel_reset_heartbeat`, found once with `dlsym`, absent outside slean's binary.
+fn kernel_reset_hook() -> Option<unsafe extern "C" fn()> {
+    static HOOK: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
+    let f = *HOOK.get_or_init(|| {
+        // SAFETY: a lookup of a NUL-terminated name in the global scope.
+        unsafe {
+            libc::dlsym(libc::RTLD_DEFAULT, c"slean_kernel_reset_heartbeat".as_ptr()) as usize
+        }
+    });
+    // SAFETY: a non-null address of that function.
+    (f != 0).then(|| unsafe { std::mem::transmute::<usize, unsafe extern "C" fn()>(f) })
+}
+
+/// Tells slean-kernel-lean that this runtime calls `slean_kernel_reset_heartbeat` (it looks the
+/// marker up with `dlsym`; without it the kernel resets its counter on cancel-token changes).
+#[cfg(feature = "abi")]
+#[unsafe(no_mangle)]
+#[allow(non_upper_case_globals)]
+pub static slean_kernel_reset_heartbeat_hook: i32 = 1;
+
+pub fn inc_heartbeat() {
+    INTERRUPT_HEARTBEAT.with(|h| h.set(h.get() + 1));
+}
+
+pub fn get_max_heartbeat() -> usize {
+    MAX_HEARTBEAT.load(Ordering::Relaxed)
+}
+
+// lean.h's version and platform constants (`static inline` there, so compiled Lean inlines them):
+// exported under their names too, so Rust ports can import them like any extern (`Lean.version.*`,
+// `System.Platform.target`, `Lean.Internal.isStage0`, `Lean.manualRoot`).
+
+#[abi]
+pub extern "C-unwind" fn lean_version_get_major(u: lean_obj_arg) -> lean_obj_res {
+    crate::lean::lean_version_get_major(u)
+}
+#[abi]
+pub extern "C-unwind" fn lean_version_get_minor(u: lean_obj_arg) -> lean_obj_res {
+    crate::lean::lean_version_get_minor(u)
+}
+#[abi]
+pub extern "C-unwind" fn lean_version_get_patch(u: lean_obj_arg) -> lean_obj_res {
+    crate::lean::lean_version_get_patch(u)
+}
+#[abi]
+pub extern "C-unwind" fn lean_version_get_is_release(u: lean_obj_arg) -> u8 {
+    crate::lean::lean_version_get_is_release(u)
+}
+#[abi]
+pub extern "C-unwind" fn lean_version_get_special_desc(u: lean_obj_arg) -> lean_obj_res {
+    crate::lean::lean_version_get_special_desc(u)
+}
+#[abi]
+pub extern "C-unwind" fn lean_system_platform_target(u: lean_obj_arg) -> lean_obj_res {
+    crate::lean::lean_system_platform_target(u)
+}
+#[abi]
+pub extern "C-unwind" fn lean_internal_is_stage0(u: lean_obj_arg) -> u8 {
+    crate::lean::lean_internal_is_stage0(u)
+}
+#[abi]
+pub extern "C-unwind" fn lean_manual_get_root(u: lean_obj_arg) -> lean_obj_res {
+    crate::lean::lean_manual_get_root(u)
+}

@@ -1,0 +1,11 @@
+{"module": "Lean.Elab.Task", "symbols": [
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Elab.Task","form":"init","modules":1,"references":1,"symbol":"initialize_Lean_Elab_Task"},
+{"boxed":"l_Lean_Core_CoreM_asTask___redArg___boxed","by_library":{"Lean":1},"decl":"Lean.Core.CoreM.asTask._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lean_Core_CoreM_asTask___redArg"},
+{"boxed":"l_Lean_Core_CoreM_asTask_x27___redArg___boxed","by_library":{"Lean":1},"decl":"Lean.Core.CoreM.asTask'._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lean_Core_CoreM_asTask_x27___redArg"},
+{"boxed":"l_Lean_Elab_Tactic_TacticM_asTask___redArg___boxed","by_library":{"Lean":1},"decl":"Lean.Elab.Tactic.TacticM.asTask._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lean_Elab_Tactic_TacticM_asTask___redArg"},
+{"boxed":"l_Lean_Elab_Tactic_TacticM_asTask_x27___redArg___boxed","by_library":{"Lean":1},"decl":"Lean.Elab.Tactic.TacticM.asTask'._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lean_Elab_Tactic_TacticM_asTask_x27___redArg"},
+{"boxed":"l_Lean_Elab_Term_TermElabM_asTask___redArg___boxed","by_library":{"Lean":1},"decl":"Lean.Elab.Term.TermElabM.asTask._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lean_Elab_Term_TermElabM_asTask___redArg"},
+{"boxed":"l_Lean_Elab_Term_TermElabM_asTask_x27___redArg___boxed","by_library":{"Lean":1},"decl":"Lean.Elab.Term.TermElabM.asTask'._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lean_Elab_Term_TermElabM_asTask_x27___redArg"},
+{"boxed":"l_Lean_Meta_MetaM_asTask___redArg___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.MetaM.asTask._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_MetaM_asTask___redArg"},
+{"boxed":"l_Lean_Meta_MetaM_asTask_x27___redArg___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.MetaM.asTask'._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_MetaM_asTask_x27___redArg"}
+]}
