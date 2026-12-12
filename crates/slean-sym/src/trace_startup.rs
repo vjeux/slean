@@ -66,3 +66,132 @@ pub fn init_fn_wf_preprocess_simp_extension() -> Result<Obj, IoError> {
     )
     .map(lean_obj::Value::into_obj)
 }
+
+/// `registerGetUnfoldEqnFn f` / `registerGetEqnsFn f` with `f` the getter's closure (a pap of its
+/// boxed entry, as the compiled closed term builds it), multi-threaded (spec 002 FR25).
+fn register_getter(unfold: bool, f: lean_obj::closure::Closure) -> Result<(), IoError> {
+    use lean_obj::Value as _;
+    let f = lean_obj::Shared::new(f.into_obj()).into_inner();
+    if unfold {
+        slean_meta::eqns::exports::register_get_unfold_eqn_fn(f)
+    } else {
+        slean_meta::eqns::exports::register_get_eqns_fn(f)
+    }
+}
+
+/// `src/Lean/Elab/PreDefinition/Structural/Eqns.lean`'s `builtin_initialize registerGetUnfoldEqnFn
+/// getUnfoldFor?; registerTraceClass `Elab.definition.structural.eqns`: its `initFn`.
+pub fn init_fn_structural_eqns_getters() -> Result<Obj, IoError> {
+    register_getter(true, structural_get_unfold_for())?;
+    register_trace_classes(
+        &[("Elab.definition.structural.eqns", false)],
+        hygienic_private_name(
+            &["Lean", "Elab", "PreDefinition", "Structural", "Eqns"],
+            &["Lean", "Elab", "Structural", "initFn"],
+            2295916746,
+            2,
+        ),
+    )
+}
+
+/// `src/Lean/Elab/PreDefinition/WF/Eqns.lean`'s `builtin_initialize registerGetUnfoldEqnFn
+/// copyPrivateUnfoldTheorem`: its `initFn`.
+pub fn init_fn_wf_eqns_getters() -> Result<Obj, IoError> {
+    register_getter(true, wf_copy_private_unfold_theorem())?;
+    Ok(Obj::boxed(0))
+}
+
+/// `src/Lean/Elab/PreDefinition/PartialFixpoint/Eqns.lean`'s `builtin_initialize
+/// registerGetUnfoldEqnFn getUnfoldFor?`: its `initFn`.
+pub fn init_fn_partial_fixpoint_eqns_getters() -> Result<Obj, IoError> {
+    register_getter(true, partial_fixpoint_get_unfold_for())?;
+    Ok(Obj::boxed(0))
+}
+
+/// `src/Lean/Elab/PreDefinition/Eqns.lean`'s `builtin_initialize registerGetEqnsFn getEqnsFor?`:
+/// its `initFn`.
+pub fn init_fn_eqns_getters() -> Result<Obj, IoError> {
+    register_getter(false, eqns_get_eqns_for())?;
+    Ok(Obj::boxed(0))
+}
+
+lean_obj::import! {
+    pap fn structural_get_unfold_for() -> lean_obj::closure::Closure = "l___private_Lean_Elab_PreDefinition_Structural_Eqns_0__Lean_Elab_Structural_getUnfoldFor_x3f___boxed" / 6;
+    pap fn wf_copy_private_unfold_theorem() -> lean_obj::closure::Closure = "l___private_Lean_Elab_PreDefinition_WF_Eqns_0__Lean_Elab_WF_copyPrivateUnfoldTheorem___boxed" / 6;
+    pap fn partial_fixpoint_get_unfold_for() -> lean_obj::closure::Closure = "l___private_Lean_Elab_PreDefinition_PartialFixpoint_Eqns_0__Lean_Elab_PartialFixpoint_getUnfoldFor_x3f___boxed" / 6;
+    pap fn eqns_get_eqns_for() -> lean_obj::closure::Closure = "l___private_Lean_Elab_PreDefinition_Eqns_0__Lean_Elab_Eqns_getEqnsFor_x3f___boxed" / 6;
+}
+
+/// The `exportEntriesFn` of the `eqnInfoExt`s (WF, Structural, PartialFixpoint): every entry
+/// privately, and at the exported and server levels only those of declarations with an exposed
+/// body: `let all := s.toArray; let exported := (s.filter fun n _ => env.hasExposedBody n).toArray;
+/// { exported, server := exported, «private» := all }` (the initFns' `_lam_1`).
+pub fn eqn_info_ext_export(env: Obj, s: Obj) -> Obj {
+    use lean_obj::Value as _;
+    use lean_types::lean::environment::{LeanEnvironment, OLeanEntries, OLeanEntriesApi as _};
+    use lean_types::{Prod, ProdApi as _};
+    let env = LeanEnvironment::from_obj(env);
+    let all: Vec<Obj> = lean_containers::tree_map::raw::foldl(&s, Vec::new(), |mut acc, k, v| {
+        acc.push(Prod::<Obj, Obj>::new(k.clone(), v.clone()).into_obj());
+        acc
+    });
+    let exported: Vec<Obj> = all
+        .iter()
+        .filter(|p| {
+            let n = Prod::<Obj, Obj>::cast_ref(p).fst().clone();
+            slean_env::environment::has_exposed_body(
+                env.clone(),
+                lean_types::init::prelude::Name::from_obj(n),
+            )
+        })
+        .cloned()
+        .collect();
+    let exported = lean_obj::LArray::from_iter(exported);
+    OLeanEntries::mk(
+        exported.clone().into_obj(),
+        exported.into_obj(),
+        lean_obj::LArray::from_iter(all).into_obj(),
+    )
+    .into_obj()
+}
+
+/// `public builtin_initialize eqnInfoExt : MapDeclarationExtension EqnInfo ← mkMapDeclarationExtension
+/// (logWrites := true) (exportEntriesFn := …)`, its `asyncMode` the default `.async .mainEnv`.
+fn eqn_info_ext(name: &[&str], export: lean_obj::closure::Closure) -> Result<Obj, IoError> {
+    use lean_obj::Value as _;
+    use lean_types::lean::environment::{AsyncBranch, AsyncMode, AsyncModeApi as _};
+    lean_calls::lean::env_extension::mk_map_declaration_extension::<Obj>(
+        lean_obj::Shared::new(slean_core::rt::names::name(name)).into_inner(),
+        AsyncMode::r#async(AsyncBranch::MainEnv),
+        true,
+        lean_obj::Shared::new(export.into_obj()).into_inner(),
+    )
+    .map(lean_obj::Value::into_obj)
+}
+
+/// `src/Lean/Elab/PreDefinition/WF/Eqns.lean`'s `eqnInfoExt`: its `initFn`.
+pub fn init_fn_wf_eqn_info_ext() -> Result<Obj, IoError> {
+    eqn_info_ext(&["Lean", "Elab", "WF", "eqnInfoExt"], wf_eqn_info_export())
+}
+
+/// `src/Lean/Elab/PreDefinition/Structural/Eqns.lean`'s `eqnInfoExt`: its `initFn`.
+pub fn init_fn_structural_eqn_info_ext() -> Result<Obj, IoError> {
+    eqn_info_ext(
+        &["Lean", "Elab", "Structural", "eqnInfoExt"],
+        structural_eqn_info_export(),
+    )
+}
+
+/// `src/Lean/Elab/PreDefinition/PartialFixpoint/Eqns.lean`'s `eqnInfoExt`: its `initFn`.
+pub fn init_fn_partial_fixpoint_eqn_info_ext() -> Result<Obj, IoError> {
+    eqn_info_ext(
+        &["Lean", "Elab", "PartialFixpoint", "eqnInfoExt"],
+        partial_fixpoint_eqn_info_export(),
+    )
+}
+
+lean_obj::import! {
+    pap fn wf_eqn_info_export() -> lean_obj::closure::Closure = "l___private_Lean_Elab_PreDefinition_WF_Eqns_0__Lean_Elab_WF_initFn___lam__1_00___x40_Lean_Elab_PreDefinition_WF_Eqns_2576816323____hygCtx___hyg_2_" / 2;
+    pap fn structural_eqn_info_export() -> lean_obj::closure::Closure = "l___private_Lean_Elab_PreDefinition_Structural_Eqns_0__Lean_Elab_Structural_initFn___lam__1_00___x40_Lean_Elab_PreDefinition_Structural_Eqns_2576816323____hygCtx___hyg_2_" / 2;
+    pap fn partial_fixpoint_eqn_info_export() -> lean_obj::closure::Closure = "l___private_Lean_Elab_PreDefinition_PartialFixpoint_Eqns_0__Lean_Elab_PartialFixpoint_initFn___lam__1_00___x40_Lean_Elab_PreDefinition_PartialFixpoint_Eqns_2576816323____hygCtx___hyg_2_" / 2;
+}
