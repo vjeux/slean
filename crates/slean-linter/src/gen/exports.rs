@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 6066e5b57111cd1b
+//! ports.txt fingerprint: ae1279622be96985
 
 lean_obj::export! {
     module lean_linter = "Lean.Linter";
@@ -439,6 +439,18 @@ lean_obj::export! {
     port "_private.Lean.Linter.Deprecated.0.Lean.Linter.initFn._@.Lean.Linter.Deprecated.182370376._hygCtx._hyg.2" = crate::deprecated_startup::init_fn_deprecated_attr {
         fn l___private_Lean_Linter_Deprecated_0__Lean_Linter_initFn_00___x40_Lean_Linter_Deprecated_182370376____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::attributes::ParametricAttribute<lean_types::lean::linter::deprecated::DeprecationEntry>;
         boxed l___private_Lean_Linter_Deprecated_0__Lean_Linter_initFn_00___x40_Lean_Linter_Deprecated_182370376____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Linter.Deprecated.0.Lean.Linter.initFn._lam_0._@.Lean.Linter.Deprecated.182370376._hygCtx._hyg.2" = crate::deprecated_attr_lams::init_fn_lam_0 {
+        fn l___private_Lean_Linter_Deprecated_0__Lean_Linter_initFn___lam__0_00___x40_Lean_Linter_Deprecated_182370376____hygCtx___hyg_2_(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lean_Linter_Deprecated_0__Lean_Linter_initFn___lam__0_00___x40_Lean_Linter_Deprecated_182370376____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Linter.Deprecated.0.Lean.Linter.initFn._lam_1._@.Lean.Linter.Deprecated.182370376._hygCtx._hyg.2" = crate::deprecated_attr_lams::init_fn_lam_1 {
+        fn l___private_Lean_Linter_Deprecated_0__Lean_Linter_initFn___lam__1_00___x40_Lean_Linter_Deprecated_182370376____hygCtx___hyg_2_(x0: &lean_obj::Obj, x1: &lean_obj::Obj, x2: slot, x3: slot cell, x4: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+        boxed l___private_Lean_Linter_Deprecated_0__Lean_Linter_initFn___lam__1_00___x40_Lean_Linter_Deprecated_182370376____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Linter.Deprecated.0.Lean.Linter.initFn._lam_2._@.Lean.Linter.Deprecated.182370376._hygCtx._hyg.2" = crate::deprecated_attr_lams::init_fn_lam_2 {
+        fn l___private_Lean_Linter_Deprecated_0__Lean_Linter_initFn___lam__2_00___x40_Lean_Linter_Deprecated_182370376____hygCtx___hyg_2_(x0: u8, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: &lean_obj::Obj) -> u8;
+        boxed l___private_Lean_Linter_Deprecated_0__Lean_Linter_initFn___lam__2_00___x40_Lean_Linter_Deprecated_182370376____hygCtx___hyg_2____boxed;
     }
 }
 
