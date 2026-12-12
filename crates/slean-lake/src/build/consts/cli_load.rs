@@ -125,17 +125,6 @@ pub fn inst_inhabited_package_entry_src() -> Obj {
     PACKAGE_ENTRY_SRC_DEFAULT.get().clone()
 }
 
-/// `Lake.instInhabitedPackageEntryV6.default` (derived): `.path .anonymous {} false ""`.
-pub fn inst_inhabited_package_entry_v6_default() -> Obj {
-    Obj::new_ctor(
-        0,
-        [Obj::boxed(0), Obj::boxed(1), LString::new("").into_obj()],
-        1,
-    )
-    .u8(0, 0)
-    .finish()
-}
-
 static PACKAGE_ENTRY_DEFAULT: LeanLazy<Obj> = LeanLazy::new(|| {
     Obj::new_ctor(
         0,

@@ -34,6 +34,7 @@ const HAND_BASE: &[(&str, &[&str])] = &[
     ("lean::expr::MVarId", &["Repr"]),
     ("init::prelude::PosRaw", &["BEq", "Repr"]),
     ("init::system::file_path::FilePath", &["Repr"]),
+    ("lean::data::json_rpc::RequestID", &["ToJson", "FromJson"]),
     ("init::prelude::SubstringRaw", &["BEq", "Repr"]),
     ("init::prelude::Syntax", &["BEq"]),
     ("init::prelude::TSyntax", &["BEq"]),
@@ -245,7 +246,58 @@ impl TypeDb {
                 self.register_derived(&decls, &t, c, m, &inst);
             }
         }
+        self.find_type_names(search);
         Ok(())
+    }
+
+    /// `deriving TypeName` (Lean/Elab/Deriving/TypeName.lean) writes `unsafe def instImpl :
+    /// TypeName T := .mk _ `T`, an opaque `inst` implemented by it, and `instance : TypeName T :=
+    /// inst`. `TypeName.mk` casts the name, so each compiled one is `T`'s `Name`.
+    fn find_type_names(&mut self, search: &[PathBuf]) {
+        let mut by_module: FxHashMap<String, Vec<(String, String)>> = FxHashMap::default();
+        for r in self.db.consts() {
+            let (head, args) = self.head_args(ExprId(r.ty));
+            if head.as_deref() != Some("TypeName") || args.len() != 1 {
+                continue;
+            }
+            let (Some(ty), targs) = self.head_args(args[0]) else {
+                continue;
+            };
+            if !targs.is_empty() {
+                continue;
+            }
+            let name = self.name(slean_term::NameId(r.name));
+            // The handler's own constants: `instImpl._@…`, or an instance whose value is its
+            // `inst._@…` (a hand-written `TypeName` instance is FR46's).
+            let derived = name.contains(".instImpl._@.")
+                || (r.kind == slean_db::format::kind::DEFN
+                    && r.value != slean_db::format::NONE
+                    && self
+                        .head_args(ExprId(r.value))
+                        .0
+                        .is_some_and(|v| v.contains(".inst._@.")));
+            if !derived {
+                continue;
+            }
+            if let Some(m) = self.module_of(&name) {
+                by_module.entry(m).or_default().push((name, ty));
+            }
+        }
+        let mut modules: Vec<_> = by_module.into_iter().collect();
+        modules.sort();
+        for (module, items) in modules {
+            let Some(decls) = ir_decls(search, &module) else {
+                continue;
+            };
+            for (name, ty) in items {
+                if decls.get(&name).is_some_and(|(p, _)| p.is_empty()) {
+                    self.type_names.push((name, ty));
+                }
+            }
+        }
+        self.type_names.sort();
+        // A constant's exported and private versions are two records.
+        self.type_names.dedup();
     }
 
     /// The instances of the derive classes, by (type, class): every constant whose name's last

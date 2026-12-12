@@ -465,3 +465,27 @@ impl Repr for FilePath {
         )
     }
 }
+
+use crate::lean::data::json_rpc::{RequestID, RequestIDApi, RequestIDView};
+/// `instance : ToJson RequestID` (Lean/Data/JsonRpc.lean): a string, a number or `null`.
+impl ToJson for RequestID {
+    fn to_json<R: JsonRt>(&self) -> Json {
+        match self.view() {
+            RequestIDView::Str { s } => <Json as JsonApi>::str(s.clone()),
+            RequestIDView::Num { n } => <Json as JsonApi>::num(n.clone()),
+            RequestIDView::Null => <Json as JsonApi>::null(),
+        }
+    }
+}
+/// `instance : FromJson RequestID` (Lean/Data/JsonRpc.lean).
+impl FromJson for RequestID {
+    fn from_json<R: JsonRt>(j: &Json) -> Result<Self, LString> {
+        match j.view() {
+            JsonView::Str { s } => Ok(<RequestID as RequestIDApi>::str(s.clone())),
+            JsonView::Num { n } => Ok(<RequestID as RequestIDApi>::num(n.clone())),
+            _ => Err(LString::new(
+                "a request id needs to be a number or a string",
+            )),
+        }
+    }
+}

@@ -1999,11 +1999,6 @@ lean_obj::import! {
     fn lex_ord(a: Obj, b: Obj) -> Obj = "l_lexOrd___redArg";
 }
 
-/// `Lake.Shake.instInhabitedNeedsKind.default`: the derived `⟨false, false⟩`.
-pub fn inst_inhabited_needs_kind() -> Obj {
-    Obj::new_ctor(0, [], 2).u8(0, 0).u8(1, 0).finish()
-}
-
 /// `Lake.Shake.instInhabitedNeeds.default`: the derived `⟨0, 0, 0, 0⟩` (empty bitsets).
 pub fn inst_inhabited_needs() -> Obj {
     let z = || Nat::from_u64(0).into_obj();
