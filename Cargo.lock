@@ -1299,7 +1299,9 @@ dependencies = [
 name = "slean-image"
 version = "0.0.0"
 dependencies = [
+ "lean-obj",
  "libc",
+ "sha2",
  "slean-ir",
  "slean-olean",
  "slean-olean-abi",

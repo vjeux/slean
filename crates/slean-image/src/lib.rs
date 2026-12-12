@@ -24,6 +24,10 @@
 //! 20 GiB) by evicting the least recently used images.
 //! A miss, a stale or torn file, or an object graph that cannot be compacted (external objects)
 //! falls back to Lean's own import.
+//! An image is data, never code (spec 003 FR14, spec 011 FR11, [`verify`]): its graph is validated
+//! when it is saved, then sealed with a keyed MAC; a load uses only an image whose MAC verifies and
+//! whose closures point at the exported Lean functions it names; a refused image falls back the
+//! same way.
 
 // `lean.h` names (LeanArray, ...) in patterns.
 #![allow(non_upper_case_globals, clippy::missing_safety_doc)]
@@ -38,6 +42,8 @@ use std::ffi::CStr;
 use std::hash::Hasher;
 use std::io::Write;
 use std::path::{Path, PathBuf};
+
+pub mod verify;
 
 /// A 128-bit digest: two independent SipHash-1-3 streams (std's `DefaultHasher` with fixed
 /// keys, so stable within one build of the binary, which the key includes), over the
@@ -405,28 +411,43 @@ pub struct Census {
     pub unevaluated_thunk_code: Vec<String>,
 }
 
-/// The symbol name of a code address (`dladdr`), or the address.
-fn code_name(f: *mut core::ffi::c_void) -> String {
+/// What `dladdr` knows of a code address: the file and load address of the object that holds it,
+/// and the exported symbol it falls in (name and start), if any.
+struct DlInfo {
+    file: String,
+    base: usize,
+    symbol: Option<(String, usize)>,
+}
+
+fn dl_info(f: *const core::ffi::c_void) -> Option<DlInfo> {
     // SAFETY: `dladdr` only reads the address and writes `info`; when it succeeds, its non-null
     // `dli_sname` and `dli_fname` are NUL-terminated strings owned by the loader, alive while the
-    // object stays loaded (libraries are never unloaded here).
+    // object stays loaded (libraries are never unloaded here), copied before returning.
     unsafe {
         let mut info: libc::Dl_info = std::mem::zeroed();
-        if libc::dladdr(f, &mut info) != 0 {
-            if !info.dli_sname.is_null() {
-                return CStr::from_ptr(info.dli_sname)
-                    .to_string_lossy()
-                    .into_owned();
+        if libc::dladdr(f, &mut info) == 0 {
+            return None;
+        }
+        let s = |p: *const std::ffi::c_char| {
+            (!p.is_null()).then(|| CStr::from_ptr(p).to_string_lossy().into_owned())
+        };
+        Some(DlInfo {
+            file: s(info.dli_fname).unwrap_or_default(),
+            base: info.dli_fbase as usize,
+            symbol: s(info.dli_sname).map(|n| (n, info.dli_saddr as usize)),
+        })
+    }
+}
+
+/// The symbol name of a code address (`dladdr`), or the address.
+fn code_name(f: *mut core::ffi::c_void) -> String {
+    {
+        if let Some(info) = dl_info(f) {
+            if let Some((name, _)) = info.symbol {
+                return name;
             }
             // a local symbol: its offset in the file, for `nm`
-            let file = if info.dli_fname.is_null() {
-                String::new()
-            } else {
-                CStr::from_ptr(info.dli_fname)
-                    .to_string_lossy()
-                    .into_owned()
-            };
-            return format!("{file}+{:#x}", f as usize - info.dli_fbase as usize);
+            return format!("{}+{:#x}", info.file, f as usize - info.base);
         }
         // not in a loaded object: name the mapping that holds it
         let a = f as usize;
@@ -448,6 +469,55 @@ fn code_name(f: *mut core::ffi::c_void) -> String {
         }
         format!("{f:p} (unmapped)")
     }
+}
+
+/// spec 003 FR14: the names of the closure functions `code` (addresses in this process), each an
+/// exported Lean function (`l_…`): the executable's, from its `.dynsym`, or a loaded library's.
+/// An image whose closures point anywhere else is not saved.
+fn code_names(code: &[u64]) -> Result<Vec<String>, String> {
+    if code.is_empty() {
+        return Ok(Vec::new());
+    }
+    let me = dl_info(code_names as *const core::ffi::c_void).ok_or("no load address")?;
+    let (syms, pie) = verify::exported_functions(Path::new("/proc/self/exe"))?;
+    let bias = if pie { me.base as u64 } else { 0 };
+    let table: std::collections::HashMap<u64, String> =
+        syms.into_iter().map(|(v, n)| (v + bias, n)).collect();
+    code.iter()
+        .map(|&f| match table.get(&f) {
+            Some(n) => Ok(n.clone()),
+            None => match dl_info(f as *const core::ffi::c_void) {
+                Some(DlInfo {
+                    symbol: Some((n, start)),
+                    ..
+                }) if start as u64 == f && verify::is_code_name(&n) => Ok(n),
+                _ => Err(format!(
+                    "closure code {} is not an exported Lean function",
+                    code_name(f as *mut core::ffi::c_void)
+                )),
+            },
+        })
+        .collect()
+}
+
+/// spec 003 FR14: the addresses, in this process, of the closure functions an image names
+/// (sorted): the executable's own symbol table first, then `dlsym`. A name nothing defines refuses
+/// the image.
+fn resolve_code(names: &[String]) -> Result<Vec<u64>, String> {
+    let mut code = Vec::with_capacity(names.len());
+    for n in names {
+        let a = lean_obj::dynsym::lookup(n.as_bytes())
+            .or_else(|| {
+                let c = std::ffi::CString::new(n.as_str()).ok()?;
+                let a = lean_obj::dynsym::dlsym_addr(&c);
+                (a != 0).then_some(a)
+            })
+            .ok_or_else(|| format!("closure code {n} is not defined in this process"))?;
+        code.push(a as u64);
+    }
+    code.sort_unstable();
+    code.dedup();
+    Ok(code)
 }
 
 /// Counts the objects a snapshot of `root` would copy, without forcing or waiting for anything.
@@ -707,6 +777,9 @@ pub unsafe fn save_image(
     unsafe {
         let mut deps = deps;
         deps.sort_by_key(|d| d.begin);
+        // where the image's references into the dependencies point: their base addresses
+        let deps_at_base: Vec<(usize, usize)> =
+            deps.iter().map(|d| (d.base_addr, d.size)).collect();
         let mut h = std::hash::DefaultHasher::new();
         h.write(fingerprint.as_bytes());
         let mut compactor = Compactor::new(base_address(h.finish()));
@@ -728,6 +801,21 @@ pub unsafe fn save_image(
         let mut bytes = bytes?;
         let t = std::time::Instant::now();
         append_dep_refs(&mut bytes)?;
+        // spec 003 FR14: the whole graph validated as it will be mapped (at its base address, the
+        // dependencies at theirs), the closures' code by name, then the MAC over the whole file: what
+        // a load authenticates is what was validated here.
+        let size = u64::from_le_bytes(
+            bytes[slean_olean_abi::reader::HEADER_SIZE..DATA_OFFSET]
+                .try_into()
+                .unwrap(),
+        ) as usize;
+        let base = u64::from_le_bytes(bytes[80..88].try_into().unwrap()) as usize;
+        let data = &bytes[DATA_OFFSET..DATA_OFFSET + size];
+        let code = verify::closure_code(data)?;
+        verify::validate(data, base + DATA_OFFSET, &deps_at_base, &code, None)
+            .map_err(|e| format!("the compacted image fails validation: {e}"))?;
+        verify::append_code_names(&mut bytes, &code_names(&code)?);
+        verify::seal(&mut bytes, &verify::create_key().ok_or("no image key")?);
         if std::env::var_os("SLEAN_IMAGE_STATS").is_some() {
             eprintln!("slean-image: relocation table in {:?}", t.elapsed());
         }
@@ -782,6 +870,31 @@ pub unsafe fn load_image_why(
         if !path.exists() {
             return Err("no image".into());
         }
+        // spec 003 FR14: the file's MAC under this user's key, and its closures' code by name,
+        // before anything in it is mapped or trusted.
+        let t_mac = std::time::Instant::now();
+        let key = verify::load_key().ok_or("no image key")?;
+        let file = std::fs::File::open(path).map_err(|e| format!("{}: {e}", path.display()))?;
+        let meta = file
+            .metadata()
+            .map_err(|e| format!("{}: {e}", path.display()))?;
+        let (body_len, names) = verify::open_sealed(&file, meta.len(), &key)?;
+        drop(file);
+        // the file that was authenticated: the reader must map that one (not a replacement), unchanged
+        let authenticated = {
+            use std::os::unix::fs::MetadataExt;
+            slean_olean_abi::archive::FileId {
+                size: meta.size(),
+                mtime: meta.mtime(),
+                mtime_ns: meta.mtime_nsec() as u64,
+                ctime: meta.ctime(),
+                ctime_ns: meta.ctime_nsec() as u64,
+                dev: meta.dev(),
+                ino: meta.ino(),
+            }
+        };
+        let code = resolve_code(&names)?;
+        let mac_time = t_mac.elapsed();
         let stats = std::env::var_os("SLEAN_IMAGE_STATS").is_some();
         let moved: Vec<RegionView> = deps
             .iter()
@@ -804,13 +917,17 @@ pub unsafe fn load_image_why(
                 })
                 .collect();
             let l = read_file(p, at_base)?;
-            if !fix_dep_refs(l.buffer, l.size, &moved) {
+            if !fix_dep_refs(l.buffer, body_len.min(l.size), &moved) {
                 slean_olean_abi::reader::release(l.buffer, l.size, l.is_mmap);
                 read_file(p, deps)?
             } else {
                 l
             }
         };
+        if slean_olean_abi::reader::read_identity(p) != Some(authenticated) {
+            slean_olean_abi::reader::release(l.buffer, l.size, l.is_mmap);
+            return Err("the image file changed while it was loaded".into());
+        }
         let moved = moved.len();
         if stats {
             eprintln!(
@@ -824,6 +941,37 @@ pub unsafe fn load_image_why(
                 } else {
                     "read, relocated"
                 },
+            );
+        }
+        let t_valid = std::time::Instant::now();
+        // spec 003 FR14: the authenticated graph is the one its save validated; its closures, found
+        // through the region's closure table, must point at the code its names resolve to here.
+        let valid = (|| {
+            let at = |o: usize, n: usize| {
+                o.checked_add(n)
+                    .is_some_and(|e| e <= body_len.min(l.size))
+                    .then(|| std::slice::from_raw_parts(l.buffer.add(o), n))
+            };
+            let size = at(slean_olean_abi::reader::HEADER_SIZE, 8)
+                .map(|b| u64::from_le_bytes(b.try_into().unwrap()) as usize)
+                .ok_or("truncated image")?;
+            let data = at(DATA_OFFSET, size).ok_or("data section out of bounds")?;
+            let table = DATA_OFFSET + size;
+            let n = at(table, 4)
+                .map(|b| u32::from_le_bytes(b.try_into().unwrap()) as usize)
+                .ok_or("truncated closure table")?;
+            let offsets = at(table + 4, 8 * n).ok_or("truncated closure table")?;
+            verify::check_closures(data, offsets, &code)
+        })();
+        if let Err(why) = valid {
+            slean_olean_abi::reader::release(l.buffer, l.size, l.is_mmap);
+            return Err(why);
+        }
+        if stats {
+            eprintln!(
+                "slean-image: authenticated in {mac_time:?} ({} closure functions), closures checked in {:?}",
+                code.len(),
+                t_valid.elapsed()
             );
         }
         let pair = l.root;

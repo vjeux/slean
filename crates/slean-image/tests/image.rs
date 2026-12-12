@@ -3,6 +3,7 @@
 //! address, and relocated when that address is taken), fingerprints are checked, and the import
 //! cache externs hit only on an identical key.
 
+use slean_image::verify;
 use slean_image::{
     load_image, note_native_library, save_image, slean_import_image_load,
     slean_import_image_native_inits, slean_import_image_save,
@@ -11,7 +12,7 @@ use slean_olean_abi::externs::{dep_regions, lean_compacted_region_read};
 use slean_rt::lean::*;
 use slean_term::hash::{ANONYMOUS_NAME_HASH, lean_string_hash, name_str_hash};
 use std::ffi::{CStr, c_void};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Once;
 
 // Lean's `Init` exports that slean-rt's runtime refers to (the tests link no compiled Lean code).
@@ -53,8 +54,13 @@ pub unsafe extern "C-unwind" fn lean_stream_of_handle(h: *mut lean_object) -> *m
 
 fn init() {
     static INIT: Once = Once::new();
-    // SAFETY: initializes slean-rt once for the test process.
-    INIT.call_once(|| unsafe { lean_initialize_runtime_module() });
+    // SAFETY: initializes slean-rt once for the test process; the key variable is set before any
+    // test thread reads the environment (every test calls `init` first).
+    INIT.call_once(|| unsafe {
+        let key = std::env::temp_dir().join(format!("slean-image-key-{}", std::process::id()));
+        std::env::set_var("SLEAN_IMAGE_KEY_FILE", &key);
+        lean_initialize_runtime_module()
+    });
 }
 
 /// A Lean toolchain's `lib/lean`: `LEAN_SYSROOT`, else `lean --print-prefix`, else the Lean build
@@ -145,7 +151,15 @@ unsafe fn read_prelude() -> *mut lean_object {
     }
 }
 
-unsafe extern "C" fn add_fn(x: *mut lean_object, y: *mut lean_object) -> *mut lean_object {
+/// A closure's code: exported under a Lean C name, as spec 003 FR14 requires of an image's closures.
+///
+/// # Safety
+/// `x` and `y` are owned `Nat`s.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn l_slean_image_test_add(
+    x: *mut lean_object,
+    y: *mut lean_object,
+) -> *mut lean_object {
     unsafe { lean_nat_add(x, y) }
 }
 
@@ -156,7 +170,7 @@ unsafe fn sample_graph(region: *mut lean_object) -> *mut lean_object {
         let big = lean_cstr_to_nat(c"123456789012345678901234567890".as_ptr());
         let nats = mk_array(vec![lean_box(7), big]);
         let rf = lean_st_mk_ref(mk_string("in a ref"));
-        let clo = lean_alloc_closure(add_fn as *mut c_void, 2, 1);
+        let clo = lean_alloc_closure(l_slean_image_test_add as *mut c_void, 2, 1);
         lean_closure_set(clo, 0, lean_box(40));
         let th = lean_thunk_pure(mk_string("thunk value"));
         let o = lean_alloc_ctor(3, 6, 8);
@@ -191,7 +205,7 @@ unsafe fn check_graph(img: *mut lean_object, orig: *mut lean_object) {
         assert_eq!(lean_ptr_tag(rf), LeanRef);
         assert_eq!(str_of((*lean_to_ref(rf)).m_value), "in a ref");
         let clo = lean_ctor_get(img, 4);
-        assert_eq!(lean_closure_fun(clo), add_fn as *mut c_void);
+        assert_eq!(lean_closure_fun(clo), l_slean_image_test_add as *mut c_void);
         assert_eq!(lean_closure_get(clo, 0), lean_box(40));
         lean_inc(clo);
         let r = lean_apply_1(clo, lean_box(2));
@@ -223,7 +237,8 @@ fn graph_round_trips_mapped_and_relocated() {
         check_graph(img, orig);
 
         // the base address is now taken by the first load: the second one relocates
-        let img2 = load_image(&path, "fp-1", dep_regions(regions)).expect("relocated image loads");
+        let img2 = slean_image::load_image_why(&path, "fp-1", dep_regions(regions))
+            .expect("relocated image loads");
         assert_ne!(img2, img);
         check_graph(img2, orig);
 
@@ -431,7 +446,15 @@ fn import_cache_hits_only_identical_keys() {
 static EVALS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 
 /// A thunk's code: counts its evaluations and returns its fixed argument plus 1.
-unsafe extern "C" fn counted_fn(x: *mut lean_object, _unit: *mut lean_object) -> *mut lean_object {
+/// A thunk's code (exported, as [`l_slean_image_test_add`]).
+///
+/// # Safety
+/// `x` is an owned object.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn l_slean_image_test_counted(
+    x: *mut lean_object,
+    _unit: *mut lean_object,
+) -> *mut lean_object {
     EVALS.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
     unsafe { lean_nat_add(x, lean_box(1)) }
 }
@@ -441,11 +464,11 @@ unsafe extern "C" fn counted_fn(x: *mut lean_object, _unit: *mut lean_object) ->
 fn unevaluated_thunks_stay_unevaluated() {
     init();
     unsafe {
-        let clo = lean_alloc_closure(counted_fn as *mut c_void, 2, 1);
+        let clo = lean_alloc_closure(l_slean_image_test_counted as *mut c_void, 2, 1);
         lean_closure_set(clo, 0, lean_box(41));
         let th = lean_mk_thunk(clo);
         // two references to the same thunk, and a second, equal thunk: one evaluation each
-        let clo2 = lean_alloc_closure(counted_fn as *mut c_void, 2, 1);
+        let clo2 = lean_alloc_closure(l_slean_image_test_counted as *mut c_void, 2, 1);
         lean_closure_set(clo2, 0, lean_box(41));
         let th2 = lean_mk_thunk(clo2);
         lean_inc(th);
@@ -509,9 +532,9 @@ fn census_counts_without_forcing() {
             (1, 1, 1, 1, 0)
         );
         // an unevaluated thunk stays unevaluated
-        let clo = lean_alloc_closure(add_fn as *mut c_void, 2, 1);
+        let clo = lean_alloc_closure(l_slean_image_test_add as *mut c_void, 2, 1);
         lean_closure_set(clo, 0, lean_box(1));
-        let pap = lean_alloc_closure(add_fn as *mut c_void, 2, 2);
+        let pap = lean_alloc_closure(l_slean_image_test_add as *mut c_void, 2, 2);
         lean_closure_set(pap, 0, lean_box(1));
         lean_closure_set(pap, 1, lean_box(2));
         lean_dec(clo);
@@ -662,4 +685,118 @@ fn load_only_processes_write_no_images() {
     assert!(slean_image::saving(Some(OsStr::new("1"))));
     assert!(!slean_image::saving(Some(OsStr::new("load"))));
     assert!(!slean_image::saving(Some(OsStr::new("0"))));
+}
+
+/// File offset of an image's data section (its v3 header, then its size).
+const DATA_OFFSET: usize = slean_olean_abi::reader::HEADER_SIZE + 8;
+
+/// Rewrites the authenticated contents of the image at `path` with `f` and seals them again with
+/// this user's key: what someone who can write images and read the key could do, which leaves the
+/// image's structure and code to refuse it.
+fn reseal(path: &Path, f: impl FnOnce(&mut Vec<u8>)) {
+    let key = verify::load_key().expect("the key the save created");
+    let bytes = std::fs::read(path).unwrap();
+    let mut body = verify::unseal(&bytes, &key).unwrap().to_vec();
+    f(&mut body);
+    verify::seal(&mut body, &key);
+    std::fs::write(path, body).unwrap();
+}
+
+/// spec 003 FR14: an image changed after its save is refused (the import falls back to Lean's):
+/// a changed or missing MAC; and, even resealed with the key, a closure pointed at other code or a
+/// code table that names another function or no Lean function at all.
+#[test]
+fn tampered_images_are_refused() {
+    init();
+    unsafe {
+        let region = read_prelude();
+        let regions = mk_array(vec![region]);
+        let orig = sample_graph(lean_array_get_core(regions, 0));
+        let dir = temp_dir("tamper");
+        let path = dir.join("t.img");
+        save_image(&path, "fp-t", orig, dep_regions(regions)).unwrap();
+        let fresh = |name: &str| {
+            let p = dir.join(name);
+            std::fs::copy(&path, &p).unwrap();
+            p
+        };
+        let loads = |p: &Path| load_image(p, "fp-t", dep_regions(regions)).is_some();
+        assert!(loads(&path), "positive control: the image as saved loads");
+
+        let p = fresh("flip.img");
+        let mut b = std::fs::read(&p).unwrap();
+        b[DATA_OFFSET + 40] ^= 0x10;
+        std::fs::write(&p, &b).unwrap();
+        assert!(!loads(&p), "one byte flipped, the MAC as saved");
+
+        let p = fresh("cut.img");
+        let b = std::fs::read(&p).unwrap();
+        std::fs::write(&p, &b[..b.len() - 40]).unwrap();
+        assert!(!loads(&p), "the MAC cut off");
+
+        let p = fresh("code.img");
+        reseal(&p, |b| {
+            let f = (l_slean_image_test_add as *const () as usize as u64).to_le_bytes();
+            let at = b
+                .windows(8)
+                .position(|w| w == f)
+                .expect("the closure's code word");
+            b[at..at + 8]
+                .copy_from_slice(&(libc::abort as *const () as usize as u64).to_le_bytes());
+        });
+        assert!(!loads(&p), "a closure pointed at other code");
+
+        let rename = |p: &Path, name: &str| {
+            reseal(p, |b| {
+                let (rest, names) = verify::split_code_names(b).unwrap();
+                assert_eq!(names, ["l_slean_image_test_add"]);
+                let mut nb = rest.to_vec();
+                verify::append_code_names(&mut nb, &[name.to_string()]);
+                *b = nb;
+            })
+        };
+        let p = fresh("name.img");
+        rename(&p, "l_slean_image_test_counted");
+        assert!(!loads(&p), "the code table names another Lean function");
+        let p = fresh("system.img");
+        rename(&p, "system");
+        assert!(
+            !loads(&p),
+            "the code table names a function that is not Lean's"
+        );
+
+        let p = fresh("tag.img");
+        let mut b = std::fs::read(&p).unwrap();
+        b[DATA_OFFSET + 8 + 7] = 254;
+        std::fs::write(&p, &b).unwrap();
+        assert!(!loads(&p), "an object of an unknown kind, the MAC as saved");
+
+        assert!(loads(&path), "the untouched image still loads");
+        lean_dec(orig);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+}
+
+/// A closure's code that the test binary does not export: no image may hold it.
+unsafe extern "C" fn local_fn(x: *mut lean_object, _y: *mut lean_object) -> *mut lean_object {
+    x
+}
+
+/// spec 003 FR14 (spec 011 FR11): an image is validated before it is sealed, and an image whose
+/// closures point at code that is not an exported Lean function is not saved.
+#[test]
+fn images_of_unlisted_code_are_not_saved() {
+    init();
+    unsafe {
+        let region = read_prelude();
+        let regions = mk_array(vec![region]);
+        let clo = lean_alloc_closure(local_fn as *mut c_void, 2, 1);
+        lean_closure_set(clo, 0, lean_box(1));
+        let dir = temp_dir("unlisted");
+        let path = dir.join("u.img");
+        let r = save_image(&path, "fp-u", clo, dep_regions(regions));
+        assert!(r.is_err() && !path.exists(), "{r:?}");
+        lean_dec(clo);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 }
