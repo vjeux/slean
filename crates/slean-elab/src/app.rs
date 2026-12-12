@@ -6485,3 +6485,22 @@ pub fn resolve_global_name<'a, H: slean_core::rt::trace::TraceM<'a>>(
     }
     Ok(res)
 }
+
+/// `forallTelescopeReducing type k whnfType cleanupAnnotations` as `elabAppArgs.elabAsElim?`'s
+/// compiled specialization (`TermElabM`; other crates' Rust calls the symbol):
+/// [`crate::term::term_elab_m::forall_telescope_reducing`].
+pub fn forall_telescope_reducing_at_elab_as_elim(
+    m: &mut TermM<'_>,
+    ty: Obj,
+    k: Obj,
+    whnf_type: u8,
+    cleanup: u8,
+) -> Result<Obj> {
+    crate::term::term_elab_m::forall_telescope_reducing(
+        m,
+        Expr::from_obj(ty),
+        k,
+        whnf_type != 0,
+        cleanup != 0,
+    )
+}
