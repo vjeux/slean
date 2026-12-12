@@ -23,3 +23,10 @@ Lean.Kernel.Environment.trackedGen
 Lean.Environment.asyncConstsMap
 _private.Lean.Environment.0.Lean.VisibilityMap.public
 Lean.AttributeExtensionState.map
+Lean.Compiler.LCNF.CompilerM.State.lctx
+Lean.Compiler.LCNF.LCtx.paramsPure
+Lean.Compiler.LCNF.LCtx.paramsImpure
+Lean.Compiler.LCNF.LCtx.letDeclsPure
+Lean.Compiler.LCNF.LCtx.letDeclsImpure
+Lean.Compiler.LCNF.LCtx.funDeclsPure
+Lean.Compiler.LCNF.LCtx.funDeclsImpure
