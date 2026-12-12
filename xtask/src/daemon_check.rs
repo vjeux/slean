@@ -8,14 +8,17 @@ use std::time::{Duration, Instant};
 
 pub const USAGE: &str =
     "  daemon-check [--slean BIN] [--root DIR] [--lean-path PATH] [--edits N] [--seed S]
-               [--limit N] [--jobs N] [--timeout SECS] [--arg ARG]... <file or directory>...
+               [--limit N] [--jobs N] [--timeout SECS] [--arg ARG]... [--keep-lines]
+               <file or directory>...
       Checks the resident daemon against cold runs (spec 030 FR12, FR16): each .lean file (or
       every .lean file under a directory; --limit takes that many, evenly spread) is copied into
       a scratch tree at its path relative to --root (default: the current directory), so its
       module name is kept, then checked cold and served (SLEAN_DAEMON=1, one fresh daemon for
       the whole run), then edited --edits times (default 4) at random (seeded by --seed: blank
-      lines, comments, deleted, duplicated and swapped lines, the original text back), with a
-      cold and a served check after each edit. stdout, stderr and exit codes must be
+      lines, comments, deleted, duplicated and swapped lines, trailing comments and spaces,
+      changed digits, the original text back; with --keep-lines only edits that keep every line
+      break, which SLEAN_DAEMON_FAST=1's fast path takes, FR18), with a cold and a served check
+      after each edit. stdout, stderr and exit codes must be
       byte-identical; a mismatch's texts are kept in the scratch tree. --lean-path sets
       LEAN_PATH (Mathlib's: `lake env printenv LEAN_PATH`). A version whose cold run exceeds
       --timeout seconds (default 120) is skipped with the rest of its file. Prints the cold and
@@ -52,12 +55,18 @@ fn fnv1a(b: &[u8]) -> u64 {
     })
 }
 
-/// One random edit of `text` (`original` is the file as it was); its description.
-fn edit(text: &str, original: &str, k: usize, rng: &mut Rng) -> (String, String) {
+/// One random edit of `text` (`original` is the file as it was); its description. With
+/// `keep_lines`, only edits that keep every line break (spec 030 FR18's fast path takes only those).
+fn edit(text: &str, original: &str, k: usize, keep_lines: bool, rng: &mut Rng) -> (String, String) {
     let mut lines: Vec<String> = text.split('\n').map(str::to_string).collect();
     let n = lines.len();
     let i = rng.below(n);
-    let desc = match rng.below(6) {
+    let kind = if keep_lines {
+        [4, 5, 6, 7, 8][rng.below(5)]
+    } else {
+        rng.below(9)
+    };
+    let desc = match kind {
         0 => {
             lines.insert(i, String::new());
             format!("blank line at line {}", i + 1)
@@ -78,6 +87,26 @@ fn edit(text: &str, original: &str, k: usize, rng: &mut Rng) -> (String, String)
         4 if i + 1 < n => {
             lines.swap(i, i + 1);
             format!("swapped lines {} and {}", i + 1, i + 2)
+        }
+        5 => {
+            lines[i].push_str(&format!(" -- daemon-check edit {k}"));
+            format!("trailing comment on line {}", i + 1)
+        }
+        6 => match lines[i].find(|c: char| c.is_ascii_digit()) {
+            Some(at) => {
+                let d = lines[i].as_bytes()[at] - b'0';
+                let next = char::from(b'0' + (d + 1) % 10);
+                lines[i].replace_range(at..at + 1, &next.to_string());
+                format!("changed a digit on line {}", i + 1)
+            }
+            None => {
+                lines[i].push(' ');
+                format!("trailing space on line {}", i + 1)
+            }
+        },
+        7 => {
+            lines[i].push(' ');
+            format!("trailing space on line {}", i + 1)
         }
         _ => return (original.to_string(), "the original text back".into()),
     };
@@ -179,6 +208,7 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
     )?;
     args.check(&[
         "arg",
+        "keep-lines",
         "slean",
         "root",
         "lean-path",
@@ -206,6 +236,7 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
     let limit = num("limit", 0)? as usize;
     let timeout = Duration::from_secs(num("timeout", 120)?);
     let jobs = crate::util::jobs(&args);
+    let keep_lines = args.has("keep-lines");
     // `--arg` options go before the file (the daemon serves `-D`, `-E`, `--json`, `-q`).
     let lean_args: Vec<String> = args
         .flags
@@ -286,7 +317,7 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
             let mut desc = "the original text".to_string();
             for k in 0..=edits {
                 if k > 0 {
-                    (text, desc) = edit(&text, &original, k, &mut rng);
+                    (text, desc) = edit(&text, &original, k, keep_lines, &mut rng);
                 }
                 std::fs::write(&dest, &text).map_err(|e| e.to_string())?;
                 let (cold, tc) = run(&bin, &scratch, &lean_args, &arg, &env, false, timeout)
@@ -374,13 +405,13 @@ mod tests {
     /// spec 030 FR12: the edits are reproducible from the seed and stay within the text's lines.
     #[test]
     fn edits_are_reproducible() {
-        let text = "import Lean\n\ntheorem a : True := trivial\n#check a\n";
+        let text = "import Lean\n\ntheorem a : 1 = 1 := rfl\n#check a\n";
         let run = |seed| {
             let mut rng = Rng(seed);
             let mut t = text.to_string();
             let mut out = Vec::new();
             for k in 1..=20 {
-                let (next, desc) = edit(&t, text, k, &mut rng);
+                let (next, desc) = edit(&t, text, k, false, &mut rng);
                 t = next;
                 out.push((t.clone(), desc));
             }
@@ -396,9 +427,18 @@ mod tests {
             "deleted",
             "duplicated",
             "swapped",
+            "trailing",
+            "digit",
             "original",
         ] {
             assert!(descs.iter().any(|d| d.contains(kind)), "{kind}: {descs:?}");
+        }
+        // spec 030 FR18: `--keep-lines` edits keep every line break.
+        let mut rng = Rng(11);
+        let mut t = text.to_string();
+        for k in 1..=40 {
+            t = edit(&t, text, k, true, &mut rng).0;
+            assert_eq!(t.matches('\n').count(), text.matches('\n').count());
         }
     }
 }
