@@ -293,3 +293,35 @@ pub fn iter_tasks(
 > {
     lean_obj::Value::from_obj(lean_obj::Value::as_obj(tasks).clone())
 }
+
+/// The private `Iterator (TaskIterator α) BaseIO α` instance's `step` (its `_lam_0`, over the
+/// task list the iterator is): `IterStep.done` when no task is left, else the value of the first
+/// task to finish (`IO.waitAny'`) yielded with the others as the next iterator.
+pub fn task_iterator_step(tasks: Obj) -> Obj {
+    if list(tasks.clone()).iter().next().is_none() {
+        // `IterStep.done`
+        return Obj::boxed(2);
+    }
+    let p = lean_calls::init::system::io::wait_any_prime::<Obj>(lean_obj::Value::from_obj(tasks));
+    let (out, rest) = (p.fst().clone(), p.snd().clone().into_obj());
+    // `IterStep.yield ⟨{ tasks := remaining }⟩ result`
+    Obj::new_ctor(0, [rest, out], 0).finish()
+}
+
+/// The instance's `_redArg`: the closure of [`task_iterator_step`] (`step`, the instance's one
+/// relevant field).
+pub fn inst_iterator_task_iterator_red_arg() -> Obj {
+    lean_obj::import! {
+        pap fn step() -> lean_obj::closure::Closure =
+            "l___private_Lean_Elab_Parallel_0__Std_Iterators_Types_Internal_instIteratorTaskIteratorBaseIO___redArg___lam__0___boxed" / 2;
+    }
+    step().into_obj()
+}
+
+/// The instance (`α` erased): [`inst_iterator_task_iterator_red_arg`].
+pub fn inst_iterator_task_iterator() -> lean_types::init::data::iterators::basic::Iterator<
+    lean_types::lean::elab::parallel::TaskIterator<Obj>,
+    Obj,
+> {
+    lean_obj::Value::from_obj(inst_iterator_task_iterator_red_arg())
+}
