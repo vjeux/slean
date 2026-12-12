@@ -1,0 +1,556 @@
+//! The Lean side of the daemon's fast path for an edit inside one command (spec 030 FR18; the
+//! decisions that need no Lean objects are slean-build's `daemon::fast`): the commands of a
+//! processed file and their byte ranges, what the edited command changed against the previous
+//! run (its command state compared field by field, its environment by extension states and by the
+//! constants it added), and the report of a run whose later commands come from the previous run.
+
+use lean_calls::lean::data::json::printer::compress;
+use lean_calls::lean::data::name_map::basic::find_q as name_map_find_q;
+use lean_calls::lean::data::options::{find_q as options_find_q, options_get_bool};
+use lean_calls::lean::data::persistent_array::to_array as pa_to_array;
+use lean_calls::lean::language::basic::{MAX_ERRORS, PRINT_MESSAGE_END_POS};
+use lean_calls::lean::message::{message_data_kind, message_to_json, message_to_string, of_format};
+use lean_containers::PersistentHashMapExt;
+use lean_obj::graph::Walk;
+use lean_obj::{LArray, LString, Nat, Obj, Value};
+use lean_types::Boxed;
+use lean_types::init::data::format::basic::Format;
+use lean_types::init::prelude::Name;
+use lean_types::lean::data::kv_map::DataValueView;
+use lean_types::lean::data::options::Options;
+use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
+use lean_types::lean::elab::command::State as CmdState;
+use lean_types::lean::environment::{EnvExtension, LeanEnvironment};
+use lean_types::lean::language::basic::SnapshotTree;
+use lean_types::lean::language::lean::types::{CommandParsedSnapshot, HeaderParsedSnapshot};
+use lean_types::lean::message::{MessageLog, MessageSeverity};
+use lean_types::prelude::*;
+use slean_build::daemon::fast::Changed;
+use slean_build::record::{ConstPart, Fp, Recording, keyed};
+use std::collections::HashSet;
+
+/// The node budget of a structural comparison: past it, the states count as different.
+const BUDGET: usize = 200_000;
+
+/// A processed file's commands: where the first starts (the header's end) and every command in
+/// order, the last being the end of the input.
+pub struct Commands {
+    pub header_end: usize,
+    pub header_state: CmdState,
+    pub cmds: Vec<CommandParsedSnapshot>,
+}
+
+fn byte_pos(p: &lean_types::init::prelude::PosRaw) -> usize {
+    p.byte_idx().to_u64().unwrap_or(0) as usize
+}
+
+/// The commands of a processed file, waiting for each to be parsed; `None` when the header
+/// failed.
+pub fn commands(snap: &HeaderParsedSnapshot) -> Option<Commands> {
+    let parsed = snap.result_q().get()?;
+    let header_end = byte_pos(parsed.parser_state().pos());
+    let processed = parsed.processed_snap().task().get().clone();
+    let hps = processed.result_q().get()?;
+    let header_state = hps.cmd_state().clone();
+    let mut cmd = hps.first_cmd_snap().task().get().clone();
+    let mut cmds = Vec::new();
+    loop {
+        let next = cmd.next_cmd_snap_q().get().map(|n| n.task().get().clone());
+        cmds.push(cmd);
+        match next {
+            Some(n) => cmd = n,
+            None => break,
+        }
+    }
+    Some(Commands {
+        header_end,
+        header_state,
+        cmds,
+    })
+}
+
+impl Commands {
+    /// Each command's byte range in a text of `len` bytes: from where the previous command ended
+    /// to its parser position after it (its trailing whitespace and comments included); the last
+    /// command runs to the end.
+    pub fn spans(&self, len: usize) -> Vec<(usize, usize)> {
+        let mut start = self.header_end;
+        let n = self.cmds.len();
+        self.cmds
+            .iter()
+            .enumerate()
+            .map(|(i, c)| {
+                let end = if i + 1 == n {
+                    len
+                } else {
+                    byte_pos(c.parser_state().pos())
+                };
+                let span = (start, end);
+                start = end;
+                span
+            })
+            .collect()
+    }
+
+    /// The command state after command `i`.
+    pub fn state_after(&self, i: usize) -> CmdState {
+        let r = self.cmds[i].elab_snap().result_snap().task().get();
+        r.cmd_state().clone()
+    }
+
+    /// The command state before command `i`.
+    pub fn state_before(&self, i: usize) -> CmdState {
+        if i == 0 {
+            self.header_state.clone()
+        } else {
+            self.state_after(i - 1)
+        }
+    }
+}
+
+fn fingerprint(o: &Obj) -> Option<u128> {
+    Walk::new(BUDGET).closures().force_thunks().fingerprint(o)
+}
+
+/// Whether two objects are structurally equal (within the budget).
+fn same(a: &Obj, b: &Obj) -> bool {
+    if a.ptr_eq(b) {
+        return true;
+    }
+    matches!(
+        Walk::new(BUDGET).closures().force_thunks().diff(a, b),
+        Some(None)
+    )
+}
+
+/// The constants a command added: those registered after the state before it (`constAddedGens`
+/// past its `constGen`).
+fn added_after(env: &LeanEnvironment, base_gen: &Nat) -> Vec<Name> {
+    let gens = PersistentHashMap::<Name, Nat>::cast_ref(env.const_added_gens());
+    gens.foldl(Vec::new(), |mut acc, n, g| {
+        if g > base_gen {
+            acc.push(n.clone());
+        }
+        acc
+    })
+}
+
+/// The first part of a constant that differs between two runs, if any.
+fn changed_part(old: &Obj, new: &Obj) -> Option<ConstPart> {
+    if old.ptr_eq(new) {
+        return None;
+    }
+    let (Some(o), Some(n)) = (old.ctor(), new.ctor()) else {
+        return Some(ConstPart::Exists);
+    };
+    if o.tag() != n.tag() {
+        return Some(ConstPart::Kind);
+    }
+    // Every `ConstantInfo` holds its `…Val`, whose first field is the `ConstantVal` (name, level
+    // parameters, type).
+    let val = |c: lean_obj::Ctor<'_>| c.field(0).ctor().map(|v| v.field(0).clone());
+    match (val(o), val(n)) {
+        (Some(a), Some(b)) if fingerprint(&a).is_some() && fingerprint(&a) == fingerprint(&b) => {}
+        _ => return Some(ConstPart::Interface),
+    }
+    (!same(old, new)).then_some(ConstPart::Body)
+}
+
+/// What the edited command changed against the previous run: the constants it added (by part),
+/// the extension states it left, with the keys of extensions it wrote key by key only (from the
+/// two runs' recordings of it). `Err` names a difference outside the environment (scopes,
+/// options, name generators, linter states), which no recording covers.
+pub fn changes(
+    before: &CmdState,
+    old: &CmdState,
+    new: &CmdState,
+    old_rec: Option<&Recording>,
+    new_rec: Option<&Recording>,
+) -> Result<Effects, String> {
+    let fields: [(&str, &Obj, &Obj); 3] = [
+        ("scopes", old.scopes().as_obj(), new.scopes().as_obj()),
+        (
+            "recursion depth",
+            old.max_rec_depth().as_obj(),
+            new.max_rec_depth().as_obj(),
+        ),
+        (
+            "declaration names",
+            old.aux_decl_n_gen().as_obj(),
+            new.aux_decl_n_gen().as_obj(),
+        ),
+    ];
+    for (what, a, b) in fields {
+        if !same(a, b) {
+            return Err(format!("{what} changed"));
+        }
+    }
+    let names_moved = !same(old.ngen().as_obj(), new.ngen().as_obj())
+        || !same(
+            old.next_macro_scope().as_obj(),
+            new.next_macro_scope().as_obj(),
+        );
+    let linters = |s: &CmdState| {
+        s.prev_linter_states()
+            .get()
+            .map(|t| t.get().clone().into_obj())
+    };
+    match (linters(old), linters(new)) {
+        (None, None) => {}
+        (Some(a), Some(b)) if same(&a, &b) => {}
+        _ => return Err("linter states changed".into()),
+    }
+    let mut changed = Changed::default();
+    let (oenv, nenv) = (old.env(), new.env());
+    // Constants.
+    let base_gen = before.env().const_gen();
+    let old_names = added_after(oenv, base_gen);
+    let new_names = added_after(nenv, base_gen);
+    let old_set: HashSet<Fp> = old_names.iter().map(keyed::name_fp).collect();
+    let new_set: HashSet<Fp> = new_names.iter().map(keyed::name_fp).collect();
+    for n in old_names.iter().chain(&new_names) {
+        changed.names.insert(keyed::name_fp(n), name_str(n));
+    }
+    for fp in old_set.symmetric_difference(&new_set) {
+        changed.constant(*fp, ConstPart::Exists);
+    }
+    for n in &new_names {
+        let fp = keyed::name_fp(n);
+        if !old_set.contains(&fp) {
+            continue;
+        }
+        let find = |env: &LeanEnvironment| {
+            lean_calls::lean::environment::environment_find_q_(env.clone(), n.clone(), true)
+                .get()
+                .map(|c| c.clone().into_obj())
+        };
+        match (find(oenv), find(nenv)) {
+            (Some(a), Some(b)) => {
+                if let Some(part) = changed_part(&a, &b) {
+                    changed.constant(fp, part);
+                }
+            }
+            (None, None) => {}
+            _ => changed.constant(fp, ConstPart::Exists),
+        }
+    }
+    // Extension states, where the environment keeps them: the private kernel environment's for
+    // `local` and `mainOnly`, the checked one's for `sync` and `async`.
+    let exts = LArray::<EnvExtension<Obj>>::from_obj(
+        lean_obj::monad::LeanRef::<Obj>::new(
+            lean_calls::lean::environment::ENV_EXTENSIONS_REF
+                .get()
+                .clone(),
+        )
+        .map(|r| r.get())
+        .unwrap_or_else(|| LArray::<Obj>::new().into_obj()),
+    );
+    let (oprivate, nprivate) = (
+        oenv.base().private().extensions(),
+        nenv.base().private().extensions(),
+    );
+    let (ochecked, nchecked) = (
+        oenv.checked().get().extensions().clone(),
+        nenv.checked().get().extensions().clone(),
+    );
+    for ext in exts.iter() {
+        let Some(idx) = ext.idx().to_u64().map(|i| i as usize) else {
+            continue;
+        };
+        let differs = |a: &LArray<Obj>, b: &LArray<Obj>| match (a.get(idx), b.get(idx)) {
+            (Some(x), Some(y)) => !same(x, y),
+            (None, None) => false,
+            _ => true,
+        };
+        if !(differs(oprivate, nprivate) || differs(&ochecked, &nchecked)) {
+            continue;
+        }
+        let ext_fp = keyed::ext_fp(ext.name());
+        changed.names.insert(ext_fp, name_str(ext.name()));
+        let keys = changed_keys(ext_fp, old_rec, new_rec);
+        if std::env::var_os("SLEAN_DAEMON_FAST_DEBUG").is_some() {
+            let status = |r: Option<&Recording>| {
+                r.map(|r| {
+                    format!(
+                        "whole={} opaque={} key_writes={}",
+                        r.whole.contains(&ext_fp),
+                        r.opaque.contains(&ext_fp),
+                        r.key_writes.iter().filter(|w| w.0 == ext_fp).count()
+                    )
+                })
+            };
+            eprintln!(
+                "slean daemon: changed extension {}: keys {:?}; old {:?}; new {:?}",
+                name_str(ext.name()),
+                keys.as_ref().map(|k| k.len()),
+                status(old_rec),
+                status(new_rec)
+            );
+        }
+        changed.extension(ext_fp, keys);
+        if name_str(ext.name()) == "Lean.declRangeExt" {
+            changed.positional.insert(ext_fp);
+        }
+    }
+    let (oq, nq) = (quot_contexts(old)?, quot_contexts(new)?);
+    Ok(Effects {
+        changed,
+        quot_diff: oq.symmetric_difference(&nq).cloned().collect(),
+        names_moved,
+    })
+}
+
+/// What the edited command changed against the previous run.
+pub struct Effects {
+    pub changed: Changed,
+    /// The quotation contexts it traded (see `fast::quot_contexts_kept`).
+    pub quot_diff: Vec<QuotContext>,
+    /// Its name generators moved (fresh ids, macro scopes): the later commands' elaboration does
+    /// not depend on the names, but a message showing one (`?m.5`, `?u.3`, `x✝`) would show
+    /// another (see [`shows_fresh_names`]).
+    pub names_moved: bool,
+}
+
+/// Whether report text shows names a name generator made: metavariables (`?m.5`, `?u.3`),
+/// unique ids, hygienic names.
+pub fn shows_fresh_names(s: &str) -> bool {
+    ["?m.", "?u.", "_uniq.", "_fvar.", "_hyg", "\u{271d}"]
+        .iter()
+        .any(|p| s.contains(p))
+}
+
+/// A quotation context of the file (Lean's `withInitQuotContext`): `mainModule.num idx |>.str
+/// "_hygCtx"`, as (module, idx).
+pub type QuotContext = (String, u64);
+
+/// The quotation contexts a command state took (`usedQuotCtxts`); `Err` for a name of another
+/// shape.
+pub fn quot_contexts(s: &CmdState) -> Result<HashSet<QuotContext>, String> {
+    use lean_containers::TreeSetExt;
+    use lean_types::init::prelude::NameView;
+    s.used_quot_ctxts().foldl(Ok(HashSet::new()), |acc, n| {
+        let mut acc = acc?;
+        let ctx = match n.view() {
+            NameView::Str { pre, str } if str.as_str() == "_hygCtx" => match pre.view() {
+                NameView::Num { pre, i } => i.to_u64().map(|i| (name_str(pre), i)),
+                _ => None,
+            },
+            _ => None,
+        };
+        acc.insert(ctx.ok_or_else(|| format!("quotation context {}", name_str(n)))?);
+        Ok(acc)
+    })
+}
+
+lean_obj::import! {
+    /// `String.hash` (`lean_string_hash`).
+    fn string_hash(s: &LString) -> u64 = "lean_string_hash";
+}
+
+/// The hint `elabCommandTopLevel` gives `withInitQuotContext` for a command: the hash of its
+/// text without leading and trailing whitespace and comments, trimmed, as a `UInt32`.
+pub fn text_hint(text: &str, cmd: &CommandParsedSnapshot) -> Option<u64> {
+    let stx = cmd.stx();
+    let start = byte_pos(lean_calls::init::prelude::syntax_get_pos_q(stx, false).get()?);
+    let end = byte_pos(lean_calls::init::prelude::syntax_get_tail_pos_q(stx, false).get()?);
+    let s = text
+        .get(start..end)?
+        .trim_matches(|c: char| c.is_ascii_whitespace());
+    Some(string_hash(&LString::new(s)) & 0xffff_ffff)
+}
+
+/// The keys an extension's state changed by, when both runs of the command wrote it key by key
+/// only (their key writes' difference; an unexplained difference covers the whole extension).
+fn changed_keys(ext: Fp, old: Option<&Recording>, new: Option<&Recording>) -> Option<HashSet<Fp>> {
+    let (old, new) = (old?, new?);
+    let keyed_only = |r: &Recording| !r.whole.contains(&ext) && !r.opaque.contains(&ext);
+    if !(keyed_only(old) && keyed_only(new)) {
+        return None;
+    }
+    let writes = |r: &Recording| -> HashSet<(Fp, Fp)> {
+        r.key_writes
+            .iter()
+            .filter(|w| w.0 == ext)
+            .map(|w| (w.1, w.2))
+            .collect()
+    };
+    let keys: HashSet<Fp> = writes(old)
+        .symmetric_difference(&writes(new))
+        .map(|w| w.0)
+        .collect();
+    (!keys.is_empty()).then_some(keys)
+}
+
+/// `reportMessages`' work (slean-elab's `language::basic::report_messages`) into a string: the
+/// messages of the snapshots reported so far and the error count, the end once `maxErrors` is
+/// passed.
+pub struct Report<'a> {
+    opts: &'a Options,
+    json: bool,
+    severity_overrides: &'a Obj,
+    include_end_pos: bool,
+    pub out: String,
+    pub num_errors: Nat,
+    /// `maxErrors` was passed: the process exits with code 1 after the message saying so.
+    pub exited: bool,
+    /// Where the previous run's messages start in `out` ([`Report::spliced`]).
+    pub splice_at: usize,
+}
+
+impl<'a> Report<'a> {
+    pub fn new(opts: &'a Options, json: bool, severity_overrides: &'a Obj) -> Report<'a> {
+        let end_pos_opt = PRINT_MESSAGE_END_POS.get();
+        let include_end_pos =
+            options_get_bool(opts, end_pos_opt.name(), end_pos_opt.def_value().view());
+        Report {
+            opts,
+            json,
+            severity_overrides,
+            include_end_pos,
+            out: String::new(),
+            num_errors: Nat::small(0),
+            exited: false,
+            splice_at: 0,
+        }
+    }
+
+    fn max_errors(&self) -> Nat {
+        let opt = MAX_ERRORS.get();
+        match options_find_q(self.opts, opt.name()).get() {
+            Some(v) => match v.view() {
+                DataValueView::OfNat { v } => v.clone(),
+                _ => opt.def_value().clone(),
+            },
+            None => opt.def_value().clone(),
+        }
+    }
+
+    fn messages(&mut self, log: &MessageLog) {
+        for msg in pa_to_array(log.unreported()).iter() {
+            if self.exited {
+                return;
+            }
+            let is_silent = msg.is_silent();
+            let kind = message_data_kind(msg.data());
+            let mut msg = match name_map_find_q::<Boxed<u8>>(self.severity_overrides, &kind).get() {
+                Some(severity) => msg
+                    .clone()
+                    .with_severity(MessageSeverity::from_repr(severity.view())),
+                None => msg.clone(),
+            };
+            if msg.severity() == MessageSeverity::Error {
+                self.num_errors = self.num_errors.add(&Nat::small(1));
+            }
+            let max_errors = self.max_errors();
+            let reached = !max_errors.is_zero() && self.num_errors > max_errors;
+            if reached {
+                let text = format!(
+                    "maximum number of errors ({max_errors}; from option `maxErrors`) reached, exiting"
+                );
+                msg = msg
+                    .with_data(of_format(Format::text(LString::new(&text))))
+                    .with_severity(MessageSeverity::Error);
+            }
+            if !is_silent {
+                if self.json {
+                    self.out.push_str(compress(message_to_json(msg)).as_str());
+                    self.out.push('\n');
+                } else {
+                    self.out
+                        .push_str(message_to_string(msg, self.include_end_pos).as_str());
+                }
+            }
+            if reached {
+                self.exited = true;
+            }
+        }
+    }
+
+    /// `runAndReport`'s walk of a tree: the node's messages, then its children's in order.
+    pub fn tree(&mut self, t: &SnapshotTree) {
+        self.messages(t.element().diagnostics().msg_log());
+        for c in t.children().iter() {
+            if self.exited {
+                return;
+            }
+            self.tree(c.task().get());
+        }
+    }
+
+    /// The report of a file whose commands up to `cut` come from the tree `new` (a header tree)
+    /// and whose later commands are the tree `rest` (the previous run's command after `cut`,
+    /// with the commands after it): `new`'s nodes in `runAndReport`'s order until command `cut`,
+    /// whose next command is replaced by `rest`.
+    pub fn spliced(&mut self, new: &SnapshotTree, cut: usize, rest: &SnapshotTree) -> bool {
+        // The header's node, its meta snapshot, then the processed header's.
+        self.messages(new.element().diagnostics().msg_log());
+        let kids = new.children();
+        let Some(meta) = kids.get(0) else {
+            return false;
+        };
+        self.tree(meta.task().get());
+        let Some(processed) = kids.get(1) else {
+            return false;
+        };
+        let processed = processed.task().get();
+        self.messages(processed.element().diagnostics().msg_log());
+        let kids = processed.children();
+        let Some(meta) = kids.get(0) else {
+            return false;
+        };
+        self.tree(meta.task().get());
+        let Some(first) = kids.get(1) else {
+            return false;
+        };
+        let mut cmd = first.task().get().clone();
+        let mut k = 0;
+        loop {
+            if self.exited {
+                return true;
+            }
+            // A command's node: its messages, its elaboration, then the next command.
+            self.messages(cmd.element().diagnostics().msg_log());
+            let kids = cmd.children();
+            let Some(elab) = kids.get(0) else {
+                return false;
+            };
+            self.tree(elab.task().get());
+            if k == cut {
+                self.splice_at = self.out.len();
+                self.tree(rest);
+                return true;
+            }
+            let Some(next) = kids.get(1) else {
+                return false;
+            };
+            cmd = next.task().get().clone();
+            k += 1;
+        }
+    }
+}
+
+/// A command's snapshot tree, through its instance.
+pub fn command_tree(cmd: &CommandParsedSnapshot) -> SnapshotTree {
+    slean_elab::language::basic::to_snapshot_tree(
+        Value::from_obj(
+            slean_elab::language::lean::types::inst_to_snapshot_tree_command_parsed_snapshot(),
+        ),
+        cmd.clone().into_obj(),
+    )
+}
+
+/// A file's snapshot tree, through its instance.
+pub fn header_tree(snap: &HeaderParsedSnapshot) -> SnapshotTree {
+    slean_elab::language::basic::to_snapshot_tree(
+        Value::from_obj(
+            slean_elab::language::lean::types::inst_to_snapshot_tree_header_parsed_snapshot(),
+        ),
+        snap.clone().into_obj(),
+    )
+}
+
+fn name_str(n: &Name) -> String {
+    lean_calls::init::meta::defs::to_string(n.clone(), false)
+        .as_str()
+        .to_string()
+}

@@ -313,6 +313,62 @@ pub fn current_frame() -> Option<Frame> {
     CURRENT.with(|c| c.borrow().last().cloned())
 }
 
+/// Whether commands are collected for a resident checker ([`collect_commands`]).
+static COLLECTING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// The commands collected since the last [`take_collected`].
+static COLLECTED: Mutex<Vec<CollectedCommand>> = Mutex::new(Vec::new());
+
+/// A command whose frame was collected (spec 030 FR18): where it starts, its syntax's
+/// fingerprint, and its frame, which the tasks it spawned may still record into until they end.
+pub struct CollectedCommand {
+    /// The command's byte position in the file.
+    pub pos: u64,
+    /// The fingerprint of the command's syntax.
+    pub syntax: Fp,
+    frame: Frame,
+}
+
+impl CollectedCommand {
+    /// Whether nothing can record into the command's frame any more: its thread popped it, and
+    /// every task it spawned released it.
+    pub fn settled(&self) -> bool {
+        Arc::strong_count(&self.frame.0) == 1
+    }
+
+    /// What the command recorded so far.
+    pub fn recording(&self) -> Recording {
+        self.frame.clone().into_recording()
+    }
+}
+
+/// Collects every command's frame (spec 030 FR18): each command elaborated from now on records
+/// into a frame that [`take_collected`] returns after the command, with the reads its tasks make
+/// later, whether or not `SLEAN_RECORD_LOG` logs it.
+pub fn collect_commands(on: bool) {
+    if on {
+        RECORDING.store(true, std::sync::atomic::Ordering::Relaxed);
+    }
+    COLLECTING.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// Whether commands are collected.
+pub fn collecting() -> bool {
+    COLLECTING.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+fn collected(pos: u64, syntax: Fp, frame: Frame) {
+    COLLECTED
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .push(CollectedCommand { pos, syntax, frame });
+}
+
+/// The commands collected since the last call, in the order they ended.
+pub fn take_collected() -> Vec<CollectedCommand> {
+    std::mem::take(&mut *COLLECTED.lock().unwrap_or_else(|e| e.into_inner()))
+}
+
 /// The frames carried to tasks ([`task_context_hooks`]), by token (index + 1): frames are not
 /// plain data, so the runtime holds tokens.
 static TASK_FRAMES: Mutex<Vec<Option<Frame>>> = Mutex::new(Vec::new());
@@ -1524,7 +1580,7 @@ pub unsafe extern "C" fn slean_record_command_begin(
     stx: *mut std::ffi::c_void,
 ) -> *mut std::ffi::c_void {
     note_command_begin();
-    if record_log().is_some() {
+    if record_log().is_some() || collecting() {
         COMMANDS.with(|c| c.borrow_mut().push(unsafe { syntax_fp(stx) }));
         push_frame();
     }
@@ -1541,31 +1597,40 @@ pub unsafe extern "C" fn slean_record_command_end(
     pos: *mut std::ffi::c_void,
     s: *mut std::ffi::c_void,
 ) -> *mut std::ffi::c_void {
-    if let Some(log) = record_log()
-        && let Some(mut rec) = pop_frame()
-    {
-        use std::io::Write;
-        let syntax = COMMANDS.with(|c| c.borrow_mut().pop()).unwrap_or(0);
-        // The popped frame's depth, for the typed states it kept (`keyed::write_state`).
+    let log = record_log();
+    if log.is_none() && !collecting() {
+        return s;
+    }
+    let Some(frame) = CURRENT.with(|c| c.borrow_mut().pop()) else {
+        return s;
+    };
+    let syntax = COMMANDS.with(|c| c.borrow_mut().pop()).unwrap_or(0);
+    let mut rec = frame.clone().into_recording();
+    // The popped frame's depth, for the typed states it kept (`keyed::write_state`).
+    #[cfg(feature = "keyed")]
+    let depth = frame_depth() + 1;
+    // `Command.State.env` is the state's first field.
+    let env = unsafe { *((s as *const u8).add(8) as *const *mut std::ffi::c_void) };
+    // SAFETY: `env` is the command's final environment, alive for this call (`s` holds it).
+    // The checks also release the states the frame kept.
+    let noop = unsafe {
+        let n = drop_noop_writes(&mut rec, env);
         #[cfg(feature = "keyed")]
-        let depth = frame_depth() + 1;
-        // `Command.State.env` is the state's first field.
-        let env = unsafe { *((s as *const u8).add(8) as *const *mut std::ffi::c_void) };
-        // SAFETY: `env` is the command's final environment, alive for this call (`s` holds it).
-        let noop = unsafe {
-            let n = drop_noop_writes(&mut rec, env);
-            #[cfg(feature = "keyed")]
-            let n = n + TYPED_NOOP_CHECK.get().map_or(0, |check| {
-                check(
-                    &mut rec,
-                    depth,
-                    lean_obj::ffi::borrow::<lean_obj::Obj>(
-                        &(env as *mut lean_obj::ffi::lean_object),
-                    ),
-                )
-            });
-            n
-        };
+        let n = n + TYPED_NOOP_CHECK.get().map_or(0, |check| {
+            check(
+                &mut rec,
+                depth,
+                lean_obj::ffi::borrow::<lean_obj::Obj>(&(env as *mut lean_obj::ffi::lean_object)),
+            )
+        });
+        n
+    };
+    frame.0.lock().unwrap().states_before.clear();
+    if collecting() {
+        collected(unbox_nat(pos) as u64, syntax, frame);
+    }
+    if let Some(log) = log {
+        use std::io::Write;
         let input = finish(syntax, &rec);
         let _ = log
             .lock()
@@ -2126,5 +2191,36 @@ mod tests {
                 (Read::Option { name: 3 }, 9)
             ]
         );
+    }
+
+    /// spec 030 FR18: a collected command keeps its frame until its tasks are done: what a task
+    /// records after the command ended is in the command's recording, and the command is settled
+    /// only once every task released the frame.
+    #[test]
+    fn collected_commands_include_their_tasks_late_reads() {
+        let (capture, enter, exit, release) = task_context_hooks();
+        push_frame();
+        record(Read::Option { name: 1 }, 7);
+        let token = capture();
+        let frame = CURRENT.with(|c| c.borrow_mut().pop()).expect("pushed");
+        collected(42, 9, frame);
+        let cmds = take_collected();
+        assert_eq!(cmds.len(), 1);
+        assert_eq!((cmds[0].pos, cmds[0].syntax), (42, 9));
+        assert!(!cmds[0].settled(), "a task still holds the frame");
+        std::thread::spawn(move || {
+            enter(token);
+            record(Read::Option { name: 2 }, 8);
+            exit(token);
+            release(token);
+        })
+        .join()
+        .unwrap();
+        assert!(cmds[0].settled());
+        assert_eq!(
+            cmds[0].recording().reads,
+            vec![(Read::Option { name: 1 }, 7), (Read::Option { name: 2 }, 8)]
+        );
+        assert!(take_collected().is_empty());
     }
 }

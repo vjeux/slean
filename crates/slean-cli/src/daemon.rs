@@ -10,6 +10,7 @@
 //! header (`--incr-header-save` then `--incr-load`, in memory). Snapshots keep full command data
 //! (`internal.cmdlineSnapshots` off, as with `--incr-save`), which reuse needs.
 
+use crate::daemon_fast;
 use lean_containers::TreeMapExt;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
@@ -21,10 +22,13 @@ use lean_types::lean::language::lean::types::HeaderParsedSnapshot;
 use lean_types::prelude::*;
 use serde_json::{Value as Json, json};
 use slean_build::daemon::cache::{Cache, FileKey, HeaderKey, Start};
+use slean_build::daemon::fast;
 use slean_build::daemon::server::{self, CheckRequest, CheckResult, Engine, ServeConfig};
+use slean_build::record::Recording;
+use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::OnceLock;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 const USAGE: &str = "usage: slean daemon [--socket <path>] [--idle <seconds>] [--detach]
        slean daemon --status | --stop | --socket-path
@@ -162,11 +166,22 @@ fn init(_builtin: u8) -> Obj {
 
 fn serve_main(_args: Obj) -> Result<Obj, Obj> {
     let cfg = CONFIG.get().expect("set before Lean starts");
+    // spec 030 FR18: the fast path needs every command's reads, its tasks' included.
+    let fast = std::env::var_os("SLEAN_DAEMON_FAST").is_some_and(|v| v == "1")
+        && crate::carry_frames_to_tasks();
+    if fast {
+        slean_build::record::collect_commands(true);
+    }
     let mut engine = LeanEngine {
-        cache: Cache::new(Cache::<HeaderParsedSnapshot>::capacity_from_env()),
+        cache: Cache::new(Cache::<FileSnap>::capacity_from_env()),
         to_free: Vec::new(),
         reported: Vec::new(),
         checks: 0,
+        fast,
+        fast_off: None,
+        pending: None,
+        fast_stats: FastStats::default(),
+        collect_after_reply: None,
     };
     let code = server::serve(cfg, &mut engine);
     Ok(Obj::boxed(code as usize))
@@ -178,14 +193,98 @@ lean_obj::import! {
     fn get_option_overrides(x0: Obj) -> Options = "lean_internal_get_option_overrides";
 }
 
+/// A file's snapshot as the daemon keeps it.
+struct FileSnap {
+    snap: HeaderParsedSnapshot,
+    /// The text it processed.
+    text: String,
+    /// Each command's recording, by the byte position where the command starts, when commands
+    /// are collected (spec 030 FR18); a command reused from an earlier run keeps that run's.
+    recs: HashMap<u64, Recording>,
+}
+
+/// What a check runs `runFrontend` with.
+#[derive(Clone)]
+struct Run {
+    file_name: String,
+    trust_level: u32,
+    opts: Options,
+    main_module_name: Name,
+    json: bool,
+    severity_overrides: Obj,
+}
+
+impl Run {
+    /// `runFrontend`'s processing of `contents`, from `old?`.
+    fn process(
+        &self,
+        contents: &str,
+        old_q: LOption<HeaderParsedSnapshot>,
+    ) -> HeaderParsedSnapshot {
+        let end_pos = lean_types::init::prelude::PosRaw::mk(Nat::small(contents.len()));
+        let input_ctx = lean_calls::lean::parser::extension::mk_input_context(
+            LString::new(contents),
+            LString::new(&self.file_name),
+            true,
+            end_pos,
+        );
+        let ctx = lean_types::lean::language::basic::ProcessingContext::mk(input_ctx);
+        let setup = Closure::from_fn_with(
+            vec![
+                Obj::boxed(self.trust_level as usize),
+                self.opts.clone().into_obj(),
+                self.main_module_name.clone().into_obj(),
+            ],
+            3,
+            |caps, args| {
+                let stx = lean_types::init::prelude::TSyntax::cast_ref(&args[0]);
+                lean_obj::closure::est_out(Ok(setup_imports(caps, stx)))
+            },
+        );
+        slean_elab::language::lean::main::process(setup.into_obj(), old_q, &ctx)
+    }
+}
+
+/// A file's full run started by a fast answer (spec 030 FR18), finished before the next check:
+/// its report must be the fast answer, and its snapshot serves the next check.
+struct Pending {
+    file_key: FileKey,
+    header_key: Option<HeaderKey>,
+    snap: HeaderParsedSnapshot,
+    text: String,
+    /// The recordings of the commands up to the edited one.
+    recs: HashMap<u64, Recording>,
+    answer: String,
+    code: i32,
+    run: Run,
+}
+
+#[derive(Default)]
+struct FastStats {
+    answered: u64,
+    verified: u64,
+    mismatches: u64,
+    /// Why checks of a changed file did not take the fast path, by reason.
+    declined: std::collections::BTreeMap<String, u64>,
+}
+
 struct LeanEngine {
-    cache: Cache<HeaderParsedSnapshot>,
+    cache: Cache<FileSnap>,
     /// Snapshots replaced or dropped by the last check, freed after its reply.
-    to_free: Vec<HeaderParsedSnapshot>,
+    to_free: Vec<FileSnap>,
     /// The imported module regions whose files the server has (kept alive, so that a
     /// pointer comparison identifies them).
     reported: Vec<LArray<lean_types::lean::compacted_region::CompactedRegion>>,
     checks: u64,
+    /// `SLEAN_DAEMON_FAST=1`: edits inside one command take the fast path (spec 030 FR18).
+    fast: bool,
+    /// Why the fast path was turned off (a fast answer its full run contradicted).
+    fast_off: Option<String>,
+    pending: Option<Pending>,
+    fast_stats: FastStats,
+    /// The file whose new commands' recordings are collected after the reply (spec 030 FR18:
+    /// a frame settles when its command's tasks are done, which the client need not wait for).
+    collect_after_reply: Option<FileKey>,
 }
 
 /// Runs a compiled `IO` action (its closure applied to the world), as `shell::run_io` does.
@@ -193,8 +292,255 @@ fn run_io(act: &Obj) -> Result<Obj, Obj> {
     lean_obj::closure::decode_est_out(Closure::cast_ref(act).apply1(Obj::boxed(0)))
 }
 
+/// The commands collected since the last call (spec 030 FR18), with their recordings once their
+/// tasks are done (waiting up to `max_wait` in all); a command whose tasks still run is left
+/// out, so that no edit before it takes the fast path.
+fn settled_recordings(max_wait: Duration) -> HashMap<u64, Recording> {
+    let deadline = Instant::now() + max_wait;
+    let mut out = HashMap::new();
+    for c in slean_build::record::take_collected() {
+        while !c.settled() && Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        if c.settled() {
+            out.insert(c.pos, c.recording());
+        } else {
+            UNSETTLED.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        }
+    }
+    out
+}
+
+/// How many collected commands never settled (see [`settled_recordings`]).
+static UNSETTLED: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+impl LeanEngine {
+    /// Finishes the full run a fast answer started: checks that its report is that answer (a
+    /// difference turns the fast path off), and keeps its snapshot and recordings.
+    fn finish_pending(&mut self) {
+        let Some(p) = self.pending.take() else { return };
+        let mut report =
+            daemon_fast::Report::new(&p.run.opts, p.run.json, &p.run.severity_overrides);
+        report.tree(&daemon_fast::header_tree(&p.snap));
+        let code = if report.exited || !report.num_errors.is_zero() {
+            1
+        } else {
+            0
+        };
+        if report.out != p.answer || code != p.code {
+            self.fast_stats.mismatches += 1;
+            let why = format!(
+                "a fast answer for {} differed from its full run",
+                p.file_key.file.display()
+            );
+            // To the daemon's log: this check's client reads the daemon's standard error.
+            let note = format!(
+                "slean daemon: {why}; fast path off\n--- fast answer (exit {})\n{}--- full run (exit {code})\n{}",
+                p.code, p.answer, report.out
+            );
+            if let Some(cfg) = CONFIG.get() {
+                use std::io::Write;
+                let log = server::log_path(&cfg.socket);
+                if let Ok(mut f) = std::fs::OpenOptions::new()
+                    .append(true)
+                    .create(true)
+                    .open(log)
+                {
+                    let _ = f.write_all(note.as_bytes());
+                }
+            }
+            self.fast_off = Some(why);
+        } else {
+            self.fast_stats.verified += 1;
+        }
+        let mut recs = p.recs;
+        recs.extend(settled_recordings(Duration::from_secs(2)));
+        if slean_elab::language::lean::main::wait_for_final_cmd_state_q(p.snap.clone())
+            .get()
+            .is_some()
+        {
+            let dropped = self.cache.insert(
+                p.file_key,
+                p.header_key,
+                FileSnap {
+                    snap: p.snap,
+                    text: p.text,
+                    recs,
+                },
+            );
+            self.to_free.extend(dropped);
+        }
+    }
+
+    /// The fast path (spec 030 FR18): when the edit stays inside one command with commands after
+    /// it, keeps every line break, and the edited command leaves everything the later commands
+    /// read as the previous run left it, elaborates the text up to the end of that command alone
+    /// and reports the later commands' messages from the previous run; the full run continues in
+    /// the background. `Err` says why not.
+    fn fast_check(
+        &mut self,
+        old: &FileSnap,
+        new_text: &str,
+        run: &Run,
+        file_key: &FileKey,
+        header_key: &Option<HeaderKey>,
+    ) -> Result<CheckResult, String> {
+        let started = Instant::now();
+        let e = fast::edit(&old.text, new_text).ok_or("unchanged text")?;
+        if !fast::keeps_lines(&old.text, new_text, &e) {
+            return Err("line breaks changed".into());
+        }
+        let oc = daemon_fast::commands(&old.snap).ok_or("no commands")?;
+        let spans = oc.spans(old.text.len());
+        let i = fast::edited_command(&spans, &e).ok_or("not inside one command")?;
+        let last = oc.cmds.len() - 1;
+        let mut later = Vec::new();
+        for span in &spans[i + 1..last] {
+            later.push(
+                old.recs
+                    .get(&(span.0 as u64))
+                    .ok_or_else(|| "a later command was not recorded".to_string())?,
+            );
+        }
+        let cut = (spans[i].1 + new_text.len())
+            .checked_sub(old.text.len())
+            .filter(|&c| c >= spans[i].0 && new_text.is_char_boundary(c))
+            .ok_or("no cut")?;
+        slean_build::record::take_collected();
+        let tsnap = run.process(&new_text[..cut], LOption::some(old.snap.clone()));
+        let tc = daemon_fast::commands(&tsnap).ok_or("no commands after the edit")?;
+        if tc.cmds.len() != i + 2 || tc.spans(cut)[i].1 != cut {
+            return Err("the edit moved a command boundary".into());
+        }
+        // The report waits for everything the edited command elaborates; its frame settles then.
+        let mut report = daemon_fast::Report::new(&run.opts, run.json, &run.severity_overrides);
+        let rest = daemon_fast::command_tree(&oc.cmds[i + 1]);
+        if !report.spliced(&daemon_fast::header_tree(&tsnap), i, &rest) {
+            return Err("unexpected snapshot tree".into());
+        }
+        let elab_ms = started.elapsed().as_secs_f64() * 1000.0;
+        let start = spans[i].0 as u64;
+        let new_rec = settled_recordings(Duration::from_millis(200)).remove(&start);
+        if old.recs.get(&start).is_none() {
+            return Err("the edited command was not recorded".into());
+        }
+        if new_rec.is_none() {
+            return Err("the edited command's new recording did not settle".into());
+        }
+        let effects = daemon_fast::changes(
+            &oc.state_before(i),
+            &oc.state_after(i),
+            &tc.state_after(i),
+            old.recs.get(&start),
+            new_rec.as_ref(),
+        )?;
+        let changed = &effects.changed;
+        if !effects.quot_diff.is_empty() {
+            let taken = daemon_fast::quot_contexts(&oc.state_after(last))?;
+            let hints: Vec<u64> = oc.cmds[i + 1..last]
+                .iter()
+                .filter_map(|c| daemon_fast::text_hint(&old.text, c))
+                .collect();
+            if !fast::quot_contexts_kept(&effects.quot_diff, &taken, &hints) {
+                return Err("a later command's quotation context may move".into());
+            }
+        }
+        for (k, rec) in later.iter().enumerate() {
+            if let Some(r) = fast::conflict(&rec.reads, changed) {
+                if std::env::var_os("SLEAN_DAEMON_FAST_DEBUG").is_some() {
+                    eprintln!(
+                        "slean daemon: the command at byte {} read {r:?}",
+                        spans[i + 1 + k].0
+                    );
+                }
+                return Err(format!("a later command read {}", read_name(&r, changed)));
+            }
+        }
+        if effects.names_moved && daemon_fast::shows_fresh_names(&report.out[report.splice_at..]) {
+            return Err("fresh names moved and a later message shows one".into());
+        }
+        {
+            use std::io::Write;
+            let mut out = std::io::stdout().lock();
+            let _ = out.write_all(report.out.as_bytes());
+            let _ = out.flush();
+        }
+        let code = if report.exited || !report.num_errors.is_zero() {
+            1
+        } else {
+            0
+        };
+        let mut recs: HashMap<u64, Recording> = old
+            .recs
+            .iter()
+            .filter(|(pos, _)| **pos < start)
+            .map(|(pos, r)| (*pos, r.clone()))
+            .collect();
+        if let Some(r) = new_rec {
+            recs.insert(start, r);
+        }
+        let bg = run.process(new_text, LOption::some(tsnap));
+        self.pending = Some(Pending {
+            file_key: file_key.clone(),
+            header_key: header_key.clone(),
+            snap: bg,
+            text: new_text.to_string(),
+            recs,
+            answer: report.out,
+            code,
+            run: run.clone(),
+        });
+        self.fast_stats.answered += 1;
+        Ok(CheckResult::Exit {
+            code,
+            stats: json!({
+                "start": "fast",
+                "edited_command": i,
+                "later_commands": later.len(),
+                "elab_ms": elab_ms,
+                "fast_ms": started.elapsed().as_secs_f64() * 1000.0,
+            }),
+            read: Vec::new(),
+        })
+    }
+
+    /// The previous run's recordings of the commands before the first change, which Lean reused;
+    /// the run's own are collected after the reply.
+    fn reused_recordings(&self, text: &str, prev: Option<&FileSnap>) -> HashMap<u64, Recording> {
+        let mut recs = HashMap::new();
+        if let Some(p) = prev {
+            let keep_below = fast::edit(&p.text, text).map_or(u64::MAX, |e| e.start as u64);
+            recs.extend(
+                p.recs
+                    .iter()
+                    .filter(|(pos, _)| **pos < keep_below)
+                    .map(|(pos, r)| (*pos, r.clone())),
+            );
+        }
+        recs
+    }
+}
+
+/// A read, for the reasons the fast path gives: its kind and what it read when the edited command
+/// changed it.
+fn read_name(r: &slean_build::record::Read, changed: &fast::Changed) -> String {
+    use slean_build::record::Read;
+    let named = |fp: &u128| changed.names.get(fp).cloned().unwrap_or_default();
+    match r {
+        Read::Const { name, part } => format!("{part:?} of {}", named(name)),
+        Read::Ext { ext } => format!("extension {}", named(ext)),
+        Read::ExtKey { ext, .. } => format!("a key of extension {}", named(ext)),
+        other => format!("{other:?}")
+            .split([' ', '{'])
+            .next()
+            .unwrap_or("")
+            .to_string(),
+    }
+}
+
 impl Engine for LeanEngine {
     fn check(&mut self, req: &CheckRequest) -> CheckResult {
+        self.finish_pending();
         self.checks += 1;
         let started = Instant::now();
         // Each import (`withImporting`) clears the flag, which a cold process sets once at start
@@ -267,6 +613,19 @@ impl Engine for LeanEngine {
             lean_calls::lean::core_m::R_ASYNC.get().clone(),
             lean_types::Boxed::new(true),
         );
+        let severity_overrides = sopts.error_on_kinds().iter().fold(
+            lean_types::lean_std::data::tree_map::basic::TreeMap::<Name, Obj>::empty(),
+            // `MessageSeverity.error`
+            |m, k| m.insert(lean_containers::name::quick_cmp, k.clone(), Obj::boxed(2)),
+        );
+        let run = Run {
+            file_name: file_name.clone(),
+            trust_level: sopts.trust_level(),
+            opts: opts.clone(),
+            main_module_name: main_module_name.clone(),
+            json: sopts.json_output(),
+            severity_overrides: severity_overrides.into_obj(),
+        };
         // What the snapshot depends on besides the text: every option but the reporting ones.
         let options_key: String = req
             .args
@@ -286,69 +645,66 @@ impl Engine for LeanEngine {
             options: options_key.clone(),
         };
         let header_key = HeaderKey::of(&contents, &options_key);
+        let mut prev = None;
         let (old_q, origin) = match self.cache.start(&file_key, header_key.as_ref()) {
             Start::Same(e) => {
-                let old = e.value.clone();
-                self.to_free.push(e.value);
-                if has_parse_messages(&old) {
+                let old = e.value;
+                if has_parse_messages(&old.snap) {
                     // Only the imports are reused (see `has_parse_messages`).
-                    let cut = slean_elab::language::lean::main::truncate_to_header(old);
+                    let cut =
+                        slean_elab::language::lean::main::truncate_to_header(old.snap.clone());
+                    self.to_free.push(old);
                     (LOption::some(cut), "file-header")
                 } else {
-                    (LOption::some(old), "file")
+                    if self.fast && self.fast_off.is_none() && old.text != contents {
+                        match self.fast_check(&old, &contents, &run, &file_key, &header_key) {
+                            Ok(result) => {
+                                self.to_free.push(old);
+                                return result;
+                            }
+                            Err(why) => {
+                                *self.fast_stats.declined.entry(why).or_default() += 1;
+                            }
+                        }
+                    }
+                    let snap = old.snap.clone();
+                    prev = Some(old);
+                    (LOption::some(snap), "file")
                 }
             }
             Start::Header(e) => {
-                let cut = slean_elab::language::lean::main::truncate_to_header(e.value.clone());
+                let cut =
+                    slean_elab::language::lean::main::truncate_to_header(e.value.snap.clone());
                 let snap = slean_elab::frontend::set_main_module(cut, main_module_name.clone());
                 (LOption::some(snap), "header")
             }
             Start::Fresh => (LOption::none(), "fresh"),
         };
-        // `runFrontend`, from `old?`.
-        let end_pos = lean_types::init::prelude::PosRaw::mk(Nat::small(contents.len()));
-        let input_ctx = lean_calls::lean::parser::extension::mk_input_context(
-            LString::new(&contents),
-            LString::new(&file_name),
-            true,
-            end_pos,
-        );
-        let ctx = lean_types::lean::language::basic::ProcessingContext::mk(input_ctx);
-        let setup = Closure::from_fn_with(
-            vec![
-                Obj::boxed(sopts.trust_level() as usize),
-                opts.clone().into_obj(),
-                main_module_name.clone().into_obj(),
-            ],
-            3,
-            |caps, args| {
-                let stx = lean_types::init::prelude::TSyntax::cast_ref(&args[0]);
-                lean_obj::closure::est_out(Ok(setup_imports(caps, stx)))
-            },
-        );
-        let snap = slean_elab::language::lean::main::process(setup.into_obj(), old_q, &ctx);
+        if self.fast {
+            // Frames of an abandoned fast attempt.
+            slean_build::record::take_collected();
+        }
+        let snap = run.process(&contents, old_q);
         let snaps = slean_elab::language::basic::to_snapshot_tree(
             Value::from_obj(
                 slean_elab::language::lean::types::inst_to_snapshot_tree_header_parsed_snapshot(),
             ),
             snap.clone().into_obj(),
         );
-        let severity_overrides = sopts.error_on_kinds().iter().fold(
-            lean_types::lean_std::data::tree_map::basic::TreeMap::<Name, Obj>::empty(),
-            // `MessageSeverity.error`
-            |m, k| m.insert(lean_containers::name::quick_cmp, k.clone(), Obj::boxed(2)),
-        );
         let has_errors = match lean_calls::lean::language::basic::run_and_report(
             snaps,
             &opts,
             sopts.json_output(),
-            severity_overrides.as_obj(),
+            &run.severity_overrides,
         ) {
             Ok(b) => b,
             Err(e) => {
                 // As `lean_main` reports an uncaught `IO` error.
                 let msg = lean_calls::init::system::io_error::to_string(e);
                 eprintln!("uncaught exception: {}", msg.as_str());
+                if let Some(p) = prev {
+                    self.to_free.push(p);
+                }
                 return CheckResult::Exit {
                     code: 1,
                     stats: json!({"start": origin, "error": "report"}),
@@ -385,9 +741,26 @@ impl Engine for LeanEngine {
                     .collect();
                 self.reported.push(regions);
             }
-            let dropped = self.cache.insert(file_key, header_key, snap);
+            let recs = if self.fast {
+                self.collect_after_reply = Some(file_key.clone());
+                self.reused_recordings(&contents, prev.as_ref())
+            } else {
+                HashMap::new()
+            };
+            let dropped = self.cache.insert(
+                file_key,
+                header_key,
+                FileSnap {
+                    snap,
+                    text: contents,
+                    recs,
+                },
+            );
             self.to_free.extend(dropped);
             kept = true;
+        }
+        if let Some(p) = prev {
+            self.to_free.push(p);
         }
         let module_files = read.len();
         CheckResult::Exit {
@@ -415,6 +788,16 @@ impl Engine for LeanEngine {
 
     fn after_reply(&mut self) {
         self.to_free.clear();
+        // A daemon about to leave still checks its last fast answer (spec 030 FR18).
+        if self.should_exit().is_some() {
+            self.finish_pending();
+        }
+        if let Some(key) = self.collect_after_reply.take() {
+            let recs = settled_recordings(Duration::from_secs(2));
+            if let Some(f) = self.cache.get_mut(&key) {
+                f.recs.extend(recs);
+            }
+        }
     }
 
     /// Lean marks an imported environment persistent (it is never freed), so every import a
@@ -434,6 +817,15 @@ impl Engine for LeanEngine {
             "snapshots": self.cache.summary().into_iter().map(|(f, m)| {
                 json!({"file": f, "module": m})
             }).collect::<Vec<_>>(),
+            "fast": {
+                "on": self.fast && self.fast_off.is_none(),
+                "off_because": self.fast_off,
+                "answered": self.fast_stats.answered,
+                "verified": self.fast_stats.verified,
+                "mismatches": self.fast_stats.mismatches,
+                "unsettled_commands": UNSETTLED.load(std::sync::atomic::Ordering::Relaxed),
+                "declined": self.fast_stats.declined,
+            },
         })
     }
 }

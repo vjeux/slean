@@ -23,6 +23,7 @@
 //! (see `slean_kcheck::olean_check`).
 
 mod daemon;
+mod daemon_fast;
 mod export;
 
 use slean_term::Terms;
