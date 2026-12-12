@@ -7,6 +7,7 @@
 #[path = "gen/derived.rs"]
 pub mod derived;
 pub mod init_globals;
+pub mod linter_startup;
 
 pub mod ambiguous_open;
 pub mod basic;
