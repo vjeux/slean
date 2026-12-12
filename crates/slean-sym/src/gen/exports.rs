@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: b154320fa7abd34e
+//! ports.txt fingerprint: d702e7bba96a97a5
 
 lean_obj::export! {
     module lean_cadical = "Lean.Cadical";
@@ -4491,19 +4491,28 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Meta_Sym_AlphaShareBuilder, runtime_initialize_Init_Omega] meta [];
     forward [
-        l_Lean_Meta_Sym_replaceS(O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Sym.replaceS def (Object, Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_Sym_replaceS___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Sym.replaceS (boxed)
-        l_Lean_Meta_Sym_replaceS_x27(O, O, u8, O, O) -> O; // Lean.Meta.Sym.replaceS' def (Object, Object, UInt8, @& Object, Object) : Object
-        l_Lean_Meta_Sym_replaceS_x27___boxed(O, O, O, O, O) -> O; // Lean.Meta.Sym.replaceS' (boxed)
-        l___private_Lean_Meta_Sym_ReplaceS_0__Lean_Meta_Sym_save(O, O, O, u8, O, O) -> O; // _private.Lean.Meta.Sym.ReplaceS.0.Lean.Meta.Sym.save def (Object, Object, Object, UInt8, @& Object, Object) : Object
-        l___private_Lean_Meta_Sym_ReplaceS_0__Lean_Meta_Sym_save___boxed(O, O, O, O, O, O) -> O; // _private.Lean.Meta.Sym.ReplaceS.0.Lean.Meta.Sym.save (boxed)
-        l___private_Lean_Meta_Sym_ReplaceS_0__Lean_Meta_Sym_visit(O, O, O, O, u8, O, O) -> O; // _private.Lean.Meta.Sym.ReplaceS.0.Lean.Meta.Sym.visit def (Object, TObject, Object, Object, UInt8, @& Object, Object) : Object
-        l___private_Lean_Meta_Sym_ReplaceS_0__Lean_Meta_Sym_visit___boxed(O, O, O, O, O, O, O) -> O; // _private.Lean.Meta.Sym.ReplaceS.0.Lean.Meta.Sym.visit (boxed)
     ];
     aliases [];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
+    port "Lean.Meta.Sym.replaceS" = crate::replace_s::replace_s_lean {
+        fn l_Lean_Meta_Sym_replaceS(x0: lean_types::lean::expr::Expr, x1: lean_obj::Obj, x2: slot, x3: slot restored, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::SymM<'_>;
+        boxed l_Lean_Meta_Sym_replaceS___boxed;
+    }
+    port "Lean.Meta.Sym.replaceS'" = crate::replace_s::replace_s_prime_lean {
+        fn l_Lean_Meta_Sym_replaceS_x27(x0: lean_types::lean::expr::Expr, x1: lean_obj::Obj, x2: bool, x3: &lean_types::lean::meta::sym::alpha_share_common::Context, x4: lean_types::lean::meta::sym::alpha_share_common::AlphaShareCommonState) -> lean_types::init::prelude::Result<lean_types::lean_std::data::hash_map::basic::HashMap<lean_types::lean::meta::sym::expr_ptr::ExprPtr, lean_types::lean::expr::Expr>, lean_types::lean::meta::sym::alpha_share_common::AlphaShareCommonState, lean_types::lean::expr::Expr>;
+        boxed l_Lean_Meta_Sym_replaceS_x27___boxed;
+    }
+    port "_private.Lean.Meta.Sym.ReplaceS.0.Lean.Meta.Sym.save" = crate::replace_s::save_entry {
+        fn l___private_Lean_Meta_Sym_ReplaceS_0__Lean_Meta_Sym_save(x0: lean_types::Prod<lean_types::lean::meta::sym::expr_ptr::ExprPtr, lean_obj::Nat>, x1: lean_types::lean::expr::Expr, x2: lean_types::lean_std::data::hash_map::basic::HashMap<lean_types::Prod<lean_types::lean::meta::sym::expr_ptr::ExprPtr, lean_obj::Nat>, lean_types::lean::expr::Expr>, x3: bool, x4: &lean_types::lean::meta::sym::alpha_share_common::Context, x5: lean_types::lean::meta::sym::alpha_share_common::AlphaShareCommonState) -> lean_types::init::prelude::Result<lean_types::lean_std::data::hash_map::basic::HashMap<lean_types::lean::meta::sym::expr_ptr::ExprPtr, lean_types::lean::expr::Expr>, lean_types::lean::meta::sym::alpha_share_common::AlphaShareCommonState, lean_types::Prod<lean_types::lean::expr::Expr, lean_types::lean_std::data::hash_map::basic::HashMap<lean_types::Prod<lean_types::lean::meta::sym::expr_ptr::ExprPtr, lean_obj::Nat>, lean_types::lean::expr::Expr>>>;
+        boxed l___private_Lean_Meta_Sym_ReplaceS_0__Lean_Meta_Sym_save___boxed;
+        red_arg l___private_Lean_Meta_Sym_ReplaceS_0__Lean_Meta_Sym_save___redArg(x0, x1, x2, x5);
+    }
+    port "_private.Lean.Meta.Sym.ReplaceS.0.Lean.Meta.Sym.visit" = crate::replace_s::visit_entry {
+        fn l___private_Lean_Meta_Sym_ReplaceS_0__Lean_Meta_Sym_visit(x0: lean_types::lean::expr::Expr, x1: lean_obj::Nat, x2: lean_obj::Obj, x3: lean_types::lean_std::data::hash_map::basic::HashMap<lean_types::Prod<lean_types::lean::meta::sym::expr_ptr::ExprPtr, lean_obj::Nat>, lean_types::lean::expr::Expr>, x4: bool, x5: &lean_types::lean::meta::sym::alpha_share_common::Context, x6: lean_types::lean::meta::sym::alpha_share_common::AlphaShareCommonState) -> lean_types::init::prelude::Result<lean_types::lean_std::data::hash_map::basic::HashMap<lean_types::lean::meta::sym::expr_ptr::ExprPtr, lean_types::lean::expr::Expr>, lean_types::lean::meta::sym::alpha_share_common::AlphaShareCommonState, lean_types::Prod<lean_types::lean::expr::Expr, lean_types::lean_std::data::hash_map::basic::HashMap<lean_types::Prod<lean_types::lean::meta::sym::expr_ptr::ExprPtr, lean_obj::Nat>, lean_types::lean::expr::Expr>>>;
+        boxed l___private_Lean_Meta_Sym_ReplaceS_0__Lean_Meta_Sym_visit___boxed;
+    }
 }
 
 lean_obj::export! {

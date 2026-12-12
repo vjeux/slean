@@ -1509,6 +1509,10 @@ _private.Lean.Meta.Sym.Pattern.0.Lean.Meta.Sym.mkPatternFromTypeWithKey.go._redA
 
 # Whole-module swaps (kernel perf, the all-Rust finish line's unported modules; spec 016 FR31)
 Lean.Meta.Sym.ReplaceS = module
+Lean.Meta.Sym.replaceS = replace_s::replace_s_lean
+Lean.Meta.Sym.replaceS' = replace_s::replace_s_prime_lean
+_private.Lean.Meta.Sym.ReplaceS.0.Lean.Meta.Sym.save = replace_s::save_entry
+_private.Lean.Meta.Sym.ReplaceS.0.Lean.Meta.Sym.visit = replace_s::visit_entry
 Lean.Meta.Sym.Simp = module
 Lean.Meta.Tactic.BVDecide.LRAT = module
 Lean.Meta.Tactic.BVDecide.Prover = module
