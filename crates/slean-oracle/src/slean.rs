@@ -211,11 +211,42 @@ pub fn truncate(s: &str, n: usize) -> String {
     if s.len() <= n {
         return s.to_string();
     }
-    let mut cut = n;
-    while !s.is_char_boundary(cut) {
-        cut -= 1;
+    // spec 040 FR44: a long log keeps its head and, longer, its tail, where a build's error is
+    // (perf-jit, Dec 12: a failing Lake test's detail was cut to its first 1.5 KB of build output).
+    let head_len = n / 3;
+    let mut head = head_len;
+    while !s.is_char_boundary(head) {
+        head -= 1;
     }
-    format!("{}…", &s[..cut])
+    let mut tail = s.len() - (n - head_len);
+    while !s.is_char_boundary(tail) {
+        tail += 1;
+    }
+    format!(
+        "{}… [{} bytes cut] …{}",
+        &s[..head],
+        tail - head,
+        &s[tail..]
+    )
+}
+
+#[cfg(test)]
+mod truncate_tests {
+    /// spec 040 FR44: a long log keeps its head and its tail (where a build's error is); a short
+    /// one is kept whole (positive control).
+    #[test]
+    fn long_logs_keep_their_head_and_tail() {
+        let log = format!(
+            "build starts\n{}\nerror: the real failure",
+            "x".repeat(5000)
+        );
+        let t = super::truncate(&log, 300);
+        assert!(t.starts_with("build starts"), "{t}");
+        assert!(t.ends_with("error: the real failure"), "{t}");
+        assert!(t.contains("bytes cut"), "{t}");
+        assert!(t.len() < 400, "{}", t.len());
+        assert_eq!(super::truncate("short", 300), "short");
+    }
 }
 
 #[cfg(test)]
