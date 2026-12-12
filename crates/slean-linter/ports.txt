@@ -284,6 +284,25 @@ Lean.Linter.EnvLinter.builtin_env_linter = gen_constants::c_l_lean_linter_envlin
 # Lean.Linter.CodeQuality.Frontend's packageCheckExt (tactic-meta)
 _private.Lean.Linter.CodeQuality.Frontend.0.Lean.Linter.CodeQuality.initFn._@.Lean.Linter.CodeQuality.Frontend.282274628._hygCtx._hyg.2 = code_quality_frontend::init_fn_package_check_ext
 
+# UnusedVariables' builtin ignore functions (kernel perf, the all-Rust finish line's init steps): each lambda and its addBuiltinUnusedVariablesIgnoreFn initFn
+_private.Lean.Linter.UnusedVariables.0.Lean.Linter.initFn._@.Lean.Linter.UnusedVariables.3567963054._hygCtx._hyg.2 = unused_variables_startup::init_fn_ignore_variable
+_private.Lean.Linter.UnusedVariables.0.Lean.Linter.initFn._lam_0._@.Lean.Linter.UnusedVariables.3567963054._hygCtx._hyg.2 = unused_variables_startup::ignore_variable
+_private.Lean.Linter.UnusedVariables.0.Lean.Linter.initFn._@.Lean.Linter.UnusedVariables.1718240125._hygCtx._hyg.2 = unused_variables_startup::init_fn_ignore_structure_inductive_binder
+_private.Lean.Linter.UnusedVariables.0.Lean.Linter.initFn._lam_0._@.Lean.Linter.UnusedVariables.1718240125._hygCtx._hyg.2 = unused_variables_startup::ignore_structure_inductive_binder
+_private.Lean.Linter.UnusedVariables.0.Lean.Linter.initFn._@.Lean.Linter.UnusedVariables.4137261419._hygCtx._hyg.2 = unused_variables_startup::init_fn_ignore_ctor_field_binder
+_private.Lean.Linter.UnusedVariables.0.Lean.Linter.initFn._lam_0._@.Lean.Linter.UnusedVariables.4137261419._hygCtx._hyg.2 = unused_variables_startup::ignore_ctor_field_binder
+_private.Lean.Linter.UnusedVariables.0.Lean.Linter.initFn._@.Lean.Linter.UnusedVariables.1582690914._hygCtx._hyg.2 = unused_variables_startup::init_fn_ignore_opaque_axiom_binder
+_private.Lean.Linter.UnusedVariables.0.Lean.Linter.initFn._lam_0._@.Lean.Linter.UnusedVariables.1582690914._hygCtx._hyg.2 = unused_variables_startup::ignore_opaque_axiom_binder
+_private.Lean.Linter.UnusedVariables.0.Lean.Linter.initFn._@.Lean.Linter.UnusedVariables.2270162977._hygCtx._hyg.2 = unused_variables_startup::init_fn_ignore_dep_arrow
+_private.Lean.Linter.UnusedVariables.0.Lean.Linter.initFn._lam_0._@.Lean.Linter.UnusedVariables.2270162977._hygCtx._hyg.2 = unused_variables_startup::ignore_dep_arrow
+_private.Lean.Linter.UnusedVariables.0.Lean.Linter.initFn._@.Lean.Linter.UnusedVariables.2349931167._hygCtx._hyg.2 = unused_variables_startup::init_fn_ignore_let_fun_arg
+_private.Lean.Linter.UnusedVariables.0.Lean.Linter.initFn._lam_0._@.Lean.Linter.UnusedVariables.2349931167._hygCtx._hyg.2 = unused_variables_startup::ignore_let_fun_arg
+_private.Lean.Linter.UnusedVariables.0.Lean.Linter.initFn._@.Lean.Linter.UnusedVariables.3301546665._hygCtx._hyg.2 = unused_variables_startup::init_fn_ignore_decl_sig_fun_arg
+_private.Lean.Linter.UnusedVariables.0.Lean.Linter.initFn._lam_0._@.Lean.Linter.UnusedVariables.3301546665._hygCtx._hyg.2 = unused_variables_startup::ignore_decl_sig_fun_arg
+_private.Lean.Linter.UnusedVariables.0.Lean.Linter.initFn._@.Lean.Linter.UnusedVariables.625197502._hygCtx._hyg.2 = unused_variables_startup::init_fn_ignore_fun_binder
+_private.Lean.Linter.UnusedVariables.0.Lean.Linter.initFn._lam_0._@.Lean.Linter.UnusedVariables.625197502._hygCtx._hyg.2 = unused_variables_startup::ignore_fun_binder
+_private.Lean.Linter.UnusedVariables.0.Lean.Linter.initFn._@.Lean.Linter.UnusedVariables.727354328._hygCtx._hyg.2 = unused_variables_startup::init_fn_ignore_pattern_var
+_private.Lean.Linter.UnusedVariables.0.Lean.Linter.initFn._lam_0._@.Lean.Linter.UnusedVariables.727354328._hygCtx._hyg.2 = unused_variables_startup::ignore_pattern_var
 # ---- generated constants: `cargo xtask abi-gen --constants` (spec 016 FR46); do not edit ----
 Lean.Linter.EnvLinter.builtin_env_linter = gen_constants::c_l_lean_linter_envlinter_builtin_env_linter
 # ---- end of generated constants ----
@@ -315,6 +334,7 @@ _private.Lean.Linter.CodeQuality.Frontend.0.Lean.Linter.CodeQuality.initFn._@.Le
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Linter.findCodeQualitySource._redArg
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Linter.findCodeQualitySource?._redArg
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Linter.findMatchingDecl?._redArg
+
 
 
 
