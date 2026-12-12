@@ -50,6 +50,40 @@ pub trait JitEnv: Env {
 /// The most functions compiled in one batch ([`compile_hot`]).
 const HOT_BATCH_MAX: usize = 4096;
 
+/// The functions that batches of hot code compile now, on any thread: a batch leaves out those
+/// another batch holds (calling them through their entry slots, patched once they are compiled),
+/// so that threads running the same code never compile a function twice (spec 015 FR10).
+fn claimed() -> &'static std::sync::Mutex<crate::code::FxSet<FnId>> {
+    static C: std::sync::OnceLock<std::sync::Mutex<crate::code::FxSet<FnId>>> =
+        std::sync::OnceLock::new();
+    C.get_or_init(Default::default)
+}
+
+/// A batch's hold on the functions it compiles ([`claimed`]), released when it is done.
+struct Claims(Vec<FnId>);
+
+impl Claims {
+    /// Holds all of `fs` for this batch, unless another batch holds one of them.
+    fn take(&mut self, fs: &[FnId]) -> bool {
+        let mut c = claimed().lock().unwrap();
+        if fs.iter().any(|f| c.contains(f)) {
+            return false;
+        }
+        c.extend(fs.iter().copied());
+        self.0.extend_from_slice(fs);
+        true
+    }
+}
+
+impl Drop for Claims {
+    fn drop(&mut self) {
+        let mut c = claimed().lock().unwrap();
+        for f in &self.0 {
+            c.remove(f);
+        }
+    }
+}
+
 /// The native entry of a function that compiled code calls while it still runs in the
 /// interpreter: 0 until the function is compiled in turn, then its native code (its C signature).
 /// Compiled callers read it at each call (spec 015 FR10).
@@ -165,6 +199,8 @@ fn hot_batch(
     let mut names: Vec<Name> = Vec::new();
     let mut size = 0;
     let mut seen = std::collections::HashSet::new();
+    let mut claims = Claims(Vec::new());
+    let mut in_batch = crate::code::FxSet::default();
     let mut work = vec![code.name.clone()];
     while let Some(n) = work.pop() {
         if names.len() >= HOT_BATCH_MAX || !seen.insert(n.clone()) {
@@ -199,13 +235,32 @@ fn hot_batch(
         if params.is_empty() {
             continue;
         }
-        names.push(n.clone());
-        size += ir_size(body);
         // Its boxed wrapper, which the interpreter's calls of native code enter (all arguments
-        // boxed): declared with it, so looked up safely once it is.
+        // boxed), compiled with it whatever the walk saw of it: declared with it, so looked up
+        // safely once it is.
         let b = n.str("_boxed");
-        if seen.insert(b.clone()) && env.decl(&b).is_some() {
+        let bid = intern(&b);
+        let with_boxed = !in_batch.contains(&bid) && env.decl(&b).is_some();
+        // Compiled by another batch now (or its boxed wrapper): left to it (the root too,
+        // counted again from zero).
+        let ids: &[FnId] = if with_boxed { &[id, bid] } else { &[id] };
+        if !claims.take(ids) {
+            if id == code.id {
+                return Ok(None);
+            }
+            continue;
+        }
+        // Compiled by a batch that finished since it was looked at.
+        if id != code.id && known.get(&id).is_some_and(|(c, _)| c.jit.get().is_some()) {
+            continue;
+        }
+        names.push(n.clone());
+        in_batch.insert(id);
+        size += ir_size(body);
+        if with_boxed {
+            seen.insert(b.clone());
             names.push(b);
+            in_batch.insert(bid);
         }
         body.callees(&mut work);
     }
