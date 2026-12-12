@@ -815,6 +815,7 @@ fn run_module(
             }
         }
     }
+    add_downstream(root, &decls, &mut outside);
     let names = forwarded_full_names(root, module);
     let mut rs = vec![];
     rust_files(&root.join("crates"), &mut rs);
@@ -1078,6 +1079,7 @@ fn verify(root: &Path, lean_c: &Path, mathlib: &Path) -> Result<(), String> {
     // boxed form, by code that is not On or marked: code_owner folds them into X, but a caller
     // naming the aux symbol needs that symbol itself (compiler-ir, Dec 12: Mathlib calls
     // instMonadCommandElabM._lam_0's ___boxed). Token -> up to two referencing files.
+    let downstream: HashSet<String> = downstream_refs(root).into_iter().collect();
     let mut direct: HashMap<&str, Vec<usize>> = HashMap::new();
     for (j, nodes) in parsed.iter().enumerate() {
         for (current, refs) in nodes {
@@ -1120,6 +1122,7 @@ fn verify(root: &Path, lean_c: &Path, mathlib: &Path) -> Result<(), String> {
                 }
             }
         }
+        add_downstream(root, &decls, &mut outside);
         for d in &decls {
             if rust.contains(d) {
                 outside
@@ -1155,7 +1158,18 @@ fn verify(root: &Path, lean_c: &Path, mathlib: &Path) -> Result<(), String> {
                         })
                 })
                 .flatten();
-            if let Some((s, j)) = direct_ref {
+            let downstream_ref = aux
+                .then(|| {
+                    [sym.clone(), format!("{sym}___boxed")]
+                        .into_iter()
+                        .find(|s| downstream.contains(s))
+                })
+                .flatten();
+            if let Some(s) = downstream_ref {
+                live_lines.push(format!(
+                    "{krate}: {name}: live: {s} called by downstream compiled code (porting/downstream-refs.tsv)"
+                ));
+            } else if let Some((s, j)) = direct_ref {
                 live_lines.push(format!(
                     "{krate}: {name}: live: {s} referenced directly by {}",
                     files[j].display()
@@ -1872,5 +1886,59 @@ mod package_code_tests {
             nodes.iter().all(|(n, _)| !n.starts_with("initialize_")),
             "{nodes:?}"
         );
+    }
+}
+
+/// The Lean-core symbols downstream compiled objects call (porting/downstream-refs.tsv, written
+/// by `link-check --downstream --refs-out`): refscan counts each as a reference, so it and the
+/// downstream check agree by construction (the coordinator, Dec 12).
+pub fn downstream_refs(root: &Path) -> Vec<String> {
+    std::fs::read_to_string(root.join("porting/downstream-refs.tsv"))
+        .map(|t| {
+            t.lines()
+                .filter(|l| !l.starts_with('#'))
+                .filter_map(|l| l.split('\t').nth(1))
+                .map(str::to_string)
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+/// Adds the downstream references of `decls` (by their declaration) to `outside`.
+fn add_downstream(
+    root: &Path,
+    decls: &std::collections::HashSet<String>,
+    outside: &mut std::collections::HashMap<String, String>,
+) {
+    for s in downstream_refs(root) {
+        let o = code_owner(&s);
+        if decls.contains(&o) {
+            outside.entry(o).or_insert_with(|| {
+                format!("called by downstream compiled code ({s}, porting/downstream-refs.tsv)")
+            });
+        }
+    }
+}
+
+#[cfg(test)]
+mod downstream_agreement_tests {
+    /// spec 040 FR33: a symbol porting/downstream-refs.tsv lists (downstream compiled code calls
+    /// it) is an outside reference of its declaration (positive control: an unlisted one is not).
+    #[test]
+    fn downstream_references_are_references() {
+        let root = std::env::temp_dir().join(format!("refscan-downstream-{}", std::process::id()));
+        std::fs::create_dir_all(root.join("porting")).unwrap();
+        std::fs::write(
+            root.join("porting/downstream-refs.tsv"),
+            "# header\nLean.M\tl_Lean_M_f___redArg\n",
+        )
+        .unwrap();
+        let decls: std::collections::HashSet<String> =
+            ["l_Lean_M_f".to_string(), "l_Lean_M_g".to_string()].into();
+        let mut outside = std::collections::HashMap::new();
+        super::add_downstream(&root, &decls, &mut outside);
+        assert!(outside.contains_key("l_Lean_M_f"), "{outside:?}");
+        assert!(!outside.contains_key("l_Lean_M_g"), "{outside:?}");
+        std::fs::remove_dir_all(&root).ok();
     }
 }
