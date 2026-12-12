@@ -944,7 +944,13 @@ impl NoInfoApi for NoInfo {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::Repr)]
+    #[lean(name = "Lean.Doc.Data.Attribute", rust = crate::lean::elab::doc_string::builtin::Attribute, structure)]
+    #[lean(reprfield = "stx", get = stx)]
     pub struct Attribute;
+    #[derive(lean_derive::Repr)]
+    #[lean(name = "Lean.Doc.Data.Attributes", rust = crate::lean::elab::doc_string::builtin::Attributes, structure)]
+    #[lean(reprfield = "stx", get = stx)]
     pub struct Attributes;
     #[derive(lean_derive::Repr)]
     #[lean(name = "Lean.Doc.Data.Const", rust = crate::lean::elab::doc_string::builtin::Const, structure)]
@@ -967,6 +973,10 @@ pub mod kinds {
     #[lean(reprfield = "declName", get = decl_name)]
     pub struct Option;
     pub struct SetOption;
+    #[derive(lean_derive::Repr)]
+    #[lean(name = "Lean.Doc.Data.Syntax", rust = crate::lean::elab::doc_string::builtin::Syntax, structure)]
+    #[lean(reprfield = "category", get = category)]
+    #[lean(reprfield = "stx", get = stx)]
     pub struct Syntax;
     #[derive(lean_derive::Repr)]
     #[lean(name = "Lean.Doc.Data.SyntaxCat", rust = crate::lean::elab::doc_string::builtin::SyntaxCat, structure)]

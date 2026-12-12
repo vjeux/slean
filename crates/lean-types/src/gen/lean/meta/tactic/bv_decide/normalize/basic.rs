@@ -1246,7 +1246,7 @@ pub mod kinds {
     #[lean(field = "value", get = value, ty = crate::lean::expr::Expr)]
     #[lean(field = "source", get = source, ty = crate::lean::meta::tactic::bv_decide::normalize::basic::HypSource)]
     pub struct Hyp;
-    #[derive(lean_derive::Inhabited)]
+    #[derive(lean_derive::BEq, lean_derive::Hashable, lean_derive::Inhabited)]
     #[lean(default = <crate::lean::meta::tactic::bv_decide::normalize::basic::HypSource as crate::lean::meta::tactic::bv_decide::normalize::basic::HypSourceApi>::lctx(<crate::lean::expr::FVarId as crate::derive::Inhabited>::default_value()))]
     #[lean(name = "Lean.Meta.Tactic.BVDecide.Normalize.HypSource", rust = crate::lean::meta::tactic::bv_decide::normalize::basic::HypSource, inductive)]
     #[lean(ctor = "lctx", variant = Lctx, mk = <crate::lean::meta::tactic::bv_decide::normalize::basic::HypSource as crate::lean::meta::tactic::bv_decide::normalize::basic::HypSourceApi>::lctx(fvar), fields(fvar: crate::lean::expr::FVarId = "fvar"))]

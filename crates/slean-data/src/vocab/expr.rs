@@ -1003,15 +1003,7 @@ pub fn is_arrow(e: &Expr) -> bool {
 // `data` of Lean/Expr.lean's computed field, as the compiled `Lean.Expr.<c>._override` does.
 // They must not call `Expr::<c>`, which is the compiled override's symbol.
 
-/// `mixHash` (`lean_uint64_mix_hash`).
-fn mix_hash(mut h: u64, mut k: u64) -> u64 {
-    const M: u64 = 0xc6a4a7935bd1e995;
-    k = k.wrapping_mul(M);
-    k ^= k >> 47;
-    k ^= M;
-    h ^= k;
-    h.wrapping_mul(M)
-}
+use lean_types::hash_eq::mix_hash;
 
 /// `UInt64.ofNat n`: `n` modulo 2^64 (its lowest limb when big).
 fn u64_of_nat(n: &Nat) -> u64 {

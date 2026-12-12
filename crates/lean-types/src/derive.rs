@@ -107,7 +107,7 @@ impl ToJson for Nat {
     }
 }
 /// The number `n` when it is `⟨n, 0⟩`, as `getNat?`/`getInt?` match it.
-fn integral(j: &Json) -> Option<Int> {
+pub(crate) fn integral(j: &Json) -> Option<Int> {
     match j.view() {
         JsonView::Num { n } if n.exponent().to_u64() == Some(0) => Some(n.mantissa().clone()),
         _ => None,

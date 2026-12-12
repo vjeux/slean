@@ -259,6 +259,29 @@ pub fn lean_elab_inst_beq_hoverable_info_prio()
 -> lean_types::init::prelude::BEq<lean_types::lean::elab::info_tree::util::HoverableInfoPrio> {
     <lean_types::init::prelude::BEq<lean_types::lean::elab::info_tree::util::HoverableInfoPrio> as lean_types::init::prelude::BEqApi<lean_types::lean::elab::info_tree::util::HoverableInfoPrio>>::mk(lean_obj::Value::into_obj(lean_elab_inst_beq_hoverable_info_prio_closure()))
 }
+/// `Lean.Elab.instBEqInlayHintTextEdit.beq`.
+pub fn lean_elab_inst_beq_inlay_hint_text_edit_beq(
+    a: &lean_types::lean::elab::info_tree::inlay_hints::InlayHintTextEdit,
+    b: &lean_types::lean::elab::info_tree::inlay_hints::InlayHintTextEdit,
+) -> bool {
+    BEq::beq(a, b)
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Elab.instBEqInlayHintTextEdit.beq`.
+    pap fn lean_elab_inst_beq_inlay_hint_text_edit_closure() -> lean_obj::closure::Closure = "l_Lean_Elab_instBEqInlayHintTextEdit_beq___boxed" / 2;
+}
+/// `Lean.Elab.instBEqInlayHintTextEdit`: the closure over its one method.
+pub fn lean_elab_inst_beq_inlay_hint_text_edit()
+-> lean_types::init::prelude::BEq<lean_types::lean::elab::info_tree::inlay_hints::InlayHintTextEdit>
+{
+    <lean_types::init::prelude::BEq<
+        lean_types::lean::elab::info_tree::inlay_hints::InlayHintTextEdit,
+    > as lean_types::init::prelude::BEqApi<
+        lean_types::lean::elab::info_tree::inlay_hints::InlayHintTextEdit,
+    >>::mk(lean_obj::Value::into_obj(
+        lean_elab_inst_beq_inlay_hint_text_edit_closure(),
+    ))
+}
 /// `Lean.Elab.instInhabitedModifiers.default`.
 pub fn lean_elab_inst_inhabited_modifiers_default()
 -> lean_types::lean::elab::decl_modifiers::Modifiers {

@@ -16,6 +16,37 @@ pub fn lean_elab_tactic_try_inst_inhabited_try_suggestion_entry()
 -> lean_types::init::prelude::Inhabited<lean_types::lean::elab::tactic::r#try::TrySuggestionEntry> {
     <lean_types::init::prelude::Inhabited<lean_types::lean::elab::tactic::r#try::TrySuggestionEntry> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::tactic::r#try::TrySuggestionEntry>>::mk(<lean_types::lean::elab::tactic::r#try::TrySuggestionEntry as Inhabited>::default_value())
 }
+/// `Lean.Meta.instBEqAuxLemmaKey.beq`.
+pub fn lean_meta_inst_beq_aux_lemma_key_beq(
+    a: &lean_types::lean::meta::tactic::aux_lemma::AuxLemmaKey,
+    b: &lean_types::lean::meta::tactic::aux_lemma::AuxLemmaKey,
+) -> bool {
+    BEq::beq(a, b)
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Meta.instBEqAuxLemmaKey.beq`.
+    pap fn lean_meta_inst_beq_aux_lemma_key_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_instBEqAuxLemmaKey_beq___boxed" / 2;
+}
+/// `Lean.Meta.instBEqAuxLemmaKey`: the closure over its one method.
+pub fn lean_meta_inst_beq_aux_lemma_key()
+-> lean_types::init::prelude::BEq<lean_types::lean::meta::tactic::aux_lemma::AuxLemmaKey> {
+    <lean_types::init::prelude::BEq<lean_types::lean::meta::tactic::aux_lemma::AuxLemmaKey> as lean_types::init::prelude::BEqApi<lean_types::lean::meta::tactic::aux_lemma::AuxLemmaKey>>::mk(lean_obj::Value::into_obj(lean_meta_inst_beq_aux_lemma_key_closure()))
+}
+/// `Lean.Meta.instHashableAuxLemmaKey.hash`.
+pub fn lean_meta_inst_hashable_aux_lemma_key_hash(
+    x: &lean_types::lean::meta::tactic::aux_lemma::AuxLemmaKey,
+) -> u64 {
+    Hashable::hash(x)
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Meta.instHashableAuxLemmaKey.hash`.
+    pap fn lean_meta_inst_hashable_aux_lemma_key_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_instHashableAuxLemmaKey_hash___boxed" / 1;
+}
+/// `Lean.Meta.instHashableAuxLemmaKey`: the closure over its one method.
+pub fn lean_meta_inst_hashable_aux_lemma_key()
+-> lean_types::init::prelude::Hashable<lean_types::lean::meta::tactic::aux_lemma::AuxLemmaKey> {
+    <lean_types::init::prelude::Hashable<lean_types::lean::meta::tactic::aux_lemma::AuxLemmaKey> as lean_types::init::prelude::HashableApi<lean_types::lean::meta::tactic::aux_lemma::AuxLemmaKey>>::mk(lean_obj::Value::into_obj(lean_meta_inst_hashable_aux_lemma_key_closure()))
+}
 /// `Lean.Meta.instInhabitedAuxLemmas.default`.
 pub fn lean_meta_inst_inhabited_aux_lemmas_default()
 -> lean_types::lean::meta::tactic::aux_lemma::AuxLemmas {
@@ -51,6 +82,22 @@ pub fn lean_meta_ext_inst_inhabited_ext_theorem_default()
 pub fn lean_meta_ext_inst_inhabited_ext_theorem()
 -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::ext::ExtTheorem> {
     <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::ext::ExtTheorem> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::ext::ExtTheorem>>::mk(<lean_types::lean::meta::tactic::ext::ExtTheorem as Inhabited>::default_value())
+}
+/// `Lean.Meta.Ext.instReprExtTheorem.repr`.
+pub fn lean_meta_ext_inst_repr_ext_theorem_repr(
+    x: lean_types::lean::meta::tactic::ext::ExtTheorem,
+    prec: &lean_obj::Nat,
+) -> lean_types::init::data::format::basic::Format {
+    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Meta.Ext.instReprExtTheorem.repr`.
+    pap fn lean_meta_ext_inst_repr_ext_theorem_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Ext_instReprExtTheorem_repr___boxed" / 2;
+}
+/// `Lean.Meta.Ext.instReprExtTheorem`: the closure over its one method.
+pub fn lean_meta_ext_inst_repr_ext_theorem()
+-> lean_types::init::data::repr::Repr<lean_types::lean::meta::tactic::ext::ExtTheorem> {
+    <lean_types::init::data::repr::Repr<lean_types::lean::meta::tactic::ext::ExtTheorem> as lean_types::init::data::repr::ReprApi<lean_types::lean::meta::tactic::ext::ExtTheorem>>::mk(lean_obj::Value::into_obj(lean_meta_ext_inst_repr_ext_theorem_closure()))
 }
 /// `Lean.Meta.Ext.instInhabitedExtTheorems.default`.
 pub fn lean_meta_ext_inst_inhabited_ext_theorems_default()

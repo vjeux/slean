@@ -329,6 +329,9 @@ impl VarStateApi for VarState {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::BEq)]
+    #[lean(name = "Lean.Meta.Tactic.BVDecide.Normalize.Op", rust = crate::lean::meta::tactic::bv_decide::normalize::ac::Op, structure)]
+    #[lean(raw = w)]
     pub struct Op;
     pub struct SharedCoefficients;
     pub struct VarState;

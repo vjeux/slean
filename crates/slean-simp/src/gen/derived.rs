@@ -6,6 +6,38 @@
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
 use slean_data::derive_rt::{Rt, except};
+/// `Int.Internal.Linear.instReprExpr_lean.repr`.
+pub fn int_internal_linear_inst_repr_expr_lean_repr(
+    x: lean_types::init::data::int::linear::Expr,
+    prec: &lean_obj::Nat,
+) -> lean_types::init::data::format::basic::Format {
+    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Int.Internal.Linear.instReprExpr_lean.repr`.
+    pap fn int_internal_linear_inst_repr_expr_lean_closure() -> lean_obj::closure::Closure = "l_Int_Internal_Linear_instReprExpr__lean_repr___boxed" / 2;
+}
+/// `Int.Internal.Linear.instReprExpr_lean`: the closure over its one method.
+pub fn int_internal_linear_inst_repr_expr_lean()
+-> lean_types::init::data::repr::Repr<lean_types::init::data::int::linear::Expr> {
+    <lean_types::init::data::repr::Repr<lean_types::init::data::int::linear::Expr> as lean_types::init::data::repr::ReprApi<lean_types::init::data::int::linear::Expr>>::mk(lean_obj::Value::into_obj(int_internal_linear_inst_repr_expr_lean_closure()))
+}
+/// `Int.Internal.Linear.instReprPoly_lean.repr`.
+pub fn int_internal_linear_inst_repr_poly_lean_repr(
+    x: lean_types::init::data::int::linear::Poly,
+    prec: &lean_obj::Nat,
+) -> lean_types::init::data::format::basic::Format {
+    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Int.Internal.Linear.instReprPoly_lean.repr`.
+    pap fn int_internal_linear_inst_repr_poly_lean_closure() -> lean_obj::closure::Closure = "l_Int_Internal_Linear_instReprPoly__lean_repr___boxed" / 2;
+}
+/// `Int.Internal.Linear.instReprPoly_lean`: the closure over its one method.
+pub fn int_internal_linear_inst_repr_poly_lean()
+-> lean_types::init::data::repr::Repr<lean_types::init::data::int::linear::Poly> {
+    <lean_types::init::data::repr::Repr<lean_types::init::data::int::linear::Poly> as lean_types::init::data::repr::ReprApi<lean_types::init::data::int::linear::Poly>>::mk(lean_obj::Value::into_obj(int_internal_linear_inst_repr_poly_lean_closure()))
+}
 /// `Lean.Meta.instInhabitedOrigin.default`.
 pub fn lean_meta_inst_inhabited_origin_default()
 -> lean_types::lean::meta::tactic::simp::simp_theorems::Origin {
@@ -22,6 +54,22 @@ pub fn lean_meta_inst_inhabited_origin()
     >>::mk(
         <lean_types::lean::meta::tactic::simp::simp_theorems::Origin as Inhabited>::default_value(),
     )
+}
+/// `Lean.Meta.instReprOrigin.repr`.
+pub fn lean_meta_inst_repr_origin_repr(
+    x: lean_types::lean::meta::tactic::simp::simp_theorems::Origin,
+    prec: &lean_obj::Nat,
+) -> lean_types::init::data::format::basic::Format {
+    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Meta.instReprOrigin.repr`.
+    pap fn lean_meta_inst_repr_origin_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_instReprOrigin_repr___boxed" / 2;
+}
+/// `Lean.Meta.instReprOrigin`: the closure over its one method.
+pub fn lean_meta_inst_repr_origin()
+-> lean_types::init::data::repr::Repr<lean_types::lean::meta::tactic::simp::simp_theorems::Origin> {
+    <lean_types::init::data::repr::Repr<lean_types::lean::meta::tactic::simp::simp_theorems::Origin> as lean_types::init::data::repr::ReprApi<lean_types::lean::meta::tactic::simp::simp_theorems::Origin>>::mk(lean_obj::Value::into_obj(lean_meta_inst_repr_origin_closure()))
 }
 /// `Lean.Meta.Simp.instInhabitedBuiltinSimprocs.default`.
 pub fn lean_meta_simp_inst_inhabited_builtin_simprocs_default()
@@ -217,4 +265,52 @@ pub fn lean_meta_inst_inhabited_simp_theorems() -> lean_types::init::prelude::In
     lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems,
 > {
     <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems>>::mk(<lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems as Inhabited>::default_value())
+}
+/// `Lean.Meta.Simp.Arith.Nat.instReprExpr_lean.repr`.
+pub fn lean_meta_simp_arith_nat_inst_repr_expr_lean_repr(
+    x: lean_types::init::data::nat::internal::linear::Expr,
+    prec: &lean_obj::Nat,
+) -> lean_types::init::data::format::basic::Format {
+    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Meta.Simp.Arith.Nat.instReprExpr_lean.repr`.
+    pap fn lean_meta_simp_arith_nat_inst_repr_expr_lean_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Simp_Arith_Nat_instReprExpr__lean_repr___boxed" / 2;
+}
+/// `Lean.Meta.Simp.Arith.Nat.instReprExpr_lean`: the closure over its one method.
+pub fn lean_meta_simp_arith_nat_inst_repr_expr_lean()
+-> lean_types::init::data::repr::Repr<lean_types::init::data::nat::internal::linear::Expr> {
+    <lean_types::init::data::repr::Repr<lean_types::init::data::nat::internal::linear::Expr> as lean_types::init::data::repr::ReprApi<lean_types::init::data::nat::internal::linear::Expr>>::mk(lean_obj::Value::into_obj(lean_meta_simp_arith_nat_inst_repr_expr_lean_closure()))
+}
+/// `Lean.Meta.Simp.Arith.Nat.instReprExprCnstr_lean.repr`.
+pub fn lean_meta_simp_arith_nat_inst_repr_expr_cnstr_lean_repr(
+    x: lean_types::init::data::nat::internal::linear::ExprCnstr,
+    prec: &lean_obj::Nat,
+) -> lean_types::init::data::format::basic::Format {
+    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Meta.Simp.Arith.Nat.instReprExprCnstr_lean.repr`.
+    pap fn lean_meta_simp_arith_nat_inst_repr_expr_cnstr_lean_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Simp_Arith_Nat_instReprExprCnstr__lean_repr___boxed" / 2;
+}
+/// `Lean.Meta.Simp.Arith.Nat.instReprExprCnstr_lean`: the closure over its one method.
+pub fn lean_meta_simp_arith_nat_inst_repr_expr_cnstr_lean()
+-> lean_types::init::data::repr::Repr<lean_types::init::data::nat::internal::linear::ExprCnstr> {
+    <lean_types::init::data::repr::Repr<lean_types::init::data::nat::internal::linear::ExprCnstr> as lean_types::init::data::repr::ReprApi<lean_types::init::data::nat::internal::linear::ExprCnstr>>::mk(lean_obj::Value::into_obj(lean_meta_simp_arith_nat_inst_repr_expr_cnstr_lean_closure()))
+}
+/// `Lean.Meta.Simp.Arith.Nat.instReprPolyCnstr_lean.repr`.
+pub fn lean_meta_simp_arith_nat_inst_repr_poly_cnstr_lean_repr(
+    x: lean_types::init::data::nat::internal::linear::PolyCnstr,
+    prec: &lean_obj::Nat,
+) -> lean_types::init::data::format::basic::Format {
+    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Meta.Simp.Arith.Nat.instReprPolyCnstr_lean.repr`.
+    pap fn lean_meta_simp_arith_nat_inst_repr_poly_cnstr_lean_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Simp_Arith_Nat_instReprPolyCnstr__lean_repr___boxed" / 2;
+}
+/// `Lean.Meta.Simp.Arith.Nat.instReprPolyCnstr_lean`: the closure over its one method.
+pub fn lean_meta_simp_arith_nat_inst_repr_poly_cnstr_lean()
+-> lean_types::init::data::repr::Repr<lean_types::init::data::nat::internal::linear::PolyCnstr> {
+    <lean_types::init::data::repr::Repr<lean_types::init::data::nat::internal::linear::PolyCnstr> as lean_types::init::data::repr::ReprApi<lean_types::init::data::nat::internal::linear::PolyCnstr>>::mk(lean_obj::Value::into_obj(lean_meta_simp_arith_nat_inst_repr_poly_cnstr_lean_closure()))
 }

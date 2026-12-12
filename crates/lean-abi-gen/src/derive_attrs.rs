@@ -25,6 +25,85 @@ pub const CLASSES: &[(&str, &str)] = &[
     ("Ord", "ord"),
 ];
 
+/// lean-types' base impls for types whose Lean instances are hand-written (derive_hand.rs, spec
+/// 002 FR17): a view or enumeration path and the classes it has one for.
+const HAND_BASE: &[(&str, &[&str])] = &[
+    ("lean::expr::Expr", &["BEq", "Hashable"]),
+    ("lean::level::Level", &["BEq", "Hashable"]),
+    ("lean::expr::FVarId", &["Repr"]),
+    ("lean::expr::MVarId", &["Repr"]),
+    ("init::prelude::PosRaw", &["BEq", "Repr"]),
+    ("init::prelude::SubstringRaw", &["BEq", "Repr"]),
+    ("init::prelude::Syntax", &["BEq"]),
+    ("init::prelude::TSyntax", &["BEq"]),
+    (
+        "lean::data::lsp::window::MessageType",
+        &["ToJson", "FromJson"],
+    ),
+    (
+        "lean::data::lsp::language_features::SymbolKind",
+        &["ToJson", "FromJson"],
+    ),
+    (
+        "lean::data::lsp::language_features::SymbolTag",
+        &["ToJson", "FromJson"],
+    ),
+    (
+        "lean::data::lsp::text_sync::TextDocumentSyncKind",
+        &["ToJson", "FromJson"],
+    ),
+    (
+        "lean::data::lsp::language_features::SignatureHelpTriggerKind",
+        &["ToJson", "FromJson"],
+    ),
+    (
+        "lean::data::lsp::extra::LeanFileProgressKind",
+        &["ToJson", "FromJson"],
+    ),
+    (
+        "lean::data::lsp::diagnostics::DiagnosticSeverity",
+        &["ToJson", "FromJson"],
+    ),
+    (
+        "lean::data::lsp::diagnostics::DiagnosticTag",
+        &["ToJson", "FromJson"],
+    ),
+    (
+        "lean::data::lsp::language_features::DocumentHighlightKind",
+        &["ToJson"],
+    ),
+    (
+        "lean::data::lsp::workspace::FileChangeType",
+        &["ToJson", "FromJson"],
+    ),
+    (
+        "lean::data::lsp::code_actions::CodeActionTriggerKind",
+        &["ToJson", "FromJson"],
+    ),
+    (
+        "lean::data::lsp::language_features::CompletionItemKind",
+        &["ToJson", "FromJson"],
+    ),
+    (
+        "lean::data::lsp::language_features::CompletionItemTag",
+        &["ToJson", "FromJson"],
+    ),
+    (
+        "lean::data::lsp::basic::MarkupKind",
+        &["ToJson", "FromJson"],
+    ),
+    (
+        "lean::data::lsp::language_features::FoldingRangeKind",
+        &["ToJson"],
+    ),
+];
+
+fn hand_base(class: &str, path: &str) -> bool {
+    HAND_BASE
+        .iter()
+        .any(|(p, cs)| *p == path && cs.contains(&class))
+}
+
 /// Whether `class` is computed over the constructor's own fields (parents whole) rather than
 /// the flattened structure fields.
 fn raw_class(class: &str) -> bool {
@@ -91,59 +170,186 @@ impl TypeDb {
         if std::env::var_os("SLEAN_DERIVE_DEBUG").is_some() {
             eprintln!("derive: {} structures", self.structures.len());
         }
+        // Instances a `deriving instance … for T` command put in another module than `T`'s, or
+        // named after its own namespace (Init/Meta/Defs.lean's `Lean.Syntax.instRepr`): that
+        // module -> (type, class, method, instance).
+        let index = self.instance_index();
+        // A type with two instances of a class (a derived one and a hand-written one on an
+        // abbreviation: `instReprLevelMVarId`, `instReprLMVarId`): which one a field gets is
+        // instance resolution's, so derives over it as a field stay compiled.
+        for ((t, c), insts) in &index {
+            // Lake's instances are invisible where Lean's own types derive theirs.
+            let core = insts
+                .iter()
+                .filter(|i| !self.module_of(i).is_some_and(|m| m.starts_with("Lake")))
+                .count();
+            if core > 1 {
+                if let Some(p) = self.view_path(t) {
+                    self.ambiguous_inst.insert((p, *c));
+                }
+            }
+        }
+        let mut elsewhere: FxHashMap<String, Vec<(String, &'static str, &'static str, String)>> =
+            FxHashMap::default();
         for (module, types) in modules {
-            let Ok(ir) = crate::calls::module_ir(search, &module) else {
+            let Some(decls) = ir_decls(search, &module) else {
                 continue;
             };
-            // Declaration name -> whether it borrows each parameter, and its closure symbol (the
-            // `___boxed` form when EmitC gives it one: a parameter borrowed or unboxed, or an
-            // unboxed result).
-            let decls: FxHashMap<String, (Vec<bool>, String)> = ir
-                .decls
-                .iter()
-                .map(|d| {
-                    let ps = d.params();
-                    let boxed = !ps.is_empty()
-                        && (d.result_type().is_scalar()
-                            || ps.iter().any(|p| p.borrow || p.ty.is_scalar()));
-                    let sym = d.name().mangle("l_");
-                    (
-                        d.name().to_string(),
-                        (
-                            ps.iter().map(|p| p.borrow).collect::<Vec<bool>>(),
-                            if boxed { format!("{sym}___boxed") } else { sym },
-                        ),
-                    )
-                })
-                .collect();
             for t in types {
                 let (ns, last) = match t.rsplit_once('.') {
                     Some((ns, last)) => (format!("{ns}."), last.to_string()),
                     None => (String::new(), t.clone()),
                 };
-                let classes: Vec<(&'static str, Vec<bool>)> = CLASSES
-                    .iter()
-                    .filter_map(|(c, m)| {
-                        let f = format!("{ns}inst{c}{last}.{m}");
-                        let (b, sym) = decls.get(&f)?;
-                        let inst = decls.get(&format!("{ns}inst{c}{last}"));
-                        self.derived_fns.insert(
-                            f,
-                            DerivedFn {
-                                closure_sym: sym.clone(),
-                                arity: b.len(),
-                                inst_const: inst.is_some_and(|(p, _)| p.is_empty()),
-                            },
-                        );
-                        Some((*c, b.clone()))
-                    })
-                    .collect();
-                if !classes.is_empty() {
-                    self.derived.insert(t, classes);
+                for &(c, m) in CLASSES {
+                    let inst = format!("{ns}inst{c}{last}");
+                    if self.register_derived(&decls, &t, c, m, &inst) {
+                        continue;
+                    }
+                    for other in index.get(&(t.clone(), c)).into_iter().flatten() {
+                        match self.module_of(other) {
+                            Some(o) if o == module => {
+                                if *other != inst && self.register_derived(&decls, &t, c, m, other)
+                                {
+                                    break;
+                                }
+                            }
+                            Some(o) => {
+                                elsewhere.entry(o).or_default().push((
+                                    t.clone(),
+                                    c,
+                                    m,
+                                    other.clone(),
+                                ));
+                            }
+                            None => {}
+                        }
+                    }
                 }
             }
         }
+        let mut elsewhere: Vec<_> = elsewhere.into_iter().collect();
+        elsewhere.sort();
+        for (module, items) in elsewhere {
+            let Some(decls) = ir_decls(search, &module) else {
+                continue;
+            };
+            for (t, c, m, inst) in items {
+                if self
+                    .derived
+                    .get(&t)
+                    .is_some_and(|cs| cs.iter().any(|(k, _)| *k == c))
+                {
+                    continue;
+                }
+                self.register_derived(&decls, &t, c, m, &inst);
+            }
+        }
         Ok(())
+    }
+
+    /// The instances of the derive classes, by (type, class): every constant whose name's last
+    /// component starts with `inst` and whose type is `∀ …, C (T …)`.
+    fn instance_index(&self) -> FxHashMap<(String, &'static str), Vec<String>> {
+        let classes: FxHashMap<&str, &'static str> = [
+            ("Lean.ToJson", "ToJson"),
+            ("Lean.FromJson", "FromJson"),
+            ("BEq", "BEq"),
+            ("Hashable", "Hashable"),
+            ("Repr", "Repr"),
+            ("Inhabited", "Inhabited"),
+            ("DecidableEq", "DecidableEq"),
+            ("Ord", "Ord"),
+        ]
+        .into_iter()
+        .collect();
+        let t = self.db.terms();
+        let mut out: FxHashMap<(String, &'static str), Vec<String>> = FxHashMap::default();
+        for r in self.db.consts() {
+            let name = self.name(slean_term::NameId(r.name));
+            if !name
+                .rsplit('.')
+                .next()
+                .is_some_and(|l| l.starts_with("inst"))
+            {
+                continue;
+            }
+            let mut e = ExprId(r.ty);
+            while let ExprView::Pi(_, _, body, _) = t.expr_view(e) {
+                e = body;
+            }
+            let (head, args) = self.head_args(e);
+            let Some(class) = head.as_deref().and_then(|h| classes.get(h)) else {
+                continue;
+            };
+            let Some(&a) = args.last() else {
+                continue;
+            };
+            if let (Some(ty), _) = self.head_args(a) {
+                out.entry((self.unfold_abbrev(ty), *class))
+                    .or_default()
+                    .push(name);
+            }
+        }
+        for v in out.values_mut() {
+            v.sort();
+        }
+        out
+    }
+
+    /// Type `name` through its `abbrev`s (`LMVarId` is `LevelMVarId`): instance resolution
+    /// unfolds them, so an instance on the abbreviation is one on the type.
+    fn unfold_abbrev(&self, mut name: String) -> String {
+        for _ in 0..8 {
+            let Some(i) = self.record(&name) else {
+                break;
+            };
+            let r = self.db.consts()[i as usize];
+            if r.kind != slean_db::format::kind::DEFN || (r.misc >> 2) & 3 != 1 {
+                break;
+            }
+            match self.head_args(ExprId(r.value)) {
+                (Some(h), args) if args.is_empty() => name = h,
+                _ => break,
+            }
+        }
+        name
+    }
+
+    /// Records `inst.m` as type `t`'s derived `class` instance function when `decls` has it.
+    fn register_derived(
+        &mut self,
+        decls: &FxHashMap<String, (Vec<bool>, String)>,
+        t: &str,
+        class: &'static str,
+        m: &str,
+        inst: &str,
+    ) -> bool {
+        let f = format!("{inst}.{m}");
+        let Some((b, sym)) = decls.get(&f) else {
+            return false;
+        };
+        let inst_const = decls.get(inst).is_some_and(|(p, _)| p.is_empty());
+        self.derived_fns.insert(
+            f,
+            DerivedFn {
+                closure_sym: sym.clone(),
+                arity: b.len(),
+                inst_const,
+            },
+        );
+        let classes = self.derived.entry(t.to_string()).or_default();
+        if !classes.iter().any(|(k, _)| *k == class) {
+            classes.push((class, b.clone()));
+        }
+        let (ns, last) = match t.rsplit_once('.') {
+            Some((ns, last)) => (format!("{ns}."), last),
+            None => (String::new(), t),
+        };
+        if inst != format!("{ns}inst{class}{last}") {
+            self.derived_inst
+                .insert((t.to_string(), class), inst.to_string());
+        }
+        true
     }
 
     /// The Rust type of a one-field structure's field (compiled code holds the field itself),
@@ -183,18 +389,26 @@ impl TypeDb {
             ));
         }
         let g = self.type_params(ind);
-        if !g.is_empty() || self.inductive(&format!("{}._impl", ind.name)).is_some() {
+        if !g.is_empty() {
             return None;
         }
+        // A computed-field type (Expr, Level): its runtime constructors `<ctor>._impl` hold the
+        // computed fields first, which the derives skip (`..`): they read the constructor's own.
+        let runtime = self.inductive(&format!("{}._impl", ind.name));
         if self.trivial.contains_key(&ind.name) {
-            return self.trivial_shape(ind);
+            return if runtime.is_none() {
+                self.trivial_shape(ind)
+            } else {
+                None
+            };
         }
-        let mut ctors: Vec<CtorView> = ind
-            .ctors
+        let is_computed = runtime.is_some();
+        let mut ctors: Vec<CtorView> = runtime
+            .map_or_else(|| ind.ctors.clone(), |i| i.ctors)
             .iter()
             .map(|c| self.ctor_view(ind, c, &g))
             .collect();
-        if ctors.iter().any(|c| !c.computed.is_empty()) {
+        if !is_computed && ctors.iter().any(|c| !c.computed.is_empty()) {
             return None;
         }
         // The names `emit_safe_type` gives colliding variants and constructor functions.
@@ -221,6 +435,11 @@ impl TypeDb {
         } else {
             Shape::Inductive(ctors)
         })
+    }
+
+    /// Whether type `name` has computed fields (its runtime type is `<name>._impl`).
+    fn computed_type(&self, name: &str) -> bool {
+        self.inductive(&format!("{name}._impl")).is_some()
     }
 
     /// A one-field structure's shape (spec 002 FR17): compiled code holds the field itself, which
@@ -459,6 +678,15 @@ impl TypeDb {
         }
         let arg = |i: usize| args.get(i).copied();
         let last = args.last().copied();
+        if let RustTy::View { path, .. } | RustTy::Enum { path, .. } = ty {
+            if self
+                .ambiguous_inst
+                .iter()
+                .any(|(p, c)| p == path && *c == class)
+            {
+                return false;
+            }
+        }
         match ty {
             RustTy::Bool | RustTy::Nat | RustTy::Int | RustTy::Str => true,
             RustTy::Scalar(crate::types::Scalar::U64 | crate::types::Scalar::USize) => true,
@@ -467,7 +695,7 @@ impl TypeDb {
             ) => raw,
             // A `Char` is a `u32`, whose `Repr` is `UInt32`'s.
             RustTy::Char => raw && !repr,
-            RustTy::Enum { path, .. } => ok.contains(path),
+            RustTy::Enum { path, .. } => ok.contains(path) || hand_base(class, path),
             // Single-field structures deriving the class, or with a hand-written base instance in
             // lean-types.
             RustTy::View {
@@ -477,6 +705,7 @@ impl TypeDb {
             } => {
                 args.is_empty()
                     && (ok.contains(path)
+                        || hand_base(class, path)
                         // `ToJson` and `FromJson`: Lean's are hand-written, and so are
                         // lean-types' base impls.
                         || (!raw
@@ -494,6 +723,7 @@ impl TypeDb {
             } => {
                 args.is_empty()
                     && (ok.contains(path)
+                        || hand_base(class, path)
                         || (path == "init::prelude::Name" && !ord)
                         || (!raw
                             && (path == "lean::data::json::basic::Json"
@@ -523,6 +753,7 @@ impl TypeDb {
                     .get(&ind.name)
                     .is_some_and(|cs| cs.iter().any(|(c, _)| *c == "Inhabited"))
                     && self.view_path(&ind.name).is_some()
+                    && !self.computed_type(&ind.name)
                     && self.derive_shape(ind).is_some()
             })
             .collect();
@@ -592,6 +823,11 @@ impl TypeDb {
             let Some(path) = self.view_path(&ind.name) else {
                 continue;
             };
+            // A computed-field type's values are built through its compiled `_override`s: only the
+            // classes that read them.
+            if class == "FromJson" && self.computed_type(&ind.name) {
+                continue;
+            }
             let tys = match self.derive_shape(ind) {
                 Some(Shape::Enumeration(_)) => Vec::new(),
                 Some(Shape::Structure(cv)) if raw_class(class) => {
@@ -1195,4 +1431,30 @@ fn module_structures(
             Vec::new()
         }
     }
+}
+
+/// A module's IR declarations: each one's name -> whether it borrows each parameter, and its
+/// closure symbol (the `___boxed` form when EmitC gives it one: a parameter borrowed or unboxed,
+/// or an unboxed result).
+fn ir_decls(search: &[PathBuf], module: &str) -> Option<FxHashMap<String, (Vec<bool>, String)>> {
+    let ir = crate::calls::module_ir(search, module).ok()?;
+    Some(
+        ir.decls
+            .iter()
+            .map(|d| {
+                let ps = d.params();
+                let boxed = !ps.is_empty()
+                    && (d.result_type().is_scalar()
+                        || ps.iter().any(|p| p.borrow || p.ty.is_scalar()));
+                let sym = d.name().mangle("l_");
+                (
+                    d.name().to_string(),
+                    (
+                        ps.iter().map(|p| p.borrow).collect::<Vec<bool>>(),
+                        if boxed { format!("{sym}___boxed") } else { sym },
+                    ),
+                )
+            })
+            .collect(),
+    )
 }

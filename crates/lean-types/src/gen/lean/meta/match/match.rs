@@ -436,5 +436,10 @@ impl MatcherKeyApi for MatcherKey {
 pub mod kinds {
     pub struct MkMatcherInput;
     pub struct State;
+    #[derive(lean_derive::BEq, lean_derive::Hashable)]
+    #[lean(name = "_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.MatcherKey", rust = crate::lean::meta::r#match::r#match::MatcherKey, structure)]
+    #[lean(raw = value)]
+    #[lean(raw = compile)]
+    #[lean(raw = is_private)]
     pub struct MatcherKey;
 }

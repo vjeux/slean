@@ -164,16 +164,24 @@ impl lean_obj::HashEq for kinds::HeadIndex {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
-    #[derive(lean_derive::BEq, lean_derive::Inhabited)]
+    #[derive(lean_derive::BEq, lean_derive::Repr, lean_derive::Inhabited)]
     #[lean(default = <crate::lean::head_index::HeadIndex as crate::lean::head_index::HeadIndexApi>::fvar(<crate::lean::expr::FVarId as crate::derive::Inhabited>::default_value()))]
     #[lean(name = "Lean.HeadIndex", rust = crate::lean::head_index::HeadIndex, inductive)]
     #[lean(ctor = "fvar", variant = Fvar, mk = <crate::lean::head_index::HeadIndex as crate::lean::head_index::HeadIndexApi>::fvar(fvar_id), fields(fvar_id: crate::lean::expr::FVarId = "fvarId"))]
+    #[lean(reprctor = "Lean.HeadIndex.fvar", variant = Fvar, args(fvar_id))]
     #[lean(ctor = "mvar", variant = Mvar, mk = <crate::lean::head_index::HeadIndex as crate::lean::head_index::HeadIndexApi>::mvar(mvar_id), fields(mvar_id: crate::lean::expr::MVarId = "mvarId"))]
+    #[lean(reprctor = "Lean.HeadIndex.mvar", variant = Mvar, args(mvar_id))]
     #[lean(ctor = "const", variant = Const, mk = <crate::lean::head_index::HeadIndex as crate::lean::head_index::HeadIndexApi>::r#const(const_name), fields(const_name: crate::init::prelude::Name = "constName"))]
+    #[lean(reprctor = "Lean.HeadIndex.const", variant = Const, args(const_name))]
     #[lean(ctor = "proj", variant = Proj, mk = <crate::lean::head_index::HeadIndex as crate::lean::head_index::HeadIndexApi>::proj(struct_name, idx), fields(struct_name: crate::init::prelude::Name = "structName", idx: lean_obj::Nat = "idx"))]
+    #[lean(reprctor = "Lean.HeadIndex.proj", variant = Proj, args(struct_name, idx))]
     #[lean(ctor = "lit", variant = Lit, mk = <crate::lean::head_index::HeadIndex as crate::lean::head_index::HeadIndexApi>::lit(lit_val), fields(lit_val: crate::lean::expr::Literal = "litVal"))]
+    #[lean(reprctor = "Lean.HeadIndex.lit", variant = Lit, args(lit_val))]
     #[lean(ctor = "sort", variant = Sort, mk = <crate::lean::head_index::HeadIndex as crate::lean::head_index::HeadIndexApi>::sort(), fields())]
+    #[lean(reprctor = "Lean.HeadIndex.sort", variant = Sort, args())]
     #[lean(ctor = "lam", variant = Lam, mk = <crate::lean::head_index::HeadIndex as crate::lean::head_index::HeadIndexApi>::lam(), fields())]
+    #[lean(reprctor = "Lean.HeadIndex.lam", variant = Lam, args())]
     #[lean(ctor = "forallE", variant = ForallE, mk = <crate::lean::head_index::HeadIndex as crate::lean::head_index::HeadIndexApi>::forall_e(), fields())]
+    #[lean(reprctor = "Lean.HeadIndex.forallE", variant = ForallE, args())]
     pub struct HeadIndex;
 }

@@ -389,12 +389,21 @@ impl WorkspaceFolderApi for WorkspaceFolder {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Lsp.DidChangeWatchedFilesParams", rust = crate::lean::data::lsp::workspace::DidChangeWatchedFilesParams, structure)]
+    #[lean(field = "changes", get = changes, ty = lean_obj::LArray<crate::lean::data::lsp::workspace::FileEvent>)]
+    #[lean(mk = <crate::lean::data::lsp::workspace::DidChangeWatchedFilesParams as crate::lean::data::lsp::workspace::DidChangeWatchedFilesParamsApi>::mk(changes))]
     pub struct DidChangeWatchedFilesParams;
     #[derive(lean_derive::ToJson, lean_derive::FromJson)]
     #[lean(name = "Lean.Lsp.DidChangeWatchedFilesRegistrationOptions", rust = crate::lean::data::lsp::workspace::DidChangeWatchedFilesRegistrationOptions, structure)]
     #[lean(field = "watchers", get = watchers, ty = lean_obj::LArray<crate::lean::data::lsp::workspace::FileSystemWatcher>)]
     #[lean(mk = <crate::lean::data::lsp::workspace::DidChangeWatchedFilesRegistrationOptions as crate::lean::data::lsp::workspace::DidChangeWatchedFilesRegistrationOptionsApi>::mk(watchers))]
     pub struct DidChangeWatchedFilesRegistrationOptions;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Lsp.FileEvent", rust = crate::lean::data::lsp::workspace::FileEvent, structure)]
+    #[lean(field = "uri", get = uri, ty = lean_obj::LString)]
+    #[lean(field = "type", get = r#type, ty = crate::lean::data::lsp::workspace::FileChangeType)]
+    #[lean(mk = <crate::lean::data::lsp::workspace::FileEvent as crate::lean::data::lsp::workspace::FileEventApi>::mk(uri, r#type))]
     pub struct FileEvent;
     #[derive(lean_derive::ToJson, lean_derive::FromJson)]
     #[lean(name = "Lean.Lsp.FileSystemWatcher", rust = crate::lean::data::lsp::workspace::FileSystemWatcher, structure)]

@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 47afc0d1ea1eeb5e
+//! ports.txt fingerprint: 850a8421842fdde3
 
 lean_obj::export! {
     module lean_elab_tactic_do = "Lean.Elab.Tactic.Do";
@@ -51,10 +51,6 @@ lean_obj::export! {
         l_Lean_Elab_Tactic_Do_SpecAttr_SpecProof_local_elim___redArg(O, O) -> O; // Lean.Elab.Tactic.Do.SpecAttr.SpecProof.local.elim._redArg def (Object, TObject) : TObject
         l_Lean_Elab_Tactic_Do_SpecAttr_SpecProof_stx_elim(O, O, O, O) -> O; // Lean.Elab.Tactic.Do.SpecAttr.SpecProof.stx.elim def (Erased, Object, Erased, TObject) : TObject
         l_Lean_Elab_Tactic_Do_SpecAttr_SpecProof_stx_elim___redArg(O, O) -> O; // Lean.Elab.Tactic.Do.SpecAttr.SpecProof.stx.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Elab_Tactic_Do_SpecAttr_instBEqSpecProof_beq(O, O) -> u8; // Lean.Elab.Tactic.Do.SpecAttr.instBEqSpecProof.beq def (@& Object, @& Object) : UInt8
-        l_Lean_Elab_Tactic_Do_SpecAttr_instBEqSpecProof_beq___boxed(O, O) -> O; // Lean.Elab.Tactic.Do.SpecAttr.instBEqSpecProof.beq (boxed)
-        l_Lean_Elab_Tactic_Do_SpecAttr_instBEqSpecTheorem_beq(O, O) -> u8; // Lean.Elab.Tactic.Do.SpecAttr.instBEqSpecTheorem.beq def (@& Object, @& Object) : UInt8
-        l_Lean_Elab_Tactic_Do_SpecAttr_instBEqSpecTheorem_beq___boxed(O, O) -> O; // Lean.Elab.Tactic.Do.SpecAttr.instBEqSpecTheorem.beq (boxed)
         l_Lean_Elab_Tactic_VCGen_SpecAttr_SpecProof_ctorElim(O, O, O, O, O) -> O; // Lean.Elab.Tactic.VCGen.SpecAttr.SpecProof.ctorElim def (Erased, @& TObject, Object, Erased, TObject) : TObject
         l_Lean_Elab_Tactic_VCGen_SpecAttr_SpecProof_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Elab.Tactic.VCGen.SpecAttr.SpecProof.ctorElim (boxed)
         l_Lean_Elab_Tactic_VCGen_SpecAttr_SpecProof_ctorElim___redArg(O, O) -> O; // Lean.Elab.Tactic.VCGen.SpecAttr.SpecProof.ctorElim._redArg def (Object, TObject) : TObject
@@ -71,18 +67,31 @@ lean_obj::export! {
         l_Lean_Elab_Tactic_VCGen_SpecAttr_SpecTheoremKind_simp_elim___redArg(O, O) -> O; // Lean.Elab.Tactic.VCGen.SpecAttr.SpecTheoremKind.simp.elim._redArg def (TObject, TObject) : TObject
         l_Lean_Elab_Tactic_VCGen_SpecAttr_SpecTheoremKind_triple_elim(O, O, O, O) -> O; // Lean.Elab.Tactic.VCGen.SpecAttr.SpecTheoremKind.triple.elim def (Erased, TObject, Erased, TObject) : TObject
         l_Lean_Elab_Tactic_VCGen_SpecAttr_SpecTheoremKind_triple_elim___redArg(O, O) -> O; // Lean.Elab.Tactic.VCGen.SpecAttr.SpecTheoremKind.triple.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_Elab_Tactic_VCGen_SpecAttr_instBEqSpecProof_beq(O, O) -> u8; // Lean.Elab.Tactic.VCGen.SpecAttr.instBEqSpecProof.beq def (@& Object, @& Object) : UInt8
-        l_Lean_Elab_Tactic_VCGen_SpecAttr_instBEqSpecProof_beq___boxed(O, O) -> O; // Lean.Elab.Tactic.VCGen.SpecAttr.instBEqSpecProof.beq (boxed)
     ];
-    aliases [l_Lean_Elab_Tactic_Do_SpecAttr_instBEqSpecProof, l_Lean_Elab_Tactic_Do_SpecAttr_instBEqSpecTheorem, l_Lean_Elab_Tactic_Do_SpecAttr_instHashableSpecProof, l_Lean_Elab_Tactic_Do_SpecAttr_instToMessageDataSpecProof, l_Lean_Elab_Tactic_VCGen_SpecAttr_instBEqSpecProof, l_Lean_Elab_Tactic_VCGen_SpecAttr_instBEqSpecTheorem, l_Lean_Elab_Tactic_VCGen_SpecAttr_instHashableSpecProof, l_Lean_Elab_Tactic_VCGen_SpecAttr_instToMessageDataSpecProof];
+    aliases [l_Lean_Elab_Tactic_Do_SpecAttr_instHashableSpecProof, l_Lean_Elab_Tactic_Do_SpecAttr_instToMessageDataSpecProof, l_Lean_Elab_Tactic_VCGen_SpecAttr_instBEqSpecTheorem, l_Lean_Elab_Tactic_VCGen_SpecAttr_instHashableSpecProof, l_Lean_Elab_Tactic_VCGen_SpecAttr_instToMessageDataSpecProof];
     globals [l_Lean_Elab_Tactic_Do_SpecAttr_mkSpecExt, l_Lean_Elab_Tactic_Do_SpecAttr_mvcgenSimpExt, l_Lean_Elab_Tactic_Do_SpecAttr_simpSPredConfig, l_Lean_Elab_Tactic_Do_SpecAttr_specAttr, l_Lean_Elab_Tactic_Do_SpecAttr_specInvariantAttr, l_Lean_Elab_Tactic_VCGen_SpecAttr_explicitSpecPrio, l_Lean_Elab_Tactic_VCGen_SpecAttr_mkSpecExt, l_Lean_Elab_Tactic_VCGen_SpecAttr_specAttr, l_Lean_Elab_Tactic_VCGen_SpecAttr_starSpecPrio, l_Lean_Elab_Tactic_VCGen_SpecAttr_unfoldSpecPrio];
     scalar_globals [];
+    port "Lean.Elab.Tactic.Do.SpecAttr.instBEqSpecProof.beq" = crate::derived::lean_elab_tactic_do_spec_attr_inst_beq_spec_proof_beq {
+        fn l_Lean_Elab_Tactic_Do_SpecAttr_instBEqSpecProof_beq(x0: &lean_types::lean::elab::tactic::r#do::attr::DoSpecAttrSpecProof, x1: &lean_types::lean::elab::tactic::r#do::attr::DoSpecAttrSpecProof) -> bool;
+        boxed l_Lean_Elab_Tactic_Do_SpecAttr_instBEqSpecProof_beq___boxed;
+    }
+    global l_Lean_Elab_Tactic_Do_SpecAttr_instBEqSpecProof = crate::derived::lean_elab_tactic_do_spec_attr_inst_beq_spec_proof;
     global l_Lean_Elab_Tactic_Do_SpecAttr_instInhabitedSpecProof = crate::derived::lean_elab_tactic_do_spec_attr_inst_inhabited_spec_proof;
     global l_Lean_Elab_Tactic_Do_SpecAttr_instInhabitedSpecProof_default = crate::derived::lean_elab_tactic_do_spec_attr_inst_inhabited_spec_proof_default;
+    port "Lean.Elab.Tactic.Do.SpecAttr.instBEqSpecTheorem.beq" = crate::derived::lean_elab_tactic_do_spec_attr_inst_beq_spec_theorem_beq {
+        fn l_Lean_Elab_Tactic_Do_SpecAttr_instBEqSpecTheorem_beq(x0: &lean_types::lean::elab::tactic::r#do::attr::DoSpecAttrSpecTheorem, x1: &lean_types::lean::elab::tactic::r#do::attr::DoSpecAttrSpecTheorem) -> bool;
+        boxed l_Lean_Elab_Tactic_Do_SpecAttr_instBEqSpecTheorem_beq___boxed;
+    }
+    global l_Lean_Elab_Tactic_Do_SpecAttr_instBEqSpecTheorem = crate::derived::lean_elab_tactic_do_spec_attr_inst_beq_spec_theorem;
     global l_Lean_Elab_Tactic_Do_SpecAttr_instInhabitedSpecTheorem = crate::derived::lean_elab_tactic_do_spec_attr_inst_inhabited_spec_theorem;
     global l_Lean_Elab_Tactic_Do_SpecAttr_instInhabitedSpecTheorem_default = crate::derived::lean_elab_tactic_do_spec_attr_inst_inhabited_spec_theorem_default;
     global l_Lean_Elab_Tactic_Do_SpecAttr_instInhabitedSpecTheorems = crate::derived::lean_elab_tactic_do_spec_attr_inst_inhabited_spec_theorems;
     global l_Lean_Elab_Tactic_Do_SpecAttr_instInhabitedSpecTheorems_default = crate::derived::lean_elab_tactic_do_spec_attr_inst_inhabited_spec_theorems_default;
+    port "Lean.Elab.Tactic.VCGen.SpecAttr.instBEqSpecProof.beq" = crate::derived::lean_elab_tactic_vcgen_spec_attr_inst_beq_spec_proof_beq {
+        fn l_Lean_Elab_Tactic_VCGen_SpecAttr_instBEqSpecProof_beq(x0: &lean_types::lean::elab::tactic::r#do::attr::VCGenSpecAttrSpecProof, x1: &lean_types::lean::elab::tactic::r#do::attr::VCGenSpecAttrSpecProof) -> bool;
+        boxed l_Lean_Elab_Tactic_VCGen_SpecAttr_instBEqSpecProof_beq___boxed;
+    }
+    global l_Lean_Elab_Tactic_VCGen_SpecAttr_instBEqSpecProof = crate::derived::lean_elab_tactic_vcgen_spec_attr_inst_beq_spec_proof;
     global l_Lean_Elab_Tactic_VCGen_SpecAttr_instInhabitedSpecProof = crate::derived::lean_elab_tactic_vcgen_spec_attr_inst_inhabited_spec_proof;
     global l_Lean_Elab_Tactic_VCGen_SpecAttr_instInhabitedSpecProof_default = crate::derived::lean_elab_tactic_vcgen_spec_attr_inst_inhabited_spec_proof_default;
     global l_Lean_Elab_Tactic_VCGen_SpecAttr_instInhabitedSpecTheorem = crate::derived::lean_elab_tactic_vcgen_spec_attr_inst_inhabited_spec_theorem;

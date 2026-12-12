@@ -1383,12 +1383,15 @@ pub mod kinds {
     #[lean(name = "Lean.Meta.Grind.CasesTypes", rust = crate::lean::meta::tactic::grind::extension::CasesTypes, structure)]
     #[lean(field = "casesMap", get = cases_map, ty = lean_obj::Obj)]
     pub struct CasesTypes;
-    #[derive(lean_derive::Inhabited)]
+    #[derive(lean_derive::BEq, lean_derive::Inhabited)]
     #[lean(default = <crate::lean::meta::tactic::grind::extension::CnstrRHS as crate::lean::meta::tactic::grind::extension::CnstrRHSApi>::mk(<lean_obj::LArray<crate::init::prelude::Name>>::new(), lean_obj::Nat::from_u64(0), <crate::lean::expr::Expr as crate::lean::expr::ExprApi>::r#const(<crate::init::prelude::Name as crate::init::prelude::NameApi>::str(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("_inhabitedExprDummy")), <crate::List<crate::lean::level::Level> as crate::ListApi<_>>::nil())))]
     #[lean(name = "Lean.Meta.Grind.CnstrRHS", rust = crate::lean::meta::tactic::grind::extension::CnstrRHS, structure)]
     #[lean(field = "levelNames", get = level_names, ty = lean_obj::LArray<crate::init::prelude::Name>)]
     #[lean(field = "numMVars", get = num_m_vars, ty = lean_obj::Nat)]
     #[lean(field = "expr", get = expr, ty = crate::lean::expr::Expr)]
+    #[lean(raw = level_names)]
+    #[lean(raw = num_m_vars)]
+    #[lean(raw = expr)]
     pub struct CnstrRHS;
     #[derive(lean_derive::Inhabited)]
     #[lean(default = <crate::lean::meta::tactic::grind::extension::EMatchTheorem as crate::lean::meta::tactic::grind::extension::EMatchTheoremApi>::mk(<lean_obj::LArray<crate::init::prelude::Name>>::new(), <crate::lean::expr::Expr as crate::lean::expr::ExprApi>::r#const(<crate::init::prelude::Name as crate::init::prelude::NameApi>::str(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("_inhabitedExprDummy")), <crate::List<crate::lean::level::Level> as crate::ListApi<_>>::nil()), lean_obj::Nat::from_u64(0), <crate::List<crate::lean::expr::Expr> as crate::ListApi<_>>::nil(), <crate::List<crate::lean::head_index::HeadIndex> as crate::ListApi<_>>::nil(), <crate::lean::meta::tactic::grind::theorems::Origin as crate::derive::Inhabited>::default_value(), <crate::lean::meta::tactic::grind::extension::EMatchTheoremKind as crate::derive::Inhabited>::default_value(), false, <crate::List<crate::lean::meta::tactic::grind::extension::EMatchTheoremConstraint> as crate::ListApi<_>>::nil()))]
@@ -1403,7 +1406,7 @@ pub mod kinds {
     #[lean(field = "minIndexable", get = min_indexable, ty = bool)]
     #[lean(field = "cnstrs", get = cnstrs, ty = crate::List<crate::lean::meta::tactic::grind::extension::EMatchTheoremConstraint>)]
     pub struct EMatchTheorem;
-    #[derive(lean_derive::Inhabited)]
+    #[derive(lean_derive::BEq, lean_derive::Inhabited)]
     #[lean(default = <crate::lean::meta::tactic::grind::extension::EMatchTheoremConstraint as crate::lean::meta::tactic::grind::extension::EMatchTheoremConstraintApi>::not_def_eq(lean_obj::Nat::from_u64(0), <crate::lean::meta::tactic::grind::extension::CnstrRHS as crate::derive::Inhabited>::default_value()))]
     #[lean(name = "Lean.Meta.Grind.EMatchTheoremConstraint", rust = crate::lean::meta::tactic::grind::extension::EMatchTheoremConstraint, inductive)]
     #[lean(ctor = "notDefEq", variant = NotDefEq, mk = <crate::lean::meta::tactic::grind::extension::EMatchTheoremConstraint as crate::lean::meta::tactic::grind::extension::EMatchTheoremConstraintApi>::not_def_eq(lhs, rhs), fields(lhs: lean_obj::Nat = "lhs", rhs: crate::lean::meta::tactic::grind::extension::CnstrRHS = "rhs"))]

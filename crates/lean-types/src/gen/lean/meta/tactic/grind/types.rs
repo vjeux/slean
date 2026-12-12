@@ -6398,6 +6398,11 @@ pub mod kinds {
     pub struct ActionResult;
     pub struct ActivateNextGuardResult;
     pub struct AnchorRef;
+    #[derive(lean_derive::BEq, lean_derive::Hashable)]
+    #[lean(name = "Lean.Meta.Grind.CanonArgKey", rust = crate::lean::meta::tactic::grind::types::CanonArgKey, structure)]
+    #[lean(raw = f)]
+    #[lean(raw = i)]
+    #[lean(raw = arg)]
     pub struct CanonArgKey;
     #[derive(lean_derive::Inhabited)]
     #[lean(default = <crate::lean::meta::tactic::grind::types::CaseTrace as crate::lean::meta::tactic::grind::types::CaseTraceApi>::mk(<crate::lean::expr::Expr as crate::lean::expr::ExprApi>::r#const(<crate::init::prelude::Name as crate::init::prelude::NameApi>::str(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("_inhabitedExprDummy")), <crate::List<crate::lean::level::Level> as crate::ListApi<_>>::nil()), lean_obj::Nat::from_u64(0), lean_obj::Nat::from_u64(0), <crate::lean::meta::tactic::grind::types::SplitSource as crate::derive::Inhabited>::default_value()))]

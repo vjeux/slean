@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 994e62383c9d52bd
+//! ports.txt fingerprint: b7f0392cd046bb66
 
 lean_obj::export! {
     module lean_auxrecursor = "Lean.AuxRecursor";
@@ -121,10 +121,8 @@ lean_obj::export! {
         l_Lean_HeadIndex_proj_elim___redArg(O, O) -> O; // Lean.HeadIndex.proj.elim._redArg def (TObject, TObject) : TObject
         l_Lean_HeadIndex_sort_elim(O, O, O, O) -> O; // Lean.HeadIndex.sort.elim def (Erased, TObject, Erased, TObject) : TObject
         l_Lean_HeadIndex_sort_elim___redArg(O, O) -> O; // Lean.HeadIndex.sort.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_instReprHeadIndex_repr(O, O) -> O; // Lean.instReprHeadIndex.repr def (TObject, @& TObject) : TObject
-        l_Lean_instReprHeadIndex_repr___boxed(O, O) -> O; // Lean.instReprHeadIndex.repr (boxed)
     ];
-    aliases [l_Lean_instReprHeadIndex];
+    aliases [];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
@@ -135,6 +133,11 @@ lean_obj::export! {
     global l_Lean_instBEqHeadIndex = crate::derived::lean_inst_beq_head_index;
     global l_Lean_instInhabitedHeadIndex = crate::derived::lean_inst_inhabited_head_index;
     global l_Lean_instInhabitedHeadIndex_default = crate::derived::lean_inst_inhabited_head_index_default;
+    port "Lean.instReprHeadIndex.repr" = crate::derived::lean_inst_repr_head_index_repr {
+        fn l_Lean_instReprHeadIndex_repr(x0: lean_types::lean::head_index::HeadIndex, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Lean_instReprHeadIndex_repr___boxed;
+    }
+    global l_Lean_instReprHeadIndex = crate::derived::lean_inst_repr_head_index;
     port "Lean.HeadIndex.hash" = crate::head_index::hash {
         fn l_Lean_HeadIndex_hash(x0: &lean_types::lean::head_index::HeadIndex) -> u64;
         boxed l_Lean_HeadIndex_hash___boxed;

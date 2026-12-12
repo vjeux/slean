@@ -28,6 +28,22 @@ pub fn lean_elab_tactic_omega_problem_inst_inhabited_fourier_motzkin_data()
 > {
     <lean_types::init::prelude::Inhabited<lean_types::lean::elab::tactic::omega::core::FourierMotzkinData> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::tactic::omega::core::FourierMotzkinData>>::mk(<lean_types::lean::elab::tactic::omega::core::FourierMotzkinData as Inhabited>::default_value())
 }
+/// `Lean.Elab.Tactic.RCases.instReprRCasesPatt.repr`.
+pub fn lean_elab_tactic_rcases_inst_repr_rcases_patt_repr(
+    x: lean_types::lean::elab::tactic::r_cases::RCasesPatt,
+    prec: &lean_obj::Nat,
+) -> lean_types::init::data::format::basic::Format {
+    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Elab.Tactic.RCases.instReprRCasesPatt.repr`.
+    pap fn lean_elab_tactic_rcases_inst_repr_rcases_patt_closure() -> lean_obj::closure::Closure = "l_Lean_Elab_Tactic_RCases_instReprRCasesPatt_repr___boxed" / 2;
+}
+/// `Lean.Elab.Tactic.RCases.instReprRCasesPatt`: the closure over its one method.
+pub fn lean_elab_tactic_rcases_inst_repr_rcases_patt()
+-> lean_types::init::data::repr::Repr<lean_types::lean::elab::tactic::r_cases::RCasesPatt> {
+    <lean_types::init::data::repr::Repr<lean_types::lean::elab::tactic::r_cases::RCasesPatt> as lean_types::init::data::repr::ReprApi<lean_types::lean::elab::tactic::r_cases::RCasesPatt>>::mk(lean_obj::Value::into_obj(lean_elab_tactic_rcases_inst_repr_rcases_patt_closure()))
+}
 /// `Lean.Elab.Tactic.instBEqSimpKind.beq`.
 pub fn lean_elab_tactic_inst_beq_simp_kind_beq(
     a: lean_types::lean::elab::tactic::simp::SimpKind,
@@ -177,6 +193,37 @@ pub fn lean_meta_inst_inhabited_fvar_subst_default()
 pub fn lean_meta_inst_inhabited_fvar_subst()
 -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::f_var_subst::FVarSubst> {
     <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::f_var_subst::FVarSubst> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::f_var_subst::FVarSubst>>::mk(<lean_types::lean::meta::tactic::f_var_subst::FVarSubst as Inhabited>::default_value())
+}
+/// `Lean.Meta.FunInd.instBEqCall.beq`.
+pub fn lean_meta_fun_ind_inst_beq_call_beq(
+    a: &lean_types::lean::meta::tactic::fun_ind_collect::Call,
+    b: &lean_types::lean::meta::tactic::fun_ind_collect::Call,
+) -> bool {
+    BEq::beq(a, b)
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Meta.FunInd.instBEqCall.beq`.
+    pap fn lean_meta_fun_ind_inst_beq_call_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_FunInd_instBEqCall_beq___boxed" / 2;
+}
+/// `Lean.Meta.FunInd.instBEqCall`: the closure over its one method.
+pub fn lean_meta_fun_ind_inst_beq_call()
+-> lean_types::init::prelude::BEq<lean_types::lean::meta::tactic::fun_ind_collect::Call> {
+    <lean_types::init::prelude::BEq<lean_types::lean::meta::tactic::fun_ind_collect::Call> as lean_types::init::prelude::BEqApi<lean_types::lean::meta::tactic::fun_ind_collect::Call>>::mk(lean_obj::Value::into_obj(lean_meta_fun_ind_inst_beq_call_closure()))
+}
+/// `Lean.Meta.FunInd.instHashableCall.hash`.
+pub fn lean_meta_fun_ind_inst_hashable_call_hash(
+    x: &lean_types::lean::meta::tactic::fun_ind_collect::Call,
+) -> u64 {
+    Hashable::hash(x)
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Meta.FunInd.instHashableCall.hash`.
+    pap fn lean_meta_fun_ind_inst_hashable_call_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_FunInd_instHashableCall_hash___boxed" / 1;
+}
+/// `Lean.Meta.FunInd.instHashableCall`: the closure over its one method.
+pub fn lean_meta_fun_ind_inst_hashable_call()
+-> lean_types::init::prelude::Hashable<lean_types::lean::meta::tactic::fun_ind_collect::Call> {
+    <lean_types::init::prelude::Hashable<lean_types::lean::meta::tactic::fun_ind_collect::Call> as lean_types::init::prelude::HashableApi<lean_types::lean::meta::tactic::fun_ind_collect::Call>>::mk(lean_obj::Value::into_obj(lean_meta_fun_ind_inst_hashable_call_closure()))
 }
 /// `Lean.Meta.instInhabitedFunIndInfo.default`.
 pub fn lean_meta_inst_inhabited_fun_ind_info_default()

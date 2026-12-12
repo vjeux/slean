@@ -3265,10 +3265,13 @@ pub mod kinds {
     #[lean(field = "targetSelectionRange", get = target_selection_range, ty = crate::lean::data::lsp::basic_aux::Range)]
     #[lean(mk = <crate::lean::data::lsp::basic::LocationLink as crate::lean::data::lsp::basic::LocationLinkApi>::mk(origin_selection_range_q, target_uri, target_range, target_selection_range))]
     pub struct LocationLink;
-    #[derive(lean_derive::Hashable)]
+    #[derive(lean_derive::ToJson, lean_derive::FromJson, lean_derive::Hashable)]
     #[lean(name = "Lean.Lsp.MarkupContent", rust = crate::lean::data::lsp::basic::MarkupContent, structure)]
+    #[lean(field = "kind", get = kind, ty = crate::lean::data::lsp::basic::MarkupKind)]
+    #[lean(field = "value", get = value, ty = lean_obj::LString)]
     #[lean(raw = kind)]
     #[lean(raw = value)]
+    #[lean(mk = <crate::lean::data::lsp::basic::MarkupContent as crate::lean::data::lsp::basic::MarkupContentApi>::mk(kind, value))]
     pub struct MarkupContent;
     #[derive(lean_derive::ToJson, lean_derive::FromJson)]
     #[lean(name = "Lean.Lsp.PartialResultParams", rust = crate::lean::data::lsp::basic::PartialResultParams, structure)]

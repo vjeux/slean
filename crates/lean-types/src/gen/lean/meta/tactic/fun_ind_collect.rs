@@ -235,6 +235,10 @@ impl lean_obj::HashEq for kinds::Call {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::BEq, lean_derive::Hashable)]
+    #[lean(name = "Lean.Meta.FunInd.Call", rust = crate::lean::meta::tactic::fun_ind_collect::Call, structure)]
+    #[lean(raw = expr)]
+    #[lean(raw = relevant_args)]
     pub struct Call;
     pub struct SeenCalls;
 }

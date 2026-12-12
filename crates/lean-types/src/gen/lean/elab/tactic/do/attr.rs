@@ -989,14 +989,14 @@ impl lean_obj::HashEq for kinds::VCGenSpecAttrSpecProof {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
-    #[derive(lean_derive::Inhabited)]
+    #[derive(lean_derive::BEq, lean_derive::Inhabited)]
     #[lean(default = <crate::lean::elab::tactic::r#do::attr::DoSpecAttrSpecProof as crate::lean::elab::tactic::r#do::attr::DoSpecAttrSpecProofApi>::global(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous()))]
     #[lean(name = "Lean.Elab.Tactic.Do.SpecAttr.SpecProof", rust = crate::lean::elab::tactic::r#do::attr::DoSpecAttrSpecProof, inductive)]
     #[lean(ctor = "global", variant = Global, mk = <crate::lean::elab::tactic::r#do::attr::DoSpecAttrSpecProof as crate::lean::elab::tactic::r#do::attr::DoSpecAttrSpecProofApi>::global(decl_name), fields(decl_name: crate::init::prelude::Name = "declName"))]
     #[lean(ctor = "local", variant = Local, mk = <crate::lean::elab::tactic::r#do::attr::DoSpecAttrSpecProof as crate::lean::elab::tactic::r#do::attr::DoSpecAttrSpecProofApi>::local(fvar_id), fields(fvar_id: crate::lean::expr::FVarId = "fvarId"))]
     #[lean(ctor = "stx", variant = Stx, mk = <crate::lean::elab::tactic::r#do::attr::DoSpecAttrSpecProof as crate::lean::elab::tactic::r#do::attr::DoSpecAttrSpecProofApi>::stx(id, r#ref, proof), fields(id: crate::init::prelude::Name = "id", r#ref: crate::init::prelude::Syntax = "ref", proof: crate::lean::expr::Expr = "proof"))]
     pub struct DoSpecAttrSpecProof;
-    #[derive(lean_derive::Inhabited)]
+    #[derive(lean_derive::BEq, lean_derive::Inhabited)]
     #[lean(default = <crate::lean::elab::tactic::r#do::attr::DoSpecAttrSpecTheorem as crate::lean::elab::tactic::r#do::attr::DoSpecAttrSpecTheoremApi>::mk(<lean_obj::LArray<crate::lean::meta::discr_tree::types::Key>>::new(), <crate::lean::expr::Expr as crate::lean::expr::ExprApi>::r#const(<crate::init::prelude::Name as crate::init::prelude::NameApi>::str(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("_inhabitedExprDummy")), <crate::List<crate::lean::level::Level> as crate::ListApi<_>>::nil()), <crate::lean::elab::tactic::r#do::attr::DoSpecAttrSpecProof as crate::derive::Inhabited>::default_value(), lean_obj::Nat::from_u64(0), lean_obj::Nat::from_u64(1000)))]
     #[lean(name = "Lean.Elab.Tactic.Do.SpecAttr.SpecTheorem", rust = crate::lean::elab::tactic::r#do::attr::DoSpecAttrSpecTheorem, structure)]
     #[lean(field = "keys", get = keys, ty = lean_obj::LArray<crate::lean::meta::discr_tree::types::Key>)]
@@ -1004,6 +1004,11 @@ pub mod kinds {
     #[lean(field = "proof", get = proof, ty = crate::lean::elab::tactic::r#do::attr::DoSpecAttrSpecProof)]
     #[lean(field = "etaPotential", get = eta_potential, ty = lean_obj::Nat)]
     #[lean(field = "priority", get = priority, ty = lean_obj::Nat)]
+    #[lean(raw = keys)]
+    #[lean(raw = prog)]
+    #[lean(raw = proof)]
+    #[lean(raw = eta_potential)]
+    #[lean(raw = priority)]
     pub struct DoSpecAttrSpecTheorem;
     #[derive(lean_derive::Inhabited)]
     #[lean(default = <crate::lean::elab::tactic::r#do::attr::DoSpecAttrSpecTheorems as crate::lean::elab::tactic::r#do::attr::DoSpecAttrSpecTheoremsApi>::mk(<crate::lean::meta::discr_tree::types::DiscrTree<crate::lean::elab::tactic::r#do::attr::DoSpecAttrSpecTheorem> as crate::lean::meta::discr_tree::types::DiscrTreeApi<crate::lean::elab::tactic::r#do::attr::DoSpecAttrSpecTheorem>>::mk(<crate::lean::data::persistent_hash_map::PersistentHashMap<crate::lean::meta::discr_tree::types::Key, crate::lean::meta::discr_tree::types::Trie<crate::lean::elab::tactic::r#do::attr::DoSpecAttrSpecTheorem>> as crate::lean::data::persistent_hash_map::PersistentHashMapApi<crate::lean::meta::discr_tree::types::Key, crate::lean::meta::discr_tree::types::Trie<crate::lean::elab::tactic::r#do::attr::DoSpecAttrSpecTheorem>>>::mk(<crate::lean::data::persistent_hash_map::Node<crate::lean::meta::discr_tree::types::Key, crate::lean::meta::discr_tree::types::Trie<crate::lean::elab::tactic::r#do::attr::DoSpecAttrSpecTheorem>> as crate::lean::data::persistent_hash_map::NodeApi<crate::lean::meta::discr_tree::types::Key, crate::lean::meta::discr_tree::types::Trie<crate::lean::elab::tactic::r#do::attr::DoSpecAttrSpecTheorem>>>::entries(lean_obj::LArray::from_vec(vec![<crate::lean::data::persistent_hash_map::Entry<crate::lean::meta::discr_tree::types::Key, crate::lean::meta::discr_tree::types::Trie<crate::lean::elab::tactic::r#do::attr::DoSpecAttrSpecTheorem>, crate::lean::data::persistent_hash_map::Node<crate::lean::meta::discr_tree::types::Key, crate::lean::meta::discr_tree::types::Trie<crate::lean::elab::tactic::r#do::attr::DoSpecAttrSpecTheorem>>> as crate::lean::data::persistent_hash_map::EntryApi<crate::lean::meta::discr_tree::types::Key, crate::lean::meta::discr_tree::types::Trie<crate::lean::elab::tactic::r#do::attr::DoSpecAttrSpecTheorem>, crate::lean::data::persistent_hash_map::Node<crate::lean::meta::discr_tree::types::Key, crate::lean::meta::discr_tree::types::Trie<crate::lean::elab::tactic::r#do::attr::DoSpecAttrSpecTheorem>>>>::null(); 32])))), lean_obj::Value::into_obj(<crate::lean::data::persistent_hash_map::Node<lean_obj::Obj, lean_obj::Obj> as crate::lean::data::persistent_hash_map::NodeApi<lean_obj::Obj, lean_obj::Obj>>::entries(lean_obj::LArray::from_vec(vec![<crate::lean::data::persistent_hash_map::Entry<lean_obj::Obj, lean_obj::Obj, crate::lean::data::persistent_hash_map::Node<lean_obj::Obj, lean_obj::Obj>> as crate::lean::data::persistent_hash_map::EntryApi<lean_obj::Obj, lean_obj::Obj, crate::lean::data::persistent_hash_map::Node<lean_obj::Obj, lean_obj::Obj>>>::null(); 32])))))]
@@ -1011,7 +1016,7 @@ pub mod kinds {
     #[lean(field = "specs", get = specs, ty = crate::lean::meta::discr_tree::types::DiscrTree<crate::lean::elab::tactic::r#do::attr::DoSpecAttrSpecTheorem>)]
     #[lean(field = "erased", get = erased, ty = lean_obj::Obj)]
     pub struct DoSpecAttrSpecTheorems;
-    #[derive(lean_derive::Inhabited)]
+    #[derive(lean_derive::BEq, lean_derive::Inhabited)]
     #[lean(default = <crate::lean::elab::tactic::r#do::attr::VCGenSpecAttrSpecProof as crate::lean::elab::tactic::r#do::attr::VCGenSpecAttrSpecProofApi>::global(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous()))]
     #[lean(name = "Lean.Elab.Tactic.VCGen.SpecAttr.SpecProof", rust = crate::lean::elab::tactic::r#do::attr::VCGenSpecAttrSpecProof, inductive)]
     #[lean(ctor = "global", variant = Global, mk = <crate::lean::elab::tactic::r#do::attr::VCGenSpecAttrSpecProof as crate::lean::elab::tactic::r#do::attr::VCGenSpecAttrSpecProofApi>::global(decl_name), fields(decl_name: crate::init::prelude::Name = "declName"))]

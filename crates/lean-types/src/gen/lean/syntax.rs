@@ -350,11 +350,17 @@ impl lean_obj::HashEq for kinds::Range {
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
     pub struct MonadTraverser<T0>(core::marker::PhantomData<fn() -> (T0,)>);
-    #[derive(lean_derive::Inhabited)]
+    #[derive(
+        lean_derive::BEq, lean_derive::Hashable, lean_derive::Repr, lean_derive::Inhabited,
+    )]
     #[lean(default = <crate::lean::syntax::Range as crate::lean::syntax::RangeApi>::mk(<crate::init::prelude::PosRaw as crate::init::prelude::PosRawApi>::mk(lean_obj::Nat::from_u64(0)), <crate::init::prelude::PosRaw as crate::init::prelude::PosRawApi>::mk(lean_obj::Nat::from_u64(0))))]
     #[lean(name = "Lean.Syntax.Range", rust = crate::lean::syntax::Range, structure)]
     #[lean(field = "start", get = start, ty = crate::init::prelude::PosRaw)]
     #[lean(field = "stop", get = stop, ty = crate::init::prelude::PosRaw)]
+    #[lean(raw = start)]
+    #[lean(raw = stop)]
+    #[lean(reprfield = "start", get = start)]
+    #[lean(reprfield = "stop", get = stop)]
     pub struct Range;
     pub struct TopDown;
     pub struct Traverser;

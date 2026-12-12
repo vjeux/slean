@@ -2814,6 +2814,19 @@ pub mod kinds {
     #[lean(ctor = "uint64", variant = Uint64, mk = <crate::lean::compiler::lcnf::basic::LitValue as crate::lean::compiler::lcnf::basic::LitValueApi>::uint64(val), fields(val: u64 = "val"))]
     #[lean(ctor = "usize", variant = Usize, mk = <crate::lean::compiler::lcnf::basic::LitValue as crate::lean::compiler::lcnf::basic::LitValueApi>::usize(val), fields(val: u64 = "val"))]
     pub struct LitValue;
+    #[derive(lean_derive::BEq)]
+    #[lean(name = "Lean.Compiler.LCNF.Param", rust = crate::lean::compiler::lcnf::basic::Param, structure)]
+    #[lean(raw = fvar_id)]
+    #[lean(raw = binder_name)]
+    #[lean(raw = r#type)]
+    #[lean(raw = borrow)]
     pub struct Param;
+    #[derive(lean_derive::BEq)]
+    #[lean(name = "Lean.Compiler.LCNF.Signature", rust = crate::lean::compiler::lcnf::basic::Signature, structure)]
+    #[lean(raw = name)]
+    #[lean(raw = level_params)]
+    #[lean(raw = r#type)]
+    #[lean(raw = params)]
+    #[lean(raw = safe)]
     pub struct Signature;
 }

@@ -544,9 +544,6 @@ Lean.Compiler.LCNF.hashParams = lcnf::decl_hash::entries::hash_params
 Lean.Compiler.LCNF.hashCode = lcnf::decl_hash::entries::hash_code
 Lean.Compiler.LCNF.hashAlt = lcnf::decl_hash::entries::hash_alt
 Lean.Compiler.LCNF.hashAlts = lcnf::decl_hash::entries::hash_alts
-Lean.Compiler.LCNF.instHashableDeclValue.hash = lcnf::decl_hash::entries::decl_value_hash
-Lean.Compiler.LCNF.instHashableSignature.hash = lcnf::decl_hash::entries::signature_hash
-Lean.Compiler.LCNF.instHashableDecl.hash = lcnf::decl_hash::entries::decl_hash
 Lean.Compiler.LCNF.Decl.check = lcnf::check::entries::decl_check
 Lean.Compiler.LCNF.Check.Pure.isCtorParam = lcnf::check::entries::is_ctor_param
 _private.Lean.Compiler.LCNF.Irrelevant.0.Lean.Compiler.LCNF.getRelevantCtorFields? = lcnf::irrelevant::compute_entries::get_relevant_ctor_fields_q
@@ -2645,12 +2642,14 @@ Lean.Compiler.LCNF.instInhabitedLitValue = derived::lean_compiler_lcnf_inst_inha
 Lean.Compiler.LCNF.instInhabitedLitValue.default = derived::lean_compiler_lcnf_inst_inhabited_lit_value_default
 Lean.Compiler.LCNF.instInhabitedNormFVarResult = derived::lean_compiler_lcnf_inst_inhabited_norm_fvar_result
 Lean.Compiler.LCNF.instInhabitedNormFVarResult.default = derived::lean_compiler_lcnf_inst_inhabited_norm_fvar_result_default
+Lean.Compiler.LCNF.instBEqParam.beq = derived::lean_compiler_lcnf_inst_beq_param_beq
 Lean.Compiler.LCNF.instInhabitedPassManager = derived::lean_compiler_lcnf_inst_inhabited_pass_manager
 Lean.Compiler.LCNF.instInhabitedPassManager.default = derived::lean_compiler_lcnf_inst_inhabited_pass_manager_default
 Lean.Compiler.LCNF.PullFunDecls.instInhabitedToPull = derived::lean_compiler_lcnf_pull_fun_decls_inst_inhabited_to_pull
 Lean.Compiler.LCNF.PullFunDecls.instInhabitedToPull.default = derived::lean_compiler_lcnf_pull_fun_decls_inst_inhabited_to_pull_default
 Lean.Compiler.LCNF.instHashablePurity.hash = derived::lean_compiler_lcnf_inst_hashable_purity_hash
 Lean.Compiler.LCNF.instHashablePurity = derived::lean_compiler_lcnf_inst_hashable_purity
+Lean.Compiler.LCNF.instBEqSignature.beq = derived::lean_compiler_lcnf_inst_beq_signature_beq
 Lean.Compiler.LCNF.Simp.instInhabitedJpCasesInfo = derived::lean_compiler_lcnf_simp_inst_inhabited_jp_cases_info
 Lean.Compiler.LCNF.Simp.instInhabitedJpCasesInfo.default = derived::lean_compiler_lcnf_simp_inst_inhabited_jp_cases_info_default
 Lean.Compiler.LCNF.instInhabitedSpecEntry = derived::lean_compiler_lcnf_inst_inhabited_spec_entry
@@ -2669,6 +2668,10 @@ Lean.Compiler.LCNF.instReprTrivialStructureInfo.repr = derived::lean_compiler_lc
 Lean.Compiler.LCNF.instReprTrivialStructureInfo = derived::lean_compiler_lcnf_inst_repr_trivial_structure_info
 Lean.Compiler.LCNF.UnreachableBranches.instInhabitedValue = derived::lean_compiler_lcnf_unreachable_branches_inst_inhabited_value
 Lean.Compiler.LCNF.UnreachableBranches.instInhabitedValue.default = derived::lean_compiler_lcnf_unreachable_branches_inst_inhabited_value_default
+_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.instBEqCacheKey.beq = derived::_private_lean_compiler_lcnf_to_lcnf_0_lean_compiler_lcnf_to_lcnf_inst_beq_cache_key_beq
+_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.instBEqCacheKey = derived::_private_lean_compiler_lcnf_to_lcnf_0_lean_compiler_lcnf_to_lcnf_inst_beq_cache_key
+_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.instHashableCacheKey.hash = derived::_private_lean_compiler_lcnf_to_lcnf_0_lean_compiler_lcnf_to_lcnf_inst_hashable_cache_key_hash
+_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.instHashableCacheKey = derived::_private_lean_compiler_lcnf_to_lcnf_0_lean_compiler_lcnf_to_lcnf_inst_hashable_cache_key
 # ---- end of derived instances ----
 
 # ---- generated constants: `cargo xtask abi-gen --constants` (spec 016 FR46); do not edit ----

@@ -756,13 +756,17 @@ impl lean_obj::HashEq for kinds::Origin {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
-    #[derive(lean_derive::Inhabited)]
+    #[derive(lean_derive::Repr, lean_derive::Inhabited)]
     #[lean(default = <crate::lean::meta::tactic::simp::simp_theorems::Origin as crate::lean::meta::tactic::simp::simp_theorems::OriginApi>::decl(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), false, false))]
     #[lean(name = "Lean.Meta.Origin", rust = crate::lean::meta::tactic::simp::simp_theorems::Origin, inductive)]
     #[lean(ctor = "decl", variant = Decl, mk = <crate::lean::meta::tactic::simp::simp_theorems::Origin as crate::lean::meta::tactic::simp::simp_theorems::OriginApi>::decl(decl_name, post, inv), fields(decl_name: crate::init::prelude::Name = "declName", post: bool = "post", inv: bool = "inv"))]
+    #[lean(reprctor = "Lean.Meta.Origin.decl", variant = Decl, args(decl_name, post, inv))]
     #[lean(ctor = "fvar", variant = Fvar, mk = <crate::lean::meta::tactic::simp::simp_theorems::Origin as crate::lean::meta::tactic::simp::simp_theorems::OriginApi>::fvar(fvar_id), fields(fvar_id: crate::lean::expr::FVarId = "fvarId"))]
+    #[lean(reprctor = "Lean.Meta.Origin.fvar", variant = Fvar, args(fvar_id))]
     #[lean(ctor = "stx", variant = Stx, mk = <crate::lean::meta::tactic::simp::simp_theorems::Origin as crate::lean::meta::tactic::simp::simp_theorems::OriginApi>::stx(id, r#ref), fields(id: crate::init::prelude::Name = "id", r#ref: crate::init::prelude::Syntax = "ref"))]
+    #[lean(reprctor = "Lean.Meta.Origin.stx", variant = Stx, args(id, r#ref))]
     #[lean(ctor = "other", variant = Other, mk = <crate::lean::meta::tactic::simp::simp_theorems::Origin as crate::lean::meta::tactic::simp::simp_theorems::OriginApi>::other(name), fields(name: crate::init::prelude::Name = "name"))]
+    #[lean(reprctor = "Lean.Meta.Origin.other", variant = Other, args(name))]
     pub struct Origin;
     #[derive(lean_derive::Inhabited)]
     #[lean(default = <crate::lean::meta::tactic::simp::simp_theorems::SimpEntry as crate::lean::meta::tactic::simp::simp_theorems::SimpEntryApi>::thm(<crate::lean::meta::tactic::simp::simp_theorems::SimpTheorem as crate::derive::Inhabited>::default_value()))]

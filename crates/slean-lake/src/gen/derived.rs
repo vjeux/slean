@@ -69,6 +69,25 @@ pub fn lake_inst_inhabited_binder_syntax_view()
 -> lean_types::init::prelude::Inhabited<lean_types::lake::util::binder::BinderSyntaxView> {
     <lean_types::init::prelude::Inhabited<lean_types::lake::util::binder::BinderSyntaxView> as lean_types::init::prelude::InhabitedApi<lean_types::lake::util::binder::BinderSyntaxView>>::mk(<lean_types::lake::util::binder::BinderSyntaxView as Inhabited>::default_value())
 }
+/// `Lake.instReprBinderSyntaxView.repr`.
+pub fn lake_inst_repr_binder_syntax_view_repr(
+    x: lean_obj::Obj,
+    prec: &lean_obj::Nat,
+) -> lean_types::init::data::format::basic::Format {
+    Repr::repr_prec::<Rt>(
+        <lean_types::lake::util::binder::BinderSyntaxView as lean_obj::Value>::cast_ref(&x),
+        lean_types::derive::prec_of(prec),
+    )
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lake.instReprBinderSyntaxView.repr`.
+    pap fn lake_inst_repr_binder_syntax_view_closure() -> lean_obj::closure::Closure = "l_Lake_instReprBinderSyntaxView_repr___boxed" / 2;
+}
+/// `Lake.instReprBinderSyntaxView`: the closure over its one method.
+pub fn lake_inst_repr_binder_syntax_view()
+-> lean_types::init::data::repr::Repr<lean_types::lake::util::binder::BinderSyntaxView> {
+    <lean_types::init::data::repr::Repr<lean_types::lake::util::binder::BinderSyntaxView> as lean_types::init::data::repr::ReprApi<lean_types::lake::util::binder::BinderSyntaxView>>::mk(lean_obj::Value::into_obj(lake_inst_repr_binder_syntax_view_closure()))
+}
 /// `Lake.instDecidableEqBuildKey.decEq`.
 pub fn lake_inst_decidable_eq_build_key_dec_eq(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool {
     DecEq::dec_eq(

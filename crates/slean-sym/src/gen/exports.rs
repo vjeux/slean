@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 53b5162e4d0f5c19
+//! ports.txt fingerprint: fb3d8f4bf104acee
 
 lean_obj::export! {
     module lean_cadical = "Lean.Cadical";
@@ -6026,15 +6026,18 @@ lean_obj::export! {
         l_Lean_Meta_Tactic_BVDecide_Normalize_VarStateM_run_x27___redArg___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Tactic.BVDecide.Normalize.VarStateM.run'._redArg (boxed)
         l_Lean_Meta_Tactic_BVDecide_Normalize_VarStateM_varToExpr(O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Tactic.BVDecide.Normalize.VarStateM.varToExpr def (TObject, Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Meta_Tactic_BVDecide_Normalize_VarStateM_varToExpr___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Tactic.BVDecide.Normalize.VarStateM.varToExpr (boxed)
-        l_Lean_Meta_Tactic_BVDecide_Normalize_instBEqOp_beq(O, O) -> u8; // Lean.Meta.Tactic.BVDecide.Normalize.instBEqOp.beq def (@& Object, @& Object) : UInt8
-        l_Lean_Meta_Tactic_BVDecide_Normalize_instBEqOp_beq___boxed(O, O) -> O; // Lean.Meta.Tactic.BVDecide.Normalize.instBEqOp.beq (boxed)
         l_Lean_Meta_Tactic_BVDecide_Normalize_instReprOp_repr(O, O) -> O; // Lean.Meta.Tactic.BVDecide.Normalize.instReprOp.repr def (Object, @& TObject) : TObject
         l_Lean_Meta_Tactic_BVDecide_Normalize_instReprOp_repr___boxed(O, O) -> O; // Lean.Meta.Tactic.BVDecide.Normalize.instReprOp.repr (boxed)
     ];
-    aliases [l_Lean_Meta_Tactic_BVDecide_Normalize_instBEqOp, l_Lean_Meta_Tactic_BVDecide_Normalize_instReprOp];
+    aliases [l_Lean_Meta_Tactic_BVDecide_Normalize_instReprOp];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
+    port "Lean.Meta.Tactic.BVDecide.Normalize.instBEqOp.beq" = crate::derived::lean_meta_tactic_bvdecide_normalize_inst_beq_op_beq {
+        fn l_Lean_Meta_Tactic_BVDecide_Normalize_instBEqOp_beq(x0: &lean_types::lean::meta::tactic::bv_decide::normalize::ac::Op, x1: &lean_types::lean::meta::tactic::bv_decide::normalize::ac::Op) -> bool;
+        boxed l_Lean_Meta_Tactic_BVDecide_Normalize_instBEqOp_beq___boxed;
+    }
+    global l_Lean_Meta_Tactic_BVDecide_Normalize_instBEqOp = crate::derived::lean_meta_tactic_bvdecide_normalize_inst_beq_op;
     port "Lean.Meta.Tactic.BVDecide.Normalize.BitVec.mkType" = crate::bv_decide::normalize::ac::entry_mk_type {
         fn l_Lean_Meta_Tactic_BVDecide_Normalize_BitVec_mkType(x0: lean_types::lean::expr::Expr) -> lean_types::lean::expr::Expr;
     }
@@ -6316,19 +6319,25 @@ lean_obj::export! {
         l_Lean_Meta_Tactic_BVDecide_Normalize_Target_grindTarget_elim___redArg(O, O) -> O; // Lean.Meta.Tactic.BVDecide.Normalize.Target.grindTarget.elim._redArg def (Object, TObject) : TObject
         l_Lean_Meta_Tactic_BVDecide_Normalize_Target_mvarIdTarget_elim(O, O, O, O) -> O; // Lean.Meta.Tactic.BVDecide.Normalize.Target.mvarIdTarget.elim def (Erased, Object, Erased, TObject) : TObject
         l_Lean_Meta_Tactic_BVDecide_Normalize_Target_mvarIdTarget_elim___redArg(O, O) -> O; // Lean.Meta.Tactic.BVDecide.Normalize.Target.mvarIdTarget.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Tactic_BVDecide_Normalize_instBEqHypSource_beq(O, O) -> u8; // Lean.Meta.Tactic.BVDecide.Normalize.instBEqHypSource.beq def (@& TObject, @& TObject) : UInt8
-        l_Lean_Meta_Tactic_BVDecide_Normalize_instBEqHypSource_beq___boxed(O, O) -> O; // Lean.Meta.Tactic.BVDecide.Normalize.instBEqHypSource.beq (boxed)
-        l_Lean_Meta_Tactic_BVDecide_Normalize_instHashableHypSource_hash(O) -> u64; // Lean.Meta.Tactic.BVDecide.Normalize.instHashableHypSource.hash def (@& TObject) : UInt64
-        l_Lean_Meta_Tactic_BVDecide_Normalize_instHashableHypSource_hash___boxed(O) -> O; // Lean.Meta.Tactic.BVDecide.Normalize.instHashableHypSource.hash (boxed)
         l_Lean_Meta_Tactic_BVDecide_Normalize_withDoneResult(O, O, O) -> O; // Lean.Meta.Tactic.BVDecide.Normalize.withDoneResult def (Erased, Object, TObject) : TObject
         l_Lean_Meta_Tactic_BVDecide_Normalize_withDoneResult___redArg(O, O) -> O; // Lean.Meta.Tactic.BVDecide.Normalize.withDoneResult._redArg def (Object, TObject) : TObject
     ];
-    aliases [l_Lean_Meta_Tactic_BVDecide_Normalize_instBEqHypSource, l_Lean_Meta_Tactic_BVDecide_Normalize_instHashableHypSource];
+    aliases [];
     globals [];
     scalar_globals [];
     init_steps runtime [constant l_Lean_Meta_Tactic_BVDecide_Normalize_instInhabitedHyp_default "Lean.Meta.Tactic.BVDecide.Normalize.instInhabitedHyp.default", constant l_Lean_Meta_Tactic_BVDecide_Normalize_instInhabitedHyp "Lean.Meta.Tactic.BVDecide.Normalize.instInhabitedHyp"] meta [];
     global l_Lean_Meta_Tactic_BVDecide_Normalize_instInhabitedHyp = crate::derived::lean_meta_tactic_bvdecide_normalize_inst_inhabited_hyp;
     global l_Lean_Meta_Tactic_BVDecide_Normalize_instInhabitedHyp_default = crate::derived::lean_meta_tactic_bvdecide_normalize_inst_inhabited_hyp_default;
+    port "Lean.Meta.Tactic.BVDecide.Normalize.instBEqHypSource.beq" = crate::derived::lean_meta_tactic_bvdecide_normalize_inst_beq_hyp_source_beq {
+        fn l_Lean_Meta_Tactic_BVDecide_Normalize_instBEqHypSource_beq(x0: &lean_types::lean::meta::tactic::bv_decide::normalize::basic::HypSource, x1: &lean_types::lean::meta::tactic::bv_decide::normalize::basic::HypSource) -> bool;
+        boxed l_Lean_Meta_Tactic_BVDecide_Normalize_instBEqHypSource_beq___boxed;
+    }
+    global l_Lean_Meta_Tactic_BVDecide_Normalize_instBEqHypSource = crate::derived::lean_meta_tactic_bvdecide_normalize_inst_beq_hyp_source;
+    port "Lean.Meta.Tactic.BVDecide.Normalize.instHashableHypSource.hash" = crate::derived::lean_meta_tactic_bvdecide_normalize_inst_hashable_hyp_source_hash {
+        fn l_Lean_Meta_Tactic_BVDecide_Normalize_instHashableHypSource_hash(x0: &lean_types::lean::meta::tactic::bv_decide::normalize::basic::HypSource) -> u64;
+        boxed l_Lean_Meta_Tactic_BVDecide_Normalize_instHashableHypSource_hash___boxed;
+    }
+    global l_Lean_Meta_Tactic_BVDecide_Normalize_instHashableHypSource = crate::derived::lean_meta_tactic_bvdecide_normalize_inst_hashable_hyp_source;
     global l_Lean_Meta_Tactic_BVDecide_Normalize_instInhabitedHypSource = crate::derived::lean_meta_tactic_bvdecide_normalize_inst_inhabited_hyp_source;
     global l_Lean_Meta_Tactic_BVDecide_Normalize_instInhabitedHypSource_default = crate::derived::lean_meta_tactic_bvdecide_normalize_inst_inhabited_hyp_source_default;
     global l_Lean_Meta_Tactic_BVDecide_Normalize_instInhabitedTarget = crate::derived::lean_meta_tactic_bvdecide_normalize_inst_inhabited_target;

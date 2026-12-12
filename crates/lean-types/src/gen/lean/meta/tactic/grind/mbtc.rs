@@ -252,5 +252,8 @@ impl KeyApi for Key {
 pub mod kinds {
     pub struct Context;
     pub struct ArgInfo;
+    #[derive(lean_derive::BEq, lean_derive::Hashable)]
+    #[lean(name = "_private.Lean.Meta.Tactic.Grind.MBTC.0.Lean.Meta.Grind.Key", rust = crate::lean::meta::tactic::grind::mbtc::Key, structure)]
+    #[lean(raw = mask)]
     pub struct Key;
 }

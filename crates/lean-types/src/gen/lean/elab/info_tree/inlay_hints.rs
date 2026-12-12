@@ -855,5 +855,9 @@ pub mod kinds {
     pub struct InlayHintLabel;
     pub struct InlayHintLabelPart;
     pub struct InlayHintLinkLocation;
+    #[derive(lean_derive::BEq)]
+    #[lean(name = "Lean.Elab.InlayHintTextEdit", rust = crate::lean::elab::info_tree::inlay_hints::InlayHintTextEdit, structure)]
+    #[lean(raw = range)]
+    #[lean(raw = new_text)]
     pub struct InlayHintTextEdit;
 }

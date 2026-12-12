@@ -182,6 +182,22 @@ pub fn lean_doc_inst_inhabited_text_view()
 -> lean_types::init::prelude::Inhabited<lean_types::lean::doc_string::view::TextView> {
     <lean_types::init::prelude::Inhabited<lean_types::lean::doc_string::view::TextView> as lean_types::init::prelude::InhabitedApi<lean_types::lean::doc_string::view::TextView>>::mk(<lean_types::lean::doc_string::view::TextView as Inhabited>::default_value())
 }
+/// `Lean.Parser.instBEqError.beq`.
+pub fn lean_parser_inst_beq_error_beq(
+    a: &lean_types::lean::parser::types::Error,
+    b: &lean_types::lean::parser::types::Error,
+) -> bool {
+    BEq::beq(a, b)
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Parser.instBEqError.beq`.
+    pap fn lean_parser_inst_beq_error_closure() -> lean_obj::closure::Closure = "l_Lean_Parser_instBEqError_beq___boxed" / 2;
+}
+/// `Lean.Parser.instBEqError`: the closure over its one method.
+pub fn lean_parser_inst_beq_error()
+-> lean_types::init::prelude::BEq<lean_types::lean::parser::types::Error> {
+    <lean_types::init::prelude::BEq<lean_types::lean::parser::types::Error> as lean_types::init::prelude::BEqApi<lean_types::lean::parser::types::Error>>::mk(lean_obj::Value::into_obj(lean_parser_inst_beq_error_closure()))
+}
 /// `Lean.Parser.instInhabitedError.default`.
 pub fn lean_parser_inst_inhabited_error_default() -> lean_types::lean::parser::types::Error {
     <lean_types::lean::parser::types::Error as Inhabited>::default_value()
@@ -319,6 +335,38 @@ pub fn lean_parser_parser_extension_inst_inhabited_state_default()
 pub fn lean_parser_parser_extension_inst_inhabited_state()
 -> lean_types::init::prelude::Inhabited<lean_types::lean::parser::extension::State> {
     <lean_types::init::prelude::Inhabited<lean_types::lean::parser::extension::State> as lean_types::init::prelude::InhabitedApi<lean_types::lean::parser::extension::State>>::mk(<lean_types::lean::parser::extension::State as Inhabited>::default_value())
+}
+/// `Lean.Parser.instBEqRecoveryContext.beq`.
+pub fn lean_parser_inst_beq_recovery_context_beq(
+    a: &lean_types::lean::parser::basic::RecoveryContext,
+    b: &lean_types::lean::parser::basic::RecoveryContext,
+) -> bool {
+    BEq::beq(a, b)
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Parser.instBEqRecoveryContext.beq`.
+    pap fn lean_parser_inst_beq_recovery_context_closure() -> lean_obj::closure::Closure = "l_Lean_Parser_instBEqRecoveryContext_beq___boxed" / 2;
+}
+/// `Lean.Parser.instBEqRecoveryContext`: the closure over its one method.
+pub fn lean_parser_inst_beq_recovery_context()
+-> lean_types::init::prelude::BEq<lean_types::lean::parser::basic::RecoveryContext> {
+    <lean_types::init::prelude::BEq<lean_types::lean::parser::basic::RecoveryContext> as lean_types::init::prelude::BEqApi<lean_types::lean::parser::basic::RecoveryContext>>::mk(lean_obj::Value::into_obj(lean_parser_inst_beq_recovery_context_closure()))
+}
+/// `Lean.Parser.instReprRecoveryContext.repr`.
+pub fn lean_parser_inst_repr_recovery_context_repr(
+    x: lean_types::lean::parser::basic::RecoveryContext,
+    prec: &lean_obj::Nat,
+) -> lean_types::init::data::format::basic::Format {
+    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Parser.instReprRecoveryContext.repr`.
+    pap fn lean_parser_inst_repr_recovery_context_closure() -> lean_obj::closure::Closure = "l_Lean_Parser_instReprRecoveryContext_repr___boxed" / 2;
+}
+/// `Lean.Parser.instReprRecoveryContext`: the closure over its one method.
+pub fn lean_parser_inst_repr_recovery_context()
+-> lean_types::init::data::repr::Repr<lean_types::lean::parser::basic::RecoveryContext> {
+    <lean_types::init::data::repr::Repr<lean_types::lean::parser::basic::RecoveryContext> as lean_types::init::data::repr::ReprApi<lean_types::lean::parser::basic::RecoveryContext>>::mk(lean_obj::Value::into_obj(lean_parser_inst_repr_recovery_context_closure()))
 }
 /// `Lean.instInhabitedVersoDocString.default`.
 pub fn lean_inst_inhabited_verso_doc_string_default()
