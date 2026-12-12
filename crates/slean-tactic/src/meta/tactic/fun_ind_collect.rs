@@ -168,7 +168,50 @@ pub fn collect(m: &mut MetaM<'_>, needle: &FunIndInfo, mvar_id: &MVarId) -> Meta
 }
 
 /// Entries for the generated exports (`ports.txt`): Lean's ABI shapes over the functions above.
+/// `SeenCalls.uniques calls`: the functions with exactly one candidate application among the seen
+/// keys (`try?` writes `fun_induction foo` for those). Only membership in the result is observed.
+pub fn seen_calls_uniques(
+    calls: &lean_types::lean::meta::tactic::fun_ind_collect::SeenCalls,
+) -> lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::init::prelude::Name> {
+    use lean_containers::tree_set::TreeSetExt as _;
+    use lean_types::ProdApi as _;
+    use lean_types::init::prelude::Name;
+    use lean_types::lean::meta::tactic::fun_ind_collect::SeenCallsApi as _;
+    use lean_types::lean_std::data::tree_set::basic::TreeSet;
+    let qc = lean_containers::name::quick_cmp;
+    let (seen, twice) = lean_containers::hash_map::raw::fold(
+        calls.seen().obj(),
+        (TreeSet::<Name>::empty(), TreeSet::<Name>::empty()),
+        |(seen, twice), k, _| {
+            let n = lean_types::Prod::<Name, LArray<Expr>>::cast_ref(k).fst();
+            if twice.contains(qc, n) {
+                (seen, twice)
+            } else if seen.contains(qc, n) {
+                let twice = twice.insert(qc, n.clone());
+                (seen, twice)
+            } else {
+                (seen.insert(qc, n.clone()), twice)
+            }
+        },
+    );
+    // `seen.filter (! seenTwice.contains ·)`
+    seen.foldl(TreeSet::<Name>::empty(), |acc, n| {
+        if twice.contains(qc, n) {
+            acc
+        } else {
+            acc.insert(qc, n.clone())
+        }
+    })
+}
+
 pub mod exports {
+    pub fn seen_calls_uniques(
+        calls: &lean_types::lean::meta::tactic::fun_ind_collect::SeenCalls,
+    ) -> lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::init::prelude::Name> {
+        crate::init_ports();
+        super::seen_calls_uniques(calls)
+    }
+
     use super::*;
 
     pub fn collect(

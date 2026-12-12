@@ -2220,7 +2220,7 @@ fn mk_all_fun_ind_stx(m: &mut MetaM<'_>, info: &TryInfo, cont: &TSyntax) -> Meta
     use lean_types::lean::meta::tactic::fun_ind_collect::SeenCallsApi as _;
     use lean_types::lean::meta::tactic::r#try::collect::ResultApi as _;
     let uniques =
-        lean_calls::lean::meta::tactic::fun_ind_collect::uniques(info.fun_ind_candidates());
+        slean_tactic::meta::tactic::fun_ind_collect::seen_calls_uniques(info.fun_ind_candidates());
     let calls: Vec<Expr> = info.fun_ind_candidates().calls().iter().cloned().collect();
     let mut tacs = Vec::with_capacity(calls.len());
     for e in &calls {

@@ -1215,7 +1215,7 @@ Lean.Elab.Tactic.NormCast.proveEqUsingDown = elab::tactic::norm_cast::exports::p
 # unreferenced (refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Elab.Tactic.pushUnusedSimpArgsInfo
 # unreferenced (refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Meta.FunInd.SeenCalls.isEmpty
 # unreferenced (refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Meta.FunInd.SeenCalls.push
-# unreferenced (refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Meta.FunInd.SeenCalls.uniques
+Lean.Meta.FunInd.SeenCalls.uniques = meta::tactic::fun_ind_collect::exports::seen_calls_uniques
 # unreferenced (refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Meta.FunInd.Collector.saveFunInd
 # unreferenced (refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Meta.FunInd.Collector.visitApp
 # unreferenced (refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Meta.FunInd.Collector.visit
