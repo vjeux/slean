@@ -19,11 +19,12 @@
 - **FR1 — Arena verdicts.** On every arena test, `slean check` MUST give the expected outcome or time out. It MUST NOT accept a test that expects rejection, or reject one that expects acceptance. 271 of 272 tests pass; the one timeout is `corner-cases/eta-struct-major-and-no-whnf` (OQ1).
 - **FR2 — lean-bench accepted.** `slean check` MUST accept every lean-bench export (the oracle's `lean-bench` corpus, kernel mode).
 - **FR3 — Mathlib accepted.** `slean check` MUST accept the whole Mathlib export and every Mathlib declaration from its .olean files (all 789,559 of the closure today).
-- **FR4 — Parallel checking.** The verdict of `slean check -j N` MUST NOT depend on `N`, nor on the order the workers check declarations in. Workers share only immutable data: the frozen store, the environment, the support table and the table of the constants each term names. A worker that checks a declaration after a later one MUST first drop what it learnt if the declaration names a constant declared at or after it (after it, for an inductive block), since a term of an invalid export can name a constant declared after it.
+- **FR4 — Parallel checking.** The verdict of `slean check -j N` MUST NOT depend on `N`, nor on the order the workers check declarations in. Workers share only immutable data: the frozen store, the environment, the support table and the table of the constants each term names. A worker that checks a declaration after a later one MUST first drop what it learnt if the declaration names a constant declared at or after it (for an inductive block: after it, or one of its own constructors or recursors in the types of its types or constructors), since a term of an invalid export can name a constant declared after it.
 - **FR5 — The reader's store does not depend on threads.** The export reader MUST build the same store (`slean check --digest`) at any thread count, and with or without a contiguous expression block.
 - **FR6 — Declines are not verdicts.** When the evaluation-based kernel reaches a resource limit, it MUST decline. A decline MUST NOT be reported as acceptance or rejection.
 - **FR7 — Speedups are measured.** *(review)* A performance change to the kernel or the export reader MUST cite same-machine before/after numbers from `cargo xtask kbench` (instructions and wall) in its commit message, together with FR1–FR3 runs. A change that makes one export slower MUST name it.
 - **FR8 — A frozen store reads every id below its counts.** Interning threads reserve ids in blocks, so an id below a count may never have been written. Freezing a store MUST make every such id readable as an unused slot (a hole), including ids in chunks no write allocated. Reading a frozen store MUST never touch unallocated memory.
+- **FR9 — Inductive blocks.** When the evaluation-based checker type-checks an inductive block's own terms for the reference port, it MUST check each in the environment Lean's kernel checks it in: the types of the block's inductive types with none of the block's constants visible, its constructors' types with only its inductive types visible (not its constructors or recursors), and its recursors' types with the whole block visible, once the export's recursors are known to equal the ones the kernel generates.
 
 ## Verification plan
 
@@ -37,6 +38,7 @@
 | FR6 | `oracle arena`; `oracle mathlib` (both report declines in their own column, never as a pass or a failure) | corpus |
 | FR7 | `xtask kbench`; `review: performance commits carry kbench before/after numbers and name any export that got slower` | review |
 | FR8 | `frozen_store_reads_reserved_unwritten_ids` | unit |
+| FR9 | `nbe_rejects_a_constructor_type_naming_its_own_constructor`; `oracle arena` | integration |
 
 ## Decision log
 
@@ -63,6 +65,10 @@ The reader parses chunks on the workers and interns names, levels and declaratio
 ### DEC-6 — Function types are instantiated along their Pi terms
 
 The type of an application comes from the function's type, a Pi closure, instantiated with one argument after another; so does the expected type a lambda is checked against, binder by binder, and the type of an application value. While the closure's body is itself a Pi term, the checker walks the chain of Pi terms as a term and an environment, pushing each argument and evaluating each domain where it is compared, and makes a value only for the type left after the last argument. Making a closure for every intermediate type, only to instantiate it at once, was a third of the values the checker made. On the arena Mathlib export: 28% fewer values (205.5 M to 147.7 M), 17% fewer evaluation misses, 5.5% fewer instructions and about 6% fewer cycles. The instantiation cache that those closures fed still serves the comparison of binders and the types of lambdas. Dec 11, 2026.
+
+### DEC-7 — Inductive blocks type-check their own terms with the evaluation-based checker
+
+The reference port checks an inductive block as Lean's kernel does (FR9), but the type checks of the block's own terms (the types of its types, its constructors' types, its recursors' types) go to the evaluation-based checker of the same worker, whose session caches already hold most of what those terms mention; the reference port, which starts each block with empty caches, keeps the structural checks (positivity, universes, the generated recursors and their comparison with the export). Constructor types are checked with only the block's inductive types visible, and the recursors' types only once the export's recursors are known to equal the generated ones; blocks with nested occurrences and unsafe blocks stay entirely in the reference port. On the arena Mathlib export the reference port's 7,133 blocks took 3.8 s instead of 5.6 s of CPU. Dec 11, 2026.
 
 ## Open questions
 

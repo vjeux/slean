@@ -15,6 +15,28 @@ use crate::expr::*;
 use crate::level::LevelOps;
 use crate::tc::{Checker, R, reject};
 
+/// What the constants of an inductive block's own terms may name while one of its
+/// checks runs (Lean's environment at that point of `add_inductive_fn`).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum BlockVis {
+    /// The constants declared before the block (its types' types).
+    Before,
+    /// Those and the block's inductive types, not its constructors or recursors (its
+    /// constructors' types).
+    Types,
+    /// Those and every constant of the block (its recursors' types).
+    All,
+}
+
+/// Another checker for the closed terms of an inductive block (the evaluation-based one,
+/// whose caches outlive the block): the reference port asks it to type-check a term of the
+/// store instead of checking it itself.
+pub(crate) trait BlockChecker {
+    /// Type-checks the closed store term `e`, with universe parameters `lparams`, seeing the
+    /// constants `vis` names. `Ok(false)`: not checked (the caller checks the term itself).
+    fn check_block_term(&mut self, e: ExprId, lparams: &[NameId], vis: BlockVis) -> R<bool>;
+}
+
 /// A constructor of an inductive declaration.
 #[derive(Clone, Debug)]
 pub struct IndCtor {
@@ -266,18 +288,36 @@ impl Checker<'_> {
     /// it (types, constructors, recursors, in that order). The environment is not
     /// changed; `self.overlay` is used and cleared.
     pub fn add_inductive(&mut self, d: &IndDecl) -> R<Vec<ConstantInfo>> {
+        self.add_inductive_with(d, None)
+            .map(|(generated, _)| generated)
+    }
+
+    /// [`Checker::add_inductive`], with `nbe` type-checking the types of the declaration's
+    /// inductive types and constructors (the declaration's own terms, from the store) when the
+    /// declaration is safe and has no nested occurrence. Returns, with the constants, whether
+    /// the recursors' types are left to check: with `nbe`, the caller checks the export's
+    /// recursor types once they are known to equal the generated ones.
+    pub(crate) fn add_inductive_with(
+        &mut self,
+        d: &IndDecl,
+        nbe: Option<&mut dyn BlockChecker>,
+    ) -> R<(Vec<ConstantInfo>, bool)> {
         // Cached facts may mention the constants of the overlay, which this function
         // replaces (auxiliary types for nested occurrences, then restored constants) and
         // finally removes: no cache entry may survive such a change.
         self.overlay.clear();
         self.clear_caches();
-        let r = self.add_inductive_core(d);
+        let r = self.add_inductive_core(d, nbe);
         self.overlay.clear();
         self.clear_caches();
         r
     }
 
-    fn add_inductive_core(&mut self, d: &IndDecl) -> R<Vec<ConstantInfo>> {
+    fn add_inductive_core(
+        &mut self,
+        d: &IndDecl,
+        nbe: Option<&mut dyn BlockChecker>,
+    ) -> R<(Vec<ConstantInfo>, bool)> {
         for t in &d.types {
             self.check_no_mvar_no_fvar(t.name, t.ty)?;
             self.check_no_nested_aux(t.name, t.ty)?;
@@ -295,11 +335,16 @@ impl Checker<'_> {
         } else {
             DefinitionSafety::Safe
         };
-        let r = AddInductive::new(&res.aux_decl, nnested).run(self);
+        // The block checker sees the export's terms: those of a declaration without nested
+        // occurrences (the auxiliary declaration then has the same types), and only for a
+        // safe one (it rejects unsafe constants, which an unsafe declaration may use).
+        let nbe = nbe.filter(|_| nnested == 0 && !d.is_unsafe);
+        let deferred = nbe.is_some();
+        let r = AddInductive::new(&res.aux_decl, nnested, d, nbe).run(self);
         self.safety = saved_safety;
         let generated = r?;
         if nnested == 0 {
-            return Ok(generated);
+            return Ok((generated, deferred));
         }
         // Restore the nested occurrences.
         let aux_env: FxHashMap<NameId, Rc<ConstantInfo>> = std::mem::take(&mut self.overlay);
@@ -442,7 +487,7 @@ impl Checker<'_> {
         self.safety = saved_safety;
         r?;
         out.extend(ctor_out);
-        Ok(out)
+        Ok((out, false))
     }
 }
 
@@ -457,8 +502,13 @@ struct RecInfo {
     major: ExprId,
 }
 
-struct AddInductive<'d> {
+struct AddInductive<'d, 'n> {
     d: &'d IndDecl,
+    /// The declaration as the export states it (its terms are the store's), for `nbe`.
+    orig: &'d IndDecl,
+    /// The checker of the export's terms (see [`BlockChecker`]), for a safe declaration
+    /// without nested occurrences.
+    nbe: Option<&'n mut dyn BlockChecker>,
     nparams: usize,
     nnested: u32,
     levels: Vec<LevelId>,
@@ -476,10 +526,17 @@ struct AddInductive<'d> {
     out: Vec<ConstantInfo>,
 }
 
-impl<'d> AddInductive<'d> {
-    fn new(d: &'d IndDecl, nnested: u32) -> Self {
+impl<'d, 'n> AddInductive<'d, 'n> {
+    fn new(
+        d: &'d IndDecl,
+        nnested: u32,
+        orig: &'d IndDecl,
+        nbe: Option<&'n mut dyn BlockChecker>,
+    ) -> Self {
         AddInductive {
             d,
+            orig,
+            nbe,
             nparams: d.nparams as usize,
             nnested,
             levels: Vec::new(),
@@ -539,12 +596,23 @@ impl<'d> AddInductive<'d> {
         self.levels = self.d.lparams.iter().map(|&p| tc.st.mk_param(p)).collect();
         self.levels_id = tc.st.intern_levels(&self.levels);
         let mut first = true;
-        for it in &self.d.types {
+        for (ti, it) in self.d.types.iter().enumerate() {
             tc.check_name(it.name)?;
             let rec_name = name_concat(&mut tc.st, it.name, tc.names.rec_);
             tc.check_name(rec_name)?;
             tc.check_no_mvar_no_fvar(it.name, it.ty)?;
-            tc.check(it.ty, &self.d.lparams)?;
+            // Its type is checked in the environment before the block.
+            let checked = match self.nbe.as_deref_mut() {
+                Some(nbe) => {
+                    let orig = &self.orig.types[ti];
+                    debug_assert_eq!(orig.name, it.name);
+                    nbe.check_block_term(orig.ty, &self.d.lparams, BlockVis::Before)?
+                }
+                None => false,
+            };
+            if !checked {
+                tc.check(it.ty, &self.d.lparams)?;
+            }
             self.nindices.push(0);
             let mut i = 0;
             let mut ty = tc.whnf(it.ty)?;
@@ -722,7 +790,7 @@ impl<'d> AddInductive<'d> {
     fn check_constructors(&mut self, tc: &mut Checker<'_>) -> R<()> {
         for (idx, it) in self.d.types.iter().enumerate() {
             let mut found: Vec<NameId> = Vec::new();
-            for c in &it.ctors {
+            for (ci, c) in it.ctors.iter().enumerate() {
                 if found.contains(&c.name) {
                     return reject(format!(
                         "duplicate constructor name '{}'",
@@ -732,7 +800,19 @@ impl<'d> AddInductive<'d> {
                 found.push(c.name);
                 tc.check_name(c.name)?;
                 tc.check_no_mvar_no_fvar(c.name, c.ty)?;
-                tc.check(c.ty, &self.d.lparams)?;
+                // Its type is checked with the block's types declared, not its constructors
+                // or recursors.
+                let checked = match self.nbe.as_deref_mut() {
+                    Some(nbe) => {
+                        let orig = &self.orig.types[idx].ctors[ci];
+                        debug_assert_eq!(orig.name, c.name);
+                        nbe.check_block_term(orig.ty, &self.d.lparams, BlockVis::Types)?
+                    }
+                    None => false,
+                };
+                if !checked {
+                    tc.check(c.ty, &self.d.lparams)?;
+                }
                 let mut t = c.ty;
                 let mut i = 0;
                 while let Some((d, b)) = Self::pi_parts(tc, t) {
@@ -1114,7 +1194,11 @@ impl<'d> AddInductive<'d> {
         for d_idx in 0..self.d.types.len() {
             let rec_name = name_concat(&mut tc.st, self.d.types[d_idx].name, tc.names.rec_);
             let rec_ty = tc.get_const(rec_name)?.cval().ty;
-            tc.check(rec_ty, &rec_lps)?;
+            // With a block checker, the caller checks the export's recursor type once it is
+            // known to equal this one (`Checker::check_inductive_block`).
+            if self.nbe.is_none() {
+                tc.check(rec_ty, &rec_lps)?;
+            }
             let mut rec_pre = tc.st.mk_const(rec_name, rec_lvls);
             rec_pre = tc.st.mk_apps(rec_pre, &self.params);
             rec_pre = tc.st.mk_apps(rec_pre, &cs);

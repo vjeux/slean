@@ -111,25 +111,67 @@ impl Vk<'_> {
     }
 
     /// Both sides are lambdas, or both are `Pi`s: domains, then bodies under a shared
-    /// free variable.
+    /// free variable. While both bodies are binders of the same kind, the closures are walked
+    /// as chains of terms (spec 014 DEC-6): a value is made only for the bodies the walk
+    /// stops at.
     fn def_eq_binding(&mut self, mut t: V, mut s: V) -> R<bool> {
         let lam = self.tag(t) == Tag::Lam;
+        let kind = if lam { ExprKind::Lam } else { ExprKind::Pi };
         let mut opened: smallvec::SmallVec<[V; 8]> = smallvec::SmallVec::new();
-        let r = loop {
-            let dt = self.dom(t)?;
-            let ds = self.dom(s)?;
-            if dt != ds && !self.def_eq(dt, ds)? {
-                break Ok(false);
-            }
-            let x = if self.uses_arg(t) || self.uses_arg(s) {
-                let x = self.open_local(ds, V::NONE);
-                opened.push(x);
-                x
+        let r = 'cmp: loop {
+            let (nt, ns) = (self.node(t), self.node(s));
+            if nt.tag == Tag::PiTyped || ns.tag == Tag::PiTyped {
+                // The type of a lambda: its codomain is inferred, one binder at a time.
+                let dt = self.dom(t)?;
+                let ds = self.dom(s)?;
+                if dt != ds && !self.def_eq(dt, ds)? {
+                    break Ok(false);
+                }
+                let x = if self.uses_arg(t) || self.uses_arg(s) {
+                    let x = self.open_local(ds, V::NONE);
+                    opened.push(x);
+                    x
+                } else {
+                    self.w.dummy
+                };
+                t = self.inst(t, x)?;
+                s = self.inst(s, x)?;
             } else {
-                self.w.dummy
-            };
-            t = self.inst(t, x)?;
-            s = self.inst(s, x)?;
+                let (mut tt, mut te, tsub) = (ExprId(nt.a), EnvId(nt.b), Sub(nt.c));
+                let (mut st, mut se, ssub) = (ExprId(ns.a), EnvId(ns.b), Sub(ns.c));
+                let (mut dt, mut ds) = if lam {
+                    let dt = self.eval(self.ex(tt).binder_type(), te, tsub)?;
+                    let ds = self.eval(self.ex(st).binder_type(), se, ssub)?;
+                    (dt, ds)
+                } else {
+                    (V(nt.d), V(ns.d))
+                };
+                loop {
+                    if dt != ds && !self.def_eq(dt, ds)? {
+                        break 'cmp Ok(false);
+                    }
+                    let (tb, sb) = (self.ex(tt).binder_body(), self.ex(st).binder_body());
+                    let (tbn, sbn) = (self.ex(tb), self.ex(sb));
+                    let x = if tbn.loose_bvar_range() > 0 || sbn.loose_bvar_range() > 0 {
+                        let x = self.open_local(ds, V::NONE);
+                        opened.push(x);
+                        x
+                    } else {
+                        self.w.dummy
+                    };
+                    te = self.push(te, x);
+                    se = self.push(se, x);
+                    if tbn.kind() == kind && sbn.kind() == kind {
+                        (tt, st) = (tb, sb);
+                        dt = self.eval(tbn.binder_type(), te, tsub)?;
+                        ds = self.eval(sbn.binder_type(), se, ssub)?;
+                        continue;
+                    }
+                    t = self.eval_node(tb, tbn, te, tsub)?;
+                    s = self.eval_node(sb, sbn, se, ssub)?;
+                    break;
+                }
+            }
             let same = if lam {
                 self.tag(t) == Tag::Lam && self.tag(s) == Tag::Lam
             } else {

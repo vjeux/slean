@@ -96,6 +96,9 @@ pub(crate) struct Stats {
     pub def_eq_misses: u64,
     pub unfolds: u64,
     pub sessions: u64,
+    /// Declarations the reference port checked, and the nanoseconds it took.
+    pub ref_decls: u64,
+    pub ref_ns: u64,
     /// Instantiations of closures, and those answered by the instantiation cache.
     pub insts: u64,
     pub inst_hits: u64,
@@ -128,6 +131,8 @@ impl Stats {
         self.def_eq_misses += o.def_eq_misses;
         self.unfolds += o.unfolds;
         self.sessions += o.sessions;
+        self.ref_decls += o.ref_decls;
+        self.ref_ns += o.ref_ns;
         self.insts += o.insts;
         self.inst_hits += o.inst_hits;
         for (a, b) in self.evals_by_kind.iter_mut().zip(&o.evals_by_kind) {
@@ -379,6 +384,13 @@ pub(crate) struct Vk<'a> {
     env: &'a Env,
     /// Constants of order `< limit` are visible.
     limit: u32,
+    /// The inductive types of the declaration of this order are visible too (`u32::MAX`:
+    /// none): an inductive block's constructor types see its types, not its constructors
+    /// or recursors.
+    block_types: u32,
+    /// The order of the inductive block the reference port is checking
+    /// ([`crate::inductive::BlockChecker`]).
+    block: u32,
     names: Names,
     // Values.
     vals: Vec<Node>,
@@ -515,6 +527,8 @@ impl<'a> Vk<'a> {
             st,
             env,
             limit: u32::MAX,
+            block_types: u32::MAX,
+            block: u32::MAX,
             names,
             vals: Vec::with_capacity(INITIAL_VALUES),
             memo: Vec::with_capacity(INITIAL_VALUES),
@@ -718,6 +732,9 @@ impl<'a> Vk<'a> {
         let env: &'a Env = self.env;
         match env.get(n) {
             Some(e) if e.order < self.limit => Some(&e.info),
+            Some(e) if e.order == self.block_types && matches!(e.info, ConstantInfo::Induct(_)) => {
+                Some(&e.info)
+            }
             _ => None,
         }
     }

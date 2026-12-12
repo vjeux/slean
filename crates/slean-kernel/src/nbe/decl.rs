@@ -171,6 +171,46 @@ impl Vk<'_> {
     }
 }
 
+/// The reference port's inductive blocks ask the evaluation-based checker to type-check
+/// their own terms (`Checker::check_inductive_block_with`), in the environment Lean's kernel
+/// checks each in: the constants before the block for the types of its types, those and its
+/// inductive types for its constructors' types, the whole block for its recursors' types.
+/// A term the evaluation-based checker declines on is left to the reference port.
+impl crate::inductive::BlockChecker for Vk<'_> {
+    fn check_block_term(
+        &mut self,
+        e: ExprId,
+        lparams: &[NameId],
+        vis: crate::inductive::BlockVis,
+    ) -> R<bool> {
+        use crate::inductive::BlockVis;
+        let k = self.block;
+        let (limit, types) = match vis {
+            BlockVis::Before => (k, u32::MAX),
+            BlockVis::Types => (k, k),
+            BlockVis::All => (k.saturating_add(1), u32::MAX),
+        };
+        if self.session_full() {
+            self.reset_session();
+        }
+        let saved = (self.limit, self.block_types);
+        self.limit = limit;
+        self.block_types = types;
+        self.begin(lparams);
+        let r = self.infer(e, EnvId::EMPTY, Sub::ID, false);
+        (self.limit, self.block_types) = saved;
+        match r {
+            Ok(_) => Ok(true),
+            Err(err) if err.failure == Failure::Decline => {
+                // A resource limit, possibly mid-way through an operation: a new session.
+                self.reset_session();
+                Ok(false)
+            }
+            Err(err) => Err(err),
+        }
+    }
+}
+
 /// Whether the evaluation-based checker handles a declaration (otherwise the reference
 /// port does).
 fn handled(d: &ExportDecl) -> bool {
@@ -222,6 +262,26 @@ impl<'a> Worker<'a> {
 
     /// Checks declaration `k` of an export whose constants are all in the environment.
     pub fn check(&mut self, decls: &[ExportDecl], k: usize) -> R<()> {
+        if let ExportDecl::Inductive { types, ctors, recs } = &decls[k] {
+            // The reference port checks the block; the evaluation-based checker type-checks
+            // the block's own terms for it, with its session's caches.
+            if self.tc.st.num_local_exprs() > REF_SESSION_EXPRS {
+                self.tc.reset_session();
+            }
+            #[cfg(feature = "nbe-stats")]
+            let t = std::time::Instant::now();
+            self.tc.limit = k as u32;
+            self.vk.block = k as u32;
+            let r = self
+                .tc
+                .check_inductive_block_with(types, ctors, recs, Some(&mut self.vk));
+            #[cfg(feature = "nbe-stats")]
+            {
+                self.vk.stats.ref_decls += 1;
+                self.vk.stats.ref_ns += t.elapsed().as_nanos() as u64;
+            }
+            return r;
+        }
         if handled(&decls[k]) {
             if self.vk.session_full() {
                 self.vk.reset_session();
@@ -250,7 +310,15 @@ impl<'a> Worker<'a> {
             if self.tc.st.num_local_exprs() > REF_SESSION_EXPRS {
                 self.tc.reset_session();
             }
-            crate::check_decl(&mut self.tc, decls, k)
+            #[cfg(feature = "nbe-stats")]
+            let t = std::time::Instant::now();
+            let r = crate::check_decl(&mut self.tc, decls, k);
+            #[cfg(feature = "nbe-stats")]
+            {
+                self.vk.stats.ref_decls += 1;
+                self.vk.stats.ref_ns += t.elapsed().as_nanos() as u64;
+            }
+            r
         }
     }
 
@@ -429,14 +497,17 @@ pub fn check_nbe_with_env(
                         last_pos = Some(pos);
                         let k = todo[pos];
                         // After a later declaration, keep what was learnt only if this one names
-                        // no constant after it (an invalid export can), nor itself unless it is
-                        // an inductive block (whose types its constructors name), so that no
-                        // fact about a constant it must not see answers for it.
+                        // no constant after it (an invalid export can), so that no fact about a
+                        // constant it must not see answers for it. An inductive block names its
+                        // own types; its constructors' types are checked with its constructors
+                        // and recursors hidden, so a block whose types or constructors' types
+                        // name one of those (an invalid export) also starts afresh.
                         let own = u32::from(matches!(decls[k], ExportDecl::Inductive { .. }));
                         if latest.is_some_and(|l| k < l)
-                            && decl_terms(&decls[k])
+                            && (decl_terms(&decls[k])
                                 .iter()
                                 .any(|&e| orders.of(store, env, e) > k as u32 + own)
+                                || names_own_ctor_or_rec(store, &decls[k]))
                         {
                             w.reset();
                             latest = None;
@@ -649,6 +720,50 @@ fn namespace_order(store: &Frozen, decls: &[ExportDecl], todo: Vec<usize>) -> Ve
         .collect();
     keyed.sort_unstable();
     keyed.into_iter().map(|(_, k)| k).collect()
+}
+
+/// Whether an inductive block's types or constructors' types name one of its constructors
+/// or recursors (which Lean's kernel rejects: they are not declared yet when those types are
+/// checked).
+fn names_own_ctor_or_rec(store: &Frozen, d: &ExportDecl) -> bool {
+    let ExportDecl::Inductive { types, ctors, recs } = d else {
+        return false;
+    };
+    let own: rustc_hash::FxHashSet<NameId> = ctors
+        .iter()
+        .map(|c| c.cval.name)
+        .chain(recs.iter().map(|r| r.cval.name))
+        .collect();
+    let mut seen: rustc_hash::FxHashSet<ExprId> = Default::default();
+    let mut stack: Vec<ExprId> = types
+        .iter()
+        .map(|t| t.cval.ty)
+        .chain(ctors.iter().map(|c| c.cval.ty))
+        .collect();
+    while let Some(e) = stack.pop() {
+        if !seen.insert(e) {
+            continue;
+        }
+        match store.expr(e).view() {
+            ExprView::Const(c, _) => {
+                if own.contains(&c) {
+                    return true;
+                }
+            }
+            ExprView::App(f, a) => stack.extend([f, a]),
+            ExprView::Lam(_, t, b, _) | ExprView::Pi(_, t, b, _) => stack.extend([t, b]),
+            ExprView::Let(_, t, v, b, _) => stack.extend([t, v, b]),
+            ExprView::Proj(s, _, x) => {
+                if own.contains(&s) {
+                    return true;
+                }
+                stack.push(x);
+            }
+            ExprView::MData(_, x) => stack.push(x),
+            _ => {}
+        }
+    }
+    false
 }
 
 /// The terms of a declaration: types, values and recursor rules.

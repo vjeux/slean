@@ -7,7 +7,7 @@ use slean_term::decl::*;
 use slean_term::*;
 
 use crate::expr::expr_eqv;
-use crate::inductive::{IndCtor, IndDecl, IndType};
+use crate::inductive::{BlockChecker, BlockVis, IndCtor, IndDecl, IndType};
 use crate::tc::{Checker, R, reject};
 
 impl Checker<'_> {
@@ -298,6 +298,18 @@ impl Checker<'_> {
         ctors: &[ConstructorVal],
         recs: &[RecursorVal],
     ) -> R<()> {
+        self.check_inductive_block_with(types, ctors, recs, None)
+    }
+
+    /// [`Checker::check_inductive_block`], with `nbe` type-checking the block's own terms
+    /// (see [`crate::inductive::BlockChecker`]).
+    pub(crate) fn check_inductive_block_with(
+        &mut self,
+        types: &[InductiveVal],
+        ctors: &[ConstructorVal],
+        recs: &[RecursorVal],
+        mut nbe: Option<&mut dyn BlockChecker>,
+    ) -> R<()> {
         let Some(first) = types.first() else {
             return reject("invalid empty (mutual) inductive datatype declaration");
         };
@@ -342,7 +354,7 @@ impl Checker<'_> {
             DefinitionSafety::Safe
         };
         self.begin_declaration(None, safety);
-        let generated = self.add_inductive(&decl)?;
+        let (generated, deferred) = self.add_inductive_with(&decl, reborrow(&mut nbe))?;
         let mut exported: Vec<ConstantInfo> = Vec::new();
         exported.extend(types.iter().cloned().map(ConstantInfo::Induct));
         exported.extend(ctors.iter().cloned().map(ConstantInfo::Ctor));
@@ -362,6 +374,17 @@ impl Checker<'_> {
                     "the exported '{}' differs from the one the kernel generates",
                     self.st.name_to_string(g.name())
                 ));
+            }
+        }
+        // The recursors' types, which Lean's kernel checks once the whole block is declared:
+        // the export's equal the generated ones (up to binder names and infos), so the block
+        // checker checks them, with the whole block visible.
+        if deferred && let Some(nbe) = reborrow(&mut nbe) {
+            for r in recs {
+                if !nbe.check_block_term(r.cval.ty, &r.cval.level_params, BlockVis::All)? {
+                    // Not checked there (it declined): check the whole block here.
+                    return self.check_inductive_block_with(types, ctors, recs, None);
+                }
             }
         }
         Ok(())
@@ -410,5 +433,14 @@ impl Checker<'_> {
             }
             _ => false,
         }
+    }
+}
+
+/// A shorter-lived reborrow of an optional block checker (`as_deref_mut` keeps the trait
+/// object's lifetime, which a `&mut` cannot shorten inside an `Option`).
+fn reborrow<'a>(nbe: &'a mut Option<&mut dyn BlockChecker>) -> Option<&'a mut dyn BlockChecker> {
+    match nbe {
+        Some(b) => Some(&mut **b),
+        None => None,
     }
 }
