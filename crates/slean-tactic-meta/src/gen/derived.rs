@@ -73,6 +73,21 @@ pub fn lean_meta_ext_inst_beq_ext_theorem()
 -> lean_types::init::prelude::BEq<lean_types::lean::meta::tactic::ext::ExtTheorem> {
     <lean_types::init::prelude::BEq<lean_types::lean::meta::tactic::ext::ExtTheorem> as lean_types::init::prelude::BEqApi<lean_types::lean::meta::tactic::ext::ExtTheorem>>::mk(lean_obj::Value::into_obj(lean_meta_ext_inst_beq_ext_theorem_closure()))
 }
+/// `Lean.Meta.Ext.instHashableExtTheorem.hash`.
+pub fn lean_meta_ext_inst_hashable_ext_theorem_hash(
+    x: &lean_types::lean::meta::tactic::ext::ExtTheorem,
+) -> u64 {
+    Hashable::hash(x)
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Meta.Ext.instHashableExtTheorem.hash`.
+    pap fn lean_meta_ext_inst_hashable_ext_theorem_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Ext_instHashableExtTheorem_hash___boxed" / 1;
+}
+/// `Lean.Meta.Ext.instHashableExtTheorem`: the closure over its one method.
+pub fn lean_meta_ext_inst_hashable_ext_theorem()
+-> lean_types::init::prelude::Hashable<lean_types::lean::meta::tactic::ext::ExtTheorem> {
+    <lean_types::init::prelude::Hashable<lean_types::lean::meta::tactic::ext::ExtTheorem> as lean_types::init::prelude::HashableApi<lean_types::lean::meta::tactic::ext::ExtTheorem>>::mk(lean_obj::Value::into_obj(lean_meta_ext_inst_hashable_ext_theorem_closure()))
+}
 /// `Lean.Meta.Ext.instInhabitedExtTheorem.default`.
 pub fn lean_meta_ext_inst_inhabited_ext_theorem_default()
 -> lean_types::lean::meta::tactic::ext::ExtTheorem {
@@ -120,6 +135,22 @@ pub fn lean_meta_tactic_cbv_inst_inhabited_builtin_cbv_simprocs()
     lean_types::lean::meta::tactic::cbv::cbv_simproc::BuiltinCbvSimprocs,
 > {
     <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::cbv::cbv_simproc::BuiltinCbvSimprocs> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::cbv::cbv_simproc::BuiltinCbvSimprocs>>::mk(<lean_types::lean::meta::tactic::cbv::cbv_simproc::BuiltinCbvSimprocs as Inhabited>::default_value())
+}
+/// `Lean.Meta.Tactic.Cbv.instBEqCbvEvalEntry.beq`.
+pub fn lean_meta_tactic_cbv_inst_beq_cbv_eval_entry_beq(
+    a: &lean_types::lean::meta::tactic::cbv::cbv_eval_ext::CbvEvalEntry,
+    b: &lean_types::lean::meta::tactic::cbv::cbv_eval_ext::CbvEvalEntry,
+) -> bool {
+    BEq::beq(a, b)
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Meta.Tactic.Cbv.instBEqCbvEvalEntry.beq`.
+    pap fn lean_meta_tactic_cbv_inst_beq_cbv_eval_entry_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Tactic_Cbv_instBEqCbvEvalEntry_beq___boxed" / 2;
+}
+/// `Lean.Meta.Tactic.Cbv.instBEqCbvEvalEntry`: the closure over its one method.
+pub fn lean_meta_tactic_cbv_inst_beq_cbv_eval_entry()
+-> lean_types::init::prelude::BEq<lean_types::lean::meta::tactic::cbv::cbv_eval_ext::CbvEvalEntry> {
+    <lean_types::init::prelude::BEq<lean_types::lean::meta::tactic::cbv::cbv_eval_ext::CbvEvalEntry> as lean_types::init::prelude::BEqApi<lean_types::lean::meta::tactic::cbv::cbv_eval_ext::CbvEvalEntry>>::mk(lean_obj::Value::into_obj(lean_meta_tactic_cbv_inst_beq_cbv_eval_entry_closure()))
 }
 /// `Lean.Meta.Tactic.Cbv.instInhabitedCbvEvalEntry.default`.
 pub fn lean_meta_tactic_cbv_inst_inhabited_cbv_eval_entry_default()
@@ -286,6 +317,29 @@ pub fn lean_meta_tactic_cbv_inst_inhabited_cbv_theorems_lookup_state()
 > {
     <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::cbv::theorems_lookup::CbvTheoremsLookupState> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::cbv::theorems_lookup::CbvTheoremsLookupState>>::mk(<lean_types::lean::meta::tactic::cbv::theorems_lookup::CbvTheoremsLookupState as Inhabited>::default_value())
 }
+/// `Lean.Meta.Try.Collector.instInhabitedOrdSet`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_meta_try_collector_inst_inhabited_ord_set<A2: lean_obj::Value, A3: lean_obj::Value>(
+    _x_2: &A2,
+    _x_3: &A3,
+) -> lean_obj::Obj {
+    let x_4: lean_obj::Obj = K_L_LEAN_META_TRY_COLLECTOR_INSTINHABITEDORDSET_DEFAULT___CLOSED__0
+        .get()
+        .clone();
+    x_4
+}
+/// `Lean.Meta.Try.Collector.instInhabitedOrdSet.default`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_meta_try_collector_inst_inhabited_ord_set_default<
+    A2: lean_obj::Value,
+    A3: lean_obj::Value,
+>(
+    _x_2: &A2,
+    _x_3: &A3,
+) -> lean_obj::Obj {
+    let x_4: lean_obj::Obj = K_L_LEAN_META_TRY_COLLECTOR_INSTINHABITEDORDSET_DEFAULT___CLOSED__0
+        .get()
+        .clone();
+    x_4
+}
 /// `_private.Lean.Elab.Tactic.Impossible.0.Lean.Elab.Tactic.instEvalExprImpossibleConfig.evalExpr`: `declare_config_elab`'s derived `EvalExpr Lean.Parser.Tactic.ImpossibleConfig` (`ensureEvalExpr`), config_eval's
 /// reader over the configuration's descriptor.
 pub fn _private_lean_elab_tactic_impossible_0_lean_elab_tactic_inst_eval_expr_impossible_config_eval_expr(
@@ -348,3 +402,62 @@ pub fn lean_meta_tactic_cbv_cbv_simproc_phase_eval_elim<A2, A4: lean_obj::Value>
     let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
     x_4.clone()
 }
+/// `Lean.Meta.Try.Collector.instInhabitedOrdSet.default._closed_0`, a closed term the lambdas read, built once.
+static K_L_LEAN_META_TRY_COLLECTOR_INSTINHABITEDORDSET_DEFAULT___CLOSED__0: lean_obj::LeanLazy<
+    lean_obj::Obj,
+> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = {
+        let i1_2: lean_obj::Obj =
+            K_L_LEAN_META_TRY_COLLECTOR_INSTINHABITEDORDSET_DEFAULT___REDARG___CLOSED__3
+                .get()
+                .clone();
+        i1_2
+    };
+    x_1
+});
+/// `Lean.Meta.Try.Collector.instInhabitedOrdSet.default._redArg._closed_0`, a closed term the lambdas read, built once.
+static K_L_LEAN_META_TRY_COLLECTOR_INSTINHABITEDORDSET_DEFAULT___REDARG___CLOSED__0:
+    lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+    let _x_1: lean_obj::Obj = lean_obj::Obj::boxed(0);
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LArray::<lean_obj::Obj>::new());
+    x_2
+});
+/// `Lean.Meta.Try.Collector.instInhabitedOrdSet.default._redArg._closed_1`, a closed term the lambdas read, built once.
+static K_L_LEAN_META_TRY_COLLECTOR_INSTINHABITEDORDSET_DEFAULT___REDARG___CLOSED__1:
+    lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = lean_obj::Obj::boxed(0);
+    let x_2: lean_obj::Obj = lean_obj::Obj::boxed(16);
+    let x_3: lean_obj::Obj =
+        lean_obj::Value::into_obj(lean_obj::LArray::<lean_obj::Obj>::replicate(
+            <lean_obj::Nat as lean_obj::Value>::cast_ref(&x_2.clone())
+                .to_u64()
+                .expect("a small size") as usize,
+            x_1.clone(),
+        ));
+    x_3
+});
+/// `Lean.Meta.Try.Collector.instInhabitedOrdSet.default._redArg._closed_2`, a closed term the lambdas read, built once.
+static K_L_LEAN_META_TRY_COLLECTOR_INSTINHABITEDORDSET_DEFAULT___REDARG___CLOSED__2:
+    lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj =
+        K_L_LEAN_META_TRY_COLLECTOR_INSTINHABITEDORDSET_DEFAULT___REDARG___CLOSED__1
+            .get()
+            .clone();
+    let x_2: lean_obj::Obj = lean_obj::Obj::boxed(0);
+    let x_3: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_2.clone(), x_1.clone()], 0).finish();
+    x_3
+});
+/// `Lean.Meta.Try.Collector.instInhabitedOrdSet.default._redArg._closed_3`, a closed term the lambdas read, built once.
+static K_L_LEAN_META_TRY_COLLECTOR_INSTINHABITEDORDSET_DEFAULT___REDARG___CLOSED__3:
+    lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj =
+        K_L_LEAN_META_TRY_COLLECTOR_INSTINHABITEDORDSET_DEFAULT___REDARG___CLOSED__2
+            .get()
+            .clone();
+    let x_2: lean_obj::Obj =
+        K_L_LEAN_META_TRY_COLLECTOR_INSTINHABITEDORDSET_DEFAULT___REDARG___CLOSED__0
+            .get()
+            .clone();
+    let x_3: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_2.clone(), x_1.clone()], 0).finish();
+    x_3
+});

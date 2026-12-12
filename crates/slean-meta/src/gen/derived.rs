@@ -744,6 +744,50 @@ pub fn _private_lean_meta_fun_info_0_lean_meta_inst_type_name_fun_info_env_cache
 -> lean_types::init::prelude::Name {
     <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::num(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("_private")), lean_obj::LString::new("Lean")), lean_obj::LString::new("Meta")), lean_obj::LString::new("FunInfo")), lean_obj::Nat::from_u64(0)), lean_obj::LString::new("Lean")), lean_obj::LString::new("Meta")), lean_obj::LString::new("FunInfoEnvCacheKey"))
 }
+/// `Lean.Meta.LazyDiscrTree.instInhabitedPreDiscrTree`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_meta_lazy_discr_tree_inst_inhabited_pre_discr_tree() -> lean_obj::Obj {
+    let x_2: lean_obj::Obj =
+        K_L_LEAN_META_LAZYDISCRTREE_INSTINHABITEDPREDISCRTREE_DEFAULT___CLOSED__0
+            .get()
+            .clone();
+    x_2
+}
+/// `Lean.Meta.LazyDiscrTree.instInhabitedPreDiscrTree.default`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_meta_lazy_discr_tree_inst_inhabited_pre_discr_tree_default() -> lean_obj::Obj {
+    let x_2: lean_obj::Obj =
+        K_L_LEAN_META_LAZYDISCRTREE_INSTINHABITEDPREDISCRTREE_DEFAULT___CLOSED__0
+            .get()
+            .clone();
+    x_2
+}
+/// `Lean.Meta.LazyDiscrTree.instInhabitedTrie`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_meta_lazy_discr_tree_inst_inhabited_trie() -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = K_L_LEAN_META_LAZYDISCRTREE_INSTINHABITEDTRIE_DEFAULT___CLOSED__0
+        .get()
+        .clone();
+    x_2
+}
+/// `Lean.Meta.LazyDiscrTree.instInhabitedTrie.default`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_meta_lazy_discr_tree_inst_inhabited_trie_default() -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = K_L_LEAN_META_LAZYDISCRTREE_INSTINHABITEDTRIE_DEFAULT___CLOSED__0
+        .get()
+        .clone();
+    x_2
+}
+/// `Lean.Meta.instInhabitedKExprMap`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_meta_inst_inhabited_kexpr_map() -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = K_L_LEAN_META_INSTINHABITEDKEXPRMAP_DEFAULT___CLOSED__0
+        .get()
+        .clone();
+    x_2
+}
+/// `Lean.Meta.instInhabitedKExprMap.default`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_meta_inst_inhabited_kexpr_map_default() -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = K_L_LEAN_META_INSTINHABITEDKEXPRMAP_DEFAULT___CLOSED__0
+        .get()
+        .clone();
+    x_2
+}
 /// `Lean.Meta.ACLt.ReduceMode.none.elim`: a derived instance of a parametric type (its IR, straight-line).
 pub fn lean_meta_aclt_reduce_mode_none_elim<A2, A4: lean_obj::Value>(
     _x_2: A2,
@@ -3051,3 +3095,159 @@ pub fn lean_meta_reduce_matcher_result_stuck_elim<A2: lean_obj::Value, A4: lean_
     };
     x_5
 }
+/// `Lean.Meta.LazyDiscrTree.instInhabitedPreDiscrTree.default._closed_0`, a closed term the lambdas read, built once.
+static K_L_LEAN_META_LAZYDISCRTREE_INSTINHABITEDPREDISCRTREE_DEFAULT___CLOSED__0:
+    lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = {
+        let i1_2: lean_obj::Obj =
+            K_L_LEAN_META_LAZYDISCRTREE_INSTINHABITEDPREDISCRTREE_DEFAULT___REDARG___CLOSED__1
+                .get()
+                .clone();
+        i1_2
+    };
+    x_1
+});
+/// `Lean.Meta.LazyDiscrTree.instInhabitedPreDiscrTree.default._redArg._closed_0`, a closed term the lambdas read, built once.
+static K_L_LEAN_META_LAZYDISCRTREE_INSTINHABITEDPREDISCRTREE_DEFAULT___REDARG___CLOSED__0:
+    lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+    let _x_1: lean_obj::Obj = lean_obj::Obj::boxed(0);
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LArray::<lean_obj::Obj>::new());
+    x_2
+});
+/// `Lean.Meta.LazyDiscrTree.instInhabitedPreDiscrTree.default._redArg._closed_1`, a closed term the lambdas read, built once.
+static K_L_LEAN_META_LAZYDISCRTREE_INSTINHABITEDPREDISCRTREE_DEFAULT___REDARG___CLOSED__1:
+    lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj =
+        K_L_LEAN_META_LAZYDISCRTREE_INSTINHABITEDPREDISCRTREE_DEFAULT___REDARG___CLOSED__0
+            .get()
+            .clone();
+    let x_2: lean_obj::Obj =
+        K_L_LEAN_META_LAZYDISCRTREE_INSTINHABITEDTRIE_DEFAULT___REDARG___CLOSED__2
+            .get()
+            .clone();
+    let x_3: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_2.clone(), x_1.clone()], 0).finish();
+    x_3
+});
+/// `Lean.Meta.LazyDiscrTree.instInhabitedTrie.default._closed_0`, a closed term the lambdas read, built once.
+static K_L_LEAN_META_LAZYDISCRTREE_INSTINHABITEDTRIE_DEFAULT___CLOSED__0: lean_obj::LeanLazy<
+    lean_obj::Obj,
+> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = {
+        let i1_2: lean_obj::Obj =
+            K_L_LEAN_META_LAZYDISCRTREE_INSTINHABITEDTRIE_DEFAULT___REDARG___CLOSED__4
+                .get()
+                .clone();
+        i1_2
+    };
+    x_1
+});
+/// `Lean.Meta.LazyDiscrTree.instInhabitedTrie.default._redArg._closed_0`, a closed term the lambdas read, built once.
+static K_L_LEAN_META_LAZYDISCRTREE_INSTINHABITEDTRIE_DEFAULT___REDARG___CLOSED__0:
+    lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+    let _x_1: lean_obj::Obj = lean_obj::Obj::boxed(0);
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LArray::<lean_obj::Obj>::new());
+    x_2
+});
+/// `Lean.Meta.LazyDiscrTree.instInhabitedTrie.default._redArg._closed_1`, a closed term the lambdas read, built once.
+static K_L_LEAN_META_LAZYDISCRTREE_INSTINHABITEDTRIE_DEFAULT___REDARG___CLOSED__1:
+    lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = lean_obj::Obj::boxed(0);
+    let x_2: lean_obj::Obj = lean_obj::Obj::boxed(16);
+    let x_3: lean_obj::Obj =
+        lean_obj::Value::into_obj(lean_obj::LArray::<lean_obj::Obj>::replicate(
+            <lean_obj::Nat as lean_obj::Value>::cast_ref(&x_2.clone())
+                .to_u64()
+                .expect("a small size") as usize,
+            x_1.clone(),
+        ));
+    x_3
+});
+/// `Lean.Meta.LazyDiscrTree.instInhabitedTrie.default._redArg._closed_2`, a closed term the lambdas read, built once.
+static K_L_LEAN_META_LAZYDISCRTREE_INSTINHABITEDTRIE_DEFAULT___REDARG___CLOSED__2:
+    lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj =
+        K_L_LEAN_META_LAZYDISCRTREE_INSTINHABITEDTRIE_DEFAULT___REDARG___CLOSED__1
+            .get()
+            .clone();
+    let x_2: lean_obj::Obj = lean_obj::Obj::boxed(0);
+    let x_3: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_2.clone(), x_1.clone()], 0).finish();
+    x_3
+});
+/// `Lean.Meta.LazyDiscrTree.instInhabitedTrie.default._redArg._closed_3`, a closed term the lambdas read, built once.
+static K_L_LEAN_META_LAZYDISCRTREE_INSTINHABITEDTRIE_DEFAULT___REDARG___CLOSED__3:
+    lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+    let _x_1: lean_obj::Obj = lean_obj::Obj::boxed(0);
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LArray::<lean_obj::Obj>::new());
+    x_2
+});
+/// `Lean.Meta.LazyDiscrTree.instInhabitedTrie.default._redArg._closed_4`, a closed term the lambdas read, built once.
+static K_L_LEAN_META_LAZYDISCRTREE_INSTINHABITEDTRIE_DEFAULT___REDARG___CLOSED__4:
+    lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj =
+        K_L_LEAN_META_LAZYDISCRTREE_INSTINHABITEDTRIE_DEFAULT___REDARG___CLOSED__3
+            .get()
+            .clone();
+    let x_2: lean_obj::Obj =
+        K_L_LEAN_META_LAZYDISCRTREE_INSTINHABITEDTRIE_DEFAULT___REDARG___CLOSED__2
+            .get()
+            .clone();
+    let x_3: lean_obj::Obj = lean_obj::Obj::boxed(0);
+    let x_4: lean_obj::Obj =
+        K_L_LEAN_META_LAZYDISCRTREE_INSTINHABITEDTRIE_DEFAULT___REDARG___CLOSED__0
+            .get()
+            .clone();
+    let x_5: lean_obj::Obj =
+        lean_obj::Obj::new_ctor(0, [x_4.clone(), x_3.clone(), x_2.clone(), x_1.clone()], 0)
+            .finish();
+    x_5
+});
+/// `Lean.Meta.instInhabitedKExprMap.default._closed_0`, a closed term the lambdas read, built once.
+static K_L_LEAN_META_INSTINHABITEDKEXPRMAP_DEFAULT___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> =
+    lean_obj::LeanLazy::new(|| {
+        let x_1: lean_obj::Obj = {
+            let i1_2: lean_obj::Obj =
+                K_L_LEAN_META_INSTINHABITEDKEXPRMAP_DEFAULT___REDARG___CLOSED__1
+                    .get()
+                    .clone();
+            i1_2
+        };
+        x_1
+    });
+/// `Lean.Meta.instInhabitedKExprMap.default._redArg._closed_0`, a closed term the lambdas read, built once.
+static K_L_LEAN_META_INSTINHABITEDKEXPRMAP_DEFAULT___REDARG___CLOSED__0: lean_obj::LeanLazy<
+    lean_obj::Obj,
+> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = {
+        let i2_2: lean_obj::Obj =
+            K_L_LEAN_PERSISTENTHASHMAP_MKEMPTYENTRIESARRAY___REDARG___CLOSED__0
+                .get()
+                .clone();
+        i2_2
+    };
+    x_1
+});
+/// `Lean.Meta.instInhabitedKExprMap.default._redArg._closed_1`, a closed term the lambdas read, built once.
+static K_L_LEAN_META_INSTINHABITEDKEXPRMAP_DEFAULT___REDARG___CLOSED__1: lean_obj::LeanLazy<
+    lean_obj::Obj,
+> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = K_L_LEAN_META_INSTINHABITEDKEXPRMAP_DEFAULT___REDARG___CLOSED__0
+        .get()
+        .clone();
+    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_1.clone()], 0).finish();
+    x_2
+});
+/// `Lean.PersistentHashMap.mkEmptyEntriesArray._redArg._closed_0`, a closed term the lambdas read, built once.
+static K_L_LEAN_PERSISTENTHASHMAP_MKEMPTYENTRIESARRAY___REDARG___CLOSED__0: lean_obj::LeanLazy<
+    lean_obj::Obj,
+> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = lean_obj::Obj::boxed(2);
+    let x_2: lean_obj::Obj = lean_obj::Obj::boxed(32);
+    let x_3: lean_obj::Obj =
+        lean_obj::Value::into_obj(lean_obj::LArray::<lean_obj::Obj>::replicate(
+            <lean_obj::Nat as lean_obj::Value>::cast_ref(&x_2.clone())
+                .to_u64()
+                .expect("a small size") as usize,
+            x_1.clone(),
+        ));
+    x_3
+});

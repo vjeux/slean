@@ -955,6 +955,52 @@ pub fn lean_language_inst_impl_lean_language_basic_3470488393_hyg_ctx_hyg_30()
         lean_obj::LString::new("SnapshotTree"),
     )
 }
+/// `Lean.Language.instInhabitedSnapshotTask`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_language_inst_inhabited_snapshot_task<A2: lean_obj::Value>(x_2: A2) -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
+    let x_3: lean_obj::Obj = {
+        let (i1_1,): (lean_obj::Obj,) = (x_2.clone(),);
+        let i1_2: lean_obj::Obj = lean_obj::Obj::boxed(0);
+        let i1_3: lean_obj::Obj =
+            K_L_LEAN_LANGUAGE_INSTINHABITEDSNAPSHOTTASK_DEFAULT___REDARG___CLOSED__0
+                .get()
+                .clone();
+        let i1_4: lean_obj::Obj =
+            lean_obj::Value::into_obj(lean_obj::LTask::<lean_obj::Obj>::pure(i1_1.clone()));
+        let i1_5: lean_obj::Obj = lean_obj::Obj::new_ctor(
+            0,
+            [i1_2.clone(), i1_3.clone(), i1_2.clone(), i1_4.clone()],
+            0,
+        )
+        .finish();
+        i1_5
+    };
+    x_3
+}
+/// `Lean.Language.instInhabitedSnapshotTask.default`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_language_inst_inhabited_snapshot_task_default<A2: lean_obj::Value>(
+    x_2: A2,
+) -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
+    let x_3: lean_obj::Obj = {
+        let (i1_1,): (lean_obj::Obj,) = (x_2.clone(),);
+        let i1_2: lean_obj::Obj = lean_obj::Obj::boxed(0);
+        let i1_3: lean_obj::Obj =
+            K_L_LEAN_LANGUAGE_INSTINHABITEDSNAPSHOTTASK_DEFAULT___REDARG___CLOSED__0
+                .get()
+                .clone();
+        let i1_4: lean_obj::Obj =
+            lean_obj::Value::into_obj(lean_obj::LTask::<lean_obj::Obj>::pure(i1_1.clone()));
+        let i1_5: lean_obj::Obj = lean_obj::Obj::new_ctor(
+            0,
+            [i1_2.clone(), i1_3.clone(), i1_2.clone(), i1_4.clone()],
+            0,
+        )
+        .finish();
+        i1_5
+    };
+    x_3
+}
 /// `Lean.Elab.ConfigEval.instEvalExprApplyNewGoals.evalExpr`: `declare_config_elab`'s derived `EvalExpr Lean.Meta.ApplyNewGoals` (`ensureEvalExpr`), config_eval's
 /// reader over the configuration's descriptor.
 pub fn lean_elab_config_eval_inst_eval_expr_apply_new_goals_eval_expr(
@@ -3500,3 +3546,13 @@ static K_L_LEAN_ELAB_TERM_INSTINHABITEDMATCHALTVIEW_DEFAULT___REDARG___CLOSED__1
             .finish();
     x_3
 });
+/// `Lean.Language.instInhabitedSnapshotTask.default._redArg._closed_0`, a closed term the lambdas read, built once.
+static K_L_LEAN_LANGUAGE_INSTINHABITEDSNAPSHOTTASK_DEFAULT___REDARG___CLOSED__0:
+    lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = lean_obj::Obj::boxed(0);
+    let x_2: lean_obj::Obj = call_l_lean_language_snapshottask_defaultreportingrange(&x_1);
+    x_2
+});
+lean_obj::import! {
+    fn call_l_lean_language_snapshottask_defaultreportingrange(a0: &lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Language_SnapshotTask_defaultReportingRange";
+}

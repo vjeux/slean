@@ -508,6 +508,26 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
         toolchain.display(),
         toolchain.display()
     );
+    // spec 017 FR9: leanchecker frees its import's regions after every value reaching them;
+    // checking a module with imports exits 0 (a dangling value crashed it at teardown).
+    let bin = toolchain.join("bin");
+    let path = std::env::var_os("PATH").unwrap_or_default();
+    let mut paths = vec![bin.clone()];
+    paths.extend(std::env::split_paths(&path));
+    let st = std::process::Command::new(bin.join("leanchecker"))
+        .arg("Init.Data.Nat.Basic")
+        .env(
+            "PATH",
+            std::env::join_paths(paths).map_err(|e| e.to_string())?,
+        )
+        .stdout(std::process::Stdio::null())
+        .status()
+        .map_err(|e| format!("leanchecker: {e}"))?;
+    if !st.success() {
+        return Err(format!(
+            "spec 017 FR9: `leanchecker Init.Data.Nat.Basic` with the new toolchain: {st}"
+        ));
+    }
     // The profile the toolchain was built with: the startup check picks its baseline by it.
     std::fs::write(toolchain.join("slean-profile.txt"), format!("{profile}\n"))
         .map_err(|e| e.to_string())?;

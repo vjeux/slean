@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: c5a6e5c566e628fc
+//! ports.txt fingerprint: 0f7b290b96b44650
 
 lean_obj::export! {
     module lean_compiler_lcnf = "Lean.Compiler.LCNF";
@@ -339,15 +339,40 @@ lean_obj::export! {
         boxed l_Lean_Compiler_LCNF_instInhabitedSignature_default___boxed;
         red_arg l_Lean_Compiler_LCNF_instInhabitedSignature_default___redArg(void) boxed l_Lean_Compiler_LCNF_instInhabitedSignature_default___redArg___boxed;
     }
+    port "Lean.Compiler.LCNF.instInhabitedCases" = crate::derived::lean_compiler_lcnf_inst_inhabited_cases {
+        fn l_Lean_Compiler_LCNF_instInhabitedCases(x0: u8 as lean_types::lean::compiler::lcnf::basic::Purity) -> lean_types::init::prelude::Inhabited<lean_types::lean::compiler::lcnf::basic::Cases>;
+        boxed l_Lean_Compiler_LCNF_instInhabitedCases___boxed;
+        red_arg l_Lean_Compiler_LCNF_instInhabitedCases___redArg(void) boxed l_Lean_Compiler_LCNF_instInhabitedCases___redArg___boxed;
+    }
+    port "Lean.Compiler.LCNF.instInhabitedParam" = crate::derived::lean_compiler_lcnf_inst_inhabited_param {
+        fn l_Lean_Compiler_LCNF_instInhabitedParam(x0: u8 as lean_types::lean::compiler::lcnf::basic::Purity) -> lean_types::init::prelude::Inhabited<lean_types::lean::compiler::lcnf::basic::Param>;
+        boxed l_Lean_Compiler_LCNF_instInhabitedParam___boxed;
+        red_arg l_Lean_Compiler_LCNF_instInhabitedParam___redArg(void) boxed l_Lean_Compiler_LCNF_instInhabitedParam___redArg___boxed;
+    }
+    port "Lean.Compiler.LCNF.instInhabitedLetDecl" = crate::derived::lean_compiler_lcnf_inst_inhabited_let_decl {
+        fn l_Lean_Compiler_LCNF_instInhabitedLetDecl(x0: u8 as lean_types::lean::compiler::lcnf::basic::Purity) -> lean_types::init::prelude::Inhabited<lean_types::lean::compiler::lcnf::basic::LetDecl>;
+        boxed l_Lean_Compiler_LCNF_instInhabitedLetDecl___boxed;
+        red_arg l_Lean_Compiler_LCNF_instInhabitedLetDecl___redArg(void) boxed l_Lean_Compiler_LCNF_instInhabitedLetDecl___redArg___boxed;
+    }
     port "Lean.Compiler.LCNF.instInhabitedDeclValue" = crate::derived::lean_compiler_lcnf_inst_inhabited_decl_value {
         fn l_Lean_Compiler_LCNF_instInhabitedDeclValue(x0: u8 as lean_types::lean::compiler::lcnf::basic::Purity) -> lean_types::init::prelude::Inhabited<lean_types::lean::compiler::lcnf::basic::DeclValue>;
         boxed l_Lean_Compiler_LCNF_instInhabitedDeclValue___boxed;
         red_arg l_Lean_Compiler_LCNF_instInhabitedDeclValue___redArg(void) boxed l_Lean_Compiler_LCNF_instInhabitedDeclValue___redArg___boxed;
     }
+    port "Lean.Compiler.LCNF.instInhabitedSignature" = crate::derived::lean_compiler_lcnf_inst_inhabited_signature {
+        fn l_Lean_Compiler_LCNF_instInhabitedSignature(x0: u8 as lean_types::lean::compiler::lcnf::basic::Purity) -> lean_types::init::prelude::Inhabited<lean_types::lean::compiler::lcnf::basic::Signature>;
+        boxed l_Lean_Compiler_LCNF_instInhabitedSignature___boxed;
+        red_arg l_Lean_Compiler_LCNF_instInhabitedSignature___redArg(void) boxed l_Lean_Compiler_LCNF_instInhabitedSignature___redArg___boxed;
+    }
     port "Lean.Compiler.LCNF.instInhabitedLetValue" = crate::derived::lean_compiler_lcnf_inst_inhabited_let_value {
         fn l_Lean_Compiler_LCNF_instInhabitedLetValue(x0: u8 as lean_types::lean::compiler::lcnf::basic::Purity) -> lean_types::init::prelude::Inhabited<lean_types::lean::compiler::lcnf::basic::LetValue>;
         boxed l_Lean_Compiler_LCNF_instInhabitedLetValue___boxed;
         red_arg l_Lean_Compiler_LCNF_instInhabitedLetValue___redArg(void) boxed l_Lean_Compiler_LCNF_instInhabitedLetValue___redArg___boxed;
+    }
+    port "Lean.Compiler.LCNF.instInhabitedDecl" = crate::derived::lean_compiler_lcnf_inst_inhabited_decl {
+        fn l_Lean_Compiler_LCNF_instInhabitedDecl(x0: u8 as lean_types::lean::compiler::lcnf::basic::Purity) -> lean_types::init::prelude::Inhabited<lean_types::lean::compiler::lcnf::basic::Decl>;
+        boxed l_Lean_Compiler_LCNF_instInhabitedDecl___boxed;
+        red_arg l_Lean_Compiler_LCNF_instInhabitedDecl___redArg(void) boxed l_Lean_Compiler_LCNF_instInhabitedDecl___redArg___boxed;
     }
     port "Lean.Compiler.LCNF.instInhabitedCode" = crate::derived::lean_compiler_lcnf_inst_inhabited_code {
         fn l_Lean_Compiler_LCNF_instInhabitedCode(x0: u8 as lean_types::lean::compiler::lcnf::basic::Purity) -> lean_types::init::prelude::Inhabited<lean_types::lean::compiler::lcnf::basic::Code>;
@@ -359,15 +384,33 @@ lean_obj::export! {
         boxed l_Lean_Compiler_LCNF_instInhabitedAlt___boxed;
         red_arg l_Lean_Compiler_LCNF_instInhabitedAlt___redArg(void) boxed l_Lean_Compiler_LCNF_instInhabitedAlt___redArg___boxed;
     }
+    port "Lean.Compiler.LCNF.instInhabitedCodeDecl" = crate::derived::lean_compiler_lcnf_inst_inhabited_code_decl {
+        fn l_Lean_Compiler_LCNF_instInhabitedCodeDecl(x0: u8 as lean_types::lean::compiler::lcnf::basic::Purity) -> lean_types::init::prelude::Inhabited<lean_types::lean::compiler::lcnf::basic::CodeDecl>;
+        boxed l_Lean_Compiler_LCNF_instInhabitedCodeDecl___boxed;
+        red_arg l_Lean_Compiler_LCNF_instInhabitedCodeDecl___redArg(void) boxed l_Lean_Compiler_LCNF_instInhabitedCodeDecl___redArg___boxed;
+    }
     port "Lean.Compiler.LCNF.instInhabitedArg" = crate::derived::lean_compiler_lcnf_inst_inhabited_arg {
         fn l_Lean_Compiler_LCNF_instInhabitedArg(x0: u8 as lean_types::lean::compiler::lcnf::basic::Purity) -> lean_types::init::prelude::Inhabited<lean_types::lean::compiler::lcnf::basic::Arg>;
         boxed l_Lean_Compiler_LCNF_instInhabitedArg___boxed;
         red_arg l_Lean_Compiler_LCNF_instInhabitedArg___redArg(void) boxed l_Lean_Compiler_LCNF_instInhabitedArg___redArg___boxed;
     }
+    port "Lean.Compiler.LCNF.instInhabitedFunDecl" = crate::derived::lean_compiler_lcnf_inst_inhabited_fun_decl {
+        fn l_Lean_Compiler_LCNF_instInhabitedFunDecl(x0: u8 as lean_types::lean::compiler::lcnf::basic::Purity) -> lean_types::init::prelude::Inhabited<lean_types::lean::compiler::lcnf::basic::FunDecl>;
+        boxed l_Lean_Compiler_LCNF_instInhabitedFunDecl___boxed;
+        red_arg l_Lean_Compiler_LCNF_instInhabitedFunDecl___redArg(void) boxed l_Lean_Compiler_LCNF_instInhabitedFunDecl___redArg___boxed;
+    }
+    port "Lean.Compiler.LCNF.LitValue.uint16.elim" = crate::derived::lean_compiler_lcnf_lit_value_uint16_elim {
+        fn l_Lean_Compiler_LCNF_LitValue_uint16_elim(x0: _ O, x1: lean_types::lean::compiler::lcnf::basic::LitValue, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Compiler_LCNF_LitValue_uint16_elim___redArg(x1, x3);
+    }
     port "Lean.Compiler.LCNF.CodeDecl.inc.elim" = crate::derived::lean_compiler_lcnf_code_decl_inc_elim {
         fn l_Lean_Compiler_LCNF_CodeDecl_inc_elim(x0: u8 as lean_types::lean::compiler::lcnf::basic::Purity, x1: _ O, x2: lean_types::lean::compiler::lcnf::basic::CodeDecl, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
         boxed l_Lean_Compiler_LCNF_CodeDecl_inc_elim___boxed;
         red_arg l_Lean_Compiler_LCNF_CodeDecl_inc_elim___redArg(x2, x4);
+    }
+    port "Lean.Compiler.LCNF.LitValue.nat.elim" = crate::derived::lean_compiler_lcnf_lit_value_nat_elim {
+        fn l_Lean_Compiler_LCNF_LitValue_nat_elim(x0: _ O, x1: lean_types::lean::compiler::lcnf::basic::LitValue, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Compiler_LCNF_LitValue_nat_elim___redArg(x1, x3);
     }
     port "Lean.Compiler.LCNF.LetValue.fap.elim" = crate::derived::lean_compiler_lcnf_let_value_fap_elim {
         fn l_Lean_Compiler_LCNF_LetValue_fap_elim(x0: u8 as lean_types::lean::compiler::lcnf::basic::Purity, x1: _ O, x2: lean_types::lean::compiler::lcnf::basic::LetValue, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
@@ -489,6 +532,10 @@ lean_obj::export! {
         boxed l_Lean_Compiler_LCNF_CodeDecl_let_elim___boxed;
         red_arg l_Lean_Compiler_LCNF_CodeDecl_let_elim___redArg(x2, x4);
     }
+    port "Lean.Compiler.LCNF.LitValue.uint64.elim" = crate::derived::lean_compiler_lcnf_lit_value_uint64_elim {
+        fn l_Lean_Compiler_LCNF_LitValue_uint64_elim(x0: _ O, x1: lean_types::lean::compiler::lcnf::basic::LitValue, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Compiler_LCNF_LitValue_uint64_elim___redArg(x1, x3);
+    }
     port "Lean.Compiler.LCNF.LetValue.fvar.elim" = crate::derived::lean_compiler_lcnf_let_value_fvar_elim {
         fn l_Lean_Compiler_LCNF_LetValue_fvar_elim(x0: u8 as lean_types::lean::compiler::lcnf::basic::Purity, x1: _ O, x2: lean_types::lean::compiler::lcnf::basic::LetValue, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
         boxed l_Lean_Compiler_LCNF_LetValue_fvar_elim___boxed;
@@ -508,6 +555,10 @@ lean_obj::export! {
         fn l_Lean_Compiler_LCNF_LetValue_erased_elim(x0: u8 as lean_types::lean::compiler::lcnf::basic::Purity, x1: _ O, x2: lean_types::lean::compiler::lcnf::basic::LetValue, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
         boxed l_Lean_Compiler_LCNF_LetValue_erased_elim___boxed;
         red_arg l_Lean_Compiler_LCNF_LetValue_erased_elim___redArg(x2, x4);
+    }
+    port "Lean.Compiler.LCNF.LitValue.uint8.elim" = crate::derived::lean_compiler_lcnf_lit_value_uint8_elim {
+        fn l_Lean_Compiler_LCNF_LitValue_uint8_elim(x0: _ O, x1: lean_types::lean::compiler::lcnf::basic::LitValue, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Compiler_LCNF_LitValue_uint8_elim___redArg(x1, x3);
     }
     port "Lean.Compiler.LCNF.LetValue.reset.elim" = crate::derived::lean_compiler_lcnf_let_value_reset_elim {
         fn l_Lean_Compiler_LCNF_LetValue_reset_elim(x0: u8 as lean_types::lean::compiler::lcnf::basic::Purity, x1: _ O, x2: lean_types::lean::compiler::lcnf::basic::LetValue, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
@@ -534,10 +585,19 @@ lean_obj::export! {
         boxed l_Lean_Compiler_LCNF_Alt_alt_elim___boxed;
         red_arg l_Lean_Compiler_LCNF_Alt_alt_elim___redArg(x2, x4);
     }
+    port "Lean.Compiler.LCNF.LitValue.str.elim" = crate::derived::lean_compiler_lcnf_lit_value_str_elim {
+        fn l_Lean_Compiler_LCNF_LitValue_str_elim(x0: _ O, x1: lean_types::lean::compiler::lcnf::basic::LitValue, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Compiler_LCNF_LitValue_str_elim___redArg(x1, x3);
+    }
     port "Lean.Compiler.LCNF.LetValue.unbox.elim" = crate::derived::lean_compiler_lcnf_let_value_unbox_elim {
         fn l_Lean_Compiler_LCNF_LetValue_unbox_elim(x0: u8 as lean_types::lean::compiler::lcnf::basic::Purity, x1: _ O, x2: lean_types::lean::compiler::lcnf::basic::LetValue, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
         boxed l_Lean_Compiler_LCNF_LetValue_unbox_elim___boxed;
         red_arg l_Lean_Compiler_LCNF_LetValue_unbox_elim___redArg(x2, x4);
+    }
+    port "Lean.Compiler.LCNF.LitValue.ctorElim" = crate::derived::lean_compiler_lcnf_lit_value_ctor_elim {
+        fn l_Lean_Compiler_LCNF_LitValue_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_types::lean::compiler::lcnf::basic::LitValue, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Compiler_LCNF_LitValue_ctorElim___boxed;
+        red_arg l_Lean_Compiler_LCNF_LitValue_ctorElim___redArg(x2, x4);
     }
     port "Lean.Compiler.LCNF.CodeDecl.oset.elim" = crate::derived::lean_compiler_lcnf_code_decl_oset_elim {
         fn l_Lean_Compiler_LCNF_CodeDecl_oset_elim(x0: u8 as lean_types::lean::compiler::lcnf::basic::Purity, x1: _ O, x2: lean_types::lean::compiler::lcnf::basic::CodeDecl, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
@@ -589,6 +649,10 @@ lean_obj::export! {
         boxed l_Lean_Compiler_LCNF_Code_del_elim___boxed;
         red_arg l_Lean_Compiler_LCNF_Code_del_elim___redArg(x2, x4);
     }
+    port "Lean.Compiler.LCNF.LitValue.uint32.elim" = crate::derived::lean_compiler_lcnf_lit_value_uint32_elim {
+        fn l_Lean_Compiler_LCNF_LitValue_uint32_elim(x0: _ O, x1: lean_types::lean::compiler::lcnf::basic::LitValue, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Compiler_LCNF_LitValue_uint32_elim___redArg(x1, x3);
+    }
     port "Lean.Compiler.LCNF.Code.sset.elim" = crate::derived::lean_compiler_lcnf_code_sset_elim {
         fn l_Lean_Compiler_LCNF_Code_sset_elim(x0: u8 as lean_types::lean::compiler::lcnf::basic::Purity, x1: _ O, x2: lean_types::lean::compiler::lcnf::basic::Code, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
         boxed l_Lean_Compiler_LCNF_Code_sset_elim___boxed;
@@ -613,6 +677,10 @@ lean_obj::export! {
         fn l_Lean_Compiler_LCNF_Code_setTag_elim(x0: u8 as lean_types::lean::compiler::lcnf::basic::Purity, x1: _ O, x2: lean_types::lean::compiler::lcnf::basic::Code, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
         boxed l_Lean_Compiler_LCNF_Code_setTag_elim___boxed;
         red_arg l_Lean_Compiler_LCNF_Code_setTag_elim___redArg(x2, x4);
+    }
+    port "Lean.Compiler.LCNF.LitValue.usize.elim" = crate::derived::lean_compiler_lcnf_lit_value_usize_elim {
+        fn l_Lean_Compiler_LCNF_LitValue_usize_elim(x0: _ O, x1: lean_types::lean::compiler::lcnf::basic::LitValue, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Compiler_LCNF_LitValue_usize_elim___redArg(x1, x3);
     }
     port "Lean.Compiler.LCNF.DeclValue.ctorElim" = crate::derived::lean_compiler_lcnf_decl_value_ctor_elim {
         fn l_Lean_Compiler_LCNF_DeclValue_ctorElim(x0: u8 as lean_types::lean::compiler::lcnf::basic::Purity, x1: _ O, x2: &lean_obj::Nat, x3: lean_types::lean::compiler::lcnf::basic::DeclValue, x4: _ O, x5: lean_obj::Obj) -> lean_obj::Obj;

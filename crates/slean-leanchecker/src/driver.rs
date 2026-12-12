@@ -151,6 +151,12 @@ pub fn replay_from_imports(module: Name) -> Result<(), IoError> {
     }
     let kenv = lean_calls::lean::environment::to_kernel_env(env.clone());
     kernel_replay(new_constants, kenv)?;
+    // spec 017 FR9: Lean's IR decs these before the call; their headers live in the regions
+    // freed next (the module's own parts, the import state).
+    drop(parts);
+    drop(module_data);
+    drop(s);
+    drop(state);
     lean_calls::lean::environment::free_regions(env)?;
     Ok(())
 }

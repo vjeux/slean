@@ -3098,7 +3098,9 @@ fn derived_exports(tdb: &TypeDb, lib: &std::path::Path) -> Result<(), String> {
     // A declaration's IR by name: its module is the nearest constant's it is named under.
     let lookup = |n: &slean_ir::name::Name| -> Option<slean_ir::types::Decl> {
         let full = n.to_string();
-        let mut base = full.as_str();
+        // A specialization is in the module of the declaration it was made in (spec 016
+        // FR38's `made_in`: `f._at_.g.spec_0` in `g`'s).
+        let mut base = made_in(&full).0;
         let module = loop {
             if let Some(m) = tdb.module_of(base) {
                 break m;
@@ -3112,6 +3114,14 @@ fn derived_exports(tdb: &TypeDb, lib: &std::path::Path) -> Result<(), String> {
             .cloned()
     };
     let is_constant = |n: &slean_ir::name::Name| tdb.record(&n.to_string()).is_some();
+    // A type's constructors' tags and object field counts, from their layouts.
+    let ctor_sizes = |ty: &slean_ir::name::Name| -> Option<Vec<(u32, u32)>> {
+        let ind = tdb.inductive(&ty.to_string())?;
+        ind.ctors
+            .iter()
+            .map(|c| tdb.layouts.get(c).map(|l| (l.cidx, l.num_objs)))
+            .collect()
+    };
     let mut lams: std::collections::BTreeMap<String, lean_abi_gen::derive_lams::Lams<'_>> =
         Default::default();
     let skipped_defaults = tdb.inhabited_skipped.lock().expect("inhabited").clone();
@@ -3164,9 +3174,9 @@ fn derived_exports(tdb: &TypeDb, lib: &std::path::Path) -> Result<(), String> {
         let Some(ir) = module_ir(&module) else {
             continue;
         };
-        let l = lams
-            .entry(c.to_string())
-            .or_insert_with(|| lean_abi_gen::derive_lams::Lams::new(&lookup, &is_constant));
+        let l = lams.entry(c.to_string()).or_insert_with(|| {
+            lean_abi_gen::derive_lams::Lams::new(&lookup, &is_constant).with_ctor_sizes(&ctor_sizes)
+        });
         let mut prefixes = vec![format!("{default}._lam_")];
         // A default with parameters (a structure's own, `PackageConfig (p n : Name)`) is a
         // function too: FR46 generates nullary constants only.
@@ -3344,6 +3354,24 @@ fn derived_exports(tdb: &TypeDb, lib: &std::path::Path) -> Result<(), String> {
                 .get_mut(c)
                 .expect("a derived crate")
                 .push(format!("{eval} = derived::{f}"));
+            // The instance object (a one-method class: the closure itself), unless another
+            // generator or a hand port writes it.
+            let arity = lookup(&slean_ir::name::Name::from_dotted(&eval)).and_then(|d| match d {
+                slean_ir::types::Decl::Fdecl { params, .. } => Some(params.len()),
+                _ => None,
+            });
+            if let Some(n) = arity
+                && !other_gen.contains(&inst)
+                && !hand_ported.contains(&inst)
+            {
+                code.get_mut(c).expect("a derived crate").push_str(&format!(
+                    "lean_obj::import! {{\n    /// The closure compiled code builds over `{eval}`.\n    pap fn {fi}_closure() -> lean_obj::closure::Closure = \"{sym}___boxed\" / {n};\n}}\n/// `{inst}`: the closure over its one method.\npub fn {fi}() -> lean_obj::Obj {{\n    lean_obj::Value::into_obj({fi}_closure())\n}}\n"
+                ));
+                entries
+                    .get_mut(c)
+                    .expect("a derived crate")
+                    .push(format!("{inst} = derived::{fi}"));
+            }
             continue;
         }
         code.get_mut(c).expect("a derived crate").push_str(&format!(
@@ -3478,9 +3506,9 @@ fn derived_exports(tdb: &TypeDb, lib: &std::path::Path) -> Result<(), String> {
             f = format!("{base}_{k}");
             k += 1;
         }
-        let l = lams
-            .entry(c.to_string())
-            .or_insert_with(|| lean_abi_gen::derive_lams::Lams::new(&lookup, &is_constant));
+        let l = lams.entry(c.to_string()).or_insert_with(|| {
+            lean_abi_gen::derive_lams::Lams::new(&lookup, &is_constant).with_ctor_sizes(&ctor_sizes)
+        });
         match l.lambda_fn(&d, &f, true) {
             Ok(src) => {
                 code.get_mut(c).expect("a derived crate").push_str(&src);

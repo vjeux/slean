@@ -109,6 +109,9 @@ pub struct Lams<'a> {
     is_constant: &'a dyn Fn(&Name) -> bool,
     /// The closures built over compiled functions: their `lean_obj::import!` `pap` lines.
     pub paps: BTreeMap<String, String>,
+    /// A type's constructors' tags and object field counts (from their layouts): a `case`'s
+    /// default alternative left with one constructor reads that one's fields.
+    ctor_sizes: Option<&'a dyn Fn(&Name) -> Option<Vec<(u32, u32)>>>,
     /// How deep calls are inlined now (a bound: straight-line bodies only call further down).
     depth: u32,
     /// The C symbols read through `lean_obj::global!` statics.
@@ -126,6 +129,7 @@ impl<'a> Lams<'a> {
             lookup,
             is_constant,
             paps: BTreeMap::new(),
+            ctor_sizes: None,
             depth: 0,
             globals: BTreeSet::new(),
             statics: BTreeMap::new(),
@@ -145,6 +149,13 @@ impl<'a> Lams<'a> {
             (self.globals, self.statics, self.paps) = saved;
         }
         r
+    }
+
+    /// Reads a `case`'s default alternative through the constructors' tags and object field
+    /// counts per type.
+    pub fn with_ctor_sizes(mut self, f: &'a dyn Fn(&Name) -> Option<Vec<(u32, u32)>>) -> Self {
+        self.ctor_sizes = Some(f);
+        self
     }
 
     /// [`Self::lambda_fn`]'s work. A `typed` function is an environment constant's (an instance
@@ -480,6 +491,83 @@ impl<'a> Lams<'a> {
                                 .collect::<Result<_, _>>()?;
                             format!("lean_obj::Value::into_obj({ident}({}))", vs.join(", "))
                         }
+                        // A call of another declaration's compiled function (not an extern):
+                        // its C symbol, imported with its IR signature (a borrowed parameter
+                        // by reference, an erased one `box(0)`).
+                        Expr::Fap(c, args)
+                            if (self.is_constant)(c)
+                                && !args.is_empty()
+                                && !matches!(
+                                    c.to_string().as_str(),
+                                    "Array.mkEmpty"
+                                        | "Array.emptyWithCapacity"
+                                        | "Array.replicate"
+                                        | "Array.push"
+                                        | "Task.pure"
+                                ) =>
+                        {
+                            let d = (self.lookup)(c).ok_or_else(|| format!("{c}: no IR"))?;
+                            let Decl::Fdecl {
+                                params, ty: rty, ..
+                            } = &d
+                            else {
+                                return Err(format!("{c}: an extern"));
+                            };
+                            if params.len() != args.len() {
+                                return Err(format!("{c}: applied to {} arguments", args.len()));
+                            }
+                            let ret =
+                                rust_ty(rty).ok_or_else(|| format!("{c}: returns {rty:?}"))?;
+                            let sym = c.mangle("l_");
+                            let words: Vec<String> = sym
+                                .to_ascii_lowercase()
+                                .split('_')
+                                .filter(|w| !w.is_empty())
+                                .map(str::to_string)
+                                .collect();
+                            let ident = format!("call_{}", words.join("_"));
+                            let mut ps = Vec::new();
+                            let mut vs = Vec::new();
+                            for (i, (p, a)) in params.iter().zip(args).enumerate() {
+                                let (pt, v) = match (&p.ty, a) {
+                                    (IrType::Void, _) => {
+                                        return Err(format!("{c}: an IO function"));
+                                    }
+                                    (IrType::Erased, _) | (_, Arg::Erased) => (
+                                        "lean_obj::Obj".to_string(),
+                                        "lean_obj::Obj::boxed(0)".to_string(),
+                                    ),
+                                    (t, Arg::Var(y)) if is_obj(t) => {
+                                        match (p.borrow, held.get(y)) {
+                                            (true, Some(Held::Borrowed)) => {
+                                                ("&lean_obj::Obj".to_string(), format!("x_{y}"))
+                                            }
+                                            (true, Some(Held::Owned)) => {
+                                                ("&lean_obj::Obj".to_string(), format!("&x_{y}"))
+                                            }
+                                            (false, Some(Held::Owned | Held::Borrowed)) => (
+                                                "lean_obj::Obj".to_string(),
+                                                format!("x_{y}.clone()"),
+                                            ),
+                                            _ => return Err(format!("{c}: argument x_{y}")),
+                                        }
+                                    }
+                                    (t, Arg::Var(y)) => match (rust_ty(t), held.get(y)) {
+                                        (Some(r), Some(Held::Scalar)) => {
+                                            (r.to_string(), format!("x_{y}"))
+                                        }
+                                        _ => return Err(format!("{c}: argument x_{y}")),
+                                    },
+                                };
+                                ps.push(format!("a{i}: {pt}"));
+                                vs.push(v);
+                            }
+                            self.paps.insert(
+                                ident.clone(),
+                                format!("    fn {ident}({}) -> {ret} = {sym:?};\n", ps.join(", ")),
+                            );
+                            format!("{ident}({})", vs.join(", "))
+                        }
                         // A call of an auxiliary declaration (`default._redArg inst`), not an
                         // environment constant: closed when its arguments are all erased, else
                         // its straight-line body inline over the arguments.
@@ -492,6 +580,35 @@ impl<'a> Lams<'a> {
                             match closed {
                                 Some(v) => v,
                                 None => self.inline(c, args, &held)?,
+                            }
+                        }
+                        // A few runtime externs (`Array.replicate`, `Array.push`, `Task.pure`).
+                        Expr::Fap(c, args)
+                            if matches!(
+                                c.to_string().as_str(),
+                                "Array.replicate" | "Array.push" | "Task.pure"
+                            ) =>
+                        {
+                            let vs: Vec<String> = args
+                                .iter()
+                                .map(|a| arg(a, &held))
+                                .collect::<Result<_, _>>()?;
+                            match (c.to_string().as_str(), &vs[..]) {
+                                ("Array.replicate", [_, n, v]) => format!(
+                                    "lean_obj::Value::into_obj(lean_obj::LArray::<lean_obj::Obj>::replicate(<lean_obj::Nat as lean_obj::Value>::cast_ref(&{n}).to_u64().expect(\"a small size\") as usize, {v}))"
+                                ),
+                                ("Array.push", [_, a, v]) => format!(
+                                    "lean_obj::Value::into_obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj({a}).push({v}))"
+                                ),
+                                ("Task.pure", [_, v]) => format!(
+                                    "lean_obj::Value::into_obj(lean_obj::LTask::<lean_obj::Obj>::pure({v}))"
+                                ),
+                                _ => {
+                                    return Err(format!(
+                                        "{name}: {c} applied to {} arguments",
+                                        vs.len()
+                                    ));
+                                }
                             }
                         }
                         // `#[]` of any capacity (`Array.mkEmpty ◾ 0`).
@@ -637,7 +754,34 @@ impl<'a> Lams<'a> {
                         }
                         Alt::Default(_) => {
                             default = true;
-                            ("_".to_string(), sizes.clone())
+                            // The one constructor the listed ones leave (the compiler makes
+                            // the last alternative the default).
+                            let listed: Vec<u32> = alts
+                                .iter()
+                                .filter_map(|a| match a {
+                                    Alt::Ctor(i, _) => Some(i.cidx),
+                                    Alt::Default(_) => None,
+                                })
+                                .collect();
+                            let mut s = sizes.clone();
+                            // The type, from a listed constructor's name (`tid` is `obj`).
+                            let ty = alts.iter().find_map(|a| match a {
+                                Alt::Ctor(i, _) => Some(i.name.prefix()),
+                                Alt::Default(_) => None,
+                            });
+                            if let Some(all) = ty.and_then(|t| self.ctor_sizes.and_then(|f| f(&t)))
+                            {
+                                let left: Vec<&(u32, u32)> =
+                                    all.iter().filter(|(c, _)| !listed.contains(c)).collect();
+                                // Every constructor it covers has the same object fields
+                                // (the scalar ones the projections read).
+                                if let Some((_, n)) = left.first()
+                                    && left.iter().all(|(_, m)| m == n)
+                                {
+                                    s.insert(*x, *n);
+                                }
+                            }
+                            ("_".to_string(), s)
                         }
                     };
                     let (ls, r) =
@@ -1038,8 +1182,56 @@ mod tests {
         assert!(src.contains("_ => {  i1_2 }"), "{src}");
     }
 
-    /// spec 002 FR17: a body with a call, or reading a closed term with no IR, is refused (its
-    /// lambda stays compiled) and records nothing.
+    /// A call of another declaration's compiled function is its C symbol imported with the
+    /// IR signature: a borrowed parameter by reference, an owned one a new reference, an
+    /// erased one `box(0)`.
+    #[test]
+    fn closure_calling_a_compiled_function() {
+        let g = fdecl(
+            "Lean.g",
+            vec![
+                p(1, true, IrType::Object),
+                p(2, false, IrType::Object),
+                p(3, false, IrType::Erased),
+            ],
+            vec![],
+            Terminal::Ret(Arg::Var(2)),
+        );
+        let lookup = move |n: &Name| {
+            [g.clone()]
+                .into_iter()
+                .find(|d| matches!(d, Decl::Fdecl { name, .. } if name == n))
+        };
+        let constant = |_: &Name| true;
+        let mut lams = Lams::new(&lookup, &constant);
+        let lam = fdecl(
+            "Lean.instInhabitedT.default._lam_0",
+            vec![p(1, false, IrType::Object), p(2, true, IrType::Object)],
+            vec![Instr::Vdecl(
+                3,
+                IrType::Object,
+                Expr::Fap(
+                    Name::from_dotted("Lean.g"),
+                    vec![Arg::Var(1), Arg::Var(2), Arg::Erased],
+                ),
+            )],
+            Terminal::Ret(Arg::Var(3)),
+        );
+        let src = lams.lambda_fn(&lam, "lam_0", false).expect("translated");
+        assert!(
+            src.contains("call_l_lean_g(&x_1, x_2.clone(), lean_obj::Obj::boxed(0))"),
+            "{src}"
+        );
+        assert_eq!(
+            lams.paps.get("call_l_lean_g").map(String::as_str),
+            Some(
+                "    fn call_l_lean_g(a0: &lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::Obj = \"l_Lean_g\";\n"
+            )
+        );
+    }
+
+    /// spec 002 FR17: a body calling a function with no IR, or reading a closed term with none, is
+    /// refused (its lambda stays compiled) and records nothing.
     #[test]
     fn closure_with_a_call_is_refused() {
         let lookup = |_: &Name| None;
