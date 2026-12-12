@@ -11,6 +11,7 @@
 /// The exported functions of the derived instances (`cargo xtask abi-gen --safe`, spec 002 FR17).
 #[path = "gen/derived.rs"]
 pub mod derived;
+pub mod init_globals;
 
 pub mod ac;
 pub mod action;
