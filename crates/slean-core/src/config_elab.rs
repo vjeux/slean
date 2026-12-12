@@ -17,9 +17,14 @@ pub type ElabConfigFn =
 
 static ENGINE: OnceLock<ElabConfigFn> = OnceLock::new();
 
-/// Registers the engine (slean-elab's start-up; a second registration is ignored).
+/// Registers the engine (slean-elab's start-up). A second registration must name the same
+/// function: it is a no-op, and a different one is a start-up bug (debug builds assert it).
 pub fn register(f: ElabConfigFn) {
-    let _ = ENGINE.set(f);
+    let registered = *ENGINE.get_or_init(|| f);
+    debug_assert!(
+        std::ptr::fn_addr_eq(registered, f),
+        "slean_core::config_elab: a second, different configuration engine was registered"
+    );
 }
 
 /// The registered engine on `cfg` over `init`. A missing registration is a bug in the binary's
