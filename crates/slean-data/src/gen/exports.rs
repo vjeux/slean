@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 7c39f187ef31f5d5
+//! ports.txt fingerprint: 82d744c78f5e4ed5
 
 lean_obj::export! {
     module lean = "Lean";
@@ -14305,6 +14305,7 @@ lean_obj::export! {
         boxed l_Lean_PersistentHashMap_forIn___boxed;
         red_arg l_Lean_PersistentHashMap_forIn___redArg(x6, x7 borrowed, x8, x9) boxed l_Lean_PersistentHashMap_forIn___redArg___boxed;
     }
+    global l_Lean_PersistentHashMap_instToStringStats = crate::gen_constants::c_l_lean_persistenthashmap_insttostringstats;
 }
 
 lean_obj::export! {
