@@ -505,18 +505,43 @@ pub mod entries {
     pub fn is_section_variable(m: &mut TermM<'_>, e: &Expr) -> R<bool> {
         Ok(super::is_section_variable(m, e))
     }
+    #[lean_obj::builtin_quot_precheck(
+        "ident",
+        decl = "Lean.Elab.Term.Quotation.precheckIdent",
+        lean_src = "Lean/Elab/Quotation/Precheck.lean:99"
+    )]
     pub fn precheck_ident(m: &mut PrecheckM<'_>, stx: Syntax) -> R<()> {
         super::precheck_ident(m, &stx)
     }
+    #[lean_obj::builtin_quot_precheck(
+        "Lean.Parser.Term.app",
+        decl = "Lean.Elab.Term.Quotation.precheckApp",
+        lean_src = "Lean/Elab/Quotation/Precheck.lean:126"
+    )]
     pub fn precheck_app(m: &mut PrecheckM<'_>, stx: Syntax) -> R<()> {
         super::precheck_app(m, &stx)
     }
+    #[lean_obj::builtin_quot_precheck(
+        "Lean.Parser.Term.typeAscription",
+        decl = "Lean.Elab.Term.Quotation.precheckTypeAscription",
+        lean_src = "Lean/Elab/Quotation/Precheck.lean:136"
+    )]
     pub fn precheck_type_ascription(m: &mut PrecheckM<'_>, stx: Syntax) -> R<()> {
         super::precheck_type_ascription(m, &stx)
     }
+    #[lean_obj::builtin_quot_precheck(
+        "Lean.Parser.Term.explicit",
+        decl = "Lean.Elab.Term.Quotation.precheckExplicit",
+        lean_src = "Lean/Elab/Quotation/Precheck.lean:143"
+    )]
     pub fn precheck_explicit(m: &mut PrecheckM<'_>, stx: Syntax) -> R<()> {
         super::precheck_explicit(m, &stx)
     }
+    #[lean_obj::builtin_quot_precheck(
+        "choice",
+        decl = "Lean.Elab.Term.Quotation.precheckChoice",
+        lean_src = "Lean/Elab/Quotation/Precheck.lean:148"
+    )]
     pub fn precheck_choice(m: &mut PrecheckM<'_>, stx: &Syntax) -> R<()> {
         super::precheck_choice(m, stx)
     }
@@ -534,28 +559,68 @@ pub mod entries {
     ) -> R<Expr> {
         super::elab_prechecked_quot(m, stx, expected_type_q)
     }
+    #[lean_obj::builtin_quot_precheck(
+        "Lean.Parser.Term.binrel",
+        decl = "Lean.Elab.Term.Quotation.precheckBinrel",
+        lean_src = "Lean/Elab/Quotation/Precheck.lean:163"
+    )]
     pub fn precheck_binrel(m: &mut PrecheckM<'_>, stx: Syntax) -> R<()> {
         precheck_tree(m, &stx, "binrel", 2)
     }
+    #[lean_obj::builtin_quot_precheck(
+        "Lean.Parser.Term.binrel_no_prop",
+        decl = "Lean.Elab.Term.Quotation.precheckBinrelNoProp",
+        lean_src = "Lean/Elab/Quotation/Precheck.lean:167"
+    )]
     pub fn precheck_binrel_no_prop(m: &mut PrecheckM<'_>, stx: Syntax) -> R<()> {
         precheck_tree(m, &stx, "binrel_no_prop", 2)
     }
+    #[lean_obj::builtin_quot_precheck(
+        "Lean.Parser.Term.binop",
+        decl = "Lean.Elab.Term.Quotation.precheckBinop",
+        lean_src = "Lean/Elab/Quotation/Precheck.lean:171"
+    )]
     pub fn precheck_binop(m: &mut PrecheckM<'_>, stx: Syntax) -> R<()> {
         precheck_tree(m, &stx, "binop", 2)
     }
+    #[lean_obj::builtin_quot_precheck(
+        "Lean.Parser.Term.binop_lazy",
+        decl = "Lean.Elab.Term.Quotation.precheckBinopLazy",
+        lean_src = "Lean/Elab/Quotation/Precheck.lean:175"
+    )]
     pub fn precheck_binop_lazy(m: &mut PrecheckM<'_>, stx: Syntax) -> R<()> {
         precheck_tree(m, &stx, "binop_lazy", 2)
     }
+    #[lean_obj::builtin_quot_precheck(
+        "Lean.Parser.Term.leftact",
+        decl = "Lean.Elab.Term.Quotation.precheckLeftact",
+        lean_src = "Lean/Elab/Quotation/Precheck.lean:179"
+    )]
     pub fn precheck_leftact(m: &mut PrecheckM<'_>, stx: Syntax) -> R<()> {
         precheck_tree(m, &stx, "leftact", 2)
     }
+    #[lean_obj::builtin_quot_precheck(
+        "Lean.Parser.Term.rightact",
+        decl = "Lean.Elab.Term.Quotation.precheckRightact",
+        lean_src = "Lean/Elab/Quotation/Precheck.lean:183"
+    )]
     pub fn precheck_rightact(m: &mut PrecheckM<'_>, stx: Syntax) -> R<()> {
         precheck_tree(m, &stx, "rightact", 2)
     }
+    #[lean_obj::builtin_quot_precheck(
+        "Lean.Parser.Term.unop",
+        decl = "Lean.Elab.Term.Quotation.precheckUnop",
+        lean_src = "Lean/Elab/Quotation/Precheck.lean:187"
+    )]
     pub fn precheck_unop(m: &mut PrecheckM<'_>, stx: Syntax) -> R<()> {
         precheck_tree(m, &stx, "unop", 1)
     }
     /// `precheckHygieneInfo`: nothing to check.
+    #[lean_obj::builtin_quot_precheck(
+        "Lean.Parser.Term.hygieneInfo",
+        decl = "Lean.Elab.Term.Quotation.precheckHygieneInfo",
+        lean_src = "Lean/Elab/Quotation/Precheck.lean:191"
+    )]
     pub fn precheck_hygiene_info(_m: &mut PrecheckM<'_>, _stx: &Syntax) -> R<()> {
         Ok(())
     }

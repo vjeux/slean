@@ -1043,6 +1043,11 @@ pub mod exports {
         super::elab_contract_e_posts(m, stx, expected_type_q.get())
     }
 
+    #[lean_obj::builtin_do_elem_elab(
+        "Lean.Parser.Term.doAssertion",
+        decl = "Lean.Elab.Tactic.Do.elabDoAssertion",
+        lean_src = "Lean/Elab/Tactic/Do/Contract.lean:230"
+    )]
     pub fn elab_do_assertion(
         m: &mut lean_types::monad::DoElabM<'_>,
         stx: lean_types::init::prelude::TSyntax,

@@ -142,6 +142,11 @@ pub fn elab_do_catch(
 
 /// `elabDoTry`: `try` with `catch` handlers and a `finally` block, the effects of the bodies
 /// forwarded through a transformer stack (`tryCatch` and `tryFinally` are not tail-resumptive).
+#[lean_obj::builtin_do_elem_elab(
+    "Lean.Parser.Term.doTry",
+    decl = "Lean.Elab.Do.elabDoTry",
+    lean_src = "Lean/Elab/BuiltinDo/TryCatch.lean:45"
+)]
 pub fn elab_do_try(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<Expr> {
     // `(doTry| try $trySeq:doSeq $[$catches]* $[finally $finSeq?]?)`
     let s = raw(&stx);

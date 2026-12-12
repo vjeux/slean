@@ -17,6 +17,11 @@ static K_DO_RETURN: LeanLazy<Name> =
     LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "doReturn"]));
 
 /// `elabDoReturn`: `return e?`, through the return continuation.
+#[lean_obj::builtin_do_elem_elab(
+    "Lean.Parser.Term.doReturn",
+    decl = "Lean.Elab.Do.elabDoReturn",
+    lean_src = "Lean/Elab/BuiltinDo/Jump.lean:19"
+)]
 pub fn elab_do_return(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<Expr> {
     // `(doReturn| return $[$e?]?)`
     let s = Syntax::cast_ref(stx.as_obj()).clone();
@@ -64,6 +69,11 @@ pub fn elab_do_return(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<E
 }
 
 /// `elabDoBreak`: `break`, through the break continuation.
+#[lean_obj::builtin_do_elem_elab(
+    "Lean.Parser.Term.doBreak",
+    decl = "Lean.Elab.Do.elabDoBreak",
+    lean_src = "Lean/Elab/BuiltinDo/Jump.lean:31"
+)]
 pub fn elab_do_break(m: &mut DoElabM<'_>, _stx: &TSyntax, dec: DoElemCont) -> R<Expr> {
     let Some(break_cont) = get_break_cont(m)?.get().cloned() else {
         return throw_error(m, text("`break` must be nested inside a loop"));
@@ -74,6 +84,11 @@ pub fn elab_do_break(m: &mut DoElabM<'_>, _stx: &TSyntax, dec: DoElemCont) -> R<
 }
 
 /// `elabDoContinue`: `continue`, through the continue continuation.
+#[lean_obj::builtin_do_elem_elab(
+    "Lean.Parser.Term.doContinue",
+    decl = "Lean.Elab.Do.elabDoContinue",
+    lean_src = "Lean/Elab/BuiltinDo/Jump.lean:37"
+)]
 pub fn elab_do_continue(m: &mut DoElabM<'_>, _stx: &TSyntax, dec: DoElemCont) -> R<Expr> {
     let Some(continue_cont) = get_continue_cont(m)?.get().cloned() else {
         return throw_error(m, text("`continue` must be nested inside a loop"));

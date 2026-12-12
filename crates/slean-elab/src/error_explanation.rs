@@ -246,6 +246,41 @@ pub mod term_entries {
     use super::*;
 
     /// `elabCheckedNamedError` (a `TermElab`).
+    #[lean_obj::builtin_term_elab(
+        "Lean.Parser.Term.throwNamedErrorMacro",
+        decl = "Lean.Elab.ErrorExplanation.elabCheckedNamedError",
+        lean_src = "Lean/Elab/ErrorExplanation.lean:65"
+    )]
+    #[lean_obj::builtin_term_elab(
+        "Lean.Parser.Term.throwNamedErrorAtMacro",
+        decl = "Lean.Elab.ErrorExplanation.elabCheckedNamedError",
+        lean_src = "Lean/Elab/ErrorExplanation.lean:65",
+        ordinal = "1"
+    )]
+    #[lean_obj::builtin_term_elab(
+        "Lean.Parser.Term.logNamedErrorMacro",
+        decl = "Lean.Elab.ErrorExplanation.elabCheckedNamedError",
+        lean_src = "Lean/Elab/ErrorExplanation.lean:65",
+        ordinal = "2"
+    )]
+    #[lean_obj::builtin_term_elab(
+        "Lean.Parser.Term.logNamedErrorAtMacro",
+        decl = "Lean.Elab.ErrorExplanation.elabCheckedNamedError",
+        lean_src = "Lean/Elab/ErrorExplanation.lean:65",
+        ordinal = "3"
+    )]
+    #[lean_obj::builtin_term_elab(
+        "Lean.Parser.Term.logNamedWarningMacro",
+        decl = "Lean.Elab.ErrorExplanation.elabCheckedNamedError",
+        lean_src = "Lean/Elab/ErrorExplanation.lean:65",
+        ordinal = "4"
+    )]
+    #[lean_obj::builtin_term_elab(
+        "Lean.Parser.Term.logNamedWarningAtMacro",
+        decl = "Lean.Elab.ErrorExplanation.elabCheckedNamedError",
+        lean_src = "Lean/Elab/ErrorExplanation.lean:65",
+        ordinal = "5"
+    )]
     pub fn elab_checked_named_error(
         m: &mut lean_types::monad::TermM<'_>,
         stx: Syntax,
