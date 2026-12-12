@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: a27a70a2ddfb75ce
+//! ports.txt fingerprint: fc30899821a11c42
 
 lean_obj::export! {
     module lean_elab_deriving_typename = "Lean.Elab.Deriving.TypeName";
@@ -46,6 +46,19 @@ lean_obj::export! {
     globals [l___private_Lean_Elab_Tactic_AutoTry_0__Lean_Elab_Tactic_AutoTry_autoTry_onEmptyProof, l___private_Lean_Elab_Tactic_AutoTry_0__Lean_Elab_Tactic_AutoTry_autoTry_onSorry, l___private_Lean_Elab_Tactic_AutoTry_0__Lean_Elab_Tactic_AutoTry_autoTry_onUnsolvedGoal, l___private_Lean_Elab_Tactic_AutoTry_0__Lean_Elab_Tactic_AutoTry_debug_autoTry_showEdits, l___private_Lean_Elab_Tactic_AutoTry_0__Lean_Elab_Tactic_AutoTry_tactic_tryOnEmptyBy];
     scalar_globals [];
     init_steps runtime [init l___private_Lean_Elab_Tactic_AutoTry_0__Lean_Elab_Tactic_AutoTry_initFn_00___x40_Lean_Elab_Tactic_AutoTry_3400009768____hygCtx___hyg_4_ -> l___private_Lean_Elab_Tactic_AutoTry_0__Lean_Elab_Tactic_AutoTry_autoTry_onEmptyProof, init l___private_Lean_Elab_Tactic_AutoTry_0__Lean_Elab_Tactic_AutoTry_initFn_00___x40_Lean_Elab_Tactic_AutoTry_1181904795____hygCtx___hyg_4_ -> l___private_Lean_Elab_Tactic_AutoTry_0__Lean_Elab_Tactic_AutoTry_tactic_tryOnEmptyBy, init l___private_Lean_Elab_Tactic_AutoTry_0__Lean_Elab_Tactic_AutoTry_initFn_00___x40_Lean_Elab_Tactic_AutoTry_419759358____hygCtx___hyg_4_ -> l___private_Lean_Elab_Tactic_AutoTry_0__Lean_Elab_Tactic_AutoTry_autoTry_onUnsolvedGoal, init l___private_Lean_Elab_Tactic_AutoTry_0__Lean_Elab_Tactic_AutoTry_initFn_00___x40_Lean_Elab_Tactic_AutoTry_3925664777____hygCtx___hyg_4_ -> l___private_Lean_Elab_Tactic_AutoTry_0__Lean_Elab_Tactic_AutoTry_autoTry_onSorry, init l___private_Lean_Elab_Tactic_AutoTry_0__Lean_Elab_Tactic_AutoTry_initFn_00___x40_Lean_Elab_Tactic_AutoTry_1514339415____hygCtx___hyg_4_ -> l___private_Lean_Elab_Tactic_AutoTry_0__Lean_Elab_Tactic_AutoTry_debug_autoTry_showEdits, init l___private_Lean_Elab_Tactic_AutoTry_0__Lean_Elab_Tactic_AutoTry_initFn_00___x40_Lean_Elab_Tactic_AutoTry_938150806____hygCtx___hyg_2_, constant l___private_Lean_Elab_Tactic_AutoTry_0__Lean_Elab_Tactic_AutoTry_computeAppendSep___boxed__const__1 "_private.Lean.Elab.Tactic.AutoTry.0.Lean.Elab.Tactic.AutoTry.computeAppendSep._boxed_const_1" box u32 32, init l___private_Lean_Elab_Tactic_AutoTry_0__Lean_Elab_Tactic_AutoTry_initFn_00___x40_Lean_Elab_Tactic_AutoTry_2389746878____hygCtx___hyg_2_] meta [];
+    port "_private.Lean.Elab.Tactic.AutoTry.0.Lean.Elab.Tactic.AutoTry.TriggerKind.ctorElim" = crate::derived::_private_lean_elab_tactic_auto_try_0_lean_elab_tactic_auto_try_trigger_kind_ctor_elim {
+        fn l___private_Lean_Elab_Tactic_AutoTry_0__Lean_Elab_Tactic_AutoTry_TriggerKind_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_types::lean::elab::tactic::auto_try::TriggerKind, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lean_Elab_Tactic_AutoTry_0__Lean_Elab_Tactic_AutoTry_TriggerKind_ctorElim___boxed;
+        red_arg l___private_Lean_Elab_Tactic_AutoTry_0__Lean_Elab_Tactic_AutoTry_TriggerKind_ctorElim___redArg(x2, x4);
+    }
+    port "_private.Lean.Elab.Tactic.AutoTry.0.Lean.Elab.Tactic.AutoTry.TriggerKind.sorryTactic.elim" = crate::derived::_private_lean_elab_tactic_auto_try_0_lean_elab_tactic_auto_try_trigger_kind_sorry_tactic_elim {
+        fn l___private_Lean_Elab_Tactic_AutoTry_0__Lean_Elab_Tactic_AutoTry_TriggerKind_sorryTactic_elim(x0: _ O, x1: lean_types::lean::elab::tactic::auto_try::TriggerKind, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l___private_Lean_Elab_Tactic_AutoTry_0__Lean_Elab_Tactic_AutoTry_TriggerKind_sorryTactic_elim___redArg(x1, x3);
+    }
+    port "_private.Lean.Elab.Tactic.AutoTry.0.Lean.Elab.Tactic.AutoTry.TriggerKind.unsolvedGoal.elim" = crate::derived::_private_lean_elab_tactic_auto_try_0_lean_elab_tactic_auto_try_trigger_kind_unsolved_goal_elim {
+        fn l___private_Lean_Elab_Tactic_AutoTry_0__Lean_Elab_Tactic_AutoTry_TriggerKind_unsolvedGoal_elim(x0: _ O, x1: lean_types::lean::elab::tactic::auto_try::TriggerKind, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l___private_Lean_Elab_Tactic_AutoTry_0__Lean_Elab_Tactic_AutoTry_TriggerKind_unsolvedGoal_elim___redArg(x1, x3);
+    }
     port "_private.Lean.Elab.Tactic.AutoTry.0.Lean.Elab.Tactic.AutoTry.isSorryTactic" = crate::elab::tactic::auto_try::exports::is_sorry_tactic {
         fn l___private_Lean_Elab_Tactic_AutoTry_0__Lean_Elab_Tactic_AutoTry_isSorryTactic(x0: lean_types::init::prelude::Syntax) -> bool;
         boxed l___private_Lean_Elab_Tactic_AutoTry_0__Lean_Elab_Tactic_AutoTry_isSorryTactic___boxed;
@@ -1847,11 +1860,13 @@ lean_obj::export! {
     port "Lean.Meta.Ext.instReprExtTheorem.repr" = crate::derived::lean_meta_ext_inst_repr_ext_theorem_repr {
         fn l_Lean_Meta_Ext_instReprExtTheorem_repr(x0: lean_types::lean::meta::tactic::ext::ExtTheorem, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
         boxed l_Lean_Meta_Ext_instReprExtTheorem_repr___boxed;
-        red_arg l_Lean_Meta_Ext_instReprExtTheorem_repr___redArg(x0);
     }
     global l_Lean_Meta_Ext_instReprExtTheorem = crate::derived::lean_meta_ext_inst_repr_ext_theorem;
     global l_Lean_Meta_Ext_instInhabitedExtTheorems = crate::derived::lean_meta_ext_inst_inhabited_ext_theorems;
     global l_Lean_Meta_Ext_instInhabitedExtTheorems_default = crate::derived::lean_meta_ext_inst_inhabited_ext_theorems_default;
+    port "Lean.Meta.Ext.instReprExtTheorem.repr._redArg" = crate::derived::lean_meta_ext_inst_repr_ext_theorem_repr_red_arg {
+        fn l_Lean_Meta_Ext_instReprExtTheorem_repr___redArg(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
     port "Lean.Meta.Ext.getExtTheorems" = crate::meta::tactic::ext::exports::get_ext_theorems {
         fn l_Lean_Meta_Ext_getExtTheorems(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_obj::LArray<lean_types::lean::meta::tactic::ext::ExtTheorem> via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Meta_Ext_getExtTheorems___boxed;
@@ -2066,12 +2081,18 @@ lean_obj::export! {
     port "Lean.Meta.Try.Collector.instInhabitedOrdSet" = crate::derived::lean_meta_try_collector_inst_inhabited_ord_set {
         fn l_Lean_Meta_Try_Collector_instInhabitedOrdSet(x0: _ O, x1: &lean_types::init::prelude::Hashable<lean_obj::Obj>, x2: &lean_types::init::prelude::BEq<lean_obj::Obj>) -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::r#try::collect::OrdSet<lean_obj::Obj>>;
         boxed l_Lean_Meta_Try_Collector_instInhabitedOrdSet___boxed;
-        red_arg l_Lean_Meta_Try_Collector_instInhabitedOrdSet___redArg(void) boxed l_Lean_Meta_Try_Collector_instInhabitedOrdSet___redArg___boxed;
     }
     port "Lean.Meta.Try.Collector.instInhabitedOrdSet.default" = crate::derived::lean_meta_try_collector_inst_inhabited_ord_set_default {
         fn l_Lean_Meta_Try_Collector_instInhabitedOrdSet_default(x0: _ O, x1: &lean_types::init::prelude::Hashable<lean_obj::Obj>, x2: &lean_types::init::prelude::BEq<lean_obj::Obj>) -> lean_types::lean::meta::tactic::r#try::collect::OrdSet<lean_obj::Obj>;
         boxed l_Lean_Meta_Try_Collector_instInhabitedOrdSet_default___boxed;
-        red_arg l_Lean_Meta_Try_Collector_instInhabitedOrdSet_default___redArg(void) boxed l_Lean_Meta_Try_Collector_instInhabitedOrdSet_default___redArg___boxed;
+    }
+    port "Lean.Meta.Try.Collector.instInhabitedOrdSet._redArg" = crate::derived::lean_meta_try_collector_inst_inhabited_ord_set_red_arg {
+        fn l_Lean_Meta_Try_Collector_instInhabitedOrdSet___redArg(x0: void) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Try_Collector_instInhabitedOrdSet___redArg___boxed;
+    }
+    port "Lean.Meta.Try.Collector.instInhabitedOrdSet.default._redArg" = crate::derived::lean_meta_try_collector_inst_inhabited_ord_set_default_red_arg {
+        fn l_Lean_Meta_Try_Collector_instInhabitedOrdSet_default___redArg(x0: void) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Try_Collector_instInhabitedOrdSet_default___redArg___boxed;
     }
     port "Lean.Meta.Try.Collector.inCurrentModule" = crate::meta::tactic::r#try::collect::exports::in_current_module {
         fn l_Lean_Meta_Try_Collector_inCurrentModule(x0: &lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: void) -> eio bool via lean_types::monad::CoreM<'_>;

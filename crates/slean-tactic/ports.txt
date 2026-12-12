@@ -1264,6 +1264,15 @@ Lean.Meta.TacticResultCNM.modified.elim = derived::lean_meta_tactic_result_cnm_m
 Lean.Meta.TacticResultCNM.ctorElim = derived::lean_meta_tactic_result_cnm_ctor_elim
 Lean.Meta.TacticResultCNM.noChange.elim = derived::lean_meta_tactic_result_cnm_no_change_elim
 Lean.Meta.TacticResultCNM.closed.elim = derived::lean_meta_tactic_result_cnm_closed_elim
+Lean.Meta.instReprCustomEliminator.repr._redArg = derived::lean_meta_inst_repr_custom_eliminator_repr_red_arg
+Lean.Meta.instReprCustomEliminators.repr._redArg = derived::lean_meta_inst_repr_custom_eliminators_repr_red_arg
+Lean.Meta.instReprElimAltInfo.repr._redArg = derived::lean_meta_inst_repr_elim_alt_info_repr_red_arg
+Lean.Meta.instReprElimInfo.repr._redArg = derived::lean_meta_inst_repr_elim_info_repr_red_arg
+Lean.Meta.instReprFunIndInfo.repr._redArg = derived::lean_meta_inst_repr_fun_ind_info_repr_red_arg
+Lean.Meta.LibrarySearch.DeclMod.ofNat = derived::lean_meta_library_search_decl_mod_of_nat
+Lean.Meta.LibrarySearch.instDecidableEqDeclMod = derived::lean_meta_library_search_inst_decidable_eq_decl_mod
+Lean.Meta.NormCast.Label.ofNat = derived::lean_meta_norm_cast_label_of_nat
+Lean.Meta.NormCast.instDecidableEqLabel = derived::lean_meta_norm_cast_inst_decidable_eq_label
 # ---- end of derived instances ----
 
 # initFn docString steps (spec 002 FR24): documented builtin_initialize attribute registrations

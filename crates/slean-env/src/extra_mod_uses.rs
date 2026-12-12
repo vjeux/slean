@@ -678,3 +678,45 @@ pub fn record_extra_mod_use_from_decl_m(
         })
     })
 }
+
+/// `copyExtraModUses src dest` (Lean/ExtraModUses.lean): each `extraModUses` entry `src` recorded
+/// (`.local`), in order, added to `dest` unless `dest`'s state has it already.
+pub fn copy_extra_mod_uses(src: LeanEnvironment, dest: LeanEnvironment) -> LeanEnvironment {
+    let ext = lean_calls::lean::extra_mod_uses::EXTRA_MOD_USES
+        .get()
+        .clone();
+    let entries = crate::env_extension::simple_get_entries(
+        lean_types::init::prelude::Inhabited::from_obj(EMPTY_SET.get().clone()),
+        &ext,
+        src,
+        &AsyncMode::local(),
+    );
+    let pext = PersistentEnvExtension::<Obj, Obj, Obj>::from_obj(ext.clone());
+    let mode = {
+        use lean_types::lean::environment::{EnvExtensionApi, PersistentEnvExtensionApi};
+        pext.to_env_extension().async_mode().clone()
+    };
+    let mut env = dest;
+    for entry in entries.iter() {
+        let state = simple_state_local(&ext, &env, EMPTY_SET.get().clone());
+        let contains = lean_calls::lean::data::persistent_hash_set::contains(
+            INST_BEQ_EXTRA_MOD_USE.get().clone(),
+            lean_calls::lean::extra_mod_uses::INST_HASHABLE_EXTRA_MOD_USE
+                .get()
+                .clone(),
+            lean_types::lean::data::persistent_hash_set::PersistentHashSet::from_obj(state),
+            ExtraModUse::cast_ref(entry).clone(),
+        );
+        if !contains {
+            env = crate::environment::add_entry(
+                pext.clone(),
+                env,
+                entry.clone(),
+                &mode,
+                Name::anonymous(),
+                WriteLog::missing(),
+            );
+        }
+    }
+    env
+}

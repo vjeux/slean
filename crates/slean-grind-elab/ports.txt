@@ -336,6 +336,10 @@ Lean.Elab.Tactic.Grind.LiftActionCoreResult.subgoals.elim = derived::lean_elab_t
 Lean.Elab.Tactic.Grind.ExtraTheorem.const.elim = derived::lean_elab_tactic_grind_extra_theorem_const_elim
 Lean.Elab.Tactic.Grind.ExtraTheorem.fvar.elim = derived::lean_elab_tactic_grind_extra_theorem_fvar_elim
 Lean.Elab.Tactic.Grind.LiftActionCoreResult.ctorElim = derived::lean_elab_tactic_grind_lift_action_core_result_ctor_elim
+_private.Lean.Elab.Tactic.Grind.Norm.0.Lean.Elab.Tactic.NormMode.legacy.elim = derived::_private_lean_elab_tactic_grind_norm_0_lean_elab_tactic_norm_mode_legacy_elim
+_private.Lean.Elab.Tactic.Grind.Norm.0.Lean.Elab.Tactic.NormMode.sym.elim = derived::_private_lean_elab_tactic_grind_norm_0_lean_elab_tactic_norm_mode_sym_elim
+_private.Lean.Elab.Tactic.Grind.Norm.0.Lean.Elab.Tactic.NormMode.check.elim = derived::_private_lean_elab_tactic_grind_norm_0_lean_elab_tactic_norm_mode_check_elim
+_private.Lean.Elab.Tactic.Grind.Norm.0.Lean.Elab.Tactic.NormMode.ctorElim = derived::_private_lean_elab_tactic_grind_norm_0_lean_elab_tactic_norm_mode_ctor_elim
 # ---- end of derived instances ----
 
 # instance lambdas the generated constants reference

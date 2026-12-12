@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 1a2cc2beb1d62983
+//! ports.txt fingerprint: bee595e6eb8efd24
 
 lean_obj::export! {
     module lean_auxrecursor = "Lean.AuxRecursor";
@@ -335,7 +335,6 @@ lean_obj::export! {
     port "Lean.instReprAuxParentProjectionInfo.repr" = crate::derived::lean_inst_repr_aux_parent_projection_info_repr {
         fn l_Lean_instReprAuxParentProjectionInfo_repr(x0: lean_types::lean::proj_fns::AuxParentProjectionInfo, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
         boxed l_Lean_instReprAuxParentProjectionInfo_repr___boxed;
-        red_arg l_Lean_instReprAuxParentProjectionInfo_repr___redArg(x0);
     }
     global l_Lean_instReprAuxParentProjectionInfo = crate::derived::lean_inst_repr_aux_parent_projection_info;
     global l_Lean_instInhabitedProjectionFunctionInfo = crate::derived::lean_inst_inhabited_projection_function_info;
@@ -343,9 +342,14 @@ lean_obj::export! {
     port "Lean.instReprProjectionFunctionInfo.repr" = crate::derived::lean_inst_repr_projection_function_info_repr {
         fn l_Lean_instReprProjectionFunctionInfo_repr(x0: lean_types::lean::proj_fns::ProjectionFunctionInfo, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
         boxed l_Lean_instReprProjectionFunctionInfo_repr___boxed;
-        red_arg l_Lean_instReprProjectionFunctionInfo_repr___redArg(x0);
     }
     global l_Lean_instReprProjectionFunctionInfo = crate::derived::lean_inst_repr_projection_function_info;
+    port "Lean.instReprAuxParentProjectionInfo.repr._redArg" = crate::derived::lean_inst_repr_aux_parent_projection_info_repr_red_arg {
+        fn l_Lean_instReprAuxParentProjectionInfo_repr___redArg(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.instReprProjectionFunctionInfo.repr._redArg" = crate::derived::lean_inst_repr_projection_function_info_repr_red_arg {
+        fn l_Lean_instReprProjectionFunctionInfo_repr___redArg(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
     port "Lean.addProjectionFnInfo" = crate::proj_fns::add_projection_fn_info {
         fn l_Lean_addProjectionFnInfo(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name, x2: lean_types::init::prelude::Name, x3: lean_obj::Nat, x4: lean_obj::Nat, x5: bool) -> lean_types::lean::environment::LeanEnvironment;
         boxed l_Lean_addProjectionFnInfo___boxed;

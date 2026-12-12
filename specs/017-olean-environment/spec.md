@@ -49,7 +49,7 @@ Heartbeat parity for these ports follows spec 001 FR5 (deferred until after the 
 | FR9 | `xtask slean` (the new toolchain's leanchecker checks Init.Data.Nat.Basic and exits 0) | integration |
 | FR10 | `oracle lean-tests` and `oracle mathlib-modules`, both with SLEAN_PARALLEL_IMPORT=check (no state differs, every result the reference's) | integration, corpus |
 
-`oracle slean-tests` runs tests/lean/env: async_branches.lean, extension_modes.lean, realizations.lean, scoped_local_entries.lean, unhygienic_run.lean and extra_mod_uses_generic.lean (FR4), import_phases.lean (FR5), extension_autoparams.lean (FR7: every extension registration written without `name`).
+`oracle slean-tests` runs tests/lean/env: async_branches.lean, extension_modes.lean, realizations.lean, scoped_local_entries.lean, unhygienic_run.lean, extra_mod_uses_generic.lean and postprocess_traces_builtins.lean (FR4), import_phases.lean (FR5), extension_autoparams.lean (FR7: every extension registration written without `name`).
 
 ## Decision log
 

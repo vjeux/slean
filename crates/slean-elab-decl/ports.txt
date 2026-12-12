@@ -293,6 +293,7 @@ Lean.Elab.Command.Structure.StructFieldKind.newField.elim = derived::lean_elab_c
 Lean.Elab.Command.Structure.StructFieldViewDefault.autoParam.elim = derived::lean_elab_command_structure_struct_field_view_default_auto_param_elim
 Lean.Elab.Command.Structure.StructFieldViewDefault.optParam.elim = derived::lean_elab_command_structure_struct_field_view_default_opt_param_elim
 Lean.Elab.Command.Structure.StructFieldDefault.autoParam.elim = derived::lean_elab_command_structure_struct_field_default_auto_param_elim
+Lean.Elab.Command.Structure.instDecidableEqStructFieldKind = derived::lean_elab_command_structure_inst_decidable_eq_struct_field_kind
 # ---- end of derived instances ----
 
 # ---- generated constants: `cargo xtask abi-gen --constants` (spec 016 FR46); do not edit ----

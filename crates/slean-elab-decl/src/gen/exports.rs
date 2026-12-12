@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: b3da5ed65f4b0560
+//! ports.txt fingerprint: 6c5ecf51c06f62e1
 
 lean_obj::export! {
     module lean_elab_coinductive = "Lean.Elab.Coinductive";
@@ -830,8 +830,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Meta_Structure, runtime_initialize_Lean_Elab_MutualInductive, runtime_initialize_Init_Omega] meta [];
     forward [
-        l_Lean_Elab_Command_Structure_instDecidableEqStructFieldKind(O, O) -> u8; // Lean.Elab.Command.Structure.instDecidableEqStructFieldKind def (@& TObject, @& TObject) : UInt8
-        l_Lean_Elab_Command_Structure_instDecidableEqStructFieldKind___boxed(O, O) -> O; // Lean.Elab.Command.Structure.instDecidableEqStructFieldKind (boxed)
     ];
     aliases [];
     globals [l_Lean_Elab_Command_structureDiamondWarning, l_Lean_Elab_Command_structure_strictResolutionOrder];
@@ -911,6 +909,10 @@ lean_obj::export! {
     port "Lean.Elab.Command.Structure.StructFieldDefault.autoParam.elim" = crate::derived::lean_elab_command_structure_struct_field_default_auto_param_elim {
         fn l_Lean_Elab_Command_Structure_StructFieldDefault_autoParam_elim(x0: _ O, x1: lean_types::lean::elab::structure::StructFieldDefault, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
         red_arg l_Lean_Elab_Command_Structure_StructFieldDefault_autoParam_elim___redArg(x1, x3);
+    }
+    port "Lean.Elab.Command.Structure.instDecidableEqStructFieldKind" = crate::derived::lean_elab_command_structure_inst_decidable_eq_struct_field_kind {
+        fn l_Lean_Elab_Command_Structure_instDecidableEqStructFieldKind(x0: &lean_types::lean::elab::structure::StructFieldKind, x1: &lean_types::lean::elab::structure::StructFieldKind) -> bool;
+        boxed l_Lean_Elab_Command_Structure_instDecidableEqStructFieldKind___boxed;
     }
     global l___private_Lean_Elab_Structure_0__Lean_Elab_Command_Structure_defaultCtorName = crate::structure::default_ctor_name;
     port "_private.Lean.Elab.Structure.0.Lean.Elab.Command.Structure.instInhabitedStructElabM" = crate::structure::inst_inhabited_struct_elab_m {

@@ -119,6 +119,8 @@ Lean.HeadIndex.ctorElim = derived::lean_head_index_ctor_elim
 Lean.HeadIndex.forallE.elim = derived::lean_head_index_forall_e_elim
 Lean.HeadIndex.proj.elim = derived::lean_head_index_proj_elim
 Lean.HeadIndex.lam.elim = derived::lean_head_index_lam_elim
+Lean.instReprAuxParentProjectionInfo.repr._redArg = derived::lean_inst_repr_aux_parent_projection_info_repr_red_arg
+Lean.instReprProjectionFunctionInfo.repr._redArg = derived::lean_inst_repr_projection_function_info_repr_red_arg
 # ---- end of derived instances ----
 
 # ---- generated constants: `cargo xtask abi-gen --constants` (spec 016 FR46); do not edit ----

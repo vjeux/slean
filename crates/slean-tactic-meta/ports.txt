@@ -399,10 +399,16 @@ Lean.Meta.Try.Collector.instInhabitedOrdSet = derived::lean_meta_try_collector_i
 Lean.Meta.Try.Collector.instInhabitedOrdSet.default = derived::lean_meta_try_collector_inst_inhabited_ord_set_default
 _private.Lean.Elab.Tactic.Impossible.0.Lean.Elab.Tactic.instEvalExprImpossibleConfig.evalExpr = derived::_private_lean_elab_tactic_impossible_0_lean_elab_tactic_inst_eval_expr_impossible_config_eval_expr
 _private.Lean.Elab.Tactic.Try.0.Lean.Elab.Tactic.instEvalExprConfig.evalExpr = derived::_private_lean_elab_tactic_try_0_lean_elab_tactic_inst_eval_expr_config_eval_expr
+_private.Lean.Elab.Tactic.AutoTry.0.Lean.Elab.Tactic.AutoTry.TriggerKind.ctorElim = derived::_private_lean_elab_tactic_auto_try_0_lean_elab_tactic_auto_try_trigger_kind_ctor_elim
+_private.Lean.Elab.Tactic.AutoTry.0.Lean.Elab.Tactic.AutoTry.TriggerKind.sorryTactic.elim = derived::_private_lean_elab_tactic_auto_try_0_lean_elab_tactic_auto_try_trigger_kind_sorry_tactic_elim
+_private.Lean.Elab.Tactic.AutoTry.0.Lean.Elab.Tactic.AutoTry.TriggerKind.unsolvedGoal.elim = derived::_private_lean_elab_tactic_auto_try_0_lean_elab_tactic_auto_try_trigger_kind_unsolved_goal_elim
 Lean.Meta.Tactic.Cbv.CbvSimprocPhase.ctorElim = derived::lean_meta_tactic_cbv_cbv_simproc_phase_ctor_elim
 Lean.Meta.Tactic.Cbv.CbvSimprocPhase.post.elim = derived::lean_meta_tactic_cbv_cbv_simproc_phase_post_elim
 Lean.Meta.Tactic.Cbv.CbvSimprocPhase.pre.elim = derived::lean_meta_tactic_cbv_cbv_simproc_phase_pre_elim
 Lean.Meta.Tactic.Cbv.CbvSimprocPhase.eval.elim = derived::lean_meta_tactic_cbv_cbv_simproc_phase_eval_elim
+Lean.Meta.Ext.instReprExtTheorem.repr._redArg = derived::lean_meta_ext_inst_repr_ext_theorem_repr_red_arg
+Lean.Meta.Try.Collector.instInhabitedOrdSet._redArg = derived::lean_meta_try_collector_inst_inhabited_ord_set_red_arg
+Lean.Meta.Try.Collector.instInhabitedOrdSet.default._redArg = derived::lean_meta_try_collector_inst_inhabited_ord_set_default_red_arg
 # ---- end of derived instances ----
 
 # Lean.Parser.Tactic.Doc's attributes and parser attribute hook (tactic-meta)

@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: bddd9f312e090047
+//! ports.txt fingerprint: 504e7730a87d2faa
 
 lean_obj::export! {
     module lean_docstring_extension = "Lean.DocString.Extension";
@@ -21,9 +21,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_DeclarationRange, runtime_initialize_Lean_DocString_Types, runtime_initialize_Lean_DocString_DeferredCheck, runtime_initialize_Init_Data_String_Extra, runtime_initialize_Init_Data_String_TakeDrop, runtime_initialize_Init_Data_String_Search, runtime_initialize_Init_Data_String_Length, runtime_initialize_Init_Omega, runtime_initialize_Lean_PrivateName] meta [];
     forward [
-        l_Lean_VersoModuleDocs_instReprSnippet_repr(O, O) -> O; // Lean.VersoModuleDocs.instReprSnippet.repr def (Object, @& TObject) : TObject
-        l_Lean_VersoModuleDocs_instReprSnippet_repr___boxed(O, O) -> O; // Lean.VersoModuleDocs.instReprSnippet.repr (boxed)
-        l_Lean_VersoModuleDocs_instReprSnippet_repr___redArg(O) -> O; // Lean.VersoModuleDocs.instReprSnippet.repr._redArg def (Object) : TObject
         l_Lean_addDocStringCore(O, O, O, O, O, O, O) -> O; // Lean.addDocStringCore def (Erased, Object, Object, Object, @& TObject, TObject, Object) : TObject
         l_Lean_addDocStringCore___boxed(O, O, O, O, O, O, O) -> O; // Lean.addDocStringCore (boxed)
         l_Lean_addDocStringCore___redArg(O, O, O, O, O) -> O; // Lean.addDocStringCore._redArg def (Object, Object, Object, TObject, Object) : TObject
@@ -38,7 +35,7 @@ lean_obj::export! {
         l_Lean_throwIfHasDocString(O, O, O, O, O) -> O; // Lean.throwIfHasDocString def (Erased, Object, Object, Object, TObject) : TObject
         l_Lean_throwIfHasDocString___redArg(O, O, O, O) -> O; // Lean.throwIfHasDocString._redArg def (Object, Object, Object, TObject) : TObject
     ];
-    aliases [l_Lean_VersoModuleDocs_instReprSnippet];
+    aliases [];
     globals [l_Lean_docStringExt, l_Lean_doc_verso, l_Lean_doc_verso_module, l_Lean_versoDocStringExt, l___private_Lean_DocString_Extension_0__Lean_inheritDocStringExt, l___private_Lean_DocString_Extension_0__Lean_builtinDocStrings, l___private_Lean_DocString_Extension_0__Lean_builtinVersoDocStrings, l___private_Lean_DocString_Extension_0__Lean_moduleDocExt, l___private_Lean_DocString_Extension_0__Lean_versoModuleDocExt];
     scalar_globals [];
     init_steps runtime [init l___private_Lean_DocString_Extension_0__Lean_initFn_00___x40_Lean_DocString_Extension_1462683259____hygCtx___hyg_4_ -> l_Lean_doc_verso, init l___private_Lean_DocString_Extension_0__Lean_initFn_00___x40_Lean_DocString_Extension_2096677768____hygCtx___hyg_4_ -> l_Lean_doc_verso_module, init l___private_Lean_DocString_Extension_0__Lean_initFn_00___x40_Lean_DocString_Extension_1174734686____hygCtx___hyg_2_ -> l___private_Lean_DocString_Extension_0__Lean_builtinDocStrings, init l___private_Lean_DocString_Extension_0__Lean_initFn_00___x40_Lean_DocString_Extension_101684723____hygCtx___hyg_2_ -> l_Lean_docStringExt, init l___private_Lean_DocString_Extension_0__Lean_initFn_00___x40_Lean_DocString_Extension_2763720193____hygCtx___hyg_2_ -> l___private_Lean_DocString_Extension_0__Lean_inheritDocStringExt, init l___private_Lean_DocString_Extension_0__Lean_initFn_00___x40_Lean_DocString_Extension_797151674____hygCtx___hyg_2_ -> l___private_Lean_DocString_Extension_0__Lean_builtinVersoDocStrings, init l___private_Lean_DocString_Extension_0__Lean_initFn_00___x40_Lean_DocString_Extension_2538023809____hygCtx___hyg_2_ -> l_Lean_versoDocStringExt, init l___private_Lean_DocString_Extension_0__Lean_initFn_00___x40_Lean_DocString_Extension_1709132598____hygCtx___hyg_2_ -> l___private_Lean_DocString_Extension_0__Lean_moduleDocExt, constant l_Lean_VersoModuleDocs_instInhabitedSnippet_default "Lean.VersoModuleDocs.instInhabitedSnippet.default", constant l_Lean_VersoModuleDocs_instInhabitedSnippet "Lean.VersoModuleDocs.instInhabitedSnippet", constant l_Lean_instInhabitedVersoModuleDocs_default "Lean.instInhabitedVersoModuleDocs.default", constant l_Lean_instInhabitedVersoModuleDocs "Lean.instInhabitedVersoModuleDocs", init l___private_Lean_DocString_Extension_0__Lean_initFn_00___x40_Lean_DocString_Extension_1795461544____hygCtx___hyg_2_ -> l___private_Lean_DocString_Extension_0__Lean_versoModuleDocExt] meta [];
@@ -73,6 +70,14 @@ lean_obj::export! {
         fn l_Lean_ElabInline_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_types::lean::doc_string::extension::ElabInline, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
         boxed l_Lean_ElabInline_ctorElim___boxed;
         red_arg l_Lean_ElabInline_ctorElim___redArg(x2, x4);
+    }
+    global l_Lean_VersoModuleDocs_instReprSnippet = crate::derived::lean_verso_module_docs_inst_repr_snippet;
+    port "Lean.VersoModuleDocs.instReprSnippet.repr" = crate::derived::lean_verso_module_docs_inst_repr_snippet_repr {
+        fn l_Lean_VersoModuleDocs_instReprSnippet_repr(x0: lean_types::lean::doc_string::extension::Snippet, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Lean_VersoModuleDocs_instReprSnippet_repr___boxed;
+    }
+    port "Lean.VersoModuleDocs.instReprSnippet.repr._redArg" = crate::derived::lean_verso_module_docs_inst_repr_snippet_repr_red_arg {
+        fn l_Lean_VersoModuleDocs_instReprSnippet_repr___redArg(x0: lean_obj::Obj) -> lean_obj::Obj;
     }
     port "Lean.isVersoDocComment" = crate::safe::doc_extension::entries::is_verso_doc_comment {
         fn l_Lean_isVersoDocComment(x0: &lean_types::init::prelude::TSyntax) -> bool;
@@ -301,6 +306,21 @@ lean_obj::export! {
         boxed l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_instBEqListKind_beq___boxed;
     }
     global l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_instBEqListKind = crate::derived::_private_lean_doc_string_formatter_0_lean_doc_parser_inst_beq_list_kind;
+    port "_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.ListKind.unordered.elim" = crate::derived::_private_lean_doc_string_formatter_0_lean_doc_parser_list_kind_unordered_elim {
+        fn l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_ListKind_unordered_elim(x0: _ O, x1: u8 as lean_types::lean::doc_string::formatter::ListKind, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_ListKind_unordered_elim___boxed;
+        red_arg l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_ListKind_unordered_elim___redArg(x3 borrowed) boxed l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_ListKind_unordered_elim___redArg___boxed;
+    }
+    port "_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.ListKind.ordered.elim" = crate::derived::_private_lean_doc_string_formatter_0_lean_doc_parser_list_kind_ordered_elim {
+        fn l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_ListKind_ordered_elim(x0: _ O, x1: u8 as lean_types::lean::doc_string::formatter::ListKind, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_ListKind_ordered_elim___boxed;
+        red_arg l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_ListKind_ordered_elim___redArg(x3 borrowed) boxed l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_ListKind_ordered_elim___redArg___boxed;
+    }
+    port "_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.ListKind.ctorElim" = crate::derived::_private_lean_doc_string_formatter_0_lean_doc_parser_list_kind_ctor_elim {
+        fn l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_ListKind_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: u8 as lean_types::lean::doc_string::formatter::ListKind, x3: _ O, x4: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_ListKind_ctorElim___boxed;
+        red_arg l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_ListKind_ctorElim___redArg(x4 borrowed) boxed l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_ListKind_ctorElim___redArg___boxed;
+    }
     port "_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.textString" = crate::safe::doc_formatter::entries::text_string {
         fn l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_textString(x0: bool, x1: lean_obj::LString) -> lean_obj::LString;
         boxed l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_textString___boxed;
@@ -773,7 +793,6 @@ lean_obj::export! {
     port "Lean.Doc.Parser.instReprBlockCtxt.repr" = crate::derived::lean_doc_parser_inst_repr_block_ctxt_repr {
         fn l_Lean_Doc_Parser_instReprBlockCtxt_repr(x0: lean_types::lean::doc_string::parser::BlockCtxt, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
         boxed l_Lean_Doc_Parser_instReprBlockCtxt_repr___boxed;
-        red_arg l_Lean_Doc_Parser_instReprBlockCtxt_repr___redArg(x0);
     }
     global l_Lean_Doc_Parser_instReprBlockCtxt = crate::derived::lean_doc_parser_inst_repr_block_ctxt;
     port "Lean.Doc.Parser.instBEqOrderedListType.beq" = crate::derived::lean_doc_parser_inst_beq_ordered_list_type_beq {
@@ -806,6 +825,16 @@ lean_obj::export! {
         boxed l_Lean_Doc_Parser_UnorderedListType_dash_elim___boxed;
         red_arg l_Lean_Doc_Parser_UnorderedListType_dash_elim___redArg(x3 borrowed) boxed l_Lean_Doc_Parser_UnorderedListType_dash_elim___redArg___boxed;
     }
+    port "Lean.Doc.Parser.ListStyle.unordered.elim" = crate::derived::lean_doc_parser_list_style_unordered_elim {
+        fn l_Lean_Doc_Parser_ListStyle_unordered_elim(x0: _ O, x1: &lean_types::lean::doc_string::parser::ListStyle, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Doc_Parser_ListStyle_unordered_elim___boxed;
+        red_arg l_Lean_Doc_Parser_ListStyle_unordered_elim___redArg(x1 borrowed, x3) boxed l_Lean_Doc_Parser_ListStyle_unordered_elim___redArg___boxed;
+    }
+    port "Lean.Doc.Parser.ListStyle.ctorElim" = crate::derived::lean_doc_parser_list_style_ctor_elim {
+        fn l_Lean_Doc_Parser_ListStyle_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: &lean_types::lean::doc_string::parser::ListStyle, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Doc_Parser_ListStyle_ctorElim___boxed;
+        red_arg l_Lean_Doc_Parser_ListStyle_ctorElim___redArg(x2 borrowed, x4) boxed l_Lean_Doc_Parser_ListStyle_ctorElim___redArg___boxed;
+    }
     port "Lean.Doc.Parser.UnorderedListType.plus.elim" = crate::derived::lean_doc_parser_unordered_list_type_plus_elim {
         fn l_Lean_Doc_Parser_UnorderedListType_plus_elim(x0: _ O, x1: u8 as lean_types::lean::doc_string::parser::UnorderedListType, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
         boxed l_Lean_Doc_Parser_UnorderedListType_plus_elim___boxed;
@@ -830,6 +859,30 @@ lean_obj::export! {
         fn l_Lean_Doc_Parser_UnorderedListType_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: u8 as lean_types::lean::doc_string::parser::UnorderedListType, x3: _ O, x4: &lean_obj::Obj) -> lean_obj::Obj;
         boxed l_Lean_Doc_Parser_UnorderedListType_ctorElim___boxed;
         red_arg l_Lean_Doc_Parser_UnorderedListType_ctorElim___redArg(x4 borrowed) boxed l_Lean_Doc_Parser_UnorderedListType_ctorElim___redArg___boxed;
+    }
+    port "Lean.Doc.Parser.ListStyle.ordered.elim" = crate::derived::lean_doc_parser_list_style_ordered_elim {
+        fn l_Lean_Doc_Parser_ListStyle_ordered_elim(x0: _ O, x1: &lean_types::lean::doc_string::parser::ListStyle, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Doc_Parser_ListStyle_ordered_elim___boxed;
+        red_arg l_Lean_Doc_Parser_ListStyle_ordered_elim___redArg(x1 borrowed, x3) boxed l_Lean_Doc_Parser_ListStyle_ordered_elim___redArg___boxed;
+    }
+    port "Lean.Doc.Parser.OrderedListType.ofNat" = crate::derived::lean_doc_parser_ordered_list_type_of_nat {
+        fn l_Lean_Doc_Parser_OrderedListType_ofNat(x0: &lean_obj::Nat) -> u8 as lean_types::lean::doc_string::parser::OrderedListType;
+        boxed l_Lean_Doc_Parser_OrderedListType_ofNat___boxed;
+    }
+    port "Lean.Doc.Parser.UnorderedListType.ofNat" = crate::derived::lean_doc_parser_unordered_list_type_of_nat {
+        fn l_Lean_Doc_Parser_UnorderedListType_ofNat(x0: &lean_obj::Nat) -> u8 as lean_types::lean::doc_string::parser::UnorderedListType;
+        boxed l_Lean_Doc_Parser_UnorderedListType_ofNat___boxed;
+    }
+    port "Lean.Doc.Parser.instDecidableEqOrderedListType" = crate::derived::lean_doc_parser_inst_decidable_eq_ordered_list_type {
+        fn l_Lean_Doc_Parser_instDecidableEqOrderedListType(x0: u8 as lean_types::lean::doc_string::parser::OrderedListType, x1: u8 as lean_types::lean::doc_string::parser::OrderedListType) -> bool;
+        boxed l_Lean_Doc_Parser_instDecidableEqOrderedListType___boxed;
+    }
+    port "Lean.Doc.Parser.instDecidableEqUnorderedListType" = crate::derived::lean_doc_parser_inst_decidable_eq_unordered_list_type {
+        fn l_Lean_Doc_Parser_instDecidableEqUnorderedListType(x0: u8 as lean_types::lean::doc_string::parser::UnorderedListType, x1: u8 as lean_types::lean::doc_string::parser::UnorderedListType) -> bool;
+        boxed l_Lean_Doc_Parser_instDecidableEqUnorderedListType___boxed;
+    }
+    port "Lean.Doc.Parser.instReprBlockCtxt.repr._redArg" = crate::derived::lean_doc_parser_inst_repr_block_ctxt_repr_red_arg {
+        fn l_Lean_Doc_Parser_instReprBlockCtxt_repr___redArg(x0: lean_obj::Obj) -> lean_obj::Obj;
     }
     port "Lean.Doc.Parser.skipFn" = crate::safe::doc_entries::skip_fn {
         fn l_Lean_Doc_Parser_skipFn(x0: &lean_types::lean::parser::types::ParserContext, x1: &lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
@@ -2312,10 +2365,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Parser_Types] meta [];
     forward [
-        l_Lean_Parser_instDecidableEqRecoveryContext(O, O) -> u8; // Lean.Parser.instDecidableEqRecoveryContext def (@& Object, @& Object) : UInt8
-        l_Lean_Parser_instDecidableEqRecoveryContext___boxed(O, O) -> O; // Lean.Parser.instDecidableEqRecoveryContext (boxed)
-        l_Lean_Parser_instDecidableEqRecoveryContext_decEq(O, O) -> u8; // Lean.Parser.instDecidableEqRecoveryContext.decEq def (@& Object, @& Object) : UInt8
-        l_Lean_Parser_instDecidableEqRecoveryContext_decEq___boxed(O, O) -> O; // Lean.Parser.instDecidableEqRecoveryContext.decEq (boxed)
     ];
     aliases [];
     globals [l_Lean_Parser_categoryParserFnExtension, l_Lean_Parser_categoryParserFnRef];
@@ -2348,7 +2397,6 @@ lean_obj::export! {
     port "Lean.Parser.instReprRecoveryContext.repr" = crate::derived::lean_parser_inst_repr_recovery_context_repr {
         fn l_Lean_Parser_instReprRecoveryContext_repr(x0: lean_types::lean::parser::basic::RecoveryContext, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
         boxed l_Lean_Parser_instReprRecoveryContext_repr___boxed;
-        red_arg l_Lean_Parser_instReprRecoveryContext_repr___redArg(x0);
     }
     global l_Lean_Parser_instReprRecoveryContext = crate::derived::lean_parser_inst_repr_recovery_context;
     port "Lean.Parser.LeadingIdentBehavior.both.elim" = crate::derived::lean_parser_leading_ident_behavior_both_elim {
@@ -2390,6 +2438,17 @@ lean_obj::export! {
         fn l_Lean_Parser_OrElseOnAntiquotBehavior_merge_elim(x0: _ O, x1: u8 as lean_types::lean::parser::basic::OrElseOnAntiquotBehavior, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
         boxed l_Lean_Parser_OrElseOnAntiquotBehavior_merge_elim___boxed;
         red_arg l_Lean_Parser_OrElseOnAntiquotBehavior_merge_elim___redArg(x3 borrowed) boxed l_Lean_Parser_OrElseOnAntiquotBehavior_merge_elim___redArg___boxed;
+    }
+    port "Lean.Parser.instDecidableEqRecoveryContext" = crate::derived::lean_parser_inst_decidable_eq_recovery_context {
+        fn l_Lean_Parser_instDecidableEqRecoveryContext(x0: &lean_types::lean::parser::basic::RecoveryContext, x1: &lean_types::lean::parser::basic::RecoveryContext) -> bool;
+        boxed l_Lean_Parser_instDecidableEqRecoveryContext___boxed;
+    }
+    port "Lean.Parser.instDecidableEqRecoveryContext.decEq" = crate::derived::lean_parser_inst_decidable_eq_recovery_context_dec_eq {
+        fn l_Lean_Parser_instDecidableEqRecoveryContext_decEq(x0: &lean_types::lean::parser::basic::RecoveryContext, x1: &lean_types::lean::parser::basic::RecoveryContext) -> bool;
+        boxed l_Lean_Parser_instDecidableEqRecoveryContext_decEq___boxed;
+    }
+    port "Lean.Parser.instReprRecoveryContext.repr._redArg" = crate::derived::lean_parser_inst_repr_recovery_context_repr_red_arg {
+        fn l_Lean_Parser_instReprRecoveryContext_repr___redArg(x0: lean_obj::Obj) -> lean_obj::Obj;
     }
     port "Lean.Parser.andthen" = crate::safe::entries::andthen {
         fn l_Lean_Parser_andthen(x0: lean_types::lean::parser::types::Parser, x1: lean_types::lean::parser::types::Parser) -> lean_types::lean::parser::types::Parser;
@@ -3901,10 +3960,8 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Data_Trie, runtime_initialize_Lean_DocString_Extension, runtime_initialize_Init_Data_String_OrderInstances] meta [];
     forward [
-        l_Lean_Parser_instBEqParserCacheKey_beq(O, O) -> u8; // Lean.Parser.instBEqParserCacheKey.beq def (@& Object, @& Object) : UInt8
-        l_Lean_Parser_instBEqParserCacheKey_beq___boxed(O, O) -> O; // Lean.Parser.instBEqParserCacheKey.beq (boxed)
     ];
-    aliases [l_Lean_Parser_instBEqParserCacheKey, l_Lean_Parser_instInhabitedParser, l_Lean_Parser_instInhabitedParserInfo, l_Lean_Parser_instInhabitedParserInfo_default, l_Lean_Parser_instInhabitedParser_default];
+    aliases [l_Lean_Parser_instInhabitedParser, l_Lean_Parser_instInhabitedParserInfo, l_Lean_Parser_instInhabitedParserInfo_default, l_Lean_Parser_instInhabitedParser_default];
     globals [];
     scalar_globals [];
     init_steps runtime [constant l_Lean_Parser_maxPrec "Lean.Parser.maxPrec", constant l_Lean_Parser_argPrec "Lean.Parser.argPrec", constant l_Lean_Parser_leadPrec "Lean.Parser.leadPrec", constant l_Lean_Parser_minPrec "Lean.Parser.minPrec", constant l_Lean_Parser_instInhabitedInputContext "Lean.Parser.instInhabitedInputContext", constant l_Lean_Parser_instInhabitedFirstTokens_default "Lean.Parser.instInhabitedFirstTokens.default", constant l_Lean_Parser_instInhabitedFirstTokens "Lean.Parser.instInhabitedFirstTokens", builtin l___private_Lean_Parser_Types_0__Lean_Parser_withCache___regBuiltin_Lean_Parser_withCache_docString__1 "Lean.Parser.withCache" DocString] meta [constant l_Lean_Parser_InputContext_endPos__valid___autoParam "Lean.Parser.InputContext.endPos_valid._autoParam", constant l_Lean_Parser_InputContext_mk___auto__1 "Lean.Parser.InputContext.mk._auto_1"];
@@ -3945,6 +4002,11 @@ lean_obj::export! {
     port "Lean.Parser.FirstTokens.unknown.elim" = crate::derived::lean_parser_first_tokens_unknown_elim {
         fn l_Lean_Parser_FirstTokens_unknown_elim(x0: _ O, x1: lean_types::lean::parser::types::FirstTokens, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
         red_arg l_Lean_Parser_FirstTokens_unknown_elim___redArg(x1, x3);
+    }
+    global l_Lean_Parser_instBEqParserCacheKey = crate::derived::lean_parser_inst_beq_parser_cache_key;
+    port "Lean.Parser.instBEqParserCacheKey.beq" = crate::derived::lean_parser_inst_beq_parser_cache_key_beq {
+        fn l_Lean_Parser_instBEqParserCacheKey_beq(x0: &lean_types::lean::parser::types::ParserCacheKey, x1: &lean_types::lean::parser::types::ParserCacheKey) -> bool;
+        boxed l_Lean_Parser_instBEqParserCacheKey_beq___boxed;
     }
     port "Lean.Parser.adaptCacheableContext" = crate::safe::entries::adapt_cacheable_context {
         fn l_Lean_Parser_adaptCacheableContext(x0: lean_obj::Obj, x1: lean_types::lean::parser::types::Parser) -> lean_types::lean::parser::types::Parser;

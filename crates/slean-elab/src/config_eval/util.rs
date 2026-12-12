@@ -429,7 +429,8 @@ pub fn with_class_inst_deps(
                         let env =
                             lean_types::lean::environment::LeanEnvironment::cast_ref(&caps[2])
                                 .clone();
-                        // `setEnv env` (`modifyEnv fun _ => env`).
+                        // `setEnv env` in TermElabM: MetaM's `modifyEnv fun _ => env`, the meta
+                        // cache reset too.
                         crate::port_util::meta_modify_env(t.inner_mut(), |_| env);
                     }
                     Err(ex)
