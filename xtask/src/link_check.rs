@@ -1393,8 +1393,9 @@ fn downstream_report(root: &Path, dir: &Path, lean_c: &Path) -> Result<(), Strin
         };
         files += 1;
         needed.extend(references(&text).into_iter().filter(|s| {
-            core.get(s)
-                .is_some_and(|m| !m.starts_with("Init.") && !m.starts_with("Std.") && m != "Init")
+            core.get(s).is_some_and(|m| {
+                !m.starts_with("Init.") && !m.starts_with("Std.") && m != "Init" && m != "Std"
+            })
         }));
     }
     let missing = missing_downstream(&needed, &provided);
