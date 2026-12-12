@@ -499,7 +499,7 @@ enum ExtraDep {
     Delegated(OnceLock<Result<BuildTrace, String>>),
 }
 
-/// Serializes updates of `.lake/slean/delegated.json`.
+/// Serializes updates of the delegated `extraDep` cache (`solve_extra_dep`).
 static DELEGATED_CACHE_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 /// A hash of the metadata (path, size, modification time) of every file of a package outside
@@ -1162,12 +1162,15 @@ impl Plan {
         let key = format!("{}/{}", p.base_name, l.name);
         let caption = format!("{key}:extraDep (delegated to Lake)");
         let fingerprint = package_fingerprint(&p.dir, &self.toolchain.githash);
-        let cache_file = self
-            .ws
-            .root_dir
-            .join(".lake")
+        // In the user's cache directory, keyed by the workspace root: `lake` writes only what Lake
+        // writes in the workspace (spec 031 FR3).
+        let cache_file = user_cache_dir()
             .join("slean")
-            .join("delegated.json");
+            .join("delegated")
+            .join(format!(
+                "{}.json",
+                Hash::of_text(&self.ws.root_dir.to_string_lossy()).hex()
+            ));
         let _guard = DELEGATED_CACHE_LOCK.lock().unwrap();
         let mut cache: Map<String, Value> = std::fs::read_to_string(&cache_file)
             .ok()
@@ -1606,10 +1609,7 @@ impl Plan {
     /// keyed by the workspace root.
     fn durations_file(&self, lake: bool) -> PathBuf {
         if lake {
-            let cache = std::env::var_os("XDG_CACHE_HOME")
-                .map(PathBuf::from)
-                .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".cache")))
-                .unwrap_or_else(std::env::temp_dir);
+            let cache = user_cache_dir();
             let key = Hash::of_text(&self.ws.root_dir.to_string_lossy()).hex();
             return cache
                 .join("slean")
@@ -2087,4 +2087,13 @@ fn fetch_file_hash(p: &Path, rehash: bool, write: bool) -> Result<Hash, String> 
         std::fs::write(&hf, h.hex()).map_err(|e| format!("{}: {e}", hf.display()))?;
     }
     Ok(h)
+}
+
+/// The user's cache directory (`$XDG_CACHE_HOME`, else `~/.cache`, else the temporary directory):
+/// where the lake path keeps what it must not write in the workspace (spec 031 FR3).
+fn user_cache_dir() -> PathBuf {
+    std::env::var_os("XDG_CACHE_HOME")
+        .map(PathBuf::from)
+        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".cache")))
+        .unwrap_or_else(std::env::temp_dir)
 }
