@@ -706,57 +706,22 @@ pub mod entries {
         super::lint_decl_head(m, k, id, is_empty)
     }
     /// `MissingDocs.checkDecl`.
-    #[lean_obj::builtin_registrar(
-        "Lean.Linter.MissingDocs.addBuiltinHandler",
-        names = "Lean.Parser.Command.declaration",
-        arity = "4",
-        decl = "Lean.Linter.MissingDocs.checkDecl",
-        lean_src = "Lean/Linter/MissingDocs.lean:196"
-    )]
     pub fn check_decl(m: &mut CommandM<'_>, stx: &Syntax) -> R<()> {
         super::check_decl(m, stx)
     }
     /// `MissingDocs.checkInit`.
-    #[lean_obj::builtin_registrar(
-        "Lean.Linter.MissingDocs.addBuiltinHandler",
-        names = "Lean.Parser.Command.initialize",
-        arity = "4",
-        decl = "Lean.Linter.MissingDocs.checkInit",
-        lean_src = "Lean/Linter/MissingDocs.lean:242"
-    )]
     pub fn check_init(m: &mut CommandM<'_>, stx: &Syntax) -> R<()> {
         super::check_init(m, stx)
     }
     /// `MissingDocs.checkNotation`.
-    #[lean_obj::builtin_registrar(
-        "Lean.Linter.MissingDocs.addBuiltinHandler",
-        names = "Lean.Parser.Command.notation",
-        arity = "4",
-        decl = "Lean.Linter.MissingDocs.checkNotation",
-        lean_src = "Lean/Linter/MissingDocs.lean:248"
-    )]
     pub fn check_notation(m: &mut CommandM<'_>, stx: &Syntax) -> R<()> {
         super::check_notation(m, stx)
     }
     /// `MissingDocs.checkMixfix`.
-    #[lean_obj::builtin_registrar(
-        "Lean.Linter.MissingDocs.addBuiltinHandler",
-        names = "Lean.Parser.Command.mixfix",
-        arity = "4",
-        decl = "Lean.Linter.MissingDocs.checkMixfix",
-        lean_src = "Lean/Linter/MissingDocs.lean:255"
-    )]
     pub fn check_mixfix(m: &mut CommandM<'_>, stx: &Syntax) -> R<()> {
         super::check_mixfix(m, stx)
     }
     /// `MissingDocs.checkSyntax`.
-    #[lean_obj::builtin_registrar(
-        "Lean.Linter.MissingDocs.addBuiltinHandler",
-        names = "Lean.Parser.Command.syntax",
-        arity = "4",
-        decl = "Lean.Linter.MissingDocs.checkSyntax",
-        lean_src = "Lean/Linter/MissingDocs.lean:262"
-    )]
     pub fn check_syntax(m: &mut CommandM<'_>, stx: &Syntax) -> R<()> {
         super::check_syntax(m, stx)
     }
@@ -771,101 +736,38 @@ pub mod entries {
         super::mk_simple_handler(m, string(&what), i, stx)
     }
     /// `MissingDocs.checkSyntaxAbbrev`.
-    #[lean_obj::builtin_registrar(
-        "Lean.Linter.MissingDocs.addBuiltinHandler",
-        names = "Lean.Parser.Command.syntaxAbbrev",
-        arity = "4",
-        decl = "Lean.Linter.MissingDocs.checkSyntaxAbbrev",
-        lean_src = "Lean/Linter/MissingDocs.lean:276"
-    )]
     pub fn check_syntax_abbrev(m: &mut CommandM<'_>, stx: &Syntax) -> R<()> {
         super::mk_simple_handler(m, "syntax", 2, stx)
     }
     /// `MissingDocs.checkSyntaxCat`.
-    #[lean_obj::builtin_registrar(
-        "Lean.Linter.MissingDocs.addBuiltinHandler",
-        names = "Lean.Parser.Command.syntaxCat",
-        arity = "4",
-        decl = "Lean.Linter.MissingDocs.checkSyntaxCat",
-        lean_src = "Lean/Linter/MissingDocs.lean:279"
-    )]
     pub fn check_syntax_cat(m: &mut CommandM<'_>, stx: &Syntax) -> R<()> {
         super::mk_simple_handler(m, "syntax category", 2, stx)
     }
     /// `MissingDocs.checkMacro`.
-    #[lean_obj::builtin_registrar(
-        "Lean.Linter.MissingDocs.addBuiltinHandler",
-        names = "Lean.Parser.Command.macro",
-        arity = "4",
-        decl = "Lean.Linter.MissingDocs.checkMacro",
-        lean_src = "Lean/Linter/MissingDocs.lean:282"
-    )]
     pub fn check_macro(m: &mut CommandM<'_>, stx: &Syntax) -> R<()> {
         super::check_macro(m, stx)
     }
     /// `MissingDocs.checkElab`.
-    #[lean_obj::builtin_registrar(
-        "Lean.Linter.MissingDocs.addBuiltinHandler",
-        names = "Lean.Parser.Command.elab",
-        arity = "4",
-        decl = "Lean.Linter.MissingDocs.checkElab",
-        lean_src = "Lean/Linter/MissingDocs.lean:289"
-    )]
     pub fn check_elab(m: &mut CommandM<'_>, stx: &Syntax) -> R<()> {
         super::check_elab(m, stx)
     }
     /// `MissingDocs.checkClassAbbrev`.
-    #[lean_obj::builtin_registrar(
-        "Lean.Linter.MissingDocs.addBuiltinHandler",
-        names = "Lean.Parser.Command.classAbbrev",
-        arity = "4",
-        decl = "Lean.Linter.MissingDocs.checkClassAbbrev",
-        lean_src = "Lean/Linter/MissingDocs.lean:296"
-    )]
     pub fn check_class_abbrev(m: &mut CommandM<'_>, stx: &Syntax) -> R<()> {
         super::check_class_abbrev(m, stx)
     }
     /// `MissingDocs.checkSimpLike`.
-    #[lean_obj::builtin_registrar(
-        "Lean.Linter.MissingDocs.addBuiltinHandler",
-        names = "Lean.Parser.Tactic.declareSimpLikeTactic",
-        arity = "4",
-        decl = "Lean.Linter.MissingDocs.checkSimpLike",
-        lean_src = "Lean/Linter/MissingDocs.lean:301"
-    )]
     pub fn check_simp_like(m: &mut CommandM<'_>, stx: &Syntax) -> R<()> {
         super::mk_simple_handler(m, "simp-like tactic", 2, stx)
     }
     /// `MissingDocs.checkRegisterBuiltinOption`.
-    #[lean_obj::builtin_registrar(
-        "Lean.Linter.MissingDocs.addBuiltinHandler",
-        names = "Lean.Option.registerBuiltinOption",
-        arity = "4",
-        decl = "Lean.Linter.MissingDocs.checkRegisterBuiltinOption",
-        lean_src = "Lean/Linter/MissingDocs.lean:304"
-    )]
     pub fn check_register_builtin_option(m: &mut CommandM<'_>, stx: &Syntax) -> R<()> {
         super::mk_simple_handler(m, "option", 3, stx)
     }
     /// `MissingDocs.checkRegisterOption`.
-    #[lean_obj::builtin_registrar(
-        "Lean.Linter.MissingDocs.addBuiltinHandler",
-        names = "Lean.Option.registerOption",
-        arity = "4",
-        decl = "Lean.Linter.MissingDocs.checkRegisterOption",
-        lean_src = "Lean/Linter/MissingDocs.lean:307"
-    )]
     pub fn check_register_option(m: &mut CommandM<'_>, stx: &Syntax) -> R<()> {
         super::check_register_option(m, stx)
     }
     /// `MissingDocs.checkRegisterSimpAttr`.
-    #[lean_obj::builtin_registrar(
-        "Lean.Linter.MissingDocs.addBuiltinHandler",
-        names = "Lean.Parser.Command.registerSimpAttr",
-        arity = "4",
-        decl = "Lean.Linter.MissingDocs.checkRegisterSimpAttr",
-        lean_src = "Lean/Linter/MissingDocs.lean:312"
-    )]
     pub fn check_register_simp_attr(m: &mut CommandM<'_>, stx: &Syntax) -> R<()> {
         super::mk_simple_handler(m, "simp attr", 2, stx)
     }
@@ -942,24 +844,10 @@ pub mod run_entries {
         Ok(Obj::boxed(0))
     }
     /// `MissingDocs.handleMutual`.
-    #[lean_obj::builtin_registrar(
-        "Lean.Linter.MissingDocs.addBuiltinHandler",
-        names = "Lean.Parser.Command.mutual",
-        arity = "5",
-        decl = "Lean.Linter.MissingDocs.handleMutual",
-        lean_src = "Lean/Linter/MissingDocs.lean:328"
-    )]
     pub fn handle_mutual(m: &mut CommandM<'_>, _enabled: bool, stx: &Syntax) -> R<()> {
         super::handle_mutual(m, stx)
     }
     /// `MissingDocs.handleIn`.
-    #[lean_obj::builtin_registrar(
-        "Lean.Linter.MissingDocs.addBuiltinHandler",
-        names = "Lean.Parser.Command.in",
-        arity = "5",
-        decl = "Lean.Linter.MissingDocs.handleIn",
-        lean_src = "Lean/Linter/MissingDocs.lean:315"
-    )]
     pub fn handle_in(m: &mut CommandM<'_>, _enabled: bool, stx: &Syntax) -> R<()> {
         super::handle_in(m, stx)
     }
