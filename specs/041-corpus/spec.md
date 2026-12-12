@@ -20,10 +20,11 @@ Lean's tests, lean-bench and Mathlib show slean's compatibility and speed on cod
 - **FR1 — Pinned public manifests.** Every manifest entry MUST name an HTTPS URL on a public code host and a full 40-hex commit, and a workspace subdirectory inside the repository; the runner MUST refuse a manifest that breaks this. `corpus import` MUST make a manifest only from entries with a full commit and a public URL.
 - **FR2 — One prepared state for both sides.** A package MUST be prepared once with the reference's Lake, and each side MUST build a copy-on-write copy of the prepared tree at the same absolute path, with the same environment but for the side's toolchain first on `PATH` and slean's own switches, padded so both sides have as many variables of their own (spec 040 FR7), and the same worker-thread count (`LEAN_NUM_THREADS`).
 - **FR3 — Outputs compared byte for byte.** The runner MUST compare, between the sides, the set of outputs and each output's contents; the only normalization MUST be the side's toolchain directory and the build tree's path in Lake's traces and JSON files.
-- **FR4 — Messages as Lake prints them.** The exit codes MUST be equal and the build's messages MUST be equal after replacing the toolchain and build-tree paths, dropping job counters and times, and sorting Lake's job blocks (a job line with the message lines after it; Lake prints jobs as they finish); the total job count and the closing lines MUST be equal.
+- **FR4 — Messages as Lake prints them.** The exit codes MUST be equal and the build's messages MUST be equal after replacing the toolchain and build-tree paths, dropping job counters and times, and sorting Lake's job blocks (a job line with the message lines after it; Lake prints jobs as they finish); the total job count (without Lake's job computation, which Lake counts only when another job finished before it) and the closing lines MUST be equal.
 - **FR5 — One verdict per package.** Each package MUST get exactly one verdict: identical (both succeeded with equal messages and outputs), same-failure (both failed with equal exit codes, messages and outputs), differs (with the differences listed), timeout, or not-prepared (with the reason). A reference failure MUST NOT be reported as a slean failure.
 - **FR6 — Timing as spec 005 says.** Each build MUST record its wall time, CPU time, the peak RSS of its largest process and its major page faults; with `--rounds N` the sides MUST run interleaved, and the fastest run without major faults counts. A speedup MUST be reported only for identical or same-failure packages, computed from the recorded runs.
 - **FR7 — Reports from data.** The runner MUST write a JSON report holding every run's raw data and a Markdown table computed from it, rewritten after each package, without hostnames or home paths.
+- **FR8 — Bisection to a port.** `corpus bisect <report> --package P` MUST compile each module whose outputs differ again with the command line its reference trace records, in a copy of the reference build tree at the path the builds ran in, by the reference (whose outputs must be its build's, else the module is skipped as not deterministic), by slean with every port and with none (a module still differing with none is reported as not a port's), and then search the Rust ports by groups down to single modules (spec 040 FR21), confirming each culprit with every other port on.
 
 ## Verification plan
 
@@ -36,6 +37,7 @@ Lean's tests, lean-bench and Mathlib show slean's compatibility and speed on cod
 | FR5 | `verdicts_tell_failures_apart` | unit |
 | FR6 | `speedups_come_from_the_best_clean_runs_of_agreeing_packages` | unit |
 | FR7 | `reports_are_computed_from_the_runs` | unit |
+| FR8 | `bisection_replays_the_traced_compilation`; `xtask corpus` | unit, corpus |
 
 ## Decision log
 

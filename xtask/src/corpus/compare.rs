@@ -44,9 +44,10 @@ fn walk(dir: &Path, rel: &str, out: &mut BTreeMap<String, Stamp>) -> Result<(), 
 }
 
 /// Whether a file's contents are compared after replacing toolchain paths (FR3): Lake's traces
-/// log the `lean` command line, and its JSON files may name the toolchain.
+/// log the `lean` command line, its JSON files may name the toolchain, and the response files of
+/// its links pass the toolchain's library directory.
 fn normalized_kind(rel: &str) -> bool {
-    rel.ends_with(".trace") || rel.ends_with(".json")
+    rel.ends_with(".trace") || rel.ends_with(".json") || rel.ends_with(".rsp")
 }
 
 /// The content hash of a build's output file, with each replacement applied first to the files
@@ -120,7 +121,8 @@ pub struct NormalizedLog {
     /// The closing lines (`Build completed successfully (N jobs).`, `error: build failed`, the
     /// failed jobs, sorted).
     pub summary: Vec<String>,
-    /// The job count of `Build completed successfully (N jobs).`
+    /// The job count of `Build completed successfully (N jobs).`, without the job computation
+    /// when Lake counted it ([`JOB_COMPUTATION`]).
     pub jobs: Option<u64>,
     pub warnings: usize,
     pub errors: usize,
@@ -128,21 +130,29 @@ pub struct NormalizedLog {
 
 const JOB_MARKS: &[char] = &['✔', '⚠', '✖', 'ℹ'];
 
-/// A Lake job line (`✔ [3/12] Built Foo (1.2s)`) without its counter and time
-/// (`✔ Built Foo`); `None` for other lines.
-fn job_line(l: &str) -> Option<String> {
+/// A Lake job line (`✔ [3/12] Built Foo (1.2s)`) without its counter and time (`✔ Built Foo`),
+/// with its index (3); `None` for other lines.
+fn job_line(l: &str) -> Option<(String, Option<u64>)> {
     let mut chars = l.chars();
     let mark = chars.next()?;
     if !JOB_MARKS.contains(&mark) {
         return None;
     }
     let rest = chars.as_str().trim_start();
-    let rest = match rest.strip_prefix('[') {
-        Some(r) => r.split_once("] ").map(|(_, t)| t)?,
-        None => rest,
+    let (index, rest) = match rest.strip_prefix('[') {
+        Some(r) => {
+            let (counter, text) = r.split_once("] ")?;
+            (counter.split('/').next().and_then(|i| i.parse().ok()), text)
+        }
+        None => (None, rest),
     };
-    Some(format!("{mark} {}", strip_time(rest)))
+    Some((format!("{mark} {}", strip_time(rest)), index))
 }
+
+/// The caption of the job Lake runs to register a build's jobs. Lake counts it among the build's
+/// jobs only when another job finished first (it is then not `[0/N]`), which depends on timing,
+/// so the job count is compared without it.
+const JOB_COMPUTATION: &str = "Ran job computation";
 
 /// `Built Foo (1.2s)` → `Built Foo`: a trailing parenthesized duration (`123ms`, `1.2s`, `2m 3s`).
 fn strip_time(s: &str) -> &str {
@@ -166,6 +176,7 @@ pub fn normalize_log(text: &str, replacements: &[(String, String)]) -> Normalize
     let mut current = String::new();
     let mut failures: Vec<String> = vec![];
     let mut in_failures = false;
+    let mut computation_counted = false;
     for l in text.lines().map(str::trim_end) {
         if l.starts_with('⣿') || l.is_empty() {
             continue;
@@ -200,7 +211,10 @@ pub fn normalize_log(text: &str, replacements: &[(String, String)]) -> Normalize
             n.errors += 1;
         }
         match job_line(l) {
-            Some(j) => {
+            Some((j, index)) => {
+                if j.ends_with(JOB_COMPUTATION) && index.is_some_and(|i| i > 0) {
+                    computation_counted = true;
+                }
                 if !current.is_empty() {
                     blocks.push(std::mem::take(&mut current));
                 }
@@ -220,6 +234,9 @@ pub fn normalize_log(text: &str, replacements: &[(String, String)]) -> Normalize
     blocks.sort();
     failures.sort();
     n.summary.extend(failures);
+    if computation_counted {
+        n.jobs = n.jobs.map(|j| j.saturating_sub(1));
+    }
     n.blocks = blocks;
     n
 }
@@ -416,6 +433,11 @@ mod tests {
         assert_eq!(normalize_log(f1, &[]), normalize_log(f2, &[]));
         assert_eq!(normalize_log(f1, &[]).errors, 1);
         assert_eq!(strip_time("Built Foo (fast)"), "Built Foo (fast)");
+        // Lake counts the job computation only when another job finished first.
+        let lake = "✔ [0/7] Ran p:extraDep\n✔ [2/9] Ran job computation\n✔ [3/3] Built A\nBuild completed successfully (3 jobs).\n";
+        let native = "✔ [0/2] Ran job computation\n✔ [1/2] Ran p:extraDep\n✔ [2/2] Built A\nBuild completed successfully (2 jobs).\n";
+        assert_eq!(normalize_log(lake, &[]).jobs, Some(2));
+        assert_eq!(normalize_log(lake, &[]), normalize_log(native, &[]));
     }
 
     /// spec 041 FR5: one verdict per package; a failure on both sides with equal messages and

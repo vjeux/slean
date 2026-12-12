@@ -11,6 +11,9 @@ pub const MAJOR_FAULTS_LIMIT: u64 = 100;
 #[derive(Serialize, Deserialize, Clone, Debug)]
 pub struct PackageResult {
     pub name: String,
+    /// The package's key (name, commit, subdirectory, slice: `Package::key`).
+    #[serde(default)]
+    pub key: String,
     pub rev: String,
     #[serde(default)]
     pub category: String,
@@ -293,6 +296,7 @@ mod tests {
     fn speedups_come_from_the_best_clean_runs_of_agreeing_packages() {
         let mut p = PackageResult {
             name: "a/b".into(),
+            key: String::new(),
             rev: "0".repeat(40),
             category: String::new(),
             targets: vec![],
@@ -319,6 +323,7 @@ mod tests {
     fn reports_are_computed_from_the_runs() {
         let p = |name: &str, r: f64, s: f64| PackageResult {
             name: name.into(),
+            key: String::new(),
             rev: "0".repeat(40),
             category: "tactics".into(),
             targets: vec![],
