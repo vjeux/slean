@@ -1,0 +1,392 @@
+//! Strings and UTF-8 positions. Ported from `src/runtime/object.cpp` (strings) and
+//! `src/runtime/utf8.cpp` of Lean v4.36.0 (Copyright Microsoft Corporation, Apache 2.0), as
+//! slean-rt had them (crates/slean-rt/src/string.rs). Lean strings are UTF-8 with a cached
+//! character count; positions are byte offsets (`String.Pos.Raw`, represented as its `Nat`), and a
+//! position that is past the end, inside a character or too big for a `usize` is handled exactly
+//! as Lean's runtime handles it.
+
+use lean_obj::{LByteArray, LString, Nat, Value};
+
+/// `lean_char_default_value`: `'A'`, the character an invalid position reads as.
+pub const CHAR_DEFAULT: u32 = 'A' as u32;
+
+/// The byte width `String.next` steps over at a byte (`1` for a byte no character starts with).
+#[inline(always)]
+pub fn utf8_width(c: u8) -> usize {
+    if c & 0x80 == 0 {
+        1
+    } else if c & 0xe0 == 0xc0 {
+        2
+    } else if c & 0xf0 == 0xe0 {
+        3
+    } else if c & 0xf8 == 0xf0 {
+        4
+    } else {
+        1
+    }
+}
+
+/// Whether a character can start at a byte.
+#[inline(always)]
+pub fn is_utf8_first_byte(c: u8) -> bool {
+    c & 0x80 == 0 || c & 0xe0 == 0xc0 || c & 0xf0 == 0xe0 || c & 0xf8 == 0xf0
+}
+
+/// The valid scalar at `i < s.len()` and its byte width; `None` for an invalid sequence
+/// (`utf8_get_core`).
+#[inline(always)]
+pub fn decode_at(s: &[u8], i: usize) -> Option<(u32, usize)> {
+    let size = s.len();
+    let c = s[i] as u32;
+    if c & 0x80 == 0 {
+        return Some((c, 1));
+    }
+    if c & 0xe0 == 0xc0 && i + 1 < size {
+        let r = ((c & 0x1f) << 6) | (s[i + 1] as u32 & 0x3f);
+        if r >= 0x80 {
+            return Some((r, 2));
+        }
+    }
+    if c & 0xf0 == 0xe0 && i + 2 < size {
+        let r = ((c & 0x0f) << 12) | ((s[i + 1] as u32 & 0x3f) << 6) | (s[i + 2] as u32 & 0x3f);
+        if r >= 0x800 && !(0xD800..=0xDFFF).contains(&r) {
+            return Some((r, 3));
+        }
+    }
+    if c & 0xf8 == 0xf0 && i + 3 < size {
+        let r = ((c & 0x07) << 18)
+            | ((s[i + 1] as u32 & 0x3f) << 12)
+            | ((s[i + 2] as u32 & 0x3f) << 6)
+            | (s[i + 3] as u32 & 0x3f);
+        if (0x10000..=0x10FFFF).contains(&r) {
+            return Some((r, 4));
+        }
+    }
+    None
+}
+
+/// One sequence of `validate_utf8`, advancing `pos`.
+fn validate_one(s: &[u8], pos: &mut usize) -> bool {
+    let size = s.len();
+    let c = s[*pos] as u32;
+    let cont = |b: u8| b & 0xc0 == 0x80;
+    if c & 0x80 == 0 {
+        *pos += 1;
+    } else if c & 0xe0 == 0xc0 {
+        if *pos + 1 >= size || !cont(s[*pos + 1]) {
+            return false;
+        }
+        if ((c & 0x1f) << 6) | (s[*pos + 1] as u32 & 0x3f) < 0x80 {
+            return false;
+        }
+        *pos += 2;
+    } else if c & 0xf0 == 0xe0 {
+        if *pos + 2 >= size || !cont(s[*pos + 1]) || !cont(s[*pos + 2]) {
+            return false;
+        }
+        let r =
+            ((c & 0x0f) << 12) | ((s[*pos + 1] as u32 & 0x3f) << 6) | (s[*pos + 2] as u32 & 0x3f);
+        if r < 0x800 || (0xD800..=0xDFFF).contains(&r) {
+            return false;
+        }
+        *pos += 3;
+    } else if c & 0xf8 == 0xf0 {
+        if *pos + 3 >= size || !cont(s[*pos + 1]) || !cont(s[*pos + 2]) || !cont(s[*pos + 3]) {
+            return false;
+        }
+        let r = ((c & 0x07) << 18)
+            | ((s[*pos + 1] as u32 & 0x3f) << 12)
+            | ((s[*pos + 2] as u32 & 0x3f) << 6)
+            | (s[*pos + 3] as u32 & 0x3f);
+        if !(0x10000..=0x10FFFF).contains(&r) {
+            return false;
+        }
+        *pos += 4;
+    } else {
+        return false;
+    }
+    true
+}
+
+/// `validate_utf8`: `Ok(characters)` for valid UTF-8, else `Err(offending position)`.
+pub fn validate_utf8(s: &[u8]) -> Result<usize, usize> {
+    let (mut pos, mut n) = (0, 0);
+    while pos < s.len() {
+        if !validate_one(s, &mut pos) {
+            return Err(pos);
+        }
+        n += 1;
+    }
+    Ok(n)
+}
+
+/// The string of bytes Lean has proved valid (`String.fromUTF8`, extraction at valid positions).
+fn from_valid(bytes: &[u8]) -> LString {
+    LString::new(std::str::from_utf8(bytes).expect("Lean string bytes are valid UTF-8"))
+}
+
+/// `String.validateUTF8 a` (`lean_string_validate_utf8`).
+pub fn validate_utf8_array(a: &LByteArray) -> bool {
+    validate_utf8(a.as_slice()).is_ok()
+}
+
+/// `String.fromUTF8 a h` (`lean_string_from_utf8_unchecked`).
+pub fn from_utf8_unchecked(a: LByteArray) -> LString {
+    from_valid(a.as_slice())
+}
+
+/// `String.toUTF8 s` (`lean_string_to_utf8`).
+pub fn to_utf8(s: LString) -> LByteArray {
+    LByteArray::from_slice(s.as_bytes())
+}
+
+/// `String.push s c` (`lean_string_push`).
+pub fn push(s: LString, c: u32) -> LString {
+    s.push(char::from_u32(c).expect("a Lean `Char` is a Unicode scalar value"))
+}
+
+/// `String.append s t` (`lean_string_append`).
+pub fn append(s: LString, t: &LString) -> LString {
+    s.append(t.as_str())
+}
+
+/// `s == t` (`lean_string_eq`).
+pub fn eq(s: &LString, t: &LString) -> bool {
+    s.as_bytes() == t.as_bytes()
+}
+
+/// `s < t` (`lean_string_lt`): bytewise, which is the order of the scalar values.
+pub fn lt(s: &LString, t: &LString) -> bool {
+    s.as_bytes() < t.as_bytes()
+}
+
+/// `compare s t` (`lean_string_compare`): the constructor index of `Ordering` (lt 0, eq 1, gt 2).
+pub fn compare(s: &LString, t: &LString) -> u8 {
+    (s.as_bytes().cmp(t.as_bytes()) as i8 + 1) as u8
+}
+
+/// `hash s` (`lean_string_hash`).
+pub fn hash(s: &LString) -> u64 {
+    slean_rt::hash::hash_str(s.as_bytes(), 11)
+}
+
+/// `toString n` for a `USize` (`lean_string_of_usize`).
+pub fn of_usize(n: usize) -> LString {
+    LString::new(&n.to_string())
+}
+
+/// `String.mk cs` (`lean_string_mk`).
+pub fn mk(cs: impl IntoIterator<Item = u32>) -> LString {
+    let s: String = cs
+        .into_iter()
+        .map(|c| char::from_u32(c).expect("a Lean `Char` is a Unicode scalar value"))
+        .collect();
+    LString::new(&s)
+}
+
+/// The position `i` as a `usize`, if it is one.
+fn small(i: &Nat) -> Option<usize> {
+    i.to_small()
+}
+
+/// `String.Pos.Raw.get s i` (`lean_string_utf8_get`): the default character at an invalid
+/// position.
+pub fn utf8_get(s: &LString, i: &Nat) -> u32 {
+    utf8_get_opt(s, i).unwrap_or(CHAR_DEFAULT)
+}
+
+/// `String.Pos.Raw.get? s i` (`lean_string_utf8_get_opt`).
+pub fn utf8_get_opt(s: &LString, i: &Nat) -> Option<u32> {
+    let b = s.as_bytes();
+    let i = small(i)?;
+    if i >= b.len() {
+        return None;
+    }
+    decode_at(b, i).map(|(c, _)| c)
+}
+
+/// `String.Pos.Raw.get'`'s slow path (`lean_string_utf8_get_fast_cold`): `i` is a valid
+/// position before the end and the byte there is not ASCII.
+pub fn utf8_get_fast_cold(s: &[u8], i: usize) -> u32 {
+    decode_at(s, i).map_or(CHAR_DEFAULT, |(c, _)| c)
+}
+
+/// `String.Pos.Raw.next s i` (`lean_string_utf8_next`): past the end, `i + 1`.
+pub fn utf8_next(s: &LString, i: &Nat) -> Nat {
+    let b = s.as_bytes();
+    match small(i) {
+        Some(i) if i < b.len() => Nat::small(i + utf8_width(b[i])),
+        Some(i) => Nat::from_u64(i as u64 + 1),
+        None => i.add(&Nat::small(1)),
+    }
+}
+
+/// `String.Pos.Raw.next'`'s slow path (`lean_string_utf8_next_fast_cold`): the byte `c` at `i`
+/// is not ASCII.
+pub fn utf8_next_fast_cold(i: usize, c: u8) -> usize {
+    i + if c & 0xe0 == 0xc0 {
+        2
+    } else if c & 0xf0 == 0xe0 {
+        3
+    } else if c & 0xf8 == 0xf0 {
+        4
+    } else {
+        1
+    }
+}
+
+/// [`utf8_next_fast_cold`] as the Nat `lean_string_utf8_next_fast_cold` returns.
+pub fn utf8_next_fast_cold_nat(i: usize, c: u8) -> Nat {
+    Nat::small(utf8_next_fast_cold(i, c))
+}
+
+/// `String.Pos.Raw.prev s i` (`lean_string_utf8_prev`).
+pub fn utf8_prev(s: &LString, i: &Nat) -> Nat {
+    let b = s.as_bytes();
+    let Some(mut i) = small(i) else {
+        return i.sub(&Nat::small(1));
+    };
+    if i == 0 {
+        return Nat::small(0);
+    }
+    if i > b.len() {
+        return Nat::small(i - 1);
+    }
+    i -= 1;
+    while !is_utf8_first_byte(b[i]) {
+        i -= 1;
+    }
+    Nat::small(i)
+}
+
+/// `String.Pos.Raw.isValid s i` (`lean_string_is_valid_pos`).
+pub fn is_valid_pos(s: &LString, i: &Nat) -> bool {
+    let b = s.as_bytes();
+    match small(i) {
+        Some(i) if i < b.len() => is_utf8_first_byte(b[i]),
+        Some(i) => i == b.len(),
+        None => false,
+    }
+}
+
+/// `String.Pos.Raw.extract s b e` (`lean_string_utf8_extract`): empty unless `b` starts a
+/// character before `e` and the end; an `e` inside a character or past the end extracts to the
+/// end.
+pub fn utf8_extract(s: &LString, b: &Nat, e: &Nat) -> LString {
+    let str = s.as_bytes();
+    let sz = str.len();
+    let b = small(b).unwrap_or(usize::MAX);
+    let mut e = small(e).unwrap_or(usize::MAX);
+    if b >= e || b >= sz || !is_utf8_first_byte(str[b]) {
+        return LString::new("");
+    }
+    if e > sz || (e < sz && !is_utf8_first_byte(str[e])) {
+        e = sz;
+    }
+    from_valid(&str[b..e])
+}
+
+/// `String.extract` on valid positions (`lean_string_utf8_extract_fast`).
+pub fn utf8_extract_fast(s: &LString, b: usize, e: usize) -> LString {
+    if b >= e {
+        return LString::new("");
+    }
+    from_valid(&s.as_bytes()[b..e])
+}
+
+/// `String.Pos.Raw.set s i c` (`lean_string_utf8_set`): unchanged at an invalid position.
+pub fn utf8_set(s: LString, i: &Nat, c: u32) -> LString {
+    let Some(i) = small(i) else {
+        return s;
+    };
+    let b = s.as_bytes();
+    if i >= b.len() || !is_utf8_first_byte(b[i]) {
+        return s;
+    }
+    if b[i] < 128 && c < 128 {
+        // in place when exclusive
+        return s.set_ascii_byte(i, c as u8);
+    }
+    if !s.as_obj().is_exclusive()
+        && s.is_marked_linear()
+        && std::env::var_os("LEAN_ABORT_ON_NONLINEAR").is_some()
+    {
+        slean_rt::object::internal_panic(
+            b"string marked by `String.markLinear` was used non-linearly",
+        );
+    }
+    let old = utf8_width(b[i]).min(b.len() - i);
+    let mut buf = [0u8; 4];
+    let enc = char::from_u32(c)
+        .expect("a Lean `Char` is a Unicode scalar value")
+        .encode_utf8(&mut buf);
+    let mut out = Vec::with_capacity(b.len() + 4);
+    out.extend_from_slice(&b[..i]);
+    out.extend_from_slice(enc.as_bytes());
+    out.extend_from_slice(&b[i + old..]);
+    from_valid(&out)
+}
+
+/// `String.memcmp`-style comparison of `len` bytes at `lstart` in `s1` and `rstart` in `s2`
+/// (`lean_string_memcmp`; the positions are valid, so small).
+pub fn memcmp(s1: &LString, s2: &LString, lstart: &Nat, rstart: &Nat, len: &Nat) -> bool {
+    let (l, r, n) = (
+        small(lstart).expect("a valid position"),
+        small(rstart).expect("a valid position"),
+        small(len).expect("a valid length"),
+    );
+    s1.as_bytes()[l..l + n] == s2.as_bytes()[r..r + n]
+}
+
+/// `hash` of a `String.Slice`'s bytes (`lean_slice_hash`).
+pub fn slice_hash(bytes: &[u8]) -> u64 {
+    slean_rt::hash::hash_str(bytes, 11)
+}
+
+/// `String.Pos.Raw.get? s i` as the `Option Char` object `lean_string_utf8_get_opt` returns.
+pub fn utf8_get_opt_obj(s: &LString, i: &Nat) -> lean_types::Option<lean_types::Boxed<u32>> {
+    use lean_types::prelude::*;
+    lean_types::Option::from_option(utf8_get_opt(s, i).map(lean_types::Boxed::new))
+}
+
+/// `String.mk cs` (`lean_string_mk`) from the `List Char` object.
+pub fn mk_list(cs: lean_types::List<lean_types::Boxed<u32>>) -> LString {
+    use lean_types::prelude::*;
+    mk(cs.iter().map(|c| c.get()))
+}
+
+/// [`utf8_extract_fast`] with the byte positions as Lean passes them (scalars: they are valid
+/// positions of `s`).
+pub fn utf8_extract_fast_nat(s: &LString, b: &Nat, e: &Nat) -> LString {
+    utf8_extract_fast(s, in_memory(b), in_memory(e))
+}
+
+/// A position of a string in memory, which is always a scalar.
+fn in_memory(n: &Nat) -> usize {
+    n.to_small()
+        .expect("a position inside a string fits a scalar")
+}
+
+/// The bytes of a `String.Slice` (`str` between `startInclusive` and `endExclusive`).
+fn slice_bytes(s: &lean_types::init::data::string::defs::Slice) -> &[u8] {
+    use lean_types::init::data::string::defs::{SliceApi, StringPosApi};
+    use lean_types::init::prelude::PosRawApi;
+    let (start, end) = (
+        in_memory(s.start_inclusive().offset().byte_idx()),
+        in_memory(s.end_exclusive().offset().byte_idx()),
+    );
+    &s.str().as_bytes()[start..end]
+}
+
+/// `hash` of a `String.Slice` (`lean_slice_hash`): its bytes hashed as a string's.
+pub fn slice_hash_obj(s: &lean_types::init::data::string::defs::Slice) -> u64 {
+    slice_hash(slice_bytes(s))
+}
+
+/// `<` on `String.Slice`s (`lean_slice_dec_lt`): their bytes compared lexicographically.
+pub fn slice_dec_lt(
+    a: &lean_types::init::data::string::defs::Slice,
+    b: &lean_types::init::data::string::defs::Slice,
+) -> bool {
+    slice_bytes(a) < slice_bytes(b)
+}

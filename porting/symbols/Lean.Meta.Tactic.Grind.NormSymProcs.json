@@ -1,0 +1,13 @@
+{"module": "Lean.Meta.Tactic.Grind.NormSymProcs", "symbols": [
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Meta.Tactic.Grind.NormSymProcs","form":"init","modules":1,"references":1,"symbol":"initialize_Lean_Meta_Tactic_Grind_NormSymProcs"},
+{"boxed":"l_Lean_Meta_Grind_NormSym_eraseMData___redArg___boxed","by_library":{"Lean":2},"decl":"Lean.Meta.Grind.NormSym.eraseMData._redArg","form":"call","modules":1,"references":2,"symbol":"l_Lean_Meta_Grind_NormSym_eraseMData___redArg"},
+{"boxed":"l_Lean_Meta_Grind_NormSym_preMatchCond___redArg___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.Grind.NormSym.preMatchCond._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Grind_NormSym_preMatchCond___redArg"},
+{"boxed":"l_Lean_Meta_Grind_NormSym_pushNot___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.Grind.NormSym.pushNot","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Grind_NormSym_pushNot"},
+{"boxed":"l_Lean_Meta_Grind_NormSym_reduceCtorEq___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.Grind.NormSym.reduceCtorEq","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Grind_NormSym_reduceCtorEq"},
+{"boxed":"l_Lean_Meta_Grind_NormSym_simpDIte___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.Grind.NormSym.simpDIte","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Grind_NormSym_simpDIte"},
+{"boxed":"l_Lean_Meta_Grind_NormSym_simpEq___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.Grind.NormSym.simpEq","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Grind_NormSym_simpEq"},
+{"boxed":"l_Lean_Meta_Grind_NormSym_simpExists___boxed","by_library":{"Lean":2},"decl":"Lean.Meta.Grind.NormSym.simpExists","form":"call","modules":1,"references":2,"symbol":"l_Lean_Meta_Grind_NormSym_simpExists"},
+{"boxed":"l_Lean_Meta_Grind_NormSym_simpForall___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.Grind.NormSym.simpForall","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Grind_NormSym_simpForall"},
+{"boxed":"l_Lean_Meta_Grind_NormSym_simpMatchDiscrsOnly___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.Grind.NormSym.simpMatchDiscrsOnly","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Grind_NormSym_simpMatchDiscrsOnly"},
+{"boxed":"l_Lean_Meta_Grind_NormSym_simpOr___redArg___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.Grind.NormSym.simpOr._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Grind_NormSym_simpOr___redArg"}
+]}

@@ -1,0 +1,193 @@
+//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Extension.lean`, its state updates:
+//! `CasesTypes.insert`, `SymbolPriorities.insert`, `ExtensionState.addEntry` (run for every
+//! `[grind]` entry when an environment extension is imported or extended) and
+//! `throwNotMarkedWithGrindAttribute`, and `mkExtension` (the extension's registration).
+//!
+//! Safe code over lean-types views and lean-containers; entries from export!.
+
+use crate::handles::Res;
+use lean_containers::phash_map::PersistentHashMapExt;
+use lean_containers::phash_set::PersistentHashSetExt;
+use lean_obj::{Nat, Obj, Value};
+use lean_types::Boxed;
+use lean_types::init::prelude::Name;
+use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
+use lean_types::lean::data::persistent_hash_set::PersistentHashSet;
+use lean_types::lean::meta::tactic::grind::extension::{
+    CasesTypes, CasesTypesApi, Entry, EntryView, ExtensionState, ExtensionStateApi,
+    SymbolPriorities, SymbolPrioritiesApi,
+};
+use lean_types::lean::meta::tactic::grind::theorems::Theorems;
+use lean_types::monad::CoreM;
+use lean_types::prelude::*;
+use slean_core::m;
+
+/// `CasesTypes.insert s declName eager`.
+pub fn cases_types_insert(s: CasesTypes, decl_name: Name, eager: bool) -> CasesTypes {
+    let map = PersistentHashMap::<Name, Boxed<bool>>::from_obj(s.cases_map().clone());
+    CasesTypes::mk(map.insert(decl_name, Boxed::new(eager)).into_obj())
+}
+
+/// `SymbolPriorities.insert s declName prio`.
+pub fn symbol_priorities_insert(
+    s: SymbolPriorities,
+    decl_name: Name,
+    prio: Nat,
+) -> SymbolPriorities {
+    let map = PersistentHashMap::<Name, Nat>::from_obj(s.map().clone());
+    SymbolPriorities::mk(map.insert(decl_name, prio).into_obj())
+}
+
+fn name_set_insert(s: &Obj, n: &Name) -> Obj {
+    PersistentHashSet::<Name>::from_obj(s.clone())
+        .insert(n.clone())
+        .into_obj()
+}
+
+/// `ExtensionState.addEntry s e`.
+pub fn extension_state_add_entry(s: ExtensionState, e: Entry) -> ExtensionState {
+    match e.view() {
+        EntryView::Cases { decl_name, eager } => {
+            let ct = s.cases_types().clone();
+            s.with_cases_types(cases_types_insert(ct, decl_name.clone(), eager))
+        }
+        EntryView::Ext { decl_name } => {
+            let set = name_set_insert(s.ext_thms(), decl_name);
+            s.with_ext_thms(set)
+        }
+        EntryView::FunCC { decl_name } => {
+            // `funCC` is a `NameSet` (`Std.TreeSet Name Name.quickCmp`).
+            use lean_containers::TreeSetExt;
+            let set = s
+                .fun_cc()
+                .clone()
+                .insert(lean_containers::name::quick_cmp, decl_name.clone());
+            s.with_fun_cc(set)
+        }
+        EntryView::Ematch { thm } => {
+            let inst =
+                lean_calls::lean::meta::tactic::grind::extension::INST_THEOREM_LIKE_E_MATCH_THEOREM
+                    .get()
+                    .clone();
+            let thms = Theorems::<Obj>::from_obj(s.ematch().as_obj().clone());
+            let thms = crate::theorems::insert(
+                Value::from_obj(inst.into_obj()),
+                thms,
+                thm.clone().into_obj(),
+            );
+            s.with_ematch(Value::from_obj(thms.into_obj()))
+        }
+        EntryView::Inj { thm } => {
+            let inst = lean_calls::lean::meta::tactic::grind::extension::INST_THEOREM_LIKE_INJECTIVE_THEOREM.get().clone();
+            let thms = Theorems::<Obj>::from_obj(s.inj().as_obj().clone());
+            let thms = crate::theorems::insert(
+                Value::from_obj(inst.into_obj()),
+                thms,
+                thm.clone().into_obj(),
+            );
+            s.with_inj(Value::from_obj(thms.into_obj()))
+        }
+    }
+}
+
+/// `throwNotMarkedWithGrindAttribute declName`.
+pub fn throw_not_marked_with_grind_attribute(m: &mut CoreM<'_>, decl_name: Name) -> Res<Obj> {
+    let msg = m!(
+        "`",
+        lean_calls::lean::message::of_const_name(decl_name, false),
+        "` is not marked with the `[grind]` attribute"
+    );
+    use slean_core::rt::core_m::CoreOps;
+    use slean_core::rt::trace::TraceM;
+    let r = m.ref_();
+    let msg = m.add_message_context(msg)?;
+    Err(lean_types::lean::exception::Exception::error(r, msg))
+}
+
+lean_obj::import! {
+    /// `ExtensionState.addEntry` as a closure (the entry is Rust's).
+    pap fn add_entry_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_ExtensionState_addEntry" / 2;
+    /// `mkExtension`'s `exportEntry?` (`_lam_0`).
+    pap fn export_entry_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_mkExtension___lam__0___boxed" / 2;
+    /// `mkExtension`'s `finalizeImport` (`_lam_1`, `id`).
+    pap fn finalize_import_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_mkExtension___lam__1___boxed" / 1;
+}
+
+/// `({} : ExtensionState)`: every table empty.
+fn empty_extension_state() -> ExtensionState {
+    use lean_containers::TreeSetExt as _;
+    use lean_types::lean::meta::tactic::grind::theorems::TheoremsApi as _;
+    let phm = || PersistentHashMap::<Name, Obj>::empty().into_obj();
+    let theorems = || Theorems::<Obj>::mk(phm(), phm(), phm(), phm());
+    ExtensionState::mk(
+        CasesTypes::from_obj(phm()),
+        phm(),
+        lean_types::lean_std::data::tree_set::basic::TreeSet::empty(),
+        Theorems::from_obj(theorems().into_obj()),
+        Theorems::from_obj(theorems().into_obj()),
+    )
+}
+
+/// `mkExtension`'s `exportEntry?` (`_lam_0`): an annotation on a private declaration only in the
+/// private part of the `.olean`, others uniformly.
+pub fn mk_extension_lam_0(_env: &Obj, e: Obj) -> Obj {
+    use lean_types::lean::environment::{OLeanEntries, OLeanEntriesApi as _};
+    use lean_types::lean::meta::tactic::grind::extension::{
+        EMatchTheoremApi as _, InjectiveTheoremApi as _,
+    };
+    use lean_types::lean::meta::tactic::grind::theorems::OriginView;
+    let entry = Entry::from_obj(e.clone());
+    let origin_decl = |o: &lean_types::lean::meta::tactic::grind::theorems::Origin| match o.view() {
+        OriginView::Decl { decl_name } => decl_name.clone(),
+        _ => lean_calls::init::prelude::panic::<Name>(
+            &lean_types::init::prelude::Inhabited::mk(Name::anonymous()),
+            lean_obj::LString::new(
+                "PANIC at Lean.Meta.Grind.mkExtension Lean.Meta.Tactic.Grind.Extension:203:17: unreachable code has been reached",
+            ),
+        ),
+    };
+    let decl_name = match entry.view() {
+        EntryView::Inj { thm } => origin_decl(thm.origin()),
+        EntryView::Ematch { thm } => origin_decl(thm.origin()),
+        EntryView::Ext { decl_name } | EntryView::FunCC { decl_name } => decl_name.clone(),
+        EntryView::Cases { decl_name, .. } => decl_name.clone(),
+        EntryView::_Phantom(..) => unreachable!(),
+    };
+    // `.uniform (some e)`: one `some e` at every level, as Lean builds it.
+    let some_e = lean_types::Option::<Obj>::some(e);
+    if lean_calls::lean::private_name::is_private_name(&decl_name) {
+        OLeanEntries::mk(
+            lean_types::Option::none(),
+            lean_types::Option::none(),
+            some_e,
+        )
+        .into_obj()
+    } else {
+        OLeanEntries::mk(some_e.clone(), some_e.clone(), some_e).into_obj()
+    }
+}
+
+/// `mkExtension`'s `finalizeImport` (`_lam_1`): `id`.
+pub fn mk_extension_lam_1(s: &Obj) -> Obj {
+    s.clone()
+}
+
+/// `mkExtension name`: the `[grind]` extension registered as a simple scoped environment
+/// extension over `ExtensionState.addEntry` from the empty state, annotations on private
+/// declarations exported privately.
+pub fn mk_extension(name: Name) -> Result<Obj, lean_types::init::system::io_error::Error> {
+    use lean_types::lean::scoped_env_extension::{
+        SimpleScopedEnvExtensionDescr, SimpleScopedEnvExtensionDescrApi as _,
+    };
+    let descr = SimpleScopedEnvExtensionDescr::<Entry, ExtensionState>::mk(
+        name,
+        add_entry_closure().into_obj(),
+        empty_extension_state(),
+        finalize_import_closure().into_obj(),
+        export_entry_closure().into_obj(),
+        false,
+        false,
+        lean_types::Option::none(),
+    );
+    lean_calls::lean::scoped_env_extension::register_simple_scoped_env_extension(descr)
+}

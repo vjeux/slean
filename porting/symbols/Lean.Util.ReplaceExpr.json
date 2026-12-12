@@ -1,0 +1,4 @@
+{"module": "Lean.Util.ReplaceExpr", "symbols": [
+{"boxed":null,"by_library":{"Lean":4},"decl":"Lean.Util.ReplaceExpr","form":"init","modules":4,"references":4,"symbol":"initialize_Lean_Util_ReplaceExpr"},
+{"boxed":null,"by_library":{"Batteries":2,"Lean":23,"Mathlib":5},"decl":"Lean.Expr.replaceImpl","form":"extern","modules":20,"references":30,"symbol":"lean_replace_expr"}
+]}

@@ -1,0 +1,6 @@
+{"module": "Lean.Data.PrefixTree", "symbols": [
+{"boxed":null,"by_library":{"Lean":2},"decl":"Lean.Data.PrefixTree","form":"init","modules":2,"references":2,"symbol":"initialize_Lean_Data_PrefixTree"},
+{"boxed":"l_Lean_PrefixTreeNode_empty___redArg___boxed","by_library":{"Lean":3},"decl":"Lean.PrefixTreeNode.empty._redArg","form":"call","modules":3,"references":3,"symbol":"l_Lean_PrefixTreeNode_empty___redArg"},
+{"boxed":null,"by_library":{"Lean":2},"decl":"_private.Lean.Data.PrefixTree.0.Lean.PrefixTreeNode.findLongestPrefix?.loop","form":"call","modules":1,"references":2,"symbol":"l___private_Lean_Data_PrefixTree_0__Lean_PrefixTreeNode_findLongestPrefix_x3f_loop"},
+{"boxed":null,"by_library":{"Lean":8},"decl":"_private.Lean.Data.PrefixTree.0.Lean.PrefixTreeNode.foldMatchingM.find","form":"call","modules":1,"references":8,"symbol":"l___private_Lean_Data_PrefixTree_0__Lean_PrefixTreeNode_foldMatchingM_find"}
+]}

@@ -1,0 +1,5 @@
+{"module": "Lean.Meta.CompletionName", "symbols": [
+{"boxed":null,"by_library":{"Lean":8,"Mathlib":2},"decl":"Lean.Meta.CompletionName","form":"init","modules":10,"references":10,"symbol":"initialize_Lean_Meta_CompletionName"},
+{"boxed":null,"by_library":{"Lean":7},"decl":"Lean.Meta.addToCompletionBlackList","form":"call","modules":4,"references":7,"symbol":"l_Lean_Meta_addToCompletionBlackList"},
+{"boxed":"l_Lean_Meta_allowCompletion___boxed","by_library":{"Lean":6,"Mathlib":2},"decl":"Lean.Meta.allowCompletion","form":"call","modules":6,"references":8,"symbol":"l_Lean_Meta_allowCompletion"}
+]}

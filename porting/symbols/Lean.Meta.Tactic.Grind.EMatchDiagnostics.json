@@ -1,0 +1,4 @@
+{"module": "Lean.Meta.Tactic.Grind.EMatchDiagnostics", "symbols": [
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Meta.Tactic.Grind.EMatchDiagnostics","form":"init","modules":1,"references":1,"symbol":"initialize_Lean_Meta_Tactic_Grind_EMatchDiagnostics"},
+{"boxed":"l_Lean_Meta_Grind_mkEMatchDiagMessages___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.Grind.mkEMatchDiagMessages","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Grind_mkEMatchDiagMessages"}
+]}
