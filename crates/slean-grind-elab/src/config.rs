@@ -3,9 +3,9 @@
 //! around its item evaluator), the configuration elaborators `make_elab_grind_config` generates,
 //! `elabConfigItems` and `withConfigItems`.
 //!
-//! Stay compiled: the item evaluator `declare_term_config_elab` derives and the `evalConfig`
-//! closures over the derived `EvalExpr` instances (taken as `import!` paps, as the compiled code
-//! builds them).
+//! The item evaluator `declare_term_config_elab` derives is config_item.rs's (slean-elab's
+//! config_eval engine); the `evalConfig` closures are taken as `import!` paps of the symbols the
+//! compiled code builds them from (exported from Rust by grind_config_eval.rs).
 //!
 //! Safe code over lean-types handles; entries from export!.
 
@@ -44,9 +44,6 @@ mod config_paps {
         /// `elabGrobnerConfig`'s `evalConfig`.
         pub pap fn eval_grobner_config() -> lean_obj::closure::Closure =
             "l_Lean_Elab_Tactic_elabGrobnerConfig___redArg___lam__0___boxed" / 8;
-        /// `elabGrindConfigCore`'s derived item evaluator over `evalConfig`.
-        pub pap fn eval_config_item(eval_config: lean_obj::Obj) -> lean_obj::closure::Closure =
-            "l___private_Lean_Elab_Tactic_Grind_Config_0__Lean_Elab_Tactic_elabGrindConfigCore_evalConfigItem___lam__0___boxed" / 10;
         /// `elabGrindConfigCore`'s `onErr` (its `_lam_0`, exported from Rust: [`super::lams::on_err`]).
         pub pap fn on_err() -> lean_obj::closure::Closure =
             "l___private_Lean_Elab_Tactic_Grind_Config_0__Lean_Elab_Tactic_elabGrindConfigCore___redArg___lam__0___boxed" / 9;
@@ -84,7 +81,7 @@ fn elab_grind_config_core(
 ) -> Res<Obj> {
     use lean_types::lean::elab::term::term_elab_m::ContextApi as TermContextApi;
     let on_err = config_paps::on_err();
-    let eval = config_paps::eval_config_item(eval_config);
+    let eval = crate::config_item::eval_config_item(eval_config);
     let log = log_exceptions && m.ctx().err_to_sorry();
     slean_elab::config_eval::basic::set_config_prime(
         m.inner_mut().inner_mut(),

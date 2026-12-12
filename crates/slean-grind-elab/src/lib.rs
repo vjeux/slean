@@ -16,6 +16,7 @@ pub mod builtin_tactic;
 pub mod bv_decide;
 pub mod cbv;
 pub mod config;
+pub mod config_item;
 pub mod d_simp;
 pub mod d_simproc_dsl_builtin;
 pub mod ext_startup;

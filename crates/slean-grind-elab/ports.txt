@@ -134,6 +134,7 @@ Lean.Elab.Tactic.elabGrobnerConfig = config::elab_grobner_config
 Lean.Elab.Tactic.Grind.elabConfigItems = config::elab_config_items
 _private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.elabGrindConfigCore = config::entry_elab_grind_config_core
 _private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.elabGrindConfigCore._redArg._lam_0 = config::lams::on_err (via Lean.Elab.Term.TermElabM)
+_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.elabGrindConfigCore.evalConfigItem = config_item::eval_config_item
 _private.Lean.Elab.Tactic.Grind.BuiltinTactic.0.Lean.Elab.Tactic.Grind.logAnchor = builtin_tactic::log_anchor
 _private.Lean.Elab.Tactic.Grind.BuiltinTactic.0.Lean.Elab.Tactic.Grind.elabSetConfig = builtin_tactic::elab_set_config
 _private.Lean.Elab.Tactic.Grind.BuiltinTactic.0.Lean.Elab.Tactic.Grind.findGrindTag? = builtin_tactic::entry_find_grind_tag_q
