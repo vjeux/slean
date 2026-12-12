@@ -136,10 +136,47 @@ pub mod entries {
 
 // ----- `mkToString`, `mkRepr`, `mkToExpr`: `mkDeltaInstProj` at a class and its projection
 
-lean_obj::import! {
-    /// `mkDeltaInstProj inst projFn e ty? tryReduce` (this module's).
-    fn mk_delta_inst_proj(m: &mut lean_types::monad::MetaM<'_>, inst: Name, proj_fn: Name, e: lean_types::lean::expr::Expr, ty: lean_types::Option<lean_types::lean::expr::Expr>, try_reduce: u8) -> Result<lean_types::lean::expr::Expr, Exception> =
-        "l___private_Lean_Elab_BuiltinEvalCommand_0__Lean_Elab_Command_mkDeltaInstProj"(inst, proj_fn, e, ty, try_reduce, m..4);
+/// `mkDeltaInstProj inst projFn e ty? tryReduce` (private, partial): `@projFn ty inst e`, unfolding
+/// `e`'s type `ty` (`whnfCore`, then `unfoldDefinition?`) until the instance synthesizes; with
+/// nothing left to unfold, once `reduce (skipTypes := false)`d when `tryReduce`, else `failure`.
+pub fn mk_delta_inst_proj(
+    m: &mut lean_types::monad::MetaM<'_>,
+    inst: Name,
+    proj_fn: Name,
+    e: lean_types::lean::expr::Expr,
+    ty: lean_types::Option<lean_types::lean::expr::Expr>,
+    try_reduce: bool,
+) -> R<lean_types::lean::expr::Expr> {
+    let ty = match ty.get() {
+        Some(t) => t.clone(),
+        None => slean_meta::imports::infer_type(m, e.clone())?,
+    };
+    let cls = slean_meta::app_builder::mk_app_m(m, &inst, std::slice::from_ref(&ty))?;
+    if let slean_meta::basic::LOption::Some(i) =
+        slean_meta::synth_instance::try_synth_instance(m, cls, None)?
+    {
+        return slean_meta::app_builder::mk_app_opt_m(m, &proj_fn, &[Some(ty), Some(i), Some(e)]);
+    }
+    let ty = slean_meta::whnf::whnf_core(m, ty)?;
+    match slean_meta::whnf::unfold_definition_q(m, &ty, false)? {
+        Some(ty) => mk_delta_inst_proj(
+            m,
+            inst,
+            proj_fn,
+            e,
+            lean_types::Option::some(ty),
+            try_reduce,
+        ),
+        None => {
+            if !try_reduce {
+                // `guard tryReduce`: MetaM's `failure`
+                return slean_meta::imports::throw_error_meta(m, slean_core::m!("failed"));
+            }
+            // a strategy `#eval` used before #5627 (lean/run/hlistOverload.lean depends on it)
+            let ty = slean_meta::reduce::reduce(m, &ty, true, false, true)?;
+            mk_delta_inst_proj(m, inst, proj_fn, e, lean_types::Option::some(ty), false)
+        }
+    }
 }
 
 /// `mkDeltaInstProj ``cls ``proj e ty?` (reducing allowed).
@@ -150,7 +187,7 @@ fn delta_proj(
     e: lean_types::lean::expr::Expr,
     ty: lean_types::Option<lean_types::lean::expr::Expr>,
 ) -> R<lean_types::lean::expr::Expr> {
-    mk_delta_inst_proj(m, name(cls), name(proj), e, ty, 1)
+    mk_delta_inst_proj(m, name(cls), name(proj), e, ty, true)
 }
 
 /// Port entries of the `mkDeltaInstProj` wrappers.

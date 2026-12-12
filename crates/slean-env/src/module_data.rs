@@ -3,7 +3,6 @@
 //! `OLeanLevel.adjustFileName`. The `unsafe` blocks (`CompactedRegion.save`/`read`) stay the
 //! compiled helpers Lean's compiler splits them into.
 
-use lean_calls::lean::environment as orig;
 use lean_obj::closure::Closure;
 use lean_obj::monad::LeanRef;
 use lean_obj::{LArray, Obj, Value};
@@ -27,9 +26,13 @@ type Ext = PersistentEnvExtension<Obj, Obj, Obj>;
 
 /// `persistentEnvExtensionsRef.get`.
 pub(crate) fn persistent_env_extensions() -> LArray<Ext> {
-    LeanRef::<LArray<Ext>>::new(orig::PERSISTENT_ENV_EXTENSIONS_REF.get().clone())
-        .expect("persistentEnvExtensionsRef: an IO.Ref")
-        .get()
+    LeanRef::<LArray<Ext>>::new(
+        lean_calls::lean::environment::PERSISTENT_ENV_EXTENSIONS_REF
+            .get()
+            .clone(),
+    )
+    .expect("persistentEnvExtensionsRef: an IO.Ref")
+    .get()
 }
 
 /// `OLeanLevel.adjustFileName base level`.
@@ -62,7 +65,7 @@ pub fn compute_ext_entries(env: LeanEnvironment) -> Result<OLeanEntries<Entries>
         };
         let state = crate::environment::persistent_state_ref(
             || {
-                orig::INST_INHABITED_ENV_EXTENSION_STATE
+                lean_calls::lean::environment::INST_INHABITED_ENV_EXTENSION_STATE
                     .get()
                     .default()
                     .clone()
@@ -127,7 +130,7 @@ pub fn mk_module_data(
             .clone()
         }
     };
-    let kenv = orig::to_kernel_env(env.clone());
+    let kenv = crate::environment::to_kernel_env(env.clone());
     let constants: LArray<ConstantInfo> = if level == OLeanLevel::Private {
         fold_stage2(&kenv, LArray::new(), |cs: LArray<ConstantInfo>, _, c| {
             cs.push(ConstantInfo::cast_ref(c).clone())
@@ -161,7 +164,7 @@ pub fn mk_module_data(
         header.imports().clone(),
         const_names,
         constants,
-        orig::get_ir_extra_const_names(env.clone(), level as u8, false),
+        lean_calls::lean::environment::get_ir_extra_const_names(env.clone(), level as u8, false),
         entries,
     ))
 }
@@ -175,8 +178,12 @@ pub fn mk_ir_data(env: LeanEnvironment) -> ModuleData {
         header.imports().clone(),
         LArray::new(),
         LArray::new(),
-        orig::get_ir_extra_const_names(env.clone(), OLeanLevel::Private as u8, true),
-        orig::export_ir_entries(env.clone()),
+        lean_calls::lean::environment::get_ir_extra_const_names(
+            env.clone(),
+            OLeanLevel::Private as u8,
+            true,
+        ),
+        lean_calls::lean::environment::export_ir_entries(env.clone()),
     )
 }
 
@@ -198,7 +205,9 @@ pub fn write_module(env: LeanEnvironment, fname: FilePath, write_ir: bool) -> Re
         save_module_data_parts(&main, &parts)?;
         if write_ir {
             let ir_data = mk_ir_data(env.clone());
-            let default = orig::INST_INHABITED_MODULE_DATA_DEFAULT.get().clone();
+            let default = lean_calls::lean::environment::INST_INHABITED_MODULE_DATA_DEFAULT
+                .get()
+                .clone();
             let ir_parts = LArray::from_vec(vec![
                 Prod::new(
                     slean_data::util::path::file_path_with_extension(&fname, "ir.sig"),
@@ -1310,7 +1319,7 @@ pub fn finalize_persistent_extensions_loop(
             // (user-defined) extensions use the declarations they initialize
             lean_calls::lean::environment::run_init_attrs(env.clone(), opts.clone())?;
         }
-        env = lean_calls::lean::environment::lean_ensure_extensions_array_size(env)?;
+        env = crate::environment::ensure_extensions_array_size(env)?;
         if persistent_env_extensions().len() > prev_size
             || lean_calls::lean::environment::get_num_builtin_attributes()? > prev_attr_size
         {

@@ -1,8 +1,8 @@
 //! Port of Lean v4.36.0's `src/Lean/Meta/Hint.lean` (Copyright Lean FRO, Apache 2.0) on
 //! SAFETY.md's safe API, first part: the inline diffs of suggestions (`readableDiff` and its
-//! helpers, `mkDiffString`). `Diff.diff` is Lean's compiled specialization (for words and for
-//! characters, imported below). Also `mkDiffJson`, `MessageData.hint` and the suggestion message
-//! itself (`mkSuggestionsMessage`: the code actions' info leaves and the `[apply]` or diff widgets).
+//! helpers, `mkDiffString`), over `Diff.diff` (`crate::util_diff`, for words and characters).
+//! Also `mkDiffJson`, `MessageData.hint` and the suggestion message itself
+//! (`mkSuggestionsMessage`: the code actions' info leaves and the `[apply]` or diff widgets).
 
 #![forbid(unsafe_code)]
 
@@ -13,14 +13,6 @@ use lean_types::{Boxed, Prod};
 use slean_core::rt::views::*;
 
 type Edit = Prod<Boxed<Action>, LString>;
-
-lean_obj::import! {
-    /// `Diff.diff` on `Array String` (`readableDiff.wordDiff`'s specialization).
-    fn diff_words(original: LArray<LString>, edited: LArray<LString>) -> LArray<Prod<Boxed<Action>, LString>> = "l_Lean_Diff_diff___at___00__private_Lean_Meta_Hint_0__Lean_Meta_Hint_readableDiff_wordDiff_spec__1";
-    /// `Diff.diff` on `Array Char` (`readableDiff.mkWhitespaceDiff`'s specialization, which
-    /// `charDiff` shares).
-    fn diff_chars(original: LArray<Boxed<u32>>, edited: LArray<Boxed<u32>>) -> LArray<Prod<Boxed<Action>, Boxed<u32>>> = "l_Lean_Diff_diff___at___00__private_Lean_Meta_Hint_0__Lean_Meta_Hint_readableDiff_mkWhitespaceDiff_spec__1";
-}
 
 fn action_of(b: &Boxed<Action>) -> Action {
     b.get()
@@ -44,15 +36,9 @@ fn chars_of(s: &str) -> LArray<Boxed<u32>> {
 
 /// `Diff.diff` on the characters of two strings, as `(action, char)` pairs.
 fn char_diff_raw(s: &str, t: &str) -> Vec<(Action, char)> {
-    diff_chars(chars_of(s), chars_of(t))
-        .iter()
-        .map(|p| {
-            (
-                action_of(p.fst()),
-                char::from_u32(p.snd().get()).unwrap_or('A'),
-            )
-        })
-        .collect()
+    let a: Vec<char> = s.chars().collect();
+    let b: Vec<char> = t.chars().collect();
+    crate::util_diff::diff(&a, &b)
 }
 
 /// `joinCharDiff d`.
@@ -161,13 +147,9 @@ fn split_words_aux(
 fn word_diff(s: &str, t: &str) -> Vec<(Action, String)> {
     let (words, wss) = split_words(s);
     let (words2, wss2) = split_words(t);
-    let diff: Vec<(Action, String)> = diff_words(
-        LArray::from_vec(words.iter().map(|w| LString::new(w)).collect()),
-        LArray::from_vec(words2.iter().map(|w| LString::new(w)).collect()),
-    )
-    .iter()
-    .map(|p| (action_of(p.fst()), p.snd().as_str().to_string()))
-    .collect();
+    let a: Vec<String> = words.iter().map(|w| w.to_string()).collect();
+    let b: Vec<String> = words2.iter().map(|w| w.to_string()).collect();
+    let diff: Vec<(Action, String)> = crate::util_diff::diff(&a, &b);
     let mut with_ws: Vec<(Action, String)> = Vec::new();
     let (mut wss_idx, mut wss2_idx) = (0usize, 0usize);
     let mut in_subst = false;

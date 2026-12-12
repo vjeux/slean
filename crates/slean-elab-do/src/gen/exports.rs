@@ -3,7 +3,32 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 2ee73ec3fcce7918
+//! ports.txt fingerprint: 126676a14c914b75
+
+lean_obj::export! {
+    module lean_elab_builtindo = "Lean.Elab.BuiltinDo";
+    initializers runtime_initialize_Lean_Elab_BuiltinDo, meta_initialize_Lean_Elab_BuiltinDo, initialize_Lean_Elab_BuiltinDo;
+    imports [
+        Lean_Elab_BuiltinDo_Basic: runtime_initialize_Lean_Elab_BuiltinDo_Basic, initialize_Lean_Elab_BuiltinDo_Basic;
+        Lean_Elab_BuiltinDo_Let: runtime_initialize_Lean_Elab_BuiltinDo_Let, initialize_Lean_Elab_BuiltinDo_Let;
+        Lean_Elab_BuiltinDo_Match: runtime_initialize_Lean_Elab_BuiltinDo_Match, initialize_Lean_Elab_BuiltinDo_Match;
+        Lean_Elab_BuiltinDo_MatchExpr: runtime_initialize_Lean_Elab_BuiltinDo_MatchExpr, initialize_Lean_Elab_BuiltinDo_MatchExpr;
+        Lean_Elab_BuiltinDo_If: runtime_initialize_Lean_Elab_BuiltinDo_If, initialize_Lean_Elab_BuiltinDo_If;
+        Lean_Elab_BuiltinDo_Jump: runtime_initialize_Lean_Elab_BuiltinDo_Jump, initialize_Lean_Elab_BuiltinDo_Jump;
+        Lean_Elab_BuiltinDo_Misc: runtime_initialize_Lean_Elab_BuiltinDo_Misc, initialize_Lean_Elab_BuiltinDo_Misc;
+        Lean_Elab_BuiltinDo_For: runtime_initialize_Lean_Elab_BuiltinDo_For, initialize_Lean_Elab_BuiltinDo_For;
+        Lean_Elab_BuiltinDo_TryCatch: runtime_initialize_Lean_Elab_BuiltinDo_TryCatch, initialize_Lean_Elab_BuiltinDo_TryCatch;
+        Lean_Elab_BuiltinDo_Forward: runtime_initialize_Lean_Elab_BuiltinDo_Forward, initialize_Lean_Elab_BuiltinDo_Forward;
+        Lean_Elab_BuiltinDo_Repeat: runtime_initialize_Lean_Elab_BuiltinDo_Repeat, initialize_Lean_Elab_BuiltinDo_Repeat;
+    ];
+    phases runtime [runtime_initialize_Lean_Elab_BuiltinDo_Basic, runtime_initialize_Lean_Elab_BuiltinDo_Let, runtime_initialize_Lean_Elab_BuiltinDo_Match, runtime_initialize_Lean_Elab_BuiltinDo_MatchExpr, runtime_initialize_Lean_Elab_BuiltinDo_If, runtime_initialize_Lean_Elab_BuiltinDo_Jump, runtime_initialize_Lean_Elab_BuiltinDo_Misc, runtime_initialize_Lean_Elab_BuiltinDo_For, runtime_initialize_Lean_Elab_BuiltinDo_TryCatch, runtime_initialize_Lean_Elab_BuiltinDo_Forward, runtime_initialize_Lean_Elab_BuiltinDo_Repeat] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+}
 
 lean_obj::export! {
     module lean_elab_builtindo_basic = "Lean.Elab.BuiltinDo.Basic";
@@ -1860,5 +1885,5 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    entry_points [lean_elab_builtindo_basic, lean_elab_builtindo_for, lean_elab_builtindo_forward, lean_elab_builtindo_if, lean_elab_builtindo_jump, lean_elab_builtindo_let, lean_elab_builtindo_match, lean_elab_builtindo_matchexpr, lean_elab_builtindo_misc, lean_elab_builtindo_repeat, lean_elab_builtindo_trycatch, lean_elab_do, lean_elab_do_basic, lean_elab_do_control, lean_elab_do_forwardsyntax, lean_elab_do_infercontrolinfo, lean_elab_do_legacy, lean_elab_do_patternvar, lean_elab_do_switch];
+    entry_points [lean_elab_builtindo, lean_elab_builtindo_basic, lean_elab_builtindo_for, lean_elab_builtindo_forward, lean_elab_builtindo_if, lean_elab_builtindo_jump, lean_elab_builtindo_let, lean_elab_builtindo_match, lean_elab_builtindo_matchexpr, lean_elab_builtindo_misc, lean_elab_builtindo_repeat, lean_elab_builtindo_trycatch, lean_elab_do, lean_elab_do_basic, lean_elab_do_control, lean_elab_do_forwardsyntax, lean_elab_do_infercontrolinfo, lean_elab_do_legacy, lean_elab_do_patternvar, lean_elab_do_switch];
 }

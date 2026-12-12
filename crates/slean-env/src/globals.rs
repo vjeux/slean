@@ -879,3 +879,12 @@ pub fn core_inst_add_message_context_core_m() -> Obj {
     });
     G.get().clone()
 }
+
+/// `private def invalidExtMsg := "invalid environment extension has been accessed"` (Lean.Environment;
+/// a closed term).
+pub fn invalid_ext_msg() -> Obj {
+    static G: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| {
+        LString::new("invalid environment extension has been accessed").into_obj()
+    });
+    G.get().clone()
+}

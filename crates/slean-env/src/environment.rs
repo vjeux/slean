@@ -4016,3 +4016,31 @@ pub fn inst_monad_env_of_monad_lift(
     let modify_env = monad_env_lift_modify_pap(menv.modify_env().clone(), lift).into_obj();
     MonadEnv::<Obj>::mk(get_env, modify_env)
 }
+
+// ----- `ensureExtensionsArraySize` (private, src/Lean/Environment.lean) -----
+
+lean_obj::import! {
+    pap fn ensure_extensions_array_size_lam_0_pap(exts: Obj, ext_gens: Obj) -> Closure =
+        "l___private_Lean_Environment_0__Lean_ensureExtensionsArraySize___lam__0" / 3;
+}
+
+/// `ensureExtensionsArraySize env` (private): the private kernel environment's extension states
+/// and generations grown to the registered extensions (`EnvExtension.ensureExtensionsArraySize`,
+/// `ensureGensArraySize`), set on both kernel environments (`modifyCheckedAsync`).
+pub fn ensure_extensions_array_size(env: LeanEnvironment) -> Result<LeanEnvironment, ExtIoError> {
+    use lean_types::lean::environment::{KernelEnvironmentApi as _, VisibilityMapApi as _};
+    let private = env.base().private();
+    let exts = env_ext_ensure_extensions_array_size(private.extensions().clone())?;
+    let ext_gens = ensure_gens_array_size_port(private.ext_gens().clone());
+    let f = ensure_extensions_array_size_lam_0_pap(exts.into_obj(), ext_gens.into_obj());
+    Ok(modify_checked_async(env, f.into_obj()))
+}
+
+/// `ensureExtensionsArraySize`'s `({ · with extensions := exts, extGens })` (`_lam_0`).
+pub fn ensure_extensions_array_size_lam_0(exts: Obj, ext_gens: Obj, k: Obj) -> Obj {
+    use lean_types::lean::environment::KernelEnvironmentApi as _;
+    KernelEnvironment::from_obj(k)
+        .with_extensions(LArray::from_obj(exts))
+        .with_ext_gens(LArray::from_obj(ext_gens))
+        .into_obj()
+}
