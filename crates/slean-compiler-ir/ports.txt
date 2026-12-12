@@ -86,6 +86,9 @@ _private.Lean.Compiler.CSimpAttr.0.Lean.Compiler.CSimp.isConstantReplacement? = 
 _private.Lean.Compiler.CSimpAttr.0.Lean.Compiler.CSimp.initFn = compiler::c_simp_attr::init_fn
 _private.Lean.Compiler.CSimpAttr.0.Lean.Compiler.CSimp.initFn._lam_0 = compiler::c_simp_attr::init_fn_lam_0 (via Lean.Core.CoreM)
 _private.Lean.Compiler.CSimpAttr.0.Lean.Compiler.CSimp.initFn._lam_1 = compiler::c_simp_attr::init_fn_lam_1 (via Lean.Core.CoreM)
+_private.Lean.Compiler.CSimpAttr.0.Lean.Compiler.CSimp.initFn._@.Lean.Compiler.CSimpAttr.309491121._hygCtx._hyg.2 = compiler::c_simp_attr::ext_init_fn
+_private.Lean.Compiler.CSimpAttr.0.Lean.Compiler.CSimp.initFn._lam_0._@.Lean.Compiler.CSimpAttr.309491121._hygCtx._hyg.2 = compiler::c_simp_attr::ext_init_fn_lam_0
+_private.Lean.Compiler.CSimpAttr.0.Lean.Compiler.CSimp.initFn._lam_1._@.Lean.Compiler.CSimpAttr.309491121._hygCtx._hyg.2 = compiler::c_simp_attr::ext_init_fn_lam_1
 # Lean.Compiler.Main:
 _private.Lean.Compiler.Main.0.Lean.Compiler.initFn._@.Lean.Compiler.Main.509999922._hygCtx._hyg.2 = compiler::main_startup::init_fn
 # Lean.Compiler.ModPkgExt:

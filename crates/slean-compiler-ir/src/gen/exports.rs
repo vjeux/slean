@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 33576d8143c546f2
+//! ports.txt fingerprint: 5635dacd01a874d1
 
 lean_obj::export! {
     module lean_compiler = "Lean.Compiler";
@@ -104,6 +104,17 @@ lean_obj::export! {
     port "_private.Lean.Compiler.CSimpAttr.0.Lean.Compiler.CSimp.initFn._lam_1" = crate::compiler::c_simp_attr::init_fn_lam_1 {
         fn l___private_Lean_Compiler_CSimpAttr_0__Lean_Compiler_CSimp_initFn___lam__1(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: slot, x3: slot cell, x4: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
         boxed l___private_Lean_Compiler_CSimpAttr_0__Lean_Compiler_CSimp_initFn___lam__1___boxed;
+    }
+    port "_private.Lean.Compiler.CSimpAttr.0.Lean.Compiler.CSimp.initFn._@.Lean.Compiler.CSimpAttr.309491121._hygCtx._hyg.2" = crate::compiler::c_simp_attr::ext_init_fn {
+        fn l___private_Lean_Compiler_CSimpAttr_0__Lean_Compiler_CSimp_initFn_00___x40_Lean_Compiler_CSimpAttr_309491121____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+        boxed l___private_Lean_Compiler_CSimpAttr_0__Lean_Compiler_CSimp_initFn_00___x40_Lean_Compiler_CSimpAttr_309491121____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Compiler.CSimpAttr.0.Lean.Compiler.CSimp.initFn._lam_0._@.Lean.Compiler.CSimpAttr.309491121._hygCtx._hyg.2" = crate::compiler::c_simp_attr::ext_init_fn_lam_0 {
+        fn l___private_Lean_Compiler_CSimpAttr_0__Lean_Compiler_CSimp_initFn___lam__0_00___x40_Lean_Compiler_CSimpAttr_309491121____hygCtx___hyg_2_(x0: &lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lean_Compiler_CSimpAttr_0__Lean_Compiler_CSimp_initFn___lam__0_00___x40_Lean_Compiler_CSimpAttr_309491121____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Compiler.CSimpAttr.0.Lean.Compiler.CSimp.initFn._lam_1._@.Lean.Compiler.CSimpAttr.309491121._hygCtx._hyg.2" = crate::compiler::c_simp_attr::ext_init_fn_lam_1 {
+        fn l___private_Lean_Compiler_CSimpAttr_0__Lean_Compiler_CSimp_initFn___lam__1_00___x40_Lean_Compiler_CSimpAttr_309491121____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
     }
 }
 
