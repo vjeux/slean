@@ -375,10 +375,30 @@ impl PrimeRehashPolicy {
     }
 }
 
+/// The keys of one hash code, in libstdc++'s order (newest first, reversed by each rehash).
+/// Almost every code has one key, which is kept inline: no allocation per entry.
+enum Chain<K, V> {
+    One(K, V),
+    Many(Vec<(K, V)>),
+}
+
+impl<K, V> Chain<K, V> {
+    /// The keys and values, in order.
+    fn iter(&self) -> impl Iterator<Item = (&K, &V)> {
+        let (one, many) = match self {
+            Chain::One(k, v) => (Some((k, v)), &[][..]),
+            Chain::Many(kvs) => (None, &kvs[..]),
+        };
+        one.into_iter().chain(many.iter().map(|(k, v)| (k, v)))
+    }
+}
+
 /// `std::unordered_map<K, V>` as far as which keys its lookups compare (see the module
 /// documentation). `std::unordered_set<K>` is `CppMap<K, ()>`.
 pub struct CppMap<K, V> {
-    chains: FxHashMap<u64, Vec<(K, V)>>,
+    chains: FxHashMap<u64, Chain<K, V>>,
+    /// The chains with more than one key (only those change order at a rehash).
+    many: usize,
     len: u64,
     bkt_count: u64,
     policy: PrimeRehashPolicy,
@@ -388,6 +408,7 @@ impl<K: CppKey, V> Default for CppMap<K, V> {
     fn default() -> Self {
         CppMap {
             chains: FxHashMap::default(),
+            many: 0,
             len: 0,
             bkt_count: 1,
             policy: PrimeRehashPolicy::default(),
@@ -396,12 +417,15 @@ impl<K: CppKey, V> Default for CppMap<K, V> {
 }
 
 impl<K: CppKey, V> CppMap<K, V> {
+    /// `find` by a hash code and an equality test with the stored keys (`eq(stored)`), for
+    /// probing without building a key.
+    pub fn find_by(&self, code: u64, mut eq: impl FnMut(&K) -> bool) -> Option<(&K, &V)> {
+        self.chains.get(&code)?.iter().find(|(k2, _)| eq(k2))
+    }
+
     /// `find`: the stored key and value equal to `k`.
-    pub fn get_key_value(&self, k: &K) -> Option<&(K, V)> {
-        self.chains
-            .get(&k.code())?
-            .iter()
-            .find(|(k2, _)| k.key_eq(k2))
+    pub fn get_key_value(&self, k: &K) -> Option<(&K, &V)> {
+        self.find_by(k.code(), |k2| k.key_eq(k2))
     }
 
     /// `find`'s value.
@@ -425,11 +449,32 @@ impl<K: CppKey, V> CppMap<K, V> {
         }
         if let Some(n) = self.policy.need_rehash(self.bkt_count, self.len, 1) {
             self.bkt_count = n;
-            for chain in self.chains.values_mut() {
-                chain.reverse();
+            if self.many > 0 {
+                for chain in self.chains.values_mut() {
+                    if let Chain::Many(kvs) = chain {
+                        kvs.reverse();
+                    }
+                }
             }
         }
-        self.chains.entry(code).or_default().insert(0, (k, v));
+        match self.chains.entry(code) {
+            std::collections::hash_map::Entry::Vacant(e) => {
+                e.insert(Chain::One(k, v));
+            }
+            std::collections::hash_map::Entry::Occupied(mut e) => {
+                let chain = e.get_mut();
+                match std::mem::replace(chain, Chain::Many(Vec::new())) {
+                    Chain::One(k0, v0) => {
+                        *chain = Chain::Many(vec![(k, v), (k0, v0)]);
+                        self.many += 1;
+                    }
+                    Chain::Many(mut kvs) => {
+                        kvs.insert(0, (k, v));
+                        *chain = Chain::Many(kvs);
+                    }
+                }
+            }
+        }
         self.len += 1;
         true
     }

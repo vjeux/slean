@@ -42,18 +42,33 @@ impl CppKey for ExprKey {
 #[derive(Clone)]
 pub struct PairKey(pub Obj, pub Obj);
 
+/// `expr_pair_hash` of `(a, b)`: `hash(hash(first), hash(second))`, truncated to `unsigned`.
+fn pair_code(a: &Obj, b: &Obj) -> u64 {
+    u64::from(slean_leanobj::expr::hash(u64::from(expr_hash(a)), u64::from(expr_hash(b))) as u32)
+}
+
 impl CppKey for PairKey {
-    /// `expr_pair_hash`: `hash(hash(first), hash(second))`, truncated to `unsigned`.
+    /// `expr_pair_hash`.
     fn code(&self) -> u64 {
-        u64::from(slean_leanobj::expr::hash(
-            u64::from(expr_hash(&self.0)),
-            u64::from(expr_hash(&self.1)),
-        ) as u32)
+        pair_code(&self.0, &self.1)
     }
     /// `expr_pair_eq`.
     fn key_eq(&self, o: &Self) -> bool {
         is_equal(&self.0, &o.0) && is_equal(&self.1, &o.1)
     }
+}
+
+/// `m.find(e)`, probing with `e` itself: the same comparisons as with a key holding `e`, without
+/// taking a reference to it.
+fn map_find<'m>(m: &'m CppMap<ExprKey, Obj>, e: &Obj) -> Option<&'m Obj> {
+    m.find_by(u64::from(expr_hash(e)), |k| is_equal(e, &k.0))
+        .map(|(_, v)| v)
+}
+
+/// `m.find(expr_pair(a, b)) != m.end()`, probing with `a` and `b` themselves.
+fn pair_contains(m: &CppMap<PairKey, ()>, a: &Obj, b: &Obj) -> bool {
+    m.find_by(pair_code(a, b), |k| is_equal(a, &k.0) && is_equal(b, &k.1))
+        .is_some()
 }
 
 /// C++ `std::unordered_map::insert`: keeps an existing entry.
@@ -637,7 +652,7 @@ impl<'d> TypeChecker<'d> {
         }
         let _guard = RecDepthGuard::new()?;
         check_system("type checker", true)?;
-        if let Some(r) = self.st.infer_type[usize::from(infer_only)].get(&ExprKey(e.clone())) {
+        if let Some(r) = map_find(&self.st.infer_type[usize::from(infer_only)], e) {
             return Ok(r.clone());
         }
         let r = match expr_kind(e) {
@@ -795,7 +810,7 @@ impl<'d> TypeChecker<'d> {
             }
             ExprKind::App | ExprKind::Let | ExprKind::Proj => {}
         }
-        if let Some(r) = self.st.whnf_core.get(&ExprKey(e.clone())) {
+        if let Some(r) = map_find(&self.st.whnf_core, e) {
             return Ok(r.clone());
         }
         let r = match expr_kind(e) {
@@ -871,7 +886,7 @@ impl<'d> TypeChecker<'d> {
                 diag.record_unfold(d.get_name());
             }
             if len > 0 {
-                if let Some(r) = self.st.unfold.get(&ExprKey(e.clone())) {
+                if let Some(r) = map_find(&self.st.unfold, e) {
                     return Ok(Some(r.clone()));
                 }
                 let result = instantiate_value_lparams(&d, us);
@@ -1057,7 +1072,7 @@ impl<'d> TypeChecker<'d> {
             ExprKind::Lambda | ExprKind::App | ExprKind::Const | ExprKind::Let | ExprKind::Proj => {
             }
         }
-        if let Some(r) = self.st.whnf.get(&ExprKey(e.clone())) {
+        if let Some(r) = map_find(&self.st.whnf, e) {
             return Ok(r.clone());
         }
         let mut t = e.clone();
@@ -1284,11 +1299,11 @@ impl<'d> TypeChecker<'d> {
         let (ht, hs) = (expr_hash(t), expr_hash(s));
         let f = &self.st.failure;
         if ht < hs {
-            f.contains(&PairKey(t.clone(), s.clone()))
+            pair_contains(f, t, s)
         } else if ht > hs {
-            f.contains(&PairKey(s.clone(), t.clone()))
+            pair_contains(f, s, t)
         } else {
-            f.contains(&PairKey(t.clone(), s.clone())) || f.contains(&PairKey(s.clone(), t.clone()))
+            pair_contains(f, t, s) || pair_contains(f, s, t)
         }
     }
 
@@ -1305,11 +1320,11 @@ impl<'d> TypeChecker<'d> {
         let (ht, hs) = (expr_hash(t), expr_hash(s));
         let f = &self.st.success;
         if ht < hs {
-            f.contains(&PairKey(t.clone(), s.clone()))
+            pair_contains(f, t, s)
         } else if ht > hs {
-            f.contains(&PairKey(s.clone(), t.clone()))
+            pair_contains(f, s, t)
         } else {
-            f.contains(&PairKey(t.clone(), s.clone())) || f.contains(&PairKey(s.clone(), t.clone()))
+            pair_contains(f, t, s) || pair_contains(f, s, t)
         }
     }
 
