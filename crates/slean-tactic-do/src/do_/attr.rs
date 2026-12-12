@@ -1122,7 +1122,7 @@ pub fn spec_erase_proofs(
 }
 
 /// `ScopedEnvExtension.add ext b kind` at `MetaM`: `modifyEnv (ext.addCore · b kind (← getCurrNamespace))`
-/// (`modifyEnv` also resets `Core.State.cache`).
+/// (`MonadEnv MetaM`'s `modifyEnv` resets both `Core.State.cache` and `Meta.State.cache`).
 fn spec_ext_add(
     m: &mut MetaM<'_>,
     ext: &lean_obj::Obj,
@@ -1136,7 +1136,7 @@ fn spec_ext_add(
         lean_obj::Obj,
         lean_obj::Obj,
     > as lean_obj::Value>::from_obj(ext.clone());
-    slean_core::rt::core_m::CoreOps::modify_env(m.inner_mut(), |env| {
+    slean_meta::imports::meta_modify_env(m, |env| {
         lean_calls::lean::scoped_env_extension::add_core(env, ext, b, kind as u8, ns)
     });
 }

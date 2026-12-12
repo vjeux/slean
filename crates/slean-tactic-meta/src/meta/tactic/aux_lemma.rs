@@ -154,7 +154,8 @@ pub fn mk_aux_lemma(
         .get()
         .clone();
     let async_mode = ext.async_mode().clone();
-    m.inner_mut().modify_env(|env| {
+    // `modifyEnv` at `MetaM` (mkAuxLemma's monad): the meta cache is reset with the core one.
+    slean_meta::imports::meta_modify_env(m, |env| {
         lean_calls::lean::environment::env_extension_modify_state(
             ext,
             env,
