@@ -192,27 +192,19 @@ fn go<'a>(
 fn visit(cx: &Cx, st: &mut Refs, t: &InfoTree, ctx: Option<ContextInfo>, ignored: bool) {
     match t.view() {
         InfoTreeView::Context { i, t } => {
-            let ctx = lean_calls::lean::elab::info_tree::basic::merge_into_outer_q(
-                i.clone(),
-                to_lean_option(ctx),
-            );
+            let ctx =
+                slean_elab::info_tree::basic::merge_into_outer_q(i.clone(), to_lean_option(ctx));
             visit(cx, st, t, ctx.get().cloned(), ignored);
         }
         InfoTreeView::Node { i, children } => match ctx {
             Some(ci) => {
                 if pre_node(cx, st, &ci, i, children, ignored) {
-                    let ctx2 = lean_calls::lean::elab::info_tree::basic::update_context_q(
+                    let ctx2 = slean_elab::info_tree::basic::update_context_q(
                         lean_types::Option::some(ci),
                         i,
                     );
                     let ctx2 = ctx2.get().cloned();
-                    let cs: Vec<InfoTree> = children.foldl(Vec::new(), |mut v, c| {
-                        v.push(c.clone());
-                        v
-                    });
-                    for c in &cs {
-                        visit(cx, st, c, ctx2.clone(), ignored);
-                    }
+                    children.foldl((), |(), c| visit(cx, st, c, ctx2.clone(), ignored));
                 }
             }
             None => {

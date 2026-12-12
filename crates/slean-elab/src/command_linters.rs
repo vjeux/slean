@@ -282,7 +282,13 @@ impl Produced {
         let cur = m.get_state();
         if let Some(original_size) = original_size {
             let info: InfoState = cur.info_state().clone();
-            if info.enabled() {
+            // No tree past `original_size`: nothing to add (skips the copy of every tree).
+            let grew = info
+                .trees()
+                .size()
+                .to_small()
+                .is_none_or(|n| n > original_size);
+            if info.enabled() && grew {
                 let trees = lean_calls::lean::data::persistent_array::to_array(info.trees());
                 let mut added = lean_calls::lean::data::persistent_array::empty();
                 for t in trees.iter().skip(original_size) {
@@ -295,15 +301,19 @@ impl Produced {
                 self.info_trees = lean_calls::lean::data::persistent_array::append(old, &added);
             }
         }
-        let new_state = code_quality_entries(cur.env());
+        // The same environment as before the linter: no new code-quality entries.
+        let new_state = (cur.env().as_obj().addr() != saved.env().as_obj().addr())
+            .then(|| code_quality_entries(cur.env()));
         let restored = saved
             .clone()
             .with_messages(cur.messages().clone())
             .with_trace_state(cur.trace_state().clone());
         m.state().set(restored);
-        let old_size = code_quality_entries(saved.env()).len();
-        self.code_quality
-            .extend(new_state.iter().skip(old_size).cloned());
+        if let Some(new_state) = new_state {
+            let old_size = code_quality_entries(saved.env()).len();
+            self.code_quality
+                .extend(new_state.iter().skip(old_size).cloned());
+        }
     }
 
     /// The promises resolved: the linters' info trees as one group node (when the info state is
@@ -773,16 +783,14 @@ fn install_tree_messages(m: &mut CommandM<'_>, tree: &SnapshotTree, info_st: Inf
 /// `liftCoreM mkFreshMVarId`.
 fn fresh_mvar_id(m: &mut CommandM<'_>) -> R<lean_types::lean::expr::MVarId> {
     use lean_types::lean::core_m::StateApi as _;
-    let act =
-        Closure::from_monadic_fn_with::<lean_types::monad::CoreFamily>(vec![], 0, |core, _, _| {
-            // `mkFreshId`: the generator's current name, the generator advanced.
-            let g = core.with_state(|s| s.ngen().clone());
-            let n = lean_calls::init::meta::defs::curr(g.clone());
-            core.state()
-                .update(|s| s.with_ngen(lean_calls::init::meta::defs::next(g)));
-            Ok(lean_types::lean::expr::MVarId::mk(n).into_obj())
-        });
-    crate::command::lift_core_m(m, act.into_obj()).map(Value::from_obj)
+    crate::command::lift_core_m_with(m, |core| {
+        // `mkFreshId`: the generator's current name, the generator advanced.
+        let g = core.with_state(|s| s.ngen().clone());
+        let n = lean_calls::init::meta::defs::curr(g.clone());
+        core.state()
+            .update(|s| s.with_ngen(lean_calls::init::meta::defs::next(g)));
+        Ok(lean_types::lean::expr::MVarId::mk(n))
+    })
 }
 
 /// The linters' info hole: a fresh metavariable pushed as a hole child of the first info tree, to

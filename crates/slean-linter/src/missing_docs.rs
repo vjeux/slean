@@ -460,7 +460,7 @@ fn field_redecl_starts(m: &mut CommandM<'_>) -> std::collections::HashSet<usize>
     fn go(t: &InfoTree, ctx: Option<ContextInfo>, out: &mut std::collections::HashSet<usize>) {
         match t.view() {
             InfoTreeView::Context { i, t } => {
-                let c = lean_calls::lean::elab::info_tree::basic::merge_into_outer_q(
+                let c = slean_elab::info_tree::basic::merge_into_outer_q(
                     i.clone(),
                     match ctx {
                         Some(c) => lean_types::Option::some(c),
@@ -477,7 +477,7 @@ fn field_redecl_starts(m: &mut CommandM<'_>) -> std::collections::HashSet<usize>
                         }
                     }
                 }
-                let c2 = lean_calls::lean::elab::info_tree::basic::update_context_q(
+                let c2 = slean_elab::info_tree::basic::update_context_q(
                     match ctx {
                         Some(c) => lean_types::Option::some(c),
                         None => lean_types::Option::none(),
@@ -485,13 +485,7 @@ fn field_redecl_starts(m: &mut CommandM<'_>) -> std::collections::HashSet<usize>
                     i,
                 );
                 let c2 = c2.get().cloned();
-                let cs: Vec<InfoTree> = children.foldl(Vec::new(), |mut v, c| {
-                    v.push(c.clone());
-                    v
-                });
-                for c in &cs {
-                    go(c, c2.clone(), out);
-                }
+                children.foldl((), |(), c| go(c, c2.clone(), out));
             }
             _ => {}
         }
