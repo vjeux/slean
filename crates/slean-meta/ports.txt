@@ -266,6 +266,7 @@ Lean.Meta.mkPProdSnd = prod_n::exports::mk_pprod_snd
 Lean.Meta.mkPProdSndM = prod_n::exports::mk_pprod_snd_m
 Lean.Meta.PProdN.pack = prod_n::exports::pack
 Lean.Meta.PProdN.unpack = prod_n::exports::unpack
+# pending (batch off until the landing gate): _private.Lean.Meta.PProdN.0.Lean.Meta.PProdN.unpack.go = prod_n::exports::unpack_go
 Lean.Meta.PProdN.mk = prod_n::exports::mk
 Lean.Meta.PProdN.proj = prod_n::exports::proj
 Lean.Meta.PProdN.projs = prod_n::exports::projs
