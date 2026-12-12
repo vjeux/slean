@@ -11,6 +11,7 @@
 
 #![forbid(unsafe_code)]
 
+pub mod bench;
 pub mod bisect;
 pub mod closure;
 pub mod compare;
@@ -35,7 +36,9 @@ pub const USAGE: &str =
       toolchain from the same prepared tree (spec 041); compare exit codes, messages and every
       file each build writes, with wall time and peak RSS; write <out>/report.{json,md}.
       `corpus list` prints a selection, `corpus report FILE` reprints a report's table, and
-      `corpus import --harvest FILE --out FILE` makes a manifest from a harvested package list.
+      `corpus import --harvest FILE --out FILE` makes a manifest from a harvested package list,
+      `corpus bisect REPORT --package P` finds the port behind a differing module, and
+      `corpus bench TREE --toolchain A --toolchain B --rounds N -- lake build …` times a command.
       `cargo xtask corpus --help` lists the options.
 ";
 
@@ -55,6 +58,12 @@ struct CorpusArgs {
     command: String,
     /// The report `report` prints, or `bisect` reads.
     files: Vec<PathBuf>,
+    /// `bench`: the toolchains to time the command with (each `bin/` first on PATH).
+    #[arg(long)]
+    toolchain: Vec<PathBuf>,
+    /// `bench`: the command to time, after `--` (its program is the toolchain's).
+    #[arg(last = true)]
+    command_args: Vec<String>,
     /// `bisect`: the package (its name, or the part after its owner).
     #[arg(long)]
     package: Option<String>,
@@ -205,6 +214,18 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         }
         "run" => run_corpus(&a),
         "bisect" => run_bisect(&a),
+        "bench" => {
+            let tree = a.files.first().ok_or(
+                "usage: cargo xtask corpus bench <tree> --toolchain DIR... -- lake build …",
+            )?;
+            let env: Vec<(String, String)> = a
+                .slean_env
+                .iter()
+                .filter_map(|kv| kv.split_once('='))
+                .map(|(k, v)| (k.to_string(), v.to_string()))
+                .collect();
+            bench::run(tree, &a.toolchain, a.rounds, a.jobs, &env, &a.command_args)
+        }
         "closure" => closure::run(&a.files, &a.module, a.prefix.as_deref(), a.min, a.max),
         other => Err(format!(
             "unknown corpus command `{other}` (run, list, report, import)"
