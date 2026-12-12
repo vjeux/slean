@@ -57,7 +57,7 @@ After an edit, slean re-elaborates only the commands the edit can affect. Each c
 | FR15 | `snapshots_of_changed_imports_are_never_reused` | unit |
 | FR16 | `new_files_start_from_a_snapshot_with_the_same_header`; `cargo xtask daemon-check` | unit, corpus |
 | FR17 | `the_cache_keeps_the_most_recently_used`; `daemons_stop_and_exit_when_idle`; `daemons_exit_over_budget_or_when_their_binary_changes` | unit, integration |
-| FR18 | `edits_are_the_differing_middle`; `the_edited_command_holds_the_whole_edit`; `later_commands_conflict_only_on_what_changed`; `collected_commands_include_their_tasks_late_reads`; `cargo xtask daemon-check` with `SLEAN_DAEMON_FAST=1` | unit, corpus |
+| FR18 | `edits_are_the_differing_middle`; `the_edited_command_holds_the_whole_edit`; `later_commands_conflict_only_on_what_changed`; `quotation_contexts_move_only_through_collisions`; `collected_commands_include_their_tasks_late_reads`; `cargo xtask daemon-check` with `SLEAN_DAEMON_FAST=1` | unit, corpus |
 
 ## Decision log
 

@@ -131,6 +131,25 @@ pub fn conflict(reads: &[(Read, Fp)], changed: &Changed) -> Option<Read> {
     })
 }
 
+/// Whether the quotation contexts the edited command took instead of the previous run's (`diff`,
+/// as (module, index): Lean's `withInitQuotContext` names a context `module.num index |>.str
+/// "_hygCtx"`) leave every later command's contexts as they were. Lean gives a command the first
+/// context from the hash of its text up (`hints`, the later commands') that is not taken yet, so
+/// a later command's context moves only when its search starts at a context of `diff` or runs into
+/// one, which it does only through the context just below, taken at the end of the previous run
+/// (`taken`). A declaration's contexts start from the hash of its names instead; one landing
+/// exactly on a context of `diff` (a 32-bit hash collision) is not ruled out here, and the full
+/// run in the background still compares the reports.
+pub fn quot_contexts_kept(
+    diff: &[(String, u64)],
+    taken: &HashSet<(String, u64)>,
+    hints: &[u64],
+) -> bool {
+    diff.iter().all(|(m, idx)| {
+        !hints.contains(idx) && (*idx == 0 || !taken.contains(&(m.clone(), idx - 1)))
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -224,5 +243,19 @@ mod tests {
         assert!(conflict(&read(c(1, ConstPart::Interface)), &changed).is_some());
         changed.extension(10, None);
         assert!(conflict(&read(Read::ExtKey { ext: 10, key: 101 }), &changed).is_some());
+    }
+
+    /// spec 030 FR18: a later command keeps its quotation context unless its text's hash is a
+    /// context the edit traded, or its search could run into one (the context below is taken).
+    #[test]
+    fn quotation_contexts_move_only_through_collisions() {
+        let m = |i| ("M".to_string(), i);
+        let taken: HashSet<(String, u64)> = [m(10), m(20), m(21)].into_iter().collect();
+        assert!(quot_contexts_kept(&[m(50), m(70)], &taken, &[10, 20]));
+        // A later command whose text hashes to a traded context.
+        assert!(!quot_contexts_kept(&[m(50)], &taken, &[50]));
+        // A search from 20 runs through 21 into 22.
+        assert!(!quot_contexts_kept(&[m(22)], &taken, &[]));
+        assert!(quot_contexts_kept(&[], &taken, &[1]));
     }
 }

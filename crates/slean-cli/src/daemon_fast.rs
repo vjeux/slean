@@ -166,14 +166,9 @@ pub fn changes(
     new: &CmdState,
     old_rec: Option<&Recording>,
     new_rec: Option<&Recording>,
-) -> Result<Changed, String> {
-    let fields: [(&str, &Obj, &Obj); 6] = [
+) -> Result<(Changed, Vec<QuotContext>), String> {
+    let fields: [(&str, &Obj, &Obj); 5] = [
         ("scopes", old.scopes().as_obj(), new.scopes().as_obj()),
-        (
-            "quotation contexts",
-            old.used_quot_ctxts().as_obj(),
-            new.used_quot_ctxts().as_obj(),
-        ),
         (
             "macro scopes",
             old.next_macro_scope().as_obj(),
@@ -275,7 +270,48 @@ pub fn changes(
         changed.names.insert(ext_fp, name_str(ext.name()));
         changed.extension(ext_fp, changed_keys(ext_fp, old_rec, new_rec));
     }
-    Ok(changed)
+    let (oq, nq) = (quot_contexts(old)?, quot_contexts(new)?);
+    Ok((changed, oq.symmetric_difference(&nq).cloned().collect()))
+}
+
+/// A quotation context of the file (Lean's `withInitQuotContext`): `mainModule.num idx |>.str
+/// "_hygCtx"`, as (module, idx).
+pub type QuotContext = (String, u64);
+
+/// The quotation contexts a command state took (`usedQuotCtxts`); `Err` for a name of another
+/// shape.
+pub fn quot_contexts(s: &CmdState) -> Result<HashSet<QuotContext>, String> {
+    use lean_containers::TreeSetExt;
+    use lean_types::init::prelude::NameView;
+    s.used_quot_ctxts().foldl(Ok(HashSet::new()), |acc, n| {
+        let mut acc = acc?;
+        let ctx = match n.view() {
+            NameView::Str { pre, str } if str.as_str() == "_hygCtx" => match pre.view() {
+                NameView::Num { pre, i } => i.to_u64().map(|i| (name_str(pre), i)),
+                _ => None,
+            },
+            _ => None,
+        };
+        acc.insert(ctx.ok_or_else(|| format!("quotation context {}", name_str(n)))?);
+        Ok(acc)
+    })
+}
+
+lean_obj::import! {
+    /// `String.hash` (`lean_string_hash`).
+    fn string_hash(s: &LString) -> u64 = "lean_string_hash";
+}
+
+/// The hint `elabCommandTopLevel` gives `withInitQuotContext` for a command: the hash of its
+/// text without leading and trailing whitespace and comments, trimmed, as a `UInt32`.
+pub fn text_hint(text: &str, cmd: &CommandParsedSnapshot) -> Option<u64> {
+    let stx = cmd.stx();
+    let start = byte_pos(lean_calls::init::prelude::syntax_get_pos_q(stx, false).get()?);
+    let end = byte_pos(lean_calls::init::prelude::syntax_get_tail_pos_q(stx, false).get()?);
+    let s = text
+        .get(start..end)?
+        .trim_matches(|c: char| c.is_ascii_whitespace());
+    Some(string_hash(&LString::new(s)) & 0xffff_ffff)
 }
 
 /// The keys an extension's state changed by, when both runs of the command wrote it key by key

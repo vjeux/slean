@@ -394,13 +394,23 @@ impl LeanEngine {
         let elab_ms = started.elapsed().as_secs_f64() * 1000.0;
         let start = spans[i].0 as u64;
         let new_rec = settled_recordings(Duration::from_millis(500)).remove(&start);
-        let changed = daemon_fast::changes(
+        let (changed, quot_diff) = daemon_fast::changes(
             &oc.state_before(i),
             &oc.state_after(i),
             &tc.state_after(i),
             old.recs.get(&start),
             new_rec.as_ref(),
         )?;
+        if !quot_diff.is_empty() {
+            let taken = daemon_fast::quot_contexts(&oc.state_after(last))?;
+            let hints: Vec<u64> = oc.cmds[i + 1..last]
+                .iter()
+                .filter_map(|c| daemon_fast::text_hint(&old.text, c))
+                .collect();
+            if !fast::quot_contexts_kept(&quot_diff, &taken, &hints) {
+                return Err("a later command's quotation context may move".into());
+            }
+        }
         for rec in &later {
             if let Some(r) = fast::conflict(&rec.reads, &changed) {
                 return Err(format!("a later command read {}", read_name(&r, &changed)));
