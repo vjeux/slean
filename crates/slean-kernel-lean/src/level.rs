@@ -82,21 +82,63 @@ pub fn level_id(l: &Obj) -> &Obj {
     l.field(0)
 }
 
+/// The cached `Level.data` of a level that is not zero: Lean stores it after the object fields of
+/// every constructor (`leanprover/lean4#17084`: read in place instead of calling Lean's accessors,
+/// which take and release a reference per read).
+#[inline]
+fn level_data(l: &Obj) -> u64 {
+    l.get_u64(l.num_objs() * 8)
+}
+
+/// `Level.data` of `Level.zero`, which is a scalar and stores none: what Lean's accessors return
+/// for it, asked once (Lean code compares levels before the kernel initializes).
+fn zero_data() -> u64 {
+    static Z: OnceLock<u64> = OnceLock::new();
+    *Z.get_or_init(|| {
+        let z = lean_box(0);
+        // SAFETY: Lean's `Level` accessors on the scalar `Level.zero`; they allocate nothing.
+        let (h, d, m, p) = unsafe {
+            (
+                lean_level_hash(z),
+                lean_level_depth(z),
+                lean_level_has_mvar(z),
+                lean_level_has_param(z),
+            )
+        };
+        // `lean_level_mk_data`'s layout: hash, then the flags at bits 32 and 33, the depth from
+        // bit 40.
+        u64::from(h) | (u64::from(m != 0) << 32) | (u64::from(p != 0) << 33) | (u64::from(d) << 40)
+    })
+}
+
+#[inline]
+fn data_of(l: &Obj) -> u64 {
+    if level_kind(l) == LevelKind::Zero {
+        zero_data()
+    } else {
+        level_data(l)
+    }
+}
+
 /// `hash`.
+#[inline]
 pub fn level_hash(l: &Obj) -> u32 {
-    unsafe { lean_level_hash(l.to_obj_arg()) }
+    data_of(l) as u32
 }
 /// `get_depth`.
+#[inline]
 pub fn get_depth(l: &Obj) -> u32 {
-    unsafe { lean_level_depth(l.to_obj_arg()) }
+    (data_of(l) >> 40) as u32
 }
 /// `has_param`.
+#[inline]
 pub fn level_has_param(l: &Obj) -> bool {
-    unsafe { lean_level_has_param(l.to_obj_arg()) != 0 }
+    (data_of(l) >> 33) & 1 == 1
 }
 /// `has_mvar`.
+#[inline]
 pub fn level_has_mvar(l: &Obj) -> bool {
-    unsafe { lean_level_has_mvar(l.to_obj_arg()) != 0 }
+    (data_of(l) >> 32) & 1 == 1
 }
 
 pub fn mk_succ(l: &Obj) -> Obj {
