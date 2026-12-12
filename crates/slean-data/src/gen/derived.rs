@@ -946,6 +946,14 @@ pub fn lean_firefox_inst_to_json_func_table()
         lean_firefox_inst_to_json_func_table_closure(),
     ))
 }
+/// `Lean.Firefox.instInhabitedMilliseconds.default`: a scalar constant.
+pub fn lean_firefox_inst_inhabited_milliseconds_default() -> f64 {
+    0f64
+}
+/// `Lean.Firefox.instInhabitedMilliseconds`: its default (a one-field class is its field), a scalar constant.
+pub fn lean_firefox_inst_inhabited_milliseconds() -> f64 {
+    lean_firefox_inst_inhabited_milliseconds_default()
+}
 /// `Lean.Firefox.instFromJsonRawMarkerTable.fromJson`.
 pub fn lean_firefox_inst_from_json_raw_marker_table_from_json(
     x: lean_types::lean::data::json::basic::Json,
@@ -1772,6 +1780,15 @@ pub fn lean_inst_inhabited_lean_options_default()
 pub fn lean_inst_inhabited_lean_options()
 -> lean_types::init::prelude::Inhabited<lean_types::lean::util::lean_options::LeanOptions> {
     <lean_types::init::prelude::Inhabited<lean_types::lean::util::lean_options::LeanOptions> as lean_types::init::prelude::InhabitedApi<lean_types::lean::util::lean_options::LeanOptions>>::mk(<lean_types::lean::util::lean_options::LeanOptions as Inhabited>::default_value())
+}
+/// `Lean.instInhabitedLevel.default`.
+pub fn lean_inst_inhabited_level_default() -> lean_types::lean::level::Level {
+    <lean_types::lean::level::Level as Inhabited>::default_value()
+}
+/// `Lean.instInhabitedLevel`: its default (a one-field class is its field).
+pub fn lean_inst_inhabited_level()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::level::Level> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::level::Level> as lean_types::init::prelude::InhabitedApi<lean_types::lean::level::Level>>::mk(<lean_types::lean::level::Level as Inhabited>::default_value())
 }
 /// `Lean.instReprLevel.repr`.
 pub fn lean_inst_repr_level_repr(
@@ -5000,6 +5017,59 @@ pub fn lean_lsp_inst_to_json_initialize_result()
         lean_lsp_inst_to_json_initialize_result_closure(),
     ))
 }
+/// `Lean.Lsp.instFromJsonInlayHint.fromJson`.
+pub fn lean_lsp_inst_from_json_inlay_hint_from_json(
+    x: lean_types::lean::data::json::basic::Json,
+) -> lean_types::init::prelude::Except<
+    lean_obj::LString,
+    lean_types::lean::data::lsp::language_features::InlayHint,
+> {
+    except(
+        <lean_types::lean::data::lsp::language_features::InlayHint as FromJson>::from_json::<Rt>(
+            &x,
+        ),
+    )
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Lsp.instFromJsonInlayHint.fromJson`.
+    pap fn lean_lsp_inst_from_json_inlay_hint_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonInlayHint_fromJson" / 1;
+}
+/// `Lean.Lsp.instFromJsonInlayHint`: the closure over its one method.
+pub fn lean_lsp_inst_from_json_inlay_hint()
+-> lean_types::lean::data::json::from_to_json::basic::FromJson<
+    lean_types::lean::data::lsp::language_features::InlayHint,
+> {
+    <lean_types::lean::data::json::from_to_json::basic::FromJson<
+        lean_types::lean::data::lsp::language_features::InlayHint,
+    > as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<
+        lean_types::lean::data::lsp::language_features::InlayHint,
+    >>::mk(lean_obj::Value::into_obj(
+        lean_lsp_inst_from_json_inlay_hint_closure(),
+    ))
+}
+/// `Lean.Lsp.instToJsonInlayHint.toJson`.
+pub fn lean_lsp_inst_to_json_inlay_hint_to_json(
+    x: lean_types::lean::data::lsp::language_features::InlayHint,
+) -> lean_types::lean::data::json::basic::Json {
+    ToJson::to_json::<Rt>(&x)
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Lsp.instToJsonInlayHint.toJson`.
+    pap fn lean_lsp_inst_to_json_inlay_hint_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonInlayHint_toJson" / 1;
+}
+/// `Lean.Lsp.instToJsonInlayHint`: the closure over its one method.
+pub fn lean_lsp_inst_to_json_inlay_hint()
+-> lean_types::lean::data::json::from_to_json::basic::ToJson<
+    lean_types::lean::data::lsp::language_features::InlayHint,
+> {
+    <lean_types::lean::data::json::from_to_json::basic::ToJson<
+        lean_types::lean::data::lsp::language_features::InlayHint,
+    > as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<
+        lean_types::lean::data::lsp::language_features::InlayHint,
+    >>::mk(lean_obj::Value::into_obj(
+        lean_lsp_inst_to_json_inlay_hint_closure(),
+    ))
+}
 /// `Lean.Lsp.instFromJsonInlayHintClientCapabilities.fromJson`.
 pub fn lean_lsp_inst_from_json_inlay_hint_client_capabilities_from_json(
     x: lean_types::lean::data::json::basic::Json,
@@ -5047,6 +5117,59 @@ pub fn lean_lsp_inst_to_json_inlay_hint_client_capabilities()
         lean_types::lean::data::lsp::language_features::InlayHintClientCapabilities,
     >>::mk(lean_obj::Value::into_obj(
         lean_lsp_inst_to_json_inlay_hint_client_capabilities_closure(),
+    ))
+}
+/// `Lean.Lsp.instFromJsonInlayHintLabelPart.fromJson`.
+pub fn lean_lsp_inst_from_json_inlay_hint_label_part_from_json(
+    x: lean_types::lean::data::json::basic::Json,
+) -> lean_types::init::prelude::Except<
+    lean_obj::LString,
+    lean_types::lean::data::lsp::language_features::InlayHintLabelPart,
+> {
+    except(
+        <lean_types::lean::data::lsp::language_features::InlayHintLabelPart as FromJson>::from_json::<
+            Rt,
+        >(&x),
+    )
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Lsp.instFromJsonInlayHintLabelPart.fromJson`.
+    pap fn lean_lsp_inst_from_json_inlay_hint_label_part_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonInlayHintLabelPart_fromJson" / 1;
+}
+/// `Lean.Lsp.instFromJsonInlayHintLabelPart`: the closure over its one method.
+pub fn lean_lsp_inst_from_json_inlay_hint_label_part()
+-> lean_types::lean::data::json::from_to_json::basic::FromJson<
+    lean_types::lean::data::lsp::language_features::InlayHintLabelPart,
+> {
+    <lean_types::lean::data::json::from_to_json::basic::FromJson<
+        lean_types::lean::data::lsp::language_features::InlayHintLabelPart,
+    > as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<
+        lean_types::lean::data::lsp::language_features::InlayHintLabelPart,
+    >>::mk(lean_obj::Value::into_obj(
+        lean_lsp_inst_from_json_inlay_hint_label_part_closure(),
+    ))
+}
+/// `Lean.Lsp.instToJsonInlayHintLabelPart.toJson`.
+pub fn lean_lsp_inst_to_json_inlay_hint_label_part_to_json(
+    x: lean_types::lean::data::lsp::language_features::InlayHintLabelPart,
+) -> lean_types::lean::data::json::basic::Json {
+    ToJson::to_json::<Rt>(&x)
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Lsp.instToJsonInlayHintLabelPart.toJson`.
+    pap fn lean_lsp_inst_to_json_inlay_hint_label_part_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonInlayHintLabelPart_toJson" / 1;
+}
+/// `Lean.Lsp.instToJsonInlayHintLabelPart`: the closure over its one method.
+pub fn lean_lsp_inst_to_json_inlay_hint_label_part()
+-> lean_types::lean::data::json::from_to_json::basic::ToJson<
+    lean_types::lean::data::lsp::language_features::InlayHintLabelPart,
+> {
+    <lean_types::lean::data::json::from_to_json::basic::ToJson<
+        lean_types::lean::data::lsp::language_features::InlayHintLabelPart,
+    > as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<
+        lean_types::lean::data::lsp::language_features::InlayHintLabelPart,
+    >>::mk(lean_obj::Value::into_obj(
+        lean_lsp_inst_to_json_inlay_hint_label_part_closure(),
     ))
 }
 /// `Lean.Lsp.instFromJsonInlayHintOptions.fromJson`.
@@ -6928,6 +7051,55 @@ pub fn lean_lsp_inst_to_json_open_namespace()
         lean_types::lean::data::lsp::internal::OpenNamespace,
     >>::mk(lean_obj::Value::into_obj(
         lean_lsp_inst_to_json_open_namespace_closure(),
+    ))
+}
+/// `Lean.Lsp.instFromJsonParameterInformation.fromJson`.
+pub fn lean_lsp_inst_from_json_parameter_information_from_json(
+    x: lean_types::lean::data::json::basic::Json,
+) -> lean_types::init::prelude::Except<
+    lean_obj::LString,
+    lean_types::lean::data::lsp::language_features::ParameterInformation,
+> {
+    except(<lean_types::lean::data::lsp::language_features::ParameterInformation as FromJson>::from_json::<Rt>(&x))
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Lsp.instFromJsonParameterInformation.fromJson`.
+    pap fn lean_lsp_inst_from_json_parameter_information_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonParameterInformation_fromJson" / 1;
+}
+/// `Lean.Lsp.instFromJsonParameterInformation`: the closure over its one method.
+pub fn lean_lsp_inst_from_json_parameter_information()
+-> lean_types::lean::data::json::from_to_json::basic::FromJson<
+    lean_types::lean::data::lsp::language_features::ParameterInformation,
+> {
+    <lean_types::lean::data::json::from_to_json::basic::FromJson<
+        lean_types::lean::data::lsp::language_features::ParameterInformation,
+    > as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<
+        lean_types::lean::data::lsp::language_features::ParameterInformation,
+    >>::mk(lean_obj::Value::into_obj(
+        lean_lsp_inst_from_json_parameter_information_closure(),
+    ))
+}
+/// `Lean.Lsp.instToJsonParameterInformation.toJson`.
+pub fn lean_lsp_inst_to_json_parameter_information_to_json(
+    x: lean_types::lean::data::lsp::language_features::ParameterInformation,
+) -> lean_types::lean::data::json::basic::Json {
+    ToJson::to_json::<Rt>(&x)
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Lsp.instToJsonParameterInformation.toJson`.
+    pap fn lean_lsp_inst_to_json_parameter_information_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonParameterInformation_toJson" / 1;
+}
+/// `Lean.Lsp.instToJsonParameterInformation`: the closure over its one method.
+pub fn lean_lsp_inst_to_json_parameter_information()
+-> lean_types::lean::data::json::from_to_json::basic::ToJson<
+    lean_types::lean::data::lsp::language_features::ParameterInformation,
+> {
+    <lean_types::lean::data::json::from_to_json::basic::ToJson<
+        lean_types::lean::data::lsp::language_features::ParameterInformation,
+    > as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<
+        lean_types::lean::data::lsp::language_features::ParameterInformation,
+    >>::mk(lean_obj::Value::into_obj(
+        lean_lsp_inst_to_json_parameter_information_closure(),
     ))
 }
 /// `Lean.Lsp.instFromJsonPartialResultParams.fromJson`.
@@ -9084,6 +9256,108 @@ pub fn lean_lsp_inst_to_json_show_message_request_params()
         lean_lsp_inst_to_json_show_message_request_params_closure(),
     ))
 }
+/// `Lean.Lsp.instFromJsonSignatureHelp.fromJson`.
+pub fn lean_lsp_inst_from_json_signature_help_from_json(
+    x: lean_types::lean::data::json::basic::Json,
+) -> lean_types::init::prelude::Except<
+    lean_obj::LString,
+    lean_types::lean::data::lsp::language_features::SignatureHelp,
+> {
+    except(
+        <lean_types::lean::data::lsp::language_features::SignatureHelp as FromJson>::from_json::<Rt>(
+            &x,
+        ),
+    )
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Lsp.instFromJsonSignatureHelp.fromJson`.
+    pap fn lean_lsp_inst_from_json_signature_help_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonSignatureHelp_fromJson" / 1;
+}
+/// `Lean.Lsp.instFromJsonSignatureHelp`: the closure over its one method.
+pub fn lean_lsp_inst_from_json_signature_help()
+-> lean_types::lean::data::json::from_to_json::basic::FromJson<
+    lean_types::lean::data::lsp::language_features::SignatureHelp,
+> {
+    <lean_types::lean::data::json::from_to_json::basic::FromJson<
+        lean_types::lean::data::lsp::language_features::SignatureHelp,
+    > as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<
+        lean_types::lean::data::lsp::language_features::SignatureHelp,
+    >>::mk(lean_obj::Value::into_obj(
+        lean_lsp_inst_from_json_signature_help_closure(),
+    ))
+}
+/// `Lean.Lsp.instToJsonSignatureHelp.toJson`.
+pub fn lean_lsp_inst_to_json_signature_help_to_json(
+    x: lean_types::lean::data::lsp::language_features::SignatureHelp,
+) -> lean_types::lean::data::json::basic::Json {
+    ToJson::to_json::<Rt>(&x)
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Lsp.instToJsonSignatureHelp.toJson`.
+    pap fn lean_lsp_inst_to_json_signature_help_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonSignatureHelp_toJson" / 1;
+}
+/// `Lean.Lsp.instToJsonSignatureHelp`: the closure over its one method.
+pub fn lean_lsp_inst_to_json_signature_help()
+-> lean_types::lean::data::json::from_to_json::basic::ToJson<
+    lean_types::lean::data::lsp::language_features::SignatureHelp,
+> {
+    <lean_types::lean::data::json::from_to_json::basic::ToJson<
+        lean_types::lean::data::lsp::language_features::SignatureHelp,
+    > as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<
+        lean_types::lean::data::lsp::language_features::SignatureHelp,
+    >>::mk(lean_obj::Value::into_obj(
+        lean_lsp_inst_to_json_signature_help_closure(),
+    ))
+}
+/// `Lean.Lsp.instFromJsonSignatureHelpContext.fromJson`.
+pub fn lean_lsp_inst_from_json_signature_help_context_from_json(
+    x: lean_types::lean::data::json::basic::Json,
+) -> lean_types::init::prelude::Except<
+    lean_obj::LString,
+    lean_types::lean::data::lsp::language_features::SignatureHelpContext,
+> {
+    except(<lean_types::lean::data::lsp::language_features::SignatureHelpContext as FromJson>::from_json::<Rt>(&x))
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Lsp.instFromJsonSignatureHelpContext.fromJson`.
+    pap fn lean_lsp_inst_from_json_signature_help_context_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonSignatureHelpContext_fromJson" / 1;
+}
+/// `Lean.Lsp.instFromJsonSignatureHelpContext`: the closure over its one method.
+pub fn lean_lsp_inst_from_json_signature_help_context()
+-> lean_types::lean::data::json::from_to_json::basic::FromJson<
+    lean_types::lean::data::lsp::language_features::SignatureHelpContext,
+> {
+    <lean_types::lean::data::json::from_to_json::basic::FromJson<
+        lean_types::lean::data::lsp::language_features::SignatureHelpContext,
+    > as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<
+        lean_types::lean::data::lsp::language_features::SignatureHelpContext,
+    >>::mk(lean_obj::Value::into_obj(
+        lean_lsp_inst_from_json_signature_help_context_closure(),
+    ))
+}
+/// `Lean.Lsp.instToJsonSignatureHelpContext.toJson`.
+pub fn lean_lsp_inst_to_json_signature_help_context_to_json(
+    x: lean_types::lean::data::lsp::language_features::SignatureHelpContext,
+) -> lean_types::lean::data::json::basic::Json {
+    ToJson::to_json::<Rt>(&x)
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Lsp.instToJsonSignatureHelpContext.toJson`.
+    pap fn lean_lsp_inst_to_json_signature_help_context_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonSignatureHelpContext_toJson" / 1;
+}
+/// `Lean.Lsp.instToJsonSignatureHelpContext`: the closure over its one method.
+pub fn lean_lsp_inst_to_json_signature_help_context()
+-> lean_types::lean::data::json::from_to_json::basic::ToJson<
+    lean_types::lean::data::lsp::language_features::SignatureHelpContext,
+> {
+    <lean_types::lean::data::json::from_to_json::basic::ToJson<
+        lean_types::lean::data::lsp::language_features::SignatureHelpContext,
+    > as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<
+        lean_types::lean::data::lsp::language_features::SignatureHelpContext,
+    >>::mk(lean_obj::Value::into_obj(
+        lean_lsp_inst_to_json_signature_help_context_closure(),
+    ))
+}
 /// `Lean.Lsp.instFromJsonSignatureHelpOptions.fromJson`.
 pub fn lean_lsp_inst_from_json_signature_help_options_from_json(
     x: lean_types::lean::data::json::basic::Json,
@@ -9131,6 +9405,104 @@ pub fn lean_lsp_inst_to_json_signature_help_options()
         lean_types::lean::data::lsp::language_features::SignatureHelpOptions,
     >>::mk(lean_obj::Value::into_obj(
         lean_lsp_inst_to_json_signature_help_options_closure(),
+    ))
+}
+/// `Lean.Lsp.instFromJsonSignatureHelpParams.fromJson`.
+pub fn lean_lsp_inst_from_json_signature_help_params_from_json(
+    x: lean_types::lean::data::json::basic::Json,
+) -> lean_types::init::prelude::Except<
+    lean_obj::LString,
+    lean_types::lean::data::lsp::language_features::SignatureHelpParams,
+> {
+    except(<lean_types::lean::data::lsp::language_features::SignatureHelpParams as FromJson>::from_json::<Rt>(&x))
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Lsp.instFromJsonSignatureHelpParams.fromJson`.
+    pap fn lean_lsp_inst_from_json_signature_help_params_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonSignatureHelpParams_fromJson" / 1;
+}
+/// `Lean.Lsp.instFromJsonSignatureHelpParams`: the closure over its one method.
+pub fn lean_lsp_inst_from_json_signature_help_params()
+-> lean_types::lean::data::json::from_to_json::basic::FromJson<
+    lean_types::lean::data::lsp::language_features::SignatureHelpParams,
+> {
+    <lean_types::lean::data::json::from_to_json::basic::FromJson<
+        lean_types::lean::data::lsp::language_features::SignatureHelpParams,
+    > as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<
+        lean_types::lean::data::lsp::language_features::SignatureHelpParams,
+    >>::mk(lean_obj::Value::into_obj(
+        lean_lsp_inst_from_json_signature_help_params_closure(),
+    ))
+}
+/// `Lean.Lsp.instToJsonSignatureHelpParams.toJson`.
+pub fn lean_lsp_inst_to_json_signature_help_params_to_json(
+    x: lean_types::lean::data::lsp::language_features::SignatureHelpParams,
+) -> lean_types::lean::data::json::basic::Json {
+    ToJson::to_json::<Rt>(&x)
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Lsp.instToJsonSignatureHelpParams.toJson`.
+    pap fn lean_lsp_inst_to_json_signature_help_params_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonSignatureHelpParams_toJson" / 1;
+}
+/// `Lean.Lsp.instToJsonSignatureHelpParams`: the closure over its one method.
+pub fn lean_lsp_inst_to_json_signature_help_params()
+-> lean_types::lean::data::json::from_to_json::basic::ToJson<
+    lean_types::lean::data::lsp::language_features::SignatureHelpParams,
+> {
+    <lean_types::lean::data::json::from_to_json::basic::ToJson<
+        lean_types::lean::data::lsp::language_features::SignatureHelpParams,
+    > as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<
+        lean_types::lean::data::lsp::language_features::SignatureHelpParams,
+    >>::mk(lean_obj::Value::into_obj(
+        lean_lsp_inst_to_json_signature_help_params_closure(),
+    ))
+}
+/// `Lean.Lsp.instFromJsonSignatureInformation.fromJson`.
+pub fn lean_lsp_inst_from_json_signature_information_from_json(
+    x: lean_types::lean::data::json::basic::Json,
+) -> lean_types::init::prelude::Except<
+    lean_obj::LString,
+    lean_types::lean::data::lsp::language_features::SignatureInformation,
+> {
+    except(<lean_types::lean::data::lsp::language_features::SignatureInformation as FromJson>::from_json::<Rt>(&x))
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Lsp.instFromJsonSignatureInformation.fromJson`.
+    pap fn lean_lsp_inst_from_json_signature_information_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonSignatureInformation_fromJson" / 1;
+}
+/// `Lean.Lsp.instFromJsonSignatureInformation`: the closure over its one method.
+pub fn lean_lsp_inst_from_json_signature_information()
+-> lean_types::lean::data::json::from_to_json::basic::FromJson<
+    lean_types::lean::data::lsp::language_features::SignatureInformation,
+> {
+    <lean_types::lean::data::json::from_to_json::basic::FromJson<
+        lean_types::lean::data::lsp::language_features::SignatureInformation,
+    > as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<
+        lean_types::lean::data::lsp::language_features::SignatureInformation,
+    >>::mk(lean_obj::Value::into_obj(
+        lean_lsp_inst_from_json_signature_information_closure(),
+    ))
+}
+/// `Lean.Lsp.instToJsonSignatureInformation.toJson`.
+pub fn lean_lsp_inst_to_json_signature_information_to_json(
+    x: lean_types::lean::data::lsp::language_features::SignatureInformation,
+) -> lean_types::lean::data::json::basic::Json {
+    ToJson::to_json::<Rt>(&x)
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Lsp.instToJsonSignatureInformation.toJson`.
+    pap fn lean_lsp_inst_to_json_signature_information_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonSignatureInformation_toJson" / 1;
+}
+/// `Lean.Lsp.instToJsonSignatureInformation`: the closure over its one method.
+pub fn lean_lsp_inst_to_json_signature_information()
+-> lean_types::lean::data::json::from_to_json::basic::ToJson<
+    lean_types::lean::data::lsp::language_features::SignatureInformation,
+> {
+    <lean_types::lean::data::json::from_to_json::basic::ToJson<
+        lean_types::lean::data::lsp::language_features::SignatureInformation,
+    > as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<
+        lean_types::lean::data::lsp::language_features::SignatureInformation,
+    >>::mk(lean_obj::Value::into_obj(
+        lean_lsp_inst_to_json_signature_information_closure(),
     ))
 }
 /// `Lean.Lsp.instFromJsonSnippetString.fromJson`.

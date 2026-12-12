@@ -7672,6 +7672,17 @@ pub mod kinds {
     #[lean(field = "position", get = to_text_document_position_params.position, ty = crate::lean::data::lsp::basic_aux::Position)]
     #[lean(mk = <crate::lean::data::lsp::language_features::HoverParams as crate::lean::data::lsp::language_features::HoverParamsApi>::mk(<crate::lean::data::lsp::basic::TextDocumentPositionParams as crate::lean::data::lsp::basic::TextDocumentPositionParamsApi>::mk(text_document, position)))]
     pub struct HoverParams;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Lsp.InlayHint", rust = crate::lean::data::lsp::language_features::InlayHint, structure)]
+    #[lean(field = "position", get = position, ty = crate::lean::data::lsp::basic_aux::Position)]
+    #[lean(field = "label", get = label, ty = crate::lean::data::lsp::language_features::InlayHintLabel)]
+    #[lean(field = "kind?", get = kind_q, ty = crate::Option<crate::Boxed<crate::lean::data::lsp::language_features::InlayHintKind>>)]
+    #[lean(field = "textEdits?", get = text_edits_q, ty = crate::Option<lean_obj::LArray<crate::lean::data::lsp::basic::TextEdit>>)]
+    #[lean(field = "tooltip?", get = tooltip_q, ty = crate::Option<crate::lean::data::lsp::language_features::InlayHintTooltip>)]
+    #[lean(field = "paddingLeft?", get = padding_left_q, ty = crate::Option<crate::Boxed<bool>>)]
+    #[lean(field = "paddingRight?", get = padding_right_q, ty = crate::Option<crate::Boxed<bool>>)]
+    #[lean(field = "data?", get = data_q, ty = crate::Option<crate::lean::data::json::basic::Json>)]
+    #[lean(mk = <crate::lean::data::lsp::language_features::InlayHint as crate::lean::data::lsp::language_features::InlayHintApi>::mk(position, label, kind_q, text_edits_q, tooltip_q, padding_left_q, padding_right_q, data_q))]
     pub struct InlayHint;
     #[derive(lean_derive::ToJson, lean_derive::FromJson)]
     #[lean(name = "Lean.Lsp.InlayHintClientCapabilities", rust = crate::lean::data::lsp::language_features::InlayHintClientCapabilities, structure)]
@@ -7680,6 +7691,13 @@ pub mod kinds {
     #[lean(mk = <crate::lean::data::lsp::language_features::InlayHintClientCapabilities as crate::lean::data::lsp::language_features::InlayHintClientCapabilitiesApi>::mk(dynamic_registration_q, resolve_support_q))]
     pub struct InlayHintClientCapabilities;
     pub struct InlayHintLabel;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Lsp.InlayHintLabelPart", rust = crate::lean::data::lsp::language_features::InlayHintLabelPart, structure)]
+    #[lean(field = "value", get = value, ty = lean_obj::LString)]
+    #[lean(field = "tooltip?", get = tooltip_q, ty = crate::Option<crate::lean::data::lsp::language_features::InlayHintTooltip>)]
+    #[lean(field = "location?", get = location_q, ty = crate::Option<crate::lean::data::lsp::basic::Location>)]
+    #[lean(field = "command?", get = command_q, ty = crate::Option<crate::lean::data::lsp::basic::Command>)]
+    #[lean(mk = <crate::lean::data::lsp::language_features::InlayHintLabelPart as crate::lean::data::lsp::language_features::InlayHintLabelPartApi>::mk(value, tooltip_q, location_q, command_q))]
     pub struct InlayHintLabelPart;
     #[derive(lean_derive::ToJson, lean_derive::FromJson)]
     #[lean(name = "Lean.Lsp.InlayHintOptions", rust = crate::lean::data::lsp::language_features::InlayHintOptions, structure)]
@@ -7707,6 +7725,11 @@ pub mod kinds {
     #[lean(raw = replace)]
     #[lean(mk = <crate::lean::data::lsp::language_features::InsertReplaceEdit as crate::lean::data::lsp::language_features::InsertReplaceEditApi>::mk(new_text, insert, replace))]
     pub struct InsertReplaceEdit;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Lsp.ParameterInformation", rust = crate::lean::data::lsp::language_features::ParameterInformation, structure)]
+    #[lean(field = "label", get = label, ty = crate::lean::data::lsp::language_features::ParameterInformationLabel)]
+    #[lean(field = "documentation?", get = documentation_q, ty = crate::Option<crate::lean::data::lsp::basic::MarkupContent>)]
+    #[lean(mk = <crate::lean::data::lsp::language_features::ParameterInformation as crate::lean::data::lsp::language_features::ParameterInformationApi>::mk(label, documentation_q))]
     pub struct ParameterInformation;
     pub struct ParameterInformationLabel;
     #[derive(lean_derive::ToJson, lean_derive::FromJson)]
@@ -7787,7 +7810,20 @@ pub mod kinds {
     #[lean(field = "range", get = range, ty = crate::lean::data::lsp::basic_aux::Range)]
     #[lean(mk = <crate::lean::data::lsp::language_features::SemanticTokensRangeParams as crate::lean::data::lsp::language_features::SemanticTokensRangeParamsApi>::mk(text_document, range))]
     pub struct SemanticTokensRangeParams;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Lsp.SignatureHelp", rust = crate::lean::data::lsp::language_features::SignatureHelp, structure)]
+    #[lean(field = "signatures", get = signatures, ty = lean_obj::LArray<crate::lean::data::lsp::language_features::SignatureInformation>)]
+    #[lean(field = "activeSignature?", get = active_signature_q, ty = crate::Option<lean_obj::Nat>)]
+    #[lean(field = "activeParameter?", get = active_parameter_q, ty = crate::Option<lean_obj::Nat>)]
+    #[lean(mk = <crate::lean::data::lsp::language_features::SignatureHelp as crate::lean::data::lsp::language_features::SignatureHelpApi>::mk(signatures, active_signature_q, active_parameter_q))]
     pub struct SignatureHelp;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Lsp.SignatureHelpContext", rust = crate::lean::data::lsp::language_features::SignatureHelpContext, structure)]
+    #[lean(field = "triggerKind", get = trigger_kind, ty = crate::lean::data::lsp::language_features::SignatureHelpTriggerKind)]
+    #[lean(field = "triggerCharacter?", get = trigger_character_q, ty = crate::Option<lean_obj::LString>)]
+    #[lean(field = "isRetrigger", get = is_retrigger, ty = bool)]
+    #[lean(field = "activeSignatureHelp?", get = active_signature_help_q, ty = crate::Option<crate::lean::data::lsp::language_features::SignatureHelp>)]
+    #[lean(mk = <crate::lean::data::lsp::language_features::SignatureHelpContext as crate::lean::data::lsp::language_features::SignatureHelpContextApi>::mk(trigger_kind, trigger_character_q, is_retrigger, active_signature_help_q))]
     pub struct SignatureHelpContext;
     #[derive(lean_derive::ToJson, lean_derive::FromJson)]
     #[lean(name = "Lean.Lsp.SignatureHelpOptions", rust = crate::lean::data::lsp::language_features::SignatureHelpOptions, structure)]
@@ -7796,7 +7832,21 @@ pub mod kinds {
     #[lean(field = "retriggerCharacters?", get = retrigger_characters_q, ty = crate::Option<lean_obj::LArray<lean_obj::LString>>)]
     #[lean(mk = <crate::lean::data::lsp::language_features::SignatureHelpOptions as crate::lean::data::lsp::language_features::SignatureHelpOptionsApi>::mk(to_work_done_progress_options, trigger_characters_q, retrigger_characters_q))]
     pub struct SignatureHelpOptions;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Lsp.SignatureHelpParams", rust = crate::lean::data::lsp::language_features::SignatureHelpParams, structure)]
+    #[lean(field = "textDocument", get = to_text_document_position_params.text_document, ty = crate::lean::data::lsp::basic::TextDocumentIdentifier)]
+    #[lean(field = "position", get = to_text_document_position_params.position, ty = crate::lean::data::lsp::basic_aux::Position)]
+    #[lean(field = "workDoneToken?", get = to_work_done_progress_params.work_done_token_q, ty = crate::Option<lean_obj::LString>)]
+    #[lean(field = "context?", get = context_q, ty = crate::Option<crate::lean::data::lsp::language_features::SignatureHelpContext>)]
+    #[lean(mk = <crate::lean::data::lsp::language_features::SignatureHelpParams as crate::lean::data::lsp::language_features::SignatureHelpParamsApi>::mk(<crate::lean::data::lsp::basic::TextDocumentPositionParams as crate::lean::data::lsp::basic::TextDocumentPositionParamsApi>::mk(text_document, position), <crate::lean::data::lsp::basic::WorkDoneProgressParams as crate::lean::data::lsp::basic::WorkDoneProgressParamsApi>::mk(work_done_token_q), context_q))]
     pub struct SignatureHelpParams;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Lsp.SignatureInformation", rust = crate::lean::data::lsp::language_features::SignatureInformation, structure)]
+    #[lean(field = "label", get = label, ty = lean_obj::LString)]
+    #[lean(field = "documentation?", get = documentation_q, ty = crate::Option<crate::lean::data::lsp::basic::MarkupContent>)]
+    #[lean(field = "parameters?", get = parameters_q, ty = crate::Option<lean_obj::LArray<crate::lean::data::lsp::language_features::ParameterInformation>>)]
+    #[lean(field = "activeParameter?", get = active_parameter_q, ty = crate::Option<lean_obj::Nat>)]
+    #[lean(mk = <crate::lean::data::lsp::language_features::SignatureInformation as crate::lean::data::lsp::language_features::SignatureInformationApi>::mk(label, documentation_q, parameters_q, active_parameter_q))]
     pub struct SignatureInformation;
     #[derive(lean_derive::ToJson, lean_derive::FromJson)]
     #[lean(name = "Lean.Lsp.SymbolInformation", rust = crate::lean::data::lsp::language_features::SymbolInformation, structure)]

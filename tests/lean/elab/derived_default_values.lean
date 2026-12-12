@@ -1,4 +1,5 @@
 import Lake
+import Lean.Util.Profiler
 /-!
 spec 002 FR17: derived `Inhabited` defaults whose kernel values project out of other defaults
 (`DefinitionVal.all := [(default : ConstantVal).name]`) or join paths (Lake's
@@ -15,3 +16,7 @@ open Lake
 -- One-field structures over a scalar: their defaults are the field's (scalar constants).
 #eval (default : Lean.Lsp.RpcRef).p
 #eval (default : Lean.Lsp.RpcRef) == ⟨0⟩
+-- A computed-field type's default through its runtime constructor; a structure over a `Float`.
+#eval repr (default : Lean.Level)
+#eval (default : Lean.Level).hash
+#eval (default : Lean.Firefox.Milliseconds).ms

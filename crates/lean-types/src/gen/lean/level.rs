@@ -393,7 +393,8 @@ impl lean_obj::HashEq for kinds::LevelMVarId {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
-    #[derive(lean_derive::Repr)]
+    #[derive(lean_derive::Repr, lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::level::Level as crate::lean::level::LevelApi>::zero())]
     #[lean(name = "Lean.Level", rust = crate::lean::level::Level, inductive)]
     #[lean(ctor = "zero", variant = Zero, mk = <crate::lean::level::Level as crate::lean::level::LevelApi>::zero(), fields())]
     #[lean(reprctor = "Lean.Level.zero", variant = Zero, args())]

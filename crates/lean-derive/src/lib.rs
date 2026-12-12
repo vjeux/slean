@@ -41,11 +41,16 @@ struct Field {
     via: Option<Type>,
     /// `via_opt = W` instead: the field is an option of the boxed scalar, read through `W`.
     via_opt: bool,
+    /// `cast = C` instead: the same object read as `C` (see [`Arg::cast`]).
+    cast: Option<Type>,
 }
 /// One constructor argument.
 struct Arg {
     ident: Ident,
     ty: Type,
+    /// `a: T as C = …`: the JSON reads the value as `C`, the same object typed so its instances
+    /// are the ones Lean picks (a `Lean.Lsp.RpcRef` argument of a generic type).
+    cast: Option<Type>,
     /// The binder's user name, `None` when macro-scoped.
     user: Option<String>,
 }
@@ -154,6 +159,12 @@ impl Parse for Arg {
         let ident: Ident = input.parse()?;
         input.parse::<Token![:]>()?;
         let ty: Type = input.parse()?;
+        let cast = if input.peek(Token![as]) {
+            input.parse::<Token![as]>()?;
+            Some(input.parse::<Type>()?)
+        } else {
+            None
+        };
         input.parse::<Token![=]>()?;
         let user = if input.peek(Token![_]) {
             input.parse::<Token![_]>()?;
@@ -161,7 +172,12 @@ impl Parse for Arg {
         } else {
             Some(input.parse::<LitStr>()?.value())
         };
-        Ok(Arg { ident, ty, user })
+        Ok(Arg {
+            ident,
+            ty,
+            cast,
+            user,
+        })
     }
 }
 
@@ -189,13 +205,18 @@ impl Parse for Item {
                 comma(input)?;
                 key(input, "ty")?;
                 let ty: Type = input.parse()?;
-                let (via, via_opt) = if input.peek(Token![,]) {
+                let (via, via_opt, cast) = if input.peek(Token![,]) {
                     comma(input)?;
                     let k: Ident = input.parse()?;
                     input.parse::<Token![=]>()?;
-                    (Some(input.parse::<Type>()?), k == "via_opt")
+                    let w = input.parse::<Type>()?;
+                    if k == "cast" {
+                        (None, false, Some(w))
+                    } else {
+                        (Some(w), k == "via_opt", None)
+                    }
                 } else {
-                    (None, false)
+                    (None, false, None)
                 };
                 Ok(Item::Field(Field {
                     name,
@@ -203,6 +224,7 @@ impl Parse for Item {
                     ty,
                     via,
                     via_opt,
+                    cast,
                 }))
             }
             "mk" => {
@@ -468,9 +490,10 @@ fn to_json(info: &Info) -> Tokens {
                         quote!(#pairs.push((lean_obj::LString::new(#k), #rt::opt_json_via::<R, _, #w>(#get)));)
                     };
                 }
-                let get = match &f.via {
-                    Some(w) => quote!(#w(#get)),
-                    None => get,
+                let get = match (&f.via, &f.cast) {
+                    (Some(w), _) => quote!(#w(#get)),
+                    (None, Some(c)) => quote!(<#c as lean_obj::Value>::cast_ref(lean_obj::Value::as_obj(#get))),
+                    (None, None) => get,
                 };
                 if opt {
                     quote!(#pairs.extend(#rt::opt::<R, _>(#k, #get));)
@@ -500,7 +523,10 @@ fn to_json(info: &Info) -> Tokens {
                     .iter()
                     .map(|a| {
                         let id = &a.ident;
-                        quote!((#id).to_json::<R>())
+                        match &a.cast {
+                            Some(c) => quote!(<#c as lean_obj::Value>::cast_ref(lean_obj::Value::as_obj(#id)).to_json::<R>()),
+                            None => quote!((#id).to_json::<R>()),
+                        }
                     })
                     .collect();
                 let named = c.args.iter().all(|a| a.user.is_some());
@@ -572,6 +598,11 @@ fn from_json(info: &Info) -> Tokens {
                 let ty = &f.ty;
                 let key = lit(f.name.trim_end_matches('?'));
                 let fname = lit(&f.name);
+                if let Some(c) = &f.cast {
+                    return quote! {
+                        let #v: #ty = lean_obj::Value::from_obj(lean_obj::Value::into_obj(#rt::field_error(#rt::get_obj_val_as::<R, #c>(#j, #key), #tyname, #fname)?));
+                    };
+                }
                 match &f.via {
                     Some(w) if f.via_opt => quote! {
                         let #v = #rt::field_error(#rt::get_opt_via::<R, _, #w>(#j, #key), #tyname, #fname)?;
@@ -610,7 +641,10 @@ fn from_json(info: &Info) -> Tokens {
                 let lets = c.args.iter().enumerate().map(|(i, a)| {
                     let id = &a.ident;
                     let ty = &a.ty;
-                    quote!(let #id = <#ty as #rt::FromJson>::from_json::<R>(&#jsons[#i])?;)
+                    match &a.cast {
+                        Some(c) => quote!(let #id = <#ty as lean_obj::Value>::from_obj(lean_obj::Value::into_obj(<#c as #rt::FromJson>::from_json::<R>(&#jsons[#i])?));),
+                        None => quote!(let #id = <#ty as #rt::FromJson>::from_json::<R>(&#jsons[#i])?;),
+                    }
                 });
                 quote! {
                     #name => {

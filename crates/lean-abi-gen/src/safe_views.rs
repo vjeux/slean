@@ -335,6 +335,38 @@ impl TypeDb {
                 "/// `{name}`'s derived JSON, the object with its one field. `{name}` is its `{scalar}` in Rust,\n/// so other types' fields reach it through this wrapper (lean-derive's `via`, spec 002 FR17).\npub struct {r}Json(pub {scalar});\nimpl From<{scalar}> for {r}Json {{\n    fn from(v: {scalar}) -> Self {{\n        Self(v)\n    }}\n}}\nimpl From<{r}Json> for {scalar} {{\n    fn from(w: {r}Json) -> Self {{\n        w.0\n    }}\n}}\nimpl crate::derive::ToJson for {r}Json {{\n    fn to_json<R: crate::derive::JsonRt>(&self) -> crate::lean::data::json::basic::Json {{\n        R::mk_obj(vec![(\n            lean_obj::LString::new({field:?}),\n            crate::derive::ToJson::to_json::<R>(&self.0),\n        )])\n    }}\n}}\nimpl crate::derive::FromJson for {r}Json {{\n    fn from_json<R: crate::derive::JsonRt>(\n        j: &crate::lean::data::json::basic::Json,\n    ) -> Result<Self, lean_obj::LString> {{\n        crate::derive::field_error(\n            crate::derive::get_obj_val_as::<R, {scalar}>(j, {field:?}),\n            {name:?},\n            {field:?},\n        )\n        .map(Self)\n    }}\n}}\n"
             ));
         }
+        // A one-field configuration structure over a `Bool` (`ConstructorConfig`): a `bool` in Rust,
+        // so its configuration descriptor (spec 002 FR20) hangs on a wrapper over its boxed value.
+        for name in trivial.iter().copied() {
+            if !config.contains(name.as_str()) || self.trivial_field_rust(name) != Some("bool") {
+                continue;
+            }
+            let (Some(ind), Some(path), Some(t)) = (
+                self.inductive(name),
+                self.view_path(name),
+                self.trivial.get(name),
+            ) else {
+                continue;
+            };
+            let Some(field) = self
+                .ctor_fields(&ind, &t.ctor)
+                .get(t.field_idx as usize)
+                .map(|(n, _)| n.clone())
+            else {
+                continue;
+            };
+            let r = path.rsplit("::").next().unwrap_or_default();
+            let ctor = &t.ctor;
+            code.entry(ind.module.clone()).or_default().push_str(&format!(
+                "/// `{name}` as a configuration (spec 002 FR20): its object is its boxed `{field}`, which\n/// [`{r}`] (a `bool`) cannot carry a descriptor for.\npub type {r}Cfg = lean_obj::Lean<kinds::{r}Cfg>;\n\nimpl lean_obj::Kind for kinds::{r}Cfg {{\n    type View<'a> = bool;\n    fn view(o: &lean_obj::Obj) -> bool {{\n        o.unbox() == Some(1)\n    }}\n    fn matches(o: &lean_obj::Obj) -> bool {{\n        o.unbox().is_some()\n    }}\n}}\n\nimpl crate::derive_config::LeanConfig for {r}Cfg {{\n    fn config_desc() -> &'static crate::derive_config::ConfigDesc {{\n        static DESC: crate::derive_config::ConfigDesc = crate::derive_config::ConfigDesc {{\n            name: {name:?},\n            fields: &[crate::derive_config::ConfigField {{\n                name: {field:?},\n                proj: \"{name}.{field}\",\n                ty: crate::derive_config::ConfigTy::Bool,\n                get: |o: &lean_obj::Obj| o.clone(),\n                set: |_: lean_obj::Obj, v: lean_obj::Obj| v,\n            }}],\n        }};\n        &DESC\n    }}\n}}\n\nimpl crate::derive_config::LeanConfigTy for {r}Cfg {{\n    const TY: crate::derive_config::ConfigTy = crate::derive_config::ConfigTy::Ind({{\n        fn ind() -> &'static crate::derive_config::ConfigInd {{\n            static IND: crate::derive_config::ConfigInd = crate::derive_config::ConfigInd {{\n                name: {name:?},\n                ctors: &[crate::derive_config::ConfigCtor {{\n                    name: {ctor:?},\n                    fields: &[crate::derive_config::ConfigTy::Bool],\n                    mk: |vs: Vec<lean_obj::Obj>| -> lean_obj::Obj {{\n                        vs.into_iter().next().expect(\"one field\")\n                    }},\n                }}],\n                structure: Some(<{r}Cfg as crate::derive_config::LeanConfig>::config_desc),\n            }};\n            &IND\n        }}\n        ind\n    }});\n}}\n\n"
+            ));
+            markers
+                .entry(ind.module.clone())
+                .or_default()
+                .push_str(&format!(
+                    "    /// `{name}` as a configuration.\n    pub struct {r}Cfg;\n"
+                ));
+        }
         for name in trivial {
             let Some(rust) = self.trivial_field_rust(name) else {
                 continue;
@@ -360,6 +392,7 @@ impl TypeDb {
                             crate::types::Scalar::U32,
                             crate::types::Scalar::U64,
                             crate::types::Scalar::USize,
+                            crate::types::Scalar::F64,
                         ]
                         .into_iter()
                         .find(|s| s.rust() == r)
@@ -373,6 +406,10 @@ impl TypeDb {
                             borrow.clone(),
                         ));
                     }
+                    continue;
+                }
+                // A structure over a `Float`: only its default (above).
+                if rust == "f64" {
                     continue;
                 }
                 // A structure over a scalar with JSON base impls: its one field's property.

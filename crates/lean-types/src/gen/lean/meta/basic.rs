@@ -4484,7 +4484,7 @@ pub mod kinds {
     #[lean(field = "dependsOnHigherOrderOutParam", get = depends_on_higher_order_out_param, ty = bool)]
     pub struct ParamInfo;
     #[derive(lean_derive::Inhabited)]
-    #[lean(default = <crate::lean::meta::basic::PostponedEntry as crate::lean::meta::basic::PostponedEntryApi>::mk(<crate::init::prelude::Syntax as crate::init::prelude::SyntaxApi>::missing(), <crate::lean::level::Level as crate::lean::level::LevelApi>::zero(), <crate::lean::level::Level as crate::lean::level::LevelApi>::zero(), <crate::Option<crate::lean::meta::basic::DefEqContext> as crate::OptionApi<_>>::none()))]
+    #[lean(default = <crate::lean::meta::basic::PostponedEntry as crate::lean::meta::basic::PostponedEntryApi>::mk(<crate::init::prelude::Syntax as crate::init::prelude::SyntaxApi>::missing(), <crate::lean::level::Level as crate::derive::Inhabited>::default_value(), <crate::lean::level::Level as crate::derive::Inhabited>::default_value(), <crate::Option<crate::lean::meta::basic::DefEqContext> as crate::OptionApi<_>>::none()))]
     #[lean(name = "Lean.Meta.PostponedEntry", rust = crate::lean::meta::basic::PostponedEntry, structure)]
     #[lean(field = "ref", get = r#ref, ty = crate::init::prelude::Syntax)]
     #[lean(field = "lhs", get = lhs, ty = crate::lean::level::Level)]

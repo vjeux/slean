@@ -476,6 +476,112 @@ pub fn lean_server_test_runner_client_inst_to_json_get_go_to_location_params()
         lean_server_test_runner_client_inst_to_json_get_go_to_location_params_closure(),
     ))
 }
+/// `Lean.Server.Test.Runner.Client.instFromJsonHighlightMatchesParams.fromJson`.
+pub fn lean_server_test_runner_client_inst_from_json_highlight_matches_params_from_json(
+    x: lean_types::lean::data::json::basic::Json,
+) -> lean_types::init::prelude::Except<
+    lean_obj::LString,
+    lean_types::lean::server::test::runner::HighlightMatchesParams,
+> {
+    except(
+        <lean_types::lean::server::test::runner::HighlightMatchesParams as FromJson>::from_json::<Rt>(
+            &x,
+        ),
+    )
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Server.Test.Runner.Client.instFromJsonHighlightMatchesParams.fromJson`.
+    pap fn lean_server_test_runner_client_inst_from_json_highlight_matches_params_closure() -> lean_obj::closure::Closure = "l_Lean_Server_Test_Runner_Client_instFromJsonHighlightMatchesParams_fromJson" / 1;
+}
+/// `Lean.Server.Test.Runner.Client.instFromJsonHighlightMatchesParams`: the closure over its one method.
+pub fn lean_server_test_runner_client_inst_from_json_highlight_matches_params()
+-> lean_types::lean::data::json::from_to_json::basic::FromJson<
+    lean_types::lean::server::test::runner::HighlightMatchesParams,
+> {
+    <lean_types::lean::data::json::from_to_json::basic::FromJson<
+        lean_types::lean::server::test::runner::HighlightMatchesParams,
+    > as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<
+        lean_types::lean::server::test::runner::HighlightMatchesParams,
+    >>::mk(lean_obj::Value::into_obj(
+        lean_server_test_runner_client_inst_from_json_highlight_matches_params_closure(),
+    ))
+}
+/// `Lean.Server.Test.Runner.Client.instToJsonHighlightMatchesParams.toJson`.
+pub fn lean_server_test_runner_client_inst_to_json_highlight_matches_params_to_json(
+    x: lean_types::lean::server::test::runner::HighlightMatchesParams,
+) -> lean_types::lean::data::json::basic::Json {
+    ToJson::to_json::<Rt>(&x)
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Server.Test.Runner.Client.instToJsonHighlightMatchesParams.toJson`.
+    pap fn lean_server_test_runner_client_inst_to_json_highlight_matches_params_closure() -> lean_obj::closure::Closure = "l_Lean_Server_Test_Runner_Client_instToJsonHighlightMatchesParams_toJson" / 1;
+}
+/// `Lean.Server.Test.Runner.Client.instToJsonHighlightMatchesParams`: the closure over its one method.
+pub fn lean_server_test_runner_client_inst_to_json_highlight_matches_params()
+-> lean_types::lean::data::json::from_to_json::basic::ToJson<
+    lean_types::lean::server::test::runner::HighlightMatchesParams,
+> {
+    <lean_types::lean::data::json::from_to_json::basic::ToJson<
+        lean_types::lean::server::test::runner::HighlightMatchesParams,
+    > as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<
+        lean_types::lean::server::test::runner::HighlightMatchesParams,
+    >>::mk(lean_obj::Value::into_obj(
+        lean_server_test_runner_client_inst_to_json_highlight_matches_params_closure(),
+    ))
+}
+/// `Lean.Server.Test.Runner.Client.instFromJsonHighlightedMsgEmbed.fromJson`.
+pub fn lean_server_test_runner_client_inst_from_json_highlighted_msg_embed_from_json(
+    x: lean_types::lean::data::json::basic::Json,
+) -> lean_types::init::prelude::Except<
+    lean_obj::LString,
+    lean_types::lean::server::test::runner::HighlightedMsgEmbed,
+> {
+    except(
+        <lean_types::lean::server::test::runner::HighlightedMsgEmbed as FromJson>::from_json::<Rt>(
+            &x,
+        ),
+    )
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Server.Test.Runner.Client.instFromJsonHighlightedMsgEmbed.fromJson`.
+    pap fn lean_server_test_runner_client_inst_from_json_highlighted_msg_embed_closure() -> lean_obj::closure::Closure = "l_Lean_Server_Test_Runner_Client_instFromJsonHighlightedMsgEmbed_fromJson" / 1;
+}
+/// `Lean.Server.Test.Runner.Client.instFromJsonHighlightedMsgEmbed`: the closure over its one method.
+pub fn lean_server_test_runner_client_inst_from_json_highlighted_msg_embed()
+-> lean_types::lean::data::json::from_to_json::basic::FromJson<
+    lean_types::lean::server::test::runner::HighlightedMsgEmbed,
+> {
+    <lean_types::lean::data::json::from_to_json::basic::FromJson<
+        lean_types::lean::server::test::runner::HighlightedMsgEmbed,
+    > as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<
+        lean_types::lean::server::test::runner::HighlightedMsgEmbed,
+    >>::mk(lean_obj::Value::into_obj(
+        lean_server_test_runner_client_inst_from_json_highlighted_msg_embed_closure(),
+    ))
+}
+/// `Lean.Server.Test.Runner.Client.instToJsonHighlightedMsgEmbed.toJson`.
+pub fn lean_server_test_runner_client_inst_to_json_highlighted_msg_embed_to_json(
+    x: lean_types::lean::server::test::runner::HighlightedMsgEmbed,
+) -> lean_types::lean::data::json::basic::Json {
+    ToJson::to_json::<Rt>(&x)
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Server.Test.Runner.Client.instToJsonHighlightedMsgEmbed.toJson`.
+    pap fn lean_server_test_runner_client_inst_to_json_highlighted_msg_embed_closure() -> lean_obj::closure::Closure = "l_Lean_Server_Test_Runner_Client_instToJsonHighlightedMsgEmbed_toJson" / 1;
+}
+/// `Lean.Server.Test.Runner.Client.instToJsonHighlightedMsgEmbed`: the closure over its one method.
+pub fn lean_server_test_runner_client_inst_to_json_highlighted_msg_embed()
+-> lean_types::lean::data::json::from_to_json::basic::ToJson<
+    lean_types::lean::server::test::runner::HighlightedMsgEmbed,
+> {
+    <lean_types::lean::data::json::from_to_json::basic::ToJson<
+        lean_types::lean::server::test::runner::HighlightedMsgEmbed,
+    > as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<
+        lean_types::lean::server::test::runner::HighlightedMsgEmbed,
+    >>::mk(lean_obj::Value::into_obj(
+        lean_server_test_runner_client_inst_to_json_highlighted_msg_embed_closure(),
+    ))
+}
 /// `Lean.Server.Test.Runner.Client.instFromJsonHighlightedSubexprInfo.fromJson`.
 pub fn lean_server_test_runner_client_inst_from_json_highlighted_subexpr_info_from_json(
     x: lean_types::lean::data::json::basic::Json,
@@ -831,6 +937,55 @@ pub fn lean_server_test_runner_client_inst_to_json_interactive_term_goal()
         lean_types::lean::server::test::runner::InteractiveTermGoal,
     >>::mk(lean_obj::Value::into_obj(
         lean_server_test_runner_client_inst_to_json_interactive_term_goal_closure(),
+    ))
+}
+/// `Lean.Server.Test.Runner.Client.instFromJsonMsgEmbed.fromJson`.
+pub fn lean_server_test_runner_client_inst_from_json_msg_embed_from_json(
+    x: lean_types::lean::data::json::basic::Json,
+) -> lean_types::init::prelude::Except<
+    lean_obj::LString,
+    lean_types::lean::server::test::runner::MsgEmbed,
+> {
+    except(<lean_types::lean::server::test::runner::MsgEmbed as FromJson>::from_json::<Rt>(&x))
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Server.Test.Runner.Client.instFromJsonMsgEmbed.fromJson`.
+    pap fn lean_server_test_runner_client_inst_from_json_msg_embed_closure() -> lean_obj::closure::Closure = "l_Lean_Server_Test_Runner_Client_instFromJsonMsgEmbed_fromJson" / 1;
+}
+/// `Lean.Server.Test.Runner.Client.instFromJsonMsgEmbed`: the closure over its one method.
+pub fn lean_server_test_runner_client_inst_from_json_msg_embed()
+-> lean_types::lean::data::json::from_to_json::basic::FromJson<
+    lean_types::lean::server::test::runner::MsgEmbed,
+> {
+    <lean_types::lean::data::json::from_to_json::basic::FromJson<
+        lean_types::lean::server::test::runner::MsgEmbed,
+    > as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<
+        lean_types::lean::server::test::runner::MsgEmbed,
+    >>::mk(lean_obj::Value::into_obj(
+        lean_server_test_runner_client_inst_from_json_msg_embed_closure(),
+    ))
+}
+/// `Lean.Server.Test.Runner.Client.instToJsonMsgEmbed.toJson`.
+pub fn lean_server_test_runner_client_inst_to_json_msg_embed_to_json(
+    x: lean_types::lean::server::test::runner::MsgEmbed,
+) -> lean_types::lean::data::json::basic::Json {
+    ToJson::to_json::<Rt>(&x)
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Server.Test.Runner.Client.instToJsonMsgEmbed.toJson`.
+    pap fn lean_server_test_runner_client_inst_to_json_msg_embed_closure() -> lean_obj::closure::Closure = "l_Lean_Server_Test_Runner_Client_instToJsonMsgEmbed_toJson" / 1;
+}
+/// `Lean.Server.Test.Runner.Client.instToJsonMsgEmbed`: the closure over its one method.
+pub fn lean_server_test_runner_client_inst_to_json_msg_embed()
+-> lean_types::lean::data::json::from_to_json::basic::ToJson<
+    lean_types::lean::server::test::runner::MsgEmbed,
+> {
+    <lean_types::lean::data::json::from_to_json::basic::ToJson<
+        lean_types::lean::server::test::runner::MsgEmbed,
+    > as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<
+        lean_types::lean::server::test::runner::MsgEmbed,
+    >>::mk(lean_obj::Value::into_obj(
+        lean_server_test_runner_client_inst_to_json_msg_embed_closure(),
     ))
 }
 /// `Lean.Server.Test.Runner.Client.instFromJsonSubexprInfo.fromJson`.
