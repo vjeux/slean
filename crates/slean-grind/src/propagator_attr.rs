@@ -241,3 +241,69 @@ pub mod exports {
         super::add_builtin(c, propagator_name, stx)
     }
 }
+
+// ---- Startup code (spec 002 FR24): `builtinPropagatorsRef` and the `grindPropagatorBuiltinAttr`
+// attribute, whose `add`/`erase` are paps of the initFn lambdas' exported entries (FR26).
+
+/// `builtin_initialize builtinPropagatorsRef : IO.Ref BuiltinPropagators ← IO.mkRef {}`.
+pub fn init_fn_builtin_propagators_ref()
+-> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
+    let empty = crate::derived::lean_meta_grind_inst_inhabited_builtin_propagators_default();
+    Ok(
+        lean_obj::monad::LeanRef::<lean_obj::Obj>::alloc(empty.into_obj())
+            .as_obj()
+            .clone(),
+    )
+}
+
+/// The attribute's `add` (`initFn._lam_0`): `addBuiltin declName stx`.
+pub fn propagator_attr_add(
+    c: &mut CoreM<'_>,
+    decl: lean_obj::Obj,
+    stx: &lean_obj::Obj,
+    _kind: u8,
+) -> Result<lean_obj::Obj, lean_types::lean::exception::Exception> {
+    use lean_obj::Value as _;
+    add_builtin(c, Name::from_obj(decl), Syntax::cast_ref(stx))?;
+    Ok(lean_obj::Obj::boxed(0))
+}
+
+/// The attribute's `erase` (`initFn._lam_1`): `throwError "Not implemented yet,
+/// [-builtin_simproc]"`.
+pub fn propagator_attr_erase(
+    c: &mut CoreM<'_>,
+    _decl: &lean_obj::Obj,
+) -> Result<lean_obj::Obj, lean_types::lean::exception::Exception> {
+    let msg = lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(
+        "Not implemented yet, [-builtin_simproc]",
+    ));
+    slean_core::rt::monad_env::throw_error(c, msg)
+}
+
+lean_obj::import! {
+    pap fn propagator_attr_add_pap() -> lean_obj::closure::Closure =
+        "l___private_Lean_Meta_Tactic_Grind_PropagatorAttr_0__Lean_Meta_Grind_initFn___lam__0_00___x40_Lean_Meta_Tactic_Grind_PropagatorAttr_2283482573____hygCtx___hyg_2____boxed" / 6;
+    pap fn propagator_attr_erase_pap() -> lean_obj::closure::Closure =
+        "l___private_Lean_Meta_Tactic_Grind_PropagatorAttr_0__Lean_Meta_Grind_initFn___lam__1_00___x40_Lean_Meta_Tactic_Grind_PropagatorAttr_2283482573____hygCtx___hyg_2____boxed" / 4;
+}
+
+/// `builtin_initialize registerBuiltinAttribute { ref := decl_name%, name :=
+/// `grindPropagatorBuiltinAttr, descr := "Builtin `grind` propagator procedure", applicationTime
+/// := .afterCompilation, … }`: its `initFn`.
+pub fn init_fn_grind_propagator_builtin_attr()
+-> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
+    use lean_types::lean::attributes::AttributeApplicationTime;
+    slean_meta::startup::register_builtin_attribute(
+        slean_core::rt::names::hygienic_private_name(
+            &["Lean", "Meta", "Tactic", "Grind", "PropagatorAttr"],
+            &["Lean", "Meta", "Grind", "initFn"],
+            2283482573,
+            2,
+        ),
+        slean_core::rt::names::name(&["grindPropagatorBuiltinAttr"]),
+        "Builtin `grind` propagator procedure",
+        AttributeApplicationTime::AfterCompilation,
+        propagator_attr_add_pap(),
+        propagator_attr_erase_pap(),
+    )
+}

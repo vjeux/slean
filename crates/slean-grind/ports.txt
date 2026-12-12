@@ -1712,6 +1712,10 @@ _private.Lean.Meta.Tactic.Grind.PropagatorAttr.0.Lean.Meta.Grind.registerBuiltin
 Lean.Meta.Grind.registerBuiltinUpwardPropagator = propagator_attr::register_builtin_upward_propagator
 Lean.Meta.Grind.registerBuiltinDownwardPropagator = propagator_attr::register_builtin_downward_propagator
 _private.Lean.Meta.Tactic.Grind.PropagatorAttr.0.Lean.Meta.Grind.addBuiltin = propagator_attr::exports::add_builtin
+_private.Lean.Meta.Tactic.Grind.PropagatorAttr.0.Lean.Meta.Grind.initFn._@.Lean.Meta.Tactic.Grind.PropagatorAttr.3194545076._hygCtx._hyg.2 = propagator_attr::init_fn_builtin_propagators_ref
+_private.Lean.Meta.Tactic.Grind.PropagatorAttr.0.Lean.Meta.Grind.initFn._@.Lean.Meta.Tactic.Grind.PropagatorAttr.2283482573._hygCtx._hyg.2 = propagator_attr::init_fn_grind_propagator_builtin_attr
+_private.Lean.Meta.Tactic.Grind.PropagatorAttr.0.Lean.Meta.Grind.initFn._lam_0._@.Lean.Meta.Tactic.Grind.PropagatorAttr.2283482573._hygCtx._hyg.2 = propagator_attr::propagator_attr_add (via Lean.Core.CoreM)
+_private.Lean.Meta.Tactic.Grind.PropagatorAttr.0.Lean.Meta.Grind.initFn._lam_1._@.Lean.Meta.Tactic.Grind.PropagatorAttr.2283482573._hygCtx._hyg.2 = propagator_attr::propagator_attr_erase (via Lean.Core.CoreM)
 Lean.Parser.Command.GrindCnstr.check = parser::command_grind_cnstr_check
 Lean.Parser.Command.GrindCnstr.defEq = parser::command_grind_cnstr_def_eq
 Lean.Parser.Command.GrindCnstr.depthLt = parser::command_grind_cnstr_depth_lt
