@@ -1,0 +1,10 @@
+{"module": "Lean.HeadIndex", "symbols": [
+{"boxed":null,"by_library":{"Lean":3,"Mathlib":2},"decl":"Lean.HeadIndex","form":"init","modules":5,"references":5,"symbol":"initialize_Lean_HeadIndex"},
+{"boxed":"l_Lean_Expr_headNumArgs___boxed","by_library":{"Lean":2,"Mathlib":22},"decl":"Lean.Expr.headNumArgs","form":"call","modules":8,"references":24,"symbol":"l_Lean_Expr_headNumArgs"},
+{"boxed":null,"by_library":{"Lean":12,"Mathlib":24},"decl":"Lean.Expr.toHeadIndex","form":"call","modules":16,"references":36,"symbol":"l_Lean_Expr_toHeadIndex"},
+{"boxed":"l_Lean_HeadIndex_hash___boxed","by_library":{"Lean":12,"Mathlib":3},"decl":"Lean.HeadIndex.hash","form":"call","modules":6,"references":15,"symbol":"l_Lean_HeadIndex_hash"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.HeadIndex.hash._boxed","form":"closure","modules":1,"references":1,"symbol":"l_Lean_HeadIndex_hash___boxed"},
+{"boxed":"l_Lean_instBEqHeadIndex_beq___boxed","by_library":{"Lean":18,"Mathlib":15},"decl":"Lean.instBEqHeadIndex.beq","form":"call","modules":15,"references":33,"symbol":"l_Lean_instBEqHeadIndex_beq"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.instBEqHeadIndex.beq._boxed","form":"closure","modules":1,"references":1,"symbol":"l_Lean_instBEqHeadIndex_beq___boxed"},
+{"boxed":"l_Lean_instReprHeadIndex_repr___boxed","by_library":{"Lean":2},"decl":"Lean.instReprHeadIndex.repr","form":"call","modules":2,"references":2,"symbol":"l_Lean_instReprHeadIndex_repr"}
+]}

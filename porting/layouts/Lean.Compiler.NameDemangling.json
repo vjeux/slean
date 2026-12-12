@@ -1,0 +1,3 @@
+{"module": "Lean.Compiler.NameDemangling", "types": [
+{"ctors":[{"built_by":{"Lean.Compiler.NameDemangling":1},"ctor":"_private.Lean.Compiler.NameDemangling.0.Lean.Name.Demangle.SpecEntry.mk","field_reads":{"flags":{"Lean.Compiler.NameDemangling":2},"name":{"Lean.Compiler.NameDemangling":2}},"fields":["name","flags"],"matched_by":{"Lean.Compiler.NameDemangling":2}}],"type":"_private.Lean.Compiler.NameDemangling.0.Lean.Name.Demangle.SpecEntry"}
+]}

@@ -1,0 +1,4 @@
+{"module": "Lake.Toml.Grammar", "symbols": [
+{"boxed":null,"by_library":{"Lake":4},"decl":"Lake.Toml.Grammar","form":"init","modules":3,"references":4,"symbol":"initialize_Lake_Toml_Grammar"},
+{"boxed":null,"by_library":{"Lake":1},"decl":"Lake.Toml.toml","form":"global","modules":1,"references":1,"symbol":"l_Lake_Toml_toml"}
+]}

@@ -1,0 +1,5 @@
+{"module": "Lean.Meta.Tactic.CasesOnStuckLHS", "symbols": [
+{"boxed":null,"by_library":{"Lean":4},"decl":"Lean.Meta.Tactic.CasesOnStuckLHS","form":"init","modules":3,"references":4,"symbol":"initialize_Lean_Meta_Tactic_CasesOnStuckLHS"},
+{"boxed":"l_Lean_Meta_casesOnStuckLHS___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.casesOnStuckLHS","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_casesOnStuckLHS"},
+{"boxed":"l_Lean_Meta_casesOnStuckLHS_x3f___boxed","by_library":{"Lean":8},"decl":"Lean.Meta.casesOnStuckLHS?","form":"call","modules":2,"references":8,"symbol":"l_Lean_Meta_casesOnStuckLHS_x3f"}
+]}

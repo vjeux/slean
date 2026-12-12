@@ -1,0 +1,1172 @@
+//! Lean/LocalContext.lean: local declarations and the local context (a persistent hash map
+//! from free variables to declarations, the declarations in order in a persistent array, and
+//! the auxiliary declarations' full names), the accessors and updates that need no monad.
+
+use crate::data::persistent_array as parr;
+use lean_containers::name::quick_cmp;
+use lean_containers::{PersistentHashMapExt, TreeMapExt};
+use lean_obj::{Nat, Obj, Value};
+use lean_types::expr_data::ExprDataApi;
+use lean_types::init::prelude::Name;
+use lean_types::init::prelude::{Inhabited, InhabitedApi};
+use lean_types::lean::data::persistent_array::{PersistentArray, PersistentArrayApi};
+use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
+use lean_types::lean::expr::{BinderInfo, Expr, FVarId};
+use lean_types::lean::local_context::{
+    LocalContext, LocalContextApi, LocalDecl, LocalDeclApi, LocalDeclKind, LocalDeclView,
+};
+use lean_types::lean_std::data::tree_map::basic::TreeMap;
+use lean_types::prelude::*;
+
+type LOption<T> = lean_types::Option<T>;
+type Map = PersistentHashMap<FVarId, LocalDecl>;
+type Decls = PersistentArray<LOption<LocalDecl>>;
+type PArr = PersistentArray<Obj>;
+type AuxNames = TreeMap<Name, Name>;
+
+fn nat(n: u64) -> Nat {
+    Nat::from_u64(n)
+}
+
+/// `LocalDeclKind.ofBinderName n`: names starting with `__` are implementation details.
+pub fn kind_of_binder_name(n: &Name) -> LocalDeclKind {
+    if lean_calls::lean::data::name::is_implementation_detail(n) {
+        LocalDeclKind::ImplDetail
+    } else {
+        LocalDeclKind::Default
+    }
+}
+/// `mkLocalDeclEx` (`lean_mk_local_decl`).
+pub fn mk_local_decl_ex(
+    index: Nat,
+    fvar_id: FVarId,
+    user_name: Name,
+    ty: Expr,
+    bi: BinderInfo,
+) -> LocalDecl {
+    LocalDecl::cdecl(index, fvar_id, user_name, ty, bi, LocalDeclKind::Default)
+}
+/// `mkLetDeclEx` (`lean_mk_let_decl`).
+pub fn mk_let_decl_ex(
+    index: Nat,
+    fvar_id: FVarId,
+    user_name: Name,
+    ty: Expr,
+    val: Expr,
+) -> LocalDecl {
+    LocalDecl::ldecl(
+        index,
+        fvar_id,
+        user_name,
+        ty,
+        val,
+        false,
+        LocalDeclKind::Default,
+    )
+}
+/// `LocalDecl.binderInfoEx d` (`lean_local_decl_binder_info`).
+pub fn binder_info_ex(d: LocalDecl) -> BinderInfo {
+    binder_info(&d)
+}
+/// `LocalDecl.isLet d allowNondep`.
+pub fn is_let(d: &LocalDecl, allow_nondep: bool) -> bool {
+    match d.view() {
+        LocalDeclView::Ldecl { nondep, .. } => !nondep || allow_nondep,
+        _ => false,
+    }
+}
+/// `LocalDecl.index d`.
+pub fn index(d: &LocalDecl) -> Nat {
+    match d.view() {
+        LocalDeclView::Cdecl { index, .. } | LocalDeclView::Ldecl { index, .. } => index.clone(),
+        _ => unreachable!(),
+    }
+}
+/// The parts of a declaration, rebuilt with changes.
+struct Parts {
+    index: Nat,
+    fvar_id: FVarId,
+    user_name: Name,
+    ty: Expr,
+    /// `None`: a `cdecl` with its binder info; `Some`: an `ldecl`'s value and `nondep`.
+    bi: BinderInfo,
+    value: Option<(Expr, bool)>,
+    kind: LocalDeclKind,
+}
+fn parts(d: &LocalDecl) -> Parts {
+    match d.view() {
+        LocalDeclView::Cdecl {
+            index,
+            fvar_id,
+            user_name,
+            r#type,
+            bi,
+            kind,
+        } => Parts {
+            index: index.clone(),
+            fvar_id: fvar_id.clone(),
+            user_name: user_name.clone(),
+            ty: r#type.clone(),
+            bi,
+            value: None,
+            kind,
+        },
+        LocalDeclView::Ldecl {
+            index,
+            fvar_id,
+            user_name,
+            r#type,
+            value,
+            nondep,
+            kind,
+        } => Parts {
+            index: index.clone(),
+            fvar_id: fvar_id.clone(),
+            user_name: user_name.clone(),
+            ty: r#type.clone(),
+            bi: BinderInfo::Default,
+            value: Some((value.clone(), nondep)),
+            kind,
+        },
+        _ => unreachable!(),
+    }
+}
+fn build(p: Parts) -> LocalDecl {
+    match p.value {
+        None => LocalDecl::cdecl(p.index, p.fvar_id, p.user_name, p.ty, p.bi, p.kind),
+        Some((v, nd)) => LocalDecl::ldecl(p.index, p.fvar_id, p.user_name, p.ty, v, nd, p.kind),
+    }
+}
+/// `LocalDecl.setIndex d idx`.
+pub fn set_index(d: LocalDecl, idx: Nat) -> LocalDecl {
+    build(Parts {
+        index: idx,
+        ..parts(&d)
+    })
+}
+/// `LocalDecl.fvarId d`.
+pub fn fvar_id(d: &LocalDecl) -> FVarId {
+    fvar_id_ref(d).clone()
+}
+fn fvar_id_ref(d: &LocalDecl) -> &FVarId {
+    match d.view() {
+        LocalDeclView::Cdecl { fvar_id, .. } | LocalDeclView::Ldecl { fvar_id, .. } => fvar_id,
+        _ => unreachable!(),
+    }
+}
+fn user_name_ref(d: &LocalDecl) -> &Name {
+    match d.view() {
+        LocalDeclView::Cdecl { user_name, .. } | LocalDeclView::Ldecl { user_name, .. } => {
+            user_name
+        }
+        _ => unreachable!(),
+    }
+}
+/// `LocalDecl.userName d`.
+pub fn user_name(d: &LocalDecl) -> Name {
+    user_name_ref(d).clone()
+}
+/// `LocalDecl.type d`.
+pub fn ty(d: &LocalDecl) -> Expr {
+    match d.view() {
+        LocalDeclView::Cdecl { r#type, .. } | LocalDeclView::Ldecl { r#type, .. } => r#type.clone(),
+        _ => unreachable!(),
+    }
+}
+/// `LocalDecl.setType d t`.
+pub fn set_type(d: LocalDecl, t: Expr) -> LocalDecl {
+    build(Parts { ty: t, ..parts(&d) })
+}
+/// `LocalDecl.binderInfo d`: a `cdecl`'s, else `default`.
+pub fn binder_info(d: &LocalDecl) -> BinderInfo {
+    match d.view() {
+        LocalDeclView::Cdecl { bi, .. } => bi,
+        _ => BinderInfo::Default,
+    }
+}
+/// `LocalDecl.kind d`.
+pub fn kind(d: &LocalDecl) -> LocalDeclKind {
+    match d.view() {
+        LocalDeclView::Cdecl { kind, .. } | LocalDeclView::Ldecl { kind, .. } => kind,
+        _ => unreachable!(),
+    }
+}
+/// `LocalDecl.isAuxDecl d`.
+pub fn is_aux_decl(d: &LocalDecl) -> bool {
+    kind(d) == LocalDeclKind::AuxDecl
+}
+/// `LocalDecl.isImplementationDetail d`.
+pub fn is_implementation_detail(d: &LocalDecl) -> bool {
+    kind(d) != LocalDeclKind::Default
+}
+/// `LocalDecl.value? d allowNondep`.
+pub fn value_q(d: &LocalDecl, allow_nondep: bool) -> LOption<Expr> {
+    LOption::from_option(match d.view() {
+        LocalDeclView::Ldecl { value, nondep, .. } if !nondep || allow_nondep => {
+            Some(value.clone())
+        }
+        _ => None,
+    })
+}
+/// `LocalDecl.value d allowNondep`; no visible value panics as the original does.
+pub fn value(d: &LocalDecl, allow_nondep: bool) -> Expr {
+    match d.view() {
+        LocalDeclView::Ldecl { value, nondep, .. } if !nondep || allow_nondep => value.clone(),
+        _ => lean_calls::lean::local_context::value(&d, allow_nondep),
+    }
+}
+/// `LocalDecl.hasValue d allowNondep`.
+pub fn has_value(d: &LocalDecl, allow_nondep: bool) -> bool {
+    is_let(d, allow_nondep)
+}
+/// `LocalDecl.setValue d v`: an `ldecl`'s value, a `cdecl` unchanged.
+pub fn set_value(d: LocalDecl, v: Expr) -> LocalDecl {
+    let p = parts(&d);
+    match p.value {
+        Some((_, nd)) => build(Parts {
+            value: Some((v, nd)),
+            ..p
+        }),
+        None => d,
+    }
+}
+/// `LocalDecl.setNondep d nd`: an `ldecl`'s flag, a `cdecl` unchanged.
+pub fn set_nondep(d: LocalDecl, nd: bool) -> LocalDecl {
+    let p = parts(&d);
+    match p.value {
+        Some((v, _)) => build(Parts {
+            value: Some((v, nd)),
+            ..p
+        }),
+        None => d,
+    }
+}
+/// `LocalDecl.isNondep d`.
+pub fn is_nondep(d: &LocalDecl) -> bool {
+    matches!(d.view(), LocalDeclView::Ldecl { nondep: true, .. })
+}
+/// `LocalDecl.setUserName d n`.
+pub fn set_user_name(d: LocalDecl, n: Name) -> LocalDecl {
+    build(Parts {
+        user_name: n,
+        ..parts(&d)
+    })
+}
+/// `LocalDecl.setBinderInfo d bi`; an `ldecl` panics as the original does.
+pub fn set_binder_info(d: LocalDecl, bi: BinderInfo) -> LocalDecl {
+    match d.view() {
+        LocalDeclView::Cdecl { .. } => build(Parts { bi, ..parts(&d) }),
+        _ => lean_calls::lean::local_context::local_decl_set_binder_info(d, bi as u8),
+    }
+}
+/// `LocalDecl.toExpr d`: its free variable.
+pub fn to_expr(d: LocalDecl) -> Expr {
+    lean_calls::lean::expr::mk_f_var(fvar_id(&d))
+}
+/// `LocalDecl.hasExprMVar d`.
+pub fn has_expr_mvar(d: &LocalDecl) -> bool {
+    match d.view() {
+        LocalDeclView::Cdecl { r#type, .. } => r#type.has_expr_mvar(),
+        LocalDeclView::Ldecl { r#type, value, .. } => {
+            r#type.has_expr_mvar() || value.has_expr_mvar()
+        }
+        _ => unreachable!(),
+    }
+}
+/// `LocalDecl.setKind d k`.
+pub fn set_kind(d: LocalDecl, k: LocalDeclKind) -> LocalDecl {
+    build(Parts {
+        kind: k,
+        ..parts(&d)
+    })
+}
+
+// ----- LocalContext -----
+
+fn map(l: &LocalContext) -> &Map {
+    l.fvar_id_to_decl()
+}
+fn decls(l: &LocalContext) -> &Decls {
+    l.decls()
+}
+fn as_parr(d: &Decls) -> &PArr {
+    PArr::cast_ref(d.as_obj())
+}
+fn size(d: &Decls) -> u64 {
+    d.size().to_u64().unwrap_or(u64::MAX)
+}
+fn none_default() -> Inhabited<Obj> {
+    Inhabited::mk(Obj::boxed(0))
+}
+/// `decls[i]` for an index in range.
+fn at(d: &Decls, i: u64) -> LOption<LocalDecl> {
+    LOption::from_obj(parr::get_bang(&none_default(), as_parr(d), &nat(i)))
+}
+fn push(d: Decls, decl: LocalDecl) -> Decls {
+    Decls::from_obj(
+        parr::push(
+            PArr::from_obj(d.into_obj()),
+            LOption::from_option(Some(decl)).into_obj(),
+        )
+        .into_obj(),
+    )
+}
+fn set(d: Decls, i: &Nat, v: LOption<LocalDecl>) -> Decls {
+    Decls::from_obj(parr::set(PArr::from_obj(d.into_obj()), i, v.into_obj()).into_obj())
+}
+fn pop_parr(d: Decls) -> Decls {
+    Decls::from_obj(parr::pop(PArr::from_obj(d.into_obj())).into_obj())
+}
+fn mk(m: Map, d: Decls, aux: Obj) -> LocalContext {
+    LocalContext::mk(m, d, aux)
+}
+fn aux_erase(aux: Obj, k: &FVarId) -> Obj {
+    AuxNames::from_obj(aux)
+        .erase(quick_cmp, Name::cast_ref(k.as_obj()))
+        .into_obj()
+}
+/// The context's fields taken out (in place when it is exclusive), updated, and put back, so that
+/// the map and array updates happen in place too, as compiled Lean's `{ l with … }` does.
+fn update_fields(
+    l: LocalContext,
+    f: impl FnOnce(Map, Decls, Obj) -> (Map, Decls, Obj),
+) -> LocalContext {
+    let mut o = l.into_obj();
+    {
+        let mut c = o.make_mut().expect("LocalContext: a constructor");
+        let (m, d, a) = f(
+            Map::from_obj(c.take(0)),
+            Decls::from_obj(c.take(1)),
+            c.take(2),
+        );
+        c.set(0, m.into_obj());
+        c.set(1, d.into_obj());
+        c.set(2, a);
+    }
+    LocalContext::from_obj(o)
+}
+
+/// `LocalContext.mkEmpty ()` (`lean_mk_empty_local_ctx`).
+pub fn mk_empty(_u: Obj) -> LocalContext {
+    mk(
+        Map::empty(),
+        Decls::from_obj(parr::empty().into_obj()),
+        AuxNames::empty().into_obj(),
+    )
+}
+/// `LocalContext.isEmpty l`.
+pub fn is_empty(l: &LocalContext) -> bool {
+    map(l).is_empty()
+}
+fn add(l: LocalContext, decl: LocalDecl, aux: Option<(FVarId, Name)>) -> LocalContext {
+    let fid = fvar_id(&decl);
+    // The fields are taken out of the context (in place when it is exclusive), so that the map
+    // insert and the array push update them in place too, as compiled Lean does.
+    let mut o = l.into_obj();
+    {
+        let mut c = o.make_mut().expect("LocalContext: a constructor");
+        let m = Map::from_obj(c.take(0)).insert(fid, decl.clone());
+        c.set(0, m.into_obj());
+        let d = push(Decls::from_obj(c.take(1)), decl);
+        c.set(1, d.into_obj());
+        if let Some((k, v)) = aux {
+            let a =
+                AuxNames::from_obj(c.take(2)).insert(quick_cmp, Name::from_obj(k.into_obj()), v);
+            c.set(2, a.into_obj());
+        }
+    }
+    LocalContext::from_obj(o)
+}
+/// `LocalContext.mkLocalDecl l fvarId userName type bi kind`.
+pub fn mk_local_decl(
+    l: LocalContext,
+    fvar_id: FVarId,
+    user_name: Name,
+    ty: Expr,
+    bi: BinderInfo,
+    kind: LocalDeclKind,
+) -> LocalContext {
+    let idx = decls(&l).size().clone();
+    let decl = LocalDecl::cdecl(idx, fvar_id, user_name, ty, bi, kind);
+    add(l, decl, None)
+}
+/// `LocalContext.mkLetDecl l fvarId userName type value nondep kind`.
+#[allow(clippy::too_many_arguments)]
+pub fn mk_let_decl(
+    l: LocalContext,
+    fvar_id: FVarId,
+    user_name: Name,
+    ty: Expr,
+    value: Expr,
+    nondep: bool,
+    kind: LocalDeclKind,
+) -> LocalContext {
+    let idx = decls(&l).size().clone();
+    let decl = LocalDecl::ldecl(idx, fvar_id, user_name, ty, value, nondep, kind);
+    add(l, decl, None)
+}
+/// `LocalContext.mkAuxDecl l fvarId userName type fullName`.
+pub fn mk_aux_decl(
+    l: LocalContext,
+    fvar_id: FVarId,
+    user_name: Name,
+    ty: Expr,
+    full_name: Name,
+) -> LocalContext {
+    let idx = decls(&l).size().clone();
+    let decl = LocalDecl::cdecl(
+        idx,
+        fvar_id.clone(),
+        user_name,
+        ty,
+        BinderInfo::Default,
+        LocalDeclKind::AuxDecl,
+    );
+    add(l, decl, Some((fvar_id, full_name)))
+}
+/// `LocalContext.addDecl l newDecl`: at the next index.
+pub fn add_decl(l: LocalContext, new_decl: LocalDecl) -> LocalContext {
+    let idx = decls(&l).size().clone();
+    add(l, set_index(new_decl, idx), None)
+}
+/// `LocalContext.find? l fvarId` (`lean_local_ctx_find`).
+pub fn find_q(l: LocalContext, fvar_id: FVarId) -> LOption<LocalDecl> {
+    LOption::from_option(map(&l).find(&fvar_id).cloned())
+}
+/// `LocalContext.findFVar? l e`.
+pub fn find_fvar_q(l: LocalContext, e: &Expr) -> LOption<LocalDecl> {
+    find_q(l, lean_calls::lean::expr::fvar_id_bang(e))
+}
+/// `LocalContext.get! l fvarId`; unknown panics as the original does.
+pub fn get_bang(l: LocalContext, fvar_id: FVarId) -> LocalDecl {
+    get_ref(&l, &fvar_id)
+}
+fn get_ref(l: &LocalContext, fvar_id: &FVarId) -> LocalDecl {
+    match map(l).find(fvar_id) {
+        Some(d) => d.clone(),
+        None => lean_calls::lean::local_context::get_bang(l.clone(), fvar_id.clone()),
+    }
+}
+/// `LocalContext.getFVar! l e`.
+pub fn get_fvar_bang(l: LocalContext, e: &Expr) -> LocalDecl {
+    get_bang(l, lean_calls::lean::expr::fvar_id_bang(e))
+}
+/// `LocalContext.contains l fvarId`.
+pub fn contains(l: &LocalContext, fvar_id: &FVarId) -> bool {
+    map(l).contains(fvar_id)
+}
+/// `LocalContext.containsFVar l e`.
+pub fn contains_fvar(l: &LocalContext, e: &Expr) -> bool {
+    contains(l, &lean_calls::lean::expr::fvar_id_bang(e))
+}
+fn decl_list(l: &LocalContext) -> Vec<LocalDecl> {
+    parr::elems(as_parr(decls(l)))
+        .into_iter()
+        .filter_map(|o| LOption::<LocalDecl>::from_obj(o).get().cloned())
+        .collect()
+}
+/// `LocalContext.getFVarIds l`: in order.
+pub fn get_fvar_ids(l: &LocalContext) -> lean_obj::LArray<FVarId> {
+    lean_obj::LArray::from_vec(decl_list(l).iter().map(fvar_id).collect())
+}
+/// `LocalContext.getFVars l`.
+pub fn get_fvars(l: &LocalContext) -> lean_obj::LArray<Expr> {
+    lean_obj::LArray::from_vec(
+        decl_list(l)
+            .iter()
+            .map(|d| lean_calls::lean::expr::mk_f_var(fvar_id(d)))
+            .collect(),
+    )
+}
+/// `popTailNoneAux a`: trailing `none`s dropped.
+fn pop_tail_none(mut d: Decls) -> Decls {
+    loop {
+        let n = size(&d);
+        if n == 0 || at(&d, n - 1).get().is_some() {
+            return d;
+        }
+        d = pop_parr(d);
+    }
+}
+/// `LocalContext.erase l fvarId`.
+pub fn erase(l: LocalContext, fvar_id: &FVarId) -> LocalContext {
+    let Some(decl) = map(&l).find(fvar_id).cloned() else {
+        return l;
+    };
+    update_fields(l, |m, d, a| {
+        let m = m.erase(fvar_id);
+        let d = pop_tail_none(set(d, &index(&decl), LOption::from_option(None)));
+        let a = if is_aux_decl(&decl) {
+            aux_erase(a, fvar_id)
+        } else {
+            a
+        };
+        (m, d, a)
+    })
+}
+/// `LocalContext.pop l`: the last declaration removed.
+pub fn pop(l: LocalContext) -> LocalContext {
+    let n = size(decls(&l));
+    if n == 0 {
+        return l;
+    }
+    let Some(decl) = at(decls(&l), n - 1).get().cloned() else {
+        return l;
+    };
+    let fid = fvar_id(&decl);
+    update_fields(l, |m, d, a| {
+        let m = m.erase(&fid);
+        let d = pop_tail_none(pop_parr(d));
+        let a = if is_aux_decl(&decl) {
+            aux_erase(a, &fid)
+        } else {
+            a
+        };
+        (m, d, a)
+    })
+}
+fn find_from_user_name(l: &LocalContext, n: &Name) -> Option<LocalDecl> {
+    decl_list(l)
+        .into_iter()
+        .rev()
+        .find(|d| user_name_ref(d) == n)
+}
+/// `LocalContext.findFromUserName? l n`: the last declaration named `n`.
+pub fn find_from_user_name_q(l: &LocalContext, n: &Name) -> LOption<LocalDecl> {
+    LOption::from_option(find_from_user_name(l, n))
+}
+/// `LocalContext.usesUserName l n`.
+pub fn uses_user_name(l: &LocalContext, n: &Name) -> bool {
+    find_from_user_name(l, n).is_some()
+}
+/// `LocalContext.lastDecl l`; empty panics as the original does.
+pub fn last_decl(l: &LocalContext) -> LOption<LocalDecl> {
+    let n = size(decls(l));
+    if n == 0 {
+        return lean_calls::lean::local_context::last_decl(l);
+    }
+    at(decls(l), n - 1)
+}
+fn replace(l: LocalContext, decl: LocalDecl) -> LocalContext {
+    update_fields(l, |m, d, a| {
+        let m = m.insert(fvar_id(&decl), decl.clone());
+        let d = set(d, &index(&decl), LOption::from_option(Some(decl)));
+        (m, d, a)
+    })
+}
+/// `LocalContext.setUserName l fvarId userName`.
+pub fn lctx_set_user_name(l: LocalContext, fvar_id: FVarId, n: Name) -> LocalContext {
+    let decl = set_user_name(get_ref(&l, &fvar_id), n);
+    replace(l, decl)
+}
+/// `LocalContext.renameUserName l fromName toName`.
+pub fn rename_user_name(l: LocalContext, from: &Name, to: Name) -> LocalContext {
+    match find_from_user_name(&l, from) {
+        None => l,
+        Some(decl) => replace(l, set_user_name(decl, to)),
+    }
+}
+fn modify(
+    l: LocalContext,
+    fvar_id: &FVarId,
+    f: impl FnOnce(LocalDecl) -> LocalDecl,
+) -> LocalContext {
+    match map(&l).find(fvar_id).cloned() {
+        None => l,
+        Some(decl) => replace(l, f(decl)),
+    }
+}
+/// `LocalContext.setKind l fvarId kind`.
+pub fn lctx_set_kind(l: LocalContext, fvar_id: FVarId, k: LocalDeclKind) -> LocalContext {
+    modify(l, &fvar_id, |d| set_kind(d, k))
+}
+/// `LocalContext.setBinderInfo l fvarId bi`.
+pub fn lctx_set_binder_info(l: LocalContext, fvar_id: FVarId, bi: BinderInfo) -> LocalContext {
+    modify(l, &fvar_id, |d| set_binder_info(d, bi))
+}
+/// `LocalContext.setType l fvarId type`.
+pub fn lctx_set_type(l: LocalContext, fvar_id: FVarId, t: Expr) -> LocalContext {
+    modify(l, &fvar_id, |d| set_type(d, t))
+}
+/// `LocalContext.numIndices l` (`lean_local_ctx_num_indices`).
+pub fn num_indices(l: LocalContext) -> Nat {
+    decls(&l).size().clone()
+}
+/// `LocalContext.getAt? l i`; out of range panics as the original does.
+pub fn get_at_q(l: &LocalContext, i: &Nat) -> LOption<LocalDecl> {
+    match i.to_u64() {
+        Some(i) if i < size(decls(l)) => at(decls(l), i),
+        _ => lean_calls::lean::local_context::get_at_q(l, i),
+    }
+}
+/// `LocalContext.size l`: the number of declarations.
+pub fn lctx_size(l: &LocalContext) -> Nat {
+    nat(decl_list(l).len() as u64)
+}
+
+// ----- leftovers the all-Rust work set reaches (runtime, assigned by olean/db) -----
+
+/// `LocalContext.modifyLocalDecl l fvarId f`: the declaration replaced by `f decl` (in the map
+/// under its new id and in the array at its new index), or `l` when `fvarId` is unknown.
+pub fn modify_local_decl(l: LocalContext, fvar_id: &FVarId, f: &Obj) -> LocalContext {
+    let Some(decl) = map(&l).find(fvar_id).cloned() else {
+        return l;
+    };
+    let decl = LocalDecl::from_obj(
+        lean_obj::closure::Closure::from_obj(f.clone()).apply1(decl.into_obj()),
+    );
+    replace(l, decl)
+}
+
+/// `isSubPrefixOfAux a₁ a₂ exceptFVars i j`: whether the declarations of `a₁` from `i` (but those
+/// of `exceptFVars`) appear in order in `a₂` from `j`.
+pub fn is_sub_prefix_of_aux(
+    a1: &Decls,
+    a2: &Decls,
+    except: &lean_obj::LArray<Expr>,
+    i: u64,
+    j: u64,
+) -> bool {
+    let (n1, n2) = (size(a1), size(a2));
+    let (mut i, mut j) = (i, j);
+    loop {
+        if i >= n1 {
+            return true;
+        }
+        let Some(d1) = at(a1, i).get().cloned() else {
+            i += 1;
+            continue;
+        };
+        let f1 = fvar_id(&d1);
+        if except
+            .iter()
+            .any(|x| lean_calls::lean::expr::fvar_id_bang(x) == f1)
+        {
+            i += 1;
+            continue;
+        }
+        if j >= n2 {
+            return false;
+        }
+        match at(a2, j).get().cloned() {
+            None => j += 1,
+            Some(d2) => {
+                if fvar_id(&d2) == f1 {
+                    i += 1;
+                }
+                j += 1;
+            }
+        }
+    }
+}
+
+/// `LocalContext.isSubPrefixOf l₁ l₂ exceptFVars`.
+pub fn is_sub_prefix_of(
+    l1: &LocalContext,
+    l2: &LocalContext,
+    except: &lean_obj::LArray<Expr>,
+) -> bool {
+    is_sub_prefix_of_aux(decls(l1), decls(l2), except, 0, 0)
+}
+
+/// `LocalDecl.replaceFVarId fvarId e d`: `fvarId` replaced by `e` in the type and value, unless
+/// `d` declares `fvarId`.
+pub fn local_decl_replace_fvar_id(f: &FVarId, e: &Expr, d: LocalDecl) -> LocalDecl {
+    if fvar_id(&d) == *f {
+        return d;
+    }
+    let ty = lean_calls::lean::expr::replace_f_var_id(&ty(&d), f.clone(), e);
+    let d2 = set_type(d, ty);
+    match value_q(&d2, true).get().cloned() {
+        Some(v) => {
+            let v = lean_calls::lean::expr::replace_f_var_id(&v, f.clone(), e);
+            set_value(d2, v)
+        }
+        None => d2,
+    }
+}
+
+/// `getUnusedName lctx suggestion`: the suggestion without macro scopes, indexed (`_1`, `_2`, …)
+/// past the names the context uses.
+pub fn get_unused_name(l: &LocalContext, suggestion: &Name) -> Name {
+    let suggestion = lean_calls::init::prelude::erase_macro_scopes(suggestion);
+    if !uses_user_name(l, &suggestion) {
+        return suggestion;
+    }
+    let mut i = 1u64;
+    loop {
+        let curr =
+            lean_calls::init::meta::defs::append_index_after(suggestion.clone(), Nat::from_u64(i));
+        if !uses_user_name(l, &curr) {
+            return curr;
+        }
+        i += 1;
+    }
+}
+
+/// Port entries of the leftovers.
+pub mod odb_entries {
+    use super::*;
+
+    /// `Lean.LocalContext.modifyLocalDecl`.
+    pub fn modify_local_decl(l: LocalContext, fvar_id: FVarId, f: Obj) -> LocalContext {
+        super::modify_local_decl(l, &fvar_id, &f)
+    }
+    /// `Lean.LocalContext.isSubPrefixOfAux`.
+    pub fn is_sub_prefix_of_aux(
+        a1: &Obj,
+        a2: &Obj,
+        except: &lean_obj::LArray<Expr>,
+        i: Nat,
+        j: Nat,
+    ) -> bool {
+        let (a1, a2) = (Decls::from_obj(a1.clone()), Decls::from_obj(a2.clone()));
+        super::is_sub_prefix_of_aux(
+            &a1,
+            &a2,
+            except,
+            i.to_u64().unwrap_or(u64::MAX),
+            j.to_u64().unwrap_or(u64::MAX),
+        )
+    }
+    /// `Lean.LocalContext.isSubPrefixOf`.
+    pub fn is_sub_prefix_of(
+        l1: &LocalContext,
+        l2: &LocalContext,
+        except: &lean_obj::LArray<Expr>,
+    ) -> bool {
+        super::is_sub_prefix_of(l1, l2, except)
+    }
+    /// `Lean.LocalDecl.replaceFVarId`.
+    pub fn local_decl_replace_fvar_id(f: FVarId, e: &Expr, d: LocalDecl) -> LocalDecl {
+        super::local_decl_replace_fvar_id(&f, e, d)
+    }
+    /// `Lean.LocalContext.getUnusedName`.
+    pub fn get_unused_name(l: &LocalContext, suggestion: &Name) -> Name {
+        super::get_unused_name(l, suggestion)
+    }
+}
+
+/// `LocalContext.mkBinding isLambda lctx xs b usedLetOnly generalizeNondepLet`: `b` abstracted
+/// over `xs`, each variable a binder (a `let` for a let-variable that is used or always kept).
+pub fn mk_binding(
+    is_lambda: bool,
+    l: &LocalContext,
+    xs: &lean_obj::LArray<Expr>,
+    b: &Expr,
+    used_let_only: bool,
+    generalize_nondep_let: bool,
+) -> Expr {
+    use lean_calls::lean::expr as ex;
+    let n = xs.len();
+    let mut b = ex::abstract_range(b, &Nat::from_u64(n as u64), xs);
+    for i in (0..n).rev() {
+        let x = xs.get(i).expect("in range");
+        let i_nat = Nat::from_u64(i as u64);
+        let handle_cdecl = |name: &Name, ty: &Expr, bi: BinderInfo, b: Expr| -> Expr {
+            let ty = ex::abstract_range(ty, &i_nat, xs);
+            if is_lambda {
+                Expr::lam(name.clone(), ty, b, bi)
+            } else {
+                Expr::forall_e(name.clone(), ty, b, bi)
+            }
+        };
+        let decl = map(l)
+            .find(&lean_calls::lean::expr::fvar_id_bang(x))
+            .cloned();
+        b = match decl.as_ref().map(|d| d.view()) {
+            Some(LocalDeclView::Cdecl {
+                user_name,
+                r#type,
+                bi,
+                ..
+            }) => handle_cdecl(user_name, r#type, bi, b),
+            Some(LocalDeclView::Ldecl {
+                user_name,
+                r#type,
+                value,
+                nondep,
+                ..
+            }) => {
+                if nondep && generalize_nondep_let {
+                    handle_cdecl(user_name, r#type, BinderInfo::Default, b)
+                } else if !used_let_only || ex::has_loose_b_var(&b, &Nat::from_u64(0)) {
+                    let ty = ex::abstract_range(r#type, &i_nat, xs);
+                    let val = ex::abstract_range(value, &i_nat, xs);
+                    Expr::let_e(user_name.clone(), ty, val, b, nondep)
+                } else {
+                    ex::lower_loose_b_vars(&b, &Nat::from_u64(1), &Nat::from_u64(1))
+                }
+            }
+            _ => {
+                // `| none => panic! "unknown free variable"` (LocalContext.lean 585:14)
+                let msg = lean_calls::init::util::mk_panic_message_with_decl(
+                    &lean_obj::LString::new("Lean.LocalContext"),
+                    &lean_obj::LString::new("Lean.LocalContext.mkBinding"),
+                    Nat::from_u64(585),
+                    Nat::from_u64(14),
+                    &lean_obj::LString::new("unknown free variable"),
+                );
+                lean_calls::init::prelude::panic_core(
+                    lean_calls::lean::expr::INST_INHABITED_EXPR.get(),
+                    msg,
+                )
+            }
+        };
+    }
+    b
+}
+
+/// Port entries of `mkLambda`/`mkForall`.
+pub mod binding_entries {
+    use super::*;
+
+    /// `Lean.LocalContext.mkLambda`.
+    pub fn mk_lambda(
+        l: LocalContext,
+        xs: &lean_obj::LArray<Expr>,
+        b: &Expr,
+        used_let_only: bool,
+        generalize: bool,
+    ) -> Expr {
+        super::mk_binding(true, &l, xs, b, used_let_only, generalize)
+    }
+    /// `Lean.LocalContext.mkForall`.
+    pub fn mk_forall(
+        l: LocalContext,
+        xs: &lean_obj::LArray<Expr>,
+        b: &Expr,
+        used_let_only: bool,
+        generalize: bool,
+    ) -> Expr {
+        super::mk_binding(false, &l, xs, b, used_let_only, generalize)
+    }
+}
+
+/// `LocalContext.findFromUserNames lctx userNames start`: the visible declarations named in
+/// `userNames`, scanning from the last declaration down to index `start` (the scan stops early
+/// once every name is found or `start` is passed, which returns the matches reversed, as Lean's
+/// `ExceptT.runCatch` does).
+pub fn find_from_user_names(
+    l: &LocalContext,
+    user_names: lean_types::lean_std::data::hash_map::basic::HashMap<Name, Obj>,
+    start: &Nat,
+) -> lean_obj::LArray<LocalDecl> {
+    use lean_containers::hash_map::HashMapExt;
+    let start = start.to_u64().unwrap_or(u64::MAX);
+    let mut names = user_names;
+    let mut acc: Vec<LocalDecl> = Vec::new();
+    for d in decl_list(l).into_iter().rev() {
+        if names.size() == 0 || index(&d).to_u64().unwrap_or(u64::MAX) < start {
+            // `throw acc`, then `Array.reverse`
+            acc.reverse();
+            return lean_obj::LArray::from_vec(acc);
+        }
+        let n = user_name(&d);
+        if names.contains(&n) {
+            names = names.erase(&n);
+            acc.push(d);
+        }
+    }
+    // `return acc.reverse`, then `Array.reverse`
+    lean_obj::LArray::from_vec(acc)
+}
+
+/// Port entry of `findFromUserNames`.
+pub fn find_from_user_names_entry(
+    l: LocalContext,
+    user_names: lean_types::lean_std::data::hash_map::basic::HashMap<Name, Obj>,
+    start: &Nat,
+) -> lean_obj::LArray<LocalDecl> {
+    find_from_user_names(&l, user_names, start)
+}
+
+/// `mkLetDeclExported l fvarId userName type value nondep` (private, `lean_local_ctx_mk_let_decl`):
+/// `mkLetDecl` with the default kind.
+pub fn mk_let_decl_exported(
+    l: LocalContext,
+    fvar_id: FVarId,
+    user_name: Name,
+    ty: Expr,
+    value: Expr,
+    nondep: bool,
+) -> LocalContext {
+    mk_let_decl(
+        l,
+        fvar_id,
+        user_name,
+        ty,
+        value,
+        nondep,
+        LocalDeclKind::Default,
+    )
+}
+
+/// `LocalContext.any l p`: some declaration satisfies `p`.
+pub fn any_decl(l: &LocalContext, mut p: impl FnMut(&LocalDecl) -> bool) -> bool {
+    decl_list(l).iter().any(|d| p(d))
+}
+
+/// `LocalContext.mkLocalDeclExported` (`@[export lean_local_ctx_mk_local_decl]`,
+/// src/Lean/LocalContext.lean): `mkLocalDecl lctx fvarId userName type bi` (kind `.default`).
+pub fn mk_local_decl_exported(
+    l: LocalContext,
+    fvar_id: FVarId,
+    user_name: Name,
+    ty: Expr,
+    bi: BinderInfo,
+) -> LocalContext {
+    mk_local_decl(l, fvar_id, user_name, ty, bi, LocalDeclKind::Default)
+}
+
+/// `LocalContext.modifyLocalDecls lctx f` (src/Lean/LocalContext.lean): every declaration of
+/// `lctx.decls` (in order) replaced by `f` of it, in the map and the array.
+pub fn modify_local_decls(l: LocalContext, f: &Obj) -> LocalContext {
+    let ds = decls(&l).clone();
+    let f = lean_obj::closure::Closure::from_obj(f.clone());
+    let mut acc = l;
+    for i in 0..size(&ds) {
+        if let Some(d) = at(&ds, i).get().cloned() {
+            acc = replace(acc, LocalDecl::from_obj(f.apply1(d.into_obj())));
+        }
+    }
+    acc
+}
+
+/// `LocalContext.modifyLocalDecls`, as exported.
+pub fn modify_local_decls_entry(l: LocalContext, f: Obj) -> LocalContext {
+    modify_local_decls(l, &f)
+}
+
+/// `Name.hasMacroScopes n` (Init/Prelude.lean): a `_hyg` component last, under numeric ones.
+fn name_has_macro_scopes(n: &Name) -> bool {
+    use lean_types::init::prelude::NameView;
+    match n.view() {
+        NameView::Str { str, .. } => str.as_str() == "_hyg",
+        NameView::Num { pre, .. } => name_has_macro_scopes(pre),
+        _ => false,
+    }
+}
+
+/// `LocalContext.sanitizeNames lctx : StateM NameSanitizerState LocalContext`
+/// (src/Lean/LocalContext.lean): under `pp.sanitizeNames` (default true), from the last
+/// declaration down, each user name with macro scopes or already seen gets `sanitizeName`'s
+/// inaccessible name.
+pub fn sanitize_names(
+    l: LocalContext,
+    st: lean_types::lean::hygiene::NameSanitizerState,
+) -> lean_types::Prod<LocalContext, lean_types::lean::hygiene::NameSanitizerState> {
+    use lean_containers::HashSetExt;
+    use lean_types::lean::hygiene::{NameSanitizerState, NameSanitizerStateApi as _};
+    use lean_types::lean_std::data::hash_set::basic::HashSet;
+    use lean_types::{Prod, ProdApi as _};
+    let key = crate::data::options::name("pp.sanitizeNames");
+    if !crate::data::options::get_bool(st.options(), &key, true) {
+        return Prod::new(l, st);
+    }
+    let mut seen: HashSet<Name> = HashSet::empty();
+    let mut st = st;
+    let mut l = l;
+    let n = size(decls(&l));
+    for i in (0..n).rev() {
+        let Some(decl) = at(decls(&l), i).get().cloned() else {
+            continue;
+        };
+        let user_name = user_name(&decl);
+        let rename = name_has_macro_scopes(&user_name) || seen.contains(&user_name);
+        seen = seen.insert(user_name.clone());
+        if rename {
+            let r = Prod::<Name, NameSanitizerState>::from_obj(
+                lean_calls::lean::hygiene::sanitize_name(user_name, st),
+            );
+            let (new_name, st2) = (r.fst().clone(), r.snd().clone());
+            st = st2;
+            l = lctx_set_user_name(l, fvar_id(&decl), new_name);
+        }
+    }
+    Prod::new(l, st)
+}
+
+/// `LocalContext.sortFVarsByContextOrder lctx hyps` (src/Lean/LocalContext.lean): the free
+/// variables by their declaration index (0 when absent), sorted with `Array.qsort`'s exact steps.
+pub fn sort_fvars_by_context_order(
+    l: &LocalContext,
+    hyps: lean_obj::LArray<FVarId>,
+) -> lean_obj::LArray<FVarId> {
+    let mut v: Vec<(Nat, FVarId)> = hyps
+        .iter()
+        .map(|f| match map(l).find(f) {
+            None => (Nat::small(0), f.clone()),
+            Some(d) => (index(d), f.clone()),
+        })
+        .collect();
+    crate::util::misc::lean_qsort(&mut v, &mut |a, b| a.0 < b.0);
+    lean_obj::LArray::from_vec(v.into_iter().map(|p| p.1).collect())
+}
+
+/// `LocalContext.getRoundtrippingUserName? lctx fvarId` (src/Lean/LocalContext.lean): the free
+/// variable's user name when looking that name up finds the same variable.
+pub fn get_roundtripping_user_name_q(l: LocalContext, fvar_id_: FVarId) -> LOption<Name> {
+    let Some(d1) = find_q(l.clone(), fvar_id_).get().cloned() else {
+        return LOption::none();
+    };
+    let n = user_name(&d1);
+    match find_from_user_name(&l, &n) {
+        Some(d2) if fvar_id(&d1) == fvar_id(&d2) => LOption::some(n),
+        _ => LOption::none(),
+    }
+}
+
+/// `LocalContext.replaceFVarId fvarId e lctx` (src/Lean/LocalContext.lean): `fvarId` erased, then
+/// every declaration's type and value with `fvarId` replaced by `e`, in the map and the array
+/// (both mapped in place of their shapes). The mapping closures capture `fvarId` and `e` as fixed
+/// arguments (spec 003 FR13).
+pub fn lctx_replace_fvar_id(fvar_id_: FVarId, e: Expr, l: LocalContext) -> LocalContext {
+    use lean_obj::closure::Closure;
+    let l = erase(l, &fvar_id_);
+    let caps = vec![fvar_id_.into_obj(), e.into_obj()];
+    let fd = Closure::from_fn_with(caps.clone(), 1, |c, a| {
+        local_decl_replace_fvar_id(
+            FVarId::cast_ref(&c[0]),
+            Expr::cast_ref(&c[1]),
+            LocalDecl::from_obj(a[0].clone()),
+        )
+        .into_obj()
+    });
+    let fo = Closure::from_fn_with(caps, 1, |c, a| {
+        match LOption::<LocalDecl>::cast_ref(&a[0]).get() {
+            Some(d) => LOption::some(local_decl_replace_fvar_id(
+                FVarId::cast_ref(&c[0]),
+                Expr::cast_ref(&c[1]),
+                d.clone(),
+            ))
+            .into_obj(),
+            None => a[0].clone(),
+        }
+    });
+    update_fields(l, |m, d, a| {
+        let unit = Obj::boxed(0);
+        let m = crate::data::persistent_hash_map::map(
+            lean_types::init::prelude::BEq::<Obj>::cast_ref(&unit),
+            lean_types::init::prelude::Hashable::<Obj>::cast_ref(&unit),
+            Value::from_obj(m.into_obj()),
+            fd.into_obj(),
+        );
+        let d = crate::data::persistent_array::map(fo.into_obj(), Value::from_obj(d.into_obj()));
+        (
+            Map::from_obj(m.into_obj()),
+            Decls::from_obj(d.into_obj()),
+            a,
+        )
+    })
+}
+
+/// `LocalContext.foldrM lctx f init` (src/Lean/LocalContext.lean): the declarations from the
+/// last, holes skipped.
+pub fn lctx_foldr_m(
+    inst: lean_types::init::prelude::Monad<Obj>,
+    l: LocalContext,
+    f: Obj,
+    init: Obj,
+) -> Obj {
+    let mut items =
+        crate::data::persistent_array::elems(&Value::from_obj(decls(&l).clone().into_obj()));
+    items.reverse();
+    crate::monad::Dict::new(&inst).fold_with(
+        lean_obj::LArray::from_vec(items),
+        0,
+        init,
+        vec![f],
+        crate::monad::step_opt_item_r,
+    )
+}
+
+/// `LocalContext.foldr lctx f init`: `Id.run <| lctx.foldrM (pure <| f · ·) init`.
+pub fn lctx_foldr(l: LocalContext, f: Obj, init: Obj) -> Obj {
+    let f = lean_obj::closure::Closure::from_obj(f);
+    let items =
+        crate::data::persistent_array::elems(&Value::from_obj(decls(&l).clone().into_obj()));
+    items.iter().rev().fold(init, |acc, o| {
+        match lean_types::Option::<Obj>::cast_ref(o).get() {
+            None => acc,
+            Some(d) => f.apply2(d.clone(), acc),
+        }
+    })
+}
+
+/// `LocalContext.foldlM lctx f init start` (src/Lean/LocalContext.lean): the declarations from
+/// `start`, holes skipped.
+pub fn lctx_foldl_m(
+    inst: lean_types::init::prelude::Monad<Obj>,
+    l: LocalContext,
+    f: Obj,
+    init: Obj,
+    start: &lean_obj::Nat,
+) -> Obj {
+    let t = Value::from_obj(decls(&l).clone().into_obj());
+    let start = start.to_u64().map_or(usize::MAX, |n| n as usize);
+    let items: Vec<Obj> = crate::data::persistent_array::elems(&t)
+        .into_iter()
+        .skip(start)
+        .collect();
+    crate::monad::Dict::new(&inst).fold_with(
+        lean_obj::LArray::from_vec(items),
+        0,
+        init,
+        vec![f],
+        crate::monad::step_opt_item,
+    )
+}
+
+/// The context's declarations, holes dropped, in order.
+fn present_decls(l: &LocalContext) -> Vec<Obj> {
+    let t = Value::from_obj(decls(l).clone().into_obj());
+    crate::data::persistent_array::elems(&t)
+        .into_iter()
+        .filter_map(|o| lean_types::Option::<Obj>::cast_ref(&o).get().cloned())
+        .collect()
+}
+
+/// `LocalContext.findDeclM? lctx f`: `decls.findSomeM?`, a hole `pure none`.
+pub fn lctx_find_decl_m_q(
+    inst: lean_types::init::prelude::Monad<Obj>,
+    l: LocalContext,
+    f: Obj,
+) -> Obj {
+    let items = lean_obj::LArray::from_vec(present_decls(&l));
+    crate::data::persistent_array::find_some_m_from(&crate::monad::Dict::new(&inst), items, 0, f)
+}
+
+/// `LocalContext.findDeclRevM? lctx f`: `decls.findSomeRevM?`, a hole `pure none`.
+pub fn lctx_find_decl_rev_m_q(
+    inst: lean_types::init::prelude::Monad<Obj>,
+    l: LocalContext,
+    f: Obj,
+) -> Obj {
+    let mut items = present_decls(&l);
+    items.reverse();
+    crate::data::persistent_array::find_some_m_from(
+        &crate::monad::Dict::new(&inst),
+        lean_obj::LArray::from_vec(items),
+        0,
+        f,
+    )
+}
+
+/// `LocalContext.mkBinding isLambda lctx xs b usedLetOnly generalizeNondepLet`: `mk_binding`,
+/// the exported form.
+pub fn lctx_mk_binding(
+    is_lambda: bool,
+    l: LocalContext,
+    xs: lean_obj::LArray<Expr>,
+    b: &Expr,
+    used_let_only: bool,
+    generalize_nondep_let: bool,
+) -> Expr {
+    mk_binding(is_lambda, &l, &xs, b, used_let_only, generalize_nondep_let)
+}
+
+/// `LocalContext.empty : LocalContext := {}` (src/Lean/LocalContext.lean).
+pub fn lctx_empty() -> LocalContext {
+    mk_empty(Obj::boxed(0))
+}

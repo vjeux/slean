@@ -1,0 +1,80 @@
+//! The `declare_config_elab` elaborators of Lean v4.36.0's `src/Lean/Elab/Tactic/Rewrite.lean`,
+//! `Lets.lean`, `LibrarySearch.lean` and `Omega/Frontend.lean` (Copyright (c) Microsoft
+//! Corporation and Lean FRO, LLC, Apache 2.0), through the shared configuration elaborator
+//! (`slean_elab::config_eval::engine`, spec 002 FR20).
+
+use crate::runtime::TacticResult;
+use lean_obj::Value;
+use lean_types::derive_config::LeanConfigTy;
+use lean_types::init::prelude::Syntax;
+use lean_types::monad::TacticM;
+
+/// `declare_config_elab elab T` (no `where` clause): `elab cfg init logExceptions` elaborates the
+/// configuration syntax over `init`, logging its exceptions when `logExceptions && recover`.
+fn config_elab<T: LeanConfigTy + Value>(
+    t: &mut TacticM<'_>,
+    cfg: Syntax,
+    init: T,
+    log: bool,
+) -> TacticResult<T> {
+    use crate::runtime::TacticOps as _;
+    let log = log && t.recover();
+    let c = t.inner_mut().inner_mut().inner_mut();
+    slean_elab::config_eval::engine::elab_config(
+        c,
+        &<T as LeanConfigTy>::TY,
+        &slean_elab::config_eval::engine::View::default(),
+        cfg,
+        init.into_obj(),
+        log,
+    )
+    .map(T::from_obj)
+}
+
+/// `elabRewriteConfig` (`declare_config_elab elabRewriteConfig Rewrite.Config`).
+pub fn elab_rewrite_config(
+    t: &mut TacticM<'_>,
+    cfg: Syntax,
+    init: lean_types::init::meta::defs::Config,
+    log: bool,
+) -> TacticResult<lean_types::init::meta::defs::Config> {
+    config_elab(t, cfg, init, log)
+}
+
+/// `elabLiftLetsConfig` (`declare_config_elab elabLiftLetsConfig LiftLetsConfig`).
+pub fn elab_lift_lets_config(
+    t: &mut TacticM<'_>,
+    cfg: Syntax,
+    init: lean_types::init::meta_types::LiftLetsConfig,
+    log: bool,
+) -> TacticResult<lean_types::init::meta_types::LiftLetsConfig> {
+    config_elab(t, cfg, init, log)
+}
+
+/// `elabLibrarySearchConfig` (`declare_config_elab elabLibrarySearchConfig
+/// Parser.Tactic.LibrarySearchConfig`).
+pub fn elab_library_search_config(
+    t: &mut TacticM<'_>,
+    cfg: Syntax,
+    init: lean_types::init::tactics::LibrarySearchConfig,
+    log: bool,
+) -> TacticResult<lean_types::init::tactics::LibrarySearchConfig> {
+    config_elab(t, cfg, init, log)
+}
+
+/// `elabOmegaConfig` (`declare_config_elab elabOmegaConfig Lean.Meta.Omega.OmegaConfig`).
+pub fn elab_omega_config(
+    t: &mut TacticM<'_>,
+    cfg: Syntax,
+    init: lean_types::init::meta::defs::OmegaConfig,
+    log: bool,
+) -> TacticResult<lean_types::init::meta::defs::OmegaConfig> {
+    config_elab(t, cfg, init, log)
+}
+
+/// Entries for the generated exports (`ports.txt`).
+pub mod exports {
+    pub use super::{
+        elab_library_search_config, elab_lift_lets_config, elab_omega_config, elab_rewrite_config,
+    };
+}

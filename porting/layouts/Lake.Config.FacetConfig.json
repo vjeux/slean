@@ -1,0 +1,4 @@
+{"module": "Lake.Config.FacetConfig", "types": [
+{"ctors":[{"built_by":{"Lake.Build.Executable":4,"Lake.Build.ExternLib":8,"Lake.Build.InputFile":4,"Lake.Build.Library":18,"Lake.Build.Module":76,"Lake.Build.Package":24,"Lake.Config.FacetConfig":4,"Lake.DSL.Targets":6},"ctor":"Lake.FacetConfig.mk","field_reads":{"fetchFn":{"Lake.Build.Index":1,"Lake.Config.FacetConfig":2},"kind":{"Lake.Build.Index":1,"Lake.Config.FacetConfig":1},"memoize":{"Lake.Build.Index":1},"outKind":{"Lake.Build.Target.Fetch":2}},"fields":["kind","fetchFn","outKind","buildable","format","memoize"],"matched_by":{"Lake.Build.Index":1,"Lake.Build.Target.Fetch":2,"Lake.Config.FacetConfig":3}}],"type":"Lake.FacetConfig"},
+{"ctors":[{"built_by":{"Lake.DSL.Targets":6},"ctor":"Lake.NamedConfigDecl.mk","field_reads":{"name":{"Lake.Build.Targets":6}},"fields":["name","config"],"matched_by":{"Lake.Build.Targets":6}}],"type":"Lake.NamedConfigDecl"}
+]}

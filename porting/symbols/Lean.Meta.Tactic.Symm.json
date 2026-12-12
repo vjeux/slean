@@ -1,0 +1,9 @@
+{"module": "Lean.Meta.Tactic.Symm", "symbols": [
+{"boxed":null,"by_library":{"Lean":3,"Mathlib":3},"decl":"Lean.Meta.Tactic.Symm","form":"init","modules":6,"references":6,"symbol":"initialize_Lean_Meta_Tactic_Symm"},
+{"boxed":"l_Lean_Expr_applySymm___boxed","by_library":{"Lean":1,"Mathlib":4},"decl":"Lean.Expr.applySymm","form":"call","modules":4,"references":5,"symbol":"l_Lean_Expr_applySymm"},
+{"boxed":"l_Lean_MVarId_applySymm___boxed","by_library":{"Lean":1},"decl":"Lean.MVarId.applySymm","form":"call","modules":1,"references":1,"symbol":"l_Lean_MVarId_applySymm"},
+{"boxed":"l_Lean_MVarId_applySymmAt___boxed","by_library":{"Lean":1},"decl":"Lean.MVarId.applySymmAt","form":"call","modules":1,"references":1,"symbol":"l_Lean_MVarId_applySymmAt"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.MVarId.applySymm._boxed","form":"closure","modules":1,"references":1,"symbol":"l_Lean_MVarId_applySymm___boxed"},
+{"boxed":"l_Lean_MVarId_symmSaturate___boxed","by_library":{"Lean":1},"decl":"Lean.MVarId.symmSaturate","form":"call","modules":1,"references":1,"symbol":"l_Lean_MVarId_symmSaturate"},
+{"boxed":null,"by_library":{"Mathlib":2},"decl":"Lean.Meta.Symm.symmExt","form":"global","modules":2,"references":2,"symbol":"l_Lean_Meta_Symm_symmExt"}
+]}

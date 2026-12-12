@@ -1,0 +1,334 @@
+//! The slean type checker: Lean 4's kernel logic (inductive types including nested and
+//! mutual ones, recursors, quotients, `Nat` and `String` literal extensions, proof
+//! irrelevance, eta for functions and structures, unit-like types) on hash-consed
+//! terms.
+//!
+//! The kernel is a port of Lean 4's `src/kernel` (v4.36.0, Apache 2.0) onto
+//! [`slean_term`]: caches are keyed by 32-bit ids and structural equality is id
+//! equality.
+//!
+//! [`check_export`] checks the declarations of an export in order; each declaration
+//! sees only the constants declared before it.
+//!
+//! Memory safety (SAFETY.md, spec 003 FR2): a tier-1 crate with an `unsafe` budget
+//! (`cargo xtask unsafe-report --check`). Its `unsafe` is reads of the evaluation-based
+//! checker's value and environment arenas, and the zero-page allocation of the shared
+//! support table; every block states its invariant in a `SAFETY:` comment.
+
+#![warn(missing_docs)]
+#![deny(unsafe_op_in_unsafe_fn)]
+
+pub mod alloc;
+mod decl;
+pub mod env;
+mod expr;
+pub mod inductive;
+mod level;
+pub mod names;
+pub mod nbe;
+pub mod tc;
+
+pub use env::Env;
+pub use tc::{Checker, Failure, KernelError, R};
+
+use slean_term::decl::*;
+use slean_term::*;
+
+/// Why an export was not accepted.
+#[derive(Clone, Debug)]
+pub struct CheckError {
+    /// The index of the failing declaration in the export.
+    pub decl: usize,
+    /// The name of a constant of that declaration.
+    pub name: String,
+    /// The kernel error.
+    pub error: KernelError,
+}
+
+impl std::fmt::Display for CheckError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}: {}", self.name, self.error.msg)
+    }
+}
+
+pub(crate) fn decl_name(d: &ExportDecl) -> Option<NameId> {
+    match d {
+        ExportDecl::Constant(c) => Some(c.name()),
+        ExportDecl::Inductive { types, .. } => types.first().map(|t| t.cval.name),
+    }
+}
+
+/// The environment of an export: every constant, with the index of its declaration as
+/// its order.
+pub fn build_env(store: &Frozen, decls: &[ExportDecl]) -> Result<Env, CheckError> {
+    let mut env = Env::new();
+    for (k, d) in decls.iter().enumerate() {
+        let mut add = |info: ConstantInfo| -> Result<(), CheckError> {
+            let n = info.name();
+            if !env.add(info, k as u32) {
+                return Err(CheckError {
+                    decl: k,
+                    name: store.name_to_string(n),
+                    error: KernelError {
+                        failure: Failure::Reject,
+                        msg: format!("already declared '{}'", store.name_to_string(n)),
+                    },
+                });
+            }
+            Ok(())
+        };
+        match d {
+            ExportDecl::Constant(c) => add(c.clone())?,
+            ExportDecl::Inductive { types, ctors, recs } => {
+                for t in types {
+                    add(ConstantInfo::Induct(t.clone()))?;
+                }
+                for c in ctors {
+                    add(ConstantInfo::Ctor(c.clone()))?;
+                }
+                for r in recs {
+                    add(ConstantInfo::Rec(r.clone()))?;
+                }
+            }
+        }
+    }
+    Ok(env)
+}
+
+/// Local terms a worker keeps before starting a new session.
+const SESSION_EXPRS: usize = 1 << 22;
+
+/// Checks declaration `k` of an export with `tc`, whose environment holds the whole
+/// export.
+pub fn check_decl(tc: &mut Checker<'_>, decls: &[ExportDecl], k: usize) -> R<()> {
+    tc.limit = k as u32;
+    match &decls[k] {
+        ExportDecl::Constant(c) => {
+            let mut block = Vec::new();
+            if let ConstantInfo::Defn(d) = c
+                && d.safety != DefinitionSafety::Safe
+            {
+                for &n in &d.all {
+                    if n != d.cval.name
+                        && let Some(e) = tc.env.get(n)
+                    {
+                        block.push(e.info.clone());
+                    }
+                }
+            }
+            tc.check_constant(c, &block)
+        }
+        ExportDecl::Inductive { types, ctors, recs } => {
+            tc.check_inductive_block(types, ctors, recs)
+        }
+    }
+}
+
+/// What [`check_export_with`] checks and measures.
+#[derive(Clone, Debug)]
+pub struct CheckOptions {
+    /// Kernel threads.
+    pub threads: usize,
+    /// Check only these declarations (indices into the export's declarations); all
+    /// declarations are still in the environment.
+    pub only: Option<Vec<usize>>,
+    /// Report the time of this many slowest declarations.
+    pub slowest: usize,
+    /// Print the declarations in flight every this many seconds (evaluation-based checker).
+    pub progress: Option<u64>,
+    /// Check every declaration even after a rejection, and report every failure
+    /// ([`CheckReport::errors`]; evaluation-based checker).
+    pub keep_going: bool,
+}
+
+impl Default for CheckOptions {
+    fn default() -> Self {
+        CheckOptions {
+            threads: 1,
+            only: None,
+            slowest: 0,
+            progress: None,
+            keep_going: false,
+        }
+    }
+}
+
+/// The outcome of [`check_export_with`].
+#[derive(Debug)]
+pub struct CheckReport {
+    /// The verdict.
+    pub result: Result<(), CheckError>,
+    /// The slowest declarations, slowest first: (seconds, declaration index).
+    pub slowest: Vec<(f64, usize)>,
+    /// Every failure found, by declaration index (with [`CheckOptions::keep_going`], one
+    /// per failing declaration; otherwise those found before the workers stopped).
+    pub errors: Vec<CheckError>,
+}
+
+/// Checks every declaration of an export on `threads` kernel threads, each with a
+/// large stack (see [`tc::STACK_SIZE`]).
+pub fn check_export(
+    store: &Frozen,
+    decls: &[ExportDecl],
+    threads: usize,
+) -> Result<(), CheckError> {
+    let opts = CheckOptions {
+        threads,
+        ..CheckOptions::default()
+    };
+    check_export_with(store, decls, &opts).result
+}
+
+/// Checks the declarations of an export selected by `opts`.
+///
+/// Workers take consecutive chunks of declarations from a shared counter, so each
+/// worker checks its declarations in increasing order: a worker's caches only hold
+/// facts about terms of earlier declarations, whose constants are all visible to later
+/// ones. A rejection anywhere stops the others; the error reported is the rejection
+/// of lowest index found (or a decline if nothing was rejected).
+pub fn check_export_with(store: &Frozen, decls: &[ExportDecl], opts: &CheckOptions) -> CheckReport {
+    use std::sync::Mutex;
+    use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+    let env = match build_env(store, decls) {
+        Ok(env) => env,
+        Err(e) => {
+            return CheckReport {
+                result: Err(e.clone()),
+                slowest: Vec::new(),
+                errors: vec![e],
+            };
+        }
+    };
+    let todo: Vec<usize> = match &opts.only {
+        Some(v) => {
+            let mut v = v.clone();
+            v.sort_unstable();
+            v.dedup();
+            v
+        }
+        None => (0..decls.len()).collect(),
+    };
+    let threads = opts.threads.clamp(1, 1024);
+    const CHUNK: usize = 16;
+    let next = AtomicUsize::new(0);
+    let stop = AtomicBool::new(false);
+    let errors: Mutex<Vec<CheckError>> = Mutex::new(Vec::new());
+    let times: Mutex<Vec<(f64, usize)>> = Mutex::new(Vec::new());
+    std::thread::scope(|s| {
+        let mut handles = Vec::new();
+        for i in 0..threads {
+            let (env, next, stop, errors, times, todo) =
+                (&env, &next, &stop, &errors, &times, &todo);
+            let h = std::thread::Builder::new()
+                .name(format!("slean-kernel-{i}"))
+                .stack_size(tc::STACK_SIZE)
+                .spawn_scoped(s, move || {
+                    let mut tc = Checker::new(store, env);
+                    tc.set_stack_room(tc::STACK_SIZE - tc::STACK_MARGIN);
+                    let mut mine: Vec<(f64, usize)> = Vec::new();
+                    loop {
+                        let start = next.fetch_add(CHUNK, Ordering::Relaxed);
+                        if start >= todo.len() || stop.load(Ordering::Relaxed) {
+                            break;
+                        }
+                        for &k in &todo[start..(start + CHUNK).min(todo.len())] {
+                            if tc.st.num_local_exprs() > SESSION_EXPRS {
+                                tc.reset_session();
+                            }
+                            let t = (opts.slowest > 0).then(std::time::Instant::now);
+                            let r = check_decl(&mut tc, decls, k);
+                            if let Some(t) = t {
+                                mine.push((t.elapsed().as_secs_f64(), k));
+                                if mine.len() >= 4 * opts.slowest + 64 {
+                                    keep_slowest(&mut mine, opts.slowest);
+                                }
+                            }
+                            if let Err(e) = r {
+                                let name = decl_name(&decls[k])
+                                    .map_or_else(String::new, |n| store.name_to_string(n));
+                                if e.failure == Failure::Reject {
+                                    stop.store(true, Ordering::Relaxed);
+                                }
+                                errors
+                                    .lock()
+                                    .unwrap_or_else(|p| p.into_inner())
+                                    .push(CheckError {
+                                        decl: k,
+                                        name,
+                                        error: *e,
+                                    });
+                                // A worker's later declarations may depend on this one.
+                                tc.reset_session();
+                            }
+                            if stop.load(Ordering::Relaxed) {
+                                break;
+                            }
+                        }
+                    }
+                    keep_slowest(&mut mine, opts.slowest);
+                    times.lock().unwrap_or_else(|p| p.into_inner()).extend(mine);
+                })
+                .expect("spawn a kernel thread");
+            handles.push(h);
+        }
+        for h in handles {
+            if h.join().is_err() {
+                errors
+                    .lock()
+                    .unwrap_or_else(|p| p.into_inner())
+                    .push(CheckError {
+                        decl: 0,
+                        name: String::new(),
+                        error: KernelError {
+                            failure: Failure::Decline,
+                            msg: "internal error: the kernel panicked".into(),
+                        },
+                    });
+            }
+        }
+    });
+    let errors = errors.into_inner().unwrap_or_else(|p| p.into_inner());
+    let best = errors
+        .iter()
+        .filter(|e| e.error.failure == Failure::Reject)
+        .min_by_key(|e| e.decl)
+        .or_else(|| errors.iter().min_by_key(|e| e.decl));
+    let mut slowest = times.into_inner().unwrap_or_else(|p| p.into_inner());
+    keep_slowest(&mut slowest, opts.slowest);
+    let result = match best {
+        Some(e) => Err(e.clone()),
+        None => Ok(()),
+    };
+    let mut errors = errors;
+    errors.sort_by_key(|e| e.decl);
+    CheckReport {
+        result,
+        slowest,
+        errors,
+    }
+}
+
+/// Whether `SLEAN_TRACE_DELTA` asks for a trace of lazy delta steps (diagnostics).
+pub(crate) fn trace_delta() -> bool {
+    static T: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *T.get_or_init(|| std::env::var_os("SLEAN_TRACE_DELTA").is_some())
+}
+
+/// Keeps the `n` largest times, sorted slowest first.
+pub(crate) fn keep_slowest(v: &mut Vec<(f64, usize)>, n: usize) {
+    v.sort_by(|a, b| b.0.total_cmp(&a.0));
+    v.truncate(n);
+}
+
+/// The index of the declaration (or inductive block member) named `name`.
+pub fn find_decl(store: &Frozen, decls: &[ExportDecl], name: &str) -> Option<usize> {
+    decls.iter().position(|d| match d {
+        ExportDecl::Constant(c) => store.name_to_string(c.name()) == name,
+        ExportDecl::Inductive { types, ctors, recs } => types
+            .iter()
+            .map(|t| t.cval.name)
+            .chain(ctors.iter().map(|c| c.cval.name))
+            .chain(recs.iter().map(|r| r.cval.name))
+            .any(|n| store.name_to_string(n) == name),
+    })
+}

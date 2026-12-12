@@ -1,0 +1,5 @@
+{"module": "Lean.Meta.Sym.Simp.Variant", "symbols": [
+{"boxed":null,"by_library":{"Lean":4},"decl":"Lean.Meta.Sym.Simp.Variant","form":"init","modules":4,"references":4,"symbol":"initialize_Lean_Meta_Sym_Simp_Variant"},
+{"boxed":"l_Lean_Meta_Sym_Simp_getSymSimpVariant_x3f___boxed","by_library":{"Lean":2},"decl":"Lean.Meta.Sym.Simp.getSymSimpVariant?","form":"call","modules":2,"references":2,"symbol":"l_Lean_Meta_Sym_Simp_getSymSimpVariant_x3f"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Meta.Sym.Simp.symSimpVariantExtension","form":"global","modules":1,"references":1,"symbol":"l_Lean_Meta_Sym_Simp_symSimpVariantExtension"}
+]}
