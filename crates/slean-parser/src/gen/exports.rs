@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: f9e9700b19b4c2ab
+//! ports.txt fingerprint: 4af93f1d0beea0ce
 
 lean_obj::export! {
     module lean_docstring_extension = "Lean.DocString.Extension";
@@ -440,7 +440,7 @@ lean_obj::export! {
         l_Lean_Doc_instMarkdownBlockEmpty___redArg___boxed(O) -> O; // Lean.Doc.instMarkdownBlockEmpty._redArg (boxed)
     ];
     aliases [];
-    globals [l_Lean_Doc_docBlockMdExt, l_Lean_Doc_docInlineMdExt, l_Lean_Doc_instMarkdownBlockElabInlineElabBlock, l_Lean_Doc_instMarkdownInlineElabInline, l_Lean_Doc_instToMarkdownSnippet, l_Lean_Doc_instToMarkdownVersoDocString, l_Lean_Doc_mdRendererHeartbeats, l___private_Lean_DocString_Markdown_0__Lean_Doc_builtinBlockMdRenderers, l___private_Lean_DocString_Markdown_0__Lean_Doc_builtinInlineMdRenderers];
+    globals [l_Lean_Doc_docBlockMdExt, l_Lean_Doc_docInlineMdExt, l_Lean_Doc_instMarkdownBlockElabInlineElabBlock, l_Lean_Doc_instMarkdownInlineElabInline, l_Lean_Doc_instToMarkdownSnippet, l_Lean_Doc_instToMarkdownVersoDocString, l___private_Lean_DocString_Markdown_0__Lean_Doc_builtinBlockMdRenderers, l___private_Lean_DocString_Markdown_0__Lean_Doc_builtinInlineMdRenderers];
     scalar_globals [];
     global l_Lean_Doc_MarkdownM_instInhabitedInlineCtx = crate::derived::lean_doc_markdown_m_inst_inhabited_inline_ctx;
     global l_Lean_Doc_MarkdownM_instInhabitedInlineCtx_default = crate::derived::lean_doc_markdown_m_inst_inhabited_inline_ctx_default;
@@ -460,6 +460,7 @@ lean_obj::export! {
         fn l_Lean_Doc_joinInlines(x0: &lean_obj::LArray<lean_obj::LArray<lean_obj::LString>>) -> lean_obj::LArray<lean_obj::LString>;
         boxed l_Lean_Doc_joinInlines___boxed;
     }
+    global l_Lean_Doc_mdRendererHeartbeats = crate::safe::markdown::entries::md_renderer_heartbeats;
     port "Lean.Doc.mkInlineMdRenderer" = crate::safe::markdown::renderer_entries::mk_inline_md_renderer {
         fn l_Lean_Doc_mkInlineMdRenderer(x0: _ O, x1: &lean_types::init::dynamic::TypeName<lean_obj::Obj>, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: &lean_obj::Obj, x5: lean_obj::LArray<lean_types::lean::doc_string::types::Inline<lean_types::lean::doc_string::extension::ElabInline>>, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_obj::LArray<lean_obj::LString> via lean_types::monad::MarkdownM<'_>;
         boxed l_Lean_Doc_mkInlineMdRenderer___boxed;
