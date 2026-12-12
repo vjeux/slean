@@ -128,6 +128,21 @@ impl Obj {
         }
     }
 
+    /// `mark_mt`: the object graph's reference counts become atomic, so other threads may share
+    /// it (objects already multi-threaded or persistent are left as they are).
+    pub fn mark_mt(&self) {
+        if !self.is_scalar() {
+            unsafe { lean_mark_mt(self.0) };
+        }
+    }
+
+    /// Whether other threads may share this object: a scalar, a multi-threaded object (negative
+    /// count) or a persistent one (count 0).
+    #[inline]
+    pub fn is_shareable(&self) -> bool {
+        self.rc() <= 0
+    }
+
     /// Allocates a constructor object with tag `tag` and the given object fields (C++
     /// `mk_cnstr(tag, ...)`, which copies each field).
     pub fn mk_cnstr(tag: u32, fields: &[&Obj]) -> Obj {

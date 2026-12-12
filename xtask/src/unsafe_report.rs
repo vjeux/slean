@@ -254,7 +254,7 @@ pub(crate) const TIER1_BUDGETS: &[(&str, usize)] = &[
 pub(crate) const PENDING_BUDGETS: &[(&str, usize)] = &[
     ("slean-rt-core", 944),
     ("slean-ir", 87),
-    ("slean-kernel-lean", 176),
+    ("slean-kernel-lean", 175),
     ("slean-olean-abi", 58),
     ("slean-leanobj", 261),
     ("slean-hooks", 46),

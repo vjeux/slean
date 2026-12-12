@@ -1335,8 +1335,10 @@ dependencies = [
 name = "slean-kernel-lean"
 version = "0.0.0"
 dependencies = [
+ "lean-obj",
  "libc",
  "rustc-hash",
+ "slean-env",
  "slean-leanobj",
  "slean-rt",
 ]
