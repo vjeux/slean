@@ -231,6 +231,12 @@ pub trait Env: Send + Sync {
     fn module_has_native_code(&self, _f: &Name) -> bool {
         true
     }
+    /// The imported module that declares `f`, with its initializer's symbol and whether this
+    /// process has it, for the probe log (spec 015 FR17); `None` for the module being
+    /// elaborated, or where modules are unknown.
+    fn native_module(&self, _f: &Name) -> Option<crate::probe::NativeModule> {
+        None
+    }
     /// `getRegularInitFnNameFor?`.
     fn regular_init_fn_name(&self, f: &Name) -> Option<Name>;
     /// `getSorryDep`.
@@ -863,7 +869,9 @@ impl Interp {
                 name_of(f)
             ));
         };
-        let native = self.resolve_native(&code).or_else(|| jit_native(&code));
+        let native = self
+            .resolve_native(&code, self.st().frames.last().copied())
+            .or_else(|| jit_native(&code));
         let ptr = Arc::as_ptr(&code);
         self.st().slots.insert(
             f,
@@ -876,7 +884,9 @@ impl Interp {
         (unsafe { &*ptr }, native)
     }
 
-    fn resolve_native(&self, code: &Code) -> Option<Native> {
+    /// The native code of `code`, called by the function `caller` (none at an entry point), if
+    /// this process has it.
+    fn resolve_native(&self, code: &Code, caller: Option<FnId>) -> Option<Native> {
         crate::jit::aot::ensure_loaded();
         if let Some(&n) = native_cache().read().unwrap().get(&code.id) {
             return n;
@@ -886,12 +896,13 @@ impl Interp {
             return n;
         }
         let mut r = None;
+        let wants_native =
+            code.is_extern || self.prefer_native || self.env.has_init_attr(&code.name);
+        // The symbol a lookup missed (spec 015 FR17): empty when FR16 skipped the lookups.
+        let mut missed = None;
         // An extern's implementation may live anywhere; any other declaration's native code is
         // its module's, compiled with the module's initializer.
-        if code.is_extern
-            || ((self.prefer_native || self.env.has_init_attr(&code.name))
-                && self.env.module_has_native_code(&code.name))
-        {
+        if code.is_extern || (wants_native && self.env.module_has_native_code(&code.name)) {
             let (mut mangled, boxed) = self.env.native_names(&code.name);
             let p = abi::lookup_symbol(&boxed);
             if !p.is_null() {
@@ -910,6 +921,9 @@ impl Interp {
                         addr: p,
                         boxed: false,
                     });
+                } else {
+                    // An extern's own symbol is its boxed wrapper's, the one Lean compiles.
+                    missed = Some(if code.is_extern { boxed } else { mangled });
                 }
             }
             // A declaration of the module being elaborated never runs code of an ahead-of-time
@@ -924,6 +938,19 @@ impl Interp {
             {
                 r = None;
             }
+        } else if wants_native {
+            missed = Some(String::new());
+        }
+        if let Some(sym) = missed
+            && crate::probe::enabled()
+        {
+            crate::probe::native_miss(
+                &code.name,
+                &sym,
+                self.env.native_module(&code.name).as_ref(),
+                caller.map(name_of).as_ref(),
+                "interp",
+            );
         }
         cache.insert(code.id, r);
         r

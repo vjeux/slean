@@ -270,7 +270,42 @@ unsafe impl Send for LeanEnv {}
 // SAFETY: as above.
 unsafe impl Sync for LeanEnv {}
 
+/// An imported module: its index among the imports and its name.
+struct ImportedModule {
+    idx: lean_obj::Nat,
+    name: lean_types::init::prelude::Name,
+}
+
 impl LeanEnv {
+    /// The imported module that declares `f`, if any: a key (its name's object, which the imports
+    /// keep alive) and the module.
+    fn imported_module(&self, f: &Name) -> Option<(usize, ImportedModule)> {
+        use lean_calls::lean::environment as lenv;
+        let env = self.env();
+        let opt_idx = lenv::get_module_idx_for_q(env, &name_obj(intern(f)));
+        let idx = opt_idx.get()?;
+        let names = lenv::all_imported_module_names(env);
+        let name = idx.to_u64().and_then(|i| names.get(i as usize))?.clone();
+        Some((
+            as_raw(&name) as usize,
+            ImportedModule {
+                idx: idx.clone(),
+                name,
+            },
+        ))
+    }
+
+    /// An imported module's name and its initializer's symbol.
+    fn module_init_symbol(&self, m: &ImportedModule) -> (Name, String) {
+        let pkg = mod_pkg_ext::get_module_package_by_idx_q(self.env(), &m.idx);
+        let module_name = name_of(name_id(m.name.as_obj()));
+        let init = crate::name::module_init_fn_name(
+            &module_name,
+            pkg.get().map(|p| p.as_str()),
+            crate::name::IrPhases::All,
+        );
+        (module_name, init)
+    }
     /// Borrows `env` and `opts` for the call that creates this environment (an entry point or a
     /// stub closure's invocation), as the C++ interpreter refers to its caller's objects: holding
     /// references longer would make them shared, and Lean's in-place updates of the environment
@@ -393,34 +428,28 @@ impl Env for LeanEnv {
     }
 
     fn module_has_native_code(&self, f: &Name) -> bool {
-        use lean_calls::lean::environment as lenv;
-        let env = self.env();
-        let opt_idx = lenv::get_module_idx_for_q(env, &name_obj(intern(f)));
-        let Some(idx) = opt_idx.get() else {
+        let Some((key, module)) = self.imported_module(f) else {
             // The module being elaborated, or no module at all.
             return true;
         };
-        let names = lenv::all_imported_module_names(env);
-        let Some(module) = idx.to_u64().and_then(|i| names.get(i as usize)) else {
-            return true;
-        };
-        // By the module name's object, which the imports keep alive.
-        let key = as_raw(module) as usize;
         static CACHE: OnceLock<RwLock<FxMap<usize, bool>>> = OnceLock::new();
         let cache = CACHE.get_or_init(Default::default);
         if let Some(&b) = cache.read().unwrap().get(&key) {
             return b;
         }
-        let pkg = mod_pkg_ext::get_module_package_by_idx_q(env, &idx);
-        let module_name = name_of(name_id(module.as_obj()));
-        let init = crate::name::module_init_fn_name(
-            &module_name,
-            pkg.get().map(|p| p.as_str()),
-            crate::name::IrPhases::All,
-        );
-        let b = !abi::lookup_symbol(&init).is_null();
+        let b = !abi::lookup_symbol(&self.module_init_symbol(&module).1).is_null();
         cache.write().unwrap().insert(key, b);
         b
+    }
+
+    fn native_module(&self, f: &Name) -> Option<crate::probe::NativeModule> {
+        let (_, module) = self.imported_module(f)?;
+        let (module, init_symbol) = self.module_init_symbol(&module);
+        Some(crate::probe::NativeModule {
+            has_native: !abi::lookup_symbol(&init_symbol).is_null(),
+            module,
+            init_symbol,
+        })
     }
 
     fn regular_init_fn_name(&self, f: &Name) -> Option<Name> {
