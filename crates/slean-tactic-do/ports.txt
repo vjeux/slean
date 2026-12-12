@@ -126,6 +126,8 @@ Lean.Elab.Tactic.VCGen.SpecAttr.mkSpecTheoremFromSimpExpr? = do_::attr::exports:
 # BinderName, Context, Entails, Solve, RuleConstruction, Driver, Frontend, LatticeOp, FrameProc}.
 Lean.Elab.Tactic.Do.burnOne = do_::vc_gen::basic::exports::burn_one
 Lean.Elab.Tactic.Do.liftSimpM = do_::vc_gen::basic::exports::lift_simp_m
+Lean.Elab.Tactic.Do.instMonadLiftSimpMVCGenM._lam_0 = do_::vc_gen::basic::exports::monad_lift_simp_m (via Lean.Elab.Tactic.Do.VCGenM)
+Lean.Elab.Tactic.Do.withJP = do_::vc_gen::basic::exports::with_jp
 Lean.Elab.Tactic.Do.addSubGoalAsVC = do_::vc_gen::basic::exports::add_sub_goal_as_vc
 Lean.Elab.Tactic.Do.emitVC = do_::vc_gen::basic::exports::emit_vc
 Lean.Elab.Tactic.Do.isDuplicable = do_::vc_gen::basic::exports::is_duplicable
@@ -293,6 +295,7 @@ Lean.Elab.Tactic.VCGen.mkContext = vc_gen::frontend::exports::mk_context
 Lean.Elab.Tactic.Do.VCGen.genVCs = do_::vc_gen::exports::gen_v_cs
 Lean.Elab.Tactic.Do.SpecAttr.computeMVarBetaPotentialForSPred = do_::attr::exports::compute_m_var_beta_potential_for_s_pred
 Lean.Elab.Tactic.Do.elabDoAssertion = do_::contract::exports::elab_do_assertion
+Lean.throwErrorAt._at_.Lean.Elab.Tactic.Do.elabDoAssertion.spec_1._redArg = do_::contract::exports::throw_error_at_spec (via Lean.Elab.Term.TermElabM)
 Lean.Elab.Tactic.Do.SpecAttr.getSpecSimpTheorems = do_::attr::exports::get_spec_simp_theorems
 Lean.Elab.Tactic.Do.SpecAttr.SpecExtension.getTheorems = do_::attr::exports::do_spec_extension_get_theorems
 Lean.Elab.Tactic.Do.SpecAttr.getSpecTheorems = do_::attr::exports::do_get_spec_theorems
@@ -508,7 +511,6 @@ _private.Lean.Elab.Tactic.Do.VCGen.Basic.0.Lean.Elab.Tactic.Do.instEvalExprConfi
 # unreferenced (refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Elab.Tactic.Do.ProofMode.mRevertForallN
 # unreferenced (refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Elab.Tactic.Do.mSpec
 # unreferenced (refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Elab.Tactic.Do.ifOutOfFuel
-# unreferenced (refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Elab.Tactic.Do.withJP
 # unreferenced (refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Elab.Tactic.Do.withLetDeclShared
 # unreferenced (refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Elab.Tactic.Do.withLocalSpecs
 # unreferenced (refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Elab.Tactic.Do.SplitInfo.withAbstract

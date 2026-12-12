@@ -717,6 +717,42 @@ pub mod exports {
         super::lift_simp_m(v, x)
     }
 
+    /// `instMonadLiftSimpMVCGenM`'s `monadLift x` (`_lam_0`): `liftSimpM x`.
+    pub fn monad_lift_simp_m(
+        v: &mut DoVCGenM<'_>,
+        x: lean_obj::Obj,
+    ) -> Result<lean_obj::Obj, lean_types::lean::exception::Exception> {
+        crate::util::init();
+        super::lift_simp_m(v, x)
+    }
+
+    /// `withJP jp info k` (`ReaderT.adapt`: `k` with `jp ↦ info` added to the context's join
+    /// points).
+    pub fn with_jp(
+        v: &mut DoVCGenM<'_>,
+        jp: lean_types::lean::expr::FVarId,
+        info: lean_types::lean::elab::tactic::r#do::vc_gen::basic::JumpSiteInfo,
+        k: lean_obj::Obj,
+    ) -> Result<lean_obj::Obj, lean_types::lean::exception::Exception> {
+        use lean_containers::tree_map::TreeMapExt as _;
+        use lean_obj::Value as _;
+        use lean_types::lean::elab::tactic::r#do::vc_gen::basic::{ContextApi as _, JumpSiteInfo};
+        use lean_types::lean::expr::{FVarId, FVarIdApi as _};
+        use lean_types::lean_std::data::tree_map::basic::TreeMap;
+        let ctx = v.ctx().clone();
+        let jps = TreeMap::<FVarId, JumpSiteInfo>::from_obj(ctx.jps().clone()).insert(
+            |a: &FVarId, b: &FVarId| lean_containers::name::quick_cmp(a.name(), b.name()),
+            jp,
+            info,
+        );
+        let ctx = ctx.with_jps(jps.into_obj());
+        let k = lean_obj::closure::Closure::from_obj(k);
+        v.with_ctx(&ctx, |v| {
+            k.call(v, vec![])
+                .map_err(lean_types::lean::exception::Exception::from_obj)
+        })
+    }
+
     pub fn burn_one(v: &mut DoVCGenM<'_>) -> MetaResult<()> {
         super::burn_one(v);
         Ok(())

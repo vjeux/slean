@@ -950,6 +950,22 @@ pub fn expand_def_contract(
 
 /// The generated entries' signatures (ports.txt, src/gen/exports.rs).
 pub mod exports {
+    /// `throwErrorAt ref msg` specialized at `elabDoAssertion` (`spec_1._redArg`; its third argument
+    /// unused): the error at `ref`, with the message context added.
+    pub fn throw_error_at_spec(
+        m: &mut lean_types::monad::TermM<'_>,
+        r#ref: &lean_obj::Obj,
+        msg: lean_obj::Obj,
+        _unused: &lean_obj::Obj,
+    ) -> Result<lean_obj::Obj, lean_types::lean::exception::Exception> {
+        use lean_obj::Value as _;
+        slean_core::rt::monad_env::throw_error_at(
+            m,
+            lean_types::init::prelude::Syntax::cast_ref(r#ref),
+            lean_types::lean::message::MessageData::from_obj(msg),
+        )
+    }
+
     use super::*;
 
     pub fn expand_def_contract(
