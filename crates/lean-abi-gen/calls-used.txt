@@ -4454,18 +4454,13 @@ lean::meta::whnf::whnf_core_unfolding_annotations
 lean::meta::whnf::whnf_head_pred
 lean::meta::whnf::whnf_until
 lean::metavar_context::INST_INHABITED_METAVAR_CONTEXT
-lean::metavar_context::add_expr_m_var_decl
 lean::metavar_context::add_level_m_var_decl
 lean::metavar_context::assign_exp
 lean::metavar_context::assign_level_m_var_exp
-lean::metavar_context::depends_on
-lean::metavar_context::depends_on_pred
 lean::metavar_context::erase
-lean::metavar_context::expr_depends_on
 lean::metavar_context::find_decl_q
 lean::metavar_context::find_level_depth_q
 lean::metavar_context::find_level_index_q
-lean::metavar_context::find_local_decl_depends_on
 lean::metavar_context::find_user_name_q
 lean::metavar_context::get_decl
 lean::metavar_context::get_delayed_m_var_assignment_core_q
@@ -5876,7 +5871,6 @@ lean::util::instantiate_level_params::instantiate_level_params_array
 lean::util::instantiate_level_params::instantiate_level_params_no_cache
 lean::util::lake_path::determine_lake_path
 lean::util::monad_backtrack::observing_q
-lean::util::occurs_check::occurs_check
 lean::util::path::OLEAN_ROOT_CACHE_REF
 lean::util::path::SEARCH_PATH_REF
 lean::util::path::find_all_with_ext

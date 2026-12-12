@@ -11,7 +11,6 @@ pub mod instantiate_level_params;
 pub mod lake_path;
 pub mod lean_options;
 pub mod monad_backtrack;
-pub mod occurs_check;
 pub mod path;
 pub mod pp_ext;
 pub mod profile;
