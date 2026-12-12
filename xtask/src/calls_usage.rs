@@ -4,10 +4,11 @@
 //! bindings close over each other (`use lc::meta::basic as mb;` after `use lean_calls::lean as
 //! lc;`, a module reaching its parent's through `use super::*`), and every path of the crate's
 //! files (`lean_calls::a::b::f`, or one starting with a bound name, `mb::infer_type`) resolves
-//! through them. A path names an item when it ends at one. A module a file binds (or globs) also
-//! takes every identifier of that file as a candidate, for the paths a macro builds
-//! (`o::$name`). Over-approximate by design (a name in a comment or a string counts): a missing
-//! item is a compile error, an extra one only a few lines.
+//! through them. A path names an item when it ends at one. A module a file globs, or binds by a
+//! name it builds macro paths on (`o::$name`), also takes every identifier of that file as a
+//! candidate, for the paths the macro builds; otherwise a bare call of a same-named function of
+//! the file is no path to it. Over-approximate by design (a name in a comment or a string
+//! counts): a missing item is a compile error, an extra one only a few lines.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
@@ -272,10 +273,15 @@ fn crate_usage(texts: &[String], usage: &mut Usage) {
     let files: Vec<Vec<Leaf>> = texts.iter().map(|t| leaves(t)).collect();
     let (b, globs) = close(&files, usage);
     for (text, fl) in texts.iter().zip(&files) {
-        // The modules (or items) the file binds itself, and the crate's globs.
+        // The modules (or items) the file binds itself, and the crate's globs. A module bound by
+        // name reaches only the paths through that name (`mb::infer_type`, which `resolve`
+        // follows), unless the file builds paths on it in a macro (`mb::$name`): then every
+        // identifier of the file is a candidate.
         let mut own: BTreeSet<String> = globs.clone();
         for leaf in fl.iter().filter(|l| l.local != "*") {
-            own.extend(expand(&leaf.path, &b).iter().map(|p| p.join("::")));
+            if text.contains(&format!("{}::$", leaf.local)) {
+                own.extend(expand(&leaf.path, &b).iter().map(|p| p.join("::")));
+            }
         }
         resolve(text, &b, &own, usage);
     }
@@ -353,6 +359,7 @@ fn f() {
     let t = lc::expr::NAT_MK_INST_ADD.get();
     to_string(x);
     opt!(NOTATION);
+    is_def_eq(a, b);
 }
 "#;
         let mut u = Usage::default();
@@ -375,5 +382,8 @@ fn f() {
         assert!(!u.reaches("lean::meta::infer_type", "infer_type"));
         assert!(!u.reaches("lean::expr", "infer_type"));
         assert!(!u.reaches("lean::meta", "whnf"));
+        // A bare call of the file's own function named like an item of a module it binds by name
+        // (`mb`) is no path to it.
+        assert!(!u.reaches("lean::meta::basic", "is_def_eq"));
     }
 }
