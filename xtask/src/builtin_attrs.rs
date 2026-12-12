@@ -1377,6 +1377,62 @@ fn fr19_closure_of(decls: &HashMap<Name, &Decl>, global: Option<&str>) -> Option
     Some(f.strip_suffix("._boxed").unwrap_or(&f).to_string())
 }
 
+/// spec 002 FR19 for spec 016 FR46's generated constants: the attribute block `--fr19` writes on
+/// a port, for each generated constant (`ports`: declaration, function) whose declaration has
+/// registration steps in the crate's glue (`exports`, its generated exports): parsers, keyed
+/// attributes, doc strings and ranges (`fr19_module`). By function: the block, and whether it
+/// carries Lean's doc string (then it replaces the function's doc comment).
+pub(crate) fn fr19_constant_attributes(
+    search: &[PathBuf],
+    exports: &str,
+    krate: &str,
+    ports: &[(String, String)],
+) -> HashMap<String, (String, bool)> {
+    let wanted: HashMap<&str, &str> = ports
+        .iter()
+        .map(|(d, f)| (d.as_str(), f.as_str()))
+        .collect();
+    let mut out = HashMap::new();
+    for g in crate::link_check::glue_modules_of(krate, exports) {
+        let decls: std::collections::BTreeSet<&str> = g
+            .builtins
+            .iter()
+            .map(|(_, d, _)| d.as_str())
+            .filter(|d| wanted.contains_key(d))
+            .collect();
+        if decls.is_empty() {
+            continue;
+        }
+        let Ok((fr19, src_rel)) = fr19_module(search, &g.module) else {
+            continue;
+        };
+        // The source, for a declaration without ranges: its line (as `--fr19` writes it).
+        let src = crate::gen_check::lean_sysroot()
+            .ok()
+            .and_then(|s| std::fs::read_to_string(s.join("src").join("lean").join(&src_rel)).ok())
+            .unwrap_or_default();
+        for decl in decls {
+            let fallback = decl_line(&src, decl).unwrap_or(0);
+            match fr19
+                .get(decl)
+                .map(|d| (d, fr19_attribute(d, &src_rel, fallback, "")))
+            {
+                Some((d, Ok(block))) => {
+                    out.insert(wanted[decl].to_string(), (block, d.doc.is_some()));
+                }
+                Some((_, Err(e))) => {
+                    eprintln!("abi-gen --constants: {decl}: no FR19 attribute: {e}")
+                }
+                None => eprintln!(
+                    "abi-gen --constants: {decl}: no FR19 attribute: no _regBuiltin entry in {}",
+                    g.module
+                ),
+            }
+        }
+    }
+    out
+}
+
 /// `--fr19`: the keyed attributes, doc strings and declaration ranges (spec 002 FR19) of the
 /// crate's unregistered `builtin <fn> "<decl>" <Kind>` init steps, the ones link-check's
 /// `--startup-gap` lists (no registry entry for (module, decl, kind), no port defining `<fn>`).
