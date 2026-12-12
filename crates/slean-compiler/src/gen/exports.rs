@@ -87,13 +87,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Compiler_LCNF_DeclHash, runtime_initialize_Lean_Compiler_LCNF_Internalize] meta [];
     forward [
-        l_Lean_Compiler_LCNF_CacheAuxDeclResult_alreadyCached_elim(O, O, O, O) -> O; // Lean.Compiler.LCNF.CacheAuxDeclResult.alreadyCached.elim def (Erased, TObject, Erased, TObject) : TObject
-        l_Lean_Compiler_LCNF_CacheAuxDeclResult_alreadyCached_elim___redArg(O, O) -> O; // Lean.Compiler.LCNF.CacheAuxDeclResult.alreadyCached.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_Compiler_LCNF_CacheAuxDeclResult_ctorElim(O, O, O, O, O) -> O; // Lean.Compiler.LCNF.CacheAuxDeclResult.ctorElim def (Erased, @& TObject, TObject, Erased, TObject) : TObject
-        l_Lean_Compiler_LCNF_CacheAuxDeclResult_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Compiler.LCNF.CacheAuxDeclResult.ctorElim (boxed)
-        l_Lean_Compiler_LCNF_CacheAuxDeclResult_ctorElim___redArg(O, O) -> O; // Lean.Compiler.LCNF.CacheAuxDeclResult.ctorElim._redArg def (TObject, TObject) : TObject
-        l_Lean_Compiler_LCNF_CacheAuxDeclResult_new_elim(O, O, O, O) -> O; // Lean.Compiler.LCNF.CacheAuxDeclResult.new.elim def (Erased, TObject, Erased, TObject) : TObject
-        l_Lean_Compiler_LCNF_CacheAuxDeclResult_new_elim___redArg(O, O) -> O; // Lean.Compiler.LCNF.CacheAuxDeclResult.new.elim._redArg def (TObject, TObject) : TObject
         l_Lean_Compiler_LCNF_instBEqAuxDeclCacheKey_beq(O, O) -> u8; // Lean.Compiler.LCNF.instBEqAuxDeclCacheKey.beq def (@& Object, @& Object) : UInt8
         l_Lean_Compiler_LCNF_instBEqAuxDeclCacheKey_beq___boxed(O, O) -> O; // Lean.Compiler.LCNF.instBEqAuxDeclCacheKey.beq (boxed)
         l_Lean_Compiler_LCNF_instHashableAuxDeclCacheKey_hash(O) -> u64; // Lean.Compiler.LCNF.instHashableAuxDeclCacheKey.hash def (@& Object) : UInt64
@@ -150,335 +143,64 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Meta_Instances, runtime_initialize_Lean_Compiler_ExternAttr, runtime_initialize_Lean_Compiler_Specialize, runtime_initialize_Lean_Compiler_LCNF_Types, runtime_initialize_Init_Omega, runtime_initialize_Lean_Runtime] meta [];
     forward [
-        l_Lean_Compiler_LCNF_Alt_alt_elim(u8, O, O, O, O) -> O; // Lean.Compiler.LCNF.Alt.alt.elim def (UInt8, Erased, Object, Erased, TObject) : TObject
-        l_Lean_Compiler_LCNF_Alt_alt_elim___boxed(O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Alt.alt.elim (boxed)
-        l_Lean_Compiler_LCNF_Alt_alt_elim___redArg(O, O) -> O; // Lean.Compiler.LCNF.Alt.alt.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Compiler_LCNF_Alt_ctorAlt_elim(u8, O, O, O, O) -> O; // Lean.Compiler.LCNF.Alt.ctorAlt.elim def (UInt8, Erased, Object, Erased, TObject) : TObject
-        l_Lean_Compiler_LCNF_Alt_ctorAlt_elim___boxed(O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Alt.ctorAlt.elim (boxed)
-        l_Lean_Compiler_LCNF_Alt_ctorAlt_elim___redArg(O, O) -> O; // Lean.Compiler.LCNF.Alt.ctorAlt.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Compiler_LCNF_Alt_ctorElim(u8, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Alt.ctorElim def (UInt8, Erased, @& TObject, Object, Erased, TObject) : TObject
-        l_Lean_Compiler_LCNF_Alt_ctorElim___boxed(O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Alt.ctorElim (boxed)
-        l_Lean_Compiler_LCNF_Alt_ctorElim___redArg(O, O) -> O; // Lean.Compiler.LCNF.Alt.ctorElim._redArg def (Object, TObject) : TObject
-        l_Lean_Compiler_LCNF_Alt_default_elim(u8, O, O, O, O) -> O; // Lean.Compiler.LCNF.Alt.default.elim def (UInt8, Erased, Object, Erased, TObject) : TObject
-        l_Lean_Compiler_LCNF_Alt_default_elim___boxed(O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Alt.default.elim (boxed)
-        l_Lean_Compiler_LCNF_Alt_default_elim___redArg(O, O) -> O; // Lean.Compiler.LCNF.Alt.default.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Compiler_LCNF_Arg_ctorElim(u8, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Arg.ctorElim def (UInt8, Erased, @& TObject, TObject, Erased, TObject) : TObject
-        l_Lean_Compiler_LCNF_Arg_ctorElim___boxed(O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Arg.ctorElim (boxed)
-        l_Lean_Compiler_LCNF_Arg_ctorElim___redArg(O, O) -> O; // Lean.Compiler.LCNF.Arg.ctorElim._redArg def (TObject, TObject) : TObject
-        l_Lean_Compiler_LCNF_Arg_erased_elim(u8, O, O, O, O) -> O; // Lean.Compiler.LCNF.Arg.erased.elim def (UInt8, Erased, TObject, Erased, TObject) : TObject
-        l_Lean_Compiler_LCNF_Arg_erased_elim___boxed(O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Arg.erased.elim (boxed)
-        l_Lean_Compiler_LCNF_Arg_erased_elim___redArg(O, O) -> O; // Lean.Compiler.LCNF.Arg.erased.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_Compiler_LCNF_Arg_fvar_elim(u8, O, O, O, O) -> O; // Lean.Compiler.LCNF.Arg.fvar.elim def (UInt8, Erased, TObject, Erased, TObject) : TObject
-        l_Lean_Compiler_LCNF_Arg_fvar_elim___boxed(O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Arg.fvar.elim (boxed)
-        l_Lean_Compiler_LCNF_Arg_fvar_elim___redArg(O, O) -> O; // Lean.Compiler.LCNF.Arg.fvar.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_Compiler_LCNF_Arg_type_elim(u8, O, O, O, O) -> O; // Lean.Compiler.LCNF.Arg.type.elim def (UInt8, Erased, TObject, Erased, TObject) : TObject
-        l_Lean_Compiler_LCNF_Arg_type_elim___boxed(O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Arg.type.elim (boxed)
-        l_Lean_Compiler_LCNF_Arg_type_elim___redArg(O, O) -> O; // Lean.Compiler.LCNF.Arg.type.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_Compiler_LCNF_CodeDecl_ctorElim(u8, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.CodeDecl.ctorElim def (UInt8, Erased, @& TObject, Object, Erased, TObject) : TObject
-        l_Lean_Compiler_LCNF_CodeDecl_ctorElim___boxed(O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.CodeDecl.ctorElim (boxed)
-        l_Lean_Compiler_LCNF_CodeDecl_ctorElim___redArg(O, O) -> O; // Lean.Compiler.LCNF.CodeDecl.ctorElim._redArg def (Object, TObject) : TObject
-        l_Lean_Compiler_LCNF_CodeDecl_dec_elim(u8, O, O, O, O) -> O; // Lean.Compiler.LCNF.CodeDecl.dec.elim def (UInt8, Erased, Object, Erased, TObject) : TObject
-        l_Lean_Compiler_LCNF_CodeDecl_dec_elim___boxed(O, O, O, O, O) -> O; // Lean.Compiler.LCNF.CodeDecl.dec.elim (boxed)
-        l_Lean_Compiler_LCNF_CodeDecl_dec_elim___redArg(O, O) -> O; // Lean.Compiler.LCNF.CodeDecl.dec.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Compiler_LCNF_CodeDecl_del_elim(u8, O, O, O, O) -> O; // Lean.Compiler.LCNF.CodeDecl.del.elim def (UInt8, Erased, Object, Erased, TObject) : TObject
-        l_Lean_Compiler_LCNF_CodeDecl_del_elim___boxed(O, O, O, O, O) -> O; // Lean.Compiler.LCNF.CodeDecl.del.elim (boxed)
-        l_Lean_Compiler_LCNF_CodeDecl_del_elim___redArg(O, O) -> O; // Lean.Compiler.LCNF.CodeDecl.del.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Compiler_LCNF_CodeDecl_fun_elim(u8, O, O, O, O) -> O; // Lean.Compiler.LCNF.CodeDecl.fun.elim def (UInt8, Erased, Object, Erased, TObject) : TObject
-        l_Lean_Compiler_LCNF_CodeDecl_fun_elim___boxed(O, O, O, O, O) -> O; // Lean.Compiler.LCNF.CodeDecl.fun.elim (boxed)
-        l_Lean_Compiler_LCNF_CodeDecl_fun_elim___redArg(O, O) -> O; // Lean.Compiler.LCNF.CodeDecl.fun.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Compiler_LCNF_CodeDecl_inc_elim(u8, O, O, O, O) -> O; // Lean.Compiler.LCNF.CodeDecl.inc.elim def (UInt8, Erased, Object, Erased, TObject) : TObject
-        l_Lean_Compiler_LCNF_CodeDecl_inc_elim___boxed(O, O, O, O, O) -> O; // Lean.Compiler.LCNF.CodeDecl.inc.elim (boxed)
-        l_Lean_Compiler_LCNF_CodeDecl_inc_elim___redArg(O, O) -> O; // Lean.Compiler.LCNF.CodeDecl.inc.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Compiler_LCNF_CodeDecl_jp_elim(u8, O, O, O, O) -> O; // Lean.Compiler.LCNF.CodeDecl.jp.elim def (UInt8, Erased, Object, Erased, TObject) : TObject
-        l_Lean_Compiler_LCNF_CodeDecl_jp_elim___boxed(O, O, O, O, O) -> O; // Lean.Compiler.LCNF.CodeDecl.jp.elim (boxed)
-        l_Lean_Compiler_LCNF_CodeDecl_jp_elim___redArg(O, O) -> O; // Lean.Compiler.LCNF.CodeDecl.jp.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Compiler_LCNF_CodeDecl_let_elim(u8, O, O, O, O) -> O; // Lean.Compiler.LCNF.CodeDecl.let.elim def (UInt8, Erased, Object, Erased, TObject) : TObject
-        l_Lean_Compiler_LCNF_CodeDecl_let_elim___boxed(O, O, O, O, O) -> O; // Lean.Compiler.LCNF.CodeDecl.let.elim (boxed)
-        l_Lean_Compiler_LCNF_CodeDecl_let_elim___redArg(O, O) -> O; // Lean.Compiler.LCNF.CodeDecl.let.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Compiler_LCNF_CodeDecl_oset_elim(u8, O, O, O, O) -> O; // Lean.Compiler.LCNF.CodeDecl.oset.elim def (UInt8, Erased, Object, Erased, TObject) : TObject
-        l_Lean_Compiler_LCNF_CodeDecl_oset_elim___boxed(O, O, O, O, O) -> O; // Lean.Compiler.LCNF.CodeDecl.oset.elim (boxed)
-        l_Lean_Compiler_LCNF_CodeDecl_oset_elim___redArg(O, O) -> O; // Lean.Compiler.LCNF.CodeDecl.oset.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Compiler_LCNF_CodeDecl_setTag_elim(u8, O, O, O, O) -> O; // Lean.Compiler.LCNF.CodeDecl.setTag.elim def (UInt8, Erased, Object, Erased, TObject) : TObject
-        l_Lean_Compiler_LCNF_CodeDecl_setTag_elim___boxed(O, O, O, O, O) -> O; // Lean.Compiler.LCNF.CodeDecl.setTag.elim (boxed)
-        l_Lean_Compiler_LCNF_CodeDecl_setTag_elim___redArg(O, O) -> O; // Lean.Compiler.LCNF.CodeDecl.setTag.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Compiler_LCNF_CodeDecl_sset_elim(u8, O, O, O, O) -> O; // Lean.Compiler.LCNF.CodeDecl.sset.elim def (UInt8, Erased, Object, Erased, TObject) : TObject
-        l_Lean_Compiler_LCNF_CodeDecl_sset_elim___boxed(O, O, O, O, O) -> O; // Lean.Compiler.LCNF.CodeDecl.sset.elim (boxed)
-        l_Lean_Compiler_LCNF_CodeDecl_sset_elim___redArg(O, O) -> O; // Lean.Compiler.LCNF.CodeDecl.sset.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Compiler_LCNF_CodeDecl_uset_elim(u8, O, O, O, O) -> O; // Lean.Compiler.LCNF.CodeDecl.uset.elim def (UInt8, Erased, Object, Erased, TObject) : TObject
-        l_Lean_Compiler_LCNF_CodeDecl_uset_elim___boxed(O, O, O, O, O) -> O; // Lean.Compiler.LCNF.CodeDecl.uset.elim (boxed)
-        l_Lean_Compiler_LCNF_CodeDecl_uset_elim___redArg(O, O) -> O; // Lean.Compiler.LCNF.CodeDecl.uset.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Compiler_LCNF_Code_cases_elim(u8, O, O, O, O) -> O; // Lean.Compiler.LCNF.Code.cases.elim def (UInt8, Erased, Object, Erased, TObject) : TObject
-        l_Lean_Compiler_LCNF_Code_cases_elim___boxed(O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Code.cases.elim (boxed)
-        l_Lean_Compiler_LCNF_Code_cases_elim___redArg(O, O) -> O; // Lean.Compiler.LCNF.Code.cases.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Compiler_LCNF_Code_ctorElim(u8, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Code.ctorElim def (UInt8, Erased, @& TObject, Object, Erased, TObject) : TObject
-        l_Lean_Compiler_LCNF_Code_ctorElim___boxed(O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Code.ctorElim (boxed)
-        l_Lean_Compiler_LCNF_Code_ctorElim___redArg(O, O) -> O; // Lean.Compiler.LCNF.Code.ctorElim._redArg def (Object, TObject) : TObject
-        l_Lean_Compiler_LCNF_Code_dec_elim(u8, O, O, O, O) -> O; // Lean.Compiler.LCNF.Code.dec.elim def (UInt8, Erased, Object, Erased, TObject) : TObject
-        l_Lean_Compiler_LCNF_Code_dec_elim___boxed(O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Code.dec.elim (boxed)
-        l_Lean_Compiler_LCNF_Code_dec_elim___redArg(O, O) -> O; // Lean.Compiler.LCNF.Code.dec.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Compiler_LCNF_Code_del_elim(u8, O, O, O, O) -> O; // Lean.Compiler.LCNF.Code.del.elim def (UInt8, Erased, Object, Erased, TObject) : TObject
-        l_Lean_Compiler_LCNF_Code_del_elim___boxed(O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Code.del.elim (boxed)
-        l_Lean_Compiler_LCNF_Code_del_elim___redArg(O, O) -> O; // Lean.Compiler.LCNF.Code.del.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Compiler_LCNF_Code_fun_elim(u8, O, O, O, O) -> O; // Lean.Compiler.LCNF.Code.fun.elim def (UInt8, Erased, Object, Erased, TObject) : TObject
-        l_Lean_Compiler_LCNF_Code_fun_elim___boxed(O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Code.fun.elim (boxed)
-        l_Lean_Compiler_LCNF_Code_fun_elim___redArg(O, O) -> O; // Lean.Compiler.LCNF.Code.fun.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Compiler_LCNF_Code_inc_elim(u8, O, O, O, O) -> O; // Lean.Compiler.LCNF.Code.inc.elim def (UInt8, Erased, Object, Erased, TObject) : TObject
-        l_Lean_Compiler_LCNF_Code_inc_elim___boxed(O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Code.inc.elim (boxed)
-        l_Lean_Compiler_LCNF_Code_inc_elim___redArg(O, O) -> O; // Lean.Compiler.LCNF.Code.inc.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Compiler_LCNF_Code_jmp_elim(u8, O, O, O, O) -> O; // Lean.Compiler.LCNF.Code.jmp.elim def (UInt8, Erased, Object, Erased, TObject) : TObject
-        l_Lean_Compiler_LCNF_Code_jmp_elim___boxed(O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Code.jmp.elim (boxed)
-        l_Lean_Compiler_LCNF_Code_jmp_elim___redArg(O, O) -> O; // Lean.Compiler.LCNF.Code.jmp.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Compiler_LCNF_Code_jp_elim(u8, O, O, O, O) -> O; // Lean.Compiler.LCNF.Code.jp.elim def (UInt8, Erased, Object, Erased, TObject) : TObject
-        l_Lean_Compiler_LCNF_Code_jp_elim___boxed(O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Code.jp.elim (boxed)
-        l_Lean_Compiler_LCNF_Code_jp_elim___redArg(O, O) -> O; // Lean.Compiler.LCNF.Code.jp.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Compiler_LCNF_Code_let_elim(u8, O, O, O, O) -> O; // Lean.Compiler.LCNF.Code.let.elim def (UInt8, Erased, Object, Erased, TObject) : TObject
-        l_Lean_Compiler_LCNF_Code_let_elim___boxed(O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Code.let.elim (boxed)
-        l_Lean_Compiler_LCNF_Code_let_elim___redArg(O, O) -> O; // Lean.Compiler.LCNF.Code.let.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Compiler_LCNF_Code_oset_elim(u8, O, O, O, O) -> O; // Lean.Compiler.LCNF.Code.oset.elim def (UInt8, Erased, Object, Erased, TObject) : TObject
-        l_Lean_Compiler_LCNF_Code_oset_elim___boxed(O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Code.oset.elim (boxed)
-        l_Lean_Compiler_LCNF_Code_oset_elim___redArg(O, O) -> O; // Lean.Compiler.LCNF.Code.oset.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Compiler_LCNF_Code_return_elim(u8, O, O, O, O) -> O; // Lean.Compiler.LCNF.Code.return.elim def (UInt8, Erased, Object, Erased, TObject) : TObject
-        l_Lean_Compiler_LCNF_Code_return_elim___boxed(O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Code.return.elim (boxed)
-        l_Lean_Compiler_LCNF_Code_return_elim___redArg(O, O) -> O; // Lean.Compiler.LCNF.Code.return.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Compiler_LCNF_Code_setTag_elim(u8, O, O, O, O) -> O; // Lean.Compiler.LCNF.Code.setTag.elim def (UInt8, Erased, Object, Erased, TObject) : TObject
-        l_Lean_Compiler_LCNF_Code_setTag_elim___boxed(O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Code.setTag.elim (boxed)
-        l_Lean_Compiler_LCNF_Code_setTag_elim___redArg(O, O) -> O; // Lean.Compiler.LCNF.Code.setTag.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Compiler_LCNF_Code_sset_elim(u8, O, O, O, O) -> O; // Lean.Compiler.LCNF.Code.sset.elim def (UInt8, Erased, Object, Erased, TObject) : TObject
-        l_Lean_Compiler_LCNF_Code_sset_elim___boxed(O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Code.sset.elim (boxed)
-        l_Lean_Compiler_LCNF_Code_sset_elim___redArg(O, O) -> O; // Lean.Compiler.LCNF.Code.sset.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Compiler_LCNF_Code_unreach_elim(u8, O, O, O, O) -> O; // Lean.Compiler.LCNF.Code.unreach.elim def (UInt8, Erased, Object, Erased, TObject) : TObject
-        l_Lean_Compiler_LCNF_Code_unreach_elim___boxed(O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Code.unreach.elim (boxed)
-        l_Lean_Compiler_LCNF_Code_unreach_elim___redArg(O, O) -> O; // Lean.Compiler.LCNF.Code.unreach.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Compiler_LCNF_Code_uset_elim(u8, O, O, O, O) -> O; // Lean.Compiler.LCNF.Code.uset.elim def (UInt8, Erased, Object, Erased, TObject) : TObject
-        l_Lean_Compiler_LCNF_Code_uset_elim___boxed(O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Code.uset.elim (boxed)
-        l_Lean_Compiler_LCNF_Code_uset_elim___redArg(O, O) -> O; // Lean.Compiler.LCNF.Code.uset.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Compiler_LCNF_DeclValue_code_elim(u8, O, O, O, O) -> O; // Lean.Compiler.LCNF.DeclValue.code.elim def (UInt8, Erased, Object, Erased, TObject) : TObject
-        l_Lean_Compiler_LCNF_DeclValue_code_elim___boxed(O, O, O, O, O) -> O; // Lean.Compiler.LCNF.DeclValue.code.elim (boxed)
-        l_Lean_Compiler_LCNF_DeclValue_code_elim___redArg(O, O) -> O; // Lean.Compiler.LCNF.DeclValue.code.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Compiler_LCNF_DeclValue_ctorElim(u8, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.DeclValue.ctorElim def (UInt8, Erased, @& TObject, Object, Erased, TObject) : TObject
-        l_Lean_Compiler_LCNF_DeclValue_ctorElim___boxed(O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.DeclValue.ctorElim (boxed)
-        l_Lean_Compiler_LCNF_DeclValue_ctorElim___redArg(O, O) -> O; // Lean.Compiler.LCNF.DeclValue.ctorElim._redArg def (Object, TObject) : TObject
-        l_Lean_Compiler_LCNF_DeclValue_extern_elim(u8, O, O, O, O) -> O; // Lean.Compiler.LCNF.DeclValue.extern.elim def (UInt8, Erased, Object, Erased, TObject) : TObject
-        l_Lean_Compiler_LCNF_DeclValue_extern_elim___boxed(O, O, O, O, O) -> O; // Lean.Compiler.LCNF.DeclValue.extern.elim (boxed)
-        l_Lean_Compiler_LCNF_DeclValue_extern_elim___redArg(O, O) -> O; // Lean.Compiler.LCNF.DeclValue.extern.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Compiler_LCNF_LetValue_box_elim(u8, O, O, O, O) -> O; // Lean.Compiler.LCNF.LetValue.box.elim def (UInt8, Erased, TObject, Erased, TObject) : TObject
-        l_Lean_Compiler_LCNF_LetValue_box_elim___boxed(O, O, O, O, O) -> O; // Lean.Compiler.LCNF.LetValue.box.elim (boxed)
-        l_Lean_Compiler_LCNF_LetValue_box_elim___redArg(O, O) -> O; // Lean.Compiler.LCNF.LetValue.box.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_Compiler_LCNF_LetValue_const_elim(u8, O, O, O, O) -> O; // Lean.Compiler.LCNF.LetValue.const.elim def (UInt8, Erased, TObject, Erased, TObject) : TObject
-        l_Lean_Compiler_LCNF_LetValue_const_elim___boxed(O, O, O, O, O) -> O; // Lean.Compiler.LCNF.LetValue.const.elim (boxed)
-        l_Lean_Compiler_LCNF_LetValue_const_elim___redArg(O, O) -> O; // Lean.Compiler.LCNF.LetValue.const.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_Compiler_LCNF_LetValue_ctorElim(u8, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.LetValue.ctorElim def (UInt8, Erased, @& TObject, TObject, Erased, TObject) : TObject
-        l_Lean_Compiler_LCNF_LetValue_ctorElim___boxed(O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.LetValue.ctorElim (boxed)
-        l_Lean_Compiler_LCNF_LetValue_ctorElim___redArg(O, O) -> O; // Lean.Compiler.LCNF.LetValue.ctorElim._redArg def (TObject, TObject) : TObject
-        l_Lean_Compiler_LCNF_LetValue_ctor_elim(u8, O, O, O, O) -> O; // Lean.Compiler.LCNF.LetValue.ctor.elim def (UInt8, Erased, TObject, Erased, TObject) : TObject
-        l_Lean_Compiler_LCNF_LetValue_ctor_elim___boxed(O, O, O, O, O) -> O; // Lean.Compiler.LCNF.LetValue.ctor.elim (boxed)
-        l_Lean_Compiler_LCNF_LetValue_ctor_elim___redArg(O, O) -> O; // Lean.Compiler.LCNF.LetValue.ctor.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_Compiler_LCNF_LetValue_erased_elim(u8, O, O, O, O) -> O; // Lean.Compiler.LCNF.LetValue.erased.elim def (UInt8, Erased, TObject, Erased, TObject) : TObject
-        l_Lean_Compiler_LCNF_LetValue_erased_elim___boxed(O, O, O, O, O) -> O; // Lean.Compiler.LCNF.LetValue.erased.elim (boxed)
-        l_Lean_Compiler_LCNF_LetValue_erased_elim___redArg(O, O) -> O; // Lean.Compiler.LCNF.LetValue.erased.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_Compiler_LCNF_LetValue_fap_elim(u8, O, O, O, O) -> O; // Lean.Compiler.LCNF.LetValue.fap.elim def (UInt8, Erased, TObject, Erased, TObject) : TObject
-        l_Lean_Compiler_LCNF_LetValue_fap_elim___boxed(O, O, O, O, O) -> O; // Lean.Compiler.LCNF.LetValue.fap.elim (boxed)
-        l_Lean_Compiler_LCNF_LetValue_fap_elim___redArg(O, O) -> O; // Lean.Compiler.LCNF.LetValue.fap.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_Compiler_LCNF_LetValue_fvar_elim(u8, O, O, O, O) -> O; // Lean.Compiler.LCNF.LetValue.fvar.elim def (UInt8, Erased, TObject, Erased, TObject) : TObject
-        l_Lean_Compiler_LCNF_LetValue_fvar_elim___boxed(O, O, O, O, O) -> O; // Lean.Compiler.LCNF.LetValue.fvar.elim (boxed)
-        l_Lean_Compiler_LCNF_LetValue_fvar_elim___redArg(O, O) -> O; // Lean.Compiler.LCNF.LetValue.fvar.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_Compiler_LCNF_LetValue_isShared_elim(u8, O, O, O, O) -> O; // Lean.Compiler.LCNF.LetValue.isShared.elim def (UInt8, Erased, TObject, Erased, TObject) : TObject
-        l_Lean_Compiler_LCNF_LetValue_isShared_elim___boxed(O, O, O, O, O) -> O; // Lean.Compiler.LCNF.LetValue.isShared.elim (boxed)
-        l_Lean_Compiler_LCNF_LetValue_isShared_elim___redArg(O, O) -> O; // Lean.Compiler.LCNF.LetValue.isShared.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_Compiler_LCNF_LetValue_lit_elim(u8, O, O, O, O) -> O; // Lean.Compiler.LCNF.LetValue.lit.elim def (UInt8, Erased, TObject, Erased, TObject) : TObject
-        l_Lean_Compiler_LCNF_LetValue_lit_elim___boxed(O, O, O, O, O) -> O; // Lean.Compiler.LCNF.LetValue.lit.elim (boxed)
-        l_Lean_Compiler_LCNF_LetValue_lit_elim___redArg(O, O) -> O; // Lean.Compiler.LCNF.LetValue.lit.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_Compiler_LCNF_LetValue_oproj_elim(u8, O, O, O, O) -> O; // Lean.Compiler.LCNF.LetValue.oproj.elim def (UInt8, Erased, TObject, Erased, TObject) : TObject
-        l_Lean_Compiler_LCNF_LetValue_oproj_elim___boxed(O, O, O, O, O) -> O; // Lean.Compiler.LCNF.LetValue.oproj.elim (boxed)
-        l_Lean_Compiler_LCNF_LetValue_oproj_elim___redArg(O, O) -> O; // Lean.Compiler.LCNF.LetValue.oproj.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_Compiler_LCNF_LetValue_pap_elim(u8, O, O, O, O) -> O; // Lean.Compiler.LCNF.LetValue.pap.elim def (UInt8, Erased, TObject, Erased, TObject) : TObject
-        l_Lean_Compiler_LCNF_LetValue_pap_elim___boxed(O, O, O, O, O) -> O; // Lean.Compiler.LCNF.LetValue.pap.elim (boxed)
-        l_Lean_Compiler_LCNF_LetValue_pap_elim___redArg(O, O) -> O; // Lean.Compiler.LCNF.LetValue.pap.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_Compiler_LCNF_LetValue_proj_elim(u8, O, O, O, O) -> O; // Lean.Compiler.LCNF.LetValue.proj.elim def (UInt8, Erased, TObject, Erased, TObject) : TObject
-        l_Lean_Compiler_LCNF_LetValue_proj_elim___boxed(O, O, O, O, O) -> O; // Lean.Compiler.LCNF.LetValue.proj.elim (boxed)
-        l_Lean_Compiler_LCNF_LetValue_proj_elim___redArg(O, O) -> O; // Lean.Compiler.LCNF.LetValue.proj.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_Compiler_LCNF_LetValue_reset_elim(u8, O, O, O, O) -> O; // Lean.Compiler.LCNF.LetValue.reset.elim def (UInt8, Erased, TObject, Erased, TObject) : TObject
-        l_Lean_Compiler_LCNF_LetValue_reset_elim___boxed(O, O, O, O, O) -> O; // Lean.Compiler.LCNF.LetValue.reset.elim (boxed)
-        l_Lean_Compiler_LCNF_LetValue_reset_elim___redArg(O, O) -> O; // Lean.Compiler.LCNF.LetValue.reset.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_Compiler_LCNF_LetValue_reuse_elim(u8, O, O, O, O) -> O; // Lean.Compiler.LCNF.LetValue.reuse.elim def (UInt8, Erased, TObject, Erased, TObject) : TObject
-        l_Lean_Compiler_LCNF_LetValue_reuse_elim___boxed(O, O, O, O, O) -> O; // Lean.Compiler.LCNF.LetValue.reuse.elim (boxed)
-        l_Lean_Compiler_LCNF_LetValue_reuse_elim___redArg(O, O) -> O; // Lean.Compiler.LCNF.LetValue.reuse.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_Compiler_LCNF_LetValue_sproj_elim(u8, O, O, O, O) -> O; // Lean.Compiler.LCNF.LetValue.sproj.elim def (UInt8, Erased, TObject, Erased, TObject) : TObject
-        l_Lean_Compiler_LCNF_LetValue_sproj_elim___boxed(O, O, O, O, O) -> O; // Lean.Compiler.LCNF.LetValue.sproj.elim (boxed)
-        l_Lean_Compiler_LCNF_LetValue_sproj_elim___redArg(O, O) -> O; // Lean.Compiler.LCNF.LetValue.sproj.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_Compiler_LCNF_LetValue_unbox_elim(u8, O, O, O, O) -> O; // Lean.Compiler.LCNF.LetValue.unbox.elim def (UInt8, Erased, TObject, Erased, TObject) : TObject
-        l_Lean_Compiler_LCNF_LetValue_unbox_elim___boxed(O, O, O, O, O) -> O; // Lean.Compiler.LCNF.LetValue.unbox.elim (boxed)
-        l_Lean_Compiler_LCNF_LetValue_unbox_elim___redArg(O, O) -> O; // Lean.Compiler.LCNF.LetValue.unbox.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_Compiler_LCNF_LetValue_uproj_elim(u8, O, O, O, O) -> O; // Lean.Compiler.LCNF.LetValue.uproj.elim def (UInt8, Erased, TObject, Erased, TObject) : TObject
-        l_Lean_Compiler_LCNF_LetValue_uproj_elim___boxed(O, O, O, O, O) -> O; // Lean.Compiler.LCNF.LetValue.uproj.elim (boxed)
-        l_Lean_Compiler_LCNF_LetValue_uproj_elim___redArg(O, O) -> O; // Lean.Compiler.LCNF.LetValue.uproj.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_Compiler_LCNF_LitValue_ctorElim(O, O, O, O, O) -> O; // Lean.Compiler.LCNF.LitValue.ctorElim def (Erased, @& TObject, Object, Erased, TObject) : TObject
-        l_Lean_Compiler_LCNF_LitValue_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Compiler.LCNF.LitValue.ctorElim (boxed)
-        l_Lean_Compiler_LCNF_LitValue_ctorElim___redArg(O, O) -> O; // Lean.Compiler.LCNF.LitValue.ctorElim._redArg def (Object, TObject) : TObject
-        l_Lean_Compiler_LCNF_LitValue_nat_elim(O, O, O, O) -> O; // Lean.Compiler.LCNF.LitValue.nat.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Compiler_LCNF_LitValue_nat_elim___redArg(O, O) -> O; // Lean.Compiler.LCNF.LitValue.nat.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Compiler_LCNF_LitValue_str_elim(O, O, O, O) -> O; // Lean.Compiler.LCNF.LitValue.str.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Compiler_LCNF_LitValue_str_elim___redArg(O, O) -> O; // Lean.Compiler.LCNF.LitValue.str.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Compiler_LCNF_LitValue_uint16_elim(O, O, O, O) -> O; // Lean.Compiler.LCNF.LitValue.uint16.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Compiler_LCNF_LitValue_uint16_elim___redArg(O, O) -> O; // Lean.Compiler.LCNF.LitValue.uint16.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Compiler_LCNF_LitValue_uint32_elim(O, O, O, O) -> O; // Lean.Compiler.LCNF.LitValue.uint32.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Compiler_LCNF_LitValue_uint32_elim___redArg(O, O) -> O; // Lean.Compiler.LCNF.LitValue.uint32.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Compiler_LCNF_LitValue_uint64_elim(O, O, O, O) -> O; // Lean.Compiler.LCNF.LitValue.uint64.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Compiler_LCNF_LitValue_uint64_elim___redArg(O, O) -> O; // Lean.Compiler.LCNF.LitValue.uint64.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Compiler_LCNF_LitValue_uint8_elim(O, O, O, O) -> O; // Lean.Compiler.LCNF.LitValue.uint8.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Compiler_LCNF_LitValue_uint8_elim___redArg(O, O) -> O; // Lean.Compiler.LCNF.LitValue.uint8.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Compiler_LCNF_LitValue_usize_elim(O, O, O, O) -> O; // Lean.Compiler.LCNF.LitValue.usize.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Compiler_LCNF_LitValue_usize_elim___redArg(O, O) -> O; // Lean.Compiler.LCNF.LitValue.usize.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Compiler_LCNF_Purity_ctorElim(O, O, u8, O, O) -> O; // Lean.Compiler.LCNF.Purity.ctorElim def (Erased, @& TObject, UInt8, Erased, @& TObject) : TObject
-        l_Lean_Compiler_LCNF_Purity_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Purity.ctorElim (boxed)
-        l_Lean_Compiler_LCNF_Purity_ctorElim___redArg(O) -> O; // Lean.Compiler.LCNF.Purity.ctorElim._redArg def (@& TObject) : TObject
-        l_Lean_Compiler_LCNF_Purity_ctorElim___redArg___boxed(O) -> O; // Lean.Compiler.LCNF.Purity.ctorElim._redArg (boxed)
-        l_Lean_Compiler_LCNF_Purity_impure_elim(O, u8, O, O) -> O; // Lean.Compiler.LCNF.Purity.impure.elim def (Erased, UInt8, Erased, @& TObject) : TObject
-        l_Lean_Compiler_LCNF_Purity_impure_elim___boxed(O, O, O, O) -> O; // Lean.Compiler.LCNF.Purity.impure.elim (boxed)
-        l_Lean_Compiler_LCNF_Purity_impure_elim___redArg(O) -> O; // Lean.Compiler.LCNF.Purity.impure.elim._redArg def (@& TObject) : TObject
-        l_Lean_Compiler_LCNF_Purity_impure_elim___redArg___boxed(O) -> O; // Lean.Compiler.LCNF.Purity.impure.elim._redArg (boxed)
-        l_Lean_Compiler_LCNF_Purity_pure_elim(O, u8, O, O) -> O; // Lean.Compiler.LCNF.Purity.pure.elim def (Erased, UInt8, Erased, @& TObject) : TObject
-        l_Lean_Compiler_LCNF_Purity_pure_elim___boxed(O, O, O, O) -> O; // Lean.Compiler.LCNF.Purity.pure.elim (boxed)
-        l_Lean_Compiler_LCNF_Purity_pure_elim___redArg(O) -> O; // Lean.Compiler.LCNF.Purity.pure.elim._redArg def (@& TObject) : TObject
-        l_Lean_Compiler_LCNF_Purity_pure_elim___redArg___boxed(O) -> O; // Lean.Compiler.LCNF.Purity.pure.elim._redArg (boxed)
-        l_Lean_Compiler_LCNF_findExtEntry_x3f(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.findExtEntry? def (Erased, Erased, Erased, Erased, TObject, Object, @& Object, TObject, Object, Object) : TObject
-        l_Lean_Compiler_LCNF_findExtEntry_x3f___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.findExtEntry? (boxed)
-        l_Lean_Compiler_LCNF_findExtEntry_x3f___redArg(O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.findExtEntry?._redArg def (TObject, Object, @& Object, TObject, Object, Object) : TObject
-        l_Lean_Compiler_LCNF_findExtEntry_x3f___redArg___boxed(O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.findExtEntry?._redArg (boxed)
-        l_Lean_Compiler_LCNF_instBEqArg(u8) -> O; // Lean.Compiler.LCNF.instBEqArg def (UInt8) : Object
-        l_Lean_Compiler_LCNF_instBEqArg___boxed(O) -> O; // Lean.Compiler.LCNF.instBEqArg (boxed)
         l_Lean_Compiler_LCNF_instBEqArg_beq(u8, O, O) -> u8; // Lean.Compiler.LCNF.instBEqArg.beq def (UInt8, @& TObject, @& TObject) : UInt8
         l_Lean_Compiler_LCNF_instBEqArg_beq___boxed(O, O, O) -> O; // Lean.Compiler.LCNF.instBEqArg.beq (boxed)
         l_Lean_Compiler_LCNF_instBEqArg_beq___redArg(O, O) -> u8; // Lean.Compiler.LCNF.instBEqArg.beq._redArg def (@& TObject, @& TObject) : UInt8
         l_Lean_Compiler_LCNF_instBEqArg_beq___redArg___boxed(O, O) -> O; // Lean.Compiler.LCNF.instBEqArg.beq._redArg (boxed)
-        l_Lean_Compiler_LCNF_instBEqCode(u8) -> O; // Lean.Compiler.LCNF.instBEqCode def (UInt8) : Object
-        l_Lean_Compiler_LCNF_instBEqCode___boxed(O) -> O; // Lean.Compiler.LCNF.instBEqCode (boxed)
-        l_Lean_Compiler_LCNF_instBEqDecl(u8) -> O; // Lean.Compiler.LCNF.instBEqDecl def (UInt8) : Object
-        l_Lean_Compiler_LCNF_instBEqDeclValue(u8) -> O; // Lean.Compiler.LCNF.instBEqDeclValue def (UInt8) : Object
-        l_Lean_Compiler_LCNF_instBEqDeclValue___boxed(O) -> O; // Lean.Compiler.LCNF.instBEqDeclValue (boxed)
         l_Lean_Compiler_LCNF_instBEqDeclValue_beq(u8, O, O) -> u8; // Lean.Compiler.LCNF.instBEqDeclValue.beq def (UInt8, @& Object, @& Object) : UInt8
         l_Lean_Compiler_LCNF_instBEqDeclValue_beq___boxed(O, O, O) -> O; // Lean.Compiler.LCNF.instBEqDeclValue.beq (boxed)
-        l_Lean_Compiler_LCNF_instBEqDecl___boxed(O) -> O; // Lean.Compiler.LCNF.instBEqDecl (boxed)
         l_Lean_Compiler_LCNF_instBEqDecl_beq(u8, O, O) -> u8; // Lean.Compiler.LCNF.instBEqDecl.beq def (UInt8, @& Object, @& Object) : UInt8
         l_Lean_Compiler_LCNF_instBEqDecl_beq___boxed(O, O, O) -> O; // Lean.Compiler.LCNF.instBEqDecl.beq (boxed)
-        l_Lean_Compiler_LCNF_instBEqFunDecl(u8) -> O; // Lean.Compiler.LCNF.instBEqFunDecl def (UInt8) : Object
-        l_Lean_Compiler_LCNF_instBEqFunDecl___boxed(O) -> O; // Lean.Compiler.LCNF.instBEqFunDecl (boxed)
-        l_Lean_Compiler_LCNF_instBEqLetDecl(u8) -> O; // Lean.Compiler.LCNF.instBEqLetDecl def (UInt8) : Object
-        l_Lean_Compiler_LCNF_instBEqLetDecl___boxed(O) -> O; // Lean.Compiler.LCNF.instBEqLetDecl (boxed)
         l_Lean_Compiler_LCNF_instBEqLetDecl_beq(u8, O, O) -> u8; // Lean.Compiler.LCNF.instBEqLetDecl.beq def (UInt8, @& Object, @& Object) : UInt8
         l_Lean_Compiler_LCNF_instBEqLetDecl_beq___boxed(O, O, O) -> O; // Lean.Compiler.LCNF.instBEqLetDecl.beq (boxed)
-        l_Lean_Compiler_LCNF_instBEqLetValue(u8) -> O; // Lean.Compiler.LCNF.instBEqLetValue def (UInt8) : Object
-        l_Lean_Compiler_LCNF_instBEqLetValue___boxed(O) -> O; // Lean.Compiler.LCNF.instBEqLetValue (boxed)
         l_Lean_Compiler_LCNF_instBEqLetValue_beq(u8, O, O) -> u8; // Lean.Compiler.LCNF.instBEqLetValue.beq def (UInt8, @& TObject, @& TObject) : UInt8
         l_Lean_Compiler_LCNF_instBEqLetValue_beq___boxed(O, O, O) -> O; // Lean.Compiler.LCNF.instBEqLetValue.beq (boxed)
-        l_Lean_Compiler_LCNF_instBEqParam(u8) -> O; // Lean.Compiler.LCNF.instBEqParam def (UInt8) : Object
-        l_Lean_Compiler_LCNF_instBEqParam___boxed(O) -> O; // Lean.Compiler.LCNF.instBEqParam (boxed)
-        l_Lean_Compiler_LCNF_instBEqSignature(u8) -> O; // Lean.Compiler.LCNF.instBEqSignature def (UInt8) : Object
-        l_Lean_Compiler_LCNF_instBEqSignature___boxed(O) -> O; // Lean.Compiler.LCNF.instBEqSignature (boxed)
-        l_Lean_Compiler_LCNF_instDecidableEqPurity(u8, u8) -> u8; // Lean.Compiler.LCNF.instDecidableEqPurity def (UInt8, UInt8) : UInt8
-        l_Lean_Compiler_LCNF_instDecidableEqPurity___boxed(O, O) -> O; // Lean.Compiler.LCNF.instDecidableEqPurity (boxed)
-        l_Lean_Compiler_LCNF_instHashableArg(u8) -> O; // Lean.Compiler.LCNF.instHashableArg def (UInt8) : Object
-        l_Lean_Compiler_LCNF_instHashableArg___boxed(O) -> O; // Lean.Compiler.LCNF.instHashableArg (boxed)
         l_Lean_Compiler_LCNF_instHashableArg_hash(u8, O) -> u64; // Lean.Compiler.LCNF.instHashableArg.hash def (UInt8, @& TObject) : UInt64
         l_Lean_Compiler_LCNF_instHashableArg_hash___boxed(O, O) -> O; // Lean.Compiler.LCNF.instHashableArg.hash (boxed)
         l_Lean_Compiler_LCNF_instHashableArg_hash___redArg(O) -> u64; // Lean.Compiler.LCNF.instHashableArg.hash._redArg def (@& TObject) : UInt64
         l_Lean_Compiler_LCNF_instHashableArg_hash___redArg___boxed(O) -> O; // Lean.Compiler.LCNF.instHashableArg.hash._redArg (boxed)
-        l_Lean_Compiler_LCNF_instHashableLetValue(u8) -> O; // Lean.Compiler.LCNF.instHashableLetValue def (UInt8) : Object
-        l_Lean_Compiler_LCNF_instHashableLetValue___boxed(O) -> O; // Lean.Compiler.LCNF.instHashableLetValue (boxed)
         l_Lean_Compiler_LCNF_instHashableLetValue_hash(u8, O) -> u64; // Lean.Compiler.LCNF.instHashableLetValue.hash def (UInt8, @& TObject) : UInt64
         l_Lean_Compiler_LCNF_instHashableLetValue_hash___boxed(O, O) -> O; // Lean.Compiler.LCNF.instHashableLetValue.hash (boxed)
-        l_Lean_Compiler_LCNF_instInhabitedAlt(u8) -> O; // Lean.Compiler.LCNF.instInhabitedAlt def (UInt8) : Object
-        l_Lean_Compiler_LCNF_instInhabitedAlt___boxed(O) -> O; // Lean.Compiler.LCNF.instInhabitedAlt (boxed)
-        l_Lean_Compiler_LCNF_instInhabitedAlt___redArg() -> O; // Lean.Compiler.LCNF.instInhabitedAlt._redArg def (Void) : Object
-        l_Lean_Compiler_LCNF_instInhabitedAlt___redArg___boxed(O) -> O; // Lean.Compiler.LCNF.instInhabitedAlt._redArg (boxed)
         l_Lean_Compiler_LCNF_instInhabitedAlt_default__1(u8) -> O; // Lean.Compiler.LCNF.instInhabitedAlt.default_1 def (UInt8) : Object
         l_Lean_Compiler_LCNF_instInhabitedAlt_default__1___boxed(O) -> O; // Lean.Compiler.LCNF.instInhabitedAlt.default_1 (boxed)
         l_Lean_Compiler_LCNF_instInhabitedAlt_default__1___redArg() -> O; // Lean.Compiler.LCNF.instInhabitedAlt.default_1._redArg def (Void) : Object
         l_Lean_Compiler_LCNF_instInhabitedAlt_default__1___redArg___boxed(O) -> O; // Lean.Compiler.LCNF.instInhabitedAlt.default_1._redArg (boxed)
-        l_Lean_Compiler_LCNF_instInhabitedArg(u8) -> O; // Lean.Compiler.LCNF.instInhabitedArg def (UInt8) : TObject
-        l_Lean_Compiler_LCNF_instInhabitedArg___boxed(O) -> O; // Lean.Compiler.LCNF.instInhabitedArg (boxed)
-        l_Lean_Compiler_LCNF_instInhabitedArg___redArg() -> O; // Lean.Compiler.LCNF.instInhabitedArg._redArg def (Void) : TObject
-        l_Lean_Compiler_LCNF_instInhabitedArg___redArg___boxed(O) -> O; // Lean.Compiler.LCNF.instInhabitedArg._redArg (boxed)
-        l_Lean_Compiler_LCNF_instInhabitedArg_default(u8) -> O; // Lean.Compiler.LCNF.instInhabitedArg.default def (UInt8) : TObject
-        l_Lean_Compiler_LCNF_instInhabitedArg_default___boxed(O) -> O; // Lean.Compiler.LCNF.instInhabitedArg.default (boxed)
-        l_Lean_Compiler_LCNF_instInhabitedArg_default___redArg() -> O; // Lean.Compiler.LCNF.instInhabitedArg.default._redArg def (Void) : TObject
-        l_Lean_Compiler_LCNF_instInhabitedArg_default___redArg___boxed(O) -> O; // Lean.Compiler.LCNF.instInhabitedArg.default._redArg (boxed)
-        l_Lean_Compiler_LCNF_instInhabitedCases(u8) -> O; // Lean.Compiler.LCNF.instInhabitedCases def (UInt8) : Object
-        l_Lean_Compiler_LCNF_instInhabitedCases___boxed(O) -> O; // Lean.Compiler.LCNF.instInhabitedCases (boxed)
-        l_Lean_Compiler_LCNF_instInhabitedCases___redArg() -> O; // Lean.Compiler.LCNF.instInhabitedCases._redArg def (Void) : Object
-        l_Lean_Compiler_LCNF_instInhabitedCases___redArg___boxed(O) -> O; // Lean.Compiler.LCNF.instInhabitedCases._redArg (boxed)
         l_Lean_Compiler_LCNF_instInhabitedCases_default__1(u8) -> O; // Lean.Compiler.LCNF.instInhabitedCases.default_1 def (UInt8) : Object
         l_Lean_Compiler_LCNF_instInhabitedCases_default__1___boxed(O) -> O; // Lean.Compiler.LCNF.instInhabitedCases.default_1 (boxed)
         l_Lean_Compiler_LCNF_instInhabitedCases_default__1___redArg() -> O; // Lean.Compiler.LCNF.instInhabitedCases.default_1._redArg def (Void) : Object
         l_Lean_Compiler_LCNF_instInhabitedCases_default__1___redArg___boxed(O) -> O; // Lean.Compiler.LCNF.instInhabitedCases.default_1._redArg (boxed)
-        l_Lean_Compiler_LCNF_instInhabitedCode(u8) -> O; // Lean.Compiler.LCNF.instInhabitedCode def (UInt8) : Object
-        l_Lean_Compiler_LCNF_instInhabitedCodeDecl(u8) -> O; // Lean.Compiler.LCNF.instInhabitedCodeDecl def (UInt8) : Object
-        l_Lean_Compiler_LCNF_instInhabitedCodeDecl___boxed(O) -> O; // Lean.Compiler.LCNF.instInhabitedCodeDecl (boxed)
-        l_Lean_Compiler_LCNF_instInhabitedCodeDecl___redArg() -> O; // Lean.Compiler.LCNF.instInhabitedCodeDecl._redArg def (Void) : Object
-        l_Lean_Compiler_LCNF_instInhabitedCodeDecl___redArg___boxed(O) -> O; // Lean.Compiler.LCNF.instInhabitedCodeDecl._redArg (boxed)
         l_Lean_Compiler_LCNF_instInhabitedCodeDecl_default(u8) -> O; // Lean.Compiler.LCNF.instInhabitedCodeDecl.default def (UInt8) : Object
         l_Lean_Compiler_LCNF_instInhabitedCodeDecl_default___boxed(O) -> O; // Lean.Compiler.LCNF.instInhabitedCodeDecl.default (boxed)
         l_Lean_Compiler_LCNF_instInhabitedCodeDecl_default___redArg() -> O; // Lean.Compiler.LCNF.instInhabitedCodeDecl.default._redArg def (Void) : Object
         l_Lean_Compiler_LCNF_instInhabitedCodeDecl_default___redArg___boxed(O) -> O; // Lean.Compiler.LCNF.instInhabitedCodeDecl.default._redArg (boxed)
-        l_Lean_Compiler_LCNF_instInhabitedCode___boxed(O) -> O; // Lean.Compiler.LCNF.instInhabitedCode (boxed)
-        l_Lean_Compiler_LCNF_instInhabitedCode___redArg() -> O; // Lean.Compiler.LCNF.instInhabitedCode._redArg def (Void) : Object
-        l_Lean_Compiler_LCNF_instInhabitedCode___redArg___boxed(O) -> O; // Lean.Compiler.LCNF.instInhabitedCode._redArg (boxed)
         l_Lean_Compiler_LCNF_instInhabitedCode_default__1(u8) -> O; // Lean.Compiler.LCNF.instInhabitedCode.default_1 def (UInt8) : Object
         l_Lean_Compiler_LCNF_instInhabitedCode_default__1___boxed(O) -> O; // Lean.Compiler.LCNF.instInhabitedCode.default_1 (boxed)
         l_Lean_Compiler_LCNF_instInhabitedCode_default__1___redArg() -> O; // Lean.Compiler.LCNF.instInhabitedCode.default_1._redArg def (Void) : Object
         l_Lean_Compiler_LCNF_instInhabitedCode_default__1___redArg___boxed(O) -> O; // Lean.Compiler.LCNF.instInhabitedCode.default_1._redArg (boxed)
-        l_Lean_Compiler_LCNF_instInhabitedDecl(u8) -> O; // Lean.Compiler.LCNF.instInhabitedDecl def (UInt8) : Object
-        l_Lean_Compiler_LCNF_instInhabitedDeclValue(u8) -> O; // Lean.Compiler.LCNF.instInhabitedDeclValue def (UInt8) : Object
-        l_Lean_Compiler_LCNF_instInhabitedDeclValue___boxed(O) -> O; // Lean.Compiler.LCNF.instInhabitedDeclValue (boxed)
-        l_Lean_Compiler_LCNF_instInhabitedDeclValue___redArg() -> O; // Lean.Compiler.LCNF.instInhabitedDeclValue._redArg def (Void) : Object
-        l_Lean_Compiler_LCNF_instInhabitedDeclValue___redArg___boxed(O) -> O; // Lean.Compiler.LCNF.instInhabitedDeclValue._redArg (boxed)
         l_Lean_Compiler_LCNF_instInhabitedDeclValue_default(u8) -> O; // Lean.Compiler.LCNF.instInhabitedDeclValue.default def (UInt8) : Object
         l_Lean_Compiler_LCNF_instInhabitedDeclValue_default___boxed(O) -> O; // Lean.Compiler.LCNF.instInhabitedDeclValue.default (boxed)
         l_Lean_Compiler_LCNF_instInhabitedDeclValue_default___redArg() -> O; // Lean.Compiler.LCNF.instInhabitedDeclValue.default._redArg def (Void) : Object
         l_Lean_Compiler_LCNF_instInhabitedDeclValue_default___redArg___boxed(O) -> O; // Lean.Compiler.LCNF.instInhabitedDeclValue.default._redArg (boxed)
-        l_Lean_Compiler_LCNF_instInhabitedDecl___boxed(O) -> O; // Lean.Compiler.LCNF.instInhabitedDecl (boxed)
-        l_Lean_Compiler_LCNF_instInhabitedDecl___redArg() -> O; // Lean.Compiler.LCNF.instInhabitedDecl._redArg def (Void) : Object
-        l_Lean_Compiler_LCNF_instInhabitedDecl___redArg___boxed(O) -> O; // Lean.Compiler.LCNF.instInhabitedDecl._redArg (boxed)
         l_Lean_Compiler_LCNF_instInhabitedDecl_default(u8) -> O; // Lean.Compiler.LCNF.instInhabitedDecl.default def (UInt8) : Object
         l_Lean_Compiler_LCNF_instInhabitedDecl_default___boxed(O) -> O; // Lean.Compiler.LCNF.instInhabitedDecl.default (boxed)
         l_Lean_Compiler_LCNF_instInhabitedDecl_default___redArg() -> O; // Lean.Compiler.LCNF.instInhabitedDecl.default._redArg def (Void) : Object
         l_Lean_Compiler_LCNF_instInhabitedDecl_default___redArg___boxed(O) -> O; // Lean.Compiler.LCNF.instInhabitedDecl.default._redArg (boxed)
-        l_Lean_Compiler_LCNF_instInhabitedFunDecl(u8) -> O; // Lean.Compiler.LCNF.instInhabitedFunDecl def (UInt8) : Object
-        l_Lean_Compiler_LCNF_instInhabitedFunDecl___boxed(O) -> O; // Lean.Compiler.LCNF.instInhabitedFunDecl (boxed)
-        l_Lean_Compiler_LCNF_instInhabitedFunDecl___redArg() -> O; // Lean.Compiler.LCNF.instInhabitedFunDecl._redArg def (Void) : Object
-        l_Lean_Compiler_LCNF_instInhabitedFunDecl___redArg___boxed(O) -> O; // Lean.Compiler.LCNF.instInhabitedFunDecl._redArg (boxed)
         l_Lean_Compiler_LCNF_instInhabitedFunDecl_default__1(u8) -> O; // Lean.Compiler.LCNF.instInhabitedFunDecl.default_1 def (UInt8) : Object
         l_Lean_Compiler_LCNF_instInhabitedFunDecl_default__1___boxed(O) -> O; // Lean.Compiler.LCNF.instInhabitedFunDecl.default_1 (boxed)
         l_Lean_Compiler_LCNF_instInhabitedFunDecl_default__1___redArg() -> O; // Lean.Compiler.LCNF.instInhabitedFunDecl.default_1._redArg def (Void) : Object
         l_Lean_Compiler_LCNF_instInhabitedFunDecl_default__1___redArg___boxed(O) -> O; // Lean.Compiler.LCNF.instInhabitedFunDecl.default_1._redArg (boxed)
-        l_Lean_Compiler_LCNF_instInhabitedLetDecl(u8) -> O; // Lean.Compiler.LCNF.instInhabitedLetDecl def (UInt8) : Object
-        l_Lean_Compiler_LCNF_instInhabitedLetDecl___boxed(O) -> O; // Lean.Compiler.LCNF.instInhabitedLetDecl (boxed)
-        l_Lean_Compiler_LCNF_instInhabitedLetDecl___redArg() -> O; // Lean.Compiler.LCNF.instInhabitedLetDecl._redArg def (Void) : Object
-        l_Lean_Compiler_LCNF_instInhabitedLetDecl___redArg___boxed(O) -> O; // Lean.Compiler.LCNF.instInhabitedLetDecl._redArg (boxed)
         l_Lean_Compiler_LCNF_instInhabitedLetDecl_default(u8) -> O; // Lean.Compiler.LCNF.instInhabitedLetDecl.default def (UInt8) : Object
         l_Lean_Compiler_LCNF_instInhabitedLetDecl_default___boxed(O) -> O; // Lean.Compiler.LCNF.instInhabitedLetDecl.default (boxed)
         l_Lean_Compiler_LCNF_instInhabitedLetDecl_default___redArg() -> O; // Lean.Compiler.LCNF.instInhabitedLetDecl.default._redArg def (Void) : Object
         l_Lean_Compiler_LCNF_instInhabitedLetDecl_default___redArg___boxed(O) -> O; // Lean.Compiler.LCNF.instInhabitedLetDecl.default._redArg (boxed)
-        l_Lean_Compiler_LCNF_instInhabitedLetValue(u8) -> O; // Lean.Compiler.LCNF.instInhabitedLetValue def (UInt8) : TObject
-        l_Lean_Compiler_LCNF_instInhabitedLetValue___boxed(O) -> O; // Lean.Compiler.LCNF.instInhabitedLetValue (boxed)
-        l_Lean_Compiler_LCNF_instInhabitedLetValue___redArg() -> O; // Lean.Compiler.LCNF.instInhabitedLetValue._redArg def (Void) : TObject
-        l_Lean_Compiler_LCNF_instInhabitedLetValue___redArg___boxed(O) -> O; // Lean.Compiler.LCNF.instInhabitedLetValue._redArg (boxed)
         l_Lean_Compiler_LCNF_instInhabitedLetValue_default(u8) -> O; // Lean.Compiler.LCNF.instInhabitedLetValue.default def (UInt8) : TObject
         l_Lean_Compiler_LCNF_instInhabitedLetValue_default___boxed(O) -> O; // Lean.Compiler.LCNF.instInhabitedLetValue.default (boxed)
         l_Lean_Compiler_LCNF_instInhabitedLetValue_default___redArg() -> O; // Lean.Compiler.LCNF.instInhabitedLetValue.default._redArg def (Void) : TObject
         l_Lean_Compiler_LCNF_instInhabitedLetValue_default___redArg___boxed(O) -> O; // Lean.Compiler.LCNF.instInhabitedLetValue.default._redArg (boxed)
-        l_Lean_Compiler_LCNF_instInhabitedParam(u8) -> O; // Lean.Compiler.LCNF.instInhabitedParam def (UInt8) : Object
-        l_Lean_Compiler_LCNF_instInhabitedParam___boxed(O) -> O; // Lean.Compiler.LCNF.instInhabitedParam (boxed)
-        l_Lean_Compiler_LCNF_instInhabitedParam___redArg() -> O; // Lean.Compiler.LCNF.instInhabitedParam._redArg def (Void) : Object
-        l_Lean_Compiler_LCNF_instInhabitedParam___redArg___boxed(O) -> O; // Lean.Compiler.LCNF.instInhabitedParam._redArg (boxed)
         l_Lean_Compiler_LCNF_instInhabitedParam_default(u8) -> O; // Lean.Compiler.LCNF.instInhabitedParam.default def (UInt8) : Object
         l_Lean_Compiler_LCNF_instInhabitedParam_default___boxed(O) -> O; // Lean.Compiler.LCNF.instInhabitedParam.default (boxed)
         l_Lean_Compiler_LCNF_instInhabitedParam_default___redArg() -> O; // Lean.Compiler.LCNF.instInhabitedParam.default._redArg def (Void) : Object
         l_Lean_Compiler_LCNF_instInhabitedParam_default___redArg___boxed(O) -> O; // Lean.Compiler.LCNF.instInhabitedParam.default._redArg (boxed)
-        l_Lean_Compiler_LCNF_instInhabitedSignature(u8) -> O; // Lean.Compiler.LCNF.instInhabitedSignature def (UInt8) : Object
-        l_Lean_Compiler_LCNF_instInhabitedSignature___boxed(O) -> O; // Lean.Compiler.LCNF.instInhabitedSignature (boxed)
-        l_Lean_Compiler_LCNF_instInhabitedSignature___redArg() -> O; // Lean.Compiler.LCNF.instInhabitedSignature._redArg def (Void) : Object
-        l_Lean_Compiler_LCNF_instInhabitedSignature___redArg___boxed(O) -> O; // Lean.Compiler.LCNF.instInhabitedSignature._redArg (boxed)
         l_Lean_Compiler_LCNF_instInhabitedSignature_default(u8) -> O; // Lean.Compiler.LCNF.instInhabitedSignature.default def (UInt8) : Object
         l_Lean_Compiler_LCNF_instInhabitedSignature_default___boxed(O) -> O; // Lean.Compiler.LCNF.instInhabitedSignature.default (boxed)
         l_Lean_Compiler_LCNF_instInhabitedSignature_default___redArg() -> O; // Lean.Compiler.LCNF.instInhabitedSignature.default._redArg def (Void) : Object
@@ -1491,39 +1213,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Compiler_LCNF_LCtx, runtime_initialize_Lean_Compiler_LCNF_ConfigOptions] meta [];
     forward [
-        l_Lean_Compiler_LCNF_NormFVarResult_ctorElim(O, O, O, O, O) -> O; // Lean.Compiler.LCNF.NormFVarResult.ctorElim def (Erased, @& TObject, TObject, Erased, TObject) : TObject
-        l_Lean_Compiler_LCNF_NormFVarResult_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Compiler.LCNF.NormFVarResult.ctorElim (boxed)
-        l_Lean_Compiler_LCNF_NormFVarResult_ctorElim___redArg(O, O) -> O; // Lean.Compiler.LCNF.NormFVarResult.ctorElim._redArg def (TObject, TObject) : TObject
-        l_Lean_Compiler_LCNF_NormFVarResult_erased_elim(O, O, O, O) -> O; // Lean.Compiler.LCNF.NormFVarResult.erased.elim def (Erased, TObject, Erased, TObject) : TObject
-        l_Lean_Compiler_LCNF_NormFVarResult_erased_elim___redArg(O, O) -> O; // Lean.Compiler.LCNF.NormFVarResult.erased.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_Compiler_LCNF_NormFVarResult_fvar_elim(O, O, O, O) -> O; // Lean.Compiler.LCNF.NormFVarResult.fvar.elim def (Erased, TObject, Erased, TObject) : TObject
-        l_Lean_Compiler_LCNF_NormFVarResult_fvar_elim___redArg(O, O) -> O; // Lean.Compiler.LCNF.NormFVarResult.fvar.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_Compiler_LCNF_Phase_base_elim(O, u8, O, O) -> O; // Lean.Compiler.LCNF.Phase.base.elim def (Erased, UInt8, Erased, @& TObject) : TObject
-        l_Lean_Compiler_LCNF_Phase_base_elim___boxed(O, O, O, O) -> O; // Lean.Compiler.LCNF.Phase.base.elim (boxed)
-        l_Lean_Compiler_LCNF_Phase_base_elim___redArg(O) -> O; // Lean.Compiler.LCNF.Phase.base.elim._redArg def (@& TObject) : TObject
-        l_Lean_Compiler_LCNF_Phase_base_elim___redArg___boxed(O) -> O; // Lean.Compiler.LCNF.Phase.base.elim._redArg (boxed)
-        l_Lean_Compiler_LCNF_Phase_ctorElim(O, O, u8, O, O) -> O; // Lean.Compiler.LCNF.Phase.ctorElim def (Erased, @& TObject, UInt8, Erased, @& TObject) : TObject
-        l_Lean_Compiler_LCNF_Phase_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Phase.ctorElim (boxed)
-        l_Lean_Compiler_LCNF_Phase_ctorElim___redArg(O) -> O; // Lean.Compiler.LCNF.Phase.ctorElim._redArg def (@& TObject) : TObject
-        l_Lean_Compiler_LCNF_Phase_ctorElim___redArg___boxed(O) -> O; // Lean.Compiler.LCNF.Phase.ctorElim._redArg (boxed)
-        l_Lean_Compiler_LCNF_Phase_impure_elim(O, u8, O, O) -> O; // Lean.Compiler.LCNF.Phase.impure.elim def (Erased, UInt8, Erased, @& TObject) : TObject
-        l_Lean_Compiler_LCNF_Phase_impure_elim___boxed(O, O, O, O) -> O; // Lean.Compiler.LCNF.Phase.impure.elim (boxed)
-        l_Lean_Compiler_LCNF_Phase_impure_elim___redArg(O) -> O; // Lean.Compiler.LCNF.Phase.impure.elim._redArg def (@& TObject) : TObject
-        l_Lean_Compiler_LCNF_Phase_impure_elim___redArg___boxed(O) -> O; // Lean.Compiler.LCNF.Phase.impure.elim._redArg (boxed)
-        l_Lean_Compiler_LCNF_Phase_mono_elim(O, u8, O, O) -> O; // Lean.Compiler.LCNF.Phase.mono.elim def (Erased, UInt8, Erased, @& TObject) : TObject
-        l_Lean_Compiler_LCNF_Phase_mono_elim___boxed(O, O, O, O) -> O; // Lean.Compiler.LCNF.Phase.mono.elim (boxed)
-        l_Lean_Compiler_LCNF_Phase_mono_elim___redArg(O) -> O; // Lean.Compiler.LCNF.Phase.mono.elim._redArg def (@& TObject) : TObject
-        l_Lean_Compiler_LCNF_Phase_mono_elim___redArg___boxed(O) -> O; // Lean.Compiler.LCNF.Phase.mono.elim._redArg (boxed)
-        l_Lean_Compiler_LCNF_instDecidableEqPhase(u8, u8) -> u8; // Lean.Compiler.LCNF.instDecidableEqPhase def (UInt8, UInt8) : UInt8
-        l_Lean_Compiler_LCNF_instDecidableEqPhase___boxed(O, O) -> O; // Lean.Compiler.LCNF.instDecidableEqPhase (boxed)
-        l_Lean_Compiler_LCNF_instInhabitedCacheExtension(O, O, O, O) -> O; // Lean.Compiler.LCNF.instInhabitedCacheExtension def (Erased, Erased, @& Object, @& Object) : Object
-        l_Lean_Compiler_LCNF_instInhabitedCacheExtension___boxed(O, O, O, O) -> O; // Lean.Compiler.LCNF.instInhabitedCacheExtension (boxed)
-        l_Lean_Compiler_LCNF_instInhabitedCacheExtension___redArg() -> O; // Lean.Compiler.LCNF.instInhabitedCacheExtension._redArg def (Void) : Object
-        l_Lean_Compiler_LCNF_instInhabitedCacheExtension___redArg___boxed(O) -> O; // Lean.Compiler.LCNF.instInhabitedCacheExtension._redArg (boxed)
-        l_Lean_Compiler_LCNF_instInhabitedCacheExtension_default(O, O, O, O) -> O; // Lean.Compiler.LCNF.instInhabitedCacheExtension.default def (Erased, Erased, @& Object, @& Object) : Object
-        l_Lean_Compiler_LCNF_instInhabitedCacheExtension_default___boxed(O, O, O, O) -> O; // Lean.Compiler.LCNF.instInhabitedCacheExtension.default (boxed)
-        l_Lean_Compiler_LCNF_instInhabitedCacheExtension_default___redArg() -> O; // Lean.Compiler.LCNF.instInhabitedCacheExtension.default._redArg def (Void) : Object
-        l_Lean_Compiler_LCNF_instInhabitedCacheExtension_default___redArg___boxed(O) -> O; // Lean.Compiler.LCNF.instInhabitedCacheExtension.default._redArg (boxed)
     ];
     aliases [];
     globals [];
@@ -2004,22 +1693,10 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Compiler_LCNF_Basic] meta [];
     forward [
-        l_Lean_Compiler_LCNF_instHashableCode(u8) -> O; // Lean.Compiler.LCNF.instHashableCode def (UInt8) : Object
-        l_Lean_Compiler_LCNF_instHashableCode___boxed(O) -> O; // Lean.Compiler.LCNF.instHashableCode (boxed)
-        l_Lean_Compiler_LCNF_instHashableDecl(u8) -> O; // Lean.Compiler.LCNF.instHashableDecl def (UInt8) : Object
-        l_Lean_Compiler_LCNF_instHashableDeclValue(u8) -> O; // Lean.Compiler.LCNF.instHashableDeclValue def (UInt8) : Object
-        l_Lean_Compiler_LCNF_instHashableDeclValue___boxed(O) -> O; // Lean.Compiler.LCNF.instHashableDeclValue (boxed)
         l_Lean_Compiler_LCNF_instHashableDeclValue_hash(u8, O) -> u64; // Lean.Compiler.LCNF.instHashableDeclValue.hash def (UInt8, @& Object) : UInt64
         l_Lean_Compiler_LCNF_instHashableDeclValue_hash___boxed(O, O) -> O; // Lean.Compiler.LCNF.instHashableDeclValue.hash (boxed)
-        l_Lean_Compiler_LCNF_instHashableDecl___boxed(O) -> O; // Lean.Compiler.LCNF.instHashableDecl (boxed)
         l_Lean_Compiler_LCNF_instHashableDecl_hash(u8, O) -> u64; // Lean.Compiler.LCNF.instHashableDecl.hash def (UInt8, @& Object) : UInt64
         l_Lean_Compiler_LCNF_instHashableDecl_hash___boxed(O, O) -> O; // Lean.Compiler.LCNF.instHashableDecl.hash (boxed)
-        l_Lean_Compiler_LCNF_instHashableParam(u8) -> O; // Lean.Compiler.LCNF.instHashableParam def (UInt8) : Object
-        l_Lean_Compiler_LCNF_instHashableParam___boxed(O) -> O; // Lean.Compiler.LCNF.instHashableParam (boxed)
-        l_Lean_Compiler_LCNF_instHashableParam___redArg() -> O; // Lean.Compiler.LCNF.instHashableParam._redArg def (Void) : Object
-        l_Lean_Compiler_LCNF_instHashableParam___redArg___boxed(O) -> O; // Lean.Compiler.LCNF.instHashableParam._redArg (boxed)
-        l_Lean_Compiler_LCNF_instHashableSignature(u8) -> O; // Lean.Compiler.LCNF.instHashableSignature def (UInt8) : Object
-        l_Lean_Compiler_LCNF_instHashableSignature___boxed(O) -> O; // Lean.Compiler.LCNF.instHashableSignature (boxed)
         l_Lean_Compiler_LCNF_instHashableSignature_hash(u8, O) -> u64; // Lean.Compiler.LCNF.instHashableSignature.hash def (UInt8, @& Object) : UInt64
         l_Lean_Compiler_LCNF_instHashableSignature_hash___boxed(O, O) -> O; // Lean.Compiler.LCNF.instHashableSignature.hash (boxed)
         l_Lean_Compiler_LCNF_instHashableSignature_hash___redArg(O) -> u64; // Lean.Compiler.LCNF.instHashableSignature.hash._redArg def (@& Object) : UInt64
@@ -2186,17 +1863,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Compiler_LCNF_InferType] meta [];
     forward [
-        l_Lean_Compiler_LCNF_UnreachableBranches_Value_bot_elim(O, O, O, O) -> O; // Lean.Compiler.LCNF.UnreachableBranches.Value.bot.elim def (Erased, TObject, Erased, TObject) : TObject
-        l_Lean_Compiler_LCNF_UnreachableBranches_Value_bot_elim___redArg(O, O) -> O; // Lean.Compiler.LCNF.UnreachableBranches.Value.bot.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_Compiler_LCNF_UnreachableBranches_Value_choice_elim(O, O, O, O) -> O; // Lean.Compiler.LCNF.UnreachableBranches.Value.choice.elim def (Erased, TObject, Erased, TObject) : TObject
-        l_Lean_Compiler_LCNF_UnreachableBranches_Value_choice_elim___redArg(O, O) -> O; // Lean.Compiler.LCNF.UnreachableBranches.Value.choice.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_Compiler_LCNF_UnreachableBranches_Value_ctorElim(O, O, O, O, O) -> O; // Lean.Compiler.LCNF.UnreachableBranches.Value.ctorElim def (Erased, @& TObject, TObject, Erased, TObject) : TObject
-        l_Lean_Compiler_LCNF_UnreachableBranches_Value_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Compiler.LCNF.UnreachableBranches.Value.ctorElim (boxed)
-        l_Lean_Compiler_LCNF_UnreachableBranches_Value_ctorElim___redArg(O, O) -> O; // Lean.Compiler.LCNF.UnreachableBranches.Value.ctorElim._redArg def (TObject, TObject) : TObject
-        l_Lean_Compiler_LCNF_UnreachableBranches_Value_ctor_elim(O, O, O, O) -> O; // Lean.Compiler.LCNF.UnreachableBranches.Value.ctor.elim def (Erased, TObject, Erased, TObject) : TObject
-        l_Lean_Compiler_LCNF_UnreachableBranches_Value_ctor_elim___redArg(O, O) -> O; // Lean.Compiler.LCNF.UnreachableBranches.Value.ctor.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_Compiler_LCNF_UnreachableBranches_Value_top_elim(O, O, O, O) -> O; // Lean.Compiler.LCNF.UnreachableBranches.Value.top.elim def (Erased, TObject, Erased, TObject) : TObject
-        l_Lean_Compiler_LCNF_UnreachableBranches_Value_top_elim___redArg(O, O) -> O; // Lean.Compiler.LCNF.UnreachableBranches.Value.top.elim._redArg def (TObject, TObject) : TObject
     ];
     aliases [];
     globals [l_Lean_Compiler_LCNF_UnreachableBranches_functionSummariesExt];
@@ -2728,15 +2394,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Compiler_LCNF_Basic] meta [];
     forward [
-        l_Lean_Compiler_LCNF_FixedParams_AbsValue_ctorElim(O, O, O, O, O) -> O; // Lean.Compiler.LCNF.FixedParams.AbsValue.ctorElim def (Erased, @& TObject, TObject, Erased, TObject) : TObject
-        l_Lean_Compiler_LCNF_FixedParams_AbsValue_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Compiler.LCNF.FixedParams.AbsValue.ctorElim (boxed)
-        l_Lean_Compiler_LCNF_FixedParams_AbsValue_ctorElim___redArg(O, O) -> O; // Lean.Compiler.LCNF.FixedParams.AbsValue.ctorElim._redArg def (TObject, TObject) : TObject
-        l_Lean_Compiler_LCNF_FixedParams_AbsValue_erased_elim(O, O, O, O) -> O; // Lean.Compiler.LCNF.FixedParams.AbsValue.erased.elim def (Erased, TObject, Erased, TObject) : TObject
-        l_Lean_Compiler_LCNF_FixedParams_AbsValue_erased_elim___redArg(O, O) -> O; // Lean.Compiler.LCNF.FixedParams.AbsValue.erased.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_Compiler_LCNF_FixedParams_AbsValue_top_elim(O, O, O, O) -> O; // Lean.Compiler.LCNF.FixedParams.AbsValue.top.elim def (Erased, TObject, Erased, TObject) : TObject
-        l_Lean_Compiler_LCNF_FixedParams_AbsValue_top_elim___redArg(O, O) -> O; // Lean.Compiler.LCNF.FixedParams.AbsValue.top.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_Compiler_LCNF_FixedParams_AbsValue_val_elim(O, O, O, O) -> O; // Lean.Compiler.LCNF.FixedParams.AbsValue.val.elim def (Erased, TObject, Erased, TObject) : TObject
-        l_Lean_Compiler_LCNF_FixedParams_AbsValue_val_elim___redArg(O, O) -> O; // Lean.Compiler.LCNF.FixedParams.AbsValue.val.elim._redArg def (TObject, TObject) : TObject
     ];
     aliases [];
     globals [];
@@ -2809,17 +2466,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Compiler_LCNF_FVarUtil, runtime_initialize_Lean_Compiler_LCNF_PassManager, runtime_initialize_Lean_Compiler_LCNF_PhaseExt] meta [];
     forward [
-        l_Lean_Compiler_LCNF_FloatLetIn_Decision_arm_elim(O, O, O, O) -> O; // Lean.Compiler.LCNF.FloatLetIn.Decision.arm.elim def (Erased, TObject, Erased, TObject) : TObject
-        l_Lean_Compiler_LCNF_FloatLetIn_Decision_arm_elim___redArg(O, O) -> O; // Lean.Compiler.LCNF.FloatLetIn.Decision.arm.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_Compiler_LCNF_FloatLetIn_Decision_ctorElim(O, O, O, O, O) -> O; // Lean.Compiler.LCNF.FloatLetIn.Decision.ctorElim def (Erased, @& TObject, TObject, Erased, TObject) : TObject
-        l_Lean_Compiler_LCNF_FloatLetIn_Decision_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Compiler.LCNF.FloatLetIn.Decision.ctorElim (boxed)
-        l_Lean_Compiler_LCNF_FloatLetIn_Decision_ctorElim___redArg(O, O) -> O; // Lean.Compiler.LCNF.FloatLetIn.Decision.ctorElim._redArg def (TObject, TObject) : TObject
-        l_Lean_Compiler_LCNF_FloatLetIn_Decision_default_elim(O, O, O, O) -> O; // Lean.Compiler.LCNF.FloatLetIn.Decision.default.elim def (Erased, TObject, Erased, TObject) : TObject
-        l_Lean_Compiler_LCNF_FloatLetIn_Decision_default_elim___redArg(O, O) -> O; // Lean.Compiler.LCNF.FloatLetIn.Decision.default.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_Compiler_LCNF_FloatLetIn_Decision_dont_elim(O, O, O, O) -> O; // Lean.Compiler.LCNF.FloatLetIn.Decision.dont.elim def (Erased, TObject, Erased, TObject) : TObject
-        l_Lean_Compiler_LCNF_FloatLetIn_Decision_dont_elim___redArg(O, O) -> O; // Lean.Compiler.LCNF.FloatLetIn.Decision.dont.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_Compiler_LCNF_FloatLetIn_Decision_unknown_elim(O, O, O, O) -> O; // Lean.Compiler.LCNF.FloatLetIn.Decision.unknown.elim def (Erased, TObject, Erased, TObject) : TObject
-        l_Lean_Compiler_LCNF_FloatLetIn_Decision_unknown_elim___redArg(O, O) -> O; // Lean.Compiler.LCNF.FloatLetIn.Decision.unknown.elim._redArg def (TObject, TObject) : TObject
     ];
     aliases [];
     globals [];
@@ -3112,32 +2758,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Compiler_LCNF_Bind] meta [];
     forward [
-        l_Lean_Compiler_LCNF_Internalize_InternalizeM_run(u8, O, O, O, u8, O, O, O, O) -> O; // Lean.Compiler.LCNF.Internalize.InternalizeM.run def (UInt8, Erased, Object, Object, UInt8, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_Internalize_InternalizeM_run___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Internalize.InternalizeM.run (boxed)
-        l_Lean_Compiler_LCNF_Internalize_InternalizeM_run___redArg(O, O, u8, O, O, O, O) -> O; // Lean.Compiler.LCNF.Internalize.InternalizeM.run._redArg def (Object, Object, UInt8, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_Internalize_InternalizeM_run___redArg___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Internalize.InternalizeM.run._redArg (boxed)
-        l_Lean_Compiler_LCNF_Internalize_InternalizeM_run_x27(u8, O, O, O, u8, O, O, O, O) -> O; // Lean.Compiler.LCNF.Internalize.InternalizeM.run' def (UInt8, Erased, Object, Object, UInt8, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_Internalize_InternalizeM_run_x27___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Internalize.InternalizeM.run' (boxed)
-        l_Lean_Compiler_LCNF_Internalize_InternalizeM_run_x27___redArg(O, O, u8, O, O, O, O) -> O; // Lean.Compiler.LCNF.Internalize.InternalizeM.run'._redArg def (Object, Object, UInt8, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_Internalize_InternalizeM_run_x27___redArg___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Internalize.InternalizeM.run'._redArg (boxed)
-        l_Lean_Compiler_LCNF_Internalize_instMonadFVarSubstInternalizeMTrue(u8) -> O; // Lean.Compiler.LCNF.Internalize.instMonadFVarSubstInternalizeMTrue def (UInt8) : Object
-        l_Lean_Compiler_LCNF_Internalize_instMonadFVarSubstInternalizeMTrue___boxed(O) -> O; // Lean.Compiler.LCNF.Internalize.instMonadFVarSubstInternalizeMTrue (boxed)
-        l_Lean_Compiler_LCNF_Internalize_instMonadFVarSubstInternalizeMTrue___redArg() -> O; // Lean.Compiler.LCNF.Internalize.instMonadFVarSubstInternalizeMTrue._redArg def (Void) : Object
-        l_Lean_Compiler_LCNF_Internalize_instMonadFVarSubstInternalizeMTrue___redArg___boxed(O) -> O; // Lean.Compiler.LCNF.Internalize.instMonadFVarSubstInternalizeMTrue._redArg (boxed)
-        l_Lean_Compiler_LCNF_Internalize_instMonadFVarSubstStateInternalizeM(u8) -> O; // Lean.Compiler.LCNF.Internalize.instMonadFVarSubstStateInternalizeM def (UInt8) : Object
-        l_Lean_Compiler_LCNF_Internalize_instMonadFVarSubstStateInternalizeM___boxed(O) -> O; // Lean.Compiler.LCNF.Internalize.instMonadFVarSubstStateInternalizeM (boxed)
-        l_Lean_Compiler_LCNF_Internalize_instMonadFVarSubstStateInternalizeM___redArg() -> O; // Lean.Compiler.LCNF.Internalize.instMonadFVarSubstStateInternalizeM._redArg def (Void) : Object
-        l_Lean_Compiler_LCNF_Internalize_instMonadFVarSubstStateInternalizeM___redArg___boxed(O) -> O; // Lean.Compiler.LCNF.Internalize.instMonadFVarSubstStateInternalizeM._redArg (boxed)
-        l_Lean_Compiler_LCNF_Internalize_internalizeArg(u8, O, u8, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Internalize.internalizeArg def (UInt8, TObject, UInt8, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_Internalize_internalizeArg___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Internalize.internalizeArg (boxed)
-        l_Lean_Compiler_LCNF_Internalize_internalizeArgs(u8, O, u8, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Internalize.internalizeArgs def (UInt8, Object, UInt8, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_Internalize_internalizeArgs___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Internalize.internalizeArgs (boxed)
-        l_Lean_Compiler_LCNF_Internalize_internalizeFunDecl(u8, O, u8, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Internalize.internalizeFunDecl def (UInt8, Object, UInt8, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_Internalize_internalizeFunDecl___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Internalize.internalizeFunDecl (boxed)
-        l_Lean_Compiler_LCNF_Internalize_internalizeLetDecl(u8, O, u8, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Internalize.internalizeLetDecl def (UInt8, Object, UInt8, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_Internalize_internalizeLetDecl___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Internalize.internalizeLetDecl (boxed)
-        l_Lean_Compiler_LCNF_cleanup(u8, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.cleanup def (UInt8, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_cleanup___boxed(O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.cleanup (boxed)
     ];
     aliases [];
     globals [];
@@ -3645,8 +3265,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Compiler_Options, runtime_initialize_Lean_Compiler_IR, runtime_initialize_Lean_Compiler_LCNF_Passes, runtime_initialize_Lean_Compiler_LCNF_ToDecl, runtime_initialize_Lean_Compiler_LCNF_ToImpureType, runtime_initialize_Lean_Compiler_LCNF_Check, runtime_initialize_Lean_Meta_Match_MatcherInfo, runtime_initialize_Lean_Compiler_LCNF_SplitSCC, runtime_initialize_Lean_Compiler_IR_Basic, runtime_initialize_Lean_Compiler_LCNF_CompilerM] meta [];
     forward [
-        l_Lean_Compiler_LCNF_instBEqPostponedCompileDecls_beq(O, O) -> u8; // Lean.Compiler.LCNF.instBEqPostponedCompileDecls.beq def (Object, Object) : UInt8
-        l_Lean_Compiler_LCNF_instBEqPostponedCompileDecls_beq___boxed(O, O) -> O; // Lean.Compiler.LCNF.instBEqPostponedCompileDecls.beq (boxed)
     ];
     aliases [l_Lean_Compiler_LCNF_instBEqPostponedCompileDecls];
     globals [l_Lean_Compiler_LCNF_postponedCompileDeclsExt];
@@ -4080,20 +3698,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Compiler_LCNF_PassManager, runtime_initialize_Lean_Compiler_LCNF_PublicDeclsExt] meta [];
     forward [
-        l_Lean_Compiler_LCNF_getImpureDeclIndices(O, O) -> O; // Lean.Compiler.LCNF.getImpureDeclIndices def (Object, @& Object) : Object
-        l_Lean_Compiler_LCNF_getImpureDeclIndices___boxed(O, O) -> O; // Lean.Compiler.LCNF.getImpureDeclIndices (boxed)
-        l_Lean_Compiler_LCNF_getLocalImpureDecls(O, O) -> O; // Lean.Compiler.LCNF.getLocalImpureDecls def (@& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_getLocalImpureDecls___boxed(O, O, O) -> O; // Lean.Compiler.LCNF.getLocalImpureDecls (boxed)
-        l_Lean_Compiler_LCNF_getLocalImpureDecls___redArg(O) -> O; // Lean.Compiler.LCNF.getLocalImpureDecls._redArg def (@& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_getLocalImpureDecls___redArg___boxed(O, O) -> O; // Lean.Compiler.LCNF.getLocalImpureDecls._redArg (boxed)
-        l_Lean_Compiler_LCNF_instInhabitedDeclExt(u8) -> O; // Lean.Compiler.LCNF.instInhabitedDeclExt def (UInt8) : Object
-        l_Lean_Compiler_LCNF_instInhabitedDeclExt___boxed(O) -> O; // Lean.Compiler.LCNF.instInhabitedDeclExt (boxed)
-        l_Lean_Compiler_LCNF_instInhabitedDeclExt___redArg() -> O; // Lean.Compiler.LCNF.instInhabitedDeclExt._redArg def (Void) : Object
-        l_Lean_Compiler_LCNF_instInhabitedDeclExt___redArg___boxed(O) -> O; // Lean.Compiler.LCNF.instInhabitedDeclExt._redArg (boxed)
-        l_Lean_Compiler_LCNF_instInhabitedSigExt(u8) -> O; // Lean.Compiler.LCNF.instInhabitedSigExt def (UInt8) : Object
-        l_Lean_Compiler_LCNF_instInhabitedSigExt___boxed(O) -> O; // Lean.Compiler.LCNF.instInhabitedSigExt (boxed)
-        l_Lean_Compiler_LCNF_instInhabitedSigExt___redArg() -> O; // Lean.Compiler.LCNF.instInhabitedSigExt._redArg def (Void) : Object
-        l_Lean_Compiler_LCNF_instInhabitedSigExt___redArg___boxed(O) -> O; // Lean.Compiler.LCNF.instInhabitedSigExt._redArg (boxed)
         l_Lean_Compiler_LCNF_mkDeclExt(u8, O) -> O; // Lean.Compiler.LCNF.mkDeclExt def (UInt8, TObject, Void) : Object
         l_Lean_Compiler_LCNF_mkDeclExt___boxed(O, O, O) -> O; // Lean.Compiler.LCNF.mkDeclExt (boxed)
         l_Lean_Compiler_LCNF_mkSigDeclExt(u8, O) -> O; // Lean.Compiler.LCNF.mkSigDeclExt def (UInt8, TObject, Void) : Object
@@ -4259,14 +3863,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_PrettyPrinter_Delaborator_Options, runtime_initialize_Lean_Compiler_LCNF_Internalize, runtime_initialize_Init_Data_Format_Macro] meta [];
     forward [
-        l_Lean_Compiler_LCNF_PP_ppAlt(u8, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.PP.ppAlt def (UInt8, Object, @& Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_PP_ppAlt___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.PP.ppAlt (boxed)
-        l_Lean_Compiler_LCNF_PP_ppCode(u8, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.PP.ppCode def (UInt8, Object, @& Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_PP_ppCode___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.PP.ppCode (boxed)
-        l_Lean_Compiler_LCNF_PP_ppDeclValue(u8, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.PP.ppDeclValue def (UInt8, Object, @& Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_PP_ppDeclValue___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.PP.ppDeclValue (boxed)
-        l_Lean_Compiler_LCNF_PP_ppFunDecl(u8, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.PP.ppFunDecl def (UInt8, Object, @& Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_PP_ppFunDecl___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.PP.ppFunDecl (boxed)
     ];
     aliases [];
     globals [];
@@ -4980,8 +4576,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Compiler_LCNF_ReduceJpArity, runtime_initialize_Lean_Compiler_LCNF_Simp_Basic, runtime_initialize_Lean_Compiler_LCNF_Simp_FunDeclInfo, runtime_initialize_Lean_Compiler_LCNF_Simp_JpCases, runtime_initialize_Lean_Compiler_LCNF_Simp_Config, runtime_initialize_Lean_Compiler_LCNF_Simp_InlineCandidate, runtime_initialize_Lean_Compiler_LCNF_Simp_SimpM, runtime_initialize_Lean_Compiler_LCNF_Simp_Main, runtime_initialize_Lean_Compiler_LCNF_Simp_InlineProj, runtime_initialize_Lean_Compiler_LCNF_Simp_DefaultAlt, runtime_initialize_Lean_Compiler_LCNF_Simp_SimpValue, runtime_initialize_Lean_Compiler_LCNF_Simp_Used] meta [];
     forward [
-        l_Lean_Compiler_LCNF_Decl_simp_x3f(O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Decl.simp? def (Object, @& Object, @& TObject, @& Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_Decl_simp_x3f___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Decl.simp? (boxed)
         l_Lean_Compiler_LCNF_simp(O, O, u8) -> O; // Lean.Compiler.LCNF.simp def (Object, TObject, UInt8) : Object
         l_Lean_Compiler_LCNF_simp___boxed(O, O, O) -> O; // Lean.Compiler.LCNF.simp (boxed)
     ];
@@ -5511,13 +5105,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Compiler_LCNF_InferType, runtime_initialize_Lean_Compiler_LCNF_Simp_Basic] meta [];
     forward [
-        l_Lean_Compiler_LCNF_Simp_CtorInfo_ctorElim(O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.CtorInfo.ctorElim def (Erased, @& TObject, Object, Erased, TObject) : TObject
-        l_Lean_Compiler_LCNF_Simp_CtorInfo_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.CtorInfo.ctorElim (boxed)
-        l_Lean_Compiler_LCNF_Simp_CtorInfo_ctorElim___redArg(O, O) -> O; // Lean.Compiler.LCNF.Simp.CtorInfo.ctorElim._redArg def (Object, TObject) : TObject
-        l_Lean_Compiler_LCNF_Simp_CtorInfo_ctor_elim(O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.CtorInfo.ctor.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Compiler_LCNF_Simp_CtorInfo_ctor_elim___redArg(O, O) -> O; // Lean.Compiler.LCNF.Simp.CtorInfo.ctor.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Compiler_LCNF_Simp_CtorInfo_natVal_elim(O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.CtorInfo.natVal.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Compiler_LCNF_Simp_CtorInfo_natVal_elim___redArg(O, O) -> O; // Lean.Compiler.LCNF.Simp.CtorInfo.natVal.elim._redArg def (Object, TObject) : TObject
     ];
     aliases [];
     globals [];
@@ -6088,30 +5675,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Compiler_LCNF_FixedParams, runtime_initialize_Lean_Compiler_LCNF_InferType] meta [];
     forward [
-        l_Lean_Compiler_LCNF_SpecParamInfo_ctorElim(O, O, O, O, O) -> O; // Lean.Compiler.LCNF.SpecParamInfo.ctorElim def (Erased, @& TObject, @& TObject, Erased, TObject) : TObject
-        l_Lean_Compiler_LCNF_SpecParamInfo_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Compiler.LCNF.SpecParamInfo.ctorElim (boxed)
-        l_Lean_Compiler_LCNF_SpecParamInfo_ctorElim___redArg(O, O) -> O; // Lean.Compiler.LCNF.SpecParamInfo.ctorElim._redArg def (@& TObject, TObject) : TObject
-        l_Lean_Compiler_LCNF_SpecParamInfo_ctorElim___redArg___boxed(O, O) -> O; // Lean.Compiler.LCNF.SpecParamInfo.ctorElim._redArg (boxed)
-        l_Lean_Compiler_LCNF_SpecParamInfo_fixedHO_elim(O, O, O, O) -> O; // Lean.Compiler.LCNF.SpecParamInfo.fixedHO.elim def (Erased, @& TObject, Erased, TObject) : TObject
-        l_Lean_Compiler_LCNF_SpecParamInfo_fixedHO_elim___boxed(O, O, O, O) -> O; // Lean.Compiler.LCNF.SpecParamInfo.fixedHO.elim (boxed)
-        l_Lean_Compiler_LCNF_SpecParamInfo_fixedHO_elim___redArg(O, O) -> O; // Lean.Compiler.LCNF.SpecParamInfo.fixedHO.elim._redArg def (@& TObject, TObject) : TObject
-        l_Lean_Compiler_LCNF_SpecParamInfo_fixedHO_elim___redArg___boxed(O, O) -> O; // Lean.Compiler.LCNF.SpecParamInfo.fixedHO.elim._redArg (boxed)
-        l_Lean_Compiler_LCNF_SpecParamInfo_fixedInst_elim(O, O, O, O) -> O; // Lean.Compiler.LCNF.SpecParamInfo.fixedInst.elim def (Erased, @& TObject, Erased, TObject) : TObject
-        l_Lean_Compiler_LCNF_SpecParamInfo_fixedInst_elim___boxed(O, O, O, O) -> O; // Lean.Compiler.LCNF.SpecParamInfo.fixedInst.elim (boxed)
-        l_Lean_Compiler_LCNF_SpecParamInfo_fixedInst_elim___redArg(O, O) -> O; // Lean.Compiler.LCNF.SpecParamInfo.fixedInst.elim._redArg def (@& TObject, TObject) : TObject
-        l_Lean_Compiler_LCNF_SpecParamInfo_fixedInst_elim___redArg___boxed(O, O) -> O; // Lean.Compiler.LCNF.SpecParamInfo.fixedInst.elim._redArg (boxed)
-        l_Lean_Compiler_LCNF_SpecParamInfo_fixedNeutral_elim(O, O, O, O) -> O; // Lean.Compiler.LCNF.SpecParamInfo.fixedNeutral.elim def (Erased, @& TObject, Erased, TObject) : TObject
-        l_Lean_Compiler_LCNF_SpecParamInfo_fixedNeutral_elim___boxed(O, O, O, O) -> O; // Lean.Compiler.LCNF.SpecParamInfo.fixedNeutral.elim (boxed)
-        l_Lean_Compiler_LCNF_SpecParamInfo_fixedNeutral_elim___redArg(O, O) -> O; // Lean.Compiler.LCNF.SpecParamInfo.fixedNeutral.elim._redArg def (@& TObject, TObject) : TObject
-        l_Lean_Compiler_LCNF_SpecParamInfo_fixedNeutral_elim___redArg___boxed(O, O) -> O; // Lean.Compiler.LCNF.SpecParamInfo.fixedNeutral.elim._redArg (boxed)
-        l_Lean_Compiler_LCNF_SpecParamInfo_other_elim(O, O, O, O) -> O; // Lean.Compiler.LCNF.SpecParamInfo.other.elim def (Erased, @& TObject, Erased, TObject) : TObject
-        l_Lean_Compiler_LCNF_SpecParamInfo_other_elim___boxed(O, O, O, O) -> O; // Lean.Compiler.LCNF.SpecParamInfo.other.elim (boxed)
-        l_Lean_Compiler_LCNF_SpecParamInfo_other_elim___redArg(O, O) -> O; // Lean.Compiler.LCNF.SpecParamInfo.other.elim._redArg def (@& TObject, TObject) : TObject
-        l_Lean_Compiler_LCNF_SpecParamInfo_other_elim___redArg___boxed(O, O) -> O; // Lean.Compiler.LCNF.SpecParamInfo.other.elim._redArg (boxed)
-        l_Lean_Compiler_LCNF_SpecParamInfo_user_elim(O, O, O, O) -> O; // Lean.Compiler.LCNF.SpecParamInfo.user.elim def (Erased, @& TObject, Erased, TObject) : TObject
-        l_Lean_Compiler_LCNF_SpecParamInfo_user_elim___boxed(O, O, O, O) -> O; // Lean.Compiler.LCNF.SpecParamInfo.user.elim (boxed)
-        l_Lean_Compiler_LCNF_SpecParamInfo_user_elim___redArg(O, O) -> O; // Lean.Compiler.LCNF.SpecParamInfo.user.elim._redArg def (@& TObject, TObject) : TObject
-        l_Lean_Compiler_LCNF_SpecParamInfo_user_elim___redArg___boxed(O, O) -> O; // Lean.Compiler.LCNF.SpecParamInfo.user.elim._redArg (boxed)
     ];
     aliases [];
     globals [l_Lean_Compiler_LCNF_specExtension];
@@ -6825,74 +6388,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Compiler_ImplementedByAttr, runtime_initialize_Lean_Compiler_LCNF_InferType, runtime_initialize_Lean_Compiler_NoncomputableAttr, runtime_initialize_Lean_Compiler_LCNF_MonoTypes, runtime_initialize_Init_While] meta [];
     forward [
-        l_Lean_Compiler_LCNF_Code_toMono(O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Code.toMono def (Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_Code_toMono___boxed(O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Code.toMono (boxed)
-        l_Lean_Compiler_LCNF_FunDecl_toMono(O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.FunDecl.toMono def (Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_FunDecl_toMono___boxed(O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.FunDecl.toMono (boxed)
-        l_Lean_Compiler_LCNF_LetDecl_toMono(O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.LetDecl.toMono def (Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_LetDecl_toMono___boxed(O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.LetDecl.toMono (boxed)
-        l_Lean_Compiler_LCNF_LetValue_toMono(O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.LetValue.toMono def (TObject, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_LetValue_toMono___boxed(O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.LetValue.toMono (boxed)
-        l_Lean_Compiler_LCNF_Param_toMono(O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Param.toMono def (Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_Param_toMono___boxed(O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Param.toMono (boxed)
-        l_Lean_Compiler_LCNF_Param_toMono___redArg(O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Param.toMono._redArg def (Object, @& TObject, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_Param_toMono___redArg___boxed(O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Param.toMono._redArg (boxed)
-        l_Lean_Compiler_LCNF_argToMono(O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.argToMono def (TObject, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_argToMono___boxed(O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.argToMono (boxed)
-        l_Lean_Compiler_LCNF_argToMono___redArg(O, O) -> O; // Lean.Compiler.LCNF.argToMono._redArg def (TObject, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_argToMono___redArg___boxed(O, O, O) -> O; // Lean.Compiler.LCNF.argToMono._redArg (boxed)
-        l_Lean_Compiler_LCNF_argsToMonoWithFnType(O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.argsToMonoWithFnType def (@& Object, Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_argsToMonoWithFnType___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.argsToMonoWithFnType (boxed)
-        l_Lean_Compiler_LCNF_casesArrayToMono(O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.casesArrayToMono def (Object, Erased, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_casesArrayToMono___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.casesArrayToMono (boxed)
-        l_Lean_Compiler_LCNF_casesArrayToMono___redArg(O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.casesArrayToMono._redArg def (Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_casesArrayToMono___redArg___boxed(O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.casesArrayToMono._redArg (boxed)
-        l_Lean_Compiler_LCNF_casesByteArrayToMono(O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.casesByteArrayToMono def (Object, Erased, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_casesByteArrayToMono___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.casesByteArrayToMono (boxed)
-        l_Lean_Compiler_LCNF_casesByteArrayToMono___redArg(O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.casesByteArrayToMono._redArg def (Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_casesByteArrayToMono___redArg___boxed(O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.casesByteArrayToMono._redArg (boxed)
-        l_Lean_Compiler_LCNF_casesFloat32ToMono(O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.casesFloat32ToMono def (Object, Erased, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_casesFloat32ToMono___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.casesFloat32ToMono (boxed)
-        l_Lean_Compiler_LCNF_casesFloat32ToMono___redArg(O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.casesFloat32ToMono._redArg def (Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_casesFloat32ToMono___redArg___boxed(O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.casesFloat32ToMono._redArg (boxed)
-        l_Lean_Compiler_LCNF_casesFloatArrayToMono(O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.casesFloatArrayToMono def (Object, Erased, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_casesFloatArrayToMono___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.casesFloatArrayToMono (boxed)
-        l_Lean_Compiler_LCNF_casesFloatArrayToMono___redArg(O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.casesFloatArrayToMono._redArg def (Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_casesFloatArrayToMono___redArg___boxed(O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.casesFloatArrayToMono._redArg (boxed)
-        l_Lean_Compiler_LCNF_casesFloatToMono(O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.casesFloatToMono def (Object, Erased, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_casesFloatToMono___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.casesFloatToMono (boxed)
-        l_Lean_Compiler_LCNF_casesFloatToMono___redArg(O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.casesFloatToMono._redArg def (Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_casesFloatToMono___redArg___boxed(O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.casesFloatToMono._redArg (boxed)
-        l_Lean_Compiler_LCNF_casesIntToMono(O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.casesIntToMono def (Object, Erased, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_casesIntToMono___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.casesIntToMono (boxed)
-        l_Lean_Compiler_LCNF_casesIntToMono___redArg(O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.casesIntToMono._redArg def (Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_casesIntToMono___redArg___boxed(O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.casesIntToMono._redArg (boxed)
-        l_Lean_Compiler_LCNF_casesNatToMono(O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.casesNatToMono def (Object, Erased, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_casesNatToMono___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.casesNatToMono (boxed)
-        l_Lean_Compiler_LCNF_casesNatToMono___redArg(O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.casesNatToMono._redArg def (Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_casesNatToMono___redArg___boxed(O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.casesNatToMono._redArg (boxed)
-        l_Lean_Compiler_LCNF_casesStringToMono(O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.casesStringToMono def (Object, Erased, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_casesStringToMono___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.casesStringToMono (boxed)
-        l_Lean_Compiler_LCNF_casesStringToMono___redArg(O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.casesStringToMono._redArg def (Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_casesStringToMono___redArg___boxed(O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.casesStringToMono._redArg (boxed)
-        l_Lean_Compiler_LCNF_casesTaskToMono(O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.casesTaskToMono def (Object, Erased, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_casesTaskToMono___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.casesTaskToMono (boxed)
-        l_Lean_Compiler_LCNF_casesTaskToMono___redArg(O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.casesTaskToMono._redArg def (Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_casesTaskToMono___redArg___boxed(O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.casesTaskToMono._redArg (boxed)
-        l_Lean_Compiler_LCNF_casesThunkToMono(O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.casesThunkToMono def (@& Object, Erased, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_casesThunkToMono___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.casesThunkToMono (boxed)
-        l_Lean_Compiler_LCNF_casesThunkToMono___redArg(O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.casesThunkToMono._redArg def (@& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_casesThunkToMono___redArg___boxed(O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.casesThunkToMono._redArg (boxed)
-        l_Lean_Compiler_LCNF_casesUIntToMono(O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.casesUIntToMono def (Object, TObject, Erased, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_casesUIntToMono___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.casesUIntToMono (boxed)
-        l_Lean_Compiler_LCNF_casesUIntToMono___redArg(O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.casesUIntToMono._redArg def (Object, TObject, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_casesUIntToMono___redArg___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.casesUIntToMono._redArg (boxed)
-        l_Lean_Compiler_LCNF_ctorAppToMono(O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.ctorAppToMono def (Object, Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_ctorAppToMono___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.ctorAppToMono (boxed)
-        l_Lean_Compiler_LCNF_mkFieldParamsForComputedFields(O, O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.mkFieldParamsForComputedFields def (Object, @& TObject, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_mkFieldParamsForComputedFields___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.mkFieldParamsForComputedFields (boxed)
-        l_Lean_Compiler_LCNF_trivialStructToMono(O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.trivialStructToMono def (@& Object, Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_trivialStructToMono___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.trivialStructToMono (boxed)
     ];
     aliases [];
     globals [];

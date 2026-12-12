@@ -50,8 +50,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_ResolveName, runtime_initialize_Lean_Linter_Init] meta [];
     forward [
-        l_Lean_Linter_checkAmbiguousOpen(O, O, O, O, O, O, O, O, O) -> O; // Lean.Linter.checkAmbiguousOpen def (Erased, Object, Object, Object, Object, TObject, Object, TObject, TObject) : TObject
-        l_Lean_Linter_checkAmbiguousOpen___redArg(O, O, O, O, O, O, O, O) -> O; // Lean.Linter.checkAmbiguousOpen._redArg def (Object, Object, Object, Object, TObject, Object, TObject, TObject) : TObject
     ];
     aliases [];
     globals [];
@@ -332,8 +330,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Meta_Basic, runtime_initialize_Lean_Linter_Init, runtime_initialize_Lean_Elab_InfoTree_Main, runtime_initialize_Lean_ExtraModUses, runtime_initialize_Lean_Meta_Hint, runtime_initialize_Init_Data_List_MapIdx, runtime_initialize_Init_Omega, runtime_initialize_Std_Time_Format, runtime_initialize_Std_Time_Zoned] meta [];
     forward [
-        l_Lean_Linter_setDeprecated(O, O, O, O, O, O) -> O; // Lean.Linter.setDeprecated def (Erased, Object, Object, Object, TObject, Object) : TObject
-        l_Lean_Linter_setDeprecated___redArg(O, O, O, O, O) -> O; // Lean.Linter.setDeprecated._redArg def (Object, Object, Object, TObject, Object) : TObject
     ];
     aliases [];
     globals [l_Lean_Linter_deprecatedAttr, l_Lean_Linter_linter_deprecated, l_Lean_Linter_linter_deprecated_deprecatedTarget];
@@ -547,10 +543,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Elab_Command, runtime_initialize_Lean_Linter_Basic] meta [];
     forward [
-        l_Lean_Linter_Extra_DupNamespaceLinter_getAliasSyntax(O, O, O, O) -> O; // Lean.Linter.Extra.DupNamespaceLinter.getAliasSyntax def (Erased, Object, Object, TObject) : TObject
-        l_Lean_Linter_Extra_DupNamespaceLinter_getAliasSyntax___redArg(O, O, O) -> O; // Lean.Linter.Extra.DupNamespaceLinter.getAliasSyntax._redArg def (Object, Object, TObject) : TObject
-        l_Lean_Linter_Extra_DupNamespaceLinter_getNamesFrom(O, O, O, O, O) -> O; // Lean.Linter.Extra.DupNamespaceLinter.getNamesFrom def (Erased, Object, Object, TObject, TObject) : TObject
-        l_Lean_Linter_Extra_DupNamespaceLinter_getNamesFrom___redArg(O, O, O, O) -> O; // Lean.Linter.Extra.DupNamespaceLinter.getNamesFrom._redArg def (Object, Object, TObject, TObject) : TObject
     ];
     aliases [];
     globals [l_Lean_Linter_Extra_linter_extra_dupNamespace, l_Lean_Linter_Extra_linter_extra_dupNamespace_consecutiveOnly];
@@ -584,20 +576,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Elab_Command, runtime_initialize_Lean_Linter_Basic] meta [];
     forward [
-        l_Lean_Linter_Extra_UnnecessarySeqFocus_getPath(O, O, O) -> O; // Lean.Linter.Extra.UnnecessarySeqFocus.getPath def (Object, Object, @& TObject) : TObject
-        l_Lean_Linter_Extra_UnnecessarySeqFocus_getPath___boxed(O, O, O) -> O; // Lean.Linter.Extra.UnnecessarySeqFocus.getPath (boxed)
-        l_Lean_Linter_Extra_UnnecessarySeqFocus_getTactics(O, O, O) -> O; // Lean.Linter.Extra.UnnecessarySeqFocus.getTactics def (Erased, TObject, @& TObject, Void) : Tagged
-        l_Lean_Linter_Extra_UnnecessarySeqFocus_getTactics___boxed(O, O, O, O) -> O; // Lean.Linter.Extra.UnnecessarySeqFocus.getTactics (boxed)
-        l_Lean_Linter_Extra_UnnecessarySeqFocus_getTactics___redArg(O, O) -> O; // Lean.Linter.Extra.UnnecessarySeqFocus.getTactics._redArg def (TObject, @& TObject, Void) : Tagged
-        l_Lean_Linter_Extra_UnnecessarySeqFocus_getTactics___redArg___boxed(O, O, O) -> O; // Lean.Linter.Extra.UnnecessarySeqFocus.getTactics._redArg (boxed)
-        l_Lean_Linter_Extra_UnnecessarySeqFocus_markUsedTactics(O, O, O, O) -> O; // Lean.Linter.Extra.UnnecessarySeqFocus.markUsedTactics def (@& TObject, Erased, Object, @& TObject, Void) : Tagged
-        l_Lean_Linter_Extra_UnnecessarySeqFocus_markUsedTacticsList(O, O, O, O) -> O; // Lean.Linter.Extra.UnnecessarySeqFocus.markUsedTacticsList def (@& TObject, Erased, @& Object, @& TObject, Void) : Tagged
-        l_Lean_Linter_Extra_UnnecessarySeqFocus_markUsedTacticsList___boxed(O, O, O, O, O) -> O; // Lean.Linter.Extra.UnnecessarySeqFocus.markUsedTacticsList (boxed)
-        l_Lean_Linter_Extra_UnnecessarySeqFocus_markUsedTacticsList___redArg(O, O, O) -> O; // Lean.Linter.Extra.UnnecessarySeqFocus.markUsedTacticsList._redArg def (@& TObject, @& Object, @& TObject, Void) : Tagged
-        l_Lean_Linter_Extra_UnnecessarySeqFocus_markUsedTacticsList___redArg___boxed(O, O, O, O) -> O; // Lean.Linter.Extra.UnnecessarySeqFocus.markUsedTacticsList._redArg (boxed)
-        l_Lean_Linter_Extra_UnnecessarySeqFocus_markUsedTactics___boxed(O, O, O, O, O) -> O; // Lean.Linter.Extra.UnnecessarySeqFocus.markUsedTactics (boxed)
-        l_Lean_Linter_Extra_UnnecessarySeqFocus_markUsedTactics___redArg(O, O, O) -> O; // Lean.Linter.Extra.UnnecessarySeqFocus.markUsedTactics._redArg def (@& TObject, Object, @& TObject, Void) : Tagged
-        l_Lean_Linter_Extra_UnnecessarySeqFocus_markUsedTactics___redArg___boxed(O, O, O, O) -> O; // Lean.Linter.Extra.UnnecessarySeqFocus.markUsedTactics._redArg (boxed)
     ];
     aliases [];
     globals [l_Lean_Linter_Extra_UnnecessarySeqFocus_multigoalKindsRef, l_Lean_Linter_Extra_linter_extra_unnecessarySeqFocus];
@@ -783,14 +761,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_MonadEnv, runtime_initialize_Lean_EnvExtension, runtime_initialize_Init_Data_Function] meta [];
     forward [
-        l_Lean_Linter_LinterOptions_get(O, O, O, O, O) -> O; // Lean.Linter.LinterOptions.get def (Erased, Object, @& Object, @& TObject, @& TObject) : TObject
-        l_Lean_Linter_LinterOptions_get___boxed(O, O, O, O, O) -> O; // Lean.Linter.LinterOptions.get (boxed)
-        l_Lean_Linter_LinterOptions_get___redArg(O, O, O, O) -> O; // Lean.Linter.LinterOptions.get._redArg def (Object, @& Object, @& TObject, @& TObject) : TObject
-        l_Lean_Linter_LinterOptions_get___redArg___boxed(O, O, O, O) -> O; // Lean.Linter.LinterOptions.get._redArg (boxed)
-        l_Lean_Linter_LinterOptions_get_x3f(O, O, O, O) -> O; // Lean.Linter.LinterOptions.get? def (Erased, Object, @& Object, @& TObject) : TObject
-        l_Lean_Linter_LinterOptions_get_x3f___boxed(O, O, O, O) -> O; // Lean.Linter.LinterOptions.get? (boxed)
-        l_Lean_Linter_LinterOptions_get_x3f___redArg(O, O, O) -> O; // Lean.Linter.LinterOptions.get?._redArg def (Object, @& Object, @& TObject) : TObject
-        l_Lean_Linter_LinterOptions_get_x3f___redArg___boxed(O, O, O) -> O; // Lean.Linter.LinterOptions.get?._redArg (boxed)
     ];
     aliases [];
     globals [l_Lean_Linter_builtinLinterSetsRef, l_Lean_Linter_envLinterOptionsRef, l_Lean_Linter_envLinterSnapshotExt, l_Lean_Linter_instEmptyCollectionLinterSets, l_Lean_Linter_instInhabitedLinterSets, l_Lean_Linter_linterSetsExt, l_Lean_Linter_linter_all, l_Lean_Linter_linter_coreInternal, l_Lean_Linter_linter_extra, l_Lean_Linter_instEmptyCollectionLinterSets___aux__1, l_Lean_Linter_instInhabitedLinterSets___aux__1];
@@ -1194,8 +1164,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Environment, runtime_initialize_Lean_Message, runtime_initialize_Lean_Linter_Init, runtime_initialize_Lean_Linter_CodeQuality_Basic, runtime_initialize_Lean_Elab_DeclarationRange] meta [];
     forward [
-        l_Lean_Linter_logCodeQualityEntryIf(O, O, O, O, O, O) -> O; // Lean.Linter.logCodeQualityEntryIf def (Erased, Object, Object, Object, Object, Object) : TObject
-        l_Lean_Linter_logCodeQualityEntryIf___redArg(O, O, O, O, O) -> O; // Lean.Linter.logCodeQualityEntryIf._redArg def (Object, Object, Object, Object, Object) : TObject
     ];
     aliases [];
     globals [l_Lean_Linter_codeQualityLogExt, l_Lean_Linter_lintLogExt];
@@ -1314,10 +1282,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Elab_Command, runtime_initialize_Lean_Linter_Util] meta [];
     forward [
-        l_Lean_Linter_UnusedVariables_insertObjImpl(O, O, O) -> O; // Lean.Linter.UnusedVariables.insertObjImpl def (Erased, @& TObject, @& TObject, Void) : Object
-        l_Lean_Linter_UnusedVariables_insertObjImpl___boxed(O, O, O, O) -> O; // Lean.Linter.UnusedVariables.insertObjImpl (boxed)
-        l_Lean_Linter_UnusedVariables_insertObjImpl___redArg(O, O) -> O; // Lean.Linter.UnusedVariables.insertObjImpl._redArg def (@& TObject, @& TObject, Void) : Object
-        l_Lean_Linter_UnusedVariables_insertObjImpl___redArg___boxed(O, O, O) -> O; // Lean.Linter.UnusedVariables.insertObjImpl._redArg (boxed)
     ];
     aliases [];
     globals [l_Lean_Linter_builtinUnusedVariablesIgnoreFnsRef, l_Lean_Linter_linter_unusedVariables, l_Lean_Linter_linter_unusedVariables_analyzeTactics, l_Lean_Linter_linter_unusedVariables_funArgs, l_Lean_Linter_linter_unusedVariables_patternVars, l_Lean_Linter_unusedVariablesIgnoreFnsExt];
@@ -1406,20 +1370,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Elab_InfoTree_Util, runtime_initialize_Lean_Linter_Init, runtime_initialize_Lean_Elab_Term, runtime_initialize_Lean_Linter_CodeQuality_Basic] meta [];
     forward [
-        l_Lean_Linter_collectMacroExpansions_x3f(O, O, O, O) -> O; // Lean.Linter.collectMacroExpansions? def (Erased, Object, Object, Object) : TObject
-        l_Lean_Linter_collectMacroExpansions_x3f___redArg(O, O, O) -> O; // Lean.Linter.collectMacroExpansions?._redArg def (Object, Object, Object) : TObject
-        l_Lean_Linter_findCodeQualitySource(O, O, O, O, O, O) -> O; // Lean.Linter.findCodeQualitySource def (Erased, Object, Object, Object, TObject, @& TObject) : TObject
-        l_Lean_Linter_findCodeQualitySource___boxed(O, O, O, O, O, O) -> O; // Lean.Linter.findCodeQualitySource (boxed)
-        l_Lean_Linter_findCodeQualitySource___redArg(O, O, O, O, O) -> O; // Lean.Linter.findCodeQualitySource._redArg def (Object, Object, Object, TObject, @& TObject) : TObject
-        l_Lean_Linter_findCodeQualitySource___redArg___boxed(O, O, O, O, O) -> O; // Lean.Linter.findCodeQualitySource._redArg (boxed)
-        l_Lean_Linter_findCodeQualitySource_x3f(O, O, O, O, O, O) -> O; // Lean.Linter.findCodeQualitySource? def (Erased, Object, Object, Object, TObject, @& TObject) : TObject
-        l_Lean_Linter_findCodeQualitySource_x3f___boxed(O, O, O, O, O, O) -> O; // Lean.Linter.findCodeQualitySource? (boxed)
-        l_Lean_Linter_findCodeQualitySource_x3f___redArg(O, O, O, O, O) -> O; // Lean.Linter.findCodeQualitySource?._redArg def (Object, Object, Object, TObject, @& TObject) : TObject
-        l_Lean_Linter_findCodeQualitySource_x3f___redArg___boxed(O, O, O, O, O) -> O; // Lean.Linter.findCodeQualitySource?._redArg (boxed)
-        l_Lean_Linter_findMatchingDecl_x3f(O, O, O, O, O, O) -> O; // Lean.Linter.findMatchingDecl? def (Erased, Object, Object, Object, TObject, @& TObject) : TObject
-        l_Lean_Linter_findMatchingDecl_x3f___boxed(O, O, O, O, O, O) -> O; // Lean.Linter.findMatchingDecl? (boxed)
-        l_Lean_Linter_findMatchingDecl_x3f___redArg(O, O, O, O, O) -> O; // Lean.Linter.findMatchingDecl?._redArg def (Object, Object, Object, TObject, @& TObject) : TObject
-        l_Lean_Linter_findMatchingDecl_x3f___redArg___boxed(O, O, O, O, O) -> O; // Lean.Linter.findMatchingDecl?._redArg (boxed)
     ];
     aliases [];
     globals [];

@@ -480,12 +480,6 @@ lean_obj::export! {
         l_Lean_Elab_Tactic_Do_Uses_zero_elim___boxed(O, O, O, O) -> O; // Lean.Elab.Tactic.Do.Uses.zero.elim (boxed)
         l_Lean_Elab_Tactic_Do_Uses_zero_elim___redArg(O) -> O; // Lean.Elab.Tactic.Do.Uses.zero.elim._redArg def (@& TObject) : TObject
         l_Lean_Elab_Tactic_Do_Uses_zero_elim___redArg___boxed(O) -> O; // Lean.Elab.Tactic.Do.Uses.zero.elim._redArg (boxed)
-        l_Lean_Elab_Tactic_Do_countUses(O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Do.countUses def (Object, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Tactic_Do_countUsesDecl(O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Do.countUsesDecl def (@& TObject, Object, TObject, Object, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Tactic_Do_countUsesDecl___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Do.countUsesDecl (boxed)
-        l_Lean_Elab_Tactic_Do_countUsesLCtx(O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Do.countUsesLCtx def (Object, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Tactic_Do_countUsesLCtx___boxed(O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Do.countUsesLCtx (boxed)
-        l_Lean_Elab_Tactic_Do_countUses___boxed(O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Do.countUses (boxed)
     ];
     aliases [];
     globals [];
@@ -883,10 +877,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Std_Tactic_Do_Syntax, runtime_initialize_Lean_Elab_Tactic_Do_ProofMode_Focus] meta [];
     forward [
-        l_Lean_Elab_Tactic_Do_ProofMode_mFrameCore(O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Do.ProofMode.mFrameCore def (Erased, Object, Object, TObject, Object, TObject, TObject) : TObject
-        l_Lean_Elab_Tactic_Do_ProofMode_mFrameCore___redArg(O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Do.ProofMode.mFrameCore._redArg def (Object, Object, TObject, Object, TObject, TObject) : TObject
-        l_Lean_Elab_Tactic_Do_ProofMode_mTryFrame(O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Do.ProofMode.mTryFrame def (Erased, Object, Object, TObject, Object, TObject) : TObject
-        l_Lean_Elab_Tactic_Do_ProofMode_mTryFrame___redArg(O, O, O, O, O) -> O; // Lean.Elab.Tactic.Do.ProofMode.mTryFrame._redArg def (Object, Object, TObject, Object, TObject) : TObject
     ];
     aliases [];
     globals [];
@@ -941,14 +931,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Elab_Tactic_Do_ProofMode_Basic] meta [];
     forward [
-        l_Lean_Elab_Tactic_Do_ProofMode_mIntro(O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Do.ProofMode.mIntro def (Erased, Object, Object, TObject, Object, TObject, TObject) : TObject
-        l_Lean_Elab_Tactic_Do_ProofMode_mIntroForall(O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Do.ProofMode.mIntroForall def (Erased, Object, Object, TObject, Object, TObject, TObject) : TObject
-        l_Lean_Elab_Tactic_Do_ProofMode_mIntroForallN(O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Do.ProofMode.mIntroForallN def (Erased, Object, Object, TObject, Object, @& TObject, TObject) : TObject
-        l_Lean_Elab_Tactic_Do_ProofMode_mIntroForallN___boxed(O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Do.ProofMode.mIntroForallN (boxed)
-        l_Lean_Elab_Tactic_Do_ProofMode_mIntroForallN___redArg(O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Do.ProofMode.mIntroForallN._redArg def (Object, Object, TObject, Object, @& TObject, TObject) : TObject
-        l_Lean_Elab_Tactic_Do_ProofMode_mIntroForallN___redArg___boxed(O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Do.ProofMode.mIntroForallN._redArg (boxed)
-        l_Lean_Elab_Tactic_Do_ProofMode_mIntroForall___redArg(O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Do.ProofMode.mIntroForall._redArg def (Object, Object, TObject, Object, TObject, TObject) : TObject
-        l_Lean_Elab_Tactic_Do_ProofMode_mIntro___redArg(O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Do.ProofMode.mIntro._redArg def (Object, Object, TObject, Object, TObject, TObject) : TObject
     ];
     aliases [];
     globals [];
@@ -1127,10 +1109,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Elab_Tactic_Do_ProofMode_MGoal, runtime_initialize_Lean_Elab_Tactic_Meta, runtime_initialize_Lean_Elab_Tactic_Do_ProofMode_Basic, runtime_initialize_Lean_Elab_Tactic_Do_ProofMode_Focus, runtime_initialize_Lean_Meta_Tactic_Rfl] meta [];
     forward [
-        l_Lean_Elab_Tactic_Do_ProofMode_mPureCore(O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Do.ProofMode.mPureCore def (Erased, Erased, Object, Object, TObject, Object, Object, TObject, TObject) : TObject
-        l_Lean_Elab_Tactic_Do_ProofMode_mPureCore___redArg(O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Do.ProofMode.mPureCore._redArg def (Object, Object, TObject, Object, Object, TObject, TObject) : TObject
-        l_Lean_Elab_Tactic_Do_ProofMode_mPureIntroCore(O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Do.ProofMode.mPureIntroCore def (Erased, Erased, Object, TObject, Object, TObject) : TObject
-        l_Lean_Elab_Tactic_Do_ProofMode_mPureIntroCore___redArg(O, O, O, O) -> O; // Lean.Elab.Tactic.Do.ProofMode.mPureIntroCore._redArg def (Object, TObject, Object, TObject) : TObject
     ];
     aliases [];
     globals [];
@@ -1221,10 +1199,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Elab_Tactic_Do_ProofMode_Focus, runtime_initialize_Lean_Elab_Tactic_Do_ProofMode_Basic] meta [];
     forward [
-        l_Lean_Elab_Tactic_Do_ProofMode_mRevert(O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Do.ProofMode.mRevert def (Erased, Object, TObject, Object, TObject, TObject) : TObject
-        l_Lean_Elab_Tactic_Do_ProofMode_mRevertForallN(O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Do.ProofMode.mRevertForallN def (Erased, Object, Object, TObject, Object, TObject, TObject, TObject) : TObject
-        l_Lean_Elab_Tactic_Do_ProofMode_mRevertForallN___redArg(O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Do.ProofMode.mRevertForallN._redArg def (Object, Object, TObject, Object, TObject, TObject, TObject) : TObject
-        l_Lean_Elab_Tactic_Do_ProofMode_mRevert___redArg(O, O, O, O, O) -> O; // Lean.Elab.Tactic.Do.ProofMode.mRevert._redArg def (Object, TObject, Object, TObject, TObject) : TObject
     ];
     aliases [];
     globals [];
@@ -1290,10 +1264,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Elab_Tactic_Do_Attr, runtime_initialize_Lean_Elab_Tactic_Do_ProofMode_Intro, runtime_initialize_Lean_Elab_Tactic_Do_ProofMode_Pure, runtime_initialize_Lean_Elab_Tactic_Do_ProofMode_Frame, runtime_initialize_Lean_Elab_Tactic_Do_ProofMode_Assumption] meta [];
     forward [
-        l_Lean_Elab_Tactic_Do_mSpec(O, O, O, O, O, O, O, O, u8) -> O; // Lean.Elab.Tactic.Do.mSpec def (Erased, Object, Object, TObject, Object, Object, TObject, TObject, UInt8) : TObject
-        l_Lean_Elab_Tactic_Do_mSpec___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Do.mSpec (boxed)
-        l_Lean_Elab_Tactic_Do_mSpec___redArg(O, O, O, O, O, O, O, u8) -> O; // Lean.Elab.Tactic.Do.mSpec._redArg def (Object, Object, TObject, Object, Object, TObject, TObject, UInt8) : TObject
-        l_Lean_Elab_Tactic_Do_mSpec___redArg___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Do.mSpec._redArg (boxed)
     ];
     aliases [];
     globals [];
@@ -1459,22 +1429,6 @@ lean_obj::export! {
         l_Lean_Elab_Tactic_Do_Fuel_limited_elim___redArg(O, O) -> O; // Lean.Elab.Tactic.Do.Fuel.limited.elim._redArg def (TObject, TObject) : TObject
         l_Lean_Elab_Tactic_Do_Fuel_unlimited_elim(O, O, O, O) -> O; // Lean.Elab.Tactic.Do.Fuel.unlimited.elim def (Erased, TObject, Erased, TObject) : TObject
         l_Lean_Elab_Tactic_Do_Fuel_unlimited_elim___redArg(O, O) -> O; // Lean.Elab.Tactic.Do.Fuel.unlimited.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_Elab_Tactic_Do_ifOutOfFuel(O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Do.ifOutOfFuel def (Erased, Object, Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Tactic_Do_ifOutOfFuel___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Do.ifOutOfFuel (boxed)
-        l_Lean_Elab_Tactic_Do_ifOutOfFuel___redArg(O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Do.ifOutOfFuel._redArg def (Object, Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Tactic_Do_ifOutOfFuel___redArg___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Do.ifOutOfFuel._redArg (boxed)
-        l_Lean_Elab_Tactic_Do_instDecidableEqFuel(O, O) -> u8; // Lean.Elab.Tactic.Do.instDecidableEqFuel def (@& TObject, @& TObject) : UInt8
-        l_Lean_Elab_Tactic_Do_instDecidableEqFuel___boxed(O, O) -> O; // Lean.Elab.Tactic.Do.instDecidableEqFuel (boxed)
-        l_Lean_Elab_Tactic_Do_withJP(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Do.withJP def (Erased, TObject, Object, Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Tactic_Do_withJP___boxed(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Do.withJP (boxed)
-        l_Lean_Elab_Tactic_Do_withJP___redArg(O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Do.withJP._redArg def (TObject, Object, Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Tactic_Do_withJP___redArg___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Do.withJP._redArg (boxed)
-        l_Lean_Elab_Tactic_Do_withLetDeclShared(O, O, O, O, O, u8, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Do.withLetDeclShared def (Erased, TObject, Object, Object, Object, UInt8, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Tactic_Do_withLetDeclShared___boxed(O, O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Do.withLetDeclShared (boxed)
-        l_Lean_Elab_Tactic_Do_withLetDeclShared___redArg(O, O, O, O, u8, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Do.withLetDeclShared._redArg def (TObject, Object, Object, Object, UInt8, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Tactic_Do_withLetDeclShared___redArg___boxed(O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Do.withLetDeclShared._redArg (boxed)
-        l_Lean_Elab_Tactic_Do_withLocalSpecs(O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Do.withLocalSpecs def (Erased, Erased, Object, Object, Object, TObject) : TObject
-        l_Lean_Elab_Tactic_Do_withLocalSpecs___redArg(O, O, O, O) -> O; // Lean.Elab.Tactic.Do.withLocalSpecs._redArg def (Object, Object, Object, TObject) : TObject
     ];
     aliases [];
     globals [l_Lean_Elab_Tactic_Do_mvcgen_warning, l___private_Lean_Elab_Tactic_Do_VCGen_Basic_0__Lean_Elab_Tactic_Do_instEvalExprConfig];
@@ -1570,13 +1524,6 @@ lean_obj::export! {
         l_Lean_Elab_Tactic_Do_SplitInfo_ite_elim___redArg(O, O) -> O; // Lean.Elab.Tactic.Do.SplitInfo.ite.elim._redArg def (Object, TObject) : TObject
         l_Lean_Elab_Tactic_Do_SplitInfo_matcher_elim(O, O, O, O) -> O; // Lean.Elab.Tactic.Do.SplitInfo.matcher.elim def (Erased, Object, Erased, TObject) : TObject
         l_Lean_Elab_Tactic_Do_SplitInfo_matcher_elim___redArg(O, O) -> O; // Lean.Elab.Tactic.Do.SplitInfo.matcher.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Elab_Tactic_Do_SplitInfo_splitWith(O, O, O, O, O, O, O, O, O, O, O, O, u8) -> O; // Lean.Elab.Tactic.Do.SplitInfo.splitWith def (Erased, TObject, Object, Object, Object, Object, @& Object, @& TObject, @& Object, Object, Object, TObject, UInt8) : TObject
-        l_Lean_Elab_Tactic_Do_SplitInfo_splitWith___boxed(O, O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Do.SplitInfo.splitWith (boxed)
-        l_Lean_Elab_Tactic_Do_SplitInfo_splitWith___redArg(O, O, O, O, O, O, O, O, u8) -> O; // Lean.Elab.Tactic.Do.SplitInfo.splitWith._redArg def (TObject, Object, Object, Object, Object, Object, Object, TObject, UInt8) : TObject
-        l_Lean_Elab_Tactic_Do_SplitInfo_splitWith___redArg___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Do.SplitInfo.splitWith._redArg (boxed)
-        l_Lean_Elab_Tactic_Do_SplitInfo_withAbstract(O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Do.SplitInfo.withAbstract def (Erased, Erased, TObject, Object, Object, @& TObject, Object, Object, TObject) : TObject
-        l_Lean_Elab_Tactic_Do_SplitInfo_withAbstract___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Do.SplitInfo.withAbstract (boxed)
-        l_Lean_Elab_Tactic_Do_SplitInfo_withAbstract___redArg(O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Do.SplitInfo.withAbstract._redArg def (TObject, Object, Object, Object, Object, TObject) : TObject
     ];
     aliases [];
     globals [];
@@ -1995,8 +1942,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Elab_Tactic_VCGen_Context] meta [];
     forward [
-        l_Lean_Elab_Tactic_VCGen_getFrameProcs(O, O, O) -> O; // Lean.Elab.Tactic.VCGen.getFrameProcs def (Erased, Object, Object) : TObject
-        l_Lean_Elab_Tactic_VCGen_getFrameProcs___redArg(O, O) -> O; // Lean.Elab.Tactic.VCGen.getFrameProcs._redArg def (Object, Object) : TObject
     ];
     aliases [];
     globals [l_Lean_Elab_Tactic_VCGen_frameProcExt];
