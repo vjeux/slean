@@ -22,6 +22,9 @@ pub const USAGE: &str = "  builtin-attrs --crate C [--module M]... [--propagator
       from ports.txt. Prints them; --write puts each above its Rust function (skipping functions
       that already carry one). --module limits it to the named modules; --propagators does the
       grind propagators instead, each keyed by the function symbol it is registered under.
+      --fr19 does spec 002 FR19's keyed attributes (term_elab, tactic, command_elab, macro, …), doc
+      strings and declaration ranges for the crate's unregistered builtin init steps (link-check
+      --startup-gap's list): one attribute per declaration, from its _regBuiltin entries' IR.
 ";
 
 /// A value of a closed term, as far as keys need.
@@ -489,6 +492,9 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     // `--propagators`: the grind propagators instead (their attribute names its key)
     let propagators = args.iter().any(|a| a == "--propagators");
     let root = crate::util::repo_root();
+    if args.iter().any(|a| a == "--fr19") {
+        return run_fr19(&root, &krate, &only, write);
+    }
     let sysroot = crate::gen_check::lean_sysroot()?;
     let search = vec![sysroot.join("lib").join("lean")];
     let lean_src_root = sysroot.join("src").join("lean");
@@ -645,9 +651,517 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     Ok(())
 }
 
+// ----- spec 002 FR19: keyed attributes, doc strings and declaration ranges -----
+
+/// A position of a declaration range as the attributes write it: line, column, UTF-16 column.
+type Pos = (u64, u64, u64);
+
+/// A declaration's registrations (spec 002 FR19), read from its `_regBuiltin` entries' IR.
+#[derive(Default, Debug)]
+struct Fr19 {
+    decl: String,
+    /// `KeyedDeclsAttribute.addBuiltin attr key decl v`: the attribute and the key.
+    keyed: Option<Result<(&'static str, String), String>>,
+    /// `addBuiltinParser cat decl leading p prio`: the category, whether leading, the priority.
+    parser: Option<Result<(String, bool, u64), String>>,
+    /// `addBuiltinDocString decl doc`.
+    doc: Option<Result<String, String>>,
+    /// `addBuiltinDeclarationRanges decl ranges`: the range and the selection range.
+    range: Option<Result<((Pos, Pos), (Pos, Pos)), String>>,
+    /// Registrations this mode does not read: kind and callee.
+    other: Vec<String>,
+}
+
+/// The keyed attributes' tables (lean-obj's `BuiltinTable`) and the attributes adding to them.
+const KEYED: &[(&str, &str)] = &[
+    ("Lean.Elab.Term.termElabAttribute", "builtin_term_elab"),
+    ("Lean.Elab.Tactic.tacticElabAttribute", "builtin_tactic"),
+    (
+        "Lean.Elab.Command.commandElabAttribute",
+        "builtin_command_elab",
+    ),
+    ("Lean.Elab.macroAttribute", "builtin_macro"),
+    (
+        "Lean.Elab.Tactic.Grind.grindTacElabAttribute",
+        "builtin_grind_tactic",
+    ),
+    (
+        "Lean.Elab.Tactic.Grind.symSimprocElabAttribute",
+        "builtin_sym_simproc",
+    ),
+    (
+        "Lean.Elab.Tactic.Grind.symDSimprocElabAttribute",
+        "builtin_sym_dsimproc",
+    ),
+    (
+        "Lean.Elab.Tactic.Grind.symDischargerElabAttribute",
+        "builtin_sym_discharger",
+    ),
+    ("Lean.PrettyPrinter.formatterAttribute", "builtin_formatter"),
+    (
+        "Lean.PrettyPrinter.parenthesizerAttribute",
+        "builtin_parenthesizer",
+    ),
+    (
+        "Lean.PrettyPrinter.categoryParenthesizerAttribute",
+        "builtin_category_parenthesizer",
+    ),
+];
+
+/// An argument of a registration call: the global it reads (an attribute, a parser) when it reads
+/// one, and its value.
+type CallArg = (Option<String>, Result<V, String>);
+
+/// The registration call an entry's body returns: its callee and its arguments.
+fn fr19_call(ev: &mut Eval<'_>, body: &FnBody) -> Option<(String, Vec<CallArg>)> {
+    let mut defs: HashMap<u32, &Expr> = HashMap::new();
+    let mut env: HashMap<u32, V> = HashMap::new();
+    for i in &body.instrs {
+        if let Instr::Vdecl(x, _, e) = i {
+            defs.insert(*x, e);
+            if let Ok(v) = ev.expr(e, &env) {
+                env.insert(*x, v);
+            }
+        }
+    }
+    let Terminal::Ret(Arg::Var(r)) = &body.term else {
+        return None;
+    };
+    let Some(Expr::Fap(f, xs)) = defs.get(r) else {
+        return None;
+    };
+    let args = xs
+        .iter()
+        .map(|a| match a {
+            Arg::Var(x) => {
+                let global = match defs.get(x) {
+                    Some(Expr::Fap(g, ys)) if ys.is_empty() => Some(g.to_string()),
+                    _ => None,
+                };
+                let v = env
+                    .get(x)
+                    .cloned()
+                    .ok_or_else(|| format!("x_{x} has no closed value"));
+                (global, v)
+            }
+            Arg::Erased => (None, Ok(V::Erased)),
+        })
+        .collect();
+    Some((f.to_string(), args))
+}
+
+fn fr19_pos(v: &V) -> Result<(u64, u64), String> {
+    match v {
+        V::Ctor(c, f) if c == "Lean.Position.mk" => match f.as_slice() {
+            [V::Nat(l), V::Nat(c)] => Ok((*l, *c)),
+            _ => Err(format!("a position {f:?}")),
+        },
+        _ => Err(format!("a position {v:?}")),
+    }
+}
+
+fn fr19_range(v: &V) -> Result<(Pos, Pos), String> {
+    match v {
+        V::Ctor(c, f) if c == "Lean.DeclarationRange.mk" => match f.as_slice() {
+            [p, V::Nat(u0), e, V::Nat(u1)] => {
+                let (l0, c0) = fr19_pos(p)?;
+                let (l1, c1) = fr19_pos(e)?;
+                Ok(((l0, c0, *u0), (l1, c1, *u1)))
+            }
+            _ => Err(format!("a range {f:?}")),
+        },
+        _ => Err(format!("a range {v:?}")),
+    }
+}
+
+/// `DeclarationRanges.mk range selectionRange`.
+fn fr19_ranges(v: &V) -> Result<((Pos, Pos), (Pos, Pos)), String> {
+    match v {
+        V::Ctor(c, f) if c == "Lean.DeclarationRanges.mk" => match f.as_slice() {
+            [r, s] => Ok((fr19_range(r)?, fr19_range(s)?)),
+            _ => Err(format!("ranges {f:?}")),
+        },
+        _ => Err(format!("ranges {v:?}")),
+    }
+}
+
+/// A position as the attributes write it: `line:col`, or `line:col:utf16col` when they differ.
+fn fr19_pos_text(p: &Pos) -> String {
+    if p.1 == p.2 {
+        format!("{}:{}", p.0, p.1)
+    } else {
+        format!("{}:{}:{}", p.0, p.1, p.2)
+    }
+}
+
+fn fr19_range_text(r: &(Pos, Pos)) -> String {
+    format!("{}-{}", fr19_pos_text(&r.0), fr19_pos_text(&r.1))
+}
+
+/// A doc string as the macros read it (each `///` line without its first space, joined by
+/// newlines): a line ending in whitespace as `#[doc = "…"]`, which formatting keeps byte for byte.
+fn fr19_doc_lines(doc: &str, indent: &str) -> String {
+    let mut s = String::new();
+    for l in doc.split('\n') {
+        if l.is_empty() {
+            s.push_str(&format!("{indent}///\n"));
+        } else if l.ends_with(char::is_whitespace) || l.contains('\r') {
+            s.push_str(&format!("{indent}#[doc = {:?}]\n", format!(" {l}")));
+        } else {
+            s.push_str(&format!("{indent}/// {l}\n"));
+        }
+    }
+    s
+}
+
+/// The doc lines and attribute for `d`: the keyed attribute with its key, or `builtin_doc` for a
+/// declaration whose only registrations are its doc string and ranges; `lean_src`'s line is the
+/// range's first, else `fallback_line`.
+fn fr19_attribute(
+    d: &Fr19,
+    src_rel: &str,
+    fallback_line: usize,
+    indent: &str,
+) -> Result<String, String> {
+    let range = match &d.range {
+        Some(Ok(r)) => Some(r),
+        Some(Err(e)) => return Err(format!("ranges: {e}")),
+        None => None,
+    };
+    let doc = match &d.doc {
+        Some(Ok(s)) => Some(s),
+        Some(Err(e)) => return Err(format!("doc string: {e}")),
+        None => None,
+    };
+    if let Some(Err(e)) = &d.parser {
+        return Err(format!("parser registration: {e}"));
+    }
+    if d.parser.is_some() {
+        return Err("a parser (no FR19 attribute for addBuiltinParser yet)".into());
+    }
+    let mut fields: Vec<String> = Vec::new();
+    let attr = match &d.keyed {
+        Some(Ok((a, k))) => {
+            fields.push(format!("{k:?}"));
+            *a
+        }
+        Some(Err(e)) => return Err(format!("keyed registration: {e}")),
+        None if doc.is_some() => "builtin_doc",
+        None => return Err("neither a keyed registration nor a doc string".into()),
+    };
+    let line = range.map_or(fallback_line as u64, |r| (r.0).0.0);
+    fields.push(format!("decl = {:?}", d.decl));
+    fields.push(format!("lean_src = \"{src_rel}:{line}\""));
+    if doc.is_some() {
+        fields.push("doc".into());
+    }
+    if let Some(r) = range {
+        fields.push(format!("range = \"{}\"", fr19_range_text(&r.0)));
+        fields.push(format!("selection = \"{}\"", fr19_range_text(&r.1)));
+    }
+    let mut s = String::new();
+    if let Some(doc) = doc {
+        s.push_str(&fr19_doc_lines(doc, indent));
+    }
+    s.push_str(&format!("{indent}#[lean_obj::{attr}(\n"));
+    for (i, f) in fields.iter().enumerate() {
+        let comma = if i + 1 < fields.len() { "," } else { "" };
+        s.push_str(&format!("{indent}    {f}{comma}\n"));
+    }
+    s.push_str(&format!("{indent})]\n"));
+    Ok(s)
+}
+
+/// The line of `fn f` among `lines` for the Rust path `path` (the one inside the path's inline
+/// module when there are several; a `macro_rules!` invocation's `f = …`/`f(…)` when there is no
+/// `fn`).
+fn fn_line(lines: &[String], f: &str, path: &str) -> Result<usize, usize> {
+    let defs: Vec<usize> = lines
+        .iter()
+        .enumerate()
+        .filter(|(_, l)| {
+            let t = l.trim_start();
+            let t = t.strip_prefix("pub ").unwrap_or(t);
+            let t = t.strip_prefix("pub(crate) ").unwrap_or(t);
+            t.strip_prefix("fn ")
+                .is_some_and(|r| r.starts_with(&format!("{f}(")) || r.starts_with(&format!("{f}<")))
+        })
+        .map(|(i, _)| i)
+        .collect();
+    let inline = path.rsplit("::").nth(1).unwrap_or_default();
+    let defs = if defs.len() > 1 {
+        let open = lines.iter().position(|l| {
+            let t = l.trim_start();
+            let t = t.strip_prefix("pub ").unwrap_or(t);
+            t.starts_with(&format!("mod {inline} {{"))
+        });
+        match open {
+            Some(o) => defs.into_iter().filter(|d| *d > o).collect(),
+            None => defs,
+        }
+    } else {
+        defs
+    };
+    match defs.as_slice() {
+        [at] => Ok(*at),
+        _ => Err(defs.len()),
+    }
+}
+
+/// `--fr19`: the keyed attributes, doc strings and declaration ranges (spec 002 FR19) of the
+/// crate's unregistered `builtin <fn> "<decl>" <Kind>` init steps, the ones link-check's
+/// `--startup-gap` lists (no registry entry for (module, decl, kind), no port defining `<fn>`).
+/// Each declaration with one gets one attribute on its Rust port, with all its registrations
+/// (Declare, DocString, DeclRange), its `///` lines Lean's doc string when it has one.
+fn run_fr19(root: &Path, krate: &str, only: &[String], write: bool) -> Result<(), String> {
+    let sysroot = crate::gen_check::lean_sysroot()?;
+    let search = vec![sysroot.join("lib").join("lean")];
+    let lean_src_root = sysroot.join("src").join("lean");
+    let ports = ports(root, krate)?;
+    let exports = root.join("crates").join(krate).join("src/gen/exports.rs");
+    let text =
+        std::fs::read_to_string(&exports).map_err(|e| format!("{}: {e}", exports.display()))?;
+    let glue = crate::link_check::glue_modules_of(krate, &text);
+    let defined = crate::link_check::glue_functions(root);
+    let registry = crate::link_check::builtin_registry(root);
+    let (mut written, mut decls_seen, mut problems) = (0usize, 0usize, Vec::<String>::new());
+    let mut unported = 0usize;
+    for g in glue
+        .iter()
+        .filter(|g| only.is_empty() || only.contains(&g.module))
+    {
+        let mut by_decl: BTreeMap<String, Vec<(String, String, bool)>> = BTreeMap::new();
+        for (sym, decl, kind) in &g.builtins {
+            let missing = !defined.contains(sym)
+                && !registry.contains(&(g.module.clone(), decl.clone(), kind.clone()));
+            by_decl
+                .entry(decl.clone())
+                .or_default()
+                .push((sym.clone(), kind.clone(), missing));
+        }
+        by_decl.retain(|_, steps| steps.iter().any(|s| s.2));
+        if by_decl.is_empty() {
+            continue;
+        }
+        let ir = lean_abi_gen::calls::module_ir(&search, &g.module)?;
+        let decls: HashMap<Name, &Decl> = ir.decls.iter().map(|d| (d.name().clone(), d)).collect();
+        let by_sym: HashMap<String, &Decl> = ir
+            .decls
+            .iter()
+            .filter(|d| d.name().to_string().contains("._regBuiltin."))
+            .map(|d| (d.name().mangle("l_"), d))
+            .collect();
+        let mut ev = Eval {
+            decls: &decls,
+            memo: HashMap::new(),
+        };
+        let src_rel = if g.module.starts_with("Lake.") || g.module == "Lake" {
+            format!("lake/{}.lean", g.module.replace('.', "/"))
+        } else {
+            format!("{}.lean", g.module.replace('.', "/"))
+        };
+        let src = std::fs::read_to_string(lean_src_root.join(&src_rel)).unwrap_or_default();
+        for (decl, steps) in &by_decl {
+            decls_seen += 1;
+            let missing: Vec<&str> = steps.iter().filter(|s| s.2).map(|s| s.1.as_str()).collect();
+            let mut d = Fr19 {
+                decl: decl.clone(),
+                ..Fr19::default()
+            };
+            for (sym, kind, _) in steps {
+                let Some(Decl::Fdecl { body, .. }) = by_sym.get(sym) else {
+                    d.other.push(format!("{kind}: {sym} is not in the IR"));
+                    continue;
+                };
+                let Some((callee, args)) = fr19_call(&mut ev, body) else {
+                    d.other.push(format!("{kind}: no registration call"));
+                    continue;
+                };
+                let val = |i: usize| -> Result<V, String> {
+                    match args.get(i) {
+                        Some((_, v)) => v.clone(),
+                        None => Err(format!("no argument {i}")),
+                    }
+                };
+                match callee.as_str() {
+                    "Lean.addBuiltinDocString" => {
+                        d.doc = Some(match val(1) {
+                            Ok(V::Str(s)) => Ok(s),
+                            Ok(o) => Err(format!("{o:?}")),
+                            Err(e) => Err(e),
+                        });
+                    }
+                    "Lean.addBuiltinDeclarationRanges" => {
+                        d.range = Some(val(1).and_then(|v| fr19_ranges(&v)));
+                    }
+                    "Lean.KeyedDeclsAttribute.addBuiltin"
+                    | "Lean.KeyedDeclsAttribute.addBuiltin._redArg" => {
+                        let table = args.iter().enumerate().find_map(|(i, (g, _))| {
+                            let g = g.as_deref()?;
+                            KEYED.iter().find(|(t, _)| *t == g).map(|(_, a)| (i, *a))
+                        });
+                        d.keyed = Some(match table {
+                            Some((i, attr)) => match val(i + 1) {
+                                Ok(V::Name(c)) => dotted(&c).map(|k| (attr, k)),
+                                Ok(o) => Err(format!("a key {o:?}")),
+                                Err(e) => Err(e),
+                            },
+                            None => Err(format!(
+                                "an attribute table not in FR19's ({:?})",
+                                args.iter().filter_map(|a| a.0.clone()).collect::<Vec<_>>()
+                            )),
+                        });
+                    }
+                    "Lean.Parser.addBuiltinParser" => {
+                        d.parser = Some(match (val(0), val(2), val(4)) {
+                            (Ok(V::Name(c)), Ok(V::Nat(l)), Ok(V::Nat(p))) => {
+                                dotted(&c).map(|cat| (cat, l != 0, p))
+                            }
+                            other => Err(format!("{other:?}")),
+                        });
+                    }
+                    other => d.other.push(format!("{kind}: {other}")),
+                }
+            }
+            let Some(path) = ports.get(decl) else {
+                unported += 1;
+                println!("  {decl}: not ported (missing {})", missing.join(", "));
+                continue;
+            };
+            if !d.other.is_empty() {
+                problems.push(format!("{decl}: {}", d.other.join("; ")));
+                continue;
+            }
+            let Some((file, f)) = rust_file(root, krate, path) else {
+                problems.push(format!("{decl}: no file for {path}"));
+                continue;
+            };
+            let code = std::fs::read_to_string(&file).map_err(|e| e.to_string())?;
+            if code.lines().take(12).any(|l| l.contains("do not edit"))
+                || file
+                    .components()
+                    .any(|c| c.as_os_str().to_string_lossy().starts_with("gen"))
+            {
+                problems.push(format!(
+                    "{decl}: {} is generated (its generator writes the attribute)",
+                    file.display()
+                ));
+                continue;
+            }
+            let mut lines: Vec<String> = code.lines().map(str::to_string).collect();
+            let at = match fn_line(&lines, &f, path) {
+                Ok(at) => at,
+                Err(n) => {
+                    problems.push(format!(
+                        "{decl}: {n} definitions of fn {f} in {}",
+                        file.display()
+                    ));
+                    continue;
+                }
+            };
+            let mut top = at;
+            while top > 0 && lines[top - 1].trim_start().starts_with("#[") {
+                top -= 1;
+            }
+            if lines[top..at].iter().any(|l| l.contains("builtin_"))
+                || (top > 0 && lines[top - 1].trim_start().starts_with(')'))
+            {
+                problems.push(format!(
+                    "{decl}: fn {f} already carries an attribute (missing {})",
+                    missing.join(", ")
+                ));
+                continue;
+            }
+            // Its doc comment, replaced by Lean's doc string when the attribute reads one.
+            let mut doc_top = top;
+            while doc_top > 0 && lines[doc_top - 1].trim_start().starts_with("///") {
+                doc_top -= 1;
+            }
+            let indent: String = lines[at]
+                .chars()
+                .take_while(|c| c.is_whitespace())
+                .collect();
+            let fallback = decl_line(&src, decl).unwrap_or(0);
+            let a = match fr19_attribute(&d, &src_rel, fallback, &indent) {
+                Ok(a) => a,
+                Err(e) => {
+                    problems.push(format!("{decl}: {e}"));
+                    continue;
+                }
+            };
+            print!("  {decl} -> {}::{f}\n{a}", file.display());
+            if write {
+                let new: Vec<String> = a.lines().map(str::to_string).collect();
+                if d.doc.is_some() {
+                    lines.splice(doc_top..top, new);
+                } else {
+                    lines.splice(top..top, new);
+                }
+                let mut out = lines.join("\n");
+                out.push('\n');
+                std::fs::write(&file, out).map_err(|e| e.to_string())?;
+                written += 1;
+            }
+        }
+    }
+    for p in &problems {
+        println!("problem: {p}");
+    }
+    println!(
+        "builtin-attrs --fr19: {decls_seen} declaration(s) with unregistered steps, {written} attribute(s) written, {unported} not ported, {} problem(s)",
+        problems.len()
+    );
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 002 FR19: a declaration's doc string, ranges and keyed registration read from its
+    /// `_regBuiltin` entries' IR values print as the attribute and `///` lines the macros read.
+    #[test]
+    fn fr19_attributes_print_what_the_entries_register() {
+        let pos = |l, c| V::Ctor("Lean.Position.mk".into(), vec![V::Nat(l), V::Nat(c)]);
+        let range = |a: V, u0, b: V, u1| {
+            V::Ctor(
+                "Lean.DeclarationRange.mk".into(),
+                vec![a, V::Nat(u0), b, V::Nat(u1)],
+            )
+        };
+        let ranges = V::Ctor(
+            "Lean.DeclarationRanges.mk".into(),
+            vec![
+                range(pos(682, 26), 26, pos(684, 43), 43),
+                range(pos(682, 51), 49, pos(682, 70), 68),
+            ],
+        );
+        let r = fr19_ranges(&ranges).unwrap();
+        assert_eq!(fr19_range_text(&r.0), "682:26-684:43");
+        assert_eq!(fr19_range_text(&r.1), "682:51:49-682:70:68");
+        let d = Fr19 {
+            decl: "Lean.Elab.Term.elabFoo".into(),
+            keyed: Some(Ok(("builtin_term_elab", "Lean.Parser.Term.foo".into()))),
+            doc: Some(Ok("First line.\n\n  indented `x`  \nlast".into())),
+            range: Some(Ok(r)),
+            ..Fr19::default()
+        };
+        let text = fr19_attribute(&d, "Lean/Elab/Foo.lean", 1, "").unwrap();
+        assert_eq!(
+            text,
+            "/// First line.\n///\n#[doc = \"   indented `x`  \"]\n/// last\n#[lean_obj::builtin_term_elab(\n    \"Lean.Parser.Term.foo\",\n    decl = \"Lean.Elab.Term.elabFoo\",\n    lean_src = \"Lean/Elab/Foo.lean:682\",\n    doc,\n    range = \"682:26-684:43\",\n    selection = \"682:51:49-682:70:68\"\n)]\n"
+        );
+        // Without a keyed registration: `builtin_doc`, no key.
+        let d = Fr19 {
+            decl: "Lean.Parser.withCache".into(),
+            doc: Some(Ok("Run `p`.".into())),
+            ..Fr19::default()
+        };
+        assert_eq!(
+            fr19_attribute(&d, "Lean/Parser/Types.lean", 572, "    ").unwrap(),
+            "    /// Run `p`.\n    #[lean_obj::builtin_doc(\n        decl = \"Lean.Parser.withCache\",\n        lean_src = \"Lean/Parser/Types.lean:572\",\n        doc\n    )]\n"
+        );
+    }
 
     /// spec 016 FR44: a registration entry names its declaration (`_regBuiltin.<decl>.declare_N`).
     #[test]
