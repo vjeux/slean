@@ -22,6 +22,11 @@
 //! wins once slean-sat's checker accepts its proof against the problem; a satisfiable verdict is
 //! instance 0's, so counterexamples stay the binary's. Proofs, and so certificates and `.olean`
 //! files, may then differ from the default mode's.
+//!
+//! `SLEAN_SAT_CACHE=<dir>` (spec 028 FR8, opt-in) keeps every in-process answer in `<dir>`, keyed by
+//! the BLAKE3 hash of the problem, the arguments, the solver's signature and the portfolio size, and
+//! answers a query from it when the recorded search time fits the query's timeout: the same
+//! verdict, model and proof bytes as solving (the solver is deterministic).
 
 use super::external::{sat_options_to_args, throw_sat_timeout};
 use lean_obj::{LArray, Nat};
@@ -41,6 +46,8 @@ type Res<T> = Result<T, Exception>;
 struct Config {
     on: bool,
     log: Option<PathBuf>,
+    /// `SLEAN_SAT_CACHE`: the directory of the persistent answer cache (spec 028 FR8).
+    cache: Option<PathBuf>,
     /// Solver instances raced per query (1: no portfolio).
     portfolio: usize,
 }
@@ -59,6 +66,9 @@ fn config() -> &'static Config {
             // solver call of the corpus); a portfolio solves in process anyway.
             on: portfolio > 1 || std::env::var_os("SLEAN_SAT_INPROCESS").is_none_or(|v| v != "0"),
             log: std::env::var_os("SLEAN_SAT_INPROCESS_LOG").map(PathBuf::from),
+            cache: std::env::var_os("SLEAN_SAT_CACHE")
+                .filter(|d| !d.is_empty())
+                .map(PathBuf::from),
             portfolio,
         }
     })
@@ -311,14 +321,47 @@ pub fn sat_query(
             .is_some_and(lean_calls::init::system::cancel_token::is_set_export)
     };
     let portfolio = config().portfolio;
+    // `SLEAN_SAT_CACHE` (spec 028 FR8): an answer found for this very problem, arguments,
+    // solver and portfolio, in less time than this query's budget, is the answer.
+    let cache = config()
+        .cache
+        .as_deref()
+        .map(|dir| (dir, cache::key(dimacs, &args, portfolio)));
+    if let Some((dir, key)) = &cache
+        && let Some(e) = cache::load(dir, key)
+        && e.solve_ms < budget_ms
+        && std::fs::write(proof_output, &e.proof).is_ok()
+    {
+        let outcome = match e.model {
+            None => Outcome::Unsat,
+            Some(model) => Outcome::Sat(model.iter().map(|&v| (v > 0, v.unsigned_abs())).collect()),
+        };
+        return verdict(m, outcome).map(Some);
+    }
+    let started = std::time::Instant::now();
     let Some((outcome, proof, _instance)) =
         run(&args, portfolio, dimacs, budget_ms, &mut cancelled)
     else {
         return Ok(None);
     };
+    let solve_ms = started.elapsed().as_millis() as u64;
     // The binary writes its proof file, whatever the verdict.
     if std::fs::write(proof_output, &proof).is_err() {
         return Ok(None);
+    }
+    if let Some((dir, key)) = &cache {
+        let model = match &outcome {
+            Outcome::Unsat => Some(None),
+            Outcome::Sat(a) => Some(Some(
+                a.iter()
+                    .map(|&(b, i)| if b { i as i64 } else { -(i as i64) })
+                    .collect::<Vec<i64>>(),
+            )),
+            _ => None,
+        };
+        if let Some(model) = model {
+            cache::store(dir, key, model.as_deref(), solve_ms, &proof);
+        }
     }
     // The identity log compares the binary's run with its in-process twin, not with a portfolio.
     if logging() && portfolio == 1 {
@@ -386,4 +429,57 @@ pub fn log_line(line: &str) {
 /// Whether `SLEAN_SAT_INPROCESS_LOG` asks for the identity evidence.
 pub fn logging() -> bool {
     config().log.is_some()
+}
+
+/// `SLEAN_SAT_CACHE`'s files (spec 028 FR8): `<dir>/<key>.lrat`, the proof as the solver wrote it,
+/// and `<dir>/<key>.meta`, the rest (slean-sat's `cache` text), each written to a temporary file
+/// renamed into place, the metadata last. A key names one problem, solver and arguments, whose
+/// answers (the solver being deterministic) are all the same.
+mod cache {
+    use slean_sat::cache::{Entry, meta};
+    use std::path::Path;
+
+    /// BLAKE3 of the format, the linked solver's signature, the portfolio size, the arguments
+    /// and the DIMACS problem.
+    pub fn key(dimacs: &[u8], args: &[String], portfolio: usize) -> String {
+        let mut h = blake3::Hasher::new();
+        h.update(b"slean-sat-cache 1\0");
+        h.update(slean_cadical::signature().as_bytes());
+        h.update(format!("\0portfolio={portfolio}").as_bytes());
+        for a in args {
+            h.update(b"\0");
+            h.update(a.as_bytes());
+        }
+        h.update(b"\0dimacs\0");
+        h.update(dimacs);
+        h.finalize().to_hex().to_string()
+    }
+
+    /// The entry under `key`; `None` for a miss, a damaged entry included.
+    pub fn load(dir: &Path, key: &str) -> Option<Entry> {
+        let meta = std::fs::read_to_string(dir.join(format!("{key}.meta"))).ok()?;
+        let proof = std::fs::read(dir.join(format!("{key}.lrat"))).ok()?;
+        Entry::read(&meta, proof)
+    }
+
+    /// Records an answer under `key` (a failure to write only loses the entry).
+    pub fn store(dir: &Path, key: &str, model: Option<&[i64]>, solve_ms: u64, proof: &[u8]) {
+        static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+        let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let put = |name: &str, bytes: &[u8]| -> std::io::Result<()> {
+            let tmp = dir.join(format!("{name}.tmp.{}.{n}", std::process::id()));
+            std::fs::write(&tmp, bytes)?;
+            std::fs::rename(&tmp, dir.join(name)).inspect_err(|_| {
+                let _ = std::fs::remove_file(&tmp);
+            })
+        };
+        let _ = std::fs::create_dir_all(dir)
+            .and_then(|()| put(&format!("{key}.lrat"), proof))
+            .and_then(|()| {
+                put(
+                    &format!("{key}.meta"),
+                    meta(model, solve_ms, proof.len()).as_bytes(),
+                )
+            });
+    }
 }

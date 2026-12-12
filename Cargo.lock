@@ -1685,6 +1685,7 @@ dependencies = [
 name = "slean-sym"
 version = "0.0.0"
 dependencies = [
+ "blake3",
  "lean-calls",
  "lean-containers",
  "lean-obj",

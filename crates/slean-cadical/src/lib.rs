@@ -53,6 +53,8 @@ unsafe extern "C" {
     fn solver_close_proof_trace(s: *mut CSolver, print: bool);
     #[link_name = "_ZN7CaDiCaL6Solver9terminateEv"]
     fn solver_terminate(s: *mut CSolver);
+    #[link_name = "_ZN7CaDiCaL6Solver9signatureEv"]
+    fn solver_signature() -> *const c_char;
 
     fn fmemopen(buf: *mut c_void, size: usize, mode: *const c_char) -> *mut CFile;
     fn open_memstream(ptr: *mut *mut c_char, size: *mut usize) -> *mut CFile;
@@ -281,4 +283,12 @@ impl Terminator<'_> {
         // SAFETY: see `Sync`; the solver lives as long as the `Solving` handle this borrows.
         unsafe { solver_terminate(self.raw) }
     }
+}
+
+/// `CaDiCaL::Solver::signature ()`: the linked solver's name and version (`cadical-2.1.2`).
+pub fn signature() -> String {
+    // SAFETY: a static member function returning a pointer to a static NUL-terminated string.
+    unsafe { std::ffi::CStr::from_ptr(solver_signature()) }
+        .to_string_lossy()
+        .into_owned()
 }

@@ -25,3 +25,5 @@ slean-rt = { path = "../slean-rt" }
 slean-sat = { path = "../slean-sat" }
 # perf-sat: bv_decide's CaDiCaL in process, opt-in (spec 028 FR5).
 slean-cadical = { path = "../slean-cadical" }
+# perf-sat: the persistent answer cache's keys (spec 028 FR8).
+blake3 = { version = "1", features = ["pure"] }

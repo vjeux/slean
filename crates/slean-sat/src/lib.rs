@@ -9,7 +9,10 @@
 //!   flat-array architecture of FastLRAT (<https://github.com/0xekez/FastLRAT>): one word buffer
 //!   for the formula and the proof, a byte per atom for the assignment with an undo trail.
 
+//! - [`cache`]: the entries of the persistent cache of solver answers (`SLEAN_SAT_CACHE`).
+
 #![forbid(unsafe_code)]
 
+pub mod cache;
 pub mod lrat;
 pub mod rng;
