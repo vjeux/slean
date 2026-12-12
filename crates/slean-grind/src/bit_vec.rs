@@ -148,7 +148,7 @@ fn mk_bool_lit(g: &mut GoalM<'_>, b: bool) -> Res<Expr> {
 }
 
 fn infer_type(g: &mut GoalM<'_>, e: &Expr) -> Res<Expr> {
-    lean_calls::lean::meta::basic::infer_type(meta(g), e.clone())
+    crate::meta_calls::infer_type(meta(g), e.clone())
 }
 
 fn eq_refl(ty: Expr, b: Expr) -> Expr {

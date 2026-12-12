@@ -140,7 +140,7 @@ fn mk_candidate(g: &mut GoalM<'_>, a: &ArgInfo, b: &ArgInfo, i: usize) -> Res<Sp
     } else {
         (b.arg.clone(), a.arg.clone())
     };
-    let eq = lean_calls::lean::meta::app_builder::mk_eq(meta(g), lhs, rhs)?;
+    let eq = crate::meta_calls::mk_eq(meta(g), lhs, rhs)?;
     let eq = slean_sym::canon::sym_canon(crate::handles::sym(g), eq)?;
     let eq = slean_sym::sym_m::share_common(crate::handles::sym(g), eq)?;
     let n = Nat::from_u64(i as u64);

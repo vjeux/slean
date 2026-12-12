@@ -14,8 +14,8 @@ use super::reify::{
 };
 use crate::arith::model_util::is_interpreted_term;
 use crate::handles::Res;
+use crate::meta_calls::{infer_type, is_def_eq};
 use lean_calls::init::data::rat::basic as rat;
-use lean_calls::lean::meta::basic::{infer_type, is_def_eq};
 use lean_calls::lean::meta::lit_values::{get_int_value_q, get_nat_value_q};
 use lean_calls::lean::meta::tactic::grind::arith::linear::types::LINEAR_EXT;
 use lean_calls::lean::meta::tactic::grind::types::has_term_at_root;

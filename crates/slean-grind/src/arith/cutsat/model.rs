@@ -9,8 +9,8 @@
 
 use crate::arith::model_util::is_interpreted_term;
 use crate::handles::{Res, get_goal, meta};
+use crate::meta_calls::{infer_type, is_def_eq};
 use lean_calls::init::data::rat::basic as rat;
-use lean_calls::lean::meta::basic::{infer_type, is_def_eq};
 use lean_calls::lean::meta::lit_values::{
     get_int_value_q, get_lit_value_modulus_q, get_nat_value_q,
 };

@@ -20,11 +20,12 @@ use crate::handles::{
     Res, config, core, grind, grind_ctx, is_tracing_enabled, meta, report_issue, sym, throw_error,
     trace_goal, with_inc_rec_depth,
 };
+use crate::meta_calls::mk_eq_refl;
+use crate::meta_calls::{get_level, is_prop, type_former_type_level};
+use crate::meta_calls::{infer_type, is_def_eq_d, whnf};
 use crate::split_info::{add_lookahead_candidate, add_split_candidate};
 use crate::types_solvers::solvers_internalize;
-use lean_calls::lean::meta::app_builder::mk_eq_refl;
-use lean_calls::lean::meta::basic::{infer_type, is_def_eq_d, is_inductive_predicate, whnf};
-use lean_calls::lean::meta::infer_type::{get_level, is_prop, type_former_type_level};
+use lean_calls::lean::meta::basic::is_inductive_predicate;
 use lean_calls::lean::meta::lit_values::{
     get_bit_vec_value_q, get_char_value_q, get_fin_value_q, get_int_value_q, get_nat_value_q,
     get_string_value_q, get_u_int8_value_q, get_u_int16_value_q, get_u_int32_value_q,

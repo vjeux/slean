@@ -7,15 +7,16 @@
 //! lean-calls; entries from export!.
 
 use crate::handles::Res;
+use crate::meta_calls::is_proof;
+use crate::meta_calls::is_prop;
+use crate::meta_calls::{infer_type, whnf};
 use lean_calls::lean::core_m::mk_fresh_user_name;
 use lean_calls::lean::environment::environment_find_q_;
 use lean_calls::lean::local_context::local_context_set_kind;
 use lean_calls::lean::message::of_const_name;
 use lean_calls::lean::meta::basic::{
-    f_var_id_get_decl, infer_type, is_inductive_predicate_q, mk_fresh_expr_m_var_at, whnf,
+    f_var_id_get_decl, is_inductive_predicate_q, mk_fresh_expr_m_var_at,
 };
-use lean_calls::lean::meta::infer_type::is_proof;
-use lean_calls::lean::meta::infer_type::is_prop;
 use lean_calls::lean::meta::recursor_info::{mk_recursor_info, num_indices, num_minors};
 use lean_calls::lean::meta::tactic::assert::{assert, assert_ext};
 use lean_calls::lean::meta::tactic::cases::generalize_indices_prime;

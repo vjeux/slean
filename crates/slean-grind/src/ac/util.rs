@@ -7,8 +7,9 @@
 //! export!.
 
 use crate::handles::{Res, config, grind_ctx, meta, sym, throw_error, trace};
-use lean_calls::lean::meta::basic::{infer_type, is_def_eq, mk_fresh_expr_m_var, whnf};
-use lean_calls::lean::meta::infer_type::get_level;
+use crate::meta_calls::get_level;
+use crate::meta_calls::{infer_type, is_def_eq, whnf};
+use lean_calls::lean::meta::basic::mk_fresh_expr_m_var;
 use lean_calls::lean::meta::sym::synth_instance::synth_instance_q;
 use lean_calls::lean::meta::tactic::grind::ac::types::AC_EXT;
 use lean_calls::lean::meta::tactic::grind::arith::comm_ring::ring_id::{

@@ -13,9 +13,9 @@ use super::order_m::{
     weight_le, weight_lt,
 };
 use crate::handles::{Res, meta, sym, trace};
+use crate::meta_calls::infer_type;
 use crate::order::order_m::{cnstr_pp, to_propagate_pp};
 use lean_calls::lean::meta::app_builder::{mk_of_eq_false_core, mk_of_eq_true_core};
-use lean_calls::lean::meta::basic::infer_type;
 use lean_calls::lean::meta::dec_level::get_dec_level;
 use lean_calls::lean::meta::sym::synth_instance::synth_instance;
 use lean_calls::lean::meta::tactic::grind::order::proof::{

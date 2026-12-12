@@ -9,9 +9,9 @@
 //! export!.
 
 use crate::handles::{Res, get_goal, meta, sym, trace};
+use crate::meta_calls::get_level;
+use crate::meta_calls::infer_type;
 use lean_calls::init::meta::defs::append_index_after;
-use lean_calls::lean::meta::basic::infer_type;
-use lean_calls::lean::meta::infer_type::get_level;
 use lean_calls::lean::meta::sym::sym_m::share_common;
 use lean_calls::lean::meta::tactic::grind::simp::preprocess_light;
 use lean_calls::lean::meta::tactic::grind::types::{

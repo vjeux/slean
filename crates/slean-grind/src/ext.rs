@@ -8,8 +8,9 @@
 use crate::handles::{
     Res, grind, instantiate_mvars, meta, report_issue, sym, trace, with_new_mctx_depth,
 };
+use crate::meta_calls::infer_type;
 use lean_calls::lean::meta::basic::{
-    forall_meta_telescope_reducing, infer_type, mk_const_with_fresh_m_var_levels, mk_lambda_f_vars,
+    forall_meta_telescope_reducing, mk_const_with_fresh_m_var_levels, mk_lambda_f_vars,
 };
 use lean_calls::lean::meta::sym::sym_m::get_false_expr;
 use lean_calls::lean::meta::sym::synth_instance::synth_instance_and_assign;
@@ -57,7 +58,7 @@ fn match_term(g: &mut GoalM<'_>, p: &Expr, e: &Expr) -> Res<bool> {
         meta(g).modify_mctx(|mctx| assign_exp(mctx, id, v));
         return Ok(true);
     }
-    lean_calls::lean::meta::basic::is_def_eq(meta(g), p.clone(), e.clone())
+    crate::meta_calls::is_def_eq(meta(g), p.clone(), e.clone())
 }
 
 /// `instantiateExtTheorem thm e`: the instance of `thm` whose conclusion matches `e : lhs = rhs`,
@@ -85,10 +86,9 @@ pub fn instantiate_ext_theorem(g: &mut GoalM<'_>, thm: &ExtTheorem, e: Expr) -> 
         let Some([alpha2, lhs2, rhs2]) = app_of(&h2, &args2, EQ.get(), 3) else {
             return Ok(());
         };
-        let matched =
-            lean_calls::lean::meta::basic::is_def_eq(meta(g), alpha.clone(), alpha2.clone())?
-                && match_term(g, lhs2, &lhs)?
-                && match_term(g, rhs2, &rhs)?;
+        let matched = crate::meta_calls::is_def_eq(meta(g), alpha.clone(), alpha2.clone())?
+            && match_term(g, lhs2, &lhs)?
+            && match_term(g, rhs2, &rhs)?;
         if !matched {
             let msg = m!(
                 "failed to apply extensionality theorem `",

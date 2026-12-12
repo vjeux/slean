@@ -421,9 +421,7 @@ pub fn push_not(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
         body.clone(),
         binder_info,
     );
-    if b.loose_bvar_range() == 0
-        && lean_calls::lean::meta::infer_type::is_prop(meta(d), alpha.clone())?
-    {
+    if b.loose_bvar_range() == 0 && crate::meta_calls::is_prop(meta(d), alpha.clone())? {
         let nb = mk_not_s(d, b.clone())?;
         let a2 = mk_and_s(d, alpha.clone(), nb)?;
         return Ok(step(
@@ -578,7 +576,7 @@ pub fn simp_exists(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
         }
     }
     if b.loose_bvar_range() == 0 {
-        if lean_calls::lean::meta::infer_type::is_prop(meta(d), alpha.clone())? {
+        if crate::meta_calls::is_prop(meta(d), alpha.clone())? {
             let a2 = mk_and_s(d, alpha.clone(), b.clone())?;
             return Ok(step(
                 a2,
@@ -747,7 +745,7 @@ fn is_const_of(e: &Expr, n: &Name) -> bool {
 
 /// `isProp e` (`Meta.isProp`).
 fn is_prop_m(d: &mut SimpM<'_>, e: &Expr) -> Res<bool> {
-    lean_calls::lean::meta::infer_type::is_prop(meta(d), e.clone())
+    crate::meta_calls::is_prop(meta(d), e.clone())
 }
 
 /// The quantified-disjunct cases of `simpForall` (`Grind.forall_forall_or` when the quantified
@@ -786,7 +784,7 @@ fn simp_forall_or(
         alpha.clone(),
         |m, a| {
             let t = lean_calls::lean::expr::instantiate1(&beta_raw, &a);
-            lean_calls::lean::meta::infer_type::get_level(m, t)
+            crate::meta_calls::get_level(m, t)
         },
     )?;
     let lifted = lean_calls::lean::expr::lift_loose_b_vars(&p_raw, &Nat::small(0), &Nat::small(1));
@@ -850,7 +848,7 @@ pub fn simp_forall(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
             if is_const_of(&bm, TRUE.get()) {
                 // `d` may be a type, e.g. after `∀ t : α, p t`'s body became `True`.
                 let t = get_true_expr(sym(d))?;
-                let lvl = lean_calls::lean::meta::infer_type::get_level(meta(d), dom.clone())?;
+                let lvl = crate::meta_calls::get_level(meta(d), dom.clone())?;
                 return Ok(step_done(
                     t,
                     Expr::app(konst(IMPLIES_TRUE.get(), List::from_vec(vec![lvl])), dom),
@@ -894,7 +892,7 @@ pub fn simp_forall(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
             }
         } else if is_const_of(&dm, FALSE.get()) {
             let p = Expr::lam(var_name.clone(), dom.clone(), b.clone(), info);
-            let ty = lean_calls::lean::meta::basic::infer_type(meta(d), p.clone())?;
+            let ty = crate::meta_calls::infer_type(meta(d), p.clone())?;
             let expected = Expr::forall_e(
                 var_name.clone(),
                 dom.clone(),

@@ -6,12 +6,14 @@
 //! lean-calls; entries from export!.
 
 use crate::handles::{Res, core, meta, report_issue, sym};
+use crate::meta_calls::{infer_type, is_def_eq_d};
+use crate::meta_calls::{mk_eq, mk_expected_prop_hint};
 use lean_calls::lean::environment::{contains as env_contains, contains_on_branch};
 use lean_calls::lean::expr::get_forall_arity;
 use lean_calls::lean::meta::app_builder::{
-    mk_app_opt_m, mk_eq, mk_expected_prop_hint, mk_expected_type_hint, mk_h_eq, mk_no_confusion,
+    mk_app_opt_m, mk_expected_type_hint, mk_h_eq, mk_no_confusion,
 };
-use lean_calls::lean::meta::basic::{infer_type, is_def_eq_d, is_level_def_eq, whnf_d};
+use lean_calls::lean::meta::basic::{is_level_def_eq, whnf_d};
 use lean_calls::lean::meta::injective::{
     get_ctor_app_indices_q, mk_h_injective_theorem_name_for, mk_injective_theorem_name_for,
 };

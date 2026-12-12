@@ -483,8 +483,7 @@ fn rewrite_eq(g: &mut GoalM<'_>, a: &Expr, b: &Expr) -> Res<Option<(Expr, Expr, 
     if !crate::goal_types::has_same_type(crate::handles::meta(g), a.clone(), b.clone())? {
         return Ok(None);
     }
-    let eq =
-        lean_calls::lean::meta::app_builder::mk_eq(crate::handles::meta(g), a.clone(), b.clone())?;
+    let eq = crate::meta_calls::mk_eq(crate::handles::meta(g), a.clone(), b.clone())?;
     let eq = slean_sym::sym_m::share_common(crate::handles::sym(g), eq)?;
     let r = apply_homo_q(g, eq.clone())?;
     Ok(r.get().map(|p| (eq, p.fst().clone(), p.snd().clone())))
@@ -608,7 +607,7 @@ pub fn mk_homo_pred_instances(
         let xs = lean_obj::LArray::from_vec(args[args.len() - arity..].to_vec());
         let r = lean_calls::lean::meta::app_builder::mk_app_m(m, thm.decl_name().clone(), xs)
             .and_then(|proof| {
-                let ty = lean_calls::lean::meta::basic::infer_type(m, proof.clone())?;
+                let ty = crate::meta_calls::infer_type(m, proof.clone())?;
                 Ok((proof, ty))
             });
         match r {
@@ -682,7 +681,7 @@ pub fn validate_homo_theorem(m: &mut lean_types::monad::MetaM<'_>, decl_name: &N
                 }
                 for j in 0..xs.len() {
                     if covered[j] {
-                        let ty_y = lean_calls::lean::meta::basic::infer_type(m, xs[j].clone())?;
+                        let ty_y = crate::meta_calls::infer_type(m, xs[j].clone())?;
                         if lean_calls::lean::expr::contains_f_var(&ty_y, &fvar_of(&xs[i])) {
                             covered[i] = true;
                             changed = true;
@@ -701,8 +700,8 @@ pub fn validate_homo_theorem(m: &mut lean_types::monad::MetaM<'_>, decl_name: &N
             if covered[i] {
                 continue;
             }
-            let x_ty = lean_calls::lean::meta::basic::infer_type(m, x.clone())?;
-            let msg = if lean_calls::lean::meta::infer_type::is_prop(m, x_ty.clone())? {
+            let x_ty = crate::meta_calls::infer_type(m, x.clone())?;
+            let msg = if crate::meta_calls::is_prop(m, x_ty.clone())? {
                 slean_core::m!(
                     "invalid `[grind hom]` theorem, `",
                     lean_calls::lean::message::of_const_name(dn.clone(), false),
@@ -851,7 +850,7 @@ pub fn add_homo_pred_attr(
     use slean_meta::basic::{LocalDeclExt as _, MetaOps as _};
     let info = slean_core::rt::monad_env::get_const_info(m, decl_name.clone())?;
     let ty = lean_calls::lean::declaration::r_type(&info);
-    if !lean_calls::lean::meta::infer_type::is_prop(m, ty.clone())? {
+    if !crate::meta_calls::is_prop(m, ty.clone())? {
         return slean_meta::synth_instance::throw_error(
             m,
             m!(

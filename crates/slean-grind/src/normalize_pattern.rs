@@ -298,7 +298,7 @@ fn go_arg(
         if arg.has_expr_mvar() || arg.has_level_mvar() {
             return Ok(dont_care());
         }
-        if lean_calls::lean::meta::infer_type::is_proof(m, arg.clone())? {
+        if crate::meta_calls::is_proof(m, arg.clone())? {
             return Ok(dont_care());
         }
         let arg = crate::e_match_theorem::expand_offset_patterns(core(m), &arg)?;
