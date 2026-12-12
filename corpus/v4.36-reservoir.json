@@ -569,7 +569,7 @@
     {
       "name": "leanprover-community/REPL",
       "url": "https://github.com/leanprover-community/repl",
-      "rev": "ca348e9dcc2eeb58e88af4b4324214e248b2d7f9",
+      "rev": "1b9fdf8ab81e52ba8651207c07e405129de2ffbe",
       "pinned_toolchain": "leanprover/lean4:v4.36.0"
     },
     {

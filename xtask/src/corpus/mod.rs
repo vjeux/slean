@@ -15,6 +15,7 @@ pub mod bench;
 pub mod bisect;
 pub mod closure;
 pub mod compare;
+pub mod golden;
 pub mod manifest;
 pub mod prepare;
 pub mod report;
@@ -70,6 +71,18 @@ struct CorpusArgs {
     /// is usually the faster lead).
     #[arg(long)]
     explain_oleans: bool,
+    /// `golden`: a side, `TREE=TOOLCHAIN` (a build tree and the toolchain that built it).
+    #[arg(long)]
+    side: Vec<String>,
+    /// `golden`: the directory of the tree the tests run in.
+    #[arg(long, default_value = ".")]
+    golden_cwd: String,
+    /// `golden`: the tests' directory, relative to `--golden-cwd` (`*.in`, `*.expected.out`).
+    #[arg(long, default_value = "test")]
+    golden_tests: String,
+    /// `golden`: seconds before a test is stopped.
+    #[arg(long, default_value_t = 600)]
+    golden_timeout: u64,
     /// `bench`: count user-space instructions too (`perf stat`).
     #[arg(long)]
     instructions: bool,
@@ -237,6 +250,30 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         }
         "run" => run_corpus(&a),
         "bisect" => run_bisect(&a),
+        "golden" => {
+            let sides = a
+                .side
+                .iter()
+                .map(|s| golden::parse_side(s))
+                .collect::<Result<Vec<_>, _>>()?;
+            let out = a
+                .out
+                .clone()
+                .unwrap_or_else(|| std::env::temp_dir().join("corpus-golden"));
+            let rows = golden::run(
+                &sides,
+                &a.golden_cwd,
+                &a.golden_tests,
+                &a.command_args,
+                &out,
+                a.golden_timeout,
+            )?;
+            for l in golden::report(&rows, sides.len()) {
+                println!("{l}");
+            }
+            println!("outputs: {}", out.display());
+            Ok(())
+        }
         "bench" => {
             let tree = a.files.first().ok_or(
                 "usage: cargo xtask corpus bench <tree> --toolchain DIR... -- lake build …",

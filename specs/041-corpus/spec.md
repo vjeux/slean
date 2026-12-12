@@ -27,6 +27,7 @@ Lean's tests, lean-bench and Mathlib show slean's compatibility and speed on cod
 - **FR8 — Bisection to a port.** `corpus bisect <report> --package P` MUST compile each module whose outputs differ again with the command line its reference trace records, in a copy of the reference build tree at the path the builds ran in, by the reference (whose outputs must be its build's, else the module is skipped as not deterministic), by slean with every port and with none (a module still differing with none is reported as not a port's), and then search the Rust ports by groups down to single modules (spec 040 FR21), confirming each culprit with every other port on. For each culprit it then names the entry points whose results differ from Lean's (`SLEAN_RUST_CHECK` with the other culprits off) and says whether keeping Lean's results gives the reference's outputs. With `--keep-check-logs DIR` it keeps each culprit's check log (with `SLEAN_RUST_CHECK_VERBOSE`: where each differing result or state differs). A traced command that reads the runner's per-run toolchain copy (a plugin such as Lake's shared library) gets that copy recreated for the side that compiles; a reference recompile that fails is reported with its output.
 - **FR9 — No-op rebuilds.** Each successful build MUST be followed by `lake build` again in the same tree, timed like the build; its exit code and the files it writes (a no-op rebuild writes none) MUST be compared between the sides, and its speedup, from each side's fastest no-op rebuild, reported only for agreeing packages.
 - **FR10 — Benchmarks of one command.** `corpus bench` MUST run one command in one tree with each given toolchain (its `bin/` first on `PATH`, the build environment of FR2), alternating their order every round, fail on a nonzero exit, and report each toolchain's minimum, median and maximum wall time and its peak RSS.
+- **FR11 — A package's own golden tests.** `corpus golden --side TREE=TOOLCHAIN… [--golden-cwd D] [--golden-tests T] -- CMD…` MUST run, in each side's build tree, every `D/T/*.in` that has a `*.expected.out` (in bytewise name order) through `CMD` in `D` (its program from the side's toolchain `bin/` when it names no directory), the input on stdin, stdout and stderr into one file, with the side's toolchain `bin/` first on `PATH`, as a package's own test script runs them (the REPL's `test.sh`); and report each side's output against the expected one and the sides' outputs against each other, byte for byte.
 
 ## Verification plan
 
@@ -42,6 +43,7 @@ Lean's tests, lean-bench and Mathlib show slean's compatibility and speed on cod
 | FR8 | `bisection_replays_the_traced_compilation`; `xtask corpus` | unit, corpus |
 | FR9 | `noop_rebuilds_are_timed_for_agreeing_packages`; `xtask corpus` | unit, corpus |
 | FR10 | `bench_summaries_are_min_median_max`; `xtask corpus bench` | unit, corpus |
+| FR11 | `golden_tests_compare_each_side_with_expected_and_each_other`; `xtask corpus golden` | unit, corpus |
 
 ## Decision log
 
