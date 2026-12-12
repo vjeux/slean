@@ -48,7 +48,6 @@ Lean.Elab.BuiltinTerm: Lean.Elab.Term.withMacroExpansion._at_.Lean.Elab.Term.ela
 Lean.Elab.BuiltinTerm: Lean.Elab.addCompletionInfo._at_.Lean.Elab.Term.elabCompletion.spec_0 = fn add_completion_info_at_elab_completion(m: &mut lean_types::monad::TermM<'_>, info: lean_types::lean::elab::info_tree::types::CompletionInfo) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception>
 # Elaborator core's Diagnostics ports: logInfo as Meta.reportDiag and Simp.reportDiag specialize it.
 # Lean.Meta.WrapInstance's monad-generic calls, specialized to MetaM at wrapInstance.go.
-Lean.Meta.WrapInstance: Lean.recordExtraModUseFromDecl._at_._private.Lean.Meta.WrapInstance.0.Lean.Meta.wrapInstance.go.spec_13 = fn record_extra_mod_use_from_decl_at_wrap_instance(m: &mut lean_types::monad::MetaM<'_>, decl_name: lean_types::init::prelude::Name, is_meta: bool) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception>
 # The tactic-meta track's FunInd port: MatcherApp.transform at MetaM and at FunInd's M2 (StateT (Array MVarId) (StateT (Array Expr) MetaM)), and matchMatcherApp? at FunInd's M, as the module's compiled code specializes them (the Rust port passes Rust closures).
 # Lean.Meta.Native's monad-generic calls, specialized to MetaM at nativeEqTrue.
 # Lean.Meta.Eval's evalConst, specialized to MetaM at evalExprCore.
