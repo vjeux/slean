@@ -36,6 +36,7 @@ They must be indistinguishable from Lean's. A file written by slean is the file 
 - **FR13 — The sorry warning without the original.** `warnIfUsesSorry` MUST find the `sorry` it names in Rust as Lean/AddDecl.lean does: `Declaration.forEachSorryM` in `MetaM` with `{}` context and state (binders entered with fresh free variables, so the name generator advances as the original's does), the first synthetic `sorry` else the first, each under `addMessageContext`; `warn.sorry` off or an error already logged: no warning.
 - **FR14 — Environment linter snapshots without the original.** `snapshotEnvLinterOptions` MUST record, in Rust, each registered environment linter option's value under `getLinterOptions` (checked options and `linterSetsExt`'s sets) in `envLinterSnapshotExt` for every declaration that is neither auxiliary nor private, through `CoreM`'s `modifyEnv`.
 - **FR15 — addDecl's traces and profile without the original.** `addDeclCore` MUST run in Rust under its `addDecl` trace node (`adding declarations [names]`) with each exporting decision traced as Lean/AddDecl.lean does, and `doAdd` under `profileitM "type checking"` and its `Kernel` trace node (`typechecking declarations [names]`): the traces and the profiler no longer send it to the compiled original.
+- **FR16 — Builtin keyed attributes without the original.** A `KeyedDeclsAttribute`'s builtin attribute (`builtin_term_elab`, `builtin_tactic`, …) applied to a declaration MUST run in Rust as Lean/KeyedDeclsAttribute.lean's `init` does: global only (`throwAttrMustBeGlobal`), the key evaluated, a declaration of the value type declared with `declareBuiltin` as `addBuiltin valueType attrDecl key declName decl` and then `onAdded`, any other type `throwAttrDeclNotOfExpectedType`'s error.
 
 Heartbeat parity for these ports follows spec 001 FR5 (deferred until after the port, DEC-4 there).
 
@@ -58,6 +59,7 @@ Heartbeat parity for these ports follows spec 001 FR5 (deferred until after the 
 | FR13 | `oracle slean-tests` (tests/lean/env/warn_if_uses_sorry.lean: sorries under binders, in let bodies, two in one declaration, a tactic sorry, an error first, the option off) | integration |
 | FR14 | `oracle mathlib-modules` (Batteries registers environment linters; the snapshots are part of each module's .olean, compared byte for byte) | corpus |
 | FR15 | `oracle slean-tests` (tests/lean/env/add_decl_traces.lean, tests/lean/env/add_decl_traces_module.lean: addDecl and Kernel traces of theorems, definitions, an inductive and private declarations, with and without the module system) | integration |
+| FR16 | `oracle slean-tests` (tests/lean/env/kda_builtin_attribute_add.lean: a builtin tactic, a wrong type, a local use); `oracle lean-tests` (tests/elab/175.lean) | integration |
 
 `oracle slean-tests` runs tests/lean/env: async_branches.lean, extension_modes.lean, realizations.lean, scoped_local_entries.lean, unhygienic_run.lean, extra_mod_uses_generic.lean and postprocess_traces_builtins.lean (FR4), import_phases.lean (FR5), extension_autoparams.lean (FR7: every extension registration written without `name`).
 
