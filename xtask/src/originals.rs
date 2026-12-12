@@ -14,6 +14,8 @@ pub const USAGE: &str = "  originals [--root DIR]
       original's), the globals, aliases and scalar globals copied from an original, and the
       hand-written lookups (`original::<F>(\"sym\")`, `original_addr`, `original_global`). All of
       them must reach 0 for the all-Rust binary. --root: the checkout to count (default this one).
+      --forwards: column (a)'s entries, one per line (owner, module, symbol), to plan an owner's
+      remaining ports module by module.
 ";
 
 /// One owner's counts.
@@ -606,6 +608,26 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
                 "{o}\t{at}\t{}\t{src}",
                 if c { "captures" } else { "no-move" }
             );
+        }
+        return Ok(());
+    }
+    // --forwards: every forward of an unported declaration, per owner (owner, module, symbol):
+    // column (a)'s entries, for planning an owner's remaining ports module by module.
+    if args.iter().any(|a| a == "--forwards") {
+        let (ported, _) = crate::remaining::port_entries(&root);
+        let mut rows = vec![];
+        if let Ok(dirs) = std::fs::read_dir(root.join("crates")) {
+            for d in dirs.flatten() {
+                if let Ok(t) = std::fs::read_to_string(d.path().join("src/gen/exports.rs")) {
+                    for (m, s) in unported_forwards(&t, &ported) {
+                        rows.push(format!("{}\t{m}\t{s}", crate::porting::owner(&m)));
+                    }
+                }
+            }
+        }
+        rows.sort();
+        for r in rows {
+            println!("{r}");
         }
         return Ok(());
     }
