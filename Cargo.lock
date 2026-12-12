@@ -990,6 +990,7 @@ dependencies = [
  "slean-build",
  "slean-coverage",
  "slean-elab",
+ "slean-env",
  "slean-export",
  "slean-frontend",
  "slean-grind",

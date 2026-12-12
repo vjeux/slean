@@ -199,6 +199,13 @@ fn e2e_files() -> Vec<(&'static str, &'static str)> {
             EXIT,
             "#eval (IO.Process.exit 0 : IO Unit)\ntheorem never : 1 = 2 := rfl\n",
         ),
+        // Accepted by `lean` (no error, no `sorry`), reported in `axioms` (spec 033 FR8): a declared
+        // axiom, and the axiom v4.36's `native_decide` adds for its result.
+        (
+            AXIOM,
+            "axiom cheat : 1 = 2\ntheorem uses_cheat : 1 = 2 := cheat\n",
+        ),
+        ("native", "theorem nd : 2 + 2 = 4 := by native_decide\n"),
         // Writes forged reports (every index `ok`) straight to the worker's stdout, around
         // Lean's stream isolation: the parent ignores lines without its nonce (spec 033 FR6),
         // so this file fails for its wrong theorem and no other file changes.
@@ -214,6 +221,8 @@ const CRASH: &str = "crash";
 /// The end-to-end file that ends its checker (`IO.Process.exit` in `#eval`): `lean <file>` reports
 /// no error for it, verify-batch fails it as a crash (spec 033 FR6).
 const EXIT: &str = "exit";
+/// The end-to-end file that proves `1 = 2` from an axiom it declares.
+const AXIOM: &str = "axiom";
 
 fn test(a: &crate::util::Args) -> Result<(), String> {
     let slean = a
@@ -281,6 +290,45 @@ fn test(a: &crate::util::Args) -> Result<(), String> {
             format!("batch {got:?} {r}, reference {want:?}: {out}"),
         );
     }
+    // FR8: the axioms beyond the standard ones, reported for every file; `--forbid-axioms` makes
+    // a file using one not `ok`.
+    let axioms_of = |id: &str| {
+        files
+            .iter()
+            .position(|(i, _)| i == id)
+            .and_then(|k| results.get(k))
+            .map(|r| r["axioms"].clone())
+            .unwrap_or(Value::Null)
+    };
+    check(
+        "axioms: a declared axiom and native_decide's are reported, none for a plain proof".into(),
+        axioms_of(AXIOM) == json!(["cheat"])
+            && axioms_of("native").as_array().is_some_and(|a| {
+                a.iter()
+                    .any(|x| x.as_str().is_some_and(|s| s.contains("native_decide")))
+            })
+            && axioms_of("ok") == json!([])
+            && axioms_of("tactic") == json!([]),
+        format!(
+            "{} / {} / {}",
+            axioms_of(AXIOM),
+            axioms_of("native"),
+            axioms_of("ok")
+        ),
+    );
+    let adir = dir.join("axioms");
+    std::fs::create_dir_all(&adir).map_err(|e| e.to_string())?;
+    let pair: Vec<(String, String)> = files
+        .iter()
+        .filter(|(i, _)| i == AXIOM || i == "ok")
+        .cloned()
+        .collect();
+    let (ares, _, _) = run_batch(&slean, &adir, &pair, &["--forbid-axioms"], None)?;
+    check(
+        "--forbid-axioms fails the file proved by an axiom, not the others".into(),
+        ares.len() == 2 && ares.iter().all(|r| (r["ok"] == true) == (r["id"] == "ok")),
+        format!("{ares:?}"),
+    );
     // FR7: a wall-clock limit stops a file that runs past it, not the others.
     let tdir = dir.join("timeout");
     std::fs::create_dir_all(&tdir).map_err(|e| e.to_string())?;

@@ -38,6 +38,8 @@ lean-types = { path = "../lean-types" }
 lean-calls = { path = "../lean-calls" }
 lean-containers = { path = "../lean-containers" }
 slean-elab = { path = "../slean-elab" }
+# `slean verify-batch`'s axiom report (collectAxioms over a file's constants).
+slean-env = { path = "../slean-env" }
 slean-meta-match = { path = "../slean-meta-match" }
 serde_json = "1"
 # `slean snapshot` (spec 032 FR11).

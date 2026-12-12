@@ -27,12 +27,14 @@ Checks many independent Lean files in one warm process per header: each header (
 imported once, and the files' commands are elaborated on it in parallel. Input: one JSON object
 per line, {\"id\": ..., \"code\": \"<a Lean file>\"} or {\"id\": ..., \"path\": \"<file>\"}. Output: one
 JSON line per input, in input order:
-  {\"id\", \"ok\", \"errors\", \"sorry\", \"messages\": [{\"severity\", \"line\", \"column\", \"text\"}], \"elapsedMs\"}
+  {\"id\", \"ok\", \"errors\", \"sorry\", \"axioms\", \"messages\": [{\"severity\", \"line\", \"column\", \"text\"}], \"elapsedMs\"}
 where ok means no error and no declaration using `sorry`. A summary goes to stderr.
 
   --jobs N        files elaborated at once (default: the machine's parallelism)
   --timeout-ms T  fail a file still running after T ms (its worker is stopped; the others
                   run again), on top of the `maxHeartbeats` limit
+  --forbid-axioms a file whose declarations use an axiom beyond propext, Classical.choice and
+                  Quot.sound (its `axioms`, always reported) is not ok
   --out F         write the results to F instead of stdout";
 
 /// One input file.
@@ -49,6 +51,9 @@ struct Job {
 }
 
 static JOB: OnceLock<Mutex<Option<Job>>> = OnceLock::new();
+
+/// `--forbid-axioms`: a file whose declarations use an axiom beyond the standard ones is not `ok`.
+static FORBID_AXIOMS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 /// `slean verify-batch <args>`; returns the exit code.
 pub fn main(args: &[String]) -> i32 {
@@ -87,6 +92,7 @@ fn run(args: &[String]) -> Result<i32, String> {
             }
             // Internal: run one header group in this process (the parent splits the groups).
             "--worker" => worker = true,
+            "--forbid-axioms" => FORBID_AXIOMS.store(true, Ordering::Relaxed),
             s if s.starts_with("--") => return Err(format!("unknown flag {s}\n\n{USAGE}")),
             s => input = Some(s.to_string()),
         }
@@ -309,6 +315,11 @@ fn run_worker_once(
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
     let mut child = std::process::Command::new(exe)
         .args(["verify-batch", "--worker", "--jobs", &jobs.to_string(), "-"])
+        .args(
+            FORBID_AXIOMS
+                .load(Ordering::Relaxed)
+                .then_some("--forbid-axioms"),
+        )
         .stdin(std::process::Stdio::piped())
         .stdout(std::process::Stdio::piped())
         .stderr(std::process::Stdio::piped())
@@ -687,8 +698,8 @@ impl Work {
             self.opts.get().clone(),
             LOption::some(LString::new(&file_name)),
         );
-        let msgs = match r {
-            Ok(p) => p.snd().clone(),
+        let (env_after, msgs) = match r {
+            Ok(p) => (p.fst().clone(), p.snd().clone()),
             Err(e) => {
                 let e = lean_calls::init::system::io_error::to_string(e);
                 return failure(&s.id, e.as_str(), ms(started));
@@ -702,15 +713,56 @@ impl Work {
                     t.contains("declaration uses `sorry`") || t.contains("declaration uses 'sorry'")
                 })
         });
+        let axioms = file_axioms(&env_after);
         json!({
             "id": s.id,
-            "ok": errors == 0 && !sorry,
+            "ok": errors == 0 && !sorry && (!FORBID_AXIOMS.load(Ordering::Relaxed) || axioms.is_empty()),
             "errors": errors,
             "sorry": sorry,
+            "axioms": axioms,
             "messages": messages,
             "elapsedMs": ms(started),
         })
     }
+}
+
+/// The axioms the file's declarations depend on beyond Lean's standard ones (`propext`,
+/// `Classical.choice`, `Quot.sound`; `sorryAx` is the `sorry` verdict): an `axiom` the file
+/// declares, the axiom `native_decide` adds for its result, and so on (`Lean.collectAxioms` over the
+/// constants the file added, imported ones read from their modules' precomputed entries).
+fn file_axioms(env: &lean_types::lean::environment::LeanEnvironment) -> Vec<String> {
+    use lean_types::lean::data::s_map::SMapApi as _;
+    use lean_types::lean::environment::KernelEnvironmentApi as _;
+    const STANDARD: [&str; 4] = ["propext", "Classical.choice", "Quot.sound", "sorryAx"];
+    let kenv = slean_env::environment::to_kernel_env(env.clone());
+    let constants = kenv.constants();
+    let names: Vec<Name> =
+        lean_containers::phash_map::raw::foldl(constants.map2(), Vec::new(), |mut v, n, _| {
+            v.push(Name::cast_ref(n).clone());
+            v
+        });
+    // `pure` for `collectAxioms`' continuation: the axioms themselves.
+    let pure = lean_obj::closure::Closure::from_fn(2, |args| args[1].clone());
+    let mut out = std::collections::BTreeSet::new();
+    for c in names {
+        let r = slean_env::collect_axioms::generic::collect_lam_0(
+            slean_env::collect_axioms::generic::INST_INHABITED_STATE
+                .get()
+                .clone(),
+            c.into_obj(),
+            pure.clone().into_obj(),
+            env.clone().into_obj(),
+        );
+        for a in lean_obj::LArray::<Name>::from_obj(r).iter() {
+            let s = lean_calls::init::data::to_string::name::to_string(a.clone(), true)
+                .as_str()
+                .to_string();
+            if !STANDARD.contains(&s.as_str()) {
+                out.insert(s);
+            }
+        }
+    }
+    out.into_iter().collect()
 }
 
 fn failure(id: &Json, error: &str, elapsed_ms: f64) -> Json {
