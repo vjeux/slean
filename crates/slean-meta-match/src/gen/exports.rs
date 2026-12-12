@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 783d597e923d950b
+//! ports.txt fingerprint: 7676c3d9fc5d48e3
 
 lean_obj::export! {
     module lean_compiler_lcnf_withptreq = "Lean.Compiler.LCNF.WithPtrEq";
@@ -2226,6 +2226,9 @@ lean_obj::export! {
 lean_obj::export! {
     pending lean_shell_pending;
     global l___private_Lean_Shell_0__Lean_ShellOptions_process___boxed__const__1 = crate::gen_constants::c_l_private_lean_shell_0_lean_shelloptions_process_boxed_const_1;
+    global l___private_Lean_Shell_0__Lean_featuresString = crate::gen_constants::c_l_private_lean_shell_0_lean_featuresstring;
+    global l___private_Lean_Shell_0__Lean_defaultNumThreads: u32 = crate::gen_constants::c_l_private_lean_shell_0_lean_defaultnumthreads;
+    global l___private_Lean_Shell_0__Lean_defaultTrustLevel: u32 = crate::gen_constants::c_l_private_lean_shell_0_lean_defaulttrustlevel;
     global l___private_Lean_Shell_0__Lean_ShellOptions_process_liftIO___redArg___boxed__const__1 = crate::gen_constants::c_l_private_lean_shell_0_lean_shelloptions_process_liftio_redarg_boxed_const_1;
 }
 
