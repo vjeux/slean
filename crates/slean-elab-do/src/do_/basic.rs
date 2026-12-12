@@ -2882,3 +2882,34 @@ pub(crate) fn kinds_contains(kinds: &Obj, k: &Name) -> bool {
     lean_types::lean::data::persistent_hash_map::PersistentHashMap::<Name, Obj>::cast_ref(kinds)
         .contains(k)
 }
+
+/// `instance : ToMessageData MutVar`'s `toMessageData mutVar` (`_lam_0`): `.ofLazyM <|
+/// MessageData.withExprHoverM (format mutVar.getId.simpMacroScopes) (.fvar mutVar.baseId)`, over
+/// the `MetaM` `Monad` and `MonadLCtx` dictionaries the compiled instance captures.
+pub fn inst_to_message_data_mut_var_lam_0(
+    inst_monad: Obj,
+    inst_lctx: Obj,
+    mut_var: Obj,
+) -> MessageData {
+    let mut_var = MutVar::from_obj(mut_var);
+    use lean_types::init::data::format::basic::{Format, FormatApi as _};
+    use lean_types::lean::elab::r#do::basic::MutVarApi as _;
+    use lean_types::lean::expr::ExprApi as _;
+    let display = lean_calls::init::prelude::simp_macro_scopes(mut_var_get_id(&mut_var));
+    let fmt = Format::text(lean_calls::init::data::to_string::name::to_string(
+        display, true,
+    ));
+    let e = Expr::fvar(mut_var.base_id().clone());
+    let action = slean_data::vocab::message_inline::hover::with_expr_hover_m(
+        lean_types::init::prelude::Monad::from_obj(inst_monad),
+        lean_types::lean::local_context::MonadLCtx::from_obj(inst_lctx),
+        fmt,
+        e,
+        LOption::none(),
+        LOption::none(),
+        LOption::none(),
+        LOption::none(),
+        false,
+    );
+    slean_meta::basic_misc::message_data_of_lazy_m(action, LArray::new())
+}

@@ -2,6 +2,7 @@
 # New ports stay `# pending` (switched off) until their batch passes the landing gate (spec 004 FR3).
 Lean.Elab.Do.CodeLiveness.lub = do_::basic::code_liveness_lub
 Lean.Elab.Do.MutVar.getId = do_::basic::mut_var_get_id
+Lean.Elab.Do.instToMessageDataMutVar._lam_0 = do_::basic::inst_to_message_data_mut_var_lam_0
 Lean.Elab.Do.MutVar.mkAliasInfo = do_::basic::mut_var_mk_alias_info
 Lean.Elab.Do.DoOps.toDoOpsRefImpl = do_::basic::do_ops_to_do_ops_ref_impl
 Lean.Elab.Do.DoOpsRef.toDoOpsImpl = do_::basic::do_ops_ref_to_do_ops_impl
