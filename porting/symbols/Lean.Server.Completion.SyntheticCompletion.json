@@ -1,0 +1,4 @@
+{"module": "Lean.Server.Completion.SyntheticCompletion", "symbols": [
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Server.Completion.SyntheticCompletion","form":"init","modules":1,"references":1,"symbol":"initialize_Lean_Server_Completion_SyntheticCompletion"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Server.Completion.findSyntheticCompletions","form":"call","modules":1,"references":1,"symbol":"l_Lean_Server_Completion_findSyntheticCompletions"}
+]}

@@ -1,0 +1,5 @@
+{"module": "Lean.Compiler.LCNF.Simp", "symbols": [
+{"boxed":null,"by_library":{"Lean":3},"decl":"Lean.Compiler.LCNF.Simp","form":"init","modules":3,"references":3,"symbol":"initialize_Lean_Compiler_LCNF_Simp"},
+{"boxed":"l_Lean_Compiler_LCNF_Decl_simp___boxed","by_library":{"Lean":3},"decl":"Lean.Compiler.LCNF.Decl.simp","form":"call","modules":1,"references":3,"symbol":"l_Lean_Compiler_LCNF_Decl_simp"},
+{"boxed":"l_Lean_Compiler_LCNF_simp___boxed","by_library":{"Lean":6},"decl":"Lean.Compiler.LCNF.simp","form":"call","modules":1,"references":6,"symbol":"l_Lean_Compiler_LCNF_simp"}
+]}

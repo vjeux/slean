@@ -1,0 +1,9 @@
+{"module": "Lean.Compiler.LCNF.Internalize", "symbols": [
+{"boxed":null,"by_library":{"Lean":7},"decl":"Lean.Compiler.LCNF.Internalize","form":"init","modules":7,"references":7,"symbol":"initialize_Lean_Compiler_LCNF_Internalize"},
+{"boxed":"l_Lean_Compiler_LCNF_Code_internalize___boxed","by_library":{"Lean":3},"decl":"Lean.Compiler.LCNF.Code.internalize","form":"call","modules":3,"references":3,"symbol":"l_Lean_Compiler_LCNF_Code_internalize"},
+{"boxed":"l_Lean_Compiler_LCNF_Decl_internalize___boxed","by_library":{"Lean":4},"decl":"Lean.Compiler.LCNF.Decl.internalize","form":"call","modules":4,"references":4,"symbol":"l_Lean_Compiler_LCNF_Decl_internalize"},
+{"boxed":"l_Lean_Compiler_LCNF_Internalize_internalizeCode___boxed","by_library":{"Lean":3},"decl":"Lean.Compiler.LCNF.Internalize.internalizeCode","form":"call","modules":3,"references":3,"symbol":"l_Lean_Compiler_LCNF_Internalize_internalizeCode"},
+{"boxed":"l_Lean_Compiler_LCNF_Internalize_internalizeCodeDecl___boxed","by_library":{"Lean":3},"decl":"Lean.Compiler.LCNF.Internalize.internalizeCodeDecl","form":"call","modules":3,"references":3,"symbol":"l_Lean_Compiler_LCNF_Internalize_internalizeCodeDecl"},
+{"boxed":"l_Lean_Compiler_LCNF_Internalize_internalizeParam___boxed","by_library":{"Lean":8},"decl":"Lean.Compiler.LCNF.Internalize.internalizeParam","form":"call","modules":4,"references":8,"symbol":"l_Lean_Compiler_LCNF_Internalize_internalizeParam"},
+{"boxed":"l_Lean_Compiler_LCNF_normalizeFVarIds___boxed","by_library":{"Lean":5},"decl":"Lean.Compiler.LCNF.normalizeFVarIds","form":"call","modules":3,"references":5,"symbol":"l_Lean_Compiler_LCNF_normalizeFVarIds"}
+]}

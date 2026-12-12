@@ -1,0 +1,4 @@
+{"module": "Lean.Meta.Match.SolveOverlap", "symbols": [
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Meta.Match.SolveOverlap","form":"init","modules":1,"references":1,"symbol":"initialize_Lean_Meta_Match_SolveOverlap"},
+{"boxed":"l_Lean_Meta_Match_solveOverlap___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.Match.solveOverlap","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Match_solveOverlap"}
+]}

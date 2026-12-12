@@ -1,0 +1,7 @@
+{"module": "Lean.Meta.Constructions.CtorIdx", "symbols": [
+{"boxed":null,"by_library":{"Lean":13},"decl":"Lean.Meta.Constructions.CtorIdx","form":"init","modules":13,"references":13,"symbol":"initialize_Lean_Meta_Constructions_CtorIdx"},
+{"boxed":null,"by_library":{"Lean":2},"decl":"Lean.isCtorIdxCore?","form":"call","modules":1,"references":2,"symbol":"l_Lean_isCtorIdxCore_x3f"},
+{"boxed":"l_Lean_isCtorIdx_x3f___redArg___boxed","by_library":{"Lean":2},"decl":"Lean.isCtorIdx?._redArg","form":"call","modules":2,"references":2,"symbol":"l_Lean_isCtorIdx_x3f___redArg"},
+{"boxed":"l_Lean_mkCtorIdx___boxed","by_library":{"Lean":3},"decl":"Lean.mkCtorIdx","form":"call","modules":3,"references":3,"symbol":"l_Lean_mkCtorIdx"},
+{"boxed":null,"by_library":{"Lean":17},"decl":"Lean.mkCtorIdxName","form":"call","modules":9,"references":17,"symbol":"l_Lean_mkCtorIdxName"}
+]}

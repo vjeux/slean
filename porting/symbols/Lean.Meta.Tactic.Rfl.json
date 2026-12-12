@@ -1,0 +1,5 @@
+{"module": "Lean.Meta.Tactic.Rfl", "symbols": [
+{"boxed":null,"by_library":{"Lean":4,"Mathlib":5},"decl":"Lean.Meta.Tactic.Rfl","form":"init","modules":9,"references":9,"symbol":"initialize_Lean_Meta_Tactic_Rfl"},
+{"boxed":"l_Lean_MVarId_applyRfl___boxed","by_library":{"Lean":2,"Mathlib":5},"decl":"Lean.MVarId.applyRfl","form":"call","modules":6,"references":7,"symbol":"l_Lean_MVarId_applyRfl"},
+{"boxed":null,"by_library":{"Mathlib":3},"decl":"Lean.Meta.Rfl.reflExt","form":"global","modules":2,"references":3,"symbol":"l_Lean_Meta_Rfl_reflExt"}
+]}

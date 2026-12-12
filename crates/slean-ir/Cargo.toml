@@ -1,0 +1,31 @@
+[package]
+name = "slean-ir"
+description = "Lean IR for slean: loader, interpreter and native compilation"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+slean-panic = { path = "../slean-panic" }
+slean-olean = { path = "../slean-olean" }
+# Only with `capi`: the safe API its entry points are written on.
+lean-obj = { path = "../lean-obj", optional = true }
+lean-types = { path = "../lean-types", optional = true }
+lean-calls = { path = "../lean-calls", optional = true }
+cranelift-codegen = "0.138"
+cranelift-frontend = "0.138"
+cranelift-module = "0.138"
+cranelift-jit = "0.138"
+cranelift-native = "0.138"
+cranelift-object = "0.138"
+toml = "0.9"
+
+[features]
+# The C entry points of Lean's interpreter (lean_eval_const, ...), for binaries that link Lean's
+# compiled frontend and use slean-ir instead of ir_interpreter.cpp. Written on the safe API
+# (lean-obj, lean-calls), bound at link time: only such binaries reference them.
+capi = ["dep:lean-obj", "dep:lean-types", "dep:lean-calls"]
+# slean-rt's memory checking build (`cargo xtask slean --memcheck`): the interpreter's own reference
+# count operations also abort with a report on a freed object (slean-rt's `slean_memcheck_bad`).
+memcheck = []

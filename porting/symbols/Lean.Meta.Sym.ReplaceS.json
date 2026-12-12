@@ -1,0 +1,5 @@
+{"module": "Lean.Meta.Sym.ReplaceS", "symbols": [
+{"boxed":null,"by_library":{"Lean":6},"decl":"Lean.Meta.Sym.ReplaceS","form":"init","modules":6,"references":6,"symbol":"initialize_Lean_Meta_Sym_ReplaceS"},
+{"boxed":"l___private_Lean_Meta_Sym_ReplaceS_0__Lean_Meta_Sym_save___boxed","by_library":{"Lean":142},"decl":"_private.Lean.Meta.Sym.ReplaceS.0.Lean.Meta.Sym.save","form":"call","modules":6,"references":142,"symbol":"l___private_Lean_Meta_Sym_ReplaceS_0__Lean_Meta_Sym_save"},
+{"boxed":"l___private_Lean_Meta_Sym_ReplaceS_0__Lean_Meta_Sym_visit___boxed","by_library":{"Lean":1},"decl":"_private.Lean.Meta.Sym.ReplaceS.0.Lean.Meta.Sym.visit","form":"call","modules":1,"references":1,"symbol":"l___private_Lean_Meta_Sym_ReplaceS_0__Lean_Meta_Sym_visit"}
+]}

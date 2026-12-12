@@ -1,0 +1,3 @@
+{"module": "Lean.Meta.SizeOf", "types": [
+{"ctors":[{"built_by":{"Lean.Meta.SizeOf":1},"ctor":"Lean.Meta.SizeOfSpecNested.Context.mk","field_reads":{"ctorName":{"Lean.Meta.SizeOf":2},"localInsts":{"Lean.Meta.SizeOf":1},"params":{"Lean.Meta.SizeOf":1},"recMap":{"Lean.Meta.SizeOf":1},"sizeOfFns":{"Lean.Meta.SizeOf":1}},"fields":["indInfo","sizeOfFns","ctorName","params","localInsts","recMap"],"matched_by":{"Lean.Meta.SizeOf":4}}],"type":"Lean.Meta.SizeOfSpecNested.Context"}
+]}
