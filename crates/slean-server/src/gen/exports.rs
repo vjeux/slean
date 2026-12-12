@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: dd2896036bd8ed2a
+//! ports.txt fingerprint: 54c92922b48ff443
 
 lean_obj::export! {
     module lean_compiler_ir_emitllvm = "Lean.Compiler.IR.EmitLLVM";
@@ -2661,6 +2661,26 @@ lean_obj::export! {
     }
     port "_private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.highlightInteractiveMessageWithExprs.toText" = crate::server::file_worker::widget_requests::popups::private_entries::to_text_e {
         fn l___private_Lean_Server_FileWorker_WidgetRequests_0__Lean_Widget_highlightInteractiveMessageWithExprs_toText(x0: lean_types::lean::widget::interactive_diagnostic::MsgEmbed) -> lean_obj::LString;
+    }
+    port "_private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.initFn._@.Lean.Server.FileWorker.WidgetRequests.1454953308._hygCtx._hyg.2" = crate::server_startup::init_fn_rpc_info_to_interactive {
+        fn l___private_Lean_Server_FileWorker_WidgetRequests_0__Lean_Widget_initFn_00___x40_Lean_Server_FileWorker_WidgetRequests_1454953308____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Server_FileWorker_WidgetRequests_0__Lean_Widget_initFn_00___x40_Lean_Server_FileWorker_WidgetRequests_1454953308____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.initFn._@.Lean.Server.FileWorker.WidgetRequests.2425369468._hygCtx._hyg.2" = crate::server_startup::init_fn_rpc_lazy_trace_children_to_interactive {
+        fn l___private_Lean_Server_FileWorker_WidgetRequests_0__Lean_Widget_initFn_00___x40_Lean_Server_FileWorker_WidgetRequests_2425369468____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Server_FileWorker_WidgetRequests_0__Lean_Widget_initFn_00___x40_Lean_Server_FileWorker_WidgetRequests_2425369468____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.initFn._@.Lean.Server.FileWorker.WidgetRequests.2782638367._hygCtx._hyg.2" = crate::server_startup::init_fn_rpc_highlight_matches {
+        fn l___private_Lean_Server_FileWorker_WidgetRequests_0__Lean_Widget_initFn_00___x40_Lean_Server_FileWorker_WidgetRequests_2782638367____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Server_FileWorker_WidgetRequests_0__Lean_Widget_initFn_00___x40_Lean_Server_FileWorker_WidgetRequests_2782638367____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.initFn._@.Lean.Server.FileWorker.WidgetRequests.3220324137._hygCtx._hyg.2" = crate::server_startup::init_fn_rpc_get_interactive_term_goal {
+        fn l___private_Lean_Server_FileWorker_WidgetRequests_0__Lean_Widget_initFn_00___x40_Lean_Server_FileWorker_WidgetRequests_3220324137____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Server_FileWorker_WidgetRequests_0__Lean_Widget_initFn_00___x40_Lean_Server_FileWorker_WidgetRequests_3220324137____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.initFn._@.Lean.Server.FileWorker.WidgetRequests.616148837._hygCtx._hyg.2" = crate::server_startup::init_fn_rpc_get_interactive_goals {
+        fn l___private_Lean_Server_FileWorker_WidgetRequests_0__Lean_Widget_initFn_00___x40_Lean_Server_FileWorker_WidgetRequests_616148837____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Server_FileWorker_WidgetRequests_0__Lean_Widget_initFn_00___x40_Lean_Server_FileWorker_WidgetRequests_616148837____hygCtx___hyg_2____boxed;
     }
     global l_Lean_Widget_instRpcEncodableGetGoToLocationParams = crate::gen_constants::c_l_lean_widget_instrpcencodablegetgotolocationparams;
     global l_Lean_Widget_instRpcEncodableHighlightMatchesParams = crate::gen_constants::c_l_lean_widget_instrpcencodablehighlightmatchesparams;
@@ -5647,6 +5667,14 @@ lean_obj::export! {
     port "_private.Lean.Widget.UserWidget.0.Lean.Widget.initFn._lam_2._@.Lean.Widget.UserWidget.1015473889._hygCtx._hyg.2" = crate::server_startup::panel_widgets_ext_lam_2 {
         fn l___private_Lean_Widget_UserWidget_0__Lean_Widget_initFn___lam__2_00___x40_Lean_Widget_UserWidget_1015473889____hygCtx___hyg_2_(x0: &lean_obj::Obj) -> lean_obj::Obj;
         boxed l___private_Lean_Widget_UserWidget_0__Lean_Widget_initFn___lam__2_00___x40_Lean_Widget_UserWidget_1015473889____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Widget.UserWidget.0.Lean.Widget.initFn._@.Lean.Widget.UserWidget.2369312278._hygCtx._hyg.2" = crate::server_startup::init_fn_rpc_get_widget_source {
+        fn l___private_Lean_Widget_UserWidget_0__Lean_Widget_initFn_00___x40_Lean_Widget_UserWidget_2369312278____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Widget_UserWidget_0__Lean_Widget_initFn_00___x40_Lean_Widget_UserWidget_2369312278____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Widget.UserWidget.0.Lean.Widget.initFn._@.Lean.Widget.UserWidget.915949662._hygCtx._hyg.2" = crate::server_startup::init_fn_rpc_get_widgets {
+        fn l___private_Lean_Widget_UserWidget_0__Lean_Widget_initFn_00___x40_Lean_Widget_UserWidget_915949662____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Widget_UserWidget_0__Lean_Widget_initFn_00___x40_Lean_Widget_UserWidget_915949662____hygCtx___hyg_2____boxed;
     }
     global l_Lean_Widget_instRpcEncodableGetWidgetsResponse = crate::gen_constants::c_l_lean_widget_instrpcencodablegetwidgetsresponse;
     global l_Lean_Widget_instRpcEncodablePanelWidgetInstance = crate::gen_constants::c_l_lean_widget_instrpcencodablepanelwidgetinstance;
