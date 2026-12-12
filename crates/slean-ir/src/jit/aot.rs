@@ -1551,6 +1551,8 @@ pub fn attribute(
 /// A Lean library directory with an ahead-of-time library.
 struct LazyDir {
     lib_dir: PathBuf,
+    /// `lib_dir` as imported paths spell it.
+    key: DirKey,
     slean_dir: PathBuf,
     /// Its [`LIBRARY_FILE`], read at the first import from this directory.
     index: Option<Option<LibraryIndex>>,
@@ -1598,6 +1600,7 @@ pub fn register(search_path: &[PathBuf]) {
             let m = manifest_for_lib_dir(d)?;
             m.is_file().then(|| LazyDir {
                 lib_dir: d.clone(),
+                key: DirKey::new(d),
                 slean_dir: m.parent().unwrap().to_path_buf(),
                 index: None,
                 overlay: None,
@@ -1614,6 +1617,77 @@ pub fn register(search_path: &[PathBuf]) {
     REGISTERED.store(true, std::sync::atomic::Ordering::Release);
 }
 
+/// Whether the bytes of a path spell it as its components do: no empty and no `.` components,
+/// which the comparison of components skips (`..` components it keeps, as bytes do), and no
+/// trailing separator. One pass over the bytes.
+fn spelled_as_components(b: &[u8]) -> bool {
+    let mut start = 0;
+    for i in 0..=b.len() {
+        if i == b.len() || b[i] == b'/' {
+            let c = &b[start..i];
+            // An empty component is a doubled or trailing separator (not the root's).
+            if (c.is_empty() && i > 0) || c == b"." {
+                return false;
+            }
+            start = i + 1;
+        }
+    }
+    true
+}
+
+/// A library directory as imported paths spell it ([`import_dir`]).
+struct DirKey {
+    /// Its bytes, without trailing separators (but the root's).
+    bytes: Vec<u8>,
+    /// Whether they spell it as its components do.
+    spelled: bool,
+}
+
+impl DirKey {
+    fn new(dir: &Path) -> DirKey {
+        use std::os::unix::ffi::OsStrExt;
+        let mut b = dir.as_os_str().as_bytes();
+        while b.len() > 1 && b.ends_with(b"/") {
+            b = &b[..b.len() - 1];
+        }
+        DirKey {
+            bytes: b.to_vec(),
+            spelled: spelled_as_components(b),
+        }
+    }
+}
+
+/// The first of the library directories `dirs` that the imported `.olean` path `p` is under, and
+/// its path there, as `Path::strip_prefix` says. Imported paths are their directory joined with
+/// the module's path, so bytes decide when the path and the directories are spelled as their
+/// components (one pass over the path's bytes and a prefix comparison per directory, where
+/// comparing components cost 1.2% of `import Mathlib`'s instructions: 9,117 imports, each
+/// against every directory); otherwise components are compared.
+fn import_dir<'a, D>(
+    p: &'a Path,
+    dirs: &[D],
+    key: impl Fn(&D) -> (&Path, &DirKey),
+) -> Option<(usize, &'a Path)> {
+    use std::os::unix::ffi::OsStrExt;
+    let pb = p.as_os_str().as_bytes();
+    if !spelled_as_components(pb) || dirs.iter().any(|d| !key(d).1.spelled) {
+        return dirs
+            .iter()
+            .enumerate()
+            .find_map(|(i, d)| p.strip_prefix(key(d).0).ok().map(|rel| (i, rel)));
+    }
+    dirs.iter().enumerate().find_map(|(i, d)| {
+        let k = key(d).1;
+        let rest = pb.strip_prefix(&k.bytes[..])?;
+        let rest = if k.bytes == b"/" || rest.is_empty() {
+            rest
+        } else {
+            rest.strip_prefix(b"/")?
+        };
+        Some((i, Path::new(std::ffi::OsStr::from_bytes(rest))))
+    })
+}
+
 /// Called with the path of each imported module's `.olean` as it is read, before any module
 /// initializer runs: if the module belongs to an ahead-of-time library, records whether its
 /// object is current (the IR hash it was compiled from against the module's current one).
@@ -1625,12 +1699,10 @@ pub fn note_import(olean: &Path) {
     let Some(lazy) = g.as_mut() else {
         return;
     };
-    let Some(dir) = lazy.dirs.iter_mut().find(|d| olean.starts_with(&d.lib_dir)) else {
+    let Some((i, rel)) = import_dir(olean, &lazy.dirs, |d| (&d.lib_dir, &d.key)) else {
         return;
     };
-    let Ok(rel) = olean.strip_prefix(&dir.lib_dir) else {
-        return;
-    };
+    let dir = &mut lazy.dirs[i];
     let module: Vec<String> = rel
         .with_extension("")
         .components()
@@ -1795,6 +1867,56 @@ pub fn load_libraries(search_path: &[PathBuf]) -> Vec<Result<PathBuf, String>> {
 
 #[cfg(test)]
 mod tests {
+    /// spec 015 FR8: an import is attributed to the first library directory it is under, with its
+    /// path there, exactly as `Path::strip_prefix` says, whether bytes decide (paths spelled as
+    /// their components) or components are compared (`.` components, doubled or trailing
+    /// separators, the root).
+    #[test]
+    fn imports_are_attributed_to_their_library_directory() {
+        use super::{DirKey, import_dir};
+        use std::path::Path;
+        let dir_lists: [&[&str]; 6] = [
+            &["/w/a/.lake/build/lib/lean", "/w/pkg/.lake/build/lib/lean"],
+            &["/w/pkg/.lake/build/lib/lean/", "/w/pkg/.lake/build/lib"],
+            &["/w/pkg/.lake/build/lib", "/w/pkg/.lake/build/lib/lean"],
+            &["/w/pkg/./lib/lean", "/w/pkg//lib/lean"],
+            &["rel/lib/lean", "/"],
+            &["/w/pkg/lib/lean"],
+        ];
+        let paths = [
+            "/w/pkg/.lake/build/lib/lean/A/B.olean",
+            "/w/pkg/.lake/build/lib/leanx/A.olean",
+            "/w/a/.lake/build/lib/lean/A.olean",
+            "/w/pkg//lib/lean/A.olean",
+            "/w/pkg/./lib/lean/A.olean",
+            "/w/pkg/lib/lean/A.olean",
+            "/w/pkg/lib/../lib/lean/A.olean",
+            "rel/lib/lean/A/B.olean",
+            "/A/B.olean",
+            "/w/pkg/lib/lean",
+            "/toolchain/lib/lean/Init/Core.olean",
+        ];
+        for dirs in dir_lists {
+            let keyed: Vec<(&Path, DirKey)> = dirs
+                .iter()
+                .map(|d| (Path::new(*d), DirKey::new(Path::new(*d))))
+                .collect();
+            for p in paths {
+                let p = Path::new(p);
+                let expected = dirs
+                    .iter()
+                    .enumerate()
+                    .find_map(|(i, d)| p.strip_prefix(d).ok().map(|rel| (i, rel)));
+                assert_eq!(
+                    import_dir(p, &keyed, |(d, k)| (*d, k)),
+                    expected,
+                    "{} in {dirs:?}",
+                    p.display()
+                );
+            }
+        }
+    }
+
     /// spec 015 FR8: an imported module belongs to the overlay when its current IR hash is the
     /// overlay's entry, else to the base (current or stale), else to the overlay as stale.
     #[test]
