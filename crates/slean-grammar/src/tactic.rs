@@ -17,7 +17,26 @@ fn name(parts: &[&str]) -> Name {
         .fold(Name::anonymous(), |p, s| Name::str(p, LString::new(s)))
 }
 
-/// `Lean.Parser.Tactic.match`
+/// `match` performs case analysis on one or more expressions.
+/// See [Induction and Recursion][tpil4].
+/// The syntax for the `match` tactic is the same as term-mode `match`, except that
+/// the match arms are tactics instead of expressions.
+/// ```
+/// example (n : Nat) : n = n := by
+///   match n with
+///   | 0 => rfl
+///   | i+1 => simp
+/// ```
+///
+/// [tpil4]: https://lean-lang.org/theorem_proving_in_lean4/induction_and_recursion.html
+#[lean_obj::builtin_parser(
+    "tactic",
+    decl = "Lean.Parser.Tactic.match",
+    lean_src = "Lean/Parser/Tactic.lean:45",
+    doc,
+    range = "45:25-48:32",
+    selection = "45:29-45:36"
+)]
 pub fn tactic_match() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Tactic", "match"]),
@@ -88,6 +107,13 @@ pub fn tactic_match_alts() -> Parser {
 }
 
 /// `Lean.Parser.Tactic.nestedTactic`
+#[lean_obj::builtin_parser(
+    "tactic",
+    decl = "Lean.Parser.Tactic.nestedTactic",
+    lean_src = "Lean/Parser/Tactic.lean:27",
+    range = "27:25-27:63",
+    selection = "27:29-27:41"
+)]
 pub fn tactic_nested_tactic() -> Parser {
     lean_calls::lean::parser::term::basic::TACTIC_SEQ_BRACKETED
         .get()
@@ -95,6 +121,13 @@ pub fn tactic_nested_tactic() -> Parser {
 }
 
 /// `Lean.Parser.Tactic.unknown`
+#[lean_obj::builtin_parser(
+    "tactic",
+    decl = "Lean.Parser.Tactic.unknown",
+    lean_src = "Lean/Parser/Tactic.lean:24",
+    range = "24:25-25:63",
+    selection = "24:29-24:38"
+)]
 pub fn tactic_unknown() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Tactic", "unknown"]),
@@ -123,6 +156,13 @@ pub fn tactic_unknown() -> Parser {
 }
 
 /// `Lean.Parser.Tactic.introMatch`
+#[lean_obj::builtin_parser(
+    "tactic",
+    decl = "Lean.Parser.Tactic.introMatch",
+    lean_src = "Lean/Parser/Tactic.lean:67",
+    range = "67:25-68:40",
+    selection = "67:29-67:39"
+)]
 pub fn tactic_intro_match() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Tactic", "introMatch"]),

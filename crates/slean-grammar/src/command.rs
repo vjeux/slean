@@ -161,6 +161,14 @@ pub fn command_decl_modifiers_t() -> Parser {
 }
 
 /// `Lean.Parser.Command.in`
+#[lean_obj::builtin_parser(
+    "command",
+    trailing,
+    decl = "Lean.Parser.Command.in",
+    lean_src = "Lean/Parser/Command.lean:649",
+    range = "649:26-650:47",
+    selection = "649:30-649:34"
+)]
 pub fn command_in() -> Parser {
     lean_calls::lean::parser::basic::trailing_node(
         name(&["Lean", "Parser", "Command", "in"]),
@@ -231,7 +239,18 @@ pub fn command_struct_fields() -> Parser {
     )
 }
 
-/// `Lean.Parser.Command.tactic_extension`
+/// Adds more documentation as an extension of the documentation for a given tactic.
+///
+/// The extended documentation is placed in the command's docstring. It is shown as part of a bulleted
+/// list, so it should be brief.
+#[lean_obj::builtin_parser(
+    "command",
+    decl = "Lean.Parser.Command.tactic_extension",
+    lean_src = "Lean/Parser/Command.lean:692",
+    doc,
+    range = "692:26-694:30",
+    selection = "692:30-692:48"
+)]
 pub fn command_tactic_extension() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Command", "tactic_extension"]),
@@ -329,6 +348,11 @@ pub fn command_axiom() -> Parser {
 }
 
 /// `Lean.Parser.Command.evalBang`
+#[lean_obj::builtin_parser(
+    "command",
+    decl = "Lean.Parser.Command.evalBang",
+    lean_src = "Lean/Parser/Command.lean:0"
+)]
 pub fn command_eval_bang() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Command", "evalBang"]),
@@ -372,6 +396,13 @@ pub fn command_public() -> Parser {
 }
 
 /// `Lean.Parser.Command.import`
+#[lean_obj::builtin_parser(
+    "command",
+    decl = "Lean.Parser.Command.import",
+    lean_src = "Lean/Parser/Command.lean:507",
+    range = "507:26-508:10",
+    selection = "507:30-507:38"
+)]
 pub fn command_import() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Command", "import"]),
@@ -411,7 +442,16 @@ pub fn command_structure_tk() -> Parser {
     )
 }
 
-/// `Lean.Parser.Tactic.open`
+/// `open Foo in tacs` (the tactic) acts like `open Foo` at command level,
+/// but it opens a namespace only within the tactics `tacs`.
+#[lean_obj::builtin_parser(
+    "tactic",
+    decl = "Lean.Parser.Tactic.open",
+    lean_src = "Lean/Parser/Command.lean:746",
+    doc,
+    range = "746:25-747:67",
+    selection = "746:29-746:35"
+)]
 pub fn tactic_open() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Tactic", "open"]),
@@ -444,7 +484,14 @@ pub fn tactic_open() -> Parser {
     )
 }
 
-/// `Lean.Parser.Command.showDeprecatedModules`
+/// `#show_deprecated_modules` displays all modules in the current environment that have been
+/// marked with `deprecated_module`.
+#[lean_obj::builtin_parser(
+    "command",
+    decl = "Lean.Parser.Command.showDeprecatedModules",
+    lean_src = "Lean/Parser/Command.lean:0",
+    doc
+)]
 pub fn command_show_deprecated_modules() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Command", "showDeprecatedModules"]),
@@ -652,7 +699,37 @@ pub fn command_opt_named_prio() -> Parser {
     )
 }
 
-/// `Lean.Parser.Command.eval`
+/// `#eval e` evaluates the expression `e` by compiling it and running the compiled code. It then
+/// prints the resulting value.
+///
+/// * The command attempts to use `ToExpr`, `Repr`, or `ToString` instances to print the result.
+/// * If `e` is a monadic value of type `m ty`, then the command tries to adapt the monad `m`
+///   to one of the monads that `#eval` supports, which include `IO`, `CoreM`, `MetaM`, `TermElabM`, and `CommandElabM`.
+///   Users can define `MonadEval` instances to extend the list of supported monads.
+///
+/// The `#eval` command gracefully degrades in capability depending on what is imported.
+/// Importing the `Lean.Elab.Command` module provides full capabilities.
+///
+/// Due to unsoundness, `#eval` refuses to evaluate expressions that depend on `sorry`, even indirectly,
+/// since the presence of `sorry` can lead to runtime instability and crashes.
+/// This check can be overridden with the `#eval! e` command.
+///
+/// Options:
+/// * If `eval.pp` is true (default: true) then tries to use `ToExpr` instances to make use of the
+///   usual pretty printer. Otherwise, only tries using `Repr` and `ToString` instances.
+/// * If `eval.type` is true (default: false) then pretty prints the type of the evaluated value.
+/// * If `eval.derive.repr` is true (default: true) then attempts to auto-derive a `Repr` instance
+///   when there is no other way to print the result.
+///
+/// See also: `#reduce e` for evaluation by term reduction.
+#[lean_obj::builtin_parser(
+    "command",
+    decl = "Lean.Parser.Command.eval",
+    lean_src = "Lean/Parser/Command.lean:438",
+    doc,
+    range = "438:26-439:24",
+    selection = "438:30-438:34"
+)]
 pub fn command_eval() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Command", "eval"]),
@@ -676,6 +753,11 @@ pub fn command_eval() -> Parser {
 }
 
 /// `Lean.Parser.Command.printSig`
+#[lean_obj::builtin_parser(
+    "command",
+    decl = "Lean.Parser.Command.printSig",
+    lean_src = "Lean/Parser/Command.lean:0"
+)]
 pub fn command_print_sig() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Command", "printSig"]),
@@ -704,7 +786,37 @@ pub fn command_print_sig() -> Parser {
     )
 }
 
-/// `Lean.Parser.Command.export`
+/// Adds names from other namespaces to the current namespace.
+///
+/// The command `export Some.Namespace (name₁ name₂)` makes `name₁` and `name₂`:
+///
+/// - visible in the current namespace without prefix `Some.Namespace`, like `open`, and
+/// - visible from outside the current namespace `N` as `N.name₁` and `N.name₂`.
+///
+/// ## Examples
+///
+/// ```lean
+/// namespace Morning.Sky
+///   def star := "venus"
+/// end Morning.Sky
+///
+/// namespace Evening.Sky
+///   export Morning.Sky (star)
+///   -- `star` is now in scope
+///   #check star
+/// end Evening.Sky
+///
+/// -- `star` is visible in `Evening.Sky`
+/// #check Evening.Sky.star
+/// ```
+#[lean_obj::builtin_parser(
+    "command",
+    decl = "Lean.Parser.Command.export",
+    lean_src = "Lean/Parser/Command.lean:505",
+    doc,
+    range = "505:26-506:50",
+    selection = "505:30-505:38"
+)]
 pub fn command_export() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Command", "export"]),
@@ -865,6 +977,13 @@ pub fn command_extends() -> Parser {
 }
 
 /// `Lean.Parser.Command.check`
+#[lean_obj::builtin_parser(
+    "command",
+    decl = "Lean.Parser.Command.check",
+    lean_src = "Lean/Parser/Command.lean:434",
+    range = "434:26-435:25",
+    selection = "434:30-434:35"
+)]
 pub fn command_check() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Command", "check"]),
@@ -887,7 +1006,47 @@ pub fn command_check() -> Parser {
     )
 }
 
-/// `Lean.Parser.Command.recommended_spelling`
+/// Documents a recommended spelling for a notation in identifiers.
+///
+/// Theorems should generally be systematically named after their statement, rather than creatively.
+/// Non-identifier notations should be referred to consistently by their recommended spelling.
+///
+/// ```
+/// /-- some additional info -/
+/// recommended_spelling "and" for "∧" in [And, «term_∧_»]
+/// ```
+///
+/// will do the following:
+/// * Adds the sentence "The recommended spelling of `∧` in identifiers is `and` (some additional info)."
+///   to the end of the docstring for `And` and for `∧`. If the additional info is more than a single
+///   line, it will be placed below the sentence instead of in parentheses.
+/// * Registers this information in an environment extension, so that it will later be possible to
+///   generate a table with all recommended spellings.
+///
+/// You can add attach the recommended spelling to as many declarations as you want. It is recommended
+/// to attach the recommended spelling to all relevant parsers as well as the declaration the parsers
+/// refer to (if such a declaration exists). Note that the `inherit_doc` attribute does *not* copy
+/// recommended spellings, so even though the parser for `∧` uses `@[inherit_doc And]`, we have to
+/// attach the recommended spelling to both `And` and `«term_∧_»`.
+///
+/// The `syntax`, `macro`, `elab` and `notation` commands accept a `(name := parserName)` option to
+/// assign a name to the created parser so that you do not have to guess the automatically generated
+/// name. The `syntax`, `macro` and `elab` commands can be hovered to see the name of the parser.
+///
+/// For complex notations which enclose identifiers, the convention is to use example identifiers rather
+/// than other placeholders. This is an example following the convention:
+/// ```
+/// recommended_spelling "singleton" for "[a]" in [List.cons, «term[_]»]
+/// ```
+/// Using `[·]` or `[⋯]` or `[…]` instead of `[a]` would be against the convention. When attaching a
+/// recommended spelling to a notation whose docstring already has an example, try to reuse the
+/// identifier names chosen in the docstring for consistency.
+#[lean_obj::builtin_parser(
+    "command",
+    decl = "Lean.Parser.Command.recommended_spelling",
+    lean_src = "Lean/Parser/Command.lean:0",
+    doc
+)]
 pub fn command_recommended_spelling() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Command", "recommended_spelling"]),
@@ -953,7 +1112,28 @@ pub fn command_recommended_spelling() -> Parser {
     )
 }
 
-/// `Lean.Parser.Command.inductive`
+/// In Lean, every concrete type other than the universes
+/// and every type constructor other than dependent arrows
+/// is an instance of a general family of type constructions known as inductive types.
+/// It is remarkable that it is possible to construct a substantial edifice of mathematics
+/// based on nothing more than the type universes, dependent arrow types, and inductive types;
+/// everything else follows from those.
+/// Intuitively, an inductive type is built up from a specified list of constructors.
+/// For example, `List α` is the list of elements of type `α`, and is defined as follows:
+/// ```
+/// inductive List (α : Type u) where
+/// | nil
+/// | cons (head : α) (tail : List α)
+/// ```
+/// A list of elements of type `α` is either the empty list, `nil`,
+/// or an element `head : α` followed by a list `tail : List α`.
+/// See [Inductive types](https://lean-lang.org/theorem_proving_in_lean4/inductive_types.html)
+/// for more information.
+#[lean_obj::builtin_doc(
+    decl = "Lean.Parser.Command.inductive",
+    lean_src = "Lean/Parser/Command.lean:0",
+    doc
+)]
 pub fn command_inductive() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Command", "inductive"]),
@@ -1071,7 +1251,16 @@ pub fn command_partial() -> Parser {
     )
 }
 
-/// `Lean.Parser.Tactic.set_option`
+/// `set_option opt val in tacs` (the tactic) acts like `set_option opt val` at the command level,
+/// but it sets the option only within the tactics `tacs`.
+#[lean_obj::builtin_parser(
+    "tactic",
+    decl = "Lean.Parser.Tactic.set_option",
+    lean_src = "Lean/Parser/Command.lean:751",
+    doc,
+    range = "751:25-752:103",
+    selection = "751:29-751:41"
+)]
 pub fn tactic_set_option() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Tactic", "set_option"]),
@@ -1116,7 +1305,21 @@ pub fn tactic_set_option() -> Parser {
     )
 }
 
-/// `Lean.Parser.Command.withWeakNamespace`
+/// `with_weak_namespace <id> <cmd>` changes the current namespace to `<id>` for the duration of
+/// executing command `<cmd>`, without causing scoped things to go out of scope.
+///
+/// This is in contrast to `namespace <id>` which pushes a new scope and deactivates scoped entries
+/// from the previous namespace. `with_weak_namespace` modifies the existing scope's namespace,
+/// so scoped extensions remain active.
+///
+/// This is primarily useful for defining syntax extensions that should be scoped to a different
+/// namespace than the current one.
+#[lean_obj::builtin_parser(
+    "command",
+    decl = "Lean.Parser.Command.withWeakNamespace",
+    lean_src = "Lean/Parser/Command.lean:0",
+    doc
+)]
 pub fn command_with_weak_namespace() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Command", "withWeakNamespace"]),
@@ -1155,7 +1358,16 @@ pub fn command_with_weak_namespace() -> Parser {
     )
 }
 
-/// `Lean.Parser.Term.set_option`
+/// `set_option opt val in e` is like `set_option opt val` but scoped to a single term.
+/// It sets the option `opt` to the value `val` in the term `e`.
+#[lean_obj::builtin_parser(
+    "term",
+    decl = "Lean.Parser.Term.set_option",
+    lean_src = "Lean/Parser/Command.lean:739",
+    doc,
+    range = "739:23-740:104",
+    selection = "739:27-739:39"
+)]
 pub fn term_set_option() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Term", "set_option"]),
@@ -1211,6 +1423,13 @@ pub fn command_deriving_classes() -> Parser {
 }
 
 /// `Lean.Parser.Command.synth`
+#[lean_obj::builtin_parser(
+    "command",
+    decl = "Lean.Parser.Command.synth",
+    lean_src = "Lean/Parser/Command.lean:440",
+    range = "440:26-441:25",
+    selection = "440:30-440:35"
+)]
 pub fn command_synth() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Command", "synth"]),
@@ -1333,7 +1552,14 @@ pub fn command_decl_body() -> Parser {
     )
 }
 
-/// `Lean.Parser.Command.importPath`
+/// `#import_path Foo` prints the transitive import chain that brings the declaration `Foo`
+/// into the current file's scope.
+#[lean_obj::builtin_parser(
+    "command",
+    decl = "Lean.Parser.Command.importPath",
+    lean_src = "Lean/Parser/Command.lean:0",
+    doc
+)]
 pub fn command_import_path() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Command", "importPath"]),
@@ -1356,7 +1582,14 @@ pub fn command_import_path() -> Parser {
     )
 }
 
-/// `Lean.Parser.Command.recallCmd`
+/// `recall` restates a previous declaration for illustrative purposes and checks that its type and
+/// optional value are definitionally equal to the original declaration.
+#[lean_obj::builtin_parser(
+    "command",
+    decl = "Lean.Parser.Command.recallCmd",
+    lean_src = "Lean/Parser/Command.lean:0",
+    doc
+)]
 pub fn command_recall_cmd() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Command", "recallCmd"]),
@@ -1452,7 +1685,14 @@ pub fn command_example() -> Parser {
     )
 }
 
-/// `Lean.Parser.Command.monotonicityBy`
+/// Manually prove that the predicate functor is `Lean.Order.monotone`, instead of relying on the
+/// proof search performed by the `Lean.Order.monotonicity` tactic. Only supported on `coinductive`
+/// predicates and on `inductive` predicates that share a `mutual` block with a `coinductive` one.
+#[lean_obj::builtin_doc(
+    decl = "Lean.Parser.Command.monotonicityBy",
+    lean_src = "Lean/Parser/Command.lean:0",
+    doc
+)]
 pub fn command_monotonicity_by() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Command", "monotonicityBy"]),
@@ -1482,7 +1722,14 @@ pub fn command_monotonicity_by() -> Parser {
     )
 }
 
-/// `Lean.Parser.Command.assertNotImported`
+/// `assert_not_imported Mod1 Mod2` asserts that the modules `Mod1` and `Mod2` are not
+/// transitively imported by the current file. Used for dependency management.
+#[lean_obj::builtin_parser(
+    "command",
+    decl = "Lean.Parser.Command.assertNotImported",
+    lean_src = "Lean/Parser/Command.lean:0",
+    doc
+)]
 pub fn command_assert_not_imported() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Command", "assertNotImported"]),
@@ -1507,7 +1754,16 @@ pub fn command_assert_not_imported() -> Parser {
     )
 }
 
-/// `Lean.Parser.Term.open`
+/// `open Foo in e` is like `open Foo` but scoped to a single term.
+/// It makes the given namespaces available in the term `e`.
+#[lean_obj::builtin_parser(
+    "term",
+    decl = "Lean.Parser.Term.open",
+    lean_src = "Lean/Parser/Command.lean:732",
+    doc,
+    range = "732:23-733:67",
+    selection = "732:27-732:33"
+)]
 pub fn term_open() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Term", "open"]),
@@ -1538,7 +1794,16 @@ pub fn term_open() -> Parser {
     )
 }
 
-/// `Lean.Parser.Command.printAxioms`
+/// Prints the axioms used by a declaration, directly or indirectly.
+/// Please consult [the reference manual](lean-manual://section/validating-proofs) to understand the significance of the output.
+#[lean_obj::builtin_parser(
+    "command",
+    decl = "Lean.Parser.Command.printAxioms",
+    lean_src = "Lean/Parser/Command.lean:446",
+    doc,
+    range = "446:26-447:51",
+    selection = "446:30-446:41"
+)]
 pub fn command_print_axioms() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Command", "printAxioms"]),
@@ -1603,7 +1868,14 @@ pub fn command_theorem() -> Parser {
     )
 }
 
-/// `Lean.Parser.Command.withExporting`
+/// Debugging command. Runs the following command in an exported context just like elaboration of
+/// declaration signatures.
+#[lean_obj::builtin_parser(
+    "command",
+    decl = "Lean.Parser.Command.withExporting",
+    lean_src = "Lean/Parser/Command.lean:0",
+    doc
+)]
 pub fn command_with_exporting() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Command", "withExporting"]),
@@ -1627,6 +1899,13 @@ pub fn command_with_exporting() -> Parser {
 }
 
 /// `Lean.Parser.Term.precheckedQuot`
+#[lean_obj::builtin_parser(
+    "term",
+    decl = "Lean.Parser.Term.precheckedQuot",
+    lean_src = "Lean/Parser/Command.lean:16",
+    range = "16:23-17:18",
+    selection = "16:27-16:46"
+)]
 pub fn term_prechecked_quot() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Term", "precheckedQuot"]),
@@ -1649,7 +1928,14 @@ pub fn term_prechecked_quot() -> Parser {
     )
 }
 
-/// `Lean.Parser.Command.assertNotExists`
+/// `assert_not_exists Foo Bar` asserts that the declarations `Foo` and `Bar` do not exist
+/// in the current import scope. Used for dependency management.
+#[lean_obj::builtin_parser(
+    "command",
+    decl = "Lean.Parser.Command.assertNotExists",
+    lean_src = "Lean/Parser/Command.lean:0",
+    doc
+)]
 pub fn command_assert_not_exists() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Command", "assertNotExists"]),
@@ -1734,7 +2020,22 @@ pub fn command_opaque() -> Parser {
     )
 }
 
-/// `Lean.Parser.Command.deprecated_module`
+/// `deprecated_module` marks the current module as deprecated.
+/// When another module imports a deprecated module, a warning is emitted during elaboration.
+///
+/// ```
+/// deprecated_module "use NewModule instead" (since := "2026-03-19")
+/// ```
+///
+/// The warning message is optional but recommended.
+/// The warning can be disabled with `set_option linter.deprecated.module false` or
+/// `-Dlinter.deprecated.module=false`.
+#[lean_obj::builtin_parser(
+    "command",
+    decl = "Lean.Parser.Command.deprecated_module",
+    lean_src = "Lean/Parser/Command.lean:0",
+    doc
+)]
 pub fn command_deprecated_module() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Command", "deprecated_module"]),
@@ -1787,6 +2088,13 @@ pub fn command_deprecated_module() -> Parser {
 }
 
 /// `Lean.Parser.Command.attribute`
+#[lean_obj::builtin_parser(
+    "command",
+    decl = "Lean.Parser.Command.attribute",
+    lean_src = "Lean/Parser/Command.lean:477",
+    range = "477:26-480:33",
+    selection = "477:30-477:41"
+)]
 pub fn command_attribute() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Command", "attribute"]),
@@ -1833,7 +2141,18 @@ pub fn command_attribute() -> Parser {
     )
 }
 
-/// `Lean.Parser.Command.section`
+/// A `section`/`end` pair delimits the scope of `variable`, `include`, `open`, `set_option`, and `local`
+/// commands. Sections can be nested. `section <id>` provides a label to the section that has to appear
+/// with the matching `end`. In either case, the `end` can be omitted, in which case the section is
+/// closed at the end of the file.
+#[lean_obj::builtin_parser(
+    "command",
+    decl = "Lean.Parser.Command.section",
+    lean_src = "Lean/Parser/Command.lean:250",
+    doc,
+    range = "250:26-251:56",
+    selection = "250:30-250:39"
+)]
 pub fn command_section() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Command", "section"]),
@@ -1871,7 +2190,17 @@ pub fn command_section() -> Parser {
     )
 }
 
-/// `Lean.Parser.Command.register_tactic_tag`
+/// Registers a tactic tag, saving its user-facing name and docstring.
+///
+/// Tactic tags can be used by documentation generation tools to classify related tactics.
+#[lean_obj::builtin_parser(
+    "command",
+    decl = "Lean.Parser.Command.register_tactic_tag",
+    lean_src = "Lean/Parser/Command.lean:682",
+    doc,
+    range = "682:26-684:43",
+    selection = "682:30-682:51"
+)]
 pub fn command_register_tactic_tag() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Command", "register_tactic_tag"]),
@@ -1907,7 +2236,22 @@ pub fn command_register_tactic_tag() -> Parser {
     )
 }
 
-/// `Lean.Parser.Command.quot`
+/// Syntax quotation for (sequences of) commands.
+/// The identical syntax for term quotations takes priority,
+/// so ambiguous quotations like `` `($x $y) `` will be parsed as an application,
+/// not two commands. Use `` `($x:command $y:command) `` instead.
+/// Multiple commands will be put in a `` `null `` node,
+/// but a single command will not (so that you can directly
+/// match against a quotation in a command kind's elaborator).
+#[lean_obj::builtin_parser(
+    "term",
+    prio = "100",
+    decl = "Lean.Parser.Command.quot",
+    lean_src = "Lean/Parser/Command.lean:44",
+    doc,
+    range = "44:27-45:74",
+    selection = "44:31-44:35"
+)]
 pub fn command_quot() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Command", "quot"]),
@@ -1975,7 +2319,15 @@ pub fn command_ensures_clause() -> Parser {
     )
 }
 
-/// `Lean.Parser.Command.printTacTags`
+/// Displays all available tactic tags, with documentation.
+#[lean_obj::builtin_parser(
+    "command",
+    decl = "Lean.Parser.Command.printTacTags",
+    lean_src = "Lean/Parser/Command.lean:453",
+    doc,
+    range = "453:26-454:70",
+    selection = "453:30-453:42"
+)]
 pub fn command_print_tac_tags() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Command", "printTacTags"]),
@@ -2124,7 +2476,15 @@ pub fn command_initialize_keyword() -> Parser {
     )
 }
 
-/// `Lean.Parser.Term.quot`
+/// Syntax quotation for terms.
+#[lean_obj::builtin_parser(
+    "term",
+    decl = "Lean.Parser.Term.quot",
+    lean_src = "Lean/Parser/Command.lean:14",
+    doc,
+    range = "14:23-15:58",
+    selection = "14:27-14:36"
+)]
 pub fn term_quot() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Term", "quot"]),
@@ -2194,7 +2554,15 @@ pub fn command_ctor() -> Parser {
     )
 }
 
-/// `Lean.Parser.Command.declVal`
+/// `declVal` matches the right-hand side of a declaration, one of:
+/// * `:= expr` (a "simple declaration")
+/// * a sequence of `| pat => expr` (a declaration by equations), shorthand for a `match`
+/// * `where` and then a sequence of `field := value` initializers, shorthand for a structure constructor
+#[lean_obj::builtin_doc(
+    decl = "Lean.Parser.Command.declVal",
+    lean_src = "Lean/Parser/Command.lean:0",
+    doc
+)]
 pub fn command_decl_val() -> Parser {
     lean_calls::lean::parser::basic::with_antiquot(
         lean_calls::lean::parser::basic::mk_antiquot(
@@ -2219,7 +2587,18 @@ pub fn command_decl_val() -> Parser {
     )
 }
 
-/// `Lean.Parser.Command.genInjectiveTheorems`
+/// This is an auxiliary command to generate constructor injectivity theorems for
+/// inductive types defined at `Prelude.lean`.
+/// Temporarily also controls the generation of the `ctorIdx` definition.
+/// It is meant for bootstrapping purposes only.
+#[lean_obj::builtin_parser(
+    "command",
+    decl = "Lean.Parser.Command.genInjectiveTheorems",
+    lean_src = "Lean/Parser/Command.lean:701",
+    doc,
+    range = "701:26-702:37",
+    selection = "701:30-701:50"
+)]
 pub fn command_gen_injective_theorems() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Command", "genInjectiveTheorems"]),
@@ -2303,7 +2682,13 @@ pub fn command_opt_def_deriving() -> Parser {
     ))
 }
 
-/// `Lean.Parser.Command.recallQuestionCmd`
+/// `recall?` suggests a `recall` statement for a previous declaration.
+#[lean_obj::builtin_parser(
+    "command",
+    decl = "Lean.Parser.Command.recallQuestionCmd",
+    lean_src = "Lean/Parser/Command.lean:0",
+    doc
+)]
 pub fn command_recall_question_cmd() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Command", "recallQuestionCmd"]),
@@ -2326,7 +2711,125 @@ pub fn command_recall_question_cmd() -> Parser {
     )
 }
 
-/// `Lean.Parser.Command.open`
+/// Makes names from other namespaces visible without writing the namespace prefix.
+///
+/// Names that are made available with `open` are visible within the current `section` or `namespace`
+/// block. This makes referring to (type) definitions and theorems easier, but note that it can also
+/// make [scoped instances], notations, and attributes from a different namespace available.
+///
+/// The `open` command can be used in a few different ways:
+///
+/// * `open Some.Namespace.Path1 Some.Namespace.Path2` makes all non-protected names in
+///   `Some.Namespace.Path1` and `Some.Namespace.Path2` available without the prefix, so that
+///   `Some.Namespace.Path1.x` and `Some.Namespace.Path2.y` can be referred to by writing only `x` and
+///   `y`.
+///
+/// * `open Some.Namespace.Path hiding def1 def2` opens all non-protected names in `Some.Namespace.Path`
+///   except `def1` and `def2`.
+///
+/// * `open Some.Namespace.Path (def1 def2)` only makes `Some.Namespace.Path.def1` and
+///   `Some.Namespace.Path.def2` available without the full prefix, so `Some.Namespace.Path.def3` would
+///   be unaffected.
+///
+///   This works even if `def1` and `def2` are `protected`.
+///
+/// * `open Some.Namespace.Path renaming def1 → def1', def2 → def2'` same as `open Some.Namespace.Path
+///   (def1 def2)` but `def1`/`def2`'s names are changed to `def1'`/`def2'`.
+///
+///   This works even if `def1` and `def2` are `protected`.
+///
+/// * `open scoped Some.Namespace.Path1 Some.Namespace.Path2` **only** opens [scoped instances],
+///   notations, and attributes from `Namespace1` and `Namespace2`; it does **not** make any other name
+///   available.
+///
+/// * `open <any of the open shapes above> in` makes the names `open`-ed visible only in the next
+///   command or expression.
+///
+/// [scoped instance]: https://lean-lang.org/theorem_proving_in_lean4/type_classes.html#scoped-instances
+/// (Scoped instances in Theorem Proving in Lean)
+///
+///
+/// ## Examples
+///
+/// ```lean
+/// /-- SKI combinators https://en.wikipedia.org/wiki/SKI_combinator_calculus -/
+/// namespace Combinator.Calculus
+///   def I (a : α) : α := a
+///   def K (a : α) : β → α := fun _ => a
+///   def S (x : α → β → γ) (y : α → β) (z : α) : γ := x z (y z)
+/// end Combinator.Calculus
+///
+/// section
+///   -- open everything under `Combinator.Calculus`, *i.e.* `I`, `K` and `S`,
+///   -- until the section ends
+///   open Combinator.Calculus
+///
+///   theorem SKx_eq_K : S K x = I := rfl
+/// end
+///
+/// -- open everything under `Combinator.Calculus` only for the next command (the next `theorem`, here)
+/// open Combinator.Calculus in
+/// theorem SKx_eq_K' : S K x = I := rfl
+///
+/// section
+///   -- open only `S` and `K` under `Combinator.Calculus`
+///   open Combinator.Calculus (S K)
+///
+///   theorem SKxy_eq_y : S K x y = y := rfl
+///
+///   -- `I` is not in scope, we have to use its full path
+///   theorem SKxy_eq_Iy : S K x y = Combinator.Calculus.I y := rfl
+/// end
+///
+/// section
+///   open Combinator.Calculus
+///     renaming
+///       I → identity,
+///       K → konstant
+///
+///   #check identity
+///   #check konstant
+/// end
+///
+/// section
+///   open Combinator.Calculus
+///     hiding S
+///
+///   #check I
+///   #check K
+/// end
+///
+/// section
+///   namespace Demo
+///     inductive MyType
+///     | val
+///
+///     namespace N1
+///       scoped infix:68 " ≋ " => BEq.beq
+///
+///       scoped instance : BEq MyType where
+///         beq _ _ := true
+///
+///       def Alias := MyType
+///     end N1
+///   end Demo
+///
+///   -- bring `≋` and the instance in scope, but not `Alias`
+///   open scoped Demo.N1
+///
+///   #check Demo.MyType.val == Demo.MyType.val
+///   #check Demo.MyType.val ≋ Demo.MyType.val
+///   -- #check Alias -- unknown identifier 'Alias'
+/// end
+/// ```
+#[lean_obj::builtin_parser(
+    "command",
+    decl = "Lean.Parser.Command.open",
+    lean_src = "Lean/Parser/Command.lean:637",
+    doc,
+    range = "637:26-638:35",
+    selection = "637:30-637:36"
+)]
 pub fn command_open() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Command", "open"]),
@@ -2452,7 +2955,28 @@ pub fn command_computed_fields() -> Parser {
     )
 }
 
-/// `Lean.Parser.Command.namespace`
+/// `namespace <id>` opens a section with label `<id>` that influences naming and name resolution inside
+/// the section:
+/// * Declarations names are prefixed: `def seventeen : ℕ := 17` inside a namespace `Nat` is given the
+///   full name `Nat.seventeen`.
+/// * Names introduced by `export` declarations are also prefixed by the identifier.
+/// * All names starting with `<id>.` become available in the namespace without the prefix. These names
+///   are preferred over names introduced by outer namespaces or `open`.
+/// * Within a namespace, declarations can be `protected`, which excludes them from the effects of
+///   opening the namespace.
+///
+/// As with `section`, namespaces can be nested and the scope of a namespace is terminated by a
+/// corresponding `end <id>` or the end of the file.
+///
+/// `namespace` also acts like `section` in delimiting the scope of `variable`, `open`, and other scoped commands.
+#[lean_obj::builtin_parser(
+    "command",
+    decl = "Lean.Parser.Command.namespace",
+    lean_src = "Lean/Parser/Command.lean:268",
+    doc,
+    range = "268:26-269:37",
+    selection = "268:30-268:41"
+)]
 pub fn command_namespace() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Command", "namespace"]),
@@ -2633,7 +3157,15 @@ pub fn command_def_type_spec() -> Parser {
     )
 }
 
-/// `Lean.Parser.Command.registerErrorExplanationStx`
+/// Registers an error explanation.
+///
+/// Note that the error name is not relativized to the current namespace.
+#[lean_obj::builtin_parser(
+    "command",
+    decl = "Lean.Parser.Command.registerErrorExplanationStx",
+    lean_src = "Lean/Parser/Command.lean:0",
+    doc
+)]
 pub fn command_register_error_explanation_stx() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Command", "registerErrorExplanationStx"]),
@@ -2666,7 +3198,14 @@ pub fn command_register_error_explanation_stx() -> Parser {
     )
 }
 
-/// `Lean.Parser.Command.unlock_limits`
+/// `unlock_limits` disables all built-in resource limit options (currently `maxRecDepth`,
+/// `maxHeartbeats`, and `synthInstance.maxHeartbeats`) in the current scope by setting them to 0.
+#[lean_obj::builtin_parser(
+    "command",
+    decl = "Lean.Parser.Command.unlock_limits",
+    lean_src = "Lean/Parser/Command.lean:0",
+    doc
+)]
 pub fn command_unlock_limits() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Command", "unlock_limits"]),
@@ -2687,6 +3226,13 @@ pub fn command_unlock_limits() -> Parser {
 }
 
 /// `Lean.Parser.Command.mutual`
+#[lean_obj::builtin_parser(
+    "command",
+    decl = "Lean.Parser.Command.mutual",
+    lean_src = "Lean/Parser/Command.lean:640",
+    range = "640:26-642:28",
+    selection = "640:30-640:38"
+)]
 pub fn command_mutual() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Command", "mutual"]),
@@ -2730,6 +3276,13 @@ pub fn command_mutual() -> Parser {
 }
 
 /// `Lean.Parser.Command.exit`
+#[lean_obj::builtin_parser(
+    "command",
+    decl = "Lean.Parser.Command.exit",
+    lean_src = "Lean/Parser/Command.lean:442",
+    range = "442:26-443:9",
+    selection = "442:30-442:34"
+)]
 pub fn command_exit() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Command", "exit"]),
@@ -2783,6 +3336,13 @@ pub fn command_open_scoped() -> Parser {
 }
 
 /// `Lean.Parser.Command.initialize`
+#[lean_obj::builtin_parser(
+    "command",
+    decl = "Lean.Parser.Command.initialize",
+    lean_src = "Lean/Parser/Command.lean:645",
+    range = "645:26-647:87",
+    selection = "645:30-645:42"
+)]
 pub fn command_initialize() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Command", "initialize"]),
@@ -2911,6 +3471,13 @@ pub fn command_coinductive() -> Parser {
 }
 
 /// `Lean.Parser.Command.check_failure`
+#[lean_obj::builtin_parser(
+    "command",
+    decl = "Lean.Parser.Command.check_failure",
+    lean_src = "Lean/Parser/Command.lean:436",
+    range = "436:26-437:33",
+    selection = "436:30-436:43"
+)]
 pub fn command_check_failure() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Command", "check_failure"]),
@@ -2977,7 +3544,34 @@ pub fn command_opt_deriving() -> Parser {
     )
 }
 
-/// `Lean.Parser.Command.addDocString`
+/// Adds a docstring to an existing declaration, replacing any existing docstring.
+/// The provided docstring should be written as a docstring for the `add_decl_doc` command, as in
+/// ```
+/// /-- My new docstring -/
+/// add_decl_doc oldDeclaration
+/// ```
+///
+/// This is useful for auto-generated declarations
+/// for which there is no place to write a docstring in the source code.
+///
+/// Parent projections in structures are an example of this:
+/// ```
+/// structure Triple (α β γ : Type) extends Prod α β where
+///   thrd : γ
+///
+/// /-- Extracts the first two projections of a triple. -/
+/// add_decl_doc Triple.toProd
+/// ```
+///
+/// Documentation can only be added to declarations in the same module.
+#[lean_obj::builtin_parser(
+    "command",
+    decl = "Lean.Parser.Command.addDocString",
+    lean_src = "Lean/Parser/Command.lean:674",
+    doc,
+    range = "674:26-675:40",
+    selection = "674:30-674:42"
+)]
 pub fn command_add_doc_string() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Command", "addDocString"]),
@@ -3086,6 +3680,13 @@ pub fn command_struct_ctor() -> Parser {
 }
 
 /// `Lean.Parser.Command.init_quot`
+#[lean_obj::builtin_parser(
+    "command",
+    decl = "Lean.Parser.Command.init_quot",
+    lean_src = "Lean/Parser/Command.lean:455",
+    range = "455:26-456:13",
+    selection = "455:30-455:41"
+)]
 pub fn command_init_quot() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Command", "init_quot"]),
@@ -3105,7 +3706,27 @@ pub fn command_init_quot() -> Parser {
     )
 }
 
-/// `Lean.Parser.Command.set_option`
+/// `set_option <id> <value>` sets the option `<id>` to `<value>`. Depending on the type of the option,
+/// the value can be `true`, `false`, a string, or a numeral. Options are used to configure behavior of
+/// Lean as well as user-defined extensions. The setting is active until the end of the current `section`
+/// or `namespace` or the end of the file.
+/// Auto-completion is available for `<id>` to list available options.
+///
+/// `set_option <id> <value> in <command>` sets the option for just a single command:
+/// ```
+/// set_option pp.all true in
+/// #check 1 + 1
+/// ```
+/// Similarly, `set_option <id> <value> in` can also be used inside terms and tactics to set an option
+/// only in a single term or tactic.
+#[lean_obj::builtin_parser(
+    "command",
+    decl = "Lean.Parser.Command.set_option",
+    lean_src = "Lean/Parser/Command.lean:473",
+    doc,
+    range = "473:26-474:72",
+    selection = "473:30-473:42"
+)]
 pub fn command_set_option() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Command", "set_option"]),
@@ -3186,7 +3807,16 @@ pub fn command_definition() -> Parser {
     )
 }
 
-/// `Lean.Parser.Command.omit`
+/// `omit` instructs Lean to not include a variable previously `include`d. Apart from variable names, it
+/// can also refer to typeclass instance variables by type using the syntax `omit [TypeOfInst]`, in
+/// which case all instance variables that unify with the given type are omitted. `omit` should usually
+/// only be used in conjunction with `in` in order to keep the section structure simple.
+#[lean_obj::builtin_parser(
+    "command",
+    decl = "Lean.Parser.Command.omit",
+    lean_src = "Lean/Parser/Command.lean:0",
+    doc
+)]
 pub fn command_omit() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Command", "omit"]),
@@ -3358,7 +3988,17 @@ pub fn command_decl_val_eqns() -> Parser {
     )
 }
 
-/// `Lean.Parser.Command.moduleDoc`
+/// `/-! <text> -/` defines a *module docstring* that can be displayed by documentation generation
+/// tools. The string is associated with the corresponding position in the file. It can be used
+/// multiple times in the same file.
+#[lean_obj::builtin_parser(
+    "command",
+    decl = "Lean.Parser.Command.moduleDoc",
+    lean_src = "Lean/Parser/Command.lean:53",
+    doc,
+    range = "53:0-54:32",
+    selection = "53:4-53:13"
+)]
 pub fn command_module_doc() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Command", "moduleDoc"]),
@@ -3425,7 +4065,71 @@ pub fn command_computed_field() -> Parser {
     )
 }
 
-/// `Lean.Parser.Command.universe`
+/// Declares one or more universe variables.
+///
+/// `universe u v`
+///
+/// `Prop`, `Type`, `Type u` and `Sort u` are types that classify other types, also known as
+/// *universes*. In `Type u` and `Sort u`, the variable `u` stands for the universe's *level*, and a
+/// universe at level `u` can only classify universes that are at levels lower than `u`. For more
+/// details on type universes, please refer to [the relevant chapter of Theorem Proving in Lean][tpil
+/// universes].
+///
+/// Just as type arguments allow polymorphic definitions to be used at many different types, universe
+/// parameters, represented by universe variables, allow a definition to be used at any required level.
+/// While Lean mostly handles universe levels automatically, declaring them explicitly can provide more
+/// control when writing signatures. The `universe` keyword allows the declared universe variables to be
+/// used in a collection of definitions, and Lean will ensure that these definitions use them
+/// consistently.
+///
+/// [tpil universes]: https://lean-lang.org/theorem_proving_in_lean4/dependent_type_theory.html#types-as-objects
+/// (Type universes on Theorem Proving in Lean)
+///
+/// ```lean
+/// /- Explicit type-universe parameter. -/
+/// def id₁.{u} (α : Type u) (a : α) := a
+///
+/// /- Implicit type-universe parameter, equivalent to `id₁`.
+///   Requires option `autoImplicit true`, which is the default. -/
+/// def id₂ (α : Type u) (a : α) := a
+///
+/// /- Explicit standalone universe variable declaration, equivalent to `id₁` and `id₂`. -/
+/// universe u
+/// def id₃ (α : Type u) (a : α) := a
+/// ```
+///
+/// On a more technical note, using a universe variable only in the right-hand side of a definition
+/// causes an error if the universe has not been declared previously.
+///
+/// ```lean
+/// def L₁.{u} := List (Type u)
+///
+/// -- def L₂ := List (Type u) -- error: `unknown universe level 'u'`
+///
+/// universe u
+/// def L₃ := List (Type u)
+/// ```
+///
+/// ## Examples
+///
+/// ```lean
+/// universe u v w
+///
+/// structure Pair (α : Type u) (β : Type v) : Type (max u v) where
+///   a : α
+///   b : β
+///
+/// #check Pair.{v, w}
+/// -- Pair : Type v → Type w → Type (max v w)
+/// ```
+#[lean_obj::builtin_parser(
+    "command",
+    decl = "Lean.Parser.Command.universe",
+    lean_src = "Lean/Parser/Command.lean:432",
+    doc,
+    range = "432:26-433:54",
+    selection = "432:30-432:40"
+)]
 pub fn command_universe() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Command", "universe"]),
@@ -3503,7 +4207,12 @@ pub fn command_opt_decl_sig() -> Parser {
     )
 }
 
-/// `Lean.Parser.Command.openDecl`
+/// `openDecl` is the body of an `open` declaration (see `open`)
+#[lean_obj::builtin_doc(
+    decl = "Lean.Parser.Command.openDecl",
+    lean_src = "Lean/Parser/Command.lean:0",
+    doc
+)]
 pub fn command_open_decl() -> Parser {
     lean_calls::lean::parser::basic::with_antiquot(
         lean_calls::lean::parser::basic::mk_antiquot(
@@ -3530,7 +4239,132 @@ pub fn command_open_decl() -> Parser {
     )
 }
 
-/// `Lean.Parser.Command.variable`
+/// Declares one or more typed variables, or modifies whether already-declared variables are
+///   implicit.
+///
+/// Introduces variables that can be used in definitions within the same `namespace` or `section` block.
+/// When a definition mentions a variable, Lean will add it as an argument of the definition. This is
+/// useful in particular when writing many definitions that have parameters in common (see below for an
+/// example).
+///
+/// Variable declarations have the same flexibility as regular function parameters. In particular they
+/// can be [explicit, implicit][binder docs], or [instance implicit][tpil classes] (in which case they
+/// can be anonymous). This can be changed, for instance one can turn explicit variable `x` into an
+/// implicit one with `variable {x}`. Note that currently, you should avoid changing how variables are
+/// bound and declare new variables at the same time; see [issue 2789] for more on this topic.
+///
+/// In *theorem bodies* (i.e. proofs), variables are not included based on usage in order to ensure that
+/// changes to the proof cannot change the statement of the overall theorem. Instead, variables are only
+/// available to the proof if they have been mentioned in the theorem header or in an `include` command
+/// or are instance implicit and depend only on such variables.
+///
+/// See [*Variables and Sections* from Theorem Proving in Lean][tpil vars] for a more detailed
+/// discussion.
+///
+/// [tpil vars]:
+/// https://lean-lang.org/theorem_proving_in_lean4/dependent_type_theory.html#variables-and-sections
+/// (Variables and Sections on Theorem Proving in Lean) [tpil classes]:
+/// https://lean-lang.org/theorem_proving_in_lean4/type_classes.html (Type classes on Theorem Proving in
+/// Lean) [binder docs]:
+/// https://leanprover-community.github.io/mathlib4_docs/Lean/Expr.html#Lean.BinderInfo (Documentation
+/// for the BinderInfo type) [issue 2789]: https://github.com/leanprover/lean4/issues/2789 (Issue 2789
+/// on github)
+///
+/// ## Examples
+///
+/// ```lean
+/// section
+///   variable
+///     {α : Type u}      -- implicit
+///     (a : α)           -- explicit
+///     [instBEq : BEq α] -- instance implicit, named
+///     [Hashable α]      -- instance implicit, anonymous
+///
+///   def isEqual (b : α) : Bool :=
+///     a == b
+///
+///   #check isEqual
+///   -- isEqual.{u} {α : Type u} (a : α) [instBEq : BEq α] (b : α) : Bool
+///
+///   variable
+///     {a} -- `a` is implicit now
+///
+///   def eqComm {b : α} := a == b ↔ b == a
+///
+///   #check eqComm
+///   -- eqComm.{u} {α : Type u} {a : α} [instBEq : BEq α] {b : α} : Prop
+/// end
+/// ```
+///
+/// The following shows a typical use of `variable` to factor out definition arguments:
+///
+/// ```lean
+/// variable (Src : Type)
+///
+/// structure Logger where
+///   trace : List (Src × String)
+/// #check Logger
+/// -- Logger (Src : Type) : Type
+///
+/// namespace Logger
+///   -- switch `Src : Type` to be implicit until the `end Logger`
+///   variable {Src}
+///
+///   def empty : Logger Src where
+///     trace := []
+///   #check empty
+///   -- Logger.empty {Src : Type} : Logger Src
+///
+///   variable (log : Logger Src)
+///
+///   def len :=
+///     log.trace.length
+///   #check len
+///   -- Logger.len {Src : Type} (log : Logger Src) : Nat
+///
+///   variable (src : Src) [BEq Src]
+///
+///   -- at this point all of `log`, `src`, `Src` and the `BEq` instance can all become arguments
+///
+///   def filterSrc :=
+///     log.trace.filterMap
+///       fun (src', str') => if src' == src then some str' else none
+///   #check filterSrc
+///   -- Logger.filterSrc {Src : Type} (log : Logger Src) (src : Src) [inst✝ : BEq Src] : List String
+///
+///   def lenSrc :=
+///     log.filterSrc src |>.length
+///   #check lenSrc
+///   -- Logger.lenSrc {Src : Type} (log : Logger Src) (src : Src) [inst✝ : BEq Src] : Nat
+/// end Logger
+/// ```
+///
+/// The following example demonstrates availability of variables in proofs:
+/// ```lean
+/// variable
+///   {α : Type}    -- available in the proof as indirectly mentioned through `a`
+///   [ToString α]  -- available in the proof as `α` is included
+///   (a : α)       -- available in the proof as mentioned in the header
+///   {β : Type}    -- not available in the proof
+///   [ToString β]  -- not available in the proof
+///
+/// theorem ex : a = a := rfl
+/// ```
+/// After elaboration of the proof, the following warning will be generated to highlight the unused
+/// hypothesis:
+/// ```
+/// included section variable '[ToString α]' is not used in 'ex', consider excluding it
+/// ```
+/// In such cases, the offending variable declaration should be moved down or into a section so that
+/// only theorems that do depend on it follow it until the end of the section.
+#[lean_obj::builtin_parser(
+    "command",
+    decl = "Lean.Parser.Command.variable",
+    lean_src = "Lean/Parser/Command.lean:372",
+    doc,
+    range = "372:26-373:69",
+    selection = "372:30-372:40"
+)]
 pub fn command_variable() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Command", "variable"]),
@@ -3653,6 +4487,13 @@ pub fn command_open_hiding() -> Parser {
 }
 
 /// `Lean.Parser.Command.printEqns`
+#[lean_obj::builtin_parser(
+    "command",
+    decl = "Lean.Parser.Command.printEqns",
+    lean_src = "Lean/Parser/Command.lean:448",
+    range = "448:26-449:86",
+    selection = "448:30-448:39"
+)]
 pub fn command_print_eqns() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Command", "printEqns"]),
@@ -3687,7 +4528,17 @@ pub fn command_print_eqns() -> Parser {
     )
 }
 
-/// `Lean.Parser.Command.deprecatedSyntax`
+/// Mark a syntax kind as deprecated. When this syntax is elaborated, a warning will be emitted.
+///
+/// ```
+/// deprecated_syntax Lean.Parser.Term.let_fun "use `have` instead" (since := "2026-03-18")
+/// ```
+#[lean_obj::builtin_parser(
+    "command",
+    decl = "Lean.Parser.Command.deprecatedSyntax",
+    lean_src = "Lean/Parser/Command.lean:0",
+    doc
+)]
 pub fn command_deprecated_syntax() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Command", "deprecatedSyntax"]),
@@ -3744,7 +4595,17 @@ pub fn command_deprecated_syntax() -> Parser {
     )
 }
 
-/// `Lean.Parser.Command.include`
+/// `include eeny meeny` instructs Lean to include the section `variable`s `eeny` and `meeny` in all
+/// theorems in the remainder of the current section, differing from the default behavior of
+/// conditionally including variables based on use in the theorem header. Other commands are
+/// not affected. `include` is usually followed by `in theorem ...` to limit the inclusion
+/// to the subsequent declaration.
+#[lean_obj::builtin_parser(
+    "command",
+    decl = "Lean.Parser.Command.include",
+    lean_src = "Lean/Parser/Command.lean:0",
+    doc
+)]
 pub fn command_include() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Command", "include"]),
@@ -3777,7 +4638,15 @@ pub fn command_include() -> Parser {
     )
 }
 
-/// `Lean.Parser.Command.checkAssertions`
+/// `#check_assertions` reports whether all `assert_not_exists` and `assert_not_imported`
+/// assertions in the current file and its imports have been satisfied.
+/// Use `#check_assertions!` to only show unsatisfied assertions.
+#[lean_obj::builtin_parser(
+    "command",
+    decl = "Lean.Parser.Command.checkAssertions",
+    lean_src = "Lean/Parser/Command.lean:0",
+    doc
+)]
 pub fn command_check_assertions() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Command", "checkAssertions"]),
@@ -3802,7 +4671,28 @@ pub fn command_check_assertions() -> Parser {
     )
 }
 
-/// `Lean.Parser.Command.meta`
+/// (module system) The `meta` modifier can be applied to a `def` in order to make it available for
+/// compile-time execution, e.g. as part of a macro or tactic. Specifically, attributes such as
+/// `@[macro]` require the annotated declaration to be `meta`, and recursively a `meta` definition may
+/// only refer to other `meta` definitions unless the reference is irrelevant for compilation purposes.
+/// However, imported definitions not originally marked `meta`, such as most parts of the standard
+/// library, can be retroactively be marked so during importing to allow their use in `meta`
+/// definitions. If the metaprogramming use is local to the current module, such as through
+/// `local macro`, this can be done by `meta import`; if the metaprogram is available to other modules
+/// as well, `public meta import` is required.
+///
+/// Conversely, `meta def` makes the definition unavailable for run-time use, e.g. as part of a
+/// `lean_exe` executable generated by Lake. Thus `def`s that are not marked `meta` (nor
+/// `noncomputable`) may not refer to `meta def`s either in compilation-relevant ways. There is no way
+/// to remove the `meta` modifier retroactively. For any potential mixed use of a definition, it should
+/// be defined without `meta` and then imported with the correct modifier as needed. In particular,
+/// the same module can be `import`ed and `meta import`ed at once in order to make such regular `def`s
+/// available in both `meta` and non-`meta` `def`s.
+#[lean_obj::builtin_doc(
+    decl = "Lean.Parser.Command.meta",
+    lean_src = "Lean/Parser/Command.lean:0",
+    doc
+)]
 pub fn command_meta() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Command", "meta"]),
@@ -3876,7 +4766,15 @@ pub fn command_struct_explicit_binder() -> Parser {
     )
 }
 
-/// `Lean.Parser.Command.where`
+/// `#where` gives a description of the state of the current scope scope.
+/// This includes the current namespace, `open` namespaces, `universe` and `variable` commands,
+/// and options set with `set_option`.
+#[lean_obj::builtin_parser(
+    "command",
+    decl = "Lean.Parser.Command.where",
+    lean_src = "Lean/Parser/Command.lean:0",
+    doc
+)]
 pub fn command_where() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Command", "where"]),
@@ -3927,6 +4825,13 @@ pub fn command_struct_parent() -> Parser {
 }
 
 /// `Lean.Parser.Command.print`
+#[lean_obj::builtin_parser(
+    "command",
+    decl = "Lean.Parser.Command.print",
+    lean_src = "Lean/Parser/Command.lean:444",
+    range = "444:26-445:33",
+    selection = "444:30-444:35"
+)]
 pub fn command_print() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Command", "print"]),
@@ -3953,11 +4858,24 @@ pub fn command_print() -> Parser {
 }
 
 /// `Lean.Parser.Command.declaration`
+#[lean_obj::builtin_parser(
+    "command",
+    decl = "Lean.Parser.Command.declaration",
+    lean_src = "Lean/Parser/Command.lean:236",
+    range = "236:26-239:50",
+    selection = "236:30-236:41"
+)]
 pub fn command_declaration() -> Parser {
     lean_calls::lean::parser::types::with_cache(name(&["Lean", "Parser", "Command", "declaration"]), lean_calls::lean::parser::basic::with_antiquot(lean_calls::lean::parser::basic::mk_antiquot(LString::new("declaration"), name(&["Lean", "Parser", "Command", "declaration"]), true, false), lean_calls::lean::parser::basic::leading_node(name(&["Lean", "Parser", "Command", "declaration"]), Nat::small(1024), lean_calls::lean::parser::basic::andthen(command_decl_modifiers(false), lean_calls::lean::parser::basic::orelse(lean_calls::lean::parser::command::ABBREV.get().clone(), lean_calls::lean::parser::basic::orelse(lean_calls::lean::parser::command::DEFINITION.get().clone(), lean_calls::lean::parser::basic::orelse(lean_calls::lean::parser::command::THEOREM.get().clone(), lean_calls::lean::parser::basic::orelse(lean_calls::lean::parser::command::OPAQUE.get().clone(), lean_calls::lean::parser::basic::orelse(lean_calls::lean::parser::command::INSTANCE.get().clone(), lean_calls::lean::parser::basic::orelse(lean_calls::lean::parser::command::AXIOM.get().clone(), lean_calls::lean::parser::basic::orelse(lean_calls::lean::parser::command::EXAMPLE.get().clone(), lean_calls::lean::parser::basic::orelse(lean_calls::lean::parser::command::INDUCTIVE.get().clone(), lean_calls::lean::parser::basic::orelse(lean_calls::lean::parser::command::COINDUCTIVE.get().clone(), lean_calls::lean::parser::basic::orelse(lean_calls::lean::parser::command::CLASS_INDUCTIVE.get().clone(), lean_calls::lean::parser::command::STRUCTURE.get().clone()))))))))))))))
 }
 
-/// `Lean.Parser.Command.version`
+/// Shows the current Lean version. Prints `Lean.versionString`.
+#[lean_obj::builtin_parser(
+    "command",
+    decl = "Lean.Parser.Command.version",
+    lean_src = "Lean/Parser/Command.lean:0",
+    doc
+)]
 pub fn command_version() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Command", "version"]),
@@ -3977,7 +4895,13 @@ pub fn command_version() -> Parser {
     )
 }
 
-/// `Lean.Parser.Command.docs_to_verso`
+/// An internal bootstrapping command that reinterprets a Markdown docstring as Verso.
+#[lean_obj::builtin_parser(
+    "command",
+    decl = "Lean.Parser.Command.docs_to_verso",
+    lean_src = "Lean/Parser/Command.lean:0",
+    doc
+)]
 pub fn command_docs_to_verso() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Command", "docs_to_verso"]),
@@ -4005,7 +4929,16 @@ pub fn command_docs_to_verso() -> Parser {
     )
 }
 
-/// `Lean.Parser.Command.end`
+/// `end` closes a `section` or `namespace` scope. If the scope is named `<id>`, it has to be closed
+/// with `end <id>`. The `end` command is optional at the end of a file.
+#[lean_obj::builtin_parser(
+    "command",
+    decl = "Lean.Parser.Command.end",
+    lean_src = "Lean/Parser/Command.lean:274",
+    doc,
+    range = "274:26-275:52",
+    selection = "274:30-274:35"
+)]
 pub fn command_end() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Command", "end"]),
@@ -4056,7 +4989,13 @@ pub fn command_visibility() -> Parser {
     )
 }
 
-/// `Lean.Parser.Command.dumpAsyncEnvState`
+/// Debugging command: Prints the result of `Environment.dumpAsyncEnvState`.
+#[lean_obj::builtin_parser(
+    "command",
+    decl = "Lean.Parser.Command.dumpAsyncEnvState",
+    lean_src = "Lean/Parser/Command.lean:0",
+    doc
+)]
 pub fn command_dump_async_env_state() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Command", "dumpAsyncEnvState"]),
@@ -4077,6 +5016,13 @@ pub fn command_dump_async_env_state() -> Parser {
 }
 
 /// `Lean.Parser.Command.deriving`
+#[lean_obj::builtin_parser(
+    "command",
+    decl = "Lean.Parser.Command.deriving",
+    lean_src = "Lean/Parser/Command.lean:240",
+    range = "240:26-241:94",
+    selection = "240:30-240:40"
+)]
 pub fn command_deriving() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Command", "deriving"]),

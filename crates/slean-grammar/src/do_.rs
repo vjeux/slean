@@ -60,6 +60,13 @@ pub fn term_do_loop_decreasing() -> Parser {
 }
 
 /// `Lean.Parser.Term.termFor`
+#[lean_obj::builtin_parser(
+    "term",
+    decl = "Lean.Parser.Term.termFor",
+    lean_src = "Lean/Parser/Do.lean:238",
+    range = "238:23-239:52",
+    selection = "238:27-238:34"
+)]
 pub fn term_term_for() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Term", "termFor"]),
@@ -130,6 +137,13 @@ pub fn term_opt_meta_false() -> Parser {
 }
 
 /// `Lean.Parser.Term.doExpr`
+#[lean_obj::builtin_parser(
+    "doElem",
+    decl = "Lean.Parser.Term.doExpr",
+    lean_src = "Lean/Parser/Do.lean:220",
+    range = "220:25-223:49",
+    selection = "220:29-220:35"
+)]
 pub fn term_do_expr() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Term", "doExpr"]),
@@ -163,7 +177,16 @@ pub fn term_do_expr() -> Parser {
     )
 }
 
-/// `Lean.Parser.Term.doDbgTrace`
+/// `dbg_trace e` prints `e` (which can be an interpolated string literal) to stderr.
+/// It should only be used for debugging.
+#[lean_obj::builtin_parser(
+    "doElem",
+    decl = "Lean.Parser.Term.doDbgTrace",
+    lean_src = "Lean/Parser/Do.lean:196",
+    doc,
+    range = "196:25-197:63",
+    selection = "196:29-196:39"
+)]
 pub fn term_do_dbg_trace() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Term", "doDbgTrace"]),
@@ -191,7 +214,15 @@ pub fn term_do_dbg_trace() -> Parser {
     )
 }
 
-/// `Lean.Parser.Term.doContinue`
+/// `continue` skips to the next iteration of the surrounding `for` loop.
+#[lean_obj::builtin_parser(
+    "doElem",
+    decl = "Lean.Parser.Term.doContinue",
+    lean_src = "Lean/Parser/Do.lean:179",
+    doc,
+    range = "179:25-179:69",
+    selection = "179:29-179:39"
+)]
 pub fn term_do_continue() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Term", "doContinue"]),
@@ -211,7 +242,15 @@ pub fn term_do_continue() -> Parser {
     )
 }
 
-/// `Lean.Parser.Term.doBreak`
+/// `break` exits the surrounding `for` loop.
+#[lean_obj::builtin_parser(
+    "doElem",
+    decl = "Lean.Parser.Term.doBreak",
+    lean_src = "Lean/Parser/Do.lean:177",
+    doc,
+    range = "177:25-177:66",
+    selection = "177:29-177:36"
+)]
 pub fn term_do_break() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Term", "doBreak"]),
@@ -231,7 +270,19 @@ pub fn term_do_break() -> Parser {
     )
 }
 
-/// `Lean.Parser.Term.doFor`
+/// `for x in e do s` iterates over `e` assuming `e`'s type has an instance of the `ForIn` typeclass.
+/// `break` and `continue` are supported inside `for` loops.
+/// `for x in e, x2 in e2, ... do s` iterates over the given collections in parallel,
+/// until at least one of them is exhausted.
+/// The types of `e2` etc. must implement the `Std.ToStream` typeclass.
+#[lean_obj::builtin_parser(
+    "doElem",
+    decl = "Lean.Parser.Term.doFor",
+    lean_src = "Lean/Parser/Do.lean:153",
+    doc,
+    range = "153:25-154:51",
+    selection = "153:29-153:34"
+)]
 pub fn term_do_for() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Term", "doFor"]),
@@ -280,6 +331,13 @@ pub fn term_do_for() -> Parser {
 }
 
 /// `Lean.Parser.Term.doLetExpr`
+#[lean_obj::builtin_parser(
+    "doElem",
+    decl = "Lean.Parser.Term.doLetExpr",
+    lean_src = "Lean/Parser/Do.lean:63",
+    range = "63:25-65:30",
+    selection = "63:29-63:38"
+)]
 pub fn term_do_let_expr() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Term", "doLetExpr"]),
@@ -338,11 +396,25 @@ pub fn term_do_let_expr() -> Parser {
 }
 
 /// `Lean.Parser.Term.doIf`
+#[lean_obj::builtin_parser(
+    "doElem",
+    decl = "Lean.Parser.Term.doIf",
+    lean_src = "Lean/Parser/Do.lean:136",
+    range = "136:25-141:54",
+    selection = "136:29-136:33"
+)]
 pub fn term_do_if() -> Parser {
     lean_calls::lean::parser::types::with_cache(name(&["Lean", "Parser", "Term", "doIf"]), lean_calls::lean::parser::basic::with_antiquot(lean_calls::lean::parser::basic::mk_antiquot(LString::new("doIf"), name(&["Lean", "Parser", "Term", "doIf"]), true, false), lean_calls::lean::parser::basic::leading_node(name(&["Lean", "Parser", "Term", "doIf"]), Nat::small(1024), lean_calls::lean::parser::types::with_reset_cache(lean_calls::lean::parser::basic::with_position_after_linebreak(lean_calls::lean::parser::extra::pp_real_group(&lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::extra::pp_real_fill(&lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::extra::pp_indent(&lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::basic::symbol(LString::new("if ")), lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::r#do::DO_IF_COND.get().clone(), lean_calls::lean::parser::basic::symbol(LString::new(" then"))))), lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::extra::PP_SPACE.get().clone(), lean_calls::lean::parser::r#do::DO_SEQ.get().clone()))), lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::extra::many(lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::basic::check_col_ge(LString::new("'else if' in 'do' must be indented")), lean_calls::lean::parser::extra::group(lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::extra::pp_dedent(&lean_calls::lean::parser::extra::PP_SPACE.get().clone()), lean_calls::lean::parser::extra::pp_real_fill(&lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::r#do::ELSE_IF.get().clone(), lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::r#do::DO_IF_COND.get().clone(), lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::basic::symbol(LString::new(" then ")), lean_calls::lean::parser::r#do::DO_SEQ.get().clone())))))))), lean_calls::lean::parser::extra::optional(lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::basic::check_col_ge(LString::new("'else' in 'do' must be indented")), lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::extra::pp_dedent(&lean_calls::lean::parser::extra::PP_SPACE.get().clone()), lean_calls::lean::parser::extra::pp_real_fill(&lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::basic::symbol(LString::new("else ")), lean_calls::lean::parser::r#do::DO_SEQ.get().clone())))))))))))))
 }
 
-/// `Lean.Parser.Term.doErased`
+/// `erased x := e` declares a verification-only variable; `mut` allows reassignment.
+#[lean_obj::builtin_parser(
+    "doElem",
+    prio = "1010",
+    decl = "Lean.Parser.Term.doErased",
+    lean_src = "Lean/Parser/Do.lean:0",
+    doc
+)]
 pub fn term_do_erased() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Term", "doErased"]),
@@ -403,7 +475,15 @@ pub fn term_do_catch_match() -> Parser {
     )
 }
 
-/// `Lean.Parser.Term.doSeq`
+/// A `doSeq` is a sequence of `doElem`, the main argument after the `do` keyword and other
+/// do elements that take blocks. It can either have the form `"{" (doElem ";"?)* "}"` or
+/// `many1Indent (doElem ";"?)`, where `many1Indent` ensures that all the items are at
+/// the same or higher indentation level as the first line.
+#[lean_obj::builtin_doc(
+    decl = "Lean.Parser.Term.doSeq",
+    lean_src = "Lean/Parser/Do.lean:0",
+    doc
+)]
 pub fn term_do_seq() -> Parser {
     lean_calls::lean::parser::basic::with_antiquot(
         lean_calls::lean::parser::basic::mk_antiquot(
@@ -422,6 +502,13 @@ pub fn term_do_seq() -> Parser {
 }
 
 /// `Lean.Parser.Term.doUnless`
+#[lean_obj::builtin_parser(
+    "doElem",
+    decl = "Lean.Parser.Term.doUnless",
+    lean_src = "Lean/Parser/Do.lean:142",
+    range = "142:25-143:63",
+    selection = "142:29-142:37"
+)]
 pub fn term_do_unless() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Term", "doUnless"]),
@@ -453,7 +540,16 @@ pub fn term_do_unless() -> Parser {
     )
 }
 
-/// `Lean.Parser.Term.termReturn`
+/// `return` used outside of `do` blocks creates an implicit block around it
+/// and thus is equivalent to `pure e`, but helps with avoiding parentheses.
+#[lean_obj::builtin_parser(
+    "term",
+    decl = "Lean.Parser.Term.termReturn",
+    lean_src = "Lean/Parser/Do.lean:246",
+    doc,
+    range = "246:23-247:76",
+    selection = "246:27-246:37"
+)]
 pub fn term_term_return() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Term", "termReturn"]),
@@ -489,6 +585,13 @@ pub fn term_term_return() -> Parser {
 }
 
 /// `Lean.Parser.Term.doHave`
+#[lean_obj::builtin_parser(
+    "doElem",
+    decl = "Lean.Parser.Term.doHave",
+    lean_src = "Lean/Parser/Do.lean:91",
+    range = "91:25-92:25",
+    selection = "91:29-91:35"
+)]
 pub fn term_do_have() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Term", "doHave"]),
@@ -515,6 +618,13 @@ pub fn term_do_have() -> Parser {
 }
 
 /// `Lean.Parser.Term.doLetMetaExpr`
+#[lean_obj::builtin_parser(
+    "doElem",
+    decl = "Lean.Parser.Term.doLetMetaExpr",
+    lean_src = "Lean/Parser/Do.lean:67",
+    range = "67:25-69:30",
+    selection = "67:29-67:42"
+)]
 pub fn term_do_let_meta_expr() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Term", "doLetMetaExpr"]),
@@ -573,6 +683,13 @@ pub fn term_do_let_meta_expr() -> Parser {
 }
 
 /// `Lean.Parser.Term.doMatchExpr`
+#[lean_obj::builtin_parser(
+    "doElem",
+    decl = "Lean.Parser.Term.doMatchExpr",
+    lean_src = "Lean/Parser/Do.lean:164",
+    range = "164:25-165:75",
+    selection = "164:29-164:40"
+)]
 pub fn term_do_match_expr() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Term", "doMatchExpr"]),
@@ -719,7 +836,15 @@ pub fn term_do_seq_item() -> Parser {
     )
 }
 
-/// `Lean.Parser.Term.doAssert`
+/// `assert! cond` panics if `cond` evaluates to `false`.
+#[lean_obj::builtin_parser(
+    "doElem",
+    decl = "Lean.Parser.Term.doAssert",
+    lean_src = "Lean/Parser/Do.lean:201",
+    doc,
+    range = "201:25-202:26",
+    selection = "201:29-201:37"
+)]
 pub fn term_do_assert() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Term", "doAssert"]),
@@ -801,6 +926,11 @@ pub fn term_do_match_alts() -> Parser {
 }
 
 /// `Lean.Parser.Term.doWhile`
+#[lean_obj::builtin_parser(
+    "doElem",
+    decl = "Lean.Parser.Term.doWhile",
+    lean_src = "Lean/Parser/Do.lean:0"
+)]
 pub fn term_do_while() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Term", "doWhile"]),
@@ -925,6 +1055,11 @@ pub fn term_else_if() -> Parser {
 }
 
 /// `Lean.Parser.Term.doRepeatUntil`
+#[lean_obj::builtin_parser(
+    "doElem",
+    decl = "Lean.Parser.Term.doRepeatUntil",
+    lean_src = "Lean/Parser/Do.lean:0"
+)]
 pub fn term_do_repeat_until() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Term", "doRepeatUntil"]),
@@ -1017,7 +1152,27 @@ pub fn term_dependent_param() -> Parser {
     )
 }
 
-/// `Lean.Parser.Term.doForward`
+/// `do← s` (or ASCII `do<- s`) hands `s` to the enclosing wrapper as a body
+/// whose control-flow effects (`return`, `break`, `continue`, `mut`-variable
+/// reassignment) target the surrounding `do` block, not the body's local monad.
+///
+/// The syntax is reminiscent of a nested action `(← s)`, but unlike a nested
+/// action, `s` is not run eagerly in the `do` block context before the wrapping
+/// function is called. The wrapping function decides when to run `s`, and code
+/// is inserted to forward `s`'s effects to the outer `do` block.
+///
+/// Only valid as the last argument of a function application that itself appears
+/// as a statement of an outer `do` block, optionally wrapped in `fun` binders.
+/// Examples:
+/// * `f a₁ … aₙ (do← s)`
+/// * `f a₁ … aₙ (fun b₁ … bₖ => do← s)`
+#[lean_obj::builtin_parser(
+    "term",
+    prio = "1001",
+    decl = "Lean.Parser.Term.doForward",
+    lean_src = "Lean/Parser/Do.lean:0",
+    doc
+)]
 pub fn term_do_forward() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Term", "doForward"]),
@@ -1051,6 +1206,13 @@ pub fn term_do_forward() -> Parser {
 }
 
 /// `Lean.Parser.Term.doLetElse`
+#[lean_obj::builtin_parser(
+    "doElem",
+    decl = "Lean.Parser.Term.doLetElse",
+    lean_src = "Lean/Parser/Do.lean:59",
+    range = "59:25-61:30",
+    selection = "59:29-59:38"
+)]
 pub fn term_do_let_else() -> Parser {
     lean_calls::lean::parser::types::with_cache(name(&["Lean", "Parser", "Term", "doLetElse"]), lean_calls::lean::parser::basic::with_antiquot(lean_calls::lean::parser::basic::mk_antiquot(LString::new("doLetElse"), name(&["Lean", "Parser", "Term", "doLetElse"]), true, false), lean_calls::lean::parser::basic::leading_node(name(&["Lean", "Parser", "Term", "doLetElse"]), Nat::small(1024), lean_calls::lean::parser::basic::with_position(lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::basic::symbol(LString::new("let ")), lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::extra::optional(lean_calls::lean::parser::basic::symbol(LString::new("mut "))), lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::term::LET_CONFIG.get().clone(), lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::basic::term_parser(Nat::small(0)), lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::basic::symbol(LString::new(" := ")), lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::basic::term_parser(Nat::small(0)), lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::basic::check_col_ge(LString::new("checkColGe")), lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::basic::symbol(LString::new(" | ")), lean_calls::lean::parser::r#do::DO_SEQ_INDENT.get().clone())), lean_calls::lean::parser::extra::optional(lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::basic::check_col_ge(LString::new("checkColGe")), lean_calls::lean::parser::r#do::DO_SEQ_INDENT.get().clone())))))))))))))
 }
@@ -1092,7 +1254,14 @@ pub fn term_do_loop_invariant() -> Parser {
     )
 }
 
-/// `Lean.Parser.Term.doErasedArrow`
+/// `erased x ← act` runs `act` and hides its result in a verification-only variable.
+#[lean_obj::builtin_parser(
+    "doElem",
+    prio = "1010",
+    decl = "Lean.Parser.Term.doErasedArrow",
+    lean_src = "Lean/Parser/Do.lean:0",
+    doc
+)]
 pub fn term_do_erased_arrow() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Term", "doErasedArrow"]),
@@ -1123,7 +1292,16 @@ pub fn term_do_erased_arrow() -> Parser {
     )
 }
 
-/// `Lean.Parser.Term.doAssertion`
+/// `assert P` states that `P` holds at this point in the program. The form `assert s => P s` binds the
+/// arguments of the assertion itself, such as the state of a state monad. `vcgen` reads the assertion
+/// from the program and proves it; at runtime the element does nothing.
+#[lean_obj::builtin_parser(
+    "doElem",
+    prio = "1010",
+    decl = "Lean.Parser.Term.doAssertion",
+    lean_src = "Lean/Parser/Do.lean:0",
+    doc
+)]
 pub fn term_do_assertion() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Term", "doAssertion"]),
@@ -1157,7 +1335,15 @@ pub fn term_do_assertion() -> Parser {
     )
 }
 
-/// `Lean.Parser.Term.termUnless`
+/// `unless e do s` is a nicer way to write `if !e do s`.
+#[lean_obj::builtin_parser(
+    "term",
+    decl = "Lean.Parser.Term.termUnless",
+    lean_src = "Lean/Parser/Do.lean:236",
+    doc,
+    range = "236:23-237:63",
+    selection = "236:27-236:37"
+)]
 pub fn term_term_unless() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Term", "termUnless"]),
@@ -1189,7 +1375,22 @@ pub fn term_term_unless() -> Parser {
     )
 }
 
-/// `Lean.Parser.Term.doReturn`
+/// `return e` inside of a `do` block makes the surrounding block evaluate to `pure e`,
+/// skipping any further statements.
+/// Note that uses of the `do` keyword in other syntax like in `for _ in _ do`
+/// do not constitute a surrounding block in this sense;
+/// in supported editors, the corresponding `do` keyword of the surrounding block
+/// is highlighted when hovering over `return`.
+///
+/// `return` not followed by a term starting on the same line is equivalent to `return ()`.
+#[lean_obj::builtin_parser(
+    "doElem",
+    decl = "Lean.Parser.Term.doReturn",
+    lean_src = "Lean/Parser/Do.lean:190",
+    doc,
+    range = "190:25-191:76",
+    selection = "190:29-190:37"
+)]
 pub fn term_do_return() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Term", "doReturn"]),
@@ -1225,6 +1426,13 @@ pub fn term_do_return() -> Parser {
 }
 
 /// `Lean.Parser.Term.doLetRec`
+#[lean_obj::builtin_parser(
+    "doElem",
+    decl = "Lean.Parser.Term.doLetRec",
+    lean_src = "Lean/Parser/Do.lean:71",
+    range = "71:25-72:59",
+    selection = "71:29-71:37"
+)]
 pub fn term_do_let_rec() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Term", "doLetRec"]),
@@ -1256,6 +1464,11 @@ pub fn term_do_let_rec() -> Parser {
 }
 
 /// `Lean.Parser.Term.nestedAction`
+#[lean_obj::builtin_parser(
+    "term",
+    decl = "Lean.Parser.Term.nestedAction",
+    lean_src = "Lean/Parser/Do.lean:0"
+)]
 pub fn term_nested_action() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Term", "nestedAction"]),
@@ -1279,6 +1492,13 @@ pub fn term_nested_action() -> Parser {
 }
 
 /// `Lean.Parser.Term.do`
+#[lean_obj::builtin_parser(
+    "term",
+    decl = "Lean.Parser.Term.do",
+    lean_src = "Lean/Parser/Do.lean:227",
+    range = "227:23-228:36",
+    selection = "227:27-227:31"
+)]
 pub fn term_do() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Term", "do"]),
@@ -1379,6 +1599,13 @@ pub fn term_do_if_let() -> Parser {
 }
 
 /// `Lean.Parser.Term.doTry`
+#[lean_obj::builtin_parser(
+    "doElem",
+    decl = "Lean.Parser.Term.doTry",
+    lean_src = "Lean/Parser/Do.lean:173",
+    range = "173:25-174:74",
+    selection = "173:29-173:34"
+)]
 pub fn term_do_try() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Term", "doTry"]),
@@ -1493,6 +1720,13 @@ pub fn term_do_catch() -> Parser {
 }
 
 /// `Lean.Parser.Term.doReassignArrow`
+#[lean_obj::builtin_parser(
+    "doElem",
+    decl = "Lean.Parser.Term.doReassignArrow",
+    lean_src = "Lean/Parser/Do.lean:89",
+    range = "89:25-90:61",
+    selection = "89:29-89:44"
+)]
 pub fn term_do_reassign_arrow() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Term", "doReassignArrow"]),
@@ -1539,6 +1773,13 @@ pub fn term_not_followed_by_redefined_term_token() -> Parser {
 }
 
 /// `Lean.Parser.Term.doLetArrow`
+#[lean_obj::builtin_parser(
+    "doElem",
+    decl = "Lean.Parser.Term.doLetArrow",
+    lean_src = "Lean/Parser/Do.lean:79",
+    range = "79:25-80:70",
+    selection = "79:29-79:39"
+)]
 pub fn term_do_let_arrow() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Term", "doLetArrow"]),
@@ -1575,6 +1816,11 @@ pub fn term_do_let_arrow() -> Parser {
 }
 
 /// `Lean.Parser.Term.doRepeat`
+#[lean_obj::builtin_parser(
+    "doElem",
+    decl = "Lean.Parser.Term.doRepeat",
+    lean_src = "Lean/Parser/Do.lean:0"
+)]
 pub fn term_do_repeat() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Term", "doRepeat"]),
@@ -1611,7 +1857,14 @@ pub fn term_do_repeat() -> Parser {
     )
 }
 
-/// `Lean.Parser.Term.doDebugAssert`
+/// `debug_assert! cond` panics if `cond` evaluates to `false` and the executing code has been built
+/// with debug assertions enabled (see the `debugAssertions` option).
+#[lean_obj::builtin_parser(
+    "doElem",
+    decl = "Lean.Parser.Term.doDebugAssert",
+    lean_src = "Lean/Parser/Do.lean:0",
+    doc
+)]
 pub fn term_do_debug_assert() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Term", "doDebugAssert"]),
@@ -1658,6 +1911,13 @@ pub fn term_do_if_let_bind() -> Parser {
 }
 
 /// `Lean.Parser.Term.doNested`
+#[lean_obj::builtin_parser(
+    "doElem",
+    decl = "Lean.Parser.Term.doNested",
+    lean_src = "Lean/Parser/Do.lean:224",
+    range = "224:25-225:16",
+    selection = "224:29-224:37"
+)]
 pub fn term_do_nested() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Term", "doNested"]),
@@ -1681,6 +1941,13 @@ pub fn term_do_nested() -> Parser {
 }
 
 /// `Lean.Parser.Term.doLet`
+#[lean_obj::builtin_parser(
+    "doElem",
+    decl = "Lean.Parser.Term.doLet",
+    lean_src = "Lean/Parser/Do.lean:57",
+    range = "57:25-58:38",
+    selection = "57:29-57:34"
+)]
 pub fn term_do_let() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Term", "doLet"]),
@@ -1711,7 +1978,38 @@ pub fn term_do_let() -> Parser {
     )
 }
 
-/// `Lean.Parser.Term.doIdbg`
+/// *experimental*
+///
+/// `idbg e` enables live inspection of program state from the editor. When placed in a `do` block,
+/// it captures all local variables in scope and the expression `e`, then:
+///
+/// - **In the language server**: starts a TCP server on localhost waiting for the running program to
+///   connect; the editor will mark this part of the program as "in progress" during this wait but that
+///   will not block `lake build` of the project.
+/// - **In the compiled program**: on first execution of the `idbg` call site, connects to the server,
+///   receives the expression, compiles and evaluates it using the program's actual runtime values, and
+///   sends the `repr` result back.
+///
+/// The result is displayed as an info diagnostic on the `idbg` keyword. The expression `e` can be
+/// edited while the program is running - each edit triggers re-elaboration of `e`, a new TCP exchange,
+/// and an updated result. This makes `idbg` a live REPL for inspecting and experimenting with
+/// program state at a specific point in execution. Only when `idbg` is inserted, moved, or removed does
+/// the program need to be recompiled and restarted.
+///
+/// # Known Limitations
+///
+/// * The program will poll the server for up to 10 minutes and needs to be killed manually
+///   otherwise.
+/// * Use of multiple `idbg` at once untested, likely too much overhead from overlapping imports without
+///   further changes.
+/// * `LEAN_PATH` must be properly set up so the compiled program can import its origin module.
+/// * Untested on Windows and macOS.
+#[lean_obj::builtin_parser(
+    "doElem",
+    decl = "Lean.Parser.Term.doIdbg",
+    lean_src = "Lean/Parser/Do.lean:0",
+    doc
+)]
 pub fn term_do_idbg() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Term", "doIdbg"]),
@@ -1737,6 +2035,13 @@ pub fn term_do_idbg() -> Parser {
 }
 
 /// `Lean.Parser.Term.doMatch`
+#[lean_obj::builtin_parser(
+    "doElem",
+    decl = "Lean.Parser.Term.doMatch",
+    lean_src = "Lean/Parser/Do.lean:157",
+    range = "157:25-159:50",
+    selection = "157:29-157:36"
+)]
 pub fn term_do_match() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Term", "doMatch"]),
@@ -1814,6 +2119,13 @@ pub fn term_do_seq_indent() -> Parser {
 }
 
 /// `Lean.Parser.Term.termTry`
+#[lean_obj::builtin_parser(
+    "term",
+    decl = "Lean.Parser.Term.termTry",
+    lean_src = "Lean/Parser/Do.lean:240",
+    range = "240:23-241:74",
+    selection = "240:27-240:34"
+)]
 pub fn term_term_try() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Term", "termTry"]),
@@ -1901,6 +2213,13 @@ pub fn term_do_finally() -> Parser {
 }
 
 /// `Lean.Parser.Term.doReassign`
+#[lean_obj::builtin_parser(
+    "doElem",
+    decl = "Lean.Parser.Term.doReassign",
+    lean_src = "Lean/Parser/Do.lean:87",
+    range = "87:25-88:72",
+    selection = "87:29-87:39"
+)]
 pub fn term_do_reassign() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Term", "doReassign"]),

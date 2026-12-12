@@ -18,11 +18,25 @@ fn name(parts: &[&str]) -> Name {
 }
 
 /// `Lean.Parser.Command.elab`
+#[lean_obj::builtin_parser(
+    "command",
+    decl = "Lean.Parser.Command.elab",
+    lean_src = "Lean/Parser/Syntax.lean:104",
+    range = "104:26-106:99",
+    selection = "104:30-104:36"
+)]
 pub fn command_elab() -> Parser {
     lean_calls::lean::parser::types::with_cache(name(&["Lean", "Parser", "Command", "elab"]), lean_calls::lean::parser::basic::with_antiquot(lean_calls::lean::parser::basic::mk_antiquot(LString::new("elab"), name(&["Lean", "Parser", "Command", "elab"]), true, false), lean_calls::lean::parser::basic::leading_node(name(&["Lean", "Parser", "Command", "elab"]), Nat::small(1024), lean_calls::lean::parser::basic::suppress_inside_quot(lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::extra::optional(lean_calls::lean::parser::term::DOC_COMMENT.get().clone()), lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::extra::optional(lean_calls::lean::parser::term::ATTRIBUTES.get().clone()), lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::term::ATTR_KIND.get().clone(), lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::basic::symbol(LString::new("elab")), lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::syntax::OPT_PRECEDENCE.get().clone(), lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::syntax::OPT_NAMED_NAME.get().clone(), lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::command::OPT_NAMED_PRIO.get().clone(), lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::extra::many1(lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::extra::PP_SPACE.get().clone(), lean_calls::lean::parser::syntax::ELAB_ARG.get().clone())), lean_calls::lean::parser::syntax::ELAB_TAIL.get().clone()))))))))))))
 }
 
 /// `Lean.Parser.Command.syntaxCat`
+#[lean_obj::builtin_parser(
+    "command",
+    decl = "Lean.Parser.Command.syntaxCat",
+    lean_src = "Lean/Parser/Syntax.lean:90",
+    range = "90:26-91:70",
+    selection = "90:30-90:39"
+)]
 pub fn command_syntax_cat() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Command", "syntaxCat"]),
@@ -76,6 +90,13 @@ pub fn command_macro_rhs() -> Parser {
 }
 
 /// `Lean.Parser.Command.mixfix`
+#[lean_obj::builtin_parser(
+    "command",
+    decl = "Lean.Parser.Command.mixfix",
+    lean_src = "Lean/Parser/Syntax.lean:66",
+    range = "66:26-68:89",
+    selection = "66:30-66:38"
+)]
 pub fn command_mixfix() -> Parser {
     lean_calls::lean::parser::types::with_cache(name(&["Lean", "Parser", "Command", "mixfix"]), lean_calls::lean::parser::basic::with_antiquot(lean_calls::lean::parser::basic::mk_antiquot(LString::new("mixfix"), name(&["Lean", "Parser", "Command", "mixfix"]), true, false), lean_calls::lean::parser::basic::leading_node(name(&["Lean", "Parser", "Command", "mixfix"]), Nat::small(1024), lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::extra::optional(lean_calls::lean::parser::term::DOC_COMMENT.get().clone()), lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::extra::optional(lean_calls::lean::parser::term::ATTRIBUTES.get().clone()), lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::term::ATTR_KIND.get().clone(), lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::syntax::MIXFIX_KIND.get().clone(), lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::syntax::PRECEDENCE.get().clone(), lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::syntax::OPT_NAMED_NAME.get().clone(), lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::command::OPT_NAMED_PRIO.get().clone(), lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::extra::PP_SPACE.get().clone(), lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::syntax::NOTATION_ITEM.get().clone(), lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::term::DARROW.get().clone(), lean_calls::lean::parser::basic::term_parser(Nat::small(0)))))))))))))))
 }
@@ -142,6 +163,13 @@ pub fn command_elab_tail() -> Parser {
 }
 
 /// `Lean.Parser.Syntax.sepBy`
+#[lean_obj::builtin_parser(
+    "stx",
+    decl = "Lean.Parser.Syntax.sepBy",
+    lean_src = "Lean/Parser/Syntax.lean:41",
+    range = "41:25-43:108",
+    selection = "41:29-41:34"
+)]
 pub fn syntax_sep_by() -> Parser {
     lean_calls::lean::parser::types::with_cache(name(&["Lean", "Parser", "Syntax", "sepBy"]), lean_calls::lean::parser::basic::with_antiquot(lean_calls::lean::parser::basic::mk_antiquot(LString::new("sepBy"), name(&["Lean", "Parser", "Syntax", "sepBy"]), true, false), lean_calls::lean::parser::basic::leading_node(name(&["Lean", "Parser", "Syntax", "sepBy"]), Nat::small(1024), lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::basic::symbol(LString::new("sepBy(")), lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::basic::without_position(lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::extra::many1(syntax_parser(Nat::small(0))), lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::basic::symbol(LString::new(", ")), lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::extra::STR_LIT.get().clone(), lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::extra::optional(lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::basic::symbol(LString::new(", ")), lean_calls::lean::parser::extra::many1(syntax_parser(Nat::small(0))))), lean_calls::lean::parser::extra::optional(lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::basic::symbol(LString::new(", ")), lean_calls::lean::parser::basic::non_reserved_symbol(LString::new("allowTrailingSep"), false)))))))), lean_calls::lean::parser::basic::symbol(LString::new(")")))))))
 }
@@ -236,6 +264,13 @@ pub fn syntax_parser(rbp: Nat) -> Parser {
 }
 
 /// `Lean.Parser.Command.syntax`
+#[lean_obj::builtin_parser(
+    "command",
+    decl = "Lean.Parser.Command.syntax",
+    lean_src = "Lean/Parser/Syntax.lean:82",
+    range = "82:26-84:121",
+    selection = "82:30-82:38"
+)]
 pub fn command_syntax() -> Parser {
     lean_calls::lean::parser::types::with_cache(name(&["Lean", "Parser", "Command", "syntax"]), lean_calls::lean::parser::basic::with_antiquot(lean_calls::lean::parser::basic::mk_antiquot(LString::new("syntax"), name(&["Lean", "Parser", "Command", "syntax"]), true, false), lean_calls::lean::parser::basic::leading_node(name(&["Lean", "Parser", "Command", "syntax"]), Nat::small(1024), lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::extra::optional(lean_calls::lean::parser::term::DOC_COMMENT.get().clone()), lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::extra::optional(lean_calls::lean::parser::term::ATTRIBUTES.get().clone()), lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::term::ATTR_KIND.get().clone(), lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::basic::symbol(LString::new("syntax ")), lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::syntax::OPT_PRECEDENCE.get().clone(), lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::syntax::OPT_NAMED_NAME.get().clone(), lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::command::OPT_NAMED_PRIO.get().clone(), lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::extra::many1(lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::extra::PP_SPACE.get().clone(), syntax_parser(lean_calls::lean::parser::types::ARG_PREC.get().clone()))), lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::basic::symbol(LString::new(" : ")), lean_calls::lean::parser::extra::IDENT.get().clone()))))))))))))
 }
@@ -349,6 +384,13 @@ pub fn command_infixr() -> Parser {
 }
 
 /// `Lean.Parser.Syntax.numPrec`
+#[lean_obj::builtin_parser(
+    "prec",
+    decl = "Lean.Parser.Syntax.numPrec",
+    lean_src = "Lean/Parser/Syntax.lean:31",
+    range = "31:23-31:65",
+    selection = "31:27-31:34"
+)]
 pub fn syntax_num_prec() -> Parser {
     lean_calls::lean::parser::basic::andthen(
         lean_calls::lean::parser::basic::check_prec(
@@ -358,12 +400,30 @@ pub fn syntax_num_prec() -> Parser {
     )
 }
 
-/// `Lean.Parser.Command.binderPredicate`
+/// Declares a binder predicate.  For example:
+/// ```
+/// binder_predicate x " > " y:term => `($x > $y)
+/// ```
+#[lean_obj::builtin_parser(
+    "command",
+    decl = "Lean.Parser.Command.binderPredicate",
+    lean_src = "Lean/Parser/Syntax.lean:114",
+    doc,
+    range = "114:26-116:127",
+    selection = "114:30-114:45"
+)]
 pub fn command_binder_predicate() -> Parser {
     lean_calls::lean::parser::types::with_cache(name(&["Lean", "Parser", "Command", "binderPredicate"]), lean_calls::lean::parser::basic::with_antiquot(lean_calls::lean::parser::basic::mk_antiquot(LString::new("binderPredicate"), name(&["Lean", "Parser", "Command", "binderPredicate"]), true, false), lean_calls::lean::parser::basic::leading_node(name(&["Lean", "Parser", "Command", "binderPredicate"]), Nat::small(1024), lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::extra::optional(lean_calls::lean::parser::term::DOC_COMMENT.get().clone()), lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::extra::optional(lean_calls::lean::parser::term::ATTRIBUTES.get().clone()), lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::extra::optional(lean_calls::lean::parser::term::ATTR_KIND.get().clone()), lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::basic::symbol(LString::new("binder_predicate")), lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::syntax::OPT_NAMED_NAME.get().clone(), lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::command::OPT_NAMED_PRIO.get().clone(), lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::extra::PP_SPACE.get().clone(), lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::extra::IDENT.get().clone(), lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::extra::many(lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::extra::PP_SPACE.get().clone(), lean_calls::lean::parser::syntax::MACRO_ARG.get().clone())), lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::basic::symbol(LString::new(" => ")), lean_calls::lean::parser::basic::term_parser(Nat::small(0)))))))))))))))
 }
 
 /// `Lean.Parser.Syntax.paren`
+#[lean_obj::builtin_parser(
+    "stx",
+    decl = "Lean.Parser.Syntax.paren",
+    lean_src = "Lean/Parser/Syntax.lean:33",
+    range = "33:25-34:52",
+    selection = "33:29-33:34"
+)]
 pub fn syntax_paren() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Syntax", "paren"]),
@@ -392,11 +452,25 @@ pub fn syntax_paren() -> Parser {
 }
 
 /// `Lean.Parser.Command.macro`
+#[lean_obj::builtin_parser(
+    "command",
+    decl = "Lean.Parser.Command.macro",
+    lean_src = "Lean/Parser/Syntax.lean:96",
+    range = "96:26-98:102",
+    selection = "96:30-96:37"
+)]
 pub fn command_macro() -> Parser {
     lean_calls::lean::parser::types::with_cache(name(&["Lean", "Parser", "Command", "macro"]), lean_calls::lean::parser::basic::with_antiquot(lean_calls::lean::parser::basic::mk_antiquot(LString::new("macro"), name(&["Lean", "Parser", "Command", "macro"]), true, false), lean_calls::lean::parser::basic::leading_node(name(&["Lean", "Parser", "Command", "macro"]), Nat::small(1024), lean_calls::lean::parser::basic::suppress_inside_quot(lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::extra::optional(lean_calls::lean::parser::term::DOC_COMMENT.get().clone()), lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::extra::optional(lean_calls::lean::parser::term::ATTRIBUTES.get().clone()), lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::term::ATTR_KIND.get().clone(), lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::basic::symbol(LString::new("macro")), lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::syntax::OPT_PRECEDENCE.get().clone(), lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::syntax::OPT_NAMED_NAME.get().clone(), lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::command::OPT_NAMED_PRIO.get().clone(), lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::extra::many1(lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::extra::PP_SPACE.get().clone(), lean_calls::lean::parser::syntax::MACRO_ARG.get().clone())), lean_calls::lean::parser::syntax::MACRO_TAIL.get().clone()))))))))))))
 }
 
 /// `Lean.Parser.Command.notation`
+#[lean_obj::builtin_parser(
+    "command",
+    decl = "Lean.Parser.Command.notation",
+    lean_src = "Lean/Parser/Syntax.lean:76",
+    range = "76:26-78:106",
+    selection = "76:30-76:40"
+)]
 pub fn command_notation() -> Parser {
     lean_calls::lean::parser::types::with_cache(name(&["Lean", "Parser", "Command", "notation"]), lean_calls::lean::parser::basic::with_antiquot(lean_calls::lean::parser::basic::mk_antiquot(LString::new("notation"), name(&["Lean", "Parser", "Command", "notation"]), true, false), lean_calls::lean::parser::basic::leading_node(name(&["Lean", "Parser", "Command", "notation"]), Nat::small(1024), lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::extra::optional(lean_calls::lean::parser::term::DOC_COMMENT.get().clone()), lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::extra::optional(lean_calls::lean::parser::term::ATTRIBUTES.get().clone()), lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::term::ATTR_KIND.get().clone(), lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::basic::symbol(LString::new("notation")), lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::syntax::OPT_PRECEDENCE.get().clone(), lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::syntax::OPT_NAMED_NAME.get().clone(), lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::command::OPT_NAMED_PRIO.get().clone(), lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::extra::many(lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::extra::PP_SPACE.get().clone(), lean_calls::lean::parser::syntax::NOTATION_ITEM.get().clone())), lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::term::DARROW.get().clone(), lean_calls::lean::parser::basic::term_parser(Nat::small(0))))))))))))))
 }
@@ -407,6 +481,13 @@ pub fn precedence_parser(rbp: Nat) -> Parser {
 }
 
 /// `Lean.Parser.Syntax.unary`
+#[lean_obj::builtin_parser(
+    "stx",
+    decl = "Lean.Parser.Syntax.unary",
+    lean_src = "Lean/Parser/Syntax.lean:37",
+    range = "37:25-38:80",
+    selection = "37:29-37:34"
+)]
 pub fn syntax_unary() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Syntax", "unary"]),
@@ -450,6 +531,13 @@ pub fn command_elab_arg() -> Parser {
 }
 
 /// `Lean.Parser.Syntax.atom`
+#[lean_obj::builtin_parser(
+    "stx",
+    decl = "Lean.Parser.Syntax.atom",
+    lean_src = "Lean/Parser/Syntax.lean:47",
+    range = "47:25-48:8",
+    selection = "47:29-47:33"
+)]
 pub fn syntax_atom() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Syntax", "atom"]),
@@ -470,6 +558,13 @@ pub fn syntax_atom() -> Parser {
 }
 
 /// `Lean.Parser.Command.syntaxAbbrev`
+#[lean_obj::builtin_parser(
+    "command",
+    decl = "Lean.Parser.Command.syntaxAbbrev",
+    lean_src = "Lean/Parser/Syntax.lean:85",
+    range = "85:26-86:75",
+    selection = "85:30-85:42"
+)]
 pub fn command_syntax_abbrev() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Command", "syntaxAbbrev"]),
@@ -548,6 +643,13 @@ pub fn command_cat_behavior_symbol() -> Parser {
 }
 
 /// `Lean.Parser.Syntax.binary`
+#[lean_obj::builtin_parser(
+    "stx",
+    decl = "Lean.Parser.Syntax.binary",
+    lean_src = "Lean/Parser/Syntax.lean:39",
+    range = "39:25-40:110",
+    selection = "39:29-39:35"
+)]
 pub fn syntax_binary() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Syntax", "binary"]),
@@ -616,6 +718,13 @@ pub fn command_infixl() -> Parser {
 }
 
 /// `Lean.Parser.Syntax.nonReserved`
+#[lean_obj::builtin_parser(
+    "stx",
+    decl = "Lean.Parser.Syntax.nonReserved",
+    lean_src = "Lean/Parser/Syntax.lean:49",
+    range = "49:25-50:15",
+    selection = "49:29-49:40"
+)]
 pub fn syntax_non_reserved() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Syntax", "nonReserved"]),
@@ -701,6 +810,13 @@ pub fn command_cat_behavior_both() -> Parser {
 }
 
 /// `Lean.Parser.Command.elab_rules`
+#[lean_obj::builtin_parser(
+    "command",
+    decl = "Lean.Parser.Command.elab_rules",
+    lean_src = "Lean/Parser/Syntax.lean:99",
+    range = "99:26-101:102",
+    selection = "99:30-99:42"
+)]
 pub fn command_elab_rules() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Command", "elab_rules"]),
@@ -772,11 +888,25 @@ pub fn command_elab_rules() -> Parser {
 }
 
 /// `Lean.Parser.Syntax.sepBy1`
+#[lean_obj::builtin_parser(
+    "stx",
+    decl = "Lean.Parser.Syntax.sepBy1",
+    lean_src = "Lean/Parser/Syntax.lean:44",
+    range = "44:25-46:108",
+    selection = "44:29-44:35"
+)]
 pub fn syntax_sep_by1() -> Parser {
     lean_calls::lean::parser::types::with_cache(name(&["Lean", "Parser", "Syntax", "sepBy1"]), lean_calls::lean::parser::basic::with_antiquot(lean_calls::lean::parser::basic::mk_antiquot(LString::new("sepBy1"), name(&["Lean", "Parser", "Syntax", "sepBy1"]), true, false), lean_calls::lean::parser::basic::leading_node(name(&["Lean", "Parser", "Syntax", "sepBy1"]), Nat::small(1024), lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::basic::symbol(LString::new("sepBy1(")), lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::basic::without_position(lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::extra::many1(syntax_parser(Nat::small(0))), lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::basic::symbol(LString::new(", ")), lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::extra::STR_LIT.get().clone(), lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::extra::optional(lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::basic::symbol(LString::new(", ")), lean_calls::lean::parser::extra::many1(syntax_parser(Nat::small(0))))), lean_calls::lean::parser::extra::optional(lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::basic::symbol(LString::new(", ")), lean_calls::lean::parser::basic::non_reserved_symbol(LString::new("allowTrailingSep"), false)))))))), lean_calls::lean::parser::basic::symbol(LString::new(")")))))))
 }
 
 /// `Lean.Parser.Command.macro_rules`
+#[lean_obj::builtin_parser(
+    "command",
+    decl = "Lean.Parser.Command.macro_rules",
+    lean_src = "Lean/Parser/Syntax.lean:79",
+    range = "79:26-81:44",
+    selection = "79:30-79:43"
+)]
 pub fn command_macro_rules() -> Parser {
     lean_calls::lean::parser::basic::suppress_inside_quot(
         lean_calls::lean::parser::types::with_cache(
@@ -824,6 +954,11 @@ pub fn command_macro_rules() -> Parser {
 }
 
 /// `Lean.Parser.Syntax.unicodeAtom`
+#[lean_obj::builtin_parser(
+    "stx",
+    decl = "Lean.Parser.Syntax.unicodeAtom",
+    lean_src = "Lean/Parser/Syntax.lean:0"
+)]
 pub fn syntax_unicode_atom() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Syntax", "unicodeAtom"]),
@@ -900,6 +1035,13 @@ pub fn command_macro_tail() -> Parser {
 }
 
 /// `Lean.Parser.Syntax.cat`
+#[lean_obj::builtin_parser(
+    "stx",
+    decl = "Lean.Parser.Syntax.cat",
+    lean_src = "Lean/Parser/Syntax.lean:35",
+    range = "35:25-36:24",
+    selection = "35:29-35:32"
+)]
 pub fn syntax_cat() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Syntax", "cat"]),
