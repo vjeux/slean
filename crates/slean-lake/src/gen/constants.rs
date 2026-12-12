@@ -88,7 +88,11 @@ lean_obj::global! {
     pub static G_L_LAKE_CACHESERVICECONFIG_REVISIONENDPOINT_PROJ: lean_obj::Obj = "l_Lake_CacheServiceConfig_revisionEndpoint___proj";
     pub static G_L_LAKE_DEFAULTBINDIR: lean_obj::Obj = "l_Lake_defaultBinDir";
     pub static G_L_LAKE_DEFAULTBUILDDIR: lean_obj::Obj = "l_Lake_defaultBuildDir";
+    pub static G_L_LAKE_DEFAULTIRDIR: lean_obj::Obj = "l_Lake_defaultIrDir";
     pub static G_L_LAKE_DEFAULTLEANLIBDIR: lean_obj::Obj = "l_Lake_defaultLeanLibDir";
+    pub static G_L_LAKE_DEFAULTNATIVELIBDIR: lean_obj::Obj = "l_Lake_defaultNativeLibDir";
+    pub static G_L_LAKE_DEFAULTPACKAGESDIR: lean_obj::Obj = "l_Lake_defaultPackagesDir";
+    pub static G_L_LAKE_DEFAULTVERSIONTAGS: lean_obj::Obj = "l_Lake_defaultVersionTags";
     pub static G_L_LAKE_INSTINHABITEDLAKEINSTALL_DEFAULT: lean_obj::Obj = "l_Lake_instInhabitedLakeInstall_default";
     pub static G_L_LAKE_INSTINHABITEDLEANINSTALL_DEFAULT: lean_obj::Obj = "l_Lake_instInhabitedLeanInstall_default";
     pub static G_L_LAKE_LAKECONFIG_CACHE_PROJ: lean_obj::Obj = "l_Lake_LakeConfig_cache___proj";
@@ -2654,6 +2658,76 @@ pub fn c_l_lake_instinhabitedpackage_default_closed_9() -> lean_obj::Obj {
     V.get().clone()
 }
 
+/// `Lake.instInhabitedPackageConfig.default._redArg._closed_0`
+pub fn c_l_lake_instinhabitedpackageconfig_default_redarg_closed_0() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let _x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(0));
+        lean_obj::Value::into_obj(lean_obj::LArray::<lean_obj::Obj>::new())
+    });
+    V.get().clone()
+}
+
+/// `Lake.instInhabitedPackageConfig.default._redArg._closed_1`
+pub fn c_l_lake_instinhabitedpackageconfig_default_redarg_closed_1() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new(".")));
+    V.get().clone()
+}
+
+/// `Lake.instInhabitedPackageConfig.default._redArg._closed_2`
+pub fn c_l_lake_instinhabitedpackageconfig_default_redarg_closed_2() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("")));
+    V.get().clone()
+}
+
+/// `Lake.instInhabitedPackageConfig.default._redArg._closed_3`
+pub fn c_l_lake_instinhabitedpackageconfig_default_redarg_closed_3() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(0));
+        lean_obj::Obj::new_ctor(0, [x_1.clone(), x_1.clone(), x_1.clone()], 0).finish()
+    });
+    V.get().clone()
+}
+
+/// `Lake.instInhabitedPackageConfig.default._redArg._closed_4`
+pub fn c_l_lake_instinhabitedpackageconfig_default_redarg_closed_4() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lake_instinhabitedpackageconfig_default_redarg_closed_2();
+        let x_2 = c_l_lake_instinhabitedpackageconfig_default_redarg_closed_3();
+        lean_obj::Obj::new_ctor(0, [x_2.clone(), x_1.clone()], 0).finish()
+    });
+    V.get().clone()
+}
+
+/// `Lake.instInhabitedPackageConfig.default._redArg._closed_5`
+pub fn c_l_lake_instinhabitedpackageconfig_default_redarg_closed_5() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("LICENSE")));
+    V.get().clone()
+}
+
+/// `Lake.instInhabitedPackageConfig.default._redArg._closed_6`
+pub fn c_l_lake_instinhabitedpackageconfig_default_redarg_closed_6() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lake_instinhabitedpackageconfig_default_redarg_closed_5();
+        let _x_2 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(1));
+        let x_3 = lean_obj::Value::into_obj(lean_obj::LArray::<lean_obj::Obj>::new());
+        lean_obj::Value::into_obj(
+            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(x_3.clone())
+                .push(x_1.clone()),
+        )
+    });
+    V.get().clone()
+}
+
+/// `Lake.instInhabitedPackageConfig.default._redArg._closed_7`
+pub fn c_l_lake_instinhabitedpackageconfig_default_redarg_closed_7() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("README.md")));
+    V.get().clone()
+}
+
 /// `Lake.instInhabitedPathPatDescr`
 pub fn c_l_lake_instinhabitedpathpatdescr() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
@@ -3785,6 +3859,61 @@ pub fn c_l_lake_package_test_boxed_const_1() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = 0u32;
         lean_obj::Obj::boxed(x_1 as usize)
+    });
+    V.get().clone()
+}
+
+/// `Lake.PackageConfig.moreGlobalServerArgs._proj._redArg._lam_3._closed_0`
+pub fn c_l_lake_packageconfig_moreglobalserverargs_proj_redarg_lam_3_closed_0() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let _x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(0));
+        lean_obj::Value::into_obj(lean_obj::LArray::<lean_obj::Obj>::new())
+    });
+    V.get().clone()
+}
+
+/// `Lake.PackageConfig.toLeanConfig._proj._redArg._lam_3._closed_0`
+pub fn c_l_lake_packageconfig_toleanconfig_proj_redarg_lam_3_closed_0() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let _x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(0));
+        lean_obj::Value::into_obj(lean_obj::LArray::<lean_obj::Obj>::new())
+    });
+    V.get().clone()
+}
+
+/// `Lake.PackageConfig.toLeanConfig._proj._redArg._lam_3._closed_1`
+pub fn c_l_lake_packageconfig_toleanconfig_proj_redarg_lam_3_closed_1() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = 0u8;
+        let x_2 = lean_obj::Obj::boxed(0);
+        let x_3 = 2u8;
+        let x_4 = c_l_lake_packageconfig_toleanconfig_proj_redarg_lam_3_closed_0();
+        let x_5 = 3u8;
+        lean_obj::Obj::new_ctor(
+            0,
+            [
+                x_4.clone(),
+                x_4.clone(),
+                x_4.clone(),
+                x_4.clone(),
+                x_4.clone(),
+                x_4.clone(),
+                x_4.clone(),
+                x_4.clone(),
+                x_4.clone(),
+                x_4.clone(),
+                x_2.clone(),
+                x_4.clone(),
+                x_4.clone(),
+            ],
+            5,
+        )
+        .u8(0, x_5)
+        .u8(1, x_3)
+        .u8(2, x_1)
+        .u8(3, x_1)
+        .u8(4, x_1)
+        .finish()
     });
     V.get().clone()
 }
@@ -6066,4 +6195,8456 @@ pub fn c_l_wellfounded_opaquefix_u2083_at_00string_slice_contains_at_00_private_
         lean_obj::Obj::boxed(x_1 as usize)
     });
     V.get().clone()
+}
+
+/// `Lake.PackageConfig.allowImportAll._proj._redArg._lam_0` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lake_packageconfig_allowimportall_proj_redarg_lam_0(p_1: &lean_obj::Obj) -> u8 {
+    let mut x_1 = p_1.clone();
+    let x_2 = {
+        let c = x_1.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 5)
+    };
+    return x_2;
+}
+
+/// `Lake.PackageConfig.allowImportAll._proj._redArg._lam_1` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lake_packageconfig_allowimportall_proj_redarg_lam_1(
+    p_1: u8,
+    p_2: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2;
+    let x_3 = x_2.ctor().expect("a constructor object").field(0).clone();
+    let x_4 = x_2.ctor().expect("a constructor object").field(1).clone();
+    let x_5 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 0)
+    };
+    let x_6 = x_2.ctor().expect("a constructor object").field(2).clone();
+    let x_7 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 1)
+    };
+    let x_8 = x_2.ctor().expect("a constructor object").field(3).clone();
+    let x_9 = x_2.ctor().expect("a constructor object").field(4).clone();
+    let x_10 = x_2.ctor().expect("a constructor object").field(5).clone();
+    let x_11 = x_2.ctor().expect("a constructor object").field(6).clone();
+    let x_12 = x_2.ctor().expect("a constructor object").field(7).clone();
+    let x_13 = x_2.ctor().expect("a constructor object").field(8).clone();
+    let x_14 = x_2.ctor().expect("a constructor object").field(9).clone();
+    let x_15 = x_2.ctor().expect("a constructor object").field(10).clone();
+    let x_16 = x_2.ctor().expect("a constructor object").field(11).clone();
+    let x_17 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 2)
+    };
+    let x_18 = x_2.ctor().expect("a constructor object").field(12).clone();
+    let x_19 = x_2.ctor().expect("a constructor object").field(13).clone();
+    let x_20 = x_2.ctor().expect("a constructor object").field(14).clone();
+    let x_21 = x_2.ctor().expect("a constructor object").field(15).clone();
+    let x_22 = x_2.ctor().expect("a constructor object").field(16).clone();
+    let x_23 = x_2.ctor().expect("a constructor object").field(17).clone();
+    let x_24 = x_2.ctor().expect("a constructor object").field(18).clone();
+    let x_25 = x_2.ctor().expect("a constructor object").field(19).clone();
+    let x_26 = x_2.ctor().expect("a constructor object").field(20).clone();
+    let x_27 = x_2.ctor().expect("a constructor object").field(21).clone();
+    let x_28 = x_2.ctor().expect("a constructor object").field(22).clone();
+    let x_29 = x_2.ctor().expect("a constructor object").field(23).clone();
+    let x_30 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 3)
+    };
+    let x_31 = x_2.ctor().expect("a constructor object").field(24).clone();
+    let x_32 = x_2.ctor().expect("a constructor object").field(25).clone();
+    let x_33 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 4)
+    };
+    let x_34 = x_2.ctor().expect("a constructor object").field(26).clone();
+    let x_35 = x_2.ctor().expect("a constructor object").field(27).clone();
+    let x_36 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 6)
+    };
+    let mut _x_37 = lean_obj::Obj::boxed(0);
+    let mut x_40 = lean_obj::Obj::new_ctor(
+        0,
+        [
+            x_3.clone(),
+            x_4.clone(),
+            x_6.clone(),
+            x_8.clone(),
+            x_9.clone(),
+            x_10.clone(),
+            x_11.clone(),
+            x_12.clone(),
+            x_13.clone(),
+            x_14.clone(),
+            x_15.clone(),
+            x_16.clone(),
+            x_18.clone(),
+            x_19.clone(),
+            x_20.clone(),
+            x_21.clone(),
+            x_22.clone(),
+            x_23.clone(),
+            x_24.clone(),
+            x_25.clone(),
+            x_26.clone(),
+            x_27.clone(),
+            x_28.clone(),
+            x_29.clone(),
+            x_31.clone(),
+            x_32.clone(),
+            x_34.clone(),
+            x_35.clone(),
+        ],
+        7,
+    )
+    .u8(0, x_5)
+    .u8(1, x_7)
+    .u8(2, x_17)
+    .u8(3, x_30)
+    .u8(4, x_33)
+    .u8(6, x_36)
+    .finish();
+    let mut x_39 = x_40.clone();
+    {
+        let n = x_39.ctor().expect("a constructor object").num_objs();
+        x_39.make_mut()
+            .expect("a constructor object")
+            .set_u8(8 * (28 - n) + 5, x_1);
+    }
+    return x_39;
+}
+
+/// `Lake.PackageConfig.allowImportAll._proj._redArg._lam_2` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lake_packageconfig_allowimportall_proj_redarg_lam_2(
+    p_1: lean_obj::Obj,
+    p_2: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2;
+    let x_3 = x_2.ctor().expect("a constructor object").field(0).clone();
+    let x_4 = x_2.ctor().expect("a constructor object").field(1).clone();
+    let x_5 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 0)
+    };
+    let x_6 = x_2.ctor().expect("a constructor object").field(2).clone();
+    let x_7 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 1)
+    };
+    let x_8 = x_2.ctor().expect("a constructor object").field(3).clone();
+    let x_9 = x_2.ctor().expect("a constructor object").field(4).clone();
+    let x_10 = x_2.ctor().expect("a constructor object").field(5).clone();
+    let x_11 = x_2.ctor().expect("a constructor object").field(6).clone();
+    let x_12 = x_2.ctor().expect("a constructor object").field(7).clone();
+    let x_13 = x_2.ctor().expect("a constructor object").field(8).clone();
+    let x_14 = x_2.ctor().expect("a constructor object").field(9).clone();
+    let x_15 = x_2.ctor().expect("a constructor object").field(10).clone();
+    let x_16 = x_2.ctor().expect("a constructor object").field(11).clone();
+    let x_17 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 2)
+    };
+    let x_18 = x_2.ctor().expect("a constructor object").field(12).clone();
+    let x_19 = x_2.ctor().expect("a constructor object").field(13).clone();
+    let x_20 = x_2.ctor().expect("a constructor object").field(14).clone();
+    let x_21 = x_2.ctor().expect("a constructor object").field(15).clone();
+    let x_22 = x_2.ctor().expect("a constructor object").field(16).clone();
+    let x_23 = x_2.ctor().expect("a constructor object").field(17).clone();
+    let x_24 = x_2.ctor().expect("a constructor object").field(18).clone();
+    let x_25 = x_2.ctor().expect("a constructor object").field(19).clone();
+    let x_26 = x_2.ctor().expect("a constructor object").field(20).clone();
+    let x_27 = x_2.ctor().expect("a constructor object").field(21).clone();
+    let x_28 = x_2.ctor().expect("a constructor object").field(22).clone();
+    let x_29 = x_2.ctor().expect("a constructor object").field(23).clone();
+    let x_30 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 3)
+    };
+    let x_31 = x_2.ctor().expect("a constructor object").field(24).clone();
+    let x_32 = x_2.ctor().expect("a constructor object").field(25).clone();
+    let x_33 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 4)
+    };
+    let x_34 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 5)
+    };
+    let x_35 = x_2.ctor().expect("a constructor object").field(26).clone();
+    let x_36 = x_2.ctor().expect("a constructor object").field(27).clone();
+    let x_37 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 6)
+    };
+    let mut _x_38 = lean_obj::Obj::boxed(0);
+    let x_40 = lean_obj::Obj::boxed(x_34 as usize);
+    let x_41 =
+        <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_1).apply(vec![x_40.clone()]);
+    let mut x_44 = lean_obj::Obj::new_ctor(
+        0,
+        [
+            x_3.clone(),
+            x_4.clone(),
+            x_6.clone(),
+            x_8.clone(),
+            x_9.clone(),
+            x_10.clone(),
+            x_11.clone(),
+            x_12.clone(),
+            x_13.clone(),
+            x_14.clone(),
+            x_15.clone(),
+            x_16.clone(),
+            x_18.clone(),
+            x_19.clone(),
+            x_20.clone(),
+            x_21.clone(),
+            x_22.clone(),
+            x_23.clone(),
+            x_24.clone(),
+            x_25.clone(),
+            x_26.clone(),
+            x_27.clone(),
+            x_28.clone(),
+            x_29.clone(),
+            x_31.clone(),
+            x_32.clone(),
+            x_35.clone(),
+            x_36.clone(),
+        ],
+        7,
+    )
+    .u8(0, x_5)
+    .u8(1, x_7)
+    .u8(2, x_17)
+    .u8(3, x_30)
+    .u8(4, x_33)
+    .finish();
+    let mut x_42 = x_44.clone();
+    let x_43 = <u8 as lean_obj::ffi::FromBoxed>::from_boxed(x_41.clone());
+    {
+        let n = x_42.ctor().expect("a constructor object").num_objs();
+        x_42.make_mut()
+            .expect("a constructor object")
+            .set_u8(8 * (28 - n) + 5, x_43);
+    }
+    {
+        let n = x_42.ctor().expect("a constructor object").num_objs();
+        x_42.make_mut()
+            .expect("a constructor object")
+            .set_u8(8 * (28 - n) + 6, x_37);
+    }
+    return x_42;
+}
+
+/// `Lake.PackageConfig.binDir._proj._redArg._lam_0` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lake_packageconfig_bindir_proj_redarg_lam_0(p_1: &lean_obj::Obj) -> lean_obj::Obj {
+    let mut x_1 = p_1.clone();
+    let x_2 = x_1.ctor().expect("a constructor object").field(8).clone();
+    return x_2;
+}
+
+/// `Lake.PackageConfig.binDir._proj._redArg._lam_1` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lake_packageconfig_bindir_proj_redarg_lam_1(
+    p_1: lean_obj::Obj,
+    p_2: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2;
+    let x_3 = x_2.ctor().expect("a constructor object").field(0).clone();
+    let x_4 = x_2.ctor().expect("a constructor object").field(1).clone();
+    let x_5 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 0)
+    };
+    let x_6 = x_2.ctor().expect("a constructor object").field(2).clone();
+    let x_7 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 1)
+    };
+    let x_8 = x_2.ctor().expect("a constructor object").field(3).clone();
+    let x_9 = x_2.ctor().expect("a constructor object").field(4).clone();
+    let x_10 = x_2.ctor().expect("a constructor object").field(5).clone();
+    let x_11 = x_2.ctor().expect("a constructor object").field(6).clone();
+    let x_12 = x_2.ctor().expect("a constructor object").field(7).clone();
+    let x_13 = x_2.ctor().expect("a constructor object").field(9).clone();
+    let x_14 = x_2.ctor().expect("a constructor object").field(10).clone();
+    let x_15 = x_2.ctor().expect("a constructor object").field(11).clone();
+    let x_16 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 2)
+    };
+    let x_17 = x_2.ctor().expect("a constructor object").field(12).clone();
+    let x_18 = x_2.ctor().expect("a constructor object").field(13).clone();
+    let x_19 = x_2.ctor().expect("a constructor object").field(14).clone();
+    let x_20 = x_2.ctor().expect("a constructor object").field(15).clone();
+    let x_21 = x_2.ctor().expect("a constructor object").field(16).clone();
+    let x_22 = x_2.ctor().expect("a constructor object").field(17).clone();
+    let x_23 = x_2.ctor().expect("a constructor object").field(18).clone();
+    let x_24 = x_2.ctor().expect("a constructor object").field(19).clone();
+    let x_25 = x_2.ctor().expect("a constructor object").field(20).clone();
+    let x_26 = x_2.ctor().expect("a constructor object").field(21).clone();
+    let x_27 = x_2.ctor().expect("a constructor object").field(22).clone();
+    let x_28 = x_2.ctor().expect("a constructor object").field(23).clone();
+    let x_29 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 3)
+    };
+    let x_30 = x_2.ctor().expect("a constructor object").field(24).clone();
+    let x_31 = x_2.ctor().expect("a constructor object").field(25).clone();
+    let x_32 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 4)
+    };
+    let x_33 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 5)
+    };
+    let x_34 = x_2.ctor().expect("a constructor object").field(26).clone();
+    let x_35 = x_2.ctor().expect("a constructor object").field(27).clone();
+    let x_36 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 6)
+    };
+    let mut _x_37 = lean_obj::Obj::boxed(0);
+    let mut x_40 = lean_obj::Obj::new_ctor(
+        0,
+        [
+            x_3.clone(),
+            x_4.clone(),
+            x_6.clone(),
+            x_8.clone(),
+            x_9.clone(),
+            x_10.clone(),
+            x_11.clone(),
+            x_12.clone(),
+            x_1.clone(),
+            x_13.clone(),
+            x_14.clone(),
+            x_15.clone(),
+            x_17.clone(),
+            x_18.clone(),
+            x_19.clone(),
+            x_20.clone(),
+            x_21.clone(),
+            x_22.clone(),
+            x_23.clone(),
+            x_24.clone(),
+            x_25.clone(),
+            x_26.clone(),
+            x_27.clone(),
+            x_28.clone(),
+            x_30.clone(),
+            x_31.clone(),
+            x_34.clone(),
+            x_35.clone(),
+        ],
+        7,
+    )
+    .u8(0, x_5)
+    .u8(1, x_7)
+    .u8(2, x_16)
+    .u8(3, x_29)
+    .u8(4, x_32)
+    .u8(5, x_33)
+    .u8(6, x_36)
+    .finish();
+    let mut x_39 = x_40.clone();
+    return x_39;
+}
+
+/// `Lake.PackageConfig.binDir._proj._redArg._lam_2` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lake_packageconfig_bindir_proj_redarg_lam_2(
+    p_1: lean_obj::Obj,
+    p_2: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2;
+    let x_3 = x_2.ctor().expect("a constructor object").field(0).clone();
+    let x_4 = x_2.ctor().expect("a constructor object").field(1).clone();
+    let x_5 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 0)
+    };
+    let x_6 = x_2.ctor().expect("a constructor object").field(2).clone();
+    let x_7 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 1)
+    };
+    let x_8 = x_2.ctor().expect("a constructor object").field(3).clone();
+    let x_9 = x_2.ctor().expect("a constructor object").field(4).clone();
+    let x_10 = x_2.ctor().expect("a constructor object").field(5).clone();
+    let x_11 = x_2.ctor().expect("a constructor object").field(6).clone();
+    let x_12 = x_2.ctor().expect("a constructor object").field(7).clone();
+    let x_13 = x_2.ctor().expect("a constructor object").field(8).clone();
+    let x_14 = x_2.ctor().expect("a constructor object").field(9).clone();
+    let x_15 = x_2.ctor().expect("a constructor object").field(10).clone();
+    let x_16 = x_2.ctor().expect("a constructor object").field(11).clone();
+    let x_17 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 2)
+    };
+    let x_18 = x_2.ctor().expect("a constructor object").field(12).clone();
+    let x_19 = x_2.ctor().expect("a constructor object").field(13).clone();
+    let x_20 = x_2.ctor().expect("a constructor object").field(14).clone();
+    let x_21 = x_2.ctor().expect("a constructor object").field(15).clone();
+    let x_22 = x_2.ctor().expect("a constructor object").field(16).clone();
+    let x_23 = x_2.ctor().expect("a constructor object").field(17).clone();
+    let x_24 = x_2.ctor().expect("a constructor object").field(18).clone();
+    let x_25 = x_2.ctor().expect("a constructor object").field(19).clone();
+    let x_26 = x_2.ctor().expect("a constructor object").field(20).clone();
+    let x_27 = x_2.ctor().expect("a constructor object").field(21).clone();
+    let x_28 = x_2.ctor().expect("a constructor object").field(22).clone();
+    let x_29 = x_2.ctor().expect("a constructor object").field(23).clone();
+    let x_30 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 3)
+    };
+    let x_31 = x_2.ctor().expect("a constructor object").field(24).clone();
+    let x_32 = x_2.ctor().expect("a constructor object").field(25).clone();
+    let x_33 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 4)
+    };
+    let x_34 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 5)
+    };
+    let x_35 = x_2.ctor().expect("a constructor object").field(26).clone();
+    let x_36 = x_2.ctor().expect("a constructor object").field(27).clone();
+    let x_37 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 6)
+    };
+    let mut _x_38 = lean_obj::Obj::boxed(0);
+    let x_40 =
+        <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_1).apply(vec![x_13.clone()]);
+    let mut x_42 = lean_obj::Obj::new_ctor(
+        0,
+        [
+            x_3.clone(),
+            x_4.clone(),
+            x_6.clone(),
+            x_8.clone(),
+            x_9.clone(),
+            x_10.clone(),
+            x_11.clone(),
+            x_12.clone(),
+            x_40.clone(),
+            x_14.clone(),
+            x_15.clone(),
+            x_16.clone(),
+            x_18.clone(),
+            x_19.clone(),
+            x_20.clone(),
+            x_21.clone(),
+            x_22.clone(),
+            x_23.clone(),
+            x_24.clone(),
+            x_25.clone(),
+            x_26.clone(),
+            x_27.clone(),
+            x_28.clone(),
+            x_29.clone(),
+            x_31.clone(),
+            x_32.clone(),
+            x_35.clone(),
+            x_36.clone(),
+        ],
+        7,
+    )
+    .u8(0, x_5)
+    .u8(1, x_7)
+    .u8(2, x_17)
+    .u8(3, x_30)
+    .u8(4, x_33)
+    .u8(5, x_34)
+    .u8(6, x_37)
+    .finish();
+    let mut x_41 = x_42.clone();
+    return x_41;
+}
+
+/// `Lake.PackageConfig.binDir._proj._redArg._lam_3` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lake_packageconfig_bindir_proj_redarg_lam_3(p_1: &lean_obj::Obj) -> lean_obj::Obj {
+    let mut _x_1 = p_1.clone();
+    let x_2 = G_L_LAKE_DEFAULTBINDIR.get().clone();
+    return x_2;
+}
+
+/// `Lake.PackageConfig.bootstrap._proj._redArg._lam_0` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lake_packageconfig_bootstrap_proj_redarg_lam_0(p_1: &lean_obj::Obj) -> u8 {
+    let mut x_1 = p_1.clone();
+    let x_2 = {
+        let c = x_1.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 0)
+    };
+    return x_2;
+}
+
+/// `Lake.PackageConfig.bootstrap._proj._redArg._lam_1` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lake_packageconfig_bootstrap_proj_redarg_lam_1(
+    p_1: u8,
+    p_2: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2;
+    let x_3 = x_2.ctor().expect("a constructor object").field(0).clone();
+    let x_4 = x_2.ctor().expect("a constructor object").field(1).clone();
+    let x_5 = x_2.ctor().expect("a constructor object").field(2).clone();
+    let x_6 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 1)
+    };
+    let x_7 = x_2.ctor().expect("a constructor object").field(3).clone();
+    let x_8 = x_2.ctor().expect("a constructor object").field(4).clone();
+    let x_9 = x_2.ctor().expect("a constructor object").field(5).clone();
+    let x_10 = x_2.ctor().expect("a constructor object").field(6).clone();
+    let x_11 = x_2.ctor().expect("a constructor object").field(7).clone();
+    let x_12 = x_2.ctor().expect("a constructor object").field(8).clone();
+    let x_13 = x_2.ctor().expect("a constructor object").field(9).clone();
+    let x_14 = x_2.ctor().expect("a constructor object").field(10).clone();
+    let x_15 = x_2.ctor().expect("a constructor object").field(11).clone();
+    let x_16 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 2)
+    };
+    let x_17 = x_2.ctor().expect("a constructor object").field(12).clone();
+    let x_18 = x_2.ctor().expect("a constructor object").field(13).clone();
+    let x_19 = x_2.ctor().expect("a constructor object").field(14).clone();
+    let x_20 = x_2.ctor().expect("a constructor object").field(15).clone();
+    let x_21 = x_2.ctor().expect("a constructor object").field(16).clone();
+    let x_22 = x_2.ctor().expect("a constructor object").field(17).clone();
+    let x_23 = x_2.ctor().expect("a constructor object").field(18).clone();
+    let x_24 = x_2.ctor().expect("a constructor object").field(19).clone();
+    let x_25 = x_2.ctor().expect("a constructor object").field(20).clone();
+    let x_26 = x_2.ctor().expect("a constructor object").field(21).clone();
+    let x_27 = x_2.ctor().expect("a constructor object").field(22).clone();
+    let x_28 = x_2.ctor().expect("a constructor object").field(23).clone();
+    let x_29 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 3)
+    };
+    let x_30 = x_2.ctor().expect("a constructor object").field(24).clone();
+    let x_31 = x_2.ctor().expect("a constructor object").field(25).clone();
+    let x_32 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 4)
+    };
+    let x_33 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 5)
+    };
+    let x_34 = x_2.ctor().expect("a constructor object").field(26).clone();
+    let x_35 = x_2.ctor().expect("a constructor object").field(27).clone();
+    let x_36 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 6)
+    };
+    let mut _x_37 = lean_obj::Obj::boxed(0);
+    let mut x_40 = lean_obj::Obj::new_ctor(
+        0,
+        [
+            x_3.clone(),
+            x_4.clone(),
+            x_5.clone(),
+            x_7.clone(),
+            x_8.clone(),
+            x_9.clone(),
+            x_10.clone(),
+            x_11.clone(),
+            x_12.clone(),
+            x_13.clone(),
+            x_14.clone(),
+            x_15.clone(),
+            x_17.clone(),
+            x_18.clone(),
+            x_19.clone(),
+            x_20.clone(),
+            x_21.clone(),
+            x_22.clone(),
+            x_23.clone(),
+            x_24.clone(),
+            x_25.clone(),
+            x_26.clone(),
+            x_27.clone(),
+            x_28.clone(),
+            x_30.clone(),
+            x_31.clone(),
+            x_34.clone(),
+            x_35.clone(),
+        ],
+        7,
+    )
+    .u8(1, x_6)
+    .u8(2, x_16)
+    .u8(3, x_29)
+    .u8(4, x_32)
+    .u8(5, x_33)
+    .u8(6, x_36)
+    .finish();
+    let mut x_39 = x_40.clone();
+    {
+        let n = x_39.ctor().expect("a constructor object").num_objs();
+        x_39.make_mut()
+            .expect("a constructor object")
+            .set_u8(8 * (28 - n) + 0, x_1);
+    }
+    return x_39;
+}
+
+/// `Lake.PackageConfig.bootstrap._proj._redArg._lam_2` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lake_packageconfig_bootstrap_proj_redarg_lam_2(
+    p_1: lean_obj::Obj,
+    p_2: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2;
+    let x_3 = x_2.ctor().expect("a constructor object").field(0).clone();
+    let x_4 = x_2.ctor().expect("a constructor object").field(1).clone();
+    let x_5 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 0)
+    };
+    let x_6 = x_2.ctor().expect("a constructor object").field(2).clone();
+    let x_7 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 1)
+    };
+    let x_8 = x_2.ctor().expect("a constructor object").field(3).clone();
+    let x_9 = x_2.ctor().expect("a constructor object").field(4).clone();
+    let x_10 = x_2.ctor().expect("a constructor object").field(5).clone();
+    let x_11 = x_2.ctor().expect("a constructor object").field(6).clone();
+    let x_12 = x_2.ctor().expect("a constructor object").field(7).clone();
+    let x_13 = x_2.ctor().expect("a constructor object").field(8).clone();
+    let x_14 = x_2.ctor().expect("a constructor object").field(9).clone();
+    let x_15 = x_2.ctor().expect("a constructor object").field(10).clone();
+    let x_16 = x_2.ctor().expect("a constructor object").field(11).clone();
+    let x_17 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 2)
+    };
+    let x_18 = x_2.ctor().expect("a constructor object").field(12).clone();
+    let x_19 = x_2.ctor().expect("a constructor object").field(13).clone();
+    let x_20 = x_2.ctor().expect("a constructor object").field(14).clone();
+    let x_21 = x_2.ctor().expect("a constructor object").field(15).clone();
+    let x_22 = x_2.ctor().expect("a constructor object").field(16).clone();
+    let x_23 = x_2.ctor().expect("a constructor object").field(17).clone();
+    let x_24 = x_2.ctor().expect("a constructor object").field(18).clone();
+    let x_25 = x_2.ctor().expect("a constructor object").field(19).clone();
+    let x_26 = x_2.ctor().expect("a constructor object").field(20).clone();
+    let x_27 = x_2.ctor().expect("a constructor object").field(21).clone();
+    let x_28 = x_2.ctor().expect("a constructor object").field(22).clone();
+    let x_29 = x_2.ctor().expect("a constructor object").field(23).clone();
+    let x_30 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 3)
+    };
+    let x_31 = x_2.ctor().expect("a constructor object").field(24).clone();
+    let x_32 = x_2.ctor().expect("a constructor object").field(25).clone();
+    let x_33 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 4)
+    };
+    let x_34 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 5)
+    };
+    let x_35 = x_2.ctor().expect("a constructor object").field(26).clone();
+    let x_36 = x_2.ctor().expect("a constructor object").field(27).clone();
+    let x_37 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 6)
+    };
+    let mut _x_38 = lean_obj::Obj::boxed(0);
+    let x_40 = lean_obj::Obj::boxed(x_5 as usize);
+    let x_41 =
+        <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_1).apply(vec![x_40.clone()]);
+    let mut x_44 = lean_obj::Obj::new_ctor(
+        0,
+        [
+            x_3.clone(),
+            x_4.clone(),
+            x_6.clone(),
+            x_8.clone(),
+            x_9.clone(),
+            x_10.clone(),
+            x_11.clone(),
+            x_12.clone(),
+            x_13.clone(),
+            x_14.clone(),
+            x_15.clone(),
+            x_16.clone(),
+            x_18.clone(),
+            x_19.clone(),
+            x_20.clone(),
+            x_21.clone(),
+            x_22.clone(),
+            x_23.clone(),
+            x_24.clone(),
+            x_25.clone(),
+            x_26.clone(),
+            x_27.clone(),
+            x_28.clone(),
+            x_29.clone(),
+            x_31.clone(),
+            x_32.clone(),
+            x_35.clone(),
+            x_36.clone(),
+        ],
+        7,
+    )
+    .finish();
+    let mut x_42 = x_44.clone();
+    let x_43 = <u8 as lean_obj::ffi::FromBoxed>::from_boxed(x_41.clone());
+    {
+        let n = x_42.ctor().expect("a constructor object").num_objs();
+        x_42.make_mut()
+            .expect("a constructor object")
+            .set_u8(8 * (28 - n) + 0, x_43);
+    }
+    {
+        let n = x_42.ctor().expect("a constructor object").num_objs();
+        x_42.make_mut()
+            .expect("a constructor object")
+            .set_u8(8 * (28 - n) + 1, x_7);
+    }
+    {
+        let n = x_42.ctor().expect("a constructor object").num_objs();
+        x_42.make_mut()
+            .expect("a constructor object")
+            .set_u8(8 * (28 - n) + 2, x_17);
+    }
+    {
+        let n = x_42.ctor().expect("a constructor object").num_objs();
+        x_42.make_mut()
+            .expect("a constructor object")
+            .set_u8(8 * (28 - n) + 3, x_30);
+    }
+    {
+        let n = x_42.ctor().expect("a constructor object").num_objs();
+        x_42.make_mut()
+            .expect("a constructor object")
+            .set_u8(8 * (28 - n) + 4, x_33);
+    }
+    {
+        let n = x_42.ctor().expect("a constructor object").num_objs();
+        x_42.make_mut()
+            .expect("a constructor object")
+            .set_u8(8 * (28 - n) + 5, x_34);
+    }
+    {
+        let n = x_42.ctor().expect("a constructor object").num_objs();
+        x_42.make_mut()
+            .expect("a constructor object")
+            .set_u8(8 * (28 - n) + 6, x_37);
+    }
+    return x_42;
+}
+
+/// `Lake.PackageConfig.bootstrap._proj._redArg._lam_3` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lake_packageconfig_bootstrap_proj_redarg_lam_3(p_1: &lean_obj::Obj) -> u8 {
+    let mut _x_1 = p_1.clone();
+    let x_2 = 0u8;
+    return x_2;
+}
+
+/// `Lake.PackageConfig.buildArchive._proj._redArg._lam_0` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lake_packageconfig_buildarchive_proj_redarg_lam_0(p_1: &lean_obj::Obj) -> lean_obj::Obj {
+    let mut x_1 = p_1.clone();
+    let x_2 = x_1.ctor().expect("a constructor object").field(11).clone();
+    return x_2;
+}
+
+/// `Lake.PackageConfig.buildArchive._proj._redArg._lam_1` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lake_packageconfig_buildarchive_proj_redarg_lam_1(
+    p_1: lean_obj::Obj,
+    p_2: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2;
+    let x_3 = x_2.ctor().expect("a constructor object").field(0).clone();
+    let x_4 = x_2.ctor().expect("a constructor object").field(1).clone();
+    let x_5 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 0)
+    };
+    let x_6 = x_2.ctor().expect("a constructor object").field(2).clone();
+    let x_7 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 1)
+    };
+    let x_8 = x_2.ctor().expect("a constructor object").field(3).clone();
+    let x_9 = x_2.ctor().expect("a constructor object").field(4).clone();
+    let x_10 = x_2.ctor().expect("a constructor object").field(5).clone();
+    let x_11 = x_2.ctor().expect("a constructor object").field(6).clone();
+    let x_12 = x_2.ctor().expect("a constructor object").field(7).clone();
+    let x_13 = x_2.ctor().expect("a constructor object").field(8).clone();
+    let x_14 = x_2.ctor().expect("a constructor object").field(9).clone();
+    let x_15 = x_2.ctor().expect("a constructor object").field(10).clone();
+    let x_16 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 2)
+    };
+    let x_17 = x_2.ctor().expect("a constructor object").field(12).clone();
+    let x_18 = x_2.ctor().expect("a constructor object").field(13).clone();
+    let x_19 = x_2.ctor().expect("a constructor object").field(14).clone();
+    let x_20 = x_2.ctor().expect("a constructor object").field(15).clone();
+    let x_21 = x_2.ctor().expect("a constructor object").field(16).clone();
+    let x_22 = x_2.ctor().expect("a constructor object").field(17).clone();
+    let x_23 = x_2.ctor().expect("a constructor object").field(18).clone();
+    let x_24 = x_2.ctor().expect("a constructor object").field(19).clone();
+    let x_25 = x_2.ctor().expect("a constructor object").field(20).clone();
+    let x_26 = x_2.ctor().expect("a constructor object").field(21).clone();
+    let x_27 = x_2.ctor().expect("a constructor object").field(22).clone();
+    let x_28 = x_2.ctor().expect("a constructor object").field(23).clone();
+    let x_29 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 3)
+    };
+    let x_30 = x_2.ctor().expect("a constructor object").field(24).clone();
+    let x_31 = x_2.ctor().expect("a constructor object").field(25).clone();
+    let x_32 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 4)
+    };
+    let x_33 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 5)
+    };
+    let x_34 = x_2.ctor().expect("a constructor object").field(26).clone();
+    let x_35 = x_2.ctor().expect("a constructor object").field(27).clone();
+    let x_36 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 6)
+    };
+    let mut _x_37 = lean_obj::Obj::boxed(0);
+    let mut x_40 = lean_obj::Obj::new_ctor(
+        0,
+        [
+            x_3.clone(),
+            x_4.clone(),
+            x_6.clone(),
+            x_8.clone(),
+            x_9.clone(),
+            x_10.clone(),
+            x_11.clone(),
+            x_12.clone(),
+            x_13.clone(),
+            x_14.clone(),
+            x_15.clone(),
+            x_1.clone(),
+            x_17.clone(),
+            x_18.clone(),
+            x_19.clone(),
+            x_20.clone(),
+            x_21.clone(),
+            x_22.clone(),
+            x_23.clone(),
+            x_24.clone(),
+            x_25.clone(),
+            x_26.clone(),
+            x_27.clone(),
+            x_28.clone(),
+            x_30.clone(),
+            x_31.clone(),
+            x_34.clone(),
+            x_35.clone(),
+        ],
+        7,
+    )
+    .u8(0, x_5)
+    .u8(1, x_7)
+    .u8(2, x_16)
+    .u8(3, x_29)
+    .u8(4, x_32)
+    .u8(5, x_33)
+    .u8(6, x_36)
+    .finish();
+    let mut x_39 = x_40.clone();
+    return x_39;
+}
+
+/// `Lake.PackageConfig.buildArchive._proj._redArg._lam_2` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lake_packageconfig_buildarchive_proj_redarg_lam_2(
+    p_1: lean_obj::Obj,
+    p_2: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2;
+    let x_3 = x_2.ctor().expect("a constructor object").field(0).clone();
+    let x_4 = x_2.ctor().expect("a constructor object").field(1).clone();
+    let x_5 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 0)
+    };
+    let x_6 = x_2.ctor().expect("a constructor object").field(2).clone();
+    let x_7 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 1)
+    };
+    let x_8 = x_2.ctor().expect("a constructor object").field(3).clone();
+    let x_9 = x_2.ctor().expect("a constructor object").field(4).clone();
+    let x_10 = x_2.ctor().expect("a constructor object").field(5).clone();
+    let x_11 = x_2.ctor().expect("a constructor object").field(6).clone();
+    let x_12 = x_2.ctor().expect("a constructor object").field(7).clone();
+    let x_13 = x_2.ctor().expect("a constructor object").field(8).clone();
+    let x_14 = x_2.ctor().expect("a constructor object").field(9).clone();
+    let x_15 = x_2.ctor().expect("a constructor object").field(10).clone();
+    let x_16 = x_2.ctor().expect("a constructor object").field(11).clone();
+    let x_17 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 2)
+    };
+    let x_18 = x_2.ctor().expect("a constructor object").field(12).clone();
+    let x_19 = x_2.ctor().expect("a constructor object").field(13).clone();
+    let x_20 = x_2.ctor().expect("a constructor object").field(14).clone();
+    let x_21 = x_2.ctor().expect("a constructor object").field(15).clone();
+    let x_22 = x_2.ctor().expect("a constructor object").field(16).clone();
+    let x_23 = x_2.ctor().expect("a constructor object").field(17).clone();
+    let x_24 = x_2.ctor().expect("a constructor object").field(18).clone();
+    let x_25 = x_2.ctor().expect("a constructor object").field(19).clone();
+    let x_26 = x_2.ctor().expect("a constructor object").field(20).clone();
+    let x_27 = x_2.ctor().expect("a constructor object").field(21).clone();
+    let x_28 = x_2.ctor().expect("a constructor object").field(22).clone();
+    let x_29 = x_2.ctor().expect("a constructor object").field(23).clone();
+    let x_30 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 3)
+    };
+    let x_31 = x_2.ctor().expect("a constructor object").field(24).clone();
+    let x_32 = x_2.ctor().expect("a constructor object").field(25).clone();
+    let x_33 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 4)
+    };
+    let x_34 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 5)
+    };
+    let x_35 = x_2.ctor().expect("a constructor object").field(26).clone();
+    let x_36 = x_2.ctor().expect("a constructor object").field(27).clone();
+    let x_37 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 6)
+    };
+    let mut _x_38 = lean_obj::Obj::boxed(0);
+    let x_40 =
+        <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_1).apply(vec![x_16.clone()]);
+    let mut x_42 = lean_obj::Obj::new_ctor(
+        0,
+        [
+            x_3.clone(),
+            x_4.clone(),
+            x_6.clone(),
+            x_8.clone(),
+            x_9.clone(),
+            x_10.clone(),
+            x_11.clone(),
+            x_12.clone(),
+            x_13.clone(),
+            x_14.clone(),
+            x_15.clone(),
+            x_40.clone(),
+            x_18.clone(),
+            x_19.clone(),
+            x_20.clone(),
+            x_21.clone(),
+            x_22.clone(),
+            x_23.clone(),
+            x_24.clone(),
+            x_25.clone(),
+            x_26.clone(),
+            x_27.clone(),
+            x_28.clone(),
+            x_29.clone(),
+            x_31.clone(),
+            x_32.clone(),
+            x_35.clone(),
+            x_36.clone(),
+        ],
+        7,
+    )
+    .u8(0, x_5)
+    .u8(1, x_7)
+    .u8(2, x_17)
+    .u8(3, x_30)
+    .u8(4, x_33)
+    .u8(5, x_34)
+    .u8(6, x_37)
+    .finish();
+    let mut x_41 = x_42.clone();
+    return x_41;
+}
+
+/// `Lake.PackageConfig.buildDir._proj._redArg._lam_0` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lake_packageconfig_builddir_proj_redarg_lam_0(p_1: &lean_obj::Obj) -> lean_obj::Obj {
+    let mut x_1 = p_1.clone();
+    let x_2 = x_1.ctor().expect("a constructor object").field(5).clone();
+    return x_2;
+}
+
+/// `Lake.PackageConfig.buildDir._proj._redArg._lam_1` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lake_packageconfig_builddir_proj_redarg_lam_1(
+    p_1: lean_obj::Obj,
+    p_2: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2;
+    let x_3 = x_2.ctor().expect("a constructor object").field(0).clone();
+    let x_4 = x_2.ctor().expect("a constructor object").field(1).clone();
+    let x_5 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 0)
+    };
+    let x_6 = x_2.ctor().expect("a constructor object").field(2).clone();
+    let x_7 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 1)
+    };
+    let x_8 = x_2.ctor().expect("a constructor object").field(3).clone();
+    let x_9 = x_2.ctor().expect("a constructor object").field(4).clone();
+    let x_10 = x_2.ctor().expect("a constructor object").field(6).clone();
+    let x_11 = x_2.ctor().expect("a constructor object").field(7).clone();
+    let x_12 = x_2.ctor().expect("a constructor object").field(8).clone();
+    let x_13 = x_2.ctor().expect("a constructor object").field(9).clone();
+    let x_14 = x_2.ctor().expect("a constructor object").field(10).clone();
+    let x_15 = x_2.ctor().expect("a constructor object").field(11).clone();
+    let x_16 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 2)
+    };
+    let x_17 = x_2.ctor().expect("a constructor object").field(12).clone();
+    let x_18 = x_2.ctor().expect("a constructor object").field(13).clone();
+    let x_19 = x_2.ctor().expect("a constructor object").field(14).clone();
+    let x_20 = x_2.ctor().expect("a constructor object").field(15).clone();
+    let x_21 = x_2.ctor().expect("a constructor object").field(16).clone();
+    let x_22 = x_2.ctor().expect("a constructor object").field(17).clone();
+    let x_23 = x_2.ctor().expect("a constructor object").field(18).clone();
+    let x_24 = x_2.ctor().expect("a constructor object").field(19).clone();
+    let x_25 = x_2.ctor().expect("a constructor object").field(20).clone();
+    let x_26 = x_2.ctor().expect("a constructor object").field(21).clone();
+    let x_27 = x_2.ctor().expect("a constructor object").field(22).clone();
+    let x_28 = x_2.ctor().expect("a constructor object").field(23).clone();
+    let x_29 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 3)
+    };
+    let x_30 = x_2.ctor().expect("a constructor object").field(24).clone();
+    let x_31 = x_2.ctor().expect("a constructor object").field(25).clone();
+    let x_32 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 4)
+    };
+    let x_33 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 5)
+    };
+    let x_34 = x_2.ctor().expect("a constructor object").field(26).clone();
+    let x_35 = x_2.ctor().expect("a constructor object").field(27).clone();
+    let x_36 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 6)
+    };
+    let mut _x_37 = lean_obj::Obj::boxed(0);
+    let mut x_40 = lean_obj::Obj::new_ctor(
+        0,
+        [
+            x_3.clone(),
+            x_4.clone(),
+            x_6.clone(),
+            x_8.clone(),
+            x_9.clone(),
+            x_1.clone(),
+            x_10.clone(),
+            x_11.clone(),
+            x_12.clone(),
+            x_13.clone(),
+            x_14.clone(),
+            x_15.clone(),
+            x_17.clone(),
+            x_18.clone(),
+            x_19.clone(),
+            x_20.clone(),
+            x_21.clone(),
+            x_22.clone(),
+            x_23.clone(),
+            x_24.clone(),
+            x_25.clone(),
+            x_26.clone(),
+            x_27.clone(),
+            x_28.clone(),
+            x_30.clone(),
+            x_31.clone(),
+            x_34.clone(),
+            x_35.clone(),
+        ],
+        7,
+    )
+    .u8(0, x_5)
+    .u8(1, x_7)
+    .u8(2, x_16)
+    .u8(3, x_29)
+    .u8(4, x_32)
+    .u8(5, x_33)
+    .u8(6, x_36)
+    .finish();
+    let mut x_39 = x_40.clone();
+    return x_39;
+}
+
+/// `Lake.PackageConfig.buildDir._proj._redArg._lam_2` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lake_packageconfig_builddir_proj_redarg_lam_2(
+    p_1: lean_obj::Obj,
+    p_2: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2;
+    let x_3 = x_2.ctor().expect("a constructor object").field(0).clone();
+    let x_4 = x_2.ctor().expect("a constructor object").field(1).clone();
+    let x_5 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 0)
+    };
+    let x_6 = x_2.ctor().expect("a constructor object").field(2).clone();
+    let x_7 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 1)
+    };
+    let x_8 = x_2.ctor().expect("a constructor object").field(3).clone();
+    let x_9 = x_2.ctor().expect("a constructor object").field(4).clone();
+    let x_10 = x_2.ctor().expect("a constructor object").field(5).clone();
+    let x_11 = x_2.ctor().expect("a constructor object").field(6).clone();
+    let x_12 = x_2.ctor().expect("a constructor object").field(7).clone();
+    let x_13 = x_2.ctor().expect("a constructor object").field(8).clone();
+    let x_14 = x_2.ctor().expect("a constructor object").field(9).clone();
+    let x_15 = x_2.ctor().expect("a constructor object").field(10).clone();
+    let x_16 = x_2.ctor().expect("a constructor object").field(11).clone();
+    let x_17 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 2)
+    };
+    let x_18 = x_2.ctor().expect("a constructor object").field(12).clone();
+    let x_19 = x_2.ctor().expect("a constructor object").field(13).clone();
+    let x_20 = x_2.ctor().expect("a constructor object").field(14).clone();
+    let x_21 = x_2.ctor().expect("a constructor object").field(15).clone();
+    let x_22 = x_2.ctor().expect("a constructor object").field(16).clone();
+    let x_23 = x_2.ctor().expect("a constructor object").field(17).clone();
+    let x_24 = x_2.ctor().expect("a constructor object").field(18).clone();
+    let x_25 = x_2.ctor().expect("a constructor object").field(19).clone();
+    let x_26 = x_2.ctor().expect("a constructor object").field(20).clone();
+    let x_27 = x_2.ctor().expect("a constructor object").field(21).clone();
+    let x_28 = x_2.ctor().expect("a constructor object").field(22).clone();
+    let x_29 = x_2.ctor().expect("a constructor object").field(23).clone();
+    let x_30 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 3)
+    };
+    let x_31 = x_2.ctor().expect("a constructor object").field(24).clone();
+    let x_32 = x_2.ctor().expect("a constructor object").field(25).clone();
+    let x_33 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 4)
+    };
+    let x_34 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 5)
+    };
+    let x_35 = x_2.ctor().expect("a constructor object").field(26).clone();
+    let x_36 = x_2.ctor().expect("a constructor object").field(27).clone();
+    let x_37 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 6)
+    };
+    let mut _x_38 = lean_obj::Obj::boxed(0);
+    let x_40 =
+        <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_1).apply(vec![x_10.clone()]);
+    let mut x_42 = lean_obj::Obj::new_ctor(
+        0,
+        [
+            x_3.clone(),
+            x_4.clone(),
+            x_6.clone(),
+            x_8.clone(),
+            x_9.clone(),
+            x_40.clone(),
+            x_11.clone(),
+            x_12.clone(),
+            x_13.clone(),
+            x_14.clone(),
+            x_15.clone(),
+            x_16.clone(),
+            x_18.clone(),
+            x_19.clone(),
+            x_20.clone(),
+            x_21.clone(),
+            x_22.clone(),
+            x_23.clone(),
+            x_24.clone(),
+            x_25.clone(),
+            x_26.clone(),
+            x_27.clone(),
+            x_28.clone(),
+            x_29.clone(),
+            x_31.clone(),
+            x_32.clone(),
+            x_35.clone(),
+            x_36.clone(),
+        ],
+        7,
+    )
+    .u8(0, x_5)
+    .u8(1, x_7)
+    .u8(2, x_17)
+    .u8(3, x_30)
+    .u8(4, x_33)
+    .u8(5, x_34)
+    .u8(6, x_37)
+    .finish();
+    let mut x_41 = x_42.clone();
+    return x_41;
+}
+
+/// `Lake.PackageConfig.buildDir._proj._redArg._lam_3` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lake_packageconfig_builddir_proj_redarg_lam_3(p_1: &lean_obj::Obj) -> lean_obj::Obj {
+    let mut _x_1 = p_1.clone();
+    let x_2 = G_L_LAKE_DEFAULTBUILDDIR.get().clone();
+    return x_2;
+}
+
+/// `Lake.PackageConfig.builtinLint?._proj._redArg._lam_0` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lake_packageconfig_builtinlint_x3f_proj_redarg_lam_0(
+    p_1: &lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1.clone();
+    let x_2 = x_1.ctor().expect("a constructor object").field(26).clone();
+    return x_2;
+}
+
+/// `Lake.PackageConfig.builtinLint?._proj._redArg._lam_1` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lake_packageconfig_builtinlint_x3f_proj_redarg_lam_1(
+    p_1: lean_obj::Obj,
+    p_2: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2;
+    let x_3 = x_2.ctor().expect("a constructor object").field(0).clone();
+    let x_4 = x_2.ctor().expect("a constructor object").field(1).clone();
+    let x_5 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 0)
+    };
+    let x_6 = x_2.ctor().expect("a constructor object").field(2).clone();
+    let x_7 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 1)
+    };
+    let x_8 = x_2.ctor().expect("a constructor object").field(3).clone();
+    let x_9 = x_2.ctor().expect("a constructor object").field(4).clone();
+    let x_10 = x_2.ctor().expect("a constructor object").field(5).clone();
+    let x_11 = x_2.ctor().expect("a constructor object").field(6).clone();
+    let x_12 = x_2.ctor().expect("a constructor object").field(7).clone();
+    let x_13 = x_2.ctor().expect("a constructor object").field(8).clone();
+    let x_14 = x_2.ctor().expect("a constructor object").field(9).clone();
+    let x_15 = x_2.ctor().expect("a constructor object").field(10).clone();
+    let x_16 = x_2.ctor().expect("a constructor object").field(11).clone();
+    let x_17 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 2)
+    };
+    let x_18 = x_2.ctor().expect("a constructor object").field(12).clone();
+    let x_19 = x_2.ctor().expect("a constructor object").field(13).clone();
+    let x_20 = x_2.ctor().expect("a constructor object").field(14).clone();
+    let x_21 = x_2.ctor().expect("a constructor object").field(15).clone();
+    let x_22 = x_2.ctor().expect("a constructor object").field(16).clone();
+    let x_23 = x_2.ctor().expect("a constructor object").field(17).clone();
+    let x_24 = x_2.ctor().expect("a constructor object").field(18).clone();
+    let x_25 = x_2.ctor().expect("a constructor object").field(19).clone();
+    let x_26 = x_2.ctor().expect("a constructor object").field(20).clone();
+    let x_27 = x_2.ctor().expect("a constructor object").field(21).clone();
+    let x_28 = x_2.ctor().expect("a constructor object").field(22).clone();
+    let x_29 = x_2.ctor().expect("a constructor object").field(23).clone();
+    let x_30 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 3)
+    };
+    let x_31 = x_2.ctor().expect("a constructor object").field(24).clone();
+    let x_32 = x_2.ctor().expect("a constructor object").field(25).clone();
+    let x_33 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 4)
+    };
+    let x_34 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 5)
+    };
+    let x_35 = x_2.ctor().expect("a constructor object").field(27).clone();
+    let x_36 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 6)
+    };
+    let mut _x_37 = lean_obj::Obj::boxed(0);
+    let mut x_40 = lean_obj::Obj::new_ctor(
+        0,
+        [
+            x_3.clone(),
+            x_4.clone(),
+            x_6.clone(),
+            x_8.clone(),
+            x_9.clone(),
+            x_10.clone(),
+            x_11.clone(),
+            x_12.clone(),
+            x_13.clone(),
+            x_14.clone(),
+            x_15.clone(),
+            x_16.clone(),
+            x_18.clone(),
+            x_19.clone(),
+            x_20.clone(),
+            x_21.clone(),
+            x_22.clone(),
+            x_23.clone(),
+            x_24.clone(),
+            x_25.clone(),
+            x_26.clone(),
+            x_27.clone(),
+            x_28.clone(),
+            x_29.clone(),
+            x_31.clone(),
+            x_32.clone(),
+            x_1.clone(),
+            x_35.clone(),
+        ],
+        7,
+    )
+    .u8(0, x_5)
+    .u8(1, x_7)
+    .u8(2, x_17)
+    .u8(3, x_30)
+    .u8(4, x_33)
+    .u8(5, x_34)
+    .u8(6, x_36)
+    .finish();
+    let mut x_39 = x_40.clone();
+    return x_39;
+}
+
+/// `Lake.PackageConfig.builtinLint?._proj._redArg._lam_2` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lake_packageconfig_builtinlint_x3f_proj_redarg_lam_2(
+    p_1: lean_obj::Obj,
+    p_2: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2;
+    let x_3 = x_2.ctor().expect("a constructor object").field(0).clone();
+    let x_4 = x_2.ctor().expect("a constructor object").field(1).clone();
+    let x_5 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 0)
+    };
+    let x_6 = x_2.ctor().expect("a constructor object").field(2).clone();
+    let x_7 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 1)
+    };
+    let x_8 = x_2.ctor().expect("a constructor object").field(3).clone();
+    let x_9 = x_2.ctor().expect("a constructor object").field(4).clone();
+    let x_10 = x_2.ctor().expect("a constructor object").field(5).clone();
+    let x_11 = x_2.ctor().expect("a constructor object").field(6).clone();
+    let x_12 = x_2.ctor().expect("a constructor object").field(7).clone();
+    let x_13 = x_2.ctor().expect("a constructor object").field(8).clone();
+    let x_14 = x_2.ctor().expect("a constructor object").field(9).clone();
+    let x_15 = x_2.ctor().expect("a constructor object").field(10).clone();
+    let x_16 = x_2.ctor().expect("a constructor object").field(11).clone();
+    let x_17 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 2)
+    };
+    let x_18 = x_2.ctor().expect("a constructor object").field(12).clone();
+    let x_19 = x_2.ctor().expect("a constructor object").field(13).clone();
+    let x_20 = x_2.ctor().expect("a constructor object").field(14).clone();
+    let x_21 = x_2.ctor().expect("a constructor object").field(15).clone();
+    let x_22 = x_2.ctor().expect("a constructor object").field(16).clone();
+    let x_23 = x_2.ctor().expect("a constructor object").field(17).clone();
+    let x_24 = x_2.ctor().expect("a constructor object").field(18).clone();
+    let x_25 = x_2.ctor().expect("a constructor object").field(19).clone();
+    let x_26 = x_2.ctor().expect("a constructor object").field(20).clone();
+    let x_27 = x_2.ctor().expect("a constructor object").field(21).clone();
+    let x_28 = x_2.ctor().expect("a constructor object").field(22).clone();
+    let x_29 = x_2.ctor().expect("a constructor object").field(23).clone();
+    let x_30 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 3)
+    };
+    let x_31 = x_2.ctor().expect("a constructor object").field(24).clone();
+    let x_32 = x_2.ctor().expect("a constructor object").field(25).clone();
+    let x_33 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 4)
+    };
+    let x_34 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 5)
+    };
+    let x_35 = x_2.ctor().expect("a constructor object").field(26).clone();
+    let x_36 = x_2.ctor().expect("a constructor object").field(27).clone();
+    let x_37 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 6)
+    };
+    let mut _x_38 = lean_obj::Obj::boxed(0);
+    let x_40 =
+        <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_1).apply(vec![x_35.clone()]);
+    let mut x_42 = lean_obj::Obj::new_ctor(
+        0,
+        [
+            x_3.clone(),
+            x_4.clone(),
+            x_6.clone(),
+            x_8.clone(),
+            x_9.clone(),
+            x_10.clone(),
+            x_11.clone(),
+            x_12.clone(),
+            x_13.clone(),
+            x_14.clone(),
+            x_15.clone(),
+            x_16.clone(),
+            x_18.clone(),
+            x_19.clone(),
+            x_20.clone(),
+            x_21.clone(),
+            x_22.clone(),
+            x_23.clone(),
+            x_24.clone(),
+            x_25.clone(),
+            x_26.clone(),
+            x_27.clone(),
+            x_28.clone(),
+            x_29.clone(),
+            x_31.clone(),
+            x_32.clone(),
+            x_40.clone(),
+            x_36.clone(),
+        ],
+        7,
+    )
+    .u8(0, x_5)
+    .u8(1, x_7)
+    .u8(2, x_17)
+    .u8(3, x_30)
+    .u8(4, x_33)
+    .u8(5, x_34)
+    .u8(6, x_37)
+    .finish();
+    let mut x_41 = x_42.clone();
+    return x_41;
+}
+
+/// `Lake.PackageConfig.checks._proj._redArg._lam_0` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lake_packageconfig_checks_proj_redarg_lam_0(p_1: &lean_obj::Obj) -> lean_obj::Obj {
+    let mut x_1 = p_1.clone();
+    let x_2 = x_1.ctor().expect("a constructor object").field(27).clone();
+    return x_2;
+}
+
+/// `Lake.PackageConfig.checks._proj._redArg._lam_1` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lake_packageconfig_checks_proj_redarg_lam_1(
+    p_1: lean_obj::Obj,
+    p_2: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2;
+    let x_3 = x_2.ctor().expect("a constructor object").field(0).clone();
+    let x_4 = x_2.ctor().expect("a constructor object").field(1).clone();
+    let x_5 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 0)
+    };
+    let x_6 = x_2.ctor().expect("a constructor object").field(2).clone();
+    let x_7 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 1)
+    };
+    let x_8 = x_2.ctor().expect("a constructor object").field(3).clone();
+    let x_9 = x_2.ctor().expect("a constructor object").field(4).clone();
+    let x_10 = x_2.ctor().expect("a constructor object").field(5).clone();
+    let x_11 = x_2.ctor().expect("a constructor object").field(6).clone();
+    let x_12 = x_2.ctor().expect("a constructor object").field(7).clone();
+    let x_13 = x_2.ctor().expect("a constructor object").field(8).clone();
+    let x_14 = x_2.ctor().expect("a constructor object").field(9).clone();
+    let x_15 = x_2.ctor().expect("a constructor object").field(10).clone();
+    let x_16 = x_2.ctor().expect("a constructor object").field(11).clone();
+    let x_17 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 2)
+    };
+    let x_18 = x_2.ctor().expect("a constructor object").field(12).clone();
+    let x_19 = x_2.ctor().expect("a constructor object").field(13).clone();
+    let x_20 = x_2.ctor().expect("a constructor object").field(14).clone();
+    let x_21 = x_2.ctor().expect("a constructor object").field(15).clone();
+    let x_22 = x_2.ctor().expect("a constructor object").field(16).clone();
+    let x_23 = x_2.ctor().expect("a constructor object").field(17).clone();
+    let x_24 = x_2.ctor().expect("a constructor object").field(18).clone();
+    let x_25 = x_2.ctor().expect("a constructor object").field(19).clone();
+    let x_26 = x_2.ctor().expect("a constructor object").field(20).clone();
+    let x_27 = x_2.ctor().expect("a constructor object").field(21).clone();
+    let x_28 = x_2.ctor().expect("a constructor object").field(22).clone();
+    let x_29 = x_2.ctor().expect("a constructor object").field(23).clone();
+    let x_30 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 3)
+    };
+    let x_31 = x_2.ctor().expect("a constructor object").field(24).clone();
+    let x_32 = x_2.ctor().expect("a constructor object").field(25).clone();
+    let x_33 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 4)
+    };
+    let x_34 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 5)
+    };
+    let x_35 = x_2.ctor().expect("a constructor object").field(26).clone();
+    let x_36 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 6)
+    };
+    let mut _x_37 = lean_obj::Obj::boxed(0);
+    let mut x_40 = lean_obj::Obj::new_ctor(
+        0,
+        [
+            x_3.clone(),
+            x_4.clone(),
+            x_6.clone(),
+            x_8.clone(),
+            x_9.clone(),
+            x_10.clone(),
+            x_11.clone(),
+            x_12.clone(),
+            x_13.clone(),
+            x_14.clone(),
+            x_15.clone(),
+            x_16.clone(),
+            x_18.clone(),
+            x_19.clone(),
+            x_20.clone(),
+            x_21.clone(),
+            x_22.clone(),
+            x_23.clone(),
+            x_24.clone(),
+            x_25.clone(),
+            x_26.clone(),
+            x_27.clone(),
+            x_28.clone(),
+            x_29.clone(),
+            x_31.clone(),
+            x_32.clone(),
+            x_35.clone(),
+            x_1.clone(),
+        ],
+        7,
+    )
+    .u8(0, x_5)
+    .u8(1, x_7)
+    .u8(2, x_17)
+    .u8(3, x_30)
+    .u8(4, x_33)
+    .u8(5, x_34)
+    .u8(6, x_36)
+    .finish();
+    let mut x_39 = x_40.clone();
+    return x_39;
+}
+
+/// `Lake.PackageConfig.checks._proj._redArg._lam_2` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lake_packageconfig_checks_proj_redarg_lam_2(
+    p_1: lean_obj::Obj,
+    p_2: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2;
+    let x_3 = x_2.ctor().expect("a constructor object").field(0).clone();
+    let x_4 = x_2.ctor().expect("a constructor object").field(1).clone();
+    let x_5 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 0)
+    };
+    let x_6 = x_2.ctor().expect("a constructor object").field(2).clone();
+    let x_7 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 1)
+    };
+    let x_8 = x_2.ctor().expect("a constructor object").field(3).clone();
+    let x_9 = x_2.ctor().expect("a constructor object").field(4).clone();
+    let x_10 = x_2.ctor().expect("a constructor object").field(5).clone();
+    let x_11 = x_2.ctor().expect("a constructor object").field(6).clone();
+    let x_12 = x_2.ctor().expect("a constructor object").field(7).clone();
+    let x_13 = x_2.ctor().expect("a constructor object").field(8).clone();
+    let x_14 = x_2.ctor().expect("a constructor object").field(9).clone();
+    let x_15 = x_2.ctor().expect("a constructor object").field(10).clone();
+    let x_16 = x_2.ctor().expect("a constructor object").field(11).clone();
+    let x_17 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 2)
+    };
+    let x_18 = x_2.ctor().expect("a constructor object").field(12).clone();
+    let x_19 = x_2.ctor().expect("a constructor object").field(13).clone();
+    let x_20 = x_2.ctor().expect("a constructor object").field(14).clone();
+    let x_21 = x_2.ctor().expect("a constructor object").field(15).clone();
+    let x_22 = x_2.ctor().expect("a constructor object").field(16).clone();
+    let x_23 = x_2.ctor().expect("a constructor object").field(17).clone();
+    let x_24 = x_2.ctor().expect("a constructor object").field(18).clone();
+    let x_25 = x_2.ctor().expect("a constructor object").field(19).clone();
+    let x_26 = x_2.ctor().expect("a constructor object").field(20).clone();
+    let x_27 = x_2.ctor().expect("a constructor object").field(21).clone();
+    let x_28 = x_2.ctor().expect("a constructor object").field(22).clone();
+    let x_29 = x_2.ctor().expect("a constructor object").field(23).clone();
+    let x_30 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 3)
+    };
+    let x_31 = x_2.ctor().expect("a constructor object").field(24).clone();
+    let x_32 = x_2.ctor().expect("a constructor object").field(25).clone();
+    let x_33 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 4)
+    };
+    let x_34 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 5)
+    };
+    let x_35 = x_2.ctor().expect("a constructor object").field(26).clone();
+    let x_36 = x_2.ctor().expect("a constructor object").field(27).clone();
+    let x_37 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 6)
+    };
+    let mut _x_38 = lean_obj::Obj::boxed(0);
+    let x_40 =
+        <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_1).apply(vec![x_36.clone()]);
+    let mut x_42 = lean_obj::Obj::new_ctor(
+        0,
+        [
+            x_3.clone(),
+            x_4.clone(),
+            x_6.clone(),
+            x_8.clone(),
+            x_9.clone(),
+            x_10.clone(),
+            x_11.clone(),
+            x_12.clone(),
+            x_13.clone(),
+            x_14.clone(),
+            x_15.clone(),
+            x_16.clone(),
+            x_18.clone(),
+            x_19.clone(),
+            x_20.clone(),
+            x_21.clone(),
+            x_22.clone(),
+            x_23.clone(),
+            x_24.clone(),
+            x_25.clone(),
+            x_26.clone(),
+            x_27.clone(),
+            x_28.clone(),
+            x_29.clone(),
+            x_31.clone(),
+            x_32.clone(),
+            x_35.clone(),
+            x_40.clone(),
+        ],
+        7,
+    )
+    .u8(0, x_5)
+    .u8(1, x_7)
+    .u8(2, x_17)
+    .u8(3, x_30)
+    .u8(4, x_33)
+    .u8(5, x_34)
+    .u8(6, x_37)
+    .finish();
+    let mut x_41 = x_42.clone();
+    return x_41;
+}
+
+/// `Lake.PackageConfig.description._proj._redArg._lam_0` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lake_packageconfig_description_proj_redarg_lam_0(p_1: &lean_obj::Obj) -> lean_obj::Obj {
+    let mut x_1 = p_1.clone();
+    let x_2 = x_1.ctor().expect("a constructor object").field(18).clone();
+    return x_2;
+}
+
+/// `Lake.PackageConfig.description._proj._redArg._lam_1` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lake_packageconfig_description_proj_redarg_lam_1(
+    p_1: lean_obj::Obj,
+    p_2: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2;
+    let x_3 = x_2.ctor().expect("a constructor object").field(0).clone();
+    let x_4 = x_2.ctor().expect("a constructor object").field(1).clone();
+    let x_5 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 0)
+    };
+    let x_6 = x_2.ctor().expect("a constructor object").field(2).clone();
+    let x_7 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 1)
+    };
+    let x_8 = x_2.ctor().expect("a constructor object").field(3).clone();
+    let x_9 = x_2.ctor().expect("a constructor object").field(4).clone();
+    let x_10 = x_2.ctor().expect("a constructor object").field(5).clone();
+    let x_11 = x_2.ctor().expect("a constructor object").field(6).clone();
+    let x_12 = x_2.ctor().expect("a constructor object").field(7).clone();
+    let x_13 = x_2.ctor().expect("a constructor object").field(8).clone();
+    let x_14 = x_2.ctor().expect("a constructor object").field(9).clone();
+    let x_15 = x_2.ctor().expect("a constructor object").field(10).clone();
+    let x_16 = x_2.ctor().expect("a constructor object").field(11).clone();
+    let x_17 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 2)
+    };
+    let x_18 = x_2.ctor().expect("a constructor object").field(12).clone();
+    let x_19 = x_2.ctor().expect("a constructor object").field(13).clone();
+    let x_20 = x_2.ctor().expect("a constructor object").field(14).clone();
+    let x_21 = x_2.ctor().expect("a constructor object").field(15).clone();
+    let x_22 = x_2.ctor().expect("a constructor object").field(16).clone();
+    let x_23 = x_2.ctor().expect("a constructor object").field(17).clone();
+    let x_24 = x_2.ctor().expect("a constructor object").field(19).clone();
+    let x_25 = x_2.ctor().expect("a constructor object").field(20).clone();
+    let x_26 = x_2.ctor().expect("a constructor object").field(21).clone();
+    let x_27 = x_2.ctor().expect("a constructor object").field(22).clone();
+    let x_28 = x_2.ctor().expect("a constructor object").field(23).clone();
+    let x_29 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 3)
+    };
+    let x_30 = x_2.ctor().expect("a constructor object").field(24).clone();
+    let x_31 = x_2.ctor().expect("a constructor object").field(25).clone();
+    let x_32 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 4)
+    };
+    let x_33 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 5)
+    };
+    let x_34 = x_2.ctor().expect("a constructor object").field(26).clone();
+    let x_35 = x_2.ctor().expect("a constructor object").field(27).clone();
+    let x_36 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 6)
+    };
+    let mut _x_37 = lean_obj::Obj::boxed(0);
+    let mut x_40 = lean_obj::Obj::new_ctor(
+        0,
+        [
+            x_3.clone(),
+            x_4.clone(),
+            x_6.clone(),
+            x_8.clone(),
+            x_9.clone(),
+            x_10.clone(),
+            x_11.clone(),
+            x_12.clone(),
+            x_13.clone(),
+            x_14.clone(),
+            x_15.clone(),
+            x_16.clone(),
+            x_18.clone(),
+            x_19.clone(),
+            x_20.clone(),
+            x_21.clone(),
+            x_22.clone(),
+            x_23.clone(),
+            x_1.clone(),
+            x_24.clone(),
+            x_25.clone(),
+            x_26.clone(),
+            x_27.clone(),
+            x_28.clone(),
+            x_30.clone(),
+            x_31.clone(),
+            x_34.clone(),
+            x_35.clone(),
+        ],
+        7,
+    )
+    .u8(0, x_5)
+    .u8(1, x_7)
+    .u8(2, x_17)
+    .u8(3, x_29)
+    .u8(4, x_32)
+    .u8(5, x_33)
+    .u8(6, x_36)
+    .finish();
+    let mut x_39 = x_40.clone();
+    return x_39;
+}
+
+/// `Lake.PackageConfig.description._proj._redArg._lam_2` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lake_packageconfig_description_proj_redarg_lam_2(
+    p_1: lean_obj::Obj,
+    p_2: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2;
+    let x_3 = x_2.ctor().expect("a constructor object").field(0).clone();
+    let x_4 = x_2.ctor().expect("a constructor object").field(1).clone();
+    let x_5 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 0)
+    };
+    let x_6 = x_2.ctor().expect("a constructor object").field(2).clone();
+    let x_7 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 1)
+    };
+    let x_8 = x_2.ctor().expect("a constructor object").field(3).clone();
+    let x_9 = x_2.ctor().expect("a constructor object").field(4).clone();
+    let x_10 = x_2.ctor().expect("a constructor object").field(5).clone();
+    let x_11 = x_2.ctor().expect("a constructor object").field(6).clone();
+    let x_12 = x_2.ctor().expect("a constructor object").field(7).clone();
+    let x_13 = x_2.ctor().expect("a constructor object").field(8).clone();
+    let x_14 = x_2.ctor().expect("a constructor object").field(9).clone();
+    let x_15 = x_2.ctor().expect("a constructor object").field(10).clone();
+    let x_16 = x_2.ctor().expect("a constructor object").field(11).clone();
+    let x_17 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 2)
+    };
+    let x_18 = x_2.ctor().expect("a constructor object").field(12).clone();
+    let x_19 = x_2.ctor().expect("a constructor object").field(13).clone();
+    let x_20 = x_2.ctor().expect("a constructor object").field(14).clone();
+    let x_21 = x_2.ctor().expect("a constructor object").field(15).clone();
+    let x_22 = x_2.ctor().expect("a constructor object").field(16).clone();
+    let x_23 = x_2.ctor().expect("a constructor object").field(17).clone();
+    let x_24 = x_2.ctor().expect("a constructor object").field(18).clone();
+    let x_25 = x_2.ctor().expect("a constructor object").field(19).clone();
+    let x_26 = x_2.ctor().expect("a constructor object").field(20).clone();
+    let x_27 = x_2.ctor().expect("a constructor object").field(21).clone();
+    let x_28 = x_2.ctor().expect("a constructor object").field(22).clone();
+    let x_29 = x_2.ctor().expect("a constructor object").field(23).clone();
+    let x_30 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 3)
+    };
+    let x_31 = x_2.ctor().expect("a constructor object").field(24).clone();
+    let x_32 = x_2.ctor().expect("a constructor object").field(25).clone();
+    let x_33 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 4)
+    };
+    let x_34 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 5)
+    };
+    let x_35 = x_2.ctor().expect("a constructor object").field(26).clone();
+    let x_36 = x_2.ctor().expect("a constructor object").field(27).clone();
+    let x_37 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 6)
+    };
+    let mut _x_38 = lean_obj::Obj::boxed(0);
+    let x_40 =
+        <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_1).apply(vec![x_24.clone()]);
+    let mut x_42 = lean_obj::Obj::new_ctor(
+        0,
+        [
+            x_3.clone(),
+            x_4.clone(),
+            x_6.clone(),
+            x_8.clone(),
+            x_9.clone(),
+            x_10.clone(),
+            x_11.clone(),
+            x_12.clone(),
+            x_13.clone(),
+            x_14.clone(),
+            x_15.clone(),
+            x_16.clone(),
+            x_18.clone(),
+            x_19.clone(),
+            x_20.clone(),
+            x_21.clone(),
+            x_22.clone(),
+            x_23.clone(),
+            x_40.clone(),
+            x_25.clone(),
+            x_26.clone(),
+            x_27.clone(),
+            x_28.clone(),
+            x_29.clone(),
+            x_31.clone(),
+            x_32.clone(),
+            x_35.clone(),
+            x_36.clone(),
+        ],
+        7,
+    )
+    .u8(0, x_5)
+    .u8(1, x_7)
+    .u8(2, x_17)
+    .u8(3, x_30)
+    .u8(4, x_33)
+    .u8(5, x_34)
+    .u8(6, x_37)
+    .finish();
+    let mut x_41 = x_42.clone();
+    return x_41;
+}
+
+/// `Lake.PackageConfig.enableArtifactCache?._proj._redArg._lam_0` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lake_packageconfig_enableartifactcache_x3f_proj_redarg_lam_0(
+    p_1: &lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1.clone();
+    let x_2 = x_1.ctor().expect("a constructor object").field(24).clone();
+    return x_2;
+}
+
+/// `Lake.PackageConfig.enableArtifactCache?._proj._redArg._lam_1` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lake_packageconfig_enableartifactcache_x3f_proj_redarg_lam_1(
+    p_1: lean_obj::Obj,
+    p_2: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2;
+    let x_3 = x_2.ctor().expect("a constructor object").field(0).clone();
+    let x_4 = x_2.ctor().expect("a constructor object").field(1).clone();
+    let x_5 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 0)
+    };
+    let x_6 = x_2.ctor().expect("a constructor object").field(2).clone();
+    let x_7 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 1)
+    };
+    let x_8 = x_2.ctor().expect("a constructor object").field(3).clone();
+    let x_9 = x_2.ctor().expect("a constructor object").field(4).clone();
+    let x_10 = x_2.ctor().expect("a constructor object").field(5).clone();
+    let x_11 = x_2.ctor().expect("a constructor object").field(6).clone();
+    let x_12 = x_2.ctor().expect("a constructor object").field(7).clone();
+    let x_13 = x_2.ctor().expect("a constructor object").field(8).clone();
+    let x_14 = x_2.ctor().expect("a constructor object").field(9).clone();
+    let x_15 = x_2.ctor().expect("a constructor object").field(10).clone();
+    let x_16 = x_2.ctor().expect("a constructor object").field(11).clone();
+    let x_17 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 2)
+    };
+    let x_18 = x_2.ctor().expect("a constructor object").field(12).clone();
+    let x_19 = x_2.ctor().expect("a constructor object").field(13).clone();
+    let x_20 = x_2.ctor().expect("a constructor object").field(14).clone();
+    let x_21 = x_2.ctor().expect("a constructor object").field(15).clone();
+    let x_22 = x_2.ctor().expect("a constructor object").field(16).clone();
+    let x_23 = x_2.ctor().expect("a constructor object").field(17).clone();
+    let x_24 = x_2.ctor().expect("a constructor object").field(18).clone();
+    let x_25 = x_2.ctor().expect("a constructor object").field(19).clone();
+    let x_26 = x_2.ctor().expect("a constructor object").field(20).clone();
+    let x_27 = x_2.ctor().expect("a constructor object").field(21).clone();
+    let x_28 = x_2.ctor().expect("a constructor object").field(22).clone();
+    let x_29 = x_2.ctor().expect("a constructor object").field(23).clone();
+    let x_30 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 3)
+    };
+    let x_31 = x_2.ctor().expect("a constructor object").field(25).clone();
+    let x_32 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 4)
+    };
+    let x_33 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 5)
+    };
+    let x_34 = x_2.ctor().expect("a constructor object").field(26).clone();
+    let x_35 = x_2.ctor().expect("a constructor object").field(27).clone();
+    let x_36 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 6)
+    };
+    let mut _x_37 = lean_obj::Obj::boxed(0);
+    let mut x_40 = lean_obj::Obj::new_ctor(
+        0,
+        [
+            x_3.clone(),
+            x_4.clone(),
+            x_6.clone(),
+            x_8.clone(),
+            x_9.clone(),
+            x_10.clone(),
+            x_11.clone(),
+            x_12.clone(),
+            x_13.clone(),
+            x_14.clone(),
+            x_15.clone(),
+            x_16.clone(),
+            x_18.clone(),
+            x_19.clone(),
+            x_20.clone(),
+            x_21.clone(),
+            x_22.clone(),
+            x_23.clone(),
+            x_24.clone(),
+            x_25.clone(),
+            x_26.clone(),
+            x_27.clone(),
+            x_28.clone(),
+            x_29.clone(),
+            x_1.clone(),
+            x_31.clone(),
+            x_34.clone(),
+            x_35.clone(),
+        ],
+        7,
+    )
+    .u8(0, x_5)
+    .u8(1, x_7)
+    .u8(2, x_17)
+    .u8(3, x_30)
+    .u8(4, x_32)
+    .u8(5, x_33)
+    .u8(6, x_36)
+    .finish();
+    let mut x_39 = x_40.clone();
+    return x_39;
+}
+
+/// `Lake.PackageConfig.enableArtifactCache?._proj._redArg._lam_2` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lake_packageconfig_enableartifactcache_x3f_proj_redarg_lam_2(
+    p_1: lean_obj::Obj,
+    p_2: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2;
+    let x_3 = x_2.ctor().expect("a constructor object").field(0).clone();
+    let x_4 = x_2.ctor().expect("a constructor object").field(1).clone();
+    let x_5 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 0)
+    };
+    let x_6 = x_2.ctor().expect("a constructor object").field(2).clone();
+    let x_7 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 1)
+    };
+    let x_8 = x_2.ctor().expect("a constructor object").field(3).clone();
+    let x_9 = x_2.ctor().expect("a constructor object").field(4).clone();
+    let x_10 = x_2.ctor().expect("a constructor object").field(5).clone();
+    let x_11 = x_2.ctor().expect("a constructor object").field(6).clone();
+    let x_12 = x_2.ctor().expect("a constructor object").field(7).clone();
+    let x_13 = x_2.ctor().expect("a constructor object").field(8).clone();
+    let x_14 = x_2.ctor().expect("a constructor object").field(9).clone();
+    let x_15 = x_2.ctor().expect("a constructor object").field(10).clone();
+    let x_16 = x_2.ctor().expect("a constructor object").field(11).clone();
+    let x_17 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 2)
+    };
+    let x_18 = x_2.ctor().expect("a constructor object").field(12).clone();
+    let x_19 = x_2.ctor().expect("a constructor object").field(13).clone();
+    let x_20 = x_2.ctor().expect("a constructor object").field(14).clone();
+    let x_21 = x_2.ctor().expect("a constructor object").field(15).clone();
+    let x_22 = x_2.ctor().expect("a constructor object").field(16).clone();
+    let x_23 = x_2.ctor().expect("a constructor object").field(17).clone();
+    let x_24 = x_2.ctor().expect("a constructor object").field(18).clone();
+    let x_25 = x_2.ctor().expect("a constructor object").field(19).clone();
+    let x_26 = x_2.ctor().expect("a constructor object").field(20).clone();
+    let x_27 = x_2.ctor().expect("a constructor object").field(21).clone();
+    let x_28 = x_2.ctor().expect("a constructor object").field(22).clone();
+    let x_29 = x_2.ctor().expect("a constructor object").field(23).clone();
+    let x_30 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 3)
+    };
+    let x_31 = x_2.ctor().expect("a constructor object").field(24).clone();
+    let x_32 = x_2.ctor().expect("a constructor object").field(25).clone();
+    let x_33 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 4)
+    };
+    let x_34 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 5)
+    };
+    let x_35 = x_2.ctor().expect("a constructor object").field(26).clone();
+    let x_36 = x_2.ctor().expect("a constructor object").field(27).clone();
+    let x_37 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 6)
+    };
+    let mut _x_38 = lean_obj::Obj::boxed(0);
+    let x_40 =
+        <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_1).apply(vec![x_31.clone()]);
+    let mut x_42 = lean_obj::Obj::new_ctor(
+        0,
+        [
+            x_3.clone(),
+            x_4.clone(),
+            x_6.clone(),
+            x_8.clone(),
+            x_9.clone(),
+            x_10.clone(),
+            x_11.clone(),
+            x_12.clone(),
+            x_13.clone(),
+            x_14.clone(),
+            x_15.clone(),
+            x_16.clone(),
+            x_18.clone(),
+            x_19.clone(),
+            x_20.clone(),
+            x_21.clone(),
+            x_22.clone(),
+            x_23.clone(),
+            x_24.clone(),
+            x_25.clone(),
+            x_26.clone(),
+            x_27.clone(),
+            x_28.clone(),
+            x_29.clone(),
+            x_40.clone(),
+            x_32.clone(),
+            x_35.clone(),
+            x_36.clone(),
+        ],
+        7,
+    )
+    .u8(0, x_5)
+    .u8(1, x_7)
+    .u8(2, x_17)
+    .u8(3, x_30)
+    .u8(4, x_33)
+    .u8(5, x_34)
+    .u8(6, x_37)
+    .finish();
+    let mut x_41 = x_42.clone();
+    return x_41;
+}
+
+/// `Lake.PackageConfig.enableArtifactCache?._proj._redArg._lam_3` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lake_packageconfig_enableartifactcache_x3f_proj_redarg_lam_3(
+    p_1: &lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut _x_1 = p_1.clone();
+    let mut x_2 = lean_obj::Obj::boxed(0);
+    return x_2;
+}
+
+/// `Lake.PackageConfig.extraDepTargets._proj._redArg._lam_0` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lake_packageconfig_extradeptargets_proj_redarg_lam_0(
+    p_1: &lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1.clone();
+    let x_2 = x_1.ctor().expect("a constructor object").field(2).clone();
+    return x_2;
+}
+
+/// `Lake.PackageConfig.extraDepTargets._proj._redArg._lam_1` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lake_packageconfig_extradeptargets_proj_redarg_lam_1(
+    p_1: lean_obj::Obj,
+    p_2: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2;
+    let x_3 = x_2.ctor().expect("a constructor object").field(0).clone();
+    let x_4 = x_2.ctor().expect("a constructor object").field(1).clone();
+    let x_5 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 0)
+    };
+    let x_6 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 1)
+    };
+    let x_7 = x_2.ctor().expect("a constructor object").field(3).clone();
+    let x_8 = x_2.ctor().expect("a constructor object").field(4).clone();
+    let x_9 = x_2.ctor().expect("a constructor object").field(5).clone();
+    let x_10 = x_2.ctor().expect("a constructor object").field(6).clone();
+    let x_11 = x_2.ctor().expect("a constructor object").field(7).clone();
+    let x_12 = x_2.ctor().expect("a constructor object").field(8).clone();
+    let x_13 = x_2.ctor().expect("a constructor object").field(9).clone();
+    let x_14 = x_2.ctor().expect("a constructor object").field(10).clone();
+    let x_15 = x_2.ctor().expect("a constructor object").field(11).clone();
+    let x_16 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 2)
+    };
+    let x_17 = x_2.ctor().expect("a constructor object").field(12).clone();
+    let x_18 = x_2.ctor().expect("a constructor object").field(13).clone();
+    let x_19 = x_2.ctor().expect("a constructor object").field(14).clone();
+    let x_20 = x_2.ctor().expect("a constructor object").field(15).clone();
+    let x_21 = x_2.ctor().expect("a constructor object").field(16).clone();
+    let x_22 = x_2.ctor().expect("a constructor object").field(17).clone();
+    let x_23 = x_2.ctor().expect("a constructor object").field(18).clone();
+    let x_24 = x_2.ctor().expect("a constructor object").field(19).clone();
+    let x_25 = x_2.ctor().expect("a constructor object").field(20).clone();
+    let x_26 = x_2.ctor().expect("a constructor object").field(21).clone();
+    let x_27 = x_2.ctor().expect("a constructor object").field(22).clone();
+    let x_28 = x_2.ctor().expect("a constructor object").field(23).clone();
+    let x_29 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 3)
+    };
+    let x_30 = x_2.ctor().expect("a constructor object").field(24).clone();
+    let x_31 = x_2.ctor().expect("a constructor object").field(25).clone();
+    let x_32 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 4)
+    };
+    let x_33 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 5)
+    };
+    let x_34 = x_2.ctor().expect("a constructor object").field(26).clone();
+    let x_35 = x_2.ctor().expect("a constructor object").field(27).clone();
+    let x_36 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 6)
+    };
+    let mut _x_37 = lean_obj::Obj::boxed(0);
+    let mut x_40 = lean_obj::Obj::new_ctor(
+        0,
+        [
+            x_3.clone(),
+            x_4.clone(),
+            x_1.clone(),
+            x_7.clone(),
+            x_8.clone(),
+            x_9.clone(),
+            x_10.clone(),
+            x_11.clone(),
+            x_12.clone(),
+            x_13.clone(),
+            x_14.clone(),
+            x_15.clone(),
+            x_17.clone(),
+            x_18.clone(),
+            x_19.clone(),
+            x_20.clone(),
+            x_21.clone(),
+            x_22.clone(),
+            x_23.clone(),
+            x_24.clone(),
+            x_25.clone(),
+            x_26.clone(),
+            x_27.clone(),
+            x_28.clone(),
+            x_30.clone(),
+            x_31.clone(),
+            x_34.clone(),
+            x_35.clone(),
+        ],
+        7,
+    )
+    .u8(0, x_5)
+    .u8(1, x_6)
+    .u8(2, x_16)
+    .u8(3, x_29)
+    .u8(4, x_32)
+    .u8(5, x_33)
+    .u8(6, x_36)
+    .finish();
+    let mut x_39 = x_40.clone();
+    return x_39;
+}
+
+/// `Lake.PackageConfig.extraDepTargets._proj._redArg._lam_2` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lake_packageconfig_extradeptargets_proj_redarg_lam_2(
+    p_1: lean_obj::Obj,
+    p_2: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2;
+    let x_3 = x_2.ctor().expect("a constructor object").field(0).clone();
+    let x_4 = x_2.ctor().expect("a constructor object").field(1).clone();
+    let x_5 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 0)
+    };
+    let x_6 = x_2.ctor().expect("a constructor object").field(2).clone();
+    let x_7 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 1)
+    };
+    let x_8 = x_2.ctor().expect("a constructor object").field(3).clone();
+    let x_9 = x_2.ctor().expect("a constructor object").field(4).clone();
+    let x_10 = x_2.ctor().expect("a constructor object").field(5).clone();
+    let x_11 = x_2.ctor().expect("a constructor object").field(6).clone();
+    let x_12 = x_2.ctor().expect("a constructor object").field(7).clone();
+    let x_13 = x_2.ctor().expect("a constructor object").field(8).clone();
+    let x_14 = x_2.ctor().expect("a constructor object").field(9).clone();
+    let x_15 = x_2.ctor().expect("a constructor object").field(10).clone();
+    let x_16 = x_2.ctor().expect("a constructor object").field(11).clone();
+    let x_17 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 2)
+    };
+    let x_18 = x_2.ctor().expect("a constructor object").field(12).clone();
+    let x_19 = x_2.ctor().expect("a constructor object").field(13).clone();
+    let x_20 = x_2.ctor().expect("a constructor object").field(14).clone();
+    let x_21 = x_2.ctor().expect("a constructor object").field(15).clone();
+    let x_22 = x_2.ctor().expect("a constructor object").field(16).clone();
+    let x_23 = x_2.ctor().expect("a constructor object").field(17).clone();
+    let x_24 = x_2.ctor().expect("a constructor object").field(18).clone();
+    let x_25 = x_2.ctor().expect("a constructor object").field(19).clone();
+    let x_26 = x_2.ctor().expect("a constructor object").field(20).clone();
+    let x_27 = x_2.ctor().expect("a constructor object").field(21).clone();
+    let x_28 = x_2.ctor().expect("a constructor object").field(22).clone();
+    let x_29 = x_2.ctor().expect("a constructor object").field(23).clone();
+    let x_30 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 3)
+    };
+    let x_31 = x_2.ctor().expect("a constructor object").field(24).clone();
+    let x_32 = x_2.ctor().expect("a constructor object").field(25).clone();
+    let x_33 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 4)
+    };
+    let x_34 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 5)
+    };
+    let x_35 = x_2.ctor().expect("a constructor object").field(26).clone();
+    let x_36 = x_2.ctor().expect("a constructor object").field(27).clone();
+    let x_37 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 6)
+    };
+    let mut _x_38 = lean_obj::Obj::boxed(0);
+    let x_40 =
+        <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_1).apply(vec![x_6.clone()]);
+    let mut x_42 = lean_obj::Obj::new_ctor(
+        0,
+        [
+            x_3.clone(),
+            x_4.clone(),
+            x_40.clone(),
+            x_8.clone(),
+            x_9.clone(),
+            x_10.clone(),
+            x_11.clone(),
+            x_12.clone(),
+            x_13.clone(),
+            x_14.clone(),
+            x_15.clone(),
+            x_16.clone(),
+            x_18.clone(),
+            x_19.clone(),
+            x_20.clone(),
+            x_21.clone(),
+            x_22.clone(),
+            x_23.clone(),
+            x_24.clone(),
+            x_25.clone(),
+            x_26.clone(),
+            x_27.clone(),
+            x_28.clone(),
+            x_29.clone(),
+            x_31.clone(),
+            x_32.clone(),
+            x_35.clone(),
+            x_36.clone(),
+        ],
+        7,
+    )
+    .u8(0, x_5)
+    .u8(1, x_7)
+    .u8(2, x_17)
+    .u8(3, x_30)
+    .u8(4, x_33)
+    .u8(5, x_34)
+    .u8(6, x_37)
+    .finish();
+    let mut x_41 = x_42.clone();
+    return x_41;
+}
+
+/// `Lake.PackageConfig.extraDepTargets._proj._redArg._lam_3` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lake_packageconfig_extradeptargets_proj_redarg_lam_3(
+    p_1: &lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut _x_1 = p_1.clone();
+    let x_2 = c_l_lake_instinhabitedpackageconfig_default_redarg_closed_0();
+    return x_2;
+}
+
+/// `Lake.PackageConfig.fixedToolchain._proj._redArg._lam_0` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lake_packageconfig_fixedtoolchain_proj_redarg_lam_0(p_1: &lean_obj::Obj) -> u8 {
+    let mut x_1 = p_1.clone();
+    let x_2 = {
+        let c = x_1.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 6)
+    };
+    return x_2;
+}
+
+/// `Lake.PackageConfig.fixedToolchain._proj._redArg._lam_1` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lake_packageconfig_fixedtoolchain_proj_redarg_lam_1(
+    p_1: u8,
+    p_2: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2;
+    let x_3 = x_2.ctor().expect("a constructor object").field(0).clone();
+    let x_4 = x_2.ctor().expect("a constructor object").field(1).clone();
+    let x_5 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 0)
+    };
+    let x_6 = x_2.ctor().expect("a constructor object").field(2).clone();
+    let x_7 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 1)
+    };
+    let x_8 = x_2.ctor().expect("a constructor object").field(3).clone();
+    let x_9 = x_2.ctor().expect("a constructor object").field(4).clone();
+    let x_10 = x_2.ctor().expect("a constructor object").field(5).clone();
+    let x_11 = x_2.ctor().expect("a constructor object").field(6).clone();
+    let x_12 = x_2.ctor().expect("a constructor object").field(7).clone();
+    let x_13 = x_2.ctor().expect("a constructor object").field(8).clone();
+    let x_14 = x_2.ctor().expect("a constructor object").field(9).clone();
+    let x_15 = x_2.ctor().expect("a constructor object").field(10).clone();
+    let x_16 = x_2.ctor().expect("a constructor object").field(11).clone();
+    let x_17 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 2)
+    };
+    let x_18 = x_2.ctor().expect("a constructor object").field(12).clone();
+    let x_19 = x_2.ctor().expect("a constructor object").field(13).clone();
+    let x_20 = x_2.ctor().expect("a constructor object").field(14).clone();
+    let x_21 = x_2.ctor().expect("a constructor object").field(15).clone();
+    let x_22 = x_2.ctor().expect("a constructor object").field(16).clone();
+    let x_23 = x_2.ctor().expect("a constructor object").field(17).clone();
+    let x_24 = x_2.ctor().expect("a constructor object").field(18).clone();
+    let x_25 = x_2.ctor().expect("a constructor object").field(19).clone();
+    let x_26 = x_2.ctor().expect("a constructor object").field(20).clone();
+    let x_27 = x_2.ctor().expect("a constructor object").field(21).clone();
+    let x_28 = x_2.ctor().expect("a constructor object").field(22).clone();
+    let x_29 = x_2.ctor().expect("a constructor object").field(23).clone();
+    let x_30 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 3)
+    };
+    let x_31 = x_2.ctor().expect("a constructor object").field(24).clone();
+    let x_32 = x_2.ctor().expect("a constructor object").field(25).clone();
+    let x_33 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 4)
+    };
+    let x_34 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 5)
+    };
+    let x_35 = x_2.ctor().expect("a constructor object").field(26).clone();
+    let x_36 = x_2.ctor().expect("a constructor object").field(27).clone();
+    let mut _x_37 = lean_obj::Obj::boxed(0);
+    let mut x_40 = lean_obj::Obj::new_ctor(
+        0,
+        [
+            x_3.clone(),
+            x_4.clone(),
+            x_6.clone(),
+            x_8.clone(),
+            x_9.clone(),
+            x_10.clone(),
+            x_11.clone(),
+            x_12.clone(),
+            x_13.clone(),
+            x_14.clone(),
+            x_15.clone(),
+            x_16.clone(),
+            x_18.clone(),
+            x_19.clone(),
+            x_20.clone(),
+            x_21.clone(),
+            x_22.clone(),
+            x_23.clone(),
+            x_24.clone(),
+            x_25.clone(),
+            x_26.clone(),
+            x_27.clone(),
+            x_28.clone(),
+            x_29.clone(),
+            x_31.clone(),
+            x_32.clone(),
+            x_35.clone(),
+            x_36.clone(),
+        ],
+        7,
+    )
+    .u8(0, x_5)
+    .u8(1, x_7)
+    .u8(2, x_17)
+    .u8(3, x_30)
+    .u8(4, x_33)
+    .u8(5, x_34)
+    .finish();
+    let mut x_39 = x_40.clone();
+    {
+        let n = x_39.ctor().expect("a constructor object").num_objs();
+        x_39.make_mut()
+            .expect("a constructor object")
+            .set_u8(8 * (28 - n) + 6, x_1);
+    }
+    return x_39;
+}
+
+/// `Lake.PackageConfig.fixedToolchain._proj._redArg._lam_2` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lake_packageconfig_fixedtoolchain_proj_redarg_lam_2(
+    p_1: lean_obj::Obj,
+    p_2: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2;
+    let x_3 = x_2.ctor().expect("a constructor object").field(0).clone();
+    let x_4 = x_2.ctor().expect("a constructor object").field(1).clone();
+    let x_5 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 0)
+    };
+    let x_6 = x_2.ctor().expect("a constructor object").field(2).clone();
+    let x_7 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 1)
+    };
+    let x_8 = x_2.ctor().expect("a constructor object").field(3).clone();
+    let x_9 = x_2.ctor().expect("a constructor object").field(4).clone();
+    let x_10 = x_2.ctor().expect("a constructor object").field(5).clone();
+    let x_11 = x_2.ctor().expect("a constructor object").field(6).clone();
+    let x_12 = x_2.ctor().expect("a constructor object").field(7).clone();
+    let x_13 = x_2.ctor().expect("a constructor object").field(8).clone();
+    let x_14 = x_2.ctor().expect("a constructor object").field(9).clone();
+    let x_15 = x_2.ctor().expect("a constructor object").field(10).clone();
+    let x_16 = x_2.ctor().expect("a constructor object").field(11).clone();
+    let x_17 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 2)
+    };
+    let x_18 = x_2.ctor().expect("a constructor object").field(12).clone();
+    let x_19 = x_2.ctor().expect("a constructor object").field(13).clone();
+    let x_20 = x_2.ctor().expect("a constructor object").field(14).clone();
+    let x_21 = x_2.ctor().expect("a constructor object").field(15).clone();
+    let x_22 = x_2.ctor().expect("a constructor object").field(16).clone();
+    let x_23 = x_2.ctor().expect("a constructor object").field(17).clone();
+    let x_24 = x_2.ctor().expect("a constructor object").field(18).clone();
+    let x_25 = x_2.ctor().expect("a constructor object").field(19).clone();
+    let x_26 = x_2.ctor().expect("a constructor object").field(20).clone();
+    let x_27 = x_2.ctor().expect("a constructor object").field(21).clone();
+    let x_28 = x_2.ctor().expect("a constructor object").field(22).clone();
+    let x_29 = x_2.ctor().expect("a constructor object").field(23).clone();
+    let x_30 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 3)
+    };
+    let x_31 = x_2.ctor().expect("a constructor object").field(24).clone();
+    let x_32 = x_2.ctor().expect("a constructor object").field(25).clone();
+    let x_33 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 4)
+    };
+    let x_34 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 5)
+    };
+    let x_35 = x_2.ctor().expect("a constructor object").field(26).clone();
+    let x_36 = x_2.ctor().expect("a constructor object").field(27).clone();
+    let x_37 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 6)
+    };
+    let mut _x_38 = lean_obj::Obj::boxed(0);
+    let x_40 = lean_obj::Obj::boxed(x_37 as usize);
+    let x_41 =
+        <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_1).apply(vec![x_40.clone()]);
+    let mut x_44 = lean_obj::Obj::new_ctor(
+        0,
+        [
+            x_3.clone(),
+            x_4.clone(),
+            x_6.clone(),
+            x_8.clone(),
+            x_9.clone(),
+            x_10.clone(),
+            x_11.clone(),
+            x_12.clone(),
+            x_13.clone(),
+            x_14.clone(),
+            x_15.clone(),
+            x_16.clone(),
+            x_18.clone(),
+            x_19.clone(),
+            x_20.clone(),
+            x_21.clone(),
+            x_22.clone(),
+            x_23.clone(),
+            x_24.clone(),
+            x_25.clone(),
+            x_26.clone(),
+            x_27.clone(),
+            x_28.clone(),
+            x_29.clone(),
+            x_31.clone(),
+            x_32.clone(),
+            x_35.clone(),
+            x_36.clone(),
+        ],
+        7,
+    )
+    .u8(0, x_5)
+    .u8(1, x_7)
+    .u8(2, x_17)
+    .u8(3, x_30)
+    .u8(4, x_33)
+    .u8(5, x_34)
+    .finish();
+    let mut x_42 = x_44.clone();
+    let x_43 = <u8 as lean_obj::ffi::FromBoxed>::from_boxed(x_41.clone());
+    {
+        let n = x_42.ctor().expect("a constructor object").num_objs();
+        x_42.make_mut()
+            .expect("a constructor object")
+            .set_u8(8 * (28 - n) + 6, x_43);
+    }
+    return x_42;
+}
+
+/// `Lake.PackageConfig.homepage._proj._redArg._lam_0` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lake_packageconfig_homepage_proj_redarg_lam_0(p_1: &lean_obj::Obj) -> lean_obj::Obj {
+    let mut x_1 = p_1.clone();
+    let x_2 = x_1.ctor().expect("a constructor object").field(20).clone();
+    return x_2;
+}
+
+/// `Lake.PackageConfig.homepage._proj._redArg._lam_1` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lake_packageconfig_homepage_proj_redarg_lam_1(
+    p_1: lean_obj::Obj,
+    p_2: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2;
+    let x_3 = x_2.ctor().expect("a constructor object").field(0).clone();
+    let x_4 = x_2.ctor().expect("a constructor object").field(1).clone();
+    let x_5 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 0)
+    };
+    let x_6 = x_2.ctor().expect("a constructor object").field(2).clone();
+    let x_7 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 1)
+    };
+    let x_8 = x_2.ctor().expect("a constructor object").field(3).clone();
+    let x_9 = x_2.ctor().expect("a constructor object").field(4).clone();
+    let x_10 = x_2.ctor().expect("a constructor object").field(5).clone();
+    let x_11 = x_2.ctor().expect("a constructor object").field(6).clone();
+    let x_12 = x_2.ctor().expect("a constructor object").field(7).clone();
+    let x_13 = x_2.ctor().expect("a constructor object").field(8).clone();
+    let x_14 = x_2.ctor().expect("a constructor object").field(9).clone();
+    let x_15 = x_2.ctor().expect("a constructor object").field(10).clone();
+    let x_16 = x_2.ctor().expect("a constructor object").field(11).clone();
+    let x_17 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 2)
+    };
+    let x_18 = x_2.ctor().expect("a constructor object").field(12).clone();
+    let x_19 = x_2.ctor().expect("a constructor object").field(13).clone();
+    let x_20 = x_2.ctor().expect("a constructor object").field(14).clone();
+    let x_21 = x_2.ctor().expect("a constructor object").field(15).clone();
+    let x_22 = x_2.ctor().expect("a constructor object").field(16).clone();
+    let x_23 = x_2.ctor().expect("a constructor object").field(17).clone();
+    let x_24 = x_2.ctor().expect("a constructor object").field(18).clone();
+    let x_25 = x_2.ctor().expect("a constructor object").field(19).clone();
+    let x_26 = x_2.ctor().expect("a constructor object").field(21).clone();
+    let x_27 = x_2.ctor().expect("a constructor object").field(22).clone();
+    let x_28 = x_2.ctor().expect("a constructor object").field(23).clone();
+    let x_29 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 3)
+    };
+    let x_30 = x_2.ctor().expect("a constructor object").field(24).clone();
+    let x_31 = x_2.ctor().expect("a constructor object").field(25).clone();
+    let x_32 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 4)
+    };
+    let x_33 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 5)
+    };
+    let x_34 = x_2.ctor().expect("a constructor object").field(26).clone();
+    let x_35 = x_2.ctor().expect("a constructor object").field(27).clone();
+    let x_36 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 6)
+    };
+    let mut _x_37 = lean_obj::Obj::boxed(0);
+    let mut x_40 = lean_obj::Obj::new_ctor(
+        0,
+        [
+            x_3.clone(),
+            x_4.clone(),
+            x_6.clone(),
+            x_8.clone(),
+            x_9.clone(),
+            x_10.clone(),
+            x_11.clone(),
+            x_12.clone(),
+            x_13.clone(),
+            x_14.clone(),
+            x_15.clone(),
+            x_16.clone(),
+            x_18.clone(),
+            x_19.clone(),
+            x_20.clone(),
+            x_21.clone(),
+            x_22.clone(),
+            x_23.clone(),
+            x_24.clone(),
+            x_25.clone(),
+            x_1.clone(),
+            x_26.clone(),
+            x_27.clone(),
+            x_28.clone(),
+            x_30.clone(),
+            x_31.clone(),
+            x_34.clone(),
+            x_35.clone(),
+        ],
+        7,
+    )
+    .u8(0, x_5)
+    .u8(1, x_7)
+    .u8(2, x_17)
+    .u8(3, x_29)
+    .u8(4, x_32)
+    .u8(5, x_33)
+    .u8(6, x_36)
+    .finish();
+    let mut x_39 = x_40.clone();
+    return x_39;
+}
+
+/// `Lake.PackageConfig.homepage._proj._redArg._lam_2` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lake_packageconfig_homepage_proj_redarg_lam_2(
+    p_1: lean_obj::Obj,
+    p_2: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2;
+    let x_3 = x_2.ctor().expect("a constructor object").field(0).clone();
+    let x_4 = x_2.ctor().expect("a constructor object").field(1).clone();
+    let x_5 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 0)
+    };
+    let x_6 = x_2.ctor().expect("a constructor object").field(2).clone();
+    let x_7 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 1)
+    };
+    let x_8 = x_2.ctor().expect("a constructor object").field(3).clone();
+    let x_9 = x_2.ctor().expect("a constructor object").field(4).clone();
+    let x_10 = x_2.ctor().expect("a constructor object").field(5).clone();
+    let x_11 = x_2.ctor().expect("a constructor object").field(6).clone();
+    let x_12 = x_2.ctor().expect("a constructor object").field(7).clone();
+    let x_13 = x_2.ctor().expect("a constructor object").field(8).clone();
+    let x_14 = x_2.ctor().expect("a constructor object").field(9).clone();
+    let x_15 = x_2.ctor().expect("a constructor object").field(10).clone();
+    let x_16 = x_2.ctor().expect("a constructor object").field(11).clone();
+    let x_17 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 2)
+    };
+    let x_18 = x_2.ctor().expect("a constructor object").field(12).clone();
+    let x_19 = x_2.ctor().expect("a constructor object").field(13).clone();
+    let x_20 = x_2.ctor().expect("a constructor object").field(14).clone();
+    let x_21 = x_2.ctor().expect("a constructor object").field(15).clone();
+    let x_22 = x_2.ctor().expect("a constructor object").field(16).clone();
+    let x_23 = x_2.ctor().expect("a constructor object").field(17).clone();
+    let x_24 = x_2.ctor().expect("a constructor object").field(18).clone();
+    let x_25 = x_2.ctor().expect("a constructor object").field(19).clone();
+    let x_26 = x_2.ctor().expect("a constructor object").field(20).clone();
+    let x_27 = x_2.ctor().expect("a constructor object").field(21).clone();
+    let x_28 = x_2.ctor().expect("a constructor object").field(22).clone();
+    let x_29 = x_2.ctor().expect("a constructor object").field(23).clone();
+    let x_30 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 3)
+    };
+    let x_31 = x_2.ctor().expect("a constructor object").field(24).clone();
+    let x_32 = x_2.ctor().expect("a constructor object").field(25).clone();
+    let x_33 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 4)
+    };
+    let x_34 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 5)
+    };
+    let x_35 = x_2.ctor().expect("a constructor object").field(26).clone();
+    let x_36 = x_2.ctor().expect("a constructor object").field(27).clone();
+    let x_37 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 6)
+    };
+    let mut _x_38 = lean_obj::Obj::boxed(0);
+    let x_40 =
+        <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_1).apply(vec![x_26.clone()]);
+    let mut x_42 = lean_obj::Obj::new_ctor(
+        0,
+        [
+            x_3.clone(),
+            x_4.clone(),
+            x_6.clone(),
+            x_8.clone(),
+            x_9.clone(),
+            x_10.clone(),
+            x_11.clone(),
+            x_12.clone(),
+            x_13.clone(),
+            x_14.clone(),
+            x_15.clone(),
+            x_16.clone(),
+            x_18.clone(),
+            x_19.clone(),
+            x_20.clone(),
+            x_21.clone(),
+            x_22.clone(),
+            x_23.clone(),
+            x_24.clone(),
+            x_25.clone(),
+            x_40.clone(),
+            x_27.clone(),
+            x_28.clone(),
+            x_29.clone(),
+            x_31.clone(),
+            x_32.clone(),
+            x_35.clone(),
+            x_36.clone(),
+        ],
+        7,
+    )
+    .u8(0, x_5)
+    .u8(1, x_7)
+    .u8(2, x_17)
+    .u8(3, x_30)
+    .u8(4, x_33)
+    .u8(5, x_34)
+    .u8(6, x_37)
+    .finish();
+    let mut x_41 = x_42.clone();
+    return x_41;
+}
+
+/// `Lake.PackageConfig.irDir._proj._redArg._lam_0` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lake_packageconfig_irdir_proj_redarg_lam_0(p_1: &lean_obj::Obj) -> lean_obj::Obj {
+    let mut x_1 = p_1.clone();
+    let x_2 = x_1.ctor().expect("a constructor object").field(9).clone();
+    return x_2;
+}
+
+/// `Lake.PackageConfig.irDir._proj._redArg._lam_1` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lake_packageconfig_irdir_proj_redarg_lam_1(
+    p_1: lean_obj::Obj,
+    p_2: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2;
+    let x_3 = x_2.ctor().expect("a constructor object").field(0).clone();
+    let x_4 = x_2.ctor().expect("a constructor object").field(1).clone();
+    let x_5 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 0)
+    };
+    let x_6 = x_2.ctor().expect("a constructor object").field(2).clone();
+    let x_7 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 1)
+    };
+    let x_8 = x_2.ctor().expect("a constructor object").field(3).clone();
+    let x_9 = x_2.ctor().expect("a constructor object").field(4).clone();
+    let x_10 = x_2.ctor().expect("a constructor object").field(5).clone();
+    let x_11 = x_2.ctor().expect("a constructor object").field(6).clone();
+    let x_12 = x_2.ctor().expect("a constructor object").field(7).clone();
+    let x_13 = x_2.ctor().expect("a constructor object").field(8).clone();
+    let x_14 = x_2.ctor().expect("a constructor object").field(10).clone();
+    let x_15 = x_2.ctor().expect("a constructor object").field(11).clone();
+    let x_16 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 2)
+    };
+    let x_17 = x_2.ctor().expect("a constructor object").field(12).clone();
+    let x_18 = x_2.ctor().expect("a constructor object").field(13).clone();
+    let x_19 = x_2.ctor().expect("a constructor object").field(14).clone();
+    let x_20 = x_2.ctor().expect("a constructor object").field(15).clone();
+    let x_21 = x_2.ctor().expect("a constructor object").field(16).clone();
+    let x_22 = x_2.ctor().expect("a constructor object").field(17).clone();
+    let x_23 = x_2.ctor().expect("a constructor object").field(18).clone();
+    let x_24 = x_2.ctor().expect("a constructor object").field(19).clone();
+    let x_25 = x_2.ctor().expect("a constructor object").field(20).clone();
+    let x_26 = x_2.ctor().expect("a constructor object").field(21).clone();
+    let x_27 = x_2.ctor().expect("a constructor object").field(22).clone();
+    let x_28 = x_2.ctor().expect("a constructor object").field(23).clone();
+    let x_29 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 3)
+    };
+    let x_30 = x_2.ctor().expect("a constructor object").field(24).clone();
+    let x_31 = x_2.ctor().expect("a constructor object").field(25).clone();
+    let x_32 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 4)
+    };
+    let x_33 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 5)
+    };
+    let x_34 = x_2.ctor().expect("a constructor object").field(26).clone();
+    let x_35 = x_2.ctor().expect("a constructor object").field(27).clone();
+    let x_36 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 6)
+    };
+    let mut _x_37 = lean_obj::Obj::boxed(0);
+    let mut x_40 = lean_obj::Obj::new_ctor(
+        0,
+        [
+            x_3.clone(),
+            x_4.clone(),
+            x_6.clone(),
+            x_8.clone(),
+            x_9.clone(),
+            x_10.clone(),
+            x_11.clone(),
+            x_12.clone(),
+            x_13.clone(),
+            x_1.clone(),
+            x_14.clone(),
+            x_15.clone(),
+            x_17.clone(),
+            x_18.clone(),
+            x_19.clone(),
+            x_20.clone(),
+            x_21.clone(),
+            x_22.clone(),
+            x_23.clone(),
+            x_24.clone(),
+            x_25.clone(),
+            x_26.clone(),
+            x_27.clone(),
+            x_28.clone(),
+            x_30.clone(),
+            x_31.clone(),
+            x_34.clone(),
+            x_35.clone(),
+        ],
+        7,
+    )
+    .u8(0, x_5)
+    .u8(1, x_7)
+    .u8(2, x_16)
+    .u8(3, x_29)
+    .u8(4, x_32)
+    .u8(5, x_33)
+    .u8(6, x_36)
+    .finish();
+    let mut x_39 = x_40.clone();
+    return x_39;
+}
+
+/// `Lake.PackageConfig.irDir._proj._redArg._lam_2` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lake_packageconfig_irdir_proj_redarg_lam_2(
+    p_1: lean_obj::Obj,
+    p_2: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2;
+    let x_3 = x_2.ctor().expect("a constructor object").field(0).clone();
+    let x_4 = x_2.ctor().expect("a constructor object").field(1).clone();
+    let x_5 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 0)
+    };
+    let x_6 = x_2.ctor().expect("a constructor object").field(2).clone();
+    let x_7 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 1)
+    };
+    let x_8 = x_2.ctor().expect("a constructor object").field(3).clone();
+    let x_9 = x_2.ctor().expect("a constructor object").field(4).clone();
+    let x_10 = x_2.ctor().expect("a constructor object").field(5).clone();
+    let x_11 = x_2.ctor().expect("a constructor object").field(6).clone();
+    let x_12 = x_2.ctor().expect("a constructor object").field(7).clone();
+    let x_13 = x_2.ctor().expect("a constructor object").field(8).clone();
+    let x_14 = x_2.ctor().expect("a constructor object").field(9).clone();
+    let x_15 = x_2.ctor().expect("a constructor object").field(10).clone();
+    let x_16 = x_2.ctor().expect("a constructor object").field(11).clone();
+    let x_17 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 2)
+    };
+    let x_18 = x_2.ctor().expect("a constructor object").field(12).clone();
+    let x_19 = x_2.ctor().expect("a constructor object").field(13).clone();
+    let x_20 = x_2.ctor().expect("a constructor object").field(14).clone();
+    let x_21 = x_2.ctor().expect("a constructor object").field(15).clone();
+    let x_22 = x_2.ctor().expect("a constructor object").field(16).clone();
+    let x_23 = x_2.ctor().expect("a constructor object").field(17).clone();
+    let x_24 = x_2.ctor().expect("a constructor object").field(18).clone();
+    let x_25 = x_2.ctor().expect("a constructor object").field(19).clone();
+    let x_26 = x_2.ctor().expect("a constructor object").field(20).clone();
+    let x_27 = x_2.ctor().expect("a constructor object").field(21).clone();
+    let x_28 = x_2.ctor().expect("a constructor object").field(22).clone();
+    let x_29 = x_2.ctor().expect("a constructor object").field(23).clone();
+    let x_30 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 3)
+    };
+    let x_31 = x_2.ctor().expect("a constructor object").field(24).clone();
+    let x_32 = x_2.ctor().expect("a constructor object").field(25).clone();
+    let x_33 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 4)
+    };
+    let x_34 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 5)
+    };
+    let x_35 = x_2.ctor().expect("a constructor object").field(26).clone();
+    let x_36 = x_2.ctor().expect("a constructor object").field(27).clone();
+    let x_37 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 6)
+    };
+    let mut _x_38 = lean_obj::Obj::boxed(0);
+    let x_40 =
+        <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_1).apply(vec![x_14.clone()]);
+    let mut x_42 = lean_obj::Obj::new_ctor(
+        0,
+        [
+            x_3.clone(),
+            x_4.clone(),
+            x_6.clone(),
+            x_8.clone(),
+            x_9.clone(),
+            x_10.clone(),
+            x_11.clone(),
+            x_12.clone(),
+            x_13.clone(),
+            x_40.clone(),
+            x_15.clone(),
+            x_16.clone(),
+            x_18.clone(),
+            x_19.clone(),
+            x_20.clone(),
+            x_21.clone(),
+            x_22.clone(),
+            x_23.clone(),
+            x_24.clone(),
+            x_25.clone(),
+            x_26.clone(),
+            x_27.clone(),
+            x_28.clone(),
+            x_29.clone(),
+            x_31.clone(),
+            x_32.clone(),
+            x_35.clone(),
+            x_36.clone(),
+        ],
+        7,
+    )
+    .u8(0, x_5)
+    .u8(1, x_7)
+    .u8(2, x_17)
+    .u8(3, x_30)
+    .u8(4, x_33)
+    .u8(5, x_34)
+    .u8(6, x_37)
+    .finish();
+    let mut x_41 = x_42.clone();
+    return x_41;
+}
+
+/// `Lake.PackageConfig.irDir._proj._redArg._lam_3` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lake_packageconfig_irdir_proj_redarg_lam_3(p_1: &lean_obj::Obj) -> lean_obj::Obj {
+    let mut _x_1 = p_1.clone();
+    let x_2 = G_L_LAKE_DEFAULTIRDIR.get().clone();
+    return x_2;
+}
+
+/// `Lake.PackageConfig.keywords._proj._redArg._lam_0` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lake_packageconfig_keywords_proj_redarg_lam_0(p_1: &lean_obj::Obj) -> lean_obj::Obj {
+    let mut x_1 = p_1.clone();
+    let x_2 = x_1.ctor().expect("a constructor object").field(19).clone();
+    return x_2;
+}
+
+/// `Lake.PackageConfig.keywords._proj._redArg._lam_1` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lake_packageconfig_keywords_proj_redarg_lam_1(
+    p_1: lean_obj::Obj,
+    p_2: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2;
+    let x_3 = x_2.ctor().expect("a constructor object").field(0).clone();
+    let x_4 = x_2.ctor().expect("a constructor object").field(1).clone();
+    let x_5 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 0)
+    };
+    let x_6 = x_2.ctor().expect("a constructor object").field(2).clone();
+    let x_7 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 1)
+    };
+    let x_8 = x_2.ctor().expect("a constructor object").field(3).clone();
+    let x_9 = x_2.ctor().expect("a constructor object").field(4).clone();
+    let x_10 = x_2.ctor().expect("a constructor object").field(5).clone();
+    let x_11 = x_2.ctor().expect("a constructor object").field(6).clone();
+    let x_12 = x_2.ctor().expect("a constructor object").field(7).clone();
+    let x_13 = x_2.ctor().expect("a constructor object").field(8).clone();
+    let x_14 = x_2.ctor().expect("a constructor object").field(9).clone();
+    let x_15 = x_2.ctor().expect("a constructor object").field(10).clone();
+    let x_16 = x_2.ctor().expect("a constructor object").field(11).clone();
+    let x_17 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 2)
+    };
+    let x_18 = x_2.ctor().expect("a constructor object").field(12).clone();
+    let x_19 = x_2.ctor().expect("a constructor object").field(13).clone();
+    let x_20 = x_2.ctor().expect("a constructor object").field(14).clone();
+    let x_21 = x_2.ctor().expect("a constructor object").field(15).clone();
+    let x_22 = x_2.ctor().expect("a constructor object").field(16).clone();
+    let x_23 = x_2.ctor().expect("a constructor object").field(17).clone();
+    let x_24 = x_2.ctor().expect("a constructor object").field(18).clone();
+    let x_25 = x_2.ctor().expect("a constructor object").field(20).clone();
+    let x_26 = x_2.ctor().expect("a constructor object").field(21).clone();
+    let x_27 = x_2.ctor().expect("a constructor object").field(22).clone();
+    let x_28 = x_2.ctor().expect("a constructor object").field(23).clone();
+    let x_29 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 3)
+    };
+    let x_30 = x_2.ctor().expect("a constructor object").field(24).clone();
+    let x_31 = x_2.ctor().expect("a constructor object").field(25).clone();
+    let x_32 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 4)
+    };
+    let x_33 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 5)
+    };
+    let x_34 = x_2.ctor().expect("a constructor object").field(26).clone();
+    let x_35 = x_2.ctor().expect("a constructor object").field(27).clone();
+    let x_36 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 6)
+    };
+    let mut _x_37 = lean_obj::Obj::boxed(0);
+    let mut x_40 = lean_obj::Obj::new_ctor(
+        0,
+        [
+            x_3.clone(),
+            x_4.clone(),
+            x_6.clone(),
+            x_8.clone(),
+            x_9.clone(),
+            x_10.clone(),
+            x_11.clone(),
+            x_12.clone(),
+            x_13.clone(),
+            x_14.clone(),
+            x_15.clone(),
+            x_16.clone(),
+            x_18.clone(),
+            x_19.clone(),
+            x_20.clone(),
+            x_21.clone(),
+            x_22.clone(),
+            x_23.clone(),
+            x_24.clone(),
+            x_1.clone(),
+            x_25.clone(),
+            x_26.clone(),
+            x_27.clone(),
+            x_28.clone(),
+            x_30.clone(),
+            x_31.clone(),
+            x_34.clone(),
+            x_35.clone(),
+        ],
+        7,
+    )
+    .u8(0, x_5)
+    .u8(1, x_7)
+    .u8(2, x_17)
+    .u8(3, x_29)
+    .u8(4, x_32)
+    .u8(5, x_33)
+    .u8(6, x_36)
+    .finish();
+    let mut x_39 = x_40.clone();
+    return x_39;
+}
+
+/// `Lake.PackageConfig.keywords._proj._redArg._lam_2` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lake_packageconfig_keywords_proj_redarg_lam_2(
+    p_1: lean_obj::Obj,
+    p_2: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2;
+    let x_3 = x_2.ctor().expect("a constructor object").field(0).clone();
+    let x_4 = x_2.ctor().expect("a constructor object").field(1).clone();
+    let x_5 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 0)
+    };
+    let x_6 = x_2.ctor().expect("a constructor object").field(2).clone();
+    let x_7 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 1)
+    };
+    let x_8 = x_2.ctor().expect("a constructor object").field(3).clone();
+    let x_9 = x_2.ctor().expect("a constructor object").field(4).clone();
+    let x_10 = x_2.ctor().expect("a constructor object").field(5).clone();
+    let x_11 = x_2.ctor().expect("a constructor object").field(6).clone();
+    let x_12 = x_2.ctor().expect("a constructor object").field(7).clone();
+    let x_13 = x_2.ctor().expect("a constructor object").field(8).clone();
+    let x_14 = x_2.ctor().expect("a constructor object").field(9).clone();
+    let x_15 = x_2.ctor().expect("a constructor object").field(10).clone();
+    let x_16 = x_2.ctor().expect("a constructor object").field(11).clone();
+    let x_17 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 2)
+    };
+    let x_18 = x_2.ctor().expect("a constructor object").field(12).clone();
+    let x_19 = x_2.ctor().expect("a constructor object").field(13).clone();
+    let x_20 = x_2.ctor().expect("a constructor object").field(14).clone();
+    let x_21 = x_2.ctor().expect("a constructor object").field(15).clone();
+    let x_22 = x_2.ctor().expect("a constructor object").field(16).clone();
+    let x_23 = x_2.ctor().expect("a constructor object").field(17).clone();
+    let x_24 = x_2.ctor().expect("a constructor object").field(18).clone();
+    let x_25 = x_2.ctor().expect("a constructor object").field(19).clone();
+    let x_26 = x_2.ctor().expect("a constructor object").field(20).clone();
+    let x_27 = x_2.ctor().expect("a constructor object").field(21).clone();
+    let x_28 = x_2.ctor().expect("a constructor object").field(22).clone();
+    let x_29 = x_2.ctor().expect("a constructor object").field(23).clone();
+    let x_30 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 3)
+    };
+    let x_31 = x_2.ctor().expect("a constructor object").field(24).clone();
+    let x_32 = x_2.ctor().expect("a constructor object").field(25).clone();
+    let x_33 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 4)
+    };
+    let x_34 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 5)
+    };
+    let x_35 = x_2.ctor().expect("a constructor object").field(26).clone();
+    let x_36 = x_2.ctor().expect("a constructor object").field(27).clone();
+    let x_37 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 6)
+    };
+    let mut _x_38 = lean_obj::Obj::boxed(0);
+    let x_40 =
+        <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_1).apply(vec![x_25.clone()]);
+    let mut x_42 = lean_obj::Obj::new_ctor(
+        0,
+        [
+            x_3.clone(),
+            x_4.clone(),
+            x_6.clone(),
+            x_8.clone(),
+            x_9.clone(),
+            x_10.clone(),
+            x_11.clone(),
+            x_12.clone(),
+            x_13.clone(),
+            x_14.clone(),
+            x_15.clone(),
+            x_16.clone(),
+            x_18.clone(),
+            x_19.clone(),
+            x_20.clone(),
+            x_21.clone(),
+            x_22.clone(),
+            x_23.clone(),
+            x_24.clone(),
+            x_40.clone(),
+            x_26.clone(),
+            x_27.clone(),
+            x_28.clone(),
+            x_29.clone(),
+            x_31.clone(),
+            x_32.clone(),
+            x_35.clone(),
+            x_36.clone(),
+        ],
+        7,
+    )
+    .u8(0, x_5)
+    .u8(1, x_7)
+    .u8(2, x_17)
+    .u8(3, x_30)
+    .u8(4, x_33)
+    .u8(5, x_34)
+    .u8(6, x_37)
+    .finish();
+    let mut x_41 = x_42.clone();
+    return x_41;
+}
+
+/// `Lake.PackageConfig.leanLibDir._proj._redArg._lam_0` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lake_packageconfig_leanlibdir_proj_redarg_lam_0(p_1: &lean_obj::Obj) -> lean_obj::Obj {
+    let mut x_1 = p_1.clone();
+    let x_2 = x_1.ctor().expect("a constructor object").field(6).clone();
+    return x_2;
+}
+
+/// `Lake.PackageConfig.leanLibDir._proj._redArg._lam_1` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lake_packageconfig_leanlibdir_proj_redarg_lam_1(
+    p_1: lean_obj::Obj,
+    p_2: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2;
+    let x_3 = x_2.ctor().expect("a constructor object").field(0).clone();
+    let x_4 = x_2.ctor().expect("a constructor object").field(1).clone();
+    let x_5 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 0)
+    };
+    let x_6 = x_2.ctor().expect("a constructor object").field(2).clone();
+    let x_7 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 1)
+    };
+    let x_8 = x_2.ctor().expect("a constructor object").field(3).clone();
+    let x_9 = x_2.ctor().expect("a constructor object").field(4).clone();
+    let x_10 = x_2.ctor().expect("a constructor object").field(5).clone();
+    let x_11 = x_2.ctor().expect("a constructor object").field(7).clone();
+    let x_12 = x_2.ctor().expect("a constructor object").field(8).clone();
+    let x_13 = x_2.ctor().expect("a constructor object").field(9).clone();
+    let x_14 = x_2.ctor().expect("a constructor object").field(10).clone();
+    let x_15 = x_2.ctor().expect("a constructor object").field(11).clone();
+    let x_16 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 2)
+    };
+    let x_17 = x_2.ctor().expect("a constructor object").field(12).clone();
+    let x_18 = x_2.ctor().expect("a constructor object").field(13).clone();
+    let x_19 = x_2.ctor().expect("a constructor object").field(14).clone();
+    let x_20 = x_2.ctor().expect("a constructor object").field(15).clone();
+    let x_21 = x_2.ctor().expect("a constructor object").field(16).clone();
+    let x_22 = x_2.ctor().expect("a constructor object").field(17).clone();
+    let x_23 = x_2.ctor().expect("a constructor object").field(18).clone();
+    let x_24 = x_2.ctor().expect("a constructor object").field(19).clone();
+    let x_25 = x_2.ctor().expect("a constructor object").field(20).clone();
+    let x_26 = x_2.ctor().expect("a constructor object").field(21).clone();
+    let x_27 = x_2.ctor().expect("a constructor object").field(22).clone();
+    let x_28 = x_2.ctor().expect("a constructor object").field(23).clone();
+    let x_29 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 3)
+    };
+    let x_30 = x_2.ctor().expect("a constructor object").field(24).clone();
+    let x_31 = x_2.ctor().expect("a constructor object").field(25).clone();
+    let x_32 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 4)
+    };
+    let x_33 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 5)
+    };
+    let x_34 = x_2.ctor().expect("a constructor object").field(26).clone();
+    let x_35 = x_2.ctor().expect("a constructor object").field(27).clone();
+    let x_36 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 6)
+    };
+    let mut _x_37 = lean_obj::Obj::boxed(0);
+    let mut x_40 = lean_obj::Obj::new_ctor(
+        0,
+        [
+            x_3.clone(),
+            x_4.clone(),
+            x_6.clone(),
+            x_8.clone(),
+            x_9.clone(),
+            x_10.clone(),
+            x_1.clone(),
+            x_11.clone(),
+            x_12.clone(),
+            x_13.clone(),
+            x_14.clone(),
+            x_15.clone(),
+            x_17.clone(),
+            x_18.clone(),
+            x_19.clone(),
+            x_20.clone(),
+            x_21.clone(),
+            x_22.clone(),
+            x_23.clone(),
+            x_24.clone(),
+            x_25.clone(),
+            x_26.clone(),
+            x_27.clone(),
+            x_28.clone(),
+            x_30.clone(),
+            x_31.clone(),
+            x_34.clone(),
+            x_35.clone(),
+        ],
+        7,
+    )
+    .u8(0, x_5)
+    .u8(1, x_7)
+    .u8(2, x_16)
+    .u8(3, x_29)
+    .u8(4, x_32)
+    .u8(5, x_33)
+    .u8(6, x_36)
+    .finish();
+    let mut x_39 = x_40.clone();
+    return x_39;
+}
+
+/// `Lake.PackageConfig.leanLibDir._proj._redArg._lam_2` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lake_packageconfig_leanlibdir_proj_redarg_lam_2(
+    p_1: lean_obj::Obj,
+    p_2: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2;
+    let x_3 = x_2.ctor().expect("a constructor object").field(0).clone();
+    let x_4 = x_2.ctor().expect("a constructor object").field(1).clone();
+    let x_5 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 0)
+    };
+    let x_6 = x_2.ctor().expect("a constructor object").field(2).clone();
+    let x_7 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 1)
+    };
+    let x_8 = x_2.ctor().expect("a constructor object").field(3).clone();
+    let x_9 = x_2.ctor().expect("a constructor object").field(4).clone();
+    let x_10 = x_2.ctor().expect("a constructor object").field(5).clone();
+    let x_11 = x_2.ctor().expect("a constructor object").field(6).clone();
+    let x_12 = x_2.ctor().expect("a constructor object").field(7).clone();
+    let x_13 = x_2.ctor().expect("a constructor object").field(8).clone();
+    let x_14 = x_2.ctor().expect("a constructor object").field(9).clone();
+    let x_15 = x_2.ctor().expect("a constructor object").field(10).clone();
+    let x_16 = x_2.ctor().expect("a constructor object").field(11).clone();
+    let x_17 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 2)
+    };
+    let x_18 = x_2.ctor().expect("a constructor object").field(12).clone();
+    let x_19 = x_2.ctor().expect("a constructor object").field(13).clone();
+    let x_20 = x_2.ctor().expect("a constructor object").field(14).clone();
+    let x_21 = x_2.ctor().expect("a constructor object").field(15).clone();
+    let x_22 = x_2.ctor().expect("a constructor object").field(16).clone();
+    let x_23 = x_2.ctor().expect("a constructor object").field(17).clone();
+    let x_24 = x_2.ctor().expect("a constructor object").field(18).clone();
+    let x_25 = x_2.ctor().expect("a constructor object").field(19).clone();
+    let x_26 = x_2.ctor().expect("a constructor object").field(20).clone();
+    let x_27 = x_2.ctor().expect("a constructor object").field(21).clone();
+    let x_28 = x_2.ctor().expect("a constructor object").field(22).clone();
+    let x_29 = x_2.ctor().expect("a constructor object").field(23).clone();
+    let x_30 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 3)
+    };
+    let x_31 = x_2.ctor().expect("a constructor object").field(24).clone();
+    let x_32 = x_2.ctor().expect("a constructor object").field(25).clone();
+    let x_33 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 4)
+    };
+    let x_34 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 5)
+    };
+    let x_35 = x_2.ctor().expect("a constructor object").field(26).clone();
+    let x_36 = x_2.ctor().expect("a constructor object").field(27).clone();
+    let x_37 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 6)
+    };
+    let mut _x_38 = lean_obj::Obj::boxed(0);
+    let x_40 =
+        <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_1).apply(vec![x_11.clone()]);
+    let mut x_42 = lean_obj::Obj::new_ctor(
+        0,
+        [
+            x_3.clone(),
+            x_4.clone(),
+            x_6.clone(),
+            x_8.clone(),
+            x_9.clone(),
+            x_10.clone(),
+            x_40.clone(),
+            x_12.clone(),
+            x_13.clone(),
+            x_14.clone(),
+            x_15.clone(),
+            x_16.clone(),
+            x_18.clone(),
+            x_19.clone(),
+            x_20.clone(),
+            x_21.clone(),
+            x_22.clone(),
+            x_23.clone(),
+            x_24.clone(),
+            x_25.clone(),
+            x_26.clone(),
+            x_27.clone(),
+            x_28.clone(),
+            x_29.clone(),
+            x_31.clone(),
+            x_32.clone(),
+            x_35.clone(),
+            x_36.clone(),
+        ],
+        7,
+    )
+    .u8(0, x_5)
+    .u8(1, x_7)
+    .u8(2, x_17)
+    .u8(3, x_30)
+    .u8(4, x_33)
+    .u8(5, x_34)
+    .u8(6, x_37)
+    .finish();
+    let mut x_41 = x_42.clone();
+    return x_41;
+}
+
+/// `Lake.PackageConfig.leanLibDir._proj._redArg._lam_3` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lake_packageconfig_leanlibdir_proj_redarg_lam_3(p_1: &lean_obj::Obj) -> lean_obj::Obj {
+    let mut _x_1 = p_1.clone();
+    let x_2 = G_L_LAKE_DEFAULTLEANLIBDIR.get().clone();
+    return x_2;
+}
+
+/// `Lake.PackageConfig.libPrefixOnWindows._proj._redArg._lam_0` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lake_packageconfig_libprefixonwindows_proj_redarg_lam_0(p_1: &lean_obj::Obj) -> u8 {
+    let mut x_1 = p_1.clone();
+    let x_2 = {
+        let c = x_1.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 4)
+    };
+    return x_2;
+}
+
+/// `Lake.PackageConfig.libPrefixOnWindows._proj._redArg._lam_1` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lake_packageconfig_libprefixonwindows_proj_redarg_lam_1(
+    p_1: u8,
+    p_2: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2;
+    let x_3 = x_2.ctor().expect("a constructor object").field(0).clone();
+    let x_4 = x_2.ctor().expect("a constructor object").field(1).clone();
+    let x_5 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 0)
+    };
+    let x_6 = x_2.ctor().expect("a constructor object").field(2).clone();
+    let x_7 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 1)
+    };
+    let x_8 = x_2.ctor().expect("a constructor object").field(3).clone();
+    let x_9 = x_2.ctor().expect("a constructor object").field(4).clone();
+    let x_10 = x_2.ctor().expect("a constructor object").field(5).clone();
+    let x_11 = x_2.ctor().expect("a constructor object").field(6).clone();
+    let x_12 = x_2.ctor().expect("a constructor object").field(7).clone();
+    let x_13 = x_2.ctor().expect("a constructor object").field(8).clone();
+    let x_14 = x_2.ctor().expect("a constructor object").field(9).clone();
+    let x_15 = x_2.ctor().expect("a constructor object").field(10).clone();
+    let x_16 = x_2.ctor().expect("a constructor object").field(11).clone();
+    let x_17 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 2)
+    };
+    let x_18 = x_2.ctor().expect("a constructor object").field(12).clone();
+    let x_19 = x_2.ctor().expect("a constructor object").field(13).clone();
+    let x_20 = x_2.ctor().expect("a constructor object").field(14).clone();
+    let x_21 = x_2.ctor().expect("a constructor object").field(15).clone();
+    let x_22 = x_2.ctor().expect("a constructor object").field(16).clone();
+    let x_23 = x_2.ctor().expect("a constructor object").field(17).clone();
+    let x_24 = x_2.ctor().expect("a constructor object").field(18).clone();
+    let x_25 = x_2.ctor().expect("a constructor object").field(19).clone();
+    let x_26 = x_2.ctor().expect("a constructor object").field(20).clone();
+    let x_27 = x_2.ctor().expect("a constructor object").field(21).clone();
+    let x_28 = x_2.ctor().expect("a constructor object").field(22).clone();
+    let x_29 = x_2.ctor().expect("a constructor object").field(23).clone();
+    let x_30 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 3)
+    };
+    let x_31 = x_2.ctor().expect("a constructor object").field(24).clone();
+    let x_32 = x_2.ctor().expect("a constructor object").field(25).clone();
+    let x_33 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 5)
+    };
+    let x_34 = x_2.ctor().expect("a constructor object").field(26).clone();
+    let x_35 = x_2.ctor().expect("a constructor object").field(27).clone();
+    let x_36 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 6)
+    };
+    let mut _x_37 = lean_obj::Obj::boxed(0);
+    let mut x_40 = lean_obj::Obj::new_ctor(
+        0,
+        [
+            x_3.clone(),
+            x_4.clone(),
+            x_6.clone(),
+            x_8.clone(),
+            x_9.clone(),
+            x_10.clone(),
+            x_11.clone(),
+            x_12.clone(),
+            x_13.clone(),
+            x_14.clone(),
+            x_15.clone(),
+            x_16.clone(),
+            x_18.clone(),
+            x_19.clone(),
+            x_20.clone(),
+            x_21.clone(),
+            x_22.clone(),
+            x_23.clone(),
+            x_24.clone(),
+            x_25.clone(),
+            x_26.clone(),
+            x_27.clone(),
+            x_28.clone(),
+            x_29.clone(),
+            x_31.clone(),
+            x_32.clone(),
+            x_34.clone(),
+            x_35.clone(),
+        ],
+        7,
+    )
+    .u8(0, x_5)
+    .u8(1, x_7)
+    .u8(2, x_17)
+    .u8(3, x_30)
+    .u8(5, x_33)
+    .u8(6, x_36)
+    .finish();
+    let mut x_39 = x_40.clone();
+    {
+        let n = x_39.ctor().expect("a constructor object").num_objs();
+        x_39.make_mut()
+            .expect("a constructor object")
+            .set_u8(8 * (28 - n) + 4, x_1);
+    }
+    return x_39;
+}
+
+/// `Lake.PackageConfig.libPrefixOnWindows._proj._redArg._lam_2` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lake_packageconfig_libprefixonwindows_proj_redarg_lam_2(
+    p_1: lean_obj::Obj,
+    p_2: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2;
+    let x_3 = x_2.ctor().expect("a constructor object").field(0).clone();
+    let x_4 = x_2.ctor().expect("a constructor object").field(1).clone();
+    let x_5 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 0)
+    };
+    let x_6 = x_2.ctor().expect("a constructor object").field(2).clone();
+    let x_7 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 1)
+    };
+    let x_8 = x_2.ctor().expect("a constructor object").field(3).clone();
+    let x_9 = x_2.ctor().expect("a constructor object").field(4).clone();
+    let x_10 = x_2.ctor().expect("a constructor object").field(5).clone();
+    let x_11 = x_2.ctor().expect("a constructor object").field(6).clone();
+    let x_12 = x_2.ctor().expect("a constructor object").field(7).clone();
+    let x_13 = x_2.ctor().expect("a constructor object").field(8).clone();
+    let x_14 = x_2.ctor().expect("a constructor object").field(9).clone();
+    let x_15 = x_2.ctor().expect("a constructor object").field(10).clone();
+    let x_16 = x_2.ctor().expect("a constructor object").field(11).clone();
+    let x_17 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 2)
+    };
+    let x_18 = x_2.ctor().expect("a constructor object").field(12).clone();
+    let x_19 = x_2.ctor().expect("a constructor object").field(13).clone();
+    let x_20 = x_2.ctor().expect("a constructor object").field(14).clone();
+    let x_21 = x_2.ctor().expect("a constructor object").field(15).clone();
+    let x_22 = x_2.ctor().expect("a constructor object").field(16).clone();
+    let x_23 = x_2.ctor().expect("a constructor object").field(17).clone();
+    let x_24 = x_2.ctor().expect("a constructor object").field(18).clone();
+    let x_25 = x_2.ctor().expect("a constructor object").field(19).clone();
+    let x_26 = x_2.ctor().expect("a constructor object").field(20).clone();
+    let x_27 = x_2.ctor().expect("a constructor object").field(21).clone();
+    let x_28 = x_2.ctor().expect("a constructor object").field(22).clone();
+    let x_29 = x_2.ctor().expect("a constructor object").field(23).clone();
+    let x_30 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 3)
+    };
+    let x_31 = x_2.ctor().expect("a constructor object").field(24).clone();
+    let x_32 = x_2.ctor().expect("a constructor object").field(25).clone();
+    let x_33 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 4)
+    };
+    let x_34 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 5)
+    };
+    let x_35 = x_2.ctor().expect("a constructor object").field(26).clone();
+    let x_36 = x_2.ctor().expect("a constructor object").field(27).clone();
+    let x_37 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 6)
+    };
+    let mut _x_38 = lean_obj::Obj::boxed(0);
+    let x_40 = lean_obj::Obj::boxed(x_33 as usize);
+    let x_41 =
+        <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_1).apply(vec![x_40.clone()]);
+    let mut x_44 = lean_obj::Obj::new_ctor(
+        0,
+        [
+            x_3.clone(),
+            x_4.clone(),
+            x_6.clone(),
+            x_8.clone(),
+            x_9.clone(),
+            x_10.clone(),
+            x_11.clone(),
+            x_12.clone(),
+            x_13.clone(),
+            x_14.clone(),
+            x_15.clone(),
+            x_16.clone(),
+            x_18.clone(),
+            x_19.clone(),
+            x_20.clone(),
+            x_21.clone(),
+            x_22.clone(),
+            x_23.clone(),
+            x_24.clone(),
+            x_25.clone(),
+            x_26.clone(),
+            x_27.clone(),
+            x_28.clone(),
+            x_29.clone(),
+            x_31.clone(),
+            x_32.clone(),
+            x_35.clone(),
+            x_36.clone(),
+        ],
+        7,
+    )
+    .u8(0, x_5)
+    .u8(1, x_7)
+    .u8(2, x_17)
+    .u8(3, x_30)
+    .finish();
+    let mut x_42 = x_44.clone();
+    let x_43 = <u8 as lean_obj::ffi::FromBoxed>::from_boxed(x_41.clone());
+    {
+        let n = x_42.ctor().expect("a constructor object").num_objs();
+        x_42.make_mut()
+            .expect("a constructor object")
+            .set_u8(8 * (28 - n) + 4, x_43);
+    }
+    {
+        let n = x_42.ctor().expect("a constructor object").num_objs();
+        x_42.make_mut()
+            .expect("a constructor object")
+            .set_u8(8 * (28 - n) + 5, x_34);
+    }
+    {
+        let n = x_42.ctor().expect("a constructor object").num_objs();
+        x_42.make_mut()
+            .expect("a constructor object")
+            .set_u8(8 * (28 - n) + 6, x_37);
+    }
+    return x_42;
+}
+
+/// `Lake.PackageConfig.license._proj._redArg._lam_0` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lake_packageconfig_license_proj_redarg_lam_0(p_1: &lean_obj::Obj) -> lean_obj::Obj {
+    let mut x_1 = p_1.clone();
+    let x_2 = x_1.ctor().expect("a constructor object").field(21).clone();
+    return x_2;
+}
+
+/// `Lake.PackageConfig.license._proj._redArg._lam_1` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lake_packageconfig_license_proj_redarg_lam_1(
+    p_1: lean_obj::Obj,
+    p_2: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2;
+    let x_3 = x_2.ctor().expect("a constructor object").field(0).clone();
+    let x_4 = x_2.ctor().expect("a constructor object").field(1).clone();
+    let x_5 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 0)
+    };
+    let x_6 = x_2.ctor().expect("a constructor object").field(2).clone();
+    let x_7 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 1)
+    };
+    let x_8 = x_2.ctor().expect("a constructor object").field(3).clone();
+    let x_9 = x_2.ctor().expect("a constructor object").field(4).clone();
+    let x_10 = x_2.ctor().expect("a constructor object").field(5).clone();
+    let x_11 = x_2.ctor().expect("a constructor object").field(6).clone();
+    let x_12 = x_2.ctor().expect("a constructor object").field(7).clone();
+    let x_13 = x_2.ctor().expect("a constructor object").field(8).clone();
+    let x_14 = x_2.ctor().expect("a constructor object").field(9).clone();
+    let x_15 = x_2.ctor().expect("a constructor object").field(10).clone();
+    let x_16 = x_2.ctor().expect("a constructor object").field(11).clone();
+    let x_17 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 2)
+    };
+    let x_18 = x_2.ctor().expect("a constructor object").field(12).clone();
+    let x_19 = x_2.ctor().expect("a constructor object").field(13).clone();
+    let x_20 = x_2.ctor().expect("a constructor object").field(14).clone();
+    let x_21 = x_2.ctor().expect("a constructor object").field(15).clone();
+    let x_22 = x_2.ctor().expect("a constructor object").field(16).clone();
+    let x_23 = x_2.ctor().expect("a constructor object").field(17).clone();
+    let x_24 = x_2.ctor().expect("a constructor object").field(18).clone();
+    let x_25 = x_2.ctor().expect("a constructor object").field(19).clone();
+    let x_26 = x_2.ctor().expect("a constructor object").field(20).clone();
+    let x_27 = x_2.ctor().expect("a constructor object").field(22).clone();
+    let x_28 = x_2.ctor().expect("a constructor object").field(23).clone();
+    let x_29 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 3)
+    };
+    let x_30 = x_2.ctor().expect("a constructor object").field(24).clone();
+    let x_31 = x_2.ctor().expect("a constructor object").field(25).clone();
+    let x_32 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 4)
+    };
+    let x_33 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 5)
+    };
+    let x_34 = x_2.ctor().expect("a constructor object").field(26).clone();
+    let x_35 = x_2.ctor().expect("a constructor object").field(27).clone();
+    let x_36 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 6)
+    };
+    let mut _x_37 = lean_obj::Obj::boxed(0);
+    let mut x_40 = lean_obj::Obj::new_ctor(
+        0,
+        [
+            x_3.clone(),
+            x_4.clone(),
+            x_6.clone(),
+            x_8.clone(),
+            x_9.clone(),
+            x_10.clone(),
+            x_11.clone(),
+            x_12.clone(),
+            x_13.clone(),
+            x_14.clone(),
+            x_15.clone(),
+            x_16.clone(),
+            x_18.clone(),
+            x_19.clone(),
+            x_20.clone(),
+            x_21.clone(),
+            x_22.clone(),
+            x_23.clone(),
+            x_24.clone(),
+            x_25.clone(),
+            x_26.clone(),
+            x_1.clone(),
+            x_27.clone(),
+            x_28.clone(),
+            x_30.clone(),
+            x_31.clone(),
+            x_34.clone(),
+            x_35.clone(),
+        ],
+        7,
+    )
+    .u8(0, x_5)
+    .u8(1, x_7)
+    .u8(2, x_17)
+    .u8(3, x_29)
+    .u8(4, x_32)
+    .u8(5, x_33)
+    .u8(6, x_36)
+    .finish();
+    let mut x_39 = x_40.clone();
+    return x_39;
+}
+
+/// `Lake.PackageConfig.license._proj._redArg._lam_2` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lake_packageconfig_license_proj_redarg_lam_2(
+    p_1: lean_obj::Obj,
+    p_2: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2;
+    let x_3 = x_2.ctor().expect("a constructor object").field(0).clone();
+    let x_4 = x_2.ctor().expect("a constructor object").field(1).clone();
+    let x_5 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 0)
+    };
+    let x_6 = x_2.ctor().expect("a constructor object").field(2).clone();
+    let x_7 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 1)
+    };
+    let x_8 = x_2.ctor().expect("a constructor object").field(3).clone();
+    let x_9 = x_2.ctor().expect("a constructor object").field(4).clone();
+    let x_10 = x_2.ctor().expect("a constructor object").field(5).clone();
+    let x_11 = x_2.ctor().expect("a constructor object").field(6).clone();
+    let x_12 = x_2.ctor().expect("a constructor object").field(7).clone();
+    let x_13 = x_2.ctor().expect("a constructor object").field(8).clone();
+    let x_14 = x_2.ctor().expect("a constructor object").field(9).clone();
+    let x_15 = x_2.ctor().expect("a constructor object").field(10).clone();
+    let x_16 = x_2.ctor().expect("a constructor object").field(11).clone();
+    let x_17 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 2)
+    };
+    let x_18 = x_2.ctor().expect("a constructor object").field(12).clone();
+    let x_19 = x_2.ctor().expect("a constructor object").field(13).clone();
+    let x_20 = x_2.ctor().expect("a constructor object").field(14).clone();
+    let x_21 = x_2.ctor().expect("a constructor object").field(15).clone();
+    let x_22 = x_2.ctor().expect("a constructor object").field(16).clone();
+    let x_23 = x_2.ctor().expect("a constructor object").field(17).clone();
+    let x_24 = x_2.ctor().expect("a constructor object").field(18).clone();
+    let x_25 = x_2.ctor().expect("a constructor object").field(19).clone();
+    let x_26 = x_2.ctor().expect("a constructor object").field(20).clone();
+    let x_27 = x_2.ctor().expect("a constructor object").field(21).clone();
+    let x_28 = x_2.ctor().expect("a constructor object").field(22).clone();
+    let x_29 = x_2.ctor().expect("a constructor object").field(23).clone();
+    let x_30 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 3)
+    };
+    let x_31 = x_2.ctor().expect("a constructor object").field(24).clone();
+    let x_32 = x_2.ctor().expect("a constructor object").field(25).clone();
+    let x_33 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 4)
+    };
+    let x_34 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 5)
+    };
+    let x_35 = x_2.ctor().expect("a constructor object").field(26).clone();
+    let x_36 = x_2.ctor().expect("a constructor object").field(27).clone();
+    let x_37 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 6)
+    };
+    let mut _x_38 = lean_obj::Obj::boxed(0);
+    let x_40 =
+        <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_1).apply(vec![x_27.clone()]);
+    let mut x_42 = lean_obj::Obj::new_ctor(
+        0,
+        [
+            x_3.clone(),
+            x_4.clone(),
+            x_6.clone(),
+            x_8.clone(),
+            x_9.clone(),
+            x_10.clone(),
+            x_11.clone(),
+            x_12.clone(),
+            x_13.clone(),
+            x_14.clone(),
+            x_15.clone(),
+            x_16.clone(),
+            x_18.clone(),
+            x_19.clone(),
+            x_20.clone(),
+            x_21.clone(),
+            x_22.clone(),
+            x_23.clone(),
+            x_24.clone(),
+            x_25.clone(),
+            x_26.clone(),
+            x_40.clone(),
+            x_28.clone(),
+            x_29.clone(),
+            x_31.clone(),
+            x_32.clone(),
+            x_35.clone(),
+            x_36.clone(),
+        ],
+        7,
+    )
+    .u8(0, x_5)
+    .u8(1, x_7)
+    .u8(2, x_17)
+    .u8(3, x_30)
+    .u8(4, x_33)
+    .u8(5, x_34)
+    .u8(6, x_37)
+    .finish();
+    let mut x_41 = x_42.clone();
+    return x_41;
+}
+
+/// `Lake.PackageConfig.licenseFiles._proj._redArg._lam_0` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lake_packageconfig_licensefiles_proj_redarg_lam_0(p_1: &lean_obj::Obj) -> lean_obj::Obj {
+    let mut x_1 = p_1.clone();
+    let x_2 = x_1.ctor().expect("a constructor object").field(22).clone();
+    return x_2;
+}
+
+/// `Lake.PackageConfig.licenseFiles._proj._redArg._lam_1` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lake_packageconfig_licensefiles_proj_redarg_lam_1(
+    p_1: lean_obj::Obj,
+    p_2: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2;
+    let x_3 = x_2.ctor().expect("a constructor object").field(0).clone();
+    let x_4 = x_2.ctor().expect("a constructor object").field(1).clone();
+    let x_5 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 0)
+    };
+    let x_6 = x_2.ctor().expect("a constructor object").field(2).clone();
+    let x_7 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 1)
+    };
+    let x_8 = x_2.ctor().expect("a constructor object").field(3).clone();
+    let x_9 = x_2.ctor().expect("a constructor object").field(4).clone();
+    let x_10 = x_2.ctor().expect("a constructor object").field(5).clone();
+    let x_11 = x_2.ctor().expect("a constructor object").field(6).clone();
+    let x_12 = x_2.ctor().expect("a constructor object").field(7).clone();
+    let x_13 = x_2.ctor().expect("a constructor object").field(8).clone();
+    let x_14 = x_2.ctor().expect("a constructor object").field(9).clone();
+    let x_15 = x_2.ctor().expect("a constructor object").field(10).clone();
+    let x_16 = x_2.ctor().expect("a constructor object").field(11).clone();
+    let x_17 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 2)
+    };
+    let x_18 = x_2.ctor().expect("a constructor object").field(12).clone();
+    let x_19 = x_2.ctor().expect("a constructor object").field(13).clone();
+    let x_20 = x_2.ctor().expect("a constructor object").field(14).clone();
+    let x_21 = x_2.ctor().expect("a constructor object").field(15).clone();
+    let x_22 = x_2.ctor().expect("a constructor object").field(16).clone();
+    let x_23 = x_2.ctor().expect("a constructor object").field(17).clone();
+    let x_24 = x_2.ctor().expect("a constructor object").field(18).clone();
+    let x_25 = x_2.ctor().expect("a constructor object").field(19).clone();
+    let x_26 = x_2.ctor().expect("a constructor object").field(20).clone();
+    let x_27 = x_2.ctor().expect("a constructor object").field(21).clone();
+    let x_28 = x_2.ctor().expect("a constructor object").field(23).clone();
+    let x_29 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 3)
+    };
+    let x_30 = x_2.ctor().expect("a constructor object").field(24).clone();
+    let x_31 = x_2.ctor().expect("a constructor object").field(25).clone();
+    let x_32 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 4)
+    };
+    let x_33 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 5)
+    };
+    let x_34 = x_2.ctor().expect("a constructor object").field(26).clone();
+    let x_35 = x_2.ctor().expect("a constructor object").field(27).clone();
+    let x_36 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 6)
+    };
+    let mut _x_37 = lean_obj::Obj::boxed(0);
+    let mut x_40 = lean_obj::Obj::new_ctor(
+        0,
+        [
+            x_3.clone(),
+            x_4.clone(),
+            x_6.clone(),
+            x_8.clone(),
+            x_9.clone(),
+            x_10.clone(),
+            x_11.clone(),
+            x_12.clone(),
+            x_13.clone(),
+            x_14.clone(),
+            x_15.clone(),
+            x_16.clone(),
+            x_18.clone(),
+            x_19.clone(),
+            x_20.clone(),
+            x_21.clone(),
+            x_22.clone(),
+            x_23.clone(),
+            x_24.clone(),
+            x_25.clone(),
+            x_26.clone(),
+            x_27.clone(),
+            x_1.clone(),
+            x_28.clone(),
+            x_30.clone(),
+            x_31.clone(),
+            x_34.clone(),
+            x_35.clone(),
+        ],
+        7,
+    )
+    .u8(0, x_5)
+    .u8(1, x_7)
+    .u8(2, x_17)
+    .u8(3, x_29)
+    .u8(4, x_32)
+    .u8(5, x_33)
+    .u8(6, x_36)
+    .finish();
+    let mut x_39 = x_40.clone();
+    return x_39;
+}
+
+/// `Lake.PackageConfig.licenseFiles._proj._redArg._lam_2` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lake_packageconfig_licensefiles_proj_redarg_lam_2(
+    p_1: lean_obj::Obj,
+    p_2: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2;
+    let x_3 = x_2.ctor().expect("a constructor object").field(0).clone();
+    let x_4 = x_2.ctor().expect("a constructor object").field(1).clone();
+    let x_5 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 0)
+    };
+    let x_6 = x_2.ctor().expect("a constructor object").field(2).clone();
+    let x_7 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 1)
+    };
+    let x_8 = x_2.ctor().expect("a constructor object").field(3).clone();
+    let x_9 = x_2.ctor().expect("a constructor object").field(4).clone();
+    let x_10 = x_2.ctor().expect("a constructor object").field(5).clone();
+    let x_11 = x_2.ctor().expect("a constructor object").field(6).clone();
+    let x_12 = x_2.ctor().expect("a constructor object").field(7).clone();
+    let x_13 = x_2.ctor().expect("a constructor object").field(8).clone();
+    let x_14 = x_2.ctor().expect("a constructor object").field(9).clone();
+    let x_15 = x_2.ctor().expect("a constructor object").field(10).clone();
+    let x_16 = x_2.ctor().expect("a constructor object").field(11).clone();
+    let x_17 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 2)
+    };
+    let x_18 = x_2.ctor().expect("a constructor object").field(12).clone();
+    let x_19 = x_2.ctor().expect("a constructor object").field(13).clone();
+    let x_20 = x_2.ctor().expect("a constructor object").field(14).clone();
+    let x_21 = x_2.ctor().expect("a constructor object").field(15).clone();
+    let x_22 = x_2.ctor().expect("a constructor object").field(16).clone();
+    let x_23 = x_2.ctor().expect("a constructor object").field(17).clone();
+    let x_24 = x_2.ctor().expect("a constructor object").field(18).clone();
+    let x_25 = x_2.ctor().expect("a constructor object").field(19).clone();
+    let x_26 = x_2.ctor().expect("a constructor object").field(20).clone();
+    let x_27 = x_2.ctor().expect("a constructor object").field(21).clone();
+    let x_28 = x_2.ctor().expect("a constructor object").field(22).clone();
+    let x_29 = x_2.ctor().expect("a constructor object").field(23).clone();
+    let x_30 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 3)
+    };
+    let x_31 = x_2.ctor().expect("a constructor object").field(24).clone();
+    let x_32 = x_2.ctor().expect("a constructor object").field(25).clone();
+    let x_33 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 4)
+    };
+    let x_34 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 5)
+    };
+    let x_35 = x_2.ctor().expect("a constructor object").field(26).clone();
+    let x_36 = x_2.ctor().expect("a constructor object").field(27).clone();
+    let x_37 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 6)
+    };
+    let mut _x_38 = lean_obj::Obj::boxed(0);
+    let x_40 =
+        <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_1).apply(vec![x_28.clone()]);
+    let mut x_42 = lean_obj::Obj::new_ctor(
+        0,
+        [
+            x_3.clone(),
+            x_4.clone(),
+            x_6.clone(),
+            x_8.clone(),
+            x_9.clone(),
+            x_10.clone(),
+            x_11.clone(),
+            x_12.clone(),
+            x_13.clone(),
+            x_14.clone(),
+            x_15.clone(),
+            x_16.clone(),
+            x_18.clone(),
+            x_19.clone(),
+            x_20.clone(),
+            x_21.clone(),
+            x_22.clone(),
+            x_23.clone(),
+            x_24.clone(),
+            x_25.clone(),
+            x_26.clone(),
+            x_27.clone(),
+            x_40.clone(),
+            x_29.clone(),
+            x_31.clone(),
+            x_32.clone(),
+            x_35.clone(),
+            x_36.clone(),
+        ],
+        7,
+    )
+    .u8(0, x_5)
+    .u8(1, x_7)
+    .u8(2, x_17)
+    .u8(3, x_30)
+    .u8(4, x_33)
+    .u8(5, x_34)
+    .u8(6, x_37)
+    .finish();
+    let mut x_41 = x_42.clone();
+    return x_41;
+}
+
+/// `Lake.PackageConfig.licenseFiles._proj._redArg._lam_3` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lake_packageconfig_licensefiles_proj_redarg_lam_3(p_1: &lean_obj::Obj) -> lean_obj::Obj {
+    let mut _x_1 = p_1.clone();
+    let _x_2 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(1));
+    let _x_3 = lean_obj::Value::into_obj(lean_obj::LArray::<lean_obj::Obj>::new());
+    let x_4 = c_l_lake_instinhabitedpackageconfig_default_redarg_closed_6();
+    return x_4;
+}
+
+/// `Lake.PackageConfig.lintDriver._proj._redArg._lam_0` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lake_packageconfig_lintdriver_proj_redarg_lam_0(p_1: &lean_obj::Obj) -> lean_obj::Obj {
+    let mut x_1 = p_1.clone();
+    let x_2 = x_1.ctor().expect("a constructor object").field(14).clone();
+    return x_2;
+}
+
+/// `Lake.PackageConfig.lintDriver._proj._redArg._lam_1` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lake_packageconfig_lintdriver_proj_redarg_lam_1(
+    p_1: lean_obj::Obj,
+    p_2: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2;
+    let x_3 = x_2.ctor().expect("a constructor object").field(0).clone();
+    let x_4 = x_2.ctor().expect("a constructor object").field(1).clone();
+    let x_5 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 0)
+    };
+    let x_6 = x_2.ctor().expect("a constructor object").field(2).clone();
+    let x_7 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 1)
+    };
+    let x_8 = x_2.ctor().expect("a constructor object").field(3).clone();
+    let x_9 = x_2.ctor().expect("a constructor object").field(4).clone();
+    let x_10 = x_2.ctor().expect("a constructor object").field(5).clone();
+    let x_11 = x_2.ctor().expect("a constructor object").field(6).clone();
+    let x_12 = x_2.ctor().expect("a constructor object").field(7).clone();
+    let x_13 = x_2.ctor().expect("a constructor object").field(8).clone();
+    let x_14 = x_2.ctor().expect("a constructor object").field(9).clone();
+    let x_15 = x_2.ctor().expect("a constructor object").field(10).clone();
+    let x_16 = x_2.ctor().expect("a constructor object").field(11).clone();
+    let x_17 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 2)
+    };
+    let x_18 = x_2.ctor().expect("a constructor object").field(12).clone();
+    let x_19 = x_2.ctor().expect("a constructor object").field(13).clone();
+    let x_20 = x_2.ctor().expect("a constructor object").field(15).clone();
+    let x_21 = x_2.ctor().expect("a constructor object").field(16).clone();
+    let x_22 = x_2.ctor().expect("a constructor object").field(17).clone();
+    let x_23 = x_2.ctor().expect("a constructor object").field(18).clone();
+    let x_24 = x_2.ctor().expect("a constructor object").field(19).clone();
+    let x_25 = x_2.ctor().expect("a constructor object").field(20).clone();
+    let x_26 = x_2.ctor().expect("a constructor object").field(21).clone();
+    let x_27 = x_2.ctor().expect("a constructor object").field(22).clone();
+    let x_28 = x_2.ctor().expect("a constructor object").field(23).clone();
+    let x_29 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 3)
+    };
+    let x_30 = x_2.ctor().expect("a constructor object").field(24).clone();
+    let x_31 = x_2.ctor().expect("a constructor object").field(25).clone();
+    let x_32 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 4)
+    };
+    let x_33 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 5)
+    };
+    let x_34 = x_2.ctor().expect("a constructor object").field(26).clone();
+    let x_35 = x_2.ctor().expect("a constructor object").field(27).clone();
+    let x_36 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 6)
+    };
+    let mut _x_37 = lean_obj::Obj::boxed(0);
+    let mut x_40 = lean_obj::Obj::new_ctor(
+        0,
+        [
+            x_3.clone(),
+            x_4.clone(),
+            x_6.clone(),
+            x_8.clone(),
+            x_9.clone(),
+            x_10.clone(),
+            x_11.clone(),
+            x_12.clone(),
+            x_13.clone(),
+            x_14.clone(),
+            x_15.clone(),
+            x_16.clone(),
+            x_18.clone(),
+            x_19.clone(),
+            x_1.clone(),
+            x_20.clone(),
+            x_21.clone(),
+            x_22.clone(),
+            x_23.clone(),
+            x_24.clone(),
+            x_25.clone(),
+            x_26.clone(),
+            x_27.clone(),
+            x_28.clone(),
+            x_30.clone(),
+            x_31.clone(),
+            x_34.clone(),
+            x_35.clone(),
+        ],
+        7,
+    )
+    .u8(0, x_5)
+    .u8(1, x_7)
+    .u8(2, x_17)
+    .u8(3, x_29)
+    .u8(4, x_32)
+    .u8(5, x_33)
+    .u8(6, x_36)
+    .finish();
+    let mut x_39 = x_40.clone();
+    return x_39;
+}
+
+/// `Lake.PackageConfig.lintDriver._proj._redArg._lam_2` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lake_packageconfig_lintdriver_proj_redarg_lam_2(
+    p_1: lean_obj::Obj,
+    p_2: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2;
+    let x_3 = x_2.ctor().expect("a constructor object").field(0).clone();
+    let x_4 = x_2.ctor().expect("a constructor object").field(1).clone();
+    let x_5 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 0)
+    };
+    let x_6 = x_2.ctor().expect("a constructor object").field(2).clone();
+    let x_7 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 1)
+    };
+    let x_8 = x_2.ctor().expect("a constructor object").field(3).clone();
+    let x_9 = x_2.ctor().expect("a constructor object").field(4).clone();
+    let x_10 = x_2.ctor().expect("a constructor object").field(5).clone();
+    let x_11 = x_2.ctor().expect("a constructor object").field(6).clone();
+    let x_12 = x_2.ctor().expect("a constructor object").field(7).clone();
+    let x_13 = x_2.ctor().expect("a constructor object").field(8).clone();
+    let x_14 = x_2.ctor().expect("a constructor object").field(9).clone();
+    let x_15 = x_2.ctor().expect("a constructor object").field(10).clone();
+    let x_16 = x_2.ctor().expect("a constructor object").field(11).clone();
+    let x_17 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 2)
+    };
+    let x_18 = x_2.ctor().expect("a constructor object").field(12).clone();
+    let x_19 = x_2.ctor().expect("a constructor object").field(13).clone();
+    let x_20 = x_2.ctor().expect("a constructor object").field(14).clone();
+    let x_21 = x_2.ctor().expect("a constructor object").field(15).clone();
+    let x_22 = x_2.ctor().expect("a constructor object").field(16).clone();
+    let x_23 = x_2.ctor().expect("a constructor object").field(17).clone();
+    let x_24 = x_2.ctor().expect("a constructor object").field(18).clone();
+    let x_25 = x_2.ctor().expect("a constructor object").field(19).clone();
+    let x_26 = x_2.ctor().expect("a constructor object").field(20).clone();
+    let x_27 = x_2.ctor().expect("a constructor object").field(21).clone();
+    let x_28 = x_2.ctor().expect("a constructor object").field(22).clone();
+    let x_29 = x_2.ctor().expect("a constructor object").field(23).clone();
+    let x_30 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 3)
+    };
+    let x_31 = x_2.ctor().expect("a constructor object").field(24).clone();
+    let x_32 = x_2.ctor().expect("a constructor object").field(25).clone();
+    let x_33 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 4)
+    };
+    let x_34 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 5)
+    };
+    let x_35 = x_2.ctor().expect("a constructor object").field(26).clone();
+    let x_36 = x_2.ctor().expect("a constructor object").field(27).clone();
+    let x_37 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 6)
+    };
+    let mut _x_38 = lean_obj::Obj::boxed(0);
+    let x_40 =
+        <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_1).apply(vec![x_20.clone()]);
+    let mut x_42 = lean_obj::Obj::new_ctor(
+        0,
+        [
+            x_3.clone(),
+            x_4.clone(),
+            x_6.clone(),
+            x_8.clone(),
+            x_9.clone(),
+            x_10.clone(),
+            x_11.clone(),
+            x_12.clone(),
+            x_13.clone(),
+            x_14.clone(),
+            x_15.clone(),
+            x_16.clone(),
+            x_18.clone(),
+            x_19.clone(),
+            x_40.clone(),
+            x_21.clone(),
+            x_22.clone(),
+            x_23.clone(),
+            x_24.clone(),
+            x_25.clone(),
+            x_26.clone(),
+            x_27.clone(),
+            x_28.clone(),
+            x_29.clone(),
+            x_31.clone(),
+            x_32.clone(),
+            x_35.clone(),
+            x_36.clone(),
+        ],
+        7,
+    )
+    .u8(0, x_5)
+    .u8(1, x_7)
+    .u8(2, x_17)
+    .u8(3, x_30)
+    .u8(4, x_33)
+    .u8(5, x_34)
+    .u8(6, x_37)
+    .finish();
+    let mut x_41 = x_42.clone();
+    return x_41;
+}
+
+/// `Lake.PackageConfig.lintDriverArgs._proj._redArg._lam_0` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lake_packageconfig_lintdriverargs_proj_redarg_lam_0(
+    p_1: &lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1.clone();
+    let x_2 = x_1.ctor().expect("a constructor object").field(15).clone();
+    return x_2;
+}
+
+/// `Lake.PackageConfig.lintDriverArgs._proj._redArg._lam_1` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lake_packageconfig_lintdriverargs_proj_redarg_lam_1(
+    p_1: lean_obj::Obj,
+    p_2: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2;
+    let x_3 = x_2.ctor().expect("a constructor object").field(0).clone();
+    let x_4 = x_2.ctor().expect("a constructor object").field(1).clone();
+    let x_5 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 0)
+    };
+    let x_6 = x_2.ctor().expect("a constructor object").field(2).clone();
+    let x_7 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 1)
+    };
+    let x_8 = x_2.ctor().expect("a constructor object").field(3).clone();
+    let x_9 = x_2.ctor().expect("a constructor object").field(4).clone();
+    let x_10 = x_2.ctor().expect("a constructor object").field(5).clone();
+    let x_11 = x_2.ctor().expect("a constructor object").field(6).clone();
+    let x_12 = x_2.ctor().expect("a constructor object").field(7).clone();
+    let x_13 = x_2.ctor().expect("a constructor object").field(8).clone();
+    let x_14 = x_2.ctor().expect("a constructor object").field(9).clone();
+    let x_15 = x_2.ctor().expect("a constructor object").field(10).clone();
+    let x_16 = x_2.ctor().expect("a constructor object").field(11).clone();
+    let x_17 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 2)
+    };
+    let x_18 = x_2.ctor().expect("a constructor object").field(12).clone();
+    let x_19 = x_2.ctor().expect("a constructor object").field(13).clone();
+    let x_20 = x_2.ctor().expect("a constructor object").field(14).clone();
+    let x_21 = x_2.ctor().expect("a constructor object").field(16).clone();
+    let x_22 = x_2.ctor().expect("a constructor object").field(17).clone();
+    let x_23 = x_2.ctor().expect("a constructor object").field(18).clone();
+    let x_24 = x_2.ctor().expect("a constructor object").field(19).clone();
+    let x_25 = x_2.ctor().expect("a constructor object").field(20).clone();
+    let x_26 = x_2.ctor().expect("a constructor object").field(21).clone();
+    let x_27 = x_2.ctor().expect("a constructor object").field(22).clone();
+    let x_28 = x_2.ctor().expect("a constructor object").field(23).clone();
+    let x_29 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 3)
+    };
+    let x_30 = x_2.ctor().expect("a constructor object").field(24).clone();
+    let x_31 = x_2.ctor().expect("a constructor object").field(25).clone();
+    let x_32 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 4)
+    };
+    let x_33 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 5)
+    };
+    let x_34 = x_2.ctor().expect("a constructor object").field(26).clone();
+    let x_35 = x_2.ctor().expect("a constructor object").field(27).clone();
+    let x_36 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 6)
+    };
+    let mut _x_37 = lean_obj::Obj::boxed(0);
+    let mut x_40 = lean_obj::Obj::new_ctor(
+        0,
+        [
+            x_3.clone(),
+            x_4.clone(),
+            x_6.clone(),
+            x_8.clone(),
+            x_9.clone(),
+            x_10.clone(),
+            x_11.clone(),
+            x_12.clone(),
+            x_13.clone(),
+            x_14.clone(),
+            x_15.clone(),
+            x_16.clone(),
+            x_18.clone(),
+            x_19.clone(),
+            x_20.clone(),
+            x_1.clone(),
+            x_21.clone(),
+            x_22.clone(),
+            x_23.clone(),
+            x_24.clone(),
+            x_25.clone(),
+            x_26.clone(),
+            x_27.clone(),
+            x_28.clone(),
+            x_30.clone(),
+            x_31.clone(),
+            x_34.clone(),
+            x_35.clone(),
+        ],
+        7,
+    )
+    .u8(0, x_5)
+    .u8(1, x_7)
+    .u8(2, x_17)
+    .u8(3, x_29)
+    .u8(4, x_32)
+    .u8(5, x_33)
+    .u8(6, x_36)
+    .finish();
+    let mut x_39 = x_40.clone();
+    return x_39;
+}
+
+/// `Lake.PackageConfig.lintDriverArgs._proj._redArg._lam_2` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lake_packageconfig_lintdriverargs_proj_redarg_lam_2(
+    p_1: lean_obj::Obj,
+    p_2: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2;
+    let x_3 = x_2.ctor().expect("a constructor object").field(0).clone();
+    let x_4 = x_2.ctor().expect("a constructor object").field(1).clone();
+    let x_5 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 0)
+    };
+    let x_6 = x_2.ctor().expect("a constructor object").field(2).clone();
+    let x_7 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 1)
+    };
+    let x_8 = x_2.ctor().expect("a constructor object").field(3).clone();
+    let x_9 = x_2.ctor().expect("a constructor object").field(4).clone();
+    let x_10 = x_2.ctor().expect("a constructor object").field(5).clone();
+    let x_11 = x_2.ctor().expect("a constructor object").field(6).clone();
+    let x_12 = x_2.ctor().expect("a constructor object").field(7).clone();
+    let x_13 = x_2.ctor().expect("a constructor object").field(8).clone();
+    let x_14 = x_2.ctor().expect("a constructor object").field(9).clone();
+    let x_15 = x_2.ctor().expect("a constructor object").field(10).clone();
+    let x_16 = x_2.ctor().expect("a constructor object").field(11).clone();
+    let x_17 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 2)
+    };
+    let x_18 = x_2.ctor().expect("a constructor object").field(12).clone();
+    let x_19 = x_2.ctor().expect("a constructor object").field(13).clone();
+    let x_20 = x_2.ctor().expect("a constructor object").field(14).clone();
+    let x_21 = x_2.ctor().expect("a constructor object").field(15).clone();
+    let x_22 = x_2.ctor().expect("a constructor object").field(16).clone();
+    let x_23 = x_2.ctor().expect("a constructor object").field(17).clone();
+    let x_24 = x_2.ctor().expect("a constructor object").field(18).clone();
+    let x_25 = x_2.ctor().expect("a constructor object").field(19).clone();
+    let x_26 = x_2.ctor().expect("a constructor object").field(20).clone();
+    let x_27 = x_2.ctor().expect("a constructor object").field(21).clone();
+    let x_28 = x_2.ctor().expect("a constructor object").field(22).clone();
+    let x_29 = x_2.ctor().expect("a constructor object").field(23).clone();
+    let x_30 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 3)
+    };
+    let x_31 = x_2.ctor().expect("a constructor object").field(24).clone();
+    let x_32 = x_2.ctor().expect("a constructor object").field(25).clone();
+    let x_33 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 4)
+    };
+    let x_34 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 5)
+    };
+    let x_35 = x_2.ctor().expect("a constructor object").field(26).clone();
+    let x_36 = x_2.ctor().expect("a constructor object").field(27).clone();
+    let x_37 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 6)
+    };
+    let mut _x_38 = lean_obj::Obj::boxed(0);
+    let x_40 =
+        <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_1).apply(vec![x_21.clone()]);
+    let mut x_42 = lean_obj::Obj::new_ctor(
+        0,
+        [
+            x_3.clone(),
+            x_4.clone(),
+            x_6.clone(),
+            x_8.clone(),
+            x_9.clone(),
+            x_10.clone(),
+            x_11.clone(),
+            x_12.clone(),
+            x_13.clone(),
+            x_14.clone(),
+            x_15.clone(),
+            x_16.clone(),
+            x_18.clone(),
+            x_19.clone(),
+            x_20.clone(),
+            x_40.clone(),
+            x_22.clone(),
+            x_23.clone(),
+            x_24.clone(),
+            x_25.clone(),
+            x_26.clone(),
+            x_27.clone(),
+            x_28.clone(),
+            x_29.clone(),
+            x_31.clone(),
+            x_32.clone(),
+            x_35.clone(),
+            x_36.clone(),
+        ],
+        7,
+    )
+    .u8(0, x_5)
+    .u8(1, x_7)
+    .u8(2, x_17)
+    .u8(3, x_30)
+    .u8(4, x_33)
+    .u8(5, x_34)
+    .u8(6, x_37)
+    .finish();
+    let mut x_41 = x_42.clone();
+    return x_41;
+}
+
+/// `Lake.PackageConfig.moreGlobalServerArgs._proj._redArg._lam_0` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lake_packageconfig_moreglobalserverargs_proj_redarg_lam_0(
+    p_1: &lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1.clone();
+    let x_2 = x_1.ctor().expect("a constructor object").field(3).clone();
+    return x_2;
+}
+
+/// `Lake.PackageConfig.moreGlobalServerArgs._proj._redArg._lam_1` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lake_packageconfig_moreglobalserverargs_proj_redarg_lam_1(
+    p_1: lean_obj::Obj,
+    p_2: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2;
+    let x_3 = x_2.ctor().expect("a constructor object").field(0).clone();
+    let x_4 = x_2.ctor().expect("a constructor object").field(1).clone();
+    let x_5 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 0)
+    };
+    let x_6 = x_2.ctor().expect("a constructor object").field(2).clone();
+    let x_7 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 1)
+    };
+    let x_8 = x_2.ctor().expect("a constructor object").field(4).clone();
+    let x_9 = x_2.ctor().expect("a constructor object").field(5).clone();
+    let x_10 = x_2.ctor().expect("a constructor object").field(6).clone();
+    let x_11 = x_2.ctor().expect("a constructor object").field(7).clone();
+    let x_12 = x_2.ctor().expect("a constructor object").field(8).clone();
+    let x_13 = x_2.ctor().expect("a constructor object").field(9).clone();
+    let x_14 = x_2.ctor().expect("a constructor object").field(10).clone();
+    let x_15 = x_2.ctor().expect("a constructor object").field(11).clone();
+    let x_16 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 2)
+    };
+    let x_17 = x_2.ctor().expect("a constructor object").field(12).clone();
+    let x_18 = x_2.ctor().expect("a constructor object").field(13).clone();
+    let x_19 = x_2.ctor().expect("a constructor object").field(14).clone();
+    let x_20 = x_2.ctor().expect("a constructor object").field(15).clone();
+    let x_21 = x_2.ctor().expect("a constructor object").field(16).clone();
+    let x_22 = x_2.ctor().expect("a constructor object").field(17).clone();
+    let x_23 = x_2.ctor().expect("a constructor object").field(18).clone();
+    let x_24 = x_2.ctor().expect("a constructor object").field(19).clone();
+    let x_25 = x_2.ctor().expect("a constructor object").field(20).clone();
+    let x_26 = x_2.ctor().expect("a constructor object").field(21).clone();
+    let x_27 = x_2.ctor().expect("a constructor object").field(22).clone();
+    let x_28 = x_2.ctor().expect("a constructor object").field(23).clone();
+    let x_29 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 3)
+    };
+    let x_30 = x_2.ctor().expect("a constructor object").field(24).clone();
+    let x_31 = x_2.ctor().expect("a constructor object").field(25).clone();
+    let x_32 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 4)
+    };
+    let x_33 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 5)
+    };
+    let x_34 = x_2.ctor().expect("a constructor object").field(26).clone();
+    let x_35 = x_2.ctor().expect("a constructor object").field(27).clone();
+    let x_36 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 6)
+    };
+    let mut _x_37 = lean_obj::Obj::boxed(0);
+    let mut x_40 = lean_obj::Obj::new_ctor(
+        0,
+        [
+            x_3.clone(),
+            x_4.clone(),
+            x_6.clone(),
+            x_1.clone(),
+            x_8.clone(),
+            x_9.clone(),
+            x_10.clone(),
+            x_11.clone(),
+            x_12.clone(),
+            x_13.clone(),
+            x_14.clone(),
+            x_15.clone(),
+            x_17.clone(),
+            x_18.clone(),
+            x_19.clone(),
+            x_20.clone(),
+            x_21.clone(),
+            x_22.clone(),
+            x_23.clone(),
+            x_24.clone(),
+            x_25.clone(),
+            x_26.clone(),
+            x_27.clone(),
+            x_28.clone(),
+            x_30.clone(),
+            x_31.clone(),
+            x_34.clone(),
+            x_35.clone(),
+        ],
+        7,
+    )
+    .u8(0, x_5)
+    .u8(1, x_7)
+    .u8(2, x_16)
+    .u8(3, x_29)
+    .u8(4, x_32)
+    .u8(5, x_33)
+    .u8(6, x_36)
+    .finish();
+    let mut x_39 = x_40.clone();
+    return x_39;
+}
+
+/// `Lake.PackageConfig.moreGlobalServerArgs._proj._redArg._lam_2` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lake_packageconfig_moreglobalserverargs_proj_redarg_lam_2(
+    p_1: lean_obj::Obj,
+    p_2: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2;
+    let x_3 = x_2.ctor().expect("a constructor object").field(0).clone();
+    let x_4 = x_2.ctor().expect("a constructor object").field(1).clone();
+    let x_5 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 0)
+    };
+    let x_6 = x_2.ctor().expect("a constructor object").field(2).clone();
+    let x_7 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 1)
+    };
+    let x_8 = x_2.ctor().expect("a constructor object").field(3).clone();
+    let x_9 = x_2.ctor().expect("a constructor object").field(4).clone();
+    let x_10 = x_2.ctor().expect("a constructor object").field(5).clone();
+    let x_11 = x_2.ctor().expect("a constructor object").field(6).clone();
+    let x_12 = x_2.ctor().expect("a constructor object").field(7).clone();
+    let x_13 = x_2.ctor().expect("a constructor object").field(8).clone();
+    let x_14 = x_2.ctor().expect("a constructor object").field(9).clone();
+    let x_15 = x_2.ctor().expect("a constructor object").field(10).clone();
+    let x_16 = x_2.ctor().expect("a constructor object").field(11).clone();
+    let x_17 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 2)
+    };
+    let x_18 = x_2.ctor().expect("a constructor object").field(12).clone();
+    let x_19 = x_2.ctor().expect("a constructor object").field(13).clone();
+    let x_20 = x_2.ctor().expect("a constructor object").field(14).clone();
+    let x_21 = x_2.ctor().expect("a constructor object").field(15).clone();
+    let x_22 = x_2.ctor().expect("a constructor object").field(16).clone();
+    let x_23 = x_2.ctor().expect("a constructor object").field(17).clone();
+    let x_24 = x_2.ctor().expect("a constructor object").field(18).clone();
+    let x_25 = x_2.ctor().expect("a constructor object").field(19).clone();
+    let x_26 = x_2.ctor().expect("a constructor object").field(20).clone();
+    let x_27 = x_2.ctor().expect("a constructor object").field(21).clone();
+    let x_28 = x_2.ctor().expect("a constructor object").field(22).clone();
+    let x_29 = x_2.ctor().expect("a constructor object").field(23).clone();
+    let x_30 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 3)
+    };
+    let x_31 = x_2.ctor().expect("a constructor object").field(24).clone();
+    let x_32 = x_2.ctor().expect("a constructor object").field(25).clone();
+    let x_33 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 4)
+    };
+    let x_34 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 5)
+    };
+    let x_35 = x_2.ctor().expect("a constructor object").field(26).clone();
+    let x_36 = x_2.ctor().expect("a constructor object").field(27).clone();
+    let x_37 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 6)
+    };
+    let mut _x_38 = lean_obj::Obj::boxed(0);
+    let x_40 =
+        <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_1).apply(vec![x_8.clone()]);
+    let mut x_42 = lean_obj::Obj::new_ctor(
+        0,
+        [
+            x_3.clone(),
+            x_4.clone(),
+            x_6.clone(),
+            x_40.clone(),
+            x_9.clone(),
+            x_10.clone(),
+            x_11.clone(),
+            x_12.clone(),
+            x_13.clone(),
+            x_14.clone(),
+            x_15.clone(),
+            x_16.clone(),
+            x_18.clone(),
+            x_19.clone(),
+            x_20.clone(),
+            x_21.clone(),
+            x_22.clone(),
+            x_23.clone(),
+            x_24.clone(),
+            x_25.clone(),
+            x_26.clone(),
+            x_27.clone(),
+            x_28.clone(),
+            x_29.clone(),
+            x_31.clone(),
+            x_32.clone(),
+            x_35.clone(),
+            x_36.clone(),
+        ],
+        7,
+    )
+    .u8(0, x_5)
+    .u8(1, x_7)
+    .u8(2, x_17)
+    .u8(3, x_30)
+    .u8(4, x_33)
+    .u8(5, x_34)
+    .u8(6, x_37)
+    .finish();
+    let mut x_41 = x_42.clone();
+    return x_41;
+}
+
+/// `Lake.PackageConfig.moreGlobalServerArgs._proj._redArg._lam_3` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lake_packageconfig_moreglobalserverargs_proj_redarg_lam_3(
+    p_1: &lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut _x_1 = p_1.clone();
+    let x_2 = c_l_lake_packageconfig_moreglobalserverargs_proj_redarg_lam_3_closed_0();
+    return x_2;
+}
+
+/// `Lake.PackageConfig.nativeLibDir._proj._redArg._lam_0` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lake_packageconfig_nativelibdir_proj_redarg_lam_0(p_1: &lean_obj::Obj) -> lean_obj::Obj {
+    let mut x_1 = p_1.clone();
+    let x_2 = x_1.ctor().expect("a constructor object").field(7).clone();
+    return x_2;
+}
+
+/// `Lake.PackageConfig.nativeLibDir._proj._redArg._lam_1` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lake_packageconfig_nativelibdir_proj_redarg_lam_1(
+    p_1: lean_obj::Obj,
+    p_2: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2;
+    let x_3 = x_2.ctor().expect("a constructor object").field(0).clone();
+    let x_4 = x_2.ctor().expect("a constructor object").field(1).clone();
+    let x_5 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 0)
+    };
+    let x_6 = x_2.ctor().expect("a constructor object").field(2).clone();
+    let x_7 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 1)
+    };
+    let x_8 = x_2.ctor().expect("a constructor object").field(3).clone();
+    let x_9 = x_2.ctor().expect("a constructor object").field(4).clone();
+    let x_10 = x_2.ctor().expect("a constructor object").field(5).clone();
+    let x_11 = x_2.ctor().expect("a constructor object").field(6).clone();
+    let x_12 = x_2.ctor().expect("a constructor object").field(8).clone();
+    let x_13 = x_2.ctor().expect("a constructor object").field(9).clone();
+    let x_14 = x_2.ctor().expect("a constructor object").field(10).clone();
+    let x_15 = x_2.ctor().expect("a constructor object").field(11).clone();
+    let x_16 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 2)
+    };
+    let x_17 = x_2.ctor().expect("a constructor object").field(12).clone();
+    let x_18 = x_2.ctor().expect("a constructor object").field(13).clone();
+    let x_19 = x_2.ctor().expect("a constructor object").field(14).clone();
+    let x_20 = x_2.ctor().expect("a constructor object").field(15).clone();
+    let x_21 = x_2.ctor().expect("a constructor object").field(16).clone();
+    let x_22 = x_2.ctor().expect("a constructor object").field(17).clone();
+    let x_23 = x_2.ctor().expect("a constructor object").field(18).clone();
+    let x_24 = x_2.ctor().expect("a constructor object").field(19).clone();
+    let x_25 = x_2.ctor().expect("a constructor object").field(20).clone();
+    let x_26 = x_2.ctor().expect("a constructor object").field(21).clone();
+    let x_27 = x_2.ctor().expect("a constructor object").field(22).clone();
+    let x_28 = x_2.ctor().expect("a constructor object").field(23).clone();
+    let x_29 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 3)
+    };
+    let x_30 = x_2.ctor().expect("a constructor object").field(24).clone();
+    let x_31 = x_2.ctor().expect("a constructor object").field(25).clone();
+    let x_32 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 4)
+    };
+    let x_33 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 5)
+    };
+    let x_34 = x_2.ctor().expect("a constructor object").field(26).clone();
+    let x_35 = x_2.ctor().expect("a constructor object").field(27).clone();
+    let x_36 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 6)
+    };
+    let mut _x_37 = lean_obj::Obj::boxed(0);
+    let mut x_40 = lean_obj::Obj::new_ctor(
+        0,
+        [
+            x_3.clone(),
+            x_4.clone(),
+            x_6.clone(),
+            x_8.clone(),
+            x_9.clone(),
+            x_10.clone(),
+            x_11.clone(),
+            x_1.clone(),
+            x_12.clone(),
+            x_13.clone(),
+            x_14.clone(),
+            x_15.clone(),
+            x_17.clone(),
+            x_18.clone(),
+            x_19.clone(),
+            x_20.clone(),
+            x_21.clone(),
+            x_22.clone(),
+            x_23.clone(),
+            x_24.clone(),
+            x_25.clone(),
+            x_26.clone(),
+            x_27.clone(),
+            x_28.clone(),
+            x_30.clone(),
+            x_31.clone(),
+            x_34.clone(),
+            x_35.clone(),
+        ],
+        7,
+    )
+    .u8(0, x_5)
+    .u8(1, x_7)
+    .u8(2, x_16)
+    .u8(3, x_29)
+    .u8(4, x_32)
+    .u8(5, x_33)
+    .u8(6, x_36)
+    .finish();
+    let mut x_39 = x_40.clone();
+    return x_39;
+}
+
+/// `Lake.PackageConfig.nativeLibDir._proj._redArg._lam_2` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lake_packageconfig_nativelibdir_proj_redarg_lam_2(
+    p_1: lean_obj::Obj,
+    p_2: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2;
+    let x_3 = x_2.ctor().expect("a constructor object").field(0).clone();
+    let x_4 = x_2.ctor().expect("a constructor object").field(1).clone();
+    let x_5 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 0)
+    };
+    let x_6 = x_2.ctor().expect("a constructor object").field(2).clone();
+    let x_7 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 1)
+    };
+    let x_8 = x_2.ctor().expect("a constructor object").field(3).clone();
+    let x_9 = x_2.ctor().expect("a constructor object").field(4).clone();
+    let x_10 = x_2.ctor().expect("a constructor object").field(5).clone();
+    let x_11 = x_2.ctor().expect("a constructor object").field(6).clone();
+    let x_12 = x_2.ctor().expect("a constructor object").field(7).clone();
+    let x_13 = x_2.ctor().expect("a constructor object").field(8).clone();
+    let x_14 = x_2.ctor().expect("a constructor object").field(9).clone();
+    let x_15 = x_2.ctor().expect("a constructor object").field(10).clone();
+    let x_16 = x_2.ctor().expect("a constructor object").field(11).clone();
+    let x_17 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 2)
+    };
+    let x_18 = x_2.ctor().expect("a constructor object").field(12).clone();
+    let x_19 = x_2.ctor().expect("a constructor object").field(13).clone();
+    let x_20 = x_2.ctor().expect("a constructor object").field(14).clone();
+    let x_21 = x_2.ctor().expect("a constructor object").field(15).clone();
+    let x_22 = x_2.ctor().expect("a constructor object").field(16).clone();
+    let x_23 = x_2.ctor().expect("a constructor object").field(17).clone();
+    let x_24 = x_2.ctor().expect("a constructor object").field(18).clone();
+    let x_25 = x_2.ctor().expect("a constructor object").field(19).clone();
+    let x_26 = x_2.ctor().expect("a constructor object").field(20).clone();
+    let x_27 = x_2.ctor().expect("a constructor object").field(21).clone();
+    let x_28 = x_2.ctor().expect("a constructor object").field(22).clone();
+    let x_29 = x_2.ctor().expect("a constructor object").field(23).clone();
+    let x_30 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 3)
+    };
+    let x_31 = x_2.ctor().expect("a constructor object").field(24).clone();
+    let x_32 = x_2.ctor().expect("a constructor object").field(25).clone();
+    let x_33 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 4)
+    };
+    let x_34 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 5)
+    };
+    let x_35 = x_2.ctor().expect("a constructor object").field(26).clone();
+    let x_36 = x_2.ctor().expect("a constructor object").field(27).clone();
+    let x_37 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 6)
+    };
+    let mut _x_38 = lean_obj::Obj::boxed(0);
+    let x_40 =
+        <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_1).apply(vec![x_12.clone()]);
+    let mut x_42 = lean_obj::Obj::new_ctor(
+        0,
+        [
+            x_3.clone(),
+            x_4.clone(),
+            x_6.clone(),
+            x_8.clone(),
+            x_9.clone(),
+            x_10.clone(),
+            x_11.clone(),
+            x_40.clone(),
+            x_13.clone(),
+            x_14.clone(),
+            x_15.clone(),
+            x_16.clone(),
+            x_18.clone(),
+            x_19.clone(),
+            x_20.clone(),
+            x_21.clone(),
+            x_22.clone(),
+            x_23.clone(),
+            x_24.clone(),
+            x_25.clone(),
+            x_26.clone(),
+            x_27.clone(),
+            x_28.clone(),
+            x_29.clone(),
+            x_31.clone(),
+            x_32.clone(),
+            x_35.clone(),
+            x_36.clone(),
+        ],
+        7,
+    )
+    .u8(0, x_5)
+    .u8(1, x_7)
+    .u8(2, x_17)
+    .u8(3, x_30)
+    .u8(4, x_33)
+    .u8(5, x_34)
+    .u8(6, x_37)
+    .finish();
+    let mut x_41 = x_42.clone();
+    return x_41;
+}
+
+/// `Lake.PackageConfig.nativeLibDir._proj._redArg._lam_3` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lake_packageconfig_nativelibdir_proj_redarg_lam_3(p_1: &lean_obj::Obj) -> lean_obj::Obj {
+    let mut _x_1 = p_1.clone();
+    let x_2 = G_L_LAKE_DEFAULTNATIVELIBDIR.get().clone();
+    return x_2;
+}
+
+/// `Lake.PackageConfig.precompileModules._proj._redArg._lam_0` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lake_packageconfig_precompilemodules_proj_redarg_lam_0(p_1: &lean_obj::Obj) -> u8 {
+    let mut x_1 = p_1.clone();
+    let x_2 = {
+        let c = x_1.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 1)
+    };
+    return x_2;
+}
+
+/// `Lake.PackageConfig.precompileModules._proj._redArg._lam_1` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lake_packageconfig_precompilemodules_proj_redarg_lam_1(
+    p_1: u8,
+    p_2: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2;
+    let x_3 = x_2.ctor().expect("a constructor object").field(0).clone();
+    let x_4 = x_2.ctor().expect("a constructor object").field(1).clone();
+    let x_5 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 0)
+    };
+    let x_6 = x_2.ctor().expect("a constructor object").field(2).clone();
+    let x_7 = x_2.ctor().expect("a constructor object").field(3).clone();
+    let x_8 = x_2.ctor().expect("a constructor object").field(4).clone();
+    let x_9 = x_2.ctor().expect("a constructor object").field(5).clone();
+    let x_10 = x_2.ctor().expect("a constructor object").field(6).clone();
+    let x_11 = x_2.ctor().expect("a constructor object").field(7).clone();
+    let x_12 = x_2.ctor().expect("a constructor object").field(8).clone();
+    let x_13 = x_2.ctor().expect("a constructor object").field(9).clone();
+    let x_14 = x_2.ctor().expect("a constructor object").field(10).clone();
+    let x_15 = x_2.ctor().expect("a constructor object").field(11).clone();
+    let x_16 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 2)
+    };
+    let x_17 = x_2.ctor().expect("a constructor object").field(12).clone();
+    let x_18 = x_2.ctor().expect("a constructor object").field(13).clone();
+    let x_19 = x_2.ctor().expect("a constructor object").field(14).clone();
+    let x_20 = x_2.ctor().expect("a constructor object").field(15).clone();
+    let x_21 = x_2.ctor().expect("a constructor object").field(16).clone();
+    let x_22 = x_2.ctor().expect("a constructor object").field(17).clone();
+    let x_23 = x_2.ctor().expect("a constructor object").field(18).clone();
+    let x_24 = x_2.ctor().expect("a constructor object").field(19).clone();
+    let x_25 = x_2.ctor().expect("a constructor object").field(20).clone();
+    let x_26 = x_2.ctor().expect("a constructor object").field(21).clone();
+    let x_27 = x_2.ctor().expect("a constructor object").field(22).clone();
+    let x_28 = x_2.ctor().expect("a constructor object").field(23).clone();
+    let x_29 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 3)
+    };
+    let x_30 = x_2.ctor().expect("a constructor object").field(24).clone();
+    let x_31 = x_2.ctor().expect("a constructor object").field(25).clone();
+    let x_32 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 4)
+    };
+    let x_33 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 5)
+    };
+    let x_34 = x_2.ctor().expect("a constructor object").field(26).clone();
+    let x_35 = x_2.ctor().expect("a constructor object").field(27).clone();
+    let x_36 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 6)
+    };
+    let mut _x_37 = lean_obj::Obj::boxed(0);
+    let mut x_40 = lean_obj::Obj::new_ctor(
+        0,
+        [
+            x_3.clone(),
+            x_4.clone(),
+            x_6.clone(),
+            x_7.clone(),
+            x_8.clone(),
+            x_9.clone(),
+            x_10.clone(),
+            x_11.clone(),
+            x_12.clone(),
+            x_13.clone(),
+            x_14.clone(),
+            x_15.clone(),
+            x_17.clone(),
+            x_18.clone(),
+            x_19.clone(),
+            x_20.clone(),
+            x_21.clone(),
+            x_22.clone(),
+            x_23.clone(),
+            x_24.clone(),
+            x_25.clone(),
+            x_26.clone(),
+            x_27.clone(),
+            x_28.clone(),
+            x_30.clone(),
+            x_31.clone(),
+            x_34.clone(),
+            x_35.clone(),
+        ],
+        7,
+    )
+    .u8(0, x_5)
+    .u8(2, x_16)
+    .u8(3, x_29)
+    .u8(4, x_32)
+    .u8(5, x_33)
+    .u8(6, x_36)
+    .finish();
+    let mut x_39 = x_40.clone();
+    {
+        let n = x_39.ctor().expect("a constructor object").num_objs();
+        x_39.make_mut()
+            .expect("a constructor object")
+            .set_u8(8 * (28 - n) + 1, x_1);
+    }
+    return x_39;
+}
+
+/// `Lake.PackageConfig.precompileModules._proj._redArg._lam_2` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lake_packageconfig_precompilemodules_proj_redarg_lam_2(
+    p_1: lean_obj::Obj,
+    p_2: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2;
+    let x_3 = x_2.ctor().expect("a constructor object").field(0).clone();
+    let x_4 = x_2.ctor().expect("a constructor object").field(1).clone();
+    let x_5 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 0)
+    };
+    let x_6 = x_2.ctor().expect("a constructor object").field(2).clone();
+    let x_7 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 1)
+    };
+    let x_8 = x_2.ctor().expect("a constructor object").field(3).clone();
+    let x_9 = x_2.ctor().expect("a constructor object").field(4).clone();
+    let x_10 = x_2.ctor().expect("a constructor object").field(5).clone();
+    let x_11 = x_2.ctor().expect("a constructor object").field(6).clone();
+    let x_12 = x_2.ctor().expect("a constructor object").field(7).clone();
+    let x_13 = x_2.ctor().expect("a constructor object").field(8).clone();
+    let x_14 = x_2.ctor().expect("a constructor object").field(9).clone();
+    let x_15 = x_2.ctor().expect("a constructor object").field(10).clone();
+    let x_16 = x_2.ctor().expect("a constructor object").field(11).clone();
+    let x_17 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 2)
+    };
+    let x_18 = x_2.ctor().expect("a constructor object").field(12).clone();
+    let x_19 = x_2.ctor().expect("a constructor object").field(13).clone();
+    let x_20 = x_2.ctor().expect("a constructor object").field(14).clone();
+    let x_21 = x_2.ctor().expect("a constructor object").field(15).clone();
+    let x_22 = x_2.ctor().expect("a constructor object").field(16).clone();
+    let x_23 = x_2.ctor().expect("a constructor object").field(17).clone();
+    let x_24 = x_2.ctor().expect("a constructor object").field(18).clone();
+    let x_25 = x_2.ctor().expect("a constructor object").field(19).clone();
+    let x_26 = x_2.ctor().expect("a constructor object").field(20).clone();
+    let x_27 = x_2.ctor().expect("a constructor object").field(21).clone();
+    let x_28 = x_2.ctor().expect("a constructor object").field(22).clone();
+    let x_29 = x_2.ctor().expect("a constructor object").field(23).clone();
+    let x_30 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 3)
+    };
+    let x_31 = x_2.ctor().expect("a constructor object").field(24).clone();
+    let x_32 = x_2.ctor().expect("a constructor object").field(25).clone();
+    let x_33 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 4)
+    };
+    let x_34 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 5)
+    };
+    let x_35 = x_2.ctor().expect("a constructor object").field(26).clone();
+    let x_36 = x_2.ctor().expect("a constructor object").field(27).clone();
+    let x_37 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 6)
+    };
+    let mut _x_38 = lean_obj::Obj::boxed(0);
+    let x_40 = lean_obj::Obj::boxed(x_7 as usize);
+    let x_41 =
+        <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_1).apply(vec![x_40.clone()]);
+    let mut x_44 = lean_obj::Obj::new_ctor(
+        0,
+        [
+            x_3.clone(),
+            x_4.clone(),
+            x_6.clone(),
+            x_8.clone(),
+            x_9.clone(),
+            x_10.clone(),
+            x_11.clone(),
+            x_12.clone(),
+            x_13.clone(),
+            x_14.clone(),
+            x_15.clone(),
+            x_16.clone(),
+            x_18.clone(),
+            x_19.clone(),
+            x_20.clone(),
+            x_21.clone(),
+            x_22.clone(),
+            x_23.clone(),
+            x_24.clone(),
+            x_25.clone(),
+            x_26.clone(),
+            x_27.clone(),
+            x_28.clone(),
+            x_29.clone(),
+            x_31.clone(),
+            x_32.clone(),
+            x_35.clone(),
+            x_36.clone(),
+        ],
+        7,
+    )
+    .u8(0, x_5)
+    .finish();
+    let mut x_42 = x_44.clone();
+    let x_43 = <u8 as lean_obj::ffi::FromBoxed>::from_boxed(x_41.clone());
+    {
+        let n = x_42.ctor().expect("a constructor object").num_objs();
+        x_42.make_mut()
+            .expect("a constructor object")
+            .set_u8(8 * (28 - n) + 1, x_43);
+    }
+    {
+        let n = x_42.ctor().expect("a constructor object").num_objs();
+        x_42.make_mut()
+            .expect("a constructor object")
+            .set_u8(8 * (28 - n) + 2, x_17);
+    }
+    {
+        let n = x_42.ctor().expect("a constructor object").num_objs();
+        x_42.make_mut()
+            .expect("a constructor object")
+            .set_u8(8 * (28 - n) + 3, x_30);
+    }
+    {
+        let n = x_42.ctor().expect("a constructor object").num_objs();
+        x_42.make_mut()
+            .expect("a constructor object")
+            .set_u8(8 * (28 - n) + 4, x_33);
+    }
+    {
+        let n = x_42.ctor().expect("a constructor object").num_objs();
+        x_42.make_mut()
+            .expect("a constructor object")
+            .set_u8(8 * (28 - n) + 5, x_34);
+    }
+    {
+        let n = x_42.ctor().expect("a constructor object").num_objs();
+        x_42.make_mut()
+            .expect("a constructor object")
+            .set_u8(8 * (28 - n) + 6, x_37);
+    }
+    return x_42;
+}
+
+/// `Lake.PackageConfig.preferReleaseBuild._proj._redArg._lam_0` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lake_packageconfig_preferreleasebuild_proj_redarg_lam_0(p_1: &lean_obj::Obj) -> u8 {
+    let mut x_1 = p_1.clone();
+    let x_2 = {
+        let c = x_1.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 2)
+    };
+    return x_2;
+}
+
+/// `Lake.PackageConfig.preferReleaseBuild._proj._redArg._lam_1` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lake_packageconfig_preferreleasebuild_proj_redarg_lam_1(
+    p_1: u8,
+    p_2: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2;
+    let x_3 = x_2.ctor().expect("a constructor object").field(0).clone();
+    let x_4 = x_2.ctor().expect("a constructor object").field(1).clone();
+    let x_5 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 0)
+    };
+    let x_6 = x_2.ctor().expect("a constructor object").field(2).clone();
+    let x_7 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 1)
+    };
+    let x_8 = x_2.ctor().expect("a constructor object").field(3).clone();
+    let x_9 = x_2.ctor().expect("a constructor object").field(4).clone();
+    let x_10 = x_2.ctor().expect("a constructor object").field(5).clone();
+    let x_11 = x_2.ctor().expect("a constructor object").field(6).clone();
+    let x_12 = x_2.ctor().expect("a constructor object").field(7).clone();
+    let x_13 = x_2.ctor().expect("a constructor object").field(8).clone();
+    let x_14 = x_2.ctor().expect("a constructor object").field(9).clone();
+    let x_15 = x_2.ctor().expect("a constructor object").field(10).clone();
+    let x_16 = x_2.ctor().expect("a constructor object").field(11).clone();
+    let x_17 = x_2.ctor().expect("a constructor object").field(12).clone();
+    let x_18 = x_2.ctor().expect("a constructor object").field(13).clone();
+    let x_19 = x_2.ctor().expect("a constructor object").field(14).clone();
+    let x_20 = x_2.ctor().expect("a constructor object").field(15).clone();
+    let x_21 = x_2.ctor().expect("a constructor object").field(16).clone();
+    let x_22 = x_2.ctor().expect("a constructor object").field(17).clone();
+    let x_23 = x_2.ctor().expect("a constructor object").field(18).clone();
+    let x_24 = x_2.ctor().expect("a constructor object").field(19).clone();
+    let x_25 = x_2.ctor().expect("a constructor object").field(20).clone();
+    let x_26 = x_2.ctor().expect("a constructor object").field(21).clone();
+    let x_27 = x_2.ctor().expect("a constructor object").field(22).clone();
+    let x_28 = x_2.ctor().expect("a constructor object").field(23).clone();
+    let x_29 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 3)
+    };
+    let x_30 = x_2.ctor().expect("a constructor object").field(24).clone();
+    let x_31 = x_2.ctor().expect("a constructor object").field(25).clone();
+    let x_32 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 4)
+    };
+    let x_33 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 5)
+    };
+    let x_34 = x_2.ctor().expect("a constructor object").field(26).clone();
+    let x_35 = x_2.ctor().expect("a constructor object").field(27).clone();
+    let x_36 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 6)
+    };
+    let mut _x_37 = lean_obj::Obj::boxed(0);
+    let mut x_40 = lean_obj::Obj::new_ctor(
+        0,
+        [
+            x_3.clone(),
+            x_4.clone(),
+            x_6.clone(),
+            x_8.clone(),
+            x_9.clone(),
+            x_10.clone(),
+            x_11.clone(),
+            x_12.clone(),
+            x_13.clone(),
+            x_14.clone(),
+            x_15.clone(),
+            x_16.clone(),
+            x_17.clone(),
+            x_18.clone(),
+            x_19.clone(),
+            x_20.clone(),
+            x_21.clone(),
+            x_22.clone(),
+            x_23.clone(),
+            x_24.clone(),
+            x_25.clone(),
+            x_26.clone(),
+            x_27.clone(),
+            x_28.clone(),
+            x_30.clone(),
+            x_31.clone(),
+            x_34.clone(),
+            x_35.clone(),
+        ],
+        7,
+    )
+    .u8(0, x_5)
+    .u8(1, x_7)
+    .u8(3, x_29)
+    .u8(4, x_32)
+    .u8(5, x_33)
+    .u8(6, x_36)
+    .finish();
+    let mut x_39 = x_40.clone();
+    {
+        let n = x_39.ctor().expect("a constructor object").num_objs();
+        x_39.make_mut()
+            .expect("a constructor object")
+            .set_u8(8 * (28 - n) + 2, x_1);
+    }
+    return x_39;
+}
+
+/// `Lake.PackageConfig.preferReleaseBuild._proj._redArg._lam_2` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lake_packageconfig_preferreleasebuild_proj_redarg_lam_2(
+    p_1: lean_obj::Obj,
+    p_2: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2;
+    let x_3 = x_2.ctor().expect("a constructor object").field(0).clone();
+    let x_4 = x_2.ctor().expect("a constructor object").field(1).clone();
+    let x_5 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 0)
+    };
+    let x_6 = x_2.ctor().expect("a constructor object").field(2).clone();
+    let x_7 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 1)
+    };
+    let x_8 = x_2.ctor().expect("a constructor object").field(3).clone();
+    let x_9 = x_2.ctor().expect("a constructor object").field(4).clone();
+    let x_10 = x_2.ctor().expect("a constructor object").field(5).clone();
+    let x_11 = x_2.ctor().expect("a constructor object").field(6).clone();
+    let x_12 = x_2.ctor().expect("a constructor object").field(7).clone();
+    let x_13 = x_2.ctor().expect("a constructor object").field(8).clone();
+    let x_14 = x_2.ctor().expect("a constructor object").field(9).clone();
+    let x_15 = x_2.ctor().expect("a constructor object").field(10).clone();
+    let x_16 = x_2.ctor().expect("a constructor object").field(11).clone();
+    let x_17 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 2)
+    };
+    let x_18 = x_2.ctor().expect("a constructor object").field(12).clone();
+    let x_19 = x_2.ctor().expect("a constructor object").field(13).clone();
+    let x_20 = x_2.ctor().expect("a constructor object").field(14).clone();
+    let x_21 = x_2.ctor().expect("a constructor object").field(15).clone();
+    let x_22 = x_2.ctor().expect("a constructor object").field(16).clone();
+    let x_23 = x_2.ctor().expect("a constructor object").field(17).clone();
+    let x_24 = x_2.ctor().expect("a constructor object").field(18).clone();
+    let x_25 = x_2.ctor().expect("a constructor object").field(19).clone();
+    let x_26 = x_2.ctor().expect("a constructor object").field(20).clone();
+    let x_27 = x_2.ctor().expect("a constructor object").field(21).clone();
+    let x_28 = x_2.ctor().expect("a constructor object").field(22).clone();
+    let x_29 = x_2.ctor().expect("a constructor object").field(23).clone();
+    let x_30 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 3)
+    };
+    let x_31 = x_2.ctor().expect("a constructor object").field(24).clone();
+    let x_32 = x_2.ctor().expect("a constructor object").field(25).clone();
+    let x_33 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 4)
+    };
+    let x_34 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 5)
+    };
+    let x_35 = x_2.ctor().expect("a constructor object").field(26).clone();
+    let x_36 = x_2.ctor().expect("a constructor object").field(27).clone();
+    let x_37 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 6)
+    };
+    let mut _x_38 = lean_obj::Obj::boxed(0);
+    let x_40 = lean_obj::Obj::boxed(x_17 as usize);
+    let x_41 =
+        <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_1).apply(vec![x_40.clone()]);
+    let mut x_44 = lean_obj::Obj::new_ctor(
+        0,
+        [
+            x_3.clone(),
+            x_4.clone(),
+            x_6.clone(),
+            x_8.clone(),
+            x_9.clone(),
+            x_10.clone(),
+            x_11.clone(),
+            x_12.clone(),
+            x_13.clone(),
+            x_14.clone(),
+            x_15.clone(),
+            x_16.clone(),
+            x_18.clone(),
+            x_19.clone(),
+            x_20.clone(),
+            x_21.clone(),
+            x_22.clone(),
+            x_23.clone(),
+            x_24.clone(),
+            x_25.clone(),
+            x_26.clone(),
+            x_27.clone(),
+            x_28.clone(),
+            x_29.clone(),
+            x_31.clone(),
+            x_32.clone(),
+            x_35.clone(),
+            x_36.clone(),
+        ],
+        7,
+    )
+    .u8(0, x_5)
+    .u8(1, x_7)
+    .finish();
+    let mut x_42 = x_44.clone();
+    let x_43 = <u8 as lean_obj::ffi::FromBoxed>::from_boxed(x_41.clone());
+    {
+        let n = x_42.ctor().expect("a constructor object").num_objs();
+        x_42.make_mut()
+            .expect("a constructor object")
+            .set_u8(8 * (28 - n) + 2, x_43);
+    }
+    {
+        let n = x_42.ctor().expect("a constructor object").num_objs();
+        x_42.make_mut()
+            .expect("a constructor object")
+            .set_u8(8 * (28 - n) + 3, x_30);
+    }
+    {
+        let n = x_42.ctor().expect("a constructor object").num_objs();
+        x_42.make_mut()
+            .expect("a constructor object")
+            .set_u8(8 * (28 - n) + 4, x_33);
+    }
+    {
+        let n = x_42.ctor().expect("a constructor object").num_objs();
+        x_42.make_mut()
+            .expect("a constructor object")
+            .set_u8(8 * (28 - n) + 5, x_34);
+    }
+    {
+        let n = x_42.ctor().expect("a constructor object").num_objs();
+        x_42.make_mut()
+            .expect("a constructor object")
+            .set_u8(8 * (28 - n) + 6, x_37);
+    }
+    return x_42;
+}
+
+/// `Lake.PackageConfig.readmeFile._proj._redArg._lam_0` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lake_packageconfig_readmefile_proj_redarg_lam_0(p_1: &lean_obj::Obj) -> lean_obj::Obj {
+    let mut x_1 = p_1.clone();
+    let x_2 = x_1.ctor().expect("a constructor object").field(23).clone();
+    return x_2;
+}
+
+/// `Lake.PackageConfig.readmeFile._proj._redArg._lam_1` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lake_packageconfig_readmefile_proj_redarg_lam_1(
+    p_1: lean_obj::Obj,
+    p_2: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2;
+    let x_3 = x_2.ctor().expect("a constructor object").field(0).clone();
+    let x_4 = x_2.ctor().expect("a constructor object").field(1).clone();
+    let x_5 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 0)
+    };
+    let x_6 = x_2.ctor().expect("a constructor object").field(2).clone();
+    let x_7 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 1)
+    };
+    let x_8 = x_2.ctor().expect("a constructor object").field(3).clone();
+    let x_9 = x_2.ctor().expect("a constructor object").field(4).clone();
+    let x_10 = x_2.ctor().expect("a constructor object").field(5).clone();
+    let x_11 = x_2.ctor().expect("a constructor object").field(6).clone();
+    let x_12 = x_2.ctor().expect("a constructor object").field(7).clone();
+    let x_13 = x_2.ctor().expect("a constructor object").field(8).clone();
+    let x_14 = x_2.ctor().expect("a constructor object").field(9).clone();
+    let x_15 = x_2.ctor().expect("a constructor object").field(10).clone();
+    let x_16 = x_2.ctor().expect("a constructor object").field(11).clone();
+    let x_17 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 2)
+    };
+    let x_18 = x_2.ctor().expect("a constructor object").field(12).clone();
+    let x_19 = x_2.ctor().expect("a constructor object").field(13).clone();
+    let x_20 = x_2.ctor().expect("a constructor object").field(14).clone();
+    let x_21 = x_2.ctor().expect("a constructor object").field(15).clone();
+    let x_22 = x_2.ctor().expect("a constructor object").field(16).clone();
+    let x_23 = x_2.ctor().expect("a constructor object").field(17).clone();
+    let x_24 = x_2.ctor().expect("a constructor object").field(18).clone();
+    let x_25 = x_2.ctor().expect("a constructor object").field(19).clone();
+    let x_26 = x_2.ctor().expect("a constructor object").field(20).clone();
+    let x_27 = x_2.ctor().expect("a constructor object").field(21).clone();
+    let x_28 = x_2.ctor().expect("a constructor object").field(22).clone();
+    let x_29 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 3)
+    };
+    let x_30 = x_2.ctor().expect("a constructor object").field(24).clone();
+    let x_31 = x_2.ctor().expect("a constructor object").field(25).clone();
+    let x_32 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 4)
+    };
+    let x_33 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 5)
+    };
+    let x_34 = x_2.ctor().expect("a constructor object").field(26).clone();
+    let x_35 = x_2.ctor().expect("a constructor object").field(27).clone();
+    let x_36 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 6)
+    };
+    let mut _x_37 = lean_obj::Obj::boxed(0);
+    let mut x_40 = lean_obj::Obj::new_ctor(
+        0,
+        [
+            x_3.clone(),
+            x_4.clone(),
+            x_6.clone(),
+            x_8.clone(),
+            x_9.clone(),
+            x_10.clone(),
+            x_11.clone(),
+            x_12.clone(),
+            x_13.clone(),
+            x_14.clone(),
+            x_15.clone(),
+            x_16.clone(),
+            x_18.clone(),
+            x_19.clone(),
+            x_20.clone(),
+            x_21.clone(),
+            x_22.clone(),
+            x_23.clone(),
+            x_24.clone(),
+            x_25.clone(),
+            x_26.clone(),
+            x_27.clone(),
+            x_28.clone(),
+            x_1.clone(),
+            x_30.clone(),
+            x_31.clone(),
+            x_34.clone(),
+            x_35.clone(),
+        ],
+        7,
+    )
+    .u8(0, x_5)
+    .u8(1, x_7)
+    .u8(2, x_17)
+    .u8(3, x_29)
+    .u8(4, x_32)
+    .u8(5, x_33)
+    .u8(6, x_36)
+    .finish();
+    let mut x_39 = x_40.clone();
+    return x_39;
+}
+
+/// `Lake.PackageConfig.readmeFile._proj._redArg._lam_2` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lake_packageconfig_readmefile_proj_redarg_lam_2(
+    p_1: lean_obj::Obj,
+    p_2: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2;
+    let x_3 = x_2.ctor().expect("a constructor object").field(0).clone();
+    let x_4 = x_2.ctor().expect("a constructor object").field(1).clone();
+    let x_5 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 0)
+    };
+    let x_6 = x_2.ctor().expect("a constructor object").field(2).clone();
+    let x_7 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 1)
+    };
+    let x_8 = x_2.ctor().expect("a constructor object").field(3).clone();
+    let x_9 = x_2.ctor().expect("a constructor object").field(4).clone();
+    let x_10 = x_2.ctor().expect("a constructor object").field(5).clone();
+    let x_11 = x_2.ctor().expect("a constructor object").field(6).clone();
+    let x_12 = x_2.ctor().expect("a constructor object").field(7).clone();
+    let x_13 = x_2.ctor().expect("a constructor object").field(8).clone();
+    let x_14 = x_2.ctor().expect("a constructor object").field(9).clone();
+    let x_15 = x_2.ctor().expect("a constructor object").field(10).clone();
+    let x_16 = x_2.ctor().expect("a constructor object").field(11).clone();
+    let x_17 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 2)
+    };
+    let x_18 = x_2.ctor().expect("a constructor object").field(12).clone();
+    let x_19 = x_2.ctor().expect("a constructor object").field(13).clone();
+    let x_20 = x_2.ctor().expect("a constructor object").field(14).clone();
+    let x_21 = x_2.ctor().expect("a constructor object").field(15).clone();
+    let x_22 = x_2.ctor().expect("a constructor object").field(16).clone();
+    let x_23 = x_2.ctor().expect("a constructor object").field(17).clone();
+    let x_24 = x_2.ctor().expect("a constructor object").field(18).clone();
+    let x_25 = x_2.ctor().expect("a constructor object").field(19).clone();
+    let x_26 = x_2.ctor().expect("a constructor object").field(20).clone();
+    let x_27 = x_2.ctor().expect("a constructor object").field(21).clone();
+    let x_28 = x_2.ctor().expect("a constructor object").field(22).clone();
+    let x_29 = x_2.ctor().expect("a constructor object").field(23).clone();
+    let x_30 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 3)
+    };
+    let x_31 = x_2.ctor().expect("a constructor object").field(24).clone();
+    let x_32 = x_2.ctor().expect("a constructor object").field(25).clone();
+    let x_33 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 4)
+    };
+    let x_34 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 5)
+    };
+    let x_35 = x_2.ctor().expect("a constructor object").field(26).clone();
+    let x_36 = x_2.ctor().expect("a constructor object").field(27).clone();
+    let x_37 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 6)
+    };
+    let mut _x_38 = lean_obj::Obj::boxed(0);
+    let x_40 =
+        <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_1).apply(vec![x_29.clone()]);
+    let mut x_42 = lean_obj::Obj::new_ctor(
+        0,
+        [
+            x_3.clone(),
+            x_4.clone(),
+            x_6.clone(),
+            x_8.clone(),
+            x_9.clone(),
+            x_10.clone(),
+            x_11.clone(),
+            x_12.clone(),
+            x_13.clone(),
+            x_14.clone(),
+            x_15.clone(),
+            x_16.clone(),
+            x_18.clone(),
+            x_19.clone(),
+            x_20.clone(),
+            x_21.clone(),
+            x_22.clone(),
+            x_23.clone(),
+            x_24.clone(),
+            x_25.clone(),
+            x_26.clone(),
+            x_27.clone(),
+            x_28.clone(),
+            x_40.clone(),
+            x_31.clone(),
+            x_32.clone(),
+            x_35.clone(),
+            x_36.clone(),
+        ],
+        7,
+    )
+    .u8(0, x_5)
+    .u8(1, x_7)
+    .u8(2, x_17)
+    .u8(3, x_30)
+    .u8(4, x_33)
+    .u8(5, x_34)
+    .u8(6, x_37)
+    .finish();
+    let mut x_41 = x_42.clone();
+    return x_41;
+}
+
+/// `Lake.PackageConfig.readmeFile._proj._redArg._lam_3` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lake_packageconfig_readmefile_proj_redarg_lam_3(p_1: &lean_obj::Obj) -> lean_obj::Obj {
+    let mut _x_1 = p_1.clone();
+    let x_2 = c_l_lake_instinhabitedpackageconfig_default_redarg_closed_7();
+    return x_2;
+}
+
+/// `Lake.PackageConfig.releaseRepo._proj._redArg._lam_0` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lake_packageconfig_releaserepo_proj_redarg_lam_0(p_1: &lean_obj::Obj) -> lean_obj::Obj {
+    let mut x_1 = p_1.clone();
+    let x_2 = x_1.ctor().expect("a constructor object").field(10).clone();
+    return x_2;
+}
+
+/// `Lake.PackageConfig.releaseRepo._proj._redArg._lam_1` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lake_packageconfig_releaserepo_proj_redarg_lam_1(
+    p_1: lean_obj::Obj,
+    p_2: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2;
+    let x_3 = x_2.ctor().expect("a constructor object").field(0).clone();
+    let x_4 = x_2.ctor().expect("a constructor object").field(1).clone();
+    let x_5 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 0)
+    };
+    let x_6 = x_2.ctor().expect("a constructor object").field(2).clone();
+    let x_7 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 1)
+    };
+    let x_8 = x_2.ctor().expect("a constructor object").field(3).clone();
+    let x_9 = x_2.ctor().expect("a constructor object").field(4).clone();
+    let x_10 = x_2.ctor().expect("a constructor object").field(5).clone();
+    let x_11 = x_2.ctor().expect("a constructor object").field(6).clone();
+    let x_12 = x_2.ctor().expect("a constructor object").field(7).clone();
+    let x_13 = x_2.ctor().expect("a constructor object").field(8).clone();
+    let x_14 = x_2.ctor().expect("a constructor object").field(9).clone();
+    let x_15 = x_2.ctor().expect("a constructor object").field(11).clone();
+    let x_16 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 2)
+    };
+    let x_17 = x_2.ctor().expect("a constructor object").field(12).clone();
+    let x_18 = x_2.ctor().expect("a constructor object").field(13).clone();
+    let x_19 = x_2.ctor().expect("a constructor object").field(14).clone();
+    let x_20 = x_2.ctor().expect("a constructor object").field(15).clone();
+    let x_21 = x_2.ctor().expect("a constructor object").field(16).clone();
+    let x_22 = x_2.ctor().expect("a constructor object").field(17).clone();
+    let x_23 = x_2.ctor().expect("a constructor object").field(18).clone();
+    let x_24 = x_2.ctor().expect("a constructor object").field(19).clone();
+    let x_25 = x_2.ctor().expect("a constructor object").field(20).clone();
+    let x_26 = x_2.ctor().expect("a constructor object").field(21).clone();
+    let x_27 = x_2.ctor().expect("a constructor object").field(22).clone();
+    let x_28 = x_2.ctor().expect("a constructor object").field(23).clone();
+    let x_29 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 3)
+    };
+    let x_30 = x_2.ctor().expect("a constructor object").field(24).clone();
+    let x_31 = x_2.ctor().expect("a constructor object").field(25).clone();
+    let x_32 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 4)
+    };
+    let x_33 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 5)
+    };
+    let x_34 = x_2.ctor().expect("a constructor object").field(26).clone();
+    let x_35 = x_2.ctor().expect("a constructor object").field(27).clone();
+    let x_36 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 6)
+    };
+    let mut _x_37 = lean_obj::Obj::boxed(0);
+    let mut x_40 = lean_obj::Obj::new_ctor(
+        0,
+        [
+            x_3.clone(),
+            x_4.clone(),
+            x_6.clone(),
+            x_8.clone(),
+            x_9.clone(),
+            x_10.clone(),
+            x_11.clone(),
+            x_12.clone(),
+            x_13.clone(),
+            x_14.clone(),
+            x_1.clone(),
+            x_15.clone(),
+            x_17.clone(),
+            x_18.clone(),
+            x_19.clone(),
+            x_20.clone(),
+            x_21.clone(),
+            x_22.clone(),
+            x_23.clone(),
+            x_24.clone(),
+            x_25.clone(),
+            x_26.clone(),
+            x_27.clone(),
+            x_28.clone(),
+            x_30.clone(),
+            x_31.clone(),
+            x_34.clone(),
+            x_35.clone(),
+        ],
+        7,
+    )
+    .u8(0, x_5)
+    .u8(1, x_7)
+    .u8(2, x_16)
+    .u8(3, x_29)
+    .u8(4, x_32)
+    .u8(5, x_33)
+    .u8(6, x_36)
+    .finish();
+    let mut x_39 = x_40.clone();
+    return x_39;
+}
+
+/// `Lake.PackageConfig.releaseRepo._proj._redArg._lam_2` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lake_packageconfig_releaserepo_proj_redarg_lam_2(
+    p_1: lean_obj::Obj,
+    p_2: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2;
+    let x_3 = x_2.ctor().expect("a constructor object").field(0).clone();
+    let x_4 = x_2.ctor().expect("a constructor object").field(1).clone();
+    let x_5 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 0)
+    };
+    let x_6 = x_2.ctor().expect("a constructor object").field(2).clone();
+    let x_7 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 1)
+    };
+    let x_8 = x_2.ctor().expect("a constructor object").field(3).clone();
+    let x_9 = x_2.ctor().expect("a constructor object").field(4).clone();
+    let x_10 = x_2.ctor().expect("a constructor object").field(5).clone();
+    let x_11 = x_2.ctor().expect("a constructor object").field(6).clone();
+    let x_12 = x_2.ctor().expect("a constructor object").field(7).clone();
+    let x_13 = x_2.ctor().expect("a constructor object").field(8).clone();
+    let x_14 = x_2.ctor().expect("a constructor object").field(9).clone();
+    let x_15 = x_2.ctor().expect("a constructor object").field(10).clone();
+    let x_16 = x_2.ctor().expect("a constructor object").field(11).clone();
+    let x_17 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 2)
+    };
+    let x_18 = x_2.ctor().expect("a constructor object").field(12).clone();
+    let x_19 = x_2.ctor().expect("a constructor object").field(13).clone();
+    let x_20 = x_2.ctor().expect("a constructor object").field(14).clone();
+    let x_21 = x_2.ctor().expect("a constructor object").field(15).clone();
+    let x_22 = x_2.ctor().expect("a constructor object").field(16).clone();
+    let x_23 = x_2.ctor().expect("a constructor object").field(17).clone();
+    let x_24 = x_2.ctor().expect("a constructor object").field(18).clone();
+    let x_25 = x_2.ctor().expect("a constructor object").field(19).clone();
+    let x_26 = x_2.ctor().expect("a constructor object").field(20).clone();
+    let x_27 = x_2.ctor().expect("a constructor object").field(21).clone();
+    let x_28 = x_2.ctor().expect("a constructor object").field(22).clone();
+    let x_29 = x_2.ctor().expect("a constructor object").field(23).clone();
+    let x_30 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 3)
+    };
+    let x_31 = x_2.ctor().expect("a constructor object").field(24).clone();
+    let x_32 = x_2.ctor().expect("a constructor object").field(25).clone();
+    let x_33 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 4)
+    };
+    let x_34 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 5)
+    };
+    let x_35 = x_2.ctor().expect("a constructor object").field(26).clone();
+    let x_36 = x_2.ctor().expect("a constructor object").field(27).clone();
+    let x_37 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 6)
+    };
+    let mut _x_38 = lean_obj::Obj::boxed(0);
+    let x_40 =
+        <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_1).apply(vec![x_15.clone()]);
+    let mut x_42 = lean_obj::Obj::new_ctor(
+        0,
+        [
+            x_3.clone(),
+            x_4.clone(),
+            x_6.clone(),
+            x_8.clone(),
+            x_9.clone(),
+            x_10.clone(),
+            x_11.clone(),
+            x_12.clone(),
+            x_13.clone(),
+            x_14.clone(),
+            x_40.clone(),
+            x_16.clone(),
+            x_18.clone(),
+            x_19.clone(),
+            x_20.clone(),
+            x_21.clone(),
+            x_22.clone(),
+            x_23.clone(),
+            x_24.clone(),
+            x_25.clone(),
+            x_26.clone(),
+            x_27.clone(),
+            x_28.clone(),
+            x_29.clone(),
+            x_31.clone(),
+            x_32.clone(),
+            x_35.clone(),
+            x_36.clone(),
+        ],
+        7,
+    )
+    .u8(0, x_5)
+    .u8(1, x_7)
+    .u8(2, x_17)
+    .u8(3, x_30)
+    .u8(4, x_33)
+    .u8(5, x_34)
+    .u8(6, x_37)
+    .finish();
+    let mut x_41 = x_42.clone();
+    return x_41;
+}
+
+/// `Lake.PackageConfig.releaseRepo._proj._redArg._lam_3` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lake_packageconfig_releaserepo_proj_redarg_lam_3(p_1: &lean_obj::Obj) -> lean_obj::Obj {
+    let mut _x_1 = p_1.clone();
+    let mut x_2 = lean_obj::Obj::boxed(0);
+    return x_2;
+}
+
+/// `Lake.PackageConfig.reservoir._proj._redArg._lam_0` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lake_packageconfig_reservoir_proj_redarg_lam_0(p_1: &lean_obj::Obj) -> u8 {
+    let mut x_1 = p_1.clone();
+    let x_2 = {
+        let c = x_1.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 3)
+    };
+    return x_2;
+}
+
+/// `Lake.PackageConfig.reservoir._proj._redArg._lam_1` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lake_packageconfig_reservoir_proj_redarg_lam_1(
+    p_1: u8,
+    p_2: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2;
+    let x_3 = x_2.ctor().expect("a constructor object").field(0).clone();
+    let x_4 = x_2.ctor().expect("a constructor object").field(1).clone();
+    let x_5 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 0)
+    };
+    let x_6 = x_2.ctor().expect("a constructor object").field(2).clone();
+    let x_7 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 1)
+    };
+    let x_8 = x_2.ctor().expect("a constructor object").field(3).clone();
+    let x_9 = x_2.ctor().expect("a constructor object").field(4).clone();
+    let x_10 = x_2.ctor().expect("a constructor object").field(5).clone();
+    let x_11 = x_2.ctor().expect("a constructor object").field(6).clone();
+    let x_12 = x_2.ctor().expect("a constructor object").field(7).clone();
+    let x_13 = x_2.ctor().expect("a constructor object").field(8).clone();
+    let x_14 = x_2.ctor().expect("a constructor object").field(9).clone();
+    let x_15 = x_2.ctor().expect("a constructor object").field(10).clone();
+    let x_16 = x_2.ctor().expect("a constructor object").field(11).clone();
+    let x_17 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 2)
+    };
+    let x_18 = x_2.ctor().expect("a constructor object").field(12).clone();
+    let x_19 = x_2.ctor().expect("a constructor object").field(13).clone();
+    let x_20 = x_2.ctor().expect("a constructor object").field(14).clone();
+    let x_21 = x_2.ctor().expect("a constructor object").field(15).clone();
+    let x_22 = x_2.ctor().expect("a constructor object").field(16).clone();
+    let x_23 = x_2.ctor().expect("a constructor object").field(17).clone();
+    let x_24 = x_2.ctor().expect("a constructor object").field(18).clone();
+    let x_25 = x_2.ctor().expect("a constructor object").field(19).clone();
+    let x_26 = x_2.ctor().expect("a constructor object").field(20).clone();
+    let x_27 = x_2.ctor().expect("a constructor object").field(21).clone();
+    let x_28 = x_2.ctor().expect("a constructor object").field(22).clone();
+    let x_29 = x_2.ctor().expect("a constructor object").field(23).clone();
+    let x_30 = x_2.ctor().expect("a constructor object").field(24).clone();
+    let x_31 = x_2.ctor().expect("a constructor object").field(25).clone();
+    let x_32 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 4)
+    };
+    let x_33 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 5)
+    };
+    let x_34 = x_2.ctor().expect("a constructor object").field(26).clone();
+    let x_35 = x_2.ctor().expect("a constructor object").field(27).clone();
+    let x_36 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 6)
+    };
+    let mut _x_37 = lean_obj::Obj::boxed(0);
+    let mut x_40 = lean_obj::Obj::new_ctor(
+        0,
+        [
+            x_3.clone(),
+            x_4.clone(),
+            x_6.clone(),
+            x_8.clone(),
+            x_9.clone(),
+            x_10.clone(),
+            x_11.clone(),
+            x_12.clone(),
+            x_13.clone(),
+            x_14.clone(),
+            x_15.clone(),
+            x_16.clone(),
+            x_18.clone(),
+            x_19.clone(),
+            x_20.clone(),
+            x_21.clone(),
+            x_22.clone(),
+            x_23.clone(),
+            x_24.clone(),
+            x_25.clone(),
+            x_26.clone(),
+            x_27.clone(),
+            x_28.clone(),
+            x_29.clone(),
+            x_30.clone(),
+            x_31.clone(),
+            x_34.clone(),
+            x_35.clone(),
+        ],
+        7,
+    )
+    .u8(0, x_5)
+    .u8(1, x_7)
+    .u8(2, x_17)
+    .u8(4, x_32)
+    .u8(5, x_33)
+    .u8(6, x_36)
+    .finish();
+    let mut x_39 = x_40.clone();
+    {
+        let n = x_39.ctor().expect("a constructor object").num_objs();
+        x_39.make_mut()
+            .expect("a constructor object")
+            .set_u8(8 * (28 - n) + 3, x_1);
+    }
+    return x_39;
+}
+
+/// `Lake.PackageConfig.reservoir._proj._redArg._lam_2` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lake_packageconfig_reservoir_proj_redarg_lam_2(
+    p_1: lean_obj::Obj,
+    p_2: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2;
+    let x_3 = x_2.ctor().expect("a constructor object").field(0).clone();
+    let x_4 = x_2.ctor().expect("a constructor object").field(1).clone();
+    let x_5 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 0)
+    };
+    let x_6 = x_2.ctor().expect("a constructor object").field(2).clone();
+    let x_7 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 1)
+    };
+    let x_8 = x_2.ctor().expect("a constructor object").field(3).clone();
+    let x_9 = x_2.ctor().expect("a constructor object").field(4).clone();
+    let x_10 = x_2.ctor().expect("a constructor object").field(5).clone();
+    let x_11 = x_2.ctor().expect("a constructor object").field(6).clone();
+    let x_12 = x_2.ctor().expect("a constructor object").field(7).clone();
+    let x_13 = x_2.ctor().expect("a constructor object").field(8).clone();
+    let x_14 = x_2.ctor().expect("a constructor object").field(9).clone();
+    let x_15 = x_2.ctor().expect("a constructor object").field(10).clone();
+    let x_16 = x_2.ctor().expect("a constructor object").field(11).clone();
+    let x_17 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 2)
+    };
+    let x_18 = x_2.ctor().expect("a constructor object").field(12).clone();
+    let x_19 = x_2.ctor().expect("a constructor object").field(13).clone();
+    let x_20 = x_2.ctor().expect("a constructor object").field(14).clone();
+    let x_21 = x_2.ctor().expect("a constructor object").field(15).clone();
+    let x_22 = x_2.ctor().expect("a constructor object").field(16).clone();
+    let x_23 = x_2.ctor().expect("a constructor object").field(17).clone();
+    let x_24 = x_2.ctor().expect("a constructor object").field(18).clone();
+    let x_25 = x_2.ctor().expect("a constructor object").field(19).clone();
+    let x_26 = x_2.ctor().expect("a constructor object").field(20).clone();
+    let x_27 = x_2.ctor().expect("a constructor object").field(21).clone();
+    let x_28 = x_2.ctor().expect("a constructor object").field(22).clone();
+    let x_29 = x_2.ctor().expect("a constructor object").field(23).clone();
+    let x_30 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 3)
+    };
+    let x_31 = x_2.ctor().expect("a constructor object").field(24).clone();
+    let x_32 = x_2.ctor().expect("a constructor object").field(25).clone();
+    let x_33 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 4)
+    };
+    let x_34 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 5)
+    };
+    let x_35 = x_2.ctor().expect("a constructor object").field(26).clone();
+    let x_36 = x_2.ctor().expect("a constructor object").field(27).clone();
+    let x_37 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 6)
+    };
+    let mut _x_38 = lean_obj::Obj::boxed(0);
+    let x_40 = lean_obj::Obj::boxed(x_30 as usize);
+    let x_41 =
+        <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_1).apply(vec![x_40.clone()]);
+    let mut x_44 = lean_obj::Obj::new_ctor(
+        0,
+        [
+            x_3.clone(),
+            x_4.clone(),
+            x_6.clone(),
+            x_8.clone(),
+            x_9.clone(),
+            x_10.clone(),
+            x_11.clone(),
+            x_12.clone(),
+            x_13.clone(),
+            x_14.clone(),
+            x_15.clone(),
+            x_16.clone(),
+            x_18.clone(),
+            x_19.clone(),
+            x_20.clone(),
+            x_21.clone(),
+            x_22.clone(),
+            x_23.clone(),
+            x_24.clone(),
+            x_25.clone(),
+            x_26.clone(),
+            x_27.clone(),
+            x_28.clone(),
+            x_29.clone(),
+            x_31.clone(),
+            x_32.clone(),
+            x_35.clone(),
+            x_36.clone(),
+        ],
+        7,
+    )
+    .u8(0, x_5)
+    .u8(1, x_7)
+    .u8(2, x_17)
+    .finish();
+    let mut x_42 = x_44.clone();
+    let x_43 = <u8 as lean_obj::ffi::FromBoxed>::from_boxed(x_41.clone());
+    {
+        let n = x_42.ctor().expect("a constructor object").num_objs();
+        x_42.make_mut()
+            .expect("a constructor object")
+            .set_u8(8 * (28 - n) + 3, x_43);
+    }
+    {
+        let n = x_42.ctor().expect("a constructor object").num_objs();
+        x_42.make_mut()
+            .expect("a constructor object")
+            .set_u8(8 * (28 - n) + 4, x_33);
+    }
+    {
+        let n = x_42.ctor().expect("a constructor object").num_objs();
+        x_42.make_mut()
+            .expect("a constructor object")
+            .set_u8(8 * (28 - n) + 5, x_34);
+    }
+    {
+        let n = x_42.ctor().expect("a constructor object").num_objs();
+        x_42.make_mut()
+            .expect("a constructor object")
+            .set_u8(8 * (28 - n) + 6, x_37);
+    }
+    return x_42;
+}
+
+/// `Lake.PackageConfig.reservoir._proj._redArg._lam_3` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lake_packageconfig_reservoir_proj_redarg_lam_3(p_1: &lean_obj::Obj) -> u8 {
+    let mut _x_1 = p_1.clone();
+    let x_2 = 1u8;
+    return x_2;
+}
+
+/// `Lake.PackageConfig.restoreAllArtifacts?._proj._redArg._lam_0` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lake_packageconfig_restoreallartifacts_x3f_proj_redarg_lam_0(
+    p_1: &lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1.clone();
+    let x_2 = x_1.ctor().expect("a constructor object").field(25).clone();
+    return x_2;
+}
+
+/// `Lake.PackageConfig.restoreAllArtifacts?._proj._redArg._lam_1` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lake_packageconfig_restoreallartifacts_x3f_proj_redarg_lam_1(
+    p_1: lean_obj::Obj,
+    p_2: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2;
+    let x_3 = x_2.ctor().expect("a constructor object").field(0).clone();
+    let x_4 = x_2.ctor().expect("a constructor object").field(1).clone();
+    let x_5 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 0)
+    };
+    let x_6 = x_2.ctor().expect("a constructor object").field(2).clone();
+    let x_7 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 1)
+    };
+    let x_8 = x_2.ctor().expect("a constructor object").field(3).clone();
+    let x_9 = x_2.ctor().expect("a constructor object").field(4).clone();
+    let x_10 = x_2.ctor().expect("a constructor object").field(5).clone();
+    let x_11 = x_2.ctor().expect("a constructor object").field(6).clone();
+    let x_12 = x_2.ctor().expect("a constructor object").field(7).clone();
+    let x_13 = x_2.ctor().expect("a constructor object").field(8).clone();
+    let x_14 = x_2.ctor().expect("a constructor object").field(9).clone();
+    let x_15 = x_2.ctor().expect("a constructor object").field(10).clone();
+    let x_16 = x_2.ctor().expect("a constructor object").field(11).clone();
+    let x_17 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 2)
+    };
+    let x_18 = x_2.ctor().expect("a constructor object").field(12).clone();
+    let x_19 = x_2.ctor().expect("a constructor object").field(13).clone();
+    let x_20 = x_2.ctor().expect("a constructor object").field(14).clone();
+    let x_21 = x_2.ctor().expect("a constructor object").field(15).clone();
+    let x_22 = x_2.ctor().expect("a constructor object").field(16).clone();
+    let x_23 = x_2.ctor().expect("a constructor object").field(17).clone();
+    let x_24 = x_2.ctor().expect("a constructor object").field(18).clone();
+    let x_25 = x_2.ctor().expect("a constructor object").field(19).clone();
+    let x_26 = x_2.ctor().expect("a constructor object").field(20).clone();
+    let x_27 = x_2.ctor().expect("a constructor object").field(21).clone();
+    let x_28 = x_2.ctor().expect("a constructor object").field(22).clone();
+    let x_29 = x_2.ctor().expect("a constructor object").field(23).clone();
+    let x_30 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 3)
+    };
+    let x_31 = x_2.ctor().expect("a constructor object").field(24).clone();
+    let x_32 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 4)
+    };
+    let x_33 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 5)
+    };
+    let x_34 = x_2.ctor().expect("a constructor object").field(26).clone();
+    let x_35 = x_2.ctor().expect("a constructor object").field(27).clone();
+    let x_36 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 6)
+    };
+    let mut _x_37 = lean_obj::Obj::boxed(0);
+    let mut x_40 = lean_obj::Obj::new_ctor(
+        0,
+        [
+            x_3.clone(),
+            x_4.clone(),
+            x_6.clone(),
+            x_8.clone(),
+            x_9.clone(),
+            x_10.clone(),
+            x_11.clone(),
+            x_12.clone(),
+            x_13.clone(),
+            x_14.clone(),
+            x_15.clone(),
+            x_16.clone(),
+            x_18.clone(),
+            x_19.clone(),
+            x_20.clone(),
+            x_21.clone(),
+            x_22.clone(),
+            x_23.clone(),
+            x_24.clone(),
+            x_25.clone(),
+            x_26.clone(),
+            x_27.clone(),
+            x_28.clone(),
+            x_29.clone(),
+            x_31.clone(),
+            x_1.clone(),
+            x_34.clone(),
+            x_35.clone(),
+        ],
+        7,
+    )
+    .u8(0, x_5)
+    .u8(1, x_7)
+    .u8(2, x_17)
+    .u8(3, x_30)
+    .u8(4, x_32)
+    .u8(5, x_33)
+    .u8(6, x_36)
+    .finish();
+    let mut x_39 = x_40.clone();
+    return x_39;
+}
+
+/// `Lake.PackageConfig.restoreAllArtifacts?._proj._redArg._lam_2` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lake_packageconfig_restoreallartifacts_x3f_proj_redarg_lam_2(
+    p_1: lean_obj::Obj,
+    p_2: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2;
+    let x_3 = x_2.ctor().expect("a constructor object").field(0).clone();
+    let x_4 = x_2.ctor().expect("a constructor object").field(1).clone();
+    let x_5 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 0)
+    };
+    let x_6 = x_2.ctor().expect("a constructor object").field(2).clone();
+    let x_7 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 1)
+    };
+    let x_8 = x_2.ctor().expect("a constructor object").field(3).clone();
+    let x_9 = x_2.ctor().expect("a constructor object").field(4).clone();
+    let x_10 = x_2.ctor().expect("a constructor object").field(5).clone();
+    let x_11 = x_2.ctor().expect("a constructor object").field(6).clone();
+    let x_12 = x_2.ctor().expect("a constructor object").field(7).clone();
+    let x_13 = x_2.ctor().expect("a constructor object").field(8).clone();
+    let x_14 = x_2.ctor().expect("a constructor object").field(9).clone();
+    let x_15 = x_2.ctor().expect("a constructor object").field(10).clone();
+    let x_16 = x_2.ctor().expect("a constructor object").field(11).clone();
+    let x_17 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 2)
+    };
+    let x_18 = x_2.ctor().expect("a constructor object").field(12).clone();
+    let x_19 = x_2.ctor().expect("a constructor object").field(13).clone();
+    let x_20 = x_2.ctor().expect("a constructor object").field(14).clone();
+    let x_21 = x_2.ctor().expect("a constructor object").field(15).clone();
+    let x_22 = x_2.ctor().expect("a constructor object").field(16).clone();
+    let x_23 = x_2.ctor().expect("a constructor object").field(17).clone();
+    let x_24 = x_2.ctor().expect("a constructor object").field(18).clone();
+    let x_25 = x_2.ctor().expect("a constructor object").field(19).clone();
+    let x_26 = x_2.ctor().expect("a constructor object").field(20).clone();
+    let x_27 = x_2.ctor().expect("a constructor object").field(21).clone();
+    let x_28 = x_2.ctor().expect("a constructor object").field(22).clone();
+    let x_29 = x_2.ctor().expect("a constructor object").field(23).clone();
+    let x_30 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 3)
+    };
+    let x_31 = x_2.ctor().expect("a constructor object").field(24).clone();
+    let x_32 = x_2.ctor().expect("a constructor object").field(25).clone();
+    let x_33 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 4)
+    };
+    let x_34 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 5)
+    };
+    let x_35 = x_2.ctor().expect("a constructor object").field(26).clone();
+    let x_36 = x_2.ctor().expect("a constructor object").field(27).clone();
+    let x_37 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 6)
+    };
+    let mut _x_38 = lean_obj::Obj::boxed(0);
+    let x_40 =
+        <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_1).apply(vec![x_32.clone()]);
+    let mut x_42 = lean_obj::Obj::new_ctor(
+        0,
+        [
+            x_3.clone(),
+            x_4.clone(),
+            x_6.clone(),
+            x_8.clone(),
+            x_9.clone(),
+            x_10.clone(),
+            x_11.clone(),
+            x_12.clone(),
+            x_13.clone(),
+            x_14.clone(),
+            x_15.clone(),
+            x_16.clone(),
+            x_18.clone(),
+            x_19.clone(),
+            x_20.clone(),
+            x_21.clone(),
+            x_22.clone(),
+            x_23.clone(),
+            x_24.clone(),
+            x_25.clone(),
+            x_26.clone(),
+            x_27.clone(),
+            x_28.clone(),
+            x_29.clone(),
+            x_31.clone(),
+            x_40.clone(),
+            x_35.clone(),
+            x_36.clone(),
+        ],
+        7,
+    )
+    .u8(0, x_5)
+    .u8(1, x_7)
+    .u8(2, x_17)
+    .u8(3, x_30)
+    .u8(4, x_33)
+    .u8(5, x_34)
+    .u8(6, x_37)
+    .finish();
+    let mut x_41 = x_42.clone();
+    return x_41;
+}
+
+/// `Lake.PackageConfig.srcDir._proj._redArg._lam_0` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lake_packageconfig_srcdir_proj_redarg_lam_0(p_1: &lean_obj::Obj) -> lean_obj::Obj {
+    let mut x_1 = p_1.clone();
+    let x_2 = x_1.ctor().expect("a constructor object").field(4).clone();
+    return x_2;
+}
+
+/// `Lake.PackageConfig.srcDir._proj._redArg._lam_1` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lake_packageconfig_srcdir_proj_redarg_lam_1(
+    p_1: lean_obj::Obj,
+    p_2: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2;
+    let x_3 = x_2.ctor().expect("a constructor object").field(0).clone();
+    let x_4 = x_2.ctor().expect("a constructor object").field(1).clone();
+    let x_5 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 0)
+    };
+    let x_6 = x_2.ctor().expect("a constructor object").field(2).clone();
+    let x_7 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 1)
+    };
+    let x_8 = x_2.ctor().expect("a constructor object").field(3).clone();
+    let x_9 = x_2.ctor().expect("a constructor object").field(5).clone();
+    let x_10 = x_2.ctor().expect("a constructor object").field(6).clone();
+    let x_11 = x_2.ctor().expect("a constructor object").field(7).clone();
+    let x_12 = x_2.ctor().expect("a constructor object").field(8).clone();
+    let x_13 = x_2.ctor().expect("a constructor object").field(9).clone();
+    let x_14 = x_2.ctor().expect("a constructor object").field(10).clone();
+    let x_15 = x_2.ctor().expect("a constructor object").field(11).clone();
+    let x_16 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 2)
+    };
+    let x_17 = x_2.ctor().expect("a constructor object").field(12).clone();
+    let x_18 = x_2.ctor().expect("a constructor object").field(13).clone();
+    let x_19 = x_2.ctor().expect("a constructor object").field(14).clone();
+    let x_20 = x_2.ctor().expect("a constructor object").field(15).clone();
+    let x_21 = x_2.ctor().expect("a constructor object").field(16).clone();
+    let x_22 = x_2.ctor().expect("a constructor object").field(17).clone();
+    let x_23 = x_2.ctor().expect("a constructor object").field(18).clone();
+    let x_24 = x_2.ctor().expect("a constructor object").field(19).clone();
+    let x_25 = x_2.ctor().expect("a constructor object").field(20).clone();
+    let x_26 = x_2.ctor().expect("a constructor object").field(21).clone();
+    let x_27 = x_2.ctor().expect("a constructor object").field(22).clone();
+    let x_28 = x_2.ctor().expect("a constructor object").field(23).clone();
+    let x_29 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 3)
+    };
+    let x_30 = x_2.ctor().expect("a constructor object").field(24).clone();
+    let x_31 = x_2.ctor().expect("a constructor object").field(25).clone();
+    let x_32 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 4)
+    };
+    let x_33 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 5)
+    };
+    let x_34 = x_2.ctor().expect("a constructor object").field(26).clone();
+    let x_35 = x_2.ctor().expect("a constructor object").field(27).clone();
+    let x_36 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 6)
+    };
+    let mut _x_37 = lean_obj::Obj::boxed(0);
+    let mut x_40 = lean_obj::Obj::new_ctor(
+        0,
+        [
+            x_3.clone(),
+            x_4.clone(),
+            x_6.clone(),
+            x_8.clone(),
+            x_1.clone(),
+            x_9.clone(),
+            x_10.clone(),
+            x_11.clone(),
+            x_12.clone(),
+            x_13.clone(),
+            x_14.clone(),
+            x_15.clone(),
+            x_17.clone(),
+            x_18.clone(),
+            x_19.clone(),
+            x_20.clone(),
+            x_21.clone(),
+            x_22.clone(),
+            x_23.clone(),
+            x_24.clone(),
+            x_25.clone(),
+            x_26.clone(),
+            x_27.clone(),
+            x_28.clone(),
+            x_30.clone(),
+            x_31.clone(),
+            x_34.clone(),
+            x_35.clone(),
+        ],
+        7,
+    )
+    .u8(0, x_5)
+    .u8(1, x_7)
+    .u8(2, x_16)
+    .u8(3, x_29)
+    .u8(4, x_32)
+    .u8(5, x_33)
+    .u8(6, x_36)
+    .finish();
+    let mut x_39 = x_40.clone();
+    return x_39;
+}
+
+/// `Lake.PackageConfig.srcDir._proj._redArg._lam_2` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lake_packageconfig_srcdir_proj_redarg_lam_2(
+    p_1: lean_obj::Obj,
+    p_2: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2;
+    let x_3 = x_2.ctor().expect("a constructor object").field(0).clone();
+    let x_4 = x_2.ctor().expect("a constructor object").field(1).clone();
+    let x_5 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 0)
+    };
+    let x_6 = x_2.ctor().expect("a constructor object").field(2).clone();
+    let x_7 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 1)
+    };
+    let x_8 = x_2.ctor().expect("a constructor object").field(3).clone();
+    let x_9 = x_2.ctor().expect("a constructor object").field(4).clone();
+    let x_10 = x_2.ctor().expect("a constructor object").field(5).clone();
+    let x_11 = x_2.ctor().expect("a constructor object").field(6).clone();
+    let x_12 = x_2.ctor().expect("a constructor object").field(7).clone();
+    let x_13 = x_2.ctor().expect("a constructor object").field(8).clone();
+    let x_14 = x_2.ctor().expect("a constructor object").field(9).clone();
+    let x_15 = x_2.ctor().expect("a constructor object").field(10).clone();
+    let x_16 = x_2.ctor().expect("a constructor object").field(11).clone();
+    let x_17 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 2)
+    };
+    let x_18 = x_2.ctor().expect("a constructor object").field(12).clone();
+    let x_19 = x_2.ctor().expect("a constructor object").field(13).clone();
+    let x_20 = x_2.ctor().expect("a constructor object").field(14).clone();
+    let x_21 = x_2.ctor().expect("a constructor object").field(15).clone();
+    let x_22 = x_2.ctor().expect("a constructor object").field(16).clone();
+    let x_23 = x_2.ctor().expect("a constructor object").field(17).clone();
+    let x_24 = x_2.ctor().expect("a constructor object").field(18).clone();
+    let x_25 = x_2.ctor().expect("a constructor object").field(19).clone();
+    let x_26 = x_2.ctor().expect("a constructor object").field(20).clone();
+    let x_27 = x_2.ctor().expect("a constructor object").field(21).clone();
+    let x_28 = x_2.ctor().expect("a constructor object").field(22).clone();
+    let x_29 = x_2.ctor().expect("a constructor object").field(23).clone();
+    let x_30 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 3)
+    };
+    let x_31 = x_2.ctor().expect("a constructor object").field(24).clone();
+    let x_32 = x_2.ctor().expect("a constructor object").field(25).clone();
+    let x_33 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 4)
+    };
+    let x_34 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 5)
+    };
+    let x_35 = x_2.ctor().expect("a constructor object").field(26).clone();
+    let x_36 = x_2.ctor().expect("a constructor object").field(27).clone();
+    let x_37 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 6)
+    };
+    let mut _x_38 = lean_obj::Obj::boxed(0);
+    let x_40 =
+        <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_1).apply(vec![x_9.clone()]);
+    let mut x_42 = lean_obj::Obj::new_ctor(
+        0,
+        [
+            x_3.clone(),
+            x_4.clone(),
+            x_6.clone(),
+            x_8.clone(),
+            x_40.clone(),
+            x_10.clone(),
+            x_11.clone(),
+            x_12.clone(),
+            x_13.clone(),
+            x_14.clone(),
+            x_15.clone(),
+            x_16.clone(),
+            x_18.clone(),
+            x_19.clone(),
+            x_20.clone(),
+            x_21.clone(),
+            x_22.clone(),
+            x_23.clone(),
+            x_24.clone(),
+            x_25.clone(),
+            x_26.clone(),
+            x_27.clone(),
+            x_28.clone(),
+            x_29.clone(),
+            x_31.clone(),
+            x_32.clone(),
+            x_35.clone(),
+            x_36.clone(),
+        ],
+        7,
+    )
+    .u8(0, x_5)
+    .u8(1, x_7)
+    .u8(2, x_17)
+    .u8(3, x_30)
+    .u8(4, x_33)
+    .u8(5, x_34)
+    .u8(6, x_37)
+    .finish();
+    let mut x_41 = x_42.clone();
+    return x_41;
+}
+
+/// `Lake.PackageConfig.srcDir._proj._redArg._lam_3` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lake_packageconfig_srcdir_proj_redarg_lam_3(p_1: &lean_obj::Obj) -> lean_obj::Obj {
+    let mut _x_1 = p_1.clone();
+    let x_2 = c_l_lake_instinhabitedpackageconfig_default_redarg_closed_1();
+    return x_2;
+}
+
+/// `Lake.PackageConfig.testDriver._proj._redArg._lam_0` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lake_packageconfig_testdriver_proj_redarg_lam_0(p_1: &lean_obj::Obj) -> lean_obj::Obj {
+    let mut x_1 = p_1.clone();
+    let x_2 = x_1.ctor().expect("a constructor object").field(12).clone();
+    return x_2;
+}
+
+/// `Lake.PackageConfig.testDriver._proj._redArg._lam_1` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lake_packageconfig_testdriver_proj_redarg_lam_1(
+    p_1: lean_obj::Obj,
+    p_2: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2;
+    let x_3 = x_2.ctor().expect("a constructor object").field(0).clone();
+    let x_4 = x_2.ctor().expect("a constructor object").field(1).clone();
+    let x_5 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 0)
+    };
+    let x_6 = x_2.ctor().expect("a constructor object").field(2).clone();
+    let x_7 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 1)
+    };
+    let x_8 = x_2.ctor().expect("a constructor object").field(3).clone();
+    let x_9 = x_2.ctor().expect("a constructor object").field(4).clone();
+    let x_10 = x_2.ctor().expect("a constructor object").field(5).clone();
+    let x_11 = x_2.ctor().expect("a constructor object").field(6).clone();
+    let x_12 = x_2.ctor().expect("a constructor object").field(7).clone();
+    let x_13 = x_2.ctor().expect("a constructor object").field(8).clone();
+    let x_14 = x_2.ctor().expect("a constructor object").field(9).clone();
+    let x_15 = x_2.ctor().expect("a constructor object").field(10).clone();
+    let x_16 = x_2.ctor().expect("a constructor object").field(11).clone();
+    let x_17 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 2)
+    };
+    let x_18 = x_2.ctor().expect("a constructor object").field(13).clone();
+    let x_19 = x_2.ctor().expect("a constructor object").field(14).clone();
+    let x_20 = x_2.ctor().expect("a constructor object").field(15).clone();
+    let x_21 = x_2.ctor().expect("a constructor object").field(16).clone();
+    let x_22 = x_2.ctor().expect("a constructor object").field(17).clone();
+    let x_23 = x_2.ctor().expect("a constructor object").field(18).clone();
+    let x_24 = x_2.ctor().expect("a constructor object").field(19).clone();
+    let x_25 = x_2.ctor().expect("a constructor object").field(20).clone();
+    let x_26 = x_2.ctor().expect("a constructor object").field(21).clone();
+    let x_27 = x_2.ctor().expect("a constructor object").field(22).clone();
+    let x_28 = x_2.ctor().expect("a constructor object").field(23).clone();
+    let x_29 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 3)
+    };
+    let x_30 = x_2.ctor().expect("a constructor object").field(24).clone();
+    let x_31 = x_2.ctor().expect("a constructor object").field(25).clone();
+    let x_32 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 4)
+    };
+    let x_33 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 5)
+    };
+    let x_34 = x_2.ctor().expect("a constructor object").field(26).clone();
+    let x_35 = x_2.ctor().expect("a constructor object").field(27).clone();
+    let x_36 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 6)
+    };
+    let mut _x_37 = lean_obj::Obj::boxed(0);
+    let mut x_40 = lean_obj::Obj::new_ctor(
+        0,
+        [
+            x_3.clone(),
+            x_4.clone(),
+            x_6.clone(),
+            x_8.clone(),
+            x_9.clone(),
+            x_10.clone(),
+            x_11.clone(),
+            x_12.clone(),
+            x_13.clone(),
+            x_14.clone(),
+            x_15.clone(),
+            x_16.clone(),
+            x_1.clone(),
+            x_18.clone(),
+            x_19.clone(),
+            x_20.clone(),
+            x_21.clone(),
+            x_22.clone(),
+            x_23.clone(),
+            x_24.clone(),
+            x_25.clone(),
+            x_26.clone(),
+            x_27.clone(),
+            x_28.clone(),
+            x_30.clone(),
+            x_31.clone(),
+            x_34.clone(),
+            x_35.clone(),
+        ],
+        7,
+    )
+    .u8(0, x_5)
+    .u8(1, x_7)
+    .u8(2, x_17)
+    .u8(3, x_29)
+    .u8(4, x_32)
+    .u8(5, x_33)
+    .u8(6, x_36)
+    .finish();
+    let mut x_39 = x_40.clone();
+    return x_39;
+}
+
+/// `Lake.PackageConfig.testDriver._proj._redArg._lam_2` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lake_packageconfig_testdriver_proj_redarg_lam_2(
+    p_1: lean_obj::Obj,
+    p_2: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2;
+    let x_3 = x_2.ctor().expect("a constructor object").field(0).clone();
+    let x_4 = x_2.ctor().expect("a constructor object").field(1).clone();
+    let x_5 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 0)
+    };
+    let x_6 = x_2.ctor().expect("a constructor object").field(2).clone();
+    let x_7 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 1)
+    };
+    let x_8 = x_2.ctor().expect("a constructor object").field(3).clone();
+    let x_9 = x_2.ctor().expect("a constructor object").field(4).clone();
+    let x_10 = x_2.ctor().expect("a constructor object").field(5).clone();
+    let x_11 = x_2.ctor().expect("a constructor object").field(6).clone();
+    let x_12 = x_2.ctor().expect("a constructor object").field(7).clone();
+    let x_13 = x_2.ctor().expect("a constructor object").field(8).clone();
+    let x_14 = x_2.ctor().expect("a constructor object").field(9).clone();
+    let x_15 = x_2.ctor().expect("a constructor object").field(10).clone();
+    let x_16 = x_2.ctor().expect("a constructor object").field(11).clone();
+    let x_17 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 2)
+    };
+    let x_18 = x_2.ctor().expect("a constructor object").field(12).clone();
+    let x_19 = x_2.ctor().expect("a constructor object").field(13).clone();
+    let x_20 = x_2.ctor().expect("a constructor object").field(14).clone();
+    let x_21 = x_2.ctor().expect("a constructor object").field(15).clone();
+    let x_22 = x_2.ctor().expect("a constructor object").field(16).clone();
+    let x_23 = x_2.ctor().expect("a constructor object").field(17).clone();
+    let x_24 = x_2.ctor().expect("a constructor object").field(18).clone();
+    let x_25 = x_2.ctor().expect("a constructor object").field(19).clone();
+    let x_26 = x_2.ctor().expect("a constructor object").field(20).clone();
+    let x_27 = x_2.ctor().expect("a constructor object").field(21).clone();
+    let x_28 = x_2.ctor().expect("a constructor object").field(22).clone();
+    let x_29 = x_2.ctor().expect("a constructor object").field(23).clone();
+    let x_30 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 3)
+    };
+    let x_31 = x_2.ctor().expect("a constructor object").field(24).clone();
+    let x_32 = x_2.ctor().expect("a constructor object").field(25).clone();
+    let x_33 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 4)
+    };
+    let x_34 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 5)
+    };
+    let x_35 = x_2.ctor().expect("a constructor object").field(26).clone();
+    let x_36 = x_2.ctor().expect("a constructor object").field(27).clone();
+    let x_37 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 6)
+    };
+    let mut _x_38 = lean_obj::Obj::boxed(0);
+    let x_40 =
+        <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_1).apply(vec![x_18.clone()]);
+    let mut x_42 = lean_obj::Obj::new_ctor(
+        0,
+        [
+            x_3.clone(),
+            x_4.clone(),
+            x_6.clone(),
+            x_8.clone(),
+            x_9.clone(),
+            x_10.clone(),
+            x_11.clone(),
+            x_12.clone(),
+            x_13.clone(),
+            x_14.clone(),
+            x_15.clone(),
+            x_16.clone(),
+            x_40.clone(),
+            x_19.clone(),
+            x_20.clone(),
+            x_21.clone(),
+            x_22.clone(),
+            x_23.clone(),
+            x_24.clone(),
+            x_25.clone(),
+            x_26.clone(),
+            x_27.clone(),
+            x_28.clone(),
+            x_29.clone(),
+            x_31.clone(),
+            x_32.clone(),
+            x_35.clone(),
+            x_36.clone(),
+        ],
+        7,
+    )
+    .u8(0, x_5)
+    .u8(1, x_7)
+    .u8(2, x_17)
+    .u8(3, x_30)
+    .u8(4, x_33)
+    .u8(5, x_34)
+    .u8(6, x_37)
+    .finish();
+    let mut x_41 = x_42.clone();
+    return x_41;
+}
+
+/// `Lake.PackageConfig.testDriver._proj._redArg._lam_3` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lake_packageconfig_testdriver_proj_redarg_lam_3(p_1: &lean_obj::Obj) -> lean_obj::Obj {
+    let mut _x_1 = p_1.clone();
+    let x_2 = c_l_lake_instinhabitedpackageconfig_default_redarg_closed_2();
+    return x_2;
+}
+
+/// `Lake.PackageConfig.testDriverArgs._proj._redArg._lam_0` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lake_packageconfig_testdriverargs_proj_redarg_lam_0(
+    p_1: &lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1.clone();
+    let x_2 = x_1.ctor().expect("a constructor object").field(13).clone();
+    return x_2;
+}
+
+/// `Lake.PackageConfig.testDriverArgs._proj._redArg._lam_1` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lake_packageconfig_testdriverargs_proj_redarg_lam_1(
+    p_1: lean_obj::Obj,
+    p_2: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2;
+    let x_3 = x_2.ctor().expect("a constructor object").field(0).clone();
+    let x_4 = x_2.ctor().expect("a constructor object").field(1).clone();
+    let x_5 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 0)
+    };
+    let x_6 = x_2.ctor().expect("a constructor object").field(2).clone();
+    let x_7 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 1)
+    };
+    let x_8 = x_2.ctor().expect("a constructor object").field(3).clone();
+    let x_9 = x_2.ctor().expect("a constructor object").field(4).clone();
+    let x_10 = x_2.ctor().expect("a constructor object").field(5).clone();
+    let x_11 = x_2.ctor().expect("a constructor object").field(6).clone();
+    let x_12 = x_2.ctor().expect("a constructor object").field(7).clone();
+    let x_13 = x_2.ctor().expect("a constructor object").field(8).clone();
+    let x_14 = x_2.ctor().expect("a constructor object").field(9).clone();
+    let x_15 = x_2.ctor().expect("a constructor object").field(10).clone();
+    let x_16 = x_2.ctor().expect("a constructor object").field(11).clone();
+    let x_17 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 2)
+    };
+    let x_18 = x_2.ctor().expect("a constructor object").field(12).clone();
+    let x_19 = x_2.ctor().expect("a constructor object").field(14).clone();
+    let x_20 = x_2.ctor().expect("a constructor object").field(15).clone();
+    let x_21 = x_2.ctor().expect("a constructor object").field(16).clone();
+    let x_22 = x_2.ctor().expect("a constructor object").field(17).clone();
+    let x_23 = x_2.ctor().expect("a constructor object").field(18).clone();
+    let x_24 = x_2.ctor().expect("a constructor object").field(19).clone();
+    let x_25 = x_2.ctor().expect("a constructor object").field(20).clone();
+    let x_26 = x_2.ctor().expect("a constructor object").field(21).clone();
+    let x_27 = x_2.ctor().expect("a constructor object").field(22).clone();
+    let x_28 = x_2.ctor().expect("a constructor object").field(23).clone();
+    let x_29 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 3)
+    };
+    let x_30 = x_2.ctor().expect("a constructor object").field(24).clone();
+    let x_31 = x_2.ctor().expect("a constructor object").field(25).clone();
+    let x_32 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 4)
+    };
+    let x_33 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 5)
+    };
+    let x_34 = x_2.ctor().expect("a constructor object").field(26).clone();
+    let x_35 = x_2.ctor().expect("a constructor object").field(27).clone();
+    let x_36 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 6)
+    };
+    let mut _x_37 = lean_obj::Obj::boxed(0);
+    let mut x_40 = lean_obj::Obj::new_ctor(
+        0,
+        [
+            x_3.clone(),
+            x_4.clone(),
+            x_6.clone(),
+            x_8.clone(),
+            x_9.clone(),
+            x_10.clone(),
+            x_11.clone(),
+            x_12.clone(),
+            x_13.clone(),
+            x_14.clone(),
+            x_15.clone(),
+            x_16.clone(),
+            x_18.clone(),
+            x_1.clone(),
+            x_19.clone(),
+            x_20.clone(),
+            x_21.clone(),
+            x_22.clone(),
+            x_23.clone(),
+            x_24.clone(),
+            x_25.clone(),
+            x_26.clone(),
+            x_27.clone(),
+            x_28.clone(),
+            x_30.clone(),
+            x_31.clone(),
+            x_34.clone(),
+            x_35.clone(),
+        ],
+        7,
+    )
+    .u8(0, x_5)
+    .u8(1, x_7)
+    .u8(2, x_17)
+    .u8(3, x_29)
+    .u8(4, x_32)
+    .u8(5, x_33)
+    .u8(6, x_36)
+    .finish();
+    let mut x_39 = x_40.clone();
+    return x_39;
+}
+
+/// `Lake.PackageConfig.testDriverArgs._proj._redArg._lam_2` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lake_packageconfig_testdriverargs_proj_redarg_lam_2(
+    p_1: lean_obj::Obj,
+    p_2: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2;
+    let x_3 = x_2.ctor().expect("a constructor object").field(0).clone();
+    let x_4 = x_2.ctor().expect("a constructor object").field(1).clone();
+    let x_5 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 0)
+    };
+    let x_6 = x_2.ctor().expect("a constructor object").field(2).clone();
+    let x_7 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 1)
+    };
+    let x_8 = x_2.ctor().expect("a constructor object").field(3).clone();
+    let x_9 = x_2.ctor().expect("a constructor object").field(4).clone();
+    let x_10 = x_2.ctor().expect("a constructor object").field(5).clone();
+    let x_11 = x_2.ctor().expect("a constructor object").field(6).clone();
+    let x_12 = x_2.ctor().expect("a constructor object").field(7).clone();
+    let x_13 = x_2.ctor().expect("a constructor object").field(8).clone();
+    let x_14 = x_2.ctor().expect("a constructor object").field(9).clone();
+    let x_15 = x_2.ctor().expect("a constructor object").field(10).clone();
+    let x_16 = x_2.ctor().expect("a constructor object").field(11).clone();
+    let x_17 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 2)
+    };
+    let x_18 = x_2.ctor().expect("a constructor object").field(12).clone();
+    let x_19 = x_2.ctor().expect("a constructor object").field(13).clone();
+    let x_20 = x_2.ctor().expect("a constructor object").field(14).clone();
+    let x_21 = x_2.ctor().expect("a constructor object").field(15).clone();
+    let x_22 = x_2.ctor().expect("a constructor object").field(16).clone();
+    let x_23 = x_2.ctor().expect("a constructor object").field(17).clone();
+    let x_24 = x_2.ctor().expect("a constructor object").field(18).clone();
+    let x_25 = x_2.ctor().expect("a constructor object").field(19).clone();
+    let x_26 = x_2.ctor().expect("a constructor object").field(20).clone();
+    let x_27 = x_2.ctor().expect("a constructor object").field(21).clone();
+    let x_28 = x_2.ctor().expect("a constructor object").field(22).clone();
+    let x_29 = x_2.ctor().expect("a constructor object").field(23).clone();
+    let x_30 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 3)
+    };
+    let x_31 = x_2.ctor().expect("a constructor object").field(24).clone();
+    let x_32 = x_2.ctor().expect("a constructor object").field(25).clone();
+    let x_33 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 4)
+    };
+    let x_34 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 5)
+    };
+    let x_35 = x_2.ctor().expect("a constructor object").field(26).clone();
+    let x_36 = x_2.ctor().expect("a constructor object").field(27).clone();
+    let x_37 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 6)
+    };
+    let mut _x_38 = lean_obj::Obj::boxed(0);
+    let x_40 =
+        <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_1).apply(vec![x_19.clone()]);
+    let mut x_42 = lean_obj::Obj::new_ctor(
+        0,
+        [
+            x_3.clone(),
+            x_4.clone(),
+            x_6.clone(),
+            x_8.clone(),
+            x_9.clone(),
+            x_10.clone(),
+            x_11.clone(),
+            x_12.clone(),
+            x_13.clone(),
+            x_14.clone(),
+            x_15.clone(),
+            x_16.clone(),
+            x_18.clone(),
+            x_40.clone(),
+            x_20.clone(),
+            x_21.clone(),
+            x_22.clone(),
+            x_23.clone(),
+            x_24.clone(),
+            x_25.clone(),
+            x_26.clone(),
+            x_27.clone(),
+            x_28.clone(),
+            x_29.clone(),
+            x_31.clone(),
+            x_32.clone(),
+            x_35.clone(),
+            x_36.clone(),
+        ],
+        7,
+    )
+    .u8(0, x_5)
+    .u8(1, x_7)
+    .u8(2, x_17)
+    .u8(3, x_30)
+    .u8(4, x_33)
+    .u8(5, x_34)
+    .u8(6, x_37)
+    .finish();
+    let mut x_41 = x_42.clone();
+    return x_41;
+}
+
+/// `Lake.PackageConfig.toLeanConfig._proj._redArg._lam_0` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lake_packageconfig_toleanconfig_proj_redarg_lam_0(p_1: &lean_obj::Obj) -> lean_obj::Obj {
+    let mut x_1 = p_1.clone();
+    let x_2 = x_1.ctor().expect("a constructor object").field(1).clone();
+    return x_2;
+}
+
+/// `Lake.PackageConfig.toLeanConfig._proj._redArg._lam_1` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lake_packageconfig_toleanconfig_proj_redarg_lam_1(
+    p_1: lean_obj::Obj,
+    p_2: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2;
+    let x_3 = x_2.ctor().expect("a constructor object").field(0).clone();
+    let x_4 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 0)
+    };
+    let x_5 = x_2.ctor().expect("a constructor object").field(2).clone();
+    let x_6 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 1)
+    };
+    let x_7 = x_2.ctor().expect("a constructor object").field(3).clone();
+    let x_8 = x_2.ctor().expect("a constructor object").field(4).clone();
+    let x_9 = x_2.ctor().expect("a constructor object").field(5).clone();
+    let x_10 = x_2.ctor().expect("a constructor object").field(6).clone();
+    let x_11 = x_2.ctor().expect("a constructor object").field(7).clone();
+    let x_12 = x_2.ctor().expect("a constructor object").field(8).clone();
+    let x_13 = x_2.ctor().expect("a constructor object").field(9).clone();
+    let x_14 = x_2.ctor().expect("a constructor object").field(10).clone();
+    let x_15 = x_2.ctor().expect("a constructor object").field(11).clone();
+    let x_16 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 2)
+    };
+    let x_17 = x_2.ctor().expect("a constructor object").field(12).clone();
+    let x_18 = x_2.ctor().expect("a constructor object").field(13).clone();
+    let x_19 = x_2.ctor().expect("a constructor object").field(14).clone();
+    let x_20 = x_2.ctor().expect("a constructor object").field(15).clone();
+    let x_21 = x_2.ctor().expect("a constructor object").field(16).clone();
+    let x_22 = x_2.ctor().expect("a constructor object").field(17).clone();
+    let x_23 = x_2.ctor().expect("a constructor object").field(18).clone();
+    let x_24 = x_2.ctor().expect("a constructor object").field(19).clone();
+    let x_25 = x_2.ctor().expect("a constructor object").field(20).clone();
+    let x_26 = x_2.ctor().expect("a constructor object").field(21).clone();
+    let x_27 = x_2.ctor().expect("a constructor object").field(22).clone();
+    let x_28 = x_2.ctor().expect("a constructor object").field(23).clone();
+    let x_29 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 3)
+    };
+    let x_30 = x_2.ctor().expect("a constructor object").field(24).clone();
+    let x_31 = x_2.ctor().expect("a constructor object").field(25).clone();
+    let x_32 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 4)
+    };
+    let x_33 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 5)
+    };
+    let x_34 = x_2.ctor().expect("a constructor object").field(26).clone();
+    let x_35 = x_2.ctor().expect("a constructor object").field(27).clone();
+    let x_36 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 6)
+    };
+    let mut _x_37 = lean_obj::Obj::boxed(0);
+    let mut x_40 = lean_obj::Obj::new_ctor(
+        0,
+        [
+            x_3.clone(),
+            x_1.clone(),
+            x_5.clone(),
+            x_7.clone(),
+            x_8.clone(),
+            x_9.clone(),
+            x_10.clone(),
+            x_11.clone(),
+            x_12.clone(),
+            x_13.clone(),
+            x_14.clone(),
+            x_15.clone(),
+            x_17.clone(),
+            x_18.clone(),
+            x_19.clone(),
+            x_20.clone(),
+            x_21.clone(),
+            x_22.clone(),
+            x_23.clone(),
+            x_24.clone(),
+            x_25.clone(),
+            x_26.clone(),
+            x_27.clone(),
+            x_28.clone(),
+            x_30.clone(),
+            x_31.clone(),
+            x_34.clone(),
+            x_35.clone(),
+        ],
+        7,
+    )
+    .u8(0, x_4)
+    .u8(1, x_6)
+    .u8(2, x_16)
+    .u8(3, x_29)
+    .u8(4, x_32)
+    .u8(5, x_33)
+    .u8(6, x_36)
+    .finish();
+    let mut x_39 = x_40.clone();
+    return x_39;
+}
+
+/// `Lake.PackageConfig.toLeanConfig._proj._redArg._lam_2` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lake_packageconfig_toleanconfig_proj_redarg_lam_2(
+    p_1: lean_obj::Obj,
+    p_2: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2;
+    let x_3 = x_2.ctor().expect("a constructor object").field(0).clone();
+    let x_4 = x_2.ctor().expect("a constructor object").field(1).clone();
+    let x_5 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 0)
+    };
+    let x_6 = x_2.ctor().expect("a constructor object").field(2).clone();
+    let x_7 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 1)
+    };
+    let x_8 = x_2.ctor().expect("a constructor object").field(3).clone();
+    let x_9 = x_2.ctor().expect("a constructor object").field(4).clone();
+    let x_10 = x_2.ctor().expect("a constructor object").field(5).clone();
+    let x_11 = x_2.ctor().expect("a constructor object").field(6).clone();
+    let x_12 = x_2.ctor().expect("a constructor object").field(7).clone();
+    let x_13 = x_2.ctor().expect("a constructor object").field(8).clone();
+    let x_14 = x_2.ctor().expect("a constructor object").field(9).clone();
+    let x_15 = x_2.ctor().expect("a constructor object").field(10).clone();
+    let x_16 = x_2.ctor().expect("a constructor object").field(11).clone();
+    let x_17 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 2)
+    };
+    let x_18 = x_2.ctor().expect("a constructor object").field(12).clone();
+    let x_19 = x_2.ctor().expect("a constructor object").field(13).clone();
+    let x_20 = x_2.ctor().expect("a constructor object").field(14).clone();
+    let x_21 = x_2.ctor().expect("a constructor object").field(15).clone();
+    let x_22 = x_2.ctor().expect("a constructor object").field(16).clone();
+    let x_23 = x_2.ctor().expect("a constructor object").field(17).clone();
+    let x_24 = x_2.ctor().expect("a constructor object").field(18).clone();
+    let x_25 = x_2.ctor().expect("a constructor object").field(19).clone();
+    let x_26 = x_2.ctor().expect("a constructor object").field(20).clone();
+    let x_27 = x_2.ctor().expect("a constructor object").field(21).clone();
+    let x_28 = x_2.ctor().expect("a constructor object").field(22).clone();
+    let x_29 = x_2.ctor().expect("a constructor object").field(23).clone();
+    let x_30 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 3)
+    };
+    let x_31 = x_2.ctor().expect("a constructor object").field(24).clone();
+    let x_32 = x_2.ctor().expect("a constructor object").field(25).clone();
+    let x_33 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 4)
+    };
+    let x_34 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 5)
+    };
+    let x_35 = x_2.ctor().expect("a constructor object").field(26).clone();
+    let x_36 = x_2.ctor().expect("a constructor object").field(27).clone();
+    let x_37 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 6)
+    };
+    let mut _x_38 = lean_obj::Obj::boxed(0);
+    let x_40 =
+        <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_1).apply(vec![x_4.clone()]);
+    let mut x_42 = lean_obj::Obj::new_ctor(
+        0,
+        [
+            x_3.clone(),
+            x_40.clone(),
+            x_6.clone(),
+            x_8.clone(),
+            x_9.clone(),
+            x_10.clone(),
+            x_11.clone(),
+            x_12.clone(),
+            x_13.clone(),
+            x_14.clone(),
+            x_15.clone(),
+            x_16.clone(),
+            x_18.clone(),
+            x_19.clone(),
+            x_20.clone(),
+            x_21.clone(),
+            x_22.clone(),
+            x_23.clone(),
+            x_24.clone(),
+            x_25.clone(),
+            x_26.clone(),
+            x_27.clone(),
+            x_28.clone(),
+            x_29.clone(),
+            x_31.clone(),
+            x_32.clone(),
+            x_35.clone(),
+            x_36.clone(),
+        ],
+        7,
+    )
+    .u8(0, x_5)
+    .u8(1, x_7)
+    .u8(2, x_17)
+    .u8(3, x_30)
+    .u8(4, x_33)
+    .u8(5, x_34)
+    .u8(6, x_37)
+    .finish();
+    let mut x_41 = x_42.clone();
+    return x_41;
+}
+
+/// `Lake.PackageConfig.toLeanConfig._proj._redArg._lam_3` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lake_packageconfig_toleanconfig_proj_redarg_lam_3(p_1: &lean_obj::Obj) -> lean_obj::Obj {
+    let mut _x_1 = p_1.clone();
+    let x_2 = c_l_lake_packageconfig_toleanconfig_proj_redarg_lam_3_closed_1();
+    return x_2;
+}
+
+/// `Lake.PackageConfig.toWorkspaceConfig._proj._redArg._lam_0` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lake_packageconfig_toworkspaceconfig_proj_redarg_lam_0(
+    p_1: &lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1.clone();
+    let x_2 = x_1.ctor().expect("a constructor object").field(0).clone();
+    return x_2;
+}
+
+/// `Lake.PackageConfig.toWorkspaceConfig._proj._redArg._lam_1` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lake_packageconfig_toworkspaceconfig_proj_redarg_lam_1(
+    p_1: lean_obj::Obj,
+    p_2: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2;
+    let x_3 = x_2.ctor().expect("a constructor object").field(1).clone();
+    let x_4 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 0)
+    };
+    let x_5 = x_2.ctor().expect("a constructor object").field(2).clone();
+    let x_6 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 1)
+    };
+    let x_7 = x_2.ctor().expect("a constructor object").field(3).clone();
+    let x_8 = x_2.ctor().expect("a constructor object").field(4).clone();
+    let x_9 = x_2.ctor().expect("a constructor object").field(5).clone();
+    let x_10 = x_2.ctor().expect("a constructor object").field(6).clone();
+    let x_11 = x_2.ctor().expect("a constructor object").field(7).clone();
+    let x_12 = x_2.ctor().expect("a constructor object").field(8).clone();
+    let x_13 = x_2.ctor().expect("a constructor object").field(9).clone();
+    let x_14 = x_2.ctor().expect("a constructor object").field(10).clone();
+    let x_15 = x_2.ctor().expect("a constructor object").field(11).clone();
+    let x_16 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 2)
+    };
+    let x_17 = x_2.ctor().expect("a constructor object").field(12).clone();
+    let x_18 = x_2.ctor().expect("a constructor object").field(13).clone();
+    let x_19 = x_2.ctor().expect("a constructor object").field(14).clone();
+    let x_20 = x_2.ctor().expect("a constructor object").field(15).clone();
+    let x_21 = x_2.ctor().expect("a constructor object").field(16).clone();
+    let x_22 = x_2.ctor().expect("a constructor object").field(17).clone();
+    let x_23 = x_2.ctor().expect("a constructor object").field(18).clone();
+    let x_24 = x_2.ctor().expect("a constructor object").field(19).clone();
+    let x_25 = x_2.ctor().expect("a constructor object").field(20).clone();
+    let x_26 = x_2.ctor().expect("a constructor object").field(21).clone();
+    let x_27 = x_2.ctor().expect("a constructor object").field(22).clone();
+    let x_28 = x_2.ctor().expect("a constructor object").field(23).clone();
+    let x_29 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 3)
+    };
+    let x_30 = x_2.ctor().expect("a constructor object").field(24).clone();
+    let x_31 = x_2.ctor().expect("a constructor object").field(25).clone();
+    let x_32 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 4)
+    };
+    let x_33 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 5)
+    };
+    let x_34 = x_2.ctor().expect("a constructor object").field(26).clone();
+    let x_35 = x_2.ctor().expect("a constructor object").field(27).clone();
+    let x_36 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 6)
+    };
+    let mut _x_37 = lean_obj::Obj::boxed(0);
+    let mut x_40 = lean_obj::Obj::new_ctor(
+        0,
+        [
+            x_1.clone(),
+            x_3.clone(),
+            x_5.clone(),
+            x_7.clone(),
+            x_8.clone(),
+            x_9.clone(),
+            x_10.clone(),
+            x_11.clone(),
+            x_12.clone(),
+            x_13.clone(),
+            x_14.clone(),
+            x_15.clone(),
+            x_17.clone(),
+            x_18.clone(),
+            x_19.clone(),
+            x_20.clone(),
+            x_21.clone(),
+            x_22.clone(),
+            x_23.clone(),
+            x_24.clone(),
+            x_25.clone(),
+            x_26.clone(),
+            x_27.clone(),
+            x_28.clone(),
+            x_30.clone(),
+            x_31.clone(),
+            x_34.clone(),
+            x_35.clone(),
+        ],
+        7,
+    )
+    .u8(0, x_4)
+    .u8(1, x_6)
+    .u8(2, x_16)
+    .u8(3, x_29)
+    .u8(4, x_32)
+    .u8(5, x_33)
+    .u8(6, x_36)
+    .finish();
+    let mut x_39 = x_40.clone();
+    return x_39;
+}
+
+/// `Lake.PackageConfig.toWorkspaceConfig._proj._redArg._lam_2` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lake_packageconfig_toworkspaceconfig_proj_redarg_lam_2(
+    p_1: lean_obj::Obj,
+    p_2: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2;
+    let x_3 = x_2.ctor().expect("a constructor object").field(0).clone();
+    let x_4 = x_2.ctor().expect("a constructor object").field(1).clone();
+    let x_5 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 0)
+    };
+    let x_6 = x_2.ctor().expect("a constructor object").field(2).clone();
+    let x_7 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 1)
+    };
+    let x_8 = x_2.ctor().expect("a constructor object").field(3).clone();
+    let x_9 = x_2.ctor().expect("a constructor object").field(4).clone();
+    let x_10 = x_2.ctor().expect("a constructor object").field(5).clone();
+    let x_11 = x_2.ctor().expect("a constructor object").field(6).clone();
+    let x_12 = x_2.ctor().expect("a constructor object").field(7).clone();
+    let x_13 = x_2.ctor().expect("a constructor object").field(8).clone();
+    let x_14 = x_2.ctor().expect("a constructor object").field(9).clone();
+    let x_15 = x_2.ctor().expect("a constructor object").field(10).clone();
+    let x_16 = x_2.ctor().expect("a constructor object").field(11).clone();
+    let x_17 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 2)
+    };
+    let x_18 = x_2.ctor().expect("a constructor object").field(12).clone();
+    let x_19 = x_2.ctor().expect("a constructor object").field(13).clone();
+    let x_20 = x_2.ctor().expect("a constructor object").field(14).clone();
+    let x_21 = x_2.ctor().expect("a constructor object").field(15).clone();
+    let x_22 = x_2.ctor().expect("a constructor object").field(16).clone();
+    let x_23 = x_2.ctor().expect("a constructor object").field(17).clone();
+    let x_24 = x_2.ctor().expect("a constructor object").field(18).clone();
+    let x_25 = x_2.ctor().expect("a constructor object").field(19).clone();
+    let x_26 = x_2.ctor().expect("a constructor object").field(20).clone();
+    let x_27 = x_2.ctor().expect("a constructor object").field(21).clone();
+    let x_28 = x_2.ctor().expect("a constructor object").field(22).clone();
+    let x_29 = x_2.ctor().expect("a constructor object").field(23).clone();
+    let x_30 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 3)
+    };
+    let x_31 = x_2.ctor().expect("a constructor object").field(24).clone();
+    let x_32 = x_2.ctor().expect("a constructor object").field(25).clone();
+    let x_33 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 4)
+    };
+    let x_34 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 5)
+    };
+    let x_35 = x_2.ctor().expect("a constructor object").field(26).clone();
+    let x_36 = x_2.ctor().expect("a constructor object").field(27).clone();
+    let x_37 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 6)
+    };
+    let mut _x_38 = lean_obj::Obj::boxed(0);
+    let x_40 =
+        <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_1).apply(vec![x_3.clone()]);
+    let mut x_42 = lean_obj::Obj::new_ctor(
+        0,
+        [
+            x_40.clone(),
+            x_4.clone(),
+            x_6.clone(),
+            x_8.clone(),
+            x_9.clone(),
+            x_10.clone(),
+            x_11.clone(),
+            x_12.clone(),
+            x_13.clone(),
+            x_14.clone(),
+            x_15.clone(),
+            x_16.clone(),
+            x_18.clone(),
+            x_19.clone(),
+            x_20.clone(),
+            x_21.clone(),
+            x_22.clone(),
+            x_23.clone(),
+            x_24.clone(),
+            x_25.clone(),
+            x_26.clone(),
+            x_27.clone(),
+            x_28.clone(),
+            x_29.clone(),
+            x_31.clone(),
+            x_32.clone(),
+            x_35.clone(),
+            x_36.clone(),
+        ],
+        7,
+    )
+    .u8(0, x_5)
+    .u8(1, x_7)
+    .u8(2, x_17)
+    .u8(3, x_30)
+    .u8(4, x_33)
+    .u8(5, x_34)
+    .u8(6, x_37)
+    .finish();
+    let mut x_41 = x_42.clone();
+    return x_41;
+}
+
+/// `Lake.PackageConfig.toWorkspaceConfig._proj._redArg._lam_3` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lake_packageconfig_toworkspaceconfig_proj_redarg_lam_3(
+    p_1: &lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut _x_1 = p_1.clone();
+    let x_2 = G_L_LAKE_DEFAULTPACKAGESDIR.get().clone();
+    return x_2;
+}
+
+/// `Lake.PackageConfig.version._proj._redArg._lam_0` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lake_packageconfig_version_proj_redarg_lam_0(p_1: &lean_obj::Obj) -> lean_obj::Obj {
+    let mut x_1 = p_1.clone();
+    let x_2 = x_1.ctor().expect("a constructor object").field(16).clone();
+    return x_2;
+}
+
+/// `Lake.PackageConfig.version._proj._redArg._lam_1` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lake_packageconfig_version_proj_redarg_lam_1(
+    p_1: lean_obj::Obj,
+    p_2: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2;
+    let x_3 = x_2.ctor().expect("a constructor object").field(0).clone();
+    let x_4 = x_2.ctor().expect("a constructor object").field(1).clone();
+    let x_5 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 0)
+    };
+    let x_6 = x_2.ctor().expect("a constructor object").field(2).clone();
+    let x_7 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 1)
+    };
+    let x_8 = x_2.ctor().expect("a constructor object").field(3).clone();
+    let x_9 = x_2.ctor().expect("a constructor object").field(4).clone();
+    let x_10 = x_2.ctor().expect("a constructor object").field(5).clone();
+    let x_11 = x_2.ctor().expect("a constructor object").field(6).clone();
+    let x_12 = x_2.ctor().expect("a constructor object").field(7).clone();
+    let x_13 = x_2.ctor().expect("a constructor object").field(8).clone();
+    let x_14 = x_2.ctor().expect("a constructor object").field(9).clone();
+    let x_15 = x_2.ctor().expect("a constructor object").field(10).clone();
+    let x_16 = x_2.ctor().expect("a constructor object").field(11).clone();
+    let x_17 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 2)
+    };
+    let x_18 = x_2.ctor().expect("a constructor object").field(12).clone();
+    let x_19 = x_2.ctor().expect("a constructor object").field(13).clone();
+    let x_20 = x_2.ctor().expect("a constructor object").field(14).clone();
+    let x_21 = x_2.ctor().expect("a constructor object").field(15).clone();
+    let x_22 = x_2.ctor().expect("a constructor object").field(17).clone();
+    let x_23 = x_2.ctor().expect("a constructor object").field(18).clone();
+    let x_24 = x_2.ctor().expect("a constructor object").field(19).clone();
+    let x_25 = x_2.ctor().expect("a constructor object").field(20).clone();
+    let x_26 = x_2.ctor().expect("a constructor object").field(21).clone();
+    let x_27 = x_2.ctor().expect("a constructor object").field(22).clone();
+    let x_28 = x_2.ctor().expect("a constructor object").field(23).clone();
+    let x_29 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 3)
+    };
+    let x_30 = x_2.ctor().expect("a constructor object").field(24).clone();
+    let x_31 = x_2.ctor().expect("a constructor object").field(25).clone();
+    let x_32 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 4)
+    };
+    let x_33 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 5)
+    };
+    let x_34 = x_2.ctor().expect("a constructor object").field(26).clone();
+    let x_35 = x_2.ctor().expect("a constructor object").field(27).clone();
+    let x_36 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 6)
+    };
+    let mut _x_37 = lean_obj::Obj::boxed(0);
+    let mut x_40 = lean_obj::Obj::new_ctor(
+        0,
+        [
+            x_3.clone(),
+            x_4.clone(),
+            x_6.clone(),
+            x_8.clone(),
+            x_9.clone(),
+            x_10.clone(),
+            x_11.clone(),
+            x_12.clone(),
+            x_13.clone(),
+            x_14.clone(),
+            x_15.clone(),
+            x_16.clone(),
+            x_18.clone(),
+            x_19.clone(),
+            x_20.clone(),
+            x_21.clone(),
+            x_1.clone(),
+            x_22.clone(),
+            x_23.clone(),
+            x_24.clone(),
+            x_25.clone(),
+            x_26.clone(),
+            x_27.clone(),
+            x_28.clone(),
+            x_30.clone(),
+            x_31.clone(),
+            x_34.clone(),
+            x_35.clone(),
+        ],
+        7,
+    )
+    .u8(0, x_5)
+    .u8(1, x_7)
+    .u8(2, x_17)
+    .u8(3, x_29)
+    .u8(4, x_32)
+    .u8(5, x_33)
+    .u8(6, x_36)
+    .finish();
+    let mut x_39 = x_40.clone();
+    return x_39;
+}
+
+/// `Lake.PackageConfig.version._proj._redArg._lam_2` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lake_packageconfig_version_proj_redarg_lam_2(
+    p_1: lean_obj::Obj,
+    p_2: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2;
+    let x_3 = x_2.ctor().expect("a constructor object").field(0).clone();
+    let x_4 = x_2.ctor().expect("a constructor object").field(1).clone();
+    let x_5 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 0)
+    };
+    let x_6 = x_2.ctor().expect("a constructor object").field(2).clone();
+    let x_7 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 1)
+    };
+    let x_8 = x_2.ctor().expect("a constructor object").field(3).clone();
+    let x_9 = x_2.ctor().expect("a constructor object").field(4).clone();
+    let x_10 = x_2.ctor().expect("a constructor object").field(5).clone();
+    let x_11 = x_2.ctor().expect("a constructor object").field(6).clone();
+    let x_12 = x_2.ctor().expect("a constructor object").field(7).clone();
+    let x_13 = x_2.ctor().expect("a constructor object").field(8).clone();
+    let x_14 = x_2.ctor().expect("a constructor object").field(9).clone();
+    let x_15 = x_2.ctor().expect("a constructor object").field(10).clone();
+    let x_16 = x_2.ctor().expect("a constructor object").field(11).clone();
+    let x_17 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 2)
+    };
+    let x_18 = x_2.ctor().expect("a constructor object").field(12).clone();
+    let x_19 = x_2.ctor().expect("a constructor object").field(13).clone();
+    let x_20 = x_2.ctor().expect("a constructor object").field(14).clone();
+    let x_21 = x_2.ctor().expect("a constructor object").field(15).clone();
+    let x_22 = x_2.ctor().expect("a constructor object").field(16).clone();
+    let x_23 = x_2.ctor().expect("a constructor object").field(17).clone();
+    let x_24 = x_2.ctor().expect("a constructor object").field(18).clone();
+    let x_25 = x_2.ctor().expect("a constructor object").field(19).clone();
+    let x_26 = x_2.ctor().expect("a constructor object").field(20).clone();
+    let x_27 = x_2.ctor().expect("a constructor object").field(21).clone();
+    let x_28 = x_2.ctor().expect("a constructor object").field(22).clone();
+    let x_29 = x_2.ctor().expect("a constructor object").field(23).clone();
+    let x_30 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 3)
+    };
+    let x_31 = x_2.ctor().expect("a constructor object").field(24).clone();
+    let x_32 = x_2.ctor().expect("a constructor object").field(25).clone();
+    let x_33 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 4)
+    };
+    let x_34 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 5)
+    };
+    let x_35 = x_2.ctor().expect("a constructor object").field(26).clone();
+    let x_36 = x_2.ctor().expect("a constructor object").field(27).clone();
+    let x_37 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 6)
+    };
+    let mut _x_38 = lean_obj::Obj::boxed(0);
+    let x_40 =
+        <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_1).apply(vec![x_22.clone()]);
+    let mut x_42 = lean_obj::Obj::new_ctor(
+        0,
+        [
+            x_3.clone(),
+            x_4.clone(),
+            x_6.clone(),
+            x_8.clone(),
+            x_9.clone(),
+            x_10.clone(),
+            x_11.clone(),
+            x_12.clone(),
+            x_13.clone(),
+            x_14.clone(),
+            x_15.clone(),
+            x_16.clone(),
+            x_18.clone(),
+            x_19.clone(),
+            x_20.clone(),
+            x_21.clone(),
+            x_40.clone(),
+            x_23.clone(),
+            x_24.clone(),
+            x_25.clone(),
+            x_26.clone(),
+            x_27.clone(),
+            x_28.clone(),
+            x_29.clone(),
+            x_31.clone(),
+            x_32.clone(),
+            x_35.clone(),
+            x_36.clone(),
+        ],
+        7,
+    )
+    .u8(0, x_5)
+    .u8(1, x_7)
+    .u8(2, x_17)
+    .u8(3, x_30)
+    .u8(4, x_33)
+    .u8(5, x_34)
+    .u8(6, x_37)
+    .finish();
+    let mut x_41 = x_42.clone();
+    return x_41;
+}
+
+/// `Lake.PackageConfig.version._proj._redArg._lam_3` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lake_packageconfig_version_proj_redarg_lam_3(p_1: &lean_obj::Obj) -> lean_obj::Obj {
+    let mut _x_1 = p_1.clone();
+    let x_2 = c_l_lake_instinhabitedpackageconfig_default_redarg_closed_4();
+    return x_2;
+}
+
+/// `Lake.PackageConfig.versionTags._proj._redArg._lam_0` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lake_packageconfig_versiontags_proj_redarg_lam_0(p_1: &lean_obj::Obj) -> lean_obj::Obj {
+    let mut x_1 = p_1.clone();
+    let x_2 = x_1.ctor().expect("a constructor object").field(17).clone();
+    return x_2;
+}
+
+/// `Lake.PackageConfig.versionTags._proj._redArg._lam_1` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lake_packageconfig_versiontags_proj_redarg_lam_1(
+    p_1: lean_obj::Obj,
+    p_2: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2;
+    let x_3 = x_2.ctor().expect("a constructor object").field(0).clone();
+    let x_4 = x_2.ctor().expect("a constructor object").field(1).clone();
+    let x_5 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 0)
+    };
+    let x_6 = x_2.ctor().expect("a constructor object").field(2).clone();
+    let x_7 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 1)
+    };
+    let x_8 = x_2.ctor().expect("a constructor object").field(3).clone();
+    let x_9 = x_2.ctor().expect("a constructor object").field(4).clone();
+    let x_10 = x_2.ctor().expect("a constructor object").field(5).clone();
+    let x_11 = x_2.ctor().expect("a constructor object").field(6).clone();
+    let x_12 = x_2.ctor().expect("a constructor object").field(7).clone();
+    let x_13 = x_2.ctor().expect("a constructor object").field(8).clone();
+    let x_14 = x_2.ctor().expect("a constructor object").field(9).clone();
+    let x_15 = x_2.ctor().expect("a constructor object").field(10).clone();
+    let x_16 = x_2.ctor().expect("a constructor object").field(11).clone();
+    let x_17 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 2)
+    };
+    let x_18 = x_2.ctor().expect("a constructor object").field(12).clone();
+    let x_19 = x_2.ctor().expect("a constructor object").field(13).clone();
+    let x_20 = x_2.ctor().expect("a constructor object").field(14).clone();
+    let x_21 = x_2.ctor().expect("a constructor object").field(15).clone();
+    let x_22 = x_2.ctor().expect("a constructor object").field(16).clone();
+    let x_23 = x_2.ctor().expect("a constructor object").field(18).clone();
+    let x_24 = x_2.ctor().expect("a constructor object").field(19).clone();
+    let x_25 = x_2.ctor().expect("a constructor object").field(20).clone();
+    let x_26 = x_2.ctor().expect("a constructor object").field(21).clone();
+    let x_27 = x_2.ctor().expect("a constructor object").field(22).clone();
+    let x_28 = x_2.ctor().expect("a constructor object").field(23).clone();
+    let x_29 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 3)
+    };
+    let x_30 = x_2.ctor().expect("a constructor object").field(24).clone();
+    let x_31 = x_2.ctor().expect("a constructor object").field(25).clone();
+    let x_32 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 4)
+    };
+    let x_33 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 5)
+    };
+    let x_34 = x_2.ctor().expect("a constructor object").field(26).clone();
+    let x_35 = x_2.ctor().expect("a constructor object").field(27).clone();
+    let x_36 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 6)
+    };
+    let mut _x_37 = lean_obj::Obj::boxed(0);
+    let mut x_40 = lean_obj::Obj::new_ctor(
+        0,
+        [
+            x_3.clone(),
+            x_4.clone(),
+            x_6.clone(),
+            x_8.clone(),
+            x_9.clone(),
+            x_10.clone(),
+            x_11.clone(),
+            x_12.clone(),
+            x_13.clone(),
+            x_14.clone(),
+            x_15.clone(),
+            x_16.clone(),
+            x_18.clone(),
+            x_19.clone(),
+            x_20.clone(),
+            x_21.clone(),
+            x_22.clone(),
+            x_1.clone(),
+            x_23.clone(),
+            x_24.clone(),
+            x_25.clone(),
+            x_26.clone(),
+            x_27.clone(),
+            x_28.clone(),
+            x_30.clone(),
+            x_31.clone(),
+            x_34.clone(),
+            x_35.clone(),
+        ],
+        7,
+    )
+    .u8(0, x_5)
+    .u8(1, x_7)
+    .u8(2, x_17)
+    .u8(3, x_29)
+    .u8(4, x_32)
+    .u8(5, x_33)
+    .u8(6, x_36)
+    .finish();
+    let mut x_39 = x_40.clone();
+    return x_39;
+}
+
+/// `Lake.PackageConfig.versionTags._proj._redArg._lam_2` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lake_packageconfig_versiontags_proj_redarg_lam_2(
+    p_1: lean_obj::Obj,
+    p_2: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2;
+    let x_3 = x_2.ctor().expect("a constructor object").field(0).clone();
+    let x_4 = x_2.ctor().expect("a constructor object").field(1).clone();
+    let x_5 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 0)
+    };
+    let x_6 = x_2.ctor().expect("a constructor object").field(2).clone();
+    let x_7 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 1)
+    };
+    let x_8 = x_2.ctor().expect("a constructor object").field(3).clone();
+    let x_9 = x_2.ctor().expect("a constructor object").field(4).clone();
+    let x_10 = x_2.ctor().expect("a constructor object").field(5).clone();
+    let x_11 = x_2.ctor().expect("a constructor object").field(6).clone();
+    let x_12 = x_2.ctor().expect("a constructor object").field(7).clone();
+    let x_13 = x_2.ctor().expect("a constructor object").field(8).clone();
+    let x_14 = x_2.ctor().expect("a constructor object").field(9).clone();
+    let x_15 = x_2.ctor().expect("a constructor object").field(10).clone();
+    let x_16 = x_2.ctor().expect("a constructor object").field(11).clone();
+    let x_17 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 2)
+    };
+    let x_18 = x_2.ctor().expect("a constructor object").field(12).clone();
+    let x_19 = x_2.ctor().expect("a constructor object").field(13).clone();
+    let x_20 = x_2.ctor().expect("a constructor object").field(14).clone();
+    let x_21 = x_2.ctor().expect("a constructor object").field(15).clone();
+    let x_22 = x_2.ctor().expect("a constructor object").field(16).clone();
+    let x_23 = x_2.ctor().expect("a constructor object").field(17).clone();
+    let x_24 = x_2.ctor().expect("a constructor object").field(18).clone();
+    let x_25 = x_2.ctor().expect("a constructor object").field(19).clone();
+    let x_26 = x_2.ctor().expect("a constructor object").field(20).clone();
+    let x_27 = x_2.ctor().expect("a constructor object").field(21).clone();
+    let x_28 = x_2.ctor().expect("a constructor object").field(22).clone();
+    let x_29 = x_2.ctor().expect("a constructor object").field(23).clone();
+    let x_30 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 3)
+    };
+    let x_31 = x_2.ctor().expect("a constructor object").field(24).clone();
+    let x_32 = x_2.ctor().expect("a constructor object").field(25).clone();
+    let x_33 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 4)
+    };
+    let x_34 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 5)
+    };
+    let x_35 = x_2.ctor().expect("a constructor object").field(26).clone();
+    let x_36 = x_2.ctor().expect("a constructor object").field(27).clone();
+    let x_37 = {
+        let c = x_2.ctor().expect("a constructor object");
+        c.u8(8 * (28 - c.num_objs()) + 6)
+    };
+    let mut _x_38 = lean_obj::Obj::boxed(0);
+    let x_40 =
+        <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_1).apply(vec![x_23.clone()]);
+    let mut x_42 = lean_obj::Obj::new_ctor(
+        0,
+        [
+            x_3.clone(),
+            x_4.clone(),
+            x_6.clone(),
+            x_8.clone(),
+            x_9.clone(),
+            x_10.clone(),
+            x_11.clone(),
+            x_12.clone(),
+            x_13.clone(),
+            x_14.clone(),
+            x_15.clone(),
+            x_16.clone(),
+            x_18.clone(),
+            x_19.clone(),
+            x_20.clone(),
+            x_21.clone(),
+            x_22.clone(),
+            x_40.clone(),
+            x_24.clone(),
+            x_25.clone(),
+            x_26.clone(),
+            x_27.clone(),
+            x_28.clone(),
+            x_29.clone(),
+            x_31.clone(),
+            x_32.clone(),
+            x_35.clone(),
+            x_36.clone(),
+        ],
+        7,
+    )
+    .u8(0, x_5)
+    .u8(1, x_7)
+    .u8(2, x_17)
+    .u8(3, x_30)
+    .u8(4, x_33)
+    .u8(5, x_34)
+    .u8(6, x_37)
+    .finish();
+    let mut x_41 = x_42.clone();
+    return x_41;
+}
+
+/// `Lake.PackageConfig.versionTags._proj._redArg._lam_3` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lake_packageconfig_versiontags_proj_redarg_lam_3(p_1: &lean_obj::Obj) -> lean_obj::Obj {
+    let mut _x_1 = p_1.clone();
+    let x_2 = G_L_LAKE_DEFAULTVERSIONTAGS.get().clone();
+    return x_2;
 }
