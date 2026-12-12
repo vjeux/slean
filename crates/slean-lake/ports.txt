@@ -2076,6 +2076,11 @@ Lake.instCheckExistsModule._lam_0 = build::consts::misc::check_exists_module_lam
 Lake.instGetMTimeModule._lam_0 = build::consts::misc::get_mtime_module_lam_0
 # Lake.DSL, Lake.Util.Binder, Lake.Toml.loadToml, Lake.Load.Lean.Eval/Elab (lake-config): the lakefile.lean declarations; their quotations build the Syntax the compiled closed constants denote.
 Lake.DSL.packageDeclName = dsl::decl_util::package_decl_name
+Lake.DSL.instCoePackageCommandCommand._lam_0 = dsl::decl_util::inst_coe_package_command_command_lam_0
+Lake.instToTomlBackend._lam_0 = cli::translate_toml::lams::inst_to_toml_backend
+Lake.instToTomlBuildType._lam_0 = cli::translate_toml::lams::inst_to_toml_build_type
+Lake.instToTomlArrayLeanOption._lam_0 = cli::translate_toml::lams::inst_to_toml_array_lean_option
+Lake.instSmartInsertBackend._lam_0 = cli::translate_toml::lams::inst_smart_insert_backend
 # Lake.DSL.Extensions' startup code (Space slean/startup-code-recipe.md): the initFns of nameExt, dirExt and optsExt, and their _lam_0s (the `pure initial` each registers).
 _private.Lake.DSL.Extensions.0.Lake.initFn._lam_0._@.Lake.DSL.Extensions.855666303._hygCtx._hyg.2 = dsl::extensions::name_ext_lam_0
 _private.Lake.DSL.Extensions.0.Lake.initFn._lam_0._@.Lake.DSL.Extensions.4018895451._hygCtx._hyg.2 = dsl::extensions::dir_ext_lam_0
