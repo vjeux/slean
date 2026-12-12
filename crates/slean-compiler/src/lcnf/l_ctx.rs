@@ -14,104 +14,37 @@ use lean_types::lean::compiler::lcnf::l_ctx::{LCtx, LCtxApi as _};
 use lean_types::lean::local_context::{LocalContext, LocalDecl};
 use lean_types::prelude::*;
 
-/// `{ owner with field := f owner.field }` with the map taken out of its owner first, so that it is
-/// updated in place when the owner was its only holder (as the compiled structure update does).
-fn update_field<V: lean_obj::Value>(
-    owner: LCtx,
-    take: impl Fn(
-        &LCtx,
-    ) -> &lean_types::lean_std::data::hash_map::basic::HashMap<
-        lean_types::lean::expr::FVarId,
-        V,
-    >,
-    put: impl Fn(
-        LCtx,
-        lean_types::lean_std::data::hash_map::basic::HashMap<lean_types::lean::expr::FVarId, V>,
-    ) -> LCtx,
-    f: impl FnOnce(
-        lean_types::lean_std::data::hash_map::basic::HashMap<lean_types::lean::expr::FVarId, V>,
-    ) -> lean_types::lean_std::data::hash_map::basic::HashMap<
-        lean_types::lean::expr::FVarId,
-        V,
-    >,
-) -> LCtx {
-    let map = take(&owner).clone();
-    let owner = put(
-        owner,
-        take(lean_calls::lean::compiler::lcnf::l_ctx::DEFAULT.get()).clone(),
-    );
-    put(owner, f(map))
-}
-
 /// `LCtx.eraseParam lctx param`.
 pub fn erase_param(lctx: LCtx, pu: Purity, p: &Param) -> LCtx {
     match pu {
-        Purity::Pure => update_field(
-            lctx,
-            |l| l.params_pure(),
-            |l, m| l.with_params_pure(m),
-            |m| m.erase(p.fvar_id()),
-        ),
-        Purity::Impure => update_field(
-            lctx,
-            |l| l.params_impure(),
-            |l, m| l.with_params_impure(m),
-            |m| m.erase(p.fvar_id()),
-        ),
+        Purity::Pure => lctx.update_params_pure(|m| m.erase(p.fvar_id())),
+        Purity::Impure => lctx.update_params_impure(|m| m.erase(p.fvar_id())),
     }
 }
 
 /// `LCtx.eraseParams lctx ps`.
 pub fn erase_params(lctx: LCtx, pu: Purity, ps: &LArray<Param>) -> LCtx {
     match pu {
-        Purity::Pure => update_field(
-            lctx,
-            |l| l.params_pure(),
-            |l, m| l.with_params_pure(m),
-            |m| ps.iter().fold(m, |m, p| m.erase(p.fvar_id())),
-        ),
-        Purity::Impure => update_field(
-            lctx,
-            |l| l.params_impure(),
-            |l, m| l.with_params_impure(m),
-            |m| ps.iter().fold(m, |m, p| m.erase(p.fvar_id())),
-        ),
+        Purity::Pure => lctx.update_params_pure(|m| ps.iter().fold(m, |m, p| m.erase(p.fvar_id()))),
+        Purity::Impure => {
+            lctx.update_params_impure(|m| ps.iter().fold(m, |m, p| m.erase(p.fvar_id())))
+        }
     }
 }
 
 /// `LCtx.eraseLetDecl lctx decl`.
 pub fn erase_let_decl(lctx: LCtx, pu: Purity, d: &LetDecl) -> LCtx {
     match pu {
-        Purity::Pure => update_field(
-            lctx,
-            |l| l.let_decls_pure(),
-            |l, m| l.with_let_decls_pure(m),
-            |m| m.erase(d.fvar_id()),
-        ),
-        Purity::Impure => update_field(
-            lctx,
-            |l| l.let_decls_impure(),
-            |l, m| l.with_let_decls_impure(m),
-            |m| m.erase(d.fvar_id()),
-        ),
+        Purity::Pure => lctx.update_let_decls_pure(|m| m.erase(d.fvar_id())),
+        Purity::Impure => lctx.update_let_decls_impure(|m| m.erase(d.fvar_id())),
     }
 }
 
 /// `LCtx.eraseFunDecl lctx decl recursive`.
 pub fn erase_fun_decl(lctx: LCtx, pu: Purity, d: &FunDecl, recursive: bool) -> LCtx {
     let lctx = match pu {
-        Purity::Pure => update_field(
-            lctx,
-            |l| l.fun_decls_pure(),
-            |l, m| l.with_fun_decls_pure(m),
-            |m| m.erase(d.fvar_id()),
-        ),
-        Purity::Impure => update_field(
-            lctx,
-            |l| l.fun_decls_impure(),
-            |l, m| l.with_fun_decls_impure(m),
-            |m| m.erase(d.fvar_id()),
-        ),
+        Purity::Pure => lctx.update_fun_decls_pure(|m| m.erase(d.fvar_id())),
+        Purity::Impure => lctx.update_fun_decls_impure(|m| m.erase(d.fvar_id())),
     };
     if recursive {
         erase_code(pu, d.value(), erase_params(lctx, pu, d.params()))
