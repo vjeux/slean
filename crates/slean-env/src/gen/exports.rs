@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 93a11b19e6d5de2e
+//! ports.txt fingerprint: 46a455920e55793a
 
 lean_obj::export! {
     module lean_adddecl = "Lean.AddDecl";
@@ -130,8 +130,6 @@ lean_obj::export! {
         l_Lean_instInhabitedParametricAttribute_default___redArg___boxed(O) -> O; // Lean.instInhabitedParametricAttribute.default._redArg (boxed)
         l_Lean_mkAttributeImplOfConstantUnsafe(O, O, O) -> O; // Lean.mkAttributeImplOfConstantUnsafe def (Object, @& Object, TObject) : Object
         l_Lean_mkAttributeImplOfConstantUnsafe___boxed(O, O, O) -> O; // Lean.mkAttributeImplOfConstantUnsafe (boxed)
-        l_Lean_updateEnvAttributesImpl___boxed(O, O) -> O; // Lean.updateEnvAttributesImpl (boxed)
-        lean_update_env_attributes(O) -> O; // Lean.updateEnvAttributesImpl def (Object, Void) : Object
     ];
     aliases [l_Lean_instInhabitedAttributeImpl, l_Lean_instInhabitedAttributeImpl_default];
     globals [l_Lean_attributeExtension, l_Lean_attributeImplBuilderTableRef, l_Lean_attributeMapRef, l_Lean_instInhabitedTagAttribute, l_Lean_instInhabitedTagAttribute_default];
@@ -347,6 +345,10 @@ lean_obj::export! {
     port "Lean.getNumBuiltinAttributesImpl" = crate::attributes::get_num_builtin_attributes_impl {
         fn lean_get_num_attributes(x0: void) -> eio lean_obj::Nat;
         boxed l_Lean_getNumBuiltinAttributesImpl___boxed;
+    }
+    port "Lean.updateEnvAttributesImpl" = crate::attributes::update_env_attributes_impl {
+        fn lean_update_env_attributes(x0: lean_types::lean::environment::LeanEnvironment, x1: void) -> eio lean_types::lean::environment::LeanEnvironment;
+        boxed l_Lean_updateEnvAttributesImpl___boxed;
     }
     port "Lean.mkAttributeImplOfEntry" = crate::attributes::mk_attribute_impl_of_entry {
         fn l_Lean_mkAttributeImplOfEntry(x0: lean_types::lean::attributes::AttributeExtensionOLeanEntry, x1: void) -> eio lean_types::lean::attributes::AttributeImpl;
@@ -1528,7 +1530,6 @@ lean_obj::export! {
         l_Lean_instInhabitedVisibilityMap_default(O, O) -> O; // Lean.instInhabitedVisibilityMap.default def (Erased, TObject) : Object
         l_Lean_instInhabitedVisibilityMap_default___redArg(O) -> O; // Lean.instInhabitedVisibilityMap.default._redArg def (TObject) : Object
         l_List_toString___at___00Lean_Environment_AddConstAsyncResult_commitConst_spec__1(O) -> O; // List.toString._at_.Lean.Environment.AddConstAsyncResult.commitConst.spec_1 def (TObject) : Object
-        lake_environment_add(O, O) -> O; // _private.Lean.Environment.0.Lean.Environment.lakeAdd def (Object, Object) : Object
         lean_elab_environment_to_kernel_env(O) -> O; // Lean.Environment.toKernelEnv def (Object) : Object
         lean_environment_find(O, O) -> O; // Lean.Kernel.Environment.find? def (Object, TObject) : TObject
         lean_environment_quot_init(O) -> u8; // _private.Lean.Environment.0.Lean.Kernel.Environment.isQuotInit def (Object) : UInt8
@@ -2254,6 +2255,9 @@ lean_obj::export! {
     global l_Lean_instInhabitedModuleIdx = crate::globals::inst_inhabited_module_idx;
     global l_Lean_instLEOLeanLevel = crate::globals::inst_le_olean_level;
     global l_Lean_instLTOLeanLevel = crate::globals::inst_lt_olean_level;
+    port "_private.Lean.Environment.0.Lean.Environment.lakeAdd" = crate::environment::lake_add {
+        fn lake_environment_add(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::lean::declaration::ConstantInfo) -> lean_types::lean::environment::LeanEnvironment;
+    }
     port "Lean.instMonadEnvOfMonadLift" = crate::environment::inst_monad_env_of_monad_lift {
         fn l_Lean_instMonadEnvOfMonadLift(x0: _ O, x1: _ O, x2: lean_types::init::prelude::MonadLift<lean_obj::Obj>, x3: lean_types::lean::environment::MonadEnv<lean_obj::Obj>) -> lean_types::lean::environment::MonadEnv<lean_obj::Obj>;
         red_arg l_Lean_instMonadEnvOfMonadLift___redArg(x2, x3);

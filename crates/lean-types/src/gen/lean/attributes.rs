@@ -256,6 +256,20 @@ pub trait AttributeExtensionStateApi: Sized {
             crate::lean::attributes::AttributeImpl,
         >,
     ) -> Self;
+    /// `{ self with map := f self.map }`, in place: the field is taken out of the object
+    /// (copied first only when shared), so `f` gets it exclusive when nothing else holds it.
+    fn update_map(
+        self,
+        f: impl FnOnce(
+            crate::lean_std::data::hash_map::basic::HashMap<
+                crate::init::prelude::Name,
+                crate::lean::attributes::AttributeImpl,
+            >,
+        ) -> crate::lean_std::data::hash_map::basic::HashMap<
+            crate::init::prelude::Name,
+            crate::lean::attributes::AttributeImpl,
+        >,
+    ) -> Self;
 }
 
 impl AttributeExtensionStateApi for AttributeExtensionState {
@@ -335,6 +349,24 @@ impl AttributeExtensionStateApi for AttributeExtensionState {
             let mut m = o.make_mut().expect("a constructor");
             m.set(1, lean_obj::Value::into_obj(v));
         }
+        lean_obj::Lean::from_obj(o)
+    }
+    fn update_map(
+        self,
+        f: impl FnOnce(
+            crate::lean_std::data::hash_map::basic::HashMap<
+                crate::init::prelude::Name,
+                crate::lean::attributes::AttributeImpl,
+            >,
+        ) -> crate::lean_std::data::hash_map::basic::HashMap<
+            crate::init::prelude::Name,
+            crate::lean::attributes::AttributeImpl,
+        >,
+    ) -> Self {
+        let mut o = self.into_obj();
+        let v = o.make_mut().expect("a constructor").take(1);
+        let v = lean_obj::Value::into_obj(f(lean_obj::Value::from_obj(v)));
+        o.make_mut().expect("a constructor").set(1, v);
         lean_obj::Lean::from_obj(o)
     }
 }

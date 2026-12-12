@@ -1563,9 +1563,7 @@ pub fn add_decl_core(
     do_check: bool,
 ) -> lean_types::init::prelude::Except<lean_types::lean::environment::Exception, LeanEnvironment> {
     use lean_types::init::prelude::{Except, ExceptApi, ExceptView};
-    use lean_types::lean::environment::{
-        AsyncConstApi, AsyncContextApi, Exception, ExceptionApi, VisibilityMap, VisibilityMapApi,
-    };
+    use lean_types::lean::environment::{AsyncContextApi, Exception, ExceptionApi};
     if let Some(ctx) = env.async_ctx_q().get() {
         let names = slean_data::vocab::declaration::get_top_level_names(decl.clone());
         if let Some(n) = names.iter().find(|n| !async_context_may_contain(ctx, n)) {
@@ -1601,32 +1599,47 @@ pub fn add_decl_core(
         else {
             continue;
         };
-        let dyn_ = lean_types::Prod::<Name, Obj>::new(
-            Name::cast_ref(
-                lean_calls::lean::environment::INST_TYPE_NAME_ASYNC_CONSTS
-                    .get()
-                    .as_obj(),
-            )
-            .clone(),
-            lean_calls::lean::environment::INST_INHABITED_ASYNC_CONSTS_DEFAULT
-                .get()
-                .clone()
-                .into_obj(),
-        )
-        .into_obj();
-        let aconst = AsyncConst::mk(
-            aci_of_constant_info(info),
-            LOption::none(),
-            Task::pure(dyn_),
-            false,
-        );
-        let m = env.async_consts_map().clone();
-        let private = async_consts_add(m.private().clone(), aconst.clone());
-        let public = async_consts_add(m.public().clone(), aconst);
-        drop(m);
-        env = env.with_async_consts_map(VisibilityMap::mk(private, public));
+        env = add_sync_async_const(env, info);
     }
     Except::ok(env)
+}
+
+/// `env.asyncConstsMap.map (·.add { constInfo := .ofConstantInfo info, exts? := none, aconstsImpl
+/// := .pure <| .mk (α := AsyncConsts) default })`: a synchronously added constant, at both
+/// visibility levels, each map updated in place (spec 016 FR49).
+fn add_sync_async_const(env: LeanEnvironment, info: ConstantInfo) -> LeanEnvironment {
+    use lean_types::lean::environment::{AsyncConstApi as _, VisibilityMapApi as _};
+    let dyn_ = lean_types::Prod::<Name, Obj>::new(
+        Name::cast_ref(
+            lean_calls::lean::environment::INST_TYPE_NAME_ASYNC_CONSTS
+                .get()
+                .as_obj(),
+        )
+        .clone(),
+        lean_calls::lean::environment::INST_INHABITED_ASYNC_CONSTS_DEFAULT
+            .get()
+            .clone()
+            .into_obj(),
+    )
+    .into_obj();
+    let aconst = AsyncConst::mk(
+        aci_of_constant_info(info),
+        LOption::none(),
+        Task::pure(dyn_),
+        false,
+    );
+    env.update_async_consts_map(|m| {
+        m.update_private(|p| async_consts_add(p, aconst.clone()))
+            .update_public(|p| async_consts_add(p, aconst))
+    })
+}
+
+/// `lakeAdd env cinfo` (private, `@[export lake_environment_add]`; only for the lakefile.lean
+/// cache): the constant added to the checked environment, synchronously, and to the async
+/// constants.
+pub fn lake_add(env: LeanEnvironment, cinfo: ConstantInfo) -> LeanEnvironment {
+    let kenv = kernel_add(env.checked().get().clone(), cinfo.clone());
+    add_sync_async_const(set_checked_sync(env, kenv), cinfo)
 }
 
 // ---- Environment extension registration (`registerEnvExtension`, the initial states). ----
