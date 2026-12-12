@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 7666b6245258c3dc
+//! ports.txt fingerprint: be50433140fe4fef
 
 lean_obj::export! {
     module lean_compiler = "Lean.Compiler";
@@ -208,17 +208,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_ProjFns, runtime_initialize_Lean_Attributes, runtime_initialize_Init_Data_String_Lemmas_Order, runtime_initialize_Init_Data_String_OrderInstances, runtime_initialize_Init_Data_Order_Lemmas] meta [];
     forward [
-        l_Lean_ExternEntry_adhoc_elim(O, O, O, O) -> O; // Lean.ExternEntry.adhoc.elim def (Erased, TObject, Erased, TObject) : TObject
-        l_Lean_ExternEntry_adhoc_elim___redArg(O, O) -> O; // Lean.ExternEntry.adhoc.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_ExternEntry_ctorElim(O, O, O, O, O) -> O; // Lean.ExternEntry.ctorElim def (Erased, @& TObject, TObject, Erased, TObject) : TObject
-        l_Lean_ExternEntry_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.ExternEntry.ctorElim (boxed)
-        l_Lean_ExternEntry_ctorElim___redArg(O, O) -> O; // Lean.ExternEntry.ctorElim._redArg def (TObject, TObject) : TObject
-        l_Lean_ExternEntry_inline_elim(O, O, O, O) -> O; // Lean.ExternEntry.inline.elim def (Erased, TObject, Erased, TObject) : TObject
-        l_Lean_ExternEntry_inline_elim___redArg(O, O) -> O; // Lean.ExternEntry.inline.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_ExternEntry_opaque_elim(O, O, O, O) -> O; // Lean.ExternEntry.opaque.elim def (Erased, TObject, Erased, TObject) : TObject
-        l_Lean_ExternEntry_opaque_elim___redArg(O, O) -> O; // Lean.ExternEntry.opaque.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_ExternEntry_standard_elim(O, O, O, O) -> O; // Lean.ExternEntry.standard.elim def (Erased, TObject, Erased, TObject) : TObject
-        l_Lean_ExternEntry_standard_elim___redArg(O, O) -> O; // Lean.ExternEntry.standard.elim._redArg def (TObject, TObject) : TObject
     ];
     aliases [];
     globals [l_Lean_externAttr];
@@ -246,6 +235,27 @@ lean_obj::export! {
         boxed l_Lean_instHashableExternEntry_hash___boxed;
     }
     global l_Lean_instHashableExternEntry = crate::derived::lean_inst_hashable_extern_entry;
+    port "Lean.ExternEntry.opaque.elim" = crate::derived::lean_extern_entry_opaque_elim {
+        fn l_Lean_ExternEntry_opaque_elim(x0: _ O, x1: lean_types::lean::compiler::extern_attr::ExternEntry, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_ExternEntry_opaque_elim___redArg(x1, x3);
+    }
+    port "Lean.ExternEntry.standard.elim" = crate::derived::lean_extern_entry_standard_elim {
+        fn l_Lean_ExternEntry_standard_elim(x0: _ O, x1: lean_types::lean::compiler::extern_attr::ExternEntry, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_ExternEntry_standard_elim___redArg(x1, x3);
+    }
+    port "Lean.ExternEntry.ctorElim" = crate::derived::lean_extern_entry_ctor_elim {
+        fn l_Lean_ExternEntry_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_types::lean::compiler::extern_attr::ExternEntry, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_ExternEntry_ctorElim___boxed;
+        red_arg l_Lean_ExternEntry_ctorElim___redArg(x2, x4);
+    }
+    port "Lean.ExternEntry.inline.elim" = crate::derived::lean_extern_entry_inline_elim {
+        fn l_Lean_ExternEntry_inline_elim(x0: _ O, x1: lean_types::lean::compiler::extern_attr::ExternEntry, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_ExternEntry_inline_elim___redArg(x1, x3);
+    }
+    port "Lean.ExternEntry.adhoc.elim" = crate::derived::lean_extern_entry_adhoc_elim {
+        fn l_Lean_ExternEntry_adhoc_elim(x0: _ O, x1: lean_types::lean::compiler::extern_attr::ExternEntry, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_ExternEntry_adhoc_elim___redArg(x1, x3);
+    }
     port "_private.Lean.Compiler.ExternAttr.0.Lean.syntaxToExternAttrData" = crate::compiler::extern_attr::syntax_to_extern_attr_data {
         fn l___private_Lean_Compiler_ExternAttr_0__Lean_syntaxToExternAttrData(x0: &lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: void) -> eio lean_types::lean::compiler::extern_attr::ExternAttrData via lean_types::monad::CoreM<'_>;
         boxed l___private_Lean_Compiler_ExternAttr_0__Lean_syntaxToExternAttrData___boxed;
@@ -486,6 +496,246 @@ lean_obj::export! {
         red_arg l_Lean_IR_instReprVarId_repr___redArg(x0);
     }
     global l_Lean_IR_instReprVarId = crate::derived::lean_ir_inst_repr_var_id;
+    port "Lean.IR.LitVal.num.elim" = crate::derived::lean_ir_lit_val_num_elim {
+        fn l_Lean_IR_LitVal_num_elim(x0: _ O, x1: lean_types::lean::compiler::ir::basic::LitVal, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_IR_LitVal_num_elim___redArg(x1, x3);
+    }
+    port "Lean.IR.Expr.ctorElim" = crate::derived::lean_ir_expr_ctor_elim {
+        fn l_Lean_IR_Expr_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_types::lean::compiler::ir::basic::Expr, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_IR_Expr_ctorElim___boxed;
+        red_arg l_Lean_IR_Expr_ctorElim___redArg(x2, x4);
+    }
+    port "Lean.IR.FnBody.setTag.elim" = crate::derived::lean_ir_fn_body_set_tag_elim {
+        fn l_Lean_IR_FnBody_setTag_elim(x0: _ O, x1: lean_types::lean::compiler::ir::basic::FnBody, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_IR_FnBody_setTag_elim___redArg(x1, x3);
+    }
+    port "Lean.IR.IRType.uint32.elim" = crate::derived::lean_ir_irtype_uint32_elim {
+        fn l_Lean_IR_IRType_uint32_elim(x0: _ O, x1: lean_types::lean::compiler::ir::basic::IRType, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_IR_IRType_uint32_elim___redArg(x1, x3);
+    }
+    port "Lean.IR.FnBody.ctorElim" = crate::derived::lean_ir_fn_body_ctor_elim {
+        fn l_Lean_IR_FnBody_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_types::lean::compiler::ir::basic::FnBody, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_IR_FnBody_ctorElim___boxed;
+        red_arg l_Lean_IR_FnBody_ctorElim___redArg(x2, x4);
+    }
+    port "Lean.IR.LocalContextEntry.ctorElim" = crate::derived::lean_ir_local_context_entry_ctor_elim {
+        fn l_Lean_IR_LocalContextEntry_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_types::lean::compiler::ir::basic::LocalContextEntry, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_IR_LocalContextEntry_ctorElim___boxed;
+        red_arg l_Lean_IR_LocalContextEntry_ctorElim___redArg(x2, x4);
+    }
+    port "Lean.IR.IRType.tobject.elim" = crate::derived::lean_ir_irtype_tobject_elim {
+        fn l_Lean_IR_IRType_tobject_elim(x0: _ O, x1: lean_types::lean::compiler::ir::basic::IRType, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_IR_IRType_tobject_elim___redArg(x1, x3);
+    }
+    port "Lean.IR.FnBody.jmp.elim" = crate::derived::lean_ir_fn_body_jmp_elim {
+        fn l_Lean_IR_FnBody_jmp_elim(x0: _ O, x1: lean_types::lean::compiler::ir::basic::FnBody, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_IR_FnBody_jmp_elim___redArg(x1, x3);
+    }
+    port "Lean.IR.LocalContextEntry.localVar.elim" = crate::derived::lean_ir_local_context_entry_local_var_elim {
+        fn l_Lean_IR_LocalContextEntry_localVar_elim(x0: _ O, x1: lean_types::lean::compiler::ir::basic::LocalContextEntry, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_IR_LocalContextEntry_localVar_elim___redArg(x1, x3);
+    }
+    port "Lean.IR.FnBody.unreachable.elim" = crate::derived::lean_ir_fn_body_unreachable_elim {
+        fn l_Lean_IR_FnBody_unreachable_elim(x0: _ O, x1: lean_types::lean::compiler::ir::basic::FnBody, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_IR_FnBody_unreachable_elim___redArg(x1, x3);
+    }
+    port "Lean.IR.Expr.lit.elim" = crate::derived::lean_ir_expr_lit_elim {
+        fn l_Lean_IR_Expr_lit_elim(x0: _ O, x1: lean_types::lean::compiler::ir::basic::Expr, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_IR_Expr_lit_elim___redArg(x1, x3);
+    }
+    port "Lean.IR.LocalContextEntry.param.elim" = crate::derived::lean_ir_local_context_entry_param_elim {
+        fn l_Lean_IR_LocalContextEntry_param_elim(x0: _ O, x1: lean_types::lean::compiler::ir::basic::LocalContextEntry, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_IR_LocalContextEntry_param_elim___redArg(x1, x3);
+    }
+    port "Lean.IR.IRType.uint64.elim" = crate::derived::lean_ir_irtype_uint64_elim {
+        fn l_Lean_IR_IRType_uint64_elim(x0: _ O, x1: lean_types::lean::compiler::ir::basic::IRType, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_IR_IRType_uint64_elim___redArg(x1, x3);
+    }
+    port "Lean.IR.IRType.usize.elim" = crate::derived::lean_ir_irtype_usize_elim {
+        fn l_Lean_IR_IRType_usize_elim(x0: _ O, x1: lean_types::lean::compiler::ir::basic::IRType, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_IR_IRType_usize_elim___redArg(x1, x3);
+    }
+    port "Lean.IR.IRType.float.elim" = crate::derived::lean_ir_irtype_float_elim {
+        fn l_Lean_IR_IRType_float_elim(x0: _ O, x1: lean_types::lean::compiler::ir::basic::IRType, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_IR_IRType_float_elim___redArg(x1, x3);
+    }
+    port "Lean.IR.Expr.proj.elim" = crate::derived::lean_ir_expr_proj_elim {
+        fn l_Lean_IR_Expr_proj_elim(x0: _ O, x1: lean_types::lean::compiler::ir::basic::Expr, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_IR_Expr_proj_elim___redArg(x1, x3);
+    }
+    port "Lean.IR.Alt.default.elim" = crate::derived::lean_ir_alt_default_elim {
+        fn l_Lean_IR_Alt_default_elim(x0: _ O, x1: lean_types::lean::compiler::ir::basic::Alt, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_IR_Alt_default_elim___redArg(x1, x3);
+    }
+    port "Lean.IR.IRType.object.elim" = crate::derived::lean_ir_irtype_object_elim {
+        fn l_Lean_IR_IRType_object_elim(x0: _ O, x1: lean_types::lean::compiler::ir::basic::IRType, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_IR_IRType_object_elim___redArg(x1, x3);
+    }
+    port "Lean.IR.Arg.erased.elim" = crate::derived::lean_ir_arg_erased_elim {
+        fn l_Lean_IR_Arg_erased_elim(x0: _ O, x1: lean_types::lean::compiler::ir::basic::Arg, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_IR_Arg_erased_elim___redArg(x1, x3);
+    }
+    port "Lean.IR.IRType.union.elim" = crate::derived::lean_ir_irtype_union_elim {
+        fn l_Lean_IR_IRType_union_elim(x0: _ O, x1: lean_types::lean::compiler::ir::basic::IRType, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_IR_IRType_union_elim___redArg(x1, x3);
+    }
+    port "Lean.IR.FnBody.set.elim" = crate::derived::lean_ir_fn_body_set_elim {
+        fn l_Lean_IR_FnBody_set_elim(x0: _ O, x1: lean_types::lean::compiler::ir::basic::FnBody, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_IR_FnBody_set_elim___redArg(x1, x3);
+    }
+    port "Lean.IR.IRType.void.elim" = crate::derived::lean_ir_irtype_void_elim {
+        fn l_Lean_IR_IRType_void_elim(x0: _ O, x1: lean_types::lean::compiler::ir::basic::IRType, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_IR_IRType_void_elim___redArg(x1, x3);
+    }
+    port "Lean.IR.Decl.extern.elim" = crate::derived::lean_ir_decl_extern_elim {
+        fn l_Lean_IR_Decl_extern_elim(x0: _ O, x1: lean_types::lean::compiler::ir::basic::Decl, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_IR_Decl_extern_elim___redArg(x1, x3);
+    }
+    port "Lean.IR.Expr.isShared.elim" = crate::derived::lean_ir_expr_is_shared_elim {
+        fn l_Lean_IR_Expr_isShared_elim(x0: _ O, x1: lean_types::lean::compiler::ir::basic::Expr, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_IR_Expr_isShared_elim___redArg(x1, x3);
+    }
+    port "Lean.IR.IRType.struct.elim" = crate::derived::lean_ir_irtype_struct_elim {
+        fn l_Lean_IR_IRType_struct_elim(x0: _ O, x1: lean_types::lean::compiler::ir::basic::IRType, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_IR_IRType_struct_elim___redArg(x1, x3);
+    }
+    port "Lean.IR.Expr.pap.elim" = crate::derived::lean_ir_expr_pap_elim {
+        fn l_Lean_IR_Expr_pap_elim(x0: _ O, x1: lean_types::lean::compiler::ir::basic::Expr, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_IR_Expr_pap_elim___redArg(x1, x3);
+    }
+    port "Lean.IR.Expr.unbox.elim" = crate::derived::lean_ir_expr_unbox_elim {
+        fn l_Lean_IR_Expr_unbox_elim(x0: _ O, x1: lean_types::lean::compiler::ir::basic::Expr, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_IR_Expr_unbox_elim___redArg(x1, x3);
+    }
+    port "Lean.IR.IRType.uint8.elim" = crate::derived::lean_ir_irtype_uint8_elim {
+        fn l_Lean_IR_IRType_uint8_elim(x0: _ O, x1: lean_types::lean::compiler::ir::basic::IRType, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_IR_IRType_uint8_elim___redArg(x1, x3);
+    }
+    port "Lean.IR.Arg.var.elim" = crate::derived::lean_ir_arg_var_elim {
+        fn l_Lean_IR_Arg_var_elim(x0: _ O, x1: lean_types::lean::compiler::ir::basic::Arg, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_IR_Arg_var_elim___redArg(x1, x3);
+    }
+    port "Lean.IR.IRType.uint16.elim" = crate::derived::lean_ir_irtype_uint16_elim {
+        fn l_Lean_IR_IRType_uint16_elim(x0: _ O, x1: lean_types::lean::compiler::ir::basic::IRType, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_IR_IRType_uint16_elim___redArg(x1, x3);
+    }
+    port "Lean.IR.Expr.reset.elim" = crate::derived::lean_ir_expr_reset_elim {
+        fn l_Lean_IR_Expr_reset_elim(x0: _ O, x1: lean_types::lean::compiler::ir::basic::Expr, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_IR_Expr_reset_elim___redArg(x1, x3);
+    }
+    port "Lean.IR.Expr.reuse.elim" = crate::derived::lean_ir_expr_reuse_elim {
+        fn l_Lean_IR_Expr_reuse_elim(x0: _ O, x1: lean_types::lean::compiler::ir::basic::Expr, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_IR_Expr_reuse_elim___redArg(x1, x3);
+    }
+    port "Lean.IR.Expr.fap.elim" = crate::derived::lean_ir_expr_fap_elim {
+        fn l_Lean_IR_Expr_fap_elim(x0: _ O, x1: lean_types::lean::compiler::ir::basic::Expr, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_IR_Expr_fap_elim___redArg(x1, x3);
+    }
+    port "Lean.IR.Expr.box.elim" = crate::derived::lean_ir_expr_box_elim {
+        fn l_Lean_IR_Expr_box_elim(x0: _ O, x1: lean_types::lean::compiler::ir::basic::Expr, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_IR_Expr_box_elim___redArg(x1, x3);
+    }
+    port "Lean.IR.Alt.ctorElim" = crate::derived::lean_ir_alt_ctor_elim {
+        fn l_Lean_IR_Alt_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_types::lean::compiler::ir::basic::Alt, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_IR_Alt_ctorElim___boxed;
+        red_arg l_Lean_IR_Alt_ctorElim___redArg(x2, x4);
+    }
+    port "Lean.IR.Expr.ctor.elim" = crate::derived::lean_ir_expr_ctor_elim_1 {
+        fn l_Lean_IR_Expr_ctor_elim(x0: _ O, x1: lean_types::lean::compiler::ir::basic::Expr, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_IR_Expr_ctor_elim___redArg(x1, x3);
+    }
+    port "Lean.IR.Expr.sproj.elim" = crate::derived::lean_ir_expr_sproj_elim {
+        fn l_Lean_IR_Expr_sproj_elim(x0: _ O, x1: lean_types::lean::compiler::ir::basic::Expr, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_IR_Expr_sproj_elim___redArg(x1, x3);
+    }
+    port "Lean.IR.FnBody.case.elim" = crate::derived::lean_ir_fn_body_case_elim {
+        fn l_Lean_IR_FnBody_case_elim(x0: _ O, x1: lean_types::lean::compiler::ir::basic::FnBody, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_IR_FnBody_case_elim___redArg(x1, x3);
+    }
+    port "Lean.IR.LitVal.ctorElim" = crate::derived::lean_ir_lit_val_ctor_elim {
+        fn l_Lean_IR_LitVal_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_types::lean::compiler::ir::basic::LitVal, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_IR_LitVal_ctorElim___boxed;
+        red_arg l_Lean_IR_LitVal_ctorElim___redArg(x2, x4);
+    }
+    port "Lean.IR.FnBody.jdecl.elim" = crate::derived::lean_ir_fn_body_jdecl_elim {
+        fn l_Lean_IR_FnBody_jdecl_elim(x0: _ O, x1: lean_types::lean::compiler::ir::basic::FnBody, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_IR_FnBody_jdecl_elim___redArg(x1, x3);
+    }
+    port "Lean.IR.Arg.ctorElim" = crate::derived::lean_ir_arg_ctor_elim {
+        fn l_Lean_IR_Arg_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_types::lean::compiler::ir::basic::Arg, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_IR_Arg_ctorElim___boxed;
+        red_arg l_Lean_IR_Arg_ctorElim___redArg(x2, x4);
+    }
+    port "Lean.IR.FnBody.uset.elim" = crate::derived::lean_ir_fn_body_uset_elim {
+        fn l_Lean_IR_FnBody_uset_elim(x0: _ O, x1: lean_types::lean::compiler::ir::basic::FnBody, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_IR_FnBody_uset_elim___redArg(x1, x3);
+    }
+    port "Lean.IR.Decl.ctorElim" = crate::derived::lean_ir_decl_ctor_elim {
+        fn l_Lean_IR_Decl_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_types::lean::compiler::ir::basic::Decl, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_IR_Decl_ctorElim___boxed;
+        red_arg l_Lean_IR_Decl_ctorElim___redArg(x2, x4);
+    }
+    port "Lean.IR.IRType.tagged.elim" = crate::derived::lean_ir_irtype_tagged_elim {
+        fn l_Lean_IR_IRType_tagged_elim(x0: _ O, x1: lean_types::lean::compiler::ir::basic::IRType, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_IR_IRType_tagged_elim___redArg(x1, x3);
+    }
+    port "Lean.IR.IRType.ctorElim" = crate::derived::lean_ir_irtype_ctor_elim {
+        fn l_Lean_IR_IRType_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_types::lean::compiler::ir::basic::IRType, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_IR_IRType_ctorElim___boxed;
+        red_arg l_Lean_IR_IRType_ctorElim___redArg(x2, x4);
+    }
+    port "Lean.IR.Alt.ctor.elim" = crate::derived::lean_ir_alt_ctor_elim_1 {
+        fn l_Lean_IR_Alt_ctor_elim(x0: _ O, x1: lean_types::lean::compiler::ir::basic::Alt, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_IR_Alt_ctor_elim___redArg(x1, x3);
+    }
+    port "Lean.IR.LitVal.str.elim" = crate::derived::lean_ir_lit_val_str_elim {
+        fn l_Lean_IR_LitVal_str_elim(x0: _ O, x1: lean_types::lean::compiler::ir::basic::LitVal, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_IR_LitVal_str_elim___redArg(x1, x3);
+    }
+    port "Lean.IR.Expr.uproj.elim" = crate::derived::lean_ir_expr_uproj_elim {
+        fn l_Lean_IR_Expr_uproj_elim(x0: _ O, x1: lean_types::lean::compiler::ir::basic::Expr, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_IR_Expr_uproj_elim___redArg(x1, x3);
+    }
+    port "Lean.IR.FnBody.del.elim" = crate::derived::lean_ir_fn_body_del_elim {
+        fn l_Lean_IR_FnBody_del_elim(x0: _ O, x1: lean_types::lean::compiler::ir::basic::FnBody, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_IR_FnBody_del_elim___redArg(x1, x3);
+    }
+    port "Lean.IR.Decl.fdecl.elim" = crate::derived::lean_ir_decl_fdecl_elim {
+        fn l_Lean_IR_Decl_fdecl_elim(x0: _ O, x1: lean_types::lean::compiler::ir::basic::Decl, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_IR_Decl_fdecl_elim___redArg(x1, x3);
+    }
+    port "Lean.IR.FnBody.vdecl.elim" = crate::derived::lean_ir_fn_body_vdecl_elim {
+        fn l_Lean_IR_FnBody_vdecl_elim(x0: _ O, x1: lean_types::lean::compiler::ir::basic::FnBody, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_IR_FnBody_vdecl_elim___redArg(x1, x3);
+    }
+    port "Lean.IR.FnBody.ret.elim" = crate::derived::lean_ir_fn_body_ret_elim {
+        fn l_Lean_IR_FnBody_ret_elim(x0: _ O, x1: lean_types::lean::compiler::ir::basic::FnBody, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_IR_FnBody_ret_elim___redArg(x1, x3);
+    }
+    port "Lean.IR.FnBody.inc.elim" = crate::derived::lean_ir_fn_body_inc_elim {
+        fn l_Lean_IR_FnBody_inc_elim(x0: _ O, x1: lean_types::lean::compiler::ir::basic::FnBody, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_IR_FnBody_inc_elim___redArg(x1, x3);
+    }
+    port "Lean.IR.FnBody.dec.elim" = crate::derived::lean_ir_fn_body_dec_elim {
+        fn l_Lean_IR_FnBody_dec_elim(x0: _ O, x1: lean_types::lean::compiler::ir::basic::FnBody, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_IR_FnBody_dec_elim___redArg(x1, x3);
+    }
+    port "Lean.IR.Expr.ap.elim" = crate::derived::lean_ir_expr_ap_elim {
+        fn l_Lean_IR_Expr_ap_elim(x0: _ O, x1: lean_types::lean::compiler::ir::basic::Expr, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_IR_Expr_ap_elim___redArg(x1, x3);
+    }
+    port "Lean.IR.FnBody.sset.elim" = crate::derived::lean_ir_fn_body_sset_elim {
+        fn l_Lean_IR_FnBody_sset_elim(x0: _ O, x1: lean_types::lean::compiler::ir::basic::FnBody, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_IR_FnBody_sset_elim___redArg(x1, x3);
+    }
+    port "Lean.IR.IRType.float32.elim" = crate::derived::lean_ir_irtype_float32_elim {
+        fn l_Lean_IR_IRType_float32_elim(x0: _ O, x1: lean_types::lean::compiler::ir::basic::IRType, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_IR_IRType_float32_elim___redArg(x1, x3);
+    }
+    port "Lean.IR.IRType.erased.elim" = crate::derived::lean_ir_irtype_erased_elim {
+        fn l_Lean_IR_IRType_erased_elim(x0: _ O, x1: lean_types::lean::compiler::ir::basic::IRType, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_IR_IRType_erased_elim___redArg(x1, x3);
+    }
     port "Lean.IR.Index.lt" = crate::compiler::ir::basic::index_lt {
         fn l_Lean_IR_Index_lt(x0: &lean_obj::Nat, x1: &lean_obj::Nat) -> bool;
         boxed l_Lean_IR_Index_lt___boxed;
@@ -757,6 +1007,19 @@ lean_obj::export! {
     globals [l_Lean_IR_declMapExt];
     scalar_globals [];
     init_steps runtime [init l___private_Lean_Compiler_IR_CompilerM_0__Lean_IR_initFn_00___x40_Lean_Compiler_IR_CompilerM_3612076334____hygCtx___hyg_2_ -> l_Lean_IR_declMapExt] meta [];
+    port "Lean.IR.LogEntry.message.elim" = crate::derived::lean_ir_log_entry_message_elim {
+        fn l_Lean_IR_LogEntry_message_elim(x0: _ O, x1: lean_types::lean::compiler::ir::compiler_m::LogEntry, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_IR_LogEntry_message_elim___redArg(x1, x3);
+    }
+    port "Lean.IR.LogEntry.step.elim" = crate::derived::lean_ir_log_entry_step_elim {
+        fn l_Lean_IR_LogEntry_step_elim(x0: _ O, x1: lean_types::lean::compiler::ir::compiler_m::LogEntry, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_IR_LogEntry_step_elim___redArg(x1, x3);
+    }
+    port "Lean.IR.LogEntry.ctorElim" = crate::derived::lean_ir_log_entry_ctor_elim {
+        fn l_Lean_IR_LogEntry_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_types::lean::compiler::ir::compiler_m::LogEntry, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_IR_LogEntry_ctorElim___boxed;
+        red_arg l_Lean_IR_LogEntry_ctorElim___redArg(x2, x4);
+    }
     port "Lean.IR.LogEntry.fmt" = crate::compiler::ir::compiler_m::log_entry_fmt {
         fn l_Lean_IR_LogEntry_fmt(x0: lean_types::lean::compiler::ir::compiler_m::LogEntry) -> lean_types::init::data::format::basic::Format;
     }
@@ -1591,30 +1854,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Attributes, runtime_initialize_Lean_Meta_RecExt] meta [];
     forward [
-        l_Lean_Compiler_InlineAttributeKind_alwaysInline_elim(O, u8, O, O) -> O; // Lean.Compiler.InlineAttributeKind.alwaysInline.elim def (Erased, UInt8, Erased, @& TObject) : TObject
-        l_Lean_Compiler_InlineAttributeKind_alwaysInline_elim___boxed(O, O, O, O) -> O; // Lean.Compiler.InlineAttributeKind.alwaysInline.elim (boxed)
-        l_Lean_Compiler_InlineAttributeKind_alwaysInline_elim___redArg(O) -> O; // Lean.Compiler.InlineAttributeKind.alwaysInline.elim._redArg def (@& TObject) : TObject
-        l_Lean_Compiler_InlineAttributeKind_alwaysInline_elim___redArg___boxed(O) -> O; // Lean.Compiler.InlineAttributeKind.alwaysInline.elim._redArg (boxed)
-        l_Lean_Compiler_InlineAttributeKind_ctorElim(O, O, u8, O, O) -> O; // Lean.Compiler.InlineAttributeKind.ctorElim def (Erased, @& TObject, UInt8, Erased, @& TObject) : TObject
-        l_Lean_Compiler_InlineAttributeKind_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Compiler.InlineAttributeKind.ctorElim (boxed)
-        l_Lean_Compiler_InlineAttributeKind_ctorElim___redArg(O) -> O; // Lean.Compiler.InlineAttributeKind.ctorElim._redArg def (@& TObject) : TObject
-        l_Lean_Compiler_InlineAttributeKind_ctorElim___redArg___boxed(O) -> O; // Lean.Compiler.InlineAttributeKind.ctorElim._redArg (boxed)
-        l_Lean_Compiler_InlineAttributeKind_inlineIfReduce_elim(O, u8, O, O) -> O; // Lean.Compiler.InlineAttributeKind.inlineIfReduce.elim def (Erased, UInt8, Erased, @& TObject) : TObject
-        l_Lean_Compiler_InlineAttributeKind_inlineIfReduce_elim___boxed(O, O, O, O) -> O; // Lean.Compiler.InlineAttributeKind.inlineIfReduce.elim (boxed)
-        l_Lean_Compiler_InlineAttributeKind_inlineIfReduce_elim___redArg(O) -> O; // Lean.Compiler.InlineAttributeKind.inlineIfReduce.elim._redArg def (@& TObject) : TObject
-        l_Lean_Compiler_InlineAttributeKind_inlineIfReduce_elim___redArg___boxed(O) -> O; // Lean.Compiler.InlineAttributeKind.inlineIfReduce.elim._redArg (boxed)
-        l_Lean_Compiler_InlineAttributeKind_inline_elim(O, u8, O, O) -> O; // Lean.Compiler.InlineAttributeKind.inline.elim def (Erased, UInt8, Erased, @& TObject) : TObject
-        l_Lean_Compiler_InlineAttributeKind_inline_elim___boxed(O, O, O, O) -> O; // Lean.Compiler.InlineAttributeKind.inline.elim (boxed)
-        l_Lean_Compiler_InlineAttributeKind_inline_elim___redArg(O) -> O; // Lean.Compiler.InlineAttributeKind.inline.elim._redArg def (@& TObject) : TObject
-        l_Lean_Compiler_InlineAttributeKind_inline_elim___redArg___boxed(O) -> O; // Lean.Compiler.InlineAttributeKind.inline.elim._redArg (boxed)
-        l_Lean_Compiler_InlineAttributeKind_macroInline_elim(O, u8, O, O) -> O; // Lean.Compiler.InlineAttributeKind.macroInline.elim def (Erased, UInt8, Erased, @& TObject) : TObject
-        l_Lean_Compiler_InlineAttributeKind_macroInline_elim___boxed(O, O, O, O) -> O; // Lean.Compiler.InlineAttributeKind.macroInline.elim (boxed)
-        l_Lean_Compiler_InlineAttributeKind_macroInline_elim___redArg(O) -> O; // Lean.Compiler.InlineAttributeKind.macroInline.elim._redArg def (@& TObject) : TObject
-        l_Lean_Compiler_InlineAttributeKind_macroInline_elim___redArg___boxed(O) -> O; // Lean.Compiler.InlineAttributeKind.macroInline.elim._redArg (boxed)
-        l_Lean_Compiler_InlineAttributeKind_noinline_elim(O, u8, O, O) -> O; // Lean.Compiler.InlineAttributeKind.noinline.elim def (Erased, UInt8, Erased, @& TObject) : TObject
-        l_Lean_Compiler_InlineAttributeKind_noinline_elim___boxed(O, O, O, O) -> O; // Lean.Compiler.InlineAttributeKind.noinline.elim (boxed)
-        l_Lean_Compiler_InlineAttributeKind_noinline_elim___redArg(O) -> O; // Lean.Compiler.InlineAttributeKind.noinline.elim._redArg def (@& TObject) : TObject
-        l_Lean_Compiler_InlineAttributeKind_noinline_elim___redArg___boxed(O) -> O; // Lean.Compiler.InlineAttributeKind.noinline.elim._redArg (boxed)
     ];
     aliases [];
     globals [l_Lean_Compiler_inlineAttrs];
@@ -1632,6 +1871,36 @@ lean_obj::export! {
     global l_Lean_Compiler_instHashableInlineAttributeKind = crate::derived::lean_compiler_inst_hashable_inline_attribute_kind;
     global l_Lean_Compiler_instInhabitedInlineAttributeKind: u8 = crate::derived::lean_compiler_inst_inhabited_inline_attribute_kind;
     global l_Lean_Compiler_instInhabitedInlineAttributeKind_default: u8 = crate::derived::lean_compiler_inst_inhabited_inline_attribute_kind_default;
+    port "Lean.Compiler.InlineAttributeKind.inline.elim" = crate::derived::lean_compiler_inline_attribute_kind_inline_elim {
+        fn l_Lean_Compiler_InlineAttributeKind_inline_elim(x0: _ O, x1: u8 as lean_types::lean::compiler::inline_attrs::InlineAttributeKind, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Compiler_InlineAttributeKind_inline_elim___boxed;
+        red_arg l_Lean_Compiler_InlineAttributeKind_inline_elim___redArg(x3 borrowed) boxed l_Lean_Compiler_InlineAttributeKind_inline_elim___redArg___boxed;
+    }
+    port "Lean.Compiler.InlineAttributeKind.inlineIfReduce.elim" = crate::derived::lean_compiler_inline_attribute_kind_inline_if_reduce_elim {
+        fn l_Lean_Compiler_InlineAttributeKind_inlineIfReduce_elim(x0: _ O, x1: u8 as lean_types::lean::compiler::inline_attrs::InlineAttributeKind, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Compiler_InlineAttributeKind_inlineIfReduce_elim___boxed;
+        red_arg l_Lean_Compiler_InlineAttributeKind_inlineIfReduce_elim___redArg(x3 borrowed) boxed l_Lean_Compiler_InlineAttributeKind_inlineIfReduce_elim___redArg___boxed;
+    }
+    port "Lean.Compiler.InlineAttributeKind.macroInline.elim" = crate::derived::lean_compiler_inline_attribute_kind_macro_inline_elim {
+        fn l_Lean_Compiler_InlineAttributeKind_macroInline_elim(x0: _ O, x1: u8 as lean_types::lean::compiler::inline_attrs::InlineAttributeKind, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Compiler_InlineAttributeKind_macroInline_elim___boxed;
+        red_arg l_Lean_Compiler_InlineAttributeKind_macroInline_elim___redArg(x3 borrowed) boxed l_Lean_Compiler_InlineAttributeKind_macroInline_elim___redArg___boxed;
+    }
+    port "Lean.Compiler.InlineAttributeKind.alwaysInline.elim" = crate::derived::lean_compiler_inline_attribute_kind_always_inline_elim {
+        fn l_Lean_Compiler_InlineAttributeKind_alwaysInline_elim(x0: _ O, x1: u8 as lean_types::lean::compiler::inline_attrs::InlineAttributeKind, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Compiler_InlineAttributeKind_alwaysInline_elim___boxed;
+        red_arg l_Lean_Compiler_InlineAttributeKind_alwaysInline_elim___redArg(x3 borrowed) boxed l_Lean_Compiler_InlineAttributeKind_alwaysInline_elim___redArg___boxed;
+    }
+    port "Lean.Compiler.InlineAttributeKind.noinline.elim" = crate::derived::lean_compiler_inline_attribute_kind_noinline_elim {
+        fn l_Lean_Compiler_InlineAttributeKind_noinline_elim(x0: _ O, x1: u8 as lean_types::lean::compiler::inline_attrs::InlineAttributeKind, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Compiler_InlineAttributeKind_noinline_elim___boxed;
+        red_arg l_Lean_Compiler_InlineAttributeKind_noinline_elim___redArg(x3 borrowed) boxed l_Lean_Compiler_InlineAttributeKind_noinline_elim___redArg___boxed;
+    }
+    port "Lean.Compiler.InlineAttributeKind.ctorElim" = crate::derived::lean_compiler_inline_attribute_kind_ctor_elim {
+        fn l_Lean_Compiler_InlineAttributeKind_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: u8 as lean_types::lean::compiler::inline_attrs::InlineAttributeKind, x3: _ O, x4: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Compiler_InlineAttributeKind_ctorElim___boxed;
+        red_arg l_Lean_Compiler_InlineAttributeKind_ctorElim___redArg(x4 borrowed) boxed l_Lean_Compiler_InlineAttributeKind_ctorElim___redArg___boxed;
+    }
     port "Lean.Compiler.setInlineAttribute" = crate::compiler::inline_attrs::set_inline_attribute {
         fn l_Lean_Compiler_setInlineAttribute(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name, x2: u8 as lean_types::lean::compiler::inline_attrs::InlineAttributeKind) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::environment::LeanEnvironment>;
         boxed l_Lean_Compiler_setInlineAttribute___boxed;
@@ -1951,26 +2220,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Compiler_LCNF_CompilerM, runtime_initialize_Lean_Compiler_LCNF_PassManager, runtime_initialize_Lean_Compiler_LCNF_PhaseExt] meta [];
     forward [
-        l_Lean_Compiler_LCNF_Ownedness_borrow_elim(O, u8, O, O) -> O; // Lean.Compiler.LCNF.Ownedness.borrow.elim def (Erased, UInt8, Erased, @& TObject) : TObject
-        l_Lean_Compiler_LCNF_Ownedness_borrow_elim___boxed(O, O, O, O) -> O; // Lean.Compiler.LCNF.Ownedness.borrow.elim (boxed)
-        l_Lean_Compiler_LCNF_Ownedness_borrow_elim___redArg(O) -> O; // Lean.Compiler.LCNF.Ownedness.borrow.elim._redArg def (@& TObject) : TObject
-        l_Lean_Compiler_LCNF_Ownedness_borrow_elim___redArg___boxed(O) -> O; // Lean.Compiler.LCNF.Ownedness.borrow.elim._redArg (boxed)
-        l_Lean_Compiler_LCNF_Ownedness_bot_elim(O, u8, O, O) -> O; // Lean.Compiler.LCNF.Ownedness.bot.elim def (Erased, UInt8, Erased, @& TObject) : TObject
-        l_Lean_Compiler_LCNF_Ownedness_bot_elim___boxed(O, O, O, O) -> O; // Lean.Compiler.LCNF.Ownedness.bot.elim (boxed)
-        l_Lean_Compiler_LCNF_Ownedness_bot_elim___redArg(O) -> O; // Lean.Compiler.LCNF.Ownedness.bot.elim._redArg def (@& TObject) : TObject
-        l_Lean_Compiler_LCNF_Ownedness_bot_elim___redArg___boxed(O) -> O; // Lean.Compiler.LCNF.Ownedness.bot.elim._redArg (boxed)
-        l_Lean_Compiler_LCNF_Ownedness_ctorElim(O, O, u8, O, O) -> O; // Lean.Compiler.LCNF.Ownedness.ctorElim def (Erased, @& TObject, UInt8, Erased, @& TObject) : TObject
-        l_Lean_Compiler_LCNF_Ownedness_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Ownedness.ctorElim (boxed)
-        l_Lean_Compiler_LCNF_Ownedness_ctorElim___redArg(O) -> O; // Lean.Compiler.LCNF.Ownedness.ctorElim._redArg def (@& TObject) : TObject
-        l_Lean_Compiler_LCNF_Ownedness_ctorElim___redArg___boxed(O) -> O; // Lean.Compiler.LCNF.Ownedness.ctorElim._redArg (boxed)
-        l_Lean_Compiler_LCNF_Ownedness_own_elim(O, u8, O, O) -> O; // Lean.Compiler.LCNF.Ownedness.own.elim def (Erased, UInt8, Erased, @& TObject) : TObject
-        l_Lean_Compiler_LCNF_Ownedness_own_elim___boxed(O, O, O, O) -> O; // Lean.Compiler.LCNF.Ownedness.own.elim (boxed)
-        l_Lean_Compiler_LCNF_Ownedness_own_elim___redArg(O) -> O; // Lean.Compiler.LCNF.Ownedness.own.elim._redArg def (@& TObject) : TObject
-        l_Lean_Compiler_LCNF_Ownedness_own_elim___redArg___boxed(O) -> O; // Lean.Compiler.LCNF.Ownedness.own.elim._redArg (boxed)
-        l_Lean_Compiler_LCNF_Ownedness_top_elim(O, u8, O, O) -> O; // Lean.Compiler.LCNF.Ownedness.top.elim def (Erased, UInt8, Erased, @& TObject) : TObject
-        l_Lean_Compiler_LCNF_Ownedness_top_elim___boxed(O, O, O, O) -> O; // Lean.Compiler.LCNF.Ownedness.top.elim (boxed)
-        l_Lean_Compiler_LCNF_Ownedness_top_elim___redArg(O) -> O; // Lean.Compiler.LCNF.Ownedness.top.elim._redArg def (@& TObject) : TObject
-        l_Lean_Compiler_LCNF_Ownedness_top_elim___redArg___boxed(O) -> O; // Lean.Compiler.LCNF.Ownedness.top.elim._redArg (boxed)
     ];
     aliases [];
     globals [];
@@ -1985,6 +2234,31 @@ lean_obj::export! {
     global l_Lean_Compiler_LCNF_instInhabitedOwnedness_default: u8 = crate::derived::lean_compiler_lcnf_inst_inhabited_ownedness_default;
     global l___private_Lean_Compiler_LCNF_PropagateBorrow_0__Lean_Compiler_LCNF_instInhabitedState = crate::derived::_private_lean_compiler_lcnf_propagate_borrow_0_lean_compiler_lcnf_inst_inhabited_state;
     global l_Lean_Compiler_LCNF_instInhabitedState_default = crate::derived::lean_compiler_lcnf_inst_inhabited_state_default;
+    port "Lean.Compiler.LCNF.Ownedness.own.elim" = crate::derived::lean_compiler_lcnf_ownedness_own_elim {
+        fn l_Lean_Compiler_LCNF_Ownedness_own_elim(x0: _ O, x1: u8 as lean_types::lean::compiler::lcnf::propagate_borrow::Ownedness, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Compiler_LCNF_Ownedness_own_elim___boxed;
+        red_arg l_Lean_Compiler_LCNF_Ownedness_own_elim___redArg(x3 borrowed) boxed l_Lean_Compiler_LCNF_Ownedness_own_elim___redArg___boxed;
+    }
+    port "Lean.Compiler.LCNF.Ownedness.bot.elim" = crate::derived::lean_compiler_lcnf_ownedness_bot_elim {
+        fn l_Lean_Compiler_LCNF_Ownedness_bot_elim(x0: _ O, x1: u8 as lean_types::lean::compiler::lcnf::propagate_borrow::Ownedness, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Compiler_LCNF_Ownedness_bot_elim___boxed;
+        red_arg l_Lean_Compiler_LCNF_Ownedness_bot_elim___redArg(x3 borrowed) boxed l_Lean_Compiler_LCNF_Ownedness_bot_elim___redArg___boxed;
+    }
+    port "Lean.Compiler.LCNF.Ownedness.ctorElim" = crate::derived::lean_compiler_lcnf_ownedness_ctor_elim {
+        fn l_Lean_Compiler_LCNF_Ownedness_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: u8 as lean_types::lean::compiler::lcnf::propagate_borrow::Ownedness, x3: _ O, x4: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Compiler_LCNF_Ownedness_ctorElim___boxed;
+        red_arg l_Lean_Compiler_LCNF_Ownedness_ctorElim___redArg(x4 borrowed) boxed l_Lean_Compiler_LCNF_Ownedness_ctorElim___redArg___boxed;
+    }
+    port "Lean.Compiler.LCNF.Ownedness.top.elim" = crate::derived::lean_compiler_lcnf_ownedness_top_elim {
+        fn l_Lean_Compiler_LCNF_Ownedness_top_elim(x0: _ O, x1: u8 as lean_types::lean::compiler::lcnf::propagate_borrow::Ownedness, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Compiler_LCNF_Ownedness_top_elim___boxed;
+        red_arg l_Lean_Compiler_LCNF_Ownedness_top_elim___redArg(x3 borrowed) boxed l_Lean_Compiler_LCNF_Ownedness_top_elim___redArg___boxed;
+    }
+    port "Lean.Compiler.LCNF.Ownedness.borrow.elim" = crate::derived::lean_compiler_lcnf_ownedness_borrow_elim {
+        fn l_Lean_Compiler_LCNF_Ownedness_borrow_elim(x0: _ O, x1: u8 as lean_types::lean::compiler::lcnf::propagate_borrow::Ownedness, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Compiler_LCNF_Ownedness_borrow_elim___boxed;
+        red_arg l_Lean_Compiler_LCNF_Ownedness_borrow_elim___redArg(x3 borrowed) boxed l_Lean_Compiler_LCNF_Ownedness_borrow_elim___redArg___boxed;
+    }
     port "Lean.Compiler.LCNF.Decl.analyzePropagatedBorrows" = crate::compiler::lcnf::propagate_borrow::decl_analyze_propagated_borrows_entry {
         fn l_Lean_Compiler_LCNF_Decl_analyzePropagatedBorrows(x0: lean_types::lean::compiler::lcnf::basic::Decl, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::lean_std::data::hash_map::basic::HashMap<lean_types::lean::expr::FVarId, lean_types::Boxed<lean_types::lean::compiler::lcnf::propagate_borrow::Ownedness>> via lean_types::monad::CompilerM<'_>;
         boxed l_Lean_Compiler_LCNF_Decl_analyzePropagatedBorrows___boxed;
@@ -2034,32 +2308,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Compiler_LCNF_CompilerM, runtime_initialize_Lean_Compiler_LCNF_PassManager, runtime_initialize_Init_While] meta [];
     forward [
-        l_Lean_Compiler_LCNF_SimpleGroundArg_ctorElim(O, O, O, O, O) -> O; // Lean.Compiler.LCNF.SimpleGroundArg.ctorElim def (Erased, @& TObject, Object, Erased, TObject) : TObject
-        l_Lean_Compiler_LCNF_SimpleGroundArg_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Compiler.LCNF.SimpleGroundArg.ctorElim (boxed)
-        l_Lean_Compiler_LCNF_SimpleGroundArg_ctorElim___redArg(O, O) -> O; // Lean.Compiler.LCNF.SimpleGroundArg.ctorElim._redArg def (Object, TObject) : TObject
-        l_Lean_Compiler_LCNF_SimpleGroundArg_rawReference_elim(O, O, O, O) -> O; // Lean.Compiler.LCNF.SimpleGroundArg.rawReference.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Compiler_LCNF_SimpleGroundArg_rawReference_elim___redArg(O, O) -> O; // Lean.Compiler.LCNF.SimpleGroundArg.rawReference.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Compiler_LCNF_SimpleGroundArg_reference_elim(O, O, O, O) -> O; // Lean.Compiler.LCNF.SimpleGroundArg.reference.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Compiler_LCNF_SimpleGroundArg_reference_elim___redArg(O, O) -> O; // Lean.Compiler.LCNF.SimpleGroundArg.reference.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Compiler_LCNF_SimpleGroundArg_tagged_elim(O, O, O, O) -> O; // Lean.Compiler.LCNF.SimpleGroundArg.tagged.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Compiler_LCNF_SimpleGroundArg_tagged_elim___redArg(O, O) -> O; // Lean.Compiler.LCNF.SimpleGroundArg.tagged.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Compiler_LCNF_SimpleGroundExpr_array_elim(O, O, O, O) -> O; // Lean.Compiler.LCNF.SimpleGroundExpr.array.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Compiler_LCNF_SimpleGroundExpr_array_elim___redArg(O, O) -> O; // Lean.Compiler.LCNF.SimpleGroundExpr.array.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Compiler_LCNF_SimpleGroundExpr_byteArray_elim(O, O, O, O) -> O; // Lean.Compiler.LCNF.SimpleGroundExpr.byteArray.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Compiler_LCNF_SimpleGroundExpr_byteArray_elim___redArg(O, O) -> O; // Lean.Compiler.LCNF.SimpleGroundExpr.byteArray.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Compiler_LCNF_SimpleGroundExpr_ctorElim(O, O, O, O, O) -> O; // Lean.Compiler.LCNF.SimpleGroundExpr.ctorElim def (Erased, @& TObject, Object, Erased, TObject) : TObject
-        l_Lean_Compiler_LCNF_SimpleGroundExpr_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Compiler.LCNF.SimpleGroundExpr.ctorElim (boxed)
-        l_Lean_Compiler_LCNF_SimpleGroundExpr_ctorElim___redArg(O, O) -> O; // Lean.Compiler.LCNF.SimpleGroundExpr.ctorElim._redArg def (Object, TObject) : TObject
-        l_Lean_Compiler_LCNF_SimpleGroundExpr_ctor_elim(O, O, O, O) -> O; // Lean.Compiler.LCNF.SimpleGroundExpr.ctor.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Compiler_LCNF_SimpleGroundExpr_ctor_elim___redArg(O, O) -> O; // Lean.Compiler.LCNF.SimpleGroundExpr.ctor.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Compiler_LCNF_SimpleGroundExpr_nameMkStr_elim(O, O, O, O) -> O; // Lean.Compiler.LCNF.SimpleGroundExpr.nameMkStr.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Compiler_LCNF_SimpleGroundExpr_nameMkStr_elim___redArg(O, O) -> O; // Lean.Compiler.LCNF.SimpleGroundExpr.nameMkStr.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Compiler_LCNF_SimpleGroundExpr_pap_elim(O, O, O, O) -> O; // Lean.Compiler.LCNF.SimpleGroundExpr.pap.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Compiler_LCNF_SimpleGroundExpr_pap_elim___redArg(O, O) -> O; // Lean.Compiler.LCNF.SimpleGroundExpr.pap.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Compiler_LCNF_SimpleGroundExpr_reference_elim(O, O, O, O) -> O; // Lean.Compiler.LCNF.SimpleGroundExpr.reference.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Compiler_LCNF_SimpleGroundExpr_reference_elim___redArg(O, O) -> O; // Lean.Compiler.LCNF.SimpleGroundExpr.reference.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Compiler_LCNF_SimpleGroundExpr_string_elim(O, O, O, O) -> O; // Lean.Compiler.LCNF.SimpleGroundExpr.string.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Compiler_LCNF_SimpleGroundExpr_string_elim___redArg(O, O) -> O; // Lean.Compiler.LCNF.SimpleGroundExpr.string.elim._redArg def (Object, TObject) : TObject
     ];
     aliases [];
     globals [l___private_Lean_Compiler_LCNF_SimpleGroundExpr_0__Lean_Compiler_LCNF_simpleGroundDeclExt];
@@ -2073,6 +2321,56 @@ lean_obj::export! {
     global l_Lean_Compiler_LCNF_instInhabitedSimpleGroundExtState_default = crate::derived::lean_compiler_lcnf_inst_inhabited_simple_ground_ext_state_default;
     global l___private_Lean_Compiler_LCNF_SimpleGroundExpr_0__Lean_Compiler_LCNF_instInhabitedSimpleGroundValue = crate::derived::_private_lean_compiler_lcnf_simple_ground_expr_0_lean_compiler_lcnf_inst_inhabited_simple_ground_value;
     global l_Lean_Compiler_LCNF_instInhabitedSimpleGroundValue_default = crate::derived::lean_compiler_lcnf_inst_inhabited_simple_ground_value_default;
+    port "Lean.Compiler.LCNF.SimpleGroundArg.tagged.elim" = crate::derived::lean_compiler_lcnf_simple_ground_arg_tagged_elim {
+        fn l_Lean_Compiler_LCNF_SimpleGroundArg_tagged_elim(x0: _ O, x1: lean_types::lean::compiler::lcnf::simple_ground_expr::SimpleGroundArg, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Compiler_LCNF_SimpleGroundArg_tagged_elim___redArg(x1, x3);
+    }
+    port "Lean.Compiler.LCNF.SimpleGroundExpr.reference.elim" = crate::derived::lean_compiler_lcnf_simple_ground_expr_reference_elim {
+        fn l_Lean_Compiler_LCNF_SimpleGroundExpr_reference_elim(x0: _ O, x1: lean_types::lean::compiler::lcnf::simple_ground_expr::SimpleGroundExpr, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Compiler_LCNF_SimpleGroundExpr_reference_elim___redArg(x1, x3);
+    }
+    port "Lean.Compiler.LCNF.SimpleGroundExpr.ctor.elim" = crate::derived::lean_compiler_lcnf_simple_ground_expr_ctor_elim {
+        fn l_Lean_Compiler_LCNF_SimpleGroundExpr_ctor_elim(x0: _ O, x1: lean_types::lean::compiler::lcnf::simple_ground_expr::SimpleGroundExpr, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Compiler_LCNF_SimpleGroundExpr_ctor_elim___redArg(x1, x3);
+    }
+    port "Lean.Compiler.LCNF.SimpleGroundArg.ctorElim" = crate::derived::lean_compiler_lcnf_simple_ground_arg_ctor_elim {
+        fn l_Lean_Compiler_LCNF_SimpleGroundArg_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_types::lean::compiler::lcnf::simple_ground_expr::SimpleGroundArg, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Compiler_LCNF_SimpleGroundArg_ctorElim___boxed;
+        red_arg l_Lean_Compiler_LCNF_SimpleGroundArg_ctorElim___redArg(x2, x4);
+    }
+    port "Lean.Compiler.LCNF.SimpleGroundExpr.nameMkStr.elim" = crate::derived::lean_compiler_lcnf_simple_ground_expr_name_mk_str_elim {
+        fn l_Lean_Compiler_LCNF_SimpleGroundExpr_nameMkStr_elim(x0: _ O, x1: lean_types::lean::compiler::lcnf::simple_ground_expr::SimpleGroundExpr, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Compiler_LCNF_SimpleGroundExpr_nameMkStr_elim___redArg(x1, x3);
+    }
+    port "Lean.Compiler.LCNF.SimpleGroundExpr.pap.elim" = crate::derived::lean_compiler_lcnf_simple_ground_expr_pap_elim {
+        fn l_Lean_Compiler_LCNF_SimpleGroundExpr_pap_elim(x0: _ O, x1: lean_types::lean::compiler::lcnf::simple_ground_expr::SimpleGroundExpr, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Compiler_LCNF_SimpleGroundExpr_pap_elim___redArg(x1, x3);
+    }
+    port "Lean.Compiler.LCNF.SimpleGroundArg.reference.elim" = crate::derived::lean_compiler_lcnf_simple_ground_arg_reference_elim {
+        fn l_Lean_Compiler_LCNF_SimpleGroundArg_reference_elim(x0: _ O, x1: lean_types::lean::compiler::lcnf::simple_ground_expr::SimpleGroundArg, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Compiler_LCNF_SimpleGroundArg_reference_elim___redArg(x1, x3);
+    }
+    port "Lean.Compiler.LCNF.SimpleGroundExpr.string.elim" = crate::derived::lean_compiler_lcnf_simple_ground_expr_string_elim {
+        fn l_Lean_Compiler_LCNF_SimpleGroundExpr_string_elim(x0: _ O, x1: lean_types::lean::compiler::lcnf::simple_ground_expr::SimpleGroundExpr, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Compiler_LCNF_SimpleGroundExpr_string_elim___redArg(x1, x3);
+    }
+    port "Lean.Compiler.LCNF.SimpleGroundExpr.array.elim" = crate::derived::lean_compiler_lcnf_simple_ground_expr_array_elim {
+        fn l_Lean_Compiler_LCNF_SimpleGroundExpr_array_elim(x0: _ O, x1: lean_types::lean::compiler::lcnf::simple_ground_expr::SimpleGroundExpr, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Compiler_LCNF_SimpleGroundExpr_array_elim___redArg(x1, x3);
+    }
+    port "Lean.Compiler.LCNF.SimpleGroundExpr.byteArray.elim" = crate::derived::lean_compiler_lcnf_simple_ground_expr_byte_array_elim {
+        fn l_Lean_Compiler_LCNF_SimpleGroundExpr_byteArray_elim(x0: _ O, x1: lean_types::lean::compiler::lcnf::simple_ground_expr::SimpleGroundExpr, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Compiler_LCNF_SimpleGroundExpr_byteArray_elim___redArg(x1, x3);
+    }
+    port "Lean.Compiler.LCNF.SimpleGroundExpr.ctorElim" = crate::derived::lean_compiler_lcnf_simple_ground_expr_ctor_elim_1 {
+        fn l_Lean_Compiler_LCNF_SimpleGroundExpr_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_types::lean::compiler::lcnf::simple_ground_expr::SimpleGroundExpr, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Compiler_LCNF_SimpleGroundExpr_ctorElim___boxed;
+        red_arg l_Lean_Compiler_LCNF_SimpleGroundExpr_ctorElim___redArg(x2, x4);
+    }
+    port "Lean.Compiler.LCNF.SimpleGroundArg.rawReference.elim" = crate::derived::lean_compiler_lcnf_simple_ground_arg_raw_reference_elim {
+        fn l_Lean_Compiler_LCNF_SimpleGroundArg_rawReference_elim(x0: _ O, x1: lean_types::lean::compiler::lcnf::simple_ground_expr::SimpleGroundArg, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Compiler_LCNF_SimpleGroundArg_rawReference_elim___redArg(x1, x3);
+    }
     port "Lean.Compiler.LCNF.addSimpleGroundDecl" = crate::compiler::lcnf::simple_ground_expr::add_simple_ground_decl {
         fn l_Lean_Compiler_LCNF_addSimpleGroundDecl(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name, x2: lean_types::lean::compiler::lcnf::simple_ground_expr::SimpleGroundExpr) -> lean_types::lean::environment::LeanEnvironment;
     }
@@ -2194,6 +2492,35 @@ lean_obj::export! {
     global l_Lean_Compiler_LCNF_instInhabitedCtorFieldInfo_default = crate::derived::lean_compiler_lcnf_inst_inhabited_ctor_field_info_default;
     global l_Lean_Compiler_LCNF_instInhabitedCtorLayout = crate::derived::lean_compiler_lcnf_inst_inhabited_ctor_layout;
     global l_Lean_Compiler_LCNF_instInhabitedCtorLayout_default = crate::derived::lean_compiler_lcnf_inst_inhabited_ctor_layout_default;
+    port "Lean.Compiler.LCNF.CtorFieldInfo.erased.elim" = crate::derived::lean_compiler_lcnf_ctor_field_info_erased_elim {
+        fn l_Lean_Compiler_LCNF_CtorFieldInfo_erased_elim(x0: _ O, x1: lean_types::lean::compiler::lcnf::to_impure_type::CtorFieldInfo, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Compiler_LCNF_CtorFieldInfo_erased_elim___redArg(x1, x3);
+    }
+    port "Lean.Compiler.LCNF.CtorFieldInfo.scalar.elim" = crate::derived::lean_compiler_lcnf_ctor_field_info_scalar_elim {
+        fn l_Lean_Compiler_LCNF_CtorFieldInfo_scalar_elim(x0: _ O, x1: lean_types::lean::compiler::lcnf::to_impure_type::CtorFieldInfo, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Compiler_LCNF_CtorFieldInfo_scalar_elim___redArg(x1, x3);
+    }
+    port "Lean.Compiler.LCNF.CtorFieldInfo.usize.elim" = crate::derived::lean_compiler_lcnf_ctor_field_info_usize_elim {
+        fn l_Lean_Compiler_LCNF_CtorFieldInfo_usize_elim(x0: _ O, x1: lean_types::lean::compiler::lcnf::to_impure_type::CtorFieldInfo, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Compiler_LCNF_CtorFieldInfo_usize_elim___redArg(x1, x3);
+    }
+    port "Lean.Compiler.LCNF.CtorFieldInfo.object.elim" = crate::derived::lean_compiler_lcnf_ctor_field_info_object_elim {
+        fn l_Lean_Compiler_LCNF_CtorFieldInfo_object_elim(x0: _ O, x1: lean_types::lean::compiler::lcnf::to_impure_type::CtorFieldInfo, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Compiler_LCNF_CtorFieldInfo_object_elim___redArg(x1, x3);
+    }
+    port "Lean.Compiler.LCNF.CtorFieldInfo.void.elim" = crate::derived::lean_compiler_lcnf_ctor_field_info_void_elim {
+        fn l_Lean_Compiler_LCNF_CtorFieldInfo_void_elim(x0: _ O, x1: lean_types::lean::compiler::lcnf::to_impure_type::CtorFieldInfo, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Compiler_LCNF_CtorFieldInfo_void_elim___redArg(x1, x3);
+    }
+    port "Lean.Compiler.LCNF.CtorFieldInfo.ctorElim" = crate::derived::lean_compiler_lcnf_ctor_field_info_ctor_elim {
+        fn l_Lean_Compiler_LCNF_CtorFieldInfo_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_types::lean::compiler::lcnf::to_impure_type::CtorFieldInfo, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Compiler_LCNF_CtorFieldInfo_ctorElim___boxed;
+        red_arg l_Lean_Compiler_LCNF_CtorFieldInfo_ctorElim___redArg(x2, x4);
+    }
+    port "Lean.Compiler.LCNF.CtorFieldInfo.spilled.elim" = crate::derived::lean_compiler_lcnf_ctor_field_info_spilled_elim {
+        fn l_Lean_Compiler_LCNF_CtorFieldInfo_spilled_elim(x0: _ O, x1: lean_types::lean::compiler::lcnf::to_impure_type::CtorFieldInfo, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Compiler_LCNF_CtorFieldInfo_spilled_elim___redArg(x1, x3);
+    }
     global l_Lean_Compiler_LCNF_spillLinkIdx = crate::compiler::lcnf::to_impure_type::spill_link_idx;
     port "_private.Lean.Compiler.LCNF.ToImpureType.0.Lean.Compiler.LCNF.impureTypeForEnum" = crate::compiler::lcnf::to_impure_type::impure_type_for_enum {
         fn l___private_Lean_Compiler_LCNF_ToImpureType_0__Lean_Compiler_LCNF_impureTypeForEnum(x0: &lean_obj::Nat) -> lean_types::lean::expr::Expr;
@@ -2633,18 +2960,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Meta_Basic, runtime_initialize_Init_Omega] meta [];
     forward [
-        l_Lean_Compiler_SpecializeAttributeKind_ctorElim(O, O, u8, O, O) -> O; // Lean.Compiler.SpecializeAttributeKind.ctorElim def (Erased, @& TObject, UInt8, Erased, @& TObject) : TObject
-        l_Lean_Compiler_SpecializeAttributeKind_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Compiler.SpecializeAttributeKind.ctorElim (boxed)
-        l_Lean_Compiler_SpecializeAttributeKind_ctorElim___redArg(O) -> O; // Lean.Compiler.SpecializeAttributeKind.ctorElim._redArg def (@& TObject) : TObject
-        l_Lean_Compiler_SpecializeAttributeKind_ctorElim___redArg___boxed(O) -> O; // Lean.Compiler.SpecializeAttributeKind.ctorElim._redArg (boxed)
-        l_Lean_Compiler_SpecializeAttributeKind_nospecialize_elim(O, u8, O, O) -> O; // Lean.Compiler.SpecializeAttributeKind.nospecialize.elim def (Erased, UInt8, Erased, @& TObject) : TObject
-        l_Lean_Compiler_SpecializeAttributeKind_nospecialize_elim___boxed(O, O, O, O) -> O; // Lean.Compiler.SpecializeAttributeKind.nospecialize.elim (boxed)
-        l_Lean_Compiler_SpecializeAttributeKind_nospecialize_elim___redArg(O) -> O; // Lean.Compiler.SpecializeAttributeKind.nospecialize.elim._redArg def (@& TObject) : TObject
-        l_Lean_Compiler_SpecializeAttributeKind_nospecialize_elim___redArg___boxed(O) -> O; // Lean.Compiler.SpecializeAttributeKind.nospecialize.elim._redArg (boxed)
-        l_Lean_Compiler_SpecializeAttributeKind_specialize_elim(O, u8, O, O) -> O; // Lean.Compiler.SpecializeAttributeKind.specialize.elim def (Erased, UInt8, Erased, @& TObject) : TObject
-        l_Lean_Compiler_SpecializeAttributeKind_specialize_elim___boxed(O, O, O, O) -> O; // Lean.Compiler.SpecializeAttributeKind.specialize.elim (boxed)
-        l_Lean_Compiler_SpecializeAttributeKind_specialize_elim___redArg(O) -> O; // Lean.Compiler.SpecializeAttributeKind.specialize.elim._redArg def (@& TObject) : TObject
-        l_Lean_Compiler_SpecializeAttributeKind_specialize_elim___redArg___boxed(O) -> O; // Lean.Compiler.SpecializeAttributeKind.specialize.elim._redArg (boxed)
     ];
     aliases [];
     globals [l_Lean_Compiler_nospecializeAttr, l_Lean_Compiler_specializeAttr, l_Lean_Compiler_weakSpecializeAttr];
@@ -2657,6 +2972,21 @@ lean_obj::export! {
     global l_Lean_Compiler_instBEqSpecializeAttributeKind = crate::derived::lean_compiler_inst_beq_specialize_attribute_kind;
     global l_Lean_Compiler_instInhabitedSpecializeAttributeKind: u8 = crate::derived::lean_compiler_inst_inhabited_specialize_attribute_kind;
     global l_Lean_Compiler_instInhabitedSpecializeAttributeKind_default: u8 = crate::derived::lean_compiler_inst_inhabited_specialize_attribute_kind_default;
+    port "Lean.Compiler.SpecializeAttributeKind.specialize.elim" = crate::derived::lean_compiler_specialize_attribute_kind_specialize_elim {
+        fn l_Lean_Compiler_SpecializeAttributeKind_specialize_elim(x0: _ O, x1: u8 as lean_types::lean::compiler::specialize::SpecializeAttributeKind, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Compiler_SpecializeAttributeKind_specialize_elim___boxed;
+        red_arg l_Lean_Compiler_SpecializeAttributeKind_specialize_elim___redArg(x3 borrowed) boxed l_Lean_Compiler_SpecializeAttributeKind_specialize_elim___redArg___boxed;
+    }
+    port "Lean.Compiler.SpecializeAttributeKind.nospecialize.elim" = crate::derived::lean_compiler_specialize_attribute_kind_nospecialize_elim {
+        fn l_Lean_Compiler_SpecializeAttributeKind_nospecialize_elim(x0: _ O, x1: u8 as lean_types::lean::compiler::specialize::SpecializeAttributeKind, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Compiler_SpecializeAttributeKind_nospecialize_elim___boxed;
+        red_arg l_Lean_Compiler_SpecializeAttributeKind_nospecialize_elim___redArg(x3 borrowed) boxed l_Lean_Compiler_SpecializeAttributeKind_nospecialize_elim___redArg___boxed;
+    }
+    port "Lean.Compiler.SpecializeAttributeKind.ctorElim" = crate::derived::lean_compiler_specialize_attribute_kind_ctor_elim {
+        fn l_Lean_Compiler_SpecializeAttributeKind_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: u8 as lean_types::lean::compiler::specialize::SpecializeAttributeKind, x3: _ O, x4: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Compiler_SpecializeAttributeKind_ctorElim___boxed;
+        red_arg l_Lean_Compiler_SpecializeAttributeKind_ctorElim___redArg(x4 borrowed) boxed l_Lean_Compiler_SpecializeAttributeKind_ctorElim___redArg___boxed;
+    }
     port "Lean.Compiler.getSpecializationArgs?" = crate::compiler::specialize::get_specialization_args_q {
         fn l_Lean_Compiler_getSpecializationArgs_x3f(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> lean_types::Option<lean_obj::LArray<lean_obj::Nat>>;
     }

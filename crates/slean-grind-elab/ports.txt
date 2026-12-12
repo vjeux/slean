@@ -330,6 +330,12 @@ _private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprGrobnerCon
 _private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprLinarithConfig.evalExpr = derived::_private_lean_elab_tactic_grind_config_0_lean_elab_tactic_inst_eval_expr_linarith_config_eval_expr
 _private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprNoopConfig.evalExpr = derived::_private_lean_elab_tactic_grind_config_0_lean_elab_tactic_inst_eval_expr_noop_config_eval_expr
 _private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprOrderConfig.evalExpr = derived::_private_lean_elab_tactic_grind_config_0_lean_elab_tactic_inst_eval_expr_order_config_eval_expr
+Lean.Elab.Tactic.Grind.LiftActionCoreResult.closed.elim = derived::lean_elab_tactic_grind_lift_action_core_result_closed_elim
+Lean.Elab.Tactic.Grind.ExtraTheorem.ctorElim = derived::lean_elab_tactic_grind_extra_theorem_ctor_elim
+Lean.Elab.Tactic.Grind.LiftActionCoreResult.subgoals.elim = derived::lean_elab_tactic_grind_lift_action_core_result_subgoals_elim
+Lean.Elab.Tactic.Grind.ExtraTheorem.const.elim = derived::lean_elab_tactic_grind_extra_theorem_const_elim
+Lean.Elab.Tactic.Grind.ExtraTheorem.fvar.elim = derived::lean_elab_tactic_grind_extra_theorem_fvar_elim
+Lean.Elab.Tactic.Grind.LiftActionCoreResult.ctorElim = derived::lean_elab_tactic_grind_lift_action_core_result_ctor_elim
 # ---- end of derived instances ----
 
 # instance lambdas the generated constants reference

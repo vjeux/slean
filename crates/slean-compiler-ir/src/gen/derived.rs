@@ -704,3 +704,5875 @@ pub fn _private_lean_compiler_lcnf_simple_ground_expr_0_lean_compiler_lcnf_inst_
 > {
     <lean_types::init::prelude::Inhabited<lean_types::lean::compiler::lcnf::simple_ground_expr::SimpleGroundValue> as lean_types::init::prelude::InhabitedApi<lean_types::lean::compiler::lcnf::simple_ground_expr::SimpleGroundValue>>::mk(<lean_types::lean::compiler::lcnf::simple_ground_expr::SimpleGroundValue as Inhabited>::default_value())
 }
+/// `Lean.ExternEntry.opaque.elim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_extern_entry_opaque_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
+    x_2: A2,
+    x_4: A4,
+) -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
+    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
+    let x_5: lean_obj::Obj = {
+        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
+        match i1_1
+            .unbox()
+            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
+        {
+            0 => {
+                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_4: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_3.clone()]);
+                i1_4
+            }
+            3 => i1_2,
+            _ => {
+                let i1_5: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_6: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_7: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_5.clone(), i1_6.clone()]);
+                i1_7
+            }
+        }
+    };
+    x_5
+}
+/// `Lean.ExternEntry.standard.elim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_extern_entry_standard_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
+    x_2: A2,
+    x_4: A4,
+) -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
+    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
+    let x_5: lean_obj::Obj = {
+        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
+        match i1_1
+            .unbox()
+            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
+        {
+            0 => {
+                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_4: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_3.clone()]);
+                i1_4
+            }
+            3 => i1_2,
+            _ => {
+                let i1_5: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_6: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_7: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_5.clone(), i1_6.clone()]);
+                i1_7
+            }
+        }
+    };
+    x_5
+}
+/// `Lean.ExternEntry.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_extern_entry_ctor_elim<
+    A2: lean_obj::Value,
+    A3: lean_obj::Value,
+    A5: lean_obj::Value,
+>(
+    _x_2: &A2,
+    x_3: A3,
+    x_5: A5,
+) -> lean_obj::Obj {
+    let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
+    let x_5: lean_obj::Obj = lean_obj::Value::into_obj(x_5);
+    let x_6: lean_obj::Obj = {
+        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_3.clone(), x_5.clone());
+        match i1_1
+            .unbox()
+            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
+        {
+            0 => {
+                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_4: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_3.clone()]);
+                i1_4
+            }
+            3 => i1_2,
+            _ => {
+                let i1_5: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_6: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_7: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_5.clone(), i1_6.clone()]);
+                i1_7
+            }
+        }
+    };
+    x_6
+}
+/// `Lean.ExternEntry.inline.elim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_extern_entry_inline_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
+    x_2: A2,
+    x_4: A4,
+) -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
+    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
+    let x_5: lean_obj::Obj = {
+        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
+        match i1_1
+            .unbox()
+            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
+        {
+            0 => {
+                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_4: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_3.clone()]);
+                i1_4
+            }
+            3 => i1_2,
+            _ => {
+                let i1_5: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_6: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_7: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_5.clone(), i1_6.clone()]);
+                i1_7
+            }
+        }
+    };
+    x_5
+}
+/// `Lean.ExternEntry.adhoc.elim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_extern_entry_adhoc_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
+    x_2: A2,
+    x_4: A4,
+) -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
+    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
+    let x_5: lean_obj::Obj = {
+        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
+        match i1_1
+            .unbox()
+            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
+        {
+            0 => {
+                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_4: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_3.clone()]);
+                i1_4
+            }
+            3 => i1_2,
+            _ => {
+                let i1_5: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_6: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_7: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_5.clone(), i1_6.clone()]);
+                i1_7
+            }
+        }
+    };
+    x_5
+}
+/// `Lean.IR.LitVal.num.elim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_ir_lit_val_num_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
+    x_2: A2,
+    x_4: A4,
+) -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
+    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
+    let x_5: lean_obj::Obj = {
+        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
+        match i1_1
+            .unbox()
+            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
+        {
+            0 => {
+                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_4: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_3.clone()]);
+                i1_4
+            }
+            1 => {
+                let i1_5: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_6: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_5.clone()]);
+                i1_6
+            }
+            _ => unreachable!("a constructor the case lists"),
+        }
+    };
+    x_5
+}
+/// `Lean.IR.Expr.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_ir_expr_ctor_elim<A2: lean_obj::Value, A3: lean_obj::Value, A5: lean_obj::Value>(
+    _x_2: &A2,
+    x_3: A3,
+    x_5: A5,
+) -> lean_obj::Obj {
+    let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
+    let x_5: lean_obj::Obj = lean_obj::Value::into_obj(x_5);
+    let x_6: lean_obj::Obj = {
+        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_3.clone(), x_5.clone());
+        match i1_1
+            .unbox()
+            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
+        {
+            0 => {
+                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_5: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_3.clone(), i1_4.clone()]);
+                i1_5
+            }
+            2 => {
+                let i1_6: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_7: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_8: u8 = i1_1.ctor().expect("a constructor").u8(0);
+                let i1_9: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_10: lean_obj::Obj = lean_obj::Obj::boxed(i1_8 as usize);
+                let i1_11: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
+                        vec![i1_6.clone(), i1_7.clone(), i1_10.clone(), i1_9.clone()],
+                    );
+                i1_11
+            }
+            5 => {
+                let i1_12: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_13: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_14: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_15: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_12.clone(), i1_13.clone(), i1_14.clone()]);
+                i1_15
+            }
+            6 => {
+                let i1_16: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_17: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_18: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_16.clone(), i1_17.clone()]);
+                i1_18
+            }
+            7 => {
+                let i1_19: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_20: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_21: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_19.clone(), i1_20.clone()]);
+                i1_21
+            }
+            8 => {
+                let i1_22: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_23: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_24: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_22.clone(), i1_23.clone()]);
+                i1_24
+            }
+            10 => {
+                let i1_25: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_26: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_25.clone()]);
+                i1_26
+            }
+            11 => {
+                let i1_27: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_28: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_27.clone()]);
+                i1_28
+            }
+            12 => {
+                let i1_29: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_30: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_29.clone()]);
+                i1_30
+            }
+            _ => {
+                let i1_31: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_32: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_33: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_31.clone(), i1_32.clone()]);
+                i1_33
+            }
+        }
+    };
+    x_6
+}
+/// `Lean.IR.FnBody.setTag.elim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_ir_fn_body_set_tag_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
+    x_2: A2,
+    x_4: A4,
+) -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
+    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
+    let x_5: lean_obj::Obj = {
+        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
+        match i1_1
+            .unbox()
+            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
+        {
+            0 => {
+                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_5: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_6: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(3).clone();
+                let i1_7: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_3.clone(), i1_4.clone(), i1_5.clone(), i1_6.clone()]);
+                i1_7
+            }
+            1 => {
+                let i1_8: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_9: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_10: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_11: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(3).clone();
+                let i1_12: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
+                        vec![i1_8.clone(), i1_9.clone(), i1_10.clone(), i1_11.clone()],
+                    );
+                i1_12
+            }
+            3 => {
+                let i1_13: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_14: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_15: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_16: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_13.clone(), i1_14.clone(), i1_15.clone()]);
+                i1_16
+            }
+            5 => {
+                let i1_17: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_18: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_19: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_20: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(3).clone();
+                let i1_21: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(4).clone();
+                let i1_22: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(5).clone();
+                let i1_23: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
+                        vec![
+                            i1_17.clone(),
+                            i1_18.clone(),
+                            i1_19.clone(),
+                            i1_20.clone(),
+                            i1_21.clone(),
+                            i1_22.clone(),
+                        ],
+                    );
+                i1_23
+            }
+            6 => {
+                let i1_24: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_25: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_26: u8 = i1_1.ctor().expect("a constructor").u8(0);
+                let i1_27: u8 = i1_1.ctor().expect("a constructor").u8(1);
+                let i1_28: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_29: lean_obj::Obj = lean_obj::Obj::boxed(i1_26 as usize);
+                let i1_30: lean_obj::Obj = lean_obj::Obj::boxed(i1_27 as usize);
+                let i1_31: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
+                        vec![
+                            i1_24.clone(),
+                            i1_25.clone(),
+                            i1_29.clone(),
+                            i1_30.clone(),
+                            i1_28.clone(),
+                        ],
+                    );
+                i1_31
+            }
+            7 => {
+                let i1_32: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_33: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_34: u8 = i1_1.ctor().expect("a constructor").u8(0);
+                let i1_35: u8 = i1_1.ctor().expect("a constructor").u8(1);
+                let i1_36: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_37: lean_obj::Obj = lean_obj::Obj::boxed(i1_34 as usize);
+                let i1_38: lean_obj::Obj = lean_obj::Obj::boxed(i1_35 as usize);
+                let i1_39: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
+                        vec![
+                            i1_32.clone(),
+                            i1_33.clone(),
+                            i1_37.clone(),
+                            i1_38.clone(),
+                            i1_36.clone(),
+                        ],
+                    );
+                i1_39
+            }
+            8 => {
+                let i1_40: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_41: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_42: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_40.clone(), i1_41.clone()]);
+                i1_42
+            }
+            9 => {
+                let i1_43: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_44: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_45: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_46: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(3).clone();
+                let i1_47: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
+                        vec![i1_43.clone(), i1_44.clone(), i1_45.clone(), i1_46.clone()],
+                    );
+                i1_47
+            }
+            10 => {
+                let i1_48: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_49: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_48.clone()]);
+                i1_49
+            }
+            11 => {
+                let i1_50: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_51: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_52: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_50.clone(), i1_51.clone()]);
+                i1_52
+            }
+            12 => i1_2,
+            _ => {
+                let i1_53: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_54: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_55: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_56: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(3).clone();
+                let i1_57: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
+                        vec![i1_53.clone(), i1_54.clone(), i1_55.clone(), i1_56.clone()],
+                    );
+                i1_57
+            }
+        }
+    };
+    x_5
+}
+/// `Lean.IR.IRType.uint32.elim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_ir_irtype_uint32_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
+    x_2: A2,
+    x_4: A4,
+) -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
+    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
+    let x_5: lean_obj::Obj = {
+        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
+        match i1_1
+            .unbox()
+            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
+        {
+            10 => {
+                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_5: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_3.clone(), i1_4.clone()]);
+                i1_5
+            }
+            11 => {
+                let i1_6: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_7: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_8: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_6.clone(), i1_7.clone()]);
+                i1_8
+            }
+            _ => i1_2,
+        }
+    };
+    x_5
+}
+/// `Lean.IR.FnBody.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_ir_fn_body_ctor_elim<A2: lean_obj::Value, A3: lean_obj::Value, A5: lean_obj::Value>(
+    _x_2: &A2,
+    x_3: A3,
+    x_5: A5,
+) -> lean_obj::Obj {
+    let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
+    let x_5: lean_obj::Obj = lean_obj::Value::into_obj(x_5);
+    let x_6: lean_obj::Obj = {
+        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_3.clone(), x_5.clone());
+        match i1_1
+            .unbox()
+            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
+        {
+            0 => {
+                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_5: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_6: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(3).clone();
+                let i1_7: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_3.clone(), i1_4.clone(), i1_5.clone(), i1_6.clone()]);
+                i1_7
+            }
+            1 => {
+                let i1_8: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_9: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_10: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_11: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(3).clone();
+                let i1_12: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
+                        vec![i1_8.clone(), i1_9.clone(), i1_10.clone(), i1_11.clone()],
+                    );
+                i1_12
+            }
+            3 => {
+                let i1_13: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_14: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_15: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_16: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_13.clone(), i1_14.clone(), i1_15.clone()]);
+                i1_16
+            }
+            5 => {
+                let i1_17: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_18: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_19: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_20: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(3).clone();
+                let i1_21: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(4).clone();
+                let i1_22: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(5).clone();
+                let i1_23: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
+                        vec![
+                            i1_17.clone(),
+                            i1_18.clone(),
+                            i1_19.clone(),
+                            i1_20.clone(),
+                            i1_21.clone(),
+                            i1_22.clone(),
+                        ],
+                    );
+                i1_23
+            }
+            6 => {
+                let i1_24: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_25: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_26: u8 = i1_1.ctor().expect("a constructor").u8(0);
+                let i1_27: u8 = i1_1.ctor().expect("a constructor").u8(1);
+                let i1_28: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_29: lean_obj::Obj = lean_obj::Obj::boxed(i1_26 as usize);
+                let i1_30: lean_obj::Obj = lean_obj::Obj::boxed(i1_27 as usize);
+                let i1_31: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
+                        vec![
+                            i1_24.clone(),
+                            i1_25.clone(),
+                            i1_29.clone(),
+                            i1_30.clone(),
+                            i1_28.clone(),
+                        ],
+                    );
+                i1_31
+            }
+            7 => {
+                let i1_32: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_33: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_34: u8 = i1_1.ctor().expect("a constructor").u8(0);
+                let i1_35: u8 = i1_1.ctor().expect("a constructor").u8(1);
+                let i1_36: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_37: lean_obj::Obj = lean_obj::Obj::boxed(i1_34 as usize);
+                let i1_38: lean_obj::Obj = lean_obj::Obj::boxed(i1_35 as usize);
+                let i1_39: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
+                        vec![
+                            i1_32.clone(),
+                            i1_33.clone(),
+                            i1_37.clone(),
+                            i1_38.clone(),
+                            i1_36.clone(),
+                        ],
+                    );
+                i1_39
+            }
+            8 => {
+                let i1_40: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_41: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_42: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_40.clone(), i1_41.clone()]);
+                i1_42
+            }
+            9 => {
+                let i1_43: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_44: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_45: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_46: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(3).clone();
+                let i1_47: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
+                        vec![i1_43.clone(), i1_44.clone(), i1_45.clone(), i1_46.clone()],
+                    );
+                i1_47
+            }
+            10 => {
+                let i1_48: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_49: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_48.clone()]);
+                i1_49
+            }
+            11 => {
+                let i1_50: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_51: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_52: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_50.clone(), i1_51.clone()]);
+                i1_52
+            }
+            12 => i1_2,
+            _ => {
+                let i1_53: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_54: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_55: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_56: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(3).clone();
+                let i1_57: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
+                        vec![i1_53.clone(), i1_54.clone(), i1_55.clone(), i1_56.clone()],
+                    );
+                i1_57
+            }
+        }
+    };
+    x_6
+}
+/// `Lean.IR.LocalContextEntry.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_ir_local_context_entry_ctor_elim<
+    A2: lean_obj::Value,
+    A3: lean_obj::Value,
+    A5: lean_obj::Value,
+>(
+    _x_2: &A2,
+    x_3: A3,
+    x_5: A5,
+) -> lean_obj::Obj {
+    let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
+    let x_5: lean_obj::Obj = lean_obj::Value::into_obj(x_5);
+    let x_6: lean_obj::Obj = {
+        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_3.clone(), x_5.clone());
+        match i1_1
+            .unbox()
+            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
+        {
+            0 => {
+                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_4: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_3.clone()]);
+                i1_4
+            }
+            1 => {
+                let i1_5: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_6: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_7: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_5.clone(), i1_6.clone()]);
+                i1_7
+            }
+            _ => unreachable!("a constructor the case lists"),
+        }
+    };
+    x_6
+}
+/// `Lean.IR.IRType.tobject.elim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_ir_irtype_tobject_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
+    x_2: A2,
+    x_4: A4,
+) -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
+    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
+    let x_5: lean_obj::Obj = {
+        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
+        match i1_1
+            .unbox()
+            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
+        {
+            10 => {
+                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_5: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_3.clone(), i1_4.clone()]);
+                i1_5
+            }
+            11 => {
+                let i1_6: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_7: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_8: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_6.clone(), i1_7.clone()]);
+                i1_8
+            }
+            _ => i1_2,
+        }
+    };
+    x_5
+}
+/// `Lean.IR.FnBody.jmp.elim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_ir_fn_body_jmp_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
+    x_2: A2,
+    x_4: A4,
+) -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
+    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
+    let x_5: lean_obj::Obj = {
+        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
+        match i1_1
+            .unbox()
+            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
+        {
+            0 => {
+                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_5: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_6: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(3).clone();
+                let i1_7: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_3.clone(), i1_4.clone(), i1_5.clone(), i1_6.clone()]);
+                i1_7
+            }
+            1 => {
+                let i1_8: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_9: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_10: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_11: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(3).clone();
+                let i1_12: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
+                        vec![i1_8.clone(), i1_9.clone(), i1_10.clone(), i1_11.clone()],
+                    );
+                i1_12
+            }
+            3 => {
+                let i1_13: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_14: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_15: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_16: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_13.clone(), i1_14.clone(), i1_15.clone()]);
+                i1_16
+            }
+            5 => {
+                let i1_17: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_18: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_19: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_20: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(3).clone();
+                let i1_21: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(4).clone();
+                let i1_22: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(5).clone();
+                let i1_23: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
+                        vec![
+                            i1_17.clone(),
+                            i1_18.clone(),
+                            i1_19.clone(),
+                            i1_20.clone(),
+                            i1_21.clone(),
+                            i1_22.clone(),
+                        ],
+                    );
+                i1_23
+            }
+            6 => {
+                let i1_24: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_25: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_26: u8 = i1_1.ctor().expect("a constructor").u8(0);
+                let i1_27: u8 = i1_1.ctor().expect("a constructor").u8(1);
+                let i1_28: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_29: lean_obj::Obj = lean_obj::Obj::boxed(i1_26 as usize);
+                let i1_30: lean_obj::Obj = lean_obj::Obj::boxed(i1_27 as usize);
+                let i1_31: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
+                        vec![
+                            i1_24.clone(),
+                            i1_25.clone(),
+                            i1_29.clone(),
+                            i1_30.clone(),
+                            i1_28.clone(),
+                        ],
+                    );
+                i1_31
+            }
+            7 => {
+                let i1_32: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_33: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_34: u8 = i1_1.ctor().expect("a constructor").u8(0);
+                let i1_35: u8 = i1_1.ctor().expect("a constructor").u8(1);
+                let i1_36: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_37: lean_obj::Obj = lean_obj::Obj::boxed(i1_34 as usize);
+                let i1_38: lean_obj::Obj = lean_obj::Obj::boxed(i1_35 as usize);
+                let i1_39: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
+                        vec![
+                            i1_32.clone(),
+                            i1_33.clone(),
+                            i1_37.clone(),
+                            i1_38.clone(),
+                            i1_36.clone(),
+                        ],
+                    );
+                i1_39
+            }
+            8 => {
+                let i1_40: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_41: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_42: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_40.clone(), i1_41.clone()]);
+                i1_42
+            }
+            9 => {
+                let i1_43: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_44: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_45: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_46: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(3).clone();
+                let i1_47: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
+                        vec![i1_43.clone(), i1_44.clone(), i1_45.clone(), i1_46.clone()],
+                    );
+                i1_47
+            }
+            10 => {
+                let i1_48: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_49: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_48.clone()]);
+                i1_49
+            }
+            11 => {
+                let i1_50: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_51: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_52: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_50.clone(), i1_51.clone()]);
+                i1_52
+            }
+            12 => i1_2,
+            _ => {
+                let i1_53: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_54: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_55: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_56: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(3).clone();
+                let i1_57: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
+                        vec![i1_53.clone(), i1_54.clone(), i1_55.clone(), i1_56.clone()],
+                    );
+                i1_57
+            }
+        }
+    };
+    x_5
+}
+/// `Lean.IR.LocalContextEntry.localVar.elim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_ir_local_context_entry_local_var_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
+    x_2: A2,
+    x_4: A4,
+) -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
+    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
+    let x_5: lean_obj::Obj = {
+        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
+        match i1_1
+            .unbox()
+            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
+        {
+            0 => {
+                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_4: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_3.clone()]);
+                i1_4
+            }
+            1 => {
+                let i1_5: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_6: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_7: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_5.clone(), i1_6.clone()]);
+                i1_7
+            }
+            _ => unreachable!("a constructor the case lists"),
+        }
+    };
+    x_5
+}
+/// `Lean.IR.FnBody.unreachable.elim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_ir_fn_body_unreachable_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
+    x_2: A2,
+    x_4: A4,
+) -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
+    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
+    let x_5: lean_obj::Obj = {
+        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
+        match i1_1
+            .unbox()
+            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
+        {
+            0 => {
+                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_5: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_6: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(3).clone();
+                let i1_7: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_3.clone(), i1_4.clone(), i1_5.clone(), i1_6.clone()]);
+                i1_7
+            }
+            1 => {
+                let i1_8: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_9: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_10: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_11: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(3).clone();
+                let i1_12: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
+                        vec![i1_8.clone(), i1_9.clone(), i1_10.clone(), i1_11.clone()],
+                    );
+                i1_12
+            }
+            3 => {
+                let i1_13: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_14: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_15: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_16: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_13.clone(), i1_14.clone(), i1_15.clone()]);
+                i1_16
+            }
+            5 => {
+                let i1_17: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_18: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_19: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_20: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(3).clone();
+                let i1_21: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(4).clone();
+                let i1_22: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(5).clone();
+                let i1_23: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
+                        vec![
+                            i1_17.clone(),
+                            i1_18.clone(),
+                            i1_19.clone(),
+                            i1_20.clone(),
+                            i1_21.clone(),
+                            i1_22.clone(),
+                        ],
+                    );
+                i1_23
+            }
+            6 => {
+                let i1_24: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_25: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_26: u8 = i1_1.ctor().expect("a constructor").u8(0);
+                let i1_27: u8 = i1_1.ctor().expect("a constructor").u8(1);
+                let i1_28: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_29: lean_obj::Obj = lean_obj::Obj::boxed(i1_26 as usize);
+                let i1_30: lean_obj::Obj = lean_obj::Obj::boxed(i1_27 as usize);
+                let i1_31: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
+                        vec![
+                            i1_24.clone(),
+                            i1_25.clone(),
+                            i1_29.clone(),
+                            i1_30.clone(),
+                            i1_28.clone(),
+                        ],
+                    );
+                i1_31
+            }
+            7 => {
+                let i1_32: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_33: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_34: u8 = i1_1.ctor().expect("a constructor").u8(0);
+                let i1_35: u8 = i1_1.ctor().expect("a constructor").u8(1);
+                let i1_36: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_37: lean_obj::Obj = lean_obj::Obj::boxed(i1_34 as usize);
+                let i1_38: lean_obj::Obj = lean_obj::Obj::boxed(i1_35 as usize);
+                let i1_39: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
+                        vec![
+                            i1_32.clone(),
+                            i1_33.clone(),
+                            i1_37.clone(),
+                            i1_38.clone(),
+                            i1_36.clone(),
+                        ],
+                    );
+                i1_39
+            }
+            8 => {
+                let i1_40: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_41: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_42: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_40.clone(), i1_41.clone()]);
+                i1_42
+            }
+            9 => {
+                let i1_43: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_44: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_45: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_46: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(3).clone();
+                let i1_47: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
+                        vec![i1_43.clone(), i1_44.clone(), i1_45.clone(), i1_46.clone()],
+                    );
+                i1_47
+            }
+            10 => {
+                let i1_48: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_49: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_48.clone()]);
+                i1_49
+            }
+            11 => {
+                let i1_50: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_51: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_52: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_50.clone(), i1_51.clone()]);
+                i1_52
+            }
+            12 => i1_2,
+            _ => {
+                let i1_53: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_54: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_55: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_56: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(3).clone();
+                let i1_57: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
+                        vec![i1_53.clone(), i1_54.clone(), i1_55.clone(), i1_56.clone()],
+                    );
+                i1_57
+            }
+        }
+    };
+    x_5
+}
+/// `Lean.IR.Expr.lit.elim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_ir_expr_lit_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
+    x_2: A2,
+    x_4: A4,
+) -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
+    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
+    let x_5: lean_obj::Obj = {
+        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
+        match i1_1
+            .unbox()
+            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
+        {
+            0 => {
+                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_5: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_3.clone(), i1_4.clone()]);
+                i1_5
+            }
+            2 => {
+                let i1_6: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_7: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_8: u8 = i1_1.ctor().expect("a constructor").u8(0);
+                let i1_9: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_10: lean_obj::Obj = lean_obj::Obj::boxed(i1_8 as usize);
+                let i1_11: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
+                        vec![i1_6.clone(), i1_7.clone(), i1_10.clone(), i1_9.clone()],
+                    );
+                i1_11
+            }
+            5 => {
+                let i1_12: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_13: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_14: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_15: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_12.clone(), i1_13.clone(), i1_14.clone()]);
+                i1_15
+            }
+            6 => {
+                let i1_16: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_17: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_18: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_16.clone(), i1_17.clone()]);
+                i1_18
+            }
+            7 => {
+                let i1_19: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_20: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_21: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_19.clone(), i1_20.clone()]);
+                i1_21
+            }
+            8 => {
+                let i1_22: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_23: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_24: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_22.clone(), i1_23.clone()]);
+                i1_24
+            }
+            10 => {
+                let i1_25: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_26: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_25.clone()]);
+                i1_26
+            }
+            11 => {
+                let i1_27: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_28: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_27.clone()]);
+                i1_28
+            }
+            12 => {
+                let i1_29: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_30: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_29.clone()]);
+                i1_30
+            }
+            _ => {
+                let i1_31: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_32: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_33: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_31.clone(), i1_32.clone()]);
+                i1_33
+            }
+        }
+    };
+    x_5
+}
+/// `Lean.IR.LocalContextEntry.param.elim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_ir_local_context_entry_param_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
+    x_2: A2,
+    x_4: A4,
+) -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
+    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
+    let x_5: lean_obj::Obj = {
+        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
+        match i1_1
+            .unbox()
+            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
+        {
+            0 => {
+                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_4: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_3.clone()]);
+                i1_4
+            }
+            1 => {
+                let i1_5: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_6: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_7: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_5.clone(), i1_6.clone()]);
+                i1_7
+            }
+            _ => unreachable!("a constructor the case lists"),
+        }
+    };
+    x_5
+}
+/// `Lean.IR.IRType.uint64.elim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_ir_irtype_uint64_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
+    x_2: A2,
+    x_4: A4,
+) -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
+    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
+    let x_5: lean_obj::Obj = {
+        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
+        match i1_1
+            .unbox()
+            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
+        {
+            10 => {
+                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_5: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_3.clone(), i1_4.clone()]);
+                i1_5
+            }
+            11 => {
+                let i1_6: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_7: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_8: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_6.clone(), i1_7.clone()]);
+                i1_8
+            }
+            _ => i1_2,
+        }
+    };
+    x_5
+}
+/// `Lean.IR.IRType.usize.elim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_ir_irtype_usize_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
+    x_2: A2,
+    x_4: A4,
+) -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
+    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
+    let x_5: lean_obj::Obj = {
+        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
+        match i1_1
+            .unbox()
+            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
+        {
+            10 => {
+                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_5: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_3.clone(), i1_4.clone()]);
+                i1_5
+            }
+            11 => {
+                let i1_6: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_7: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_8: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_6.clone(), i1_7.clone()]);
+                i1_8
+            }
+            _ => i1_2,
+        }
+    };
+    x_5
+}
+/// `Lean.IR.IRType.float.elim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_ir_irtype_float_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
+    x_2: A2,
+    x_4: A4,
+) -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
+    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
+    let x_5: lean_obj::Obj = {
+        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
+        match i1_1
+            .unbox()
+            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
+        {
+            10 => {
+                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_5: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_3.clone(), i1_4.clone()]);
+                i1_5
+            }
+            11 => {
+                let i1_6: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_7: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_8: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_6.clone(), i1_7.clone()]);
+                i1_8
+            }
+            _ => i1_2,
+        }
+    };
+    x_5
+}
+/// `Lean.IR.Expr.proj.elim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_ir_expr_proj_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
+    x_2: A2,
+    x_4: A4,
+) -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
+    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
+    let x_5: lean_obj::Obj = {
+        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
+        match i1_1
+            .unbox()
+            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
+        {
+            0 => {
+                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_5: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_3.clone(), i1_4.clone()]);
+                i1_5
+            }
+            2 => {
+                let i1_6: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_7: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_8: u8 = i1_1.ctor().expect("a constructor").u8(0);
+                let i1_9: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_10: lean_obj::Obj = lean_obj::Obj::boxed(i1_8 as usize);
+                let i1_11: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
+                        vec![i1_6.clone(), i1_7.clone(), i1_10.clone(), i1_9.clone()],
+                    );
+                i1_11
+            }
+            5 => {
+                let i1_12: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_13: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_14: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_15: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_12.clone(), i1_13.clone(), i1_14.clone()]);
+                i1_15
+            }
+            6 => {
+                let i1_16: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_17: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_18: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_16.clone(), i1_17.clone()]);
+                i1_18
+            }
+            7 => {
+                let i1_19: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_20: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_21: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_19.clone(), i1_20.clone()]);
+                i1_21
+            }
+            8 => {
+                let i1_22: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_23: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_24: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_22.clone(), i1_23.clone()]);
+                i1_24
+            }
+            10 => {
+                let i1_25: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_26: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_25.clone()]);
+                i1_26
+            }
+            11 => {
+                let i1_27: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_28: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_27.clone()]);
+                i1_28
+            }
+            12 => {
+                let i1_29: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_30: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_29.clone()]);
+                i1_30
+            }
+            _ => {
+                let i1_31: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_32: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_33: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_31.clone(), i1_32.clone()]);
+                i1_33
+            }
+        }
+    };
+    x_5
+}
+/// `Lean.IR.Alt.default.elim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_ir_alt_default_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
+    x_2: A2,
+    x_4: A4,
+) -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
+    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
+    let x_5: lean_obj::Obj = {
+        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
+        match i1_1
+            .unbox()
+            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
+        {
+            0 => {
+                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_5: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_3.clone(), i1_4.clone()]);
+                i1_5
+            }
+            1 => {
+                let i1_6: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_7: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_6.clone()]);
+                i1_7
+            }
+            _ => unreachable!("a constructor the case lists"),
+        }
+    };
+    x_5
+}
+/// `Lean.IR.IRType.object.elim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_ir_irtype_object_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
+    x_2: A2,
+    x_4: A4,
+) -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
+    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
+    let x_5: lean_obj::Obj = {
+        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
+        match i1_1
+            .unbox()
+            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
+        {
+            10 => {
+                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_5: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_3.clone(), i1_4.clone()]);
+                i1_5
+            }
+            11 => {
+                let i1_6: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_7: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_8: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_6.clone(), i1_7.clone()]);
+                i1_8
+            }
+            _ => i1_2,
+        }
+    };
+    x_5
+}
+/// `Lean.IR.Arg.erased.elim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_ir_arg_erased_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
+    x_2: A2,
+    x_4: A4,
+) -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
+    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
+    let x_5: lean_obj::Obj = {
+        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
+        match i1_1
+            .unbox()
+            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
+        {
+            0 => {
+                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_4: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_3.clone()]);
+                i1_4
+            }
+            1 => i1_2,
+            _ => unreachable!("a constructor the case lists"),
+        }
+    };
+    x_5
+}
+/// `Lean.IR.IRType.union.elim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_ir_irtype_union_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
+    x_2: A2,
+    x_4: A4,
+) -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
+    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
+    let x_5: lean_obj::Obj = {
+        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
+        match i1_1
+            .unbox()
+            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
+        {
+            10 => {
+                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_5: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_3.clone(), i1_4.clone()]);
+                i1_5
+            }
+            11 => {
+                let i1_6: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_7: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_8: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_6.clone(), i1_7.clone()]);
+                i1_8
+            }
+            _ => i1_2,
+        }
+    };
+    x_5
+}
+/// `Lean.IR.FnBody.set.elim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_ir_fn_body_set_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
+    x_2: A2,
+    x_4: A4,
+) -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
+    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
+    let x_5: lean_obj::Obj = {
+        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
+        match i1_1
+            .unbox()
+            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
+        {
+            0 => {
+                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_5: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_6: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(3).clone();
+                let i1_7: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_3.clone(), i1_4.clone(), i1_5.clone(), i1_6.clone()]);
+                i1_7
+            }
+            1 => {
+                let i1_8: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_9: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_10: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_11: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(3).clone();
+                let i1_12: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
+                        vec![i1_8.clone(), i1_9.clone(), i1_10.clone(), i1_11.clone()],
+                    );
+                i1_12
+            }
+            3 => {
+                let i1_13: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_14: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_15: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_16: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_13.clone(), i1_14.clone(), i1_15.clone()]);
+                i1_16
+            }
+            5 => {
+                let i1_17: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_18: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_19: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_20: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(3).clone();
+                let i1_21: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(4).clone();
+                let i1_22: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(5).clone();
+                let i1_23: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
+                        vec![
+                            i1_17.clone(),
+                            i1_18.clone(),
+                            i1_19.clone(),
+                            i1_20.clone(),
+                            i1_21.clone(),
+                            i1_22.clone(),
+                        ],
+                    );
+                i1_23
+            }
+            6 => {
+                let i1_24: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_25: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_26: u8 = i1_1.ctor().expect("a constructor").u8(0);
+                let i1_27: u8 = i1_1.ctor().expect("a constructor").u8(1);
+                let i1_28: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_29: lean_obj::Obj = lean_obj::Obj::boxed(i1_26 as usize);
+                let i1_30: lean_obj::Obj = lean_obj::Obj::boxed(i1_27 as usize);
+                let i1_31: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
+                        vec![
+                            i1_24.clone(),
+                            i1_25.clone(),
+                            i1_29.clone(),
+                            i1_30.clone(),
+                            i1_28.clone(),
+                        ],
+                    );
+                i1_31
+            }
+            7 => {
+                let i1_32: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_33: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_34: u8 = i1_1.ctor().expect("a constructor").u8(0);
+                let i1_35: u8 = i1_1.ctor().expect("a constructor").u8(1);
+                let i1_36: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_37: lean_obj::Obj = lean_obj::Obj::boxed(i1_34 as usize);
+                let i1_38: lean_obj::Obj = lean_obj::Obj::boxed(i1_35 as usize);
+                let i1_39: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
+                        vec![
+                            i1_32.clone(),
+                            i1_33.clone(),
+                            i1_37.clone(),
+                            i1_38.clone(),
+                            i1_36.clone(),
+                        ],
+                    );
+                i1_39
+            }
+            8 => {
+                let i1_40: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_41: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_42: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_40.clone(), i1_41.clone()]);
+                i1_42
+            }
+            9 => {
+                let i1_43: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_44: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_45: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_46: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(3).clone();
+                let i1_47: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
+                        vec![i1_43.clone(), i1_44.clone(), i1_45.clone(), i1_46.clone()],
+                    );
+                i1_47
+            }
+            10 => {
+                let i1_48: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_49: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_48.clone()]);
+                i1_49
+            }
+            11 => {
+                let i1_50: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_51: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_52: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_50.clone(), i1_51.clone()]);
+                i1_52
+            }
+            12 => i1_2,
+            _ => {
+                let i1_53: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_54: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_55: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_56: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(3).clone();
+                let i1_57: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
+                        vec![i1_53.clone(), i1_54.clone(), i1_55.clone(), i1_56.clone()],
+                    );
+                i1_57
+            }
+        }
+    };
+    x_5
+}
+/// `Lean.IR.IRType.void.elim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_ir_irtype_void_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
+    x_2: A2,
+    x_4: A4,
+) -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
+    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
+    let x_5: lean_obj::Obj = {
+        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
+        match i1_1
+            .unbox()
+            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
+        {
+            10 => {
+                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_5: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_3.clone(), i1_4.clone()]);
+                i1_5
+            }
+            11 => {
+                let i1_6: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_7: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_8: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_6.clone(), i1_7.clone()]);
+                i1_8
+            }
+            _ => i1_2,
+        }
+    };
+    x_5
+}
+/// `Lean.IR.Decl.extern.elim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_ir_decl_extern_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
+    x_2: A2,
+    x_4: A4,
+) -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
+    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
+    let x_5: lean_obj::Obj = {
+        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
+        match i1_1
+            .unbox()
+            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
+        {
+            0 => {
+                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_5: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_6: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(3).clone();
+                let i1_7: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(4).clone();
+                let i1_8: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
+                        vec![
+                            i1_3.clone(),
+                            i1_4.clone(),
+                            i1_5.clone(),
+                            i1_6.clone(),
+                            i1_7.clone(),
+                        ],
+                    );
+                i1_8
+            }
+            1 => {
+                let i1_9: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_10: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_11: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_12: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(3).clone();
+                let i1_13: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
+                        vec![i1_9.clone(), i1_10.clone(), i1_11.clone(), i1_12.clone()],
+                    );
+                i1_13
+            }
+            _ => unreachable!("a constructor the case lists"),
+        }
+    };
+    x_5
+}
+/// `Lean.IR.Expr.isShared.elim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_ir_expr_is_shared_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
+    x_2: A2,
+    x_4: A4,
+) -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
+    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
+    let x_5: lean_obj::Obj = {
+        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
+        match i1_1
+            .unbox()
+            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
+        {
+            0 => {
+                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_5: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_3.clone(), i1_4.clone()]);
+                i1_5
+            }
+            2 => {
+                let i1_6: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_7: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_8: u8 = i1_1.ctor().expect("a constructor").u8(0);
+                let i1_9: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_10: lean_obj::Obj = lean_obj::Obj::boxed(i1_8 as usize);
+                let i1_11: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
+                        vec![i1_6.clone(), i1_7.clone(), i1_10.clone(), i1_9.clone()],
+                    );
+                i1_11
+            }
+            5 => {
+                let i1_12: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_13: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_14: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_15: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_12.clone(), i1_13.clone(), i1_14.clone()]);
+                i1_15
+            }
+            6 => {
+                let i1_16: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_17: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_18: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_16.clone(), i1_17.clone()]);
+                i1_18
+            }
+            7 => {
+                let i1_19: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_20: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_21: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_19.clone(), i1_20.clone()]);
+                i1_21
+            }
+            8 => {
+                let i1_22: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_23: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_24: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_22.clone(), i1_23.clone()]);
+                i1_24
+            }
+            10 => {
+                let i1_25: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_26: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_25.clone()]);
+                i1_26
+            }
+            11 => {
+                let i1_27: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_28: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_27.clone()]);
+                i1_28
+            }
+            12 => {
+                let i1_29: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_30: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_29.clone()]);
+                i1_30
+            }
+            _ => {
+                let i1_31: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_32: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_33: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_31.clone(), i1_32.clone()]);
+                i1_33
+            }
+        }
+    };
+    x_5
+}
+/// `Lean.IR.IRType.struct.elim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_ir_irtype_struct_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
+    x_2: A2,
+    x_4: A4,
+) -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
+    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
+    let x_5: lean_obj::Obj = {
+        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
+        match i1_1
+            .unbox()
+            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
+        {
+            10 => {
+                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_5: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_3.clone(), i1_4.clone()]);
+                i1_5
+            }
+            11 => {
+                let i1_6: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_7: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_8: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_6.clone(), i1_7.clone()]);
+                i1_8
+            }
+            _ => i1_2,
+        }
+    };
+    x_5
+}
+/// `Lean.IR.Expr.pap.elim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_ir_expr_pap_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
+    x_2: A2,
+    x_4: A4,
+) -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
+    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
+    let x_5: lean_obj::Obj = {
+        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
+        match i1_1
+            .unbox()
+            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
+        {
+            0 => {
+                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_5: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_3.clone(), i1_4.clone()]);
+                i1_5
+            }
+            2 => {
+                let i1_6: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_7: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_8: u8 = i1_1.ctor().expect("a constructor").u8(0);
+                let i1_9: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_10: lean_obj::Obj = lean_obj::Obj::boxed(i1_8 as usize);
+                let i1_11: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
+                        vec![i1_6.clone(), i1_7.clone(), i1_10.clone(), i1_9.clone()],
+                    );
+                i1_11
+            }
+            5 => {
+                let i1_12: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_13: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_14: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_15: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_12.clone(), i1_13.clone(), i1_14.clone()]);
+                i1_15
+            }
+            6 => {
+                let i1_16: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_17: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_18: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_16.clone(), i1_17.clone()]);
+                i1_18
+            }
+            7 => {
+                let i1_19: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_20: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_21: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_19.clone(), i1_20.clone()]);
+                i1_21
+            }
+            8 => {
+                let i1_22: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_23: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_24: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_22.clone(), i1_23.clone()]);
+                i1_24
+            }
+            10 => {
+                let i1_25: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_26: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_25.clone()]);
+                i1_26
+            }
+            11 => {
+                let i1_27: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_28: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_27.clone()]);
+                i1_28
+            }
+            12 => {
+                let i1_29: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_30: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_29.clone()]);
+                i1_30
+            }
+            _ => {
+                let i1_31: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_32: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_33: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_31.clone(), i1_32.clone()]);
+                i1_33
+            }
+        }
+    };
+    x_5
+}
+/// `Lean.IR.Expr.unbox.elim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_ir_expr_unbox_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
+    x_2: A2,
+    x_4: A4,
+) -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
+    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
+    let x_5: lean_obj::Obj = {
+        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
+        match i1_1
+            .unbox()
+            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
+        {
+            0 => {
+                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_5: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_3.clone(), i1_4.clone()]);
+                i1_5
+            }
+            2 => {
+                let i1_6: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_7: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_8: u8 = i1_1.ctor().expect("a constructor").u8(0);
+                let i1_9: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_10: lean_obj::Obj = lean_obj::Obj::boxed(i1_8 as usize);
+                let i1_11: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
+                        vec![i1_6.clone(), i1_7.clone(), i1_10.clone(), i1_9.clone()],
+                    );
+                i1_11
+            }
+            5 => {
+                let i1_12: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_13: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_14: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_15: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_12.clone(), i1_13.clone(), i1_14.clone()]);
+                i1_15
+            }
+            6 => {
+                let i1_16: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_17: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_18: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_16.clone(), i1_17.clone()]);
+                i1_18
+            }
+            7 => {
+                let i1_19: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_20: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_21: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_19.clone(), i1_20.clone()]);
+                i1_21
+            }
+            8 => {
+                let i1_22: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_23: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_24: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_22.clone(), i1_23.clone()]);
+                i1_24
+            }
+            10 => {
+                let i1_25: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_26: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_25.clone()]);
+                i1_26
+            }
+            11 => {
+                let i1_27: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_28: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_27.clone()]);
+                i1_28
+            }
+            12 => {
+                let i1_29: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_30: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_29.clone()]);
+                i1_30
+            }
+            _ => {
+                let i1_31: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_32: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_33: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_31.clone(), i1_32.clone()]);
+                i1_33
+            }
+        }
+    };
+    x_5
+}
+/// `Lean.IR.IRType.uint8.elim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_ir_irtype_uint8_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
+    x_2: A2,
+    x_4: A4,
+) -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
+    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
+    let x_5: lean_obj::Obj = {
+        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
+        match i1_1
+            .unbox()
+            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
+        {
+            10 => {
+                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_5: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_3.clone(), i1_4.clone()]);
+                i1_5
+            }
+            11 => {
+                let i1_6: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_7: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_8: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_6.clone(), i1_7.clone()]);
+                i1_8
+            }
+            _ => i1_2,
+        }
+    };
+    x_5
+}
+/// `Lean.IR.Arg.var.elim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_ir_arg_var_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
+    x_2: A2,
+    x_4: A4,
+) -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
+    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
+    let x_5: lean_obj::Obj = {
+        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
+        match i1_1
+            .unbox()
+            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
+        {
+            0 => {
+                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_4: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_3.clone()]);
+                i1_4
+            }
+            1 => i1_2,
+            _ => unreachable!("a constructor the case lists"),
+        }
+    };
+    x_5
+}
+/// `Lean.IR.IRType.uint16.elim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_ir_irtype_uint16_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
+    x_2: A2,
+    x_4: A4,
+) -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
+    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
+    let x_5: lean_obj::Obj = {
+        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
+        match i1_1
+            .unbox()
+            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
+        {
+            10 => {
+                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_5: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_3.clone(), i1_4.clone()]);
+                i1_5
+            }
+            11 => {
+                let i1_6: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_7: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_8: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_6.clone(), i1_7.clone()]);
+                i1_8
+            }
+            _ => i1_2,
+        }
+    };
+    x_5
+}
+/// `Lean.IR.Expr.reset.elim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_ir_expr_reset_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
+    x_2: A2,
+    x_4: A4,
+) -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
+    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
+    let x_5: lean_obj::Obj = {
+        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
+        match i1_1
+            .unbox()
+            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
+        {
+            0 => {
+                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_5: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_3.clone(), i1_4.clone()]);
+                i1_5
+            }
+            2 => {
+                let i1_6: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_7: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_8: u8 = i1_1.ctor().expect("a constructor").u8(0);
+                let i1_9: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_10: lean_obj::Obj = lean_obj::Obj::boxed(i1_8 as usize);
+                let i1_11: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
+                        vec![i1_6.clone(), i1_7.clone(), i1_10.clone(), i1_9.clone()],
+                    );
+                i1_11
+            }
+            5 => {
+                let i1_12: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_13: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_14: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_15: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_12.clone(), i1_13.clone(), i1_14.clone()]);
+                i1_15
+            }
+            6 => {
+                let i1_16: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_17: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_18: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_16.clone(), i1_17.clone()]);
+                i1_18
+            }
+            7 => {
+                let i1_19: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_20: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_21: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_19.clone(), i1_20.clone()]);
+                i1_21
+            }
+            8 => {
+                let i1_22: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_23: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_24: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_22.clone(), i1_23.clone()]);
+                i1_24
+            }
+            10 => {
+                let i1_25: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_26: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_25.clone()]);
+                i1_26
+            }
+            11 => {
+                let i1_27: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_28: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_27.clone()]);
+                i1_28
+            }
+            12 => {
+                let i1_29: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_30: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_29.clone()]);
+                i1_30
+            }
+            _ => {
+                let i1_31: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_32: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_33: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_31.clone(), i1_32.clone()]);
+                i1_33
+            }
+        }
+    };
+    x_5
+}
+/// `Lean.IR.Expr.reuse.elim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_ir_expr_reuse_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
+    x_2: A2,
+    x_4: A4,
+) -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
+    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
+    let x_5: lean_obj::Obj = {
+        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
+        match i1_1
+            .unbox()
+            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
+        {
+            0 => {
+                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_5: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_3.clone(), i1_4.clone()]);
+                i1_5
+            }
+            2 => {
+                let i1_6: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_7: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_8: u8 = i1_1.ctor().expect("a constructor").u8(0);
+                let i1_9: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_10: lean_obj::Obj = lean_obj::Obj::boxed(i1_8 as usize);
+                let i1_11: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
+                        vec![i1_6.clone(), i1_7.clone(), i1_10.clone(), i1_9.clone()],
+                    );
+                i1_11
+            }
+            5 => {
+                let i1_12: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_13: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_14: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_15: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_12.clone(), i1_13.clone(), i1_14.clone()]);
+                i1_15
+            }
+            6 => {
+                let i1_16: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_17: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_18: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_16.clone(), i1_17.clone()]);
+                i1_18
+            }
+            7 => {
+                let i1_19: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_20: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_21: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_19.clone(), i1_20.clone()]);
+                i1_21
+            }
+            8 => {
+                let i1_22: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_23: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_24: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_22.clone(), i1_23.clone()]);
+                i1_24
+            }
+            10 => {
+                let i1_25: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_26: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_25.clone()]);
+                i1_26
+            }
+            11 => {
+                let i1_27: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_28: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_27.clone()]);
+                i1_28
+            }
+            12 => {
+                let i1_29: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_30: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_29.clone()]);
+                i1_30
+            }
+            _ => {
+                let i1_31: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_32: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_33: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_31.clone(), i1_32.clone()]);
+                i1_33
+            }
+        }
+    };
+    x_5
+}
+/// `Lean.IR.Expr.fap.elim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_ir_expr_fap_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
+    x_2: A2,
+    x_4: A4,
+) -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
+    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
+    let x_5: lean_obj::Obj = {
+        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
+        match i1_1
+            .unbox()
+            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
+        {
+            0 => {
+                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_5: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_3.clone(), i1_4.clone()]);
+                i1_5
+            }
+            2 => {
+                let i1_6: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_7: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_8: u8 = i1_1.ctor().expect("a constructor").u8(0);
+                let i1_9: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_10: lean_obj::Obj = lean_obj::Obj::boxed(i1_8 as usize);
+                let i1_11: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
+                        vec![i1_6.clone(), i1_7.clone(), i1_10.clone(), i1_9.clone()],
+                    );
+                i1_11
+            }
+            5 => {
+                let i1_12: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_13: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_14: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_15: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_12.clone(), i1_13.clone(), i1_14.clone()]);
+                i1_15
+            }
+            6 => {
+                let i1_16: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_17: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_18: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_16.clone(), i1_17.clone()]);
+                i1_18
+            }
+            7 => {
+                let i1_19: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_20: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_21: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_19.clone(), i1_20.clone()]);
+                i1_21
+            }
+            8 => {
+                let i1_22: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_23: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_24: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_22.clone(), i1_23.clone()]);
+                i1_24
+            }
+            10 => {
+                let i1_25: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_26: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_25.clone()]);
+                i1_26
+            }
+            11 => {
+                let i1_27: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_28: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_27.clone()]);
+                i1_28
+            }
+            12 => {
+                let i1_29: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_30: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_29.clone()]);
+                i1_30
+            }
+            _ => {
+                let i1_31: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_32: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_33: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_31.clone(), i1_32.clone()]);
+                i1_33
+            }
+        }
+    };
+    x_5
+}
+/// `Lean.IR.Expr.box.elim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_ir_expr_box_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
+    x_2: A2,
+    x_4: A4,
+) -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
+    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
+    let x_5: lean_obj::Obj = {
+        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
+        match i1_1
+            .unbox()
+            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
+        {
+            0 => {
+                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_5: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_3.clone(), i1_4.clone()]);
+                i1_5
+            }
+            2 => {
+                let i1_6: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_7: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_8: u8 = i1_1.ctor().expect("a constructor").u8(0);
+                let i1_9: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_10: lean_obj::Obj = lean_obj::Obj::boxed(i1_8 as usize);
+                let i1_11: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
+                        vec![i1_6.clone(), i1_7.clone(), i1_10.clone(), i1_9.clone()],
+                    );
+                i1_11
+            }
+            5 => {
+                let i1_12: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_13: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_14: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_15: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_12.clone(), i1_13.clone(), i1_14.clone()]);
+                i1_15
+            }
+            6 => {
+                let i1_16: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_17: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_18: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_16.clone(), i1_17.clone()]);
+                i1_18
+            }
+            7 => {
+                let i1_19: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_20: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_21: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_19.clone(), i1_20.clone()]);
+                i1_21
+            }
+            8 => {
+                let i1_22: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_23: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_24: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_22.clone(), i1_23.clone()]);
+                i1_24
+            }
+            10 => {
+                let i1_25: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_26: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_25.clone()]);
+                i1_26
+            }
+            11 => {
+                let i1_27: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_28: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_27.clone()]);
+                i1_28
+            }
+            12 => {
+                let i1_29: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_30: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_29.clone()]);
+                i1_30
+            }
+            _ => {
+                let i1_31: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_32: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_33: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_31.clone(), i1_32.clone()]);
+                i1_33
+            }
+        }
+    };
+    x_5
+}
+/// `Lean.IR.Alt.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_ir_alt_ctor_elim<A2: lean_obj::Value, A3: lean_obj::Value, A5: lean_obj::Value>(
+    _x_2: &A2,
+    x_3: A3,
+    x_5: A5,
+) -> lean_obj::Obj {
+    let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
+    let x_5: lean_obj::Obj = lean_obj::Value::into_obj(x_5);
+    let x_6: lean_obj::Obj = {
+        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_3.clone(), x_5.clone());
+        match i1_1
+            .unbox()
+            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
+        {
+            0 => {
+                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_5: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_3.clone(), i1_4.clone()]);
+                i1_5
+            }
+            1 => {
+                let i1_6: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_7: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_6.clone()]);
+                i1_7
+            }
+            _ => unreachable!("a constructor the case lists"),
+        }
+    };
+    x_6
+}
+/// `Lean.IR.Expr.ctor.elim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_ir_expr_ctor_elim_1<A2: lean_obj::Value, A4: lean_obj::Value>(
+    x_2: A2,
+    x_4: A4,
+) -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
+    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
+    let x_5: lean_obj::Obj = {
+        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
+        match i1_1
+            .unbox()
+            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
+        {
+            0 => {
+                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_5: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_3.clone(), i1_4.clone()]);
+                i1_5
+            }
+            2 => {
+                let i1_6: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_7: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_8: u8 = i1_1.ctor().expect("a constructor").u8(0);
+                let i1_9: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_10: lean_obj::Obj = lean_obj::Obj::boxed(i1_8 as usize);
+                let i1_11: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
+                        vec![i1_6.clone(), i1_7.clone(), i1_10.clone(), i1_9.clone()],
+                    );
+                i1_11
+            }
+            5 => {
+                let i1_12: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_13: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_14: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_15: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_12.clone(), i1_13.clone(), i1_14.clone()]);
+                i1_15
+            }
+            6 => {
+                let i1_16: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_17: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_18: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_16.clone(), i1_17.clone()]);
+                i1_18
+            }
+            7 => {
+                let i1_19: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_20: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_21: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_19.clone(), i1_20.clone()]);
+                i1_21
+            }
+            8 => {
+                let i1_22: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_23: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_24: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_22.clone(), i1_23.clone()]);
+                i1_24
+            }
+            10 => {
+                let i1_25: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_26: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_25.clone()]);
+                i1_26
+            }
+            11 => {
+                let i1_27: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_28: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_27.clone()]);
+                i1_28
+            }
+            12 => {
+                let i1_29: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_30: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_29.clone()]);
+                i1_30
+            }
+            _ => {
+                let i1_31: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_32: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_33: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_31.clone(), i1_32.clone()]);
+                i1_33
+            }
+        }
+    };
+    x_5
+}
+/// `Lean.IR.Expr.sproj.elim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_ir_expr_sproj_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
+    x_2: A2,
+    x_4: A4,
+) -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
+    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
+    let x_5: lean_obj::Obj = {
+        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
+        match i1_1
+            .unbox()
+            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
+        {
+            0 => {
+                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_5: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_3.clone(), i1_4.clone()]);
+                i1_5
+            }
+            2 => {
+                let i1_6: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_7: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_8: u8 = i1_1.ctor().expect("a constructor").u8(0);
+                let i1_9: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_10: lean_obj::Obj = lean_obj::Obj::boxed(i1_8 as usize);
+                let i1_11: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
+                        vec![i1_6.clone(), i1_7.clone(), i1_10.clone(), i1_9.clone()],
+                    );
+                i1_11
+            }
+            5 => {
+                let i1_12: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_13: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_14: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_15: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_12.clone(), i1_13.clone(), i1_14.clone()]);
+                i1_15
+            }
+            6 => {
+                let i1_16: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_17: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_18: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_16.clone(), i1_17.clone()]);
+                i1_18
+            }
+            7 => {
+                let i1_19: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_20: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_21: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_19.clone(), i1_20.clone()]);
+                i1_21
+            }
+            8 => {
+                let i1_22: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_23: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_24: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_22.clone(), i1_23.clone()]);
+                i1_24
+            }
+            10 => {
+                let i1_25: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_26: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_25.clone()]);
+                i1_26
+            }
+            11 => {
+                let i1_27: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_28: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_27.clone()]);
+                i1_28
+            }
+            12 => {
+                let i1_29: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_30: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_29.clone()]);
+                i1_30
+            }
+            _ => {
+                let i1_31: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_32: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_33: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_31.clone(), i1_32.clone()]);
+                i1_33
+            }
+        }
+    };
+    x_5
+}
+/// `Lean.IR.FnBody.case.elim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_ir_fn_body_case_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
+    x_2: A2,
+    x_4: A4,
+) -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
+    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
+    let x_5: lean_obj::Obj = {
+        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
+        match i1_1
+            .unbox()
+            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
+        {
+            0 => {
+                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_5: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_6: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(3).clone();
+                let i1_7: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_3.clone(), i1_4.clone(), i1_5.clone(), i1_6.clone()]);
+                i1_7
+            }
+            1 => {
+                let i1_8: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_9: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_10: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_11: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(3).clone();
+                let i1_12: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
+                        vec![i1_8.clone(), i1_9.clone(), i1_10.clone(), i1_11.clone()],
+                    );
+                i1_12
+            }
+            3 => {
+                let i1_13: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_14: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_15: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_16: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_13.clone(), i1_14.clone(), i1_15.clone()]);
+                i1_16
+            }
+            5 => {
+                let i1_17: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_18: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_19: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_20: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(3).clone();
+                let i1_21: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(4).clone();
+                let i1_22: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(5).clone();
+                let i1_23: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
+                        vec![
+                            i1_17.clone(),
+                            i1_18.clone(),
+                            i1_19.clone(),
+                            i1_20.clone(),
+                            i1_21.clone(),
+                            i1_22.clone(),
+                        ],
+                    );
+                i1_23
+            }
+            6 => {
+                let i1_24: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_25: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_26: u8 = i1_1.ctor().expect("a constructor").u8(0);
+                let i1_27: u8 = i1_1.ctor().expect("a constructor").u8(1);
+                let i1_28: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_29: lean_obj::Obj = lean_obj::Obj::boxed(i1_26 as usize);
+                let i1_30: lean_obj::Obj = lean_obj::Obj::boxed(i1_27 as usize);
+                let i1_31: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
+                        vec![
+                            i1_24.clone(),
+                            i1_25.clone(),
+                            i1_29.clone(),
+                            i1_30.clone(),
+                            i1_28.clone(),
+                        ],
+                    );
+                i1_31
+            }
+            7 => {
+                let i1_32: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_33: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_34: u8 = i1_1.ctor().expect("a constructor").u8(0);
+                let i1_35: u8 = i1_1.ctor().expect("a constructor").u8(1);
+                let i1_36: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_37: lean_obj::Obj = lean_obj::Obj::boxed(i1_34 as usize);
+                let i1_38: lean_obj::Obj = lean_obj::Obj::boxed(i1_35 as usize);
+                let i1_39: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
+                        vec![
+                            i1_32.clone(),
+                            i1_33.clone(),
+                            i1_37.clone(),
+                            i1_38.clone(),
+                            i1_36.clone(),
+                        ],
+                    );
+                i1_39
+            }
+            8 => {
+                let i1_40: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_41: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_42: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_40.clone(), i1_41.clone()]);
+                i1_42
+            }
+            9 => {
+                let i1_43: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_44: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_45: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_46: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(3).clone();
+                let i1_47: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
+                        vec![i1_43.clone(), i1_44.clone(), i1_45.clone(), i1_46.clone()],
+                    );
+                i1_47
+            }
+            10 => {
+                let i1_48: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_49: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_48.clone()]);
+                i1_49
+            }
+            11 => {
+                let i1_50: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_51: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_52: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_50.clone(), i1_51.clone()]);
+                i1_52
+            }
+            12 => i1_2,
+            _ => {
+                let i1_53: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_54: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_55: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_56: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(3).clone();
+                let i1_57: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
+                        vec![i1_53.clone(), i1_54.clone(), i1_55.clone(), i1_56.clone()],
+                    );
+                i1_57
+            }
+        }
+    };
+    x_5
+}
+/// `Lean.IR.LitVal.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_ir_lit_val_ctor_elim<A2: lean_obj::Value, A3: lean_obj::Value, A5: lean_obj::Value>(
+    _x_2: &A2,
+    x_3: A3,
+    x_5: A5,
+) -> lean_obj::Obj {
+    let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
+    let x_5: lean_obj::Obj = lean_obj::Value::into_obj(x_5);
+    let x_6: lean_obj::Obj = {
+        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_3.clone(), x_5.clone());
+        match i1_1
+            .unbox()
+            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
+        {
+            0 => {
+                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_4: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_3.clone()]);
+                i1_4
+            }
+            1 => {
+                let i1_5: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_6: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_5.clone()]);
+                i1_6
+            }
+            _ => unreachable!("a constructor the case lists"),
+        }
+    };
+    x_6
+}
+/// `Lean.IR.FnBody.jdecl.elim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_ir_fn_body_jdecl_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
+    x_2: A2,
+    x_4: A4,
+) -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
+    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
+    let x_5: lean_obj::Obj = {
+        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
+        match i1_1
+            .unbox()
+            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
+        {
+            0 => {
+                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_5: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_6: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(3).clone();
+                let i1_7: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_3.clone(), i1_4.clone(), i1_5.clone(), i1_6.clone()]);
+                i1_7
+            }
+            1 => {
+                let i1_8: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_9: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_10: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_11: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(3).clone();
+                let i1_12: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
+                        vec![i1_8.clone(), i1_9.clone(), i1_10.clone(), i1_11.clone()],
+                    );
+                i1_12
+            }
+            3 => {
+                let i1_13: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_14: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_15: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_16: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_13.clone(), i1_14.clone(), i1_15.clone()]);
+                i1_16
+            }
+            5 => {
+                let i1_17: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_18: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_19: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_20: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(3).clone();
+                let i1_21: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(4).clone();
+                let i1_22: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(5).clone();
+                let i1_23: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
+                        vec![
+                            i1_17.clone(),
+                            i1_18.clone(),
+                            i1_19.clone(),
+                            i1_20.clone(),
+                            i1_21.clone(),
+                            i1_22.clone(),
+                        ],
+                    );
+                i1_23
+            }
+            6 => {
+                let i1_24: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_25: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_26: u8 = i1_1.ctor().expect("a constructor").u8(0);
+                let i1_27: u8 = i1_1.ctor().expect("a constructor").u8(1);
+                let i1_28: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_29: lean_obj::Obj = lean_obj::Obj::boxed(i1_26 as usize);
+                let i1_30: lean_obj::Obj = lean_obj::Obj::boxed(i1_27 as usize);
+                let i1_31: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
+                        vec![
+                            i1_24.clone(),
+                            i1_25.clone(),
+                            i1_29.clone(),
+                            i1_30.clone(),
+                            i1_28.clone(),
+                        ],
+                    );
+                i1_31
+            }
+            7 => {
+                let i1_32: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_33: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_34: u8 = i1_1.ctor().expect("a constructor").u8(0);
+                let i1_35: u8 = i1_1.ctor().expect("a constructor").u8(1);
+                let i1_36: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_37: lean_obj::Obj = lean_obj::Obj::boxed(i1_34 as usize);
+                let i1_38: lean_obj::Obj = lean_obj::Obj::boxed(i1_35 as usize);
+                let i1_39: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
+                        vec![
+                            i1_32.clone(),
+                            i1_33.clone(),
+                            i1_37.clone(),
+                            i1_38.clone(),
+                            i1_36.clone(),
+                        ],
+                    );
+                i1_39
+            }
+            8 => {
+                let i1_40: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_41: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_42: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_40.clone(), i1_41.clone()]);
+                i1_42
+            }
+            9 => {
+                let i1_43: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_44: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_45: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_46: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(3).clone();
+                let i1_47: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
+                        vec![i1_43.clone(), i1_44.clone(), i1_45.clone(), i1_46.clone()],
+                    );
+                i1_47
+            }
+            10 => {
+                let i1_48: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_49: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_48.clone()]);
+                i1_49
+            }
+            11 => {
+                let i1_50: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_51: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_52: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_50.clone(), i1_51.clone()]);
+                i1_52
+            }
+            12 => i1_2,
+            _ => {
+                let i1_53: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_54: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_55: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_56: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(3).clone();
+                let i1_57: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
+                        vec![i1_53.clone(), i1_54.clone(), i1_55.clone(), i1_56.clone()],
+                    );
+                i1_57
+            }
+        }
+    };
+    x_5
+}
+/// `Lean.IR.Arg.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_ir_arg_ctor_elim<A2: lean_obj::Value, A3: lean_obj::Value, A5: lean_obj::Value>(
+    _x_2: &A2,
+    x_3: A3,
+    x_5: A5,
+) -> lean_obj::Obj {
+    let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
+    let x_5: lean_obj::Obj = lean_obj::Value::into_obj(x_5);
+    let x_6: lean_obj::Obj = {
+        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_3.clone(), x_5.clone());
+        match i1_1
+            .unbox()
+            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
+        {
+            0 => {
+                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_4: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_3.clone()]);
+                i1_4
+            }
+            1 => i1_2,
+            _ => unreachable!("a constructor the case lists"),
+        }
+    };
+    x_6
+}
+/// `Lean.IR.FnBody.uset.elim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_ir_fn_body_uset_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
+    x_2: A2,
+    x_4: A4,
+) -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
+    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
+    let x_5: lean_obj::Obj = {
+        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
+        match i1_1
+            .unbox()
+            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
+        {
+            0 => {
+                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_5: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_6: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(3).clone();
+                let i1_7: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_3.clone(), i1_4.clone(), i1_5.clone(), i1_6.clone()]);
+                i1_7
+            }
+            1 => {
+                let i1_8: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_9: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_10: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_11: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(3).clone();
+                let i1_12: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
+                        vec![i1_8.clone(), i1_9.clone(), i1_10.clone(), i1_11.clone()],
+                    );
+                i1_12
+            }
+            3 => {
+                let i1_13: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_14: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_15: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_16: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_13.clone(), i1_14.clone(), i1_15.clone()]);
+                i1_16
+            }
+            5 => {
+                let i1_17: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_18: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_19: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_20: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(3).clone();
+                let i1_21: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(4).clone();
+                let i1_22: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(5).clone();
+                let i1_23: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
+                        vec![
+                            i1_17.clone(),
+                            i1_18.clone(),
+                            i1_19.clone(),
+                            i1_20.clone(),
+                            i1_21.clone(),
+                            i1_22.clone(),
+                        ],
+                    );
+                i1_23
+            }
+            6 => {
+                let i1_24: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_25: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_26: u8 = i1_1.ctor().expect("a constructor").u8(0);
+                let i1_27: u8 = i1_1.ctor().expect("a constructor").u8(1);
+                let i1_28: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_29: lean_obj::Obj = lean_obj::Obj::boxed(i1_26 as usize);
+                let i1_30: lean_obj::Obj = lean_obj::Obj::boxed(i1_27 as usize);
+                let i1_31: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
+                        vec![
+                            i1_24.clone(),
+                            i1_25.clone(),
+                            i1_29.clone(),
+                            i1_30.clone(),
+                            i1_28.clone(),
+                        ],
+                    );
+                i1_31
+            }
+            7 => {
+                let i1_32: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_33: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_34: u8 = i1_1.ctor().expect("a constructor").u8(0);
+                let i1_35: u8 = i1_1.ctor().expect("a constructor").u8(1);
+                let i1_36: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_37: lean_obj::Obj = lean_obj::Obj::boxed(i1_34 as usize);
+                let i1_38: lean_obj::Obj = lean_obj::Obj::boxed(i1_35 as usize);
+                let i1_39: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
+                        vec![
+                            i1_32.clone(),
+                            i1_33.clone(),
+                            i1_37.clone(),
+                            i1_38.clone(),
+                            i1_36.clone(),
+                        ],
+                    );
+                i1_39
+            }
+            8 => {
+                let i1_40: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_41: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_42: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_40.clone(), i1_41.clone()]);
+                i1_42
+            }
+            9 => {
+                let i1_43: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_44: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_45: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_46: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(3).clone();
+                let i1_47: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
+                        vec![i1_43.clone(), i1_44.clone(), i1_45.clone(), i1_46.clone()],
+                    );
+                i1_47
+            }
+            10 => {
+                let i1_48: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_49: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_48.clone()]);
+                i1_49
+            }
+            11 => {
+                let i1_50: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_51: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_52: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_50.clone(), i1_51.clone()]);
+                i1_52
+            }
+            12 => i1_2,
+            _ => {
+                let i1_53: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_54: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_55: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_56: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(3).clone();
+                let i1_57: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
+                        vec![i1_53.clone(), i1_54.clone(), i1_55.clone(), i1_56.clone()],
+                    );
+                i1_57
+            }
+        }
+    };
+    x_5
+}
+/// `Lean.IR.Decl.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_ir_decl_ctor_elim<A2: lean_obj::Value, A3: lean_obj::Value, A5: lean_obj::Value>(
+    _x_2: &A2,
+    x_3: A3,
+    x_5: A5,
+) -> lean_obj::Obj {
+    let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
+    let x_5: lean_obj::Obj = lean_obj::Value::into_obj(x_5);
+    let x_6: lean_obj::Obj = {
+        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_3.clone(), x_5.clone());
+        match i1_1
+            .unbox()
+            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
+        {
+            0 => {
+                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_5: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_6: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(3).clone();
+                let i1_7: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(4).clone();
+                let i1_8: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
+                        vec![
+                            i1_3.clone(),
+                            i1_4.clone(),
+                            i1_5.clone(),
+                            i1_6.clone(),
+                            i1_7.clone(),
+                        ],
+                    );
+                i1_8
+            }
+            1 => {
+                let i1_9: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_10: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_11: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_12: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(3).clone();
+                let i1_13: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
+                        vec![i1_9.clone(), i1_10.clone(), i1_11.clone(), i1_12.clone()],
+                    );
+                i1_13
+            }
+            _ => unreachable!("a constructor the case lists"),
+        }
+    };
+    x_6
+}
+/// `Lean.IR.IRType.tagged.elim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_ir_irtype_tagged_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
+    x_2: A2,
+    x_4: A4,
+) -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
+    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
+    let x_5: lean_obj::Obj = {
+        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
+        match i1_1
+            .unbox()
+            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
+        {
+            10 => {
+                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_5: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_3.clone(), i1_4.clone()]);
+                i1_5
+            }
+            11 => {
+                let i1_6: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_7: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_8: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_6.clone(), i1_7.clone()]);
+                i1_8
+            }
+            _ => i1_2,
+        }
+    };
+    x_5
+}
+/// `Lean.IR.IRType.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_ir_irtype_ctor_elim<A2: lean_obj::Value, A3: lean_obj::Value, A5: lean_obj::Value>(
+    _x_2: &A2,
+    x_3: A3,
+    x_5: A5,
+) -> lean_obj::Obj {
+    let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
+    let x_5: lean_obj::Obj = lean_obj::Value::into_obj(x_5);
+    let x_6: lean_obj::Obj = {
+        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_3.clone(), x_5.clone());
+        match i1_1
+            .unbox()
+            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
+        {
+            10 => {
+                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_5: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_3.clone(), i1_4.clone()]);
+                i1_5
+            }
+            11 => {
+                let i1_6: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_7: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_8: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_6.clone(), i1_7.clone()]);
+                i1_8
+            }
+            _ => i1_2,
+        }
+    };
+    x_6
+}
+/// `Lean.IR.Alt.ctor.elim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_ir_alt_ctor_elim_1<A2: lean_obj::Value, A4: lean_obj::Value>(
+    x_2: A2,
+    x_4: A4,
+) -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
+    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
+    let x_5: lean_obj::Obj = {
+        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
+        match i1_1
+            .unbox()
+            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
+        {
+            0 => {
+                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_5: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_3.clone(), i1_4.clone()]);
+                i1_5
+            }
+            1 => {
+                let i1_6: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_7: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_6.clone()]);
+                i1_7
+            }
+            _ => unreachable!("a constructor the case lists"),
+        }
+    };
+    x_5
+}
+/// `Lean.IR.LitVal.str.elim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_ir_lit_val_str_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
+    x_2: A2,
+    x_4: A4,
+) -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
+    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
+    let x_5: lean_obj::Obj = {
+        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
+        match i1_1
+            .unbox()
+            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
+        {
+            0 => {
+                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_4: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_3.clone()]);
+                i1_4
+            }
+            1 => {
+                let i1_5: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_6: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_5.clone()]);
+                i1_6
+            }
+            _ => unreachable!("a constructor the case lists"),
+        }
+    };
+    x_5
+}
+/// `Lean.IR.Expr.uproj.elim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_ir_expr_uproj_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
+    x_2: A2,
+    x_4: A4,
+) -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
+    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
+    let x_5: lean_obj::Obj = {
+        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
+        match i1_1
+            .unbox()
+            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
+        {
+            0 => {
+                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_5: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_3.clone(), i1_4.clone()]);
+                i1_5
+            }
+            2 => {
+                let i1_6: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_7: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_8: u8 = i1_1.ctor().expect("a constructor").u8(0);
+                let i1_9: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_10: lean_obj::Obj = lean_obj::Obj::boxed(i1_8 as usize);
+                let i1_11: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
+                        vec![i1_6.clone(), i1_7.clone(), i1_10.clone(), i1_9.clone()],
+                    );
+                i1_11
+            }
+            5 => {
+                let i1_12: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_13: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_14: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_15: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_12.clone(), i1_13.clone(), i1_14.clone()]);
+                i1_15
+            }
+            6 => {
+                let i1_16: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_17: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_18: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_16.clone(), i1_17.clone()]);
+                i1_18
+            }
+            7 => {
+                let i1_19: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_20: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_21: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_19.clone(), i1_20.clone()]);
+                i1_21
+            }
+            8 => {
+                let i1_22: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_23: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_24: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_22.clone(), i1_23.clone()]);
+                i1_24
+            }
+            10 => {
+                let i1_25: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_26: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_25.clone()]);
+                i1_26
+            }
+            11 => {
+                let i1_27: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_28: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_27.clone()]);
+                i1_28
+            }
+            12 => {
+                let i1_29: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_30: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_29.clone()]);
+                i1_30
+            }
+            _ => {
+                let i1_31: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_32: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_33: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_31.clone(), i1_32.clone()]);
+                i1_33
+            }
+        }
+    };
+    x_5
+}
+/// `Lean.IR.FnBody.del.elim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_ir_fn_body_del_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
+    x_2: A2,
+    x_4: A4,
+) -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
+    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
+    let x_5: lean_obj::Obj = {
+        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
+        match i1_1
+            .unbox()
+            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
+        {
+            0 => {
+                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_5: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_6: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(3).clone();
+                let i1_7: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_3.clone(), i1_4.clone(), i1_5.clone(), i1_6.clone()]);
+                i1_7
+            }
+            1 => {
+                let i1_8: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_9: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_10: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_11: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(3).clone();
+                let i1_12: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
+                        vec![i1_8.clone(), i1_9.clone(), i1_10.clone(), i1_11.clone()],
+                    );
+                i1_12
+            }
+            3 => {
+                let i1_13: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_14: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_15: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_16: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_13.clone(), i1_14.clone(), i1_15.clone()]);
+                i1_16
+            }
+            5 => {
+                let i1_17: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_18: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_19: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_20: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(3).clone();
+                let i1_21: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(4).clone();
+                let i1_22: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(5).clone();
+                let i1_23: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
+                        vec![
+                            i1_17.clone(),
+                            i1_18.clone(),
+                            i1_19.clone(),
+                            i1_20.clone(),
+                            i1_21.clone(),
+                            i1_22.clone(),
+                        ],
+                    );
+                i1_23
+            }
+            6 => {
+                let i1_24: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_25: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_26: u8 = i1_1.ctor().expect("a constructor").u8(0);
+                let i1_27: u8 = i1_1.ctor().expect("a constructor").u8(1);
+                let i1_28: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_29: lean_obj::Obj = lean_obj::Obj::boxed(i1_26 as usize);
+                let i1_30: lean_obj::Obj = lean_obj::Obj::boxed(i1_27 as usize);
+                let i1_31: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
+                        vec![
+                            i1_24.clone(),
+                            i1_25.clone(),
+                            i1_29.clone(),
+                            i1_30.clone(),
+                            i1_28.clone(),
+                        ],
+                    );
+                i1_31
+            }
+            7 => {
+                let i1_32: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_33: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_34: u8 = i1_1.ctor().expect("a constructor").u8(0);
+                let i1_35: u8 = i1_1.ctor().expect("a constructor").u8(1);
+                let i1_36: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_37: lean_obj::Obj = lean_obj::Obj::boxed(i1_34 as usize);
+                let i1_38: lean_obj::Obj = lean_obj::Obj::boxed(i1_35 as usize);
+                let i1_39: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
+                        vec![
+                            i1_32.clone(),
+                            i1_33.clone(),
+                            i1_37.clone(),
+                            i1_38.clone(),
+                            i1_36.clone(),
+                        ],
+                    );
+                i1_39
+            }
+            8 => {
+                let i1_40: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_41: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_42: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_40.clone(), i1_41.clone()]);
+                i1_42
+            }
+            9 => {
+                let i1_43: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_44: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_45: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_46: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(3).clone();
+                let i1_47: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
+                        vec![i1_43.clone(), i1_44.clone(), i1_45.clone(), i1_46.clone()],
+                    );
+                i1_47
+            }
+            10 => {
+                let i1_48: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_49: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_48.clone()]);
+                i1_49
+            }
+            11 => {
+                let i1_50: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_51: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_52: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_50.clone(), i1_51.clone()]);
+                i1_52
+            }
+            12 => i1_2,
+            _ => {
+                let i1_53: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_54: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_55: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_56: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(3).clone();
+                let i1_57: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
+                        vec![i1_53.clone(), i1_54.clone(), i1_55.clone(), i1_56.clone()],
+                    );
+                i1_57
+            }
+        }
+    };
+    x_5
+}
+/// `Lean.IR.Decl.fdecl.elim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_ir_decl_fdecl_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
+    x_2: A2,
+    x_4: A4,
+) -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
+    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
+    let x_5: lean_obj::Obj = {
+        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
+        match i1_1
+            .unbox()
+            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
+        {
+            0 => {
+                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_5: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_6: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(3).clone();
+                let i1_7: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(4).clone();
+                let i1_8: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
+                        vec![
+                            i1_3.clone(),
+                            i1_4.clone(),
+                            i1_5.clone(),
+                            i1_6.clone(),
+                            i1_7.clone(),
+                        ],
+                    );
+                i1_8
+            }
+            1 => {
+                let i1_9: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_10: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_11: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_12: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(3).clone();
+                let i1_13: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
+                        vec![i1_9.clone(), i1_10.clone(), i1_11.clone(), i1_12.clone()],
+                    );
+                i1_13
+            }
+            _ => unreachable!("a constructor the case lists"),
+        }
+    };
+    x_5
+}
+/// `Lean.IR.FnBody.vdecl.elim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_ir_fn_body_vdecl_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
+    x_2: A2,
+    x_4: A4,
+) -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
+    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
+    let x_5: lean_obj::Obj = {
+        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
+        match i1_1
+            .unbox()
+            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
+        {
+            0 => {
+                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_5: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_6: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(3).clone();
+                let i1_7: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_3.clone(), i1_4.clone(), i1_5.clone(), i1_6.clone()]);
+                i1_7
+            }
+            1 => {
+                let i1_8: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_9: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_10: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_11: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(3).clone();
+                let i1_12: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
+                        vec![i1_8.clone(), i1_9.clone(), i1_10.clone(), i1_11.clone()],
+                    );
+                i1_12
+            }
+            3 => {
+                let i1_13: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_14: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_15: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_16: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_13.clone(), i1_14.clone(), i1_15.clone()]);
+                i1_16
+            }
+            5 => {
+                let i1_17: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_18: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_19: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_20: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(3).clone();
+                let i1_21: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(4).clone();
+                let i1_22: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(5).clone();
+                let i1_23: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
+                        vec![
+                            i1_17.clone(),
+                            i1_18.clone(),
+                            i1_19.clone(),
+                            i1_20.clone(),
+                            i1_21.clone(),
+                            i1_22.clone(),
+                        ],
+                    );
+                i1_23
+            }
+            6 => {
+                let i1_24: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_25: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_26: u8 = i1_1.ctor().expect("a constructor").u8(0);
+                let i1_27: u8 = i1_1.ctor().expect("a constructor").u8(1);
+                let i1_28: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_29: lean_obj::Obj = lean_obj::Obj::boxed(i1_26 as usize);
+                let i1_30: lean_obj::Obj = lean_obj::Obj::boxed(i1_27 as usize);
+                let i1_31: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
+                        vec![
+                            i1_24.clone(),
+                            i1_25.clone(),
+                            i1_29.clone(),
+                            i1_30.clone(),
+                            i1_28.clone(),
+                        ],
+                    );
+                i1_31
+            }
+            7 => {
+                let i1_32: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_33: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_34: u8 = i1_1.ctor().expect("a constructor").u8(0);
+                let i1_35: u8 = i1_1.ctor().expect("a constructor").u8(1);
+                let i1_36: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_37: lean_obj::Obj = lean_obj::Obj::boxed(i1_34 as usize);
+                let i1_38: lean_obj::Obj = lean_obj::Obj::boxed(i1_35 as usize);
+                let i1_39: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
+                        vec![
+                            i1_32.clone(),
+                            i1_33.clone(),
+                            i1_37.clone(),
+                            i1_38.clone(),
+                            i1_36.clone(),
+                        ],
+                    );
+                i1_39
+            }
+            8 => {
+                let i1_40: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_41: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_42: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_40.clone(), i1_41.clone()]);
+                i1_42
+            }
+            9 => {
+                let i1_43: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_44: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_45: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_46: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(3).clone();
+                let i1_47: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
+                        vec![i1_43.clone(), i1_44.clone(), i1_45.clone(), i1_46.clone()],
+                    );
+                i1_47
+            }
+            10 => {
+                let i1_48: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_49: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_48.clone()]);
+                i1_49
+            }
+            11 => {
+                let i1_50: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_51: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_52: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_50.clone(), i1_51.clone()]);
+                i1_52
+            }
+            12 => i1_2,
+            _ => {
+                let i1_53: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_54: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_55: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_56: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(3).clone();
+                let i1_57: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
+                        vec![i1_53.clone(), i1_54.clone(), i1_55.clone(), i1_56.clone()],
+                    );
+                i1_57
+            }
+        }
+    };
+    x_5
+}
+/// `Lean.IR.FnBody.ret.elim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_ir_fn_body_ret_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
+    x_2: A2,
+    x_4: A4,
+) -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
+    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
+    let x_5: lean_obj::Obj = {
+        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
+        match i1_1
+            .unbox()
+            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
+        {
+            0 => {
+                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_5: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_6: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(3).clone();
+                let i1_7: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_3.clone(), i1_4.clone(), i1_5.clone(), i1_6.clone()]);
+                i1_7
+            }
+            1 => {
+                let i1_8: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_9: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_10: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_11: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(3).clone();
+                let i1_12: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
+                        vec![i1_8.clone(), i1_9.clone(), i1_10.clone(), i1_11.clone()],
+                    );
+                i1_12
+            }
+            3 => {
+                let i1_13: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_14: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_15: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_16: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_13.clone(), i1_14.clone(), i1_15.clone()]);
+                i1_16
+            }
+            5 => {
+                let i1_17: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_18: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_19: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_20: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(3).clone();
+                let i1_21: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(4).clone();
+                let i1_22: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(5).clone();
+                let i1_23: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
+                        vec![
+                            i1_17.clone(),
+                            i1_18.clone(),
+                            i1_19.clone(),
+                            i1_20.clone(),
+                            i1_21.clone(),
+                            i1_22.clone(),
+                        ],
+                    );
+                i1_23
+            }
+            6 => {
+                let i1_24: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_25: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_26: u8 = i1_1.ctor().expect("a constructor").u8(0);
+                let i1_27: u8 = i1_1.ctor().expect("a constructor").u8(1);
+                let i1_28: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_29: lean_obj::Obj = lean_obj::Obj::boxed(i1_26 as usize);
+                let i1_30: lean_obj::Obj = lean_obj::Obj::boxed(i1_27 as usize);
+                let i1_31: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
+                        vec![
+                            i1_24.clone(),
+                            i1_25.clone(),
+                            i1_29.clone(),
+                            i1_30.clone(),
+                            i1_28.clone(),
+                        ],
+                    );
+                i1_31
+            }
+            7 => {
+                let i1_32: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_33: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_34: u8 = i1_1.ctor().expect("a constructor").u8(0);
+                let i1_35: u8 = i1_1.ctor().expect("a constructor").u8(1);
+                let i1_36: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_37: lean_obj::Obj = lean_obj::Obj::boxed(i1_34 as usize);
+                let i1_38: lean_obj::Obj = lean_obj::Obj::boxed(i1_35 as usize);
+                let i1_39: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
+                        vec![
+                            i1_32.clone(),
+                            i1_33.clone(),
+                            i1_37.clone(),
+                            i1_38.clone(),
+                            i1_36.clone(),
+                        ],
+                    );
+                i1_39
+            }
+            8 => {
+                let i1_40: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_41: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_42: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_40.clone(), i1_41.clone()]);
+                i1_42
+            }
+            9 => {
+                let i1_43: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_44: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_45: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_46: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(3).clone();
+                let i1_47: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
+                        vec![i1_43.clone(), i1_44.clone(), i1_45.clone(), i1_46.clone()],
+                    );
+                i1_47
+            }
+            10 => {
+                let i1_48: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_49: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_48.clone()]);
+                i1_49
+            }
+            11 => {
+                let i1_50: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_51: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_52: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_50.clone(), i1_51.clone()]);
+                i1_52
+            }
+            12 => i1_2,
+            _ => {
+                let i1_53: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_54: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_55: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_56: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(3).clone();
+                let i1_57: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
+                        vec![i1_53.clone(), i1_54.clone(), i1_55.clone(), i1_56.clone()],
+                    );
+                i1_57
+            }
+        }
+    };
+    x_5
+}
+/// `Lean.IR.FnBody.inc.elim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_ir_fn_body_inc_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
+    x_2: A2,
+    x_4: A4,
+) -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
+    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
+    let x_5: lean_obj::Obj = {
+        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
+        match i1_1
+            .unbox()
+            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
+        {
+            0 => {
+                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_5: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_6: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(3).clone();
+                let i1_7: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_3.clone(), i1_4.clone(), i1_5.clone(), i1_6.clone()]);
+                i1_7
+            }
+            1 => {
+                let i1_8: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_9: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_10: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_11: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(3).clone();
+                let i1_12: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
+                        vec![i1_8.clone(), i1_9.clone(), i1_10.clone(), i1_11.clone()],
+                    );
+                i1_12
+            }
+            3 => {
+                let i1_13: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_14: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_15: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_16: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_13.clone(), i1_14.clone(), i1_15.clone()]);
+                i1_16
+            }
+            5 => {
+                let i1_17: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_18: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_19: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_20: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(3).clone();
+                let i1_21: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(4).clone();
+                let i1_22: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(5).clone();
+                let i1_23: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
+                        vec![
+                            i1_17.clone(),
+                            i1_18.clone(),
+                            i1_19.clone(),
+                            i1_20.clone(),
+                            i1_21.clone(),
+                            i1_22.clone(),
+                        ],
+                    );
+                i1_23
+            }
+            6 => {
+                let i1_24: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_25: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_26: u8 = i1_1.ctor().expect("a constructor").u8(0);
+                let i1_27: u8 = i1_1.ctor().expect("a constructor").u8(1);
+                let i1_28: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_29: lean_obj::Obj = lean_obj::Obj::boxed(i1_26 as usize);
+                let i1_30: lean_obj::Obj = lean_obj::Obj::boxed(i1_27 as usize);
+                let i1_31: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
+                        vec![
+                            i1_24.clone(),
+                            i1_25.clone(),
+                            i1_29.clone(),
+                            i1_30.clone(),
+                            i1_28.clone(),
+                        ],
+                    );
+                i1_31
+            }
+            7 => {
+                let i1_32: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_33: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_34: u8 = i1_1.ctor().expect("a constructor").u8(0);
+                let i1_35: u8 = i1_1.ctor().expect("a constructor").u8(1);
+                let i1_36: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_37: lean_obj::Obj = lean_obj::Obj::boxed(i1_34 as usize);
+                let i1_38: lean_obj::Obj = lean_obj::Obj::boxed(i1_35 as usize);
+                let i1_39: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
+                        vec![
+                            i1_32.clone(),
+                            i1_33.clone(),
+                            i1_37.clone(),
+                            i1_38.clone(),
+                            i1_36.clone(),
+                        ],
+                    );
+                i1_39
+            }
+            8 => {
+                let i1_40: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_41: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_42: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_40.clone(), i1_41.clone()]);
+                i1_42
+            }
+            9 => {
+                let i1_43: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_44: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_45: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_46: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(3).clone();
+                let i1_47: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
+                        vec![i1_43.clone(), i1_44.clone(), i1_45.clone(), i1_46.clone()],
+                    );
+                i1_47
+            }
+            10 => {
+                let i1_48: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_49: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_48.clone()]);
+                i1_49
+            }
+            11 => {
+                let i1_50: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_51: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_52: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_50.clone(), i1_51.clone()]);
+                i1_52
+            }
+            12 => i1_2,
+            _ => {
+                let i1_53: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_54: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_55: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_56: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(3).clone();
+                let i1_57: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
+                        vec![i1_53.clone(), i1_54.clone(), i1_55.clone(), i1_56.clone()],
+                    );
+                i1_57
+            }
+        }
+    };
+    x_5
+}
+/// `Lean.IR.FnBody.dec.elim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_ir_fn_body_dec_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
+    x_2: A2,
+    x_4: A4,
+) -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
+    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
+    let x_5: lean_obj::Obj = {
+        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
+        match i1_1
+            .unbox()
+            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
+        {
+            0 => {
+                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_5: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_6: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(3).clone();
+                let i1_7: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_3.clone(), i1_4.clone(), i1_5.clone(), i1_6.clone()]);
+                i1_7
+            }
+            1 => {
+                let i1_8: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_9: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_10: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_11: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(3).clone();
+                let i1_12: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
+                        vec![i1_8.clone(), i1_9.clone(), i1_10.clone(), i1_11.clone()],
+                    );
+                i1_12
+            }
+            3 => {
+                let i1_13: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_14: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_15: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_16: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_13.clone(), i1_14.clone(), i1_15.clone()]);
+                i1_16
+            }
+            5 => {
+                let i1_17: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_18: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_19: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_20: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(3).clone();
+                let i1_21: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(4).clone();
+                let i1_22: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(5).clone();
+                let i1_23: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
+                        vec![
+                            i1_17.clone(),
+                            i1_18.clone(),
+                            i1_19.clone(),
+                            i1_20.clone(),
+                            i1_21.clone(),
+                            i1_22.clone(),
+                        ],
+                    );
+                i1_23
+            }
+            6 => {
+                let i1_24: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_25: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_26: u8 = i1_1.ctor().expect("a constructor").u8(0);
+                let i1_27: u8 = i1_1.ctor().expect("a constructor").u8(1);
+                let i1_28: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_29: lean_obj::Obj = lean_obj::Obj::boxed(i1_26 as usize);
+                let i1_30: lean_obj::Obj = lean_obj::Obj::boxed(i1_27 as usize);
+                let i1_31: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
+                        vec![
+                            i1_24.clone(),
+                            i1_25.clone(),
+                            i1_29.clone(),
+                            i1_30.clone(),
+                            i1_28.clone(),
+                        ],
+                    );
+                i1_31
+            }
+            7 => {
+                let i1_32: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_33: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_34: u8 = i1_1.ctor().expect("a constructor").u8(0);
+                let i1_35: u8 = i1_1.ctor().expect("a constructor").u8(1);
+                let i1_36: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_37: lean_obj::Obj = lean_obj::Obj::boxed(i1_34 as usize);
+                let i1_38: lean_obj::Obj = lean_obj::Obj::boxed(i1_35 as usize);
+                let i1_39: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
+                        vec![
+                            i1_32.clone(),
+                            i1_33.clone(),
+                            i1_37.clone(),
+                            i1_38.clone(),
+                            i1_36.clone(),
+                        ],
+                    );
+                i1_39
+            }
+            8 => {
+                let i1_40: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_41: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_42: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_40.clone(), i1_41.clone()]);
+                i1_42
+            }
+            9 => {
+                let i1_43: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_44: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_45: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_46: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(3).clone();
+                let i1_47: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
+                        vec![i1_43.clone(), i1_44.clone(), i1_45.clone(), i1_46.clone()],
+                    );
+                i1_47
+            }
+            10 => {
+                let i1_48: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_49: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_48.clone()]);
+                i1_49
+            }
+            11 => {
+                let i1_50: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_51: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_52: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_50.clone(), i1_51.clone()]);
+                i1_52
+            }
+            12 => i1_2,
+            _ => {
+                let i1_53: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_54: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_55: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_56: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(3).clone();
+                let i1_57: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
+                        vec![i1_53.clone(), i1_54.clone(), i1_55.clone(), i1_56.clone()],
+                    );
+                i1_57
+            }
+        }
+    };
+    x_5
+}
+/// `Lean.IR.Expr.ap.elim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_ir_expr_ap_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
+    x_2: A2,
+    x_4: A4,
+) -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
+    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
+    let x_5: lean_obj::Obj = {
+        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
+        match i1_1
+            .unbox()
+            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
+        {
+            0 => {
+                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_5: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_3.clone(), i1_4.clone()]);
+                i1_5
+            }
+            2 => {
+                let i1_6: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_7: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_8: u8 = i1_1.ctor().expect("a constructor").u8(0);
+                let i1_9: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_10: lean_obj::Obj = lean_obj::Obj::boxed(i1_8 as usize);
+                let i1_11: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
+                        vec![i1_6.clone(), i1_7.clone(), i1_10.clone(), i1_9.clone()],
+                    );
+                i1_11
+            }
+            5 => {
+                let i1_12: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_13: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_14: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_15: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_12.clone(), i1_13.clone(), i1_14.clone()]);
+                i1_15
+            }
+            6 => {
+                let i1_16: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_17: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_18: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_16.clone(), i1_17.clone()]);
+                i1_18
+            }
+            7 => {
+                let i1_19: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_20: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_21: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_19.clone(), i1_20.clone()]);
+                i1_21
+            }
+            8 => {
+                let i1_22: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_23: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_24: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_22.clone(), i1_23.clone()]);
+                i1_24
+            }
+            10 => {
+                let i1_25: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_26: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_25.clone()]);
+                i1_26
+            }
+            11 => {
+                let i1_27: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_28: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_27.clone()]);
+                i1_28
+            }
+            12 => {
+                let i1_29: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_30: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_29.clone()]);
+                i1_30
+            }
+            _ => {
+                let i1_31: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_32: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_33: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_31.clone(), i1_32.clone()]);
+                i1_33
+            }
+        }
+    };
+    x_5
+}
+/// `Lean.IR.FnBody.sset.elim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_ir_fn_body_sset_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
+    x_2: A2,
+    x_4: A4,
+) -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
+    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
+    let x_5: lean_obj::Obj = {
+        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
+        match i1_1
+            .unbox()
+            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
+        {
+            0 => {
+                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_5: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_6: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(3).clone();
+                let i1_7: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_3.clone(), i1_4.clone(), i1_5.clone(), i1_6.clone()]);
+                i1_7
+            }
+            1 => {
+                let i1_8: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_9: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_10: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_11: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(3).clone();
+                let i1_12: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
+                        vec![i1_8.clone(), i1_9.clone(), i1_10.clone(), i1_11.clone()],
+                    );
+                i1_12
+            }
+            3 => {
+                let i1_13: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_14: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_15: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_16: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_13.clone(), i1_14.clone(), i1_15.clone()]);
+                i1_16
+            }
+            5 => {
+                let i1_17: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_18: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_19: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_20: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(3).clone();
+                let i1_21: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(4).clone();
+                let i1_22: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(5).clone();
+                let i1_23: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
+                        vec![
+                            i1_17.clone(),
+                            i1_18.clone(),
+                            i1_19.clone(),
+                            i1_20.clone(),
+                            i1_21.clone(),
+                            i1_22.clone(),
+                        ],
+                    );
+                i1_23
+            }
+            6 => {
+                let i1_24: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_25: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_26: u8 = i1_1.ctor().expect("a constructor").u8(0);
+                let i1_27: u8 = i1_1.ctor().expect("a constructor").u8(1);
+                let i1_28: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_29: lean_obj::Obj = lean_obj::Obj::boxed(i1_26 as usize);
+                let i1_30: lean_obj::Obj = lean_obj::Obj::boxed(i1_27 as usize);
+                let i1_31: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
+                        vec![
+                            i1_24.clone(),
+                            i1_25.clone(),
+                            i1_29.clone(),
+                            i1_30.clone(),
+                            i1_28.clone(),
+                        ],
+                    );
+                i1_31
+            }
+            7 => {
+                let i1_32: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_33: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_34: u8 = i1_1.ctor().expect("a constructor").u8(0);
+                let i1_35: u8 = i1_1.ctor().expect("a constructor").u8(1);
+                let i1_36: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_37: lean_obj::Obj = lean_obj::Obj::boxed(i1_34 as usize);
+                let i1_38: lean_obj::Obj = lean_obj::Obj::boxed(i1_35 as usize);
+                let i1_39: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
+                        vec![
+                            i1_32.clone(),
+                            i1_33.clone(),
+                            i1_37.clone(),
+                            i1_38.clone(),
+                            i1_36.clone(),
+                        ],
+                    );
+                i1_39
+            }
+            8 => {
+                let i1_40: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_41: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_42: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_40.clone(), i1_41.clone()]);
+                i1_42
+            }
+            9 => {
+                let i1_43: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_44: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_45: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_46: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(3).clone();
+                let i1_47: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
+                        vec![i1_43.clone(), i1_44.clone(), i1_45.clone(), i1_46.clone()],
+                    );
+                i1_47
+            }
+            10 => {
+                let i1_48: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_49: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_48.clone()]);
+                i1_49
+            }
+            11 => {
+                let i1_50: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_51: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_52: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_50.clone(), i1_51.clone()]);
+                i1_52
+            }
+            12 => i1_2,
+            _ => {
+                let i1_53: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_54: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_55: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_56: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(3).clone();
+                let i1_57: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
+                        vec![i1_53.clone(), i1_54.clone(), i1_55.clone(), i1_56.clone()],
+                    );
+                i1_57
+            }
+        }
+    };
+    x_5
+}
+/// `Lean.IR.IRType.float32.elim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_ir_irtype_float32_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
+    x_2: A2,
+    x_4: A4,
+) -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
+    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
+    let x_5: lean_obj::Obj = {
+        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
+        match i1_1
+            .unbox()
+            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
+        {
+            10 => {
+                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_5: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_3.clone(), i1_4.clone()]);
+                i1_5
+            }
+            11 => {
+                let i1_6: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_7: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_8: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_6.clone(), i1_7.clone()]);
+                i1_8
+            }
+            _ => i1_2,
+        }
+    };
+    x_5
+}
+/// `Lean.IR.IRType.erased.elim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_ir_irtype_erased_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
+    x_2: A2,
+    x_4: A4,
+) -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
+    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
+    let x_5: lean_obj::Obj = {
+        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
+        match i1_1
+            .unbox()
+            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
+        {
+            10 => {
+                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_5: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_3.clone(), i1_4.clone()]);
+                i1_5
+            }
+            11 => {
+                let i1_6: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_7: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_8: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_6.clone(), i1_7.clone()]);
+                i1_8
+            }
+            _ => i1_2,
+        }
+    };
+    x_5
+}
+/// `Lean.IR.LogEntry.message.elim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_ir_log_entry_message_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
+    x_2: A2,
+    x_4: A4,
+) -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
+    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
+    let x_5: lean_obj::Obj = {
+        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
+        match i1_1
+            .unbox()
+            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
+        {
+            0 => {
+                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_5: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_3.clone(), i1_4.clone()]);
+                i1_5
+            }
+            1 => {
+                let i1_6: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_7: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_6.clone()]);
+                i1_7
+            }
+            _ => unreachable!("a constructor the case lists"),
+        }
+    };
+    x_5
+}
+/// `Lean.IR.LogEntry.step.elim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_ir_log_entry_step_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
+    x_2: A2,
+    x_4: A4,
+) -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
+    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
+    let x_5: lean_obj::Obj = {
+        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
+        match i1_1
+            .unbox()
+            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
+        {
+            0 => {
+                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_5: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_3.clone(), i1_4.clone()]);
+                i1_5
+            }
+            1 => {
+                let i1_6: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_7: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_6.clone()]);
+                i1_7
+            }
+            _ => unreachable!("a constructor the case lists"),
+        }
+    };
+    x_5
+}
+/// `Lean.IR.LogEntry.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_ir_log_entry_ctor_elim<
+    A2: lean_obj::Value,
+    A3: lean_obj::Value,
+    A5: lean_obj::Value,
+>(
+    _x_2: &A2,
+    x_3: A3,
+    x_5: A5,
+) -> lean_obj::Obj {
+    let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
+    let x_5: lean_obj::Obj = lean_obj::Value::into_obj(x_5);
+    let x_6: lean_obj::Obj = {
+        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_3.clone(), x_5.clone());
+        match i1_1
+            .unbox()
+            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
+        {
+            0 => {
+                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_5: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_3.clone(), i1_4.clone()]);
+                i1_5
+            }
+            1 => {
+                let i1_6: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_7: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_6.clone()]);
+                i1_7
+            }
+            _ => unreachable!("a constructor the case lists"),
+        }
+    };
+    x_6
+}
+/// `Lean.Compiler.InlineAttributeKind.inline.elim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_compiler_inline_attribute_kind_inline_elim<A2, A4: lean_obj::Value>(
+    _x_2: A2,
+    x_4: &A4,
+) -> lean_obj::Obj {
+    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
+    x_4.clone()
+}
+/// `Lean.Compiler.InlineAttributeKind.inlineIfReduce.elim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_compiler_inline_attribute_kind_inline_if_reduce_elim<A2, A4: lean_obj::Value>(
+    _x_2: A2,
+    x_4: &A4,
+) -> lean_obj::Obj {
+    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
+    x_4.clone()
+}
+/// `Lean.Compiler.InlineAttributeKind.macroInline.elim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_compiler_inline_attribute_kind_macro_inline_elim<A2, A4: lean_obj::Value>(
+    _x_2: A2,
+    x_4: &A4,
+) -> lean_obj::Obj {
+    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
+    x_4.clone()
+}
+/// `Lean.Compiler.InlineAttributeKind.alwaysInline.elim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_compiler_inline_attribute_kind_always_inline_elim<A2, A4: lean_obj::Value>(
+    _x_2: A2,
+    x_4: &A4,
+) -> lean_obj::Obj {
+    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
+    x_4.clone()
+}
+/// `Lean.Compiler.InlineAttributeKind.noinline.elim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_compiler_inline_attribute_kind_noinline_elim<A2, A4: lean_obj::Value>(
+    _x_2: A2,
+    x_4: &A4,
+) -> lean_obj::Obj {
+    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
+    x_4.clone()
+}
+/// `Lean.Compiler.InlineAttributeKind.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_compiler_inline_attribute_kind_ctor_elim<
+    A2: lean_obj::Value,
+    A3,
+    A5: lean_obj::Value,
+>(
+    _x_2: &A2,
+    _x_3: A3,
+    x_5: &A5,
+) -> lean_obj::Obj {
+    let x_5: &lean_obj::Obj = lean_obj::Value::as_obj(x_5);
+    x_5.clone()
+}
+/// `Lean.Compiler.LCNF.Ownedness.own.elim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_compiler_lcnf_ownedness_own_elim<A2, A4: lean_obj::Value>(
+    _x_2: A2,
+    x_4: &A4,
+) -> lean_obj::Obj {
+    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
+    x_4.clone()
+}
+/// `Lean.Compiler.LCNF.Ownedness.bot.elim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_compiler_lcnf_ownedness_bot_elim<A2, A4: lean_obj::Value>(
+    _x_2: A2,
+    x_4: &A4,
+) -> lean_obj::Obj {
+    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
+    x_4.clone()
+}
+/// `Lean.Compiler.LCNF.Ownedness.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_compiler_lcnf_ownedness_ctor_elim<A2: lean_obj::Value, A3, A5: lean_obj::Value>(
+    _x_2: &A2,
+    _x_3: A3,
+    x_5: &A5,
+) -> lean_obj::Obj {
+    let x_5: &lean_obj::Obj = lean_obj::Value::as_obj(x_5);
+    x_5.clone()
+}
+/// `Lean.Compiler.LCNF.Ownedness.top.elim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_compiler_lcnf_ownedness_top_elim<A2, A4: lean_obj::Value>(
+    _x_2: A2,
+    x_4: &A4,
+) -> lean_obj::Obj {
+    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
+    x_4.clone()
+}
+/// `Lean.Compiler.LCNF.Ownedness.borrow.elim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_compiler_lcnf_ownedness_borrow_elim<A2, A4: lean_obj::Value>(
+    _x_2: A2,
+    x_4: &A4,
+) -> lean_obj::Obj {
+    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
+    x_4.clone()
+}
+/// `Lean.Compiler.LCNF.SimpleGroundArg.tagged.elim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_compiler_lcnf_simple_ground_arg_tagged_elim<
+    A2: lean_obj::Value,
+    A4: lean_obj::Value,
+>(
+    x_2: A2,
+    x_4: A4,
+) -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
+    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
+    let x_5: lean_obj::Obj = {
+        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
+        match i1_1
+            .unbox()
+            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
+        {
+            2 => {
+                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_4: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_3.clone()]);
+                i1_4
+            }
+            _ => {
+                let i1_5: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_6: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_5.clone()]);
+                i1_6
+            }
+        }
+    };
+    x_5
+}
+/// `Lean.Compiler.LCNF.SimpleGroundExpr.reference.elim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_compiler_lcnf_simple_ground_expr_reference_elim<
+    A2: lean_obj::Value,
+    A4: lean_obj::Value,
+>(
+    x_2: A2,
+    x_4: A4,
+) -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
+    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
+    let x_5: lean_obj::Obj = {
+        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
+        match i1_1
+            .unbox()
+            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
+        {
+            0 => {
+                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_5: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_6: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(3).clone();
+                let i1_7: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_3.clone(), i1_4.clone(), i1_5.clone(), i1_6.clone()]);
+                i1_7
+            }
+            2 => {
+                let i1_8: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_9: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_10: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_8.clone(), i1_9.clone()]);
+                i1_10
+            }
+            4 => {
+                let i1_11: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_12: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_11.clone()]);
+                i1_12
+            }
+            _ => {
+                let i1_13: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_14: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_13.clone()]);
+                i1_14
+            }
+        }
+    };
+    x_5
+}
+/// `Lean.Compiler.LCNF.SimpleGroundExpr.ctor.elim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_compiler_lcnf_simple_ground_expr_ctor_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
+    x_2: A2,
+    x_4: A4,
+) -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
+    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
+    let x_5: lean_obj::Obj = {
+        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
+        match i1_1
+            .unbox()
+            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
+        {
+            0 => {
+                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_5: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_6: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(3).clone();
+                let i1_7: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_3.clone(), i1_4.clone(), i1_5.clone(), i1_6.clone()]);
+                i1_7
+            }
+            2 => {
+                let i1_8: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_9: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_10: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_8.clone(), i1_9.clone()]);
+                i1_10
+            }
+            4 => {
+                let i1_11: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_12: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_11.clone()]);
+                i1_12
+            }
+            _ => {
+                let i1_13: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_14: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_13.clone()]);
+                i1_14
+            }
+        }
+    };
+    x_5
+}
+/// `Lean.Compiler.LCNF.SimpleGroundArg.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_compiler_lcnf_simple_ground_arg_ctor_elim<
+    A2: lean_obj::Value,
+    A3: lean_obj::Value,
+    A5: lean_obj::Value,
+>(
+    _x_2: &A2,
+    x_3: A3,
+    x_5: A5,
+) -> lean_obj::Obj {
+    let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
+    let x_5: lean_obj::Obj = lean_obj::Value::into_obj(x_5);
+    let x_6: lean_obj::Obj = {
+        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_3.clone(), x_5.clone());
+        match i1_1
+            .unbox()
+            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
+        {
+            2 => {
+                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_4: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_3.clone()]);
+                i1_4
+            }
+            _ => {
+                let i1_5: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_6: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_5.clone()]);
+                i1_6
+            }
+        }
+    };
+    x_6
+}
+/// `Lean.Compiler.LCNF.SimpleGroundExpr.nameMkStr.elim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_compiler_lcnf_simple_ground_expr_name_mk_str_elim<
+    A2: lean_obj::Value,
+    A4: lean_obj::Value,
+>(
+    x_2: A2,
+    x_4: A4,
+) -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
+    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
+    let x_5: lean_obj::Obj = {
+        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
+        match i1_1
+            .unbox()
+            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
+        {
+            0 => {
+                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_5: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_6: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(3).clone();
+                let i1_7: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_3.clone(), i1_4.clone(), i1_5.clone(), i1_6.clone()]);
+                i1_7
+            }
+            2 => {
+                let i1_8: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_9: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_10: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_8.clone(), i1_9.clone()]);
+                i1_10
+            }
+            4 => {
+                let i1_11: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_12: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_11.clone()]);
+                i1_12
+            }
+            _ => {
+                let i1_13: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_14: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_13.clone()]);
+                i1_14
+            }
+        }
+    };
+    x_5
+}
+/// `Lean.Compiler.LCNF.SimpleGroundExpr.pap.elim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_compiler_lcnf_simple_ground_expr_pap_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
+    x_2: A2,
+    x_4: A4,
+) -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
+    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
+    let x_5: lean_obj::Obj = {
+        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
+        match i1_1
+            .unbox()
+            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
+        {
+            0 => {
+                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_5: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_6: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(3).clone();
+                let i1_7: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_3.clone(), i1_4.clone(), i1_5.clone(), i1_6.clone()]);
+                i1_7
+            }
+            2 => {
+                let i1_8: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_9: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_10: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_8.clone(), i1_9.clone()]);
+                i1_10
+            }
+            4 => {
+                let i1_11: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_12: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_11.clone()]);
+                i1_12
+            }
+            _ => {
+                let i1_13: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_14: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_13.clone()]);
+                i1_14
+            }
+        }
+    };
+    x_5
+}
+/// `Lean.Compiler.LCNF.SimpleGroundArg.reference.elim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_compiler_lcnf_simple_ground_arg_reference_elim<
+    A2: lean_obj::Value,
+    A4: lean_obj::Value,
+>(
+    x_2: A2,
+    x_4: A4,
+) -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
+    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
+    let x_5: lean_obj::Obj = {
+        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
+        match i1_1
+            .unbox()
+            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
+        {
+            2 => {
+                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_4: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_3.clone()]);
+                i1_4
+            }
+            _ => {
+                let i1_5: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_6: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_5.clone()]);
+                i1_6
+            }
+        }
+    };
+    x_5
+}
+/// `Lean.Compiler.LCNF.SimpleGroundExpr.string.elim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_compiler_lcnf_simple_ground_expr_string_elim<
+    A2: lean_obj::Value,
+    A4: lean_obj::Value,
+>(
+    x_2: A2,
+    x_4: A4,
+) -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
+    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
+    let x_5: lean_obj::Obj = {
+        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
+        match i1_1
+            .unbox()
+            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
+        {
+            0 => {
+                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_5: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_6: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(3).clone();
+                let i1_7: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_3.clone(), i1_4.clone(), i1_5.clone(), i1_6.clone()]);
+                i1_7
+            }
+            2 => {
+                let i1_8: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_9: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_10: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_8.clone(), i1_9.clone()]);
+                i1_10
+            }
+            4 => {
+                let i1_11: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_12: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_11.clone()]);
+                i1_12
+            }
+            _ => {
+                let i1_13: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_14: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_13.clone()]);
+                i1_14
+            }
+        }
+    };
+    x_5
+}
+/// `Lean.Compiler.LCNF.SimpleGroundExpr.array.elim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_compiler_lcnf_simple_ground_expr_array_elim<
+    A2: lean_obj::Value,
+    A4: lean_obj::Value,
+>(
+    x_2: A2,
+    x_4: A4,
+) -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
+    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
+    let x_5: lean_obj::Obj = {
+        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
+        match i1_1
+            .unbox()
+            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
+        {
+            0 => {
+                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_5: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_6: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(3).clone();
+                let i1_7: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_3.clone(), i1_4.clone(), i1_5.clone(), i1_6.clone()]);
+                i1_7
+            }
+            2 => {
+                let i1_8: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_9: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_10: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_8.clone(), i1_9.clone()]);
+                i1_10
+            }
+            4 => {
+                let i1_11: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_12: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_11.clone()]);
+                i1_12
+            }
+            _ => {
+                let i1_13: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_14: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_13.clone()]);
+                i1_14
+            }
+        }
+    };
+    x_5
+}
+/// `Lean.Compiler.LCNF.SimpleGroundExpr.byteArray.elim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_compiler_lcnf_simple_ground_expr_byte_array_elim<
+    A2: lean_obj::Value,
+    A4: lean_obj::Value,
+>(
+    x_2: A2,
+    x_4: A4,
+) -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
+    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
+    let x_5: lean_obj::Obj = {
+        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
+        match i1_1
+            .unbox()
+            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
+        {
+            0 => {
+                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_5: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_6: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(3).clone();
+                let i1_7: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_3.clone(), i1_4.clone(), i1_5.clone(), i1_6.clone()]);
+                i1_7
+            }
+            2 => {
+                let i1_8: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_9: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_10: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_8.clone(), i1_9.clone()]);
+                i1_10
+            }
+            4 => {
+                let i1_11: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_12: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_11.clone()]);
+                i1_12
+            }
+            _ => {
+                let i1_13: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_14: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_13.clone()]);
+                i1_14
+            }
+        }
+    };
+    x_5
+}
+/// `Lean.Compiler.LCNF.SimpleGroundExpr.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_compiler_lcnf_simple_ground_expr_ctor_elim_1<
+    A2: lean_obj::Value,
+    A3: lean_obj::Value,
+    A5: lean_obj::Value,
+>(
+    _x_2: &A2,
+    x_3: A3,
+    x_5: A5,
+) -> lean_obj::Obj {
+    let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
+    let x_5: lean_obj::Obj = lean_obj::Value::into_obj(x_5);
+    let x_6: lean_obj::Obj = {
+        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_3.clone(), x_5.clone());
+        match i1_1
+            .unbox()
+            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
+        {
+            0 => {
+                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_5: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_6: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(3).clone();
+                let i1_7: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_3.clone(), i1_4.clone(), i1_5.clone(), i1_6.clone()]);
+                i1_7
+            }
+            2 => {
+                let i1_8: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_9: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_10: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_8.clone(), i1_9.clone()]);
+                i1_10
+            }
+            4 => {
+                let i1_11: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_12: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_11.clone()]);
+                i1_12
+            }
+            _ => {
+                let i1_13: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_14: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_13.clone()]);
+                i1_14
+            }
+        }
+    };
+    x_6
+}
+/// `Lean.Compiler.LCNF.SimpleGroundArg.rawReference.elim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_compiler_lcnf_simple_ground_arg_raw_reference_elim<
+    A2: lean_obj::Value,
+    A4: lean_obj::Value,
+>(
+    x_2: A2,
+    x_4: A4,
+) -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
+    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
+    let x_5: lean_obj::Obj = {
+        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
+        match i1_1
+            .unbox()
+            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
+        {
+            2 => {
+                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_4: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_3.clone()]);
+                i1_4
+            }
+            _ => {
+                let i1_5: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_6: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_5.clone()]);
+                i1_6
+            }
+        }
+    };
+    x_5
+}
+/// `Lean.Compiler.LCNF.CtorFieldInfo.erased.elim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_compiler_lcnf_ctor_field_info_erased_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
+    x_2: A2,
+    x_4: A4,
+) -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
+    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
+    let x_5: lean_obj::Obj = {
+        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
+        match i1_1
+            .unbox()
+            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
+        {
+            1 => {
+                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_5: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_3.clone(), i1_4.clone()]);
+                i1_5
+            }
+            2 => {
+                let i1_6: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_7: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_6.clone()]);
+                i1_7
+            }
+            3 => {
+                let i1_8: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_9: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_10: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_11: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_8.clone(), i1_9.clone(), i1_10.clone()]);
+                i1_11
+            }
+            5 => {
+                let i1_12: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_13: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_14: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_15: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_12.clone(), i1_13.clone(), i1_14.clone()]);
+                i1_15
+            }
+            _ => i1_2,
+        }
+    };
+    x_5
+}
+/// `Lean.Compiler.LCNF.CtorFieldInfo.scalar.elim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_compiler_lcnf_ctor_field_info_scalar_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
+    x_2: A2,
+    x_4: A4,
+) -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
+    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
+    let x_5: lean_obj::Obj = {
+        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
+        match i1_1
+            .unbox()
+            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
+        {
+            1 => {
+                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_5: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_3.clone(), i1_4.clone()]);
+                i1_5
+            }
+            2 => {
+                let i1_6: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_7: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_6.clone()]);
+                i1_7
+            }
+            3 => {
+                let i1_8: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_9: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_10: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_11: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_8.clone(), i1_9.clone(), i1_10.clone()]);
+                i1_11
+            }
+            5 => {
+                let i1_12: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_13: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_14: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_15: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_12.clone(), i1_13.clone(), i1_14.clone()]);
+                i1_15
+            }
+            _ => i1_2,
+        }
+    };
+    x_5
+}
+/// `Lean.Compiler.LCNF.CtorFieldInfo.usize.elim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_compiler_lcnf_ctor_field_info_usize_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
+    x_2: A2,
+    x_4: A4,
+) -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
+    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
+    let x_5: lean_obj::Obj = {
+        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
+        match i1_1
+            .unbox()
+            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
+        {
+            1 => {
+                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_5: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_3.clone(), i1_4.clone()]);
+                i1_5
+            }
+            2 => {
+                let i1_6: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_7: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_6.clone()]);
+                i1_7
+            }
+            3 => {
+                let i1_8: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_9: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_10: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_11: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_8.clone(), i1_9.clone(), i1_10.clone()]);
+                i1_11
+            }
+            5 => {
+                let i1_12: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_13: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_14: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_15: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_12.clone(), i1_13.clone(), i1_14.clone()]);
+                i1_15
+            }
+            _ => i1_2,
+        }
+    };
+    x_5
+}
+/// `Lean.Compiler.LCNF.CtorFieldInfo.object.elim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_compiler_lcnf_ctor_field_info_object_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
+    x_2: A2,
+    x_4: A4,
+) -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
+    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
+    let x_5: lean_obj::Obj = {
+        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
+        match i1_1
+            .unbox()
+            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
+        {
+            1 => {
+                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_5: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_3.clone(), i1_4.clone()]);
+                i1_5
+            }
+            2 => {
+                let i1_6: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_7: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_6.clone()]);
+                i1_7
+            }
+            3 => {
+                let i1_8: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_9: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_10: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_11: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_8.clone(), i1_9.clone(), i1_10.clone()]);
+                i1_11
+            }
+            5 => {
+                let i1_12: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_13: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_14: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_15: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_12.clone(), i1_13.clone(), i1_14.clone()]);
+                i1_15
+            }
+            _ => i1_2,
+        }
+    };
+    x_5
+}
+/// `Lean.Compiler.LCNF.CtorFieldInfo.void.elim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_compiler_lcnf_ctor_field_info_void_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
+    x_2: A2,
+    x_4: A4,
+) -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
+    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
+    let x_5: lean_obj::Obj = {
+        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
+        match i1_1
+            .unbox()
+            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
+        {
+            1 => {
+                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_5: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_3.clone(), i1_4.clone()]);
+                i1_5
+            }
+            2 => {
+                let i1_6: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_7: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_6.clone()]);
+                i1_7
+            }
+            3 => {
+                let i1_8: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_9: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_10: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_11: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_8.clone(), i1_9.clone(), i1_10.clone()]);
+                i1_11
+            }
+            5 => {
+                let i1_12: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_13: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_14: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_15: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_12.clone(), i1_13.clone(), i1_14.clone()]);
+                i1_15
+            }
+            _ => i1_2,
+        }
+    };
+    x_5
+}
+/// `Lean.Compiler.LCNF.CtorFieldInfo.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_compiler_lcnf_ctor_field_info_ctor_elim<
+    A2: lean_obj::Value,
+    A3: lean_obj::Value,
+    A5: lean_obj::Value,
+>(
+    _x_2: &A2,
+    x_3: A3,
+    x_5: A5,
+) -> lean_obj::Obj {
+    let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
+    let x_5: lean_obj::Obj = lean_obj::Value::into_obj(x_5);
+    let x_6: lean_obj::Obj = {
+        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_3.clone(), x_5.clone());
+        match i1_1
+            .unbox()
+            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
+        {
+            1 => {
+                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_5: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_3.clone(), i1_4.clone()]);
+                i1_5
+            }
+            2 => {
+                let i1_6: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_7: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_6.clone()]);
+                i1_7
+            }
+            3 => {
+                let i1_8: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_9: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_10: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_11: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_8.clone(), i1_9.clone(), i1_10.clone()]);
+                i1_11
+            }
+            5 => {
+                let i1_12: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_13: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_14: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_15: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_12.clone(), i1_13.clone(), i1_14.clone()]);
+                i1_15
+            }
+            _ => i1_2,
+        }
+    };
+    x_6
+}
+/// `Lean.Compiler.LCNF.CtorFieldInfo.spilled.elim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_compiler_lcnf_ctor_field_info_spilled_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
+    x_2: A2,
+    x_4: A4,
+) -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
+    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
+    let x_5: lean_obj::Obj = {
+        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
+        match i1_1
+            .unbox()
+            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
+        {
+            1 => {
+                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_5: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_3.clone(), i1_4.clone()]);
+                i1_5
+            }
+            2 => {
+                let i1_6: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_7: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_6.clone()]);
+                i1_7
+            }
+            3 => {
+                let i1_8: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_9: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_10: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_11: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_8.clone(), i1_9.clone(), i1_10.clone()]);
+                i1_11
+            }
+            5 => {
+                let i1_12: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_13: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_14: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_15: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_12.clone(), i1_13.clone(), i1_14.clone()]);
+                i1_15
+            }
+            _ => i1_2,
+        }
+    };
+    x_5
+}
+/// `Lean.Compiler.SpecializeAttributeKind.specialize.elim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_compiler_specialize_attribute_kind_specialize_elim<A2, A4: lean_obj::Value>(
+    _x_2: A2,
+    x_4: &A4,
+) -> lean_obj::Obj {
+    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
+    x_4.clone()
+}
+/// `Lean.Compiler.SpecializeAttributeKind.nospecialize.elim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_compiler_specialize_attribute_kind_nospecialize_elim<A2, A4: lean_obj::Value>(
+    _x_2: A2,
+    x_4: &A4,
+) -> lean_obj::Obj {
+    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
+    x_4.clone()
+}
+/// `Lean.Compiler.SpecializeAttributeKind.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_compiler_specialize_attribute_kind_ctor_elim<
+    A2: lean_obj::Value,
+    A3,
+    A5: lean_obj::Value,
+>(
+    _x_2: &A2,
+    _x_3: A3,
+    x_5: &A5,
+) -> lean_obj::Obj {
+    let x_5: &lean_obj::Obj = lean_obj::Value::as_obj(x_5);
+    x_5.clone()
+}

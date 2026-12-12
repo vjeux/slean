@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 98541045b95a77ab
+//! ports.txt fingerprint: 023c0834f39a2f0d
 
 lean_obj::export! {
     module lean_compiler_ir_emitllvm = "Lean.Compiler.IR.EmitLLVM";
@@ -26,6 +26,36 @@ lean_obj::export! {
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
+    port "Lean.IR.EmitLLVM.RefcountKind.dec.elim" = crate::derived::lean_ir_emit_llvm_refcount_kind_dec_elim {
+        fn l_Lean_IR_EmitLLVM_RefcountKind_dec_elim(x0: _ O, x1: u8 as lean_types::lean::compiler::ir::emit_llvm::RefcountKind, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_IR_EmitLLVM_RefcountKind_dec_elim___boxed;
+        red_arg l_Lean_IR_EmitLLVM_RefcountKind_dec_elim___redArg(x3 borrowed) boxed l_Lean_IR_EmitLLVM_RefcountKind_dec_elim___redArg___boxed;
+    }
+    port "Lean.IR.EmitLLVM.ShouldForwardControlFlow.yes.elim" = crate::derived::lean_ir_emit_llvm_should_forward_control_flow_yes_elim {
+        fn l_Lean_IR_EmitLLVM_ShouldForwardControlFlow_yes_elim(x0: _ O, x1: u8 as lean_types::lean::compiler::ir::emit_llvm::ShouldForwardControlFlow, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_IR_EmitLLVM_ShouldForwardControlFlow_yes_elim___boxed;
+        red_arg l_Lean_IR_EmitLLVM_ShouldForwardControlFlow_yes_elim___redArg(x3 borrowed) boxed l_Lean_IR_EmitLLVM_ShouldForwardControlFlow_yes_elim___redArg___boxed;
+    }
+    port "Lean.IR.EmitLLVM.RefcountKind.ctorElim" = crate::derived::lean_ir_emit_llvm_refcount_kind_ctor_elim {
+        fn l_Lean_IR_EmitLLVM_RefcountKind_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: u8 as lean_types::lean::compiler::ir::emit_llvm::RefcountKind, x3: _ O, x4: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_IR_EmitLLVM_RefcountKind_ctorElim___boxed;
+        red_arg l_Lean_IR_EmitLLVM_RefcountKind_ctorElim___redArg(x4 borrowed) boxed l_Lean_IR_EmitLLVM_RefcountKind_ctorElim___redArg___boxed;
+    }
+    port "Lean.IR.EmitLLVM.RefcountKind.inc.elim" = crate::derived::lean_ir_emit_llvm_refcount_kind_inc_elim {
+        fn l_Lean_IR_EmitLLVM_RefcountKind_inc_elim(x0: _ O, x1: u8 as lean_types::lean::compiler::ir::emit_llvm::RefcountKind, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_IR_EmitLLVM_RefcountKind_inc_elim___boxed;
+        red_arg l_Lean_IR_EmitLLVM_RefcountKind_inc_elim___redArg(x3 borrowed) boxed l_Lean_IR_EmitLLVM_RefcountKind_inc_elim___redArg___boxed;
+    }
+    port "Lean.IR.EmitLLVM.ShouldForwardControlFlow.ctorElim" = crate::derived::lean_ir_emit_llvm_should_forward_control_flow_ctor_elim {
+        fn l_Lean_IR_EmitLLVM_ShouldForwardControlFlow_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: u8 as lean_types::lean::compiler::ir::emit_llvm::ShouldForwardControlFlow, x3: _ O, x4: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_IR_EmitLLVM_ShouldForwardControlFlow_ctorElim___boxed;
+        red_arg l_Lean_IR_EmitLLVM_ShouldForwardControlFlow_ctorElim___redArg(x4 borrowed) boxed l_Lean_IR_EmitLLVM_ShouldForwardControlFlow_ctorElim___redArg___boxed;
+    }
+    port "Lean.IR.EmitLLVM.ShouldForwardControlFlow.no.elim" = crate::derived::lean_ir_emit_llvm_should_forward_control_flow_no_elim {
+        fn l_Lean_IR_EmitLLVM_ShouldForwardControlFlow_no_elim(x0: _ O, x1: u8 as lean_types::lean::compiler::ir::emit_llvm::ShouldForwardControlFlow, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_IR_EmitLLVM_ShouldForwardControlFlow_no_elim___boxed;
+        red_arg l_Lean_IR_EmitLLVM_ShouldForwardControlFlow_no_elim___redArg(x3 borrowed) boxed l_Lean_IR_EmitLLVM_ShouldForwardControlFlow_no_elim___redArg___boxed;
+    }
     global l_Lean_IR_leanMainFn = crate::compiler::ir::emit_llvm::lean_main_fn;
     port "Lean.IR.EmitLLVM.instInhabitedM" = crate::compiler::ir::emit_llvm::inst_inhabited_m {
         fn l_Lean_IR_EmitLLVM_instInhabitedM(x0: usize, x1: _ O) -> lean_types::init::prelude::Inhabited<lean_obj::Obj>;
@@ -415,20 +445,28 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Server_ServerTask] meta [];
     forward [
-        l_Lean_AsyncList_cons_elim(O, O, O, O, O, O) -> O; // Lean.AsyncList.cons.elim def (Erased, Erased, Erased, TObject, Erased, TObject) : TObject
-        l_Lean_AsyncList_cons_elim___redArg(O, O) -> O; // Lean.AsyncList.cons.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_AsyncList_ctorElim(O, O, O, O, O, O, O) -> O; // Lean.AsyncList.ctorElim def (Erased, Erased, Erased, @& TObject, TObject, Erased, TObject) : TObject
-        l_Lean_AsyncList_ctorElim___boxed(O, O, O, O, O, O, O) -> O; // Lean.AsyncList.ctorElim (boxed)
-        l_Lean_AsyncList_ctorElim___redArg(O, O) -> O; // Lean.AsyncList.ctorElim._redArg def (TObject, TObject) : TObject
-        l_Lean_AsyncList_delayed_elim(O, O, O, O, O, O) -> O; // Lean.AsyncList.delayed.elim def (Erased, Erased, Erased, TObject, Erased, TObject) : TObject
-        l_Lean_AsyncList_delayed_elim___redArg(O, O) -> O; // Lean.AsyncList.delayed.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_AsyncList_nil_elim(O, O, O, O, O, O) -> O; // Lean.AsyncList.nil.elim def (Erased, Erased, Erased, TObject, Erased, TObject) : TObject
-        l_Lean_AsyncList_nil_elim___redArg(O, O) -> O; // Lean.AsyncList.nil.elim._redArg def (TObject, TObject) : TObject
     ];
     aliases [];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
+    port "Lean.AsyncList.nil.elim" = crate::derived::lean_async_list_nil_elim {
+        fn l_Lean_AsyncList_nil_elim(x0: _ O, x1: _ O, x2: _ O, x3: lean_types::lean::server::async_list::AsyncList<lean_obj::Obj, lean_obj::Obj>, x4: _ O, x5: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_AsyncList_nil_elim___redArg(x3, x5);
+    }
+    port "Lean.AsyncList.cons.elim" = crate::derived::lean_async_list_cons_elim {
+        fn l_Lean_AsyncList_cons_elim(x0: _ O, x1: _ O, x2: _ O, x3: lean_types::lean::server::async_list::AsyncList<lean_obj::Obj, lean_obj::Obj>, x4: _ O, x5: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_AsyncList_cons_elim___redArg(x3, x5);
+    }
+    port "Lean.AsyncList.delayed.elim" = crate::derived::lean_async_list_delayed_elim {
+        fn l_Lean_AsyncList_delayed_elim(x0: _ O, x1: _ O, x2: _ O, x3: lean_types::lean::server::async_list::AsyncList<lean_obj::Obj, lean_obj::Obj>, x4: _ O, x5: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_AsyncList_delayed_elim___redArg(x3, x5);
+    }
+    port "Lean.AsyncList.ctorElim" = crate::derived::lean_async_list_ctor_elim {
+        fn l_Lean_AsyncList_ctorElim(x0: _ O, x1: _ O, x2: _ O, x3: &lean_obj::Nat, x4: lean_types::lean::server::async_list::AsyncList<lean_obj::Obj, lean_obj::Obj>, x5: _ O, x6: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_AsyncList_ctorElim___boxed;
+        red_arg l_Lean_AsyncList_ctorElim___redArg(x4, x6);
+    }
     port "Lean.AsyncList.ofList" = crate::server::async_list::of_list {
         fn l_Lean_AsyncList_ofList(x0: _ O, x1: _ O, x2: lean_types::List<lean_obj::Obj>) -> lean_types::lean::server::async_list::AsyncList<lean_obj::Obj, lean_obj::Obj>;
         red_arg l_Lean_AsyncList_ofList___redArg(x2);
@@ -727,18 +765,24 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Std_Data_Iterators_Producers_Range, runtime_initialize_Std_Data_Iterators_Combinators_StepSize, runtime_initialize_Lean_Elab_BuiltinTerm, runtime_initialize_Lean_Elab_BuiltinNotation, runtime_initialize_Lean_Server_CodeActions_Attr] meta [];
     forward [
-        l_Lean_CodeAction_FindTacticResult_ctorElim(O, O, O, O, O) -> O; // Lean.CodeAction.FindTacticResult.ctorElim def (Erased, @& TObject, Object, Erased, TObject) : TObject
-        l_Lean_CodeAction_FindTacticResult_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.CodeAction.FindTacticResult.ctorElim (boxed)
-        l_Lean_CodeAction_FindTacticResult_ctorElim___redArg(O, O) -> O; // Lean.CodeAction.FindTacticResult.ctorElim._redArg def (Object, TObject) : TObject
-        l_Lean_CodeAction_FindTacticResult_tacticSeq_elim(O, O, O, O) -> O; // Lean.CodeAction.FindTacticResult.tacticSeq.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_CodeAction_FindTacticResult_tacticSeq_elim___redArg(O, O) -> O; // Lean.CodeAction.FindTacticResult.tacticSeq.elim._redArg def (Object, TObject) : TObject
-        l_Lean_CodeAction_FindTacticResult_tactic_elim(O, O, O, O) -> O; // Lean.CodeAction.FindTacticResult.tactic.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_CodeAction_FindTacticResult_tactic_elim___redArg(O, O) -> O; // Lean.CodeAction.FindTacticResult.tactic.elim._redArg def (Object, TObject) : TObject
     ];
     aliases [];
     globals [];
     scalar_globals [];
     init_steps runtime [builtin l___private_Lean_Server_CodeActions_Provider_0__Lean_CodeAction_holeCodeActionProvider___regBuiltin_Lean_CodeAction_holeCodeActionProvider__1 "Lean.CodeAction.holeCodeActionProvider" Declare, builtin l___private_Lean_Server_CodeActions_Provider_0__Lean_CodeAction_cmdCodeActionProvider___regBuiltin_Lean_CodeAction_cmdCodeActionProvider__1 "Lean.CodeAction.cmdCodeActionProvider" Declare] meta [];
+    port "Lean.CodeAction.FindTacticResult.ctorElim" = crate::derived::lean_code_action_find_tactic_result_ctor_elim {
+        fn l_Lean_CodeAction_FindTacticResult_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_types::lean::server::code_actions::provider::FindTacticResult, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_CodeAction_FindTacticResult_ctorElim___boxed;
+        red_arg l_Lean_CodeAction_FindTacticResult_ctorElim___redArg(x2, x4);
+    }
+    port "Lean.CodeAction.FindTacticResult.tactic.elim" = crate::derived::lean_code_action_find_tactic_result_tactic_elim {
+        fn l_Lean_CodeAction_FindTacticResult_tactic_elim(x0: _ O, x1: lean_types::lean::server::code_actions::provider::FindTacticResult, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_CodeAction_FindTacticResult_tactic_elim___redArg(x1, x3);
+    }
+    port "Lean.CodeAction.FindTacticResult.tacticSeq.elim" = crate::derived::lean_code_action_find_tactic_result_tactic_seq_elim {
+        fn l_Lean_CodeAction_FindTacticResult_tacticSeq_elim(x0: _ O, x1: lean_types::lean::server::code_actions::provider::FindTacticResult, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_CodeAction_FindTacticResult_tacticSeq_elim___redArg(x1, x3);
+    }
     port "_private.Lean.Server.CodeActions.Provider.0.Lean.CodeAction.findTactic?.visit" = crate::server::code_actions::provider::exports::visit {
         fn l___private_Lean_Server_CodeActions_Provider_0__Lean_CodeAction_findTactic_x3f_visit(x0: &lean_types::lean::syntax::Range, x1: &lean_types::init::prelude::Syntax, x2: lean_types::Option<lean_types::init::prelude::PosRaw>) -> lean_types::Option<lean_types::Boxed<bool>>;
         boxed l___private_Lean_Server_CodeActions_Provider_0__Lean_CodeAction_findTactic_x3f_visit___boxed;
@@ -1136,18 +1180,24 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Meta_WHNF, runtime_initialize_Init_Data_String_Bootstrap, runtime_initialize_Init_Data_UInt_Lemmas] meta [];
     forward [
-        l_Lean_Server_Completion_HoverInfo_after_elim(O, O, O, O) -> O; // Lean.Server.Completion.HoverInfo.after.elim def (Erased, TObject, Erased, TObject) : TObject
-        l_Lean_Server_Completion_HoverInfo_after_elim___redArg(O, O) -> O; // Lean.Server.Completion.HoverInfo.after.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_Server_Completion_HoverInfo_ctorElim(O, O, O, O, O) -> O; // Lean.Server.Completion.HoverInfo.ctorElim def (Erased, @& TObject, TObject, Erased, TObject) : TObject
-        l_Lean_Server_Completion_HoverInfo_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Server.Completion.HoverInfo.ctorElim (boxed)
-        l_Lean_Server_Completion_HoverInfo_ctorElim___redArg(O, O) -> O; // Lean.Server.Completion.HoverInfo.ctorElim._redArg def (TObject, TObject) : TObject
-        l_Lean_Server_Completion_HoverInfo_inside_elim(O, O, O, O) -> O; // Lean.Server.Completion.HoverInfo.inside.elim def (Erased, TObject, Erased, TObject) : TObject
-        l_Lean_Server_Completion_HoverInfo_inside_elim___redArg(O, O) -> O; // Lean.Server.Completion.HoverInfo.inside.elim._redArg def (TObject, TObject) : TObject
     ];
     aliases [];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
+    port "Lean.Server.Completion.HoverInfo.ctorElim" = crate::derived::lean_server_completion_hover_info_ctor_elim {
+        fn l_Lean_Server_Completion_HoverInfo_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_types::lean::server::completion::completion_utils::HoverInfo, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Server_Completion_HoverInfo_ctorElim___boxed;
+        red_arg l_Lean_Server_Completion_HoverInfo_ctorElim___redArg(x2, x4);
+    }
+    port "Lean.Server.Completion.HoverInfo.after.elim" = crate::derived::lean_server_completion_hover_info_after_elim {
+        fn l_Lean_Server_Completion_HoverInfo_after_elim(x0: _ O, x1: lean_types::lean::server::completion::completion_utils::HoverInfo, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Server_Completion_HoverInfo_after_elim___redArg(x1, x3);
+    }
+    port "Lean.Server.Completion.HoverInfo.inside.elim" = crate::derived::lean_server_completion_hover_info_inside_elim {
+        fn l_Lean_Server_Completion_HoverInfo_inside_elim(x0: _ O, x1: lean_types::lean::server::completion::completion_utils::HoverInfo, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Server_Completion_HoverInfo_inside_elim___redArg(x1, x3);
+    }
     port "Lean.String.charactersIn" = crate::server::completion::completion_utils::string_characters_in {
         fn l_Lean_String_charactersIn(x0: &lean_obj::LString, x1: &lean_obj::LString) -> bool;
         boxed l_Lean_String_charactersIn___boxed;
@@ -2107,22 +2157,32 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Server_Utils, runtime_initialize_Lean_Util_LakePath, runtime_initialize_Lean_Server_ServerTask] meta [];
     forward [
-        l_Lean_Server_FileWorker_FileSetupResult_ctorElim(O, O, O, O, O) -> O; // Lean.Server.FileWorker.FileSetupResult.ctorElim def (Erased, @& TObject, TObject, Erased, TObject) : TObject
-        l_Lean_Server_FileWorker_FileSetupResult_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Server.FileWorker.FileSetupResult.ctorElim (boxed)
-        l_Lean_Server_FileWorker_FileSetupResult_ctorElim___redArg(O, O) -> O; // Lean.Server.FileWorker.FileSetupResult.ctorElim._redArg def (TObject, TObject) : TObject
-        l_Lean_Server_FileWorker_FileSetupResult_error_elim(O, O, O, O) -> O; // Lean.Server.FileWorker.FileSetupResult.error.elim def (Erased, TObject, Erased, TObject) : TObject
-        l_Lean_Server_FileWorker_FileSetupResult_error_elim___redArg(O, O) -> O; // Lean.Server.FileWorker.FileSetupResult.error.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_Server_FileWorker_FileSetupResult_importsOutOfDate_elim(O, O, O, O) -> O; // Lean.Server.FileWorker.FileSetupResult.importsOutOfDate.elim def (Erased, TObject, Erased, TObject) : TObject
-        l_Lean_Server_FileWorker_FileSetupResult_importsOutOfDate_elim___redArg(O, O) -> O; // Lean.Server.FileWorker.FileSetupResult.importsOutOfDate.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_Server_FileWorker_FileSetupResult_noLakefile_elim(O, O, O, O) -> O; // Lean.Server.FileWorker.FileSetupResult.noLakefile.elim def (Erased, TObject, Erased, TObject) : TObject
-        l_Lean_Server_FileWorker_FileSetupResult_noLakefile_elim___redArg(O, O) -> O; // Lean.Server.FileWorker.FileSetupResult.noLakefile.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_Server_FileWorker_FileSetupResult_success_elim(O, O, O, O) -> O; // Lean.Server.FileWorker.FileSetupResult.success.elim def (Erased, TObject, Erased, TObject) : TObject
-        l_Lean_Server_FileWorker_FileSetupResult_success_elim___redArg(O, O) -> O; // Lean.Server.FileWorker.FileSetupResult.success.elim._redArg def (TObject, TObject) : TObject
     ];
     aliases [];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
+    port "Lean.Server.FileWorker.FileSetupResult.success.elim" = crate::derived::lean_server_file_worker_file_setup_result_success_elim {
+        fn l_Lean_Server_FileWorker_FileSetupResult_success_elim(x0: _ O, x1: lean_types::lean::server::file_worker::setup_file::FileSetupResult, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Server_FileWorker_FileSetupResult_success_elim___redArg(x1, x3);
+    }
+    port "Lean.Server.FileWorker.FileSetupResult.noLakefile.elim" = crate::derived::lean_server_file_worker_file_setup_result_no_lakefile_elim {
+        fn l_Lean_Server_FileWorker_FileSetupResult_noLakefile_elim(x0: _ O, x1: lean_types::lean::server::file_worker::setup_file::FileSetupResult, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Server_FileWorker_FileSetupResult_noLakefile_elim___redArg(x1, x3);
+    }
+    port "Lean.Server.FileWorker.FileSetupResult.error.elim" = crate::derived::lean_server_file_worker_file_setup_result_error_elim {
+        fn l_Lean_Server_FileWorker_FileSetupResult_error_elim(x0: _ O, x1: lean_types::lean::server::file_worker::setup_file::FileSetupResult, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Server_FileWorker_FileSetupResult_error_elim___redArg(x1, x3);
+    }
+    port "Lean.Server.FileWorker.FileSetupResult.ctorElim" = crate::derived::lean_server_file_worker_file_setup_result_ctor_elim {
+        fn l_Lean_Server_FileWorker_FileSetupResult_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_types::lean::server::file_worker::setup_file::FileSetupResult, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Server_FileWorker_FileSetupResult_ctorElim___boxed;
+        red_arg l_Lean_Server_FileWorker_FileSetupResult_ctorElim___redArg(x2, x4);
+    }
+    port "Lean.Server.FileWorker.FileSetupResult.importsOutOfDate.elim" = crate::derived::lean_server_file_worker_file_setup_result_imports_out_of_date_elim {
+        fn l_Lean_Server_FileWorker_FileSetupResult_importsOutOfDate_elim(x0: _ O, x1: lean_types::lean::server::file_worker::setup_file::FileSetupResult, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Server_FileWorker_FileSetupResult_importsOutOfDate_elim___redArg(x1, x3);
+    }
     port "Lean.Server.FileWorker.runLakeSetupFile" = crate::server::file_worker::setup_file::run_lake_setup_file {
         fn l_Lean_Server_FileWorker_runLakeSetupFile(x0: &lean_types::lean::server::utils::DocumentMeta, x1: lean_types::init::system::file_path::FilePath, x2: lean_types::init::system::file_path::FilePath, x3: lean_types::lean::setup::ModuleHeader, x4: lean_obj::Obj, x5: void) -> eio lean_types::lean::server::file_worker::setup_file::LakeSetupFileOutput;
         boxed l_Lean_Server_FileWorker_runLakeSetupFile___boxed;
@@ -2149,39 +2209,46 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Elab_InfoTree_Util, runtime_initialize_Lean_Data_Lsp, runtime_initialize_Init_Data_List_Sort_Basic, runtime_initialize_Lean_PrettyPrinter_Delaborator] meta [];
     forward [
-        l_Lean_Server_FileWorker_SignatureHelp_CandidateKind_appArg_elim(O, u8, O, O) -> O; // Lean.Server.FileWorker.SignatureHelp.CandidateKind.appArg.elim def (Erased, UInt8, Erased, @& TObject) : TObject
-        l_Lean_Server_FileWorker_SignatureHelp_CandidateKind_appArg_elim___boxed(O, O, O, O) -> O; // Lean.Server.FileWorker.SignatureHelp.CandidateKind.appArg.elim (boxed)
-        l_Lean_Server_FileWorker_SignatureHelp_CandidateKind_appArg_elim___redArg(O) -> O; // Lean.Server.FileWorker.SignatureHelp.CandidateKind.appArg.elim._redArg def (@& TObject) : TObject
-        l_Lean_Server_FileWorker_SignatureHelp_CandidateKind_appArg_elim___redArg___boxed(O) -> O; // Lean.Server.FileWorker.SignatureHelp.CandidateKind.appArg.elim._redArg (boxed)
-        l_Lean_Server_FileWorker_SignatureHelp_CandidateKind_ctorElim(O, O, u8, O, O) -> O; // Lean.Server.FileWorker.SignatureHelp.CandidateKind.ctorElim def (Erased, @& TObject, UInt8, Erased, @& TObject) : TObject
-        l_Lean_Server_FileWorker_SignatureHelp_CandidateKind_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Server.FileWorker.SignatureHelp.CandidateKind.ctorElim (boxed)
-        l_Lean_Server_FileWorker_SignatureHelp_CandidateKind_ctorElim___redArg(O) -> O; // Lean.Server.FileWorker.SignatureHelp.CandidateKind.ctorElim._redArg def (@& TObject) : TObject
-        l_Lean_Server_FileWorker_SignatureHelp_CandidateKind_ctorElim___redArg___boxed(O) -> O; // Lean.Server.FileWorker.SignatureHelp.CandidateKind.ctorElim._redArg (boxed)
-        l_Lean_Server_FileWorker_SignatureHelp_CandidateKind_pipeArg_elim(O, u8, O, O) -> O; // Lean.Server.FileWorker.SignatureHelp.CandidateKind.pipeArg.elim def (Erased, UInt8, Erased, @& TObject) : TObject
-        l_Lean_Server_FileWorker_SignatureHelp_CandidateKind_pipeArg_elim___boxed(O, O, O, O) -> O; // Lean.Server.FileWorker.SignatureHelp.CandidateKind.pipeArg.elim (boxed)
-        l_Lean_Server_FileWorker_SignatureHelp_CandidateKind_pipeArg_elim___redArg(O) -> O; // Lean.Server.FileWorker.SignatureHelp.CandidateKind.pipeArg.elim._redArg def (@& TObject) : TObject
-        l_Lean_Server_FileWorker_SignatureHelp_CandidateKind_pipeArg_elim___redArg___boxed(O) -> O; // Lean.Server.FileWorker.SignatureHelp.CandidateKind.pipeArg.elim._redArg (boxed)
-        l_Lean_Server_FileWorker_SignatureHelp_CandidateKind_termArg_elim(O, u8, O, O) -> O; // Lean.Server.FileWorker.SignatureHelp.CandidateKind.termArg.elim def (Erased, UInt8, Erased, @& TObject) : TObject
-        l_Lean_Server_FileWorker_SignatureHelp_CandidateKind_termArg_elim___boxed(O, O, O, O) -> O; // Lean.Server.FileWorker.SignatureHelp.CandidateKind.termArg.elim (boxed)
-        l_Lean_Server_FileWorker_SignatureHelp_CandidateKind_termArg_elim___redArg(O) -> O; // Lean.Server.FileWorker.SignatureHelp.CandidateKind.termArg.elim._redArg def (@& TObject) : TObject
-        l_Lean_Server_FileWorker_SignatureHelp_CandidateKind_termArg_elim___redArg___boxed(O) -> O; // Lean.Server.FileWorker.SignatureHelp.CandidateKind.termArg.elim._redArg (boxed)
-        l_Lean_Server_FileWorker_SignatureHelp_SearchControl_continue_elim(O, u8, O, O) -> O; // Lean.Server.FileWorker.SignatureHelp.SearchControl.continue.elim def (Erased, UInt8, Erased, @& TObject) : TObject
-        l_Lean_Server_FileWorker_SignatureHelp_SearchControl_continue_elim___boxed(O, O, O, O) -> O; // Lean.Server.FileWorker.SignatureHelp.SearchControl.continue.elim (boxed)
-        l_Lean_Server_FileWorker_SignatureHelp_SearchControl_continue_elim___redArg(O) -> O; // Lean.Server.FileWorker.SignatureHelp.SearchControl.continue.elim._redArg def (@& TObject) : TObject
-        l_Lean_Server_FileWorker_SignatureHelp_SearchControl_continue_elim___redArg___boxed(O) -> O; // Lean.Server.FileWorker.SignatureHelp.SearchControl.continue.elim._redArg (boxed)
-        l_Lean_Server_FileWorker_SignatureHelp_SearchControl_ctorElim(O, O, u8, O, O) -> O; // Lean.Server.FileWorker.SignatureHelp.SearchControl.ctorElim def (Erased, @& TObject, UInt8, Erased, @& TObject) : TObject
-        l_Lean_Server_FileWorker_SignatureHelp_SearchControl_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Server.FileWorker.SignatureHelp.SearchControl.ctorElim (boxed)
-        l_Lean_Server_FileWorker_SignatureHelp_SearchControl_ctorElim___redArg(O) -> O; // Lean.Server.FileWorker.SignatureHelp.SearchControl.ctorElim._redArg def (@& TObject) : TObject
-        l_Lean_Server_FileWorker_SignatureHelp_SearchControl_ctorElim___redArg___boxed(O) -> O; // Lean.Server.FileWorker.SignatureHelp.SearchControl.ctorElim._redArg (boxed)
-        l_Lean_Server_FileWorker_SignatureHelp_SearchControl_stop_elim(O, u8, O, O) -> O; // Lean.Server.FileWorker.SignatureHelp.SearchControl.stop.elim def (Erased, UInt8, Erased, @& TObject) : TObject
-        l_Lean_Server_FileWorker_SignatureHelp_SearchControl_stop_elim___boxed(O, O, O, O) -> O; // Lean.Server.FileWorker.SignatureHelp.SearchControl.stop.elim (boxed)
-        l_Lean_Server_FileWorker_SignatureHelp_SearchControl_stop_elim___redArg(O) -> O; // Lean.Server.FileWorker.SignatureHelp.SearchControl.stop.elim._redArg def (@& TObject) : TObject
-        l_Lean_Server_FileWorker_SignatureHelp_SearchControl_stop_elim___redArg___boxed(O) -> O; // Lean.Server.FileWorker.SignatureHelp.SearchControl.stop.elim._redArg (boxed)
     ];
     aliases [];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
+    port "Lean.Server.FileWorker.SignatureHelp.SearchControl.continue.elim" = crate::derived::lean_server_file_worker_signature_help_search_control_continue_elim {
+        fn l_Lean_Server_FileWorker_SignatureHelp_SearchControl_continue_elim(x0: _ O, x1: u8 as lean_types::lean::server::file_worker::signature_help::SearchControl, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Server_FileWorker_SignatureHelp_SearchControl_continue_elim___boxed;
+        red_arg l_Lean_Server_FileWorker_SignatureHelp_SearchControl_continue_elim___redArg(x3 borrowed) boxed l_Lean_Server_FileWorker_SignatureHelp_SearchControl_continue_elim___redArg___boxed;
+    }
+    port "Lean.Server.FileWorker.SignatureHelp.CandidateKind.pipeArg.elim" = crate::derived::lean_server_file_worker_signature_help_candidate_kind_pipe_arg_elim {
+        fn l_Lean_Server_FileWorker_SignatureHelp_CandidateKind_pipeArg_elim(x0: _ O, x1: u8 as lean_types::lean::server::file_worker::signature_help::CandidateKind, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Server_FileWorker_SignatureHelp_CandidateKind_pipeArg_elim___boxed;
+        red_arg l_Lean_Server_FileWorker_SignatureHelp_CandidateKind_pipeArg_elim___redArg(x3 borrowed) boxed l_Lean_Server_FileWorker_SignatureHelp_CandidateKind_pipeArg_elim___redArg___boxed;
+    }
+    port "Lean.Server.FileWorker.SignatureHelp.SearchControl.stop.elim" = crate::derived::lean_server_file_worker_signature_help_search_control_stop_elim {
+        fn l_Lean_Server_FileWorker_SignatureHelp_SearchControl_stop_elim(x0: _ O, x1: u8 as lean_types::lean::server::file_worker::signature_help::SearchControl, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Server_FileWorker_SignatureHelp_SearchControl_stop_elim___boxed;
+        red_arg l_Lean_Server_FileWorker_SignatureHelp_SearchControl_stop_elim___redArg(x3 borrowed) boxed l_Lean_Server_FileWorker_SignatureHelp_SearchControl_stop_elim___redArg___boxed;
+    }
+    port "Lean.Server.FileWorker.SignatureHelp.CandidateKind.ctorElim" = crate::derived::lean_server_file_worker_signature_help_candidate_kind_ctor_elim {
+        fn l_Lean_Server_FileWorker_SignatureHelp_CandidateKind_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: u8 as lean_types::lean::server::file_worker::signature_help::CandidateKind, x3: _ O, x4: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Server_FileWorker_SignatureHelp_CandidateKind_ctorElim___boxed;
+        red_arg l_Lean_Server_FileWorker_SignatureHelp_CandidateKind_ctorElim___redArg(x4 borrowed) boxed l_Lean_Server_FileWorker_SignatureHelp_CandidateKind_ctorElim___redArg___boxed;
+    }
+    port "Lean.Server.FileWorker.SignatureHelp.CandidateKind.termArg.elim" = crate::derived::lean_server_file_worker_signature_help_candidate_kind_term_arg_elim {
+        fn l_Lean_Server_FileWorker_SignatureHelp_CandidateKind_termArg_elim(x0: _ O, x1: u8 as lean_types::lean::server::file_worker::signature_help::CandidateKind, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Server_FileWorker_SignatureHelp_CandidateKind_termArg_elim___boxed;
+        red_arg l_Lean_Server_FileWorker_SignatureHelp_CandidateKind_termArg_elim___redArg(x3 borrowed) boxed l_Lean_Server_FileWorker_SignatureHelp_CandidateKind_termArg_elim___redArg___boxed;
+    }
+    port "Lean.Server.FileWorker.SignatureHelp.CandidateKind.appArg.elim" = crate::derived::lean_server_file_worker_signature_help_candidate_kind_app_arg_elim {
+        fn l_Lean_Server_FileWorker_SignatureHelp_CandidateKind_appArg_elim(x0: _ O, x1: u8 as lean_types::lean::server::file_worker::signature_help::CandidateKind, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Server_FileWorker_SignatureHelp_CandidateKind_appArg_elim___boxed;
+        red_arg l_Lean_Server_FileWorker_SignatureHelp_CandidateKind_appArg_elim___redArg(x3 borrowed) boxed l_Lean_Server_FileWorker_SignatureHelp_CandidateKind_appArg_elim___redArg___boxed;
+    }
+    port "Lean.Server.FileWorker.SignatureHelp.SearchControl.ctorElim" = crate::derived::lean_server_file_worker_signature_help_search_control_ctor_elim {
+        fn l_Lean_Server_FileWorker_SignatureHelp_SearchControl_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: u8 as lean_types::lean::server::file_worker::signature_help::SearchControl, x3: _ O, x4: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Server_FileWorker_SignatureHelp_SearchControl_ctorElim___boxed;
+        red_arg l_Lean_Server_FileWorker_SignatureHelp_SearchControl_ctorElim___redArg(x4 borrowed) boxed l_Lean_Server_FileWorker_SignatureHelp_SearchControl_ctorElim___redArg___boxed;
+    }
     port "Lean.Server.FileWorker.SignatureHelp.CandidateKind.prio" = crate::server::file_worker::signature_help::candidate_kind_prio {
         fn l_Lean_Server_FileWorker_SignatureHelp_CandidateKind_prio(x0: u8 as lean_types::lean::server::file_worker::signature_help::CandidateKind) -> lean_obj::Nat;
         boxed l_Lean_Server_FileWorker_SignatureHelp_CandidateKind_prio___boxed;
@@ -2282,26 +2349,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Server_Rpc_RequestHandling, runtime_initialize_Lean_Server_FileWorker_RequestHandling, runtime_initialize_Lean_PrettyPrinter_Delaborator_Builtins, runtime_initialize_Init_Omega] meta [];
     forward [
-        l_Lean_Widget_HighlightedMsgEmbed_ctorElim(O, O, O, O, O) -> O; // Lean.Widget.HighlightedMsgEmbed.ctorElim def (Erased, @& TObject, TObject, Erased, TObject) : TObject
-        l_Lean_Widget_HighlightedMsgEmbed_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Widget.HighlightedMsgEmbed.ctorElim (boxed)
-        l_Lean_Widget_HighlightedMsgEmbed_ctorElim___redArg(O, O) -> O; // Lean.Widget.HighlightedMsgEmbed.ctorElim._redArg def (TObject, TObject) : TObject
-        l_Lean_Widget_HighlightedMsgEmbed_expr_elim(O, O, O, O) -> O; // Lean.Widget.HighlightedMsgEmbed.expr.elim def (Erased, TObject, Erased, TObject) : TObject
-        l_Lean_Widget_HighlightedMsgEmbed_expr_elim___redArg(O, O) -> O; // Lean.Widget.HighlightedMsgEmbed.expr.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_Widget_HighlightedMsgEmbed_goal_elim(O, O, O, O) -> O; // Lean.Widget.HighlightedMsgEmbed.goal.elim def (Erased, TObject, Erased, TObject) : TObject
-        l_Lean_Widget_HighlightedMsgEmbed_goal_elim___redArg(O, O) -> O; // Lean.Widget.HighlightedMsgEmbed.goal.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_Widget_HighlightedMsgEmbed_highlighted_elim(O, O, O, O) -> O; // Lean.Widget.HighlightedMsgEmbed.highlighted.elim def (Erased, TObject, Erased, TObject) : TObject
-        l_Lean_Widget_HighlightedMsgEmbed_highlighted_elim___redArg(O, O) -> O; // Lean.Widget.HighlightedMsgEmbed.highlighted.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_Widget_HighlightedMsgEmbed_trace_elim(O, O, O, O) -> O; // Lean.Widget.HighlightedMsgEmbed.trace.elim def (Erased, TObject, Erased, TObject) : TObject
-        l_Lean_Widget_HighlightedMsgEmbed_trace_elim___redArg(O, O) -> O; // Lean.Widget.HighlightedMsgEmbed.trace.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_Widget_HighlightedMsgEmbed_widget_elim(O, O, O, O) -> O; // Lean.Widget.HighlightedMsgEmbed.widget.elim def (Erased, TObject, Erased, TObject) : TObject
-        l_Lean_Widget_HighlightedMsgEmbed_widget_elim___redArg(O, O) -> O; // Lean.Widget.HighlightedMsgEmbed.widget.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_Widget_HighlightedSubexprInfo_ctorElim(O, O, O, O, O) -> O; // Lean.Widget.HighlightedSubexprInfo.ctorElim def (Erased, @& TObject, TObject, Erased, TObject) : TObject
-        l_Lean_Widget_HighlightedSubexprInfo_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Widget.HighlightedSubexprInfo.ctorElim (boxed)
-        l_Lean_Widget_HighlightedSubexprInfo_ctorElim___redArg(O, O) -> O; // Lean.Widget.HighlightedSubexprInfo.ctorElim._redArg def (TObject, TObject) : TObject
-        l_Lean_Widget_HighlightedSubexprInfo_highlighted_elim(O, O, O, O) -> O; // Lean.Widget.HighlightedSubexprInfo.highlighted.elim def (Erased, TObject, Erased, TObject) : TObject
-        l_Lean_Widget_HighlightedSubexprInfo_highlighted_elim___redArg(O, O) -> O; // Lean.Widget.HighlightedSubexprInfo.highlighted.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_Widget_HighlightedSubexprInfo_subexpr_elim(O, O, O, O) -> O; // Lean.Widget.HighlightedSubexprInfo.subexpr.elim def (Erased, TObject, Erased, TObject) : TObject
-        l_Lean_Widget_HighlightedSubexprInfo_subexpr_elim___redArg(O, O) -> O; // Lean.Widget.HighlightedSubexprInfo.subexpr.elim._redArg def (TObject, TObject) : TObject
     ];
     aliases [];
     globals [];
@@ -2323,6 +2370,44 @@ lean_obj::export! {
     global l_Lean_Widget_instInhabitedInfoPopup_default = crate::derived::lean_widget_inst_inhabited_info_popup_default;
     global l_Lean_Widget_instInhabitedMsgToInteractive = crate::derived::lean_widget_inst_inhabited_msg_to_interactive;
     global l_Lean_Widget_instInhabitedMsgToInteractive_default = crate::derived::lean_widget_inst_inhabited_msg_to_interactive_default;
+    port "Lean.Widget.HighlightedMsgEmbed.goal.elim" = crate::derived::lean_widget_highlighted_msg_embed_goal_elim {
+        fn l_Lean_Widget_HighlightedMsgEmbed_goal_elim(x0: _ O, x1: lean_types::lean::server::file_worker::widget_requests::HighlightedMsgEmbed, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Widget_HighlightedMsgEmbed_goal_elim___redArg(x1, x3);
+    }
+    port "Lean.Widget.HighlightedSubexprInfo.highlighted.elim" = crate::derived::lean_widget_highlighted_subexpr_info_highlighted_elim {
+        fn l_Lean_Widget_HighlightedSubexprInfo_highlighted_elim(x0: _ O, x1: lean_types::lean::server::file_worker::widget_requests::HighlightedSubexprInfo, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Widget_HighlightedSubexprInfo_highlighted_elim___redArg(x1, x3);
+    }
+    port "Lean.Widget.HighlightedMsgEmbed.ctorElim" = crate::derived::lean_widget_highlighted_msg_embed_ctor_elim {
+        fn l_Lean_Widget_HighlightedMsgEmbed_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_types::lean::server::file_worker::widget_requests::HighlightedMsgEmbed, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Widget_HighlightedMsgEmbed_ctorElim___boxed;
+        red_arg l_Lean_Widget_HighlightedMsgEmbed_ctorElim___redArg(x2, x4);
+    }
+    port "Lean.Widget.HighlightedSubexprInfo.ctorElim" = crate::derived::lean_widget_highlighted_subexpr_info_ctor_elim {
+        fn l_Lean_Widget_HighlightedSubexprInfo_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_types::lean::server::file_worker::widget_requests::HighlightedSubexprInfo, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Widget_HighlightedSubexprInfo_ctorElim___boxed;
+        red_arg l_Lean_Widget_HighlightedSubexprInfo_ctorElim___redArg(x2, x4);
+    }
+    port "Lean.Widget.HighlightedMsgEmbed.trace.elim" = crate::derived::lean_widget_highlighted_msg_embed_trace_elim {
+        fn l_Lean_Widget_HighlightedMsgEmbed_trace_elim(x0: _ O, x1: lean_types::lean::server::file_worker::widget_requests::HighlightedMsgEmbed, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Widget_HighlightedMsgEmbed_trace_elim___redArg(x1, x3);
+    }
+    port "Lean.Widget.HighlightedSubexprInfo.subexpr.elim" = crate::derived::lean_widget_highlighted_subexpr_info_subexpr_elim {
+        fn l_Lean_Widget_HighlightedSubexprInfo_subexpr_elim(x0: _ O, x1: lean_types::lean::server::file_worker::widget_requests::HighlightedSubexprInfo, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Widget_HighlightedSubexprInfo_subexpr_elim___redArg(x1, x3);
+    }
+    port "Lean.Widget.HighlightedMsgEmbed.widget.elim" = crate::derived::lean_widget_highlighted_msg_embed_widget_elim {
+        fn l_Lean_Widget_HighlightedMsgEmbed_widget_elim(x0: _ O, x1: lean_types::lean::server::file_worker::widget_requests::HighlightedMsgEmbed, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Widget_HighlightedMsgEmbed_widget_elim___redArg(x1, x3);
+    }
+    port "Lean.Widget.HighlightedMsgEmbed.expr.elim" = crate::derived::lean_widget_highlighted_msg_embed_expr_elim {
+        fn l_Lean_Widget_HighlightedMsgEmbed_expr_elim(x0: _ O, x1: lean_types::lean::server::file_worker::widget_requests::HighlightedMsgEmbed, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Widget_HighlightedMsgEmbed_expr_elim___redArg(x1, x3);
+    }
+    port "Lean.Widget.HighlightedMsgEmbed.highlighted.elim" = crate::derived::lean_widget_highlighted_msg_embed_highlighted_elim {
+        fn l_Lean_Widget_HighlightedMsgEmbed_highlighted_elim(x0: _ O, x1: lean_types::lean::server::file_worker::widget_requests::HighlightedMsgEmbed, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Widget_HighlightedMsgEmbed_highlighted_elim___redArg(x1, x3);
+    }
     port "_private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.kmpSearch" = crate::server::file_worker::widget_requests::kmp_search {
         fn l___private_Lean_Server_FileWorker_WidgetRequests_0__Lean_Widget_kmpSearch(x0: lean_obj::LString, x1: lean_obj::LString) -> lean_obj::LArray<lean_types::init::prelude::PosRaw>;
     }
@@ -2504,22 +2589,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Server_Utils, runtime_initialize_Lean_Data_Lsp_Internal, runtime_initialize_Lean_Util_CollectFVars, runtime_initialize_Lean_Util_ForEachExpr] meta [runtime_initialize_Lean_Parser_Module];
     forward [
-        l_Lean_Server_GoToKind_ctorElim(O, O, u8, O, O) -> O; // Lean.Server.GoToKind.ctorElim def (Erased, @& TObject, UInt8, Erased, @& TObject) : TObject
-        l_Lean_Server_GoToKind_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Server.GoToKind.ctorElim (boxed)
-        l_Lean_Server_GoToKind_ctorElim___redArg(O) -> O; // Lean.Server.GoToKind.ctorElim._redArg def (@& TObject) : TObject
-        l_Lean_Server_GoToKind_ctorElim___redArg___boxed(O) -> O; // Lean.Server.GoToKind.ctorElim._redArg (boxed)
-        l_Lean_Server_GoToKind_declaration_elim(O, u8, O, O) -> O; // Lean.Server.GoToKind.declaration.elim def (Erased, UInt8, Erased, @& TObject) : TObject
-        l_Lean_Server_GoToKind_declaration_elim___boxed(O, O, O, O) -> O; // Lean.Server.GoToKind.declaration.elim (boxed)
-        l_Lean_Server_GoToKind_declaration_elim___redArg(O) -> O; // Lean.Server.GoToKind.declaration.elim._redArg def (@& TObject) : TObject
-        l_Lean_Server_GoToKind_declaration_elim___redArg___boxed(O) -> O; // Lean.Server.GoToKind.declaration.elim._redArg (boxed)
-        l_Lean_Server_GoToKind_definition_elim(O, u8, O, O) -> O; // Lean.Server.GoToKind.definition.elim def (Erased, UInt8, Erased, @& TObject) : TObject
-        l_Lean_Server_GoToKind_definition_elim___boxed(O, O, O, O) -> O; // Lean.Server.GoToKind.definition.elim (boxed)
-        l_Lean_Server_GoToKind_definition_elim___redArg(O) -> O; // Lean.Server.GoToKind.definition.elim._redArg def (@& TObject) : TObject
-        l_Lean_Server_GoToKind_definition_elim___redArg___boxed(O) -> O; // Lean.Server.GoToKind.definition.elim._redArg (boxed)
-        l_Lean_Server_GoToKind_type_elim(O, u8, O, O) -> O; // Lean.Server.GoToKind.type.elim def (Erased, UInt8, Erased, @& TObject) : TObject
-        l_Lean_Server_GoToKind_type_elim___boxed(O, O, O, O) -> O; // Lean.Server.GoToKind.type.elim (boxed)
-        l_Lean_Server_GoToKind_type_elim___redArg(O) -> O; // Lean.Server.GoToKind.type.elim._redArg def (@& TObject) : TObject
-        l_Lean_Server_GoToKind_type_elim___redArg___boxed(O) -> O; // Lean.Server.GoToKind.type.elim._redArg (boxed)
     ];
     aliases [];
     globals [];
@@ -2539,6 +2608,26 @@ lean_obj::export! {
         boxed l_Lean_Server_instToJsonGoToKind_toJson___boxed;
     }
     global l_Lean_Server_instToJsonGoToKind = crate::derived::lean_server_inst_to_json_go_to_kind;
+    port "Lean.Server.GoToKind.declaration.elim" = crate::derived::lean_server_go_to_kind_declaration_elim {
+        fn l_Lean_Server_GoToKind_declaration_elim(x0: _ O, x1: u8 as lean_types::lean::server::go_to::GoToKind, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Server_GoToKind_declaration_elim___boxed;
+        red_arg l_Lean_Server_GoToKind_declaration_elim___redArg(x3 borrowed) boxed l_Lean_Server_GoToKind_declaration_elim___redArg___boxed;
+    }
+    port "Lean.Server.GoToKind.definition.elim" = crate::derived::lean_server_go_to_kind_definition_elim {
+        fn l_Lean_Server_GoToKind_definition_elim(x0: _ O, x1: u8 as lean_types::lean::server::go_to::GoToKind, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Server_GoToKind_definition_elim___boxed;
+        red_arg l_Lean_Server_GoToKind_definition_elim___redArg(x3 borrowed) boxed l_Lean_Server_GoToKind_definition_elim___redArg___boxed;
+    }
+    port "Lean.Server.GoToKind.ctorElim" = crate::derived::lean_server_go_to_kind_ctor_elim {
+        fn l_Lean_Server_GoToKind_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: u8 as lean_types::lean::server::go_to::GoToKind, x3: _ O, x4: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Server_GoToKind_ctorElim___boxed;
+        red_arg l_Lean_Server_GoToKind_ctorElim___redArg(x4 borrowed) boxed l_Lean_Server_GoToKind_ctorElim___redArg___boxed;
+    }
+    port "Lean.Server.GoToKind.type.elim" = crate::derived::lean_server_go_to_kind_type_elim {
+        fn l_Lean_Server_GoToKind_type_elim(x0: _ O, x1: u8 as lean_types::lean::server::go_to::GoToKind, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Server_GoToKind_type_elim___boxed;
+        red_arg l_Lean_Server_GoToKind_type_elim___redArg(x3 borrowed) boxed l_Lean_Server_GoToKind_type_elim___redArg___boxed;
+    }
     port "Lean.Server.GoToKind.determineTargetExprs" = crate::server::go_to::go_to_kind_determine_target_exprs {
         fn l_Lean_Server_GoToKind_determineTargetExprs(x0: u8 as lean_types::lean::server::go_to::GoToKind, x1: lean_types::lean::elab::info_tree::types::TermInfo, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_obj::LArray<lean_types::lean::expr::Expr> via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Server_GoToKind_determineTargetExprs___boxed;
@@ -2660,15 +2749,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Std_Time, runtime_initialize_Lean_Data_Lsp_InitShutdown] meta [];
     forward [
-        l_Lean_Server_Logging_MessageMethod_ctorElim(O, O, O, O, O) -> O; // Lean.Server.Logging.MessageMethod.ctorElim def (Erased, @& TObject, Object, Erased, TObject) : TObject
-        l_Lean_Server_Logging_MessageMethod_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Server.Logging.MessageMethod.ctorElim (boxed)
-        l_Lean_Server_Logging_MessageMethod_ctorElim___redArg(O, O) -> O; // Lean.Server.Logging.MessageMethod.ctorElim._redArg def (Object, TObject) : TObject
-        l_Lean_Server_Logging_MessageMethod_notification_elim(O, O, O, O) -> O; // Lean.Server.Logging.MessageMethod.notification.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Server_Logging_MessageMethod_notification_elim___redArg(O, O) -> O; // Lean.Server.Logging.MessageMethod.notification.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Server_Logging_MessageMethod_request_elim(O, O, O, O) -> O; // Lean.Server.Logging.MessageMethod.request.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Server_Logging_MessageMethod_request_elim___redArg(O, O) -> O; // Lean.Server.Logging.MessageMethod.request.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Server_Logging_MessageMethod_rpcRequest_elim(O, O, O, O) -> O; // Lean.Server.Logging.MessageMethod.rpcRequest.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Server_Logging_MessageMethod_rpcRequest_elim___redArg(O, O) -> O; // Lean.Server.Logging.MessageMethod.rpcRequest.elim._redArg def (Object, TObject) : TObject
     ];
     aliases [];
     globals [];
@@ -2676,6 +2756,23 @@ lean_obj::export! {
     init_steps runtime [] meta [];
     global l_Lean_Server_Logging_instInhabitedMessageMethod = crate::derived::lean_server_logging_inst_inhabited_message_method;
     global l_Lean_Server_Logging_instInhabitedMessageMethod_default = crate::derived::lean_server_logging_inst_inhabited_message_method_default;
+    port "Lean.Server.Logging.MessageMethod.ctorElim" = crate::derived::lean_server_logging_message_method_ctor_elim {
+        fn l_Lean_Server_Logging_MessageMethod_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_types::lean::server::logging::MessageMethod, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Server_Logging_MessageMethod_ctorElim___boxed;
+        red_arg l_Lean_Server_Logging_MessageMethod_ctorElim___redArg(x2, x4);
+    }
+    port "Lean.Server.Logging.MessageMethod.notification.elim" = crate::derived::lean_server_logging_message_method_notification_elim {
+        fn l_Lean_Server_Logging_MessageMethod_notification_elim(x0: _ O, x1: lean_types::lean::server::logging::MessageMethod, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Server_Logging_MessageMethod_notification_elim___redArg(x1, x3);
+    }
+    port "Lean.Server.Logging.MessageMethod.rpcRequest.elim" = crate::derived::lean_server_logging_message_method_rpc_request_elim {
+        fn l_Lean_Server_Logging_MessageMethod_rpcRequest_elim(x0: _ O, x1: lean_types::lean::server::logging::MessageMethod, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Server_Logging_MessageMethod_rpcRequest_elim___redArg(x1, x3);
+    }
+    port "Lean.Server.Logging.MessageMethod.request.elim" = crate::derived::lean_server_logging_message_method_request_elim {
+        fn l_Lean_Server_Logging_MessageMethod_request_elim(x0: _ O, x1: lean_types::lean::server::logging::MessageMethod, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Server_Logging_MessageMethod_request_elim___redArg(x1, x3);
+    }
     port "_private.Lean.Server.Logging.0.Lean.Server.Logging.MessageMethod.all" = crate::server::logging::message_method_all {
         fn l___private_Lean_Server_Logging_0__Lean_Server_Logging_MessageMethod_all(x0: lean_types::lean::server::logging::MessageMethod) -> lean_obj::LArray<lean_obj::LString>;
     }
@@ -3016,20 +3113,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Server_RequestCancellation, runtime_initialize_Lean_Server_FileSource, runtime_initialize_Lean_Server_FileWorker_Utils, runtime_initialize_Std_Sync_Mutex] meta [];
     forward [
-        l_Lean_Server_RequestHandlerCompleteness_complete_elim(O, O, O, O) -> O; // Lean.Server.RequestHandlerCompleteness.complete.elim def (Erased, TObject, Erased, TObject) : TObject
-        l_Lean_Server_RequestHandlerCompleteness_complete_elim___redArg(O, O) -> O; // Lean.Server.RequestHandlerCompleteness.complete.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_Server_RequestHandlerCompleteness_ctorElim(O, O, O, O, O) -> O; // Lean.Server.RequestHandlerCompleteness.ctorElim def (Erased, @& TObject, TObject, Erased, TObject) : TObject
-        l_Lean_Server_RequestHandlerCompleteness_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Server.RequestHandlerCompleteness.ctorElim (boxed)
-        l_Lean_Server_RequestHandlerCompleteness_ctorElim___redArg(O, O) -> O; // Lean.Server.RequestHandlerCompleteness.ctorElim._redArg def (TObject, TObject) : TObject
-        l_Lean_Server_RequestHandlerCompleteness_partial_elim(O, O, O, O) -> O; // Lean.Server.RequestHandlerCompleteness.partial.elim def (Erased, TObject, Erased, TObject) : TObject
-        l_Lean_Server_RequestHandlerCompleteness_partial_elim___redArg(O, O) -> O; // Lean.Server.RequestHandlerCompleteness.partial.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_Server_ServerRequestResponse_ctorElim(O, O, O, O, O, O) -> O; // Lean.Server.ServerRequestResponse.ctorElim def (Erased, Erased, @& TObject, Object, Erased, TObject) : TObject
-        l_Lean_Server_ServerRequestResponse_ctorElim___boxed(O, O, O, O, O, O) -> O; // Lean.Server.ServerRequestResponse.ctorElim (boxed)
-        l_Lean_Server_ServerRequestResponse_ctorElim___redArg(O, O) -> O; // Lean.Server.ServerRequestResponse.ctorElim._redArg def (Object, TObject) : TObject
-        l_Lean_Server_ServerRequestResponse_failure_elim(O, O, O, O, O) -> O; // Lean.Server.ServerRequestResponse.failure.elim def (Erased, Erased, Object, Erased, TObject) : TObject
-        l_Lean_Server_ServerRequestResponse_failure_elim___redArg(O, O) -> O; // Lean.Server.ServerRequestResponse.failure.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Server_ServerRequestResponse_success_elim(O, O, O, O, O) -> O; // Lean.Server.ServerRequestResponse.success.elim def (Erased, Erased, Object, Erased, TObject) : TObject
-        l_Lean_Server_ServerRequestResponse_success_elim___redArg(O, O) -> O; // Lean.Server.ServerRequestResponse.success.elim._redArg def (Object, TObject) : TObject
     ];
     aliases [];
     globals [l_Lean_Server_requestHandlers, l_Lean_Server_statefulRequestHandlers];
@@ -3044,6 +3127,32 @@ lean_obj::export! {
     port "Lean.Server.instInhabitedServerRequestResponse.default" = crate::derived::lean_server_inst_inhabited_server_request_response_default {
         fn l_Lean_Server_instInhabitedServerRequestResponse_default(x0: _ O) -> lean_types::lean::server::requests::ServerRequestResponse<lean_obj::Obj>;
         red_arg l_Lean_Server_instInhabitedServerRequestResponse_default___redArg(void) boxed l_Lean_Server_instInhabitedServerRequestResponse_default___redArg___boxed;
+    }
+    port "Lean.Server.ServerRequestResponse.failure.elim" = crate::derived::lean_server_server_request_response_failure_elim {
+        fn l_Lean_Server_ServerRequestResponse_failure_elim(x0: _ O, x1: _ O, x2: lean_types::lean::server::requests::ServerRequestResponse<lean_obj::Obj>, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Server_ServerRequestResponse_failure_elim___redArg(x2, x4);
+    }
+    port "Lean.Server.RequestHandlerCompleteness.complete.elim" = crate::derived::lean_server_request_handler_completeness_complete_elim {
+        fn l_Lean_Server_RequestHandlerCompleteness_complete_elim(x0: _ O, x1: lean_types::lean::server::requests::RequestHandlerCompleteness, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Server_RequestHandlerCompleteness_complete_elim___redArg(x1, x3);
+    }
+    port "Lean.Server.ServerRequestResponse.success.elim" = crate::derived::lean_server_server_request_response_success_elim {
+        fn l_Lean_Server_ServerRequestResponse_success_elim(x0: _ O, x1: _ O, x2: lean_types::lean::server::requests::ServerRequestResponse<lean_obj::Obj>, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Server_ServerRequestResponse_success_elim___redArg(x2, x4);
+    }
+    port "Lean.Server.RequestHandlerCompleteness.partial.elim" = crate::derived::lean_server_request_handler_completeness_partial_elim {
+        fn l_Lean_Server_RequestHandlerCompleteness_partial_elim(x0: _ O, x1: lean_types::lean::server::requests::RequestHandlerCompleteness, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Server_RequestHandlerCompleteness_partial_elim___redArg(x1, x3);
+    }
+    port "Lean.Server.RequestHandlerCompleteness.ctorElim" = crate::derived::lean_server_request_handler_completeness_ctor_elim {
+        fn l_Lean_Server_RequestHandlerCompleteness_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_types::lean::server::requests::RequestHandlerCompleteness, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Server_RequestHandlerCompleteness_ctorElim___boxed;
+        red_arg l_Lean_Server_RequestHandlerCompleteness_ctorElim___redArg(x2, x4);
+    }
+    port "Lean.Server.ServerRequestResponse.ctorElim" = crate::derived::lean_server_server_request_response_ctor_elim {
+        fn l_Lean_Server_ServerRequestResponse_ctorElim(x0: _ O, x1: _ O, x2: &lean_obj::Nat, x3: lean_types::lean::server::requests::ServerRequestResponse<lean_obj::Obj>, x4: _ O, x5: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Server_ServerRequestResponse_ctorElim___boxed;
+        red_arg l_Lean_Server_ServerRequestResponse_ctorElim___redArg(x3, x5);
     }
     port "Lean.Server.RequestError.methodNotFound" = crate::server::requests::request_error_method_not_found {
         fn l_Lean_Server_RequestError_methodNotFound(x0: &lean_obj::LString) -> lean_types::lean::server::requests::RequestError;
@@ -3311,18 +3420,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Init_Dynamic, runtime_initialize_Lean_Data_Json_FromToJson_Basic] meta [];
     forward [
-        l_Lean_Lsp_RpcWireFormat_ctorElim(O, O, u8, O, O) -> O; // Lean.Lsp.RpcWireFormat.ctorElim def (Erased, @& TObject, UInt8, Erased, @& TObject) : TObject
-        l_Lean_Lsp_RpcWireFormat_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Lsp.RpcWireFormat.ctorElim (boxed)
-        l_Lean_Lsp_RpcWireFormat_ctorElim___redArg(O) -> O; // Lean.Lsp.RpcWireFormat.ctorElim._redArg def (@& TObject) : TObject
-        l_Lean_Lsp_RpcWireFormat_ctorElim___redArg___boxed(O) -> O; // Lean.Lsp.RpcWireFormat.ctorElim._redArg (boxed)
-        l_Lean_Lsp_RpcWireFormat_v0_elim(O, u8, O, O) -> O; // Lean.Lsp.RpcWireFormat.v0.elim def (Erased, UInt8, Erased, @& TObject) : TObject
-        l_Lean_Lsp_RpcWireFormat_v0_elim___boxed(O, O, O, O) -> O; // Lean.Lsp.RpcWireFormat.v0.elim (boxed)
-        l_Lean_Lsp_RpcWireFormat_v0_elim___redArg(O) -> O; // Lean.Lsp.RpcWireFormat.v0.elim._redArg def (@& TObject) : TObject
-        l_Lean_Lsp_RpcWireFormat_v0_elim___redArg___boxed(O) -> O; // Lean.Lsp.RpcWireFormat.v0.elim._redArg (boxed)
-        l_Lean_Lsp_RpcWireFormat_v1_elim(O, u8, O, O) -> O; // Lean.Lsp.RpcWireFormat.v1.elim def (Erased, UInt8, Erased, @& TObject) : TObject
-        l_Lean_Lsp_RpcWireFormat_v1_elim___boxed(O, O, O, O) -> O; // Lean.Lsp.RpcWireFormat.v1.elim (boxed)
-        l_Lean_Lsp_RpcWireFormat_v1_elim___redArg(O) -> O; // Lean.Lsp.RpcWireFormat.v1.elim._redArg def (@& TObject) : TObject
-        l_Lean_Lsp_RpcWireFormat_v1_elim___redArg___boxed(O) -> O; // Lean.Lsp.RpcWireFormat.v1.elim._redArg (boxed)
         l_Lean_Server_instInhabitedWithRpcRef(O, O) -> O; // Lean.Server.instInhabitedWithRpcRef def (Erased, TObject) : Object
         l_Lean_Server_instInhabitedWithRpcRef___redArg(O) -> O; // Lean.Server.instInhabitedWithRpcRef._redArg def (TObject) : Object
         l_Lean_Server_instInhabitedWithRpcRef_default(O, O) -> O; // Lean.Server.instInhabitedWithRpcRef.default def (Erased, TObject) : Object
@@ -3353,6 +3450,21 @@ lean_obj::export! {
         boxed l_Lean_Lsp_instToJsonRpcWireFormat_toJson___boxed;
     }
     global l_Lean_Lsp_instToJsonRpcWireFormat = crate::derived::lean_lsp_inst_to_json_rpc_wire_format;
+    port "Lean.Lsp.RpcWireFormat.v1.elim" = crate::derived::lean_lsp_rpc_wire_format_v1_elim {
+        fn l_Lean_Lsp_RpcWireFormat_v1_elim(x0: _ O, x1: u8 as lean_types::lean::server::rpc::basic::RpcWireFormat, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Lsp_RpcWireFormat_v1_elim___boxed;
+        red_arg l_Lean_Lsp_RpcWireFormat_v1_elim___redArg(x3 borrowed) boxed l_Lean_Lsp_RpcWireFormat_v1_elim___redArg___boxed;
+    }
+    port "Lean.Lsp.RpcWireFormat.ctorElim" = crate::derived::lean_lsp_rpc_wire_format_ctor_elim {
+        fn l_Lean_Lsp_RpcWireFormat_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: u8 as lean_types::lean::server::rpc::basic::RpcWireFormat, x3: _ O, x4: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Lsp_RpcWireFormat_ctorElim___boxed;
+        red_arg l_Lean_Lsp_RpcWireFormat_ctorElim___redArg(x4 borrowed) boxed l_Lean_Lsp_RpcWireFormat_ctorElim___redArg___boxed;
+    }
+    port "Lean.Lsp.RpcWireFormat.v0.elim" = crate::derived::lean_lsp_rpc_wire_format_v0_elim {
+        fn l_Lean_Lsp_RpcWireFormat_v0_elim(x0: _ O, x1: u8 as lean_types::lean::server::rpc::basic::RpcWireFormat, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Lsp_RpcWireFormat_v0_elim___boxed;
+        red_arg l_Lean_Lsp_RpcWireFormat_v0_elim___redArg(x3 borrowed) boxed l_Lean_Lsp_RpcWireFormat_v0_elim___redArg___boxed;
+    }
     port "Lean.Lsp.RpcWireFormat.refFieldName" = crate::server::rpc::basic::rpc_wire_format_ref_field_name {
         fn l_Lean_Lsp_RpcWireFormat_refFieldName(x0: u8 as lean_types::lean::server::rpc::basic::RpcWireFormat) -> lean_obj::LString;
         boxed l_Lean_Lsp_RpcWireFormat_refFieldName___boxed;
@@ -4008,6 +4120,78 @@ lean_obj::export! {
         fn l_Lean_Server_Test_Runner_Client_instToJsonWidgetInstance_toJson(x0: lean_types::lean::server::test::runner::WidgetInstance) -> lean_types::lean::data::json::basic::Json;
     }
     global l_Lean_Server_Test_Runner_Client_instToJsonWidgetInstance = crate::derived::lean_server_test_runner_client_inst_to_json_widget_instance;
+    port "Lean.Server.Test.Runner.Client.StrictOrLazy.ctorElim" = crate::derived::lean_server_test_runner_client_strict_or_lazy_ctor_elim {
+        fn l_Lean_Server_Test_Runner_Client_StrictOrLazy_ctorElim(x0: _ O, x1: _ O, x2: _ O, x3: &lean_obj::Nat, x4: lean_types::lean::server::test::runner::StrictOrLazy<lean_obj::Obj, lean_obj::Obj>, x5: _ O, x6: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Server_Test_Runner_Client_StrictOrLazy_ctorElim___boxed;
+        red_arg l_Lean_Server_Test_Runner_Client_StrictOrLazy_ctorElim___redArg(x4, x6);
+    }
+    port "Lean.Server.Test.Runner.Client.MsgEmbed.trace.elim" = crate::derived::lean_server_test_runner_client_msg_embed_trace_elim {
+        fn l_Lean_Server_Test_Runner_Client_MsgEmbed_trace_elim(x0: _ O, x1: lean_types::lean::server::test::runner::MsgEmbed, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Server_Test_Runner_Client_MsgEmbed_trace_elim___redArg(x1, x3);
+    }
+    port "Lean.Server.Test.Runner.Client.HighlightedSubexprInfo.ctorElim" = crate::derived::lean_server_test_runner_client_highlighted_subexpr_info_ctor_elim {
+        fn l_Lean_Server_Test_Runner_Client_HighlightedSubexprInfo_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_types::lean::server::test::runner::HighlightedSubexprInfo, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Server_Test_Runner_Client_HighlightedSubexprInfo_ctorElim___boxed;
+        red_arg l_Lean_Server_Test_Runner_Client_HighlightedSubexprInfo_ctorElim___redArg(x2, x4);
+    }
+    port "Lean.Server.Test.Runner.Client.HighlightedSubexprInfo.highlighted.elim" = crate::derived::lean_server_test_runner_client_highlighted_subexpr_info_highlighted_elim {
+        fn l_Lean_Server_Test_Runner_Client_HighlightedSubexprInfo_highlighted_elim(x0: _ O, x1: lean_types::lean::server::test::runner::HighlightedSubexprInfo, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Server_Test_Runner_Client_HighlightedSubexprInfo_highlighted_elim___redArg(x1, x3);
+    }
+    port "Lean.Server.Test.Runner.Client.StrictOrLazy.strict.elim" = crate::derived::lean_server_test_runner_client_strict_or_lazy_strict_elim {
+        fn l_Lean_Server_Test_Runner_Client_StrictOrLazy_strict_elim(x0: _ O, x1: _ O, x2: _ O, x3: lean_types::lean::server::test::runner::StrictOrLazy<lean_obj::Obj, lean_obj::Obj>, x4: _ O, x5: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Server_Test_Runner_Client_StrictOrLazy_strict_elim___redArg(x3, x5);
+    }
+    port "Lean.Server.Test.Runner.Client.HighlightedMsgEmbed.trace.elim" = crate::derived::lean_server_test_runner_client_highlighted_msg_embed_trace_elim {
+        fn l_Lean_Server_Test_Runner_Client_HighlightedMsgEmbed_trace_elim(x0: _ O, x1: lean_types::lean::server::test::runner::HighlightedMsgEmbed, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Server_Test_Runner_Client_HighlightedMsgEmbed_trace_elim___redArg(x1, x3);
+    }
+    port "Lean.Server.Test.Runner.Client.HighlightedMsgEmbed.widget.elim" = crate::derived::lean_server_test_runner_client_highlighted_msg_embed_widget_elim {
+        fn l_Lean_Server_Test_Runner_Client_HighlightedMsgEmbed_widget_elim(x0: _ O, x1: lean_types::lean::server::test::runner::HighlightedMsgEmbed, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Server_Test_Runner_Client_HighlightedMsgEmbed_widget_elim___redArg(x1, x3);
+    }
+    port "Lean.Server.Test.Runner.Client.HighlightedMsgEmbed.ctorElim" = crate::derived::lean_server_test_runner_client_highlighted_msg_embed_ctor_elim {
+        fn l_Lean_Server_Test_Runner_Client_HighlightedMsgEmbed_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_types::lean::server::test::runner::HighlightedMsgEmbed, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Server_Test_Runner_Client_HighlightedMsgEmbed_ctorElim___boxed;
+        red_arg l_Lean_Server_Test_Runner_Client_HighlightedMsgEmbed_ctorElim___redArg(x2, x4);
+    }
+    port "Lean.Server.Test.Runner.Client.MsgEmbed.goal.elim" = crate::derived::lean_server_test_runner_client_msg_embed_goal_elim {
+        fn l_Lean_Server_Test_Runner_Client_MsgEmbed_goal_elim(x0: _ O, x1: lean_types::lean::server::test::runner::MsgEmbed, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Server_Test_Runner_Client_MsgEmbed_goal_elim___redArg(x1, x3);
+    }
+    port "Lean.Server.Test.Runner.Client.HighlightedMsgEmbed.goal.elim" = crate::derived::lean_server_test_runner_client_highlighted_msg_embed_goal_elim {
+        fn l_Lean_Server_Test_Runner_Client_HighlightedMsgEmbed_goal_elim(x0: _ O, x1: lean_types::lean::server::test::runner::HighlightedMsgEmbed, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Server_Test_Runner_Client_HighlightedMsgEmbed_goal_elim___redArg(x1, x3);
+    }
+    port "Lean.Server.Test.Runner.Client.HighlightedSubexprInfo.subexpr.elim" = crate::derived::lean_server_test_runner_client_highlighted_subexpr_info_subexpr_elim {
+        fn l_Lean_Server_Test_Runner_Client_HighlightedSubexprInfo_subexpr_elim(x0: _ O, x1: lean_types::lean::server::test::runner::HighlightedSubexprInfo, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Server_Test_Runner_Client_HighlightedSubexprInfo_subexpr_elim___redArg(x1, x3);
+    }
+    port "Lean.Server.Test.Runner.Client.StrictOrLazy.lazy.elim" = crate::derived::lean_server_test_runner_client_strict_or_lazy_lazy_elim {
+        fn l_Lean_Server_Test_Runner_Client_StrictOrLazy_lazy_elim(x0: _ O, x1: _ O, x2: _ O, x3: lean_types::lean::server::test::runner::StrictOrLazy<lean_obj::Obj, lean_obj::Obj>, x4: _ O, x5: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Server_Test_Runner_Client_StrictOrLazy_lazy_elim___redArg(x3, x5);
+    }
+    port "Lean.Server.Test.Runner.Client.MsgEmbed.widget.elim" = crate::derived::lean_server_test_runner_client_msg_embed_widget_elim {
+        fn l_Lean_Server_Test_Runner_Client_MsgEmbed_widget_elim(x0: _ O, x1: lean_types::lean::server::test::runner::MsgEmbed, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Server_Test_Runner_Client_MsgEmbed_widget_elim___redArg(x1, x3);
+    }
+    port "Lean.Server.Test.Runner.Client.MsgEmbed.expr.elim" = crate::derived::lean_server_test_runner_client_msg_embed_expr_elim {
+        fn l_Lean_Server_Test_Runner_Client_MsgEmbed_expr_elim(x0: _ O, x1: lean_types::lean::server::test::runner::MsgEmbed, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Server_Test_Runner_Client_MsgEmbed_expr_elim___redArg(x1, x3);
+    }
+    port "Lean.Server.Test.Runner.Client.HighlightedMsgEmbed.expr.elim" = crate::derived::lean_server_test_runner_client_highlighted_msg_embed_expr_elim {
+        fn l_Lean_Server_Test_Runner_Client_HighlightedMsgEmbed_expr_elim(x0: _ O, x1: lean_types::lean::server::test::runner::HighlightedMsgEmbed, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Server_Test_Runner_Client_HighlightedMsgEmbed_expr_elim___redArg(x1, x3);
+    }
+    port "Lean.Server.Test.Runner.Client.MsgEmbed.ctorElim" = crate::derived::lean_server_test_runner_client_msg_embed_ctor_elim {
+        fn l_Lean_Server_Test_Runner_Client_MsgEmbed_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_types::lean::server::test::runner::MsgEmbed, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Server_Test_Runner_Client_MsgEmbed_ctorElim___boxed;
+        red_arg l_Lean_Server_Test_Runner_Client_MsgEmbed_ctorElim___redArg(x2, x4);
+    }
+    port "Lean.Server.Test.Runner.Client.HighlightedMsgEmbed.highlighted.elim" = crate::derived::lean_server_test_runner_client_highlighted_msg_embed_highlighted_elim {
+        fn l_Lean_Server_Test_Runner_Client_HighlightedMsgEmbed_highlighted_elim(x0: _ O, x1: lean_types::lean::server::test::runner::HighlightedMsgEmbed, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Server_Test_Runner_Client_HighlightedMsgEmbed_highlighted_elim___redArg(x1, x3);
+    }
     port "Lean.Server.Test.Runner.Client.NormalizeM.run" = crate::server::test::runner::normalize_m_run {
         fn l_Lean_Server_Test_Runner_Client_NormalizeM_run(x0: _ O, x1: lean_obj::Obj, x2: lean_types::lean::server::test::runner::NormalizeState) -> lean_obj::Obj;
         red_arg l_Lean_Server_Test_Runner_Client_NormalizeM_run___redArg(x1, x2);
@@ -4352,46 +4536,6 @@ lean_obj::export! {
         l_Lean_Server_Watchdog_LogMsg_deserialized_elim___redArg(O, O) -> O; // Lean.Server.Watchdog.LogMsg.deserialized.elim._redArg def (Object, TObject) : TObject
         l_Lean_Server_Watchdog_LogMsg_serialized_elim(O, O, O, O) -> O; // Lean.Server.Watchdog.LogMsg.serialized.elim def (Erased, Object, Erased, TObject) : TObject
         l_Lean_Server_Watchdog_LogMsg_serialized_elim___redArg(O, O) -> O; // Lean.Server.Watchdog.LogMsg.serialized.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Server_Watchdog_ServerEvent_clientError_elim(O, O, O, O) -> O; // Lean.Server.Watchdog.ServerEvent.clientError.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Server_Watchdog_ServerEvent_clientError_elim___redArg(O, O) -> O; // Lean.Server.Watchdog.ServerEvent.clientError.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Server_Watchdog_ServerEvent_clientMsg_elim(O, O, O, O) -> O; // Lean.Server.Watchdog.ServerEvent.clientMsg.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Server_Watchdog_ServerEvent_clientMsg_elim___redArg(O, O) -> O; // Lean.Server.Watchdog.ServerEvent.clientMsg.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Server_Watchdog_ServerEvent_ctorElim(O, O, O, O, O) -> O; // Lean.Server.Watchdog.ServerEvent.ctorElim def (Erased, @& TObject, Object, Erased, TObject) : TObject
-        l_Lean_Server_Watchdog_ServerEvent_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Server.Watchdog.ServerEvent.ctorElim (boxed)
-        l_Lean_Server_Watchdog_ServerEvent_ctorElim___redArg(O, O) -> O; // Lean.Server.Watchdog.ServerEvent.ctorElim._redArg def (Object, TObject) : TObject
-        l_Lean_Server_Watchdog_ServerEvent_workerEvent_elim(O, O, O, O) -> O; // Lean.Server.Watchdog.ServerEvent.workerEvent.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Server_Watchdog_ServerEvent_workerEvent_elim___redArg(O, O) -> O; // Lean.Server.Watchdog.ServerEvent.workerEvent.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Server_Watchdog_WorkerEvent_crashed_elim(O, O, O, O) -> O; // Lean.Server.Watchdog.WorkerEvent.crashed.elim def (Erased, TObject, Erased, TObject) : TObject
-        l_Lean_Server_Watchdog_WorkerEvent_crashed_elim___redArg(O, O) -> O; // Lean.Server.Watchdog.WorkerEvent.crashed.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_Server_Watchdog_WorkerEvent_ctorElim(O, O, O, O, O) -> O; // Lean.Server.Watchdog.WorkerEvent.ctorElim def (Erased, @& TObject, TObject, Erased, TObject) : TObject
-        l_Lean_Server_Watchdog_WorkerEvent_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Server.Watchdog.WorkerEvent.ctorElim (boxed)
-        l_Lean_Server_Watchdog_WorkerEvent_ctorElim___redArg(O, O) -> O; // Lean.Server.Watchdog.WorkerEvent.ctorElim._redArg def (TObject, TObject) : TObject
-        l_Lean_Server_Watchdog_WorkerEvent_importsChanged_elim(O, O, O, O) -> O; // Lean.Server.Watchdog.WorkerEvent.importsChanged.elim def (Erased, TObject, Erased, TObject) : TObject
-        l_Lean_Server_Watchdog_WorkerEvent_importsChanged_elim___redArg(O, O) -> O; // Lean.Server.Watchdog.WorkerEvent.importsChanged.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_Server_Watchdog_WorkerEvent_ioError_elim(O, O, O, O) -> O; // Lean.Server.Watchdog.WorkerEvent.ioError.elim def (Erased, TObject, Erased, TObject) : TObject
-        l_Lean_Server_Watchdog_WorkerEvent_ioError_elim___redArg(O, O) -> O; // Lean.Server.Watchdog.WorkerEvent.ioError.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_Server_Watchdog_WorkerEvent_terminated_elim(O, O, O, O) -> O; // Lean.Server.Watchdog.WorkerEvent.terminated.elim def (Erased, TObject, Erased, TObject) : TObject
-        l_Lean_Server_Watchdog_WorkerEvent_terminated_elim___redArg(O, O) -> O; // Lean.Server.Watchdog.WorkerEvent.terminated.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_Server_Watchdog_WorkerState_cannotWrite_elim(O, u8, O, O) -> O; // Lean.Server.Watchdog.WorkerState.cannotWrite.elim def (Erased, UInt8, Erased, @& TObject) : TObject
-        l_Lean_Server_Watchdog_WorkerState_cannotWrite_elim___boxed(O, O, O, O) -> O; // Lean.Server.Watchdog.WorkerState.cannotWrite.elim (boxed)
-        l_Lean_Server_Watchdog_WorkerState_cannotWrite_elim___redArg(O) -> O; // Lean.Server.Watchdog.WorkerState.cannotWrite.elim._redArg def (@& TObject) : TObject
-        l_Lean_Server_Watchdog_WorkerState_cannotWrite_elim___redArg___boxed(O) -> O; // Lean.Server.Watchdog.WorkerState.cannotWrite.elim._redArg (boxed)
-        l_Lean_Server_Watchdog_WorkerState_crashed_elim(O, u8, O, O) -> O; // Lean.Server.Watchdog.WorkerState.crashed.elim def (Erased, UInt8, Erased, @& TObject) : TObject
-        l_Lean_Server_Watchdog_WorkerState_crashed_elim___boxed(O, O, O, O) -> O; // Lean.Server.Watchdog.WorkerState.crashed.elim (boxed)
-        l_Lean_Server_Watchdog_WorkerState_crashed_elim___redArg(O) -> O; // Lean.Server.Watchdog.WorkerState.crashed.elim._redArg def (@& TObject) : TObject
-        l_Lean_Server_Watchdog_WorkerState_crashed_elim___redArg___boxed(O) -> O; // Lean.Server.Watchdog.WorkerState.crashed.elim._redArg (boxed)
-        l_Lean_Server_Watchdog_WorkerState_ctorElim(O, O, u8, O, O) -> O; // Lean.Server.Watchdog.WorkerState.ctorElim def (Erased, @& TObject, UInt8, Erased, @& TObject) : TObject
-        l_Lean_Server_Watchdog_WorkerState_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Server.Watchdog.WorkerState.ctorElim (boxed)
-        l_Lean_Server_Watchdog_WorkerState_ctorElim___redArg(O) -> O; // Lean.Server.Watchdog.WorkerState.ctorElim._redArg def (@& TObject) : TObject
-        l_Lean_Server_Watchdog_WorkerState_ctorElim___redArg___boxed(O) -> O; // Lean.Server.Watchdog.WorkerState.ctorElim._redArg (boxed)
-        l_Lean_Server_Watchdog_WorkerState_running_elim(O, u8, O, O) -> O; // Lean.Server.Watchdog.WorkerState.running.elim def (Erased, UInt8, Erased, @& TObject) : TObject
-        l_Lean_Server_Watchdog_WorkerState_running_elim___boxed(O, O, O, O) -> O; // Lean.Server.Watchdog.WorkerState.running.elim (boxed)
-        l_Lean_Server_Watchdog_WorkerState_running_elim___redArg(O) -> O; // Lean.Server.Watchdog.WorkerState.running.elim._redArg def (@& TObject) : TObject
-        l_Lean_Server_Watchdog_WorkerState_running_elim___redArg___boxed(O) -> O; // Lean.Server.Watchdog.WorkerState.running.elim._redArg (boxed)
-        l_Lean_Server_Watchdog_WorkerState_terminating_elim(O, u8, O, O) -> O; // Lean.Server.Watchdog.WorkerState.terminating.elim def (Erased, UInt8, Erased, @& TObject) : TObject
-        l_Lean_Server_Watchdog_WorkerState_terminating_elim___boxed(O, O, O, O) -> O; // Lean.Server.Watchdog.WorkerState.terminating.elim (boxed)
-        l_Lean_Server_Watchdog_WorkerState_terminating_elim___redArg(O) -> O; // Lean.Server.Watchdog.WorkerState.terminating.elim._redArg def (@& TObject) : TObject
-        l_Lean_Server_Watchdog_WorkerState_terminating_elim___redArg___boxed(O) -> O; // Lean.Server.Watchdog.WorkerState.terminating.elim._redArg (boxed)
     ];
     aliases [];
     globals [];
@@ -4411,6 +4555,69 @@ lean_obj::export! {
     global l_Lean_Server_Watchdog_instInhabitedRequestData_default = crate::derived::lean_server_watchdog_inst_inhabited_request_data_default;
     global l_Lean_Server_Watchdog_instInhabitedRequestQueueMap = crate::derived::lean_server_watchdog_inst_inhabited_request_queue_map;
     global l_Lean_Server_Watchdog_instInhabitedRequestQueueMap_default = crate::derived::lean_server_watchdog_inst_inhabited_request_queue_map_default;
+    port "Lean.Server.Watchdog.ServerEvent.clientError.elim" = crate::derived::lean_server_watchdog_server_event_client_error_elim {
+        fn l_Lean_Server_Watchdog_ServerEvent_clientError_elim(x0: _ O, x1: lean_types::lean::server::watchdog::ServerEvent, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Server_Watchdog_ServerEvent_clientError_elim___redArg(x1, x3);
+    }
+    port "Lean.Server.Watchdog.WorkerState.cannotWrite.elim" = crate::derived::lean_server_watchdog_worker_state_cannot_write_elim {
+        fn l_Lean_Server_Watchdog_WorkerState_cannotWrite_elim(x0: _ O, x1: u8 as lean_types::lean::server::watchdog::WorkerState, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Server_Watchdog_WorkerState_cannotWrite_elim___boxed;
+        red_arg l_Lean_Server_Watchdog_WorkerState_cannotWrite_elim___redArg(x3 borrowed) boxed l_Lean_Server_Watchdog_WorkerState_cannotWrite_elim___redArg___boxed;
+    }
+    port "Lean.Server.Watchdog.ServerEvent.workerEvent.elim" = crate::derived::lean_server_watchdog_server_event_worker_event_elim {
+        fn l_Lean_Server_Watchdog_ServerEvent_workerEvent_elim(x0: _ O, x1: lean_types::lean::server::watchdog::ServerEvent, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Server_Watchdog_ServerEvent_workerEvent_elim___redArg(x1, x3);
+    }
+    port "Lean.Server.Watchdog.WorkerState.ctorElim" = crate::derived::lean_server_watchdog_worker_state_ctor_elim {
+        fn l_Lean_Server_Watchdog_WorkerState_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: u8 as lean_types::lean::server::watchdog::WorkerState, x3: _ O, x4: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Server_Watchdog_WorkerState_ctorElim___boxed;
+        red_arg l_Lean_Server_Watchdog_WorkerState_ctorElim___redArg(x4 borrowed) boxed l_Lean_Server_Watchdog_WorkerState_ctorElim___redArg___boxed;
+    }
+    port "Lean.Server.Watchdog.WorkerEvent.terminated.elim" = crate::derived::lean_server_watchdog_worker_event_terminated_elim {
+        fn l_Lean_Server_Watchdog_WorkerEvent_terminated_elim(x0: _ O, x1: lean_types::lean::server::watchdog::WorkerEvent, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Server_Watchdog_WorkerEvent_terminated_elim___redArg(x1, x3);
+    }
+    port "Lean.Server.Watchdog.WorkerState.running.elim" = crate::derived::lean_server_watchdog_worker_state_running_elim {
+        fn l_Lean_Server_Watchdog_WorkerState_running_elim(x0: _ O, x1: u8 as lean_types::lean::server::watchdog::WorkerState, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Server_Watchdog_WorkerState_running_elim___boxed;
+        red_arg l_Lean_Server_Watchdog_WorkerState_running_elim___redArg(x3 borrowed) boxed l_Lean_Server_Watchdog_WorkerState_running_elim___redArg___boxed;
+    }
+    port "Lean.Server.Watchdog.WorkerState.crashed.elim" = crate::derived::lean_server_watchdog_worker_state_crashed_elim {
+        fn l_Lean_Server_Watchdog_WorkerState_crashed_elim(x0: _ O, x1: u8 as lean_types::lean::server::watchdog::WorkerState, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Server_Watchdog_WorkerState_crashed_elim___boxed;
+        red_arg l_Lean_Server_Watchdog_WorkerState_crashed_elim___redArg(x3 borrowed) boxed l_Lean_Server_Watchdog_WorkerState_crashed_elim___redArg___boxed;
+    }
+    port "Lean.Server.Watchdog.ServerEvent.ctorElim" = crate::derived::lean_server_watchdog_server_event_ctor_elim {
+        fn l_Lean_Server_Watchdog_ServerEvent_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_types::lean::server::watchdog::ServerEvent, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Server_Watchdog_ServerEvent_ctorElim___boxed;
+        red_arg l_Lean_Server_Watchdog_ServerEvent_ctorElim___redArg(x2, x4);
+    }
+    port "Lean.Server.Watchdog.WorkerState.terminating.elim" = crate::derived::lean_server_watchdog_worker_state_terminating_elim {
+        fn l_Lean_Server_Watchdog_WorkerState_terminating_elim(x0: _ O, x1: u8 as lean_types::lean::server::watchdog::WorkerState, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Server_Watchdog_WorkerState_terminating_elim___boxed;
+        red_arg l_Lean_Server_Watchdog_WorkerState_terminating_elim___redArg(x3 borrowed) boxed l_Lean_Server_Watchdog_WorkerState_terminating_elim___redArg___boxed;
+    }
+    port "Lean.Server.Watchdog.WorkerEvent.ioError.elim" = crate::derived::lean_server_watchdog_worker_event_io_error_elim {
+        fn l_Lean_Server_Watchdog_WorkerEvent_ioError_elim(x0: _ O, x1: lean_types::lean::server::watchdog::WorkerEvent, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Server_Watchdog_WorkerEvent_ioError_elim___redArg(x1, x3);
+    }
+    port "Lean.Server.Watchdog.ServerEvent.clientMsg.elim" = crate::derived::lean_server_watchdog_server_event_client_msg_elim {
+        fn l_Lean_Server_Watchdog_ServerEvent_clientMsg_elim(x0: _ O, x1: lean_types::lean::server::watchdog::ServerEvent, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Server_Watchdog_ServerEvent_clientMsg_elim___redArg(x1, x3);
+    }
+    port "Lean.Server.Watchdog.WorkerEvent.importsChanged.elim" = crate::derived::lean_server_watchdog_worker_event_imports_changed_elim {
+        fn l_Lean_Server_Watchdog_WorkerEvent_importsChanged_elim(x0: _ O, x1: lean_types::lean::server::watchdog::WorkerEvent, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Server_Watchdog_WorkerEvent_importsChanged_elim___redArg(x1, x3);
+    }
+    port "Lean.Server.Watchdog.WorkerEvent.crashed.elim" = crate::derived::lean_server_watchdog_worker_event_crashed_elim {
+        fn l_Lean_Server_Watchdog_WorkerEvent_crashed_elim(x0: _ O, x1: lean_types::lean::server::watchdog::WorkerEvent, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Server_Watchdog_WorkerEvent_crashed_elim___redArg(x1, x3);
+    }
+    port "Lean.Server.Watchdog.WorkerEvent.ctorElim" = crate::derived::lean_server_watchdog_worker_event_ctor_elim {
+        fn l_Lean_Server_Watchdog_WorkerEvent_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_types::lean::server::watchdog::WorkerEvent, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Server_Watchdog_WorkerEvent_ctorElim___boxed;
+        red_arg l_Lean_Server_Watchdog_WorkerEvent_ctorElim___redArg(x2, x4);
+    }
     port "Lean.Server.Watchdog.parseParams" = crate::server::watchdog::parse_params {
         fn l_Lean_Server_Watchdog_parseParams(x0: _ O, x1: lean_types::lean::data::json::from_to_json::basic::FromJson<lean_obj::Obj>, x2: lean_types::lean::data::json::basic::Json, x3: void) -> eio lean_obj::Obj;
         boxed l_Lean_Server_Watchdog_parseParams___boxed;
@@ -5025,34 +5232,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Widget_TaggedText, runtime_initialize_Lean_Widget_Basic] meta [];
     forward [
-        l_Lean_Widget_DiffTag_ctorElim(O, O, u8, O, O) -> O; // Lean.Widget.DiffTag.ctorElim def (Erased, @& TObject, UInt8, Erased, @& TObject) : TObject
-        l_Lean_Widget_DiffTag_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Widget.DiffTag.ctorElim (boxed)
-        l_Lean_Widget_DiffTag_ctorElim___redArg(O) -> O; // Lean.Widget.DiffTag.ctorElim._redArg def (@& TObject) : TObject
-        l_Lean_Widget_DiffTag_ctorElim___redArg___boxed(O) -> O; // Lean.Widget.DiffTag.ctorElim._redArg (boxed)
-        l_Lean_Widget_DiffTag_wasChanged_elim(O, u8, O, O) -> O; // Lean.Widget.DiffTag.wasChanged.elim def (Erased, UInt8, Erased, @& TObject) : TObject
-        l_Lean_Widget_DiffTag_wasChanged_elim___boxed(O, O, O, O) -> O; // Lean.Widget.DiffTag.wasChanged.elim (boxed)
-        l_Lean_Widget_DiffTag_wasChanged_elim___redArg(O) -> O; // Lean.Widget.DiffTag.wasChanged.elim._redArg def (@& TObject) : TObject
-        l_Lean_Widget_DiffTag_wasChanged_elim___redArg___boxed(O) -> O; // Lean.Widget.DiffTag.wasChanged.elim._redArg (boxed)
-        l_Lean_Widget_DiffTag_wasDeleted_elim(O, u8, O, O) -> O; // Lean.Widget.DiffTag.wasDeleted.elim def (Erased, UInt8, Erased, @& TObject) : TObject
-        l_Lean_Widget_DiffTag_wasDeleted_elim___boxed(O, O, O, O) -> O; // Lean.Widget.DiffTag.wasDeleted.elim (boxed)
-        l_Lean_Widget_DiffTag_wasDeleted_elim___redArg(O) -> O; // Lean.Widget.DiffTag.wasDeleted.elim._redArg def (@& TObject) : TObject
-        l_Lean_Widget_DiffTag_wasDeleted_elim___redArg___boxed(O) -> O; // Lean.Widget.DiffTag.wasDeleted.elim._redArg (boxed)
-        l_Lean_Widget_DiffTag_wasInserted_elim(O, u8, O, O) -> O; // Lean.Widget.DiffTag.wasInserted.elim def (Erased, UInt8, Erased, @& TObject) : TObject
-        l_Lean_Widget_DiffTag_wasInserted_elim___boxed(O, O, O, O) -> O; // Lean.Widget.DiffTag.wasInserted.elim (boxed)
-        l_Lean_Widget_DiffTag_wasInserted_elim___redArg(O) -> O; // Lean.Widget.DiffTag.wasInserted.elim._redArg def (@& TObject) : TObject
-        l_Lean_Widget_DiffTag_wasInserted_elim___redArg___boxed(O) -> O; // Lean.Widget.DiffTag.wasInserted.elim._redArg (boxed)
-        l_Lean_Widget_DiffTag_willChange_elim(O, u8, O, O) -> O; // Lean.Widget.DiffTag.willChange.elim def (Erased, UInt8, Erased, @& TObject) : TObject
-        l_Lean_Widget_DiffTag_willChange_elim___boxed(O, O, O, O) -> O; // Lean.Widget.DiffTag.willChange.elim (boxed)
-        l_Lean_Widget_DiffTag_willChange_elim___redArg(O) -> O; // Lean.Widget.DiffTag.willChange.elim._redArg def (@& TObject) : TObject
-        l_Lean_Widget_DiffTag_willChange_elim___redArg___boxed(O) -> O; // Lean.Widget.DiffTag.willChange.elim._redArg (boxed)
-        l_Lean_Widget_DiffTag_willDelete_elim(O, u8, O, O) -> O; // Lean.Widget.DiffTag.willDelete.elim def (Erased, UInt8, Erased, @& TObject) : TObject
-        l_Lean_Widget_DiffTag_willDelete_elim___boxed(O, O, O, O) -> O; // Lean.Widget.DiffTag.willDelete.elim (boxed)
-        l_Lean_Widget_DiffTag_willDelete_elim___redArg(O) -> O; // Lean.Widget.DiffTag.willDelete.elim._redArg def (@& TObject) : TObject
-        l_Lean_Widget_DiffTag_willDelete_elim___redArg___boxed(O) -> O; // Lean.Widget.DiffTag.willDelete.elim._redArg (boxed)
-        l_Lean_Widget_DiffTag_willInsert_elim(O, u8, O, O) -> O; // Lean.Widget.DiffTag.willInsert.elim def (Erased, UInt8, Erased, @& TObject) : TObject
-        l_Lean_Widget_DiffTag_willInsert_elim___boxed(O, O, O, O) -> O; // Lean.Widget.DiffTag.willInsert.elim (boxed)
-        l_Lean_Widget_DiffTag_willInsert_elim___redArg(O) -> O; // Lean.Widget.DiffTag.willInsert.elim._redArg def (@& TObject) : TObject
-        l_Lean_Widget_DiffTag_willInsert_elim___redArg___boxed(O) -> O; // Lean.Widget.DiffTag.willInsert.elim._redArg (boxed)
         l_Lean_Widget_instRpcEncodableSubexprInfo_dec_00___x40_Lean_Widget_InteractiveCode_3233133395____hygCtx___hyg_1_(O, O) -> O; // Lean.Widget.instRpcEncodableSubexprInfo.dec._@.Lean.Widget.InteractiveCode.3233133395._hygCtx._hyg.1 def (TObject, @& Object) : Object
         l_Lean_Widget_instRpcEncodableSubexprInfo_dec_00___x40_Lean_Widget_InteractiveCode_3233133395____hygCtx___hyg_1____boxed(O, O) -> O; // Lean.Widget.instRpcEncodableSubexprInfo.dec._@.Lean.Widget.InteractiveCode.3233133395._hygCtx._hyg.1 (boxed)
         l_Lean_Widget_instRpcEncodableSubexprInfo_enc_00___x40_Lean_Widget_InteractiveCode_3233133395____hygCtx___hyg_1_(O, O) -> O; // Lean.Widget.instRpcEncodableSubexprInfo.enc._@.Lean.Widget.InteractiveCode.3233133395._hygCtx._hyg.1 def (Object, Object) : Object
@@ -5070,6 +5249,41 @@ lean_obj::export! {
         boxed l_Lean_Widget_instToJsonDiffTag_toJson___boxed;
     }
     global l_Lean_Widget_instToJsonDiffTag = crate::derived::lean_widget_inst_to_json_diff_tag;
+    port "Lean.Widget.DiffTag.ctorElim" = crate::derived::lean_widget_diff_tag_ctor_elim {
+        fn l_Lean_Widget_DiffTag_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: u8 as lean_types::lean::widget::interactive_code::DiffTag, x3: _ O, x4: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Widget_DiffTag_ctorElim___boxed;
+        red_arg l_Lean_Widget_DiffTag_ctorElim___redArg(x4 borrowed) boxed l_Lean_Widget_DiffTag_ctorElim___redArg___boxed;
+    }
+    port "Lean.Widget.DiffTag.willInsert.elim" = crate::derived::lean_widget_diff_tag_will_insert_elim {
+        fn l_Lean_Widget_DiffTag_willInsert_elim(x0: _ O, x1: u8 as lean_types::lean::widget::interactive_code::DiffTag, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Widget_DiffTag_willInsert_elim___boxed;
+        red_arg l_Lean_Widget_DiffTag_willInsert_elim___redArg(x3 borrowed) boxed l_Lean_Widget_DiffTag_willInsert_elim___redArg___boxed;
+    }
+    port "Lean.Widget.DiffTag.willDelete.elim" = crate::derived::lean_widget_diff_tag_will_delete_elim {
+        fn l_Lean_Widget_DiffTag_willDelete_elim(x0: _ O, x1: u8 as lean_types::lean::widget::interactive_code::DiffTag, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Widget_DiffTag_willDelete_elim___boxed;
+        red_arg l_Lean_Widget_DiffTag_willDelete_elim___redArg(x3 borrowed) boxed l_Lean_Widget_DiffTag_willDelete_elim___redArg___boxed;
+    }
+    port "Lean.Widget.DiffTag.wasInserted.elim" = crate::derived::lean_widget_diff_tag_was_inserted_elim {
+        fn l_Lean_Widget_DiffTag_wasInserted_elim(x0: _ O, x1: u8 as lean_types::lean::widget::interactive_code::DiffTag, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Widget_DiffTag_wasInserted_elim___boxed;
+        red_arg l_Lean_Widget_DiffTag_wasInserted_elim___redArg(x3 borrowed) boxed l_Lean_Widget_DiffTag_wasInserted_elim___redArg___boxed;
+    }
+    port "Lean.Widget.DiffTag.willChange.elim" = crate::derived::lean_widget_diff_tag_will_change_elim {
+        fn l_Lean_Widget_DiffTag_willChange_elim(x0: _ O, x1: u8 as lean_types::lean::widget::interactive_code::DiffTag, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Widget_DiffTag_willChange_elim___boxed;
+        red_arg l_Lean_Widget_DiffTag_willChange_elim___redArg(x3 borrowed) boxed l_Lean_Widget_DiffTag_willChange_elim___redArg___boxed;
+    }
+    port "Lean.Widget.DiffTag.wasDeleted.elim" = crate::derived::lean_widget_diff_tag_was_deleted_elim {
+        fn l_Lean_Widget_DiffTag_wasDeleted_elim(x0: _ O, x1: u8 as lean_types::lean::widget::interactive_code::DiffTag, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Widget_DiffTag_wasDeleted_elim___boxed;
+        red_arg l_Lean_Widget_DiffTag_wasDeleted_elim___redArg(x3 borrowed) boxed l_Lean_Widget_DiffTag_wasDeleted_elim___redArg___boxed;
+    }
+    port "Lean.Widget.DiffTag.wasChanged.elim" = crate::derived::lean_widget_diff_tag_was_changed_elim {
+        fn l_Lean_Widget_DiffTag_wasChanged_elim(x0: _ O, x1: u8 as lean_types::lean::widget::interactive_code::DiffTag, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Widget_DiffTag_wasChanged_elim___boxed;
+        red_arg l_Lean_Widget_DiffTag_wasChanged_elim___redArg(x3 borrowed) boxed l_Lean_Widget_DiffTag_wasChanged_elim___redArg___boxed;
+    }
     port "Lean.Widget.CodeWithInfos.pretty" = crate::widget::interactive_code::code_with_infos_pretty {
         fn l_Lean_Widget_CodeWithInfos_pretty(x0: lean_types::lean::widget::tagged_text::TaggedText<lean_types::lean::widget::interactive_code::SubexprInfo>) -> lean_obj::LString;
     }
@@ -5107,24 +5321,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Server_Utils, runtime_initialize_Lean_Widget_InteractiveGoal, runtime_initialize_Init_Data_Array_Subarray_Split, runtime_initialize_Lean_Linter_UnusedVariables] meta [];
     forward [
-        l_Lean_Widget_MsgEmbed_ctorElim(O, O, O, O, O) -> O; // Lean.Widget.MsgEmbed.ctorElim def (Erased, @& TObject, Object, Erased, TObject) : TObject
-        l_Lean_Widget_MsgEmbed_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Widget.MsgEmbed.ctorElim (boxed)
-        l_Lean_Widget_MsgEmbed_ctorElim___redArg(O, O) -> O; // Lean.Widget.MsgEmbed.ctorElim._redArg def (Object, TObject) : TObject
-        l_Lean_Widget_MsgEmbed_expr_elim(O, O, O, O) -> O; // Lean.Widget.MsgEmbed.expr.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Widget_MsgEmbed_expr_elim___redArg(O, O) -> O; // Lean.Widget.MsgEmbed.expr.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Widget_MsgEmbed_goal_elim(O, O, O, O) -> O; // Lean.Widget.MsgEmbed.goal.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Widget_MsgEmbed_goal_elim___redArg(O, O) -> O; // Lean.Widget.MsgEmbed.goal.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Widget_MsgEmbed_trace_elim(O, O, O, O) -> O; // Lean.Widget.MsgEmbed.trace.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Widget_MsgEmbed_trace_elim___redArg(O, O) -> O; // Lean.Widget.MsgEmbed.trace.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Widget_MsgEmbed_widget_elim(O, O, O, O) -> O; // Lean.Widget.MsgEmbed.widget.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Widget_MsgEmbed_widget_elim___redArg(O, O) -> O; // Lean.Widget.MsgEmbed.widget.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Widget_StrictOrLazy_ctorElim(O, O, O, O, O, O, O) -> O; // Lean.Widget.StrictOrLazy.ctorElim def (Erased, Erased, Erased, @& TObject, Object, Erased, TObject) : TObject
-        l_Lean_Widget_StrictOrLazy_ctorElim___boxed(O, O, O, O, O, O, O) -> O; // Lean.Widget.StrictOrLazy.ctorElim (boxed)
-        l_Lean_Widget_StrictOrLazy_ctorElim___redArg(O, O) -> O; // Lean.Widget.StrictOrLazy.ctorElim._redArg def (Object, TObject) : TObject
-        l_Lean_Widget_StrictOrLazy_lazy_elim(O, O, O, O, O, O) -> O; // Lean.Widget.StrictOrLazy.lazy.elim def (Erased, Erased, Erased, Object, Erased, TObject) : TObject
-        l_Lean_Widget_StrictOrLazy_lazy_elim___redArg(O, O) -> O; // Lean.Widget.StrictOrLazy.lazy.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Widget_StrictOrLazy_strict_elim(O, O, O, O, O, O) -> O; // Lean.Widget.StrictOrLazy.strict.elim def (Erased, Erased, Erased, Object, Erased, TObject) : TObject
-        l_Lean_Widget_StrictOrLazy_strict_elim___redArg(O, O) -> O; // Lean.Widget.StrictOrLazy.strict.elim._redArg def (Object, TObject) : TObject
         l_Lean_Widget_instFromJsonRpcEncodablePacket_fromJson_00___x40_Lean_Widget_InteractiveDiagnostic_29703178____hygCtx___hyg_17_(O) -> O; // Lean.Widget.instFromJsonRpcEncodablePacket.fromJson._@.Lean.Widget.InteractiveDiagnostic.29703178._hygCtx._hyg.17 def (TObject) : Object
         l_Lean_Widget_instRpcEncodableDiagnosticWith(O, O) -> O; // Lean.Widget.instRpcEncodableDiagnosticWith def (Erased, Object) : Object
         l_Lean_Widget_instRpcEncodableDiagnosticWith___redArg(O) -> O; // Lean.Widget.instRpcEncodableDiagnosticWith._redArg def (Object) : Object
@@ -5152,6 +5348,40 @@ lean_obj::export! {
     port "Lean.Widget.instInhabitedStrictOrLazy.default" = crate::derived::lean_widget_inst_inhabited_strict_or_lazy_default {
         fn l_Lean_Widget_instInhabitedStrictOrLazy_default(x0: _ O, x1: _ O, x2: lean_types::init::prelude::Inhabited<lean_obj::Obj>) -> lean_types::lean::widget::interactive_diagnostic::StrictOrLazy<lean_obj::Obj, lean_obj::Obj>;
         red_arg l_Lean_Widget_instInhabitedStrictOrLazy_default___redArg(x2);
+    }
+    port "Lean.Widget.MsgEmbed.goal.elim" = crate::derived::lean_widget_msg_embed_goal_elim {
+        fn l_Lean_Widget_MsgEmbed_goal_elim(x0: _ O, x1: lean_types::lean::widget::interactive_diagnostic::MsgEmbed, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Widget_MsgEmbed_goal_elim___redArg(x1, x3);
+    }
+    port "Lean.Widget.StrictOrLazy.lazy.elim" = crate::derived::lean_widget_strict_or_lazy_lazy_elim {
+        fn l_Lean_Widget_StrictOrLazy_lazy_elim(x0: _ O, x1: _ O, x2: _ O, x3: lean_types::lean::widget::interactive_diagnostic::StrictOrLazy<lean_obj::Obj, lean_obj::Obj>, x4: _ O, x5: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Widget_StrictOrLazy_lazy_elim___redArg(x3, x5);
+    }
+    port "Lean.Widget.MsgEmbed.widget.elim" = crate::derived::lean_widget_msg_embed_widget_elim {
+        fn l_Lean_Widget_MsgEmbed_widget_elim(x0: _ O, x1: lean_types::lean::widget::interactive_diagnostic::MsgEmbed, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Widget_MsgEmbed_widget_elim___redArg(x1, x3);
+    }
+    port "Lean.Widget.MsgEmbed.trace.elim" = crate::derived::lean_widget_msg_embed_trace_elim {
+        fn l_Lean_Widget_MsgEmbed_trace_elim(x0: _ O, x1: lean_types::lean::widget::interactive_diagnostic::MsgEmbed, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Widget_MsgEmbed_trace_elim___redArg(x1, x3);
+    }
+    port "Lean.Widget.MsgEmbed.expr.elim" = crate::derived::lean_widget_msg_embed_expr_elim {
+        fn l_Lean_Widget_MsgEmbed_expr_elim(x0: _ O, x1: lean_types::lean::widget::interactive_diagnostic::MsgEmbed, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Widget_MsgEmbed_expr_elim___redArg(x1, x3);
+    }
+    port "Lean.Widget.StrictOrLazy.strict.elim" = crate::derived::lean_widget_strict_or_lazy_strict_elim {
+        fn l_Lean_Widget_StrictOrLazy_strict_elim(x0: _ O, x1: _ O, x2: _ O, x3: lean_types::lean::widget::interactive_diagnostic::StrictOrLazy<lean_obj::Obj, lean_obj::Obj>, x4: _ O, x5: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Widget_StrictOrLazy_strict_elim___redArg(x3, x5);
+    }
+    port "Lean.Widget.MsgEmbed.ctorElim" = crate::derived::lean_widget_msg_embed_ctor_elim {
+        fn l_Lean_Widget_MsgEmbed_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_types::lean::widget::interactive_diagnostic::MsgEmbed, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Widget_MsgEmbed_ctorElim___boxed;
+        red_arg l_Lean_Widget_MsgEmbed_ctorElim___redArg(x2, x4);
+    }
+    port "Lean.Widget.StrictOrLazy.ctorElim" = crate::derived::lean_widget_strict_or_lazy_ctor_elim {
+        fn l_Lean_Widget_StrictOrLazy_ctorElim(x0: _ O, x1: _ O, x2: _ O, x3: &lean_obj::Nat, x4: lean_types::lean::widget::interactive_diagnostic::StrictOrLazy<lean_obj::Obj, lean_obj::Obj>, x5: _ O, x6: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Widget_StrictOrLazy_ctorElim___boxed;
+        red_arg l_Lean_Widget_StrictOrLazy_ctorElim___redArg(x4, x6);
     }
     port "Lean.Widget.InteractiveDiagnostic.toDiagnostic" = crate::widget::interactive_diagnostic::interactive_diagnostic_to_diagnostic {
         fn l_Lean_Widget_InteractiveDiagnostic_toDiagnostic(x0: lean_types::lean::data::lsp::diagnostics::DiagnosticWith<lean_types::lean::widget::tagged_text::TaggedText<lean_types::lean::widget::interactive_diagnostic::MsgEmbed>>) -> lean_types::lean::data::lsp::diagnostics::DiagnosticWith<lean_obj::LString>;
@@ -5273,15 +5503,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Server_Rpc_Basic, runtime_initialize_Init_Data_Array_GetLit, runtime_initialize_Init_Data_String_Length] meta [];
     forward [
-        l_Lean_Widget_TaggedText_append_elim(O, O, O, O, O) -> O; // Lean.Widget.TaggedText.append.elim def (Erased, Erased, Object, Erased, TObject) : TObject
-        l_Lean_Widget_TaggedText_append_elim___redArg(O, O) -> O; // Lean.Widget.TaggedText.append.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Widget_TaggedText_ctorElim(O, O, O, O, O, O) -> O; // Lean.Widget.TaggedText.ctorElim def (Erased, Erased, @& TObject, Object, Erased, TObject) : TObject
-        l_Lean_Widget_TaggedText_ctorElim___boxed(O, O, O, O, O, O) -> O; // Lean.Widget.TaggedText.ctorElim (boxed)
-        l_Lean_Widget_TaggedText_ctorElim___redArg(O, O) -> O; // Lean.Widget.TaggedText.ctorElim._redArg def (Object, TObject) : TObject
-        l_Lean_Widget_TaggedText_tag_elim(O, O, O, O, O) -> O; // Lean.Widget.TaggedText.tag.elim def (Erased, Erased, Object, Erased, TObject) : TObject
-        l_Lean_Widget_TaggedText_tag_elim___redArg(O, O) -> O; // Lean.Widget.TaggedText.tag.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Widget_TaggedText_text_elim(O, O, O, O, O) -> O; // Lean.Widget.TaggedText.text.elim def (Erased, Erased, Object, Erased, TObject) : TObject
-        l_Lean_Widget_TaggedText_text_elim___redArg(O, O) -> O; // Lean.Widget.TaggedText.text.elim._redArg def (Object, TObject) : TObject
         l_Lean_Widget_instBEqTaggedText(O, O) -> O; // Lean.Widget.instBEqTaggedText def (Erased, Object) : Object
         l_Lean_Widget_instBEqTaggedText___redArg(O) -> O; // Lean.Widget.instBEqTaggedText._redArg def (Object) : Object
         l_Lean_Widget_instBEqTaggedText_beq(O, O, O, O) -> u8; // Lean.Widget.instBEqTaggedText.beq def (Erased, Object, Object, Object) : UInt8
@@ -5316,6 +5537,23 @@ lean_obj::export! {
     port "Lean.Widget.instInhabitedTaggedText.default" = crate::derived::lean_widget_inst_inhabited_tagged_text_default {
         fn l_Lean_Widget_instInhabitedTaggedText_default(x0: _ O) -> lean_types::lean::widget::tagged_text::TaggedText<lean_obj::Obj>;
         red_arg l_Lean_Widget_instInhabitedTaggedText_default___redArg(void) boxed l_Lean_Widget_instInhabitedTaggedText_default___redArg___boxed;
+    }
+    port "Lean.Widget.TaggedText.ctorElim" = crate::derived::lean_widget_tagged_text_ctor_elim {
+        fn l_Lean_Widget_TaggedText_ctorElim(x0: _ O, x1: _ O, x2: &lean_obj::Nat, x3: lean_types::lean::widget::tagged_text::TaggedText<lean_obj::Obj>, x4: _ O, x5: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Widget_TaggedText_ctorElim___boxed;
+        red_arg l_Lean_Widget_TaggedText_ctorElim___redArg(x3, x5);
+    }
+    port "Lean.Widget.TaggedText.tag.elim" = crate::derived::lean_widget_tagged_text_tag_elim {
+        fn l_Lean_Widget_TaggedText_tag_elim(x0: _ O, x1: _ O, x2: lean_types::lean::widget::tagged_text::TaggedText<lean_obj::Obj>, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Widget_TaggedText_tag_elim___redArg(x2, x4);
+    }
+    port "Lean.Widget.TaggedText.append.elim" = crate::derived::lean_widget_tagged_text_append_elim {
+        fn l_Lean_Widget_TaggedText_append_elim(x0: _ O, x1: _ O, x2: lean_types::lean::widget::tagged_text::TaggedText<lean_obj::Obj>, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Widget_TaggedText_append_elim___redArg(x2, x4);
+    }
+    port "Lean.Widget.TaggedText.text.elim" = crate::derived::lean_widget_tagged_text_text_elim {
+        fn l_Lean_Widget_TaggedText_text_elim(x0: _ O, x1: _ O, x2: lean_types::lean::widget::tagged_text::TaggedText<lean_obj::Obj>, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Widget_TaggedText_text_elim___redArg(x2, x4);
     }
     port "Lean.Widget.TaggedText.appendText" = crate::widget::tagged_text::append_text {
         fn l_Lean_Widget_TaggedText_appendText(x0: _ O, x1: lean_obj::LString, x2: lean_types::lean::widget::tagged_text::TaggedText<lean_obj::Obj>) -> lean_types::lean::widget::tagged_text::TaggedText<lean_obj::Obj>;
@@ -5393,13 +5631,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Elab_Eval, runtime_initialize_Lean_Server_Rpc_RequestHandling, runtime_initialize_Lean_Language_Lean_Util] meta [];
     forward [
-        l_Lean_Widget_PanelWidgetsExtEntry_ctorElim(O, O, O, O, O) -> O; // Lean.Widget.PanelWidgetsExtEntry.ctorElim def (Erased, @& TObject, Object, Erased, TObject) : TObject
-        l_Lean_Widget_PanelWidgetsExtEntry_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Widget.PanelWidgetsExtEntry.ctorElim (boxed)
-        l_Lean_Widget_PanelWidgetsExtEntry_ctorElim___redArg(O, O) -> O; // Lean.Widget.PanelWidgetsExtEntry.ctorElim._redArg def (Object, TObject) : TObject
-        l_Lean_Widget_PanelWidgetsExtEntry_global_elim(O, O, O, O) -> O; // Lean.Widget.PanelWidgetsExtEntry.global.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Widget_PanelWidgetsExtEntry_global_elim___redArg(O, O) -> O; // Lean.Widget.PanelWidgetsExtEntry.global.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Widget_PanelWidgetsExtEntry_local_elim(O, O, O, O) -> O; // Lean.Widget.PanelWidgetsExtEntry.local.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Widget_PanelWidgetsExtEntry_local_elim___redArg(O, O) -> O; // Lean.Widget.PanelWidgetsExtEntry.local.elim._redArg def (Object, TObject) : TObject
     ];
     aliases [];
     globals [l_Lean_Widget_widgetModuleAttrImpl, l___private_Lean_Widget_UserWidget_0__Lean_Widget_panelWidgetsExt, l___private_Lean_Widget_UserWidget_0__Lean_Widget_builtinModulesRef, l___private_Lean_Widget_UserWidget_0__Lean_Widget_moduleRegistry];
@@ -5433,6 +5664,19 @@ lean_obj::export! {
         fn l_Lean_Widget_instToJsonWidgetSource_toJson(x0: lean_types::lean::widget::user_widget::WidgetSource) -> lean_types::lean::data::json::basic::Json;
     }
     global l_Lean_Widget_instToJsonWidgetSource = crate::derived::lean_widget_inst_to_json_widget_source;
+    port "Lean.Widget.PanelWidgetsExtEntry.local.elim" = crate::derived::lean_widget_panel_widgets_ext_entry_local_elim {
+        fn l_Lean_Widget_PanelWidgetsExtEntry_local_elim(x0: _ O, x1: lean_types::lean::widget::user_widget::PanelWidgetsExtEntry, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Widget_PanelWidgetsExtEntry_local_elim___redArg(x1, x3);
+    }
+    port "Lean.Widget.PanelWidgetsExtEntry.global.elim" = crate::derived::lean_widget_panel_widgets_ext_entry_global_elim {
+        fn l_Lean_Widget_PanelWidgetsExtEntry_global_elim(x0: _ O, x1: lean_types::lean::widget::user_widget::PanelWidgetsExtEntry, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Widget_PanelWidgetsExtEntry_global_elim___redArg(x1, x3);
+    }
+    port "Lean.Widget.PanelWidgetsExtEntry.ctorElim" = crate::derived::lean_widget_panel_widgets_ext_entry_ctor_elim {
+        fn l_Lean_Widget_PanelWidgetsExtEntry_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_types::lean::widget::user_widget::PanelWidgetsExtEntry, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Widget_PanelWidgetsExtEntry_ctorElim___boxed;
+        red_arg l_Lean_Widget_PanelWidgetsExtEntry_ctorElim___redArg(x2, x4);
+    }
     port "Lean.Widget.addBuiltinModule" = crate::widget::user_widget::exports::add_builtin_module {
         fn l_Lean_Widget_addBuiltinModule(x0: lean_types::init::prelude::Name, x1: lean_types::lean::widget::types::Module, x2: void) -> eio ();
         boxed l_Lean_Widget_addBuiltinModule___boxed;

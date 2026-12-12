@@ -278,6 +278,18 @@ Lean.Elab.Command.instInhabitedInductiveElabStep2.default._lam_4 = derived::lean
 Lean.Elab.Command.instInhabitedInductiveElabStep2.default._lam_1 = derived::lean_elab_command_inst_inhabited_inductive_elab_step2_default_lam_1
 Lean.Elab.Command.instInhabitedInductiveElabStep2.default._lam_2 = derived::lean_elab_command_inst_inhabited_inductive_elab_step2_default_lam_2
 Lean.Elab.Command.instInhabitedInductiveElabStep2.default._lam_0 = derived::lean_elab_command_inst_inhabited_inductive_elab_step2_default_lam_0
+Lean.Elab.Command.Structure.StructFieldKind.subobject.elim = derived::lean_elab_command_structure_struct_field_kind_subobject_elim
+Lean.Elab.Command.Structure.StructFieldKind.copiedField.elim = derived::lean_elab_command_structure_struct_field_kind_copied_field_elim
+Lean.Elab.Command.Structure.StructFieldKind.ctorElim = derived::lean_elab_command_structure_struct_field_kind_ctor_elim
+Lean.Elab.Command.Structure.StructFieldDefault.ctorElim = derived::lean_elab_command_structure_struct_field_default_ctor_elim
+Lean.Elab.Command.Structure.StructFieldViewDefault.ctorElim = derived::lean_elab_command_structure_struct_field_view_default_ctor_elim
+Lean.Elab.Command.Structure.StructFieldKind.otherParent.elim = derived::lean_elab_command_structure_struct_field_kind_other_parent_elim
+Lean.Elab.Command.Structure.StructFieldKind.fromSubobject.elim = derived::lean_elab_command_structure_struct_field_kind_from_subobject_elim
+Lean.Elab.Command.Structure.StructFieldDefault.optParam.elim = derived::lean_elab_command_structure_struct_field_default_opt_param_elim
+Lean.Elab.Command.Structure.StructFieldKind.newField.elim = derived::lean_elab_command_structure_struct_field_kind_new_field_elim
+Lean.Elab.Command.Structure.StructFieldViewDefault.autoParam.elim = derived::lean_elab_command_structure_struct_field_view_default_auto_param_elim
+Lean.Elab.Command.Structure.StructFieldViewDefault.optParam.elim = derived::lean_elab_command_structure_struct_field_view_default_opt_param_elim
+Lean.Elab.Command.Structure.StructFieldDefault.autoParam.elim = derived::lean_elab_command_structure_struct_field_default_auto_param_elim
 # ---- end of derived instances ----
 
 # ---- generated constants: `cargo xtask abi-gen --constants` (spec 016 FR46); do not edit ----

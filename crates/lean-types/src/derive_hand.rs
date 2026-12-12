@@ -1002,3 +1002,33 @@ impl<K: Repr + lean_obj::Value, V: Repr + lean_obj::Value> Repr for SMap<K, V> {
         )
     }
 }
+
+/// `instance [Repr α] [Repr β] : Repr (TreeMap α β cmp)` (Std/Data/TreeMap/Basic.lean):
+/// `Std.TreeMap.ofList` of `repr m.toList` (at precedence 0), the entries in order. `NameMap`'s
+/// is this one (`inferInstanceAs`), which derived code reads a `NameMap` field through.
+impl<K: Repr + lean_obj::Value, V: Repr + lean_obj::Value> Repr for TreeMap<K, V> {
+    fn repr_prec<R: ReprRt>(&self, prec: u64) -> Format {
+        fn entries<K: lean_obj::Value, V: lean_obj::Value>(
+            t: &Impl<K, lean_obj::Obj>,
+            out: &mut Vec<Prod<K, V>>,
+        ) {
+            if let ImplView::Inner { k, v, l, r, .. } = t.view() {
+                entries(l, out);
+                out.push(Prod::new(
+                    k.clone(),
+                    <V as lean_obj::Value>::cast_ref(v).clone(),
+                ));
+                entries(r, out);
+            }
+        }
+        let mut es: Vec<Prod<K, V>> = Vec::new();
+        entries(self.inner().inner(), &mut es);
+        crate::derive::add_app_paren(
+            app(
+                text("Std.TreeMap.ofList "),
+                List::from_vec(es).repr_prec::<R>(0),
+            ),
+            prec,
+        )
+    }
+}

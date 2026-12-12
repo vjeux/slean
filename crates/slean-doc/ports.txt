@@ -534,6 +534,29 @@ _private.Lean.Elab.DocString.0.Lean.Doc.instTypeNameElabImage = derived::_privat
 _private.Lean.Elab.DocString.0.Lean.Doc.instTypeNameElabLink = derived::_private_lean_elab_doc_string_0_lean_doc_inst_type_name_elab_link
 _private.Lean.Elab.DocString.Builtin.0.Lean.Doc.instImpl._@.Lean.Elab.DocString.Builtin.805460910._hygCtx._hyg.7 = derived::_private_lean_elab_doc_string_builtin_0_lean_doc_inst_impl_lean_elab_doc_string_builtin_805460910_hyg_ctx_hyg_7
 _private.Lean.Elab.DocString.Builtin.0.Lean.Doc.instTypeNameNoInfo = derived::_private_lean_elab_doc_string_builtin_0_lean_doc_inst_type_name_no_info
+Lean.VersoDocstringMarkup.parseFailure.elim = derived::lean_verso_docstring_markup_parse_failure_elim
+Lean.VersoDocstringMarkup.ctorElim = derived::lean_verso_docstring_markup_ctor_elim
+Lean.VersoDocstringMarkup.document.elim = derived::lean_verso_docstring_markup_document_elim
+Lean.Doc.DeferredCheckSite.moduleDoc.elim = derived::lean_doc_deferred_check_site_module_doc_elim
+Lean.Doc.DeferredCheckSite.decl.elim = derived::lean_doc_deferred_check_site_decl_elim
+Lean.Doc.DeferredCheckSite.ctorElim = derived::lean_doc_deferred_check_site_ctor_elim
+Lean.Doc.SuggestionMode.ctorElim = derived::lean_doc_suggestion_mode_ctor_elim
+Lean.Doc.DocArg.ctorElim = derived::lean_doc_doc_arg_ctor_elim
+Lean.Doc.DocArg.num.elim = derived::lean_doc_doc_arg_num_elim
+Lean.Doc.SuggestionMode.interactive.elim = derived::lean_doc_suggestion_mode_interactive_elim
+Lean.Doc.DocArg.str.elim = derived::lean_doc_doc_arg_str_elim
+Lean.Doc.SuggestionMode.batch.elim = derived::lean_doc_suggestion_mode_batch_elim
+Lean.Doc.DocArg.ident.elim = derived::lean_doc_doc_arg_ident_elim
+Lean.Doc.DocHighlight.var.elim = derived::lean_doc_doc_highlight_var_elim
+Lean.Doc.DocHighlight.const.elim = derived::lean_doc_doc_highlight_const_elim
+Lean.Doc.DocHighlight.keyword.elim = derived::lean_doc_doc_highlight_keyword_elim
+Lean.Doc.DocHighlight.field.elim = derived::lean_doc_doc_highlight_field_elim
+Lean.Doc.DocHighlight.ctorElim = derived::lean_doc_doc_highlight_ctor_elim
+Lean.Doc.DocHighlight.option.elim = derived::lean_doc_doc_highlight_option_elim
+Lean.Doc.DocHighlight.literal.elim = derived::lean_doc_doc_highlight_literal_elim
+Lean.Doc.DocScope.ctorElim = derived::lean_doc_doc_scope_ctor_elim
+Lean.Doc.DocScope.local.elim = derived::lean_doc_doc_scope_local_elim
+Lean.Doc.DocScope.import.elim = derived::lean_doc_doc_scope_import_elim
 # ---- end of derived instances ----
 
 # ---- generated constants: `cargo xtask abi-gen --constants` (spec 016 FR46); do not edit ----

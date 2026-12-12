@@ -865,6 +865,24 @@ Lean.Meta.Simp.instInhabitedMethods.default._lam_0 = derived::lean_meta_simp_ins
 Lean.Meta.Simp.instInhabitedMethods.default._lam_4 = derived::lean_meta_simp_inst_inhabited_methods_default_lam_4
 Lean.Meta.Simp.instInhabitedMethods.default._lam_1 = derived::lean_meta_simp_inst_inhabited_methods_default_lam_1
 Lean.Meta.Simp.instInhabitedMethods.default._lam_2 = derived::lean_meta_simp_inst_inhabited_methods_default_lam_2
+Lean.Meta.Simp.DischargeResult.proved.elim = derived::lean_meta_simp_discharge_result_proved_elim
+Lean.Meta.Simp.DischargeResult.maxDepth.elim = derived::lean_meta_simp_discharge_result_max_depth_elim
+Lean.Meta.Simp.DischargeResult.notProved.elim = derived::lean_meta_simp_discharge_result_not_proved_elim
+Lean.Meta.Simp.DischargeResult.failedAssign.elim = derived::lean_meta_simp_discharge_result_failed_assign_elim
+Lean.Meta.Simp.DischargeResult.ctorElim = derived::lean_meta_simp_discharge_result_ctor_elim
+Lean.Meta.Origin.ctorElim = derived::lean_meta_origin_ctor_elim
+Lean.Meta.Origin.stx.elim = derived::lean_meta_origin_stx_elim
+Lean.Meta.Origin.other.elim = derived::lean_meta_origin_other_elim
+Lean.Meta.Origin.fvar.elim = derived::lean_meta_origin_fvar_elim
+Lean.Meta.Origin.decl.elim = derived::lean_meta_origin_decl_elim
+Lean.Meta.SimpEntry.ctorElim = derived::lean_meta_simp_entry_ctor_elim
+Lean.Meta.SimpEntry.toUnfold.elim = derived::lean_meta_simp_entry_to_unfold_elim
+Lean.Meta.SimpEntry.toUnfoldThms.elim = derived::lean_meta_simp_entry_to_unfold_thms_elim
+Lean.Meta.SimpEntry.thm.elim = derived::lean_meta_simp_entry_thm_elim
+Lean.Meta.Simp.Step.ctorElim = derived::lean_meta_simp_step_ctor_elim
+Lean.Meta.Simp.Step.continue.elim = derived::lean_meta_simp_step_continue_elim
+Lean.Meta.Simp.Step.visit.elim = derived::lean_meta_simp_step_visit_elim
+Lean.Meta.Simp.Step.done.elim = derived::lean_meta_simp_step_done_elim
 # ---- end of derived instances ----
 
 # import-only modules swapped whole (spec 016 FR31): the all-Rust link's missing module initializers (tactics, for the module's owner)

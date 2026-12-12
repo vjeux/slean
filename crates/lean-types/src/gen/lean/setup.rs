@@ -1055,7 +1055,7 @@ pub mod kinds {
     #[lean(reprfield = "isModule", get = is_module)]
     #[lean(mk = <crate::lean::setup::ModuleHeader as crate::lean::setup::ModuleHeaderApi>::mk(imports, is_module))]
     pub struct ModuleHeader;
-    #[derive(lean_derive::Inhabited)]
+    #[derive(lean_derive::Repr, lean_derive::Inhabited)]
     #[lean(default = <crate::lean::setup::ModuleSetup as crate::lean::setup::ModuleSetupApi>::mk(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), <crate::Option<lean_obj::LString> as crate::OptionApi<_>>::none(), false, <crate::Option<lean_obj::LArray<crate::lean::setup::Import>> as crate::OptionApi<_>>::none(), lean_obj::Value::into_obj(<crate::lean_std::data::d_tree_map::internal::def::Impl<lean_obj::Obj, lean_obj::Obj> as crate::lean_std::data::d_tree_map::internal::def::ImplApi<lean_obj::Obj, lean_obj::Obj>>::leaf()), lean_obj::LArray::from_vec(vec![]), lean_obj::LArray::from_vec(vec![]), <crate::lean::util::lean_options::LeanOptions as crate::lean::util::lean_options::LeanOptionsApi>::mk(lean_obj::Value::into_obj(<crate::lean_std::data::d_tree_map::internal::def::Impl<lean_obj::Obj, lean_obj::Obj> as crate::lean_std::data::d_tree_map::internal::def::ImplApi<lean_obj::Obj, lean_obj::Obj>>::leaf()))))]
     #[lean(name = "Lean.ModuleSetup", rust = crate::lean::setup::ModuleSetup, structure)]
     #[lean(field = "name", get = name, ty = crate::init::prelude::Name)]
@@ -1066,6 +1066,14 @@ pub mod kinds {
     #[lean(field = "dynlibs", get = dynlibs, ty = lean_obj::LArray<crate::init::system::file_path::FilePath>)]
     #[lean(field = "plugins", get = plugins, ty = lean_obj::LArray<crate::lean::setup::Plugin>)]
     #[lean(field = "options", get = options, ty = crate::lean::util::lean_options::LeanOptions)]
+    #[lean(reprfield = "name", get = name)]
+    #[lean(reprfield = "package?", get = package_q)]
+    #[lean(reprfield = "isModule", get = is_module)]
+    #[lean(reprfield = "imports?", get = imports_q)]
+    #[lean(reprfield = "importArts", get = import_arts, cast = crate::lean_std::data::tree_map::basic::TreeMap<crate::init::prelude::Name, crate::lean::setup::ImportArtifacts>)]
+    #[lean(reprfield = "dynlibs", get = dynlibs)]
+    #[lean(reprfield = "plugins", get = plugins)]
+    #[lean(reprfield = "options", get = options)]
     pub struct ModuleSetup;
     #[derive(lean_derive::ToJson, lean_derive::Repr)]
     #[lean(name = "Lean.Plugin", rust = crate::lean::setup::Plugin, structure)]

@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: ce7d4b00a76eaae7
+//! ports.txt fingerprint: bb69284f8db616cc
 
 lean_obj::export! {
     module lean_auxrecursor = "Lean.AuxRecursor";
@@ -14,13 +14,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_EnvExtension, runtime_initialize_Init_Data_String_TakeDrop] meta [];
     forward [
-        l_Lean_NoConfusionInfo_ctorElim(O, O, O, O, O) -> O; // Lean.NoConfusionInfo.ctorElim def (Erased, @& TObject, Object, Erased, TObject) : TObject
-        l_Lean_NoConfusionInfo_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.NoConfusionInfo.ctorElim (boxed)
-        l_Lean_NoConfusionInfo_ctorElim___redArg(O, O) -> O; // Lean.NoConfusionInfo.ctorElim._redArg def (Object, TObject) : TObject
-        l_Lean_NoConfusionInfo_perCtor_elim(O, O, O, O) -> O; // Lean.NoConfusionInfo.perCtor.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_NoConfusionInfo_perCtor_elim___redArg(O, O) -> O; // Lean.NoConfusionInfo.perCtor.elim._redArg def (Object, TObject) : TObject
-        l_Lean_NoConfusionInfo_regular_elim(O, O, O, O) -> O; // Lean.NoConfusionInfo.regular.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_NoConfusionInfo_regular_elim___redArg(O, O) -> O; // Lean.NoConfusionInfo.regular.elim._redArg def (Object, TObject) : TObject
     ];
     aliases [];
     globals [l_Lean_auxRecExt, l_Lean_noConfusionExt, l___private_Lean_AuxRecursor_0__Lean_sparseCasesOnExt];
@@ -28,6 +21,19 @@ lean_obj::export! {
     init_steps runtime [init l___private_Lean_AuxRecursor_0__Lean_initFn_00___x40_Lean_AuxRecursor_4193738739____hygCtx___hyg_2_ -> l_Lean_auxRecExt, init l___private_Lean_AuxRecursor_0__Lean_initFn_00___x40_Lean_AuxRecursor_163548097____hygCtx___hyg_2_ -> l___private_Lean_AuxRecursor_0__Lean_sparseCasesOnExt, init l___private_Lean_AuxRecursor_0__Lean_initFn_00___x40_Lean_AuxRecursor_3873369295____hygCtx___hyg_2_ -> l_Lean_noConfusionExt] meta [];
     global l_Lean_instInhabitedNoConfusionInfo = crate::derived::lean_inst_inhabited_no_confusion_info;
     global l_Lean_instInhabitedNoConfusionInfo_default = crate::derived::lean_inst_inhabited_no_confusion_info_default;
+    port "Lean.NoConfusionInfo.perCtor.elim" = crate::derived::lean_no_confusion_info_per_ctor_elim {
+        fn l_Lean_NoConfusionInfo_perCtor_elim(x0: _ O, x1: lean_types::lean::aux_recursor::NoConfusionInfo, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_NoConfusionInfo_perCtor_elim___redArg(x1, x3);
+    }
+    port "Lean.NoConfusionInfo.ctorElim" = crate::derived::lean_no_confusion_info_ctor_elim {
+        fn l_Lean_NoConfusionInfo_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_types::lean::aux_recursor::NoConfusionInfo, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_NoConfusionInfo_ctorElim___boxed;
+        red_arg l_Lean_NoConfusionInfo_ctorElim___redArg(x2, x4);
+    }
+    port "Lean.NoConfusionInfo.regular.elim" = crate::derived::lean_no_confusion_info_regular_elim {
+        fn l_Lean_NoConfusionInfo_regular_elim(x0: _ O, x1: lean_types::lean::aux_recursor::NoConfusionInfo, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_NoConfusionInfo_regular_elim___redArg(x1, x3);
+    }
     global l_Lean_casesOnSuffix = crate::aux_recursor::cases_on_suffix;
     global l_Lean_recOnSuffix = crate::aux_recursor::rec_on_suffix;
     global l_Lean_brecOnSuffix = crate::aux_recursor::brec_on_suffix;
@@ -118,25 +124,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Expr] meta [];
     forward [
-        l_Lean_HeadIndex_const_elim(O, O, O, O) -> O; // Lean.HeadIndex.const.elim def (Erased, TObject, Erased, TObject) : TObject
-        l_Lean_HeadIndex_const_elim___redArg(O, O) -> O; // Lean.HeadIndex.const.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_HeadIndex_ctorElim(O, O, O, O, O) -> O; // Lean.HeadIndex.ctorElim def (Erased, @& TObject, TObject, Erased, TObject) : TObject
-        l_Lean_HeadIndex_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.HeadIndex.ctorElim (boxed)
-        l_Lean_HeadIndex_ctorElim___redArg(O, O) -> O; // Lean.HeadIndex.ctorElim._redArg def (TObject, TObject) : TObject
-        l_Lean_HeadIndex_forallE_elim(O, O, O, O) -> O; // Lean.HeadIndex.forallE.elim def (Erased, TObject, Erased, TObject) : TObject
-        l_Lean_HeadIndex_forallE_elim___redArg(O, O) -> O; // Lean.HeadIndex.forallE.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_HeadIndex_fvar_elim(O, O, O, O) -> O; // Lean.HeadIndex.fvar.elim def (Erased, TObject, Erased, TObject) : TObject
-        l_Lean_HeadIndex_fvar_elim___redArg(O, O) -> O; // Lean.HeadIndex.fvar.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_HeadIndex_lam_elim(O, O, O, O) -> O; // Lean.HeadIndex.lam.elim def (Erased, TObject, Erased, TObject) : TObject
-        l_Lean_HeadIndex_lam_elim___redArg(O, O) -> O; // Lean.HeadIndex.lam.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_HeadIndex_lit_elim(O, O, O, O) -> O; // Lean.HeadIndex.lit.elim def (Erased, TObject, Erased, TObject) : TObject
-        l_Lean_HeadIndex_lit_elim___redArg(O, O) -> O; // Lean.HeadIndex.lit.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_HeadIndex_mvar_elim(O, O, O, O) -> O; // Lean.HeadIndex.mvar.elim def (Erased, TObject, Erased, TObject) : TObject
-        l_Lean_HeadIndex_mvar_elim___redArg(O, O) -> O; // Lean.HeadIndex.mvar.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_HeadIndex_proj_elim(O, O, O, O) -> O; // Lean.HeadIndex.proj.elim def (Erased, TObject, Erased, TObject) : TObject
-        l_Lean_HeadIndex_proj_elim___redArg(O, O) -> O; // Lean.HeadIndex.proj.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_HeadIndex_sort_elim(O, O, O, O) -> O; // Lean.HeadIndex.sort.elim def (Erased, TObject, Erased, TObject) : TObject
-        l_Lean_HeadIndex_sort_elim___redArg(O, O) -> O; // Lean.HeadIndex.sort.elim._redArg def (TObject, TObject) : TObject
     ];
     aliases [];
     globals [];
@@ -154,6 +141,43 @@ lean_obj::export! {
         boxed l_Lean_instReprHeadIndex_repr___boxed;
     }
     global l_Lean_instReprHeadIndex = crate::derived::lean_inst_repr_head_index;
+    port "Lean.HeadIndex.const.elim" = crate::derived::lean_head_index_const_elim {
+        fn l_Lean_HeadIndex_const_elim(x0: _ O, x1: lean_types::lean::head_index::HeadIndex, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_HeadIndex_const_elim___redArg(x1, x3);
+    }
+    port "Lean.HeadIndex.lit.elim" = crate::derived::lean_head_index_lit_elim {
+        fn l_Lean_HeadIndex_lit_elim(x0: _ O, x1: lean_types::lean::head_index::HeadIndex, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_HeadIndex_lit_elim___redArg(x1, x3);
+    }
+    port "Lean.HeadIndex.mvar.elim" = crate::derived::lean_head_index_mvar_elim {
+        fn l_Lean_HeadIndex_mvar_elim(x0: _ O, x1: lean_types::lean::head_index::HeadIndex, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_HeadIndex_mvar_elim___redArg(x1, x3);
+    }
+    port "Lean.HeadIndex.fvar.elim" = crate::derived::lean_head_index_fvar_elim {
+        fn l_Lean_HeadIndex_fvar_elim(x0: _ O, x1: lean_types::lean::head_index::HeadIndex, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_HeadIndex_fvar_elim___redArg(x1, x3);
+    }
+    port "Lean.HeadIndex.sort.elim" = crate::derived::lean_head_index_sort_elim {
+        fn l_Lean_HeadIndex_sort_elim(x0: _ O, x1: lean_types::lean::head_index::HeadIndex, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_HeadIndex_sort_elim___redArg(x1, x3);
+    }
+    port "Lean.HeadIndex.ctorElim" = crate::derived::lean_head_index_ctor_elim {
+        fn l_Lean_HeadIndex_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_types::lean::head_index::HeadIndex, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_HeadIndex_ctorElim___boxed;
+        red_arg l_Lean_HeadIndex_ctorElim___redArg(x2, x4);
+    }
+    port "Lean.HeadIndex.forallE.elim" = crate::derived::lean_head_index_forall_e_elim {
+        fn l_Lean_HeadIndex_forallE_elim(x0: _ O, x1: lean_types::lean::head_index::HeadIndex, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_HeadIndex_forallE_elim___redArg(x1, x3);
+    }
+    port "Lean.HeadIndex.proj.elim" = crate::derived::lean_head_index_proj_elim {
+        fn l_Lean_HeadIndex_proj_elim(x0: _ O, x1: lean_types::lean::head_index::HeadIndex, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_HeadIndex_proj_elim___redArg(x1, x3);
+    }
+    port "Lean.HeadIndex.lam.elim" = crate::derived::lean_head_index_lam_elim {
+        fn l_Lean_HeadIndex_lam_elim(x0: _ O, x1: lean_types::lean::head_index::HeadIndex, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_HeadIndex_lam_elim___redArg(x1, x3);
+    }
     port "Lean.HeadIndex.hash" = crate::head_index::hash {
         fn l_Lean_HeadIndex_hash(x0: &lean_types::lean::head_index::HeadIndex) -> u64;
         boxed l_Lean_HeadIndex_hash___boxed;

@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 90befdcc9ff02359
+//! ports.txt fingerprint: aead5e7ced4c644f
 
 lean_obj::export! {
     module lean_elab_builtindo = "Lean.Elab.BuiltinDo";
@@ -234,20 +234,28 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Elab_Do_Basic, runtime_initialize_Lean_Elab_BuiltinDo_Basic, runtime_initialize_Lean_Elab_Do_PatternVar] meta [runtime_initialize_Init_Data_Erased, runtime_initialize_Lean_Parser_Do];
     forward [
-        l_Lean_Elab_Do_LetOrReassign_ctorElim(O, O, O, O, O) -> O; // Lean.Elab.Do.LetOrReassign.ctorElim def (Erased, @& TObject, TObject, Erased, TObject) : TObject
-        l_Lean_Elab_Do_LetOrReassign_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Elab.Do.LetOrReassign.ctorElim (boxed)
-        l_Lean_Elab_Do_LetOrReassign_ctorElim___redArg(O, O) -> O; // Lean.Elab.Do.LetOrReassign.ctorElim._redArg def (TObject, TObject) : TObject
-        l_Lean_Elab_Do_LetOrReassign_have_elim(O, O, O, O) -> O; // Lean.Elab.Do.LetOrReassign.have.elim def (Erased, TObject, Erased, TObject) : TObject
-        l_Lean_Elab_Do_LetOrReassign_have_elim___redArg(O, O) -> O; // Lean.Elab.Do.LetOrReassign.have.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_Elab_Do_LetOrReassign_let_elim(O, O, O, O) -> O; // Lean.Elab.Do.LetOrReassign.let.elim def (Erased, TObject, Erased, TObject) : TObject
-        l_Lean_Elab_Do_LetOrReassign_let_elim___redArg(O, O) -> O; // Lean.Elab.Do.LetOrReassign.let.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_Elab_Do_LetOrReassign_reassign_elim(O, O, O, O) -> O; // Lean.Elab.Do.LetOrReassign.reassign.elim def (Erased, TObject, Erased, TObject) : TObject
-        l_Lean_Elab_Do_LetOrReassign_reassign_elim___redArg(O, O) -> O; // Lean.Elab.Do.LetOrReassign.reassign.elim._redArg def (TObject, TObject) : TObject
     ];
     aliases [];
     globals [];
     scalar_globals [];
     init_steps runtime [builtin l___private_Lean_Elab_BuiltinDo_Let_0__Lean_Elab_Do_elabDoLet___regBuiltin_Lean_Elab_Do_elabDoLet__1 "Lean.Elab.Do.elabDoLet" Declare, builtin l___private_Lean_Elab_BuiltinDo_Let_0__Lean_Elab_Do_elabDoErased___regBuiltin_Lean_Elab_Do_elabDoErased__1 "Lean.Elab.Do.elabDoErased" Declare, builtin l___private_Lean_Elab_BuiltinDo_Let_0__Lean_Elab_Do_expandDoErasedArrow___regBuiltin_Lean_Elab_Do_expandDoErasedArrow__1 "Lean.Elab.Do.expandDoErasedArrow" Declare, builtin l___private_Lean_Elab_BuiltinDo_Let_0__Lean_Elab_Do_elabDoHave___regBuiltin_Lean_Elab_Do_elabDoHave__1 "Lean.Elab.Do.elabDoHave" Declare, builtin l___private_Lean_Elab_BuiltinDo_Let_0__Lean_Elab_Do_elabDoLetRec___regBuiltin_Lean_Elab_Do_elabDoLetRec__1 "Lean.Elab.Do.elabDoLetRec" Declare, builtin l___private_Lean_Elab_BuiltinDo_Let_0__Lean_Elab_Do_elabDoReassign___regBuiltin_Lean_Elab_Do_elabDoReassign__1 "Lean.Elab.Do.elabDoReassign" Declare, builtin l___private_Lean_Elab_BuiltinDo_Let_0__Lean_Elab_Do_elabDoLetElse___regBuiltin_Lean_Elab_Do_elabDoLetElse__1 "Lean.Elab.Do.elabDoLetElse" Declare, builtin l___private_Lean_Elab_BuiltinDo_Let_0__Lean_Elab_Do_elabDoLetArrow___regBuiltin_Lean_Elab_Do_elabDoLetArrow__1 "Lean.Elab.Do.elabDoLetArrow" Declare, builtin l___private_Lean_Elab_BuiltinDo_Let_0__Lean_Elab_Do_elabDoReassignArrow___regBuiltin_Lean_Elab_Do_elabDoReassignArrow__1 "Lean.Elab.Do.elabDoReassignArrow" Declare] meta [];
+    port "Lean.Elab.Do.LetOrReassign.reassign.elim" = crate::derived::lean_elab_do_let_or_reassign_reassign_elim {
+        fn l_Lean_Elab_Do_LetOrReassign_reassign_elim(x0: _ O, x1: lean_types::lean::elab::builtin_do::r#let::LetOrReassign, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Elab_Do_LetOrReassign_reassign_elim___redArg(x1, x3);
+    }
+    port "Lean.Elab.Do.LetOrReassign.ctorElim" = crate::derived::lean_elab_do_let_or_reassign_ctor_elim {
+        fn l_Lean_Elab_Do_LetOrReassign_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_types::lean::elab::builtin_do::r#let::LetOrReassign, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Elab_Do_LetOrReassign_ctorElim___boxed;
+        red_arg l_Lean_Elab_Do_LetOrReassign_ctorElim___redArg(x2, x4);
+    }
+    port "Lean.Elab.Do.LetOrReassign.have.elim" = crate::derived::lean_elab_do_let_or_reassign_have_elim {
+        fn l_Lean_Elab_Do_LetOrReassign_have_elim(x0: _ O, x1: lean_types::lean::elab::builtin_do::r#let::LetOrReassign, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Elab_Do_LetOrReassign_have_elim___redArg(x1, x3);
+    }
+    port "Lean.Elab.Do.LetOrReassign.let.elim" = crate::derived::lean_elab_do_let_or_reassign_let_elim {
+        fn l_Lean_Elab_Do_LetOrReassign_let_elim(x0: _ O, x1: lean_types::lean::elab::builtin_do::r#let::LetOrReassign, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Elab_Do_LetOrReassign_let_elim___redArg(x1, x3);
+    }
     port "Lean.Elab.Do.LetOrReassign.getLetMutTk?" = crate::builtin_do::r#let::let_or_reassign_get_let_mut_tk_q {
         fn l_Lean_Elab_Do_LetOrReassign_getLetMutTk_x3f(x0: &lean_types::lean::elab::builtin_do::r#let::LetOrReassign) -> lean_types::Option<lean_types::init::prelude::Syntax>;
         boxed l_Lean_Elab_Do_LetOrReassign_getLetMutTk_x3f___boxed;
@@ -583,34 +591,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Elab_Do_InferControlInfo, runtime_initialize_Lean_Elab_Binders, runtime_initialize_Lean_Meta_ProdN, runtime_initialize_Lean_Parser, runtime_initialize_Init_Omega] meta [runtime_initialize_Init_Data_Erased, runtime_initialize_Lean_Parser_Do];
     forward [
-        l_Lean_Elab_Do_CodeLiveness_alive_elim(O, u8, O, O) -> O; // Lean.Elab.Do.CodeLiveness.alive.elim def (Erased, UInt8, Erased, @& TObject) : TObject
-        l_Lean_Elab_Do_CodeLiveness_alive_elim___boxed(O, O, O, O) -> O; // Lean.Elab.Do.CodeLiveness.alive.elim (boxed)
-        l_Lean_Elab_Do_CodeLiveness_alive_elim___redArg(O) -> O; // Lean.Elab.Do.CodeLiveness.alive.elim._redArg def (@& TObject) : TObject
-        l_Lean_Elab_Do_CodeLiveness_alive_elim___redArg___boxed(O) -> O; // Lean.Elab.Do.CodeLiveness.alive.elim._redArg (boxed)
-        l_Lean_Elab_Do_CodeLiveness_ctorElim(O, O, u8, O, O) -> O; // Lean.Elab.Do.CodeLiveness.ctorElim def (Erased, @& TObject, UInt8, Erased, @& TObject) : TObject
-        l_Lean_Elab_Do_CodeLiveness_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Elab.Do.CodeLiveness.ctorElim (boxed)
-        l_Lean_Elab_Do_CodeLiveness_ctorElim___redArg(O) -> O; // Lean.Elab.Do.CodeLiveness.ctorElim._redArg def (@& TObject) : TObject
-        l_Lean_Elab_Do_CodeLiveness_ctorElim___redArg___boxed(O) -> O; // Lean.Elab.Do.CodeLiveness.ctorElim._redArg (boxed)
-        l_Lean_Elab_Do_CodeLiveness_deadSemantically_elim(O, u8, O, O) -> O; // Lean.Elab.Do.CodeLiveness.deadSemantically.elim def (Erased, UInt8, Erased, @& TObject) : TObject
-        l_Lean_Elab_Do_CodeLiveness_deadSemantically_elim___boxed(O, O, O, O) -> O; // Lean.Elab.Do.CodeLiveness.deadSemantically.elim (boxed)
-        l_Lean_Elab_Do_CodeLiveness_deadSemantically_elim___redArg(O) -> O; // Lean.Elab.Do.CodeLiveness.deadSemantically.elim._redArg def (@& TObject) : TObject
-        l_Lean_Elab_Do_CodeLiveness_deadSemantically_elim___redArg___boxed(O) -> O; // Lean.Elab.Do.CodeLiveness.deadSemantically.elim._redArg (boxed)
-        l_Lean_Elab_Do_CodeLiveness_deadSyntactically_elim(O, u8, O, O) -> O; // Lean.Elab.Do.CodeLiveness.deadSyntactically.elim def (Erased, UInt8, Erased, @& TObject) : TObject
-        l_Lean_Elab_Do_CodeLiveness_deadSyntactically_elim___boxed(O, O, O, O) -> O; // Lean.Elab.Do.CodeLiveness.deadSyntactically.elim (boxed)
-        l_Lean_Elab_Do_CodeLiveness_deadSyntactically_elim___redArg(O) -> O; // Lean.Elab.Do.CodeLiveness.deadSyntactically.elim._redArg def (@& TObject) : TObject
-        l_Lean_Elab_Do_CodeLiveness_deadSyntactically_elim___redArg___boxed(O) -> O; // Lean.Elab.Do.CodeLiveness.deadSyntactically.elim._redArg (boxed)
-        l_Lean_Elab_Do_DoElemContKind_ctorElim(O, O, u8, O, O) -> O; // Lean.Elab.Do.DoElemContKind.ctorElim def (Erased, @& TObject, UInt8, Erased, @& TObject) : TObject
-        l_Lean_Elab_Do_DoElemContKind_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Elab.Do.DoElemContKind.ctorElim (boxed)
-        l_Lean_Elab_Do_DoElemContKind_ctorElim___redArg(O) -> O; // Lean.Elab.Do.DoElemContKind.ctorElim._redArg def (@& TObject) : TObject
-        l_Lean_Elab_Do_DoElemContKind_ctorElim___redArg___boxed(O) -> O; // Lean.Elab.Do.DoElemContKind.ctorElim._redArg (boxed)
-        l_Lean_Elab_Do_DoElemContKind_duplicable_elim(O, u8, O, O) -> O; // Lean.Elab.Do.DoElemContKind.duplicable.elim def (Erased, UInt8, Erased, @& TObject) : TObject
-        l_Lean_Elab_Do_DoElemContKind_duplicable_elim___boxed(O, O, O, O) -> O; // Lean.Elab.Do.DoElemContKind.duplicable.elim (boxed)
-        l_Lean_Elab_Do_DoElemContKind_duplicable_elim___redArg(O) -> O; // Lean.Elab.Do.DoElemContKind.duplicable.elim._redArg def (@& TObject) : TObject
-        l_Lean_Elab_Do_DoElemContKind_duplicable_elim___redArg___boxed(O) -> O; // Lean.Elab.Do.DoElemContKind.duplicable.elim._redArg (boxed)
-        l_Lean_Elab_Do_DoElemContKind_nonDuplicable_elim(O, u8, O, O) -> O; // Lean.Elab.Do.DoElemContKind.nonDuplicable.elim def (Erased, UInt8, Erased, @& TObject) : TObject
-        l_Lean_Elab_Do_DoElemContKind_nonDuplicable_elim___boxed(O, O, O, O) -> O; // Lean.Elab.Do.DoElemContKind.nonDuplicable.elim (boxed)
-        l_Lean_Elab_Do_DoElemContKind_nonDuplicable_elim___redArg(O) -> O; // Lean.Elab.Do.DoElemContKind.nonDuplicable.elim._redArg def (@& TObject) : TObject
-        l_Lean_Elab_Do_DoElemContKind_nonDuplicable_elim___redArg___boxed(O) -> O; // Lean.Elab.Do.DoElemContKind.nonDuplicable.elim._redArg (boxed)
     ];
     aliases [l_Lean_Elab_Do_instInhabitedDoOps, l_Lean_Elab_Do_instInhabitedDoOps_default];
     globals [l_Lean_Elab_Do_doElemElabAttribute, l_Lean_Elab_Do_experimental_intrinsic, l_Lean_Elab_Do_instInhabitedContInfo, l_Lean_Elab_Do_instInhabitedContInfo_default, l_Lean_Elab_Do_instInhabitedDoElemCont, l_Lean_Elab_Do_instInhabitedDoElemCont_default, l_Lean_Elab_Do_instInhabitedReturnCont, l_Lean_Elab_Do_instInhabitedReturnCont_default, l_Lean_Elab_Do_instToMessageDataMutVar];
@@ -641,6 +621,41 @@ lean_obj::export! {
     }
     port "Lean.Elab.Do.instInhabitedDoOps.default._lam_2" = crate::derived::lean_elab_do_inst_inhabited_do_ops_default_lam_2 {
         fn l_Lean_Elab_Do_instInhabitedDoOps_default___lam__2(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Elab.Do.DoElemContKind.duplicable.elim" = crate::derived::lean_elab_do_do_elem_cont_kind_duplicable_elim {
+        fn l_Lean_Elab_Do_DoElemContKind_duplicable_elim(x0: _ O, x1: u8 as lean_types::lean::elab::r#do::basic::DoElemContKind, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Elab_Do_DoElemContKind_duplicable_elim___boxed;
+        red_arg l_Lean_Elab_Do_DoElemContKind_duplicable_elim___redArg(x3 borrowed) boxed l_Lean_Elab_Do_DoElemContKind_duplicable_elim___redArg___boxed;
+    }
+    port "Lean.Elab.Do.CodeLiveness.alive.elim" = crate::derived::lean_elab_do_code_liveness_alive_elim {
+        fn l_Lean_Elab_Do_CodeLiveness_alive_elim(x0: _ O, x1: u8 as lean_types::lean::elab::r#do::basic::CodeLiveness, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Elab_Do_CodeLiveness_alive_elim___boxed;
+        red_arg l_Lean_Elab_Do_CodeLiveness_alive_elim___redArg(x3 borrowed) boxed l_Lean_Elab_Do_CodeLiveness_alive_elim___redArg___boxed;
+    }
+    port "Lean.Elab.Do.DoElemContKind.nonDuplicable.elim" = crate::derived::lean_elab_do_do_elem_cont_kind_non_duplicable_elim {
+        fn l_Lean_Elab_Do_DoElemContKind_nonDuplicable_elim(x0: _ O, x1: u8 as lean_types::lean::elab::r#do::basic::DoElemContKind, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Elab_Do_DoElemContKind_nonDuplicable_elim___boxed;
+        red_arg l_Lean_Elab_Do_DoElemContKind_nonDuplicable_elim___redArg(x3 borrowed) boxed l_Lean_Elab_Do_DoElemContKind_nonDuplicable_elim___redArg___boxed;
+    }
+    port "Lean.Elab.Do.CodeLiveness.deadSyntactically.elim" = crate::derived::lean_elab_do_code_liveness_dead_syntactically_elim {
+        fn l_Lean_Elab_Do_CodeLiveness_deadSyntactically_elim(x0: _ O, x1: u8 as lean_types::lean::elab::r#do::basic::CodeLiveness, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Elab_Do_CodeLiveness_deadSyntactically_elim___boxed;
+        red_arg l_Lean_Elab_Do_CodeLiveness_deadSyntactically_elim___redArg(x3 borrowed) boxed l_Lean_Elab_Do_CodeLiveness_deadSyntactically_elim___redArg___boxed;
+    }
+    port "Lean.Elab.Do.CodeLiveness.ctorElim" = crate::derived::lean_elab_do_code_liveness_ctor_elim {
+        fn l_Lean_Elab_Do_CodeLiveness_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: u8 as lean_types::lean::elab::r#do::basic::CodeLiveness, x3: _ O, x4: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Elab_Do_CodeLiveness_ctorElim___boxed;
+        red_arg l_Lean_Elab_Do_CodeLiveness_ctorElim___redArg(x4 borrowed) boxed l_Lean_Elab_Do_CodeLiveness_ctorElim___redArg___boxed;
+    }
+    port "Lean.Elab.Do.CodeLiveness.deadSemantically.elim" = crate::derived::lean_elab_do_code_liveness_dead_semantically_elim {
+        fn l_Lean_Elab_Do_CodeLiveness_deadSemantically_elim(x0: _ O, x1: u8 as lean_types::lean::elab::r#do::basic::CodeLiveness, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Elab_Do_CodeLiveness_deadSemantically_elim___boxed;
+        red_arg l_Lean_Elab_Do_CodeLiveness_deadSemantically_elim___redArg(x3 borrowed) boxed l_Lean_Elab_Do_CodeLiveness_deadSemantically_elim___redArg___boxed;
+    }
+    port "Lean.Elab.Do.DoElemContKind.ctorElim" = crate::derived::lean_elab_do_do_elem_cont_kind_ctor_elim {
+        fn l_Lean_Elab_Do_DoElemContKind_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: u8 as lean_types::lean::elab::r#do::basic::DoElemContKind, x3: _ O, x4: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Elab_Do_DoElemContKind_ctorElim___boxed;
+        red_arg l_Lean_Elab_Do_DoElemContKind_ctorElim___redArg(x4 borrowed) boxed l_Lean_Elab_Do_DoElemContKind_ctorElim___redArg___boxed;
     }
     port "Lean.Elab.Do.CodeLiveness.lub" = crate::do_::basic::code_liveness_lub {
         fn l_Lean_Elab_Do_CodeLiveness_lub(x0: u8 as lean_types::lean::elab::r#do::basic::CodeLiveness, x1: u8 as lean_types::lean::elab::r#do::basic::CodeLiveness) -> u8 as lean_types::lean::elab::r#do::basic::CodeLiveness;
@@ -1249,65 +1264,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Elab_BindersUtil, runtime_initialize_Lean_Elab_PatternVar, runtime_initialize_Lean_Elab_Quotation_Util, runtime_initialize_Init_Omega] meta [runtime_initialize_Lean_Parser_Do];
     forward [
-        l_Lean_Elab_Term_Do_Code_action_elim(O, O, O, O) -> O; // Lean.Elab.Term.Do.Code.action.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Elab_Term_Do_Code_action_elim___redArg(O, O) -> O; // Lean.Elab.Term.Do.Code.action.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Elab_Term_Do_Code_break_elim(O, O, O, O) -> O; // Lean.Elab.Term.Do.Code.break.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Elab_Term_Do_Code_break_elim___redArg(O, O) -> O; // Lean.Elab.Term.Do.Code.break.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Elab_Term_Do_Code_continue_elim(O, O, O, O) -> O; // Lean.Elab.Term.Do.Code.continue.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Elab_Term_Do_Code_continue_elim___redArg(O, O) -> O; // Lean.Elab.Term.Do.Code.continue.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Elab_Term_Do_Code_ctorElim(O, O, O, O, O) -> O; // Lean.Elab.Term.Do.Code.ctorElim def (Erased, @& TObject, Object, Erased, TObject) : TObject
-        l_Lean_Elab_Term_Do_Code_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Elab.Term.Do.Code.ctorElim (boxed)
-        l_Lean_Elab_Term_Do_Code_ctorElim___redArg(O, O) -> O; // Lean.Elab.Term.Do.Code.ctorElim._redArg def (Object, TObject) : TObject
-        l_Lean_Elab_Term_Do_Code_decl_elim(O, O, O, O) -> O; // Lean.Elab.Term.Do.Code.decl.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Elab_Term_Do_Code_decl_elim___redArg(O, O) -> O; // Lean.Elab.Term.Do.Code.decl.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Elab_Term_Do_Code_ite_elim(O, O, O, O) -> O; // Lean.Elab.Term.Do.Code.ite.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Elab_Term_Do_Code_ite_elim___redArg(O, O) -> O; // Lean.Elab.Term.Do.Code.ite.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Elab_Term_Do_Code_jmp_elim(O, O, O, O) -> O; // Lean.Elab.Term.Do.Code.jmp.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Elab_Term_Do_Code_jmp_elim___redArg(O, O) -> O; // Lean.Elab.Term.Do.Code.jmp.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Elab_Term_Do_Code_joinpoint_elim(O, O, O, O) -> O; // Lean.Elab.Term.Do.Code.joinpoint.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Elab_Term_Do_Code_joinpoint_elim___redArg(O, O) -> O; // Lean.Elab.Term.Do.Code.joinpoint.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Elab_Term_Do_Code_matchExpr_elim(O, O, O, O) -> O; // Lean.Elab.Term.Do.Code.matchExpr.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Elab_Term_Do_Code_matchExpr_elim___redArg(O, O) -> O; // Lean.Elab.Term.Do.Code.matchExpr.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Elab_Term_Do_Code_match_elim(O, O, O, O) -> O; // Lean.Elab.Term.Do.Code.match.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Elab_Term_Do_Code_match_elim___redArg(O, O) -> O; // Lean.Elab.Term.Do.Code.match.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Elab_Term_Do_Code_reassign_elim(O, O, O, O) -> O; // Lean.Elab.Term.Do.Code.reassign.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Elab_Term_Do_Code_reassign_elim___redArg(O, O) -> O; // Lean.Elab.Term.Do.Code.reassign.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Elab_Term_Do_Code_return_elim(O, O, O, O) -> O; // Lean.Elab.Term.Do.Code.return.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Elab_Term_Do_Code_return_elim___redArg(O, O) -> O; // Lean.Elab.Term.Do.Code.return.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Elab_Term_Do_Code_seq_elim(O, O, O, O) -> O; // Lean.Elab.Term.Do.Code.seq.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Elab_Term_Do_Code_seq_elim___redArg(O, O) -> O; // Lean.Elab.Term.Do.Code.seq.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Elab_Term_Do_ToTerm_Kind_ctorElim(O, O, u8, O, O) -> O; // Lean.Elab.Term.Do.ToTerm.Kind.ctorElim def (Erased, @& TObject, UInt8, Erased, @& TObject) : TObject
-        l_Lean_Elab_Term_Do_ToTerm_Kind_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Elab.Term.Do.ToTerm.Kind.ctorElim (boxed)
-        l_Lean_Elab_Term_Do_ToTerm_Kind_ctorElim___redArg(O) -> O; // Lean.Elab.Term.Do.ToTerm.Kind.ctorElim._redArg def (@& TObject) : TObject
-        l_Lean_Elab_Term_Do_ToTerm_Kind_ctorElim___redArg___boxed(O) -> O; // Lean.Elab.Term.Do.ToTerm.Kind.ctorElim._redArg (boxed)
-        l_Lean_Elab_Term_Do_ToTerm_Kind_forInWithReturn_elim(O, u8, O, O) -> O; // Lean.Elab.Term.Do.ToTerm.Kind.forInWithReturn.elim def (Erased, UInt8, Erased, @& TObject) : TObject
-        l_Lean_Elab_Term_Do_ToTerm_Kind_forInWithReturn_elim___boxed(O, O, O, O) -> O; // Lean.Elab.Term.Do.ToTerm.Kind.forInWithReturn.elim (boxed)
-        l_Lean_Elab_Term_Do_ToTerm_Kind_forInWithReturn_elim___redArg(O) -> O; // Lean.Elab.Term.Do.ToTerm.Kind.forInWithReturn.elim._redArg def (@& TObject) : TObject
-        l_Lean_Elab_Term_Do_ToTerm_Kind_forInWithReturn_elim___redArg___boxed(O) -> O; // Lean.Elab.Term.Do.ToTerm.Kind.forInWithReturn.elim._redArg (boxed)
-        l_Lean_Elab_Term_Do_ToTerm_Kind_forIn_elim(O, u8, O, O) -> O; // Lean.Elab.Term.Do.ToTerm.Kind.forIn.elim def (Erased, UInt8, Erased, @& TObject) : TObject
-        l_Lean_Elab_Term_Do_ToTerm_Kind_forIn_elim___boxed(O, O, O, O) -> O; // Lean.Elab.Term.Do.ToTerm.Kind.forIn.elim (boxed)
-        l_Lean_Elab_Term_Do_ToTerm_Kind_forIn_elim___redArg(O) -> O; // Lean.Elab.Term.Do.ToTerm.Kind.forIn.elim._redArg def (@& TObject) : TObject
-        l_Lean_Elab_Term_Do_ToTerm_Kind_forIn_elim___redArg___boxed(O) -> O; // Lean.Elab.Term.Do.ToTerm.Kind.forIn.elim._redArg (boxed)
-        l_Lean_Elab_Term_Do_ToTerm_Kind_nestedBC_elim(O, u8, O, O) -> O; // Lean.Elab.Term.Do.ToTerm.Kind.nestedBC.elim def (Erased, UInt8, Erased, @& TObject) : TObject
-        l_Lean_Elab_Term_Do_ToTerm_Kind_nestedBC_elim___boxed(O, O, O, O) -> O; // Lean.Elab.Term.Do.ToTerm.Kind.nestedBC.elim (boxed)
-        l_Lean_Elab_Term_Do_ToTerm_Kind_nestedBC_elim___redArg(O) -> O; // Lean.Elab.Term.Do.ToTerm.Kind.nestedBC.elim._redArg def (@& TObject) : TObject
-        l_Lean_Elab_Term_Do_ToTerm_Kind_nestedBC_elim___redArg___boxed(O) -> O; // Lean.Elab.Term.Do.ToTerm.Kind.nestedBC.elim._redArg (boxed)
-        l_Lean_Elab_Term_Do_ToTerm_Kind_nestedPRBC_elim(O, u8, O, O) -> O; // Lean.Elab.Term.Do.ToTerm.Kind.nestedPRBC.elim def (Erased, UInt8, Erased, @& TObject) : TObject
-        l_Lean_Elab_Term_Do_ToTerm_Kind_nestedPRBC_elim___boxed(O, O, O, O) -> O; // Lean.Elab.Term.Do.ToTerm.Kind.nestedPRBC.elim (boxed)
-        l_Lean_Elab_Term_Do_ToTerm_Kind_nestedPRBC_elim___redArg(O) -> O; // Lean.Elab.Term.Do.ToTerm.Kind.nestedPRBC.elim._redArg def (@& TObject) : TObject
-        l_Lean_Elab_Term_Do_ToTerm_Kind_nestedPRBC_elim___redArg___boxed(O) -> O; // Lean.Elab.Term.Do.ToTerm.Kind.nestedPRBC.elim._redArg (boxed)
-        l_Lean_Elab_Term_Do_ToTerm_Kind_nestedPR_elim(O, u8, O, O) -> O; // Lean.Elab.Term.Do.ToTerm.Kind.nestedPR.elim def (Erased, UInt8, Erased, @& TObject) : TObject
-        l_Lean_Elab_Term_Do_ToTerm_Kind_nestedPR_elim___boxed(O, O, O, O) -> O; // Lean.Elab.Term.Do.ToTerm.Kind.nestedPR.elim (boxed)
-        l_Lean_Elab_Term_Do_ToTerm_Kind_nestedPR_elim___redArg(O) -> O; // Lean.Elab.Term.Do.ToTerm.Kind.nestedPR.elim._redArg def (@& TObject) : TObject
-        l_Lean_Elab_Term_Do_ToTerm_Kind_nestedPR_elim___redArg___boxed(O) -> O; // Lean.Elab.Term.Do.ToTerm.Kind.nestedPR.elim._redArg (boxed)
-        l_Lean_Elab_Term_Do_ToTerm_Kind_nestedSBC_elim(O, u8, O, O) -> O; // Lean.Elab.Term.Do.ToTerm.Kind.nestedSBC.elim def (Erased, UInt8, Erased, @& TObject) : TObject
-        l_Lean_Elab_Term_Do_ToTerm_Kind_nestedSBC_elim___boxed(O, O, O, O) -> O; // Lean.Elab.Term.Do.ToTerm.Kind.nestedSBC.elim (boxed)
-        l_Lean_Elab_Term_Do_ToTerm_Kind_nestedSBC_elim___redArg(O) -> O; // Lean.Elab.Term.Do.ToTerm.Kind.nestedSBC.elim._redArg def (@& TObject) : TObject
-        l_Lean_Elab_Term_Do_ToTerm_Kind_nestedSBC_elim___redArg___boxed(O) -> O; // Lean.Elab.Term.Do.ToTerm.Kind.nestedSBC.elim._redArg (boxed)
-        l_Lean_Elab_Term_Do_ToTerm_Kind_regular_elim(O, u8, O, O) -> O; // Lean.Elab.Term.Do.ToTerm.Kind.regular.elim def (Erased, UInt8, Erased, @& TObject) : TObject
-        l_Lean_Elab_Term_Do_ToTerm_Kind_regular_elim___boxed(O, O, O, O) -> O; // Lean.Elab.Term.Do.ToTerm.Kind.regular.elim (boxed)
-        l_Lean_Elab_Term_Do_ToTerm_Kind_regular_elim___redArg(O) -> O; // Lean.Elab.Term.Do.ToTerm.Kind.regular.elim._redArg def (@& TObject) : TObject
-        l_Lean_Elab_Term_Do_ToTerm_Kind_regular_elim___redArg___boxed(O) -> O; // Lean.Elab.Term.Do.ToTerm.Kind.regular.elim._redArg (boxed)
     ];
     aliases [];
     globals [];
@@ -1330,6 +1286,99 @@ lean_obj::export! {
     port "Lean.Elab.Term.Do.instInhabitedAltExpr.default" = crate::derived::lean_elab_term_do_inst_inhabited_alt_expr_default {
         fn l_Lean_Elab_Term_Do_instInhabitedAltExpr_default(x0: _ O, x1: lean_types::init::prelude::Inhabited<lean_obj::Obj>) -> lean_types::lean::elab::r#do::legacy::AltExpr<lean_obj::Obj>;
         red_arg l_Lean_Elab_Term_Do_instInhabitedAltExpr_default___redArg(x1);
+    }
+    port "Lean.Elab.Term.Do.ToTerm.Kind.forInWithReturn.elim" = crate::derived::lean_elab_term_do_to_term_kind_for_in_with_return_elim {
+        fn l_Lean_Elab_Term_Do_ToTerm_Kind_forInWithReturn_elim(x0: _ O, x1: u8 as lean_types::lean::elab::r#do::legacy::Kind, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Elab_Term_Do_ToTerm_Kind_forInWithReturn_elim___boxed;
+        red_arg l_Lean_Elab_Term_Do_ToTerm_Kind_forInWithReturn_elim___redArg(x3 borrowed) boxed l_Lean_Elab_Term_Do_ToTerm_Kind_forInWithReturn_elim___redArg___boxed;
+    }
+    port "Lean.Elab.Term.Do.Code.reassign.elim" = crate::derived::lean_elab_term_do_code_reassign_elim {
+        fn l_Lean_Elab_Term_Do_Code_reassign_elim(x0: _ O, x1: lean_types::lean::elab::r#do::legacy::Code, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Elab_Term_Do_Code_reassign_elim___redArg(x1, x3);
+    }
+    port "Lean.Elab.Term.Do.Code.joinpoint.elim" = crate::derived::lean_elab_term_do_code_joinpoint_elim {
+        fn l_Lean_Elab_Term_Do_Code_joinpoint_elim(x0: _ O, x1: lean_types::lean::elab::r#do::legacy::Code, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Elab_Term_Do_Code_joinpoint_elim___redArg(x1, x3);
+    }
+    port "Lean.Elab.Term.Do.Code.continue.elim" = crate::derived::lean_elab_term_do_code_continue_elim {
+        fn l_Lean_Elab_Term_Do_Code_continue_elim(x0: _ O, x1: lean_types::lean::elab::r#do::legacy::Code, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Elab_Term_Do_Code_continue_elim___redArg(x1, x3);
+    }
+    port "Lean.Elab.Term.Do.Code.match.elim" = crate::derived::lean_elab_term_do_code_match_elim {
+        fn l_Lean_Elab_Term_Do_Code_match_elim(x0: _ O, x1: lean_types::lean::elab::r#do::legacy::Code, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Elab_Term_Do_Code_match_elim___redArg(x1, x3);
+    }
+    port "Lean.Elab.Term.Do.Code.decl.elim" = crate::derived::lean_elab_term_do_code_decl_elim {
+        fn l_Lean_Elab_Term_Do_Code_decl_elim(x0: _ O, x1: lean_types::lean::elab::r#do::legacy::Code, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Elab_Term_Do_Code_decl_elim___redArg(x1, x3);
+    }
+    port "Lean.Elab.Term.Do.ToTerm.Kind.nestedPRBC.elim" = crate::derived::lean_elab_term_do_to_term_kind_nested_prbc_elim {
+        fn l_Lean_Elab_Term_Do_ToTerm_Kind_nestedPRBC_elim(x0: _ O, x1: u8 as lean_types::lean::elab::r#do::legacy::Kind, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Elab_Term_Do_ToTerm_Kind_nestedPRBC_elim___boxed;
+        red_arg l_Lean_Elab_Term_Do_ToTerm_Kind_nestedPRBC_elim___redArg(x3 borrowed) boxed l_Lean_Elab_Term_Do_ToTerm_Kind_nestedPRBC_elim___redArg___boxed;
+    }
+    port "Lean.Elab.Term.Do.ToTerm.Kind.regular.elim" = crate::derived::lean_elab_term_do_to_term_kind_regular_elim {
+        fn l_Lean_Elab_Term_Do_ToTerm_Kind_regular_elim(x0: _ O, x1: u8 as lean_types::lean::elab::r#do::legacy::Kind, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Elab_Term_Do_ToTerm_Kind_regular_elim___boxed;
+        red_arg l_Lean_Elab_Term_Do_ToTerm_Kind_regular_elim___redArg(x3 borrowed) boxed l_Lean_Elab_Term_Do_ToTerm_Kind_regular_elim___redArg___boxed;
+    }
+    port "Lean.Elab.Term.Do.ToTerm.Kind.nestedSBC.elim" = crate::derived::lean_elab_term_do_to_term_kind_nested_sbc_elim {
+        fn l_Lean_Elab_Term_Do_ToTerm_Kind_nestedSBC_elim(x0: _ O, x1: u8 as lean_types::lean::elab::r#do::legacy::Kind, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Elab_Term_Do_ToTerm_Kind_nestedSBC_elim___boxed;
+        red_arg l_Lean_Elab_Term_Do_ToTerm_Kind_nestedSBC_elim___redArg(x3 borrowed) boxed l_Lean_Elab_Term_Do_ToTerm_Kind_nestedSBC_elim___redArg___boxed;
+    }
+    port "Lean.Elab.Term.Do.Code.ctorElim" = crate::derived::lean_elab_term_do_code_ctor_elim {
+        fn l_Lean_Elab_Term_Do_Code_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_types::lean::elab::r#do::legacy::Code, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Elab_Term_Do_Code_ctorElim___boxed;
+        red_arg l_Lean_Elab_Term_Do_Code_ctorElim___redArg(x2, x4);
+    }
+    port "Lean.Elab.Term.Do.ToTerm.Kind.ctorElim" = crate::derived::lean_elab_term_do_to_term_kind_ctor_elim {
+        fn l_Lean_Elab_Term_Do_ToTerm_Kind_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: u8 as lean_types::lean::elab::r#do::legacy::Kind, x3: _ O, x4: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Elab_Term_Do_ToTerm_Kind_ctorElim___boxed;
+        red_arg l_Lean_Elab_Term_Do_ToTerm_Kind_ctorElim___redArg(x4 borrowed) boxed l_Lean_Elab_Term_Do_ToTerm_Kind_ctorElim___redArg___boxed;
+    }
+    port "Lean.Elab.Term.Do.Code.break.elim" = crate::derived::lean_elab_term_do_code_break_elim {
+        fn l_Lean_Elab_Term_Do_Code_break_elim(x0: _ O, x1: lean_types::lean::elab::r#do::legacy::Code, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Elab_Term_Do_Code_break_elim___redArg(x1, x3);
+    }
+    port "Lean.Elab.Term.Do.ToTerm.Kind.forIn.elim" = crate::derived::lean_elab_term_do_to_term_kind_for_in_elim {
+        fn l_Lean_Elab_Term_Do_ToTerm_Kind_forIn_elim(x0: _ O, x1: u8 as lean_types::lean::elab::r#do::legacy::Kind, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Elab_Term_Do_ToTerm_Kind_forIn_elim___boxed;
+        red_arg l_Lean_Elab_Term_Do_ToTerm_Kind_forIn_elim___redArg(x3 borrowed) boxed l_Lean_Elab_Term_Do_ToTerm_Kind_forIn_elim___redArg___boxed;
+    }
+    port "Lean.Elab.Term.Do.ToTerm.Kind.nestedBC.elim" = crate::derived::lean_elab_term_do_to_term_kind_nested_bc_elim {
+        fn l_Lean_Elab_Term_Do_ToTerm_Kind_nestedBC_elim(x0: _ O, x1: u8 as lean_types::lean::elab::r#do::legacy::Kind, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Elab_Term_Do_ToTerm_Kind_nestedBC_elim___boxed;
+        red_arg l_Lean_Elab_Term_Do_ToTerm_Kind_nestedBC_elim___redArg(x3 borrowed) boxed l_Lean_Elab_Term_Do_ToTerm_Kind_nestedBC_elim___redArg___boxed;
+    }
+    port "Lean.Elab.Term.Do.ToTerm.Kind.nestedPR.elim" = crate::derived::lean_elab_term_do_to_term_kind_nested_pr_elim {
+        fn l_Lean_Elab_Term_Do_ToTerm_Kind_nestedPR_elim(x0: _ O, x1: u8 as lean_types::lean::elab::r#do::legacy::Kind, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Elab_Term_Do_ToTerm_Kind_nestedPR_elim___boxed;
+        red_arg l_Lean_Elab_Term_Do_ToTerm_Kind_nestedPR_elim___redArg(x3 borrowed) boxed l_Lean_Elab_Term_Do_ToTerm_Kind_nestedPR_elim___redArg___boxed;
+    }
+    port "Lean.Elab.Term.Do.Code.ite.elim" = crate::derived::lean_elab_term_do_code_ite_elim {
+        fn l_Lean_Elab_Term_Do_Code_ite_elim(x0: _ O, x1: lean_types::lean::elab::r#do::legacy::Code, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Elab_Term_Do_Code_ite_elim___redArg(x1, x3);
+    }
+    port "Lean.Elab.Term.Do.Code.action.elim" = crate::derived::lean_elab_term_do_code_action_elim {
+        fn l_Lean_Elab_Term_Do_Code_action_elim(x0: _ O, x1: lean_types::lean::elab::r#do::legacy::Code, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Elab_Term_Do_Code_action_elim___redArg(x1, x3);
+    }
+    port "Lean.Elab.Term.Do.Code.matchExpr.elim" = crate::derived::lean_elab_term_do_code_match_expr_elim {
+        fn l_Lean_Elab_Term_Do_Code_matchExpr_elim(x0: _ O, x1: lean_types::lean::elab::r#do::legacy::Code, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Elab_Term_Do_Code_matchExpr_elim___redArg(x1, x3);
+    }
+    port "Lean.Elab.Term.Do.Code.jmp.elim" = crate::derived::lean_elab_term_do_code_jmp_elim {
+        fn l_Lean_Elab_Term_Do_Code_jmp_elim(x0: _ O, x1: lean_types::lean::elab::r#do::legacy::Code, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Elab_Term_Do_Code_jmp_elim___redArg(x1, x3);
+    }
+    port "Lean.Elab.Term.Do.Code.return.elim" = crate::derived::lean_elab_term_do_code_return_elim {
+        fn l_Lean_Elab_Term_Do_Code_return_elim(x0: _ O, x1: lean_types::lean::elab::r#do::legacy::Code, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Elab_Term_Do_Code_return_elim___redArg(x1, x3);
+    }
+    port "Lean.Elab.Term.Do.Code.seq.elim" = crate::derived::lean_elab_term_do_code_seq_elim {
+        fn l_Lean_Elab_Term_Do_Code_seq_elim(x0: _ O, x1: lean_types::lean::elab::r#do::legacy::Code, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Elab_Term_Do_Code_seq_elim___redArg(x1, x3);
     }
     port "_private.Lean.Elab.Do.Legacy.0.Lean.Elab.Term.getDoSeqElems" = crate::do_::legacy::get_do_seq_elems {
         fn l___private_Lean_Elab_Do_Legacy_0__Lean_Elab_Term_getDoSeqElems(x0: lean_types::init::prelude::Syntax) -> lean_types::List<lean_types::init::prelude::Syntax>;

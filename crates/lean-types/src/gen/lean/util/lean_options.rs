@@ -231,9 +231,10 @@ pub mod kinds {
     #[lean(ctor = "ofNat", variant = OfNat, mk = <crate::lean::util::lean_options::LeanOptionValue as crate::lean::util::lean_options::LeanOptionValueApi>::of_nat(n), fields(n: lean_obj::Nat = "n"))]
     #[lean(reprctor = "Lean.LeanOptionValue.ofNat", variant = OfNat, args(n))]
     pub struct LeanOptionValue;
-    #[derive(lean_derive::Inhabited)]
+    #[derive(lean_derive::Repr, lean_derive::Inhabited)]
     #[lean(default = <crate::lean::util::lean_options::LeanOptions as crate::lean::util::lean_options::LeanOptionsApi>::mk(lean_obj::Value::into_obj(<crate::lean_std::data::d_tree_map::internal::def::Impl<lean_obj::Obj, lean_obj::Obj> as crate::lean_std::data::d_tree_map::internal::def::ImplApi<lean_obj::Obj, lean_obj::Obj>>::leaf())))]
     #[lean(name = "Lean.LeanOptions", rust = crate::lean::util::lean_options::LeanOptions, structure)]
     #[lean(field = "values", get = values, ty = lean_obj::Obj)]
+    #[lean(reprfield = "values", get = values, cast = crate::lean_std::data::tree_map::basic::TreeMap<crate::init::prelude::Name, crate::lean::util::lean_options::LeanOptionValue>)]
     pub struct LeanOptions;
 }

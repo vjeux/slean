@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 755557add0e1b206
+//! ports.txt fingerprint: a6e1c0a545358ce8
 
 lean_obj::export! {
     module lean_elab_tactic_grind = "Lean.Elab.Tactic.Grind";
@@ -158,25 +158,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Elab_Tactic_Basic, runtime_initialize_Lean_Meta_Tactic_Grind_Main, runtime_initialize_Lean_Meta_Tactic_Grind_Intro, runtime_initialize_Lean_Meta_Sym_Apply, runtime_initialize_Lean_Meta_Sym_Util, runtime_initialize_Lean_Meta_Sym_Simp_SimpM, runtime_initialize_Lean_Meta_Sym_DSimp_DSimpM, runtime_initialize_Init_Omega] meta [];
     forward [
-        l_Lean_Elab_Tactic_Grind_ExtraTheorem_const_elim(O, O, O, O) -> O; // Lean.Elab.Tactic.Grind.ExtraTheorem.const.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Elab_Tactic_Grind_ExtraTheorem_const_elim___redArg(O, O) -> O; // Lean.Elab.Tactic.Grind.ExtraTheorem.const.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Elab_Tactic_Grind_ExtraTheorem_ctorElim(O, O, O, O, O) -> O; // Lean.Elab.Tactic.Grind.ExtraTheorem.ctorElim def (Erased, @& TObject, Object, Erased, TObject) : TObject
-        l_Lean_Elab_Tactic_Grind_ExtraTheorem_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Elab.Tactic.Grind.ExtraTheorem.ctorElim (boxed)
-        l_Lean_Elab_Tactic_Grind_ExtraTheorem_ctorElim___redArg(O, O) -> O; // Lean.Elab.Tactic.Grind.ExtraTheorem.ctorElim._redArg def (Object, TObject) : TObject
-        l_Lean_Elab_Tactic_Grind_ExtraTheorem_fvar_elim(O, O, O, O) -> O; // Lean.Elab.Tactic.Grind.ExtraTheorem.fvar.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Elab_Tactic_Grind_ExtraTheorem_fvar_elim___redArg(O, O) -> O; // Lean.Elab.Tactic.Grind.ExtraTheorem.fvar.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Elab_Tactic_Grind_LiftActionCoreResult_closed_elim(O, u8, O, O) -> O; // Lean.Elab.Tactic.Grind.LiftActionCoreResult.closed.elim def (Erased, UInt8, Erased, @& TObject) : TObject
-        l_Lean_Elab_Tactic_Grind_LiftActionCoreResult_closed_elim___boxed(O, O, O, O) -> O; // Lean.Elab.Tactic.Grind.LiftActionCoreResult.closed.elim (boxed)
-        l_Lean_Elab_Tactic_Grind_LiftActionCoreResult_closed_elim___redArg(O) -> O; // Lean.Elab.Tactic.Grind.LiftActionCoreResult.closed.elim._redArg def (@& TObject) : TObject
-        l_Lean_Elab_Tactic_Grind_LiftActionCoreResult_closed_elim___redArg___boxed(O) -> O; // Lean.Elab.Tactic.Grind.LiftActionCoreResult.closed.elim._redArg (boxed)
-        l_Lean_Elab_Tactic_Grind_LiftActionCoreResult_ctorElim(O, O, u8, O, O) -> O; // Lean.Elab.Tactic.Grind.LiftActionCoreResult.ctorElim def (Erased, @& TObject, UInt8, Erased, @& TObject) : TObject
-        l_Lean_Elab_Tactic_Grind_LiftActionCoreResult_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Elab.Tactic.Grind.LiftActionCoreResult.ctorElim (boxed)
-        l_Lean_Elab_Tactic_Grind_LiftActionCoreResult_ctorElim___redArg(O) -> O; // Lean.Elab.Tactic.Grind.LiftActionCoreResult.ctorElim._redArg def (@& TObject) : TObject
-        l_Lean_Elab_Tactic_Grind_LiftActionCoreResult_ctorElim___redArg___boxed(O) -> O; // Lean.Elab.Tactic.Grind.LiftActionCoreResult.ctorElim._redArg (boxed)
-        l_Lean_Elab_Tactic_Grind_LiftActionCoreResult_subgoals_elim(O, u8, O, O) -> O; // Lean.Elab.Tactic.Grind.LiftActionCoreResult.subgoals.elim def (Erased, UInt8, Erased, @& TObject) : TObject
-        l_Lean_Elab_Tactic_Grind_LiftActionCoreResult_subgoals_elim___boxed(O, O, O, O) -> O; // Lean.Elab.Tactic.Grind.LiftActionCoreResult.subgoals.elim (boxed)
-        l_Lean_Elab_Tactic_Grind_LiftActionCoreResult_subgoals_elim___redArg(O) -> O; // Lean.Elab.Tactic.Grind.LiftActionCoreResult.subgoals.elim._redArg def (@& TObject) : TObject
-        l_Lean_Elab_Tactic_Grind_LiftActionCoreResult_subgoals_elim___redArg___boxed(O) -> O; // Lean.Elab.Tactic.Grind.LiftActionCoreResult.subgoals.elim._redArg (boxed)
     ];
     aliases [];
     globals [l_Lean_Elab_Tactic_Grind_grindTacElabAttribute];
@@ -222,6 +203,34 @@ lean_obj::export! {
         boxed l_Lean_Elab_Tactic_Grind_instHashableSimpCacheKey_hash___boxed;
     }
     global l_Lean_Elab_Tactic_Grind_instHashableSimpCacheKey = crate::derived::lean_elab_tactic_grind_inst_hashable_simp_cache_key;
+    port "Lean.Elab.Tactic.Grind.LiftActionCoreResult.closed.elim" = crate::derived::lean_elab_tactic_grind_lift_action_core_result_closed_elim {
+        fn l_Lean_Elab_Tactic_Grind_LiftActionCoreResult_closed_elim(x0: _ O, x1: u8 as lean_types::lean::elab::tactic::grind::basic::LiftActionCoreResult, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Elab_Tactic_Grind_LiftActionCoreResult_closed_elim___boxed;
+        red_arg l_Lean_Elab_Tactic_Grind_LiftActionCoreResult_closed_elim___redArg(x3 borrowed) boxed l_Lean_Elab_Tactic_Grind_LiftActionCoreResult_closed_elim___redArg___boxed;
+    }
+    port "Lean.Elab.Tactic.Grind.ExtraTheorem.ctorElim" = crate::derived::lean_elab_tactic_grind_extra_theorem_ctor_elim {
+        fn l_Lean_Elab_Tactic_Grind_ExtraTheorem_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_types::lean::elab::tactic::grind::basic::ExtraTheorem, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Elab_Tactic_Grind_ExtraTheorem_ctorElim___boxed;
+        red_arg l_Lean_Elab_Tactic_Grind_ExtraTheorem_ctorElim___redArg(x2, x4);
+    }
+    port "Lean.Elab.Tactic.Grind.LiftActionCoreResult.subgoals.elim" = crate::derived::lean_elab_tactic_grind_lift_action_core_result_subgoals_elim {
+        fn l_Lean_Elab_Tactic_Grind_LiftActionCoreResult_subgoals_elim(x0: _ O, x1: u8 as lean_types::lean::elab::tactic::grind::basic::LiftActionCoreResult, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Elab_Tactic_Grind_LiftActionCoreResult_subgoals_elim___boxed;
+        red_arg l_Lean_Elab_Tactic_Grind_LiftActionCoreResult_subgoals_elim___redArg(x3 borrowed) boxed l_Lean_Elab_Tactic_Grind_LiftActionCoreResult_subgoals_elim___redArg___boxed;
+    }
+    port "Lean.Elab.Tactic.Grind.ExtraTheorem.const.elim" = crate::derived::lean_elab_tactic_grind_extra_theorem_const_elim {
+        fn l_Lean_Elab_Tactic_Grind_ExtraTheorem_const_elim(x0: _ O, x1: lean_types::lean::elab::tactic::grind::basic::ExtraTheorem, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Elab_Tactic_Grind_ExtraTheorem_const_elim___redArg(x1, x3);
+    }
+    port "Lean.Elab.Tactic.Grind.ExtraTheorem.fvar.elim" = crate::derived::lean_elab_tactic_grind_extra_theorem_fvar_elim {
+        fn l_Lean_Elab_Tactic_Grind_ExtraTheorem_fvar_elim(x0: _ O, x1: lean_types::lean::elab::tactic::grind::basic::ExtraTheorem, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Elab_Tactic_Grind_ExtraTheorem_fvar_elim___redArg(x1, x3);
+    }
+    port "Lean.Elab.Tactic.Grind.LiftActionCoreResult.ctorElim" = crate::derived::lean_elab_tactic_grind_lift_action_core_result_ctor_elim {
+        fn l_Lean_Elab_Tactic_Grind_LiftActionCoreResult_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: u8 as lean_types::lean::elab::tactic::grind::basic::LiftActionCoreResult, x3: _ O, x4: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Elab_Tactic_Grind_LiftActionCoreResult_ctorElim___boxed;
+        red_arg l_Lean_Elab_Tactic_Grind_LiftActionCoreResult_ctorElim___redArg(x4 borrowed) boxed l_Lean_Elab_Tactic_Grind_LiftActionCoreResult_ctorElim___redArg___boxed;
+    }
     port "Lean.Elab.Tactic.Grind.getGoals" = crate::basic::get_goals {
         fn l_Lean_Elab_Tactic_Grind_getGoals(x0: slot, x1: slot restored, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::List<lean_types::lean::meta::tactic::grind::types::Goal> via lean_types::monad::GrindTacticM<'_>;
         boxed l_Lean_Elab_Tactic_Grind_getGoals___boxed;

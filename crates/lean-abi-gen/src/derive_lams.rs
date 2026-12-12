@@ -13,7 +13,7 @@
 //! globals, which their modules' initializers define.
 
 use slean_ir::name::Name;
-use slean_ir::types::{Arg, Decl, Expr, FnBody, Instr, IrType, LitVal, Terminal};
+use slean_ir::types::{Alt, Arg, Decl, Expr, FnBody, Instr, IrType, LitVal, Terminal};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fmt::Write as _;
 
@@ -60,6 +60,28 @@ fn is_closed(c: &Name) -> bool {
         .rsplit('.')
         .next()
         .is_some_and(|l| l.starts_with("_closed_"))
+}
+
+/// `s` with each variable `x_N` (a whole word) renamed `<pre>N`.
+fn rename_vars(s: &str, pre: &str) -> String {
+    let b = s.as_bytes();
+    let mut out = String::with_capacity(s.len());
+    let mut i = 0;
+    while i < b.len() {
+        let word_start = i == 0 || !(b[i - 1].is_ascii_alphanumeric() || b[i - 1] == b'_');
+        if word_start
+            && b[i] == b'x'
+            && b.get(i + 1) == Some(&b'_')
+            && b.get(i + 2).is_some_and(u8::is_ascii_digit)
+        {
+            out.push_str(pre);
+            i += 2;
+            continue;
+        }
+        out.push(b[i] as char);
+        i += 1;
+    }
+    out
 }
 
 /// Whether the variable `v` is read by a statement other than the `skip`th, or by `ret`.
@@ -144,60 +166,68 @@ impl<'a> Lams<'a> {
             .ok_or_else(|| format!("{name}: returns a {ty:?}"))?
             .to_string();
         let mut held: HashMap<u32, Held> = HashMap::new();
-        let mut sig = Vec::new();
-        let mut generics = Vec::new();
-        let mut views = Vec::new();
+        // The parameters a Rust function takes: the world token and erased arguments have none.
+        let mut ps = Vec::new();
         for p in params {
-            // The world token and erased arguments have no Rust parameter.
             if matches!(p.ty, IrType::Void | IrType::Erased) {
                 continue;
             }
             let t = rust_ty(&p.ty).ok_or_else(|| format!("{name}: a {:?} parameter", p.ty))?;
-            let t = if typed && is_obj(&p.ty) {
-                let g = format!("A{}", p.x);
-                views.push(if p.borrow {
-                    format!(
-                        "let x_{0}: &lean_obj::Obj = lean_obj::Value::as_obj(x_{0});",
-                        p.x
-                    )
-                } else {
-                    format!(
-                        "let x_{0}: lean_obj::Obj = lean_obj::Value::into_obj(x_{0});",
-                        p.x
-                    )
-                });
-                generics.push(format!("{g}: lean_obj::Value"));
+            let h = match (is_obj(&p.ty), p.borrow) {
+                (true, true) => Held::Borrowed,
+                (true, false) => Held::Owned,
+                (false, _) => Held::Scalar,
+            };
+            held.insert(p.x, h);
+            ps.push((p.x, t, h));
+        }
+        let tys = params.iter().map(|p| (p.x, p.ty.clone())).collect();
+        let (mut lines, ret) = self.body(name, body, held, tys, HashMap::new())?;
+        // A parameter the body never reads is `_x_N` (a closure ignores most of its own), with
+        // no view. A `typed` function's parameters are generic: an object any view (read as an
+        // object), a scalar any `BoxedScalar` (an enumeration's or a number's, read as its bits).
+        let mut sig = Vec::new();
+        let mut generics = Vec::new();
+        let mut views = Vec::new();
+        for (x, t, h) in ps {
+            let v = format!("x_{x}");
+            let used = uses(&lines, &ret, &v, usize::MAX);
+            let name = if used { v.clone() } else { format!("_{v}") };
+            let rust = if typed {
+                let g = format!("A{x}");
+                match (h, used) {
+                    (Held::Scalar, true) => {
+                        generics.push(format!("{g}: lean_types::BoxedScalar"));
+                        let bits = format!("lean_types::BoxedScalar::to_bits({v})");
+                        views.push(match t {
+                            "f64" => format!("let {v}: f64 = f64::from_bits({bits});"),
+                            "f32" => format!("let {v}: f32 = f32::from_bits({bits} as u32);"),
+                            _ => format!("let {v}: {t} = {bits} as {t};"),
+                        });
+                    }
+                    (Held::Scalar, false) => generics.push(g.clone()),
+                    (_, used) => {
+                        generics.push(format!("{g}: lean_obj::Value"));
+                        if used {
+                            views.push(if h == Held::Borrowed {
+                                format!("let {v}: &lean_obj::Obj = lean_obj::Value::as_obj({v});")
+                            } else {
+                                format!("let {v}: lean_obj::Obj = lean_obj::Value::into_obj({v});")
+                            });
+                        }
+                    }
+                }
                 g
             } else {
                 t.to_string()
             };
-            let (h, t) = match (is_obj(&p.ty), p.borrow) {
-                (true, true) => (Held::Borrowed, format!("&{t}")),
-                (true, false) => (Held::Owned, t),
-                (false, _) => (Held::Scalar, t),
+            let rust = if h == Held::Borrowed {
+                format!("&{rust}")
+            } else {
+                rust
             };
-            held.insert(p.x, h);
-            sig.push(format!("x_{}: {t}", p.x));
+            sig.push(format!("{name}: {rust}"));
         }
-        let (mut lines, ret) = self.body(name, body, held)?;
-        // A parameter the body never reads is `_x_N` (a closure ignores most of its own), with
-        // no view.
-        let used = |s: &str| {
-            uses(
-                &lines,
-                &ret,
-                s.split(':').next().unwrap_or_default(),
-                usize::MAX,
-            )
-        };
-        let views: Vec<String> = views
-            .into_iter()
-            .filter(|l| used(l.strip_prefix("let ").unwrap_or_default()))
-            .collect();
-        let sig: Vec<String> = sig
-            .into_iter()
-            .map(|s| if used(&s) { s } else { format!("_{s}") })
-            .collect();
         lines.splice(0..0, views);
         let mut src = String::new();
         let what = if typed {
@@ -241,7 +271,8 @@ impl<'a> Lams<'a> {
             }
             // Erased arguments only (`f._redArg ◾`): the value is closed all the same.
             let held = params.iter().map(|p| (p.x, Held::Owned)).collect();
-            let (mut lines, ret) = self.body(c, body, held)?;
+            let tys = params.iter().map(|p| (p.x, p.ty.clone())).collect();
+            let (mut lines, ret) = self.body(c, body, held, tys, HashMap::new())?;
             let erased: Vec<String> = params
                 .iter()
                 .map(|p| format!("x_{}", p.x))
@@ -300,11 +331,18 @@ impl<'a> Lams<'a> {
             binds.push((format!("x_{}", p.x), t, v));
         }
         self.depth += 1;
-        let r = self.body(c, body, held);
+        let tys = params.iter().map(|p| (p.x, p.ty.clone())).collect();
+        let r = self.body(c, body, held, tys, HashMap::new());
         self.depth -= 1;
         let (lines, ret) = r?;
+        // The callee's variables renamed apart from the caller's (`i<depth>_N`), so that no
+        // caller variable reads as used through a callee's of the same number.
+        let pre = format!("i{}_", self.depth + 1);
+        let lines: Vec<String> = lines.iter().map(|l| rename_vars(l, &pre)).collect();
+        let ret = rename_vars(&ret, &pre);
         let used: Vec<_> = binds
             .into_iter()
+            .map(|(v, t, e)| (rename_vars(&v, &pre), t, e))
             .filter(|(v, _, _)| uses(&lines, &ret, v, usize::MAX))
             .collect();
         let bind = if used.is_empty() {
@@ -324,12 +362,16 @@ impl<'a> Lams<'a> {
         Ok(format!("{{ {bind}{} {ret} }}", lines.join(" ")))
     }
 
-    /// A straight-line body's statements and its returned expression.
+    /// A straight-line body, or one ending in a `case` on a constructor's tag (an eliminator's):
+    /// its statements and its result expression. `tys` are the variables' IR types; `sizes` the
+    /// object field counts of the variables a `case` alternative matched (for `sproj`/`uproj`).
     fn body(
         &mut self,
         name: &Name,
         body: &FnBody,
         mut held: HashMap<u32, Held>,
+        mut tys: HashMap<u32, IrType>,
+        sizes: HashMap<u32, u32>,
     ) -> Result<(Vec<String>, String), String> {
         // The object fields of each constructor the body allocates (`sset`'s offsets count them).
         let mut ctor_objs: HashMap<u32, u32> = HashMap::new();
@@ -463,7 +505,61 @@ impl<'a> Lams<'a> {
                                 .to_string()
                         }
                         Expr::Box(_, y) if held.get(y) == Some(&Held::Scalar) => {
-                            format!("lean_obj::Obj::boxed(x_{y} as usize)")
+                            match tys.get(y) {
+                                // A `UInt64`, `USize` or `Float` boxes in a constructor object.
+                                Some(st @ (IrType::UInt64 | IrType::USize | IrType::Float)) => {
+                                    let r = rust_ty(st).unwrap_or("u64");
+                                    format!(
+                                        "lean_obj::Value::into_obj(<lean_types::Boxed<{r}> as lean_types::BoxedApi<{r}>>::new(x_{y}))"
+                                    )
+                                }
+                                _ => format!("lean_obj::Obj::boxed(x_{y} as usize)"),
+                            }
+                        }
+                        Expr::Unbox(y) if is_obj(tys.get(y).unwrap_or(&IrType::Object)) => {
+                            format!(
+                                "<lean_types::Boxed<{t}> as lean_types::BoxedApi<{t}>>::get(<lean_types::Boxed<{t}> as lean_obj::Value>::cast_ref(&{}))",
+                                obj(*y, &held)?
+                            )
+                        }
+                        // A field of the constructor a `case` alternative matched.
+                        Expr::Proj(i, y) => format!(
+                            "{}.ctor().expect(\"a constructor\").field({i}).clone()",
+                            obj(*y, &held)?.trim_end_matches(".clone()")
+                        ),
+                        Expr::UProj(i, y) | Expr::SProj(i, _, y) if !sizes.contains_key(y) => {
+                            return Err(format!("{name}: a scalar of x_{y}, not matched"));
+                        }
+                        Expr::UProj(i, y) => format!(
+                            "x_{y}.ctor().expect(\"a constructor\").usize({})",
+                            i - sizes[y]
+                        ),
+                        Expr::SProj(n, off, y) => {
+                            let read = match ty {
+                                IrType::UInt8 => "u8",
+                                IrType::UInt16 => "u16",
+                                IrType::UInt32 => "u32",
+                                IrType::UInt64 => "u64",
+                                IrType::Float => "f64",
+                                IrType::Float32 => "f32",
+                                _ => return Err(format!("{name}: sproj of a {ty:?}")),
+                            };
+                            format!(
+                                "x_{y}.ctor().expect(\"a constructor\").{read}({})",
+                                8 * (n - sizes[y]) + off
+                            )
+                        }
+                        // A closure applied (`lean_apply_n`), its arguments owned.
+                        Expr::Ap(f, args) => {
+                            let vs: Vec<String> = args
+                                .iter()
+                                .map(|a| arg(a, &held))
+                                .collect::<Result<_, _>>()?;
+                            format!(
+                                "<lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&{}).apply(vec![{}])",
+                                obj(*f, &held)?,
+                                vs.join(", ")
+                            )
                         }
                         e => return Err(format!("{name}: {e:?}")),
                     };
@@ -473,6 +569,7 @@ impl<'a> Lams<'a> {
                         Held::Scalar
                     };
                     held.insert(*x, h);
+                    tys.insert(*x, ty.clone());
                     let m = if body
                         .instrs
                         .iter()
@@ -514,6 +611,45 @@ impl<'a> Lams<'a> {
                 None => return Err(format!("{name}: returns x_{x}, not in scope")),
             },
             Terminal::Ret(Arg::Erased) => "lean_obj::Obj::boxed(0)".into(),
+            // A `case` on a constructor's tag (`lean_obj_tag`: an enumeration's boxed value, or
+            // the object's tag): each alternative's body, the matched variable's field count
+            // known in it.
+            Terminal::Case { x, x_ty, alts, .. } => {
+                let tag = if is_obj(x_ty) {
+                    let v = obj(*x, &held)?;
+                    let v = v.trim_end_matches(".clone()");
+                    format!(
+                        "{v}.unbox().unwrap_or_else(|| usize::from({v}.tag().expect(\"an object\")))"
+                    )
+                } else if held.get(x) == Some(&Held::Scalar) {
+                    format!("x_{x} as usize")
+                } else {
+                    return Err(format!("{name}: a case on x_{x}"));
+                };
+                let mut arms = Vec::new();
+                let mut default = false;
+                for alt in alts {
+                    let (pat, alt_sizes) = match alt {
+                        Alt::Ctor(info, _) => {
+                            let mut s = sizes.clone();
+                            s.insert(*x, info.size);
+                            (info.cidx.to_string(), s)
+                        }
+                        Alt::Default(_) => {
+                            default = true;
+                            ("_".to_string(), sizes.clone())
+                        }
+                    };
+                    let (ls, r) =
+                        self.body(name, alt.body(), held.clone(), tys.clone(), alt_sizes)?;
+                    arms.push(format!("{pat} => {{ {} {r} }}", ls.join(" ")));
+                }
+                if !default {
+                    arms.push("_ => unreachable!(\"a constructor the case lists\")".to_string());
+                }
+                format!("match {tag} {{ {} }}", arms.join(" "))
+            }
+            Terminal::Unreachable => "unreachable!(\"unreachable code\")".to_string(),
             t => return Err(format!("{name}: ends in {t:?}")),
         };
         // A local nothing reads (`#[]`'s capacity) is `_x_N`.
@@ -562,7 +698,7 @@ impl<'a> Lams<'a> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use slean_ir::types::{CtorInfo, DeclInfo, FnBody, LitObj, Param};
+    use slean_ir::types::{Alt, CtorInfo, DeclInfo, FnBody, LitObj, Param};
 
     fn fdecl(name: &str, params: Vec<Param>, instrs: Vec<Instr>, term: Terminal) -> Decl {
         Decl::Fdecl {
@@ -811,6 +947,95 @@ mod tests {
             "pap fn pap_l_lean_instx_default_redarg_lam_0_boxed_0() -> lean_obj::closure::Closure = \"l_Lean_instX_default___redArg___lam__0___boxed\" / 1;"
         ));
         assert!(lams.globals.is_empty());
+    }
+
+    /// The compiler's eliminator `T.ctorElim` (a `case` on the tag applying `k` to the matched
+    /// constructor's fields, `k` itself for a nullary one) is its IR: its `_redArg` inlined
+    /// over the arguments, a scalar field read at the IR's offset past the object fields and
+    /// boxed, and an erased parameter dropped.
+    #[test]
+    fn eliminator_cases_on_the_tag() {
+        let red = fdecl(
+            "Lean.T.ctorElim._redArg",
+            vec![p(1, false, IrType::Object), p(2, false, IrType::Object)],
+            vec![],
+            Terminal::Case {
+                tid: Name::from_dotted("Lean.T"),
+                x: 1,
+                x_ty: IrType::Object,
+                alts: vec![
+                    Alt::Ctor(
+                        ctor("Lean.T.a", 0, 1, 1),
+                        FnBody {
+                            instrs: vec![
+                                Instr::Vdecl(3, IrType::Object, Expr::Proj(0, 1)),
+                                Instr::Vdecl(4, IrType::UInt8, Expr::SProj(1, 0, 1)),
+                                Instr::Vdecl(5, IrType::Object, Expr::Box(IrType::UInt8, 4)),
+                                Instr::Vdecl(
+                                    6,
+                                    IrType::Object,
+                                    Expr::Ap(2, vec![Arg::Var(3), Arg::Var(5)]),
+                                ),
+                            ],
+                            term: Terminal::Ret(Arg::Var(6)),
+                        },
+                    ),
+                    Alt::Default(FnBody {
+                        instrs: vec![],
+                        term: Terminal::Ret(Arg::Var(2)),
+                    }),
+                ],
+            },
+        );
+        let lookup = move |n: &Name| {
+            [red.clone()]
+                .into_iter()
+                .find(|d| matches!(d, Decl::Fdecl { name, .. } if name == n))
+        };
+        let constant = |n: &Name| !n.to_string().contains("_redArg");
+        let mut lams = Lams::new(&lookup, &constant);
+        let elim = fdecl(
+            "Lean.T.ctorElim",
+            vec![
+                p(1, false, IrType::Erased),
+                p(2, false, IrType::Object),
+                p(3, false, IrType::Object),
+                p(4, false, IrType::Object),
+            ],
+            vec![Instr::Vdecl(
+                5,
+                IrType::Object,
+                Expr::Fap(
+                    Name::from_dotted("Lean.T.ctorElim._redArg"),
+                    vec![Arg::Var(3), Arg::Var(4)],
+                ),
+            )],
+            Terminal::Ret(Arg::Var(5)),
+        );
+        let src = lams
+            .lambda_fn(&elim, "t_ctor_elim", true)
+            .expect("translated");
+        assert!(src.contains("pub fn t_ctor_elim<A2: lean_obj::Value, A3: lean_obj::Value, A4: lean_obj::Value>(_x_2: A2, x_3: A3, x_4: A4) -> lean_obj::Obj {"), "{src}");
+        assert!(
+            src.contains(
+                "match i1_1.unbox().unwrap_or_else(|| usize::from(i1_1.tag().expect(\"an object\")))"
+            ),
+            "{src}"
+        );
+        assert!(
+            src.contains("i1_1.ctor().expect(\"a constructor\").field(0).clone()"),
+            "{src}"
+        );
+        assert!(
+            src.contains("i1_1.ctor().expect(\"a constructor\").u8(0)"),
+            "{src}"
+        );
+        assert!(src.contains("lean_obj::Obj::boxed(i1_4 as usize)"), "{src}");
+        assert!(
+            src.contains(".apply(vec![i1_3.clone(), i1_5.clone()])"),
+            "{src}"
+        );
+        assert!(src.contains("_ => {  i1_2 }"), "{src}");
     }
 
     /// spec 002 FR17: a body with a call, or reading a closed term with no IR, is refused (its

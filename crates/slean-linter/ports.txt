@@ -394,4 +394,10 @@ Lean.Linter.instInhabitedDeprecationEntry = derived::lean_linter_inst_inhabited_
 Lean.Linter.instInhabitedDeprecationEntry.default = derived::lean_linter_inst_inhabited_deprecation_entry_default
 Lean.Linter.instInhabitedLinterSetsState = derived::lean_linter_inst_inhabited_linter_sets_state
 Lean.Linter.instInhabitedLinterSetsState.default = derived::lean_linter_inst_inhabited_linter_sets_state_default
+Lean.Linter.CodeQuality.Value.dict.elim = derived::lean_linter_code_quality_value_dict_elim
+Lean.Linter.CodeQuality.Value.scalar.elim = derived::lean_linter_code_quality_value_scalar_elim
+Lean.Linter.CodeQuality.Source.declaration.elim = derived::lean_linter_code_quality_source_declaration_elim
+Lean.Linter.CodeQuality.Source.ctorElim = derived::lean_linter_code_quality_source_ctor_elim
+Lean.Linter.CodeQuality.Value.ctorElim = derived::lean_linter_code_quality_value_ctor_elim
+Lean.Linter.CodeQuality.Source.module.elim = derived::lean_linter_code_quality_source_module_elim
 # ---- end of derived instances ----
