@@ -1267,17 +1267,15 @@ fn log_import_failure(
         .map_err(Exception::from_obj)
 }
 
-/// `createImportedDiscrTree cctx ngen env act constantsPerTask` in `MetaM`: the imported modules
-/// split into tasks of more than `constantsPerTask` constants each (the last one smaller), their
-/// trees merged, and the failures logged.
-pub fn create_imported_discr_tree(
-    m: &mut MetaM<'_>,
+/// `createImportedDiscrTree`'s tasks and their merged results (the tree before `toLazy`, and the
+/// failures, not logged yet).
+fn create_imported_init_results(
     cctx: &CoreContext,
     ngen: NameGenerator,
     env: &Environment,
     act: &Obj,
     constants_per_task: &Nat,
-) -> R<LazyDiscrTree<Obj>> {
+) -> R<InitResults<Obj>> {
     let header = lc::environment::header(env);
     let module_data = header.module_data();
     let n = module_data.len();
@@ -1317,6 +1315,21 @@ pub fn create_imported_discr_tree(
         ));
     }
     let r = combine_get(&tasks);
+    Ok(r)
+}
+
+/// `createImportedDiscrTree cctx ngen env act constantsPerTask` in `MetaM`: the imported modules
+/// split into tasks of more than `constantsPerTask` constants each (the last one smaller), their
+/// trees merged, and the failures logged.
+pub fn create_imported_discr_tree(
+    m: &mut MetaM<'_>,
+    cctx: &CoreContext,
+    ngen: NameGenerator,
+    env: &Environment,
+    act: &Obj,
+    constants_per_task: &Nat,
+) -> R<LazyDiscrTree<Obj>> {
+    let r = create_imported_init_results(cctx, ngen, env, act, constants_per_task)?;
     for f in r.errors().iter() {
         log_import_failure(m.inner_mut(), f)?;
     }
@@ -1367,37 +1380,132 @@ fn drop_or_extract(
     dropped_keys: &List<List<Key>>,
     dropped_entries_ref: &lean_types::Option<Obj>,
 ) -> R<LazyDiscrTree<Obj>> {
+    let (tree, extracted) = drop_keys_of(m, t, dropped_keys, dropped_entries_ref.get().is_some())?;
+    if let Some(r) = dropped_entries_ref.get() {
+        append_dropped(r, extracted);
+    }
+    Ok(tree)
+}
+
+/// `t` without the dropped keys: their entries taken out (`extract`, then returned), or dropped.
+fn drop_keys_of(
+    m: &mut MetaM<'_>,
+    t: LazyDiscrTree<Obj>,
+    dropped_keys: &List<List<Key>>,
+    extract: bool,
+) -> R<(LazyDiscrTree<Obj>, Vec<Obj>)> {
     let paths: Vec<Vec<Key>> = dropped_keys
         .iter()
         .map(|p| p.iter().cloned().collect())
         .collect();
-    match dropped_entries_ref.get() {
-        Some(r) => {
-            let mut extracted = Vec::new();
-            let mut tree = t;
-            for path in &paths {
-                let (v, t) = extract_key(m, tree, path)?;
-                extracted.extend(v);
-                tree = t;
-            }
-            let r: LeanRef<lean_types::Option<LArray<Obj>>> =
-                LeanRef::new(r.clone()).expect("droppedEntriesRef: an IO.Ref");
-            let mut all: Vec<Obj> = match r.get().get() {
-                Some(a) => a.iter().cloned().collect(),
-                None => Vec::new(),
-            };
-            all.extend(extracted);
-            r.set(lean_types::Option::some(LArray::from_vec(all)));
-            Ok(tree)
-        }
-        None => {
-            let mut tree = t;
-            for path in &paths {
-                tree = drop_key(m, tree, path)?;
-            }
-            Ok(tree)
+    let mut extracted = Vec::new();
+    let mut tree = t;
+    for path in &paths {
+        if extract {
+            let (v, t) = extract_key(m, tree, path)?;
+            extracted.extend(v);
+            tree = t;
+        } else {
+            tree = drop_key(m, tree, path)?;
         }
     }
+    Ok((tree, extracted))
+}
+
+/// The extracted entries appended to `droppedRef`'s.
+fn append_dropped(r: &Obj, extracted: Vec<Obj>) {
+    let r: LeanRef<lean_types::Option<LArray<Obj>>> =
+        LeanRef::new(r.clone()).expect("droppedEntriesRef: an IO.Ref");
+    let mut all: Vec<Obj> = match r.get().get() {
+        Some(a) => a.iter().cloned().collect(),
+        None => Vec::new(),
+    };
+    all.extend(extracted);
+    r.set(lean_types::Option::some(LArray::from_vec(all)));
+}
+
+/// `findImportMatches`'s tree on first use, through a saved index when `SLEAN_EXACT_INDEX` names
+/// one for this import (`crate::exact_index`): mapped when it is saved, else built (with the
+/// index's name generator) and saved.
+#[allow(clippy::too_many_arguments)]
+fn import_tree(
+    m: &mut MetaM<'_>,
+    cctx: &CoreContext,
+    c_ngen: NameGenerator,
+    add_entry: &Obj,
+    dropped_keys: &List<List<Key>>,
+    cpt: &Nat,
+    dropped_entries_ref: &lean_types::Option<Obj>,
+) -> R<LazyDiscrTree<Obj>> {
+    let env = m.env();
+    let tree_ctx = create_tree_ctx(cctx);
+    let keeps = dropped_entries_ref.get().is_some();
+    // (the index's own work costs no heartbeats: see below)
+    let start = crate::exact_index::heartbeats();
+    let index = {
+        let cold = tree_ctx.to_cold();
+        crate::exact_index::for_import(
+            &env,
+            cold.options().as_obj(),
+            cold.max_rec_depth(),
+            add_entry,
+            dropped_keys.as_obj(),
+            cpt,
+            keeps,
+        )
+    };
+    let Some(index) = index else {
+        crate::exact_index::set_heartbeats(start);
+        let t = create_imported_discr_tree(m, &tree_ctx, c_ngen, &env, add_entry, cpt)?;
+        return drop_or_extract(m, t, dropped_keys, dropped_entries_ref);
+    };
+    // An index charges the heartbeats its construction took on this thread (recorded when it was
+    // saved), so that a search under a limit stops where it would have: when they would pass the
+    // limit, the tree is built as without an index. Its own lookups and saves cost none.
+    if let Some(saved) = index.load(&env) {
+        let (max, init) = {
+            use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
+            let cold = m.inner().ctx().to_cold();
+            (
+                cold.max_heartbeats().to_u64().unwrap_or(u64::MAX),
+                cold.init_heartbeats().to_u64().unwrap_or(0),
+            )
+        };
+        if max == 0 || start.saturating_sub(init).saturating_add(saved.heartbeats) <= max {
+            for f in saved.failures.iter() {
+                log_import_failure(m.inner_mut(), ImportFailure::cast_ref(f))?;
+            }
+            if let Some(r) = dropped_entries_ref.get() {
+                append_dropped(r, saved.extracted.iter().cloned().collect());
+            }
+            crate::exact_index::set_heartbeats(start + saved.heartbeats);
+            return Ok(LazyDiscrTree::<Obj>::from_obj(saved.tree));
+        }
+        crate::exact_index::set_heartbeats(start);
+        let t = create_imported_discr_tree(m, &tree_ctx, c_ngen, &env, add_entry, cpt)?;
+        return drop_or_extract(m, t, dropped_keys, dropped_entries_ref);
+    }
+    crate::exact_index::set_heartbeats(start);
+    let ngen = crate::exact_index::name_generator();
+    let r = create_imported_init_results(&tree_ctx, ngen, &env, add_entry, cpt)?;
+    for f in r.errors().iter() {
+        log_import_failure(m.inner_mut(), f)?;
+    }
+    let t = pre_to_lazy(r.tree());
+    let (tree, extracted) = drop_keys_of(m, t, dropped_keys, keeps)?;
+    if let Some(r) = dropped_entries_ref.get() {
+        append_dropped(r, extracted.clone());
+    }
+    let end = crate::exact_index::heartbeats();
+    index.save(
+        &env,
+        tree.as_obj(),
+        &LArray::from_vec(extracted),
+        &LArray::from_vec(r.errors().iter().map(|f| f.as_obj().clone()).collect()),
+        end.saturating_sub(start),
+    );
+    crate::exact_index::set_heartbeats(end);
+    Ok(tree)
 }
 
 /// `findImportMatches ref addEntry droppedKeys constantsPerTask droppedEntriesRef ty`: the import
@@ -1429,16 +1537,16 @@ pub fn find_import_matches(
                 &opts,
                 Name::anonymous(),
                 move |m| {
-                    let env = m.env();
-                    let t = create_imported_discr_tree(
+                    import_tree(
                         m,
-                        &create_tree_ctx(&cctx),
+                        &cctx,
                         c_ngen.clone(),
-                        &env,
                         &add_entry,
+                        &dropped_keys,
                         &cpt,
-                    )?;
-                    drop_or_extract(m, t, &dropped_keys, &dropped_entries_ref).map(Some)
+                        &dropped_entries_ref,
+                    )
+                    .map(Some)
                 },
             )?
             .expect("profileitM: the action's result")
