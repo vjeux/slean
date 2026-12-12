@@ -1019,3 +1019,58 @@ pub mod declare_entries {
         run(stx, ctx, st, super::elab_declare_command_config)
     }
 }
+
+/// The missing-docs handlers of the config-elab commands (`checkDefEvalConfigItemCmd`,
+/// `checkDeclareCoreConfigElab`, `checkDeclareTermConfigElab`, `checkDeclareTacticConfig`,
+/// `checkCommandConfigElab`): `mkSimpleHandler "config elab"` (declaration name at index 2), through
+/// the linter's port.
+pub mod missing_docs_entries {
+    use lean_types::init::prelude::Syntax;
+    use lean_types::lean::exception::Exception;
+    use lean_types::monad::CommandM;
+
+    lean_obj::import! {
+        /// `Lean.Linter.MissingDocs.mkSimpleHandler name declNameStxIdx stx` (slean-linter's port;
+        /// slean-elab cannot depend on slean-linter, and lean-calls routes no ported function).
+        fn mk_simple_handler(m: &mut CommandM<'_>, name: lean_obj::LString, idx: &lean_obj::Nat, stx: &Syntax) -> Result<lean_obj::Obj, Exception> =
+            "l_Lean_Linter_MissingDocs_mkSimpleHandler"(name, idx, stx, m..2);
+    }
+
+    fn config_elab_handler(c: &mut CommandM<'_>, stx: &Syntax) -> Result<(), Exception> {
+        mk_simple_handler(
+            c,
+            lean_obj::LString::new("config elab"),
+            &lean_obj::Nat::small(2),
+            stx,
+        )
+        .map(drop)
+    }
+
+    pub fn check_def_eval_config_item_cmd(
+        c: &mut CommandM<'_>,
+        stx: &Syntax,
+    ) -> Result<(), Exception> {
+        config_elab_handler(c, stx)
+    }
+    pub fn check_declare_core_config_elab(
+        c: &mut CommandM<'_>,
+        stx: &Syntax,
+    ) -> Result<(), Exception> {
+        config_elab_handler(c, stx)
+    }
+    pub fn check_declare_term_config_elab(
+        c: &mut CommandM<'_>,
+        stx: &Syntax,
+    ) -> Result<(), Exception> {
+        config_elab_handler(c, stx)
+    }
+    pub fn check_declare_tactic_config(
+        c: &mut CommandM<'_>,
+        stx: &Syntax,
+    ) -> Result<(), Exception> {
+        config_elab_handler(c, stx)
+    }
+    pub fn check_command_config_elab(c: &mut CommandM<'_>, stx: &Syntax) -> Result<(), Exception> {
+        config_elab_handler(c, stx)
+    }
+}

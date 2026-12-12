@@ -1020,6 +1020,11 @@ Lean.Elab.ConfigEval.EvalConfigItem.evalSetOptions = config_eval::extra::entries
 Lean.Elab.ConfigEval.elabEnsureEvalTermInstance = config_eval::builtins::entries::elab_ensure_eval_term_instance
 Lean.Elab.ConfigEval.elabEnsureEvalExprInstance = config_eval::builtins::entries::elab_ensure_eval_expr_instance
 Lean.Elab.ConfigEval.elabDeriveEvalExprUsingMeta = config_eval::builtins::entries::elab_derive_eval_expr_using_meta
+_private.Lean.Elab.ConfigEval.Builtins.0.Lean.Elab.ConfigEval.checkDefEvalConfigItemCmd = config_eval::builtins::missing_docs_entries::check_def_eval_config_item_cmd
+_private.Lean.Elab.ConfigEval.Builtins.0.Lean.Elab.ConfigEval.checkDeclareCoreConfigElab = config_eval::builtins::missing_docs_entries::check_declare_core_config_elab
+_private.Lean.Elab.ConfigEval.Builtins.0.Lean.Elab.ConfigEval.checkDeclareTermConfigElab = config_eval::builtins::missing_docs_entries::check_declare_term_config_elab
+_private.Lean.Elab.ConfigEval.Builtins.0.Lean.Elab.ConfigEval.checkDeclareTacticConfig = config_eval::builtins::missing_docs_entries::check_declare_tactic_config
+_private.Lean.Elab.ConfigEval.Builtins.0.Lean.Elab.ConfigEval.checkCommandConfigElab = config_eval::builtins::missing_docs_entries::check_command_config_elab
 Lean.Elab.ConfigEval.expandEnsureEvalTermExprInstance = config_eval::builtins::macro_entries::expand_ensure_eval_term_expr_instance
 Lean.Elab.ConfigEval.mkEvalConfigItemView = config_eval::builtins::def_entries::mk_eval_config_item_view
 Lean.Elab.ConfigEval.elabDefEvalConfigItemCmd = config_eval::builtins::def_entries::elab_def_eval_config_item_cmd
@@ -2263,11 +2268,6 @@ _private.Lean.Elab.AssertExists.0.Lean.Elab.Command.initFn._lam_2._@.Lean.Elab.A
 _private.Lean.Elab.Quotation.Precheck.0.Lean.Elab.Term.Quotation.initFn._@.Lean.Elab.Quotation.Precheck.4121763900._hygCtx._hyg.2 = trace_startup::init_fn_precheck_attribute
 _private.Lean.Elab.Quotation.Precheck.0.Lean.Elab.Term.Quotation.initFn._lam_0._@.Lean.Elab.Quotation.Precheck.4121763900._hygCtx._hyg.2 = trace_startup::precheck_attribute_eval_key (via Lean.Core.CoreM)
 _private.Lean.Elab.Quotation.Precheck.0.Lean.Elab.Term.Quotation.initFn._lam_1._@.Lean.Elab.Quotation.Precheck.4121763900._hygCtx._hyg.2 = trace_startup::precheck_attribute_on_added (via Lean.Core.CoreM)
-# unreferenced (refscan 2ed6342d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): _private.Lean.Elab.ConfigEval.Builtins.0.Lean.Elab.ConfigEval.checkDefEvalConfigItemCmd
-# unreferenced (refscan 2ed6342d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): _private.Lean.Elab.ConfigEval.Builtins.0.Lean.Elab.ConfigEval.checkDeclareCoreConfigElab
-# unreferenced (refscan 2ed6342d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): _private.Lean.Elab.ConfigEval.Builtins.0.Lean.Elab.ConfigEval.checkDeclareTermConfigElab
-# unreferenced (refscan 2ed6342d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): _private.Lean.Elab.ConfigEval.Builtins.0.Lean.Elab.ConfigEval.checkDeclareTacticConfig
-# unreferenced (refscan 2ed6342d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): _private.Lean.Elab.ConfigEval.Builtins.0.Lean.Elab.ConfigEval.checkCommandConfigElab
 # unreferenced (refscan 2ed6342d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): _private.Lean.Elab.Syntax.0.Lean.Elab.Term.withNotFirst
 # unreferenced (refscan 2ed6342d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): _private.Lean.Elab.Syntax.0.Lean.Elab.Command.addMacroScopeIfLocal
 # unreferenced (refscan 4078a83b with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Elab.OpenDecl.instMonadResolveNameM
