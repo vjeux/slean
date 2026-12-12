@@ -61,6 +61,20 @@ struct CorpusArgs {
     /// `bench`: the toolchains to time the command with (each `bin/` first on PATH).
     #[arg(long)]
     toolchain: Vec<PathBuf>,
+    /// `bench`: count user-space instructions too (`perf stat`).
+    #[arg(long)]
+    instructions: bool,
+    /// `bench`: find the ports that cost instructions on the command (one slean `--toolchain`).
+    #[arg(long)]
+    rust_bisect: bool,
+    /// `bench --rust-bisect`: ports kept on in every configuration (one that crashes when
+    /// switched off alone).
+    #[arg(long)]
+    always_on: Vec<String>,
+    /// `bench --rust-bisect`: report ports costing more than this percentage of what every
+    /// port together costs.
+    #[arg(long, default_value_t = 2.0)]
+    threshold_pct: f64,
     /// `bench`: the command to time, after `--` (its program is the toolchain's).
     #[arg(last = true)]
     command_args: Vec<String>,
@@ -224,7 +238,31 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
                 .filter_map(|kv| kv.split_once('='))
                 .map(|(k, v)| (k.to_string(), v.to_string()))
                 .collect();
-            bench::run(tree, &a.toolchain, a.rounds, a.jobs, &env, &a.command_args)
+            if a.rust_bisect {
+                let tc = a
+                    .toolchain
+                    .first()
+                    .ok_or("corpus bench --rust-bisect: one --toolchain (slean's)")?;
+                return bench::rust_bisect(
+                    tree,
+                    tc,
+                    a.jobs,
+                    &env,
+                    &a.command_args,
+                    a.fanout,
+                    a.threshold_pct,
+                    &a.always_on,
+                );
+            }
+            bench::run(
+                tree,
+                &a.toolchain,
+                a.rounds,
+                a.jobs,
+                &env,
+                &a.command_args,
+                a.instructions,
+            )
         }
         "closure" => closure::run(&a.files, &a.module, a.prefix.as_deref(), a.min, a.max),
         other => Err(format!(

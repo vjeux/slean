@@ -388,6 +388,11 @@ fn check_line(
 /// The ported modules slean reports (`--slean-ported`), Lake's left out (a compilation never
 /// runs them).
 pub fn ported_modules(slean_lean: &Path) -> Result<Vec<String>, String> {
+    ported_modules_with(slean_lean, false)
+}
+
+/// [`ported_modules`], with Lake's when `lake` (a `lake` command runs them).
+pub fn ported_modules_with(slean_lean: &Path, lake: bool) -> Result<Vec<String>, String> {
     let o = std::process::Command::new(slean_lean)
         .arg("--slean-ported")
         .output()
@@ -398,7 +403,7 @@ pub fn ported_modules(slean_lean: &Path) -> Result<Vec<String>, String> {
         let j: serde_json::Value = serde_json::from_str(l).unwrap_or_default();
         if j["ported"].as_bool() == Some(true)
             && let Some(m) = j["module"].as_str()
-            && !m.starts_with("Lake.")
+            && (lake || !m.starts_with("Lake."))
         {
             v.push(m.to_string());
         }
