@@ -20,6 +20,7 @@ pub mod meta;
 pub mod meta_startup;
 pub mod quote;
 pub mod tactic_doc_attrs;
+pub mod try_startup;
 /// slean-parser's port of `Lean.Parser.Tactic.Doc`, whose entries this crate holds with the
 /// module's attributes (one export block per module).
 pub use slean_parser::safe::tactic_doc as parser_tactic_doc;
