@@ -19,9 +19,15 @@ type R<T> = Result<T, Exception>;
 lean_obj::import! {
     /// `Options.set` (its type argument erased): `o.insert k (toDataValue v)`.
     fn options_set(inst: Obj, o: Options, k: Name, v: Obj) -> Options = "l_Lean_Options_set___redArg";
-    /// `throwErrorAt ref msg` at `TermElabM`, as compiled `evalSetOptions` specializes it.
-    fn throw_error_at(m: &mut TermM<'_>, r#ref: Syntax, msg: lean_types::lean::message::MessageData) -> Result<Obj, Exception> =
-        "l_Lean_throwErrorAt___at___00Lean_Elab_ConfigEval_EvalConfigItem_evalSetOptions_spec__2___redArg"(r#ref, msg, m..6);
+}
+
+/// `throwErrorAt ref msg` at `TermElabM` (`evalSetOptions`'s specialization).
+fn throw_error_at(
+    m: &mut TermM<'_>,
+    r#ref: Syntax,
+    msg: lean_types::lean::message::MessageData,
+) -> Result<Obj, Exception> {
+    crate::term::term_elab_m::with_ref(m, &r#ref, |m| crate::term::term_elab_m::throw_error(m, msg))
 }
 
 lean_obj::global! {
