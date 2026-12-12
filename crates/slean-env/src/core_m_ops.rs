@@ -8,7 +8,6 @@ use lean_calls::init::meta::defs::append_index_after;
 use lean_calls::init::prelude::{
     erase_macro_scopes, has_macro_scopes, lean_add_macro_scope, name_append,
 };
-use lean_calls::lean::level::level_beq;
 use lean_calls::lean::modifiers::mk_private_name;
 use lean_calls::lean::private_name::{is_private_name, private_to_user_name};
 use lean_calls::lean::util::instantiate_level_params::instantiate_level_params;
@@ -171,12 +170,20 @@ pub fn saved_state_restore(m: &mut CoreM<'_>, b: &SavedState) -> CoreResult<Obj>
     });
     Ok(unit())
 }
+/// `us == us'` (`List.beq` with `Level.beq`) for the level-instantiation caches' hit test. The same
+/// list object is equal to itself (`Level.beq` is reflexive), and each pair of levels goes to
+/// `Level.beq`'s extern, slean-leanobj's `level_eq` (kind, hash, pointer and depth shortcuts),
+/// called directly instead of through the exported `lean_level_eq` symbol: every
+/// `inferConstType` and `instantiateValueLevelParams` hit runs this test.
 fn list_eq(a: &List<Level>, b: &List<Level>) -> bool {
+    if a.obj().ptr_eq(b.obj()) {
+        return true;
+    }
     let (mut a, mut b) = (a.iter(), b.iter());
     loop {
         match (a.next(), b.next()) {
             (None, None) => return true,
-            (Some(x), Some(y)) if level_beq(x, y) => {}
+            (Some(x), Some(y)) if slean_leanobj::level::level_eq(x, y) => {}
             _ => return false,
         }
     }
