@@ -955,3 +955,15 @@ pub fn lean_language_inst_impl_lean_language_basic_3470488393_hyg_ctx_hyg_30()
         lean_obj::LString::new("SnapshotTree"),
     )
 }
+/// `_private.Lean.Elab.BuiltinCommand.0.Lean.Elab.Command.instEvalExprReduceConfig.evalExpr`: `declare_config_elab`'s derived `EvalExpr Lean.Meta.Command.ReduceConfig` (`ensureEvalExpr`), config_eval's
+/// reader over the configuration's descriptor.
+pub fn _private_lean_elab_builtin_command_0_lean_elab_command_inst_eval_expr_reduce_config_eval_expr(
+    m: &mut lean_types::monad::MetaM<'_>,
+    e: lean_types::lean::expr::Expr,
+) -> Result<lean_types::init::meta_types::ReduceConfig, lean_types::lean::exception::Exception> {
+    crate::config_eval::engine::derived_eval_expr(
+        m,
+        &<lean_types::init::meta_types::ReduceConfig as lean_types::derive_config::LeanConfigTy>::TY,
+        &e,
+    ).map(lean_obj::Value::from_obj)
+}

@@ -387,6 +387,8 @@ Lean.Meta.Tactic.Cbv.instInhabitedCbvSimprocs = derived::lean_meta_tactic_cbv_in
 Lean.Meta.Tactic.Cbv.instInhabitedCbvSimprocs.default = derived::lean_meta_tactic_cbv_inst_inhabited_cbv_simprocs_default
 Lean.Meta.Tactic.Cbv.instInhabitedCbvTheoremsLookupState = derived::lean_meta_tactic_cbv_inst_inhabited_cbv_theorems_lookup_state
 Lean.Meta.Tactic.Cbv.instInhabitedCbvTheoremsLookupState.default = derived::lean_meta_tactic_cbv_inst_inhabited_cbv_theorems_lookup_state_default
+_private.Lean.Elab.Tactic.Impossible.0.Lean.Elab.Tactic.instEvalExprImpossibleConfig.evalExpr = derived::_private_lean_elab_tactic_impossible_0_lean_elab_tactic_inst_eval_expr_impossible_config_eval_expr
+_private.Lean.Elab.Tactic.Try.0.Lean.Elab.Tactic.instEvalExprConfig.evalExpr = derived::_private_lean_elab_tactic_try_0_lean_elab_tactic_inst_eval_expr_config_eval_expr
 # ---- end of derived instances ----
 
 # Lean.Parser.Tactic.Doc's attributes and parser attribute hook (tactic-meta)

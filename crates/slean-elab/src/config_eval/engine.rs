@@ -186,6 +186,12 @@ fn eval_term_ind(m: &mut TermM<'_>, ind: &'static ConfigInd, stx: &Syntax) -> R<
     super::derive_eval_term::with_simple_eval_stx(m, &dotted(ind.name), &mut imp, stx)
 }
 
+/// The derived `evalExpr` of a configuration type (`declare_config_elab`'s `ensureEvalExpr`,
+/// spec 002 FR17): [`eval_expr`] over its descriptor. lean-derive's derived modules call it.
+pub fn derived_eval_expr(m: &mut MetaM<'_>, ty: &'static ConfigTy, e: &Expr) -> R<Obj> {
+    eval_expr(m, ty, e)
+}
+
 /// `EvalExpr.evalExpr` for `ty`.
 fn eval_expr(m: &mut MetaM<'_>, ty: &'static ConfigTy, e: &Expr) -> R<Obj> {
     use super::instances as i;

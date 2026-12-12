@@ -1134,6 +1134,18 @@ Lean.Meta.NormCast.instInhabitedLabel = derived::lean_meta_norm_cast_inst_inhabi
 Lean.Meta.NormCast.instInhabitedLabel.default = derived::lean_meta_norm_cast_inst_inhabited_label_default
 Lean.Meta.NormCast.instReprLabel.repr = derived::lean_meta_norm_cast_inst_repr_label_repr
 Lean.Meta.NormCast.instReprLabel = derived::lean_meta_norm_cast_inst_repr_label
+_private.Lean.Elab.Tactic.Simp.0.Lean.Elab.Tactic.instEvalExprConfig_1.evalExpr = derived::_private_lean_elab_tactic_simp_0_lean_elab_tactic_inst_eval_expr_config_1_eval_expr
+_private.Lean.Elab.Tactic.Lets.0.Lean.Elab.Tactic.instEvalExprExtractLetsConfig.evalExpr = derived::_private_lean_elab_tactic_lets_0_lean_elab_tactic_inst_eval_expr_extract_lets_config_eval_expr
+_private.Lean.Elab.Tactic.Lets.0.Lean.Elab.Tactic.instEvalExprLiftLetsConfig.evalExpr = derived::_private_lean_elab_tactic_lets_0_lean_elab_tactic_inst_eval_expr_lift_lets_config_eval_expr
+_private.Lean.Elab.Tactic.Omega.Frontend.0.Lean.Elab.Tactic.Omega.instEvalExprOmegaConfig.evalExpr = derived::_private_lean_elab_tactic_omega_frontend_0_lean_elab_tactic_omega_inst_eval_expr_omega_config_eval_expr
+_private.Lean.Elab.Tactic.Rewrite.0.Lean.Elab.Tactic.instEvalExprConfig.evalExpr = derived::_private_lean_elab_tactic_rewrite_0_lean_elab_tactic_inst_eval_expr_config_eval_expr
+_private.Lean.Elab.Tactic.NormCast.0.Lean.Elab.Tactic.NormCast.instEvalExprConfig.evalExpr = derived::_private_lean_elab_tactic_norm_cast_0_lean_elab_tactic_norm_cast_inst_eval_expr_config_eval_expr
+_private.Lean.Elab.Tactic.Simp.0.Lean.Elab.Tactic.instEvalExprConfig.evalExpr = derived::_private_lean_elab_tactic_simp_0_lean_elab_tactic_inst_eval_expr_config_eval_expr
+_private.Lean.Elab.Tactic.Simp.0.Lean.Elab.Tactic.instEvalExprConfigCtx.evalExpr = derived::_private_lean_elab_tactic_simp_0_lean_elab_tactic_inst_eval_expr_config_ctx_eval_expr
+_private.Lean.Elab.Tactic.NormCast.0.Lean.Elab.Tactic.NormCast.instEvalExprNormCastConfig.evalExpr = derived::_private_lean_elab_tactic_norm_cast_0_lean_elab_tactic_norm_cast_inst_eval_expr_norm_cast_config_eval_expr
+_private.Lean.Elab.Tactic.ElabTerm.0.Lean.Elab.Tactic.instEvalExprConstructorConfig.evalExpr = derived::_private_lean_elab_tactic_elab_term_0_lean_elab_tactic_inst_eval_expr_constructor_config_eval_expr
+_private.Lean.Elab.Tactic.Decide.0.Lean.Elab.Tactic.instEvalExprDecideConfig.evalExpr = derived::_private_lean_elab_tactic_decide_0_lean_elab_tactic_inst_eval_expr_decide_config_eval_expr
+_private.Lean.Elab.Tactic.LibrarySearch.0.Lean.Elab.LibrarySearch.instEvalExprLibrarySearchConfig.evalExpr = derived::_private_lean_elab_tactic_library_search_0_lean_elab_library_search_inst_eval_expr_library_search_config_eval_expr
 # ---- end of derived instances ----
 
 # initFn docString steps (spec 002 FR24): documented builtin_initialize attribute registrations

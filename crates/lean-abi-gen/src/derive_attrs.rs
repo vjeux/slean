@@ -64,6 +64,10 @@ const HAND_BASE: &[(&str, &[&str])] = &[
         "lean::data::lsp::language_features::InlayHintKind",
         &["ToJson", "FromJson"],
     ),
+    (
+        "lean::data::lsp::basic::DocumentChange",
+        &["ToJson", "FromJson"],
+    ),
     ("init::prelude::SubstringRaw", &["BEq", "Repr"]),
     ("init::prelude::Syntax", &["BEq"]),
     ("init::prelude::TSyntax", &["BEq"]),
@@ -1057,9 +1061,10 @@ impl TypeDb {
             // A `Char` is a `u32`, whose `Repr` is `UInt32`'s.
             RustTy::Char => raw && !repr,
             RustTy::Enum { path, .. } => ok.contains(path) || hand_base(class, path),
-            // `Std.TreeMap String α compare`'s `ToJson` (Lean/Data/Json/FromToJson/Extra.lean).
+            // `Std.TreeMap String α compare`'s `ToJson` and `FromJson` (Lean/Data/Json/FromToJson/
+            // Extra.lean).
             RustTy::View { path, args, .. }
-                if class == "ToJson"
+                if (class == "ToJson" || class == "FromJson")
                     && path == "lean_std::data::tree_map::basic::TreeMap"
                     && args.len() == 2
                     && matches!(args[0], RustTy::Str) =>
@@ -1487,6 +1492,40 @@ impl TypeDb {
 }
 
 impl TypeDb {
+    /// `declare_config_elab`'s derived `EvalExpr` instances (`ensureEvalExpr`, spec 002 FR17):
+    /// (configuration type, instance, its `evalExpr`), for every instance constant named
+    /// `…instEvalExpr…` of type `Lean.Elab.ConfigEval.EvalExpr S` with an `evalExpr` definition.
+    pub fn eval_expr_instances(&self) -> Vec<(String, String, String)> {
+        let t = self.db.terms();
+        let mut out = Vec::new();
+        for c in self.db.consts() {
+            let name = self.name(slean_term::NameId(c.name));
+            if !name
+                .rsplit('.')
+                .next()
+                .is_some_and(|l| l.starts_with("instEvalExpr"))
+            {
+                continue;
+            }
+            let ExprView::App(f, a) = t.expr_view(ExprId(c.ty)) else {
+                continue;
+            };
+            let (ExprView::Const(fc, _), ExprView::Const(s, _)) = (t.expr_view(f), t.expr_view(a))
+            else {
+                continue;
+            };
+            if self.name(fc) != "Lean.Elab.ConfigEval.EvalExpr" {
+                continue;
+            }
+            let eval = format!("{name}.evalExpr");
+            if self.record(&eval).is_some() {
+                out.push((self.name(s), name, eval));
+            }
+        }
+        out.sort();
+        out
+    }
+
     /// The types `#[derive(LeanConfig)]` describes (spec 002 FR20, DEC-12): every `S` some
     /// constant has an `EvalConfigItem S`, `EvalExpr S` or `EvalTerm S` type for (the
     /// `def_eval_config_item` definitions and the derived instances) and, transitively, the

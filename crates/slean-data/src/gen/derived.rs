@@ -2014,6 +2014,59 @@ pub fn lean_inst_inhabited_local_instance()
 -> lean_types::init::prelude::Inhabited<lean_types::lean::metavar_context::LocalInstance> {
     <lean_types::init::prelude::Inhabited<lean_types::lean::metavar_context::LocalInstance> as lean_types::init::prelude::InhabitedApi<lean_types::lean::metavar_context::LocalInstance>>::mk(<lean_types::lean::metavar_context::LocalInstance as Inhabited>::default_value())
 }
+/// `Lean.Lsp.instFromJsonApplyWorkspaceEditParams.fromJson`.
+pub fn lean_lsp_inst_from_json_apply_workspace_edit_params_from_json(
+    x: lean_types::lean::data::json::basic::Json,
+) -> lean_types::init::prelude::Except<
+    lean_obj::LString,
+    lean_types::lean::data::lsp::basic::ApplyWorkspaceEditParams,
+> {
+    except(
+        <lean_types::lean::data::lsp::basic::ApplyWorkspaceEditParams as FromJson>::from_json::<Rt>(
+            &x,
+        ),
+    )
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Lsp.instFromJsonApplyWorkspaceEditParams.fromJson`.
+    pap fn lean_lsp_inst_from_json_apply_workspace_edit_params_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonApplyWorkspaceEditParams_fromJson" / 1;
+}
+/// `Lean.Lsp.instFromJsonApplyWorkspaceEditParams`: the closure over its one method.
+pub fn lean_lsp_inst_from_json_apply_workspace_edit_params()
+-> lean_types::lean::data::json::from_to_json::basic::FromJson<
+    lean_types::lean::data::lsp::basic::ApplyWorkspaceEditParams,
+> {
+    <lean_types::lean::data::json::from_to_json::basic::FromJson<
+        lean_types::lean::data::lsp::basic::ApplyWorkspaceEditParams,
+    > as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<
+        lean_types::lean::data::lsp::basic::ApplyWorkspaceEditParams,
+    >>::mk(lean_obj::Value::into_obj(
+        lean_lsp_inst_from_json_apply_workspace_edit_params_closure(),
+    ))
+}
+/// `Lean.Lsp.instToJsonApplyWorkspaceEditParams.toJson`.
+pub fn lean_lsp_inst_to_json_apply_workspace_edit_params_to_json(
+    x: lean_types::lean::data::lsp::basic::ApplyWorkspaceEditParams,
+) -> lean_types::lean::data::json::basic::Json {
+    ToJson::to_json::<Rt>(&x)
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Lsp.instToJsonApplyWorkspaceEditParams.toJson`.
+    pap fn lean_lsp_inst_to_json_apply_workspace_edit_params_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonApplyWorkspaceEditParams_toJson" / 1;
+}
+/// `Lean.Lsp.instToJsonApplyWorkspaceEditParams`: the closure over its one method.
+pub fn lean_lsp_inst_to_json_apply_workspace_edit_params()
+-> lean_types::lean::data::json::from_to_json::basic::ToJson<
+    lean_types::lean::data::lsp::basic::ApplyWorkspaceEditParams,
+> {
+    <lean_types::lean::data::json::from_to_json::basic::ToJson<
+        lean_types::lean::data::lsp::basic::ApplyWorkspaceEditParams,
+    > as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<
+        lean_types::lean::data::lsp::basic::ApplyWorkspaceEditParams,
+    >>::mk(lean_obj::Value::into_obj(
+        lean_lsp_inst_to_json_apply_workspace_edit_params_closure(),
+    ))
+}
 /// `Lean.Lsp.instFromJsonCallHierarchyIncomingCall.fromJson`.
 pub fn lean_lsp_inst_from_json_call_hierarchy_incoming_call_from_json(
     x: lean_types::lean::data::json::basic::Json,
@@ -2674,6 +2727,55 @@ pub fn lean_lsp_inst_to_json_client_info()
         lean_types::lean::data::lsp::init_shutdown::ClientInfo,
     >>::mk(lean_obj::Value::into_obj(
         lean_lsp_inst_to_json_client_info_closure(),
+    ))
+}
+/// `Lean.Lsp.instFromJsonCodeAction.fromJson`.
+pub fn lean_lsp_inst_from_json_code_action_from_json(
+    x: lean_types::lean::data::json::basic::Json,
+) -> lean_types::init::prelude::Except<
+    lean_obj::LString,
+    lean_types::lean::data::lsp::code_actions::CodeAction,
+> {
+    except(<lean_types::lean::data::lsp::code_actions::CodeAction as FromJson>::from_json::<Rt>(&x))
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Lsp.instFromJsonCodeAction.fromJson`.
+    pap fn lean_lsp_inst_from_json_code_action_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonCodeAction_fromJson" / 1;
+}
+/// `Lean.Lsp.instFromJsonCodeAction`: the closure over its one method.
+pub fn lean_lsp_inst_from_json_code_action()
+-> lean_types::lean::data::json::from_to_json::basic::FromJson<
+    lean_types::lean::data::lsp::code_actions::CodeAction,
+> {
+    <lean_types::lean::data::json::from_to_json::basic::FromJson<
+        lean_types::lean::data::lsp::code_actions::CodeAction,
+    > as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<
+        lean_types::lean::data::lsp::code_actions::CodeAction,
+    >>::mk(lean_obj::Value::into_obj(
+        lean_lsp_inst_from_json_code_action_closure(),
+    ))
+}
+/// `Lean.Lsp.instToJsonCodeAction.toJson`.
+pub fn lean_lsp_inst_to_json_code_action_to_json(
+    x: lean_types::lean::data::lsp::code_actions::CodeAction,
+) -> lean_types::lean::data::json::basic::Json {
+    ToJson::to_json::<Rt>(&x)
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Lsp.instToJsonCodeAction.toJson`.
+    pap fn lean_lsp_inst_to_json_code_action_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonCodeAction_toJson" / 1;
+}
+/// `Lean.Lsp.instToJsonCodeAction`: the closure over its one method.
+pub fn lean_lsp_inst_to_json_code_action()
+-> lean_types::lean::data::json::from_to_json::basic::ToJson<
+    lean_types::lean::data::lsp::code_actions::CodeAction,
+> {
+    <lean_types::lean::data::json::from_to_json::basic::ToJson<
+        lean_types::lean::data::lsp::code_actions::CodeAction,
+    > as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<
+        lean_types::lean::data::lsp::code_actions::CodeAction,
+    >>::mk(lean_obj::Value::into_obj(
+        lean_lsp_inst_to_json_code_action_closure(),
     ))
 }
 /// `Lean.Lsp.instFromJsonCodeActionClientCapabilities.fromJson`.
@@ -10861,6 +10963,55 @@ pub fn lean_lsp_inst_to_json_workspace_client_capabilities()
         lean_types::lean::data::lsp::capabilities::WorkspaceClientCapabilities,
     >>::mk(lean_obj::Value::into_obj(
         lean_lsp_inst_to_json_workspace_client_capabilities_closure(),
+    ))
+}
+/// `Lean.Lsp.instFromJsonWorkspaceEdit.fromJson`.
+pub fn lean_lsp_inst_from_json_workspace_edit_from_json(
+    x: lean_types::lean::data::json::basic::Json,
+) -> lean_types::init::prelude::Except<
+    lean_obj::LString,
+    lean_types::lean::data::lsp::basic::WorkspaceEdit,
+> {
+    except(<lean_types::lean::data::lsp::basic::WorkspaceEdit as FromJson>::from_json::<Rt>(&x))
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Lsp.instFromJsonWorkspaceEdit.fromJson`.
+    pap fn lean_lsp_inst_from_json_workspace_edit_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonWorkspaceEdit_fromJson" / 1;
+}
+/// `Lean.Lsp.instFromJsonWorkspaceEdit`: the closure over its one method.
+pub fn lean_lsp_inst_from_json_workspace_edit()
+-> lean_types::lean::data::json::from_to_json::basic::FromJson<
+    lean_types::lean::data::lsp::basic::WorkspaceEdit,
+> {
+    <lean_types::lean::data::json::from_to_json::basic::FromJson<
+        lean_types::lean::data::lsp::basic::WorkspaceEdit,
+    > as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<
+        lean_types::lean::data::lsp::basic::WorkspaceEdit,
+    >>::mk(lean_obj::Value::into_obj(
+        lean_lsp_inst_from_json_workspace_edit_closure(),
+    ))
+}
+/// `Lean.Lsp.instToJsonWorkspaceEdit.toJson`.
+pub fn lean_lsp_inst_to_json_workspace_edit_to_json(
+    x: lean_types::lean::data::lsp::basic::WorkspaceEdit,
+) -> lean_types::lean::data::json::basic::Json {
+    ToJson::to_json::<Rt>(&x)
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Lsp.instToJsonWorkspaceEdit.toJson`.
+    pap fn lean_lsp_inst_to_json_workspace_edit_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonWorkspaceEdit_toJson" / 1;
+}
+/// `Lean.Lsp.instToJsonWorkspaceEdit`: the closure over its one method.
+pub fn lean_lsp_inst_to_json_workspace_edit()
+-> lean_types::lean::data::json::from_to_json::basic::ToJson<
+    lean_types::lean::data::lsp::basic::WorkspaceEdit,
+> {
+    <lean_types::lean::data::json::from_to_json::basic::ToJson<
+        lean_types::lean::data::lsp::basic::WorkspaceEdit,
+    > as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<
+        lean_types::lean::data::lsp::basic::WorkspaceEdit,
+    >>::mk(lean_obj::Value::into_obj(
+        lean_lsp_inst_to_json_workspace_edit_closure(),
     ))
 }
 /// `Lean.Lsp.instFromJsonWorkspaceEditClientCapabilities.fromJson`.

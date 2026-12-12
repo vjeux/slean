@@ -1227,7 +1227,7 @@ static K_L_LEAN_INSTINHABITEDTAGATTRIBUTE_DEFAULT___LAM__0___CLOSED__1: lean_obj
 static K_L_LEAN_INSTINHABITEDTAGATTRIBUTE_DEFAULT___LAM__2___CLOSED__0: lean_obj::LeanLazy<
     lean_obj::Obj,
 > = lean_obj::LeanLazy::new(|| {
-    let x_1: lean_obj::Obj = lean_obj::Obj::boxed(0);
+    let _x_1: lean_obj::Obj = lean_obj::Obj::boxed(0);
     let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LArray::<lean_obj::Obj>::new());
     x_2
 });

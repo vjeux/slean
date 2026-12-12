@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 0416b8187185fa2c
+//! ports.txt fingerprint: 44e08923d2e7044f
 
 lean_obj::export! {
     module lean_elab_tactic_do = "Lean.Elab.Tactic.Do";
@@ -1442,6 +1442,10 @@ lean_obj::export! {
     port "Lean.Elab.Tactic.Do.instDecidableEqFuel.decEq" = crate::derived::lean_elab_tactic_do_inst_decidable_eq_fuel_dec_eq {
         fn l_Lean_Elab_Tactic_Do_instDecidableEqFuel_decEq(x0: &lean_types::lean::elab::tactic::r#do::vc_gen::basic::Fuel, x1: &lean_types::lean::elab::tactic::r#do::vc_gen::basic::Fuel) -> bool;
         boxed l_Lean_Elab_Tactic_Do_instDecidableEqFuel_decEq___boxed;
+    }
+    port "_private.Lean.Elab.Tactic.Do.VCGen.Basic.0.Lean.Elab.Tactic.Do.instEvalExprConfig.evalExpr" = crate::derived::_private_lean_elab_tactic_do_vcgen_basic_0_lean_elab_tactic_do_inst_eval_expr_config_eval_expr {
+        fn l___private_Lean_Elab_Tactic_Do_VCGen_Basic_0__Lean_Elab_Tactic_Do_instEvalExprConfig_evalExpr(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::lean_std::tactic::r#do::syntax::Config via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Elab_Tactic_Do_VCGen_Basic_0__Lean_Elab_Tactic_Do_instEvalExprConfig_evalExpr___boxed;
     }
     port "Lean.Elab.Tactic.Do.burnOne" = crate::do_::vc_gen::basic::exports::burn_one {
         fn l_Lean_Elab_Tactic_Do_burnOne(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio () via lean_types::monad::DoVCGenM<'_>;

@@ -3226,6 +3226,11 @@ impl crate::derive::FromJson for WorkDoneProgressOptionsJson {
 }
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Lsp.ApplyWorkspaceEditParams", rust = crate::lean::data::lsp::basic::ApplyWorkspaceEditParams, structure)]
+    #[lean(field = "label?", get = label_q, ty = crate::Option<lean_obj::LString>)]
+    #[lean(field = "edit", get = edit, ty = crate::lean::data::lsp::basic::WorkspaceEdit)]
+    #[lean(mk = <crate::lean::data::lsp::basic::ApplyWorkspaceEditParams as crate::lean::data::lsp::basic::ApplyWorkspaceEditParamsApi>::mk(label_q, edit))]
     pub struct ApplyWorkspaceEditParams;
     #[derive(lean_derive::ToJson, lean_derive::FromJson)]
     #[lean(name = "Lean.Lsp.ChangeAnnotation", rust = crate::lean::data::lsp::basic::ChangeAnnotation, structure)]
@@ -3408,5 +3413,11 @@ pub mod kinds {
     #[lean(field = "cancellable", get = cancellable, ty = bool)]
     #[lean(field = "percentage?", get = percentage_q, ty = crate::Option<lean_obj::Nat>)]
     pub struct WorkDoneProgressReport;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Lsp.WorkspaceEdit", rust = crate::lean::data::lsp::basic::WorkspaceEdit, structure)]
+    #[lean(field = "changes?", get = changes_q, ty = crate::Option<crate::lean_std::data::tree_map::basic::TreeMap<lean_obj::LString, lean_obj::LArray<crate::lean::data::lsp::basic::TextEdit>>>)]
+    #[lean(field = "documentChanges?", get = document_changes_q, ty = crate::Option<lean_obj::LArray<crate::lean::data::lsp::basic::DocumentChange>>)]
+    #[lean(field = "changeAnnotations?", get = change_annotations_q, ty = crate::Option<crate::lean_std::data::tree_map::basic::TreeMap<lean_obj::LString, crate::lean::data::lsp::basic::ChangeAnnotation>>)]
+    #[lean(mk = <crate::lean::data::lsp::basic::WorkspaceEdit as crate::lean::data::lsp::basic::WorkspaceEditApi>::mk(changes_q, document_changes_q, change_annotations_q))]
     pub struct WorkspaceEdit;
 }

@@ -131,3 +131,93 @@ pub fn lean_elab_tactic_grind_inst_hashable_simp_cache_key()
 -> lean_types::init::prelude::Hashable<lean_types::lean::elab::tactic::grind::basic::SimpCacheKey> {
     <lean_types::init::prelude::Hashable<lean_types::lean::elab::tactic::grind::basic::SimpCacheKey> as lean_types::init::prelude::HashableApi<lean_types::lean::elab::tactic::grind::basic::SimpCacheKey>>::mk(lean_obj::Value::into_obj(lean_elab_tactic_grind_inst_hashable_simp_cache_key_closure()))
 }
+/// `_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprConfig.evalExpr`: `declare_config_elab`'s derived `EvalExpr Lean.Grind.Config` (`ensureEvalExpr`), config_eval's
+/// reader over the configuration's descriptor.
+pub fn _private_lean_elab_tactic_grind_config_0_lean_elab_tactic_inst_eval_expr_config_eval_expr(
+    m: &mut lean_types::monad::MetaM<'_>,
+    e: lean_types::lean::expr::Expr,
+) -> Result<lean_types::init::grind::config::Config, lean_types::lean::exception::Exception> {
+    slean_elab::config_eval::engine::derived_eval_expr(
+        m,
+        &<lean_types::init::grind::config::Config as lean_types::derive_config::LeanConfigTy>::TY,
+        &e,
+    )
+    .map(lean_obj::Value::from_obj)
+}
+/// `_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprConfigInteractive.evalExpr`: `declare_config_elab`'s derived `EvalExpr Lean.Grind.ConfigInteractive` (`ensureEvalExpr`), config_eval's
+/// reader over the configuration's descriptor.
+pub fn _private_lean_elab_tactic_grind_config_0_lean_elab_tactic_inst_eval_expr_config_interactive_eval_expr(
+    m: &mut lean_types::monad::MetaM<'_>,
+    e: lean_types::lean::expr::Expr,
+) -> Result<
+    lean_types::init::grind::config::ConfigInteractive,
+    lean_types::lean::exception::Exception,
+> {
+    slean_elab::config_eval::engine::derived_eval_expr(
+        m,
+        &<lean_types::init::grind::config::ConfigInteractive as lean_types::derive_config::LeanConfigTy>::TY,
+        &e,
+    ).map(lean_obj::Value::from_obj)
+}
+/// `_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprCutsatConfig.evalExpr`: `declare_config_elab`'s derived `EvalExpr Lean.Grind.CutsatConfig` (`ensureEvalExpr`), config_eval's
+/// reader over the configuration's descriptor.
+pub fn _private_lean_elab_tactic_grind_config_0_lean_elab_tactic_inst_eval_expr_cutsat_config_eval_expr(
+    m: &mut lean_types::monad::MetaM<'_>,
+    e: lean_types::lean::expr::Expr,
+) -> Result<lean_types::init::grind::config::CutsatConfig, lean_types::lean::exception::Exception> {
+    slean_elab::config_eval::engine::derived_eval_expr(
+        m,
+        &<lean_types::init::grind::config::CutsatConfig as lean_types::derive_config::LeanConfigTy>::TY,
+        &e,
+    ).map(lean_obj::Value::from_obj)
+}
+/// `_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprGrobnerConfig.evalExpr`: `declare_config_elab`'s derived `EvalExpr Lean.Grind.GrobnerConfig` (`ensureEvalExpr`), config_eval's
+/// reader over the configuration's descriptor.
+pub fn _private_lean_elab_tactic_grind_config_0_lean_elab_tactic_inst_eval_expr_grobner_config_eval_expr(
+    m: &mut lean_types::monad::MetaM<'_>,
+    e: lean_types::lean::expr::Expr,
+) -> Result<lean_types::init::grind::config::GrobnerConfig, lean_types::lean::exception::Exception>
+{
+    slean_elab::config_eval::engine::derived_eval_expr(
+        m,
+        &<lean_types::init::grind::config::GrobnerConfig as lean_types::derive_config::LeanConfigTy>::TY,
+        &e,
+    ).map(lean_obj::Value::from_obj)
+}
+/// `_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprLinarithConfig.evalExpr`: `declare_config_elab`'s derived `EvalExpr Lean.Grind.LinarithConfig` (`ensureEvalExpr`), config_eval's
+/// reader over the configuration's descriptor.
+pub fn _private_lean_elab_tactic_grind_config_0_lean_elab_tactic_inst_eval_expr_linarith_config_eval_expr(
+    m: &mut lean_types::monad::MetaM<'_>,
+    e: lean_types::lean::expr::Expr,
+) -> Result<lean_types::init::grind::config::LinarithConfig, lean_types::lean::exception::Exception>
+{
+    slean_elab::config_eval::engine::derived_eval_expr(
+        m,
+        &<lean_types::init::grind::config::LinarithConfig as lean_types::derive_config::LeanConfigTy>::TY,
+        &e,
+    ).map(lean_obj::Value::from_obj)
+}
+/// `_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprNoopConfig.evalExpr`: `declare_config_elab`'s derived `EvalExpr Lean.Grind.NoopConfig` (`ensureEvalExpr`), config_eval's
+/// reader over the configuration's descriptor.
+pub fn _private_lean_elab_tactic_grind_config_0_lean_elab_tactic_inst_eval_expr_noop_config_eval_expr(
+    m: &mut lean_types::monad::MetaM<'_>,
+    e: lean_types::lean::expr::Expr,
+) -> Result<lean_types::init::grind::config::NoopConfig, lean_types::lean::exception::Exception> {
+    slean_elab::config_eval::engine::derived_eval_expr(
+        m,
+        &<lean_types::init::grind::config::NoopConfig as lean_types::derive_config::LeanConfigTy>::TY,
+        &e,
+    ).map(lean_obj::Value::from_obj)
+}
+/// `_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprOrderConfig.evalExpr`: `declare_config_elab`'s derived `EvalExpr Lean.Grind.OrderConfig` (`ensureEvalExpr`), config_eval's
+/// reader over the configuration's descriptor.
+pub fn _private_lean_elab_tactic_grind_config_0_lean_elab_tactic_inst_eval_expr_order_config_eval_expr(
+    m: &mut lean_types::monad::MetaM<'_>,
+    e: lean_types::lean::expr::Expr,
+) -> Result<lean_types::init::grind::config::OrderConfig, lean_types::lean::exception::Exception> {
+    slean_elab::config_eval::engine::derived_eval_expr(
+        m,
+        &<lean_types::init::grind::config::OrderConfig as lean_types::derive_config::LeanConfigTy>::TY,
+        &e,
+    ).map(lean_obj::Value::from_obj)
+}

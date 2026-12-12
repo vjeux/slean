@@ -728,10 +728,6 @@ _private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.mkEqnProof = elab::pre_de
 _private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.mkEqnProof.go = elab::pre_definition::eqns::entry_mk_eqn_proof_go
 _private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.lhsDependsOn = elab::pre_definition::eqns::entry_lhs_depends_on
 _private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.expand = elab::pre_definition::eqns::entry_expand
-# pending (batch off until the landing gate): _private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.instImpl._@.Lean.Elab.PreDefinition.Eqns.1132255812._hygCtx._hyg.9 = elab::pre_definition::eqns::derived_entries::inst_impl_eqn_types
-# pending (batch off until the landing gate): _private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.instImpl._@.Lean.Elab.PreDefinition.Eqns.2651471495._hygCtx._hyg.59 = elab::pre_definition::eqns::derived_entries::inst_impl_eqn_types_key
-# pending (batch off until the landing gate): _private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.instTypeNameEqnTypes = elab::pre_definition::eqns::derived_entries::inst_type_name_eqn_types
-# pending (batch off until the landing gate): _private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.instTypeNameEqnTypesKey = elab::pre_definition::eqns::derived_entries::inst_type_name_eqn_types_key
 _private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.expandRHS? = elab::pre_definition::eqns::entry_expand_rhs_q
 _private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.removeUnusedEqnHypotheses = elab::pre_definition::eqns::entry_remove_unused_eqn_hypotheses
 _private.Lean.Elab.PreDefinition.WF.Unfold.0.Lean.Elab.WF.rwFixEq = elab::pre_definition::wf::unfold::entry_rw_fix_eq
@@ -1724,6 +1720,10 @@ _private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.Function.0.Lean.Meta.Tactic.BVDe
 Lean.Meta.Tactic.BVDecide.Cegar.instInhabitedFunModel.default = derived::lean_meta_tactic_bvdecide_cegar_inst_inhabited_fun_model_default
 _private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.Function.0.Lean.Meta.Tactic.BVDecide.Cegar.FunModel.instInhabitedEntry = derived::_private_lean_meta_tactic_bvdecide_prover_cegar_function_0_lean_meta_tactic_bvdecide_cegar_fun_model_inst_inhabited_entry
 Lean.Meta.Tactic.BVDecide.Cegar.FunModel.instInhabitedEntry.default = derived::lean_meta_tactic_bvdecide_cegar_fun_model_inst_inhabited_entry_default
+_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.instImpl._@.Lean.Elab.PreDefinition.Eqns.1132255812._hygCtx._hyg.9 = derived::_private_lean_elab_pre_definition_eqns_0_lean_elab_eqns_inst_impl_lean_elab_pre_definition_eqns_1132255812_hyg_ctx_hyg_9
+_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.instImpl._@.Lean.Elab.PreDefinition.Eqns.2651471495._hygCtx._hyg.59 = derived::_private_lean_elab_pre_definition_eqns_0_lean_elab_eqns_inst_impl_lean_elab_pre_definition_eqns_2651471495_hyg_ctx_hyg_59
+_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.instTypeNameEqnTypes = derived::_private_lean_elab_pre_definition_eqns_0_lean_elab_eqns_inst_type_name_eqn_types
+_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.instTypeNameEqnTypesKey = derived::_private_lean_elab_pre_definition_eqns_0_lean_elab_eqns_inst_type_name_eqn_types_key
 Lean.Meta.Sym.DSimp.instInhabitedMethods.default._lam_0 = derived::lean_meta_sym_dsimp_inst_inhabited_methods_default_lam_0
 Lean.Meta.Sym.Simp.instInhabitedMethods.default._lam_0 = derived::lean_meta_sym_simp_inst_inhabited_methods_default_lam_0
 # ---- end of derived instances ----

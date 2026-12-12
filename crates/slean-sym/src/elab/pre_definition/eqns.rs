@@ -1356,12 +1356,10 @@ pub fn entry_mk_eqn_proof_go(m: &mut MetaM<'_>, decl_name: Name, mvar_id: MVarId
     mk_eqn_proof_go(m, &decl_name, &mvar_id)
 }
 
-/// Port entries of `EqnTypesKey`'s and `EqnTypes`' derived instances (`deriving BEq, Hashable,
-/// TypeName` in src/Lean/Elab/PreDefinition/Eqns.lean): the instances `mkEqns` hands
-/// `realizeValue`.
+/// `EqnTypesKey`'s derived `BEq` and `Hashable` (src/Lean/Elab/PreDefinition/Eqns.lean), which
+/// `mkEqns` hands `realizeValue`; the `TypeName` instances are lean-derive's.
 pub mod derived_entries {
     use lean_obj::Value as _;
-    use lean_types::init::prelude::Name;
     use lean_types::lean::elab::pre_definition::eqns::{EqnTypesKey, EqnTypesKeyApi as _};
 
     type NameKind = lean_types::init::prelude::kinds::Name;
@@ -1408,39 +1406,5 @@ pub mod derived_entries {
     /// `instHashableEqnTypesKey`: its `hash`.
     pub fn inst_hashable_eqn_types_key() -> lean_obj::Obj {
         hash_pap().into_obj()
-    }
-
-    /// The private name `_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.<s>` of one of the
-    /// module's private structures.
-    fn private_type_name(s: &str) -> Name {
-        use lean_types::init::prelude::NameApi as _;
-        let str_ = |p: Name, s: &str| Name::str(p, lean_obj::LString::new(s));
-        let prefix = ["_private", "Lean", "Elab", "PreDefinition", "Eqns"]
-            .iter()
-            .fold(Name::anonymous(), |p, s| str_(p, s));
-        let n = Name::num(prefix, lean_obj::Nat::from_u64(0));
-        ["Lean", "Elab", "Eqns", s]
-            .iter()
-            .fold(n, |p, s| str_(p, s))
-    }
-
-    /// The derived `TypeName EqnTypes` instance's implementation: the structure's name.
-    pub fn inst_impl_eqn_types() -> Name {
-        private_type_name("EqnTypes")
-    }
-
-    /// The derived `TypeName EqnTypesKey` instance's implementation: the structure's name.
-    pub fn inst_impl_eqn_types_key() -> Name {
-        private_type_name("EqnTypesKey")
-    }
-
-    /// `instTypeNameEqnTypes` (a `TypeName` is its name).
-    pub fn inst_type_name_eqn_types() -> Name {
-        inst_impl_eqn_types()
-    }
-
-    /// `instTypeNameEqnTypesKey`.
-    pub fn inst_type_name_eqn_types_key() -> Name {
-        inst_impl_eqn_types_key()
     }
 }

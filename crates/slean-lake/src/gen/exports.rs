@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 6a23f7a7142e431d
+//! ports.txt fingerprint: 0e4f7baa924bedb5
 
 lean_obj::export! {
     module lake_build_actions = "Lake.Build.Actions";
@@ -3502,15 +3502,18 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lake_Check_Axioms, runtime_initialize_Lake_Check_Compare, runtime_initialize_Lake_Config_InstallPath, runtime_initialize_Lake_Util_Exit, runtime_initialize_Lean_Data_Json_FromToJson, runtime_initialize_Lean_Environment, runtime_initialize_Lean_Replay, runtime_initialize_Init_Data_String_Search, runtime_initialize_Init_Data_String_TakeDrop, runtime_initialize_Init_Data_ToString_Macro, runtime_initialize_Init_System_IO, runtime_initialize_Init_System_Platform, runtime_initialize_Std_Internal_UV_System] meta [];
     forward [
-        l_Lake_Check_instFromJsonConfig_fromJson(O) -> O; // Lake.Check.instFromJsonConfig.fromJson def (TObject) : Object
         l_Lake_Check_instReprConfig_repr(O, O) -> O; // Lake.Check.instReprConfig.repr def (Object, @& TObject) : TObject
         l_Lake_Check_instReprConfig_repr___boxed(O, O) -> O; // Lake.Check.instReprConfig.repr (boxed)
         l_Lake_Check_instReprConfig_repr___redArg(O) -> O; // Lake.Check.instReprConfig.repr._redArg def (Object) : TObject
     ];
-    aliases [l_Lake_Check_instFromJsonConfig, l_Lake_Check_instReprConfig];
+    aliases [l_Lake_Check_instReprConfig];
     globals [];
     scalar_globals [];
     init_steps runtime [constant l___private_Lake_CLI_Check_0__Lake_Check_cannotRun___boxed__const__1 "_private.Lake.CLI.Check.0.Lake.Check.cannotRun._boxed_const_1" box u32 2, constant l_Lake_Check_runComparator___boxed__const__1 "Lake.Check.runComparator._boxed_const_1" box u32 1, constant l_Lake_Check_runComparator___lam__0___closed__0___boxed__const__1 "Lake.Check.runComparator._lam_0._closed_0._boxed_const_1" box u32 0] meta [];
+    port "Lake.Check.instFromJsonConfig.fromJson" = crate::derived::lake_check_inst_from_json_config_from_json {
+        fn l_Lake_Check_instFromJsonConfig_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_obj::Obj>;
+    }
+    global l_Lake_Check_instFromJsonConfig = crate::derived::lake_check_inst_from_json_config;
     port "Lake.Check.instToJsonConfig.toJson" = crate::derived::lake_check_inst_to_json_config_to_json {
         fn l_Lake_Check_instToJsonConfig_toJson(x0: lean_obj::Obj) -> lean_types::lean::data::json::basic::Json;
     }

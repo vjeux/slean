@@ -315,6 +315,34 @@ impl<'a> Lams<'a> {
             Terminal::Ret(Arg::Erased) => "lean_obj::Obj::boxed(0)".into(),
             t => return Err(format!("{name}: ends in {t:?}")),
         };
+        // A local nothing reads (`#[]`'s capacity) is `_x_N`.
+        let uses = |v: &str, skip: usize| {
+            lines
+                .iter()
+                .enumerate()
+                .filter(|(i, _)| *i != skip)
+                .map(|(_, l)| l.as_str())
+                .chain(std::iter::once(ret.as_str()))
+                .any(|l| {
+                    l.match_indices(v).any(|(i, _)| {
+                        !l[i + v.len()..].starts_with(|c: char| c.is_ascii_digit())
+                            && !l[..i].ends_with(|c: char| c.is_ascii_alphanumeric() || c == '_')
+                    })
+                })
+        };
+        let lines = lines
+            .iter()
+            .enumerate()
+            .map(|(i, l)| {
+                let decl = l
+                    .strip_prefix("let ")
+                    .map(|r| r.strip_prefix("mut ").unwrap_or(r));
+                match decl.and_then(|r| r.split(':').next()) {
+                    Some(v) if !uses(v, i) => l.replacen(v, &format!("_{v}"), 1),
+                    _ => l.clone(),
+                }
+            })
+            .collect();
         Ok((lines, ret))
     }
 

@@ -782,3 +782,72 @@ impl Hashable for Json {
         }
     }
 }
+
+/// `instance {cmp} [FromJson α] : FromJson (Std.TreeMap String α cmp)` (Lean/Data/Json/FromToJson/
+/// Extra.lean, `TreeMap.fromJson?`): `j.getObj?` (else "object expected"), then each value
+/// converted in key order and inserted into `∅`; the first failure is the result.
+impl<T: FromJson + lean_obj::Value> FromJson for TreeMap<LString, T> {
+    fn from_json<R: JsonRt>(j: &Json) -> Result<Self, LString> {
+        let JsonView::Obj { kv_pairs } = j.view() else {
+            return Err(LString::new("object expected"));
+        };
+        let mut pairs = Vec::new();
+        let mut err = None;
+        tree_each(json_obj_tree(kv_pairs), &mut |k, v| {
+            if err.is_none() {
+                match T::from_json::<R>(v) {
+                    Ok(x) => pairs.push((k.clone(), lean_obj::Value::into_obj(x))),
+                    Err(e) => err = Some(e),
+                }
+            }
+        });
+        match err {
+            Some(e) => Err(e),
+            None => Ok(lean_obj::Value::from_obj(R::str_map_of_pairs(pairs))),
+        }
+    }
+}
+
+use crate::lean::data::lsp::basic::{DocumentChange, DocumentChangeApi, DocumentChangeView};
+/// `instance : ToJson DocumentChange` (Lean/Data/Lsp/Basic.lean): a file operation's own JSON
+/// with its `kind` set (`Json.setObjVal!`), an edit's own JSON.
+impl ToJson for DocumentChange {
+    fn to_json<R: JsonRt>(&self) -> Json {
+        let kind =
+            |j: Json, k: &str| R::set_obj_val(j, "kind", <Json as JsonApi>::str(LString::new(k)));
+        match self.view() {
+            DocumentChangeView::Create { a0 } => kind(a0.to_json::<R>(), "create"),
+            DocumentChangeView::Rename { a0 } => kind(a0.to_json::<R>(), "rename"),
+            DocumentChangeView::Delete { a0 } => kind(a0.to_json::<R>(), "delete"),
+            DocumentChangeView::Edit { a0 } => a0.to_json::<R>(),
+            DocumentChangeView::_Phantom(n, _) => match n {},
+        }
+    }
+}
+/// `instance : FromJson DocumentChange`: by its `kind` (`"create"`, `"rename"`, `"delete"`), any
+/// failure of that (no `kind`, another one, the operation's own fields) falling back to an edit
+/// (`<|> (DocumentChange.edit <$> fromJson? j)`), whose result is the result.
+impl FromJson for DocumentChange {
+    fn from_json<R: JsonRt>(j: &Json) -> Result<Self, LString> {
+        let op = || -> Result<Self, LString> {
+            let JsonView::Obj { kv_pairs } = j.view() else {
+                return Err(LString::new("object expected"));
+            };
+            let kind = tree_get(json_obj_tree(kv_pairs), "kind")
+                .ok_or_else(|| LString::new("property not found: kind"))?;
+            match kind.view() {
+                JsonView::Str { s } if s.as_str() == "create" => Ok(
+                    <Self as DocumentChangeApi>::create(FromJson::from_json::<R>(j)?),
+                ),
+                JsonView::Str { s } if s.as_str() == "rename" => Ok(
+                    <Self as DocumentChangeApi>::rename(FromJson::from_json::<R>(j)?),
+                ),
+                JsonView::Str { s } if s.as_str() == "delete" => Ok(
+                    <Self as DocumentChangeApi>::delete(FromJson::from_json::<R>(j)?),
+                ),
+                _ => Err(LString::new("Unrecognized kind")),
+            }
+        };
+        op().or_else(|_| FromJson::from_json::<R>(j).map(<Self as DocumentChangeApi>::edit))
+    }
+}

@@ -262,6 +262,30 @@ pub fn lake_inst_inhabited_cache_service_kind_default() -> u8 {
 pub fn lake_inst_inhabited_cache_service_kind() -> u8 {
     lake_inst_inhabited_cache_service_kind_default()
 }
+/// `Lake.Check.instFromJsonConfig.fromJson`.
+pub fn lake_check_inst_from_json_config_from_json(
+    x: lean_types::lean::data::json::basic::Json,
+) -> lean_types::init::prelude::Except<lean_obj::LString, lean_obj::Obj> {
+    lean_obj::Value::from_obj(lean_obj::Value::into_obj(except(
+        <lean_types::lake::cli::check::Config as FromJson>::from_json::<Rt>(&x),
+    )))
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lake.Check.instFromJsonConfig.fromJson`.
+    pap fn lake_check_inst_from_json_config_closure() -> lean_obj::closure::Closure = "l_Lake_Check_instFromJsonConfig_fromJson" / 1;
+}
+/// `Lake.Check.instFromJsonConfig`: the closure over its one method.
+pub fn lake_check_inst_from_json_config()
+-> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lake::cli::check::Config>
+{
+    <lean_types::lean::data::json::from_to_json::basic::FromJson<
+        lean_types::lake::cli::check::Config,
+    > as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<
+        lean_types::lake::cli::check::Config,
+    >>::mk(lean_obj::Value::into_obj(
+        lake_check_inst_from_json_config_closure(),
+    ))
+}
 /// `Lake.Check.instToJsonConfig.toJson`.
 pub fn lake_check_inst_to_json_config_to_json(
     x: lean_obj::Obj,
@@ -1478,7 +1502,7 @@ static K_L_LAKE_INSTINHABITEDORDEREDTAGATTRIBUTE_DEFAULT___LAM__0___CLOSED__1: l
 static K_L_LAKE_INSTINHABITEDORDEREDTAGATTRIBUTE_DEFAULT___LAM__2___CLOSED__0: lean_obj::LeanLazy<
     lean_obj::Obj,
 > = lean_obj::LeanLazy::new(|| {
-    let x_1: lean_obj::Obj = lean_obj::Obj::boxed(0);
+    let _x_1: lean_obj::Obj = lean_obj::Obj::boxed(0);
     let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LArray::<lean_obj::Obj>::new());
     x_2
 });
