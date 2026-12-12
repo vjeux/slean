@@ -1511,12 +1511,12 @@ pub mod startup {
     lean_obj::import! {
         fn register_persistent_env_extension_red_arg(descr: lean_obj::Obj) -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> =
             "l_Lean_registerPersistentEnvExtensionUnsafe___redArg"(descr);
-        pap fn export_entries() -> lean_obj::closure::Closure = "l___private_Lean_DocString_Markdown_0__Lean_Doc_initFn___lam__0_00___x40_Lean_DocString_Markdown_92810654____hygCtx___hyg_2___boxed" / 1;
-        pap fn stats() -> lean_obj::closure::Closure = "l___private_Lean_DocString_Markdown_0__Lean_Doc_initFn___lam__1_00___x40_Lean_DocString_Markdown_92810654____hygCtx___hyg_2___boxed" / 1;
-        pap fn export_entries_ex() -> lean_obj::closure::Closure = "l___private_Lean_DocString_Markdown_0__Lean_Doc_initFn___lam__2_00___x40_Lean_DocString_Markdown_92810654____hygCtx___hyg_2___boxed" / 2;
+        pap fn export_entries() -> lean_obj::closure::Closure = "l___private_Lean_DocString_Markdown_0__Lean_Doc_initFn___lam__0_00___x40_Lean_DocString_Markdown_92810654____hygCtx___hyg_2____boxed" / 1;
+        pap fn stats() -> lean_obj::closure::Closure = "l___private_Lean_DocString_Markdown_0__Lean_Doc_initFn___lam__1_00___x40_Lean_DocString_Markdown_92810654____hygCtx___hyg_2____boxed" / 1;
+        pap fn export_entries_ex() -> lean_obj::closure::Closure = "l___private_Lean_DocString_Markdown_0__Lean_Doc_initFn___lam__2_00___x40_Lean_DocString_Markdown_92810654____hygCtx___hyg_2____boxed" / 2;
         pap fn add_entry() -> lean_obj::closure::Closure = "l___private_Lean_DocString_Markdown_0__Lean_Doc_initFn___lam__3_00___x40_Lean_DocString_Markdown_92810654____hygCtx___hyg_2_" / 2;
-        pap fn add_imported(empty: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_DocString_Markdown_0__Lean_Doc_initFn___lam__4_00___x40_Lean_DocString_Markdown_92810654____hygCtx___hyg_2___boxed" / 4;
-        pap fn mk_initial(dflt: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_DocString_Markdown_0__Lean_Doc_initFn___lam__5_00___x40_Lean_DocString_Markdown_92810654____hygCtx___hyg_2___boxed" / 2;
+        pap fn add_imported(empty: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_DocString_Markdown_0__Lean_Doc_initFn___lam__4_00___x40_Lean_DocString_Markdown_92810654____hygCtx___hyg_2____boxed" / 4;
+        pap fn mk_initial(dflt: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_DocString_Markdown_0__Lean_Doc_initFn___lam__5_00___x40_Lean_DocString_Markdown_92810654____hygCtx___hyg_2____boxed" / 2;
     }
 
     /// `s.current.toArray` (`exportEntriesFn`, `_lam_0`): the current module's entries in order.
