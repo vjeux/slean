@@ -253,6 +253,7 @@ Lean.Meta.Sym.Simp.simpForall = simp::forall::simp_forall (value-only)
 Lean.Meta.Sym.Pattern.match? = pattern::entry_pattern_match_q
 Lean.Meta.Sym.Pattern.unify? = pattern::entry_pattern_unify_q
 Lean.Meta.Sym.isDefEqS = pattern::entry_is_def_eq_s
+_private.Lean.Meta.Sym.Pattern.0.Lean.Meta.Sym.isDefEqMainImpl = pattern::entry_is_def_eq_main_impl
 _private.Lean.Meta.Sym.Pattern.0.Lean.Meta.Sym.isDefEqTypes = pattern::entry_is_def_eq_types
 Lean.Meta.Sym.Simp.simpLet = simp::have::simp_let (value-only)
 _private.Lean.Meta.Sym.Simp.Main.0.Lean.Meta.Sym.Simp.isLitApp = simp::main::is_lit_app

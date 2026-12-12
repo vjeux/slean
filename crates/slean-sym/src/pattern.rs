@@ -1400,6 +1400,26 @@ fn def_eq_ctx(
     }
 }
 
+/// `isDefEqMainImpl t s` (`@[export lean_sym_def_eq]`, which `isDefEqMain`'s `@[extern]` names)
+/// as compiled code and the interpreter call it: `DefEqM`'s context read into [`DefEq`].
+pub fn entry_is_def_eq_main_impl(
+    m: &mut lean_types::monad::DefEqM<'_>,
+    t: Expr,
+    v: Expr,
+) -> Res<bool> {
+    let d = {
+        let c = m.ctx().view();
+        DefEq {
+            unify: c.unify,
+            zeta_delta: c.zeta_delta,
+            lctx_initial_next_index: c.lctx_initial_next_index.clone(),
+            mvars_new: c.mvars_new.iter().cloned().collect(),
+            mvars_to_check_type: c.mvars_to_check_type.iter().cloned().collect(),
+        }
+    };
+    is_def_eq_main(m.inner_mut(), &d, &t, &v)
+}
+
 /// `isDefEqS t s unify zetaDelta mvarsNew mvarsToCheckType`: structural definitional
 /// equality, with Miller pattern unification.
 pub fn is_def_eq_s(
