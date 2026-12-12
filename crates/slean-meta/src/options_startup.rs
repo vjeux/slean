@@ -36,3 +36,16 @@ slean_data::builtin_options! {
     init_fn_format_input_width = "format.inputWidth": Nat = 100,
         "ideal input width";
 }
+
+// src/Lean/Meta/WrapInstance.lean
+slean_data::builtin_options! {
+    namespace "Lean.Meta";
+    init_fn_backward_infer_instance_as_wrap = "backward.inferInstanceAs.wrap": Bool = true,
+        "wrap instance bodies in `inferInstanceAs` and the default `deriving` handler";
+    init_fn_backward_infer_instance_as_wrap_reuse_sub_instances = "backward.inferInstanceAs.wrap.reuseSubInstances": Bool = true,
+        "when recursing into sub-instances, reuse existing instances for the target type instead of re-wrapping them, which can be important to avoid non-defeq instance diamonds";
+    init_fn_backward_infer_instance_as_wrap_instances = "backward.inferInstanceAs.wrap.instances": Bool = true,
+        "wrap non-reducible instances in auxiliary definitions to fix their types";
+    init_fn_backward_infer_instance_as_wrap_data = "backward.inferInstanceAs.wrap.data": Bool = true,
+        "wrap data fields in auxiliary definitions to fix their types";
+}
