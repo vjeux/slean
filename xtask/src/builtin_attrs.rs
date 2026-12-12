@@ -12,7 +12,7 @@
 
 use slean_ir::name::{Comp, Name};
 use slean_ir::types::{Arg, Decl, Expr, FnBody, Instr, LitVal, Nat, Terminal};
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
 pub const USAGE: &str = "  builtin-attrs --crate C [--module M]... [--propagators] [--write]
@@ -697,7 +697,7 @@ type Pos = (u64, u64, u64);
 pub(crate) struct Fr19 {
     decl: String,
     /// `KeyedDeclsAttribute.addBuiltin attr key decl v`: the attribute and the key.
-    keyed: Option<Result<(&'static str, String), String>>,
+    keyed: Option<Result<(&'static str, String, Option<String>), String>>,
     /// Its other Declare steps' registrations (a later key of a declaration Lean registers under
     /// several, a registrar's call), each with its ordinal: one more attribute each.
     extra: Vec<(u32, Result<Extra, String>)>,
@@ -716,8 +716,16 @@ pub(crate) struct Fr19 {
 /// the declaration's value, `None` when the call takes none).
 #[derive(Debug)]
 pub(crate) enum Extra {
-    Keyed(&'static str, String),
-    Call(&'static str, Vec<String>, Option<u32>),
+    Keyed(&'static str, String, Option<String>),
+    /// A registrar, its name arguments, its value's arity, the declaration whose value it is
+    /// when not the attribute's own (`value`), and the wrapper applied to it with its arity.
+    Call {
+        registrar: &'static str,
+        names: Vec<String>,
+        arity: Option<u32>,
+        of: Option<String>,
+        wrap: Option<(String, u32)>,
+    },
 }
 
 /// The registrars `builtin_registrar` covers: Lean function, number of name arguments, and
@@ -926,7 +934,13 @@ pub(crate) fn fr19_attribute(
         (Some(_), Some(_)) => return Err("a keyed and a parser registration".into()),
         (Some(Err(e)), _) => return Err(format!("keyed registration: {e}")),
         (_, Some(Err(e))) => return Err(format!("parser registration: {e}")),
-        (Some(Ok((a, k))), None) => heads.push((a, vec![format!("{k:?}")], 0)),
+        (Some(Ok((a, k, of))), None) => {
+            let mut f = vec![format!("{k:?}")];
+            if let Some(v) = of {
+                f.push(format!("value = {v:?}"));
+            }
+            heads.push((a, f, 0))
+        }
         (None, Some(Ok((cat, leading, prio)))) => {
             let mut f = vec![format!("{cat:?}")];
             if !leading {
@@ -941,11 +955,30 @@ pub(crate) fn fr19_attribute(
     }
     for (ord, e) in &d.extra {
         match e {
-            Ok(Extra::Keyed(a, k)) => heads.push((a, vec![format!("{k:?}")], *ord)),
-            Ok(Extra::Call(r, names, arity)) => {
+            Ok(Extra::Keyed(a, k, of)) => {
+                let mut f = vec![format!("{k:?}")];
+                if let Some(v) = of {
+                    f.push(format!("value = {v:?}"));
+                }
+                heads.push((a, f, *ord))
+            }
+            Ok(Extra::Call {
+                registrar: r,
+                names,
+                arity,
+                of,
+                wrap,
+            }) => {
                 let mut f = vec![format!("{r:?}"), format!("names = {:?}", names.join(" "))];
                 if let Some(n) = arity {
                     f.push(format!("arity = \"{n}\""));
+                }
+                if let Some(v) = of {
+                    f.push(format!("value = {v:?}"));
+                }
+                if let Some((w, n)) = wrap {
+                    f.push(format!("wrap = {w:?}"));
+                    f.push(format!("wrap_arity = \"{n}\""));
                 }
                 heads.push(("builtin_registrar", f, *ord));
             }
@@ -1178,7 +1211,7 @@ pub(crate) fn fr19_module(
                 let table = args[i].0.as_deref().unwrap_or("");
                 let attr = KEYED.iter().find(|(t, _)| *t == table).map(|(_, a)| *a);
                 r.keyed = Some(match (attr, val(i + 1)) {
-                    (Some(a), Ok(V::Name(c))) => dotted(&c).map(|k| (a, k)),
+                    (Some(a), Ok(V::Name(c))) => dotted(&c).map(|k| (a, k, None)),
                     (_, Ok(o)) => Err(format!("a key {o:?}")),
                     (_, Err(e)) => Err(e),
                 });
@@ -1256,6 +1289,94 @@ fn fr19_value_is_decl(
     }
 }
 
+/// The declaration and wrapper of a registration's value built as a wrapper applied to a
+/// declaration's bare closure (`let x := pap D._boxed; pap W._boxed x` in a closed term:
+/// `SimpleHandler.toHandler D`), if it is one.
+fn fr19_wrapped_closure(
+    decls: &HashMap<Name, &Decl>,
+    global: Option<&str>,
+) -> Option<(String, String)> {
+    let g = global?;
+    let Some(Decl::Fdecl { params, body, .. }) = decls.get(&Name::parse_escaped(g)) else {
+        return None;
+    };
+    let vdecls: Vec<(&slean_ir::types::VarId, &Expr)> = body
+        .instrs
+        .iter()
+        .filter_map(|i| match i {
+            Instr::Vdecl(x, _, e) => Some((x, e)),
+            _ => None,
+        })
+        .collect();
+    let strip = |f: &Name| {
+        let f = f.to_string();
+        f.strip_suffix("._boxed").unwrap_or(&f).to_string()
+    };
+    match (params.is_empty(), vdecls.as_slice()) {
+        (true, [(x, Expr::Pap(d, ds)), (_, Expr::Pap(w, ws))])
+            if ds.is_empty() && matches!(ws.as_slice(), [Arg::Var(y)] if y == *x) =>
+        {
+            Some((strip(d), strip(w)))
+        }
+        _ => None,
+    }
+}
+
+/// The number of IR parameters of `decl`, declared in another module than the one at hand: the
+/// longest prefix of its name that is a module with it (`Lean.Linter.MissingDocs.SimpleHandler.
+/// toHandler` in `Lean.Linter.MissingDocs`), each module's table read once into `cache`.
+fn params_elsewhere(
+    search: &[PathBuf],
+    decl: &str,
+    cache: &mut HashMap<String, Option<HashMap<String, u32>>>,
+) -> Option<u32> {
+    let parts: Vec<&str> = decl.split('.').collect();
+    (1..parts.len()).rev().find_map(|k| {
+        let module = parts[..k].join(".");
+        let table = cache.entry(module.clone()).or_insert_with(|| {
+            let ir = lean_abi_gen::calls::module_ir(search, &module).ok()?;
+            Some(
+                ir.decls
+                    .iter()
+                    .filter_map(|d| match d {
+                        Decl::Fdecl { name, params, .. } | Decl::Extern { name, params, .. } => {
+                            Some((name.to_string(), params.len() as u32))
+                        }
+                    })
+                    .collect(),
+            )
+        });
+        table.as_ref()?.get(decl).copied()
+    })
+}
+
+/// The declaration whose bare closure a registration's value argument is (`pap V._boxed` or
+/// `pap V`, built in the registration's body or in a closed term holding only that), if it is one.
+fn fr19_closure_of(decls: &HashMap<Name, &Decl>, global: Option<&str>) -> Option<String> {
+    let g = global?;
+    let f = match g.strip_prefix("pap ") {
+        Some(f) => f.to_string(),
+        None => {
+            let Some(Decl::Fdecl { params, body, .. }) = decls.get(&Name::parse_escaped(g)) else {
+                return None;
+            };
+            let vdecls: Vec<&Expr> = body
+                .instrs
+                .iter()
+                .filter_map(|i| match i {
+                    Instr::Vdecl(_, _, e) => Some(e),
+                    _ => None,
+                })
+                .collect();
+            match (params.is_empty(), vdecls.as_slice()) {
+                (true, [Expr::Pap(f, xs)]) if xs.is_empty() => f.to_string(),
+                _ => return None,
+            }
+        }
+    };
+    Some(f.strip_suffix("._boxed").unwrap_or(&f).to_string())
+}
+
 /// `--fr19`: the keyed attributes, doc strings and declaration ranges (spec 002 FR19) of the
 /// crate's unregistered `builtin <fn> "<decl>" <Kind>` init steps, the ones link-check's
 /// `--startup-gap` lists (no registry entry for (module, decl, kind), no port defining `<fn>`).
@@ -1271,7 +1392,16 @@ fn run_fr19(
     let sysroot = crate::gen_check::lean_sysroot()?;
     let search = vec![sysroot.join("lib").join("lean")];
     let lean_src_root = sysroot.join("src").join("lean");
+    // Every crate's ported declarations: a registration's value of another declaration or wrapper
+    // is linked into the same executable wherever it is ported.
+    let ported_anywhere: HashSet<String> = std::fs::read_dir(root.join("crates"))
+        .map_err(|e| format!("crates: {e}"))?
+        .filter_map(|e| e.ok())
+        .filter_map(|e| ports(root, &e.file_name().to_string_lossy()).ok())
+        .flat_map(|m| m.into_keys())
+        .collect();
     let ports = ports(root, krate)?;
+    let mut ir_cache: HashMap<String, Option<HashMap<String, u32>>> = HashMap::new();
     let exports = root.join("crates").join(krate).join("src/gen/exports.rs");
     let text =
         std::fs::read_to_string(&exports).map_err(|e| format!("{}: {e}", exports.display()))?;
@@ -1376,20 +1506,30 @@ fn run_fr19(
                                 args.iter().filter_map(|a| a.0.clone()).collect::<Vec<_>>()
                             )),
                         };
-                        // `addBuiltin attr key decl value`: the value must be decl's own.
+                        // `addBuiltin attr key decl value`: the value is decl's own, or the bare
+                        // closure (or constant) of another ported declaration (`value`: one body
+                        // registered for several keys).
                         let k = match (k, table) {
-                            (Ok(v), Some((i, _))) => fr19_value_is_decl(
-                                &decls,
-                                args.get(i + 3).and_then(|a| a.0.as_deref()),
-                                decl,
-                            )
-                            .map(|()| v),
-                            (k, _) => k,
+                            (Ok((a, key)), Some((i, _))) => {
+                                let at = args.get(i + 3).and_then(|a| a.0.as_deref());
+                                match fr19_value_is_decl(&decls, at, decl) {
+                                    Ok(()) => Ok((a, key, None)),
+                                    Err(e) => match fr19_closure_of(&decls, at) {
+                                        Some(v) if v != *decl && ported_anywhere.contains(&v) => {
+                                            Ok((a, key, Some(v)))
+                                        }
+                                        _ => Err(e),
+                                    },
+                                }
+                            }
+                            (Ok((a, key)), None) => Ok((a, key, None)),
+                            (Err(e), _) => Err(e),
                         };
                         if d.keyed.is_none() && ord == 0 {
                             d.keyed = Some(k);
                         } else {
-                            d.extra.push((ord, k.map(|(a, k)| Extra::Keyed(a, k))));
+                            d.extra
+                                .push((ord, k.map(|(a, key, of)| Extra::Keyed(a, key, of))));
                         }
                     }
                     "Lean.Parser.addBuiltinLeadingParser"
@@ -1402,11 +1542,6 @@ fn run_fr19(
                             other => Err(format!("{other:?}")),
                         });
                     }
-                    // slean-linter's missing-docs port panics when its handlers are called through
-                    // their exports (runtime, Dec 12): reported, not written, until it is fixed.
-                    "Lean.Linter.MissingDocs.addBuiltinHandler" => d.other.push(format!(
-                        "{kind}: Lean.Linter.MissingDocs.addBuiltinHandler (waits on slean-linter's handler path fix)"
-                    )),
                     r if REGISTRARS.iter().any(|(n, _, _)| *n == r) => {
                         let &(reg, n_names, value) =
                             REGISTRARS.iter().find(|(n, _, _)| *n == r).expect("found");
@@ -1417,29 +1552,58 @@ fn run_fr19(
                                 Err(e) => Err(e),
                             })
                             .collect();
-                        // The value's arity: the declaration's own parameters (0: a constant); the
-                        // value must be the declaration's bare closure or constant.
-                        let arity: Result<Option<u32>, String> = if value {
-                            fr19_value_is_decl(
-                                &decls,
-                                args.get(n_names).and_then(|a| a.0.as_deref()),
-                                decl,
-                            )
-                            .and_then(|()| {
-                                match decls.get(&Name::parse_escaped(decl)) {
-                                    Some(Decl::Fdecl { params, .. })
-                                    | Some(Decl::Extern { params, .. }) => {
-                                        Ok(Some(params.len() as u32))
+                        // The value: the declaration's bare closure or constant, else the bare
+                        // closure of another ported declaration (`value`, a doc-string
+                        // extension's `D.getArgs`), else a ported wrapper applied to the
+                        // declaration's closure (`wrap`, `SimpleHandler.toHandler D`); its arity is
+                        // that declaration's parameters.
+                        let at = args.get(n_names).and_then(|a| a.0.as_deref());
+                        let params_of = |d: &str| match decls.get(&Name::parse_escaped(d)) {
+                            Some(Decl::Fdecl { params, .. })
+                            | Some(Decl::Extern { params, .. }) => Ok(params.len() as u32),
+                            None => Err(format!("{d} is not in the module's IR")),
+                        };
+                        type Val = (Option<u32>, Option<String>, Option<(String, u32)>);
+                        let res: Result<Val, String> = if value {
+                            match fr19_value_is_decl(&decls, at, decl) {
+                                Ok(()) => params_of(decl).map(|n| (Some(n), None, None)),
+                                Err(e) => match (
+                                    fr19_closure_of(&decls, at),
+                                    fr19_wrapped_closure(&decls, at),
+                                ) {
+                                    (Some(v), _) if v != *decl && ported_anywhere.contains(&v) => {
+                                        params_of(&v).map(|n| (Some(n), Some(v), None))
                                     }
-                                    None => Err(format!("{decl} is not in the module's IR")),
-                                }
-                            })
+                                    (_, Some((d, w)))
+                                        if d == *decl && ported_anywhere.contains(&w) =>
+                                    {
+                                        params_of(decl).and_then(|n| {
+                                            params_of(&w)
+                                                .ok()
+                                                .or_else(|| {
+                                                    params_elsewhere(&search, &w, &mut ir_cache)
+                                                })
+                                                .map(|m| (Some(n), None, Some((w.clone(), m))))
+                                                .ok_or_else(|| format!("{w}'s IR is not found"))
+                                        })
+                                    }
+                                    _ => Err(e),
+                                },
+                            }
                         } else {
-                            Ok(None)
+                            Ok((None, None, None))
                         };
                         d.extra.push((
                             ord,
-                            names.and_then(|ns| arity.map(|a| Extra::Call(reg, ns, a))),
+                            names.and_then(|ns| {
+                                res.map(|(arity, of, wrap)| Extra::Call {
+                                    registrar: reg,
+                                    names: ns,
+                                    arity,
+                                    of,
+                                    wrap,
+                                })
+                            }),
                         ));
                     }
                     other => d.other.push(format!("{kind}: {other}")),

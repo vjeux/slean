@@ -85,7 +85,9 @@ struct Args {
     prio: Option<LitStr>,
     /// The constant whose global a parser's registration passes (`builtin_parser`; default the
     /// declaration itself): another constant when the declaration is an alias of it
-    /// (`def nestedTactic := tacticSeqBracketed`), whose `_regBuiltin` passes that global.
+    /// (`def nestedTactic := tacticSeqBracketed`), whose `_regBuiltin` passes that global. For
+    /// `builtin_registrar`, the declaration whose closure (or constant) the registration passes
+    /// (a doc-string extension's `D.getArgs` wrapper), with that declaration's `arity`.
     value: Option<LitStr>,
     /// Which of the declaration's Declare steps the attribute's key is, from 0 (default 0): a
     /// declaration Lean registers under several keys carries one attribute per key.
@@ -94,6 +96,11 @@ struct Args {
     /// declaration's constant; absent: no value) (`builtin_registrar`).
     names: Option<LitStr>,
     arity: Option<LitStr>,
+    /// The wrapper a registrar's value is applied to (`builtin_registrar`; a Lean name), and
+    /// its arity: the registered value is the wrapper's closure with the value fixed
+    /// (`SimpleHandler.toHandler D`).
+    wrap: Option<LitStr>,
+    wrap_arity: Option<LitStr>,
 }
 
 impl Parse for Args {
@@ -109,6 +116,7 @@ impl Parse for Args {
         let (mut keys, mut sets, mut phase, mut prio, mut value) = (None, None, None, None, None);
         let mut ordinal = None;
         let (mut names, mut arity) = (None, None);
+        let (mut wrap, mut wrap_arity) = (None, None);
         let mut first = key.is_none();
         while !input.is_empty() {
             if !first {
@@ -146,6 +154,8 @@ impl Parse for Args {
                 "ordinal" => ordinal = Some(v),
                 "names" => names = Some(v),
                 "arity" => arity = Some(v),
+                "wrap" => wrap = Some(v),
+                "wrap_arity" => wrap_arity = Some(v),
                 n => {
                     return Err(syn::Error::new(
                         name.span(),
@@ -179,6 +189,8 @@ impl Parse for Args {
             ordinal,
             names,
             arity,
+            wrap,
+            wrap_arity,
         })
     }
 }
@@ -641,10 +653,20 @@ pub(crate) fn expand(attr: &str, args: Tokens, item: Tokens) -> syn::Result<Toke
     )?;
     only(!args.trailing || attr == "builtin_parser", "trailing")?;
     only(args.prio.is_none() || attr == "builtin_parser", "prio")?;
-    only(args.value.is_none() || attr == "builtin_parser", "value")?;
     only(
-        (args.names.is_none() && args.arity.is_none()) || attr == "builtin_registrar",
-        "names/arity",
+        args.value.is_none()
+            || attr == "builtin_parser"
+            || attr == "builtin_registrar"
+            || keyed.is_some(),
+        "value",
+    )?;
+    only(
+        (args.names.is_none()
+            && args.arity.is_none()
+            && args.wrap.is_none()
+            && args.wrap_arity.is_none())
+            || attr == "builtin_registrar",
+        "names/arity/wrap",
     )?;
     if attr == "builtin_registrar" {
         let registrar = args.key.as_ref().ok_or_else(|| {
@@ -660,6 +682,12 @@ pub(crate) fn expand(attr: &str, args: Tokens, item: Tokens) -> syn::Result<Toke
             .unwrap_or_default();
         // No `arity`: the call takes no value; `0`: the declaration's constant (its global);
         // else the closure of its boxed entry.
+        // The registered value: of the declaration itself, or of `value` when the registration
+        // passes another declaration's (a doc-string extension's `D.getArgs` wrapper).
+        let of = args
+            .value
+            .as_ref()
+            .map_or_else(|| decl.clone(), LitStr::value);
         let (boxed, arity) = match &args.arity {
             None => (String::new(), 0u32),
             Some(a) => {
@@ -668,10 +696,26 @@ pub(crate) fn expand(attr: &str, args: Tokens, item: Tokens) -> syn::Result<Toke
                     .parse()
                     .map_err(|_| syn::Error::new(a.span(), "`arity` is a number"))?;
                 if n == 0 {
-                    (symbol(&decl), 0)
+                    (symbol(&of), 0)
                 } else {
-                    (boxed_symbol(&decl), n)
+                    (boxed_symbol(&of), n)
                 }
+            }
+        };
+        // A wrapper applied to the value: the wrapper's boxed entry and arity.
+        let (wrap, wrap_arity) = match (&args.wrap, &args.wrap_arity) {
+            (None, None) => (String::new(), 0u32),
+            (Some(w), Some(a)) => (
+                boxed_symbol(&w.value()),
+                a.value()
+                    .parse()
+                    .map_err(|_| syn::Error::new(a.span(), "`wrap_arity` is a number"))?,
+            ),
+            _ => {
+                return Err(syn::Error::new(
+                    proc_macro2::Span::call_site(),
+                    "`wrap` and `wrap_arity` go together",
+                ));
             }
         };
         out.extend(entry(
@@ -681,6 +725,8 @@ pub(crate) fn expand(attr: &str, args: Tokens, item: Tokens) -> syn::Result<Toke
                 names: &[#(#names),*],
                 boxed: #boxed,
                 arity: #arity,
+                wrap: #wrap,
+                wrap_arity: #wrap_arity,
             }),
         ));
     }
@@ -724,11 +770,17 @@ pub(crate) fn expand(attr: &str, args: Tokens, item: Tokens) -> syn::Result<Toke
     }
     match (keyed, &args.key) {
         (Some((table, arity)), Some(key)) => {
-            // Arity 0 (a descriptor table): the declaration's global, its constant.
+            // The value's declaration: this one, or `value` when the registration passes another
+            // declaration's (one body for several keys: `delabNameMkNum` registers
+            // `delabNameMkStr`'s closure). Arity 0 (a descriptor table): its global, its constant.
+            let of = args
+                .value
+                .as_ref()
+                .map_or_else(|| decl.clone(), LitStr::value);
             let boxed = if arity == 0 {
-                symbol(&decl)
+                symbol(&of)
             } else {
-                boxed_symbol(&decl)
+                boxed_symbol(&of)
             };
             out.extend(entry(
                 "DECLARE",
@@ -896,6 +948,60 @@ mod tests {
         assert_eq!(symbol("Lean.Parser.Term.app"), "l_Lean_Parser_Term_app");
     }
 
+    /// spec 002 FR19: a registrar's value is the declaration's closure, another declaration's
+    /// (`value`: a doc-string extension's `D.getArgs`), or a wrapper's closure with it fixed
+    /// (`wrap`: `SimpleHandler.toHandler D`).
+    #[test]
+    fn registrar_values_take_their_declaration_or_wrapper() {
+        let item = quote!(
+            pub fn check_decl() {}
+        );
+        let wrapped = quote!(
+            "Lean.Linter.MissingDocs.addBuiltinHandler",
+            names = "Lean.Parser.Command.declaration",
+            arity = "4",
+            wrap = "Lean.Linter.MissingDocs.SimpleHandler.toHandler",
+            wrap_arity = "6",
+            decl = "Lean.Linter.MissingDocs.checkDecl",
+            lean_src = "Lean/Linter/MissingDocs.lean:196"
+        );
+        let out = expand("builtin_registrar", wrapped, item.clone())
+            .unwrap()
+            .to_string();
+        assert!(
+            out.contains("\"l_Lean_Linter_MissingDocs_checkDecl___boxed\""),
+            "{out}"
+        );
+        assert!(
+            out.contains("\"l_Lean_Linter_MissingDocs_SimpleHandler_toHandler___boxed\""),
+            "{out}"
+        );
+        let other = quote!(
+            "Lean.Doc.addBuiltinRoleExpander",
+            names = "Lean.Doc.assert",
+            arity = "9",
+            value = "Lean.Doc.assert.getArgs",
+            decl = "Lean.Doc.assert",
+            lean_src = "Lean/Elab/DocString/Builtin.lean:10"
+        );
+        let out = expand("builtin_registrar", other, item.clone())
+            .unwrap()
+            .to_string();
+        assert!(
+            out.contains("\"l_Lean_Doc_assert_getArgs___boxed\""),
+            "{out}"
+        );
+        let half = quote!(
+            "Lean.Linter.MissingDocs.addBuiltinHandler",
+            names = "Lean.Parser.Command.declaration",
+            arity = "4",
+            wrap = "Lean.Linter.MissingDocs.SimpleHandler.toHandler",
+            decl = "Lean.Linter.MissingDocs.checkDecl",
+            lean_src = "Lean/Linter/MissingDocs.lean:196"
+        );
+        assert!(expand("builtin_registrar", half, item).is_err());
+    }
+
     /// spec 002 FR19: an alias parser (`def nestedTactic := tacticSeqBracketed`) registers the global
     /// its `_regBuiltin` passes, the aliased constant's (`value`), not its own (which its module may
     /// initialize after the registration).
@@ -932,12 +1038,24 @@ mod tests {
             "{aliased}"
         );
         let elsewhere = quote!(
-            "Lean.Parser.Tactic.nestedTactic",
             decl = "Lean.Parser.Tactic.nestedTactic.formatter",
             lean_src = "Lean/Parser/Tactic.lean:35",
             value = "Lean.Parser.Tactic.tacticSeqBracketed"
         );
-        assert!(expand("builtin_formatter", elsewhere, item).is_err());
+        // `value` belongs to registrations (parsers, keyed tables, registrars), not doc strings.
+        assert!(expand("builtin_doc", elsewhere, item.clone()).is_err());
+        // A keyed registration of another declaration's closure (one body for two keys).
+        let shared = quote!(
+            "Lean.Name.num",
+            decl = "Lean.PrettyPrinter.Delaborator.delabNameMkNum",
+            lean_src = "Lean/PrettyPrinter/Delaborator/Builtins.lean:10",
+            value = "Lean.PrettyPrinter.Delaborator.delabNameMkStr"
+        );
+        let shared = expand("builtin_delab", shared, item).unwrap().to_string();
+        assert!(
+            shared.contains("\"l_Lean_PrettyPrinter_Delaborator_delabNameMkStr___boxed\""),
+            "{shared}"
+        );
     }
 
     /// spec 002 FR19: the boxed entry's symbol is Lean's mangling of the declaration's name.
