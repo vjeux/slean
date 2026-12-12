@@ -7,6 +7,7 @@
 
 pub mod add_decl;
 pub mod attributes;
+pub mod attributes_startup;
 pub mod auto_decl;
 pub mod builtin_doc_attr;
 pub mod class;
