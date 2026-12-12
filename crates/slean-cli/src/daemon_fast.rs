@@ -166,20 +166,14 @@ pub fn changes(
     new: &CmdState,
     old_rec: Option<&Recording>,
     new_rec: Option<&Recording>,
-) -> Result<(Changed, Vec<QuotContext>), String> {
-    let fields: [(&str, &Obj, &Obj); 5] = [
+) -> Result<Effects, String> {
+    let fields: [(&str, &Obj, &Obj); 3] = [
         ("scopes", old.scopes().as_obj(), new.scopes().as_obj()),
-        (
-            "macro scopes",
-            old.next_macro_scope().as_obj(),
-            new.next_macro_scope().as_obj(),
-        ),
         (
             "recursion depth",
             old.max_rec_depth().as_obj(),
             new.max_rec_depth().as_obj(),
         ),
-        ("name generator", old.ngen().as_obj(), new.ngen().as_obj()),
         (
             "declaration names",
             old.aux_decl_n_gen().as_obj(),
@@ -191,6 +185,11 @@ pub fn changes(
             return Err(format!("{what} changed"));
         }
     }
+    let names_moved = !same(old.ngen().as_obj(), new.ngen().as_obj())
+        || !same(
+            old.next_macro_scope().as_obj(),
+            new.next_macro_scope().as_obj(),
+        );
     let linters = |s: &CmdState| {
         s.prev_linter_states()
             .get()
@@ -271,7 +270,30 @@ pub fn changes(
         changed.extension(ext_fp, changed_keys(ext_fp, old_rec, new_rec));
     }
     let (oq, nq) = (quot_contexts(old)?, quot_contexts(new)?);
-    Ok((changed, oq.symmetric_difference(&nq).cloned().collect()))
+    Ok(Effects {
+        changed,
+        quot_diff: oq.symmetric_difference(&nq).cloned().collect(),
+        names_moved,
+    })
+}
+
+/// What the edited command changed against the previous run.
+pub struct Effects {
+    pub changed: Changed,
+    /// The quotation contexts it traded (see `fast::quot_contexts_kept`).
+    pub quot_diff: Vec<QuotContext>,
+    /// Its name generators moved (fresh ids, macro scopes): the later commands' elaboration does
+    /// not depend on the names, but a message showing one (`?m.5`, `?u.3`, `x✝`) would show
+    /// another (see [`shows_fresh_names`]).
+    pub names_moved: bool,
+}
+
+/// Whether report text shows names a name generator made: metavariables (`?m.5`, `?u.3`),
+/// unique ids, hygienic names.
+pub fn shows_fresh_names(s: &str) -> bool {
+    ["?m.", "?u.", "_uniq.", "_fvar.", "_hyg", "\u{271d}"]
+        .iter()
+        .any(|p| s.contains(p))
 }
 
 /// A quotation context of the file (Lean's `withInitQuotContext`): `mainModule.num idx |>.str
@@ -348,6 +370,8 @@ pub struct Report<'a> {
     pub num_errors: Nat,
     /// `maxErrors` was passed: the process exits with code 1 after the message saying so.
     pub exited: bool,
+    /// Where the previous run's messages start in `out` ([`Report::spliced`]).
+    pub splice_at: usize,
 }
 
 impl<'a> Report<'a> {
@@ -363,6 +387,7 @@ impl<'a> Report<'a> {
             out: String::new(),
             num_errors: Nat::small(0),
             exited: false,
+            splice_at: 0,
         }
     }
 
@@ -468,6 +493,7 @@ impl<'a> Report<'a> {
             };
             self.tree(elab.task().get());
             if k == cut {
+                self.splice_at = self.out.len();
                 self.tree(rest);
                 return true;
             }
