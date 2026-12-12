@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 139f19d5a2770cbf
+//! ports.txt fingerprint: 721ebba3ceb77166
 
 lean_obj::export! {
     module lean = "Lean";
@@ -567,6 +567,7 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Init_Data_Array_GetLit, runtime_initialize_Init_Data_Array_Mem, runtime_initialize_Init_Dynamic, runtime_initialize_Lean_Data_Json_Elab, runtime_initialize_Lean_ToExpr] meta [];
     forward [
+        l_Lean_instToExprHtml_toExpr(O) -> O; // Lean.instToExprHtml.toExpr def (Object) : Object
     ];
     aliases [];
     globals [];
@@ -663,9 +664,6 @@ lean_obj::export! {
     global l_Lean_Html_instToJson = crate::data::html::inst_to_json;
     global l_Lean_Html_instFromJson = crate::data::html::inst_from_json;
     global l_Lean_Html_instQuoteMkStr1 = crate::data::html::inst_quote_mk_str1;
-    port "Lean.instToExprHtml.toExpr" = crate::data::html::inst_to_expr_html_to_expr {
-        fn l_Lean_instToExprHtml_toExpr(x0: lean_types::lean::data::html::basic::Html) -> lean_types::lean::expr::Expr;
-    }
     global l_Lean_instTypeNameHtml = crate::gen_constants::c_l_lean_insttypenamehtml;
     global l_Lean_instToExprHtml = crate::gen_constants::c_l_lean_insttoexprhtml;
 }
@@ -14265,6 +14263,19 @@ lean_obj::export! {
     port "_private.Lean.Syntax.0.Lean.Syntax.chooseNiceTrailStop" = crate::vocab::syntax::choose_nice_trail_stop {
         fn l___private_Lean_Syntax_0__Lean_Syntax_chooseNiceTrailStop(x0: &lean_types::init::prelude::SubstringRaw) -> lean_types::init::prelude::PosRaw;
         boxed l___private_Lean_Syntax_0__Lean_Syntax_chooseNiceTrailStop___boxed;
+    }
+    port "_private.Lean.Syntax.0.Lean.Syntax.updateInfo" = crate::vocab::syntax::update_info {
+        fn l___private_Lean_Syntax_0__Lean_Syntax_updateInfo(x0: lean_types::init::prelude::SourceInfo, x1: lean_types::init::prelude::PosRaw, x2: lean_types::init::prelude::PosRaw) -> lean_types::init::prelude::SourceInfo;
+    }
+    port "Lean.Syntax.replaceM._at_.Lean.Syntax.updateLeading.spec_0" = crate::gen_constants::d_l_lean_syntax_replacem_at_00lean_syntax_updateleading_spec_0 {
+        fn l_Lean_Syntax_replaceM___at___00Lean_Syntax_updateLeading_spec__0(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "_private.Init.Data.Array.Basic.0.Array.mapMUnsafe.map._at_.Lean.Syntax.replaceM._at_.Lean.Syntax.updateLeading.spec_0.spec_0" = crate::gen_constants::d_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00lean_syntax_replacem_at_00lean_syntax_updateleading_spec_0_spec_0 {
+        fn l___private_Init_Data_Array_Basic_0__Array_mapMUnsafe_map___at___00Lean_Syntax_replaceM___at___00Lean_Syntax_updateLeading_spec__0_spec__0(x0: usize, x1: usize, x2: lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Init_Data_Array_Basic_0__Array_mapMUnsafe_map___at___00Lean_Syntax_replaceM___at___00Lean_Syntax_updateLeading_spec__0_spec__0___boxed;
+    }
+    port "Lean.Syntax.replaceM._at_.Lean.Syntax.updateLeading.spec_0._lam_0" = crate::gen_constants::d_l_lean_syntax_replacem_at_00lean_syntax_updateleading_spec_0_lam_0 {
+        fn l_Lean_Syntax_replaceM___at___00Lean_Syntax_updateLeading_spec__0___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
     }
 }
 
