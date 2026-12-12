@@ -1,0 +1,5 @@
+{"module": "Lean.Meta.Tactic.Grind.Arith.Linear.Model", "symbols": [
+{"boxed":null,"by_library":{"Lean":3},"decl":"Lean.Meta.Tactic.Grind.Arith.Linear.Model","form":"init","modules":3,"references":3,"symbol":"initialize_Lean_Meta_Tactic_Grind_Arith_Linear_Model"},
+{"boxed":"l_Lean_Meta_Grind_Arith_Linear_getAssignment_x3f___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.Grind.Arith.Linear.getAssignment?","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Grind_Arith_Linear_getAssignment_x3f"},
+{"boxed":"l_Lean_Meta_Grind_Arith_Linear_mkModel___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.Grind.Arith.Linear.mkModel","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Grind_Arith_Linear_mkModel"}
+]}

@@ -1,0 +1,132 @@
+//! The compiled lambdas of instances that abi-gen's constants build (`gen_constants`): the methods
+//! of `instCoeExprExprStructEq` and `instReprData_1` (src/Lean/Expr.lean) and of
+//! `OpenDecl.instToString` (src/Lean/Data/OpenDecl.lean), in Rust (the oracle's all-Rust
+//! finish line: their closures named the compiled lambdas).
+
+#![forbid(unsafe_code)]
+
+use lean_obj::{LString, Nat, Obj, Value};
+
+/// `instance : Coe Expr ExprStructEq := ⟨fun e => ⟨e⟩⟩` (src/Lean/Expr.lean): `ExprStructEq` is a
+/// one-field structure, so the coercion is the identity.
+pub fn inst_coe_expr_expr_struct_eq_lam_0(e: &Obj) -> Obj {
+    e.clone()
+}
+
+/// `instance : Repr Expr.Data where reprPrec v prec := …` (src/Lean/Expr.lean:184): `Expr.mkData
+/// <hash>` with the nonzero range and depth and the set flags, under `Repr.addAppParen`.
+pub fn inst_repr_data_1_lam_0(v: u64, prec: &Obj) -> Obj {
+    // Expr.Data's layout: the hash in bits 0-31, approxDepth in 32-39, the flags in 40-42 and
+    // looseBVarRange in 44-63.
+    let mut r = format!("Expr.mkData {}", v as u32);
+    let loose = (v >> 44) as u32;
+    if loose != 0 {
+        r.push_str(&format!(" (looseBVarRange := {loose})"));
+    }
+    let depth = ((v >> 32) & 255) as u8;
+    if depth != 0 {
+        r.push_str(&format!(" (approxDepth := {depth})"));
+    }
+    for (bit, field) in [(40, "hasFVar"), (41, "hasExprMVar"), (42, "hasLevelMVar")] {
+        if (v >> bit) & 1 == 1 {
+            r.push_str(&format!(" ({field} := true)"));
+        }
+    }
+    let prec = <Nat as Value>::from_obj(prec.clone());
+    lean_types::derive::add_app_paren(
+        lean_types::derive::text(&r),
+        prec.to_u64().unwrap_or(u64::MAX),
+    )
+    .into_obj()
+}
+
+/// `instance : ToString OpenDecl` (src/Lean/Data/OpenDecl.lean:25): `explicit id decl` is
+/// `id → decl` and `simple ns ex` is `ns`, with ` hiding [a, b]` when `ex` isn't empty. Its two
+/// captured arguments (the `BEq Name` and `ToString Name` instances) are those of `Name`.
+pub fn open_decl_inst_to_string_lam_0(_beq: Obj, _to_string: Obj, decl: Obj) -> Obj {
+    use lean_types::ListApi as _;
+    use lean_types::init::prelude::Name;
+    use lean_types::lean::data::open_decl::{OpenDecl, OpenDeclView};
+    let s = |n: &Name| lean_calls::init::data::to_string::name::to_string(n.clone(), true);
+    let decl = <OpenDecl as Value>::from_obj(decl);
+    let out = match decl.view() {
+        OpenDeclView::Explicit { id, decl_name } => {
+            format!("{} → {}", s(id).as_str(), s(decl_name).as_str())
+        }
+        OpenDeclView::Simple { ns, except } => {
+            let mut out = s(ns).as_str().to_string();
+            let names: Vec<String> = except.iter().map(|n| s(&n).as_str().to_string()).collect();
+            if !names.is_empty() {
+                out.push_str(" hiding [");
+                out.push_str(&names.join(", "));
+                out.push(']');
+            }
+            out
+        }
+        _ => unreachable!("OpenDecl has two constructors"),
+    };
+    LString::new(&out).into_obj()
+}
+
+/// `toExpr r` of a `DeclarationRange` (src/Lean/Data/DeclarationRange.lean:34):
+/// `DeclarationRange.mk ⟨line, column⟩ charUtf16 ⟨endLine, endColumn⟩ endCharUtf16`, each `Nat` a
+/// `mkNatLit`.
+fn decl_range_to_expr(r: &Obj) -> lean_types::lean::expr::Expr {
+    use crate::vocab::expr::{mk_app_n, mk_nat_lit};
+    use lean_obj::LArray;
+    use lean_types::prelude::*;
+    let konst = |parts: &[&str]| {
+        crate::vocab::expr::mk_const(name_of_parts(parts), lean_types::List::nil())
+    };
+    let nat = |o: &Obj| mk_nat_lit(<Nat as Value>::from_obj(o.clone()));
+    let c = r.ctor().expect("a DeclarationRange");
+    let pos = |p: &Obj| {
+        let pc = p.ctor().expect("a Position");
+        mk_app_n(
+            konst(&["Lean", "Position", "mk"]),
+            &LArray::from_vec(vec![nat(pc.field(0)), nat(pc.field(1))]),
+        )
+    };
+    mk_app_n(
+        konst(&["Lean", "DeclarationRange", "mk"]),
+        &LArray::from_vec(vec![
+            pos(c.field(0)),
+            nat(c.field(1)),
+            pos(c.field(2)),
+            nat(c.field(3)),
+        ]),
+    )
+}
+
+/// A `Name` of string components.
+fn name_of_parts(parts: &[&str]) -> lean_types::init::prelude::Name {
+    use lean_types::init::prelude::{Name, NameApi as _};
+    parts
+        .iter()
+        .fold(Name::anonymous(), |n, s| Name::str(n, LString::new(s)))
+}
+
+/// `instance : ToExpr DeclarationRange`'s `toExpr` (its `_lam_0`).
+pub fn inst_to_expr_declaration_range_lam_0(r: Obj) -> Obj {
+    decl_range_to_expr(&r).into_obj()
+}
+
+/// `instance : ToExpr DeclarationRanges`'s `toExpr` (its `_lam_0`, src/Lean/Data/DeclarationRange.lean:43):
+/// `DeclarationRanges.mk (toExpr range) (toExpr selectionRange)`.
+pub fn inst_to_expr_declaration_ranges_lam_0(r: Obj) -> Obj {
+    use crate::vocab::expr::mk_app_n;
+    use lean_obj::LArray;
+    use lean_types::prelude::*;
+    let c = r.ctor().expect("a DeclarationRanges");
+    mk_app_n(
+        crate::vocab::expr::mk_const(
+            name_of_parts(&["Lean", "DeclarationRanges", "mk"]),
+            lean_types::List::nil(),
+        ),
+        &LArray::from_vec(vec![
+            decl_range_to_expr(c.field(0)),
+            decl_range_to_expr(c.field(1)),
+        ]),
+    )
+    .into_obj()
+}

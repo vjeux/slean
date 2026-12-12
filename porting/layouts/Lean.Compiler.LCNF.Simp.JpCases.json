@@ -1,0 +1,4 @@
+{"module": "Lean.Compiler.LCNF.Simp.JpCases", "types": [
+{"ctors":[{"built_by":{"Lean.Compiler.LCNF.Simp.JpCases":1},"ctor":"Lean.Compiler.LCNF.Simp.JpCasesAlt.mk","field_reads":{"decl":{"Lean.Compiler.LCNF.Simp.JpCases":3},"default":{"Lean.Compiler.LCNF.Simp.JpCases":1},"dependsOnDiscr":{"Lean.Compiler.LCNF.Simp.JpCases":3}},"fields":["decl","default","dependsOnDiscr"],"matched_by":{"Lean.Compiler.LCNF.Simp.JpCases":3}}],"type":"Lean.Compiler.LCNF.Simp.JpCasesAlt"},
+{"ctors":[{"built_by":{"Lean.Compiler.LCNF.Simp.JpCases":4},"ctor":"Lean.Compiler.LCNF.Simp.JpCasesInfo.mk","field_reads":{"ctorNames":{"Lean.Compiler.LCNF.Simp.JpCases":4},"paramIdx":{"Lean.Compiler.LCNF.Simp.JpCases":4}},"fields":["paramIdx","ctorNames"],"matched_by":{"Lean.Compiler.LCNF.Simp.JpCases":7}}],"type":"Lean.Compiler.LCNF.Simp.JpCasesInfo"}
+]}

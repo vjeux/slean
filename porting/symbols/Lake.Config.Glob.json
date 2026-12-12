@@ -1,0 +1,6 @@
+{"module": "Lake.Config.Glob", "symbols": [
+{"boxed":null,"by_library":{"ImportGraph":2,"Lake":2},"decl":"Lake.Config.Glob","form":"init","modules":4,"references":4,"symbol":"initialize_Lake_Config_Glob"},
+{"boxed":"l_Lake_Glob_matches___boxed","by_library":{"ImportGraph":2,"Lake":1},"decl":"Lake.Glob.matches","form":"call","modules":3,"references":3,"symbol":"l_Lake_Glob_matches"},
+{"boxed":"l_Lake_instDecidableEqGlob_decEq___boxed","by_library":{"ImportGraph":1},"decl":"Lake.instDecidableEqGlob.decEq","form":"call","modules":1,"references":1,"symbol":"l_Lake_instDecidableEqGlob_decEq"},
+{"boxed":"l_Lake_instReprGlob_repr___boxed","by_library":{"ImportGraph":3},"decl":"Lake.instReprGlob.repr","form":"call","modules":1,"references":3,"symbol":"l_Lake_instReprGlob_repr"}
+]}

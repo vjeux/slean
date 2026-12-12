@@ -1,0 +1,7 @@
+{"module": "Lean.CompactedRegion", "symbols": [
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.CompactedRegion","form":"init","modules":1,"references":1,"symbol":"initialize_Lean_CompactedRegion"},
+{"boxed":null,"by_library":{"Batteries":1},"decl":"Lean.CompactedRegion.free._boxed","form":"closure","modules":1,"references":1,"symbol":"l_Lean_CompactedRegion_free___boxed"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.CompactedRegion.free","form":"extern","modules":1,"references":1,"symbol":"lean_compacted_region_free"},
+{"boxed":null,"by_library":{"Batteries":1,"Lean":16},"decl":"Lean.CompactedRegion.read","form":"extern","modules":3,"references":17,"symbol":"lean_compacted_region_read"},
+{"boxed":null,"by_library":{"Batteries":3,"Lean":6},"decl":"Lean.CompactedRegion.save","form":"extern","modules":3,"references":9,"symbol":"lean_compacted_region_save"}
+]}

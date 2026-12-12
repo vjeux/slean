@@ -1,0 +1,349 @@
+//! Lean/Replay.lean: `Kernel.Environment.replay` (and the deprecated `Environment.replay`): the
+//! constants of a map sent to the kernel in dependency order, constructors and recursors checked
+//! against the ones the replayed inductives generate.
+
+use lean_containers::HashMapExt;
+use lean_obj::{LString, Nat};
+use lean_types::init::prelude::{Name, NameApi};
+use lean_types::init::system::io_error::{Error as IoError, ErrorApi};
+use lean_types::lean::declaration::{
+    ConstantInfo, ConstantInfoView, ConstantValApi, Constructor, ConstructorApi, Declaration,
+    DeclarationApi, InductiveType, InductiveTypeApi, InductiveValApi, RecursorValApi,
+    TheoremValApi,
+};
+use lean_types::lean::environment::{KernelEnvironment, LeanEnvironment};
+use lean_types::lean_std::data::hash_map::basic::HashMap;
+use lean_types::prelude::*;
+use slean_data::vocab::declaration::to_constant_val;
+use std::cmp::Ordering;
+use std::collections::BTreeSet;
+
+type LOption<T> = lean_types::Option<T>;
+
+/// A `NameSet` element: ordered by `Name.quickCmp`, as the set iterates.
+#[derive(Clone)]
+struct QName(Name);
+impl PartialEq for QName {
+    fn eq(&self, o: &Self) -> bool {
+        self.cmp(o) == Ordering::Equal
+    }
+}
+impl Eq for QName {}
+impl PartialOrd for QName {
+    fn partial_cmp(&self, o: &Self) -> Option<Ordering> {
+        Some(self.cmp(o))
+    }
+}
+impl Ord for QName {
+    fn cmp(&self, o: &Self) -> Ordering {
+        lean_containers::name::quick_cmp(&self.0, &o.0)
+    }
+}
+type NameSet = BTreeSet<QName>;
+
+struct Replay<'a> {
+    new_constants: &'a HashMap<Name, ConstantInfo>,
+    env: KernelEnvironment,
+    remaining: NameSet,
+    pending: NameSet,
+    postponed_constructors: NameSet,
+    postponed_recursors: NameSet,
+}
+
+fn user_error(msg: String) -> IoError {
+    IoError::user_error(LString::new(&msg))
+}
+fn name_string(n: &Name) -> String {
+    lean_calls::init::data::to_string::name::to_string(n.clone(), true)
+        .as_str()
+        .to_owned()
+}
+fn names_eq(a: &lean_types::List<Name>, b: &lean_types::List<Name>) -> bool {
+    a.iter().eq(b.iter())
+}
+
+/// `ConstantInfo.getUsedConstantsAsSet c`: the constants of the type and value (or the
+/// constructors of an inductive, the constructor itself, a recursor's `all`).
+fn used_constants(c: &ConstantInfo) -> NameSet {
+    let cv = to_constant_val(c);
+    let mut s: NameSet = slean_data::util::fold_consts::constants(cv.r#type())
+        .into_iter()
+        .map(QName)
+        .collect();
+    match slean_data::vocab::declaration::value_q(c.clone(), true).get() {
+        Some(v) => s.extend(
+            slean_data::util::fold_consts::constants(v)
+                .into_iter()
+                .map(QName),
+        ),
+        None => match c.view() {
+            ConstantInfoView::InductInfo { val } => {
+                s.extend(val.ctors().iter().cloned().map(QName))
+            }
+            ConstantInfoView::CtorInfo { .. } => {
+                s.insert(QName(cv.name().clone()));
+            }
+            ConstantInfoView::RecInfo { val } => s.extend(val.all().iter().cloned().map(QName)),
+            _ => {}
+        },
+    }
+    s
+}
+
+impl Replay<'_> {
+    fn lookup(&self, n: &Name) -> Option<ConstantInfo> {
+        self.new_constants.get(n).cloned()
+    }
+    /// `isTodo name`: moves `name` from `remaining` to `pending`.
+    fn is_todo(&mut self, name: &Name) -> bool {
+        let q = QName(name.clone());
+        if self.remaining.remove(&q) {
+            self.pending.insert(q);
+            true
+        } else {
+            false
+        }
+    }
+    /// `addDecl d`: the kernel's check without limits; a rejection is an `IO.userError` with the
+    /// kernel's message.
+    fn add_decl(&mut self, d: Declaration) -> Result<(), IoError> {
+        let r = lean_calls::lean::environment::environment_add_decl_core_(
+            self.env.clone(),
+            0,
+            0,
+            &d,
+            &LOption::none(),
+        );
+        use lean_types::init::prelude::ExceptView;
+        match r.view() {
+            ExceptView::Ok { a0: env } => {
+                self.env = env.clone();
+                Ok(())
+            }
+            ExceptView::_Phantom(..) => unreachable!(),
+            ExceptView::Error { a0: ex } => {
+                let ex = ex.clone();
+                let msg = slean_data::vocab::message_format::kernel_exception_to_message_data(
+                    ex,
+                    slean_data::data::options::empty(),
+                );
+                let s = slean_data::vocab::message_format::message_to_string(msg);
+                Err(IoError::user_error(s))
+            }
+        }
+    }
+    fn replay_constants(&mut self, names: NameSet) -> Result<(), IoError> {
+        for n in names {
+            self.replay_constant(&n.0)?;
+        }
+        Ok(())
+    }
+    /// `replayConstant name`.
+    fn replay_constant(&mut self, name: &Name) -> Result<(), IoError> {
+        if !self.is_todo(name) {
+            return Ok(());
+        }
+        let Some(ci) = self.lookup(name) else {
+            return Ok(());
+        };
+        self.replay_constants(used_constants(&ci))?;
+        if !self.pending.contains(&QName(name.clone())) {
+            return Ok(());
+        }
+        match self.replay_body(&ci) {
+            Ok(true) => {
+                self.pending.remove(&QName(name.clone()));
+                Ok(())
+            }
+            Ok(false) => Ok(()),
+            Err(ex) => Err(user_error(format!(
+                "while replaying declaration '{}':\n{}",
+                name_string(name),
+                lean_calls::init::system::io_error::to_string(ex).as_str()
+            ))),
+        }
+    }
+    /// The `try` block of `replayConstant`: `false` where it returns early (a theorem already
+    /// present as given).
+    fn replay_body(&mut self, ci: &ConstantInfo) -> Result<bool, IoError> {
+        match ci.view() {
+            ConstantInfoView::DefnInfo { val } => {
+                self.add_decl(Declaration::defn_decl(val.clone()))?
+            }
+            ConstantInfoView::ThmInfo { val } => {
+                let n = to_constant_val(ci).name().clone();
+                if let Some(c2) =
+                    lean_calls::lean::environment::environment_find_q(self.env.clone(), n).get()
+                {
+                    if let ConstantInfoView::ThmInfo { val: v2 } = c2.view() {
+                        let (a, b) = (val.to_constant_val(), v2.to_constant_val());
+                        if a.name() == b.name()
+                            && lean_calls::lean::expr::eqv(a.r#type(), b.r#type())
+                            && names_eq(a.level_params(), b.level_params())
+                            && names_eq(val.all(), v2.all())
+                        {
+                            return Ok(false);
+                        }
+                    }
+                }
+                self.add_decl(Declaration::thm_decl(val.clone()))?
+            }
+            ConstantInfoView::AxiomInfo { val } => {
+                self.add_decl(Declaration::axiom_decl(val.clone()))?
+            }
+            ConstantInfoView::OpaqueInfo { val } => {
+                self.add_decl(Declaration::opaque_decl(val.clone()))?
+            }
+            ConstantInfoView::InductInfo { val } => {
+                let lparams = val.to_constant_val().level_params().clone();
+                let nparams = val.num_params().clone();
+                let mut all = Vec::new();
+                for n in val.all().iter() {
+                    all.push(self.lookup(n).ok_or_else(|| missing(n))?);
+                }
+                for o in &all {
+                    let q = QName(to_constant_val(o).name().clone());
+                    self.remaining.remove(&q);
+                    self.pending.remove(&q);
+                }
+                let mut ctor_info = Vec::new();
+                for ci2 in &all {
+                    let iv = slean_data::vocab::declaration::inductive_val_bang(ci2);
+                    let mut ctors = Vec::new();
+                    for n in iv.ctors().iter() {
+                        ctors.push(self.lookup(n).ok_or_else(|| missing(n))?);
+                    }
+                    ctor_info.push((ci2.clone(), ctors));
+                }
+                for (_, ctors) in &ctor_info {
+                    for ctor in ctors {
+                        self.replay_constants(used_constants(ctor))?;
+                    }
+                }
+                let types: Vec<InductiveType> = ctor_info
+                    .iter()
+                    .map(|(ci2, ctors)| {
+                        let cv = to_constant_val(ci2);
+                        InductiveType::mk(
+                            cv.name().clone(),
+                            cv.r#type().clone(),
+                            lean_types::List::from_vec(
+                                ctors
+                                    .iter()
+                                    .map(|c| {
+                                        let v = to_constant_val(c);
+                                        Constructor::mk(v.name().clone(), v.r#type().clone())
+                                    })
+                                    .collect(),
+                            ),
+                        )
+                    })
+                    .collect();
+                self.add_decl(Declaration::induct_decl(
+                    lparams,
+                    nparams,
+                    lean_types::List::from_vec(types),
+                    false,
+                ))?
+            }
+            ConstantInfoView::CtorInfo { .. } => {
+                self.postponed_constructors
+                    .insert(QName(to_constant_val(ci).name().clone()));
+            }
+            ConstantInfoView::RecInfo { .. } => {
+                self.postponed_recursors
+                    .insert(QName(to_constant_val(ci).name().clone()));
+            }
+            ConstantInfoView::QuotInfo { .. } => {
+                let eq = Name::str(Name::anonymous(), LString::new("Eq"));
+                self.replay_constant(&eq)?;
+                self.add_decl(Declaration::quot_decl())?
+            }
+        }
+        Ok(true)
+    }
+    fn check_postponed(&self, recursors: bool) -> Result<(), IoError> {
+        let set = if recursors {
+            &self.postponed_recursors
+        } else {
+            &self.postponed_constructors
+        };
+        let what = if recursors { "recursor" } else { "constructor" };
+        for c in set {
+            let found =
+                lean_calls::lean::environment::environment_find_q(self.env.clone(), c.0.clone());
+            let ok = match (
+                found.get().map(|x| x.view()),
+                self.new_constants.get(&c.0).map(|x| x.view()),
+            ) {
+                (
+                    Some(ConstantInfoView::CtorInfo { val: a }),
+                    Some(ConstantInfoView::CtorInfo { val: b }),
+                ) if !recursors => {
+                    Some(lean_calls::lean::declaration::inst_b_eq_constructor_val_beq(a, b))
+                }
+                (
+                    Some(ConstantInfoView::RecInfo { val: a }),
+                    Some(ConstantInfoView::RecInfo { val: b }),
+                ) if recursors => Some(lean_calls::lean::declaration::inst_b_eq_recursor_val_beq(
+                    a, b,
+                )),
+                _ => None,
+            };
+            match ok {
+                Some(true) => {}
+                Some(false) => {
+                    let w = if recursors { "recursor" } else { "constructor" };
+                    return Err(user_error(format!("Invalid {w} {}", name_string(&c.0))));
+                }
+                None => return Err(user_error(format!("No such {what} {}", name_string(&c.0)))),
+            }
+        }
+        Ok(())
+    }
+}
+fn missing(n: &Name) -> IoError {
+    // `newConstants[n]!` on a missing name: Lean panics; not reached for maps from one environment.
+    user_error(format!("replay: missing constant {}", name_string(n)))
+}
+
+/// `Kernel.Environment.replay newConstants env`.
+pub fn kernel_replay(
+    new_constants: &HashMap<Name, ConstantInfo>,
+    env: KernelEnvironment,
+) -> Result<KernelEnvironment, IoError> {
+    let mut remaining = NameSet::new();
+    new_constants.fold((), |(), n, ci| {
+        if !slean_data::vocab::declaration::is_unsafe(ci)
+            && !slean_data::vocab::declaration::is_partial(ci)
+        {
+            remaining.insert(QName(n.clone()));
+        }
+    });
+    let mut r = Replay {
+        new_constants,
+        env,
+        remaining: remaining.clone(),
+        pending: NameSet::new(),
+        postponed_constructors: NameSet::new(),
+        postponed_recursors: NameSet::new(),
+    };
+    for n in remaining {
+        r.replay_constant(&n.0)?;
+    }
+    r.check_postponed(false)?;
+    r.check_postponed(true)?;
+    Ok(r.env)
+}
+/// `Environment.replay newConstants env` (deprecated): through the kernel environment.
+pub fn environment_replay(
+    new_constants: &HashMap<Name, ConstantInfo>,
+    env: LeanEnvironment,
+) -> Result<LeanEnvironment, IoError> {
+    let kenv = lean_calls::lean::environment::to_kernel_env(env);
+    let kenv = kernel_replay(new_constants, kenv)?;
+    Ok(lean_calls::lean::environment::of_kernel_env(kenv))
+}
+
+#[allow(dead_code)]
+fn _nat(_: Nat) {}

@@ -1,0 +1,3 @@
+{"module": "Lean.Meta.Tactic.Grind.CollectParams", "types": [
+{"ctors":[{"built_by":{"Lean.Meta.Tactic.Grind.CollectParams":5},"ctor":"_private.Lean.Meta.Tactic.Grind.CollectParams.0.Lean.Meta.Grind.Collector.State.mk","field_reads":{"anchors":{"Lean.Meta.Tactic.Grind.CollectParams":5},"hasSorry":{"Lean.Meta.Tactic.Grind.CollectParams":3},"params":{"Lean.Meta.Tactic.Grind.CollectParams":5}},"fields":["params","anchors","hasSorry"],"matched_by":{"Lean.Meta.Tactic.Grind.CollectParams":6}}],"type":"_private.Lean.Meta.Tactic.Grind.CollectParams.0.Lean.Meta.Grind.Collector.State"}
+]}

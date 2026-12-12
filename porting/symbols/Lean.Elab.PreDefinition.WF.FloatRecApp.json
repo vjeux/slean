@@ -1,0 +1,4 @@
+{"module": "Lean.Elab.PreDefinition.WF.FloatRecApp", "symbols": [
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Elab.PreDefinition.WF.FloatRecApp","form":"init","modules":1,"references":1,"symbol":"initialize_Lean_Elab_PreDefinition_WF_FloatRecApp"},
+{"boxed":"l_Lean_Elab_WF_floatRecApp___boxed","by_library":{"Lean":1},"decl":"Lean.Elab.WF.floatRecApp","form":"call","modules":1,"references":1,"symbol":"l_Lean_Elab_WF_floatRecApp"}
+]}

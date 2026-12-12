@@ -1,0 +1,3 @@
+{"module": "Lean.Meta.Tactic.Grind.Anchor", "types": [
+{"ctors":[{"built_by":{"Lean.Meta.Tactic.Grind.EMatchTheoremParam":4},"ctor":"Lean.Meta.Grind.ExprWithAnchor.mk","field_reads":{"anchor":{"Lean.Elab.Tactic.Grind.ShowState":2,"Lean.Meta.Tactic.Grind.Anchor":1,"Lean.Meta.Tactic.Grind.EMatchAction":2,"Lean.Meta.Tactic.Grind.EMatchTheoremParam":1},"e":{"Lean.Elab.Tactic.Grind.ShowState":1,"Lean.Meta.Tactic.Grind.EMatchAction":1}},"fields":["e","anchor"],"matched_by":{"Lean.Elab.Tactic.Grind.ShowState":2,"Lean.Meta.Tactic.Grind.Anchor":1,"Lean.Meta.Tactic.Grind.EMatchAction":2,"Lean.Meta.Tactic.Grind.EMatchTheoremParam":1}}],"type":"Lean.Meta.Grind.ExprWithAnchor"}
+]}

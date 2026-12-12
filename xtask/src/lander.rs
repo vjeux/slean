@@ -1,0 +1,1618 @@
+//! The lander (spec 004 FR16/FR17): agents `cargo xtask submit` their gated HEAD to
+//! `land/<holder>`; one `cargo xtask lander` loop composes every ready branch onto main in a
+//! warm persistent worktree, checks the union once (incremental regeneration and build, through
+//! `cargo xtask push`, which also takes the push lock for the push itself), lands it, and bounces
+//! a branch that conflicts or fails (`bounced/<holder>`, the error in its message).
+
+use std::path::Path;
+use std::process::Command;
+
+fn git(dir: &Path, args: &[&str]) -> Result<(bool, String), String> {
+    // Fetches and pushes authenticate like `cargo xtask push` (the GitHub CLI's token).
+    let mut full: Vec<String> = vec![];
+    if matches!(args.first(), Some(&"push") | Some(&"fetch")) {
+        full.extend(crate::push::auth_options());
+    }
+    full.extend(args.iter().map(|a| a.to_string()));
+    let o = Command::new("git")
+        .args(&full)
+        .current_dir(dir)
+        .output()
+        .map_err(|e| format!("git {args:?}: {e}"))?;
+    let mut s = String::from_utf8_lossy(&o.stdout).to_string();
+    s.push_str(&String::from_utf8_lossy(&o.stderr));
+    Ok((o.status.success(), s))
+}
+
+fn holder() -> Result<String, String> {
+    std::env::var("SLEAN_PUSH_HOLDER")
+        .ok()
+        .map(|h| h.trim().replace([' ', '/'], "-"))
+        .filter(|h| !h.is_empty())
+        .ok_or_else(|| "set SLEAN_PUSH_HOLDER".to_string())
+}
+
+/// `cargo xtask submit [--status]`: push HEAD (gated by the agent) to `land/<holder>`, or print
+/// that branch's state.
+pub fn submit(args: impl Iterator<Item = String>) -> Result<(), String> {
+    let args: Vec<String> = args.collect();
+    let dir = std::env::current_dir().map_err(|e| e.to_string())?;
+    let h = holder()?;
+    if args.iter().any(|a| a == "--status") {
+        let _ = git(
+            &dir,
+            &[
+                // Pattern refspecs with --prune: a landed (deleted) branch disappears locally too (an
+                // exact refspec for a missing branch failed the whole fetch, IR Dec 10).
+                "fetch",
+                "-q",
+                "--prune",
+                "origin",
+                "+refs/heads/main:refs/remotes/origin/main",
+                "+refs/heads/land/*:refs/remotes/origin/land/*",
+                "+refs/heads/bounced/*:refs/remotes/origin/bounced/*",
+            ],
+        );
+        let (b, msg) = git(
+            &dir,
+            &["log", "-1", "--format=%B", &format!("origin/bounced/{h}")],
+        )?;
+        if b {
+            println!("bounced: {}", msg.trim());
+        }
+        let (l, tip) = git(&dir, &["rev-parse", &format!("origin/land/{h}")])?;
+        if l {
+            println!("pending: land/{h} at {}", tip.trim());
+        } else {
+            println!("no land/{h} branch (landed, bounced or never submitted)");
+        }
+        // spec 004 FR19: what the lander is doing (its lander-status branch, updated each minute).
+        let _ = git(
+            &dir,
+            &[
+                "fetch",
+                "-q",
+                "origin",
+                "+refs/heads/lander-status:refs/remotes/origin/lander-status",
+            ],
+        );
+        if let Ok((true, s)) = git(&dir, &["show", "origin/lander-status:status.txt"]) {
+            print!("{s}");
+        }
+        return Ok(());
+    }
+    let (ok, out) = git(
+        &dir,
+        &["push", "-f", "origin", &format!("HEAD:refs/heads/land/{h}")],
+    )?;
+    if !ok {
+        return Err(format!("submit: {out}"));
+    }
+    let _ = git(
+        &dir,
+        &["push", "origin", &format!(":refs/heads/bounced/{h}")],
+    );
+    // spec 004 FR16: the tree's last landing gate (target/landing-gate.txt, when it tested these
+    // sources) rides to the lander's summary as `gate/<holder>`: a commit (HEAD's tree) whose
+    // message is the verdict line and the tip it was submitted with. No gate is enforced.
+    let key = crate::util::source_key(&dir).unwrap_or_default();
+    // The gate of these sources from any worktree on this machine (by source key), else this
+    // tree's last.
+    let gate = std::env::var_os("HOME")
+        .and_then(|h| {
+            std::fs::read_to_string(
+                std::path::PathBuf::from(h).join(format!(".cache/slean/landing-gates/{key}.txt")),
+            )
+            .ok()
+        })
+        .or_else(|| std::fs::read_to_string(dir.join("target/landing-gate.txt")).ok())
+        .unwrap_or_default();
+    let gate = if !gate.is_empty() && gate.contains(&format!("source={key} ")) {
+        gate.trim().to_string()
+    } else {
+        "none recorded for these sources".to_string()
+    };
+    let tip = git(&dir, &["rev-parse", "HEAD"])?.1.trim().to_string();
+    if let Ok((true, c)) = git(
+        &dir,
+        &[
+            "commit-tree",
+            "HEAD^{tree}",
+            "-m",
+            &format!("landing gate: {gate}\ntip: {tip}"),
+        ],
+    ) {
+        let _ = git(
+            &dir,
+            &[
+                "push",
+                "-f",
+                "origin",
+                &format!("{}:refs/heads/gate/{h}", c.trim()),
+            ],
+        );
+    }
+    println!("submit: landing gate: {gate}");
+    println!("submit: HEAD is on land/{h}; the lander lands it (cargo xtask submit --status)");
+    Ok(())
+}
+
+struct Branch {
+    holder: String,
+    tip: String,
+    time: u64,
+}
+
+fn ready(dir: &Path) -> Result<Vec<Branch>, String> {
+    git(
+        dir,
+        &[
+            "fetch",
+            "-q",
+            "--prune",
+            "origin",
+            "+refs/heads/main:refs/remotes/origin/main",
+            "+refs/heads/land/*:refs/remotes/origin/land/*",
+            "+refs/heads/gate/*:refs/remotes/origin/gate/*",
+        ],
+    )?;
+    let (_, list) = git(
+        dir,
+        &[
+            "for-each-ref",
+            "--format=%(refname:strip=4) %(objectname) %(committerdate:unix)",
+            "refs/remotes/origin/land/",
+        ],
+    )?;
+    let mut out = vec![];
+    for l in list.lines() {
+        let f: Vec<&str> = l.split_whitespace().collect();
+        if f.len() < 3 {
+            continue;
+        }
+        let (holder, tip) = (f[0].to_string(), f[1].to_string());
+        let landed = git(dir, &["merge-base", "--is-ancestor", &tip, "origin/main"])?.0;
+        if landed {
+            delete_land(dir, &holder, &tip);
+            continue;
+        }
+        out.push(Branch {
+            holder,
+            tip,
+            time: f[2].parse().unwrap_or(0),
+        });
+    }
+    out.sort_by_key(|b| b.time);
+    Ok(out)
+}
+
+fn delete_land(dir: &Path, holder: &str, tip: &str) {
+    let _ = git(
+        dir,
+        &[
+            "push",
+            &format!("--force-with-lease=refs/heads/land/{holder}:{tip}"),
+            "origin",
+            &format!(":refs/heads/land/{holder}"),
+        ],
+    );
+}
+
+fn bounce(dir: &Path, b: &Branch, why: &str) {
+    let tail: String = why
+        .lines()
+        .rev()
+        .take(40)
+        .collect::<Vec<_>>()
+        .into_iter()
+        .rev()
+        .collect::<Vec<_>>()
+        .join("\n");
+    let msg = format!(
+        "bounced by the lander: land/{} at {}\n\n{tail}",
+        b.holder, b.tip
+    );
+    if let Ok((true, c)) = git(
+        dir,
+        &[
+            "commit-tree",
+            &format!("{}^{{tree}}", b.tip),
+            "-p",
+            &b.tip,
+            "-m",
+            &msg,
+        ],
+    ) {
+        let _ = git(
+            dir,
+            &[
+                "push",
+                "-f",
+                "origin",
+                &format!("{}:refs/heads/bounced/{}", c.trim(), b.holder),
+            ],
+        );
+    }
+    delete_land(dir, &b.holder, &b.tip);
+    println!(
+        "lander: bounced land/{}: {}",
+        b.holder,
+        why.lines().last().unwrap_or("")
+    );
+    crate::push::append_push_log(
+        dir,
+        "origin",
+        &crate::push::auth_options(),
+        &format!(
+            "lander: bounced {} [{}]",
+            b.holder,
+            &b.tip[..12.min(b.tip.len())]
+        ),
+    );
+}
+
+/// Composes `set` onto origin/main in `dir` (main's side for generated-only conflicts); the
+/// branch whose rebase stops on a source conflict, with git's output.
+fn compose(dir: &Path, set: &[&Branch]) -> Result<(), (usize, String)> {
+    let e = |s: String| (usize::MAX, s);
+    let _ = git(dir, &["rebase", "--abort"]);
+    git(dir, &["checkout", "-q", "-f", "--detach", "origin/main"]).map_err(e)?;
+    // Untracked leftovers of an interrupted attempt (a regeneration killed midway) go too, so the
+    // union starts from main exactly (Dec 11: a dirty tree failed every later push's rebase).
+    let _ = git(dir, &["clean", "-fdq", "--", "crates", "xtask", "specs"]);
+    for (i, b) in set.iter().enumerate() {
+        let head = git(dir, &["rev-parse", "HEAD"])
+            .map_err(e)?
+            .1
+            .trim()
+            .to_string();
+        git(dir, &["branch", "-f", "lander-tmp", &b.tip]).map_err(e)?;
+        match crate::push::rebase_collect(
+            dir,
+            // Upstream origin/main, not the merge base: rebase then skips the commits whose patch
+            // is already on main (a resubmit that bundles landed commits: elab-decl, runtime).
+            &["rebase", "-q", "--onto", &head, "origin/main", "lander-tmp"],
+            // Generated conflicts take main's side without regenerating here: the union's check
+            // (pre-push's gen-check) regenerates once for all of them, and push commits the drift
+            // (elab-decl's union spent 727 s composing with a regeneration per conflict).
+            false,
+        ) {
+            Err(out) => {
+                let _ = git(dir, &["rebase", "--abort"]);
+                return Err((i, out));
+            }
+            Ok((pending, files)) => {
+                // Main's side of a generated conflict is only right if the union regenerates it.
+                // A toolchain-only box (no Lean build: target/slean/obj) cannot run the exports
+                // generators, so main's side would silently drop the branch's exports (Dec 11:
+                // frontend's elabAppFn entries): the branch rebases and regenerates instead.
+                let blocked: Vec<&str> = pending
+                    .iter()
+                    .filter(|g| g.args.iter().any(|a| a == "--exports"))
+                    .map(|g| g.name.as_str())
+                    .collect();
+                if !blocked.is_empty() && !dir.join("target/slean/obj").is_dir() {
+                    return Err((
+                        i,
+                        format!(
+                            "a rebase conflict in generated files ({}) needs {} to regenerate, which the lander's box cannot run (no Lean build): rebase onto main and regenerate them (spec 004 FR20)",
+                            files.join(", "),
+                            blocked.join(", ")
+                        ),
+                    ));
+                }
+            }
+        }
+        git(dir, &["checkout", "-q", "--detach", "lander-tmp"]).map_err(e)?;
+    }
+    Ok(())
+}
+
+/// Lands `set` (composed, checked and pushed by `cargo xtask push`), bisecting by halves on a
+/// failure; the number of branches landed.
+fn attempt(dir: &Path, set: Vec<&Branch>) -> usize {
+    if set.is_empty() {
+        return 0;
+    }
+    let _ = git(
+        dir,
+        &[
+            "fetch",
+            "-q",
+            "origin",
+            "+refs/heads/main:refs/remotes/origin/main",
+        ],
+    );
+    let t_compose = std::time::Instant::now();
+    set_phase(&set, "compose", 600);
+    match compose(dir, &set) {
+        Err((i, why)) if i < set.len() => {
+            bounce(
+                dir,
+                set[i],
+                &format!("source conflict with main or an earlier branch:\n{why}"),
+            );
+            let rest: Vec<&Branch> = set
+                .iter()
+                .enumerate()
+                .filter(|(j, _)| *j != i)
+                .map(|(_, b)| *b)
+                .collect();
+            return attempt(dir, rest);
+        }
+        Err((_, why)) => {
+            println!("lander: composing failed: {why}");
+            return 0;
+        }
+        Ok(()) => {}
+    }
+    let names: Vec<&str> = set.iter().map(|b| b.holder.as_str()).collect();
+    println!(
+        "lander: checking and pushing the union of {}",
+        names.join(", ")
+    );
+    let compose_s = t_compose.elapsed().as_secs();
+    // Unions always drift (each branch regenerated against its own base): regenerate once and
+    // commit, then check once with the generation step skipped for exactly that commit (the
+    // coordinator: check → drift → commit → recheck ran the regeneration twice per union).
+    let t_gen = std::time::Instant::now();
+    // Hand-written lines after a generated block's end marker must survive the regeneration
+    // (tactic-do, Dec 10: the derived-instances regeneration rewrote slean-data's ports.txt from
+    // its marker to the end of the file and silently dropped 7 hand-written lines).
+    // The same dependency line added on both sides of a merge at different places is doubled,
+    // which cargo refuses (olean/db, Dec 10: eight crates' `slean-data` keys): keep the first.
+    if dedupe_manifests(dir) {
+        let _ = git(dir, &["add", "-u"]);
+        let _ = git(
+            dir,
+            &[
+                "-c",
+                "user.name=Christopher Chedeau",
+                "-c",
+                "user.email=vjeuxx@gmail.com",
+                "commit",
+                "-q",
+                "-m",
+                "Cargo.toml keys and ports.txt entries a merge doubled verbatim, deduplicated (lander)",
+            ],
+        );
+    }
+    let tails = ports_tails(dir);
+    set_phase(&set, "regenerate", 1200);
+    // A union changing generator code regenerates everything (`gen-check --all`): which outputs a
+    // generator change affects is not knowable from the changed files (Dec 11: gen1's union
+    // re-ran the exports but not the new closed constants on 11 crates, leaving 360 constants
+    // unexported).
+    let mut gen_args = vec!["xtask", "gen-check", "--base", "origin/main"];
+    if set.iter().any(|b| touches_generator(dir, b)) {
+        gen_args.push("--all");
+    }
+    let regen = run_with_budget(
+        Command::new("cargo").args(&gen_args).current_dir(dir),
+        std::time::Duration::from_secs(1200),
+    )
+    .map(|(o, in_time)| {
+        if !in_time {
+            println!("lander: the regeneration overran its 20-minute budget and was killed (spec 004 FR19)");
+        }
+        o
+    });
+    let gen_out = regen
+        .as_ref()
+        .map(|o| {
+            format!(
+                "{}{}",
+                String::from_utf8_lossy(&o.stdout),
+                String::from_utf8_lossy(&o.stderr)
+            )
+        })
+        .unwrap_or_default();
+    let gen_ok = regen.as_ref().is_ok_and(|o| o.status.success());
+    let drift = gen_out.contains("differ from the commit once regenerated");
+    let mut gen_checked = String::new();
+    let mut pre_fail: Option<String> = None;
+    let dropped = dropped_tail_lines(dir, &tails);
+    if !dropped.is_empty() {
+        let msg = format!(
+            "pre-push failed: the regeneration would drop hand-written lines inside or after a generated block (move them above the block's header): {}",
+            dropped.join("; ")
+        );
+        println!("lander: {msg}");
+        let _ = git(dir, &["checkout", "--", "."]);
+        pre_fail = Some(msg);
+    }
+    if pre_fail.is_none() && !gen_ok && !drift {
+        // The regeneration itself failed: its output is the union's failure (never a dirty tree
+        // handed to the push, whose rebase would then fail for every branch: Dec 11, IR).
+        let tail: Vec<&str> = gen_out.lines().rev().take(40).collect();
+        let tail: Vec<&str> = tail.into_iter().rev().collect();
+        let msg = format!(
+            "pre-push failed: the lander's regeneration (gen-check) failed:\n{}",
+            tail.join("\n")
+        );
+        println!("lander: the regeneration failed");
+        let _ = git(dir, &["checkout", "-q", "-f", "--", "."]);
+        let _ = git(dir, &["clean", "-fdq", "--", "crates"]);
+        pre_fail = Some(msg);
+    }
+    if pre_fail.is_none() && (gen_ok || drift) {
+        let changed = git(dir, &["status", "--porcelain", "--", "crates"])
+            .map(|r| r.1)
+            .unwrap_or_default();
+        if !changed.trim().is_empty() {
+            // New generated files (a crate's first constants.rs) as well as changed ones.
+            let _ = git(dir, &["add", "-u"]);
+            let _ = git(dir, &["add", "-A", "--", "crates"]);
+            let _ = git(
+                dir,
+                &[
+                    "-c",
+                    "user.name=Christopher Chedeau",
+                    "-c",
+                    "user.email=vjeuxx@gmail.com",
+                    "commit",
+                    "-q",
+                    "-m",
+                    "generated files regenerated for the lander's union (generated)",
+                ],
+            );
+        }
+        gen_checked = git(dir, &["rev-parse", "HEAD"])
+            .map(|r| r.1.trim().to_string())
+            .unwrap_or_default();
+    }
+    let gen_s = t_gen.elapsed().as_secs();
+    // spec 004 FR19: spec-check (seconds) before the push's build, whatever pre-push order the
+    // composed tree has (Dec 11: unions failed spec-check after 15- and 22-minute builds).
+    if pre_fail.is_none() {
+        set_phase(&set, "spec-check", 300);
+        if let Ok((o, _)) = run_with_budget(
+            Command::new("cargo")
+                .args(["xtask", "spec-check"])
+                .current_dir(dir),
+            std::time::Duration::from_secs(300),
+        ) && !o.status.success()
+        {
+            let msg = format!(
+                "pre-push failed: spec-check:\n{}{}",
+                String::from_utf8_lossy(&o.stdout),
+                String::from_utf8_lossy(&o.stderr)
+            );
+            println!("lander: spec-check failed before the build");
+            pre_fail = Some(msg);
+        }
+    }
+    let t_push = std::time::Instant::now();
+    let o = match &pre_fail {
+        Some(m) => Err(std::io::Error::other(m.clone())),
+        None => {
+            set_phase(&set, "push", 5400);
+            run_with_budget(
+                Command::new("cargo")
+                    .args(["xtask", "push"])
+                    .env("SLEAN_PUSH_HOLDER", "lander")
+                    .env("SLEAN_GEN_CHECKED", &gen_checked)
+                    .env("SLEAN_CHECK_ONLY", "1")
+                    .current_dir(dir),
+                std::time::Duration::from_secs(5400),
+            )
+            .map(|(o, in_time)| {
+                if !in_time {
+                    println!("lander: the push overran its 90-minute budget and was killed (spec 004 FR19)");
+                }
+                o
+            })
+        }
+    };
+    let push_s = t_push.elapsed().as_secs();
+    // The coordinator's per-union phases: compose (apply/rebase), then pre-push's (setup, fmt,
+    // gen = regeneration, build, spec, tests) and the whole push (lock wait, push).
+    let phases = std::fs::read_to_string(dir.join("target/prepush-timings.txt"))
+        .ok()
+        .and_then(|t| t.lines().last().map(str::to_string))
+        .unwrap_or_default();
+    let (ok, out) = match o {
+        Ok(o) => (
+            o.status.success(),
+            format!(
+                "{}{}",
+                String::from_utf8_lossy(&o.stdout),
+                String::from_utf8_lossy(&o.stderr)
+            ),
+        ),
+        Err(e) => (false, e.to_string()),
+    };
+    // spec 004 FR16: each branch's landing gate as its submit recorded it (gate/<holder>): the
+    // verdict and wall time, and whether it was for the tip being landed.
+    let gates: Vec<String> = set
+        .iter()
+        .map(|b| {
+            let msg = git(
+                dir,
+                &[
+                    "log",
+                    "-1",
+                    "--format=%B",
+                    &format!("origin/gate/{}", b.holder),
+                ],
+            )
+            .ok()
+            .filter(|r| r.0)
+            .map(|r| r.1)
+            .unwrap_or_default();
+            let line = msg
+                .lines()
+                .next()
+                .unwrap_or("")
+                .trim_start_matches("landing gate: ");
+            let field = |k: &str| {
+                line.split_whitespace()
+                    .find_map(|w| w.strip_prefix(&format!("{k}=")).map(String::from))
+            };
+            let same_tip = msg.contains(&format!("tip: {}", b.tip));
+            match (field("verdict"), field("wall_s")) {
+                (Some(v), Some(w)) => format!(
+                    "{} {v} {}/{}/{} {w} s{}",
+                    b.holder,
+                    field("pass").unwrap_or_default(),
+                    field("fail").unwrap_or_default(),
+                    field("other").unwrap_or_default(),
+                    if same_tip { "" } else { " (older tip)" }
+                ),
+                _ => format!("{} none", b.holder),
+            }
+        })
+        .collect();
+    let summary = format!(
+        "lander-summary: {} branch(es) ({}); compose {compose_s} s; regenerate {gen_s} s; pre-push {phases}; push {push_s} s; {}; gates: {}",
+        set.len(),
+        names.join(", "),
+        if ok { "landed" } else { "failed" },
+        gates.join(", ")
+    );
+    println!("{summary}");
+    set_last(&summary);
+    crate::push::append_push_log(dir, "origin", &crate::push::auth_options(), &summary);
+    if !ok {
+        // The first compiler errors with their locations (the tail alone showed only "could not
+        // compile … due to 19 previous errors", IR Dec 10), then the tail.
+        let mut first = vec![];
+        let lines: Vec<&str> = out.lines().collect();
+        for (i, l) in lines.iter().enumerate() {
+            if l.starts_with("error[")
+                || (l.starts_with("error: ") && !l.contains("could not compile"))
+            {
+                first.extend(lines[i..lines.len().min(i + 4)].iter().copied());
+                if first.len() >= 24 {
+                    break;
+                }
+            }
+        }
+        for l in first {
+            println!("lander:   ! {l}");
+        }
+        let tail: Vec<&str> = out.lines().rev().take(15).collect();
+        for l in tail.into_iter().rev() {
+            println!("lander:   | {l}");
+        }
+    }
+    if ok {
+        for b in &set {
+            delete_land(dir, &b.holder, &b.tip);
+        }
+        let main = git(dir, &["rev-parse", "--short=12", "HEAD"])
+            .map(|r| r.1.trim().to_string())
+            .unwrap_or_default();
+        println!("lander: landed {} as {main}", names.join(", "));
+        crate::push::append_push_log(
+            dir,
+            "origin",
+            &crate::push::auth_options(),
+            &format!(
+                "lander: landed {} branch(es) ({}) as {main}",
+                set.len(),
+                names.join(", ")
+            ),
+        );
+        return set.len();
+    }
+    // The composed tree itself is broken (a manifest a merge left invalid, xtask failing to build):
+    // the branches' fault, like a failed check (Dec 10: olean-db's Cargo.toml got a duplicate
+    // `slean-data` key and was retried every cycle).
+    let broken = out.contains("failed to load manifest")
+        || out.contains("duplicate key")
+        || out.contains("could not compile `xtask`");
+    let failed = out.contains("pre-push failed") || broken;
+    // spec 004 FR19: a failure whose output names its branch bounces that branch at once instead
+    // of bisecting with a full check per step (Dec 11: the tails guard and a spec-check error
+    // each cost two 20-minute attempts).
+    if failed && set.len() > 1 {
+        let culprits: Vec<&Branch> = if out.contains("would drop hand-written lines") {
+            tail_culprits(dir, &set)
+        } else if out.contains("error: spec ") {
+            spec_culprits(dir, &set, &out)
+        } else {
+            vec![]
+        };
+        if !culprits.is_empty() && culprits.len() < set.len() {
+            for c in &culprits {
+                println!(
+                    "lander: {} named by the failure: bounced without a bisection",
+                    c.holder
+                );
+                bounce(dir, c, &out);
+            }
+            let rest: Vec<&Branch> = set
+                .iter()
+                .copied()
+                .filter(|b| !culprits.iter().any(|c| c.holder == b.holder))
+                .collect();
+            return attempt(dir, rest);
+        }
+    }
+    if !failed {
+        // spec 004 FR19's circuit breaker: the same set failing the same way (not a branch's
+        // fault) twice is never attempted a third time unchanged: split it, or bounce a lone branch.
+        let kind = out.lines().last().unwrap_or("").to_string();
+        if note_non_branch_failure(&set, &kind) >= 2 {
+            println!(
+                "lander: the same set failed the same way twice ({kind}): splitting (spec 004 FR19)"
+            );
+            if set.len() == 1 {
+                bounce(
+                    dir,
+                    set[0],
+                    &format!("failed twice the same way, not landed: {kind}\n{out}"),
+                );
+                return 0;
+            }
+            let half = set.len() / 2;
+            let (a, b) = (set[..half].to_vec(), set[half..].to_vec());
+            return attempt(dir, a) + attempt(dir, b);
+        }
+    }
+    if set.len() == 1 {
+        if !failed {
+            // Not the branch's fault (the lock stayed reserved, main kept moving, a network
+            // error): it stays ready for the next cycle.
+            println!(
+                "lander: the push did not land ({}); retrying next cycle",
+                out.lines().last().unwrap_or("")
+            );
+            return 0;
+        }
+        bounce(dir, set[0], &out);
+        return 0;
+    }
+    if !failed {
+        println!(
+            "lander: the push did not land ({}); retrying next cycle",
+            out.lines().last().unwrap_or("")
+        );
+        return 0;
+    }
+    let half = set.len() / 2;
+    // A formatting failure names its files ("Diff in <file>:<line>"): bounce the branches that
+    // changed them instead of bisecting (each bisection step is a full check; Dec 10: one
+    // unformatted porting.rs held up a union of 12).
+    let fmt_files: Vec<String> = out
+        .lines()
+        .filter_map(|l| l.trim().strip_prefix("Diff in "))
+        .filter_map(|r| r.rsplit_once(':').map(|(f, _)| f.trim().to_string()))
+        .map(|f| {
+            f.strip_prefix(&format!("{}/", dir.display()))
+                .unwrap_or(&f)
+                .to_string()
+        })
+        .collect();
+    if out.contains("cargo fmt --all --check` failed") && !fmt_files.is_empty() {
+        let culprits: Vec<&Branch> = set
+            .iter()
+            .copied()
+            .filter(|b| {
+                git(
+                    dir,
+                    &["diff", "--name-only", &format!("origin/main...{}", b.tip)],
+                )
+                .map(|(_, d)| d.lines().any(|f| fmt_files.iter().any(|x| x == f)))
+                .unwrap_or(false)
+            })
+            .collect();
+        if !culprits.is_empty() && culprits.len() < set.len() {
+            for c in &culprits {
+                bounce(
+                    dir,
+                    c,
+                    &format!(
+                        "`cargo fmt --all --check` fails in your files: {}\n{out}",
+                        fmt_files.join(", ")
+                    ),
+                );
+            }
+            let rest: Vec<&Branch> = set
+                .iter()
+                .copied()
+                .filter(|b| !culprits.iter().any(|c| c.holder == b.holder))
+                .collect();
+            return attempt(dir, rest);
+        }
+    }
+    let (a, b) = (set[..half].to_vec(), set[half..].to_vec());
+    attempt(dir, a) + attempt(dir, b)
+}
+
+/// `cargo xtask lander [--once]`: the loop, run in a warm persistent checkout (its target
+/// directory makes every union build incremental).
+pub fn lander(args: impl Iterator<Item = String>) -> Result<(), String> {
+    let args: Vec<String> = args.collect();
+    let dir = std::env::current_dir().map_err(|e| e.to_string())?;
+    // spec 004 FR19: target/lander-status.txt every 30 s, the lander-status branch on change.
+    status_thread(dir.clone());
+    let read_list = |name: &str| -> Vec<String> {
+        std::env::var_os("HOME")
+            .and_then(|h| {
+                std::fs::read_to_string(std::path::PathBuf::from(h).join(".cache/slean").join(name))
+                    .ok()
+            })
+            .unwrap_or_default()
+            .lines()
+            .map(|l| l.split('#').next().unwrap_or("").trim().to_string())
+            .filter(|l| !l.is_empty())
+            .collect()
+    };
+    loop {
+        // One attempt per pass, then a fresh snapshot of the ready branches (spec 004 FR19: a
+        // branch arriving during a long build no longer waits for a whole cycle).
+        let mut attempted = false;
+        match ready(&dir) {
+            Ok(all) if !all.is_empty() => {
+                // Holders in ~/.cache/slean/lander-hold.txt wait; holders in lander-first.txt
+                // land first, each alone (spec 004 FR20).
+                let held = read_list("lander-hold.txt");
+                let first = read_list("lander-first.txt");
+                let held_now: Vec<String> = all
+                    .iter()
+                    .filter(|b| held.contains(&b.holder))
+                    .map(|b| b.holder.clone())
+                    .collect();
+                let set: Vec<Branch> = all
+                    .into_iter()
+                    .filter(|b| !held.contains(&b.holder))
+                    .collect();
+                if let Ok(mut s) = STATUS.lock() {
+                    let s = s.get_or_insert_with(Status::default);
+                    s.ready = set.iter().map(|b| b.holder.clone()).collect();
+                    s.held = held_now.clone();
+                }
+                println!(
+                    "lander: {} ready branch(es): {}{}",
+                    set.len(),
+                    set.iter()
+                        .map(|b| b.holder.as_str())
+                        .collect::<Vec<_>>()
+                        .join(", "),
+                    if held_now.is_empty() {
+                        String::new()
+                    } else {
+                        format!(" (held: {})", held_now.join(", "))
+                    }
+                );
+                if !set.is_empty() {
+                    let n = if let Some(b) = first
+                        .iter()
+                        .find_map(|h| set.iter().find(|b| &b.holder == h))
+                    {
+                        println!("lander: {} first (lander-first.txt)", b.holder);
+                        attempt(&dir, vec![b])
+                    } else if let Some(b) = set.iter().find(|b| docs_only(&dir, b)) {
+                        // spec 004 FR19: documentation only: no build, ahead of any union.
+                        println!(
+                            "lander: {} changes only documentation: the fast lane",
+                            b.holder
+                        );
+                        attempt_docs(&dir, b)
+                    } else {
+                        // Generator code lands alone (a full serial regeneration); plain
+                        // branches go together, at most five, oldest first (spec 004 FR19: a
+                        // short union build). The older of the two queues goes first.
+                        let (mut generator, mut plain): (Vec<&Branch>, Vec<&Branch>) =
+                            set.iter().partition(|b| touches_generator(&dir, b));
+                        plain.sort_by_key(|b| b.time);
+                        generator.sort_by_key(|b| b.time);
+                        let generator_first = match (generator.first(), plain.first()) {
+                            (Some(g), Some(p)) => g.time < p.time,
+                            (Some(_), None) => true,
+                            _ => false,
+                        };
+                        if generator_first {
+                            attempt(&dir, vec![generator[0]])
+                        } else {
+                            plain.truncate(5);
+                            attempt(&dir, plain)
+                        }
+                    };
+                    attempted = true;
+                    println!("lander: {n} landed");
+                }
+                set_phase(&[], "idle", 0);
+            }
+            Ok(_) => {
+                if let Ok(mut s) = STATUS.lock() {
+                    let s = s.get_or_insert_with(Status::default);
+                    s.ready.clear();
+                    s.set.clear();
+                }
+            }
+            Err(e) => println!("lander: {e}"),
+        }
+        if args.iter().any(|a| a == "--once") {
+            return Ok(());
+        }
+        // A graceful stop between attempts (`touch ~/.cache/slean/lander-stop`): a restart never
+        // kills an attempt midway, whose children would go on in their own process groups.
+        if let Some(stop) = std::env::var_os("HOME")
+            .map(|h| std::path::PathBuf::from(h).join(".cache/slean/lander-stop"))
+            && stop.exists()
+        {
+            let _ = std::fs::remove_file(&stop);
+            println!("lander: stopping between attempts (lander-stop)");
+            return Ok(());
+        }
+        if !attempted {
+            std::thread::sleep(std::time::Duration::from_secs(60));
+        }
+    }
+}
+
+/// Lands a documentation-only branch (spec 004 FR19): composed alone and pushed, pre-push
+/// reducing itself to spec-check (it checks the diff again).
+fn attempt_docs(dir: &Path, b: &Branch) -> usize {
+    let _ = git(
+        dir,
+        &[
+            "fetch",
+            "-q",
+            "origin",
+            "+refs/heads/main:refs/remotes/origin/main",
+        ],
+    );
+    set_phase(&[b], "compose", 600);
+    if let Err((_, why)) = compose(dir, &[b]) {
+        bounce(dir, b, &format!("source conflict with main:\n{why}"));
+        return 0;
+    }
+    set_phase(&[b], "push", 900);
+    let o = run_with_budget(
+        Command::new("cargo")
+            .args(["xtask", "push"])
+            .env("SLEAN_PUSH_HOLDER", "lander")
+            .env("SLEAN_CHECK_ONLY", "1")
+            .current_dir(dir),
+        std::time::Duration::from_secs(900),
+    );
+    let (ok, out) = match o {
+        Ok((o, _)) => (
+            o.status.success(),
+            format!(
+                "{}{}",
+                String::from_utf8_lossy(&o.stdout),
+                String::from_utf8_lossy(&o.stderr)
+            ),
+        ),
+        Err(e) => (false, e.to_string()),
+    };
+    let summary = format!(
+        "lander-summary: 1 branch(es) ({}); documentation fast lane; {}",
+        b.holder,
+        if ok { "landed" } else { "failed" }
+    );
+    println!("{summary}");
+    set_last(&summary);
+    crate::push::append_push_log(dir, "origin", &crate::push::auth_options(), &summary);
+    if ok {
+        delete_land(dir, &b.holder, &b.tip);
+        println!("lander: landed {} (documentation)", b.holder);
+        return 1;
+    }
+    if out.contains("pre-push failed") {
+        bounce(dir, b, &out);
+    } else {
+        println!(
+            "lander: the push did not land ({}); retrying",
+            out.lines().last().unwrap_or("")
+        );
+    }
+    0
+}
+
+/// Generator code (not its data tables, which owners change and which regenerate only the crates
+/// they affect: spec 016 FR40).
+const GENERATOR_SOURCES: &[&str] = &[
+    "crates/lean-abi-gen/src/",
+    "xtask/src/gen_check.rs",
+    "xtask/src/abi_gen.rs",
+    "xtask/src/rt.rs",
+    "xtask/src/grammar_gen.rs",
+    "lean-patches/",
+];
+
+/// Whether a branch changes generator code since it left main.
+fn touches_generator(dir: &Path, b: &Branch) -> bool {
+    git(
+        dir,
+        &["diff", "--name-only", &format!("origin/main...{}", b.tip)],
+    )
+    .map(|(_, out)| {
+        out.lines()
+            .any(|f| GENERATOR_SOURCES.iter().any(|p| f.starts_with(p)))
+    })
+    .unwrap_or(false)
+}
+
+/// The lines after `# ---- end of …` markers in every crate's ports.txt: hand-written lines that a
+/// generated block's regeneration must keep.
+fn ports_tails(dir: &Path) -> Vec<(std::path::PathBuf, Vec<String>)> {
+    let mut out = vec![];
+    let Ok(rd) = std::fs::read_dir(dir.join("crates")) else {
+        return out;
+    };
+    for e in rd.flatten() {
+        let p = e.path().join("ports.txt");
+        let Ok(t) = std::fs::read_to_string(&p) else {
+            continue;
+        };
+        // Hand lines a regeneration would drop: after a generated block's end marker, and inside
+        // the block (anything not of its generated `NAME = derived::fn` form: Dec 11, 80 module and
+        // initFn lines placed under the header vanished in a union's regeneration).
+        let (mut after, mut inside) = (false, false);
+        let mut lines = vec![];
+        let mut kept = vec![];
+        for l in t.lines() {
+            if l.starts_with("# ---- end of ") {
+                inside = false;
+                after = true;
+                kept.append(&mut lines);
+                continue;
+            }
+            if l.starts_with("# ---- ") && l.contains("generated") {
+                inside = true;
+                after = false;
+                kept.append(&mut lines);
+                continue;
+            }
+            if inside && !l.trim().is_empty() && !is_generated_line(l) {
+                kept.push(l.to_string());
+            }
+            if after && !l.trim().is_empty() {
+                lines.push(l.to_string());
+            }
+        }
+        lines.append(&mut kept);
+        if !lines.is_empty() {
+            out.push((p, lines));
+        }
+    }
+    out
+}
+
+/// The recorded tail lines a regeneration removed (file: first lines).
+fn dropped_tail_lines(_dir: &Path, tails: &[(std::path::PathBuf, Vec<String>)]) -> Vec<String> {
+    let mut out = vec![];
+    for (p, lines) in tails {
+        let now = std::fs::read_to_string(p).unwrap_or_default();
+        let have: std::collections::HashSet<&str> = now.lines().collect();
+        let gone: Vec<&String> = lines
+            .iter()
+            .filter(|l| !have.contains(l.as_str()))
+            .collect();
+        if !gone.is_empty() {
+            out.push(format!(
+                "{}: {} line(s), e.g. {}",
+                p.display(),
+                gone.len(),
+                gone[0]
+            ));
+        }
+    }
+    out
+}
+
+/// Drops repeated identical lines (the same `key = value`) within a TOML section of every
+/// crate's Cargo.toml; whether any file changed.
+fn dedupe_manifests(dir: &Path) -> bool {
+    let mut changed = false;
+    let Ok(rd) = std::fs::read_dir(dir.join("crates")) else {
+        return false;
+    };
+    for e in rd.flatten() {
+        let p = e.path().join("Cargo.toml");
+        let Ok(text) = std::fs::read_to_string(&p) else {
+            continue;
+        };
+        let mut seen: std::collections::HashSet<String> = std::collections::HashSet::new();
+        let mut out = String::new();
+        let mut dropped = false;
+        for l in text.lines() {
+            let t = l.trim();
+            if t.starts_with('[') {
+                seen.clear();
+            } else if t.contains('=') && !t.starts_with('#') && !seen.insert(t.to_string()) {
+                dropped = true;
+                continue;
+            }
+            out.push_str(l);
+            out.push('\n');
+        }
+        if dropped && std::fs::write(&p, out).is_ok() {
+            changed = true;
+        }
+    }
+    // A ports.txt entry repeated verbatim (the same key, path and state) is one entry twice: a
+    // branch re-adding entries main already has (IR's six PushProj lines next to kernel's, Dec 10)
+    // made the generated export! define their module twice. Comment lines are left alone.
+    let Ok(rd) = std::fs::read_dir(dir.join("crates")) else {
+        return changed;
+    };
+    for e in rd.flatten() {
+        let p = e.path().join("ports.txt");
+        let Ok(text) = std::fs::read_to_string(&p) else {
+            continue;
+        };
+        let mut seen: std::collections::HashSet<String> = std::collections::HashSet::new();
+        let mut out = String::new();
+        let mut dropped = false;
+        for l in text.lines() {
+            let t = l.trim();
+            if !t.is_empty()
+                && !t.starts_with('#')
+                && t.contains(" = ")
+                && !seen.insert(t.to_string())
+            {
+                dropped = true;
+                continue;
+            }
+            out.push_str(l);
+            out.push('\n');
+        }
+        if dropped && std::fs::write(&p, out).is_ok() {
+            changed = true;
+        }
+    }
+    changed
+}
+
+#[cfg(test)]
+mod tests {
+    /// spec 004 FR20: identical lines a merge doubled within a crate's Cargo.toml section, and
+    /// ports.txt entries repeated verbatim, are deduplicated in the composed union; distinct lines
+    /// and comments stay (positive control: a clean tree changes nothing).
+    #[test]
+    fn doubled_manifest_keys_and_port_entries_are_deduplicated() {
+        let root = std::env::temp_dir().join(format!("lander-dedupe-{}", std::process::id()));
+        let c = root.join("crates/x");
+        std::fs::create_dir_all(&c).unwrap();
+        std::fs::write(
+            c.join("Cargo.toml"),
+            "[package]\nname = \"x\"\n\n[dependencies]\nslean-data = { path = \"../slean-data\" }\nlean-obj = { path = \"../lean-obj\" }\nslean-data = { path = \"../slean-data\" }\n",
+        )
+        .unwrap();
+        std::fs::write(
+            c.join("ports.txt"),
+            "# a comment\nLean.A.f = a::f\n# a comment\nLean.A.g = a::g\nLean.A.f = a::f\n",
+        )
+        .unwrap();
+        assert!(super::dedupe_manifests(&root));
+        let toml = std::fs::read_to_string(c.join("Cargo.toml")).unwrap();
+        assert_eq!(toml.matches("slean-data =").count(), 1, "{toml}");
+        assert!(toml.contains("lean-obj ="));
+        let ports = std::fs::read_to_string(c.join("ports.txt")).unwrap();
+        assert_eq!(ports.matches("Lean.A.f = a::f").count(), 1, "{ports}");
+        assert_eq!(ports.matches("# a comment").count(), 2, "{ports}");
+        assert!(!super::dedupe_manifests(&root));
+        let _ = std::fs::remove_dir_all(&root);
+    }
+}
+
+// ---- spec 004 FR19: the lander is observable and bounded ----
+
+/// Runs `c` in its own process group with inherited output, killing the group (TERM, then
+/// KILL) when it outlives `budget`: its exit status, or an error naming the budget.
+pub fn wait_with_budget(
+    c: &mut Command,
+    budget: std::time::Duration,
+) -> Result<std::process::ExitStatus, String> {
+    use std::os::unix::process::CommandExt;
+    let mut child = c.process_group(0).spawn().map_err(|e| e.to_string())?;
+    let start = std::time::Instant::now();
+    loop {
+        if let Some(s) = child.try_wait().map_err(|e| e.to_string())? {
+            return Ok(s);
+        }
+        if start.elapsed() > budget {
+            kill_group(child.id());
+            let _ = child.wait();
+            return Err(format!(
+                "over its {} s budget: killed (spec 004 FR19)",
+                budget.as_secs()
+            ));
+        }
+        std::thread::sleep(std::time::Duration::from_millis(500));
+    }
+}
+
+/// Runs `c` in its own process group capturing its output, killing the group when it outlives
+/// `budget`: the output and whether it finished in time.
+fn run_with_budget(
+    c: &mut Command,
+    budget: std::time::Duration,
+) -> std::io::Result<(std::process::Output, bool)> {
+    use std::io::Read;
+    use std::os::unix::process::CommandExt;
+    let mut child = c
+        .process_group(0)
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped())
+        .spawn()?;
+    let mut so = child.stdout.take().expect("piped stdout");
+    let mut se = child.stderr.take().expect("piped stderr");
+    let to = std::thread::spawn(move || {
+        let mut v = vec![];
+        let _ = so.read_to_end(&mut v);
+        v
+    });
+    let te = std::thread::spawn(move || {
+        let mut v = vec![];
+        let _ = se.read_to_end(&mut v);
+        v
+    });
+    let start = std::time::Instant::now();
+    let mut in_time = true;
+    let status = loop {
+        if let Some(s) = child.try_wait()? {
+            break s;
+        }
+        if start.elapsed() > budget {
+            in_time = false;
+            kill_group(child.id());
+            break child.wait()?;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(500));
+    };
+    let stdout = to.join().unwrap_or_default();
+    let stderr = te.join().unwrap_or_default();
+    Ok((
+        std::process::Output {
+            status,
+            stdout,
+            stderr,
+        },
+        in_time,
+    ))
+}
+
+fn kill_group(pid: u32) {
+    let _ = Command::new("kill")
+        .args(["-TERM", &format!("-{pid}")])
+        .status();
+    std::thread::sleep(std::time::Duration::from_secs(5));
+    let _ = Command::new("kill")
+        .args(["-KILL", &format!("-{pid}")])
+        .status();
+}
+
+/// A path the documentation fast lane accepts (spec 004 FR19): specs, Markdown, porting/ and
+/// perf/ notes; never Rust, a Cargo file, ports.txt, calls*.txt, handles.txt, lean-patches/ or
+/// .cargo/.
+pub fn is_doc_path(p: &str) -> bool {
+    let p = p.trim();
+    let name = p.rsplit('/').next().unwrap_or(p);
+    let docs = p.starts_with("specs/")
+        || p.ends_with(".md")
+        || p.starts_with("porting/")
+        || p.starts_with("perf/");
+    let code = p.ends_with(".rs")
+        || name.starts_with("Cargo.")
+        || name == "ports.txt"
+        || (name.starts_with("calls") && name.ends_with(".txt"))
+        || name == "handles.txt"
+        || name.ends_with("-handles.txt")
+        || p.starts_with("lean-patches/")
+        || p.starts_with(".cargo/")
+        || p.contains("/.cargo/");
+    !p.is_empty() && docs && !code
+}
+
+/// The lander's state for `target/lander-status.txt` and the `lander-status` branch.
+#[derive(Default)]
+struct Status {
+    ready: Vec<String>,
+    held: Vec<String>,
+    set: Vec<String>,
+    phase: String,
+    since: u64,
+    budget: u64,
+    last: String,
+}
+
+static STATUS: std::sync::Mutex<Option<Status>> = std::sync::Mutex::new(None);
+
+fn now_s() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs())
+}
+
+fn set_phase(set: &[&Branch], phase: &str, budget: u64) {
+    if let Ok(mut s) = STATUS.lock() {
+        let s = s.get_or_insert_with(Status::default);
+        s.set = set.iter().map(|b| b.holder.clone()).collect();
+        s.phase = phase.to_string();
+        s.since = now_s();
+        s.budget = budget;
+    }
+}
+
+fn set_last(line: &str) {
+    if let Ok(mut s) = STATUS.lock() {
+        s.get_or_insert_with(Status::default).last = line.to_string();
+    }
+}
+
+fn status_text(dir: &Path) -> String {
+    let main = git(dir, &["rev-parse", "--short=12", "origin/main"])
+        .map(|r| r.1.trim().to_string())
+        .unwrap_or_default();
+    let s = STATUS.lock().ok();
+    let Some(s) = s.as_ref().and_then(|s| s.as_ref()) else {
+        return format!(
+            "lander status at {}: starting, main {main}\n",
+            chrono_like(now_s())
+        );
+    };
+    let mut t = format!(
+        "lander status at {} (unix {}), main {main}\n",
+        chrono_like(now_s()),
+        now_s()
+    );
+    t.push_str(&format!(
+        "ready ({}): {}\n",
+        s.ready.len(),
+        s.ready.join(", ")
+    ));
+    if !s.held.is_empty() {
+        t.push_str(&format!("held: {}\n", s.held.join(", ")));
+    }
+    if s.set.is_empty() {
+        t.push_str("attempting: nothing\n");
+    } else {
+        let el = now_s().saturating_sub(s.since);
+        t.push_str(&format!(
+            "attempting ({}): {}\nphase: {} for {} min {} s (budget {} min)\n",
+            s.set.len(),
+            s.set.join(", "),
+            s.phase,
+            el / 60,
+            el % 60,
+            s.budget / 60
+        ));
+        if s.phase == "push"
+            && let Ok(p) = std::fs::read_to_string(dir.join("target/prepush-phase.txt"))
+        {
+            let f: Vec<&str> = p.split_whitespace().collect();
+            if let [name, start, budget] = f.as_slice() {
+                let el = now_s().saturating_sub(start.parse().unwrap_or(0));
+                t.push_str(&format!(
+                    "pre-push phase: {name} for {} min {} s (budget {} min)\n",
+                    el / 60,
+                    el % 60,
+                    budget.parse::<u64>().unwrap_or(0) / 60
+                ));
+            }
+        }
+    }
+    if !s.last.is_empty() {
+        t.push_str(&format!("last: {}\n", s.last));
+    }
+    t
+}
+
+/// `YYYY-MM-DD HH:MM UTC` of a unix time, without a date crate.
+fn chrono_like(t: u64) -> String {
+    let days = t / 86400;
+    let (h, m) = ((t % 86400) / 3600, (t % 3600) / 60);
+    // Civil date from days since 1970-01-01 (Howard Hinnant's algorithm).
+    let z = days as i64 + 719468;
+    let era = z.div_euclid(146097);
+    let doe = z - era * 146097;
+    let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
+    let y = yoe + era * 400;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let mo = if mp < 10 { mp + 3 } else { mp - 9 };
+    let y = if mo <= 2 { y + 1 } else { y };
+    format!("{y:04}-{mo:02}-{d:02} {h:02}:{m:02} UTC")
+}
+
+/// Every 30 s: `target/lander-status.txt`; when it changed (at most each minute) or every 5
+/// minutes, the `lander-status` branch, which `cargo xtask submit --status` shows.
+fn status_thread(dir: std::path::PathBuf) {
+    std::thread::spawn(move || {
+        let (mut pushed, mut last_push) = (String::new(), 0u64);
+        loop {
+            let t = status_text(&dir);
+            let _ = std::fs::write(dir.join("target/lander-status.txt"), &t);
+            let key: String = t
+                .lines()
+                .filter(|l| !l.starts_with("lander status at"))
+                .collect();
+            if ((key != pushed && now_s() >= last_push + 60) || now_s() >= last_push + 300)
+                && publish_status(&dir, &t)
+            {
+                pushed = key;
+                last_push = now_s();
+            }
+            std::thread::sleep(std::time::Duration::from_secs(30));
+        }
+    });
+}
+
+fn publish_status(dir: &Path, text: &str) -> bool {
+    use std::io::Write;
+    let piped = |args: &[&str], input: String| -> Option<String> {
+        let mut c = Command::new("git")
+            .args(args)
+            .current_dir(dir)
+            .stdin(std::process::Stdio::piped())
+            .stdout(std::process::Stdio::piped())
+            .spawn()
+            .ok()?;
+        c.stdin.take()?.write_all(input.as_bytes()).ok()?;
+        let o = c.wait_with_output().ok()?;
+        Some(String::from_utf8_lossy(&o.stdout).trim().to_string())
+    };
+    let Some(blob) = piped(&["hash-object", "-w", "--stdin"], text.to_string()) else {
+        return false;
+    };
+    let Some(tree) = piped(&["mktree"], format!("100644 blob {blob}\tstatus.txt\n")) else {
+        return false;
+    };
+    let Ok((true, commit)) = git(dir, &["commit-tree", &tree, "-m", "lander status"]) else {
+        return false;
+    };
+    git(
+        dir,
+        &[
+            "push",
+            "-q",
+            "-f",
+            "origin",
+            &format!("{}:refs/heads/lander-status", commit.trim()),
+        ],
+    )
+    .is_ok_and(|r| r.0)
+}
+
+/// The branches whose own ports.txt files carry hand lines after a generated block's end
+/// marker (what the regeneration would drop): the tails guard's culprits.
+fn tail_culprits<'a>(dir: &Path, set: &[&'a Branch]) -> Vec<&'a Branch> {
+    // Hand lines at risk: after a generated block's end marker, or inside the block in any form
+    // other than its generated `NAME = derived::fn` lines.
+    let tail = |text: &str| -> Vec<String> {
+        let (mut inside, mut after) = (false, false);
+        let mut out = vec![];
+        for l in text.lines() {
+            if l.starts_with("# ---- end of ") {
+                inside = false;
+                after = true;
+                continue;
+            }
+            if l.starts_with("# ---- ") && l.contains("generated") {
+                inside = true;
+                after = false;
+                continue;
+            }
+            if !l.trim().is_empty() && (after || (inside && !is_generated_line(l))) {
+                out.push(l.to_string());
+            }
+        }
+        out
+    };
+    set.iter()
+        .copied()
+        .filter(|b| {
+            let files = git(
+                dir,
+                &["diff", "--name-only", &format!("origin/main...{}", b.tip)],
+            )
+            .map(|r| r.1)
+            .unwrap_or_default();
+            files.lines().filter(|f| f.ends_with("ports.txt")).any(|f| {
+                let theirs = git(dir, &["show", &format!("{}:{f}", b.tip)])
+                    .map(|r| r.1)
+                    .unwrap_or_default();
+                let main = git(dir, &["show", &format!("origin/main:{f}")])
+                    .map(|r| r.1)
+                    .unwrap_or_default();
+                let (t, m) = (tail(&theirs), tail(&main));
+                t.iter().any(|l| !m.contains(l))
+            })
+        })
+        .collect()
+}
+
+/// The branches touching the spec a spec-check failure names (`error: spec <id> FR<n>: …`).
+fn spec_culprits<'a>(dir: &Path, set: &[&'a Branch], out: &str) -> Vec<&'a Branch> {
+    let ids: Vec<String> = out
+        .lines()
+        .filter_map(|l| l.trim().strip_prefix("error: spec "))
+        .filter_map(|r| r.split_whitespace().next().map(str::to_string))
+        .filter(|id| !id.ends_with(':'))
+        .collect();
+    if ids.is_empty() {
+        return vec![];
+    }
+    set.iter()
+        .copied()
+        .filter(|b| {
+            git(
+                dir,
+                &["diff", "--name-only", &format!("origin/main...{}", b.tip)],
+            )
+            .map(|r| {
+                r.1.lines()
+                    .any(|f| ids.iter().any(|id| f.starts_with(&format!("specs/{id}"))))
+            })
+            .unwrap_or(false)
+        })
+        .collect()
+}
+
+/// spec 004 FR19's circuit breaker: how often a set (holders at their tips) failed one way that
+/// is not a branch's fault.
+static NON_BRANCH_FAILURES: std::sync::Mutex<Vec<(String, u32)>> = std::sync::Mutex::new(vec![]);
+
+fn note_non_branch_failure(set: &[&Branch], kind: &str) -> u32 {
+    let mut key: Vec<String> = set
+        .iter()
+        .map(|b| format!("{}@{}", b.holder, b.tip))
+        .collect();
+    key.sort();
+    let key = format!("{} | {kind}", key.join(","));
+    let Ok(mut v) = NON_BRANCH_FAILURES.lock() else {
+        return 1;
+    };
+    if let Some(e) = v.iter_mut().find(|(k, _)| *k == key) {
+        e.1 += 1;
+        return e.1;
+    }
+    v.push((key, 1));
+    1
+}
+
+/// Whether a branch changes only documentation since it left main (spec 004 FR19's fast lane).
+fn docs_only(dir: &Path, b: &Branch) -> bool {
+    git(
+        dir,
+        &["diff", "--name-only", &format!("origin/main...{}", b.tip)],
+    )
+    .is_ok_and(|(ok, d)| ok && !d.trim().is_empty() && d.lines().all(is_doc_path))
+}
+
+#[cfg(test)]
+mod fr19_tests {
+    /// spec 004 FR19: a command outliving its phase's budget is killed (positive control: one
+    /// within it finishes normally).
+    #[test]
+    fn a_command_over_its_budget_is_killed() {
+        let t = std::time::Instant::now();
+        let r = super::wait_with_budget(
+            std::process::Command::new("sleep").arg("30"),
+            std::time::Duration::from_secs(1),
+        );
+        assert!(r.is_err(), "{r:?}");
+        assert!(t.elapsed() < std::time::Duration::from_secs(20));
+        let ok = super::wait_with_budget(
+            &mut std::process::Command::new("true"),
+            std::time::Duration::from_secs(10),
+        );
+        assert!(ok.is_ok_and(|s| s.success()));
+    }
+
+    /// spec 004 FR19: the documentation fast lane takes specs, Markdown and porting/perf notes,
+    /// and no Rust, Cargo, ports, calls, handles, lean-patches or .cargo file.
+    #[test]
+    fn documentation_paths_are_told_apart() {
+        for p in [
+            "specs/004-gates/spec.md",
+            "PLAN.md",
+            "porting/owner-splits.md",
+            "porting/batches.tsv",
+            "perf/OPPORTUNITIES.md",
+            "crates/slean-elab/README.md",
+        ] {
+            assert!(super::is_doc_path(p), "{p}");
+        }
+        for p in [
+            "xtask/src/lander.rs",
+            "Cargo.toml",
+            "crates/x/Cargo.lock",
+            "lean-patches/x.patch",
+            "crates/x/ports.txt",
+            "crates/lean-abi-gen/calls-aux.txt",
+            "crates/lean-abi-gen/import-handles.txt",
+            ".cargo/config.toml",
+            "perf/startup-gate.rs",
+        ] {
+            assert!(!super::is_doc_path(p), "{p}");
+        }
+    }
+
+    /// spec 004 FR19: the status file's clock (no date crate).
+    #[test]
+    fn status_times_are_civil_dates() {
+        assert_eq!(super::chrono_like(0), "1970-01-01 00:00 UTC");
+        assert_eq!(super::chrono_like(1796978161), "2026-12-11 08:36 UTC");
+    }
+}
+
+#[cfg(test)]
+mod tails_tests {
+    /// spec 004 FR20: hand lines inside a generated block (not of its `= derived::` form) are at
+    /// risk like those after its end marker; the block's generated lines are not (Dec 11: 80
+    /// module and initFn lines under the header vanished in a union's regeneration).
+    #[test]
+    fn hand_lines_inside_a_generated_block_are_guarded() {
+        let dir = std::env::temp_dir().join(format!("lander-tails-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("crates/c")).unwrap();
+        std::fs::write(
+            dir.join("crates/c/ports.txt"),
+            "A = a::f\n\
+             # ---- derived instances: generated by `cargo xtask abi-gen --safe` (spec 002 FR17); do not edit ----\n\
+             Lean.M = module\n\
+             X.instBEqY.beq = derived::x_beq\n\
+             # pending (init! would interpret): X.instBEqY = derived::x_inst\n\
+             # ---- end of derived instances ----\n\
+             # ---- generated constants ----\n\
+             Y.c = gen_constants::c_y\n\
+             # pending (generated constants, interpreted): Y.d = gen_constants::c_d\n\
+             # ---- end of generated constants ----\n\
+             B = b::g\n",
+        )
+        .unwrap();
+        let tails = super::ports_tails(&dir);
+        let lines: Vec<&String> = tails.iter().flat_map(|(_, l)| l).collect();
+        assert!(lines.iter().any(|l| *l == "Lean.M = module"), "{lines:?}");
+        assert!(lines.iter().any(|l| *l == "B = b::g"), "{lines:?}");
+        // Positive control: the generated lines and the hand line above the header are not at risk.
+        assert!(
+            !lines
+                .iter()
+                .any(|l| l.contains("derived::") || l.contains("gen_constants::")),
+            "{lines:?}"
+        );
+        assert!(!lines.iter().any(|l| *l == "A = a::f"), "{lines:?}");
+        // A regeneration that drops the inside line is reported.
+        std::fs::write(
+            dir.join("crates/c/ports.txt"),
+            "A = a::f\n\
+             # ---- derived instances: generated by `cargo xtask abi-gen --safe` (spec 002 FR17); do not edit ----\n\
+             X.instBEqY.beq = derived::x_beq\n\
+             # ---- end of derived instances ----\n\
+             B = b::g\n",
+        )
+        .unwrap();
+        let dropped = super::dropped_tail_lines(&dir, &tails);
+        assert_eq!(dropped.len(), 1, "{dropped:?}");
+        assert!(dropped[0].contains("Lean.M = module"), "{dropped:?}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}
+
+/// A line a generated ports.txt block writes itself: `NAME = derived::fn` (spec 002 FR17's derived
+/// instances) or `NAME = gen_constants::c_…` (spec 016's generated constants), pending forms
+/// included. Anything else inside a block is hand-written, and a regeneration would drop it.
+fn is_generated_line(l: &str) -> bool {
+    l.contains(" = derived::") || l.contains(" = gen_constants::") || l.contains(" = gen_")
+}

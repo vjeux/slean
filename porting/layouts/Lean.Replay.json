@@ -1,0 +1,3 @@
+{"module": "Lean.Replay", "types": [
+{"ctors":[{"built_by":{"Lean.Replay":7},"ctor":"_private.Lean.Replay.0.Lean.Kernel.Environment.Replay.State.mk","field_reads":{"env":{"Lean.Replay":10},"pending":{"Lean.Replay":7},"postponedConstructors":{"Lean.Replay":7},"postponedRecursors":{"Lean.Replay":7},"remaining":{"Lean.Replay":7}},"fields":["env","remaining","pending","postponedConstructors","postponedRecursors"],"matched_by":{"Lean.Replay":15}}],"type":"_private.Lean.Replay.0.Lean.Kernel.Environment.Replay.State"}
+]}
