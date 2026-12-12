@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: fb4269472010e899
+//! ports.txt fingerprint: 93a11b19e6d5de2e
 
 lean_obj::export! {
     module lean_adddecl = "Lean.AddDecl";
@@ -2764,8 +2764,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_ErrorExplanation] meta [];
     forward [
-        l_Lean_instMonadLogOfMonadLift(O, O, O, O) -> O; // Lean.instMonadLogOfMonadLift def (Erased, Erased, TObject, Object) : Object
-        l_Lean_instMonadLogOfMonadLift___redArg(O, O) -> O; // Lean.instMonadLogOfMonadLift._redArg def (TObject, Object) : Object
     ];
     aliases [];
     globals [l_Lean_warningAsError];
@@ -2838,6 +2836,13 @@ lean_obj::export! {
     port "_private.Lean.Log.0.Lean.MessageData.appendDescriptionWidgetIfNamed._lam_0" = crate::log::append_description_widget_if_named_lam_0 {
         fn l___private_Lean_Log_0__Lean_MessageData_appendDescriptionWidgetIfNamed___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
     }
+    port "Lean.instMonadLogOfMonadLift" = crate::log::inst_monad_log_of_monad_lift {
+        fn l_Lean_instMonadLogOfMonadLift(x0: _ O, x1: _ O, x2: lean_types::init::prelude::MonadLift<lean_obj::Obj>, x3: lean_types::lean::log::MonadLog<lean_obj::Obj>) -> lean_types::lean::log::MonadLog<lean_obj::Obj>;
+        red_arg l_Lean_instMonadLogOfMonadLift___redArg(x2, x3);
+    }
+    port "Lean.instMonadLogOfMonadLift._redArg._lam_0" = crate::log::inst_monad_log_of_monad_lift_lam_0 {
+        fn l_Lean_instMonadLogOfMonadLift___redArg___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
     port "Lean.log" = crate::log::log {
         fn l_Lean_log(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::lean::log::MonadLog<lean_obj::Obj>, x3: lean_types::lean::message::AddMessageContext<lean_obj::Obj>, x4: lean_types::lean::data::options::MonadOptions<lean_obj::Obj>, x5: lean_types::lean::message::MessageData, x6: u8 as lean_types::lean::message::MessageSeverity, x7: bool) -> lean_obj::Obj;
         boxed l_Lean_log___boxed;
@@ -2858,12 +2863,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Init_Control_Do, runtime_initialize_Lean_Elab_Exception, runtime_initialize_Lean_Log, runtime_initialize_Lean_AuxRecursor, runtime_initialize_Lean_Compiler_Old] meta [];
     forward [
-        l_Lean_evalConst(O, O, O, O, O, O, O, u8) -> O; // Lean.evalConst def (Erased, Object, Object, Object, Object, Erased, TObject, UInt8) : TObject
-        l_Lean_evalConstCheck(O, O, O, O, O, O, O, O) -> O; // Lean.evalConstCheck def (Erased, Object, Object, Object, Object, Erased, TObject, TObject) : TObject
-        l_Lean_evalConstCheck___redArg(O, O, O, O, O, O) -> O; // Lean.evalConstCheck._redArg def (Object, Object, Object, Object, TObject, TObject) : TObject
-        l_Lean_evalConst___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.evalConst (boxed)
-        l_Lean_evalConst___redArg(O, O, O, O, O, u8) -> O; // Lean.evalConst._redArg def (Object, Object, Object, Object, TObject, UInt8) : TObject
-        l_Lean_evalConst___redArg___boxed(O, O, O, O, O, O) -> O; // Lean.evalConst._redArg (boxed)
     ];
     extern_boxed [
         l_Lean_hasCompileError___boxed = lean_has_compile_error(O, O) -> u8; // Lean.hasCompileError (boxed, over its extern symbol)
@@ -2932,6 +2931,15 @@ lean_obj::export! {
     port "Lean.mkConstWithLevelParams" = crate::monad_env::mk_const_with_level_params {
         fn l_Lean_mkConstWithLevelParams(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::lean::environment::MonadEnv<lean_obj::Obj>, x3: lean_types::lean::exception::MonadError<lean_obj::Obj>, x4: lean_types::init::prelude::Name) -> lean_obj::Obj;
         red_arg l_Lean_mkConstWithLevelParams___redArg(x1, x2, x3, x4);
+    }
+    port "Lean.evalConst" = crate::monad_env::eval_const_m {
+        fn l_Lean_evalConst(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::lean::environment::MonadEnv<lean_obj::Obj>, x3: lean_types::lean::exception::MonadError<lean_obj::Obj>, x4: lean_types::lean::data::options::MonadOptions<lean_obj::Obj>, x5: _ O, x6: lean_types::init::prelude::Name, x7: bool) -> lean_obj::Obj;
+        boxed l_Lean_evalConst___boxed;
+        red_arg l_Lean_evalConst___redArg(x1, x2, x3, x4, x6, x7) boxed l_Lean_evalConst___redArg___boxed;
+    }
+    port "Lean.evalConstCheck" = crate::monad_env::eval_const_check_m {
+        fn l_Lean_evalConstCheck(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::lean::environment::MonadEnv<lean_obj::Obj>, x3: lean_types::lean::exception::MonadError<lean_obj::Obj>, x4: lean_types::lean::data::options::MonadOptions<lean_obj::Obj>, x5: _ O, x6: lean_types::init::prelude::Name, x7: lean_types::init::prelude::Name) -> lean_obj::Obj;
+        red_arg l_Lean_evalConstCheck___redArg(x1, x2, x3, x4, x6, x7);
     }
     port "Lean.matchConst" = crate::monad_env::match_const {
         fn l_Lean_matchConst(x0: _ O, x1: _ O, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: lean_types::lean::environment::MonadEnv<lean_obj::Obj>, x4: lean_types::lean::expr::Expr, x5: lean_obj::Obj, x6: lean_obj::Obj) -> lean_obj::Obj;

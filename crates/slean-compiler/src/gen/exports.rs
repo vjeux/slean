@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: c57fff939b416c0c
+//! ports.txt fingerprint: 56cd76eb4e2d1ab4
 
 lean_obj::export! {
     module lean_compiler_lcnf_alphaeqv = "Lean.Compiler.LCNF.AlphaEqv";
@@ -2397,6 +2397,28 @@ lean_obj::export! {
         fn l___private_Lean_Compiler_LCNF_ElimDeadBranches_0__Lean_Compiler_LCNF_initFn_00___x40_Lean_Compiler_LCNF_ElimDeadBranches_3955956072____hygCtx___hyg_2_(x0: void) -> eio ();
         boxed l___private_Lean_Compiler_LCNF_ElimDeadBranches_0__Lean_Compiler_LCNF_initFn_00___x40_Lean_Compiler_LCNF_ElimDeadBranches_3955956072____hygCtx___hyg_2____boxed;
     }
+    port "_private.Lean.Compiler.LCNF.ElimDeadBranches.0.Lean.Compiler.LCNF.UnreachableBranches.initFn._@.Lean.Compiler.LCNF.ElimDeadBranches.368603888._hygCtx._hyg.2" = crate::elim_dead_branches_startup::init_fn_function_summaries_ext {
+        fn l___private_Lean_Compiler_LCNF_ElimDeadBranches_0__Lean_Compiler_LCNF_UnreachableBranches_initFn_00___x40_Lean_Compiler_LCNF_ElimDeadBranches_368603888____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+        boxed l___private_Lean_Compiler_LCNF_ElimDeadBranches_0__Lean_Compiler_LCNF_UnreachableBranches_initFn_00___x40_Lean_Compiler_LCNF_ElimDeadBranches_368603888____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Compiler.LCNF.ElimDeadBranches.0.Lean.Compiler.LCNF.UnreachableBranches.initFn._lam_0._@.Lean.Compiler.LCNF.ElimDeadBranches.368603888._hygCtx._hyg.2" = crate::elim_dead_branches_startup::init_fn_lam_0 {
+        fn l___private_Lean_Compiler_LCNF_ElimDeadBranches_0__Lean_Compiler_LCNF_UnreachableBranches_initFn___lam__0_00___x40_Lean_Compiler_LCNF_ElimDeadBranches_368603888____hygCtx___hyg_2_(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "_private.Lean.Compiler.LCNF.ElimDeadBranches.0.Lean.Compiler.LCNF.UnreachableBranches.initFn._lam_1._@.Lean.Compiler.LCNF.ElimDeadBranches.368603888._hygCtx._hyg.2" = crate::elim_dead_branches_startup::init_fn_lam_1 {
+        fn l___private_Lean_Compiler_LCNF_ElimDeadBranches_0__Lean_Compiler_LCNF_UnreachableBranches_initFn___lam__1_00___x40_Lean_Compiler_LCNF_ElimDeadBranches_368603888____hygCtx___hyg_2_(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> u8;
+        boxed l___private_Lean_Compiler_LCNF_ElimDeadBranches_0__Lean_Compiler_LCNF_UnreachableBranches_initFn___lam__1_00___x40_Lean_Compiler_LCNF_ElimDeadBranches_368603888____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Compiler.LCNF.ElimDeadBranches.0.Lean.Compiler.LCNF.UnreachableBranches.initFn._lam_2._@.Lean.Compiler.LCNF.ElimDeadBranches.368603888._hygCtx._hyg.2" = crate::elim_dead_branches_startup::init_fn_lam_2 {
+        fn l___private_Lean_Compiler_LCNF_ElimDeadBranches_0__Lean_Compiler_LCNF_UnreachableBranches_initFn___lam__2_00___x40_Lean_Compiler_LCNF_ElimDeadBranches_368603888____hygCtx___hyg_2_(x0: &lean_obj::Obj, x1: &lean_obj::Obj, x2: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lean_Compiler_LCNF_ElimDeadBranches_0__Lean_Compiler_LCNF_UnreachableBranches_initFn___lam__2_00___x40_Lean_Compiler_LCNF_ElimDeadBranches_368603888____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Compiler.LCNF.ElimDeadBranches.0.Lean.Compiler.LCNF.UnreachableBranches.initFn._lam_3._@.Lean.Compiler.LCNF.ElimDeadBranches.368603888._hygCtx._hyg.2" = crate::elim_dead_branches_startup::init_fn_lam_3 {
+        fn l___private_Lean_Compiler_LCNF_ElimDeadBranches_0__Lean_Compiler_LCNF_UnreachableBranches_initFn___lam__3_00___x40_Lean_Compiler_LCNF_ElimDeadBranches_368603888____hygCtx___hyg_2_(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lean_Compiler_LCNF_ElimDeadBranches_0__Lean_Compiler_LCNF_UnreachableBranches_initFn___lam__3_00___x40_Lean_Compiler_LCNF_ElimDeadBranches_368603888____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Compiler.LCNF.ElimDeadBranches.0.Lean.Compiler.LCNF.UnreachableBranches.initFn._lam_4._@.Lean.Compiler.LCNF.ElimDeadBranches.368603888._hygCtx._hyg.2" = crate::elim_dead_branches_startup::init_fn_lam_4 {
+        fn l___private_Lean_Compiler_LCNF_ElimDeadBranches_0__Lean_Compiler_LCNF_UnreachableBranches_initFn___lam__4_00___x40_Lean_Compiler_LCNF_ElimDeadBranches_368603888____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
 }
 
 lean_obj::export! {
@@ -3650,6 +3672,32 @@ lean_obj::export! {
     port "_private.Lean.Compiler.LCNF.Main.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.Main.400919853._hygCtx._hyg.2" = crate::lcnf_trace_startup::init_fn_main {
         fn l___private_Lean_Compiler_LCNF_Main_0__Lean_Compiler_LCNF_initFn_00___x40_Lean_Compiler_LCNF_Main_400919853____hygCtx___hyg_2_(x0: void) -> eio ();
         boxed l___private_Lean_Compiler_LCNF_Main_0__Lean_Compiler_LCNF_initFn_00___x40_Lean_Compiler_LCNF_Main_400919853____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Compiler.LCNF.Main.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.Main.842986268._hygCtx._hyg.2" = crate::main_startup::init_fn_postponed_compile_decls_ext {
+        fn l___private_Lean_Compiler_LCNF_Main_0__Lean_Compiler_LCNF_initFn_00___x40_Lean_Compiler_LCNF_Main_842986268____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+        boxed l___private_Lean_Compiler_LCNF_Main_0__Lean_Compiler_LCNF_initFn_00___x40_Lean_Compiler_LCNF_Main_842986268____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Compiler.LCNF.Main.0.Lean.Compiler.LCNF.initFn._lam_0._@.Lean.Compiler.LCNF.Main.842986268._hygCtx._hyg.2" = crate::main_startup::init_fn_lam_0 {
+        fn l___private_Lean_Compiler_LCNF_Main_0__Lean_Compiler_LCNF_initFn___lam__0_00___x40_Lean_Compiler_LCNF_Main_842986268____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "_private.Lean.Compiler.LCNF.Main.0.Lean.Compiler.LCNF.initFn._lam_1._@.Lean.Compiler.LCNF.Main.842986268._hygCtx._hyg.2" = crate::main_startup::init_fn_lam_1 {
+        fn l___private_Lean_Compiler_LCNF_Main_0__Lean_Compiler_LCNF_initFn___lam__1_00___x40_Lean_Compiler_LCNF_Main_842986268____hygCtx___hyg_2_(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lean_Compiler_LCNF_Main_0__Lean_Compiler_LCNF_initFn___lam__1_00___x40_Lean_Compiler_LCNF_Main_842986268____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Compiler.LCNF.Main.0.Lean.Compiler.LCNF.initFn._lam_2._@.Lean.Compiler.LCNF.Main.842986268._hygCtx._hyg.2" = crate::main_startup::init_fn_lam_2 {
+        fn l___private_Lean_Compiler_LCNF_Main_0__Lean_Compiler_LCNF_initFn___lam__2_00___x40_Lean_Compiler_LCNF_Main_842986268____hygCtx___hyg_2_(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "_private.Lean.Compiler.LCNF.Main.0.Lean.Compiler.LCNF.initFn._lam_3._@.Lean.Compiler.LCNF.Main.842986268._hygCtx._hyg.2" = crate::main_startup::init_fn_lam_3 {
+        fn l___private_Lean_Compiler_LCNF_Main_0__Lean_Compiler_LCNF_initFn___lam__3_00___x40_Lean_Compiler_LCNF_Main_842986268____hygCtx___hyg_2_(x0: &lean_obj::Obj, x1: &lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lean_Compiler_LCNF_Main_0__Lean_Compiler_LCNF_initFn___lam__3_00___x40_Lean_Compiler_LCNF_Main_842986268____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Compiler.LCNF.Main.0.Lean.Compiler.LCNF.initFn._lam_4._@.Lean.Compiler.LCNF.Main.842986268._hygCtx._hyg.2" = crate::main_startup::init_fn_lam_4 {
+        fn l___private_Lean_Compiler_LCNF_Main_0__Lean_Compiler_LCNF_initFn___lam__4_00___x40_Lean_Compiler_LCNF_Main_842986268____hygCtx___hyg_2_(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> u8;
+        boxed l___private_Lean_Compiler_LCNF_Main_0__Lean_Compiler_LCNF_initFn___lam__4_00___x40_Lean_Compiler_LCNF_Main_842986268____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Compiler.LCNF.Main.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.Main.1576105425._hygCtx._hyg.2" = crate::main_startup::init_fn_compile_decls_ref {
+        fn l___private_Lean_Compiler_LCNF_Main_0__Lean_Compiler_LCNF_initFn_00___x40_Lean_Compiler_LCNF_Main_1576105425____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Compiler_LCNF_Main_0__Lean_Compiler_LCNF_initFn_00___x40_Lean_Compiler_LCNF_Main_1576105425____hygCtx___hyg_2____boxed;
     }
     port "Lean.Compiler.LCNF.resumeCompilation._lam_1" = crate::lcnf::main_decls::resume_compilation_lam_1 {
         fn l_Lean_Compiler_LCNF_resumeCompilation___lam__1(x0: &lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
@@ -6009,6 +6057,21 @@ lean_obj::export! {
     port "_private.Lean.Compiler.LCNF.SpecInfo.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.SpecInfo.513551779._hygCtx._hyg.2" = crate::lcnf_trace_startup::init_fn_spec_info {
         fn l___private_Lean_Compiler_LCNF_SpecInfo_0__Lean_Compiler_LCNF_initFn_00___x40_Lean_Compiler_LCNF_SpecInfo_513551779____hygCtx___hyg_2_(x0: void) -> eio ();
         boxed l___private_Lean_Compiler_LCNF_SpecInfo_0__Lean_Compiler_LCNF_initFn_00___x40_Lean_Compiler_LCNF_SpecInfo_513551779____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Compiler.LCNF.SpecInfo.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.SpecInfo.3827028689._hygCtx._hyg.2" = crate::spec_info_startup::init_fn_spec_extension {
+        fn l___private_Lean_Compiler_LCNF_SpecInfo_0__Lean_Compiler_LCNF_initFn_00___x40_Lean_Compiler_LCNF_SpecInfo_3827028689____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+        boxed l___private_Lean_Compiler_LCNF_SpecInfo_0__Lean_Compiler_LCNF_initFn_00___x40_Lean_Compiler_LCNF_SpecInfo_3827028689____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Compiler.LCNF.SpecInfo.0.Lean.Compiler.LCNF.initFn._lam_0._@.Lean.Compiler.LCNF.SpecInfo.3827028689._hygCtx._hyg.2" = crate::spec_info_startup::init_fn_lam_0 {
+        fn l___private_Lean_Compiler_LCNF_SpecInfo_0__Lean_Compiler_LCNF_initFn___lam__0_00___x40_Lean_Compiler_LCNF_SpecInfo_3827028689____hygCtx___hyg_2_(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "_private.Lean.Compiler.LCNF.SpecInfo.0.Lean.Compiler.LCNF.initFn._lam_1._@.Lean.Compiler.LCNF.SpecInfo.3827028689._hygCtx._hyg.2" = crate::spec_info_startup::init_fn_lam_1 {
+        fn l___private_Lean_Compiler_LCNF_SpecInfo_0__Lean_Compiler_LCNF_initFn___lam__1_00___x40_Lean_Compiler_LCNF_SpecInfo_3827028689____hygCtx___hyg_2_(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> u8;
+        boxed l___private_Lean_Compiler_LCNF_SpecInfo_0__Lean_Compiler_LCNF_initFn___lam__1_00___x40_Lean_Compiler_LCNF_SpecInfo_3827028689____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Compiler.LCNF.SpecInfo.0.Lean.Compiler.LCNF.initFn._lam_2._@.Lean.Compiler.LCNF.SpecInfo.3827028689._hygCtx._hyg.2" = crate::spec_info_startup::init_fn_lam_2 {
+        fn l___private_Lean_Compiler_LCNF_SpecInfo_0__Lean_Compiler_LCNF_initFn___lam__2_00___x40_Lean_Compiler_LCNF_SpecInfo_3827028689____hygCtx___hyg_2_(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lean_Compiler_LCNF_SpecInfo_0__Lean_Compiler_LCNF_initFn___lam__2_00___x40_Lean_Compiler_LCNF_SpecInfo_3827028689____hygCtx___hyg_2____boxed;
     }
 }
 

@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 5f1ba1c842bf1dd7
+//! ports.txt fingerprint: d0b9f0aeff594a38
 
 lean_obj::export! {
     module lean_parser = "Lean.Parser";
@@ -142,10 +142,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Compiler_InitAttr, runtime_initialize_Lean_ExtraModUses] meta [];
     forward [
-        l_Lean_ParserCompiler_CombinatorAttribute_runDeclFor(O, O, O, O, O) -> O; // Lean.ParserCompiler.CombinatorAttribute.runDeclFor def (Erased, Object, TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_ParserCompiler_CombinatorAttribute_runDeclFor___boxed(O, O, O, O, O, O) -> O; // Lean.ParserCompiler.CombinatorAttribute.runDeclFor (boxed)
-        l_Lean_ParserCompiler_CombinatorAttribute_runDeclFor___redArg(O, O, O, O) -> O; // Lean.ParserCompiler.CombinatorAttribute.runDeclFor._redArg def (Object, TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_ParserCompiler_CombinatorAttribute_runDeclFor___redArg___boxed(O, O, O, O, O) -> O; // Lean.ParserCompiler.CombinatorAttribute.runDeclFor._redArg (boxed)
     ];
     aliases [];
     globals [l_Lean_ParserCompiler_instInhabitedCombinatorAttribute, l_Lean_ParserCompiler_instInhabitedCombinatorAttribute_default, l_Lean_ParserCompiler_registerCombinatorAttribute___auto__1];
@@ -160,6 +156,11 @@ lean_obj::export! {
     }
     port "Lean.ParserCompiler.CombinatorAttribute.setDeclFor" = crate::parser_compiler::combinator_attribute_set_decl_for {
         fn l_Lean_ParserCompiler_CombinatorAttribute_setDeclFor(x0: lean_types::lean::parser_compiler::attribute::CombinatorAttribute, x1: lean_types::lean::environment::LeanEnvironment, x2: lean_types::init::prelude::Name, x3: lean_types::init::prelude::Name) -> lean_types::lean::environment::LeanEnvironment;
+    }
+    port "Lean.ParserCompiler.CombinatorAttribute.runDeclFor" = crate::parser_compiler::run_decl_for {
+        fn l_Lean_ParserCompiler_CombinatorAttribute_runDeclFor(x0: _ O, x1: lean_types::lean::parser_compiler::attribute::CombinatorAttribute, x2: lean_types::init::prelude::Name, x3: slot, x4: slot cell, x5: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_ParserCompiler_CombinatorAttribute_runDeclFor___boxed;
+        red_arg l_Lean_ParserCompiler_CombinatorAttribute_runDeclFor___redArg(x1, x2, x3 borrowed, x4 borrowed, void) boxed l_Lean_ParserCompiler_CombinatorAttribute_runDeclFor___redArg___boxed;
     }
     port "Lean.ParserCompiler.registerCombinatorAttribute._lam_0" = crate::parser_compiler::combinator_lams::erase_lam_0 {
         fn l_Lean_ParserCompiler_registerCombinatorAttribute___lam__0(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: slot, x3: slot cell, x4: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
@@ -346,9 +347,6 @@ lean_obj::export! {
         l_Lean_PrettyPrinter_Delaborator_OmissionReason_proof_elim___redArg(O, O) -> O; // Lean.PrettyPrinter.Delaborator.OmissionReason.proof.elim._redArg def (TObject, TObject) : TObject
         l_Lean_PrettyPrinter_Delaborator_OmissionReason_string_elim(O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.OmissionReason.string.elim def (Erased, TObject, Erased, TObject) : TObject
         l_Lean_PrettyPrinter_Delaborator_OmissionReason_string_elim___redArg(O, O) -> O; // Lean.PrettyPrinter.Delaborator.OmissionReason.string.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_PrettyPrinter_Delaborator_instInhabitedDelabM(O) -> O; // Lean.PrettyPrinter.Delaborator.instInhabitedDelabM def (Erased) : Object
-        l_Lean_PrettyPrinter_Delaborator_instInhabitedDelabM___redArg() -> O; // Lean.PrettyPrinter.Delaborator.instInhabitedDelabM._redArg def (Void) : Object
-        l_Lean_PrettyPrinter_Delaborator_instInhabitedDelabM___redArg___boxed(O) -> O; // Lean.PrettyPrinter.Delaborator.instInhabitedDelabM._redArg (boxed)
         l_Lean_PrettyPrinter_Delaborator_instOrElseDelabM(O) -> O; // Lean.PrettyPrinter.Delaborator.instOrElseDelabM def (Erased) : Object
         l_Lean_PrettyPrinter_Delaborator_instOrElseDelabM___redArg() -> O; // Lean.PrettyPrinter.Delaborator.instOrElseDelabM._redArg def (Void) : Object
         l_Lean_PrettyPrinter_Delaborator_instOrElseDelabM___redArg___boxed(O) -> O; // Lean.PrettyPrinter.Delaborator.instOrElseDelabM._redArg (boxed)
@@ -497,6 +495,14 @@ lean_obj::export! {
     global l_Lean_PrettyPrinter_Delaborator_instMonadReaderOfSubExprDelabM = crate::delab_consts::inst_monad_reader_of_sub_expr;
     global l_Lean_PrettyPrinter_Delaborator_instMonadWithReaderOfSubExprDelabM = crate::delab_consts::inst_monad_with_reader_of_sub_expr;
     global l_Lean_PrettyPrinter_Delaborator_instMonadStateOfHoleIteratorDelabM = crate::delab_consts::inst_monad_state_of_hole_iterator;
+    port "Lean.PrettyPrinter.Delaborator.instInhabitedDelabM" = crate::delab_consts::inst_inhabited_delab_m {
+        fn l_Lean_PrettyPrinter_Delaborator_instInhabitedDelabM(x0: _ O) -> lean_types::init::prelude::Inhabited<lean_obj::Obj>;
+        red_arg l_Lean_PrettyPrinter_Delaborator_instInhabitedDelabM___redArg(void) boxed l_Lean_PrettyPrinter_Delaborator_instInhabitedDelabM___redArg___boxed;
+    }
+    port "Lean.PrettyPrinter.Delaborator.instInhabitedDelabM._redArg._lam_0" = crate::delab_consts::lam_entries::inhabited_throw {
+        fn l_Lean_PrettyPrinter_Delaborator_instInhabitedDelabM___redArg___lam__0(x0: lean_obj::Obj, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_obj::Obj via lean_types::monad::DelabM<'_>;
+        boxed l_Lean_PrettyPrinter_Delaborator_instInhabitedDelabM___redArg___lam__0___boxed;
+    }
     port "Lean.PrettyPrinter.Delaborator.instMonadReaderOfSubExprDelabM._lam_0" = crate::delab_consts::lam_entries::read_sub_expr {
         fn l_Lean_PrettyPrinter_Delaborator_instMonadReaderOfSubExprDelabM___lam__0(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_obj::Obj via lean_types::monad::DelabM<'_>;
         boxed l_Lean_PrettyPrinter_Delaborator_instMonadReaderOfSubExprDelabM___lam__0___boxed;
@@ -2537,31 +2543,10 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    pending lean_parsercompiler_attribute_pending;
-    port "Lean.ParserCompiler.CombinatorAttribute.runDeclFor" = crate::parser_compiler::run_decl_for {
-        fn l_Lean_ParserCompiler_CombinatorAttribute_runDeclFor(x0: _ O, x1: lean_types::lean::parser_compiler::attribute::CombinatorAttribute, x2: lean_types::init::prelude::Name, x3: slot, x4: slot cell, x5: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
-        boxed l_Lean_ParserCompiler_CombinatorAttribute_runDeclFor___boxed;
-        red_arg l_Lean_ParserCompiler_CombinatorAttribute_runDeclFor___redArg(x1, x2, x3 borrowed, x4 borrowed, void) boxed l_Lean_ParserCompiler_CombinatorAttribute_runDeclFor___redArg___boxed;
-    }
-}
-
-lean_obj::export! {
     pending lean_prettyprinter_pending;
     port "_private.Lean.PrettyPrinter.0.Lean.PrettyPrinter.initFn._@.Lean.PrettyPrinter.1740541145._hygCtx._hyg.4" = crate::options_startup::init_fn_pp_expr_sizes {
         fn l___private_Lean_PrettyPrinter_0__Lean_PrettyPrinter_initFn_00___x40_Lean_PrettyPrinter_1740541145____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
         boxed l___private_Lean_PrettyPrinter_0__Lean_PrettyPrinter_initFn_00___x40_Lean_PrettyPrinter_1740541145____hygCtx___hyg_4____boxed;
-    }
-}
-
-lean_obj::export! {
-    pending lean_prettyprinter_delaborator_basic_pending;
-    port "Lean.PrettyPrinter.Delaborator.instInhabitedDelabM" = crate::delab_consts::inst_inhabited_delab_m {
-        fn l_Lean_PrettyPrinter_Delaborator_instInhabitedDelabM(x0: _ O) -> lean_types::init::prelude::Inhabited<lean_obj::Obj>;
-        red_arg l_Lean_PrettyPrinter_Delaborator_instInhabitedDelabM___redArg(void) boxed l_Lean_PrettyPrinter_Delaborator_instInhabitedDelabM___redArg___boxed;
-    }
-    port "Lean.PrettyPrinter.Delaborator.instInhabitedDelabM._redArg._lam_0" = crate::delab_consts::lam_entries::inhabited_throw {
-        fn l_Lean_PrettyPrinter_Delaborator_instInhabitedDelabM___redArg___lam__0(x0: lean_obj::Obj, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_obj::Obj via lean_types::monad::DelabM<'_>;
-        boxed l_Lean_PrettyPrinter_Delaborator_instInhabitedDelabM___redArg___lam__0___boxed;
     }
 }
 

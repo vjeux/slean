@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: abbc026c031e7c34
+//! ports.txt fingerprint: 79361d961a81e858
 
 lean_obj::export! {
     module lean_compiler = "Lean.Compiler";
@@ -193,14 +193,23 @@ lean_obj::export! {
         l_Lean_ExternEntry_opaque_elim___redArg(O, O) -> O; // Lean.ExternEntry.opaque.elim._redArg def (TObject, TObject) : TObject
         l_Lean_ExternEntry_standard_elim(O, O, O, O) -> O; // Lean.ExternEntry.standard.elim def (Erased, TObject, Erased, TObject) : TObject
         l_Lean_ExternEntry_standard_elim___redArg(O, O) -> O; // Lean.ExternEntry.standard.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_instBEqExternAttrData_beq(O, O) -> u8; // Lean.instBEqExternAttrData.beq def (@& TObject, @& TObject) : UInt8
-        l_Lean_instBEqExternAttrData_beq___boxed(O, O) -> O; // Lean.instBEqExternAttrData.beq (boxed)
-        l_Lean_instHashableExternAttrData_hash(O) -> u64; // Lean.instHashableExternAttrData.hash def (@& TObject) : UInt64
-        l_Lean_instHashableExternAttrData_hash___boxed(O) -> O; // Lean.instHashableExternAttrData.hash (boxed)
     ];
-    aliases [l_Lean_instBEqExternAttrData, l_Lean_instHashableExternAttrData];
-    globals [l_Lean_externAttr, l_Lean_instInhabitedExternAttrData, l_Lean_instInhabitedExternAttrData_default];
+    aliases [];
+    globals [l_Lean_externAttr];
     scalar_globals [];
+    init_steps runtime [constant l_Lean_instInhabitedExternAttrData_default "Lean.instInhabitedExternAttrData.default", constant l_Lean_instInhabitedExternAttrData "Lean.instInhabitedExternAttrData", init l___private_Lean_Compiler_ExternAttr_0__Lean_initFn_00___x40_Lean_Compiler_ExternAttr_2498400062____hygCtx___hyg_2_ -> l_Lean_externAttr] meta [];
+    port "Lean.instBEqExternAttrData.beq" = crate::derived::lean_inst_beq_extern_attr_data_beq {
+        fn l_Lean_instBEqExternAttrData_beq(x0: &lean_types::lean::compiler::extern_attr::ExternAttrData, x1: &lean_types::lean::compiler::extern_attr::ExternAttrData) -> bool;
+        boxed l_Lean_instBEqExternAttrData_beq___boxed;
+    }
+    global l_Lean_instBEqExternAttrData = crate::derived::lean_inst_beq_extern_attr_data;
+    port "Lean.instHashableExternAttrData.hash" = crate::derived::lean_inst_hashable_extern_attr_data_hash {
+        fn l_Lean_instHashableExternAttrData_hash(x0: &lean_types::lean::compiler::extern_attr::ExternAttrData) -> u64;
+        boxed l_Lean_instHashableExternAttrData_hash___boxed;
+    }
+    global l_Lean_instHashableExternAttrData = crate::derived::lean_inst_hashable_extern_attr_data;
+    global l_Lean_instInhabitedExternAttrData = crate::derived::lean_inst_inhabited_extern_attr_data;
+    global l_Lean_instInhabitedExternAttrData_default = crate::derived::lean_inst_inhabited_extern_attr_data_default;
     port "Lean.instBEqExternEntry.beq" = crate::derived::lean_inst_beq_extern_entry_beq {
         fn l_Lean_instBEqExternEntry_beq(x0: &lean_types::lean::compiler::extern_attr::ExternEntry, x1: &lean_types::lean::compiler::extern_attr::ExternEntry) -> bool;
         boxed l_Lean_instBEqExternEntry_beq___boxed;
@@ -460,35 +469,25 @@ lean_obj::export! {
         l_Lean_IR_LocalContextEntry_localVar_elim___redArg(O, O) -> O; // Lean.IR.LocalContextEntry.localVar.elim._redArg def (Object, TObject) : TObject
         l_Lean_IR_LocalContextEntry_param_elim(O, O, O, O) -> O; // Lean.IR.LocalContextEntry.param.elim def (Erased, Object, Erased, TObject) : TObject
         l_Lean_IR_LocalContextEntry_param_elim___redArg(O, O) -> O; // Lean.IR.LocalContextEntry.param.elim._redArg def (Object, TObject) : TObject
-        l_Lean_IR_instBEqArg_beq(O, O) -> u8; // Lean.IR.instBEqArg.beq def (@& TObject, @& TObject) : UInt8
-        l_Lean_IR_instBEqArg_beq___boxed(O, O) -> O; // Lean.IR.instBEqArg.beq (boxed)
-        l_Lean_IR_instBEqJoinPointId_beq(O, O) -> u8; // Lean.IR.instBEqJoinPointId.beq def (@& TObject, @& TObject) : UInt8
-        l_Lean_IR_instBEqJoinPointId_beq___boxed(O, O) -> O; // Lean.IR.instBEqJoinPointId.beq (boxed)
-        l_Lean_IR_instBEqVarId_beq(O, O) -> u8; // Lean.IR.instBEqVarId.beq def (@& TObject, @& TObject) : UInt8
-        l_Lean_IR_instBEqVarId_beq___boxed(O, O) -> O; // Lean.IR.instBEqVarId.beq (boxed)
-        l_Lean_IR_instHashableJoinPointId_hash(O) -> u64; // Lean.IR.instHashableJoinPointId.hash def (@& TObject) : UInt64
-        l_Lean_IR_instHashableJoinPointId_hash___boxed(O) -> O; // Lean.IR.instHashableJoinPointId.hash (boxed)
-        l_Lean_IR_instHashableVarId_hash(O) -> u64; // Lean.IR.instHashableVarId.hash def (@& TObject) : UInt64
-        l_Lean_IR_instHashableVarId_hash___boxed(O) -> O; // Lean.IR.instHashableVarId.hash (boxed)
-        l_Lean_IR_instReprArg_repr(O, O) -> O; // Lean.IR.instReprArg.repr def (TObject, @& TObject) : TObject
-        l_Lean_IR_instReprArg_repr___boxed(O, O) -> O; // Lean.IR.instReprArg.repr (boxed)
-        l_Lean_IR_instReprJoinPointId_repr(O, O) -> O; // Lean.IR.instReprJoinPointId.repr def (TObject, @& TObject) : TObject
-        l_Lean_IR_instReprJoinPointId_repr___boxed(O, O) -> O; // Lean.IR.instReprJoinPointId.repr (boxed)
-        l_Lean_IR_instReprJoinPointId_repr___redArg(O) -> O; // Lean.IR.instReprJoinPointId.repr._redArg def (TObject) : TObject
-        l_Lean_IR_instReprParam_repr(O, O) -> O; // Lean.IR.instReprParam.repr def (Object, @& TObject) : TObject
-        l_Lean_IR_instReprParam_repr___boxed(O, O) -> O; // Lean.IR.instReprParam.repr (boxed)
-        l_Lean_IR_instReprParam_repr___redArg(O) -> O; // Lean.IR.instReprParam.repr._redArg def (Object) : TObject
-        l_Lean_IR_instReprVarId_repr(O, O) -> O; // Lean.IR.instReprVarId.repr def (TObject, @& TObject) : TObject
-        l_Lean_IR_instReprVarId_repr___boxed(O, O) -> O; // Lean.IR.instReprVarId.repr (boxed)
-        l_Lean_IR_instReprVarId_repr___redArg(O) -> O; // Lean.IR.instReprVarId.repr._redArg def (TObject) : TObject
         l_Lean_IR_modifyJPsM(O, O, O, O) -> O; // Lean.IR.modifyJPsM def (Erased, Object, Object, TObject) : TObject
         l_Lean_IR_modifyJPsM___redArg(O, O, O) -> O; // Lean.IR.modifyJPsM._redArg def (Object, Object, TObject) : TObject
     ];
-    aliases [l_Lean_IR_instBEqArg, l_Lean_IR_instBEqJoinPointId, l_Lean_IR_instBEqVarId, l_Lean_IR_instHashableJoinPointId, l_Lean_IR_instHashableVarId, l_Lean_IR_instInhabitedAlt, l_Lean_IR_instInhabitedAlt_default__1, l_Lean_IR_instInhabitedFnBody, l_Lean_IR_instInhabitedFnBody_default__1, l_Lean_IR_instReprArg, l_Lean_IR_instReprJoinPointId, l_Lean_IR_instReprParam, l_Lean_IR_instReprVarId];
-    globals [l_Lean_IR_instInhabitedJoinPointId, l_Lean_IR_instInhabitedJoinPointId_default, l_Lean_IR_instInhabitedVarId, l_Lean_IR_instInhabitedVarId_default];
+    aliases [l_Lean_IR_instInhabitedAlt, l_Lean_IR_instInhabitedAlt_default__1, l_Lean_IR_instInhabitedFnBody, l_Lean_IR_instInhabitedFnBody_default__1];
+    globals [];
     scalar_globals [];
+    init_steps runtime [constant l_Lean_IR_instInhabitedVarId_default "Lean.IR.instInhabitedVarId.default", constant l_Lean_IR_instInhabitedVarId "Lean.IR.instInhabitedVarId", constant l_Lean_IR_instInhabitedJoinPointId_default "Lean.IR.instInhabitedJoinPointId.default", constant l_Lean_IR_instInhabitedJoinPointId "Lean.IR.instInhabitedJoinPointId", constant l_Lean_IR_instInhabitedIRType_default "Lean.IR.instInhabitedIRType.default", constant l_Lean_IR_instInhabitedIRType "Lean.IR.instInhabitedIRType", constant l_Lean_IR_FnBody_nil "Lean.IR.FnBody.nil"] meta [];
+    port "Lean.IR.instBEqArg.beq" = crate::derived::lean_ir_inst_beq_arg_beq {
+        fn l_Lean_IR_instBEqArg_beq(x0: &lean_types::lean::compiler::ir::basic::Arg, x1: &lean_types::lean::compiler::ir::basic::Arg) -> bool;
+        boxed l_Lean_IR_instBEqArg_beq___boxed;
+    }
+    global l_Lean_IR_instBEqArg = crate::derived::lean_ir_inst_beq_arg;
     global l_Lean_IR_instInhabitedArg = crate::derived::lean_ir_inst_inhabited_arg;
     global l_Lean_IR_instInhabitedArg_default = crate::derived::lean_ir_inst_inhabited_arg_default;
+    port "Lean.IR.instReprArg.repr" = crate::derived::lean_ir_inst_repr_arg_repr {
+        fn l_Lean_IR_instReprArg_repr(x0: lean_types::lean::compiler::ir::basic::Arg, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Lean_IR_instReprArg_repr___boxed;
+    }
+    global l_Lean_IR_instReprArg = crate::derived::lean_ir_inst_repr_arg;
     port "Lean.IR.instBEqCtorInfo.beq" = crate::derived::lean_ir_inst_beq_ctor_info_beq {
         fn l_Lean_IR_instBEqCtorInfo_beq(x0: &lean_types::lean::compiler::ir::basic::CtorInfo, x1: &lean_types::lean::compiler::ir::basic::CtorInfo) -> bool;
         boxed l_Lean_IR_instBEqCtorInfo_beq___boxed;
@@ -518,6 +517,24 @@ lean_obj::export! {
         boxed l_Lean_IR_instReprIRType_repr___boxed;
     }
     global l_Lean_IR_instReprIRType = crate::derived::lean_ir_inst_repr_irtype;
+    port "Lean.IR.instBEqJoinPointId.beq" = crate::derived::lean_ir_inst_beq_join_point_id_beq {
+        fn l_Lean_IR_instBEqJoinPointId_beq(x0: &lean_types::lean::compiler::ir::basic::JoinPointId, x1: &lean_types::lean::compiler::ir::basic::JoinPointId) -> bool;
+        boxed l_Lean_IR_instBEqJoinPointId_beq___boxed;
+    }
+    global l_Lean_IR_instBEqJoinPointId = crate::derived::lean_ir_inst_beq_join_point_id;
+    port "Lean.IR.instHashableJoinPointId.hash" = crate::derived::lean_ir_inst_hashable_join_point_id_hash {
+        fn l_Lean_IR_instHashableJoinPointId_hash(x0: &lean_types::lean::compiler::ir::basic::JoinPointId) -> u64;
+        boxed l_Lean_IR_instHashableJoinPointId_hash___boxed;
+    }
+    global l_Lean_IR_instHashableJoinPointId = crate::derived::lean_ir_inst_hashable_join_point_id;
+    global l_Lean_IR_instInhabitedJoinPointId = crate::derived::lean_ir_inst_inhabited_join_point_id;
+    global l_Lean_IR_instInhabitedJoinPointId_default = crate::derived::lean_ir_inst_inhabited_join_point_id_default;
+    port "Lean.IR.instReprJoinPointId.repr" = crate::derived::lean_ir_inst_repr_join_point_id_repr {
+        fn l_Lean_IR_instReprJoinPointId_repr(x0: lean_types::lean::compiler::ir::basic::JoinPointId, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Lean_IR_instReprJoinPointId_repr___boxed;
+        red_arg l_Lean_IR_instReprJoinPointId_repr___redArg(x0);
+    }
+    global l_Lean_IR_instReprJoinPointId = crate::derived::lean_ir_inst_repr_join_point_id;
     port "Lean.IR.instBEqLitVal.beq" = crate::derived::lean_ir_inst_beq_lit_val_beq {
         fn l_Lean_IR_instBEqLitVal_beq(x0: &lean_types::lean::compiler::ir::basic::LitVal, x1: &lean_types::lean::compiler::ir::basic::LitVal) -> bool;
         boxed l_Lean_IR_instBEqLitVal_beq___boxed;
@@ -527,6 +544,30 @@ lean_obj::export! {
     global l_Lean_IR_instInhabitedLitVal_default = crate::derived::lean_ir_inst_inhabited_lit_val_default;
     global l_Lean_IR_instInhabitedParam = crate::derived::lean_ir_inst_inhabited_param;
     global l_Lean_IR_instInhabitedParam_default = crate::derived::lean_ir_inst_inhabited_param_default;
+    port "Lean.IR.instReprParam.repr" = crate::derived::lean_ir_inst_repr_param_repr {
+        fn l_Lean_IR_instReprParam_repr(x0: lean_types::lean::compiler::ir::basic::Param, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Lean_IR_instReprParam_repr___boxed;
+        red_arg l_Lean_IR_instReprParam_repr___redArg(x0);
+    }
+    global l_Lean_IR_instReprParam = crate::derived::lean_ir_inst_repr_param;
+    port "Lean.IR.instBEqVarId.beq" = crate::derived::lean_ir_inst_beq_var_id_beq {
+        fn l_Lean_IR_instBEqVarId_beq(x0: &lean_types::lean::compiler::ir::basic::VarId, x1: &lean_types::lean::compiler::ir::basic::VarId) -> bool;
+        boxed l_Lean_IR_instBEqVarId_beq___boxed;
+    }
+    global l_Lean_IR_instBEqVarId = crate::derived::lean_ir_inst_beq_var_id;
+    port "Lean.IR.instHashableVarId.hash" = crate::derived::lean_ir_inst_hashable_var_id_hash {
+        fn l_Lean_IR_instHashableVarId_hash(x0: &lean_types::lean::compiler::ir::basic::VarId) -> u64;
+        boxed l_Lean_IR_instHashableVarId_hash___boxed;
+    }
+    global l_Lean_IR_instHashableVarId = crate::derived::lean_ir_inst_hashable_var_id;
+    global l_Lean_IR_instInhabitedVarId = crate::derived::lean_ir_inst_inhabited_var_id;
+    global l_Lean_IR_instInhabitedVarId_default = crate::derived::lean_ir_inst_inhabited_var_id_default;
+    port "Lean.IR.instReprVarId.repr" = crate::derived::lean_ir_inst_repr_var_id_repr {
+        fn l_Lean_IR_instReprVarId_repr(x0: lean_types::lean::compiler::ir::basic::VarId, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Lean_IR_instReprVarId_repr___boxed;
+        red_arg l_Lean_IR_instReprVarId_repr___redArg(x0);
+    }
+    global l_Lean_IR_instReprVarId = crate::derived::lean_ir_inst_repr_var_id;
     port "Lean.IR.Index.lt" = crate::compiler::ir::basic::index_lt {
         fn l_Lean_IR_Index_lt(x0: &lean_obj::Nat, x1: &lean_obj::Nat) -> bool;
         boxed l_Lean_IR_Index_lt___boxed;
@@ -2071,10 +2112,12 @@ lean_obj::export! {
         fn l___private_Lean_Compiler_LCNF_InferBorrow_0__Lean_Compiler_LCNF_ParamMap_instBEqKey_beq(x0: &lean_types::lean::compiler::lcnf::infer_borrow::Key, x1: &lean_types::lean::compiler::lcnf::infer_borrow::Key) -> bool;
         boxed l___private_Lean_Compiler_LCNF_InferBorrow_0__Lean_Compiler_LCNF_ParamMap_instBEqKey_beq___boxed;
     }
+    global l___private_Lean_Compiler_LCNF_InferBorrow_0__Lean_Compiler_LCNF_ParamMap_instBEqKey = crate::derived::_private_lean_compiler_lcnf_infer_borrow_0_lean_compiler_lcnf_param_map_inst_beq_key;
     port "_private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.ParamMap.instHashableKey.hash" = crate::derived::_private_lean_compiler_lcnf_infer_borrow_0_lean_compiler_lcnf_param_map_inst_hashable_key_hash {
         fn l___private_Lean_Compiler_LCNF_InferBorrow_0__Lean_Compiler_LCNF_ParamMap_instHashableKey_hash(x0: &lean_types::lean::compiler::lcnf::infer_borrow::Key) -> u64;
         boxed l___private_Lean_Compiler_LCNF_InferBorrow_0__Lean_Compiler_LCNF_ParamMap_instHashableKey_hash___boxed;
     }
+    global l___private_Lean_Compiler_LCNF_InferBorrow_0__Lean_Compiler_LCNF_ParamMap_instHashableKey = crate::derived::_private_lean_compiler_lcnf_infer_borrow_0_lean_compiler_lcnf_param_map_inst_hashable_key;
     port "_private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.ParamMap.insert" = crate::compiler::lcnf::infer_borrow::param_map_insert {
         fn l___private_Lean_Compiler_LCNF_InferBorrow_0__Lean_Compiler_LCNF_ParamMap_insert(x0: lean_types::lean::compiler::lcnf::infer_borrow::ParamMap, x1: lean_types::lean::compiler::lcnf::infer_borrow::Key, x2: lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Param>) -> lean_types::lean::compiler::lcnf::infer_borrow::ParamMap;
     }
@@ -2804,12 +2847,6 @@ lean_obj::export! {
         fn l_Lean_Compiler_hasWeakSpecializeAttribute(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> bool;
         boxed l_Lean_Compiler_hasWeakSpecializeAttribute___boxed;
     }
-}
-
-lean_obj::export! {
-    pending lean_compiler_lcnf_inferborrow_pending;
-    global l___private_Lean_Compiler_LCNF_InferBorrow_0__Lean_Compiler_LCNF_ParamMap_instBEqKey = crate::derived::_private_lean_compiler_lcnf_infer_borrow_0_lean_compiler_lcnf_param_map_inst_beq_key;
-    global l___private_Lean_Compiler_LCNF_InferBorrow_0__Lean_Compiler_LCNF_ParamMap_instHashableKey = crate::derived::_private_lean_compiler_lcnf_infer_borrow_0_lean_compiler_lcnf_param_map_inst_hashable_key;
 }
 
 lean_obj::export! {
