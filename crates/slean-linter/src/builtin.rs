@@ -10,14 +10,11 @@ use lean_types::init::prelude::{Name, Syntax};
 use lean_types::lean::exception::Exception;
 use lean_types::lean::linter::init::LinterOptions;
 use lean_types::monad::CommandM;
-use lean_types::prelude::*;
 
 type R<T> = Result<T, Exception>;
 
 fn name(parts: &[&str]) -> Name {
-    parts
-        .iter()
-        .fold(Name::anonymous(), |p, s| Name::str(p, LString::new(s)))
+    slean_core::rt::names::name(parts)
 }
 
 lean_obj::global! {

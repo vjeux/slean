@@ -8,7 +8,7 @@ use crate::info_util::syntax_find;
 use crate::rt_helpers::{get_linter_options, log_lint};
 use lean_containers::persistent_array::PersistentArrayExt;
 use lean_obj::{LString, Obj};
-use lean_types::init::prelude::{Name, NameApi, Syntax, SyntaxView};
+use lean_types::init::prelude::{Name, Syntax, SyntaxView};
 use lean_types::lean::elab::info_tree::types::{InfoTree, InfoView};
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::ExprView;
@@ -20,9 +20,7 @@ use lean_types::prelude::*;
 type R<T> = Result<T, Exception>;
 
 fn name(parts: &[&str]) -> Name {
-    parts
-        .iter()
-        .fold(Name::anonymous(), |p, s| Name::str(p, LString::new(s)))
+    slean_core::rt::names::name(parts)
 }
 
 fn cmd(k: &str) -> Name {

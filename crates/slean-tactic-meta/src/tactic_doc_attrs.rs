@@ -31,9 +31,7 @@ fn cat(parts: Vec<MessageData>) -> MessageData {
 }
 
 fn name(parts: &[&str]) -> Name {
-    parts
-        .iter()
-        .fold(Name::anonymous(), |p, x| Name::str(p, LString::new(x)))
+    slean_core::rt::names::name(parts)
 }
 
 fn of_name(n: &Name) -> MessageData {

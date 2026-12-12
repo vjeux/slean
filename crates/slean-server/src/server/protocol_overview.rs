@@ -3,7 +3,7 @@
 //! FR16). Its records' `Type` fields are erased at run time; the eliminators are lean-derive's.
 
 use lean_obj::{LArray, LString};
-use lean_types::init::prelude::{Name, NameApi};
+use lean_types::init::prelude::Name;
 use lean_types::lean::data::json_rpc::MessageDirection;
 use lean_types::lean::server::protocol_overview::{
     MessageOverview, MessageOverviewApi, NotificationOverview, NotificationOverviewApi,
@@ -421,9 +421,7 @@ static ENTRIES: &[E] = &[
 ];
 
 fn name(parts: &[&str]) -> Name {
-    parts
-        .iter()
-        .fold(Name::anonymous(), |n, p| Name::str(n, LString::new(p)))
+    slean_core::rt::names::name(parts)
 }
 
 fn names(ns: &[&[&str]]) -> LArray<Name> {

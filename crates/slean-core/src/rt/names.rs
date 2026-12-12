@@ -3,13 +3,62 @@
 
 use super::views::*;
 
-/// The name with these string components (`a.b.c` is `&["a", "b", "c"]`).
+/// The name with these string components (`a.b.c` is `&["a", "b", "c"]`), built once per thread.
+/// Ports use it for Lean's closed terms (syntax kinds, trace classes, options, declarations),
+/// which compiled Lean allocates once at start-up: building one at every call cost its
+/// allocations, and the heartbeats Lean does not spend.
 pub fn name(parts: &[&str]) -> Name {
-    let mut n = Name::anonymous();
-    for p in parts {
-        n = Name::str(n, LString::new(p));
+    use std::cell::RefCell;
+    use std::collections::HashMap;
+    thread_local! {
+        /// By the components' FNV-1a hash: each built name with its components.
+        static CACHE: RefCell<std::mem::ManuallyDrop<HashMap<u64, Vec<(Box<[Box<str>]>, Name)>>>> =
+            RefCell::new(std::mem::ManuallyDrop::new(HashMap::new()));
     }
+    /// A bound on the names a thread keeps (a caller passing names it reads at run time would
+    /// otherwise grow the cache without end); past it, names are built at every call.
+    const MAX_CACHED: usize = 1 << 16;
+    let mut h: u64 = 0xcbf2_9ce4_8422_2325;
+    for p in parts {
+        for b in p.bytes().chain(std::iter::once(0xff)) {
+            h = (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3);
+        }
+    }
+    let same =
+        |k: &[Box<str>]| k.len() == parts.len() && k.iter().zip(parts).all(|(a, b)| &**a == *b);
+    let (hit, full) = CACHE.with(|c| {
+        let c = c.borrow();
+        let hit = c
+            .get(&h)
+            .and_then(|v| v.iter().find(|(k, _)| same(k)).map(|(_, n)| n.clone()));
+        (hit, c.len() >= MAX_CACHED)
+    });
+    if let Some(n) = hit {
+        return n;
+    }
+    let build = || {
+        let mut n = Name::anonymous();
+        for p in parts {
+            n = Name::str(n, LString::new(p));
+        }
+        n
+    };
+    if full {
+        return build();
+    }
+    // built off the heartbeat count, as a closed term is (`LeanLazy` too); never dropped (a
+    // thread-exit destructor could run after the runtime is gone)
+    let hb = lean_calls::init::system::io::get_num_heartbeats();
+    let n = build();
+    io_set_heartbeats(hb);
+    let key: Box<[Box<str>]> = parts.iter().map(|s| Box::<str>::from(*s)).collect();
+    CACHE.with(|c| c.borrow_mut().entry(h).or_default().push((key, n.clone())));
     n
+}
+
+lean_obj::import! {
+    /// `IO.setHeartbeats n` (no world argument), as `LeanLazy` restores the count.
+    fn io_set_heartbeats(n: lean_obj::Nat) -> lean_obj::Obj = "lean_io_set_heartbeats";
 }
 
 /// `static_name!(NAME = "a.b.c")`: a [`lean_obj::LeanLazy`] name (components split at dots).

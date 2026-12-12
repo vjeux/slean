@@ -4,7 +4,7 @@
 //! code generator's options.
 
 use lean_obj::closure::Closure;
-use lean_obj::{LString, Nat, Obj, Value};
+use lean_obj::{Nat, Obj, Value};
 use lean_types::init::prelude::{Name, NameView};
 use lean_types::lean::compiler::lcnf::config_options::ConfigOptions;
 use lean_types::lean::data::options::Options;
@@ -197,16 +197,12 @@ pub fn set_decl_public(env: LeanEnvironment, decl_name: Name) -> LeanEnvironment
 }
 
 fn opt_nat(opts: &Options, parts: &[&str], default: usize) -> Nat {
-    let n = parts
-        .iter()
-        .fold(Name::anonymous(), |p, s| Name::str(p, LString::new(s)));
+    let n = slean_core::rt::names::name(parts);
     Nat::small(slean_core::rt::options::get_nat(opts, &n, default))
 }
 
 fn opt_bool(opts: &Options, parts: &[&str], default: bool) -> bool {
-    let n = parts
-        .iter()
-        .fold(Name::anonymous(), |p, s| Name::str(p, LString::new(s)));
+    let n = slean_core::rt::names::name(parts);
     slean_core::rt::options::get_bool(opts, &n, default)
 }
 

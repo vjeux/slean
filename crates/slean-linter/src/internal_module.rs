@@ -7,16 +7,14 @@
 use crate::rt_helpers::{get_info_trees, get_linter_options, log_lint};
 use lean_containers::persistent_array::PersistentArrayExt;
 use lean_obj::{LString, Obj};
-use lean_types::init::prelude::{Name, NameApi, NameView};
+use lean_types::init::prelude::{Name, NameView};
 use lean_types::lean::elab::info_tree::types::InfoTree;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::message::{MessageData, MessageDataApi};
 use lean_types::monad::CommandM;
 
 fn name(parts: &[&str]) -> Name {
-    parts
-        .iter()
-        .fold(Name::anonymous(), |p, s| Name::str(p, LString::new(s)))
+    slean_core::rt::names::name(parts)
 }
 
 lean_obj::import! {}

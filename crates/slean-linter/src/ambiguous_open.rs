@@ -2,7 +2,6 @@
 //! option's value and `scopeCandidates`, the namespaces an `open` could also have meant (the
 //! tactic-meta track). `checkAmbiguousOpen` itself runs compiled, at its callers' specializations.
 
-use lean_obj::LString;
 use lean_types::Boxed;
 use lean_types::init::prelude::Name;
 use lean_types::lean::data::options::{Option as LeanOption, OptionApi as _};
@@ -10,9 +9,7 @@ use lean_types::lean::environment::LeanEnvironment;
 use lean_types::prelude::*;
 
 fn name(parts: &[&str]) -> Name {
-    parts
-        .iter()
-        .fold(Name::anonymous(), |n, s| Name::str(n, LString::new(s)))
+    slean_core::rt::names::name(parts)
 }
 
 /// `linter.ambiguousOpen : Option Bool` (`defValue := true`).

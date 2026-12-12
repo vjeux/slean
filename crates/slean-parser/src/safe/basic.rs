@@ -107,9 +107,7 @@ pub fn list_of(items: &[&str]) -> List<LString> {
 
 /// A `Name` literal.
 pub fn name(parts: &[&str]) -> Name {
-    parts
-        .iter()
-        .fold(Name::anonymous(), |p, s| Name::str(p, LString::new(s)))
+    slean_core::rt::names::name(parts)
 }
 
 /// `nullKind`.

@@ -22,9 +22,7 @@ use lean_types::prelude::*;
 
 /// A Lean name from its components.
 pub fn name(parts: &[&str]) -> Name {
-    parts
-        .iter()
-        .fold(Name::anonymous(), |p, s| Name::str(p, LString::new(s)))
+    slean_core::rt::names::name(parts)
 }
 
 /// `stx[i]` (`Syntax.getArg`): `missing` out of range or for a non-node.

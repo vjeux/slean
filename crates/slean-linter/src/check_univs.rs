@@ -10,7 +10,7 @@ use lean_containers::hash_map::raw;
 use lean_containers::key::Key;
 use lean_containers::persistent_array::PersistentArrayExt;
 use lean_obj::{LArray, LString, Obj, Value};
-use lean_types::init::prelude::{Name, NameApi, NameView};
+use lean_types::init::prelude::{Name, NameView};
 use lean_types::lean::elab::info_tree::types::InfoTree;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{Expr, ExprView};
@@ -21,9 +21,7 @@ use lean_types::prelude::*;
 type R<T> = Result<T, Exception>;
 
 fn name(parts: &[&str]) -> Name {
-    parts
-        .iter()
-        .fold(Name::anonymous(), |p, s| Name::str(p, LString::new(s)))
+    slean_core::rt::names::name(parts)
 }
 
 lean_obj::import! {

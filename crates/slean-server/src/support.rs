@@ -11,9 +11,7 @@ use lean_types::prelude::*;
 
 /// The hierarchical name `a.b.c` of the components `["a", "b", "c"]`.
 pub fn name(parts: &[&str]) -> Name {
-    parts
-        .iter()
-        .fold(Name::anonymous(), |n, p| Name::str(n, LString::new(p)))
+    slean_core::rt::names::name(parts)
 }
 
 /// `opts.get name defValue` at `Bool` (`Lean.Option.get` of a `Bool` option).

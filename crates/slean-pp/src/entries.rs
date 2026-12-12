@@ -13,9 +13,7 @@ use lean_types::monad::FormatterM;
 use lean_types::prelude::*;
 
 fn name(parts: &[&str]) -> Name {
-    parts
-        .iter()
-        .fold(Name::anonymous(), |p, s| Name::str(p, LString::new(s)))
+    slean_core::rt::names::name(parts)
 }
 
 /// A name built once per call site (compiled code hoists such names as closed terms; the

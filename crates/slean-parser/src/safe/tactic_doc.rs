@@ -15,9 +15,7 @@ lean_obj::import! {
 }
 
 fn name(parts: &[&str]) -> Name {
-    parts
-        .iter()
-        .fold(Name::anonymous(), |p, s| Name::str(p, LString::new(s)))
+    slean_core::rt::names::name(parts)
 }
 
 /// `isTactic env kind`: `kind` is a node kind of the `tactic` category.
@@ -537,7 +535,7 @@ pub mod startup {
     use lean_containers::TreeMapExt as _;
     use lean_containers::tree_set::TreeSetExt as _;
     use lean_obj::closure::{Closure, est_out};
-    use lean_obj::{LArray, LString, Obj, Value};
+    use lean_obj::{LArray, Obj, Value};
     use lean_types::Prod;
     use lean_types::init::prelude::{Inhabited, Name};
     use lean_types::lean_std::data::tree_map::basic::TreeMap;
@@ -552,9 +550,7 @@ pub mod startup {
     }
 
     fn name(parts: &[&str]) -> Name {
-        parts
-            .iter()
-            .fold(Name::anonymous(), |p, s| Name::str(p, LString::new(s)))
+        slean_core::rt::names::name(parts)
     }
 
     fn register(

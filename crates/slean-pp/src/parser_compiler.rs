@@ -18,9 +18,7 @@ use slean_meta::basic::MetaOps;
 type R<T> = Result<T, Exception>;
 
 fn name(parts: &[&str]) -> Name {
-    parts
-        .iter()
-        .fold(Name::anonymous(), |p, s| Name::str(p, LString::new(s)))
+    slean_core::rt::names::name(parts)
 }
 
 lean_obj::import! {

@@ -11,9 +11,7 @@ use lean_types::monad::CoreM;
 use lean_types::prelude::*;
 
 fn name(parts: &[&str]) -> Name {
-    parts
-        .iter()
-        .fold(Name::anonymous(), |p, s| Name::str(p, LString::new(s)))
+    slean_core::rt::names::name(parts)
 }
 
 fn konst(parts: &[&str]) -> Expr {

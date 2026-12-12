@@ -267,9 +267,7 @@ pub mod package_code_quality_check_attr {
     }
 
     fn name(parts: &[&str]) -> Name {
-        parts
-            .iter()
-            .fold(Name::anonymous(), |p, x| Name::str(p, LString::new(x)))
+        slean_core::rt::names::name(parts)
     }
 
     /// The attribute's `add decl _stx kind`.

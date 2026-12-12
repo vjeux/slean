@@ -5,7 +5,7 @@
 
 use crate::lcnf::basic::alt_code;
 use crate::lcnf::compiler_m::CompilerTrace;
-use lean_obj::{LArray, LString, Nat};
+use lean_obj::{LArray, Nat};
 use lean_types::init::prelude::Name;
 use lean_types::lean::compiler::lcnf::basic::SignatureApi as _;
 use lean_types::lean::compiler::lcnf::basic::{
@@ -24,9 +24,7 @@ use slean_core::rt::core_m::CoreOps;
 type Res<T> = Result<T, Exception>;
 
 fn name(parts: &[&str]) -> Name {
-    parts
-        .iter()
-        .fold(Name::anonymous(), |p, s| Name::str(p, LString::new(s)))
+    slean_core::rt::names::name(parts)
 }
 
 use crate::lcnf::public_decls_ext::{is_decl_public, set_decl_public};

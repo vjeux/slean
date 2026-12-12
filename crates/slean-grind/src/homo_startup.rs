@@ -4,17 +4,15 @@
 //! (spec 002 FR26). Ported by kernel perf (the all-Rust finish line's init steps).
 
 use lean_obj::closure::Closure;
-use lean_obj::{LString, Obj, Value as _};
+use lean_obj::{Obj, Value as _};
 use lean_types::containers::OptionApi as _;
-use lean_types::init::prelude::{Name, NameApi as _};
+use lean_types::init::prelude::Name;
 use lean_types::{List, Prod, ProdApi as _};
 
 type IoResult<T> = Result<T, lean_types::init::system::io_error::Error>;
 
 fn name(parts: &[&str]) -> Name {
-    parts
-        .iter()
-        .fold(Name::anonymous(), |p, s| Name::str(p, LString::new(s)))
+    slean_core::rt::names::name(parts)
 }
 
 lean_obj::import! {

@@ -263,10 +263,7 @@ pub fn init_fn_code_quality_log_ext() -> Result<
 }
 
 fn name(parts: &[&str]) -> Name {
-    use lean_types::init::prelude::NameApi as _;
-    parts.iter().fold(Name::anonymous(), |p, s| {
-        Name::str(p, lean_obj::LString::new(s))
-    })
+    slean_core::rt::names::name(parts)
 }
 
 /// `instance : MonadFileMap (ReaderT FileMap BaseIO) := ⟨read⟩` (the class is represented by its

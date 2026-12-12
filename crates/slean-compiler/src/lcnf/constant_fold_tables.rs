@@ -1244,14 +1244,10 @@ pub mod lam_entries {
 /// built once (spec 002 FR16) as Lean's closed term builds it.
 pub mod auto_entries {
     use lean_obj::{LArray, LString};
-    use lean_types::init::prelude::{
-        Name, NameApi as _, SourceInfo, SourceInfoApi as _, Syntax, SyntaxApi as _,
-    };
+    use lean_types::init::prelude::{Name, SourceInfo, SourceInfoApi as _, Syntax, SyntaxApi as _};
 
     fn name(parts: &[&str]) -> Name {
-        parts
-            .iter()
-            .fold(Name::anonymous(), |n, p| Name::str(n, LString::new(p)))
+        slean_core::rt::names::name(parts)
     }
 
     static BY_SIMP: lean_obj::LeanLazy<Syntax> = lean_obj::LeanLazy::new(|| {

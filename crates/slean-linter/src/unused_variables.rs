@@ -32,9 +32,7 @@ type IoResult<T> = Result<T, IoError>;
 type Assignment = PersistentHashMap<MVarId, Expr>;
 
 fn name(parts: &[&str]) -> Name {
-    parts
-        .iter()
-        .fold(Name::anonymous(), |p, s| Name::str(p, LString::new(s)))
+    slean_core::rt::names::name(parts)
 }
 
 // ---------------------------------------------------------------------------------------------

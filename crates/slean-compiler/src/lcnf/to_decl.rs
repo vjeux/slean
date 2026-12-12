@@ -3,7 +3,7 @@
 //! (erased type, eta-expanded value, unsafe-rec version first, extern and `[init]` declarations as
 //! `.extern`).
 
-use lean_obj::{LArray, LString};
+use lean_obj::LArray;
 use lean_types::init::prelude::Name;
 use lean_types::lean::compiler::lcnf::basic::{
     CodeView, Decl, DeclApi as _, DeclValue, FunDeclApi as _, Param, ParamApi as _, Purity,
@@ -20,9 +20,7 @@ use slean_core::rt::core_m::CoreOps;
 type Res<T> = Result<T, Exception>;
 
 fn name(parts: &[&str]) -> Name {
-    parts
-        .iter()
-        .fold(Name::anonymous(), |p, s| Name::str(p, LString::new(s)))
+    slean_core::rt::names::name(parts)
 }
 
 lean_obj::import! {

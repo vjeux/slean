@@ -16,9 +16,7 @@ use lean_types::monad::CoreM;
 type CoreResult<T> = Result<T, Exception>;
 
 fn name(parts: &[&str]) -> Name {
-    parts
-        .iter()
-        .fold(Name::anonymous(), |n, p| Name::str(n, LString::new(p)))
+    slean_core::rt::names::name(parts)
 }
 
 // ---------------------------------------------------------------------------------------------

@@ -12,9 +12,7 @@ use lean_types::lean::linter::init::{LinterOptions, LinterOptionsApi};
 use lean_types::prelude::*;
 
 fn name(parts: &[&str]) -> Name {
-    parts
-        .iter()
-        .fold(Name::anonymous(), |p, s| Name::str(p, LString::new(s)))
+    slean_core::rt::names::name(parts)
 }
 
 /// `o.get? n` at `Bool`: the option's value when it is set to a Boolean.

@@ -7,7 +7,7 @@
 use crate::rt_helpers::{get_linter_options, log_lint, to_linter_options};
 use lean_containers::persistent_array::PersistentArrayExt;
 use lean_obj::{LString, Obj, Value};
-use lean_types::init::prelude::{Name, NameApi, NameView, SourceInfoView, Syntax};
+use lean_types::init::prelude::{Name, NameView, SourceInfoView, Syntax};
 use lean_types::lean::elab::info_tree::types::{InfoTree, InfoView};
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{Expr, ExprView};
@@ -19,9 +19,7 @@ type R<T> = Result<T, Exception>;
 type IoError = lean_types::init::system::io_error::Error;
 
 fn name(parts: &[&str]) -> Name {
-    parts
-        .iter()
-        .fold(Name::anonymous(), |p, s| Name::str(p, LString::new(s)))
+    slean_core::rt::names::name(parts)
 }
 
 lean_obj::import! {

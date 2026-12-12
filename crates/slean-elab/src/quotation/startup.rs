@@ -11,9 +11,7 @@ use lean_types::init::prelude::{Name, NameApi as _};
 type IoResult<T> = Result<T, lean_types::init::system::io_error::Error>;
 
 fn name(parts: &[&str]) -> Name {
-    parts
-        .iter()
-        .fold(Name::anonymous(), |p, s| Name::str(p, LString::new(s)))
+    slean_core::rt::names::name(parts)
 }
 
 /// `Lean.Elab.Term.Quotation.elabQuot._@.Lean.Elab.Quotation.<ctx>._hygCtx._hyg.3`: the

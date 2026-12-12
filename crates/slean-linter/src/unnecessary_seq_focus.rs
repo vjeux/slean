@@ -22,9 +22,7 @@ use std::collections::BTreeMap;
 type R<T> = Result<T, Exception>;
 
 fn name(parts: &[&str]) -> Name {
-    parts
-        .iter()
-        .fold(Name::anonymous(), |p, s| Name::str(p, LString::new(s)))
+    slean_core::rt::names::name(parts)
 }
 
 /// A generic `CommandElabM` action (built over CommandElabM's instances) run on the handle.

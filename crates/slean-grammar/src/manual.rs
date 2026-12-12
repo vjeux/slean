@@ -32,9 +32,7 @@ use lean_calls::lean::parser::extra as px;
 
 /// A `Name` literal.
 fn name(parts: &[&str]) -> Name {
-    parts
-        .iter()
-        .fold(Name::anonymous(), |p, s| Name::str(p, LString::new(s)))
+    slean_core::rt::names::name(parts)
 }
 
 fn s(x: &str) -> LString {

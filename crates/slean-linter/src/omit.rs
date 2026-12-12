@@ -6,14 +6,12 @@
 
 use crate::rt_helpers::{get_linter_options, log_lint};
 use lean_obj::{LString, Obj};
-use lean_types::init::prelude::{Name, NameApi, Syntax, SyntaxView};
+use lean_types::init::prelude::{Name, Syntax, SyntaxView};
 use lean_types::lean::exception::Exception;
 use lean_types::monad::CommandM;
 
 fn name(parts: &[&str]) -> Name {
-    parts
-        .iter()
-        .fold(Name::anonymous(), |p, s| Name::str(p, LString::new(s)))
+    slean_core::rt::names::name(parts)
 }
 
 lean_obj::global! {

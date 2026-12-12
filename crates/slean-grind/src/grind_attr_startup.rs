@@ -3,15 +3,13 @@
 //! (spec 002 FR24). Ported by kernel perf (the init steps of the modules the finish line swapped
 //! whole).
 
-use lean_obj::{LString, Obj};
-use lean_types::init::prelude::{Name, NameApi as _};
+use lean_obj::Obj;
+use lean_types::init::prelude::Name;
 
 type IoResult = Result<Obj, lean_types::init::system::io_error::Error>;
 
 fn name(parts: &[&str]) -> Name {
-    parts
-        .iter()
-        .fold(Name::anonymous(), |p, s| Name::str(p, LString::new(s)))
+    slean_core::rt::names::name(parts)
 }
 
 /// `builtin_initialize normExt : SimpExtension ← mkSimpExt`: its `initFn` (the extension named by

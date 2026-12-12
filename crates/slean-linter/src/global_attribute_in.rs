@@ -6,16 +6,14 @@
 #![forbid(unsafe_code)]
 
 use lean_obj::{LString, Obj};
-use lean_types::init::prelude::{Name, NameApi, Syntax, SyntaxView};
+use lean_types::init::prelude::{Name, Syntax, SyntaxView};
 use lean_types::lean::exception::Exception;
 use lean_types::lean::message::{MessageData, MessageDataApi};
 use lean_types::monad::CommandM;
 use lean_types::prelude::*;
 
 fn name(parts: &[&str]) -> Name {
-    parts
-        .iter()
-        .fold(Name::anonymous(), |p, s| Name::str(p, LString::new(s)))
+    slean_core::rt::names::name(parts)
 }
 
 /// `logErrorAt ref msg` at `CommandElabM` (the compiled `globalAttributeIn`'s specialization).

@@ -4,16 +4,13 @@
 
 #![forbid(unsafe_code)]
 
-use lean_obj::LString;
-use lean_types::init::prelude::{Name, NameApi};
+use lean_types::init::prelude::Name;
 use lean_types::lean::elab::info_tree::types::{InfoTree, InfoView};
 use lean_types::lean::expr::ExprView;
 use lean_types::prelude::*;
 
 fn name(parts: &[&str]) -> Name {
-    parts
-        .iter()
-        .fold(Name::anonymous(), |p, s| Name::str(p, LString::new(s)))
+    slean_core::rt::names::name(parts)
 }
 
 /// `getDeclsByBody t`: the parent declarations of the `BodyInfo` custom infos, bottom-up.

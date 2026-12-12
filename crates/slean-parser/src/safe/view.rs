@@ -12,8 +12,8 @@ use lean_calls::lean::doc_string::syntax as dsyn;
 use lean_obj::{LArray, LString, Nat, Value};
 use lean_types::containers::Prod;
 use lean_types::init::prelude::{
-    Name, NameApi, SourceInfo, SourceInfoApi, SourceInfoView, SubstringRaw, SubstringRawApi,
-    Syntax, TSyntax, TSyntaxApi,
+    Name, SourceInfo, SourceInfoApi, SourceInfoView, SubstringRaw, SubstringRawApi, Syntax,
+    TSyntax, TSyntaxApi,
 };
 use lean_types::lean::doc_string::types::MathMode;
 use lean_types::lean::doc_string::view::*;
@@ -24,9 +24,7 @@ fn ls(s: &str) -> LString {
 }
 
 fn name(parts: &[&str]) -> Name {
-    parts
-        .iter()
-        .fold(Name::anonymous(), |p, s| Name::str(p, ls(s)))
+    slean_core::rt::names::name(parts)
 }
 
 /// A kind of `Lean.Doc.Parser`.

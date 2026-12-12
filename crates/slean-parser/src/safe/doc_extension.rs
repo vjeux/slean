@@ -6,16 +6,14 @@
 
 use lean_containers::persistent_array::PersistentArrayExt;
 use lean_obj::{LString, Nat};
-use lean_types::init::prelude::{Except, ExceptApi, Name, NameApi, Syntax, TSyntax, TSyntaxApi};
+use lean_types::init::prelude::{Except, ExceptApi, Name, Syntax, TSyntax, TSyntaxApi};
 use lean_types::lean::doc_string::extension::{
     Snippet, SnippetApi, VersoModuleDocs, VersoModuleDocsApi,
 };
 use lean_types::prelude::*;
 
 fn name(parts: &[&str]) -> Name {
-    parts
-        .iter()
-        .fold(Name::anonymous(), |p, s| Name::str(p, LString::new(s)))
+    slean_core::rt::names::name(parts)
 }
 
 /// `isVersoDocComment stx`: the comment's body is a Verso body.

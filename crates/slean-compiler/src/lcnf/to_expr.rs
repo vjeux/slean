@@ -3,7 +3,7 @@
 //! indices), the key specialization and caches compare.
 
 use crate::lcnf::basic::FKey;
-use lean_obj::{LArray, LString, Nat};
+use lean_obj::{LArray, Nat};
 use lean_types::init::prelude::Name;
 use lean_types::lean::compiler::lcnf::basic::{
     Alt, AltView, Arg, ArgView, CasesApi as _, Code, CodeView, CtorInfoApi as _, FunDecl,
@@ -15,9 +15,7 @@ use lean_types::prelude::*;
 use std::collections::HashMap;
 
 fn name(parts: &[&str]) -> Name {
-    parts
-        .iter()
-        .fold(Name::anonymous(), |p, s| Name::str(p, LString::new(s)))
+    slean_core::rt::names::name(parts)
 }
 
 fn mk_const(parts: &[&str]) -> Expr {

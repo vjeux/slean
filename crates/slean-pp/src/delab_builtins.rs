@@ -19,9 +19,7 @@ use lean_types::prelude::*;
 type Exception = lean_types::lean::exception::Exception;
 
 fn name(parts: &[&str]) -> Name {
-    parts
-        .iter()
-        .fold(Name::anonymous(), |p, s| Name::str(p, LString::new(s)))
+    slean_core::rt::names::name(parts)
 }
 
 fn term_kind(k: &str) -> Name {

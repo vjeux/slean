@@ -16,11 +16,7 @@ use lean_types::prelude::*;
 type R<T> = Result<T, Exception>;
 
 fn name(parts: &[&str]) -> Name {
-    let mut n = Name::anonymous();
-    for p in parts {
-        n = Name::str(n, lean_obj::LString::new(p));
-    }
-    n
+    slean_core::rt::names::name(parts)
 }
 
 /// `isNonConstFun motive`.
