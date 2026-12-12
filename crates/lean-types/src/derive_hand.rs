@@ -1032,3 +1032,48 @@ impl<K: Repr + lean_obj::Value, V: Repr + lean_obj::Value> Repr for TreeMap<K, V
         )
     }
 }
+
+/// `instance : Hashable Literal := ⟨Literal.hash⟩` (Lean/Expr.lean): the value's hash.
+impl Hashable for crate::lean::expr::Literal {
+    fn hash(&self) -> u64 {
+        use crate::lean::expr::LiteralView;
+        match self.view() {
+            LiteralView::NatVal { val } => Hashable::hash(val),
+            LiteralView::StrVal { val } => Hashable::hash(val),
+            LiteralView::_Phantom(n, _) => match n {},
+        }
+    }
+}
+
+/// `instance : Hashable Key := ⟨Key.hash⟩` (Lean/Meta/DiscrTree/Types.lean).
+impl Hashable for crate::lean::meta::discr_tree::types::Key {
+    fn hash(&self) -> u64 {
+        use crate::hash_eq::mix_hash;
+        use crate::lean::meta::discr_tree::types::KeyView;
+        match self.view() {
+            KeyView::Const { a0, a1 } => {
+                mix_hash(5237, mix_hash(Hashable::hash(a0), Hashable::hash(a1)))
+            }
+            KeyView::Fvar { a0, a1 } => {
+                mix_hash(3541, mix_hash(Hashable::hash(a0), Hashable::hash(a1)))
+            }
+            KeyView::Lit { a0 } => mix_hash(1879, Hashable::hash(a0)),
+            KeyView::Star => 7883,
+            KeyView::Other => 2411,
+            KeyView::Arrow => 17,
+            KeyView::Proj { a0, a1, a2 } => mix_hash(
+                Hashable::hash(a2),
+                mix_hash(Hashable::hash(a0), Hashable::hash(a1)),
+            ),
+            KeyView::_Phantom(n, _) => match n {},
+        }
+    }
+}
+
+/// `instance : BEq Theorem` (Lean/Meta/Sym/Simp/Theorems.lean): the proofs' `Expr`s are equal.
+impl BEq for crate::lean::meta::sym::simp::theorems::Theorem {
+    fn beq(&self, other: &Self) -> bool {
+        use crate::lean::meta::sym::simp::theorems::TheoremApi as _;
+        BEq::beq(self.expr(), other.expr())
+    }
+}

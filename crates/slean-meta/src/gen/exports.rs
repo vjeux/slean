@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 7bff7a385a7ad3be
+//! ports.txt fingerprint: ac1dd7a75f8dd84d
 
 lean_obj::export! {
     module lean_defeqattrib = "Lean.DefEqAttrib";
@@ -4885,17 +4885,19 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Data_AssocList, runtime_initialize_Lean_HeadIndex, runtime_initialize_Lean_Meta_Basic] meta [];
     forward [
-        l_Lean_Meta_instInhabitedKExprMap(O) -> O; // Lean.Meta.instInhabitedKExprMap def (Erased) : Object
-        l_Lean_Meta_instInhabitedKExprMap___redArg() -> O; // Lean.Meta.instInhabitedKExprMap._redArg def (Void) : Object
-        l_Lean_Meta_instInhabitedKExprMap___redArg___boxed(O) -> O; // Lean.Meta.instInhabitedKExprMap._redArg (boxed)
-        l_Lean_Meta_instInhabitedKExprMap_default(O) -> O; // Lean.Meta.instInhabitedKExprMap.default def (Erased) : Object
-        l_Lean_Meta_instInhabitedKExprMap_default___redArg() -> O; // Lean.Meta.instInhabitedKExprMap.default._redArg def (Void) : Object
-        l_Lean_Meta_instInhabitedKExprMap_default___redArg___boxed(O) -> O; // Lean.Meta.instInhabitedKExprMap.default._redArg (boxed)
     ];
     aliases [];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
+    port "Lean.Meta.instInhabitedKExprMap" = crate::derived::lean_meta_inst_inhabited_kexpr_map {
+        fn l_Lean_Meta_instInhabitedKExprMap(x0: _ O) -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::k_expr_map::KExprMap<lean_obj::Obj>>;
+        red_arg l_Lean_Meta_instInhabitedKExprMap___redArg(void) boxed l_Lean_Meta_instInhabitedKExprMap___redArg___boxed;
+    }
+    port "Lean.Meta.instInhabitedKExprMap.default" = crate::derived::lean_meta_inst_inhabited_kexpr_map_default {
+        fn l_Lean_Meta_instInhabitedKExprMap_default(x0: _ O) -> lean_types::lean::meta::k_expr_map::KExprMap<lean_obj::Obj>;
+        red_arg l_Lean_Meta_instInhabitedKExprMap_default___redArg(void) boxed l_Lean_Meta_instInhabitedKExprMap_default___redArg___boxed;
+    }
     port "Lean.Meta.KExprMap.find?" = crate::k_expr_map::exports::find_q {
         fn l_Lean_Meta_KExprMap_find_x3f(x0: _ O, x1: &lean_types::lean::meta::k_expr_map::KExprMap<lean_obj::Obj>, x2: lean_types::lean::expr::Expr, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::Option<lean_obj::Obj> via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Meta_KExprMap_find_x3f___boxed;
@@ -4937,6 +4939,22 @@ lean_obj::export! {
     global l_Lean_Meta_LazyDiscrTree_instReprKey = crate::derived::lean_meta_lazy_discr_tree_inst_repr_key;
     global l_Lean_Meta_LazyDiscrTree_instInhabitedPartialMatch = crate::derived::lean_meta_lazy_discr_tree_inst_inhabited_partial_match;
     global l_Lean_Meta_LazyDiscrTree_instInhabitedPartialMatch_default = crate::derived::lean_meta_lazy_discr_tree_inst_inhabited_partial_match_default;
+    port "Lean.Meta.LazyDiscrTree.instInhabitedPreDiscrTree" = crate::derived::lean_meta_lazy_discr_tree_inst_inhabited_pre_discr_tree {
+        fn l_Lean_Meta_LazyDiscrTree_instInhabitedPreDiscrTree(x0: _ O) -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::lazy_discr_tree::PreDiscrTree<lean_obj::Obj>>;
+        red_arg l_Lean_Meta_LazyDiscrTree_instInhabitedPreDiscrTree___redArg(void) boxed l_Lean_Meta_LazyDiscrTree_instInhabitedPreDiscrTree___redArg___boxed;
+    }
+    port "Lean.Meta.LazyDiscrTree.instInhabitedPreDiscrTree.default" = crate::derived::lean_meta_lazy_discr_tree_inst_inhabited_pre_discr_tree_default {
+        fn l_Lean_Meta_LazyDiscrTree_instInhabitedPreDiscrTree_default(x0: _ O) -> lean_types::lean::meta::lazy_discr_tree::PreDiscrTree<lean_obj::Obj>;
+        red_arg l_Lean_Meta_LazyDiscrTree_instInhabitedPreDiscrTree_default___redArg(void) boxed l_Lean_Meta_LazyDiscrTree_instInhabitedPreDiscrTree_default___redArg___boxed;
+    }
+    port "Lean.Meta.LazyDiscrTree.instInhabitedTrie" = crate::derived::lean_meta_lazy_discr_tree_inst_inhabited_trie {
+        fn l_Lean_Meta_LazyDiscrTree_instInhabitedTrie(x0: _ O) -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::lazy_discr_tree::Trie<lean_obj::Obj>>;
+        red_arg l_Lean_Meta_LazyDiscrTree_instInhabitedTrie___redArg(void) boxed l_Lean_Meta_LazyDiscrTree_instInhabitedTrie___redArg___boxed;
+    }
+    port "Lean.Meta.LazyDiscrTree.instInhabitedTrie.default" = crate::derived::lean_meta_lazy_discr_tree_inst_inhabited_trie_default {
+        fn l_Lean_Meta_LazyDiscrTree_instInhabitedTrie_default(x0: _ O) -> lean_types::lean::meta::lazy_discr_tree::Trie<lean_obj::Obj>;
+        red_arg l_Lean_Meta_LazyDiscrTree_instInhabitedTrie_default___redArg(void) boxed l_Lean_Meta_LazyDiscrTree_instInhabitedTrie_default___redArg___boxed;
+    }
     port "Lean.Meta.LazyDiscrTree.Key.const.elim" = crate::derived::lean_meta_lazy_discr_tree_key_const_elim {
         fn l_Lean_Meta_LazyDiscrTree_Key_const_elim(x0: _ O, x1: lean_types::lean::meta::lazy_discr_tree::Key, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
         red_arg l_Lean_Meta_LazyDiscrTree_Key_const_elim___redArg(x1, x3);

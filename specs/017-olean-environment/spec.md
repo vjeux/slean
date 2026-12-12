@@ -29,6 +29,7 @@ They must be indistinguishable from Lean's. A file written by slean is the file 
 - **FR6 — Lean's empty hash maps.** A `Std.HashMap` created empty by a twin (`{}`, `emptyWithCapacity n`) MUST have Lean's bucket count, `(n * 4 / 3).nextPowerOfTwo` with `n = 8` for `{}`.
 - **FR7 — Every global initialized.** A ported module's initializers MUST set every global its compiled original's initializers set (runtime, meta and regular), with the same values, including the auto-param syntax of structure fields and functions (`name := by exact decl_name%`), which the elaborator evaluates when a user omits the argument.
 - **FR8 — Imports read only what they use.** Building an import's constant maps MUST NOT read the constants of persistent module data (a compacted region's, or one marked persistent), beyond the arrays that hold them and the names it hashes: a persistent object is never counted, so the reference Lean's insert takes is a no-op, and reading its header to take it faults in nearly every page of every imported `.olean`. The constants of module data that is not persistent MUST get one reference each from the maps.
+- **FR9 — Regions outlive what reaches them.** A compacted region MUST NOT be freed while a value reaching into it lives: `Environment.freeRegions` runs after every such value of its caller is released, as Lean's IR releases dead variables before the call (leanchecker's module parts and import state before its environment's regions).
 
 Heartbeat parity for these ports follows spec 001 FR5 (deferred until after the port, DEC-4 there).
 
@@ -44,6 +45,7 @@ Heartbeat parity for these ports follows spec 001 FR5 (deferred until after the 
 | FR6 | `empty_hash_map_has_16_buckets` | unit |
 | FR7 | `oracle slean-tests` | integration |
 | FR8 | `constant_maps_never_read_persistent_constants`; `constant_maps_count_the_constants_of_counted_module_data` | integration |
+| FR9 | `xtask slean` (the new toolchain's leanchecker checks Init.Data.Nat.Basic and exits 0) | integration |
 
 `oracle slean-tests` runs tests/lean/env: async_branches.lean, extension_modes.lean, realizations.lean and scoped_local_entries.lean (FR4), import_phases.lean (FR5), extension_autoparams.lean (FR7: every extension registration written without `name`).
 

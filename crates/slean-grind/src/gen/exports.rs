@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 5cccfd64dc633f6b
+//! ports.txt fingerprint: cb5e0d9848fba3d4
 
 lean_obj::export! {
     module lean_meta_tactic_grind = "Lean.Meta.Tactic.Grind";
@@ -851,13 +851,37 @@ lean_obj::export! {
         fn l_Lean_Meta_Grind_AC_EqCnstrProof_swap_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::ac::types::EqCnstrProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
         red_arg l_Lean_Meta_Grind_AC_EqCnstrProof_swap_elim___redArg(x1, x3);
     }
+    port "Lean.Meta.Grind.AC.DiseqCnstrProof.simp_suffix.elim" = crate::derived::lean_meta_grind_ac_diseq_cnstr_proof_simp_suffix_elim {
+        fn l_Lean_Meta_Grind_AC_DiseqCnstrProof_simp__suffix_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::ac::types::DiseqCnstrProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_AC_DiseqCnstrProof_simp__suffix_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.AC.DiseqCnstrProof.simp_prefix.elim" = crate::derived::lean_meta_grind_ac_diseq_cnstr_proof_simp_prefix_elim {
+        fn l_Lean_Meta_Grind_AC_DiseqCnstrProof_simp__prefix_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::ac::types::DiseqCnstrProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_AC_DiseqCnstrProof_simp__prefix_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.AC.DiseqCnstrProof.erase_dup.elim" = crate::derived::lean_meta_grind_ac_diseq_cnstr_proof_erase_dup_elim {
+        fn l_Lean_Meta_Grind_AC_DiseqCnstrProof_erase__dup_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::ac::types::DiseqCnstrProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_AC_DiseqCnstrProof_erase__dup_elim___redArg(x1, x3);
+    }
     port "Lean.Meta.Grind.AC.EqCnstrProof.superpose_ac_idempotent.elim" = crate::derived::lean_meta_grind_ac_eq_cnstr_proof_superpose_ac_idempotent_elim {
         fn l_Lean_Meta_Grind_AC_EqCnstrProof_superpose__ac__idempotent_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::ac::types::EqCnstrProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
         red_arg l_Lean_Meta_Grind_AC_EqCnstrProof_superpose__ac__idempotent_elim___redArg(x1, x3);
     }
+    port "Lean.Meta.Grind.AC.DiseqCnstrProof.core.elim" = crate::derived::lean_meta_grind_ac_diseq_cnstr_proof_core_elim {
+        fn l_Lean_Meta_Grind_AC_DiseqCnstrProof_core_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::ac::types::DiseqCnstrProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_AC_DiseqCnstrProof_core_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.AC.DiseqCnstrProof.simp_middle.elim" = crate::derived::lean_meta_grind_ac_diseq_cnstr_proof_simp_middle_elim {
+        fn l_Lean_Meta_Grind_AC_DiseqCnstrProof_simp__middle_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::ac::types::DiseqCnstrProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_AC_DiseqCnstrProof_simp__middle_elim___redArg(x1, x3);
+    }
     port "Lean.Meta.Grind.AC.EqCnstrProof.erase0_rhs.elim" = crate::derived::lean_meta_grind_ac_eq_cnstr_proof_erase0_rhs_elim {
         fn l_Lean_Meta_Grind_AC_EqCnstrProof_erase0__rhs_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::ac::types::EqCnstrProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
         red_arg l_Lean_Meta_Grind_AC_EqCnstrProof_erase0__rhs_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.AC.DiseqCnstrProof.erase0.elim" = crate::derived::lean_meta_grind_ac_diseq_cnstr_proof_erase0_elim {
+        fn l_Lean_Meta_Grind_AC_DiseqCnstrProof_erase0_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::ac::types::DiseqCnstrProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_AC_DiseqCnstrProof_erase0_elim___redArg(x1, x3);
     }
     port "Lean.Meta.Grind.AC.EqCnstrProof.superpose_ac.elim" = crate::derived::lean_meta_grind_ac_eq_cnstr_proof_superpose_ac_elim {
         fn l_Lean_Meta_Grind_AC_EqCnstrProof_superpose__ac_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::ac::types::EqCnstrProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
@@ -866,6 +890,11 @@ lean_obj::export! {
     port "Lean.Meta.Grind.AC.EqCnstrProof.superpose_head_idempotent.elim" = crate::derived::lean_meta_grind_ac_eq_cnstr_proof_superpose_head_idempotent_elim {
         fn l_Lean_Meta_Grind_AC_EqCnstrProof_superpose__head__idempotent_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::ac::types::EqCnstrProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
         red_arg l_Lean_Meta_Grind_AC_EqCnstrProof_superpose__head__idempotent_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.AC.DiseqCnstrProof.ctorElim" = crate::derived::lean_meta_grind_ac_diseq_cnstr_proof_ctor_elim {
+        fn l_Lean_Meta_Grind_AC_DiseqCnstrProof_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_types::lean::meta::tactic::grind::ac::types::DiseqCnstrProof, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Grind_AC_DiseqCnstrProof_ctorElim___boxed;
+        red_arg l_Lean_Meta_Grind_AC_DiseqCnstrProof_ctorElim___redArg(x2, x4);
     }
     port "Lean.Meta.Grind.AC.EqCnstrProof.simp_ac.elim" = crate::derived::lean_meta_grind_ac_eq_cnstr_proof_simp_ac_elim {
         fn l_Lean_Meta_Grind_AC_EqCnstrProof_simp__ac_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::ac::types::EqCnstrProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
@@ -896,6 +925,10 @@ lean_obj::export! {
         fn l_Lean_Meta_Grind_AC_EqCnstrProof_core_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::ac::types::EqCnstrProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
         red_arg l_Lean_Meta_Grind_AC_EqCnstrProof_core_elim___redArg(x1, x3);
     }
+    port "Lean.Meta.Grind.AC.DiseqCnstrProof.simp_ac.elim" = crate::derived::lean_meta_grind_ac_diseq_cnstr_proof_simp_ac_elim {
+        fn l_Lean_Meta_Grind_AC_DiseqCnstrProof_simp__ac_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::ac::types::DiseqCnstrProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_AC_DiseqCnstrProof_simp__ac_elim___redArg(x1, x3);
+    }
     port "Lean.Meta.Grind.AC.EqCnstrProof.superpose.elim" = crate::derived::lean_meta_grind_ac_eq_cnstr_proof_superpose_elim {
         fn l_Lean_Meta_Grind_AC_EqCnstrProof_superpose_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::ac::types::EqCnstrProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
         red_arg l_Lean_Meta_Grind_AC_EqCnstrProof_superpose_elim___redArg(x1, x3);
@@ -919,6 +952,10 @@ lean_obj::export! {
     port "Lean.Meta.Grind.AC.EqCnstrProof.erase_dup_rhs.elim" = crate::derived::lean_meta_grind_ac_eq_cnstr_proof_erase_dup_rhs_elim {
         fn l_Lean_Meta_Grind_AC_EqCnstrProof_erase__dup__rhs_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::ac::types::EqCnstrProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
         red_arg l_Lean_Meta_Grind_AC_EqCnstrProof_erase__dup__rhs_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.AC.DiseqCnstrProof.simp_exact.elim" = crate::derived::lean_meta_grind_ac_diseq_cnstr_proof_simp_exact_elim {
+        fn l_Lean_Meta_Grind_AC_DiseqCnstrProof_simp__exact_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::ac::types::DiseqCnstrProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_AC_DiseqCnstrProof_simp__exact_elim___redArg(x1, x3);
     }
     port "Lean.Meta.Grind.AC.EqCnstr.compare" = crate::ac::eq::entry_eq_cnstr_compare {
         fn l_Lean_Meta_Grind_AC_EqCnstr_compare(x0: &lean_types::lean::meta::tactic::grind::ac::types::EqCnstr, x1: &lean_types::lean::meta::tactic::grind::ac::types::EqCnstr) -> u8 as lean_types::init::data::ord::basic::Ordering;
@@ -11295,9 +11332,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_HeadIndex, runtime_initialize_Lean_Meta_Basic, runtime_initialize_Init_Data_Range_Polymorphic_RangeIterator, runtime_initialize_Lean_Meta_Eqns, runtime_initialize_Init_Data_Range_Polymorphic_Iterators] meta [];
     forward [
-        l_Lean_Meta_Grind_instInhabitedTheorems_default(O) -> O; // Lean.Meta.Grind.instInhabitedTheorems.default def (Erased) : Object
-        l_Lean_Meta_Grind_instInhabitedTheorems_default___redArg() -> O; // Lean.Meta.Grind.instInhabitedTheorems.default._redArg def (Void) : Object
-        l_Lean_Meta_Grind_instInhabitedTheorems_default___redArg___boxed(O) -> O; // Lean.Meta.Grind.instInhabitedTheorems.default._redArg (boxed)
     ];
     aliases [];
     globals [];
@@ -11310,6 +11344,14 @@ lean_obj::export! {
         boxed l_Lean_Meta_Grind_instReprOrigin_repr___boxed;
     }
     global l_Lean_Meta_Grind_instReprOrigin = crate::derived::lean_meta_grind_inst_repr_origin;
+    port "Lean.Meta.Grind.instInhabitedTheorems" = crate::derived::lean_meta_grind_inst_inhabited_theorems {
+        fn l_Lean_Meta_Grind_instInhabitedTheorems(x0: _ O) -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::theorems::Theorems<lean_obj::Obj>>;
+        red_arg l_Lean_Meta_Grind_instInhabitedTheorems___redArg(void) boxed l_Lean_Meta_Grind_instInhabitedTheorems___redArg___boxed;
+    }
+    port "Lean.Meta.Grind.instInhabitedTheorems.default" = crate::derived::lean_meta_grind_inst_inhabited_theorems_default {
+        fn l_Lean_Meta_Grind_instInhabitedTheorems_default(x0: _ O) -> lean_types::lean::meta::tactic::grind::theorems::Theorems<lean_obj::Obj>;
+        red_arg l_Lean_Meta_Grind_instInhabitedTheorems_default___redArg(void) boxed l_Lean_Meta_Grind_instInhabitedTheorems_default___redArg___boxed;
+    }
     port "Lean.Meta.Grind.Origin.stx.elim" = crate::derived::lean_meta_grind_origin_stx_elim {
         fn l_Lean_Meta_Grind_Origin_stx_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::theorems::Origin, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
         red_arg l_Lean_Meta_Grind_Origin_stx_elim___redArg(x1, x3);
