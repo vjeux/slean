@@ -1007,6 +1007,7 @@ Lean.Doc.Parser.instOrdOrderedListType._lam_0 = safe::doc_parser_rest::ord_order
 Lean.Doc.Parser.instOrdUnorderedListType._lam_0 = safe::doc_parser_rest::ord_unordered_compare
 # docstring batch 9: the rest of Lean.DocString.Links
 _private.Lean.DocString.Links.0.Lean.fallbackManualRoot = safe::links::fallback_manual_root
+List.forIn'.loop._at_.Std.DHashMap.Internal.Raw₀.Const.insertMany._at_._private.Lean.DocString.Links.0.Lean.domainMap.spec_0.spec_1._redArg = safe::links::domain_map_insert_many_loop
 Lean.errorExplanationManualDomain = safe::links::error_explanation_manual_domain
 Lean.manualDomains = safe::links::manual_domains
 # docstring batch 9: the hand-written Repr instances of Lean.DocString.Extension
