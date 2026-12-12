@@ -349,6 +349,9 @@ Lean.Meta.Sym.Arith.instMonadSemiringOfMonadLift = arith::monad_insts::inst_mona
 Lean.Meta.Sym.Arith.instMonadCommSemiringOfMonadLift = arith::monad_insts::inst_monad_comm_semiring_of_monad_lift
 Lean.Meta.Sym.Arith.instMonadSemiringOfMonadOfMonadCommSemiring = arith::monad_insts::inst_monad_semiring_of_monad_of_monad_comm_semiring
 Lean.Meta.Sym.Arith.instMonadCanonOfMonadLift = arith::monad_insts::inst_monad_canon_of_monad_lift
+Lean.Meta.Sym.Arith.MonadCanon.synthInstance = arith::monad_insts::monad_canon_synth_instance
+Lean.Meta.Sym.Arith.MonadCanon.synthInstance._redArg = arith::monad_insts::monad_canon_synth_instance_red
+_private.Lean.Meta.Sym.Arith.Functions.0.Lean.Meta.Sym.Arith.checkInst = arith::functions::dict::entry_check_inst
 Lean.Meta.Sym.Arith.instMonadGetVarOfMonadLift = arith::monad_insts::inst_monad_get_var_of_monad_lift
 Lean.Meta.Sym.Arith.instMonadMkVarOfMonadLift = arith::monad_insts::inst_monad_mk_var_of_monad_lift
 Lean.Meta.Sym.Arith.PolyM.run = arith::safe_poly::entry_poly_m_run (value-only)
@@ -1538,6 +1541,19 @@ Lean.Meta.Sym.Arith.instMonadCanonNormM._lam_1 = arith::norm::norm_synth_instanc
 Lean.Meta.Sym.Arith.instMonadMkVarNormM._lam_0 = arith::norm::norm_mk_var (via Lean.Meta.Sym.Arith.NormM)
 # The bv_ac_nf pass body, a lambda of the generated bvAcNormalizePass (all-Rust finish line)
 Lean.Meta.Tactic.BVDecide.Normalize.bvAcNormalizePass._lam_1 = bv_decide::normalize::ac::entry_bv_ac_normalize_run (via Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM)
+# unreferenced (oracle refscan 88e25530: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.Sym.Arith.DenoteExpr.0.Lean.Meta.Sym.Arith.denoteRingExprCore.go._redArg
+# unreferenced (oracle refscan 88e25530: no reference in slean or Mathlib's compiled code): Lean.Meta.Sym.Arith.getAddRightCancelInst?
+# unreferenced (oracle refscan 88e25530: no reference in slean or Mathlib's compiled code): Lean.Meta.Sym.Arith.getAddRightCancelInst?._redArg
+# unreferenced (oracle refscan 88e25530: no reference in slean or Mathlib's compiled code): Lean.Meta.Sym.Arith.normalize?
+# unreferenced (oracle refscan 88e25530: no reference in slean or Mathlib's compiled code): Lean.Meta.Sym.Arith.normalize?._redArg
+# unreferenced (oracle refscan 88e25530: no reference in slean or Mathlib's compiled code): Lean.Meta.Sym.Arith.reifyRing?
+# unreferenced (oracle refscan 88e25530: no reference in slean or Mathlib's compiled code): Lean.Meta.Sym.Arith.reifyRing?._redArg
+# unreferenced (oracle refscan 88e25530: no reference in slean or Mathlib's compiled code): Lean.Meta.Sym.Arith.reifySemiring?
+# unreferenced (oracle refscan 88e25530: no reference in slean or Mathlib's compiled code): Lean.Meta.Sym.Arith.reifySemiring?._redArg
+# unreferenced (oracle refscan 88e25530: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.Sym.Simp.EvalGround.0.Lean.Meta.Sym.Simp.evalGroundCore
+# unreferenced (oracle refscan 88e25530: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.Sym.Simp.EvalGround.0.Lean.Meta.Sym.Simp.evalGroundCore._redArg
+# unreferenced (oracle refscan 88e25530: no reference in slean or Mathlib's compiled code): Lean.Meta.Tactic.BVDecide.Normalize.Op.ofApp2?
+# unreferenced (oracle refscan 88e25530: no reference in slean or Mathlib's compiled code): Lean.Meta.Tactic.BVDecide.Normalize.Op.ofExpr?
 # ---- generated constants: `cargo xtask abi-gen --constants` (spec 016 FR46); do not edit ----
 Lean.Cadical.State.adding = gen_constants::c_l_lean_cadical_state_adding
 Lean.Cadical.State.configuring = gen_constants::c_l_lean_cadical_state_configuring

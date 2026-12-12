@@ -169,3 +169,55 @@ pub fn inst_monad_semiring_of_monad_of_monad_comm_semiring(
     );
     MonadSemiring::mk(get, modify.into_obj())
 }
+
+/// `MonadCanon.synthInstance type` (`MonadCanon.lean`): `synthInstance? type` through the caller's
+/// dictionaries, throwing `failed to find instance{indentExpr type}` when it finds none.
+pub fn monad_canon_synth_instance(
+    inst_monad: Monad<Obj>,
+    inst_err: lean_types::lean::exception::MonadError<Obj>,
+    inst_canon: MonadCanon<Obj>,
+    ty: lean_types::lean::expr::Expr,
+) -> Obj {
+    let x = Closure::cast_ref(inst_canon.synth_instance_q()).apply1(ty.clone().into_obj());
+    let caps = vec![
+        inst_monad.clone().into_obj(),
+        inst_err.into_obj(),
+        ty.into_obj(),
+    ];
+    let k = Closure::from_fn_with(caps, 1, |caps, args| {
+        let monad = Monad::<Obj>::cast_ref(&caps[0]).clone();
+        let r = args.into_iter().next().expect("the bound value");
+        use lean_types::OptionApi as _;
+        match lean_types::Option::<Obj>::cast_ref(&r).get() {
+            Some(inst) => slean_meta::generic::monad_pure(&monad, inst.clone()),
+            None => {
+                let ty = lean_types::lean::expr::Expr::cast_ref(&caps[2]);
+                let msg = slean_core::m!(
+                    "failed to find instance",
+                    slean_core::rt::message::indent_expr(ty)
+                );
+                slean_env::exception::throw_error(
+                    monad,
+                    lean_types::lean::exception::MonadError::from_obj(caps[1].clone()),
+                    msg,
+                )
+            }
+        }
+    });
+    slean_meta::generic::monad_bind(&inst_monad, x, k)
+}
+
+/// `MonadCanon.synthInstance._redArg`: the same with the dictionaries as raw objects.
+pub fn monad_canon_synth_instance_red(
+    inst_monad: Obj,
+    inst_err: Obj,
+    inst_canon: Obj,
+    ty: Obj,
+) -> Obj {
+    monad_canon_synth_instance(
+        Monad::from_obj(inst_monad),
+        lean_types::lean::exception::MonadError::from_obj(inst_err),
+        MonadCanon::from_obj(inst_canon),
+        lean_types::lean::expr::Expr::from_obj(ty),
+    )
+}

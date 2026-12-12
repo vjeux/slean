@@ -628,6 +628,16 @@ pub mod dict {
         d.lift(x.into_obj())
     }
 
+    /// `checkInst declName inst inst'` (private): the entry for compiled callers.
+    pub fn entry_check_inst(
+        m: &mut lean_types::monad::MetaM<'_>,
+        decl_name: Name,
+        inst: Expr,
+        inst2: Expr,
+    ) -> Res<()> {
+        check_inst_meta(m, &decl_name, &inst, &inst2)
+    }
+
     /// `checkInst` at `MetaM`.
     fn check_inst_meta(
         m: &mut lean_types::monad::MetaM<'_>,

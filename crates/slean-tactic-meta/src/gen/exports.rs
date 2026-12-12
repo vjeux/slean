@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: cecb1d59cdd20078
+//! ports.txt fingerprint: a27a70a2ddfb75ce
 
 lean_obj::export! {
     module lean_elab_deriving_typename = "Lean.Elab.Deriving.TypeName";
@@ -269,10 +269,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Elab_Tactic_Basic, runtime_initialize_Lean_Elab_ConfigEval, runtime_initialize_Lean_Meta_Tactic_Cleanup, runtime_initialize_Lean_Meta_Tactic_Revert, runtime_initialize_Lean_Meta_Tactic_Intro, runtime_initialize_Lean_Meta_Closure] meta [];
     forward [
-        l_Lean_Elab_Tactic_elabImpossibleConfig(O, u8, u8, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.elabImpossibleConfig def (TObject, UInt8, UInt8, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Tactic_elabImpossibleConfig___boxed(O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.elabImpossibleConfig (boxed)
-        l_Lean_Elab_Tactic_elabImpossibleConfig___redArg(O, u8, u8, O, O, O) -> O; // Lean.Elab.Tactic.elabImpossibleConfig._redArg def (TObject, UInt8, UInt8, @& Object, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Tactic_elabImpossibleConfig___redArg___boxed(O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.elabImpossibleConfig._redArg (boxed)
     ];
     aliases [];
     globals [];
@@ -289,6 +285,11 @@ lean_obj::export! {
     port "Lean.Elab.Tactic.evalImpossible" = crate::elab::tactic::impossible::exports::eval_impossible {
         fn l_Lean_Elab_Tactic_evalImpossible(x0: &lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio () via lean_types::monad::TacticM<'_>;
         boxed l_Lean_Elab_Tactic_evalImpossible___boxed;
+    }
+    port "Lean.Elab.Tactic.elabImpossibleConfig" = crate::elab::tactic::impossible::exports::elab_impossible_config {
+        fn l_Lean_Elab_Tactic_elabImpossibleConfig(x0: lean_types::init::prelude::Syntax, x1: bool, x2: bool, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio bool via lean_types::monad::TacticM<'_>;
+        boxed l_Lean_Elab_Tactic_elabImpossibleConfig___boxed;
+        red_arg l_Lean_Elab_Tactic_elabImpossibleConfig___redArg(x0, x1, x2, x3 borrowed, x9 borrowed, x10 borrowed, void) boxed l_Lean_Elab_Tactic_elabImpossibleConfig___redArg___boxed;
     }
     global l___private_Lean_Elab_Tactic_Impossible_0__Lean_Elab_Tactic_instEvalExprImpossibleConfig = crate::gen_constants::c_l_private_lean_elab_tactic_impossible_0_lean_elab_tactic_instevalexprimpossibleconfig;
 }
@@ -555,7 +556,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Meta_Tactic_ExposeNames, runtime_initialize_Lean_Meta_Tactic_Try, runtime_initialize_Lean_Meta_TryThis, runtime_initialize_Lean_Elab_InfoTree_Util, runtime_initialize_Lean_Elab_Tactic_SimpTrace, runtime_initialize_Lean_Elab_Tactic_LibrarySearch, runtime_initialize_Lean_Elab_Tactic_Grind_Main, runtime_initialize_Lean_Elab_Parallel, runtime_initialize_Lean_Elab_BuiltinTerm, runtime_initialize_Init_Omega, runtime_initialize_Lean_Elab_ConfigEval] meta [runtime_initialize_Lean_Elab_Command];
     forward [
-        l_Lean_Elab_Tactic_Try_evalSuggest___boxed(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Try.evalSuggest (boxed)
     ];
     aliases [];
     globals [l_Lean_Elab_Tactic_Try_trySuggestionExtension, l_Lean_Elab_Tactic_Try_tryTacticElabAttribute];

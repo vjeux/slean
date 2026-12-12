@@ -69,6 +69,13 @@ fn ctor_type_q(v: &DataValue) -> Option<Expr> {
     Some(Expr::r#const(name(&[n]), List::nil()))
 }
 
+/// `ctorType? v`: the entry for compiled callers (`validateOptionValue`'s call-site
+/// specializations in other modules).
+pub fn entry_ctor_type_q(v: &DataValue) -> lean_types::Option<Expr> {
+    use lean_types::OptionApi as _;
+    lean_types::Option::from_option(ctor_type_q(v))
+}
+
 /// `validateOptionValue optionName decl val`: an error unless `val` has the constructor of the
 /// option's default value.
 pub fn validate_option_value<M: SetOptionM>(

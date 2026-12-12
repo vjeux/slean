@@ -11,7 +11,8 @@ use lean_types::monad::TacticM;
 
 /// `declare_config_elab elab T` (no `where` clause): `elab cfg init logExceptions` elaborates the
 /// configuration syntax over `init`, logging its exceptions when `logExceptions && recover`.
-fn config_elab<T: LeanConfigTy + Value>(
+/// Shared by every crate's `declare_config_elab` ports (FR15).
+pub fn config_elab<T: LeanConfigTy + Value>(
     t: &mut TacticM<'_>,
     cfg: Syntax,
     init: T,
