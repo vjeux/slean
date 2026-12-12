@@ -243,6 +243,7 @@ Lean.Elab.mkSimprocPatternFromExpr = elab::tactic::cbv_simproc::exports::mk_simp
 Lean.Elab.elabCbvSimprocKeys = elab::tactic::cbv_simproc::exports::elab_cbv_simproc_keys
 Lean.Elab.checkCbvSimprocType = elab::tactic::cbv_simproc::exports::check_cbv_simproc_type
 Lean.Elab.Command.elabCbvSimprocPattern = elab::tactic::cbv_simproc::exports::command_elab_cbv_simproc_pattern
+Lean.Elab.Command.elabCbvSimprocPatternBuiltin = elab::tactic::cbv_simproc::exports::command_elab_cbv_simproc_pattern_builtin
 _private.Lean.Elab.Tactic.Try.0.Lean.Elab.Tactic.Try.expandUserTactic = elab::tactic::r#try::exports::expand_user_tactic
 Lean.Meta.Tactic.TryThis.addHaveSuggestion = meta::tactic::try_this::exports::add_have_suggestion
 Lean.Meta.Ext.getExtTheorems = meta::tactic::ext::exports::get_ext_theorems
@@ -331,7 +332,6 @@ _private.Lean.Elab.Deriving.TypeName.0.Lean.Elab.deriveTypeNameInstance = derivi
 _private.Lean.Elab.Deriving.TypeName.0.Lean.Elab.initFn._@.Lean.Elab.Deriving.TypeName.4279947348._hygCtx._hyg.2 = deriving_type_name::init_fn_register_type_name_handler
 
 # tactics share, Left declarations nothing references (spec 040 FR33): refscan with Lean's and Mathlib v4.36.0's compiled C, the earlier rounds' lines marked dead
-# unreferenced (refscan 2ed6342d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Elab.Command.elabCbvSimprocPatternBuiltin
 # unreferenced (refscan 2ed6342d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.Tactic.FunInd.0.Lean.Tactic.FunInd.M.tell
 # unreferenced (refscan 2ed6342d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.Tactic.FunInd.0.Lean.Tactic.FunInd.M.ask
 

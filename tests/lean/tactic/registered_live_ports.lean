@@ -77,3 +77,21 @@ structure Pt where
 deriving noncomputable instance Repr for Pt
 
 #eval repr ({ x := 1, y := 2 } : Pt)
+
+open Lean Meta Sym.Simp in
+meta def myCbvProc : Simproc := fun _ => return .rfl
+
+open Lean Meta Sym.Simp in
+builtin_cbv_simproc_pattern% Nat.succ _ => myCbvProc
+
+def notACbvProc : Nat := 42
+
+builtin_cbv_simproc_pattern% Nat.succ _ => notACbvProc
+
+open Lean in
+#eval show CoreM Unit from do
+  let env ← getEnv
+  let ns := env.constants.map₂.toList.filterMap fun (n, _) =>
+    let s := toString n.eraseMacroScopes
+    if (s.splitOn "myCbvProc").length > 1 then some n.eraseMacroScopes else none
+  IO.println (ns.toArray.qsort (·.toString < ·.toString))
