@@ -762,4 +762,6 @@ Lean.PrettyPrinter.Delaborator.instAlternativeDelabM = gen_constants::c_l_lean_p
 Lean.PrettyPrinter.Delaborator.declSigWithId = gen_constants::c_l_lean_prettyprinter_delaborator_declsigwithid
 Lean.PrettyPrinter.Delaborator.TopDownAnalyze.instMonadReaderOfSubExprAnalyzeM = gen_constants::c_l_lean_prettyprinter_delaborator_topdownanalyze_instmonadreaderofsubexpranalyzem
 Lean.PrettyPrinter.Delaborator.TopDownAnalyze.instMonadWithReaderOfSubExprAnalyzeM = gen_constants::c_l_lean_prettyprinter_delaborator_topdownanalyze_instmonadwithreaderofsubexpranalyzem
+Lean.Syntax.MonadTraverser.goLeft._at_.Lean.PrettyPrinter.Formatter.visitArgs.spec_3 = gen_constants::d_l_lean_syntax_monadtraverser_goleft_at_00lean_prettyprinter_formatter_visitargs_spec_3
+Lean.Syntax.MonadTraverser.goLeft._at_.Lean.PrettyPrinter.Parenthesizer.visitArgs.spec_1 = gen_constants::d_l_lean_syntax_monadtraverser_goleft_at_00lean_prettyprinter_parenthesizer_visitargs_spec_1
 # ---- end of generated constants ----

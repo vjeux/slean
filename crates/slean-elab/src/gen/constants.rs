@@ -4543,3 +4543,64 @@ pub fn c_l_private_lean_elab_term_termelabm_0_lean_elab_term_fixedtermelabrefpoi
         lean_obj::LeanLazy::new(|| lean_obj::Obj::boxed(0));
     V.get().clone()
 }
+
+/// `Lean.Elab.Command.instMonadCommandElabM._lam_0` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lean_elab_command_instmonadcommandelabm_lam_0(
+    p_2: lean_obj::Obj,
+    p_3: &lean_obj::Obj,
+    p_4: &lean_obj::Obj,
+) -> lean_obj::Obj {
+    let _x_1 = lean_obj::Obj::boxed(0);
+    let x_2 = p_2;
+    let _x_3 = p_3.clone();
+    let _x_4 = p_4.clone();
+    let _x_5 = lean_obj::Obj::boxed(0);
+    let mut x_6 = lean_obj::Obj::new_ctor(0, [x_2.clone()], 0).finish();
+    return x_6;
+}
+
+/// `Lean.Elab.Command.instMonadCommandElabM._lam_1` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lean_elab_command_instmonadcommandelabm_lam_1(
+    p_3: lean_obj::Obj,
+    p_4: lean_obj::Obj,
+    p_5: &lean_obj::Obj,
+    p_6: &lean_obj::Obj,
+) -> lean_obj::Obj {
+    let _x_1 = lean_obj::Obj::boxed(0);
+    let _x_2 = lean_obj::Obj::boxed(0);
+    let x_3 = p_3;
+    let x_4 = p_4;
+    let x_5 = p_5.clone();
+    let x_6 = p_6.clone();
+    let _x_7 = lean_obj::Obj::boxed(0);
+    let x_8 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_3).apply(vec![
+        x_5.clone(),
+        x_6.clone(),
+        lean_obj::Obj::boxed(0),
+    ]);
+    match x_8
+        .unbox()
+        .unwrap_or_else(|| usize::from(x_8.tag().expect("an object")))
+    {
+        0 => {
+            let x_9 = x_8.ctor().expect("a constructor object").field(0).clone();
+            let x_10 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_4).apply(vec![
+                x_9.clone(),
+                x_5.clone(),
+                x_6.clone(),
+                lean_obj::Obj::boxed(0),
+            ]);
+            return x_10;
+        }
+        1 => {
+            let x_11 = x_8.ctor().expect("a constructor object").field(0).clone();
+            let _x_12 = lean_obj::Obj::boxed(0);
+            let mut x_15 = lean_obj::Obj::new_ctor(1, [x_11.clone()], 0).finish();
+            let x_14 = x_15.clone();
+            return x_14;
+        }
+        _ => unreachable!("a case with no alternative for its value"),
+    }
+}

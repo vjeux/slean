@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: aa2a86455cc1fa7f
+//! ports.txt fingerprint: 38d8247e30130a36
 
 lean_obj::export! {
     module lean_compiler_lcnf = "Lean.Compiler.LCNF";
@@ -7347,6 +7347,14 @@ lean_obj::export! {
         boxed l_Lean_Compiler_LCNF_checkTemplateVisibility___lam__0___boxed;
     }
     global l_Lean_Compiler_LCNF_checkTemplateVisibility = crate::gen_constants::c_l_lean_compiler_lcnf_checktemplatevisibility;
+    port "Lean.Option.get._at_._private.Lean.Compiler.LCNF.Visibility.0.Lean.Compiler.LCNF.checkMeta.go.spec_1" = crate::gen_constants::d_l_lean_option_get_at_00_private_lean_compiler_lcnf_visibility_0_lean_compiler_lcnf_checkmeta_go_spec_1 {
+        fn l_Lean_Option_get___at___00__private_Lean_Compiler_LCNF_Visibility_0__Lean_Compiler_LCNF_checkMeta_go_spec__1(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> u8;
+        boxed l_Lean_Option_get___at___00__private_Lean_Compiler_LCNF_Visibility_0__Lean_Compiler_LCNF_checkMeta_go_spec__1___boxed;
+    }
+    port "Lean.Option.get._at_._private.Lean.Compiler.LCNF.Visibility.0.Lean.Compiler.LCNF.shouldExportBody.spec_0" = crate::gen_constants::d_l_lean_option_get_at_00_private_lean_compiler_lcnf_visibility_0_lean_compiler_lcnf_shouldexportbody_spec_0 {
+        fn l_Lean_Option_get___at___00__private_Lean_Compiler_LCNF_Visibility_0__Lean_Compiler_LCNF_shouldExportBody_spec__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Option_get___at___00__private_Lean_Compiler_LCNF_Visibility_0__Lean_Compiler_LCNF_shouldExportBody_spec__0___boxed;
+    }
 }
 
 lean_obj::export! {

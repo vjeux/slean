@@ -12,6 +12,7 @@ lean_obj::import! {
     fn f_l_lean_name_mkstr4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr4";
     fn f_l_readert_instmonad_redarg(a0: lean_obj::Obj) -> lean_obj::Obj = "l_ReaderT_instMonad___redArg";
     fn f_l_statereft_x27_instmonad_redarg(a0: lean_obj::Obj) -> lean_obj::Obj = "l_StateRefT_x27_instMonad___redArg";
+    fn f_l_std_dtreemap_internal_impl_const_get_x3f_at_00lean_namemap_find_x3f_spec_0_redarg(a0: &lean_obj::Obj, a1: &lean_obj::Obj) -> lean_obj::Obj = "l_Std_DTreeMap_Internal_Impl_Const_get_x3f___at___00Lean_NameMap_find_x3f_spec__0___redArg";
     pap fn p_l_instmonadliftbaseioeio_redarg_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_instMonadLiftBaseIOEIO___redArg___lam__0___boxed" / 3;
     pap fn p_l_instmonadliftt_redarg_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_instMonadLiftT___redArg___lam__0___boxed" / 2;
     pap fn p_l_instmonadlifttofmonadlift_redarg_lam_0_2(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::closure::Closure = "l_instMonadLiftTOfMonadLift___redArg___lam__0" / 4;
@@ -1611,4 +1612,89 @@ pub fn c_l_private_lean_compiler_lcnf_specialize_0_lean_compiler_lcnf_specialize
         lean_obj::Value::into_obj(p_l_lean_compiler_lcnf_instmonadcompilerm_lam_1_boxed_0())
     });
     V.get().clone()
+}
+
+/// `Lean.Option.get._at_._private.Lean.Compiler.LCNF.Visibility.0.Lean.Compiler.LCNF.checkMeta.go.spec_1` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lean_option_get_at_00_private_lean_compiler_lcnf_visibility_0_lean_compiler_lcnf_checkmeta_go_spec_1(
+    p_1: &lean_obj::Obj,
+    p_2: &lean_obj::Obj,
+) -> u8 {
+    let x_1 = p_1.clone();
+    let x_2 = p_2.clone();
+    let x_3 = x_2.ctor().expect("a constructor object").field(0).clone();
+    let x_4 = x_2.ctor().expect("a constructor object").field(1).clone();
+    let x_5 = x_1.ctor().expect("a constructor object").field(0).clone();
+    let x_6 = f_l_std_dtreemap_internal_impl_const_get_x3f_at_00lean_namemap_find_x3f_spec_0_redarg(
+        &x_5, &x_3,
+    );
+    match x_6
+        .unbox()
+        .unwrap_or_else(|| usize::from(x_6.tag().expect("an object")))
+    {
+        0 => {
+            let x_7 = <u8 as lean_obj::ffi::FromBoxed>::from_boxed(x_4.clone());
+            return x_7;
+        }
+        1 => {
+            let x_8 = x_6.ctor().expect("a constructor object").field(0).clone();
+            match x_8
+                .unbox()
+                .unwrap_or_else(|| usize::from(x_8.tag().expect("an object")))
+            {
+                1 => {
+                    let x_9 = {
+                        let c = x_8.ctor().expect("a constructor object");
+                        c.u8(8 * (0 - c.num_objs()) + 0)
+                    };
+                    return x_9;
+                }
+                _ => {
+                    let x_10 = <u8 as lean_obj::ffi::FromBoxed>::from_boxed(x_4.clone());
+                    return x_10;
+                }
+            }
+        }
+        _ => unreachable!("a case with no alternative for its value"),
+    }
+}
+
+/// `Lean.Option.get._at_._private.Lean.Compiler.LCNF.Visibility.0.Lean.Compiler.LCNF.shouldExportBody.spec_0` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lean_option_get_at_00_private_lean_compiler_lcnf_visibility_0_lean_compiler_lcnf_shouldexportbody_spec_0(
+    p_1: &lean_obj::Obj,
+    p_2: &lean_obj::Obj,
+) -> lean_obj::Obj {
+    let x_1 = p_1.clone();
+    let x_2 = p_2.clone();
+    let x_3 = x_2.ctor().expect("a constructor object").field(0).clone();
+    let x_4 = x_2.ctor().expect("a constructor object").field(1).clone();
+    let x_5 = x_1.ctor().expect("a constructor object").field(0).clone();
+    let x_6 = f_l_std_dtreemap_internal_impl_const_get_x3f_at_00lean_namemap_find_x3f_spec_0_redarg(
+        &x_5, &x_3,
+    );
+    match x_6
+        .unbox()
+        .unwrap_or_else(|| usize::from(x_6.tag().expect("an object")))
+    {
+        0 => {
+            return x_4;
+        }
+        1 => {
+            let x_7 = x_6.ctor().expect("a constructor object").field(0).clone();
+            match x_7
+                .unbox()
+                .unwrap_or_else(|| usize::from(x_7.tag().expect("an object")))
+            {
+                3 => {
+                    let x_8 = x_7.ctor().expect("a constructor object").field(0).clone();
+                    return x_8;
+                }
+                _ => {
+                    return x_4;
+                }
+            }
+        }
+        _ => unreachable!("a case with no alternative for its value"),
+    }
 }

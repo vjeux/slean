@@ -14,6 +14,8 @@ lean_obj::import! {
     fn f_l_lean_parser_termparser(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Parser_termParser";
     fn f_l_lean_parser_withantiquot(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Parser_withAntiquot";
     fn f_l_lean_parser_withcache(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Parser_withCache";
+    fn f_l_lean_syntax_monadtraverser_goleft_at_00lean_prettyprinter_formatter_visitargs_spec_3_redarg(a0: &lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Syntax_MonadTraverser_goLeft___at___00Lean_PrettyPrinter_Formatter_visitArgs_spec__3___redArg";
+    fn f_l_lean_syntax_monadtraverser_goleft_at_00lean_prettyprinter_parenthesizer_visitargs_spec_1_redarg(a0: &lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Syntax_MonadTraverser_goLeft___at___00Lean_PrettyPrinter_Parenthesizer_visitArgs_spec__1___redArg";
     fn f_l_statereft_x27_instmonad_redarg(a0: lean_obj::Obj) -> lean_obj::Obj = "l_StateRefT_x27_instMonad___redArg";
     pap fn p_l_lean_core_instmonadcorem_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Core_instMonadCoreM___lam__0___boxed" / 5;
     pap fn p_l_lean_core_instmonadcorem_lam_1_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Core_instMonadCoreM___lam__1___boxed" / 7;
@@ -913,4 +915,38 @@ pub fn c_l_private_lean_prettyprinter_delaborator_basic_0_lean_prettyprinter_del
         lean_obj::Value::into_obj(lean_obj::LString::new("Delaborator"))
     });
     V.get().clone()
+}
+
+/// `Lean.Syntax.MonadTraverser.goLeft._at_.Lean.PrettyPrinter.Formatter.visitArgs.spec_3` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lean_syntax_monadtraverser_goleft_at_00lean_prettyprinter_formatter_visitargs_spec_3(
+    p_1: &lean_obj::Obj,
+    p_2: &lean_obj::Obj,
+    p_3: &lean_obj::Obj,
+    p_4: &lean_obj::Obj,
+) -> lean_obj::Obj {
+    let _x_1 = p_1.clone();
+    let x_2 = p_2.clone();
+    let _x_3 = p_3.clone();
+    let _x_4 = p_4.clone();
+    let _x_5 = lean_obj::Obj::boxed(0);
+    let x_6 = f_l_lean_syntax_monadtraverser_goleft_at_00lean_prettyprinter_formatter_visitargs_spec_3_redarg(&x_2, lean_obj::Obj::boxed(0));
+    return x_6;
+}
+
+/// `Lean.Syntax.MonadTraverser.goLeft._at_.Lean.PrettyPrinter.Parenthesizer.visitArgs.spec_1` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lean_syntax_monadtraverser_goleft_at_00lean_prettyprinter_parenthesizer_visitargs_spec_1(
+    p_1: &lean_obj::Obj,
+    p_2: &lean_obj::Obj,
+    p_3: &lean_obj::Obj,
+    p_4: &lean_obj::Obj,
+) -> lean_obj::Obj {
+    let _x_1 = p_1.clone();
+    let x_2 = p_2.clone();
+    let _x_3 = p_3.clone();
+    let _x_4 = p_4.clone();
+    let _x_5 = lean_obj::Obj::boxed(0);
+    let x_6 = f_l_lean_syntax_monadtraverser_goleft_at_00lean_prettyprinter_parenthesizer_visitargs_spec_1_redarg(&x_2, lean_obj::Obj::boxed(0));
+    return x_6;
 }

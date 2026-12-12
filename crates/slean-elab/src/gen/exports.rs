@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: fe7dab8277edfafa
+//! ports.txt fingerprint: 2072668c8aee1924
 
 lean_obj::export! {
     module lean_elab = "Lean.Elab";
@@ -2201,8 +2201,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Meta_Diagnostics, runtime_initialize_Lean_Elab_Binders, runtime_initialize_Lean_Elab_Command_Scope, runtime_initialize_Lean_Elab_SetOption, runtime_initialize_Lean_Elab_DeprecatedSyntax, runtime_initialize_Lean_Linter_PersistentLintLog] meta [runtime_initialize_Lean_Parser_Command];
     forward [
-        l_Lean_Elab_Command_instMonadCommandElabM___lam__0___boxed(O, O, O, O, O) -> O; // Lean.Elab.Command.instMonadCommandElabM._lam_0 (boxed)
-        l_Lean_Elab_Command_instMonadCommandElabM___lam__1___boxed(O, O, O, O, O, O, O) -> O; // Lean.Elab.Command.instMonadCommandElabM._lam_1 (boxed)
     ];
     aliases [];
     globals [l_Lean_Elab_Command_commandElabAttribute, l_Lean_Elab_Command_lintersRef, l_Lean_Elab_Command_moduleLintersRef, l_Lean_Elab_Command_showPartialSyntaxErrors, l_Lean_Elab_Command_statefulLintersRef];
@@ -2646,6 +2644,14 @@ lean_obj::export! {
     global l_Lean_Elab_Command_Linter_name___autoParam = crate::gen_constants::c_l_lean_elab_command_linter_name_autoparam;
     global l_Lean_Elab_Command_ModuleLinter_name___autoParam = crate::gen_constants::c_l_lean_elab_command_modulelinter_name_autoparam;
     global l_Lean_Elab_Command_wrapAsyncAsSnapshot___auto__1 = crate::gen_constants::c_l_lean_elab_command_wrapasyncassnapshot_auto_1;
+    port "Lean.Elab.Command.instMonadCommandElabM._lam_0" = crate::gen_constants::d_l_lean_elab_command_instmonadcommandelabm_lam_0 {
+        fn l_Lean_Elab_Command_instMonadCommandElabM___lam__0(x0: _ O, x1: lean_obj::Obj, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: void) -> lean_obj::Obj;
+        boxed l_Lean_Elab_Command_instMonadCommandElabM___lam__0___boxed;
+    }
+    port "Lean.Elab.Command.instMonadCommandElabM._lam_1" = crate::gen_constants::d_l_lean_elab_command_instmonadcommandelabm_lam_1 {
+        fn l_Lean_Elab_Command_instMonadCommandElabM___lam__1(x0: _ O, x1: _ O, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: void) -> lean_obj::Obj;
+        boxed l_Lean_Elab_Command_instMonadCommandElabM___lam__1___boxed;
+    }
 }
 
 lean_obj::export! {
