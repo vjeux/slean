@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 615d7bf5225276bb
+//! ports.txt fingerprint: e2d935b311073833
 
 lean_obj::export! {
     module lean_linter = "Lean.Linter";
@@ -142,6 +142,10 @@ lean_obj::export! {
         fn l___private_Lean_Linter_CheckUnivs_0__Lean_Linter_initFn_00___x40_Lean_Linter_CheckUnivs_1878690737____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
         boxed l___private_Lean_Linter_CheckUnivs_0__Lean_Linter_initFn_00___x40_Lean_Linter_CheckUnivs_1878690737____hygCtx___hyg_4____boxed;
     }
+    port "_private.Lean.Linter.CheckUnivs.0.Lean.Linter.CheckUnivs.initFn._@.Lean.Linter.CheckUnivs.3475882223._hygCtx._hyg.2" = crate::linter_init::init_fn_add_check_univs_linter {
+        fn l___private_Lean_Linter_CheckUnivs_0__Lean_Linter_CheckUnivs_initFn_00___x40_Lean_Linter_CheckUnivs_3475882223____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Linter_CheckUnivs_0__Lean_Linter_CheckUnivs_initFn_00___x40_Lean_Linter_CheckUnivs_3475882223____hygCtx___hyg_2____boxed;
+    }
 }
 
 lean_obj::export! {
@@ -264,6 +268,10 @@ lean_obj::export! {
         fn l_Lean_Linter_Coe_shouldWarnOnDeprecatedCoercions(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::lean::data::options::MonadOptions<lean_obj::Obj>) -> lean_obj::Obj;
         red_arg l_Lean_Linter_Coe_shouldWarnOnDeprecatedCoercions___redArg(x1, x2);
     }
+    port "_private.Lean.Linter.Coe.0.Lean.Linter.Coe.initFn._@.Lean.Linter.Coe.650813316._hygCtx._hyg.2" = crate::linter_init::init_fn_add_coe_linter {
+        fn l___private_Lean_Linter_Coe_0__Lean_Linter_Coe_initFn_00___x40_Lean_Linter_Coe_650813316____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Linter_Coe_0__Lean_Linter_Coe_initFn_00___x40_Lean_Linter_Coe_650813316____hygCtx___hyg_2____boxed;
+    }
 }
 
 lean_obj::export! {
@@ -289,6 +297,10 @@ lean_obj::export! {
         fn l___private_Lean_Linter_ConstructorAsVariable_0__Lean_Linter_initFn_00___x40_Lean_Linter_ConstructorAsVariable_4011908533____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
         boxed l___private_Lean_Linter_ConstructorAsVariable_0__Lean_Linter_initFn_00___x40_Lean_Linter_ConstructorAsVariable_4011908533____hygCtx___hyg_4____boxed;
     }
+    port "_private.Lean.Linter.ConstructorAsVariable.0.Lean.Linter.initFn._@.Lean.Linter.ConstructorAsVariable.3137021433._hygCtx._hyg.2" = crate::linter_init::init_fn_add_constructor_name_as_variable {
+        fn l___private_Lean_Linter_ConstructorAsVariable_0__Lean_Linter_initFn_00___x40_Lean_Linter_ConstructorAsVariable_3137021433____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Linter_ConstructorAsVariable_0__Lean_Linter_initFn_00___x40_Lean_Linter_ConstructorAsVariable_3137021433____hygCtx___hyg_2____boxed;
+    }
 }
 
 lean_obj::export! {
@@ -313,6 +325,10 @@ lean_obj::export! {
     port "_private.Lean.Linter.DefProp.0.Lean.Linter.initFn._@.Lean.Linter.DefProp.814211969._hygCtx._hyg.4" = crate::options_startup::init_fn_linter_def_prop {
         fn l___private_Lean_Linter_DefProp_0__Lean_Linter_initFn_00___x40_Lean_Linter_DefProp_814211969____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
         boxed l___private_Lean_Linter_DefProp_0__Lean_Linter_initFn_00___x40_Lean_Linter_DefProp_814211969____hygCtx___hyg_4____boxed;
+    }
+    port "_private.Lean.Linter.DefProp.0.Lean.Linter.DefProp.initFn._@.Lean.Linter.DefProp.3668228144._hygCtx._hyg.2" = crate::linter_init::init_fn_add_def_prop_linter {
+        fn l___private_Lean_Linter_DefProp_0__Lean_Linter_DefProp_initFn_00___x40_Lean_Linter_DefProp_3668228144____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Linter_DefProp_0__Lean_Linter_DefProp_initFn_00___x40_Lean_Linter_DefProp_3668228144____hygCtx___hyg_2____boxed;
     }
 }
 
@@ -911,6 +927,10 @@ lean_obj::export! {
         fn l___private_Lean_Linter_InternalModule_0__Lean_Linter_initFn_00___x40_Lean_Linter_InternalModule_2831130310____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
         boxed l___private_Lean_Linter_InternalModule_0__Lean_Linter_initFn_00___x40_Lean_Linter_InternalModule_2831130310____hygCtx___hyg_4____boxed;
     }
+    port "_private.Lean.Linter.InternalModule.0.Lean.Linter.InternalModule.initFn._@.Lean.Linter.InternalModule.2150894783._hygCtx._hyg.2" = crate::linter_init::init_fn_add_internal_module_linter {
+        fn l___private_Lean_Linter_InternalModule_0__Lean_Linter_InternalModule_initFn_00___x40_Lean_Linter_InternalModule_2150894783____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Linter_InternalModule_0__Lean_Linter_InternalModule_initFn_00___x40_Lean_Linter_InternalModule_2150894783____hygCtx___hyg_2____boxed;
+    }
 }
 
 lean_obj::export! {
@@ -1147,6 +1167,14 @@ lean_obj::export! {
     port "Lean.Linter.MissingDocs.addHandler" = crate::missing_docs::add_handler {
         fn l_Lean_Linter_MissingDocs_addHandler(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name, x2: lean_types::init::prelude::Name, x3: lean_obj::Obj) -> lean_types::lean::environment::LeanEnvironment;
     }
+    port "_private.Lean.Linter.MissingDocs.0.Lean.Linter.MissingDocs.initFn._@.Lean.Linter.MissingDocs.2727349317._hygCtx._hyg.2" = crate::linter_init::init_fn_add_missing_docs {
+        fn l___private_Lean_Linter_MissingDocs_0__Lean_Linter_MissingDocs_initFn_00___x40_Lean_Linter_MissingDocs_2727349317____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Linter_MissingDocs_0__Lean_Linter_MissingDocs_initFn_00___x40_Lean_Linter_MissingDocs_2727349317____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Linter.MissingDocs.0.Lean.Linter.MissingDocs.initFn._@.Lean.Linter.MissingDocs.537855421._hygCtx._hyg.2" = crate::linter_init::init_fn_missing_docs_builtin_handlers_ref {
+        fn l___private_Lean_Linter_MissingDocs_0__Lean_Linter_MissingDocs_initFn_00___x40_Lean_Linter_MissingDocs_537855421____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+        boxed l___private_Lean_Linter_MissingDocs_0__Lean_Linter_MissingDocs_initFn_00___x40_Lean_Linter_MissingDocs_537855421____hygCtx___hyg_2____boxed;
+    }
 }
 
 lean_obj::export! {
@@ -1303,6 +1331,10 @@ lean_obj::export! {
         boxed l_Lean_Linter_unusedSimpArgs___lam__0___boxed;
     }
     global l_Lean_Linter_unusedSimpArgs = crate::constants::unused_simp_args;
+    port "_private.Lean.Linter.UnusedSimpArgs.0.Lean.Linter.initFn._@.Lean.Linter.UnusedSimpArgs.2198311501._hygCtx._hyg.2" = crate::linter_init::init_fn_add_unused_simp_args {
+        fn l___private_Lean_Linter_UnusedSimpArgs_0__Lean_Linter_initFn_00___x40_Lean_Linter_UnusedSimpArgs_2198311501____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Linter_UnusedSimpArgs_0__Lean_Linter_initFn_00___x40_Lean_Linter_UnusedSimpArgs_2198311501____hygCtx___hyg_2____boxed;
+    }
 }
 
 lean_obj::export! {

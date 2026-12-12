@@ -3991,6 +3991,7 @@ lean::importing_flag::IMPORTING_REF
 lean::importing_flag::RUN_INITIALIZERS_REF
 lean::importing_flag::enable_initializers_execution
 lean::importing_flag::initializing
+lean::importing_flag::is_initializer_execution_enabled
 lean::importing_flag::with_importing
 lean::internal_exception_id::get_name
 lean::internal_exception_id::register_internal_exception_id
@@ -7692,4 +7693,3 @@ lean_std::tactic::bv_decide::lrat::parser::parse_lrat_proof
 lean_std::time::format::date_time_format
 lean_std::time::format::plain_date_parse
 lean_std::time::format::to_lean_date_string
-lean::importing_flag::is_initializer_execution_enabled

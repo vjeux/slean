@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: ee533c213f9dd29e
+//! ports.txt fingerprint: cae3ca88cb4ad701
 
 lean_obj::export! {
     module lean_docstring = "Lean.DocString";
@@ -1240,6 +1240,10 @@ lean_obj::export! {
     port "_private.Lean.Elab.DocString.Builtin.0.Lean.Doc.assertTermContents" = crate::elab::doc_string::builtin::contents::assert_term_contents {
         fn l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_assertTermContents(x0: lean_types::lean::parser::types::ParserContext, x1: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
     }
+    port "_private.Lean.Elab.DocString.Builtin.0.Lean.Doc.initFn._@.Lean.Elab.DocString.Builtin.1454002936._hygCtx._hyg.2" = crate::gen_init_builtin::init_fn_1454002936_2 {
+        fn l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_initFn_00___x40_Lean_Elab_DocString_Builtin_1454002936____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_initFn_00___x40_Lean_Elab_DocString_Builtin_1454002936____hygCtx___hyg_2____boxed;
+    }
     global l_Lean_Doc_Data_instTypeNameAttribute = crate::gen_constants::c_l_lean_doc_data_insttypenameattribute;
     global l_Lean_Doc_Data_instTypeNameAttributes = crate::gen_constants::c_l_lean_doc_data_insttypenameattributes;
     global l_Lean_Doc_Data_instTypeNameConst = crate::gen_constants::c_l_lean_doc_data_insttypenameconst;
@@ -1417,6 +1421,10 @@ lean_obj::export! {
     port "_private.Lean.Elab.DocString.Builtin.Keywords.0.Lean.Doc.parserDescrNameHasAtomsUnsafe" = crate::elab::doc_string::builtin::keywords::parser_descr_name_has_atoms_unsafe {
         fn l___private_Lean_Elab_DocString_Builtin_Keywords_0__Lean_Doc_parserDescrNameHasAtomsUnsafe(x0: lean_types::List<lean_obj::LString>, x1: lean_types::init::prelude::Name, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio bool via lean_types::monad::TermM<'_>;
         boxed l___private_Lean_Elab_DocString_Builtin_Keywords_0__Lean_Doc_parserDescrNameHasAtomsUnsafe___boxed;
+    }
+    port "_private.Lean.Elab.DocString.Builtin.Keywords.0.Lean.Doc.initFn._@.Lean.Elab.DocString.Builtin.Keywords.2987720204._hygCtx._hyg.2" = crate::gen_init_keywords::init_fn_2987720204_2 {
+        fn l___private_Lean_Elab_DocString_Builtin_Keywords_0__Lean_Doc_initFn_00___x40_Lean_Elab_DocString_Builtin_Keywords_2987720204____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Elab_DocString_Builtin_Keywords_0__Lean_Doc_initFn_00___x40_Lean_Elab_DocString_Builtin_Keywords_2987720204____hygCtx___hyg_2____boxed;
     }
     global l_Lean_Doc_Data_instTypeNameAtom = crate::gen_constants::c_l_lean_doc_data_insttypenameatom;
 }
