@@ -477,6 +477,15 @@ pub(crate) fn prim_more(
                 r(msg)?
             ))
         })(),
+        // `String.Pos.next s p h` (`lean_string_utf8_next_fast`, the proof erased): the next
+        // position, boxed.
+        ("String.Pos.next", [s, i, _]) => (|| {
+            Ok(format!(
+                "lean_obj::lean_h::string_utf8_next_fast({}, {})",
+                cast("lean_obj::LString", s)?,
+                cast("lean_obj::Nat", i)?
+            ))
+        })(),
         _ => return None,
     })
 }
@@ -2381,5 +2390,57 @@ mod tests {
                 "    fn call_l_lean_iof(a0: &lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = \"l_Lean_ioF\";\n"
             )
         );
+    }
+
+    /// spec 016 FR53: `String.Pos.next` (`lean_string_utf8_next_fast`, the proof erased) and
+    /// `Array.propagateMark` (the types erased, the first array borrowed, the second owned) are
+    /// the generator's `lean_obj::lean_h` calls.
+    #[test]
+    fn closure_calling_pos_next_and_propagate_mark() {
+        let lookup = |_: &Name| None;
+        let constant = |_: &Name| true;
+        let mut lams = Lams::new(&lookup, &constant);
+        let fap = |f: &str, args: Vec<Arg>| Expr::Fap(Name::from_dotted(f), args);
+        let lam = fdecl(
+            "Lean.instInhabitedU.default._lam_0",
+            vec![
+                p(1, true, IrType::Object),
+                p(2, true, IrType::TObject),
+                p(3, true, IrType::Object),
+                p(4, false, IrType::Object),
+            ],
+            vec![
+                Instr::Vdecl(
+                    5,
+                    IrType::Tagged,
+                    fap(
+                        "String.Pos.next",
+                        vec![Arg::Var(1), Arg::Var(2), Arg::Erased],
+                    ),
+                ),
+                Instr::Vdecl(
+                    6,
+                    IrType::Object,
+                    fap(
+                        "Array.propagateMark",
+                        vec![Arg::Erased, Arg::Erased, Arg::Var(3), Arg::Var(4)],
+                    ),
+                ),
+                Instr::Vdecl(
+                    7,
+                    IrType::Object,
+                    Expr::Ctor(ctor("Prod.mk", 0, 2, 0), vec![Arg::Var(5), Arg::Var(6)]),
+                ),
+            ],
+            Terminal::Ret(Arg::Var(7)),
+        );
+        let src = lams.lambda_fn(&lam, "lam_0", false).expect("translated");
+        for call in [
+            "lean_obj::lean_h::string_utf8_next_fast(<lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1)), <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_2)))",
+            "lean_obj::lean_h::array_propagate_mark(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_3), std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_4).clone())",
+        ] {
+            assert!(src.contains(call), "{call}\nnot in\n{src}");
+        }
+        assert!(lams.paps.is_empty(), "nothing imported: {:?}", lams.paps);
     }
 }

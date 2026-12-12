@@ -64,6 +64,21 @@ crate::import! {
     pub fn st_ref_take(r: &Obj) -> Obj = "lean_st_ref_take";
     /// `lean_string_utf8_extract` (`String.Pos.Raw.extract`): the bytes from `b` to `e`.
     pub fn string_utf8_extract(s: &Obj, b: &Obj, e: &Obj) -> Obj = "lean_string_utf8_extract";
+    /// `lean_string_utf8_next_fast_cold`: the position after the character whose (non-ASCII)
+    /// lead byte `c` is at `i`.
+    fn string_utf8_next_fast_cold(i: usize, c: u8) -> Obj = "lean_string_utf8_next_fast_cold";
+}
+
+/// `lean_string_utf8_next_fast` (`String.Pos.next`, the position valid and not the end by the
+/// caller's proof): one past an ASCII byte (the byte at the end being the terminating NUL), else
+/// the runtime's cold path.
+pub fn string_utf8_next_fast(s: &crate::LString, i: &Nat) -> Obj {
+    let i = small_index(i).expect("String.Pos.next: a valid position is a small Nat");
+    let c = s.as_str().as_bytes().get(i).copied().unwrap_or(0);
+    if c & 0x80 == 0 {
+        return Obj::boxed(i + 1);
+    }
+    string_utf8_next_fast_cold(i, c)
 }
 
 /// `lean_string_utf8_get_fast` (`String.decodeChar`, the position valid by the caller's proof):
@@ -457,6 +472,8 @@ mod runtime_entry_tests {
     crate::import! {
         /// `lean_string_utf8_get`: the checked read, the reference for the fast one.
         fn utf8_get(s: &Obj, i: &Obj) -> u32 = "lean_string_utf8_get";
+        /// `lean_string_utf8_next`: the checked step, the reference for the fast one.
+        fn utf8_next(s: &Obj, i: &Obj) -> Obj = "lean_string_utf8_next";
         /// `lean_st_ref_put` (`ST.Prim.Ref.set`), which takes an emptied cell.
         fn st_ref_put(r: &Obj, v: Obj) -> Obj = "lean_st_ref_put";
     }
@@ -482,6 +499,24 @@ mod runtime_entry_tests {
         for i in 0..11u64 {
             let n = Nat::from_u64(i);
             assert_eq!(at(i), utf8_get(&so, n.as_obj()), "byte {i}");
+        }
+    }
+
+    /// `String.Pos.next` (`lean_string_utf8_next_fast`) steps over one-, two-, three- and
+    /// four-byte characters as the runtime's checked step does, at every character boundary but
+    /// the end.
+    #[test]
+    fn pos_next_steps_as_the_runtime() {
+        let s = crate::LString::new("aé∀𝔸z");
+        let so = s.clone().into_obj();
+        for (i, n) in [(0u64, 1usize), (1, 3), (3, 6), (6, 10), (10, 11)] {
+            let p = Nat::from_u64(i);
+            assert_eq!(string_utf8_next_fast(&s, &p).unbox(), Some(n), "at {i}");
+            assert_eq!(
+                utf8_next(&so, p.as_obj()).unbox(),
+                Some(n),
+                "the runtime at {i}"
+            );
         }
     }
 
