@@ -2,23 +2,38 @@
 //! and `registerNamespace`'s check, its entry added by Lean's code).
 
 use lean_containers::SMapExt;
-use lean_obj::{LeanLazy, Obj, Value};
+use lean_obj::{LeanLazy, Nat, Obj, Value};
 use lean_types::init::data::iterators::basic::Iter;
 use lean_types::init::prelude::{Name, NameApi};
 use lean_types::lean::data::s_map::SMap;
 use lean_types::lean::environment::{
     EnvExtensionApi, LeanEnvironment, PersistentEnvExtension, PersistentEnvExtensionApi, Visibility,
 };
-use lean_types::{Boxed, BoxedApi, Prod};
+use lean_types::{Boxed, BoxedApi};
 
 type State = SMap<Name, Boxed<Visibility>>;
 
-lean_obj::import! {
-    /// `SMap.iter s` as `getNamespaces` specializes it (`s.map₁.iter.append s.map₂.iter`: the
-    /// hash map's buckets, then the persistent map's trie), compiler-made
-    /// (`Lean.SMap.iter._at_.Lean.Environment.getNamespaces.spec_0._redArg`; spec 016 FR53 generates
-    /// it from its IR where no compiled original is linked).
-    fn smap_iter(s: State) -> Iter<Obj, Prod<Name, Boxed<Visibility>>> = "l_Lean_SMap_iter___at___00Lean_Environment_getNamespaces_spec__0___redArg";
+/// `SMap.iter s` (Lean/Data/SMap.lean) as `getNamespaces` specializes it
+/// (`Lean.SMap.iter._at_.Lean.Environment.getNamespaces.spec_0._redArg`):
+/// `s.map₁.iter.append s.map₂.iter`, laid out as the compiled specialization builds it. The
+/// hash map (`Raw`: size, buckets) iterates its buckets' association lists, a `Flatten` over
+/// the buckets' `ArrayIterator` (array, position 0) with no inner iterator yet; the persistent
+/// map (its root node) iterates through the zipper `Zipper.prependNode root .done`; `append`
+/// starts in its first iterator (`Append.fst`). `IterM`, `Iter` and `Map`'s state are their one
+/// field.
+fn smap_iter(s: &State) -> Obj {
+    let c = s.as_obj().ctor().expect("an SMap");
+    let (map1, map2) = (c.field(0), c.field(1));
+    let buckets = map1.ctor().expect("a HashMap").field(1).clone();
+    let buckets_it = Obj::new_ctor(0, [buckets, Nat::small(0).into_obj()], 0).finish();
+    let flatten = Obj::new_ctor(0, [buckets_it, Obj::boxed(0)], 0).finish();
+    let zipper = slean_data::data::persistent_hash_map_iter::prepend_node(
+        lean_types::lean::data::persistent_hash_map::Node::from_obj(map2.clone()),
+        lean_types::lean::data::iterators::producers::persistent_hash_map::Zipper::from_obj(
+            Obj::boxed(0),
+        ),
+    );
+    Obj::new_ctor(0, [flatten, zipper], 0).finish()
 }
 
 /// `{}`: the state's `Inhabited` default.
@@ -52,8 +67,7 @@ pub(crate) fn is_namespace_ref(env: &LeanEnvironment, n: &Name) -> bool {
 /// `namespacesExt.getState env |>.iter.map (·.1)` (the state's `SMap.iter`, whose pairs `map`
 /// projects to their names without a state of its own, so the iterator is the `SMap`'s).
 pub fn get_namespaces(env: LeanEnvironment) -> Iter<Obj, Name> {
-    let it = smap_iter(with_state(&env, |s| s.clone()));
-    Iter::from_obj(it.into_obj())
+    Iter::from_obj(with_state(&env, smap_iter))
 }
 
 /// `Environment.registerNamespace env n`: unchanged when `n` is already a public namespace, else
