@@ -1,4 +1,4 @@
-//! spec 016 FR46: Rust for a swapped module's zero-arity closed constants. A constant the module's
+//! spec 016 FR46: Rust for a swapped module's zero-arity closed co                                "{{ let n = <lean_obj::Nat as lean_obj::Value>::cast_ref({}); n.to_u64().unwrap_or_else(|| n.limbs().map_or(0, |l| l[0])) as usize }}",stants. A constant the module's
 //! object holds as static data (an alias the glue would otherwise copy from the original object)
 //! whose IR body is straight-line (constructors with their scalar fields, literals, partial
 //! applications of functions, calls of functions and of other constants, boxing, lean.h's inline
@@ -487,6 +487,10 @@ impl Tr<'_> {
                         let fname = f.to_string();
                         let v = match (fname.as_str(), args.len()) {
                             ("USize.ofNatLT", 2) => Some(format!("{} as usize", nat(0))),
+                            ("USize.ofNat", 1) => Some(format!(
+                                "{{ let n = <lean_obj::Nat as lean_obj::Value>::cast_ref({}); n.to_u64().unwrap_or_else(|| n.limbs().map_or(0, |l| l[0])) as usize }}",
+                                a(0, true)
+                            )),
                             ("Int8.ofNat", 1) => Some(format!("{} as u8", nat(0))),
                             ("Int16.ofNat", 1) => Some(format!("{} as u16", nat(0))),
                             ("Int32.ofNat", 1) => Some(format!("{} as u32", nat(0))),
@@ -501,6 +505,35 @@ impl Tr<'_> {
                             ("String.decEq", 2) => Some(format!(
                                 "(<lean_obj::LString as lean_obj::Value>::cast_ref({}).as_str() == <lean_obj::LString as lean_obj::Value>::cast_ref({}).as_str()) as u8",
                                 a(0, true),
+                                a(1, true)
+                            )),
+                            ("Nat.decLt" | "Nat.blt", 2) => Some(format!(
+                                "(<lean_obj::Nat as lean_obj::Value>::cast_ref({}) < <lean_obj::Nat as lean_obj::Value>::cast_ref({})) as u8",
+                                a(0, true),
+                                a(1, true)
+                            )),
+                            ("Nat.decLe" | "Nat.ble", 2) => Some(format!(
+                                "(<lean_obj::Nat as lean_obj::Value>::cast_ref({}) <= <lean_obj::Nat as lean_obj::Value>::cast_ref({})) as u8",
+                                a(0, true),
+                                a(1, true)
+                            )),
+                            ("Nat.decEq" | "Nat.beq", 2) => Some(format!(
+                                "(<lean_obj::Nat as lean_obj::Value>::cast_ref({}) == <lean_obj::Nat as lean_obj::Value>::cast_ref({})) as u8",
+                                a(0, true),
+                                a(1, true)
+                            )),
+                            ("String.append", 2) => Some(format!(
+                                "lean_obj::Value::into_obj(lean_obj::LString::new(&format!(\"{{}}{{}}\", <lean_obj::LString as lean_obj::Value>::cast_ref({}).as_str(), <lean_obj::LString as lean_obj::Value>::cast_ref({}).as_str())))",
+                                a(0, true),
+                                a(1, true)
+                            )),
+                            ("String.push", 2) => Some(format!(
+                                "lean_obj::Value::into_obj(lean_obj::LString::new(&format!(\"{{}}{{}}\", <lean_obj::LString as lean_obj::Value>::cast_ref({}).as_str(), char::from_u32({}).expect(\"a char\"))))",
+                                a(0, true),
+                                a(1, false)
+                            )),
+                            ("Array.size", 2) => Some(format!(
+                                "lean_obj::Value::into_obj(lean_obj::Nat::from_u64(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref({}).len() as u64))",
                                 a(1, true)
                             )),
                             ("Array.usize", 2) => Some(format!(
@@ -656,10 +689,21 @@ impl Tr<'_> {
                 let alt = alt.body().clone();
                 return self.emit(&alt, out, types, used, flow);
             }
-            // A case on a scalar computed at run time (`isMultiThread ()`): a `match`, each arm a
-            // block ending in its alternative's value.
-            Terminal::Case { x, x_ty, alts, .. } if scalar(x_ty).is_some() => {
-                let _ = writeln!(out, "        match x_{x} {{");
+            // A case on a value computed at run time (`isMultiThread ()`, an `Option` read): a
+            // `match` on the scalar, or on an object's tag as lean.h's `lean_obj_tag` reads it (a
+            // boxed scalar's value, else the constructor index), each arm a block ending in its
+            // alternative's value.
+            Terminal::Case { x, x_ty, alts, .. }
+                if scalar(x_ty).is_some() || matches!(x_ty, IrType::Object | IrType::TObject) =>
+            {
+                if scalar(x_ty).is_some() {
+                    let _ = writeln!(out, "        match x_{x} {{");
+                } else {
+                    let _ = writeln!(
+                        out,
+                        "        match x_{x}.unbox().unwrap_or_else(|| usize::from(x_{x}.tag().expect(\"an object\"))) {{"
+                    );
+                }
                 for alt in alts {
                     let pat = match alt {
                         slean_ir::types::Alt::Ctor(info, _) => info.cidx.to_string(),
@@ -1052,8 +1096,76 @@ mod tests {
                 IrType::UInt8,
                 "lean_some_extern",
             ),
+            ext(
+                "String.append",
+                vec![IrType::Object, IrType::Object],
+                IrType::Object,
+                "lean_string_append",
+            ),
+            ext(
+                "Nat.decLt",
+                vec![IrType::Object, IrType::Object],
+                IrType::UInt8,
+                "lean_nat_dec_lt",
+            ),
         ];
-        let out = run(&[add, query, other], others, &["M.add", "M.mt", "M.other"]);
+        let str_lit = |x: u32, s: &str| {
+            Instr::Vdecl(
+                x,
+                IrType::Object,
+                Expr::Lit(LitVal::Str(s.into()), LitObj(0)),
+            )
+        };
+        let nat_lit = |x: u32, v: u64| {
+            Instr::Vdecl(
+                x,
+                IrType::Object,
+                Expr::Lit(LitVal::Num(Nat::Small(v)), LitObj(0)),
+            )
+        };
+        let s = def(
+            "M.s",
+            0,
+            vec![
+                str_lit(1, "a"),
+                str_lit(2, "b"),
+                Instr::Vdecl(
+                    3,
+                    IrType::Object,
+                    Expr::Fap(n("String.append"), vec![Arg::Var(1), Arg::Var(2)]),
+                ),
+            ],
+            ret(3),
+        );
+        let lt = scalar_const(
+            "M.lt",
+            vec![
+                nat_lit(1, 2),
+                nat_lit(2, 3),
+                Instr::Vdecl(
+                    3,
+                    IrType::UInt8,
+                    Expr::Fap(n("Nat.decLt"), vec![Arg::Var(1), Arg::Var(2)]),
+                ),
+            ],
+            3,
+            IrType::UInt8,
+        );
+        let out = run(
+            &[add, query, other, s, lt],
+            others,
+            &["M.add", "M.mt", "M.other", "M.s", "M.lt"],
+        );
+        assert!(
+            out.fns["c_l_m_s"].contains("format!(\"{}{}\""),
+            "{:?}",
+            out.fns
+        );
+        assert!(
+            out.fns["c_l_m_lt"].contains(") < <lean_obj::Nat"),
+            "{:?}",
+            out.fns
+        );
         assert!(
             out.fns["c_l_m_add"].contains("x_1.wrapping_add(x_2)"),
             "{:?}",
@@ -1465,17 +1577,7 @@ mod tests {
 
     #[test]
     fn what_is_not_straight_line_is_left_out() {
-        let c = def(
-            "M.c",
-            0,
-            vec![],
-            Terminal::Case {
-                tid: n("Bool"),
-                x: 1,
-                x_ty: IrType::Object,
-                alts: vec![],
-            },
-        );
+        let c = def("M.c", 0, vec![], Terminal::Unreachable);
         let derived = def("M.instBEqT", 0, vec![], ret(1));
         let ported = def("M.p", 0, vec![], ret(1));
         let others = Others(HashMap::new());
