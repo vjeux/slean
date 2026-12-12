@@ -227,3 +227,9 @@ pub fn add_size_hyp(
     let hyps = s.relevant_hyps().clone().insert(f);
     s.with_relevant_hyps(hyps)
 }
+
+/// `intToBitVecPass._lam_0`: `Sym.Simp.Methods`' default `pre`/`post`, `fun _ => return .rfl`.
+pub fn int_to_bit_vec_pass_lam_0(_m: &mut lean_types::monad::SimpM<'_>, _e: &Obj) -> Res<Obj> {
+    use lean_types::lean::meta::sym::simp::simp_m::{Result as SResult, ResultApi as _};
+    Ok(SResult::rfl(false, false).into_obj())
+}

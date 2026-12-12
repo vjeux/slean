@@ -517,3 +517,11 @@ pub fn inst_rpc_encodable_with_rpc_ref_of_type_name(
         with_rpc_ref_rpc_decode_closure(inst),
     )
 }
+
+/// `rpcStoreRef._redArg._boxed_const_1`: `instInhabitedRpcRef.default` (`⟨USize.ofNatLT 0 _⟩`, a
+/// `USize`) boxed, a closed constant of the module's initializer (spec 016 FR37: the module's
+/// initializer runs in Rust once every computed constant has a port).
+pub fn rpc_store_ref_boxed_const_1() -> Obj {
+    use lean_types::containers::BoxedApi as _;
+    lean_obj::Value::into_obj(lean_types::Boxed::<usize>::new(0))
+}
