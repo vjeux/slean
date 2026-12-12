@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: e48d8f694d9f9459
+//! ports.txt fingerprint: 3a1f6d019f70a9ed
 
 lean_obj::export! {
     module lean_elab = "Lean.Elab";
@@ -6870,6 +6870,14 @@ lean_obj::export! {
     port "Lean.Meta.getConstUnfoldEqnFor?" = crate::pre_definition::eq_unfold::get_const_unfold_eqn_for_q {
         fn l_Lean_Meta_getConstUnfoldEqnFor_x3f(x0: lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::Option<lean_types::init::prelude::Name> via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Meta_getConstUnfoldEqnFor_x3f___boxed;
+    }
+    port "_private.Lean.Elab.PreDefinition.EqUnfold.0.Lean.Meta.initFn._@.Lean.Elab.PreDefinition.EqUnfold.1356299382._hygCtx._hyg.2" = crate::trace_startup::init_fn_eq_unfold_reserved_name_action {
+        fn l___private_Lean_Elab_PreDefinition_EqUnfold_0__Lean_Meta_initFn_00___x40_Lean_Elab_PreDefinition_EqUnfold_1356299382____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Elab_PreDefinition_EqUnfold_0__Lean_Meta_initFn_00___x40_Lean_Elab_PreDefinition_EqUnfold_1356299382____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Elab.PreDefinition.EqUnfold.0.Lean.Meta.initFn._lam_0._@.Lean.Elab.PreDefinition.EqUnfold.1356299382._hygCtx._hyg.2" = crate::trace_startup::eq_unfold_reserved_name_action {
+        fn l___private_Lean_Elab_PreDefinition_EqUnfold_0__Lean_Meta_initFn___lam__0_00___x40_Lean_Elab_PreDefinition_EqUnfold_1356299382____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: slot, x2: slot cell, x3: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+        boxed l___private_Lean_Elab_PreDefinition_EqUnfold_0__Lean_Meta_initFn___lam__0_00___x40_Lean_Elab_PreDefinition_EqUnfold_1356299382____hygCtx___hyg_2____boxed;
     }
 }
 
