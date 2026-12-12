@@ -113,11 +113,19 @@ pub fn is_unsafe_inductive_decl_ex(d: Declaration) -> bool {
         }
     )
 }
-/// `Declaration.definitionVal! d`; not a definition panics as the original does.
+/// `Declaration.definitionVal! d`; not a definition is the source's `panic!`, returning
+/// `default`.
 pub fn definition_val_bang(d: &Declaration) -> DefinitionVal {
     match d.view() {
         DeclarationView::DefnDecl { val } => val.clone(),
-        _ => crate::exports::lean_declaration::originals::definition_val_bang(d),
+        _ => crate::panic::panic_with_pos(
+            crate::derived::lean_inst_inhabited_definition_val_default(),
+            "Lean.Declaration",
+            "Lean.Declaration.definitionVal!",
+            184,
+            9,
+            "Expected a `Declaration.defnDecl`.",
+        ),
     }
 }
 /// `[``Quot]` and `[``Quot, ``Quot.mk, ``Quot.lift, ``Quot.ind]`: closed lists (spec 002 FR16).
@@ -366,13 +374,34 @@ pub fn has_value(c: &ConstantInfo, allow_opaque: bool) -> bool {
         _ => false,
     }
 }
-/// `ConstantInfo.value! c allowOpaque`; no value panics as the original does.
+/// `ConstantInfo.value! c allowOpaque`; no value is one of the source's `panic!`s
+/// (Lean/Declaration.lean:485-487), returning `default`. The entry is held compiled: the fallback
+/// must not call the compiled `value!`, which is this function once held entries are on.
 pub fn value_bang(c: &ConstantInfo, allow_opaque: bool) -> Expr {
+    let no_value = |line: u64, col: u64, msg: &str| {
+        crate::panic::panic_with_pos(
+            super::expr_consts::inst_inhabited_expr(),
+            "Lean.Declaration",
+            "Lean.ConstantInfo.value!",
+            line,
+            col,
+            msg,
+        )
+    };
     match c.view() {
         ConstantInfoView::DefnInfo { val } => val.value().clone(),
         ConstantInfoView::ThmInfo { val } if allow_opaque => val.value().clone(),
         ConstantInfoView::OpaqueInfo { val } if allow_opaque => val.value().clone(),
-        _ => lean_calls::lean::declaration::value_bang(c, allow_opaque),
+        ConstantInfoView::ThmInfo { .. } => no_value(485, 62, "declaration with value expected"),
+        ConstantInfoView::OpaqueInfo { .. } => no_value(486, 62, "declaration with value expected"),
+        _ => no_value(
+            487,
+            31,
+            &format!(
+                "declaration with value expected, but {} has none",
+                crate::panic::name_str(&ci_name(c))
+            ),
+        ),
     }
 }
 /// `ConstantInfo.hints c`: a definition's, else `opaque`.
@@ -402,11 +431,19 @@ pub fn is_definition(c: &ConstantInfo) -> bool {
 pub fn is_theorem(c: &ConstantInfo) -> bool {
     matches!(c.view(), ConstantInfoView::ThmInfo { .. })
 }
-/// `ConstantInfo.inductiveVal! c`; not an inductive panics as the original does.
+/// `ConstantInfo.inductiveVal! c`; not an inductive is the source's `panic!`
+/// (Lean/Declaration.lean:515), returning `default` (held compiled: see `value_bang`).
 pub fn inductive_val_bang(c: &ConstantInfo) -> InductiveVal {
     match c.view() {
         ConstantInfoView::InductInfo { val } => val.clone(),
-        _ => lean_calls::lean::declaration::inductive_val_bang(c),
+        _ => crate::panic::panic_with_pos(
+            crate::derived::lean_inst_inhabited_inductive_val_default(),
+            "Lean.Declaration",
+            "Lean.ConstantInfo.inductiveVal!",
+            515,
+            9,
+            "Expected a `ConstantInfo.inductInfo`.",
+        ),
     }
 }
 /// `ConstantInfo.all c`: the declarations of its mutual block.

@@ -290,30 +290,18 @@ pub fn get_tag_q(j: Json) -> LOption<LString> {
         _ => LOption::none(),
     }
 }
-fn field_names(names: &LArray<Name>) -> Option<Vec<LString>> {
-    names
-        .iter()
-        .map(|n| match n.view() {
-            NameView::Str { str, .. } => Some(str.clone()),
-            _ => None,
-        })
-        .collect()
-}
 /// The fields of a payload: by name, the payload itself (one field), or an array of `n_fields`.
-fn ctor_fields(
-    payload: Json,
-    n_fields: &Nat,
-    names: &LOption<LArray<Name>>,
-) -> Option<Ex<LArray<Json>>> {
-    Some(match names.get() {
+/// By name, each name's `getString!` (a non-string name is its panic, looking up `""`) then the
+/// lookup, stopping at the first missing field, in the original's order.
+fn ctor_fields(payload: Json, n_fields: &Nat, names: &LOption<LArray<Name>>) -> Ex<LArray<Json>> {
+    match names.get() {
         Some(names) => {
-            // `Name.getString!` panics on a non-string name: the original reports it.
-            let names = field_names(names)?;
             let mut out = Vec::with_capacity(names.len());
-            for n in &names {
-                match get_obj_val_q(payload.clone(), n).view() {
+            for n in names.iter() {
+                let s = super::name::get_string_bang(n);
+                match get_obj_val_q(payload.clone(), &s).view() {
                     ExceptView::Ok { a0 } => out.push(a0.clone()),
-                    ExceptView::Error { a0 } => return Some(Except::error(a0.clone())),
+                    ExceptView::Error { a0 } => return Except::error(a0.clone()),
                 }
             }
             Except::ok(LArray::from_vec(out))
@@ -338,7 +326,7 @@ fn ctor_fields(
                 }
             }
         }
-    })
+    }
 }
 /// `Json.parseTagged json tag nFields fieldNames?`.
 pub fn parse_tagged(
@@ -359,16 +347,11 @@ pub fn parse_tagged(
             ExceptView::Error { a0 } => Except::error(a0.clone()),
         };
     }
-    let payload = match get_obj_val_q(json.clone(), tag).view() {
+    let payload = match get_obj_val_q(json, tag).view() {
         ExceptView::Ok { a0 } => a0.clone(),
         ExceptView::Error { a0 } => return Except::error(a0.clone()),
     };
-    match ctor_fields(payload, &n_fields, names) {
-        Some(r) => r,
-        None => crate::exports::lean_data_json_fromtojson_basic::originals::parse_tagged(
-            json, tag, n_fields, names,
-        ),
-    }
+    ctor_fields(payload, &n_fields, names)
 }
 /// `Json.parseCtorFields json tag nFields fieldNames?`.
 pub fn parse_ctor_fields(
@@ -377,16 +360,11 @@ pub fn parse_ctor_fields(
     n_fields: Nat,
     names: LOption<LArray<Name>>,
 ) -> Ex<LArray<Json>> {
-    let payload = match get_obj_val_q(json.clone(), tag).view() {
+    let payload = match get_obj_val_q(json, tag).view() {
         ExceptView::Ok { a0 } => a0.clone(),
         ExceptView::Error { a0 } => return Except::error(a0.clone()),
     };
-    match ctor_fields(payload, &n_fields, &names) {
-        Some(r) => r,
-        None => crate::exports::lean_data_json_fromtojson_basic::originals::parse_ctor_fields(
-            json, tag, n_fields, names,
-        ),
-    }
+    ctor_fields(payload, &n_fields, &names)
 }
 
 // The instances of Lean/Data/Json/FromToJson/Basic.lean: each is its class's method, a closure.

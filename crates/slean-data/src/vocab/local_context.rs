@@ -208,11 +208,24 @@ pub fn value_q(d: &LocalDecl, allow_nondep: bool) -> LOption<Expr> {
         _ => None,
     })
 }
-/// `LocalDecl.value d allowNondep`; no visible value panics as the original does.
+/// `LocalDecl.value d allowNondep`; no visible value is one of the source's `panic!`s
+/// (Lean/LocalContext.lean:183, 186), returning `default`. The entry is held compiled: the
+/// fallback must not call the compiled `value`, which is this function once held entries are on.
 pub fn value(d: &LocalDecl, allow_nondep: bool) -> Expr {
+    let no_value = |line: u64, msg: &str| {
+        crate::panic::panic_with_pos(
+            super::expr_consts::inst_inhabited_expr(),
+            "Lean.LocalContext",
+            "Lean.LocalDecl.value",
+            line,
+            54,
+            msg,
+        )
+    };
     match d.view() {
         LocalDeclView::Ldecl { value, nondep, .. } if !nondep || allow_nondep => value.clone(),
-        _ => lean_calls::lean::local_context::value(&d, allow_nondep),
+        LocalDeclView::Ldecl { .. } => no_value(186, "dependent let declaration expected"),
+        _ => no_value(183, "let declaration expected"),
     }
 }
 /// `LocalDecl.hasValue d allowNondep`.
@@ -252,11 +265,19 @@ pub fn set_user_name(d: LocalDecl, n: Name) -> LocalDecl {
         ..parts(&d)
     })
 }
-/// `LocalDecl.setBinderInfo d bi`; an `ldecl` panics as the original does.
+/// `LocalDecl.setBinderInfo d bi`; an `ldecl` is the source's `panic!`
+/// (Lean/LocalContext.lean:248), returning `default` (held compiled: see `value`).
 pub fn set_binder_info(d: LocalDecl, bi: BinderInfo) -> LocalDecl {
     match d.view() {
         LocalDeclView::Cdecl { .. } => build(Parts { bi, ..parts(&d) }),
-        _ => lean_calls::lean::local_context::local_decl_set_binder_info(d, bi as u8),
+        _ => crate::panic::panic_with_pos(
+            crate::derived::lean_inst_inhabited_local_decl_default(),
+            "Lean.LocalContext",
+            "Lean.LocalDecl.setBinderInfo",
+            248,
+            38,
+            "unexpected let declaration",
+        ),
     }
 }
 /// `LocalDecl.toExpr d`: its free variable.
@@ -539,11 +560,24 @@ pub fn find_from_user_name_q(l: &LocalContext, n: &Name) -> LOption<LocalDecl> {
 pub fn uses_user_name(l: &LocalContext, n: &Name) -> bool {
     find_from_user_name(l, n).is_some()
 }
-/// `LocalContext.lastDecl l`; empty panics as the original does.
+/// `decls[i]!` out of range: Init's `outOfBounds` panic (Init/GetElem.lean:18), returning `none`.
+fn decl_out_of_bounds() -> LOption<LocalDecl> {
+    crate::panic::panic_with_pos(
+        LOption::from_option(None),
+        "Init.GetElem",
+        "outOfBounds",
+        18,
+        2,
+        "index out of bounds",
+    )
+}
+/// `LocalContext.lastDecl l`: `decls[decls.size - 1]!` (empty: out of bounds). Held compiled:
+/// the fallback must not call the compiled `lastDecl`, which is this function once held entries
+/// are on.
 pub fn last_decl(l: &LocalContext) -> LOption<LocalDecl> {
     let n = size(decls(l));
     if n == 0 {
-        return lean_calls::lean::local_context::last_decl(l);
+        return decl_out_of_bounds();
     }
     at(decls(l), n - 1)
 }
@@ -592,11 +626,12 @@ pub fn lctx_set_type(l: LocalContext, fvar_id: FVarId, t: Expr) -> LocalContext 
 pub fn num_indices(l: LocalContext) -> Nat {
     decls(&l).size().clone()
 }
-/// `LocalContext.getAt? l i`; out of range panics as the original does.
+/// `LocalContext.getAt? l i`: `decls[i]!` (out of range: out of bounds; held compiled, see
+/// `last_decl`).
 pub fn get_at_q(l: &LocalContext, i: &Nat) -> LOption<LocalDecl> {
     match i.to_u64() {
         Some(i) if i < size(decls(l)) => at(decls(l), i),
-        _ => lean_calls::lean::local_context::get_at_q(l, i),
+        _ => decl_out_of_bounds(),
     }
 }
 /// `LocalContext.size l`: the number of declarations.
