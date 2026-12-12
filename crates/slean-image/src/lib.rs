@@ -964,6 +964,7 @@ pub unsafe extern "C" fn slean_import_image_load(
     module_names: b_lean_obj_arg,
     regions: b_lean_obj_arg,
 ) -> lean_obj_res {
+    note_import();
     // SAFETY: compiled Lean calls this with the extern's declared types, the objects borrowed
     // for the call; the dependency regions are the imported parts, mapped for the process.
     unsafe {
@@ -1008,6 +1009,30 @@ pub unsafe extern "C" fn slean_import_image_load(
     }
 }
 
+/// spec 011 FR9: the imports this process started (its `slean_import_image_load` calls). Only a
+/// process's first import saves an image: a later import's environment reaches the objects of
+/// the imports before it, so its snapshot walks them all (a re-import in one process walked
+/// 55,100,874 objects, 1.96 GB, against 1,918,879, 86 MB, for the same set in a fresh process,
+/// and bigger sets ran for many minutes).
+static IMPORTS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+/// Records an import starting (its image lookup).
+fn note_import() {
+    IMPORTS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// Whether the current import is the process's first, the only one that may save an image.
+pub fn first_import() -> bool {
+    IMPORTS.load(std::sync::atomic::Ordering::Relaxed) <= 1
+}
+
+/// Forgets the imports so far, as if the process were new: for tests standing for several
+/// processes.
+#[doc(hidden)]
+pub fn forget_imports() {
+    IMPORTS.store(0, std::sync::atomic::Ordering::Relaxed);
+}
+
 /// `slean_import_image_save (imports : @& Array Import) (opts : @& Options) (trustLevel : UInt32)
 /// (flags : UInt32) (moduleNames : @& Array Name) (regions : @& Array CompactedRegion)
 /// (env : @& Environment) : IO Bool`: snapshot `env` for later identical imports; `false` when
@@ -1047,6 +1072,11 @@ pub unsafe extern "C" fn slean_import_image_save(
             let path = dir.join(format!("{fp}.img"));
             if path.exists() {
                 return Some(());
+            }
+            // spec 011 FR9: a re-import in this process saves nothing.
+            if !first_import() {
+                log_event("reimport", &fp);
+                return None;
             }
             // the first miss of a key only leaves a marker (unless `SLEAN_IMAGES=always`)
             let seen = path.with_extension("seen");
@@ -1090,4 +1120,23 @@ pub fn entry_points() -> [*const (); 2] {
         slean_import_image_load as *const (),
         slean_import_image_save as *const (),
     ]
+}
+
+#[cfg(test)]
+mod import_count_tests {
+    use super::*;
+
+    /// spec 011 FR9: only a process's first import may save: after a second import starts, the
+    /// save is refused (its `reimport` line instead of a marker or an image).
+    #[test]
+    fn only_the_first_import_of_a_process_saves() {
+        forget_imports();
+        assert!(first_import());
+        note_import();
+        assert!(first_import(), "the first import saves");
+        note_import();
+        assert!(!first_import(), "a re-import does not");
+        forget_imports();
+        assert!(first_import());
+    }
 }
