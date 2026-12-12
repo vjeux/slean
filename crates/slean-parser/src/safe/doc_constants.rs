@@ -197,7 +197,12 @@ pub fn arg_val() -> Parser {
 
 static ARG_ANON: LeanLazy<Parser> =
     LeanLazy::new(|| node_with_antiquot(&s("anon"), &n("Arg.anon"), syn::ARG_VAL.get(), false));
-/// `Arg.anon`.
+/// Anonymous positional argument
+#[lean_obj::builtin_doc(
+    decl = "Lean.Doc.Parser.Arg.anon",
+    lean_src = "Lean/DocString/Syntax.lean:404",
+    doc
+)]
 pub fn arg_anon() -> Parser {
     mk_parser(DEFAULT_INFO.get().clone(), arg_anon_lam())
 }
@@ -216,7 +221,12 @@ static ARG_NAMED: LeanLazy<Parser> = LeanLazy::new(|| {
         false,
     )
 });
-/// `Arg.named`.
+/// Named argument
+#[lean_obj::builtin_doc(
+    decl = "Lean.Doc.Parser.Arg.named",
+    lean_src = "Lean/DocString/Syntax.lean:408",
+    doc
+)]
 pub fn arg_named() -> Parser {
     mk_parser(DEFAULT_INFO.get().clone(), arg_named_lam())
 }
@@ -233,7 +243,12 @@ static ARG_NAMED_NO_PAREN: LeanLazy<Parser> = LeanLazy::new(|| {
         false,
     )
 });
-/// `Arg.named_no_paren`.
+/// Named argument
+#[lean_obj::builtin_doc(
+    decl = "Lean.Doc.Parser.Arg.named_no_paren",
+    lean_src = "Lean/DocString/Syntax.lean:412",
+    doc
+)]
 pub fn arg_named_no_paren() -> Parser {
     mk_parser(DEFAULT_INFO.get().clone(), arg_named_no_paren_lam())
 }
@@ -246,7 +261,12 @@ static ARG_FLAG_ON: LeanLazy<Parser> = LeanLazy::new(|| {
         false,
     )
 });
-/// `Arg.flag_on`.
+/// Boolean flag, turned on
+#[lean_obj::builtin_doc(
+    decl = "Lean.Doc.Parser.Arg.flag_on",
+    lean_src = "Lean/DocString/Syntax.lean:417",
+    doc
+)]
 pub fn arg_flag_on() -> Parser {
     mk_parser(DEFAULT_INFO.get().clone(), arg_flag_on_lam())
 }
@@ -259,7 +279,12 @@ static ARG_FLAG_OFF: LeanLazy<Parser> = LeanLazy::new(|| {
         false,
     )
 });
-/// `Arg.flag_off`.
+/// Boolean flag, turned off
+#[lean_obj::builtin_doc(
+    decl = "Lean.Doc.Parser.Arg.flag_off",
+    lean_src = "Lean/DocString/Syntax.lean:422",
+    doc
+)]
 pub fn arg_flag_off() -> Parser {
     mk_parser(DEFAULT_INFO.get().clone(), arg_flag_off_lam())
 }
@@ -289,7 +314,12 @@ static LINK_TARGET_URL: LeanLazy<Parser> = LeanLazy::new(|| {
         false,
     )
 });
-/// `LinkTarget.url`.
+/// A URL target, written explicitly. Use square brackets for a named target.
+#[lean_obj::builtin_doc(
+    decl = "Lean.Doc.Parser.LinkTarget.url",
+    lean_src = "Lean/DocString/Syntax.lean:441",
+    doc
+)]
 pub fn link_target_url() -> Parser {
     mk_parser(DEFAULT_INFO.get().clone(), link_target_url_lam())
 }
@@ -302,7 +332,12 @@ static LINK_TARGET_REF: LeanLazy<Parser> = LeanLazy::new(|| {
         false,
     )
 });
-/// `LinkTarget.ref`.
+/// A named reference to a URL defined elsewhere. Use parentheses to write the URL here.
+#[lean_obj::builtin_doc(
+    decl = "Lean.Doc.Parser.LinkTarget.ref",
+    lean_src = "Lean/DocString/Syntax.lean:446",
+    doc
+)]
 pub fn link_target_ref() -> Parser {
     mk_parser(DEFAULT_INFO.get().clone(), link_target_ref_lam())
 }
