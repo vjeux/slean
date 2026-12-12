@@ -344,6 +344,7 @@ Lean.Elab.Tactic.SolveByElim.evalSolveByElim = elab::tactic::solve_by_elim::expo
 Lean.MVarId.acyclic = meta::tactic::acyclic::exports::acyclic
 Lean.Elab.LibrarySearch.evalExact = elab::tactic::library_search::exports::eval_exact
 Lean.Elab.LibrarySearch.evalApply = elab::tactic::library_search::exports::eval_apply
+Lean.Elab.LibrarySearch.elabExact?Term = elab::tactic::library_search::exports::elab_exact_q_term
 Lean.Elab.Tactic.evalTacticSeqBracketed = elab::tactic::builtin_tactic::exports::eval_tactic_seq_bracketed
 Lean.Elab.Tactic.evalTacticCDot = elab::tactic::builtin_tactic::exports::eval_tactic_c_dot
 Lean.Elab.Tactic.evalFocus = elab::tactic::builtin_tactic::exports::eval_focus
@@ -976,6 +977,7 @@ Lean.Elab.getOptDerivingClasses = elab::deriving::basic::exports::get_opt_derivi
 Lean.Elab.DerivingClassView.getClassName = elab::deriving::basic::exports::get_class_name
 Lean.Elab.applyDerivingHandlers = elab::deriving::basic::exports::apply_deriving_handlers
 Lean.Elab.DerivingClassView.applyHandlers = elab::deriving::basic::exports::apply_handlers
+Lean.Elab.elabDeriving = elab::deriving::basic::exports::elab_deriving
 Lean.Elab.Tactic.Doc.elabTacticExtension = elab::tactic::doc::exports::elab_tactic_extension
 Lean.Elab.Tactic.Doc.elabRegisterTacticTag = elab::tactic::doc::exports::elab_register_tactic_tag
 Lean.Elab.Tactic.Doc.elabPrintTacTags = elab::tactic::doc::exports::elab_print_tac_tags
@@ -1358,7 +1360,6 @@ Lean.Meta.NormCast.instInhabitedNormCastExtension.default = gen_constants::c_l_l
 Lean.Meta.Rewrites.droppedKeys = gen_constants::c_l_lean_meta_rewrites_droppedkeys
 # ---- end of generated constants ----
 # tactics share, Left declarations nothing references (spec 040 FR33): `cargo xtask refscan --module M --all` over Lean's and Mathlib v4.36.0's compiled C (its cache's ir/*.c) found no reference in slean or Mathlib
-# unreferenced (refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Elab.elabDeriving
 # unreferenced (refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Elab.Tactic.Conv.getRhs
 # unreferenced (refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Elab.Tactic.Conv.congr
 # unreferenced (refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Elab.Tactic.Conv.congrArgForall
@@ -1368,7 +1369,6 @@ Lean.Meta.Rewrites.droppedKeys = gen_constants::c_l_lean_meta_rewrites_droppedke
 # unreferenced (refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Elab.Tactic.Conv.PatternMatchState.isReady
 # unreferenced (refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Elab.Tactic.Conv.PatternMatchState.skip
 # unreferenced (refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Elab.Tactic.Conv.PatternMatchState.accept
-# unreferenced (refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Elab.LibrarySearch.elabExact?Term
 # unreferenced (refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Meta.Monotonicity.findMonoThms
 # unreferenced (refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Meta.Monotonicity.defaultFailK
 # unreferenced (refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Meta.Monotonicity.solveMonoCall

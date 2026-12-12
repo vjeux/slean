@@ -326,8 +326,136 @@ pub fn apply_handlers(
     )
 }
 
+/// `elabDeriving`: `deriving (noncomputable)? instance C,* for D,*`. When every target is an
+/// identifier naming no definition, it runs the classes' deriving handlers (under a noncomputable
+/// scope when asked); otherwise it does delta deriving.
+pub fn elab_deriving(
+    m: &mut lean_types::monad::CommandM<'_>,
+    stx: &Syntax,
+) -> Result<(), lean_types::lean::exception::Exception> {
+    use lean_obj::Value as _;
+    use lean_types::lean::declaration::ConstantInfoView;
+    use lean_types::lean::elab::command::scope::ScopeApi as _;
+    if !syntax::is_node_of(stx, &kind_deriving_cmd(), 6) {
+        return throw_unsupported_syntax();
+    }
+    let is_noncomputable = syntax::num_args(&syntax::arg(stx, 1)) == 1;
+    let class_stxs = syntax::sep_args(&syntax::arg(stx, 3));
+    let decls = syntax::sep_args(&syntax::arg(stx, 5));
+    // `liftCoreM <| classes.mapM DerivingClassView.ofSyntax`
+    let views = slean_elab::command::lift_core_m(
+        m,
+        lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::CoreFamily>(
+            vec![LArray::from_vec(class_stxs).into_obj()],
+            0,
+            |_, caps, _| {
+                let stxs = LArray::<Syntax>::cast_ref(&caps[0]);
+                let mut out = Vec::with_capacity(stxs.len());
+                for c in stxs.iter() {
+                    out.push(deriving_class_view_of_syntax(c).map_err(|e| e.into_obj())?);
+                }
+                Ok(LArray::from_vec(out).into_obj())
+            },
+        )
+        .into_obj(),
+    )?;
+    let classes = LArray::<DerivingClassView>::from_obj(views);
+    if decls.iter().all(syntax::is_ident) {
+        // `liftCoreM <| decls.mapM (realizeGlobalConstNoOverloadWithInfo ·)`
+        let names = slean_elab::command::lift_core_m(
+            m,
+            lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::CoreFamily>(
+                vec![LArray::from_vec(decls.clone()).into_obj()],
+                0,
+                |c, caps, _| {
+                    let ids = LArray::<Syntax>::cast_ref(&caps[0]);
+                    let mut out = Vec::with_capacity(ids.len());
+                    for id in ids.iter() {
+                        out.push(
+                            lean_calls::lean::elab::info_tree::main::realize_global_const_no_overload_with_info(
+                                c,
+                                id.clone(),
+                                lean_types::Option::none(),
+                            )
+                            .map_err(|e| e.into_obj())?,
+                        );
+                    }
+                    Ok(LArray::from_vec(out).into_obj())
+                },
+            )
+            .into_obj(),
+        )?;
+        let decl_names = LArray::<Name>::from_obj(names);
+        // `declNames.mapM getConstInfo`: each was just realized, so it is in the environment.
+        let env = {
+            use lean_types::lean::elab::command::StateApi as _;
+            m.with_state(|s| s.env().clone())
+        };
+        let mut any_def = false;
+        for n in decl_names.iter() {
+            let info = lean_calls::lean::environment::environment_find_q_(
+                env.clone(),
+                n.clone(),
+                false,
+            )
+            .get()
+            .cloned()
+            .expect("realizeGlobalConstNoOverloadWithInfo names a declaration of the environment");
+            if matches!(info.view(), ConstantInfoView::DefnInfo { .. }) {
+                any_def = true;
+            }
+        }
+        if any_def {
+            return def_deriving::elab_def_deriving(
+                m,
+                classes,
+                LArray::from_vec(decls),
+                is_noncomputable,
+                lean_types::Option::some(stx.clone()),
+            );
+        }
+        if is_noncomputable {
+            with_scope(
+                m,
+                |sc| sc.with_is_noncomputable(true),
+                |m| {
+                    for cls in classes.iter() {
+                        apply_handlers(m, cls, &decl_names)?;
+                    }
+                    Ok(())
+                },
+            )
+        } else {
+            for cls in classes.iter() {
+                apply_handlers(m, cls, &decl_names)?;
+            }
+            Ok(())
+        }
+    } else {
+        def_deriving::elab_def_deriving(
+            m,
+            classes,
+            LArray::from_vec(decls),
+            is_noncomputable,
+            lean_types::Option::some(stx.clone()),
+        )
+    }
+}
+
+fn kind_deriving_cmd() -> Name {
+    crate::elab::deriving::dotted(&["Lean", "Parser", "Command", "deriving"])
+}
+
 /// Entries for the generated exports (`ports.txt`): Lean's ABI shapes over the functions above.
 pub mod exports {
+    pub fn elab_deriving(
+        m: &mut lean_types::monad::CommandM<'_>,
+        stx: Syntax,
+    ) -> Result<(), lean_types::lean::exception::Exception> {
+        crate::init_ports();
+        super::elab_deriving(m, &stx)
+    }
+
     use super::*;
 
     pub fn apply_deriving_handlers(

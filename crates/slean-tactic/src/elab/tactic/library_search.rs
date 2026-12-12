@@ -1,8 +1,8 @@
 //! `Lean.Elab.Tactic.LibrarySearch` (`Lean/Elab/Tactic/LibrarySearch.lean`): `exact?` and
 //! `apply?`.
+//! The `exact?%` term elaborator searches for its expected type and suggests the term.
 //!
-//! Not ported (the compiled originals run): the `declare_config_elab` elaborator and the
-//! `exact?%` term elaborator.
+//! Not ported (the compiled original runs): the `declare_config_elab` elaborator.
 
 use crate::calls;
 use crate::elab::tactic::basic::get_main_goal;
@@ -29,6 +29,7 @@ use slean_meta::imports::MetaResult;
 static KIND_EXACT_Q: LeanStatic<Name> = LeanStatic::new();
 static KIND_APPLY_Q: LeanStatic<Name> = LeanStatic::new();
 static NAME_APPLY_Q: LeanStatic<Name> = LeanStatic::new();
+static K_EXACT_Q_TERM: LeanStatic<Name> = LeanStatic::new();
 
 fn dotted(parts: &[&str]) -> Name {
     parts.iter().fold(names::anonymous(), |n, s| {
@@ -41,6 +42,7 @@ pub fn init() {
     KIND_EXACT_Q.set(dotted(&["Lean", "Parser", "Tactic", "exact?"]));
     KIND_APPLY_Q.set(dotted(&["Lean", "Parser", "Tactic", "apply?"]));
     NAME_APPLY_Q.set(names::simple("apply?"));
+    K_EXACT_Q_TERM.set(dotted(&["Lean", "Parser", "Syntax", "exact?"]));
 }
 
 fn meta<'a, 'b>(t: &'a mut TacticM<'b>) -> &'a mut MetaM<'b> {
@@ -282,9 +284,105 @@ pub fn eval_apply(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     eval(t, stx, KIND_APPLY_Q.get(), false)
 }
 
+/// `elabExact?Term`: `exact?%`: a fresh goal for the expected type (after `intros`) solved by
+/// `librarySearch` with its defaults, the solution suggested; a labeled sorry when it fails.
+pub fn elab_exact_q_term(
+    t: &mut lean_types::monad::TermM<'_>,
+    stx: &Syntax,
+    expected: lean_types::Option<Expr>,
+) -> MetaResult<Expr> {
+    use lean_obj::Value as _;
+    use lean_types::lean::metavar_context::MetavarKind;
+    use slean_meta::basic::MetaOps as _;
+    if !syntax::is_of_kind(stx, K_EXACT_Q_TERM.get()) || syntax::num_args(stx) != 1 {
+        return throw_unsupported_syntax();
+    }
+    // `withExpectedType expectedType? fun expectedType => …`
+    slean_elab::term::term_elab_m::try_postpone_if_none_or_mvar(t, expected.clone())?;
+    let Some(expected_type) = expected.get().cloned() else {
+        let msg = calls::string_to_message_data("expected type must be known");
+        return throw_error(t.inner_mut(), msg);
+    };
+    let m: &mut MetaM<'_> = t.inner_mut();
+    let goal = calls::mk_fresh_expr_mvar(
+        m,
+        expected_type.clone(),
+        MetavarKind::Natural,
+        names::anonymous(),
+    )?;
+    let lean_types::lean::expr::ExprView::Mvar { mvar_id: goal_id } = goal.view() else {
+        unreachable!("mkFreshExprMVar returns a metavariable")
+    };
+    let goal_id = goal_id.clone();
+    let (_, introd) = crate::meta::tactic::intro::intros(m, &goal_id)?;
+    let introd2 = introd.clone();
+    let stx = stx.clone();
+    m.with_mvar_context(&introd2, move |m| {
+        // `librarySearch introdGoal`'s defaults: `solveByElim [] (maxDepth := 6) (exfalso := false)`
+        // and every failure allowed.
+        let tactic = Closure::from_monadic_fn_local::<MetaFamily>(1, |m, mut args| {
+            let goals = List::<MVarId>::from_obj(args.pop().expect("one argument"));
+            crate::meta::tactic::library_search::solve_by_elim(
+                m,
+                List::nil(),
+                false,
+                goals,
+                Nat::from_u64(6),
+                false,
+                false,
+            )
+            .map(|l| l.into_obj())
+            .map_err(|e: Exception| e.into_obj())
+        });
+        let allow_failure =
+            Closure::from_monadic_fn_local::<MetaFamily>(1, |_, _| Ok(Obj::boxed(1)));
+        let res = crate::meta::tactic::library_search::library_search(
+            m,
+            &introd,
+            &tactic.into_obj(),
+            &allow_failure.into_obj(),
+            &Nat::from_u64(10),
+            true,
+            false,
+        )?;
+        match res {
+            Some(suggestions) => {
+                let msg = if suggestions.is_empty() {
+                    "`exact?%` didn't find any relevant lemmas"
+                } else {
+                    "`exact?%` could not close the goal. Try `by apply?` to see partial suggestions."
+                };
+                slean_core::rt::log::log_error(m, calls::string_to_message_data(msg))?;
+                calls::mk_labeled_sorry(m, expected_type, true, true)
+            }
+            None => {
+                let shown = calls::head_beta(m.instantiate_mvars(goal.clone()));
+                lean_calls::lean::meta::tactic::try_this::add_term_suggestion(
+                    m,
+                    stx,
+                    shown,
+                    lean_types::Option::none(),
+                    lean_obj::LString::new("Try this:"),
+                    lean_types::Option::none(),
+                )?;
+                Ok(m.instantiate_mvars(goal))
+            }
+        }
+    })
+}
+
 /// Entries for the generated exports (`ports.txt`): Lean's ABI shapes over the functions above.
 pub mod exports {
     use super::*;
+
+    pub fn elab_exact_q_term(
+        t: &mut lean_types::monad::TermM<'_>,
+        stx: Syntax,
+        expected: lean_types::Option<Expr>,
+    ) -> MetaResult<Expr> {
+        crate::init_ports();
+        super::elab_exact_q_term(t, &stx, expected)
+    }
 
     #[lean_obj::builtin_tactic(
         "Lean.Parser.Tactic.exact?",
