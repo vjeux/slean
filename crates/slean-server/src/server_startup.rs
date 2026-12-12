@@ -370,3 +370,153 @@ mod rpc_handlers {
         pub pap fn get_interactive_goals() -> lean_obj::closure::Closure = "l_Lean_Server_FileWorker_getInteractiveGoals___boxed" / 3;
     }
 }
+
+// src/Lean/Server/FileWorker.lean
+slean_data::builtin_options! {
+    namespace "Lean.Server.FileWorker";
+    init_fn_server_report_delay_ms = "server.reportDelayMs": Nat = 200,
+        "(server) time in milliseconds to wait before reporting progress and diagnostics on document edit in order to reduce flickering\n\nThis option can only be set on the command line, not in the lakefile or via `set_option`.";
+}
+
+/// `mkMapDeclarationExtension`'s default `exportEntriesFn env s`: the entries of declarations the
+/// environment has (`skipRealize := false`), the exported and server levels only those it has
+/// when exporting (one array for both).
+fn map_declaration_export(env: Obj, s: &Obj) -> Obj {
+    use lean_obj::Value as _;
+    use lean_types::init::prelude::Name;
+    use lean_types::lean::environment::{LeanEnvironment, OLeanEntries, OLeanEntriesApi as _};
+    use lean_types::{Prod, ProdApi as _};
+    let env = LeanEnvironment::from_obj(env);
+    let exporting = lean_calls::lean::environment::set_exporting(env.clone(), true);
+    let pairs: Vec<(Obj, Obj)> =
+        lean_containers::tree_map::raw::foldl(s, Vec::new(), |mut acc, k, v| {
+            acc.push((k.clone(), v.clone()));
+            acc
+        });
+    let all: Vec<Obj> = pairs
+        .into_iter()
+        .filter(|(n, _)| {
+            lean_calls::lean::environment::contains(env.clone(), Name::cast_ref(n).clone(), false)
+        })
+        .map(|(n, v)| Prod::<Obj, Obj>::new(n, v).into_obj())
+        .collect();
+    let exported: Vec<Obj> = all
+        .iter()
+        .filter(|p| {
+            let n = Prod::<Obj, Obj>::cast_ref(p).fst().clone();
+            lean_calls::lean::environment::contains(exporting.clone(), Name::from_obj(n), false)
+        })
+        .cloned()
+        .collect();
+    let exported = lean_obj::LArray::from_iter(exported);
+    let all = lean_obj::LArray::from_iter(all);
+    OLeanEntries::<lean_obj::LArray<Obj>>::mk(exported.clone(), exported, all).into_obj()
+}
+
+/// `src/Lean/Server/Rpc/RequestHandling.lean`'s `builtin_initialize userRpcProcedures :
+/// MapDeclarationExtension Name ← mkMapDeclarationExtension`: its `initFn` (`asyncMode := .async
+/// .mainEnv`, `logWrites := false`, `exportEntriesFn` the default, its `_lam_0`).
+pub fn init_fn_user_rpc_procedures() -> Result<Obj, IoError> {
+    use lean_obj::Value as _;
+    use lean_types::lean::environment::{AsyncBranch, AsyncMode, AsyncModeApi as _};
+    lean_calls::lean::env_extension::mk_map_declaration_extension::<Obj>(
+        lean_obj::Shared::new(slean_core::rt::names::name(&[
+            "Lean",
+            "Server",
+            "userRpcProcedures",
+        ]))
+        .into_inner(),
+        AsyncMode::r#async(AsyncBranch::MainEnv),
+        false,
+        lean_obj::Shared::new(user_rpc_procedures_export().into_obj()).into_inner(),
+    )
+    .map(lean_obj::Value::into_obj)
+}
+
+/// `userRpcProcedures`'s `exportEntriesFn`, the default (`initFn._lam_0`).
+pub fn user_rpc_procedures_lam_0(env: Obj, s: &Obj) -> Obj {
+    map_declaration_export(env, s)
+}
+
+/// `RequestHandling.lean`'s `builtin_initialize registerLspRequestHandler "$/lean/rpc/call"
+/// Lsp.RpcCallParams Json handleRpcCall`: its `initFn`, through the ported
+/// `registerLspRequestHandler` at the `FromJson`/`FileSource` instances of `RpcCallParams` and
+/// `ToJson Json`.
+pub fn init_fn_rpc_call_handler() -> Result<Obj, IoError> {
+    use lean_obj::Value as _;
+    use lean_types::OptionApi as _;
+    let sh = |o: Obj| lean_obj::Shared::new(o).into_inner();
+    crate::server::requests::register_lsp_request_handler(
+        lean_obj::Shared::new(lean_obj::LString::new("$/lean/rpc/call")).into_inner(),
+        lean_obj::Value::from_obj(sh(lsp_insts::FROM_JSON_RPC_CALL_PARAMS.get().clone())),
+        lean_obj::Value::from_obj(sh(lsp_insts::FILE_SOURCE_RPC_CALL_PARAMS.get().clone())),
+        lean_obj::Value::from_obj(sh(lsp_insts::TO_JSON_JSON.get().clone())),
+        sh(handle_rpc_call().into_obj()),
+        lean_types::Option::none(),
+    )
+}
+
+mod lsp_insts {
+    lean_obj::global! {
+        pub static FROM_JSON_RPC_CALL_PARAMS: lean_obj::Obj = "l_Lean_Lsp_instFromJsonRpcCallParams";
+        pub static FILE_SOURCE_RPC_CALL_PARAMS: lean_obj::Obj = "l_Lean_Lsp_instFileSourceRpcCallParams";
+        pub static TO_JSON_JSON: lean_obj::Obj = "l_Lean_instToJsonJson";
+    }
+}
+
+/// `RequestHandling.lean`'s `builtin_initialize registerBuiltinAttribute { name :=
+/// `server_rpc_method, descr := "…", applicationTime := .afterCompilation, add := fun decl _
+/// attrKind => do ensureAttrDeclIsMeta `server_rpc_method decl attrKind; registerRpcProcedure
+/// decl }`: its `initFn` (`ref` its own name, `erase` the default).
+pub fn init_fn_server_rpc_method_attr() -> Result<Obj, IoError> {
+    let s = |n: lean_types::init::prelude::Name| lean_obj::Shared::new(n).into_inner();
+    let r = slean_core::rt::names::hygienic_private_name(
+        &["Lean", "Server", "Rpc", "RequestHandling"],
+        &["Lean", "Server", "initFn"],
+        1988373275,
+        2,
+    );
+    let attr = s(slean_core::rt::names::name(&["server_rpc_method"]));
+    slean_meta::startup::register_builtin_attribute(
+        s(r),
+        attr.clone(),
+        "Marks a function as a Lean server RPC method.\n    Shorthand for `registerRpcProcedure`.\n    The function must have type `α → RequestM (RequestTask β)` with\n    `[RpcEncodable α]` and `[RpcEncodable β]`.",
+        lean_types::lean::attributes::AttributeApplicationTime::AfterCompilation,
+        server_rpc_method_add(attr.clone().into_obj()),
+        server_rpc_method_erase(attr.into_obj()),
+    )
+}
+
+/// `server_rpc_method`'s `add` (`initFn._lam_0`, over the attribute's name).
+pub fn server_rpc_method_attr_add(
+    m: &mut lean_types::monad::CoreM<'_>,
+    attr: Obj,
+    decl: Obj,
+    _stx: &Obj,
+    kind: u8,
+) -> Result<Obj, lean_types::lean::exception::Exception> {
+    let decl = lean_types::init::prelude::Name::from_obj(decl);
+    lean_calls::lean::attributes::ensure_attr_decl_is_meta(
+        m,
+        lean_types::init::prelude::Name::from_obj(attr),
+        decl.clone(),
+        kind,
+    )?;
+    crate::server::rpc::request_handling::register_rpc_procedure(m, decl)
+}
+
+/// `server_rpc_method`'s default `erase` (`initFn._lam_1`): the attribute cannot be erased.
+pub fn server_rpc_method_attr_erase(
+    m: &mut lean_types::monad::CoreM<'_>,
+    attr: Obj,
+    _decl: &Obj,
+) -> Result<Obj, lean_types::lean::exception::Exception> {
+    slean_meta::startup::attr_cannot_be_erased(m, &attr)
+}
+
+lean_obj::import! {
+    pap fn user_rpc_procedures_export() -> lean_obj::closure::Closure = "l___private_Lean_Server_Rpc_RequestHandling_0__Lean_Server_initFn___lam__0_00___x40_Lean_Server_Rpc_RequestHandling_2946836025____hygCtx___hyg_2____boxed" / 2;
+    pap fn handle_rpc_call() -> lean_obj::closure::Closure = "l_Lean_Server_handleRpcCall___boxed" / 3;
+    pap fn server_rpc_method_add(attr: Obj) -> lean_obj::closure::Closure = "l___private_Lean_Server_Rpc_RequestHandling_0__Lean_Server_initFn___lam__0_00___x40_Lean_Server_Rpc_RequestHandling_1988373275____hygCtx___hyg_2____boxed" / 7;
+    pap fn server_rpc_method_erase(attr: Obj) -> lean_obj::closure::Closure = "l___private_Lean_Server_Rpc_RequestHandling_0__Lean_Server_initFn___lam__1_00___x40_Lean_Server_Rpc_RequestHandling_1988373275____hygCtx___hyg_2____boxed" / 5;
+}
