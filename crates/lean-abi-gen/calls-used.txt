@@ -4992,7 +4992,6 @@ lean::meta::synth_instance::SYNTH_INSTANCE_CONFIG
 lean::meta::synth_instance::get_instances
 lean::meta::synth_instance::get_max_heartbeats
 lean::meta::synth_instance::meta_synth_instance
-lean::meta::synth_instance::panic_cache_hit_differs
 lean::meta::synth_instance::synth_instance_q
 lean::meta::synth_instance::try_synth_instance
 lean::meta::tactic::ac::main::rewrite_unnormalized_refl

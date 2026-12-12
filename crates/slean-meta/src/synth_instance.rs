@@ -1441,7 +1441,7 @@ fn check_hit(
             fmt_abst(served),
             fresh
         );
-        lean::panic_cache_hit_differs(&LString::new(&msg));
+        panic_cache_hit_differs(&msg);
     }
     Ok(())
 }
@@ -2339,4 +2339,17 @@ pub mod cache {
             }
         });
     }
+}
+
+/// `panicCacheHitDiffers msg` (private, `@[noinline]`, SynthInstance.lean:1197): `panic! msg` in
+/// `BaseIO`, Lean's panic message at the declaration and position the compiled code names.
+fn panic_cache_hit_differs(msg: &str) {
+    use lean_types::init::prelude::InhabitedApi as _;
+    let text = format!(
+        "PANIC at _private.Lean.Meta.SynthInstance.0.Lean.Meta.panicCacheHitDiffers Lean.Meta.SynthInstance:1198:9: {msg}"
+    );
+    let _: lean_obj::Nat = lean_calls::init::prelude::panic_core(
+        &lean_types::init::prelude::Inhabited::mk(lean_obj::Nat::small(0)),
+        LString::new(&text),
+    );
 }
