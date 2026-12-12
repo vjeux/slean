@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 6c5ccb014d9b523d
+//! ports.txt fingerprint: a00df6b95f5b66e5
 
 lean_obj::export! {
     module lean = "Lean";
@@ -15890,6 +15890,16 @@ lean_obj::export! {
     port "Lean.Expr.hasUnusedForallBindersWhere" = crate::util::misc::has_unused_forall_binders_where {
         fn l_Lean_Expr_hasUnusedForallBindersWhere(x0: lean_obj::Obj, x1: lean_types::lean::expr::Expr) -> bool;
         boxed l_Lean_Expr_hasUnusedForallBindersWhere___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_data_lsp_window_pending;
+    port "Lean.Option.fromJson?._at_.Lean.Lsp.instFromJsonShowMessageResponse.spec_0" = crate::inst_lambdas::show_message_response_from_json {
+        fn l_Lean_Option_fromJson_x3f___at___00Lean_Lsp_instFromJsonShowMessageResponse_spec__0(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Option.toJson._at_.Lean.Lsp.instToJsonShowMessageResponse.spec_0" = crate::inst_lambdas::show_message_response_to_json {
+        fn l_Lean_Option_toJson___at___00Lean_Lsp_instToJsonShowMessageResponse_spec__0(x0: lean_obj::Obj) -> lean_obj::Obj;
     }
 }
 
