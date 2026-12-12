@@ -73,6 +73,12 @@ impl Name {
         &self.0
     }
 
+    /// The address of the name's components, the same for every clone of it: an identity for
+    /// caches that keep a clone alive (so the address is not reused).
+    pub fn addr(&self) -> usize {
+        Arc::as_ptr(&self.0) as *const Comp as usize
+    }
+
     pub fn is_anonymous(&self) -> bool {
         self.0.is_empty()
     }
