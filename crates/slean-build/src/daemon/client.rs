@@ -294,6 +294,13 @@ fn spawn_daemon(ctx: &ClientContext, socket: &Path) -> Option<std::process::Chil
         .arg("--detach")
         .env_clear()
         .envs(ctx.env.iter().map(|(k, v)| (k, v)))
+        // A daemon reads import images but leaves writing them to cold runs (spec 011 FR8): it may
+        // import an import set again, and that snapshot would walk the first import's objects too.
+        .envs(
+            ctx.var("SLEAN_IMAGES")
+                .is_none()
+                .then_some(("SLEAN_IMAGES", "load")),
+        )
         .current_dir(&ctx.cwd)
         .stdin(std::process::Stdio::null())
         .stdout(log.try_clone().ok()?)
