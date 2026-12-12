@@ -6724,3 +6724,100 @@ pub fn inst_to_snapshot_tree_tactic_finished_snapshot_lam_1(
         .collect();
     Obj::new_ctor(0, [element, LArray::from_vec(children).into_obj()], 0).finish()
 }
+
+/// `Term.withRestoreOrSaveFull reusableResult? tacSnap? act` (Lean/Elab/Term/TermElabM.lean),
+/// Meta's and Core's layers inlined (`controlAt MetaM … Meta.withRestoreOrSaveFull`): with a
+/// reusable result, its Term state is set (the new tactic snapshot resolved with the old one),
+/// then its Meta and Core states and heartbeats, and `act` is skipped; otherwise `act` runs under
+/// `tacSnap?` and the full state comes back, the heartbeats `act` used included.
+pub fn with_restore_or_save_full<A: Clone>(
+    m: &mut TermM<'_>,
+    reusable: Option<(A, lean_types::lean::elab::term::term_elab_m::TermSavedState)>,
+    tac_snap: LOption<
+        lean_types::lean::language::basic::SnapshotBundle<
+            lean_types::lean::elab::term::term_elab_m::TacticParsedSnapshot,
+        >,
+    >,
+    act: impl FnOnce(&mut TermM<'_>) -> TermResult<A>,
+) -> TermResult<(A, lean_types::lean::elab::term::term_elab_m::TermSavedState)> {
+    use lean_types::lean::core_m::{
+        ContextApi as _, SavedState as CoreSavedState, SavedStateApi as _,
+    };
+    use lean_types::lean::elab::term::term_elab_m::{TermSavedState, TermSavedStateApi as _};
+    use lean_types::lean::language::basic::{SnapshotBundleApi as _, SyntaxGuardedApi as _};
+    use lean_types::lean::meta::basic::{SavedState as MetaSavedState, SavedStateApi as _};
+    if let Some((_, state)) = &reusable {
+        let elab = state.elab().clone();
+        m.state().update(|_| elab);
+        if let Some(snap) = tac_snap.get() {
+            match snap.old_q().get() {
+                None => {
+                    return throw_error(
+                        m,
+                        lean_calls::lean::message::string_to_message_data(LString::new(
+                            "withRestoreOrSaveFull: expected old snapshot in `tacSnap?`",
+                        )),
+                    );
+                }
+                Some(old) => {
+                    let v =
+                        lean_types::lean::elab::term::term_elab_m::TacticParsedSnapshot::from_obj(
+                            crate::language::basic::get(
+                                lean_types::lean::language::basic::SnapshotTask::<Obj>::from_obj(
+                                    old.val().clone().into_obj(),
+                                ),
+                            ),
+                        );
+                    let _ = lean_calls::init::system::promise::resolve(v, snap.new());
+                }
+            }
+        }
+    }
+    let ctx = m.ctx().clone().with_tac_snap_q(tac_snap);
+    let (a, meta_saved) = m.with_ctx(&ctx, |m| {
+        // Meta
+        if let Some((_, state)) = &reusable {
+            let meta = state.meta().meta().clone();
+            m.inner_mut().state().update(|_| meta);
+        }
+        // Core
+        let (a, core_saved) = match &reusable {
+            Some((val, state)) => {
+                use lean_types::init::prelude::InhabitedApi as _;
+                if m.inner().inner().ctx().is_recording_deps() {
+                    let _: lean_obj::Nat = lean_calls::init::prelude::panic_core(
+                        &lean_types::init::prelude::Inhabited::mk(lean_obj::Nat::small(0)),
+                        LString::new(
+                            "PANIC at Lean.Core.withRestoreOrSaveFull Lean.CoreM:559:4: assertion violation: !( __do_lift._@.Lean.CoreM.805701171._hygCtx._hyg.57.0 ).isRecordingDeps\n    ",
+                        ),
+                    );
+                    return Err(lean_calls::lean::exception::INST_INHABITED_EXCEPTION
+                        .get()
+                        .default()
+                        .clone());
+                }
+                let saved: CoreSavedState = state.meta().core().clone();
+                let to_state = saved.to_state().clone();
+                m.inner_mut().inner_mut().state().update(|_| to_state);
+                let _ = lean_calls::init::system::io::add_heartbeats(saved.passed_heartbeats());
+                (val.clone(), saved)
+            }
+            None => {
+                let start = lean_calls::init::system::io::get_num_heartbeats();
+                let a = act(m)?;
+                let s = m
+                    .inner()
+                    .inner()
+                    .with_state(|s: &lean_types::lean::core_m::State| s.clone());
+                let stop = lean_calls::init::system::io::get_num_heartbeats();
+                (a, CoreSavedState::mk(s, stop.sub(&start)))
+            }
+        };
+        let meta = m
+            .inner()
+            .with_state(|s: &lean_types::lean::meta::basic::State| s.clone());
+        Ok((a, MetaSavedState::mk(core_saved, meta)))
+    })?;
+    let elab = m.with_state(|s| s.clone());
+    Ok((a, TermSavedState::mk(meta_saved, elab)))
+}

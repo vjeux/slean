@@ -1844,8 +1844,7 @@ lean::elab::decl_util::expand_opt_decl_sig
 lean::elab::decl_util::forall_telescope_compatible_aux
 lean::elab::decl_util::sort_decl_level_params
 lean::elab::declaration::set_decl_name
-lean::elab::declaration_range::add_declaration_ranges_for_builtin
-lean::elab::declaration_range::add_declaration_ranges_from_syntax
+lean::elab::declaration_range::get_declaration_selection_ref
 lean::elab::def_view::INST_TO_SNAPSHOT_TREE_BODY_PROCESSED_SNAPSHOT
 lean::elab::def_view::INST_TO_SNAPSHOT_TREE_DEFS_PARSED_SNAPSHOT
 lean::elab::def_view::mark_def_eq
@@ -2423,7 +2422,6 @@ lean::elab::term::term_elab_m::with_decl_name
 lean::elab::term::term_elab_m::with_info_context_prime
 lean::elab::term::term_elab_m::with_level_names
 lean::elab::term::term_elab_m::with_push_macro_expansion_stack
-lean::elab::term::term_elab_m::with_restore_or_save_full
 lean::elab::term::term_elab_m::with_term_info_context_prime
 lean::elab::term::term_elab_m::without_auto_bound_implicit
 lean::elab::term::term_elab_m::without_err_to_sorry_imp

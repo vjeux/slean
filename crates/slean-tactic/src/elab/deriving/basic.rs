@@ -871,9 +871,6 @@ mod process {
     type R<T> = Result<T, Exception>;
 
     lean_obj::import! {
-        /// `addDeclarationRangesFromSyntax declName rangeStx selectionRangeStx` at `TermElabM`.
-        fn add_declaration_ranges_from_syntax(m: &mut TermM<'_>, decl: Name, stx: &Syntax, sel: &Syntax) -> Result<Obj, Exception> =
-            "l_Lean_Elab_addDeclarationRangesFromSyntax___at___00Lean_Elab_Term_processDefDeriving_spec__11"(decl, stx, sel, m..6);
         /// `addDecl decl forceExpose`.
         fn add_decl(m: &mut CoreM<'_>, d: Declaration, force_expose: bool) -> Result<Obj, Exception> =
             "l_Lean_addDecl"(d, force_expose, m..2);
@@ -1346,7 +1343,12 @@ mod process {
                 use lean_types::lean::core_m::ContextApi as _;
                 m.inner().inner().ctx().r#ref().clone()
             };
-            add_declaration_ranges_from_syntax(m, inst_name, &r, &Syntax::missing())?;
+            slean_elab::log::add_declaration_ranges_from_syntax(
+                m,
+                inst_name,
+                &r,
+                &Syntax::missing(),
+            );
             Ok(())
         })
     }
