@@ -38,9 +38,6 @@ fn cat(parts: Vec<MessageData>) -> MessageData {
 }
 
 lean_obj::import! {
-    /// `liftMacroM x` at `PrecheckM`, as `precheck` specializes it.
-    fn lift_macro_m(m: &mut PrecheckM<'_>, x: Obj) -> Result<Obj, Exception> =
-        "l_Lean_Elab_liftMacroM___at___00Lean_Elab_Term_Quotation_precheck_spec__0___redArg"(x, m..7);
     /// `expandMacro? stx` as a `MacroM` action.
     pap fn expand_macro_q_pap(stx: Obj) -> lean_obj::closure::Closure = "l_Lean_Macro_expandMacro_x3f___boxed" / 3;
 }
@@ -232,7 +229,8 @@ pub fn precheck(m: &mut PrecheckM<'_>, stx: &Syntax) -> R<()> {
     if !has_quoted_ident(stx) {
         return Ok(());
     }
-    let expanded = lift_macro_m(m, expand_macro_q_pap(stx.clone().into_obj()).into_obj())?;
+    let expanded =
+        crate::util::lift_macro_m(m, &expand_macro_q_pap(stx.clone().into_obj()).into_obj())?;
     let expanded: lean_types::Option<Syntax> = Value::from_obj(expanded);
     if let Some(stx2) = expanded.get() {
         return precheck(m, stx2);

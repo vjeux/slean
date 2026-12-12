@@ -572,6 +572,38 @@ pub fn init_fn_no_expose_attr() -> Result<Obj, IoError> {
     )
 }
 
+/// `MutualDef`'s `expose` attribute `initFn`'s doc string (`@[builtin_doc]`, the
+/// `_regBuiltin….docString_1` entry): `addBuiltinDocString` on the `initFn`'s name (spec 002 FR24).
+pub fn init_fn_expose_attr_doc() -> Result<(), IoError> {
+    mutual_def_attr_doc(
+        2791506682,
+        "Makes the bodies of definitions available to importing modules.\n\nThis only has an effect if both the module the definition is defined in and the importing module\nhave the module system enabled.",
+    )
+}
+
+/// `MutualDef`'s `no_expose` attribute `initFn`'s doc string: as `expose`'s.
+pub fn init_fn_no_expose_attr_doc() -> Result<(), IoError> {
+    mutual_def_attr_doc(
+        4023349454,
+        "Negates a previous `@[expose]` attribute. This is useful for declaring definitions that shouldn't.\nbe exposed in a section tagged `@[expose]`\n\nThis only has an effect if both the module the definition is defined in and the importing module\nhave the module system enabled.",
+    )
+}
+
+/// `addBuiltinDocString` on `MutualDef`'s attribute `initFn` of hygiene context `ctx`.
+fn mutual_def_attr_doc(ctx: u64, doc: &str) -> Result<(), IoError> {
+    let n = hygienic_private_name(
+        &["Lean", "Elab", "MutualDef"],
+        &["Lean", "Elab", "initFn"],
+        ctx,
+        2,
+    );
+    lean_calls::lean::doc_string::extension::add_builtin_doc_string(
+        lean_obj::Shared::new(n).into_inner(),
+        lean_obj::Shared::new(lean_obj::LString::new(doc)).into_inner(),
+    )
+    .map(drop)
+}
+
 /// `registerBuiltinAttribute` for `MutualDef`'s two attributes, `ref` its initFn's name.
 fn mutual_def_attr(
     ctx: u64,

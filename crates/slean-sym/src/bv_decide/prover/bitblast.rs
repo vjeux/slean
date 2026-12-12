@@ -266,9 +266,20 @@ lean_obj::import! {
     /// `instDecidableEqBVBit` as the closure `AIG.toCNF` takes.
     pap fn dec_eq_bv_bit_pap() -> lean_obj::closure::Closure =
         "l_Std_Tactic_BVDecide_instDecidableEqBVBit___boxed" / 2;
-    /// `AIG.toGraphviz entry`, as the compiled `lratBitblaster` specializes it.
-    fn to_graphviz(entry: lean_obj::Obj) -> LString =
-        "l_Std_Sat_AIG_toGraphviz___at___00Lean_Meta_Tactic_BVDecide_lratBitblaster_spec__7"(entry);
+    /// `Std.Sat.AIG.toGraphviz` (Std's compiled generic, `_redArg`: the `ToString` instance of
+    /// the atoms, then the entrypoint).
+    fn to_graphviz_generic(inst: lean_obj::Obj, entry: lean_obj::Obj) -> LString =
+        "l_Std_Sat_AIG_toGraphviz___redArg"(inst, entry);
+}
+
+lean_obj::global! {
+    /// `Std.Tactic.BVDecide.instToStringBVBit`.
+    pub static INST_TO_STRING_BV_BIT: lean_obj::Obj = "l_Std_Tactic_BVDecide_instToStringBVBit";
+}
+
+/// `AIG.toGraphviz entry` at `BVBit`, as `lratBitblaster` calls it.
+fn to_graphviz(entry: lean_obj::Obj) -> LString {
+    to_graphviz_generic(INST_TO_STRING_BV_BIT.get().clone(), entry)
 }
 
 /// `lratBitblaster ctx goal reflectionResult`: the reflected expression bitblasted to an AIG,

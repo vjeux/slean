@@ -286,11 +286,12 @@ pub fn entry_create_cert(d: &mut CegarM<'_>, cert: lean_types::Option<LString>) 
 // ----- `TheoryState.new` and its `{}` defaults, `clearCaches`, `takePreProcessCaches`,
 // `modifyTheoryState` and `CegarM.run`.
 
-lean_obj::global! {
-    /// `Std.Sat.AIG.empty` at `BVBit`, as the compiled `TheoryState.new` specializes it.
-    pub static AIG_EMPTY: lean_types::lean_std::sat::aig::basic::AIG<
+lean_obj::import! {
+    /// `Std.Sat.AIG.empty` (Std's compiled generic, `_redArg`: its instances are unused), at
+    /// `BVBit` as `TheoryState.new` takes it.
+    fn aig_empty() -> lean_types::lean_std::sat::aig::basic::AIG<
         lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVBit,
-    > = "l_Std_Sat_AIG_empty___at___00__private_Lean_Meta_Tactic_BVDecide_Prover_Cegar_Basic_0__Lean_Meta_Tactic_BVDecide_CegarM_TheoryState_new_spec__0";
+    > = "l_Std_Sat_AIG_empty___redArg"();
 }
 
 lean_obj::import! {
@@ -302,7 +303,7 @@ lean_obj::import! {
         >,
     ) -> lean_types::lean_std::sat::aig::cnf::State<
         lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVBit,
-    > = "l_Std_Sat_AIG_toCNF_State_empty___at___00__private_Lean_Meta_Tactic_BVDecide_Prover_Cegar_Basic_0__Lean_Meta_Tactic_BVDecide_CegarM_TheoryState_new_spec__1"(aig);
+    > = "l_Std_Sat_AIG_toCNF_State_empty___redArg"(aig);
 }
 
 /// `FunState`'s `{}`: an empty congruence cache.
@@ -317,7 +318,7 @@ fn empty_bitvec_state()
     use lean_types::lean::meta::tactic::bv_decide::prover::cegar::basic::{
         BitVecState, BitVecStateApi,
     };
-    let aig = AIG_EMPTY.get().clone();
+    let aig = aig_empty();
     let cnf = cnf_state_empty(&aig);
     // `BVExpr.Cache.empty`: its map (the proof field is erased).
     let blast = lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::circuit::r#impl::expr::Cache::from_obj(
