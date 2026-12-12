@@ -701,19 +701,19 @@ pub fn run_frontend(
     )
     .opts()
     .clone();
-    // the fold cannot fail as `waitForFinalCmdState?` succeeded, so the header was processed
+    // the accumulator taken by value, so that each push extends it in place
     let collect = lean_obj::closure::Closure::from_fn_with(Vec::new(), 2, |_, args| {
-        let acc = LArray::<Obj>::cast_ref(&args[0]).clone();
-        let s = CommandParsedSnapshot::cast_ref(&args[1]);
+        let mut args = args.into_iter();
+        let mut acc = LArray::<Obj>::from_obj(args.next().expect("the accumulator"));
+        let s = args.next().expect("the snapshot");
+        let s = CommandParsedSnapshot::cast_ref(&s);
         let r: CommandResultSnapshot = task_get(s.elab_snap().result_snap());
-        let mut all: Vec<Obj> = acc.iter().cloned().collect();
-        all.extend(
-            r.code_quality_entry_tasks()
-                .iter()
-                .map(|t| t.clone().into_obj()),
-        );
-        LArray::from_vec(all).into_obj()
+        for t in r.code_quality_entry_tasks().iter() {
+            acc = acc.push(t.clone().into_obj());
+        }
+        acc.into_obj()
     });
+    // the fold cannot fail as `waitForFinalCmdState?` succeeded, so the header was processed
     let tasks = crate::language::lean::main::fold_cmd_snaps_q(
         snap.clone(),
         LArray::<Obj>::new().into_obj(),
@@ -723,14 +723,15 @@ pub fn run_frontend(
         .get()
         .map_or_else(LArray::<Obj>::new, |t| LArray::cast_ref(t).clone());
     for task in tasks.iter() {
+        // `entries ++ task.get`, the entries taken by value so that they grow in place
         let f = lean_obj::closure::Closure::from_fn_with(vec![task.clone()], 1, |caps, args| {
-            let entries = LArray::<Obj>::cast_ref(&args[0]).clone();
-            let more = lean_types::Task::<LArray<Obj>>::cast_ref(&caps[0])
-                .get()
-                .clone();
-            let mut all: Vec<Obj> = entries.iter().cloned().collect();
-            all.extend(more.iter().cloned());
-            LArray::from_vec(all).into_obj()
+            let mut entries =
+                LArray::<Obj>::from_obj(args.into_iter().next().expect("the entries"));
+            let more = lean_types::Task::<LArray<Obj>>::cast_ref(&caps[0]).get();
+            for e in more.iter() {
+                entries = entries.push(e.clone());
+            }
+            entries.into_obj()
         });
         let ext: lean_types::lean::environment::PersistentEnvExtension<Obj, Obj, Obj> =
             Value::from_obj(code_quality::CODE_QUALITY_LOG_EXT.get().clone());
