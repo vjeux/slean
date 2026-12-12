@@ -4592,7 +4592,6 @@ lean::meta::for_each_expr::for_each_expr
 lean::meta::for_each_expr::mk_forall_f_vars_prime
 lean::meta::for_each_expr::reset_m_var_user_names
 lean::meta::for_each_expr::set_m_var_user_names_at
-lean::meta::fun_info::check_fun_info_cache
 lean::meta::fun_info::get_arity
 lean::meta::fun_info::get_fun_info
 lean::meta::fun_info::get_fun_info_n_args
