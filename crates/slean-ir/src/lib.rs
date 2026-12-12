@@ -15,6 +15,7 @@ pub mod interp;
 pub mod jit;
 pub mod load;
 pub mod name;
+pub mod probe;
 pub mod types;
 
 pub use name::Name;

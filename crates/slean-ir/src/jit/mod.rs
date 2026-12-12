@@ -930,7 +930,9 @@ impl Jit {
     }
 
     /// How to call `f`, declaring it in the module if needed.
-    fn callee(&mut self, f: &Name) -> Result<Callee, String> {
+    /// How compiled code calls `f`, from the function `caller` (whose misses the probe log names,
+    /// spec 015 FR17).
+    fn callee(&mut self, f: &Name, caller: FnId) -> Result<Callee, String> {
         let Some(decl) = self.env.decl(f) else {
             // Just in time, a declaration the environment does not give now (spec 015 FR10) is
             // called through the interpreter, which raises the error when it is unknown.
@@ -992,6 +994,7 @@ impl Jit {
                 let func = self.declare_import(&bsym, &sig)?;
                 return Ok(Callee::Boxed { func, decl });
             }
+            self.probe_miss(f, &bsym, caller);
             return Ok(Callee::Interp(decl));
         }
         let sym = self.c_name(&decl);
@@ -1004,10 +1007,24 @@ impl Jit {
                 extern_c: false,
             });
         }
+        self.probe_miss(f, &sym, caller);
         if let Some(addr) = self.env.jitted(f) {
             return Ok(Callee::Absolute { addr, decl });
         }
         Ok(Callee::Interp(decl))
+    }
+
+    /// Logs that this process has no native `sym` for `f`, which `caller` calls (spec 015 FR17).
+    fn probe_miss(&self, f: &Name, sym: &str, caller: FnId) {
+        if crate::probe::enabled() {
+            crate::probe::native_miss(
+                f,
+                sym,
+                self.env.native_module(f).as_ref(),
+                Some(&name_of(caller)),
+                "jit",
+            );
+        }
     }
 
     fn declare_import(&mut self, sym: &str, sig: &ir::Signature) -> Result<FuncId, String> {
@@ -1662,7 +1679,7 @@ impl Translator<'_, '_> {
         if let Some(c) = self.callees.get(f) {
             return Ok(c.clone());
         }
-        let c = self.jit.callee(f)?;
+        let c = self.jit.callee(f, self.self_id)?;
         self.callees.insert(f.clone(), c.clone());
         Ok(c)
     }
