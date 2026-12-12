@@ -65,6 +65,11 @@ struct CorpusArgs {
     /// actual results) in this directory, as `<module>-<culprit>.jsonl`.
     #[arg(long)]
     keep_check_logs: Option<PathBuf>,
+    /// Explain differing `.olean` files declaration by declaration (the oracle's `diff-builds`:
+    /// an export of each side's module, minutes apiece on Mathlib dependents; `corpus bisect`
+    /// is usually the faster lead).
+    #[arg(long)]
+    explain_oleans: bool,
     /// `bench`: count user-space instructions too (`perf stat`).
     #[arg(long)]
     instructions: bool,
@@ -705,7 +710,7 @@ fn run_package(
     res.verdict = verdict;
     res.problems = problems;
     res.notes.extend(notes);
-    if res.verdict == Verdict::Differs {
+    if res.verdict == Verdict::Differs && a.explain_oleans {
         res.olean_diffs = olean_diffs(cache, reference, &prepared, &r0, &s0);
     }
     // Trees: slean's of an agreeing package go; everything goes with --prune, except the first
