@@ -179,6 +179,11 @@ pub fn eval_decode_version(
 
 /// `_private.Lake.DSL.VerLit.0.Lake.DSL.elabEvalVersion` (`@[builtin_term_elab evalVer]`):
 /// `eval_ver% $v` as the version `v` decodes to, of the expected type.
+#[lean_obj::builtin_term_elab(
+    "Lake.DSL.evalVer",
+    decl = "_private.Lake.DSL.VerLit.0.Lake.DSL.elabEvalVersion",
+    lean_src = "lake/Lake/DSL/VerLit.lean:90"
+)]
 pub fn elab_eval_version(
     m: &mut lean_types::monad::TermM<'_>,
     stx: lean_types::init::prelude::Syntax,
@@ -207,6 +212,11 @@ pub fn elab_eval_version(
 
 /// `_private.Lake.DSL.VerLit.0.Lake.DSL.expandVerLit` (`@[builtin_macro verLit]`): `v!$v` as
 /// `eval_ver% s!$v`.
+#[lean_obj::builtin_macro(
+    "Lake.DSL.verLit",
+    decl = "_private.Lake.DSL.VerLit.0.Lake.DSL.expandVerLit",
+    lean_src = "lake/Lake/DSL/VerLit.lean:99"
+)]
 pub fn expand_ver_lit(
     stx: lean_types::init::prelude::Syntax,
     ctx: &super::script::MacroContext,
