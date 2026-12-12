@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: fcf082eb32ebf2f4
+//! ports.txt fingerprint: 01ffe484bdf6da35
 
 lean_obj::export! {
     module lean_elab_deriving = "Lean.Elab.Deriving";
@@ -1849,6 +1849,34 @@ lean_obj::export! {
     port "Lean.Elab.Tactic.Conv.evalNestedTactic" = crate::elab::tactic::conv::basic::exports::eval_nested_tactic {
         fn l_Lean_Elab_Tactic_Conv_evalNestedTactic(x0: &lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio () via lean_types::monad::TacticM<'_>;
         boxed l_Lean_Elab_Tactic_Conv_evalNestedTactic___boxed;
+    }
+    port "Lean.Elab.Tactic.Conv.convert" = crate::elab::tactic::conv::basic::exports::convert {
+        fn l_Lean_Elab_Tactic_Conv_convert(x0: lean_types::lean::expr::Expr, x1: lean_obj::Obj, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::Prod<lean_types::lean::expr::Expr, lean_types::lean::expr::Expr> via lean_types::monad::TacticM<'_>;
+        boxed l_Lean_Elab_Tactic_Conv_convert___boxed;
+    }
+    port "Lean.Elab.Tactic.Conv.evalSepByIndentConv" = crate::elab::tactic::conv::basic::exports::eval_sep_by_indent_conv {
+        fn l_Lean_Elab_Tactic_Conv_evalSepByIndentConv(x0: &lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio () via lean_types::monad::TacticM<'_>;
+        boxed l_Lean_Elab_Tactic_Conv_evalSepByIndentConv___boxed;
+    }
+    port "Lean.Elab.Tactic.Conv.evalConvSeq1Indented" = crate::elab::tactic::conv::basic::exports::eval_conv_seq1_indented {
+        fn l_Lean_Elab_Tactic_Conv_evalConvSeq1Indented(x0: &lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio () via lean_types::monad::TacticM<'_>;
+        boxed l_Lean_Elab_Tactic_Conv_evalConvSeq1Indented___boxed;
+    }
+    port "Lean.Elab.Tactic.Conv.evalConvSeqBracketed" = crate::elab::tactic::conv::basic::exports::eval_conv_seq_bracketed {
+        fn l_Lean_Elab_Tactic_Conv_evalConvSeqBracketed(x0: lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio () via lean_types::monad::TacticM<'_>;
+        boxed l_Lean_Elab_Tactic_Conv_evalConvSeqBracketed___boxed;
+    }
+    port "Lean.Elab.Tactic.Conv.evalNestedConv" = crate::elab::tactic::conv::basic::exports::eval_nested_conv {
+        fn l_Lean_Elab_Tactic_Conv_evalNestedConv(x0: &lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio () via lean_types::monad::TacticM<'_>;
+        boxed l_Lean_Elab_Tactic_Conv_evalNestedConv___boxed;
+    }
+    port "Lean.Elab.Tactic.Conv.evalConv" = crate::elab::tactic::conv::basic::exports::eval_conv {
+        fn l_Lean_Elab_Tactic_Conv_evalConv(x0: lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio () via lean_types::monad::TacticM<'_>;
+        boxed l_Lean_Elab_Tactic_Conv_evalConv___boxed;
+    }
+    port "Lean.Elab.Tactic.Conv.evalFirst" = crate::elab::tactic::conv::basic::exports::eval_conv_first {
+        fn l_Lean_Elab_Tactic_Conv_evalFirst(x0: &lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio () via lean_types::monad::TacticM<'_>;
+        boxed l_Lean_Elab_Tactic_Conv_evalFirst___boxed;
     }
 }
 

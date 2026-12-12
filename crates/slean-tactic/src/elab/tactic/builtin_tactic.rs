@@ -2733,7 +2733,7 @@ pub mod exports {
 
 /// `withInfoContext (pure ()) initInfo`: an empty node with `initInfo`'s info, when the info
 /// state is enabled.
-fn push_initial_info(t: &mut TacticM<'_>, init_info: lean_obj::Obj) -> TacticResult<()> {
+pub(crate) fn push_initial_info(t: &mut TacticM<'_>, init_info: lean_obj::Obj) -> TacticResult<()> {
     use lean_obj::Value;
     use lean_obj::closure::Closure;
     use lean_types::lean::core_m::StateApi;

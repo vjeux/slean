@@ -1,10 +1,9 @@
 //! `Lean.Elab.Tactic.Conv.Basic` (`Lean/Elab/Tactic/Conv/Basic.lean`): `conv` goals
 //! `⊢ lhs = ?rhs` (marked with the `_lhsGoal` annotation), `convert`, the left-hand side
 //! updates and the basic `conv` tactics.
-//!
-//! Not ported yet (the compiled originals run): `evalSepByIndentConv` and the sequence
-//! tactics (they save tactic info for tokens), `conv` itself (`evalConv`, `convTarget`,
-//! `convLocalDecl`), whose syntax quotations and info contexts stay compiled.
+//! The sequence tactics (`evalSepByIndentConv`, `convSeq1Indented`, `convSeqBracketed`,
+//! `nestedConv`) and `conv` itself (`evalConv`, `convTarget`, `convLocalDecl`) build the syntax
+//! their Lean quotations denote (crate::quote).
 
 use crate::calls;
 use crate::elab::tactic::basic::{
@@ -19,7 +18,7 @@ use crate::names;
 use crate::runtime::{TacticOps, TacticResult};
 use crate::syntax;
 use lean_types::List;
-use lean_types::init::prelude::Syntax;
+use lean_types::init::prelude::{Name, Syntax};
 use lean_types::lean::expr::{Expr, ExprView, FVarId, MVarId};
 use lean_types::lean::metavar_context::MetavarKind;
 use lean_types::monad::{MetaM, TacticM};
@@ -392,10 +391,271 @@ pub fn eval_nested_tactic(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()>
     })
 }
 
+static K_ALL_GOALS: lean_obj::LeanStatic<lean_types::init::prelude::Name> =
+    lean_obj::LeanStatic::new();
+static K_TACTIC_SEQ: lean_obj::LeanStatic<lean_types::init::prelude::Name> =
+    lean_obj::LeanStatic::new();
+static K_TACTIC_SEQ1_INDENTED: lean_obj::LeanStatic<lean_types::init::prelude::Name> =
+    lean_obj::LeanStatic::new();
+static K_TACTIC_PAREN: lean_obj::LeanStatic<lean_types::init::prelude::Name> =
+    lean_obj::LeanStatic::new();
+static K_TACTIC_TRY: lean_obj::LeanStatic<lean_types::init::prelude::Name> =
+    lean_obj::LeanStatic::new();
+static K_WITH_REDUCIBLE: lean_obj::LeanStatic<lean_types::init::prelude::Name> =
+    lean_obj::LeanStatic::new();
+static K_TACTIC_RFL: lean_obj::LeanStatic<lean_types::init::prelude::Name> =
+    lean_obj::LeanStatic::new();
+static K_CONV: lean_obj::LeanStatic<lean_types::init::prelude::Name> = lean_obj::LeanStatic::new();
+static K_CONV_SEQ: lean_obj::LeanStatic<lean_types::init::prelude::Name> =
+    lean_obj::LeanStatic::new();
+static K_CONV_SEQ1_INDENTED: lean_obj::LeanStatic<lean_types::init::prelude::Name> =
+    lean_obj::LeanStatic::new();
+static K_CONV_PATTERN: lean_obj::LeanStatic<lean_types::init::prelude::Name> =
+    lean_obj::LeanStatic::new();
+static K_CONV_PAREN: lean_obj::LeanStatic<lean_types::init::prelude::Name> =
+    lean_obj::LeanStatic::new();
+
+fn dotted(s: &str) -> lean_types::init::prelude::Name {
+    s.split('.').fold(names::anonymous(), |n, c| {
+        lean_types::init::prelude::Name::str(n, lean_obj::LString::new(c))
+    })
+}
+
+/// The module's closed terms (the syntax kinds its quotations build), set once at initialization.
+pub fn init() {
+    K_ALL_GOALS.set(dotted("Lean.Parser.Tactic.allGoals"));
+    K_TACTIC_SEQ.set(dotted("Lean.Parser.Tactic.tacticSeq"));
+    K_TACTIC_SEQ1_INDENTED.set(dotted("Lean.Parser.Tactic.tacticSeq1Indented"));
+    K_TACTIC_PAREN.set(dotted("Lean.Parser.Tactic.paren"));
+    K_TACTIC_TRY.set(dotted("Lean.Parser.Tactic.tacticTry_"));
+    K_WITH_REDUCIBLE.set(dotted("Lean.Parser.Tactic.withReducible"));
+    K_TACTIC_RFL.set(dotted("Lean.Parser.Tactic.tacticRfl"));
+    K_CONV.set(dotted("Lean.Parser.Tactic.Conv.conv"));
+    K_CONV_SEQ.set(dotted("Lean.Parser.Tactic.Conv.convSeq"));
+    K_CONV_SEQ1_INDENTED.set(dotted("Lean.Parser.Tactic.Conv.convSeq1Indented"));
+    K_CONV_PATTERN.set(dotted("Lean.Parser.Tactic.Conv.pattern"));
+    K_CONV_PAREN.set(dotted("Lean.Parser.Tactic.Conv.paren"));
+}
+
+/// The current ref (`getRef`).
+fn get_ref(t: &mut TacticM<'_>) -> Syntax {
+    use lean_types::lean::core_m::ContextApi as _;
+    t.inner().inner().inner().ctx().r#ref().clone()
+}
+
+fn quote(t: &mut TacticM<'_>) -> crate::quote::Q {
+    crate::quote::Q::new(t.inner().inner().inner().ctx())
+}
+
+/// `tacticSeq[tacticSeq1Indented[null[tac]]]`, as a quotation writes one tactic.
+fn tactic_seq(q: &crate::quote::Q, tac: Syntax) -> Syntax {
+    q.node(
+        &K_TACTIC_SEQ,
+        vec![q.node(&K_TACTIC_SEQ1_INDENTED, vec![q.null(vec![tac])])],
+    )
+}
+
+/// `` `(tactic| try with_reducible rfl) ``.
+fn try_with_reducible_rfl(q: &crate::quote::Q) -> Syntax {
+    let rfl = q.node(&K_TACTIC_RFL, vec![q.atom("rfl")]);
+    let with_reducible = q.node(
+        &K_WITH_REDUCIBLE,
+        vec![q.atom("with_reducible"), tactic_seq(q, rfl)],
+    );
+    q.node(
+        &K_TACTIC_TRY,
+        vec![q.atom("try"), tactic_seq(q, with_reducible)],
+    )
+}
+
+/// `evalSepByIndentConv stx` (`sepByIndent conv "; "`): the conversions in order, the separators'
+/// tactic info saved.
+pub fn eval_sep_by_indent_conv(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
+    for (i, arg) in syntax::args(stx).iter().enumerate() {
+        if i % 2 == 0 {
+            eval_tactic(t, arg.clone())?;
+        } else {
+            crate::elab::tactic::basic::save_tactic_info_for_token(t, arg)?;
+        }
+    }
+    Ok(())
+}
+
+/// `evalConvSeq1Indented`: `evalSepByIndentConv stx[0]`.
+pub fn eval_conv_seq1_indented(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
+    eval_sep_by_indent_conv(t, &syntax::arg(stx, 0))
+}
+
+/// `evalConvSeqBracketed`: `{ convs }`, the state before `{` saved as tactic info, then every
+/// goal left tried with `with_reducible rfl`, under `closeUsingOrAdmit` at `}`.
+pub fn eval_conv_seq_bracketed(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
+    let init_info = crate::elab::tactic::basic::mk_initial_tactic_info(t, &syntax::arg(stx, 0));
+    let stx2 = stx.clone();
+    crate::elab::tactic::basic::with_ref(t, &syntax::arg(stx, 2), move |t| {
+        crate::elab::tactic::basic::close_using_or_admit(t, move |t| {
+            // `withInfoContext (pure ()) initInfo`
+            crate::elab::tactic::builtin_tactic::push_initial_info(t, init_info)?;
+            eval_sep_by_indent_conv(t, &syntax::arg(&stx2, 1))?;
+            let q = quote(t);
+            // `` `(tactic| all_goals (try with_reducible rfl)) ``
+            let paren = q.node(
+                &K_TACTIC_PAREN,
+                vec![
+                    q.atom("("),
+                    tactic_seq(&q, try_with_reducible_rfl(&q)),
+                    q.atom(")"),
+                ],
+            );
+            let all_goals = q.node(
+                &K_ALL_GOALS,
+                vec![q.atom("all_goals"), tactic_seq(&q, paren)],
+            );
+            eval_tactic(t, all_goals)
+        })
+    })
+}
+
+/// `evalNestedConv`: `evalConvSeqBracketed stx[0]`.
+pub fn eval_nested_conv(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
+    eval_conv_seq_bracketed(t, &syntax::arg(stx, 0))
+}
+
+/// `Conv.evalFirst` (`first | conv | …`): `Tactic.evalFirst`.
+pub fn eval_conv_first(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
+    crate::elab::tactic::builtin_tactic::eval_first(t, stx)
+}
+
+/// `convTarget conv` (private): `conv` run on the main target, which is replaced by the result,
+/// then `try with_reducible rfl`.
+fn conv_target(t: &mut TacticM<'_>, conv: &Syntax) -> TacticResult<()> {
+    with_main_context(t, |t| {
+        let target = get_main_target(t)?;
+        let r = get_ref(t);
+        let conv2 = conv.clone();
+        let (target_new, proof) = convert(t, &target, move |t| {
+            crate::elab::tactic::basic::with_tactic_info_context(t, &r, move |t| {
+                eval_tactic(t, conv2)
+            })
+        })?;
+        lift_meta_tactic1(t, move |m, g| {
+            crate::meta::tactic::replace::replace_target_eq(m, &g, target_new, proof).map(Some)
+        })?;
+        let q = quote(t);
+        eval_tactic(t, try_with_reducible_rfl(&q))
+    })
+}
+
+/// `convLocalDecl conv hUserName` (private): `conv` run on the type of the hypothesis named
+/// `hUserName`, which is replaced by the result.
+fn conv_local_decl(t: &mut TacticM<'_>, conv: &Syntax, h_user_name: &Name) -> TacticResult<()> {
+    use slean_meta::basic::LocalDeclExt as _;
+    with_main_context(t, |t| {
+        let local_decl =
+            slean_meta::basic_misc::get_local_decl_from_user_name(meta(t), h_user_name)?;
+        let r = get_ref(t);
+        let conv2 = conv.clone();
+        let ty = local_decl.type_().clone();
+        let (type_new, proof) = convert(t, &ty, move |t| {
+            crate::elab::tactic::basic::with_tactic_info_context(t, &r, move |t| {
+                eval_tactic(t, conv2)
+            })
+        })?;
+        let fvar_id = local_decl.fvar_id().clone();
+        lift_meta_tactic1(t, move |m, g| {
+            let res =
+                crate::meta::tactic::replace::replace_local_decl(m, &g, &fvar_id, type_new, proof)?;
+            Ok(Some(res.mvar_id))
+        })
+    })
+}
+
+/// `evalConv`: `conv (at h)? (in (occs)? p)? => code`. With `in`, it rewrites itself to
+/// `conv (at h)? => pattern (occs)? p; (code)`; otherwise it runs `code` on the hypothesis or
+/// the target, under the ref `[conv, =>]` (the conv goal shown between them).
+pub fn eval_conv(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
+    if !syntax::is_of_kind(stx, K_CONV.get()) || syntax::num_args(stx) != 5 {
+        return crate::elab::tactic::elab_term::throw_unsupported_syntax();
+    }
+    let tk = syntax::arg(stx, 0);
+    let at_clause = syntax::arg(stx, 1);
+    let in_clause = syntax::arg(stx, 2);
+    let arr = syntax::arg(stx, 3);
+    let code = syntax::arg(stx, 4);
+    let loc = (syntax::num_args(&at_clause) == 2).then(|| syntax::arg(&at_clause, 1));
+    if syntax::num_args(&in_clause) == 3 {
+        let occs = syntax::arg(&in_clause, 1);
+        let p = syntax::arg(&in_clause, 2);
+        let q = quote(t);
+        let at = match &loc {
+            Some(loc) => q.null(vec![q.atom("at"), loc.clone()]),
+            None => q.null(vec![]),
+        };
+        let occs = q.null(syntax::args(&occs).iter().cloned().collect());
+        let pattern = q.node(&K_CONV_PATTERN, vec![q.atom("pattern"), occs, p]);
+        let paren = q.node(&K_CONV_PAREN, vec![q.atom("("), code, q.atom(")")]);
+        let seq = q.node(
+            &K_CONV_SEQ,
+            vec![q.node(
+                &K_CONV_SEQ1_INDENTED,
+                vec![q.null(vec![pattern, q.atom(";"), paren])],
+            )],
+        );
+        let new = q.node(&K_CONV, vec![tk, at, q.null(vec![]), arr, seq]);
+        return eval_tactic(t, new);
+    }
+    if syntax::num_args(&in_clause) != 0 {
+        return crate::elab::tactic::elab_term::throw_unsupported_syntax();
+    }
+    let r = crate::syntax::mk_null_node(vec![tk, arr]);
+    crate::elab::tactic::basic::with_ref(t, &r, move |t| match &loc {
+        Some(loc) => conv_local_decl(t, &code, &syntax::get_id(loc)),
+        None => conv_target(t, &code),
+    })
+}
+
 /// Entries for the generated exports (`ports.txt`): Lean's ABI shapes over the functions above.
 pub mod exports {
     use super::*;
     use lean_types::Prod;
+
+    pub fn convert(
+        t: &mut TacticM<'_>,
+        lhs: Expr,
+        conv: lean_obj::Obj,
+    ) -> TacticResult<Prod<Expr, Expr>> {
+        crate::init_ports();
+        let conv = <lean_obj::closure::Closure as lean_obj::Value>::from_obj(conv);
+        let (rhs, proof) = super::convert(t, &lhs, move |t| {
+            conv.call(t, vec![])
+                .map(drop)
+                .map_err(lean_types::lean::exception::Exception::from_obj)
+        })?;
+        Ok(Prod::new(rhs, proof))
+    }
+    pub fn eval_sep_by_indent_conv(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
+        crate::init_ports();
+        super::eval_sep_by_indent_conv(t, stx)
+    }
+    pub fn eval_conv_seq1_indented(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
+        crate::init_ports();
+        super::eval_conv_seq1_indented(t, stx)
+    }
+    pub fn eval_conv_seq_bracketed(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
+        crate::init_ports();
+        super::eval_conv_seq_bracketed(t, &stx)
+    }
+    pub fn eval_nested_conv(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
+        crate::init_ports();
+        super::eval_nested_conv(t, stx)
+    }
+    pub fn eval_conv_first(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
+        crate::init_ports();
+        super::eval_conv_first(t, stx)
+    }
+    pub fn eval_conv(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
+        crate::init_ports();
+        super::eval_conv(t, &stx)
+    }
 
     pub fn get_lhs_rhs(t: &mut TacticM<'_>) -> TacticResult<Prod<Expr, Expr>> {
         crate::init_ports();

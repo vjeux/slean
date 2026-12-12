@@ -172,6 +172,13 @@ Lean.Elab.Tactic.Conv.evalConvSeq = elab::tactic::conv::basic::exports::eval_con
 Lean.Elab.Tactic.Conv.evalConvTactic = elab::tactic::conv::basic::exports::eval_conv_tactic
 Lean.Elab.Tactic.Conv.evalNestedTacticCore = elab::tactic::conv::basic::exports::eval_nested_tactic_core
 Lean.Elab.Tactic.Conv.evalNestedTactic = elab::tactic::conv::basic::exports::eval_nested_tactic
+Lean.Elab.Tactic.Conv.convert = elab::tactic::conv::basic::exports::convert
+Lean.Elab.Tactic.Conv.evalSepByIndentConv = elab::tactic::conv::basic::exports::eval_sep_by_indent_conv
+Lean.Elab.Tactic.Conv.evalConvSeq1Indented = elab::tactic::conv::basic::exports::eval_conv_seq1_indented
+Lean.Elab.Tactic.Conv.evalConvSeqBracketed = elab::tactic::conv::basic::exports::eval_conv_seq_bracketed
+Lean.Elab.Tactic.Conv.evalNestedConv = elab::tactic::conv::basic::exports::eval_nested_conv
+Lean.Elab.Tactic.Conv.evalConv = elab::tactic::conv::basic::exports::eval_conv
+Lean.Elab.Tactic.Conv.evalFirst = elab::tactic::conv::basic::exports::eval_conv_first
 Lean.Elab.Tactic.Conv.evalChange = elab::tactic::conv::change::exports::eval_change
 Lean.Elab.Tactic.Conv.evalDelta = elab::tactic::conv::delta::exports::eval_delta
 Lean.Elab.Tactic.Conv.applySimpResult = elab::tactic::conv::simp::exports::apply_simp_result
@@ -1326,14 +1333,7 @@ Lean.Meta.Rewrites.droppedKeys = gen_constants::c_l_lean_meta_rewrites_droppedke
 # ---- end of generated constants ----
 # tactics share, Left declarations nothing references (spec 040 FR33): `cargo xtask refscan --module M --all` over Lean's and Mathlib v4.36.0's compiled C (its cache's ir/*.c) found no reference in slean or Mathlib
 # unreferenced (refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Elab.elabDeriving
-# unreferenced (refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Elab.Tactic.Conv.convert
 # unreferenced (refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Elab.Tactic.Conv.getRhs
-# unreferenced (refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Elab.Tactic.Conv.evalSepByIndentConv
-# unreferenced (refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Elab.Tactic.Conv.evalConvSeq1Indented
-# unreferenced (refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Elab.Tactic.Conv.evalConvSeqBracketed
-# unreferenced (refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Elab.Tactic.Conv.evalNestedConv
-# unreferenced (refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Elab.Tactic.Conv.evalConv
-# unreferenced (refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Elab.Tactic.Conv.evalFirst
 # unreferenced (refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Elab.Tactic.Conv.evalSkip
 # unreferenced (refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Elab.Tactic.Conv.congr
 # unreferenced (refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Elab.Tactic.Conv.congrArgForall
