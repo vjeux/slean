@@ -313,9 +313,13 @@ impl TaskManager {
     ) {
         unsafe {
             lean_mark_mt(v);
-            (*t).m_value.store(v, Ordering::Release);
+            // `t`'s last writes come before its value: a finished task is its last owner's to free
+            // without the manager's lock (`deactivate_task`). The lock is held from here to the
+            // value's store, so no locked reader sees the cleared `m_imp` without the value.
             let imp = (*t).m_imp.swap(null_mut(), Ordering::Relaxed);
             crate::task_context::finished(t as usize);
+            (*t).m_value.store(v, Ordering::Release);
+            // After the value: a `sync` dependent runs right here and reads it.
             self.handle_finished(lock, imp);
             free_task_imp(imp);
             let st = self.st();
@@ -486,6 +490,15 @@ impl TaskManager {
 
     unsafe fn deactivate_task(&'static self, t: *mut lean_task_object) {
         unsafe {
+            // A finished task is freed without the manager's lock (which every freed task took,
+            // as in Lean's C++: up to 4% of the cycles of a parallel `exact?`): its resolution
+            // writes nothing to the task after its value (`resolve_core`).
+            let v = (*t).m_value.load(Ordering::Acquire);
+            if !v.is_null() {
+                lean_dec(v);
+                free_task(t);
+                return;
+            }
             let mut lock = Lock::new(&self.mutex);
             let v = (*t).m_value.load(Ordering::Acquire);
             if !v.is_null() {
@@ -838,7 +851,8 @@ pub unsafe extern "C-unwind" fn lean_io_cancel_core(t: b_lean_obj_arg) {
 pub unsafe extern "C-unwind" fn lean_io_get_task_state_core(t: b_lean_obj_arg) -> u8 {
     unsafe {
         let o = lean_to_task(t);
-        if imp_of(o).is_null() {
+        // the value, not `m_imp`: the resolution clears `m_imp` before it stores the value
+        if !(*o).m_value.load(Ordering::Acquire).is_null() {
             return LEAN_TASK_STATE_FINISHED;
         }
         match tm() {
