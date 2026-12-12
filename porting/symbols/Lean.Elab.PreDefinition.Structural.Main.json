@@ -1,0 +1,4 @@
+{"module": "Lean.Elab.PreDefinition.Structural.Main", "symbols": [
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Elab.PreDefinition.Structural.Main","form":"init","modules":1,"references":1,"symbol":"initialize_Lean_Elab_PreDefinition_Structural_Main"},
+{"boxed":"l_Lean_Elab_Structural_structuralRecursion___boxed","by_library":{"Lean":7},"decl":"Lean.Elab.Structural.structuralRecursion","form":"call","modules":1,"references":7,"symbol":"l_Lean_Elab_Structural_structuralRecursion"}
+]}

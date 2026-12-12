@@ -1,0 +1,4 @@
+{"module": "Lean.Meta.Tactic.AuxLemma", "symbols": [
+{"boxed":null,"by_library":{"Lean":4},"decl":"Lean.Meta.Tactic.AuxLemma","form":"init","modules":4,"references":4,"symbol":"initialize_Lean_Meta_Tactic_AuxLemma"},
+{"boxed":"l_Lean_Meta_mkAuxLemma___boxed","by_library":{"Lean":4,"Mathlib":4},"decl":"Lean.Meta.mkAuxLemma","form":"call","modules":6,"references":8,"symbol":"l_Lean_Meta_mkAuxLemma"}
+]}

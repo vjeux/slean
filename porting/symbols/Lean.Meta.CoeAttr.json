@@ -1,0 +1,5 @@
+{"module": "Lean.Meta.CoeAttr", "symbols": [
+{"boxed":null,"by_library":{"Lean":3,"Mathlib":3},"decl":"Lean.Meta.CoeAttr","form":"init","modules":6,"references":6,"symbol":"initialize_Lean_Meta_CoeAttr"},
+{"boxed":null,"by_library":{"Mathlib":1},"decl":"Lean.Meta.coeExt","form":"global","modules":1,"references":1,"symbol":"l_Lean_Meta_coeExt"},
+{"boxed":"l_Lean_Meta_getCoeFnInfo_x3f___redArg___boxed","by_library":{"Lean":4,"Mathlib":2},"decl":"Lean.Meta.getCoeFnInfo?._redArg","form":"call","modules":4,"references":6,"symbol":"l_Lean_Meta_getCoeFnInfo_x3f___redArg"}
+]}

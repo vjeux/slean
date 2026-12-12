@@ -1,0 +1,7 @@
+{"module": "Lean.Meta.Tactic.Grind.Arith.ModelUtil", "symbols": [
+{"boxed":null,"by_library":{"Lean":4},"decl":"Lean.Meta.Tactic.Grind.Arith.ModelUtil","form":"init","modules":4,"references":4,"symbol":"initialize_Lean_Meta_Tactic_Grind_Arith_ModelUtil"},
+{"boxed":"l_Lean_Meta_Grind_Arith_assignEqc___boxed","by_library":{"Lean":17},"decl":"Lean.Meta.Grind.Arith.assignEqc","form":"call","modules":2,"references":17,"symbol":"l_Lean_Meta_Grind_Arith_assignEqc"},
+{"boxed":"l_Lean_Meta_Grind_Arith_finalizeModel___boxed","by_library":{"Lean":2},"decl":"Lean.Meta.Grind.Arith.finalizeModel","form":"call","modules":2,"references":2,"symbol":"l_Lean_Meta_Grind_Arith_finalizeModel"},
+{"boxed":"l_Lean_Meta_Grind_Arith_isInterpretedTerm___boxed","by_library":{"Lean":2},"decl":"Lean.Meta.Grind.Arith.isInterpretedTerm","form":"call","modules":2,"references":2,"symbol":"l_Lean_Meta_Grind_Arith_isInterpretedTerm"},
+{"boxed":"l_Lean_Meta_Grind_Arith_traceModel___boxed","by_library":{"Lean":2},"decl":"Lean.Meta.Grind.Arith.traceModel","form":"call","modules":2,"references":2,"symbol":"l_Lean_Meta_Grind_Arith_traceModel"}
+]}

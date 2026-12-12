@@ -1,0 +1,4 @@
+{"module": "Lean.Meta.Match.CaseValues", "symbols": [
+{"boxed":null,"by_library":{"Lean":3},"decl":"Lean.Meta.Match.CaseValues","form":"init","modules":3,"references":3,"symbol":"initialize_Lean_Meta_Match_CaseValues"},
+{"boxed":"l_Lean_Meta_caseValues___boxed","by_library":{"Lean":2},"decl":"Lean.Meta.caseValues","form":"call","modules":2,"references":2,"symbol":"l_Lean_Meta_caseValues"}
+]}

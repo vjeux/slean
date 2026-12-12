@@ -1,0 +1,754 @@
+//! Node layouts and views.
+//!
+//! Nodes are plain-old-data records stored in arrays and addressed by id. Each node
+//! caches its structural hash; expression nodes also cache their loose bound variable
+//! range and flags. Use the `*View` enums to read a node and the `mk_*` methods of
+//! [`crate::TermsMut`] to create one.
+
+use crate::hash::{self, ANONYMOUS_NAME_HASH};
+use crate::ids::*;
+
+// ---------------------------------------------------------------------------------------
+// Names
+// ---------------------------------------------------------------------------------------
+
+pub(crate) const NAME_HOLE: u8 = 0;
+pub(crate) const NAME_ANON: u8 = 1;
+pub(crate) const NAME_STR: u8 = 2;
+pub(crate) const NAME_NUM: u8 = 3;
+
+/// A name node: `anonymous`, `str prefix s` or `num prefix n`.
+#[derive(Clone, Copy, Debug, Default)]
+#[repr(C)]
+pub struct NameNode {
+    pub(crate) kind: u8,
+    pub(crate) prefix: u32,
+    /// The [`StrId`] of a string component or the number of a numeric one.
+    pub(crate) payload: u64,
+    /// Lean's `Name.hash`.
+    pub(crate) hash: u64,
+}
+
+/// A decoded name node.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum NameView {
+    /// `Name.anonymous`
+    Anonymous,
+    /// `Name.str prefix s`
+    Str(NameId, StrId),
+    /// `Name.num prefix n`
+    Num(NameId, u64),
+}
+
+impl NameNode {
+    pub(crate) const ANONYMOUS: NameNode = NameNode {
+        kind: NAME_ANON,
+        prefix: 0,
+        payload: 0,
+        hash: ANONYMOUS_NAME_HASH,
+    };
+
+    /// Lean's `Name.hash` of this name.
+    #[inline(always)]
+    pub fn hash(&self) -> u64 {
+        self.hash
+    }
+
+    /// Decodes the node.
+    #[inline]
+    pub fn view(&self) -> NameView {
+        match self.kind {
+            NAME_STR => NameView::Str(NameId(self.prefix), StrId(self.payload as u32)),
+            NAME_NUM => NameView::Num(NameId(self.prefix), self.payload),
+            _ => NameView::Anonymous,
+        }
+    }
+
+    pub(crate) fn is_hole(&self) -> bool {
+        self.kind == NAME_HOLE
+    }
+
+    pub(crate) fn same(&self, o: &NameNode) -> bool {
+        self.kind == o.kind && self.prefix == o.prefix && self.payload == o.payload
+    }
+}
+
+// ---------------------------------------------------------------------------------------
+// Levels
+// ---------------------------------------------------------------------------------------
+
+/// The kind of a level node.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[repr(u8)]
+pub enum LevelKind {
+    /// Unused slot.
+    Hole = 0,
+    /// `0`
+    Zero,
+    /// `l + 1`
+    Succ,
+    /// `max a b`
+    Max,
+    /// `imax a b`
+    IMax,
+    /// A universe parameter.
+    Param,
+    /// A universe metavariable.
+    MVar,
+}
+
+/// The level has a universe parameter.
+pub const LEVEL_HAS_PARAM: u8 = 1;
+/// The level has a universe metavariable.
+pub const LEVEL_HAS_MVAR: u8 = 2;
+
+/// A universe level node.
+#[derive(Clone, Copy, Debug)]
+#[repr(C)]
+pub struct LevelNode {
+    pub(crate) kind: LevelKind,
+    pub(crate) flags: u8,
+    pub(crate) a: u32,
+    pub(crate) b: u32,
+    pub(crate) hash: u64,
+}
+
+impl Default for LevelNode {
+    fn default() -> Self {
+        LevelNode {
+            kind: LevelKind::Hole,
+            flags: 0,
+            a: 0,
+            b: 0,
+            hash: 0,
+        }
+    }
+}
+
+/// A decoded level node.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum LevelView {
+    /// `0`
+    Zero,
+    /// `l + 1`
+    Succ(LevelId),
+    /// `max a b`
+    Max(LevelId, LevelId),
+    /// `imax a b`
+    IMax(LevelId, LevelId),
+    /// A universe parameter.
+    Param(NameId),
+    /// A universe metavariable (`LMVarId` name).
+    MVar(NameId),
+}
+
+const SEED_LZERO: u64 = 0x5a1e_0001;
+const SEED_LSUCC: u64 = 0x5a1e_0002;
+const SEED_LMAX: u64 = 0x5a1e_0003;
+const SEED_LIMAX: u64 = 0x5a1e_0004;
+const SEED_LPARAM: u64 = 0x5a1e_0005;
+const SEED_LMVAR: u64 = 0x5a1e_0006;
+
+impl LevelNode {
+    pub(crate) const ZERO: LevelNode = LevelNode {
+        kind: LevelKind::Zero,
+        flags: 0,
+        a: 0,
+        b: 0,
+        hash: hash::fmix64(SEED_LZERO),
+    };
+
+    /// The structural hash.
+    #[inline(always)]
+    pub fn hash(&self) -> u64 {
+        self.hash
+    }
+
+    /// The kind of the node.
+    #[inline(always)]
+    pub fn kind(&self) -> LevelKind {
+        self.kind
+    }
+
+    /// Whether the level mentions a universe parameter.
+    #[inline(always)]
+    pub fn has_param(&self) -> bool {
+        self.flags & LEVEL_HAS_PARAM != 0
+    }
+
+    /// Whether the level mentions a universe metavariable.
+    #[inline(always)]
+    pub fn has_mvar(&self) -> bool {
+        self.flags & LEVEL_HAS_MVAR != 0
+    }
+
+    /// Decodes the node.
+    #[inline]
+    pub fn view(&self) -> LevelView {
+        match self.kind {
+            LevelKind::Succ => LevelView::Succ(LevelId(self.a)),
+            LevelKind::Max => LevelView::Max(LevelId(self.a), LevelId(self.b)),
+            LevelKind::IMax => LevelView::IMax(LevelId(self.a), LevelId(self.b)),
+            LevelKind::Param => LevelView::Param(NameId(self.a)),
+            LevelKind::MVar => LevelView::MVar(NameId(self.a)),
+            LevelKind::Zero | LevelKind::Hole => LevelView::Zero,
+        }
+    }
+
+    pub(crate) fn same(&self, o: &LevelNode) -> bool {
+        self.kind == o.kind && self.a == o.a && self.b == o.b
+    }
+
+    /// Builds a node from its view; `child` gives the hash and flags of child levels,
+    /// `name_hash` the hash of names.
+    pub(crate) fn build(
+        v: LevelView,
+        child: impl Fn(LevelId) -> (u64, u8),
+        name_hash: impl Fn(NameId) -> u64,
+    ) -> LevelNode {
+        let (kind, a, b, hash, flags) = match v {
+            LevelView::Zero => return LevelNode::ZERO,
+            LevelView::Succ(l) => {
+                let (h, f) = child(l);
+                (LevelKind::Succ, l.0, 0, hash::hash1(SEED_LSUCC, h), f)
+            }
+            LevelView::Max(x, y) => {
+                let ((hx, fx), (hy, fy)) = (child(x), child(y));
+                (
+                    LevelKind::Max,
+                    x.0,
+                    y.0,
+                    hash::hash2(SEED_LMAX, hx, hy),
+                    fx | fy,
+                )
+            }
+            LevelView::IMax(x, y) => {
+                let ((hx, fx), (hy, fy)) = (child(x), child(y));
+                (
+                    LevelKind::IMax,
+                    x.0,
+                    y.0,
+                    hash::hash2(SEED_LIMAX, hx, hy),
+                    fx | fy,
+                )
+            }
+            LevelView::Param(n) => (
+                LevelKind::Param,
+                n.0,
+                0,
+                hash::hash1(SEED_LPARAM, name_hash(n)),
+                LEVEL_HAS_PARAM,
+            ),
+            LevelView::MVar(n) => (
+                LevelKind::MVar,
+                n.0,
+                0,
+                hash::hash1(SEED_LMVAR, name_hash(n)),
+                LEVEL_HAS_MVAR,
+            ),
+        };
+        LevelNode {
+            kind,
+            flags,
+            a,
+            b,
+            hash,
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------------------
+// Expressions
+// ---------------------------------------------------------------------------------------
+
+/// The kind of an expression node.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
+#[repr(u8)]
+pub enum ExprKind {
+    /// Unused slot.
+    Hole = 0,
+    /// Bound variable (de Bruijn index).
+    BVar,
+    /// Free variable.
+    FVar,
+    /// Expression metavariable.
+    MVar,
+    /// `Sort u`
+    Sort,
+    /// Constant applied to universe levels.
+    Const,
+    /// Application.
+    App,
+    /// `fun x : t => b`
+    Lam,
+    /// `(x : t) → b`
+    Pi,
+    /// `let x : t := v; b`
+    Let,
+    /// Natural number literal.
+    NatLit,
+    /// String literal.
+    StrLit,
+    /// Metadata annotation.
+    MData,
+    /// Structure projection.
+    Proj,
+}
+
+/// The expression has a free variable.
+pub const HAS_FVAR: u8 = 1;
+/// The expression has an expression metavariable.
+pub const HAS_EXPR_MVAR: u8 = 2;
+/// The expression has a universe metavariable.
+pub const HAS_LEVEL_MVAR: u8 = 4;
+/// The expression has a universe parameter.
+pub const HAS_LEVEL_PARAM: u8 = 8;
+
+const BITS_BIG_NAT: u8 = 1 << 3;
+const BITS_NONDEP: u8 = 1 << 2;
+
+/// An expression node (32 bytes).
+#[derive(Clone, Copy, Debug)]
+#[repr(C, align(8))]
+pub struct ExprNode {
+    pub(crate) kind: ExprKind,
+    /// Binder info (2 low bits), `let` nondep flag, big-nat flag.
+    pub(crate) bits: u8,
+    pub(crate) flags: u8,
+    pub(crate) lbr: u32,
+    pub(crate) a: u32,
+    pub(crate) b: u32,
+    pub(crate) c: u32,
+    pub(crate) d: u32,
+    pub(crate) hash: u64,
+}
+
+impl Default for ExprNode {
+    fn default() -> Self {
+        ExprNode {
+            kind: ExprKind::Hole,
+            bits: 0,
+            flags: 0,
+            lbr: 0,
+            a: 0,
+            b: 0,
+            c: 0,
+            d: 0,
+            hash: 0,
+        }
+    }
+}
+
+/// A decoded expression node.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum ExprView {
+    /// `#i`
+    BVar(u32),
+    /// A free variable.
+    FVar(FVarId),
+    /// A metavariable (`MVarId` name).
+    MVar(NameId),
+    /// `Sort u`
+    Sort(LevelId),
+    /// `c.{us}`
+    Const(NameId, LevelsId),
+    /// `f a`
+    App(ExprId, ExprId),
+    /// `fun (name : ty) => body`
+    Lam(NameId, ExprId, ExprId, BinderInfo),
+    /// `(name : ty) → body`
+    Pi(NameId, ExprId, ExprId, BinderInfo),
+    /// `let name : ty := val; body` (the flag is `nonDep`)
+    Let(NameId, ExprId, ExprId, ExprId, bool),
+    /// A natural number literal below 2^64.
+    NatSmall(u64),
+    /// A natural number literal of at least 2^64.
+    NatBig(NatId),
+    /// A string literal.
+    Str(StrId),
+    /// `mdata m e`
+    MData(MDataId, ExprId),
+    /// `e.idx` for the structure `name` (`Expr.proj name idx e`).
+    Proj(NameId, u32, ExprId),
+}
+
+const SEED_BVAR: u64 = 0xe0_0001;
+const SEED_FVAR: u64 = 0xe0_0002;
+const SEED_MVAR: u64 = 0xe0_0003;
+const SEED_SORT: u64 = 0xe0_0004;
+const SEED_CONST: u64 = 0xe0_0005;
+const SEED_APP: u64 = 0xe0_0006;
+const SEED_LAM: u64 = 0xe0_0007;
+const SEED_PI: u64 = 0xe0_0008;
+const SEED_LET: u64 = 0xe0_0009;
+const SEED_NAT: u64 = 0xe0_000a;
+const SEED_STR: u64 = 0xe0_000b;
+const SEED_MDATA: u64 = 0xe0_000c;
+const SEED_PROJ: u64 = 0xe0_000d;
+
+/// What building an expression node needs to know about the objects it refers to.
+pub(crate) trait NodeEnv {
+    fn e(&self, e: ExprId) -> &ExprNode;
+    fn name_hash(&self, n: NameId) -> u64;
+    fn level_info(&self, l: LevelId) -> (u64, u8);
+    fn levels_info(&self, ls: LevelsId) -> (u64, u8);
+    fn str_hash(&self, s: StrId) -> u64;
+    fn nat_hash(&self, n: NatId) -> u64;
+    fn mdata_hash(&self, m: MDataId) -> u64;
+}
+
+#[inline(always)]
+fn level_flags_to_expr(f: u8) -> u8 {
+    let mut r = 0;
+    if f & LEVEL_HAS_PARAM != 0 {
+        r |= HAS_LEVEL_PARAM;
+    }
+    if f & LEVEL_HAS_MVAR != 0 {
+        r |= HAS_LEVEL_MVAR;
+    }
+    r
+}
+
+/// The hash of a small natural number literal, shared with big literals through
+/// [`nat_limbs_hash`] so that the value alone decides the hash.
+#[inline]
+pub(crate) fn nat_small_hash(v: u64) -> u64 {
+    nat_limbs_hash(std::iter::once(v))
+}
+
+/// Hash of a natural number given by its little-endian 64-bit limbs (no trailing zeros).
+pub(crate) fn nat_limbs_hash(limbs: impl IntoIterator<Item = u64>) -> u64 {
+    hash::list_hash(0x4e41_5400, limbs)
+}
+
+impl ExprNode {
+    /// The kind of the node.
+    #[inline(always)]
+    pub fn kind(&self) -> ExprKind {
+        self.kind
+    }
+
+    /// The structural hash.
+    #[inline(always)]
+    pub fn hash(&self) -> u64 {
+        self.hash
+    }
+
+    /// One more than the largest loose bound variable index (0 if closed).
+    #[inline(always)]
+    pub fn loose_bvar_range(&self) -> u32 {
+        self.lbr
+    }
+
+    /// The `HAS_*` flags.
+    #[inline(always)]
+    pub fn flags(&self) -> u8 {
+        self.flags
+    }
+
+    /// Whether the expression has a free variable.
+    #[inline(always)]
+    pub fn has_fvar(&self) -> bool {
+        self.flags & HAS_FVAR != 0
+    }
+
+    /// Whether the expression has an expression metavariable.
+    #[inline(always)]
+    pub fn has_expr_mvar(&self) -> bool {
+        self.flags & HAS_EXPR_MVAR != 0
+    }
+
+    /// Whether the expression has a universe metavariable.
+    #[inline(always)]
+    pub fn has_level_mvar(&self) -> bool {
+        self.flags & HAS_LEVEL_MVAR != 0
+    }
+
+    /// Whether the expression has any metavariable.
+    #[inline(always)]
+    pub fn has_mvar(&self) -> bool {
+        self.flags & (HAS_EXPR_MVAR | HAS_LEVEL_MVAR) != 0
+    }
+
+    /// Whether the expression has a universe parameter.
+    #[inline(always)]
+    pub fn has_level_param(&self) -> bool {
+        self.flags & HAS_LEVEL_PARAM != 0
+    }
+
+    /// The binder info of a `Lam` or `Pi` node.
+    #[inline(always)]
+    pub fn binder_info(&self) -> BinderInfo {
+        BinderInfo::from_bits(self.bits)
+    }
+
+    /// First field: the function of an `App`, the binder name of a binder, ...
+    #[inline(always)]
+    pub fn raw_a(&self) -> u32 {
+        self.a
+    }
+
+    /// Second field.
+    #[inline(always)]
+    pub fn raw_b(&self) -> u32 {
+        self.b
+    }
+
+    /// Third field.
+    #[inline(always)]
+    pub fn raw_c(&self) -> u32 {
+        self.c
+    }
+
+    /// Fourth field.
+    #[inline(always)]
+    pub fn raw_d(&self) -> u32 {
+        self.d
+    }
+
+    /// For an `App`: the function.
+    #[inline(always)]
+    pub fn app_fn(&self) -> ExprId {
+        debug_assert_eq!(self.kind, ExprKind::App);
+        ExprId(self.a)
+    }
+
+    /// For an `App`: the argument.
+    #[inline(always)]
+    pub fn app_arg(&self) -> ExprId {
+        debug_assert_eq!(self.kind, ExprKind::App);
+        ExprId(self.b)
+    }
+
+    /// For a `Lam`, `Pi` or `Let`: the binder name.
+    #[inline(always)]
+    pub fn binder_name(&self) -> NameId {
+        NameId(self.a)
+    }
+
+    /// For a `Lam`, `Pi` or `Let`: the binder type.
+    #[inline(always)]
+    pub fn binder_type(&self) -> ExprId {
+        ExprId(self.b)
+    }
+
+    /// For a `Lam` or `Pi`: the body. For a `Let`: the value.
+    #[inline(always)]
+    pub fn binder_body(&self) -> ExprId {
+        ExprId(self.c)
+    }
+
+    /// For a `Let`: the value.
+    #[inline(always)]
+    pub fn let_value(&self) -> ExprId {
+        ExprId(self.c)
+    }
+
+    /// For a `Let`: the body.
+    #[inline(always)]
+    pub fn let_body(&self) -> ExprId {
+        ExprId(self.d)
+    }
+
+    /// Decodes the node.
+    #[inline]
+    pub fn view(&self) -> ExprView {
+        match self.kind {
+            ExprKind::BVar => ExprView::BVar(self.a),
+            ExprKind::FVar => ExprView::FVar(FVarId(self.a)),
+            ExprKind::MVar => ExprView::MVar(NameId(self.a)),
+            ExprKind::Sort => ExprView::Sort(LevelId(self.a)),
+            ExprKind::Const => ExprView::Const(NameId(self.a), LevelsId(self.b)),
+            ExprKind::App => ExprView::App(ExprId(self.a), ExprId(self.b)),
+            ExprKind::Lam => ExprView::Lam(
+                NameId(self.a),
+                ExprId(self.b),
+                ExprId(self.c),
+                BinderInfo::from_bits(self.bits),
+            ),
+            ExprKind::Pi => ExprView::Pi(
+                NameId(self.a),
+                ExprId(self.b),
+                ExprId(self.c),
+                BinderInfo::from_bits(self.bits),
+            ),
+            ExprKind::Let => ExprView::Let(
+                NameId(self.a),
+                ExprId(self.b),
+                ExprId(self.c),
+                ExprId(self.d),
+                self.bits & BITS_NONDEP != 0,
+            ),
+            ExprKind::NatLit => {
+                if self.bits & BITS_BIG_NAT != 0 {
+                    ExprView::NatBig(NatId(self.a))
+                } else {
+                    ExprView::NatSmall(u64::from(self.a) | (u64::from(self.b) << 32))
+                }
+            }
+            ExprKind::StrLit => ExprView::Str(StrId(self.a)),
+            ExprKind::MData => ExprView::MData(MDataId(self.a), ExprId(self.b)),
+            ExprKind::Proj => ExprView::Proj(NameId(self.a), self.b, ExprId(self.c)),
+            ExprKind::Hole => panic!("read of an unused expression slot"),
+        }
+    }
+
+    /// Whether this is an unused slot (ids are reserved in blocks, so a store may have some).
+    pub fn is_hole(&self) -> bool {
+        self.kind == ExprKind::Hole
+    }
+
+    /// Structural identity of the fields (children compared by id).
+    #[inline(always)]
+    pub(crate) fn same(&self, o: &ExprNode) -> bool {
+        self.kind == o.kind
+            && self.bits == o.bits
+            && self.a == o.a
+            && self.b == o.b
+            && self.c == o.c
+            && self.d == o.d
+    }
+
+    /// Whether every child id of this node is a base (non-local) id, so that the node
+    /// may already exist in a base store.
+    pub(crate) fn children_are_base(&self) -> bool {
+        let base = |x: u32| x & LOCAL_BIT == 0;
+        match self.kind {
+            ExprKind::BVar | ExprKind::FVar => true,
+            ExprKind::MVar | ExprKind::Sort => base(self.a),
+            ExprKind::Const | ExprKind::App | ExprKind::MData => base(self.a) && base(self.b),
+            ExprKind::Lam | ExprKind::Pi | ExprKind::Proj => {
+                base(self.a) && base(self.b) && base(self.c)
+            }
+            ExprKind::Let => base(self.a) && base(self.b) && base(self.c) && base(self.d),
+            ExprKind::NatLit => self.bits & BITS_BIG_NAT == 0 || base(self.a),
+            ExprKind::StrLit => base(self.a),
+            ExprKind::Hole => true,
+        }
+    }
+
+    /// Builds a node (fields and cached data) from its view.
+    pub(crate) fn build(v: ExprView, env: &impl NodeEnv) -> ExprNode {
+        let mut n = ExprNode::default();
+        match v {
+            ExprView::BVar(i) => {
+                n.kind = ExprKind::BVar;
+                n.a = i;
+                n.lbr = i.saturating_add(1);
+                n.hash = hash::hash1(SEED_BVAR, u64::from(i));
+            }
+            ExprView::FVar(f) => {
+                n.kind = ExprKind::FVar;
+                n.a = f.0;
+                n.flags = HAS_FVAR;
+                n.hash = hash::hash1(SEED_FVAR, u64::from(f.0));
+            }
+            ExprView::MVar(m) => {
+                n.kind = ExprKind::MVar;
+                n.a = m.0;
+                n.flags = HAS_EXPR_MVAR;
+                n.hash = hash::hash1(SEED_MVAR, env.name_hash(m));
+            }
+            ExprView::Sort(l) => {
+                let (h, f) = env.level_info(l);
+                n.kind = ExprKind::Sort;
+                n.a = l.0;
+                n.flags = level_flags_to_expr(f);
+                n.hash = hash::hash1(SEED_SORT, h);
+            }
+            ExprView::Const(c, ls) => {
+                let (h, f) = env.levels_info(ls);
+                n.kind = ExprKind::Const;
+                n.a = c.0;
+                n.b = ls.0;
+                n.flags = level_flags_to_expr(f);
+                n.hash = hash::hash2(SEED_CONST, env.name_hash(c), h);
+            }
+            ExprView::App(f, a) => {
+                let (nf, na) = (env.e(f), env.e(a));
+                n.kind = ExprKind::App;
+                n.a = f.0;
+                n.b = a.0;
+                n.flags = nf.flags | na.flags;
+                n.lbr = nf.lbr.max(na.lbr);
+                n.hash = hash::hash2(SEED_APP, nf.hash, na.hash);
+            }
+            ExprView::Lam(x, t, b, bi) | ExprView::Pi(x, t, b, bi) => {
+                let (nt, nb) = (env.e(t), env.e(b));
+                let lam = matches!(v, ExprView::Lam(..));
+                n.kind = if lam { ExprKind::Lam } else { ExprKind::Pi };
+                n.bits = bi as u8;
+                n.a = x.0;
+                n.b = t.0;
+                n.c = b.0;
+                n.flags = nt.flags | nb.flags;
+                n.lbr = nt.lbr.max(nb.lbr.saturating_sub(1));
+                // Like Lean's `Expr.hash`, the hash ignores binder names and binder
+                // infos, so alpha-equivalent terms hash alike (identity still compares
+                // them).
+                n.hash = hash::hash2(if lam { SEED_LAM } else { SEED_PI }, nt.hash, nb.hash);
+            }
+            ExprView::Let(x, t, val, b, nondep) => {
+                let (nt, nv, nb) = (env.e(t), env.e(val), env.e(b));
+                n.kind = ExprKind::Let;
+                n.bits = if nondep { BITS_NONDEP } else { 0 };
+                n.a = x.0;
+                n.b = t.0;
+                n.c = val.0;
+                n.d = b.0;
+                n.flags = nt.flags | nv.flags | nb.flags;
+                n.lbr = nt.lbr.max(nv.lbr).max(nb.lbr.saturating_sub(1));
+                n.hash = hash::hash4(SEED_LET, nt.hash, nv.hash, nb.hash, u64::from(nondep));
+            }
+            ExprView::NatSmall(v) => {
+                n.kind = ExprKind::NatLit;
+                n.a = v as u32;
+                n.b = (v >> 32) as u32;
+                n.hash = hash::hash1(SEED_NAT, nat_small_hash(v));
+            }
+            ExprView::NatBig(id) => {
+                n.kind = ExprKind::NatLit;
+                n.bits = BITS_BIG_NAT;
+                n.a = id.0;
+                n.hash = hash::hash1(SEED_NAT, env.nat_hash(id));
+            }
+            ExprView::Str(s) => {
+                n.kind = ExprKind::StrLit;
+                n.a = s.0;
+                n.hash = hash::hash1(SEED_STR, env.str_hash(s));
+            }
+            ExprView::MData(m, e) => {
+                let ne = env.e(e);
+                n.kind = ExprKind::MData;
+                n.a = m.0;
+                n.b = e.0;
+                n.flags = ne.flags;
+                n.lbr = ne.lbr;
+                n.hash = hash::hash2(SEED_MDATA, env.mdata_hash(m), ne.hash);
+            }
+            ExprView::Proj(s, i, e) => {
+                let ne = env.e(e);
+                n.kind = ExprKind::Proj;
+                n.a = s.0;
+                n.b = i;
+                n.c = e.0;
+                n.flags = ne.flags;
+                n.lbr = ne.lbr;
+                n.hash = hash::hash3(SEED_PROJ, env.name_hash(s), u64::from(i), ne.hash);
+            }
+        }
+        n
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn node_sizes() {
+        assert_eq!(std::mem::size_of::<ExprNode>(), 32);
+        assert_eq!(std::mem::size_of::<LevelNode>(), 24);
+        assert_eq!(std::mem::size_of::<NameNode>(), 24);
+    }
+}
