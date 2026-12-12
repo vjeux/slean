@@ -828,6 +828,11 @@ fn startup_gap_report(
             rows.push(("data".into(), owner(m), m.clone(), s.clone(), String::new()));
         }
     }
+    // Hand-written Rust delegating to the compiled original (`exports::<m>::originals::<f>`):
+    // a stub in the all-Rust binary (frontend, Dec 12: FL17 stopped on modifyStateCore's).
+    for (m, f, at) in delegations(root, &glue) {
+        rows.push(("delegation".into(), owner(&m), m, f, at));
+    }
     let count = |k: &str| rows.iter().filter(|r| r.0 == k).count();
     println!(
         "\nstartup gap at {head} (every module initializer runs at start-up, so each item blocks every test):\n\
@@ -836,7 +841,8 @@ fn startup_gap_report(
          - alias statics the glue takes from the original (`__alias_statics`, `original_global`): {} symbols in {} modules (each needs a Rust value: a `global` entry);\n\
          - modules no crate ports, their initializers stubbed (no globals, no builtin registrations): {};\n\
          - swapped modules whose glue runs the compiled initializer (no `init_steps`: an init-gap keeps a computed constant compiled; `abi-gen --exports --init-gaps` names it): {};\n\
-         - unresolved data symbols (zeroed-word stubs): {}\n",
+         - unresolved data symbols (zeroed-word stubs): {};\n\
+         - hand-written Rust delegating to a compiled original (`exports::<module>::originals::<fn>`, a stub in the all-Rust binary): {}\n",
         shared_modules.len(),
         shared_modules.iter().map(|g| g.shared).sum::<usize>(),
         count("init-step"),
@@ -850,6 +856,7 @@ fn startup_gap_report(
         count("unported-module"),
         count("compiled-initializer"),
         count("data"),
+        count("delegation"),
     );
     // owner -> kind -> (count, modules)
     let mut by_owner: BTreeMap<String, BTreeMap<String, BTreeMap<String, usize>>> = BTreeMap::new();
@@ -863,7 +870,7 @@ fn startup_gap_report(
             .or_default() += 1;
     }
     println!(
-        "| owner | init steps | alias statics | unported modules | compiled initializers | data symbols | most (module: items) |\n|---|--:|--:|--:|--:|--:|---|"
+        "| owner | init steps | alias statics | unported modules | compiled initializers | data symbols | delegations | most (module: items) |\n|---|--:|--:|--:|--:|--:|--:|---|"
     );
     let mut owners: Vec<(&String, &BTreeMap<String, BTreeMap<String, usize>>)> =
         by_owner.iter().collect();
@@ -882,12 +889,13 @@ fn startup_gap_report(
         let mut top: Vec<(&&String, &usize)> = mods.iter().collect();
         top.sort_by_key(|(_, c)| std::cmp::Reverse(**c));
         println!(
-            "| {o} | {} | {} | {} | {} | {} | {} |",
+            "| {o} | {} | {} | {} | {} | {} | {} | {} |",
             n("init-step"),
             n("alias"),
             n("unported-module"),
             n("compiled-initializer"),
             n("data"),
+            n("delegation"),
             top.iter()
                 .take(4)
                 .map(|(m, c)| format!("{m}: {c}"))
@@ -1704,5 +1712,107 @@ mod glue_function_tests {
             assert!(d.contains(s), "{s}: {d:?}");
         }
         assert!(!d.contains("l_Lean_M_g"), "{d:?}");
+    }
+}
+
+/// Hand-written Rust calls of a compiled original through the generated imports
+/// (`exports::<module ident>::originals::<fn>`, linked as `slean_lean_<symbol>`): (module, fn,
+/// file:line). A call inside a macro (`originals::$f`) is listed as `$f`.
+fn delegations(root: &Path, glue: &[GlueModule]) -> Vec<(String, String, String)> {
+    let idents: BTreeMap<String, String> = module_idents(root);
+    let _ = glue;
+    let mut files = vec![];
+    crate::util::walk(&root.join("crates"), &mut files);
+    let mut out = vec![];
+    for f in files.iter().filter(|f| {
+        f.extension().is_some_and(|e| e == "rs") && !f.components().any(|c| c.as_os_str() == "gen")
+    }) {
+        let Ok(text) = std::fs::read_to_string(f) else {
+            continue;
+        };
+        let rel = f.strip_prefix(root).unwrap_or(f).display().to_string();
+        for (n, line) in text.lines().enumerate() {
+            for (ident, func) in delegation_calls(line) {
+                let module = idents.get(&ident).cloned().unwrap_or(ident);
+                out.push((module, func, format!("{rel}:{}", n + 1)));
+            }
+        }
+    }
+    out
+}
+
+/// The `exports::<ident>::originals::<fn>` paths a line names: (ident, fn).
+fn delegation_calls(line: &str) -> Vec<(String, String)> {
+    let mut out = vec![];
+    let mut rest = line;
+    while let Some(p) = rest.find("::originals::") {
+        let before = &rest[..p];
+        let ident: String = before
+            .chars()
+            .rev()
+            .take_while(|c| c.is_ascii_alphanumeric() || *c == '_')
+            .collect::<String>()
+            .chars()
+            .rev()
+            .collect();
+        let after = &rest[p + "::originals::".len()..];
+        let func: String = after
+            .chars()
+            .take_while(|c| c.is_ascii_alphanumeric() || *c == '_' || *c == '$')
+            .collect();
+        if before.trim_end_matches(&ident).ends_with("exports::")
+            && !ident.is_empty()
+            && !func.is_empty()
+        {
+            out.push((ident, func));
+        }
+        rest = after;
+    }
+    out
+}
+
+/// Each export block's module ident and Lean module (`module lean_namespace = "Lean.Namespace";`).
+fn module_idents(root: &Path) -> BTreeMap<String, String> {
+    let mut out = BTreeMap::new();
+    let Ok(dirs) = std::fs::read_dir(root.join("crates")) else {
+        return out;
+    };
+    for d in dirs.flatten() {
+        let Ok(text) = std::fs::read_to_string(d.path().join("src/gen/exports.rs")) else {
+            continue;
+        };
+        for l in text.lines() {
+            if let Some(rest) = l.trim().strip_prefix("module ")
+                && let Some((ident, r)) = rest.split_once(" = \"")
+                && let Some((m, _)) = r.split_once('"')
+            {
+                out.insert(ident.trim().to_string(), m.to_string());
+            }
+        }
+    }
+    out
+}
+
+#[cfg(test)]
+mod delegation_tests {
+    /// spec 040 FR36: a hand-written call `crate::exports::<m>::originals::<f>(…)` is a delegation
+    /// to the compiled original, a macro's `originals::$f` too (positive control: a path that is
+    /// not under `exports::` is not).
+    #[test]
+    fn delegations_to_originals_are_found() {
+        assert_eq!(
+            super::delegation_calls(
+                "        crate::exports::lean_namespace::originals::register_namespace(env, n)"
+            ),
+            [(
+                "lean_namespace".to_string(),
+                "register_namespace".to_string()
+            )]
+        );
+        assert_eq!(
+            super::delegation_calls("crate::exports::lean_monadenv::originals::$f($($a),*)"),
+            [("lean_monadenv".to_string(), "$f".to_string())]
+        );
+        assert!(super::delegation_calls("other::originals::f()").is_empty());
     }
 }
