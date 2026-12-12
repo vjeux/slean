@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 4e60478c16af5c56
+//! ports.txt fingerprint: ac91ac52698438f0
 
 lean_obj::export! {
     module lean_compiler_ir_emitllvm = "Lean.Compiler.IR.EmitLLVM";
@@ -2478,6 +2478,42 @@ lean_obj::export! {
     port "Lean.Widget.HighlightedMsgEmbed.highlighted.elim" = crate::derived::lean_widget_highlighted_msg_embed_highlighted_elim {
         fn l_Lean_Widget_HighlightedMsgEmbed_highlighted_elim(x0: _ O, x1: lean_types::lean::server::file_worker::widget_requests::HighlightedMsgEmbed, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
         red_arg l_Lean_Widget_HighlightedMsgEmbed_highlighted_elim___redArg(x1, x3);
+    }
+    port "Lean.Widget.instRpcEncodableGetGoToLocationParams.enc._@.Lean.Server.FileWorker.WidgetRequests.1564534894._hygCtx._hyg.1" = crate::derived::lean_widget_inst_rpc_encodable_get_go_to_location_params_enc_lean_server_file_worker_widget_requests_1564534894_hyg_ctx_hyg_1 {
+        fn l_Lean_Widget_instRpcEncodableGetGoToLocationParams_enc_00___x40_Lean_Server_FileWorker_WidgetRequests_1564534894____hygCtx___hyg_1_(x0: &lean_types::lean::server::file_worker::widget_requests::GetGoToLocationParams, x1: lean_types::lean::server::rpc::basic::RpcObjectStore) -> lean_obj::Obj;
+        boxed l_Lean_Widget_instRpcEncodableGetGoToLocationParams_enc_00___x40_Lean_Server_FileWorker_WidgetRequests_1564534894____hygCtx___hyg_1____boxed;
+    }
+    port "Lean.Widget.instRpcEncodableGetGoToLocationParams.dec._@.Lean.Server.FileWorker.WidgetRequests.1564534894._hygCtx._hyg.1" = crate::derived::lean_widget_inst_rpc_encodable_get_go_to_location_params_dec_lean_server_file_worker_widget_requests_1564534894_hyg_ctx_hyg_1 {
+        fn l_Lean_Widget_instRpcEncodableGetGoToLocationParams_dec_00___x40_Lean_Server_FileWorker_WidgetRequests_1564534894____hygCtx___hyg_1_(x0: lean_types::lean::data::json::basic::Json, x1: &lean_types::lean::server::rpc::basic::RpcObjectStore) -> lean_obj::Obj;
+        boxed l_Lean_Widget_instRpcEncodableGetGoToLocationParams_dec_00___x40_Lean_Server_FileWorker_WidgetRequests_1564534894____hygCtx___hyg_1____boxed;
+    }
+    port "Lean.Widget.instRpcEncodableHighlightMatchesParams.enc._@.Lean.Server.FileWorker.WidgetRequests.4177755762._hygCtx._hyg.1" = crate::derived::lean_widget_inst_rpc_encodable_highlight_matches_params_enc_lean_server_file_worker_widget_requests_4177755762_hyg_ctx_hyg_1 {
+        fn l_Lean_Widget_instRpcEncodableHighlightMatchesParams_enc_00___x40_Lean_Server_FileWorker_WidgetRequests_4177755762____hygCtx___hyg_1_(x0: lean_types::lean::server::file_worker::widget_requests::HighlightMatchesParams, x1: lean_types::lean::server::rpc::basic::RpcObjectStore) -> lean_obj::Obj;
+    }
+    port "Lean.Widget.instRpcEncodableHighlightMatchesParams.dec._@.Lean.Server.FileWorker.WidgetRequests.4177755762._hygCtx._hyg.1" = crate::derived::lean_widget_inst_rpc_encodable_highlight_matches_params_dec_lean_server_file_worker_widget_requests_4177755762_hyg_ctx_hyg_1 {
+        fn l_Lean_Widget_instRpcEncodableHighlightMatchesParams_dec_00___x40_Lean_Server_FileWorker_WidgetRequests_4177755762____hygCtx___hyg_1_(x0: lean_types::lean::data::json::basic::Json, x1: &lean_types::lean::server::rpc::basic::RpcObjectStore) -> lean_obj::Obj;
+        boxed l_Lean_Widget_instRpcEncodableHighlightMatchesParams_dec_00___x40_Lean_Server_FileWorker_WidgetRequests_4177755762____hygCtx___hyg_1____boxed;
+    }
+    port "Lean.Widget.instRpcEncodableHighlightedMsgEmbed.enc._@.Lean.Server.FileWorker.WidgetRequests.2377472685._hygCtx._hyg.1" = crate::derived::lean_widget_inst_rpc_encodable_highlighted_msg_embed_enc_lean_server_file_worker_widget_requests_2377472685_hyg_ctx_hyg_1 {
+        fn l_Lean_Widget_instRpcEncodableHighlightedMsgEmbed_enc_00___x40_Lean_Server_FileWorker_WidgetRequests_2377472685____hygCtx___hyg_1_(x0: lean_types::lean::server::file_worker::widget_requests::HighlightedMsgEmbed, x1: lean_types::lean::server::rpc::basic::RpcObjectStore) -> lean_obj::Obj;
+    }
+    port "Lean.Widget.instRpcEncodableHighlightedMsgEmbed.dec._@.Lean.Server.FileWorker.WidgetRequests.2377472685._hygCtx._hyg.1" = crate::derived::lean_widget_inst_rpc_encodable_highlighted_msg_embed_dec_lean_server_file_worker_widget_requests_2377472685_hyg_ctx_hyg_1 {
+        fn l_Lean_Widget_instRpcEncodableHighlightedMsgEmbed_dec_00___x40_Lean_Server_FileWorker_WidgetRequests_2377472685____hygCtx___hyg_1_(x0: lean_types::lean::data::json::basic::Json, x1: &lean_types::lean::server::rpc::basic::RpcObjectStore) -> lean_obj::Obj;
+        boxed l_Lean_Widget_instRpcEncodableHighlightedMsgEmbed_dec_00___x40_Lean_Server_FileWorker_WidgetRequests_2377472685____hygCtx___hyg_1____boxed;
+    }
+    port "Lean.Widget.instRpcEncodableInfoPopup.enc._@.Lean.Server.FileWorker.WidgetRequests.2734021171._hygCtx._hyg.1" = crate::derived::lean_widget_inst_rpc_encodable_info_popup_enc_lean_server_file_worker_widget_requests_2734021171_hyg_ctx_hyg_1 {
+        fn l_Lean_Widget_instRpcEncodableInfoPopup_enc_00___x40_Lean_Server_FileWorker_WidgetRequests_2734021171____hygCtx___hyg_1_(x0: lean_types::lean::server::file_worker::widget_requests::InfoPopup, x1: lean_types::lean::server::rpc::basic::RpcObjectStore) -> lean_obj::Obj;
+    }
+    port "Lean.Widget.instRpcEncodableInfoPopup.dec._@.Lean.Server.FileWorker.WidgetRequests.2734021171._hygCtx._hyg.1" = crate::derived::lean_widget_inst_rpc_encodable_info_popup_dec_lean_server_file_worker_widget_requests_2734021171_hyg_ctx_hyg_1 {
+        fn l_Lean_Widget_instRpcEncodableInfoPopup_dec_00___x40_Lean_Server_FileWorker_WidgetRequests_2734021171____hygCtx___hyg_1_(x0: lean_types::lean::data::json::basic::Json, x1: &lean_types::lean::server::rpc::basic::RpcObjectStore) -> lean_obj::Obj;
+        boxed l_Lean_Widget_instRpcEncodableInfoPopup_dec_00___x40_Lean_Server_FileWorker_WidgetRequests_2734021171____hygCtx___hyg_1____boxed;
+    }
+    port "Lean.Widget.instRpcEncodableMsgToInteractive.enc._@.Lean.Server.FileWorker.WidgetRequests.1923616455._hygCtx._hyg.1" = crate::derived::lean_widget_inst_rpc_encodable_msg_to_interactive_enc_lean_server_file_worker_widget_requests_1923616455_hyg_ctx_hyg_1 {
+        fn l_Lean_Widget_instRpcEncodableMsgToInteractive_enc_00___x40_Lean_Server_FileWorker_WidgetRequests_1923616455____hygCtx___hyg_1_(x0: lean_types::lean::server::file_worker::widget_requests::MsgToInteractive, x1: lean_types::lean::server::rpc::basic::RpcObjectStore) -> lean_obj::Obj;
+    }
+    port "Lean.Widget.instRpcEncodableMsgToInteractive.dec._@.Lean.Server.FileWorker.WidgetRequests.1923616455._hygCtx._hyg.1" = crate::derived::lean_widget_inst_rpc_encodable_msg_to_interactive_dec_lean_server_file_worker_widget_requests_1923616455_hyg_ctx_hyg_1 {
+        fn l_Lean_Widget_instRpcEncodableMsgToInteractive_dec_00___x40_Lean_Server_FileWorker_WidgetRequests_1923616455____hygCtx___hyg_1_(x0: lean_types::lean::data::json::basic::Json, x1: &lean_types::lean::server::rpc::basic::RpcObjectStore) -> lean_obj::Obj;
+        boxed l_Lean_Widget_instRpcEncodableMsgToInteractive_dec_00___x40_Lean_Server_FileWorker_WidgetRequests_1923616455____hygCtx___hyg_1____boxed;
     }
     port "_private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.kmpSearch" = crate::server::file_worker::widget_requests::kmp_search {
         fn l___private_Lean_Server_FileWorker_WidgetRequests_0__Lean_Widget_kmpSearch(x0: lean_obj::LString, x1: lean_obj::LString) -> lean_obj::LArray<lean_types::init::prelude::PosRaw>;
@@ -5311,9 +5347,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Widget_TaggedText, runtime_initialize_Lean_Widget_Basic] meta [];
     forward [
-        l_Lean_Widget_instRpcEncodableSubexprInfo_dec_00___x40_Lean_Widget_InteractiveCode_3233133395____hygCtx___hyg_1_(O, O) -> O; // Lean.Widget.instRpcEncodableSubexprInfo.dec._@.Lean.Widget.InteractiveCode.3233133395._hygCtx._hyg.1 def (TObject, @& Object) : Object
-        l_Lean_Widget_instRpcEncodableSubexprInfo_dec_00___x40_Lean_Widget_InteractiveCode_3233133395____hygCtx___hyg_1____boxed(O, O) -> O; // Lean.Widget.instRpcEncodableSubexprInfo.dec._@.Lean.Widget.InteractiveCode.3233133395._hygCtx._hyg.1 (boxed)
-        l_Lean_Widget_instRpcEncodableSubexprInfo_enc_00___x40_Lean_Widget_InteractiveCode_3233133395____hygCtx___hyg_1_(O, O) -> O; // Lean.Widget.instRpcEncodableSubexprInfo.enc._@.Lean.Widget.InteractiveCode.3233133395._hygCtx._hyg.1 def (Object, Object) : Object
     ];
     aliases [];
     globals [];
@@ -5363,6 +5396,13 @@ lean_obj::export! {
         boxed l_Lean_Widget_DiffTag_wasChanged_elim___boxed;
         red_arg l_Lean_Widget_DiffTag_wasChanged_elim___redArg(x3 borrowed) boxed l_Lean_Widget_DiffTag_wasChanged_elim___redArg___boxed;
     }
+    port "Lean.Widget.instRpcEncodableSubexprInfo.enc._@.Lean.Widget.InteractiveCode.3233133395._hygCtx._hyg.1" = crate::derived::lean_widget_inst_rpc_encodable_subexpr_info_enc_lean_widget_interactive_code_3233133395_hyg_ctx_hyg_1 {
+        fn l_Lean_Widget_instRpcEncodableSubexprInfo_enc_00___x40_Lean_Widget_InteractiveCode_3233133395____hygCtx___hyg_1_(x0: lean_types::lean::widget::interactive_code::SubexprInfo, x1: lean_types::lean::server::rpc::basic::RpcObjectStore) -> lean_obj::Obj;
+    }
+    port "Lean.Widget.instRpcEncodableSubexprInfo.dec._@.Lean.Widget.InteractiveCode.3233133395._hygCtx._hyg.1" = crate::derived::lean_widget_inst_rpc_encodable_subexpr_info_dec_lean_widget_interactive_code_3233133395_hyg_ctx_hyg_1 {
+        fn l_Lean_Widget_instRpcEncodableSubexprInfo_dec_00___x40_Lean_Widget_InteractiveCode_3233133395____hygCtx___hyg_1_(x0: lean_types::lean::data::json::basic::Json, x1: &lean_types::lean::server::rpc::basic::RpcObjectStore) -> lean_obj::Obj;
+        boxed l_Lean_Widget_instRpcEncodableSubexprInfo_dec_00___x40_Lean_Widget_InteractiveCode_3233133395____hygCtx___hyg_1____boxed;
+    }
     port "Lean.Widget.CodeWithInfos.pretty" = crate::widget::interactive_code::code_with_infos_pretty {
         fn l_Lean_Widget_CodeWithInfos_pretty(x0: lean_types::lean::widget::tagged_text::TaggedText<lean_types::lean::widget::interactive_code::SubexprInfo>) -> lean_obj::LString;
     }
@@ -5403,8 +5443,6 @@ lean_obj::export! {
         l_Lean_Widget_instFromJsonRpcEncodablePacket_fromJson_00___x40_Lean_Widget_InteractiveDiagnostic_29703178____hygCtx___hyg_17_(O) -> O; // Lean.Widget.instFromJsonRpcEncodablePacket.fromJson._@.Lean.Widget.InteractiveDiagnostic.29703178._hygCtx._hyg.17 def (TObject) : Object
         l_Lean_Widget_instRpcEncodableDiagnosticWith(O, O) -> O; // Lean.Widget.instRpcEncodableDiagnosticWith def (Erased, Object) : Object
         l_Lean_Widget_instRpcEncodableDiagnosticWith___redArg(O) -> O; // Lean.Widget.instRpcEncodableDiagnosticWith._redArg def (Object) : Object
-        l_Lean_Widget_instRpcEncodableMsgEmbed_dec_00___x40_Lean_Widget_InteractiveDiagnostic_1765450820____hygCtx___hyg_1____boxed(O, O) -> O; // Lean.Widget.instRpcEncodableMsgEmbed.dec._@.Lean.Widget.InteractiveDiagnostic.1765450820._hygCtx._hyg.1 (boxed)
-        l_Lean_Widget_instRpcEncodableMsgEmbed_enc_00___x40_Lean_Widget_InteractiveDiagnostic_1765450820____hygCtx___hyg_1_(O, O) -> O; // Lean.Widget.instRpcEncodableMsgEmbed.enc._@.Lean.Widget.InteractiveDiagnostic.1765450820._hygCtx._hyg.1 def (Object, Object) : Object
         l_Lean_Widget_instRpcEncodableStrictOrLazy(O, O, O, O) -> O; // Lean.Widget.instRpcEncodableStrictOrLazy def (Erased, Erased, Object, Object) : Object
         l_Lean_Widget_instRpcEncodableStrictOrLazy___redArg(O, O) -> O; // Lean.Widget.instRpcEncodableStrictOrLazy._redArg def (Object, Object) : Object
         l_Lean_Widget_instToJsonRpcEncodablePacket_toJson_00___x40_Lean_Widget_InteractiveDiagnostic_29703178____hygCtx___hyg_38_(O) -> O; // Lean.Widget.instToJsonRpcEncodablePacket.toJson._@.Lean.Widget.InteractiveDiagnostic.29703178._hygCtx._hyg.38 def (@& Object) : TObject
@@ -5461,6 +5499,13 @@ lean_obj::export! {
         fn l_Lean_Widget_StrictOrLazy_ctorElim(x0: _ O, x1: _ O, x2: _ O, x3: &lean_obj::Nat, x4: lean_types::lean::widget::interactive_diagnostic::StrictOrLazy<lean_obj::Obj, lean_obj::Obj>, x5: _ O, x6: lean_obj::Obj) -> lean_obj::Obj;
         boxed l_Lean_Widget_StrictOrLazy_ctorElim___boxed;
         red_arg l_Lean_Widget_StrictOrLazy_ctorElim___redArg(x4, x6);
+    }
+    port "Lean.Widget.instRpcEncodableMsgEmbed.enc._@.Lean.Widget.InteractiveDiagnostic.1765450820._hygCtx._hyg.1" = crate::derived::lean_widget_inst_rpc_encodable_msg_embed_enc_lean_widget_interactive_diagnostic_1765450820_hyg_ctx_hyg_1 {
+        fn l_Lean_Widget_instRpcEncodableMsgEmbed_enc_00___x40_Lean_Widget_InteractiveDiagnostic_1765450820____hygCtx___hyg_1_(x0: lean_types::lean::widget::interactive_diagnostic::MsgEmbed, x1: lean_types::lean::server::rpc::basic::RpcObjectStore) -> lean_obj::Obj;
+    }
+    port "Lean.Widget.instRpcEncodableMsgEmbed.dec._@.Lean.Widget.InteractiveDiagnostic.1765450820._hygCtx._hyg.1" = crate::derived::lean_widget_inst_rpc_encodable_msg_embed_dec_lean_widget_interactive_diagnostic_1765450820_hyg_ctx_hyg_1 {
+        fn l_Lean_Widget_instRpcEncodableMsgEmbed_dec_00___x40_Lean_Widget_InteractiveDiagnostic_1765450820____hygCtx___hyg_1_(x0: lean_types::lean::data::json::basic::Json, x1: &lean_types::lean::server::rpc::basic::RpcObjectStore) -> lean_obj::Obj;
+        boxed l_Lean_Widget_instRpcEncodableMsgEmbed_dec_00___x40_Lean_Widget_InteractiveDiagnostic_1765450820____hygCtx___hyg_1____boxed;
     }
     port "Lean.Widget.InteractiveDiagnostic.toDiagnostic" = crate::widget::interactive_diagnostic::interactive_diagnostic_to_diagnostic {
         fn l_Lean_Widget_InteractiveDiagnostic_toDiagnostic(x0: lean_types::lean::data::lsp::diagnostics::DiagnosticWith<lean_types::lean::widget::tagged_text::TaggedText<lean_types::lean::widget::interactive_diagnostic::MsgEmbed>>) -> lean_types::lean::data::lsp::diagnostics::DiagnosticWith<lean_obj::LString>;
@@ -5520,11 +5565,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Widget_InteractiveCode, runtime_initialize_Lean_Data_Lsp_Extra] meta [];
     forward [
-        l_Lean_Widget_instRpcEncodableInteractiveGoal_dec_00___x40_Lean_Widget_InteractiveGoal_3114798910____hygCtx___hyg_1_(O, O) -> O; // Lean.Widget.instRpcEncodableInteractiveGoal.dec._@.Lean.Widget.InteractiveGoal.3114798910._hygCtx._hyg.1 def (TObject, @& Object) : Object
-        l_Lean_Widget_instRpcEncodableInteractiveGoal_dec_00___x40_Lean_Widget_InteractiveGoal_3114798910____hygCtx___hyg_1____boxed(O, O) -> O; // Lean.Widget.instRpcEncodableInteractiveGoal.dec._@.Lean.Widget.InteractiveGoal.3114798910._hygCtx._hyg.1 (boxed)
-        l_Lean_Widget_instRpcEncodableInteractiveGoal_enc_00___x40_Lean_Widget_InteractiveGoal_3114798910____hygCtx___hyg_1_(O, O) -> O; // Lean.Widget.instRpcEncodableInteractiveGoal.enc._@.Lean.Widget.InteractiveGoal.3114798910._hygCtx._hyg.1 def (Object, Object) : Object
-        l_Lean_Widget_instRpcEncodableInteractiveGoals_enc_00___x40_Lean_Widget_InteractiveGoal_1490754142____hygCtx___hyg_1_(O, O) -> O; // Lean.Widget.instRpcEncodableInteractiveGoals.enc._@.Lean.Widget.InteractiveGoal.1490754142._hygCtx._hyg.1 def (Object, Object) : Object
-        l_Lean_Widget_instRpcEncodableInteractiveTermGoal_enc_00___x40_Lean_Widget_InteractiveGoal_2553565095____hygCtx___hyg_1_(O, O) -> O; // Lean.Widget.instRpcEncodableInteractiveTermGoal.enc._@.Lean.Widget.InteractiveGoal.2553565095._hygCtx._hyg.1 def (Object, Object) : Object
     ];
     aliases [];
     globals [];
@@ -5532,6 +5572,34 @@ lean_obj::export! {
     init_steps runtime [constant l_Lean_Widget_instInhabitedInteractiveHypothesisBundle_default "Lean.Widget.instInhabitedInteractiveHypothesisBundle.default", constant l_Lean_Widget_instInhabitedInteractiveHypothesisBundle "Lean.Widget.instInhabitedInteractiveHypothesisBundle"] meta [];
     global l_Lean_Widget_instInhabitedInteractiveHypothesisBundle = crate::derived::lean_widget_inst_inhabited_interactive_hypothesis_bundle;
     global l_Lean_Widget_instInhabitedInteractiveHypothesisBundle_default = crate::derived::lean_widget_inst_inhabited_interactive_hypothesis_bundle_default;
+    port "Lean.Widget.instRpcEncodableInteractiveGoal.enc._@.Lean.Widget.InteractiveGoal.3114798910._hygCtx._hyg.1" = crate::derived::lean_widget_inst_rpc_encodable_interactive_goal_enc_lean_widget_interactive_goal_3114798910_hyg_ctx_hyg_1 {
+        fn l_Lean_Widget_instRpcEncodableInteractiveGoal_enc_00___x40_Lean_Widget_InteractiveGoal_3114798910____hygCtx___hyg_1_(x0: lean_types::lean::widget::interactive_goal::InteractiveGoal, x1: lean_types::lean::server::rpc::basic::RpcObjectStore) -> lean_obj::Obj;
+    }
+    port "Lean.Widget.instRpcEncodableInteractiveGoal.dec._@.Lean.Widget.InteractiveGoal.3114798910._hygCtx._hyg.1" = crate::derived::lean_widget_inst_rpc_encodable_interactive_goal_dec_lean_widget_interactive_goal_3114798910_hyg_ctx_hyg_1 {
+        fn l_Lean_Widget_instRpcEncodableInteractiveGoal_dec_00___x40_Lean_Widget_InteractiveGoal_3114798910____hygCtx___hyg_1_(x0: lean_types::lean::data::json::basic::Json, x1: &lean_types::lean::server::rpc::basic::RpcObjectStore) -> lean_obj::Obj;
+        boxed l_Lean_Widget_instRpcEncodableInteractiveGoal_dec_00___x40_Lean_Widget_InteractiveGoal_3114798910____hygCtx___hyg_1____boxed;
+    }
+    port "Lean.Widget.instRpcEncodableInteractiveGoals.enc._@.Lean.Widget.InteractiveGoal.1490754142._hygCtx._hyg.1" = crate::derived::lean_widget_inst_rpc_encodable_interactive_goals_enc_lean_widget_interactive_goal_1490754142_hyg_ctx_hyg_1 {
+        fn l_Lean_Widget_instRpcEncodableInteractiveGoals_enc_00___x40_Lean_Widget_InteractiveGoal_1490754142____hygCtx___hyg_1_(x0: lean_types::lean::widget::interactive_goal::InteractiveGoals, x1: lean_types::lean::server::rpc::basic::RpcObjectStore) -> lean_obj::Obj;
+    }
+    port "Lean.Widget.instRpcEncodableInteractiveGoals.dec._@.Lean.Widget.InteractiveGoal.1490754142._hygCtx._hyg.1" = crate::derived::lean_widget_inst_rpc_encodable_interactive_goals_dec_lean_widget_interactive_goal_1490754142_hyg_ctx_hyg_1 {
+        fn l_Lean_Widget_instRpcEncodableInteractiveGoals_dec_00___x40_Lean_Widget_InteractiveGoal_1490754142____hygCtx___hyg_1_(x0: lean_types::lean::data::json::basic::Json, x1: &lean_types::lean::server::rpc::basic::RpcObjectStore) -> lean_obj::Obj;
+        boxed l_Lean_Widget_instRpcEncodableInteractiveGoals_dec_00___x40_Lean_Widget_InteractiveGoal_1490754142____hygCtx___hyg_1____boxed;
+    }
+    port "Lean.Widget.instRpcEncodableInteractiveHypothesisBundle.enc._@.Lean.Widget.InteractiveGoal.562241082._hygCtx._hyg.1" = crate::derived::lean_widget_inst_rpc_encodable_interactive_hypothesis_bundle_enc_lean_widget_interactive_goal_562241082_hyg_ctx_hyg_1 {
+        fn l_Lean_Widget_instRpcEncodableInteractiveHypothesisBundle_enc_00___x40_Lean_Widget_InteractiveGoal_562241082____hygCtx___hyg_1_(x0: lean_types::lean::widget::interactive_goal::InteractiveHypothesisBundle, x1: lean_types::lean::server::rpc::basic::RpcObjectStore) -> lean_obj::Obj;
+    }
+    port "Lean.Widget.instRpcEncodableInteractiveHypothesisBundle.dec._@.Lean.Widget.InteractiveGoal.562241082._hygCtx._hyg.1" = crate::derived::lean_widget_inst_rpc_encodable_interactive_hypothesis_bundle_dec_lean_widget_interactive_goal_562241082_hyg_ctx_hyg_1 {
+        fn l_Lean_Widget_instRpcEncodableInteractiveHypothesisBundle_dec_00___x40_Lean_Widget_InteractiveGoal_562241082____hygCtx___hyg_1_(x0: lean_types::lean::data::json::basic::Json, x1: &lean_types::lean::server::rpc::basic::RpcObjectStore) -> lean_obj::Obj;
+        boxed l_Lean_Widget_instRpcEncodableInteractiveHypothesisBundle_dec_00___x40_Lean_Widget_InteractiveGoal_562241082____hygCtx___hyg_1____boxed;
+    }
+    port "Lean.Widget.instRpcEncodableInteractiveTermGoal.enc._@.Lean.Widget.InteractiveGoal.2553565095._hygCtx._hyg.1" = crate::derived::lean_widget_inst_rpc_encodable_interactive_term_goal_enc_lean_widget_interactive_goal_2553565095_hyg_ctx_hyg_1 {
+        fn l_Lean_Widget_instRpcEncodableInteractiveTermGoal_enc_00___x40_Lean_Widget_InteractiveGoal_2553565095____hygCtx___hyg_1_(x0: lean_types::lean::widget::interactive_goal::InteractiveTermGoal, x1: lean_types::lean::server::rpc::basic::RpcObjectStore) -> lean_obj::Obj;
+    }
+    port "Lean.Widget.instRpcEncodableInteractiveTermGoal.dec._@.Lean.Widget.InteractiveGoal.2553565095._hygCtx._hyg.1" = crate::derived::lean_widget_inst_rpc_encodable_interactive_term_goal_dec_lean_widget_interactive_goal_2553565095_hyg_ctx_hyg_1 {
+        fn l_Lean_Widget_instRpcEncodableInteractiveTermGoal_dec_00___x40_Lean_Widget_InteractiveGoal_2553565095____hygCtx___hyg_1_(x0: lean_types::lean::data::json::basic::Json, x1: &lean_types::lean::server::rpc::basic::RpcObjectStore) -> lean_obj::Obj;
+        boxed l_Lean_Widget_instRpcEncodableInteractiveTermGoal_dec_00___x40_Lean_Widget_InteractiveGoal_2553565095____hygCtx___hyg_1____boxed;
+    }
     port "Lean.Widget.InteractiveGoalCore.pretty" = crate::widget::interactive_goal::interactive_goal_core_pretty {
         fn l_Lean_Widget_InteractiveGoalCore_pretty(x0: lean_types::lean::widget::interactive_goal::InteractiveGoalCore, x1: lean_types::Option<lean_obj::LString>, x2: lean_obj::LString) -> lean_types::init::data::format::basic::Format;
     }
@@ -5691,12 +5759,18 @@ lean_obj::export! {
     phases runtime [runtime_initialize_Lean_Server_Rpc_Basic] meta [];
     forward [
         l_Lean_Widget_instRpcEncodableWidgetInstance_dec___redArg_00___x40_Lean_Widget_Types_2243429567____hygCtx___hyg_1_(O) -> O; // Lean.Widget.instRpcEncodableWidgetInstance.dec._redArg._@.Lean.Widget.Types.2243429567._hygCtx._hyg.1 def (TObject) : Object
-        l_Lean_Widget_instRpcEncodableWidgetInstance_enc_00___x40_Lean_Widget_Types_2243429567____hygCtx___hyg_1_(O, O) -> O; // Lean.Widget.instRpcEncodableWidgetInstance.enc._@.Lean.Widget.Types.2243429567._hygCtx._hyg.1 def (Object, Object) : Object
     ];
     aliases [];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
+    port "Lean.Widget.instRpcEncodableWidgetInstance.enc._@.Lean.Widget.Types.2243429567._hygCtx._hyg.1" = crate::derived::lean_widget_inst_rpc_encodable_widget_instance_enc_lean_widget_types_2243429567_hyg_ctx_hyg_1 {
+        fn l_Lean_Widget_instRpcEncodableWidgetInstance_enc_00___x40_Lean_Widget_Types_2243429567____hygCtx___hyg_1_(x0: lean_types::lean::widget::types::WidgetInstance, x1: lean_types::lean::server::rpc::basic::RpcObjectStore) -> lean_obj::Obj;
+    }
+    port "Lean.Widget.instRpcEncodableWidgetInstance.dec._@.Lean.Widget.Types.2243429567._hygCtx._hyg.1" = crate::derived::lean_widget_inst_rpc_encodable_widget_instance_dec_lean_widget_types_2243429567_hyg_ctx_hyg_1 {
+        fn l_Lean_Widget_instRpcEncodableWidgetInstance_dec_00___x40_Lean_Widget_Types_2243429567____hygCtx___hyg_1_(x0: lean_types::lean::data::json::basic::Json, x1: &lean_types::lean::server::rpc::basic::RpcObjectStore) -> lean_obj::Obj;
+        boxed l_Lean_Widget_instRpcEncodableWidgetInstance_dec_00___x40_Lean_Widget_Types_2243429567____hygCtx___hyg_1____boxed;
+    }
     global l_Lean_Widget_instRpcEncodableWidgetInstance = crate::gen_constants::c_l_lean_widget_instrpcencodablewidgetinstance;
 }
 
@@ -5755,6 +5829,20 @@ lean_obj::export! {
         fn l_Lean_Widget_PanelWidgetsExtEntry_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_types::lean::widget::user_widget::PanelWidgetsExtEntry, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
         boxed l_Lean_Widget_PanelWidgetsExtEntry_ctorElim___boxed;
         red_arg l_Lean_Widget_PanelWidgetsExtEntry_ctorElim___redArg(x2, x4);
+    }
+    port "Lean.Widget.instRpcEncodableGetWidgetsResponse.enc._@.Lean.Widget.UserWidget.577854155._hygCtx._hyg.1" = crate::derived::lean_widget_inst_rpc_encodable_get_widgets_response_enc_lean_widget_user_widget_577854155_hyg_ctx_hyg_1 {
+        fn l_Lean_Widget_instRpcEncodableGetWidgetsResponse_enc_00___x40_Lean_Widget_UserWidget_577854155____hygCtx___hyg_1_(x0: lean_types::lean::widget::user_widget::GetWidgetsResponse, x1: lean_types::lean::server::rpc::basic::RpcObjectStore) -> lean_obj::Obj;
+    }
+    port "Lean.Widget.instRpcEncodableGetWidgetsResponse.dec._@.Lean.Widget.UserWidget.577854155._hygCtx._hyg.1" = crate::derived::lean_widget_inst_rpc_encodable_get_widgets_response_dec_lean_widget_user_widget_577854155_hyg_ctx_hyg_1 {
+        fn l_Lean_Widget_instRpcEncodableGetWidgetsResponse_dec_00___x40_Lean_Widget_UserWidget_577854155____hygCtx___hyg_1_(x0: lean_types::lean::data::json::basic::Json, x1: &lean_types::lean::server::rpc::basic::RpcObjectStore) -> lean_obj::Obj;
+        boxed l_Lean_Widget_instRpcEncodableGetWidgetsResponse_dec_00___x40_Lean_Widget_UserWidget_577854155____hygCtx___hyg_1____boxed;
+    }
+    port "Lean.Widget.instRpcEncodablePanelWidgetInstance.enc._@.Lean.Widget.UserWidget.3433604829._hygCtx._hyg.1" = crate::derived::lean_widget_inst_rpc_encodable_panel_widget_instance_enc_lean_widget_user_widget_3433604829_hyg_ctx_hyg_1 {
+        fn l_Lean_Widget_instRpcEncodablePanelWidgetInstance_enc_00___x40_Lean_Widget_UserWidget_3433604829____hygCtx___hyg_1_(x0: lean_types::lean::widget::user_widget::PanelWidgetInstance, x1: lean_types::lean::server::rpc::basic::RpcObjectStore) -> lean_obj::Obj;
+    }
+    port "Lean.Widget.instRpcEncodablePanelWidgetInstance.dec._@.Lean.Widget.UserWidget.3433604829._hygCtx._hyg.1" = crate::derived::lean_widget_inst_rpc_encodable_panel_widget_instance_dec_lean_widget_user_widget_3433604829_hyg_ctx_hyg_1 {
+        fn l_Lean_Widget_instRpcEncodablePanelWidgetInstance_dec_00___x40_Lean_Widget_UserWidget_3433604829____hygCtx___hyg_1_(x0: lean_types::lean::data::json::basic::Json, x1: &lean_types::lean::server::rpc::basic::RpcObjectStore) -> lean_obj::Obj;
+        boxed l_Lean_Widget_instRpcEncodablePanelWidgetInstance_dec_00___x40_Lean_Widget_UserWidget_3433604829____hygCtx___hyg_1____boxed;
     }
     port "Lean.Widget.addBuiltinModule" = crate::widget::user_widget::exports::add_builtin_module {
         fn l_Lean_Widget_addBuiltinModule(x0: lean_types::init::prelude::Name, x1: lean_types::lean::widget::types::Module, x2: void) -> eio ();

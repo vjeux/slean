@@ -64,6 +64,12 @@ impl JsonRt for Rt {
     fn set_obj_val(j: Json, k: &str, v: Json) -> Json {
         J::set_obj_val(j, k, v)
     }
+    fn string_to_name(s: &LString) -> Name {
+        J::string_to_name(s)
+    }
+    fn name_map_of_pairs(pairs: Vec<(Name, Obj)>) -> Obj {
+        J::name_map_of_pairs(pairs)
+    }
 }
 
 impl RpcRt for Rt {

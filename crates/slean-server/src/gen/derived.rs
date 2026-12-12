@@ -4823,6 +4823,314 @@ pub fn lean_widget_panel_widgets_ext_entry_ctor_elim<
     };
     x_6
 }
+/// `Lean.Widget.instRpcEncodableGetGoToLocationParams.enc._@.Lean.Server.FileWorker.WidgetRequests.1564534894._hygCtx._hyg.1`: the derived `RpcEncodable Lean.Widget.GetGoToLocationParams`'s `enc`.
+pub fn lean_widget_inst_rpc_encodable_get_go_to_location_params_enc_lean_server_file_worker_widget_requests_1564534894_hyg_ctx_hyg_1(
+    a: &lean_types::lean::server::file_worker::widget_requests::GetGoToLocationParams,
+    st: lean_types::lean::server::rpc::basic::RpcObjectStore,
+) -> lean_obj::Obj {
+    let mut st: lean_types::lean::server::rpc::basic::RpcObjectStore = st;
+    let j = <lean_types::lean::server::file_worker::widget_requests::GetGoToLocationParams as lean_types::derive_rpc::RpcEncodable>::rpc_encode::<crate::derive_rpc_rt::Rt>(a, &mut st);
+    lean_obj::Obj::new_ctor(
+        0,
+        [lean_obj::Value::into_obj(j), lean_obj::Value::into_obj(st)],
+        0,
+    )
+    .finish()
+}
+/// `Lean.Widget.instRpcEncodableGetGoToLocationParams.dec._@.Lean.Server.FileWorker.WidgetRequests.1564534894._hygCtx._hyg.1`: the derived `RpcEncodable Lean.Widget.GetGoToLocationParams`'s `dec`.
+pub fn lean_widget_inst_rpc_encodable_get_go_to_location_params_dec_lean_server_file_worker_widget_requests_1564534894_hyg_ctx_hyg_1(
+    j: lean_types::lean::data::json::basic::Json,
+    st: &lean_types::lean::server::rpc::basic::RpcObjectStore,
+) -> lean_obj::Obj {
+    let r = <lean_types::lean::server::file_worker::widget_requests::GetGoToLocationParams as lean_types::derive_rpc::RpcEncodable>::rpc_decode::<crate::derive_rpc_rt::Rt>(&j, st);
+    lean_obj::Value::into_obj(except(r))
+}
+/// `Lean.Widget.instRpcEncodableGetWidgetsResponse.enc._@.Lean.Widget.UserWidget.577854155._hygCtx._hyg.1`: the derived `RpcEncodable Lean.Widget.GetWidgetsResponse`'s `enc`.
+pub fn lean_widget_inst_rpc_encodable_get_widgets_response_enc_lean_widget_user_widget_577854155_hyg_ctx_hyg_1(
+    a: lean_types::lean::widget::user_widget::GetWidgetsResponse,
+    st: lean_types::lean::server::rpc::basic::RpcObjectStore,
+) -> lean_obj::Obj {
+    let mut st: lean_types::lean::server::rpc::basic::RpcObjectStore = st;
+    let j = <lean_types::lean::widget::user_widget::GetWidgetsResponse as lean_types::derive_rpc::RpcEncodable>::rpc_encode::<crate::derive_rpc_rt::Rt>(&a, &mut st);
+    lean_obj::Obj::new_ctor(
+        0,
+        [lean_obj::Value::into_obj(j), lean_obj::Value::into_obj(st)],
+        0,
+    )
+    .finish()
+}
+/// `Lean.Widget.instRpcEncodableGetWidgetsResponse.dec._@.Lean.Widget.UserWidget.577854155._hygCtx._hyg.1`: the derived `RpcEncodable Lean.Widget.GetWidgetsResponse`'s `dec`.
+pub fn lean_widget_inst_rpc_encodable_get_widgets_response_dec_lean_widget_user_widget_577854155_hyg_ctx_hyg_1(
+    j: lean_types::lean::data::json::basic::Json,
+    st: &lean_types::lean::server::rpc::basic::RpcObjectStore,
+) -> lean_obj::Obj {
+    let r = <lean_types::lean::widget::user_widget::GetWidgetsResponse as lean_types::derive_rpc::RpcEncodable>::rpc_decode::<crate::derive_rpc_rt::Rt>(&j, st);
+    lean_obj::Value::into_obj(except(r))
+}
+/// `Lean.Widget.instRpcEncodableHighlightMatchesParams.enc._@.Lean.Server.FileWorker.WidgetRequests.4177755762._hygCtx._hyg.1`: the derived `RpcEncodable Lean.Widget.HighlightMatchesParams`'s `enc`.
+pub fn lean_widget_inst_rpc_encodable_highlight_matches_params_enc_lean_server_file_worker_widget_requests_4177755762_hyg_ctx_hyg_1(
+    a: lean_types::lean::server::file_worker::widget_requests::HighlightMatchesParams,
+    st: lean_types::lean::server::rpc::basic::RpcObjectStore,
+) -> lean_obj::Obj {
+    let mut st: lean_types::lean::server::rpc::basic::RpcObjectStore = st;
+    let j = <lean_types::lean::server::file_worker::widget_requests::HighlightMatchesParams as lean_types::derive_rpc::RpcEncodable>::rpc_encode::<crate::derive_rpc_rt::Rt>(&a, &mut st);
+    lean_obj::Obj::new_ctor(
+        0,
+        [lean_obj::Value::into_obj(j), lean_obj::Value::into_obj(st)],
+        0,
+    )
+    .finish()
+}
+/// `Lean.Widget.instRpcEncodableHighlightMatchesParams.dec._@.Lean.Server.FileWorker.WidgetRequests.4177755762._hygCtx._hyg.1`: the derived `RpcEncodable Lean.Widget.HighlightMatchesParams`'s `dec`.
+pub fn lean_widget_inst_rpc_encodable_highlight_matches_params_dec_lean_server_file_worker_widget_requests_4177755762_hyg_ctx_hyg_1(
+    j: lean_types::lean::data::json::basic::Json,
+    st: &lean_types::lean::server::rpc::basic::RpcObjectStore,
+) -> lean_obj::Obj {
+    let r = <lean_types::lean::server::file_worker::widget_requests::HighlightMatchesParams as lean_types::derive_rpc::RpcEncodable>::rpc_decode::<crate::derive_rpc_rt::Rt>(&j, st);
+    lean_obj::Value::into_obj(except(r))
+}
+/// `Lean.Widget.instRpcEncodableHighlightedMsgEmbed.enc._@.Lean.Server.FileWorker.WidgetRequests.2377472685._hygCtx._hyg.1`: the derived `RpcEncodable Lean.Widget.HighlightedMsgEmbed`'s `enc`.
+pub fn lean_widget_inst_rpc_encodable_highlighted_msg_embed_enc_lean_server_file_worker_widget_requests_2377472685_hyg_ctx_hyg_1(
+    a: lean_types::lean::server::file_worker::widget_requests::HighlightedMsgEmbed,
+    st: lean_types::lean::server::rpc::basic::RpcObjectStore,
+) -> lean_obj::Obj {
+    let mut st: lean_types::lean::server::rpc::basic::RpcObjectStore = st;
+    let j = <lean_types::lean::server::file_worker::widget_requests::HighlightedMsgEmbed as lean_types::derive_rpc::RpcEncodable>::rpc_encode::<crate::derive_rpc_rt::Rt>(&a, &mut st);
+    lean_obj::Obj::new_ctor(
+        0,
+        [lean_obj::Value::into_obj(j), lean_obj::Value::into_obj(st)],
+        0,
+    )
+    .finish()
+}
+/// `Lean.Widget.instRpcEncodableHighlightedMsgEmbed.dec._@.Lean.Server.FileWorker.WidgetRequests.2377472685._hygCtx._hyg.1`: the derived `RpcEncodable Lean.Widget.HighlightedMsgEmbed`'s `dec`.
+pub fn lean_widget_inst_rpc_encodable_highlighted_msg_embed_dec_lean_server_file_worker_widget_requests_2377472685_hyg_ctx_hyg_1(
+    j: lean_types::lean::data::json::basic::Json,
+    st: &lean_types::lean::server::rpc::basic::RpcObjectStore,
+) -> lean_obj::Obj {
+    let r = <lean_types::lean::server::file_worker::widget_requests::HighlightedMsgEmbed as lean_types::derive_rpc::RpcEncodable>::rpc_decode::<crate::derive_rpc_rt::Rt>(&j, st);
+    lean_obj::Value::into_obj(except(r))
+}
+/// `Lean.Widget.instRpcEncodableInfoPopup.enc._@.Lean.Server.FileWorker.WidgetRequests.2734021171._hygCtx._hyg.1`: the derived `RpcEncodable Lean.Widget.InfoPopup`'s `enc`.
+pub fn lean_widget_inst_rpc_encodable_info_popup_enc_lean_server_file_worker_widget_requests_2734021171_hyg_ctx_hyg_1(
+    a: lean_types::lean::server::file_worker::widget_requests::InfoPopup,
+    st: lean_types::lean::server::rpc::basic::RpcObjectStore,
+) -> lean_obj::Obj {
+    let mut st: lean_types::lean::server::rpc::basic::RpcObjectStore = st;
+    let j = <lean_types::lean::server::file_worker::widget_requests::InfoPopup as lean_types::derive_rpc::RpcEncodable>::rpc_encode::<crate::derive_rpc_rt::Rt>(&a, &mut st);
+    lean_obj::Obj::new_ctor(
+        0,
+        [lean_obj::Value::into_obj(j), lean_obj::Value::into_obj(st)],
+        0,
+    )
+    .finish()
+}
+/// `Lean.Widget.instRpcEncodableInfoPopup.dec._@.Lean.Server.FileWorker.WidgetRequests.2734021171._hygCtx._hyg.1`: the derived `RpcEncodable Lean.Widget.InfoPopup`'s `dec`.
+pub fn lean_widget_inst_rpc_encodable_info_popup_dec_lean_server_file_worker_widget_requests_2734021171_hyg_ctx_hyg_1(
+    j: lean_types::lean::data::json::basic::Json,
+    st: &lean_types::lean::server::rpc::basic::RpcObjectStore,
+) -> lean_obj::Obj {
+    let r = <lean_types::lean::server::file_worker::widget_requests::InfoPopup as lean_types::derive_rpc::RpcEncodable>::rpc_decode::<crate::derive_rpc_rt::Rt>(&j, st);
+    lean_obj::Value::into_obj(except(r))
+}
+/// `Lean.Widget.instRpcEncodableInteractiveGoal.enc._@.Lean.Widget.InteractiveGoal.3114798910._hygCtx._hyg.1`: the derived `RpcEncodable Lean.Widget.InteractiveGoal`'s `enc`.
+pub fn lean_widget_inst_rpc_encodable_interactive_goal_enc_lean_widget_interactive_goal_3114798910_hyg_ctx_hyg_1(
+    a: lean_types::lean::widget::interactive_goal::InteractiveGoal,
+    st: lean_types::lean::server::rpc::basic::RpcObjectStore,
+) -> lean_obj::Obj {
+    let mut st: lean_types::lean::server::rpc::basic::RpcObjectStore = st;
+    let j = <lean_types::lean::widget::interactive_goal::InteractiveGoal as lean_types::derive_rpc::RpcEncodable>::rpc_encode::<crate::derive_rpc_rt::Rt>(&a, &mut st);
+    lean_obj::Obj::new_ctor(
+        0,
+        [lean_obj::Value::into_obj(j), lean_obj::Value::into_obj(st)],
+        0,
+    )
+    .finish()
+}
+/// `Lean.Widget.instRpcEncodableInteractiveGoal.dec._@.Lean.Widget.InteractiveGoal.3114798910._hygCtx._hyg.1`: the derived `RpcEncodable Lean.Widget.InteractiveGoal`'s `dec`.
+pub fn lean_widget_inst_rpc_encodable_interactive_goal_dec_lean_widget_interactive_goal_3114798910_hyg_ctx_hyg_1(
+    j: lean_types::lean::data::json::basic::Json,
+    st: &lean_types::lean::server::rpc::basic::RpcObjectStore,
+) -> lean_obj::Obj {
+    let r = <lean_types::lean::widget::interactive_goal::InteractiveGoal as lean_types::derive_rpc::RpcEncodable>::rpc_decode::<crate::derive_rpc_rt::Rt>(&j, st);
+    lean_obj::Value::into_obj(except(r))
+}
+/// `Lean.Widget.instRpcEncodableInteractiveGoals.enc._@.Lean.Widget.InteractiveGoal.1490754142._hygCtx._hyg.1`: the derived `RpcEncodable Lean.Widget.InteractiveGoals`'s `enc`.
+pub fn lean_widget_inst_rpc_encodable_interactive_goals_enc_lean_widget_interactive_goal_1490754142_hyg_ctx_hyg_1(
+    a: lean_types::lean::widget::interactive_goal::InteractiveGoals,
+    st: lean_types::lean::server::rpc::basic::RpcObjectStore,
+) -> lean_obj::Obj {
+    let mut st: lean_types::lean::server::rpc::basic::RpcObjectStore = st;
+    let j = <lean_types::lean::widget::interactive_goal::InteractiveGoals as lean_types::derive_rpc::RpcEncodable>::rpc_encode::<crate::derive_rpc_rt::Rt>(&a, &mut st);
+    lean_obj::Obj::new_ctor(
+        0,
+        [lean_obj::Value::into_obj(j), lean_obj::Value::into_obj(st)],
+        0,
+    )
+    .finish()
+}
+/// `Lean.Widget.instRpcEncodableInteractiveGoals.dec._@.Lean.Widget.InteractiveGoal.1490754142._hygCtx._hyg.1`: the derived `RpcEncodable Lean.Widget.InteractiveGoals`'s `dec`.
+pub fn lean_widget_inst_rpc_encodable_interactive_goals_dec_lean_widget_interactive_goal_1490754142_hyg_ctx_hyg_1(
+    j: lean_types::lean::data::json::basic::Json,
+    st: &lean_types::lean::server::rpc::basic::RpcObjectStore,
+) -> lean_obj::Obj {
+    let r = <lean_types::lean::widget::interactive_goal::InteractiveGoals as lean_types::derive_rpc::RpcEncodable>::rpc_decode::<crate::derive_rpc_rt::Rt>(&j, st);
+    lean_obj::Value::into_obj(except(r))
+}
+/// `Lean.Widget.instRpcEncodableInteractiveHypothesisBundle.enc._@.Lean.Widget.InteractiveGoal.562241082._hygCtx._hyg.1`: the derived `RpcEncodable Lean.Widget.InteractiveHypothesisBundle`'s `enc`.
+pub fn lean_widget_inst_rpc_encodable_interactive_hypothesis_bundle_enc_lean_widget_interactive_goal_562241082_hyg_ctx_hyg_1(
+    a: lean_types::lean::widget::interactive_goal::InteractiveHypothesisBundle,
+    st: lean_types::lean::server::rpc::basic::RpcObjectStore,
+) -> lean_obj::Obj {
+    let mut st: lean_types::lean::server::rpc::basic::RpcObjectStore = st;
+    let j = <lean_types::lean::widget::interactive_goal::InteractiveHypothesisBundle as lean_types::derive_rpc::RpcEncodable>::rpc_encode::<crate::derive_rpc_rt::Rt>(&a, &mut st);
+    lean_obj::Obj::new_ctor(
+        0,
+        [lean_obj::Value::into_obj(j), lean_obj::Value::into_obj(st)],
+        0,
+    )
+    .finish()
+}
+/// `Lean.Widget.instRpcEncodableInteractiveHypothesisBundle.dec._@.Lean.Widget.InteractiveGoal.562241082._hygCtx._hyg.1`: the derived `RpcEncodable Lean.Widget.InteractiveHypothesisBundle`'s `dec`.
+pub fn lean_widget_inst_rpc_encodable_interactive_hypothesis_bundle_dec_lean_widget_interactive_goal_562241082_hyg_ctx_hyg_1(
+    j: lean_types::lean::data::json::basic::Json,
+    st: &lean_types::lean::server::rpc::basic::RpcObjectStore,
+) -> lean_obj::Obj {
+    let r = <lean_types::lean::widget::interactive_goal::InteractiveHypothesisBundle as lean_types::derive_rpc::RpcEncodable>::rpc_decode::<crate::derive_rpc_rt::Rt>(&j, st);
+    lean_obj::Value::into_obj(except(r))
+}
+/// `Lean.Widget.instRpcEncodableInteractiveTermGoal.enc._@.Lean.Widget.InteractiveGoal.2553565095._hygCtx._hyg.1`: the derived `RpcEncodable Lean.Widget.InteractiveTermGoal`'s `enc`.
+pub fn lean_widget_inst_rpc_encodable_interactive_term_goal_enc_lean_widget_interactive_goal_2553565095_hyg_ctx_hyg_1(
+    a: lean_types::lean::widget::interactive_goal::InteractiveTermGoal,
+    st: lean_types::lean::server::rpc::basic::RpcObjectStore,
+) -> lean_obj::Obj {
+    let mut st: lean_types::lean::server::rpc::basic::RpcObjectStore = st;
+    let j = <lean_types::lean::widget::interactive_goal::InteractiveTermGoal as lean_types::derive_rpc::RpcEncodable>::rpc_encode::<crate::derive_rpc_rt::Rt>(&a, &mut st);
+    lean_obj::Obj::new_ctor(
+        0,
+        [lean_obj::Value::into_obj(j), lean_obj::Value::into_obj(st)],
+        0,
+    )
+    .finish()
+}
+/// `Lean.Widget.instRpcEncodableInteractiveTermGoal.dec._@.Lean.Widget.InteractiveGoal.2553565095._hygCtx._hyg.1`: the derived `RpcEncodable Lean.Widget.InteractiveTermGoal`'s `dec`.
+pub fn lean_widget_inst_rpc_encodable_interactive_term_goal_dec_lean_widget_interactive_goal_2553565095_hyg_ctx_hyg_1(
+    j: lean_types::lean::data::json::basic::Json,
+    st: &lean_types::lean::server::rpc::basic::RpcObjectStore,
+) -> lean_obj::Obj {
+    let r = <lean_types::lean::widget::interactive_goal::InteractiveTermGoal as lean_types::derive_rpc::RpcEncodable>::rpc_decode::<crate::derive_rpc_rt::Rt>(&j, st);
+    lean_obj::Value::into_obj(except(r))
+}
+/// `Lean.Widget.instRpcEncodableMsgEmbed.enc._@.Lean.Widget.InteractiveDiagnostic.1765450820._hygCtx._hyg.1`: the derived `RpcEncodable Lean.Widget.MsgEmbed`'s `enc`.
+pub fn lean_widget_inst_rpc_encodable_msg_embed_enc_lean_widget_interactive_diagnostic_1765450820_hyg_ctx_hyg_1(
+    a: lean_types::lean::widget::interactive_diagnostic::MsgEmbed,
+    st: lean_types::lean::server::rpc::basic::RpcObjectStore,
+) -> lean_obj::Obj {
+    let mut st: lean_types::lean::server::rpc::basic::RpcObjectStore = st;
+    let j = <lean_types::lean::widget::interactive_diagnostic::MsgEmbed as lean_types::derive_rpc::RpcEncodable>::rpc_encode::<crate::derive_rpc_rt::Rt>(&a, &mut st);
+    lean_obj::Obj::new_ctor(
+        0,
+        [lean_obj::Value::into_obj(j), lean_obj::Value::into_obj(st)],
+        0,
+    )
+    .finish()
+}
+/// `Lean.Widget.instRpcEncodableMsgEmbed.dec._@.Lean.Widget.InteractiveDiagnostic.1765450820._hygCtx._hyg.1`: the derived `RpcEncodable Lean.Widget.MsgEmbed`'s `dec`.
+pub fn lean_widget_inst_rpc_encodable_msg_embed_dec_lean_widget_interactive_diagnostic_1765450820_hyg_ctx_hyg_1(
+    j: lean_types::lean::data::json::basic::Json,
+    st: &lean_types::lean::server::rpc::basic::RpcObjectStore,
+) -> lean_obj::Obj {
+    let r = <lean_types::lean::widget::interactive_diagnostic::MsgEmbed as lean_types::derive_rpc::RpcEncodable>::rpc_decode::<crate::derive_rpc_rt::Rt>(&j, st);
+    lean_obj::Value::into_obj(except(r))
+}
+/// `Lean.Widget.instRpcEncodableMsgToInteractive.enc._@.Lean.Server.FileWorker.WidgetRequests.1923616455._hygCtx._hyg.1`: the derived `RpcEncodable Lean.Widget.MsgToInteractive`'s `enc`.
+pub fn lean_widget_inst_rpc_encodable_msg_to_interactive_enc_lean_server_file_worker_widget_requests_1923616455_hyg_ctx_hyg_1(
+    a: lean_types::lean::server::file_worker::widget_requests::MsgToInteractive,
+    st: lean_types::lean::server::rpc::basic::RpcObjectStore,
+) -> lean_obj::Obj {
+    let mut st: lean_types::lean::server::rpc::basic::RpcObjectStore = st;
+    let j = <lean_types::lean::server::file_worker::widget_requests::MsgToInteractive as lean_types::derive_rpc::RpcEncodable>::rpc_encode::<crate::derive_rpc_rt::Rt>(&a, &mut st);
+    lean_obj::Obj::new_ctor(
+        0,
+        [lean_obj::Value::into_obj(j), lean_obj::Value::into_obj(st)],
+        0,
+    )
+    .finish()
+}
+/// `Lean.Widget.instRpcEncodableMsgToInteractive.dec._@.Lean.Server.FileWorker.WidgetRequests.1923616455._hygCtx._hyg.1`: the derived `RpcEncodable Lean.Widget.MsgToInteractive`'s `dec`.
+pub fn lean_widget_inst_rpc_encodable_msg_to_interactive_dec_lean_server_file_worker_widget_requests_1923616455_hyg_ctx_hyg_1(
+    j: lean_types::lean::data::json::basic::Json,
+    st: &lean_types::lean::server::rpc::basic::RpcObjectStore,
+) -> lean_obj::Obj {
+    let r = <lean_types::lean::server::file_worker::widget_requests::MsgToInteractive as lean_types::derive_rpc::RpcEncodable>::rpc_decode::<crate::derive_rpc_rt::Rt>(&j, st);
+    lean_obj::Value::into_obj(except(r))
+}
+/// `Lean.Widget.instRpcEncodablePanelWidgetInstance.enc._@.Lean.Widget.UserWidget.3433604829._hygCtx._hyg.1`: the derived `RpcEncodable Lean.Widget.PanelWidgetInstance`'s `enc`.
+pub fn lean_widget_inst_rpc_encodable_panel_widget_instance_enc_lean_widget_user_widget_3433604829_hyg_ctx_hyg_1(
+    a: lean_types::lean::widget::user_widget::PanelWidgetInstance,
+    st: lean_types::lean::server::rpc::basic::RpcObjectStore,
+) -> lean_obj::Obj {
+    let mut st: lean_types::lean::server::rpc::basic::RpcObjectStore = st;
+    let j = <lean_types::lean::widget::user_widget::PanelWidgetInstance as lean_types::derive_rpc::RpcEncodable>::rpc_encode::<crate::derive_rpc_rt::Rt>(&a, &mut st);
+    lean_obj::Obj::new_ctor(
+        0,
+        [lean_obj::Value::into_obj(j), lean_obj::Value::into_obj(st)],
+        0,
+    )
+    .finish()
+}
+/// `Lean.Widget.instRpcEncodablePanelWidgetInstance.dec._@.Lean.Widget.UserWidget.3433604829._hygCtx._hyg.1`: the derived `RpcEncodable Lean.Widget.PanelWidgetInstance`'s `dec`.
+pub fn lean_widget_inst_rpc_encodable_panel_widget_instance_dec_lean_widget_user_widget_3433604829_hyg_ctx_hyg_1(
+    j: lean_types::lean::data::json::basic::Json,
+    st: &lean_types::lean::server::rpc::basic::RpcObjectStore,
+) -> lean_obj::Obj {
+    let r = <lean_types::lean::widget::user_widget::PanelWidgetInstance as lean_types::derive_rpc::RpcEncodable>::rpc_decode::<crate::derive_rpc_rt::Rt>(&j, st);
+    lean_obj::Value::into_obj(except(r))
+}
+/// `Lean.Widget.instRpcEncodableSubexprInfo.enc._@.Lean.Widget.InteractiveCode.3233133395._hygCtx._hyg.1`: the derived `RpcEncodable Lean.Widget.SubexprInfo`'s `enc`.
+pub fn lean_widget_inst_rpc_encodable_subexpr_info_enc_lean_widget_interactive_code_3233133395_hyg_ctx_hyg_1(
+    a: lean_types::lean::widget::interactive_code::SubexprInfo,
+    st: lean_types::lean::server::rpc::basic::RpcObjectStore,
+) -> lean_obj::Obj {
+    let mut st: lean_types::lean::server::rpc::basic::RpcObjectStore = st;
+    let j = <lean_types::lean::widget::interactive_code::SubexprInfo as lean_types::derive_rpc::RpcEncodable>::rpc_encode::<crate::derive_rpc_rt::Rt>(&a, &mut st);
+    lean_obj::Obj::new_ctor(
+        0,
+        [lean_obj::Value::into_obj(j), lean_obj::Value::into_obj(st)],
+        0,
+    )
+    .finish()
+}
+/// `Lean.Widget.instRpcEncodableSubexprInfo.dec._@.Lean.Widget.InteractiveCode.3233133395._hygCtx._hyg.1`: the derived `RpcEncodable Lean.Widget.SubexprInfo`'s `dec`.
+pub fn lean_widget_inst_rpc_encodable_subexpr_info_dec_lean_widget_interactive_code_3233133395_hyg_ctx_hyg_1(
+    j: lean_types::lean::data::json::basic::Json,
+    st: &lean_types::lean::server::rpc::basic::RpcObjectStore,
+) -> lean_obj::Obj {
+    let r = <lean_types::lean::widget::interactive_code::SubexprInfo as lean_types::derive_rpc::RpcEncodable>::rpc_decode::<crate::derive_rpc_rt::Rt>(&j, st);
+    lean_obj::Value::into_obj(except(r))
+}
+/// `Lean.Widget.instRpcEncodableWidgetInstance.enc._@.Lean.Widget.Types.2243429567._hygCtx._hyg.1`: the derived `RpcEncodable Lean.Widget.WidgetInstance`'s `enc`.
+pub fn lean_widget_inst_rpc_encodable_widget_instance_enc_lean_widget_types_2243429567_hyg_ctx_hyg_1(
+    a: lean_types::lean::widget::types::WidgetInstance,
+    st: lean_types::lean::server::rpc::basic::RpcObjectStore,
+) -> lean_obj::Obj {
+    let mut st: lean_types::lean::server::rpc::basic::RpcObjectStore = st;
+    let j = <lean_types::lean::widget::types::WidgetInstance as lean_types::derive_rpc::RpcEncodable>::rpc_encode::<crate::derive_rpc_rt::Rt>(&a, &mut st);
+    lean_obj::Obj::new_ctor(
+        0,
+        [lean_obj::Value::into_obj(j), lean_obj::Value::into_obj(st)],
+        0,
+    )
+    .finish()
+}
+/// `Lean.Widget.instRpcEncodableWidgetInstance.dec._@.Lean.Widget.Types.2243429567._hygCtx._hyg.1`: the derived `RpcEncodable Lean.Widget.WidgetInstance`'s `dec`.
+pub fn lean_widget_inst_rpc_encodable_widget_instance_dec_lean_widget_types_2243429567_hyg_ctx_hyg_1(
+    j: lean_types::lean::data::json::basic::Json,
+    st: &lean_types::lean::server::rpc::basic::RpcObjectStore,
+) -> lean_obj::Obj {
+    let r = <lean_types::lean::widget::types::WidgetInstance as lean_types::derive_rpc::RpcEncodable>::rpc_decode::<crate::derive_rpc_rt::Rt>(&j, st);
+    lean_obj::Value::into_obj(except(r))
+}
 /// `Lean.Server.instInhabitedRequestError.default._closed_0`, a closed term the lambdas read, built once.
 static K_L_LEAN_SERVER_INSTINHABITEDREQUESTERROR_DEFAULT___CLOSED__0: lean_obj::LeanLazy<
     lean_obj::Obj,
