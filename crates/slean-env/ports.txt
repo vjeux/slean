@@ -835,6 +835,8 @@ Lean.instMonadLiftImportMAttrM._lam_0 = attributes::instance_lams::monad_lift_im
 Lean.logAt = log::log_at
 _private.Lean.Log.0.Lean.MessageData.appendDescriptionWidgetIfNamed = log::append_description_widget_if_named
 _private.Lean.Log.0.Lean.MessageData.appendDescriptionWidgetIfNamed._lam_0 = log::append_description_widget_if_named_lam_0
+# pending (runtime batch 26): Lean.instMonadLogOfMonadLift = log::inst_monad_log_of_monad_lift
+# pending (runtime batch 26): Lean.instMonadLogOfMonadLift._redArg._lam_0 = log::inst_monad_log_of_monad_lift_lam_0
 Lean.log = log::log
 
 # register_builtin_option initFns (compiler-ir, for the modules' owners, agreed per module)

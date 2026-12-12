@@ -425,3 +425,38 @@ pub fn append_description_widget_if_named(msg: MessageData) -> MessageData {
 pub fn append_description_widget_if_named_lam_0(json: Obj, s: Obj) -> Obj {
     lean_types::Prod::new(json, s).into_obj()
 }
+
+// `instMonadLogOfMonadLift` (src/Lean/Log.lean): `MonadLog` through a `MonadLift`.
+
+lean_obj::import! {
+    pap fn log_lift_lam(log_message: Obj, lift: Obj) -> lean_obj::closure::Closure =
+        "l_Lean_instMonadLogOfMonadLift___redArg___lam__0" / 3;
+}
+
+/// `instMonadLogOfMonadLift` (`[MonadLift m n] [MonadLog m] : MonadLog n`): `getFileMap`,
+/// `getRef`, `getFileName` and `hasErrors` lifted (`liftM`), `logMessage msg` as `liftM
+/// (logMessage msg)`.
+pub fn inst_monad_log_of_monad_lift(
+    lift: lean_types::init::prelude::MonadLift<Obj>,
+    inst: MonadLog<Obj>,
+) -> MonadLog<Obj> {
+    let lift = lift.into_obj();
+    use lean_types::lean::data::position::MonadFileMap;
+    use lean_types::lean::log::MonadLogApi as _;
+    let l = lean_obj::closure::Closure::cast_ref(&lift);
+    let up = |x: Obj| l.apply2(Obj::boxed(0), x);
+    let file_map = MonadFileMap::<Obj>::from_obj(up(inst.to_monad_file_map().clone().into_obj()));
+    MonadLog::mk(
+        file_map,
+        up(inst.get_ref().clone()),
+        up(inst.get_file_name().clone()),
+        up(inst.has_errors().clone()),
+        log_lift_lam(inst.log_message().clone(), lift.clone()).into_obj(),
+    )
+}
+
+/// `instMonadLogOfMonadLift`'s `logMessage msg`: `liftM (logMessage msg)`.
+pub fn inst_monad_log_of_monad_lift_lam_0(log_message: Obj, lift: Obj, msg: Obj) -> Obj {
+    let x = lean_obj::closure::Closure::cast_ref(&log_message).apply1(msg);
+    lean_obj::closure::Closure::cast_ref(&lift).apply2(Obj::boxed(0), x)
+}

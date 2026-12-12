@@ -43,9 +43,16 @@ fn take(m: Map) -> (Obj, Obj, bool) {
     (c.take(0), c.take(1), stage1)
 }
 
+/// `{}`: stage 1, both maps empty (a closed term, as compiled Lean caches it).
+static EMPTY: lean_obj::LeanLazy<Map> =
+    lean_obj::LeanLazy::new(|| mk(hmap::empty(8), pmap::mk_empty_entries(), true));
 /// `empty`: stage 1, both maps empty.
 pub fn empty(_beq: &BEq<Obj>, _hash: &Hashable<Obj>) -> Map {
-    mk(hmap::empty(8), pmap::mk_empty_entries(), true)
+    EMPTY.get().clone()
+}
+/// `instInhabited`: `⟨{}⟩`.
+pub fn inst_inhabited(_beq: &BEq<Obj>, _hash: &Hashable<Obj>) -> Map {
+    EMPTY.get().clone()
 }
 /// `fromHashMap m stage₁`.
 pub fn from_hash_map(

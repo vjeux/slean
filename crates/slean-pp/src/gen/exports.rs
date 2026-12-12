@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 13d95dba60c5b956
+//! ports.txt fingerprint: 5f1ba1c842bf1dd7
 
 lean_obj::export! {
     module lean_parser = "Lean.Parser";
@@ -2550,6 +2550,18 @@ lean_obj::export! {
     port "_private.Lean.PrettyPrinter.0.Lean.PrettyPrinter.initFn._@.Lean.PrettyPrinter.1740541145._hygCtx._hyg.4" = crate::options_startup::init_fn_pp_expr_sizes {
         fn l___private_Lean_PrettyPrinter_0__Lean_PrettyPrinter_initFn_00___x40_Lean_PrettyPrinter_1740541145____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
         boxed l___private_Lean_PrettyPrinter_0__Lean_PrettyPrinter_initFn_00___x40_Lean_PrettyPrinter_1740541145____hygCtx___hyg_4____boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_prettyprinter_delaborator_basic_pending;
+    port "Lean.PrettyPrinter.Delaborator.instInhabitedDelabM" = crate::delab_consts::inst_inhabited_delab_m {
+        fn l_Lean_PrettyPrinter_Delaborator_instInhabitedDelabM(x0: _ O) -> lean_types::init::prelude::Inhabited<lean_obj::Obj>;
+        red_arg l_Lean_PrettyPrinter_Delaborator_instInhabitedDelabM___redArg(void) boxed l_Lean_PrettyPrinter_Delaborator_instInhabitedDelabM___redArg___boxed;
+    }
+    port "Lean.PrettyPrinter.Delaborator.instInhabitedDelabM._redArg._lam_0" = crate::delab_consts::lam_entries::inhabited_throw {
+        fn l_Lean_PrettyPrinter_Delaborator_instInhabitedDelabM___redArg___lam__0(x0: lean_obj::Obj, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_obj::Obj via lean_types::monad::DelabM<'_>;
+        boxed l_Lean_PrettyPrinter_Delaborator_instInhabitedDelabM___redArg___lam__0___boxed;
     }
 }
 

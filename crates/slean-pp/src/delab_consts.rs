@@ -22,6 +22,8 @@ lean_obj::import! {
         "l_Lean_PrettyPrinter_Delaborator_instMonadStateOfHoleIteratorDelabM___lam__1___boxed" / 8;
     pap fn hole_iter_modify_get_lam() -> Closure =
         "l_Lean_PrettyPrinter_Delaborator_instMonadStateOfHoleIteratorDelabM___lam__2___boxed" / 9;
+    pap fn inhabited_delab_lam(ex: Obj) -> Closure =
+        "l_Lean_PrettyPrinter_Delaborator_instInhabitedDelabM___redArg___lam__0___boxed" / 8;
 }
 
 /// `instMonadReaderOfSubExprDelabM`: `read := Context.subExpr <$> read`.
@@ -44,9 +46,34 @@ pub fn inst_monad_state_of_hole_iterator() -> Obj {
     .into_obj()
 }
 
+/// `instInhabitedDelabM`'s closure, a closed term as compiled Lean caches it.
+static INHABITED_DELAB: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| {
+    use lean_types::lean::exception::ExceptionApi as _;
+    let ex = Exception::error(
+        {
+            use lean_types::init::prelude::SyntaxApi as _;
+            lean_types::init::prelude::Syntax::missing()
+        },
+        lean_calls::lean::message::INST_INHABITED_MESSAGE_DATA_DEFAULT
+            .get()
+            .clone(),
+    );
+    inhabited_delab_lam(ex.into_obj()).into_obj()
+});
+
+/// `instInhabitedDelabM`: `default := throw default` (`.error .missing default`).
+pub fn inst_inhabited_delab_m() -> Obj {
+    INHABITED_DELAB.get().clone()
+}
+
 /// The instances' ported lambdas, in `DelabM`.
 pub mod lam_entries {
     use super::*;
+
+    /// `instInhabitedDelabM`'s `default`: `throw ex`.
+    pub fn inhabited_throw(_m: &mut DelabM<'_>, ex: Obj) -> R<Obj> {
+        Err(Exception::from_obj(ex))
+    }
 
     /// `read := Context.subExpr <$> read`.
     pub fn read_sub_expr(m: &mut DelabM<'_>) -> R<Obj> {
