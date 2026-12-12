@@ -7,7 +7,7 @@
 use crate::port_context::{chunks, display_name};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 pub const USAGE: &str = "  remaining [--lean-src DIR] [--root DIR] [--module M] [--by-kind] [--wip] [--modules OWNERS] [--work-left [--reached FILE]]
       The Lean code left to port, per owner, in code lines of declarations with compiled code
@@ -326,6 +326,21 @@ pub enum Status {
     Left,
 }
 
+/// Whether `remaining`'s Lean sources are the release toolchain's (then its .ilean names the
+/// anonymous instances; else the local build's, matching the patched sources).
+static RELEASE_SOURCES: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+
+/// The .ilean of `rel` matching the sources: the release toolchain's when the sources are its
+/// own, else the local build's (falling back to the release's when there is no local build).
+fn ilean_path(sysroot: &Path, local_build: &Path, rel: &str, release_sources: bool) -> PathBuf {
+    let local = local_build.join(rel).with_extension("ilean");
+    if !release_sources && local.is_file() {
+        local
+    } else {
+        sysroot.join("lib/lean").join(rel).with_extension("ilean")
+    }
+}
+
 /// The declarations a module's `.ilean` (the reference toolchain's) starts at each source line,
 /// 1-based: the generated names of anonymous instances (`instance : ToJson X` is
 /// `instToJsonX`), which port-context names `<ns>.<instance at line N>` (server, Dec 10).
@@ -337,15 +352,12 @@ pub fn ilean_decls(rel: &str) -> BTreeMap<usize, Vec<String>> {
     let rel = rel.strip_prefix("lake/").unwrap_or(rel);
     // The local Lean build's, which matches the (patched) sources the chunks come from
     // (target/lean4/src); the release's lines are off where a lean-patch adds lines.
-    let local = crate::util::repo_root()
-        .join("target/lean4/build/release/stage1/lib/lean")
-        .join(rel)
-        .with_extension("ilean");
-    let path = if local.is_file() {
-        local
-    } else {
-        sysroot.join("lib/lean").join(rel).with_extension("ilean")
-    };
+    let path = ilean_path(
+        &sysroot,
+        &crate::util::repo_root().join("target/lean4/build/release/stage1/lib/lean"),
+        rel,
+        RELEASE_SOURCES.get().copied().unwrap_or(false),
+    );
     let Ok(text) = std::fs::read_to_string(&path) else {
         return out;
     };
@@ -730,6 +742,17 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         .position(|a| a == "--lean-src")
         .and_then(|i| args.get(i + 1))
         .map_or_else(|| root.join("target/lean4/src"), std::path::PathBuf::from);
+    // spec 040 FR26: the .ilean that names anonymous instances must match the sources the
+    // chunks come from: the release toolchain's for its sources, the local (patched) build's
+    // otherwise (oracle, Dec 12: release sources against the local .ilean counted two ported
+    // instances Left, whose lines a lean-patch shifts).
+    let _ = RELEASE_SOURCES.set(
+        crate::gen_check::lean_sysroot()
+            .ok()
+            .and_then(|s| s.canonicalize().ok())
+            .zip(src.canonicalize().ok())
+            .is_some_and(|(sys, s)| s.starts_with(sys)),
+    );
     let head = std::process::Command::new("git")
         .args(["rev-parse", "--short=8", "HEAD"])
         .current_dir(&root)
@@ -1106,6 +1129,32 @@ pub fn wip_lines(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 040 FR26: the .ilean naming anonymous instances matches the sources: the release
+    /// toolchain's for its own sources even when a local build exists, else the local build's
+    /// (positive control), else the release's.
+    #[test]
+    fn the_ilean_matches_the_sources() {
+        let d = std::env::temp_dir().join(format!("slean-ilean-{}", std::process::id()));
+        let local = d.join("local");
+        std::fs::create_dir_all(local.join("Lean")).unwrap();
+        std::fs::write(local.join("Lean/Environment.ilean"), "{}").unwrap();
+        let sys = d.join("sys");
+        let rel = "Lean/Environment.lean";
+        assert_eq!(
+            super::ilean_path(&sys, &local, rel, false),
+            local.join("Lean/Environment.ilean")
+        );
+        assert_eq!(
+            super::ilean_path(&sys, &local, rel, true),
+            sys.join("lib/lean/Lean/Environment.ilean")
+        );
+        assert_eq!(
+            super::ilean_path(&sys, &d.join("none"), rel, false),
+            sys.join("lib/lean/Lean/Environment.ilean")
+        );
+        let _ = std::fs::remove_dir_all(&d);
+    }
 
     /// spec 040 FR26: an `@[extern]` opaque has no code to port; a plain opaque value does.
     #[test]
