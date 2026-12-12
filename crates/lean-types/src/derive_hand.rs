@@ -697,3 +697,88 @@ lsp_enum_json!(InlayHintKind, 2, 1, |j| format!(
     "unknown inlay hint kind {}",
     R::to_string(j)
 ));
+
+use crate::lean_std::data::d_tree_map::raw::basic::RawApi as _;
+use crate::lean_std::data::tree_map::raw::basic::RawApi as _;
+/// A `Json` object's pairs (`Std.TreeMap.Raw String Json compare`): its tree.
+fn json_obj_tree(
+    o: &crate::lean_std::data::tree_map::raw::basic::Raw<LString, Json>,
+) -> &Impl<LString, lean_obj::Obj> {
+    o.inner().inner()
+}
+/// `kvPairs.foldl`: the pairs in key order.
+fn tree_each<'a>(t: &'a Impl<LString, lean_obj::Obj>, f: &mut dyn FnMut(&'a LString, &'a Json)) {
+    if let ImplView::Inner { k, v, l, r, .. } = t.view() {
+        tree_each(l, f);
+        f(k, <Json as lean_obj::Value>::cast_ref(v));
+        tree_each(r, f);
+    }
+}
+/// `b.get? field` (`compare` on strings: their UTF-8 bytes in order).
+fn tree_get<'a>(t: &'a Impl<LString, lean_obj::Obj>, key: &str) -> Option<&'a Json> {
+    match t.view() {
+        ImplView::Inner { k, v, l, r, .. } => match key.cmp(k.as_str()) {
+            std::cmp::Ordering::Less => tree_get(l, key),
+            std::cmp::Ordering::Greater => tree_get(r, key),
+            std::cmp::Ordering::Equal => Some(<Json as lean_obj::Value>::cast_ref(v)),
+        },
+        _ => None,
+    }
+}
+/// `instance : BEq JsonNumber` (`instBEqOfDecidableEq` over the derived `DecidableEq`).
+impl BEq for JsonNumber {
+    fn beq(&self, other: &Self) -> bool {
+        crate::derive::DecEq::dec_eq(self, other)
+    }
+}
+/// `instance : BEq Json where beq := beq'` (Lean/Data/Json/Basic.lean): structural, objects by
+/// their sizes and each field's value whatever the order.
+impl BEq for Json {
+    fn beq(&self, other: &Self) -> bool {
+        match (self.view(), other.view()) {
+            (JsonView::Null, JsonView::Null) => true,
+            (JsonView::Bool { b: x }, JsonView::Bool { b: y }) => x == y,
+            (JsonView::Num { n: x }, JsonView::Num { n: y }) => BEq::beq(x, y),
+            (JsonView::Str { s: x }, JsonView::Str { s: y }) => x.as_str() == y.as_str(),
+            (JsonView::Arr { elems: x }, JsonView::Arr { elems: y }) => {
+                x.len() == y.len() && x.iter().zip(y.iter()).all(|(p, q)| BEq::beq(p, q))
+            }
+            (JsonView::Obj { kv_pairs: x }, JsonView::Obj { kv_pairs: y }) => {
+                let (tx, ty) = (json_obj_tree(x), json_obj_tree(y));
+                let (mut sx, mut sy) = (0usize, 0usize);
+                tree_each(tx, &mut |_, _| sx += 1);
+                tree_each(ty, &mut |_, _| sy += 1);
+                let mut all = true;
+                tree_each(tx, &mut |k, fa| {
+                    all = all && tree_get(ty, k.as_str()).is_some_and(|fb| BEq::beq(fa, fb));
+                });
+                sx == sy && all
+            }
+            _ => false,
+        }
+    }
+}
+/// `instance : Hashable Json where hash := hash'` (Lean/Data/Json/Basic.lean).
+impl Hashable for Json {
+    fn hash(&self) -> u64 {
+        use crate::derive::mix_hash;
+        match self.view() {
+            JsonView::Null => 11,
+            JsonView::Bool { b } => mix_hash(13, Hashable::hash(&b)),
+            JsonView::Num { n } => mix_hash(17, Hashable::hash(n)),
+            JsonView::Str { s } => mix_hash(19, Hashable::hash(s)),
+            JsonView::Arr { elems } => mix_hash(
+                23,
+                elems.iter().fold(7, |r, a| mix_hash(r, Hashable::hash(a))),
+            ),
+            JsonView::Obj { kv_pairs } => {
+                let mut r = 7u64;
+                tree_each(json_obj_tree(kv_pairs), &mut |k, v| {
+                    r = mix_hash(r, mix_hash(Hashable::hash(k), Hashable::hash(v)));
+                });
+                mix_hash(29, r)
+            }
+            JsonView::_Phantom(n, _) => match n {},
+        }
+    }
+}

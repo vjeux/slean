@@ -1645,6 +1645,22 @@ pub fn lean_json_rpc_inst_inhabited_message_meta_data()
 -> lean_types::init::prelude::Inhabited<lean_types::lean::data::json_rpc::MessageMetaData> {
     <lean_types::init::prelude::Inhabited<lean_types::lean::data::json_rpc::MessageMetaData> as lean_types::init::prelude::InhabitedApi<lean_types::lean::data::json_rpc::MessageMetaData>>::mk(<lean_types::lean::data::json_rpc::MessageMetaData as Inhabited>::default_value())
 }
+/// `Lean.JsonRpc.instBEqRequestID.beq`.
+pub fn lean_json_rpc_inst_beq_request_id_beq(
+    a: &lean_types::lean::data::json_rpc::RequestID,
+    b: &lean_types::lean::data::json_rpc::RequestID,
+) -> bool {
+    BEq::beq(a, b)
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.JsonRpc.instBEqRequestID.beq`.
+    pap fn lean_json_rpc_inst_beq_request_id_closure() -> lean_obj::closure::Closure = "l_Lean_JsonRpc_instBEqRequestID_beq___boxed" / 2;
+}
+/// `Lean.JsonRpc.instBEqRequestID`: the closure over its one method.
+pub fn lean_json_rpc_inst_beq_request_id()
+-> lean_types::init::prelude::BEq<lean_types::lean::data::json_rpc::RequestID> {
+    <lean_types::init::prelude::BEq<lean_types::lean::data::json_rpc::RequestID> as lean_types::init::prelude::BEqApi<lean_types::lean::data::json_rpc::RequestID>>::mk(lean_obj::Value::into_obj(lean_json_rpc_inst_beq_request_id_closure()))
+}
 /// `Lean.JsonRpc.instHashableRequestID.hash`.
 pub fn lean_json_rpc_inst_hashable_request_id_hash(
     x: &lean_types::lean::data::json_rpc::RequestID,
@@ -2102,6 +2118,29 @@ pub fn lean_lsp_inst_to_json_call_hierarchy_incoming_calls_params()
         lean_lsp_inst_to_json_call_hierarchy_incoming_calls_params_closure(),
     ))
 }
+/// `Lean.Lsp.instBEqCallHierarchyItem.beq`.
+pub fn lean_lsp_inst_beq_call_hierarchy_item_beq(
+    a: &lean_types::lean::data::lsp::language_features::CallHierarchyItem,
+    b: &lean_types::lean::data::lsp::language_features::CallHierarchyItem,
+) -> bool {
+    BEq::beq(a, b)
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Lsp.instBEqCallHierarchyItem.beq`.
+    pap fn lean_lsp_inst_beq_call_hierarchy_item_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instBEqCallHierarchyItem_beq___boxed" / 2;
+}
+/// `Lean.Lsp.instBEqCallHierarchyItem`: the closure over its one method.
+pub fn lean_lsp_inst_beq_call_hierarchy_item()
+-> lean_types::init::prelude::BEq<lean_types::lean::data::lsp::language_features::CallHierarchyItem>
+{
+    <lean_types::init::prelude::BEq<
+        lean_types::lean::data::lsp::language_features::CallHierarchyItem,
+    > as lean_types::init::prelude::BEqApi<
+        lean_types::lean::data::lsp::language_features::CallHierarchyItem,
+    >>::mk(lean_obj::Value::into_obj(
+        lean_lsp_inst_beq_call_hierarchy_item_closure(),
+    ))
+}
 /// `Lean.Lsp.instFromJsonCallHierarchyItem.fromJson`.
 pub fn lean_lsp_inst_from_json_call_hierarchy_item_from_json(
     x: lean_types::lean::data::json::basic::Json,
@@ -2130,6 +2169,28 @@ pub fn lean_lsp_inst_from_json_call_hierarchy_item()
         lean_types::lean::data::lsp::language_features::CallHierarchyItem,
     >>::mk(lean_obj::Value::into_obj(
         lean_lsp_inst_from_json_call_hierarchy_item_closure(),
+    ))
+}
+/// `Lean.Lsp.instHashableCallHierarchyItem.hash`.
+pub fn lean_lsp_inst_hashable_call_hierarchy_item_hash(
+    x: &lean_types::lean::data::lsp::language_features::CallHierarchyItem,
+) -> u64 {
+    Hashable::hash(x)
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Lsp.instHashableCallHierarchyItem.hash`.
+    pap fn lean_lsp_inst_hashable_call_hierarchy_item_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instHashableCallHierarchyItem_hash___boxed" / 1;
+}
+/// `Lean.Lsp.instHashableCallHierarchyItem`: the closure over its one method.
+pub fn lean_lsp_inst_hashable_call_hierarchy_item() -> lean_types::init::prelude::Hashable<
+    lean_types::lean::data::lsp::language_features::CallHierarchyItem,
+> {
+    <lean_types::init::prelude::Hashable<
+        lean_types::lean::data::lsp::language_features::CallHierarchyItem,
+    > as lean_types::init::prelude::HashableApi<
+        lean_types::lean::data::lsp::language_features::CallHierarchyItem,
+    >>::mk(lean_obj::Value::into_obj(
+        lean_lsp_inst_hashable_call_hierarchy_item_closure(),
     ))
 }
 /// `Lean.Lsp.instInhabitedCallHierarchyItem.default`.
@@ -2325,6 +2386,22 @@ pub fn lean_lsp_inst_to_json_call_hierarchy_prepare_params()
     >>::mk(lean_obj::Value::into_obj(
         lean_lsp_inst_to_json_call_hierarchy_prepare_params_closure(),
     ))
+}
+/// `Lean.Lsp.instBEqCancelParams.beq`.
+pub fn lean_lsp_inst_beq_cancel_params_beq(
+    a: &lean_types::lean::data::lsp::cancel_params::CancelParams,
+    b: &lean_types::lean::data::lsp::cancel_params::CancelParams,
+) -> bool {
+    BEq::beq(a, b)
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Lsp.instBEqCancelParams.beq`.
+    pap fn lean_lsp_inst_beq_cancel_params_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instBEqCancelParams_beq___boxed" / 2;
+}
+/// `Lean.Lsp.instBEqCancelParams`: the closure over its one method.
+pub fn lean_lsp_inst_beq_cancel_params()
+-> lean_types::init::prelude::BEq<lean_types::lean::data::lsp::cancel_params::CancelParams> {
+    <lean_types::init::prelude::BEq<lean_types::lean::data::lsp::cancel_params::CancelParams> as lean_types::init::prelude::BEqApi<lean_types::lean::data::lsp::cancel_params::CancelParams>>::mk(lean_obj::Value::into_obj(lean_lsp_inst_beq_cancel_params_closure()))
 }
 /// `Lean.Lsp.instFromJsonCancelParams.fromJson`.
 pub fn lean_lsp_inst_from_json_cancel_params_from_json(
@@ -3165,6 +3242,28 @@ pub fn lean_lsp_inst_from_json_completion_item()
         lean_types::lean::data::lsp::language_features::CompletionItem,
     >>::mk(lean_obj::Value::into_obj(
         lean_lsp_inst_from_json_completion_item_closure(),
+    ))
+}
+/// `Lean.Lsp.instHashableCompletionItem.hash`.
+pub fn lean_lsp_inst_hashable_completion_item_hash(
+    x: &lean_types::lean::data::lsp::language_features::CompletionItem,
+) -> u64 {
+    Hashable::hash(x)
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Lsp.instHashableCompletionItem.hash`.
+    pap fn lean_lsp_inst_hashable_completion_item_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instHashableCompletionItem_hash___boxed" / 1;
+}
+/// `Lean.Lsp.instHashableCompletionItem`: the closure over its one method.
+pub fn lean_lsp_inst_hashable_completion_item() -> lean_types::init::prelude::Hashable<
+    lean_types::lean::data::lsp::language_features::CompletionItem,
+> {
+    <lean_types::init::prelude::Hashable<
+        lean_types::lean::data::lsp::language_features::CompletionItem,
+    > as lean_types::init::prelude::HashableApi<
+        lean_types::lean::data::lsp::language_features::CompletionItem,
+    >>::mk(lean_obj::Value::into_obj(
+        lean_lsp_inst_hashable_completion_item_closure(),
     ))
 }
 /// `Lean.Lsp.instInhabitedCompletionItem.default`.
@@ -4402,6 +4501,46 @@ pub fn lean_lsp_inst_to_json_did_save_text_document_params()
     >>::mk(lean_obj::Value::into_obj(
         lean_lsp_inst_to_json_did_save_text_document_params_closure(),
     ))
+}
+/// `Lean.Lsp.instFromJsonDocumentColorOptions.fromJson`: its one field's property.
+pub fn lean_lsp_inst_from_json_document_color_options_from_json(
+    x: lean_types::lean::data::json::basic::Json,
+) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::Boxed<bool>> {
+    except(
+        lean_types::derive::field_error(
+            lean_types::derive::get_obj_val_as::<Rt, bool>(&x, "workDoneProgress"),
+            "Lean.Lsp.DocumentColorOptions",
+            "workDoneProgress",
+        )
+        .map(<lean_types::Boxed<bool> as lean_types::BoxedApi<bool>>::new),
+    )
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Lsp.instFromJsonDocumentColorOptions.fromJson`.
+    pap fn lean_lsp_inst_from_json_document_color_options_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonDocumentColorOptions_fromJson" / 1;
+}
+/// `Lean.Lsp.instFromJsonDocumentColorOptions`: the closure over its one method.
+pub fn lean_lsp_inst_from_json_document_color_options()
+-> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::Boxed<bool>> {
+    <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::Boxed<bool>> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::Boxed<bool>>>::mk(lean_obj::Value::into_obj(lean_lsp_inst_from_json_document_color_options_closure()))
+}
+/// `Lean.Lsp.instToJsonDocumentColorOptions.toJson`: its one field's property.
+pub fn lean_lsp_inst_to_json_document_color_options_to_json(
+    x: bool,
+) -> lean_types::lean::data::json::basic::Json {
+    <Rt as lean_types::derive::JsonRt>::mk_obj(vec![(
+        lean_obj::LString::new("workDoneProgress"),
+        ToJson::to_json::<Rt>(&x),
+    )])
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Lsp.instToJsonDocumentColorOptions.toJson`.
+    pap fn lean_lsp_inst_to_json_document_color_options_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonDocumentColorOptions_toJson___boxed" / 1;
+}
+/// `Lean.Lsp.instToJsonDocumentColorOptions`: the closure over its one method.
+pub fn lean_lsp_inst_to_json_document_color_options()
+-> lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::Boxed<bool>> {
+    <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::Boxed<bool>> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::Boxed<bool>>>::mk(lean_obj::Value::into_obj(lean_lsp_inst_to_json_document_color_options_closure()))
 }
 /// `Lean.Lsp.instFromJsonDocumentColorParams.fromJson`.
 pub fn lean_lsp_inst_from_json_document_color_params_from_json(
@@ -7519,6 +7658,29 @@ pub fn lean_lsp_inst_to_json_prepare_rename_params()
         lean_types::lean::data::lsp::language_features::PrepareRenameParams,
     >>::mk(lean_obj::Value::into_obj(
         lean_lsp_inst_to_json_prepare_rename_params_closure(),
+    ))
+}
+/// `Lean.Lsp.instBEqPublishDiagnosticsParams.beq`.
+pub fn lean_lsp_inst_beq_publish_diagnostics_params_beq(
+    a: &lean_types::lean::data::lsp::diagnostics::PublishDiagnosticsParams,
+    b: &lean_types::lean::data::lsp::diagnostics::PublishDiagnosticsParams,
+) -> bool {
+    BEq::beq(a, b)
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Lsp.instBEqPublishDiagnosticsParams.beq`.
+    pap fn lean_lsp_inst_beq_publish_diagnostics_params_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instBEqPublishDiagnosticsParams_beq___boxed" / 2;
+}
+/// `Lean.Lsp.instBEqPublishDiagnosticsParams`: the closure over its one method.
+pub fn lean_lsp_inst_beq_publish_diagnostics_params() -> lean_types::init::prelude::BEq<
+    lean_types::lean::data::lsp::diagnostics::PublishDiagnosticsParams,
+> {
+    <lean_types::init::prelude::BEq<
+        lean_types::lean::data::lsp::diagnostics::PublishDiagnosticsParams,
+    > as lean_types::init::prelude::BEqApi<
+        lean_types::lean::data::lsp::diagnostics::PublishDiagnosticsParams,
+    >>::mk(lean_obj::Value::into_obj(
+        lean_lsp_inst_beq_publish_diagnostics_params_closure(),
     ))
 }
 /// `Lean.Lsp.instFromJsonPublishDiagnosticsParams.fromJson`.
