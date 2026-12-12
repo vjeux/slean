@@ -1,0 +1,8 @@
+{"module": "Lean.Elab.Tactic.Do.VCGen.Split", "symbols": [
+{"boxed":null,"by_library":{"Lean":3},"decl":"Lean.Elab.Tactic.Do.VCGen.Split","form":"init","modules":3,"references":3,"symbol":"initialize_Lean_Elab_Tactic_Do_VCGen_Split"},
+{"boxed":null,"by_library":{"Lean":2},"decl":"Lean.Elab.Tactic.Do.SplitInfo.altInfos","form":"call","modules":2,"references":2,"symbol":"l_Lean_Elab_Tactic_Do_SplitInfo_altInfos"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Elab.Tactic.Do.SplitInfo.resTy","form":"call","modules":1,"references":1,"symbol":"l_Lean_Elab_Tactic_Do_SplitInfo_resTy"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Elab.Tactic.Do.SplitInfo.simpDiscrs?._boxed","form":"closure","modules":1,"references":1,"symbol":"l_Lean_Elab_Tactic_Do_SplitInfo_simpDiscrs_x3f___boxed"},
+{"boxed":"l_Lean_Elab_Tactic_Do_getSplitInfo_x3f___boxed","by_library":{"Lean":2},"decl":"Lean.Elab.Tactic.Do.getSplitInfo?","form":"call","modules":2,"references":2,"symbol":"l_Lean_Elab_Tactic_Do_getSplitInfo_x3f"},
+{"boxed":"l_Lean_Elab_Tactic_Do_rwIfOrMatcher___boxed","by_library":{"Lean":3},"decl":"Lean.Elab.Tactic.Do.rwIfOrMatcher","form":"call","modules":2,"references":3,"symbol":"l_Lean_Elab_Tactic_Do_rwIfOrMatcher"}
+]}

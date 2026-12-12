@@ -1,0 +1,460 @@
+//! Term utilities: instantiation, abstraction, lifting, universe instantiation.
+//!
+//! Ported from Lean 4's `src/kernel/instantiate.cpp`, `abstract.cpp`, `expr.cpp` and
+//! `local_ctx.cpp` (v4.36.0). Every traversal is a DAG traversal memoized per call, and
+//! skips subterms whose cached loose bound variable range or flags show that nothing
+//! changes.
+
+use rustc_hash::FxHashMap;
+use slean_term::*;
+
+use crate::level::LevelOps;
+
+/// Rebuilds an expression node with new children (same kind and payload).
+fn rebuild<T: TermsMut>(s: &mut T, v: ExprView, kids: &[ExprId]) -> ExprId {
+    match v {
+        ExprView::App(..) => s.mk_app(kids[0], kids[1]),
+        ExprView::Lam(n, _, _, bi) => s.mk_lam(n, kids[0], kids[1], bi),
+        ExprView::Pi(n, _, _, bi) => s.mk_pi(n, kids[0], kids[1], bi),
+        ExprView::Let(n, _, _, _, nd) => s.mk_let(n, kids[0], kids[1], kids[2], nd),
+        ExprView::MData(m, _) => s.mk_mdata(m, kids[0]),
+        ExprView::Proj(n, i, _) => s.mk_proj(n, i, kids[0]),
+        _ => unreachable!("rebuild of a leaf"),
+    }
+}
+
+type Memo = FxHashMap<(u32, u32), ExprId>;
+
+thread_local! {
+    /// Memo tables reused across traversals (a traversal may start another one inside
+    /// its callback, so this is a pool rather than a single table).
+    static MEMO_POOL: std::cell::RefCell<Vec<Memo>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// Runs `f` with an empty memo table from the pool.
+fn with_memo<R>(f: impl FnOnce(&mut Memo) -> R) -> R {
+    let mut m = MEMO_POOL.with(|p| p.borrow_mut().pop()).unwrap_or_default();
+    let r = f(&mut m);
+    // A table that grew large would make every later `clear` expensive: drop it.
+    if m.capacity() <= 1 << 10 {
+        m.clear();
+        MEMO_POOL.with(|p| p.borrow_mut().push(m));
+    }
+    r
+}
+
+/// Generic replace with an offset (number of binders crossed), memoized on
+/// `(expr, offset)` within the call. `f` returns `Some` to replace a subterm, `None`
+/// to descend.
+pub(crate) fn replace<T: TermsMut>(
+    s: &mut T,
+    e: ExprId,
+    offset: u32,
+    f: &mut impl FnMut(&mut T, ExprId, u32) -> Option<ExprId>,
+) -> ExprId {
+    with_memo(|cache| replace_rec(s, e, offset, f, cache))
+}
+
+/// Generic replace with an offset (number of binders crossed), memoized on
+/// `(expr, offset)`. `f` returns `Some` to replace a subterm, `None` to descend.
+pub(crate) fn replace_rec<T: TermsMut>(
+    s: &mut T,
+    e: ExprId,
+    offset: u32,
+    f: &mut impl FnMut(&mut T, ExprId, u32) -> Option<ExprId>,
+    cache: &mut FxHashMap<(u32, u32), ExprId>,
+) -> ExprId {
+    if let Some(r) = f(s, e, offset) {
+        return r;
+    }
+    let key = (e.raw(), offset);
+    if let Some(&r) = cache.get(&key) {
+        return r;
+    }
+    let v = s.expr_view(e);
+    let r = match v {
+        ExprView::App(fun, a) => {
+            let f2 = replace_rec(s, fun, offset, f, cache);
+            let a2 = replace_rec(s, a, offset, f, cache);
+            if f2 == fun && a2 == a {
+                e
+            } else {
+                rebuild(s, v, &[f2, a2])
+            }
+        }
+        ExprView::Lam(_, t, b, _) | ExprView::Pi(_, t, b, _) => {
+            let t2 = replace_rec(s, t, offset, f, cache);
+            let b2 = replace_rec(s, b, offset + 1, f, cache);
+            if t2 == t && b2 == b {
+                e
+            } else {
+                rebuild(s, v, &[t2, b2])
+            }
+        }
+        ExprView::Let(_, t, val, b, _) => {
+            let t2 = replace_rec(s, t, offset, f, cache);
+            let v2 = replace_rec(s, val, offset, f, cache);
+            let b2 = replace_rec(s, b, offset + 1, f, cache);
+            if t2 == t && v2 == val && b2 == b {
+                e
+            } else {
+                rebuild(s, v, &[t2, v2, b2])
+            }
+        }
+        ExprView::MData(_, x) | ExprView::Proj(_, _, x) => {
+            let x2 = replace_rec(s, x, offset, f, cache);
+            if x2 == x { e } else { rebuild(s, v, &[x2]) }
+        }
+        _ => e,
+    };
+    cache.insert(key, r);
+    r
+}
+
+/// Lifts loose bound variables `>= s` by `d`.
+pub(crate) fn lift_loose_bvars<T: TermsMut>(st: &mut T, e: ExprId, s: u32, d: u32) -> ExprId {
+    if d == 0 || s >= st.expr(e).loose_bvar_range() {
+        return e;
+    }
+    replace(st, e, 0, &mut |st, m, off| {
+        let s1 = s.saturating_add(off);
+        let n = st.expr(m);
+        if s1 >= n.loose_bvar_range() {
+            return Some(m);
+        }
+        if let ExprView::BVar(i) = n.view()
+            && i >= s1
+        {
+            return Some(st.mk_bvar(i + d));
+        }
+        None
+    })
+}
+
+/// Lowers loose bound variables `>= s` by `d` (requires `s >= d`).
+pub(crate) fn lower_loose_bvars<T: TermsMut>(st: &mut T, e: ExprId, s: u32, d: u32) -> ExprId {
+    if d == 0 || s >= st.expr(e).loose_bvar_range() {
+        return e;
+    }
+    replace(st, e, 0, &mut |st, m, off| {
+        let s1 = s.saturating_add(off);
+        let n = st.expr(m);
+        if s1 >= n.loose_bvar_range() {
+            return Some(m);
+        }
+        if let ExprView::BVar(i) = n.view()
+            && i >= s1
+        {
+            return Some(st.mk_bvar(i - d));
+        }
+        None
+    })
+}
+
+/// Replaces loose bound variable `s + i` by `subst[i]` for `i < n`, and lowers the
+/// loose bound variables above them by `n` (Lean's `instantiate(e, s, n, subst)`).
+pub(crate) fn instantiate_from<T: TermsMut>(
+    st: &mut T,
+    e: ExprId,
+    s: u32,
+    subst: &[ExprId],
+) -> ExprId {
+    let n = subst.len() as u32;
+    if n == 0 || s >= st.expr(e).loose_bvar_range() {
+        return e;
+    }
+    replace(st, e, 0, &mut |st, m, off| {
+        let s1 = s.saturating_add(off);
+        let node = st.expr(m);
+        if s1 >= node.loose_bvar_range() {
+            return Some(m);
+        }
+        if let ExprView::BVar(vidx) = node.view()
+            && vidx >= s1
+        {
+            return Some(if vidx - s1 < n {
+                let v = subst[(vidx - s1) as usize];
+                lift_loose_bvars(st, v, 0, off)
+            } else {
+                st.mk_bvar(vidx - n)
+            });
+        }
+        None
+    })
+}
+
+/// `instantiate(e, v)` for a single value: bound variable 0 becomes `v`.
+pub(crate) fn instantiate1<T: TermsMut>(st: &mut T, e: ExprId, v: ExprId) -> ExprId {
+    instantiate_from(st, e, 0, &[v])
+}
+
+/// `instantiate_rev(e, subst)`: bound variable `i` becomes `subst[n - 1 - i]`.
+pub(crate) fn instantiate_rev<T: TermsMut>(st: &mut T, e: ExprId, subst: &[ExprId]) -> ExprId {
+    let n = subst.len() as u32;
+    if n == 0 || st.expr(e).loose_bvar_range() == 0 {
+        return e;
+    }
+    replace(st, e, 0, &mut |st, m, off| {
+        let node = st.expr(m);
+        if off >= node.loose_bvar_range() {
+            return Some(m);
+        }
+        if let ExprView::BVar(vidx) = node.view()
+            && vidx >= off
+        {
+            return Some(if vidx - off < n {
+                let v = subst[(n - (vidx - off) - 1) as usize];
+                lift_loose_bvars(st, v, 0, off)
+            } else {
+                st.mk_bvar(vidx - n)
+            });
+        }
+        None
+    })
+}
+
+/// Replaces the free variables `fvars[i]` by bound variables, the last one becoming
+/// `#0` (Lean's `abstract`).
+pub(crate) fn abstract_fvars<T: TermsMut>(st: &mut T, e: ExprId, fvars: &[ExprId]) -> ExprId {
+    let n = fvars.len() as u32;
+    if n == 0 || !st.expr(e).has_fvar() {
+        return e;
+    }
+    replace(st, e, 0, &mut |st, m, off| {
+        let node = st.expr(m);
+        if !node.has_fvar() {
+            return Some(m);
+        }
+        if node.kind() == ExprKind::FVar {
+            let mut i = n;
+            while i > 0 {
+                i -= 1;
+                if fvars[i as usize] == m {
+                    return Some(st.mk_bvar(off + n - i - 1));
+                }
+            }
+            return Some(m);
+        }
+        None
+    })
+}
+
+/// Whether bound variable `i` occurs loose in `e`.
+pub(crate) fn has_loose_bvar<T: Terms>(st: &T, e: ExprId, i: u32) -> bool {
+    fn go<T: Terms>(st: &T, e: ExprId, i: u32, seen: &mut FxHashMap<(u32, u32), ()>) -> bool {
+        let n = st.expr(e);
+        if i >= n.loose_bvar_range() {
+            return false;
+        }
+        if seen.insert((e.raw(), i), ()).is_some() {
+            return false;
+        }
+        match n.view() {
+            ExprView::BVar(v) => v == i,
+            ExprView::App(f, a) => go(st, f, i, seen) || go(st, a, i, seen),
+            ExprView::Lam(_, t, b, _) | ExprView::Pi(_, t, b, _) => {
+                go(st, t, i, seen) || go(st, b, i + 1, seen)
+            }
+            ExprView::Let(_, t, v, b, _) => {
+                go(st, t, i, seen) || go(st, v, i, seen) || go(st, b, i + 1, seen)
+            }
+            ExprView::MData(_, x) | ExprView::Proj(_, _, x) => go(st, x, i, seen),
+            _ => false,
+        }
+    }
+    go(st, e, i, &mut FxHashMap::default())
+}
+
+/// Replaces universe parameters `ps[i]` by `ls[i]` everywhere in `e`.
+pub(crate) fn instantiate_lparams<T: TermsMut>(
+    st: &mut T,
+    e: ExprId,
+    ps: &[NameId],
+    ls: &[LevelId],
+) -> ExprId {
+    if ps.is_empty() || !st.expr(e).has_level_param() {
+        return e;
+    }
+    let mut lcache: FxHashMap<u32, LevelsId> = FxHashMap::default();
+    replace(st, e, 0, &mut |st, m, _| {
+        let node = st.expr(m);
+        if !node.has_level_param() {
+            return Some(m);
+        }
+        match node.view() {
+            ExprView::Sort(l) => {
+                let l2 = st.instantiate_level(l, ps, ls);
+                Some(st.mk_sort(l2))
+            }
+            ExprView::Const(c, us) => {
+                let us2 = if let Some(&r) = lcache.get(&us.raw()) {
+                    r
+                } else {
+                    let old: Vec<LevelId> = st.levels(us).to_vec();
+                    let new: Vec<LevelId> = old
+                        .iter()
+                        .map(|&l| st.instantiate_level(l, ps, ls))
+                        .collect();
+                    let r = st.intern_levels(&new);
+                    lcache.insert(us.raw(), r);
+                    r
+                };
+                Some(st.mk_const(c, us2))
+            }
+            _ => None,
+        }
+    })
+}
+
+/// Lean's `cheap_beta_reduce`.
+pub(crate) fn cheap_beta_reduce<T: TermsMut>(st: &mut T, e: ExprId) -> ExprId {
+    if st.expr(e).kind() != ExprKind::App {
+        return e;
+    }
+    let mut args = Vec::new();
+    let mut f = st.app_spine(e, &mut args);
+    if st.expr(f).kind() != ExprKind::Lam {
+        return e;
+    }
+    let mut i = 0;
+    while st.expr(f).kind() == ExprKind::Lam && i < args.len() {
+        i += 1;
+        f = st.expr(f).binder_body();
+    }
+    let fnode = st.expr(f);
+    if fnode.loose_bvar_range() == 0 {
+        st.mk_apps(f, &args[i..])
+    } else if let ExprView::BVar(v) = fnode.view() {
+        let h = args[i - v as usize - 1];
+        st.mk_apps(h, &args[i..])
+    } else {
+        e
+    }
+}
+
+/// Lean's `consume_type_annotations`: strips `optParam`, `autoParam`, `outParam` and
+/// `semiOutParam` wrappers.
+pub(crate) fn consume_type_annotations<T: TermsMut>(
+    st: &mut T,
+    names: &crate::names::Names,
+    mut e: ExprId,
+) -> ExprId {
+    loop {
+        let mut args = Vec::new();
+        let f = st.app_spine(e, &mut args);
+        if let ExprView::Const(c, _) = st.expr_view(f) {
+            if (c == names.opt_param || c == names.auto_param) && args.len() == 2 {
+                e = args[0];
+                continue;
+            }
+            if (c == names.out_param || c == names.semi_out_param) && args.len() == 1 {
+                e = args[0];
+                continue;
+            }
+        }
+        return e;
+    }
+}
+
+/// Structural equality ignoring binder names and binder infos (Lean's `==` on `expr`,
+/// `expr_eq_fn` without binder info comparison).
+pub(crate) fn expr_eqv<T: Terms>(st: &T, a: ExprId, b: ExprId) -> bool {
+    fn go<T: Terms>(st: &T, a: ExprId, b: ExprId, seen: &mut FxHashMap<(u32, u32), ()>) -> bool {
+        if a == b {
+            return true;
+        }
+        let (na, nb) = (st.expr(a), st.expr(b));
+        if na.kind() != nb.kind() || na.loose_bvar_range() != nb.loose_bvar_range() {
+            return false;
+        }
+        if seen.insert((a.raw(), b.raw()), ()).is_some() {
+            return true;
+        }
+        match (na.view(), nb.view()) {
+            (ExprView::App(f1, a1), ExprView::App(f2, a2)) => {
+                go(st, f1, f2, seen) && go(st, a1, a2, seen)
+            }
+            (ExprView::Lam(_, t1, b1, _), ExprView::Lam(_, t2, b2, _))
+            | (ExprView::Pi(_, t1, b1, _), ExprView::Pi(_, t2, b2, _)) => {
+                go(st, t1, t2, seen) && go(st, b1, b2, seen)
+            }
+            (ExprView::Let(_, t1, v1, b1, n1), ExprView::Let(_, t2, v2, b2, n2)) => {
+                n1 == n2 && go(st, t1, t2, seen) && go(st, v1, v2, seen) && go(st, b1, b2, seen)
+            }
+            (ExprView::MData(_, x1), ExprView::MData(_, x2)) => go(st, x1, x2, seen),
+            (ExprView::Proj(s1, i1, x1), ExprView::Proj(s2, i2, x2)) => {
+                s1 == s2 && i1 == i2 && go(st, x1, x2, seen)
+            }
+            (va, vb) => va == vb,
+        }
+    }
+    go(st, a, b, &mut FxHashMap::default())
+}
+
+/// Lean's `has_loose_bvars_in_domain` used by `infer_implicit`.
+fn has_loose_bvars_in_domain<T: Terms>(st: &T, b: ExprId, vidx: u32, strict: bool) -> bool {
+    if let ExprView::Pi(_, d, body, bi) = st.expr_view(b) {
+        if has_loose_bvar(st, d, vidx) {
+            if bi == BinderInfo::Default {
+                return true;
+            } else if has_loose_bvars_in_domain(st, body, 0, strict) {
+                return true;
+            }
+        }
+        has_loose_bvars_in_domain(st, body, vidx + 1, strict)
+    } else if !strict {
+        has_loose_bvar(st, b, vidx)
+    } else {
+        false
+    }
+}
+
+/// Lean's `infer_implicit(t, strict)` over all leading binders.
+pub(crate) fn infer_implicit<T: TermsMut>(st: &mut T, t: ExprId, strict: bool) -> ExprId {
+    if let ExprView::Pi(n, d, body, bi) = st.expr_view(t) {
+        let new_body = infer_implicit(st, body, strict);
+        if bi != BinderInfo::Default {
+            st.mk_pi(n, d, new_body, bi)
+        } else if has_loose_bvars_in_domain(st, new_body, 0, strict) {
+            st.mk_pi(n, d, new_body, BinderInfo::Implicit)
+        } else {
+            st.mk_pi(n, d, new_body, bi)
+        }
+    } else {
+        t
+    }
+}
+
+/// Whether `e` contains a subterm satisfying `p` (memoized).
+pub(crate) fn find<T: Terms>(
+    st: &T,
+    e: ExprId,
+    p: &mut impl FnMut(ExprId, &ExprNode) -> bool,
+) -> bool {
+    fn go<T: Terms>(
+        st: &T,
+        e: ExprId,
+        p: &mut impl FnMut(ExprId, &ExprNode) -> bool,
+        seen: &mut FxHashMap<u32, ()>,
+    ) -> bool {
+        if seen.insert(e.raw(), ()).is_some() {
+            return false;
+        }
+        let n = st.expr(e);
+        if p(e, n) {
+            return true;
+        }
+        match n.view() {
+            ExprView::App(f, a) => go(st, f, p, seen) || go(st, a, p, seen),
+            ExprView::Lam(_, t, b, _) | ExprView::Pi(_, t, b, _) => {
+                go(st, t, p, seen) || go(st, b, p, seen)
+            }
+            ExprView::Let(_, t, v, b, _) => {
+                go(st, t, p, seen) || go(st, v, p, seen) || go(st, b, p, seen)
+            }
+            ExprView::MData(_, x) | ExprView::Proj(_, _, x) => go(st, x, p, seen),
+            _ => false,
+        }
+    }
+    go(st, e, p, &mut FxHashMap::default())
+}

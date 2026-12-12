@@ -1,0 +1,65 @@
+//! Port of Lean v4.36.0's `src/Lean/Elab/Eval.lean` (Copyright (c) 2022 Sebastian Ullrich, Apache
+//! 2.0): `evalTerm`, a term elaborated against a type and evaluated.
+//!
+//! Safe code over lean-types handles; its C entries are generated (`ports.txt`, `gen/exports.rs`).
+
+#![forbid(unsafe_code)]
+
+use lean_obj::{LArray, Obj};
+use lean_types::init::prelude::Syntax;
+use lean_types::lean::exception::Exception;
+use lean_types::lean::expr::Expr;
+use lean_types::monad::TermM;
+use lean_types::prelude::*;
+
+type R<T> = Result<T, Exception>;
+
+/// `withoutModifyingEnv x` in `TermElabM`: `x` on the environment with its asynchronous prefix
+/// unlocked, the environment restored afterwards whatever happens.
+fn without_modifying_env<T>(m: &mut TermM<'_>, x: impl FnOnce(&mut TermM<'_>) -> R<T>) -> R<T> {
+    use slean_core::rt::CoreOps;
+    let saved = m.inner().inner().env().clone();
+    let unlocked = lean_calls::lean::environment::unlock_async(saved.clone());
+    crate::port_util::meta_modify_env(m.inner_mut(), |_| unlocked);
+    let r = x(m);
+    crate::port_util::meta_modify_env(m.inner_mut(), |_| saved);
+    r
+}
+
+/// `evalTerm α type value safety`: `value` elaborated against `type` (synthetic metavariables
+/// synthesized, none postponed), aborting when metavariables remain, then evaluated; the
+/// declarations it adds are discarded.
+pub fn eval_term(m: &mut TermM<'_>, ty: &Expr, value: Syntax, safety: u8) -> R<Obj> {
+    use slean_meta::basic::MetaOps as _;
+    without_modifying_env(m, |m| {
+        let v = crate::term::term_elab_m::elab_term_ensuring_type(
+            m,
+            value,
+            lean_types::Option::some(ty.clone()),
+            true,
+            true,
+            lean_types::Option::none(),
+        )?;
+        crate::synthetic_m_vars::synthesize_synthetic_mvars_no_postponing(m, false)?;
+        let v = m.inner_mut().instantiate_mvars(v);
+        let mvars = slean_meta::collect_mvars::get_mvars(m.inner_mut(), &v)?;
+        if crate::term::term_elab_m::log_unassigned_using_error_infos(
+            m,
+            &LArray::from_vec(mvars),
+            lean_types::Option::none(),
+        )? {
+            return Err(crate::exception::abort_term_exception());
+        }
+        slean_meta::eval::eval_expr(m.inner_mut(), ty, &v, safety, true)
+    })
+}
+
+/// `evalTerm α type value safety`.
+pub fn entry_eval_term(
+    m: &mut TermM<'_>,
+    ty: Expr,
+    value: Syntax,
+    safety: lean_types::lean::declaration::DefinitionSafety,
+) -> R<Obj> {
+    eval_term(m, &ty, value, safety as u8)
+}

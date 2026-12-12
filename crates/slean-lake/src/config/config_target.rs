@@ -1,0 +1,656 @@
+//! Port of Lake's `Lake.Config.ConfigTarget` (`src/lake/Lake/Config/ConfigTarget.lean`) and the
+//! target lookups built on it: `Package.findTargetDecl?`, `Package.configTargets` and
+//! `findConfigTarget?`, the packages' libraries, executables, external libraries and modules
+//! (`Lake.Config.LeanLib`, `LeanExe`, `ExternLib`, `Module`, `TargetConfig`), input files and
+//! directories (`Lake.Config.InputFile`), and the workspace-wide lookups
+//! (`Lake.Config.Workspace`). The `Hashable`/`BEq` instances stay compiled.
+//!
+//! A `ConfigTarget` holds its package, name and configuration (fields 0–2). A target
+//! declaration (`ConfigDecl`, and the `PConfigDecl`/`NConfigDecl` that only add proofs) holds
+//! `pkg`, `name`, `kind` and `config`. A package's `targetDecls` is field 15 and its
+//! `targetDeclMap` (a `NameMap` under `Name.quickCmp`) field 16. A name map's tree is a leaf
+//! (`box 1`) or an inner node `[size, key, value, left, right]`.
+
+use crate::build::key::name_quick_cmp;
+use lean_obj::{LArray, LString, Obj, Value};
+use lean_types::Option as LOption;
+use lean_types::containers::{BoxedApi, OptionApi};
+use lean_types::init::prelude::{Name, NameApi};
+use lean_types::init::system::file_path::{FilePath, FilePathApi};
+use std::cmp::Ordering;
+
+fn field(o: &Obj, i: usize) -> &Obj {
+    o.ctor().expect("a structure").field(i)
+}
+
+fn name(o: &Obj) -> &Name {
+    Name::cast_ref(o)
+}
+
+fn simple(s: &str) -> Name {
+    Name::str(Name::anonymous(), LString::new(s))
+}
+
+/// The value of `k` in a `NameMap` tree (`Std.TreeMap.get?` under `Name.quickCmp`).
+pub(crate) fn name_map_get<'a>(mut t: &'a Obj, k: &Name) -> Option<&'a Obj> {
+    loop {
+        let c = t.ctor()?;
+        match name_quick_cmp(k, name(c.field(1))) {
+            Ordering::Less => t = c.field(3),
+            Ordering::Greater => t = c.field(4),
+            Ordering::Equal => return Some(c.field(2)),
+        }
+    }
+}
+
+fn target_decls(pkg: &Obj) -> &LArray<Obj> {
+    LArray::cast_ref(field(pkg, 15))
+}
+
+/// `Lake.Package.findTargetDecl? name self`.
+pub fn find_target_decl_q(n: &Name, pkg: &Obj) -> LOption<Obj> {
+    LOption::from_option(name_map_get(field(pkg, 16), n).cloned())
+}
+
+fn config_target(pkg: Obj, n: Obj, config: Obj) -> Obj {
+    Obj::new_ctor(0, [pkg, n, config], 0).finish()
+}
+
+/// `Lake.PConfigDecl.mkConfigTarget pkg self`.
+pub fn mk_config_target(pkg: Obj, decl: &Obj) -> Obj {
+    config_target(pkg, field(decl, 1).clone(), field(decl, 3).clone())
+}
+
+fn kind_is(decl: &Obj, kind: &Name) -> bool {
+    lean_calls::init::prelude::name_beq(name(field(decl, 2)), kind)
+}
+
+fn config_targets_of(kind: &Name, pkg: &Obj) -> Vec<Obj> {
+    target_decls(pkg)
+        .iter()
+        .filter(|d| kind_is(d, kind))
+        .map(|d| mk_config_target(pkg.clone(), d))
+        .collect()
+}
+
+/// `Lake.Package.configTargets kind self`: the package's targets of that kind, in order.
+pub fn config_targets(kind: Name, pkg: Obj) -> LArray<Obj> {
+    LArray::from_vec(config_targets_of(&kind, &pkg))
+}
+
+fn find_config_target(kind: &Name, n: &Name, pkg: &Obj) -> Option<Obj> {
+    let decl = name_map_get(field(pkg, 16), n)?;
+    kind_is(decl, kind).then(|| mk_config_target(pkg.clone(), decl))
+}
+
+/// `Lake.Package.findConfigTarget? kind name self`.
+pub fn find_config_target_q(kind: &Name, n: &Name, pkg: Obj) -> LOption<Obj> {
+    LOption::from_option(find_config_target(kind, n, &pkg))
+}
+
+// ----- Libraries, executables and external libraries.
+
+fn lean_lib_kind() -> Name {
+    simple("lean_lib")
+}
+
+fn lean_exe_kind() -> Name {
+    simple("lean_exe")
+}
+
+fn extern_lib_kind() -> Name {
+    simple("extern_lib")
+}
+
+/// `Lake.Package.leanLibs`.
+pub fn lean_libs(pkg: Obj) -> LArray<Obj> {
+    LArray::from_vec(config_targets_of(&lean_lib_kind(), &pkg))
+}
+
+/// `Lake.Package.findLeanLib? name self`.
+pub fn find_lean_lib_q(n: &Name, pkg: Obj) -> LOption<Obj> {
+    LOption::from_option(find_config_target(&lean_lib_kind(), n, &pkg))
+}
+
+/// `Lake.Package.leanExes`.
+pub fn lean_exes(pkg: Obj) -> LArray<Obj> {
+    LArray::from_vec(config_targets_of(&lean_exe_kind(), &pkg))
+}
+
+/// `Lake.Package.findLeanExe? name self`.
+pub fn find_lean_exe_q(n: &Name, pkg: Obj) -> LOption<Obj> {
+    LOption::from_option(find_config_target(&lean_exe_kind(), n, &pkg))
+}
+
+/// `Lake.Package.externLibs`.
+pub fn extern_libs(pkg: Obj) -> LArray<Obj> {
+    LArray::from_vec(config_targets_of(&extern_lib_kind(), &pkg))
+}
+
+/// `Lake.Package.findExternLib? name self`.
+pub fn find_extern_lib_q(n: &Name, pkg: Obj) -> LOption<Obj> {
+    LOption::from_option(find_config_target(&extern_lib_kind(), n, &pkg))
+}
+
+/// `Lake.ExternLib.config`.
+pub fn extern_lib_config(lib: &Obj) -> Obj {
+    field(lib, 2).clone()
+}
+
+/// `Lake.ExternLib.linkArgs`: the package's `moreLinkArgs`.
+pub fn extern_lib_link_args(lib: &Obj) -> LArray<LString> {
+    LArray::cast_ref(field(field(field(field(lib, 0), 6), 1), 8)).clone()
+}
+
+/// `Lake.ExternLib.staticTargetName`: `<name>.static`.
+pub fn static_target_name(lib: Obj) -> Name {
+    Name::str(name(field(&lib, 1)).clone(), LString::new("static"))
+}
+
+// ----- Executables (`Lake.Config.LeanExe`). A `LeanExeConfig` holds `toLeanConfig`, `srcDir`,
+// `root`, `exeName`, `needs`, `extraDepTargets` and `nativeFacets` (fields 0–6), then the byte
+// `supportInterpreter`.
+
+/// `Lake.LeanExe.config`.
+pub fn lean_exe_config(exe: &Obj) -> Obj {
+    field(exe, 2).clone()
+}
+
+/// `Lake.LeanExeConfig.toLeanLibConfig`: a library of no roots named after the executable.
+pub fn to_lean_lib_config(_n: &Name, cfg: &Obj) -> Obj {
+    let leanarts = Name::str(lean_lib_kind(), LString::new("leanArts"));
+    Obj::new_ctor(
+        0,
+        [
+            field(cfg, 0).clone(),
+            field(cfg, 1).clone(),
+            LArray::<Obj>::new().into_obj(),
+            LArray::<Obj>::new().into_obj(),
+            field(cfg, 3).clone(),
+            field(cfg, 4).clone(),
+            field(cfg, 5).clone(),
+            LArray::from_vec(vec![leanarts.into_obj()]).into_obj(),
+            field(cfg, 6).clone(),
+        ],
+        4,
+    )
+    .u8(0, 0)
+    .u8(1, 0)
+    .u8(2, 0)
+    .u8(3, 0)
+    .finish()
+}
+
+fn to_lean_lib_of(exe: &Obj) -> Obj {
+    let cfg = to_lean_lib_config(name(field(exe, 1)), field(exe, 2));
+    config_target(field(exe, 0).clone(), field(exe, 1).clone(), cfg)
+}
+
+/// `Lake.LeanExe.toLeanLib`.
+pub fn to_lean_lib(exe: Obj) -> Obj {
+    to_lean_lib_of(&exe)
+}
+
+fn root_of(exe: &Obj) -> Obj {
+    let root = field(field(exe, 2), 2).clone();
+    Obj::new_ctor(0, [to_lean_lib_of(exe), root], 0).finish()
+}
+
+/// `Lake.LeanExe.root`: the executable's root module.
+pub fn root(exe: Obj) -> Obj {
+    root_of(&exe)
+}
+
+/// `Lake.LeanExe.isRoot? name self`.
+pub fn is_root_q(n: &Name, exe: Obj) -> LOption<Obj> {
+    let r = lean_calls::init::prelude::name_beq(n, name(field(field(&exe, 2), 2)));
+    LOption::from_option(r.then(|| root_of(&exe)))
+}
+
+fn src_path_noext(m: &Obj) -> String {
+    crate::config::module::module_src_path(&LString::new(""), m.clone())
+        .to_string()
+        .as_str()
+        .to_string()
+}
+
+/// `Lake.LeanExe.isRootSrc? path self`: the root module if `path` without its extension is
+/// the root's source path.
+pub fn is_root_src_q(path: FilePath, exe: Obj) -> LOption<Obj> {
+    let root = root_of(&exe);
+    let p = with_extension_str(path.to_string().as_str(), "");
+    let hit = p == src_path_noext(&root);
+    LOption::from_option(hit.then_some(root))
+}
+
+/// `Lake.LeanExe.supportInterpreter`.
+pub fn support_interpreter(exe: &Obj) -> bool {
+    field(exe, 2).ctor().expect("a LeanExeConfig").u8(0) != 0
+}
+
+/// `Lake.LeanExe.sharedLean`: Windows only.
+pub fn shared_lean(exe: &Obj) -> bool {
+    cfg!(windows) && support_interpreter(exe)
+}
+
+/// `Lake.LeanExe.weakLinkArgs`: the package's, then the executable's.
+pub fn weak_link_args(exe: Obj) -> LArray<LString> {
+    let pkg_args = LArray::<LString>::cast_ref(field(field(field(field(&exe, 0), 6), 1), 9));
+    let own = LArray::<LString>::cast_ref(field(field(field(&exe, 2), 0), 9));
+    LArray::from_vec(pkg_args.iter().chain(own.iter()).cloned().collect())
+}
+
+/// `Lake.LeanExe.moreLinkObjs`.
+pub fn more_link_objs(exe: &Obj) -> Obj {
+    field(field(field(exe, 2), 0), 6).clone()
+}
+
+/// `Lake.LeanExe.moreLinkLibs`.
+pub fn more_link_libs(exe: &Obj) -> Obj {
+    field(field(field(exe, 2), 0), 7).clone()
+}
+
+// ----- Modules.
+
+/// `Array.findSomeRev?`.
+fn find_some_rev(xs: &[Obj], f: impl Fn(&Obj) -> Option<Obj>) -> Option<Obj> {
+    xs.iter().rev().find_map(f)
+}
+
+fn lib_find_module(lib: &Obj, m: &Name) -> Option<Obj> {
+    crate::config::module::lean_lib_find_module_q(m.clone(), lib.clone())
+        .get()
+        .cloned()
+}
+
+fn package_find_module(m: &Name, pkg: &Obj) -> Option<Obj> {
+    let libs = config_targets_of(&lean_lib_kind(), pkg);
+    find_some_rev(&libs, |l| lib_find_module(l, m))
+}
+
+/// `Lake.Package.findModule? mod self`: the module in the package's libraries (the last
+/// library first).
+pub fn package_find_module_q(m: Name, pkg: Obj) -> LOption<Obj> {
+    LOption::from_option(package_find_module(&m, &pkg))
+}
+
+fn lib_find_module_by_src(path: &FilePath, lib: &Obj) -> Option<Obj> {
+    let src = crate::config::lean_lib::src_dir(lib.clone());
+    let path = path.to_string();
+    let rest = path.as_str().strip_prefix(src.to_string().as_str())?;
+    // `String.drop 1`: the leading separator (or whatever character follows the prefix).
+    let rest: String = rest.chars().skip(1).collect();
+    let sep = std::path::MAIN_SEPARATOR.to_string();
+    let stem = rest
+        .strip_suffix(".lean")
+        .or_else(|| rest.strip_suffix(sep.as_str()))?;
+    let n = stem
+        .split(std::path::MAIN_SEPARATOR)
+        .fold(Name::anonymous(), |n, c| Name::str(n, LString::new(c)));
+    lib_find_module(lib, &n)
+}
+
+/// `Lake.LeanLib.findModuleBySrc? path self`.
+pub fn lean_lib_find_module_by_src_q(path: FilePath, lib: Obj) -> LOption<Obj> {
+    LOption::from_option(lib_find_module_by_src(&path, &lib))
+}
+
+fn package_find_module_by_src(path: &FilePath, pkg: &Obj) -> Option<Obj> {
+    let libs = config_targets_of(&lean_lib_kind(), pkg);
+    find_some_rev(&libs, |l| lib_find_module_by_src(path, l)).or_else(|| {
+        let exes = config_targets_of(&lean_exe_kind(), pkg);
+        find_some_rev(&exes, |e| {
+            is_root_src_q(path.clone(), e.clone()).get().cloned()
+        })
+    })
+}
+
+/// `Lake.Package.findModuleBySrc? path self`: in the libraries, then the executables' roots.
+pub fn package_find_module_by_src_q(path: FilePath, pkg: Obj) -> LOption<Obj> {
+    LOption::from_option(package_find_module_by_src(&path, &pkg))
+}
+
+fn package_find_target_module(m: &Name, pkg: &Obj) -> Option<Obj> {
+    let exes = config_targets_of(&lean_exe_kind(), pkg);
+    find_some_rev(&exes, |e| is_root_q(m, e.clone()).get().cloned())
+        .or_else(|| package_find_module(m, pkg))
+}
+
+/// `Lake.Package.findTargetModule? mod self`: an executable's root, else a library's module.
+pub fn package_find_target_module_q(m: Name, pkg: Obj) -> LOption<Obj> {
+    LOption::from_option(package_find_target_module(&m, &pkg))
+}
+
+/// `Lake.Module.keyName`: the module's name.
+pub fn module_key_name(m: &Obj) -> Name {
+    name(field(m, 1)).clone()
+}
+
+/// `Lake.Package.isLocalModule mod self`: some library of the package holds it.
+pub fn is_local_module(m: &Name, pkg: &Obj) -> bool {
+    target_decls(pkg).iter().any(|d| {
+        crate::config::config_decl::config_decl_lean_lib_config_q(d)
+            .get()
+            .is_some_and(|cfg| {
+                crate::config::lean_lib_config::is_local_module(name(field(d, 1)), m, cfg)
+            })
+    })
+}
+
+/// `Lake.Package.isBuildableModule mod self`: a library can build it, or it is an
+/// executable's root.
+pub fn is_buildable_module(m: &Name, pkg: &Obj) -> bool {
+    target_decls(pkg).iter().any(|d| {
+        crate::config::config_decl::config_decl_lean_lib_config_q(d)
+            .get()
+            .is_some_and(|cfg| {
+                crate::config::lean_lib_config::is_buildable_module(name(field(d, 1)), m, cfg)
+            })
+            || crate::config::config_decl::config_decl_lean_exe_config_q(d)
+                .get()
+                .is_some_and(|cfg| lean_calls::init::prelude::name_beq(name(field(cfg, 2)), m))
+    })
+}
+
+// ----- Target configurations (`Lake.Config.TargetConfig`): a declaration's `config` is its
+// `TargetConfig` when it is an opaque target.
+
+/// `Lake.Package.findTargetConfig? name self`.
+pub fn find_target_config_q(n: &Name, pkg: &Obj) -> LOption<Obj> {
+    let r = name_map_get(field(pkg, 16), n).and_then(|d| {
+        crate::config::config_decl::n_config_decl_opaque_target_config_q(name(field(pkg, 2)), n, d)
+            .get()
+            .cloned()
+    });
+    LOption::from_option(r)
+}
+
+// ----- Input files and directories. An `InputFileConfig` holds `path` then the byte `text`;
+// an `InputDirConfig` holds `path` and `filter` (a `PathPat`, whose field 0 is its filter
+// function), then the byte `text`.
+
+/// `Lake.InputFile.path`: relative to the package's directory.
+pub fn input_file_path(f: Obj) -> FilePath {
+    let dir = FilePath::cast_ref(field(field(&f, 0), 4)).clone();
+    let p = FilePath::cast_ref(field(field(&f, 2), 0)).clone();
+    crate::util::file_path::join_relative_port(dir, p)
+}
+
+/// `Lake.InputFile.text`.
+pub fn input_file_text(f: &Obj) -> bool {
+    field(f, 2).ctor().expect("an InputFileConfig").u8(0) != 0
+}
+
+/// `Lake.InputDir.path`.
+pub fn input_dir_path(d: Obj) -> FilePath {
+    input_file_path(d)
+}
+
+/// `Lake.InputDir.text`.
+pub fn input_dir_text(d: &Obj) -> bool {
+    field(d, 2).ctor().expect("an InputDirConfig").u8(0) != 0
+}
+
+/// `Lake.InputDir.filter self path`: the directory's pattern applied to `path`.
+pub fn input_dir_filter(d: Obj, path: FilePath) -> bool {
+    let filter = field(field(field(&d, 2), 1), 0);
+    let r = lean_obj::closure::Closure::cast_ref(filter).apply1(path.into_obj());
+    lean_types::Boxed::<bool>::cast_ref(&r).get()
+}
+
+#[allow(dead_code)]
+fn _uses(_: FilePath) {}
+
+/// `FilePath.withExtension p ext`: the file name's last extension replaced (or dropped).
+fn with_extension_str(p: &str, ext: &str) -> String {
+    let Some(fname) = crate::config::module::file_name(p) else {
+        return p.to_string();
+    };
+    let stem = match fname.rfind('.') {
+        Some(0) | None => fname,
+        Some(i) => &fname[..i],
+    };
+    let new = if ext.is_empty() {
+        stem.to_string()
+    } else {
+        format!("{stem}.{ext}")
+    };
+    match crate::config::module::parent(p) {
+        None => new,
+        Some(par) => crate::config::module::join(&par, &new),
+    }
+}
+
+// ----- Workspace-wide lookups (`Lake.Config.Workspace`): each package in order, the root first.
+
+fn packages(ws: &Obj) -> &LArray<Obj> {
+    LArray::cast_ref(field(ws, 4))
+}
+
+fn find_some_pkg(ws: &Obj, f: impl Fn(&Obj) -> Option<Obj>) -> LOption<Obj> {
+    LOption::from_option(packages(ws).iter().find_map(f))
+}
+
+/// `Lake.Workspace.findModule? mod self`.
+pub fn workspace_find_module_q(m: Name, ws: &Obj) -> LOption<Obj> {
+    find_some_pkg(ws, |p| package_find_module(&m, p))
+}
+
+/// `Lake.Workspace.findModules mod self`: the module in every package that has it.
+pub fn workspace_find_modules(m: Name, ws: &Obj) -> LArray<Obj> {
+    LArray::from_vec(
+        packages(ws)
+            .iter()
+            .filter_map(|p| package_find_module(&m, p))
+            .collect(),
+    )
+}
+
+/// `Lake.Workspace.findTargetModule? mod self`.
+pub fn workspace_find_target_module_q(m: Name, ws: &Obj) -> LOption<Obj> {
+    find_some_pkg(ws, |p| package_find_target_module(&m, p))
+}
+
+/// `Lake.Workspace.findModuleBySrc? path self`.
+pub fn workspace_find_module_by_src_q(path: FilePath, ws: &Obj) -> LOption<Obj> {
+    find_some_pkg(ws, |p| package_find_module_by_src(&path, p))
+}
+
+/// `Lake.Workspace.findLeanLib? name self`.
+pub fn workspace_find_lean_lib_q(n: &Name, ws: &Obj) -> LOption<Obj> {
+    find_some_pkg(ws, |p| find_config_target(&lean_lib_kind(), n, p))
+}
+
+/// `Lake.Workspace.findLeanExe? name self`.
+pub fn workspace_find_lean_exe_q(n: &Name, ws: &Obj) -> LOption<Obj> {
+    find_some_pkg(ws, |p| find_config_target(&lean_exe_kind(), n, p))
+}
+
+/// `Lake.Workspace.findExternLib? name self`.
+pub fn workspace_find_extern_lib_q(n: &Name, ws: &Obj) -> LOption<Obj> {
+    find_some_pkg(ws, |p| find_config_target(&extern_lib_kind(), n, p))
+}
+
+fn sigma(a: Obj, b: Obj) -> Obj {
+    Obj::new_ctor(0, [a, b], 0).finish()
+}
+
+/// `Lake.Workspace.findTargetConfig? name self`: the first package with that target, and its
+/// configuration.
+pub fn workspace_find_target_config_q(n: &Name, ws: &Obj) -> LOption<Obj> {
+    find_some_pkg(ws, |p| {
+        find_target_config_q(n, p)
+            .get()
+            .map(|cfg| sigma(p.clone(), cfg.clone()))
+    })
+}
+
+/// `Lake.Workspace.findTargetDecl? name self`.
+pub fn workspace_find_target_decl_q(n: &Name, ws: &Obj) -> LOption<Obj> {
+    find_some_pkg(ws, |p| {
+        name_map_get(field(p, 16), n).map(|d| sigma(p.clone(), d.clone()))
+    })
+}
+
+/// `Lake.Workspace.findScript? script self`: the first package's script of that name.
+pub fn workspace_find_script_q(script: &Name, ws: &Obj) -> LOption<Obj> {
+    find_some_pkg(ws, |p| name_map_get(field(p, 18), script).cloned())
+}
+
+/// `Lake.Workspace.isLocalModule mod self`.
+pub fn workspace_is_local_module(m: &Name, ws: &Obj) -> bool {
+    packages(ws).iter().any(|p| is_local_module(m, p))
+}
+
+/// `Lake.Workspace.isBuildableModule mod self`.
+pub fn workspace_is_buildable_module(m: &Name, ws: &Obj) -> bool {
+    packages(ws).iter().any(|p| is_buildable_module(m, p))
+}
+
+/// `Lake.Workspace.findPackageByKey? keyName self`.
+pub fn find_package_by_key_q(key: Name, ws: Obj) -> LOption<Obj> {
+    LOption::from_option(name_map_get(field(&ws, 5), &key).cloned())
+}
+
+/// `Lake.Workspace.findPackage?` (deprecated): `findPackageByKey?`.
+pub fn find_package_q(n: Name, ws: Obj) -> LOption<Obj> {
+    find_package_by_key_q(n, ws)
+}
+
+/// `Lake.Workspace.findCacheService? ws service`: the configured service of that name.
+pub fn find_cache_service_q(ws: &Obj, service: LString) -> LOption<Obj> {
+    let services = field(field(ws, 1), 3);
+    let key = Name::str(Name::anonymous(), service);
+    LOption::from_option(name_map_get(services, &key).cloned())
+}
+
+/// `Lake.Workspace.findFacetConfig? name self`.
+pub fn find_facet_config_q(n: &Name, ws: &Obj) -> LOption<Obj> {
+    LOption::from_option(name_map_get(field(ws, 6), n).cloned())
+}
+
+/// `FacetConfig.toKind? kind`: the configuration if its kind (field 0) is `kind`.
+fn facet_of_kind(n: &Name, ws: &Obj, kind: &str) -> LOption<Obj> {
+    let r = name_map_get(field(ws, 6), n)
+        .filter(|cfg| lean_calls::init::prelude::name_beq(name(field(cfg, 0)), &simple(kind)))
+        .cloned();
+    LOption::from_option(r)
+}
+
+/// `Lake.Workspace.findModuleFacetConfig? name self`.
+pub fn find_module_facet_config_q(n: &Name, ws: &Obj) -> LOption<Obj> {
+    facet_of_kind(n, ws, "module")
+}
+
+/// `Lake.Workspace.findPackageFacetConfig? name self`.
+pub fn find_package_facet_config_q(n: &Name, ws: &Obj) -> LOption<Obj> {
+    facet_of_kind(n, ws, "package")
+}
+
+/// `Lake.Workspace.findLibraryFacetConfig? name self`.
+pub fn find_library_facet_config_q(n: &Name, ws: &Obj) -> LOption<Obj> {
+    facet_of_kind(n, ws, "lean_lib")
+}
+
+/// `Lake.Package.defaultTargetRoots`: the root modules of the default targets that are
+/// libraries or executables.
+pub fn package_default_target_roots(pkg: &Obj) -> LArray<Name> {
+    let mut out = Vec::new();
+    for t in LArray::<Name>::cast_ref(field(pkg, 17)).iter() {
+        if let Some(lib) = find_config_target(&lean_lib_kind(), t, pkg) {
+            out.extend(crate::config::lean_lib::roots(&lib).iter().cloned());
+        } else if let Some(exe) = find_config_target(&lean_exe_kind(), t, pkg) {
+            out.push(name(field(field(&exe, 2), 2)).clone());
+        }
+    }
+    LArray::from_vec(out)
+}
+
+/// `Lake.Workspace.defaultTargetRoots`: the root package's.
+pub fn workspace_default_target_roots(ws: &Obj) -> LArray<Name> {
+    let root = packages(ws)
+        .iter()
+        .next()
+        .expect("a workspace has its root");
+    package_default_target_roots(root)
+}
+
+/// `OpaqueWorkspace.unsafeGet` and `unsafeMk`: the workspace itself.
+pub fn opaque_workspace_unsafe_get(w: &Obj) -> Obj {
+    w.clone()
+}
+
+/// `OpaqueWorkspace.unsafeMk`.
+pub fn opaque_workspace_unsafe_mk(w: &Obj) -> Obj {
+    w.clone()
+}
+
+// ----- Workspace updates: packages and facet configurations (name maps updated with
+// lean-containers into the structure Lean's insertion builds).
+
+fn with_field(o: &Obj, i: usize, v: Obj) -> Obj {
+    let mut o = o.clone();
+    o.make_mut().expect("a structure").set(i, v);
+    o
+}
+
+fn name_map_insert(map: &Obj, k: Name, v: Obj) -> Obj {
+    use lean_containers::TreeMapExt;
+    use lean_types::lean_std::data::tree_map::basic::TreeMap;
+    TreeMap::<Name, Obj>::from_obj(map.clone())
+        .insert(lean_containers::name::quick_cmp, k, v)
+        .into_obj()
+}
+
+/// `Lake.FacetConfigMap.insert cfg self`: the configuration under its name.
+pub fn facet_config_map_insert(n: Name, cfg: Obj, map: Obj) -> Obj {
+    name_map_insert(&map, n, cfg)
+}
+
+/// `Lake.Workspace.addFacetConfig cfg self`.
+pub fn add_facet_config(n: Name, cfg: Obj, ws: Obj) -> Obj {
+    let map = name_map_insert(field(&ws, 6), n, cfg);
+    with_field(&ws, 6, map)
+}
+
+/// `Lake.Workspace.addModuleFacetConfig cfg self` (its `FacetConfig` is the configuration).
+pub fn add_module_facet_config(n: Name, cfg: Obj, ws: Obj) -> Obj {
+    add_facet_config(n, cfg, ws)
+}
+
+/// `Lake.Workspace.addPackageFacetConfig cfg self`.
+pub fn add_package_facet_config(n: Name, cfg: Obj, ws: Obj) -> Obj {
+    add_facet_config(n, cfg, ws)
+}
+
+/// `Lake.Workspace.addLibraryFacetConfig cfg self`.
+pub fn add_library_facet_config(n: Name, cfg: Obj, ws: Obj) -> Obj {
+    add_facet_config(n, cfg, ws)
+}
+
+/// `Lake.Workspace.addPackage' pkg self`: the package pushed and mapped by its key name.
+pub fn add_package_prime(pkg: Obj, ws: Obj) -> Obj {
+    let key = name(field(&pkg, 2)).clone();
+    let pkgs = LArray::<Obj>::cast_ref(field(&ws, 4))
+        .clone()
+        .push(pkg.clone());
+    let map = name_map_insert(field(&ws, 5), key, pkg);
+    with_field(&with_field(&ws, 4, pkgs.into_obj()), 5, map)
+}
+
+/// `Lake.Workspace.addPackage pkg self`: the package at the next index, with no dependencies
+/// indexed yet (`wsIdx` is field 0, `depIdxs` field 13).
+pub fn add_package(pkg: Obj, ws: Obj) -> Obj {
+    let idx = lean_obj::Nat::from_u64(packages(&ws).len() as u64).into_obj();
+    let pkg = with_field(
+        &with_field(&pkg, 0, idx),
+        13,
+        LArray::<Obj>::new().into_obj(),
+    );
+    add_package_prime(pkg, ws)
+}
+
+/// `Lake.Workspace.addPackage'._redArg`: [`add_package_prime`] without the erased proofs.
+pub fn add_package_prime_red_arg(pkg: Obj, ws: Obj) -> Obj {
+    add_package_prime(pkg, ws)
+}

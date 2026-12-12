@@ -1,0 +1,1153 @@
+//! Lean/MetavarContext.lean, `MkBinding` and `DependsOn`: abstracting free variables out of
+//! expressions whose metavariables may depend on them (`elimMVarDeps`, `revert`, `mkBinding`
+//! behind `mkLambdaFVars`/`mkForallFVars`), with the auxiliary metavariables and delayed
+//! assignments that requires, and the dependency test `collectForwardDeps` runs. The
+//! `ExprStructEq` cache of `MkBinding` lives in Rust for each `withFreshCache` scope (the state's
+//! own cache is restored around every entry point, as Lean's `withFreshCache` does).
+
+use super::expr::{get_app_args, get_app_fn, has_fvar, has_mvar, hash as expr_hash, mk_app_n};
+use super::expr2::{beta_rev, head_beta};
+use super::expr3::{update_forall_e_bang, update_lambda_e_bang, update_let_e_bang};
+use super::local_context::{
+    contains as lctx_contains, erase as lctx_erase, fvar_id as decl_fvar_id, index as decl_index,
+    is_let as decl_is_let, user_name as decl_user_name,
+};
+use super::metavar_context::add_expr_mvar_decl;
+use crate::data::persistent_array as pa;
+use lean_calls::init::prelude::lean_add_macro_scope;
+use lean_calls::lean::expr::{
+    abstract_range, equal, eqv, has_loose_b_var, lift_loose_b_vars, lower_loose_b_vars,
+    update_m_data_bang_impl, update_proj_bang_impl,
+};
+use lean_containers::name::quick_cmp;
+use lean_containers::{PersistentHashMapExt, TreeSetExt};
+use lean_obj::{LArray, LString, Nat, Obj, Value};
+use lean_types::init::meta_types::{NameGenerator, NameGeneratorApi};
+use lean_types::init::prelude::{Name, NameApi, NameView, Result as EResult, ResultApi};
+use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
+use lean_types::lean::expr::{BinderInfo, Expr, ExprApi, ExprView, FVarId, MVarId};
+use lean_types::lean::local_context::{LocalContext, LocalContextApi, LocalDecl, LocalDeclView};
+use lean_types::lean::metavar_context::{
+    DelayedMetavarAssignment, DelayedMetavarAssignmentApi, Exception, ExceptionApi,
+    LocalInstanceApi, MetavarContext, MetavarContextApi, MetavarDecl, MetavarDeclApi, MetavarKind,
+    MkBindingMContext, MkBindingMContextApi, MkBindingState, MkBindingStateApi,
+};
+use lean_types::lean_std::data::tree_set::basic::TreeSet;
+use lean_types::prelude::*;
+use slean_leanobj::fx::FxHashMap;
+
+type LOption<T> = lean_types::Option<T>;
+type Res<T> = EResult<Exception, MkBindingState, T>;
+type R<T> = std::result::Result<T, Exception>;
+
+/// The parts of `MkBinding.State` the algorithm threads (its cache stays where it is).
+struct St {
+    mctx: MetavarContext,
+    next_macro_scope: Nat,
+    ngen: NameGenerator,
+}
+/// `MkBinding.Context`.
+struct Ctx<'a> {
+    quot_context: &'a Name,
+    preserve_order: bool,
+    binder_info_for_mvars: BinderInfo,
+    mvar_ids_to_abstract: Option<&'a TreeSet<MVarId>>,
+}
+/// An `ExprStructEq`-keyed map: `Expr.equal` on equal hashes.
+#[derive(Default)]
+pub(super) struct StructCache(FxHashMap<u64, Vec<(Expr, Expr)>>);
+impl StructCache {
+    pub(super) fn find(&self, e: &Expr) -> Option<Expr> {
+        self.0
+            .get(&expr_hash(e))
+            .and_then(|b| b.iter().find(|(k, _)| equal(k, e)).map(|(_, v)| v.clone()))
+    }
+    pub(super) fn insert(&mut self, e: Expr, v: Expr) {
+        let b = self.0.entry(expr_hash(&e)).or_default();
+        match b.iter_mut().find(|(k, _)| equal(k, &e)) {
+            Some(slot) => slot.1 = v,
+            None => b.push((e, v)),
+        }
+    }
+}
+/// An `ExprSet`: `Expr` equality (`eqv`) on equal hashes.
+#[derive(Default)]
+struct ExprSet(FxHashMap<u64, Vec<Expr>>);
+impl ExprSet {
+    /// Inserts `e`; `false` when it was already there.
+    fn insert(&mut self, e: &Expr) -> bool {
+        let b = self.0.entry(expr_hash(e)).or_default();
+        if b.iter().any(|k| eqv(k, e)) {
+            false
+        } else {
+            b.push(e.clone());
+            true
+        }
+    }
+}
+
+fn nat(n: usize) -> Nat {
+    Nat::small(n)
+}
+fn is_fvar(e: &Expr) -> Option<&FVarId> {
+    match e.view() {
+        ExprView::Fvar { fvar_id } => Some(fvar_id),
+        _ => None,
+    }
+}
+fn is_mvar(e: &Expr) -> Option<&MVarId> {
+    match e.view() {
+        ExprView::Mvar { mvar_id } => Some(mvar_id),
+        _ => None,
+    }
+}
+fn get_decl(mctx: &MetavarContext, m: &MVarId) -> MetavarDecl {
+    match mctx.decls().find(m) {
+        Some(d) => d.clone(),
+        // `getDecl`'s panic, with its message.
+        None => lean_calls::lean::metavar_context::get_decl(mctx, m.clone()),
+    }
+}
+fn get_fvar(lctx: &LocalContext, x: &Expr) -> LocalDecl {
+    super::local_context::get_fvar_bang(lctx.clone(), x)
+}
+fn is_anonymous(n: &Name) -> bool {
+    matches!(n.view(), NameView::Anonymous)
+}
+
+// ----- DependsOn -----
+
+/// `DependsOn.main pf pm e` on a shared visited set; `instantiateMVars` updates `mctx`.
+struct Dep<'a> {
+    pf: &'a dyn Fn(&FVarId) -> bool,
+    pm: &'a dyn Fn(&MVarId) -> bool,
+    visited: ExprSet,
+    mctx: MetavarContext,
+}
+impl Dep<'_> {
+    fn should_visit(&mut self, e: &Expr) -> bool {
+        if !has_mvar(e) && !has_fvar(e) {
+            false
+        } else {
+            self.visited.insert(e)
+        }
+    }
+    fn visit(&mut self, e: &Expr) -> bool {
+        self.should_visit(e) && self.visit_main(e)
+    }
+    fn visit_app(&mut self, e: &Expr) -> bool {
+        match e.view() {
+            ExprView::App { r#fn, arg } => self.visit_app(r#fn) || self.visit(arg),
+            _ => self.visit(e),
+        }
+    }
+    fn visit_main(&mut self, e: &Expr) -> bool {
+        match e.view() {
+            ExprView::Proj { r#struct, .. } => self.visit(r#struct),
+            ExprView::ForallE {
+                binder_type, body, ..
+            }
+            | ExprView::Lam {
+                binder_type, body, ..
+            } => self.visit(binder_type) || self.visit(body),
+            ExprView::LetE {
+                r#type,
+                value,
+                body,
+                ..
+            } => self.visit(r#type) || self.visit(value) || self.visit(body),
+            ExprView::Mdata { expr, .. } => self.visit(expr),
+            ExprView::App { .. } => {
+                let f = get_app_fn(e);
+                if let Some(fm) = is_mvar(&f) {
+                    let e2 = self.instantiate(e);
+                    if !eqv(&get_app_fn(&e2), &f) {
+                        self.visit_main(&e2)
+                    } else if (self.pm)(fm) {
+                        true
+                    } else {
+                        self.visit_app(e)
+                    }
+                } else {
+                    self.visit_app(e)
+                }
+            }
+            ExprView::Mvar { mvar_id } => match self.mctx.e_assignment().find(mvar_id).cloned() {
+                Some(a) => self.visit(&a),
+                None => {
+                    if (self.pm)(mvar_id) {
+                        true
+                    } else {
+                        let lctx = get_decl(&self.mctx, mvar_id).lctx().clone();
+                        lctx_any(&lctx, |d| (self.pf)(&decl_fvar_id(d)))
+                    }
+                }
+            },
+            ExprView::Fvar { fvar_id } => (self.pf)(fvar_id),
+            _ => false,
+        }
+    }
+    /// `instantiateMVars e` in `DependsOn.M`.
+    fn instantiate(&mut self, e: &Expr) -> Expr {
+        if !has_mvar(e) {
+            return e.clone();
+        }
+        let mctx = std::mem::replace(&mut self.mctx, MetavarContext::from_obj(Obj::boxed(0)));
+        let r = lean_calls::lean::metavar_context::instantiate_expr_m_vars_imp(mctx, e.clone());
+        self.mctx = r.fst().clone();
+        r.snd().clone()
+    }
+    fn main(&mut self, e: &Expr) -> bool {
+        (has_fvar(e) || has_mvar(e)) && self.visit(e)
+    }
+}
+/// `LocalContext.any lctx p` over the declarations present.
+fn lctx_any(lctx: &LocalContext, mut p: impl FnMut(&LocalDecl) -> bool) -> bool {
+    let decls = pa::elems(&pa_of(lctx));
+    decls
+        .iter()
+        .any(|d| match LOption::<LocalDecl>::cast_ref(d).get() {
+            Some(d) => p(d),
+            None => false,
+        })
+}
+fn pa_of(lctx: &LocalContext) -> PersistentArrayObj {
+    PersistentArrayObj::from_obj(lctx.decls().clone().into_obj())
+}
+type PersistentArrayObj = lean_types::lean::data::persistent_array::PersistentArray<Obj>;
+
+/// `findLocalDeclDependsOn localDecl pf pm generalizeNondepLet` in a monad over `mctx`.
+fn find_local_decl_depends_on(
+    mctx: &mut MetavarContext,
+    decl: &LocalDecl,
+    pf: &dyn Fn(&FVarId) -> bool,
+    generalize_nondep_let: bool,
+) -> bool {
+    let pm = |_: &MVarId| false;
+    let mut dep = Dep {
+        pf,
+        pm: &pm,
+        visited: ExprSet::default(),
+        mctx: take_mctx(mctx),
+    };
+    let r = match decl.view() {
+        LocalDeclView::Cdecl { r#type, .. } => dep.main(r#type),
+        LocalDeclView::Ldecl {
+            r#type,
+            value,
+            nondep,
+            ..
+        } => {
+            if generalize_nondep_let && nondep {
+                dep.main(r#type)
+            } else {
+                dep.main(r#type) || dep.main(value)
+            }
+        }
+        _ => false,
+    };
+    *mctx = dep.mctx;
+    r
+}
+fn take_mctx(m: &mut MetavarContext) -> MetavarContext {
+    std::mem::replace(m, MetavarContext::from_obj(Obj::boxed(0)))
+}
+
+// ----- MkBinding -----
+
+struct Mk<'a> {
+    st: St,
+    ctx: Ctx<'a>,
+    cache: StructCache,
+    /// The array last passed to `Expr.abstractRange`: `mkBinding` and `mkAuxMVarType` abstract over
+    /// the same `xs` once per binder, and Lean passes the same array object each time.
+    xs_arr: Option<LArray<Expr>>,
+}
+impl Mk<'_> {
+    /// `xs` as a Lean array, reusing the last one built when it holds the same objects.
+    fn xs_array(&mut self, xs: &[Expr]) -> LArray<Expr> {
+        if let Some(a) = &self.xs_arr
+            && a.len() == xs.len()
+            && a.iter().zip(xs).all(|(p, q)| p.ptr_eq(q))
+        {
+            return a.clone();
+        }
+        let a = LArray::from_vec(xs.to_vec());
+        self.xs_arr = Some(a.clone());
+        a
+    }
+    fn mk_fresh_binder_name(&mut self) -> Name {
+        let fresh = self.st.next_macro_scope.clone();
+        self.st.next_macro_scope = fresh.add(&nat(1));
+        lean_add_macro_scope(self.ctx.quot_context.clone(), X.get().clone(), fresh)
+    }
+    /// `withFreshCache x`: `x` with an empty cache, the outer one restored after.
+    fn with_fresh_cache<T>(&mut self, f: impl FnOnce(&mut Self) -> R<T>) -> R<T> {
+        let saved = std::mem::take(&mut self.cache);
+        let r = f(self);
+        self.cache = saved;
+        r
+    }
+    fn collect_forward_deps(
+        &mut self,
+        lctx: &LocalContext,
+        to_revert: &[Expr],
+        generalize_nondep_let: bool,
+    ) -> R<Vec<Expr>> {
+        if to_revert.is_empty() {
+            return Ok(Vec::new());
+        }
+        if self.ctx.preserve_order {
+            for i in 0..to_revert.len() {
+                let fvar_id = fvar_id_bang(&to_revert[i]);
+                for prev in &to_revert[..i] {
+                    let prev_decl = get_fvar(lctx, prev);
+                    let pf = |f: &FVarId| *f == fvar_id;
+                    if find_local_decl_depends_on(
+                        &mut self.st.mctx,
+                        &prev_decl,
+                        &pf,
+                        generalize_nondep_let,
+                    ) {
+                        let var_name = lean_calls::init::data::to_string::name::to_string(
+                            decl_user_name(&prev_decl),
+                            true,
+                        );
+                        return Err(Exception::mk(
+                            self.st.mctx.clone(),
+                            lctx.clone(),
+                            LArray::from_vec(to_revert.to_vec()),
+                            var_name,
+                        ));
+                    }
+                }
+            }
+        }
+        let mut new_to_revert: Vec<Expr> = if self.ctx.preserve_order {
+            to_revert.to_vec()
+        } else {
+            Vec::new()
+        };
+        let first = smallest_idx_decl(lctx, to_revert);
+        let init_size = new_to_revert.len();
+        let start = decl_index(&first).to_u64().unwrap_or(0) as usize;
+        let decls = pa::elems(&pa_of(lctx));
+        for d in decls.iter().skip(start) {
+            let Some(decl) = LOption::<LocalDecl>::cast_ref(d).get() else {
+                continue;
+            };
+            let fid = &decl_fvar_id(decl);
+            if new_to_revert[..init_size]
+                .iter()
+                .any(|x| fvar_id_bang(x) == *fid)
+            {
+                continue;
+            } else if to_revert.iter().any(|x| fvar_id_bang(x) == *fid) {
+                new_to_revert.push(Expr::fvar(fid.clone()));
+            } else {
+                let current = new_to_revert.clone();
+                let pf = |f: &FVarId| current.iter().any(|x| fvar_id_bang(x) == *f);
+                if find_local_decl_depends_on(&mut self.st.mctx, decl, &pf, generalize_nondep_let) {
+                    new_to_revert.push(Expr::fvar(fid.clone()));
+                }
+            }
+        }
+        Ok(new_to_revert)
+    }
+    fn visit(&mut self, xs: &[Expr], e: &Expr) -> R<Expr> {
+        if !has_mvar(e) {
+            return Ok(e.clone());
+        }
+        if let Some(v) = self.cache.find(e) {
+            return Ok(v);
+        }
+        let v = self.elim(xs, e)?;
+        self.cache.insert(e.clone(), v.clone());
+        Ok(v)
+    }
+    fn visit_args(&mut self, xs: &[Expr], args: &[Expr]) -> R<Vec<Expr>> {
+        args.iter().map(|a| self.visit(xs, a)).collect()
+    }
+    fn elim(&mut self, xs: &[Expr], e: &Expr) -> R<Expr> {
+        Ok(match e.view() {
+            ExprView::Proj { r#struct, .. } => {
+                let s = self.visit(xs, r#struct)?;
+                update_proj_bang_impl(e.clone(), s)
+            }
+            ExprView::ForallE {
+                binder_type, body, ..
+            } => {
+                let d = self.visit(xs, binder_type)?;
+                let b = self.visit(xs, body)?;
+                update_forall_e_bang(e.clone(), d, b)
+            }
+            ExprView::Lam {
+                binder_type, body, ..
+            } => {
+                let d = self.visit(xs, binder_type)?;
+                let b = self.visit(xs, body)?;
+                update_lambda_e_bang(e.clone(), d, b)
+            }
+            ExprView::LetE {
+                r#type,
+                value,
+                body,
+                ..
+            } => {
+                let t = self.visit(xs, r#type)?;
+                let v = self.visit(xs, value)?;
+                let b = self.visit(xs, body)?;
+                update_let_e_bang(e.clone(), t, v, b)
+            }
+            ExprView::Mdata { expr, .. } => {
+                let b = self.visit(xs, expr)?;
+                update_m_data_bang_impl(e.clone(), b)
+            }
+            ExprView::App { .. } => {
+                let f = get_app_fn(e);
+                let args: Vec<Expr> = get_app_args(e.clone()).iter().cloned().collect();
+                return self.elim_app(xs, f, args);
+            }
+            ExprView::Mvar { .. } => return self.elim_app(xs, e.clone(), Vec::new()),
+            _ => e.clone(),
+        })
+    }
+    /// `abstractRangeAux xs i e`: `elim` then `abstractRange`.
+    fn abstract_range_aux(&mut self, xs: &[Expr], i: usize, e: &Expr) -> R<Expr> {
+        let e = self.elim(xs, e)?;
+        let arr = self.xs_array(xs);
+        Ok(abstract_range(&e, &nat(i), &arr))
+    }
+    fn mk_aux_mvar_type(
+        &mut self,
+        lctx: &LocalContext,
+        xs: &[Expr],
+        kind: MetavarKind,
+        e: &Expr,
+        used_let_only: bool,
+    ) -> R<Expr> {
+        let mut e = self.abstract_range_aux(xs, xs.len(), e)?;
+        for i in (0..xs.len()).rev() {
+            let x = &xs[i];
+            if is_fvar(x).is_some() {
+                let decl = get_fvar(lctx, x);
+                e = match decl.view() {
+                    LocalDeclView::Cdecl {
+                        user_name,
+                        r#type,
+                        bi,
+                        ..
+                    } => {
+                        let ty = head_beta(r#type.clone());
+                        let ty = self.abstract_range_aux(xs, i, &ty)?;
+                        Expr::forall_e(user_name.clone(), ty, e, bi)
+                    }
+                    LocalDeclView::Ldecl {
+                        user_name,
+                        r#type,
+                        nondep: true,
+                        ..
+                    } => {
+                        let ty = head_beta(r#type.clone());
+                        let ty = self.abstract_range_aux(xs, i, &ty)?;
+                        Expr::forall_e(user_name.clone(), ty, e, BinderInfo::Default)
+                    }
+                    LocalDeclView::Ldecl {
+                        user_name,
+                        r#type,
+                        value,
+                        ..
+                    } => {
+                        if !used_let_only || has_loose_b_var(&e, &nat(0)) {
+                            let ty = head_beta(r#type.clone());
+                            let ty = self.abstract_range_aux(xs, i, &ty)?;
+                            let v = self.abstract_range_aux(xs, i, value)?;
+                            let e2 = Expr::let_e(user_name.clone(), ty.clone(), v, e, false);
+                            match kind {
+                                MetavarKind::SyntheticOpaque => {
+                                    let e3 = lift_loose_b_vars(&e2, &nat(0), &nat(1));
+                                    Expr::forall_e(user_name.clone(), ty, e3, BinderInfo::Default)
+                                }
+                                _ => e2,
+                            }
+                        } else {
+                            match kind {
+                                MetavarKind::SyntheticOpaque => {
+                                    let ty = head_beta(r#type.clone());
+                                    let ty = self.abstract_range_aux(xs, i, &ty)?;
+                                    Expr::forall_e(user_name.clone(), ty, e, BinderInfo::Default)
+                                }
+                                _ => lower_loose_b_vars(&e, &nat(1), &nat(1)),
+                            }
+                        }
+                    }
+                    _ => e,
+                };
+            } else {
+                let m = mvar_id_bang(x);
+                let mdecl = get_decl(&self.st.mctx, &m);
+                let ty = head_beta(mdecl.r#type().clone());
+                let ty = self.abstract_range_aux(xs, i, &ty)?;
+                let id = if is_anonymous(mdecl.user_name()) {
+                    self.mk_fresh_binder_name()
+                } else {
+                    mdecl.user_name().clone()
+                };
+                e = Expr::forall_e(id, ty, e, self.ctx.binder_info_for_mvars);
+            }
+        }
+        Ok(e)
+    }
+    fn elim_mvar(
+        &mut self,
+        xs: &[Expr],
+        m: &MVarId,
+        args: &[Expr],
+        used_let_only: bool,
+    ) -> R<(Expr, Vec<Expr>)> {
+        let mdecl = get_decl(&self.st.mctx, m);
+        let mlctx = mdecl.lctx().clone();
+        let to_revert = get_in_scope(&mlctx, xs);
+        if to_revert.is_empty() {
+            let args = self.visit_args(xs, args)?;
+            return Ok((
+                mk_app_n(Expr::mvar(m.clone()), &LArray::from_vec(args)),
+                Vec::new(),
+            ));
+        }
+        let assignable = *mdecl.depth() == *self.st.mctx.depth();
+        let new_kind = if !assignable {
+            MetavarKind::SyntheticOpaque
+        } else {
+            mdecl.kind()
+        };
+        let args = self.visit_args(xs, args)?;
+        let to_revert = self.collect_forward_deps(&mlctx, &to_revert, true)?;
+        let new_lctx = reduce_local_context(&mlctx, &to_revert);
+        let new_local_insts: Vec<_> = mdecl
+            .local_instances()
+            .iter()
+            .filter(|inst| to_revert.iter().all(|x| !eqv(inst.fvar(), x)))
+            .cloned()
+            .collect();
+        let new_type = self.with_fresh_cache(|s| {
+            s.mk_aux_mvar_type(&mlctx, &to_revert, new_kind, mdecl.r#type(), used_let_only)
+        })?;
+        let new_id = MVarId::mk(Name::num(
+            self.st.ngen.name_prefix().clone(),
+            self.st.ngen.idx().clone(),
+        ));
+        let new_mvar = Expr::mvar(new_id.clone());
+        let result = mk_mvar_app(&mlctx, new_mvar, &to_revert, new_kind);
+        let num_scope_args = mdecl
+            .num_scope_args()
+            .add(&super::expr::get_app_num_args(&result));
+        let mctx = take_mctx(&mut self.st.mctx);
+        self.st.mctx = add_expr_mvar_decl(
+            mctx,
+            new_id.clone(),
+            Name::anonymous(),
+            new_lctx,
+            LArray::from_vec(new_local_insts),
+            new_type,
+            new_kind,
+            num_scope_args,
+        );
+        self.st.ngen = lean_calls::init::meta::defs::next(self.st.ngen.clone());
+        if mdecl.kind() != MetavarKind::SyntheticOpaque {
+            let mctx = take_mctx(&mut self.st.mctx);
+            self.st.mctx =
+                lean_calls::lean::metavar_context::assign_exp(mctx, m.clone(), result.clone());
+        } else {
+            let (pending, nested): (MVarId, Vec<Expr>) = match self.st.mctx.d_assignment().find(m) {
+                None => (m.clone(), Vec::new()),
+                Some(d) => (
+                    d.mvar_id_pending().clone(),
+                    d.fvars().iter().cloned().collect(),
+                ),
+            };
+            let mut fvars = to_revert.clone();
+            fvars.extend(nested);
+            let mctx = take_mctx(&mut self.st.mctx);
+            self.st.mctx = assign_delayed(mctx, new_id, LArray::from_vec(fvars), pending);
+        }
+        Ok((mk_app_n(result, &LArray::from_vec(args)), to_revert))
+    }
+    fn elim_app(&mut self, xs: &[Expr], f: Expr, args: Vec<Expr>) -> R<Expr> {
+        match f.view() {
+            ExprView::Mvar { mvar_id } => {
+                match self.st.mctx.e_assignment().find(mvar_id).cloned() {
+                    Some(new_f) => {
+                        if matches!(new_f.view(), ExprView::Lam { .. }) {
+                            let args = self.visit_args(xs, &args)?;
+                            let rev: Vec<Expr> = args.into_iter().rev().collect();
+                            let b = beta_rev(new_f, &LArray::from_vec(rev), false, false);
+                            self.elim(xs, &b)
+                        } else {
+                            self.elim_app(xs, new_f, args)
+                        }
+                    }
+                    None => {
+                        let abstracted = self.ctx.mvar_ids_to_abstract.is_some_and(|s| {
+                            s.contains(
+                                |a: &MVarId, b: &MVarId| quick_cmp(a.name(), b.name()),
+                                mvar_id,
+                            )
+                        });
+                        if abstracted {
+                            let args = self.visit_args(xs, &args)?;
+                            Ok(mk_app_n(f.clone(), &LArray::from_vec(args)))
+                        } else {
+                            let m = mvar_id.clone();
+                            Ok(self.elim_mvar(xs, &m, &args, true)?.0)
+                        }
+                    }
+                }
+            }
+            _ => {
+                let f = self.visit(xs, &f)?;
+                let args = self.visit_args(xs, &args)?;
+                Ok(mk_app_n(f, &LArray::from_vec(args)))
+            }
+        }
+    }
+    fn elim_mvar_deps(&mut self, xs: &[Expr], e: &Expr) -> R<Expr> {
+        if !has_mvar(e) {
+            return Ok(e.clone());
+        }
+        self.with_fresh_cache(|s| s.elim(xs, e))
+    }
+    fn revert(&mut self, xs: &[Expr], m: &MVarId) -> R<(Expr, Vec<Expr>)> {
+        self.with_fresh_cache(|s| s.elim_mvar(xs, m, &[], false))
+    }
+    fn abstract_range(&mut self, xs: &[Expr], i: usize, e: &Expr) -> R<Expr> {
+        let e = self.elim_mvar_deps(xs, e)?;
+        let arr = self.xs_array(xs);
+        Ok(abstract_range(&e, &nat(i), &arr))
+    }
+    #[allow(clippy::too_many_arguments)]
+    fn mk_binding(
+        &mut self,
+        is_lambda: bool,
+        lctx: &LocalContext,
+        xs: &[Expr],
+        e: &Expr,
+        used_only: bool,
+        used_let_only: bool,
+        eta_reduce: bool,
+        generalize_nondep_let: bool,
+    ) -> R<Expr> {
+        let mut e = self.abstract_range(xs, xs.len(), e)?;
+        for i in (0..xs.len()).rev() {
+            let x = &xs[i];
+            if is_fvar(x).is_some() {
+                let decl = get_fvar(lctx, x);
+                let cdecl =
+                    |this: &mut Self, e: Expr, n: &Name, ty: &Expr, bi: BinderInfo| -> R<Expr> {
+                        if !used_only || has_loose_b_var(&e, &nat(0)) {
+                            let ty = head_beta(ty.clone());
+                            let ty = this.abstract_range(xs, i, &ty)?;
+                            Ok(if is_lambda {
+                                mk_lambda_prime(n.clone(), bi, ty, e, eta_reduce)
+                            } else {
+                                Expr::forall_e(n.clone(), ty, e, bi)
+                            })
+                        } else {
+                            Ok(lower_loose_b_vars(&e, &nat(1), &nat(1)))
+                        }
+                    };
+                e = match decl.view() {
+                    LocalDeclView::Cdecl {
+                        user_name,
+                        r#type,
+                        bi,
+                        ..
+                    } => cdecl(self, e, user_name, r#type, bi)?,
+                    LocalDeclView::Ldecl {
+                        user_name,
+                        r#type,
+                        value,
+                        nondep,
+                        ..
+                    } => {
+                        if generalize_nondep_let && nondep {
+                            cdecl(self, e, user_name, r#type, BinderInfo::Default)?
+                        } else if !used_let_only || has_loose_b_var(&e, &nat(0)) {
+                            let ty = self.abstract_range(xs, i, r#type)?;
+                            let v = self.abstract_range(xs, i, value)?;
+                            Expr::let_e(user_name.clone(), ty, v, e, nondep)
+                        } else {
+                            lower_loose_b_vars(&e, &nat(1), &nat(1))
+                        }
+                    }
+                    _ => e,
+                };
+            } else {
+                let m = mvar_id_bang(x);
+                let mdecl = get_decl(&self.st.mctx, &m);
+                let ty = head_beta(mdecl.r#type().clone());
+                let ty = self.abstract_range(xs, i, &ty)?;
+                let id = if is_anonymous(mdecl.user_name()) {
+                    self.mk_fresh_binder_name()
+                } else {
+                    mdecl.user_name().clone()
+                };
+                let bi = self.ctx.binder_info_for_mvars;
+                e = if is_lambda {
+                    mk_lambda_prime(id, bi, ty, e, eta_reduce)
+                } else {
+                    Expr::forall_e(id, ty, e, bi)
+                };
+            }
+        }
+        Ok(e)
+    }
+}
+
+static X: lean_obj::LeanLazy<Name> =
+    lean_obj::LeanLazy::new(|| Name::str(Name::anonymous(), LString::new("x")));
+
+fn fvar_id_bang(e: &Expr) -> FVarId {
+    match e.view() {
+        ExprView::Fvar { fvar_id } => fvar_id.clone(),
+        _ => lean_calls::lean::expr::fvar_id_bang(e),
+    }
+}
+fn mvar_id_bang(e: &Expr) -> MVarId {
+    match e.view() {
+        ExprView::Mvar { mvar_id } => mvar_id.clone(),
+        _ => lean_calls::lean::expr::mvar_id_bang(e),
+    }
+}
+/// `getLocalDeclWithSmallestIdx lctx xs`.
+fn smallest_idx_decl(lctx: &LocalContext, xs: &[Expr]) -> LocalDecl {
+    let mut d = get_fvar(lctx, &xs[0]);
+    for x in &xs[1..] {
+        if is_fvar(x).is_some() {
+            let curr = get_fvar(lctx, x);
+            if decl_index(&curr) < decl_index(&d) {
+                d = curr;
+            }
+        }
+    }
+    d
+}
+/// `reduceLocalContext lctx toRevert`.
+fn reduce_local_context(lctx: &LocalContext, to_revert: &[Expr]) -> LocalContext {
+    to_revert
+        .iter()
+        .rev()
+        .fold(lctx.clone(), |l, x| match is_fvar(x) {
+            Some(f) => lctx_erase(l, f),
+            None => l,
+        })
+}
+/// `getInScope lctx xs`.
+fn get_in_scope(lctx: &LocalContext, xs: &[Expr]) -> Vec<Expr> {
+    xs.iter()
+        .filter(|x| is_fvar(x).is_some_and(|f| lctx_contains(lctx, f)))
+        .cloned()
+        .collect()
+}
+/// `mkMVarApp lctx mvar xs kind`.
+fn mk_mvar_app(lctx: &LocalContext, mvar: Expr, xs: &[Expr], kind: MetavarKind) -> Expr {
+    xs.iter().fold(mvar, |e, x| {
+        if is_fvar(x).is_none() {
+            e
+        } else if kind == MetavarKind::SyntheticOpaque || !decl_is_let(&get_fvar(lctx, x), false) {
+            Expr::app(e, x.clone())
+        } else {
+            e
+        }
+    })
+}
+/// `mkLambda' x bi t b etaReduce`.
+fn mk_lambda_prime(x: Name, bi: BinderInfo, t: Expr, b: Expr, eta_reduce: bool) -> Expr {
+    if eta_reduce
+        && let ExprView::App { r#fn, arg } = b.view()
+        && matches!(arg.view(), ExprView::Bvar { de_bruijn_index } if de_bruijn_index.is_zero())
+        && !has_loose_b_var(r#fn, &nat(0))
+    {
+        return lower_loose_b_vars(r#fn, &nat(1), &nat(1));
+    }
+    Expr::lam(x, t, b, bi)
+}
+/// `assignDelayedMVar mvarId fvars mvarIdPending` on the context.
+fn assign_delayed(
+    mctx: MetavarContext,
+    m: MVarId,
+    fvars: LArray<Expr>,
+    pending: MVarId,
+) -> MetavarContext {
+    const D_ASSIGNMENT: usize = 9;
+    let mut o = mctx.into_obj();
+    let d = o.make_mut().expect("a constructor").take(D_ASSIGNMENT);
+    let d = PersistentHashMap::<MVarId, DelayedMetavarAssignment>::from_obj(d)
+        .insert(m, DelayedMetavarAssignment::mk(fvars, pending));
+    MetavarContext::from_obj(o).with_d_assignment(d)
+}
+
+// ----- Entry points -----
+
+fn run<T>(
+    s: MkBindingState,
+    quot_context: &Name,
+    preserve_order: bool,
+    binder_info_for_mvars: BinderInfo,
+    to_abstract: Option<&TreeSet<MVarId>>,
+    f: impl FnOnce(&mut Mk<'_>) -> R<T>,
+) -> Res<T>
+where
+    T: Value,
+{
+    let cache = s.cache().clone();
+    let st = St {
+        mctx: s.mctx().clone(),
+        next_macro_scope: s.next_macro_scope().clone(),
+        ngen: s.ngen().clone(),
+    };
+    drop(s);
+    let mut mk = Mk {
+        st,
+        ctx: Ctx {
+            quot_context,
+            preserve_order,
+            binder_info_for_mvars,
+            mvar_ids_to_abstract: to_abstract,
+        },
+        cache: StructCache::default(),
+        xs_arr: None,
+    };
+    let r = f(&mut mk);
+    let s = MkBindingState::mk(mk.st.mctx, mk.st.next_macro_scope, mk.st.ngen, cache);
+    match r {
+        Ok(v) => EResult::ok(v, s),
+        Err(e) => EResult::error(e, s),
+    }
+}
+/// `MetavarContext.elimMVarDeps xs e preserveOrder` (an `MkBindingM` action).
+pub fn mctx_elim_mvar_deps(
+    xs: &LArray<Expr>,
+    e: Expr,
+    preserve_order: bool,
+    ctx: &MkBindingMContext,
+    s: MkBindingState,
+) -> Res<Expr> {
+    let xs: Vec<Expr> = xs.iter().cloned().collect();
+    run(
+        s,
+        ctx.quot_context(),
+        preserve_order,
+        BinderInfo::Implicit,
+        None,
+        |m| m.elim_mvar_deps(&xs, &e),
+    )
+}
+/// `MetavarContext.revert xs mvarId preserveOrder`.
+pub fn mctx_revert(
+    xs: &LArray<Expr>,
+    m: MVarId,
+    preserve_order: bool,
+    ctx: &MkBindingMContext,
+    s: MkBindingState,
+) -> Res<lean_types::Prod<Expr, LArray<Expr>>> {
+    let xs: Vec<Expr> = xs.iter().cloned().collect();
+    run(
+        s,
+        ctx.quot_context(),
+        preserve_order,
+        BinderInfo::Implicit,
+        None,
+        |mk| {
+            let (e, r) = mk.revert(&xs, &m)?;
+            Ok(lean_types::Prod::new(e, LArray::from_vec(r)))
+        },
+    )
+}
+/// `MetavarContext.mkBinding isLambda xs e usedOnly usedLetOnly etaReduce generalizeNondepLet
+/// binderInfoForMVars`: the metavariables among `xs` are the ones abstracted.
+#[allow(clippy::too_many_arguments)]
+pub fn mctx_mk_binding(
+    is_lambda: bool,
+    xs: &LArray<Expr>,
+    e: Expr,
+    used_only: bool,
+    used_let_only: bool,
+    eta_reduce: bool,
+    generalize_nondep_let: bool,
+    binder_info_for_mvars: BinderInfo,
+    ctx: &MkBindingMContext,
+    s: MkBindingState,
+) -> Res<Expr> {
+    let to_abstract = xs
+        .iter()
+        .fold(TreeSet::<MVarId>::empty(), |acc, x| match is_mvar(x) {
+            Some(m) => acc.insert(
+                |a: &MVarId, b: &MVarId| quick_cmp(a.name(), b.name()),
+                m.clone(),
+            ),
+            None => acc,
+        });
+    let xv: Vec<Expr> = xs.iter().cloned().collect();
+    let lctx = ctx.lctx().clone();
+    run(
+        s,
+        ctx.quot_context(),
+        false,
+        binder_info_for_mvars,
+        Some(&to_abstract),
+        |m| {
+            m.mk_binding(
+                is_lambda,
+                &lctx,
+                &xv,
+                &e,
+                used_only,
+                used_let_only,
+                eta_reduce,
+                generalize_nondep_let,
+            )
+        },
+    )
+}
+
+// ----- `MkBinding`'s own entry points (`MkBinding.M` actions) -----
+
+fn abstracted(ctx: &lean_types::lean::metavar_context::MkBindingContext) -> &TreeSet<MVarId> {
+    use lean_types::lean::metavar_context::MkBindingContextApi;
+    ctx.mvar_ids_to_abstract()
+}
+
+/// `MkBinding.elimMVarDeps xs e`.
+pub fn mk_binding_elim_mvar_deps(
+    xs: &LArray<Expr>,
+    e: Expr,
+    ctx: &lean_types::lean::metavar_context::MkBindingContext,
+    s: MkBindingState,
+) -> Res<Expr> {
+    use lean_types::lean::metavar_context::MkBindingContextApi;
+    let xs: Vec<Expr> = xs.iter().cloned().collect();
+    run(
+        s,
+        ctx.quot_context(),
+        ctx.preserve_order(),
+        ctx.binder_info_for_m_vars(),
+        Some(abstracted(ctx)),
+        |m| m.elim_mvar_deps(&xs, &e),
+    )
+}
+
+/// `MkBinding.collectForwardDeps lctx toRevert generalizeNondepLet`.
+pub fn mk_binding_collect_forward_deps(
+    lctx: LocalContext,
+    to_revert: LArray<Expr>,
+    generalize_nondep_let: bool,
+    ctx: &lean_types::lean::metavar_context::MkBindingContext,
+    s: MkBindingState,
+) -> Res<LArray<Expr>> {
+    use lean_types::lean::metavar_context::MkBindingContextApi;
+    let tr: Vec<Expr> = to_revert.iter().cloned().collect();
+    run(
+        s,
+        ctx.quot_context(),
+        ctx.preserve_order(),
+        ctx.binder_info_for_m_vars(),
+        Some(abstracted(ctx)),
+        |m| {
+            m.collect_forward_deps(&lctx, &tr, generalize_nondep_let)
+                .map(LArray::from_vec)
+        },
+    )
+}
+
+/// `MkBinding.preserveOrder`: the context's flag.
+pub fn mk_binding_preserve_order(
+    ctx: &lean_types::lean::metavar_context::MkBindingContext,
+    s: MkBindingState,
+) -> Res<lean_types::Boxed<bool>> {
+    use lean_types::BoxedApi;
+    use lean_types::lean::metavar_context::MkBindingContextApi;
+    EResult::ok(lean_types::Boxed::new(ctx.preserve_order()), s)
+}
+
+/// `MkBinding.revert xs mvarId`.
+pub fn mk_binding_revert(
+    xs: &LArray<Expr>,
+    m: MVarId,
+    ctx: &lean_types::lean::metavar_context::MkBindingContext,
+    s: MkBindingState,
+) -> Res<lean_types::Prod<Expr, LArray<Expr>>> {
+    use lean_types::lean::metavar_context::MkBindingContextApi;
+    let xs: Vec<Expr> = xs.iter().cloned().collect();
+    run(
+        s,
+        ctx.quot_context(),
+        ctx.preserve_order(),
+        ctx.binder_info_for_m_vars(),
+        Some(abstracted(ctx)),
+        |mk| {
+            let (e, r) = mk.revert(&xs, &m)?;
+            Ok(lean_types::Prod::new(e, LArray::from_vec(r)))
+        },
+    )
+}
+
+/// `MkBinding.abstractRange xs i e`: `e` with its metavariables' dependencies on `xs` eliminated,
+/// then `xs[:i]` abstracted.
+pub fn mk_binding_abstract_range(
+    xs: &LArray<Expr>,
+    i: &Nat,
+    e: Expr,
+    ctx: &lean_types::lean::metavar_context::MkBindingContext,
+    s: MkBindingState,
+) -> Res<Expr> {
+    use lean_types::lean::metavar_context::MkBindingContextApi;
+    let xv: Vec<Expr> = xs.iter().cloned().collect();
+    let i = i.to_small().unwrap_or(usize::MAX);
+    run(
+        s,
+        ctx.quot_context(),
+        ctx.preserve_order(),
+        ctx.binder_info_for_m_vars(),
+        Some(abstracted(ctx)),
+        |m| m.abstract_range(&xv, i, &e),
+    )
+}
+
+/// `MkBinding.mkBinding isLambda lctx xs e usedOnly usedLetOnly etaReduce generalizeNondepLet`.
+#[allow(clippy::too_many_arguments)]
+pub fn mk_binding_mk_binding(
+    is_lambda: bool,
+    lctx: LocalContext,
+    xs: &LArray<Expr>,
+    e: Expr,
+    used_only: bool,
+    used_let_only: bool,
+    eta_reduce: bool,
+    generalize_nondep_let: bool,
+    ctx: &lean_types::lean::metavar_context::MkBindingContext,
+    s: MkBindingState,
+) -> Res<Expr> {
+    use lean_types::lean::metavar_context::MkBindingContextApi;
+    let xv: Vec<Expr> = xs.iter().cloned().collect();
+    run(
+        s,
+        ctx.quot_context(),
+        ctx.preserve_order(),
+        ctx.binder_info_for_m_vars(),
+        Some(abstracted(ctx)),
+        |m| {
+            m.mk_binding(
+                is_lambda,
+                &lctx,
+                &xv,
+                &e,
+                used_only,
+                used_let_only,
+                eta_reduce,
+                generalize_nondep_let,
+            )
+        },
+    )
+}
+
+/// `MetavarContext.mkLambda xs e usedOnly usedLetOnly etaReduce generalizeNondepLet
+/// binderInfoForMVars`: `mkBinding (isLambda := true) …`.
+#[allow(clippy::too_many_arguments)]
+pub fn mctx_mk_lambda(
+    xs: &LArray<Expr>,
+    e: Expr,
+    used_only: bool,
+    used_let_only: bool,
+    eta_reduce: bool,
+    generalize_nondep_let: bool,
+    binder_info_for_mvars: BinderInfo,
+    ctx: &MkBindingMContext,
+    s: MkBindingState,
+) -> Res<Expr> {
+    mctx_mk_binding(
+        true,
+        xs,
+        e,
+        used_only,
+        used_let_only,
+        eta_reduce,
+        generalize_nondep_let,
+        binder_info_for_mvars,
+        ctx,
+        s,
+    )
+}
+
+/// `MetavarContext.mkForall xs e usedOnly usedLetOnly generalizeNondepLet binderInfoForMVars`:
+/// `mkBinding (isLambda := false) … (etaReduce := false) …`.
+#[allow(clippy::too_many_arguments)]
+pub fn mctx_mk_forall(
+    xs: &LArray<Expr>,
+    e: Expr,
+    used_only: bool,
+    used_let_only: bool,
+    generalize_nondep_let: bool,
+    binder_info_for_mvars: BinderInfo,
+    ctx: &MkBindingMContext,
+    s: MkBindingState,
+) -> Res<Expr> {
+    mctx_mk_binding(
+        false,
+        xs,
+        e,
+        used_only,
+        used_let_only,
+        false,
+        generalize_nondep_let,
+        binder_info_for_mvars,
+        ctx,
+        s,
+    )
+}
+
+/// `MetavarContext.abstractRange e n xs`: `MkBinding.abstractRange xs n e` with
+/// `{ preserveOrder := false, quotContext := ctx.quotContext }`.
+pub fn mctx_abstract_range(
+    e: Expr,
+    n: &Nat,
+    xs: &LArray<Expr>,
+    ctx: &MkBindingMContext,
+    s: MkBindingState,
+) -> Res<Expr> {
+    let xv: Vec<Expr> = xs.iter().cloned().collect();
+    let n = n.to_small().unwrap_or(usize::MAX);
+    run(
+        s,
+        ctx.quot_context(),
+        false,
+        BinderInfo::Implicit,
+        None,
+        |m| m.abstract_range(&xv, n, &e),
+    )
+}
+
+/// `MetavarContext.collectForwardDeps toRevert preserveOrder generalizeNondepLet`:
+/// `MkBinding.collectForwardDeps ctx.lctx toRevert generalizeNondepLet` with
+/// `{ preserveOrder, quotContext := ctx.quotContext }`.
+pub fn mctx_collect_forward_deps(
+    to_revert: LArray<Expr>,
+    preserve_order: bool,
+    generalize_nondep_let: bool,
+    ctx: &MkBindingMContext,
+    s: MkBindingState,
+) -> Res<LArray<Expr>> {
+    let tr: Vec<Expr> = to_revert.iter().cloned().collect();
+    let lctx = ctx.lctx().clone();
+    run(
+        s,
+        ctx.quot_context(),
+        preserve_order,
+        BinderInfo::Implicit,
+        None,
+        |m| {
+            m.collect_forward_deps(&lctx, &tr, generalize_nondep_let)
+                .map(LArray::from_vec)
+        },
+    )
+}

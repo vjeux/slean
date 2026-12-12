@@ -1,0 +1,4 @@
+{"module": "Lean.Elab.Tactic.Conv.Simp", "symbols": [
+{"boxed":null,"by_library":{"Lean":3,"Mathlib":1},"decl":"Lean.Elab.Tactic.Conv.Simp","form":"init","modules":4,"references":4,"symbol":"initialize_Lean_Elab_Tactic_Conv_Simp"},
+{"boxed":"l_Lean_Elab_Tactic_Conv_applySimpResult___boxed","by_library":{"Lean":2,"Mathlib":7},"decl":"Lean.Elab.Tactic.Conv.applySimpResult","form":"call","modules":7,"references":9,"symbol":"l_Lean_Elab_Tactic_Conv_applySimpResult"}
+]}

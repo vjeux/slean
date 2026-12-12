@@ -1,0 +1,259 @@
+//! Port of Lean v4.36.0's `Lean.Elab.Tactic.Impossible` (Lean/Elab/Tactic/Impossible.lean):
+//! `mkImpossibleNegType`, the negated reverted goal the `impossible` tactic's inner proof must
+//! inhabit, and `evalImpossible` (the auxiliary theorem it adds under `Elab.async := false`); its
+//! configuration elaborator `elabImpossibleConfig` stays compiled for the shared engine.
+
+use lean_obj::LArray;
+use lean_types::init::prelude::Name;
+use lean_types::lean::exception::Exception;
+use lean_types::lean::expr::{Expr, ExprView, MVarId};
+use lean_types::lean::meta::closure::MkValueTypeClosureResultApi as _;
+use lean_types::monad::MetaM;
+use lean_types::prelude::*;
+use lean_types::{List, Prod};
+use slean_meta::basic::MetaOps as _;
+
+type Res<T> = Result<T, Exception>;
+
+slean_sym::name! {
+    N_TRUE = "True",
+    N_FALSE = "False",
+    N_X = "x",
+}
+
+/// `mkImpossibleNegType mainGoal goalType cfg`: `∀ ms, ¬(∀ xs, body)` over the goal's expression
+/// metavariables `ms` (abstracted by `mkValueTypeClosure`) and its reverted hypotheses `xs`, with
+/// the metavariables' user names (`x` for anonymous ones). With `cfg.levels`, the declaration's
+/// universe parameters become fresh level metavariables instead of being substituted back.
+pub fn mk_impossible_neg_type(
+    m: &mut MetaM<'_>,
+    main_goal: &MVarId,
+    goal_type: Expr,
+    levels: bool,
+) -> Res<Prod<Expr, LArray<Name>>> {
+    m.with_mvar_context(main_goal, |m| {
+        use lean_types::lean::metavar_context::MetavarDeclApi as _;
+        let dummy = lean_calls::lean::meta::tactic::util::mk_fresh_expr_synthetic_opaque_m_var(
+            m,
+            goal_type,
+            Name::anonymous(),
+        )?;
+        let ExprView::Mvar { mvar_id } = dummy.view() else {
+            unreachable!("mkFreshExprSyntheticOpaqueMVar: a metavariable")
+        };
+        let reverted = lean_calls::lean::meta::tactic::revert::revert_all(m, mvar_id.clone())?;
+        let reverted_type = lean_calls::lean::meta::tactic::util::get_type(m, reverted)?;
+        let true_c = Expr::r#const(N_TRUE.get().clone(), List::nil());
+        let r = lean_calls::lean::meta::closure::mk_value_type_closure(
+            m,
+            reverted_type,
+            true_c,
+            false,
+        )?;
+        let r_type_levels = if levels {
+            let mut ls = Vec::new();
+            for _ in r.level_params().iter() {
+                ls.push(m.mk_fresh_level_mvar()?);
+            }
+            LArray::from_vec(ls)
+        } else {
+            r.level_args().clone()
+        };
+        let r_type =
+            lean_calls::lean::util::instantiate_level_params::instantiate_level_params_array(
+                r.r#type(),
+                r.level_params().clone(),
+                r_type_levels,
+            );
+        let n = r.expr_args().iter().count();
+        let neg_type =
+            m.forall_telescope_reducing_aux(r_type, Some(n), false, false, |m, ms, rev_body| {
+                let neg_body = if lean_calls::lean::meta::infer_type::is_prop(m, rev_body.clone())?
+                {
+                    lean_calls::lean::expr::mk_not(rev_body)
+                } else {
+                    let false_c = Expr::r#const(N_FALSE.get().clone(), List::nil());
+                    lean_calls::lean::core_m::mk_arrow(m.inner_mut(), rev_body, false_c)?
+                };
+                lean_calls::lean::meta::basic::mk_forall_f_vars(
+                    m,
+                    &LArray::from_vec(ms.to_vec()),
+                    neg_body,
+                    false,
+                    true,
+                    true,
+                    1,
+                )
+            })?;
+        let mut names = Vec::new();
+        for e in r.expr_args().iter() {
+            let ExprView::Mvar { mvar_id } = e.view() else {
+                names.push(N_X.get().clone());
+                continue;
+            };
+            let decl = lean_calls::lean::meta::basic::m_var_id_get_decl(m, mvar_id.clone())?;
+            let n = decl.user_name().clone();
+            names.push(
+                if matches!(n.view(), lean_types::init::prelude::NameView::Anonymous) {
+                    N_X.get().clone()
+                } else {
+                    n
+                },
+            );
+        }
+        Ok(Prod::new(neg_type, LArray::from_vec(names)))
+    })
+}
+
+slean_sym::name! {
+    N_IMPOSSIBLE_KIND = "_impossible",
+}
+
+lean_obj::global! {
+    /// `Elab.async`.
+    pub static ELAB_ASYNC: lean_types::lean::data::options::Option<lean_types::Boxed<bool>> = "l_Lean_Elab_async";
+}
+
+lean_obj::import! {
+    // `elabImpossibleConfig cfg init logExceptions` (this module's `declare_config_elab`, kept
+    // compiled for the shared configuration engine).
+    #[slot]
+    fn elab_impossible_config(m: &mut lean_types::monad::TacticM<'_>, cfg: lean_types::init::prelude::Syntax, init: bool, log_exceptions: bool) -> core::result::Result<bool, Exception> = "l_Lean_Elab_Tactic_elabImpossibleConfig"(cfg, init, log_exceptions, m..8);
+}
+
+/// `evalImpossible`: `impossible (cfg)? by tacs` proves the negation of the (reverted) goal with
+/// `tacs`, admitting the goal itself; the proof goes to the kernel as an auxiliary theorem.
+pub fn eval_impossible(
+    t: &mut lean_types::monad::TacticM<'_>,
+    stx: &lean_types::init::prelude::Syntax,
+) -> Res<()> {
+    use lean_types::lean::declaration::{
+        ConstantVal, ConstantValApi, Declaration, DeclarationApi, TheoremVal, TheoremValApi,
+    };
+    use slean_tactic::elab::tactic::basic::{
+        done, eval_tactic, get_main_goal, get_unsolved_goals, with_options,
+        with_tactic_info_context,
+    };
+    use slean_tactic::runtime::TacticOps;
+    use slean_tactic::syntax;
+    fn meta<'a, 'b>(t: &'a mut lean_types::monad::TacticM<'b>) -> &'a mut MetaM<'b> {
+        t.inner_mut().inner_mut()
+    }
+    let kw = syntax::arg(stx, 0);
+    let cfg = elab_impossible_config(t, syntax::arg(stx, 1), false, true)?;
+    let by_tk = syntax::arg(stx, 2);
+    let tacs = syntax::arg(stx, 3);
+    let main_goal = get_main_goal(t)?;
+    let goal_type = t.with_mvar_context_tactic(&main_goal, |t| {
+        let ty = slean_tactic::meta::tactic::util::get_type(meta(t), &main_goal)?;
+        Ok(meta(t).instantiate_mvars(ty))
+    })?;
+    if lean_calls::lean::expr::expr_has_level_m_var(&goal_type) {
+        return slean_tactic::calls::throw_error_at(
+            meta(t),
+            &kw,
+            slean_core::m!(
+                "`impossible`: goal contains universe metavariables",
+                slean_core::rt::message::indent_expr(&goal_type)
+            ),
+        );
+    }
+    let r = mk_impossible_neg_type(meta(t), &main_goal, goal_type, cfg)?;
+    let (neg_type, mvar_names) = (r.fst().clone(), r.snd().clone());
+    // Admit before running the inner tactic so failures don't get an extra spurious "unsolved
+    // goals" from the outer `by`.
+    slean_tactic::elab::tactic::basic::admit_goal(meta(t), &main_goal, true)?;
+    let rest_goals = get_unsolved_goals(t);
+    let neg_mvar = slean_meta::meta_basic::mk_fresh_expr_mvar_at(
+        meta(t),
+        lean_calls::lean::local_context::EMPTY.get().clone(),
+        LArray::new(),
+        neg_type.clone(),
+        lean_types::lean::metavar_context::MetavarKind::SyntheticOpaque as u8,
+        slean_tactic::names::anonymous(),
+        lean_obj::Nat::small(0),
+    );
+    let neg_mvar_id = lean_calls::lean::expr::mvar_id_bang(&neg_mvar);
+    let (_, inner_mvar_id) = slean_tactic::meta::tactic::intro::intro_n(
+        meta(t),
+        &neg_mvar_id,
+        mvar_names.len(),
+        List::from_vec(mvar_names.iter().cloned().collect()),
+        false,
+    )?;
+    let r = (|| -> Res<()> {
+        t.set_goals(List::cons(inner_mvar_id, List::nil()));
+        with_tactic_info_context(t, &by_tk, |t| eval_tactic(t, tacs.clone()))?;
+        // Report unsolved goals outside the `by` info node so that the goal view shows the goal
+        // of an empty block instead of "no goals" after admitting it.
+        done(t)?;
+        // Hand the proof to the kernel via a private aux decl so kernel errors surface here
+        // rather than being absorbed by the outer `sorry`. Close over remaining (possibly level)
+        // mvars so a parametric counter-example is accepted.
+        let proof = meta(t).instantiate_mvars(Expr::mvar(neg_mvar_id.clone()));
+        let ty = meta(t).instantiate_mvars(neg_type.clone());
+        let r = slean_meta::closure::mk_value_type_closure(meta(t), &ty, &proof, false)?;
+        let aux_name = mk_aux_decl_name(t, N_IMPOSSIBLE_KIND.get().clone());
+        with_options(
+            t,
+            |opts| option_set_bool(opts, ELAB_ASYNC.get(), false),
+            |t| {
+                let level_params = List::from_vec(r.level_params.iter().cloned().collect());
+                let decl = Declaration::thm_decl(TheoremVal::mk(
+                    ConstantVal::mk(aux_name.clone(), level_params, r.r#type.clone()),
+                    r.value.clone(),
+                    List::cons(aux_name.clone(), List::nil()),
+                ));
+                lean_calls::lean::add_decl::lean_add_decl(meta(t).inner_mut(), decl, false)
+                    .map(drop)
+            },
+        )
+    })();
+    t.set_goals(rest_goals);
+    r
+}
+
+/// Exported entry points (Lean's ABI shapes; generated exports call these).
+pub mod exports {
+    use super::*;
+
+    pub fn mk_impossible_neg_type(
+        m: &mut MetaM<'_>,
+        main_goal: MVarId,
+        goal_type: Expr,
+        levels: bool,
+    ) -> Res<Prod<Expr, LArray<Name>>> {
+        super::mk_impossible_neg_type(m, &main_goal, goal_type, levels)
+    }
+
+    pub fn eval_impossible(
+        t: &mut lean_types::monad::TacticM<'_>,
+        stx: &lean_types::init::prelude::Syntax,
+    ) -> Res<()> {
+        super::eval_impossible(t, stx)
+    }
+}
+
+/// `mkAuxDeclName kind` at `TacticM` (`CoreM`'s `MonadDeclNameGenerator`): a name unique in the
+/// environment from the state's `auxDeclNGen`, which advances.
+fn mk_aux_decl_name(t: &mut lean_types::monad::TacticM<'_>, kind: Name) -> Name {
+    use lean_types::lean::core_m::StateApi as _;
+    use lean_types::{Prod, ProdApi as _};
+    let core = t.inner_mut().inner_mut().inner_mut();
+    let ngen = core.with_state(|s| s.aux_decl_n_gen().clone());
+    let env = slean_core::rt::core_m::CoreOps::env(core);
+    let p: Prod<Name, _> = slean_env::core_m_ops::mk_unique_name(env, ngen, kind);
+    let (n, ngen) = (p.fst().clone(), p.snd().clone());
+    core.state().update(|s| s.with_aux_decl_n_gen(ngen));
+    n
+}
+
+/// `opt.set opts v` for a Boolean option (`Option.set`: `opts.set opt.name v`).
+fn option_set_bool(
+    opts: lean_types::lean::data::options::Options,
+    opt: &lean_types::lean::data::options::Option<lean_types::Boxed<bool>>,
+    v: bool,
+) -> lean_types::lean::data::options::Options {
+    use lean_types::lean::data::options::OptionApi as _;
+    slean_data::data::options::set_bool(opts, opt.name().clone(), v)
+}

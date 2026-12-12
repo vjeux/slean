@@ -1,0 +1,23 @@
+{"module": "Lean.Meta.LitValues", "symbols": [
+{"boxed":null,"by_library":{"Lean":11},"decl":"Lean.Meta.LitValues","form":"init","modules":11,"references":11,"symbol":"initialize_Lean_Meta_LitValues"},
+{"boxed":"l_Lean_Meta_getArrayLit_x3f___boxed","by_library":{"Lean":3,"Mathlib":1},"decl":"Lean.Meta.getArrayLit?","form":"call","modules":2,"references":4,"symbol":"l_Lean_Meta_getArrayLit_x3f"},
+{"boxed":"l_Lean_Meta_getBitVecValue_x3f___boxed","by_library":{"Lean":49},"decl":"Lean.Meta.getBitVecValue?","form":"call","modules":6,"references":49,"symbol":"l_Lean_Meta_getBitVecValue_x3f"},
+{"boxed":"l_Lean_Meta_getCharValue_x3f___boxed","by_library":{"Lean":49},"decl":"Lean.Meta.getCharValue?","form":"call","modules":5,"references":49,"symbol":"l_Lean_Meta_getCharValue_x3f"},
+{"boxed":"l_Lean_Meta_getFinValue_x3f___boxed","by_library":{"Lean":7},"decl":"Lean.Meta.getFinValue?","form":"call","modules":5,"references":7,"symbol":"l_Lean_Meta_getFinValue_x3f"},
+{"boxed":"l_Lean_Meta_getFloat32Value_x3f___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.getFloat32Value?","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_getFloat32Value_x3f"},
+{"boxed":"l_Lean_Meta_getFloatValue_x3f___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.getFloatValue?","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_getFloatValue_x3f"},
+{"boxed":"l_Lean_Meta_getIntValue_x3f___boxed","by_library":{"Lean":112,"Mathlib":1},"decl":"Lean.Meta.getIntValue?","form":"call","modules":23,"references":113,"symbol":"l_Lean_Meta_getIntValue_x3f"},
+{"boxed":"l_Lean_Meta_getListLit_x3f___boxed","by_library":{"Mathlib":1},"decl":"Lean.Meta.getListLit?","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_getListLit_x3f"},
+{"boxed":"l_Lean_Meta_getLitValueModulus_x3f___boxed","by_library":{"Lean":2},"decl":"Lean.Meta.getLitValueModulus?","form":"call","modules":2,"references":2,"symbol":"l_Lean_Meta_getLitValueModulus_x3f"},
+{"boxed":"l_Lean_Meta_getNatValue_x3f___boxed","by_library":{"Lean":201,"Mathlib":9},"decl":"Lean.Meta.getNatValue?","form":"call","modules":39,"references":210,"symbol":"l_Lean_Meta_getNatValue_x3f"},
+{"boxed":"l_Lean_Meta_getOfNatValue_x3f___boxed","by_library":{"Lean":18},"decl":"Lean.Meta.getOfNatValue?","form":"call","modules":2,"references":18,"symbol":"l_Lean_Meta_getOfNatValue_x3f"},
+{"boxed":"l_Lean_Meta_getRatValue_x3f___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.getRatValue?","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_getRatValue_x3f"},
+{"boxed":null,"by_library":{"Lean":3},"decl":"Lean.Meta.getStringValue?","form":"call","modules":3,"references":3,"symbol":"l_Lean_Meta_getStringValue_x3f"},
+{"boxed":"l_Lean_Meta_getUInt16Value_x3f___boxed","by_library":{"Lean":2},"decl":"Lean.Meta.getUInt16Value?","form":"call","modules":2,"references":2,"symbol":"l_Lean_Meta_getUInt16Value_x3f"},
+{"boxed":"l_Lean_Meta_getUInt32Value_x3f___boxed","by_library":{"Lean":2},"decl":"Lean.Meta.getUInt32Value?","form":"call","modules":2,"references":2,"symbol":"l_Lean_Meta_getUInt32Value_x3f"},
+{"boxed":"l_Lean_Meta_getUInt64Value_x3f___boxed","by_library":{"Lean":2},"decl":"Lean.Meta.getUInt64Value?","form":"call","modules":2,"references":2,"symbol":"l_Lean_Meta_getUInt64Value_x3f"},
+{"boxed":"l_Lean_Meta_getUInt8Value_x3f___boxed","by_library":{"Lean":2},"decl":"Lean.Meta.getUInt8Value?","form":"call","modules":2,"references":2,"symbol":"l_Lean_Meta_getUInt8Value_x3f"},
+{"boxed":"l_Lean_Meta_isLitValue___boxed","by_library":{"Lean":5},"decl":"Lean.Meta.isLitValue","form":"call","modules":4,"references":5,"symbol":"l_Lean_Meta_isLitValue"},
+{"boxed":"l_Lean_Meta_litToCtor___boxed","by_library":{"Lean":2},"decl":"Lean.Meta.litToCtor","form":"call","modules":1,"references":2,"symbol":"l_Lean_Meta_litToCtor"},
+{"boxed":"l_Lean_Meta_normLitValue___boxed","by_library":{"Lean":6},"decl":"Lean.Meta.normLitValue","form":"call","modules":3,"references":6,"symbol":"l_Lean_Meta_normLitValue"}
+]}

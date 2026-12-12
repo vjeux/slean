@@ -1,0 +1,391 @@
+//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Internalize.lean`, the activation of
+//! E-matching and injectivity theorems when their symbols occur: `activateTheorems` (with
+//! `activateTheoremsCore` for both theorem kinds: `activateTheoremPatterns`,
+//! `activateInjectiveTheorems`), `activateTheorem`, `preprocessTheorem`,
+//! `internalizePattern`, `activateInjectiveTheorem` and `mkEMatchTheoremWithKind'?`.
+//!
+//! Safe code over lean-types handles; entries from export!.
+
+use crate::goal_limits::add_new_raw_fact;
+use crate::handles::{Res, config, grind, meta, sym, trace_goal};
+use crate::internalize::HeadIndexOps;
+use crate::theorems::{
+    array_insert, array_is_erased, array_retrieve_q, key as origin_key, pp as origin_pp,
+};
+use lean_calls::lean::meta::tactic::grind::extension::{
+    INST_THEOREM_LIKE_E_MATCH_THEOREM, INST_THEOREM_LIKE_INJECTIVE_THEOREM,
+};
+use lean_containers::key::KeyOps;
+use lean_obj::{LArray, Nat, Obj, Value};
+use lean_types::init::prelude::Name;
+use lean_types::lean::expr::{Expr, ExprView};
+use lean_types::lean::head_index::HeadIndex;
+use lean_types::lean::level::Level;
+use lean_types::lean::meta::tactic::grind::extension::{
+    EMatchTheorem, EMatchTheoremApi, EMatchTheoremKind, EMatchTheoremKindApi, InjectiveTheorem,
+    InjectiveTheoremApi,
+};
+use lean_types::lean::meta::tactic::grind::theorems::{Origin, OriginView};
+use lean_types::lean::meta::tactic::grind::types::{
+    EMatchDiagSource, EMatchDiagSourceApi, EMatchStateApi, GoalStateApi, InjectiveStateApi,
+    SplitSource, SplitSourceApi,
+};
+use lean_types::monad::{GoalM, MetaM};
+use lean_types::prelude::*;
+use lean_types::{List, Option as LOption};
+use slean_core::m;
+use slean_sym::name;
+
+name! {
+    CLS_THEOREM_ACTIVATE = "grind.debug.theorem.activate",
+    CLS_EMATCH = "grind.ematch",
+}
+
+fn indices_found_contains(g: &mut GoalM<'_>, sym: &HeadIndex) -> bool {
+    g.with_state(|goal| {
+        let set = goal.to_goal_state().indices_found();
+        let h = HeadIndexOps.hash(sym.obj());
+        lean_containers::phash_map::raw::find_entry_aux(&HeadIndexOps, set, h, sym.obj()).is_some()
+    })
+}
+
+/// `internalizePattern pattern generation origin` (private): the ground subterms of a pattern
+/// preprocessed and internalized (their universe parameters made fresh for a declaration's
+/// theorem instead).
+fn internalize_pattern(
+    g: &mut GoalM<'_>,
+    pattern: Expr,
+    generation: &Nat,
+    origin: &Origin,
+) -> Res<Expr> {
+    fn go(g: &mut GoalM<'_>, pattern: &Expr, generation: &Nat, origin: &Origin) -> Res<Expr> {
+        if matches!(pattern.view(), ExprView::Bvar { .. })
+            || crate::e_match_theorem::is_pattern_dont_care(pattern)
+        {
+            return Ok(pattern.clone());
+        }
+        if let Some(e) = crate::e_match_theorem::ground_pattern_q(pattern)
+            .get()
+            .cloned()
+        {
+            let e = crate::simp::preprocess_light(g, e)?;
+            let e = if e.has_level_param() && matches!(origin.view(), OriginView::Decl { .. }) {
+                let st = lean_calls::lean::util::collect_level_params::collect_level_params(
+                    <lean_types::lean::util::collect_level_params::State as lean_types::lean::util::collect_level_params::StateApi>::mk(
+                        lean_containers::hash_set::HashSetExt::empty(),
+                        lean_containers::hash_set::HashSetExt::empty(),
+                        LArray::new(),
+                    ),
+                    e.clone(),
+                );
+                let ps: LArray<Name> = st.params().clone();
+                let mut us: Vec<Level> = Vec::new();
+                for _ in ps.iter() {
+                    us.push(lean_calls::lean::meta::basic::mk_fresh_level_m_var(meta(
+                        g,
+                    ))?);
+                }
+                lean_calls::lean::util::instantiate_level_params::instantiate_level_params_array(
+                    &e,
+                    ps,
+                    LArray::from_vec(us),
+                )
+            } else {
+                lean_calls::lean::meta::tactic::grind::types::grind_internalize(
+                    g,
+                    e.clone(),
+                    generation.clone(),
+                    LOption::none(),
+                )?;
+                e
+            };
+            return Ok(crate::e_match_theorem::mk_ground_pattern(e));
+        }
+        let mut f = pattern;
+        let mut args: Vec<Expr> = Vec::new();
+        while let ExprView::App { r#fn, arg } = f.view() {
+            args.push(arg.clone());
+            f = r#fn;
+        }
+        args.reverse();
+        let f = f.clone();
+        let mut out = Vec::with_capacity(args.len());
+        for a in args.iter() {
+            out.push(go(g, a, generation, origin)?);
+        }
+        Ok(out.into_iter().fold(f, Expr::app))
+    }
+    let p = lean_calls::lean::meta::sym::sym_m::share_common_without_checks(
+        sym(g),
+        pattern,
+        lean_containers::hash_map::HashMapExt::empty(),
+    )?;
+    go(g, &p, generation, origin)
+}
+
+/// `preprocessTheorem thm generation`: the proof shared, the patterns internalized.
+pub fn preprocess_theorem(
+    g: &mut GoalM<'_>,
+    thm: EMatchTheorem,
+    generation: Nat,
+) -> Res<EMatchTheorem> {
+    let proof = lean_calls::lean::meta::sym::sym_m::share_common(sym(g), thm.proof().clone())?;
+    let origin = thm.origin().clone();
+    let pats: Vec<Expr> = thm.patterns().iter().cloned().collect();
+    let mut out = Vec::with_capacity(pats.len());
+    for p in pats {
+        out.push(internalize_pattern(g, p, &generation, &origin)?);
+    }
+    Ok(thm.with_proof(proof).with_patterns(List::from_vec(out)))
+}
+
+/// `activateTheorem thm generation`: the theorem preprocessed and queued as new.
+pub fn activate_theorem(g: &mut GoalM<'_>, thm: EMatchTheorem, generation: Nat) -> Res<()> {
+    let thm = preprocess_theorem(g, thm, generation)?;
+    {
+        let (o, pats) = (origin_pp(thm.origin().clone()), thm.patterns().clone());
+        trace_goal(g, CLS_EMATCH.get(), |_| {
+            let pps: Vec<lean_types::lean::message::MessageData> = pats
+                .iter()
+                .map(|p| {
+                    lean_calls::lean::meta::tactic::grind::e_match_theorem::pp_pattern(p.clone())
+                })
+                .collect();
+            Ok(m!(
+                "activated `",
+                o.clone(),
+                "`, ",
+                slean_core::rt::message::of_list(List::from_vec(pps))
+            ))
+        })?;
+    }
+    g.state().update(|goal| {
+        let gs = goal.to_goal_state().clone();
+        let em = gs.ematch().clone();
+        let arr = em.new_thms().clone();
+        let em = em.with_new_thms(Obj::boxed(0));
+        let arr = lean_containers::PersistentArrayExt::push(
+            lean_types::lean::data::persistent_array::PersistentArray::<EMatchTheorem>::cast_ref(
+                &arr,
+            )
+            .clone(),
+            thm,
+        );
+        goal.with_to_goal_state(gs.with_ematch(em.with_new_thms(arr.into_obj())))
+    });
+    Ok(())
+}
+
+/// `activateTheoremPatterns fName generation` (private, `activateTheoremsCore` on the
+/// E-matching theorems).
+fn activate_theorem_patterns(g: &mut GoalM<'_>, decl_name: &Name, generation: &Nat) -> Res<()> {
+    let map = g.with_state(|goal| goal.to_goal_state().ematch().thm_map().clone());
+    let Some(r) = array_retrieve_q(map, decl_name.clone()).get().cloned() else {
+        return Ok(());
+    };
+    let (thms, s) = (r.fst().clone(), r.snd().clone());
+    {
+        let s = s.clone();
+        g.state().update(|goal| {
+            let gs = goal.to_goal_state().clone();
+            let em = gs.ematch().clone().with_thm_map(s);
+            goal.with_to_goal_state(gs.with_ematch(em))
+        });
+    }
+    for thm in thms.iter() {
+        let thm = EMatchTheorem::cast_ref(thm).clone();
+        let origin = thm.origin().clone();
+        {
+            let (d, k) = (decl_name.clone(), origin_key(&origin));
+            trace_goal(g, CLS_THEOREM_ACTIVATE.get(), |_| {
+                Ok(m!("`", d.clone(), "` => `", k.clone(), "`"))
+            })?;
+        }
+        if array_is_erased(&s, &origin) {
+            continue;
+        }
+        let syms: Vec<HeadIndex> = thm.symbols().iter().cloned().collect();
+        let mut kept = Vec::new();
+        for sym in syms {
+            if !indices_found_contains(g, &sym) {
+                kept.push(sym);
+            }
+        }
+        let empty = kept.is_empty();
+        let thm = thm.with_symbols(List::from_vec(kept));
+        let k = origin_key(&origin);
+        if empty {
+            trace_goal(g, CLS_THEOREM_ACTIVATE.get(), |_| {
+                Ok(m!("`", k.clone(), "`"))
+            })?;
+            activate_theorem(g, thm, generation.clone())?;
+        } else {
+            trace_goal(g, CLS_THEOREM_ACTIVATE.get(), |_| {
+                Ok(m!("reinsert `", k.clone(), "`"))
+            })?;
+            g.state().update(|goal| {
+                let gs = goal.to_goal_state().clone();
+                let em = gs.ematch().clone();
+                let map = em.thm_map().clone();
+                let em = em.with_thm_map(Obj::boxed(0));
+                let inst = INST_THEOREM_LIKE_E_MATCH_THEOREM.get().clone().into_obj();
+                let map = array_insert(
+                    lean_types::lean::meta::tactic::grind::theorems::TheoremLike::from_obj(inst),
+                    map,
+                    thm.into_obj(),
+                );
+                goal.with_to_goal_state(gs.with_ematch(em.with_thm_map(map)))
+            });
+        }
+    }
+    Ok(())
+}
+
+/// `mkEMatchTheoremWithKind'? origin levelParams proof kind symPrios` (private): `none` on any
+/// exception.
+fn mk_ematch_theorem_with_kind_prime_q(
+    m: &mut MetaM<'_>,
+    origin: Origin,
+    level_params: LArray<Name>,
+    proof: Expr,
+    kind: EMatchTheoremKind,
+    sym_prios: lean_types::lean::meta::tactic::grind::extension::SymbolPriorities,
+) -> Res<LOption<EMatchTheorem>> {
+    match lean_calls::lean::meta::tactic::grind::e_match_theorem::mk_e_match_theorem_with_kind_q(
+        m,
+        origin,
+        level_params,
+        proof,
+        kind,
+        sym_prios,
+        true,
+        false,
+        true,
+    ) {
+        Ok(r) => Ok(r),
+        Err(e) => {
+            if lean_calls::lean::core_m::is_runtime(e.clone()) {
+                return Err(e);
+            }
+            Ok(LOption::none())
+        }
+    }
+}
+
+/// `activateInjectiveTheorem injThm generation`.
+pub fn activate_injective_theorem(
+    g: &mut GoalM<'_>,
+    inj: InjectiveTheorem,
+    generation: Nat,
+) -> Res<()> {
+    let ty = lean_calls::lean::meta::basic::infer_type(meta(g), inj.proof().clone())?;
+    if matches!(ty.view(), ExprView::ForallE { .. }) {
+        let prios = lean_calls::lean::meta::tactic::grind::types::get_symbol_priorities(grind(g))?;
+        let mut thm = mk_ematch_theorem_with_kind_prime_q(
+            meta(g),
+            inj.origin().clone(),
+            inj.level_params().clone(),
+            inj.proof().clone(),
+            EMatchTheoremKind::fwd(),
+            prios.clone(),
+        )?;
+        if thm.get().is_none() {
+            thm = mk_ematch_theorem_with_kind_prime_q(
+                meta(g),
+                inj.origin().clone(),
+                inj.level_params().clone(),
+                inj.proof().clone(),
+                EMatchTheoremKind::default(false),
+                prios,
+            )?;
+        }
+        let Some(thm) = thm.get().cloned() else {
+            let o = origin_pp(inj.origin().clone());
+            crate::handles::report_issue(g, m!("failed to assert injectivity theorem `", o, "`"))?;
+            return Ok(());
+        };
+        activate_theorem(g, thm, generation)
+    } else {
+        add_new_raw_fact(
+            g,
+            inj.proof().clone(),
+            ty,
+            generation,
+            SplitSource::inj(inj.origin().clone()),
+            EMatchDiagSource::other(),
+        )
+    }
+}
+
+/// `activateInjectiveTheorems declName generation` (private).
+fn activate_injective_theorems(g: &mut GoalM<'_>, decl_name: &Name, generation: &Nat) -> Res<()> {
+    if !config(g).inj() {
+        return Ok(());
+    }
+    let map = g.with_state(|goal| goal.to_goal_state().inj().thms().clone());
+    let Some(r) = array_retrieve_q(map, decl_name.clone()).get().cloned() else {
+        return Ok(());
+    };
+    let (thms, s) = (r.fst().clone(), r.snd().clone());
+    {
+        let s = s.clone();
+        g.state().update(|goal| {
+            let gs = goal.to_goal_state().clone();
+            let inj = gs.inj().clone().with_thms(s);
+            goal.with_to_goal_state(gs.with_inj(inj))
+        });
+    }
+    for thm in thms.iter() {
+        let thm = InjectiveTheorem::cast_ref(thm).clone();
+        let origin = thm.origin().clone();
+        {
+            let (d, k) = (decl_name.clone(), origin_key(&origin));
+            trace_goal(g, CLS_THEOREM_ACTIVATE.get(), |_| {
+                Ok(m!("`", d.clone(), "` => `", k.clone(), "`"))
+            })?;
+        }
+        if array_is_erased(&s, &origin) {
+            continue;
+        }
+        let syms: Vec<HeadIndex> = thm.symbols().iter().cloned().collect();
+        let mut kept = Vec::new();
+        for sym in syms {
+            if !indices_found_contains(g, &sym) {
+                kept.push(sym);
+            }
+        }
+        let empty = kept.is_empty();
+        let thm = thm.with_symbols(List::from_vec(kept));
+        let k = origin_key(&origin);
+        if empty {
+            trace_goal(g, CLS_THEOREM_ACTIVATE.get(), |_| {
+                Ok(m!("`", k.clone(), "`"))
+            })?;
+            activate_injective_theorem(g, thm, generation.clone())?;
+        } else {
+            trace_goal(g, CLS_THEOREM_ACTIVATE.get(), |_| {
+                Ok(m!("reinsert `", k.clone(), "`"))
+            })?;
+            g.state().update(|goal| {
+                let gs = goal.to_goal_state().clone();
+                let inj = gs.inj().clone();
+                let map = inj.thms().clone();
+                let inj = inj.with_thms(Obj::boxed(0));
+                let inst = INST_THEOREM_LIKE_INJECTIVE_THEOREM.get().clone().into_obj();
+                let map = array_insert(
+                    lean_types::lean::meta::tactic::grind::theorems::TheoremLike::from_obj(inst),
+                    map,
+                    thm.into_obj(),
+                );
+                goal.with_to_goal_state(gs.with_inj(inj.with_thms(map)))
+            });
+        }
+    }
+    Ok(())
+}
+
+/// `activateTheorems declName generation` (private).
+pub fn activate_theorems(g: &mut GoalM<'_>, decl_name: Name, generation: Nat) -> Res<()> {
+    activate_theorem_patterns(g, &decl_name, &generation)?;
+    activate_injective_theorems(g, &decl_name, &generation)
+}

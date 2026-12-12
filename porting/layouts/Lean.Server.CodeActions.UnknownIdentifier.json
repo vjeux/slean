@@ -1,0 +1,4 @@
+{"module": "Lean.Server.CodeActions.UnknownIdentifier", "types": [
+{"ctors":[{"built_by":{"Lean.Server.CodeActions.UnknownIdentifier":3},"ctor":"Lean.Server.FileWorker.Insertion.mk","field_reads":{"edit":{"Lean.Server.CodeActions.UnknownIdentifier":3},"fullName":{"Lean.Server.CodeActions.UnknownIdentifier":2}},"fields":["fullName","edit"],"matched_by":{"Lean.Server.CodeActions.UnknownIdentifier":3}}],"type":"Lean.Server.FileWorker.Insertion"},
+{"ctors":[{"built_by":{"Lean.Server.CodeActions.UnknownIdentifier":3},"ctor":"Lean.Server.FileWorker.Query.mk","field_reads":{"ctx":{"Lean.Server.CodeActions.UnknownIdentifier":3},"determineInsertion":{"Lean.Server.CodeActions.UnknownIdentifier":2},"toLeanModuleQuery":{"Lean.Server.CodeActions.UnknownIdentifier":1}},"fields":["toLeanModuleQuery","ctx","determineInsertion"],"matched_by":{"Lean.Server.CodeActions.UnknownIdentifier":4}}],"type":"Lean.Server.FileWorker.Query"}
+]}

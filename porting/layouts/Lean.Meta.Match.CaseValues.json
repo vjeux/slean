@@ -1,0 +1,3 @@
+{"module": "Lean.Meta.Match.CaseValues", "types": [
+{"ctors":[{"built_by":{"Lean.Meta.Match.CaseValues":4},"ctor":"Lean.Meta.CaseValuesSubgoal.mk","field_reads":{"mvarId":{"Lean.Meta.Match.CaseArraySizes":1,"Lean.Meta.Match.Match":6},"newHs":{"Lean.Meta.Match.CaseArraySizes":1},"subst":{"Lean.Meta.Match.CaseArraySizes":1,"Lean.Meta.Match.Match":2}},"fields":["mvarId","newHs","subst"],"matched_by":{"Lean.Meta.Match.CaseArraySizes":1,"Lean.Meta.Match.Match":6}}],"type":"Lean.Meta.CaseValuesSubgoal"}
+]}
