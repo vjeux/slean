@@ -54,7 +54,7 @@ fn base_get(env: &LeanEnvironment) -> &KernelEnvironment {
     }
 }
 
-/// Whether `n` is an imported constant of the current scope (`map₁` of its constant map): an
+/// Whether `n` is an imported constant of the current scope (`mapâ` of its constant map): an
 /// imported constant cannot change while a file elaborates, so its reads are not recorded.
 fn imported(env: &LeanEnvironment, n: &Name) -> bool {
     base_get(env).constants().map1().contains(n)
@@ -609,7 +609,7 @@ pub(crate) fn persistent_state_ref(
     let s = match get_state_port(e, env, async_mode, async_decl, gen_recorded) {
         Some(s) => s,
         None => {
-            // The `Inhabited (PersistentEnvExtensionState α σ)` instance `getState` is called with.
+            // The `Inhabited (PersistentEnvExtensionState Î± Ï)` instance `getState` is called with.
             let pinst = Inhabited::mk(
                 PersistentEnvExtensionState::<Obj, Obj>::mk(
                     LArray::from_vec(Vec::new()),
@@ -982,9 +982,9 @@ fn env_async_consts_find_memo(env: &LeanEnvironment, n: &Name) -> Option<AsyncCo
     })
 }
 
-/// `env.constants.map₁.get? n` (the imported constants' hash map, which every lookup tries
+/// `env.constants.mapâ.get? n` (the imported constants' hash map, which every lookup tries
 /// first) through the per-thread [`IdMemo`]s: keyed by the environment object (a hit skips the
-/// accessor chain `env.base.private.constants.map₁`), then by the map, the same object for a whole
+/// accessor chain `env.base.private.constants.mapâ`), then by the map, the same object for a whole
 /// file. Neither lookup allocates.
 fn map1_find_memo(env: &LeanEnvironment, n: &Name) -> Option<ConstantInfo> {
     id_memoized(&ENV_MAP1_FIND_MEMO, env.as_obj(), n.obj(), || {
@@ -1089,13 +1089,17 @@ fn find_async_core(
 ) -> Option<AsyncConstantInfo> {
     find_found(env, n, skip_realize).map(|f| f.info())
 }
-/// `Environment.findAsyncCore? env n skipRealize` (private, exported for its compiled callers).
+/// `Environment.findAsyncCore? env n skipRealize` (private, exported for its compiled callers:
+/// `findConstVal?` and `find?` inlined into compiled code call it after their own `map₁` check, so
+/// it records the read [`find_async_q`] records).
 pub fn find_async_core_q(
     env: LeanEnvironment,
     n: Name,
     skip_realize: bool,
 ) -> LOption<AsyncConstantInfo> {
-    LOption::from_option(find_async_core(&env, &n, skip_realize))
+    let found = find_async_core(&env, &n, skip_realize);
+    record_local(&env, &n, async_read_part(found.as_ref()));
+    LOption::from_option(found)
 }
 
 // ----- The declaration change log -----
@@ -1262,7 +1266,9 @@ pub fn contains(env: LeanEnvironment, n: Name, skip_realize: bool) -> bool {
     find_async_q(env, n, skip_realize).get().is_some()
 }
 /// `Environment.containsOnBranch env n`: known without blocking.
+/// Records the existence read: name resolution (`containsDeclOrReserved`) asks it first.
 pub fn contains_on_branch(env: &LeanEnvironment, n: &Name) -> bool {
+    record_local(env, n, ConstPart::Kind);
     async_consts_find(async_consts(env), n).is_some() || base_get(env).constants().contains(n)
 }
 /// `Environment.realizationEnvContains env forConst c`.
@@ -1928,8 +1934,8 @@ pub fn add_decl_core(
     Except::ok(env)
 }
 
-/// `env.asyncConstsMap.map (·.add { constInfo := .ofConstantInfo info, exts? := none, aconstsImpl
-/// := .pure <| .mk (α := AsyncConsts) default })`: a synchronously added constant, at both
+/// `env.asyncConstsMap.map (Â·.add { constInfo := .ofConstantInfo info, exts? := none, aconstsImpl
+/// := .pure <| .mk (Î± := AsyncConsts) default })`: a synchronously added constant, at both
 /// visibility levels, each map updated in place (spec 016 FR49).
 fn add_sync_async_const(env: LeanEnvironment, info: ConstantInfo) -> LeanEnvironment {
     use lean_types::lean::environment::{AsyncConstApi as _, VisibilityMapApi as _};
@@ -1993,7 +1999,7 @@ fn ext_io_user_error(msg: &str) -> ExtIoError {
     ExtIoError::user_error(lean_obj::LString::new(msg))
 }
 
-/// Runs an `IO σ` closure (`ext.mkInitial`).
+/// Runs an `IO Ï` closure (`ext.mkInitial`).
 fn run_io_closure(x: &Obj) -> Result<Obj, ExtIoError> {
     lean_obj::closure::decode_est_out(Closure::cast_ref(x).apply1(Obj::boxed(0)))
         .map_err(ExtIoError::from_obj)
@@ -2116,7 +2122,7 @@ pub fn register_persistent_env_extension_unsafe(
         None => lean_types::Option::none(),
         Some(replay) => lean_types::Option::some(rpeu_replay_lam_pap(replay.clone()).into_obj()),
     };
-    // `do let initial ← descr.mkInitial; pure { importedEntries := #[], state := initial }`:
+    // `do let initial â descr.mkInitial; pure { importedEntries := #[], state := initial }`:
     // `bind descr.mkInitial _lam_0`, as compiled.
     let mk_initial = eio_bind_pap(
         Obj::boxed(0),
@@ -2337,7 +2343,7 @@ pub fn enable_realizations_for_const(
 
 type StrExcept = lean_types::init::prelude::Except<lean_obj::LString, Obj>;
 
-/// `Environment.evalConst α env opts constName checkMeta`: the constant's value, after checking
+/// `Environment.evalConst Î± env opts constName checkMeta`: the constant's value, after checking
 /// (by default) that the imported constants it uses are `meta`.
 pub fn eval_const(
     env: &LeanEnvironment,
@@ -2372,7 +2378,7 @@ pub fn throw_unexpected_type(type_name: Name, const_name: Name) -> Obj {
     StrExcept::error(lean_obj::LString::new(&msg)).into_obj()
 }
 
-/// `Environment.evalConstCheck α env opts typeName constName`: `evalConst`, once the constant's
+/// `Environment.evalConstCheck Î± env opts typeName constName`: `evalConst`, once the constant's
 /// type is the constant `typeName`.
 pub fn eval_const_check(
     env: LeanEnvironment,
@@ -2413,7 +2419,7 @@ lean_obj::import! {
     pap fn kernel_set_diagnostics_lam_0_pap(diag: Obj) -> Closure = "l_Lean_Kernel_setDiagnostics___lam__0" / 2;
 }
 
-/// `Kernel.enableDiag`'s update (`_lam_0`, given the flag): `(·.enableDiag flag)`.
+/// `Kernel.enableDiag`'s update (`_lam_0`, given the flag): `(Â·.enableDiag flag)`.
 pub fn kernel_enable_diag_lam_0(flag: u8, k: Obj) -> Obj {
     enable_diag(KernelEnvironment::from_obj(k), flag != 0).into_obj()
 }
@@ -2426,7 +2432,7 @@ pub fn kernel_enable_diag(env: LeanEnvironment, flag: bool) -> LeanEnvironment {
     )
 }
 
-/// `Kernel.setDiagnostics`'s update (`_lam_0`, given the diagnostics): `(·.setDiagnostics diag)`.
+/// `Kernel.setDiagnostics`'s update (`_lam_0`, given the diagnostics): `(Â·.setDiagnostics diag)`.
 pub fn kernel_set_diagnostics_lam_0(diag: Obj, k: Obj) -> Obj {
     set_diagnostics(KernelEnvironment::from_obj(k), Diagnostics::from_obj(diag)).into_obj()
 }
@@ -3164,7 +3170,7 @@ pub fn realize_value(
 ) -> Result<Obj, ExtIoError> {
     use lean_calls::lean::data::persistent_hash_map as phm;
     use lean_types::lean::environment::{RealizationContext, RealizationContextApi};
-    // `TypeName α` is a structure of one field: the type's name itself
+    // `TypeName Î±` is a structure of one field: the type's name itself
     let type_name = Name::from_obj(inst_type_name.into_obj());
     let heartbeats = lean_calls::init::system::io::get_num_heartbeats();
     let ctx: RealizationContext = if !is_imported_const(&env, &for_const) {
@@ -3577,7 +3583,7 @@ pub fn inst_inhabited_persistent_env_extension_state(
 ) -> lean_types::init::prelude::Inhabited<
     lean_types::lean::environment::PersistentEnvExtensionState<Obj, Obj>,
 > {
-    // `Inhabited α` is a structure of one field: the default itself
+    // `Inhabited Î±` is a structure of one field: the default itself
     lean_types::init::prelude::Inhabited::from_obj(
         lean_types::lean::environment::PersistentEnvExtensionState::<Obj, Obj>::mk(
             LArray::new(),
@@ -3622,7 +3628,7 @@ pub fn ipee_lam_2(_env: &Obj, _s: &Obj) -> Obj {
 pub fn inst_inhabited_persistent_env_extension(
     _inst: &lean_types::init::prelude::Inhabited<Obj>,
 ) -> lean_types::init::prelude::Inhabited<PersistentEnvExtension<Obj, Obj, Obj>> {
-    // `Inhabited α` is a structure of one field: the default itself
+    // `Inhabited Î±` is a structure of one field: the default itself
     lean_types::init::prelude::Inhabited::from_obj(
         PersistentEnvExtension::<Obj, Obj, Obj>::mk(
             // `default`: `EnvExtension`'s derived instance
@@ -3986,7 +3992,7 @@ pub fn modify_state_impl_port<S: Value>(
 fn async_consts_of_dynamic(dynamic: &Obj) -> AsyncConsts {
     use lean_types::init::dynamic::TypeNameApi;
     use lean_types::init::prelude::InhabitedApi;
-    // a `Dynamic` is a `Name × NonScalar`, and a `TypeName` instance its type's name
+    // a `Dynamic` is a `Name Ã NonScalar`, and a `TypeName` instance its type's name
     let p = lean_types::Prod::<Name, Obj>::cast_ref(dynamic);
     let type_name = Name::cast_ref(
         lean_calls::lean::environment::INST_TYPE_NAME_ASYNC_CONSTS
@@ -4054,7 +4060,7 @@ pub fn set_checked_sync(env: LeanEnvironment, new_checked: KernelEnvironment) ->
         .with_checked(lean_types::Task::pure(new_checked))
 }
 
-/// `getMainModule`: `return (← getEnv).header.mainModule`.
+/// `getMainModule`: `return (â getEnv).header.mainModule`.
 pub fn get_main_module(
     monad: lean_types::init::prelude::Monad<Obj>,
     menv: lean_types::lean::environment::MonadEnv<Obj>,
@@ -4152,7 +4158,7 @@ pub fn mk_thm_or_unsafe_def(
 // ----- `withExporting`, `withoutExporting` (Lean source: src/Lean/Environment.lean), over any
 // monad -----
 
-/// `(·.setExporting b)` as a Lean closure.
+/// `(Â·.setExporting b)` as a Lean closure.
 fn set_exporting_fn(b: bool) -> Obj {
     static ON: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| set_exporting_closure(true));
     static OFF: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| set_exporting_closure(false));
@@ -4164,7 +4170,7 @@ fn set_exporting_closure(b: bool) -> Obj {
     })
     .into_obj()
 }
-/// `(·.1)` on pairs (a closed term).
+/// `(Â·.1)` on pairs (a closed term).
 static PROD_FST: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| {
     Closure::from_fn_with(vec![], 1, |_c, mut args| {
         lean_types::Prod::<Obj, Obj>::from_obj(args.remove(0))
@@ -4211,7 +4217,7 @@ pub fn with_exporting(
             |c, _| {
                 let monad = Monad::<Obj>::cast_ref(&c[0]);
                 let mfin = MonadFinally::<Obj>::cast_ref(&c[1]);
-                // `tryFinally x restore`: `(·.1) <$> tryFinally' x (fun _ => restore)`
+                // `tryFinally x restore`: `(Â·.1) <$> tryFinally' x (fun _ => restore)`
                 let finalizer = Closure::from_fn_with(vec![c[3].clone()], 1, |c, _| c[0].clone());
                 let y = Closure::cast_ref(mfin.try_finally_prime()).apply4(
                     Obj::boxed(0),
@@ -4360,7 +4366,7 @@ pub fn ensure_extensions_array_size(env: LeanEnvironment) -> Result<LeanEnvironm
     Ok(modify_checked_async(env, f.into_obj()))
 }
 
-/// `ensureExtensionsArraySize`'s `({ · with extensions := exts, extGens })` (`_lam_0`).
+/// `ensureExtensionsArraySize`'s `({ Â· with extensions := exts, extGens })` (`_lam_0`).
 pub fn ensure_extensions_array_size_lam_0(exts: Obj, ext_gens: Obj, k: Obj) -> Obj {
     use lean_types::lean::environment::KernelEnvironmentApi as _;
     KernelEnvironment::from_obj(k)

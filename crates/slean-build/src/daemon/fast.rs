@@ -66,6 +66,26 @@ pub fn edited_commands(spans: &[(usize, usize)], e: &Edit) -> Option<(usize, usi
     (after + 1 < spans.len()).then_some((first, after))
 }
 
+/// Whether `text` mentions the declaration `name`: its last component, as a whole identifier
+/// (`foo` in `foo.mp`, `List.foo` or `:= foo`, not in `foobar`). A later command that names a
+/// declaration whose statement changed may read it where recordings do not see (a message that
+/// formats the declaration's signature when it is printed, after its command).
+pub fn mentions(text: &str, name: &str) -> bool {
+    let last = name
+        .rsplit('.')
+        .next()
+        .unwrap_or(name)
+        .trim_matches(|c| c == '\u{ab}' || c == '\u{bb}');
+    if last.is_empty() {
+        return false;
+    }
+    let ident = |c: char| c.is_alphanumeric() || matches!(c, '_' | '\'' | '!' | '?');
+    text.match_indices(last).any(|(i, _)| {
+        !text[..i].chars().next_back().is_some_and(ident)
+            && !text[i + last.len()..].chars().next().is_some_and(ident)
+    })
+}
+
 /// What the edited command changed, against the previous run, as recording keys.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Changed {
@@ -239,6 +259,25 @@ mod tests {
     /// read a changed part of a constant (or a later part), the set of constants after a
     /// constant came or went, a changed extension (a changed key of a keyed one), or something
     /// the daemon does not track.
+    /// spec 030 FR18: a later command mentions a declaration when its text holds the name's last
+    /// component as a whole identifier.
+    #[test]
+    fn mentions_find_whole_identifiers() {
+        let text =
+            "protected alias \u{27e8}A.mp, B.mpr\u{27e9} := sortedGE_map_toDual\n#check foo.mp\n";
+        assert!(mentions(text, "List.sortedGE_map_toDual"));
+        assert!(mentions(text, "_private.M.0.foo"));
+        assert!(mentions(text, "foo"));
+        assert!(!mentions(text, "fo"));
+        assert!(!mentions(text, "sortedGE_map"));
+        assert!(!mentions("theorem foo' : True", "foo"));
+        assert!(mentions(
+            "example := \u{ab}my thm\u{bb}",
+            "\u{ab}my thm\u{bb}"
+        ));
+        assert!(!mentions("", "foo"));
+    }
+
     #[test]
     fn later_commands_conflict_only_on_what_changed() {
         let mut changed = Changed::default();
