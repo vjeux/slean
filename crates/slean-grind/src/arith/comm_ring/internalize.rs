@@ -43,7 +43,7 @@ use lean_types::prelude::*;
 use lean_types::{List, Option as LOption, Prod};
 use slean_core::m;
 use slean_core::rt::message::of_text;
-use slean_sym::expr_match::safe::{app_of, spine};
+use slean_sym::expr_match::safe::app_args;
 use slean_sym::name;
 
 name! {
@@ -87,9 +87,9 @@ fn cnst(n: &lean_types::init::prelude::Name, u: &lean_types::lean::level::Level)
 
 /// The arguments of `e` when it is `f a₁ … aₙ` with `f` the constant `n` (`match_expr`).
 fn match_app(e: &Expr, n: &lean_types::init::prelude::Name, arity: usize) -> Option<Vec<Expr>> {
-    let ec = lean_calls::lean::expr::cleanup_annotations(e.clone());
-    let (head, args) = spine(&ec);
-    app_of(&head, &args, n, arity).map(|a| a.iter().map(|x| (*x).clone()).collect())
+    // `e.cleanupAnnotations` first is what `app_args` does (the cleanup is idempotent); it stops
+    // at the `arity + 1`-th argument.
+    app_args(e, n, arity)
 }
 
 /// Whether `e` is the constant `n` (a `match_expr` pattern without arguments).

@@ -82,7 +82,9 @@ fn contains(set: &Set, module: &str) -> bool {
     }
 }
 
-/// Whether the port of `module` is in use (`SLEAN_RUST`, default: every port).
+/// Whether the port of `module` is in use (`SLEAN_RUST`, default: every port). `#[inline]`: every
+/// port entry point asks, so its fast path (no `SLEAN_RUST`) is inlined into each of them.
+#[inline]
 pub fn enabled(module: &str) -> bool {
     static SET: OnceLock<Option<Set>> = OnceLock::new();
     match SET.get_or_init(|| parse("SLEAN_RUST")) {
@@ -222,7 +224,9 @@ pub fn as_side<R>(side: Side, f: impl FnOnce() -> R) -> R {
     f()
 }
 
-/// Whether calls of `module`'s entry points are cross-checked (`SLEAN_RUST_CHECK`).
+/// Whether calls of `module`'s entry points are cross-checked (`SLEAN_RUST_CHECK`). `#[inline]`,
+/// as [`enabled`]: asked by every port entry point.
+#[inline]
 pub fn checked(module: &str) -> bool {
     static SET: OnceLock<Option<Set>> = OnceLock::new();
     let listed = match SET.get_or_init(|| parse("SLEAN_RUST_CHECK")) {
