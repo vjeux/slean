@@ -12,6 +12,7 @@
 #[path = "gen/derived.rs"]
 pub mod derived;
 pub mod init_globals;
+pub mod solver_ext_startup;
 
 pub mod ac;
 pub mod action;
