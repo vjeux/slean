@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 70b325dd8194273c
+//! ports.txt fingerprint: 97845f10387c477a
 
 lean_obj::export! {
     module lean_cadical = "Lean.Cadical";
@@ -7985,6 +7985,12 @@ lean_obj::export! {
     global l___private_Lean_Elab_PreDefinition_Eqns_0__Lean_Elab_Eqns_instImpl_00___x40_Lean_Elab_PreDefinition_Eqns_2651471495____hygCtx___hyg_59_ = crate::elab::pre_definition::eqns::derived_entries::inst_impl_eqn_types_key;
     global l___private_Lean_Elab_PreDefinition_Eqns_0__Lean_Elab_Eqns_instTypeNameEqnTypes = crate::elab::pre_definition::eqns::derived_entries::inst_type_name_eqn_types;
     global l___private_Lean_Elab_PreDefinition_Eqns_0__Lean_Elab_Eqns_instTypeNameEqnTypesKey = crate::elab::pre_definition::eqns::derived_entries::inst_type_name_eqn_types_key;
+}
+
+lean_obj::export! {
+    pending lean_meta_tactic_bvdecide_external_pending;
+    global l_Lean_Meta_Tactic_BVDecide_External_SatOptions_ofMode___closed__3___boxed__const__1 = crate::gen_constants::c_l_lean_meta_tactic_bvdecide_external_satoptions_ofmode_closed_3_boxed_const_1;
+    global l_Lean_Meta_Tactic_BVDecide_External_SatOptions_addIncremental___closed__2___boxed__const__1 = crate::gen_constants::c_l_lean_meta_tactic_bvdecide_external_satoptions_addincremental_closed_2_boxed_const_1;
 }
 
 lean_obj::export! {

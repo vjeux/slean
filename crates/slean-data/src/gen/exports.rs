@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: cdd9f3f825f79f36
+//! ports.txt fingerprint: 74039fa37d9abc44
 
 lean_obj::export! {
     module lean = "Lean";
@@ -14680,6 +14680,11 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    pending lean_data_fuzzymatching_pending;
+    global l_Lean_FuzzyMatching_fuzzyMatchScore_x3f___closed__3___boxed__const__1 = crate::gen_constants::c_l_lean_fuzzymatching_fuzzymatchscore_x3f_closed_3_boxed_const_1;
+}
+
+lean_obj::export! {
     pending lean_data_name_pending;
     port "_private.Lean.Data.Name.0.Lean.Name.quickCmpImpl" = crate::data::name::quick_cmp_impl {
         fn l___private_Lean_Data_Name_0__Lean_Name_quickCmpImpl(x0: &lean_types::init::prelude::Name, x1: &lean_types::init::prelude::Name) -> u8 as lean_types::init::data::ord::basic::Ordering;
@@ -15011,6 +15016,13 @@ lean_obj::export! {
 lean_obj::export! {
     pending lean_postprocesstraces_postprocesstracescommand_pending;
     global l_Lean_PostprocessTraces_postprocessTracesCmd = crate::gen_constants::c_l_lean_postprocesstraces_postprocesstracescmd;
+}
+
+lean_obj::export! {
+    pending lean_util_profiler_pending;
+    global l_WellFounded_opaqueFix_u2083___at___00__private_Lean_Util_Profiler_0__Lean_Firefox_collideThreads_collideSamples_spec__0___redArg___boxed__const__1 = crate::gen_constants::c_l_wellfounded_opaquefix_u2083_at_00_private_lean_util_profiler_0_lean_firefox_collidethreads_collidesamples_spec_0_redarg_boxed_const_1;
+    global l___private_Init_Data_Array_QSort_Basic_0__Array_qsort_sort___at___00Lean_Firefox_Profile_export_spec__6___redArg___closed__0___boxed__const__1 = crate::gen_constants::c_l_private_init_data_array_qsort_basic_0_array_qsort_sort_at_00lean_firefox_profile_export_spec_6_redarg_closed_0_boxed_const_1;
+    global l___private_Lean_Util_Profiler_0__Lean_Firefox_addTrace_go___boxed__const__1 = crate::gen_constants::c_l_private_lean_util_profiler_0_lean_firefox_addtrace_go_boxed_const_1;
 }
 
 lean_obj::export! {
