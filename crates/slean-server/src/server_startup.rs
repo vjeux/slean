@@ -900,3 +900,148 @@ mod stateful_handlers {
         pub pap fn handle_semantic_tokens_did_change() -> lean_obj::closure::Closure = "l_Lean_Server_FileWorker_handleSemanticTokensDidChange___boxed" / 4;
     }
 }
+
+/// `WidgetRequests.lean`'s `builtin_initialize registerBuiltinRpcProcedure
+/// `Lean.Widget.getGoToLocation GetGoToLocationParams (Array Lsp.LocationLink) fun ⟨kind, i⟩ =>
+/// RequestM.pureTask do …` (WidgetRequests.lean:127): its `initFn`, the handler the pap of its
+/// exported `_lam_2`.
+pub fn init_fn_rpc_get_go_to_location() -> Result<Obj, IoError> {
+    use go_to_insts::*;
+    register_rpc(
+        &["Lean", "Widget", "getGoToLocation"],
+        rpc_inst(&RPC_GET_GO_TO_LOCATION_PARAMS),
+        crate::server::rpc::basic::inst_rpc_encodable_array(rpc_json(
+            &FROM_JSON_LOCATION_LINK,
+            &TO_JSON_LOCATION_LINK,
+        )),
+        go_to_location_handler(),
+    )
+}
+
+mod go_to_insts {
+    lean_obj::global! {
+        pub static RPC_GET_GO_TO_LOCATION_PARAMS: lean_obj::Obj = "l_Lean_Widget_instRpcEncodableGetGoToLocationParams";
+        pub static FROM_JSON_LOCATION_LINK: lean_obj::Obj = "l_Lean_Lsp_instFromJsonLocationLink";
+        pub static TO_JSON_LOCATION_LINK: lean_obj::Obj = "l_Lean_Lsp_instToJsonLocationLink";
+    }
+}
+
+/// `getGoToLocation`'s handler `fun ⟨kind, i⟩ => RequestM.pureTask do …` (`initFn._lam_2`): the
+/// body the pap of `_lam_1` over the kind and `i.val`.
+pub fn go_to_location_lam_2(x: Obj, rc: &Obj) -> Obj {
+    use lean_obj::Value as _;
+    use lean_types::lean::server::file_worker::widget_requests::{
+        GetGoToLocationParams, GetGoToLocationParamsApi as _,
+    };
+    use lean_types::lean::server::rpc::basic::WithRpcRefApi as _;
+    let x = GetGoToLocationParams::from_obj(x);
+    let body = go_to_location_body(
+        Obj::boxed(x.kind().clone() as usize),
+        x.info().val().clone().into_obj(),
+    );
+    let rc = lean_types::lean::server::requests::RequestContext::from_obj(rc.clone());
+    let r = crate::server::requests::request_m_pure_task(body.into_obj(), &rc);
+    lean_obj::closure::est_out(r.map_err(lean_obj::Value::into_obj))
+}
+
+/// `ls.map (·.toLocationLink)` from index `start`.
+fn to_location_links(
+    ls: &lean_obj::LArray<lean_types::lean::data::lsp::internal::LeanLocationLink>,
+    start: usize,
+) -> Obj {
+    use lean_obj::Value as _;
+    use lean_types::lean::data::lsp::internal::LeanLocationLinkApi as _;
+    let mut v: Vec<Obj> = ls.iter().map(|l| l.clone().into_obj()).collect();
+    for e in v.iter_mut().skip(start) {
+        let l = lean_types::lean::data::lsp::internal::LeanLocationLink::from_obj(e.clone());
+        *e = l.to_location_link().clone().into_obj();
+    }
+    lean_obj::LArray::from_vec(v).into_obj()
+}
+
+/// `getGoToLocation`'s body (`initFn._lam_1`): the info node's links as plain location links, else,
+/// for an application of a constant, the constant's declaration's in `GoToM` (`_lam_0`); `IO`
+/// errors as `RequestError.ofIoError`.
+pub fn go_to_location_lam_1(kind: u8, i: Obj, rc: &Obj) -> Obj {
+    use lean_containers::persistent_array::PersistentArrayExt as _;
+    use lean_obj::Value as _;
+    use lean_types::BoxedApi as _;
+    use lean_types::OptionApi as _;
+    use lean_types::lean::elab::info_tree::types::{InfoView, TermInfoApi as _};
+    use lean_types::lean::elab::info_tree::util::{InfoWithCtx, InfoWithCtxApi as _};
+    use lean_types::lean::expr::ExprView;
+    use lean_types::lean::server::file_worker::utils::{
+        EditableDocumentApi as _, EditableDocumentCoreApi as _,
+    };
+    use lean_types::lean::server::go_to::{GoToContext, GoToContextApi as _, GoToKind};
+    use lean_types::lean::server::requests::{RequestContext, RequestContextApi as _};
+    let io_err = |e: IoError| crate::server::requests::request_error_of_io_error(e).into_obj();
+    let r = (|| -> Result<Obj, Obj> {
+        let rc = RequestContext::from_obj(rc.clone());
+        let doc_meta = rc.doc().to_editable_document_core().meta().clone();
+        let kind = GoToKind::from_repr(kind);
+        let i = InfoWithCtx::from_obj(i);
+        let ls = crate::server::go_to::location_links_of_info(
+            doc_meta.clone(),
+            kind,
+            i.clone(),
+            lean_types::Option::none(),
+        )
+        .map_err(io_err)?;
+        let ls = to_location_links(&ls, 0);
+        let empty = || lean_obj::LArray::<Obj>::new().into_obj();
+        if !lean_obj::LArray::<Obj>::cast_ref(&ls).is_empty() {
+            return Ok(ls);
+        }
+        let InfoView::OfTermInfo { i: ti } = i.info().view() else {
+            return Ok(empty());
+        };
+        let ExprView::App { .. } = ti.expr().view() else {
+            return Ok(empty());
+        };
+        let Some(nm) =
+            lean_calls::lean::expr::const_name_q(&lean_calls::lean::expr::get_app_fn(ti.expr()))
+                .get()
+                .cloned()
+        else {
+            return Ok(empty());
+        };
+        let ctx = GoToContext::mk(
+            doc_meta,
+            kind,
+            lean_types::Option::none(),
+            lean_types::Option::none(),
+            lean_types::lean::data::persistent_array::PersistentArray::empty(),
+        );
+        let act =
+            go_to_location_decl_links(nm.into_obj(), lean_types::Boxed::<usize>::new(0).into_obj());
+        crate::server::go_to::go_to_m_run(ctx, i.ctx().clone(), ti.lctx().clone(), act.into_obj())
+            .map_err(io_err)
+    })();
+    lean_obj::closure::est_out(r)
+}
+
+/// `getGoToLocation`'s `GoToM` part (`initFn._lam_0`): `locationLinksFromDecl nm`, mapped to
+/// plain location links from index `start`.
+pub fn go_to_location_lam_0(
+    m: &mut lean_types::monad::MetaM<'_>,
+    nm: Obj,
+    start: usize,
+    ctx: &Obj,
+) -> Result<Obj, lean_types::lean::exception::Exception> {
+    use lean_obj::Value as _;
+    use lean_obj::monad::MonadHandle as _;
+    let ctx = lean_types::lean::server::go_to::GoToContext::cast_ref(ctx);
+    let mut gm: lean_types::monad::GoToM<'_> = lean_obj::monad::ReaderLayer::new(ctx, m.reborrow());
+    let ls = crate::server::go_to::location_links_from_decl(
+        &mut gm,
+        lean_types::init::prelude::Name::from_obj(nm),
+    )?;
+    Ok(to_location_links(&ls, start))
+}
+
+lean_obj::import! {
+    pap fn go_to_location_handler() -> lean_obj::closure::Closure = "l___private_Lean_Server_FileWorker_WidgetRequests_0__Lean_Widget_initFn___lam__2_00___x40_Lean_Server_FileWorker_WidgetRequests_4152489880____hygCtx___hyg_2____boxed" / 3;
+    pap fn go_to_location_body(kind: Obj, i: Obj) -> lean_obj::closure::Closure = "l___private_Lean_Server_FileWorker_WidgetRequests_0__Lean_Widget_initFn___lam__1_00___x40_Lean_Server_FileWorker_WidgetRequests_4152489880____hygCtx___hyg_2____boxed" / 4;
+    pap fn go_to_location_decl_links(nm: Obj, start: Obj) -> lean_obj::closure::Closure = "l___private_Lean_Server_FileWorker_WidgetRequests_0__Lean_Widget_initFn___lam__0_00___x40_Lean_Server_FileWorker_WidgetRequests_4152489880____hygCtx___hyg_2____boxed" / 8;
+}

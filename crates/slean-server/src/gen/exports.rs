@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 13faaa1bc5bcc61a
+//! ports.txt fingerprint: 23caaa819cd8cb7b
 
 lean_obj::export! {
     module lean_compiler_ir_emitllvm = "Lean.Compiler.IR.EmitLLVM";
@@ -2330,6 +2330,22 @@ lean_obj::export! {
     port "_private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.initFn._lam_1._@.Lean.Server.FileWorker.WidgetRequests.1264552272._hygCtx._hyg.2" = crate::server_startup::msg_to_interactive_lam_1 {
         fn l___private_Lean_Server_FileWorker_WidgetRequests_0__Lean_Widget_initFn___lam__1_00___x40_Lean_Server_FileWorker_WidgetRequests_1264552272____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: void) -> lean_obj::Obj;
         boxed l___private_Lean_Server_FileWorker_WidgetRequests_0__Lean_Widget_initFn___lam__1_00___x40_Lean_Server_FileWorker_WidgetRequests_1264552272____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.initFn._@.Lean.Server.FileWorker.WidgetRequests.4152489880._hygCtx._hyg.2" = crate::server_startup::init_fn_rpc_get_go_to_location {
+        fn l___private_Lean_Server_FileWorker_WidgetRequests_0__Lean_Widget_initFn_00___x40_Lean_Server_FileWorker_WidgetRequests_4152489880____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Server_FileWorker_WidgetRequests_0__Lean_Widget_initFn_00___x40_Lean_Server_FileWorker_WidgetRequests_4152489880____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.initFn._lam_0._@.Lean.Server.FileWorker.WidgetRequests.4152489880._hygCtx._hyg.2" = crate::server_startup::go_to_location_lam_0 {
+        fn l___private_Lean_Server_FileWorker_WidgetRequests_0__Lean_Widget_initFn___lam__0_00___x40_Lean_Server_FileWorker_WidgetRequests_4152489880____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: usize, x2: &lean_obj::Obj, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Server_FileWorker_WidgetRequests_0__Lean_Widget_initFn___lam__0_00___x40_Lean_Server_FileWorker_WidgetRequests_4152489880____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.initFn._lam_1._@.Lean.Server.FileWorker.WidgetRequests.4152489880._hygCtx._hyg.2" = crate::server_startup::go_to_location_lam_1 {
+        fn l___private_Lean_Server_FileWorker_WidgetRequests_0__Lean_Widget_initFn___lam__1_00___x40_Lean_Server_FileWorker_WidgetRequests_4152489880____hygCtx___hyg_2_(x0: u8, x1: lean_obj::Obj, x2: &lean_obj::Obj, x3: void) -> lean_obj::Obj;
+        boxed l___private_Lean_Server_FileWorker_WidgetRequests_0__Lean_Widget_initFn___lam__1_00___x40_Lean_Server_FileWorker_WidgetRequests_4152489880____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.initFn._lam_2._@.Lean.Server.FileWorker.WidgetRequests.4152489880._hygCtx._hyg.2" = crate::server_startup::go_to_location_lam_2 {
+        fn l___private_Lean_Server_FileWorker_WidgetRequests_0__Lean_Widget_initFn___lam__2_00___x40_Lean_Server_FileWorker_WidgetRequests_4152489880____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: void) -> lean_obj::Obj;
+        boxed l___private_Lean_Server_FileWorker_WidgetRequests_0__Lean_Widget_initFn___lam__2_00___x40_Lean_Server_FileWorker_WidgetRequests_4152489880____hygCtx___hyg_2____boxed;
     }
     global l_Lean_Widget_instRpcEncodableGetGoToLocationParams = crate::gen_constants::c_l_lean_widget_instrpcencodablegetgotolocationparams;
     global l_Lean_Widget_instRpcEncodableHighlightMatchesParams = crate::gen_constants::c_l_lean_widget_instrpcencodablehighlightmatchesparams;
