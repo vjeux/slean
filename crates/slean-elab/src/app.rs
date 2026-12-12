@@ -4830,14 +4830,7 @@ pub fn throw_invalid_named_arg(
         let span = crate::quot::arg(&r#ref, 1);
         let head = lean_calls::init::prelude::get_head_info(&span);
         if matches!(head.view(), SourceInfoView::Original { .. }) {
-            let suggestions = lean_calls::lean::elab::app::invalid_named_arg_suggestions(
-                &Nat::from_u64(n as u64),
-                named_arg.clone(),
-                span,
-                n,
-                0,
-                valid_names.clone(),
-            );
+            let suggestions = invalid_named_arg_suggestions(&named_arg, &span, &valid_names);
             let header = lean_calls::lean::message::of_format(
                 lean_types::init::data::format::basic::Format::text(LString::new(
                     "Perhaps you meant one of the following parameter names:",
@@ -4919,12 +4912,7 @@ pub fn resolve_dotted_ident_fn_throw_no_expected_type(m: &mut TermM<'_>, id: Nam
             MessageData::compose(text("Using "), one_of_these),
             text(" would be unambiguous:"),
         );
-        let items = lean_calls::lean::elab::app::dotted_ident_suggestions(
-            &Nat::from_u64(n as u64),
-            n,
-            0,
-            suggestions,
-        );
+        let items = dotted_ident_suggestions(&suggestions);
         lean_calls::lean::meta::hint::hint(
             m.inner_mut().inner_mut(),
             header,
@@ -5244,11 +5232,7 @@ pub fn resolve_lval_aux_throw_invalid_field_at(
         .into_iter()
         .reduce(MessageData::compose)
         .expect("nonempty");
-        let items = lean_calls::lean::elab::app::invalid_field_suggestion_one(
-            n,
-            0,
-            LArray::from_vec(suggestions),
-        );
+        let items = invalid_field_suggestions(&LArray::from_vec(suggestions), true);
         lean_calls::lean::meta::hint::hint(
             m.inner_mut().inner_mut(),
             header,
@@ -5266,12 +5250,7 @@ pub fn resolve_lval_aux_throw_invalid_field_at(
         .into_iter()
         .reduce(MessageData::compose)
         .expect("nonempty");
-        let items = lean_calls::lean::elab::app::invalid_field_suggestions(
-            &Nat::from_u64(n as u64),
-            n,
-            0,
-            LArray::from_vec(suggestions),
-        );
+        let items = invalid_field_suggestions(&LArray::from_vec(suggestions), false);
         lean_calls::lean::meta::hint::hint(
             m.inner_mut().inner_mut(),
             header,
@@ -6503,4 +6482,157 @@ pub fn forall_telescope_reducing_at_elab_as_elim(
         whnf_type != 0,
         cleanup != 0,
     )
+}
+
+/// A `toCodeActionTitle?` closure `fun s => prefix ++ s` (`s!"<prefix>{·}"`).
+fn code_action_title(prefix: &str) -> Obj {
+    Closure::from_fn_with(vec![LString::new(prefix).into_obj()], 1, |caps, args| {
+        let s = format!(
+            "{}{}",
+            LString::cast_ref(&caps[0]).as_str(),
+            LString::cast_ref(&args[0]).as_str()
+        );
+        LString::new(&s).into_obj()
+    })
+    .into_obj()
+}
+
+/// `` m!"`{.ofConstName n}`" ``.
+fn quoted_const_name(n: &Name) -> MessageData {
+    let tick = || string_to_message_data(LString::new("`"));
+    MessageData::compose(
+        MessageData::compose(
+            tick(),
+            lean_calls::lean::message::of_const_name(n.clone(), false),
+        ),
+        tick(),
+    )
+}
+
+/// A hint suggestion over `s` (no span, no preview span).
+fn hint_suggestion(
+    s: lean_types::lean::meta::try_this::Suggestion,
+    span_q: LOption<Syntax>,
+    granularity: lean_types::lean::meta::hint::DiffGranularity,
+) -> lean_types::lean::meta::hint::Suggestion {
+    use lean_types::lean::meta::hint::{Suggestion, SuggestionApi as _};
+    Suggestion::mk(s, span_q, LOption::none(), granularity)
+}
+
+/// `throwInvalidNamedArg`'s suggestions: each valid name, shown as `` `name`: `` and offered as a
+/// replacement of the argument name at `span`.
+fn invalid_named_arg_suggestions(
+    named_arg: &NamedArg,
+    span: &Syntax,
+    names: &LArray<Name>,
+) -> LArray<lean_types::lean::meta::hint::Suggestion> {
+    use lean_types::lean::elab::arg::NamedArgApi as _;
+    use lean_types::lean::meta::try_this::{
+        Suggestion, SuggestionApi as _, SuggestionText, SuggestionTextApi as _,
+    };
+    let to_s = |n: &Name| lean_calls::init::data::to_string::name::to_string(n.clone(), true);
+    let arg_name = to_s(named_arg.name());
+    let title = Closure::from_fn_with(vec![arg_name.into_obj()], 1, |caps, args| {
+        let s = format!(
+            "Change argument name `{}` to `{}`",
+            LString::cast_ref(&caps[0]).as_str(),
+            LString::cast_ref(&args[0]).as_str()
+        );
+        LString::new(&s).into_obj()
+    });
+    let v: Vec<_> = names
+        .iter()
+        .map(|n| {
+            let s = to_s(n);
+            let pre = LString::new(&format!("`{}`: ", s.as_str()));
+            hint_suggestion(
+                Suggestion::mk(
+                    SuggestionText::string(s),
+                    LOption::some(pre),
+                    LOption::none(),
+                    LOption::none(),
+                    LOption::none(),
+                    LOption::some(title.clone().into_obj()),
+                ),
+                LOption::some(span.clone()),
+                lean_types::lean::meta::hint::DiffGranularity::Auto,
+            )
+        })
+        .collect();
+    LArray::from_vec(v)
+}
+
+/// `resolveDottedIdentFn.throwNoExpectedType`'s suggestions: each candidate as an identifier,
+/// described by its name.
+fn dotted_ident_suggestions(
+    names: &LArray<Name>,
+) -> LArray<lean_types::lean::meta::hint::Suggestion> {
+    use lean_types::lean::meta::try_this::{
+        Suggestion, SuggestionApi as _, SuggestionText, SuggestionTextApi as _,
+    };
+    let v: Vec<_> = names
+        .iter()
+        .map(|n| {
+            hint_suggestion(
+                Suggestion::mk(
+                    SuggestionText::tsyntax(
+                        crate::quot::name(&["ident"]),
+                        lean_calls::init::meta::defs::lean_mk_ident(n.clone()),
+                    ),
+                    LOption::none(),
+                    LOption::none(),
+                    LOption::none(),
+                    LOption::some(quoted_const_name(n)),
+                    LOption::some(code_action_title("Change to ")),
+                ),
+                LOption::none(),
+                lean_types::lean::meta::hint::DiffGranularity::Auto,
+            )
+        })
+        .collect();
+    LArray::from_vec(v)
+}
+
+/// `throwInvalidFieldAt`'s suggestions: each field name, as `.name` when there is one
+/// (`diffGranularity := .all`) or described by its full name when there are several.
+fn invalid_field_suggestions(
+    names: &LArray<Name>,
+    one: bool,
+) -> LArray<lean_types::lean::meta::hint::Suggestion> {
+    use lean_types::lean::meta::hint::DiffGranularity;
+    use lean_types::lean::meta::try_this::{
+        Suggestion, SuggestionApi as _, SuggestionText, SuggestionTextApi as _,
+    };
+    let v: Vec<_> = names
+        .iter()
+        .map(|n| {
+            let s = lean_calls::lean::data::name::get_string_bang(n);
+            let (pre, msg, granularity) = if one {
+                (
+                    LOption::some(LString::new(".")),
+                    LOption::none(),
+                    DiffGranularity::All,
+                )
+            } else {
+                (
+                    LOption::none(),
+                    LOption::some(quoted_const_name(n)),
+                    DiffGranularity::Auto,
+                )
+            };
+            hint_suggestion(
+                Suggestion::mk(
+                    SuggestionText::string(s),
+                    pre,
+                    LOption::none(),
+                    LOption::none(),
+                    msg,
+                    LOption::some(code_action_title("Change to .")),
+                ),
+                LOption::none(),
+                granularity,
+            )
+        })
+        .collect();
+    LArray::from_vec(v)
 }
