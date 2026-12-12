@@ -298,6 +298,7 @@ pub(crate) const FORBID: &[&str] = &[
     "slean-meta-match",
     "slean-elab-decl",
     "slean-sat",
+    "slean-sat-lean",
 ];
 
 /// Tier-2 glue crates: files of lean-obj macro invocations only (spec 003 FR3).

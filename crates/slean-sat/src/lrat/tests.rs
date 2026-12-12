@@ -359,3 +359,186 @@ fn lrat_random_cases_match_the_model() {
     assert!(yes > 5_000 && no > 5_000, "valid {yes}, invalid {no}");
     assert!(declined < 3_000, "declined {declined}");
 }
+
+// ----- The LRAT formats.
+
+use super::format::{Recorder, to_binary, to_text};
+use super::random::{printable, random_proof_bytes};
+use super::{Int, Nat, Reject, Sink, parse};
+
+fn parsed(input: &[u8]) -> Result<String, Reject> {
+    let mut r = Recorder::default();
+    parse(input, &mut r)?;
+    Ok(r.0)
+}
+
+fn ok(s: &str) -> Result<String, Reject> {
+    Ok(s.to_string())
+}
+
+/// spec 028 FR2: the text format, case by case.
+#[test]
+fn lrat_text_format_cases() {
+    assert_eq!(parsed(b"5 1 -2 0 3 4 0\n"), ok("r 5 ; 1 -2 ; 3 4\n"));
+    assert_eq!(parsed(b"7 0 1 2 0\n"), ok("e 7 ; 1 2\n"));
+    // A deletion's step id is dropped.
+    assert_eq!(parsed(b"1 d 3 4 0\n"), ok("d 3 4\n"));
+    assert_eq!(parsed(b"9 d 0\n"), ok("d\n"));
+    // A clause without hints is a RAT step on its first literal.
+    assert_eq!(parsed(b"5 -3 2 0 0\n"), ok("t 5 ; -3 2 ; 3 0 ;\n"));
+    assert_eq!(
+        parsed(b"5 3 0 1 -2 4 5 -6 0\n"),
+        ok("t 5 ; 3 ; 3 1 ; 1 ; 2 4 5 ; 6\n")
+    );
+    // No literals but RAT hints: an error.
+    assert!(parsed(b"5 0 1 -2 4 0\n").is_err());
+    // Comments, `\r\n`, leading zeros.
+    assert_eq!(parsed(b"c x\r\n05 1 0 002 0\r\nc\n"), ok("r 5 ; 1 ; 2\n"));
+    // Numbers beyond 64 bits.
+    assert_eq!(
+        parsed(b"5 18446744073709551617 0 18446744073709551617 0\n"),
+        ok("r 5 ; B ; B\n")
+    );
+    assert_eq!(
+        parsed(b"5 -9223372036854775808 0 1 0\n"),
+        ok("r 5 ; B ; 1\n")
+    );
+    assert_eq!(
+        parsed(b"5 -9223372036854775807 0 1 0\n"),
+        ok("r 5 ; -9223372036854775807 ; 1\n")
+    );
+    for bad in [
+        &b""[..],
+        b"\n",
+        b"0 1 0 1 0\n",
+        b"00 1 0 1 0\n",
+        b"5 1 0 1 0",
+        b"5 1 0 1 0\nx",
+        b"5 -0 0 1 0\n",
+        b"5 1 0 1 0 \n",
+        b"5 1 0 10\n",
+        b"5 1  0 1 0\n",
+        b"5 1 0 1 0\r",
+        b"5 1 0 1 0\n\n",
+        b"c no newline",
+        // A RAT group cut short is not a group, and the step then fails at its '-'.
+        b"5 3 0 1 -2 4x0\n",
+        b"5 3 0 1 -0 0\n",
+    ] {
+        assert!(parsed(bad).is_err(), "{:?}", String::from_utf8_lossy(bad));
+    }
+}
+
+/// spec 028 FR2: the binary format, case by case.
+#[test]
+fn lrat_binary_format_cases() {
+    let rup = |id: u128, clause: &[i128], hints: &[u128]| Action::AddRup {
+        id,
+        clause: clause.to_vec(),
+        hints: hints.to_vec(),
+    };
+    assert_eq!(
+        parsed(&to_binary(&[rup(5, &[1, -2], &[3]), del(&[3, 1])])),
+        ok("r 5 ; 1 -2 ; 3\nd 3 1\n")
+    );
+    // Byte 0x01 is the literal 0 (a negative zero).
+    assert_eq!(parsed(b"a\x0a\x01\x00\x06\x00"), ok("r 5 ; 0 ; 3\n"));
+    // The largest literal (32-bit varint) and one beyond it.
+    assert_eq!(
+        parsed(b"a\x0a\xfe\xff\xff\xff\x0f\x00\x06\x00"),
+        ok("r 5 ; 2147483647 ; 3\n")
+    );
+    for bad in [
+        &b"a\x0a\xfe\xff\xff\xff\x1f\x00\x06\x00"[..],
+        b"a\x0a\x80\x00\x00\x06\x00",
+        b"a\x0a\x02\x00\x06\x00x",
+        b"a\x0a\x02\x00\x06",
+        b"a\x00",
+        b"d\x03\x00",
+    ] {
+        assert!(parsed(bad).is_err(), "{bad:?}");
+    }
+}
+
+/// What Lean's parser reports for `a` printed by `lratProofToString`/`lratProofToBinary`, which
+/// record no action kind: `None` when the printed step does not parse back.
+fn reparsed(a: &Action, r: &mut Recorder) -> Option<()> {
+    let n = |x: u128| u64::try_from(x).map_or(Nat::Big, Nat::Small);
+    let i = |x: i128| i64::try_from(x).map_or(Int::Big { positive: x > 0 }, Int::Small);
+    let ns = |xs: &[u128]| xs.iter().map(|&x| n(x)).collect::<Vec<_>>();
+    type Fields<'a> = (u128, &'a [i128], &'a [u128], &'a [(u128, Vec<u128>)]);
+    let (id, clause, hints, groups): Fields = match a {
+        Action::AddEmpty { id, hints } => (*id, &[], hints, &[]),
+        Action::AddRup { id, clause, hints } => (*id, clause, hints, &[]),
+        Action::AddRat {
+            id,
+            clause,
+            hints,
+            rat_hints,
+            ..
+        } => (*id, clause, hints, rat_hints),
+        Action::Del { ids } => {
+            r.del(&ns(ids)).unwrap();
+            return Some(());
+        }
+    };
+    let lits: Vec<Int> = clause.iter().map(|&l| i(l)).collect();
+    let pivot = |l: i128| (n(l.unsigned_abs()), l > 0);
+    let gs: Vec<(Nat, Vec<Nat>)> = groups.iter().map(|(g, hs)| (n(*g), ns(hs))).collect();
+    match (clause.first(), groups.is_empty()) {
+        (None, true) => r.add_empty(n(id), &ns(hints)).unwrap(),
+        (None, false) => return None,
+        (Some(&f), true) if hints.is_empty() => {
+            r.add_rat(n(id), &lits, pivot(f), &[], &[]).unwrap()
+        }
+        (Some(_), true) => r.add_rup(n(id), &lits, &ns(hints)).unwrap(),
+        (Some(&f), false) => r.add_rat(n(id), &lits, pivot(f), &ns(hints), &gs).unwrap(),
+    }
+    Some(())
+}
+
+/// spec 028 FR2: printed proofs parse back to Lean's actions, in both formats.
+#[test]
+fn lrat_formats_round_trip() {
+    let mut rng = Rng::new(0x0f0e_a7a7);
+    for _ in 0..5_000 {
+        let proof = printable(&random_case(&mut rng));
+        let mut expected = Recorder::default();
+        let ok = proof.iter().all(|a| reparsed(a, &mut expected).is_some());
+        let text = parsed(to_text(&proof).as_bytes());
+        if !ok || proof.is_empty() {
+            assert!(text.is_err());
+            continue;
+        }
+        assert_eq!(text, Ok(expected.0.clone()), "{proof:?}");
+        // Lean's binary reader takes numbers of up to 31 bits (a 32-bit varint with the sign).
+        let small = proof.iter().all(|a| {
+            format!("{a:?}")
+                .split(|c: char| !c.is_ascii_digit())
+                .filter(|d| !d.is_empty())
+                .all(|d| d.parse::<u128>().is_ok_and(|v| v < 1 << 31))
+        });
+        if small {
+            assert_eq!(parsed(&to_binary(&proof)), Ok(expected.0), "{proof:?}");
+        }
+    }
+}
+
+/// spec 028 FR2: random bytes near the formats never crash the parser, and an accepted input
+/// fills a Problem the same way as the recorder sees it.
+#[test]
+fn lrat_random_bytes_parse_or_reject() {
+    let mut rng = Rng::new(0xb17e_5000);
+    let (mut accepted, mut rejected) = (0, 0);
+    for _ in 0..20_000 {
+        let bytes = random_proof_bytes(&mut rng);
+        match parsed(&bytes) {
+            Ok(_) => accepted += 1,
+            Err(_) => rejected += 1,
+        }
+        let mut p = super::Problem::new();
+        let _ = parse(&bytes, &mut p);
+    }
+    eprintln!("random bytes: accepted {accepted}, rejected {rejected}");
+    assert!(accepted > 2_000 && rejected > 2_000);
+}

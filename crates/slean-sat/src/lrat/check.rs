@@ -1,7 +1,7 @@
 //! The checker over a [`Problem`]: Lean's `Std.Tactic.BVDecide.LRAT.Internal.check` (its `go`
 //! loop, `State.checkRup`/`checkEmpty`/`checkRat`, `propagateHints`, `Assignment.ofClause` and
-//! `extendOfClauseWithout`), with the formula as positions into the word buffer and the assignment
-//! as one byte per atom, undone through a trail.
+//! `extendOfClauseWithout`), with the formula as records in one compact arena and the assignment as
+//! one byte per atom, undone through a trail.
 
 use super::problem::{NO_LIT, Problem, TAG_DEL, TAG_EMPTY, TAG_RAT, TAG_RUP};
 
@@ -14,14 +14,15 @@ pub struct Verdict {
     pub work: u64,
 }
 
-/// A deleted clause's entry in `State::starts`: no record starts at `u32::MAX` (the buffer is
+/// A deleted clause's entry in [`Clauses::starts`]: no record starts at `u32::MAX` (the arena is
 /// shorter).
 const DEAD: u32 = u32::MAX;
 
 /// No atom: atoms are at most `MAX_ATOM`.
 const NO_ATOM: u32 = u32::MAX;
 
-/// An atom's value in `State::vals`: `0` unassigned, `1` false, `2` true. The value making `l` true.
+/// An atom's value in [`Assign::vals`]: `0` unassigned, `1` false, `2` true. The value making `l`
+/// true.
 #[inline(always)]
 fn true_val(l: u32) -> u8 {
     1 + (l & 1) as u8
@@ -41,39 +42,48 @@ enum Propagated {
     Error,
 }
 
-struct State<'a> {
-    w: &'a [u32],
-    /// Every clause so far, input then added, by number minus one: the position of its
-    /// `[len, lit...]` record, or [`DEAD`] once deleted (`Option.none` in Lean's array).
+/// Lean's `State.formula`: every clause so far, input then added, as `[len, lit...]` records in one
+/// arena (only clauses, so hint clauses are read from dense memory), by number minus one.
+struct Clauses {
+    arena: Vec<u32>,
+    /// The position of each clause's record, or [`DEAD`] once deleted (`Option.none` in Lean's
+    /// array).
     starts: Vec<u32>,
-    /// The assignment, per atom ([`true_val`]).
-    vals: Vec<u8>,
-    /// The atoms assigned, in order, for undoing.
-    trail: Vec<u32>,
-    /// Clauses named by the current RAT step's hint groups, by number minus one.
-    covered: Vec<bool>,
-    work: u64,
 }
 
-impl<'a> State<'a> {
-    /// The literals of the record at `start`.
+impl Clauses {
     #[inline(always)]
-    fn record(&self, start: u32) -> &'a [u32] {
-        let w = self.w;
+    fn record(&self, start: u32) -> &[u32] {
         let s = start as usize;
-        &w[s + 1..s + 1 + w[s] as usize]
+        &self.arena[s + 1..s + 1 + self.arena[s] as usize]
     }
 
     /// `State.get? id`: the live clause `id` names (`formula.getD (id - 1) none`, so id `0` names
     /// clause `1`).
     #[inline(always)]
-    fn get(&self, id: u32) -> Option<&'a [u32]> {
+    fn get(&self, id: u32) -> Option<&[u32]> {
         match self.starts.get(id.saturating_sub(1) as usize) {
             Some(&s) if s != DEAD => Some(self.record(s)),
             _ => None,
         }
     }
 
+    /// `State.add`: the clause takes the next number.
+    fn push(&mut self, clause: &[u32]) {
+        self.starts.push(self.arena.len() as u32);
+        self.arena.push(clause.len() as u32);
+        self.arena.extend_from_slice(clause);
+    }
+}
+
+/// The assignment: a value per atom ([`true_val`]) and the atoms assigned, in order, for undoing.
+struct Assign {
+    vals: Vec<u8>,
+    trail: Vec<u32>,
+    work: u64,
+}
+
+impl Assign {
     /// Unassigns every atom assigned since the trail had length `mark`.
     #[inline]
     fn undo(&mut self, mark: usize) {
@@ -108,57 +118,89 @@ impl<'a> State<'a> {
     }
 
     /// `State.propagateHints`: unit propagation over the clauses `hints` names, in order.
-    fn propagate(&mut self, hints: &[u32]) -> Propagated {
+    fn propagate(&mut self, f: &Clauses, hints: &[u32]) -> Propagated {
         for &h in hints {
-            let Some(clause) = self.get(h) else {
+            let Some(clause) = f.get(h) else {
                 return Propagated::Error;
             };
             self.work += clause.len() as u64;
-            let mut unit = NO_ATOM;
+            // The common cases first, without data-dependent branches: no literal left that is not
+            // false (Lean's loop finds no unit: a conflict), or exactly one, unassigned (Lean's loop
+            // passes the false ones, assigns that one and finds nothing after it: it is the unit).
+            // Anything else replays Lean's loop literal by literal, whose outcome depends on the
+            // order of the literals.
+            let mut not_false = 0u32;
+            let mut last = 0u32;
             for &l in clause {
-                let a = l >> 1;
-                let v = self.vals[a as usize];
-                if v != 0 {
-                    if v == true_val(l) {
-                        // A true literal: the unit, unless another atom already is.
-                        if unit == NO_ATOM {
-                            unit = a;
-                        } else if unit != a {
-                            return Propagated::Error;
-                        }
-                    } else if unit == a {
-                        // A false literal of the unit's atom.
-                        return Propagated::Error;
-                    }
-                } else {
-                    // An unassigned literal: assigned true, and the unit, unless there is one.
-                    if unit != NO_ATOM {
-                        return Propagated::Error;
-                    }
-                    unit = a;
-                    self.vals[a as usize] = true_val(l);
-                    self.trail.push(a);
-                }
+                let is_false = self.vals[(l >> 1) as usize] == false_val(l);
+                not_false += !is_false as u32;
+                last = if is_false { last } else { l };
             }
-            if unit == NO_ATOM {
+            if not_false == 0 {
                 return Propagated::Conflict;
+            }
+            if not_false == 1 && self.vals[(last >> 1) as usize] == 0 {
+                self.vals[(last >> 1) as usize] = true_val(last);
+                self.trail.push(last >> 1);
+                continue;
+            }
+            if !self.propagate_clause(clause) {
+                return Propagated::Error;
             }
         }
         Propagated::Extended
     }
 
+    /// Lean's loop over one hint clause (`propagateHints`' inner `for`), when the clause is not
+    /// all false: `false` for `.error`, `true` when it found a unit (which it may have assigned).
+    #[inline(never)]
+    fn propagate_clause(&mut self, clause: &[u32]) -> bool {
+        let mut unit = NO_ATOM;
+        for &l in clause {
+            let a = l >> 1;
+            let v = self.vals[a as usize];
+            if v != 0 {
+                if v == true_val(l) {
+                    // A true literal: the unit, unless another atom already is.
+                    if unit == NO_ATOM {
+                        unit = a;
+                    } else if unit != a {
+                        return false;
+                    }
+                } else if unit == a {
+                    // A false literal of the unit's atom.
+                    return false;
+                }
+            } else {
+                // An unassigned literal: assigned true, and the unit, unless there is one.
+                if unit != NO_ATOM {
+                    return false;
+                }
+                unit = a;
+                self.vals[a as usize] = true_val(l);
+                self.trail.push(a);
+            }
+        }
+        // Not all false, so some literal was true or unassigned and became the unit.
+        debug_assert!(unit != NO_ATOM);
+        true
+    }
+
     /// `State.checkRup` (and `checkEmpty`, with the empty clause). The assignment is empty before
     /// and after.
-    fn check_rup(&mut self, clause: &[u32], hints: &[u32]) -> bool {
-        let ok = !self.falsify(clause, NO_LIT) || self.propagate(hints) == Propagated::Conflict;
+    fn check_rup(&mut self, f: &Clauses, clause: &[u32], hints: &[u32]) -> bool {
+        let ok = !self.falsify(clause, NO_LIT) || self.propagate(f, hints) == Propagated::Conflict;
         self.undo(0);
         ok
     }
 
-    /// `State.checkRat`. `groups` holds the `ng` RAT hint groups `(id, nh, hint...)`. The
-    /// assignment is empty before and after.
+    /// `State.checkRat`. `groups` holds the `ng` RAT hint groups `(id, nh, hint...)`; `covered`
+    /// is scratch space, all `false` before and after. The assignment is empty before and after.
+    #[allow(clippy::too_many_arguments)]
     fn check_rat(
         &mut self,
+        f: &Clauses,
+        covered: &mut Vec<bool>,
         clause: &[u32],
         pivot: u32,
         hints: &[u32],
@@ -172,7 +214,7 @@ impl<'a> State<'a> {
             self.undo(0);
             return true;
         }
-        match self.propagate(hints) {
+        match self.propagate(f, hints) {
             Propagated::Conflict => {
                 self.undo(0);
                 return true;
@@ -183,18 +225,25 @@ impl<'a> State<'a> {
             }
             Propagated::Extended => {}
         }
-        let ok =
-            self.rat_exhaustive(pivot ^ 1, groups, ng) && self.rat_groups(pivot ^ 1, groups, ng);
+        let ok = self.rat_exhaustive(f, covered, pivot ^ 1, groups, ng)
+            && self.rat_groups(f, pivot ^ 1, groups, ng);
         self.undo(0);
         ok
     }
 
     /// `State.checkRatHintsExhaustive`: every live clause containing `neg_pivot` is named by a
     /// group's raw id (clause `j` is named by id `j`, so id `0` names none).
-    fn rat_exhaustive(&mut self, neg_pivot: u32, groups: &[u32], ng: usize) -> bool {
-        let n = self.starts.len();
-        if self.covered.len() < n {
-            self.covered.resize(n, false);
+    fn rat_exhaustive(
+        &mut self,
+        f: &Clauses,
+        covered: &mut Vec<bool>,
+        neg_pivot: u32,
+        groups: &[u32],
+        ng: usize,
+    ) -> bool {
+        let n = f.starts.len();
+        if covered.len() < n {
+            covered.resize(n, false);
         }
         let mark = |covered: &mut Vec<bool>, value: bool| {
             let mut g = 0;
@@ -206,28 +255,27 @@ impl<'a> State<'a> {
                 g += 2 + groups[g + 1] as usize;
             }
         };
-        mark(&mut self.covered, true);
+        mark(covered, true);
         let mut ok = true;
-        for j in 0..n {
-            let s = self.starts[j];
-            if s == DEAD || self.covered[j] {
+        for (j, &s) in f.starts.iter().enumerate() {
+            if s == DEAD || covered[j] {
                 continue;
             }
-            let c = self.record(s);
+            let c = f.record(s);
             self.work += c.len() as u64;
             if c.contains(&neg_pivot) {
                 ok = false;
                 break;
             }
         }
-        mark(&mut self.covered, false);
+        mark(covered, false);
         ok
     }
 
     /// The groups of `State.checkRat`, each from the RUP-extended assignment: the named clause is
     /// live, and either already satisfied (with every literal but `neg_pivot` falsified) or the
     /// group's hints propagate to a conflict.
-    fn rat_groups(&mut self, neg_pivot: u32, groups: &[u32], ng: usize) -> bool {
+    fn rat_groups(&mut self, f: &Clauses, neg_pivot: u32, groups: &[u32], ng: usize) -> bool {
         let mark = self.trail.len();
         let mut g = 0;
         for _ in 0..ng {
@@ -235,11 +283,11 @@ impl<'a> State<'a> {
             let nh = groups[g + 1] as usize;
             let hints = &groups[g + 2..g + 2 + nh];
             g += 2 + nh;
-            let Some(clause) = self.get(id) else {
+            let Some(clause) = f.get(id) else {
                 return false;
             };
-            let ok =
-                !self.falsify(clause, neg_pivot) || self.propagate(hints) == Propagated::Conflict;
+            let ok = !self.falsify(clause, neg_pivot)
+                || self.propagate(f, hints) == Propagated::Conflict;
             self.undo(mark);
             if !ok {
                 return false;
@@ -253,19 +301,25 @@ impl<'a> State<'a> {
 /// `Std.Tactic.BVDecide.LRAT.check proof cnf`.
 pub fn check(p: &Problem) -> Verdict {
     let w = &p.words[..];
-    let mut st = State {
-        w,
+    // The input clauses' records are already compact: they start the arena.
+    let mut f = Clauses {
+        arena: Vec::with_capacity(p.formula_end + (w.len() - p.formula_end) / 2),
         starts: Vec::with_capacity(p.formula_clauses + p.added),
-        vals: vec![0; p.atoms],
-        trail: Vec::new(),
-        covered: Vec::new(),
-        work: 0,
     };
+    f.arena.extend_from_slice(&w[..p.formula_end]);
     let mut pos = 0;
     while pos < p.formula_end {
-        st.starts.push(pos as u32);
+        f.starts.push(pos as u32);
         pos += 1 + w[pos] as usize;
     }
+    let mut a = Assign {
+        vals: vec![0; p.atoms],
+        trail: Vec::new(),
+        work: 0,
+    };
+    let mut covered = Vec::new();
+    // A step's `[len, lit...]` clause record at `c`.
+    let record = |c: usize| &w[c + 1..c + 1 + w[c] as usize];
     let valid = loop {
         let Some(&tag) = w.get(pos) else {
             // The proof ended before an empty-clause step.
@@ -274,24 +328,22 @@ pub fn check(p: &Problem) -> Verdict {
         match tag {
             TAG_EMPTY => {
                 let nh = w[pos + 1] as usize;
-                break st.check_rup(&[], &w[pos + 2..pos + 2 + nh]);
+                break a.check_rup(&f, &[], &w[pos + 2..pos + 2 + nh]);
             }
             TAG_RUP => {
-                let c = pos + 1;
-                let clause = st.record(c as u32);
-                let h = c + 1 + clause.len();
+                let clause = record(pos + 1);
+                let h = pos + 2 + clause.len();
                 let nh = w[h] as usize;
-                if !st.check_rup(clause, &w[h + 1..h + 1 + nh]) {
+                if !a.check_rup(&f, clause, &w[h + 1..h + 1 + nh]) {
                     break false;
                 }
-                st.starts.push(c as u32);
+                f.push(clause);
                 pos = h + 1 + nh;
             }
             TAG_RAT => {
-                let c = pos + 1;
-                let clause = st.record(c as u32);
-                let pivot = w[c + 1 + clause.len()];
-                let h = c + 2 + clause.len();
+                let clause = record(pos + 1);
+                let pivot = w[pos + 2 + clause.len()];
+                let h = pos + 3 + clause.len();
                 let nh = w[h] as usize;
                 let hints = &w[h + 1..h + 1 + nh];
                 let gs = h + 1 + nh;
@@ -300,17 +352,17 @@ pub fn check(p: &Problem) -> Verdict {
                 for _ in 0..ng {
                     end += 2 + w[end + 1] as usize;
                 }
-                if !st.check_rat(clause, pivot, hints, &w[gs + 1..end], ng) {
+                if !a.check_rat(&f, &mut covered, clause, pivot, hints, &w[gs + 1..end], ng) {
                     break false;
                 }
-                st.starts.push(c as u32);
+                f.push(clause);
                 pos = end;
             }
             TAG_DEL => {
                 let n = w[pos + 1] as usize;
                 for &id in &w[pos + 2..pos + 2 + n] {
                     // `formula.setIfInBounds (id - 1) none`.
-                    if let Some(s) = st.starts.get_mut(id.saturating_sub(1) as usize) {
+                    if let Some(s) = f.starts.get_mut(id.saturating_sub(1) as usize) {
                         *s = DEAD;
                     }
                 }
@@ -321,6 +373,6 @@ pub fn check(p: &Problem) -> Verdict {
     };
     Verdict {
         valid,
-        work: st.work,
+        work: a.work,
     }
 }

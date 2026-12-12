@@ -1,0 +1,5 @@
+# Std declarations whose compiled code slean-sat replaces (spec 002 DEC-5: Std's declarations stay
+# Lean, the executable code of hot functions moves to Rust by symbol replacement; spec 028).
+# `cargo xtask abi-gen --exports --lean-build <dir>` generates src/gen/exports.rs from this list.
+Std.Tactic.BVDecide.LRAT.Internal.check = lrat::check
+Std.Tactic.BVDecide.Reflect.verifyCert = lrat::verify_cert
