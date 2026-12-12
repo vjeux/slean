@@ -4217,7 +4217,14 @@ pub fn c_l_lean_parseimports_instinhabitedparser() -> lean_obj::Obj {
     V.get().clone()
 }
 
-/// `Lean.Parser.Term.elabToSyntax`
+/// Node kind for the `Lean.Elab.Term.elabToSyntax` functionality.
+/// It is an implementation detail of `Lean.Elab.Term.elabToSyntax`.
+#[lean_obj::builtin_parser(
+    "term",
+    decl = "Lean.Parser.Term.elabToSyntax",
+    lean_src = "Lean/Elab/Term/TermElabM.lean:846",
+    doc
+)]
 pub fn c_l_lean_parser_term_elabtosyntax() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| c_l_lean_parser_term_elabtosyntax_closed_8());

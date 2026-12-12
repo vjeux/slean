@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: b6f82a13c7a14142
+//! ports.txt fingerprint: fde9b0a075dbc593
 
 lean_obj::export! {
     module lean_compiler_lcnf = "Lean.Compiler.LCNF";
@@ -1539,8 +1539,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Compiler_LCNF_ToExpr, runtime_initialize_Lean_Compiler_LCNF_PassManager, runtime_initialize_Lean_Compiler_NeverExtractAttr] meta [];
     forward [
-        l_Lean_Compiler_LCNF_cse(u8, u8, O) -> O; // Lean.Compiler.LCNF.cse def (UInt8, UInt8, TObject) : Object
-        l_Lean_Compiler_LCNF_cse___boxed(O, O, O) -> O; // Lean.Compiler.LCNF.cse (boxed)
     ];
     aliases [];
     globals [];
@@ -1599,6 +1597,14 @@ lean_obj::export! {
     port "_private.Lean.Compiler.LCNF.CSE.0.Lean.Compiler.LCNF.Code.cse.goFunDecl" = crate::lcnf::cse::entries::code_cse_go_fun_decl {
         fn l___private_Lean_Compiler_LCNF_CSE_0__Lean_Compiler_LCNF_Code_cse_goFunDecl(x0: bool, x1: lean_types::lean::compiler::lcnf::basic::FunDecl, x2: slot restored, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::lean::compiler::lcnf::basic::FunDecl via lean_types::monad::CseM<'_>;
         boxed l___private_Lean_Compiler_LCNF_CSE_0__Lean_Compiler_LCNF_Code_cse_goFunDecl___boxed;
+    }
+    port "Lean.Compiler.LCNF.cse" = crate::lcnf::pass_ctors::cse_pass {
+        fn l_Lean_Compiler_LCNF_cse(x0: u8 as lean_types::lean::compiler::lcnf::compiler_m::Phase, x1: bool, x2: lean_obj::Nat) -> lean_types::lean::compiler::lcnf::pass_manager::Pass;
+        boxed l_Lean_Compiler_LCNF_cse___boxed;
+    }
+    port "Lean.Compiler.LCNF.cse._lam_0" = crate::lcnf::pass_ctors::cse_lam_0 {
+        fn l_Lean_Compiler_LCNF_cse___lam__0(x0: u8, x1: u8, x2: lean_obj::Obj, x3: _ O) -> lean_obj::Obj;
+        boxed l_Lean_Compiler_LCNF_cse___lam__0___boxed;
     }
     port "_private.Lean.Compiler.LCNF.CSE.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.CSE.527537415._hygCtx._hyg.2" = crate::lcnf_trace_startup::init_fn_cse {
         fn l___private_Lean_Compiler_LCNF_CSE_0__Lean_Compiler_LCNF_initFn_00___x40_Lean_Compiler_LCNF_CSE_527537415____hygCtx___hyg_2_(x0: void) -> eio ();
@@ -2488,8 +2494,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Compiler_LCNF_PassManager] meta [];
     forward [
-        l_Lean_Compiler_LCNF_elimDeadVars(u8, O) -> O; // Lean.Compiler.LCNF.elimDeadVars def (UInt8, TObject) : Object
-        l_Lean_Compiler_LCNF_elimDeadVars___boxed(O, O) -> O; // Lean.Compiler.LCNF.elimDeadVars (boxed)
     ];
     aliases [];
     globals [];
@@ -2538,6 +2542,10 @@ lean_obj::export! {
     port "_private.Lean.Compiler.LCNF.ElimDead.0.Lean.Compiler.LCNF.Code.elimDead" = crate::lcnf::elim_dead::entries::code_elim_dead {
         fn l___private_Lean_Compiler_LCNF_ElimDead_0__Lean_Compiler_LCNF_Code_elimDead(x0: u8 as lean_types::lean::compiler::lcnf::basic::Purity, x1: lean_types::lean::compiler::lcnf::basic::Code, x2: slot restored, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::lean::compiler::lcnf::basic::Code via lean_types::monad::ElimDeadM<'_>;
         boxed l___private_Lean_Compiler_LCNF_ElimDead_0__Lean_Compiler_LCNF_Code_elimDead___boxed;
+    }
+    port "Lean.Compiler.LCNF.elimDeadVars" = crate::lcnf::pass_ctors::elim_dead_vars_pass {
+        fn l_Lean_Compiler_LCNF_elimDeadVars(x0: u8 as lean_types::lean::compiler::lcnf::compiler_m::Phase, x1: lean_obj::Nat) -> lean_types::lean::compiler::lcnf::pass_manager::Pass;
+        boxed l_Lean_Compiler_LCNF_elimDeadVars___boxed;
     }
     port "_private.Lean.Compiler.LCNF.ElimDead.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.ElimDead.792928910._hygCtx._hyg.2" = crate::lcnf_trace_startup::init_fn_elim_dead {
         fn l___private_Lean_Compiler_LCNF_ElimDead_0__Lean_Compiler_LCNF_initFn_00___x40_Lean_Compiler_LCNF_ElimDead_792928910____hygCtx___hyg_2_(x0: void) -> eio ();
@@ -4138,8 +4146,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Compiler_LCNF_Util, runtime_initialize_Lean_Compiler_LCNF_BaseTypes, runtime_initialize_Lean_Compiler_LCNF_Irrelevant] meta [];
     forward [
-        l_Lean_Compiler_LCNF_setHasTrivialStructure_x3f(O, O, O) -> O; // Lean.Compiler.LCNF.setHasTrivialStructure? def (TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_setHasTrivialStructure_x3f___boxed(O, O, O, O) -> O; // Lean.Compiler.LCNF.setHasTrivialStructure? (boxed)
     ];
     aliases [];
     globals [l_Lean_Compiler_LCNF_monoTypeExt, l___private_Lean_Compiler_LCNF_MonoTypes_0__Lean_Compiler_LCNF_trivialStructureInfoExt];
@@ -4155,6 +4161,14 @@ lean_obj::export! {
     port "Lean.Compiler.LCNF.hasTrivialStructure?" = crate::lcnf::mono_types::has_trivial_structure_q {
         fn l_Lean_Compiler_LCNF_hasTrivialStructure_x3f(x0: lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: void) -> eio lean_types::Option<lean_types::lean::compiler::lcnf::irrelevant::TrivialStructureInfo> via lean_types::monad::CoreM<'_>;
         boxed l_Lean_Compiler_LCNF_hasTrivialStructure_x3f___boxed;
+    }
+    port "Lean.Compiler.LCNF.setHasTrivialStructure?" = crate::lcnf::mono_types::set_has_trivial_structure_q {
+        fn l_Lean_Compiler_LCNF_setHasTrivialStructure_x3f(x0: lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: void) -> eio () via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_Compiler_LCNF_setHasTrivialStructure_x3f___boxed;
+    }
+    port "Lean.Compiler.LCNF.setHasTrivialStructure?._lam_0" = crate::lcnf::mono_types::set_has_trivial_structure_q_lam_0 {
+        fn l_Lean_Compiler_LCNF_setHasTrivialStructure_x3f___lam__0(x0: lean_obj::Obj, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Compiler_LCNF_setHasTrivialStructure_x3f___lam__0___boxed;
     }
     port "Lean.Compiler.LCNF.getOtherDeclMonoType" = crate::lcnf::mono_types::get_other_decl_mono_type {
         fn l_Lean_Compiler_LCNF_getOtherDeclMonoType(x0: lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::CoreM<'_>;
@@ -5363,8 +5377,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Compiler_LCNF_ReduceJpArity, runtime_initialize_Lean_Compiler_LCNF_Simp_Basic, runtime_initialize_Lean_Compiler_LCNF_Simp_FunDeclInfo, runtime_initialize_Lean_Compiler_LCNF_Simp_JpCases, runtime_initialize_Lean_Compiler_LCNF_Simp_Config, runtime_initialize_Lean_Compiler_LCNF_Simp_InlineCandidate, runtime_initialize_Lean_Compiler_LCNF_Simp_SimpM, runtime_initialize_Lean_Compiler_LCNF_Simp_Main, runtime_initialize_Lean_Compiler_LCNF_Simp_InlineProj, runtime_initialize_Lean_Compiler_LCNF_Simp_DefaultAlt, runtime_initialize_Lean_Compiler_LCNF_Simp_SimpValue, runtime_initialize_Lean_Compiler_LCNF_Simp_Used] meta [];
     forward [
-        l_Lean_Compiler_LCNF_simp(O, O, u8) -> O; // Lean.Compiler.LCNF.simp def (Object, TObject, UInt8) : Object
-        l_Lean_Compiler_LCNF_simp___boxed(O, O, O) -> O; // Lean.Compiler.LCNF.simp (boxed)
     ];
     aliases [];
     globals [];
@@ -5377,6 +5389,18 @@ lean_obj::export! {
     port "_private.Lean.Compiler.LCNF.Simp.0.Lean.Compiler.LCNF.Decl.simp.go" = crate::lcnf::simp::decl_simp_go {
         fn l___private_Lean_Compiler_LCNF_Simp_0__Lean_Compiler_LCNF_Decl_simp_go(x0: lean_types::lean::compiler::lcnf::basic::Decl, x1: lean_types::lean::compiler::lcnf::simp::config::Config, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::lean::compiler::lcnf::basic::Decl via lean_types::monad::CompilerM<'_>;
         boxed l___private_Lean_Compiler_LCNF_Simp_0__Lean_Compiler_LCNF_Decl_simp_go___boxed;
+    }
+    port "Lean.Compiler.LCNF.simp" = crate::lcnf::pass_ctors::simp_pass {
+        fn l_Lean_Compiler_LCNF_simp(x0: lean_types::lean::compiler::lcnf::simp::config::Config, x1: lean_obj::Nat, x2: u8 as lean_types::lean::compiler::lcnf::compiler_m::Phase) -> lean_types::lean::compiler::lcnf::pass_manager::Pass;
+        boxed l_Lean_Compiler_LCNF_simp___boxed;
+    }
+    port "Lean.Compiler.LCNF.simp._lam_1" = crate::lcnf::pass_ctors::simp_lam_1 {
+        fn l_Lean_Compiler_LCNF_simp___lam__1(x0: u8, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: _ O) -> lean_obj::Obj;
+        boxed l_Lean_Compiler_LCNF_simp___lam__1___boxed;
+    }
+    port "Lean.Compiler.LCNF.simp._lam_0" = crate::lcnf::pass_ctors::simp_lam_0 {
+        fn l_Lean_Compiler_LCNF_simp___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_obj::Obj via lean_types::monad::CompilerM<'_>;
+        boxed l_Lean_Compiler_LCNF_simp___lam__0___boxed;
     }
     port "_private.Lean.Compiler.LCNF.Simp.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.Simp.1672504145._hygCtx._hyg.2" = crate::lcnf_trace_startup::init_fn_simp {
         fn l___private_Lean_Compiler_LCNF_Simp_0__Lean_Compiler_LCNF_initFn_00___x40_Lean_Compiler_LCNF_Simp_1672504145____hygCtx___hyg_2_(x0: void) -> eio ();

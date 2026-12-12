@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 61a4fd879fe0e4fa
+//! ports.txt fingerprint: 8b445832bf9a2593
 
 lean_obj::export! {
     module lean_meta_tactic_grind = "Lean.Meta.Tactic.Grind";
@@ -13079,6 +13079,12 @@ lean_obj::export! {
         fn l_Lean_Meta_Grind_instCoeFunVarRenameForallVar___lam__0(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
         boxed l_Lean_Meta_Grind_instCoeFunVarRenameForallVar___lam__0___boxed;
     }
+}
+
+lean_obj::export! {
+    pending lean_meta_tactic_grind_arith_types_pending;
+    global l_Lean_Meta_Grind_Arith_instInhabitedState = crate::derived::lean_meta_grind_arith_inst_inhabited_state;
+    global l_Lean_Meta_Grind_Arith_instInhabitedState_default = crate::derived::lean_meta_grind_arith_inst_inhabited_state_default;
 }
 
 lean_obj::export! {

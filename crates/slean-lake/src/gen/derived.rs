@@ -1768,6 +1768,156 @@ pub fn lake_inst_inhabited_lean_lib_config_default<A1: lean_obj::Value>(x_1: A1)
     x_15.make_mut().expect("a new constructor").set_u8(3, x_12);
     x_15
 }
+/// `Lake.instInhabitedLeanExeConfig`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lake_inst_inhabited_lean_exe_config<A1: lean_obj::Value>(x_1: A1) -> lean_obj::Obj {
+    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
+    let x_2: lean_obj::Obj = call_l_lake_instinhabitedleanexeconfig_default(x_1.clone());
+    x_2
+}
+/// `Lake.instInhabitedLeanExeConfig.default`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lake_inst_inhabited_lean_exe_config_default<A1: lean_obj::Value>(x_1: A1) -> lean_obj::Obj {
+    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
+    let x_2: lean_obj::Obj = K_L_LAKE_INSTINHABITEDLEANEXECONFIG_DEFAULT___CLOSED__0
+        .get()
+        .clone();
+    let x_3: lean_obj::Obj = G_L_LAKE_INSTINHABITEDLEANCONFIG_DEFAULT.get().clone();
+    let x_4: lean_obj::Obj = K_L_LAKE_INSTINHABITEDLEANEXECONFIG_DEFAULT___CLOSED__1
+        .get()
+        .clone();
+    let x_5: lean_obj::Obj = K_L_LAKE_INSTINHABITEDLEANEXECONFIG_DEFAULT___CLOSED__2
+        .get()
+        .clone();
+    let x_6: u8 = 0u8;
+    let x_7: lean_obj::Obj = {
+        let (i1_1, i1_2, i1_3): (lean_obj::Obj, u8, lean_obj::Obj) =
+            (x_5.clone(), x_6, x_1.clone());
+        match i1_3
+            .unbox()
+            .unwrap_or_else(|| usize::from(i1_3.tag().expect("an object")))
+        {
+            0 => {
+                let i1_4: lean_obj::Obj = K_L_LEAN_NAME_TOSTRINGWITHSEP___AT___00LEAN_NAME_TOSTRINGWITHSEP___AT___00LAKE_INSTINHABITEDLEANEXECONFIG_DEFAULT_SPEC__0_SPEC__0___CLOSED__0.get().clone();
+                i1_4
+            }
+            1 => {
+                let i1_5: lean_obj::Obj = i1_3.ctor().expect("a constructor").field(0).clone();
+                let i1_6: lean_obj::Obj = i1_3.ctor().expect("a constructor").field(1).clone();
+                let i1_7: u8 = 0u8;
+                match i1_5
+                    .unbox()
+                    .unwrap_or_else(|| usize::from(i1_5.tag().expect("an object")))
+                {
+                    0 => {
+                        let i1_8: lean_obj::Obj = call_l_private_init_data_tostring_name_0_lean_name_tostringwithsep_maybeescape(i1_2, i1_6.clone(), i1_7);
+                        i1_8
+                    }
+                    _ => {
+                        let i1_9: lean_obj::Obj = call_l_lean_name_tostringwithsep_at_00lake_instinhabitedleanexeconfig_default_spec_0(&i1_1, i1_2, i1_5.clone());
+                        let i1_10: lean_obj::Obj =
+                            lean_obj::Value::into_obj(lean_obj::LString::new(
+                                &[
+                                    <lean_obj::LString as lean_obj::Value>::cast_ref(
+                                        std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_9),
+                                    )
+                                    .as_str(),
+                                    <lean_obj::LString as lean_obj::Value>::cast_ref(
+                                        std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_1),
+                                    )
+                                    .as_str(),
+                                ]
+                                .concat(),
+                            ));
+                        let i1_11: lean_obj::Obj = call_l_private_init_data_tostring_name_0_lean_name_tostringwithsep_maybeescape(i1_2, i1_6.clone(), i1_7);
+                        let i1_12: lean_obj::Obj =
+                            lean_obj::Value::into_obj(lean_obj::LString::new(
+                                &[
+                                    <lean_obj::LString as lean_obj::Value>::cast_ref(
+                                        std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_10),
+                                    )
+                                    .as_str(),
+                                    <lean_obj::LString as lean_obj::Value>::cast_ref(
+                                        std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_11),
+                                    )
+                                    .as_str(),
+                                ]
+                                .concat(),
+                            ));
+                        i1_12
+                    }
+                }
+            }
+            2 => {
+                let i1_13: lean_obj::Obj = i1_3.ctor().expect("a constructor").field(0).clone();
+                match i1_13
+                    .unbox()
+                    .unwrap_or_else(|| usize::from(i1_13.tag().expect("an object")))
+                {
+                    0 => {
+                        let i1_14: lean_obj::Obj =
+                            i1_3.ctor().expect("a constructor").field(1).clone();
+                        let i1_15: lean_obj::Obj = call_l_nat_reprfast(i1_14.clone());
+                        i1_15
+                    }
+                    _ => {
+                        let i1_16: lean_obj::Obj =
+                            i1_3.ctor().expect("a constructor").field(1).clone();
+                        let i1_17: lean_obj::Obj = call_l_lean_name_tostringwithsep_at_00lean_name_tostringwithsep_at_00lake_instinhabitedleanexeconfig_default_spec_0_spec_0(&i1_1, i1_2, i1_13.clone());
+                        let i1_18: lean_obj::Obj =
+                            lean_obj::Value::into_obj(lean_obj::LString::new(
+                                &[
+                                    <lean_obj::LString as lean_obj::Value>::cast_ref(
+                                        std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_17),
+                                    )
+                                    .as_str(),
+                                    <lean_obj::LString as lean_obj::Value>::cast_ref(
+                                        std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_1),
+                                    )
+                                    .as_str(),
+                                ]
+                                .concat(),
+                            ));
+                        let i1_19: lean_obj::Obj = call_l_nat_reprfast(i1_16.clone());
+                        let i1_20: lean_obj::Obj =
+                            lean_obj::Value::into_obj(lean_obj::LString::new(
+                                &[
+                                    <lean_obj::LString as lean_obj::Value>::cast_ref(
+                                        std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_18),
+                                    )
+                                    .as_str(),
+                                    <lean_obj::LString as lean_obj::Value>::cast_ref(
+                                        std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_19),
+                                    )
+                                    .as_str(),
+                                ]
+                                .concat(),
+                            ));
+                        i1_20
+                    }
+                }
+            }
+            _ => unreachable!("a constructor the case lists"),
+        }
+    };
+    let x_8: lean_obj::Obj = K_L_LAKE_INSTINHABITEDLEANEXECONFIG_DEFAULT___CLOSED__3
+        .get()
+        .clone();
+    let mut x_9: lean_obj::Obj = lean_obj::Obj::new_ctor(
+        0,
+        [
+            x_3.clone(),
+            x_4.clone(),
+            x_1.clone(),
+            x_7.clone(),
+            x_8.clone(),
+            x_8.clone(),
+            x_2.clone(),
+        ],
+        1,
+    )
+    .finish();
+    x_9.make_mut().expect("a new constructor").set_u8(0, x_6);
+    x_9
+}
 /// `Lake.SavedTrace.invalid.elim`: a derived instance of a parametric type (its IR, straight-line).
 pub fn lake_saved_trace_invalid_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
     x_2: A2,
@@ -11441,6 +11591,33 @@ pub fn lake_inst_repr_lean_config_repr_red_arg<A1: lean_obj::Value>(x_1: A1) -> 
     x_198.make_mut().expect("a new constructor").set_u8(0, x_26);
     x_198
 }
+/// `Lake.instInhabitedLeanExeConfig.default._lam_0`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lake_inst_inhabited_lean_exe_config_default_lam_0<A1: lean_types::BoxedScalar>(
+    x_1: A1,
+) -> lean_obj::Obj {
+    let x_1: u8 = lean_types::BoxedScalar::to_bits(x_1) as u8;
+    let jp_1 = |x_2: lean_obj::Obj| {
+        let _x_3: lean_obj::Obj = lean_obj::Obj::boxed(1);
+        let x_4: lean_obj::Obj =
+            lean_obj::Value::into_obj(lean_obj::LArray::<lean_obj::Obj>::new());
+        let x_5: lean_obj::Obj = lean_obj::Value::into_obj(
+            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(x_4.clone())
+                .push(x_2.clone()),
+        );
+        x_5
+    };
+    match x_1 as usize {
+        0 => {
+            let x_6: lean_obj::Obj = G_L_LAKE_MODULE_OFACET.get().clone();
+            jp_1(x_6.clone())
+        }
+        1 => {
+            let x_7: lean_obj::Obj = G_L_LAKE_MODULE_OEXPORTFACET.get().clone();
+            jp_1(x_7.clone())
+        }
+        _ => unreachable!("a constructor the case lists"),
+    }
+}
 /// `Lake.instInhabitedLeanLibConfig.default._lam_0`: a derived instance of a parametric type (its IR, straight-line).
 pub fn lake_inst_inhabited_lean_lib_config_default_lam_0<A1: lean_types::BoxedScalar>(
     x_1: A1,
@@ -14463,6 +14640,34 @@ static K_L_LAKE_INSTINHABITEDFACETCONFIG_DEFAULT___REDARG___LAM__0___CLOSED__3: 
     x_5.make_mut().expect("a new constructor").set_u8(0, x_1);
     x_5
 });
+/// `Lake.instInhabitedLeanExeConfig.default._closed_0`, a closed term the lambdas read, built once.
+static K_L_LAKE_INSTINHABITEDLEANEXECONFIG_DEFAULT___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> =
+    lean_obj::LeanLazy::new(|| {
+        let x_1: lean_obj::Obj = lean_obj::Value::into_obj(
+            pap_l_lake_instinhabitedleanexeconfig_default_lam_0_boxed_0(),
+        );
+        x_1
+    });
+/// `Lake.instInhabitedLeanExeConfig.default._closed_1`, a closed term the lambdas read, built once.
+static K_L_LAKE_INSTINHABITEDLEANEXECONFIG_DEFAULT___CLOSED__1: lean_obj::LeanLazy<lean_obj::Obj> =
+    lean_obj::LeanLazy::new(|| {
+        let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("."));
+        x_1
+    });
+/// `Lake.instInhabitedLeanExeConfig.default._closed_2`, a closed term the lambdas read, built once.
+static K_L_LAKE_INSTINHABITEDLEANEXECONFIG_DEFAULT___CLOSED__2: lean_obj::LeanLazy<lean_obj::Obj> =
+    lean_obj::LeanLazy::new(|| {
+        let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("-"));
+        x_1
+    });
+/// `Lake.instInhabitedLeanExeConfig.default._closed_3`, a closed term the lambdas read, built once.
+static K_L_LAKE_INSTINHABITEDLEANEXECONFIG_DEFAULT___CLOSED__3: lean_obj::LeanLazy<lean_obj::Obj> =
+    lean_obj::LeanLazy::new(|| {
+        let _x_1: lean_obj::Obj = lean_obj::Obj::boxed(0);
+        let x_2: lean_obj::Obj =
+            lean_obj::Value::into_obj(lean_obj::LArray::<lean_obj::Obj>::new());
+        x_2
+    });
 /// `Lake.instInhabitedLeanInstall.default._closed_13`, a closed term the lambdas read, built once.
 static K_L_LAKE_INSTINHABITEDLEANINSTALL_DEFAULT___CLOSED__13: lean_obj::LeanLazy<lean_obj::Obj> =
     lean_obj::LeanLazy::new(|| {
@@ -18551,6 +18756,11 @@ static K_L_LEAN_NAMEMAP_FROMJSON_X3F___AT___00LEAN_JSON_GETOBJVALAS_X3F___AT___0
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("expected a `NameMap`, got '"));
     x_1
 });
+/// `Lean.Name.toStringWithSep._at_.Lean.Name.toStringWithSep._at_.Lake.instInhabitedLeanExeConfig.default.spec_0.spec_0._closed_0`, a closed term the lambdas read, built once.
+static K_L_LEAN_NAME_TOSTRINGWITHSEP___AT___00LEAN_NAME_TOSTRINGWITHSEP___AT___00LAKE_INSTINHABITEDLEANEXECONFIG_DEFAULT_SPEC__0_SPEC__0___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("[anonymous]"));
+    x_1
+});
 /// `Lean.Name.toStringWithToken._closed_0`, a closed term the lambdas read, built once.
 static K_L_LEAN_NAME_TOSTRINGWITHTOKEN___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> =
     lean_obj::LeanLazy::new(|| {
@@ -20509,6 +20719,7 @@ lean_obj::import! {
     fn call_l_lake_instdecidableeqsemvercore_deceq(a0: &lean_obj::Obj, a1: &lean_obj::Obj) -> u8 = "l_Lake_instDecidableEqSemVerCore_decEq";
     fn call_l_lake_instdecidableeqstdver_deceq(a0: &lean_obj::Obj, a1: &lean_obj::Obj) -> u8 = "l_Lake_instDecidableEqStdVer_decEq";
     fn call_l_lake_instdecidableeqtoolchainver_deceq(a0: lean_obj::Obj, a1: lean_obj::Obj) -> u8 = "l_Lake_instDecidableEqToolchainVer_decEq";
+    fn call_l_lake_instinhabitedleanexeconfig_default(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lake_instInhabitedLeanExeConfig_default";
     fn call_l_lake_instinhabitedleanlibconfig_default(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lake_instInhabitedLeanLibConfig_default";
     fn call_l_lake_instreprartifact_repr_redarg(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lake_instReprArtifact_repr___redArg";
     fn call_l_lake_instreprartifactdescr_repr_redarg(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lake_instReprArtifactDescr_repr___redArg";
@@ -20539,6 +20750,8 @@ lean_obj::import! {
     fn call_l_lean_name_num_override(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_num___override";
     fn call_l_lean_name_reprprec(a0: lean_obj::Obj, a1: &lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_reprPrec";
     fn call_l_lean_name_str_override(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_str___override";
+    fn call_l_lean_name_tostringwithsep_at_00lake_instinhabitedleanexeconfig_default_spec_0(a0: &lean_obj::Obj, a1: u8, a2: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_toStringWithSep___at___00Lake_instInhabitedLeanExeConfig_default_spec__0";
+    fn call_l_lean_name_tostringwithsep_at_00lean_name_tostringwithsep_at_00lake_instinhabitedleanexeconfig_default_spec_0_spec_0(a0: &lean_obj::Obj, a1: u8, a2: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_toStringWithSep___at___00Lean_Name_toStringWithSep___at___00Lake_instInhabitedLeanExeConfig_default_spec__0_spec__0";
     fn call_l_lean_name_tostringwithsep_at_00lean_name_tostringwithtoken_at_00lean_name_tostring_spec_0_spec_0(a0: &lean_obj::Obj, a1: u8, a2: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_toStringWithSep___at___00Lean_Name_toStringWithToken___at___00Lean_Name_toString_spec__0_spec__0";
     fn call_l_lean_namemap_tojson_at_00_private_lake_load_lean_elab_0_lake_insttojsonconfigtrace_tojson_spec_0(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_NameMap_toJson___at___00__private_Lake_Load_Lean_Elab_0__Lake_instToJsonConfigTrace_toJson_spec__0";
     fn call_l_lean_syntax_instrepr_repr(a0: lean_obj::Obj, a1: &lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Syntax_instRepr_repr";
@@ -20551,6 +20764,7 @@ lean_obj::import! {
     fn call_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00lean_array_tojson_at_00_private_lake_cli_main_0_lake_lake_insttojsonreservoirconfig_tojson_spec_3_spec_4(a0: usize, a1: usize, a2: lean_obj::Obj) -> lean_obj::Obj = "l___private_Init_Data_Array_Basic_0__Array_mapMUnsafe_map___at___00Lean_Array_toJson___at___00__private_Lake_CLI_Main_0__Lake_lake_instToJsonReservoirConfig_toJson_spec__3_spec__4";
     fn call_l_private_init_data_list_impl_0_list_flatmaptr_go_at_00_private_lake_cli_main_0_lake_lake_insttojsonreservoirconfig_tojson_spec_5(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l___private_Init_Data_List_Impl_0__List_flatMapTR_go___at___00__private_Lake_CLI_Main_0__Lake_lake_instToJsonReservoirConfig_toJson_spec__5";
     fn call_l_private_init_data_list_impl_0_list_flatmaptr_go_at_00_private_lake_load_lean_elab_0_lake_insttojsonconfigtrace_tojson_spec_1(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l___private_Init_Data_List_Impl_0__List_flatMapTR_go___at___00__private_Lake_Load_Lean_Elab_0__Lake_instToJsonConfigTrace_toJson_spec__1";
+    fn call_l_private_init_data_tostring_name_0_lean_name_tostringwithsep_maybeescape(a0: u8, a1: lean_obj::Obj, a2: u8) -> lean_obj::Obj = "l___private_Init_Data_ToString_Name_0__Lean_Name_toStringWithSep_maybeEscape";
     fn call_l_private_init_data_tostring_name_0_lean_name_tostringwithtoken_maybepseudosyntax(a0: &lean_obj::Obj) -> u8 = "l___private_Init_Data_ToString_Name_0__Lean_Name_toStringWithToken_maybePseudoSyntax";
     fn call_l_repr_addappparen(a0: lean_obj::Obj, a1: &lean_obj::Obj) -> lean_obj::Obj = "l_Repr_addAppParen";
     fn call_l_std_dtreemap_internal_impl_foldlm_at_00lean_namemap_fromjson_x3f_at_00lean_json_getobjvalas_x3f_at_00_private_lake_load_lean_elab_0_lake_instfromjsonconfigtrace_fromjson_spec_4_spec_4_spec_5(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Std_DTreeMap_Internal_Impl_foldlM___at___00Lean_NameMap_fromJson_x3f___at___00Lean_Json_getObjValAs_x3f___at___00__private_Lake_Load_Lean_Elab_0__Lake_instFromJsonConfigTrace_fromJson_spec__4_spec__4_spec__5";
@@ -20560,6 +20774,7 @@ lean_obj::import! {
     pap fn pap_l_lake_check_instreprconfig_repr_boxed_0() -> lean_obj::closure::Closure = "l_Lake_Check_instReprConfig_repr___boxed" / 2;
     pap fn pap_l_lake_instinhabitedfacetconfig_default_redarg_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lake_instInhabitedFacetConfig_default___redArg___lam__0___boxed" / 8;
     pap fn pap_l_lake_instinhabitedfacetconfig_default_redarg_lam_1_boxed_0() -> lean_obj::closure::Closure = "l_Lake_instInhabitedFacetConfig_default___redArg___lam__1___boxed" / 2;
+    pap fn pap_l_lake_instinhabitedleanexeconfig_default_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lake_instInhabitedLeanExeConfig_default___lam__0___boxed" / 1;
     pap fn pap_l_lake_instinhabitedleanlibconfig_default_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lake_instInhabitedLeanLibConfig_default___lam__0___boxed" / 1;
     pap fn pap_l_lake_instinhabitedpattern_default_1_redarg_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lake_instInhabitedPattern_default__1___redArg___lam__0___boxed" / 1;
     pap fn pap_l_lake_instinhabitedpostupdatehook_default_redarg_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lake_instInhabitedPostUpdateHook_default___redArg___lam__0___boxed" / 4;

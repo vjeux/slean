@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: be055baeb0c42ba3
+//! ports.txt fingerprint: 9eb93b6c178583a8
 
 lean_obj::export! {
     module lean_elab = "Lean.Elab";
@@ -6894,6 +6894,17 @@ lean_obj::export! {
         fn l___private_Lean_Elab_Parallel_0__IO_iterTasks(x0: _ O, x1: &lean_types::List<lean_types::Task<lean_obj::Obj>>) -> lean_types::init::data::iterators::basic::IterM<lean_types::lean::elab::parallel::TaskIterator<lean_obj::Obj>, lean_obj::Obj, lean_obj::Obj>;
         boxed l___private_Lean_Elab_Parallel_0__IO_iterTasks___boxed;
         red_arg l___private_Lean_Elab_Parallel_0__IO_iterTasks___redArg(x1 borrowed) boxed l___private_Lean_Elab_Parallel_0__IO_iterTasks___redArg___boxed;
+    }
+    port "_private.Lean.Elab.Parallel.0.Std.Iterators.Types.Internal.instIteratorTaskIteratorBaseIO._redArg._lam_0" = crate::parallel::task_iterator_step {
+        fn l___private_Lean_Elab_Parallel_0__Std_Iterators_Types_Internal_instIteratorTaskIteratorBaseIO___redArg___lam__0(x0: lean_obj::Obj, x1: void) -> lean_obj::Obj;
+        boxed l___private_Lean_Elab_Parallel_0__Std_Iterators_Types_Internal_instIteratorTaskIteratorBaseIO___redArg___lam__0___boxed;
+    }
+    port "_private.Lean.Elab.Parallel.0.Std.Iterators.Types.Internal.instIteratorTaskIteratorBaseIO._redArg" = crate::parallel::inst_iterator_task_iterator_red_arg {
+        fn l___private_Lean_Elab_Parallel_0__Std_Iterators_Types_Internal_instIteratorTaskIteratorBaseIO___redArg(x0: void) -> lean_obj::Obj;
+        boxed l___private_Lean_Elab_Parallel_0__Std_Iterators_Types_Internal_instIteratorTaskIteratorBaseIO___redArg___boxed;
+    }
+    port "_private.Lean.Elab.Parallel.0.Std.Iterators.Types.Internal.instIteratorTaskIteratorBaseIO" = crate::parallel::inst_iterator_task_iterator {
+        fn l___private_Lean_Elab_Parallel_0__Std_Iterators_Types_Internal_instIteratorTaskIteratorBaseIO(x0: _ O) -> lean_types::init::data::iterators::basic::Iterator<lean_types::lean::elab::parallel::TaskIterator<lean_obj::Obj>, lean_obj::Obj>;
     }
     port "Lean.Core.CoreM.par" = crate::parallel::core_par {
         fn l_Lean_Core_CoreM_par(x0: _ O, x1: lean_types::List<lean_obj::Obj>, x2: slot, x3: slot cell, x4: void) -> eio lean_types::List<lean_types::init::prelude::Except<lean_types::lean::exception::Exception, lean_types::Prod<lean_obj::Obj, lean_types::lean::core_m::SavedState>>> via lean_types::monad::CoreM<'_>;
