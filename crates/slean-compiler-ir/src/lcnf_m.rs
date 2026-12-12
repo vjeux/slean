@@ -531,13 +531,21 @@ pub(crate) fn param_update_borrow(m: &mut CompilerM<'_>, p: &Param, borrow: bool
 /// `mkFreshFVarId` (CoreM's name generator: its current name, then advanced).
 pub(crate) fn mk_fresh_fvar_id(m: &mut CompilerM<'_>) -> FVarId {
     use lean_types::init::meta_types::NameGeneratorApi as _;
-    use lean_types::lean::core_m::StateApi as _;
+    // The generator moved out of the state (field 2), so that `next` updates it in place when
+    // nothing else holds it, as slean-meta's `mkFreshId` does (spec 021 FR10).
     let mut out = None;
     m.inner_mut().state().update(|s| {
-        let g = s.ngen().clone();
-        out = Some(Name::num(g.name_prefix().clone(), g.idx().clone()));
-        let next = g.idx().add(&lean_obj::Nat::small(1));
-        s.with_ngen(g.with_idx(next))
+        let mut o = lean_obj::Value::into_obj(s);
+        {
+            let mut sm = o.make_mut().expect("Core.State: a constructor");
+            let g = <lean_types::init::meta_types::NameGenerator as lean_obj::Value>::from_obj(
+                sm.take(2),
+            );
+            out = Some(Name::num(g.name_prefix().clone(), g.idx().clone()));
+            let next = g.idx().add(&lean_obj::Nat::small(1));
+            sm.set(2, lean_obj::Value::into_obj(g.with_idx(next)));
+        }
+        <lean_types::lean::core_m::State as lean_obj::Value>::from_obj(o)
     });
     FVarId::mk(out.expect("set by the update"))
 }
