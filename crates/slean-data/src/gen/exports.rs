@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 74039fa37d9abc44
+//! ports.txt fingerprint: 458a32a2d21d9df4
 
 lean_obj::export! {
     module lean = "Lean";
@@ -11599,9 +11599,12 @@ lean_obj::export! {
         l_Lean_PostprocessTraces_TraceTree_toMessageData(O) -> O; // Lean.PostprocessTraces.TraceTree.toMessageData def (Object) : Object
         l_Lean_PostprocessTraces_TraceTree_withChildren(O, O) -> O; // Lean.PostprocessTraces.TraceTree.withChildren def (Object, Object) : Object
     ];
-    aliases [l_Lean_PostprocessTraces_instInhabitedTracePostprocessor];
-    globals [l_Lean_PostprocessTraces_instInhabitedTraceTree];
+    aliases [];
+    globals [];
     scalar_globals [];
+    init_steps runtime [constant l_Lean_PostprocessTraces_instInhabitedTraceTree "Lean.PostprocessTraces.instInhabitedTraceTree"] meta [];
+    global l_Lean_PostprocessTraces_instInhabitedTracePostprocessor = crate::gen_constants::c_l_lean_postprocesstraces_instinhabitedtracepostprocessor;
+    global l_Lean_PostprocessTraces_instInhabitedTraceTree = crate::gen_constants::c_l_lean_postprocesstraces_instinhabitedtracetree;
 }
 
 lean_obj::export! {
@@ -11616,10 +11619,11 @@ lean_obj::export! {
         l_Lean_Elab_PostprocessTraces_elabPostprocessTraces(O, O, O) -> O; // Lean.Elab.PostprocessTraces.elabPostprocessTraces def (TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Elab_PostprocessTraces_elabPostprocessTraces___boxed(O, O, O, O) -> O; // Lean.Elab.PostprocessTraces.elabPostprocessTraces (boxed)
     ];
-    aliases [l_Lean_PostprocessTraces_postprocessTracesCmd];
+    aliases [];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
+    global l_Lean_PostprocessTraces_postprocessTracesCmd = crate::gen_constants::c_l_lean_postprocesstraces_postprocesstracescmd;
 }
 
 lean_obj::export! {
@@ -13816,8 +13820,9 @@ lean_obj::export! {
         l_Lean_Firefox_instToJsonThread_toJson(O) -> O; // Lean.Firefox.instToJsonThread.toJson def (Object) : TObject
     ];
     aliases [l_Lean_Firefox_instFromJsonProfile, l_Lean_Firefox_instFromJsonProfileMeta, l_Lean_Firefox_instFromJsonSamplesTable, l_Lean_Firefox_instFromJsonThread, l_Lean_Firefox_instToJsonProfile, l_Lean_Firefox_instToJsonProfileMeta, l_Lean_Firefox_instToJsonSamplesTable, l_Lean_Firefox_instToJsonThread];
-    globals [l_WellFounded_opaqueFix_u2083___at___00__private_Lean_Util_Profiler_0__Lean_Firefox_collideThreads_collideSamples_spec__0___redArg___boxed__const__1, l___private_Init_Data_Array_QSort_Basic_0__Array_qsort_sort___at___00Lean_Firefox_Profile_export_spec__6___redArg___closed__0___boxed__const__1, l___private_Lean_Util_Profiler_0__Lean_Firefox_addTrace_go___boxed__const__1];
+    globals [];
     scalar_globals [];
+    init_steps runtime [constant l_Lean_Firefox_instInhabitedMilliseconds_default "Lean.Firefox.instInhabitedMilliseconds.default" f64, constant l_Lean_Firefox_instInhabitedMilliseconds "Lean.Firefox.instInhabitedMilliseconds" f64, constant l___private_Lean_Util_Profiler_0__Lean_Firefox_addTrace_go___boxed__const__1 "_private.Lean.Util.Profiler.0.Lean.Firefox.addTrace.go._boxed_const_1", constant l_WellFounded_opaqueFix_u2083___at___00__private_Lean_Util_Profiler_0__Lean_Firefox_collideThreads_collideSamples_spec__0___redArg___boxed__const__1 "WellFounded.opaqueFix₃._at_._private.Lean.Util.Profiler.0.Lean.Firefox.collideThreads.collideSamples.spec_0._redArg._boxed_const_1", constant l___private_Init_Data_Array_QSort_Basic_0__Array_qsort_sort___at___00Lean_Firefox_Profile_export_spec__6___redArg___closed__0___boxed__const__1 "_private.Init.Data.Array.QSort.Basic.0.Array.qsort.sort._at_.Lean.Firefox.Profile.export.spec_6._redArg._closed_0._boxed_const_1"] meta [];
     port "Lean.Firefox.instFromJsonCategory.fromJson" = crate::derived::lean_firefox_inst_from_json_category_from_json {
         fn l_Lean_Firefox_instFromJsonCategory_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::util::profiler::Category>;
     }
@@ -13902,6 +13907,9 @@ lean_obj::export! {
     global l_Lean_Firefox_instToJsonMicroseconds = crate::util::profiler::inst_to_json_microseconds;
     global l_Lean_Firefox_instFromJsonMicroseconds = crate::util::profiler::inst_from_json_microseconds;
     global l_Lean_Firefox_categories = crate::gen_constants::c_l_lean_firefox_categories;
+    global l_WellFounded_opaqueFix_u2083___at___00__private_Lean_Util_Profiler_0__Lean_Firefox_collideThreads_collideSamples_spec__0___redArg___boxed__const__1 = crate::gen_constants::c_l_wellfounded_opaquefix_u2083_at_00_private_lean_util_profiler_0_lean_firefox_collidethreads_collidesamples_spec_0_redarg_boxed_const_1;
+    global l___private_Init_Data_Array_QSort_Basic_0__Array_qsort_sort___at___00Lean_Firefox_Profile_export_spec__6___redArg___closed__0___boxed__const__1 = crate::gen_constants::c_l_private_init_data_array_qsort_basic_0_array_qsort_sort_at_00lean_firefox_profile_export_spec_6_redarg_closed_0_boxed_const_1;
+    global l___private_Lean_Util_Profiler_0__Lean_Firefox_addTrace_go___boxed__const__1 = crate::gen_constants::c_l_private_lean_util_profiler_0_lean_firefox_addtrace_go_boxed_const_1;
 }
 
 lean_obj::export! {
@@ -15005,24 +15013,6 @@ lean_obj::export! {
     port "Lean.Level.mvar._override" = crate::vocab::level::mvar_override {
         fn l_Lean_Level_mvar___override(x0: lean_types::lean::level::LevelMVarId) -> lean_types::lean::level::Level;
     }
-}
-
-lean_obj::export! {
-    pending lean_postprocesstraces_basic_pending;
-    global l_Lean_PostprocessTraces_instInhabitedTracePostprocessor = crate::gen_constants::c_l_lean_postprocesstraces_instinhabitedtracepostprocessor;
-    global l_Lean_PostprocessTraces_instInhabitedTraceTree = crate::gen_constants::c_l_lean_postprocesstraces_instinhabitedtracetree;
-}
-
-lean_obj::export! {
-    pending lean_postprocesstraces_postprocesstracescommand_pending;
-    global l_Lean_PostprocessTraces_postprocessTracesCmd = crate::gen_constants::c_l_lean_postprocesstraces_postprocesstracescmd;
-}
-
-lean_obj::export! {
-    pending lean_util_profiler_pending;
-    global l_WellFounded_opaqueFix_u2083___at___00__private_Lean_Util_Profiler_0__Lean_Firefox_collideThreads_collideSamples_spec__0___redArg___boxed__const__1 = crate::gen_constants::c_l_wellfounded_opaquefix_u2083_at_00_private_lean_util_profiler_0_lean_firefox_collidethreads_collidesamples_spec_0_redarg_boxed_const_1;
-    global l___private_Init_Data_Array_QSort_Basic_0__Array_qsort_sort___at___00Lean_Firefox_Profile_export_spec__6___redArg___closed__0___boxed__const__1 = crate::gen_constants::c_l_private_init_data_array_qsort_basic_0_array_qsort_sort_at_00lean_firefox_profile_export_spec_6_redarg_closed_0_boxed_const_1;
-    global l___private_Lean_Util_Profiler_0__Lean_Firefox_addTrace_go___boxed__const__1 = crate::gen_constants::c_l_private_lean_util_profiler_0_lean_firefox_addtrace_go_boxed_const_1;
 }
 
 lean_obj::export! {

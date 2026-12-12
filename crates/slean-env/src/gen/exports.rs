@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 5425328664ccaff4
+//! ports.txt fingerprint: 8871a74cae34f082
 
 lean_obj::export! {
     module lean_adddecl = "Lean.AddDecl";
@@ -135,7 +135,7 @@ lean_obj::export! {
         l_Lean_instInhabitedParametricAttribute_default___redArg() -> O; // Lean.instInhabitedParametricAttribute.default._redArg def (Void) : Object
         l_Lean_instInhabitedParametricAttribute_default___redArg___boxed(O) -> O; // Lean.instInhabitedParametricAttribute.default._redArg (boxed)
     ];
-    aliases [l_Lean_instInhabitedAttributeImpl, l_Lean_instInhabitedAttributeImpl_default];
+    aliases [];
     globals [l_Lean_attributeExtension, l_Lean_attributeImplBuilderTableRef, l_Lean_attributeMapRef, l_Lean_instInhabitedTagAttribute, l_Lean_instInhabitedTagAttribute_default];
     scalar_globals [];
     port "Lean.instBEqAttributeApplicationTime.beq" = crate::derived::lean_inst_beq_attribute_application_time_beq {
@@ -447,6 +447,8 @@ lean_obj::export! {
         fn l_Lean_instMonadLiftImportMAttrM___lam__0(x0: _ O, x1: lean_obj::Obj, x2: slot, x3: slot cell, x4: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
         boxed l_Lean_instMonadLiftImportMAttrM___lam__0___boxed;
     }
+    global l_Lean_instInhabitedAttributeImpl = crate::gen_constants::c_l_lean_instinhabitedattributeimpl;
+    global l_Lean_instInhabitedAttributeImpl_default = crate::gen_constants::c_l_lean_instinhabitedattributeimpl_default;
 }
 
 lean_obj::export! {
@@ -1386,7 +1388,7 @@ lean_obj::export! {
     aliases [];
     globals [l_Lean_debug_skipKernelTC, l_Lean_defHeightOverrideExt, l_Lean_persistentEnvExtensionsRef, l___private_Lean_Environment_0__Lean_EnvExtension_envExtensionsRef, l___private_Lean_Environment_0__Lean_EnvExtension_numTrackedExtsRef];
     scalar_globals [];
-    init_steps runtime [init l___private_Lean_Environment_0__Lean_initFn_00___x40_Lean_Environment_811641457____hygCtx___hyg_4_ -> l_Lean_debug_skipKernelTC, constant l_Lean_instInhabitedEnvExtensionState "Lean.instInhabitedEnvExtensionState", constant l_Lean_instInhabitedModuleIdx "Lean.instInhabitedModuleIdx", constant l_Lean_EnvExtensionEntrySpec "Lean.EnvExtensionEntrySpec", constant l_Lean_instInhabitedEffectiveImport_default "Lean.instInhabitedEffectiveImport.default", constant l_Lean_instInhabitedEffectiveImport "Lean.instInhabitedEffectiveImport", constant l_Lean_Kernel_instInhabitedDiagnostics_default "Lean.Kernel.instInhabitedDiagnostics.default", constant l_Lean_Kernel_instInhabitedDiagnostics "Lean.Kernel.instInhabitedDiagnostics", constant l_Lean_Kernel_Environment___private__1 "Lean.Kernel.Environment._private_1", constant l_Lean_instInhabitedConstantKind_default "Lean.instInhabitedConstantKind.default" u8, constant l_Lean_instInhabitedConstantKind "Lean.instInhabitedConstantKind" u8, constant l_Lean_instInhabitedAsyncConstantInfo_default "Lean.instInhabitedAsyncConstantInfo.default", constant l_Lean_instInhabitedAsyncConstantInfo "Lean.instInhabitedAsyncConstantInfo", constant l_Lean_instInhabitedAsyncConsts_default "Lean.instInhabitedAsyncConsts.default", constant l___private_Lean_Environment_0__Lean_instInhabitedAsyncConsts "_private.Lean.Environment.0.Lean.instInhabitedAsyncConsts", constant l_Lean_Environment_instInhabitedVisibility_default "Lean.Environment.instInhabitedVisibility.default" u8, constant l_Lean_Environment_instInhabitedVisibility "Lean.Environment.instInhabitedVisibility" u8, constant l_Lean_EnvExtension_instInhabitedAsyncMode_default "Lean.EnvExtension.instInhabitedAsyncMode.default", constant l_Lean_EnvExtension_instInhabitedAsyncMode "Lean.EnvExtension.instInhabitedAsyncMode", init l___private_Lean_Environment_0__Lean_EnvExtension_initFn_00___x40_Lean_Environment_2748517946____hygCtx___hyg_2_ -> l___private_Lean_Environment_0__Lean_EnvExtension_envExtensionsRef, init l___private_Lean_Environment_0__Lean_EnvExtension_initFn_00___x40_Lean_Environment_2640339748____hygCtx___hyg_2_ -> l___private_Lean_Environment_0__Lean_EnvExtension_numTrackedExtsRef, constant l_Lean_instLEOLeanLevel "Lean.instLEOLeanLevel", constant l_Lean_instLTOLeanLevel "Lean.instLTOLeanLevel", init l___private_Lean_Environment_0__Lean_initFn_00___x40_Lean_Environment_948872833____hygCtx___hyg_2_ -> l_Lean_persistentEnvExtensionsRef, constant l_Lean_instInhabitedImportState_default "Lean.instInhabitedImportState.default", constant l_Lean_instInhabitedImportState "Lean.instInhabitedImportState", init l___private_Lean_Environment_0__Lean_initFn_00___x40_Lean_Environment_2925065011____hygCtx___hyg_2_ -> l_Lean_defHeightOverrideExt] meta [constant l_Lean_registerEnvExtension___auto__1 "Lean.registerEnvExtension._auto_1", constant l_Lean_PersistentEnvExtensionDescrCore_name___autoParam "Lean.PersistentEnvExtensionDescrCore.name._autoParam"];
+    init_steps runtime [init l___private_Lean_Environment_0__Lean_initFn_00___x40_Lean_Environment_811641457____hygCtx___hyg_4_ -> l_Lean_debug_skipKernelTC, constant l_Lean_instInhabitedEnvExtensionState "Lean.instInhabitedEnvExtensionState", constant l_Lean_instInhabitedModuleIdx "Lean.instInhabitedModuleIdx", constant l_Lean_EnvExtensionEntrySpec "Lean.EnvExtensionEntrySpec", constant l_Lean_instInhabitedEffectiveImport_default "Lean.instInhabitedEffectiveImport.default", constant l_Lean_instInhabitedEffectiveImport "Lean.instInhabitedEffectiveImport", constant l_Lean_Kernel_instInhabitedDiagnostics_default "Lean.Kernel.instInhabitedDiagnostics.default", constant l_Lean_Kernel_instInhabitedDiagnostics "Lean.Kernel.instInhabitedDiagnostics", constant l_Lean_Kernel_Environment___private__1 "Lean.Kernel.Environment._private_1", constant l_Lean_instInhabitedConstantKind_default "Lean.instInhabitedConstantKind.default" u8, constant l_Lean_instInhabitedConstantKind "Lean.instInhabitedConstantKind" u8, constant l_Lean_instInhabitedAsyncConstantInfo_default "Lean.instInhabitedAsyncConstantInfo.default", constant l_Lean_instInhabitedAsyncConstantInfo "Lean.instInhabitedAsyncConstantInfo", constant l_Lean_instInhabitedAsyncConsts_default "Lean.instInhabitedAsyncConsts.default", constant l___private_Lean_Environment_0__Lean_instInhabitedAsyncConsts "_private.Lean.Environment.0.Lean.instInhabitedAsyncConsts", constant l_Lean_Environment_instInhabitedVisibility_default "Lean.Environment.instInhabitedVisibility.default" u8, constant l_Lean_Environment_instInhabitedVisibility "Lean.Environment.instInhabitedVisibility" u8, constant l_Lean_EnvExtension_instInhabitedAsyncMode_default "Lean.EnvExtension.instInhabitedAsyncMode.default", constant l_Lean_EnvExtension_instInhabitedAsyncMode "Lean.EnvExtension.instInhabitedAsyncMode", init l___private_Lean_Environment_0__Lean_EnvExtension_initFn_00___x40_Lean_Environment_2748517946____hygCtx___hyg_2_ -> l___private_Lean_Environment_0__Lean_EnvExtension_envExtensionsRef, init l___private_Lean_Environment_0__Lean_EnvExtension_initFn_00___x40_Lean_Environment_2640339748____hygCtx___hyg_2_ -> l___private_Lean_Environment_0__Lean_EnvExtension_numTrackedExtsRef, constant l_Lean_instLEOLeanLevel "Lean.instLEOLeanLevel", constant l_Lean_instLTOLeanLevel "Lean.instLTOLeanLevel", init l___private_Lean_Environment_0__Lean_initFn_00___x40_Lean_Environment_948872833____hygCtx___hyg_2_ -> l_Lean_persistentEnvExtensionsRef, constant l_Lean_instInhabitedImportState_default "Lean.instInhabitedImportState.default", constant l_Lean_instInhabitedImportState "Lean.instInhabitedImportState", init l___private_Lean_Environment_0__Lean_initFn_00___x40_Lean_Environment_2925065011____hygCtx___hyg_2_ -> l_Lean_defHeightOverrideExt, constant l_Lean_getMaxHeight___boxed__const__1 "Lean.getMaxHeight._boxed_const_1" box u32 0] meta [constant l_Lean_registerEnvExtension___auto__1 "Lean.registerEnvExtension._auto_1", constant l_Lean_PersistentEnvExtensionDescrCore_name___autoParam "Lean.PersistentEnvExtensionDescrCore.name._autoParam"];
     port "Lean.instBEqAsyncBranch.beq" = crate::derived::lean_inst_beq_async_branch_beq {
         fn l_Lean_instBEqAsyncBranch_beq(x0: u8 as lean_types::lean::environment::AsyncBranch, x1: u8 as lean_types::lean::environment::AsyncBranch) -> bool;
         boxed l_Lean_instBEqAsyncBranch_beq___boxed;
@@ -2155,6 +2157,7 @@ lean_obj::export! {
     global l_Lean_instBEqModuleIdx = crate::gen_constants::c_l_lean_instbeqmoduleidx;
     global l_Lean_instHashableModuleIdx = crate::gen_constants::c_l_lean_insthashablemoduleidx;
     global l_Lean_instToStringModuleIdx = crate::gen_constants::c_l_lean_insttostringmoduleidx;
+    global l_Lean_getMaxHeight___boxed__const__1 = crate::gen_constants::c_l_lean_getmaxheight_boxed_const_1;
 }
 
 lean_obj::export! {
@@ -4329,7 +4332,7 @@ lean_obj::export! {
     phases runtime [runtime_initialize_Lean_Elab_InfoTree_Types, runtime_initialize_Init_Data_Format_Macro] meta [];
     forward [
     ];
-    aliases [l_Lean_instInhabitedPPFns, l_Lean_instInhabitedPPFns_default];
+    aliases [];
     globals [l_Lean_ppExt, l_Lean_ppFnsRef, l_Lean_pp_raw, l_Lean_pp_rawOnError, l_Lean_pp_raw_maxDepth, l_Lean_pp_raw_showInfo];
     scalar_globals [];
     init_steps runtime [init l___private_Lean_Util_PPExt_0__Lean_initFn_00___x40_Lean_Util_PPExt_2520900279____hygCtx___hyg_4_ -> l_Lean_pp_raw, init l___private_Lean_Util_PPExt_0__Lean_initFn_00___x40_Lean_Util_PPExt_2448793243____hygCtx___hyg_4_ -> l_Lean_pp_raw_showInfo, init l___private_Lean_Util_PPExt_0__Lean_initFn_00___x40_Lean_Util_PPExt_3942376209____hygCtx___hyg_4_ -> l_Lean_pp_raw_maxDepth, init l___private_Lean_Util_PPExt_0__Lean_initFn_00___x40_Lean_Util_PPExt_3629515885____hygCtx___hyg_4_ -> l_Lean_pp_rawOnError, init l___private_Lean_Util_PPExt_0__Lean_initFn_00___x40_Lean_Util_PPExt_491208886____hygCtx___hyg_2_ -> l_Lean_ppFnsRef, init l___private_Lean_Util_PPExt_0__Lean_initFn_00___x40_Lean_Util_PPExt_1764952756____hygCtx___hyg_2_ -> l_Lean_ppExt] meta [];
@@ -4435,6 +4438,8 @@ lean_obj::export! {
         fn l_Lean_instCoeFormatFormatWithInfos___lam__0(x0: lean_obj::Obj) -> lean_obj::Obj;
     }
     global l_Lean_instCoeFormatFormatWithInfos = crate::pp_ext::inst_coe_format_with_infos;
+    global l_Lean_instInhabitedPPFns = crate::gen_constants::c_l_lean_instinhabitedppfns;
+    global l_Lean_instInhabitedPPFns_default = crate::gen_constants::c_l_lean_instinhabitedppfns_default;
 }
 
 lean_obj::export! {
@@ -4462,8 +4467,6 @@ lean_obj::export! {
 
 lean_obj::export! {
     pending lean_attributes_pending;
-    global l_Lean_instInhabitedAttributeImpl = crate::gen_constants::c_l_lean_instinhabitedattributeimpl;
-    global l_Lean_instInhabitedAttributeImpl_default = crate::gen_constants::c_l_lean_instinhabitedattributeimpl_default;
     global l_Lean_instInhabitedTagAttribute = crate::gen_constants::c_l_lean_instinhabitedtagattribute;
     global l_Lean_instInhabitedTagAttribute_default = crate::gen_constants::c_l_lean_instinhabitedtagattribute_default;
 }
@@ -4534,13 +4537,6 @@ lean_obj::export! {
         fn l_Lean_Environment_contains(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name, x2: bool) -> bool;
         boxed l_Lean_Environment_contains___boxed;
     }
-    global l_Lean_getMaxHeight___boxed__const__1 = crate::gen_constants::c_l_lean_getmaxheight_boxed_const_1;
-}
-
-lean_obj::export! {
-    pending lean_util_ppext_pending;
-    global l_Lean_instInhabitedPPFns = crate::gen_constants::c_l_lean_instinhabitedppfns;
-    global l_Lean_instInhabitedPPFns_default = crate::gen_constants::c_l_lean_instinhabitedppfns_default;
 }
 
 lean_obj::export! {

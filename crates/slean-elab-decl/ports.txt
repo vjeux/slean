@@ -281,10 +281,10 @@ Lean.Elab.Command.instInhabitedInductiveElabStep2.default._lam_0 = derived::lean
 # ---- end of derived instances ----
 
 # ---- generated constants: `cargo xtask abi-gen --constants` (spec 016 FR46); do not edit ----
-# pending (generated constants, off until their landing gate): Lean.Elab.Command.instInhabitedInductiveElabDescr = gen_constants::c_l_lean_elab_command_instinhabitedinductiveelabdescr
-# pending (generated constants, off until their landing gate): Lean.Elab.Command.instInhabitedInductiveElabDescr.default = gen_constants::c_l_lean_elab_command_instinhabitedinductiveelabdescr_default
-# pending (generated constants, off until their landing gate): Lean.Elab.Command.instInhabitedInductiveElabStep2 = gen_constants::c_l_lean_elab_command_instinhabitedinductiveelabstep2
-# pending (generated constants, off until their landing gate): Lean.Elab.Command.instInhabitedInductiveElabStep2.default = gen_constants::c_l_lean_elab_command_instinhabitedinductiveelabstep2_default
+Lean.Elab.Command.instInhabitedInductiveElabDescr = gen_constants::c_l_lean_elab_command_instinhabitedinductiveelabdescr
+Lean.Elab.Command.instInhabitedInductiveElabDescr.default = gen_constants::c_l_lean_elab_command_instinhabitedinductiveelabdescr_default
+Lean.Elab.Command.instInhabitedInductiveElabStep2 = gen_constants::c_l_lean_elab_command_instinhabitedinductiveelabstep2
+Lean.Elab.Command.instInhabitedInductiveElabStep2.default = gen_constants::c_l_lean_elab_command_instinhabitedinductiveelabstep2_default
 # pending (generated constants, off until their landing gate): Lean.Elab.Command.instInhabitedInductiveElabStep1 = gen_constants::c_l_lean_elab_command_instinhabitedinductiveelabstep1
 # pending (generated constants, off until their landing gate): Lean.Elab.Command.instInhabitedInductiveElabStep1.default = gen_constants::c_l_lean_elab_command_instinhabitedinductiveelabstep1_default
 Lean.Elab.Command.reprove = gen_constants::c_l_lean_elab_command_reprove

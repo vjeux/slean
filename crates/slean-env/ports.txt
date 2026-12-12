@@ -1671,15 +1671,15 @@ Lean.instInhabitedTagAttribute.default._lam_1 = derived::lean_inst_inhabited_tag
 # unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.PostprocessTraces.TraceTree.result?
 # unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): _private.Lean.PostprocessTraces.Basic.0.Lean.Elab.PostprocessTraces.evalPostprocessor
 # ---- generated constants: `cargo xtask abi-gen --constants` (spec 016 FR46); do not edit ----
-# pending (generated constants, off until their landing gate): Lean.instInhabitedAttributeImpl = gen_constants::c_l_lean_instinhabitedattributeimpl
-# pending (generated constants, off until their landing gate): Lean.instInhabitedAttributeImpl.default = gen_constants::c_l_lean_instinhabitedattributeimpl_default
+Lean.instInhabitedAttributeImpl = gen_constants::c_l_lean_instinhabitedattributeimpl
+Lean.instInhabitedAttributeImpl.default = gen_constants::c_l_lean_instinhabitedattributeimpl_default
 # pending (generated constants, off until their landing gate): Lean.instInhabitedTagAttribute = gen_constants::c_l_lean_instinhabitedtagattribute
 # pending (generated constants, off until their landing gate): Lean.instInhabitedTagAttribute.default = gen_constants::c_l_lean_instinhabitedtagattribute_default
 Lean.TagDeclarationExtension.instInhabited._aux_1 = gen_constants::c_l_lean_tagdeclarationextension_instinhabited_aux_1
 Lean.instBEqModuleIdx = gen_constants::c_l_lean_instbeqmoduleidx
 Lean.instHashableModuleIdx = gen_constants::c_l_lean_insthashablemoduleidx
 Lean.instToStringModuleIdx = gen_constants::c_l_lean_insttostringmoduleidx
-# pending (generated constants, off until their landing gate): Lean.getMaxHeight._boxed_const_1 = gen_constants::c_l_lean_getmaxheight_boxed_const_1
+Lean.getMaxHeight._boxed_const_1 = gen_constants::c_l_lean_getmaxheight_boxed_const_1
 Lean.Unhygienic.instMonadQuotation = gen_constants::c_l_lean_unhygienic_instmonadquotation
 Lean.Parser.Command.registerLabelAttr = gen_constants::c_l_lean_parser_command_registerlabelattr
 Lean.mkLabelAttr._auto_1 = gen_constants::c_l_lean_mklabelattr_auto_1
@@ -1694,6 +1694,6 @@ Lean.instFromJsonImportArtifacts = gen_constants::c_l_lean_instfromjsonimportart
 Lean.instToJsonImportArtifacts = gen_constants::c_l_lean_insttojsonimportartifacts
 Lean.instToStringImport = gen_constants::c_l_lean_insttostringimport
 _private.Lean.Util.CollectAxioms.0.Lean.instInhabitedExportedAxiomsState = gen_constants::c_l_private_lean_util_collectaxioms_0_lean_instinhabitedexportedaxiomsstate
-# pending (generated constants, off until their landing gate): Lean.instInhabitedPPFns = gen_constants::c_l_lean_instinhabitedppfns
-# pending (generated constants, off until their landing gate): Lean.instInhabitedPPFns.default = gen_constants::c_l_lean_instinhabitedppfns_default
+Lean.instInhabitedPPFns = gen_constants::c_l_lean_instinhabitedppfns
+Lean.instInhabitedPPFns.default = gen_constants::c_l_lean_instinhabitedppfns_default
 # ---- end of generated constants ----

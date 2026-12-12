@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: d5080a39ce5d7793
+//! ports.txt fingerprint: f633d128f5f14f53
 
 lean_obj::export! {
     module lean_cadical = "Lean.Cadical";
@@ -2950,7 +2950,7 @@ lean_obj::export! {
     extern_boxed [
         l_Lean_Meta_Sym_DSimp_dsimp___boxed = lean_sym_dsimp(O, O, O, O, O, O, O, O, O, O, void) -> O; // Lean.Meta.Sym.DSimp.dsimp (boxed, over its extern symbol)
     ];
-    aliases [l_Lean_Meta_Sym_DSimp_instInhabitedMethods, l_Lean_Meta_Sym_DSimp_instInhabitedMethods_default];
+    aliases [];
     globals [];
     scalar_globals [];
     init_steps runtime [constant l___private_Lean_Meta_Sym_DSimp_DSimpM_0__Lean_Meta_Sym_DSimp_MethodsRefPointed "_private.Lean.Meta.Sym.DSimp.DSimpM.0.Lean.Meta.Sym.DSimp.MethodsRefPointed"] meta [];
@@ -3016,6 +3016,8 @@ lean_obj::export! {
     port "Lean.Meta.Sym.DSimp.instInhabitedDSimpM" = crate::d_simp::d_simp_m::inst_inhabited_d_simp_m {
         fn l_Lean_Meta_Sym_DSimp_instInhabitedDSimpM(x0: _ O) -> lean_types::init::prelude::Inhabited<lean_obj::Obj>;
     }
+    global l_Lean_Meta_Sym_DSimp_instInhabitedMethods = crate::gen_constants::c_l_lean_meta_sym_dsimp_instinhabitedmethods;
+    global l_Lean_Meta_Sym_DSimp_instInhabitedMethods_default = crate::gen_constants::c_l_lean_meta_sym_dsimp_instinhabitedmethods_default;
 }
 
 lean_obj::export! {
@@ -5064,7 +5066,7 @@ lean_obj::export! {
     extern_boxed [
         l_Lean_Meta_Sym_Simp_simp___boxed = lean_sym_simp(O, O, O, O, O, O, O, O, O, O, void) -> O; // Lean.Meta.Sym.Simp.simp (boxed, over its extern symbol)
     ];
-    aliases [l_Lean_Meta_Sym_Simp_instInhabitedMethods, l_Lean_Meta_Sym_Simp_instInhabitedMethods_default];
+    aliases [];
     globals [];
     scalar_globals [];
     init_steps runtime [constant l___private_Lean_Meta_Sym_Simp_SimpM_0__Lean_Meta_Sym_Simp_MethodsRefPointed "_private.Lean.Meta.Sym.Simp.SimpM.0.Lean.Meta.Sym.Simp.MethodsRefPointed"] meta [];
@@ -5160,6 +5162,8 @@ lean_obj::export! {
     port "Lean.Meta.Sym.Simp.instInhabitedSimpM" = crate::simp::simp_m::inst_inhabited_simp_m {
         fn l_Lean_Meta_Sym_Simp_instInhabitedSimpM(x0: _ O) -> lean_types::init::prelude::Inhabited<lean_obj::Obj>;
     }
+    global l_Lean_Meta_Sym_Simp_instInhabitedMethods = crate::gen_constants::c_l_lean_meta_sym_simp_instinhabitedmethods;
+    global l_Lean_Meta_Sym_Simp_instInhabitedMethods_default = crate::gen_constants::c_l_lean_meta_sym_simp_instinhabitedmethods_default;
 }
 
 lean_obj::export! {
@@ -5854,6 +5858,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [constant l_Lean_Meta_Tactic_BVDecide_External_SatOptions_ofMode___closed__3___boxed__const__1 "Lean.Meta.Tactic.BVDecide.External.SatOptions.ofMode._closed_3._boxed_const_1", constant l_Lean_Meta_Tactic_BVDecide_External_SatOptions_addIncremental___closed__2___boxed__const__1 "Lean.Meta.Tactic.BVDecide.External.SatOptions.addIncremental._closed_2._boxed_const_1"] meta [];
     port "Lean.Meta.Tactic.BVDecide.External.throwSatTimeout" = crate::bv_decide::external::entry_throw_sat_timeout {
         fn l_Lean_Meta_Tactic_BVDecide_External_throwSatTimeout(x0: _ O, x1: slot, x2: slot cell, x3: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
         boxed l_Lean_Meta_Tactic_BVDecide_External_throwSatTimeout___boxed;
@@ -5920,6 +5925,8 @@ lean_obj::export! {
         fn l_Lean_Meta_Tactic_BVDecide_External_runInterruptible___lam__1(x0: &lean_obj::Obj, x1: void) -> lean_obj::Obj;
         boxed l_Lean_Meta_Tactic_BVDecide_External_runInterruptible___lam__1___boxed;
     }
+    global l_Lean_Meta_Tactic_BVDecide_External_SatOptions_ofMode___closed__3___boxed__const__1 = crate::gen_constants::c_l_lean_meta_tactic_bvdecide_external_satoptions_ofmode_closed_3_boxed_const_1;
+    global l_Lean_Meta_Tactic_BVDecide_External_SatOptions_addIncremental___closed__2___boxed__const__1 = crate::gen_constants::c_l_lean_meta_tactic_bvdecide_external_satoptions_addincremental_closed_2_boxed_const_1;
 }
 
 lean_obj::export! {
@@ -8009,24 +8016,6 @@ lean_obj::export! {
     global l___private_Lean_Elab_PreDefinition_Eqns_0__Lean_Elab_Eqns_instImpl_00___x40_Lean_Elab_PreDefinition_Eqns_2651471495____hygCtx___hyg_59_ = crate::elab::pre_definition::eqns::derived_entries::inst_impl_eqn_types_key;
     global l___private_Lean_Elab_PreDefinition_Eqns_0__Lean_Elab_Eqns_instTypeNameEqnTypes = crate::elab::pre_definition::eqns::derived_entries::inst_type_name_eqn_types;
     global l___private_Lean_Elab_PreDefinition_Eqns_0__Lean_Elab_Eqns_instTypeNameEqnTypesKey = crate::elab::pre_definition::eqns::derived_entries::inst_type_name_eqn_types_key;
-}
-
-lean_obj::export! {
-    pending lean_meta_sym_dsimp_dsimpm_pending;
-    global l_Lean_Meta_Sym_DSimp_instInhabitedMethods = crate::gen_constants::c_l_lean_meta_sym_dsimp_instinhabitedmethods;
-    global l_Lean_Meta_Sym_DSimp_instInhabitedMethods_default = crate::gen_constants::c_l_lean_meta_sym_dsimp_instinhabitedmethods_default;
-}
-
-lean_obj::export! {
-    pending lean_meta_sym_simp_simpm_pending;
-    global l_Lean_Meta_Sym_Simp_instInhabitedMethods = crate::gen_constants::c_l_lean_meta_sym_simp_instinhabitedmethods;
-    global l_Lean_Meta_Sym_Simp_instInhabitedMethods_default = crate::gen_constants::c_l_lean_meta_sym_simp_instinhabitedmethods_default;
-}
-
-lean_obj::export! {
-    pending lean_meta_tactic_bvdecide_external_pending;
-    global l_Lean_Meta_Tactic_BVDecide_External_SatOptions_ofMode___closed__3___boxed__const__1 = crate::gen_constants::c_l_lean_meta_tactic_bvdecide_external_satoptions_ofmode_closed_3_boxed_const_1;
-    global l_Lean_Meta_Tactic_BVDecide_External_SatOptions_addIncremental___closed__2___boxed__const__1 = crate::gen_constants::c_l_lean_meta_tactic_bvdecide_external_satoptions_addincremental_closed_2_boxed_const_1;
 }
 
 lean_obj::export! {

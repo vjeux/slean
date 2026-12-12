@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 360e7bd333edd316
+//! ports.txt fingerprint: 812b0016cf775fe0
 
 lean_obj::export! {
     module lean_elab_deriving = "Lean.Elab.Deriving";
@@ -5667,8 +5667,9 @@ lean_obj::export! {
         l_Lean_Meta_NormCast_instDecidableEqLabel___boxed(O, O) -> O; // Lean.Meta.NormCast.instDecidableEqLabel (boxed)
     ];
     aliases [];
-    globals [l_Lean_Meta_NormCast_instInhabitedNormCastExtension, l_Lean_Meta_NormCast_instInhabitedNormCastExtension_default, l_Lean_Meta_NormCast_normCastExt, l_Lean_Meta_NormCast_pushCastExt];
+    globals [l_Lean_Meta_NormCast_normCastExt, l_Lean_Meta_NormCast_pushCastExt];
     scalar_globals [];
+    init_steps runtime [constant l_Lean_Meta_NormCast_instInhabitedLabel_default "Lean.Meta.NormCast.instInhabitedLabel.default" u8, constant l_Lean_Meta_NormCast_instInhabitedLabel "Lean.Meta.NormCast.instInhabitedLabel" u8, init l___private_Lean_Meta_Tactic_NormCast_0__Lean_Meta_NormCast_initFn_00___x40_Lean_Meta_Tactic_NormCast_1498661328____hygCtx___hyg_2_ -> l_Lean_Meta_NormCast_pushCastExt, constant l_Lean_Meta_NormCast_instInhabitedNormCastExtension_default "Lean.Meta.NormCast.instInhabitedNormCastExtension.default", constant l_Lean_Meta_NormCast_instInhabitedNormCastExtension "Lean.Meta.NormCast.instInhabitedNormCastExtension", init l___private_Lean_Meta_Tactic_NormCast_0__Lean_Meta_NormCast_initFn_00___x40_Lean_Meta_Tactic_NormCast_1076155456____hygCtx___hyg_2_ -> l_Lean_Meta_NormCast_normCastExt, init l___private_Lean_Meta_Tactic_NormCast_0__Lean_Meta_NormCast_initFn_00___x40_Lean_Meta_Tactic_NormCast_1115639401____hygCtx___hyg_2_] meta [];
     global l_Lean_Meta_NormCast_instInhabitedLabel: u8 = crate::derived::lean_meta_norm_cast_inst_inhabited_label;
     global l_Lean_Meta_NormCast_instInhabitedLabel_default: u8 = crate::derived::lean_meta_norm_cast_inst_inhabited_label_default;
     port "Lean.Meta.NormCast.instReprLabel.repr" = crate::derived::lean_meta_norm_cast_inst_repr_label_repr {
@@ -5733,6 +5734,8 @@ lean_obj::export! {
         fn l___private_Lean_Meta_Tactic_NormCast_0__Lean_Meta_NormCast_initFn_00___x40_Lean_Meta_Tactic_NormCast_1115639401____hygCtx___hyg_2_(x0: void) -> eio ();
         boxed l___private_Lean_Meta_Tactic_NormCast_0__Lean_Meta_NormCast_initFn_00___x40_Lean_Meta_Tactic_NormCast_1115639401____hygCtx___hyg_2____boxed;
     }
+    global l_Lean_Meta_NormCast_instInhabitedNormCastExtension = crate::gen_constants::c_l_lean_meta_normcast_instinhabitednormcastextension;
+    global l_Lean_Meta_NormCast_instInhabitedNormCastExtension_default = crate::gen_constants::c_l_lean_meta_normcast_instinhabitednormcastextension_default;
 }
 
 lean_obj::export! {
@@ -6761,12 +6764,6 @@ lean_obj::export! {
         boxed l___private_Lean_Elab_Tactic_Simp_0__Lean_Elab_Tactic_elabDSimpConfigCore___boxed;
         red_arg l___private_Lean_Elab_Tactic_Simp_0__Lean_Elab_Tactic_elabDSimpConfigCore___redArg(x0, x1, x2, x3 borrowed, x9 borrowed, x10 borrowed, void) boxed l___private_Lean_Elab_Tactic_Simp_0__Lean_Elab_Tactic_elabDSimpConfigCore___redArg___boxed;
     }
-}
-
-lean_obj::export! {
-    pending lean_meta_tactic_normcast_pending;
-    global l_Lean_Meta_NormCast_instInhabitedNormCastExtension = crate::gen_constants::c_l_lean_meta_normcast_instinhabitednormcastextension;
-    global l_Lean_Meta_NormCast_instInhabitedNormCastExtension_default = crate::gen_constants::c_l_lean_meta_normcast_instinhabitednormcastextension_default;
 }
 
 lean_obj::export! {

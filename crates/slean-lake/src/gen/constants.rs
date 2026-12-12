@@ -117,6 +117,15 @@ pub fn c_l_lake_binder_closed_1() -> lean_obj::Obj {
     V.get().clone()
 }
 
+/// `Lake.buildO._lam_2._boxed_const_1`
+pub fn c_l_lake_buildo_lam_2_boxed_const_1() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = { 1723u64 };
+        lean_obj::ffi::IntoBoxed::into_boxed(x_1)
+    });
+    V.get().clone()
+}
+
 /// `Lake.BuiltinLint.run._boxed_const_1`
 pub fn c_l_lake_builtinlint_run_boxed_const_1() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {

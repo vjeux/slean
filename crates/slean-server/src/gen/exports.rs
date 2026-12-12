@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 57ed431e8b992e40
+//! ports.txt fingerprint: 47b7a41915fbdfbc
 
 lean_obj::export! {
     module lean_compiler_ir_emitllvm = "Lean.Compiler.IR.EmitLLVM";
@@ -3462,7 +3462,7 @@ lean_obj::export! {
     phases runtime [runtime_initialize_Lean_Server_Requests] meta [];
     forward [
     ];
-    aliases [l_Lean_Server_instInhabitedRpcProcedure, l_Lean_Server_instInhabitedRpcProcedure_default];
+    aliases [];
     globals [l_Lean_Server_userRpcProcedures, l___private_Lean_Server_Rpc_RequestHandling_0__Lean_Server_builtinRpcProcedures];
     scalar_globals [];
     init_steps runtime [init l___private_Lean_Server_Rpc_RequestHandling_0__Lean_Server_initFn_00___x40_Lean_Server_Rpc_RequestHandling_475519820____hygCtx___hyg_2_ -> l___private_Lean_Server_Rpc_RequestHandling_0__Lean_Server_builtinRpcProcedures, init l___private_Lean_Server_Rpc_RequestHandling_0__Lean_Server_initFn_00___x40_Lean_Server_Rpc_RequestHandling_2946836025____hygCtx___hyg_2_ -> l_Lean_Server_userRpcProcedures, init l___private_Lean_Server_Rpc_RequestHandling_0__Lean_Server_initFn_00___x40_Lean_Server_Rpc_RequestHandling_1370296685____hygCtx___hyg_2_, init l___private_Lean_Server_Rpc_RequestHandling_0__Lean_Server_initFn_00___x40_Lean_Server_Rpc_RequestHandling_1988373275____hygCtx___hyg_2_] meta [];
@@ -3523,6 +3523,8 @@ lean_obj::export! {
         fn l___private_Lean_Server_Rpc_RequestHandling_0__Lean_Server_initFn___lam__1_00___x40_Lean_Server_Rpc_RequestHandling_1988373275____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: slot, x3: slot cell, x4: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
         boxed l___private_Lean_Server_Rpc_RequestHandling_0__Lean_Server_initFn___lam__1_00___x40_Lean_Server_Rpc_RequestHandling_1988373275____hygCtx___hyg_2____boxed;
     }
+    global l_Lean_Server_instInhabitedRpcProcedure = crate::gen_constants::c_l_lean_server_instinhabitedrpcprocedure;
+    global l_Lean_Server_instInhabitedRpcProcedure_default = crate::gen_constants::c_l_lean_server_instinhabitedrpcprocedure_default;
 }
 
 lean_obj::export! {
@@ -5555,12 +5557,6 @@ lean_obj::export! {
     pending lean_server_fileworker_semantichighlighting_pending;
     global l_Lean_Server_FileWorker_noHighlightKinds = crate::server::file_worker::semantic_highlighting::no_highlight_kinds;
     global l_Lean_Server_FileWorker_docKinds = crate::server::file_worker::semantic_highlighting::doc_kinds;
-}
-
-lean_obj::export! {
-    pending lean_server_rpc_requesthandling_pending;
-    global l_Lean_Server_instInhabitedRpcProcedure = crate::gen_constants::c_l_lean_server_instinhabitedrpcprocedure;
-    global l_Lean_Server_instInhabitedRpcProcedure_default = crate::gen_constants::c_l_lean_server_instinhabitedrpcprocedure_default;
 }
 
 lean_obj::export! {

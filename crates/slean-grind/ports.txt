@@ -2287,13 +2287,14 @@ _private.Lean.Meta.Tactic.Grind.Arith.CommRing.PP.0.Lean.Meta.Grind.Arith.CommRi
 _private.Lean.Meta.Tactic.Grind.Arith.CommRing.PP.0.Lean.Meta.Grind.Arith.CommRing.instMonadGetVarM = gen_constants::c_l_private_lean_meta_tactic_grind_arith_commring_pp_0_lean_meta_grind_arith_commring_instmonadgetvarm
 Lean.Meta.Grind.Arith.Linear.instMonadRingStateLinearM = gen_constants::c_l_lean_meta_grind_arith_linear_instmonadringstatelinearm
 _private.Lean.Meta.Tactic.Grind.Arith.Util.0.Lean.Meta.Grind.Arith.____intModuleMarker____ = gen_constants::c_l_private_lean_meta_tactic_grind_arith_util_0_lean_meta_grind_arith_intmodulemarker
+panic._at_.Std.DHashMap.Internal.AssocList.get!._at_.Std.DHashMap.Internal.Raw₀.Const.get!._at_._private.Lean.Meta.Tactic.Grind.EMatchDiagnostics.0.Lean.Meta.Grind.mkBranchingMessages.spec_0.spec_0.spec_4._boxed_const_1 = gen_constants::c_l_panic_at_00std_dhashmap_internal_assoclist_get_x21_at_00std_dhashmap_internal_raw_u2080_const_get_x21_at_00_private_lean_meta_tactic_grind_ematchdiagnostics_0_lean_meta_grind_mkbranchingmessages_spec_0_spec_0_spec_4_boxed_const_1
 Lean.Meta.Grind.mkExtension._auto_1 = gen_constants::c_l_lean_meta_grind_mkextension_auto_1
 Lean.Parser.Command.registerGrindAttr = gen_constants::c_l_lean_parser_command_registergrindattr
 Lean.Meta.Grind.SolverExtensionStateSpec = gen_constants::c_l_lean_meta_grind_solverextensionstatespec
-# pending (generated constants, off until their landing gate): Lean.Meta.Grind.instInhabitedMethods = gen_constants::c_l_lean_meta_grind_instinhabitedmethods
-# pending (generated constants, off until their landing gate): Lean.Meta.Grind.instInhabitedMethods.default = gen_constants::c_l_lean_meta_grind_instinhabitedmethods_default
-# pending (generated constants, off until their landing gate): Lean.Meta.Grind.instInhabitedSolverExtensionState = gen_constants::c_l_lean_meta_grind_instinhabitedsolverextensionstate
-# pending (generated constants, off until their landing gate): Lean.Meta.Grind.anchorPrefixToString._boxed_const_1 = gen_constants::c_l_lean_meta_grind_anchorprefixtostring_boxed_const_1
+Lean.Meta.Grind.instInhabitedMethods = gen_constants::c_l_lean_meta_grind_instinhabitedmethods
+Lean.Meta.Grind.instInhabitedMethods.default = gen_constants::c_l_lean_meta_grind_instinhabitedmethods_default
+Lean.Meta.Grind.instInhabitedSolverExtensionState = gen_constants::c_l_lean_meta_grind_instinhabitedsolverextensionstate
+Lean.Meta.Grind.anchorPrefixToString._boxed_const_1 = gen_constants::c_l_lean_meta_grind_anchorprefixtostring_boxed_const_1
 Lean.Meta.Grind.instAndThenVarCollector = gen_constants::c_l_lean_meta_grind_instandthenvarcollector
 Lean.Meta.Grind.instCoeFunVarRenameForallVar = gen_constants::c_l_lean_meta_grind_instcoefunvarrenameforallvar
 # ---- end of generated constants ----

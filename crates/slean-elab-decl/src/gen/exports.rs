@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 7ee46d958f916133
+//! ports.txt fingerprint: e22bb222b9c72327
 
 lean_obj::export! {
     module lean_elab_coinductive = "Lean.Elab.Coinductive";
@@ -329,7 +329,7 @@ lean_obj::export! {
     phases runtime [runtime_initialize_Lean_Meta_Constructions, runtime_initialize_Lean_Meta_SizeOf, runtime_initialize_Lean_Meta_MkIffOfInductiveProp, runtime_initialize_Lean_Elab_Coinductive, runtime_initialize_Lean_Elab_Deriving_Basic, runtime_initialize_Lean_Elab_ComputedFields, runtime_initialize_Lean_Meta_Constructions_CtorIdx, runtime_initialize_Lean_Meta_Constructions_CtorElim, runtime_initialize_Lean_Meta_IndPredBelow, runtime_initialize_Lean_Meta_Injective, runtime_initialize_Init_Data_List_MapIdx, runtime_initialize_Init_Omega] meta [];
     forward [
     ];
-    aliases [l_Lean_Elab_Command_instInhabitedInductiveElabDescr, l_Lean_Elab_Command_instInhabitedInductiveElabDescr_default, l_Lean_Elab_Command_instInhabitedInductiveElabStep2, l_Lean_Elab_Command_instInhabitedInductiveElabStep2_default];
+    aliases [];
     globals [l_Lean_Elab_Command_bootstrap_inductiveCheckResultingUniverse, l_Lean_Elab_Command_inductiveElabAttr, l_Lean_Elab_Command_inductive_autoPromoteIndices, l_Lean_Elab_Command_instInhabitedInductiveElabStep1, l_Lean_Elab_Command_instInhabitedInductiveElabStep1_default];
     scalar_globals [];
     global l_Lean_Elab_Command_instInhabitedCtorView = crate::derived::lean_elab_command_inst_inhabited_ctor_view;
@@ -680,6 +680,10 @@ lean_obj::export! {
         fn l___private_Lean_Elab_MutualInductive_0__Lean_Elab_Command_initFn_00___x40_Lean_Elab_MutualInductive_3220189436____hygCtx___hyg_2_(x0: void) -> eio ();
         boxed l___private_Lean_Elab_MutualInductive_0__Lean_Elab_Command_initFn_00___x40_Lean_Elab_MutualInductive_3220189436____hygCtx___hyg_2____boxed;
     }
+    global l_Lean_Elab_Command_instInhabitedInductiveElabDescr = crate::gen_constants::c_l_lean_elab_command_instinhabitedinductiveelabdescr;
+    global l_Lean_Elab_Command_instInhabitedInductiveElabDescr_default = crate::gen_constants::c_l_lean_elab_command_instinhabitedinductiveelabdescr_default;
+    global l_Lean_Elab_Command_instInhabitedInductiveElabStep2 = crate::gen_constants::c_l_lean_elab_command_instinhabitedinductiveelabstep2;
+    global l_Lean_Elab_Command_instInhabitedInductiveElabStep2_default = crate::gen_constants::c_l_lean_elab_command_instinhabitedinductiveelabstep2_default;
 }
 
 lean_obj::export! {
@@ -1197,10 +1201,6 @@ lean_obj::export! {
 
 lean_obj::export! {
     pending lean_elab_mutualinductive_pending;
-    global l_Lean_Elab_Command_instInhabitedInductiveElabDescr = crate::gen_constants::c_l_lean_elab_command_instinhabitedinductiveelabdescr;
-    global l_Lean_Elab_Command_instInhabitedInductiveElabDescr_default = crate::gen_constants::c_l_lean_elab_command_instinhabitedinductiveelabdescr_default;
-    global l_Lean_Elab_Command_instInhabitedInductiveElabStep2 = crate::gen_constants::c_l_lean_elab_command_instinhabitedinductiveelabstep2;
-    global l_Lean_Elab_Command_instInhabitedInductiveElabStep2_default = crate::gen_constants::c_l_lean_elab_command_instinhabitedinductiveelabstep2_default;
     global l_Lean_Elab_Command_instInhabitedInductiveElabStep1 = crate::gen_constants::c_l_lean_elab_command_instinhabitedinductiveelabstep1;
     global l_Lean_Elab_Command_instInhabitedInductiveElabStep1_default = crate::gen_constants::c_l_lean_elab_command_instinhabitedinductiveelabstep1_default;
 }

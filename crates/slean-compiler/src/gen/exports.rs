@@ -3,7 +3,60 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 15ba3dda27b76fda
+//! ports.txt fingerprint: 7bbf72384a945bf5
+
+lean_obj::export! {
+    module lean_compiler_lcnf = "Lean.Compiler.LCNF";
+    initializers runtime_initialize_Lean_Compiler_LCNF, meta_initialize_Lean_Compiler_LCNF, initialize_Lean_Compiler_LCNF;
+    imports [
+        Lean_Compiler_LCNF_AlphaEqv: runtime_initialize_Lean_Compiler_LCNF_AlphaEqv, initialize_Lean_Compiler_LCNF_AlphaEqv;
+        Lean_Compiler_LCNF_Basic: runtime_initialize_Lean_Compiler_LCNF_Basic, initialize_Lean_Compiler_LCNF_Basic;
+        Lean_Compiler_LCNF_Bind: runtime_initialize_Lean_Compiler_LCNF_Bind, initialize_Lean_Compiler_LCNF_Bind;
+        Lean_Compiler_LCNF_Check: runtime_initialize_Lean_Compiler_LCNF_Check, initialize_Lean_Compiler_LCNF_Check;
+        Lean_Compiler_LCNF_CompilerM: runtime_initialize_Lean_Compiler_LCNF_CompilerM, initialize_Lean_Compiler_LCNF_CompilerM;
+        Lean_Compiler_LCNF_CSE: runtime_initialize_Lean_Compiler_LCNF_CSE, initialize_Lean_Compiler_LCNF_CSE;
+        Lean_Compiler_LCNF_DependsOn: runtime_initialize_Lean_Compiler_LCNF_DependsOn, initialize_Lean_Compiler_LCNF_DependsOn;
+        Lean_Compiler_LCNF_ElimDead: runtime_initialize_Lean_Compiler_LCNF_ElimDead, initialize_Lean_Compiler_LCNF_ElimDead;
+        Lean_Compiler_LCNF_FixedParams: runtime_initialize_Lean_Compiler_LCNF_FixedParams, initialize_Lean_Compiler_LCNF_FixedParams;
+        Lean_Compiler_LCNF_InferType: runtime_initialize_Lean_Compiler_LCNF_InferType, initialize_Lean_Compiler_LCNF_InferType;
+        Lean_Compiler_LCNF_JoinPoints: runtime_initialize_Lean_Compiler_LCNF_JoinPoints, initialize_Lean_Compiler_LCNF_JoinPoints;
+        Lean_Compiler_LCNF_LCtx: runtime_initialize_Lean_Compiler_LCNF_LCtx, initialize_Lean_Compiler_LCNF_LCtx;
+        Lean_Compiler_LCNF_Level: runtime_initialize_Lean_Compiler_LCNF_Level, initialize_Lean_Compiler_LCNF_Level;
+        Lean_Compiler_LCNF_Main: runtime_initialize_Lean_Compiler_LCNF_Main, initialize_Lean_Compiler_LCNF_Main;
+        Lean_Compiler_LCNF_Passes: runtime_initialize_Lean_Compiler_LCNF_Passes, initialize_Lean_Compiler_LCNF_Passes;
+        Lean_Compiler_LCNF_PassManager: runtime_initialize_Lean_Compiler_LCNF_PassManager, initialize_Lean_Compiler_LCNF_PassManager;
+        Lean_Compiler_LCNF_PhaseExt: runtime_initialize_Lean_Compiler_LCNF_PhaseExt, initialize_Lean_Compiler_LCNF_PhaseExt;
+        Lean_Compiler_LCNF_PrettyPrinter: runtime_initialize_Lean_Compiler_LCNF_PrettyPrinter, initialize_Lean_Compiler_LCNF_PrettyPrinter;
+        Lean_Compiler_LCNF_PullFunDecls: runtime_initialize_Lean_Compiler_LCNF_PullFunDecls, initialize_Lean_Compiler_LCNF_PullFunDecls;
+        Lean_Compiler_LCNF_PullLetDecls: runtime_initialize_Lean_Compiler_LCNF_PullLetDecls, initialize_Lean_Compiler_LCNF_PullLetDecls;
+        Lean_Compiler_LCNF_ReduceJpArity: runtime_initialize_Lean_Compiler_LCNF_ReduceJpArity, initialize_Lean_Compiler_LCNF_ReduceJpArity;
+        Lean_Compiler_LCNF_Simp: runtime_initialize_Lean_Compiler_LCNF_Simp, initialize_Lean_Compiler_LCNF_Simp;
+        Lean_Compiler_LCNF_Specialize: runtime_initialize_Lean_Compiler_LCNF_Specialize, initialize_Lean_Compiler_LCNF_Specialize;
+        Lean_Compiler_LCNF_SpecInfo: runtime_initialize_Lean_Compiler_LCNF_SpecInfo, initialize_Lean_Compiler_LCNF_SpecInfo;
+        Lean_Compiler_LCNF_ToDecl: runtime_initialize_Lean_Compiler_LCNF_ToDecl, initialize_Lean_Compiler_LCNF_ToDecl;
+        Lean_Compiler_LCNF_ToExpr: runtime_initialize_Lean_Compiler_LCNF_ToExpr, initialize_Lean_Compiler_LCNF_ToExpr;
+        Lean_Compiler_LCNF_ToLCNF: runtime_initialize_Lean_Compiler_LCNF_ToLCNF, initialize_Lean_Compiler_LCNF_ToLCNF;
+        Lean_Compiler_LCNF_Types: runtime_initialize_Lean_Compiler_LCNF_Types, initialize_Lean_Compiler_LCNF_Types;
+        Lean_Compiler_LCNF_Util: runtime_initialize_Lean_Compiler_LCNF_Util, initialize_Lean_Compiler_LCNF_Util;
+        Lean_Compiler_LCNF_ConfigOptions: runtime_initialize_Lean_Compiler_LCNF_ConfigOptions, initialize_Lean_Compiler_LCNF_ConfigOptions;
+        Lean_Compiler_LCNF_MonoTypes: runtime_initialize_Lean_Compiler_LCNF_MonoTypes, initialize_Lean_Compiler_LCNF_MonoTypes;
+        Lean_Compiler_LCNF_ToMono: runtime_initialize_Lean_Compiler_LCNF_ToMono, initialize_Lean_Compiler_LCNF_ToMono;
+        Lean_Compiler_LCNF_MonadScope: runtime_initialize_Lean_Compiler_LCNF_MonadScope, initialize_Lean_Compiler_LCNF_MonadScope;
+        Lean_Compiler_LCNF_Closure: runtime_initialize_Lean_Compiler_LCNF_Closure, initialize_Lean_Compiler_LCNF_Closure;
+        Lean_Compiler_LCNF_LambdaLifting: runtime_initialize_Lean_Compiler_LCNF_LambdaLifting, initialize_Lean_Compiler_LCNF_LambdaLifting;
+        Lean_Compiler_LCNF_ReduceArity: runtime_initialize_Lean_Compiler_LCNF_ReduceArity, initialize_Lean_Compiler_LCNF_ReduceArity;
+        Lean_Compiler_LCNF_Probing: runtime_initialize_Lean_Compiler_LCNF_Probing, initialize_Lean_Compiler_LCNF_Probing;
+        Lean_Compiler_LCNF_Irrelevant: runtime_initialize_Lean_Compiler_LCNF_Irrelevant, initialize_Lean_Compiler_LCNF_Irrelevant;
+        Lean_Compiler_LCNF_SplitSCC: runtime_initialize_Lean_Compiler_LCNF_SplitSCC, initialize_Lean_Compiler_LCNF_SplitSCC;
+    ];
+    phases runtime [runtime_initialize_Lean_Compiler_LCNF_AlphaEqv, runtime_initialize_Lean_Compiler_LCNF_Basic, runtime_initialize_Lean_Compiler_LCNF_Bind, runtime_initialize_Lean_Compiler_LCNF_Check, runtime_initialize_Lean_Compiler_LCNF_CompilerM, runtime_initialize_Lean_Compiler_LCNF_CSE, runtime_initialize_Lean_Compiler_LCNF_DependsOn, runtime_initialize_Lean_Compiler_LCNF_ElimDead, runtime_initialize_Lean_Compiler_LCNF_FixedParams, runtime_initialize_Lean_Compiler_LCNF_InferType, runtime_initialize_Lean_Compiler_LCNF_JoinPoints, runtime_initialize_Lean_Compiler_LCNF_LCtx, runtime_initialize_Lean_Compiler_LCNF_Level, runtime_initialize_Lean_Compiler_LCNF_Main, runtime_initialize_Lean_Compiler_LCNF_Passes, runtime_initialize_Lean_Compiler_LCNF_PassManager, runtime_initialize_Lean_Compiler_LCNF_PhaseExt, runtime_initialize_Lean_Compiler_LCNF_PrettyPrinter, runtime_initialize_Lean_Compiler_LCNF_PullFunDecls, runtime_initialize_Lean_Compiler_LCNF_PullLetDecls, runtime_initialize_Lean_Compiler_LCNF_ReduceJpArity, runtime_initialize_Lean_Compiler_LCNF_Simp, runtime_initialize_Lean_Compiler_LCNF_Specialize, runtime_initialize_Lean_Compiler_LCNF_SpecInfo, runtime_initialize_Lean_Compiler_LCNF_ToDecl, runtime_initialize_Lean_Compiler_LCNF_ToExpr, runtime_initialize_Lean_Compiler_LCNF_ToLCNF, runtime_initialize_Lean_Compiler_LCNF_Types, runtime_initialize_Lean_Compiler_LCNF_Util, runtime_initialize_Lean_Compiler_LCNF_ConfigOptions, runtime_initialize_Lean_Compiler_LCNF_MonoTypes, runtime_initialize_Lean_Compiler_LCNF_ToMono, runtime_initialize_Lean_Compiler_LCNF_MonadScope, runtime_initialize_Lean_Compiler_LCNF_Closure, runtime_initialize_Lean_Compiler_LCNF_LambdaLifting, runtime_initialize_Lean_Compiler_LCNF_ReduceArity, runtime_initialize_Lean_Compiler_LCNF_Probing, runtime_initialize_Lean_Compiler_LCNF_Irrelevant, runtime_initialize_Lean_Compiler_LCNF_SplitSCC] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+}
 
 lean_obj::export! {
     module lean_compiler_lcnf_alphaeqv = "Lean.Compiler.LCNF.AlphaEqv";
@@ -1007,6 +1060,10 @@ lean_obj::export! {
     port "Lean.Compiler.LCNF.CSE.instMonadFVarSubstStateMPure._lam_0" = crate::lcnf::cse::entries::modify_subst_lam {
         fn l_Lean_Compiler_LCNF_CSE_instMonadFVarSubstStateMPure___lam__0(x0: lean_obj::Obj, x1: slot restored, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_obj::Obj via lean_types::monad::CseM<'_>;
         boxed l_Lean_Compiler_LCNF_CSE_instMonadFVarSubstStateMPure___lam__0___boxed;
+    }
+    port "Lean.Compiler.LCNF.CSE.instMonadFVarSubstMPureFalse._lam_0" = crate::lcnf::instance_lams::cse_get_subst {
+        fn l_Lean_Compiler_LCNF_CSE_instMonadFVarSubstMPureFalse___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: void) -> lean_obj::Obj;
+        boxed l_Lean_Compiler_LCNF_CSE_instMonadFVarSubstMPureFalse___lam__0___boxed;
     }
     port "Lean.Compiler.LCNF.CSE.addEntry" = crate::lcnf::cse::entries::add_entry {
         fn l_Lean_Compiler_LCNF_CSE_addEntry(x0: lean_types::lean::expr::Expr, x1: lean_types::lean::expr::FVarId, x2: slot restored, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio () via lean_types::monad::CseM<'_>;
@@ -3518,7 +3575,7 @@ lean_obj::export! {
     phases runtime [runtime_initialize_Lean_Compiler_LCNF_CompilerM, runtime_initialize_Init_Data_Fin_Lemmas, runtime_initialize_Init_Omega] meta [];
     forward [
     ];
-    aliases [l_Lean_Compiler_LCNF_instInhabitedPassInstaller, l_Lean_Compiler_LCNF_instInhabitedPassInstaller_default];
+    aliases [];
     globals [];
     scalar_globals [];
     init_steps runtime [constant l_Lean_Compiler_LCNF_instLTPhase "Lean.Compiler.LCNF.instLTPhase", constant l_Lean_Compiler_LCNF_instLEPhase "Lean.Compiler.LCNF.instLEPhase"] meta [constant l_Lean_Compiler_LCNF_Pass_phaseInv___autoParam "Lean.Compiler.LCNF.Pass.phaseInv._autoParam"];
@@ -3621,6 +3678,8 @@ lean_obj::export! {
         fn l_Lean_Compiler_LCNF_Pass_mkPerDeclaration___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_obj::Obj via lean_types::monad::CompilerM<'_>;
         boxed l_Lean_Compiler_LCNF_Pass_mkPerDeclaration___lam__0___boxed;
     }
+    global l_Lean_Compiler_LCNF_instInhabitedPassInstaller = crate::gen_constants::c_l_lean_compiler_lcnf_instinhabitedpassinstaller;
+    global l_Lean_Compiler_LCNF_instInhabitedPassInstaller_default = crate::gen_constants::c_l_lean_compiler_lcnf_instinhabitedpassinstaller_default;
     global l_Lean_Compiler_LCNF_Pass_phaseInv___autoParam = crate::gen_constants::c_l_lean_compiler_lcnf_pass_phaseinv_autoparam;
 }
 
@@ -5498,13 +5557,19 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Compiler_ImplementedByAttr, runtime_initialize_Lean_Compiler_LCNF_Renaming, runtime_initialize_Lean_Compiler_LCNF_ElimDead, runtime_initialize_Lean_Compiler_LCNF_AlphaEqv, runtime_initialize_Lean_Compiler_LCNF_PrettyPrinter, runtime_initialize_Lean_Compiler_LCNF_Simp_JpCases, runtime_initialize_Lean_Compiler_LCNF_Simp_FunDeclInfo, runtime_initialize_Lean_Compiler_LCNF_Simp_Config] meta [];
     forward [
-        l_Lean_Compiler_LCNF_Simp_instMonadSimpM___lam__0___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.instMonadSimpM._lam_0 (boxed)
-        l_Lean_Compiler_LCNF_Simp_instMonadSimpM___lam__1___boxed(O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.instMonadSimpM._lam_1 (boxed)
     ];
     aliases [];
     globals [];
     scalar_globals [];
     init_steps runtime [constant l_Lean_Compiler_LCNF_Simp_instMonadSimpM "Lean.Compiler.LCNF.Simp.instMonadSimpM"] meta [];
+    port "Lean.Compiler.LCNF.Simp.instMonadSimpM._lam_0" = crate::lcnf::instance_lams::simp_m_pure {
+        fn l_Lean_Compiler_LCNF_Simp_instMonadSimpM___lam__0(x0: _ O, x1: lean_obj::Obj, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: &lean_obj::Obj, x7: &lean_obj::Obj, x8: &lean_obj::Obj, x9: void) -> lean_obj::Obj;
+        boxed l_Lean_Compiler_LCNF_Simp_instMonadSimpM___lam__0___boxed;
+    }
+    port "Lean.Compiler.LCNF.Simp.instMonadSimpM._lam_1" = crate::lcnf::instance_lams::simp_m_bind {
+        fn l_Lean_Compiler_LCNF_Simp_instMonadSimpM___lam__1(x0: _ O, x1: _ O, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: &lean_obj::Obj, x7: &lean_obj::Obj, x8: &lean_obj::Obj, x9: &lean_obj::Obj, x10: &lean_obj::Obj, x11: void) -> lean_obj::Obj;
+        boxed l_Lean_Compiler_LCNF_Simp_instMonadSimpM___lam__1___boxed;
+    }
     port "Lean.Compiler.LCNF.Simp.markSimplified" = crate::lcnf::simp::simp_m::entries::mark_simplified {
         fn l_Lean_Compiler_LCNF_Simp_markSimplified(x0: slot, x1: slot restored, x2: slot, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio () via lean_types::monad::LcnfSimpM<'_>;
         boxed l_Lean_Compiler_LCNF_Simp_markSimplified___boxed;
@@ -5886,6 +5951,14 @@ lean_obj::export! {
     init_steps runtime [constant l_Lean_Compiler_LCNF_Specialize_instInhabitedCacheEntry_default "Lean.Compiler.LCNF.Specialize.instInhabitedCacheEntry.default", constant l_Lean_Compiler_LCNF_Specialize_instInhabitedCacheEntry "Lean.Compiler.LCNF.Specialize.instInhabitedCacheEntry", init l___private_Lean_Compiler_LCNF_Specialize_0__Lean_Compiler_LCNF_Specialize_initFn_00___x40_Lean_Compiler_LCNF_Specialize_2768337261____hygCtx___hyg_2_ -> l___private_Lean_Compiler_LCNF_Specialize_0__Lean_Compiler_LCNF_Specialize_specCacheExt, constant l___private_Lean_Compiler_LCNF_Specialize_0__Lean_Compiler_LCNF_Specialize_instMonadScopeSpecializeM "_private.Lean.Compiler.LCNF.Specialize.0.Lean.Compiler.LCNF.Specialize.instMonadScopeSpecializeM", init l___private_Lean_Compiler_LCNF_Specialize_0__Lean_Compiler_LCNF_initFn_00___x40_Lean_Compiler_LCNF_Specialize_4224660852____hygCtx___hyg_2_] meta [];
     global l_Lean_Compiler_LCNF_Specialize_instInhabitedCacheEntry = crate::derived::lean_compiler_lcnf_specialize_inst_inhabited_cache_entry;
     global l_Lean_Compiler_LCNF_Specialize_instInhabitedCacheEntry_default = crate::derived::lean_compiler_lcnf_specialize_inst_inhabited_cache_entry_default;
+    port "_private.Lean.Compiler.LCNF.Specialize.0.Lean.Compiler.LCNF.Specialize.instMonadScopeSpecializeM._lam_0" = crate::lcnf::instance_lams::specialize_m_get_scope {
+        fn l___private_Lean_Compiler_LCNF_Specialize_0__Lean_Compiler_LCNF_Specialize_instMonadScopeSpecializeM___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: &lean_obj::Obj, x7: void) -> lean_obj::Obj;
+        boxed l___private_Lean_Compiler_LCNF_Specialize_0__Lean_Compiler_LCNF_Specialize_instMonadScopeSpecializeM___lam__0___boxed;
+    }
+    port "_private.Lean.Compiler.LCNF.Specialize.0.Lean.Compiler.LCNF.Specialize.instMonadScopeSpecializeM._lam_1" = crate::lcnf::instance_lams::specialize_m_with_scope {
+        fn l___private_Lean_Compiler_LCNF_Specialize_0__Lean_Compiler_LCNF_Specialize_instMonadScopeSpecializeM___lam__1(x0: _ O, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: &lean_obj::Obj, x7: &lean_obj::Obj, x8: &lean_obj::Obj, x9: void) -> lean_obj::Obj;
+        boxed l___private_Lean_Compiler_LCNF_Specialize_0__Lean_Compiler_LCNF_Specialize_instMonadScopeSpecializeM___lam__1___boxed;
+    }
     port "_private.Lean.Compiler.LCNF.Specialize.0.Lean.Compiler.LCNF.Specialize.main" = crate::lcnf::specialize::specialize_main {
         fn l___private_Lean_Compiler_LCNF_Specialize_0__Lean_Compiler_LCNF_Specialize_main(x0: lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Decl>, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Decl> via lean_types::monad::CompilerM<'_>;
         boxed l___private_Lean_Compiler_LCNF_Specialize_0__Lean_Compiler_LCNF_Specialize_main___boxed;
@@ -6512,6 +6585,10 @@ lean_obj::export! {
         fn l_Lean_Compiler_LCNF_toposortDecls(x0: u8 as lean_types::lean::compiler::lcnf::basic::Purity, x1: lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Decl>, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Decl> via lean_types::monad::CompilerM<'_>;
         boxed l_Lean_Compiler_LCNF_toposortDecls___boxed;
     }
+    port "Lean.Compiler.LCNF.toposortPass._lam_0" = crate::lcnf::toposort::entries::toposort_pass_lam_0 {
+        fn l_Lean_Compiler_LCNF_toposortPass___lam__0(x0: u8, x1: lean_obj::Obj, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_obj::Obj via lean_types::monad::CompilerM<'_>;
+        boxed l_Lean_Compiler_LCNF_toposortPass___lam__0___boxed;
+    }
     global l_Lean_Compiler_LCNF_toposortPass = crate::gen_constants::c_l_lean_compiler_lcnf_toposortpass;
 }
 
@@ -6723,11 +6800,5 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    pending lean_compiler_lcnf_passmanager_pending;
-    global l_Lean_Compiler_LCNF_instInhabitedPassInstaller = crate::gen_constants::c_l_lean_compiler_lcnf_instinhabitedpassinstaller;
-    global l_Lean_Compiler_LCNF_instInhabitedPassInstaller_default = crate::gen_constants::c_l_lean_compiler_lcnf_instinhabitedpassinstaller_default;
-}
-
-lean_obj::export! {
-    entry_points [lean_compiler_lcnf_alphaeqv, lean_compiler_lcnf_auxdeclcache, lean_compiler_lcnf_basetypes, lean_compiler_lcnf_basic, lean_compiler_lcnf_bind, lean_compiler_lcnf_cse, lean_compiler_lcnf_check, lean_compiler_lcnf_closure, lean_compiler_lcnf_compatibletypes, lean_compiler_lcnf_compilerm, lean_compiler_lcnf_configoptions, lean_compiler_lcnf_declhash, lean_compiler_lcnf_dependson, lean_compiler_lcnf_elimdead, lean_compiler_lcnf_elimdeadbranches, lean_compiler_lcnf_extractclosed, lean_compiler_lcnf_fvarutil, lean_compiler_lcnf_fixedparams, lean_compiler_lcnf_floatletin, lean_compiler_lcnf_infertype, lean_compiler_lcnf_internalize, lean_compiler_lcnf_irrelevant, lean_compiler_lcnf_joinpoints, lean_compiler_lcnf_lctx, lean_compiler_lcnf_lambdalifting, lean_compiler_lcnf_level, lean_compiler_lcnf_livevars, lean_compiler_lcnf_main, lean_compiler_lcnf_monadscope, lean_compiler_lcnf_monotypes, lean_compiler_lcnf_otherdecl, lean_compiler_lcnf_passmanager, lean_compiler_lcnf_passes, lean_compiler_lcnf_phaseext, lean_compiler_lcnf_prettyprinter, lean_compiler_lcnf_probing, lean_compiler_lcnf_publicdeclsext, lean_compiler_lcnf_pullfundecls, lean_compiler_lcnf_pullletdecls, lean_compiler_lcnf_pushproj, lean_compiler_lcnf_reducearity, lean_compiler_lcnf_reducejparity, lean_compiler_lcnf_renaming, lean_compiler_lcnf_scopem, lean_compiler_lcnf_simp, lean_compiler_lcnf_simp_basic, lean_compiler_lcnf_simp_config, lean_compiler_lcnf_simp_constantfold, lean_compiler_lcnf_simp_defaultalt, lean_compiler_lcnf_simp_discrm, lean_compiler_lcnf_simp_fundeclinfo, lean_compiler_lcnf_simp_inlinecandidate, lean_compiler_lcnf_simp_inlineproj, lean_compiler_lcnf_simp_jpcases, lean_compiler_lcnf_simp_main, lean_compiler_lcnf_simp_simpm, lean_compiler_lcnf_simp_simpvalue, lean_compiler_lcnf_simp_used, lean_compiler_lcnf_simpcase, lean_compiler_lcnf_specinfo, lean_compiler_lcnf_specialize, lean_compiler_lcnf_splitscc, lean_compiler_lcnf_structprojcases, lean_compiler_lcnf_todecl, lean_compiler_lcnf_toexpr, lean_compiler_lcnf_tolcnf, lean_compiler_lcnf_tomono, lean_compiler_lcnf_toposort, lean_compiler_lcnf_types, lean_compiler_lcnf_util, lean_compiler_lcnf_visibility];
+    entry_points [lean_compiler_lcnf, lean_compiler_lcnf_alphaeqv, lean_compiler_lcnf_auxdeclcache, lean_compiler_lcnf_basetypes, lean_compiler_lcnf_basic, lean_compiler_lcnf_bind, lean_compiler_lcnf_cse, lean_compiler_lcnf_check, lean_compiler_lcnf_closure, lean_compiler_lcnf_compatibletypes, lean_compiler_lcnf_compilerm, lean_compiler_lcnf_configoptions, lean_compiler_lcnf_declhash, lean_compiler_lcnf_dependson, lean_compiler_lcnf_elimdead, lean_compiler_lcnf_elimdeadbranches, lean_compiler_lcnf_extractclosed, lean_compiler_lcnf_fvarutil, lean_compiler_lcnf_fixedparams, lean_compiler_lcnf_floatletin, lean_compiler_lcnf_infertype, lean_compiler_lcnf_internalize, lean_compiler_lcnf_irrelevant, lean_compiler_lcnf_joinpoints, lean_compiler_lcnf_lctx, lean_compiler_lcnf_lambdalifting, lean_compiler_lcnf_level, lean_compiler_lcnf_livevars, lean_compiler_lcnf_main, lean_compiler_lcnf_monadscope, lean_compiler_lcnf_monotypes, lean_compiler_lcnf_otherdecl, lean_compiler_lcnf_passmanager, lean_compiler_lcnf_passes, lean_compiler_lcnf_phaseext, lean_compiler_lcnf_prettyprinter, lean_compiler_lcnf_probing, lean_compiler_lcnf_publicdeclsext, lean_compiler_lcnf_pullfundecls, lean_compiler_lcnf_pullletdecls, lean_compiler_lcnf_pushproj, lean_compiler_lcnf_reducearity, lean_compiler_lcnf_reducejparity, lean_compiler_lcnf_renaming, lean_compiler_lcnf_scopem, lean_compiler_lcnf_simp, lean_compiler_lcnf_simp_basic, lean_compiler_lcnf_simp_config, lean_compiler_lcnf_simp_constantfold, lean_compiler_lcnf_simp_defaultalt, lean_compiler_lcnf_simp_discrm, lean_compiler_lcnf_simp_fundeclinfo, lean_compiler_lcnf_simp_inlinecandidate, lean_compiler_lcnf_simp_inlineproj, lean_compiler_lcnf_simp_jpcases, lean_compiler_lcnf_simp_main, lean_compiler_lcnf_simp_simpm, lean_compiler_lcnf_simp_simpvalue, lean_compiler_lcnf_simp_used, lean_compiler_lcnf_simpcase, lean_compiler_lcnf_specinfo, lean_compiler_lcnf_specialize, lean_compiler_lcnf_splitscc, lean_compiler_lcnf_structprojcases, lean_compiler_lcnf_todecl, lean_compiler_lcnf_toexpr, lean_compiler_lcnf_tolcnf, lean_compiler_lcnf_tomono, lean_compiler_lcnf_toposort, lean_compiler_lcnf_types, lean_compiler_lcnf_util, lean_compiler_lcnf_visibility];
 }

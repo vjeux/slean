@@ -848,6 +848,22 @@ pub fn c_l_lean_parser_command_registergrindattr_closed_9() -> lean_obj::Obj {
     V.get().clone()
 }
 
+/// `panic._at_.Std.DHashMap.Internal.AssocList.get!._at_.Std.DHashMap.Internal.Raw₀.Const.get!._at_._private.Lean.Meta.Tactic.Grind.EMatchDiagnostics.0.Lean.Meta.Grind.mkBranchingMessages.spec_0.spec_0.spec_4._boxed_const_1`
+pub fn c_l_panic_at_00std_dhashmap_internal_assoclist_get_x21_at_00std_dhashmap_internal_raw_u2080_const_get_x21_at_00_private_lean_meta_tactic_grind_ematchdiagnostics_0_lean_meta_grind_mkbranchingmessages_spec_0_spec_0_spec_4_boxed_const_1()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = {
+            let x_1 = {
+                let x_1 = 0u64;
+                x_1 as f64
+            };
+            x_1
+        };
+        lean_obj::ffi::IntoBoxed::into_boxed(x_1)
+    });
+    V.get().clone()
+}
+
 /// `_private.Lean.Meta.Tactic.Grind.AC.PP.0.Lean.Meta.Grind.AC.instMonadGetStructM`
 pub fn c_l_private_lean_meta_tactic_grind_ac_pp_0_lean_meta_grind_ac_instmonadgetstructm()
 -> lean_obj::Obj {

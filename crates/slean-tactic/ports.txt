@@ -1199,8 +1199,8 @@ _private.Lean.Elab.Tactic.Simp.0.Lean.Elab.Tactic.instEvalExprConfigCtx = gen_co
 _private.Lean.Elab.Tactic.Simp.0.Lean.Elab.Tactic.instEvalExprConfig_1 = gen_constants::c_l_private_lean_elab_tactic_simp_0_lean_elab_tactic_instevalexprconfig_1
 Lean.Meta.ElimEmptyInductive.instMonadBacktrackSavedStateM = gen_constants::c_l_lean_meta_elimemptyinductive_instmonadbacktracksavedstatem
 Lean.Meta.LibrarySearch.droppedKeys = gen_constants::c_l_lean_meta_librarysearch_droppedkeys
-# pending (generated constants, off until their landing gate): Lean.Meta.NormCast.instInhabitedNormCastExtension = gen_constants::c_l_lean_meta_normcast_instinhabitednormcastextension
-# pending (generated constants, off until their landing gate): Lean.Meta.NormCast.instInhabitedNormCastExtension.default = gen_constants::c_l_lean_meta_normcast_instinhabitednormcastextension_default
+Lean.Meta.NormCast.instInhabitedNormCastExtension = gen_constants::c_l_lean_meta_normcast_instinhabitednormcastextension
+Lean.Meta.NormCast.instInhabitedNormCastExtension.default = gen_constants::c_l_lean_meta_normcast_instinhabitednormcastextension_default
 Lean.Meta.Rewrites.droppedKeys = gen_constants::c_l_lean_meta_rewrites_droppedkeys
 # ---- end of generated constants ----
 # tactics share, Left declarations nothing references (spec 040 FR33): `cargo xtask refscan --module M --all` over Lean's and Mathlib v4.36.0's compiled C (its cache's ir/*.c) found no reference in slean or Mathlib
