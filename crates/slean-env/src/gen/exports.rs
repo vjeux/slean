@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: f427e8f7617fb99e
+//! ports.txt fingerprint: 96a6c74e9659daaf
 
 lean_obj::export! {
     module lean_adddecl = "Lean.AddDecl";
@@ -728,8 +728,6 @@ lean_obj::export! {
         l_Lean_Core_getMessageLog___boxed(O, O, O) -> O; // Lean.Core.getMessageLog (boxed)
         l_Lean_Core_instantiateTypeLevelParams(O, O, O, O) -> O; // Lean.Core.instantiateTypeLevelParams def (Object, TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Core_instantiateTypeLevelParams___boxed(O, O, O, O, O) -> O; // Lean.Core.instantiateTypeLevelParams (boxed)
-        l_Lean_Core_instantiateTypeLevelParams___redArg(O, O, O) -> O; // Lean.Core.instantiateTypeLevelParams._redArg def (Object, TObject, @& TObject, Void) : Object
-        l_Lean_Core_instantiateTypeLevelParams___redArg___boxed(O, O, O, O) -> O; // Lean.Core.instantiateTypeLevelParams._redArg (boxed)
         l_Lean_Core_instantiateValueLevelParams(O, O, u8, O, O) -> O; // Lean.Core.instantiateValueLevelParams def (@& Object, TObject, UInt8, @& Object, @& TObject, Void) : Object
         l_Lean_Core_instantiateValueLevelParams___boxed(O, O, O, O, O, O) -> O; // Lean.Core.instantiateValueLevelParams (boxed)
         l_Lean_Core_resetMessageLog(O, O) -> O; // Lean.Core.resetMessageLog def (@& Object, @& TObject, Void) : Object
@@ -1236,6 +1234,67 @@ lean_obj::export! {
     port "Lean.Core.getMessageLog._redArg" = crate::gen_constants::d_l_lean_core_getmessagelog_redarg {
         fn l_Lean_Core_getMessageLog___redArg(x0: &lean_obj::Obj, x1: void) -> lean_obj::Obj;
         boxed l_Lean_Core_getMessageLog___redArg___boxed;
+    }
+    port "Lean.Core.instantiateTypeLevelParams._redArg" = crate::gen_constants::d_l_lean_core_instantiatetypelevelparams_redarg {
+        fn l_Lean_Core_instantiateTypeLevelParams___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: &lean_obj::Obj, x3: void) -> lean_obj::Obj;
+        boxed l_Lean_Core_instantiateTypeLevelParams___redArg___boxed;
+    }
+    port "List.beq._at_.Lean.Core.instantiateTypeLevelParams.spec_2" = crate::gen_constants::d_l_list_beq_at_00lean_core_instantiatetypelevelparams_spec_2 {
+        fn l_List_beq___at___00Lean_Core_instantiateTypeLevelParams_spec__2(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> u8;
+        boxed l_List_beq___at___00Lean_Core_instantiateTypeLevelParams_spec__2___boxed;
+    }
+    port "Lean.PersistentHashMap.insert._at_.Lean.Core.instantiateTypeLevelParams.spec_0._redArg" = crate::gen_constants::d_l_lean_persistenthashmap_insert_at_00lean_core_instantiatetypelevelparams_spec_0_redarg {
+        fn l_Lean_PersistentHashMap_insert___at___00Lean_Core_instantiateTypeLevelParams_spec__0___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.PersistentHashMap.insertAux._at_.Lean.PersistentHashMap.insert._at_.Lean.Core.instantiateTypeLevelParams.spec_0.spec_0._redArg" = crate::gen_constants::d_l_lean_persistenthashmap_insertaux_at_00lean_persistenthashmap_insert_at_00lean_core_instantiatetypelevelparams_spec_0_spec_0_redarg {
+        fn l_Lean_PersistentHashMap_insertAux___at___00Lean_PersistentHashMap_insert___at___00Lean_Core_instantiateTypeLevelParams_spec__0_spec__0___redArg(x0: lean_obj::Obj, x1: usize, x2: usize, x3: lean_obj::Obj, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_PersistentHashMap_insertAux___at___00Lean_PersistentHashMap_insert___at___00Lean_Core_instantiateTypeLevelParams_spec__0_spec__0___redArg___boxed;
+    }
+    port "_private.Lean.Data.PersistentHashMap.0.Lean.PersistentHashMap.insertAux.traverse._at_.Lean.PersistentHashMap.insertAux._at_.Lean.PersistentHashMap.insert._at_.Lean.Core.instantiateTypeLevelParams.spec_0.spec_0.spec_2._redArg" = crate::gen_constants::d_l_private_lean_data_persistenthashmap_0_lean_persistenthashmap_insertaux_traverse_at_00lean_persistenthashmap_insertaux_at_00lean_persistenthashmap_insert_at_00lean_core_instantiatetypelevelparams_spec_0_spec_0_spec_2_redarg {
+        fn l___private_Lean_Data_PersistentHashMap_0__Lean_PersistentHashMap_insertAux_traverse___at___00Lean_PersistentHashMap_insertAux___at___00Lean_PersistentHashMap_insert___at___00Lean_Core_instantiateTypeLevelParams_spec__0_spec__0_spec__2___redArg(x0: usize, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lean_Data_PersistentHashMap_0__Lean_PersistentHashMap_insertAux_traverse___at___00Lean_PersistentHashMap_insertAux___at___00Lean_PersistentHashMap_insert___at___00Lean_Core_instantiateTypeLevelParams_spec__0_spec__0_spec__2___redArg___boxed;
+    }
+    port "Lean.PersistentHashMap.insertAtCollisionNode._at_.Lean.PersistentHashMap.insertAux._at_.Lean.PersistentHashMap.insert._at_.Lean.Core.instantiateTypeLevelParams.spec_0.spec_0.spec_1._redArg" = crate::gen_constants::d_l_lean_persistenthashmap_insertatcollisionnode_at_00lean_persistenthashmap_insertaux_at_00lean_persistenthashmap_insert_at_00lean_core_instantiatetypelevelparams_spec_0_spec_0_spec_1_redarg {
+        fn l_Lean_PersistentHashMap_insertAtCollisionNode___at___00Lean_PersistentHashMap_insertAux___at___00Lean_PersistentHashMap_insert___at___00Lean_Core_instantiateTypeLevelParams_spec__0_spec__0_spec__1___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.PersistentHashMap.insertAtCollisionNodeAux._at_.Lean.PersistentHashMap.insertAtCollisionNode._at_.Lean.PersistentHashMap.insertAux._at_.Lean.PersistentHashMap.insert._at_.Lean.Core.instantiateTypeLevelParams.spec_0.spec_0.spec_1.spec_4._redArg" = crate::gen_constants::d_l_lean_persistenthashmap_insertatcollisionnodeaux_at_00lean_persistenthashmap_insertatcollisionnode_at_00lean_persistenthashmap_insertaux_at_00lean_persistenthashmap_insert_at_00lean_core_instantiatetypelevelparams_spec_0_spec_0_spec_1_spec_4_redarg {
+        fn l_Lean_PersistentHashMap_insertAtCollisionNodeAux___at___00Lean_PersistentHashMap_insertAtCollisionNode___at___00Lean_PersistentHashMap_insertAux___at___00Lean_PersistentHashMap_insert___at___00Lean_Core_instantiateTypeLevelParams_spec__0_spec__0_spec__1_spec__4___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.PersistentHashMap.find?._at_.Lean.Core.instantiateTypeLevelParams.spec_1._redArg" = crate::gen_constants::d_l_lean_persistenthashmap_find_x3f_at_00lean_core_instantiatetypelevelparams_spec_1_redarg {
+        fn l_Lean_PersistentHashMap_find_x3f___at___00Lean_Core_instantiateTypeLevelParams_spec__1___redArg(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_PersistentHashMap_find_x3f___at___00Lean_Core_instantiateTypeLevelParams_spec__1___redArg___boxed;
+    }
+    port "Lean.PersistentHashMap.findAux._at_.Lean.PersistentHashMap.find?._at_.Lean.Core.instantiateTypeLevelParams.spec_1.spec_2._redArg" = crate::gen_constants::d_l_lean_persistenthashmap_findaux_at_00lean_persistenthashmap_find_x3f_at_00lean_core_instantiatetypelevelparams_spec_1_spec_2_redarg {
+        fn l_Lean_PersistentHashMap_findAux___at___00Lean_PersistentHashMap_find_x3f___at___00Lean_Core_instantiateTypeLevelParams_spec__1_spec__2___redArg(x0: &lean_obj::Obj, x1: usize, x2: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_PersistentHashMap_findAux___at___00Lean_PersistentHashMap_find_x3f___at___00Lean_Core_instantiateTypeLevelParams_spec__1_spec__2___redArg___boxed;
+    }
+    port "Lean.PersistentHashMap.findAtAux._at_.Lean.PersistentHashMap.findAux._at_.Lean.PersistentHashMap.find?._at_.Lean.Core.instantiateTypeLevelParams.spec_1.spec_2.spec_5._redArg" = crate::gen_constants::d_l_lean_persistenthashmap_findataux_at_00lean_persistenthashmap_findaux_at_00lean_persistenthashmap_find_x3f_at_00lean_core_instantiatetypelevelparams_spec_1_spec_2_spec_5_redarg {
+        fn l_Lean_PersistentHashMap_findAtAux___at___00Lean_PersistentHashMap_findAux___at___00Lean_PersistentHashMap_find_x3f___at___00Lean_Core_instantiateTypeLevelParams_spec__1_spec__2_spec__5___redArg(x0: &lean_obj::Obj, x1: &lean_obj::Obj, x2: lean_obj::Obj, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_PersistentHashMap_findAtAux___at___00Lean_PersistentHashMap_findAux___at___00Lean_PersistentHashMap_find_x3f___at___00Lean_Core_instantiateTypeLevelParams_spec__1_spec__2_spec__5___redArg___boxed;
+    }
+    port "Lean.logError._at_.Lean.Core.wrapAsyncAsSnapshot.spec_1" = crate::gen_constants::d_l_lean_logerror_at_00lean_core_wrapasyncassnapshot_spec_1 {
+        fn l_Lean_logError___at___00Lean_Core_wrapAsyncAsSnapshot_spec__1(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: void) -> lean_obj::Obj;
+        boxed l_Lean_logError___at___00Lean_Core_wrapAsyncAsSnapshot_spec__1___boxed;
+    }
+    port "Lean.log._at_.Lean.logError._at_.Lean.Core.wrapAsyncAsSnapshot.spec_1.spec_9" = crate::gen_constants::d_l_lean_log_at_00lean_logerror_at_00lean_core_wrapasyncassnapshot_spec_1_spec_9 {
+        fn l_Lean_log___at___00Lean_logError___at___00Lean_Core_wrapAsyncAsSnapshot_spec__1_spec__9(x0: lean_obj::Obj, x1: u8, x2: u8, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: void) -> lean_obj::Obj;
+        boxed l_Lean_log___at___00Lean_logError___at___00Lean_Core_wrapAsyncAsSnapshot_spec__1_spec__9___boxed;
+    }
+    port "Lean.logAt._at_.Lean.log._at_.Lean.logError._at_.Lean.Core.wrapAsyncAsSnapshot.spec_1.spec_9.spec_19" = crate::gen_constants::d_l_lean_logat_at_00lean_log_at_00lean_logerror_at_00lean_core_wrapasyncassnapshot_spec_1_spec_9_spec_19 {
+        fn l_Lean_logAt___at___00Lean_log___at___00Lean_logError___at___00Lean_Core_wrapAsyncAsSnapshot_spec__1_spec__9_spec__19(x0: &lean_obj::Obj, x1: lean_obj::Obj, x2: u8, x3: u8, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: void) -> lean_obj::Obj;
+        boxed l_Lean_logAt___at___00Lean_log___at___00Lean_logError___at___00Lean_Core_wrapAsyncAsSnapshot_spec__1_spec__9_spec__19___boxed;
+    }
+    port "Lean.Core.instMonadLogCoreM._lam_3" = crate::gen_constants::d_l_lean_core_instmonadlogcorem_lam_3 {
+        fn l_Lean_Core_instMonadLogCoreM___lam__3(x0: u8, x1: &lean_obj::Obj) -> u8;
+        boxed l_Lean_Core_instMonadLogCoreM___lam__3___boxed;
+    }
+    port "Lean.Option.get._at_.Lean.useDiagnosticMsg.spec_0" = crate::gen_constants::d_l_lean_option_get_at_00lean_usediagnosticmsg_spec_0 {
+        fn l_Lean_Option_get___at___00Lean_useDiagnosticMsg_spec__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> u8;
+        boxed l_Lean_Option_get___at___00Lean_useDiagnosticMsg_spec__0___boxed;
+    }
+    port "Lean.addMessageContextPartial._at_.Lean.throwError._at_.Lean.Core.instantiateValueLevelParams.spec_0.spec_0" = crate::gen_constants::d_l_lean_addmessagecontextpartial_at_00lean_throwerror_at_00lean_core_instantiatevaluelevelparams_spec_0_spec_0 {
+        fn l_Lean_addMessageContextPartial___at___00Lean_throwError___at___00Lean_Core_instantiateValueLevelParams_spec__0_spec__0(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: void) -> lean_obj::Obj;
+        boxed l_Lean_addMessageContextPartial___at___00Lean_throwError___at___00Lean_Core_instantiateValueLevelParams_spec__0_spec__0___boxed;
     }
 }
 
@@ -3551,6 +3610,9 @@ lean_obj::export! {
     }
     port "Lean.Environment.getNamespaces" = crate::namespace::get_namespaces {
         fn l_Lean_Environment_getNamespaces(x0: lean_types::lean::environment::LeanEnvironment) -> lean_types::init::data::iterators::basic::Iter<lean_obj::Obj, lean_types::init::prelude::Name>;
+    }
+    port "Lean.SMap.iter._at_.Lean.Environment.getNamespaces.spec_0._redArg" = crate::gen_constants::d_l_lean_smap_iter_at_00lean_environment_getnamespaces_spec_0_redarg {
+        fn l_Lean_SMap_iter___at___00Lean_Environment_getNamespaces_spec__0___redArg(x0: lean_obj::Obj) -> lean_obj::Obj;
     }
 }
 

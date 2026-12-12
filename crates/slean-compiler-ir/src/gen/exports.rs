@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 817156abda208261
+//! ports.txt fingerprint: bf44b26dfa7e9a9f
 
 lean_obj::export! {
     module lean_compiler = "Lean.Compiler";
@@ -65,7 +65,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_ScopedEnvExtension, runtime_initialize_Lean_Util_Recognizers, runtime_initialize_Lean_ExtraModUses] meta [];
     forward [
-        l_Lean_Compiler_CSimp_replaceConstant_x3f(O, O, O, O) -> O; // Lean.Compiler.CSimp.replaceConstant? def (Object, @& Object, @& Object, @& TObject, Void) : Object
     ];
     aliases [];
     globals [l_Lean_Compiler_CSimp_ext];
@@ -112,6 +111,81 @@ lean_obj::export! {
     }
     port "_private.Lean.Compiler.CSimpAttr.0.Lean.Compiler.CSimp.initFn._lam_1._@.Lean.Compiler.CSimpAttr.309491121._hygCtx._hyg.2" = crate::compiler::c_simp_attr::ext_init_fn_lam_1 {
         fn l___private_Lean_Compiler_CSimpAttr_0__Lean_Compiler_CSimp_initFn___lam__1_00___x40_Lean_Compiler_CSimpAttr_309491121____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Compiler.CSimp.replaceConstant?" = crate::gen_constants::d_l_lean_compiler_csimp_replaceconstant_x3f {
+        fn l_Lean_Compiler_CSimp_replaceConstant_x3f(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: void) -> lean_obj::Obj;
+        boxed l_Lean_Compiler_CSimp_replaceConstant_x3f___boxed;
+    }
+    port "Lean.recordExtraModUseFromDecl._at_.Lean.Compiler.CSimp.replaceConstant?.spec_1" = crate::gen_constants::d_l_lean_recordextramodusefromdecl_at_00lean_compiler_csimp_replaceconstant_x3f_spec_1 {
+        fn l_Lean_recordExtraModUseFromDecl___at___00Lean_Compiler_CSimp_replaceConstant_x3f_spec__1(x0: lean_obj::Obj, x1: u8, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: void) -> lean_obj::Obj;
+        boxed l_Lean_recordExtraModUseFromDecl___at___00Lean_Compiler_CSimp_replaceConstant_x3f_spec__1___boxed;
+    }
+    port "Std.DHashMap.Internal.Raw₀.Const.get?._at_.Lean.SMap.find?._at_.Lean.Compiler.CSimp.replaceConstant?.spec_0.spec_1._redArg" = crate::gen_constants::d_l_std_dhashmap_internal_raw_u2080_const_get_x3f_at_00lean_smap_find_x3f_at_00lean_compiler_csimp_replaceconstant_x3f_spec_0_spec_1_redarg {
+        fn l_Std_DHashMap_Internal_Raw_u2080_Const_get_x3f___at___00Lean_SMap_find_x3f___at___00Lean_Compiler_CSimp_replaceConstant_x3f_spec__0_spec__1___redArg(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_DHashMap_Internal_Raw_u2080_Const_get_x3f___at___00Lean_SMap_find_x3f___at___00Lean_Compiler_CSimp_replaceConstant_x3f_spec__0_spec__1___redArg___boxed;
+    }
+    port "Std.DHashMap.Internal.AssocList.get?._at_.Std.DHashMap.Internal.Raw₀.Const.get?._at_.Lean.SMap.find?._at_.Lean.Compiler.CSimp.replaceConstant?.spec_0.spec_1.spec_3._redArg" = crate::gen_constants::d_l_std_dhashmap_internal_assoclist_get_x3f_at_00std_dhashmap_internal_raw_u2080_const_get_x3f_at_00lean_smap_find_x3f_at_00lean_compiler_csimp_replaceconstant_x3f_spec_0_spec_1_spec_3_redarg {
+        fn l_Std_DHashMap_Internal_AssocList_get_x3f___at___00Std_DHashMap_Internal_Raw_u2080_Const_get_x3f___at___00Lean_SMap_find_x3f___at___00Lean_Compiler_CSimp_replaceConstant_x3f_spec__0_spec__1_spec__3___redArg(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_DHashMap_Internal_AssocList_get_x3f___at___00Std_DHashMap_Internal_Raw_u2080_Const_get_x3f___at___00Lean_SMap_find_x3f___at___00Lean_Compiler_CSimp_replaceConstant_x3f_spec__0_spec__1_spec__3___redArg___boxed;
+    }
+    port "_private.Lean.ExtraModUses.0.Lean.recordExtraModUseCore._at_.Lean.recordExtraModUseFromDecl._at_.Lean.Compiler.CSimp.replaceConstant?.spec_1.spec_3" = crate::gen_constants::d_l_private_lean_extramoduses_0_lean_recordextramodusecore_at_00lean_recordextramodusefromdecl_at_00lean_compiler_csimp_replaceconstant_x3f_spec_1_spec_3 {
+        fn l___private_Lean_ExtraModUses_0__Lean_recordExtraModUseCore___at___00Lean_recordExtraModUseFromDecl___at___00Lean_Compiler_CSimp_replaceConstant_x3f_spec__1_spec__3(x0: lean_obj::Obj, x1: u8, x2: lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: void) -> lean_obj::Obj;
+        boxed l___private_Lean_ExtraModUses_0__Lean_recordExtraModUseCore___at___00Lean_recordExtraModUseFromDecl___at___00Lean_Compiler_CSimp_replaceConstant_x3f_spec__1_spec__3___boxed;
+    }
+    port "_private.Lean.ExtraModUses.0.Lean.recordExtraModUseCore._at_.Lean.recordExtraModUseFromDecl._at_.Lean.Compiler.CSimp.replaceConstant?.spec_1.spec_3._lam_0" = crate::gen_constants::d_l_private_lean_extramoduses_0_lean_recordextramodusecore_at_00lean_recordextramodusefromdecl_at_00lean_compiler_csimp_replaceconstant_x3f_spec_1_spec_3_lam_0 {
+        fn l___private_Lean_ExtraModUses_0__Lean_recordExtraModUseCore___at___00Lean_recordExtraModUseFromDecl___at___00Lean_Compiler_CSimp_replaceConstant_x3f_spec__1_spec__3___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.PersistentHashMap.contains._at_._private.Lean.ExtraModUses.0.Lean.recordExtraModUseCore._at_.Lean.recordExtraModUseFromDecl._at_.Lean.Compiler.CSimp.replaceConstant?.spec_1.spec_3.spec_6._redArg" = crate::gen_constants::d_l_lean_persistenthashmap_contains_at_00_private_lean_extramoduses_0_lean_recordextramodusecore_at_00lean_recordextramodusefromdecl_at_00lean_compiler_csimp_replaceconstant_x3f_spec_1_spec_3_spec_6_redarg {
+        fn l_Lean_PersistentHashMap_contains___at___00__private_Lean_ExtraModUses_0__Lean_recordExtraModUseCore___at___00Lean_recordExtraModUseFromDecl___at___00Lean_Compiler_CSimp_replaceConstant_x3f_spec__1_spec__3_spec__6___redArg(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> u8;
+        boxed l_Lean_PersistentHashMap_contains___at___00__private_Lean_ExtraModUses_0__Lean_recordExtraModUseCore___at___00Lean_recordExtraModUseFromDecl___at___00Lean_Compiler_CSimp_replaceConstant_x3f_spec__1_spec__3_spec__6___redArg___boxed;
+    }
+    port "Lean.PersistentHashMap.containsAux._at_.Lean.PersistentHashMap.contains._at_._private.Lean.ExtraModUses.0.Lean.recordExtraModUseCore._at_.Lean.recordExtraModUseFromDecl._at_.Lean.Compiler.CSimp.replaceConstant?.spec_1.spec_3.spec_6.spec_10._redArg" = crate::gen_constants::d_l_lean_persistenthashmap_containsaux_at_00lean_persistenthashmap_contains_at_00_private_lean_extramoduses_0_lean_recordextramodusecore_at_00lean_recordextramodusefromdecl_at_00lean_compiler_csimp_replaceconstant_x3f_spec_1_spec_3_spec_6_spec_10_redarg {
+        fn l_Lean_PersistentHashMap_containsAux___at___00Lean_PersistentHashMap_contains___at___00__private_Lean_ExtraModUses_0__Lean_recordExtraModUseCore___at___00Lean_recordExtraModUseFromDecl___at___00Lean_Compiler_CSimp_replaceConstant_x3f_spec__1_spec__3_spec__6_spec__10___redArg(x0: &lean_obj::Obj, x1: usize, x2: &lean_obj::Obj) -> u8;
+        boxed l_Lean_PersistentHashMap_containsAux___at___00Lean_PersistentHashMap_contains___at___00__private_Lean_ExtraModUses_0__Lean_recordExtraModUseCore___at___00Lean_recordExtraModUseFromDecl___at___00Lean_Compiler_CSimp_replaceConstant_x3f_spec__1_spec__3_spec__6_spec__10___redArg___boxed;
+    }
+    port "Lean.PersistentHashMap.containsAtAux._at_.Lean.PersistentHashMap.containsAux._at_.Lean.PersistentHashMap.contains._at_._private.Lean.ExtraModUses.0.Lean.recordExtraModUseCore._at_.Lean.recordExtraModUseFromDecl._at_.Lean.Compiler.CSimp.replaceConstant?.spec_1.spec_3.spec_6.spec_10.spec_12._redArg" = crate::gen_constants::d_l_lean_persistenthashmap_containsataux_at_00lean_persistenthashmap_containsaux_at_00lean_persistenthashmap_contains_at_00_private_lean_extramoduses_0_lean_recordextramodusecore_at_00lean_recordextramodusefromdecl_at_00lean_compiler_csimp_replaceconstant_x3f_spec_1_spec_3_spec_6_spec_10_spec_12_redarg {
+        fn l_Lean_PersistentHashMap_containsAtAux___at___00Lean_PersistentHashMap_containsAux___at___00Lean_PersistentHashMap_contains___at___00__private_Lean_ExtraModUses_0__Lean_recordExtraModUseCore___at___00Lean_recordExtraModUseFromDecl___at___00Lean_Compiler_CSimp_replaceConstant_x3f_spec__1_spec__3_spec__6_spec__10_spec__12___redArg(x0: &lean_obj::Obj, x1: lean_obj::Obj, x2: &lean_obj::Obj) -> u8;
+        boxed l_Lean_PersistentHashMap_containsAtAux___at___00Lean_PersistentHashMap_containsAux___at___00Lean_PersistentHashMap_contains___at___00__private_Lean_ExtraModUses_0__Lean_recordExtraModUseCore___at___00Lean_recordExtraModUseFromDecl___at___00Lean_Compiler_CSimp_replaceConstant_x3f_spec__1_spec__3_spec__6_spec__10_spec__12___redArg___boxed;
+    }
+    port "Lean.addTrace._at_._private.Lean.ExtraModUses.0.Lean.recordExtraModUseCore._at_.Lean.recordExtraModUseFromDecl._at_.Lean.Compiler.CSimp.replaceConstant?.spec_1.spec_3.spec_7" = crate::gen_constants::d_l_lean_addtrace_at_00_private_lean_extramoduses_0_lean_recordextramodusecore_at_00lean_recordextramodusefromdecl_at_00lean_compiler_csimp_replaceconstant_x3f_spec_1_spec_3_spec_7 {
+        fn l_Lean_addTrace___at___00__private_Lean_ExtraModUses_0__Lean_recordExtraModUseCore___at___00Lean_recordExtraModUseFromDecl___at___00Lean_Compiler_CSimp_replaceConstant_x3f_spec__1_spec__3_spec__7(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: void) -> lean_obj::Obj;
+        boxed l_Lean_addTrace___at___00__private_Lean_ExtraModUses_0__Lean_recordExtraModUseCore___at___00Lean_recordExtraModUseFromDecl___at___00Lean_Compiler_CSimp_replaceConstant_x3f_spec__1_spec__3_spec__7___boxed;
+    }
+    port "Lean.addMessageContextPartial._at_.Lean.throwError._at_.Lean.throwErrorAt._at_.Lean.throwUnknownIdentifierAt._at_.Lean.throwUnknownConstantAt._at_.Lean.throwUnknownConstant._at_.Lean.getConstVal._at_._private.Lean.Compiler.CSimpAttr.0.Lean.Compiler.CSimp.isConstantReplacement?.spec_0.spec_0.spec_1.spec_6.spec_10.spec_14.spec_16" = crate::gen_constants::d_l_lean_addmessagecontextpartial_at_00lean_throwerror_at_00lean_throwerrorat_at_00lean_throwunknownidentifierat_at_00lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstval_at_00_private_lean_compiler_csimpattr_0_lean_compiler_csimp_isconstantreplacement_x3f_spec_0_spec_0_spec_1_spec_6_spec_10_spec_14_spec_16 {
+        fn l_Lean_addMessageContextPartial___at___00Lean_throwError___at___00Lean_throwErrorAt___at___00Lean_throwUnknownIdentifierAt___at___00Lean_throwUnknownConstantAt___at___00Lean_throwUnknownConstant___at___00Lean_getConstVal___at___00__private_Lean_Compiler_CSimpAttr_0__Lean_Compiler_CSimp_isConstantReplacement_x3f_spec__0_spec__0_spec__1_spec__6_spec__10_spec__14_spec__16(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: void) -> lean_obj::Obj;
+        boxed l_Lean_addMessageContextPartial___at___00Lean_throwError___at___00Lean_throwErrorAt___at___00Lean_throwUnknownIdentifierAt___at___00Lean_throwUnknownConstantAt___at___00Lean_throwUnknownConstant___at___00Lean_getConstVal___at___00__private_Lean_Compiler_CSimpAttr_0__Lean_Compiler_CSimp_isConstantReplacement_x3f_spec__0_spec__0_spec__1_spec__6_spec__10_spec__14_spec__16___boxed;
+    }
+    port "_private.Init.Data.Array.Basic.0.Array.forIn'Unsafe.loop._at_.Lean.recordExtraModUseFromDecl._at_.Lean.Compiler.CSimp.replaceConstant?.spec_1.spec_4" = crate::gen_constants::d_l_private_init_data_array_basic_0_array_forin_x27unsafe_loop_at_00lean_recordextramodusefromdecl_at_00lean_compiler_csimp_replaceconstant_x3f_spec_1_spec_4 {
+        fn l___private_Init_Data_Array_Basic_0__Array_forIn_x27Unsafe_loop___at___00Lean_recordExtraModUseFromDecl___at___00Lean_Compiler_CSimp_replaceConstant_x3f_spec__1_spec__4(x0: &lean_obj::Obj, x1: lean_obj::Obj, x2: &lean_obj::Obj, x3: usize, x4: usize, x5: lean_obj::Obj, x6: &lean_obj::Obj, x7: &lean_obj::Obj, x8: void) -> lean_obj::Obj;
+        boxed l___private_Init_Data_Array_Basic_0__Array_forIn_x27Unsafe_loop___at___00Lean_recordExtraModUseFromDecl___at___00Lean_Compiler_CSimp_replaceConstant_x3f_spec__1_spec__4___boxed;
+    }
+    port "Lean.withoutExporting._at_.Lean.Compiler.CSimp.replaceConstant?.spec_2._redArg" = crate::gen_constants::d_l_lean_withoutexporting_at_00lean_compiler_csimp_replaceconstant_x3f_spec_2_redarg {
+        fn l_Lean_withoutExporting___at___00Lean_Compiler_CSimp_replaceConstant_x3f_spec__2___redArg(x0: lean_obj::Obj, x1: u8, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: void) -> lean_obj::Obj;
+        boxed l_Lean_withoutExporting___at___00Lean_Compiler_CSimp_replaceConstant_x3f_spec__2___redArg___boxed;
+    }
+    port "Lean.withExporting._at_.Lean.withoutExporting._at_.Lean.Compiler.CSimp.replaceConstant?.spec_2.spec_6._redArg" = crate::gen_constants::d_l_lean_withexporting_at_00lean_withoutexporting_at_00lean_compiler_csimp_replaceconstant_x3f_spec_2_spec_6_redarg {
+        fn l_Lean_withExporting___at___00Lean_withoutExporting___at___00Lean_Compiler_CSimp_replaceConstant_x3f_spec__2_spec__6___redArg(x0: lean_obj::Obj, x1: u8, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: void) -> lean_obj::Obj;
+        boxed l_Lean_withExporting___at___00Lean_withoutExporting___at___00Lean_Compiler_CSimp_replaceConstant_x3f_spec__2_spec__6___redArg___boxed;
+    }
+    port "Lean.withExporting._at_.Lean.withoutExporting._at_.Lean.Compiler.CSimp.replaceConstant?.spec_2.spec_6._redArg._lam_0" = crate::gen_constants::d_l_lean_withexporting_at_00lean_withoutexporting_at_00lean_compiler_csimp_replaceconstant_x3f_spec_2_spec_6_redarg_lam_0 {
+        fn l_Lean_withExporting___at___00Lean_withoutExporting___at___00Lean_Compiler_CSimp_replaceConstant_x3f_spec__2_spec__6___redArg___lam__0(x0: &lean_obj::Obj, x1: u8, x2: lean_obj::Obj, x3: &lean_obj::Obj, x4: void) -> lean_obj::Obj;
+        boxed l_Lean_withExporting___at___00Lean_withoutExporting___at___00Lean_Compiler_CSimp_replaceConstant_x3f_spec__2_spec__6___redArg___lam__0___boxed;
+    }
+    port "Lean.SMap.find?._at_.Lean.Compiler.CSimp.replaceConstant?.spec_0._redArg" = crate::gen_constants::d_l_lean_smap_find_x3f_at_00lean_compiler_csimp_replaceconstant_x3f_spec_0_redarg {
+        fn l_Lean_SMap_find_x3f___at___00Lean_Compiler_CSimp_replaceConstant_x3f_spec__0___redArg(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_SMap_find_x3f___at___00Lean_Compiler_CSimp_replaceConstant_x3f_spec__0___redArg___boxed;
+    }
+    port "Lean.PersistentHashMap.find?._at_.Lean.SMap.find?._at_.Lean.Compiler.CSimp.replaceConstant?.spec_0.spec_0._redArg" = crate::gen_constants::d_l_lean_persistenthashmap_find_x3f_at_00lean_smap_find_x3f_at_00lean_compiler_csimp_replaceconstant_x3f_spec_0_spec_0_redarg {
+        fn l_Lean_PersistentHashMap_find_x3f___at___00Lean_SMap_find_x3f___at___00Lean_Compiler_CSimp_replaceConstant_x3f_spec__0_spec__0___redArg(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_PersistentHashMap_find_x3f___at___00Lean_SMap_find_x3f___at___00Lean_Compiler_CSimp_replaceConstant_x3f_spec__0_spec__0___redArg___boxed;
+    }
+    port "Lean.PersistentHashMap.findAux._at_.Lean.PersistentHashMap.find?._at_.Lean.SMap.find?._at_.Lean.Compiler.CSimp.replaceConstant?.spec_0.spec_0.spec_1._redArg" = crate::gen_constants::d_l_lean_persistenthashmap_findaux_at_00lean_persistenthashmap_find_x3f_at_00lean_smap_find_x3f_at_00lean_compiler_csimp_replaceconstant_x3f_spec_0_spec_0_spec_1_redarg {
+        fn l_Lean_PersistentHashMap_findAux___at___00Lean_PersistentHashMap_find_x3f___at___00Lean_SMap_find_x3f___at___00Lean_Compiler_CSimp_replaceConstant_x3f_spec__0_spec__0_spec__1___redArg(x0: &lean_obj::Obj, x1: usize, x2: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_PersistentHashMap_findAux___at___00Lean_PersistentHashMap_find_x3f___at___00Lean_SMap_find_x3f___at___00Lean_Compiler_CSimp_replaceConstant_x3f_spec__0_spec__0_spec__1___redArg___boxed;
+    }
+    port "Lean.PersistentHashMap.findAtAux._at_.Lean.PersistentHashMap.findAux._at_.Lean.PersistentHashMap.find?._at_.Lean.SMap.find?._at_.Lean.Compiler.CSimp.replaceConstant?.spec_0.spec_0.spec_1.spec_5._redArg" = crate::gen_constants::d_l_lean_persistenthashmap_findataux_at_00lean_persistenthashmap_findaux_at_00lean_persistenthashmap_find_x3f_at_00lean_smap_find_x3f_at_00lean_compiler_csimp_replaceconstant_x3f_spec_0_spec_0_spec_1_spec_5_redarg {
+        fn l_Lean_PersistentHashMap_findAtAux___at___00Lean_PersistentHashMap_findAux___at___00Lean_PersistentHashMap_find_x3f___at___00Lean_SMap_find_x3f___at___00Lean_Compiler_CSimp_replaceConstant_x3f_spec__0_spec__0_spec__1_spec__5___redArg(x0: &lean_obj::Obj, x1: &lean_obj::Obj, x2: lean_obj::Obj, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_PersistentHashMap_findAtAux___at___00Lean_PersistentHashMap_findAux___at___00Lean_PersistentHashMap_find_x3f___at___00Lean_SMap_find_x3f___at___00Lean_Compiler_CSimp_replaceConstant_x3f_spec__0_spec__0_spec__1_spec__5___redArg___boxed;
     }
 }
 
@@ -2620,7 +2694,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Compiler_LCNF_Irrelevant, runtime_initialize_Lean_Compiler_LCNF_MonoTypes, runtime_initialize_Lean_Runtime, runtime_initialize_Init_Data_Format_Macro] meta [];
     forward [
-        l_Lean_Compiler_LCNF_compileInductives(O, O, O) -> O; // Lean.Compiler.LCNF.compileInductives def (@& Object, @& Object, @& TObject, Void) : Object
     ];
     aliases [];
     globals [l___private_Lean_Compiler_LCNF_ToImpureType_0__Lean_Compiler_LCNF_ctorLayoutExt, l___private_Lean_Compiler_LCNF_ToImpureType_0__Lean_Compiler_LCNF_impureTrivialStructureInfoExt, l___private_Lean_Compiler_LCNF_ToImpureType_0__Lean_Compiler_LCNF_impureTypeExt];
@@ -2730,6 +2803,142 @@ lean_obj::export! {
     port "_private.Lean.Compiler.LCNF.ToImpureType.0.Lean.Compiler.LCNF.initFn._lam_0._@.Lean.Compiler.LCNF.ToImpureType.1917064764._hygCtx._hyg.2" = crate::compiler::lcnf::to_impure_type::ctor_layout_ext_export {
         fn l___private_Lean_Compiler_LCNF_ToImpureType_0__Lean_Compiler_LCNF_initFn___lam__0_00___x40_Lean_Compiler_LCNF_ToImpureType_1917064764____hygCtx___hyg_2_(x0: &lean_obj::Obj, x1: lean_obj::Obj, x2: &lean_obj::Obj) -> lean_obj::Obj;
         boxed l___private_Lean_Compiler_LCNF_ToImpureType_0__Lean_Compiler_LCNF_initFn___lam__0_00___x40_Lean_Compiler_LCNF_ToImpureType_1917064764____hygCtx___hyg_2____boxed;
+    }
+    port "Lean.Compiler.LCNF.compileInductives" = crate::gen_constants::d_l_lean_compiler_lcnf_compileinductives {
+        fn l_Lean_Compiler_LCNF_compileInductives(x0: &lean_obj::Obj, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: void) -> lean_obj::Obj;
+        boxed l_Lean_Compiler_LCNF_compileInductives___boxed;
+    }
+    port "_private.Init.Data.Array.Basic.0.Array.forIn'Unsafe.loop._at_.Lean.Compiler.LCNF.compileInductives.spec_4" = crate::gen_constants::d_l_private_init_data_array_basic_0_array_forin_x27unsafe_loop_at_00lean_compiler_lcnf_compileinductives_spec_4 {
+        fn l___private_Init_Data_Array_Basic_0__Array_forIn_x27Unsafe_loop___at___00Lean_Compiler_LCNF_compileInductives_spec__4(x0: &lean_obj::Obj, x1: usize, x2: usize, x3: lean_obj::Obj, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: void) -> lean_obj::Obj;
+        boxed l___private_Init_Data_Array_Basic_0__Array_forIn_x27Unsafe_loop___at___00Lean_Compiler_LCNF_compileInductives_spec__4___boxed;
+    }
+    port "panic._at_._private.Lean.Compiler.LCNF.ToImpureType.0.Lean.Compiler.LCNF.computeImpureType.spec_0" = crate::gen_constants::d_l_panic_at_00_private_lean_compiler_lcnf_toimpuretype_0_lean_compiler_lcnf_computeimpuretype_spec_0 {
+        fn l_panic___at___00__private_Lean_Compiler_LCNF_ToImpureType_0__Lean_Compiler_LCNF_computeImpureType_spec__0(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: void) -> lean_obj::Obj;
+        boxed l_panic___at___00__private_Lean_Compiler_LCNF_ToImpureType_0__Lean_Compiler_LCNF_computeImpureType_spec__0___boxed;
+    }
+    port "List.forIn'.loop._at_.Lean.Compiler.LCNF.compileInductives.spec_1._redArg" = crate::gen_constants::d_l_list_forin_x27_loop_at_00lean_compiler_lcnf_compileinductives_spec_1_redarg {
+        fn l_List_forIn_x27_loop___at___00Lean_Compiler_LCNF_compileInductives_spec__1___redArg(x0: u8, x1: &lean_obj::Obj, x2: lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: void) -> lean_obj::Obj;
+        boxed l_List_forIn_x27_loop___at___00Lean_Compiler_LCNF_compileInductives_spec__1___redArg___boxed;
+    }
+    port "Lean.Compiler.LCNF.setCtorLayout" = crate::gen_constants::d_l_lean_compiler_lcnf_setctorlayout {
+        fn l_Lean_Compiler_LCNF_setCtorLayout(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: void) -> lean_obj::Obj;
+        boxed l_Lean_Compiler_LCNF_setCtorLayout___boxed;
+    }
+    port "_private.Lean.Compiler.LCNF.ToImpureType.0.Lean.Compiler.LCNF.setCtorLayout.fillCache" = crate::gen_constants::d_l_private_lean_compiler_lcnf_toimpuretype_0_lean_compiler_lcnf_setctorlayout_fillcache {
+        fn l___private_Lean_Compiler_LCNF_ToImpureType_0__Lean_Compiler_LCNF_setCtorLayout_fillCache(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: void) -> lean_obj::Obj;
+        boxed l___private_Lean_Compiler_LCNF_ToImpureType_0__Lean_Compiler_LCNF_setCtorLayout_fillCache___boxed;
+    }
+    port "_private.Lean.Compiler.LCNF.ToImpureType.0.Lean.Compiler.LCNF.setCtorLayout.fillCache._lam_1" = crate::gen_constants::d_l_private_lean_compiler_lcnf_toimpuretype_0_lean_compiler_lcnf_setctorlayout_fillcache_lam_1 {
+        fn l___private_Lean_Compiler_LCNF_ToImpureType_0__Lean_Compiler_LCNF_setCtorLayout_fillCache___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: &lean_obj::Obj, x3: lean_obj::Obj, x4: u8, x5: lean_obj::Obj, x6: lean_obj::Obj, x7: &lean_obj::Obj, x8: &lean_obj::Obj, x9: &lean_obj::Obj, x10: &lean_obj::Obj, x11: &lean_obj::Obj, x12: void) -> lean_obj::Obj;
+        boxed l___private_Lean_Compiler_LCNF_ToImpureType_0__Lean_Compiler_LCNF_setCtorLayout_fillCache___lam__1___boxed;
+    }
+    port "WellFounded.opaqueFix₃._at_._private.Lean.Compiler.LCNF.ToImpureType.0.Lean.Compiler.LCNF.setCtorLayout.fillCache.spec_3._redArg" = crate::gen_constants::d_l_wellfounded_opaquefix_u2083_at_00_private_lean_compiler_lcnf_toimpuretype_0_lean_compiler_lcnf_setctorlayout_fillcache_spec_3_redarg {
+        fn l_WellFounded_opaqueFix_u2083___at___00__private_Lean_Compiler_LCNF_ToImpureType_0__Lean_Compiler_LCNF_setCtorLayout_fillCache_spec__3___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: void) -> lean_obj::Obj;
+        boxed l_WellFounded_opaqueFix_u2083___at___00__private_Lean_Compiler_LCNF_ToImpureType_0__Lean_Compiler_LCNF_setCtorLayout_fillCache_spec__3___redArg___boxed;
+    }
+    port "WellFounded.opaqueFix₃._at_._private.Lean.Compiler.LCNF.ToImpureType.0.Lean.Compiler.LCNF.setCtorLayout.fillCache.spec_3._redArg._lam_2" = crate::gen_constants::d_l_wellfounded_opaquefix_u2083_at_00_private_lean_compiler_lcnf_toimpuretype_0_lean_compiler_lcnf_setctorlayout_fillcache_spec_3_redarg_lam_2 {
+        fn l_WellFounded_opaqueFix_u2083___at___00__private_Lean_Compiler_LCNF_ToImpureType_0__Lean_Compiler_LCNF_setCtorLayout_fillCache_spec__3___redArg___lam__2(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: lean_obj::Obj, x6: lean_obj::Obj, x7: lean_obj::Obj, x8: lean_obj::Obj, x9: &lean_obj::Obj, x10: &lean_obj::Obj, x11: &lean_obj::Obj, x12: &lean_obj::Obj, x13: void) -> lean_obj::Obj;
+        boxed l_WellFounded_opaqueFix_u2083___at___00__private_Lean_Compiler_LCNF_ToImpureType_0__Lean_Compiler_LCNF_setCtorLayout_fillCache_spec__3___redArg___lam__2___boxed;
+    }
+    port "WellFounded.opaqueFix₃._at_._private.Lean.Compiler.LCNF.ToImpureType.0.Lean.Compiler.LCNF.setCtorLayout.fillCache.spec_3._redArg._lam_1" = crate::gen_constants::d_l_wellfounded_opaquefix_u2083_at_00_private_lean_compiler_lcnf_toimpuretype_0_lean_compiler_lcnf_setctorlayout_fillcache_spec_3_redarg_lam_1 {
+        fn l_WellFounded_opaqueFix_u2083___at___00__private_Lean_Compiler_LCNF_ToImpureType_0__Lean_Compiler_LCNF_setCtorLayout_fillCache_spec__3___redArg___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: lean_obj::Obj, x6: &lean_obj::Obj, x7: &lean_obj::Obj, x8: &lean_obj::Obj, x9: &lean_obj::Obj, x10: &lean_obj::Obj, x11: void) -> lean_obj::Obj;
+        boxed l_WellFounded_opaqueFix_u2083___at___00__private_Lean_Compiler_LCNF_ToImpureType_0__Lean_Compiler_LCNF_setCtorLayout_fillCache_spec__3___redArg___lam__1___boxed;
+    }
+    port "panic._at_._private.Lean.Compiler.LCNF.ToImpureType.0.Lean.Compiler.LCNF.setCtorLayout.fillCache.spec_2" = crate::gen_constants::d_l_panic_at_00_private_lean_compiler_lcnf_toimpuretype_0_lean_compiler_lcnf_setctorlayout_fillcache_spec_2 {
+        fn l_panic___at___00__private_Lean_Compiler_LCNF_ToImpureType_0__Lean_Compiler_LCNF_setCtorLayout_fillCache_spec__2(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: void) -> lean_obj::Obj;
+        boxed l_panic___at___00__private_Lean_Compiler_LCNF_ToImpureType_0__Lean_Compiler_LCNF_setCtorLayout_fillCache_spec__2___boxed;
+    }
+    port "WellFounded.opaqueFix₃._at_._private.Lean.Compiler.LCNF.ToImpureType.0.Lean.Compiler.LCNF.setCtorLayout.fillCache.spec_3._redArg._lam_0" = crate::gen_constants::d_l_wellfounded_opaquefix_u2083_at_00_private_lean_compiler_lcnf_toimpuretype_0_lean_compiler_lcnf_setctorlayout_fillcache_spec_3_redarg_lam_0 {
+        fn l_WellFounded_opaqueFix_u2083___at___00__private_Lean_Compiler_LCNF_ToImpureType_0__Lean_Compiler_LCNF_setCtorLayout_fillCache_spec__3___redArg___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: u8, x4: u8, x5: u8, x6: u8, x7: &lean_obj::Obj, x8: &lean_obj::Obj, x9: &lean_obj::Obj, x10: &lean_obj::Obj, x11: void) -> lean_obj::Obj;
+        boxed l_WellFounded_opaqueFix_u2083___at___00__private_Lean_Compiler_LCNF_ToImpureType_0__Lean_Compiler_LCNF_setCtorLayout_fillCache_spec__3___redArg___lam__0___boxed;
+    }
+    port "_private.Init.Data.Array.Basic.0.Array.mapMUnsafe.map._at_._private.Lean.Compiler.LCNF.ToImpureType.0.Lean.Compiler.LCNF.setCtorLayout.fillCache.spec_5" = crate::gen_constants::d_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00_private_lean_compiler_lcnf_toimpuretype_0_lean_compiler_lcnf_setctorlayout_fillcache_spec_5 {
+        fn l___private_Init_Data_Array_Basic_0__Array_mapMUnsafe_map___at___00__private_Lean_Compiler_LCNF_ToImpureType_0__Lean_Compiler_LCNF_setCtorLayout_fillCache_spec__5(x0: usize, x1: usize, x2: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Init_Data_Array_Basic_0__Array_mapMUnsafe_map___at___00__private_Lean_Compiler_LCNF_ToImpureType_0__Lean_Compiler_LCNF_setCtorLayout_fillCache_spec__5___boxed;
+    }
+    port "_private.Init.Data.Array.Basic.0.Array.mapMUnsafe.map._at_._private.Lean.Compiler.LCNF.ToImpureType.0.Lean.Compiler.LCNF.setCtorLayout.fillCache.spec_4" = crate::gen_constants::d_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00_private_lean_compiler_lcnf_toimpuretype_0_lean_compiler_lcnf_setctorlayout_fillcache_spec_4 {
+        fn l___private_Init_Data_Array_Basic_0__Array_mapMUnsafe_map___at___00__private_Lean_Compiler_LCNF_ToImpureType_0__Lean_Compiler_LCNF_setCtorLayout_fillCache_spec__4(x0: usize, x1: usize, x2: lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Init_Data_Array_Basic_0__Array_mapMUnsafe_map___at___00__private_Lean_Compiler_LCNF_ToImpureType_0__Lean_Compiler_LCNF_setCtorLayout_fillCache_spec__4___boxed;
+    }
+    port "_private.Lean.Compiler.LCNF.ToImpureType.0.Lean.Compiler.LCNF.setCtorLayout.fillCache._lam_0" = crate::gen_constants::d_l_private_lean_compiler_lcnf_toimpuretype_0_lean_compiler_lcnf_setctorlayout_fillcache_lam_0 {
+        fn l___private_Lean_Compiler_LCNF_ToImpureType_0__Lean_Compiler_LCNF_setCtorLayout_fillCache___lam__0(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lean_Compiler_LCNF_ToImpureType_0__Lean_Compiler_LCNF_setCtorLayout_fillCache___lam__0___boxed;
+    }
+    port "_private.Init.Data.Array.Basic.0.Array.mapMUnsafe.map._at_._private.Lean.Compiler.LCNF.ToImpureType.0.Lean.Compiler.LCNF.setCtorLayout.fillCache.spec_0" = crate::gen_constants::d_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00_private_lean_compiler_lcnf_toimpuretype_0_lean_compiler_lcnf_setctorlayout_fillcache_spec_0 {
+        fn l___private_Init_Data_Array_Basic_0__Array_mapMUnsafe_map___at___00__private_Lean_Compiler_LCNF_ToImpureType_0__Lean_Compiler_LCNF_setCtorLayout_fillCache_spec__0(x0: &lean_obj::Obj, x1: usize, x2: usize, x3: lean_obj::Obj, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Init_Data_Array_Basic_0__Array_mapMUnsafe_map___at___00__private_Lean_Compiler_LCNF_ToImpureType_0__Lean_Compiler_LCNF_setCtorLayout_fillCache_spec__0___boxed;
+    }
+    port "panic._at_._private.Lean.Compiler.LCNF.ToImpureType.0.Lean.Compiler.LCNF.setCtorLayout.fillCache.spec_1" = crate::gen_constants::d_l_panic_at_00_private_lean_compiler_lcnf_toimpuretype_0_lean_compiler_lcnf_setctorlayout_fillcache_spec_1 {
+        fn l_panic___at___00__private_Lean_Compiler_LCNF_ToImpureType_0__Lean_Compiler_LCNF_setCtorLayout_fillCache_spec__1(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: void) -> lean_obj::Obj;
+        boxed l_panic___at___00__private_Lean_Compiler_LCNF_ToImpureType_0__Lean_Compiler_LCNF_setCtorLayout_fillCache_spec__1___boxed;
+    }
+    port "Lean.Meta.forallTelescopeReducing._at_._private.Lean.Compiler.LCNF.ToImpureType.0.Lean.Compiler.LCNF.setCtorLayout.fillCache.spec_6._redArg" = crate::gen_constants::d_l_lean_meta_foralltelescopereducing_at_00_private_lean_compiler_lcnf_toimpuretype_0_lean_compiler_lcnf_setctorlayout_fillcache_spec_6_redarg {
+        fn l_Lean_Meta_forallTelescopeReducing___at___00__private_Lean_Compiler_LCNF_ToImpureType_0__Lean_Compiler_LCNF_setCtorLayout_fillCache_spec__6___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: u8, x3: u8, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: &lean_obj::Obj, x7: &lean_obj::Obj, x8: void) -> lean_obj::Obj;
+        boxed l_Lean_Meta_forallTelescopeReducing___at___00__private_Lean_Compiler_LCNF_ToImpureType_0__Lean_Compiler_LCNF_setCtorLayout_fillCache_spec__6___redArg___boxed;
+    }
+    port "Lean.Meta.forallTelescope._at_._private.Lean.Compiler.LCNF.ToImpureType.0.Lean.Compiler.LCNF.computeImpureType.spec_2._redArg._lam_0" = crate::gen_constants::d_l_lean_meta_foralltelescope_at_00_private_lean_compiler_lcnf_toimpuretype_0_lean_compiler_lcnf_computeimpuretype_spec_2_redarg_lam_0 {
+        fn l_Lean_Meta_forallTelescope___at___00__private_Lean_Compiler_LCNF_ToImpureType_0__Lean_Compiler_LCNF_computeImpureType_spec__2___redArg___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: &lean_obj::Obj, x7: void) -> lean_obj::Obj;
+        boxed l_Lean_Meta_forallTelescope___at___00__private_Lean_Compiler_LCNF_ToImpureType_0__Lean_Compiler_LCNF_computeImpureType_spec__2___redArg___lam__0___boxed;
+    }
+    port "_private.Lean.Compiler.LCNF.ToImpureType.0.Lean.Compiler.LCNF.setCtorLayout.checkCtorLayout" = crate::gen_constants::d_l_private_lean_compiler_lcnf_toimpuretype_0_lean_compiler_lcnf_setctorlayout_checkctorlayout {
+        fn l___private_Lean_Compiler_LCNF_ToImpureType_0__Lean_Compiler_LCNF_setCtorLayout_checkCtorLayout(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: void) -> lean_obj::Obj;
+        boxed l___private_Lean_Compiler_LCNF_ToImpureType_0__Lean_Compiler_LCNF_setCtorLayout_checkCtorLayout___boxed;
+    }
+    port "Lean.getConstInfo._at_.Lean.Compiler.LCNF.compileInductives.spec_0" = crate::gen_constants::d_l_lean_getconstinfo_at_00lean_compiler_lcnf_compileinductives_spec_0 {
+        fn l_Lean_getConstInfo___at___00Lean_Compiler_LCNF_compileInductives_spec__0(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: void) -> lean_obj::Obj;
+        boxed l_Lean_getConstInfo___at___00Lean_Compiler_LCNF_compileInductives_spec__0___boxed;
+    }
+    port "Lean.throwUnknownConstant._at_.Lean.getConstInfo._at_.Lean.Compiler.LCNF.compileInductives.spec_0.spec_0._redArg" = crate::gen_constants::d_l_lean_throwunknownconstant_at_00lean_getconstinfo_at_00lean_compiler_lcnf_compileinductives_spec_0_spec_0_redarg {
+        fn l_Lean_throwUnknownConstant___at___00Lean_getConstInfo___at___00Lean_Compiler_LCNF_compileInductives_spec__0_spec__0___redArg(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: void) -> lean_obj::Obj;
+        boxed l_Lean_throwUnknownConstant___at___00Lean_getConstInfo___at___00Lean_Compiler_LCNF_compileInductives_spec__0_spec__0___redArg___boxed;
+    }
+    port "Lean.throwUnknownConstantAt._at_.Lean.throwUnknownConstant._at_.Lean.getConstInfo._at_.Lean.Compiler.LCNF.compileInductives.spec_0.spec_0.spec_1._redArg" = crate::gen_constants::d_l_lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstinfo_at_00lean_compiler_lcnf_compileinductives_spec_0_spec_0_spec_1_redarg {
+        fn l_Lean_throwUnknownConstantAt___at___00Lean_throwUnknownConstant___at___00Lean_getConstInfo___at___00Lean_Compiler_LCNF_compileInductives_spec__0_spec__0_spec__1___redArg(x0: &lean_obj::Obj, x1: lean_obj::Obj, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: void) -> lean_obj::Obj;
+        boxed l_Lean_throwUnknownConstantAt___at___00Lean_throwUnknownConstant___at___00Lean_getConstInfo___at___00Lean_Compiler_LCNF_compileInductives_spec__0_spec__0_spec__1___redArg___boxed;
+    }
+    port "Lean.throwUnknownIdentifierAt._at_.Lean.throwUnknownConstantAt._at_.Lean.throwUnknownConstant._at_.Lean.getConstInfo._at_.Lean.Compiler.LCNF.compileInductives.spec_0.spec_0.spec_1.spec_7._redArg" = crate::gen_constants::d_l_lean_throwunknownidentifierat_at_00lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstinfo_at_00lean_compiler_lcnf_compileinductives_spec_0_spec_0_spec_1_spec_7_redarg {
+        fn l_Lean_throwUnknownIdentifierAt___at___00Lean_throwUnknownConstantAt___at___00Lean_throwUnknownConstant___at___00Lean_getConstInfo___at___00Lean_Compiler_LCNF_compileInductives_spec__0_spec__0_spec__1_spec__7___redArg(x0: &lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: void) -> lean_obj::Obj;
+        boxed l_Lean_throwUnknownIdentifierAt___at___00Lean_throwUnknownConstantAt___at___00Lean_throwUnknownConstant___at___00Lean_getConstInfo___at___00Lean_Compiler_LCNF_compileInductives_spec__0_spec__0_spec__1_spec__7___redArg___boxed;
+    }
+    port "Lean.throwErrorAt._at_.Lean.throwUnknownIdentifierAt._at_.Lean.throwUnknownConstantAt._at_.Lean.throwUnknownConstant._at_.Lean.getConstInfo._at_.Lean.Compiler.LCNF.compileInductives.spec_0.spec_0.spec_1.spec_7.spec_9._redArg" = crate::gen_constants::d_l_lean_throwerrorat_at_00lean_throwunknownidentifierat_at_00lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstinfo_at_00lean_compiler_lcnf_compileinductives_spec_0_spec_0_spec_1_spec_7_spec_9_redarg {
+        fn l_Lean_throwErrorAt___at___00Lean_throwUnknownIdentifierAt___at___00Lean_throwUnknownConstantAt___at___00Lean_throwUnknownConstant___at___00Lean_getConstInfo___at___00Lean_Compiler_LCNF_compileInductives_spec__0_spec__0_spec__1_spec__7_spec__9___redArg(x0: &lean_obj::Obj, x1: lean_obj::Obj, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: void) -> lean_obj::Obj;
+        boxed l_Lean_throwErrorAt___at___00Lean_throwUnknownIdentifierAt___at___00Lean_throwUnknownConstantAt___at___00Lean_throwUnknownConstant___at___00Lean_getConstInfo___at___00Lean_Compiler_LCNF_compileInductives_spec__0_spec__0_spec__1_spec__7_spec__9___redArg___boxed;
+    }
+    port "Lean.throwError._at_.Lean.Compiler.LCNF.nameToImpureType.spec_0._redArg" = crate::gen_constants::d_l_lean_throwerror_at_00lean_compiler_lcnf_nametoimpuretype_spec_0_redarg {
+        fn l_Lean_throwError___at___00Lean_Compiler_LCNF_nameToImpureType_spec__0___redArg(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: void) -> lean_obj::Obj;
+        boxed l_Lean_throwError___at___00Lean_Compiler_LCNF_nameToImpureType_spec__0___redArg___boxed;
+    }
+    port "Lean.addMessageContextPartial._at_.Lean.throwError._at_.Lean.Compiler.LCNF.nameToImpureType.spec_0.spec_0" = crate::gen_constants::d_l_lean_addmessagecontextpartial_at_00lean_throwerror_at_00lean_compiler_lcnf_nametoimpuretype_spec_0_spec_0 {
+        fn l_Lean_addMessageContextPartial___at___00Lean_throwError___at___00Lean_Compiler_LCNF_nameToImpureType_spec__0_spec__0(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: void) -> lean_obj::Obj;
+        boxed l_Lean_addMessageContextPartial___at___00Lean_throwError___at___00Lean_Compiler_LCNF_nameToImpureType_spec__0_spec__0___boxed;
+    }
+    port "Lean.mkUnknownIdentifierMessage._at_.Lean.throwUnknownIdentifierAt._at_.Lean.throwUnknownConstantAt._at_.Lean.throwUnknownConstant._at_.Lean.getConstInfo._at_.Lean.Compiler.LCNF.compileInductives.spec_0.spec_0.spec_1.spec_7.spec_8" = crate::gen_constants::d_l_lean_mkunknownidentifiermessage_at_00lean_throwunknownidentifierat_at_00lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstinfo_at_00lean_compiler_lcnf_compileinductives_spec_0_spec_0_spec_1_spec_7_spec_8 {
+        fn l_Lean_mkUnknownIdentifierMessage___at___00Lean_throwUnknownIdentifierAt___at___00Lean_throwUnknownConstantAt___at___00Lean_throwUnknownConstant___at___00Lean_getConstInfo___at___00Lean_Compiler_LCNF_compileInductives_spec__0_spec__0_spec__1_spec__7_spec__8(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: void) -> lean_obj::Obj;
+        boxed l_Lean_mkUnknownIdentifierMessage___at___00Lean_throwUnknownIdentifierAt___at___00Lean_throwUnknownConstantAt___at___00Lean_throwUnknownConstant___at___00Lean_getConstInfo___at___00Lean_Compiler_LCNF_compileInductives_spec__0_spec__0_spec__1_spec__7_spec__8___boxed;
+    }
+    port "Lean.mkUnknownIdentifierMessageCore._at_.Lean.mkUnknownIdentifierMessage._at_.Lean.throwUnknownIdentifierAt._at_.Lean.throwUnknownConstantAt._at_.Lean.throwUnknownConstant._at_.Lean.getConstInfo._at_.Lean.Compiler.LCNF.compileInductives.spec_0.spec_0.spec_1.spec_7.spec_8.spec_9._redArg" = crate::gen_constants::d_l_lean_mkunknownidentifiermessagecore_at_00lean_mkunknownidentifiermessage_at_00lean_throwunknownidentifierat_at_00lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstinfo_at_00lean_compiler_lcnf_compileinductives_spec_0_spec_0_spec_1_spec_7_spec_8_spec_9_redarg {
+        fn l_Lean_mkUnknownIdentifierMessageCore___at___00Lean_mkUnknownIdentifierMessage___at___00Lean_throwUnknownIdentifierAt___at___00Lean_throwUnknownConstantAt___at___00Lean_throwUnknownConstant___at___00Lean_getConstInfo___at___00Lean_Compiler_LCNF_compileInductives_spec__0_spec__0_spec__1_spec__7_spec__8_spec__9___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: &lean_obj::Obj, x3: void) -> lean_obj::Obj;
+        boxed l_Lean_mkUnknownIdentifierMessageCore___at___00Lean_mkUnknownIdentifierMessage___at___00Lean_throwUnknownIdentifierAt___at___00Lean_throwUnknownConstantAt___at___00Lean_throwUnknownConstant___at___00Lean_getConstInfo___at___00Lean_Compiler_LCNF_compileInductives_spec__0_spec__0_spec__1_spec__7_spec__8_spec__9___redArg___boxed;
+    }
+    port "_private.Init.Data.Array.Basic.0.Array.forIn'Unsafe.loop._at_.Lean.Compiler.LCNF.compileInductives.spec_3" = crate::gen_constants::d_l_private_init_data_array_basic_0_array_forin_x27unsafe_loop_at_00lean_compiler_lcnf_compileinductives_spec_3 {
+        fn l___private_Init_Data_Array_Basic_0__Array_forIn_x27Unsafe_loop___at___00Lean_Compiler_LCNF_compileInductives_spec__3(x0: &lean_obj::Obj, x1: usize, x2: usize, x3: lean_obj::Obj, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: void) -> lean_obj::Obj;
+        boxed l___private_Init_Data_Array_Basic_0__Array_forIn_x27Unsafe_loop___at___00Lean_Compiler_LCNF_compileInductives_spec__3___boxed;
+    }
+    port "_private.Init.Data.Array.Basic.0.Array.forIn'Unsafe.loop._at_.Lean.Compiler.LCNF.compileInductives.spec_2" = crate::gen_constants::d_l_private_init_data_array_basic_0_array_forin_x27unsafe_loop_at_00lean_compiler_lcnf_compileinductives_spec_2 {
+        fn l___private_Init_Data_Array_Basic_0__Array_forIn_x27Unsafe_loop___at___00Lean_Compiler_LCNF_compileInductives_spec__2(x0: &lean_obj::Obj, x1: usize, x2: usize, x3: lean_obj::Obj, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: void) -> lean_obj::Obj;
+        boxed l___private_Init_Data_Array_Basic_0__Array_forIn_x27Unsafe_loop___at___00Lean_Compiler_LCNF_compileInductives_spec__2___boxed;
+    }
+    port "Lean.Compiler.LCNF.setHasTrivialImpureStructure?" = crate::gen_constants::d_l_lean_compiler_lcnf_sethastrivialimpurestructure_x3f {
+        fn l_Lean_Compiler_LCNF_setHasTrivialImpureStructure_x3f(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: void) -> lean_obj::Obj;
+        boxed l_Lean_Compiler_LCNF_setHasTrivialImpureStructure_x3f___boxed;
+    }
+    port "_private.Lean.Compiler.LCNF.ToImpureType.0.Lean.Compiler.LCNF.impureIrrelevantType" = crate::gen_constants::d_l_private_lean_compiler_lcnf_toimpuretype_0_lean_compiler_lcnf_impureirrelevanttype {
+        fn l___private_Lean_Compiler_LCNF_ToImpureType_0__Lean_Compiler_LCNF_impureIrrelevantType(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: void) -> lean_obj::Obj;
+        boxed l___private_Lean_Compiler_LCNF_ToImpureType_0__Lean_Compiler_LCNF_impureIrrelevantType___boxed;
+    }
+    port "_private.Init.Data.Array.Basic.0.Array.foldlMUnsafe.fold._at_.Lean.Compiler.LCNF.compileInductives.spec_5._redArg" = crate::gen_constants::d_l_private_init_data_array_basic_0_array_foldlmunsafe_fold_at_00lean_compiler_lcnf_compileinductives_spec_5_redarg {
+        fn l___private_Init_Data_Array_Basic_0__Array_foldlMUnsafe_fold___at___00Lean_Compiler_LCNF_compileInductives_spec__5___redArg(x0: &lean_obj::Obj, x1: usize, x2: usize, x3: lean_obj::Obj, x4: &lean_obj::Obj, x5: void) -> lean_obj::Obj;
+        boxed l___private_Init_Data_Array_Basic_0__Array_foldlMUnsafe_fold___at___00Lean_Compiler_LCNF_compileInductives_spec__5___redArg___boxed;
     }
 }
 

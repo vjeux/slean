@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: a5522b886159b332
+//! ports.txt fingerprint: 30824460b2f03c2b
 
 lean_obj::export! {
     module lean = "Lean";
@@ -7945,8 +7945,6 @@ lean_obj::export! {
     forward [
         l_Lean_PersistentHashMap_Node_isEmpty(O, O, O) -> u8; // Lean.PersistentHashMap.Node.isEmpty def (Erased, Erased, @& Object) : UInt8
         l_Lean_PersistentHashMap_Node_isEmpty___boxed(O, O, O) -> O; // Lean.PersistentHashMap.Node.isEmpty (boxed)
-        l_Lean_PersistentHashMap_Node_isEmpty___redArg(O) -> u8; // Lean.PersistentHashMap.Node.isEmpty._redArg def (@& Object) : UInt8
-        l_Lean_PersistentHashMap_Node_isEmpty___redArg___boxed(O) -> O; // Lean.PersistentHashMap.Node.isEmpty._redArg (boxed)
         l_Lean_PersistentHashMap_Stats_toString(O) -> O; // Lean.PersistentHashMap.Stats.toString def (Object) : Object
         l_Lean_PersistentHashMap_alter(O, O, O, O, O, O, O) -> O; // Lean.PersistentHashMap.alter def (Erased, Erased, Object, Object, Object, TObject, Object) : Object
         l_Lean_PersistentHashMap_alterAux(O, O, O, O, O, O, usize, usize, O) -> O; // Lean.PersistentHashMap.alterAux def (Erased, Erased, Object, Object, Object, Object, USize, USize, TObject) : Object
@@ -7961,15 +7959,9 @@ lean_obj::export! {
         l_Lean_PersistentHashMap_contains(O, O, O, O, O, O) -> u8; // Lean.PersistentHashMap.contains def (Erased, Erased, Object, Object, Object, TObject) : UInt8
         l_Lean_PersistentHashMap_containsAtAux(O, O, O, O, O, O, O, O) -> u8; // Lean.PersistentHashMap.containsAtAux def (Erased, Erased, Object, @& Object, @& Object, Erased, TObject, TObject) : UInt8
         l_Lean_PersistentHashMap_containsAtAux___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.PersistentHashMap.containsAtAux (boxed)
-        l_Lean_PersistentHashMap_containsAtAux___redArg(O, O, O, O) -> u8; // Lean.PersistentHashMap.containsAtAux._redArg def (Object, @& Object, TObject, TObject) : UInt8
-        l_Lean_PersistentHashMap_containsAtAux___redArg___boxed(O, O, O, O) -> O; // Lean.PersistentHashMap.containsAtAux._redArg (boxed)
         l_Lean_PersistentHashMap_containsAux(O, O, O, O, usize, O) -> u8; // Lean.PersistentHashMap.containsAux def (Erased, Erased, Object, Object, USize, TObject) : UInt8
         l_Lean_PersistentHashMap_containsAux___boxed(O, O, O, O, O, O) -> O; // Lean.PersistentHashMap.containsAux (boxed)
-        l_Lean_PersistentHashMap_containsAux___redArg(O, O, usize, O) -> u8; // Lean.PersistentHashMap.containsAux._redArg def (Object, Object, USize, TObject) : UInt8
-        l_Lean_PersistentHashMap_containsAux___redArg___boxed(O, O, O, O) -> O; // Lean.PersistentHashMap.containsAux._redArg (boxed)
         l_Lean_PersistentHashMap_contains___boxed(O, O, O, O, O, O) -> O; // Lean.PersistentHashMap.contains (boxed)
-        l_Lean_PersistentHashMap_contains___redArg(O, O, O, O) -> u8; // Lean.PersistentHashMap.contains._redArg def (Object, Object, Object, TObject) : UInt8
-        l_Lean_PersistentHashMap_contains___redArg___boxed(O, O, O, O) -> O; // Lean.PersistentHashMap.contains._redArg (boxed)
         l_Lean_PersistentHashMap_div2Shift(usize, usize) -> usize; // Lean.PersistentHashMap.div2Shift def (USize, USize) : USize
         l_Lean_PersistentHashMap_div2Shift___boxed(O, O) -> O; // Lean.PersistentHashMap.div2Shift (boxed)
         l_Lean_PersistentHashMap_empty(O, O, O, O) -> O; // Lean.PersistentHashMap.empty def (Erased, Erased, @& Object, @& Object) : Object
@@ -7977,17 +7969,10 @@ lean_obj::export! {
         l_Lean_PersistentHashMap_erase(O, O, O, O, O, O) -> O; // Lean.PersistentHashMap.erase def (Erased, Erased, Object, Object, Object, TObject) : Object
         l_Lean_PersistentHashMap_eraseAux(O, O, O, O, usize, O) -> O; // Lean.PersistentHashMap.eraseAux def (Erased, Erased, Object, Object, USize, TObject) : Object
         l_Lean_PersistentHashMap_eraseAux___boxed(O, O, O, O, O, O) -> O; // Lean.PersistentHashMap.eraseAux (boxed)
-        l_Lean_PersistentHashMap_eraseAux___redArg(O, O, usize, O) -> O; // Lean.PersistentHashMap.eraseAux._redArg def (Object, Object, USize, TObject) : Object
-        l_Lean_PersistentHashMap_eraseAux___redArg___boxed(O, O, O, O) -> O; // Lean.PersistentHashMap.eraseAux._redArg (boxed)
-        l_Lean_PersistentHashMap_erase___redArg(O, O, O, O) -> O; // Lean.PersistentHashMap.erase._redArg def (Object, Object, Object, TObject) : Object
         l_Lean_PersistentHashMap_findAtAux(O, O, O, O, O, O, O, O) -> O; // Lean.PersistentHashMap.findAtAux def (Erased, Erased, Object, @& Object, @& Object, Erased, TObject, TObject) : TObject
         l_Lean_PersistentHashMap_findAtAux___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.PersistentHashMap.findAtAux (boxed)
-        l_Lean_PersistentHashMap_findAtAux___redArg(O, O, O, O, O) -> O; // Lean.PersistentHashMap.findAtAux._redArg def (Object, @& Object, @& Object, TObject, TObject) : TObject
-        l_Lean_PersistentHashMap_findAtAux___redArg___boxed(O, O, O, O, O) -> O; // Lean.PersistentHashMap.findAtAux._redArg (boxed)
         l_Lean_PersistentHashMap_findAux(O, O, O, O, usize, O) -> O; // Lean.PersistentHashMap.findAux def (Erased, Erased, Object, @& Object, USize, TObject) : TObject
         l_Lean_PersistentHashMap_findAux___boxed(O, O, O, O, O, O) -> O; // Lean.PersistentHashMap.findAux (boxed)
-        l_Lean_PersistentHashMap_findAux___redArg(O, O, usize, O) -> O; // Lean.PersistentHashMap.findAux._redArg def (Object, Object, USize, TObject) : TObject
-        l_Lean_PersistentHashMap_findAux___redArg___boxed(O, O, O, O) -> O; // Lean.PersistentHashMap.findAux._redArg (boxed)
         l_Lean_PersistentHashMap_findD(O, O, O, O, O, O, O) -> O; // Lean.PersistentHashMap.findD def (Erased, Erased, Object, Object, @& Object, TObject, @& TObject) : TObject
         l_Lean_PersistentHashMap_findD___boxed(O, O, O, O, O, O, O) -> O; // Lean.PersistentHashMap.findD (boxed)
         l_Lean_PersistentHashMap_findD___redArg(O, O, O, O, O) -> O; // Lean.PersistentHashMap.findD._redArg def (Object, Object, @& Object, TObject, @& TObject) : TObject
@@ -8022,20 +8007,14 @@ lean_obj::export! {
         l_Lean_PersistentHashMap_find_x21___redArg___boxed(O, O, O, O, O) -> O; // Lean.PersistentHashMap.find!._redArg (boxed)
         l_Lean_PersistentHashMap_find_x3f(O, O, O, O, O, O) -> O; // Lean.PersistentHashMap.find? def (Erased, Erased, Object, Object, @& Object, TObject) : TObject
         l_Lean_PersistentHashMap_find_x3f___boxed(O, O, O, O, O, O) -> O; // Lean.PersistentHashMap.find? (boxed)
-        l_Lean_PersistentHashMap_find_x3f___redArg(O, O, O, O) -> O; // Lean.PersistentHashMap.find?._redArg def (Object, Object, @& Object, TObject) : TObject
-        l_Lean_PersistentHashMap_find_x3f___redArg___boxed(O, O, O, O) -> O; // Lean.PersistentHashMap.find?._redArg (boxed)
         l_Lean_PersistentHashMap_foldl(O, O, O, O, O, O, O, O) -> O; // Lean.PersistentHashMap.foldl def (Erased, Erased, Erased, @& Object, @& Object, Object, TObject, TObject) : TObject
         l_Lean_PersistentHashMap_foldlM(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.PersistentHashMap.foldlM def (Erased, Object, Erased, Erased, Erased, @& Object, @& Object, Object, TObject, TObject) : TObject
         l_Lean_PersistentHashMap_foldlMAux(O, O, O, O, O, O, O, O) -> O; // Lean.PersistentHashMap.foldlMAux def (Erased, Object, Erased, Erased, Erased, TObject, Object, TObject) : TObject
-        l_Lean_PersistentHashMap_foldlMAux___redArg(O, O, O, O) -> O; // Lean.PersistentHashMap.foldlMAux._redArg def (Object, TObject, Object, TObject) : TObject
         l_Lean_PersistentHashMap_foldlM___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.PersistentHashMap.foldlM (boxed)
         l_Lean_PersistentHashMap_foldlM___redArg(O, O, O, O) -> O; // Lean.PersistentHashMap.foldlM._redArg def (Object, Object, TObject, TObject) : TObject
         l_Lean_PersistentHashMap_foldl___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.PersistentHashMap.foldl (boxed)
-        l_Lean_PersistentHashMap_foldl___redArg(O, O, O) -> O; // Lean.PersistentHashMap.foldl._redArg def (Object, TObject, TObject) : TObject
         l_Lean_PersistentHashMap_forIn(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.PersistentHashMap.forIn def (Erased, Erased, Erased, Erased, @& Object, @& Object, Object, @& Object, TObject, TObject) : TObject
         l_Lean_PersistentHashMap_forIn___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.PersistentHashMap.forIn (boxed)
-        l_Lean_PersistentHashMap_forIn___redArg(O, O, O, O) -> O; // Lean.PersistentHashMap.forIn._redArg def (Object, @& Object, TObject, TObject) : TObject
-        l_Lean_PersistentHashMap_forIn___redArg___boxed(O, O, O, O) -> O; // Lean.PersistentHashMap.forIn._redArg (boxed)
         l_Lean_PersistentHashMap_forM(O, O, O, O, O, O, O, O) -> O; // Lean.PersistentHashMap.forM def (Erased, Object, Erased, Erased, @& Object, @& Object, Object, TObject) : TObject
         l_Lean_PersistentHashMap_forM___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.PersistentHashMap.forM (boxed)
         l_Lean_PersistentHashMap_forM___redArg(O, O, O) -> O; // Lean.PersistentHashMap.forM._redArg def (Object, Object, TObject) : TObject
@@ -8044,23 +8023,15 @@ lean_obj::export! {
         l_Lean_PersistentHashMap_insert(O, O, O, O, O, O, O) -> O; // Lean.PersistentHashMap.insert def (Erased, Erased, Object, Object, Object, TObject, TObject) : Object
         l_Lean_PersistentHashMap_insertAtCollisionNode(O, O, O, O, O, O) -> O; // Lean.PersistentHashMap.insertAtCollisionNode def (Erased, Erased, Object, Object, TObject, TObject) : Object
         l_Lean_PersistentHashMap_insertAtCollisionNodeAux(O, O, O, O, O, O, O) -> O; // Lean.PersistentHashMap.insertAtCollisionNodeAux def (Erased, Erased, Object, Object, TObject, TObject, TObject) : Object
-        l_Lean_PersistentHashMap_insertAtCollisionNodeAux___redArg(O, O, O, O, O) -> O; // Lean.PersistentHashMap.insertAtCollisionNodeAux._redArg def (Object, Object, TObject, TObject, TObject) : Object
-        l_Lean_PersistentHashMap_insertAtCollisionNode___redArg(O, O, O, O) -> O; // Lean.PersistentHashMap.insertAtCollisionNode._redArg def (Object, Object, TObject, TObject) : Object
         l_Lean_PersistentHashMap_insertAux(O, O, O, O, O, usize, usize, O, O) -> O; // Lean.PersistentHashMap.insertAux def (Erased, Erased, Object, Object, Object, USize, USize, TObject, TObject) : Object
         l_Lean_PersistentHashMap_insertAux___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.PersistentHashMap.insertAux (boxed)
-        l_Lean_PersistentHashMap_insertAux___redArg(O, O, O, usize, usize, O, O) -> O; // Lean.PersistentHashMap.insertAux._redArg def (Object, Object, Object, USize, USize, TObject, TObject) : Object
-        l_Lean_PersistentHashMap_insertAux___redArg___boxed(O, O, O, O, O, O, O) -> O; // Lean.PersistentHashMap.insertAux._redArg (boxed)
-        l_Lean_PersistentHashMap_insert___redArg(O, O, O, O, O) -> O; // Lean.PersistentHashMap.insert._redArg def (Object, Object, Object, TObject, TObject) : Object
         l_Lean_PersistentHashMap_isEmpty(O, O, O, O, O) -> u8; // Lean.PersistentHashMap.isEmpty def (Erased, Erased, @& Object, @& Object, @& Object) : UInt8
         l_Lean_PersistentHashMap_isEmpty___boxed(O, O, O, O, O) -> O; // Lean.PersistentHashMap.isEmpty (boxed)
         l_Lean_PersistentHashMap_isEmpty___redArg(O) -> u8; // Lean.PersistentHashMap.isEmpty._redArg def (@& Object) : UInt8
         l_Lean_PersistentHashMap_isEmpty___redArg___boxed(O) -> O; // Lean.PersistentHashMap.isEmpty._redArg (boxed)
         l_Lean_PersistentHashMap_isUnaryEntries(O, O, O, O, O) -> O; // Lean.PersistentHashMap.isUnaryEntries def (Erased, Erased, @& Object, TObject, TObject) : TObject
         l_Lean_PersistentHashMap_isUnaryEntries___boxed(O, O, O, O, O) -> O; // Lean.PersistentHashMap.isUnaryEntries (boxed)
-        l_Lean_PersistentHashMap_isUnaryEntries___redArg(O, O, O) -> O; // Lean.PersistentHashMap.isUnaryEntries._redArg def (@& Object, TObject, TObject) : TObject
-        l_Lean_PersistentHashMap_isUnaryEntries___redArg___boxed(O, O, O) -> O; // Lean.PersistentHashMap.isUnaryEntries._redArg (boxed)
         l_Lean_PersistentHashMap_isUnaryNode(O, O, O) -> O; // Lean.PersistentHashMap.isUnaryNode def (Erased, Erased, Object) : TObject
-        l_Lean_PersistentHashMap_isUnaryNode___redArg(O) -> O; // Lean.PersistentHashMap.isUnaryNode._redArg def (Object) : TObject
         l_Lean_PersistentHashMap_map(O, O, O, O, O, O, O) -> O; // Lean.PersistentHashMap.map def (Erased, Erased, Erased, @& Object, @& Object, Object, TObject) : Object
         l_Lean_PersistentHashMap_mapM(O, O, O, O, O, O, O, O, O) -> O; // Lean.PersistentHashMap.mapM def (Erased, Erased, Erased, Erased, Object, @& Object, @& Object, Object, TObject) : TObject
         l_Lean_PersistentHashMap_mapMAux(O, O, O, O, O, O, O) -> O; // Lean.PersistentHashMap.mapMAux def (Erased, Erased, Erased, Erased, Object, TObject, Object) : TObject
@@ -8082,7 +8053,6 @@ lean_obj::export! {
         l_Lean_PersistentHashMap_toArray___redArg(O) -> O; // Lean.PersistentHashMap.toArray._redArg def (Object) : TObject
         l_Lean_PersistentHashMap_toList(O, O, O, O, O) -> O; // Lean.PersistentHashMap.toList def (Erased, Erased, @& Object, @& Object, Object) : TObject
         l_Lean_PersistentHashMap_toList___boxed(O, O, O, O, O) -> O; // Lean.PersistentHashMap.toList (boxed)
-        l_Lean_PersistentHashMap_toList___redArg(O) -> O; // Lean.PersistentHashMap.toList._redArg def (Object) : TObject
     ];
     aliases [];
     globals [];
@@ -8137,6 +8107,26 @@ lean_obj::export! {
         boxed l_Lean_PersistentHashMap_instForInProdOfMonad___redArg___lam__0___boxed;
     }
     global l_Lean_PersistentHashMap_instToStringStats = crate::gen_constants::c_l_lean_persistenthashmap_insttostringstats;
+    port "Lean.PersistentHashMap.Node.isEmpty._redArg" = crate::gen_constants::d_l_lean_persistenthashmap_node_isempty_redarg {
+        fn l_Lean_PersistentHashMap_Node_isEmpty___redArg(x0: &lean_obj::Obj) -> u8;
+        boxed l_Lean_PersistentHashMap_Node_isEmpty___redArg___boxed;
+    }
+    port "_private.Init.Data.Array.Basic.0.Array.anyMUnsafe.any._at_.Lean.PersistentHashMap.Node.isEmpty.spec_0._redArg" = crate::gen_constants::d_l_private_init_data_array_basic_0_array_anymunsafe_any_at_00lean_persistenthashmap_node_isempty_spec_0_redarg {
+        fn l___private_Init_Data_Array_Basic_0__Array_anyMUnsafe_any___at___00Lean_PersistentHashMap_Node_isEmpty_spec__0___redArg(x0: &lean_obj::Obj, x1: usize, x2: usize) -> u8;
+        boxed l___private_Init_Data_Array_Basic_0__Array_anyMUnsafe_any___at___00Lean_PersistentHashMap_Node_isEmpty_spec__0___redArg___boxed;
+    }
+    port "Lean.PersistentHashMap.contains._redArg" = crate::gen_constants::d_l_lean_persistenthashmap_contains_redarg {
+        fn l_Lean_PersistentHashMap_contains___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj) -> u8;
+        boxed l_Lean_PersistentHashMap_contains___redArg___boxed;
+    }
+    port "Lean.PersistentHashMap.containsAux._redArg" = crate::gen_constants::d_l_lean_persistenthashmap_containsaux_redarg {
+        fn l_Lean_PersistentHashMap_containsAux___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: usize, x3: lean_obj::Obj) -> u8;
+        boxed l_Lean_PersistentHashMap_containsAux___redArg___boxed;
+    }
+    port "Lean.PersistentHashMap.containsAtAux._redArg" = crate::gen_constants::d_l_lean_persistenthashmap_containsataux_redarg {
+        fn l_Lean_PersistentHashMap_containsAtAux___redArg(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj) -> u8;
+        boxed l_Lean_PersistentHashMap_containsAtAux___redArg___boxed;
+    }
     port "Lean.PersistentHashMap.empty._redArg" = crate::gen_constants::d_l_lean_persistenthashmap_empty_redarg {
         fn l_Lean_PersistentHashMap_empty___redArg(x0: void) -> lean_obj::Obj;
         boxed l_Lean_PersistentHashMap_empty___redArg___boxed;
@@ -8145,9 +8135,91 @@ lean_obj::export! {
         fn l_Lean_PersistentHashMap_mkEmptyEntriesArray___redArg(x0: void) -> lean_obj::Obj;
         boxed l_Lean_PersistentHashMap_mkEmptyEntriesArray___redArg___boxed;
     }
+    port "Lean.PersistentHashMap.erase._redArg" = crate::gen_constants::d_l_lean_persistenthashmap_erase_redarg {
+        fn l_Lean_PersistentHashMap_erase___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.PersistentHashMap.eraseAux._redArg" = crate::gen_constants::d_l_lean_persistenthashmap_eraseaux_redarg {
+        fn l_Lean_PersistentHashMap_eraseAux___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: usize, x3: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_PersistentHashMap_eraseAux___redArg___boxed;
+    }
+    port "Lean.PersistentHashMap.isUnaryNode._redArg" = crate::gen_constants::d_l_lean_persistenthashmap_isunarynode_redarg {
+        fn l_Lean_PersistentHashMap_isUnaryNode___redArg(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.PersistentHashMap.isUnaryEntries._redArg" = crate::gen_constants::d_l_lean_persistenthashmap_isunaryentries_redarg {
+        fn l_Lean_PersistentHashMap_isUnaryEntries___redArg(x0: &lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_PersistentHashMap_isUnaryEntries___redArg___boxed;
+    }
+    port "Lean.PersistentHashMap.find?._redArg" = crate::gen_constants::d_l_lean_persistenthashmap_find_x3f_redarg {
+        fn l_Lean_PersistentHashMap_find_x3f___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: &lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_PersistentHashMap_find_x3f___redArg___boxed;
+    }
+    port "Lean.PersistentHashMap.findAux._redArg" = crate::gen_constants::d_l_lean_persistenthashmap_findaux_redarg {
+        fn l_Lean_PersistentHashMap_findAux___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: usize, x3: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_PersistentHashMap_findAux___redArg___boxed;
+    }
+    port "Lean.PersistentHashMap.findAtAux._redArg" = crate::gen_constants::d_l_lean_persistenthashmap_findataux_redarg {
+        fn l_Lean_PersistentHashMap_findAtAux___redArg(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_PersistentHashMap_findAtAux___redArg___boxed;
+    }
+    port "Lean.PersistentHashMap.foldlMAux._redArg" = crate::gen_constants::d_l_lean_persistenthashmap_foldlmaux_redarg {
+        fn l_Lean_PersistentHashMap_foldlMAux___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.PersistentHashMap.foldlMAux._redArg._lam_0" = crate::gen_constants::d_l_lean_persistenthashmap_foldlmaux_redarg_lam_0 {
+        fn l_Lean_PersistentHashMap_foldlMAux___redArg___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "_private.Lean.Data.PersistentHashMap.0.Lean.PersistentHashMap.foldlMAux.traverse._redArg" = crate::gen_constants::d_l_private_lean_data_persistenthashmap_0_lean_persistenthashmap_foldlmaux_traverse_redarg {
+        fn l___private_Lean_Data_PersistentHashMap_0__Lean_PersistentHashMap_foldlMAux_traverse___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "_private.Lean.Data.PersistentHashMap.0.Lean.PersistentHashMap.foldlMAux.traverse._redArg._lam_0" = crate::gen_constants::d_l_private_lean_data_persistenthashmap_0_lean_persistenthashmap_foldlmaux_traverse_redarg_lam_0 {
+        fn l___private_Lean_Data_PersistentHashMap_0__Lean_PersistentHashMap_foldlMAux_traverse___redArg___lam__0(x0: &lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lean_Data_PersistentHashMap_0__Lean_PersistentHashMap_foldlMAux_traverse___redArg___lam__0___boxed;
+    }
+    port "Lean.PersistentHashMap.foldl._redArg" = crate::gen_constants::d_l_lean_persistenthashmap_foldl_redarg {
+        fn l_Lean_PersistentHashMap_foldl___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.PersistentHashMap.foldl._redArg._lam_0" = crate::gen_constants::d_l_lean_persistenthashmap_foldl_redarg_lam_0 {
+        fn l_Lean_PersistentHashMap_foldl___redArg___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.PersistentHashMap.forIn._redArg" = crate::gen_constants::d_l_lean_persistenthashmap_forin_redarg {
+        fn l_Lean_PersistentHashMap_forIn___redArg(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_PersistentHashMap_forIn___redArg___boxed;
+    }
+    port "Lean.PersistentHashMap.forIn._redArg._lam_2" = crate::gen_constants::d_l_lean_persistenthashmap_forin_redarg_lam_2 {
+        fn l_Lean_PersistentHashMap_forIn___redArg___lam__2(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.PersistentHashMap.forIn._redArg._lam_1" = crate::gen_constants::d_l_lean_persistenthashmap_forin_redarg_lam_1 {
+        fn l_Lean_PersistentHashMap_forIn___redArg___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.PersistentHashMap.forIn._redArg._lam_0" = crate::gen_constants::d_l_lean_persistenthashmap_forin_redarg_lam_0 {
+        fn l_Lean_PersistentHashMap_forIn___redArg___lam__0(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
     port "Lean.PersistentHashMap.getCollisionNodeSize._redArg" = crate::gen_constants::d_l_lean_persistenthashmap_getcollisionnodesize_redarg {
         fn l_Lean_PersistentHashMap_getCollisionNodeSize___redArg(x0: &lean_obj::Obj) -> lean_obj::Obj;
         boxed l_Lean_PersistentHashMap_getCollisionNodeSize___redArg___boxed;
+    }
+    port "Lean.PersistentHashMap.insert._redArg" = crate::gen_constants::d_l_lean_persistenthashmap_insert_redarg {
+        fn l_Lean_PersistentHashMap_insert___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.PersistentHashMap.insertAux._redArg" = crate::gen_constants::d_l_lean_persistenthashmap_insertaux_redarg {
+        fn l_Lean_PersistentHashMap_insertAux___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: usize, x4: usize, x5: lean_obj::Obj, x6: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_PersistentHashMap_insertAux___redArg___boxed;
+    }
+    port "_private.Lean.Data.PersistentHashMap.0.Lean.PersistentHashMap.insertAux.traverse._redArg" = crate::gen_constants::d_l_private_lean_data_persistenthashmap_0_lean_persistenthashmap_insertaux_traverse_redarg {
+        fn l___private_Lean_Data_PersistentHashMap_0__Lean_PersistentHashMap_insertAux_traverse___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: usize, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: lean_obj::Obj, x6: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lean_Data_PersistentHashMap_0__Lean_PersistentHashMap_insertAux_traverse___redArg___boxed;
+    }
+    port "Lean.PersistentHashMap.mkEmptyEntries._redArg" = crate::gen_constants::d_l_lean_persistenthashmap_mkemptyentries_redarg {
+        fn l_Lean_PersistentHashMap_mkEmptyEntries___redArg(x0: void) -> lean_obj::Obj;
+        boxed l_Lean_PersistentHashMap_mkEmptyEntries___redArg___boxed;
+    }
+    port "Lean.PersistentHashMap.mkCollisionNode._redArg" = crate::gen_constants::d_l_lean_persistenthashmap_mkcollisionnode_redarg {
+        fn l_Lean_PersistentHashMap_mkCollisionNode___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.PersistentHashMap.insertAtCollisionNode._redArg" = crate::gen_constants::d_l_lean_persistenthashmap_insertatcollisionnode_redarg {
+        fn l_Lean_PersistentHashMap_insertAtCollisionNode___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.PersistentHashMap.insertAtCollisionNodeAux._redArg" = crate::gen_constants::d_l_lean_persistenthashmap_insertatcollisionnodeaux_redarg {
+        fn l_Lean_PersistentHashMap_insertAtCollisionNodeAux___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj) -> lean_obj::Obj;
     }
     port "Lean.PersistentHashMap.mapM._redArg" = crate::gen_constants::d_l_lean_persistenthashmap_mapm_redarg {
         fn l_Lean_PersistentHashMap_mapM___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
@@ -8179,12 +8251,11 @@ lean_obj::export! {
     port "Lean.PersistentHashMap.map._redArg._lam_0" = crate::gen_constants::d_l_lean_persistenthashmap_map_redarg_lam_0 {
         fn l_Lean_PersistentHashMap_map___redArg___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
     }
-    port "Lean.PersistentHashMap.mkCollisionNode._redArg" = crate::gen_constants::d_l_lean_persistenthashmap_mkcollisionnode_redarg {
-        fn l_Lean_PersistentHashMap_mkCollisionNode___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::Obj;
+    port "Lean.PersistentHashMap.toList._redArg" = crate::gen_constants::d_l_lean_persistenthashmap_tolist_redarg {
+        fn l_Lean_PersistentHashMap_toList___redArg(x0: lean_obj::Obj) -> lean_obj::Obj;
     }
-    port "Lean.PersistentHashMap.mkEmptyEntries._redArg" = crate::gen_constants::d_l_lean_persistenthashmap_mkemptyentries_redarg {
-        fn l_Lean_PersistentHashMap_mkEmptyEntries___redArg(x0: void) -> lean_obj::Obj;
-        boxed l_Lean_PersistentHashMap_mkEmptyEntries___redArg___boxed;
+    port "Lean.PersistentHashMap.toList._redArg._lam_0" = crate::gen_constants::d_l_lean_persistenthashmap_tolist_redarg_lam_0 {
+        fn l_Lean_PersistentHashMap_toList___redArg___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
     }
 }
 
@@ -13364,6 +13435,23 @@ lean_obj::export! {
     global l_Lean_instBEqLocalInstance = crate::gen_constants::c_l_lean_instbeqlocalinstance;
     global l_Lean_instHashableLocalInstance = crate::gen_constants::c_l_lean_insthashablelocalinstance;
     global l_Lean_instInhabitedMetavarContext = crate::gen_constants::c_l_lean_instinhabitedmetavarcontext;
+    port "Lean.PersistentHashMap.insert._at_.Lean.assignExp.spec_0._redArg" = crate::gen_constants::d_l_lean_persistenthashmap_insert_at_00lean_assignexp_spec_0_redarg {
+        fn l_Lean_PersistentHashMap_insert___at___00Lean_assignExp_spec__0___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.PersistentHashMap.insertAux._at_.Lean.PersistentHashMap.insert._at_.Lean.assignExp.spec_0.spec_0._redArg" = crate::gen_constants::d_l_lean_persistenthashmap_insertaux_at_00lean_persistenthashmap_insert_at_00lean_assignexp_spec_0_spec_0_redarg {
+        fn l_Lean_PersistentHashMap_insertAux___at___00Lean_PersistentHashMap_insert___at___00Lean_assignExp_spec__0_spec__0___redArg(x0: lean_obj::Obj, x1: usize, x2: usize, x3: lean_obj::Obj, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_PersistentHashMap_insertAux___at___00Lean_PersistentHashMap_insert___at___00Lean_assignExp_spec__0_spec__0___redArg___boxed;
+    }
+    port "_private.Lean.Data.PersistentHashMap.0.Lean.PersistentHashMap.insertAux.traverse._at_.Lean.PersistentHashMap.insertAux._at_.Lean.PersistentHashMap.insert._at_.Lean.assignExp.spec_0.spec_0.spec_2._redArg" = crate::gen_constants::d_l_private_lean_data_persistenthashmap_0_lean_persistenthashmap_insertaux_traverse_at_00lean_persistenthashmap_insertaux_at_00lean_persistenthashmap_insert_at_00lean_assignexp_spec_0_spec_0_spec_2_redarg {
+        fn l___private_Lean_Data_PersistentHashMap_0__Lean_PersistentHashMap_insertAux_traverse___at___00Lean_PersistentHashMap_insertAux___at___00Lean_PersistentHashMap_insert___at___00Lean_assignExp_spec__0_spec__0_spec__2___redArg(x0: usize, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lean_Data_PersistentHashMap_0__Lean_PersistentHashMap_insertAux_traverse___at___00Lean_PersistentHashMap_insertAux___at___00Lean_PersistentHashMap_insert___at___00Lean_assignExp_spec__0_spec__0_spec__2___redArg___boxed;
+    }
+    port "Lean.PersistentHashMap.insertAtCollisionNode._at_.Lean.PersistentHashMap.insertAux._at_.Lean.PersistentHashMap.insert._at_.Lean.assignExp.spec_0.spec_0.spec_1._redArg" = crate::gen_constants::d_l_lean_persistenthashmap_insertatcollisionnode_at_00lean_persistenthashmap_insertaux_at_00lean_persistenthashmap_insert_at_00lean_assignexp_spec_0_spec_0_spec_1_redarg {
+        fn l_Lean_PersistentHashMap_insertAtCollisionNode___at___00Lean_PersistentHashMap_insertAux___at___00Lean_PersistentHashMap_insert___at___00Lean_assignExp_spec__0_spec__0_spec__1___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.PersistentHashMap.insertAtCollisionNodeAux._at_.Lean.PersistentHashMap.insertAtCollisionNode._at_.Lean.PersistentHashMap.insertAux._at_.Lean.PersistentHashMap.insert._at_.Lean.assignExp.spec_0.spec_0.spec_1.spec_2._redArg" = crate::gen_constants::d_l_lean_persistenthashmap_insertatcollisionnodeaux_at_00lean_persistenthashmap_insertatcollisionnode_at_00lean_persistenthashmap_insertaux_at_00lean_persistenthashmap_insert_at_00lean_assignexp_spec_0_spec_0_spec_1_spec_2_redarg {
+        fn l_Lean_PersistentHashMap_insertAtCollisionNodeAux___at___00Lean_PersistentHashMap_insertAtCollisionNode___at___00Lean_PersistentHashMap_insertAux___at___00Lean_PersistentHashMap_insert___at___00Lean_assignExp_spec__0_spec__0_spec__1_spec__2___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::Obj;
+    }
 }
 
 lean_obj::export! {
