@@ -154,9 +154,23 @@ pub fn init_fn_lam_1(m: &mut lean_types::monad::CoreM<'_>, attr: Obj, _decl: &Ob
     crate::throw_error(m, msg)
 }
 
-/// `@[builtin_init] private def initFn := registerBuiltinAttribute { name := `csimp, … }`: the
-/// attribute, its `add` and `erase` the paps of the lambdas' exported entries with the compiled
-/// closed terms' captured name (spec 002 FR26), `ref` the `initFn`'s own name.
+/// Tags compiler simplification theorems, which allow one value to be replaced by another equal value
+/// in compiled code. This is typically used to replace a slow function whose definition is convenient
+/// in proofs with a faster equivalent or to make noncomputable functions computable. In particular,
+/// many operations on lists and arrays are replaced by tail-recursive equivalents.
+///
+/// A compiler simplification theorem cannot take any parameters and must prove a statement `@f = @g`
+/// where `f` and `g` may be arbitrary constants. In functions defined after the theorem tagged
+/// `@[csimp]`, any occurrence of `f` is replaced with `g` in compiled code, but not in the type
+/// theory. In this sense, `@[csimp]` is a safer alternative to `@[implemented_by]`.
+///
+/// However it is still possible to register unsound `@[csimp]` lemmas by using `unsafe` or unsound
+/// axioms (like `sorryAx`).
+#[lean_obj::builtin_doc(
+    decl = "_private.Lean.Compiler.CSimpAttr.0.Lean.Compiler.CSimp.initFn",
+    lean_src = "Lean/Compiler/CSimpAttr.lean:72",
+    doc
+)]
 pub fn init_fn() -> Result<(), lean_types::init::system::io_error::Error> {
     use lean_types::lean::attributes::{
         AttributeApplicationTime, AttributeImpl, AttributeImplApi as _, AttributeImplCore,
