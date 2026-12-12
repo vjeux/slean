@@ -1054,10 +1054,19 @@ fn command_linter_options(
     m: &mut CommandM<'_>,
 ) -> CommandResult<lean_types::lean::linter::init::LinterOptions> {
     use lean_types::lean::elab::command::{StateApi as _, scope::ScopeApi as _};
-    use lean_types::lean::environment::{EnvExtensionApi, PersistentEnvExtensionApi};
-    use lean_types::lean::linter::init::{LinterOptions, LinterOptionsApi};
     let opts = get_scope(m)?.opts().clone();
     let env = m.with_state(|s| s.env().clone());
+    Ok(linter_options_of(env, opts))
+}
+
+/// `opts.toLinterOptions` against `env`: the options with `linterSetsExt`'s merged linter sets
+/// (`getLinterOptions` at any monad, given its environment and options).
+pub fn linter_options_of(
+    env: lean_types::lean::environment::LeanEnvironment,
+    opts: lean_types::lean::data::options::Options,
+) -> lean_types::lean::linter::init::LinterOptions {
+    use lean_types::lean::environment::{EnvExtensionApi, PersistentEnvExtensionApi};
+    use lean_types::lean::linter::init::{LinterOptions, LinterOptionsApi};
     let ext = lean_calls::lean::linter::init::LINTER_SETS_EXT.get();
     let async_mode = ext.to_env_extension().async_mode().clone();
     let st = lean_calls::lean::environment::get_state(
@@ -1077,7 +1086,7 @@ fn command_linter_options(
         .expect("LinterSetsState")
         .field(0)
         .clone();
-    Ok(LinterOptions::mk(opts, merged))
+    LinterOptions::mk(opts, merged)
 }
 
 /// `logLint linterOption stx msg` at `CommandElabM`: a warning at `stx` tagged with the option
@@ -1088,6 +1097,17 @@ pub fn log_lint(
     stx: &Syntax,
     msg: MessageData,
 ) -> CommandResult<()> {
+    let msg = lint_message(opt, stx, msg);
+    log_warning_at(m, stx, msg)
+}
+
+/// `logLint`'s message: `msg` and how to disable the linter, tagged with the option and as a
+/// linter message, originating at `stx`.
+pub fn lint_message(
+    opt: &lean_types::lean::data::options::Option<lean_types::Boxed<bool>>,
+    stx: &Syntax,
+    msg: MessageData,
+) -> MessageData {
     use lean_types::lean::data::options::OptionApi;
     let s = |t: &str| lean_calls::lean::message::string_to_message_data(LString::new(t));
     let disable = lean_calls::lean::message::note(MessageData::compose(
@@ -1097,7 +1117,7 @@ pub fn log_lint(
         ),
         s(" false`"),
     ));
-    let msg = MessageData::of_originating_syntax(
+    MessageData::of_originating_syntax(
         stx.clone(),
         MessageData::tagged(
             opt.name().clone(),
@@ -1108,8 +1128,7 @@ pub fn log_lint(
                 MessageData::compose(msg, disable),
             ),
         ),
-    );
-    log_warning_at(m, stx, msg)
+    )
 }
 
 /// `logLintIf linterOption stx msg` at `CommandElabM`: `logLint` when the linter is on.

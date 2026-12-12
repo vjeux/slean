@@ -38,9 +38,6 @@ fn cat(parts: Vec<MessageData>) -> MessageData {
 }
 
 lean_obj::import! {
-    /// `Linter.logLintIf linterOption stx msg` at `PrecheckM`, as `precheck` specializes it.
-    fn log_lint_if(m: &mut PrecheckM<'_>, opt: Obj, stx: Syntax, msg: MessageData) -> Result<Obj, Exception> =
-        "l_Lean_Linter_logLintIf___at___00Lean_Elab_Term_Quotation_precheck_spec__2"(opt, stx, msg, m..7);
     /// `liftMacroM x` at `PrecheckM`, as `precheck` specializes it.
     fn lift_macro_m(m: &mut PrecheckM<'_>, x: Obj) -> Result<Obj, Exception> =
         "l_Lean_Elab_liftMacroM___at___00Lean_Elab_Term_Quotation_precheck_spec__0___redArg"(x, m..7);
@@ -65,6 +62,23 @@ fn env(m: &PrecheckM<'_>) -> lean_types::lean::environment::LeanEnvironment {
 /// `getOptions` in `PrecheckM` (`Core.instMonadOptionsCoreM.checkedOptions`).
 fn options(m: &PrecheckM<'_>) -> lean_types::lean::data::options::Options {
     lean_calls::lean::core_m::checked_options(m.inner().inner().inner().ctx())
+}
+
+/// `Linter.logLintIf linterOption stx msg` at `PrecheckM`: `logLint` (a warning at `stx`) when the
+/// linter is on in `getLinterOptions` (was `precheck`'s compiled specialization).
+fn log_lint_if(
+    m: &mut PrecheckM<'_>,
+    opt: Obj,
+    stx: Syntax,
+    msg: MessageData,
+) -> Result<Obj, Exception> {
+    let opt = lean_types::lean::data::options::Option::<lean_types::Boxed<bool>>::from_obj(opt);
+    let lo = crate::log::linter_options_of(env(m), options(m));
+    if lean_calls::lean::linter::init::get_linter_value(&opt, &lo) {
+        let msg = crate::log::lint_message(&opt, &stx, msg);
+        slean_core::rt::log::log_warning_at(m, &stx, msg)?;
+    }
+    Ok(Obj::boxed(0))
 }
 
 /// `withRef ref x` in `PrecheckM`: `x` with the core context's reference at `ref` (when it has
