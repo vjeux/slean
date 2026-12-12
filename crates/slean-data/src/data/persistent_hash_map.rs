@@ -832,6 +832,28 @@ lean_obj::import! {
         "l_Lean_PersistentHashMap_instForInProdOfMonad___redArg___lam__0___boxed" / 5;
 }
 
+/// `mapMAux f n` (src/Lean/Data/PersistentHashMap.lean:451): `mapM`'s traversal of a node, the
+/// values mapped in its order (a collision node's values, an entries node's entries and children
+/// depth first) and the node's shape kept. Compiled code outside Lean core calls it by symbol
+/// (the oracle's refscan with Mathlib's references, Dec 12). Ported by elaborator core.
+pub fn map_m_aux(
+    inst: Monad<Obj>,
+    f: Obj,
+    n: lean_types::lean::data::persistent_hash_map::Node<Obj, Obj>,
+) -> Obj {
+    let n = n.into_obj();
+    let mut vals = Vec::new();
+    collect_values(&n, &mut vals);
+    map_m_from(
+        &Dict::new(&inst),
+        LArray::from_vec(vals),
+        0,
+        LArray::new(),
+        f,
+        n,
+    )
+}
+
 /// `instance : ForIn m (PersistentHashMap α β) (α × β) := ⟨PersistentHashMap.forIn⟩` (the
 /// one-field class is the native closure of its lambda over the monad).
 pub fn inst_for_in_prod_of_monad(
