@@ -1834,13 +1834,8 @@ fn elab_grind_pattern_go_term(
             r.map(|()| Obj::boxed(0)).map_err(|e| e.into_obj())
         },
     );
-    lean_calls::lean::elab::tactic::grind::main::term_forall_telescope(
-        m,
-        info.r#type().clone(),
-        k.into_obj(),
-        false,
-    )
-    .map(drop)
+    slean_elab::term::term_elab_m::forall_telescope(m, info.r#type().clone(), k.into_obj(), false)
+        .map(drop)
 }
 
 /// `elabGrindPattern`: `(scoped|local)? grind_pattern [attr]? thm => terms,* (where cnstrs)?`.

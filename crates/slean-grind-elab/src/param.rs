@@ -652,7 +652,7 @@ pub fn process_param(
         Ok(n) => n,
         Err(err) => {
             let n = slean_tactic::syntax::get_id(&id_stx);
-            if lean_calls::lean::elab::tactic::grind::param::term_resolve_local_name(m, n.clone())?
+            if slean_elab::term_dicts::resolve_local_name(m, n.clone())?
                 .get()
                 .is_some()
             {
@@ -1028,10 +1028,12 @@ fn grind_param_view(p: &Syntax) -> GrindParamView {
 /// `if let some (_, _ :: _) := (← resolveLocalName n)`: a local followed by field accesses (dot
 /// notation on a local variable).
 fn is_local_dot_notation(m: &mut lean_types::monad::TermM<'_>, n: Name) -> Res<bool> {
-    let r = lean_calls::lean::elab::tactic::grind::param::term_resolve_local_name(m, n)?;
+    let r = slean_elab::term_dicts::resolve_local_name(m, n)?;
     Ok(match r.get() {
         Some(pair) => {
-            let pair = lean_types::Prod::<Obj, lean_types::List<LString>>::from_obj(pair.clone());
+            let pair = lean_types::Prod::<Obj, lean_types::List<LString>>::from_obj(
+                pair.clone().into_obj(),
+            );
             use lean_types::prelude::*;
             !matches!(pair.snd().view(), ListView::Nil)
         }

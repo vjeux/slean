@@ -209,7 +209,7 @@ pub fn with_macro_expansion_info<R>(
 
 /// `logException ex`.
 pub fn log_exception(t: &mut GrindTacticM<'_>, ex: Exception) -> Res<()> {
-    lean_calls::lean::elab::synthetic_m_vars::term_log_exception(term(t), ex).map(drop)
+    slean_core::rt::log::log_exception(term(t), &ex)
 }
 
 /// `throwError msg`: an error at the current reference with the full message context.

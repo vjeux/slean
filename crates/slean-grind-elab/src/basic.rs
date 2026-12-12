@@ -431,8 +431,11 @@ fn expand_eval(
                     // `adaptMacro m.value stx`
                     let x =
                         Closure::from_obj(mac.value().clone()).apply(vec![stx.clone().into_obj()]);
-                    let stx2 =
-                        lean_calls::lean::elab::tactic::grind::basic::grind_lift_macro_m(t, x)?;
+                    // `liftMacroM` (GrindTacticM's instances are TermElabM's, lifted).
+                    let stx2 = slean_elab::term::term_elab_m::lift_macro_m_spec(
+                        crate::runtime::term(t),
+                        x,
+                    )?;
                     eval_grind_tactic(t, Syntax::from_obj(stx2))
                 })
             })
