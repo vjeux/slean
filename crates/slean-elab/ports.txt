@@ -1733,6 +1733,7 @@ Lean.Language.Lean.findCmdDataAtPos = language::lean::util::find_cmd_data_at_pos
 Lean.Language.Lean.findInfoTreeAtPos = language::lean::util::find_info_tree_at_pos
 # Batch X (kernel-perf, handed over by elab-do): Elab.Eval's evalTerm.
 Lean.Elab.Term.evalTerm = eval::entry_eval_term
+Lean.Elab.Term.evalTerm._redArg = eval::entry_eval_term_red_arg (via Lean.Elab.Term.TermElabM)
 # Batch X (kernel-perf, handed over by elab-do): Elab.Quotation.Precheck.
 Lean.Elab.Term.Quotation.withNewLocal = quotation::precheck::entry_with_new_local
 Lean.Elab.Term.Quotation.withNewLocals = quotation::precheck::entry_with_new_locals

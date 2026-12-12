@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: fe7dab8277edfafa
+//! ports.txt fingerprint: 7cb7120e85f8441a
 
 lean_obj::export! {
     module lean_elab = "Lean.Elab";
@@ -4182,7 +4182,10 @@ lean_obj::export! {
     port "Lean.Elab.Term.evalTerm" = crate::eval::entry_eval_term {
         fn l_Lean_Elab_Term_evalTerm(x0: _ O, x1: lean_types::lean::expr::Expr, x2: lean_types::init::prelude::Syntax, x3: u8 as lean_types::lean::declaration::DefinitionSafety, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_obj::Obj via lean_types::monad::TermM<'_>;
         boxed l_Lean_Elab_Term_evalTerm___boxed;
-        red_arg l_Lean_Elab_Term_evalTerm___redArg(x1, x2, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void) boxed l_Lean_Elab_Term_evalTerm___redArg___boxed;
+    }
+    port "Lean.Elab.Term.evalTerm._redArg" = crate::eval::entry_eval_term_red_arg {
+        fn l_Lean_Elab_Term_evalTerm___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: u8, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_obj::Obj via lean_types::monad::TermM<'_>;
+        boxed l_Lean_Elab_Term_evalTerm___redArg___boxed;
     }
 }
 
