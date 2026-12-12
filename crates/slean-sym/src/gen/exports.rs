@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 4db2e8dbaab69fed
+//! ports.txt fingerprint: b154320fa7abd34e
 
 lean_obj::export! {
     module lean_cadical = "Lean.Cadical";
@@ -4321,7 +4321,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Meta_Sym_SymM, runtime_initialize_Lean_Data_AssocList, runtime_initialize_Lean_Meta_SynthInstance, runtime_initialize_Lean_Meta_Sym_InstantiateS, runtime_initialize_Lean_Meta_Sym_AbstractS, runtime_initialize_Lean_Meta_Sym_InstantiateMVarsS, runtime_initialize_Lean_Meta_Sym_IsClass, runtime_initialize_Lean_Meta_Sym_MaxFVar, runtime_initialize_Lean_Meta_Sym_ProofInstInfo, runtime_initialize_Lean_Meta_Sym_AlphaShareBuilder, runtime_initialize_Lean_Meta_Sym_Offset, runtime_initialize_Lean_Meta_Sym_Eta, runtime_initialize_Lean_Meta_Sym_Util, runtime_initialize_Lean_Meta_HasAssignableMVar, runtime_initialize_Init_Data_List_MapIdx, runtime_initialize_Init_Data_Nat_Internal_Linear, runtime_initialize_Std_Do_Triple_Basic] meta [];
     forward [
-        l___private_Lean_Meta_Sym_Pattern_0__Lean_Meta_Sym_mkPatternFromTypeWithKey_go(O, O, O, O, O, O, O, O, O, O) -> O; // _private.Lean.Meta.Sym.Pattern.0.Lean.Meta.Sym.mkPatternFromTypeWithKey.go def (Erased, TObject, Object, Object, Object, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
     ];
     aliases [];
     globals [];
@@ -4390,6 +4389,14 @@ lean_obj::export! {
         fn l_Lean_Meta_Sym_mkPatternFromExprWithKey(x0: _ O, x1: lean_types::lean::expr::Expr, x2: lean_types::List<lean_types::init::prelude::Name>, x3: lean_obj::Obj, x4: bool, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_types::Prod<lean_types::lean::meta::sym::pattern::Pattern, lean_obj::Obj> via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Meta_Sym_mkPatternFromExprWithKey___boxed;
         red_arg l_Lean_Meta_Sym_mkPatternFromExprWithKey___redArg(x1, x2, x3, x4, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void) boxed l_Lean_Meta_Sym_mkPatternFromExprWithKey___redArg___boxed;
+    }
+    port "_private.Lean.Meta.Sym.Pattern.0.Lean.Meta.Sym.mkPatternFromTypeWithKey.go" = crate::pattern::mk_pattern_from_type_with_key_go {
+        fn l___private_Lean_Meta_Sym_Pattern_0__Lean_Meta_Sym_mkPatternFromTypeWithKey_go(x0: _ O, x1: lean_types::List<lean_types::init::prelude::Name>, x2: lean_types::lean::expr::Expr, x3: lean_obj::Obj, x4: lean_types::lean::expr::Expr, x5: lean_obj::LArray<lean_types::lean::expr::Expr>, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::Prod<lean_types::lean::meta::sym::pattern::Pattern, lean_obj::Obj> via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Meta_Sym_Pattern_0__Lean_Meta_Sym_mkPatternFromTypeWithKey_go___boxed;
+    }
+    port "_private.Lean.Meta.Sym.Pattern.0.Lean.Meta.Sym.mkPatternFromTypeWithKey.go._redArg" = crate::pattern::mk_pattern_from_type_with_key_go_red_arg {
+        fn l___private_Lean_Meta_Sym_Pattern_0__Lean_Meta_Sym_mkPatternFromTypeWithKey_go___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Meta_Sym_Pattern_0__Lean_Meta_Sym_mkPatternFromTypeWithKey_go___redArg___boxed;
     }
 }
 

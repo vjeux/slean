@@ -1456,7 +1456,8 @@ _private.Lean.Meta.Sym.Intro.0.Lean.Meta.Sym.hugeNat = init_globals::huge_nat
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Sym.Offset.ctorElim._redArg
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Sym.Offset.num.elim
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Sym.Offset.num.elim._redArg
-# unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.Sym.Pattern.0.Lean.Meta.Sym.mkPatternFromTypeWithKey.go
+_private.Lean.Meta.Sym.Pattern.0.Lean.Meta.Sym.mkPatternFromTypeWithKey.go = pattern::mk_pattern_from_type_with_key_go
+_private.Lean.Meta.Sym.Pattern.0.Lean.Meta.Sym.mkPatternFromTypeWithKey.go._redArg = pattern::mk_pattern_from_type_with_key_go_red_arg (via Lean.Meta.MetaM)
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Sym.Simp.DischargeResult.ctorElim
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Sym.Simp.DischargeResult.ctorElim._redArg
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Sym.Simp.DischargeResult.failed.elim
