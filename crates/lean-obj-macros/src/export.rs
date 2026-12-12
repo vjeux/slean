@@ -1293,7 +1293,7 @@ fn entry(
         #[unsafe(no_mangle)]
         pub unsafe extern "C" fn #symbol(#(#decl),*) -> #c_ret_t {
             #original
-            if !::slean_leanobj::port::enabled(#module) {
+            if !::slean_leanobj::__port_enabled!(#module) {
                 return lean();
             }
             // SAFETY: each argument is what the IR declares (owned or borrowed per its flags); the

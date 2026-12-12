@@ -108,6 +108,41 @@ pub fn enabled(_module: &str) -> bool {
     true
 }
 
+/// [`enabled`], cached at one entry point's site: `site` holds 0 until the first call, then 1
+/// (on) or 2 (off). `SLEAN_RUST` is read once, so the answer never changes; with it set, each call
+/// of each entry point otherwise hashed the module name into the switch's set (0.49 G, 2.4%, of
+/// the big_do benchmark under `SLEAN_RUST=all,-Lean.Nonexistent`).
+#[cfg(not(slean_release))]
+#[inline]
+pub fn enabled_at(site: &std::sync::atomic::AtomicU8, module: &str) -> bool {
+    match site.load(Ordering::Relaxed) {
+        1 => true,
+        2 => false,
+        _ => {
+            let on = enabled(module);
+            site.store(if on { 1 } else { 2 }, Ordering::Relaxed);
+            on
+        }
+    }
+}
+
+/// The release toolchain's [`enabled_at`]: every port in use, as [`enabled`].
+#[cfg(slean_release)]
+#[inline(always)]
+pub fn enabled_at(_site: &std::sync::atomic::AtomicU8, _module: &str) -> bool {
+    true
+}
+
+/// [`enabled_at`] with a site of its own (one per expansion, so per entry point).
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __port_enabled {
+    ($module:expr) => {{
+        static SITE: ::std::sync::atomic::AtomicU8 = ::std::sync::atomic::AtomicU8::new(0);
+        $crate::port::enabled_at(&SITE, $module)
+    }};
+}
+
 /// Which run of a compared call a thread is in (see [`plan`]).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Side {
@@ -443,7 +478,7 @@ macro_rules! entry {
         pub unsafe extern "C" fn $sym($($a: $t),*) -> $r {
             static ORIGINAL: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
             type F = unsafe extern "C" fn($($t),*) -> $r;
-            if !$crate::port::enabled($module) {
+            if !$crate::__port_enabled!($module) {
                 return unsafe { $crate::port::original_cached::<F>(&ORIGINAL, stringify!($sym))($($a),*) };
             }
             unsafe { $body }
@@ -456,7 +491,7 @@ macro_rules! entry {
             static ORIGINAL: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
             type F = unsafe extern "C" fn($($t),*) -> *mut $crate::__lean::lean_object;
             let lean = move || unsafe { $crate::port::original_cached::<F>(&ORIGINAL, stringify!($sym))($($a),*) };
-            if !$crate::port::enabled($module) {
+            if !$crate::__port_enabled!($module) {
                 return lean();
             }
             $crate::port::object($module, $name, $shape, &[$($o),*], move || unsafe { $body }, lean)
@@ -469,7 +504,7 @@ macro_rules! entry {
             static ORIGINAL: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
             type F = unsafe extern "C" fn($($t),*) -> *mut $crate::__lean::lean_object;
             let lean = move || unsafe { $crate::port::original_cached::<F>(&ORIGINAL, stringify!($sym))($($a),*) };
-            if !$crate::port::enabled($module) {
+            if !$crate::__port_enabled!($module) {
                 return lean();
             }
             $crate::port::object($module, $name, $crate::crosscheck::Shape::Full, &[$($o),*], move || unsafe { $body }, lean)
@@ -482,7 +517,7 @@ macro_rules! entry {
             static ORIGINAL: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
             type F = unsafe extern "C" fn($($t),*) -> $r;
             let lean = move || unsafe { $crate::port::original_cached::<F>(&ORIGINAL, stringify!($sym))($($a),*) };
-            if !$crate::port::enabled($module) {
+            if !$crate::__port_enabled!($module) {
                 return lean();
             }
             $crate::port::scalar($module, $name, &[$($o),*], move || unsafe { $body }, lean)
@@ -1057,7 +1092,7 @@ macro_rules! module_init {
             unsafe {
                 // Static objects the port shares with the original (one identity for both).
                 __alias_statics();
-                if !$crate::port::enabled($module) {
+                if !$crate::__port_enabled!($module) {
                     let res = $crate::port::original::<Init>(stringify!($rt))(builtin);
                     if !lean_io_result_is_error(res) {
                         __copy_globals();
@@ -1093,7 +1128,7 @@ macro_rules! module_init {
             type Init = unsafe extern "C" fn(u8) -> *mut lean_object;
             let body: fn(u8) -> Option<*mut lean_object> = $meta_body;
             unsafe {
-                if !$crate::port::enabled($module) {
+                if !$crate::__port_enabled!($module) {
                     let res = $crate::port::original::<Init>(stringify!($meta))(builtin);
                     if !lean_io_result_is_error(res) {
                         __copy_globals();
@@ -1124,7 +1159,7 @@ macro_rules! module_init {
             use $crate::__lean::*;
             type Init = unsafe extern "C" fn(u8) -> *mut lean_object;
             unsafe {
-                if !$crate::port::enabled($module) {
+                if !$crate::__port_enabled!($module) {
                     let res = $crate::port::original::<Init>(stringify!($init))(builtin);
                     if !lean_io_result_is_error(res) {
                         __copy_globals();
@@ -1661,6 +1696,17 @@ fn lean_from(h0: u64) -> u64 {
 #[cfg(test)]
 mod switch_tests {
     use super::{Set, contains, parse_value};
+
+    /// spec 002 FR21: an entry point's cached answer is the switch's, and stays it.
+    #[test]
+    fn port_switch_site_cache() {
+        let site = std::sync::atomic::AtomicU8::new(0);
+        let first = crate::port::enabled_at(&site, "Lean.Nonexistent");
+        assert_eq!(first, crate::port::enabled("Lean.Nonexistent"));
+        assert_ne!(site.load(std::sync::atomic::Ordering::Relaxed), 0);
+        assert_eq!(crate::port::enabled_at(&site, "Lean.Nonexistent"), first);
+        assert_eq!(crate::__port_enabled!("Lean.Nonexistent"), first);
+    }
 
     /// spec 002 FR21: `SLEAN_RUST` reads `all`, `none`, module names and `-M` exclusions;
     /// `all,-M` is every port but `M` (it was the literal set {"all", "-M"}, every port off).
