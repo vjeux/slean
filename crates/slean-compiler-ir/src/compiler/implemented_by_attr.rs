@@ -218,15 +218,8 @@ fn get_const_info(
     slean_core::rt::monad_env::get_const_info(m, c)
 }
 
-/// `getConstVal` at `CoreM`: `(← getConstInfo constName).toConstantVal`.
-fn get_const_val(
-    m: &mut CoreM<'_>,
-    c: Name,
-) -> Result<lean_types::lean::declaration::ConstantVal, Exception> {
-    Ok(slean_data::vocab::declaration::to_constant_val(
-        &get_const_info(m, c)?,
-    ))
-}
+/// `getConstVal` at `CoreM`: slean-core's.
+use slean_core::rt::monad_env::get_const_val;
 
 lean_obj::import! {
     pap fn init_fn_get_param() -> lean_obj::closure::Closure = "l___private_Lean_Compiler_ImplementedByAttr_0__Lean_Compiler_initFn___lam__1_00___x40_Lean_Compiler_ImplementedByAttr_2873759278____hygCtx___hyg_2____boxed" / 5;
