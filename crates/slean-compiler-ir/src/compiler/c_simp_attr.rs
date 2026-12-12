@@ -189,3 +189,57 @@ lean_obj::import! {
     pap fn init_fn_add(attr: Obj) -> lean_obj::closure::Closure = "l___private_Lean_Compiler_CSimpAttr_0__Lean_Compiler_CSimp_initFn___lam__0___boxed" / 7;
     pap fn init_fn_erase(attr: Obj) -> lean_obj::closure::Closure = "l___private_Lean_Compiler_CSimpAttr_0__Lean_Compiler_CSimp_initFn___lam__1___boxed" / 5;
 }
+
+/// `ext`'s `exportEntry?` (the `ext` initFn's `_lam_0`): the descriptor's default, the entry at
+/// every `.olean` level (`OLeanEntries.mk (some e) (some e) (some e)`).
+pub fn ext_init_fn_lam_0(_s: &Obj, e: Obj) -> Obj {
+    use lean_types::containers::OptionApi as _;
+    use lean_types::lean::environment::{OLeanEntries, OLeanEntriesApi as _};
+    let s = lean_types::Option::<Obj>::some(e);
+    OLeanEntries::<lean_types::Option<Obj>>::mk(s.clone(), s.clone(), s).into_obj()
+}
+
+/// `ext`'s `addEntry := fun { map, thmNames } e => { map := map.insert e.fromDeclName e, thmNames
+/// := thmNames.insert e.thmName }` (the `ext` initFn's `_lam_1`).
+pub fn ext_init_fn_lam_1(s: Obj, e: Obj) -> Obj {
+    use lean_types::lean::compiler::c_simp_attr::EntryApi as _;
+    let s = State::from_obj(s);
+    let e = Entry::from_obj(e);
+    let map = s
+        .map()
+        .clone()
+        .insert(e.from_decl_name().clone(), e.clone());
+    let thm_names = SMap::<Name, Obj>::from_obj(s.thm_names().clone())
+        .insert(e.thm_name().clone(), Obj::boxed(0));
+    State::mk(map, thm_names.into_obj()).into_obj()
+}
+
+/// `src/Lean/Compiler/CSimpAttr.lean`'s `builtin_initialize ext : SimpleScopedEnvExtension Entry
+/// State ← registerSimpleScopedEnvExtension { initial := {}, addEntry := …, finalizeImport := fun s
+/// => s.switch }`: its `initFn`, the callbacks the paps the compiled closed terms build (spec 002
+/// FR26) and every value multi-threaded (FR25).
+pub fn ext_init_fn() -> Result<Obj, lean_types::init::system::io_error::Error> {
+    use lean_types::containers::OptionApi as _;
+    use lean_types::lean::scoped_env_extension::{
+        SimpleScopedEnvExtensionDescr, SimpleScopedEnvExtensionDescrApi as _,
+    };
+    let initial = INST_INHABITED_STATE_DEFAULT.get().clone().into_obj();
+    let descr = SimpleScopedEnvExtensionDescr::<Obj, Obj>::mk(
+        slean_core::rt::names::name(&["Lean", "Compiler", "CSimp", "ext"]),
+        ext_add_entry().into_obj(),
+        initial,
+        ext_finalize_import().into_obj(),
+        ext_export_entry().into_obj(),
+        false,
+        false,
+        lean_types::Option::none(),
+    );
+    let descr = lean_obj::Shared::new(descr).into_inner();
+    lean_calls::lean::scoped_env_extension::register_simple_scoped_env_extension(descr)
+}
+
+lean_obj::import! {
+    pap fn ext_add_entry() -> lean_obj::closure::Closure = "l___private_Lean_Compiler_CSimpAttr_0__Lean_Compiler_CSimp_initFn___lam__1_00___x40_Lean_Compiler_CSimpAttr_309491121____hygCtx___hyg_2_" / 2;
+    pap fn ext_finalize_import() -> lean_obj::closure::Closure = "l_Lean_Compiler_CSimp_State_switch" / 1;
+    pap fn ext_export_entry() -> lean_obj::closure::Closure = "l___private_Lean_Compiler_CSimpAttr_0__Lean_Compiler_CSimp_initFn___lam__0_00___x40_Lean_Compiler_CSimpAttr_309491121____hygCtx___hyg_2____boxed" / 2;
+}
