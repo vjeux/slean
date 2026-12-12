@@ -1793,8 +1793,8 @@ Lean.IRPhases.all.elim = derived::lean_irphases_all_elim
 # ---- generated constants: `cargo xtask abi-gen --constants` (spec 016 FR46); do not edit ----
 # pending (generated constants, off until their landing gate): Lean.instInhabitedAttributeImpl = gen_constants::c_l_lean_instinhabitedattributeimpl
 # pending (generated constants, off until their landing gate): Lean.instInhabitedAttributeImpl.default = gen_constants::c_l_lean_instinhabitedattributeimpl_default
-# pending (generated constants, off until their landing gate): Lean.instInhabitedTagAttribute = gen_constants::c_l_lean_instinhabitedtagattribute
-# pending (generated constants, off until their landing gate): Lean.instInhabitedTagAttribute.default = gen_constants::c_l_lean_instinhabitedtagattribute_default
+Lean.instInhabitedTagAttribute = gen_constants::c_l_lean_instinhabitedtagattribute
+Lean.instInhabitedTagAttribute.default = gen_constants::c_l_lean_instinhabitedtagattribute_default
 Lean.TagDeclarationExtension.instInhabited._aux_1 = gen_constants::c_l_lean_tagdeclarationextension_instinhabited_aux_1
 Lean.instBEqModuleIdx = gen_constants::c_l_lean_instbeqmoduleidx
 Lean.instHashableModuleIdx = gen_constants::c_l_lean_insthashablemoduleidx

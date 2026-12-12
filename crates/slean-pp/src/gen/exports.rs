@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: a709e778d348afa0
+//! ports.txt fingerprint: 1ea5a22f2fb73178
 
 lean_obj::export! {
     module lean_parser = "Lean.Parser";
@@ -155,8 +155,9 @@ lean_obj::export! {
     forward [
     ];
     aliases [];
-    globals [l_Lean_ParserCompiler_instInhabitedCombinatorAttribute, l_Lean_ParserCompiler_instInhabitedCombinatorAttribute_default];
+    globals [];
     scalar_globals [];
+    init_steps runtime [constant l_Lean_ParserCompiler_instInhabitedCombinatorAttribute_default "Lean.ParserCompiler.instInhabitedCombinatorAttribute.default", constant l_Lean_ParserCompiler_instInhabitedCombinatorAttribute "Lean.ParserCompiler.instInhabitedCombinatorAttribute"] meta [constant l_Lean_ParserCompiler_registerCombinatorAttribute___auto__1 "Lean.ParserCompiler.registerCombinatorAttribute._auto_1"];
     port "Lean.ParserCompiler.instInhabitedCombinatorAttribute.default._lam_2" = crate::derived::lean_parser_compiler_inst_inhabited_combinator_attribute_default_lam_2 {
         fn l_Lean_ParserCompiler_instInhabitedCombinatorAttribute_default___lam__2(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
         boxed l_Lean_ParserCompiler_instInhabitedCombinatorAttribute_default___lam__2___boxed;
@@ -207,6 +208,8 @@ lean_obj::export! {
         fn l_Lean_mkStateFromImportedEntries___at___00Lean_ParserCompiler_registerCombinatorAttribute_spec__1(x0: lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
         boxed l_Lean_mkStateFromImportedEntries___at___00Lean_ParserCompiler_registerCombinatorAttribute_spec__1___boxed;
     }
+    global l_Lean_ParserCompiler_instInhabitedCombinatorAttribute = crate::gen_constants::c_l_lean_parsercompiler_instinhabitedcombinatorattribute;
+    global l_Lean_ParserCompiler_instInhabitedCombinatorAttribute_default = crate::gen_constants::c_l_lean_parsercompiler_instinhabitedcombinatorattribute_default;
     global l_Lean_ParserCompiler_registerCombinatorAttribute___auto__1 = crate::gen_constants::c_l_lean_parsercompiler_registercombinatorattribute_auto_1;
 }
 
@@ -2990,12 +2993,6 @@ lean_obj::export! {
         fn l___private_Lean_PrettyPrinter_Parenthesizer_0__Lean_PrettyPrinter_initFn_00___x40_Lean_PrettyPrinter_Parenthesizer_3994661577____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::parser_compiler::attribute::CombinatorAttribute;
         boxed l___private_Lean_PrettyPrinter_Parenthesizer_0__Lean_PrettyPrinter_initFn_00___x40_Lean_PrettyPrinter_Parenthesizer_3994661577____hygCtx___hyg_2____boxed;
     }
-}
-
-lean_obj::export! {
-    pending lean_parsercompiler_attribute_pending;
-    global l_Lean_ParserCompiler_instInhabitedCombinatorAttribute = crate::gen_constants::c_l_lean_parsercompiler_instinhabitedcombinatorattribute;
-    global l_Lean_ParserCompiler_instInhabitedCombinatorAttribute_default = crate::gen_constants::c_l_lean_parsercompiler_instinhabitedcombinatorattribute_default;
 }
 
 lean_obj::export! {

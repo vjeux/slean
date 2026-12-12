@@ -300,8 +300,8 @@ Lean.Elab.Command.Structure.StructFieldDefault.autoParam.elim = derived::lean_el
 # pending (generated constants, off until their landing gate): Lean.Elab.Command.instInhabitedInductiveElabDescr.default = gen_constants::c_l_lean_elab_command_instinhabitedinductiveelabdescr_default
 # pending (generated constants, off until their landing gate): Lean.Elab.Command.instInhabitedInductiveElabStep2 = gen_constants::c_l_lean_elab_command_instinhabitedinductiveelabstep2
 # pending (generated constants, off until their landing gate): Lean.Elab.Command.instInhabitedInductiveElabStep2.default = gen_constants::c_l_lean_elab_command_instinhabitedinductiveelabstep2_default
-# pending (generated constants, off until their landing gate): Lean.Elab.Command.instInhabitedInductiveElabStep1 = gen_constants::c_l_lean_elab_command_instinhabitedinductiveelabstep1
-# pending (generated constants, off until their landing gate): Lean.Elab.Command.instInhabitedInductiveElabStep1.default = gen_constants::c_l_lean_elab_command_instinhabitedinductiveelabstep1_default
+Lean.Elab.Command.instInhabitedInductiveElabStep1 = gen_constants::c_l_lean_elab_command_instinhabitedinductiveelabstep1
+Lean.Elab.Command.instInhabitedInductiveElabStep1.default = gen_constants::c_l_lean_elab_command_instinhabitedinductiveelabstep1_default
 Lean.Elab.Command.reprove = gen_constants::c_l_lean_elab_command_reprove
 Lean.testExternCmd = gen_constants::c_l_lean_testexterncmd
 # ---- end of generated constants ----

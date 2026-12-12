@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 79f1d1d060ff4b57
+//! ports.txt fingerprint: 42b8657ec1050acd
 
 lean_obj::export! {
     module lean_adddecl = "Lean.AddDecl";
@@ -92,8 +92,9 @@ lean_obj::export! {
     forward [
     ];
     aliases [l_Lean_instInhabitedAttributeImpl, l_Lean_instInhabitedAttributeImpl_default];
-    globals [l_Lean_attributeExtension, l_Lean_attributeImplBuilderTableRef, l_Lean_attributeMapRef, l_Lean_instInhabitedTagAttribute, l_Lean_instInhabitedTagAttribute_default];
+    globals [l_Lean_attributeExtension, l_Lean_attributeImplBuilderTableRef, l_Lean_attributeMapRef];
     scalar_globals [];
+    init_steps runtime [constant l_Lean_instInhabitedAttributeApplicationTime_default "Lean.instInhabitedAttributeApplicationTime.default" u8, constant l_Lean_instInhabitedAttributeApplicationTime "Lean.instInhabitedAttributeApplicationTime" u8, constant l_Lean_instInhabitedAttributeKind_default "Lean.instInhabitedAttributeKind.default" u8, constant l_Lean_instInhabitedAttributeKind "Lean.instInhabitedAttributeKind" u8, init l___private_Lean_Attributes_0__Lean_initFn_00___x40_Lean_Attributes_285812513____hygCtx___hyg_2_ -> l_Lean_attributeMapRef, constant l_Lean_instInhabitedTagAttribute_default "Lean.instInhabitedTagAttribute.default", constant l_Lean_instInhabitedTagAttribute "Lean.instInhabitedTagAttribute", init l___private_Lean_Attributes_0__Lean_initFn_00___x40_Lean_Attributes_2990505691____hygCtx___hyg_2_ -> l_Lean_attributeImplBuilderTableRef, constant l_Lean_instInhabitedAttributeExtensionState_default "Lean.instInhabitedAttributeExtensionState.default", constant l_Lean_instInhabitedAttributeExtensionState "Lean.instInhabitedAttributeExtensionState", init l___private_Lean_Attributes_0__Lean_initFn_00___x40_Lean_Attributes_3560353829____hygCtx___hyg_2_ -> l_Lean_attributeExtension] meta [constant l_Lean_AttributeImplCore_ref___autoParam "Lean.AttributeImplCore.ref._autoParam", constant l_Lean_registerTagAttribute___auto__1 "Lean.registerTagAttribute._auto_1", constant l_Lean_registerEnumAttributes___auto__1 "Lean.registerEnumAttributes._auto_1"];
     port "Lean.instBEqAttributeApplicationTime.beq" = crate::derived::lean_inst_beq_attribute_application_time_beq {
         fn l_Lean_instBEqAttributeApplicationTime_beq(x0: u8 as lean_types::lean::attributes::AttributeApplicationTime, x1: u8 as lean_types::lean::attributes::AttributeApplicationTime) -> bool;
         boxed l_Lean_instBEqAttributeApplicationTime_beq___boxed;
@@ -513,6 +514,8 @@ lean_obj::export! {
     port "_private.Lean.Attributes.0.Lean.initFn._lam_2._@.Lean.Attributes.3560353829._hygCtx._hyg.2" = crate::attributes_startup::attribute_extension_export_entries {
         fn l___private_Lean_Attributes_0__Lean_initFn___lam__2_00___x40_Lean_Attributes_3560353829____hygCtx___hyg_2_(x0: lean_obj::Obj) -> lean_obj::Obj;
     }
+    global l_Lean_instInhabitedTagAttribute = crate::gen_constants::c_l_lean_instinhabitedtagattribute;
+    global l_Lean_instInhabitedTagAttribute_default = crate::gen_constants::c_l_lean_instinhabitedtagattribute_default;
 }
 
 lean_obj::export! {
@@ -4891,8 +4894,6 @@ lean_obj::export! {
     pending lean_attributes_pending;
     global l_Lean_instInhabitedAttributeImpl = crate::gen_constants::c_l_lean_instinhabitedattributeimpl;
     global l_Lean_instInhabitedAttributeImpl_default = crate::gen_constants::c_l_lean_instinhabitedattributeimpl_default;
-    global l_Lean_instInhabitedTagAttribute = crate::gen_constants::c_l_lean_instinhabitedtagattribute;
-    global l_Lean_instInhabitedTagAttribute_default = crate::gen_constants::c_l_lean_instinhabitedtagattribute_default;
 }
 
 lean_obj::export! {

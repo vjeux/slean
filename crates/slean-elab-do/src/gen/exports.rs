@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: aead5e7ced4c644f
+//! ports.txt fingerprint: 43eb8b913fc4eac5
 
 lean_obj::export! {
     module lean_elab_builtindo = "Lean.Elab.BuiltinDo";
@@ -593,8 +593,9 @@ lean_obj::export! {
     forward [
     ];
     aliases [l_Lean_Elab_Do_instInhabitedDoOps, l_Lean_Elab_Do_instInhabitedDoOps_default];
-    globals [l_Lean_Elab_Do_doElemElabAttribute, l_Lean_Elab_Do_experimental_intrinsic, l_Lean_Elab_Do_instInhabitedContInfo, l_Lean_Elab_Do_instInhabitedContInfo_default, l_Lean_Elab_Do_instInhabitedDoElemCont, l_Lean_Elab_Do_instInhabitedDoElemCont_default, l_Lean_Elab_Do_instInhabitedReturnCont, l_Lean_Elab_Do_instInhabitedReturnCont_default, l_Lean_Elab_Do_instToMessageDataMutVar];
+    globals [l_Lean_Elab_Do_doElemElabAttribute, l_Lean_Elab_Do_experimental_intrinsic];
     scalar_globals [];
+    init_steps runtime [init l___private_Lean_Elab_Do_Basic_0__Lean_Elab_Do_initFn_00___x40_Lean_Elab_Do_Basic_14640500____hygCtx___hyg_2_, init l___private_Lean_Elab_Do_Basic_0__Lean_Elab_Do_initFn_00___x40_Lean_Elab_Do_Basic_1048975768____hygCtx___hyg_2_, init l___private_Lean_Elab_Do_Basic_0__Lean_Elab_Do_initFn_00___x40_Lean_Elab_Do_Basic_2778424898____hygCtx___hyg_2_, init l___private_Lean_Elab_Do_Basic_0__Lean_Elab_Do_initFn_00___x40_Lean_Elab_Do_Basic_1863261354____hygCtx___hyg_4_ -> l_Lean_Elab_Do_experimental_intrinsic, constant l___private_Lean_Elab_Do_Basic_0__Lean_Elab_Do_ContInfoRefPointed "_private.Lean.Elab.Do.Basic.0.Lean.Elab.Do.ContInfoRefPointed", constant l___private_Lean_Elab_Do_Basic_0__Lean_Elab_Do_DoOpsRefPointed "_private.Lean.Elab.Do.Basic.0.Lean.Elab.Do.DoOpsRefPointed", constant l_Lean_Elab_Do_instToMessageDataMutVar "Lean.Elab.Do.instToMessageDataMutVar", constant l_Lean_Elab_Do_instInhabitedDoElemContKind_default "Lean.Elab.Do.instInhabitedDoElemContKind.default" u8, constant l_Lean_Elab_Do_instInhabitedDoElemContKind "Lean.Elab.Do.instInhabitedDoElemContKind" u8, constant l_Lean_Elab_Do_instInhabitedDoElemCont_default "Lean.Elab.Do.instInhabitedDoElemCont.default", constant l_Lean_Elab_Do_instInhabitedDoElemCont "Lean.Elab.Do.instInhabitedDoElemCont", constant l_Lean_Elab_Do_instInhabitedReturnCont_default "Lean.Elab.Do.instInhabitedReturnCont.default", constant l_Lean_Elab_Do_instInhabitedReturnCont "Lean.Elab.Do.instInhabitedReturnCont", constant l_Lean_Elab_Do_instInhabitedContInfo_default "Lean.Elab.Do.instInhabitedContInfo.default", constant l_Lean_Elab_Do_instInhabitedContInfo "Lean.Elab.Do.instInhabitedContInfo", constant l_Lean_Elab_Do_instMonadBacktrackSavedStateDoElabM "Lean.Elab.Do.instMonadBacktrackSavedStateDoElabM", init l___private_Lean_Elab_Do_Basic_0__Lean_Elab_Do_initFn_00___x40_Lean_Elab_Do_Basic_3836101110____hygCtx___hyg_2_ -> l_Lean_Elab_Do_doElemElabAttribute, builtin l___private_Lean_Elab_Do_Basic_0__Lean_Elab_Do_doElemElabAttribute___regBuiltin_Lean_Elab_Do_doElemElabAttribute_docString__1 "Lean.Elab.Do.doElemElabAttribute" DocString, builtin l___private_Lean_Elab_Do_Basic_0__Lean_Elab_Do_doElemElabAttribute___regBuiltin_Lean_Elab_Do_doElemElabAttribute_declRange__3 "Lean.Elab.Do.doElemElabAttribute" DeclRange] meta [];
     global l_Lean_Elab_Do_instInhabitedDoElemContKind: u8 = crate::derived::lean_elab_do_inst_inhabited_do_elem_cont_kind;
     global l_Lean_Elab_Do_instInhabitedDoElemContKind_default: u8 = crate::derived::lean_elab_do_inst_inhabited_do_elem_cont_kind_default;
     global l_Lean_Elab_Do_instInhabitedMutVar = crate::derived::lean_elab_do_inst_inhabited_mut_var;
@@ -1061,6 +1062,13 @@ lean_obj::export! {
         fn l_Lean_Elab_Do_warnIntrinsicExperimental(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::lean::log::MonadLog<lean_obj::Obj>, x3: lean_types::lean::message::AddMessageContext<lean_obj::Obj>, x4: lean_types::lean::data::options::MonadOptions<lean_obj::Obj>, x5: lean_types::init::prelude::Syntax, x6: lean_types::lean::message::MessageData) -> lean_obj::Obj;
         red_arg l_Lean_Elab_Do_warnIntrinsicExperimental___redArg(x1, x2, x3, x4, x5, x6);
     }
+    global l_Lean_Elab_Do_instInhabitedContInfo = crate::gen_constants::c_l_lean_elab_do_instinhabitedcontinfo;
+    global l_Lean_Elab_Do_instInhabitedContInfo_default = crate::gen_constants::c_l_lean_elab_do_instinhabitedcontinfo_default;
+    global l_Lean_Elab_Do_instInhabitedDoElemCont = crate::gen_constants::c_l_lean_elab_do_instinhabiteddoelemcont;
+    global l_Lean_Elab_Do_instInhabitedDoElemCont_default = crate::gen_constants::c_l_lean_elab_do_instinhabiteddoelemcont_default;
+    global l_Lean_Elab_Do_instInhabitedReturnCont = crate::gen_constants::c_l_lean_elab_do_instinhabitedreturncont;
+    global l_Lean_Elab_Do_instInhabitedReturnCont_default = crate::gen_constants::c_l_lean_elab_do_instinhabitedreturncont_default;
+    global l_Lean_Elab_Do_instToMessageDataMutVar = crate::gen_constants::c_l_lean_elab_do_insttomessagedatamutvar;
 }
 
 lean_obj::export! {
@@ -1947,13 +1955,6 @@ lean_obj::export! {
     pending lean_elab_do_basic_pending;
     global l_Lean_Elab_Do_instInhabitedDoOps = crate::gen_constants::c_l_lean_elab_do_instinhabiteddoops;
     global l_Lean_Elab_Do_instInhabitedDoOps_default = crate::gen_constants::c_l_lean_elab_do_instinhabiteddoops_default;
-    global l_Lean_Elab_Do_instInhabitedContInfo = crate::gen_constants::c_l_lean_elab_do_instinhabitedcontinfo;
-    global l_Lean_Elab_Do_instInhabitedContInfo_default = crate::gen_constants::c_l_lean_elab_do_instinhabitedcontinfo_default;
-    global l_Lean_Elab_Do_instInhabitedDoElemCont = crate::gen_constants::c_l_lean_elab_do_instinhabiteddoelemcont;
-    global l_Lean_Elab_Do_instInhabitedDoElemCont_default = crate::gen_constants::c_l_lean_elab_do_instinhabiteddoelemcont_default;
-    global l_Lean_Elab_Do_instInhabitedReturnCont = crate::gen_constants::c_l_lean_elab_do_instinhabitedreturncont;
-    global l_Lean_Elab_Do_instInhabitedReturnCont_default = crate::gen_constants::c_l_lean_elab_do_instinhabitedreturncont_default;
-    global l_Lean_Elab_Do_instToMessageDataMutVar = crate::gen_constants::c_l_lean_elab_do_insttomessagedatamutvar;
 }
 
 lean_obj::export! {
