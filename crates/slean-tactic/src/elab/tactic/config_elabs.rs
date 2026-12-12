@@ -73,8 +73,26 @@ pub fn elab_omega_config(
 }
 
 /// Entries for the generated exports (`ports.txt`).
+/// `elabConstructorConfig` (`declare_config_elab elabConstructorConfig
+/// Parser.Tactic.ConstructorConfig`, src/Lean/Elab/Tactic/ElabTerm.lean): the configuration is a
+/// one-`Bool` structure (its object the boxed `first`), elaborated through lean-types'
+/// `ConstructorConfigCfg` descriptor.
+pub fn elab_constructor_config(
+    t: &mut TacticM<'_>,
+    cfg: Syntax,
+    init: bool,
+    log: bool,
+) -> TacticResult<bool> {
+    let init = lean_types::init::tactics::ConstructorConfigCfg::from_obj(lean_obj::Obj::boxed(
+        init as usize,
+    ));
+    let r = config_elab(t, cfg, init, log)?;
+    Ok(r.into_obj().unbox() == Some(1))
+}
+
 pub mod exports {
     pub use super::{
-        elab_library_search_config, elab_lift_lets_config, elab_omega_config, elab_rewrite_config,
+        elab_constructor_config, elab_library_search_config, elab_lift_lets_config,
+        elab_omega_config, elab_rewrite_config,
     };
 }

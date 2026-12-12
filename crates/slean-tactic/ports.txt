@@ -913,6 +913,7 @@ Lean.Elab.Tactic.SolveByElim.elabApplyRulesConfig = elab::tactic::solve_by_elim:
 Lean.Elab.Tactic.elabDecideConfig = elab::tactic::decide::exports::elab_decide_config
 Lean.Elab.Tactic.elabRewriteConfig = elab::tactic::config_elabs::exports::elab_rewrite_config
 Lean.Elab.Tactic.elabLiftLetsConfig = elab::tactic::config_elabs::exports::elab_lift_lets_config
+Lean.Elab.Tactic.elabConstructorConfig = elab::tactic::config_elabs::exports::elab_constructor_config
 Lean.Elab.LibrarySearch.elabLibrarySearchConfig = elab::tactic::config_elabs::exports::elab_library_search_config
 Lean.Elab.Tactic.Omega.elabOmegaConfig = elab::tactic::config_elabs::exports::elab_omega_config
 _private.Lean.Meta.Tactic.SolveByElim.0.Lean.Meta.SolveByElim.solveByElim.run = meta::tactic::solve_by_elim::exports::solve_by_elim_run

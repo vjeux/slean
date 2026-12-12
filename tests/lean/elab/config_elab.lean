@@ -191,3 +191,10 @@ example (p q : Prop) (hp : p) (hq : q) : p ∧ q := by
 
 example (n : Nat) : n + 0 = n := by
   exact? -try?
+
+/-! `constructor`'s one-`Bool` configuration (`elabConstructorConfig`): `+first` takes the first
+matching constructor silently; without it, several matching constructors give a warning. -/
+example : True ∨ True := by constructor +first; trivial
+example : True ∨ True := by constructor; trivial
+example : True ∨ True := by constructor (first := false); trivial
+

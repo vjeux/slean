@@ -717,7 +717,7 @@ fn eval_constructor_core(t: &mut TacticM<'_>, stx: &Syntax, first: bool) -> Tact
 
 /// `evalConstructor`: `constructor` (with its configuration).
 pub fn eval_constructor(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
-    let first = lean_calls::lean::elab::tactic::elab_term::elab_constructor_config(
+    let first = crate::elab::tactic::config_elabs::elab_constructor_config(
         t,
         syntax::arg(stx, 1),
         false,

@@ -2248,7 +2248,6 @@ lean::elab::tactic::bv_decide::ensure_bv_decide
 lean::elab::tactic::bv_decide::eval_bv_check
 lean::elab::tactic::bv_decide::eval_bv_trace
 lean::elab::tactic::doc::all_tactic_docs
-lean::elab::tactic::elab_term::elab_constructor_config
 lean::elab::tactic::elab_term::elab_term
 lean::elab::tactic::elab_term::filter_old_m_vars
 lean::elab::tactic::elab_term::get_f_var_ids
