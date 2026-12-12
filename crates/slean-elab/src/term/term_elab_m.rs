@@ -1791,11 +1791,7 @@ pub fn resolve_name(
                 ))
             }
         };
-    if let Some(p) =
-        lean_calls::lean::elab::term::term_elab_m::term_resolve_local_name(m, n.clone())?
-            .get()
-            .cloned()
-    {
+    if let Some(p) = resolve_local_name(m, n.clone())?.get().cloned() {
         return process_local(m, p.fst().clone(), p.snd().clone());
     }
     let pre: Vec<Prod<Name, List<LString>>> = preresolved
@@ -2319,7 +2315,7 @@ pub fn is_local_ident_q(m: &mut TermM<'_>, stx: Syntax) -> TermResult<LOption<Ex
     let lean_types::init::prelude::SyntaxView::Ident { val, .. } = stx.view() else {
         return Ok(LOption::none());
     };
-    let r = lean_calls::lean::elab::term::term_elab_m::term_resolve_local_name(m, val.clone())?;
+    let r = resolve_local_name(m, val.clone())?;
     Ok(match r.get() {
         Some(p) if p.snd().is_nil() => LOption::some(p.fst().clone()),
         _ => LOption::none(),
@@ -6455,4 +6451,118 @@ pub fn local_decl_depends_on(
         generalize_nondep_let,
     );
     Ok(slean_meta::dicts::run_meta(m.inner_mut(), action)?.unbox() == Some(1))
+}
+
+/// `resolveLocalName n` at `TermElabM` (Lean/ResolveName.lean), monomorphic: the local declaration
+/// `n` (or a prefix of it, the rest as field projections) names, searching the local context
+/// backwards. Auxiliary declarations of recursive definitions match by their full names first
+/// (`matchAuxRecDecl?`), exactly by user name second; once a prefix resolves to a global
+/// declaration, auxiliary declarations are skipped for longer projection chains.
+pub fn resolve_local_name(
+    m: &mut TermM<'_>,
+    n: Name,
+) -> TermResult<LOption<lean_types::Prod<Expr, List<LString>>>> {
+    use lean_calls::init::prelude::{extract_macro_scopes, review};
+    use lean_containers::persistent_array::PersistentArrayExt;
+    use lean_containers::tree_map::TreeMapExt as _;
+    use lean_types::init::prelude::MacroScopesView;
+    use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
+    use lean_types::lean::local_context::LocalContextApi as _;
+    use slean_data::vocab::local_context as ld;
+    let lctx = m.inner().ctx().lctx().clone();
+    let aux = lean_types::lean_std::data::tree_map::basic::TreeMap::<Name, Name>::cast_ref(
+        lctx.aux_decl_to_full_name(),
+    )
+    .clone();
+    let curr_ns = m.inner().inner().ctx().to_cold().curr_namespace().clone();
+    let view = extract_macro_scopes(n);
+    let decls = lctx.decls().clone();
+    let size = PersistentArrayExt::size(&decls);
+    let decl_at = |i: usize| decls.get(i).and_then(|o| o.get().cloned());
+    // `matchAuxRecDecl? localDecl fullDeclName givenNameView`
+    let match_aux_rec = |d: &lean_types::lean::local_context::LocalDecl,
+                         full: Name,
+                         given: &MacroScopesView|
+     -> bool {
+        let full_view = extract_macro_scopes(full);
+        let user = lean_calls::lean::private_name::private_to_user_name_q(full_view.name().clone())
+            .get()
+            .cloned()
+            .unwrap_or_else(|| full_view.name().clone());
+        let full_view = full_view.with_name(user);
+        let full_name = review(full_view.clone());
+        if slean_data::data::name::is_prefix_of(&curr_ns, &full_name) {
+            let local_view = extract_macro_scopes(ld::user_name(d));
+            slean_data::data::name_map::basic::macro_scopes_view_is_suffix_of(&local_view, given)
+                && slean_data::data::name_map::basic::macro_scopes_view_is_suffix_of(
+                    given, &full_view,
+                )
+        } else {
+            slean_env::resolve_name::exports::resolve_local_name_go(
+                d.clone(),
+                given.clone(),
+                &full_name,
+                curr_ns.clone(),
+            )
+            .get()
+            .is_some()
+        }
+    };
+    // `findLocalDecl? givenNameView skipAuxDecl`
+    let find_local_decl = |given: &MacroScopesView, skip_aux: bool| {
+        let given_name = review(given.clone());
+        for i in (0..size).rev() {
+            let Some(d) = decl_at(i) else { continue };
+            let hit = if ld::is_aux_decl(&d) {
+                if skip_aux {
+                    false
+                } else {
+                    let fvar = Name::from_obj(ld::fvar_id(&d).into_obj());
+                    match aux.get(lean_containers::name::quick_cmp, &fvar).cloned() {
+                        Some(full) => match_aux_rec(&d, full, given),
+                        None => ld::user_name(&d) == given_name,
+                    }
+                }
+            } else {
+                ld::user_name(&d) == given_name
+            };
+            if hit {
+                return Some(d);
+            }
+        }
+        if skip_aux {
+            return None;
+        }
+        // Auxiliary declarations again, matched exactly by the given name.
+        (0..size)
+            .rev()
+            .filter_map(decl_at)
+            .find(|d| ld::is_aux_decl(d) && ld::user_name(d) == given_name)
+    };
+    // `loop n projs globalDeclFound`
+    let mut cur = view.name().clone();
+    let mut projs: Vec<LString> = Vec::new();
+    let mut global_decl_found = false;
+    loop {
+        let given = view.clone().with_name(cur.clone());
+        if let Some(d) = find_local_decl(&given, global_decl_found && !projs.is_empty()) {
+            let e = slean_data::vocab::expr::mk_fvar(ld::fvar_id(&d));
+            return Ok(LOption::some(lean_types::Prod::new(
+                e,
+                List::from_vec(projs),
+            )));
+        }
+        let (pre, s) = match cur.view() {
+            lean_types::init::prelude::NameView::Str { pre, str } => (pre.clone(), str.clone()),
+            _ => return Ok(LOption::none()),
+        };
+        if !global_decl_found {
+            let r = crate::app::resolve_global_name(m, &review(given), false)?;
+            if r.iter().any(|p| p.snd().iter().next().is_none()) {
+                global_decl_found = true;
+            }
+        }
+        projs.insert(0, s);
+        cur = pre;
+    }
 }

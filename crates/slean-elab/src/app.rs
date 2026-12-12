@@ -5594,8 +5594,7 @@ pub fn resolve_dotted_ident_fn_go(
                     return Ok(List::from_vec(res).into_obj());
                 }
                 if let Some(local) =
-                    ca::resolve_local_name_at_resolve_dotted_ident_fn_go(m, full_name.clone())?
-                        .get()
+                    crate::term::term_elab_m::resolve_local_name(m, full_name.clone())?.get()
                 {
                     if local.snd().iter().next().is_none() {
                         let fvar = local.fst().clone();
