@@ -21,7 +21,8 @@ fn nat(n: u64) -> Nat {
 }
 type Lazy = lean_obj::LeanLazy<Name>;
 fn is_const_of(e: &Expr, n: &'static Lazy) -> bool {
-    matches!(e.view(), ExprView::Const { decl_name, .. } if decl_name == n.get())
+    let o = e.as_obj();
+    o.tag() == Some(EXPR_CONST) && name_is(expr_field(o, 0), n)
 }
 fn app_fn(mut e: &Expr) -> &Expr {
     while let ExprView::App { r#fn, .. } = e.view() {
@@ -50,7 +51,7 @@ fn of_arity(e: &Expr, n: &'static Lazy, k: usize) -> bool {
         }
         o = expr_field(o, 0);
     }
-    o.tag() == Some(EXPR_CONST) && Name::cast_ref(expr_field(o, 0)) == n.get()
+    o.tag() == Some(EXPR_CONST) && name_is(expr_field(o, 0), n)
 }
 fn rev_args(e: &Expr) -> Vec<Expr> {
     let mut v = Vec::new();
@@ -414,21 +415,32 @@ pub fn is_type_annotation(e: &Expr) -> bool {
     .into_iter()
     .any(|n| is_const_of(f, n))
 }
-fn consume_type_annotations_u(e: &Expr) -> Expr {
-    // `optParam α d` and `autoParam α t` (two arguments: `e.appFn!.appArg!`), `outParam α` and
-    // `semiOutParam α` (one: `e.appArg!`), read by tag on the path every non-annotation takes
-    let mut e = e.clone();
+/// Whether the name object `n` is the closed name `c`: the cached hashes first (a `str`/`num`
+/// constructor's scalar field), so the common mismatch is one compare, then `Name.beq`.
+#[inline]
+fn name_is(n: &Obj, c: &'static Lazy) -> bool {
+    let c = c.get();
+    match (n.ctor(), c.as_obj().ctor()) {
+        (Some(a), Some(b)) if a.u64(0) != b.u64(0) => false,
+        _ => Name::cast_ref(n) == c,
+    }
+}
+/// `consumeTypeAnnotations` on a borrowed term: the annotated term it reaches, borrowed from `e`,
+/// so the path every non-annotation takes touches no reference count. `optParam α d` and
+/// `autoParam α t` (two arguments: `e.appFn!.appArg!`), `outParam α` and `semiOutParam α` (one:
+/// `e.appArg!`), read by tag.
+fn consume_type_annotations_ref(mut e: &Expr) -> &Expr {
     loop {
         let o = e.as_obj();
         if o.tag() != Some(EXPR_APP) {
             return e;
         }
         let f = expr_field(o, 0);
-        let next = match f.tag() {
+        e = match f.tag() {
             Some(EXPR_CONST) => {
-                let n = Name::cast_ref(expr_field(f, 0));
-                if n == closed::OUT_PARAM.get() || n == closed::SEMI_OUT_PARAM.get() {
-                    Expr::cast_ref(expr_field(o, 1)).clone()
+                let n = expr_field(f, 0);
+                if name_is(n, &closed::OUT_PARAM) || name_is(n, &closed::SEMI_OUT_PARAM) {
+                    Expr::cast_ref(expr_field(o, 1))
                 } else {
                     return e;
                 }
@@ -438,21 +450,29 @@ fn consume_type_annotations_u(e: &Expr) -> Expr {
                 if g.tag() != Some(EXPR_CONST) {
                     return e;
                 }
-                let n = Name::cast_ref(expr_field(g, 0));
-                if n == closed::OPT_PARAM.get() || n == closed::AUTO_PARAM.get() {
-                    Expr::cast_ref(expr_field(f, 1)).clone()
+                let n = expr_field(g, 0);
+                if name_is(n, &closed::OPT_PARAM) || name_is(n, &closed::AUTO_PARAM) {
+                    Expr::cast_ref(expr_field(f, 1))
                 } else {
                     return e;
                 }
             }
             _ => return e,
         };
-        e = next;
     }
+}
+/// `f e` owned: `e` itself when `f` returns it (no reference count touched), else a new
+/// reference to what it returns.
+fn owned_via(e: Expr, f: impl for<'a> Fn(&'a Expr) -> &'a Expr) -> Expr {
+    let other = {
+        let r = f(&e);
+        (!r.as_obj().ptr_eq(e.as_obj())).then(|| r.clone())
+    };
+    other.unwrap_or(e)
 }
 /// `Expr.consumeTypeAnnotations e` (`lean_expr_consume_type_annotations`).
 pub fn consume_type_annotations(e: Expr) -> Expr {
-    consume_type_annotations_u(&e)
+    owned_via(e, consume_type_annotations_ref)
 }
 fn skip_mdata(mut e: &Expr) -> &Expr {
     while e.as_obj().tag() == Some(EXPR_MDATA) {
@@ -460,36 +480,39 @@ fn skip_mdata(mut e: &Expr) -> &Expr {
     }
     e
 }
-fn cleanup_annotations_u(e: &Expr) -> Expr {
-    let mut e = e.clone();
+/// `cleanupAnnotations` on a borrowed term: the term it reaches, borrowed from `e`.
+pub fn cleanup_annotations_ref(mut e: &Expr) -> &Expr {
     loop {
-        let e2 = consume_type_annotations_u(skip_mdata(&e));
+        let e2 = consume_type_annotations_ref(skip_mdata(e));
         // `e' == e`: the same object first (no annotation at the head), then `Expr.eqv`
-        if e2.as_obj().ptr_eq(e.as_obj()) || calls::eqv(&e2, &e) {
+        if e2.as_obj().ptr_eq(e.as_obj()) || calls::eqv(e2, e) {
             return e;
         }
         e = e2;
     }
 }
+fn cleanup_annotations_u(e: &Expr) -> Expr {
+    cleanup_annotations_ref(e).clone()
+}
 /// `Expr.cleanupAnnotations e`: metadata and type annotations removed at the head.
 pub fn cleanup_annotations(e: Expr) -> Expr {
-    cleanup_annotations_u(&e)
+    owned_via(e, cleanup_annotations_ref)
 }
 /// `Expr.isFalse e`.
 pub fn is_false(e: Expr) -> bool {
-    is_const_of(&cleanup_annotations_u(&e), &closed::FALSE)
+    is_const_of(cleanup_annotations_ref(&e), &closed::FALSE)
 }
 /// `Expr.isTrue e`.
 pub fn is_true(e: Expr) -> bool {
-    is_const_of(&cleanup_annotations_u(&e), &closed::TRUE)
+    is_const_of(cleanup_annotations_ref(&e), &closed::TRUE)
 }
 /// `Expr.isBoolFalse e`.
 pub fn is_bool_false(e: Expr) -> bool {
-    is_const_of(&cleanup_annotations_u(&e), &closed::BOOL_FALSE)
+    is_const_of(cleanup_annotations_ref(&e), &closed::BOOL_FALSE)
 }
 /// `Expr.isBoolTrue e`.
 pub fn is_bool_true(e: Expr) -> bool {
-    is_const_of(&cleanup_annotations_u(&e), &closed::BOOL_TRUE)
+    is_const_of(cleanup_annotations_ref(&e), &closed::BOOL_TRUE)
 }
 /// `Expr.getForallArity e`: through metadata, pending beta reductions and annotations.
 pub fn get_forall_arity(e: Expr) -> Nat {
@@ -517,19 +540,35 @@ pub fn get_forall_arity(e: Expr) -> Nat {
     }
 }
 /// `let_expr head ...args := e`, as it compiles: `cleanupAnnotations` on `e`, then on each function
-/// along the spine (`appFnCleanup`), the head checked last; the arguments, last first.
+/// along the spine (`appFnCleanup`), the head checked last; the arguments, last first. The walk
+/// borrows, so a term whose head is not `head` costs no reference count and no allocation.
 fn let_expr(e: &Expr, head: &'static Lazy, nargs: usize) -> Option<Vec<Expr>> {
-    let mut cur = cleanup_annotations_u(e);
-    let mut args = Vec::with_capacity(nargs);
-    for _ in 0..nargs {
-        let (f, a) = match cur.view() {
-            ExprView::App { r#fn, arg } => (r#fn.clone(), arg.clone()),
-            _ => return None,
-        };
-        args.push(a);
-        cur = cleanup_annotations_u(&f);
+    let mut cur = cleanup_annotations_ref(e);
+    let mut args: [Option<&Expr>; 4] = [None; 4];
+    let mut more = Vec::new();
+    for i in 0..nargs {
+        let o = cur.as_obj();
+        if o.tag() != Some(EXPR_APP) {
+            return None;
+        }
+        let a = Expr::cast_ref(expr_field(o, 1));
+        if i < args.len() {
+            args[i] = Some(a);
+        } else {
+            more.push(a);
+        }
+        cur = cleanup_annotations_ref(Expr::cast_ref(expr_field(o, 0)));
     }
-    is_const_of(&cur, head).then_some(args)
+    if !is_const_of(cur, head) {
+        return None;
+    }
+    Some(
+        args.iter()
+            .flatten()
+            .chain(more.iter())
+            .map(|a| (*a).clone())
+            .collect(),
+    )
 }
 fn nat_u(e: &Expr) -> Option<Nat> {
     let args = let_expr(e, &closed::OF_NAT_OF_NAT, 3)?;
