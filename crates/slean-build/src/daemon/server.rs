@@ -234,6 +234,8 @@ pub fn serve(cfg: &ServeConfig, engine: &mut dyn Engine) -> i32 {
         watch.busy.store(true, Ordering::SeqCst);
         let stop = handle(stream, &mut state);
         watch.last.store(watch.now_ms(), Ordering::SeqCst);
+        // When this daemon was last used, for clients making room for a new one (spec 030 FR17).
+        let _ = lock.set_modified(std::time::SystemTime::now());
         watch.busy.store(false, Ordering::SeqCst);
         if let Some(why) = stop {
             eprintln!("slean daemon: {why}, exiting");
@@ -491,7 +493,8 @@ fn resident_bytes() -> Option<u64> {
 }
 
 /// The resident memory past which the daemon exits after a check (spec 030 FR17):
-/// `SLEAN_DAEMON_MAX_RSS` megabytes, else a quarter of the machine's memory.
+/// `SLEAN_DAEMON_MAX_RSS` megabytes, else a sixth of the machine's memory (up to
+/// `SLEAN_DAEMON_MAX` daemons, one per import set, may run at once).
 fn max_resident_bytes() -> Option<u64> {
     if let Some(mb) = std::env::var("SLEAN_DAEMON_MAX_RSS")
         .ok()
@@ -508,5 +511,5 @@ fn max_resident_bytes() -> Option<u64> {
         .trim()
         .parse()
         .ok()?;
-    Some(kb * 1024 / 4)
+    Some(kb * 1024 / 6)
 }

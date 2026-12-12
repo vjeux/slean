@@ -166,6 +166,38 @@ pub fn socket_path(dir: &Path, key: &str) -> PathBuf {
     dir.join(format!("{key}.sock"))
 }
 
+/// The socket of the daemon for one import set (spec 030 FR14): `<key>.sock` for files that import
+/// nothing but the prelude, `<key>-<part>.sock` for the others (`HeaderKey::socket_part`). A process
+/// runs the initializers of the modules it imports once, and an extension an import registers is
+/// unknown to the environments imported before it, so one daemon serves one import set.
+pub fn socket_path_for(dir: &Path, key: &str, part: &str) -> PathBuf {
+    if part.is_empty() {
+        socket_path(dir, key)
+    } else {
+        dir.join(format!("{key}-{part}.sock"))
+    }
+}
+
+/// The sockets of every daemon of the binary and environment with key `key`.
+pub fn sockets_of(dir: &Path, key: &str) -> Vec<PathBuf> {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return Vec::new();
+    };
+    let mut v: Vec<PathBuf> = entries
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| {
+            p.file_name().and_then(|n| n.to_str()).is_some_and(|n| {
+                n.strip_prefix(key).is_some_and(|rest| {
+                    rest == ".sock" || (rest.starts_with('-') && rest.ends_with(".sock"))
+                })
+            })
+        })
+        .collect();
+    v.sort();
+    v
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -252,6 +284,36 @@ mod tests {
 
     /// spec 030 FR14: a relative search path entry is resolved against the working directory
     /// when the daemon starts, so the directory joins the key.
+    /// spec 030 FR14: a daemon's socket names its import set after the binary and environment's
+    /// key; the prelude's has the key alone; every daemon of a key is found by it.
+    #[test]
+    fn sockets_name_the_import_set() {
+        let d = std::env::temp_dir().join(format!("slean-daemon-sockets-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        assert_eq!(socket_path_for(&d, "k1", ""), d.join("k1.sock"));
+        assert_eq!(socket_path_for(&d, "k1", "ab"), d.join("k1-ab.sock"));
+        for f in [
+            "k1.sock",
+            "k1-ab.sock",
+            "k1-cd.sock",
+            "k12.sock",
+            "k2-ab.sock",
+            "k1.sock.log",
+        ] {
+            std::fs::write(d.join(f), "").unwrap();
+        }
+        assert_eq!(
+            sockets_of(&d, "k1"),
+            vec![
+                d.join("k1-ab.sock"),
+                d.join("k1-cd.sock"),
+                d.join("k1.sock")
+            ]
+        );
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
     #[test]
     fn relative_search_paths_key_the_working_directory() {
         let abs = [("LEAN_PATH", "/a")];

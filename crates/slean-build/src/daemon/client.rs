@@ -50,10 +50,24 @@ impl ClientContext {
         })
     }
 
-    /// The socket of the daemon that serves this context.
+    /// The key of this binary and environment's daemons ([`key::daemon_key`]).
+    pub fn key(&self) -> std::io::Result<String> {
+        key::daemon_key(&self.exe, self.env.iter().cloned(), &self.cwd)
+    }
+
+    /// The socket of the daemon that serves files importing nothing but the prelude.
     pub fn socket(&self) -> std::io::Result<PathBuf> {
-        let k = key::daemon_key(&self.exe, self.env.iter().cloned(), &self.cwd)?;
-        Ok(key::socket_path(&self.dir, &k))
+        self.socket_for("")
+    }
+
+    /// The socket of the daemon that serves the import set `part` (`HeaderKey::socket_part`).
+    pub fn socket_for(&self, part: &str) -> std::io::Result<PathBuf> {
+        Ok(key::socket_path_for(&self.dir, &self.key()?, part))
+    }
+
+    /// The sockets of every daemon of this binary and environment.
+    pub fn sockets(&self) -> std::io::Result<Vec<PathBuf>> {
+        Ok(key::sockets_of(&self.dir, &self.key()?))
     }
 
     fn var(&self, name: &str) -> Option<&OsString> {
@@ -111,11 +125,11 @@ pub fn route_with(
     else {
         return Route::Cold(cold);
     };
-    if args::parse(&strings).is_err() {
+    let Ok(check) = args::parse(&strings) else {
         return Route::Cold(cold);
-    }
+    };
     let start = Instant::now();
-    let Ok(socket) = ctx.socket() else {
+    let Ok(socket) = ctx.socket_for(&import_set(ctx, &check)) else {
         return Route::Cold(cold);
     };
     let req = Request::Check {
@@ -234,6 +248,7 @@ fn connect_or_start(ctx: &ClientContext, socket: &Path) -> Option<UnixStream> {
     if let Ok(s) = UnixStream::connect(socket) {
         return Some(s);
     }
+    make_room(ctx, socket);
     let timeout = ctx
         .var("SLEAN_DAEMON_START_TIMEOUT")
         .and_then(|v| v.to_str()?.parse::<u64>().ok())
@@ -315,5 +330,51 @@ pub fn control(socket: &Path, req: Request) -> std::io::Result<serde_json::Value
             std::io::ErrorKind::InvalidData,
             "no status from the daemon",
         )),
+    }
+}
+
+/// The import set of the checked file (spec 030 FR14): `HeaderKey::socket_part` of its header and
+/// options; empty (the first daemon) when the file cannot be read or its header does not parse,
+/// which the daemon then reports or runs cold.
+fn import_set(ctx: &ClientContext, check: &args::CheckArgs) -> String {
+    let Ok(text) = std::fs::read_to_string(ctx.cwd.join(&check.file)) else {
+        return String::new();
+    };
+    // `shellMain`'s `#lang` line.
+    let text = match text.strip_prefix("#lang") {
+        Some(rest) => &rest[rest.find('\n').unwrap_or(rest.len())..],
+        None => text.as_str(),
+    };
+    super::cache::HeaderKey::of(text, &check.options_key())
+        .map(|h| h.socket_part())
+        .unwrap_or_default()
+}
+
+/// Before a new daemon starts for `socket`: stops the least recently used daemons of this binary
+/// and environment past `SLEAN_DAEMON_MAX` (default 3; spec 030 FR17), by the time their lock files
+/// were last touched (after each request).
+fn make_room(ctx: &ClientContext, socket: &Path) {
+    let max = ctx
+        .var("SLEAN_DAEMON_MAX")
+        .and_then(|v| v.to_str()?.parse::<usize>().ok())
+        .unwrap_or(3)
+        .max(1);
+    let Ok(sockets) = ctx.sockets() else { return };
+    let mut live: Vec<(std::time::SystemTime, PathBuf)> = sockets
+        .into_iter()
+        .filter(|s| s != socket && lock_held(s))
+        .map(|s| {
+            let used = std::fs::metadata(lock_path(&s))
+                .and_then(|m| m.modified())
+                .unwrap_or(std::time::UNIX_EPOCH);
+            (used, s)
+        })
+        .collect();
+    if live.len() < max {
+        return;
+    }
+    live.sort();
+    for (_, s) in &live[..live.len() + 1 - max] {
+        let _ = control(s, Request::Stop);
     }
 }

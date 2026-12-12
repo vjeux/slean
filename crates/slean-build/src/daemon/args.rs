@@ -26,6 +26,18 @@ pub struct CheckArgs {
     pub file: String,
 }
 
+impl CheckArgs {
+    /// What a file's snapshot depends on besides its text: every option but the reporting ones
+    /// (`-J`, `-E`).
+    pub fn options_key(&self) -> String {
+        self.opts
+            .iter()
+            .filter(|o| !matches!(o.opt, 'J' | 'E'))
+            .map(|o| format!("-{}{}\0", o.opt, o.arg.as_deref().unwrap_or("")))
+            .collect()
+    }
+}
+
 /// Long options the daemon serves: name, short character, whether it takes an argument.
 const LONG: &[(&str, char, bool)] = &[
     ("json", 'J', false),

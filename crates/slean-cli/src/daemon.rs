@@ -36,12 +36,12 @@ const USAGE: &str = "usage: slean daemon [--socket <path>] [--idle <seconds>] [-
 Serves `slean <file>.lean` checks from a warm process: imported environments and each file's
 command snapshots stay in memory, so an edit re-elaborates only from the first changed command.
 Clients use it with SLEAN_DAEMON=1 (or `slean --daemon <file>.lean`) and start it on demand; one
-daemon serves one slean binary and environment. It exits after SLEAN_DAEMON_IDLE seconds without
-a request (default 900).
+daemon serves one slean binary, environment and import set (at most SLEAN_DAEMON_MAX, default 3,
+run at once). It exits after SLEAN_DAEMON_IDLE seconds without a request (default 900).
 
-  --status       print the state of the daemon serving this environment
-  --stop         stop it
-  --socket-path  print its socket";
+  --status       print the state of the daemons serving this environment
+  --stop         stop them
+  --socket-path  print the socket of the daemon for files importing only the prelude";
 
 static CONFIG: OnceLock<ServeConfig> = OnceLock::new();
 
@@ -102,33 +102,45 @@ fn usage(msg: &str) -> i32 {
 
 /// `--status`, `--stop`, `--socket-path` for the daemon of this binary and environment.
 fn control(what: &str) -> i32 {
-    let socket =
-        match slean_build::daemon::client::ClientContext::from_process().and_then(|c| c.socket()) {
-            Ok(s) => s,
+    let ctx = match slean_build::daemon::client::ClientContext::from_process() {
+        Ok(c) => c,
+        Err(e) => {
+            eprintln!("slean daemon: {e}");
+            return 1;
+        }
+    };
+    if what == "--socket-path" {
+        match ctx.socket() {
+            Ok(s) => println!("{}", s.display()),
             Err(e) => {
                 eprintln!("slean daemon: {e}");
                 return 1;
             }
-        };
-    if what == "--socket-path" {
-        println!("{}", socket.display());
+        }
         return 0;
     }
-    let req = if what == "--stop" {
-        slean_build::daemon::protocol::Request::Stop
-    } else {
-        slean_build::daemon::protocol::Request::Status
-    };
-    match slean_build::daemon::client::control(&socket, req) {
-        Ok(v) => {
+    // Every daemon of this binary and environment: one per import set (spec 030 FR14).
+    let sockets = ctx.sockets().unwrap_or_default();
+    let mut reached = 0;
+    for socket in &sockets {
+        let req = if what == "--stop" {
+            slean_build::daemon::protocol::Request::Stop
+        } else {
+            slean_build::daemon::protocol::Request::Status
+        };
+        if let Ok(v) = slean_build::daemon::client::control(socket, req) {
             println!("{}", serde_json::to_string_pretty(&v).unwrap_or_default());
-            0
-        }
-        Err(e) => {
-            eprintln!("slean daemon: no daemon at {} ({e})", socket.display());
-            1
+            reached += 1;
         }
     }
+    if reached == 0 {
+        eprintln!(
+            "slean daemon: no daemon of this binary and environment in {}",
+            ctx.dir.display()
+        );
+        return 1;
+    }
+    0
 }
 
 /// The ports' entry points, as `slean_frontend::lean_main_with` references them: each registers
@@ -630,13 +642,7 @@ impl Engine for LeanEngine {
             severity_overrides: severity_overrides.into_obj(),
         };
         // What the snapshot depends on besides the text: every option but the reporting ones.
-        let options_key: String = req
-            .args
-            .opts
-            .iter()
-            .filter(|o| !matches!(o.opt, 'J' | 'E'))
-            .map(|o| format!("-{}{}\0", o.opt, o.arg.as_deref().unwrap_or("")))
-            .collect();
+        let options_key = req.args.options_key();
         let canonical =
             std::fs::canonicalize(&file_name).unwrap_or_else(|_| req.cwd.join(&file_name));
         let module = lean_calls::init::meta::defs::to_string(main_module_name.clone(), false)

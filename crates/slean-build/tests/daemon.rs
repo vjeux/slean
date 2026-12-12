@@ -336,3 +336,63 @@ fn daemons_exit_over_budget_or_when_their_binary_changes() {
     }
     assert!(!socket.exists(), "a daemon whose binary changed exits");
 }
+
+/// spec 030 FR14, FR17: files importing different modules are served by different daemons (a
+/// process runs an import's initializers once, and an extension an import registers is unknown to
+/// the environments imported before it); files with the same imports, or only the prelude, share
+/// one; `--stop` reaches them all; past `SLEAN_DAEMON_MAX` daemons, starting one stops the least
+/// recently used.
+#[test]
+fn one_daemon_per_import_set() {
+    let d = tmp("imports");
+    std::fs::create_dir_all(d.join("sockets")).unwrap();
+    for (f, text) in [
+        ("A.lean", "import Foo\nout a\n"),
+        ("A2.lean", "import Foo\n\nout a2\n"),
+        ("B.lean", "import Bar\nout b\n"),
+        ("P.lean", "out p\n"),
+        ("C.lean", "import Baz\nout c\n"),
+    ] {
+        std::fs::write(d.join(f), text).unwrap();
+    }
+    let log = d.join("log").display().to_string();
+    let c = ctx(&d, &[("SLEAN_DAEMON_MAX", "3"), ("SLEAN_DAEMON_LOG", &log)]);
+    let pid_of = |c: &ClientContext, f: &str| -> u64 {
+        let (r, _, _) = run(c, &[f]);
+        assert_eq!(r, Route::Done(0));
+        let log = std::fs::read_to_string(d.join("log")).unwrap();
+        let last: serde_json::Value = serde_json::from_str(log.lines().last().unwrap()).unwrap();
+        last["stats"]["pid"].as_u64().unwrap()
+    };
+    let a = pid_of(&c, "A.lean");
+    assert_eq!(
+        pid_of(&c, "A2.lean"),
+        a,
+        "the same imports, the same daemon"
+    );
+    let b = pid_of(&c, "B.lean");
+    assert_ne!(b, a);
+    let p = pid_of(&c, "P.lean");
+    assert!(p != a && p != b);
+    assert_eq!(
+        daemon_pid(&c),
+        p,
+        "the prelude's daemon has the first socket"
+    );
+    assert_eq!(c.sockets().unwrap().len(), 3);
+    // A fourth import set: the least recently used daemon (A's) makes room.
+    std::thread::sleep(Duration::from_millis(20));
+    let _ = pid_of(&c, "B.lean");
+    let _ = pid_of(&c, "P.lean");
+    let cc = pid_of(&c, "C.lean");
+    assert!(![a, b, p].contains(&cc));
+    let deadline = Instant::now() + Duration::from_secs(10);
+    while c.sockets().unwrap().len() > 3 && Instant::now() < deadline {
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    assert_eq!(c.sockets().unwrap().len(), 3);
+    assert_ne!(pid_of(&c, "A.lean"), a, "A's daemon was stopped");
+    for s in c.sockets().unwrap() {
+        let _ = control(&s, Request::Stop);
+    }
+}

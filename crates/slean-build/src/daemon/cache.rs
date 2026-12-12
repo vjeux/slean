@@ -155,6 +155,21 @@ impl HeaderKey {
             options: options.to_string(),
         })
     }
+
+    /// The part of a daemon's socket name for the imports (spec 030 FR14): empty for a file that
+    /// imports nothing but the prelude (`Init`, the binary and environment's first daemon), else 16
+    /// hex digits of a digest of the header (options do not change which modules are imported).
+    pub fn socket_part(&self) -> String {
+        let prelude_only = self
+            .header
+            .split(';')
+            .skip(1)
+            .all(|i| i.starts_with("Init:"));
+        if prelude_only {
+            return String::new();
+        }
+        blake3::hash(self.header.as_bytes()).to_hex()[..16].to_string()
+    }
 }
 
 /// One kept snapshot.
@@ -353,6 +368,28 @@ mod tests {
             HeaderKey::of("module\nimport Mathlib\n", "")
         );
         assert_ne!(Some(mathlib.clone()), HeaderKey::of("import Lean\n", ""));
+        // spec 030 FR14: the prelude's files share the first daemon; other imports name theirs.
+        assert_eq!(
+            HeaderKey::of("theorem x : True := trivial\n", "")
+                .unwrap()
+                .socket_part(),
+            ""
+        );
+        assert_eq!(
+            HeaderKey::of("module\n", "-Dx=1\0").unwrap().socket_part(),
+            ""
+        );
+        assert_eq!(mathlib.socket_part().len(), 16);
+        assert_eq!(
+            HeaderKey::of("import Mathlib\n", "pp.all=true")
+                .unwrap()
+                .socket_part(),
+            mathlib.socket_part()
+        );
+        assert_ne!(
+            HeaderKey::of("import Lean\n", "").unwrap().socket_part(),
+            mathlib.socket_part()
+        );
         c.insert(key("A.lean"), Some(mathlib.clone()), "A");
         c.insert(key("B.lean"), Some(mathlib.clone()), "B");
         let lean = HeaderKey::of("import Lean\n", "").unwrap();
