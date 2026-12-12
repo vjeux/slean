@@ -1122,9 +1122,9 @@ pub fn finalize_import(
 
 // ----- `importModules` (Lean source: src/Lean/Environment.lean) -----
 
-/// `importModules imports opts trustLevel plugins leakEnv loadExts level arts`: the import closure
-/// (`importModulesCore`) under `withImporting`, then `finalizeImport`. With plugins to load or the
-/// profiler on (`profileitIO "import"`), the original.
+/// `importModules imports opts trustLevel plugins leakEnv loadExts level arts`: under
+/// `profileitIO "import"`, the import closure (`importModulesCore`) under `withImporting`, after
+/// loading the plugins, then `finalizeImport`.
 #[allow(clippy::too_many_arguments)]
 pub fn import_modules(
     imports: LArray<Import>,
@@ -1141,21 +1141,69 @@ pub fn import_modules(
         let n = Name::str(Name::anonymous(), lean_obj::LString::new("profiler"));
         slean_data::data::options::get_bool(&opts, &n, false)
     };
-    if profiler || !plugins.is_empty() {
-        // the original itself (`lean_calls` would call this port back)
-        return crate::exports::lean_environment::originals::import_modules(
+    if !profiler {
+        return import_modules_body(
             imports,
             opts,
             trust_level,
             plugins,
             leak_env,
             load_exts,
-            level as u8,
+            level,
             arts,
-        )
-        .map(|e| LeanEnvironment::from_obj(e.into_obj()))
-        .map_err(|e| IoError::from_obj(e.into_obj()));
+        );
     }
+    // `profileitIO "import" opts`: the import as an `IO` action, run (and timed) at once
+    let act = Closure::from_fn_with(
+        vec![
+            imports.into_obj(),
+            opts.clone().into_obj(),
+            plugins.into_obj(),
+            arts,
+            Obj::boxed(trust_level as usize),
+            Obj::boxed(leak_env as usize),
+            Obj::boxed(load_exts as usize),
+            Obj::boxed(level as usize),
+        ],
+        1,
+        |caps, _| {
+            let level = match caps[7].unbox() {
+                Some(0) => OLeanLevel::Exported,
+                Some(1) => OLeanLevel::Server,
+                _ => OLeanLevel::Private,
+            };
+            let r = import_modules_body(
+                LArray::cast_ref(&caps[0]).clone(),
+                lean_types::lean::data::options::Options::cast_ref(&caps[1]).clone(),
+                caps[4].unbox().unwrap_or(0) as u32,
+                LArray::cast_ref(&caps[2]).clone(),
+                caps[5].unbox() == Some(1),
+                caps[6].unbox() == Some(1),
+                level,
+                caps[3].clone(),
+            );
+            lean_obj::closure::est_out(r.map(Value::into_obj).map_err(Value::into_obj))
+        },
+    );
+    lean_calls::lean::util::profile::profileit_io_unsafe::<IoError, LeanEnvironment>(
+        &lean_obj::LString::new("import"),
+        &opts,
+        act.into_obj(),
+        Name::anonymous(),
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+fn import_modules_body(
+    imports: LArray<Import>,
+    opts: lean_types::lean::data::options::Options,
+    trust_level: u32,
+    plugins: LArray<lean_types::lean::setup::Plugin>,
+    leak_env: bool,
+    load_exts: bool,
+    level: OLeanLevel,
+    arts: Obj,
+) -> Result<LeanEnvironment, IoError> {
     for imp in imports.iter() {
         if matches!(
             imp.module().view(),
@@ -1182,6 +1230,11 @@ pub fn import_modules(
     .expect("runInitializersRef: an IO.Ref");
     importing.set(Obj::boxed(1));
     let r = (|| {
+        // `plugins.forM fun {path, initFn?} => Lean.loadPlugin path initFn?`
+        for p in plugins.iter() {
+            use lean_types::lean::setup::PluginApi as _;
+            lean_calls::lean::load_dynlib::load_plugin(p.path().clone(), p.init_fn_q().clone())?;
+        }
         let st = fi_mk_ref(
             lean_types::lean::environment::ImportState::mk(
                 lean_containers::HashMapExt::empty(),

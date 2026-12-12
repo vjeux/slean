@@ -38,6 +38,7 @@ They must be indistinguishable from Lean's. A file written by slean is the file 
 - **FR15 — addDecl's traces and profile without the original.** `addDeclCore` MUST run in Rust under its `addDecl` trace node (`adding declarations [names]`) with each exporting decision traced as Lean/AddDecl.lean does, and `doAdd` under `profileitM "type checking"` and its `Kernel` trace node (`typechecking declarations [names]`): the traces and the profiler no longer send it to the compiled original.
 - **FR16 — Builtin keyed attributes without the original.** A `KeyedDeclsAttribute`'s builtin attribute (`builtin_term_elab`, `builtin_tactic`, …) applied to a declaration MUST run in Rust as Lean/KeyedDeclsAttribute.lean's `init` does: global only (`throwAttrMustBeGlobal`), the key evaluated, a declaration of the value type declared with `declareBuiltin` as `addBuiltin valueType attrDecl key declName decl` and then `onAdded`, any other type `throwAttrDeclNotOfExpectedType`'s error.
 - **FR17 — Registration errors without the original.** `registerInternalExceptionId` on a name already used, `registerReservedNamePredicate` after initialization and `registerScopedEnvExtensionUnsafe` of a `logWrites` extension without `entryDecl?` MUST raise Lean's `IO.userError` messages in Rust.
+- **FR18 — Imports with the profiler or plugins without the original.** *(review)* `importModules` MUST run in Rust under `profileitIO "import"` when the profiler is on, and load each plugin (`Lean.loadPlugin path initFn?`) inside `withImporting` before `importModulesCore`, as Lean/Environment.lean does.
 
 Heartbeat parity for these ports follows spec 001 FR5 (deferred until after the port, DEC-4 there).
 
@@ -62,6 +63,7 @@ Heartbeat parity for these ports follows spec 001 FR5 (deferred until after the 
 | FR15 | `oracle slean-tests` (tests/lean/env/add_decl_traces.lean, tests/lean/env/add_decl_traces_module.lean: addDecl and Kernel traces of theorems, definitions, an inductive and private declarations, with and without the module system) | integration |
 | FR16 | `oracle slean-tests` (tests/lean/env/kda_builtin_attribute_add.lean: a builtin tactic, a wrong type, a local use); `oracle lean-tests` (tests/elab/175.lean) | integration |
 | FR17 | `oracle slean-tests` (tests/lean/env/registration_io_errors.lean: the first two errors, compared with the reference) | integration |
+| FR18 | `review: import_modules wraps import_modules_body in profileit_io_unsafe("import") under the profiler and loads the plugins inside withImporting` | review |
 
 `oracle slean-tests` runs tests/lean/env: async_branches.lean, extension_modes.lean, realizations.lean, scoped_local_entries.lean, unhygienic_run.lean, extra_mod_uses_generic.lean and postprocess_traces_builtins.lean (FR4), import_phases.lean (FR5), extension_autoparams.lean (FR7: every extension registration written without `name`).
 
