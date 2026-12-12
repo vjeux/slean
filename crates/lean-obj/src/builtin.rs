@@ -74,6 +74,8 @@ pub enum BuiltinTable {
     DoElem,
     /// `Lean.Elab.Do.controlInfoElemAttribute` (`@[builtin_doElem_control_info]`).
     ControlInfoElem,
+    /// `Lean.Elab.Tactic.Try.tryTacticElabAttribute` (`@[builtin_try_tactic]`).
+    TryTactic,
     /// `Lean.Elab.Command.inductiveElabAttr` (`@[builtin_inductive_elab]`): its values are
     /// descriptors (the declaration's constant), not closures.
     InductiveElab,
@@ -151,6 +153,16 @@ pub enum BuiltinData {
         global: &'static str,
         prio: u32,
     },
+    /// A registrar's call (`registrar`, the Lean function: `addBuiltinIncrementalElab decl`,
+    /// `MissingDocs.addBuiltinHandler key v`, `Doc.addBuiltinRoleExpander role wrapper v`, …): its
+    /// name arguments `names` and, unless `boxed` is empty, the declaration's value: the closure of
+    /// its boxed entry `boxed` of `arity` arguments, or with `arity` 0 its constant (global `boxed`).
+    Call {
+        registrar: &'static str,
+        names: &'static [&'static str],
+        boxed: &'static str,
+        arity: u32,
+    },
 }
 
 /// A registration of the declaration `decl` of `module` (both Lean names, printed), run when the
@@ -181,6 +193,7 @@ impl BuiltinEntry {
             BuiltinData::GrindPropagator { up: true, .. } => BuiltinKind::GrindUpPropagator,
             BuiltinData::GrindPropagator { up: false, .. } => BuiltinKind::GrindDownPropagator,
             BuiltinData::Parser { .. } => BuiltinKind::Declare,
+            BuiltinData::Call { .. } => BuiltinKind::Declare,
         }
     }
 }
@@ -228,7 +241,9 @@ pub fn entries() -> &'static [BuiltinEntry] {
 }
 
 /// The entry registering the `ordinal`-th `kind` step (from 0) of the declaration `decl` of
-/// `module`, if a ported function carries it.
+/// `module`, if a ported function carries it. An entry's declaration is found by its name with
+/// any macro scope erased (`X._@.M._hygCtx._hyg.N` as `X`), the name the init steps give a
+/// macro-declared declaration; the entry still registers its full name.
 pub fn find(
     module: &str,
     decl: &str,
@@ -237,14 +252,16 @@ pub fn find(
 ) -> Option<&'static BuiltinEntry> {
     type Index = HashMap<(&'static str, &'static str, BuiltinKind, u32), usize>;
     static INDEX: OnceLock<Index> = OnceLock::new();
+    let erased = |d: &'static str| d.split_once("._@.").map_or(d, |(base, _)| base);
     let index = INDEX.get_or_init(|| {
         entries()
             .iter()
             .enumerate()
             .filter(|(_, e)| !e.module.is_empty())
-            .map(|(i, e)| ((e.module, e.decl, e.kind(), e.ordinal), i))
+            .map(|(i, e)| ((e.module, erased(e.decl), e.kind(), e.ordinal), i))
             .collect()
     });
+    let decl = decl.split_once("._@.").map_or(decl, |(base, _)| base);
     let &i = index.get(&(module, decl, kind, ordinal))?;
     Some(&entries()[i])
 }
@@ -345,6 +362,16 @@ mod tests {
         assert_eq!(e.decl, "Slean.Test.elab");
         assert!(matches!(e.data, BuiltinData::DocString { doc: "a doc" }));
         assert!(find("Slean.Test", "Slean.Test.elab", BuiltinKind::Declare, 0).is_none());
+        // A macro-declared declaration is found by its name without the macro scope.
+        assert!(
+            find(
+                "Slean.Test",
+                "Slean.Test.elab._@.Slean.Test.1._hygCtx._hyg.3",
+                BuiltinKind::DocString,
+                0
+            )
+            .is_some()
+        );
         // Another ordinal of the same kind is another step.
         assert!(find("Slean.Test", "Slean.Test.elab", BuiltinKind::DocString, 1).is_none());
         assert!(find("", "", BuiltinKind::DocString, 0).is_none());

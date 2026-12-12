@@ -1313,6 +1313,11 @@ fn registry_entries(text: &str) -> Vec<(String, String, String)> {
         let (Some(decl), Some(src)) = (value("decl"), value("lean_src")) else {
             continue;
         };
+        // The registry finds a macro-declared declaration by its name without the macro scope,
+        // the name the glue's steps give it (lean-obj's `builtin::find`).
+        let decl = decl
+            .split_once("._@.")
+            .map_or(decl.clone(), |(base, _)| base.to_string());
         let module = src
             .split(':')
             .next()

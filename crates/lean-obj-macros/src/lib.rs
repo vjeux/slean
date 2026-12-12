@@ -717,11 +717,34 @@ pub fn builtin_do_elem_control_info(args: TokenStream, item: TokenStream) -> Tok
         .into()
 }
 
+/// spec 002 FR19: `#[builtin_try_tactic("<key>", …)]`, as [`builtin_term_elab`], for a ported
+/// `try?` tactic (`@[builtin_try_tactic]`).
+#[proc_macro_attribute]
+pub fn builtin_try_tactic(args: TokenStream, item: TokenStream) -> TokenStream {
+    builtin::expand("builtin_try_tactic", args.into(), item.into())
+        .unwrap_or_else(|e| e.to_compile_error())
+        .into()
+}
+
 /// spec 002 FR19: `#[builtin_inductive_elab("<key>", …)]` on a ported inductive-elaborator
 /// descriptor constant (`@[builtin_inductive_elab]`): it registers the constant's value.
 #[proc_macro_attribute]
 pub fn builtin_inductive_elab(args: TokenStream, item: TokenStream) -> TokenStream {
     builtin::expand("builtin_inductive_elab", args.into(), item.into())
+        .unwrap_or_else(|e| e.to_compile_error())
+        .into()
+}
+
+/// spec 002 FR19: `#[builtin_registrar("<Lean registrar>", names = "…", [arity = "N"], decl = …,
+/// lean_src = …, [ordinal = "N"], [doc], [range, selection])]` on a ported declaration registers
+/// what a builtin attribute without a keyed table does through its registrar
+/// (`addBuiltinIncrementalElab decl`, `MissingDocs.addBuiltinHandler key v`,
+/// `Doc.addBuiltinRoleExpander role wrapper v`, `Server.addBuiltinCodeActionProvider decl v`, …):
+/// the name arguments `names`, then the declaration's value (its closure of `arity` arguments, its
+/// constant with `arity = "0"`, none without `arity`).
+#[proc_macro_attribute]
+pub fn builtin_registrar(args: TokenStream, item: TokenStream) -> TokenStream {
+    builtin::expand("builtin_registrar", args.into(), item.into())
         .unwrap_or_else(|e| e.to_compile_error())
         .into()
 }
