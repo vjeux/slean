@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 0f86b63db4a7a63a
+//! ports.txt fingerprint: 3e06c813efaac98f
 
 lean_obj::export! {
     module lean_elab = "Lean.Elab";
@@ -10689,6 +10689,20 @@ lean_obj::export! {
 
 lean_obj::export! {
     pending lean_elab_term_termelabm_pending;
+    global l_Lean_Elab_Term_instMonadTermElabM = crate::term::term_elab_m::inst_monad_term_elab_m;
+    port "Lean.Elab.Term.instMonadTermElabM._lam_0" = crate::term::term_elab_m::inst_monad_term_elab_m_pure {
+        fn l_Lean_Elab_Term_instMonadTermElabM___lam__0(x0: _ O, x1: lean_obj::Obj, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: &lean_obj::Obj, x7: &lean_obj::Obj, x8: void) -> lean_obj::Obj;
+        boxed l_Lean_Elab_Term_instMonadTermElabM___lam__0___boxed;
+    }
+    port "Lean.Elab.Term.instMonadTermElabM._lam_1" = crate::term::term_elab_m::inst_monad_term_elab_m_bind {
+        fn l_Lean_Elab_Term_instMonadTermElabM___lam__1(x0: _ O, x1: _ O, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: &lean_obj::Obj, x7: &lean_obj::Obj, x8: &lean_obj::Obj, x9: &lean_obj::Obj, x10: void) -> lean_obj::Obj;
+        boxed l_Lean_Elab_Term_instMonadTermElabM___lam__1___boxed;
+    }
+    global l_Lean_Elab_Term_instAddErrorMessageContextTermElabM = crate::term::term_elab_m::inst_add_error_message_context_term_elab_m;
+    port "Lean.Elab.Term.instAddErrorMessageContextTermElabM._lam_0" = crate::term::term_elab_m::inst_add_error_message_context_add {
+        fn l_Lean_Elab_Term_instAddErrorMessageContextTermElabM___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: &lean_obj::Obj, x4: lean_obj::Obj, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_obj::Obj via lean_types::monad::TermM<'_>;
+        boxed l_Lean_Elab_Term_instAddErrorMessageContextTermElabM___lam__0___boxed;
+    }
     port "_private.Lean.Elab.Term.TermElabM.0.Lean.Elab.Term.initFn._@.Lean.Elab.Term.TermElabM.3465893884._hygCtx._hyg.4" = crate::options_startup::init_fn_debug_by_as_sorry {
         fn l___private_Lean_Elab_Term_TermElabM_0__Lean_Elab_Term_initFn_00___x40_Lean_Elab_Term_TermElabM_3465893884____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
         boxed l___private_Lean_Elab_Term_TermElabM_0__Lean_Elab_Term_initFn_00___x40_Lean_Elab_Term_TermElabM_3465893884____hygCtx___hyg_4____boxed;

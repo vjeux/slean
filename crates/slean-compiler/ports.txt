@@ -2708,7 +2708,6 @@ _private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.instInhabitedElem
 Lean.Compiler.LCNF.ToLCNF.instInhabitedElement.default = derived::lean_compiler_lcnf_to_lcnf_inst_inhabited_element_default
 # ---- end of derived instances ----
 
-
 # ---- generated constants: `cargo xtask abi-gen --constants` (spec 016 FR46); do not edit ----
 Lean.Compiler.LCNF.instToStringPurity = gen_constants::c_l_lean_compiler_lcnf_insttostringpurity
 Lean.Compiler.LCNF.CSE.instMonadFVarSubstStateMPure = gen_constants::c_l_lean_compiler_lcnf_cse_instmonadfvarsubststatempure
