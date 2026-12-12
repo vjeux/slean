@@ -462,6 +462,24 @@ Lean.Meta.Match.instReprAltParamInfo.repr._redArg = derived::lean_meta_match_ins
 Lean.Meta.Match.instReprDiscrInfo.repr._redArg = derived::lean_meta_match_inst_repr_discr_info_repr_red_arg
 Lean.Meta.Match.instReprMatcherInfo.repr._redArg = derived::lean_meta_match_inst_repr_matcher_info_repr_red_arg
 Lean.Meta.Match.instReprOverlaps.repr._redArg = derived::lean_meta_match_inst_repr_overlaps_repr_red_arg
+Array.repr._at_.Lean.Meta.Match.instReprMatchEqns.repr.spec_0 = derived::array_repr_at_lean_meta_match_inst_repr_match_eqns_repr_spec_0
+Array.repr._at_.Lean.Meta.Match.instReprMatcherInfo.repr.spec_0 = derived::array_repr_at_lean_meta_match_inst_repr_matcher_info_repr_spec_0
+List.repr._at_.Lean.Meta.Match.instReprOverlaps.repr.spec_0._redArg = derived::list_repr_at_lean_meta_match_inst_repr_overlaps_repr_spec_0_red_arg
+Std.Format.joinSep._at_.Array.repr._at_.Lean.Meta.Match.instReprMatcherInfo.repr.spec_2.spec_3 = derived::std_format_join_sep_at_array_repr_at_lean_meta_match_inst_repr_matcher_info_repr_spec_2_spec_3
+_private.Init.Data.Array.Basic.0.Array.foldrMUnsafe.fold._at_.Lean.Meta.Match.instReprOverlaps.repr.spec_2 = derived::_private_init_data_array_basic_0_array_foldr_munsafe_fold_at_lean_meta_match_inst_repr_overlaps_repr_spec_2
+List.foldl._at_.List.foldl._at_.Std.Format.joinSep._at_.Array.repr._at_.Lean.Meta.Match.instReprMatchEqns.repr.spec_0.spec_0.spec_2.spec_3 = derived::list_foldl_at_list_foldl_at_std_format_join_sep_at_array_repr_at_lean_meta_match_inst_repr_match_eqns_repr_spec_0_spec_0_spec_2_spec_3
+List.foldl._at_.List.foldl._at_.Std.Format.joinSep._at_.Array.repr._at_.Lean.Meta.Match.instReprMatcherInfo.repr.spec_0.spec_0.spec_2.spec_4 = derived::list_foldl_at_list_foldl_at_std_format_join_sep_at_array_repr_at_lean_meta_match_inst_repr_matcher_info_repr_spec_0_spec_0_spec_2_spec_4
+List.foldl._at_.List.foldl._at_.Std.Format.joinSep._at_.Array.repr._at_.Lean.Meta.Match.instReprMatcherInfo.repr.spec_2.spec_3.spec_5.spec_7 = derived::list_foldl_at_list_foldl_at_std_format_join_sep_at_array_repr_at_lean_meta_match_inst_repr_matcher_info_repr_spec_2_spec_3_spec_5_spec_7
+List.foldl._at_.Std.Format.joinSep._at_.List.repr._at_.Lean.Meta.Match.instReprOverlaps.repr.spec_0.spec_1.spec_5 = derived::list_foldl_at_std_format_join_sep_at_list_repr_at_lean_meta_match_inst_repr_overlaps_repr_spec_0_spec_1_spec_5
+Prod.repr._at_.List.repr._at_.Lean.Meta.Match.instReprOverlaps.repr.spec_0.spec_0._redArg = derived::prod_repr_at_list_repr_at_lean_meta_match_inst_repr_overlaps_repr_spec_0_spec_0_red_arg
+Std.DHashMap.Internal.AssocList.foldrM._at_.Lean.Meta.Match.instReprOverlaps.repr.spec_1 = derived::std_dhash_map_internal_assoc_list_foldr_m_at_lean_meta_match_inst_repr_overlaps_repr_spec_1
+List.foldl._at_.List.foldl._at_.Std.Format.joinSep._at_.List.repr._at_.Lean.Meta.Match.instReprOverlaps.repr.spec_0.spec_1.spec_5.spec_10 = derived::list_foldl_at_list_foldl_at_std_format_join_sep_at_list_repr_at_lean_meta_match_inst_repr_overlaps_repr_spec_0_spec_1_spec_5_spec_10
+List.foldl._at_.Std.Format.joinSep._at_.Prod.repr._at_.List.repr._at_.Lean.Meta.Match.instReprOverlaps.repr.spec_0.spec_0.spec_3.spec_7 = derived::list_foldl_at_std_format_join_sep_at_prod_repr_at_list_repr_at_lean_meta_match_inst_repr_overlaps_repr_spec_0_spec_0_spec_3_spec_7
+List.repr._at_.Prod.repr._at_.List.repr._at_.Lean.Meta.Match.instReprOverlaps.repr.spec_0.spec_0.spec_2._redArg = derived::list_repr_at_prod_repr_at_list_repr_at_lean_meta_match_inst_repr_overlaps_repr_spec_0_spec_0_spec_2_red_arg
+Std.DTreeMap.Internal.Impl.foldrM._at_.Prod.repr._at_.List.repr._at_.Lean.Meta.Match.instReprOverlaps.repr.spec_0.spec_0.spec_1 = derived::std_dtree_map_internal_impl_foldr_m_at_prod_repr_at_list_repr_at_lean_meta_match_inst_repr_overlaps_repr_spec_0_spec_0_spec_1
+Std.Format.joinSep._at_.List.repr._at_.Prod.repr._at_.List.repr._at_.Lean.Meta.Match.instReprOverlaps.repr.spec_0.spec_0.spec_2.spec_5 = derived::std_format_join_sep_at_list_repr_at_prod_repr_at_list_repr_at_lean_meta_match_inst_repr_overlaps_repr_spec_0_spec_0_spec_2_spec_5
+List.foldl._at_.Std.Format.joinSep._at_.List.repr._at_.Prod.repr._at_.List.repr._at_.Lean.Meta.Match.instReprOverlaps.repr.spec_0.spec_0.spec_2.spec_5.spec_7 = derived::list_foldl_at_std_format_join_sep_at_list_repr_at_prod_repr_at_list_repr_at_lean_meta_match_inst_repr_overlaps_repr_spec_0_spec_0_spec_2_spec_5_spec_7
+List.foldl._at_.List.foldl._at_.Std.Format.joinSep._at_.List.repr._at_.Prod.repr._at_.List.repr._at_.Lean.Meta.Match.instReprOverlaps.repr.spec_0.spec_0.spec_2.spec_5.spec_7.spec_10 = derived::list_foldl_at_list_foldl_at_std_format_join_sep_at_list_repr_at_prod_repr_at_list_repr_at_lean_meta_match_inst_repr_overlaps_repr_spec_0_spec_0_spec_2_spec_5_spec_7_spec_10
 # ---- end of derived instances ----
 
 # import-only modules swapped whole (spec 016 FR31): the all-Rust link's missing module initializers (tactics, for the module's owner)

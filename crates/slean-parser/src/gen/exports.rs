@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 504e7730a87d2faa
+//! ports.txt fingerprint: 8e30451dc8c90f63
 
 lean_obj::export! {
     module lean_docstring_extension = "Lean.DocString.Extension";
@@ -78,6 +78,98 @@ lean_obj::export! {
     }
     port "Lean.VersoModuleDocs.instReprSnippet.repr._redArg" = crate::derived::lean_verso_module_docs_inst_repr_snippet_repr_red_arg {
         fn l_Lean_VersoModuleDocs_instReprSnippet_repr___redArg(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Array.repr._at_.Lean.VersoModuleDocs.instReprSnippet.repr.spec_0" = crate::derived::array_repr_at_lean_verso_module_docs_inst_repr_snippet_repr_spec_0 {
+        fn l_Array_repr___at___00Lean_VersoModuleDocs_instReprSnippet_repr_spec__0(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Array.repr._at_.Lean.VersoModuleDocs.instReprSnippet.repr.spec_1" = crate::derived::array_repr_at_lean_verso_module_docs_inst_repr_snippet_repr_spec_1 {
+        fn l_Array_repr___at___00Lean_VersoModuleDocs_instReprSnippet_repr_spec__1(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "List.foldl._at_.Std.Format.joinSep._at_.Array.repr._at_.Lean.VersoModuleDocs.instReprSnippet.repr.spec_1.spec_4.spec_13" = crate::derived::list_foldl_at_std_format_join_sep_at_array_repr_at_lean_verso_module_docs_inst_repr_snippet_repr_spec_1_spec_4_spec_13 {
+        fn l_List_foldl___at___00Std_Format_joinSep___at___00Array_repr___at___00Lean_VersoModuleDocs_instReprSnippet_repr_spec__1_spec__4_spec__13(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Prod.repr._at_.Array.repr._at_.Lean.VersoModuleDocs.instReprSnippet.repr.spec_1.spec_3._redArg" = crate::derived::prod_repr_at_array_repr_at_lean_verso_module_docs_inst_repr_snippet_repr_spec_1_spec_3_red_arg {
+        fn l_Prod_repr___at___00Array_repr___at___00Lean_VersoModuleDocs_instReprSnippet_repr_spec__1_spec__3___redArg(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Std.Format.joinSep._at_.Array.repr._at_.Lean.VersoModuleDocs.instReprSnippet.repr.spec_0.spec_1" = crate::derived::std_format_join_sep_at_array_repr_at_lean_verso_module_docs_inst_repr_snippet_repr_spec_0_spec_1 {
+        fn l_Std_Format_joinSep___at___00Array_repr___at___00Lean_VersoModuleDocs_instReprSnippet_repr_spec__0_spec__1(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Doc.instReprBlock.repr._at_.Array.repr._at_.Lean.VersoModuleDocs.instReprSnippet.repr.spec_0.spec_0" = crate::derived::lean_doc_inst_repr_block_repr_at_array_repr_at_lean_verso_module_docs_inst_repr_snippet_repr_spec_0_spec_0 {
+        fn l_Lean_Doc_instReprBlock_repr___at___00Array_repr___at___00Lean_VersoModuleDocs_instReprSnippet_repr_spec__0_spec__0(x0: lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Doc_instReprBlock_repr___at___00Array_repr___at___00Lean_VersoModuleDocs_instReprSnippet_repr_spec__0_spec__0___boxed;
+    }
+    port "Lean.Doc.instReprPart.repr._at_.Prod.reprTuple._at_.Prod.repr._at_.Array.repr._at_.Lean.VersoModuleDocs.instReprSnippet.repr.spec_1.spec_3.spec_10.spec_18._redArg" = crate::derived::lean_doc_inst_repr_part_repr_at_prod_repr_tuple_at_prod_repr_at_array_repr_at_lean_verso_module_docs_inst_repr_snippet_repr_spec_1_spec_3_spec_10_spec_18_red_arg {
+        fn l_Lean_Doc_instReprPart_repr___at___00Prod_reprTuple___at___00Prod_repr___at___00Array_repr___at___00Lean_VersoModuleDocs_instReprSnippet_repr_spec__1_spec__3_spec__10_spec__18___redArg(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "List.foldl._at_.List.foldl._at_.Std.Format.joinSep._at_.Array.repr._at_.Lean.VersoModuleDocs.instReprSnippet.repr.spec_1.spec_4.spec_13.spec_23" = crate::derived::list_foldl_at_list_foldl_at_std_format_join_sep_at_array_repr_at_lean_verso_module_docs_inst_repr_snippet_repr_spec_1_spec_4_spec_13_spec_23 {
+        fn l_List_foldl___at___00List_foldl___at___00Std_Format_joinSep___at___00Array_repr___at___00Lean_VersoModuleDocs_instReprSnippet_repr_spec__1_spec__4_spec__13_spec__23(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "List.foldl._at_.Std.Format.joinSep._at_.Array.repr._at_.Lean.VersoModuleDocs.instReprSnippet.repr.spec_0.spec_1.spec_7" = crate::derived::list_foldl_at_std_format_join_sep_at_array_repr_at_lean_verso_module_docs_inst_repr_snippet_repr_spec_0_spec_1_spec_7 {
+        fn l_List_foldl___at___00Std_Format_joinSep___at___00Array_repr___at___00Lean_VersoModuleDocs_instReprSnippet_repr_spec__0_spec__1_spec__7(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "List.foldl._at_.Std.Format.joinSep._at_.Prod.repr._at_.Array.repr._at_.Lean.VersoModuleDocs.instReprSnippet.repr.spec_1.spec_3.spec_11.spec_20" = crate::derived::list_foldl_at_std_format_join_sep_at_prod_repr_at_array_repr_at_lean_verso_module_docs_inst_repr_snippet_repr_spec_1_spec_3_spec_11_spec_20 {
+        fn l_List_foldl___at___00Std_Format_joinSep___at___00Prod_repr___at___00Array_repr___at___00Lean_VersoModuleDocs_instReprSnippet_repr_spec__1_spec__3_spec__11_spec__20(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Array.repr._at_.Lean.Doc.instReprBlock.repr._at_.Array.repr._at_.Lean.VersoModuleDocs.instReprSnippet.repr.spec_0.spec_0.spec_2" = crate::derived::array_repr_at_lean_doc_inst_repr_block_repr_at_array_repr_at_lean_verso_module_docs_inst_repr_snippet_repr_spec_0_spec_0_spec_2 {
+        fn l_Array_repr___at___00Lean_Doc_instReprBlock_repr___at___00Array_repr___at___00Lean_VersoModuleDocs_instReprSnippet_repr_spec__0_spec__0_spec__2(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Array.repr._at_.Lean.Doc.instReprBlock.repr._at_.Array.repr._at_.Lean.VersoModuleDocs.instReprSnippet.repr.spec_0.spec_0.spec_4" = crate::derived::array_repr_at_lean_doc_inst_repr_block_repr_at_array_repr_at_lean_verso_module_docs_inst_repr_snippet_repr_spec_0_spec_0_spec_4 {
+        fn l_Array_repr___at___00Lean_Doc_instReprBlock_repr___at___00Array_repr___at___00Lean_VersoModuleDocs_instReprSnippet_repr_spec__0_spec__0_spec__4(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Array.repr._at_.Lean.Doc.instReprBlock.repr._at_.Array.repr._at_.Lean.VersoModuleDocs.instReprSnippet.repr.spec_0.spec_0.spec_5" = crate::derived::array_repr_at_lean_doc_inst_repr_block_repr_at_array_repr_at_lean_verso_module_docs_inst_repr_snippet_repr_spec_0_spec_0_spec_5 {
+        fn l_Array_repr___at___00Lean_Doc_instReprBlock_repr___at___00Array_repr___at___00Lean_VersoModuleDocs_instReprSnippet_repr_spec__0_spec__0_spec__5(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Array.repr._at_.Lean.Doc.instReprPart.repr._at_.Prod.reprTuple._at_.Prod.repr._at_.Array.repr._at_.Lean.VersoModuleDocs.instReprSnippet.repr.spec_1.spec_3.spec_10.spec_18.spec_25" = crate::derived::array_repr_at_lean_doc_inst_repr_part_repr_at_prod_repr_tuple_at_prod_repr_at_array_repr_at_lean_verso_module_docs_inst_repr_snippet_repr_spec_1_spec_3_spec_10_spec_18_spec_25 {
+        fn l_Array_repr___at___00Lean_Doc_instReprPart_repr___at___00Prod_reprTuple___at___00Prod_repr___at___00Array_repr___at___00Lean_VersoModuleDocs_instReprSnippet_repr_spec__1_spec__3_spec__10_spec__18_spec__25(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "List.foldl._at_.List.foldl._at_.Std.Format.joinSep._at_.Array.repr._at_.Lean.VersoModuleDocs.instReprSnippet.repr.spec_0.spec_1.spec_7.spec_15" = crate::derived::list_foldl_at_list_foldl_at_std_format_join_sep_at_array_repr_at_lean_verso_module_docs_inst_repr_snippet_repr_spec_0_spec_1_spec_7_spec_15 {
+        fn l_List_foldl___at___00List_foldl___at___00Std_Format_joinSep___at___00Array_repr___at___00Lean_VersoModuleDocs_instReprSnippet_repr_spec__0_spec__1_spec__7_spec__15(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Std.Format.joinSep._at_.Array.repr._at_.Lean.Doc.instReprBlock.repr._at_.Array.repr._at_.Lean.VersoModuleDocs.instReprSnippet.repr.spec_0.spec_0.spec_3.spec_8" = crate::derived::std_format_join_sep_at_array_repr_at_lean_doc_inst_repr_block_repr_at_array_repr_at_lean_verso_module_docs_inst_repr_snippet_repr_spec_0_spec_0_spec_3_spec_8 {
+        fn l_Std_Format_joinSep___at___00Array_repr___at___00Lean_Doc_instReprBlock_repr___at___00Array_repr___at___00Lean_VersoModuleDocs_instReprSnippet_repr_spec__0_spec__0_spec__3_spec__8(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "List.foldl._at_.Std.Format.joinSep._at_.Array.repr._at_.Lean.Doc.instReprBlock.repr._at_.Array.repr._at_.Lean.VersoModuleDocs.instReprSnippet.repr.spec_0.spec_0.spec_3.spec_8.spec_14" = crate::derived::list_foldl_at_std_format_join_sep_at_array_repr_at_lean_doc_inst_repr_block_repr_at_array_repr_at_lean_verso_module_docs_inst_repr_snippet_repr_spec_0_spec_0_spec_3_spec_8_spec_14 {
+        fn l_List_foldl___at___00Std_Format_joinSep___at___00Array_repr___at___00Lean_Doc_instReprBlock_repr___at___00Array_repr___at___00Lean_VersoModuleDocs_instReprSnippet_repr_spec__0_spec__0_spec__3_spec__8_spec__14(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Std.Format.joinSep._at_.Array.repr._at_.Lean.Doc.instReprBlock.repr._at_.Array.repr._at_.Lean.VersoModuleDocs.instReprSnippet.repr.spec_0.spec_0.spec_2.spec_5" = crate::derived::std_format_join_sep_at_array_repr_at_lean_doc_inst_repr_block_repr_at_array_repr_at_lean_verso_module_docs_inst_repr_snippet_repr_spec_0_spec_0_spec_2_spec_5 {
+        fn l_Std_Format_joinSep___at___00Array_repr___at___00Lean_Doc_instReprBlock_repr___at___00Array_repr___at___00Lean_VersoModuleDocs_instReprSnippet_repr_spec__0_spec__0_spec__2_spec__5(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Std.Format.joinSep._at_.Array.repr._at_.Lean.Doc.instReprBlock.repr._at_.Array.repr._at_.Lean.VersoModuleDocs.instReprSnippet.repr.spec_0.spec_0.spec_4.spec_11" = crate::derived::std_format_join_sep_at_array_repr_at_lean_doc_inst_repr_block_repr_at_array_repr_at_lean_verso_module_docs_inst_repr_snippet_repr_spec_0_spec_0_spec_4_spec_11 {
+        fn l_Std_Format_joinSep___at___00Array_repr___at___00Lean_Doc_instReprBlock_repr___at___00Array_repr___at___00Lean_VersoModuleDocs_instReprSnippet_repr_spec__0_spec__0_spec__4_spec__11(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Std.Format.joinSep._at_.Array.repr._at_.Lean.Doc.instReprPart.repr._at_.Prod.reprTuple._at_.Prod.repr._at_.Array.repr._at_.Lean.VersoModuleDocs.instReprSnippet.repr.spec_1.spec_3.spec_10.spec_18.spec_25.spec_31" = crate::derived::std_format_join_sep_at_array_repr_at_lean_doc_inst_repr_part_repr_at_prod_repr_tuple_at_prod_repr_at_array_repr_at_lean_verso_module_docs_inst_repr_snippet_repr_spec_1_spec_3_spec_10_spec_18_spec_25_spec_31 {
+        fn l_Std_Format_joinSep___at___00Array_repr___at___00Lean_Doc_instReprPart_repr___at___00Prod_reprTuple___at___00Prod_repr___at___00Array_repr___at___00Lean_VersoModuleDocs_instReprSnippet_repr_spec__1_spec__3_spec__10_spec__18_spec__25_spec__31(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Doc.instReprDescItem.repr._at_.Array.repr._at_.Lean.Doc.instReprBlock.repr._at_.Array.repr._at_.Lean.VersoModuleDocs.instReprSnippet.repr.spec_0.spec_0.spec_4.spec_10._redArg" = crate::derived::lean_doc_inst_repr_desc_item_repr_at_array_repr_at_lean_doc_inst_repr_block_repr_at_array_repr_at_lean_verso_module_docs_inst_repr_snippet_repr_spec_0_spec_0_spec_4_spec_10_red_arg {
+        fn l_Lean_Doc_instReprDescItem_repr___at___00Array_repr___at___00Lean_Doc_instReprBlock_repr___at___00Array_repr___at___00Lean_VersoModuleDocs_instReprSnippet_repr_spec__0_spec__0_spec__4_spec__10___redArg(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Doc.instReprInline.repr._at_.Array.repr._at_.Lean.Doc.instReprBlock.repr._at_.Array.repr._at_.Lean.VersoModuleDocs.instReprSnippet.repr.spec_0.spec_0.spec_2.spec_4" = crate::derived::lean_doc_inst_repr_inline_repr_at_array_repr_at_lean_doc_inst_repr_block_repr_at_array_repr_at_lean_verso_module_docs_inst_repr_snippet_repr_spec_0_spec_0_spec_2_spec_4 {
+        fn l_Lean_Doc_instReprInline_repr___at___00Array_repr___at___00Lean_Doc_instReprBlock_repr___at___00Array_repr___at___00Lean_VersoModuleDocs_instReprSnippet_repr_spec__0_spec__0_spec__2_spec__4(x0: lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Doc_instReprInline_repr___at___00Array_repr___at___00Lean_Doc_instReprBlock_repr___at___00Array_repr___at___00Lean_VersoModuleDocs_instReprSnippet_repr_spec__0_spec__0_spec__2_spec__4___boxed;
+    }
+    port "List.foldl._at_.List.foldl._at_.Std.Format.joinSep._at_.Array.repr._at_.Lean.Doc.instReprBlock.repr._at_.Array.repr._at_.Lean.VersoModuleDocs.instReprSnippet.repr.spec_0.spec_0.spec_3.spec_8.spec_14.spec_22" = crate::derived::list_foldl_at_list_foldl_at_std_format_join_sep_at_array_repr_at_lean_doc_inst_repr_block_repr_at_array_repr_at_lean_verso_module_docs_inst_repr_snippet_repr_spec_0_spec_0_spec_3_spec_8_spec_14_spec_22 {
+        fn l_List_foldl___at___00List_foldl___at___00Std_Format_joinSep___at___00Array_repr___at___00Lean_Doc_instReprBlock_repr___at___00Array_repr___at___00Lean_VersoModuleDocs_instReprSnippet_repr_spec__0_spec__0_spec__3_spec__8_spec__14_spec__22(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "List.foldl._at_.Std.Format.joinSep._at_.Array.repr._at_.Lean.Doc.instReprBlock.repr._at_.Array.repr._at_.Lean.VersoModuleDocs.instReprSnippet.repr.spec_0.spec_0.spec_2.spec_5.spec_10" = crate::derived::list_foldl_at_std_format_join_sep_at_array_repr_at_lean_doc_inst_repr_block_repr_at_array_repr_at_lean_verso_module_docs_inst_repr_snippet_repr_spec_0_spec_0_spec_2_spec_5_spec_10 {
+        fn l_List_foldl___at___00Std_Format_joinSep___at___00Array_repr___at___00Lean_Doc_instReprBlock_repr___at___00Array_repr___at___00Lean_VersoModuleDocs_instReprSnippet_repr_spec__0_spec__0_spec__2_spec__5_spec__10(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "List.foldl._at_.Std.Format.joinSep._at_.Array.repr._at_.Lean.Doc.instReprBlock.repr._at_.Array.repr._at_.Lean.VersoModuleDocs.instReprSnippet.repr.spec_0.spec_0.spec_4.spec_11.spec_18" = crate::derived::list_foldl_at_std_format_join_sep_at_array_repr_at_lean_doc_inst_repr_block_repr_at_array_repr_at_lean_verso_module_docs_inst_repr_snippet_repr_spec_0_spec_0_spec_4_spec_11_spec_18 {
+        fn l_List_foldl___at___00Std_Format_joinSep___at___00Array_repr___at___00Lean_Doc_instReprBlock_repr___at___00Array_repr___at___00Lean_VersoModuleDocs_instReprSnippet_repr_spec__0_spec__0_spec__4_spec__11_spec__18(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "List.foldl._at_.Std.Format.joinSep._at_.Array.repr._at_.Lean.Doc.instReprPart.repr._at_.Prod.reprTuple._at_.Prod.repr._at_.Array.repr._at_.Lean.VersoModuleDocs.instReprSnippet.repr.spec_1.spec_3.spec_10.spec_18.spec_25.spec_31.spec_34" = crate::derived::list_foldl_at_std_format_join_sep_at_array_repr_at_lean_doc_inst_repr_part_repr_at_prod_repr_tuple_at_prod_repr_at_array_repr_at_lean_verso_module_docs_inst_repr_snippet_repr_spec_1_spec_3_spec_10_spec_18_spec_25_spec_31_spec_34 {
+        fn l_List_foldl___at___00Std_Format_joinSep___at___00Array_repr___at___00Lean_Doc_instReprPart_repr___at___00Prod_reprTuple___at___00Prod_repr___at___00Array_repr___at___00Lean_VersoModuleDocs_instReprSnippet_repr_spec__1_spec__3_spec__10_spec__18_spec__25_spec__31_spec__34(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Array.repr._at_.Lean.Doc.instReprInline.repr._at_.Array.repr._at_.Lean.Doc.instReprBlock.repr._at_.Array.repr._at_.Lean.VersoModuleDocs.instReprSnippet.repr.spec_0.spec_0.spec_2.spec_4.spec_8" = crate::derived::array_repr_at_lean_doc_inst_repr_inline_repr_at_array_repr_at_lean_doc_inst_repr_block_repr_at_array_repr_at_lean_verso_module_docs_inst_repr_snippet_repr_spec_0_spec_0_spec_2_spec_4_spec_8 {
+        fn l_Array_repr___at___00Lean_Doc_instReprInline_repr___at___00Array_repr___at___00Lean_Doc_instReprBlock_repr___at___00Array_repr___at___00Lean_VersoModuleDocs_instReprSnippet_repr_spec__0_spec__0_spec__2_spec__4_spec__8(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "List.foldl._at_.List.foldl._at_.Std.Format.joinSep._at_.Array.repr._at_.Lean.Doc.instReprBlock.repr._at_.Array.repr._at_.Lean.VersoModuleDocs.instReprSnippet.repr.spec_0.spec_0.spec_2.spec_5.spec_10.spec_18" = crate::derived::list_foldl_at_list_foldl_at_std_format_join_sep_at_array_repr_at_lean_doc_inst_repr_block_repr_at_array_repr_at_lean_verso_module_docs_inst_repr_snippet_repr_spec_0_spec_0_spec_2_spec_5_spec_10_spec_18 {
+        fn l_List_foldl___at___00List_foldl___at___00Std_Format_joinSep___at___00Array_repr___at___00Lean_Doc_instReprBlock_repr___at___00Array_repr___at___00Lean_VersoModuleDocs_instReprSnippet_repr_spec__0_spec__0_spec__2_spec__5_spec__10_spec__18(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "List.foldl._at_.List.foldl._at_.Std.Format.joinSep._at_.Array.repr._at_.Lean.Doc.instReprBlock.repr._at_.Array.repr._at_.Lean.VersoModuleDocs.instReprSnippet.repr.spec_0.spec_0.spec_4.spec_11.spec_18.spec_26" = crate::derived::list_foldl_at_list_foldl_at_std_format_join_sep_at_array_repr_at_lean_doc_inst_repr_block_repr_at_array_repr_at_lean_verso_module_docs_inst_repr_snippet_repr_spec_0_spec_0_spec_4_spec_11_spec_18_spec_26 {
+        fn l_List_foldl___at___00List_foldl___at___00Std_Format_joinSep___at___00Array_repr___at___00Lean_Doc_instReprBlock_repr___at___00Array_repr___at___00Lean_VersoModuleDocs_instReprSnippet_repr_spec__0_spec__0_spec__4_spec__11_spec__18_spec__26(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "List.foldl._at_.List.foldl._at_.Std.Format.joinSep._at_.Array.repr._at_.Lean.Doc.instReprPart.repr._at_.Prod.reprTuple._at_.Prod.repr._at_.Array.repr._at_.Lean.VersoModuleDocs.instReprSnippet.repr.spec_1.spec_3.spec_10.spec_18.spec_25.spec_31.spec_34.spec_35" = crate::derived::list_foldl_at_list_foldl_at_std_format_join_sep_at_array_repr_at_lean_doc_inst_repr_part_repr_at_prod_repr_tuple_at_prod_repr_at_array_repr_at_lean_verso_module_docs_inst_repr_snippet_repr_spec_1_spec_3_spec_10_spec_18_spec_25_spec_31_spec_34_spec_35 {
+        fn l_List_foldl___at___00List_foldl___at___00Std_Format_joinSep___at___00Array_repr___at___00Lean_Doc_instReprPart_repr___at___00Prod_reprTuple___at___00Prod_repr___at___00Array_repr___at___00Lean_VersoModuleDocs_instReprSnippet_repr_spec__1_spec__3_spec__10_spec__18_spec__25_spec__31_spec__34_spec__35(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
     }
     port "Lean.isVersoDocComment" = crate::safe::doc_extension::entries::is_verso_doc_comment {
         fn l_Lean_isVersoDocComment(x0: &lean_types::init::prelude::TSyntax) -> bool;
@@ -4007,6 +4099,10 @@ lean_obj::export! {
     port "Lean.Parser.instBEqParserCacheKey.beq" = crate::derived::lean_parser_inst_beq_parser_cache_key_beq {
         fn l_Lean_Parser_instBEqParserCacheKey_beq(x0: &lean_types::lean::parser::types::ParserCacheKey, x1: &lean_types::lean::parser::types::ParserCacheKey) -> bool;
         boxed l_Lean_Parser_instBEqParserCacheKey_beq___boxed;
+    }
+    port "Array.isEqvAux._at_.Lean.Parser.instBEqParserCacheKey.beq.spec_1._redArg" = crate::derived::array_is_eqv_aux_at_lean_parser_inst_beq_parser_cache_key_beq_spec_1_red_arg {
+        fn l_Array_isEqvAux___at___00Lean_Parser_instBEqParserCacheKey_beq_spec__1___redArg(x0: &lean_obj::Obj, x1: &lean_obj::Obj, x2: lean_obj::Obj) -> u8;
+        boxed l_Array_isEqvAux___at___00Lean_Parser_instBEqParserCacheKey_beq_spec__1___redArg___boxed;
     }
     port "Lean.Parser.adaptCacheableContext" = crate::safe::entries::adapt_cacheable_context {
         fn l_Lean_Parser_adaptCacheableContext(x0: lean_obj::Obj, x1: lean_types::lean::parser::types::Parser) -> lean_types::lean::parser::types::Parser;

@@ -65,7 +65,7 @@ Heartbeat parity for these ports follows spec 001 FR5 (deferred until after the 
 | FR17 | `oracle slean-tests` (tests/lean/env/registration_io_errors.lean: the first two errors, compared with the reference) | integration |
 | FR18 | `review: import_modules wraps import_modules_body in profileit_io_unsafe("import") under the profiler and loads the plugins inside withImporting` | review |
 
-`oracle slean-tests` runs tests/lean/env: async_branches.lean, extension_modes.lean, realizations.lean, scoped_local_entries.lean, unhygienic_run.lean, extra_mod_uses_generic.lean and postprocess_traces_builtins.lean (FR4), import_phases.lean (FR5), extension_autoparams.lean (FR7: every extension registration written without `name`).
+`oracle slean-tests` runs tests/lean/env: async_branches.lean, extension_modes.lean, realizations.lean, scoped_local_entries.lean, unhygienic_run.lean, extra_mod_uses_generic.lean, postprocess_traces_builtins.lean and postprocess_traces_command.lean (FR4), import_phases.lean (FR5), extension_autoparams.lean (FR7: every extension registration written without `name`).
 
 ## Decision log
 

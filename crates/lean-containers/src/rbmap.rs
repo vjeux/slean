@@ -15,8 +15,14 @@ fn leaf() -> Obj {
     Obj::boxed(0)
 }
 
+/// `leaf`, the scalar 0. Any other scalar is not a tree (spec 002 FR21: compiled code reads only
+/// box(0) as a leaf).
 fn is_leaf(t: &Obj) -> bool {
-    t.unbox().is_some()
+    match t.unbox() {
+        Some(0) => true,
+        Some(n) => panic!("Lean.RBMap: box({n}) is not a tree (the empty tree is box(0))"),
+        None => false,
+    }
 }
 
 /// A node's color and fields, borrowed.

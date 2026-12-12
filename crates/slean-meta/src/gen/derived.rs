@@ -3735,7 +3735,47 @@ pub fn lean_meta_inst_hashable_synth_instance_cache_key_hash<A1: lean_obj::Value
                 .land(&lean_obj::Nat::from_u64(u64::MAX))
                 .to_u64()
                 .expect("masked") as usize;
-                let x_20: u64 = call_l_private_init_data_array_basic_0_array_foldlmunsafe_fold_at_00lean_meta_insthashablesynthinstancecachekey_hash_spec_0(&x_9, x_18, x_19, x_13);
+                let x_20: u64 = {
+                    let (i1_1, i1_2, i1_3, i1_4): (lean_obj::Obj, usize, usize, u64) =
+                        (x_9.clone(), x_18, x_19, x_13);
+                    let i1_5: u8 = u8::from(i1_2 == i1_3);
+                    match i1_5 as usize {
+                        0 => {
+                            let i1_6: lean_obj::Obj =
+                                <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
+                                    std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_1),
+                                )
+                                .get(i1_2)
+                                .expect("an index in bounds")
+                                .clone();
+                            let i1_7: u64 = call_l_lean_expr_hash(&i1_6);
+                            let i1_8: u64 = lean_types::hash_eq::mix_hash(i1_4, i1_7);
+                            let i1_9: usize = 1usize;
+                            let i1_10: usize = i1_2.wrapping_add(i1_9);
+                            let i1_11: u64 = {
+                                let (i2_1, i2_2, i2_3, i2_4): (lean_obj::Obj, usize, usize, u64) =
+                                    (i1_1.clone(), i1_10, i1_3, i1_8);
+                                let i2_5: u8 = u8::from(i2_2 == i2_3);
+                                match i2_5 as usize {
+                                    0 => {
+                                        let i2_6: lean_obj::Obj = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&i2_1)).get(i2_2).expect("an index in bounds").clone();
+                                        let i2_7: u64 = call_l_lean_expr_hash(&i2_6);
+                                        let i2_8: u64 = lean_types::hash_eq::mix_hash(i2_4, i2_7);
+                                        let i2_9: usize = 1usize;
+                                        let i2_10: usize = i2_2.wrapping_add(i2_9);
+                                        let i2_11: u64 = call_l_private_init_data_array_basic_0_array_foldlmunsafe_fold_at_00lean_meta_insthashablesynthinstancecachekey_hash_spec_0(&i2_1, i2_10, i2_3, i2_8);
+                                        i2_11
+                                    }
+                                    1 => i2_4,
+                                    _ => unreachable!("a constructor the case lists"),
+                                }
+                            };
+                            i1_11
+                        }
+                        1 => i1_4,
+                        _ => unreachable!("a constructor the case lists"),
+                    }
+                };
                 let x_21: u64 = lean_types::hash_eq::mix_hash(x_12, x_20);
                 x_21
             }
@@ -3815,7 +3855,87 @@ pub fn lean_meta_inst_hashable_synth_instance_cache_key_hash<A1: lean_obj::Value
                 .land(&lean_obj::Nat::from_u64(u64::MAX))
                 .to_u64()
                 .expect("masked") as usize;
-            let x_46: u64 = call_l_private_init_data_array_basic_0_array_foldlmunsafe_fold_at_00lean_meta_insthashablesynthinstancecachekey_hash_spec_1(&x_2, x_44, x_45, x_40);
+            let x_46: u64 = {
+                let (i1_1, i1_2, i1_3, i1_4): (lean_obj::Obj, usize, usize, u64) =
+                    (x_2.clone(), x_44, x_45, x_40);
+                let i1_5: u8 = u8::from(i1_2 == i1_3);
+                match i1_5 as usize {
+                    0 => {
+                        let i1_6: lean_obj::Obj =
+                            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
+                                std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_1),
+                            )
+                            .get(i1_2)
+                            .expect("an index in bounds")
+                            .clone();
+                        let i1_7: lean_obj::Obj =
+                            i1_6.ctor().expect("a constructor").field(1).clone();
+                        let i1_8: u64 = call_l_lean_expr_hash(&i1_7);
+                        let i1_9: u64 = lean_types::hash_eq::mix_hash(i1_4, i1_8);
+                        let i1_10: usize = 1usize;
+                        let i1_11: usize = i1_2.wrapping_add(i1_10);
+                        let i1_12: u64 = {
+                            let (i2_1, i2_2, i2_3, i2_4): (lean_obj::Obj, usize, usize, u64) =
+                                (i1_1.clone(), i1_11, i1_3, i1_9);
+                            let i2_5: u8 = u8::from(i2_2 == i2_3);
+                            match i2_5 as usize {
+                                0 => {
+                                    let i2_6: lean_obj::Obj = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&i2_1)).get(i2_2).expect("an index in bounds").clone();
+                                    let i2_7: lean_obj::Obj =
+                                        i2_6.ctor().expect("a constructor").field(1).clone();
+                                    let i2_8: u64 = call_l_lean_expr_hash(&i2_7);
+                                    let i2_9: u64 = lean_types::hash_eq::mix_hash(i2_4, i2_8);
+                                    let i2_10: usize = 1usize;
+                                    let i2_11: usize = i2_2.wrapping_add(i2_10);
+                                    let i2_12: u64 = {
+                                        let (i3_1, i3_2, i3_3, i3_4): (
+                                            lean_obj::Obj,
+                                            usize,
+                                            usize,
+                                            u64,
+                                        ) = (i2_1.clone(), i2_11, i2_3, i2_9);
+                                        let i3_5: u8 = u8::from(i3_2 == i3_3);
+                                        match i3_5 as usize {
+                                            0 => {
+                                                let i3_6: lean_obj::Obj = <lean_obj::LArray<
+                                                    lean_obj::Obj,
+                                                > as lean_obj::Value>::cast_ref(
+                                                    std::borrow::Borrow::<lean_obj::Obj>::borrow(
+                                                        &i3_1,
+                                                    ),
+                                                )
+                                                .get(i3_2)
+                                                .expect("an index in bounds")
+                                                .clone();
+                                                let i3_7: lean_obj::Obj = i3_6
+                                                    .ctor()
+                                                    .expect("a constructor")
+                                                    .field(1)
+                                                    .clone();
+                                                let i3_8: u64 = call_l_lean_expr_hash(&i3_7);
+                                                let i3_9: u64 =
+                                                    lean_types::hash_eq::mix_hash(i3_4, i3_8);
+                                                let i3_10: usize = 1usize;
+                                                let i3_11: usize = i3_2.wrapping_add(i3_10);
+                                                let i3_12: u64 = call_l_private_init_data_array_basic_0_array_foldlmunsafe_fold_at_00lean_meta_insthashablesynthinstancecachekey_hash_spec_1(&i3_1, i3_11, i3_3, i3_9);
+                                                i3_12
+                                            }
+                                            1 => i3_4,
+                                            _ => unreachable!("a constructor the case lists"),
+                                        }
+                                    };
+                                    i2_12
+                                }
+                                1 => i2_4,
+                                _ => unreachable!("a constructor the case lists"),
+                            }
+                        };
+                        i1_12
+                    }
+                    1 => i1_4,
+                    _ => unreachable!("a constructor the case lists"),
+                }
+            };
             jp_3(x_46)
         }
         _ => unreachable!("a constructor the case lists"),
@@ -4859,6 +4979,359 @@ pub fn lean_meta_lazy_discr_tree_inst_inhabited_trie_default_red_arg() -> lean_o
             .get()
             .clone();
     x_2
+}
+/// `Array.isEqvAux._at_.Lean.Meta.instBEqSynthInstanceCacheKey.beq.spec_0._redArg`: a derived instance of a parametric type (its IR, straight-line).
+pub fn array_is_eqv_aux_at_lean_meta_inst_beq_synth_instance_cache_key_beq_spec_0_red_arg<
+    A1: lean_obj::Value,
+    A2: lean_obj::Value,
+    A3: lean_obj::Value,
+>(
+    x_1: &A1,
+    x_2: &A2,
+    x_3: A3,
+) -> u8 {
+    let x_1: &lean_obj::Obj = lean_obj::Value::as_obj(x_1);
+    let x_2: &lean_obj::Obj = lean_obj::Value::as_obj(x_2);
+    let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
+    let x_4: lean_obj::Obj = lean_obj::Obj::boxed(0);
+    let x_5: u8 = u8::from(
+        <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
+            &x_3,
+        )) == <lean_obj::Nat as lean_obj::Value>::cast_ref(
+            std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_4),
+        ),
+    );
+    match x_5 as usize {
+        1 => x_5,
+        0 => {
+            let x_6: lean_obj::Obj = lean_obj::Obj::boxed(1);
+            let x_7: lean_obj::Obj = lean_obj::Value::into_obj(
+                <lean_obj::Nat as lean_obj::Value>::cast_ref(
+                    std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_3),
+                )
+                .sub(<lean_obj::Nat as lean_obj::Value>::cast_ref(
+                    std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_6),
+                )),
+            );
+            let x_8: lean_obj::Obj = <lean_obj::Nat as lean_obj::Value>::cast_ref(
+                std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_7),
+            )
+            .to_u64()
+            .and_then(|i| {
+                <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
+                    std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1),
+                )
+                .get(i as usize)
+            })
+            .expect("an index in bounds")
+            .clone();
+            let x_9: lean_obj::Obj = <lean_obj::Nat as lean_obj::Value>::cast_ref(
+                std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_7),
+            )
+            .to_u64()
+            .and_then(|i| {
+                <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
+                    std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_2),
+                )
+                .get(i as usize)
+            })
+            .expect("an index in bounds")
+            .clone();
+            let x_10: u8 =
+                u8::from(lean_types::derive::BEq::beq(
+                    <lean_types::lean::expr::Expr as lean_obj::Value>::cast_ref(
+                        std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_8),
+                    ),
+                    <lean_types::lean::expr::Expr as lean_obj::Value>::cast_ref(
+                        std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_9),
+                    ),
+                ));
+            match x_10 as usize {
+                0 => x_10,
+                1 => {
+                    let x_11: u8 = call_l_array_iseqvaux_at_00lean_meta_instbeqsynthinstancecachekey_beq_spec_0_redarg(x_1, x_2, x_7.clone());
+                    x_11
+                }
+                _ => unreachable!("a constructor the case lists"),
+            }
+        }
+        _ => unreachable!("a constructor the case lists"),
+    }
+}
+/// `Array.isEqvAux._at_.Lean.Meta.instBEqSynthInstanceCacheKey.beq.spec_1._redArg`: a derived instance of a parametric type (its IR, straight-line).
+pub fn array_is_eqv_aux_at_lean_meta_inst_beq_synth_instance_cache_key_beq_spec_1_red_arg<
+    A1: lean_obj::Value,
+    A2: lean_obj::Value,
+    A3: lean_obj::Value,
+>(
+    x_1: &A1,
+    x_2: &A2,
+    x_3: A3,
+) -> u8 {
+    let x_1: &lean_obj::Obj = lean_obj::Value::as_obj(x_1);
+    let x_2: &lean_obj::Obj = lean_obj::Value::as_obj(x_2);
+    let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
+    let x_4: lean_obj::Obj = lean_obj::Obj::boxed(0);
+    let x_5: u8 = u8::from(
+        <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
+            &x_3,
+        )) == <lean_obj::Nat as lean_obj::Value>::cast_ref(
+            std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_4),
+        ),
+    );
+    match x_5 as usize {
+        1 => x_5,
+        0 => {
+            let x_6: lean_obj::Obj = lean_obj::Obj::boxed(1);
+            let x_7: lean_obj::Obj = lean_obj::Value::into_obj(
+                <lean_obj::Nat as lean_obj::Value>::cast_ref(
+                    std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_3),
+                )
+                .sub(<lean_obj::Nat as lean_obj::Value>::cast_ref(
+                    std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_6),
+                )),
+            );
+            let x_8: lean_obj::Obj = <lean_obj::Nat as lean_obj::Value>::cast_ref(
+                std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_7),
+            )
+            .to_u64()
+            .and_then(|i| {
+                <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
+                    std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1),
+                )
+                .get(i as usize)
+            })
+            .expect("an index in bounds")
+            .clone();
+            let x_9: lean_obj::Obj = x_8.ctor().expect("a constructor").field(1).clone();
+            let x_10: lean_obj::Obj = <lean_obj::Nat as lean_obj::Value>::cast_ref(
+                std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_7),
+            )
+            .to_u64()
+            .and_then(|i| {
+                <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
+                    std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_2),
+                )
+                .get(i as usize)
+            })
+            .expect("an index in bounds")
+            .clone();
+            let x_11: lean_obj::Obj = x_10.ctor().expect("a constructor").field(1).clone();
+            let x_12: u8 =
+                u8::from(lean_types::derive::BEq::beq(
+                    <lean_types::lean::expr::Expr as lean_obj::Value>::cast_ref(
+                        std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_9),
+                    ),
+                    <lean_types::lean::expr::Expr as lean_obj::Value>::cast_ref(
+                        std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_11),
+                    ),
+                ));
+            match x_12 as usize {
+                0 => x_12,
+                1 => {
+                    let x_13: u8 = call_l_array_iseqvaux_at_00lean_meta_instbeqsynthinstancecachekey_beq_spec_1_redarg(x_1, x_2, x_7.clone());
+                    x_13
+                }
+                _ => unreachable!("a constructor the case lists"),
+            }
+        }
+        _ => unreachable!("a constructor the case lists"),
+    }
+}
+/// `_private.Init.Data.Array.Basic.0.Array.foldlMUnsafe.fold._at_.Lean.Meta.instHashableSynthInstanceCacheKey.hash.spec_0`: a derived instance of a parametric type (its IR, straight-line).
+pub fn _private_init_data_array_basic_0_array_foldl_munsafe_fold_at_lean_meta_inst_hashable_synth_instance_cache_key_hash_spec_0<
+    A1: lean_obj::Value,
+    A2: lean_types::BoxedScalar,
+    A3: lean_types::BoxedScalar,
+    A4: lean_types::BoxedScalar,
+>(
+    x_1: &A1,
+    x_2: A2,
+    x_3: A3,
+    x_4: A4,
+) -> u64 {
+    let x_1: &lean_obj::Obj = lean_obj::Value::as_obj(x_1);
+    let x_2: usize = lean_types::BoxedScalar::to_bits(x_2) as usize;
+    let x_3: usize = lean_types::BoxedScalar::to_bits(x_3) as usize;
+    let x_4: u64 = lean_types::BoxedScalar::to_bits(x_4) as u64;
+    let x_5: u8 = u8::from(x_2 == x_3);
+    match x_5 as usize {
+        0 => {
+            let x_6: lean_obj::Obj =
+                <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
+                    std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1),
+                )
+                .get(x_2)
+                .expect("an index in bounds")
+                .clone();
+            let x_7: u64 = call_l_lean_expr_hash(&x_6);
+            let x_8: u64 = lean_types::hash_eq::mix_hash(x_4, x_7);
+            let x_9: usize = 1usize;
+            let x_10: usize = x_2.wrapping_add(x_9);
+            let x_11: u64 = {
+                let (i1_1, i1_2, i1_3, i1_4): (lean_obj::Obj, usize, usize, u64) =
+                    (x_1.clone(), x_10, x_3, x_8);
+                let i1_5: u8 = u8::from(i1_2 == i1_3);
+                match i1_5 as usize {
+                    0 => {
+                        let i1_6: lean_obj::Obj =
+                            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
+                                std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_1),
+                            )
+                            .get(i1_2)
+                            .expect("an index in bounds")
+                            .clone();
+                        let i1_7: u64 = call_l_lean_expr_hash(&i1_6);
+                        let i1_8: u64 = lean_types::hash_eq::mix_hash(i1_4, i1_7);
+                        let i1_9: usize = 1usize;
+                        let i1_10: usize = i1_2.wrapping_add(i1_9);
+                        let i1_11: u64 = {
+                            let (i2_1, i2_2, i2_3, i2_4): (lean_obj::Obj, usize, usize, u64) =
+                                (i1_1.clone(), i1_10, i1_3, i1_8);
+                            let i2_5: u8 = u8::from(i2_2 == i2_3);
+                            match i2_5 as usize {
+                                0 => {
+                                    let i2_6: lean_obj::Obj = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&i2_1)).get(i2_2).expect("an index in bounds").clone();
+                                    let i2_7: u64 = call_l_lean_expr_hash(&i2_6);
+                                    let i2_8: u64 = lean_types::hash_eq::mix_hash(i2_4, i2_7);
+                                    let i2_9: usize = 1usize;
+                                    let i2_10: usize = i2_2.wrapping_add(i2_9);
+                                    let i2_11: u64 = call_l_private_init_data_array_basic_0_array_foldlmunsafe_fold_at_00lean_meta_insthashablesynthinstancecachekey_hash_spec_0(&i2_1, i2_10, i2_3, i2_8);
+                                    i2_11
+                                }
+                                1 => i2_4,
+                                _ => unreachable!("a constructor the case lists"),
+                            }
+                        };
+                        i1_11
+                    }
+                    1 => i1_4,
+                    _ => unreachable!("a constructor the case lists"),
+                }
+            };
+            x_11
+        }
+        1 => x_4,
+        _ => unreachable!("a constructor the case lists"),
+    }
+}
+/// `_private.Init.Data.Array.Basic.0.Array.foldlMUnsafe.fold._at_.Lean.Meta.instHashableSynthInstanceCacheKey.hash.spec_1`: a derived instance of a parametric type (its IR, straight-line).
+pub fn _private_init_data_array_basic_0_array_foldl_munsafe_fold_at_lean_meta_inst_hashable_synth_instance_cache_key_hash_spec_1<
+    A1: lean_obj::Value,
+    A2: lean_types::BoxedScalar,
+    A3: lean_types::BoxedScalar,
+    A4: lean_types::BoxedScalar,
+>(
+    x_1: &A1,
+    x_2: A2,
+    x_3: A3,
+    x_4: A4,
+) -> u64 {
+    let x_1: &lean_obj::Obj = lean_obj::Value::as_obj(x_1);
+    let x_2: usize = lean_types::BoxedScalar::to_bits(x_2) as usize;
+    let x_3: usize = lean_types::BoxedScalar::to_bits(x_3) as usize;
+    let x_4: u64 = lean_types::BoxedScalar::to_bits(x_4) as u64;
+    let x_5: u8 = u8::from(x_2 == x_3);
+    match x_5 as usize {
+        0 => {
+            let x_6: lean_obj::Obj =
+                <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
+                    std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1),
+                )
+                .get(x_2)
+                .expect("an index in bounds")
+                .clone();
+            let x_7: lean_obj::Obj = x_6.ctor().expect("a constructor").field(1).clone();
+            let x_8: u64 = call_l_lean_expr_hash(&x_7);
+            let x_9: u64 = lean_types::hash_eq::mix_hash(x_4, x_8);
+            let x_10: usize = 1usize;
+            let x_11: usize = x_2.wrapping_add(x_10);
+            let x_12: u64 = {
+                let (i1_1, i1_2, i1_3, i1_4): (lean_obj::Obj, usize, usize, u64) =
+                    (x_1.clone(), x_11, x_3, x_9);
+                let i1_5: u8 = u8::from(i1_2 == i1_3);
+                match i1_5 as usize {
+                    0 => {
+                        let i1_6: lean_obj::Obj =
+                            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
+                                std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_1),
+                            )
+                            .get(i1_2)
+                            .expect("an index in bounds")
+                            .clone();
+                        let i1_7: lean_obj::Obj =
+                            i1_6.ctor().expect("a constructor").field(1).clone();
+                        let i1_8: u64 = call_l_lean_expr_hash(&i1_7);
+                        let i1_9: u64 = lean_types::hash_eq::mix_hash(i1_4, i1_8);
+                        let i1_10: usize = 1usize;
+                        let i1_11: usize = i1_2.wrapping_add(i1_10);
+                        let i1_12: u64 = {
+                            let (i2_1, i2_2, i2_3, i2_4): (lean_obj::Obj, usize, usize, u64) =
+                                (i1_1.clone(), i1_11, i1_3, i1_9);
+                            let i2_5: u8 = u8::from(i2_2 == i2_3);
+                            match i2_5 as usize {
+                                0 => {
+                                    let i2_6: lean_obj::Obj = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&i2_1)).get(i2_2).expect("an index in bounds").clone();
+                                    let i2_7: lean_obj::Obj =
+                                        i2_6.ctor().expect("a constructor").field(1).clone();
+                                    let i2_8: u64 = call_l_lean_expr_hash(&i2_7);
+                                    let i2_9: u64 = lean_types::hash_eq::mix_hash(i2_4, i2_8);
+                                    let i2_10: usize = 1usize;
+                                    let i2_11: usize = i2_2.wrapping_add(i2_10);
+                                    let i2_12: u64 = {
+                                        let (i3_1, i3_2, i3_3, i3_4): (
+                                            lean_obj::Obj,
+                                            usize,
+                                            usize,
+                                            u64,
+                                        ) = (i2_1.clone(), i2_11, i2_3, i2_9);
+                                        let i3_5: u8 = u8::from(i3_2 == i3_3);
+                                        match i3_5 as usize {
+                                            0 => {
+                                                let i3_6: lean_obj::Obj = <lean_obj::LArray<
+                                                    lean_obj::Obj,
+                                                > as lean_obj::Value>::cast_ref(
+                                                    std::borrow::Borrow::<lean_obj::Obj>::borrow(
+                                                        &i3_1,
+                                                    ),
+                                                )
+                                                .get(i3_2)
+                                                .expect("an index in bounds")
+                                                .clone();
+                                                let i3_7: lean_obj::Obj = i3_6
+                                                    .ctor()
+                                                    .expect("a constructor")
+                                                    .field(1)
+                                                    .clone();
+                                                let i3_8: u64 = call_l_lean_expr_hash(&i3_7);
+                                                let i3_9: u64 =
+                                                    lean_types::hash_eq::mix_hash(i3_4, i3_8);
+                                                let i3_10: usize = 1usize;
+                                                let i3_11: usize = i3_2.wrapping_add(i3_10);
+                                                let i3_12: u64 = call_l_private_init_data_array_basic_0_array_foldlmunsafe_fold_at_00lean_meta_insthashablesynthinstancecachekey_hash_spec_1(&i3_1, i3_11, i3_3, i3_9);
+                                                i3_12
+                                            }
+                                            1 => i3_4,
+                                            _ => unreachable!("a constructor the case lists"),
+                                        }
+                                    };
+                                    i2_12
+                                }
+                                1 => i2_4,
+                                _ => unreachable!("a constructor the case lists"),
+                            }
+                        };
+                        i1_12
+                    }
+                    1 => i1_4,
+                    _ => unreachable!("a constructor the case lists"),
+                }
+            };
+            x_12
+        }
+        1 => x_4,
+        _ => unreachable!("a constructor the case lists"),
+    }
 }
 /// `Bool.repr._redArg._closed_0`, a closed term the lambdas read, built once.
 static K_L_BOOL_REPR___REDARG___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> =
