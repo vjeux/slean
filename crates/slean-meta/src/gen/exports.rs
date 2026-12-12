@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: fd2b69609e028a24
+//! ports.txt fingerprint: 812a959574b76923
 
 lean_obj::export! {
     module lean_defeqattrib = "Lean.DefEqAttrib";
@@ -3761,6 +3761,10 @@ lean_obj::export! {
     port "Lean.Meta.forEachExpr'" = crate::generic::for_each_expr_prime {
         fn l_Lean_Meta_forEachExpr_x27(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::init::prelude::MonadLiftT<lean_obj::Obj, lean_obj::Obj>, x3: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x4: lean_types::lean::expr::Expr, x5: lean_obj::Obj) -> lean_obj::Obj;
         red_arg l_Lean_Meta_forEachExpr_x27___redArg(x1, x2, x3, x4, x5);
+    }
+    port "Lean.Meta.forEachExpr" = crate::generic::for_each_expr {
+        fn l_Lean_Meta_forEachExpr(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::init::prelude::MonadLiftT<lean_obj::Obj, lean_obj::Obj>, x3: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x4: lean_types::lean::expr::Expr, x5: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_forEachExpr___redArg(x1, x2, x3, x4, x5);
     }
 }
 

@@ -1556,7 +1556,6 @@ lean::declaration::INST_INHABITED_CONSTANT_VAL
 lean::declaration::INST_INHABITED_INDUCTIVE_TYPE_DEFAULT
 lean::declaration::INST_INHABITED_INDUCTIVE_VAL_DEFAULT
 lean::declaration::compare
-lean::declaration::for_expr_m
 lean::declaration::get_first_index_idx
 lean::declaration::get_first_minor_idx
 lean::declaration::get_major_idx
