@@ -193,6 +193,108 @@ fn constant_maps_have_leans_layout() {
     }
 }
 
+/// spec 017 FR8: the maps never read the constants of persistent module data. Constants that
+/// point into unreadable memory (`PROT_NONE`) build the maps without a fault, each name mapped
+/// to its pointer.
+#[test]
+fn constant_maps_never_read_persistent_constants() {
+    init();
+    let search = SearchPath::new(vec![lib_lean()]);
+    let closure = open_closure(&search, &[mod_name("Init.Prelude")]).unwrap();
+    // SAFETY: the names come from a region just read, which stays mapped; nothing reads the
+    // unreadable pages, which is what the test checks (a read faults).
+    unsafe {
+        let prelude = read_module(&parts(&closure.last().unwrap().path));
+        let names = lean_ctor_get(prelude, 1);
+        let n = lean_array_size(names);
+        let guard = libc::mmap(
+            std::ptr::null_mut(),
+            (8 * n).next_multiple_of(4096),
+            libc::PROT_NONE,
+            libc::MAP_PRIVATE | libc::MAP_ANONYMOUS,
+            -1,
+            0,
+        );
+        assert_ne!(guard, libc::MAP_FAILED);
+        let consts = lean_alloc_array(n, n);
+        for i in 0..n {
+            *lean_array_cptr(consts).add(i) = (guard as *mut u8).add(8 * i) as *mut lean_object;
+        }
+        let empty = || lean_alloc_array(0, 0);
+        // A persistent `ModuleData` (reference count 0, as `Runtime.markPersistent` leaves an
+        // in-memory one, and as every object of a compacted region is).
+        let md = lean_alloc_ctor(0, 5, 1);
+        lean_ctor_set(md, 0, empty());
+        lean_ctor_set(md, 1, names);
+        lean_ctor_set(md, 2, consts);
+        lean_ctor_set(md, 3, empty());
+        lean_ctor_set(md, 4, empty());
+        lean_ctor_set_uint8(md, 8 * 5, 0);
+        (*md).m_rc = 0;
+        let maps = build_maps(&[md], &[], None).unwrap();
+        // As a leaked environment's maps: persistent, so nothing ever releases them.
+        let m = maps.to_lean(true);
+        assert_eq!(lean_unbox(lean_ctor_get(m.private, 0)), n);
+        let buckets = lean_ctor_get(m.private, 1);
+        let mut seen = 0usize;
+        for b in 0..lean_array_size(buckets) {
+            let mut l = lean_array_get_core(buckets, b);
+            while !lean_is_scalar(l) {
+                let v = lean_ctor_get(l, 1) as usize;
+                assert!(v >= guard as usize && v < guard as usize + 8 * n);
+                seen += 1;
+                l = lean_ctor_get(l, 2);
+            }
+        }
+        assert_eq!(seen, n);
+    }
+}
+
+/// spec 017 FR8: module data that is not persistent (a module built in memory) keeps its
+/// constants counted: the private map takes one reference on each and drops it with the map.
+#[test]
+fn constant_maps_count_the_constants_of_counted_module_data() {
+    init();
+    let search = SearchPath::new(vec![lib_lean()]);
+    let closure = open_closure(&search, &[mod_name("Init.Prelude")]).unwrap();
+    // SAFETY: the names come from a region just read, which stays mapped; the rest is built here.
+    unsafe {
+        let prelude = read_module(&parts(&closure.last().unwrap().path));
+        let names = lean_ctor_get(prelude, 1);
+        let n = lean_array_size(names);
+        assert!(n > 1000);
+        let consts = lean_alloc_array(n, n);
+        for i in 0..n {
+            let c = lean_alloc_ctor(0, 1, 0);
+            lean_ctor_set(c, 0, lean_box(i));
+            *lean_array_cptr(consts).add(i) = c;
+        }
+        let empty = || lean_alloc_array(0, 0);
+        lean_inc(names);
+        // `ModuleData`: imports, constNames, constants, extraConstNames, entries; isModule.
+        let md = lean_alloc_ctor(0, 5, 1);
+        lean_ctor_set(md, 0, empty());
+        lean_ctor_set(md, 1, names);
+        lean_ctor_set(md, 2, consts);
+        lean_ctor_set(md, 3, empty());
+        lean_ctor_set(md, 4, empty());
+        lean_ctor_set_uint8(md, 8 * 5, 0);
+        assert!(!lean_is_persistent(md));
+        let rc = |i: usize| (*lean_array_get_core(consts, i)).m_rc;
+        let maps = build_maps(&[md], &[], None).unwrap();
+        let m = maps.to_lean(false);
+        assert!(
+            (0..n).all(|i| rc(i) == 2),
+            "the map holds a reference on each constant"
+        );
+        lean_dec(m.private);
+        lean_dec(m.const2mod);
+        lean_dec(m.public);
+        assert!((0..n).all(|i| rc(i) == 1), "and drops it with the map");
+        lean_dec(md);
+    }
+}
+
 /// An importing `module` also builds the public map from the exported parts, where theorems
 /// are axioms: duplicates there go through `subsumesInfo`'s axiom case and `isPropCheap`,
 /// whose `Prop` is `Sort zero` with `Level.zero` a boxed scalar (this crashed before).

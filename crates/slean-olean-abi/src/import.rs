@@ -13,6 +13,13 @@
 //! The constants follow `finalizeImport`'s rule: the first copy of a name stays unless a later
 //! one subsumes it (`subsumesInfo`); a copy neither subsumes is an import error, left to Lean's
 //! own code (the caller falls back).
+//!
+//! The maps take references on their keys and values only where those are counted objects
+//! (spec 017 FR8): a module's data read from a compacted region is persistent (reference count
+//! 0, as is everything it reaches), so the reference Lean's `insert` would take is a no-op, and
+//! taking it anyway reads the header of every `ConstantInfo`, which faults in nearly every page
+//! of every imported `.olean` (`import Mathlib`: peak RSS 7.05 GB with the reads, 4.67 GB
+//! without).
 
 use slean_rt::lean::*;
 
@@ -200,6 +207,9 @@ struct Map {
     hashes: Vec<u64>,
     /// Per entry: the next (older) entry of its bucket + 1, or 0.
     next: Vec<u32>,
+    /// Per entry: whether its key and value are counted objects, on which the Lean map takes a
+    /// reference (false for persistent ones, whose headers are then never read: FR8).
+    counted: Vec<bool>,
 }
 
 impl Map {
@@ -211,6 +221,7 @@ impl Map {
             vals: Vec::with_capacity(capacity),
             hashes: Vec::with_capacity(capacity),
             next: Vec::with_capacity(capacity),
+            counted: Vec::with_capacity(capacity),
         }
     }
 
@@ -236,8 +247,9 @@ impl Map {
         unsafe { self.find(k, name_hash(k)).map(|i| self.vals[i]) }
     }
 
-    /// `insertIfNew`; returns the value already present, if any.
-    unsafe fn insert_if_new(&mut self, k: Obj, v: Obj) -> Option<Obj> {
+    /// `insertIfNew`; returns the value already present, if any. `counted`: whether `k` and `v`
+    /// are counted objects (see [`Map::counted`]).
+    unsafe fn insert_if_new(&mut self, k: Obj, v: Obj, counted: bool) -> Option<Obj> {
         unsafe {
             let h = name_hash(k);
             if let Some(i) = self.find(k, h) {
@@ -248,19 +260,21 @@ impl Map {
             self.vals.push(v);
             self.hashes.push(h);
             self.next.push(self.heads[b]);
+            self.counted.push(counted);
             self.heads[b] = self.keys.len() as u32;
             None
         }
     }
 
     /// `insert` of a key already present: key and value replaced in place.
-    unsafe fn replace(&mut self, k: Obj, v: Obj) {
+    unsafe fn replace(&mut self, k: Obj, v: Obj, counted: bool) {
         unsafe {
             let i = self
                 .find(k, name_hash(k))
                 .expect("replace of a present key");
             self.keys[i] = k;
             self.vals[i] = v;
+            self.counted[i] = counted;
         }
     }
 
@@ -297,8 +311,10 @@ impl Map {
                 let (k, v) = (self.keys[i], self.vals[i]);
                 let b = self.bucket(self.hashes[i]);
                 let c = mark(lean_alloc_ctor(1, 3, 0));
-                lean_inc(k);
-                lean_inc(v);
+                if self.counted[i] {
+                    lean_inc(k);
+                    lean_inc(v);
+                }
                 lean_ctor_set(c, 0, k);
                 lean_ctor_set(c, 1, v);
                 lean_ctor_set(c, 2, *lists.add(b));
@@ -493,12 +509,15 @@ pub unsafe fn build_maps(
         };
         for (mi, &d) in module_data.iter().enumerate() {
             let (ns, cs) = (names(d), consts(d));
+            // A persistent module's names and constants are persistent too (FR8): reading the
+            // module's own header, already read by the import, is the only check.
+            let counted = !lean_is_persistent(d);
             let n = lean_array_size(cs).min(lean_array_size(ns));
             for i in 0..n {
                 let (cname, cinfo) = (lean_array_get_core(ns, i), lean_array_get_core(cs, i));
-                if let Some(prev) = private.insert_if_new(cname, cinfo) {
+                if let Some(prev) = private.insert_if_new(cname, cinfo, counted) {
                     if subsumes(&private, &mut eqv, cinfo, prev) {
-                        private.replace(cname, cinfo);
+                        private.replace(cname, cinfo, counted);
                     } else if !subsumes(&private, &mut eqv, prev, cinfo) {
                         return Err(AlreadyImported {
                             module_index: mi,
@@ -506,25 +525,27 @@ pub unsafe fn build_maps(
                         });
                     }
                 }
-                const2mod.insert_if_new(cname, lean_box(mi));
+                const2mod.insert_if_new(cname, lean_box(mi), counted);
             }
             if let Some(&extra) = extra_const_names.get(mi)
                 && !extra.is_null()
             {
+                let counted = !lean_is_persistent(extra);
                 for i in 0..lean_array_size(extra) {
-                    const2mod.insert_if_new(lean_array_get_core(extra, i), lean_box(mi));
+                    const2mod.insert_if_new(lean_array_get_core(extra, i), lean_box(mi), counted);
                 }
             }
         }
         if let Some(ps) = public_data {
             for &d in ps.iter().filter(|p| !p.is_null()) {
                 let (ns, cs) = (names(d), consts(d));
+                let counted = !lean_is_persistent(d);
                 for i in 0..lean_array_size(cs).min(lean_array_size(ns)) {
                     let (cname, cinfo) = (lean_array_get_core(ns, i), lean_array_get_core(cs, i));
-                    if let Some(prev) = public.insert_if_new(cname, cinfo)
+                    if let Some(prev) = public.insert_if_new(cname, cinfo, counted)
                         && subsumes(&public, &mut eqv, cinfo, prev)
                     {
-                        public.replace(cname, cinfo);
+                        public.replace(cname, cinfo, counted);
                     }
                 }
             }
