@@ -130,3 +130,21 @@ pub fn inst_to_expr_declaration_ranges_lam_0(r: Obj) -> Obj {
     )
     .into_obj()
 }
+
+/// `Option.fromJson?` specialized in `instFromJsonShowMessageResponse` (Lean/Data/Lsp/Window.lean:
+/// `def ShowMessageResponse := Option MessageActionItem deriving FromJson`): `null` is `none`,
+/// anything else `MessageActionItem`'s.
+pub fn show_message_response_from_json(j: Obj) -> Obj {
+    type T = lean_types::Option<lean_types::lean::data::lsp::window::MessageActionItem>;
+    let j = <lean_types::lean::data::json::basic::Json as Value>::from_obj(j);
+    crate::derive_rt::except(<T as lean_types::derive::FromJson>::from_json::<
+        crate::derive_rt::Rt,
+    >(&j))
+    .into_obj()
+}
+
+/// `Option.toJson` specialized in `instToJsonShowMessageResponse`: `none` is `null`.
+pub fn show_message_response_to_json(o: Obj) -> Obj {
+    type T = lean_types::Option<lean_types::lean::data::lsp::window::MessageActionItem>;
+    <T as lean_types::derive::ToJson>::to_json::<crate::derive_rt::Rt>(&T::from_obj(o)).into_obj()
+}
