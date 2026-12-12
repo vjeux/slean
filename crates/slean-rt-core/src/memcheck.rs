@@ -160,7 +160,10 @@ fn guarded<R>(f: impl FnOnce() -> R) -> Option<R> {
 
 /// Records the allocation of the block `p` (`SLEAN_MEMCHECK_SITES=1`).
 pub fn on_alloc(p: *mut u8) {
-    if !config().sites {
+    // The configuration is read as memory checking code: reading the environment allocates, and
+    // in a binary whose Rust allocations come from the runtime (slean's) that allocation came back
+    // here, into the configuration's own initialization (a hang with either variable set).
+    if !guarded(|| config().sites).unwrap_or(false) {
         return;
     }
     guarded(|| {
