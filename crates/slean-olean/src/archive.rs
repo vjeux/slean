@@ -19,7 +19,8 @@
 //! wrote, only when the filesystem shares blocks (`FICLONE` succeeds) or the user opts in
 //! (`SLEAN_REGION_ARCHIVES=build`).
 //!
-//! Layout (little-endian): a 4096-byte header `"SLREGION"`, version (u32), entry count (u32),
+//! Layout (little-endian): a page-sized header (4096 bytes; 16 KiB on Apple Silicon): `"SLREGION"`,
+//! version (u32), entry count (u32),
 //! offset and size of the record table, offset and size of the name table; the region data; then
 //! the records, sorted by path relative to the directory, 80 bytes each: name offset (u32), name
 //! length (u32), size, base address, data offset, mtime (s, ns), ctime (s, ns), device, inode
@@ -37,9 +38,16 @@ use std::path::{Path, PathBuf};
 pub const FILE_NAME: &str = ".slean-regions";
 const MAGIC: &[u8; 8] = b"SLREGION";
 const VERSION: u32 = 1;
-const HEADER: usize = 4096;
+const HEADER: usize = PAGE as usize;
 const RECORD: usize = 80;
-const PAGE: u64 = 4096;
+/// The page size the regions and tables are aligned to, so that each maps at its offset:
+/// Apple Silicon's 16 KiB (spec 035 FR7), 4096 bytes elsewhere. Lean aligns region base
+/// addresses to 64 KiB (`library/module.cpp`), so they map at either.
+const PAGE: u64 = if cfg!(all(target_vendor = "apple", target_arch = "aarch64")) {
+    16 << 10
+} else {
+    4096
+};
 /// The region file kinds (`readModuleDataPartsOfMod`, `readIRPartsOfMod`).
 const EXTENSIONS: [&str; 5] = [
     ".olean",

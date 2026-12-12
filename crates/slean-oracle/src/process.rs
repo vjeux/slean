@@ -602,7 +602,7 @@ mod tests {
         let _lock = PROCESS_TESTS.lock().unwrap_or_else(|e| e.into_inner());
         let dir = std::env::temp_dir();
         let log = dir.join(format!("slean-oracle-test-{}.log", std::process::id()));
-        let o = run(&Spec::new("/bin/false", &dir), &log).unwrap();
+        let o = run(&Spec::new("/usr/bin/false", &dir), &log).unwrap();
         assert_eq!(o.exit, Exit::Code(1));
         let o = run(
             &Spec::new("/bin/sleep", &dir)
@@ -671,11 +671,11 @@ mod tests {
         assert!(o.usage.wall_s < 5.0, "{:?}", o.usage);
         // Past the deadline: not started at all.
         let t = Instant::now();
-        let o = run(&Spec::new("/bin/true", &dir), &log).unwrap();
+        let o = run(&Spec::new("/usr/bin/true", &dir), &log).unwrap();
         assert_eq!(o.exit, Exit::Timeout);
         assert!(t.elapsed() < Duration::from_millis(100));
         set_deadline(None);
-        let o = run(&Spec::new("/bin/true", &dir), &log).unwrap();
+        let o = run(&Spec::new("/usr/bin/true", &dir), &log).unwrap();
         assert_eq!(o.exit, Exit::Code(0));
         let _ = std::fs::remove_file(&log);
     }
