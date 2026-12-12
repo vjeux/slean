@@ -290,7 +290,13 @@ impl Engine for LeanEngine {
             Start::Same(e) => {
                 let old = e.value.clone();
                 self.to_free.push(e.value);
-                (LOption::some(old), "file")
+                if has_parse_messages(&old) {
+                    // Only the imports are reused (see `has_parse_messages`).
+                    let cut = slean_elab::language::lean::main::truncate_to_header(old);
+                    (LOption::some(cut), "file-header")
+                } else {
+                    (LOption::some(old), "file")
+                }
             }
             Start::Header(e) => {
                 let cut = slean_elab::language::lean::main::truncate_to_header(e.value.clone());
@@ -451,4 +457,33 @@ fn setup_imports(caps: &[Obj], stx: &lean_types::init::prelude::TSyntax) -> Obj 
     );
     lean_types::init::prelude::Except::<HeaderProcessedSnapshot, SetupImportsResult>::ok(result)
         .into_obj()
+}
+
+/// Whether a command of `snap` logged messages while it was parsed (an unterminated comment, a
+/// parse error). Lean's language processor reuses a command whose new syntax equals the old one
+/// (`Syntax.eqWithInfo`), and a command that failed to parse can have the same syntax after an
+/// edit inside it while its parse error moved: the old message, with its old position, would be
+/// kept (stock Lean v4.36.0 does the same with `--incr-save`/`--incr-load`). Such a file is
+/// processed again from its header (spec 030 FR12).
+fn has_parse_messages(snap: &HeaderParsedSnapshot) -> bool {
+    use lean_types::lean::language::basic::{DiagnosticsApi, SnapshotApi};
+    use lean_types::lean::language::lean::types::{
+        CommandParsedSnapshot, CommandParsedSnapshotApi,
+    };
+    use lean_types::lean::message::MessageLogApi;
+    let check = Closure::from_fn_with(Vec::new(), 2, |_, args| {
+        let seen = args[0].unbox() == Some(1);
+        let cmd = CommandParsedSnapshot::cast_ref(&args[1]);
+        let log = cmd.to_snapshot().diagnostics().msg_log();
+        let logged = log.reported().view().size != &Nat::small(0)
+            || log.unreported().view().size != &Nat::small(0);
+        Obj::boxed(usize::from(seen || logged))
+    });
+    slean_elab::language::lean::main::fold_cmd_snaps_q(
+        snap.clone(),
+        Obj::boxed(0),
+        check.into_obj(),
+    )
+    .get()
+    .is_some_and(|r| r.unbox() == Some(1))
 }
