@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 568416192c32f8c1
+//! ports.txt fingerprint: 001ee871f42c3489
 
 lean_obj::export! {
     module lean_elab = "Lean.Elab";
@@ -11565,6 +11565,69 @@ lean_obj::export! {
     port "_private.Lean.Language.Util.0.Lean.Language.SnapshotTree.trace.go" = crate::language::util::entries::trace_go {
         fn l___private_Lean_Language_Util_0__Lean_Language_SnapshotTree_trace_go(x0: lean_types::lean::language::basic::ReportingRange, x1: lean_types::lean::language::basic::SnapshotTree, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::CoreM<'_>;
         boxed l___private_Lean_Language_Util_0__Lean_Language_SnapshotTree_trace_go___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_elab_builtincommand_pending;
+    port "_private.Lean.Elab.BuiltinCommand.0.Lean.Elab.Command.instEvalExprReduceConfig.evalExpr._lam_0" = crate::derived::_private_lean_elab_builtin_command_0_lean_elab_command_inst_eval_expr_reduce_config_eval_expr_lam_0 {
+        fn l___private_Lean_Elab_BuiltinCommand_0__Lean_Elab_Command_instEvalExprReduceConfig_evalExpr___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: &lean_obj::Obj, x7: void) -> lean_obj::Obj;
+        boxed l___private_Lean_Elab_BuiltinCommand_0__Lean_Elab_Command_instEvalExprReduceConfig_evalExpr___lam__0___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_elab_configeval_basic_pending;
+    port "Lean.Elab.ConfigEval.EvalConfigItem.setConfig'._redArg._lam_0" = crate::derived::lean_elab_config_eval_eval_config_item_set_config_red_arg_lam_0 {
+        fn l_Lean_Elab_ConfigEval_EvalConfigItem_setConfig_x27___redArg___lam__0(x0: lean_obj::Obj, x1: u8, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: &lean_obj::Obj, x6: &lean_obj::Obj, x7: &lean_obj::Obj, x8: &lean_obj::Obj, x9: &lean_obj::Obj, x10: &lean_obj::Obj, x11: void) -> lean_obj::Obj;
+        boxed l_Lean_Elab_ConfigEval_EvalConfigItem_setConfig_x27___redArg___lam__0___boxed;
+    }
+    port "Lean.Elab.ConfigEval.foldConfigM._at_.Lean.Elab.ConfigEval.EvalConfigItem.setConfig.spec_0._redArg" = crate::derived::lean_elab_config_eval_fold_config_m_at_lean_elab_config_eval_eval_config_item_set_config_spec_0_red_arg {
+        fn l_Lean_Elab_ConfigEval_foldConfigM___at___00Lean_Elab_ConfigEval_EvalConfigItem_setConfig_spec__0___redArg(x0: lean_obj::Obj, x1: u8, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: &lean_obj::Obj, x6: &lean_obj::Obj, x7: &lean_obj::Obj, x8: &lean_obj::Obj, x9: &lean_obj::Obj, x10: &lean_obj::Obj, x11: void) -> lean_obj::Obj;
+        boxed l_Lean_Elab_ConfigEval_foldConfigM___at___00Lean_Elab_ConfigEval_EvalConfigItem_setConfig_spec__0___redArg___boxed;
+    }
+    port "Lean.Elab.ConfigEval.foldConfigM._at_.Lean.Elab.ConfigEval.EvalConfigItem.setConfig.spec_0._redArg._lam_0" = crate::derived::lean_elab_config_eval_fold_config_m_at_lean_elab_config_eval_eval_config_item_set_config_spec_0_red_arg_lam_0 {
+        fn l_Lean_Elab_ConfigEval_foldConfigM___at___00Lean_Elab_ConfigEval_EvalConfigItem_setConfig_spec__0___redArg___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Elab.ConfigEval.foldConfigsM._at_.Lean.Elab.ConfigEval.foldConfigM._at_.Lean.Elab.ConfigEval.EvalConfigItem.setConfig.spec_0.spec_1._redArg" = crate::derived::lean_elab_config_eval_fold_configs_m_at_lean_elab_config_eval_fold_config_m_at_lean_elab_config_eval_eval_config_item_set_config_spec_0_spec_1_red_arg {
+        fn l_Lean_Elab_ConfigEval_foldConfigsM___at___00Lean_Elab_ConfigEval_foldConfigM___at___00Lean_Elab_ConfigEval_EvalConfigItem_setConfig_spec__0_spec__1___redArg(x0: lean_obj::Obj, x1: u8, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: &lean_obj::Obj, x7: &lean_obj::Obj, x8: &lean_obj::Obj, x9: &lean_obj::Obj, x10: &lean_obj::Obj, x11: void) -> lean_obj::Obj;
+        boxed l_Lean_Elab_ConfigEval_foldConfigsM___at___00Lean_Elab_ConfigEval_foldConfigM___at___00Lean_Elab_ConfigEval_EvalConfigItem_setConfig_spec__0_spec__1___redArg___boxed;
+    }
+    port "WellFounded.opaqueFix₃._at_.String.Slice.contains._at_.Lean.Elab.ConfigEval.foldConfigM._at_.Lean.Elab.ConfigEval.EvalConfigItem.setConfig.spec_0.spec_0.spec_1._redArg" = crate::derived::well_founded_opaque_fix_at_string_slice_contains_at_lean_elab_config_eval_fold_config_m_at_lean_elab_config_eval_eval_config_item_set_config_spec_0_spec_0_spec_1_red_arg {
+        fn l_WellFounded_opaqueFix_u2083___at___00String_Slice_contains___at___00Lean_Elab_ConfigEval_foldConfigM___at___00Lean_Elab_ConfigEval_EvalConfigItem_setConfig_spec__0_spec__0_spec__1___redArg(x0: &lean_obj::Obj, x1: lean_obj::Obj, x2: u8) -> u8;
+        boxed l_WellFounded_opaqueFix_u2083___at___00String_Slice_contains___at___00Lean_Elab_ConfigEval_foldConfigM___at___00Lean_Elab_ConfigEval_EvalConfigItem_setConfig_spec__0_spec__0_spec__1___redArg___boxed;
+    }
+    port "_private.Init.Data.Array.Basic.0.Array.foldlMUnsafe.fold._at_.Lean.Elab.ConfigEval.foldConfigsM._at_.Lean.Elab.ConfigEval.foldConfigM._at_.Lean.Elab.ConfigEval.EvalConfigItem.setConfig.spec_0.spec_1.spec_3._redArg" = crate::derived::_private_init_data_array_basic_0_array_foldl_munsafe_fold_at_lean_elab_config_eval_fold_configs_m_at_lean_elab_config_eval_fold_config_m_at_lean_elab_config_eval_eval_config_item_set_config_spec_0_spec_1_spec_3_red_arg {
+        fn l___private_Init_Data_Array_Basic_0__Array_foldlMUnsafe_fold___at___00Lean_Elab_ConfigEval_foldConfigsM___at___00Lean_Elab_ConfigEval_foldConfigM___at___00Lean_Elab_ConfigEval_EvalConfigItem_setConfig_spec__0_spec__1_spec__3___redArg(x0: lean_obj::Obj, x1: u8, x2: lean_obj::Obj, x3: &lean_obj::Obj, x4: usize, x5: usize, x6: lean_obj::Obj, x7: &lean_obj::Obj, x8: &lean_obj::Obj, x9: &lean_obj::Obj, x10: &lean_obj::Obj, x11: &lean_obj::Obj, x12: &lean_obj::Obj, x13: void) -> lean_obj::Obj;
+        boxed l___private_Init_Data_Array_Basic_0__Array_foldlMUnsafe_fold___at___00Lean_Elab_ConfigEval_foldConfigsM___at___00Lean_Elab_ConfigEval_foldConfigM___at___00Lean_Elab_ConfigEval_EvalConfigItem_setConfig_spec__0_spec__1_spec__3___redArg___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_elab_configeval_deriveevalexpr_pending;
+    port "Lean.Elab.ConfigEval.EvalExpr.withSimpleEvalExpr._redArg._lam_0" = crate::derived::lean_elab_config_eval_eval_expr_with_simple_eval_expr_red_arg_lam_0 {
+        fn l_Lean_Elab_ConfigEval_EvalExpr_withSimpleEvalExpr___redArg___lam__0(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: &lean_obj::Obj, x7: void) -> lean_obj::Obj;
+        boxed l_Lean_Elab_ConfigEval_EvalExpr_withSimpleEvalExpr___redArg___lam__0___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_elab_configeval_metainstances_pending;
+    port "Lean.Elab.ConfigEval.instEvalTermApplyNewGoals.evalTerm._lam_0" = crate::derived::lean_elab_config_eval_inst_eval_term_apply_new_goals_eval_term_lam_0 {
+        fn l_Lean_Elab_ConfigEval_instEvalTermApplyNewGoals_evalTerm___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: &lean_obj::Obj, x7: &lean_obj::Obj, x8: &lean_obj::Obj, x9: &lean_obj::Obj, x10: &lean_obj::Obj, x11: void) -> lean_obj::Obj;
+        boxed l_Lean_Elab_ConfigEval_instEvalTermApplyNewGoals_evalTerm___lam__0___boxed;
+    }
+    port "Lean.Elab.ConfigEval.instEvalTermEtaStructMode.evalTerm._lam_0" = crate::derived::lean_elab_config_eval_inst_eval_term_eta_struct_mode_eval_term_lam_0 {
+        fn l_Lean_Elab_ConfigEval_instEvalTermEtaStructMode_evalTerm___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: &lean_obj::Obj, x7: &lean_obj::Obj, x8: &lean_obj::Obj, x9: &lean_obj::Obj, x10: &lean_obj::Obj, x11: void) -> lean_obj::Obj;
+        boxed l_Lean_Elab_ConfigEval_instEvalTermEtaStructMode_evalTerm___lam__0___boxed;
+    }
+    port "Lean.Elab.ConfigEval.instEvalTermOccurrences.evalTerm._lam_0" = crate::derived::lean_elab_config_eval_inst_eval_term_occurrences_eval_term_lam_0 {
+        fn l_Lean_Elab_ConfigEval_instEvalTermOccurrences_evalTerm___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: &lean_obj::Obj, x7: &lean_obj::Obj, x8: &lean_obj::Obj, x9: &lean_obj::Obj, x10: &lean_obj::Obj, x11: void) -> lean_obj::Obj;
+        boxed l_Lean_Elab_ConfigEval_instEvalTermOccurrences_evalTerm___lam__0___boxed;
+    }
+    port "Lean.Elab.ConfigEval.instEvalTermTransparencyMode.evalTerm._lam_0" = crate::derived::lean_elab_config_eval_inst_eval_term_transparency_mode_eval_term_lam_0 {
+        fn l_Lean_Elab_ConfigEval_instEvalTermTransparencyMode_evalTerm___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: &lean_obj::Obj, x7: &lean_obj::Obj, x8: &lean_obj::Obj, x9: &lean_obj::Obj, x10: &lean_obj::Obj, x11: void) -> lean_obj::Obj;
+        boxed l_Lean_Elab_ConfigEval_instEvalTermTransparencyMode_evalTerm___lam__0___boxed;
     }
 }
 

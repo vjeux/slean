@@ -19,7 +19,6 @@ lean_obj::import! {
     fn f_l_lean_syntax_traverser_left(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Syntax_Traverser_left";
     fn f_l_statereft_x27_instmonad_redarg(a0: lean_obj::Obj) -> lean_obj::Obj = "l_StateRefT_x27_instMonad___redArg";
     fn f_lean_st_ref_put(a0: &lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "lean_st_ref_put";
-    fn f_lean_st_ref_take(a0: &lean_obj::Obj) -> lean_obj::Obj = "lean_st_ref_take";
     pap fn p_l_lean_core_instmonadcorem_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Core_instMonadCoreM___lam__0___boxed" / 5;
     pap fn p_l_lean_core_instmonadcorem_lam_1_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Core_instMonadCoreM___lam__1___boxed" / 7;
     pap fn p_l_lean_meta_instmonadmetam_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Meta_instMonadMetaM___lam__0___boxed" / 7;
@@ -943,7 +942,7 @@ pub fn d_l_lean_syntax_monadtraverser_goleft_at_00lean_prettyprinter_formatter_v
 ) -> lean_obj::Obj {
     let mut x_1 = p_1.clone();
     let mut _x_2 = lean_obj::Obj::boxed(0);
-    let x_3 = f_lean_st_ref_take(&x_1);
+    let x_3 = lean_obj::lean_h::st_ref_take(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1));
     let x_4 = x_3.ctor().expect("a constructor object").field(0).clone();
     let x_5 = x_3.ctor().expect("a constructor object").field(1).clone();
     let x_6 = {
@@ -997,7 +996,7 @@ pub fn d_l_lean_syntax_monadtraverser_goleft_at_00lean_prettyprinter_parenthesiz
 ) -> lean_obj::Obj {
     let mut x_1 = p_1.clone();
     let mut _x_2 = lean_obj::Obj::boxed(0);
-    let x_3 = f_lean_st_ref_take(&x_1);
+    let x_3 = lean_obj::lean_h::st_ref_take(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1));
     let x_4 = x_3.ctor().expect("a constructor object").field(0).clone();
     let x_5 = x_3.ctor().expect("a constructor object").field(1).clone();
     let x_6 = x_3.ctor().expect("a constructor object").field(2).clone();

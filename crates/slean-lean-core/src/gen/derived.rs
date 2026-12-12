@@ -1010,8 +1010,10 @@ static K_L_LEAN_INSTREPRPROJECTIONFUNCTIONINFO_REPR___REDARG___CLOSED__12: lean_
     lean_obj::Obj,
 > = lean_obj::LeanLazy::new(|| {
     let x_1: lean_obj::Obj = lean_obj::Obj::boxed(13);
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::Int::of_nat(
-        <lean_obj::Nat as lean_obj::Value>::cast_ref(&x_1.clone()),
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::lean_h::nat_to_int(
+        <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
+            &x_1,
+        )),
     ));
     x_2
 });
@@ -1037,8 +1039,10 @@ static K_L_LEAN_INSTREPRPROJECTIONFUNCTIONINFO_REPR___REDARG___CLOSED__15: lean_
     lean_obj::Obj,
 > = lean_obj::LeanLazy::new(|| {
     let x_1: lean_obj::Obj = lean_obj::Obj::boxed(5);
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::Int::of_nat(
-        <lean_obj::Nat as lean_obj::Value>::cast_ref(&x_1.clone()),
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::lean_h::nat_to_int(
+        <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
+            &x_1,
+        )),
     ));
     x_2
 });
@@ -1100,8 +1104,10 @@ static K_L_LEAN_INSTREPRPROJECTIONFUNCTIONINFO_REPR___REDARG___CLOSED__20: lean_
     let x_1: lean_obj::Obj = K_L_LEAN_INSTREPRPROJECTIONFUNCTIONINFO_REPR___REDARG___CLOSED__19
         .get()
         .clone();
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::Int::of_nat(
-        <lean_obj::Nat as lean_obj::Value>::cast_ref(&x_1.clone()),
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::lean_h::nat_to_int(
+        <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
+            &x_1,
+        )),
     ));
     x_2
 });
@@ -1171,8 +1177,10 @@ static K_L_LEAN_INSTREPRPROJECTIONFUNCTIONINFO_REPR___REDARG___CLOSED__7: lean_o
     lean_obj::Obj,
 > = lean_obj::LeanLazy::new(|| {
     let x_1: lean_obj::Obj = lean_obj::Obj::boxed(12);
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::Int::of_nat(
-        <lean_obj::Nat as lean_obj::Value>::cast_ref(&x_1.clone()),
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::lean_h::nat_to_int(
+        <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
+            &x_1,
+        )),
     ));
     x_2
 });

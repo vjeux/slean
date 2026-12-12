@@ -4564,8 +4564,10 @@ static K_L_ARRAY_REPR___AT___00LEAN_META_INSTREPRSIMPCONGRTHEOREM_REPR_SPEC__0__
         K_L_ARRAY_REPR___AT___00LEAN_META_INSTREPRSIMPCONGRTHEOREM_REPR_SPEC__0___CLOSED__5
             .get()
             .clone();
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::Int::of_nat(
-        <lean_obj::Nat as lean_obj::Value>::cast_ref(&x_1.clone()),
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::lean_h::nat_to_int(
+        <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
+            &x_1,
+        )),
     ));
     x_2
 });
@@ -4653,8 +4655,10 @@ static K_L_LEAN_META_SIMP_ARITH_NAT_INSTREPREXPRCNSTR__LEAN_REPR___REDARG___CLOS
 static K_L_LEAN_META_SIMP_ARITH_NAT_INSTREPREXPRCNSTR__LEAN_REPR___REDARG___CLOSED__12:
     lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
     let x_1: lean_obj::Obj = lean_obj::Obj::boxed(7);
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::Int::of_nat(
-        <lean_obj::Nat as lean_obj::Value>::cast_ref(&x_1.clone()),
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::lean_h::nat_to_int(
+        <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
+            &x_1,
+        )),
     ));
     x_2
 });
@@ -4704,8 +4708,10 @@ static K_L_LEAN_META_SIMP_ARITH_NAT_INSTREPREXPRCNSTR__LEAN_REPR___REDARG___CLOS
         K_L_LEAN_META_SIMP_ARITH_NAT_INSTREPREXPRCNSTR__LEAN_REPR___REDARG___CLOSED__16
             .get()
             .clone();
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::Int::of_nat(
-        <lean_obj::Nat as lean_obj::Value>::cast_ref(&x_1.clone()),
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::lean_h::nat_to_int(
+        <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
+            &x_1,
+        )),
     ));
     x_2
 });
@@ -4784,8 +4790,10 @@ static K_L_LEAN_META_SIMP_ARITH_NAT_INSTREPREXPRCNSTR__LEAN_REPR___REDARG___CLOS
 static K_L_LEAN_META_SIMP_ARITH_NAT_INSTREPREXPRCNSTR__LEAN_REPR___REDARG___CLOSED__7:
     lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
     let x_1: lean_obj::Obj = lean_obj::Obj::boxed(6);
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::Int::of_nat(
-        <lean_obj::Nat as lean_obj::Value>::cast_ref(&x_1.clone()),
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::lean_h::nat_to_int(
+        <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
+            &x_1,
+        )),
     ));
     x_2
 });
@@ -4832,8 +4840,10 @@ static K_L_LEAN_META_INSTREPRSIMPCONGRTHEOREM_REPR___REDARG___CLOSED__10: lean_o
     lean_obj::Obj,
 > = lean_obj::LeanLazy::new(|| {
     let x_1: lean_obj::Obj = lean_obj::Obj::boxed(11);
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::Int::of_nat(
-        <lean_obj::Nat as lean_obj::Value>::cast_ref(&x_1.clone()),
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::lean_h::nat_to_int(
+        <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
+            &x_1,
+        )),
     ));
     x_2
 });
@@ -4859,8 +4869,10 @@ static K_L_LEAN_META_INSTREPRSIMPCONGRTHEOREM_REPR___REDARG___CLOSED__13: lean_o
     lean_obj::Obj,
 > = lean_obj::LeanLazy::new(|| {
     let x_1: lean_obj::Obj = lean_obj::Obj::boxed(17);
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::Int::of_nat(
-        <lean_obj::Nat as lean_obj::Value>::cast_ref(&x_1.clone()),
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::lean_h::nat_to_int(
+        <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
+            &x_1,
+        )),
     ));
     x_2
 });
@@ -4886,8 +4898,10 @@ static K_L_LEAN_META_INSTREPRSIMPCONGRTHEOREM_REPR___REDARG___CLOSED__16: lean_o
     lean_obj::Obj,
 > = lean_obj::LeanLazy::new(|| {
     let x_1: lean_obj::Obj = lean_obj::Obj::boxed(12);
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::Int::of_nat(
-        <lean_obj::Nat as lean_obj::Value>::cast_ref(&x_1.clone()),
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::lean_h::nat_to_int(
+        <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
+            &x_1,
+        )),
     ));
     x_2
 });
@@ -4922,8 +4936,10 @@ static K_L_LEAN_META_INSTREPRSIMPCONGRTHEOREM_REPR___REDARG___CLOSED__19: lean_o
     let x_1: lean_obj::Obj = K_L_LEAN_META_INSTREPRSIMPCONGRTHEOREM_REPR___REDARG___CLOSED__18
         .get()
         .clone();
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::Int::of_nat(
-        <lean_obj::Nat as lean_obj::Value>::cast_ref(&x_1.clone()),
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::lean_h::nat_to_int(
+        <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
+            &x_1,
+        )),
     ));
     x_2
 });
@@ -5003,8 +5019,10 @@ static K_L_LEAN_META_INSTREPRSIMPCONGRTHEOREM_REPR___REDARG___CLOSED__7: lean_ob
     lean_obj::Obj,
 > = lean_obj::LeanLazy::new(|| {
     let x_1: lean_obj::Obj = lean_obj::Obj::boxed(15);
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::Int::of_nat(
-        <lean_obj::Nat as lean_obj::Value>::cast_ref(&x_1.clone()),
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::lean_h::nat_to_int(
+        <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
+            &x_1,
+        )),
     ));
     x_2
 });
@@ -5071,8 +5089,10 @@ static K_L_LEAN_META_INSTREPRSIMPCONGRTHEOREMS_REPR___REDARG___CLOSED__4: lean_o
     lean_obj::Obj,
 > = lean_obj::LeanLazy::new(|| {
     let x_1: lean_obj::Obj = lean_obj::Obj::boxed(10);
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::Int::of_nat(
-        <lean_obj::Nat as lean_obj::Value>::cast_ref(&x_1.clone()),
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::lean_h::nat_to_int(
+        <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
+            &x_1,
+        )),
     ));
     x_2
 });
@@ -5135,7 +5155,7 @@ static K_L_LIST_REPR___AT___00LEAN_META_SIMP_ARITH_NAT_INSTREPRPOLYCNSTR__LEAN_R
 /// `List.repr._at_.Lean.Meta.Simp.Arith.Nat.instReprPolyCnstr_lean.repr.spec_0._redArg._closed_5`, a closed term the lambdas read, built once.
 static K_L_LIST_REPR___AT___00LEAN_META_SIMP_ARITH_NAT_INSTREPRPOLYCNSTR__LEAN_REPR_SPEC__0___REDARG___CLOSED__5: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
     let x_1: lean_obj::Obj = K_L_LIST_REPR___AT___00LEAN_META_SIMP_ARITH_NAT_INSTREPRPOLYCNSTR__LEAN_REPR_SPEC__0___REDARG___CLOSED__4.get().clone();
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::Int::of_nat(<lean_obj::Nat as lean_obj::Value>::cast_ref(&x_1.clone())));
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::lean_h::nat_to_int(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1))));
     x_2
 });
 /// `List.repr._at_.Lean.Meta.Simp.Arith.Nat.instReprPolyCnstr_lean.repr.spec_0._redArg._closed_6`, a closed term the lambdas read, built once.
@@ -5175,7 +5195,7 @@ static K_L_LIST_REPR___AT___00PROD_REPR___AT___00LIST_REPR___AT___00LEAN_META_IN
 /// `List.repr._at_.Prod.repr._at_.List.repr._at_.Lean.Meta.instReprSimpCongrTheorems.repr.spec_1.spec_2.spec_6._redArg._closed_4`, a closed term the lambdas read, built once.
 static K_L_LIST_REPR___AT___00PROD_REPR___AT___00LIST_REPR___AT___00LEAN_META_INSTREPRSIMPCONGRTHEOREMS_REPR_SPEC__1_SPEC__2_SPEC__6___REDARG___CLOSED__4: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
     let x_1: lean_obj::Obj = K_L_LIST_REPR___AT___00PROD_REPR___AT___00LIST_REPR___AT___00LEAN_META_INSTREPRSIMPCONGRTHEOREMS_REPR_SPEC__1_SPEC__2_SPEC__6___REDARG___CLOSED__3.get().clone();
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::Int::of_nat(<lean_obj::Nat as lean_obj::Value>::cast_ref(&x_1.clone())));
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::lean_h::nat_to_int(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1))));
     x_2
 });
 /// `List.repr._at_.Prod.repr._at_.List.repr._at_.Lean.Meta.instReprSimpCongrTheorems.repr.spec_1.spec_2.spec_6._redArg._closed_5`, a closed term the lambdas read, built once.
@@ -5210,7 +5230,7 @@ static K_L_PROD_REPR___AT___00LIST_REPR___AT___00LEAN_META_SIMP_ARITH_NAT_INSTRE
 /// `Prod.repr._at_.List.repr._at_.Lean.Meta.Simp.Arith.Nat.instReprPolyCnstr_lean.repr.spec_0.spec_0._redArg._closed_4`, a closed term the lambdas read, built once.
 static K_L_PROD_REPR___AT___00LIST_REPR___AT___00LEAN_META_SIMP_ARITH_NAT_INSTREPRPOLYCNSTR__LEAN_REPR_SPEC__0_SPEC__0___REDARG___CLOSED__4: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
     let x_1: lean_obj::Obj = K_L_PROD_REPR___AT___00LIST_REPR___AT___00LEAN_META_SIMP_ARITH_NAT_INSTREPRPOLYCNSTR__LEAN_REPR_SPEC__0_SPEC__0___REDARG___CLOSED__3.get().clone();
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::Int::of_nat(<lean_obj::Nat as lean_obj::Value>::cast_ref(&x_1.clone())));
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::lean_h::nat_to_int(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1))));
     x_2
 });
 /// `Prod.repr._at_.List.repr._at_.Lean.Meta.Simp.Arith.Nat.instReprPolyCnstr_lean.repr.spec_0.spec_0._redArg._closed_5`, a closed term the lambdas read, built once.
@@ -5244,7 +5264,7 @@ static K_L_PROD_REPR___AT___00LIST_REPR___AT___00LEAN_META_INSTREPRSIMPCONGRTHEO
 /// `Prod.repr._at_.List.repr._at_.Lean.Meta.instReprSimpCongrTheorems.repr.spec_1.spec_2._redArg._closed_3`, a closed term the lambdas read, built once.
 static K_L_PROD_REPR___AT___00LIST_REPR___AT___00LEAN_META_INSTREPRSIMPCONGRTHEOREMS_REPR_SPEC__1_SPEC__2___REDARG___CLOSED__3: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
     let x_1: lean_obj::Obj = K_L_PROD_REPR___AT___00LIST_REPR___AT___00LEAN_META_INSTREPRSIMPCONGRTHEOREMS_REPR_SPEC__1_SPEC__2___REDARG___CLOSED__2.get().clone();
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::Int::of_nat(<lean_obj::Nat as lean_obj::Value>::cast_ref(&x_1.clone())));
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::lean_h::nat_to_int(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1))));
     x_2
 });
 /// `Prod.repr._at_.List.repr._at_.Lean.Meta.instReprSimpCongrTheorems.repr.spec_1.spec_2._redArg._closed_4`, a closed term the lambdas read, built once.
@@ -5294,7 +5314,7 @@ static K_L___PRIVATE_LEAN_META_TACTIC_SIMP_BUILTINSIMPROCS_BITVEC_0__BITVEC_INST
 /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.BitVec.0.BitVec.instReprLiteral.repr._redArg._closed_12`, a closed term the lambdas read, built once.
 static K_L___PRIVATE_LEAN_META_TACTIC_SIMP_BUILTINSIMPROCS_BITVEC_0__BITVEC_INSTREPRLITERAL_REPR___REDARG___CLOSED__12: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
     let x_1: lean_obj::Obj = lean_obj::Obj::boxed(9);
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::Int::of_nat(<lean_obj::Nat as lean_obj::Value>::cast_ref(&x_1.clone())));
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::lean_h::nat_to_int(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1))));
     x_2
 });
 /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.BitVec.0.BitVec.instReprLiteral.repr._redArg._closed_13`, a closed term the lambdas read, built once.
@@ -5311,7 +5331,7 @@ static K_L___PRIVATE_LEAN_META_TACTIC_SIMP_BUILTINSIMPROCS_BITVEC_0__BITVEC_INST
 /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.BitVec.0.BitVec.instReprLiteral.repr._redArg._closed_15`, a closed term the lambdas read, built once.
 static K_L___PRIVATE_LEAN_META_TACTIC_SIMP_BUILTINSIMPROCS_BITVEC_0__BITVEC_INSTREPRLITERAL_REPR___REDARG___CLOSED__15: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
     let x_1: lean_obj::Obj = K_L___PRIVATE_LEAN_META_TACTIC_SIMP_BUILTINSIMPROCS_BITVEC_0__BITVEC_INSTREPRLITERAL_REPR___REDARG___CLOSED__14.get().clone();
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::Int::of_nat(<lean_obj::Nat as lean_obj::Value>::cast_ref(&x_1.clone())));
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::lean_h::nat_to_int(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1))));
     x_2
 });
 /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.BitVec.0.BitVec.instReprLiteral.repr._redArg._closed_16`, a closed term the lambdas read, built once.
@@ -5360,7 +5380,7 @@ static K_L___PRIVATE_LEAN_META_TACTIC_SIMP_BUILTINSIMPROCS_BITVEC_0__BITVEC_INST
 /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.BitVec.0.BitVec.instReprLiteral.repr._redArg._closed_7`, a closed term the lambdas read, built once.
 static K_L___PRIVATE_LEAN_META_TACTIC_SIMP_BUILTINSIMPROCS_BITVEC_0__BITVEC_INSTREPRLITERAL_REPR___REDARG___CLOSED__7: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
     let x_1: lean_obj::Obj = lean_obj::Obj::boxed(5);
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::Int::of_nat(<lean_obj::Nat as lean_obj::Value>::cast_ref(&x_1.clone())));
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::lean_h::nat_to_int(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1))));
     x_2
 });
 /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.BitVec.0.BitVec.instReprLiteral.repr._redArg._closed_8`, a closed term the lambdas read, built once.
@@ -5415,7 +5435,7 @@ static K_L___PRIVATE_LEAN_META_TACTIC_SIMP_BUILTINSIMPROCS_FIN_0__FIN_INSTREPRVA
 /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0.Fin.instReprValue.repr._redArg._closed_12`, a closed term the lambdas read, built once.
 static K_L___PRIVATE_LEAN_META_TACTIC_SIMP_BUILTINSIMPROCS_FIN_0__FIN_INSTREPRVALUE_REPR___REDARG___CLOSED__12: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
     let x_1: lean_obj::Obj = lean_obj::Obj::boxed(9);
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::Int::of_nat(<lean_obj::Nat as lean_obj::Value>::cast_ref(&x_1.clone())));
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::lean_h::nat_to_int(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1))));
     x_2
 });
 /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0.Fin.instReprValue.repr._redArg._closed_13`, a closed term the lambdas read, built once.
@@ -5432,7 +5452,7 @@ static K_L___PRIVATE_LEAN_META_TACTIC_SIMP_BUILTINSIMPROCS_FIN_0__FIN_INSTREPRVA
 /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0.Fin.instReprValue.repr._redArg._closed_15`, a closed term the lambdas read, built once.
 static K_L___PRIVATE_LEAN_META_TACTIC_SIMP_BUILTINSIMPROCS_FIN_0__FIN_INSTREPRVALUE_REPR___REDARG___CLOSED__15: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
     let x_1: lean_obj::Obj = K_L___PRIVATE_LEAN_META_TACTIC_SIMP_BUILTINSIMPROCS_FIN_0__FIN_INSTREPRVALUE_REPR___REDARG___CLOSED__14.get().clone();
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::Int::of_nat(<lean_obj::Nat as lean_obj::Value>::cast_ref(&x_1.clone())));
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::lean_h::nat_to_int(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1))));
     x_2
 });
 /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0.Fin.instReprValue.repr._redArg._closed_16`, a closed term the lambdas read, built once.
@@ -5481,7 +5501,7 @@ static K_L___PRIVATE_LEAN_META_TACTIC_SIMP_BUILTINSIMPROCS_FIN_0__FIN_INSTREPRVA
 /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0.Fin.instReprValue.repr._redArg._closed_7`, a closed term the lambdas read, built once.
 static K_L___PRIVATE_LEAN_META_TACTIC_SIMP_BUILTINSIMPROCS_FIN_0__FIN_INSTREPRVALUE_REPR___REDARG___CLOSED__7: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
     let x_1: lean_obj::Obj = lean_obj::Obj::boxed(5);
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::Int::of_nat(<lean_obj::Nat as lean_obj::Value>::cast_ref(&x_1.clone())));
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::lean_h::nat_to_int(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1))));
     x_2
 });
 /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0.Fin.instReprValue.repr._redArg._closed_8`, a closed term the lambdas read, built once.

@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 918843cca5829199
+//! ports.txt fingerprint: 0dab775dbaff48be
 
 lean_obj::export! {
     module lake_build_actions = "Lake.Build.Actions";
@@ -17111,6 +17111,22 @@ lean_obj::export! {
     pending lake_config_script_pending;
     global l_Lake_instInhabitedScript = crate::gen_constants::c_l_lake_instinhabitedscript;
     global l_Lake_instInhabitedScript_default = crate::gen_constants::c_l_lake_instinhabitedscript_default;
+}
+
+lean_obj::export! {
+    pending lake_load_lean_elab_pending;
+    port "_private.Lake.Load.Lean.Elab.0.Lake.instToJsonConfigTrace.toJson" = crate::derived::_private_lake_load_lean_elab_0_lake_inst_to_json_config_trace_to_json {
+        fn l___private_Lake_Load_Lean_Elab_0__Lake_instToJsonConfigTrace_toJson(x0: lean_obj::Obj) -> lean_types::lean::data::json::basic::Json;
+    }
+    port "Lean.NameMap.toJson._at_._private.Lake.Load.Lean.Elab.0.Lake.instToJsonConfigTrace.toJson.spec_0" = crate::derived::lean_name_map_to_json_at_private_lake_load_lean_elab_0_lake_inst_to_json_config_trace_to_json_spec_0 {
+        fn l_Lean_NameMap_toJson___at___00__private_Lake_Load_Lean_Elab_0__Lake_instToJsonConfigTrace_toJson_spec__0(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Std.DTreeMap.Internal.Impl.foldlM._at_.Std.DTreeMap.Internal.Impl.foldl._at_.Lean.NameMap.toJson._at_._private.Lake.Load.Lean.Elab.0.Lake.instToJsonConfigTrace.toJson.spec_0.spec_1.spec_3" = crate::derived::std_dtree_map_internal_impl_foldl_m_at_std_dtree_map_internal_impl_foldl_at_lean_name_map_to_json_at_private_lake_load_lean_elab_0_lake_inst_to_json_config_trace_to_json_spec_0_spec_1_spec_3 {
+        fn l_Std_DTreeMap_Internal_Impl_foldlM___at___00Std_DTreeMap_Internal_Impl_foldl___at___00Lean_NameMap_toJson___at___00__private_Lake_Load_Lean_Elab_0__Lake_instToJsonConfigTrace_toJson_spec__0_spec__1_spec__3(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Std.DTreeMap.Internal.Impl.insert!._at_.Lean.NameMap.toJson._at_._private.Lake.Load.Lean.Elab.0.Lake.instToJsonConfigTrace.toJson.spec_0.spec_0._redArg" = crate::derived::std_dtree_map_internal_impl_insert_at_lean_name_map_to_json_at_private_lake_load_lean_elab_0_lake_inst_to_json_config_trace_to_json_spec_0_spec_0_red_arg {
+        fn l_Std_DTreeMap_Internal_Impl_insert_x21___at___00Lean_NameMap_toJson___at___00__private_Lake_Load_Lean_Elab_0__Lake_instToJsonConfigTrace_toJson_spec__0_spec__0___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
 }
 
 lean_obj::export! {

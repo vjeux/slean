@@ -68,7 +68,6 @@ lean_obj::import! {
     fn f_lean_float_of_nat(a0: lean_obj::Obj) -> f64 = "lean_float_of_nat";
     fn f_lean_st_ref_get(a0: &lean_obj::Obj) -> lean_obj::Obj = "lean_st_ref_get";
     fn f_lean_st_ref_put(a0: &lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "lean_st_ref_put";
-    fn f_lean_st_ref_take(a0: &lean_obj::Obj) -> lean_obj::Obj = "lean_st_ref_take";
     pap fn p_l_id_instmonad_lam_0_0() -> lean_obj::closure::Closure = "l_Id_instMonad___lam__0" / 4;
     pap fn p_l_id_instmonad_lam_1_boxed_0() -> lean_obj::closure::Closure = "l_Id_instMonad___lam__1___boxed" / 4;
     pap fn p_l_id_instmonad_lam_2_boxed_0() -> lean_obj::closure::Closure = "l_Id_instMonad___lam__2___boxed" / 2;
@@ -2512,7 +2511,9 @@ pub fn d_l_lean_core_instantiatetypelevelparams_redarg(
                     let mut x_5 = x_3.clone();
                     let x_6 =
                         f_l_lean_constantval_instantiatetypelevelparams(x_1.clone(), x_2.clone());
-                    let x_7 = f_lean_st_ref_take(&x_5);
+                    let x_7 = lean_obj::lean_h::st_ref_take(
+                        std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_5),
+                    );
                     let x_8 = x_7.ctor().expect("a constructor object").field(5).clone();
                     let x_9 = x_7.ctor().expect("a constructor object").field(0).clone();
                     let x_10 = x_7.ctor().expect("a constructor object").field(1).clone();
@@ -2567,7 +2568,8 @@ pub fn d_l_lean_core_instantiatetypelevelparams_redarg(
         _ => {
             let mut x_5 = x_3.clone();
             let x_6 = f_l_lean_constantval_instantiatetypelevelparams(x_1.clone(), x_2.clone());
-            let x_7 = f_lean_st_ref_take(&x_5);
+            let x_7 =
+                lean_obj::lean_h::st_ref_take(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_5));
             let x_8 = x_7.ctor().expect("a constructor object").field(5).clone();
             let x_9 = x_7.ctor().expect("a constructor object").field(0).clone();
             let x_10 = x_7.ctor().expect("a constructor object").field(1).clone();
@@ -2952,7 +2954,9 @@ pub fn d_l_lean_logat_at_00lean_log_at_00lean_logerror_at_00lean_core_wrapasynca
                                             .u8(1, x_10)
                                             .u8(2, x_4)
                                             .finish();
-                                            let x_22 = f_lean_st_ref_take(&x_16);
+                                            let x_22 = lean_obj::lean_h::st_ref_take(
+                                                std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_16),
+                                            );
                                             let x_23 = x_22
                                                 .ctor()
                                                 .expect("a constructor object")
@@ -3095,7 +3099,7 @@ pub fn d_l_lean_logat_at_00lean_log_at_00lean_logerror_at_00lean_core_wrapasynca
                                                     .u8(1, x_10)
                                                     .u8(2, x_4)
                                                     .finish();
-                                                    let x_22 = f_lean_st_ref_take(&x_16);
+                                                    let x_22 = lean_obj::lean_h::st_ref_take(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_16));
                                                     let x_23 = x_22
                                                         .ctor()
                                                         .expect("a constructor object")
@@ -3263,7 +3267,9 @@ pub fn d_l_lean_logat_at_00lean_log_at_00lean_logerror_at_00lean_core_wrapasynca
                                             .u8(1, x_10)
                                             .u8(2, x_4)
                                             .finish();
-                                            let x_22 = f_lean_st_ref_take(&x_16);
+                                            let x_22 = lean_obj::lean_h::st_ref_take(
+                                                std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_16),
+                                            );
                                             let x_23 = x_22
                                                 .ctor()
                                                 .expect("a constructor object")
@@ -3406,7 +3412,7 @@ pub fn d_l_lean_logat_at_00lean_log_at_00lean_logerror_at_00lean_core_wrapasynca
                                                     .u8(1, x_10)
                                                     .u8(2, x_4)
                                                     .finish();
-                                                    let x_22 = f_lean_st_ref_take(&x_16);
+                                                    let x_22 = lean_obj::lean_h::st_ref_take(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_16));
                                                     let x_23 = x_22
                                                         .ctor()
                                                         .expect("a constructor object")
@@ -3589,7 +3595,9 @@ pub fn d_l_lean_logat_at_00lean_log_at_00lean_logerror_at_00lean_core_wrapasynca
                                             .u8(1, x_10)
                                             .u8(2, x_4)
                                             .finish();
-                                            let x_22 = f_lean_st_ref_take(&x_16);
+                                            let x_22 = lean_obj::lean_h::st_ref_take(
+                                                std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_16),
+                                            );
                                             let x_23 = x_22
                                                 .ctor()
                                                 .expect("a constructor object")
@@ -3732,7 +3740,7 @@ pub fn d_l_lean_logat_at_00lean_log_at_00lean_logerror_at_00lean_core_wrapasynca
                                                     .u8(1, x_10)
                                                     .u8(2, x_4)
                                                     .finish();
-                                                    let x_22 = f_lean_st_ref_take(&x_16);
+                                                    let x_22 = lean_obj::lean_h::st_ref_take(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_16));
                                                     let x_23 = x_22
                                                         .ctor()
                                                         .expect("a constructor object")
@@ -3900,7 +3908,9 @@ pub fn d_l_lean_logat_at_00lean_log_at_00lean_logerror_at_00lean_core_wrapasynca
                                             .u8(1, x_10)
                                             .u8(2, x_4)
                                             .finish();
-                                            let x_22 = f_lean_st_ref_take(&x_16);
+                                            let x_22 = lean_obj::lean_h::st_ref_take(
+                                                std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_16),
+                                            );
                                             let x_23 = x_22
                                                 .ctor()
                                                 .expect("a constructor object")
@@ -4043,7 +4053,7 @@ pub fn d_l_lean_logat_at_00lean_log_at_00lean_logerror_at_00lean_core_wrapasynca
                                                     .u8(1, x_10)
                                                     .u8(2, x_4)
                                                     .finish();
-                                                    let x_22 = f_lean_st_ref_take(&x_16);
+                                                    let x_22 = lean_obj::lean_h::st_ref_take(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_16));
                                                     let x_23 = x_22
                                                         .ctor()
                                                         .expect("a constructor object")
@@ -4265,7 +4275,7 @@ pub fn d_l_lean_logat_at_00lean_log_at_00lean_logerror_at_00lean_core_wrapasynca
                                                     .u8(1, x_10)
                                                     .u8(2, x_4)
                                                     .finish();
-                                                    let x_22 = f_lean_st_ref_take(&x_16);
+                                                    let x_22 = lean_obj::lean_h::st_ref_take(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_16));
                                                     let x_23 = x_22
                                                         .ctor()
                                                         .expect("a constructor object")
@@ -4414,7 +4424,14 @@ pub fn d_l_lean_logat_at_00lean_log_at_00lean_logerror_at_00lean_core_wrapasynca
                                                             .u8(1, x_10)
                                                             .u8(2, x_4)
                                                             .finish();
-                                                            let x_22 = f_lean_st_ref_take(&x_16);
+                                                            let x_22 =
+                                                                lean_obj::lean_h::st_ref_take(
+                                                                    std::borrow::Borrow::<
+                                                                        lean_obj::Obj,
+                                                                    >::borrow(
+                                                                        &x_16
+                                                                    ),
+                                                                );
                                                             let x_23 = x_22
                                                                 .ctor()
                                                                 .expect("a constructor object")
@@ -4599,7 +4616,7 @@ pub fn d_l_lean_logat_at_00lean_log_at_00lean_logerror_at_00lean_core_wrapasynca
                                                     .u8(1, x_10)
                                                     .u8(2, x_4)
                                                     .finish();
-                                                    let x_22 = f_lean_st_ref_take(&x_16);
+                                                    let x_22 = lean_obj::lean_h::st_ref_take(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_16));
                                                     let x_23 = x_22
                                                         .ctor()
                                                         .expect("a constructor object")
@@ -4748,7 +4765,14 @@ pub fn d_l_lean_logat_at_00lean_log_at_00lean_logerror_at_00lean_core_wrapasynca
                                                             .u8(1, x_10)
                                                             .u8(2, x_4)
                                                             .finish();
-                                                            let x_22 = f_lean_st_ref_take(&x_16);
+                                                            let x_22 =
+                                                                lean_obj::lean_h::st_ref_take(
+                                                                    std::borrow::Borrow::<
+                                                                        lean_obj::Obj,
+                                                                    >::borrow(
+                                                                        &x_16
+                                                                    ),
+                                                                );
                                                             let x_23 = x_22
                                                                 .ctor()
                                                                 .expect("a constructor object")
@@ -4947,7 +4971,7 @@ pub fn d_l_lean_logat_at_00lean_log_at_00lean_logerror_at_00lean_core_wrapasynca
                                                     .u8(1, x_10)
                                                     .u8(2, x_4)
                                                     .finish();
-                                                    let x_22 = f_lean_st_ref_take(&x_16);
+                                                    let x_22 = lean_obj::lean_h::st_ref_take(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_16));
                                                     let x_23 = x_22
                                                         .ctor()
                                                         .expect("a constructor object")
@@ -5096,7 +5120,14 @@ pub fn d_l_lean_logat_at_00lean_log_at_00lean_logerror_at_00lean_core_wrapasynca
                                                             .u8(1, x_10)
                                                             .u8(2, x_4)
                                                             .finish();
-                                                            let x_22 = f_lean_st_ref_take(&x_16);
+                                                            let x_22 =
+                                                                lean_obj::lean_h::st_ref_take(
+                                                                    std::borrow::Borrow::<
+                                                                        lean_obj::Obj,
+                                                                    >::borrow(
+                                                                        &x_16
+                                                                    ),
+                                                                );
                                                             let x_23 = x_22
                                                                 .ctor()
                                                                 .expect("a constructor object")
@@ -5281,7 +5312,7 @@ pub fn d_l_lean_logat_at_00lean_log_at_00lean_logerror_at_00lean_core_wrapasynca
                                                     .u8(1, x_10)
                                                     .u8(2, x_4)
                                                     .finish();
-                                                    let x_22 = f_lean_st_ref_take(&x_16);
+                                                    let x_22 = lean_obj::lean_h::st_ref_take(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_16));
                                                     let x_23 = x_22
                                                         .ctor()
                                                         .expect("a constructor object")
@@ -5430,7 +5461,14 @@ pub fn d_l_lean_logat_at_00lean_log_at_00lean_logerror_at_00lean_core_wrapasynca
                                                             .u8(1, x_10)
                                                             .u8(2, x_4)
                                                             .finish();
-                                                            let x_22 = f_lean_st_ref_take(&x_16);
+                                                            let x_22 =
+                                                                lean_obj::lean_h::st_ref_take(
+                                                                    std::borrow::Borrow::<
+                                                                        lean_obj::Obj,
+                                                                    >::borrow(
+                                                                        &x_16
+                                                                    ),
+                                                                );
                                                             let x_23 = x_22
                                                                 .ctor()
                                                                 .expect("a constructor object")
@@ -5651,7 +5689,7 @@ pub fn d_l_lean_logat_at_00lean_log_at_00lean_logerror_at_00lean_core_wrapasynca
                                                     .u8(1, x_10)
                                                     .u8(2, x_4)
                                                     .finish();
-                                                    let x_22 = f_lean_st_ref_take(&x_16);
+                                                    let x_22 = lean_obj::lean_h::st_ref_take(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_16));
                                                     let x_23 = x_22
                                                         .ctor()
                                                         .expect("a constructor object")
@@ -5800,7 +5838,14 @@ pub fn d_l_lean_logat_at_00lean_log_at_00lean_logerror_at_00lean_core_wrapasynca
                                                             .u8(1, x_10)
                                                             .u8(2, x_4)
                                                             .finish();
-                                                            let x_22 = f_lean_st_ref_take(&x_16);
+                                                            let x_22 =
+                                                                lean_obj::lean_h::st_ref_take(
+                                                                    std::borrow::Borrow::<
+                                                                        lean_obj::Obj,
+                                                                    >::borrow(
+                                                                        &x_16
+                                                                    ),
+                                                                );
                                                             let x_23 = x_22
                                                                 .ctor()
                                                                 .expect("a constructor object")
@@ -5985,7 +6030,7 @@ pub fn d_l_lean_logat_at_00lean_log_at_00lean_logerror_at_00lean_core_wrapasynca
                                                     .u8(1, x_10)
                                                     .u8(2, x_4)
                                                     .finish();
-                                                    let x_22 = f_lean_st_ref_take(&x_16);
+                                                    let x_22 = lean_obj::lean_h::st_ref_take(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_16));
                                                     let x_23 = x_22
                                                         .ctor()
                                                         .expect("a constructor object")
@@ -6134,7 +6179,14 @@ pub fn d_l_lean_logat_at_00lean_log_at_00lean_logerror_at_00lean_core_wrapasynca
                                                             .u8(1, x_10)
                                                             .u8(2, x_4)
                                                             .finish();
-                                                            let x_22 = f_lean_st_ref_take(&x_16);
+                                                            let x_22 =
+                                                                lean_obj::lean_h::st_ref_take(
+                                                                    std::borrow::Borrow::<
+                                                                        lean_obj::Obj,
+                                                                    >::borrow(
+                                                                        &x_16
+                                                                    ),
+                                                                );
                                                             let x_23 = x_22
                                                                 .ctor()
                                                                 .expect("a constructor object")
@@ -6333,7 +6385,7 @@ pub fn d_l_lean_logat_at_00lean_log_at_00lean_logerror_at_00lean_core_wrapasynca
                                                     .u8(1, x_10)
                                                     .u8(2, x_4)
                                                     .finish();
-                                                    let x_22 = f_lean_st_ref_take(&x_16);
+                                                    let x_22 = lean_obj::lean_h::st_ref_take(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_16));
                                                     let x_23 = x_22
                                                         .ctor()
                                                         .expect("a constructor object")
@@ -6482,7 +6534,14 @@ pub fn d_l_lean_logat_at_00lean_log_at_00lean_logerror_at_00lean_core_wrapasynca
                                                             .u8(1, x_10)
                                                             .u8(2, x_4)
                                                             .finish();
-                                                            let x_22 = f_lean_st_ref_take(&x_16);
+                                                            let x_22 =
+                                                                lean_obj::lean_h::st_ref_take(
+                                                                    std::borrow::Borrow::<
+                                                                        lean_obj::Obj,
+                                                                    >::borrow(
+                                                                        &x_16
+                                                                    ),
+                                                                );
                                                             let x_23 = x_22
                                                                 .ctor()
                                                                 .expect("a constructor object")
@@ -6667,7 +6726,7 @@ pub fn d_l_lean_logat_at_00lean_log_at_00lean_logerror_at_00lean_core_wrapasynca
                                                     .u8(1, x_10)
                                                     .u8(2, x_4)
                                                     .finish();
-                                                    let x_22 = f_lean_st_ref_take(&x_16);
+                                                    let x_22 = lean_obj::lean_h::st_ref_take(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_16));
                                                     let x_23 = x_22
                                                         .ctor()
                                                         .expect("a constructor object")
@@ -6816,7 +6875,14 @@ pub fn d_l_lean_logat_at_00lean_log_at_00lean_logerror_at_00lean_core_wrapasynca
                                                             .u8(1, x_10)
                                                             .u8(2, x_4)
                                                             .finish();
-                                                            let x_22 = f_lean_st_ref_take(&x_16);
+                                                            let x_22 =
+                                                                lean_obj::lean_h::st_ref_take(
+                                                                    std::borrow::Borrow::<
+                                                                        lean_obj::Obj,
+                                                                    >::borrow(
+                                                                        &x_16
+                                                                    ),
+                                                                );
                                                             let x_23 = x_22
                                                                 .ctor()
                                                                 .expect("a constructor object")
@@ -7051,7 +7117,7 @@ pub fn d_l_lean_logat_at_00lean_log_at_00lean_logerror_at_00lean_core_wrapasynca
                                                     .u8(1, x_10)
                                                     .u8(2, x_4)
                                                     .finish();
-                                                    let x_22 = f_lean_st_ref_take(&x_16);
+                                                    let x_22 = lean_obj::lean_h::st_ref_take(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_16));
                                                     let x_23 = x_22
                                                         .ctor()
                                                         .expect("a constructor object")
@@ -7200,7 +7266,14 @@ pub fn d_l_lean_logat_at_00lean_log_at_00lean_logerror_at_00lean_core_wrapasynca
                                                             .u8(1, x_10)
                                                             .u8(2, x_4)
                                                             .finish();
-                                                            let x_22 = f_lean_st_ref_take(&x_16);
+                                                            let x_22 =
+                                                                lean_obj::lean_h::st_ref_take(
+                                                                    std::borrow::Borrow::<
+                                                                        lean_obj::Obj,
+                                                                    >::borrow(
+                                                                        &x_16
+                                                                    ),
+                                                                );
                                                             let x_23 = x_22
                                                                 .ctor()
                                                                 .expect("a constructor object")
@@ -7385,7 +7458,7 @@ pub fn d_l_lean_logat_at_00lean_log_at_00lean_logerror_at_00lean_core_wrapasynca
                                                     .u8(1, x_10)
                                                     .u8(2, x_4)
                                                     .finish();
-                                                    let x_22 = f_lean_st_ref_take(&x_16);
+                                                    let x_22 = lean_obj::lean_h::st_ref_take(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_16));
                                                     let x_23 = x_22
                                                         .ctor()
                                                         .expect("a constructor object")
@@ -7534,7 +7607,14 @@ pub fn d_l_lean_logat_at_00lean_log_at_00lean_logerror_at_00lean_core_wrapasynca
                                                             .u8(1, x_10)
                                                             .u8(2, x_4)
                                                             .finish();
-                                                            let x_22 = f_lean_st_ref_take(&x_16);
+                                                            let x_22 =
+                                                                lean_obj::lean_h::st_ref_take(
+                                                                    std::borrow::Borrow::<
+                                                                        lean_obj::Obj,
+                                                                    >::borrow(
+                                                                        &x_16
+                                                                    ),
+                                                                );
                                                             let x_23 = x_22
                                                                 .ctor()
                                                                 .expect("a constructor object")
@@ -7733,7 +7813,7 @@ pub fn d_l_lean_logat_at_00lean_log_at_00lean_logerror_at_00lean_core_wrapasynca
                                                     .u8(1, x_10)
                                                     .u8(2, x_4)
                                                     .finish();
-                                                    let x_22 = f_lean_st_ref_take(&x_16);
+                                                    let x_22 = lean_obj::lean_h::st_ref_take(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_16));
                                                     let x_23 = x_22
                                                         .ctor()
                                                         .expect("a constructor object")
@@ -7882,7 +7962,14 @@ pub fn d_l_lean_logat_at_00lean_log_at_00lean_logerror_at_00lean_core_wrapasynca
                                                             .u8(1, x_10)
                                                             .u8(2, x_4)
                                                             .finish();
-                                                            let x_22 = f_lean_st_ref_take(&x_16);
+                                                            let x_22 =
+                                                                lean_obj::lean_h::st_ref_take(
+                                                                    std::borrow::Borrow::<
+                                                                        lean_obj::Obj,
+                                                                    >::borrow(
+                                                                        &x_16
+                                                                    ),
+                                                                );
                                                             let x_23 = x_22
                                                                 .ctor()
                                                                 .expect("a constructor object")
@@ -8067,7 +8154,7 @@ pub fn d_l_lean_logat_at_00lean_log_at_00lean_logerror_at_00lean_core_wrapasynca
                                                     .u8(1, x_10)
                                                     .u8(2, x_4)
                                                     .finish();
-                                                    let x_22 = f_lean_st_ref_take(&x_16);
+                                                    let x_22 = lean_obj::lean_h::st_ref_take(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_16));
                                                     let x_23 = x_22
                                                         .ctor()
                                                         .expect("a constructor object")
@@ -8216,7 +8303,14 @@ pub fn d_l_lean_logat_at_00lean_log_at_00lean_logerror_at_00lean_core_wrapasynca
                                                             .u8(1, x_10)
                                                             .u8(2, x_4)
                                                             .finish();
-                                                            let x_22 = f_lean_st_ref_take(&x_16);
+                                                            let x_22 =
+                                                                lean_obj::lean_h::st_ref_take(
+                                                                    std::borrow::Borrow::<
+                                                                        lean_obj::Obj,
+                                                                    >::borrow(
+                                                                        &x_16
+                                                                    ),
+                                                                );
                                                             let x_23 = x_22
                                                                 .ctor()
                                                                 .expect("a constructor object")
@@ -8453,7 +8547,14 @@ pub fn d_l_lean_logat_at_00lean_log_at_00lean_logerror_at_00lean_core_wrapasynca
                                                             .u8(1, x_10)
                                                             .u8(2, x_4)
                                                             .finish();
-                                                            let x_22 = f_lean_st_ref_take(&x_16);
+                                                            let x_22 =
+                                                                lean_obj::lean_h::st_ref_take(
+                                                                    std::borrow::Borrow::<
+                                                                        lean_obj::Obj,
+                                                                    >::borrow(
+                                                                        &x_16
+                                                                    ),
+                                                                );
                                                             let x_23 = x_22
                                                                 .ctor()
                                                                 .expect("a constructor object")
@@ -8619,8 +8720,7 @@ pub fn d_l_lean_logat_at_00lean_log_at_00lean_logerror_at_00lean_core_wrapasynca
                                                                         .u8(1, x_10)
                                                                         .u8(2, x_4)
                                                                         .finish();
-                                                                    let x_22 =
-                                                                        f_lean_st_ref_take(&x_16);
+                                                                    let x_22 = lean_obj::lean_h::st_ref_take(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_16));
                                                                     let x_23 = x_22
                                                                         .ctor()
                                                                         .expect(
@@ -8838,7 +8938,14 @@ pub fn d_l_lean_logat_at_00lean_log_at_00lean_logerror_at_00lean_core_wrapasynca
                                                             .u8(1, x_10)
                                                             .u8(2, x_4)
                                                             .finish();
-                                                            let x_22 = f_lean_st_ref_take(&x_16);
+                                                            let x_22 =
+                                                                lean_obj::lean_h::st_ref_take(
+                                                                    std::borrow::Borrow::<
+                                                                        lean_obj::Obj,
+                                                                    >::borrow(
+                                                                        &x_16
+                                                                    ),
+                                                                );
                                                             let x_23 = x_22
                                                                 .ctor()
                                                                 .expect("a constructor object")
@@ -9004,8 +9111,7 @@ pub fn d_l_lean_logat_at_00lean_log_at_00lean_logerror_at_00lean_core_wrapasynca
                                                                         .u8(1, x_10)
                                                                         .u8(2, x_4)
                                                                         .finish();
-                                                                    let x_22 =
-                                                                        f_lean_st_ref_take(&x_16);
+                                                                    let x_22 = lean_obj::lean_h::st_ref_take(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_16));
                                                                     let x_23 = x_22
                                                                         .ctor()
                                                                         .expect(
@@ -9240,7 +9346,14 @@ pub fn d_l_lean_logat_at_00lean_log_at_00lean_logerror_at_00lean_core_wrapasynca
                                                             .u8(1, x_10)
                                                             .u8(2, x_4)
                                                             .finish();
-                                                            let x_22 = f_lean_st_ref_take(&x_16);
+                                                            let x_22 =
+                                                                lean_obj::lean_h::st_ref_take(
+                                                                    std::borrow::Borrow::<
+                                                                        lean_obj::Obj,
+                                                                    >::borrow(
+                                                                        &x_16
+                                                                    ),
+                                                                );
                                                             let x_23 = x_22
                                                                 .ctor()
                                                                 .expect("a constructor object")
@@ -9406,8 +9519,7 @@ pub fn d_l_lean_logat_at_00lean_log_at_00lean_logerror_at_00lean_core_wrapasynca
                                                                         .u8(1, x_10)
                                                                         .u8(2, x_4)
                                                                         .finish();
-                                                                    let x_22 =
-                                                                        f_lean_st_ref_take(&x_16);
+                                                                    let x_22 = lean_obj::lean_h::st_ref_take(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_16));
                                                                     let x_23 = x_22
                                                                         .ctor()
                                                                         .expect(
@@ -9625,7 +9737,14 @@ pub fn d_l_lean_logat_at_00lean_log_at_00lean_logerror_at_00lean_core_wrapasynca
                                                             .u8(1, x_10)
                                                             .u8(2, x_4)
                                                             .finish();
-                                                            let x_22 = f_lean_st_ref_take(&x_16);
+                                                            let x_22 =
+                                                                lean_obj::lean_h::st_ref_take(
+                                                                    std::borrow::Borrow::<
+                                                                        lean_obj::Obj,
+                                                                    >::borrow(
+                                                                        &x_16
+                                                                    ),
+                                                                );
                                                             let x_23 = x_22
                                                                 .ctor()
                                                                 .expect("a constructor object")
@@ -9791,8 +9910,7 @@ pub fn d_l_lean_logat_at_00lean_log_at_00lean_logerror_at_00lean_core_wrapasynca
                                                                         .u8(1, x_10)
                                                                         .u8(2, x_4)
                                                                         .finish();
-                                                                    let x_22 =
-                                                                        f_lean_st_ref_take(&x_16);
+                                                                    let x_22 = lean_obj::lean_h::st_ref_take(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_16));
                                                                     let x_23 = x_22
                                                                         .ctor()
                                                                         .expect(
@@ -10050,7 +10168,14 @@ pub fn d_l_lean_logat_at_00lean_log_at_00lean_logerror_at_00lean_core_wrapasynca
                                                             .u8(1, x_10)
                                                             .u8(2, x_4)
                                                             .finish();
-                                                            let x_22 = f_lean_st_ref_take(&x_16);
+                                                            let x_22 =
+                                                                lean_obj::lean_h::st_ref_take(
+                                                                    std::borrow::Borrow::<
+                                                                        lean_obj::Obj,
+                                                                    >::borrow(
+                                                                        &x_16
+                                                                    ),
+                                                                );
                                                             let x_23 = x_22
                                                                 .ctor()
                                                                 .expect("a constructor object")
@@ -10216,8 +10341,7 @@ pub fn d_l_lean_logat_at_00lean_log_at_00lean_logerror_at_00lean_core_wrapasynca
                                                                         .u8(1, x_10)
                                                                         .u8(2, x_4)
                                                                         .finish();
-                                                                    let x_22 =
-                                                                        f_lean_st_ref_take(&x_16);
+                                                                    let x_22 = lean_obj::lean_h::st_ref_take(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_16));
                                                                     let x_23 = x_22
                                                                         .ctor()
                                                                         .expect(
@@ -10435,7 +10559,14 @@ pub fn d_l_lean_logat_at_00lean_log_at_00lean_logerror_at_00lean_core_wrapasynca
                                                             .u8(1, x_10)
                                                             .u8(2, x_4)
                                                             .finish();
-                                                            let x_22 = f_lean_st_ref_take(&x_16);
+                                                            let x_22 =
+                                                                lean_obj::lean_h::st_ref_take(
+                                                                    std::borrow::Borrow::<
+                                                                        lean_obj::Obj,
+                                                                    >::borrow(
+                                                                        &x_16
+                                                                    ),
+                                                                );
                                                             let x_23 = x_22
                                                                 .ctor()
                                                                 .expect("a constructor object")
@@ -10601,8 +10732,7 @@ pub fn d_l_lean_logat_at_00lean_log_at_00lean_logerror_at_00lean_core_wrapasynca
                                                                         .u8(1, x_10)
                                                                         .u8(2, x_4)
                                                                         .finish();
-                                                                    let x_22 =
-                                                                        f_lean_st_ref_take(&x_16);
+                                                                    let x_22 = lean_obj::lean_h::st_ref_take(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_16));
                                                                     let x_23 = x_22
                                                                         .ctor()
                                                                         .expect(
@@ -10837,7 +10967,14 @@ pub fn d_l_lean_logat_at_00lean_log_at_00lean_logerror_at_00lean_core_wrapasynca
                                                             .u8(1, x_10)
                                                             .u8(2, x_4)
                                                             .finish();
-                                                            let x_22 = f_lean_st_ref_take(&x_16);
+                                                            let x_22 =
+                                                                lean_obj::lean_h::st_ref_take(
+                                                                    std::borrow::Borrow::<
+                                                                        lean_obj::Obj,
+                                                                    >::borrow(
+                                                                        &x_16
+                                                                    ),
+                                                                );
                                                             let x_23 = x_22
                                                                 .ctor()
                                                                 .expect("a constructor object")
@@ -11003,8 +11140,7 @@ pub fn d_l_lean_logat_at_00lean_log_at_00lean_logerror_at_00lean_core_wrapasynca
                                                                         .u8(1, x_10)
                                                                         .u8(2, x_4)
                                                                         .finish();
-                                                                    let x_22 =
-                                                                        f_lean_st_ref_take(&x_16);
+                                                                    let x_22 = lean_obj::lean_h::st_ref_take(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_16));
                                                                     let x_23 = x_22
                                                                         .ctor()
                                                                         .expect(
@@ -11222,7 +11358,14 @@ pub fn d_l_lean_logat_at_00lean_log_at_00lean_logerror_at_00lean_core_wrapasynca
                                                             .u8(1, x_10)
                                                             .u8(2, x_4)
                                                             .finish();
-                                                            let x_22 = f_lean_st_ref_take(&x_16);
+                                                            let x_22 =
+                                                                lean_obj::lean_h::st_ref_take(
+                                                                    std::borrow::Borrow::<
+                                                                        lean_obj::Obj,
+                                                                    >::borrow(
+                                                                        &x_16
+                                                                    ),
+                                                                );
                                                             let x_23 = x_22
                                                                 .ctor()
                                                                 .expect("a constructor object")
@@ -11388,8 +11531,7 @@ pub fn d_l_lean_logat_at_00lean_log_at_00lean_logerror_at_00lean_core_wrapasynca
                                                                         .u8(1, x_10)
                                                                         .u8(2, x_4)
                                                                         .finish();
-                                                                    let x_22 =
-                                                                        f_lean_st_ref_take(&x_16);
+                                                                    let x_22 = lean_obj::lean_h::st_ref_take(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_16));
                                                                     let x_23 = x_22
                                                                         .ctor()
                                                                         .expect(
@@ -13145,7 +13287,10 @@ pub fn d_l_private_init_data_array_basic_0_array_forin_x27unsafe_loop_at_00lean_
                         .u8(2, x_49)
                         .finish();
                         let mut x_58 = x_77.clone();
-                        let x_59 = f_lean_st_ref_take(&x_42);
+                        let x_59 =
+                            lean_obj::lean_h::st_ref_take(
+                                std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_42),
+                            );
                         let x_60 = x_59.ctor().expect("a constructor object").field(0).clone();
                         let x_61 = x_59.ctor().expect("a constructor object").field(1).clone();
                         let x_62 = x_59.ctor().expect("a constructor object").field(2).clone();
@@ -13278,7 +13423,11 @@ pub fn d_l_private_init_data_array_basic_0_array_forin_x27unsafe_loop_at_00lean_
                                 .u8(2, x_49)
                                 .finish();
                                 let mut x_58 = x_77.clone();
-                                let x_59 = f_lean_st_ref_take(&x_42);
+                                let x_59 = lean_obj::lean_h::st_ref_take(std::borrow::Borrow::<
+                                    lean_obj::Obj,
+                                >::borrow(
+                                    &x_42
+                                ));
                                 let x_60 =
                                     x_59.ctor().expect("a constructor object").field(0).clone();
                                 let x_61 =
@@ -15026,7 +15175,7 @@ pub fn d_l_private_lean_util_trace_0_lean_getresettraces_at_00lean_core_wrapasyn
     let x_3 = f_lean_st_ref_get(&x_1);
     let x_4 = x_3.ctor().expect("a constructor object").field(4).clone();
     let x_5 = x_4.ctor().expect("a constructor object").field(0).clone();
-    let x_6 = f_lean_st_ref_take(&x_1);
+    let x_6 = lean_obj::lean_h::st_ref_take(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1));
     let x_7 = x_6.ctor().expect("a constructor object").field(4).clone();
     let x_8 = x_6.ctor().expect("a constructor object").field(0).clone();
     let x_9 = x_6.ctor().expect("a constructor object").field(1).clone();

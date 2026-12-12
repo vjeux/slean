@@ -6228,8 +6228,10 @@ static K_L_LEAN_IR_INSTREPRCTORINFO_REPR___REDARG___CLOSED__10: lean_obj::LeanLa
 static K_L_LEAN_IR_INSTREPRCTORINFO_REPR___REDARG___CLOSED__11: lean_obj::LeanLazy<lean_obj::Obj> =
     lean_obj::LeanLazy::new(|| {
         let x_1: lean_obj::Obj = lean_obj::Obj::boxed(9);
-        let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::Int::of_nat(
-            <lean_obj::Nat as lean_obj::Value>::cast_ref(&x_1.clone()),
+        let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::lean_h::nat_to_int(
+            <lean_obj::Nat as lean_obj::Value>::cast_ref(
+                std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1),
+            ),
         ));
         x_2
     });
@@ -6274,8 +6276,10 @@ static K_L_LEAN_IR_INSTREPRCTORINFO_REPR___REDARG___CLOSED__3: lean_obj::LeanLaz
 static K_L_LEAN_IR_INSTREPRCTORINFO_REPR___REDARG___CLOSED__4: lean_obj::LeanLazy<lean_obj::Obj> =
     lean_obj::LeanLazy::new(|| {
         let x_1: lean_obj::Obj = lean_obj::Obj::boxed(8);
-        let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::Int::of_nat(
-            <lean_obj::Nat as lean_obj::Value>::cast_ref(&x_1.clone()),
+        let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::lean_h::nat_to_int(
+            <lean_obj::Nat as lean_obj::Value>::cast_ref(
+                std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1),
+            ),
         ));
         x_2
     });
@@ -6334,8 +6338,10 @@ static K_L_LEAN_IR_INSTREPRPARAM_REPR___REDARG___CLOSED__1: lean_obj::LeanLazy<l
 static K_L_LEAN_IR_INSTREPRPARAM_REPR___REDARG___CLOSED__10: lean_obj::LeanLazy<lean_obj::Obj> =
     lean_obj::LeanLazy::new(|| {
         let x_1: lean_obj::Obj = lean_obj::Obj::boxed(6);
-        let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::Int::of_nat(
-            <lean_obj::Nat as lean_obj::Value>::cast_ref(&x_1.clone()),
+        let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::lean_h::nat_to_int(
+            <lean_obj::Nat as lean_obj::Value>::cast_ref(
+                std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1),
+            ),
         ));
         x_2
     });
@@ -6365,8 +6371,10 @@ static K_L_LEAN_IR_INSTREPRPARAM_REPR___REDARG___CLOSED__3: lean_obj::LeanLazy<l
 static K_L_LEAN_IR_INSTREPRPARAM_REPR___REDARG___CLOSED__4: lean_obj::LeanLazy<lean_obj::Obj> =
     lean_obj::LeanLazy::new(|| {
         let x_1: lean_obj::Obj = lean_obj::Obj::boxed(5);
-        let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::Int::of_nat(
-            <lean_obj::Nat as lean_obj::Value>::cast_ref(&x_1.clone()),
+        let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::lean_h::nat_to_int(
+            <lean_obj::Nat as lean_obj::Value>::cast_ref(
+                std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1),
+            ),
         ));
         x_2
     });
@@ -6389,8 +6397,10 @@ static K_L_LEAN_IR_INSTREPRPARAM_REPR___REDARG___CLOSED__6: lean_obj::LeanLazy<l
 static K_L_LEAN_IR_INSTREPRPARAM_REPR___REDARG___CLOSED__7: lean_obj::LeanLazy<lean_obj::Obj> =
     lean_obj::LeanLazy::new(|| {
         let x_1: lean_obj::Obj = lean_obj::Obj::boxed(10);
-        let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::Int::of_nat(
-            <lean_obj::Nat as lean_obj::Value>::cast_ref(&x_1.clone()),
+        let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::lean_h::nat_to_int(
+            <lean_obj::Nat as lean_obj::Value>::cast_ref(
+                std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1),
+            ),
         ));
         x_2
     });
@@ -6427,8 +6437,10 @@ static K_L_LEAN_IR_INSTREPRVARID_REPR___REDARG___CLOSED__10: lean_obj::LeanLazy<
         let x_1: lean_obj::Obj = K_L_LEAN_IR_INSTREPRVARID_REPR___REDARG___CLOSED__9
             .get()
             .clone();
-        let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::Int::of_nat(
-            <lean_obj::Nat as lean_obj::Value>::cast_ref(&x_1.clone()),
+        let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::lean_h::nat_to_int(
+            <lean_obj::Nat as lean_obj::Value>::cast_ref(
+                std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1),
+            ),
         ));
         x_2
     });
@@ -6500,8 +6512,10 @@ static K_L_LEAN_IR_INSTREPRVARID_REPR___REDARG___CLOSED__6: lean_obj::LeanLazy<l
 static K_L_LEAN_IR_INSTREPRVARID_REPR___REDARG___CLOSED__7: lean_obj::LeanLazy<lean_obj::Obj> =
     lean_obj::LeanLazy::new(|| {
         let x_1: lean_obj::Obj = lean_obj::Obj::boxed(7);
-        let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::Int::of_nat(
-            <lean_obj::Nat as lean_obj::Value>::cast_ref(&x_1.clone()),
+        let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::lean_h::nat_to_int(
+            <lean_obj::Nat as lean_obj::Value>::cast_ref(
+                std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1),
+            ),
         ));
         x_2
     });

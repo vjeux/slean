@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 7cf97e9c1d7564d4
+//! ports.txt fingerprint: dbf34e7c7c77cc70
 
 lean_obj::export! {
     module lean_adddecl = "Lean.AddDecl";
@@ -5408,6 +5408,22 @@ lean_obj::export! {
     port "Lean.Environment.contains" = crate::environment::contains {
         fn l_Lean_Environment_contains(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name, x2: bool) -> bool;
         boxed l_Lean_Environment_contains___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_keyeddeclsattribute_pending;
+    port "Lean.KeyedDeclsAttribute.instInhabitedDef.default._redArg._lam_0" = crate::derived::lean_keyed_decls_attribute_inst_inhabited_def_default_red_arg_lam_0 {
+        fn l_Lean_KeyedDeclsAttribute_instInhabitedDef_default___redArg___lam__0(x0: u8, x1: lean_obj::Obj, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: void) -> lean_obj::Obj;
+        boxed l_Lean_KeyedDeclsAttribute_instInhabitedDef_default___redArg___lam__0___boxed;
+    }
+    port "Lean.KeyedDeclsAttribute.instInhabitedDef._redArg" = crate::derived::lean_keyed_decls_attribute_inst_inhabited_def_red_arg {
+        fn l_Lean_KeyedDeclsAttribute_instInhabitedDef___redArg(x0: void) -> lean_obj::Obj;
+        boxed l_Lean_KeyedDeclsAttribute_instInhabitedDef___redArg___boxed;
+    }
+    port "Lean.KeyedDeclsAttribute.instInhabitedDef.default._redArg" = crate::derived::lean_keyed_decls_attribute_inst_inhabited_def_default_red_arg {
+        fn l_Lean_KeyedDeclsAttribute_instInhabitedDef_default___redArg(x0: void) -> lean_obj::Obj;
+        boxed l_Lean_KeyedDeclsAttribute_instInhabitedDef_default___redArg___boxed;
     }
 }
 

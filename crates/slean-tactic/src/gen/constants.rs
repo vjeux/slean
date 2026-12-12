@@ -51,7 +51,6 @@ lean_obj::import! {
     fn f_l_std_dtreemap_internal_impl_foldlm_at_00std_dtreemap_internal_impl_foldl_at_00_private_lean_elab_tactic_induction_0_lean_elab_tactic_generalizevars_spec_2_spec_2(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Std_DTreeMap_Internal_Impl_foldlM___at___00Std_DTreeMap_Internal_Impl_foldl___at___00__private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_generalizeVars_spec__2_spec__2";
     fn f_lean_st_ref_get(a0: &lean_obj::Obj) -> lean_obj::Obj = "lean_st_ref_get";
     fn f_lean_st_ref_put(a0: &lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "lean_st_ref_put";
-    fn f_lean_st_ref_take(a0: &lean_obj::Obj) -> lean_obj::Obj = "lean_st_ref_take";
     pap fn p_l_lean_core_instmonadcorem_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Core_instMonadCoreM___lam__0___boxed" / 5;
     pap fn p_l_lean_core_instmonadcorem_lam_1_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Core_instMonadCoreM___lam__1___boxed" / 7;
     pap fn p_l_lean_elab_tactic_instalternativetacticm_lam_0_boxed_2(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_Tactic_instAlternativeTacticM___lam__0___boxed" / 12;
@@ -2573,7 +2572,8 @@ pub fn d_l_lean_instantiatemvars_at_00_private_lean_elab_tactic_induction_0_lean
             let x_8 = f_l_lean_instantiatemvarscore(x_7.clone(), x_1.clone());
             let x_9 = x_8.ctor().expect("a constructor object").field(0).clone();
             let x_10 = x_8.ctor().expect("a constructor object").field(1).clone();
-            let x_11 = f_lean_st_ref_take(&x_2);
+            let x_11 =
+                lean_obj::lean_h::st_ref_take(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_2));
             let x_12 = x_11.ctor().expect("a constructor object").field(1).clone();
             let x_13 = x_11.ctor().expect("a constructor object").field(2).clone();
             let x_14 = x_11.ctor().expect("a constructor object").field(3).clone();
@@ -2611,7 +2611,7 @@ pub fn d_l_lean_mvarid_assign_at_00_private_lean_elab_tactic_induction_0_lean_el
     let mut x_2 = p_2;
     let mut x_3 = p_3.clone();
     let mut _x_4 = lean_obj::Obj::boxed(0);
-    let x_5 = f_lean_st_ref_take(&x_3);
+    let x_5 = lean_obj::lean_h::st_ref_take(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_3));
     let x_6 = x_5.ctor().expect("a constructor object").field(0).clone();
     let x_7 = x_5.ctor().expect("a constructor object").field(1).clone();
     let x_8 = x_5.ctor().expect("a constructor object").field(2).clone();

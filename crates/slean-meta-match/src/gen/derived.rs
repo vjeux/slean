@@ -3938,8 +3938,10 @@ static K_L_ARRAY_REPR___AT___00LEAN_META_MATCH_INSTREPRMATCHEQNS_REPR_SPEC__0___
         K_L_ARRAY_REPR___AT___00LEAN_META_MATCH_INSTREPRMATCHEQNS_REPR_SPEC__0___CLOSED__5
             .get()
             .clone();
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::Int::of_nat(
-        <lean_obj::Nat as lean_obj::Value>::cast_ref(&x_1.clone()),
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::lean_h::nat_to_int(
+        <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
+            &x_1,
+        )),
     ));
     x_2
 });
@@ -3999,8 +4001,10 @@ static K_L_ARRAY_REPR___AT___00LEAN_META_MATCH_INSTREPRMATCHERINFO_REPR_SPEC__0_
         K_L_ARRAY_REPR___AT___00LEAN_META_MATCH_INSTREPRMATCHERINFO_REPR_SPEC__0___CLOSED__1
             .get()
             .clone();
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::Int::of_nat(
-        <lean_obj::Nat as lean_obj::Value>::cast_ref(&x_1.clone()),
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::lean_h::nat_to_int(
+        <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
+            &x_1,
+        )),
     ));
     x_2
 });
@@ -4078,8 +4082,10 @@ static K_L_LEAN_META_MATCH_INSTREPRALTPARAMINFO_REPR___REDARG___CLOSED__10: lean
     lean_obj::Obj,
 > = lean_obj::LeanLazy::new(|| {
     let x_1: lean_obj::Obj = lean_obj::Obj::boxed(16);
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::Int::of_nat(
-        <lean_obj::Nat as lean_obj::Value>::cast_ref(&x_1.clone()),
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::lean_h::nat_to_int(
+        <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
+            &x_1,
+        )),
     ));
     x_2
 });
@@ -4112,8 +4118,10 @@ static K_L_LEAN_META_MATCH_INSTREPRALTPARAMINFO_REPR___REDARG___CLOSED__4: lean_
     lean_obj::Obj,
 > = lean_obj::LeanLazy::new(|| {
     let x_1: lean_obj::Obj = lean_obj::Obj::boxed(13);
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::Int::of_nat(
-        <lean_obj::Nat as lean_obj::Value>::cast_ref(&x_1.clone()),
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::lean_h::nat_to_int(
+        <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
+            &x_1,
+        )),
     ));
     x_2
 });
@@ -4139,8 +4147,10 @@ static K_L_LEAN_META_MATCH_INSTREPRALTPARAMINFO_REPR___REDARG___CLOSED__7: lean_
     lean_obj::Obj,
 > = lean_obj::LeanLazy::new(|| {
     let x_1: lean_obj::Obj = lean_obj::Obj::boxed(15);
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::Int::of_nat(
-        <lean_obj::Nat as lean_obj::Value>::cast_ref(&x_1.clone()),
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::lean_h::nat_to_int(
+        <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
+            &x_1,
+        )),
     ));
     x_2
 });
@@ -4182,8 +4192,10 @@ static K_L_LEAN_META_MATCH_INSTREPRDISCRINFO_REPR___REDARG___CLOSED__10: lean_ob
     let x_1: lean_obj::Obj = K_L_LEAN_META_MATCH_INSTREPRDISCRINFO_REPR___REDARG___CLOSED__9
         .get()
         .clone();
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::Int::of_nat(
-        <lean_obj::Nat as lean_obj::Value>::cast_ref(&x_1.clone()),
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::lean_h::nat_to_int(
+        <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
+            &x_1,
+        )),
     ));
     x_2
 });
@@ -4263,8 +4275,10 @@ static K_L_LEAN_META_MATCH_INSTREPRDISCRINFO_REPR___REDARG___CLOSED__7: lean_obj
     lean_obj::Obj,
 > = lean_obj::LeanLazy::new(|| {
     let x_1: lean_obj::Obj = lean_obj::Obj::boxed(10);
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::Int::of_nat(
-        <lean_obj::Nat as lean_obj::Value>::cast_ref(&x_1.clone()),
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::lean_h::nat_to_int(
+        <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
+            &x_1,
+        )),
     ));
     x_2
 });
@@ -4311,8 +4325,10 @@ static K_L_LEAN_META_MATCH_INSTREPRMATCHEQNS_REPR___REDARG___CLOSED__10: lean_ob
     lean_obj::Obj,
 > = lean_obj::LeanLazy::new(|| {
     let x_1: lean_obj::Obj = lean_obj::Obj::boxed(16);
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::Int::of_nat(
-        <lean_obj::Nat as lean_obj::Value>::cast_ref(&x_1.clone()),
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::lean_h::nat_to_int(
+        <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
+            &x_1,
+        )),
     ));
     x_2
 });
@@ -4338,8 +4354,10 @@ static K_L_LEAN_META_MATCH_INSTREPRMATCHEQNS_REPR___REDARG___CLOSED__13: lean_ob
     lean_obj::Obj,
 > = lean_obj::LeanLazy::new(|| {
     let x_1: lean_obj::Obj = lean_obj::Obj::boxed(21);
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::Int::of_nat(
-        <lean_obj::Nat as lean_obj::Value>::cast_ref(&x_1.clone()),
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::lean_h::nat_to_int(
+        <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
+            &x_1,
+        )),
     ));
     x_2
 });
@@ -4374,8 +4392,10 @@ static K_L_LEAN_META_MATCH_INSTREPRMATCHEQNS_REPR___REDARG___CLOSED__16: lean_ob
     let x_1: lean_obj::Obj = K_L_LEAN_META_MATCH_INSTREPRMATCHEQNS_REPR___REDARG___CLOSED__15
         .get()
         .clone();
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::Int::of_nat(
-        <lean_obj::Nat as lean_obj::Value>::cast_ref(&x_1.clone()),
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::lean_h::nat_to_int(
+        <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
+            &x_1,
+        )),
     ));
     x_2
 });
@@ -4455,8 +4475,10 @@ static K_L_LEAN_META_MATCH_INSTREPRMATCHEQNS_REPR___REDARG___CLOSED__7: lean_obj
     lean_obj::Obj,
 > = lean_obj::LeanLazy::new(|| {
     let x_1: lean_obj::Obj = lean_obj::Obj::boxed(12);
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::Int::of_nat(
-        <lean_obj::Nat as lean_obj::Value>::cast_ref(&x_1.clone()),
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::lean_h::nat_to_int(
+        <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
+            &x_1,
+        )),
     ));
     x_2
 });
@@ -4526,8 +4548,10 @@ static K_L_LEAN_META_MATCH_INSTREPRMATCHERINFO_REPR___REDARG___CLOSED__13: lean_
     lean_obj::Obj,
 > = lean_obj::LeanLazy::new(|| {
     let x_1: lean_obj::Obj = lean_obj::Obj::boxed(14);
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::Int::of_nat(
-        <lean_obj::Nat as lean_obj::Value>::cast_ref(&x_1.clone()),
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::lean_h::nat_to_int(
+        <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
+            &x_1,
+        )),
     ));
     x_2
 });
@@ -4611,8 +4635,10 @@ static K_L_LEAN_META_MATCH_INSTREPRMATCHERINFO_REPR___REDARG___CLOSED__8: lean_o
     lean_obj::Obj,
 > = lean_obj::LeanLazy::new(|| {
     let x_1: lean_obj::Obj = lean_obj::Obj::boxed(12);
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::Int::of_nat(
-        <lean_obj::Nat as lean_obj::Value>::cast_ref(&x_1.clone()),
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::lean_h::nat_to_int(
+        <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
+            &x_1,
+        )),
     ));
     x_2
 });
@@ -4669,8 +4695,10 @@ static K_L_LEAN_META_MATCH_INSTREPROVERLAPS_REPR___REDARG___CLOSED__4: lean_obj:
     lean_obj::Obj,
 > = lean_obj::LeanLazy::new(|| {
     let x_1: lean_obj::Obj = lean_obj::Obj::boxed(7);
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::Int::of_nat(
-        <lean_obj::Nat as lean_obj::Value>::cast_ref(&x_1.clone()),
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::lean_h::nat_to_int(
+        <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
+            &x_1,
+        )),
     ));
     x_2
 });
@@ -4746,7 +4774,7 @@ static K_L_LIST_REPR___AT___00PROD_REPR___AT___00LIST_REPR___AT___00LEAN_META_MA
 /// `List.repr._at_.Prod.repr._at_.List.repr._at_.Lean.Meta.Match.instReprOverlaps.repr.spec_0.spec_0.spec_2._redArg._closed_8`, a closed term the lambdas read, built once.
 static K_L_LIST_REPR___AT___00PROD_REPR___AT___00LIST_REPR___AT___00LEAN_META_MATCH_INSTREPROVERLAPS_REPR_SPEC__0_SPEC__0_SPEC__2___REDARG___CLOSED__8: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
     let x_1: lean_obj::Obj = K_L_LIST_REPR___AT___00PROD_REPR___AT___00LIST_REPR___AT___00LEAN_META_MATCH_INSTREPROVERLAPS_REPR_SPEC__0_SPEC__0_SPEC__2___REDARG___CLOSED__7.get().clone();
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::Int::of_nat(<lean_obj::Nat as lean_obj::Value>::cast_ref(&x_1.clone())));
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::lean_h::nat_to_int(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1))));
     x_2
 });
 /// `List.repr._at_.Prod.repr._at_.List.repr._at_.Lean.Meta.Match.instReprOverlaps.repr.spec_0.spec_0.spec_2._redArg._closed_9`, a closed term the lambdas read, built once.
@@ -4817,7 +4845,7 @@ static K_L_PROD_REPR___AT___00LIST_REPR___AT___00LEAN_META_MATCH_INSTREPROVERLAP
 /// `Prod.repr._at_.List.repr._at_.Lean.Meta.Match.instReprOverlaps.repr.spec_0.spec_0._redArg._closed_5`, a closed term the lambdas read, built once.
 static K_L_PROD_REPR___AT___00LIST_REPR___AT___00LEAN_META_MATCH_INSTREPROVERLAPS_REPR_SPEC__0_SPEC__0___REDARG___CLOSED__5: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
     let x_1: lean_obj::Obj = K_L_PROD_REPR___AT___00LIST_REPR___AT___00LEAN_META_MATCH_INSTREPROVERLAPS_REPR_SPEC__0_SPEC__0___REDARG___CLOSED__4.get().clone();
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::Int::of_nat(<lean_obj::Nat as lean_obj::Value>::cast_ref(&x_1.clone())));
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::lean_h::nat_to_int(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1))));
     x_2
 });
 /// `Prod.repr._at_.List.repr._at_.Lean.Meta.Match.instReprOverlaps.repr.spec_0.spec_0._redArg._closed_6`, a closed term the lambdas read, built once.

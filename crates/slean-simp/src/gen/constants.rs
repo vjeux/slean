@@ -54,7 +54,6 @@ lean_obj::import! {
     fn f_lean_register_option(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "lean_register_option";
     fn f_lean_st_ref_get(a0: &lean_obj::Obj) -> lean_obj::Obj = "lean_st_ref_get";
     fn f_lean_st_ref_put(a0: &lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "lean_st_ref_put";
-    fn f_lean_st_ref_take(a0: &lean_obj::Obj) -> lean_obj::Obj = "lean_st_ref_take";
     pap fn p_l_lean_meta_foralltelescopereducing_at_00_private_lean_meta_tactic_simp_simptheorems_0_lean_meta_shouldpreprocess_spec_0_redarg_lam_0_boxed_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Meta_forallTelescopeReducing___at___00__private_Lean_Meta_Tactic_Simp_SimpTheorems_0__Lean_Meta_shouldPreprocess_spec__0___redArg___lam__0___boxed" / 8;
     pap fn p_l_lean_meta_instbeqsimptheorem_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Meta_instBEqSimpTheorem___lam__0___boxed" / 2;
     pap fn p_l_lean_meta_simp_dsimp_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Meta_Simp_dsimp___boxed" / 9;
@@ -2057,7 +2056,8 @@ pub fn d_l_lean_instantiatemvars_at_00lean_meta_simp_dischargeeqnthmhypothesis_x
             let x_8 = f_l_lean_instantiatemvarscore(x_7.clone(), x_1.clone());
             let x_9 = x_8.ctor().expect("a constructor object").field(0).clone();
             let x_10 = x_8.ctor().expect("a constructor object").field(1).clone();
-            let x_11 = f_lean_st_ref_take(&x_2);
+            let x_11 =
+                lean_obj::lean_h::st_ref_take(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_2));
             let x_12 = x_11.ctor().expect("a constructor object").field(1).clone();
             let x_13 = x_11.ctor().expect("a constructor object").field(2).clone();
             let x_14 = x_11.ctor().expect("a constructor object").field(3).clone();
@@ -3828,7 +3828,7 @@ pub fn d_l_private_lean_util_trace_0_lean_addtracenode_at_00_private_lean_util_t
     let x_26 = f_l_lean_addmessagecontextfull_at_00_private_lean_util_trace_0_lean_addtracenode_at_00_private_lean_util_trace_0_lean_withtracenode_postcallback_at_00lean_meta_simp_discharge_x3f_x27_spec_4_spec_4_spec_6(x_25.clone(), &x_5, &x_6, &x_17, &x_8);
     let x_27 = x_26.ctor().expect("a constructor object").field(0).clone();
     let mut _x_28 = lean_obj::Obj::boxed(0);
-    let x_30 = f_lean_st_ref_take(&x_8);
+    let x_30 = lean_obj::lean_h::st_ref_take(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_8));
     let x_31 = x_30.ctor().expect("a constructor object").field(4).clone();
     let x_32 = x_30.ctor().expect("a constructor object").field(0).clone();
     let x_33 = x_30.ctor().expect("a constructor object").field(1).clone();
@@ -3886,7 +3886,7 @@ pub fn d_l_private_lean_util_trace_0_lean_getresettraces_at_00lean_meta_simp_dis
     let x_3 = f_lean_st_ref_get(&x_1);
     let x_4 = x_3.ctor().expect("a constructor object").field(4).clone();
     let x_5 = x_4.ctor().expect("a constructor object").field(0).clone();
-    let x_6 = f_lean_st_ref_take(&x_1);
+    let x_6 = lean_obj::lean_h::st_ref_take(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1));
     let x_7 = x_6.ctor().expect("a constructor object").field(4).clone();
     let x_8 = x_6.ctor().expect("a constructor object").field(0).clone();
     let x_9 = x_6.ctor().expect("a constructor object").field(1).clone();
