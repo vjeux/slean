@@ -1443,3 +1443,37 @@ pub fn element_view_of(
 ) -> Obj {
     element_view(inst_monad, inst_error, stx)
 }
+
+/// `tagName`'s first-character predicate, `Char.isAlpha` (the closure the compiled code builds,
+/// `tagName._lam_0`): an ASCII letter.
+pub fn tag_name_first_char(c: u32) -> u8 {
+    char::from_u32(c).is_some_and(|c| c.is_ascii_alphabetic()) as u8
+}
+
+lean_obj::import! {
+    pap fn is_text_char_pap() -> lean_obj::closure::Closure = "l___private_Lean_Data_Html_Syntax_0__Lean_Html_Syntax_text_isTextChar___boxed" / 1;
+    /// `Lean.Parser.takeWhile1Fn p errorMsg c s` (every argument owned).
+    fn take_while1_fn(p: Obj, msg: Obj, c: Obj, s: Obj) -> Obj = "l_Lean_Parser_takeWhile1Fn";
+}
+
+/// `text`'s parser function (Html/Syntax.lean:217, `text._lam_2`, over `decl_name%`): one or more
+/// text characters (`takeWhile1Fn isTextChar "expected HTML text"`), then a token node of the kind
+/// from the start position, trailing whitespace excluded.
+pub fn text_fn(kind: Obj, c: Obj, s: Obj) -> Obj {
+    use lean_types::lean::parser::types::{ParserState, ParserStateApi as _};
+    let start = ParserState::cast_ref(&s).pos().clone();
+    let s = take_while1_fn(
+        is_text_char_pap().into_obj(),
+        LString::new("expected HTML text").into_obj(),
+        c.clone(),
+        s,
+    );
+    lean_calls::lean::parser::basic::mk_node_token(
+        Value::from_obj(kind),
+        start,
+        false,
+        Value::from_obj(c),
+        Value::from_obj(s),
+    )
+    .into_obj()
+}
