@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 00c53264b7d1a52b
+//! ports.txt fingerprint: 5ad2bccbfd0e285c
 
 lean_obj::export! {
     module lean_compiler_lcnf = "Lean.Compiler.LCNF";
@@ -4472,7 +4472,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Compiler_LCNF_PassManager, runtime_initialize_Lean_Compiler_LCNF_PublicDeclsExt] meta [];
     forward [
-        l_Lean_Compiler_LCNF_getImpureDeclIndices(O, O) -> O; // Lean.Compiler.LCNF.getImpureDeclIndices def (Object, @& Object) : Object
     ];
     aliases [];
     globals [l_Lean_Compiler_LCNF_baseExt, l_Lean_Compiler_LCNF_declOrderExt, l_Lean_Compiler_LCNF_impureExt, l_Lean_Compiler_LCNF_impureSigExt, l_Lean_Compiler_LCNF_monoExt, l___private_Lean_Compiler_LCNF_PhaseExt_0__Lean_Compiler_LCNF_baseTransparentDeclsExt, l___private_Lean_Compiler_LCNF_PhaseExt_0__Lean_Compiler_LCNF_impureTransparentDeclsExt, l___private_Lean_Compiler_LCNF_PhaseExt_0__Lean_Compiler_LCNF_monoTransparentDeclsExt];
@@ -4564,6 +4563,10 @@ lean_obj::export! {
     port "Lean.Compiler.LCNF.Decl.save" = crate::lcnf::phase_ext::decl_save {
         fn l_Lean_Compiler_LCNF_Decl_save(x0: u8 as lean_types::lean::compiler::lcnf::basic::Purity, x1: lean_types::lean::compiler::lcnf::basic::Decl, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio () via lean_types::monad::CompilerM<'_>;
         boxed l_Lean_Compiler_LCNF_Decl_save___boxed;
+    }
+    port "Lean.Compiler.LCNF.getImpureDeclIndices" = crate::lcnf::phase_ext::get_impure_decl_indices {
+        fn l_Lean_Compiler_LCNF_getImpureDeclIndices(x0: lean_types::lean::environment::LeanEnvironment, x1: &lean_obj::LArray<lean_types::init::prelude::Name>) -> lean_types::lean_std::data::hash_map::basic::HashMap<lean_types::init::prelude::Name, lean_obj::Nat>;
+        boxed l_Lean_Compiler_LCNF_getImpureDeclIndices___boxed;
     }
     port "_private.Lean.Compiler.LCNF.PhaseExt.0.Lean.Compiler.LCNF.getTransparencyExt" = crate::lcnf::phase_ext::get_transparency_ext {
         fn l___private_Lean_Compiler_LCNF_PhaseExt_0__Lean_Compiler_LCNF_getTransparencyExt(x0: u8 as lean_types::lean::compiler::lcnf::compiler_m::Phase) -> lean_types::lean::environment::EnvExtension<lean_types::Prod<lean_types::List<lean_types::init::prelude::Name>, lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::init::prelude::Name>>>;
