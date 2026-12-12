@@ -39,6 +39,8 @@ lean-containers = { path = "../lean-containers" }
 slean-elab = { path = "../slean-elab" }
 slean-meta-match = { path = "../slean-meta-match" }
 serde_json = "1"
+# `slean snapshot` (spec 032 FR11).
+slean-snapshot-client = { path = "../slean-snapshot-client" }
 
 [features]
 # slean-rt as the runtime (`cargo xtask slean --runtime slean`): the runtime's C ABI, the `lean`

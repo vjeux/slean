@@ -993,6 +993,7 @@ dependencies = [
  "slean-olean-abi",
  "slean-panic",
  "slean-rt",
+ "slean-snapshot-client",
  "slean-term",
 ]
 
@@ -1644,6 +1645,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "slean-snapshot-client"
+version = "0.0.0"
+dependencies = [
+ "serde_json",
+]
+
+[[package]]
 name = "slean-sym"
 version = "0.0.0"
 dependencies = [
@@ -2021,6 +2029,7 @@ dependencies = [
  "slean-ir",
  "slean-olean",
  "slean-oracle",
+ "slean-snapshot-client",
  "slean-term",
 ]
 

@@ -69,6 +69,15 @@ fn main() {
             println!("slean {version}");
             return;
         }
+        // Proof-state snapshots from the command line (spec 032 FR11): a client of this binary's
+        // own `--server`.
+        Some("snapshot") => {
+            let rest: Vec<String> = args[2..]
+                .iter()
+                .map(|a| a.to_string_lossy().into_owned())
+                .collect();
+            std::process::exit(slean_snapshot_client::cli::main(&rest));
+        }
         Some("--slean-ported") => {
             // One JSON line per module of Lean's implementation (not `Init`/`Std`): whether a
             // Rust port replaces its compiled code (written by `cargo xtask slean`). A port that

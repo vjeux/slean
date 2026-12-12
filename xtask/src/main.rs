@@ -54,6 +54,7 @@ mod remaining;
 mod rt;
 mod rust_bisect;
 mod scoreboard;
+mod snapshot;
 mod specs;
 mod stall;
 mod startup;
@@ -111,6 +112,7 @@ fn usage() -> String {
         bench_summary::USAGE,
         scoreboard::USAGE,
         specs::USAGE,
+        snapshot::USAGE,
         downstream::USAGE,
         interfaces::USAGE,
         abi_gen::USAGE,
@@ -192,6 +194,7 @@ fn main() {
         Some("bench-summary") => bench_summary::run(args),
         Some("scoreboard") => scoreboard::run(args),
         Some("spec-check") => specs::run(args),
+        Some("snapshot") => snapshot::run_cmd(args),
         Some("lint-exceptions") => lint_exceptions::run(args),
         Some("downstream-api") => downstream::run(args),
         Some("interfaces") => interfaces::run(args),
