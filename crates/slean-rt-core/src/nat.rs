@@ -10,6 +10,8 @@ use crate::lean::*;
 use core::cmp::Ordering as Ord;
 use core::ffi::c_char;
 
+mod div;
+
 #[repr(C)]
 pub struct mpz_object {
     pub m_header: lean_object,
@@ -186,7 +188,9 @@ fn div_2by1(u1: u64, u0: u64, d: u64, v: u64) -> (u64, u64) {
     (q1, r)
 }
 
-/// Knuth's algorithm D; `b` nonzero. Returns (quotient, remainder).
+/// `(⌊a / b⌋, a mod b)`; `b` nonzero. Short divisors and short quotients divide by Knuth's
+/// algorithm D ([`divrem_school`]); long ones by Burnikel and Ziegler's recursive division over
+/// the Karatsuba [`mul_mag`] ([`div`]), subquadratic as GMP's `mpz_tdiv_qr` is in Lean.
 pub fn divrem_mag(a: &[u64], b: &[u64]) -> (Vec<u64>, Vec<u64>) {
     if cmp_mag(a, b) == Ord::Less {
         return (Vec::new(), a.to_vec());
@@ -195,6 +199,16 @@ pub fn divrem_mag(a: &[u64], b: &[u64]) -> (Vec<u64>, Vec<u64>) {
         let (q, r) = divrem_limb(a, b[0]);
         return (q, if r == 0 { Vec::new() } else { vec![r] });
     }
+    if div::subquadratic(a.len(), b.len()) {
+        return div::divrem_large(a, b);
+    }
+    divrem_school(a, b)
+}
+
+/// Knuth's algorithm D for `a ≥ b` and a divisor of two limbs or more. Returns (quotient,
+/// remainder).
+fn divrem_school(a: &[u64], b: &[u64]) -> (Vec<u64>, Vec<u64>) {
+    debug_assert!(b.len() >= 2 && cmp_mag(a, b) != Ord::Less);
     let s = b[b.len() - 1].leading_zeros();
     let b = shl_mag(b, s as usize);
     let mut u = shl_mag(a, s as usize);
