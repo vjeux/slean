@@ -110,6 +110,7 @@ pub fn tactic_match_alts() -> Parser {
 #[lean_obj::builtin_parser(
     "tactic",
     decl = "Lean.Parser.Tactic.nestedTactic",
+    value = "Lean.Parser.Tactic.tacticSeqBracketed",
     lean_src = "Lean/Parser/Tactic.lean:27",
     range = "27:25-27:63",
     selection = "27:29-27:41"

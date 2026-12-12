@@ -1174,7 +1174,22 @@ pub fn emit_module(lib: &Path, module: &str) -> Result<Emitted, String> {
                 .map(|d| {
                     (
                         d.doc.is_some(),
-                        crate::builtin_attrs::fr19_attribute(d, &src_rel, 0, ""),
+                        crate::builtin_attrs::fr19_attribute(d, &src_rel, 0, "").map(|a| {
+                            // An alias of another parser (`def nestedTactic := tacticSeqBracketed`):
+                            // its `_regBuiltin` passes that constant's global, which the module
+                            // initialized first, not the alias's own.
+                            match t {
+                                Term::Ref(c) if a.contains("builtin_parser(") => {
+                                    let decl_line = format!("    decl = \"{}\",\n", g.name);
+                                    a.replacen(
+                                        &decl_line,
+                                        &format!("{decl_line}    value = \"{c}\",\n"),
+                                        1,
+                                    )
+                                }
+                                _ => a,
+                            }
+                        }),
                     )
                 });
             let head = match attr {
