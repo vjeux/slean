@@ -32,6 +32,11 @@ fn matches_null(s: &Syntax, n: usize) -> bool {
 
 /// `elabDoIf`: an `if c then t else e` element (`expandDoIf` has removed `else if` and
 /// `if let`), its continuation shared by both branches.
+#[lean_obj::builtin_do_elem_elab(
+    "Lean.Parser.Term.doIf",
+    decl = "Lean.Elab.Do.elabDoIf",
+    lean_src = "Lean/Elab/BuiltinDo/If.lean:43"
+)]
 pub fn elab_do_if(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<Expr> {
     // `(doIf|if $cond:doIfCond then $thenSeq else $elseSeq)`
     let s = Syntax::cast_ref(stx.as_obj()).clone();

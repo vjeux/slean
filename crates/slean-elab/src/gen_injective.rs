@@ -9,6 +9,11 @@ use lean_types::monad::CommandM;
 
 /// `elabGenInjectiveTheorems stx`: the inductive type `stx[1]` names gets its constructor index
 /// and its injectivity theorems (`liftTermElabM`).
+#[lean_obj::builtin_command_elab(
+    "Lean.Parser.Command.genInjectiveTheorems",
+    decl = "_private.Lean.Elab.GenInjective.0.Lean.Elab.Command.elabGenInjectiveTheorems",
+    lean_src = "Lean/Elab/GenInjective.lean:15"
+)]
 pub fn elab_gen_injective_theorems(m: &mut CommandM<'_>, stx: &Syntax) -> Result<(), Exception> {
     let id = crate::quot::arg(stx, 1);
     let x = Closure::from_monadic_fn_with::<lean_types::monad::TermFamily>(

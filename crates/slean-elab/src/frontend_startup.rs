@@ -128,8 +128,77 @@ lean_obj::import! {
     pap fn elab_as_elim_validate_pap(c0: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Elab_App_0__Lean_Elab_Term_initFn___lam__1_00___x40_Lean_Elab_App_3092713055____hygCtx___hyg_2____boxed" / 5;
 }
 
-/// `elabAsElim`'s `initFn`: the tag attribute `elab_as_elim`, applied after compilation (the
-/// structural and well-founded recursion modules' auxiliary declarations do not get it).
+/// Instructs the elaborator that applications of this function should be elaborated like an eliminator.
+///
+/// An eliminator is a function that returns an application of a "motive." A motive is a parameter `p`
+/// whose type is of the form `(x₁ : _) → … → (xₙ : _) → Sort _`, i.e., a function that takes in some
+/// number of arguments (referred to as "major premises") and returns a type. The arguments `x₁`
+/// through `xₙ` of the motive can be arbitrary expressions. When elaborating an eliminator application,
+/// Lean first solves for `p` by matching `p x₁ … xₙ` against the expected type, then replacing `xₙ`
+/// through `x₁` (in that order) with variables to obtain the body of `p`. The elaborator will throw an
+/// error if this process fails (i.e., the resulting motive is not type-correct) or if the expected type
+/// cannot be determined.
+///
+/// Eliminator elaboration can be compared to the `induction` tactic: The expected type is used as the
+/// return value of the motive, with occurrences of the major premises replaced with the arguments.
+/// When more arguments are specified than necessary, the remaining arguments are reverted into the
+/// expected type.
+///
+/// The automatically-generated `rec` and `casesOn` functions of inductive types are always elaborated
+/// as eliminators. Any other functions must be tagged with this attribute in order to be elaborated in
+/// this fashion.
+///
+/// Examples:
+/// ```lean example
+/// @[elab_as_elim]
+/// def evenOddRec {motive : Nat → Sort u}
+///     (even : ∀ n, motive (n * 2)) (odd : ∀ n, motive (n * 2 + 1))
+///     (n : Nat) : motive n := sorry
+///
+/// -- simple usage
+/// example (a : Nat) : (a * a) % 2 = a % 2 :=
+///   evenOddRec _ _ a
+///   /-
+///   1. basic motive is `fun n => (a + 2) % 2 = a % 2`
+///   2. major premise `a` substituted: `fun n => (n + 2) % 2 = n % 2`
+///   3. now elaborate the other parameters as usual:
+///     "even" (first hole): expected type `∀ n, ((n * 2) * (n * 2)) % 2 = (n * 2) % 2`,
+///     "odd" (second hole): expected type `∀ n, ((n * 2 + 1) * (n * 2 + 1)) % 2 = (n * 2 + 1) % 2`
+///   -/
+///
+/// -- complex substitution
+/// example (a : Nat) (f : Nat → Nat) : (f a + 1) % 2 ≠ f a :=
+///   evenOddRec _ _ (f a)
+///   /-
+///   Similar to before, except `f a` is substituted: `motive := fun n => (n + 1) % 2 ≠ n`.
+///   Now the first hole has expected type `∀ n, (n * 2 + 1) % 2 ≠ n * 2`.
+///   Now the second hole has expected type `∀ n, (n * 2 + 1 + 1) % 2 ≠ n * 2 + 1`.
+///
+///   Note that while this might appear to work even if the `elab_as_elim` attribute is omitted from
+///   `evenOddRec`, the inferred motive if one does so (`fun n => (f a + 1) % 2 ≠ n`) is, in fact,
+///   insufficiently general: the first hole, for example, ends up with expected type
+///   `∀ (n : Nat), (f a + 1) % 2 ≠ n * 2`, leaving the first `f a` unsubstituted.
+///   -/
+///
+/// -- more parameters
+/// example (a : Nat) (h : a % 2 = 1) : (a + 1) % 2 = 0 :=
+///   evenOddRec _ _ a h
+///   /-
+///   Before substitution, `a % 2 = 1` is reverted: `motive := fun n => a % 2 = 0 → (a + 1) % 2 = 0`.
+///   Substitution: `motive := fun n => n % 2 = 1 → (n + 1) % 2 = 0`
+///   Now the first hole has expected type `∀ n, n * 2 % 2 = 1 → (n * 2) % 2 = 0`.
+///   Now the second hole has expected type `∀ n, (n * 2 + 1) % 2 = 1 → (n * 2 + 1) % 2 = 0`.
+///   -/
+/// ```
+///
+/// See also `@[induction_eliminator]` and `@[cases_eliminator]` for registering default eliminators.
+#[lean_obj::builtin_doc(
+    decl = "Lean.Elab.Term.elabAsElim",
+    lean_src = "Lean/Elab/App.lean:1056",
+    doc,
+    range = "1056:0-1138:19",
+    selection = "1123:19-1123:29"
+)]
 pub fn init_fn_elab_as_elim() -> Result<Obj, IoError> {
     use lean_obj::Value as _;
     use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};

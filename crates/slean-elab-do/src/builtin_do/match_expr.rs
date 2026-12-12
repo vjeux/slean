@@ -144,6 +144,11 @@ pub fn expand_do_let_meta_expr(stx: Syntax, ctx: &MacroContext, st: MacroState) 
 
 /// `elabDoMatchExpr` (private): a `match_expr` element; without `(meta := false)` the
 /// discriminant is first bound through `instantiateMVarsIfMVarApp`.
+#[lean_obj::builtin_do_elem_elab(
+    "Lean.Parser.Term.doMatchExpr",
+    decl = "_private.Lean.Elab.BuiltinDo.MatchExpr.0.Lean.Elab.Do.elabDoMatchExpr",
+    lean_src = "Lean/Elab/BuiltinDo/MatchExpr.lean:38"
+)]
 pub fn elab_do_match_expr(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<Expr> {
     // `(doMatchExpr| match_expr $[(meta := false)%$metaFalseTk?]? $discr with $alts)`
     let s = Syntax::from_obj(stx.clone().into_obj());

@@ -139,6 +139,11 @@ fn loop_tuple(m: &mut TermM<'_>, l: &Loop, e: Option<Expr>) -> R<(Expr, Expr)> {
 
 /// `elabDoFor`: `for $[$h :]? x in xs do body`, as `forIn xs init fun x s => …` over the state
 /// tuple of the reassigned variables (and the early return), then the rest of the block.
+#[lean_obj::builtin_do_elem_elab(
+    "Lean.Parser.Term.doFor",
+    decl = "Lean.Elab.Do.elabDoFor",
+    lean_src = "Lean/Elab/BuiltinDo/For.lean:274"
+)]
 pub fn elab_do_for(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<Expr> {
     // `(doFor| for%$tk $[$h? : ]? $x:ident in $xs $[$inv?:doLoopInvariant]?
     //    $[$dec?:doLoopDecreasing]? do $body)`
