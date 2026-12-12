@@ -5189,10 +5189,11 @@ pub fn resolve_lval_aux_throw_invalid_field_at(
     .reduce(MessageData::compose)
     .expect("nonempty");
     let msg = crate::term::term_elab_m::mk_unknown_identifier_message(m, msg, &decl_hint);
-    let all = lean_calls::lean::elab::app::get_suggestions_at_throw_invalid_field_at(
-        m,
-        full_name.clone(),
-    )?;
+    let env = m.inner().inner().with_state(|s| {
+        use lean_types::lean::core_m::StateApi as _;
+        s.env().clone()
+    });
+    let all = get_suggestions(&env, &full_name);
     let prefix = lean_calls::lean::data::name::get_prefix(&full_name);
     let suggestions: Vec<Name> = all.foldl(Vec::new(), |mut v, n| {
         if name_beq(&lean_calls::lean::data::name::get_prefix(n), &prefix) {
@@ -6799,4 +6800,80 @@ fn find_deprecated_binder_name_loop(
         return Ok(LOption::some(na.clone()));
     }
     Ok(LOption::none())
+}
+
+mod identifier_suggestion_imports {
+    lean_obj::global! {
+        /// `identifierSuggestionsImpl` (Lean/IdentifierSuggestion.lean): the `suggest_for`
+        /// extensions, existing-to-incorrect and incorrect-to-existing.
+        pub static IDENTIFIER_SUGGESTIONS_IMPL: lean_obj::Obj = "l_Lean_identifierSuggestionsImpl";
+    }
+}
+
+/// `getSuggestions incorrectName` (Lean/IdentifierSuggestion.lean): the identifiers `suggest_for`
+/// suggests for `incorrectName`, this module's then each imported module's (a binary search by
+/// `Name.quickLt` in its sorted entries).
+fn get_suggestions(
+    env: &lean_types::lean::environment::LeanEnvironment,
+    incorrect: &Name,
+) -> lean_types::lean_std::data::tree_set::basic::TreeSet<Name> {
+    use lean_containers::tree_map::TreeMapExt as _;
+    use lean_containers::tree_set::TreeSetExt as _;
+    use lean_types::ProdApi as _;
+    use lean_types::lean::environment::{
+        EnvExtensionApi as _, PersistentEnvExtension, PersistentEnvExtensionApi as _,
+        PersistentEnvExtensionStateApi as _,
+    };
+    type NameSet = lean_types::lean_std::data::tree_set::basic::TreeSet<Name>;
+    type St = lean_types::lean_std::data::tree_map::basic::TreeMap<Name, NameSet>;
+    type Entry = lean_types::Prod<Name, LArray<Name>>;
+    let cmp = |a: &Name, b: &Name| lean_containers::name::quick_cmp(a, b);
+    let pair = lean_types::Prod::<Obj, Obj>::cast_ref(
+        identifier_suggestion_imports::IDENTIFIER_SUGGESTIONS_IMPL.get(),
+    );
+    let ext = PersistentEnvExtension::<Entry, Entry, St>::cast_ref(pair.snd());
+    let mode = ext.to_env_extension().async_mode().clone();
+    let inst =
+        lean_calls::lean::environment::inst_inhabited_persistent_env_extension_state::<Entry, St>(
+            lean_types::init::prelude::Inhabited::<St>::from_obj(St::empty().into_obj()),
+        );
+    let st = lean_calls::lean::environment::get_state_unsafe(
+        &inst,
+        ext.to_env_extension(),
+        env.clone(),
+        &mode,
+        <Name as lean_types::init::prelude::NameApi>::anonymous(),
+        false,
+    );
+    let local: NameSet = st
+        .state()
+        .get(cmp, incorrect)
+        .cloned()
+        .unwrap_or_else(NameSet::empty);
+    st.imported_entries()
+        .iter()
+        .fold(local, |results, entries| {
+            // `entries.binSearch (incorrectName, default) (Name.quickLt ·.1 ·.1)`
+            let (mut lo, mut hi) = (0usize, entries.len());
+            let mut found = None;
+            while lo < hi {
+                let mid = (lo + hi) / 2;
+                let e = entries.get(mid).expect("in bounds");
+                match cmp(e.fst(), incorrect) {
+                    std::cmp::Ordering::Less => lo = mid + 1,
+                    std::cmp::Ordering::Greater => hi = mid,
+                    std::cmp::Ordering::Equal => {
+                        found = Some(e.clone());
+                        break;
+                    }
+                }
+            }
+            match found {
+                None => results,
+                Some(e) => e
+                    .snd()
+                    .iter()
+                    .fold(results, |acc, n| acc.insert(cmp, n.clone())),
+            }
+        })
 }
