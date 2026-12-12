@@ -1045,3 +1045,229 @@ lean_obj::import! {
     pap fn go_to_location_body(kind: Obj, i: Obj) -> lean_obj::closure::Closure = "l___private_Lean_Server_FileWorker_WidgetRequests_0__Lean_Widget_initFn___lam__1_00___x40_Lean_Server_FileWorker_WidgetRequests_4152489880____hygCtx___hyg_2____boxed" / 4;
     pap fn go_to_location_decl_links(nm: Obj, start: Obj) -> lean_obj::closure::Closure = "l___private_Lean_Server_FileWorker_WidgetRequests_0__Lean_Widget_initFn___lam__0_00___x40_Lean_Server_FileWorker_WidgetRequests_4152489880____hygCtx___hyg_2____boxed" / 8;
 }
+
+// ----- `UserWidget.lean`'s `widgetModuleAttrImpl` (`[builtin_widget_module]`/`[widget_module]`) -----
+
+/// `src/Lean/Widget/UserWidget.lean`'s `builtin_initialize widgetModuleAttrImpl : AttributeImpl ←
+/// let mkAttr … ; let _ ← mkAttr true `builtin_widget_module; mkAttr false `widget_module`
+/// (UserWidget.lean:60): its `initFn`.
+pub fn init_fn_widget_module_attr() -> Result<Obj, IoError> {
+    let leaf = Obj::boxed(1);
+    mk_widget_module_attr(
+        leaf.clone(),
+        true,
+        slean_core::rt::names::name(&["builtin_widget_module"]).into_obj(),
+    )?;
+    mk_widget_module_attr(
+        leaf,
+        false,
+        slean_core::rt::names::name(&["widget_module"]).into_obj(),
+    )
+}
+
+/// `mkAttr builtin name`: the attribute registered, its implementation returned (`ref :=
+/// decl_name%`, `Lean.Widget.widgetModuleAttrImpl`; `applicationTime := .afterCompilation`).
+fn mk_widget_module_attr(leaf: Obj, builtin: bool, name: Obj) -> Result<Obj, IoError> {
+    use lean_obj::Value as _;
+    use lean_types::lean::attributes::{
+        AttributeApplicationTime, AttributeImpl, AttributeImplApi as _, AttributeImplCore,
+        AttributeImplCoreApi as _,
+    };
+    let sh = |o: Obj| lean_obj::Shared::new(o).into_inner();
+    let s = |x: &str| lean_obj::LString::new(x).into_obj();
+    let add = widget_module_add(
+        Obj::boxed(builtin as usize),
+        Obj::boxed(1),
+        s("Lean"),
+        s("Widget"),
+        name.clone(),
+        leaf,
+    );
+    let erase = widget_module_erase(name.clone());
+    let descr = format!(
+        "{}Registers a widget module. Its type must implement Lean.Widget.ToModule.",
+        if builtin { "(builtin) " } else { "" }
+    );
+    let core = AttributeImplCore::mk(
+        lean_obj::Shared::new(slean_core::rt::names::name(&[
+            "Lean",
+            "Widget",
+            "widgetModuleAttrImpl",
+        ]))
+        .into_inner(),
+        lean_types::init::prelude::Name::from_obj(sh(name)),
+        lean_obj::LString::new(&descr),
+        AttributeApplicationTime::AfterCompilation,
+    );
+    let attr = lean_obj::Shared::new(AttributeImpl::mk(
+        core,
+        sh(add.into_obj()),
+        sh(erase.into_obj()),
+    ))
+    .into_inner();
+    lean_calls::lean::attributes::register_builtin_attribute(attr.clone())?;
+    Ok(attr.into_obj())
+}
+
+/// `mkAttr` (`initFn._lam_4`): as the `initFn` calls it.
+pub fn widget_module_lam_4(leaf: Obj, builtin: u8, name: Obj) -> Obj {
+    lean_obj::closure::est_out(
+        mk_widget_module_attr(leaf, builtin != 0, name).map_err(lean_obj::Value::into_obj),
+    )
+}
+
+/// The attributes' `add := fun decl stx kind => Prod.fst <$> MetaM.run do withoutExporting do …`
+/// (`initFn._lam_3`, over `builtin`, `true`, `"Lean"`, `"Widget"`, the attribute's name and the
+/// empty tree the `{}` context is built with).
+#[allow(clippy::too_many_arguments)]
+pub fn widget_module_attr_add(
+    m: &mut lean_types::monad::CoreM<'_>,
+    builtin: u8,
+    full_names: u8,
+    lean: Obj,
+    widget: Obj,
+    name: Obj,
+    _leaf: Obj,
+    decl: Obj,
+    stx: Obj,
+    kind: u8,
+) -> Result<Obj, lean_types::lean::exception::Exception> {
+    use lean_obj::monad::MonadHandle as _;
+    let ctx = slean_core::rt::defaults::meta_context();
+    let st = slean_core::rt::defaults::meta_state();
+    let (r, _) = lean_obj::monad::Layer::run(&ctx, st, m.reborrow(), |m2| {
+        let mut m3 = m2.reborrow();
+        slean_meta::imports::without_exporting(&mut m3, |mm| {
+            widget_module_add_body(mm, builtin, decl, full_names, lean, widget, stx, kind, name)
+        })
+    });
+    r
+}
+
+/// The `MetaM` part of `add` (`initFn._lam_2`): `ensureNoArgs`, global only, `e := toModule decl`
+/// evaluated, the hash-collision warnings, then `declareBuiltin` of `addBuiltinModule` (builtin)
+/// or `moduleRegistry.addEntry`.
+#[allow(clippy::too_many_arguments)]
+pub fn widget_module_add_body(
+    m: &mut lean_types::monad::MetaM<'_>,
+    builtin: u8,
+    decl: Obj,
+    full_names: u8,
+    lean: Obj,
+    widget: Obj,
+    stx: Obj,
+    kind: u8,
+    name: Obj,
+) -> Result<Obj, lean_types::lean::exception::Exception> {
+    use lean_containers::TreeMapExt as _;
+    use lean_obj::Value as _;
+    use lean_types::containers::ListApi as _;
+    use lean_types::lean::expr::{Expr, ExprApi as _};
+    use lean_types::lean::message::{MessageData, MessageDataApi as _};
+    use lean_types::lean::widget::types::ModuleApi as _;
+    use lean_types::{BoxedApi as _, ProdApi as _};
+    use slean_meta::basic::MetaOps as _;
+    let (builtin, full_names) = (builtin != 0, full_names != 0);
+    let str_ = |o: &Obj| lean_obj::LString::cast_ref(o).as_str().to_owned();
+    let (lean, widget) = (str_(&lean), str_(&widget));
+    let decl = lean_types::init::prelude::Name::from_obj(decl);
+    let attr = lean_types::init::prelude::Name::from_obj(name);
+    let sm = |x: &str| lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(x));
+    lean_calls::lean::attributes::ensure_no_args(
+        m.inner_mut(),
+        lean_types::init::prelude::Syntax::from_obj(stx),
+    )?;
+    if kind != 0 {
+        return slean_meta::startup::throw_attr_must_be_global(m, &attr, kind);
+    }
+    let to_module = slean_core::rt::names::name(&[&lean, &widget, "ToModule", "toModule"]);
+    let e = slean_meta::app_builder::mk_app_m(
+        m,
+        &to_module,
+        &[Expr::r#const(decl.clone(), lean_types::List::nil())],
+    )?;
+    let module = crate::widget::user_widget::eval_module_unsafe_ported(m, e.clone())?;
+    let hash = crate::widget::user_widget::Hash::new(module.javascript_hash());
+    let env = m.env();
+    if !builtin
+        && crate::widget::user_widget::builtin_modules_ref()
+            .get()
+            .get(crate::widget::user_widget::cmp_hash, &hash)
+            .is_some()
+    {
+        slean_core::rt::log::log_warning(
+            m,
+            sm(
+                "A builtin widget module with the same hash (JS source code) was already registered.",
+            ),
+        )?;
+    }
+    if let Some(p) = crate::widget::user_widget::module_registry_state(env)
+        .get(crate::widget::user_widget::cmp_hash, &hash)
+        .cloned()
+    {
+        let msg = MessageData::compose(
+            MessageData::compose(
+                sm(
+                    "A widget module with the same hash (JS source code) was already registered at ",
+                ),
+                lean_calls::lean::message::of_const_name(p.fst().clone(), full_names),
+            ),
+            sm("."),
+        );
+        slean_core::rt::log::log_warning(m, msg)?;
+    }
+    let env = m.env();
+    if builtin {
+        let h = Expr::r#const(decl.clone(), lean_types::List::nil());
+        let value = lean_calls::lean::expr::mk_app_b(
+            Expr::r#const(
+                slean_core::rt::names::name(&[&lean, &widget, "addBuiltinModule"]),
+                lean_types::List::nil(),
+            ),
+            lean_calls::lean::to_expr::name_to_expr_aux(decl.clone()),
+            h,
+        );
+        lean_calls::lean::compiler::init_attr::declare_builtin(m.inner_mut(), decl, value)?;
+    } else {
+        use lean_types::init::prelude::NameApi as _;
+        use lean_types::lean::environment::{
+            EnvExtensionApi as _, PersistentEnvExtensionApi as _, WriteLogApi as _,
+        };
+        let ext = lean_types::lean::environment::PersistentEnvExtension::<Obj, Obj, Obj>::from_obj(
+            lean_calls::lean::widget::user_widget::MODULE_REGISTRY
+                .get()
+                .clone(),
+        );
+        let async_mode = ext.to_env_extension().async_mode().clone();
+        let entry = lean_types::Prod::<crate::widget::user_widget::Hash, Obj>::new(
+            hash,
+            lean_types::Prod::<lean_types::init::prelude::Name, Expr>::new(decl, e).into_obj(),
+        )
+        .into_obj();
+        let env = lean_calls::lean::environment::add_entry(
+            ext,
+            env,
+            entry,
+            &async_mode,
+            lean_types::init::prelude::Name::anonymous(),
+            lean_types::lean::environment::WriteLog::missing(),
+        );
+        slean_meta::imports::meta_modify_env(m, |_| env);
+    }
+    Ok(Obj::boxed(0))
+}
+
+/// The attributes' default `erase` (`initFn._lam_0`, over the attribute's name).
+pub fn widget_module_attr_erase(
+    m: &mut lean_types::monad::CoreM<'_>,
+    attr: Obj,
+    _decl: &Obj,
+) -> Result<Obj, lean_types::lean::exception::Exception> {
+    slean_meta::startup::attr_cannot_be_erased(m, &attr)
+}
+
+lean_obj::import! {
+    pap fn widget_module_add(builtin: Obj, full_names: Obj, lean: Obj, widget: Obj, name: Obj, leaf: Obj) -> lean_obj::closure::Closure = "l___private_Lean_Widget_UserWidget_0__Lean_Widget_initFn___lam__3_00___x40_Lean_Widget_UserWidget_1579414551____hygCtx___hyg_2____boxed" / 12;
+    pap fn widget_module_erase(name: Obj) -> lean_obj::closure::Closure = "l___private_Lean_Widget_UserWidget_0__Lean_Widget_initFn___lam__0_00___x40_Lean_Widget_UserWidget_1579414551____hygCtx___hyg_2____boxed" / 5;
+}
