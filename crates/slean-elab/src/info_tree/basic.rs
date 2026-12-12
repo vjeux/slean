@@ -58,6 +58,31 @@ pub(crate) fn pa_for_each<T: Value>(t: &PersistentArray<T>, mut f: impl FnMut(&T
     });
 }
 
+/// The elements of a persistent array from the last to the first (the tail backwards, then the
+/// trie's leaves backwards), by reference, until `f` returns `Some`: `findSomeRev?` and
+/// `findSomeRevM?` at `Id`, without a lookup per index.
+pub(crate) fn pa_find_map_rev<T: Value, R>(
+    t: &PersistentArray<T>,
+    f: &mut impl FnMut(&T) -> Option<R>,
+) -> Option<R> {
+    fn array_rev<T: Value, R>(a: &LArray<T>, f: &mut impl FnMut(&T) -> Option<R>) -> Option<R> {
+        (0..a.len())
+            .rev()
+            .find_map(|i| f(a.get(i).expect("in bounds")))
+    }
+    fn node<T: Value, R>(
+        n: &PersistentArrayNode<T>,
+        f: &mut impl FnMut(&T) -> Option<R>,
+    ) -> Option<R> {
+        match n.view() {
+            PersistentArrayNodeView::Node { cs } => array_rev(cs, &mut |c| node(c, f)),
+            PersistentArrayNodeView::Leaf { vs } => array_rev(vs, f),
+            _ => unreachable!(),
+        }
+    }
+    array_rev(t.tail(), f).or_else(|| node(t.root(), f))
+}
+
 /// `Array.mapM f a` at `Id` (`mapMUnsafe`): each element taken out, mapped and put back, in place
 /// when the array is exclusive; an empty array is returned as is (no element makes it exclusive).
 fn map_array<T: Value>(mut a: LArray<T>, f: &mut impl FnMut(T) -> T) -> LArray<T> {

@@ -6506,7 +6506,6 @@ pub fn resolve_local_name(
     n: Name,
 ) -> TermResult<LOption<lean_types::Prod<Expr, List<LString>>>> {
     use lean_calls::init::prelude::{extract_macro_scopes, review};
-    use lean_containers::persistent_array::PersistentArrayExt;
     use lean_containers::tree_map::TreeMapExt as _;
     use lean_types::init::prelude::MacroScopesView;
     use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
@@ -6520,8 +6519,6 @@ pub fn resolve_local_name(
     let curr_ns = m.inner().inner().ctx().to_cold().curr_namespace().clone();
     let view = extract_macro_scopes(n);
     let decls = lctx.decls().clone();
-    let size = PersistentArrayExt::size(&decls);
-    let decl_at = |i: usize| decls.get(i).and_then(|o| o.get().cloned());
     // `matchAuxRecDecl? localDecl fullDeclName givenNameView`
     let match_aux_rec = |d: &lean_types::lean::local_context::LocalDecl,
                          full: Name,
@@ -6551,36 +6548,36 @@ pub fn resolve_local_name(
             .is_some()
         }
     };
-    // `findLocalDecl? givenNameView skipAuxDecl`
+    // `findLocalDecl? givenNameView skipAuxDecl`: `lctx.decls.findSomeRev?`, walking the
+    // declarations in place (a lookup and a clone per index made a 2000-binder signature 3x
+    // slower than Lean).
     let find_local_decl = |given: &MacroScopesView, skip_aux: bool| {
         let given_name = review(given.clone());
-        for i in (0..size).rev() {
-            let Some(d) = decl_at(i) else { continue };
-            let hit = if ld::is_aux_decl(&d) {
+        let found = crate::info_tree::basic::pa_find_map_rev(&decls, &mut |o| {
+            let d: &lean_types::lean::local_context::LocalDecl = o.get()?;
+            let hit = if ld::is_aux_decl(d) {
                 if skip_aux {
                     false
                 } else {
-                    let fvar = Name::from_obj(ld::fvar_id(&d).into_obj());
+                    let fvar = Name::from_obj(ld::fvar_id(d).into_obj());
                     match aux.get(lean_containers::name::quick_cmp, &fvar).cloned() {
-                        Some(full) => match_aux_rec(&d, full, given),
-                        None => ld::user_name(&d) == given_name,
+                        Some(full) => match_aux_rec(d, full, given),
+                        None => ld::user_name(d) == given_name,
                     }
                 }
             } else {
-                ld::user_name(&d) == given_name
+                ld::user_name(d) == given_name
             };
-            if hit {
-                return Some(d);
-            }
-        }
-        if skip_aux {
-            return None;
+            hit.then(|| d.clone())
+        });
+        if found.is_some() || skip_aux {
+            return found;
         }
         // Auxiliary declarations again, matched exactly by the given name.
-        (0..size)
-            .rev()
-            .filter_map(decl_at)
-            .find(|d| ld::is_aux_decl(d) && ld::user_name(d) == given_name)
+        crate::info_tree::basic::pa_find_map_rev(&decls, &mut |o| {
+            let d: &lean_types::lean::local_context::LocalDecl = o.get()?;
+            (ld::is_aux_decl(d) && ld::user_name(d) == given_name).then(|| d.clone())
+        })
     };
     // `loop n projs globalDeclFound`
     let mut cur = view.name().clone();
