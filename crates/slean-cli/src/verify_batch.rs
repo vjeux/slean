@@ -257,9 +257,10 @@ fn read_snippets(input: &str) -> Result<Vec<Snippet>, String> {
 /// Runs a header group in child processes (`slean verify-batch --worker`), so that a file that
 /// brings its process down (a stack overflow, an abort) takes no other file with it: a worker
 /// reports each file as it starts and finishes; when it dies, the files it had not started run
-/// in a new worker, and each file it was running runs alone, failing with "the checker
-/// crashed" if its worker dies again (spec 033 FR6). With a wall-clock limit, a file running
-/// past it stops its worker and fails as a timeout; the worker's other files run again (FR7).
+/// in a new worker, and the files it was running run one at a time in another, where the file
+/// running when it dies again fails with "the checker crashed" (spec 033 FR6). With a
+/// wall-clock limit, a file running past it stops its worker and fails as a timeout; the
+/// worker's other files run again (FR7).
 fn run_worker_process(
     group: &[Snippet],
     jobs: usize,
@@ -302,14 +303,49 @@ fn run_worker_process(
             }
             break;
         }
-        for &k in &suspects {
-            let i = pending[k];
-            let alone = run_worker_once(&[&group[i]], 1, timeout)?;
-            results[i] = Some(match alone.done.first() {
-                Some((_, r)) => r.clone(),
-                None if alone.killed => timeout_failure(&group[i].id, timeout),
-                None => failure(&group[i].id, &alone.crash_message(), 0.0),
-            });
+        // The suspects run one at a time in a worker (`--jobs 1`): when it dies, the one file it
+        // was running is the culprit, and the files after it run in the next worker. One
+        // import per crash, not one per suspect (a fast crash leaves every file the pool was
+        // running as a suspect).
+        let mut queue: Vec<usize> = suspects.iter().map(|&k| pending[k]).collect();
+        while !queue.is_empty() {
+            let files: Vec<&Snippet> = queue.iter().map(|&i| &group[i]).collect();
+            let one = run_worker_once(&files, 1, timeout)?;
+            for (q, r) in &one.done {
+                results[queue[*q]] = Some(r.clone());
+            }
+            for &q in &one.timed_out {
+                results[queue[q]] = Some(timeout_failure(&group[queue[q]].id, timeout));
+            }
+            let rest: Vec<usize> = (0..queue.len())
+                .filter(|q| !one.done.iter().any(|(d, _)| d == q) && !one.timed_out.contains(q))
+                .collect();
+            if rest.is_empty() {
+                break;
+            }
+            let culprits: Vec<usize> = if one.killed {
+                vec![]
+            } else {
+                rest.iter()
+                    .copied()
+                    .filter(|q| one.started.contains(q))
+                    .collect()
+            };
+            if culprits.is_empty() && !one.killed && one.done.is_empty() {
+                for &q in &rest {
+                    results[queue[q]] =
+                        Some(failure(&group[queue[q]].id, &one.crash_message(), 0.0));
+                }
+                break;
+            }
+            for &q in &culprits {
+                results[queue[q]] = Some(failure(&group[queue[q]].id, &one.crash_message(), 0.0));
+            }
+            queue = rest
+                .into_iter()
+                .filter(|q| !culprits.contains(q))
+                .map(|q| queue[q])
+                .collect();
         }
         pending = left
             .into_iter()
