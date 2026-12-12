@@ -66,9 +66,65 @@ fn no_mangle_names(text: &str) -> Vec<String> {
     out
 }
 
+/// spec 004 FR20: the declarations a ports.txt both holds off for performance (`# compiled
+/// (reason): D = path`) and switches on (`D = path`): the active line overrides the hold. Each
+/// with the hold's and the active line's numbers (1-based).
+pub fn held_and_active(text: &str) -> Vec<(String, usize, usize)> {
+    let mut held: std::collections::BTreeMap<String, usize> = Default::default();
+    let mut active: Vec<(String, usize)> = vec![];
+    for (i, l) in text.lines().enumerate() {
+        let t = l.trim();
+        if let Some(rest) = t.strip_prefix("# compiled") {
+            if let Some((_, entry)) = rest.split_once("): ")
+                && let Some((d, _)) = entry.split_once(" = ")
+            {
+                held.entry(d.trim().to_string()).or_insert(i + 1);
+            }
+        } else if !t.starts_with('#')
+            && let Some((d, _)) = t.split_once(" = ")
+        {
+            active.push((d.trim().to_string(), i + 1));
+        }
+    }
+    active
+        .into_iter()
+        .filter_map(|(d, a)| held.get(&d).map(|&h| (d, h, a)))
+        .collect()
+}
+
 pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let args: Vec<String> = args.collect();
     let root = crate::util::repo_root();
+    // spec 004 FR20: a perf hold (`# compiled`) and an active line for one declaration: the
+    // active line wins, silently undoing the hold (compiler-ir's 7edc7bca: five start-up-hot
+    // Parser.Basic lambdas went active through generated constants, +356 M instructions).
+    let mut overridden = vec![];
+    if let Ok(dirs) = std::fs::read_dir(root.join("crates")) {
+        let mut dirs: Vec<PathBuf> = dirs.flatten().map(|d| d.path()).collect();
+        dirs.sort();
+        for d in dirs {
+            let Ok(text) = std::fs::read_to_string(d.join("ports.txt")) else {
+                continue;
+            };
+            let krate = d
+                .file_name()
+                .unwrap_or_default()
+                .to_string_lossy()
+                .to_string();
+            for (decl, h, a) in held_and_active(&text) {
+                overridden.push(format!(
+                    "crates/{krate}/ports.txt: {decl} is held `# compiled` at line {h} but active at line {a} (the active line undoes the performance hold: drop it, or drop the hold with a measurement)"
+                ));
+            }
+        }
+    }
+    if !overridden.is_empty() {
+        return Err(format!(
+            "ports-check: {} performance hold(s) overridden by an active line:\n{}",
+            overridden.len(),
+            overridden.join("\n")
+        ));
+    }
     let lean_build = args
         .iter()
         .position(|a| a == "--lean-build")
@@ -161,6 +217,18 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
 
 #[cfg(test)]
 mod tests {
+    /// spec 004 FR20: a declaration both held `# compiled` and active is found with both line
+    /// numbers (compiler-ir's 7edc7bca); a held line alone and an active line alone are not
+    /// (positive controls).
+    #[test]
+    fn a_perf_hold_overridden_by_an_active_line_is_found() {
+        let text = "# compiled (hot at start-up): Lean.Parser.andthenInfo._lam_0 = safe::lams::andthen_info_lam_0\n# compiled (hot): Lean.Parser.nodeInfo._lam_0 = safe::lams::node_info_lam_0\nLean.Parser.chFn._lam_0 = safe::lams::ch_fn_lam_0\n# ---- generated constants ----\nLean.Parser.andthenInfo._lam_0 = gen_constants::d_l_lean_parser_andtheninfo_lam_0\n";
+        assert_eq!(
+            super::held_and_active(text),
+            vec![("Lean.Parser.andthenInfo._lam_0".to_string(), 1, 5)]
+        );
+    }
+
     /// spec 004 FR20: `#[no_mangle]` and `#[unsafe(no_mangle)]` items are Rust definitions,
     /// functions and statics alike (positive control: an unmarked function is not one).
     #[test]
