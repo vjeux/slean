@@ -56,6 +56,54 @@ fn decl_name(decl: &Decl) -> &Name {
     decl.to_signature().name()
 }
 
+/// `findExtEntry? env ext declName findAtSorted? (·.find?)` (Basic.lean) for a `DeclExt` or
+/// `SigExt`, natively: the imported entry from its module's IR entries, else its module's entries
+/// (sorted by name: `binSearch` with `Name.quickLt`), else the local state's `PersistentHashMap`,
+/// always read. The caller runs it unrecorded and records the key, as with the original.
+fn find_entry_native<T: Value>(
+    env: &LeanEnvironment,
+    ext: &Obj,
+    n: &Name,
+    find_sorted: impl Fn(&lean_obj::LArray<T>, Name) -> LOption<T>,
+) -> LOption<T> {
+    use lean_containers::phash_map::PersistentHashMapExt as _;
+    use lean_types::lean::environment::{EnvExtensionApi as _, PersistentEnvExtensionApi as _};
+    type State = lean_types::lean::data::persistent_hash_map::PersistentHashMap<Name, Obj>;
+    let ext = environment::PersistentEnvExtension::<Obj, Obj, Obj>::cast_ref(ext);
+    let inst = lean_types::init::prelude::Inhabited::<Obj>::from_obj(State::empty().into_obj());
+    if let Some(idx) = slean_env::environment::get_module_idx_for_q(env, n).get() {
+        let ir = slean_env::environment::get_module_ir_entries(inst.clone(), ext, env, idx);
+        let r = find_sorted(&lean_obj::LArray::<T>::from_obj(ir.into_obj()), n.clone());
+        if r.get().is_some() {
+            return r;
+        }
+        let entries = slean_env::environment::get_module_entries(
+            inst.clone(),
+            ext,
+            env,
+            idx,
+            environment::OLeanLevel::Exported,
+        );
+        let r = find_sorted(
+            &lean_obj::LArray::<T>::from_obj(entries.into_obj()),
+            n.clone(),
+        );
+        if r.get().is_some() {
+            return r;
+        }
+    }
+    let async_mode = ext.to_env_extension().async_mode().clone();
+    let st = slean_env::environment::persistent_get_state(
+        inst,
+        ext,
+        env.clone(),
+        &async_mode,
+        Name::anonymous(),
+        false,
+    );
+    LOption::from_option(State::from_obj(st).find(n).cloned().map(T::from_obj))
+}
+
 /// `getDeclCore? env ext declName`
 pub fn get_decl_core(
     pu: Purity,
@@ -64,7 +112,11 @@ pub fn get_decl_core(
     decl_name: Name,
 ) -> LOption<Decl> {
     let rec = slean_record::active().then(|| (env.clone(), decl_name.clone()));
-    let found = unrecorded(|| orig::get_decl_core(pu as u8, env, ext, decl_name));
+    let found = unrecorded(|| {
+        find_entry_native(&env, ext, &decl_name, |xs, k| {
+            find_decl_at_sorted_q(pu, xs, k)
+        })
+    });
     if let Some((env2, key)) = &rec
         && reads_state(env2, key, &found)
     {
@@ -81,7 +133,11 @@ pub fn get_sig_core(
     decl_name: Name,
 ) -> LOption<Signature> {
     let rec = slean_record::active().then(|| (env.clone(), decl_name.clone()));
-    let found = unrecorded(|| orig::get_sig_core(pu as u8, env, ext, decl_name));
+    let found = unrecorded(|| {
+        find_entry_native(&env, ext, &decl_name, |xs, k| {
+            find_sig_at_sorted_q(pu, xs, k)
+        })
+    });
     if let Some((env2, key)) = &rec
         && reads_state(env2, key, &found)
     {
