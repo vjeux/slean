@@ -24,8 +24,10 @@ use std::io::Write;
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-/// A module set from an environment variable: `None` when unset.
+/// A module set from an environment variable: `None` when unset. (The release build, which
+/// reads no switch, uses none of the switches' parsing.)
 #[derive(Debug, PartialEq)]
+#[cfg_attr(slean_release, allow(dead_code))]
 enum Set {
     All,
     /// `all,-M,…`: every module but these.
@@ -35,12 +37,14 @@ enum Set {
     Some(crate::fx::FxHashSet<String>),
 }
 
+#[cfg_attr(slean_release, allow(dead_code))]
 fn parse(var: &str) -> Option<Set> {
     Some(parse_value(&std::env::var(var).ok()?))
 }
 
 /// A switch's value (spec 002 FR21): comma-separated items, each `all`, `none` (nothing so
 /// far), a module name, or `-M` (not module `M`, whatever else the value says).
+#[cfg_attr(slean_release, allow(dead_code))]
 fn parse_value(v: &str) -> Set {
     let mut all = false;
     let mut include = crate::fx::FxHashSet::default();
@@ -74,6 +78,7 @@ fn parse_value(v: &str) -> Set {
     }
 }
 
+#[cfg_attr(slean_release, allow(dead_code))]
 fn contains(set: &Set, module: &str) -> bool {
     match set {
         Set::All => true,
@@ -84,6 +89,7 @@ fn contains(set: &Set, module: &str) -> bool {
 
 /// Whether the port of `module` is in use (`SLEAN_RUST`, default: every port). `#[inline]`: every
 /// port entry point asks, so its fast path (no `SLEAN_RUST`) is inlined into each of them.
+#[cfg(not(slean_release))]
 #[inline]
 pub fn enabled(module: &str) -> bool {
     static SET: OnceLock<Option<Set>> = OnceLock::new();
@@ -91,6 +97,15 @@ pub fn enabled(module: &str) -> bool {
         None => true,
         Some(set) => contains(set, module),
     }
+}
+
+/// Every port is in use in the release toolchain (`--cfg slean_release`: `cargo xtask slean`'s
+/// PGO builds, spec 004 FR23), which reads no `SLEAN_RUST`: the switch is compiled out of every
+/// entry point.
+#[cfg(slean_release)]
+#[inline(always)]
+pub fn enabled(_module: &str) -> bool {
+    true
 }
 
 /// Which run of a compared call a thread is in (see [`plan`]).
@@ -226,6 +241,7 @@ pub fn as_side<R>(side: Side, f: impl FnOnce() -> R) -> R {
 
 /// Whether calls of `module`'s entry points are cross-checked (`SLEAN_RUST_CHECK`). `#[inline]`,
 /// as [`enabled`]: asked by every port entry point.
+#[cfg(not(slean_release))]
 #[inline]
 pub fn checked(module: &str) -> bool {
     static SET: OnceLock<Option<Set>> = OnceLock::new();
@@ -234,6 +250,13 @@ pub fn checked(module: &str) -> bool {
         Some(set) => contains(set, module),
     };
     listed && in_checked_phase()
+}
+
+/// No call is cross-checked in the release toolchain (see the release [`enabled`]).
+#[cfg(slean_release)]
+#[inline(always)]
+pub fn checked(_module: &str) -> bool {
+    false
 }
 
 /// Whether calls made now are compared (spec 002 FR13): once a command has begun elaborating, not

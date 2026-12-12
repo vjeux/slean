@@ -115,7 +115,8 @@ pub const USAGE: &str =
       builds target/slean-pgo-toolchain with a merged profile; --pgo does both, training on every
       eighth file of lean4's tests/elab and merging with rustup's llvm-profdata (llvm-tools).
       --pgo builds the release and benchmark toolchain (the nightly's; ~10% fewer cycles than
-      --lto); --lto is the quick build for A/B loops.
+      --lto), with the port switches compiled out (SLEAN_RUST and SLEAN_RUST_CHECK ignored);
+      --lto is the quick build for A/B loops and keeps them.
 ";
 
 struct Unit {
@@ -877,6 +878,13 @@ fn binary_rustflags(profile: &str, instrumented: bool, pgo: &Pgo) -> Vec<String>
         Pgo::Off => {}
         Pgo::Generate => flags.push("-Cprofile-generate".to_string()),
         Pgo::Use(p) => flags.push(format!("-Cprofile-use={}", p.display())),
+    }
+    // spec 004 FR23: the release toolchain (both PGO builds, so the profile matches the code it
+    // optimizes) has no port switches; `--lto` keeps them (perf --ports-off, rust-bisect and
+    // startup --bisect set SLEAN_RUST on its toolchains).
+    if *pgo != Pgo::Off {
+        flags.push("--cfg".to_string());
+        flags.push("slean_release".to_string());
     }
     flags
 }
@@ -2162,14 +2170,31 @@ mod tests {
         assert!(binary_rustflags("gate", false, &Pgo::Off).is_empty());
         assert!(binary_rustflags("release", true, &Pgo::Off).is_empty());
         assert_eq!(
-            binary_rustflags("release", false, &Pgo::Generate),
-            vec![static_reloc[0].clone(), "-Cprofile-generate".to_string()]
+            binary_rustflags("release", false, &Pgo::Generate)[..2],
+            [static_reloc[0].clone(), "-Cprofile-generate".to_string()]
         );
         let p = std::path::PathBuf::from("/t/slean.profdata");
         assert_eq!(
             binary_rustflags("release", false, &Pgo::Use(p))[1],
             "-Cprofile-use=/t/slean.profdata"
         );
+    }
+
+    /// spec 004 FR23: the release toolchain (both PGO builds) compiles the port switches out
+    /// (`--cfg slean_release`); `--lto`, the gate and the instrumented builds keep them.
+    #[test]
+    fn release_toolchain_compiles_out_the_port_switches() {
+        use super::{Pgo, binary_rustflags};
+        let release = |f: &[String]| {
+            f.windows(2)
+                .any(|w| w[0] == "--cfg" && w[1] == "slean_release")
+        };
+        let p = std::path::PathBuf::from("/t/slean.profdata");
+        assert!(release(&binary_rustflags("release", false, &Pgo::Generate)));
+        assert!(release(&binary_rustflags("release", false, &Pgo::Use(p))));
+        assert!(!release(&binary_rustflags("release", false, &Pgo::Off)));
+        assert!(!release(&binary_rustflags("gate", false, &Pgo::Off)));
+        assert!(!release(&binary_rustflags("release", true, &Pgo::Off)));
     }
 
     /// spec 004 FR21: PGO builds have their own output directories, pass their profile flags to
