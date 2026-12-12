@@ -1110,12 +1110,23 @@ impl<'a> Vk<'a> {
 
     /// The frame environment holding `vals` (slot 0 first), hash-consed by content.
     fn mk_frame(&mut self, vals: &[V]) -> EnvId {
-        if vals.is_empty() {
+        let start = self.frame_vals.len();
+        self.frame_vals.extend_from_slice(vals);
+        self.frame_at(start)
+    }
+
+    /// The frame environment holding the values appended to the frame arena from `start`
+    /// on: an existing frame with those values (the appended ones are then dropped), or a
+    /// new frame over them, where they are.
+    fn frame_at(&mut self, start: usize) -> EnvId {
+        let len = self.frame_vals.len() - start;
+        if len == 0 {
             return EnvId::EMPTY;
         }
         stat!(self.frames);
         const K: u64 = 0xf135_7aea_2e62_a9c5;
-        let mut x = (0x9e37_79b9_0000_0000 | vals.len() as u64).wrapping_mul(K);
+        let vals = &self.frame_vals[start..];
+        let mut x = (0x9e37_79b9_0000_0000 | len as u64).wrapping_mul(K);
         for &v in vals {
             x = (x.rotate_left(26) ^ u64::from(v.0)).wrapping_mul(K);
         }
@@ -1126,20 +1137,19 @@ impl<'a> Vk<'a> {
             let n = &envs[id as usize];
             k == h32
                 && n.frame
-                && n.len as usize == vals.len()
-                && fv[n.head.0 as usize..(n.head.0 + n.len) as usize] == *vals
+                && n.len as usize == len
+                && fv[n.head.0 as usize..(n.head.0 + n.len) as usize] == fv[start..]
         }) {
+            self.frame_vals.truncate(start);
             return EnvId(id);
         }
         stat!(self.new_envs);
-        let start = self.frame_vals.len() as u32;
-        self.frame_vals.extend_from_slice(vals);
-        let open = vals.iter().any(|&v| self.open(v));
+        let open = self.frame_vals[start..].iter().any(|&v| self.open(v));
         let id = self.envs.len() as u32;
         self.envs.push(EnvNode {
-            head: V(start),
+            head: V(start as u32),
             tail: EnvId::EMPTY,
-            len: vals.len() as u32,
+            len: len as u32,
             base: EnvId::EMPTY,
             depth: 0,
             open,
@@ -1320,23 +1330,26 @@ impl<'a> Vk<'a> {
         // The trimmed environment is a frame: one hash-consed node however many slots,
         // and the one representation of its contents, so closures over equal contents
         // are one value.
-        let mut vals: smallvec::SmallVec<[V; 16]> = smallvec::SmallVec::new();
+        // The values go straight to the frame arena ([`Vk::frame_at`]).
+        let start = self.frame_vals.len();
         let mut c = (env, 0);
         for i in 0..k {
             let Some((v, next)) = self.env_next(c) else {
                 // A loose variable beyond the environment: keep it so the error surfaces.
+                self.frame_vals.truncate(start);
                 return env;
             };
-            vals.push(if mask & (1 << i) != 0 {
+            let x = if mask & (1 << i) != 0 {
                 v
             } else {
                 self.w.dummy
-            });
+            };
+            self.frame_vals.push(x);
             c = next;
         }
         stat!(self.trim_builds);
-        stat!(self.trim_pushes += vals.len());
-        let out = self.mk_frame(&vals);
+        stat!(self.trim_pushes += k as usize);
+        let out = self.frame_at(start);
         self.trim_cache[slot] = (env.0, mask, out.0);
         out
     }
