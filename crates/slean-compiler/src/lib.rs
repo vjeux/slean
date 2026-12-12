@@ -35,6 +35,7 @@ pub mod lcnf {
     pub mod float_let_in;
     pub mod fvar_util;
     pub mod infer_type;
+    pub mod instance_lams;
     pub mod internalize;
     pub mod irrelevant;
     pub mod join_points;
