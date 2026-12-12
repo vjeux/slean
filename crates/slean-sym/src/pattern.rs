@@ -2046,6 +2046,60 @@ pub fn mk_pattern_from_type_with_key<A>(
     Ok((pattern, a))
 }
 
+/// `mkPatternFromTypeWithKey.go pattern varTypes` (private) as compiled code calls it: `pattern`'s
+/// remaining quantifiers' types recorded after `varTypes`, then `selectKey` (a Lean
+/// `Expr → MetaM (Expr × α)`) on its body, and the pattern of the first component for the whole
+/// `type`.
+pub fn mk_pattern_from_type_with_key_go(
+    m: &mut MetaM<'_>,
+    level_params: lean_types::List<Name>,
+    ty: Expr,
+    select_key: lean_obj::Obj,
+    pattern: Expr,
+    var_types: LArray<Expr>,
+) -> Res<lean_types::Prod<Pattern, lean_obj::Obj>> {
+    use lean_types::ProdApi as _;
+    let mut var_types: Vec<Expr> = var_types.iter().cloned().collect();
+    let mut p = pattern;
+    while let ExprView::ForallE {
+        binder_type, body, ..
+    } = p.view()
+    {
+        var_types.push(binder_type.clone());
+        let b = body.clone();
+        p = b;
+    }
+    let r = lean_obj::closure::Closure::cast_ref(&select_key)
+        .call(m, vec![p.into_obj()])
+        .map_err(lean_types::lean::exception::Exception::from_obj)?;
+    let r = lean_types::Prod::<Expr, lean_obj::Obj>::from_obj(r);
+    let (key, a) = (r.fst().clone(), r.snd().clone());
+    let level_params: Vec<Name> = level_params.iter().cloned().collect();
+    let pattern = mk_pattern_core(m, &ty, &level_params, var_types, key)?;
+    Ok(lean_types::Prod::new(pattern, a))
+}
+
+/// `mkPatternFromTypeWithKey.go` (private), the `_redArg` form (its erased `α` dropped, the
+/// arguments as objects).
+pub fn mk_pattern_from_type_with_key_go_red_arg(
+    m: &mut MetaM<'_>,
+    level_params: lean_obj::Obj,
+    ty: lean_obj::Obj,
+    select_key: lean_obj::Obj,
+    pattern: lean_obj::Obj,
+    var_types: lean_obj::Obj,
+) -> Res<lean_obj::Obj> {
+    mk_pattern_from_type_with_key_go(
+        m,
+        lean_types::List::<Name>::from_obj(level_params),
+        Expr::from_obj(ty),
+        select_key,
+        Expr::from_obj(pattern),
+        LArray::<Expr>::from_obj(var_types),
+    )
+    .map(lean_obj::Value::into_obj)
+}
+
 /// `mkPatternFromDeclWithKey declName selectKey zetaReduceLHSOnly`.
 pub fn mk_pattern_from_decl_with_key<A>(
     m: &mut MetaM<'_>,
