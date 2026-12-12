@@ -2617,9 +2617,7 @@ lean::expr::REFL_BOOL_TRUE
 lean::expr::abstract_range
 lean::expr::annotation_q
 lean::expr::app_arg_bang
-lean::expr::app_arg_bang_prime
 lean::expr::app_fn_bang
-lean::expr::app_fn_bang_prime
 lean::expr::app_fn_cleanup
 lean::expr::beta
 lean::expr::beta_rev
@@ -2628,7 +2626,6 @@ lean::expr::binding_body_bang
 lean::expr::binding_domain_bang
 lean::expr::binding_info_bang
 lean::expr::binding_name_bang
-lean::expr::bvar_idx_bang
 lean::expr::cleanup_annotations
 lean::expr::const_levels_bang
 lean::expr::const_name
@@ -2720,13 +2717,9 @@ lean::expr::is_sort
 lean::expr::is_string_lit
 lean::expr::is_true
 lean::expr::is_type_annotation
-lean::expr::let_body_bang
-lean::expr::let_name_bang
 lean::expr::let_nondep_bang
-lean::expr::let_type_bang
 lean::expr::let_value_bang
 lean::expr::lift_loose_b_vars
-lean::expr::lit_value_bang
 lean::expr::literal_hash
 lean::expr::literal_lt
 lean::expr::lower_loose_b_vars
@@ -2930,7 +2923,6 @@ lean::level::mk_level_m_var
 lean::level::mk_level_max_prime
 lean::level::mk_level_param
 lean::level::mk_level_succ
-lean::level::mvar_id_bang
 lean::level::norm_lt
 lean::level::normalize
 lean::level::occurs
@@ -3012,7 +3004,6 @@ lean::local_context::local_context_set_kind
 lean::local_context::local_context_set_type
 lean::local_context::local_context_set_user_name
 lean::local_context::local_decl_replace_f_var_id
-lean::local_context::local_decl_set_binder_info
 lean::local_context::local_decl_set_type
 lean::local_context::local_decl_set_user_name
 lean::local_context::mk_aux_decl
