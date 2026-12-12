@@ -431,3 +431,29 @@ pub fn find_sysroot(lean: LString) -> Result<FilePath, IoError> {
         .as_str()
         .trim_matches(|c| matches!(c, ' ' | '\t' | '\r' | '\n'))))
 }
+
+/// `builtin_initialize searchPathRef : IO.Ref SearchPath ← IO.mkRef {}` (src/Lean/Util/Path.lean:88):
+/// its `initFn`, a reference to the empty search path.
+pub fn init_fn_search_path_ref() -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error>
+{
+    use lean_obj::Value as _;
+    Ok(lean_obj::monad::LeanRef::<lean_obj::Obj>::alloc(
+        lean_types::List::<lean_obj::Obj>::nil().into_obj(),
+    )
+    .as_obj()
+    .clone())
+}
+
+/// `private builtin_initialize oleanRootCacheRef : IO.Ref (SearchPath × List (Name × FilePath)) ←
+/// IO.mkRef ([], [])` (src/Lean/Util/Path.lean:134): its `initFn`.
+pub fn init_fn_olean_root_cache_ref()
+-> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
+    use lean_obj::Value as _;
+    let nil = || lean_types::List::<lean_obj::Obj>::nil().into_obj();
+    let pair = lean_types::Prod::<lean_obj::Obj, lean_obj::Obj>::new(nil(), nil());
+    Ok(
+        lean_obj::monad::LeanRef::<lean_obj::Obj>::alloc(pair.into_obj())
+            .as_obj()
+            .clone(),
+    )
+}

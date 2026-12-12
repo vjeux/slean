@@ -110,3 +110,10 @@ slean_data::builtin_options! {
     init_fn_hygiene = "hygiene": Bool = true,
         "Annotate identifiers in quotations such that they are resolved relative to the scope at their declaration, not that at their eventual use/expansion, to avoid accidental capturing. Note that quotations/notations already defined are unaffected.";
 }
+
+// src/Lean/Elab/Binders.lean
+slean_data::builtin_options! {
+    namespace "Lean.Elab.Term";
+    init_fn_check_binder_annotations = "checkBinderAnnotations": Bool = true,
+        "check whether type is a class instance whenever the binder annotation `[...]` is used";
+}

@@ -11,6 +11,7 @@ pub mod command;
 pub mod command_hand;
 pub mod do_;
 pub mod extra;
+pub mod gen_init;
 pub mod gen_pp;
 pub mod level;
 pub mod manual;
