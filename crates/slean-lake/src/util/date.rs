@@ -1,11 +1,10 @@
 //! Port of Lake's `Lake.Util.Date` (`src/lake/Lake/Util/Date.lean`): calendar dates (`YYYY-MM-DD`).
-//! A `Date` is a structure of three `Nat`s (year, month, day). Numbers beyond a `u64` go to the
-//! compiled original (export!'s `originals`); the derived `Repr` and `DecidableEq` and the
-//! instances are the original's. Lake code is not under a heartbeat budget.
+//! A `Date` is a structure of three `Nat`s (year, month, day), of any size (as in Lean: a date
+//! string's numbers are read whole); the derived `Repr` and `DecidableEq` and the instances are
+//! the original's. Lake code is not under a heartbeat budget.
 
 #![forbid(unsafe_code)]
 
-use crate::exports::lake_util_date::originals as orig;
 use lean_obj::{LString, Nat, Obj, Value};
 use lean_types::Option;
 use lean_types::containers::OptionApi;
@@ -33,11 +32,27 @@ pub fn valid(y: u64, m: u64, d: u64) -> bool {
     (1..=12).contains(&m) && d >= 1 && d <= max_day(y, m)
 }
 
-/// `Lake.Date.maxDay`.
+fn nat(n: u64) -> Nat {
+    Nat::from_u64(n)
+}
+
+/// `Lake.Date.maxDay` on numbers of any size: the leap-year test on the year's residues, the
+/// month's parity.
 pub fn max_day_port(y: &Nat, m: &Nat) -> Nat {
-    match (y.to_u64(), m.to_u64()) {
-        (Some(y), Some(m)) => Nat::from_u64(max_day(y, m)),
-        _ => orig::max_day_port(y, m),
+    if let (Some(y), Some(m)) = (y.to_u64(), m.to_u64()) {
+        return nat(max_day(y, m));
+    }
+    if *m == nat(2) {
+        let divides = |k: u64| y.modulo(&nat(k)).is_zero();
+        nat(if divides(4) && (!divides(100) || divides(400)) {
+            29
+        } else {
+            28
+        })
+    } else if *m <= nat(7) {
+        nat(30).add(&m.modulo(&nat(2)))
+    } else {
+        nat(31).sub(&m.modulo(&nat(2)))
     }
 }
 
@@ -46,68 +61,62 @@ fn date(y: Nat, m: Nat, d: Nat) -> Obj {
     Obj::new_ctor(0, [y.into_obj(), m.into_obj(), d.into_obj()], 0).finish()
 }
 
-/// `Lake.Date.ofValid?`.
+/// `Lake.Date.ofValid?`: `1 ≤ month ≤ 12` and `1 ≤ day ≤ maxDay year month`, on numbers of any
+/// size.
 pub fn of_valid_q(y: Nat, m: Nat, d: Nat) -> Option<Obj> {
-    match (y.to_u64(), m.to_u64(), d.to_u64()) {
-        (Some(yv), Some(mv), Some(dv)) => {
-            Option::from_option(valid(yv, mv, dv).then(|| date(y, m, d)))
-        }
-        _ => orig::of_valid_q(y, m, d),
-    }
+    let ok = nat(1) <= m && m <= nat(12) && nat(1) <= d && d <= max_day_port(&y, &m);
+    Option::from_option(ok.then(|| date(y, m, d)))
 }
 
 /// `String.toNat?` (`Slice.isNat` and its fold): decimal digits with single `_` separators
-/// between digits, as a `u64`; `Err(())` when the number does not fit one.
-fn to_nat(s: &[u8]) -> std::result::Result<std::option::Option<u64>, ()> {
+/// between digits, of any size.
+fn to_nat(s: &[u8]) -> std::option::Option<Nat> {
     let mut last_was_digit = false;
     for &c in s {
         if c == b'_' {
             if !last_was_digit {
-                return Ok(None);
+                return None;
             }
             last_was_digit = false;
         } else if c.is_ascii_digit() {
             last_was_digit = true;
         } else {
-            return Ok(None);
+            return None;
         }
     }
     if !last_was_digit {
-        return Ok(None);
+        return None;
     }
-    let mut n: u64 = 0;
-    for &c in s.iter().filter(|&&c| c != b'_') {
-        n = n
-            .checked_mul(10)
-            .and_then(|n| n.checked_add(u64::from(c - b'0')))
-            .ok_or(())?;
+    let digits = s.iter().filter(|&&c| c != b'_');
+    // In a `u64` while it fits, then as a `Nat`.
+    let mut small: u64 = 0;
+    let mut big: std::option::Option<Nat> = None;
+    let ten = nat(10);
+    for &c in digits {
+        let digit = u64::from(c - b'0');
+        big = match big {
+            Some(n) => Some(n.mul(&ten).add(&nat(digit))),
+            None => match small.checked_mul(10).and_then(|n| n.checked_add(digit)) {
+                Some(n) => {
+                    small = n;
+                    None
+                }
+                None => Some(nat(small).mul(&ten).add(&nat(digit))),
+            },
+        };
     }
-    Ok(Some(n))
+    Some(big.unwrap_or_else(|| nat(small)))
 }
 
 /// `Lake.Date.ofString?`: three `-`-separated decimal numbers forming a valid date.
 pub fn of_string_q(t: LString) -> Option<Obj> {
-    // `Ok(None)`: not a date; `Err(())`: a number beyond a `u64`.
-    let parsed: std::result::Result<std::option::Option<[u64; 3]>, ()> = (|| {
-        let parts: Vec<&[u8]> = t.as_bytes().split(|&c| c == b'-').collect();
-        let [y, m, d] = parts.as_slice() else {
-            return Ok(None);
-        };
-        let mut nums = [0u64; 3];
-        for (i, p) in [y, m, d].into_iter().enumerate() {
-            match to_nat(p)? {
-                Some(n) => nums[i] = n,
-                None => return Ok(None),
-            }
-        }
-        Ok(Some(nums))
-    })();
-    match parsed {
-        Ok(Some([y, m, d])) => Option::from_option(
-            valid(y, m, d).then(|| date(Nat::from_u64(y), Nat::from_u64(m), Nat::from_u64(d))),
-        ),
-        Ok(None) => Option::none(),
-        Err(()) => orig::of_string_q(t),
+    let parts: Vec<&[u8]> = t.as_bytes().split(|&c| c == b'-').collect();
+    let [y, m, d] = parts.as_slice() else {
+        return Option::none();
+    };
+    match (to_nat(y), to_nat(m), to_nat(d)) {
+        (Some(y), Some(m), Some(d)) => of_valid_q(y, m, d),
+        _ => Option::none(),
     }
 }
 
@@ -182,14 +191,15 @@ mod tests {
 
     #[test]
     fn numbers_as_string_to_nat_reads_them() {
-        assert_eq!(to_nat(b"2026"), Ok(Some(2026)));
-        assert_eq!(to_nat(b"1_000"), Ok(Some(1000)));
-        assert_eq!(to_nat(b"_1"), Ok(None));
-        assert_eq!(to_nat(b"1_"), Ok(None));
-        assert_eq!(to_nat(b"1__0"), Ok(None));
-        assert_eq!(to_nat(b""), Ok(None));
-        assert_eq!(to_nat(b"12a"), Ok(None));
-        assert_eq!(to_nat(b"99999999999999999999"), Err(()));
+        let small = |s: &[u8]| to_nat(s).map(|n| n.to_u64());
+        assert_eq!(small(b"2026"), Some(Some(2026)));
+        assert_eq!(small(b"1_000"), Some(Some(1000)));
+        assert_eq!(small(b"_1"), None);
+        assert_eq!(small(b"1_"), None);
+        assert_eq!(small(b"1__0"), None);
+        assert_eq!(small(b""), None);
+        assert_eq!(small(b"12a"), None);
+        assert_eq!(small(b"18446744073709551615"), Some(Some(u64::MAX)));
     }
 }
 
