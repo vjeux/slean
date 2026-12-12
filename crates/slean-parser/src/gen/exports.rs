@@ -441,9 +441,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_DocString_Types, runtime_initialize_Lean_DocString_Extension, runtime_initialize_Lean_CoreM, runtime_initialize_Init_Data_String_TakeDrop, runtime_initialize_Init_Data_String_Search, runtime_initialize_Init_Data_String_Length, runtime_initialize_Init_Data_ToString_Macro, runtime_initialize_Init_While] meta [];
     forward [
-        l_Lean_Doc_instMarkdownBlockEmpty(O) -> O; // Lean.Doc.instMarkdownBlockEmpty def (Erased) : Object
-        l_Lean_Doc_instMarkdownBlockEmpty___redArg() -> O; // Lean.Doc.instMarkdownBlockEmpty._redArg def (Void) : Object
-        l_Lean_Doc_instMarkdownBlockEmpty___redArg___boxed(O) -> O; // Lean.Doc.instMarkdownBlockEmpty._redArg (boxed)
     ];
     aliases [];
     globals [l_Lean_Doc_docBlockMdExt, l_Lean_Doc_docInlineMdExt, l_Lean_Doc_instMarkdownBlockElabInlineElabBlock, l_Lean_Doc_instMarkdownInlineElabInline, l_Lean_Doc_instToMarkdownSnippet, l_Lean_Doc_instToMarkdownVersoDocString, l___private_Lean_DocString_Markdown_0__Lean_Doc_builtinBlockMdRenderers, l___private_Lean_DocString_Markdown_0__Lean_Doc_builtinInlineMdRenderers];
@@ -611,54 +608,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_DocString_Syntax, runtime_initialize_Init_While, runtime_initialize_Init_Data_Range_Polymorphic_Iterators, runtime_initialize_Init_Data_String_Csimp] meta [];
     forward [
-        l_Lean_Doc_Parser_ListStyle_ctorElim(O, O, O, O, O) -> O; // Lean.Doc.Parser.ListStyle.ctorElim def (Erased, @& TObject, @& Object, Erased, TObject) : TObject
-        l_Lean_Doc_Parser_ListStyle_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Doc.Parser.ListStyle.ctorElim (boxed)
-        l_Lean_Doc_Parser_ListStyle_ctorElim___redArg(O, O) -> O; // Lean.Doc.Parser.ListStyle.ctorElim._redArg def (@& Object, TObject) : TObject
-        l_Lean_Doc_Parser_ListStyle_ctorElim___redArg___boxed(O, O) -> O; // Lean.Doc.Parser.ListStyle.ctorElim._redArg (boxed)
-        l_Lean_Doc_Parser_ListStyle_ordered_elim(O, O, O, O) -> O; // Lean.Doc.Parser.ListStyle.ordered.elim def (Erased, @& Object, Erased, TObject) : TObject
-        l_Lean_Doc_Parser_ListStyle_ordered_elim___boxed(O, O, O, O) -> O; // Lean.Doc.Parser.ListStyle.ordered.elim (boxed)
-        l_Lean_Doc_Parser_ListStyle_ordered_elim___redArg(O, O) -> O; // Lean.Doc.Parser.ListStyle.ordered.elim._redArg def (@& Object, TObject) : TObject
-        l_Lean_Doc_Parser_ListStyle_ordered_elim___redArg___boxed(O, O) -> O; // Lean.Doc.Parser.ListStyle.ordered.elim._redArg (boxed)
-        l_Lean_Doc_Parser_ListStyle_unordered_elim(O, O, O, O) -> O; // Lean.Doc.Parser.ListStyle.unordered.elim def (Erased, @& Object, Erased, TObject) : TObject
-        l_Lean_Doc_Parser_ListStyle_unordered_elim___boxed(O, O, O, O) -> O; // Lean.Doc.Parser.ListStyle.unordered.elim (boxed)
-        l_Lean_Doc_Parser_ListStyle_unordered_elim___redArg(O, O) -> O; // Lean.Doc.Parser.ListStyle.unordered.elim._redArg def (@& Object, TObject) : TObject
-        l_Lean_Doc_Parser_ListStyle_unordered_elim___redArg___boxed(O, O) -> O; // Lean.Doc.Parser.ListStyle.unordered.elim._redArg (boxed)
-        l_Lean_Doc_Parser_OrderedListType_ctorElim(O, O, u8, O, O) -> O; // Lean.Doc.Parser.OrderedListType.ctorElim def (Erased, @& TObject, UInt8, Erased, @& TObject) : TObject
-        l_Lean_Doc_Parser_OrderedListType_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Doc.Parser.OrderedListType.ctorElim (boxed)
-        l_Lean_Doc_Parser_OrderedListType_ctorElim___redArg(O) -> O; // Lean.Doc.Parser.OrderedListType.ctorElim._redArg def (@& TObject) : TObject
-        l_Lean_Doc_Parser_OrderedListType_ctorElim___redArg___boxed(O) -> O; // Lean.Doc.Parser.OrderedListType.ctorElim._redArg (boxed)
-        l_Lean_Doc_Parser_OrderedListType_numDot_elim(O, u8, O, O) -> O; // Lean.Doc.Parser.OrderedListType.numDot.elim def (Erased, UInt8, Erased, @& TObject) : TObject
-        l_Lean_Doc_Parser_OrderedListType_numDot_elim___boxed(O, O, O, O) -> O; // Lean.Doc.Parser.OrderedListType.numDot.elim (boxed)
-        l_Lean_Doc_Parser_OrderedListType_numDot_elim___redArg(O) -> O; // Lean.Doc.Parser.OrderedListType.numDot.elim._redArg def (@& TObject) : TObject
-        l_Lean_Doc_Parser_OrderedListType_numDot_elim___redArg___boxed(O) -> O; // Lean.Doc.Parser.OrderedListType.numDot.elim._redArg (boxed)
-        l_Lean_Doc_Parser_OrderedListType_ofNat(O) -> u8; // Lean.Doc.Parser.OrderedListType.ofNat def (@& TObject) : UInt8
-        l_Lean_Doc_Parser_OrderedListType_ofNat___boxed(O) -> O; // Lean.Doc.Parser.OrderedListType.ofNat (boxed)
-        l_Lean_Doc_Parser_OrderedListType_parenAfter_elim(O, u8, O, O) -> O; // Lean.Doc.Parser.OrderedListType.parenAfter.elim def (Erased, UInt8, Erased, @& TObject) : TObject
-        l_Lean_Doc_Parser_OrderedListType_parenAfter_elim___boxed(O, O, O, O) -> O; // Lean.Doc.Parser.OrderedListType.parenAfter.elim (boxed)
-        l_Lean_Doc_Parser_OrderedListType_parenAfter_elim___redArg(O) -> O; // Lean.Doc.Parser.OrderedListType.parenAfter.elim._redArg def (@& TObject) : TObject
-        l_Lean_Doc_Parser_OrderedListType_parenAfter_elim___redArg___boxed(O) -> O; // Lean.Doc.Parser.OrderedListType.parenAfter.elim._redArg (boxed)
-        l_Lean_Doc_Parser_UnorderedListType_asterisk_elim(O, u8, O, O) -> O; // Lean.Doc.Parser.UnorderedListType.asterisk.elim def (Erased, UInt8, Erased, @& TObject) : TObject
-        l_Lean_Doc_Parser_UnorderedListType_asterisk_elim___boxed(O, O, O, O) -> O; // Lean.Doc.Parser.UnorderedListType.asterisk.elim (boxed)
-        l_Lean_Doc_Parser_UnorderedListType_asterisk_elim___redArg(O) -> O; // Lean.Doc.Parser.UnorderedListType.asterisk.elim._redArg def (@& TObject) : TObject
-        l_Lean_Doc_Parser_UnorderedListType_asterisk_elim___redArg___boxed(O) -> O; // Lean.Doc.Parser.UnorderedListType.asterisk.elim._redArg (boxed)
-        l_Lean_Doc_Parser_UnorderedListType_ctorElim(O, O, u8, O, O) -> O; // Lean.Doc.Parser.UnorderedListType.ctorElim def (Erased, @& TObject, UInt8, Erased, @& TObject) : TObject
-        l_Lean_Doc_Parser_UnorderedListType_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Doc.Parser.UnorderedListType.ctorElim (boxed)
-        l_Lean_Doc_Parser_UnorderedListType_ctorElim___redArg(O) -> O; // Lean.Doc.Parser.UnorderedListType.ctorElim._redArg def (@& TObject) : TObject
-        l_Lean_Doc_Parser_UnorderedListType_ctorElim___redArg___boxed(O) -> O; // Lean.Doc.Parser.UnorderedListType.ctorElim._redArg (boxed)
-        l_Lean_Doc_Parser_UnorderedListType_dash_elim(O, u8, O, O) -> O; // Lean.Doc.Parser.UnorderedListType.dash.elim def (Erased, UInt8, Erased, @& TObject) : TObject
-        l_Lean_Doc_Parser_UnorderedListType_dash_elim___boxed(O, O, O, O) -> O; // Lean.Doc.Parser.UnorderedListType.dash.elim (boxed)
-        l_Lean_Doc_Parser_UnorderedListType_dash_elim___redArg(O) -> O; // Lean.Doc.Parser.UnorderedListType.dash.elim._redArg def (@& TObject) : TObject
-        l_Lean_Doc_Parser_UnorderedListType_dash_elim___redArg___boxed(O) -> O; // Lean.Doc.Parser.UnorderedListType.dash.elim._redArg (boxed)
-        l_Lean_Doc_Parser_UnorderedListType_ofNat(O) -> u8; // Lean.Doc.Parser.UnorderedListType.ofNat def (@& TObject) : UInt8
-        l_Lean_Doc_Parser_UnorderedListType_ofNat___boxed(O) -> O; // Lean.Doc.Parser.UnorderedListType.ofNat (boxed)
-        l_Lean_Doc_Parser_UnorderedListType_plus_elim(O, u8, O, O) -> O; // Lean.Doc.Parser.UnorderedListType.plus.elim def (Erased, UInt8, Erased, @& TObject) : TObject
-        l_Lean_Doc_Parser_UnorderedListType_plus_elim___boxed(O, O, O, O) -> O; // Lean.Doc.Parser.UnorderedListType.plus.elim (boxed)
-        l_Lean_Doc_Parser_UnorderedListType_plus_elim___redArg(O) -> O; // Lean.Doc.Parser.UnorderedListType.plus.elim._redArg def (@& TObject) : TObject
-        l_Lean_Doc_Parser_UnorderedListType_plus_elim___redArg___boxed(O) -> O; // Lean.Doc.Parser.UnorderedListType.plus.elim._redArg (boxed)
-        l_Lean_Doc_Parser_instDecidableEqOrderedListType(u8, u8) -> u8; // Lean.Doc.Parser.instDecidableEqOrderedListType def (UInt8, UInt8) : UInt8
-        l_Lean_Doc_Parser_instDecidableEqOrderedListType___boxed(O, O) -> O; // Lean.Doc.Parser.instDecidableEqOrderedListType (boxed)
-        l_Lean_Doc_Parser_instDecidableEqUnorderedListType(u8, u8) -> u8; // Lean.Doc.Parser.instDecidableEqUnorderedListType def (UInt8, UInt8) : UInt8
-        l_Lean_Doc_Parser_instDecidableEqUnorderedListType___boxed(O, O) -> O; // Lean.Doc.Parser.instDecidableEqUnorderedListType (boxed)
     ];
     aliases [l_Lean_Doc_Parser_instInhabitedInlineCtxt, l_Lean_Doc_Parser_instInhabitedInlineCtxt_default];
     globals [];
@@ -1711,113 +1660,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_DocString_Types, runtime_initialize_Lean_Parser_Term_Basic, runtime_initialize_Lean_DocString_Syntax] meta [runtime_initialize_Lean_DocString_Syntax];
     forward [
-        l_Lean_Doc_ArgValView_ctorElim(O, O, O, O, O) -> O; // Lean.Doc.ArgValView.ctorElim def (Erased, @& TObject, Object, Erased, TObject) : TObject
-        l_Lean_Doc_ArgValView_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Doc.ArgValView.ctorElim (boxed)
-        l_Lean_Doc_ArgValView_ctorElim___redArg(O, O) -> O; // Lean.Doc.ArgValView.ctorElim._redArg def (Object, TObject) : TObject
-        l_Lean_Doc_ArgValView_name_elim(O, O, O, O) -> O; // Lean.Doc.ArgValView.name.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Doc_ArgValView_name_elim___redArg(O, O) -> O; // Lean.Doc.ArgValView.name.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Doc_ArgValView_num_elim(O, O, O, O) -> O; // Lean.Doc.ArgValView.num.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Doc_ArgValView_num_elim___redArg(O, O) -> O; // Lean.Doc.ArgValView.num.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Doc_ArgValView_str_elim(O, O, O, O) -> O; // Lean.Doc.ArgValView.str.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Doc_ArgValView_str_elim___redArg(O, O) -> O; // Lean.Doc.ArgValView.str.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Doc_ArgView_anon_elim(O, O, O, O) -> O; // Lean.Doc.ArgView.anon.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Doc_ArgView_anon_elim___redArg(O, O) -> O; // Lean.Doc.ArgView.anon.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Doc_ArgView_ctorElim(O, O, O, O, O) -> O; // Lean.Doc.ArgView.ctorElim def (Erased, @& TObject, Object, Erased, TObject) : TObject
-        l_Lean_Doc_ArgView_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Doc.ArgView.ctorElim (boxed)
-        l_Lean_Doc_ArgView_ctorElim___redArg(O, O) -> O; // Lean.Doc.ArgView.ctorElim._redArg def (Object, TObject) : TObject
-        l_Lean_Doc_ArgView_flag_elim(O, O, O, O) -> O; // Lean.Doc.ArgView.flag.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Doc_ArgView_flag_elim___redArg(O, O) -> O; // Lean.Doc.ArgView.flag.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Doc_ArgView_named_elim(O, O, O, O) -> O; // Lean.Doc.ArgView.named.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Doc_ArgView_named_elim___redArg(O, O) -> O; // Lean.Doc.ArgView.named.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Doc_BlockView_blockquote_elim(O, O, O, O) -> O; // Lean.Doc.BlockView.blockquote.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Doc_BlockView_blockquote_elim___redArg(O, O) -> O; // Lean.Doc.BlockView.blockquote.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Doc_BlockView_codeblock_elim(O, O, O, O) -> O; // Lean.Doc.BlockView.codeblock.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Doc_BlockView_codeblock_elim___redArg(O, O) -> O; // Lean.Doc.BlockView.codeblock.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Doc_BlockView_command_elim(O, O, O, O) -> O; // Lean.Doc.BlockView.command.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Doc_BlockView_command_elim___redArg(O, O) -> O; // Lean.Doc.BlockView.command.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Doc_BlockView_ctorElim(O, O, O, O, O) -> O; // Lean.Doc.BlockView.ctorElim def (Erased, @& TObject, Object, Erased, TObject) : TObject
-        l_Lean_Doc_BlockView_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Doc.BlockView.ctorElim (boxed)
-        l_Lean_Doc_BlockView_ctorElim___redArg(O, O) -> O; // Lean.Doc.BlockView.ctorElim._redArg def (Object, TObject) : TObject
-        l_Lean_Doc_BlockView_directive_elim(O, O, O, O) -> O; // Lean.Doc.BlockView.directive.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Doc_BlockView_directive_elim___redArg(O, O) -> O; // Lean.Doc.BlockView.directive.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Doc_BlockView_dl_elim(O, O, O, O) -> O; // Lean.Doc.BlockView.dl.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Doc_BlockView_dl_elim___redArg(O, O) -> O; // Lean.Doc.BlockView.dl.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Doc_BlockView_footnoteRef_elim(O, O, O, O) -> O; // Lean.Doc.BlockView.footnoteRef.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Doc_BlockView_footnoteRef_elim___redArg(O, O) -> O; // Lean.Doc.BlockView.footnoteRef.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Doc_BlockView_header_elim(O, O, O, O) -> O; // Lean.Doc.BlockView.header.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Doc_BlockView_header_elim___redArg(O, O) -> O; // Lean.Doc.BlockView.header.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Doc_BlockView_linkRef_elim(O, O, O, O) -> O; // Lean.Doc.BlockView.linkRef.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Doc_BlockView_linkRef_elim___redArg(O, O) -> O; // Lean.Doc.BlockView.linkRef.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Doc_BlockView_metadata_elim(O, O, O, O) -> O; // Lean.Doc.BlockView.metadata.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Doc_BlockView_metadata_elim___redArg(O, O) -> O; // Lean.Doc.BlockView.metadata.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Doc_BlockView_ol_elim(O, O, O, O) -> O; // Lean.Doc.BlockView.ol.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Doc_BlockView_ol_elim___redArg(O, O) -> O; // Lean.Doc.BlockView.ol.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Doc_BlockView_para_elim(O, O, O, O) -> O; // Lean.Doc.BlockView.para.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Doc_BlockView_para_elim___redArg(O, O) -> O; // Lean.Doc.BlockView.para.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Doc_BlockView_ul_elim(O, O, O, O) -> O; // Lean.Doc.BlockView.ul.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Doc_BlockView_ul_elim___redArg(O, O) -> O; // Lean.Doc.BlockView.ul.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Doc_InlineView_bold_elim(O, O, O, O) -> O; // Lean.Doc.InlineView.bold.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Doc_InlineView_bold_elim___redArg(O, O) -> O; // Lean.Doc.InlineView.bold.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Doc_InlineView_code_elim(O, O, O, O) -> O; // Lean.Doc.InlineView.code.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Doc_InlineView_code_elim___redArg(O, O) -> O; // Lean.Doc.InlineView.code.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Doc_InlineView_ctorElim(O, O, O, O, O) -> O; // Lean.Doc.InlineView.ctorElim def (Erased, @& TObject, Object, Erased, TObject) : TObject
-        l_Lean_Doc_InlineView_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Doc.InlineView.ctorElim (boxed)
-        l_Lean_Doc_InlineView_ctorElim___redArg(O, O) -> O; // Lean.Doc.InlineView.ctorElim._redArg def (Object, TObject) : TObject
-        l_Lean_Doc_InlineView_emph_elim(O, O, O, O) -> O; // Lean.Doc.InlineView.emph.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Doc_InlineView_emph_elim___redArg(O, O) -> O; // Lean.Doc.InlineView.emph.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Doc_InlineView_footnote_elim(O, O, O, O) -> O; // Lean.Doc.InlineView.footnote.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Doc_InlineView_footnote_elim___redArg(O, O) -> O; // Lean.Doc.InlineView.footnote.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Doc_InlineView_image_elim(O, O, O, O) -> O; // Lean.Doc.InlineView.image.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Doc_InlineView_image_elim___redArg(O, O) -> O; // Lean.Doc.InlineView.image.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Doc_InlineView_linebreak_elim(O, O, O, O) -> O; // Lean.Doc.InlineView.linebreak.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Doc_InlineView_linebreak_elim___redArg(O, O) -> O; // Lean.Doc.InlineView.linebreak.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Doc_InlineView_link_elim(O, O, O, O) -> O; // Lean.Doc.InlineView.link.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Doc_InlineView_link_elim___redArg(O, O) -> O; // Lean.Doc.InlineView.link.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Doc_InlineView_math_elim(O, O, O, O) -> O; // Lean.Doc.InlineView.math.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Doc_InlineView_math_elim___redArg(O, O) -> O; // Lean.Doc.InlineView.math.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Doc_InlineView_role_elim(O, O, O, O) -> O; // Lean.Doc.InlineView.role.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Doc_InlineView_role_elim___redArg(O, O) -> O; // Lean.Doc.InlineView.role.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Doc_InlineView_text_elim(O, O, O, O) -> O; // Lean.Doc.InlineView.text.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Doc_InlineView_text_elim___redArg(O, O) -> O; // Lean.Doc.InlineView.text.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Doc_LinkTargetView_ctorElim(O, O, O, O, O) -> O; // Lean.Doc.LinkTargetView.ctorElim def (Erased, @& TObject, Object, Erased, TObject) : TObject
-        l_Lean_Doc_LinkTargetView_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Doc.LinkTargetView.ctorElim (boxed)
-        l_Lean_Doc_LinkTargetView_ctorElim___redArg(O, O) -> O; // Lean.Doc.LinkTargetView.ctorElim._redArg def (Object, TObject) : TObject
-        l_Lean_Doc_LinkTargetView_ref_elim(O, O, O, O) -> O; // Lean.Doc.LinkTargetView.ref.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Doc_LinkTargetView_ref_elim___redArg(O, O) -> O; // Lean.Doc.LinkTargetView.ref.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Doc_LinkTargetView_url_elim(O, O, O, O) -> O; // Lean.Doc.LinkTargetView.url.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Doc_LinkTargetView_url_elim___redArg(O, O) -> O; // Lean.Doc.LinkTargetView.url.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Doc_mkVersoCodeBlockFromRef(O, O, O, O, u8) -> O; // Lean.Doc.mkVersoCodeBlockFromRef def (Erased, Object, Object, Object, UInt8) : TObject
-        l_Lean_Doc_mkVersoCodeBlockFromRef___boxed(O, O, O, O, O) -> O; // Lean.Doc.mkVersoCodeBlockFromRef (boxed)
-        l_Lean_Doc_mkVersoCodeBlockFromRef___redArg(O, O, O, u8) -> O; // Lean.Doc.mkVersoCodeBlockFromRef._redArg def (Object, Object, Object, UInt8) : TObject
-        l_Lean_Doc_mkVersoCodeBlockFromRef___redArg___boxed(O, O, O, O) -> O; // Lean.Doc.mkVersoCodeBlockFromRef._redArg (boxed)
-        l_Lean_Doc_mkVersoCodeFromRef(O, O, O, O, u8) -> O; // Lean.Doc.mkVersoCodeFromRef def (Erased, Object, Object, Object, UInt8) : TObject
-        l_Lean_Doc_mkVersoCodeFromRef___boxed(O, O, O, O, O) -> O; // Lean.Doc.mkVersoCodeFromRef (boxed)
-        l_Lean_Doc_mkVersoCodeFromRef___redArg(O, O, O, u8) -> O; // Lean.Doc.mkVersoCodeFromRef._redArg def (Object, Object, Object, UInt8) : TObject
-        l_Lean_Doc_mkVersoCodeFromRef___redArg___boxed(O, O, O, O) -> O; // Lean.Doc.mkVersoCodeFromRef._redArg (boxed)
-        l_Lean_Doc_mkVersoImageAltFromRef(O, O, O, O, u8) -> O; // Lean.Doc.mkVersoImageAltFromRef def (Erased, Object, Object, Object, UInt8) : TObject
-        l_Lean_Doc_mkVersoImageAltFromRef___boxed(O, O, O, O, O) -> O; // Lean.Doc.mkVersoImageAltFromRef (boxed)
-        l_Lean_Doc_mkVersoImageAltFromRef___redArg(O, O, O, u8) -> O; // Lean.Doc.mkVersoImageAltFromRef._redArg def (Object, Object, Object, UInt8) : TObject
-        l_Lean_Doc_mkVersoImageAltFromRef___redArg___boxed(O, O, O, O) -> O; // Lean.Doc.mkVersoImageAltFromRef._redArg (boxed)
-        l_Lean_Doc_mkVersoLinebreakFromRef(O, O, O, u8) -> O; // Lean.Doc.mkVersoLinebreakFromRef def (Erased, Object, Object, UInt8) : TObject
-        l_Lean_Doc_mkVersoLinebreakFromRef___boxed(O, O, O, O) -> O; // Lean.Doc.mkVersoLinebreakFromRef (boxed)
-        l_Lean_Doc_mkVersoLinebreakFromRef___redArg(O, O, u8) -> O; // Lean.Doc.mkVersoLinebreakFromRef._redArg def (Object, Object, UInt8) : TObject
-        l_Lean_Doc_mkVersoLinebreakFromRef___redArg___boxed(O, O, O) -> O; // Lean.Doc.mkVersoLinebreakFromRef._redArg (boxed)
-        l_Lean_Doc_mkVersoLinkRefUrlFromRef(O, O, O, O, u8) -> O; // Lean.Doc.mkVersoLinkRefUrlFromRef def (Erased, Object, Object, Object, UInt8) : TObject
-        l_Lean_Doc_mkVersoLinkRefUrlFromRef___boxed(O, O, O, O, O) -> O; // Lean.Doc.mkVersoLinkRefUrlFromRef (boxed)
-        l_Lean_Doc_mkVersoLinkRefUrlFromRef___redArg(O, O, O, u8) -> O; // Lean.Doc.mkVersoLinkRefUrlFromRef._redArg def (Object, Object, Object, UInt8) : TObject
-        l_Lean_Doc_mkVersoLinkRefUrlFromRef___redArg___boxed(O, O, O, O) -> O; // Lean.Doc.mkVersoLinkRefUrlFromRef._redArg (boxed)
-        l_Lean_Doc_mkVersoLinkUrlFromRef(O, O, O, O, u8) -> O; // Lean.Doc.mkVersoLinkUrlFromRef def (Erased, Object, Object, Object, UInt8) : TObject
-        l_Lean_Doc_mkVersoLinkUrlFromRef___boxed(O, O, O, O, O) -> O; // Lean.Doc.mkVersoLinkUrlFromRef (boxed)
-        l_Lean_Doc_mkVersoLinkUrlFromRef___redArg(O, O, O, u8) -> O; // Lean.Doc.mkVersoLinkUrlFromRef._redArg def (Object, Object, Object, UInt8) : TObject
-        l_Lean_Doc_mkVersoLinkUrlFromRef___redArg___boxed(O, O, O, O) -> O; // Lean.Doc.mkVersoLinkUrlFromRef._redArg (boxed)
-        l_Lean_Doc_mkVersoRefNameFromRef(O, O, O, O, u8) -> O; // Lean.Doc.mkVersoRefNameFromRef def (Erased, Object, Object, Object, UInt8) : TObject
-        l_Lean_Doc_mkVersoRefNameFromRef___boxed(O, O, O, O, O) -> O; // Lean.Doc.mkVersoRefNameFromRef (boxed)
-        l_Lean_Doc_mkVersoRefNameFromRef___redArg(O, O, O, u8) -> O; // Lean.Doc.mkVersoRefNameFromRef._redArg def (Object, Object, Object, UInt8) : TObject
-        l_Lean_Doc_mkVersoRefNameFromRef___redArg___boxed(O, O, O, O) -> O; // Lean.Doc.mkVersoRefNameFromRef._redArg (boxed)
-        l_Lean_Doc_mkVersoTextFromRef(O, O, O, O, u8) -> O; // Lean.Doc.mkVersoTextFromRef def (Erased, Object, Object, Object, UInt8) : TObject
-        l_Lean_Doc_mkVersoTextFromRef___boxed(O, O, O, O, O) -> O; // Lean.Doc.mkVersoTextFromRef (boxed)
-        l_Lean_Doc_mkVersoTextFromRef___redArg(O, O, O, u8) -> O; // Lean.Doc.mkVersoTextFromRef._redArg def (Object, Object, Object, UInt8) : TObject
-        l_Lean_Doc_mkVersoTextFromRef___redArg___boxed(O, O, O, O) -> O; // Lean.Doc.mkVersoTextFromRef._redArg (boxed)
     ];
     aliases [];
     globals [];
@@ -2163,30 +2005,10 @@ lean_obj::export! {
         l_Lean_Parser_OrElseOnAntiquotBehavior_takeLongest_elim___boxed(O, O, O, O) -> O; // Lean.Parser.OrElseOnAntiquotBehavior.takeLongest.elim (boxed)
         l_Lean_Parser_OrElseOnAntiquotBehavior_takeLongest_elim___redArg(O) -> O; // Lean.Parser.OrElseOnAntiquotBehavior.takeLongest.elim._redArg def (@& TObject) : TObject
         l_Lean_Parser_OrElseOnAntiquotBehavior_takeLongest_elim___redArg___boxed(O) -> O; // Lean.Parser.OrElseOnAntiquotBehavior.takeLongest.elim._redArg (boxed)
-        l_Lean_Parser_TokenMap_instEmptyCollection(O) -> O; // Lean.Parser.TokenMap.instEmptyCollection def (Erased) : TObject
-        l_Lean_Parser_TokenMap_instEmptyCollection___redArg() -> O; // Lean.Parser.TokenMap.instEmptyCollection._redArg def (Void) : TObject
-        l_Lean_Parser_TokenMap_instEmptyCollection___redArg___boxed(O) -> O; // Lean.Parser.TokenMap.instEmptyCollection._redArg (boxed)
-        l_Lean_Parser_TokenMap_instForInProdNameListOfMonad(O, O, O) -> O; // Lean.Parser.TokenMap.instForInProdNameListOfMonad def (Erased, Erased, Object) : TObject
-        l_Lean_Parser_TokenMap_instForInProdNameListOfMonad___redArg(O) -> O; // Lean.Parser.TokenMap.instForInProdNameListOfMonad._redArg def (Object) : TObject
-        l_Lean_Parser_TokenMap_instInhabited(O) -> O; // Lean.Parser.TokenMap.instInhabited def (Erased) : TObject
-        l_Lean_Parser_TokenMap_instInhabited___redArg() -> O; // Lean.Parser.TokenMap.instInhabited._redArg def (Void) : TObject
-        l_Lean_Parser_TokenMap_instInhabited___redArg___boxed(O) -> O; // Lean.Parser.TokenMap.instInhabited._redArg (boxed)
         l_Lean_Parser_instDecidableEqRecoveryContext(O, O) -> u8; // Lean.Parser.instDecidableEqRecoveryContext def (@& Object, @& Object) : UInt8
         l_Lean_Parser_instDecidableEqRecoveryContext___boxed(O, O) -> O; // Lean.Parser.instDecidableEqRecoveryContext (boxed)
         l_Lean_Parser_instDecidableEqRecoveryContext_decEq(O, O) -> u8; // Lean.Parser.instDecidableEqRecoveryContext.decEq def (@& Object, @& Object) : UInt8
         l_Lean_Parser_instDecidableEqRecoveryContext_decEq___boxed(O, O) -> O; // Lean.Parser.instDecidableEqRecoveryContext.decEq (boxed)
-        l_Lean_Syntax_foldArgs(O, O, O, O) -> O; // Lean.Syntax.foldArgs def (Erased, @& TObject, TObject, TObject) : TObject
-        l_Lean_Syntax_foldArgsM(O, O, O, O, O, O) -> O; // Lean.Syntax.foldArgsM def (Erased, Object, Erased, @& TObject, TObject, TObject) : TObject
-        l_Lean_Syntax_foldArgsM___boxed(O, O, O, O, O, O) -> O; // Lean.Syntax.foldArgsM (boxed)
-        l_Lean_Syntax_foldArgsM___redArg(O, O, O, O) -> O; // Lean.Syntax.foldArgsM._redArg def (Object, @& TObject, TObject, TObject) : TObject
-        l_Lean_Syntax_foldArgsM___redArg___boxed(O, O, O, O) -> O; // Lean.Syntax.foldArgsM._redArg (boxed)
-        l_Lean_Syntax_foldArgs___boxed(O, O, O, O) -> O; // Lean.Syntax.foldArgs (boxed)
-        l_Lean_Syntax_foldArgs___redArg(O, O, O) -> O; // Lean.Syntax.foldArgs._redArg def (@& TObject, TObject, TObject) : TObject
-        l_Lean_Syntax_foldArgs___redArg___boxed(O, O, O) -> O; // Lean.Syntax.foldArgs._redArg (boxed)
-        l_Lean_Syntax_forArgsM(O, O, O, O) -> O; // Lean.Syntax.forArgsM def (Erased, Object, @& TObject, TObject) : TObject
-        l_Lean_Syntax_forArgsM___boxed(O, O, O, O) -> O; // Lean.Syntax.forArgsM (boxed)
-        l_Lean_Syntax_forArgsM___redArg(O, O, O) -> O; // Lean.Syntax.forArgsM._redArg def (Object, @& TObject, TObject) : TObject
-        l_Lean_Syntax_forArgsM___redArg___boxed(O, O, O) -> O; // Lean.Syntax.forArgsM._redArg (boxed)
     ];
     aliases [];
     globals [l_Lean_Parser_categoryParserFnExtension, l_Lean_Parser_categoryParserFnRef, l_Lean_Parser_withForbiddens___auto__1];
@@ -3576,17 +3398,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Data_Trie, runtime_initialize_Lean_DocString_Extension, runtime_initialize_Init_Data_String_OrderInstances] meta [];
     forward [
-        l_Lean_Parser_FirstTokens_ctorElim(O, O, O, O, O) -> O; // Lean.Parser.FirstTokens.ctorElim def (Erased, @& TObject, TObject, Erased, TObject) : TObject
-        l_Lean_Parser_FirstTokens_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Parser.FirstTokens.ctorElim (boxed)
-        l_Lean_Parser_FirstTokens_ctorElim___redArg(O, O) -> O; // Lean.Parser.FirstTokens.ctorElim._redArg def (TObject, TObject) : TObject
-        l_Lean_Parser_FirstTokens_epsilon_elim(O, O, O, O) -> O; // Lean.Parser.FirstTokens.epsilon.elim def (Erased, TObject, Erased, TObject) : TObject
-        l_Lean_Parser_FirstTokens_epsilon_elim___redArg(O, O) -> O; // Lean.Parser.FirstTokens.epsilon.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_Parser_FirstTokens_optTokens_elim(O, O, O, O) -> O; // Lean.Parser.FirstTokens.optTokens.elim def (Erased, TObject, Erased, TObject) : TObject
-        l_Lean_Parser_FirstTokens_optTokens_elim___redArg(O, O) -> O; // Lean.Parser.FirstTokens.optTokens.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_Parser_FirstTokens_tokens_elim(O, O, O, O) -> O; // Lean.Parser.FirstTokens.tokens.elim def (Erased, TObject, Erased, TObject) : TObject
-        l_Lean_Parser_FirstTokens_tokens_elim___redArg(O, O) -> O; // Lean.Parser.FirstTokens.tokens.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_Parser_FirstTokens_unknown_elim(O, O, O, O) -> O; // Lean.Parser.FirstTokens.unknown.elim def (Erased, TObject, Erased, TObject) : TObject
-        l_Lean_Parser_FirstTokens_unknown_elim___redArg(O, O) -> O; // Lean.Parser.FirstTokens.unknown.elim._redArg def (TObject, TObject) : TObject
         l_Lean_Parser_instBEqParserCacheKey_beq(O, O) -> u8; // Lean.Parser.instBEqParserCacheKey.beq def (@& Object, @& Object) : UInt8
         l_Lean_Parser_instBEqParserCacheKey_beq___boxed(O, O) -> O; // Lean.Parser.instBEqParserCacheKey.beq (boxed)
     ];

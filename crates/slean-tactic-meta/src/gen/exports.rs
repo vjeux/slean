@@ -128,8 +128,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Init_CbvSimproc, runtime_initialize_Lean_Meta_Tactic_Cbv_CbvSimproc, runtime_initialize_Lean_Elab_Command] meta [];
     forward [
-        l_Lean_Elab_Command_elabCbvSimprocPatternBuiltin(O, O, O) -> O; // Lean.Elab.Command.elabCbvSimprocPatternBuiltin def (TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Command_elabCbvSimprocPatternBuiltin___boxed(O, O, O, O) -> O; // Lean.Elab.Command.elabCbvSimprocPatternBuiltin (boxed)
     ];
     aliases [];
     globals [];
@@ -543,11 +541,7 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Meta_Tactic_ExposeNames, runtime_initialize_Lean_Meta_Tactic_Try, runtime_initialize_Lean_Meta_TryThis, runtime_initialize_Lean_Elab_InfoTree_Util, runtime_initialize_Lean_Elab_Tactic_SimpTrace, runtime_initialize_Lean_Elab_Tactic_LibrarySearch, runtime_initialize_Lean_Elab_Tactic_Grind_Main, runtime_initialize_Lean_Elab_Parallel, runtime_initialize_Lean_Elab_BuiltinTerm, runtime_initialize_Init_Omega, runtime_initialize_Lean_Elab_ConfigEval] meta [runtime_initialize_Lean_Elab_Command];
     forward [
-        l_Lean_Elab_Tactic_Try_elabRegisterTryTactic(O, O, O) -> O; // Lean.Elab.Tactic.Try.elabRegisterTryTactic def (@& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Tactic_Try_elabRegisterTryTactic___boxed(O, O, O, O) -> O; // Lean.Elab.Tactic.Try.elabRegisterTryTactic (boxed)
         l_Lean_Elab_Tactic_Try_evalSuggest___boxed(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Try.evalSuggest (boxed)
-        l_Lean_Elab_Tactic_Try_withUnlimitedHeartbeats(O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Try.withUnlimitedHeartbeats def (Erased, Erased, Object, TObject, Object, TObject) : TObject
-        l_Lean_Elab_Tactic_Try_withUnlimitedHeartbeats___redArg(O, O, O, O) -> O; // Lean.Elab.Tactic.Try.withUnlimitedHeartbeats._redArg def (Object, TObject, Object, TObject) : TObject
     ];
     aliases [];
     globals [l_Lean_Elab_Tactic_Try_trySuggestionExtension, l_Lean_Elab_Tactic_Try_tryTacticElabAttribute, l___private_Lean_Elab_Tactic_Try_0__Lean_Elab_Tactic_instEvalExprConfig];
@@ -2038,8 +2032,6 @@ lean_obj::export! {
         l_Lean_Meta_Try_Collector_instInhabitedOrdSet_default___boxed(O, O, O) -> O; // Lean.Meta.Try.Collector.instInhabitedOrdSet.default (boxed)
         l_Lean_Meta_Try_Collector_instInhabitedOrdSet_default___redArg() -> O; // Lean.Meta.Try.Collector.instInhabitedOrdSet.default._redArg def (Void) : Object
         l_Lean_Meta_Try_Collector_instInhabitedOrdSet_default___redArg___boxed(O) -> O; // Lean.Meta.Try.Collector.instInhabitedOrdSet.default._redArg (boxed)
-        l_Lean_Meta_Try_Collector_visit(O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Try.Collector.visit def (Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_Try_Collector_visit___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Try.Collector.visit (boxed)
     ];
     aliases [];
     globals [];
