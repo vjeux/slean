@@ -60,27 +60,28 @@ fn stack_size() -> usize {
 
 fn run(args: &[String]) -> Result<u32, String> {
     const USAGE: &str =
-        "usage: slean-ir run [--no-native] [--jit] [--jit-range A:B] [--jit-verbose] [--dynlib LIB] FILE [ARGS...]
+        "usage: slean-ir run [--no-native] [--jit] [--jit-range A:B] [--jit-verbose] [--dynlib LIB]... FILE [ARGS...]
   --no-native    native code only for externs and [init] declarations (prefer_native false)
   --jit          compile the main module's functions with Cranelift before running
   --jit-range    compile only functions A..B of the main module (sorted by name, each with its
                  _boxed version), for bisecting
   --jit-verbose  list the compiled functions on stderr
-  --dynlib       load the shared library LIB (from `slean-ir aot --file FILE`) and run the main
-                 module's native initializer before `main`";
+  --dynlib       load the shared library LIB (from `slean-ir aot`) and run the main module's
+                 native initializer before `main`; several are loaded in order, so that an
+                 earlier one's symbols interpose on a later one's (an overlay before its base)";
     let mut args = args;
     let mut prefer_native = true;
     let mut jit = false;
     let mut range = None;
     let mut verbose = false;
-    let mut dynlib: Option<PathBuf> = None;
+    let mut dynlibs: Vec<PathBuf> = Vec::new();
     loop {
         match args.first().map(String::as_str) {
             Some("--no-native") => prefer_native = false,
             Some("--jit") => jit = true,
             Some("--jit-verbose") => verbose = true,
             Some("--dynlib") => {
-                dynlib = Some(PathBuf::from(args.get(1).ok_or(USAGE)?));
+                dynlibs.push(PathBuf::from(args.get(1).ok_or(USAGE)?));
                 args = &args[1..];
             }
             Some("--jit-range") => {
@@ -114,21 +115,22 @@ fn run(args: &[String]) -> Result<u32, String> {
     }
     let mut env = FileEnv::open(&file, &search)?;
     env.set_prefer_native(prefer_native);
-    // The native initializer of the main module, from the library `slean-ir aot --file` made.
-    let init_sym = match &dynlib {
-        Some(lib) => {
+    // The native initializer of the main module, from the libraries `slean-ir aot` made.
+    let init_sym = if dynlibs.is_empty() {
+        None
+    } else {
+        for lib in &dynlibs {
             abi::load_library(lib)?;
-            let info = env
-                .module_infos()
-                .pop()
-                .ok_or("no main module".to_string())?;
-            Some(slean_ir::name::module_init_fn_name(
-                &info.name,
-                info.package.as_deref(),
-                slean_ir::name::IrPhases::All,
-            ))
         }
-        None => None,
+        let info = env
+            .module_infos()
+            .pop()
+            .ok_or("no main module".to_string())?;
+        Some(slean_ir::name::module_init_fn_name(
+            &info.name,
+            info.package.as_deref(),
+            slean_ir::name::IrPhases::All,
+        ))
     };
     let env = env.into_env();
     // The compiled code lives as long as the process.
@@ -338,8 +340,9 @@ fn aot(args: &[String]) -> Result<u32, String> {
 }
 
 fn main() -> ExitCode {
-    // Keep the symbol object code calls (exported by build.rs) in the binary.
+    // Keep the symbols object code calls (exported by build.rs) in the binary.
     std::hint::black_box(slean_ir::interp::slean_ir_throw as *const ());
+    std::hint::black_box(slean_ir::jit::aot::slean_aot_resolve as *const ());
     let args: Vec<String> = std::env::args().skip(1).collect();
     let r = match args.first().map(String::as_str) {
         Some("dump") => dump(&args[1..]).map(|()| 0),

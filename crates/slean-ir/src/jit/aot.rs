@@ -50,6 +50,9 @@ pub struct Unit {
     /// Whether the reference `lean` runs a function natively, by symbol (see
     /// [`Jit::reference_native`]).
     reference_native: HashMap<String, bool>,
+    /// The lazy slots of the symbols of other modules of the library this object refers to, by
+    /// symbol (spec 015 FR13).
+    lazy: HashMap<String, DataId>,
 }
 
 /// A constant (nullary declaration) defined by this module.
@@ -154,6 +157,11 @@ impl Jit {
             }
         }
         let sym = self.c_name(&decl);
+        // spec 015 FR13: a package's function (another module of the library) through a lazy
+        // slot; Lean's own functions through the GOT, bound when the library loads.
+        if !self.reference_native(&decl) && sym.starts_with(PACKAGE_SYMBOL_PREFIX) {
+            return Ok(Callee::Lazy { sym, decl });
+        }
         let sig = self.signature(&decl, false);
         let func = self.declare_import(&sym, &sig)?;
         Ok(Callee::Direct {
@@ -161,6 +169,27 @@ impl Jit {
             decl,
             extern_c: false,
         })
+    }
+
+    /// The lazy slot of `sym`, a symbol another module of the library defines: a zeroed word that
+    /// holds its address once resolved (spec 015 FR13). One slot per symbol in a whole library:
+    /// every object that refers to `sym` defines it weakly, under a name of its own, and the
+    /// object is written with it hidden ([`compile_module_with`]), so the linker merges them.
+    fn lazy_slot(&mut self, sym: &str) -> Result<DataId, String> {
+        if let Some(&id) = self.unit().lazy.get(sym) {
+            return Ok(id);
+        }
+        let id = self.declare_data(&format!("_slean_lazy_{sym}"), Linkage::Preemptible, 8, true)?;
+        self.unit().lazy.insert(sym.to_string(), id);
+        Ok(id)
+    }
+
+    /// Whether `sym`, a function or variable of another module, is a package declaration's
+    /// (`lp_` prefix, spec 015 FR13), which the library defines and object code reaches through
+    /// a lazy slot. Lean's own declarations (the compiling process defines them, or the glue
+    /// dropped their forwards) and Lake's keep their relocations, bound when the library loads.
+    pub(super) fn in_library(&mut self, sym: &str) -> bool {
+        sym.starts_with(PACKAGE_SYMBOL_PREFIX) && crate::abi::lookup_symbol(sym).is_null()
     }
 
     /// Declares a data object of `size` bytes.
@@ -343,9 +372,40 @@ impl Translator<'_, '_> {
             return Err(format!("closed term {f} of another module"));
         }
         let sym = self.jit.c_name(&decl);
-        let data = self.jit.declare_data(&sym, Linkage::Import, 8, false)?;
-        let addr = self.data_addr(data);
+        // spec 015 FR13: another module's variable through a lazy slot, Lean's own through the
+        // GOT.
+        let addr = if self.jit.in_library(&sym) {
+            self.lazy_addr(&sym)?
+        } else {
+            let data = self.jit.declare_data(&sym, Linkage::Import, 8, false)?;
+            self.data_addr(data)
+        };
         Ok(self.b.ins().load(ty, NOTRAP, addr, 0))
+    }
+
+    /// The address of `sym`, which another module of the library defines, through this object's
+    /// lazy slot for it (spec 015 FR13): `slean_aot_resolve` looks it up at its first use, as the
+    /// dynamic loader would have bound it (in the process's global scope, so an overlay library's
+    /// definition comes first, FR8), and the slot keeps it.
+    pub(super) fn lazy_addr(&mut self, sym: &str) -> Result<ir::Value, String> {
+        let slot = self.jit.lazy_slot(sym)?;
+        let cell = self.data_addr(slot);
+        let p = self.b.ins().load(types::I64, NOTRAP, cell, 0);
+        let slow = self.b.create_block();
+        let join = self.b.create_block();
+        let r = self.b.append_block_param(join, types::I64);
+        self.b.set_cold_block(slow);
+        self.b.ins().brif(p, join, &[p.into()], slow, &[]);
+        self.b.switch_to_block(slow);
+        let name = self.jit.cstring(sym)?;
+        let np = self.data_addr(name);
+        let a = self
+            .c_call("slean_aot_resolve", &[types::I64], types::I64, &[np])
+            .unwrap();
+        self.b.ins().store(NOTRAP, a, cell, 0);
+        self.b.ins().jump(join, &[a.into()]);
+        self.b.switch_to_block(join);
+        Ok(r)
     }
 
     /// `lean_*_once(&value, &cell, init)`: the value, computed by `init` the first time.
@@ -548,6 +608,7 @@ fn compile_module_with(
             lit_values: Vec::new(),
             lits_init: None,
             reference_native: HashMap::new(),
+            lazy: HashMap::new(),
             unwind: Vec::new(),
         })),
         fctx: FunctionBuilderContext::new(),
@@ -637,6 +698,12 @@ fn compile_module_with(
     let cie = unit.module.isa().create_systemv_cie();
     let unwind = unit.unwind;
     let mut product = unit.module.finish();
+    // The lazy slots, weak definitions in every object that uses them, are hidden: the library
+    // links one per symbol, which it does not export (spec 015 FR13).
+    for &id in unit.lazy.values() {
+        let s = product.data_symbol(id);
+        product.object.symbol_mut(s).scope = cranelift_object::object::SymbolScope::Linkage;
+    }
     if let Some(cie) = cie {
         write_eh_frame(&mut product, cie, &unwind).map_err(|e| format!("{}: {e}", info.name))?;
     }
@@ -778,13 +845,26 @@ impl InitFn<'_, '_> {
         self.t.b.switch_to_block(cont);
     }
 
-    /// Calls the module initializer `sym(builtin)`, returning its error if it fails.
-    fn call_init(&mut self, sym: &str) {
-        let f = self.t.c_func(sym, &[types::I8], types::I64);
-        let c = self.t.b.ins().call(f, &[self.builtin]);
-        let res = self.t.b.inst_results(c)[0];
+    /// Calls the module initializer `sym(builtin)`, returning its error if it fails: through a
+    /// lazy slot when the module is a package's (`lazy`: another module of the library, spec 015
+    /// FR13), so that an overlay library's initializer of that module runs, not the base's (FR8).
+    fn call_init(&mut self, sym: &str, lazy: bool) -> Result<(), String> {
+        let res = if lazy {
+            let p = self.t.lazy_addr(sym)?;
+            let mut sig = self.t.jit.m().make_signature();
+            sig.params.push(AbiParam::new(types::I8).uext());
+            sig.returns.push(AbiParam::new(types::I64));
+            let sig = self.t.b.import_signature(sig);
+            let c = self.t.b.ins().call_indirect(sig, p, &[self.builtin]);
+            self.t.b.inst_results(c)[0]
+        } else {
+            let f = self.t.c_func(sym, &[types::I8], types::I64);
+            let c = self.t.b.ins().call(f, &[self.builtin]);
+            self.t.b.inst_results(c)[0]
+        };
         self.check(res);
         self.t.dec(res, false);
+        Ok(())
     }
 
     /// Calls the IO function `f` (an `[init]` initializer, no C parameters) for its result.
@@ -825,8 +905,9 @@ fn init_fn(
         .m()
         .declare_function(&sym, Linkage::Export, &sig)
         .map_err(|e| format!("{sym}: {e}"))?;
-    // Imports of this phase, by their initializers' names.
-    let imports: Vec<String> = info
+    // Imports of this phase, by their initializers' names, and whether they are a package's
+    // (in the library: called through lazy slots, spec 015 FR13).
+    let imports: Vec<(String, bool)> = info
         .imports
         .iter()
         .filter(|(_, meta, _)| phases == IrPhases::All || *meta == (phases == IrPhases::Comptime))
@@ -838,7 +919,7 @@ fn init_fn(
             } else {
                 phases
             };
-            module_init_fn_name(m, pkg.as_deref(), p)
+            (module_init_fn_name(m, pkg.as_deref(), p), pkg.is_some())
         })
         .collect();
     let in_phase = |d: &Name| {
@@ -894,8 +975,8 @@ fn init_fn(
                 let fr = f.t.jit.m().declare_func_in_func(lits, f.t.b.func);
                 f.t.b.ins().call(fr, &[]);
             }
-            for i in &imports {
-                f.call_init(i);
+            for (i, lazy) in &imports {
+                f.call_init(i, *lazy)?;
             }
             // `[init]` declarations, in attribute order (`emitDeclInit`).
             for (d, init, builtin) in &info.inits {
@@ -1008,20 +1089,25 @@ fn legacy_init_fn(jit: &mut Jit, info: &ModuleInfo) -> Result<(), String> {
         .m()
         .declare_function(&sym, Linkage::Export, &sig)
         .map_err(|e| format!("{sym}: {e}"))?;
-    let mut calls: Vec<String> = info
+    // Imports' initializers (a package's through lazy slots, spec 015 FR13), then the module's
+    // own phases (this object's).
+    let mut calls: Vec<(String, bool)> = info
         .imports
         .iter()
-        .map(|(m, _, pkg)| module_init_fn_name(m, pkg.as_deref(), IrPhases::All))
+        .map(|(m, _, pkg)| {
+            (
+                module_init_fn_name(m, pkg.as_deref(), IrPhases::All),
+                pkg.is_some(),
+            )
+        })
         .collect();
-    calls.push(module_init_fn_name(
-        &info.name,
-        info.package.as_deref(),
-        IrPhases::Runtime,
+    calls.push((
+        module_init_fn_name(&info.name, info.package.as_deref(), IrPhases::Runtime),
+        false,
     ));
-    calls.push(module_init_fn_name(
-        &info.name,
-        info.package.as_deref(),
-        IrPhases::Comptime,
+    calls.push((
+        module_init_fn_name(&info.name, info.package.as_deref(), IrPhases::Comptime),
+        false,
     ));
     let target = jit.m_ref().target_config();
     let mut fctx = std::mem::take(&mut jit.fctx);
@@ -1056,13 +1142,17 @@ fn legacy_init_fn(jit: &mut Jit, info: &ModuleInfo) -> Result<(), String> {
         f.t.b.switch_to_block(first);
         let one = f.t.b.ins().iconst(types::I8, 1);
         f.t.b.ins().store(NOTRAP, one, flag_addr, 0);
-        for c in &calls {
-            f.call_init(c);
-        }
-        let ok = f.ok_unit();
-        f.t.b.ins().return_(&[ok]);
+        let r = (|| -> Result<(), String> {
+            for (c, lazy) in &calls {
+                f.call_init(c, *lazy)?;
+            }
+            let ok = f.ok_unit();
+            f.t.b.ins().return_(&[ok]);
+            Ok(())
+        })();
         let InitFn { t, .. } = f;
         let Translator { mut b, .. } = t;
+        r?;
         b.seal_all_blocks();
         b.finalize(target);
     }
@@ -1223,10 +1313,32 @@ pub fn compile_modules(
     Ok((objs, total))
 }
 
+/// The prefix of the C symbols of packages' declarations (`mkPackageSymbolPrefix`: `lp_<pkg>_`),
+/// which only an ahead-of-time library defines (spec 015 FR13).
+const PACKAGE_SYMBOL_PREFIX: &str = "lp_";
+
+/// Whether object code reaches the library's definition `sym` only through lazy slots (spec 015
+/// FR13): a package's declaration, or a module initializer of any phase (a package module's:
+/// Lake's modules' symbols stay preemptible whatever they are).
+fn lazily_reached(sym: &str) -> bool {
+    sym.starts_with(PACKAGE_SYMBOL_PREFIX)
+        || ["", "runtime_", "meta_"].iter().any(|phase| {
+            sym.strip_prefix(phase)
+                .is_some_and(|s| s.starts_with("initialize_"))
+        })
+}
+
 /// Links object files into the shared library `out` with the system C compiler driver (`cc`):
 /// the runtime and Lean's libraries provide the undefined symbols when it is loaded. The
 /// library is linked next to `out` and renamed into place: a process may have the old one
 /// mapped.
+///
+/// spec 015 FR13: objects reach packages' declarations and initializers in other modules
+/// through lazy slots, never by relocation, so each object's references to those of its own are
+/// bound to them here, with no symbol lookup when the library loads (`--dynamic-list`: every
+/// symbol stays exported for `dlsym`). Every other symbol stays preemptible, as before: those of
+/// Lake's modules (slean's `lake` defines them too, and its own definitions interpose) and the
+/// rest (`@[export]` names, the heartbeat switch).
 pub fn link_shared(objs: &[PathBuf], out: &Path) -> Result<(), String> {
     // A response file: Mathlib has thousands of modules.
     let rsp = out.with_extension("rsp");
@@ -1235,20 +1347,87 @@ pub fn link_shared(objs: &[PathBuf], out: &Path) -> Result<(), String> {
         args.push_str(&format!("\"{}\"\n", o.display()));
     }
     std::fs::write(&rsp, args).map_err(|e| format!("{}: {e}", rsp.display()))?;
+    let list = out.with_extension("dynlist");
+    let mut preemptible = Vec::new();
+    for o in objs {
+        if o.extension().is_none_or(|e| e != "o") {
+            continue;
+        }
+        let lake_object = o
+            .file_name()
+            .is_some_and(|n| n.to_string_lossy().starts_with("Lake."));
+        for s in defined_symbols(o)? {
+            if lake_object || !lazily_reached(&s) {
+                preemptible.push(s);
+            }
+        }
+    }
+    // Every reference within the library binds to its definition (`-Bsymbolic`), but the
+    // dynamic list's symbols (C symbols: no quoting; the heartbeat switch is in every object).
+    preemptible.sort();
+    preemptible.dedup();
+    let bind = if preemptible.is_empty() {
+        "-Wl,-Bsymbolic".to_string()
+    } else {
+        let mut text = String::from("{\n");
+        for s in &preemptible {
+            text.push_str(&format!("  {s};\n"));
+        }
+        text.push_str("};\n");
+        std::fs::write(&list, text).map_err(|e| format!("{}: {e}", list.display()))?;
+        format!("-Wl,--dynamic-list={}", list.display())
+    };
     let tmp = out.with_extension(format!("tmp{}", std::process::id()));
     let status = std::process::Command::new("cc")
         .arg("-shared")
+        .arg(bind)
         .arg("-o")
         .arg(&tmp)
         .arg(format!("@{}", rsp.display()))
         .status()
         .map_err(|e| format!("cc: {e}"))?;
     let _ = std::fs::remove_file(&rsp);
+    let _ = std::fs::remove_file(&list);
     if !status.success() {
         let _ = std::fs::remove_file(&tmp);
         return Err(format!("cc -shared failed: {status}"));
     }
     std::fs::rename(&tmp, out).map_err(|e| format!("{}: {e}", out.display()))
+}
+
+/// The global symbols the ELF object file `path` defines and exports (not the hidden ones).
+fn defined_symbols(path: &Path) -> Result<Vec<String>, String> {
+    use cranelift_object::object::read::elf::ElfFile64;
+    use cranelift_object::object::read::{Object, ObjectSymbol};
+    use cranelift_object::object::{Endianness, SymbolScope};
+    let data = std::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    let f =
+        ElfFile64::<Endianness>::parse(&*data).map_err(|e| format!("{}: {e}", path.display()))?;
+    Ok(f.symbols()
+        .filter(|s| s.is_global() && s.is_definition() && s.scope() == SymbolScope::Dynamic)
+        .filter_map(|s| s.name().ok().map(str::to_string))
+        .collect())
+}
+
+/// spec 015 FR13: the address of the symbol `name` (a C string) for a library's lazy slot, at its
+/// first use: from the libraries slean loaded, the first loaded first (an overlay's definitions
+/// before its base's, FR8), as the dynamic loader binds a symbol only they define. An undefined
+/// symbol raises the interpreter's error.
+///
+/// # Safety
+/// `name` is a NUL-terminated string.
+#[unsafe(no_mangle)]
+pub unsafe extern "C-unwind" fn slean_aot_resolve(name: *const std::ffi::c_char) -> usize {
+    // SAFETY: a NUL-terminated symbol name in an object's read-only data.
+    let name = unsafe { std::ffi::CStr::from_ptr(name) };
+    let p = crate::abi::lookup_loaded_symbol(name);
+    if p.is_null() {
+        crate::interp::throw(format!(
+            "ahead-of-time library: undefined symbol '{}'",
+            name.to_string_lossy()
+        ));
+    }
+    p as usize
 }
 
 /// The slean-ir version that produced an object (a hash of its sources, build.rs), for traces.

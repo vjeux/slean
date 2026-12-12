@@ -220,6 +220,49 @@ pub fn lookup_symbol(name: &str) -> *mut c_void {
     unsafe { dlsym(RTLD_DEFAULT, c.as_ptr()) }
 }
 
+/// Opens the shared library `path` globally (`RTLD_NOW | RTLD_GLOBAL`).
+fn open_global(path: &Path) -> Result<*mut c_void, String> {
+    let c = CString::new(path.to_string_lossy().as_bytes()).map_err(|e| e.to_string())?;
+    // SAFETY: dlopen with a valid C string; after a failed dlopen, dlerror returns a C string.
+    let (h, err) = unsafe {
+        let h = dlopen(c.as_ptr(), RTLD_NOW | RTLD_GLOBAL);
+        let err = h.is_null().then(|| {
+            std::ffi::CStr::from_ptr(dlerror())
+                .to_string_lossy()
+                .into_owned()
+        });
+        (h, err)
+    };
+    match err {
+        Some(e) => Err(format!("cannot load {}: {e}", path.display())),
+        None => Ok(h),
+    }
+}
+
+/// The handles of the libraries [`load_library`] loaded, in load order.
+fn loaded_libraries() -> &'static std::sync::RwLock<Vec<usize>> {
+    static L: std::sync::RwLock<Vec<usize>> = std::sync::RwLock::new(Vec::new());
+    &L
+}
+
+/// spec 015 FR13: the symbol `name` from the libraries [`load_library`] loaded, the first loaded
+/// first (an overlay, then its base: each handle's lookup covers its dependencies), else from the
+/// whole process: the binding the dynamic loader would give a symbol only those libraries
+/// define, without searching the executable's table first.
+pub fn lookup_loaded_symbol(name: &std::ffi::CStr) -> *mut c_void {
+    let libs = loaded_libraries().read().unwrap_or_else(|e| e.into_inner());
+    // SAFETY: dlsym with handles dlopen returned (never closed) and a valid C string.
+    unsafe {
+        for &h in libs.iter() {
+            let p = dlsym(h as *mut c_void, name.as_ptr());
+            if !p.is_null() {
+                return p;
+            }
+        }
+        dlsym(RTLD_DEFAULT, name.as_ptr())
+    }
+}
+
 /// The directory of the reference Lean toolchain: `$LEAN_SYSROOT`, else `lean --print-prefix`.
 pub fn toolchain_dir() -> Result<PathBuf, String> {
     if let Some(p) = std::env::var_os("LEAN_SYSROOT") {
@@ -244,36 +287,18 @@ pub fn load_toolchain(dir: &Path) -> Result<(), String> {
         return Ok(());
     }
     let lib = dir.join("lib").join("lean").join("libleanshared.so");
-    let c = CString::new(lib.to_string_lossy().as_bytes()).map_err(|e| e.to_string())?;
-    // SAFETY: dlopen with a valid C string.
-    let h = unsafe { dlopen(c.as_ptr(), RTLD_NOW | RTLD_GLOBAL) };
-    if h.is_null() {
-        // SAFETY: dlerror returns a C string after a failed dlopen.
-        let err = unsafe { std::ffi::CStr::from_ptr(dlerror()) };
-        return Err(format!(
-            "cannot load {}: {}",
-            lib.display(),
-            err.to_string_lossy()
-        ));
-    }
+    open_global(&lib)?;
     load_process()
 }
 
 /// Loads the shared library `path` globally (`RTLD_NOW | RTLD_GLOBAL`, as Lean's
 /// `loadDynlib`), so that [`lookup_symbol`] finds its symbols.
 pub fn load_library(path: &Path) -> Result<(), String> {
-    let c = CString::new(path.to_string_lossy().as_bytes()).map_err(|e| e.to_string())?;
-    // SAFETY: dlopen with a valid C string.
-    let h = unsafe { dlopen(c.as_ptr(), RTLD_NOW | RTLD_GLOBAL) };
-    if h.is_null() {
-        // SAFETY: dlerror returns a C string after a failed dlopen.
-        let err = unsafe { std::ffi::CStr::from_ptr(dlerror()) };
-        return Err(format!(
-            "cannot load {}: {}",
-            path.display(),
-            err.to_string_lossy()
-        ));
-    }
+    let h = open_global(path)?;
+    loaded_libraries()
+        .write()
+        .unwrap_or_else(|e| e.into_inner())
+        .push(h as usize);
     // Native code from `slean-ir aot` charges the heartbeats the interpreter would spend
     // unless `SLEAN_AOT_CHARGE=0` clears the library's switch.
     if std::env::var_os("SLEAN_AOT_CHARGE").is_some_and(|v| v == "0") {
@@ -308,13 +333,16 @@ pub fn in_aot_library(addr: usize) -> bool {
         dli_sname: std::ptr::null(),
         dli_saddr: std::ptr::null_mut(),
     };
-    // SAFETY: dladdr fills `info` for an address of the process.
-    if unsafe { dladdr(addr as *const c_void, &mut info) } == 0 || info.dli_fname.is_null() {
-        return false;
+    // SAFETY: dladdr fills `info` for an address of the process; its file name is a C string
+    // owned by the dynamic loader.
+    unsafe {
+        if dladdr(addr as *const c_void, &mut info) == 0 || info.dli_fname.is_null() {
+            return false;
+        }
+        std::ffi::CStr::from_ptr(info.dli_fname)
+            .to_bytes()
+            .ends_with(b".slean.so")
     }
-    // SAFETY: a C string owned by the dynamic loader.
-    let name = unsafe { std::ffi::CStr::from_ptr(info.dli_fname) };
-    name.to_bytes().ends_with(b".slean.so")
 }
 
 /// Binds the runtime functions from the running process (the runtime is linked in or was loaded
