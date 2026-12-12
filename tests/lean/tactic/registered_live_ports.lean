@@ -95,3 +95,16 @@ open Lean in
     let s := toString n.eraseMacroScopes
     if (s.splitOn "myCbvProc").length > 1 then some n.eraseMacroScopes else none
   IO.println (ns.toArray.qsort (·.toString < ·.toString))
+
+/-- A try? suggestion. -/
+register_try?_tactic (priority := 500) simp
+
+register_try?_tactic omega
+
+open Lean in
+#eval show CoreM Unit from do
+  let env ← getEnv
+  let ns := env.constants.map₂.toList.filterMap fun (n, _) =>
+    let s := toString n
+    if (s.splitOn "_auxTryTactic").length > 1 then some n else none
+  IO.println (ns.toArray.qsort (·.toString < ·.toString))

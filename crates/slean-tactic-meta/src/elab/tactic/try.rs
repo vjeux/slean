@@ -3031,8 +3031,96 @@ fn call_try(
         .map_err(lean_types::lean::exception::Exception::from_obj)
 }
 
+/// The command `register_try?_tactic` elaborates (its quotation's syntax, with the preresolved
+/// names the compiled quotation carries): an `open … in` `meta def name` returning the tactic text
+/// parsed at run time, registered with `@[try_suggestion prio]`.
+fn register_try_tactic_cmd(
+    q: &slean_tactic::quote::Q,
+    prio_stx: &Syntax,
+    name_id: &Syntax,
+    tac_text: &Syntax,
+) -> Syntax {
+    use lean_types::init::prelude::{Preresolved, PreresolvedApi as _};
+    fn dotted(parts: &[&str]) -> Name {
+        parts.iter().fold(slean_tactic::names::anonymous(), |n, s| {
+            Name::str(n, lean_obj::LString::new(s))
+        })
+    }
+    q.node_of(&dotted(&["Lean", "Parser", "Command", "in"]), vec![q.node_of(&dotted(&["Lean", "Parser", "Command", "open"]), vec![q.atom("open"), q.node_of(&dotted(&["Lean", "Parser", "Command", "openSimple"]), vec![q.null(vec![q.ident("Lean", &dotted(&["Lean"]), vec![Preresolved::namespace(dotted(&["Lean"]))]), q.ident("Meta", &dotted(&["Meta"]), vec![Preresolved::namespace(dotted(&["Lean", "Meta"]))]), q.ident("Elab", &dotted(&["Elab"]), vec![Preresolved::namespace(dotted(&["Lean", "Elab"]))]), q.ident("Tactic", &dotted(&["Tactic"]), vec![Preresolved::decl(dotted(&["Lean", "Elab", "Tactic", "Tactic"]), List::from_vec(vec![])), Preresolved::namespace(dotted(&["Lean", "Elab", "Tactic"])), Preresolved::namespace(dotted(&["Lean", "Meta", "Tactic"]))]), q.ident("Try", &dotted(&["Try"]), vec![Preresolved::namespace(dotted(&["Lean", "Elab", "Tactic", "Try"])), Preresolved::namespace(dotted(&["Lean", "Meta", "Try"]))])])])]), q.atom("in"), q.node_of(&dotted(&["Lean", "Parser", "Command", "declaration"]), vec![q.node_of(&dotted(&["Lean", "Parser", "Command", "declModifiers"]), vec![q.null(vec![]), q.null(vec![q.node_of(&dotted(&["Lean", "Parser", "Term", "attributes"]), vec![q.atom("@["), q.null(vec![q.node_of(&dotted(&["Lean", "Parser", "Term", "attrInstance"]), vec![q.node_of(&dotted(&["Lean", "Parser", "Term", "attrKind"]), vec![q.null(vec![])]), q.node_of(&dotted(&["Lean", "Parser", "Attr", "simple"]), vec![q.ident("try_suggestion", &dotted(&["try_suggestion"]), vec![]), q.null(vec![prio_stx.clone()])])])]), q.atom("]")])]), q.null(vec![]), q.null(vec![]), q.null(vec![q.node_of(&dotted(&["Lean", "Parser", "Command", "meta"]), vec![q.atom("meta")])]), q.null(vec![]), q.null(vec![])]), q.node_of(&dotted(&["Lean", "Parser", "Command", "definition"]), vec![q.atom("def"), q.node_of(&dotted(&["Lean", "Parser", "Command", "declId"]), vec![name_id.clone(), q.null(vec![])]), q.node_of(&dotted(&["Lean", "Parser", "Command", "optDeclSig"]), vec![q.null(vec![q.node_of(&dotted(&["Lean", "Parser", "Term", "explicitBinder"]), vec![q.atom("("), q.null(vec![q.ident("_goal", &dotted(&["_goal"]), vec![])]), q.null(vec![q.atom(":"), q.ident("MVarId", &dotted(&["MVarId"]), vec![Preresolved::decl(dotted(&["Lean", "MVarId"]), List::from_vec(vec![])), Preresolved::namespace(dotted(&["Lean", "MVarId"]))])]), q.null(vec![]), q.atom(")")]), q.node_of(&dotted(&["Lean", "Parser", "Term", "explicitBinder"]), vec![q.atom("("), q.null(vec![q.ident("_info", &dotted(&["_info"]), vec![])]), q.null(vec![q.atom(":"), q.ident("Try.Info", &dotted(&["Try", "Info"]), vec![Preresolved::decl(dotted(&["Lean", "Meta", "Try", "Info"]), List::from_vec(vec![]))])]), q.null(vec![]), q.atom(")")])]), q.null(vec![q.node_of(&dotted(&["Lean", "Parser", "Term", "typeSpec"]), vec![q.atom(":"), q.node_of(&dotted(&["Lean", "Parser", "Term", "app"]), vec![q.ident("MetaM", &dotted(&["MetaM"]), vec![Preresolved::decl(dotted(&["Lean", "Meta", "MetaM"]), List::from_vec(vec![])), Preresolved::namespace(dotted(&["Lean", "Meta", "MetaM"]))]), q.null(vec![q.node_of(&dotted(&["Lean", "Parser", "Term", "paren"]), vec![q.node_of(&dotted(&["Lean", "Parser", "Term", "hygienicLParen"]), vec![q.atom("("), q.node_of(&dotted(&["hygieneInfo"]), vec![q.ident("", &dotted(&[]), vec![Preresolved::namespace(dotted(&["Lean", "Elab", "Tactic", "Try"])), Preresolved::namespace(dotted(&["Lean", "Meta"]))])])]), q.node_of(&dotted(&["Lean", "Parser", "Term", "app"]), vec![q.ident("Array", &dotted(&["Array"]), vec![Preresolved::decl(dotted(&["Array"]), List::from_vec(vec![])), Preresolved::namespace(dotted(&["Lean", "Array"]))]), q.null(vec![q.node_of(&dotted(&["Lean", "Parser", "Term", "paren"]), vec![q.node_of(&dotted(&["Lean", "Parser", "Term", "hygienicLParen"]), vec![q.atom("("), q.node_of(&dotted(&["hygieneInfo"]), vec![q.ident("", &dotted(&[]), vec![Preresolved::namespace(dotted(&["Lean", "Elab", "Tactic", "Try"])), Preresolved::namespace(dotted(&["Lean", "Meta"]))])])]), q.node_of(&dotted(&["Lean", "Parser", "Term", "app"]), vec![q.ident("TSyntax", &dotted(&["TSyntax"]), vec![Preresolved::decl(dotted(&["Lean", "TSyntax"]), List::from_vec(vec![])), Preresolved::namespace(dotted(&["Lean", "TSyntax"]))]), q.null(vec![q.node_of(&dotted(&["Lean", "Parser", "Term", "quotedName"]), vec![q.node_of(&dotted(&["name"]), vec![q.atom("`tactic")])])])]), q.atom(")")])])]), q.atom(")")])])])])])]), q.node_of(&dotted(&["Lean", "Parser", "Command", "declValSimple"]), vec![q.atom(":="), q.node_of(&dotted(&["Lean", "Parser", "Term", "do"]), vec![q.atom("do"), q.node_of(&dotted(&["Lean", "Parser", "Term", "doSeqIndent"]), vec![q.null(vec![q.node_of(&dotted(&["Lean", "Parser", "Term", "doSeqItem"]), vec![q.node_of(&dotted(&["Lean", "Parser", "Term", "doLetArrow"]), vec![q.atom("let"), q.null(vec![]), q.node_of(&dotted(&["Lean", "Parser", "Term", "letConfig"]), vec![q.null(vec![])]), q.node_of(&dotted(&["Lean", "Parser", "Term", "doIdDecl"]), vec![q.ident("env", &dotted(&["env"]), vec![]), q.null(vec![]), q.atom("←"), q.node_of(&dotted(&["Lean", "Parser", "Term", "doExpr"]), vec![q.ident("getEnv", &dotted(&["getEnv"]), vec![Preresolved::decl(dotted(&["Lean", "MonadEnv", "getEnv"]), List::from_vec(vec![]))])])])]), q.null(vec![])]), q.node_of(&dotted(&["Lean", "Parser", "Term", "doSeqItem"]), vec![q.node_of(&dotted(&["Lean", "Parser", "Term", "doMatch"]), vec![q.atom("match"), q.null(vec![]), q.null(vec![]), q.null(vec![]), q.null(vec![q.node_of(&dotted(&["Lean", "Parser", "Term", "matchDiscr"]), vec![q.null(vec![]), q.node_of(&dotted(&["Lean", "Parser", "Term", "app"]), vec![q.ident("Parser.runParserCategory", &dotted(&["Parser", "runParserCategory"]), vec![Preresolved::decl(dotted(&["Lean", "Parser", "runParserCategory"]), List::from_vec(vec![]))]), q.null(vec![q.ident("env", &dotted(&["env"]), vec![]), q.node_of(&dotted(&["Lean", "Parser", "Term", "quotedName"]), vec![q.node_of(&dotted(&["name"]), vec![q.atom("`tactic")])]), tac_text.clone()])])])]), q.atom("with"), q.node_of(&dotted(&["Lean", "Parser", "Term", "matchAlts"]), vec![q.null(vec![q.node_of(&dotted(&["Lean", "Parser", "Term", "matchAlt"]), vec![q.atom("|"), q.null(vec![q.null(vec![q.node_of(&dotted(&["Lean", "Parser", "Term", "app"]), vec![q.ident("Except.ok", &dotted(&["Except", "ok"]), vec![Preresolved::decl(dotted(&["Except", "ok"]), List::from_vec(vec![])), Preresolved::namespace(dotted(&["Except", "ok"]))]), q.null(vec![q.ident("stx", &dotted(&["stx"]), vec![])])])])]), q.atom("=>"), q.node_of(&dotted(&["Lean", "Parser", "Term", "doSeqIndent"]), vec![q.null(vec![q.node_of(&dotted(&["Lean", "Parser", "Term", "doSeqItem"]), vec![q.node_of(&dotted(&["Lean", "Parser", "Term", "doReturn"]), vec![q.atom("return"), q.null(vec![q.node_of(&dotted(&["term#[_,]"]), vec![q.atom("#["), q.null(vec![q.node_of(&dotted(&["Lean", "Parser", "Term", "anonymousCtor"]), vec![q.atom("⟨"), q.null(vec![q.ident("stx", &dotted(&["stx"]), vec![])]), q.atom("⟩")])]), q.atom("]")])])]), q.null(vec![])])])])]), q.node_of(&dotted(&["Lean", "Parser", "Term", "matchAlt"]), vec![q.atom("|"), q.null(vec![q.null(vec![q.node_of(&dotted(&["Lean", "Parser", "Term", "app"]), vec![q.ident("Except.error", &dotted(&["Except", "error"]), vec![Preresolved::decl(dotted(&["Except", "error"]), List::from_vec(vec![])), Preresolved::namespace(dotted(&["Except", "error"]))]), q.null(vec![q.node_of(&dotted(&["Lean", "Parser", "Term", "hole"]), vec![q.atom("_")])])])])]), q.atom("=>"), q.node_of(&dotted(&["Lean", "Parser", "Term", "doSeqIndent"]), vec![q.null(vec![q.node_of(&dotted(&["Lean", "Parser", "Term", "doSeqItem"]), vec![q.node_of(&dotted(&["Lean", "Parser", "Term", "doReturn"]), vec![q.atom("return"), q.null(vec![q.node_of(&dotted(&["term#[_,]"]), vec![q.atom("#["), q.null(vec![]), q.atom("]")])])]), q.null(vec![])])])])])])])]), q.null(vec![])])])])]), q.node_of(&dotted(&["Lean", "Parser", "Termination", "suffix"]), vec![q.null(vec![]), q.null(vec![])]), q.null(vec![])]), q.null(vec![])])])])
+}
+
+/// `elabRegisterTryTactic`: `register_try?_tactic (priority := p)? tac` adds a `try?` suggestion
+/// generator for `tac`, named after the hash of its text. It needs `Lean.Elab.Tactic.Try` imported.
+pub fn elab_register_try_tactic(
+    c: &mut lean_types::monad::CommandM<'_>,
+    stx: &Syntax,
+) -> Result<(), lean_types::lean::exception::Exception> {
+    use lean_types::lean::elab::command::StateApi as _;
+    let env = c.with_state(|s| s.env().clone());
+    let try_module = ["Lean", "Elab", "Tactic", "Try"]
+        .iter()
+        .fold(slean_tactic::names::anonymous(), |n, s| Name::str(n, lean_obj::LString::new(s)));
+    let mods = lean_calls::lean::environment::all_imported_module_names(&env);
+    if !mods.iter().any(|n| slean_tactic::calls::name_beq(n, &try_module)) {
+        let msg = slean_tactic::calls::string_to_message_data(
+            "Add `import Lean.Elab.Tactic.Try` before using the `register_try?_tactic` command.",
+        );
+        return slean_core::rt::log::log_warning(c, msg);
+    }
+    let doc = syntax::arg(stx, 0);
+    let prio_opt = syntax::arg(stx, 2);
+    let prio = if syntax::is_none(&prio_opt) {
+        lean_obj::Nat::small(1000)
+    } else {
+        let lit = syntax::arg(&syntax::arg(&prio_opt, 0), 3);
+        lean_calls::init::meta::defs::is_nat_lit_q(&lit)
+            .get()
+            .cloned()
+            .unwrap_or_else(|| lean_obj::Nat::small(1000))
+    };
+    let tac_stx = syntax::arg(stx, 3);
+    let pretty = |s: &Syntax| {
+        lean_calls::init::data::format::basic::pretty(
+            slean_elab::util::syntax_pretty_print(s.clone()),
+            &lean_obj::Nat::small(120),
+            lean_obj::Nat::small(0),
+            lean_obj::Nat::small(0),
+        )
+    };
+    let text = pretty(&tac_stx);
+    let tac_hash = lean_calls::init::prelude::hash(&text);
+    let name = slean_tactic::names::simple(&format!("_auxTryTactic{tac_hash}"));
+    let none = lean_types::init::prelude::SourceInfo::none();
+    let prio_stx: Syntax = lean_obj::Value::from_obj(
+        lean_calls::init::meta::defs::mk_num_lit(lean_obj::LString::new(&prio.to_string()), none.clone())
+            .into_obj(),
+    );
+    let name_id: Syntax =
+        lean_obj::Value::from_obj(lean_calls::init::meta::defs::lean_mk_ident(name).into_obj());
+    let tac_text: Syntax = lean_obj::Value::from_obj(
+        lean_calls::init::meta::defs::mk_str_lit(pretty(&tac_stx), none).into_obj(),
+    );
+    let q = slean_tactic::quote::Q::from_command(c);
+    let cmd = register_try_tactic_cmd(&q, &prio_stx, &name_id, &tac_text);
+    let final_cmd = if syntax::is_none(&doc) {
+        cmd
+    } else {
+        lean_calls::init::syntax::set_arg(doc, &lean_obj::Nat::small(1), cmd)
+    };
+    slean_elab::command::elab_command(c, final_cmd)
+}
+
+
 pub mod exports {
     use super::*;
+
+    pub fn elab_register_try_tactic(
+        c: &mut lean_types::monad::CommandM<'_>,
+        stx: &Syntax,
+    ) -> Result<(), lean_types::lean::exception::Exception> {
+        super::elab_register_try_tactic(c, stx)
+    }
+
 
     /// `evalTryTrace` (the `try?` tactic).
     #[lean_obj::builtin_tactic(
