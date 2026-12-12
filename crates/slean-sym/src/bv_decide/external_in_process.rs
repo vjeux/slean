@@ -1,5 +1,6 @@
 //! perf-sat (spec 028 FR5; an addition to kernel-perf's port, agreed with kernel-perf):
-//! `External.satQuery` with CaDiCaL in process, opt-in with `SLEAN_SAT_INPROCESS=1` (read once).
+//! `External.satQuery` with CaDiCaL in process, by default (`SLEAN_SAT_INPROCESS=0` runs the binary;
+//! read once).
 //!
 //! When the solver is the toolchain's bundled `cadical` (by resolved path, so a `sat.solver`
 //! setting still runs its own binary), slean-cadical drives the same CaDiCaL exactly as that
@@ -54,7 +55,9 @@ fn config() -> &'static Config {
             Some(n) => n.parse::<usize>().map_or(1, |n| n.clamp(1, 64)),
         };
         Config {
-            on: portfolio > 1 || std::env::var_os("SLEAN_SAT_INPROCESS").is_some_and(|v| v == "1"),
+            // On unless `SLEAN_SAT_INPROCESS=0` (spec 028 FR5: identical to the binary on every
+            // solver call of the corpus); a portfolio solves in process anyway.
+            on: portfolio > 1 || std::env::var_os("SLEAN_SAT_INPROCESS").is_none_or(|v| v != "0"),
             log: std::env::var_os("SLEAN_SAT_INPROCESS_LOG").map(PathBuf::from),
             portfolio,
         }
@@ -62,7 +65,7 @@ fn config() -> &'static Config {
 }
 
 /// Whether in-process solving is switched on (one cached environment read): by
-/// `SLEAN_SAT_INPROCESS=1`, or by `SLEAN_SAT_PORTFOLIO`, which solves in process.
+/// default (not `SLEAN_SAT_INPROCESS=0`), or by `SLEAN_SAT_PORTFOLIO`, which solves in process.
 pub fn enabled() -> bool {
     config().on
 }
