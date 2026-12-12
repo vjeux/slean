@@ -1250,6 +1250,7 @@ Lean.Meta.instInhabitedMetaM._redArg._lam_0 = basic_misc::exports::inst_inhabite
 Lean.Meta.instInhabitedMetaM = basic_misc::exports::inst_inhabited_meta_m
 Lean.Meta.instInhabitedMetaM._redArg = basic_misc::exports::inst_inhabited_meta_m_red_arg
 Lean.Meta.forEachExpr' = generic::for_each_expr_prime
+Lean.Meta.forEachExpr = generic::for_each_expr
 Lean.Meta.DiscrTree.Trie.foldValuesM = generic::trie_fold_values_m
 Lean.Meta.DiscrTree.Trie.mapArraysM = generic::trie_map_arrays_m
 # unreferenced (oracle refscan ccf6dae0: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.ExprDefEq.0.Lean.Meta.CheckAssignment.findCached?
