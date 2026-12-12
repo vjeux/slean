@@ -355,7 +355,7 @@ impl<'a> Vk<'a> {
         };
         let nprefix = (r.num_params + r.num_motives + r.num_minors) as usize;
         let margs = self.args(major);
-        let mut all: Vec<V> = Vec::with_capacity(args.len() + rule.nfields as usize);
+        let mut all: smallvec::SmallVec<[V; 16]> = smallvec::SmallVec::new();
         all.extend_from_slice(&args[..nprefix]);
         all.extend_from_slice(&margs[margs.len() - rule.nfields as usize..]);
         all.extend_from_slice(&args[major_idx + 1..]);
