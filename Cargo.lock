@@ -998,6 +998,7 @@ dependencies = [
  "slean-kcheck",
  "slean-kernel",
  "slean-leanobj",
+ "slean-meta",
  "slean-meta-match",
  "slean-olean",
  "slean-olean-abi",
