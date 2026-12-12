@@ -38,7 +38,7 @@ When slean elaborates a file, every declaration goes through a kernel check (`ad
 | FR6 | `matches_libstdcxx`; `rehash_points`; `chain_order` | unit |
 | FR7 | `oracle lean-tests` | integration |
 | FR8 | `review: the landing commit message cites a lean-tests run with --slean-env SLEAN_CROSSCHECK=1` | review |
-| FR9 | `reads_must_all_match`; `take_spec_states`; `workers_from_the_switch`; `oracle lean-tests` and `oracle mathlib-modules` with `--slean-env SLEAN_PAR_KERNEL=1` | unit, integration |
+| FR9 | `reads_must_all_match`; `take_spec_states`; `workers_from_the_switch`; `oracle lean-tests` and `oracle mathlib-modules`, run with SLEAN_PAR_KERNEL=1 | unit, integration |
 
 ## Decision log
 
