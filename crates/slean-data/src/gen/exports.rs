@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 721ebba3ceb77166
+//! ports.txt fingerprint: c84033563c91e638
 
 lean_obj::export! {
     module lean = "Lean";
@@ -7926,6 +7926,48 @@ lean_obj::export! {
         fn l_Lean_PersistentArray_mapM(x0: _ O, x1: _ O, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: _ O, x4: lean_obj::Obj, x5: lean_types::lean::data::persistent_array::PersistentArray<lean_obj::Obj>) -> lean_obj::Obj;
         red_arg l_Lean_PersistentArray_mapM___redArg(x2, x4, x5);
     }
+    port "Lean.PersistentArray.anyMAux" = crate::data::persistent_array::any_m_aux {
+        fn l_Lean_PersistentArray_anyMAux(x0: _ O, x1: _ O, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: lean_obj::Obj, x4: lean_types::lean::data::persistent_array::PersistentArrayNode<lean_obj::Obj>) -> lean_obj::Obj;
+        red_arg l_Lean_PersistentArray_anyMAux___redArg(x2, x3, x4);
+    }
+    port "Lean.PersistentArray.findSomeMAux" = crate::data::persistent_array::find_some_m_aux {
+        fn l_Lean_PersistentArray_findSomeMAux(x0: _ O, x1: _ O, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: _ O, x4: lean_obj::Obj, x5: lean_types::lean::data::persistent_array::PersistentArrayNode<lean_obj::Obj>) -> lean_obj::Obj;
+        red_arg l_Lean_PersistentArray_findSomeMAux___redArg(x2, x4, x5);
+    }
+    port "Lean.PersistentArray.findSomeRevMAux" = crate::data::persistent_array::find_some_rev_m_aux {
+        fn l_Lean_PersistentArray_findSomeRevMAux(x0: _ O, x1: _ O, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: _ O, x4: lean_obj::Obj, x5: lean_types::lean::data::persistent_array::PersistentArrayNode<lean_obj::Obj>) -> lean_obj::Obj;
+        red_arg l_Lean_PersistentArray_findSomeRevMAux___redArg(x2, x4, x5);
+    }
+    port "Lean.PersistentArray.forInAux" = crate::data::persistent_array::for_in_aux {
+        fn l_Lean_PersistentArray_forInAux(x0: _ O, x1: _ O, x2: _ O, x3: lean_types::init::prelude::Monad<lean_obj::Obj>, x4: &lean_types::init::prelude::Inhabited<lean_obj::Obj>, x5: lean_obj::Obj, x6: &lean_types::lean::data::persistent_array::PersistentArrayNode<lean_obj::Obj>, x7: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_PersistentArray_forInAux___boxed;
+        red_arg l_Lean_PersistentArray_forInAux___redArg(x3, x5, x6 borrowed, x7) boxed l_Lean_PersistentArray_forInAux___redArg___boxed;
+    }
+    port "Lean.PersistentArray.forMFrom0" = crate::data::persistent_array::for_m_from0 {
+        fn l_Lean_PersistentArray_forMFrom0(x0: _ O, x1: _ O, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: lean_types::lean::data::persistent_array::PersistentArray<lean_obj::Obj>, x4: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_PersistentArray_forMFrom0___redArg(x2, x3, x4);
+    }
+    port "Lean.PersistentArray.forMFrom0._redArg._lam_0" = crate::data::persistent_array::for_m_from0_lam_0 {
+        fn l_Lean_PersistentArray_forMFrom0___redArg___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.PersistentArray.mapMAux" = crate::data::persistent_array::map_m_aux {
+        fn l_Lean_PersistentArray_mapMAux(x0: _ O, x1: _ O, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: _ O, x4: lean_obj::Obj, x5: lean_types::lean::data::persistent_array::PersistentArrayNode<lean_obj::Obj>) -> lean_obj::Obj;
+        red_arg l_Lean_PersistentArray_mapMAux___redArg(x2, x4, x5);
+    }
+    port "_private.Lean.Data.PersistentArray.0.Lean.PersistentArray.foldlMAux" = crate::data::persistent_array::foldl_m_aux {
+        fn l___private_Lean_Data_PersistentArray_0__Lean_PersistentArray_foldlMAux(x0: _ O, x1: _ O, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: _ O, x4: lean_obj::Obj, x5: lean_types::lean::data::persistent_array::PersistentArrayNode<lean_obj::Obj>, x6: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l___private_Lean_Data_PersistentArray_0__Lean_PersistentArray_foldlMAux___redArg(x2, x4, x5, x6);
+    }
+    port "_private.Lean.Data.PersistentArray.0.Lean.PersistentArray.foldlFromMAux" = crate::data::persistent_array::foldl_from_m_aux {
+        fn l___private_Lean_Data_PersistentArray_0__Lean_PersistentArray_foldlFromMAux(x0: _ O, x1: _ O, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: _ O, x4: lean_obj::Obj, x5: lean_types::lean::data::persistent_array::PersistentArrayNode<lean_obj::Obj>, x6: usize, x7: usize, x8: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lean_Data_PersistentArray_0__Lean_PersistentArray_foldlFromMAux___boxed;
+        red_arg l___private_Lean_Data_PersistentArray_0__Lean_PersistentArray_foldlFromMAux___redArg(x2, x4, x5, x6, x7, x8) boxed l___private_Lean_Data_PersistentArray_0__Lean_PersistentArray_foldlFromMAux___redArg___boxed;
+    }
+    port "_private.Lean.Data.PersistentArray.0.Lean.PersistentArray.forFromMAux" = crate::data::persistent_array::for_from_m_aux {
+        fn l___private_Lean_Data_PersistentArray_0__Lean_PersistentArray_forFromMAux(x0: _ O, x1: _ O, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: lean_obj::Obj, x4: lean_types::lean::data::persistent_array::PersistentArrayNode<lean_obj::Obj>, x5: usize, x6: usize) -> lean_obj::Obj;
+        boxed l___private_Lean_Data_PersistentArray_0__Lean_PersistentArray_forFromMAux___boxed;
+        red_arg l___private_Lean_Data_PersistentArray_0__Lean_PersistentArray_forFromMAux___redArg(x2, x3, x4, x5, x6) boxed l___private_Lean_Data_PersistentArray_0__Lean_PersistentArray_forFromMAux___redArg___boxed;
+    }
     global l_Lean_PersistentArray_instToStringStats = crate::data::persistent_array::inst_to_string_stats;
 }
 
@@ -10803,6 +10845,10 @@ lean_obj::export! {
         fn l_Lean_mkAppRange(x0: lean_types::lean::expr::Expr, x1: lean_obj::Nat, x2: &lean_obj::Nat, x3: &lean_obj::LArray<lean_types::lean::expr::Expr>) -> lean_types::lean::expr::Expr;
         boxed l_Lean_mkAppRange___boxed;
     }
+    port "_private.Lean.Expr.0.Lean.mkAppRangeAux" = crate::vocab::expr::mk_app_range_aux {
+        fn l___private_Lean_Expr_0__Lean_mkAppRangeAux(x0: &lean_obj::Nat, x1: &lean_obj::LArray<lean_types::lean::expr::Expr>, x2: lean_obj::Nat, x3: lean_types::lean::expr::Expr) -> lean_types::lean::expr::Expr;
+        boxed l___private_Lean_Expr_0__Lean_mkAppRangeAux___boxed;
+    }
     port "Lean.mkAppRev" = crate::vocab::expr::mk_app_rev {
         fn l_Lean_mkAppRev(x0: lean_types::lean::expr::Expr, x1: &lean_obj::LArray<lean_types::lean::expr::Expr>) -> lean_types::lean::expr::Expr;
         boxed l_Lean_mkAppRev___boxed;
@@ -10908,6 +10954,10 @@ lean_obj::export! {
         fn l_Lean_Expr_mkAppRevRange(x0: lean_types::lean::expr::Expr, x1: &lean_obj::Nat, x2: lean_obj::Nat, x3: &lean_obj::LArray<lean_types::lean::expr::Expr>) -> lean_types::lean::expr::Expr;
         boxed l_Lean_Expr_mkAppRevRange___boxed;
     }
+    port "_private.Lean.Expr.0.Lean.Expr.mkAppRevRangeAux" = crate::vocab::expr2::mk_app_rev_range_aux {
+        fn l___private_Lean_Expr_0__Lean_Expr_mkAppRevRangeAux(x0: &lean_obj::LArray<lean_types::lean::expr::Expr>, x1: &lean_obj::Nat, x2: lean_types::lean::expr::Expr, x3: lean_obj::Nat) -> lean_types::lean::expr::Expr;
+        boxed l___private_Lean_Expr_0__Lean_Expr_mkAppRevRangeAux___boxed;
+    }
     port "Lean.Expr.betaRev" = crate::vocab::expr2::beta_rev {
         fn l_Lean_Expr_betaRev(x0: lean_types::lean::expr::Expr, x1: &lean_obj::LArray<lean_types::lean::expr::Expr>, x2: bool, x3: bool) -> lean_types::lean::expr::Expr;
         boxed l_Lean_Expr_betaRev___boxed;
@@ -10936,6 +10986,9 @@ lean_obj::export! {
     }
     port "Lean.Expr.etaExpanded?" = crate::vocab::expr2::eta_expanded_q {
         fn l_Lean_Expr_etaExpanded_x3f(x0: lean_types::lean::expr::Expr) -> lean_types::Option<lean_types::lean::expr::Expr>;
+    }
+    port "_private.Lean.Expr.0.Lean.Expr.etaExpandedAux" = crate::vocab::expr2::eta_expanded_aux_q {
+        fn l___private_Lean_Expr_0__Lean_Expr_etaExpandedAux(x0: lean_types::lean::expr::Expr, x1: lean_obj::Nat) -> lean_types::Option<lean_types::lean::expr::Expr>;
     }
     port "Lean.Expr.etaExpandedStrict?" = crate::vocab::expr2::eta_expanded_strict_q {
         fn l_Lean_Expr_etaExpandedStrict_x3f(x0: lean_types::lean::expr::Expr) -> lean_types::Option<lean_types::lean::expr::Expr>;

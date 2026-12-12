@@ -844,6 +844,141 @@ pub fn map_m(inst: Monad<Obj>, f: Obj, t: PArr) -> Obj {
     map_m_from(&Dict::new(&inst), items, 0, LArray::new(), f, t.into_obj())
 }
 
+// ----- The `…Aux` helpers on a node (src/Lean/Data/PersistentArray.lean) -----
+//
+// Lean exports `anyM`, `forIn`, `forM`, `foldlM`, `mapM`, ... for inlining, so compiled code that
+// inlines one calls its helper by name (refscan's inline rule, spec 040 FR33). Each walks the
+// node's elements in the order the helper's recursion visits them.
+
+/// A node's elements, in order.
+fn node_elems(n: &PNode) -> Vec<Obj> {
+    let mut v = Vec::new();
+    for_each_node(n.as_obj(), &mut |x| v.push(x.clone()));
+    v
+}
+
+/// A node's elements from index `i` at height `shift`, in order (`foldlFromMAux`'s walk: the
+/// subtree holding `i`, then the following children).
+fn node_elems_from(n: &PNode, i: usize, shift: usize) -> Vec<Obj> {
+    let mut v = Vec::new();
+    for_each_from(n.as_obj(), i, shift, &mut |x| v.push(x.clone()));
+    v
+}
+
+/// `anyMAux p n`: `p` on the node's elements, `true` at the first `true`.
+pub fn any_m_aux(inst: Monad<Obj>, p: Obj, n: PNode) -> Obj {
+    any_m_from(&Dict::new(&inst), LArray::from_vec(node_elems(&n)), 0, p)
+}
+
+/// `findSomeMAux f n`: `f` on the node's elements, the first `some`.
+pub fn find_some_m_aux(inst: Monad<Obj>, f: Obj, n: PNode) -> Obj {
+    find_some_m_from(&Dict::new(&inst), LArray::from_vec(node_elems(&n)), 0, f)
+}
+
+/// `findSomeRevMAux f n`: `f` on the node's elements from the last, the first `some`.
+pub fn find_some_rev_m_aux(inst: Monad<Obj>, f: Obj, n: PNode) -> Obj {
+    let mut items = node_elems(&n);
+    items.reverse();
+    find_some_m_from(&Dict::new(&inst), LArray::from_vec(items), 0, f)
+}
+
+/// `f items[i] b` over `ForInStep` (`.done b` constructor 0, `.yield b` 1): a `.done` step is the
+/// result as it is, `.yield b` past the end (`forInAux`'s result, unlike `forIn`'s).
+fn for_in_step_from(d: &Dict, items: LArray<Obj>, i: usize, b: Obj, f: Obj) -> Obj {
+    let Some(x) = items.get(i).cloned() else {
+        return d.pure(lean_types::init::core::ForInStep::<Obj>::r#yield(b).into_obj());
+    };
+    let r = Closure::cast_ref(&f).apply2(x, b);
+    d.bind_with(r, vec![d.inst(), items.into_obj(), f], move |c, step| {
+        let d = Dict::of(&c[0]);
+        let s = step.ctor().expect("ForInStep");
+        if s.tag() == 0 {
+            return d.pure(step);
+        }
+        let b = s.field(0).clone();
+        for_in_step_from(&d, LArray::from_obj(c[1].clone()), i + 1, b, c[2].clone())
+    })
+}
+
+/// `forInAux f n b`: `f` on the node's elements over `ForInStep`, until a `.done`.
+pub fn for_in_aux(inst: Monad<Obj>, _inh: &Inhabited<Obj>, f: Obj, n: &PNode, b: Obj) -> Obj {
+    for_in_step_from(&Dict::new(&inst), LArray::from_vec(node_elems(n)), 0, b, f)
+}
+
+/// `forMFrom0 t f`: `forMAux f t.root *> t.tail.forM f`, every element in order.
+pub fn for_m_from0(inst: Monad<Obj>, t: PArr, f: Obj) -> Obj {
+    for_m(inst, t, f, &nat(0))
+}
+
+/// `forMFrom0`'s `_lam_0`: `fun x y => f y`, the element action in the form its `Array.forM`
+/// takes.
+pub fn for_m_from0_lam_0(f: Obj, _x: Obj, y: Obj) -> Obj {
+    Closure::cast_ref(&f).apply1(y)
+}
+
+/// `forFromMAux f n i shift`: `f` on the node's elements from index `i` (at height `shift`).
+pub fn for_from_m_aux(inst: Monad<Obj>, f: Obj, n: PNode, i: usize, shift: usize) -> Obj {
+    let items = LArray::from_vec(node_elems_from(&n, i, shift));
+    Dict::new(&inst).fold_with(
+        items,
+        0,
+        Obj::boxed(0),
+        vec![f],
+        crate::monad::step_item_unit,
+    )
+}
+
+/// `foldlMAux f n b`: `f` folded over the node's elements.
+pub fn foldl_m_aux(inst: Monad<Obj>, f: Obj, n: PNode, b: Obj) -> Obj {
+    let items = LArray::from_vec(node_elems(&n));
+    Dict::new(&inst).fold_with(items, 0, b, vec![f], crate::monad::step_item)
+}
+
+/// `foldlFromMAux f n i shift b`: `f` folded over the node's elements from index `i`.
+pub fn foldl_from_m_aux(inst: Monad<Obj>, f: Obj, n: PNode, i: usize, shift: usize, b: Obj) -> Obj {
+    let items = LArray::from_vec(node_elems_from(&n, i, shift));
+    Dict::new(&inst).fold_with(items, 0, b, vec![f], crate::monad::step_item)
+}
+
+/// `f items[i]` pushed onto `acc`; past the end, the node `n` rebuilt from `acc` in its shape.
+fn map_node_m_from(
+    d: &Dict,
+    items: LArray<Obj>,
+    i: usize,
+    acc: LArray<Obj>,
+    f: Obj,
+    n: Obj,
+) -> Obj {
+    let Some(x) = items.get(i).cloned() else {
+        let vals: Vec<Obj> = acc.iter().cloned().collect();
+        let mut it = vals.iter();
+        return d.pure(rebuild_node(&n, &mut it));
+    };
+    let r = Closure::cast_ref(&f).apply1(x);
+    d.bind_with(
+        r,
+        vec![d.inst(), items.into_obj(), acc.into_obj(), f, n],
+        move |c, y| {
+            let d = Dict::of(&c[0]);
+            let acc = LArray::<Obj>::from_obj(c[2].clone()).push(y);
+            map_node_m_from(
+                &d,
+                LArray::from_obj(c[1].clone()),
+                i + 1,
+                acc,
+                c[3].clone(),
+                c[4].clone(),
+            )
+        },
+    )
+}
+
+/// `mapMAux f n`: the node with `f` applied to its elements in order, in its shape.
+pub fn map_m_aux(inst: Monad<Obj>, f: Obj, n: PNode) -> Obj {
+    let items = LArray::from_vec(node_elems(&n));
+    map_node_m_from(&Dict::new(&inst), items, 0, LArray::new(), f, n.into_obj())
+}
+
 lean_obj::import! {
     pap fn stats_to_string_pap() -> Closure = "l_Lean_PersistentArray_Stats_toString" / 1;
 }
