@@ -98,6 +98,7 @@ _private.Lean.Compiler.Main.0.Lean.Compiler.initFn._@.Lean.Compiler.Main.5099999
 # Lean.Compiler.ModPkgExt:
 Lean.Environment.getModulePackageByIdx? = compiler::mod_pkg_ext::environment_get_module_package_by_idx_q
 Lean.Environment.getModulePackage? = compiler::mod_pkg_ext::environment_get_module_package_q
+Lean.Environment.setModulePackage = compiler::mod_pkg_ext::environment_set_module_package
 Lean.getSymbolStem = compiler::mod_pkg_ext::get_symbol_stem
 Lean.registerModuleEnvExtension = compiler::mod_pkg_ext::register_module_env_extension
 Lean.registerModuleEnvExtension._redArg = compiler::mod_pkg_ext::register_module_env_extension_red_arg_entry

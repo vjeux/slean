@@ -1,7 +1,7 @@
 //! Port of `Lean.Compiler.ModPkgExt` (`src/Lean/Compiler/ModPkgExt.lean`): the package of each
 //! module, and the symbol stem of a compiled constant. The monad-generic extension
 //! (`registerModuleEnvExtension`, `ModuleEnvExtension.getStateByIdx?`), the extension's
-//! registration and `Environment.setModulePackage` stay Lean's.
+//! registration stay Lean's.
 
 use lean_calls::lean::compiler::mod_pkg_ext::MOD_PKG_EXT;
 use lean_obj::{LString, Nat, Obj, Value};
@@ -193,4 +193,19 @@ pub fn register_module_env_extension(
     name: Name,
 ) -> Result<Obj, lean_types::init::system::io_error::Error> {
     register_module_env_extension_red_arg(mk_initial, name).map(Value::into_obj)
+}
+
+/// `Lean.Environment.setModulePackage pkg? env`: `modPkgExt.setState env pkg?` (its write log the
+/// default, `.missing`).
+pub fn environment_set_module_package(
+    pkg_q: LOption<LString>,
+    env: LeanEnvironment,
+) -> LeanEnvironment {
+    use lean_types::lean::environment::{WriteLog, WriteLogApi as _};
+    slean_env::environment::persistent_set_state(
+        ext().clone(),
+        env,
+        pkg_q.into_obj(),
+        WriteLog::missing(),
+    )
 }
