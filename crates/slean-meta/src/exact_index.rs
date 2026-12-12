@@ -1,14 +1,23 @@
-//! `SLEAN_EXACT_INDEX`: library search's import tree (`findImportMatches`'s `LazyDiscrTree`,
-//! behind `exact?` and `apply?`), saved after it is first built for an import and mapped, instead
-//! of built, by every later process that imports the same modules the same way (Mathlib: 27-38 s
-//! and 4 GB for the first `exact?` of a process; spec 027 FR6).
+//! Library search's saved import trees (`findImportMatches`'s `LazyDiscrTree`, behind `exact?`
+//! and `apply?`): a tree saved after it was first built for an import is mapped, instead of
+//! built, by every later process that imports the same modules the same way (Mathlib: the first
+//! `exact?` of a process builds for ~8.5 s over ~40 CPU-seconds and +5 GB; a mapped index takes
+//! 0.1 s; spec 027 FR6, FR7).
 //!
-//! `SLEAN_EXACT_INDEX=1` keeps the indexes in the cache directory (`$XDG_CACHE_HOME/slean/
-//! exact-index`, else `~/.cache/slean/exact-index`), `SLEAN_EXACT_INDEX=<dir>` in `<dir>`; unset,
-//! empty or `0`, no index is read or written. The directory is kept under
-//! `SLEAN_EXACT_INDEX_MAX_BYTES` (default 20 GiB) by evicting the least recently used indexes,
-//! and saving an index removes the other indexes of its import set (the same modules, search and
-//! options, built from other files or by another binary: they can never be read again).
+//! Reading is on by default: a process maps a matching index from the cache directory
+//! (`$XDG_CACHE_HOME/slean/exact-index`, else `~/.cache/slean/exact-index`). Saving costs the
+//! process that builds the tree a ~30 s compaction and ~5 GB more at its peak for Mathlib, which a
+//! command-line run should not pay unasked. So by default only a long-lived process (a server's
+//! file worker, the resident daemon) saves, in the background, under a 5 GiB budget, and it
+//! abandons an unfinished save when it exits. `SLEAN_EXACT_INDEX=1` (the cache directory) or
+//! `SLEAN_EXACT_INDEX=<dir>` makes any process save, under a 20 GiB budget, and a run waits for
+//! its saves before it exits; `SLEAN_EXACT_INDEX=0` reads and saves nothing.
+//! `SLEAN_EXACT_INDEX_MAX_BYTES` sets the budget. A tree is saved only when building it took at
+//! least 2 s on the search's path (`SLEAN_EXACT_INDEX_MIN_BUILD_MS`), and only while the
+//! machine's available memory covers the save. The directory is kept under its budget by evicting
+//! the least recently used indexes, and saving an index removes the other indexes of its import
+//! set (the same modules, search and options, built from other files or by another binary: they
+//! can never be read again).
 //!
 //! Only a search whose caller names it (`with_role`, library search's `libSearchFindDecls`) is
 //! indexed. Its tree is what `createImportedDiscrTree` computes from the imported modules, the
@@ -26,9 +35,9 @@
 //! variables of its saved entries never collide with those of the processes that map it, and the
 //! failures its construction logged are saved with it and logged again when it is mapped. The
 //! process that builds a tree searches it at once and saves it on a dedicated task, which the
-//! process waits for before it exits (`IO.Process.exit` runs [`wait_for_saves`]). One process at a
-//! time saves an index (a lock file), and a tree that cannot be saved (it holds closures) is simply
-//! not saved.
+//! process finishes or abandons before it exits (`IO.Process.exit` runs [`finish_saves`]). One
+//! process at a time saves an index (a lock file), and a tree that cannot be saved (it holds
+//! closures) is simply not saved.
 //! `SLEAN_EXACT_INDEX_LOG=<file>` appends one line per lookup and save.
 
 use lean_obj::closure::Closure;
@@ -55,18 +64,57 @@ lean_obj::import! {
     fn region_free(region: CompactedRegion) -> core::result::Result<Obj, lean_types::init::system::io_error::Error> = "lean_compacted_region_free";
 }
 
-/// The index directory, read once (see the module documentation).
-fn dir() -> Option<&'static Path> {
-    static D: OnceLock<Option<PathBuf>> = OnceLock::new();
-    D.get_or_init(|| {
-        let v = std::env::var_os("SLEAN_EXACT_INDEX").filter(|v| !v.is_empty() && v != "0")?;
-        if v == "1" {
-            cache_dir()
-        } else {
-            Some(PathBuf::from(v))
-        }
+/// What this process may do with indexes (see the module documentation).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Policy {
+    pub dir: PathBuf,
+    /// Whether this process saves the indexes it builds.
+    pub saves: bool,
+    /// Whether the process abandons an unfinished save when it exits (a long-lived process,
+    /// which nobody waits for), instead of finishing it (a run that was asked to save).
+    pub abandons: bool,
+    /// The directory's default budget.
+    pub max_bytes: u64,
+}
+
+/// The policy for `SLEAN_EXACT_INDEX=var` in a process that is long-lived or not, given the
+/// cache directory: `0` reads and saves nothing; `1` (the cache directory) or a directory reads
+/// and saves; unset (or empty) reads the cache directory and saves only in a long-lived process
+/// (a server's file worker or the daemon), under a smaller default budget.
+pub fn decide(var: Option<&str>, long_lived: bool, cache: Option<PathBuf>) -> Option<Policy> {
+    match var {
+        Some("0") => None,
+        None | Some("") => Some(Policy {
+            dir: cache?,
+            saves: long_lived,
+            abandons: long_lived,
+            max_bytes: 5 << 30,
+        }),
+        Some(v) => Some(Policy {
+            dir: if v == "1" { cache? } else { PathBuf::from(v) },
+            saves: true,
+            abandons: long_lived,
+            max_bytes: 20 << 30,
+        }),
+    }
+}
+
+/// This process's policy, read once.
+fn policy() -> Option<&'static Policy> {
+    static P: OnceLock<Option<Policy>> = OnceLock::new();
+    P.get_or_init(|| {
+        let var = std::env::var("SLEAN_EXACT_INDEX").ok();
+        decide(var.as_deref(), long_lived(), cache_dir())
     })
-    .as_deref()
+    .as_ref()
+}
+
+/// A process that stays up while its user works: a server's file worker (`lean --worker`), the
+/// server (`--server`), or the resident daemon (`slean daemon`, `slean serve`).
+fn long_lived() -> bool {
+    let args: Vec<String> = std::env::args().collect();
+    args.iter().any(|a| a == "--worker" || a == "--server")
+        || matches!(args.get(1).map(String::as_str), Some("daemon" | "serve"))
 }
 
 /// `$XDG_CACHE_HOME/slean/exact-index`, else `~/.cache/slean/exact-index`.
@@ -83,12 +131,37 @@ fn cache_dir() -> Option<PathBuf> {
     )
 }
 
-/// The directory's budget: `SLEAN_EXACT_INDEX_MAX_BYTES`, else 20 GiB.
-fn max_bytes() -> u64 {
+/// The directory's budget: `SLEAN_EXACT_INDEX_MAX_BYTES`, else the policy's.
+fn max_bytes(policy_default: u64) -> u64 {
     std::env::var("SLEAN_EXACT_INDEX_MAX_BYTES")
         .ok()
         .and_then(|v| v.parse().ok())
-        .unwrap_or(20 << 30)
+        .unwrap_or(policy_default)
+}
+
+/// A tree is saved only when building it took at least this long on the search's path
+/// (`SLEAN_EXACT_INDEX_MIN_BUILD_MS`, else 2 s): a smaller import gains less from an index than
+/// the index costs on disk.
+fn min_build_ms() -> u64 {
+    std::env::var("SLEAN_EXACT_INDEX_MIN_BUILD_MS")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(2000)
+}
+
+/// The memory a save needs, from the bytes of the import's region files: about as much again
+/// (the compactor's copy of the tree and its sharing tables: +4.9 GB for Mathlib's 1.36 GB tree
+/// over 5.5 GB of regions), plus 1 GiB of margin.
+fn save_needs(import_bytes: u64) -> u64 {
+    import_bytes + (1 << 30)
+}
+
+/// `MemAvailable` of `/proc/meminfo`, in bytes.
+fn mem_available() -> Option<u64> {
+    let s = std::fs::read_to_string("/proc/meminfo").ok()?;
+    let line = s.lines().find(|l| l.starts_with("MemAvailable:"))?;
+    let kb: u64 = line.split_whitespace().nth(1)?.parse().ok()?;
+    Some(kb * 1024)
 }
 
 thread_local! {
@@ -128,7 +201,9 @@ fn log(what: &str, path: &Path) {
 
 /// The saved index of one import.
 pub struct Index {
-    dir: PathBuf,
+    policy: &'static Policy,
+    /// The bytes of the import's region files (what a save needs in memory: [`save_needs`]).
+    import_bytes: u64,
     /// `<set>-`, the start of the file name of every index of this import set: the same modules,
     /// imports, search and options, whatever the identities of the files and the binary.
     set: String,
@@ -146,15 +221,12 @@ pub struct Saved {
     pub heartbeats: u64,
 }
 
-fn hash_file(h: &mut impl Hasher, path: &str) -> bool {
-    match std::fs::metadata(path) {
-        Ok(m) => {
-            (m.dev(), m.ino(), m.size(), m.mtime(), m.mtime_nsec()).hash(h);
-            (m.ctime(), m.ctime_nsec()).hash(h);
-            true
-        }
-        Err(_) => false,
-    }
+/// Hashes `path`'s identity; its size, or `None` when it has none.
+fn hash_file(h: &mut impl Hasher, path: &str) -> Option<u64> {
+    let m = std::fs::metadata(path).ok()?;
+    (m.dev(), m.ino(), m.size(), m.mtime(), m.mtime_nsec()).hash(h);
+    (m.ctime(), m.ctime_nsec()).hash(h);
+    Some(m.size())
 }
 
 fn hash_obj(h: &mut impl Hasher, o: &Obj) -> bool {
@@ -179,7 +251,7 @@ pub fn for_import(
     constants_per_task: &Nat,
     keeps_dropped: bool,
 ) -> Option<Index> {
-    let dir = dir()?;
+    let policy = policy()?;
     if !slean_env::reducibility_attrs::statuses_from_imports_only(env) {
         return None;
     }
@@ -213,17 +285,16 @@ pub fn for_import(
         .hash(&mut h);
     let set = format!("{:016x}", h.finish());
     // The files: the binary and every region of the import.
-    if !hash_file(&mut h, "/proc/self/exe") {
-        return None;
-    }
+    hash_file(&mut h, "/proc/self/exe")?;
+    let mut import_bytes = 0;
     for r in header.regions().iter() {
-        if !hash_file(&mut h, r.file_path().to_string().as_str()) {
-            return None;
-        }
+        import_bytes += hash_file(&mut h, r.file_path().to_string().as_str())?;
     }
     let key = format!("{:016x}", h.finish());
+    let dir = &policy.dir;
     Some(Index {
-        dir: dir.to_path_buf(),
+        policy,
+        import_bytes,
         path: dir.join(format!("{set}-{key}.exact")),
         set: format!("{set}-"),
         key: Name::str(
@@ -278,10 +349,12 @@ impl Index {
         Some(saved)
     }
 
-    /// Saves the tree for later processes on a dedicated task, which the process waits for when
-    /// it exits (the search goes on with the tree it built). The task reads only what it is
-    /// given, shared (marked multi-threaded when the task is spawned): the searching thread
-    /// copies any node of the tree before changing it.
+    /// Saves the tree for later processes on a dedicated task (the search goes on with the tree
+    /// it built), when this process saves indexes and building the tree took at least
+    /// [`min_build_ms`] (`build_ms`). The task reads only what it is given, shared (marked
+    /// multi-threaded when the task is spawned): the searching thread copies any node of the tree
+    /// before changing it. Before the process exits, [`finish_saves`] finishes or abandons it.
+    #[allow(clippy::too_many_arguments)]
     pub fn save_in_background(
         &self,
         env: &LeanEnvironment,
@@ -289,8 +362,19 @@ impl Index {
         extracted: &LArray<Obj>,
         failures: &LArray<Obj>,
         heartbeats: u64,
+        build_ms: u64,
     ) {
-        let (Some(path), Some(dir)) = (self.path.to_str(), self.dir.to_str()) else {
+        if !self.policy.saves {
+            return;
+        }
+        if build_ms < min_build_ms() {
+            log(
+                &format!("save-skipped (built in {build_ms} ms)"),
+                &self.path,
+            );
+            return;
+        }
+        let (Some(path), Some(dir)) = (self.path.to_str(), self.policy.dir.to_str()) else {
             return;
         };
         let header = lean_calls::lean::environment::header(env);
@@ -304,6 +388,10 @@ impl Index {
                 ),
             ),
         );
+        let done = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let finished = done.clone();
+        let needs = save_needs(self.import_bytes);
+        let max = max_bytes(self.policy.max_bytes);
         let body = Closure::from_fn_with(
             vec![
                 data.into_obj(),
@@ -314,7 +402,7 @@ impl Index {
                 LString::new(&self.set).into_obj(),
             ],
             1,
-            |caps, _world| {
+            move |caps, _world| {
                 let path = Path::new(LString::cast_ref(&caps[3]).as_str());
                 // A save that panics must not take the process down: the index is just not saved.
                 let saved = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
@@ -325,41 +413,74 @@ impl Index {
                         path,
                         Path::new(LString::cast_ref(&caps[4]).as_str()),
                         LString::cast_ref(&caps[5]).as_str(),
+                        needs,
+                        max,
                     )
                 }));
                 if saved.is_err() {
                     log("save-failed (panic)", path);
                 }
+                finished.store(true, std::sync::atomic::Ordering::SeqCst);
                 // A `BaseIO` action returns its value itself (no `EST.Out`).
                 Obj::boxed(0)
             },
         );
-        // `Task.Priority.dedicated`: a thread of its own (the frontend waits for it before exiting:
-        // [`wait_for_saves`]).
+        // `Task.Priority.dedicated`: a thread of its own.
         let task: lean_types::Task<Obj> =
             lean_calls::init::system::io::base_io_as_task(body.into_obj(), Nat::small(9));
+        // Lean's shell ends with `IO.Process.exit`, which runs the runtime's exit hooks.
         static HOOKED: std::sync::Once = std::sync::Once::new();
-        HOOKED.call_once(|| slean_rt::io::at_exit(wait_for_saves));
-        pending()
-            .lock()
-            .unwrap()
-            .push(lean_obj::Shared::new(task.into_obj()));
+        HOOKED.call_once(|| slean_rt::io::at_exit(finish_saves));
+        pending().lock().unwrap().push(Pending {
+            task: lean_obj::Shared::new(task.into_obj()),
+            path: self.path.clone(),
+            done,
+            abandons: self.policy.abandons,
+        });
     }
 }
 
-/// The saves this process started, which [`wait_for_saves`] waits for.
-fn pending() -> &'static std::sync::Mutex<Vec<lean_obj::Shared<Obj>>> {
-    static P: OnceLock<std::sync::Mutex<Vec<lean_obj::Shared<Obj>>>> = OnceLock::new();
+/// A save this process started.
+struct Pending {
+    task: lean_obj::Shared<Obj>,
+    path: PathBuf,
+    done: std::sync::Arc<std::sync::atomic::AtomicBool>,
+    abandons: bool,
+}
+
+fn pending() -> &'static std::sync::Mutex<Vec<Pending>> {
+    static P: OnceLock<std::sync::Mutex<Vec<Pending>>> = OnceLock::new();
     P.get_or_init(Default::default)
 }
 
-/// Waits for the indexes this process is saving in the background (the frontend calls it before
-/// the process exits, which would end the saves' tasks).
-pub fn wait_for_saves() {
-    let tasks = std::mem::take(&mut *pending().lock().unwrap());
-    for t in tasks {
-        let t = lean_obj::LTask::<Obj>::from_obj(t.into_inner());
-        let _ = t.get();
+/// The temporary file this process writes the index at `path` to.
+fn tmp_path(path: &Path) -> PathBuf {
+    path.with_extension(format!("tmp{}", std::process::id()))
+}
+
+/// Finishes the indexes this process is saving before it exits (the runtime runs it on
+/// `IO.Process.exit`, the frontend when its run returns). A long-lived process, which nobody
+/// waits for, abandons an unfinished save: its temporary file and its lock are removed, and a
+/// later process saves the index. Any other process waits, since it was asked to save.
+pub fn finish_saves() {
+    let saves = std::mem::take(&mut *pending().lock().unwrap());
+    for s in saves {
+        if !s.abandons {
+            let t = lean_obj::LTask::<Obj>::from_obj(s.task.into_inner());
+            let _ = t.get();
+            continue;
+        }
+        if s.done.load(std::sync::atomic::Ordering::SeqCst) {
+            continue;
+        }
+        let _ = std::fs::remove_file(tmp_path(&s.path));
+        let lock = s.path.with_extension("lock");
+        let ours = std::fs::read_to_string(&lock)
+            .is_ok_and(|p| p.trim() == std::process::id().to_string());
+        if ours {
+            let _ = std::fs::remove_file(&lock);
+        }
+        log("save-abandoned", &s.path);
     }
 }
 
@@ -379,6 +500,7 @@ const STALE: Duration = Duration::from_secs(30 * 60);
 /// space, so a large tree's range may overlap one: each candidate is read back here, where the
 /// module regions are mapped at their base addresses, and another key (`key.<n>`) is tried until
 /// one reads.
+#[allow(clippy::too_many_arguments)]
 fn save_now(
     data: &Obj,
     deps: &LArray<CompactedRegion>,
@@ -386,7 +508,14 @@ fn save_now(
     path: &Path,
     dir: &Path,
     set: &str,
+    needs: u64,
+    max_bytes: u64,
 ) {
+    // A save never pushes the machine into swapping or out of memory.
+    if mem_available().is_none_or(|m| m < needs) {
+        log("save-skipped (memory)", path);
+        return;
+    }
     let _ = std::fs::create_dir_all(dir);
     let lock = path.with_extension("lock");
     let locked = || {
@@ -407,11 +536,11 @@ fn save_now(
             .is_some_and(|pid| !Path::new(&format!("/proc/{pid}")).exists());
         if !(dead || older_than(&lock, STALE)) || std::fs::remove_file(&lock).is_err() || !locked()
         {
-            log("save-skipped", path);
+            log("save-skipped (another process saves it)", path);
             return;
         }
     }
-    let tmp = path.with_extension(format!("tmp{}", std::process::id()));
+    let tmp = tmp_path(path);
     let mut kept = false;
     if let Some(tmp_s) = tmp.to_str() {
         let fname = FilePath::mk(LString::new(tmp_s));
@@ -446,7 +575,7 @@ fn save_now(
         let _ = std::fs::remove_file(&tmp);
     } else {
         remove_set(dir, set, path);
-        evict(dir, max_bytes(), path);
+        evict(dir, max_bytes, path);
     }
     let _ = std::fs::remove_file(&lock);
 }
@@ -559,6 +688,27 @@ mod tests {
         assert!(!a.exists() && b.exists() && c.exists());
         assert!(!old_lock.exists() && new_tmp.exists());
         std::fs::remove_dir_all(&d).unwrap();
+    }
+
+    /// spec 027 FR7: by default a command-line run only reads the cache directory; a long-lived
+    /// process (a server's file worker, the daemon) also saves there, under the smaller budget,
+    /// abandoning an unfinished save when it exits; `1` or a directory saves in any process; `0`
+    /// is off.
+    #[test]
+    fn plain_cli_runs_never_save() {
+        let cache = || Some(PathBuf::from("/cache/slean/exact-index"));
+        let cli = decide(None, false, cache()).unwrap();
+        assert_eq!(cli.dir, PathBuf::from("/cache/slean/exact-index"));
+        assert!(!cli.saves);
+        assert_eq!(decide(Some(""), false, cache()).unwrap().saves, false);
+        let server = decide(None, true, cache()).unwrap();
+        assert!(server.saves && server.abandons && server.max_bytes == 5 << 30);
+        let asked = decide(Some("1"), false, cache()).unwrap();
+        assert!(asked.saves && !asked.abandons && asked.max_bytes == 20 << 30);
+        let dir = decide(Some("/tmp/ix"), true, cache()).unwrap();
+        assert!(dir.dir == PathBuf::from("/tmp/ix") && dir.saves && dir.abandons);
+        assert_eq!(decide(Some("0"), true, cache()), None);
+        assert_eq!(decide(None, false, None), None);
     }
 
     /// spec 027 FR7: saving an index removes the other indexes of its import set, and only them.

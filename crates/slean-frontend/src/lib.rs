@@ -56,7 +56,7 @@ fn run(argc: c_int, argv: *mut *mut c_char) -> Option<i32> {
     let code = unsafe { lean_main(argc, argv) };
     // spec 027 FR7: the library-search indexes the run saves in the background are written before
     // the process exits (the caller exits without finalizing the task manager).
-    slean_meta::exact_index::wait_for_saves();
+    slean_meta::exact_index::finish_saves();
     Some(code)
 }
 

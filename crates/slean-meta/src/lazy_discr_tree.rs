@@ -1486,6 +1486,7 @@ fn import_tree(
         return drop_or_extract(m, t, dropped_keys, dropped_entries_ref);
     }
     crate::exact_index::set_heartbeats(start);
+    let began = std::time::Instant::now();
     let ngen = crate::exact_index::name_generator();
     let r = create_imported_init_results(&tree_ctx, ngen, &env, add_entry, cpt)?;
     for f in r.errors().iter() {
@@ -1503,6 +1504,7 @@ fn import_tree(
         &LArray::from_vec(extracted),
         &LArray::from_vec(r.errors().iter().map(|f| f.as_obj().clone()).collect()),
         end.saturating_sub(start),
+        began.elapsed().as_millis() as u64,
     );
     crate::exact_index::set_heartbeats(end);
     Ok(tree)
