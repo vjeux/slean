@@ -323,7 +323,7 @@ pub fn apply_star_arg(m: &mut MetaM<'_>, ctx: SimpContext) -> MetaResult<SimpCon
 }
 
 /// `mkSimpContext stx eraseLocal kind` with `getSimpTheorems` (the compiled original).
-fn mk_simp_context(
+pub(crate) fn mk_simp_context(
     t: &mut TacticM<'_>,
     stx: &Syntax,
     erase_local: bool,

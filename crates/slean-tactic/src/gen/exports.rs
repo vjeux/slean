@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 01ffe484bdf6da35
+//! ports.txt fingerprint: 448cf23e4081fe5b
 
 lean_obj::export! {
     module lean_elab_deriving = "Lean.Elab.Deriving";
@@ -2078,6 +2078,22 @@ lean_obj::export! {
         fn l_Lean_Elab_Tactic_Conv_evalSimpMatch(x0: &lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio () via lean_types::monad::TacticM<'_>;
         boxed l_Lean_Elab_Tactic_Conv_evalSimpMatch___boxed;
         red_arg l_Lean_Elab_Tactic_Conv_evalSimpMatch___redArg(x1 borrowed, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void) boxed l_Lean_Elab_Tactic_Conv_evalSimpMatch___redArg___boxed;
+    }
+    port "Lean.Elab.Tactic.Conv.evalSimp" = crate::elab::tactic::conv::simp::exports::eval_simp {
+        fn l_Lean_Elab_Tactic_Conv_evalSimp(x0: lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio () via lean_types::monad::TacticM<'_>;
+        boxed l_Lean_Elab_Tactic_Conv_evalSimp___boxed;
+    }
+    port "Lean.Elab.Tactic.Conv.evalSimpTrace" = crate::elab::tactic::conv::simp::exports::eval_simp_trace {
+        fn l_Lean_Elab_Tactic_Conv_evalSimpTrace(x0: lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio () via lean_types::monad::TacticM<'_>;
+        boxed l_Lean_Elab_Tactic_Conv_evalSimpTrace___boxed;
+    }
+    port "Lean.Elab.Tactic.Conv.evalDSimp" = crate::elab::tactic::conv::simp::exports::eval_d_simp {
+        fn l_Lean_Elab_Tactic_Conv_evalDSimp(x0: lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio () via lean_types::monad::TacticM<'_>;
+        boxed l_Lean_Elab_Tactic_Conv_evalDSimp___boxed;
+    }
+    port "Lean.Elab.Tactic.Conv.evalDSimpTrace" = crate::elab::tactic::conv::simp::exports::eval_d_simp_trace {
+        fn l_Lean_Elab_Tactic_Conv_evalDSimpTrace(x0: lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio () via lean_types::monad::TacticM<'_>;
+        boxed l_Lean_Elab_Tactic_Conv_evalDSimpTrace___boxed;
     }
 }
 

@@ -55,6 +55,15 @@ impl Q {
         Syntax::atom(self.info.clone(), LString::new(s))
     }
 
+    /// A token antiquotation `"tok"%$r`: the atom `tok` with `SourceInfo.fromRef r (canonical :=
+    /// true)` (Lean.Elab.Quotation), not `r` itself.
+    pub fn token(&self, s: &str, r: &Syntax) -> Syntax {
+        Syntax::atom(
+            lean_calls::init::prelude::from_ref(r, true),
+            LString::new(s),
+        )
+    }
+
     /// An identifier written in the quotation: `raw` is its text, `name` the name it denotes
     /// (scoped here) and `pre` the declarations and namespaces it resolved to.
     pub fn ident(&self, raw: &str, name: &Name, pre: Vec<Preresolved>) -> Syntax {

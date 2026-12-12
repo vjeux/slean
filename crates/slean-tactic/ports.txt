@@ -183,6 +183,10 @@ Lean.Elab.Tactic.Conv.evalChange = elab::tactic::conv::change::exports::eval_cha
 Lean.Elab.Tactic.Conv.evalDelta = elab::tactic::conv::delta::exports::eval_delta
 Lean.Elab.Tactic.Conv.applySimpResult = elab::tactic::conv::simp::exports::apply_simp_result
 Lean.Elab.Tactic.Conv.evalSimpMatch = elab::tactic::conv::simp::exports::eval_simp_match
+Lean.Elab.Tactic.Conv.evalSimp = elab::tactic::conv::simp::exports::eval_simp
+Lean.Elab.Tactic.Conv.evalSimpTrace = elab::tactic::conv::simp::exports::eval_simp_trace
+Lean.Elab.Tactic.Conv.evalDSimp = elab::tactic::conv::simp::exports::eval_d_simp
+Lean.Elab.Tactic.Conv.evalDSimpTrace = elab::tactic::conv::simp::exports::eval_d_simp_trace
 Lean.Elab.Tactic.Conv.evalUnfold = elab::tactic::conv::unfold::exports::eval_unfold
 Lean.Elab.Tactic.Conv.evalCongr = elab::tactic::conv::congr::exports::eval_congr
 Lean.Elab.Tactic.Conv.elabArg = elab::tactic::conv::congr::exports::elab_arg
@@ -1345,10 +1349,6 @@ Lean.Meta.Rewrites.droppedKeys = gen_constants::c_l_lean_meta_rewrites_droppedke
 # unreferenced (refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Elab.Tactic.Conv.PatternMatchState.isReady
 # unreferenced (refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Elab.Tactic.Conv.PatternMatchState.skip
 # unreferenced (refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Elab.Tactic.Conv.PatternMatchState.accept
-# unreferenced (refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Elab.Tactic.Conv.evalSimp
-# unreferenced (refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Elab.Tactic.Conv.evalSimpTrace
-# unreferenced (refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Elab.Tactic.Conv.evalDSimp
-# unreferenced (refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Elab.Tactic.Conv.evalDSimpTrace
 # unreferenced (refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Elab.Tactic.evalExtractLets
 # unreferenced (refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Elab.LibrarySearch.elabExact?Term
 # unreferenced (refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Meta.Monotonicity.findMonoThms

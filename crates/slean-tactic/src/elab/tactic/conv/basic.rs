@@ -600,7 +600,17 @@ pub fn eval_conv(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
                 vec![q.null(vec![pattern, q.atom(";"), paren])],
             )],
         );
-        let new = q.node(&K_CONV, vec![tk, at, q.null(vec![]), arr, seq]);
+        // `conv%$tk … =>%$arr`: token antiquotations, the atoms carrying the tokens' positions.
+        let new = q.node(
+            &K_CONV,
+            vec![
+                q.token("conv", &tk),
+                at,
+                q.null(vec![]),
+                q.token("=>", &arr),
+                seq,
+            ],
+        );
         return eval_tactic(t, new);
     }
     if syntax::num_args(&in_clause) != 0 {
