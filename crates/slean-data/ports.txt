@@ -416,9 +416,9 @@ Lean.Std.Format.getWidth = data::options::format_get_width
 Lean.Std.Format.getIndent = data::options::format_get_indent
 Lean.Std.Format.getUnicode = data::options::format_get_unicode
 # Data.Format's startup code (compiler-ir, for elaborator core): its option initFns
-# pending (startup, off until its landing gate): _private.Lean.Data.Format.0.Lean.Std.Format.initFn._@.Lean.Data.Format.3484694372._hygCtx._hyg.4 = data::format_startup::init_fn_format_width
-# pending (startup, off until its landing gate): _private.Lean.Data.Format.0.Lean.Std.Format.initFn._@.Lean.Data.Format.2495473732._hygCtx._hyg.4 = data::format_startup::init_fn_format_unicode
-# pending (startup, off until its landing gate): _private.Lean.Data.Format.0.Lean.Std.Format.initFn._@.Lean.Data.Format.1056614795._hygCtx._hyg.4 = data::format_startup::init_fn_format_indent
+_private.Lean.Data.Format.0.Lean.Std.Format.initFn._@.Lean.Data.Format.3484694372._hygCtx._hyg.4 = data::format_startup::init_fn_format_width
+_private.Lean.Data.Format.0.Lean.Std.Format.initFn._@.Lean.Data.Format.2495473732._hygCtx._hyg.4 = data::format_startup::init_fn_format_unicode
+_private.Lean.Data.Format.0.Lean.Std.Format.initFn._@.Lean.Data.Format.1056614795._hygCtx._hyg.4 = data::format_startup::init_fn_format_indent
 Lean.Position.lt = data::position::lt
 Lean.FileMap.getLastLine = data::position::get_last_line
 Lean.FileMap.getLine = data::position::get_line
@@ -1407,14 +1407,14 @@ Lean.trace.profiler.isExporting = util::trace::profiler_is_exporting
 Lean.trace.profiler.threshold.unitAdjusted = util::trace::profiler_threshold_unit_adjusted
 Lean.registerTraceClass = util::trace::register_trace_class
 # Trace's startup code (compiler-ir, for server): the initFns of its builtin_initialize blocks and options
-# pending (startup, off until its landing gate): _private.Lean.Util.Trace.0.Lean.initFn._@.Lean.Util.Trace.3842689300._hygCtx._hyg.2 = util::trace::init_fn_inherited_trace_options
-# pending (startup, off until its landing gate): _private.Lean.Util.Trace.0.Lean.initFn._@.Lean.Util.Trace.1728529786._hygCtx._hyg.4 = util::trace::init_fn_trace_profiler
-# pending (startup, off until its landing gate): _private.Lean.Util.Trace.0.Lean.initFn._@.Lean.Util.Trace.2834694386._hygCtx._hyg.4 = util::trace::init_fn_trace_profiler_threshold
-# pending (startup, off until its landing gate): _private.Lean.Util.Trace.0.Lean.initFn._@.Lean.Util.Trace.3737982518._hygCtx._hyg.4 = util::trace::init_fn_trace_profiler_use_heartbeats
-# pending (startup, off until its landing gate): _private.Lean.Util.Trace.0.Lean.initFn._@.Lean.Util.Trace.545552135._hygCtx._hyg.4 = util::trace::init_fn_trace_profiler_output
-# pending (startup, off until its landing gate): _private.Lean.Util.Trace.0.Lean.initFn._@.Lean.Util.Trace.1925802394._hygCtx._hyg.4 = util::trace::init_fn_trace_profiler_serve
-# pending (startup, off until its landing gate): _private.Lean.Util.Trace.0.Lean.initFn._@.Lean.Util.Trace.4169215340._hygCtx._hyg.4 = util::trace::init_fn_trace_profiler_output_pp
-# pending (startup, off until its landing gate): _private.Lean.Util.Trace.0.Lean.initFn._@.Lean.Util.Trace.2826257906._hygCtx._hyg.2 = util::trace::init_fn_debug_trace_class
+_private.Lean.Util.Trace.0.Lean.initFn._@.Lean.Util.Trace.3842689300._hygCtx._hyg.2 = util::trace::init_fn_inherited_trace_options
+_private.Lean.Util.Trace.0.Lean.initFn._@.Lean.Util.Trace.1728529786._hygCtx._hyg.4 = util::trace::init_fn_trace_profiler
+_private.Lean.Util.Trace.0.Lean.initFn._@.Lean.Util.Trace.2834694386._hygCtx._hyg.4 = util::trace::init_fn_trace_profiler_threshold
+_private.Lean.Util.Trace.0.Lean.initFn._@.Lean.Util.Trace.3737982518._hygCtx._hyg.4 = util::trace::init_fn_trace_profiler_use_heartbeats
+_private.Lean.Util.Trace.0.Lean.initFn._@.Lean.Util.Trace.545552135._hygCtx._hyg.4 = util::trace::init_fn_trace_profiler_output
+_private.Lean.Util.Trace.0.Lean.initFn._@.Lean.Util.Trace.1925802394._hygCtx._hyg.4 = util::trace::init_fn_trace_profiler_serve
+_private.Lean.Util.Trace.0.Lean.initFn._@.Lean.Util.Trace.4169215340._hygCtx._hyg.4 = util::trace::init_fn_trace_profiler_output_pp
+_private.Lean.Util.Trace.0.Lean.initFn._@.Lean.Util.Trace.2826257906._hygCtx._hyg.2 = util::trace::init_fn_debug_trace_class
 Lean.Firefox.Thread.new = util::profiler::thread_new
 Lean.Firefox.FrameTable.push = util::profiler::frame_table_push
 Lean.Firefox.Profile.export = util::profiler::profile_export
@@ -3039,7 +3039,7 @@ Lean.Syntax.replaceM = vocab::syntax::rewrite_m_entries::replace_m
 Lean.Syntax.rewriteBottomUpM = vocab::syntax::rewrite_m_entries::rewrite_bottom_up_m
 
 # register_builtin_option initFns (compiler-ir, for the modules' owners, agreed per module)
-# pending (startup, off until its landing gate): _private.Lean.Message.0.Lean.MessageData.initFn._@.Lean.Message.1828196597._hygCtx._hyg.4 = options_startup::init_fn_max_trace_children
+_private.Lean.Message.0.Lean.MessageData.initFn._@.Lean.Message.1828196597._hygCtx._hyg.4 = options_startup::init_fn_max_trace_children
 _private.Lean.Level.0.Lean.Level.substParams.go = vocab::level::subst_params_go
 _private.Lean.Level.0.Lean.Level.updateSucc!Impl = vocab::level::update_succ_bang_impl
 _private.Lean.Level.0.Lean.Level.updateMax!Impl = vocab::level::update_max_bang_impl

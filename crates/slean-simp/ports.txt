@@ -111,12 +111,12 @@ _private.Lean.Meta.Tactic.Simp.SimpTheorems.0.Lean.Meta.isPerm = simp_theorems::
 _private.Lean.Meta.Tactic.Simp.SimpTheorems.0.Lean.Meta.preprocess.go = simp_theorems::exports::preprocess_go_e
 Lean.Meta.instBEqSimpTheorem._lam_0 = simp_theorems::exports::inst_beq_simp_theorem_lam_0
 # SimpTheorems' startup code (compiler-ir, for elaborator core): the option initFns and simpExtensionMapRef's
-# pending (startup, off until its landing gate): _private.Lean.Meta.Tactic.Simp.SimpTheorems.0.Lean.Meta.initFn._@.Lean.Meta.Tactic.Simp.SimpTheorems.838478111._hygCtx._hyg.4 = simp_theorems_startup::init_fn_backward_dsimp_use_def_eq_attr
-# pending (startup, off until its landing gate): _private.Lean.Meta.Tactic.Simp.SimpTheorems.0.Lean.Meta.initFn._@.Lean.Meta.Tactic.Simp.SimpTheorems.1566985679._hygCtx._hyg.4 = simp_theorems_startup::init_fn_debug_tactic_simp_check_def_eq_attr
-# pending (startup, off until its landing gate): _private.Lean.Meta.Tactic.Simp.SimpTheorems.0.Lean.Meta.initFn._@.Lean.Meta.Tactic.Simp.SimpTheorems.3342137799._hygCtx._hyg.4 = simp_theorems_startup::init_fn_warning_simp_var_head
-# pending (startup, off until its landing gate): _private.Lean.Meta.Tactic.Simp.SimpTheorems.0.Lean.Meta.initFn._@.Lean.Meta.Tactic.Simp.SimpTheorems.1130199362._hygCtx._hyg.4 = simp_theorems_startup::init_fn_warning_simp_other_head
-# pending (startup, off until its landing gate): _private.Lean.Meta.Tactic.Simp.SimpTheorems.0.Lean.Meta.initFn._@.Lean.Meta.Tactic.Simp.SimpTheorems.4199954707._hygCtx._hyg.4 = simp_theorems_startup::init_fn_simp_rfl_check_transparency
-# pending (startup, off until its landing gate): _private.Lean.Meta.Tactic.Simp.SimpTheorems.0.Lean.Meta.initFn._@.Lean.Meta.Tactic.Simp.SimpTheorems.2970893097._hygCtx._hyg.2 = simp_theorems_startup::init_fn_simp_extension_map_ref
+_private.Lean.Meta.Tactic.Simp.SimpTheorems.0.Lean.Meta.initFn._@.Lean.Meta.Tactic.Simp.SimpTheorems.838478111._hygCtx._hyg.4 = simp_theorems_startup::init_fn_backward_dsimp_use_def_eq_attr
+_private.Lean.Meta.Tactic.Simp.SimpTheorems.0.Lean.Meta.initFn._@.Lean.Meta.Tactic.Simp.SimpTheorems.1566985679._hygCtx._hyg.4 = simp_theorems_startup::init_fn_debug_tactic_simp_check_def_eq_attr
+_private.Lean.Meta.Tactic.Simp.SimpTheorems.0.Lean.Meta.initFn._@.Lean.Meta.Tactic.Simp.SimpTheorems.3342137799._hygCtx._hyg.4 = simp_theorems_startup::init_fn_warning_simp_var_head
+_private.Lean.Meta.Tactic.Simp.SimpTheorems.0.Lean.Meta.initFn._@.Lean.Meta.Tactic.Simp.SimpTheorems.1130199362._hygCtx._hyg.4 = simp_theorems_startup::init_fn_warning_simp_other_head
+_private.Lean.Meta.Tactic.Simp.SimpTheorems.0.Lean.Meta.initFn._@.Lean.Meta.Tactic.Simp.SimpTheorems.4199954707._hygCtx._hyg.4 = simp_theorems_startup::init_fn_simp_rfl_check_transparency
+_private.Lean.Meta.Tactic.Simp.SimpTheorems.0.Lean.Meta.initFn._@.Lean.Meta.Tactic.Simp.SimpTheorems.2970893097._hygCtx._hyg.2 = simp_theorems_startup::init_fn_simp_extension_map_ref
 _private.Lean.Meta.Tactic.Simp.SimpTheorems.0.Lean.Meta.checkBadRewrite = simp_theorems::exports::check_bad_rewrite
 _private.Lean.Meta.Tactic.Simp.SimpTheorems.0.Lean.Meta.shouldPreprocess = simp_theorems::exports::should_preprocess
 _private.Lean.Meta.Tactic.Simp.SimpTheorems.0.Lean.Meta.checkTypeIsProp = simp_theorems::exports::check_type_is_prop
@@ -793,10 +793,10 @@ Lean.Meta.Simp.Arith.Int.ToLinear.dvdCnstr? = arith::int::entry_dvd_cnstr_q
 
 # register_builtin_option initFns (compiler-ir, for the modules' owners, agreed per module)
 _private.Lean.Meta.Tactic.Simp.Simproc.0.Lean.Meta.Simp.initFn._@.Lean.Meta.Tactic.Simp.Simproc.1784667116._hygCtx._hyg.4 = options_startup::init_fn_simprocs
-# pending (startup, off until its landing gate): _private.Lean.Meta.Tactic.Simp.LoopProtection.0.Lean.Meta.Simp.initFn._@.Lean.Meta.Tactic.Simp.LoopProtection.3636494630._hygCtx._hyg.4 = options_startup::init_fn_linter_looping_simp_args
-# pending (startup, off until its landing gate): _private.Lean.Meta.Tactic.Simp.Types.0.Lean.Meta.Simp.initFn._@.Lean.Meta.Tactic.Simp.Types.1833177992._hygCtx._hyg.4 = options_startup::init_fn_backward_dsimp_instances
-# pending (startup, off until its landing gate): _private.Lean.Meta.Tactic.Simp.Main.0.Lean.Meta.Simp.initFn._@.Lean.Meta.Tactic.Simp.Main.2384327777._hygCtx._hyg.4 = options_startup::init_fn_backward_dsimp_proofs
-# pending (startup, off until its landing gate): _private.Lean.Meta.Tactic.Simp.Main.0.Lean.Meta.Simp.initFn._@.Lean.Meta.Tactic.Simp.Main.3634004939._hygCtx._hyg.4 = options_startup::init_fn_debug_simp_check_have
+_private.Lean.Meta.Tactic.Simp.LoopProtection.0.Lean.Meta.Simp.initFn._@.Lean.Meta.Tactic.Simp.LoopProtection.3636494630._hygCtx._hyg.4 = options_startup::init_fn_linter_looping_simp_args
+_private.Lean.Meta.Tactic.Simp.Types.0.Lean.Meta.Simp.initFn._@.Lean.Meta.Tactic.Simp.Types.1833177992._hygCtx._hyg.4 = options_startup::init_fn_backward_dsimp_instances
+_private.Lean.Meta.Tactic.Simp.Main.0.Lean.Meta.Simp.initFn._@.Lean.Meta.Tactic.Simp.Main.2384327777._hygCtx._hyg.4 = options_startup::init_fn_backward_dsimp_proofs
+_private.Lean.Meta.Tactic.Simp.Main.0.Lean.Meta.Simp.initFn._@.Lean.Meta.Tactic.Simp.Main.3634004939._hygCtx._hyg.4 = options_startup::init_fn_debug_simp_check_have
 # Simproc's addBuiltin and BuiltinSimprocs.Int's reduceUnary (private)
 _private.Lean.Meta.Tactic.Simp.Simproc.0.Lean.Meta.Simp.addBuiltin = simproc::add_builtin
 _private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Int.0.Int.reduceUnary = builtin_simprocs::int::entry_reduce_unary
