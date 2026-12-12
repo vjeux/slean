@@ -1,5 +1,6 @@
-//! Symbol tables of static libraries (`.a` archives of ELF objects), read with the `object`
-//! crate: which global symbols each member defines and which it leaves undefined.
+//! Symbol tables of static libraries (`.a` archives of ELF or Mach-O objects), read with the
+//! `object` crate: which global symbols each member defines and which it leaves undefined, by
+//! their C names (a Mach-O symbol without its leading underscore, spec 035 FR7).
 
 use object::read::archive::ArchiveFile;
 use object::{Object, ObjectSymbol};
@@ -14,6 +15,14 @@ pub struct Member {
     pub undefined: BTreeSet<String>,
 }
 
+/// A symbol's C name: Mach-O prefixes C symbols with an underscore (spec 035 FR7); ELF does not.
+pub fn c_name<'a>(file: &object::File<'_>, name: &'a str) -> &'a str {
+    match file.format() {
+        object::BinaryFormat::MachO => name.strip_prefix('_').unwrap_or(name),
+        _ => name,
+    }
+}
+
 /// Views a `u64` buffer as bytes.
 fn bytemuck_bytes(v: &mut [u64]) -> &mut [u8] {
     // SAFETY: u8 has no alignment or validity requirements and the length covers exactly the
@@ -25,9 +34,9 @@ fn bytemuck_bytes(v: &mut [u64]) -> &mut [u8] {
 pub fn defines(path: &Path, name: &str) -> Result<bool, String> {
     let data = std::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
     let file = object::File::parse(&*data).map_err(|e| format!("{}: {e}", path.display()))?;
-    Ok(file
-        .symbols()
-        .any(|s| s.is_global() && s.is_definition() && s.name() == Ok(name)))
+    Ok(file.symbols().any(|s| {
+        s.is_global() && s.is_definition() && s.name().map(|n| c_name(&file, n)) == Ok(name)
+    }))
 }
 
 #[derive(Clone, Debug, Default)]
@@ -75,7 +84,9 @@ impl Library {
                 ..Default::default()
             };
             for sym in file.symbols() {
-                let Ok(sym_name) = sym.name() else { continue };
+                let Ok(sym_name) = sym.name().map(|n| c_name(&file, n)) else {
+                    continue;
+                };
                 if sym_name.is_empty() {
                     continue;
                 }
@@ -137,7 +148,7 @@ pub fn object_definitions(path: &Path) -> Result<BTreeSet<String>, String> {
     Ok(file
         .symbols()
         .filter(|s| s.is_global() && s.is_definition() && !s.is_weak())
-        .filter_map(|s| s.name().ok().map(str::to_string))
+        .filter_map(|s| s.name().ok().map(|n| c_name(&file, n).to_string()))
         .collect())
 }
 
@@ -148,7 +159,7 @@ pub fn object_weak_definitions(path: &Path) -> Result<BTreeSet<String>, String> 
     Ok(file
         .symbols()
         .filter(|s| s.is_definition() && s.is_weak())
-        .filter_map(|s| s.name().ok().map(str::to_string))
+        .filter_map(|s| s.name().ok().map(|n| c_name(&file, n).to_string()))
         .collect())
 }
 
@@ -159,7 +170,12 @@ pub fn object_undefined(path: &Path) -> Result<BTreeSet<String>, String> {
     Ok(file
         .symbols()
         .filter(|s| s.is_undefined())
-        .filter_map(|s| s.name().ok().filter(|n| !n.is_empty()).map(str::to_string))
+        .filter_map(|s| {
+            s.name()
+                .ok()
+                .filter(|n| !n.is_empty())
+                .map(|n| c_name(&file, n).to_string())
+        })
         .collect())
 }
 
@@ -175,7 +191,9 @@ pub fn object_data_symbols(path: &Path) -> Result<BTreeMap<String, bool>, String
         if !s.is_global() || !(s.is_definition() || s.is_common()) || s.kind() != SymbolKind::Data {
             continue;
         }
-        let Ok(name) = s.name() else { continue };
+        let Ok(name) = s.name().map(|n| c_name(&file, n)) else {
+            continue;
+        };
         let zeroed = match s.section() {
             SymbolSection::Common => true,
             SymbolSection::Section(i) => file.section_by_index(i).is_ok_and(|sec| {
@@ -209,7 +227,9 @@ pub fn object_symbol_locations(
         if !s.is_global() || !s.is_definition() {
             continue;
         }
-        let (Ok(name), SymbolSection::Section(i)) = (s.name(), s.section()) else {
+        let (Ok(name), SymbolSection::Section(i)) =
+            (s.name().map(|n| c_name(&file, n)), s.section())
+        else {
             continue;
         };
         let section = file

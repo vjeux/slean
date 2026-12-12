@@ -1082,9 +1082,15 @@ fn rename_replaced(
     std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
     let name = lib.file_name().unwrap().to_string_lossy().to_string();
     let map = dir.join(format!("{name}.redefine"));
+    // objcopy renames object-file symbols: Mach-O's carry a leading underscore (spec 035 FR7).
+    let u = if cfg!(target_vendor = "apple") {
+        "_"
+    } else {
+        ""
+    };
     let lines: String = renamed
         .iter()
-        .map(|s| format!("{s} slean_cpp_{s}\n"))
+        .map(|s| format!("{u}{s} {u}slean_cpp_{s}\n"))
         .collect();
     let out = dir.join(&name);
     // Renamed again only when the library or the renames changed (a fresh copy re-runs the
@@ -1094,7 +1100,14 @@ fn rename_replaced(
         return Ok((out, renamed));
     }
     std::fs::write(&map, lines).map_err(|e| e.to_string())?;
-    let objcopy = std::env::var("OBJCOPY").unwrap_or_else(|_| "objcopy".into());
+    // (macOS has no GNU objcopy: llvm-objcopy, e.g. rustup's llvm-tools, reads Mach-O archives.)
+    let objcopy = std::env::var("OBJCOPY").unwrap_or_else(|_| {
+        if cfg!(target_vendor = "apple") {
+            "llvm-objcopy".into()
+        } else {
+            "objcopy".into()
+        }
+    });
     let status = Command::new(&objcopy)
         .arg(format!("--redefine-syms={}", map.display()))
         .arg(lib)
