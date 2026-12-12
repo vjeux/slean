@@ -23,7 +23,7 @@ fn ext_async_mode(ext: &Obj) -> AsyncMode {
 
 fn is_tagged(ext: &Obj, env: &Environment, n: &Name) -> bool {
     let mode = ext_async_mode(ext);
-    lc::env_extension::is_tagged(ext, env.clone(), n.clone(), &mode)
+    slean_env::env_extension::is_tagged_ref(ext, env, n, &mode)
 }
 
 /// `addToCompletionBlackList env declName`.
@@ -37,39 +37,104 @@ pub fn add_to_completion_black_list(env: Environment, decl_name: Name) -> Enviro
     )
 }
 
-/// `isInternalNameModuloPrivate n`.
+/// `isInternalNameModuloPrivate n`, walking the borrowed name.
 fn is_internal_name_modulo_private(n: &Name) -> bool {
-    let mut n = n.clone();
+    let mut n = n;
     loop {
         match n.view() {
             NameView::Str { pre, str: s } => {
-                if s.as_str().starts_with('_') && n != *lc::private_name::PRIVATE_HEADER.get() {
+                if s.as_str().starts_with('_') && *n != *lc::private_name::PRIVATE_HEADER.get() {
                     return true;
                 }
-                let p = pre.clone();
-                n = p;
+                n = pre;
             }
-            NameView::Num { pre, .. } => {
-                let p = pre.clone();
-                n = p;
-            }
+            NameView::Num { pre, .. } => n = pre,
             _ => return false,
         }
     }
 }
 
-/// `isBlacklisted env declName`.
+fn eq_name(s: &str) -> Name {
+    Name::str(
+        Name::str(Name::anonymous(), lean_obj::LString::new("Eq")),
+        lean_obj::LString::new(s),
+    )
+}
+
+static EQ_NDREC: lean_obj::LeanLazy<Name> = lean_obj::LeanLazy::new(|| eq_name("ndrec"));
+static EQ_NDREC_SYMM: lean_obj::LeanLazy<Name> = lean_obj::LeanLazy::new(|| eq_name("ndrec_symm"));
+static EQ_NDREC_ON: lean_obj::LeanLazy<Name> = lean_obj::LeanLazy::new(|| eq_name("ndrecOn"));
+
+/// `isAuxRecursor env declName` (Lean/AuxRecursor.lean), the environment borrowed: tagged, or
+/// ``Eq.ndrec``, ``Eq.ndrec_symm``, ``Eq.ndrecOn``.
+fn is_aux_recursor(env: &Environment, n: &Name) -> bool {
+    is_tagged(lc::aux_recursor::AUX_REC_EXT.get(), env, n)
+        || *n == *EQ_NDREC.get()
+        || *n == *EQ_NDREC_SYMM.get()
+        || *n == *EQ_NDREC_ON.get()
+}
+
+/// `isNoConfusion env n := noConfusionExt.contains env n` (Lean/AuxRecursor.lean), the
+/// environment borrowed.
+fn is_no_confusion(env: &Environment, n: &Name) -> bool {
+    use lean_types::lean::env_extension::MapDeclarationExtension;
+    let ext =
+        MapDeclarationExtension::<Obj>::cast_ref(lc::aux_recursor::NO_CONFUSION_EXT.get().obj());
+    let mode = ext
+        .to_persistent_env_extension()
+        .to_env_extension()
+        .async_mode()
+        .clone();
+    slean_env::env_extension::map_contains_ref(ext, env, n, &mode)
+}
+
+/// `isRecCore env declName := env.findAsync? declName matches some { kind := .recursor, .. }`
+/// (Lean/MonadEnv.lean), the environment borrowed (the same recorded read).
+fn is_rec_core(env: &Environment, n: &Name) -> bool {
+    use lean_types::lean::environment::{AsyncConstantInfoApi as _, ConstantKind};
+    slean_env::environment::find_async_info(env, n, false)
+        .is_some_and(|c| c.kind() == ConstantKind::Recursor)
+}
+
+/// `Name.hasMacroScopes n`.
+fn has_macro_scopes(n: &Name) -> bool {
+    let mut n = n;
+    loop {
+        match n.view() {
+            NameView::Str { str: s, .. } => return s.as_str() == "_hyg",
+            NameView::Num { pre, .. } => n = pre,
+            _ => return false,
+        }
+    }
+}
+
+/// `isMatcherCore env declName`: `getMatcherInfo?` answers `none` without reading the
+/// environment for a name whose last string component (macro scopes erased) does not start with
+/// `match_`, which this checks first on the borrowed name (a name with macro scopes goes to the
+/// port as it is).
+fn is_matcher_core(env: &Environment, n: &Name) -> bool {
+    if !has_macro_scopes(n) {
+        match n.view() {
+            NameView::Str { str: s, .. } if s.as_str().starts_with("match_") => {}
+            _ => return false,
+        }
+    }
+    lc::meta::r#match::matcher_info::is_matcher_core(env.clone(), n.clone())
+}
+
+/// `isBlacklisted env declName`: each test on the borrowed environment (a lookup per imported
+/// constant in `exact?`'s parallel tree building, whose environment is shared by every thread).
 fn is_blacklisted(env: &Environment, decl_name: &Name) -> bool {
     is_internal_name_modulo_private(decl_name)
-        || lc::aux_recursor::is_aux_recursor(env.clone(), decl_name.clone())
-        || lc::aux_recursor::is_no_confusion(env.clone(), decl_name.clone())
-        || lc::monad_env::is_rec_core(env.clone(), decl_name.clone())
+        || is_aux_recursor(env, decl_name)
+        || is_no_confusion(env, decl_name)
+        || is_rec_core(env, decl_name)
         || is_tagged(
             lc::meta::completion_name::COMPLETION_BLACK_LIST_EXT.get(),
             env,
             decl_name,
         )
-        || lc::meta::r#match::matcher_info::is_matcher_core(env.clone(), decl_name.clone())
+        || is_matcher_core(env, decl_name)
 }
 
 /// `allowCompletion env declName`.
