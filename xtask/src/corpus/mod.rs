@@ -39,8 +39,9 @@ pub const USAGE: &str =
       `cargo xtask corpus --help` lists the options.
 ";
 
-/// Bumped when what a cached reference result holds changes.
-const RESULT_VERSION: u64 = 1;
+/// Bumped when what a cached reference result holds changes, or how its log and outputs are
+/// normalized (a cached result keeps the normalization it was made with).
+const RESULT_VERSION: u64 = 2;
 
 #[derive(Parser)]
 #[command(
