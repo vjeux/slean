@@ -2179,8 +2179,13 @@ Lean.Meta.Grind.registerAttr._auto_1 = init_globals::register_attr_auto_1
 Lean.Meta.Grind.Action.maxIterationsDefault = init_globals::action_max_iterations_default
 _private.Lean.Meta.Tactic.Grind.Lookahead.0.Lean.Meta.Grind.maxIterations = init_globals::lookahead_max_iterations
 # ---- generated constants: `cargo xtask abi-gen --constants` (spec 016 FR46); do not edit ----
-# pending (generated constants, off until their landing gate): Lean.Parser.Command.registerGrindAttr = gen_constants::c_l_lean_parser_command_registergrindattr
+# pending (generated constants, off until their landing gate): _private.Lean.Meta.Tactic.Grind.Arith.CommRing.PP.0.Lean.Meta.Grind.Arith.CommRing.instMonadGetVarM = gen_constants::c_l_private_lean_meta_tactic_grind_arith_commring_pp_0_lean_meta_grind_arith_commring_instmonadgetvarm
+_private.Lean.Meta.Tactic.Grind.Arith.Util.0.Lean.Meta.Grind.Arith.____intModuleMarker____ = gen_constants::c_l_private_lean_meta_tactic_grind_arith_util_0_lean_meta_grind_arith_intmodulemarker
+Lean.Meta.Grind.mkExtension._auto_1 = gen_constants::c_l_lean_meta_grind_mkextension_auto_1
+Lean.Parser.Command.registerGrindAttr = gen_constants::c_l_lean_parser_command_registergrindattr
 Lean.Meta.Grind.SolverExtensionStateSpec = gen_constants::c_l_lean_meta_grind_solverextensionstatespec
+# pending (generated constants, off until their landing gate): Lean.Meta.Grind.instInhabitedSolverExtensionState = gen_constants::c_l_lean_meta_grind_instinhabitedsolverextensionstate
+# pending (generated constants, off until their landing gate): Lean.Meta.Grind.anchorPrefixToString._boxed_const_1 = gen_constants::c_l_lean_meta_grind_anchorprefixtostring_boxed_const_1
 Lean.Meta.Grind.instAndThenVarCollector = gen_constants::c_l_lean_meta_grind_instandthenvarcollector
 Lean.Meta.Grind.instCoeFunVarRenameForallVar = gen_constants::c_l_lean_meta_grind_instcoefunvarrenameforallvar
 # ---- end of generated constants ----

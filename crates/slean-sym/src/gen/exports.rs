@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 4529c5f9857eee2c
+//! ports.txt fingerprint: 54197a8efb01b3c9
 
 lean_obj::export! {
     module lean_cadical = "Lean.Cadical";
@@ -277,8 +277,9 @@ lean_obj::export! {
         l_Lean_Cadical_Internal_Solver_vars___boxed = lean_cadical_solver_vars(O borrowed, void) -> u32; // Lean.Cadical.Internal.Solver.vars (boxed, over its extern symbol)
     ];
     aliases [];
-    globals [l___private_Lean_Cadical_Internal_0__Lean_Cadical_Internal_SolverImpl];
+    globals [];
     scalar_globals [];
+    init_steps runtime [constant l___private_Lean_Cadical_Internal_0__Lean_Cadical_Internal_SolverImpl "_private.Lean.Cadical.Internal.0.Lean.Cadical.Internal.SolverImpl", constant l_Lean_Cadical_Internal_instInhabitedStatus_default "Lean.Cadical.Internal.instInhabitedStatus.default" u8, constant l_Lean_Cadical_Internal_instInhabitedStatus "Lean.Cadical.Internal.instInhabitedStatus" u8, constant l_Lean_Cadical_Internal_signature "Lean.Cadical.Internal.signature"] meta [];
     port "Lean.Cadical.Internal.instHashableStatus.hash" = crate::derived::lean_cadical_internal_inst_hashable_status_hash {
         fn l_Lean_Cadical_Internal_instHashableStatus_hash(x0: u8 as lean_types::lean::cadical::internal::Status) -> u64;
         boxed l_Lean_Cadical_Internal_instHashableStatus_hash___boxed;
@@ -296,6 +297,7 @@ lean_obj::export! {
         boxed l_Lean_Cadical_Internal_Status_toInt32___boxed;
     }
     global l_Lean_Cadical_Internal_signature = crate::cadical::basic::entry_internal_signature;
+    global l___private_Lean_Cadical_Internal_0__Lean_Cadical_Internal_SolverImpl = crate::gen_constants::c_l_private_lean_cadical_internal_0_lean_cadical_internal_solverimpl;
 }
 
 lean_obj::export! {
@@ -7427,8 +7429,9 @@ lean_obj::export! {
     forward [
     ];
     aliases [];
-    globals [l_Std_Sat_AIG_empty___at___00__private_Lean_Meta_Tactic_BVDecide_Prover_Cegar_Basic_0__Lean_Meta_Tactic_BVDecide_CegarM_TheoryState_new_spec__0];
+    globals [];
     scalar_globals [];
+    init_steps runtime [constant l_Std_Sat_AIG_empty___at___00__private_Lean_Meta_Tactic_BVDecide_Prover_Cegar_Basic_0__Lean_Meta_Tactic_BVDecide_CegarM_TheoryState_new_spec__0 "Std.Sat.AIG.empty._at_._private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.Basic.0.Lean.Meta.Tactic.BVDecide.CegarM.TheoryState.new.spec_0"] meta [];
     port "Lean.Meta.Tactic.BVDecide.CegarM.getReflectionResult" = crate::bv_decide::prover::cegar::basic::entry_get_reflection_result {
         fn l_Lean_Meta_Tactic_BVDecide_CegarM_getReflectionResult(x0: slot, x1: slot restored, x2: slot restored, x3: slot, x4: slot restored, x5: slot, x6: slot, x7: slot restored, x8: slot, x9: slot restored, x10: slot, x11: slot cell, x12: slot, x13: slot cell, x14: void) -> eio lean_types::lean::meta::tactic::bv_decide::prover::basic::ReflectionResult via lean_types::monad::CegarM<'_>;
         boxed l_Lean_Meta_Tactic_BVDecide_CegarM_getReflectionResult___boxed;
@@ -7580,6 +7583,7 @@ lean_obj::export! {
         boxed l_Lean_Meta_Tactic_BVDecide_CegarM_run___boxed;
         red_arg l_Lean_Meta_Tactic_BVDecide_CegarM_run___redArg(x1, x2, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, x13 borrowed, x14 borrowed, x15 borrowed, x16 borrowed, void) boxed l_Lean_Meta_Tactic_BVDecide_CegarM_run___redArg___boxed;
     }
+    global l_Std_Sat_AIG_empty___at___00__private_Lean_Meta_Tactic_BVDecide_Prover_Cegar_Basic_0__Lean_Meta_Tactic_BVDecide_CegarM_TheoryState_new_spec__0 = crate::gen_constants::c_l_std_sat_aig_empty_at_00_private_lean_meta_tactic_bvdecide_prover_cegar_basic_0_lean_meta_tactic_bvdecide_cegarm_theorystate_new_spec_0;
 }
 
 lean_obj::export! {
@@ -7595,8 +7599,9 @@ lean_obj::export! {
     forward [
     ];
     aliases [];
-    globals [l_Std_Sat_AIG_empty___at___00Lean_Meta_Tactic_BVDecide_Cegar_checkBitVec_spec__0];
+    globals [];
     scalar_globals [];
+    init_steps runtime [constant l_Std_Sat_AIG_empty___at___00Lean_Meta_Tactic_BVDecide_Cegar_checkBitVec_spec__0 "Std.Sat.AIG.empty._at_.Lean.Meta.Tactic.BVDecide.Cegar.checkBitVec.spec_0"] meta [];
     port "_private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.BitVec.0.Lean.Meta.Tactic.BVDecide.pushNewCnf" = crate::bv_decide::prover::cegar::bit_vec::entry_push_new_cnf {
         fn l___private_Lean_Meta_Tactic_BVDecide_Prover_Cegar_BitVec_0__Lean_Meta_Tactic_BVDecide_pushNewCnf(x0: lean_obj::Nat, x1: lean_types::lean_std::sat::cnf::basic::CNF<lean_obj::Nat>, x2: slot, x3: slot restored, x4: slot restored, x5: slot, x6: slot restored, x7: slot, x8: slot, x9: slot restored, x10: slot, x11: slot restored, x12: slot, x13: slot cell, x14: slot, x15: slot cell, x16: void) -> eio () via lean_types::monad::CegarM<'_>;
         boxed l___private_Lean_Meta_Tactic_BVDecide_Prover_Cegar_BitVec_0__Lean_Meta_Tactic_BVDecide_pushNewCnf___boxed;
@@ -7613,6 +7618,7 @@ lean_obj::export! {
         fn l_Lean_Meta_Tactic_BVDecide_Cegar_checkBitVec(x0: slot, x1: slot restored, x2: slot restored, x3: slot, x4: slot restored, x5: slot, x6: slot, x7: slot restored, x8: slot, x9: slot restored, x10: slot, x11: slot cell, x12: slot, x13: slot cell, x14: void) -> eio lean_types::init::prelude::Except<lean_obj::LArray<lean_types::Prod<lean_types::lean::expr::Expr, lean_types::Prod<lean_types::Boxed<bool>, lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::PackedBitVec>>>, lean_obj::LString> via lean_types::monad::CegarM<'_>;
         boxed l_Lean_Meta_Tactic_BVDecide_Cegar_checkBitVec___boxed;
     }
+    global l_Std_Sat_AIG_empty___at___00Lean_Meta_Tactic_BVDecide_Cegar_checkBitVec_spec__0 = crate::gen_constants::c_l_std_sat_aig_empty_at_00lean_meta_tactic_bvdecide_cegar_checkbitvec_spec_0;
 }
 
 lean_obj::export! {
@@ -8205,6 +8211,22 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    pending lean_cadical_basic_pending;
+    global l_Lean_Cadical_State_adding: u16 = crate::gen_constants::c_l_lean_cadical_state_adding;
+    global l_Lean_Cadical_State_configuring: u16 = crate::gen_constants::c_l_lean_cadical_state_configuring;
+    global l_Lean_Cadical_State_deleting: u16 = crate::gen_constants::c_l_lean_cadical_state_deleting;
+    global l_Lean_Cadical_State_inconclusive: u16 = crate::gen_constants::c_l_lean_cadical_state_inconclusive;
+    global l_Lean_Cadical_State_initializing: u16 = crate::gen_constants::c_l_lean_cadical_state_initializing;
+    global l_Lean_Cadical_State_satisfied: u16 = crate::gen_constants::c_l_lean_cadical_state_satisfied;
+    global l_Lean_Cadical_State_solving: u16 = crate::gen_constants::c_l_lean_cadical_state_solving;
+    global l_Lean_Cadical_State_steady: u16 = crate::gen_constants::c_l_lean_cadical_state_steady;
+    global l_Lean_Cadical_State_unsatisfied: u16 = crate::gen_constants::c_l_lean_cadical_state_unsatisfied;
+    global l___private_Lean_Cadical_Basic_0__Lean_Cadical_State_invalid: u16 = crate::gen_constants::c_l_private_lean_cadical_basic_0_lean_cadical_state_invalid;
+    global l___private_Lean_Cadical_Basic_0__Lean_Cadical_State_ready: u16 = crate::gen_constants::c_l_private_lean_cadical_basic_0_lean_cadical_state_ready;
+    global l___private_Lean_Cadical_Basic_0__Lean_Cadical_State_valid: u16 = crate::gen_constants::c_l_private_lean_cadical_basic_0_lean_cadical_state_valid;
+}
+
+lean_obj::export! {
     pending lean_elab_predefinition_eqns_pending;
     global l___private_Lean_Elab_PreDefinition_Eqns_0__Lean_Elab_Eqns_instImpl_00___x40_Lean_Elab_PreDefinition_Eqns_1132255812____hygCtx___hyg_9_ = crate::elab::pre_definition::eqns::derived_entries::inst_impl_eqn_types;
     global l___private_Lean_Elab_PreDefinition_Eqns_0__Lean_Elab_Eqns_instImpl_00___x40_Lean_Elab_PreDefinition_Eqns_2651471495____hygCtx___hyg_59_ = crate::elab::pre_definition::eqns::derived_entries::inst_impl_eqn_types_key;
@@ -8245,6 +8267,11 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    pending lean_meta_sym_arith_norm_pending;
+    global l_Lean_Meta_Sym_Arith_instMonadGetVarNormM = crate::gen_constants::c_l_lean_meta_sym_arith_instmonadgetvarnormm;
+}
+
+lean_obj::export! {
     pending lean_meta_sym_symm_pending;
     port "_private.Lean.Meta.Sym.SymM.0.Lean.Meta.Sym.initFn._@.Lean.Meta.Sym.SymM.3481378630._hygCtx._hyg.4" = crate::options_startup::init_fn_sym_debug {
         fn l___private_Lean_Meta_Sym_SymM_0__Lean_Meta_Sym_initFn_00___x40_Lean_Meta_Sym_SymM_3481378630____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
@@ -8258,6 +8285,9 @@ lean_obj::export! {
         fn l___private_Lean_Meta_Tactic_BVDecide_Attr_0__Lean_Meta_Tactic_BVDecide_initFn_00___x40_Lean_Meta_Tactic_BVDecide_Attr_1794396972____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_obj::LString>;
         boxed l___private_Lean_Meta_Tactic_BVDecide_Attr_0__Lean_Meta_Tactic_BVDecide_initFn_00___x40_Lean_Meta_Tactic_BVDecide_Attr_1794396972____hygCtx___hyg_4____boxed;
     }
+    global l___private_Lean_Meta_Tactic_BVDecide_Attr_0__Lean_Meta_Tactic_BVDecide_instEvalExprBVDecideConfig = crate::gen_constants::c_l_private_lean_meta_tactic_bvdecide_attr_0_lean_meta_tactic_bvdecide_instevalexprbvdecideconfig;
+    global l___private_Lean_Meta_Tactic_BVDecide_Attr_0__Lean_Meta_Tactic_BVDecide_instEvalExprSolverMode = crate::gen_constants::c_l_private_lean_meta_tactic_bvdecide_attr_0_lean_meta_tactic_bvdecide_instevalexprsolvermode;
+    global l___private_Lean_Meta_Tactic_BVDecide_Attr_0__Lean_Meta_Tactic_BVDecide_instEvalTermSolverMode = crate::gen_constants::c_l_private_lean_meta_tactic_bvdecide_attr_0_lean_meta_tactic_bvdecide_instevaltermsolvermode;
 }
 
 lean_obj::export! {

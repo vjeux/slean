@@ -3,10 +3,31 @@
 //! once and kept persistent; a constant's is ported as its `global`.
 
 lean_obj::import! {
+    fn f_l_lean_expr_const_override(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Expr_const___override";
+    fn f_l_lean_html_syntax_contentwith(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Html_Syntax_contentWith";
+    fn f_l_lean_html_syntax_elementwith(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Html_Syntax_elementWith";
+    fn f_l_lean_html_syntax_interp(a0: u8) -> lean_obj::Obj = "l_Lean_Html_Syntax_interp";
+    fn f_l_lean_html_syntax_interpmany(a0: u8) -> lean_obj::Obj = "l_Lean_Html_Syntax_interpMany";
+    fn f_l_lean_html_syntax_rawsymbol(a0: lean_obj::Obj, a1: u8, a2: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Html_Syntax_rawSymbol";
+    fn f_l_lean_level_succ_override(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Level_succ___override";
+    fn f_l_lean_mkatom(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_mkAtom";
+    fn f_l_lean_mkconst(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_mkConst";
     fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
     fn f_l_lean_name_mkstr2(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr2";
     fn f_l_lean_name_mkstr3(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr3";
     fn f_l_lean_name_mkstr4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr4";
+    fn f_l_lean_parser_andthen(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Parser_andthen";
+    fn f_l_lean_parser_leadingnode(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Parser_leadingNode";
+    fn f_l_lean_parser_mkantiquot(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: u8, a3: u8) -> lean_obj::Obj = "l_Lean_Parser_mkAntiquot";
+    fn f_l_lean_parser_node(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Parser_node";
+    fn f_l_lean_parser_nodeinfo(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Parser_nodeInfo";
+    fn f_l_lean_parser_optional(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Parser_optional";
+    fn f_l_lean_parser_orelse(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Parser_orelse";
+    fn f_l_lean_parser_symbol(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Parser_symbol";
+    fn f_l_lean_parser_withantiquot(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Parser_withAntiquot";
+    fn f_l_lean_parser_withcache(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Parser_withCache";
+    fn f_l_lean_persistenthashmap_mkemptyentriesarray_redarg(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_PersistentHashMap_mkEmptyEntriesArray___redArg";
+    fn f_l_private_lean_data_html_syntax_0_lean_html_syntax_parsefirstmany(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l___private_Lean_Data_Html_Syntax_0__Lean_Html_Syntax_parseFirstMany";
     pap fn p_l_function_comp_5(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj, a4: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Function_comp" / 6;
     pap fn p_l_instordnat_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_instOrdNat___lam__0___boxed" / 2;
     pap fn p_l_insttostringprod_redarg_lam_0_2(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::closure::Closure = "l_instToStringProd___redArg___lam__0" / 3;
@@ -14,6 +35,8 @@ lean_obj::import! {
     pap fn p_l_lean_datavalue_str_0() -> lean_obj::closure::Closure = "l_Lean_DataValue_str" / 1;
     pap fn p_l_lean_expr_hash_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Expr_hash___boxed" / 1;
     pap fn p_l_lean_formatkvmap_0() -> lean_obj::closure::Closure = "l_Lean_formatKVMap" / 1;
+    pap fn p_l_lean_html_syntax_tagname_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Html_Syntax_tagName___lam__0___boxed" / 1;
+    pap fn p_l_lean_html_syntax_text_lam_2_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Html_Syntax_text___lam__2" / 3;
     pap fn p_l_lean_instbeqlocalinstance_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_instBEqLocalInstance___lam__0___boxed" / 2;
     pap fn p_l_lean_instcoebooldatavalue_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_instCoeBoolDataValue___lam__0___boxed" / 1;
     pap fn p_l_lean_instcoeboolleanoptionvalue_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_instCoeBoolLeanOptionValue___lam__0___boxed" / 1;
@@ -30,6 +53,9 @@ lean_obj::import! {
     pap fn p_l_lean_insthashablelocalinstance_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_instHashableLocalInstance___lam__0___boxed" / 1;
     pap fn p_l_lean_instreprdata_1_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_instReprData__1___lam__0___boxed" / 2;
     pap fn p_l_lean_instreprdata_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_instReprData___lam__0___boxed" / 2;
+    pap fn p_l_lean_insttoexprdeclarationrange_lam_0_0() -> lean_obj::closure::Closure = "l_Lean_instToExprDeclarationRange___lam__0" / 1;
+    pap fn p_l_lean_insttoexprdeclarationranges_lam_0_0() -> lean_obj::closure::Closure = "l_Lean_instToExprDeclarationRanges___lam__0" / 1;
+    pap fn p_l_lean_insttoexprhtml_toexpr_0() -> lean_obj::closure::Closure = "l_Lean_instToExprHtml_toExpr" / 1;
     pap fn p_l_lean_insttoformatdatavalue_lam_0_0() -> lean_obj::closure::Closure = "l_Lean_instToFormatDataValue___lam__0" / 1;
     pap fn p_l_lean_insttoformatprodnamedatavalue_lam_0_0() -> lean_obj::closure::Closure = "l_Lean_instToFormatProdNameDataValue___lam__0" / 1;
     pap fn p_l_lean_insttojsonleanoptions_lam_0_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_instToJsonLeanOptions___lam__0" / 2;
@@ -54,6 +80,8 @@ lean_obj::import! {
     pap fn p_l_lean_name_reprprec_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Name_reprPrec___boxed" / 2;
     pap fn p_l_lean_opendecl_insttostring_lam_0_2(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_OpenDecl_instToString___lam__0" / 3;
     pap fn p_l_lean_options_instbeq_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Options_instBEq___lam__0___boxed" / 2;
+    pap fn p_l_lean_parser_nodefn_2(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Parser_nodeFn" / 4;
+    pap fn p_l_lean_parser_rawfn_boxed_2(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Parser_rawFn___boxed" / 4;
     pap fn p_l_lean_persistenthashmap_stats_tostring_0() -> lean_obj::closure::Closure = "l_Lean_PersistentHashMap_Stats_toString" / 1;
     pap fn p_l_lean_reducibilityhints_compare_boxed_0() -> lean_obj::closure::Closure = "l_Lean_ReducibilityHints_compare___boxed" / 2;
     pap fn p_l_lean_subexpr_instfromjsonfvarid_lam_0_0() -> lean_obj::closure::Closure = "l_Lean_SubExpr_instFromJsonFVarId___lam__0" / 1;
@@ -62,39 +90,385 @@ lean_obj::import! {
     pap fn p_l_lean_subexpr_pos_instrepr_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_SubExpr_Pos_instRepr___lam__0___boxed" / 2;
     pap fn p_l_lean_subexpr_pos_insttojson_lam_0_0() -> lean_obj::closure::Closure = "l_Lean_SubExpr_Pos_instToJson___lam__0" / 1;
     pap fn p_l_lean_subexpr_pos_tostring_boxed_0() -> lean_obj::closure::Closure = "l_Lean_SubExpr_Pos_toString___boxed" / 1;
+    pap fn p_l_private_lean_data_html_syntax_0_lean_html_syntax_attrname_isattrnamechar_boxed_0() -> lean_obj::closure::Closure = "l___private_Lean_Data_Html_Syntax_0__Lean_Html_Syntax_attrName_isAttrNameChar___boxed" / 1;
+    pap fn p_l_private_lean_data_html_syntax_0_lean_html_syntax_attrname_isattrnamefirstchar_boxed_0() -> lean_obj::closure::Closure = "l___private_Lean_Data_Html_Syntax_0__Lean_Html_Syntax_attrName_isAttrNameFirstChar___boxed" / 1;
+    pap fn p_l_private_lean_data_html_syntax_0_lean_html_syntax_commentfn_boxed_0() -> lean_obj::closure::Closure = "l___private_Lean_Data_Html_Syntax_0__Lean_Html_Syntax_commentFn___boxed" / 2;
+    pap fn p_l_private_lean_data_html_syntax_0_lean_html_syntax_contentitemfn_0() -> lean_obj::closure::Closure = "l___private_Lean_Data_Html_Syntax_0__Lean_Html_Syntax_contentItemFn" / 2;
+    pap fn p_l_private_lean_data_html_syntax_0_lean_html_syntax_parsefirstmany_lam_1_boxed_0() -> lean_obj::closure::Closure = "l___private_Lean_Data_Html_Syntax_0__Lean_Html_Syntax_parseFirstMany___lam__1___boxed" / 1;
+    pap fn p_l_private_lean_data_html_syntax_0_lean_html_syntax_parsefirstmany_lam_2_boxed_0() -> lean_obj::closure::Closure = "l___private_Lean_Data_Html_Syntax_0__Lean_Html_Syntax_parseFirstMany___lam__2___boxed" / 1;
+    pap fn p_l_private_lean_data_html_syntax_0_lean_html_syntax_tagname_istagnamechar_boxed_0() -> lean_obj::closure::Closure = "l___private_Lean_Data_Html_Syntax_0__Lean_Html_Syntax_tagName_isTagNameChar___boxed" / 1;
     pap fn p_l_uint64_deceq_boxed_0() -> lean_obj::closure::Closure = "l_UInt64_decEq___boxed" / 2;
 }
 
+lean_obj::global! {
+    pub static G_L_LEAN_PARSER_STRLIT: lean_obj::Obj = "l_Lean_Parser_strLit";
+}
+
+/// `Lean.Data.Trie.matchPrefix._auto_1`
+pub fn c_l_lean_data_trie_matchprefix_auto_1() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| c_l_lean_data_trie_matchprefix_auto_1_closed_30());
+    V.get().clone()
+}
+
+/// `Lean.Data.Trie.matchPrefix._auto_1._closed_0`
+pub fn c_l_lean_data_trie_matchprefix_auto_1_closed_0() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("Lean")));
+    V.get().clone()
+}
+
+/// `Lean.Data.Trie.matchPrefix._auto_1._closed_1`
+pub fn c_l_lean_data_trie_matchprefix_auto_1_closed_1() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("Parser")));
+    V.get().clone()
+}
+
+/// `Lean.Data.Trie.matchPrefix._auto_1._closed_10`
+pub fn c_l_lean_data_trie_matchprefix_auto_1_closed_10() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("simp")));
+    V.get().clone()
+}
+
+/// `Lean.Data.Trie.matchPrefix._auto_1._closed_11`
+pub fn c_l_lean_data_trie_matchprefix_auto_1_closed_11() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_data_trie_matchprefix_auto_1_closed_10();
+        let x_2 = c_l_lean_data_trie_matchprefix_auto_1_closed_2();
+        let x_3 = c_l_lean_data_trie_matchprefix_auto_1_closed_1();
+        let x_4 = c_l_lean_data_trie_matchprefix_auto_1_closed_0();
+        f_l_lean_name_mkstr4(x_4.clone(), x_3.clone(), x_2.clone(), x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `Lean.Data.Trie.matchPrefix._auto_1._closed_12`
+pub fn c_l_lean_data_trie_matchprefix_auto_1_closed_12() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_data_trie_matchprefix_auto_1_closed_10();
+        f_l_lean_mkatom(x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `Lean.Data.Trie.matchPrefix._auto_1._closed_13`
+pub fn c_l_lean_data_trie_matchprefix_auto_1_closed_13() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_data_trie_matchprefix_auto_1_closed_12();
+        let x_2 = c_l_lean_data_trie_matchprefix_auto_1_closed_5();
+        lean_obj::Value::into_obj(
+            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(x_2.clone())
+                .push(x_1.clone()),
+        )
+    });
+    V.get().clone()
+}
+
+/// `Lean.Data.Trie.matchPrefix._auto_1._closed_14`
+pub fn c_l_lean_data_trie_matchprefix_auto_1_closed_14() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("optConfig")));
+    V.get().clone()
+}
+
+/// `Lean.Data.Trie.matchPrefix._auto_1._closed_15`
+pub fn c_l_lean_data_trie_matchprefix_auto_1_closed_15() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_data_trie_matchprefix_auto_1_closed_14();
+        let x_2 = c_l_lean_data_trie_matchprefix_auto_1_closed_2();
+        let x_3 = c_l_lean_data_trie_matchprefix_auto_1_closed_1();
+        let x_4 = c_l_lean_data_trie_matchprefix_auto_1_closed_0();
+        f_l_lean_name_mkstr4(x_4.clone(), x_3.clone(), x_2.clone(), x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `Lean.Data.Trie.matchPrefix._auto_1._closed_16`
+pub fn c_l_lean_data_trie_matchprefix_auto_1_closed_16() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_data_trie_matchprefix_auto_1_closed_5();
+        let x_2 = c_l_lean_data_trie_matchprefix_auto_1_closed_9();
+        let x_3 = lean_obj::Obj::boxed(2);
+        lean_obj::Obj::new_ctor(1, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
+    });
+    V.get().clone()
+}
+
+/// `Lean.Data.Trie.matchPrefix._auto_1._closed_17`
+pub fn c_l_lean_data_trie_matchprefix_auto_1_closed_17() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_data_trie_matchprefix_auto_1_closed_16();
+        let x_2 = c_l_lean_data_trie_matchprefix_auto_1_closed_5();
+        lean_obj::Value::into_obj(
+            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(x_2.clone())
+                .push(x_1.clone()),
+        )
+    });
+    V.get().clone()
+}
+
+/// `Lean.Data.Trie.matchPrefix._auto_1._closed_18`
+pub fn c_l_lean_data_trie_matchprefix_auto_1_closed_18() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_data_trie_matchprefix_auto_1_closed_17();
+        let x_2 = c_l_lean_data_trie_matchprefix_auto_1_closed_15();
+        let x_3 = lean_obj::Obj::boxed(2);
+        lean_obj::Obj::new_ctor(1, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
+    });
+    V.get().clone()
+}
+
+/// `Lean.Data.Trie.matchPrefix._auto_1._closed_19`
+pub fn c_l_lean_data_trie_matchprefix_auto_1_closed_19() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_data_trie_matchprefix_auto_1_closed_18();
+        let x_2 = c_l_lean_data_trie_matchprefix_auto_1_closed_13();
+        lean_obj::Value::into_obj(
+            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(x_2.clone())
+                .push(x_1.clone()),
+        )
+    });
+    V.get().clone()
+}
+
+/// `Lean.Data.Trie.matchPrefix._auto_1._closed_2`
+pub fn c_l_lean_data_trie_matchprefix_auto_1_closed_2() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("Tactic")));
+    V.get().clone()
+}
+
+/// `Lean.Data.Trie.matchPrefix._auto_1._closed_20`
+pub fn c_l_lean_data_trie_matchprefix_auto_1_closed_20() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_data_trie_matchprefix_auto_1_closed_16();
+        let x_2 = c_l_lean_data_trie_matchprefix_auto_1_closed_19();
+        lean_obj::Value::into_obj(
+            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(x_2.clone())
+                .push(x_1.clone()),
+        )
+    });
+    V.get().clone()
+}
+
+/// `Lean.Data.Trie.matchPrefix._auto_1._closed_21`
+pub fn c_l_lean_data_trie_matchprefix_auto_1_closed_21() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_data_trie_matchprefix_auto_1_closed_16();
+        let x_2 = c_l_lean_data_trie_matchprefix_auto_1_closed_20();
+        lean_obj::Value::into_obj(
+            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(x_2.clone())
+                .push(x_1.clone()),
+        )
+    });
+    V.get().clone()
+}
+
+/// `Lean.Data.Trie.matchPrefix._auto_1._closed_22`
+pub fn c_l_lean_data_trie_matchprefix_auto_1_closed_22() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_data_trie_matchprefix_auto_1_closed_16();
+        let x_2 = c_l_lean_data_trie_matchprefix_auto_1_closed_21();
+        lean_obj::Value::into_obj(
+            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(x_2.clone())
+                .push(x_1.clone()),
+        )
+    });
+    V.get().clone()
+}
+
+/// `Lean.Data.Trie.matchPrefix._auto_1._closed_23`
+pub fn c_l_lean_data_trie_matchprefix_auto_1_closed_23() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_data_trie_matchprefix_auto_1_closed_16();
+        let x_2 = c_l_lean_data_trie_matchprefix_auto_1_closed_22();
+        lean_obj::Value::into_obj(
+            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(x_2.clone())
+                .push(x_1.clone()),
+        )
+    });
+    V.get().clone()
+}
+
+/// `Lean.Data.Trie.matchPrefix._auto_1._closed_24`
+pub fn c_l_lean_data_trie_matchprefix_auto_1_closed_24() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_data_trie_matchprefix_auto_1_closed_23();
+        let x_2 = c_l_lean_data_trie_matchprefix_auto_1_closed_11();
+        let x_3 = lean_obj::Obj::boxed(2);
+        lean_obj::Obj::new_ctor(1, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
+    });
+    V.get().clone()
+}
+
+/// `Lean.Data.Trie.matchPrefix._auto_1._closed_25`
+pub fn c_l_lean_data_trie_matchprefix_auto_1_closed_25() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_data_trie_matchprefix_auto_1_closed_24();
+        let x_2 = c_l_lean_data_trie_matchprefix_auto_1_closed_5();
+        lean_obj::Value::into_obj(
+            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(x_2.clone())
+                .push(x_1.clone()),
+        )
+    });
+    V.get().clone()
+}
+
+/// `Lean.Data.Trie.matchPrefix._auto_1._closed_26`
+pub fn c_l_lean_data_trie_matchprefix_auto_1_closed_26() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_data_trie_matchprefix_auto_1_closed_25();
+        let x_2 = c_l_lean_data_trie_matchprefix_auto_1_closed_9();
+        let x_3 = lean_obj::Obj::boxed(2);
+        lean_obj::Obj::new_ctor(1, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
+    });
+    V.get().clone()
+}
+
+/// `Lean.Data.Trie.matchPrefix._auto_1._closed_27`
+pub fn c_l_lean_data_trie_matchprefix_auto_1_closed_27() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_data_trie_matchprefix_auto_1_closed_26();
+        let x_2 = c_l_lean_data_trie_matchprefix_auto_1_closed_5();
+        lean_obj::Value::into_obj(
+            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(x_2.clone())
+                .push(x_1.clone()),
+        )
+    });
+    V.get().clone()
+}
+
+/// `Lean.Data.Trie.matchPrefix._auto_1._closed_28`
+pub fn c_l_lean_data_trie_matchprefix_auto_1_closed_28() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_data_trie_matchprefix_auto_1_closed_27();
+        let x_2 = c_l_lean_data_trie_matchprefix_auto_1_closed_7();
+        let x_3 = lean_obj::Obj::boxed(2);
+        lean_obj::Obj::new_ctor(1, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
+    });
+    V.get().clone()
+}
+
+/// `Lean.Data.Trie.matchPrefix._auto_1._closed_29`
+pub fn c_l_lean_data_trie_matchprefix_auto_1_closed_29() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_data_trie_matchprefix_auto_1_closed_28();
+        let x_2 = c_l_lean_data_trie_matchprefix_auto_1_closed_5();
+        lean_obj::Value::into_obj(
+            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(x_2.clone())
+                .push(x_1.clone()),
+        )
+    });
+    V.get().clone()
+}
+
+/// `Lean.Data.Trie.matchPrefix._auto_1._closed_3`
+pub fn c_l_lean_data_trie_matchprefix_auto_1_closed_3() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("tacticSeq")));
+    V.get().clone()
+}
+
+/// `Lean.Data.Trie.matchPrefix._auto_1._closed_30`
+pub fn c_l_lean_data_trie_matchprefix_auto_1_closed_30() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_data_trie_matchprefix_auto_1_closed_29();
+        let x_2 = c_l_lean_data_trie_matchprefix_auto_1_closed_4();
+        let x_3 = lean_obj::Obj::boxed(2);
+        lean_obj::Obj::new_ctor(1, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
+    });
+    V.get().clone()
+}
+
+/// `Lean.Data.Trie.matchPrefix._auto_1._closed_4`
+pub fn c_l_lean_data_trie_matchprefix_auto_1_closed_4() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_data_trie_matchprefix_auto_1_closed_3();
+        let x_2 = c_l_lean_data_trie_matchprefix_auto_1_closed_2();
+        let x_3 = c_l_lean_data_trie_matchprefix_auto_1_closed_1();
+        let x_4 = c_l_lean_data_trie_matchprefix_auto_1_closed_0();
+        f_l_lean_name_mkstr4(x_4.clone(), x_3.clone(), x_2.clone(), x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `Lean.Data.Trie.matchPrefix._auto_1._closed_5`
+pub fn c_l_lean_data_trie_matchprefix_auto_1_closed_5() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let _x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(0));
+        lean_obj::Value::into_obj(lean_obj::LArray::<lean_obj::Obj>::new())
+    });
+    V.get().clone()
+}
+
+/// `Lean.Data.Trie.matchPrefix._auto_1._closed_6`
+pub fn c_l_lean_data_trie_matchprefix_auto_1_closed_6() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        lean_obj::Value::into_obj(lean_obj::LString::new("tacticSeq1Indented"))
+    });
+    V.get().clone()
+}
+
+/// `Lean.Data.Trie.matchPrefix._auto_1._closed_7`
+pub fn c_l_lean_data_trie_matchprefix_auto_1_closed_7() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_data_trie_matchprefix_auto_1_closed_6();
+        let x_2 = c_l_lean_data_trie_matchprefix_auto_1_closed_2();
+        let x_3 = c_l_lean_data_trie_matchprefix_auto_1_closed_1();
+        let x_4 = c_l_lean_data_trie_matchprefix_auto_1_closed_0();
+        f_l_lean_name_mkstr4(x_4.clone(), x_3.clone(), x_2.clone(), x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `Lean.Data.Trie.matchPrefix._auto_1._closed_8`
+pub fn c_l_lean_data_trie_matchprefix_auto_1_closed_8() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("null")));
+    V.get().clone()
+}
+
+/// `Lean.Data.Trie.matchPrefix._auto_1._closed_9`
+pub fn c_l_lean_data_trie_matchprefix_auto_1_closed_9() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_data_trie_matchprefix_auto_1_closed_8();
+        f_l_lean_name_mkstr1(x_1.clone())
+    });
+    V.get().clone()
+}
+
 /// `Lean.Expr.instHashable`
-pub(crate) fn c_l_lean_expr_insthashable() -> lean_obj::Obj {
+pub fn c_l_lean_expr_insthashable() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| c_l_lean_expr_insthashable_closed_0());
     V.get().clone()
 }
 
 /// `Lean.Expr.instHashable._closed_0`
-pub(crate) fn c_l_lean_expr_insthashable_closed_0() -> lean_obj::Obj {
+pub fn c_l_lean_expr_insthashable_closed_0() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(p_l_lean_expr_hash_boxed_0()));
     V.get().clone()
 }
 
 /// `Lean.Firefox.categories`
-pub(crate) fn c_l_lean_firefox_categories() -> lean_obj::Obj {
+pub fn c_l_lean_firefox_categories() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| c_l_lean_firefox_categories_closed_24());
     V.get().clone()
 }
 
 /// `Lean.Firefox.categories._closed_0`
-pub(crate) fn c_l_lean_firefox_categories_closed_0() -> lean_obj::Obj {
+pub fn c_l_lean_firefox_categories_closed_0() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("Other")));
     V.get().clone()
 }
 
 /// `Lean.Firefox.categories._closed_1`
-pub(crate) fn c_l_lean_firefox_categories_closed_1() -> lean_obj::Obj {
+pub fn c_l_lean_firefox_categories_closed_1() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_firefox_categories_closed_0();
         f_l_lean_name_mkstr1(x_1.clone())
@@ -103,7 +477,7 @@ pub(crate) fn c_l_lean_firefox_categories_closed_1() -> lean_obj::Obj {
 }
 
 /// `Lean.Firefox.categories._closed_10`
-pub(crate) fn c_l_lean_firefox_categories_closed_10() -> lean_obj::Obj {
+pub fn c_l_lean_firefox_categories_closed_10() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_firefox_categories_closed_9();
         let x_2 = c_l_lean_firefox_categories_closed_5();
@@ -113,14 +487,14 @@ pub(crate) fn c_l_lean_firefox_categories_closed_10() -> lean_obj::Obj {
 }
 
 /// `Lean.Firefox.categories._closed_11`
-pub(crate) fn c_l_lean_firefox_categories_closed_11() -> lean_obj::Obj {
+pub fn c_l_lean_firefox_categories_closed_11() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("brown")));
     V.get().clone()
 }
 
 /// `Lean.Firefox.categories._closed_12`
-pub(crate) fn c_l_lean_firefox_categories_closed_12() -> lean_obj::Obj {
+pub fn c_l_lean_firefox_categories_closed_12() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_firefox_categories_closed_3();
         let x_2 = c_l_lean_firefox_categories_closed_11();
@@ -131,7 +505,7 @@ pub(crate) fn c_l_lean_firefox_categories_closed_12() -> lean_obj::Obj {
 }
 
 /// `Lean.Firefox.categories._closed_13`
-pub(crate) fn c_l_lean_firefox_categories_closed_13() -> lean_obj::Obj {
+pub fn c_l_lean_firefox_categories_closed_13() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_firefox_categories_closed_5();
         f_l_lean_name_mkstr1(x_1.clone())
@@ -140,14 +514,14 @@ pub(crate) fn c_l_lean_firefox_categories_closed_13() -> lean_obj::Obj {
 }
 
 /// `Lean.Firefox.categories._closed_14`
-pub(crate) fn c_l_lean_firefox_categories_closed_14() -> lean_obj::Obj {
+pub fn c_l_lean_firefox_categories_closed_14() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("red")));
     V.get().clone()
 }
 
 /// `Lean.Firefox.categories._closed_15`
-pub(crate) fn c_l_lean_firefox_categories_closed_15() -> lean_obj::Obj {
+pub fn c_l_lean_firefox_categories_closed_15() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_firefox_categories_closed_3();
         let x_2 = c_l_lean_firefox_categories_closed_14();
@@ -158,14 +532,14 @@ pub(crate) fn c_l_lean_firefox_categories_closed_15() -> lean_obj::Obj {
 }
 
 /// `Lean.Firefox.categories._closed_16`
-pub(crate) fn c_l_lean_firefox_categories_closed_16() -> lean_obj::Obj {
+pub fn c_l_lean_firefox_categories_closed_16() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("Meta")));
     V.get().clone()
 }
 
 /// `Lean.Firefox.categories._closed_17`
-pub(crate) fn c_l_lean_firefox_categories_closed_17() -> lean_obj::Obj {
+pub fn c_l_lean_firefox_categories_closed_17() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_firefox_categories_closed_16();
         f_l_lean_name_mkstr1(x_1.clone())
@@ -174,14 +548,14 @@ pub(crate) fn c_l_lean_firefox_categories_closed_17() -> lean_obj::Obj {
 }
 
 /// `Lean.Firefox.categories._closed_18`
-pub(crate) fn c_l_lean_firefox_categories_closed_18() -> lean_obj::Obj {
+pub fn c_l_lean_firefox_categories_closed_18() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("yellow")));
     V.get().clone()
 }
 
 /// `Lean.Firefox.categories._closed_19`
-pub(crate) fn c_l_lean_firefox_categories_closed_19() -> lean_obj::Obj {
+pub fn c_l_lean_firefox_categories_closed_19() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_firefox_categories_closed_3();
         let x_2 = c_l_lean_firefox_categories_closed_18();
@@ -192,21 +566,21 @@ pub(crate) fn c_l_lean_firefox_categories_closed_19() -> lean_obj::Obj {
 }
 
 /// `Lean.Firefox.categories._closed_2`
-pub(crate) fn c_l_lean_firefox_categories_closed_2() -> lean_obj::Obj {
+pub fn c_l_lean_firefox_categories_closed_2() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("gray")));
     V.get().clone()
 }
 
 /// `Lean.Firefox.categories._closed_20`
-pub(crate) fn c_l_lean_firefox_categories_closed_20() -> lean_obj::Obj {
+pub fn c_l_lean_firefox_categories_closed_20() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("Kernel")));
     V.get().clone()
 }
 
 /// `Lean.Firefox.categories._closed_21`
-pub(crate) fn c_l_lean_firefox_categories_closed_21() -> lean_obj::Obj {
+pub fn c_l_lean_firefox_categories_closed_21() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_firefox_categories_closed_20();
         f_l_lean_name_mkstr1(x_1.clone())
@@ -215,14 +589,14 @@ pub(crate) fn c_l_lean_firefox_categories_closed_21() -> lean_obj::Obj {
 }
 
 /// `Lean.Firefox.categories._closed_22`
-pub(crate) fn c_l_lean_firefox_categories_closed_22() -> lean_obj::Obj {
+pub fn c_l_lean_firefox_categories_closed_22() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("green")));
     V.get().clone()
 }
 
 /// `Lean.Firefox.categories._closed_23`
-pub(crate) fn c_l_lean_firefox_categories_closed_23() -> lean_obj::Obj {
+pub fn c_l_lean_firefox_categories_closed_23() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_firefox_categories_closed_3();
         let x_2 = c_l_lean_firefox_categories_closed_22();
@@ -233,7 +607,7 @@ pub(crate) fn c_l_lean_firefox_categories_closed_23() -> lean_obj::Obj {
 }
 
 /// `Lean.Firefox.categories._closed_24`
-pub(crate) fn c_l_lean_firefox_categories_closed_24() -> lean_obj::Obj {
+pub fn c_l_lean_firefox_categories_closed_24() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_firefox_categories_closed_23();
         let x_2 = c_l_lean_firefox_categories_closed_19();
@@ -272,7 +646,7 @@ pub(crate) fn c_l_lean_firefox_categories_closed_24() -> lean_obj::Obj {
 }
 
 /// `Lean.Firefox.categories._closed_3`
-pub(crate) fn c_l_lean_firefox_categories_closed_3() -> lean_obj::Obj {
+pub fn c_l_lean_firefox_categories_closed_3() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let _x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(0));
         lean_obj::Value::into_obj(lean_obj::LArray::<lean_obj::Obj>::new())
@@ -281,7 +655,7 @@ pub(crate) fn c_l_lean_firefox_categories_closed_3() -> lean_obj::Obj {
 }
 
 /// `Lean.Firefox.categories._closed_4`
-pub(crate) fn c_l_lean_firefox_categories_closed_4() -> lean_obj::Obj {
+pub fn c_l_lean_firefox_categories_closed_4() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_firefox_categories_closed_3();
         let x_2 = c_l_lean_firefox_categories_closed_2();
@@ -292,21 +666,21 @@ pub(crate) fn c_l_lean_firefox_categories_closed_4() -> lean_obj::Obj {
 }
 
 /// `Lean.Firefox.categories._closed_5`
-pub(crate) fn c_l_lean_firefox_categories_closed_5() -> lean_obj::Obj {
+pub fn c_l_lean_firefox_categories_closed_5() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("Elab")));
     V.get().clone()
 }
 
 /// `Lean.Firefox.categories._closed_6`
-pub(crate) fn c_l_lean_firefox_categories_closed_6() -> lean_obj::Obj {
+pub fn c_l_lean_firefox_categories_closed_6() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("async")));
     V.get().clone()
 }
 
 /// `Lean.Firefox.categories._closed_7`
-pub(crate) fn c_l_lean_firefox_categories_closed_7() -> lean_obj::Obj {
+pub fn c_l_lean_firefox_categories_closed_7() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_firefox_categories_closed_6();
         let x_2 = c_l_lean_firefox_categories_closed_5();
@@ -316,7 +690,7 @@ pub(crate) fn c_l_lean_firefox_categories_closed_7() -> lean_obj::Obj {
 }
 
 /// `Lean.Firefox.categories._closed_8`
-pub(crate) fn c_l_lean_firefox_categories_closed_8() -> lean_obj::Obj {
+pub fn c_l_lean_firefox_categories_closed_8() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_firefox_categories_closed_3();
         let x_2 = c_l_lean_firefox_categories_closed_2();
@@ -327,21 +701,107 @@ pub(crate) fn c_l_lean_firefox_categories_closed_8() -> lean_obj::Obj {
 }
 
 /// `Lean.Firefox.categories._closed_9`
-pub(crate) fn c_l_lean_firefox_categories_closed_9() -> lean_obj::Obj {
+pub fn c_l_lean_firefox_categories_closed_9() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("block")));
     V.get().clone()
 }
 
+/// `Lean.Html.Syntax.attr`
+pub fn c_l_lean_html_syntax_attr() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| c_l_lean_html_syntax_attr_closed_7());
+    V.get().clone()
+}
+
+/// `Lean.Html.Syntax.attr._closed_0`
+pub fn c_l_lean_html_syntax_attr_closed_0() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_html_syntax_attr_formatter_closed_4();
+        let x_2 = 1u8;
+        let x_3 = c_l_lean_html_syntax_attr_formatter_closed_2();
+        f_l_lean_html_syntax_rawsymbol(x_3.clone(), x_2, x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `Lean.Html.Syntax.attr._closed_1`
+pub fn c_l_lean_html_syntax_attr_closed_1() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_html_syntax_attrval();
+        let x_2 = c_l_lean_html_syntax_attr_closed_0();
+        f_l_lean_parser_andthen(x_2.clone(), x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `Lean.Html.Syntax.attr._closed_2`
+pub fn c_l_lean_html_syntax_attr_closed_2() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_html_syntax_attr_closed_1();
+        f_l_lean_parser_optional(x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `Lean.Html.Syntax.attr._closed_3`
+pub fn c_l_lean_html_syntax_attr_closed_3() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_html_syntax_attr_closed_2();
+        let x_2 = c_l_lean_html_syntax_attrname();
+        f_l_lean_parser_andthen(x_2.clone(), x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `Lean.Html.Syntax.attr._closed_4`
+pub fn c_l_lean_html_syntax_attr_closed_4() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = 1u8;
+        f_l_lean_html_syntax_interpmany(x_1)
+    });
+    V.get().clone()
+}
+
+/// `Lean.Html.Syntax.attr._closed_5`
+pub fn c_l_lean_html_syntax_attr_closed_5() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_html_syntax_attrval_closed_0();
+        let x_2 = c_l_lean_html_syntax_attr_closed_4();
+        f_l_lean_parser_orelse(x_2.clone(), x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `Lean.Html.Syntax.attr._closed_6`
+pub fn c_l_lean_html_syntax_attr_closed_6() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_html_syntax_attr_closed_5();
+        let x_2 = c_l_lean_html_syntax_attr_closed_3();
+        f_l_lean_parser_orelse(x_2.clone(), x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `Lean.Html.Syntax.attr._closed_7`
+pub fn c_l_lean_html_syntax_attr_closed_7() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_html_syntax_attr_closed_6();
+        let x_2 = c_l_lean_html_syntax_attr_formatter_closed_1();
+        f_l_lean_parser_node(x_2.clone(), x_1.clone())
+    });
+    V.get().clone()
+}
+
 /// `Lean.Html.Syntax.attr.formatter._closed_0`
-pub(crate) fn c_l_lean_html_syntax_attr_formatter_closed_0() -> lean_obj::Obj {
+pub fn c_l_lean_html_syntax_attr_formatter_closed_0() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("attr")));
     V.get().clone()
 }
 
 /// `Lean.Html.Syntax.attr.formatter._closed_1`
-pub(crate) fn c_l_lean_html_syntax_attr_formatter_closed_1() -> lean_obj::Obj {
+pub fn c_l_lean_html_syntax_attr_formatter_closed_1() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_html_syntax_attr_formatter_closed_0();
         let x_2 = c_l_lean_html_syntax_interp_formatter_closed_2();
@@ -352,22 +812,96 @@ pub(crate) fn c_l_lean_html_syntax_attr_formatter_closed_1() -> lean_obj::Obj {
     V.get().clone()
 }
 
+/// `Lean.Html.Syntax.attr.formatter._closed_2`
+pub fn c_l_lean_html_syntax_attr_formatter_closed_2() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("=")));
+    V.get().clone()
+}
+
+/// `Lean.Html.Syntax.attr.formatter._closed_3`
+pub fn c_l_lean_html_syntax_attr_formatter_closed_3() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("'='")));
+    V.get().clone()
+}
+
+/// `Lean.Html.Syntax.attr.formatter._closed_4`
+pub fn c_l_lean_html_syntax_attr_formatter_closed_4() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = lean_obj::Obj::boxed(0);
+        let x_2 = c_l_lean_html_syntax_attr_formatter_closed_3();
+        lean_obj::Obj::new_ctor(1, [x_2.clone(), x_1.clone()], 0).finish()
+    });
+    V.get().clone()
+}
+
 /// `Lean.Html.Syntax.attrKind`
-pub(crate) fn c_l_lean_html_syntax_attrkind() -> lean_obj::Obj {
+pub fn c_l_lean_html_syntax_attrkind() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| c_l_lean_html_syntax_attr_formatter_closed_1());
     V.get().clone()
 }
 
+/// `Lean.Html.Syntax.attrName`
+pub fn c_l_lean_html_syntax_attrname() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| c_l_lean_html_syntax_attrname_closed_3());
+    V.get().clone()
+}
+
+/// `Lean.Html.Syntax.attrName._closed_0`
+pub fn c_l_lean_html_syntax_attrname_closed_0() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        lean_obj::Value::into_obj(lean_obj::LString::new("attribute name"))
+    });
+    V.get().clone()
+}
+
+/// `Lean.Html.Syntax.attrName._closed_1`
+pub fn c_l_lean_html_syntax_attrname_closed_1() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        lean_obj::Value::into_obj(p_l_private_lean_data_html_syntax_0_lean_html_syntax_attrname_isattrnamefirstchar_boxed_0())
+    });
+    V.get().clone()
+}
+
+/// `Lean.Html.Syntax.attrName._closed_2`
+pub fn c_l_lean_html_syntax_attrname_closed_2() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        lean_obj::Value::into_obj(
+            p_l_private_lean_data_html_syntax_0_lean_html_syntax_attrname_isattrnamechar_boxed_0(),
+        )
+    });
+    V.get().clone()
+}
+
+/// `Lean.Html.Syntax.attrName._closed_3`
+pub fn c_l_lean_html_syntax_attrname_closed_3() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_html_syntax_attrname_closed_2();
+        let x_2 = c_l_lean_html_syntax_attrname_closed_1();
+        let x_3 = c_l_lean_html_syntax_attrname_closed_0();
+        let x_4 = c_l_lean_html_syntax_attrname_formatter_closed_1();
+        f_l_private_lean_data_html_syntax_0_lean_html_syntax_parsefirstmany(
+            x_4.clone(),
+            x_3.clone(),
+            x_2.clone(),
+            x_1.clone(),
+        )
+    });
+    V.get().clone()
+}
+
 /// `Lean.Html.Syntax.attrName.formatter._closed_0`
-pub(crate) fn c_l_lean_html_syntax_attrname_formatter_closed_0() -> lean_obj::Obj {
+pub fn c_l_lean_html_syntax_attrname_formatter_closed_0() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("attrName")));
     V.get().clone()
 }
 
 /// `Lean.Html.Syntax.attrName.formatter._closed_1`
-pub(crate) fn c_l_lean_html_syntax_attrname_formatter_closed_1() -> lean_obj::Obj {
+pub fn c_l_lean_html_syntax_attrname_formatter_closed_1() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_html_syntax_attrname_formatter_closed_0();
         let x_2 = c_l_lean_html_syntax_interp_formatter_closed_2();
@@ -379,21 +913,57 @@ pub(crate) fn c_l_lean_html_syntax_attrname_formatter_closed_1() -> lean_obj::Ob
 }
 
 /// `Lean.Html.Syntax.attrNameKind`
-pub(crate) fn c_l_lean_html_syntax_attrnamekind() -> lean_obj::Obj {
+pub fn c_l_lean_html_syntax_attrnamekind() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| c_l_lean_html_syntax_attrname_formatter_closed_1());
     V.get().clone()
 }
 
+/// `Lean.Html.Syntax.attrVal`
+pub fn c_l_lean_html_syntax_attrval() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| c_l_lean_html_syntax_attrval_closed_2());
+    V.get().clone()
+}
+
+/// `Lean.Html.Syntax.attrVal._closed_0`
+pub fn c_l_lean_html_syntax_attrval_closed_0() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = 1u8;
+        f_l_lean_html_syntax_interp(x_1)
+    });
+    V.get().clone()
+}
+
+/// `Lean.Html.Syntax.attrVal._closed_1`
+pub fn c_l_lean_html_syntax_attrval_closed_1() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_html_syntax_attrval_closed_0();
+        let x_2 = G_L_LEAN_PARSER_STRLIT.get().clone();
+        f_l_lean_parser_orelse(x_2.clone(), x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `Lean.Html.Syntax.attrVal._closed_2`
+pub fn c_l_lean_html_syntax_attrval_closed_2() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_html_syntax_attrval_closed_1();
+        let x_2 = c_l_lean_html_syntax_attrval_formatter_closed_1();
+        f_l_lean_parser_node(x_2.clone(), x_1.clone())
+    });
+    V.get().clone()
+}
+
 /// `Lean.Html.Syntax.attrVal.formatter._closed_0`
-pub(crate) fn c_l_lean_html_syntax_attrval_formatter_closed_0() -> lean_obj::Obj {
+pub fn c_l_lean_html_syntax_attrval_formatter_closed_0() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("attrVal")));
     V.get().clone()
 }
 
 /// `Lean.Html.Syntax.attrVal.formatter._closed_1`
-pub(crate) fn c_l_lean_html_syntax_attrval_formatter_closed_1() -> lean_obj::Obj {
+pub fn c_l_lean_html_syntax_attrval_formatter_closed_1() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_html_syntax_attrval_formatter_closed_0();
         let x_2 = c_l_lean_html_syntax_interp_formatter_closed_2();
@@ -405,21 +975,28 @@ pub(crate) fn c_l_lean_html_syntax_attrval_formatter_closed_1() -> lean_obj::Obj
 }
 
 /// `Lean.Html.Syntax.attrValKind`
-pub(crate) fn c_l_lean_html_syntax_attrvalkind() -> lean_obj::Obj {
+pub fn c_l_lean_html_syntax_attrvalkind() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| c_l_lean_html_syntax_attrval_formatter_closed_1());
     V.get().clone()
 }
 
+/// `Lean.Html.Syntax.comment`
+pub fn c_l_lean_html_syntax_comment() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| c_l_lean_html_syntax_comment_closed_5());
+    V.get().clone()
+}
+
 /// `Lean.Html.Syntax.comment._closed_0`
-pub(crate) fn c_l_lean_html_syntax_comment_closed_0() -> lean_obj::Obj {
+pub fn c_l_lean_html_syntax_comment_closed_0() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("comment")));
     V.get().clone()
 }
 
 /// `Lean.Html.Syntax.comment._closed_1`
-pub(crate) fn c_l_lean_html_syntax_comment_closed_1() -> lean_obj::Obj {
+pub fn c_l_lean_html_syntax_comment_closed_1() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_html_syntax_comment_closed_0();
         let x_2 = c_l_lean_html_syntax_interp_formatter_closed_2();
@@ -430,29 +1007,98 @@ pub(crate) fn c_l_lean_html_syntax_comment_closed_1() -> lean_obj::Obj {
     V.get().clone()
 }
 
+/// `Lean.Html.Syntax.comment._closed_2`
+pub fn c_l_lean_html_syntax_comment_closed_2() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_private_lean_data_html_syntax_0_lean_html_syntax_parsefirstmany_closed_2();
+        let x_2 = c_l_lean_html_syntax_comment_closed_1();
+        f_l_lean_parser_nodeinfo(x_2.clone(), x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `Lean.Html.Syntax.comment._closed_3`
+pub fn c_l_lean_html_syntax_comment_closed_3() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = 0u8;
+        let x_2 = lean_obj::Value::into_obj(
+            p_l_private_lean_data_html_syntax_0_lean_html_syntax_commentfn_boxed_0(),
+        );
+        let x_3 = lean_obj::Obj::boxed(x_1 as usize);
+        lean_obj::Value::into_obj(p_l_lean_parser_rawfn_boxed_2(x_2.clone(), x_3.clone()))
+    });
+    V.get().clone()
+}
+
+/// `Lean.Html.Syntax.comment._closed_4`
+pub fn c_l_lean_html_syntax_comment_closed_4() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_html_syntax_comment_closed_3();
+        let x_2 = c_l_lean_html_syntax_comment_closed_1();
+        lean_obj::Value::into_obj(p_l_lean_parser_nodefn_2(x_2.clone(), x_1.clone()))
+    });
+    V.get().clone()
+}
+
+/// `Lean.Html.Syntax.comment._closed_5`
+pub fn c_l_lean_html_syntax_comment_closed_5() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_html_syntax_comment_closed_4();
+        let x_2 = c_l_lean_html_syntax_comment_closed_2();
+        lean_obj::Obj::new_ctor(0, [x_2.clone(), x_1.clone()], 0).finish()
+    });
+    V.get().clone()
+}
+
 /// `Lean.Html.Syntax.commentKind`
-pub(crate) fn c_l_lean_html_syntax_commentkind() -> lean_obj::Obj {
+pub fn c_l_lean_html_syntax_commentkind() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| c_l_lean_html_syntax_comment_closed_1());
     V.get().clone()
 }
 
+/// `Lean.Html.Syntax.content`
+pub fn c_l_lean_html_syntax_content() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| c_l_lean_html_syntax_content_closed_1());
+    V.get().clone()
+}
+
+/// `Lean.Html.Syntax.content._closed_0`
+pub fn c_l_lean_html_syntax_content_closed_0() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        lean_obj::Value::into_obj(
+            p_l_private_lean_data_html_syntax_0_lean_html_syntax_contentitemfn_0(),
+        )
+    });
+    V.get().clone()
+}
+
+/// `Lean.Html.Syntax.content._closed_1`
+pub fn c_l_lean_html_syntax_content_closed_1() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_html_syntax_content_closed_0();
+        f_l_lean_html_syntax_contentwith(x_1.clone())
+    });
+    V.get().clone()
+}
+
 /// `Lean.Html.Syntax.contentKind`
-pub(crate) fn c_l_lean_html_syntax_contentkind() -> lean_obj::Obj {
+pub fn c_l_lean_html_syntax_contentkind() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| c_l_lean_html_syntax_contentkind_closed_1());
     V.get().clone()
 }
 
 /// `Lean.Html.Syntax.contentKind._closed_0`
-pub(crate) fn c_l_lean_html_syntax_contentkind_closed_0() -> lean_obj::Obj {
+pub fn c_l_lean_html_syntax_contentkind_closed_0() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("content")));
     V.get().clone()
 }
 
 /// `Lean.Html.Syntax.contentKind._closed_1`
-pub(crate) fn c_l_lean_html_syntax_contentkind_closed_1() -> lean_obj::Obj {
+pub fn c_l_lean_html_syntax_contentkind_closed_1() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_html_syntax_contentkind_closed_0();
         let x_2 = c_l_lean_html_syntax_interp_formatter_closed_2();
@@ -463,22 +1109,38 @@ pub(crate) fn c_l_lean_html_syntax_contentkind_closed_1() -> lean_obj::Obj {
     V.get().clone()
 }
 
+/// `Lean.Html.Syntax.element`
+pub fn c_l_lean_html_syntax_element() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| c_l_lean_html_syntax_element_closed_0());
+    V.get().clone()
+}
+
+/// `Lean.Html.Syntax.element._closed_0`
+pub fn c_l_lean_html_syntax_element_closed_0() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_html_syntax_content();
+        f_l_lean_html_syntax_elementwith(x_1.clone())
+    });
+    V.get().clone()
+}
+
 /// `Lean.Html.Syntax.elementKind`
-pub(crate) fn c_l_lean_html_syntax_elementkind() -> lean_obj::Obj {
+pub fn c_l_lean_html_syntax_elementkind() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| c_l_lean_html_syntax_elementkind_closed_1());
     V.get().clone()
 }
 
 /// `Lean.Html.Syntax.elementKind._closed_0`
-pub(crate) fn c_l_lean_html_syntax_elementkind_closed_0() -> lean_obj::Obj {
+pub fn c_l_lean_html_syntax_elementkind_closed_0() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("element")));
     V.get().clone()
 }
 
 /// `Lean.Html.Syntax.elementKind._closed_1`
-pub(crate) fn c_l_lean_html_syntax_elementkind_closed_1() -> lean_obj::Obj {
+pub fn c_l_lean_html_syntax_elementkind_closed_1() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_html_syntax_elementkind_closed_0();
         let x_2 = c_l_lean_html_syntax_interp_formatter_closed_2();
@@ -489,36 +1151,244 @@ pub(crate) fn c_l_lean_html_syntax_elementkind_closed_1() -> lean_obj::Obj {
     V.get().clone()
 }
 
+/// `Lean.Html.Syntax.«html%»`
+pub fn c_l_lean_html_syntax_html_x25() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| c_l_lean_html_syntax_html_x25_closed_13());
+    V.get().clone()
+}
+
+/// `Lean.Html.Syntax.«html%»._closed_0`
+pub fn c_l_lean_html_syntax_html_x25_closed_0() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("html%")));
+    V.get().clone()
+}
+
+/// `Lean.Html.Syntax.«html%»._closed_1`
+pub fn c_l_lean_html_syntax_html_x25_closed_1() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_html_syntax_html_x25_closed_0();
+        let x_2 = c_l_lean_html_syntax_interp_formatter_closed_2();
+        let x_3 = c_l_lean_html_syntax_interp_formatter_closed_1();
+        let x_4 = c_l_lean_html_syntax_interp_formatter_closed_0();
+        f_l_lean_name_mkstr4(x_4.clone(), x_3.clone(), x_2.clone(), x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `Lean.Html.Syntax.«html%»._closed_10`
+pub fn c_l_lean_html_syntax_html_x25_closed_10() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_html_syntax_html_x25_closed_9();
+        let x_2 = c_l_lean_html_syntax_html_x25_closed_3();
+        f_l_lean_parser_andthen(x_2.clone(), x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `Lean.Html.Syntax.«html%»._closed_11`
+pub fn c_l_lean_html_syntax_html_x25_closed_11() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_html_syntax_html_x25_closed_10();
+        let x_2 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(1024));
+        let x_3 = c_l_lean_html_syntax_html_x25_closed_1();
+        f_l_lean_parser_leadingnode(x_3.clone(), x_2.clone(), x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `Lean.Html.Syntax.«html%»._closed_12`
+pub fn c_l_lean_html_syntax_html_x25_closed_12() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_html_syntax_html_x25_closed_11();
+        let x_2 = c_l_lean_html_syntax_html_x25_closed_2();
+        f_l_lean_parser_withantiquot(x_2.clone(), x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `Lean.Html.Syntax.«html%»._closed_13`
+pub fn c_l_lean_html_syntax_html_x25_closed_13() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_html_syntax_html_x25_closed_12();
+        let x_2 = c_l_lean_html_syntax_html_x25_closed_1();
+        f_l_lean_parser_withcache(x_2.clone(), x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `Lean.Html.Syntax.«html%»._closed_2`
+pub fn c_l_lean_html_syntax_html_x25_closed_2() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = 0u8;
+        let x_2 = 1u8;
+        let x_3 = c_l_lean_html_syntax_html_x25_closed_1();
+        let x_4 = c_l_lean_html_syntax_html_x25_closed_0();
+        f_l_lean_parser_mkantiquot(x_4.clone(), x_3.clone(), x_2, x_1)
+    });
+    V.get().clone()
+}
+
+/// `Lean.Html.Syntax.«html%»._closed_3`
+pub fn c_l_lean_html_syntax_html_x25_closed_3() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_html_syntax_html_x25_closed_0();
+        f_l_lean_parser_symbol(x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `Lean.Html.Syntax.«html%»._closed_4`
+pub fn c_l_lean_html_syntax_html_x25_closed_4() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("'{'")));
+    V.get().clone()
+}
+
+/// `Lean.Html.Syntax.«html%»._closed_5`
+pub fn c_l_lean_html_syntax_html_x25_closed_5() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = lean_obj::Obj::boxed(0);
+        let x_2 = c_l_lean_html_syntax_html_x25_closed_4();
+        lean_obj::Obj::new_ctor(1, [x_2.clone(), x_1.clone()], 0).finish()
+    });
+    V.get().clone()
+}
+
+/// `Lean.Html.Syntax.«html%»._closed_6`
+pub fn c_l_lean_html_syntax_html_x25_closed_6() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_html_syntax_html_x25_closed_5();
+        let x_2 = 0u8;
+        let x_3 = c_l_lean_html_syntax_interp_formatter_closed_5();
+        f_l_lean_html_syntax_rawsymbol(x_3.clone(), x_2, x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `Lean.Html.Syntax.«html%»._closed_7`
+pub fn c_l_lean_html_syntax_html_x25_closed_7() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_html_syntax_interpwith_formatter_closed_1();
+        f_l_lean_parser_symbol(x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `Lean.Html.Syntax.«html%»._closed_8`
+pub fn c_l_lean_html_syntax_html_x25_closed_8() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_html_syntax_html_x25_closed_7();
+        let x_2 = c_l_lean_html_syntax_content();
+        f_l_lean_parser_andthen(x_2.clone(), x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `Lean.Html.Syntax.«html%»._closed_9`
+pub fn c_l_lean_html_syntax_html_x25_closed_9() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_html_syntax_html_x25_closed_8();
+        let x_2 = c_l_lean_html_syntax_html_x25_closed_6();
+        f_l_lean_parser_andthen(x_2.clone(), x_1.clone())
+    });
+    V.get().clone()
+}
+
 /// `Lean.Html.Syntax.interp.formatter._closed_0`
-pub(crate) fn c_l_lean_html_syntax_interp_formatter_closed_0() -> lean_obj::Obj {
+pub fn c_l_lean_html_syntax_interp_formatter_closed_0() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("Lean")));
     V.get().clone()
 }
 
 /// `Lean.Html.Syntax.interp.formatter._closed_1`
-pub(crate) fn c_l_lean_html_syntax_interp_formatter_closed_1() -> lean_obj::Obj {
+pub fn c_l_lean_html_syntax_interp_formatter_closed_1() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("Html")));
     V.get().clone()
 }
 
 /// `Lean.Html.Syntax.interp.formatter._closed_2`
-pub(crate) fn c_l_lean_html_syntax_interp_formatter_closed_2() -> lean_obj::Obj {
+pub fn c_l_lean_html_syntax_interp_formatter_closed_2() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("Syntax")));
     V.get().clone()
 }
 
+/// `Lean.Html.Syntax.interp.formatter._closed_5`
+pub fn c_l_lean_html_syntax_interp_formatter_closed_5() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("{")));
+    V.get().clone()
+}
+
+/// `Lean.Html.Syntax.interpWith.formatter._closed_1`
+pub fn c_l_lean_html_syntax_interpwith_formatter_closed_1() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("}")));
+    V.get().clone()
+}
+
+/// `Lean.Html.Syntax.tagName`
+pub fn c_l_lean_html_syntax_tagname() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| c_l_lean_html_syntax_tagname_closed_3());
+    V.get().clone()
+}
+
+/// `Lean.Html.Syntax.tagName._closed_0`
+pub fn c_l_lean_html_syntax_tagname_closed_0() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        lean_obj::Value::into_obj(p_l_lean_html_syntax_tagname_lam_0_boxed_0())
+    });
+    V.get().clone()
+}
+
+/// `Lean.Html.Syntax.tagName._closed_1`
+pub fn c_l_lean_html_syntax_tagname_closed_1() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("tag name")));
+    V.get().clone()
+}
+
+/// `Lean.Html.Syntax.tagName._closed_2`
+pub fn c_l_lean_html_syntax_tagname_closed_2() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        lean_obj::Value::into_obj(
+            p_l_private_lean_data_html_syntax_0_lean_html_syntax_tagname_istagnamechar_boxed_0(),
+        )
+    });
+    V.get().clone()
+}
+
+/// `Lean.Html.Syntax.tagName._closed_3`
+pub fn c_l_lean_html_syntax_tagname_closed_3() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_html_syntax_tagname_closed_2();
+        let x_2 = c_l_lean_html_syntax_tagname_closed_0();
+        let x_3 = c_l_lean_html_syntax_tagname_closed_1();
+        let x_4 = c_l_lean_html_syntax_tagname_formatter_closed_1();
+        f_l_private_lean_data_html_syntax_0_lean_html_syntax_parsefirstmany(
+            x_4.clone(),
+            x_3.clone(),
+            x_2.clone(),
+            x_1.clone(),
+        )
+    });
+    V.get().clone()
+}
+
 /// `Lean.Html.Syntax.tagName.formatter._closed_0`
-pub(crate) fn c_l_lean_html_syntax_tagname_formatter_closed_0() -> lean_obj::Obj {
+pub fn c_l_lean_html_syntax_tagname_formatter_closed_0() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("tagName")));
     V.get().clone()
 }
 
 /// `Lean.Html.Syntax.tagName.formatter._closed_1`
-pub(crate) fn c_l_lean_html_syntax_tagname_formatter_closed_1() -> lean_obj::Obj {
+pub fn c_l_lean_html_syntax_tagname_formatter_closed_1() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_html_syntax_tagname_formatter_closed_0();
         let x_2 = c_l_lean_html_syntax_interp_formatter_closed_2();
@@ -530,21 +1400,28 @@ pub(crate) fn c_l_lean_html_syntax_tagname_formatter_closed_1() -> lean_obj::Obj
 }
 
 /// `Lean.Html.Syntax.tagNameKind`
-pub(crate) fn c_l_lean_html_syntax_tagnamekind() -> lean_obj::Obj {
+pub fn c_l_lean_html_syntax_tagnamekind() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| c_l_lean_html_syntax_tagname_formatter_closed_1());
     V.get().clone()
 }
 
+/// `Lean.Html.Syntax.text`
+pub fn c_l_lean_html_syntax_text() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| c_l_lean_html_syntax_text_closed_4());
+    V.get().clone()
+}
+
 /// `Lean.Html.Syntax.text._closed_0`
-pub(crate) fn c_l_lean_html_syntax_text_closed_0() -> lean_obj::Obj {
+pub fn c_l_lean_html_syntax_text_closed_0() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("text")));
     V.get().clone()
 }
 
 /// `Lean.Html.Syntax.text._closed_1`
-pub(crate) fn c_l_lean_html_syntax_text_closed_1() -> lean_obj::Obj {
+pub fn c_l_lean_html_syntax_text_closed_1() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_html_syntax_text_closed_0();
         let x_2 = c_l_lean_html_syntax_interp_formatter_closed_2();
@@ -555,50 +1432,79 @@ pub(crate) fn c_l_lean_html_syntax_text_closed_1() -> lean_obj::Obj {
     V.get().clone()
 }
 
+/// `Lean.Html.Syntax.text._closed_2`
+pub fn c_l_lean_html_syntax_text_closed_2() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_html_syntax_text_closed_1();
+        lean_obj::Value::into_obj(p_l_lean_html_syntax_text_lam_2_1(x_1.clone()))
+    });
+    V.get().clone()
+}
+
+/// `Lean.Html.Syntax.text._closed_3`
+pub fn c_l_lean_html_syntax_text_closed_3() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_private_lean_data_html_syntax_0_lean_html_syntax_parsefirstmany_closed_2();
+        let x_2 = c_l_lean_html_syntax_text_closed_1();
+        f_l_lean_parser_nodeinfo(x_2.clone(), x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `Lean.Html.Syntax.text._closed_4`
+pub fn c_l_lean_html_syntax_text_closed_4() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_html_syntax_text_closed_2();
+        let x_2 = c_l_lean_html_syntax_text_closed_3();
+        lean_obj::Obj::new_ctor(0, [x_2.clone(), x_1.clone()], 0).finish()
+    });
+    V.get().clone()
+}
+
 /// `Lean.Html.Syntax.textKind`
-pub(crate) fn c_l_lean_html_syntax_textkind() -> lean_obj::Obj {
+pub fn c_l_lean_html_syntax_textkind() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| c_l_lean_html_syntax_text_closed_1());
     V.get().clone()
 }
 
 /// `Lean.instAppendLeanOptions`
-pub(crate) fn c_l_lean_instappendleanoptions() -> lean_obj::Obj {
+pub fn c_l_lean_instappendleanoptions() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| c_l_lean_instappendleanoptions_closed_0());
     V.get().clone()
 }
 
 /// `Lean.instAppendLeanOptions._closed_0`
-pub(crate) fn c_l_lean_instappendleanoptions_closed_0() -> lean_obj::Obj {
+pub fn c_l_lean_instappendleanoptions_closed_0() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(p_l_lean_leanoptions_append_0()));
     V.get().clone()
 }
 
 /// `Lean.instBEqData`
-pub(crate) fn c_l_lean_instbeqdata() -> lean_obj::Obj {
+pub fn c_l_lean_instbeqdata() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| c_l_lean_instbeqdata_closed_0());
     V.get().clone()
 }
 
 /// `Lean.instBEqData._closed_0`
-pub(crate) fn c_l_lean_instbeqdata_closed_0() -> lean_obj::Obj {
+pub fn c_l_lean_instbeqdata_closed_0() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(p_l_uint64_deceq_boxed_0()));
     V.get().clone()
 }
 
 /// `Lean.instBEqLocalInstance`
-pub(crate) fn c_l_lean_instbeqlocalinstance() -> lean_obj::Obj {
+pub fn c_l_lean_instbeqlocalinstance() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| c_l_lean_instbeqlocalinstance_closed_0());
     V.get().clone()
 }
 
 /// `Lean.instBEqLocalInstance._closed_0`
-pub(crate) fn c_l_lean_instbeqlocalinstance_closed_0() -> lean_obj::Obj {
+pub fn c_l_lean_instbeqlocalinstance_closed_0() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         lean_obj::Value::into_obj(p_l_lean_instbeqlocalinstance_lam_0_boxed_0())
     });
@@ -606,14 +1512,14 @@ pub(crate) fn c_l_lean_instbeqlocalinstance_closed_0() -> lean_obj::Obj {
 }
 
 /// `Lean.instCoeBoolDataValue`
-pub(crate) fn c_l_lean_instcoebooldatavalue() -> lean_obj::Obj {
+pub fn c_l_lean_instcoebooldatavalue() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| c_l_lean_instcoebooldatavalue_closed_0());
     V.get().clone()
 }
 
 /// `Lean.instCoeBoolDataValue._closed_0`
-pub(crate) fn c_l_lean_instcoebooldatavalue_closed_0() -> lean_obj::Obj {
+pub fn c_l_lean_instcoebooldatavalue_closed_0() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         lean_obj::Value::into_obj(p_l_lean_instcoebooldatavalue_lam_0_boxed_0())
     });
@@ -621,14 +1527,14 @@ pub(crate) fn c_l_lean_instcoebooldatavalue_closed_0() -> lean_obj::Obj {
 }
 
 /// `Lean.instCoeBoolLeanOptionValue`
-pub(crate) fn c_l_lean_instcoeboolleanoptionvalue() -> lean_obj::Obj {
+pub fn c_l_lean_instcoeboolleanoptionvalue() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| c_l_lean_instcoeboolleanoptionvalue_closed_0());
     V.get().clone()
 }
 
 /// `Lean.instCoeBoolLeanOptionValue._closed_0`
-pub(crate) fn c_l_lean_instcoeboolleanoptionvalue_closed_0() -> lean_obj::Obj {
+pub fn c_l_lean_instcoeboolleanoptionvalue_closed_0() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         lean_obj::Value::into_obj(p_l_lean_instcoeboolleanoptionvalue_lam_0_boxed_0())
     });
@@ -636,14 +1542,14 @@ pub(crate) fn c_l_lean_instcoeboolleanoptionvalue_closed_0() -> lean_obj::Obj {
 }
 
 /// `Lean.instCoeExprExprStructEq`
-pub(crate) fn c_l_lean_instcoeexprexprstructeq() -> lean_obj::Obj {
+pub fn c_l_lean_instcoeexprexprstructeq() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| c_l_lean_instcoeexprexprstructeq_closed_0());
     V.get().clone()
 }
 
 /// `Lean.instCoeExprExprStructEq._closed_0`
-pub(crate) fn c_l_lean_instcoeexprexprstructeq_closed_0() -> lean_obj::Obj {
+pub fn c_l_lean_instcoeexprexprstructeq_closed_0() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         lean_obj::Value::into_obj(p_l_lean_instcoeexprexprstructeq_lam_0_boxed_0())
     });
@@ -651,14 +1557,14 @@ pub(crate) fn c_l_lean_instcoeexprexprstructeq_closed_0() -> lean_obj::Obj {
 }
 
 /// `Lean.instCoeIntDataValue`
-pub(crate) fn c_l_lean_instcoeintdatavalue() -> lean_obj::Obj {
+pub fn c_l_lean_instcoeintdatavalue() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| c_l_lean_instcoeintdatavalue_closed_0());
     V.get().clone()
 }
 
 /// `Lean.instCoeIntDataValue._closed_0`
-pub(crate) fn c_l_lean_instcoeintdatavalue_closed_0() -> lean_obj::Obj {
+pub fn c_l_lean_instcoeintdatavalue_closed_0() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         lean_obj::Value::into_obj(p_l_lean_instcoeintdatavalue_lam_0_0())
     });
@@ -666,14 +1572,14 @@ pub(crate) fn c_l_lean_instcoeintdatavalue_closed_0() -> lean_obj::Obj {
 }
 
 /// `Lean.instCoeNameDataValue`
-pub(crate) fn c_l_lean_instcoenamedatavalue() -> lean_obj::Obj {
+pub fn c_l_lean_instcoenamedatavalue() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| c_l_lean_instcoenamedatavalue_closed_0());
     V.get().clone()
 }
 
 /// `Lean.instCoeNameDataValue._closed_0`
-pub(crate) fn c_l_lean_instcoenamedatavalue_closed_0() -> lean_obj::Obj {
+pub fn c_l_lean_instcoenamedatavalue_closed_0() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         lean_obj::Value::into_obj(p_l_lean_instcoenamedatavalue_lam_0_0())
     });
@@ -681,14 +1587,14 @@ pub(crate) fn c_l_lean_instcoenamedatavalue_closed_0() -> lean_obj::Obj {
 }
 
 /// `Lean.instCoeNatDataValue`
-pub(crate) fn c_l_lean_instcoenatdatavalue() -> lean_obj::Obj {
+pub fn c_l_lean_instcoenatdatavalue() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| c_l_lean_instcoenatdatavalue_closed_0());
     V.get().clone()
 }
 
 /// `Lean.instCoeNatDataValue._closed_0`
-pub(crate) fn c_l_lean_instcoenatdatavalue_closed_0() -> lean_obj::Obj {
+pub fn c_l_lean_instcoenatdatavalue_closed_0() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         lean_obj::Value::into_obj(p_l_lean_instcoenatdatavalue_lam_0_0())
     });
@@ -696,14 +1602,14 @@ pub(crate) fn c_l_lean_instcoenatdatavalue_closed_0() -> lean_obj::Obj {
 }
 
 /// `Lean.instCoeNatLeanOptionValue`
-pub(crate) fn c_l_lean_instcoenatleanoptionvalue() -> lean_obj::Obj {
+pub fn c_l_lean_instcoenatleanoptionvalue() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| c_l_lean_instcoenatleanoptionvalue_closed_0());
     V.get().clone()
 }
 
 /// `Lean.instCoeNatLeanOptionValue._closed_0`
-pub(crate) fn c_l_lean_instcoenatleanoptionvalue_closed_0() -> lean_obj::Obj {
+pub fn c_l_lean_instcoenatleanoptionvalue_closed_0() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         lean_obj::Value::into_obj(p_l_lean_instcoenatleanoptionvalue_lam_0_0())
     });
@@ -711,14 +1617,14 @@ pub(crate) fn c_l_lean_instcoenatleanoptionvalue_closed_0() -> lean_obj::Obj {
 }
 
 /// `Lean.instCoeStringDataValue`
-pub(crate) fn c_l_lean_instcoestringdatavalue() -> lean_obj::Obj {
+pub fn c_l_lean_instcoestringdatavalue() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| c_l_lean_instcoestringdatavalue_closed_0());
     V.get().clone()
 }
 
 /// `Lean.instCoeStringDataValue._closed_0`
-pub(crate) fn c_l_lean_instcoestringdatavalue_closed_0() -> lean_obj::Obj {
+pub fn c_l_lean_instcoestringdatavalue_closed_0() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         lean_obj::Value::into_obj(p_l_lean_instcoestringdatavalue_lam_0_0())
     });
@@ -726,14 +1632,14 @@ pub(crate) fn c_l_lean_instcoestringdatavalue_closed_0() -> lean_obj::Obj {
 }
 
 /// `Lean.instCoeStringLeanOptionValue`
-pub(crate) fn c_l_lean_instcoestringleanoptionvalue() -> lean_obj::Obj {
+pub fn c_l_lean_instcoestringleanoptionvalue() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| c_l_lean_instcoestringleanoptionvalue_closed_0());
     V.get().clone()
 }
 
 /// `Lean.instCoeStringLeanOptionValue._closed_0`
-pub(crate) fn c_l_lean_instcoestringleanoptionvalue_closed_0() -> lean_obj::Obj {
+pub fn c_l_lean_instcoestringleanoptionvalue_closed_0() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         lean_obj::Value::into_obj(p_l_lean_instcoestringleanoptionvalue_lam_0_0())
     });
@@ -741,29 +1647,50 @@ pub(crate) fn c_l_lean_instcoestringleanoptionvalue_closed_0() -> lean_obj::Obj 
 }
 
 /// `Lean.instCoeSyntaxDataValue`
-pub(crate) fn c_l_lean_instcoesyntaxdatavalue() -> lean_obj::Obj {
+pub fn c_l_lean_instcoesyntaxdatavalue() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| c_l_lean_instcoesyntaxdatavalue_closed_0());
     V.get().clone()
 }
 
 /// `Lean.instCoeSyntaxDataValue._closed_0`
-pub(crate) fn c_l_lean_instcoesyntaxdatavalue_closed_0() -> lean_obj::Obj {
+pub fn c_l_lean_instcoesyntaxdatavalue_closed_0() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         lean_obj::Value::into_obj(p_l_lean_instcoesyntaxdatavalue_lam_0_0())
     });
     V.get().clone()
 }
 
+/// `Lean.instEmptyCollectionLeanOptions`
+pub fn c_l_lean_instemptycollectionleanoptions() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Obj::boxed(1));
+    V.get().clone()
+}
+
+/// `Lean.instEmptyCollectionLMVarIdSet`
+pub fn c_l_lean_instemptycollectionlmvaridset() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Obj::boxed(1));
+    V.get().clone()
+}
+
+/// `Lean.instEmptyCollectionLMVarIdSet._aux_1`
+pub fn c_l_lean_instemptycollectionlmvaridset_aux_1() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Obj::boxed(1));
+    V.get().clone()
+}
+
 /// `Lean.instFromJsonLeanOptions`
-pub(crate) fn c_l_lean_instfromjsonleanoptions() -> lean_obj::Obj {
+pub fn c_l_lean_instfromjsonleanoptions() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| c_l_lean_instfromjsonleanoptions_closed_0());
     V.get().clone()
 }
 
 /// `Lean.instFromJsonLeanOptions._closed_0`
-pub(crate) fn c_l_lean_instfromjsonleanoptions_closed_0() -> lean_obj::Obj {
+pub fn c_l_lean_instfromjsonleanoptions_closed_0() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_instfromjsonleanoptionvalue_closed_0();
         lean_obj::Value::into_obj(p_l_lean_instfromjsonleanoptions_lam_0_1(x_1.clone()))
@@ -772,14 +1699,14 @@ pub(crate) fn c_l_lean_instfromjsonleanoptions_closed_0() -> lean_obj::Obj {
 }
 
 /// `Lean.instFromJsonLeanOptionValue`
-pub(crate) fn c_l_lean_instfromjsonleanoptionvalue() -> lean_obj::Obj {
+pub fn c_l_lean_instfromjsonleanoptionvalue() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| c_l_lean_instfromjsonleanoptionvalue_closed_0());
     V.get().clone()
 }
 
 /// `Lean.instFromJsonLeanOptionValue._closed_0`
-pub(crate) fn c_l_lean_instfromjsonleanoptionvalue_closed_0() -> lean_obj::Obj {
+pub fn c_l_lean_instfromjsonleanoptionvalue_closed_0() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         lean_obj::Value::into_obj(p_l_lean_instfromjsonleanoptionvalue_lam_0_0())
     });
@@ -787,14 +1714,14 @@ pub(crate) fn c_l_lean_instfromjsonleanoptionvalue_closed_0() -> lean_obj::Obj {
 }
 
 /// `Lean.instHAppendLeanOptionsArrayLeanOption`
-pub(crate) fn c_l_lean_insthappendleanoptionsarrayleanoption() -> lean_obj::Obj {
+pub fn c_l_lean_insthappendleanoptionsarrayleanoption() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| c_l_lean_insthappendleanoptionsarrayleanoption_closed_0());
     V.get().clone()
 }
 
 /// `Lean.instHAppendLeanOptionsArrayLeanOption._closed_0`
-pub(crate) fn c_l_lean_insthappendleanoptionsarrayleanoption_closed_0() -> lean_obj::Obj {
+pub fn c_l_lean_insthappendleanoptionsarrayleanoption_closed_0() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         lean_obj::Value::into_obj(p_l_lean_leanoptions_appendarray_boxed_0())
     });
@@ -802,42 +1729,42 @@ pub(crate) fn c_l_lean_insthappendleanoptionsarrayleanoption_closed_0() -> lean_
 }
 
 /// `Lean.instHashableBinderInfo`
-pub(crate) fn c_l_lean_insthashablebinderinfo() -> lean_obj::Obj {
+pub fn c_l_lean_insthashablebinderinfo() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| c_l_lean_insthashablebinderinfo_closed_0());
     V.get().clone()
 }
 
 /// `Lean.instHashableBinderInfo._closed_0`
-pub(crate) fn c_l_lean_insthashablebinderinfo_closed_0() -> lean_obj::Obj {
+pub fn c_l_lean_insthashablebinderinfo_closed_0() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(p_l_lean_binderinfo_hash_boxed_0()));
     V.get().clone()
 }
 
 /// `Lean.instHashableLiteral`
-pub(crate) fn c_l_lean_insthashableliteral() -> lean_obj::Obj {
+pub fn c_l_lean_insthashableliteral() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| c_l_lean_insthashableliteral_closed_0());
     V.get().clone()
 }
 
 /// `Lean.instHashableLiteral._closed_0`
-pub(crate) fn c_l_lean_insthashableliteral_closed_0() -> lean_obj::Obj {
+pub fn c_l_lean_insthashableliteral_closed_0() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(p_l_lean_literal_hash_boxed_0()));
     V.get().clone()
 }
 
 /// `Lean.instHashableLocalInstance`
-pub(crate) fn c_l_lean_insthashablelocalinstance() -> lean_obj::Obj {
+pub fn c_l_lean_insthashablelocalinstance() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| c_l_lean_insthashablelocalinstance_closed_0());
     V.get().clone()
 }
 
 /// `Lean.instHashableLocalInstance._closed_0`
-pub(crate) fn c_l_lean_insthashablelocalinstance_closed_0() -> lean_obj::Obj {
+pub fn c_l_lean_insthashablelocalinstance_closed_0() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         lean_obj::Value::into_obj(p_l_lean_insthashablelocalinstance_lam_0_boxed_0())
     });
@@ -845,8 +1772,7 @@ pub(crate) fn c_l_lean_insthashablelocalinstance_closed_0() -> lean_obj::Obj {
 }
 
 /// `Lean.instImpl._@.Lean.Data.Html.Basic.2686543190._hygCtx._hyg.140`
-pub(crate) fn c_l_lean_instimpl_00_x40_lean_data_html_basic_2686543190_hygctx_hyg_140()
--> lean_obj::Obj {
+pub fn c_l_lean_instimpl_00_x40_lean_data_html_basic_2686543190_hygctx_hyg_140() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         c_l_lean_instimpl_closed_2_00_x40_lean_data_html_basic_2686543190_hygctx_hyg_140()
     });
@@ -854,7 +1780,7 @@ pub(crate) fn c_l_lean_instimpl_00_x40_lean_data_html_basic_2686543190_hygctx_hy
 }
 
 /// `Lean.instImpl._@.Lean.Message.4238524789._hygCtx._hyg.139`
-pub(crate) fn c_l_lean_instimpl_00_x40_lean_message_4238524789_hygctx_hyg_139() -> lean_obj::Obj {
+pub fn c_l_lean_instimpl_00_x40_lean_message_4238524789_hygctx_hyg_139() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         c_l_lean_instimpl_closed_2_00_x40_lean_message_4238524789_hygctx_hyg_139()
     });
@@ -862,7 +1788,7 @@ pub(crate) fn c_l_lean_instimpl_00_x40_lean_message_4238524789_hygctx_hyg_139() 
 }
 
 /// `Lean.instImpl._closed_0._@.Lean.Data.Html.Basic.2686543190._hygCtx._hyg.140`
-pub(crate) fn c_l_lean_instimpl_closed_0_00_x40_lean_data_html_basic_2686543190_hygctx_hyg_140()
+pub fn c_l_lean_instimpl_closed_0_00_x40_lean_data_html_basic_2686543190_hygctx_hyg_140()
 -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("Lean")));
@@ -870,15 +1796,14 @@ pub(crate) fn c_l_lean_instimpl_closed_0_00_x40_lean_data_html_basic_2686543190_
 }
 
 /// `Lean.instImpl._closed_0._@.Lean.Message.4238524789._hygCtx._hyg.139`
-pub(crate) fn c_l_lean_instimpl_closed_0_00_x40_lean_message_4238524789_hygctx_hyg_139()
--> lean_obj::Obj {
+pub fn c_l_lean_instimpl_closed_0_00_x40_lean_message_4238524789_hygctx_hyg_139() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("Lean")));
     V.get().clone()
 }
 
 /// `Lean.instImpl._closed_1._@.Lean.Data.Html.Basic.2686543190._hygCtx._hyg.140`
-pub(crate) fn c_l_lean_instimpl_closed_1_00_x40_lean_data_html_basic_2686543190_hygctx_hyg_140()
+pub fn c_l_lean_instimpl_closed_1_00_x40_lean_data_html_basic_2686543190_hygctx_hyg_140()
 -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("Html")));
@@ -886,8 +1811,7 @@ pub(crate) fn c_l_lean_instimpl_closed_1_00_x40_lean_data_html_basic_2686543190_
 }
 
 /// `Lean.instImpl._closed_1._@.Lean.Message.4238524789._hygCtx._hyg.139`
-pub(crate) fn c_l_lean_instimpl_closed_1_00_x40_lean_message_4238524789_hygctx_hyg_139()
--> lean_obj::Obj {
+pub fn c_l_lean_instimpl_closed_1_00_x40_lean_message_4238524789_hygctx_hyg_139() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         lean_obj::Value::into_obj(lean_obj::LString::new("MessageData"))
     });
@@ -895,7 +1819,7 @@ pub(crate) fn c_l_lean_instimpl_closed_1_00_x40_lean_message_4238524789_hygctx_h
 }
 
 /// `Lean.instImpl._closed_2._@.Lean.Data.Html.Basic.2686543190._hygCtx._hyg.140`
-pub(crate) fn c_l_lean_instimpl_closed_2_00_x40_lean_data_html_basic_2686543190_hygctx_hyg_140()
+pub fn c_l_lean_instimpl_closed_2_00_x40_lean_data_html_basic_2686543190_hygctx_hyg_140()
 -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 =
@@ -908,8 +1832,7 @@ pub(crate) fn c_l_lean_instimpl_closed_2_00_x40_lean_data_html_basic_2686543190_
 }
 
 /// `Lean.instImpl._closed_2._@.Lean.Message.4238524789._hygCtx._hyg.139`
-pub(crate) fn c_l_lean_instimpl_closed_2_00_x40_lean_message_4238524789_hygctx_hyg_139()
--> lean_obj::Obj {
+pub fn c_l_lean_instimpl_closed_2_00_x40_lean_message_4238524789_hygctx_hyg_139() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_instimpl_closed_1_00_x40_lean_message_4238524789_hygctx_hyg_139();
         let x_2 = c_l_lean_instimpl_closed_0_00_x40_lean_message_4238524789_hygctx_hyg_139();
@@ -918,22 +1841,99 @@ pub(crate) fn c_l_lean_instimpl_closed_2_00_x40_lean_message_4238524789_hygctx_h
     V.get().clone()
 }
 
+/// `Lean.instInhabitedData`
+pub fn c_l_lean_instinhabiteddata() -> u64 {
+    0u64
+}
+
+/// `Lean.instInhabitedData._aux_1`
+pub fn c_l_lean_instinhabiteddata_aux_1() -> u64 {
+    0u64
+}
+
+/// `Lean.instInhabitedMetavarContext`
+pub fn c_l_lean_instinhabitedmetavarcontext() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| c_l_lean_instinhabitedmetavarcontext_closed_2());
+    V.get().clone()
+}
+
+/// `Lean.instInhabitedMetavarContext._closed_0`
+pub fn c_l_lean_instinhabitedmetavarcontext_closed_0() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        f_l_lean_persistenthashmap_mkemptyentriesarray_redarg(lean_obj::Obj::boxed(0))
+    });
+    V.get().clone()
+}
+
+/// `Lean.instInhabitedMetavarContext._closed_1`
+pub fn c_l_lean_instinhabitedmetavarcontext_closed_1() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_instinhabitedmetavarcontext_closed_0();
+        lean_obj::Obj::new_ctor(0, [x_1.clone()], 0).finish()
+    });
+    V.get().clone()
+}
+
+/// `Lean.instInhabitedMetavarContext._closed_2`
+pub fn c_l_lean_instinhabitedmetavarcontext_closed_2() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = lean_obj::Obj::boxed(0);
+        let x_2 = c_l_lean_instinhabitedmetavarcontext_closed_1();
+        let x_3 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(0));
+        lean_obj::Obj::new_ctor(
+            0,
+            [
+                x_3.clone(),
+                x_3.clone(),
+                x_3.clone(),
+                x_3.clone(),
+                x_2.clone(),
+                x_2.clone(),
+                x_2.clone(),
+                x_2.clone(),
+                x_2.clone(),
+                x_2.clone(),
+                x_2.clone(),
+                x_1.clone(),
+            ],
+            0,
+        )
+        .finish()
+    });
+    V.get().clone()
+}
+
+/// `Lean.instInhabitedOptionDecls`
+pub fn c_l_lean_instinhabitedoptiondecls() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Obj::boxed(1));
+    V.get().clone()
+}
+
+/// `Lean.instLTLiteral`
+pub fn c_l_lean_instltliteral() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Obj::boxed(0));
+    V.get().clone()
+}
+
 /// `Lean.instReprData`
-pub(crate) fn c_l_lean_instreprdata() -> lean_obj::Obj {
+pub fn c_l_lean_instreprdata() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| c_l_lean_instreprdata_closed_0());
     V.get().clone()
 }
 
 /// `Lean.instReprData_1`
-pub(crate) fn c_l_lean_instreprdata_1() -> lean_obj::Obj {
+pub fn c_l_lean_instreprdata_1() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| c_l_lean_instreprdata_1_closed_0());
     V.get().clone()
 }
 
 /// `Lean.instReprData_1._closed_0`
-pub(crate) fn c_l_lean_instreprdata_1_closed_0() -> lean_obj::Obj {
+pub fn c_l_lean_instreprdata_1_closed_0() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         lean_obj::Value::into_obj(p_l_lean_instreprdata_1_lam_0_boxed_0())
     });
@@ -941,7 +1941,7 @@ pub(crate) fn c_l_lean_instreprdata_1_closed_0() -> lean_obj::Obj {
 }
 
 /// `Lean.instReprData._closed_0`
-pub(crate) fn c_l_lean_instreprdata_closed_0() -> lean_obj::Obj {
+pub fn c_l_lean_instreprdata_closed_0() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(
             || lean_obj::Value::into_obj(p_l_lean_instreprdata_lam_0_boxed_0()),
@@ -950,49 +1950,197 @@ pub(crate) fn c_l_lean_instreprdata_closed_0() -> lean_obj::Obj {
 }
 
 /// `Lean.instReprFVarId`
-pub(crate) fn c_l_lean_instreprfvarid() -> lean_obj::Obj {
+pub fn c_l_lean_instreprfvarid() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| c_l_lean_instreprfvarid_closed_0());
     V.get().clone()
 }
 
 /// `Lean.instReprFVarId._closed_0`
-pub(crate) fn c_l_lean_instreprfvarid_closed_0() -> lean_obj::Obj {
+pub fn c_l_lean_instreprfvarid_closed_0() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(p_l_lean_name_reprprec_boxed_0()));
     V.get().clone()
 }
 
 /// `Lean.instReprLMVarId`
-pub(crate) fn c_l_lean_instreprlmvarid() -> lean_obj::Obj {
+pub fn c_l_lean_instreprlmvarid() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| c_l_lean_instreprlmvarid_closed_0());
     V.get().clone()
 }
 
 /// `Lean.instReprLMVarId._closed_0`
-pub(crate) fn c_l_lean_instreprlmvarid_closed_0() -> lean_obj::Obj {
+pub fn c_l_lean_instreprlmvarid_closed_0() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(p_l_lean_name_reprprec_boxed_0()));
     V.get().clone()
 }
 
 /// `Lean.instReprMVarId`
-pub(crate) fn c_l_lean_instreprmvarid() -> lean_obj::Obj {
+pub fn c_l_lean_instreprmvarid() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| c_l_lean_instreprfvarid_closed_0());
     V.get().clone()
 }
 
+/// `Lean.instToExprDeclarationRange`
+pub fn c_l_lean_insttoexprdeclarationrange() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| c_l_lean_insttoexprdeclarationrange_closed_3());
+    V.get().clone()
+}
+
+/// `Lean.instToExprDeclarationRange._closed_0`
+pub fn c_l_lean_insttoexprdeclarationrange_closed_0() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        lean_obj::Value::into_obj(p_l_lean_insttoexprdeclarationrange_lam_0_0())
+    });
+    V.get().clone()
+}
+
+/// `Lean.instToExprDeclarationRange._closed_1`
+pub fn c_l_lean_insttoexprdeclarationrange_closed_1() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_insttoexprdeclarationrange_lam_0_closed_1();
+        let x_2 = c_l_lean_insttoexprdeclarationrange_lam_0_closed_0();
+        f_l_lean_name_mkstr2(x_2.clone(), x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `Lean.instToExprDeclarationRange._closed_2`
+pub fn c_l_lean_insttoexprdeclarationrange_closed_2() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = lean_obj::Obj::boxed(0);
+        let x_2 = c_l_lean_insttoexprdeclarationrange_closed_1();
+        f_l_lean_mkconst(x_2.clone(), x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `Lean.instToExprDeclarationRange._closed_3`
+pub fn c_l_lean_insttoexprdeclarationrange_closed_3() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_insttoexprdeclarationrange_closed_2();
+        let x_2 = c_l_lean_insttoexprdeclarationrange_closed_0();
+        lean_obj::Obj::new_ctor(0, [x_2.clone(), x_1.clone()], 0).finish()
+    });
+    V.get().clone()
+}
+
+/// `Lean.instToExprDeclarationRange._lam_0._closed_0`
+pub fn c_l_lean_insttoexprdeclarationrange_lam_0_closed_0() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("Lean")));
+    V.get().clone()
+}
+
+/// `Lean.instToExprDeclarationRange._lam_0._closed_1`
+pub fn c_l_lean_insttoexprdeclarationrange_lam_0_closed_1() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        lean_obj::Value::into_obj(lean_obj::LString::new("DeclarationRange"))
+    });
+    V.get().clone()
+}
+
+/// `Lean.instToExprDeclarationRanges`
+pub fn c_l_lean_insttoexprdeclarationranges() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| c_l_lean_insttoexprdeclarationranges_closed_3());
+    V.get().clone()
+}
+
+/// `Lean.instToExprDeclarationRanges._closed_0`
+pub fn c_l_lean_insttoexprdeclarationranges_closed_0() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        lean_obj::Value::into_obj(p_l_lean_insttoexprdeclarationranges_lam_0_0())
+    });
+    V.get().clone()
+}
+
+/// `Lean.instToExprDeclarationRanges._closed_1`
+pub fn c_l_lean_insttoexprdeclarationranges_closed_1() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_insttoexprdeclarationranges_lam_0_closed_0();
+        let x_2 = c_l_lean_insttoexprdeclarationrange_lam_0_closed_0();
+        f_l_lean_name_mkstr2(x_2.clone(), x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `Lean.instToExprDeclarationRanges._closed_2`
+pub fn c_l_lean_insttoexprdeclarationranges_closed_2() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = lean_obj::Obj::boxed(0);
+        let x_2 = c_l_lean_insttoexprdeclarationranges_closed_1();
+        f_l_lean_mkconst(x_2.clone(), x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `Lean.instToExprDeclarationRanges._closed_3`
+pub fn c_l_lean_insttoexprdeclarationranges_closed_3() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_insttoexprdeclarationranges_closed_2();
+        let x_2 = c_l_lean_insttoexprdeclarationranges_closed_0();
+        lean_obj::Obj::new_ctor(0, [x_2.clone(), x_1.clone()], 0).finish()
+    });
+    V.get().clone()
+}
+
+/// `Lean.instToExprDeclarationRanges._lam_0._closed_0`
+pub fn c_l_lean_insttoexprdeclarationranges_lam_0_closed_0() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        lean_obj::Value::into_obj(lean_obj::LString::new("DeclarationRanges"))
+    });
+    V.get().clone()
+}
+
+/// `Lean.instToExprHtml`
+pub fn c_l_lean_insttoexprhtml() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| c_l_lean_insttoexprhtml_closed_1());
+    V.get().clone()
+}
+
+/// `Lean.instToExprHtml._closed_0`
+pub fn c_l_lean_insttoexprhtml_closed_0() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(p_l_lean_insttoexprhtml_toexpr_0()));
+    V.get().clone()
+}
+
+/// `Lean.instToExprHtml._closed_1`
+pub fn c_l_lean_insttoexprhtml_closed_1() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_insttoexprhtml_toexpr_closed_24();
+        let x_2 = c_l_lean_insttoexprhtml_closed_0();
+        lean_obj::Obj::new_ctor(0, [x_2.clone(), x_1.clone()], 0).finish()
+    });
+    V.get().clone()
+}
+
+/// `Lean.instToExprHtml.toExpr._closed_24`
+pub fn c_l_lean_insttoexprhtml_toexpr_closed_24() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = lean_obj::Obj::boxed(0);
+        let x_2 =
+            c_l_lean_instimpl_closed_2_00_x40_lean_data_html_basic_2686543190_hygctx_hyg_140();
+        f_l_lean_expr_const_override(x_2.clone(), x_1.clone())
+    });
+    V.get().clone()
+}
+
 /// `Lean.instToFormatDataValue`
-pub(crate) fn c_l_lean_insttoformatdatavalue() -> lean_obj::Obj {
+pub fn c_l_lean_insttoformatdatavalue() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| c_l_lean_insttoformatdatavalue_closed_0());
     V.get().clone()
 }
 
 /// `Lean.instToFormatDataValue._closed_0`
-pub(crate) fn c_l_lean_insttoformatdatavalue_closed_0() -> lean_obj::Obj {
+pub fn c_l_lean_insttoformatdatavalue_closed_0() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         lean_obj::Value::into_obj(p_l_lean_insttoformatdatavalue_lam_0_0())
     });
@@ -1000,28 +2148,28 @@ pub(crate) fn c_l_lean_insttoformatdatavalue_closed_0() -> lean_obj::Obj {
 }
 
 /// `Lean.instToFormatKVMap`
-pub(crate) fn c_l_lean_insttoformatkvmap() -> lean_obj::Obj {
+pub fn c_l_lean_insttoformatkvmap() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| c_l_lean_insttoformatkvmap_closed_0());
     V.get().clone()
 }
 
 /// `Lean.instToFormatKVMap._closed_0`
-pub(crate) fn c_l_lean_insttoformatkvmap_closed_0() -> lean_obj::Obj {
+pub fn c_l_lean_insttoformatkvmap_closed_0() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(p_l_lean_formatkvmap_0()));
     V.get().clone()
 }
 
 /// `Lean.instToFormatProdNameDataValue`
-pub(crate) fn c_l_lean_insttoformatprodnamedatavalue() -> lean_obj::Obj {
+pub fn c_l_lean_insttoformatprodnamedatavalue() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| c_l_lean_insttoformatprodnamedatavalue_closed_0());
     V.get().clone()
 }
 
 /// `Lean.instToFormatProdNameDataValue._closed_0`
-pub(crate) fn c_l_lean_insttoformatprodnamedatavalue_closed_0() -> lean_obj::Obj {
+pub fn c_l_lean_insttoformatprodnamedatavalue_closed_0() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         lean_obj::Value::into_obj(p_l_lean_insttoformatprodnamedatavalue_lam_0_0())
     });
@@ -1029,14 +2177,14 @@ pub(crate) fn c_l_lean_insttoformatprodnamedatavalue_closed_0() -> lean_obj::Obj
 }
 
 /// `Lean.instToJsonLeanOptions`
-pub(crate) fn c_l_lean_insttojsonleanoptions() -> lean_obj::Obj {
+pub fn c_l_lean_insttojsonleanoptions() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| c_l_lean_insttojsonleanoptions_closed_0());
     V.get().clone()
 }
 
 /// `Lean.instToJsonLeanOptions._closed_0`
-pub(crate) fn c_l_lean_insttojsonleanoptions_closed_0() -> lean_obj::Obj {
+pub fn c_l_lean_insttojsonleanoptions_closed_0() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_insttojsonleanoptionvalue_closed_0();
         lean_obj::Value::into_obj(p_l_lean_insttojsonleanoptions_lam_0_1(x_1.clone()))
@@ -1045,14 +2193,14 @@ pub(crate) fn c_l_lean_insttojsonleanoptions_closed_0() -> lean_obj::Obj {
 }
 
 /// `Lean.instToJsonLeanOptionValue`
-pub(crate) fn c_l_lean_insttojsonleanoptionvalue() -> lean_obj::Obj {
+pub fn c_l_lean_insttojsonleanoptionvalue() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| c_l_lean_insttojsonleanoptionvalue_closed_0());
     V.get().clone()
 }
 
 /// `Lean.instToJsonLeanOptionValue._closed_0`
-pub(crate) fn c_l_lean_insttojsonleanoptionvalue_closed_0() -> lean_obj::Obj {
+pub fn c_l_lean_insttojsonleanoptionvalue_closed_0() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         lean_obj::Value::into_obj(p_l_lean_insttojsonleanoptionvalue_lam_0_0())
     });
@@ -1060,21 +2208,21 @@ pub(crate) fn c_l_lean_insttojsonleanoptionvalue_closed_0() -> lean_obj::Obj {
 }
 
 /// `Lean.instToStringDataValue`
-pub(crate) fn c_l_lean_insttostringdatavalue() -> lean_obj::Obj {
+pub fn c_l_lean_insttostringdatavalue() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| c_l_lean_insttostringdatavalue_closed_0());
     V.get().clone()
 }
 
 /// `Lean.instToStringDataValue._closed_0`
-pub(crate) fn c_l_lean_insttostringdatavalue_closed_0() -> lean_obj::Obj {
+pub fn c_l_lean_insttostringdatavalue_closed_0() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(p_l_lean_datavalue_str_0()));
     V.get().clone()
 }
 
 /// `Lean.instTypeNameHtml`
-pub(crate) fn c_l_lean_insttypenamehtml() -> lean_obj::Obj {
+pub fn c_l_lean_insttypenamehtml() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         c_l_lean_instimpl_00_x40_lean_data_html_basic_2686543190_hygctx_hyg_140()
     });
@@ -1082,14 +2230,14 @@ pub(crate) fn c_l_lean_insttypenamehtml() -> lean_obj::Obj {
 }
 
 /// `Lean.instValueLeanOptionValue`
-pub(crate) fn c_l_lean_instvalueleanoptionvalue() -> lean_obj::Obj {
+pub fn c_l_lean_instvalueleanoptionvalue() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| c_l_lean_instvalueleanoptionvalue_closed_2());
     V.get().clone()
 }
 
 /// `Lean.instValueLeanOptionValue._closed_0`
-pub(crate) fn c_l_lean_instvalueleanoptionvalue_closed_0() -> lean_obj::Obj {
+pub fn c_l_lean_instvalueleanoptionvalue_closed_0() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         lean_obj::Value::into_obj(p_l_lean_leanoptionvalue_todatavalue_0())
     });
@@ -1097,7 +2245,7 @@ pub(crate) fn c_l_lean_instvalueleanoptionvalue_closed_0() -> lean_obj::Obj {
 }
 
 /// `Lean.instValueLeanOptionValue._closed_1`
-pub(crate) fn c_l_lean_instvalueleanoptionvalue_closed_1() -> lean_obj::Obj {
+pub fn c_l_lean_instvalueleanoptionvalue_closed_1() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         lean_obj::Value::into_obj(p_l_lean_leanoptionvalue_ofdatavalue_x3f_0())
     });
@@ -1105,7 +2253,7 @@ pub(crate) fn c_l_lean_instvalueleanoptionvalue_closed_1() -> lean_obj::Obj {
 }
 
 /// `Lean.instValueLeanOptionValue._closed_2`
-pub(crate) fn c_l_lean_instvalueleanoptionvalue_closed_2() -> lean_obj::Obj {
+pub fn c_l_lean_instvalueleanoptionvalue_closed_2() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_instvalueleanoptionvalue_closed_1();
         let x_2 = c_l_lean_instvalueleanoptionvalue_closed_0();
@@ -1114,36 +2262,117 @@ pub(crate) fn c_l_lean_instvalueleanoptionvalue_closed_2() -> lean_obj::Obj {
     V.get().clone()
 }
 
+/// `Lean.Json.Parser.escapedChar._boxed_const_1`
+pub fn c_l_lean_json_parser_escapedchar_boxed_const_1() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = 65533u32;
+        lean_obj::Obj::boxed(x_1 as usize)
+    });
+    V.get().clone()
+}
+
+/// `Lean.Json.Parser.escapedChar._boxed_const_2`
+pub fn c_l_lean_json_parser_escapedchar_boxed_const_2() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = 9u32;
+        lean_obj::Obj::boxed(x_1 as usize)
+    });
+    V.get().clone()
+}
+
+/// `Lean.Json.Parser.escapedChar._boxed_const_3`
+pub fn c_l_lean_json_parser_escapedchar_boxed_const_3() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = 13u32;
+        lean_obj::Obj::boxed(x_1 as usize)
+    });
+    V.get().clone()
+}
+
+/// `Lean.Json.Parser.escapedChar._boxed_const_4`
+pub fn c_l_lean_json_parser_escapedchar_boxed_const_4() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = 10u32;
+        lean_obj::Obj::boxed(x_1 as usize)
+    });
+    V.get().clone()
+}
+
+/// `Lean.Json.Parser.escapedChar._boxed_const_5`
+pub fn c_l_lean_json_parser_escapedchar_boxed_const_5() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = 12u32;
+        lean_obj::Obj::boxed(x_1 as usize)
+    });
+    V.get().clone()
+}
+
+/// `Lean.Json.Parser.escapedChar._boxed_const_6`
+pub fn c_l_lean_json_parser_escapedchar_boxed_const_6() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = 8u32;
+        lean_obj::Obj::boxed(x_1 as usize)
+    });
+    V.get().clone()
+}
+
+/// `Lean.Json.Parser.escapedChar._boxed_const_7`
+pub fn c_l_lean_json_parser_escapedchar_boxed_const_7() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = 47u32;
+        lean_obj::Obj::boxed(x_1 as usize)
+    });
+    V.get().clone()
+}
+
+/// `Lean.Json.Parser.escapedChar._boxed_const_8`
+pub fn c_l_lean_json_parser_escapedchar_boxed_const_8() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = 34u32;
+        lean_obj::Obj::boxed(x_1 as usize)
+    });
+    V.get().clone()
+}
+
+/// `Lean.Json.Parser.escapedChar._boxed_const_9`
+pub fn c_l_lean_json_parser_escapedchar_boxed_const_9() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = 92u32;
+        lean_obj::Obj::boxed(x_1 as usize)
+    });
+    V.get().clone()
+}
+
 /// `Lean.KVMap.instBEq`
-pub(crate) fn c_l_lean_kvmap_instbeq() -> lean_obj::Obj {
+pub fn c_l_lean_kvmap_instbeq() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| c_l_lean_kvmap_instbeq_closed_0());
     V.get().clone()
 }
 
 /// `Lean.KVMap.instBEq._closed_0`
-pub(crate) fn c_l_lean_kvmap_instbeq_closed_0() -> lean_obj::Obj {
+pub fn c_l_lean_kvmap_instbeq_closed_0() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(p_l_lean_kvmap_eqv_boxed_0()));
     V.get().clone()
 }
 
 /// `Lean.KVMap.instToString`
-pub(crate) fn c_l_lean_kvmap_insttostring() -> lean_obj::Obj {
+pub fn c_l_lean_kvmap_insttostring() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| c_l_lean_kvmap_insttostring_closed_2());
     V.get().clone()
 }
 
 /// `Lean.KVMap.instToString._closed_0`
-pub(crate) fn c_l_lean_kvmap_insttostring_closed_0() -> lean_obj::Obj {
+pub fn c_l_lean_kvmap_insttostring_closed_0() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(p_l_lean_name_insttostring_lam_0_0()));
     V.get().clone()
 }
 
 /// `Lean.KVMap.instToString._closed_1`
-pub(crate) fn c_l_lean_kvmap_insttostring_closed_1() -> lean_obj::Obj {
+pub fn c_l_lean_kvmap_insttostring_closed_1() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_insttostringdatavalue_closed_0();
         let x_2 = c_l_lean_kvmap_insttostring_closed_0();
@@ -1156,7 +2385,7 @@ pub(crate) fn c_l_lean_kvmap_insttostring_closed_1() -> lean_obj::Obj {
 }
 
 /// `Lean.KVMap.instToString._closed_2`
-pub(crate) fn c_l_lean_kvmap_insttostring_closed_2() -> lean_obj::Obj {
+pub fn c_l_lean_kvmap_insttostring_closed_2() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_kvmap_insttostring_closed_1();
         lean_obj::Value::into_obj(p_l_lean_kvmap_insttostring_lam_0_1(x_1.clone()))
@@ -1165,14 +2394,14 @@ pub(crate) fn c_l_lean_kvmap_insttostring_closed_2() -> lean_obj::Obj {
 }
 
 /// `Lean.KVMap.instValueSyntax`
-pub(crate) fn c_l_lean_kvmap_instvaluesyntax() -> lean_obj::Obj {
+pub fn c_l_lean_kvmap_instvaluesyntax() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| c_l_lean_kvmap_instvaluesyntax_closed_1());
     V.get().clone()
 }
 
 /// `Lean.KVMap.instValueSyntax._closed_0`
-pub(crate) fn c_l_lean_kvmap_instvaluesyntax_closed_0() -> lean_obj::Obj {
+pub fn c_l_lean_kvmap_instvaluesyntax_closed_0() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         lean_obj::Value::into_obj(p_l_lean_kvmap_instvaluesyntax_lam_1_0())
     });
@@ -1180,7 +2409,7 @@ pub(crate) fn c_l_lean_kvmap_instvaluesyntax_closed_0() -> lean_obj::Obj {
 }
 
 /// `Lean.KVMap.instValueSyntax._closed_1`
-pub(crate) fn c_l_lean_kvmap_instvaluesyntax_closed_1() -> lean_obj::Obj {
+pub fn c_l_lean_kvmap_instvaluesyntax_closed_1() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_kvmap_instvaluesyntax_closed_0();
         let x_2 = c_l_lean_instcoesyntaxdatavalue_closed_0();
@@ -1190,42 +2419,42 @@ pub(crate) fn c_l_lean_kvmap_instvaluesyntax_closed_1() -> lean_obj::Obj {
 }
 
 /// `Lean.Level.instBEq`
-pub(crate) fn c_l_lean_level_instbeq() -> lean_obj::Obj {
+pub fn c_l_lean_level_instbeq() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| c_l_lean_level_instbeq_closed_0());
     V.get().clone()
 }
 
 /// `Lean.Level.instBEq._closed_0`
-pub(crate) fn c_l_lean_level_instbeq_closed_0() -> lean_obj::Obj {
+pub fn c_l_lean_level_instbeq_closed_0() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(p_l_lean_level_beq_boxed_0()));
     V.get().clone()
 }
 
 /// `Lean.Level.instHashable`
-pub(crate) fn c_l_lean_level_insthashable() -> lean_obj::Obj {
+pub fn c_l_lean_level_insthashable() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| c_l_lean_level_insthashable_closed_0());
     V.get().clone()
 }
 
 /// `Lean.Level.instHashable._closed_0`
-pub(crate) fn c_l_lean_level_insthashable_closed_0() -> lean_obj::Obj {
+pub fn c_l_lean_level_insthashable_closed_0() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(p_l_lean_level_hash_boxed_0()));
     V.get().clone()
 }
 
 /// `Lean.Level.instQuoteMkStr1`
-pub(crate) fn c_l_lean_level_instquotemkstr1() -> lean_obj::Obj {
+pub fn c_l_lean_level_instquotemkstr1() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| c_l_lean_level_instquotemkstr1_closed_0());
     V.get().clone()
 }
 
 /// `Lean.Level.instQuoteMkStr1._closed_0`
-pub(crate) fn c_l_lean_level_instquotemkstr1_closed_0() -> lean_obj::Obj {
+pub fn c_l_lean_level_instquotemkstr1_closed_0() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_level_insttoformat_closed_0();
         lean_obj::Value::into_obj(p_l_lean_level_instquotemkstr1_lam_1_1(x_1.clone()))
@@ -1234,14 +2463,14 @@ pub(crate) fn c_l_lean_level_instquotemkstr1_closed_0() -> lean_obj::Obj {
 }
 
 /// `Lean.Level.instToFormat`
-pub(crate) fn c_l_lean_level_insttoformat() -> lean_obj::Obj {
+pub fn c_l_lean_level_insttoformat() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| c_l_lean_level_insttoformat_closed_1());
     V.get().clone()
 }
 
 /// `Lean.Level.instToFormat._closed_0`
-pub(crate) fn c_l_lean_level_insttoformat_closed_0() -> lean_obj::Obj {
+pub fn c_l_lean_level_insttoformat_closed_0() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         lean_obj::Value::into_obj(p_l_lean_level_insttoformat_lam_0_boxed_0())
     });
@@ -1249,7 +2478,7 @@ pub(crate) fn c_l_lean_level_insttoformat_closed_0() -> lean_obj::Obj {
 }
 
 /// `Lean.Level.instToFormat._closed_1`
-pub(crate) fn c_l_lean_level_insttoformat_closed_1() -> lean_obj::Obj {
+pub fn c_l_lean_level_insttoformat_closed_1() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_level_insttoformat_closed_0();
         lean_obj::Value::into_obj(p_l_lean_level_insttoformat_lam_1_1(x_1.clone()))
@@ -1258,14 +2487,14 @@ pub(crate) fn c_l_lean_level_insttoformat_closed_1() -> lean_obj::Obj {
 }
 
 /// `Lean.Level.instToString`
-pub(crate) fn c_l_lean_level_insttostring() -> lean_obj::Obj {
+pub fn c_l_lean_level_insttostring() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| c_l_lean_level_insttostring_closed_0());
     V.get().clone()
 }
 
 /// `Lean.Level.instToString._closed_0`
-pub(crate) fn c_l_lean_level_insttostring_closed_0() -> lean_obj::Obj {
+pub fn c_l_lean_level_insttostring_closed_0() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_level_insttoformat_closed_0();
         lean_obj::Value::into_obj(p_l_lean_level_insttostring_lam_1_1(x_1.clone()))
@@ -1273,44 +2502,402 @@ pub(crate) fn c_l_lean_level_insttostring_closed_0() -> lean_obj::Obj {
     V.get().clone()
 }
 
+/// `Lean.Level.one`
+pub fn c_l_lean_level_one() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| c_l_lean_level_one_closed_0());
+    V.get().clone()
+}
+
+/// `Lean.Level.one._closed_0`
+pub fn c_l_lean_level_one_closed_0() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = lean_obj::Obj::boxed(0);
+        f_l_lean_level_succ_override(x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `Lean.Level.zero._override`
+pub fn c_l_lean_level_zero_override() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Obj::boxed(0));
+    V.get().clone()
+}
+
+/// `Lean.levelOne`
+pub fn c_l_lean_levelone() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| c_l_lean_level_one_closed_0());
+    V.get().clone()
+}
+
+/// `Lean.levelZero`
+pub fn c_l_lean_levelzero() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Obj::boxed(0));
+    V.get().clone()
+}
+
+/// `Lean.Lsp.instEmptyCollectionDecls`
+pub fn c_l_lean_lsp_instemptycollectiondecls() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Obj::boxed(1));
+    V.get().clone()
+}
+
+/// `Lean.Lsp.instEmptyCollectionDecls._aux_1`
+pub fn c_l_lean_lsp_instemptycollectiondecls_aux_1() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Obj::boxed(1));
+    V.get().clone()
+}
+
+/// `Lean.Lsp.instEmptyCollectionModuleRefs`
+pub fn c_l_lean_lsp_instemptycollectionmodulerefs() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Obj::boxed(1));
+    V.get().clone()
+}
+
+/// `Lean.Lsp.instEmptyCollectionModuleRefs._aux_1`
+pub fn c_l_lean_lsp_instemptycollectionmodulerefs_aux_1() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Obj::boxed(1));
+    V.get().clone()
+}
+
 /// `Lean.Lsp.instForInIdDeclsProdStringDeclInfo`
-pub(crate) fn c_l_lean_lsp_instforiniddeclsprodstringdeclinfo() -> lean_obj::Obj {
+pub fn c_l_lean_lsp_instforiniddeclsprodstringdeclinfo() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| c_l_lean_lsp_instforiniddeclsprodstringdeclinfo_closed_0());
     V.get().clone()
 }
 
 /// `Lean.Lsp.instForInIdDeclsProdStringDeclInfo._closed_0`
-pub(crate) fn c_l_lean_lsp_instforiniddeclsprodstringdeclinfo_closed_0() -> lean_obj::Obj {
+pub fn c_l_lean_lsp_instforiniddeclsprodstringdeclinfo_closed_0() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         lean_obj::Value::into_obj(p_l_lean_lsp_instforiniddeclsprodstringdeclinfo_lam_0_boxed_0())
     });
     V.get().clone()
 }
 
+/// `Lean.MData.empty`
+pub fn c_l_lean_mdata_empty() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Obj::boxed(0));
+    V.get().clone()
+}
+
+/// `Lean.MonadTrace.getInheritedTraceOptions._autoParam`
+pub fn c_l_lean_monadtrace_getinheritedtraceoptions_autoparam() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        c_l_lean_monadtrace_getinheritedtraceoptions_autoparam_closed_27()
+    });
+    V.get().clone()
+}
+
+/// `Lean.MonadTrace.getInheritedTraceOptions._autoParam._closed_0`
+pub fn c_l_lean_monadtrace_getinheritedtraceoptions_autoparam_closed_0() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("Lean")));
+    V.get().clone()
+}
+
+/// `Lean.MonadTrace.getInheritedTraceOptions._autoParam._closed_1`
+pub fn c_l_lean_monadtrace_getinheritedtraceoptions_autoparam_closed_1() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("Parser")));
+    V.get().clone()
+}
+
+/// `Lean.MonadTrace.getInheritedTraceOptions._autoParam._closed_10`
+pub fn c_l_lean_monadtrace_getinheritedtraceoptions_autoparam_closed_10() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("exact")));
+    V.get().clone()
+}
+
+/// `Lean.MonadTrace.getInheritedTraceOptions._autoParam._closed_11`
+pub fn c_l_lean_monadtrace_getinheritedtraceoptions_autoparam_closed_11() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_monadtrace_getinheritedtraceoptions_autoparam_closed_10();
+        let x_2 = c_l_lean_monadtrace_getinheritedtraceoptions_autoparam_closed_2();
+        let x_3 = c_l_lean_monadtrace_getinheritedtraceoptions_autoparam_closed_1();
+        let x_4 = c_l_lean_monadtrace_getinheritedtraceoptions_autoparam_closed_0();
+        f_l_lean_name_mkstr4(x_4.clone(), x_3.clone(), x_2.clone(), x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `Lean.MonadTrace.getInheritedTraceOptions._autoParam._closed_12`
+pub fn c_l_lean_monadtrace_getinheritedtraceoptions_autoparam_closed_12() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_monadtrace_getinheritedtraceoptions_autoparam_closed_10();
+        f_l_lean_mkatom(x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `Lean.MonadTrace.getInheritedTraceOptions._autoParam._closed_13`
+pub fn c_l_lean_monadtrace_getinheritedtraceoptions_autoparam_closed_13() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_monadtrace_getinheritedtraceoptions_autoparam_closed_12();
+        let x_2 = c_l_lean_monadtrace_getinheritedtraceoptions_autoparam_closed_5();
+        lean_obj::Value::into_obj(
+            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(x_2.clone())
+                .push(x_1.clone()),
+        )
+    });
+    V.get().clone()
+}
+
+/// `Lean.MonadTrace.getInheritedTraceOptions._autoParam._closed_14`
+pub fn c_l_lean_monadtrace_getinheritedtraceoptions_autoparam_closed_14() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        lean_obj::Value::into_obj(lean_obj::LString::new("inheritedTraceOptions.get"))
+    });
+    V.get().clone()
+}
+
+/// `Lean.MonadTrace.getInheritedTraceOptions._autoParam._closed_15`
+pub fn c_l_lean_monadtrace_getinheritedtraceoptions_autoparam_closed_15() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(25));
+        let x_2 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(0));
+        let x_3 = c_l_lean_monadtrace_getinheritedtraceoptions_autoparam_closed_14();
+        lean_obj::Obj::new_ctor(0, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
+    });
+    V.get().clone()
+}
+
+/// `Lean.MonadTrace.getInheritedTraceOptions._autoParam._closed_16`
+pub fn c_l_lean_monadtrace_getinheritedtraceoptions_autoparam_closed_16() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        lean_obj::Value::into_obj(lean_obj::LString::new("inheritedTraceOptions"))
+    });
+    V.get().clone()
+}
+
+/// `Lean.MonadTrace.getInheritedTraceOptions._autoParam._closed_17`
+pub fn c_l_lean_monadtrace_getinheritedtraceoptions_autoparam_closed_17() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("get")));
+    V.get().clone()
+}
+
+/// `Lean.MonadTrace.getInheritedTraceOptions._autoParam._closed_18`
+pub fn c_l_lean_monadtrace_getinheritedtraceoptions_autoparam_closed_18() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_monadtrace_getinheritedtraceoptions_autoparam_closed_17();
+        let x_2 = c_l_lean_monadtrace_getinheritedtraceoptions_autoparam_closed_16();
+        f_l_lean_name_mkstr2(x_2.clone(), x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `Lean.MonadTrace.getInheritedTraceOptions._autoParam._closed_19`
+pub fn c_l_lean_monadtrace_getinheritedtraceoptions_autoparam_closed_19() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = lean_obj::Obj::boxed(0);
+        let x_2 = c_l_lean_monadtrace_getinheritedtraceoptions_autoparam_closed_18();
+        let x_3 = c_l_lean_monadtrace_getinheritedtraceoptions_autoparam_closed_15();
+        let x_4 = lean_obj::Obj::boxed(2);
+        lean_obj::Obj::new_ctor(3, [x_4.clone(), x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
+    });
+    V.get().clone()
+}
+
+/// `Lean.MonadTrace.getInheritedTraceOptions._autoParam._closed_2`
+pub fn c_l_lean_monadtrace_getinheritedtraceoptions_autoparam_closed_2() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("Tactic")));
+    V.get().clone()
+}
+
+/// `Lean.MonadTrace.getInheritedTraceOptions._autoParam._closed_20`
+pub fn c_l_lean_monadtrace_getinheritedtraceoptions_autoparam_closed_20() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_monadtrace_getinheritedtraceoptions_autoparam_closed_19();
+        let x_2 = c_l_lean_monadtrace_getinheritedtraceoptions_autoparam_closed_13();
+        lean_obj::Value::into_obj(
+            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(x_2.clone())
+                .push(x_1.clone()),
+        )
+    });
+    V.get().clone()
+}
+
+/// `Lean.MonadTrace.getInheritedTraceOptions._autoParam._closed_21`
+pub fn c_l_lean_monadtrace_getinheritedtraceoptions_autoparam_closed_21() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_monadtrace_getinheritedtraceoptions_autoparam_closed_20();
+        let x_2 = c_l_lean_monadtrace_getinheritedtraceoptions_autoparam_closed_11();
+        let x_3 = lean_obj::Obj::boxed(2);
+        lean_obj::Obj::new_ctor(1, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
+    });
+    V.get().clone()
+}
+
+/// `Lean.MonadTrace.getInheritedTraceOptions._autoParam._closed_22`
+pub fn c_l_lean_monadtrace_getinheritedtraceoptions_autoparam_closed_22() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_monadtrace_getinheritedtraceoptions_autoparam_closed_21();
+        let x_2 = c_l_lean_monadtrace_getinheritedtraceoptions_autoparam_closed_5();
+        lean_obj::Value::into_obj(
+            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(x_2.clone())
+                .push(x_1.clone()),
+        )
+    });
+    V.get().clone()
+}
+
+/// `Lean.MonadTrace.getInheritedTraceOptions._autoParam._closed_23`
+pub fn c_l_lean_monadtrace_getinheritedtraceoptions_autoparam_closed_23() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_monadtrace_getinheritedtraceoptions_autoparam_closed_22();
+        let x_2 = c_l_lean_monadtrace_getinheritedtraceoptions_autoparam_closed_9();
+        let x_3 = lean_obj::Obj::boxed(2);
+        lean_obj::Obj::new_ctor(1, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
+    });
+    V.get().clone()
+}
+
+/// `Lean.MonadTrace.getInheritedTraceOptions._autoParam._closed_24`
+pub fn c_l_lean_monadtrace_getinheritedtraceoptions_autoparam_closed_24() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_monadtrace_getinheritedtraceoptions_autoparam_closed_23();
+        let x_2 = c_l_lean_monadtrace_getinheritedtraceoptions_autoparam_closed_5();
+        lean_obj::Value::into_obj(
+            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(x_2.clone())
+                .push(x_1.clone()),
+        )
+    });
+    V.get().clone()
+}
+
+/// `Lean.MonadTrace.getInheritedTraceOptions._autoParam._closed_25`
+pub fn c_l_lean_monadtrace_getinheritedtraceoptions_autoparam_closed_25() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_monadtrace_getinheritedtraceoptions_autoparam_closed_24();
+        let x_2 = c_l_lean_monadtrace_getinheritedtraceoptions_autoparam_closed_7();
+        let x_3 = lean_obj::Obj::boxed(2);
+        lean_obj::Obj::new_ctor(1, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
+    });
+    V.get().clone()
+}
+
+/// `Lean.MonadTrace.getInheritedTraceOptions._autoParam._closed_26`
+pub fn c_l_lean_monadtrace_getinheritedtraceoptions_autoparam_closed_26() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_monadtrace_getinheritedtraceoptions_autoparam_closed_25();
+        let x_2 = c_l_lean_monadtrace_getinheritedtraceoptions_autoparam_closed_5();
+        lean_obj::Value::into_obj(
+            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(x_2.clone())
+                .push(x_1.clone()),
+        )
+    });
+    V.get().clone()
+}
+
+/// `Lean.MonadTrace.getInheritedTraceOptions._autoParam._closed_27`
+pub fn c_l_lean_monadtrace_getinheritedtraceoptions_autoparam_closed_27() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_monadtrace_getinheritedtraceoptions_autoparam_closed_26();
+        let x_2 = c_l_lean_monadtrace_getinheritedtraceoptions_autoparam_closed_4();
+        let x_3 = lean_obj::Obj::boxed(2);
+        lean_obj::Obj::new_ctor(1, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
+    });
+    V.get().clone()
+}
+
+/// `Lean.MonadTrace.getInheritedTraceOptions._autoParam._closed_3`
+pub fn c_l_lean_monadtrace_getinheritedtraceoptions_autoparam_closed_3() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("tacticSeq")));
+    V.get().clone()
+}
+
+/// `Lean.MonadTrace.getInheritedTraceOptions._autoParam._closed_4`
+pub fn c_l_lean_monadtrace_getinheritedtraceoptions_autoparam_closed_4() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_monadtrace_getinheritedtraceoptions_autoparam_closed_3();
+        let x_2 = c_l_lean_monadtrace_getinheritedtraceoptions_autoparam_closed_2();
+        let x_3 = c_l_lean_monadtrace_getinheritedtraceoptions_autoparam_closed_1();
+        let x_4 = c_l_lean_monadtrace_getinheritedtraceoptions_autoparam_closed_0();
+        f_l_lean_name_mkstr4(x_4.clone(), x_3.clone(), x_2.clone(), x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `Lean.MonadTrace.getInheritedTraceOptions._autoParam._closed_5`
+pub fn c_l_lean_monadtrace_getinheritedtraceoptions_autoparam_closed_5() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let _x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(0));
+        lean_obj::Value::into_obj(lean_obj::LArray::<lean_obj::Obj>::new())
+    });
+    V.get().clone()
+}
+
+/// `Lean.MonadTrace.getInheritedTraceOptions._autoParam._closed_6`
+pub fn c_l_lean_monadtrace_getinheritedtraceoptions_autoparam_closed_6() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        lean_obj::Value::into_obj(lean_obj::LString::new("tacticSeq1Indented"))
+    });
+    V.get().clone()
+}
+
+/// `Lean.MonadTrace.getInheritedTraceOptions._autoParam._closed_7`
+pub fn c_l_lean_monadtrace_getinheritedtraceoptions_autoparam_closed_7() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_monadtrace_getinheritedtraceoptions_autoparam_closed_6();
+        let x_2 = c_l_lean_monadtrace_getinheritedtraceoptions_autoparam_closed_2();
+        let x_3 = c_l_lean_monadtrace_getinheritedtraceoptions_autoparam_closed_1();
+        let x_4 = c_l_lean_monadtrace_getinheritedtraceoptions_autoparam_closed_0();
+        f_l_lean_name_mkstr4(x_4.clone(), x_3.clone(), x_2.clone(), x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `Lean.MonadTrace.getInheritedTraceOptions._autoParam._closed_8`
+pub fn c_l_lean_monadtrace_getinheritedtraceoptions_autoparam_closed_8() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("null")));
+    V.get().clone()
+}
+
+/// `Lean.MonadTrace.getInheritedTraceOptions._autoParam._closed_9`
+pub fn c_l_lean_monadtrace_getinheritedtraceoptions_autoparam_closed_9() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_monadtrace_getinheritedtraceoptions_autoparam_closed_8();
+        f_l_lean_name_mkstr1(x_1.clone())
+    });
+    V.get().clone()
+}
+
 /// `Lean.OpenDecl.instToString`
-pub(crate) fn c_l_lean_opendecl_insttostring() -> lean_obj::Obj {
+pub fn c_l_lean_opendecl_insttostring() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| c_l_lean_opendecl_insttostring_closed_2());
     V.get().clone()
 }
 
 /// `Lean.OpenDecl.instToString._closed_0`
-pub(crate) fn c_l_lean_opendecl_insttostring_closed_0() -> lean_obj::Obj {
+pub fn c_l_lean_opendecl_insttostring_closed_0() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(p_l_lean_name_insttostring_lam_0_0()));
     V.get().clone()
 }
 
 /// `Lean.OpenDecl.instToString._closed_1`
-pub(crate) fn c_l_lean_opendecl_insttostring_closed_1() -> lean_obj::Obj {
+pub fn c_l_lean_opendecl_insttostring_closed_1() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(p_l_lean_name_beq_boxed_0()));
     V.get().clone()
 }
 
 /// `Lean.OpenDecl.instToString._closed_2`
-pub(crate) fn c_l_lean_opendecl_insttostring_closed_2() -> lean_obj::Obj {
+pub fn c_l_lean_opendecl_insttostring_closed_2() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_opendecl_insttostring_closed_0();
         let x_2 = c_l_lean_opendecl_insttostring_closed_1();
@@ -1323,7 +2910,7 @@ pub(crate) fn c_l_lean_opendecl_insttostring_closed_2() -> lean_obj::Obj {
 }
 
 /// `Lean.Option._aux_Lean_Data_Options___macroRules_Lean_Option_registerBuiltinOption_1._closed_27`
-pub(crate) fn c_l_lean_option_aux_lean_data_options_macrorules_lean_option_registerbuiltinoption_1_closed_27()
+pub fn c_l_lean_option_aux_lean_data_options_macrorules_lean_option_registerbuiltinoption_1_closed_27()
 -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         lean_obj::Value::into_obj(lean_obj::LString::new("declModifiers"))
@@ -1331,22 +2918,29 @@ pub(crate) fn c_l_lean_option_aux_lean_data_options_macrorules_lean_option_regis
     V.get().clone()
 }
 
+/// `Lean.Option.register._auto_1`
+pub fn c_l_lean_option_register_auto_1() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| c_l_lean_optiondecl_declname_autoparam_closed_28());
+    V.get().clone()
+}
+
 /// `Lean.Option.registerBuiltinOption`
-pub(crate) fn c_l_lean_option_registerbuiltinoption() -> lean_obj::Obj {
+pub fn c_l_lean_option_registerbuiltinoption() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| c_l_lean_option_registerbuiltinoption_closed_34());
     V.get().clone()
 }
 
 /// `Lean.Option.registerBuiltinOption._closed_0`
-pub(crate) fn c_l_lean_option_registerbuiltinoption_closed_0() -> lean_obj::Obj {
+pub fn c_l_lean_option_registerbuiltinoption_closed_0() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("Option")));
     V.get().clone()
 }
 
 /// `Lean.Option.registerBuiltinOption._closed_1`
-pub(crate) fn c_l_lean_option_registerbuiltinoption_closed_1() -> lean_obj::Obj {
+pub fn c_l_lean_option_registerbuiltinoption_closed_1() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         lean_obj::Value::into_obj(lean_obj::LString::new("registerBuiltinOption"))
     });
@@ -1354,7 +2948,7 @@ pub(crate) fn c_l_lean_option_registerbuiltinoption_closed_1() -> lean_obj::Obj 
 }
 
 /// `Lean.Option.registerBuiltinOption._closed_10`
-pub(crate) fn c_l_lean_option_registerbuiltinoption_closed_10() -> lean_obj::Obj {
+pub fn c_l_lean_option_registerbuiltinoption_closed_10() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_option_registerbuiltinoption_closed_9();
         let x_2 = c_l_lean_option_registerbuiltinoption_closed_6();
@@ -1364,14 +2958,14 @@ pub(crate) fn c_l_lean_option_registerbuiltinoption_closed_10() -> lean_obj::Obj
 }
 
 /// `Lean.Option.registerBuiltinOption._closed_11`
-pub(crate) fn c_l_lean_option_registerbuiltinoption_closed_11() -> lean_obj::Obj {
+pub fn c_l_lean_option_registerbuiltinoption_closed_11() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("visibility")));
     V.get().clone()
 }
 
 /// `Lean.Option.registerBuiltinOption._closed_12`
-pub(crate) fn c_l_lean_option_registerbuiltinoption_closed_12() -> lean_obj::Obj {
+pub fn c_l_lean_option_registerbuiltinoption_closed_12() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_option_registerbuiltinoption_closed_11();
         f_l_lean_name_mkstr1(x_1.clone())
@@ -1380,7 +2974,7 @@ pub(crate) fn c_l_lean_option_registerbuiltinoption_closed_12() -> lean_obj::Obj
 }
 
 /// `Lean.Option.registerBuiltinOption._closed_13`
-pub(crate) fn c_l_lean_option_registerbuiltinoption_closed_13() -> lean_obj::Obj {
+pub fn c_l_lean_option_registerbuiltinoption_closed_13() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_option_registerbuiltinoption_closed_12();
         lean_obj::Obj::new_ctor(0, [x_1.clone()], 0).finish()
@@ -1389,7 +2983,7 @@ pub(crate) fn c_l_lean_option_registerbuiltinoption_closed_13() -> lean_obj::Obj
 }
 
 /// `Lean.Option.registerBuiltinOption._closed_14`
-pub(crate) fn c_l_lean_option_registerbuiltinoption_closed_14() -> lean_obj::Obj {
+pub fn c_l_lean_option_registerbuiltinoption_closed_14() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_option_registerbuiltinoption_closed_13();
         let x_2 = c_l_lean_option_registerbuiltinoption_closed_6();
@@ -1399,7 +2993,7 @@ pub(crate) fn c_l_lean_option_registerbuiltinoption_closed_14() -> lean_obj::Obj
 }
 
 /// `Lean.Option.registerBuiltinOption._closed_15`
-pub(crate) fn c_l_lean_option_registerbuiltinoption_closed_15() -> lean_obj::Obj {
+pub fn c_l_lean_option_registerbuiltinoption_closed_15() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_option_registerbuiltinoption_closed_14();
         let x_2 = c_l_lean_option_registerbuiltinoption_closed_10();
@@ -1410,7 +3004,7 @@ pub(crate) fn c_l_lean_option_registerbuiltinoption_closed_15() -> lean_obj::Obj
 }
 
 /// `Lean.Option.registerBuiltinOption._closed_16`
-pub(crate) fn c_l_lean_option_registerbuiltinoption_closed_16() -> lean_obj::Obj {
+pub fn c_l_lean_option_registerbuiltinoption_closed_16() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         lean_obj::Value::into_obj(lean_obj::LString::new("register_builtin_option"))
     });
@@ -1418,7 +3012,7 @@ pub(crate) fn c_l_lean_option_registerbuiltinoption_closed_16() -> lean_obj::Obj
 }
 
 /// `Lean.Option.registerBuiltinOption._closed_17`
-pub(crate) fn c_l_lean_option_registerbuiltinoption_closed_17() -> lean_obj::Obj {
+pub fn c_l_lean_option_registerbuiltinoption_closed_17() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_option_registerbuiltinoption_closed_16();
         lean_obj::Obj::new_ctor(5, [x_1.clone()], 0).finish()
@@ -1427,7 +3021,7 @@ pub(crate) fn c_l_lean_option_registerbuiltinoption_closed_17() -> lean_obj::Obj
 }
 
 /// `Lean.Option.registerBuiltinOption._closed_18`
-pub(crate) fn c_l_lean_option_registerbuiltinoption_closed_18() -> lean_obj::Obj {
+pub fn c_l_lean_option_registerbuiltinoption_closed_18() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_option_registerbuiltinoption_closed_17();
         let x_2 = c_l_lean_option_registerbuiltinoption_closed_15();
@@ -1438,14 +3032,14 @@ pub(crate) fn c_l_lean_option_registerbuiltinoption_closed_18() -> lean_obj::Obj
 }
 
 /// `Lean.Option.registerBuiltinOption._closed_19`
-pub(crate) fn c_l_lean_option_registerbuiltinoption_closed_19() -> lean_obj::Obj {
+pub fn c_l_lean_option_registerbuiltinoption_closed_19() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("ident")));
     V.get().clone()
 }
 
 /// `Lean.Option.registerBuiltinOption._closed_2`
-pub(crate) fn c_l_lean_option_registerbuiltinoption_closed_2() -> lean_obj::Obj {
+pub fn c_l_lean_option_registerbuiltinoption_closed_2() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_option_registerbuiltinoption_closed_1();
         let x_2 = c_l_lean_option_registerbuiltinoption_closed_0();
@@ -1456,7 +3050,7 @@ pub(crate) fn c_l_lean_option_registerbuiltinoption_closed_2() -> lean_obj::Obj 
 }
 
 /// `Lean.Option.registerBuiltinOption._closed_20`
-pub(crate) fn c_l_lean_option_registerbuiltinoption_closed_20() -> lean_obj::Obj {
+pub fn c_l_lean_option_registerbuiltinoption_closed_20() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_option_registerbuiltinoption_closed_19();
         f_l_lean_name_mkstr1(x_1.clone())
@@ -1465,7 +3059,7 @@ pub(crate) fn c_l_lean_option_registerbuiltinoption_closed_20() -> lean_obj::Obj
 }
 
 /// `Lean.Option.registerBuiltinOption._closed_21`
-pub(crate) fn c_l_lean_option_registerbuiltinoption_closed_21() -> lean_obj::Obj {
+pub fn c_l_lean_option_registerbuiltinoption_closed_21() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_option_registerbuiltinoption_closed_20();
         lean_obj::Obj::new_ctor(0, [x_1.clone()], 0).finish()
@@ -1474,7 +3068,7 @@ pub(crate) fn c_l_lean_option_registerbuiltinoption_closed_21() -> lean_obj::Obj
 }
 
 /// `Lean.Option.registerBuiltinOption._closed_22`
-pub(crate) fn c_l_lean_option_registerbuiltinoption_closed_22() -> lean_obj::Obj {
+pub fn c_l_lean_option_registerbuiltinoption_closed_22() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_option_registerbuiltinoption_closed_21();
         let x_2 = c_l_lean_option_registerbuiltinoption_closed_18();
@@ -1485,14 +3079,14 @@ pub(crate) fn c_l_lean_option_registerbuiltinoption_closed_22() -> lean_obj::Obj
 }
 
 /// `Lean.Option.registerBuiltinOption._closed_23`
-pub(crate) fn c_l_lean_option_registerbuiltinoption_closed_23() -> lean_obj::Obj {
+pub fn c_l_lean_option_registerbuiltinoption_closed_23() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new(" : ")));
     V.get().clone()
 }
 
 /// `Lean.Option.registerBuiltinOption._closed_24`
-pub(crate) fn c_l_lean_option_registerbuiltinoption_closed_24() -> lean_obj::Obj {
+pub fn c_l_lean_option_registerbuiltinoption_closed_24() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_option_registerbuiltinoption_closed_23();
         lean_obj::Obj::new_ctor(5, [x_1.clone()], 0).finish()
@@ -1501,7 +3095,7 @@ pub(crate) fn c_l_lean_option_registerbuiltinoption_closed_24() -> lean_obj::Obj
 }
 
 /// `Lean.Option.registerBuiltinOption._closed_25`
-pub(crate) fn c_l_lean_option_registerbuiltinoption_closed_25() -> lean_obj::Obj {
+pub fn c_l_lean_option_registerbuiltinoption_closed_25() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_option_registerbuiltinoption_closed_24();
         let x_2 = c_l_lean_option_registerbuiltinoption_closed_22();
@@ -1512,14 +3106,14 @@ pub(crate) fn c_l_lean_option_registerbuiltinoption_closed_25() -> lean_obj::Obj
 }
 
 /// `Lean.Option.registerBuiltinOption._closed_26`
-pub(crate) fn c_l_lean_option_registerbuiltinoption_closed_26() -> lean_obj::Obj {
+pub fn c_l_lean_option_registerbuiltinoption_closed_26() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("term")));
     V.get().clone()
 }
 
 /// `Lean.Option.registerBuiltinOption._closed_27`
-pub(crate) fn c_l_lean_option_registerbuiltinoption_closed_27() -> lean_obj::Obj {
+pub fn c_l_lean_option_registerbuiltinoption_closed_27() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_option_registerbuiltinoption_closed_26();
         f_l_lean_name_mkstr1(x_1.clone())
@@ -1528,7 +3122,7 @@ pub(crate) fn c_l_lean_option_registerbuiltinoption_closed_27() -> lean_obj::Obj
 }
 
 /// `Lean.Option.registerBuiltinOption._closed_28`
-pub(crate) fn c_l_lean_option_registerbuiltinoption_closed_28() -> lean_obj::Obj {
+pub fn c_l_lean_option_registerbuiltinoption_closed_28() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(0));
         let x_2 = c_l_lean_option_registerbuiltinoption_closed_27();
@@ -1538,7 +3132,7 @@ pub(crate) fn c_l_lean_option_registerbuiltinoption_closed_28() -> lean_obj::Obj
 }
 
 /// `Lean.Option.registerBuiltinOption._closed_29`
-pub(crate) fn c_l_lean_option_registerbuiltinoption_closed_29() -> lean_obj::Obj {
+pub fn c_l_lean_option_registerbuiltinoption_closed_29() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_option_registerbuiltinoption_closed_28();
         let x_2 = c_l_lean_option_registerbuiltinoption_closed_25();
@@ -1549,21 +3143,21 @@ pub(crate) fn c_l_lean_option_registerbuiltinoption_closed_29() -> lean_obj::Obj
 }
 
 /// `Lean.Option.registerBuiltinOption._closed_3`
-pub(crate) fn c_l_lean_option_registerbuiltinoption_closed_3() -> lean_obj::Obj {
+pub fn c_l_lean_option_registerbuiltinoption_closed_3() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("andthen")));
     V.get().clone()
 }
 
 /// `Lean.Option.registerBuiltinOption._closed_30`
-pub(crate) fn c_l_lean_option_registerbuiltinoption_closed_30() -> lean_obj::Obj {
+pub fn c_l_lean_option_registerbuiltinoption_closed_30() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new(" := ")));
     V.get().clone()
 }
 
 /// `Lean.Option.registerBuiltinOption._closed_31`
-pub(crate) fn c_l_lean_option_registerbuiltinoption_closed_31() -> lean_obj::Obj {
+pub fn c_l_lean_option_registerbuiltinoption_closed_31() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_option_registerbuiltinoption_closed_30();
         lean_obj::Obj::new_ctor(5, [x_1.clone()], 0).finish()
@@ -1572,7 +3166,7 @@ pub(crate) fn c_l_lean_option_registerbuiltinoption_closed_31() -> lean_obj::Obj
 }
 
 /// `Lean.Option.registerBuiltinOption._closed_32`
-pub(crate) fn c_l_lean_option_registerbuiltinoption_closed_32() -> lean_obj::Obj {
+pub fn c_l_lean_option_registerbuiltinoption_closed_32() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_option_registerbuiltinoption_closed_31();
         let x_2 = c_l_lean_option_registerbuiltinoption_closed_29();
@@ -1583,7 +3177,7 @@ pub(crate) fn c_l_lean_option_registerbuiltinoption_closed_32() -> lean_obj::Obj
 }
 
 /// `Lean.Option.registerBuiltinOption._closed_33`
-pub(crate) fn c_l_lean_option_registerbuiltinoption_closed_33() -> lean_obj::Obj {
+pub fn c_l_lean_option_registerbuiltinoption_closed_33() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_option_registerbuiltinoption_closed_28();
         let x_2 = c_l_lean_option_registerbuiltinoption_closed_32();
@@ -1594,7 +3188,7 @@ pub(crate) fn c_l_lean_option_registerbuiltinoption_closed_33() -> lean_obj::Obj
 }
 
 /// `Lean.Option.registerBuiltinOption._closed_34`
-pub(crate) fn c_l_lean_option_registerbuiltinoption_closed_34() -> lean_obj::Obj {
+pub fn c_l_lean_option_registerbuiltinoption_closed_34() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_option_registerbuiltinoption_closed_33();
         let x_2 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(1022));
@@ -1605,7 +3199,7 @@ pub(crate) fn c_l_lean_option_registerbuiltinoption_closed_34() -> lean_obj::Obj
 }
 
 /// `Lean.Option.registerBuiltinOption._closed_4`
-pub(crate) fn c_l_lean_option_registerbuiltinoption_closed_4() -> lean_obj::Obj {
+pub fn c_l_lean_option_registerbuiltinoption_closed_4() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_option_registerbuiltinoption_closed_3();
         f_l_lean_name_mkstr1(x_1.clone())
@@ -1614,14 +3208,14 @@ pub(crate) fn c_l_lean_option_registerbuiltinoption_closed_4() -> lean_obj::Obj 
 }
 
 /// `Lean.Option.registerBuiltinOption._closed_5`
-pub(crate) fn c_l_lean_option_registerbuiltinoption_closed_5() -> lean_obj::Obj {
+pub fn c_l_lean_option_registerbuiltinoption_closed_5() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("optional")));
     V.get().clone()
 }
 
 /// `Lean.Option.registerBuiltinOption._closed_6`
-pub(crate) fn c_l_lean_option_registerbuiltinoption_closed_6() -> lean_obj::Obj {
+pub fn c_l_lean_option_registerbuiltinoption_closed_6() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_option_registerbuiltinoption_closed_5();
         f_l_lean_name_mkstr1(x_1.clone())
@@ -1630,14 +3224,14 @@ pub(crate) fn c_l_lean_option_registerbuiltinoption_closed_6() -> lean_obj::Obj 
 }
 
 /// `Lean.Option.registerBuiltinOption._closed_7`
-pub(crate) fn c_l_lean_option_registerbuiltinoption_closed_7() -> lean_obj::Obj {
+pub fn c_l_lean_option_registerbuiltinoption_closed_7() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("docComment")));
     V.get().clone()
 }
 
 /// `Lean.Option.registerBuiltinOption._closed_8`
-pub(crate) fn c_l_lean_option_registerbuiltinoption_closed_8() -> lean_obj::Obj {
+pub fn c_l_lean_option_registerbuiltinoption_closed_8() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_option_registerbuiltinoption_closed_7();
         f_l_lean_name_mkstr1(x_1.clone())
@@ -1646,7 +3240,7 @@ pub(crate) fn c_l_lean_option_registerbuiltinoption_closed_8() -> lean_obj::Obj 
 }
 
 /// `Lean.Option.registerBuiltinOption._closed_9`
-pub(crate) fn c_l_lean_option_registerbuiltinoption_closed_9() -> lean_obj::Obj {
+pub fn c_l_lean_option_registerbuiltinoption_closed_9() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_option_registerbuiltinoption_closed_8();
         lean_obj::Obj::new_ctor(0, [x_1.clone()], 0).finish()
@@ -1655,14 +3249,14 @@ pub(crate) fn c_l_lean_option_registerbuiltinoption_closed_9() -> lean_obj::Obj 
 }
 
 /// `Lean.Option.registerOption`
-pub(crate) fn c_l_lean_option_registeroption() -> lean_obj::Obj {
+pub fn c_l_lean_option_registeroption() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| c_l_lean_option_registeroption_closed_12());
     V.get().clone()
 }
 
 /// `Lean.Option.registerOption._closed_0`
-pub(crate) fn c_l_lean_option_registeroption_closed_0() -> lean_obj::Obj {
+pub fn c_l_lean_option_registeroption_closed_0() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         lean_obj::Value::into_obj(lean_obj::LString::new("registerOption"))
     });
@@ -1670,7 +3264,7 @@ pub(crate) fn c_l_lean_option_registeroption_closed_0() -> lean_obj::Obj {
 }
 
 /// `Lean.Option.registerOption._closed_1`
-pub(crate) fn c_l_lean_option_registeroption_closed_1() -> lean_obj::Obj {
+pub fn c_l_lean_option_registeroption_closed_1() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_option_registeroption_closed_0();
         let x_2 = c_l_lean_option_registerbuiltinoption_closed_0();
@@ -1681,7 +3275,7 @@ pub(crate) fn c_l_lean_option_registeroption_closed_1() -> lean_obj::Obj {
 }
 
 /// `Lean.Option.registerOption._closed_10`
-pub(crate) fn c_l_lean_option_registeroption_closed_10() -> lean_obj::Obj {
+pub fn c_l_lean_option_registeroption_closed_10() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_option_registerbuiltinoption_closed_31();
         let x_2 = c_l_lean_option_registeroption_closed_9();
@@ -1692,7 +3286,7 @@ pub(crate) fn c_l_lean_option_registeroption_closed_10() -> lean_obj::Obj {
 }
 
 /// `Lean.Option.registerOption._closed_11`
-pub(crate) fn c_l_lean_option_registeroption_closed_11() -> lean_obj::Obj {
+pub fn c_l_lean_option_registeroption_closed_11() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_option_registerbuiltinoption_closed_28();
         let x_2 = c_l_lean_option_registeroption_closed_10();
@@ -1703,7 +3297,7 @@ pub(crate) fn c_l_lean_option_registeroption_closed_11() -> lean_obj::Obj {
 }
 
 /// `Lean.Option.registerOption._closed_12`
-pub(crate) fn c_l_lean_option_registeroption_closed_12() -> lean_obj::Obj {
+pub fn c_l_lean_option_registeroption_closed_12() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_option_registeroption_closed_11();
         let x_2 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(1022));
@@ -1714,7 +3308,7 @@ pub(crate) fn c_l_lean_option_registeroption_closed_12() -> lean_obj::Obj {
 }
 
 /// `Lean.Option.registerOption._closed_2`
-pub(crate) fn c_l_lean_option_registeroption_closed_2() -> lean_obj::Obj {
+pub fn c_l_lean_option_registeroption_closed_2() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_option_aux_lean_data_options_macrorules_lean_option_registerbuiltinoption_1_closed_27();
         f_l_lean_name_mkstr1(x_1.clone())
@@ -1723,7 +3317,7 @@ pub(crate) fn c_l_lean_option_registeroption_closed_2() -> lean_obj::Obj {
 }
 
 /// `Lean.Option.registerOption._closed_3`
-pub(crate) fn c_l_lean_option_registeroption_closed_3() -> lean_obj::Obj {
+pub fn c_l_lean_option_registeroption_closed_3() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_option_registeroption_closed_2();
         lean_obj::Obj::new_ctor(0, [x_1.clone()], 0).finish()
@@ -1732,7 +3326,7 @@ pub(crate) fn c_l_lean_option_registeroption_closed_3() -> lean_obj::Obj {
 }
 
 /// `Lean.Option.registerOption._closed_4`
-pub(crate) fn c_l_lean_option_registeroption_closed_4() -> lean_obj::Obj {
+pub fn c_l_lean_option_registeroption_closed_4() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         lean_obj::Value::into_obj(lean_obj::LString::new("register_option"))
     });
@@ -1740,7 +3334,7 @@ pub(crate) fn c_l_lean_option_registeroption_closed_4() -> lean_obj::Obj {
 }
 
 /// `Lean.Option.registerOption._closed_5`
-pub(crate) fn c_l_lean_option_registeroption_closed_5() -> lean_obj::Obj {
+pub fn c_l_lean_option_registeroption_closed_5() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_option_registeroption_closed_4();
         lean_obj::Obj::new_ctor(5, [x_1.clone()], 0).finish()
@@ -1749,7 +3343,7 @@ pub(crate) fn c_l_lean_option_registeroption_closed_5() -> lean_obj::Obj {
 }
 
 /// `Lean.Option.registerOption._closed_6`
-pub(crate) fn c_l_lean_option_registeroption_closed_6() -> lean_obj::Obj {
+pub fn c_l_lean_option_registeroption_closed_6() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_option_registeroption_closed_5();
         let x_2 = c_l_lean_option_registeroption_closed_3();
@@ -1760,7 +3354,7 @@ pub(crate) fn c_l_lean_option_registeroption_closed_6() -> lean_obj::Obj {
 }
 
 /// `Lean.Option.registerOption._closed_7`
-pub(crate) fn c_l_lean_option_registeroption_closed_7() -> lean_obj::Obj {
+pub fn c_l_lean_option_registeroption_closed_7() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_option_registerbuiltinoption_closed_21();
         let x_2 = c_l_lean_option_registeroption_closed_6();
@@ -1771,7 +3365,7 @@ pub(crate) fn c_l_lean_option_registeroption_closed_7() -> lean_obj::Obj {
 }
 
 /// `Lean.Option.registerOption._closed_8`
-pub(crate) fn c_l_lean_option_registeroption_closed_8() -> lean_obj::Obj {
+pub fn c_l_lean_option_registeroption_closed_8() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_option_registerbuiltinoption_closed_24();
         let x_2 = c_l_lean_option_registeroption_closed_7();
@@ -1782,7 +3376,7 @@ pub(crate) fn c_l_lean_option_registeroption_closed_8() -> lean_obj::Obj {
 }
 
 /// `Lean.Option.registerOption._closed_9`
-pub(crate) fn c_l_lean_option_registeroption_closed_9() -> lean_obj::Obj {
+pub fn c_l_lean_option_registeroption_closed_9() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_option_registerbuiltinoption_closed_28();
         let x_2 = c_l_lean_option_registeroption_closed_8();
@@ -1792,22 +3386,310 @@ pub(crate) fn c_l_lean_option_registeroption_closed_9() -> lean_obj::Obj {
     V.get().clone()
 }
 
+/// `Lean.OptionDecl.declName._autoParam`
+pub fn c_l_lean_optiondecl_declname_autoparam() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| c_l_lean_optiondecl_declname_autoparam_closed_28());
+    V.get().clone()
+}
+
 /// `Lean.OptionDecl.declName._autoParam._closed_0`
-pub(crate) fn c_l_lean_optiondecl_declname_autoparam_closed_0() -> lean_obj::Obj {
+pub fn c_l_lean_optiondecl_declname_autoparam_closed_0() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("Lean")));
     V.get().clone()
 }
 
+/// `Lean.OptionDecl.declName._autoParam._closed_1`
+pub fn c_l_lean_optiondecl_declname_autoparam_closed_1() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("Parser")));
+    V.get().clone()
+}
+
+/// `Lean.OptionDecl.declName._autoParam._closed_10`
+pub fn c_l_lean_optiondecl_declname_autoparam_closed_10() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("exact")));
+    V.get().clone()
+}
+
+/// `Lean.OptionDecl.declName._autoParam._closed_11`
+pub fn c_l_lean_optiondecl_declname_autoparam_closed_11() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_optiondecl_declname_autoparam_closed_10();
+        let x_2 = c_l_lean_optiondecl_declname_autoparam_closed_2();
+        let x_3 = c_l_lean_optiondecl_declname_autoparam_closed_1();
+        let x_4 = c_l_lean_optiondecl_declname_autoparam_closed_0();
+        f_l_lean_name_mkstr4(x_4.clone(), x_3.clone(), x_2.clone(), x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `Lean.OptionDecl.declName._autoParam._closed_12`
+pub fn c_l_lean_optiondecl_declname_autoparam_closed_12() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_optiondecl_declname_autoparam_closed_10();
+        f_l_lean_mkatom(x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `Lean.OptionDecl.declName._autoParam._closed_13`
+pub fn c_l_lean_optiondecl_declname_autoparam_closed_13() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_optiondecl_declname_autoparam_closed_12();
+        let x_2 = c_l_lean_optiondecl_declname_autoparam_closed_5();
+        lean_obj::Value::into_obj(
+            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(x_2.clone())
+                .push(x_1.clone()),
+        )
+    });
+    V.get().clone()
+}
+
+/// `Lean.OptionDecl.declName._autoParam._closed_14`
+pub fn c_l_lean_optiondecl_declname_autoparam_closed_14() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("Term")));
+    V.get().clone()
+}
+
+/// `Lean.OptionDecl.declName._autoParam._closed_15`
+pub fn c_l_lean_optiondecl_declname_autoparam_closed_15() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("declName")));
+    V.get().clone()
+}
+
+/// `Lean.OptionDecl.declName._autoParam._closed_16`
+pub fn c_l_lean_optiondecl_declname_autoparam_closed_16() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_optiondecl_declname_autoparam_closed_15();
+        let x_2 = c_l_lean_optiondecl_declname_autoparam_closed_14();
+        let x_3 = c_l_lean_optiondecl_declname_autoparam_closed_1();
+        let x_4 = c_l_lean_optiondecl_declname_autoparam_closed_0();
+        f_l_lean_name_mkstr4(x_4.clone(), x_3.clone(), x_2.clone(), x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `Lean.OptionDecl.declName._autoParam._closed_17`
+pub fn c_l_lean_optiondecl_declname_autoparam_closed_17() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("decl_name%")));
+    V.get().clone()
+}
+
+/// `Lean.OptionDecl.declName._autoParam._closed_18`
+pub fn c_l_lean_optiondecl_declname_autoparam_closed_18() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_optiondecl_declname_autoparam_closed_17();
+        f_l_lean_mkatom(x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `Lean.OptionDecl.declName._autoParam._closed_19`
+pub fn c_l_lean_optiondecl_declname_autoparam_closed_19() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_optiondecl_declname_autoparam_closed_18();
+        let x_2 = c_l_lean_optiondecl_declname_autoparam_closed_5();
+        lean_obj::Value::into_obj(
+            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(x_2.clone())
+                .push(x_1.clone()),
+        )
+    });
+    V.get().clone()
+}
+
+/// `Lean.OptionDecl.declName._autoParam._closed_2`
+pub fn c_l_lean_optiondecl_declname_autoparam_closed_2() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("Tactic")));
+    V.get().clone()
+}
+
+/// `Lean.OptionDecl.declName._autoParam._closed_20`
+pub fn c_l_lean_optiondecl_declname_autoparam_closed_20() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_optiondecl_declname_autoparam_closed_19();
+        let x_2 = c_l_lean_optiondecl_declname_autoparam_closed_16();
+        let x_3 = lean_obj::Obj::boxed(2);
+        lean_obj::Obj::new_ctor(1, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
+    });
+    V.get().clone()
+}
+
+/// `Lean.OptionDecl.declName._autoParam._closed_21`
+pub fn c_l_lean_optiondecl_declname_autoparam_closed_21() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_optiondecl_declname_autoparam_closed_20();
+        let x_2 = c_l_lean_optiondecl_declname_autoparam_closed_13();
+        lean_obj::Value::into_obj(
+            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(x_2.clone())
+                .push(x_1.clone()),
+        )
+    });
+    V.get().clone()
+}
+
+/// `Lean.OptionDecl.declName._autoParam._closed_22`
+pub fn c_l_lean_optiondecl_declname_autoparam_closed_22() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_optiondecl_declname_autoparam_closed_21();
+        let x_2 = c_l_lean_optiondecl_declname_autoparam_closed_11();
+        let x_3 = lean_obj::Obj::boxed(2);
+        lean_obj::Obj::new_ctor(1, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
+    });
+    V.get().clone()
+}
+
+/// `Lean.OptionDecl.declName._autoParam._closed_23`
+pub fn c_l_lean_optiondecl_declname_autoparam_closed_23() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_optiondecl_declname_autoparam_closed_22();
+        let x_2 = c_l_lean_optiondecl_declname_autoparam_closed_5();
+        lean_obj::Value::into_obj(
+            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(x_2.clone())
+                .push(x_1.clone()),
+        )
+    });
+    V.get().clone()
+}
+
+/// `Lean.OptionDecl.declName._autoParam._closed_24`
+pub fn c_l_lean_optiondecl_declname_autoparam_closed_24() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_optiondecl_declname_autoparam_closed_23();
+        let x_2 = c_l_lean_optiondecl_declname_autoparam_closed_9();
+        let x_3 = lean_obj::Obj::boxed(2);
+        lean_obj::Obj::new_ctor(1, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
+    });
+    V.get().clone()
+}
+
+/// `Lean.OptionDecl.declName._autoParam._closed_25`
+pub fn c_l_lean_optiondecl_declname_autoparam_closed_25() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_optiondecl_declname_autoparam_closed_24();
+        let x_2 = c_l_lean_optiondecl_declname_autoparam_closed_5();
+        lean_obj::Value::into_obj(
+            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(x_2.clone())
+                .push(x_1.clone()),
+        )
+    });
+    V.get().clone()
+}
+
+/// `Lean.OptionDecl.declName._autoParam._closed_26`
+pub fn c_l_lean_optiondecl_declname_autoparam_closed_26() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_optiondecl_declname_autoparam_closed_25();
+        let x_2 = c_l_lean_optiondecl_declname_autoparam_closed_7();
+        let x_3 = lean_obj::Obj::boxed(2);
+        lean_obj::Obj::new_ctor(1, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
+    });
+    V.get().clone()
+}
+
+/// `Lean.OptionDecl.declName._autoParam._closed_27`
+pub fn c_l_lean_optiondecl_declname_autoparam_closed_27() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_optiondecl_declname_autoparam_closed_26();
+        let x_2 = c_l_lean_optiondecl_declname_autoparam_closed_5();
+        lean_obj::Value::into_obj(
+            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(x_2.clone())
+                .push(x_1.clone()),
+        )
+    });
+    V.get().clone()
+}
+
+/// `Lean.OptionDecl.declName._autoParam._closed_28`
+pub fn c_l_lean_optiondecl_declname_autoparam_closed_28() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_optiondecl_declname_autoparam_closed_27();
+        let x_2 = c_l_lean_optiondecl_declname_autoparam_closed_4();
+        let x_3 = lean_obj::Obj::boxed(2);
+        lean_obj::Obj::new_ctor(1, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
+    });
+    V.get().clone()
+}
+
+/// `Lean.OptionDecl.declName._autoParam._closed_3`
+pub fn c_l_lean_optiondecl_declname_autoparam_closed_3() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("tacticSeq")));
+    V.get().clone()
+}
+
+/// `Lean.OptionDecl.declName._autoParam._closed_4`
+pub fn c_l_lean_optiondecl_declname_autoparam_closed_4() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_optiondecl_declname_autoparam_closed_3();
+        let x_2 = c_l_lean_optiondecl_declname_autoparam_closed_2();
+        let x_3 = c_l_lean_optiondecl_declname_autoparam_closed_1();
+        let x_4 = c_l_lean_optiondecl_declname_autoparam_closed_0();
+        f_l_lean_name_mkstr4(x_4.clone(), x_3.clone(), x_2.clone(), x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `Lean.OptionDecl.declName._autoParam._closed_5`
+pub fn c_l_lean_optiondecl_declname_autoparam_closed_5() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let _x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(0));
+        lean_obj::Value::into_obj(lean_obj::LArray::<lean_obj::Obj>::new())
+    });
+    V.get().clone()
+}
+
+/// `Lean.OptionDecl.declName._autoParam._closed_6`
+pub fn c_l_lean_optiondecl_declname_autoparam_closed_6() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        lean_obj::Value::into_obj(lean_obj::LString::new("tacticSeq1Indented"))
+    });
+    V.get().clone()
+}
+
+/// `Lean.OptionDecl.declName._autoParam._closed_7`
+pub fn c_l_lean_optiondecl_declname_autoparam_closed_7() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_optiondecl_declname_autoparam_closed_6();
+        let x_2 = c_l_lean_optiondecl_declname_autoparam_closed_2();
+        let x_3 = c_l_lean_optiondecl_declname_autoparam_closed_1();
+        let x_4 = c_l_lean_optiondecl_declname_autoparam_closed_0();
+        f_l_lean_name_mkstr4(x_4.clone(), x_3.clone(), x_2.clone(), x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `Lean.OptionDecl.declName._autoParam._closed_8`
+pub fn c_l_lean_optiondecl_declname_autoparam_closed_8() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("null")));
+    V.get().clone()
+}
+
+/// `Lean.OptionDecl.declName._autoParam._closed_9`
+pub fn c_l_lean_optiondecl_declname_autoparam_closed_9() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_optiondecl_declname_autoparam_closed_8();
+        f_l_lean_name_mkstr1(x_1.clone())
+    });
+    V.get().clone()
+}
+
 /// `Lean.Options.empty`
-pub(crate) fn c_l_lean_options_empty() -> lean_obj::Obj {
+pub fn c_l_lean_options_empty() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| c_l_lean_options_empty_closed_0());
     V.get().clone()
 }
 
 /// `Lean.Options.empty._closed_0`
-pub(crate) fn c_l_lean_options_empty_closed_0() -> lean_obj::Obj {
+pub fn c_l_lean_options_empty_closed_0() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = 0u8;
         let x_2 = lean_obj::Obj::boxed(1);
@@ -1819,14 +3701,14 @@ pub(crate) fn c_l_lean_options_empty_closed_0() -> lean_obj::Obj {
 }
 
 /// `Lean.Options.instBEq`
-pub(crate) fn c_l_lean_options_instbeq() -> lean_obj::Obj {
+pub fn c_l_lean_options_instbeq() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| c_l_lean_options_instbeq_closed_0());
     V.get().clone()
 }
 
 /// `Lean.Options.instBEq._closed_0`
-pub(crate) fn c_l_lean_options_instbeq_closed_0() -> lean_obj::Obj {
+pub fn c_l_lean_options_instbeq_closed_0() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         lean_obj::Value::into_obj(p_l_lean_options_instbeq_lam_0_boxed_0())
     });
@@ -1834,21 +3716,21 @@ pub(crate) fn c_l_lean_options_instbeq_closed_0() -> lean_obj::Obj {
 }
 
 /// `Lean.Options.instInhabited`
-pub(crate) fn c_l_lean_options_instinhabited() -> lean_obj::Obj {
+pub fn c_l_lean_options_instinhabited() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| c_l_lean_options_empty());
     V.get().clone()
 }
 
 /// `Lean.PersistentHashMap.instToStringStats`
-pub(crate) fn c_l_lean_persistenthashmap_insttostringstats() -> lean_obj::Obj {
+pub fn c_l_lean_persistenthashmap_insttostringstats() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| c_l_lean_persistenthashmap_insttostringstats_closed_0());
     V.get().clone()
 }
 
 /// `Lean.PersistentHashMap.instToStringStats._closed_0`
-pub(crate) fn c_l_lean_persistenthashmap_insttostringstats_closed_0() -> lean_obj::Obj {
+pub fn c_l_lean_persistenthashmap_insttostringstats_closed_0() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         lean_obj::Value::into_obj(p_l_lean_persistenthashmap_stats_tostring_0())
     });
@@ -1856,7 +3738,7 @@ pub(crate) fn c_l_lean_persistenthashmap_insttostringstats_closed_0() -> lean_ob
 }
 
 /// `Lean.PostprocessTraces.postprocessStoredTracesCmd`
-pub(crate) fn c_l_lean_postprocesstraces_postprocessstoredtracescmd() -> lean_obj::Obj {
+pub fn c_l_lean_postprocesstraces_postprocessstoredtracescmd() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         c_l_lean_postprocesstraces_postprocessstoredtracescmd_closed_13()
     });
@@ -1864,7 +3746,7 @@ pub(crate) fn c_l_lean_postprocesstraces_postprocessstoredtracescmd() -> lean_ob
 }
 
 /// `Lean.PostprocessTraces.postprocessStoredTracesCmd._closed_0`
-pub(crate) fn c_l_lean_postprocesstraces_postprocessstoredtracescmd_closed_0() -> lean_obj::Obj {
+pub fn c_l_lean_postprocesstraces_postprocessstoredtracescmd_closed_0() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         lean_obj::Value::into_obj(lean_obj::LString::new("postprocessStoredTracesCmd"))
     });
@@ -1872,7 +3754,7 @@ pub(crate) fn c_l_lean_postprocesstraces_postprocessstoredtracescmd_closed_0() -
 }
 
 /// `Lean.PostprocessTraces.postprocessStoredTracesCmd._closed_1`
-pub(crate) fn c_l_lean_postprocesstraces_postprocessstoredtracescmd_closed_1() -> lean_obj::Obj {
+pub fn c_l_lean_postprocesstraces_postprocessstoredtracescmd_closed_1() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_postprocesstraces_postprocessstoredtracescmd_closed_0();
         let x_2 = c_l_lean_postprocesstraces_storetracesascmd_closed_1();
@@ -1883,7 +3765,7 @@ pub(crate) fn c_l_lean_postprocesstraces_postprocessstoredtracescmd_closed_1() -
 }
 
 /// `Lean.PostprocessTraces.postprocessStoredTracesCmd._closed_10`
-pub(crate) fn c_l_lean_postprocesstraces_postprocessstoredtracescmd_closed_10() -> lean_obj::Obj {
+pub fn c_l_lean_postprocesstraces_postprocessstoredtracescmd_closed_10() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_postprocesstraces_postprocessstoredtracescmd_closed_9();
         f_l_lean_name_mkstr1(x_1.clone())
@@ -1892,7 +3774,7 @@ pub(crate) fn c_l_lean_postprocesstraces_postprocessstoredtracescmd_closed_10() 
 }
 
 /// `Lean.PostprocessTraces.postprocessStoredTracesCmd._closed_11`
-pub(crate) fn c_l_lean_postprocesstraces_postprocessstoredtracescmd_closed_11() -> lean_obj::Obj {
+pub fn c_l_lean_postprocesstraces_postprocessstoredtracescmd_closed_11() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(0));
         let x_2 = c_l_lean_postprocesstraces_postprocessstoredtracescmd_closed_10();
@@ -1902,7 +3784,7 @@ pub(crate) fn c_l_lean_postprocesstraces_postprocessstoredtracescmd_closed_11() 
 }
 
 /// `Lean.PostprocessTraces.postprocessStoredTracesCmd._closed_12`
-pub(crate) fn c_l_lean_postprocesstraces_postprocessstoredtracescmd_closed_12() -> lean_obj::Obj {
+pub fn c_l_lean_postprocesstraces_postprocessstoredtracescmd_closed_12() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_postprocesstraces_postprocessstoredtracescmd_closed_11();
         let x_2 = c_l_lean_postprocesstraces_postprocessstoredtracescmd_closed_8();
@@ -1913,7 +3795,7 @@ pub(crate) fn c_l_lean_postprocesstraces_postprocessstoredtracescmd_closed_12() 
 }
 
 /// `Lean.PostprocessTraces.postprocessStoredTracesCmd._closed_13`
-pub(crate) fn c_l_lean_postprocesstraces_postprocessstoredtracescmd_closed_13() -> lean_obj::Obj {
+pub fn c_l_lean_postprocesstraces_postprocessstoredtracescmd_closed_13() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_postprocesstraces_postprocessstoredtracescmd_closed_12();
         let x_2 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(1022));
@@ -1924,7 +3806,7 @@ pub(crate) fn c_l_lean_postprocesstraces_postprocessstoredtracescmd_closed_13() 
 }
 
 /// `Lean.PostprocessTraces.postprocessStoredTracesCmd._closed_2`
-pub(crate) fn c_l_lean_postprocesstraces_postprocessstoredtracescmd_closed_2() -> lean_obj::Obj {
+pub fn c_l_lean_postprocesstraces_postprocessstoredtracescmd_closed_2() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         lean_obj::Value::into_obj(lean_obj::LString::new("#postprocess_traces "))
     });
@@ -1932,7 +3814,7 @@ pub(crate) fn c_l_lean_postprocesstraces_postprocessstoredtracescmd_closed_2() -
 }
 
 /// `Lean.PostprocessTraces.postprocessStoredTracesCmd._closed_3`
-pub(crate) fn c_l_lean_postprocesstraces_postprocessstoredtracescmd_closed_3() -> lean_obj::Obj {
+pub fn c_l_lean_postprocesstraces_postprocessstoredtracescmd_closed_3() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_postprocesstraces_postprocessstoredtracescmd_closed_2();
         lean_obj::Obj::new_ctor(5, [x_1.clone()], 0).finish()
@@ -1941,7 +3823,7 @@ pub(crate) fn c_l_lean_postprocesstraces_postprocessstoredtracescmd_closed_3() -
 }
 
 /// `Lean.PostprocessTraces.postprocessStoredTracesCmd._closed_4`
-pub(crate) fn c_l_lean_postprocesstraces_postprocessstoredtracescmd_closed_4() -> lean_obj::Obj {
+pub fn c_l_lean_postprocesstraces_postprocessstoredtracescmd_closed_4() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_postprocesstraces_storetracesascmd_closed_10();
         let x_2 = c_l_lean_postprocesstraces_postprocessstoredtracescmd_closed_3();
@@ -1952,14 +3834,14 @@ pub(crate) fn c_l_lean_postprocesstraces_postprocessstoredtracescmd_closed_4() -
 }
 
 /// `Lean.PostprocessTraces.postprocessStoredTracesCmd._closed_5`
-pub(crate) fn c_l_lean_postprocesstraces_postprocessstoredtracescmd_closed_5() -> lean_obj::Obj {
+pub fn c_l_lean_postprocesstraces_postprocessstoredtracescmd_closed_5() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("ppSpace")));
     V.get().clone()
 }
 
 /// `Lean.PostprocessTraces.postprocessStoredTracesCmd._closed_6`
-pub(crate) fn c_l_lean_postprocesstraces_postprocessstoredtracescmd_closed_6() -> lean_obj::Obj {
+pub fn c_l_lean_postprocesstraces_postprocessstoredtracescmd_closed_6() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_postprocesstraces_postprocessstoredtracescmd_closed_5();
         f_l_lean_name_mkstr1(x_1.clone())
@@ -1968,7 +3850,7 @@ pub(crate) fn c_l_lean_postprocesstraces_postprocessstoredtracescmd_closed_6() -
 }
 
 /// `Lean.PostprocessTraces.postprocessStoredTracesCmd._closed_7`
-pub(crate) fn c_l_lean_postprocesstraces_postprocessstoredtracescmd_closed_7() -> lean_obj::Obj {
+pub fn c_l_lean_postprocesstraces_postprocessstoredtracescmd_closed_7() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_postprocesstraces_postprocessstoredtracescmd_closed_6();
         lean_obj::Obj::new_ctor(0, [x_1.clone()], 0).finish()
@@ -1977,7 +3859,7 @@ pub(crate) fn c_l_lean_postprocesstraces_postprocessstoredtracescmd_closed_7() -
 }
 
 /// `Lean.PostprocessTraces.postprocessStoredTracesCmd._closed_8`
-pub(crate) fn c_l_lean_postprocesstraces_postprocessstoredtracescmd_closed_8() -> lean_obj::Obj {
+pub fn c_l_lean_postprocesstraces_postprocessstoredtracescmd_closed_8() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_postprocesstraces_postprocessstoredtracescmd_closed_7();
         let x_2 = c_l_lean_postprocesstraces_postprocessstoredtracescmd_closed_4();
@@ -1988,28 +3870,28 @@ pub(crate) fn c_l_lean_postprocesstraces_postprocessstoredtracescmd_closed_8() -
 }
 
 /// `Lean.PostprocessTraces.postprocessStoredTracesCmd._closed_9`
-pub(crate) fn c_l_lean_postprocesstraces_postprocessstoredtracescmd_closed_9() -> lean_obj::Obj {
+pub fn c_l_lean_postprocesstraces_postprocessstoredtracescmd_closed_9() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("term")));
     V.get().clone()
 }
 
 /// `Lean.PostprocessTraces.storeTracesAsCmd`
-pub(crate) fn c_l_lean_postprocesstraces_storetracesascmd() -> lean_obj::Obj {
+pub fn c_l_lean_postprocesstraces_storetracesascmd() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| c_l_lean_postprocesstraces_storetracesascmd_closed_23());
     V.get().clone()
 }
 
 /// `Lean.PostprocessTraces.storeTracesAsCmd._closed_0`
-pub(crate) fn c_l_lean_postprocesstraces_storetracesascmd_closed_0() -> lean_obj::Obj {
+pub fn c_l_lean_postprocesstraces_storetracesascmd_closed_0() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("Lean")));
     V.get().clone()
 }
 
 /// `Lean.PostprocessTraces.storeTracesAsCmd._closed_1`
-pub(crate) fn c_l_lean_postprocesstraces_storetracesascmd_closed_1() -> lean_obj::Obj {
+pub fn c_l_lean_postprocesstraces_storetracesascmd_closed_1() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         lean_obj::Value::into_obj(lean_obj::LString::new("PostprocessTraces"))
     });
@@ -2017,7 +3899,7 @@ pub(crate) fn c_l_lean_postprocesstraces_storetracesascmd_closed_1() -> lean_obj
 }
 
 /// `Lean.PostprocessTraces.storeTracesAsCmd._closed_10`
-pub(crate) fn c_l_lean_postprocesstraces_storetracesascmd_closed_10() -> lean_obj::Obj {
+pub fn c_l_lean_postprocesstraces_storetracesascmd_closed_10() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_postprocesstraces_storetracesascmd_closed_9();
         lean_obj::Obj::new_ctor(0, [x_1.clone()], 0).finish()
@@ -2026,7 +3908,7 @@ pub(crate) fn c_l_lean_postprocesstraces_storetracesascmd_closed_10() -> lean_ob
 }
 
 /// `Lean.PostprocessTraces.storeTracesAsCmd._closed_11`
-pub(crate) fn c_l_lean_postprocesstraces_storetracesascmd_closed_11() -> lean_obj::Obj {
+pub fn c_l_lean_postprocesstraces_storetracesascmd_closed_11() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_postprocesstraces_storetracesascmd_closed_10();
         let x_2 = c_l_lean_postprocesstraces_storetracesascmd_closed_7();
@@ -2037,14 +3919,14 @@ pub(crate) fn c_l_lean_postprocesstraces_storetracesascmd_closed_11() -> lean_ob
 }
 
 /// `Lean.PostprocessTraces.storeTracesAsCmd._closed_12`
-pub(crate) fn c_l_lean_postprocesstraces_storetracesascmd_closed_12() -> lean_obj::Obj {
+pub fn c_l_lean_postprocesstraces_storetracesascmd_closed_12() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new(" in")));
     V.get().clone()
 }
 
 /// `Lean.PostprocessTraces.storeTracesAsCmd._closed_13`
-pub(crate) fn c_l_lean_postprocesstraces_storetracesascmd_closed_13() -> lean_obj::Obj {
+pub fn c_l_lean_postprocesstraces_storetracesascmd_closed_13() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_postprocesstraces_storetracesascmd_closed_12();
         lean_obj::Obj::new_ctor(5, [x_1.clone()], 0).finish()
@@ -2053,7 +3935,7 @@ pub(crate) fn c_l_lean_postprocesstraces_storetracesascmd_closed_13() -> lean_ob
 }
 
 /// `Lean.PostprocessTraces.storeTracesAsCmd._closed_14`
-pub(crate) fn c_l_lean_postprocesstraces_storetracesascmd_closed_14() -> lean_obj::Obj {
+pub fn c_l_lean_postprocesstraces_storetracesascmd_closed_14() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_postprocesstraces_storetracesascmd_closed_13();
         let x_2 = c_l_lean_postprocesstraces_storetracesascmd_closed_11();
@@ -2064,14 +3946,14 @@ pub(crate) fn c_l_lean_postprocesstraces_storetracesascmd_closed_14() -> lean_ob
 }
 
 /// `Lean.PostprocessTraces.storeTracesAsCmd._closed_15`
-pub(crate) fn c_l_lean_postprocesstraces_storetracesascmd_closed_15() -> lean_obj::Obj {
+pub fn c_l_lean_postprocesstraces_storetracesascmd_closed_15() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("ppLine")));
     V.get().clone()
 }
 
 /// `Lean.PostprocessTraces.storeTracesAsCmd._closed_16`
-pub(crate) fn c_l_lean_postprocesstraces_storetracesascmd_closed_16() -> lean_obj::Obj {
+pub fn c_l_lean_postprocesstraces_storetracesascmd_closed_16() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_postprocesstraces_storetracesascmd_closed_15();
         f_l_lean_name_mkstr1(x_1.clone())
@@ -2080,7 +3962,7 @@ pub(crate) fn c_l_lean_postprocesstraces_storetracesascmd_closed_16() -> lean_ob
 }
 
 /// `Lean.PostprocessTraces.storeTracesAsCmd._closed_17`
-pub(crate) fn c_l_lean_postprocesstraces_storetracesascmd_closed_17() -> lean_obj::Obj {
+pub fn c_l_lean_postprocesstraces_storetracesascmd_closed_17() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_postprocesstraces_storetracesascmd_closed_16();
         lean_obj::Obj::new_ctor(0, [x_1.clone()], 0).finish()
@@ -2089,7 +3971,7 @@ pub(crate) fn c_l_lean_postprocesstraces_storetracesascmd_closed_17() -> lean_ob
 }
 
 /// `Lean.PostprocessTraces.storeTracesAsCmd._closed_18`
-pub(crate) fn c_l_lean_postprocesstraces_storetracesascmd_closed_18() -> lean_obj::Obj {
+pub fn c_l_lean_postprocesstraces_storetracesascmd_closed_18() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_postprocesstraces_storetracesascmd_closed_17();
         let x_2 = c_l_lean_postprocesstraces_storetracesascmd_closed_14();
@@ -2100,14 +3982,14 @@ pub(crate) fn c_l_lean_postprocesstraces_storetracesascmd_closed_18() -> lean_ob
 }
 
 /// `Lean.PostprocessTraces.storeTracesAsCmd._closed_19`
-pub(crate) fn c_l_lean_postprocesstraces_storetracesascmd_closed_19() -> lean_obj::Obj {
+pub fn c_l_lean_postprocesstraces_storetracesascmd_closed_19() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("command")));
     V.get().clone()
 }
 
 /// `Lean.PostprocessTraces.storeTracesAsCmd._closed_2`
-pub(crate) fn c_l_lean_postprocesstraces_storetracesascmd_closed_2() -> lean_obj::Obj {
+pub fn c_l_lean_postprocesstraces_storetracesascmd_closed_2() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         lean_obj::Value::into_obj(lean_obj::LString::new("storeTracesAsCmd"))
     });
@@ -2115,7 +3997,7 @@ pub(crate) fn c_l_lean_postprocesstraces_storetracesascmd_closed_2() -> lean_obj
 }
 
 /// `Lean.PostprocessTraces.storeTracesAsCmd._closed_20`
-pub(crate) fn c_l_lean_postprocesstraces_storetracesascmd_closed_20() -> lean_obj::Obj {
+pub fn c_l_lean_postprocesstraces_storetracesascmd_closed_20() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_postprocesstraces_storetracesascmd_closed_19();
         f_l_lean_name_mkstr1(x_1.clone())
@@ -2124,7 +4006,7 @@ pub(crate) fn c_l_lean_postprocesstraces_storetracesascmd_closed_20() -> lean_ob
 }
 
 /// `Lean.PostprocessTraces.storeTracesAsCmd._closed_21`
-pub(crate) fn c_l_lean_postprocesstraces_storetracesascmd_closed_21() -> lean_obj::Obj {
+pub fn c_l_lean_postprocesstraces_storetracesascmd_closed_21() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(0));
         let x_2 = c_l_lean_postprocesstraces_storetracesascmd_closed_20();
@@ -2134,7 +4016,7 @@ pub(crate) fn c_l_lean_postprocesstraces_storetracesascmd_closed_21() -> lean_ob
 }
 
 /// `Lean.PostprocessTraces.storeTracesAsCmd._closed_22`
-pub(crate) fn c_l_lean_postprocesstraces_storetracesascmd_closed_22() -> lean_obj::Obj {
+pub fn c_l_lean_postprocesstraces_storetracesascmd_closed_22() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_postprocesstraces_storetracesascmd_closed_21();
         let x_2 = c_l_lean_postprocesstraces_storetracesascmd_closed_18();
@@ -2145,7 +4027,7 @@ pub(crate) fn c_l_lean_postprocesstraces_storetracesascmd_closed_22() -> lean_ob
 }
 
 /// `Lean.PostprocessTraces.storeTracesAsCmd._closed_23`
-pub(crate) fn c_l_lean_postprocesstraces_storetracesascmd_closed_23() -> lean_obj::Obj {
+pub fn c_l_lean_postprocesstraces_storetracesascmd_closed_23() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_postprocesstraces_storetracesascmd_closed_22();
         let x_2 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(1022));
@@ -2156,7 +4038,7 @@ pub(crate) fn c_l_lean_postprocesstraces_storetracesascmd_closed_23() -> lean_ob
 }
 
 /// `Lean.PostprocessTraces.storeTracesAsCmd._closed_3`
-pub(crate) fn c_l_lean_postprocesstraces_storetracesascmd_closed_3() -> lean_obj::Obj {
+pub fn c_l_lean_postprocesstraces_storetracesascmd_closed_3() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_postprocesstraces_storetracesascmd_closed_2();
         let x_2 = c_l_lean_postprocesstraces_storetracesascmd_closed_1();
@@ -2167,14 +4049,14 @@ pub(crate) fn c_l_lean_postprocesstraces_storetracesascmd_closed_3() -> lean_obj
 }
 
 /// `Lean.PostprocessTraces.storeTracesAsCmd._closed_4`
-pub(crate) fn c_l_lean_postprocesstraces_storetracesascmd_closed_4() -> lean_obj::Obj {
+pub fn c_l_lean_postprocesstraces_storetracesascmd_closed_4() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("andthen")));
     V.get().clone()
 }
 
 /// `Lean.PostprocessTraces.storeTracesAsCmd._closed_5`
-pub(crate) fn c_l_lean_postprocesstraces_storetracesascmd_closed_5() -> lean_obj::Obj {
+pub fn c_l_lean_postprocesstraces_storetracesascmd_closed_5() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_postprocesstraces_storetracesascmd_closed_4();
         f_l_lean_name_mkstr1(x_1.clone())
@@ -2183,7 +4065,7 @@ pub(crate) fn c_l_lean_postprocesstraces_storetracesascmd_closed_5() -> lean_obj
 }
 
 /// `Lean.PostprocessTraces.storeTracesAsCmd._closed_6`
-pub(crate) fn c_l_lean_postprocesstraces_storetracesascmd_closed_6() -> lean_obj::Obj {
+pub fn c_l_lean_postprocesstraces_storetracesascmd_closed_6() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         lean_obj::Value::into_obj(lean_obj::LString::new("store_traces_as "))
     });
@@ -2191,7 +4073,7 @@ pub(crate) fn c_l_lean_postprocesstraces_storetracesascmd_closed_6() -> lean_obj
 }
 
 /// `Lean.PostprocessTraces.storeTracesAsCmd._closed_7`
-pub(crate) fn c_l_lean_postprocesstraces_storetracesascmd_closed_7() -> lean_obj::Obj {
+pub fn c_l_lean_postprocesstraces_storetracesascmd_closed_7() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_postprocesstraces_storetracesascmd_closed_6();
         lean_obj::Obj::new_ctor(5, [x_1.clone()], 0).finish()
@@ -2200,14 +4082,14 @@ pub(crate) fn c_l_lean_postprocesstraces_storetracesascmd_closed_7() -> lean_obj
 }
 
 /// `Lean.PostprocessTraces.storeTracesAsCmd._closed_8`
-pub(crate) fn c_l_lean_postprocesstraces_storetracesascmd_closed_8() -> lean_obj::Obj {
+pub fn c_l_lean_postprocesstraces_storetracesascmd_closed_8() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("ident")));
     V.get().clone()
 }
 
 /// `Lean.PostprocessTraces.storeTracesAsCmd._closed_9`
-pub(crate) fn c_l_lean_postprocesstraces_storetracesascmd_closed_9() -> lean_obj::Obj {
+pub fn c_l_lean_postprocesstraces_storetracesascmd_closed_9() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_postprocesstraces_storetracesascmd_closed_8();
         f_l_lean_name_mkstr1(x_1.clone())
@@ -2216,29 +4098,198 @@ pub(crate) fn c_l_lean_postprocesstraces_storetracesascmd_closed_9() -> lean_obj
 }
 
 /// `Lean.ReducibilityHints.instOrd`
-pub(crate) fn c_l_lean_reducibilityhints_instord() -> lean_obj::Obj {
+pub fn c_l_lean_reducibilityhints_instord() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| c_l_lean_reducibilityhints_instord_closed_0());
     V.get().clone()
 }
 
 /// `Lean.ReducibilityHints.instOrd._closed_0`
-pub(crate) fn c_l_lean_reducibilityhints_instord_closed_0() -> lean_obj::Obj {
+pub fn c_l_lean_reducibilityhints_instord_closed_0() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         lean_obj::Value::into_obj(p_l_lean_reducibilityhints_compare_boxed_0())
     });
     V.get().clone()
 }
 
+/// `Lean.registerTraceClass._auto_1`
+pub fn c_l_lean_registertraceclass_auto_1() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| c_l_lean_registertraceclass_auto_1_closed_14());
+    V.get().clone()
+}
+
+/// `Lean.registerTraceClass._auto_1._closed_0`
+pub fn c_l_lean_registertraceclass_auto_1_closed_0() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("Term")));
+    V.get().clone()
+}
+
+/// `Lean.registerTraceClass._auto_1._closed_1`
+pub fn c_l_lean_registertraceclass_auto_1_closed_1() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("declName")));
+    V.get().clone()
+}
+
+/// `Lean.registerTraceClass._auto_1._closed_10`
+pub fn c_l_lean_registertraceclass_auto_1_closed_10() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_registertraceclass_auto_1_closed_9();
+        let x_2 = c_l_lean_monadtrace_getinheritedtraceoptions_autoparam_closed_9();
+        let x_3 = lean_obj::Obj::boxed(2);
+        lean_obj::Obj::new_ctor(1, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
+    });
+    V.get().clone()
+}
+
+/// `Lean.registerTraceClass._auto_1._closed_11`
+pub fn c_l_lean_registertraceclass_auto_1_closed_11() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_registertraceclass_auto_1_closed_10();
+        let x_2 = c_l_lean_monadtrace_getinheritedtraceoptions_autoparam_closed_5();
+        lean_obj::Value::into_obj(
+            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(x_2.clone())
+                .push(x_1.clone()),
+        )
+    });
+    V.get().clone()
+}
+
+/// `Lean.registerTraceClass._auto_1._closed_12`
+pub fn c_l_lean_registertraceclass_auto_1_closed_12() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_registertraceclass_auto_1_closed_11();
+        let x_2 = c_l_lean_monadtrace_getinheritedtraceoptions_autoparam_closed_7();
+        let x_3 = lean_obj::Obj::boxed(2);
+        lean_obj::Obj::new_ctor(1, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
+    });
+    V.get().clone()
+}
+
+/// `Lean.registerTraceClass._auto_1._closed_13`
+pub fn c_l_lean_registertraceclass_auto_1_closed_13() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_registertraceclass_auto_1_closed_12();
+        let x_2 = c_l_lean_monadtrace_getinheritedtraceoptions_autoparam_closed_5();
+        lean_obj::Value::into_obj(
+            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(x_2.clone())
+                .push(x_1.clone()),
+        )
+    });
+    V.get().clone()
+}
+
+/// `Lean.registerTraceClass._auto_1._closed_14`
+pub fn c_l_lean_registertraceclass_auto_1_closed_14() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_registertraceclass_auto_1_closed_13();
+        let x_2 = c_l_lean_monadtrace_getinheritedtraceoptions_autoparam_closed_4();
+        let x_3 = lean_obj::Obj::boxed(2);
+        lean_obj::Obj::new_ctor(1, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
+    });
+    V.get().clone()
+}
+
+/// `Lean.registerTraceClass._auto_1._closed_2`
+pub fn c_l_lean_registertraceclass_auto_1_closed_2() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_registertraceclass_auto_1_closed_1();
+        let x_2 = c_l_lean_registertraceclass_auto_1_closed_0();
+        let x_3 = c_l_lean_monadtrace_getinheritedtraceoptions_autoparam_closed_1();
+        let x_4 = c_l_lean_monadtrace_getinheritedtraceoptions_autoparam_closed_0();
+        f_l_lean_name_mkstr4(x_4.clone(), x_3.clone(), x_2.clone(), x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `Lean.registerTraceClass._auto_1._closed_3`
+pub fn c_l_lean_registertraceclass_auto_1_closed_3() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("decl_name%")));
+    V.get().clone()
+}
+
+/// `Lean.registerTraceClass._auto_1._closed_4`
+pub fn c_l_lean_registertraceclass_auto_1_closed_4() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_registertraceclass_auto_1_closed_3();
+        f_l_lean_mkatom(x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `Lean.registerTraceClass._auto_1._closed_5`
+pub fn c_l_lean_registertraceclass_auto_1_closed_5() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_registertraceclass_auto_1_closed_4();
+        let x_2 = c_l_lean_monadtrace_getinheritedtraceoptions_autoparam_closed_5();
+        lean_obj::Value::into_obj(
+            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(x_2.clone())
+                .push(x_1.clone()),
+        )
+    });
+    V.get().clone()
+}
+
+/// `Lean.registerTraceClass._auto_1._closed_6`
+pub fn c_l_lean_registertraceclass_auto_1_closed_6() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_registertraceclass_auto_1_closed_5();
+        let x_2 = c_l_lean_registertraceclass_auto_1_closed_2();
+        let x_3 = lean_obj::Obj::boxed(2);
+        lean_obj::Obj::new_ctor(1, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
+    });
+    V.get().clone()
+}
+
+/// `Lean.registerTraceClass._auto_1._closed_7`
+pub fn c_l_lean_registertraceclass_auto_1_closed_7() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_registertraceclass_auto_1_closed_6();
+        let x_2 = c_l_lean_monadtrace_getinheritedtraceoptions_autoparam_closed_13();
+        lean_obj::Value::into_obj(
+            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(x_2.clone())
+                .push(x_1.clone()),
+        )
+    });
+    V.get().clone()
+}
+
+/// `Lean.registerTraceClass._auto_1._closed_8`
+pub fn c_l_lean_registertraceclass_auto_1_closed_8() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_registertraceclass_auto_1_closed_7();
+        let x_2 = c_l_lean_monadtrace_getinheritedtraceoptions_autoparam_closed_11();
+        let x_3 = lean_obj::Obj::boxed(2);
+        lean_obj::Obj::new_ctor(1, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
+    });
+    V.get().clone()
+}
+
+/// `Lean.registerTraceClass._auto_1._closed_9`
+pub fn c_l_lean_registertraceclass_auto_1_closed_9() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_registertraceclass_auto_1_closed_8();
+        let x_2 = c_l_lean_monadtrace_getinheritedtraceoptions_autoparam_closed_5();
+        lean_obj::Value::into_obj(
+            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(x_2.clone())
+                .push(x_1.clone()),
+        )
+    });
+    V.get().clone()
+}
+
 /// `Lean.SubExpr.instFromJsonFVarId`
-pub(crate) fn c_l_lean_subexpr_instfromjsonfvarid() -> lean_obj::Obj {
+pub fn c_l_lean_subexpr_instfromjsonfvarid() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| c_l_lean_subexpr_instfromjsonfvarid_closed_0());
     V.get().clone()
 }
 
 /// `Lean.SubExpr.instFromJsonFVarId._closed_0`
-pub(crate) fn c_l_lean_subexpr_instfromjsonfvarid_closed_0() -> lean_obj::Obj {
+pub fn c_l_lean_subexpr_instfromjsonfvarid_closed_0() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         lean_obj::Value::into_obj(p_l_lean_subexpr_instfromjsonfvarid_lam_0_0())
     });
@@ -2246,21 +4297,21 @@ pub(crate) fn c_l_lean_subexpr_instfromjsonfvarid_closed_0() -> lean_obj::Obj {
 }
 
 /// `Lean.SubExpr.instFromJsonMVarId`
-pub(crate) fn c_l_lean_subexpr_instfromjsonmvarid() -> lean_obj::Obj {
+pub fn c_l_lean_subexpr_instfromjsonmvarid() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| c_l_lean_subexpr_instfromjsonfvarid_closed_0());
     V.get().clone()
 }
 
 /// `Lean.SubExpr.instToJsonFVarId`
-pub(crate) fn c_l_lean_subexpr_insttojsonfvarid() -> lean_obj::Obj {
+pub fn c_l_lean_subexpr_insttojsonfvarid() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| c_l_lean_subexpr_insttojsonfvarid_closed_0());
     V.get().clone()
 }
 
 /// `Lean.SubExpr.instToJsonFVarId._closed_0`
-pub(crate) fn c_l_lean_subexpr_insttojsonfvarid_closed_0() -> lean_obj::Obj {
+pub fn c_l_lean_subexpr_insttojsonfvarid_closed_0() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         lean_obj::Value::into_obj(p_l_lean_subexpr_insttojsonfvarid_lam_0_0())
     });
@@ -2268,21 +4319,21 @@ pub(crate) fn c_l_lean_subexpr_insttojsonfvarid_closed_0() -> lean_obj::Obj {
 }
 
 /// `Lean.SubExpr.instToJsonMVarId`
-pub(crate) fn c_l_lean_subexpr_insttojsonmvarid() -> lean_obj::Obj {
+pub fn c_l_lean_subexpr_insttojsonmvarid() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| c_l_lean_subexpr_insttojsonfvarid_closed_0());
     V.get().clone()
 }
 
 /// `Lean.SubExpr.Pos.instFromJson`
-pub(crate) fn c_l_lean_subexpr_pos_instfromjson() -> lean_obj::Obj {
+pub fn c_l_lean_subexpr_pos_instfromjson() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| c_l_lean_subexpr_pos_instfromjson_closed_0());
     V.get().clone()
 }
 
 /// `Lean.SubExpr.Pos.instFromJson._closed_0`
-pub(crate) fn c_l_lean_subexpr_pos_instfromjson_closed_0() -> lean_obj::Obj {
+pub fn c_l_lean_subexpr_pos_instfromjson_closed_0() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         lean_obj::Value::into_obj(p_l_lean_subexpr_pos_instfromjson_lam_0_0())
     });
@@ -2290,28 +4341,28 @@ pub(crate) fn c_l_lean_subexpr_pos_instfromjson_closed_0() -> lean_obj::Obj {
 }
 
 /// `Lean.SubExpr.Pos.instOrd`
-pub(crate) fn c_l_lean_subexpr_pos_instord() -> lean_obj::Obj {
+pub fn c_l_lean_subexpr_pos_instord() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| c_l_lean_subexpr_pos_instord_closed_0());
     V.get().clone()
 }
 
 /// `Lean.SubExpr.Pos.instOrd._closed_0`
-pub(crate) fn c_l_lean_subexpr_pos_instord_closed_0() -> lean_obj::Obj {
+pub fn c_l_lean_subexpr_pos_instord_closed_0() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(p_l_instordnat_lam_0_boxed_0()));
     V.get().clone()
 }
 
 /// `Lean.SubExpr.Pos.instRepr`
-pub(crate) fn c_l_lean_subexpr_pos_instrepr() -> lean_obj::Obj {
+pub fn c_l_lean_subexpr_pos_instrepr() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| c_l_lean_subexpr_pos_instrepr_closed_0());
     V.get().clone()
 }
 
 /// `Lean.SubExpr.Pos.instRepr._closed_0`
-pub(crate) fn c_l_lean_subexpr_pos_instrepr_closed_0() -> lean_obj::Obj {
+pub fn c_l_lean_subexpr_pos_instrepr_closed_0() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         lean_obj::Value::into_obj(p_l_lean_subexpr_pos_instrepr_lam_0_boxed_0())
     });
@@ -2319,14 +4370,14 @@ pub(crate) fn c_l_lean_subexpr_pos_instrepr_closed_0() -> lean_obj::Obj {
 }
 
 /// `Lean.SubExpr.Pos.instToJson`
-pub(crate) fn c_l_lean_subexpr_pos_insttojson() -> lean_obj::Obj {
+pub fn c_l_lean_subexpr_pos_insttojson() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| c_l_lean_subexpr_pos_insttojson_closed_1());
     V.get().clone()
 }
 
 /// `Lean.SubExpr.Pos.instToJson._closed_0`
-pub(crate) fn c_l_lean_subexpr_pos_insttojson_closed_0() -> lean_obj::Obj {
+pub fn c_l_lean_subexpr_pos_insttojson_closed_0() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         lean_obj::Value::into_obj(p_l_lean_subexpr_pos_insttojson_lam_0_0())
     });
@@ -2334,7 +4385,7 @@ pub(crate) fn c_l_lean_subexpr_pos_insttojson_closed_0() -> lean_obj::Obj {
 }
 
 /// `Lean.SubExpr.Pos.instToJson._closed_1`
-pub(crate) fn c_l_lean_subexpr_pos_insttojson_closed_1() -> lean_obj::Obj {
+pub fn c_l_lean_subexpr_pos_insttojson_closed_1() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_subexpr_pos_insttostring_closed_0();
         let x_2 = c_l_lean_subexpr_pos_insttojson_closed_0();
@@ -2350,14 +4401,14 @@ pub(crate) fn c_l_lean_subexpr_pos_insttojson_closed_1() -> lean_obj::Obj {
 }
 
 /// `Lean.SubExpr.Pos.instToString`
-pub(crate) fn c_l_lean_subexpr_pos_insttostring() -> lean_obj::Obj {
+pub fn c_l_lean_subexpr_pos_insttostring() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| c_l_lean_subexpr_pos_insttostring_closed_0());
     V.get().clone()
 }
 
 /// `Lean.SubExpr.Pos.instToString._closed_0`
-pub(crate) fn c_l_lean_subexpr_pos_insttostring_closed_0() -> lean_obj::Obj {
+pub fn c_l_lean_subexpr_pos_insttostring_closed_0() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         lean_obj::Value::into_obj(p_l_lean_subexpr_pos_tostring_boxed_0())
     });
@@ -2365,21 +4416,21 @@ pub(crate) fn c_l_lean_subexpr_pos_insttostring_closed_0() -> lean_obj::Obj {
 }
 
 /// `Lean.termM!_`
-pub(crate) fn c_l_lean_termm_x21() -> lean_obj::Obj {
+pub fn c_l_lean_termm_x21() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| c_l_lean_termm_x21_00_closed_13());
     V.get().clone()
 }
 
 /// `Lean.termM!_._closed_0`
-pub(crate) fn c_l_lean_termm_x21_00_closed_0() -> lean_obj::Obj {
+pub fn c_l_lean_termm_x21_00_closed_0() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("termM!_")));
     V.get().clone()
 }
 
 /// `Lean.termM!_._closed_1`
-pub(crate) fn c_l_lean_termm_x21_00_closed_1() -> lean_obj::Obj {
+pub fn c_l_lean_termm_x21_00_closed_1() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_termm_x21_00_closed_0();
         let x_2 = c_l_lean_instimpl_closed_0_00_x40_lean_message_4238524789_hygctx_hyg_139();
@@ -2389,7 +4440,7 @@ pub(crate) fn c_l_lean_termm_x21_00_closed_1() -> lean_obj::Obj {
 }
 
 /// `Lean.termM!_._closed_10`
-pub(crate) fn c_l_lean_termm_x21_00_closed_10() -> lean_obj::Obj {
+pub fn c_l_lean_termm_x21_00_closed_10() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(0));
         let x_2 = c_l_lean_termm_x21_00_closed_9();
@@ -2399,7 +4450,7 @@ pub(crate) fn c_l_lean_termm_x21_00_closed_10() -> lean_obj::Obj {
 }
 
 /// `Lean.termM!_._closed_11`
-pub(crate) fn c_l_lean_termm_x21_00_closed_11() -> lean_obj::Obj {
+pub fn c_l_lean_termm_x21_00_closed_11() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_termm_x21_00_closed_10();
         let x_2 = c_l_lean_termm_x21_00_closed_7();
@@ -2409,7 +4460,7 @@ pub(crate) fn c_l_lean_termm_x21_00_closed_11() -> lean_obj::Obj {
 }
 
 /// `Lean.termM!_._closed_12`
-pub(crate) fn c_l_lean_termm_x21_00_closed_12() -> lean_obj::Obj {
+pub fn c_l_lean_termm_x21_00_closed_12() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_termm_x21_00_closed_11();
         let x_2 = c_l_lean_termm_x21_00_closed_5();
@@ -2420,7 +4471,7 @@ pub(crate) fn c_l_lean_termm_x21_00_closed_12() -> lean_obj::Obj {
 }
 
 /// `Lean.termM!_._closed_13`
-pub(crate) fn c_l_lean_termm_x21_00_closed_13() -> lean_obj::Obj {
+pub fn c_l_lean_termm_x21_00_closed_13() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_termm_x21_00_closed_12();
         let x_2 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(1024));
@@ -2431,14 +4482,14 @@ pub(crate) fn c_l_lean_termm_x21_00_closed_13() -> lean_obj::Obj {
 }
 
 /// `Lean.termM!_._closed_2`
-pub(crate) fn c_l_lean_termm_x21_00_closed_2() -> lean_obj::Obj {
+pub fn c_l_lean_termm_x21_00_closed_2() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("andthen")));
     V.get().clone()
 }
 
 /// `Lean.termM!_._closed_3`
-pub(crate) fn c_l_lean_termm_x21_00_closed_3() -> lean_obj::Obj {
+pub fn c_l_lean_termm_x21_00_closed_3() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_termm_x21_00_closed_2();
         f_l_lean_name_mkstr1(x_1.clone())
@@ -2447,14 +4498,14 @@ pub(crate) fn c_l_lean_termm_x21_00_closed_3() -> lean_obj::Obj {
 }
 
 /// `Lean.termM!_._closed_4`
-pub(crate) fn c_l_lean_termm_x21_00_closed_4() -> lean_obj::Obj {
+pub fn c_l_lean_termm_x21_00_closed_4() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("m!")));
     V.get().clone()
 }
 
 /// `Lean.termM!_._closed_5`
-pub(crate) fn c_l_lean_termm_x21_00_closed_5() -> lean_obj::Obj {
+pub fn c_l_lean_termm_x21_00_closed_5() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_termm_x21_00_closed_4();
         lean_obj::Obj::new_ctor(5, [x_1.clone()], 0).finish()
@@ -2463,7 +4514,7 @@ pub(crate) fn c_l_lean_termm_x21_00_closed_5() -> lean_obj::Obj {
 }
 
 /// `Lean.termM!_._closed_6`
-pub(crate) fn c_l_lean_termm_x21_00_closed_6() -> lean_obj::Obj {
+pub fn c_l_lean_termm_x21_00_closed_6() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         lean_obj::Value::into_obj(lean_obj::LString::new("interpolatedStr"))
     });
@@ -2471,7 +4522,7 @@ pub(crate) fn c_l_lean_termm_x21_00_closed_6() -> lean_obj::Obj {
 }
 
 /// `Lean.termM!_._closed_7`
-pub(crate) fn c_l_lean_termm_x21_00_closed_7() -> lean_obj::Obj {
+pub fn c_l_lean_termm_x21_00_closed_7() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_termm_x21_00_closed_6();
         f_l_lean_name_mkstr1(x_1.clone())
@@ -2480,17 +4531,141 @@ pub(crate) fn c_l_lean_termm_x21_00_closed_7() -> lean_obj::Obj {
 }
 
 /// `Lean.termM!_._closed_8`
-pub(crate) fn c_l_lean_termm_x21_00_closed_8() -> lean_obj::Obj {
+pub fn c_l_lean_termm_x21_00_closed_8() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("term")));
     V.get().clone()
 }
 
 /// `Lean.termM!_._closed_9`
-pub(crate) fn c_l_lean_termm_x21_00_closed_9() -> lean_obj::Obj {
+pub fn c_l_lean_termm_x21_00_closed_9() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_termm_x21_00_closed_8();
         f_l_lean_name_mkstr1(x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.attrName.isAttrNameChar._closed_0._boxed_const_1`
+pub fn c_l_private_lean_data_html_syntax_0_lean_html_syntax_attrname_isattrnamechar_closed_0_boxed_const_1()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = 61u32;
+        lean_obj::Obj::boxed(x_1 as usize)
+    });
+    V.get().clone()
+}
+
+/// `_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.attrName.isAttrNameChar._closed_3._boxed_const_1`
+pub fn c_l_private_lean_data_html_syntax_0_lean_html_syntax_attrname_isattrnamechar_closed_3_boxed_const_1()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = 39u32;
+        lean_obj::Obj::boxed(x_1 as usize)
+    });
+    V.get().clone()
+}
+
+/// `_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.attrName.isAttrNameChar._closed_4._boxed_const_1`
+pub fn c_l_private_lean_data_html_syntax_0_lean_html_syntax_attrname_isattrnamechar_closed_4_boxed_const_1()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = 34u32;
+        lean_obj::Obj::boxed(x_1 as usize)
+    });
+    V.get().clone()
+}
+
+/// `_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.attrName.isAttrNameChar._closed_5._boxed_const_1`
+pub fn c_l_private_lean_data_html_syntax_0_lean_html_syntax_attrname_isattrnamechar_closed_5_boxed_const_1()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = 32u32;
+        lean_obj::Obj::boxed(x_1 as usize)
+    });
+    V.get().clone()
+}
+
+/// `_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.parseFirstMany._closed_0`
+pub fn c_l_private_lean_data_html_syntax_0_lean_html_syntax_parsefirstmany_closed_0()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        lean_obj::Value::into_obj(
+            p_l_private_lean_data_html_syntax_0_lean_html_syntax_parsefirstmany_lam_1_boxed_0(),
+        )
+    });
+    V.get().clone()
+}
+
+/// `_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.parseFirstMany._closed_1`
+pub fn c_l_private_lean_data_html_syntax_0_lean_html_syntax_parsefirstmany_closed_1()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        lean_obj::Value::into_obj(
+            p_l_private_lean_data_html_syntax_0_lean_html_syntax_parsefirstmany_lam_2_boxed_0(),
+        )
+    });
+    V.get().clone()
+}
+
+/// `_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.parseFirstMany._closed_2`
+pub fn c_l_private_lean_data_html_syntax_0_lean_html_syntax_parsefirstmany_closed_2()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = lean_obj::Obj::boxed(1);
+        let x_2 = c_l_private_lean_data_html_syntax_0_lean_html_syntax_parsefirstmany_closed_1();
+        let x_3 = c_l_private_lean_data_html_syntax_0_lean_html_syntax_parsefirstmany_closed_0();
+        lean_obj::Obj::new_ctor(0, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
+    });
+    V.get().clone()
+}
+
+/// `_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.tagName.isTagNameChar._closed_0._boxed_const_1`
+pub fn c_l_private_lean_data_html_syntax_0_lean_html_syntax_tagname_istagnamechar_closed_0_boxed_const_1()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = 62u32;
+        lean_obj::Obj::boxed(x_1 as usize)
+    });
+    V.get().clone()
+}
+
+/// `_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.tagName.isTagNameChar._closed_1._boxed_const_1`
+pub fn c_l_private_lean_data_html_syntax_0_lean_html_syntax_tagname_istagnamechar_closed_1_boxed_const_1()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = 47u32;
+        lean_obj::Obj::boxed(x_1 as usize)
+    });
+    V.get().clone()
+}
+
+/// `_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.text.isTextChar._closed_1._boxed_const_1`
+pub fn c_l_private_lean_data_html_syntax_0_lean_html_syntax_text_istextchar_closed_1_boxed_const_1()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = 60u32;
+        lean_obj::Obj::boxed(x_1 as usize)
+    });
+    V.get().clone()
+}
+
+/// `_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.text.isTextChar._closed_2._boxed_const_1`
+pub fn c_l_private_lean_data_html_syntax_0_lean_html_syntax_text_istextchar_closed_2_boxed_const_1()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = 125u32;
+        lean_obj::Obj::boxed(x_1 as usize)
+    });
+    V.get().clone()
+}
+
+/// `_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.text.isTextChar._closed_3._boxed_const_1`
+pub fn c_l_private_lean_data_html_syntax_0_lean_html_syntax_text_istextchar_closed_3_boxed_const_1()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = 123u32;
+        lean_obj::Obj::boxed(x_1 as usize)
     });
     V.get().clone()
 }

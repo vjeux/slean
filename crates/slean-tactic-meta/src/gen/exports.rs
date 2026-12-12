@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 6fa68a1fb722ad77
+//! ports.txt fingerprint: 6f533d14cb397ec8
 
 lean_obj::export! {
     module lean_elab_deriving_typename = "Lean.Elab.Deriving.TypeName";
@@ -272,8 +272,9 @@ lean_obj::export! {
         l_Lean_Elab_Tactic_elabImpossibleConfig___redArg___boxed(O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.elabImpossibleConfig._redArg (boxed)
     ];
     aliases [];
-    globals [l___private_Lean_Elab_Tactic_Impossible_0__Lean_Elab_Tactic_instEvalExprImpossibleConfig];
+    globals [];
     scalar_globals [];
+    init_steps runtime [constant l___private_Lean_Elab_Tactic_Impossible_0__Lean_Elab_Tactic_instEvalExprImpossibleConfig "_private.Lean.Elab.Tactic.Impossible.0.Lean.Elab.Tactic.instEvalExprImpossibleConfig", builtin l___private_Lean_Elab_Tactic_Impossible_0__Lean_Elab_Tactic_evalImpossible___regBuiltin_Lean_Elab_Tactic_evalImpossible__1 "Lean.Elab.Tactic.evalImpossible" Declare] meta [];
     port "_private.Lean.Elab.Tactic.Impossible.0.Lean.Elab.Tactic.mkImpossibleNegType" = crate::elab::tactic::impossible::exports::mk_impossible_neg_type {
         fn l___private_Lean_Elab_Tactic_Impossible_0__Lean_Elab_Tactic_mkImpossibleNegType(x0: lean_types::lean::expr::MVarId, x1: lean_types::lean::expr::Expr, x2: bool, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::Prod<lean_types::lean::expr::Expr, lean_obj::LArray<lean_types::init::prelude::Name>> via lean_types::monad::MetaM<'_>;
         boxed l___private_Lean_Elab_Tactic_Impossible_0__Lean_Elab_Tactic_mkImpossibleNegType___boxed;
@@ -282,6 +283,7 @@ lean_obj::export! {
         fn l_Lean_Elab_Tactic_evalImpossible(x0: &lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio () via lean_types::monad::TacticM<'_>;
         boxed l_Lean_Elab_Tactic_evalImpossible___boxed;
     }
+    global l___private_Lean_Elab_Tactic_Impossible_0__Lean_Elab_Tactic_instEvalExprImpossibleConfig = crate::gen_constants::c_l_private_lean_elab_tactic_impossible_0_lean_elab_tactic_instevalexprimpossibleconfig;
 }
 
 lean_obj::export! {
@@ -2295,6 +2297,16 @@ lean_obj::export! {
         fn l___private_Lean_Parser_Tactic_Doc_0__Lean_Parser_Tactic_Doc_initFn_00___x40_Lean_Parser_Tactic_Doc_754966946____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::environment::PersistentEnvExtension<lean_types::Prod<lean_types::init::prelude::Name, lean_obj::LString>, lean_types::Prod<lean_types::init::prelude::Name, lean_obj::LString>, lean_obj::Obj>;
         boxed l___private_Lean_Parser_Tactic_Doc_0__Lean_Parser_Tactic_Doc_initFn_00___x40_Lean_Parser_Tactic_Doc_754966946____hygCtx___hyg_2____boxed;
     }
+}
+
+lean_obj::export! {
+    pending lean_elab_tactic_autotry_pending;
+    global l___private_Lean_Elab_Tactic_AutoTry_0__Lean_Elab_Tactic_AutoTry_computeAppendSep___boxed__const__1 = crate::gen_constants::c_l_private_lean_elab_tactic_autotry_0_lean_elab_tactic_autotry_computeappendsep_boxed_const_1;
+}
+
+lean_obj::export! {
+    pending lean_elab_tactic_try_pending;
+    global l___private_Lean_Elab_Tactic_Try_0__Lean_Elab_Tactic_instEvalExprConfig = crate::gen_constants::c_l_private_lean_elab_tactic_try_0_lean_elab_tactic_instevalexprconfig;
 }
 
 lean_obj::export! {
