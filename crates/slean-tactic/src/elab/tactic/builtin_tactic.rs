@@ -2289,6 +2289,23 @@ pub mod exports {
         super::eval_subst_eqs(t, stx)
     }
 
+    /// `withNarrowedArgTacticReuse argIdx act stx` at `TacticM` (the compiled specialization at
+    /// `evalWithAnnotateState`, which slean-elab's `runTactic` calls; `act` a Lean closure).
+    pub fn with_narrowed_arg_tactic_reuse_spec(
+        t: &mut TacticM<'_>,
+        arg_idx: lean_obj::Obj,
+        act: lean_obj::Obj,
+        stx: lean_obj::Obj,
+    ) -> TacticResult<lean_obj::Obj> {
+        use lean_obj::Value as _;
+        crate::init_ports();
+        let idx = lean_obj::Nat::from_obj(arg_idx)
+            .to_u64()
+            .map_or(usize::MAX, |v| v as usize);
+        super::with_narrowed_arg_tactic_reuse(t, idx, act, &Syntax::from_obj(stx))?;
+        Ok(lean_obj::Obj::boxed(0))
+    }
+
     pub fn eval_with_annotate_state(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::init_ports();
         super::eval_with_annotate_state(t, &stx)
