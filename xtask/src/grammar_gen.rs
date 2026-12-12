@@ -1393,7 +1393,9 @@ fn copyright_holder(file: &str) -> String {
 /// (the lander's box) still regenerates (spec 004 FR20; Dec 11: `gen-check --all` failed there on
 /// stage1's missing Lean/Parser/Attr.olean and bounced IR's enc1 twice).
 fn lib_or_toolchain(lib: PathBuf, sysroot: Option<PathBuf>) -> PathBuf {
-    if lib.is_dir() {
+    // A complete build only: a build still running has the directory but not every module's
+    // .olean (Dec 11: a half-built stage1 bounced IR's lake2 on Lean/Parser/Attr.olean).
+    if lib.join("Lean/Parser/Attr.olean").is_file() && lib.join("Lean.olean").is_file() {
         return lib;
     }
     match sysroot.map(|s| s.join("lib/lean")) {
@@ -1416,7 +1418,15 @@ mod lib_tests {
             super::lib_or_toolchain(build.clone(), Some(sysroot.clone())),
             sysroot.join("lib/lean")
         );
+        // A half-built directory (no .olean files yet) still reads the toolchain's.
         std::fs::create_dir_all(&build).unwrap();
+        assert_eq!(
+            super::lib_or_toolchain(build.clone(), Some(sysroot.clone())),
+            sysroot.join("lib/lean")
+        );
+        std::fs::create_dir_all(build.join("Lean/Parser")).unwrap();
+        std::fs::write(build.join("Lean/Parser/Attr.olean"), "").unwrap();
+        std::fs::write(build.join("Lean.olean"), "").unwrap();
         assert_eq!(super::lib_or_toolchain(build.clone(), Some(sysroot)), build);
         let _ = std::fs::remove_dir_all(&base);
     }
