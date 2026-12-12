@@ -180,3 +180,193 @@ lean_obj::import! {
     pap fn panel_widgets_export_entry() -> lean_obj::closure::Closure = "l___private_Lean_Widget_UserWidget_0__Lean_Widget_initFn___lam__1_00___x40_Lean_Widget_UserWidget_1015473889____hygCtx___hyg_2____boxed" / 2;
     pap fn panel_widgets_finalize_import() -> lean_obj::closure::Closure = "l___private_Lean_Widget_UserWidget_0__Lean_Widget_initFn___lam__2_00___x40_Lean_Widget_UserWidget_1015473889____hygCtx___hyg_2____boxed" / 1;
 }
+
+// ----- `builtin_initialize registerBuiltinRpcProcedure method paramType respType handler` -----
+//
+// The compiled initFns call `registerBuiltinRpcProcedure` specialized at their `RpcEncodable`
+// instances; the ports call the generic port with those instances, as the elaborator resolved
+// them (later-declared instances first: `Option`/`Array`/`TaggedText` over the `FromJson`/`ToJson`
+// one), every value multi-threaded (FR25).
+
+mod rpc_insts {
+    lean_obj::global! {
+        pub static FROM_JSON_GET_WIDGET_SOURCE_PARAMS: lean_obj::Obj = "l_Lean_Widget_instFromJsonGetWidgetSourceParams";
+        pub static TO_JSON_GET_WIDGET_SOURCE_PARAMS: lean_obj::Obj = "l_Lean_Widget_instToJsonGetWidgetSourceParams";
+        pub static FROM_JSON_WIDGET_SOURCE: lean_obj::Obj = "l_Lean_Widget_instFromJsonWidgetSource";
+        pub static TO_JSON_WIDGET_SOURCE: lean_obj::Obj = "l_Lean_Widget_instToJsonWidgetSource";
+        pub static FROM_JSON_POSITION: lean_obj::Obj = "l_Lean_Lsp_instFromJsonPosition";
+        pub static TO_JSON_POSITION: lean_obj::Obj = "l_Lean_Lsp_instToJsonPosition";
+        pub static FROM_JSON_PLAIN_GOAL_PARAMS: lean_obj::Obj = "l_Lean_Lsp_instFromJsonPlainGoalParams";
+        pub static TO_JSON_PLAIN_GOAL_PARAMS: lean_obj::Obj = "l_Lean_Lsp_instToJsonPlainGoalParams";
+        pub static FROM_JSON_PLAIN_TERM_GOAL_PARAMS: lean_obj::Obj = "l_Lean_Lsp_instFromJsonPlainTermGoalParams";
+        pub static TO_JSON_PLAIN_TERM_GOAL_PARAMS: lean_obj::Obj = "l_Lean_Lsp_instToJsonPlainTermGoalParams";
+        pub static RPC_GET_WIDGETS_RESPONSE: lean_obj::Obj = "l_Lean_Widget_instRpcEncodableGetWidgetsResponse";
+        pub static RPC_INFO_POPUP: lean_obj::Obj = "l_Lean_Widget_instRpcEncodableInfoPopup";
+        pub static RPC_MSG_EMBED: lean_obj::Obj = "l_Lean_Widget_instRpcEncodableMsgEmbed";
+        pub static RPC_HIGHLIGHT_MATCHES_PARAMS: lean_obj::Obj = "l_Lean_Widget_instRpcEncodableHighlightMatchesParams";
+        pub static RPC_HIGHLIGHTED_MSG_EMBED: lean_obj::Obj = "l_Lean_Widget_instRpcEncodableHighlightedMsgEmbed";
+        pub static RPC_INTERACTIVE_TERM_GOAL: lean_obj::Obj = "l_Lean_Widget_instRpcEncodableInteractiveTermGoal";
+        pub static RPC_INTERACTIVE_GOALS: lean_obj::Obj = "l_Lean_Widget_instRpcEncodableInteractiveGoals";
+        pub static TYPE_NAME_INFO_WITH_CTX: lean_obj::Obj = "l_Lean_Widget_instTypeNameInfoWithCtx";
+        pub static TYPE_NAME_LAZY_TRACE_CHILDREN: lean_obj::Obj = "l_Lean_Widget_instTypeNameLazyTraceChildren";
+    }
+}
+
+type Rpc = lean_types::lean::server::rpc::basic::RpcEncodable<Obj>;
+
+/// `instRpcEncodableOfFromJsonOfToJson` at the type's `FromJson` and `ToJson` instances.
+fn rpc_json(
+    from: &'static lean_obj::ffi::Global<Obj>,
+    to: &'static lean_obj::ffi::Global<Obj>,
+) -> Rpc {
+    crate::server::rpc::basic::inst_rpc_encodable_of_from_json_of_to_json(
+        lean_obj::Value::from_obj(from.get().clone()),
+        lean_obj::Value::from_obj(to.get().clone()),
+    )
+}
+
+/// A derived `RpcEncodable` instance's global.
+fn rpc_inst(g: &'static lean_obj::ffi::Global<Obj>) -> Rpc {
+    lean_obj::Value::from_obj(g.get().clone())
+}
+
+/// `instRpcEncodableWithRpcRefOfTypeName` at the type's `TypeName` instance.
+fn rpc_ref(type_name: &'static lean_obj::ffi::Global<Obj>) -> Rpc {
+    lean_obj::Value::from_obj(
+        crate::server::rpc::basic::inst_rpc_encodable_with_rpc_ref_of_type_name(
+            lean_obj::Value::from_obj(type_name.get().clone()),
+        )
+        .into_obj(),
+    )
+}
+
+/// `registerBuiltinRpcProcedure method _ _ handler` with the given instances.
+fn register_rpc(
+    method: &[&str],
+    param: Rpc,
+    resp: Rpc,
+    handler: lean_obj::closure::Closure,
+) -> Result<Obj, IoError> {
+    use lean_obj::Value as _;
+    let sh = |o: Obj| lean_obj::Shared::new(o).into_inner();
+    crate::server::rpc::request_handling::register_builtin_rpc_procedure(
+        lean_obj::Shared::new(slean_core::rt::names::name(method)).into_inner(),
+        lean_obj::Value::from_obj(sh(param.into_obj())),
+        lean_obj::Value::from_obj(sh(resp.into_obj())),
+        sh(handler.into_obj()),
+    )
+}
+
+/// `src/Lean/Widget/UserWidget.lean`'s `builtin_initialize Server.registerBuiltinRpcProcedure
+/// ``getWidgetSource _ _ getWidgetSource`: its `initFn`.
+pub fn init_fn_rpc_get_widget_source() -> Result<Obj, IoError> {
+    use rpc_insts::*;
+    register_rpc(
+        &["Lean", "Widget", "getWidgetSource"],
+        rpc_json(
+            &FROM_JSON_GET_WIDGET_SOURCE_PARAMS,
+            &TO_JSON_GET_WIDGET_SOURCE_PARAMS,
+        ),
+        rpc_json(&FROM_JSON_WIDGET_SOURCE, &TO_JSON_WIDGET_SOURCE),
+        rpc_handlers::get_widget_source(),
+    )
+}
+
+/// `src/Lean/Widget/UserWidget.lean`'s `builtin_initialize Server.registerBuiltinRpcProcedure
+/// ``getWidgets _ _ getWidgets`: its `initFn`.
+pub fn init_fn_rpc_get_widgets() -> Result<Obj, IoError> {
+    use rpc_insts::*;
+    register_rpc(
+        &["Lean", "Widget", "getWidgets"],
+        rpc_json(&FROM_JSON_POSITION, &TO_JSON_POSITION),
+        rpc_inst(&RPC_GET_WIDGETS_RESPONSE),
+        rpc_handlers::get_widgets(),
+    )
+}
+
+/// `src/Lean/Server/FileWorker/WidgetRequests.lean`'s `builtin_initialize
+/// registerBuiltinRpcProcedure `Lean.Widget.InteractiveDiagnostics.infoToInteractive (WithRpcRef
+/// InfoWithCtx) InfoPopup makePopup`: its `initFn`.
+pub fn init_fn_rpc_info_to_interactive() -> Result<Obj, IoError> {
+    use rpc_insts::*;
+    register_rpc(
+        &[
+            "Lean",
+            "Widget",
+            "InteractiveDiagnostics",
+            "infoToInteractive",
+        ],
+        rpc_ref(&TYPE_NAME_INFO_WITH_CTX),
+        rpc_inst(&RPC_INFO_POPUP),
+        rpc_handlers::make_popup(),
+    )
+}
+
+/// `WidgetRequests.lean`'s `builtin_initialize registerBuiltinRpcProcedure
+/// ``lazyTraceChildrenToInteractive _ _ lazyTraceChildrenToInteractive`: its `initFn` (the result
+/// an `Array InteractiveMessage`, `InteractiveMessage := TaggedText MsgEmbed`).
+pub fn init_fn_rpc_lazy_trace_children_to_interactive() -> Result<Obj, IoError> {
+    use rpc_insts::*;
+    register_rpc(
+        &["Lean", "Widget", "lazyTraceChildrenToInteractive"],
+        rpc_ref(&TYPE_NAME_LAZY_TRACE_CHILDREN),
+        crate::server::rpc::basic::inst_rpc_encodable_array(
+            crate::widget::tagged_text::inst_rpc_encodable(rpc_inst(&RPC_MSG_EMBED)),
+        ),
+        rpc_handlers::lazy_trace_children_to_interactive(),
+    )
+}
+
+/// `WidgetRequests.lean`'s `builtin_initialize registerBuiltinRpcProcedure ``highlightMatches _ _
+/// highlightMatches`: its `initFn` (`HighlightedInteractiveMessage := TaggedText
+/// HighlightedMsgEmbed`).
+pub fn init_fn_rpc_highlight_matches() -> Result<Obj, IoError> {
+    use rpc_insts::*;
+    register_rpc(
+        &["Lean", "Widget", "highlightMatches"],
+        rpc_inst(&RPC_HIGHLIGHT_MATCHES_PARAMS),
+        crate::widget::tagged_text::inst_rpc_encodable(rpc_inst(&RPC_HIGHLIGHTED_MSG_EMBED)),
+        rpc_handlers::highlight_matches(),
+    )
+}
+
+/// `WidgetRequests.lean`'s `builtin_initialize registerBuiltinRpcProcedure
+/// `Lean.Widget.getInteractiveTermGoal Lsp.PlainTermGoalParams (Option InteractiveTermGoal)
+/// FileWorker.getInteractiveTermGoal`: its `initFn`.
+pub fn init_fn_rpc_get_interactive_term_goal() -> Result<Obj, IoError> {
+    use rpc_insts::*;
+    register_rpc(
+        &["Lean", "Widget", "getInteractiveTermGoal"],
+        rpc_json(
+            &FROM_JSON_PLAIN_TERM_GOAL_PARAMS,
+            &TO_JSON_PLAIN_TERM_GOAL_PARAMS,
+        ),
+        crate::server::rpc::basic::inst_rpc_encodable_option(rpc_inst(&RPC_INTERACTIVE_TERM_GOAL)),
+        rpc_handlers::get_interactive_term_goal(),
+    )
+}
+
+/// `WidgetRequests.lean`'s `builtin_initialize registerBuiltinRpcProcedure
+/// `Lean.Widget.getInteractiveGoals Lsp.PlainGoalParams (Option InteractiveGoals)
+/// FileWorker.getInteractiveGoals`: its `initFn`.
+pub fn init_fn_rpc_get_interactive_goals() -> Result<Obj, IoError> {
+    use rpc_insts::*;
+    register_rpc(
+        &["Lean", "Widget", "getInteractiveGoals"],
+        rpc_json(&FROM_JSON_PLAIN_GOAL_PARAMS, &TO_JSON_PLAIN_GOAL_PARAMS),
+        crate::server::rpc::basic::inst_rpc_encodable_option(rpc_inst(&RPC_INTERACTIVE_GOALS)),
+        rpc_handlers::get_interactive_goals(),
+    )
+}
+
+mod rpc_handlers {
+    lean_obj::import! {
+        pub pap fn get_widget_source() -> lean_obj::closure::Closure = "l_Lean_Widget_getWidgetSource___boxed" / 3;
+        pub pap fn get_widgets() -> lean_obj::closure::Closure = "l_Lean_Widget_getWidgets___boxed" / 3;
+        pub pap fn make_popup() -> lean_obj::closure::Closure = "l_Lean_Widget_makePopup___boxed" / 3;
+        pub pap fn lazy_trace_children_to_interactive() -> lean_obj::closure::Closure = "l_Lean_Widget_lazyTraceChildrenToInteractive___boxed" / 3;
+        pub pap fn highlight_matches() -> lean_obj::closure::Closure = "l_Lean_Widget_highlightMatches___boxed" / 3;
+        pub pap fn get_interactive_term_goal() -> lean_obj::closure::Closure = "l_Lean_Server_FileWorker_getInteractiveTermGoal___boxed" / 3;
+        pub pap fn get_interactive_goals() -> lean_obj::closure::Closure = "l_Lean_Server_FileWorker_getInteractiveGoals___boxed" / 3;
+    }
+}
