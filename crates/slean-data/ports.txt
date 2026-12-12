@@ -3821,7 +3821,6 @@ Lean.instToExprDeclarationRanges = gen_constants::c_l_lean_insttoexprdeclaration
 Lean.instToFormatDataValue = gen_constants::c_l_lean_insttoformatdatavalue
 Lean.instToFormatKVMap = gen_constants::c_l_lean_insttoformatkvmap
 Lean.instToFormatProdNameDataValue = gen_constants::c_l_lean_insttoformatprodnamedatavalue
-# pending (generated constants, off until their landing gate): Lean.FuzzyMatching.fuzzyMatchScore?._closed_3._boxed_const_1 = gen_constants::c_l_lean_fuzzymatching_fuzzymatchscore_x3f_closed_3_boxed_const_1
 Lean.instTypeNameHtml = gen_constants::c_l_lean_insttypenamehtml
 Lean.instToExprHtml = gen_constants::c_l_lean_insttoexprhtml
 Lean.Html.Syntax.attrKind = gen_constants::c_l_lean_html_syntax_attrkind
@@ -3954,9 +3953,6 @@ Lean.instToJsonLeanOptions = gen_constants::c_l_lean_insttojsonleanoptions
 Lean.instValueLeanOptionValue = gen_constants::c_l_lean_instvalueleanoptionvalue
 Lean.instEmptyCollectionLeanOptions = gen_constants::c_l_lean_instemptycollectionleanoptions
 Lean.Firefox.categories = gen_constants::c_l_lean_firefox_categories
-# pending (generated constants, off until their landing gate): WellFounded.opaqueFix₃._at_._private.Lean.Util.Profiler.0.Lean.Firefox.collideThreads.collideSamples.spec_0._redArg._boxed_const_1 = gen_constants::c_l_wellfounded_opaquefix_u2083_at_00_private_lean_util_profiler_0_lean_firefox_collidethreads_collidesamples_spec_0_redarg_boxed_const_1
-# pending (generated constants, off until their landing gate): _private.Init.Data.Array.QSort.Basic.0.Array.qsort.sort._at_.Lean.Firefox.Profile.export.spec_6._redArg._closed_0._boxed_const_1 = gen_constants::c_l_private_init_data_array_qsort_basic_0_array_qsort_sort_at_00lean_firefox_profile_export_spec_6_redarg_closed_0_boxed_const_1
-# pending (generated constants, off until their landing gate): _private.Lean.Util.Profiler.0.Lean.Firefox.addTrace.go._boxed_const_1 = gen_constants::c_l_private_lean_util_profiler_0_lean_firefox_addtrace_go_boxed_const_1
 Lean.MonadTrace.getInheritedTraceOptions._autoParam = gen_constants::c_l_lean_monadtrace_getinheritedtraceoptions_autoparam
 Lean.registerTraceClass._auto_1 = gen_constants::c_l_lean_registertraceclass_auto_1
 # ---- end of generated constants ----
