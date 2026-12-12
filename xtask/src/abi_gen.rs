@@ -1016,7 +1016,7 @@ fn write_exports(args: &[String]) -> Result<(), String> {
                     .map(|d| d.name().clone())
                     .collect();
                 let hand = lean_abi_gen::calls::hand_written(&search, module, &candidates)?;
-                // spec 016 FR46 (initializer-computed constants, measured with --computed): the
+                // spec 016 FR46 (initializer-computed constants): the
                 // module's init schedule's constant steps join the alias statics as targets, and
                 // each module's coverage is reported (generated, ported by hand or lean-derive,
                 // uncovered).

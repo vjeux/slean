@@ -340,4 +340,23 @@ fn hand_written_instances_are_told_from_derived_ones_by_their_source() {
     )
     .expect("Lean.Compiler.IR.Basic's ranges and source read");
     assert!(ir.is_empty(), "{ir:?}");
+    // A deriving clause on a line of its own under a `def` is delta deriving (this generator's);
+    // one under an inductive is lean-derive's.
+    let level = lean_abi_gen::calls::hand_written(
+        &search,
+        "Lean.Level",
+        &[
+            name("Lean.instInhabitedLMVarIdSet"),
+            name("Lean.instInhabitedLevel"),
+        ],
+    )
+    .expect("Lean.Level's ranges and source read");
+    assert!(
+        level.contains(&name("Lean.instInhabitedLMVarIdSet")),
+        "{level:?}"
+    );
+    assert!(
+        !level.contains(&name("Lean.instInhabitedLevel")),
+        "{level:?}"
+    );
 }
