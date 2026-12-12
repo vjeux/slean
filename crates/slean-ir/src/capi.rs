@@ -307,6 +307,18 @@ impl LeanEnv {
         }
     }
 
+    /// [`LeanEnv::owned_copy`] with the objects marked multi-threaded (atomic counts), as a value
+    /// given to a task is: for code that any thread may run (spec 015 FR10).
+    fn shared_copy(&self) -> LeanEnv {
+        let env = lean_obj::Shared::new(self.env().clone()).into_inner();
+        let opts = lean_obj::Shared::new(self.opts().clone()).into_inner();
+        LeanEnv {
+            env: self.env,
+            opts: self.opts,
+            _held: Some((env, opts)),
+        }
+    }
+
     fn env(&self) -> &LeanEnvironment {
         // SAFETY: a valid `Environment` for this value's life (`new`'s contract, or `held`).
         unsafe { lean_obj::ffi::borrow(&self.env) }
@@ -436,9 +448,10 @@ impl Env for LeanEnv {
     }
 
     fn jit_compile(&self, code: &Code, known: &crate::interp::KnownCodes) {
-        // The environment of the interpreter running `code`; the compiled code holds references
-        // to it.
-        crate::jit::compile_hot(Arc::new(self.owned_copy()), code, known);
+        // The environment of the interpreter running `code`, which the compiled code's handle
+        // keeps for every thread that runs the code: its counts must be atomic, or two threads
+        // updating them at once lose updates and free it early.
+        crate::jit::compile_hot(Arc::new(self.shared_copy()), code, known);
     }
 
     fn owned(&self) -> Option<Arc<dyn Env>> {
