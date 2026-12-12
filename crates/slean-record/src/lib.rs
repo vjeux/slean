@@ -135,10 +135,6 @@ pub struct Recording {
     pub writes: Vec<Read>,
     /// The constants the query added, by name fingerprint ([`const_added`]).
     pub added: Vec<Fp>,
-    /// For each extension the query wrote through [`write_ext_state`]: its index among the
-    /// environment's extension states and its state before the query's first write (an owned
-    /// object reference, as an address), for telling net no-op writes at the query's end.
-    pub states_before: Vec<(Fp, usize, usize)>,
     /// The entries the query added to persistent extensions ([`write_ext_entry`]), in order:
     /// (extension, entry fingerprint).
     pub entries: Vec<(Fp, Fp)>,
@@ -224,7 +220,6 @@ struct FrameState {
     written: HashMap<Read, ()>,
     writes: Vec<Read>,
     added: Vec<Fp>,
-    states_before: Vec<(Fp, usize, usize)>,
     entries: Vec<(Fp, Fp)>,
     opaque: Vec<Fp>,
     key_writes: Vec<(Fp, Fp, Fp)>,
@@ -251,7 +246,6 @@ impl Frame {
             written: HashMap::new(),
             writes: Vec::new(),
             added: Vec::new(),
-            states_before: Vec::new(),
             entries: Vec::new(),
             opaque: Vec::new(),
             key_writes: Vec::new(),
@@ -267,7 +261,6 @@ impl Frame {
             reads: st.reads.clone(),
             writes: st.writes.clone(),
             added: st.added.clone(),
-            states_before: st.states_before.clone(),
             entries: st.entries.clone(),
             opaque: st.opaque.clone(),
             key_writes: st.key_writes.clone(),
@@ -776,7 +769,10 @@ fn write_entry(ext: Fp, entry: Option<Fp>, whole: bool) {
 /// scalar bytes, arrays, strings, closures (function and captured arguments), recursively, with
 /// shared subobjects hashed once; `None` past a budget of 50,000 distinct objects or for objects
 /// that only have an identity (thunks, tasks, references, big numbers, external objects). Layout
-/// as in [`obj_eq`].
+/// of lean.h (v4.36): an 8-byte header with `m_cs_sz` (object size) at 4, `m_other` (object
+/// fields) at 6 and `m_tag` at 7; arrays (246) hold their size at 8 and elements from 24; scalar
+/// arrays (248) their element size in `m_other`, size at 8 and data from 24; strings (249) their
+/// byte size at 8 and bytes from 32.
 ///
 /// # Safety
 /// `o` must be a valid Lean object (or scalar).
@@ -801,6 +797,8 @@ unsafe fn hash_obj(
         budget: &mut usize,
         closures: bool,
     ) -> Option<Fp> {
+        // SAFETY: `o` is a live Lean object or a boxed scalar (the caller's contract), read at
+        // lean.h's offsets (see `entry_fp`); its fields are live objects it owns.
         unsafe {
             if (o as usize) & 1 == 1 {
                 return Some(mix(1, o as usize as u128, 0));
@@ -880,6 +878,7 @@ unsafe fn hash_obj(
             Some(f)
         }
     }
+    // SAFETY: this function's contract.
     unsafe { go(o, memo, budget, closures) }
 }
 
@@ -899,6 +898,8 @@ pub unsafe fn diff_fp(after: *const u8, before: *const u8) -> Option<Option<Fp>>
         memo: &mut HashMap<usize, Fp>,
         budget: &mut usize,
     ) -> Option<Option<Fp>> {
+        // SAFETY: `a` and `b` are live Lean objects or boxed scalars (the caller's contract), read
+        // at lean.h's offsets; their fields are live objects they own.
         unsafe {
             if a == b {
                 return Some(None);
@@ -965,209 +966,8 @@ pub unsafe fn diff_fp(after: *const u8, before: *const u8) -> Option<Option<Fp>>
     }
     let mut memo = HashMap::new();
     let mut budget = 100_000;
+    // SAFETY: this function's contract.
     unsafe { go(after, before, &mut memo, &mut budget) }
-}
-/// `Lean.Environment` port) to tell net no-op writes: an extension's state in an environment,
-/// borrowed (null when the index is out of range), and releasing an object reference.
-#[derive(Clone, Copy)]
-pub struct StateFns {
-    pub ext_state: unsafe fn(env: *mut std::ffi::c_void, idx: usize) -> *mut std::ffi::c_void,
-    pub dec: unsafe fn(*mut std::ffi::c_void),
-}
-
-static STATE_FNS: std::sync::OnceLock<StateFns> = std::sync::OnceLock::new();
-
-/// Registers [`StateFns`] (once; later calls are ignored).
-pub fn set_state_fns(f: StateFns) {
-    let _ = STATE_FNS.set(f);
-}
-
-/// A write of the extension `ext`'s state, given its index among the environment's extension
-/// states and its state before the write (`before`, an owned reference, which slean-record
-/// releases): at the end of the frame's command, a state structurally equal to the one before the
-/// command's first write makes the command's writes of it a net no-op (a scope pushed and popped,
-/// say), so that its version stays ([`write_ext`] otherwise).
-///
-/// # Safety
-/// `before` must be an owned Lean object reference, and [`set_state_fns`] must have been called.
-pub unsafe fn write_ext_state(ext: Fp, idx: usize, before: *mut std::ffi::c_void) {
-    let kept = recording_enabled()
-        && CURRENT.with(|c| {
-            let c = c.borrow();
-            let Some(frame) = c.last() else { return false };
-            let mut st = frame.0.lock().unwrap();
-            if st.written.contains_key(&Read::Ext { ext }) {
-                return false;
-            }
-            st.states_before.push((ext, idx, before as usize));
-            true
-        });
-    if !kept && let Some(f) = STATE_FNS.get() {
-        unsafe { (f.dec)(before) };
-    }
-    write_ext(ext);
-}
-
-/// Structural equality of two Lean objects, short-circuiting on identical pointers (so states
-/// that share most of their structure compare in time proportional to what differs), within
-/// `budget` nodes; `false` when the budget runs out or for objects compared by identity only
-/// (closures, thunks, tasks, references, big numbers, external objects). Layout of lean.h
-/// (v4.36): an 8-byte header with `m_cs_sz` (object size) at 4, `m_other` (object fields) at 6
-/// and `m_tag` at 7; arrays (246) hold their size at 8 and elements from 24; scalar arrays (248)
-/// their element size in `m_other`, size at 8 and data from 24; strings (249) their byte size at
-/// 8 and bytes from 32.
-///
-/// # Safety
-/// `a` and `b` must be valid Lean objects (or scalars).
-pub unsafe fn obj_eq(a: *const u8, b: *const u8, budget: &mut usize) -> bool {
-    unsafe {
-        if a == b {
-            return true;
-        }
-        if (a as usize) & 1 == 1 || (b as usize) & 1 == 1 || *budget == 0 {
-            return false;
-        }
-        *budget -= 1;
-        let tag = *a.add(7);
-        if tag != *b.add(7) {
-            return false;
-        }
-        let word = |o: *const u8, off: usize| *(o.add(off) as *const usize);
-        let ptr = |o: *const u8, off: usize| *(o.add(off) as *const *const u8);
-        match tag {
-            0..=244 => {
-                let n = *a.add(6) as usize;
-                let size = *(a.add(4) as *const u16) as usize;
-                if n != *b.add(6) as usize || size != *(b.add(4) as *const u16) as usize {
-                    return false;
-                }
-                for i in 0..n {
-                    if !obj_eq(ptr(a, 8 + 8 * i), ptr(b, 8 + 8 * i), budget) {
-                        return false;
-                    }
-                }
-                let start = 8 + 8 * n;
-                size <= start
-                    || std::slice::from_raw_parts(a.add(start), size - start)
-                        == std::slice::from_raw_parts(b.add(start), size - start)
-            }
-            246 => {
-                let n = word(a, 8);
-                if n != word(b, 8) {
-                    return false;
-                }
-                (0..n).all(|i| obj_eq(ptr(a, 24 + 8 * i), ptr(b, 24 + 8 * i), budget))
-            }
-            248 => {
-                let elem = *a.add(6) as usize;
-                let n = word(a, 8);
-                elem == *b.add(6) as usize
-                    && n == word(b, 8)
-                    && std::slice::from_raw_parts(a.add(24), n * elem)
-                        == std::slice::from_raw_parts(b.add(24), n * elem)
-            }
-            249 => {
-                let n = word(a, 8);
-                n == word(b, 8)
-                    && std::slice::from_raw_parts(a.add(32), n)
-                        == std::slice::from_raw_parts(b.add(32), n)
-            }
-            _ => false,
-        }
-    }
-}
-
-/// Where two objects first differ, for debugging [`obj_eq`]: the path of field indices from
-/// the roots and the tags (or scalar values) found there; `None` when they are equal.
-///
-/// # Safety
-/// As [`obj_eq`].
-pub unsafe fn obj_diff_path(a: *const u8, b: *const u8, depth: usize) -> Option<String> {
-    unsafe {
-        let mut budget = 100_000;
-        if obj_eq(a, b, &mut budget) {
-            return None;
-        }
-        let desc = |o: *const u8| {
-            if (o as usize) & 1 == 1 {
-                format!("scalar {}", (o as usize) >> 1)
-            } else {
-                format!(
-                    "tag {} objs {} size {}",
-                    *o.add(7),
-                    *o.add(6),
-                    *(o.add(4) as *const u16)
-                )
-            }
-        };
-        if depth == 0
-            || (a as usize) & 1 == 1
-            || (b as usize) & 1 == 1
-            || *a.add(7) != *b.add(7)
-            || *a.add(7) > 244
-        {
-            return Some(format!("[{}] vs [{}]", desc(a), desc(b)));
-        }
-        let n = (*a.add(6)).min(*b.add(6)) as usize;
-        for i in 0..n {
-            let fa = *(a.add(8 + 8 * i) as *const *const u8);
-            let fb = *(b.add(8 + 8 * i) as *const *const u8);
-            if let Some(p) = obj_diff_path(fa, fb, depth - 1) {
-                return Some(format!("{}.{i} {p}", *a.add(7)));
-            }
-        }
-        Some(format!("scalars of [{}] vs [{}]", desc(a), desc(b)))
-    }
-}
-
-/// Versions the state writes of a finished command by content: for each extension whose state
-/// before the command's first write was kept ([`write_ext_state`]), its state at the command's
-/// end (in `env`) is compared with it ([`diff_fp`]): unchanged drops the write (a net no-op, such
-/// as a scope pushed and popped), a fingerprinted change counts like an added entry, and anything
-/// else stays a write versioned by the command's inputs. Releases the kept states and returns how
-/// many writes were net no-ops.
-///
-/// # Safety
-/// `env` must be the environment the command ended with.
-pub unsafe fn drop_noop_writes(rec: &mut Recording, env: *mut std::ffi::c_void) -> usize {
-    let Some(f) = STATE_FNS.get().copied() else {
-        return 0;
-    };
-    let mut noop = Vec::new();
-    let debug = std::env::var_os("SLEAN_RECORD_NOOP_DEBUG").is_some();
-    for &(ext, idx, before) in &rec.states_before.clone() {
-        let after = unsafe { (f.ext_state)(env, idx) };
-        let diff = if after.is_null() {
-            None
-        } else {
-            unsafe { diff_fp(after as *const u8, before as *const u8) }
-        };
-        if debug {
-            eprintln!(
-                "slean-record: state write of {:?}: {}",
-                hint_of(&Read::Ext { ext }),
-                match diff {
-                    Some(None) => "no-op".to_string(),
-                    Some(Some(d)) => format!("diff {d:032x}"),
-                    None => "opaque".to_string(),
-                }
-            );
-        }
-        match diff {
-            Some(None) => noop.push(ext),
-            // The state's change, by content: like an added entry.
-            Some(Some(d)) => {
-                rec.opaque.retain(|e| *e != ext);
-                rec.entries.push((ext, d));
-            }
-            None => {}
-        }
-        unsafe { (f.dec)(before as *mut std::ffi::c_void) };
-    }
-    rec.states_before.clear();
-    rec.writes
-        .retain(|w| !matches!(w, Read::Ext { ext } if noop.contains(ext)));
-    noop.len()
 }
 
 /// The file added the constant `name` (by name fingerprint; Lean's `registerConstAdded`): its
@@ -1524,16 +1324,22 @@ pub unsafe fn syntax_fp(stx: *mut std::ffi::c_void) -> Fp {
         if (n as usize) & 1 == 1 {
             1723
         } else {
+            // SAFETY: a `Name.str` or `Name.num` (two object fields), whose cached hash follows its
+            // fields.
             unsafe { *(n.add(8 + 16) as *const u64) }
         }
     }
     unsafe fn string(s: *const u8) -> &'static [u8] {
+        // SAFETY: a live string object: its byte size (with the NUL) at 8 and its bytes from 32,
+        // alive while the syntax holding it is.
         unsafe {
             let size = *(s.add(8) as *const usize);
             std::slice::from_raw_parts(s.add(32), size.saturating_sub(1))
         }
     }
     unsafe fn walk(o: *const u8, out: &mut Vec<u8>) {
+        // SAFETY: `o` is a live `Syntax` node or the scalar `missing` (the caller's contract), its
+        // fields as `Syntax`'s constructors declare them.
         unsafe {
             if (o as usize) & 1 == 1 {
                 out.push(0);
@@ -1562,6 +1368,7 @@ pub unsafe fn syntax_fp(stx: *mut std::ffi::c_void) -> Fp {
         }
     }
     let mut out = Vec::new();
+    // SAFETY: this function's contract.
     unsafe { walk(stx as *const u8, &mut out) };
     fp_bytes(&out)
 }
@@ -1597,6 +1404,7 @@ pub unsafe extern "C" fn slean_record_command_begin(
 ) -> *mut std::ffi::c_void {
     note_command_begin();
     if record_log().is_some() || collecting() {
+        // SAFETY: `stx` is the `Syntax` Lean passes, alive for the call.
         COMMANDS.with(|c| c.borrow_mut().push(unsafe { syntax_fp(stx) }));
         push_frame();
     }
@@ -1621,27 +1429,27 @@ pub unsafe extern "C" fn slean_record_command_end(
         return s;
     };
     let syntax = COMMANDS.with(|c| c.borrow_mut().pop()).unwrap_or(0);
+    // Mutated by the keyed build's state check.
+    #[cfg_attr(not(feature = "keyed"), allow(unused_mut))]
     let mut rec = frame.clone().into_recording();
     // The popped frame's depth, for the typed states it kept (`keyed::write_state`).
     #[cfg(feature = "keyed")]
     let depth = frame_depth() + 1;
-    // `Command.State.env` is the state's first field.
-    let env = unsafe { *((s as *const u8).add(8) as *const *mut std::ffi::c_void) };
-    // SAFETY: `env` is the command's final environment, alive for this call (`s` holds it).
-    // The checks also release the states the frame kept.
-    let noop = unsafe {
-        let n = drop_noop_writes(&mut rec, env);
-        #[cfg(feature = "keyed")]
-        let n = n + TYPED_NOOP_CHECK.get().map_or(0, |check| {
-            check(
-                &mut rec,
-                depth,
-                lean_obj::ffi::borrow::<lean_obj::Obj>(&(env as *mut lean_obj::ffi::lean_object)),
-            )
-        });
-        n
+    // The typed check of the states the frame kept (`keyed::write_state`), which releases them.
+    #[cfg(feature = "keyed")]
+    let noop = {
+        // SAFETY: `s` is the `Command.State` Lean passes (alive for this call), whose first field,
+        // the command's final environment, it holds.
+        let env = unsafe { *((s as *const u8).add(8) as *const *mut lean_obj::ffi::lean_object) };
+        TYPED_NOOP_CHECK.get().map_or(0, |check| {
+            // SAFETY: as above: `env` stays alive for the check.
+            check(&mut rec, depth, unsafe {
+                lean_obj::ffi::borrow::<lean_obj::Obj>(&env)
+            })
+        })
     };
-    frame.0.lock().unwrap().states_before.clear();
+    #[cfg(not(feature = "keyed"))]
+    let noop = 0;
     if collecting() {
         collected(unbox_nat(pos) as u64, syntax, frame);
     }
@@ -1830,6 +1638,8 @@ mod tests {
         let size = 8 + 8 * fields.len() + scalars.len();
         let mut b = vec![0u64; size.div_ceil(8)].into_boxed_slice();
         let p = b.as_mut_ptr() as *mut u8;
+        // SAFETY: writes inside the buffer `b` (whole words of the object's size) at lean.h's
+        // header offsets.
         unsafe {
             *(p as *mut i32) = 1;
             *(p.add(4) as *mut u16) = size as u16;
@@ -1863,6 +1673,7 @@ mod tests {
         let a = ctor(0, &[ptr(&leaf1), ptr(&leaf1)], &[]);
         let b = ctor(0, &[ptr(&leaf2), ptr(&leaf1)], &[]);
         let c = ctor(0, &[ptr(&leaf2), boxed(4)], &[]);
+        // SAFETY: the test's objects, alive in their buffers for the calls.
         let fa = unsafe { entry_fp(ptr(&a)) };
         assert!(fa.is_some());
         // Separately built, equal content: equal fingerprints; different content: different.
@@ -1881,6 +1692,7 @@ mod tests {
         let same = ctor(0, &[ptr(&shared), boxed(2)], &[]);
         let after = ctor(0, &[ptr(&shared), boxed(3)], &[]);
         // A rebuilt root over the same fields and scalars is no change.
+        // SAFETY: the test's objects, alive in their buffers for the calls.
         assert_eq!(unsafe { diff_fp(ptr(&same), ptr(&before)) }, Some(None));
         assert_eq!(unsafe { diff_fp(ptr(&before), ptr(&before)) }, Some(None));
         let d = unsafe { diff_fp(ptr(&after), ptr(&before)) }.unwrap();
@@ -1889,6 +1701,7 @@ mod tests {
         let shared2 = ctor(1, &[boxed(1)], &[]);
         let before2 = ctor(0, &[ptr(&shared2), boxed(2)], &[]);
         let after2 = ctor(0, &[ptr(&shared2), boxed(3)], &[]);
+        // SAFETY: as above.
         assert_eq!(unsafe { diff_fp(ptr(&after2), ptr(&before2)) }, Some(d));
         // A different change diffs differently.
         let other = ctor(0, &[ptr(&shared), boxed(4)], &[]);

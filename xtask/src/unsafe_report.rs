@@ -273,6 +273,11 @@ pub(crate) const TIER1_BUDGETS: &[(&str, usize)] = &[
     ("slean-export", 3),
     // spec 003 DEC-4: `lean_initialize_runtime_module`, once per `slean build` process.
     ("slean-build", 1),
+    // spec 003 DEC-4 (Dec 12, the coordinator's sweep; perf-daemon's go-ahead): the raw recording
+    // readers slean-hooks runs inside the reference Lean, without lean-obj (entry and diff
+    // fingerprints, a command's syntax fingerprint, the command hooks); the dead raw state path
+    // (StateFns, write_ext_state, drop_noop_writes, obj_eq) deleted for keyed's typed one.
+    ("slean-record", 24),
 ];
 
 /// Crates with `unsafe` not yet audited to the tier-1 standard (no SAFETY comment required yet),
@@ -286,7 +291,6 @@ pub(crate) const PENDING_BUDGETS: &[(&str, usize)] = &[
     // +1 (Dec 12, coordinator's OK: AlreadyImported for Rust callers).
     ("slean-olean-abi", 59),
     ("slean-hooks", 46),
-    ("slean-record", 30),
     ("slean-olean", 16),
     ("slean-image", 12),
     ("slean-db", 5),

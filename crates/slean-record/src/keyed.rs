@@ -123,10 +123,10 @@ thread_local! {
         const { std::cell::RefCell::new(Vec::new()) };
 }
 
-/// A write of extension `ext`'s state (the safe API's [`crate::write_ext_state`]), with its index
-/// among the environment's extension states and its state before the write: at the end of the
-/// frame's command a state structurally equal to the one before the command's first write makes
-/// the command's writes of it a net no-op (a scope pushed and popped), so that its version stays.
+/// A write of extension `ext`'s state, with its index among the environment's extension states
+/// and its state before the write: at the end of the frame's command a state structurally equal
+/// to the one before the command's first write makes the command's writes of it a net no-op (a
+/// scope pushed and popped), so that its version stays.
 /// Only the command's own thread keeps states; a write elsewhere is a plain write.
 pub fn write_state(ext: Fp, idx: usize, before: lean_obj::Obj) {
     if crate::recording_enabled()
@@ -140,7 +140,7 @@ pub fn write_state(ext: Fp, idx: usize, before: lean_obj::Obj) {
     crate::write_ext(ext);
 }
 
-/// The typed half of [`crate::drop_noop_writes`] for the frame at `depth` that just finished:
+/// The net no-op check of the states kept for the frame at `depth` that just finished:
 /// each kept state is compared with the extension's state in `env`, the command's final
 /// environment (`lean_obj::graph`'s diff, which digests as [`crate::diff_fp`] does). Unchanged
 /// drops the write, a fingerprinted change counts like an added entry. Returns the number of net
