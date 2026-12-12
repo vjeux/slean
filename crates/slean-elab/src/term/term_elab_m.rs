@@ -6691,3 +6691,36 @@ pub fn inst_add_error_message_context_add(
     let (r, msg) = add_error_context(m, Syntax::from_obj(r.clone()), MessageData::from_obj(msg))?;
     Ok(lean_types::Prod::new(r, msg))
 }
+
+/// `instance : ToSnapshotTree TacticFinishedSnapshot`'s `(·.transform)` on a `moreSnaps` task
+/// (`_lam_0`, Lean/Elab/Term/TermElabM.lean): `SnapshotTask.transformWith x f trans`.
+pub fn inst_to_snapshot_tree_tactic_finished_snapshot_lam_0(f: Obj, x: Obj, trans: &Obj) -> Obj {
+    crate::language::basic::transform_with(
+        lean_types::lean::language::basic::SnapshotTask::<Obj>::from_obj(x),
+        f,
+        lean_types::lean::language::basic::SnapshotTreeTransform::cast_ref(trans),
+    )
+}
+
+/// `instance : ToSnapshotTree TacticFinishedSnapshot`'s `toSnapshotTreeM s` (`_lam_1`):
+/// `⟨← Snapshot.transform s.toSnapshot, ← s.moreSnaps.mapM (·.transform)⟩` in `ReaderT
+/// SnapshotTreeTransform Id` (`f` is `_lam_0`'s closure; the monad dictionary is `Id`'s, so the
+/// `mapM` is each task's transform in order).
+pub fn inst_to_snapshot_tree_tactic_finished_snapshot_lam_1(
+    _monad: Obj,
+    f: Obj,
+    s: Obj,
+    trans: &Obj,
+) -> Obj {
+    let fields = s.ctor().expect("a TacticFinishedSnapshot");
+    let element = crate::language::basic::snapshot_transform(
+        lean_types::lean::language::basic::Snapshot::from_obj(fields.field(0).clone()),
+        lean_types::lean::language::basic::SnapshotTreeTransform::cast_ref(trans),
+    );
+    let f = Closure::cast_ref(&f);
+    let children: Vec<Obj> = LArray::<Obj>::cast_ref(fields.field(2))
+        .iter()
+        .map(|t| f.apply2(t.clone(), trans.clone()))
+        .collect();
+    Obj::new_ctor(0, [element, LArray::from_vec(children).into_obj()], 0).finish()
+}
