@@ -4700,6 +4700,8 @@ Lake.registerOrderedTagAttribute._lam_8 = util::ordered_tag_attribute::rota_lam_
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): _private.Lake.CLI.Main.0.Lake.CliM.run
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): _private.Lake.CLI.Main.0.Lake.CliStateM.runLogIO
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): _private.Lake.CLI.Main.0.Lake.CliStateM.runLoggerIO
+# unreferenced (oracle refscan fab1a266: no reference in slean or Mathlib's compiled code): _private.Lake.CLI.Main.0.Lake.instMonadLiftLogIOCliStateM
+# unreferenced (oracle refscan fab1a266: no reference in slean or Mathlib's compiled code): _private.Lake.CLI.Main.0.Lake.instMonadLiftLoggerIOCliStateM
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): _private.Lake.CLI.Main.0.Lake.takeArg
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): _private.Lake.CLI.Main.0.Lake.takeOptArg
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): _private.Lake.CLI.Main.0.Lake.takeOptArg'

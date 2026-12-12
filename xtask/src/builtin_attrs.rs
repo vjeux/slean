@@ -1691,6 +1691,13 @@ fn run_fr19(
                 problems.push(format!("{decl}: {declares} Declare steps, {read} read"));
                 continue;
             }
+            // A generated constant: `abi-gen --constants` writes its attributes (spec 016 FR46).
+            if path.starts_with("gen_constants::") {
+                println!(
+                    "  {decl}: a generated constant ({path}): `abi-gen --constants` writes its attributes"
+                );
+                continue;
+            }
             let Some((mut file, f)) = rust_file(root, krate, path) else {
                 problems.push(format!("{decl}: no file for {path}"));
                 continue;

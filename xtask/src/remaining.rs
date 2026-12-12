@@ -426,7 +426,9 @@ pub fn chunk_status_from(
     if let Some(names) = found.as_ref() {
         let sts: Vec<Status> = names
             .iter()
-            .map(|x| status(x, module, on, pending, fns))
+            // The .ilean names a private instance with its `_private.<M>.0.` prefix; the ported and
+            // unreferenced sets hold display names.
+            .map(|x| status(display_name(x), module, on, pending, fns))
             .collect();
         for want in [Status::On, Status::Pending, Status::Internal] {
             if sts.contains(&want) {
@@ -1223,6 +1225,33 @@ mod tests {
         assert!(on.contains(display_name("_private.Lean.M.0.Lean.f")));
         assert!(!on.contains(display_name("_private.Lean.M.0.Lean.g")));
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// spec 040 FR26: a private anonymous instance, resolved through the .ilean (which names it
+    /// `_private.<M>.0.<name>`), takes the status of its display name: an unreferenced record or
+    /// an entry of it counts.
+    #[test]
+    fn private_anonymous_instances_resolve_by_display_name() {
+        let m = "Lake.CLI.Main";
+        let decls: BTreeMap<usize, Vec<String>> = [(
+            187,
+            vec!["_private.Lake.CLI.Main.0.Lake.instMonadLiftLogIOCliStateM".to_string()],
+        )]
+        .into_iter()
+        .collect();
+        let on: BTreeSet<String> = ["Lake.instMonadLiftLogIOCliStateM".to_string()]
+            .into_iter()
+            .collect();
+        let none = BTreeSet::new();
+        let fns = BTreeMap::new();
+        assert_eq!(
+            chunk_status("Lake.<instance at line 187>", m, &decls, &on, &none, &fns),
+            Status::On
+        );
+        assert_eq!(
+            chunk_status("Lake.<instance at line 187>", m, &decls, &none, &none, &fns),
+            Status::Left
+        );
     }
 
     /// spec 040 FR26: an anonymous instance (port-context's `<ns>.<instance at line N>`) counts
