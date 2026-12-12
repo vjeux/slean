@@ -89,3 +89,117 @@ lean_obj::import! {
     pap fn try_suggestion_export_entry() -> lean_obj::closure::Closure = "l___private_Lean_Elab_Tactic_Try_0__Lean_Elab_Tactic_Try_initFn___lam__1_00___x40_Lean_Elab_Tactic_Try_1536556303____hygCtx___hyg_2____boxed" / 2;
     pap fn try_suggestion_finalize_import() -> lean_obj::closure::Closure = "l___private_Lean_Elab_Tactic_Try_0__Lean_Elab_Tactic_Try_initFn___lam__2_00___x40_Lean_Elab_Tactic_Try_1536556303____hygCtx___hyg_2____boxed" / 1;
 }
+
+/// `builtin_initialize registerBuiltinAttribute { name := `try_suggestion, descr := "…", add :=
+/// fun declName stx kind => … }`: its `initFn` (`ref` the initFn's own name, `add` the pap of the
+/// exported `_lam_0` over the closed terms' `"Lean"`, `0` and `try_suggestion`, `erase` the
+/// default `_lam_1`).
+pub fn init_fn_try_suggestion_attr() -> Result<Obj, IoError> {
+    use lean_obj::Value as _;
+    let s = |n: lean_types::init::prelude::Name| lean_obj::Shared::new(n).into_inner();
+    let r = slean_core::rt::names::hygienic_private_name(
+        &["Lean", "Elab", "Tactic", "Try"],
+        &["Lean", "Elab", "Tactic", "Try", "initFn"],
+        3684567775,
+        2,
+    );
+    let attr = s(slean_core::rt::names::name(&["try_suggestion"]));
+    slean_meta::startup::register_builtin_attribute(
+        s(r),
+        attr.clone(),
+        "Register a tactic suggestion generator for try? (runs after built-in tactics)",
+        lean_types::lean::attributes::AttributeApplicationTime::AfterTypeChecking,
+        try_suggestion_add(
+            lean_obj::LString::new("Lean").into_obj(),
+            Obj::boxed(0),
+            attr.clone().into_obj(),
+        ),
+        try_suggestion_erase(attr.into_obj()),
+    )
+}
+
+/// `try_suggestion`'s `add` (`initFn._lam_0`): the priority from `try_suggestion <num>` (1000
+/// without one; any other syntax an error), then `trySuggestionExtension.add {name, prio}` at a
+/// local or global kind.
+#[allow(clippy::too_many_arguments)]
+pub fn try_suggestion_attr_add(
+    m: &mut lean_types::monad::CoreM<'_>,
+    lean: Obj,
+    zero: &Obj,
+    attr: &Obj,
+    decl_name: Obj,
+    stx: Obj,
+    kind: u8,
+) -> Result<Obj, lean_types::lean::exception::Exception> {
+    use lean_calls::init::prelude::{get_arg, is_of_kind, matches_ident, matches_null};
+    use lean_obj::Value as _;
+    use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
+    use lean_types::lean::elab::tactic::r#try::{TrySuggestionEntry, TrySuggestionEntryApi as _};
+    let invalid = |m: &mut lean_types::monad::CoreM<'_>| {
+        slean_core::rt::monad_env::throw_error(
+            m,
+            slean_core::rt::message::of_str("invalid `try_suggestion` attribute syntax"),
+        )
+    };
+    let stx = lean_types::init::prelude::Syntax::from_obj(stx);
+    let zero = lean_obj::Nat::cast_ref(zero);
+    let simple = {
+        use lean_types::init::prelude::{Name, NameApi as _};
+        let n = Name::str(Name::anonymous(), lean_obj::LString::from_obj(lean));
+        let n = Name::str(n, lean_obj::LString::new("Parser"));
+        let n = Name::str(n, lean_obj::LString::new("Attr"));
+        Name::str(n, lean_obj::LString::new("simple"))
+    };
+    if !is_of_kind(stx.clone(), &simple) {
+        return invalid(m);
+    }
+    if !matches_ident(
+        &get_arg(&stx, zero),
+        lean_types::init::prelude::Name::cast_ref(attr),
+    ) {
+        return invalid(m);
+    }
+    let one = lean_obj::Nat::from_u64(1);
+    let a1 = get_arg(&stx, &one);
+    let prio = if matches_null(a1.clone(), &one) {
+        let n = get_arg(&a1, zero);
+        if !is_of_kind(n.clone(), &slean_core::rt::names::name(&["num"])) {
+            return invalid(m);
+        }
+        lean_calls::init::meta::defs::get_nat(lean_obj::Value::cast_ref(n.as_obj()))
+    } else if matches_null(a1, zero) {
+        lean_obj::Nat::from_u64(1000)
+    } else {
+        return invalid(m);
+    };
+    let attr_kind = if kind == 1 { 1 } else { 0 };
+    let entry = TrySuggestionEntry::mk(lean_types::init::prelude::Name::from_obj(decl_name), prio);
+    let ns = m.ctx().to_cold().curr_namespace().clone();
+    let ext: lean_types::lean::scoped_env_extension::ScopedEnvExtension<
+        Obj,
+        TrySuggestionEntry,
+        Obj,
+    > = lean_obj::Value::from_obj(
+        lean_calls::lean::elab::tactic::r#try::TRY_SUGGESTION_EXTENSION
+            .get()
+            .clone(),
+    );
+    slean_core::rt::core_m::CoreOps::modify_env(m, |env| {
+        lean_calls::lean::scoped_env_extension::add_core(env, ext, entry, attr_kind, ns)
+    });
+    Ok(Obj::boxed(0))
+}
+
+/// `try_suggestion`'s default `erase` (`initFn._lam_1`): the attribute cannot be erased.
+pub fn try_suggestion_attr_erase(
+    m: &mut lean_types::monad::CoreM<'_>,
+    attr: Obj,
+    _decl: &Obj,
+) -> Result<Obj, lean_types::lean::exception::Exception> {
+    slean_meta::startup::attr_cannot_be_erased(m, &attr)
+}
+
+lean_obj::import! {
+    pap fn try_suggestion_add(lean: Obj, zero: Obj, attr: Obj) -> lean_obj::closure::Closure = "l___private_Lean_Elab_Tactic_Try_0__Lean_Elab_Tactic_Try_initFn___lam__0_00___x40_Lean_Elab_Tactic_Try_3684567775____hygCtx___hyg_2____boxed" / 9;
+    pap fn try_suggestion_erase(attr: Obj) -> lean_obj::closure::Closure = "l___private_Lean_Elab_Tactic_Try_0__Lean_Elab_Tactic_Try_initFn___lam__1_00___x40_Lean_Elab_Tactic_Try_3684567775____hygCtx___hyg_2____boxed" / 5;
+}
