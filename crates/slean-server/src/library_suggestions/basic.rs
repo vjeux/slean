@@ -960,6 +960,11 @@ fn log_info(m: &mut MetaM<'_>, msg: lean_types::lean::message::MessageData) -> R
 
 /// `Lean.LibrarySuggestions.evalSuggestions`: the registered selector's suggestions for the main
 /// goal, logged (scores shown unless all are 1, flags in brackets); the goal is left unchanged.
+#[lean_obj::builtin_tactic(
+    "Lean.Parser.Tactic.suggestions",
+    decl = "Lean.LibrarySuggestions.evalSuggestions",
+    lean_src = "Lean/LibrarySuggestions/Basic.lean:546"
+)]
 pub fn eval_suggestions(
     t: &mut lean_types::monad::TacticM<'_>,
     _stx: &lean_types::init::prelude::Syntax,
@@ -1029,6 +1034,11 @@ fn log_warning_cmd(
 /// `Lean.LibrarySuggestions.elabSetLibrarySuggestions`: `set_library_suggestions selector` elaborates
 /// `@[library_suggestions] public meta def _librarySuggestions : Selector := selector` (the name
 /// hygienic), warning first when `Lean.LibrarySuggestions.Basic` is not imported.
+#[lean_obj::builtin_command_elab(
+    "Lean.setLibrarySuggestionsCmd",
+    decl = "Lean.LibrarySuggestions.elabSetLibrarySuggestions",
+    lean_src = "Lean/LibrarySuggestions/Basic.lean:535"
+)]
 pub fn elab_set_library_suggestions(
     m: &mut lean_types::monad::CommandM<'_>,
     stx: lean_types::init::prelude::Syntax,
