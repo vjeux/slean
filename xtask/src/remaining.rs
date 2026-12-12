@@ -335,7 +335,17 @@ pub fn ilean_decls(rel: &str) -> BTreeMap<usize, Vec<String>> {
         return out;
     };
     let rel = rel.strip_prefix("lake/").unwrap_or(rel);
-    let path = sysroot.join("lib/lean").join(rel).with_extension("ilean");
+    // The local Lean build's, which matches the (patched) sources the chunks come from
+    // (target/lean4/src); the release's lines are off where a lean-patch adds lines.
+    let local = crate::util::repo_root()
+        .join("target/lean4/build/release/stage1/lib/lean")
+        .join(rel)
+        .with_extension("ilean");
+    let path = if local.is_file() {
+        local
+    } else {
+        sysroot.join("lib/lean").join(rel).with_extension("ilean")
+    };
     let Ok(text) = std::fs::read_to_string(&path) else {
         return out;
     };
@@ -387,7 +397,9 @@ pub fn decl_status(
 }
 
 /// [`status`] of a chunk named `name`, an anonymous instance resolved to the declarations its
-/// line starts (`decls`, [`ilean_decls`]): the best status among them.
+/// line starts (`decls`, [`ilean_decls`]): the best status among them. The tests' entry; the
+/// counts go through [`decl_status`].
+#[cfg(test)]
 pub fn chunk_status(
     name: &str,
     module: &str,
@@ -903,9 +915,10 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
                 .into_iter()
                 .filter(|c| !no_code(c) && !codeless(c, &m.name, &m.rel, &src, &decls))
                 .collect();
+            // As `--module` judges them (an `@[implemented_by f]` declaration takes f's status).
             let st: Vec<Status> = cs
                 .iter()
-                .map(|c| chunk_status(&c.name, &m.name, &decls, &on, &pending, &fns))
+                .map(|c| decl_status(c, &m.name, &decls, &on, &pending, &fns))
                 .collect();
             let left: usize = cs
                 .iter()
