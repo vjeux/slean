@@ -8,3 +8,7 @@ lean_obj::import! {
     #[slot]
     pub fn with_new_locals<T0: lean_obj::Value>(m: &mut lean_types::monad::PrecheckM<'_>, ls1: &lean_obj::LArray<lean_types::init::prelude::Name>, x2: lean_obj::Obj) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l_Lean_Elab_Term_Quotation_withNewLocals"(_, ls1, x2, m..7);
 }
+lean_obj::global! {
+    /// `Lean.Elab.Term.Quotation.precheckAttribute`
+    pub static PRECHECK_ATTRIBUTE: lean_types::lean::keyed_decls_attribute::KeyedDeclsAttribute<lean_obj::Obj> = "l_Lean_Elab_Term_Quotation_precheckAttribute";
+}
