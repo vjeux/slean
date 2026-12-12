@@ -508,5 +508,8 @@ Lean.Elab.Tactic.Do = module
 Lean.Elab.Tactic.VCGen = module
 # ---- generated constants: `cargo xtask abi-gen --constants` (spec 016 FR46); do not edit ----
 Lean.Elab.Tactic.Do.SpecAttr.mkSpecAttr = gen_constants::c_l_lean_elab_tactic_do_specattr_mkspecattr
+# pending (generated constants, off until their landing gate): Lean.Elab.Tactic.Do.SpecAttr.mkSpecExt = gen_constants::c_l_lean_elab_tactic_do_specattr_mkspecext
+# pending (generated constants, off until their landing gate): Lean.Elab.Tactic.VCGen.SpecAttr.mkSpecExt = gen_constants::c_l_lean_elab_tactic_vcgen_specattr_mkspecext
 Lean.Elab.Tactic.Do.instMonadLiftSimpMVCGenM = gen_constants::c_l_lean_elab_tactic_do_instmonadliftsimpmvcgenm
+# pending (generated constants, off until their landing gate): _private.Lean.Elab.Tactic.Do.VCGen.Basic.0.Lean.Elab.Tactic.Do.instEvalExprConfig = gen_constants::c_l_private_lean_elab_tactic_do_vcgen_basic_0_lean_elab_tactic_do_instevalexprconfig
 # ---- end of generated constants ----

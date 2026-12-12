@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 814c41ac825ded8a
+//! ports.txt fingerprint: bdf8129f249c3c50
 
 lean_obj::export! {
     module lean_adddecl = "Lean.AddDecl";
@@ -1132,8 +1132,9 @@ lean_obj::export! {
         l_Lean_instInhabitedMapDeclarationExtension_default___redArg___boxed(O) -> O; // Lean.instInhabitedMapDeclarationExtension.default._redArg (boxed)
     ];
     aliases [];
-    globals [l_Lean_TagDeclarationExtension_instInhabited___aux__1];
+    globals [];
     scalar_globals [];
+    init_steps runtime [constant l_Lean_TagDeclarationExtension_instInhabited___aux__1 "Lean.TagDeclarationExtension.instInhabited._aux_1", constant l_Lean_TagDeclarationExtension_instInhabited "Lean.TagDeclarationExtension.instInhabited"] meta [constant l_Lean_SimplePersistentEnvExtensionDescr_name___autoParam "Lean.SimplePersistentEnvExtensionDescr.name._autoParam", constant l_Lean_mkTagDeclarationExtension___auto__1 "Lean.mkTagDeclarationExtension._auto_1", constant l_Lean_mkMapDeclarationExtension___auto__3 "Lean.mkMapDeclarationExtension._auto_3"];
     port "Lean.mkStateFromImportedEntries" = crate::env_extension::mk_state_from_imported_entries {
         fn l_Lean_mkStateFromImportedEntries(x0: _ O, x1: _ O, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::LArray<lean_obj::LArray<lean_obj::Obj>>) -> lean_obj::Obj;
         red_arg l_Lean_mkStateFromImportedEntries___redArg(x2, x3, x4);
@@ -1261,6 +1262,7 @@ lean_obj::export! {
     global l_Lean_SimplePersistentEnvExtensionDescr_name___autoParam = crate::globals::simple_persistent_env_extension_descr_name_auto_param;
     global l_Lean_mkTagDeclarationExtension___auto__1 = crate::globals::mk_tag_declaration_extension_auto_1;
     global l_Lean_mkMapDeclarationExtension___auto__3 = crate::globals::mk_map_declaration_extension_auto_3;
+    global l_Lean_TagDeclarationExtension_instInhabited___aux__1 = crate::gen_constants::c_l_lean_tagdeclarationextension_instinhabited_aux_1;
 }
 
 lean_obj::export! {
@@ -2757,8 +2759,9 @@ lean_obj::export! {
         l_Lean_Dynlib_load___boxed = lean_dynlib_load(O borrowed, void) -> O; // Lean.Dynlib.load (boxed, over its extern symbol)
     ];
     aliases [];
-    globals [l___private_Lean_LoadDynlib_0__Lean_DynlibImpl];
+    globals [];
     scalar_globals [];
+    init_steps runtime [constant l___private_Lean_LoadDynlib_0__Lean_DynlibImpl "_private.Lean.LoadDynlib.0.Lean.DynlibImpl"] meta [];
     port "Lean.loadDynlib" = crate::load_dynlib::load_dynlib {
         fn lean_load_dynlib(x0: lean_types::init::system::file_path::FilePath, x1: void) -> eio ();
         boxed l_Lean_loadDynlib___boxed;
@@ -2767,6 +2770,7 @@ lean_obj::export! {
         fn lean_load_plugin(x0: lean_types::init::system::file_path::FilePath, x1: lean_types::Option<lean_obj::LString>, x2: void) -> eio ();
         boxed l_Lean_loadPlugin___boxed;
     }
+    global l___private_Lean_LoadDynlib_0__Lean_DynlibImpl = crate::gen_constants::c_l_private_lean_loaddynlib_0_lean_dynlibimpl;
 }
 
 lean_obj::export! {
@@ -4377,6 +4381,7 @@ lean_obj::export! {
         fn l_Lean_Environment_contains(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name, x2: bool) -> bool;
         boxed l_Lean_Environment_contains___boxed;
     }
+    global l_Lean_getMaxHeight___boxed__const__1 = crate::gen_constants::c_l_lean_getmaxheight_boxed_const_1;
 }
 
 lean_obj::export! {
@@ -4385,6 +4390,13 @@ lean_obj::export! {
         fn l___private_Lean_Hygiene_0__Lean_initFn_00___x40_Lean_Hygiene_3990390237____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
         boxed l___private_Lean_Hygiene_0__Lean_initFn_00___x40_Lean_Hygiene_3990390237____hygCtx___hyg_4____boxed;
     }
+}
+
+lean_obj::export! {
+    pending lean_labelattribute_pending;
+    global l_Lean_mkLabelAttr___auto__1 = crate::gen_constants::c_l_lean_mklabelattr_auto_1;
+    global l_Lean_mkLabelExt___auto__1 = crate::gen_constants::c_l_lean_mklabelext_auto_1;
+    global l_Lean_registerLabelAttr___auto__1 = crate::gen_constants::c_l_lean_registerlabelattr_auto_1;
 }
 
 lean_obj::export! {
