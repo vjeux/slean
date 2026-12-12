@@ -198,25 +198,41 @@ pub fn mk_name_lit_q(n: Name) -> lean_types::Option<TSyntax> {
     }
 }
 
+/// The syntax kind of Lake's glob notation `op` (`".+"` or `".*"`): Lake.Config.Glob's
+/// `scoped macro:max n:name noWs ".+" : term` names it `Lake.«term__.+»`, one component after
+/// `Lake` (a dotted string would split it into `Lake.term__.«+»`, a kind with no formatter).
+fn glob_kind(op: &str) -> Name {
+    use lean_types::init::prelude::NameApi;
+    let [root, last] = glob_kind_parts(op);
+    Name::str(name(&root), LString::new(&last))
+}
+
+/// [`glob_kind`]'s components.
+fn glob_kind_parts(op: &str) -> [String; 2] {
+    ["Lake".to_string(), format!("term__{op}")]
+}
+
 /// `_private.Lake.CLI.Translate.Lean.0.Lake.Glob.toLean`: `` `Mod ``, `` `Mod.+ ``,
 /// `` `Mod.* `` (or `Glob.submodules`/`Glob.andSubmodules` of the quoted name).
 pub fn glob_to_lean(g: Obj) -> TSyntax {
     use lean_types::containers::OptionApi;
     let c = g.ctor().expect("a Glob");
     let n = Name::cast_ref(c.field(0)).clone();
-    let (kind, op, ctor) = match c.tag() {
+    let (op, ctor) = match c.tag() {
         0 => return ts(quote_name(n)),
-        1 => ("Lake.term__.+", ".+", "Lake.Glob.submodules"),
-        _ => ("Lake.term__.*", ".*", "Lake.Glob.andSubmodules"),
+        1 => (".+", "Lake.Glob.submodules"),
+        _ => (".*", "Lake.Glob.andSubmodules"),
     };
+    let kind = glob_kind(op);
     match mk_name_lit_q(n.clone()).get() {
-        Some(lit) => ts(node(
+        Some(lit) => ts(Syntax::node(
+            none_info(),
             kind,
-            vec![
+            LArray::from_vec(vec![
                 Syntax::cast_ref(lit.as_obj()).clone(),
                 node("group", vec![]),
                 atom(op),
-            ],
+            ]),
         )),
         None => ts(crate::dsl::package::mk_c_app(ctor, vec![quote_name(n)])),
     }
@@ -856,4 +872,20 @@ fn package_config_mk_decl_fields(cfg: Obj, fs: LArray<TSyntax>) -> LArray<TSynta
         cfg,
         fs,
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// spec 031 FR1: `lake translate-config lean` prints a `` `A.+ `` or `` `A.* `` glob through
+    /// the glob macro's own syntax kind, `Lake.«term__.+»`/`Lake.«term__.*»` (two components:
+    /// the operator stays inside the last one). Built from the dotted string `Lake.term__.*`,
+    /// the kind was `Lake.term__.«*»` and the pretty printer failed with "Unknown constant
+    /// `Lake.term__.«*»`" (Lake's compiled code names it with the one string `"term__.*"`).
+    #[test]
+    fn glob_notations_carry_their_macros_kinds() {
+        assert_eq!(glob_kind_parts(".+"), ["Lake", "term__.+"]);
+        assert_eq!(glob_kind_parts(".*"), ["Lake", "term__.*"]);
+    }
 }
