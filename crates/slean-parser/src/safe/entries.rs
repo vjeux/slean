@@ -486,7 +486,16 @@ pub fn syntax_stack_to_subarray(x0: SyntaxStack) -> Obj {
     .finish()
 }
 
-/// `Lean.Parser.withCache parserName p`.
+/// Run `p` and record result in parser cache for any further invocation with this `parserName`, parser context, and parser state.
+/// `p` cannot access syntax stack elements pushed before the invocation in order to make caching independent of parser history.
+/// As this excludes trailing parsers from being cached, we also reset `lhsPrec`, which is not read but set by leading parsers, to 0
+/// in order to increase cache hits. Finally, `errorMsg` is also reset to `none` as a leading parser should not be called in the first
+/// place if there was an error.
+#[lean_obj::builtin_doc(
+    decl = "Lean.Parser.withCache",
+    lean_src = "Lean/Parser/Types.lean:572",
+    doc
+)]
 pub fn with_cache(x0: Name, x1: Parser) -> Parser {
     b::with_fn(|f| imp::with_cache_fn_pap(x0.into_obj(), f.into_obj()), x1)
 }
