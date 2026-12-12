@@ -3739,6 +3739,12 @@ Lake.Toml.RBDict.instHAppendArrayProd = toml::dict::inst_h_append_array_prod
 Lake.Toml.RBDict.instAppend = toml::dict::inst_append
 Lake.Toml.RBDict.foldM = toml::dict::fold_m
 Lake.Toml.RBDict.foldM._redArg._lam_0 = toml::dict::fold_m_lam_0
+# Lake.Config.Meta (the configuration command).
+_private.Lake.Config.Meta.0.Lake.instCoeIdentTSyntaxConsSyntaxNodeKindMkStr4Nil_lake._lam_0 = config::meta::inst_coe_ident_struct_inst_lval_lam_0
+_private.Lake.Config.Meta.0.Lake.mkConfigAuxDecls = config::meta::mk_config_aux_decls
+_private.Lake.Config.Meta.0.Lake.mkFieldView = config::meta::mk_field_view
+_private.Lake.Config.Meta.0.Lake.mkParentFieldView = config::meta::mk_parent_field_view
+Lake.expandConfigDecl = config::meta::expand_config_decl
 Lake.mkFieldDefault = config::meta_classes::mk_field_default
 Lake.instConfigFieldOfConfigParent = config::meta_classes::inst_config_field_of_config_parent
 Lake.instConfigFieldOfConfigParent._redArg._lam_0 = config::meta_classes::get_lam
