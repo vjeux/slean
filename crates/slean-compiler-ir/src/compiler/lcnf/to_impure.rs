@@ -1006,3 +1006,66 @@ pub fn to_impure_lam_0(m: &mut CompilerM<'_>, decls: Obj) -> Res<Obj> {
     }
     Ok(LArray::from_vec(out).into_obj())
 }
+
+/// `instance : MonadFVarSubst ToImpureM .pure true where getSubst := return (← get).subst`: the
+/// global (a one-method class: `getSubst` itself), as the compiled initializer builds it:
+/// `ReaderT.bind get _lam_0` over `instMonadCompilerM` (`ToImpureM`'s `StateRefT` is a `ReaderT` of
+/// the state's reference; the closed term inlines `instMonadCompilerM`'s construction, the global
+/// holds the same value), `get` being `StateRefT'.get` through the closed terms' `MonadLiftT (ST
+/// IO.RealWorld) CompilerM` chain.
+pub fn inst_monad_fvar_subst_to_impure_m_pure_true() -> Obj {
+    use lean_obj::Value as _;
+    let e = || Obj::boxed(0);
+    let lift = |inner: lean_obj::closure::Closure, step: lean_obj::closure::Closure| {
+        lift_t_of_lift(inner.into_obj(), step.into_obj())
+    };
+    let l = lift(lift_t_refl(), lift_st_base_io());
+    let l = lift(l, lift_base_io_eio());
+    let l = lift(l, lift_io_core());
+    let l = lift(l, state_ref_t_lift(e(), e(), e()));
+    let l = lift(l, reader_t_lift());
+    let get = state_ref_t_get(e(), e(), e(), l.into_obj());
+    reader_t_bind(
+        e(),
+        e(),
+        crate::compiler::lcnf::infer_borrow::INST_MONAD_COMPILER_M
+            .get()
+            .clone(),
+        e(),
+        e(),
+        get.into_obj(),
+        get_subst_k().into_obj(),
+    )
+    .into_obj()
+}
+
+/// `instMonadFVarSubstToImpureMPureTrue._lam_0 s`: `getSubst`'s continuation, `pure s.subst`
+/// (the reference and `CompilerM` arguments after it unused).
+pub fn inst_monad_fvar_subst_to_impure_m_pure_true_lam_0(
+    s: &Obj,
+    _r: &Obj,
+    _cc: &Obj,
+    _cs: &Obj,
+    _c: &Obj,
+    _st: &Obj,
+) -> Obj {
+    use lean_obj::Value as _;
+    use lean_types::lean::compiler::lcnf::to_impure::BuilderStateApi as _;
+    let subst = lean_types::lean::compiler::lcnf::to_impure::BuilderState::cast_ref(s)
+        .subst()
+        .clone();
+    lean_obj::closure::est_out(Ok(subst.into_obj()))
+}
+
+lean_obj::import! {
+    pap fn reader_t_bind(rho: Obj, m: Obj, inst: Obj, a: Obj, b: Obj, x: Obj, f: Obj) -> lean_obj::closure::Closure = "l_ReaderT_bind___boxed" / 8;
+    pap fn state_ref_t_get(w: Obj, s: Obj, m: Obj, lift: Obj) -> lean_obj::closure::Closure = "l_StateRefT_x27_get___boxed" / 5;
+    pap fn state_ref_t_lift(w: Obj, s: Obj, m: Obj) -> lean_obj::closure::Closure = "l_StateRefT_x27_lift___boxed" / 6;
+    pap fn lift_t_of_lift(inner: Obj, step: Obj) -> lean_obj::closure::Closure = "l_instMonadLiftTOfMonadLift___redArg___lam__0" / 4;
+    pap fn lift_t_refl() -> lean_obj::closure::Closure = "l_instMonadLiftT___redArg___lam__0___boxed" / 2;
+    pap fn lift_st_base_io() -> lean_obj::closure::Closure = "l_IO_instMonadLiftSTRealWorldBaseIO___lam__0___boxed" / 3;
+    pap fn lift_base_io_eio() -> lean_obj::closure::Closure = "l_instMonadLiftBaseIOEIO___redArg___lam__0___boxed" / 3;
+    pap fn lift_io_core() -> lean_obj::closure::Closure = "l_Lean_Core_liftIOCore___boxed" / 5;
+    pap fn reader_t_lift() -> lean_obj::closure::Closure = "l_ReaderT_instMonadLift___redArg___lam__0___boxed" / 3;
+    pap fn get_subst_k() -> lean_obj::closure::Closure = "l___private_Lean_Compiler_LCNF_ToImpure_0__Lean_Compiler_LCNF_instMonadFVarSubstToImpureMPureTrue___lam__0___boxed" / 7;
+}
