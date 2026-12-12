@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: b5dbdc3172ba4f40
+//! ports.txt fingerprint: 4c4ee2da2cf8c572
 
 lean_obj::export! {
     module lean_compiler = "Lean.Compiler";
@@ -1663,6 +1663,18 @@ lean_obj::export! {
         fn l_Lean_Compiler_hasAlwaysInlineAttribute(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> bool;
         boxed l_Lean_Compiler_hasAlwaysInlineAttribute___boxed;
     }
+    port "_private.Lean.Compiler.InlineAttrs.0.Lean.Compiler.initFn._@.Lean.Compiler.InlineAttrs.1525986753._hygCtx._hyg.2" = crate::compiler::attrs_startup::init_fn_inline_attrs {
+        fn l___private_Lean_Compiler_InlineAttrs_0__Lean_Compiler_initFn_00___x40_Lean_Compiler_InlineAttrs_1525986753____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::attributes::EnumAttributes<lean_types::Boxed<lean_types::lean::compiler::inline_attrs::InlineAttributeKind>>;
+        boxed l___private_Lean_Compiler_InlineAttrs_0__Lean_Compiler_initFn_00___x40_Lean_Compiler_InlineAttrs_1525986753____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Compiler.InlineAttrs.0.Lean.Compiler.initFn._lam_0._@.Lean.Compiler.InlineAttrs.1525986753._hygCtx._hyg.2" = crate::compiler::attrs_startup::inline_attrs_get_env {
+        fn l___private_Lean_Compiler_InlineAttrs_0__Lean_Compiler_initFn___lam__0_00___x40_Lean_Compiler_InlineAttrs_1525986753____hygCtx___hyg_2_(x0: slot, x1: slot cell, x2: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+        boxed l___private_Lean_Compiler_InlineAttrs_0__Lean_Compiler_initFn___lam__0_00___x40_Lean_Compiler_InlineAttrs_1525986753____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Compiler.InlineAttrs.0.Lean.Compiler.initFn._lam_1._@.Lean.Compiler.InlineAttrs.1525986753._hygCtx._hyg.2" = crate::compiler::attrs_startup::inline_attrs_validate {
+        fn l___private_Lean_Compiler_InlineAttrs_0__Lean_Compiler_initFn___lam__1_00___x40_Lean_Compiler_InlineAttrs_1525986753____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: u8, x3: slot, x4: slot cell, x5: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+        boxed l___private_Lean_Compiler_InlineAttrs_0__Lean_Compiler_initFn___lam__1_00___x40_Lean_Compiler_InlineAttrs_1525986753____hygCtx___hyg_2____boxed;
+    }
 }
 
 lean_obj::export! {
@@ -2674,6 +2686,38 @@ lean_obj::export! {
     port "Lean.Compiler.hasWeakSpecializeAttribute" = crate::compiler::specialize::has_weak_specialize_attribute {
         fn l_Lean_Compiler_hasWeakSpecializeAttribute(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> bool;
         boxed l_Lean_Compiler_hasWeakSpecializeAttribute___boxed;
+    }
+    port "_private.Lean.Compiler.Specialize.0.Lean.Compiler.initFn._@.Lean.Compiler.Specialize.250634751._hygCtx._hyg.2" = crate::compiler::attrs_startup::init_fn_nospecialize_attr {
+        fn l___private_Lean_Compiler_Specialize_0__Lean_Compiler_initFn_00___x40_Lean_Compiler_Specialize_250634751____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::attributes::TagAttribute;
+        boxed l___private_Lean_Compiler_Specialize_0__Lean_Compiler_initFn_00___x40_Lean_Compiler_Specialize_250634751____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Compiler.Specialize.0.Lean.Compiler.initFn._lam_0._@.Lean.Compiler.Specialize.250634751._hygCtx._hyg.2" = crate::compiler::attrs_startup::tag_attr_validate {
+        fn l___private_Lean_Compiler_Specialize_0__Lean_Compiler_initFn___lam__0_00___x40_Lean_Compiler_Specialize_250634751____hygCtx___hyg_2_(x0: &lean_obj::Obj, x1: slot, x2: slot cell, x3: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+        boxed l___private_Lean_Compiler_Specialize_0__Lean_Compiler_initFn___lam__0_00___x40_Lean_Compiler_Specialize_250634751____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Compiler.Specialize.0.Lean.Compiler.initFn._@.Lean.Compiler.Specialize.1607742496._hygCtx._hyg.2" = crate::compiler::attrs_startup::init_fn_weak_specialize_attr {
+        fn l___private_Lean_Compiler_Specialize_0__Lean_Compiler_initFn_00___x40_Lean_Compiler_Specialize_1607742496____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::attributes::TagAttribute;
+        boxed l___private_Lean_Compiler_Specialize_0__Lean_Compiler_initFn_00___x40_Lean_Compiler_Specialize_1607742496____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Compiler.Specialize.0.Lean.Compiler.initFn._@.Lean.Compiler.Specialize.149776412._hygCtx._hyg.2" = crate::compiler::attrs_startup::init_fn_specialize_attr {
+        fn l___private_Lean_Compiler_Specialize_0__Lean_Compiler_initFn_00___x40_Lean_Compiler_Specialize_149776412____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::attributes::ParametricAttribute<lean_obj::LArray<lean_obj::Nat>>;
+        boxed l___private_Lean_Compiler_Specialize_0__Lean_Compiler_initFn_00___x40_Lean_Compiler_Specialize_149776412____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Compiler.Specialize.0.Lean.Compiler.initFn._lam_0._@.Lean.Compiler.Specialize.149776412._hygCtx._hyg.2" = crate::compiler::attrs_startup::specialize_after_set {
+        fn l___private_Lean_Compiler_Specialize_0__Lean_Compiler_initFn___lam__0_00___x40_Lean_Compiler_Specialize_149776412____hygCtx___hyg_2_(x0: &lean_obj::Obj, x1: &lean_obj::Obj, x2: slot, x3: slot cell, x4: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+        boxed l___private_Lean_Compiler_Specialize_0__Lean_Compiler_initFn___lam__0_00___x40_Lean_Compiler_Specialize_149776412____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Compiler.Specialize.0.Lean.Compiler.initFn._lam_1._@.Lean.Compiler.Specialize.149776412._hygCtx._hyg.2" = crate::compiler::attrs_startup::specialize_get_param {
+        fn l___private_Lean_Compiler_Specialize_0__Lean_Compiler_initFn___lam__1_00___x40_Lean_Compiler_Specialize_149776412____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: &lean_obj::Obj, x3: slot, x4: slot cell, x5: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+        boxed l___private_Lean_Compiler_Specialize_0__Lean_Compiler_initFn___lam__1_00___x40_Lean_Compiler_Specialize_149776412____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Compiler.Specialize.0.Lean.Compiler.initFn._lam_2._@.Lean.Compiler.Specialize.149776412._hygCtx._hyg.2" = crate::compiler::attrs_startup::specialize_filter_export {
+        fn l___private_Lean_Compiler_Specialize_0__Lean_Compiler_initFn___lam__2_00___x40_Lean_Compiler_Specialize_149776412____hygCtx___hyg_2_(x0: u8, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: &lean_obj::Obj) -> u8;
+        boxed l___private_Lean_Compiler_Specialize_0__Lean_Compiler_initFn___lam__2_00___x40_Lean_Compiler_Specialize_149776412____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Compiler.Specialize.0.Lean.Compiler.elabSpecArgs" = crate::compiler::attrs_startup::elab_spec_args {
+        fn l___private_Lean_Compiler_Specialize_0__Lean_Compiler_elabSpecArgs(x0: lean_types::init::prelude::Name, x1: lean_obj::LArray<lean_types::init::prelude::Syntax>, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_obj::LArray<lean_obj::Nat> via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Compiler_Specialize_0__Lean_Compiler_elabSpecArgs___boxed;
     }
 }
 
