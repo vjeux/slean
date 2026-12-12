@@ -28,3 +28,7 @@ memcheck = ["abi"]
 # poisoned in ASan's shadow memory, so instrumented code reading or writing them is reported where it
 # happens.
 asan = ["memcheck"]
+
+[lints.rust]
+# `cargo xtask slean`'s release (PGO) builds pass `--cfg slean_release` (spec 004 FR23).
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(slean_release)"] }

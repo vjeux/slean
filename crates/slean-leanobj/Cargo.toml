@@ -18,3 +18,7 @@ slean-record = { path = "../slean-record" }
 slean-rt = { path = "../slean-rt", features = ["abi"] }
 # `fingerprint`'s test compares with the database's own fingerprints.
 slean-db = { path = "../slean-db" }
+
+[lints.rust]
+# `cargo xtask slean`'s release (PGO) builds pass `--cfg slean_release` (spec 004 FR23).
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(slean_release)"] }

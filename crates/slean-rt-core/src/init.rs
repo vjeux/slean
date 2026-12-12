@@ -15,6 +15,14 @@ pub unsafe extern "C-unwind" fn lean_initialize_runtime_module() {
     if INITIALIZED.swap(true, Ordering::SeqCst) {
         return;
     }
+    // spec 004 FR23: the release toolchain's ports have no switches; say so rather than ignore
+    // a switch silently.
+    #[cfg(slean_release)]
+    if std::env::var_os("SLEAN_RUST").is_some() || std::env::var_os("SLEAN_RUST_CHECK").is_some() {
+        eprintln!(
+            "slean: SLEAN_RUST and SLEAN_RUST_CHECK are ignored: this release toolchain has no port switches (spec 004 FR23); use a gate or `cargo xtask slean --lto` toolchain"
+        );
+    }
     unsafe { crate::io::initialize_io() };
     crate::stack_overflow::initialize_stack_overflow();
     // A binary built with `lean-lib` links Lean's CaDiCaL bindings (`src/runtime/cadical.cpp`),
