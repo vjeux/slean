@@ -22,7 +22,7 @@ lean_obj::global! {
 }
 
 /// `registerInternalExceptionId name`: the next index, once per name (a repeated name is
-/// reported by the original).
+/// an IO error).
 pub fn register_internal_exception_id(
     name: lean_types::init::prelude::Name,
 ) -> Result<InternalExceptionId, lean_types::init::system::io_error::Error> {
@@ -33,8 +33,12 @@ pub fn register_internal_exception_id(
         .iter()
         .any(|n| lean_calls::init::prelude::name_beq(n, &name))
     {
-        return crate::exports::lean_internalexceptionid::originals::register_internal_exception_id(name)
-            .map_err(|e| lean_types::init::system::io_error::Error::from_obj(e.into_obj()));
+        use lean_types::init::system::io_error::{Error, ErrorApi as _};
+        let n = lean_calls::init::data::to_string::name::to_string(name, true);
+        return Err(Error::user_error(lean_obj::LString::new(&format!(
+            "invalid internal exception id, '{}' has already been used",
+            n.as_str()
+        ))));
     }
     let next = Nat::small(exs.len());
     r.set(exs.push(name).into_obj());
