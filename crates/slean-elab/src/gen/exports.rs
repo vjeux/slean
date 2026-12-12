@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 1db2160cf8d28944
+//! ports.txt fingerprint: e23105dc80c4feff
 
 lean_obj::export! {
     module lean_elab = "Lean.Elab";
@@ -6525,6 +6525,14 @@ lean_obj::export! {
         fn l___private_Lean_Elab_MutualDef_0__Lean_Elab_initFn_00___x40_Lean_Elab_MutualDef_4023349454____hygCtx___hyg_2_(x0: void) -> eio ();
         boxed l___private_Lean_Elab_MutualDef_0__Lean_Elab_initFn_00___x40_Lean_Elab_MutualDef_4023349454____hygCtx___hyg_2____boxed;
     }
+    port "_private.Lean.Elab.MutualDef.0.Lean.Elab.initFn._regBuiltin._private.Lean.Elab.MutualDef.0.Lean.Elab.initFn.docString_1._@.Lean.Elab.MutualDef.2791506682._hygCtx._hyg.2" = crate::trace_startup::init_fn_expose_attr_doc {
+        fn l___private_Lean_Elab_MutualDef_0__Lean_Elab_initFn___regBuiltin___private_Lean_Elab_MutualDef_0__Lean_Elab_initFn_docString__1_00___x40_Lean_Elab_MutualDef_2791506682____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Elab_MutualDef_0__Lean_Elab_initFn___regBuiltin___private_Lean_Elab_MutualDef_0__Lean_Elab_initFn_docString__1_00___x40_Lean_Elab_MutualDef_2791506682____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Elab.MutualDef.0.Lean.Elab.initFn._regBuiltin._private.Lean.Elab.MutualDef.0.Lean.Elab.initFn.docString_1._@.Lean.Elab.MutualDef.4023349454._hygCtx._hyg.2" = crate::trace_startup::init_fn_no_expose_attr_doc {
+        fn l___private_Lean_Elab_MutualDef_0__Lean_Elab_initFn___regBuiltin___private_Lean_Elab_MutualDef_0__Lean_Elab_initFn_docString__1_00___x40_Lean_Elab_MutualDef_4023349454____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Elab_MutualDef_0__Lean_Elab_initFn___regBuiltin___private_Lean_Elab_MutualDef_0__Lean_Elab_initFn_docString__1_00___x40_Lean_Elab_MutualDef_4023349454____hygCtx___hyg_2____boxed;
+    }
     port "_private.Lean.Elab.MutualDef.0.Lean.Elab.initFn._lam_0._@.Lean.Elab.MutualDef.4023349454._hygCtx._hyg.2" = crate::trace_startup::no_expose_attr_add {
         fn l___private_Lean_Elab_MutualDef_0__Lean_Elab_initFn___lam__0_00___x40_Lean_Elab_MutualDef_4023349454____hygCtx___hyg_2_(x0: &lean_obj::Obj, x1: &lean_obj::Obj, x2: u8, x3: slot, x4: slot cell, x5: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
         boxed l___private_Lean_Elab_MutualDef_0__Lean_Elab_initFn___lam__0_00___x40_Lean_Elab_MutualDef_4023349454____hygCtx___hyg_2____boxed;
@@ -8059,6 +8067,26 @@ lean_obj::export! {
     }
     global l_Lean_Elab_Term_Quotation_commandElab__stx__quot__ = crate::gen_constants::c_l_lean_elab_term_quotation_commandelab_stx_quot;
     global l_Lean_Elab_Term_Quotation_instReprMatchResult = crate::gen_constants::c_l_lean_elab_term_quotation_instreprmatchresult;
+    port "Lean.Elab.Term.Quotation.elabQuot._@.Lean.Elab.Quotation.3282600398._hygCtx._hyg.3" = crate::quotation::elab_quot::elab_quot_term {
+        fn l_Lean_Elab_Term_Quotation_elabQuot_00___x40_Lean_Elab_Quotation_3282600398____hygCtx___hyg_3_(x0: lean_types::init::prelude::Syntax, x1: lean_types::Option<lean_types::lean::expr::Expr>, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::TermM<'_>;
+        boxed l_Lean_Elab_Term_Quotation_elabQuot_00___x40_Lean_Elab_Quotation_3282600398____hygCtx___hyg_3____boxed;
+    }
+    port "Lean.Elab.Term.Quotation.elabQuot._@.Lean.Elab.Quotation.3453465178._hygCtx._hyg.3" = crate::quotation::elab_quot::elab_quot_tactic {
+        fn l_Lean_Elab_Term_Quotation_elabQuot_00___x40_Lean_Elab_Quotation_3453465178____hygCtx___hyg_3_(x0: lean_types::init::prelude::Syntax, x1: lean_types::Option<lean_types::lean::expr::Expr>, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::TermM<'_>;
+        boxed l_Lean_Elab_Term_Quotation_elabQuot_00___x40_Lean_Elab_Quotation_3453465178____hygCtx___hyg_3____boxed;
+    }
+    port "Lean.Elab.Term.Quotation.elabQuot._@.Lean.Elab.Quotation.2128791227._hygCtx._hyg.3" = crate::quotation::elab_quot::elab_quot_tactic_seq {
+        fn l_Lean_Elab_Term_Quotation_elabQuot_00___x40_Lean_Elab_Quotation_2128791227____hygCtx___hyg_3_(x0: lean_types::init::prelude::Syntax, x1: lean_types::Option<lean_types::lean::expr::Expr>, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::TermM<'_>;
+        boxed l_Lean_Elab_Term_Quotation_elabQuot_00___x40_Lean_Elab_Quotation_2128791227____hygCtx___hyg_3____boxed;
+    }
+    port "Lean.Elab.Term.Quotation.elabQuot._@.Lean.Elab.Quotation.1964439861._hygCtx._hyg.3" = crate::quotation::elab_quot::elab_quot_dynamic {
+        fn l_Lean_Elab_Term_Quotation_elabQuot_00___x40_Lean_Elab_Quotation_1964439861____hygCtx___hyg_3_(x0: lean_types::init::prelude::Syntax, x1: lean_types::Option<lean_types::lean::expr::Expr>, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::TermM<'_>;
+        boxed l_Lean_Elab_Term_Quotation_elabQuot_00___x40_Lean_Elab_Quotation_1964439861____hygCtx___hyg_3____boxed;
+    }
+    port "Lean.Elab.Term.Quotation.elabQuot._@.Lean.Elab.Quotation.360195806._hygCtx._hyg.3" = crate::quotation::elab_quot::elab_quot_command {
+        fn l_Lean_Elab_Term_Quotation_elabQuot_00___x40_Lean_Elab_Quotation_360195806____hygCtx___hyg_3_(x0: lean_types::init::prelude::Syntax, x1: lean_types::Option<lean_types::lean::expr::Expr>, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::TermM<'_>;
+        boxed l_Lean_Elab_Term_Quotation_elabQuot_00___x40_Lean_Elab_Quotation_360195806____hygCtx___hyg_3____boxed;
+    }
 }
 
 lean_obj::export! {
