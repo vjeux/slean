@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 3c8bae3968c06a60
+//! ports.txt fingerprint: 681642441ac75d21
 
 lean_obj::export! {
     module lean_elab_tactic_grind = "Lean.Elab.Tactic.Grind";
@@ -770,6 +770,30 @@ lean_obj::export! {
     port "_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.elabGrindConfigCore._redArg._lam_0" = crate::config::lams::on_err {
         fn l___private_Lean_Elab_Tactic_Grind_Config_0__Lean_Elab_Tactic_elabGrindConfigCore___redArg___lam__0(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_obj::Obj via lean_types::monad::TermM<'_>;
         boxed l___private_Lean_Elab_Tactic_Grind_Config_0__Lean_Elab_Tactic_elabGrindConfigCore___redArg___lam__0___boxed;
+    }
+    port "Lean.Elab.ConfigEval.evalExprWithElab._at_.Lean.Elab.Tactic.elabGrindConfig.spec_0" = crate::grind_config_eval::eval_grind_config {
+        fn l_Lean_Elab_ConfigEval_evalExprWithElab___at___00Lean_Elab_Tactic_elabGrindConfig_spec__0(x0: lean_obj::Obj, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_obj::Obj via lean_types::monad::TermM<'_>;
+        boxed l_Lean_Elab_ConfigEval_evalExprWithElab___at___00Lean_Elab_Tactic_elabGrindConfig_spec__0___boxed;
+    }
+    port "Lean.Elab.Tactic.elabGrindConfigInteractive._redArg._lam_0" = crate::grind_config_eval::eval_grind_config_interactive {
+        fn l_Lean_Elab_Tactic_elabGrindConfigInteractive___redArg___lam__0(x0: lean_obj::Obj, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_obj::Obj via lean_types::monad::TermM<'_>;
+        boxed l_Lean_Elab_Tactic_elabGrindConfigInteractive___redArg___lam__0___boxed;
+    }
+    port "Lean.Elab.Tactic.elabCutsatConfig._redArg._lam_0" = crate::grind_config_eval::eval_cutsat_config {
+        fn l_Lean_Elab_Tactic_elabCutsatConfig___redArg___lam__0(x0: lean_obj::Obj, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_obj::Obj via lean_types::monad::TermM<'_>;
+        boxed l_Lean_Elab_Tactic_elabCutsatConfig___redArg___lam__0___boxed;
+    }
+    port "Lean.Elab.Tactic.elabLinarithConfig._redArg._lam_0" = crate::grind_config_eval::eval_linarith_config {
+        fn l_Lean_Elab_Tactic_elabLinarithConfig___redArg___lam__0(x0: lean_obj::Obj, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_obj::Obj via lean_types::monad::TermM<'_>;
+        boxed l_Lean_Elab_Tactic_elabLinarithConfig___redArg___lam__0___boxed;
+    }
+    port "Lean.Elab.Tactic.elabOrderConfig._redArg._lam_0" = crate::grind_config_eval::eval_order_config {
+        fn l_Lean_Elab_Tactic_elabOrderConfig___redArg___lam__0(x0: lean_obj::Obj, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_obj::Obj via lean_types::monad::TermM<'_>;
+        boxed l_Lean_Elab_Tactic_elabOrderConfig___redArg___lam__0___boxed;
+    }
+    port "Lean.Elab.Tactic.elabGrobnerConfig._redArg._lam_0" = crate::grind_config_eval::eval_grobner_config {
+        fn l_Lean_Elab_Tactic_elabGrobnerConfig___redArg___lam__0(x0: lean_obj::Obj, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_obj::Obj via lean_types::monad::TermM<'_>;
+        boxed l_Lean_Elab_Tactic_elabGrobnerConfig___redArg___lam__0___boxed;
     }
     global l___private_Lean_Elab_Tactic_Grind_Config_0__Lean_Elab_Tactic_instEvalExprConfig = crate::gen_constants::c_l_private_lean_elab_tactic_grind_config_0_lean_elab_tactic_instevalexprconfig;
     global l___private_Lean_Elab_Tactic_Grind_Config_0__Lean_Elab_Tactic_instEvalExprConfigInteractive = crate::gen_constants::c_l_private_lean_elab_tactic_grind_config_0_lean_elab_tactic_instevalexprconfiginteractive;

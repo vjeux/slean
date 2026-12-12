@@ -20,6 +20,7 @@ pub mod d_simp;
 pub mod d_simproc_dsl_builtin;
 pub mod ext_startup;
 pub mod filter;
+pub mod grind_config_eval;
 pub mod have;
 pub mod let_to_have;
 pub mod lift_let;
