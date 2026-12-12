@@ -122,6 +122,7 @@ _private.Lean.Meta.Tactic.Try.Collect.0.Lean.Meta.Try.collect.unsafe_1 = meta::t
 Lean.Meta.Try.collect = meta::tactic::r#try::collect::exports::collect
 Lean.Meta.Tactic.TryThis.delabToRefinableSuggestion = meta::tactic::try_this::exports::delab_to_refinable_suggestion
 Lean.Meta.Tactic.TryThis.addSuggestion = meta::tactic::try_this::exports::add_suggestion
+_private.Lean.Meta.Tactic.TryThis.0.Lean.Meta.Tactic.TryThis.tryThisProvider = meta::tactic::try_this::exports::try_this_provider
 Lean.Meta.Tactic.TryThis.addSuggestions = meta::tactic::try_this::exports::add_suggestions
 _private.Lean.Meta.Tactic.TryThis.0.Lean.Meta.Tactic.TryThis.evalTacticWithState = meta::tactic::try_this::exports::eval_tactic_with_state
 Lean.Meta.Tactic.TryThis.isValidTactic = meta::tactic::try_this::exports::is_valid_tactic
@@ -442,7 +443,6 @@ _private.Lean.Parser.Tactic.Doc.0.Lean.Parser.Tactic.Doc.initFn._@.Lean.Parser.T
 # tactics share, Left declarations nothing references (spec 040 FR33): `cargo xtask refscan --module M --all` over Lean's and Mathlib v4.36.0's compiled C (its cache's ir/*.c) found no reference in slean or Mathlib
 # unreferenced (refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Elab.Tactic.Try.withUnlimitedHeartbeats
 # unreferenced (refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Meta.Try.Collector.visit
-# unreferenced (refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.Tactic.TryThis.0.Lean.Meta.Tactic.TryThis.tryThisProvider
 
 
 # startup: Lean.Meta.* trace classes, exception ids, IO.mkRef none and simp attributes (tactics, compiler-ir's Meta slice; on with its gate under load)

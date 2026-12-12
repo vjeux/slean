@@ -939,8 +939,91 @@ pub fn add_term_suggestions(
     )
 }
 
+/// `tryThisProvider params snap` (the builtin code action provider): a quickfix for each
+/// `TryThisInfo` in the snapshot's info tree whose syntax spans lines overlapping the requested
+/// range, applying its edit to the document.
+pub fn try_this_provider(
+    params: lean_types::lean::data::lsp::code_actions::CodeActionParams,
+    snap: lean_types::lean::server::snapshots::Snapshot,
+    rc: &lean_types::lean::server::requests::RequestContext,
+) -> lean_obj::LArray<lean_types::lean::server::code_actions::basic::LazyCodeAction> {
+    use lean_obj::Value as _;
+    use lean_types::lean::data::lsp::basic::{
+        PartialResultParams, PartialResultParamsApi as _, WorkDoneProgressParams,
+        WorkDoneProgressParamsApi as _,
+    };
+    use lean_types::lean::data::lsp::basic_aux::{PositionApi as _, Range as LspRange, RangeApi as _};
+    use lean_types::lean::data::lsp::code_actions::{CodeAction, CodeActionApi as _, CodeActionParamsApi as _};
+    use lean_types::lean::elab::info_tree::types::{CustomInfoApi as _, Info, InfoView};
+    use lean_types::lean::meta::try_this::{TryThisInfo, TryThisInfoApi as _};
+    use lean_types::lean::server::code_actions::basic::{LazyCodeAction, LazyCodeActionApi as _};
+    use lean_types::lean::server::file_worker::utils::{EditableDocumentApi as _, EditableDocumentCoreApi as _};
+    use lean_types::lean::server::utils::DocumentMetaApi as _;
+    let doc = rc.doc().clone();
+    let text = doc.to_editable_document_core().meta().text().clone();
+    let vid = lean_calls::lean::server::file_worker::utils::versioned_identifier(doc);
+    let range = params.range().clone();
+    let caps = vec![text.into_obj(), vid.into_obj(), range.into_obj()];
+    let f = lean_obj::closure::Closure::from_fn_with(caps, 3, |caps, mut args| {
+        let result = lean_obj::LArray::<LazyCodeAction>::from_obj(args.remove(2));
+        let info = Info::from_obj(args.remove(1));
+        let InfoView::OfCustomInfo { i } = info.view() else {
+            return result.into_obj();
+        };
+        let Some(v) = slean_linter::info_util::dynamic_get(i.value(), N_TRY_THIS_INFO.get()) else {
+            return result.into_obj();
+        };
+        let tti = TryThisInfo::from_obj(v);
+        let Some(stx_range) = lean_calls::lean::syntax::syntax_get_range_q(i.stx(), false).get().cloned() else {
+            return result.into_obj();
+        };
+        let text = lean_types::lean::data::position::FileMap::cast_ref(&caps[0]).clone();
+        let stx_range = lean_calls::lean::data::lsp::utf16::utf8_range_to_lsp_range(text, stx_range);
+        let params_range = LspRange::cast_ref(&caps[2]);
+        if !(stx_range.start().line() <= params_range.end().line()) {
+            return result.into_obj();
+        }
+        if !(params_range.start().line() <= stx_range.end().line()) {
+            return result.into_obj();
+        }
+        let vid = lean_types::lean::data::lsp::basic::VersionedTextDocumentIdentifier::cast_ref(&caps[1]).clone();
+        let edit = lean_calls::lean::data::lsp::basic::of_text_edit(vid, tti.edit().clone());
+        let eager = CodeAction::mk(
+            WorkDoneProgressParams::mk(lean_types::Option::none()),
+            PartialResultParams::mk(lean_types::Option::none()),
+            tti.code_action_title().clone(),
+            lean_types::Option::some(lean_obj::LString::new("quickfix")),
+            lean_types::Option::none(),
+            lean_types::Option::none(),
+            lean_types::Option::none(),
+            lean_types::Option::some(edit),
+            lean_types::Option::none(),
+            lean_types::Option::none(),
+        );
+        result.push(LazyCodeAction::mk(eager, lean_types::Option::none())).into_obj()
+    });
+    let tree = lean_calls::lean::server::snapshots::info_tree(snap);
+    lean_calls::lean::elab::info_tree::util::fold_info(f.into_obj(), lean_obj::LArray::new(), tree)
+}
+
+slean_sym::name! {
+    N_TRY_THIS_INFO = "Lean.Meta.Tactic.TryThis.TryThisInfo",
+}
+
+
 /// Entries for the generated exports (`ports.txt`): Lean's ABI shapes over the functions above.
 pub mod exports {
+    pub fn try_this_provider(
+        params: lean_types::lean::data::lsp::code_actions::CodeActionParams,
+        snap: lean_types::lean::server::snapshots::Snapshot,
+        rc: &lean_types::lean::server::requests::RequestContext,
+    ) -> Result<
+        lean_obj::LArray<lean_types::lean::server::code_actions::basic::LazyCodeAction>,
+        lean_types::lean::server::requests::RequestError,
+    > {
+        Ok(super::try_this_provider(params, snap, rc))
+    }
+
     use super::*;
 
     #[allow(clippy::too_many_arguments)]
