@@ -1477,3 +1477,36 @@ pub fn text_fn(kind: Obj, c: Obj, s: Obj) -> Obj {
     )
     .into_obj()
 }
+
+/// The formatters of the parsers whose formatter is `Formatter.visitAtom` of their kind
+/// (Html/Syntax.lean: `parseFirstMany.formatter`'s `tagName` and `attrName`, `text.formatter`,
+/// `comment.formatter`), symbols compiled code outside Lean core calls (the oracle's no-Rust-code
+/// list, Dec 12). Ported by elaborator core.
+pub mod formatters {
+    use lean_types::lean::exception::Exception;
+    use lean_types::monad::FormatterM;
+
+    fn html_kind(last: &str) -> lean_types::init::prelude::Name {
+        crate::data::options::name(&format!("Lean.Html.Syntax.{last}"))
+    }
+
+    /// `tagName.formatter`: `Formatter.visitAtom `Lean.Html.Syntax.tagName`.
+    pub fn tag_name_formatter(m: &mut FormatterM<'_>) -> Result<lean_obj::Obj, Exception> {
+        lean_calls::lean::pretty_printer::formatter::visit_atom(m, html_kind("tagName"))
+    }
+
+    /// `attrName.formatter`: `Formatter.visitAtom `Lean.Html.Syntax.attrName`.
+    pub fn attr_name_formatter(m: &mut FormatterM<'_>) -> Result<lean_obj::Obj, Exception> {
+        lean_calls::lean::pretty_printer::formatter::visit_atom(m, html_kind("attrName"))
+    }
+
+    /// `text.formatter` (Html/Syntax.lean:232): `Formatter.visitAtom textKind`.
+    pub fn text_formatter(m: &mut FormatterM<'_>) -> Result<lean_obj::Obj, Exception> {
+        lean_calls::lean::pretty_printer::formatter::visit_atom(m, html_kind("text"))
+    }
+
+    /// `comment.formatter` (Html/Syntax.lean:332): `Formatter.visitAtom commentKind`.
+    pub fn comment_formatter(m: &mut FormatterM<'_>) -> Result<lean_obj::Obj, Exception> {
+        lean_calls::lean::pretty_printer::formatter::visit_atom(m, html_kind("comment"))
+    }
+}
