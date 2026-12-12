@@ -199,9 +199,7 @@ pub fn parse_invariant_map(
             && crate::util::is_of_kind(&crate::util::arg(alt, 0), FE_CDOT_TK.get())
         {
             if dot_or_case == Some(false) {
-                return lean_calls::lean::elab::tactic::vc_gen::frontend::throw_error_at_term::<
-                    lean_obj::Obj,
-                >(
+                return slean_core::rt::monad_env::throw_error_at::<_, lean_obj::Obj>(
                     m,
                     alt,
                     m!("Alternation between labelled and bulleted invariants is not supported."),
@@ -214,9 +212,7 @@ pub fn parse_invariant_map(
             && crate::util::is_of_kind(&crate::util::arg(alt, 1), FE_CASE_ARG.get())
         {
             if dot_or_case == Some(true) {
-                return lean_calls::lean::elab::tactic::vc_gen::frontend::throw_error_at_term::<
-                    lean_obj::Obj,
-                >(
+                return slean_core::rt::monad_env::throw_error_at::<_, lean_obj::Obj>(
                     m,
                     alt,
                     m!("Alternation between labelled and bulleted invariants is not supported."),
@@ -235,9 +231,7 @@ pub fn parse_invariant_map(
                 Some(i + 1)
             };
             let Some(n) = n_q else {
-                return lean_calls::lean::elab::tactic::vc_gen::frontend::throw_error_at_term::<
-                    lean_obj::Obj,
-                >(
+                return slean_core::rt::monad_env::throw_error_at::<_, lean_obj::Obj>(
                     m,
                     &tag,
                     slean_core::rt::message::of_text(
@@ -247,9 +241,7 @@ pub fn parse_invariant_map(
                 .map(|_| None);
             };
             if map.contains(&lean_obj::Nat::small(n)) {
-                return lean_calls::lean::elab::tactic::vc_gen::frontend::throw_error_at_term::<
-                    lean_obj::Obj,
-                >(
+                return slean_core::rt::monad_env::throw_error_at::<_, lean_obj::Obj>(
                     m,
                     &tag,
                     slean_core::rt::message::of_text(&format!(
@@ -260,9 +252,7 @@ pub fn parse_invariant_map(
             }
             map = map.insert(lean_obj::Nat::small(n), alt.clone());
         } else {
-            return lean_calls::lean::elab::tactic::vc_gen::frontend::throw_error_at_term::<
-                lean_obj::Obj,
-            >(
+            return slean_core::rt::monad_env::throw_error_at::<_, lean_obj::Obj>(
                 m,
                 alt,
                 m!("Expected `invariantDotAlt` or `invariantCaseAlt`."),
@@ -1386,10 +1376,7 @@ pub fn elab_vcgen_discharge(
             "Examples: `vcgen … with finish`, `vcgen … with intro`."
         ))
     );
-    lean_calls::lean::elab::tactic::vc_gen::frontend::throw_error_at_tactic::<lean_obj::Obj>(
-        t, w, msg,
-    )
-    .map(|_| None)
+    slean_core::rt::monad_env::throw_error_at::<_, lean_obj::Obj>(t, w, msg).map(|_| None)
 }
 
 crate::name! {
