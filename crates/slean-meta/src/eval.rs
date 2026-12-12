@@ -117,7 +117,7 @@ pub fn eval_expr_core(
             with_bool_option(m, O_POSTPONE_COMPILE.get(), false, &|m| {
                 with_bool_option(m, O_RELAXED_META_CHECK.get(), true, &|m| {
                     lc::add_decl::add_and_compile(m.core_mut(), decl.clone(), true, false)?;
-                    lc::meta::eval::eval_const_at_eval_expr_core(m, name.clone(), check_meta)
+                    crate::imports::eval_const_meta(m, name.clone(), check_meta)
                 })
             })
         })

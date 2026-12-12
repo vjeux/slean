@@ -8,8 +8,3 @@ lean_obj::import! {
     #[slot]
     pub fn eval_expr_prime<T0: lean_obj::Value>(m: &mut lean_types::monad::MetaM<'_>, type_name1: lean_types::init::prelude::Name, value2: lean_types::lean::expr::Expr, safety3: u8, check_meta4: bool) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l_Lean_Meta_evalExpr_x27"(_, type_name1, value2, safety3, check_meta4, m..4);
 }
-// From calls-aux.txt, checked against the IR:
-lean_obj::import! {
-    /// `Lean.evalConst._at_.Lean.Meta.evalExprCore.spec_2` (calls-aux.txt)
-    pub fn eval_const_at_eval_expr_core(m: &mut lean_types::monad::MetaM<'_>, const_name: lean_types::init::prelude::Name, check_meta: bool) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_evalConst___at___00Lean_Meta_evalExprCore_spec__2"(_, const_name, check_meta, m..4);
-}

@@ -115,7 +115,7 @@ pub fn native_eq_true(
     let env0 = m.env();
     let r = (|| -> R<bool> {
         let kind = native_kind(tactic_name, N_DECL.get());
-        let aux_decl_name = lc::meta::native::mk_aux_decl_name_at_native_eq_true(m, kind)?;
+        let aux_decl_name = crate::imports::mk_aux_decl_name(m, kind)?;
         let decl = Declaration::defn_decl(DefinitionVal::mk(
             ConstantVal::mk(
                 aux_decl_name.clone(),
@@ -149,7 +149,7 @@ pub fn native_eq_true(
             );
             return throw(m, msg);
         }
-        match lc::meta::native::eval_const_at_native_eq_true(m, aux_decl_name, true) {
+        match crate::imports::eval_const_meta(m, aux_decl_name, true) {
             Ok(b) => Ok(b.unbox() == Some(1)),
             Err(ex) => {
                 if !crate::meta_basic::caught(&ex) {
@@ -170,7 +170,7 @@ pub fn native_eq_true(
         return Ok(NativeEqTrueResult::not_true());
     }
     let kind = native_kind(tactic_name, N_AX.get());
-    let aux_axiom_name = lc::meta::native::mk_aux_decl_name_at_native_eq_true(m, kind)?;
+    let aux_axiom_name = crate::imports::mk_aux_decl_name(m, kind)?;
     let ty = Expr::app(
         Expr::app(
             Expr::app(
@@ -190,11 +190,11 @@ pub fn native_eq_true(
     ));
     lc::add_decl::lean_add_decl(m.core_mut(), ax, false)?;
     if let Some(r) = axiom_decl_range {
-        lc::meta::native::add_declaration_ranges_from_syntax_at_native_eq_true(
+        crate::dicts::add_declaration_ranges_from_syntax_meta(
             m,
             aux_axiom_name.clone(),
             &r,
-            &Syntax::missing(),
+            Syntax::missing(),
         )?;
     }
     let us = List::from_vec(levels.into_iter().map(Level::param).collect());

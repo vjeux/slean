@@ -8,8 +8,3 @@ lean_obj::import! {
     #[slot]
     pub fn report_diag(m: &mut lean_types::monad::MetaM<'_>, diag0: lean_types::lean::meta::tactic::simp::types::Diagnostics) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_Simp_reportDiag"(diag0, m..4);
 }
-// From calls-aux.txt, checked against the IR:
-lean_obj::import! {
-    /// `Lean.logInfo._at_.Lean.Meta.Simp.reportDiag.spec_0` (calls-aux.txt)
-    pub fn log_info_at_simp_report_diag(m: &mut lean_types::monad::MetaM<'_>, msg_data: lean_types::lean::message::MessageData) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_logInfo___at___00Lean_Meta_Simp_reportDiag_spec__0"(msg_data, m..4);
-}

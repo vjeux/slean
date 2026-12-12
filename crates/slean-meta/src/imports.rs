@@ -1079,3 +1079,33 @@ pub fn meta_modify_env(m: &mut MetaM<'_>, f: impl FnOnce(Environment) -> Environ
     let cache = lc::meta::basic::INST_INHABITED_CACHE_DEFAULT.get().clone();
     m.state().update(|s| s.with_cache(cache));
 }
+
+/// `evalConst α constName (checkMeta := checkMeta)` at `MetaM` (Lean.Eval's generic
+/// `[MonadEnv m] [MonadError m] [MonadOptions m]` form): `ofExcept` of the environment's
+/// `evalConst` at the current options, its error string thrown as a message.
+pub fn eval_const_meta(
+    m: &mut MetaM<'_>,
+    const_name: Name,
+    check_meta: bool,
+) -> MetaResult<lean_obj::Obj> {
+    use lean_types::init::prelude::ExceptView;
+    use slean_core::rt::core_m::CoreOps as _;
+    let env = m.inner().env().clone();
+    let opts = m.inner().options().clone();
+    // `Environment.evalConst α env opts constName checkMeta`.
+    if check_meta {
+        let r = lc::environment::eval_check_meta(env.clone(), const_name.clone());
+        if let ExceptView::Error { a0 } = r.view() {
+            let msg = slean_core::rt::message::of_str(a0.as_str());
+            return throw_error_meta(m, msg);
+        }
+    }
+    let r = lc::environment::eval_const_core::<lean_obj::Obj>(&env, &opts, &const_name);
+    match r.view() {
+        ExceptView::Ok { a0 } => Ok(a0.clone()),
+        ExceptView::Error { a0 } => {
+            let msg = slean_core::rt::message::of_str(a0.as_str());
+            throw_error_meta(m, msg)
+        }
+    }
+}
