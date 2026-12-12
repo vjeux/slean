@@ -15,6 +15,7 @@ mod compiler_diff;
 mod core_selftest;
 mod corpus;
 mod daemon_check;
+mod direct_calls;
 mod downstream;
 mod downstream_summary;
 mod elab_prof;
@@ -120,6 +121,7 @@ fn usage() -> String {
         perf_ports::USAGE,
         ports_check::USAGE,
         perf_tests::USAGE,
+        direct_calls::USAGE,
         images_aot_check::USAGE,
         lake_archive_check::USAGE,
         gen_check::USAGE,
@@ -212,6 +214,7 @@ fn main() {
         Some("perf-ports") => perf_ports::run(args),
         Some("perf-tests") => perf_tests::run(args),
         Some("ra") => ra::main(&args.collect::<Vec<_>>()),
+        Some("direct-calls") => direct_calls::run(args),
         Some("images-aot-check") => images_aot_check::run(args),
         Some("lake-archive-check") => lake_archive_check::run(args),
         Some("gen-check") => gen_check::run(args),
