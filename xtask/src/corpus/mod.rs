@@ -437,6 +437,7 @@ fn run_package(
         reference_cached: false,
         slean: vec![],
         olean_diffs: vec![],
+        notes: vec![],
     };
     let prepared = match prepared {
         Ok(p) => p,
@@ -446,6 +447,13 @@ fn run_package(
         }
     };
     res.prepared = Some(prepared.clone());
+    if !prepared.lean_toolchain.is_empty() && prepared.lean_toolchain != manifest::TOOLCHAIN {
+        res.notes.push(format!(
+            "the workspace pins {} (both sides build with {})",
+            prepared.lean_toolchain,
+            manifest::TOOLCHAIN
+        ));
+    }
     if a.prepare_only {
         res.verdict = Verdict::ReferenceOnly;
         return res;
