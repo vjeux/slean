@@ -139,17 +139,22 @@ pub fn update_indices_found(g: &mut GoalM<'_>, k: HeadIndex) -> Res<()> {
     if found {
         return Ok(());
     }
-    g.state().update(|goal| {
-        let gs = goal.to_goal_state().clone();
-        let set = lean_containers::phash_map::raw::insert_aux(
-            &HeadIndexOps,
-            gs.indices_found().clone(),
-            h,
-            1,
-            k.into_obj(),
-            Obj::boxed(0),
-        );
-        goal.with_to_goal_state(gs.with_indices_found(set))
+    crate::goal_types::modify_goal_state(g, |gsm| {
+        use lean_types::lean::meta::tactic::grind::types::{GoalState, GoalStateApi};
+        gsm.modify_field(
+            crate::goal_types::gs_field::INDICES_FOUND,
+            <GoalState as GoalStateApi>::indices_found,
+            |set| {
+                lean_containers::phash_map::raw::insert_aux(
+                    &HeadIndexOps,
+                    set,
+                    h,
+                    1,
+                    k.into_obj(),
+                    Obj::boxed(0),
+                )
+            },
+        )
     });
     Ok(())
 }
@@ -175,24 +180,33 @@ pub fn update_app_map(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
         })?;
     }
     let h = HeadIndexOps.hash(key.obj());
-    g.state().update(|goal| {
-        let gs = goal.to_goal_state().clone();
-        let map = gs.app_map().clone();
-        let es = lean_containers::phash_map::raw::find_entry_aux(&HeadIndexOps, &map, h, key.obj())
-            .map(|(_, v)| List::<Expr>::cast_ref(v).clone());
-        let v = match es {
-            Some(es) => List::cons(e, es),
-            None => List::cons(e, List::nil()),
-        };
-        let map = lean_containers::phash_map::raw::insert_aux(
-            &HeadIndexOps,
-            map,
-            h,
-            1,
-            key.clone().into_obj(),
-            v.into_obj(),
-        );
-        goal.with_to_goal_state(gs.with_app_map(map))
+    crate::goal_types::modify_goal_state(g, |gsm| {
+        use lean_types::lean::meta::tactic::grind::types::{GoalState, GoalStateApi};
+        gsm.modify_field(
+            crate::goal_types::gs_field::APP_MAP,
+            <GoalState as GoalStateApi>::app_map,
+            |map| {
+                let es = lean_containers::phash_map::raw::find_entry_aux(
+                    &HeadIndexOps,
+                    &map,
+                    h,
+                    key.obj(),
+                )
+                .map(|(_, v)| List::<Expr>::cast_ref(v).clone());
+                let v = match es {
+                    Some(es) => List::cons(e, es),
+                    None => List::cons(e, List::nil()),
+                };
+                lean_containers::phash_map::raw::insert_aux(
+                    &HeadIndexOps,
+                    map,
+                    h,
+                    1,
+                    key.clone().into_obj(),
+                    v.into_obj(),
+                )
+            },
+        )
     });
     lean_calls::lean::meta::tactic::grind::types::save_app_of(grind(g), key)?;
     Ok(())
@@ -674,16 +688,17 @@ fn add_split_candidates_for_ext_found(
     }
     let entry = SplitArg::mk(arg.clone(), ty.clone(), parent.clone());
     let new_list = List::cons(entry, List::from_vec(others));
-    g.state().update(|goal| {
-        let gs = goal.to_goal_state().clone();
-        let sp = gs.split().clone();
-        let map = lean_types::lean::data::persistent_hash_map::PersistentHashMap::<
-            Prod<Expr, Nat>,
-            List<SplitArg>,
-        >::cast_ref(sp.args_at())
-        .clone();
-        let map = lean_containers::PersistentHashMapExt::insert(map, key, new_list);
-        goal.with_to_goal_state(gs.with_split(sp.with_args_at(map.into_obj())))
+    crate::goal_types::modify_goal_state(g, |gsm| {
+        gsm.update(|gs| {
+            let sp = gs.split().clone();
+            let map = lean_types::lean::data::persistent_hash_map::PersistentHashMap::<
+                Prod<Expr, Nat>,
+                List<SplitArg>,
+            >::cast_ref(sp.args_at())
+            .clone();
+            let map = lean_containers::PersistentHashMapExt::insert(map, key, new_list);
+            gs.with_split(sp.with_args_at(map.into_obj()))
+        })
     });
     Ok(())
 }
@@ -891,10 +906,11 @@ fn internalize_go(
 }
 
 fn modify_internalizing(g: &mut GoalM<'_>, f: impl FnOnce(LArray<Expr>) -> LArray<Expr>) {
-    g.state().update(|goal| {
-        let gs = goal.to_goal_state().clone();
-        let a = gs.internalizing().clone();
-        goal.with_to_goal_state(gs.with_internalizing(f(a)))
+    crate::goal_types::modify_goal_state(g, |gsm| {
+        gsm.update(|gs| {
+            let a = gs.internalizing().clone();
+            gs.with_internalizing(f(a))
+        })
     });
 }
 
@@ -1147,12 +1163,13 @@ pub fn add_match_eqns(g: &mut GoalM<'_>, f: Expr, generation: Nat) -> Res<()> {
     }
     {
         let decl_name = decl_name.clone();
-        g.state().update(|goal| {
-            let gs = goal.to_goal_state().clone();
-            let em = gs.ematch().clone();
-            let set =
-                PersistentHashSet::<Name>::from_obj(em.match_eq_names().clone()).insert(decl_name);
-            goal.with_to_goal_state(gs.with_ematch(em.with_match_eq_names(set.into_obj())))
+        crate::goal_types::modify_goal_state(g, |gsm| {
+            gsm.update(|gs| {
+                let em = gs.ematch().clone();
+                let set = PersistentHashSet::<Name>::from_obj(em.match_eq_names().clone())
+                    .insert(decl_name);
+                gs.with_ematch(em.with_match_eq_names(set.into_obj()))
+            })
         });
     }
     let eqns =

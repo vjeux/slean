@@ -110,11 +110,10 @@ fn without_modifying_state<R>(
     g: &mut GoalM<'_>,
     x: impl FnOnce(&mut GoalM<'_>) -> Res<R>,
 ) -> Res<R> {
-    use lean_types::lean::meta::tactic::grind::types::{GoalApi, GoalStateApi};
+    use lean_types::lean::meta::tactic::grind::types::GoalStateApi;
     let saved = crate::handles::get_goal(g);
-    g.state().update(|goal| {
-        let gs = goal.to_goal_state().clone();
-        goal.with_to_goal_state(gs.with_to_process(LArray::new()))
+    crate::goal_types::modify_goal_state(g, |gsm| {
+        gsm.update(|gs| gs.with_to_process(LArray::new()))
     });
     let r = x(g);
     g.state().set(saved);

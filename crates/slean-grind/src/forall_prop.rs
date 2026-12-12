@@ -235,11 +235,12 @@ fn get_origin(g: &mut GoalM<'_>, proof: &Expr) -> Res<Origin> {
         .ematch()
         .next_thm_idx()
         .clone();
-    g.state().update(|s| {
-        let gs = s.to_goal_state().clone();
-        let em = gs.ematch().clone();
-        let n = em.next_thm_idx().add(&Nat::small(1));
-        s.with_to_goal_state(gs.with_ematch(em.with_next_thm_idx(n)))
+    crate::goal_types::modify_goal_state(g, |gsm| {
+        gsm.update(|gs| {
+            let em = gs.ematch().clone();
+            let n = em.next_thm_idx().add(&Nat::small(1));
+            gs.with_ematch(em.with_next_thm_idx(n))
+        })
     });
     Ok(Origin::local(append_index_after(LOCAL.get().clone(), idx)))
 }

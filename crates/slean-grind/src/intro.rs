@@ -99,10 +99,11 @@ fn clean_used(g: &GoalM<'_>) -> PersistentHashSet<Name> {
 }
 
 fn update_clean(g: &mut GoalM<'_>, f: impl FnOnce(CleanState) -> CleanState) {
-    g.state().update(|goal| {
-        let gs = goal.to_goal_state().clone();
-        let c = gs.clean().clone();
-        goal.with_to_goal_state(gs.with_clean(f(c)))
+    crate::goal_types::modify_goal_state(g, |gsm| {
+        gsm.update(|gs| {
+            let c = gs.clean().clone();
+            gs.with_clean(f(c))
+        })
     });
 }
 

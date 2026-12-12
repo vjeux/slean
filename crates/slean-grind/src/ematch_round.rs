@@ -115,29 +115,30 @@ fn ematch_core_body(g: &mut GoalM<'_>, extra: &LArray<EMatchTheorem>) -> Res<Ins
     });
     r?;
     // Ground theorems are instantiated once: only the new theorems with parameters stay active.
-    g.state().update(|goal| {
-        let gs = goal.to_goal_state().clone();
-        let em = gs.ematch().clone();
-        let mut thms = pa(em.thms()).clone();
-        let news = pa(em.new_thms());
-        for i in 0..PersistentArrayExt::size(news) {
-            if let Some(t) = news.get(i) {
-                if *t.num_params() > Nat::small(0) {
-                    thms = thms.push(t.clone());
+    crate::goal_types::modify_goal_state(g, |gsm| {
+        gsm.update(|gs| {
+            let em = gs.ematch().clone();
+            let mut thms = pa(em.thms()).clone();
+            let news = pa(em.new_thms());
+            for i in 0..PersistentArrayExt::size(news) {
+                if let Some(t) = news.get(i) {
+                    if *t.num_params() > Nat::small(0) {
+                        thms = thms.push(t.clone());
+                    }
                 }
             }
-        }
-        let gmt = em.gmt().add(&Nat::small(1));
-        let num = em.num().add(&Nat::small(1));
-        let em = em
-            .with_thms(thms.into_obj())
-            .with_new_thms(
-                <PersistentArray<EMatchTheorem> as PersistentArrayExt<EMatchTheorem>>::empty()
-                    .into_obj(),
-            )
-            .with_gmt(gmt)
-            .with_num(num);
-        goal.with_to_goal_state(gs.with_ematch(em))
+            let gmt = em.gmt().add(&Nat::small(1));
+            let num = em.num().add(&Nat::small(1));
+            let em = em
+                .with_thms(thms.into_obj())
+                .with_new_thms(
+                    <PersistentArray<EMatchTheorem> as PersistentArrayExt<EMatchTheorem>>::empty()
+                        .into_obj(),
+                )
+                .with_gmt(gmt)
+                .with_num(num);
+            gs.with_ematch(em)
+        })
     });
     Ok(s.instance_map().clone())
 }
