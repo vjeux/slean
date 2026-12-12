@@ -74,15 +74,23 @@ fn log_info_at(m: &mut CommandM<'_>, r: &Syntax, msg: MessageData) -> R<()> {
     slean_core::rt::log::log_info_at(m, r, msg)
 }
 
-lean_obj::import! {
-    /// `getConstInfo n` in `CommandElabM` (as `printInduct` specializes it; runtime's
-    /// `slean_core::rt::monad_env` replaces it when it lands).
-    fn get_const_info(m: &mut CommandM<'_>, n: Name) -> Result<ConstantInfo, Exception> =
-        "l_Lean_getConstInfo___at___00__private_Lean_Elab_Print_0__Lean_Elab_Command_printInduct_spec__0"(n, m..2);
-    /// `throwError msg` in `CommandElabM` (as `throwUnknownId` specializes it; elab-do's
-    /// throwError replaces it when it lands).
-    fn throw_error_obj(m: &mut CommandM<'_>, msg: MessageData) -> Result<Obj, Exception> =
-        "l_Lean_throwError___at___00__private_Lean_Elab_Print_0__Lean_Elab_Command_throwUnknownId_spec__0___redArg"(msg, m..2);
+/// `getConstInfo n` in `CommandElabM`: the environment's constant, or `throwUnknownConstant n`
+/// (was `printInduct`'s compiled specialization).
+fn get_const_info(m: &mut CommandM<'_>, n: Name) -> Result<ConstantInfo, Exception> {
+    use lean_types::lean::elab::command::StateApi as _;
+    let env = m.with_state(|s| s.env().clone());
+    match lean_calls::lean::environment::environment_find_q_(env, n.clone(), false)
+        .get()
+        .cloned()
+    {
+        Some(info) => Ok(info),
+        None => crate::log::throw_unknown_constant(m, &n),
+    }
+}
+
+/// `throwError msg` in `CommandElabM` (was `throwUnknownId`'s compiled specialization).
+fn throw_error_obj(m: &mut CommandM<'_>, msg: MessageData) -> Result<Obj, Exception> {
+    crate::log::throw_error(m, msg)
 }
 
 /// The environment of a `CommandElabM` computation.
@@ -1058,11 +1066,19 @@ lean_obj::import! {
         "l_Lean_getStructureResolutionOrder"(m_ty, inst_monad, inst_env, struct_name);
 }
 
-lean_obj::import! {
-    /// `ofExcept x` in `TermElabM` (an error string thrown; elab-do's throwError replaces it when it
-    /// lands).
-    fn of_except_syntax(m: &mut lean_types::monad::TermM<'_>, x: Obj) -> Result<Syntax, Exception> =
-        "l_Lean_ofExcept___at___00__private_Lean_Elab_Print_0__Lean_Elab_Command_printStructure_spec__0___redArg"(x, m..6);
+/// `ofExcept x` in `TermElabM` at `Except String Syntax`: the value, or `throwError` of the error
+/// string (`ToMessageData String`; was `printStructure`'s compiled specialization).
+fn of_except_syntax(m: &mut lean_types::monad::TermM<'_>, x: Obj) -> Result<Syntax, Exception> {
+    use lean_types::init::prelude::{Except, ExceptView};
+    let x = Except::<lean_obj::LString, Syntax>::from_obj(x);
+    match x.view() {
+        ExceptView::Ok { a0 } => Ok(a0.clone()),
+        ExceptView::Error { a0 } => crate::log::term_throw_error(
+            m,
+            lean_calls::lean::message::string_to_message_data(a0.clone()),
+        ),
+        ExceptView::_Phantom(..) => unreachable!(),
+    }
 }
 
 /// `getStructureResolutionOrder structName`, run at `MetaM`'s `Monad` and `MonadEnv` instances
