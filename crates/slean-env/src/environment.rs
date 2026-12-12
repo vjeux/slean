@@ -3013,6 +3013,114 @@ pub fn mk_empty_environment(trust_level: u32) -> Result<LeanEnvironment, ExtIoEr
 
 // ----- `Environment.realizeValue` (Lean source: src/Lean/Environment.lean) -----
 
+/// A Rust-side mirror of the imported realization context's map: each key's promise task, read
+/// without taking the map's reference. `exact?`'s parallel tree building looks up one
+/// function-information key per imported function from every thread, and each lookup took the
+/// multi-threaded reference exclusively (Lean's protocol for its reads). Keyed by the context's
+/// identity (the context object, held: never another context's entries); an entry is added only
+/// once its key's promise is in Lean's map, which is updated exactly as before, so a hit returns
+/// the task Lean's map holds for the key.
+struct RealizeMirror {
+    ctx: lean_obj::Shared<Obj>,
+    shards: Vec<std::sync::Mutex<std::collections::HashMap<u64, Vec<MirrorEntry>>>>,
+}
+
+struct MirrorEntry {
+    type_name: lean_obj::Shared<Name>,
+    key: lean_obj::Shared<Obj>,
+    task: lean_obj::Shared<Obj>,
+}
+
+const MIRROR_SHARDS: usize = 64;
+
+impl RealizeMirror {
+    fn shard(
+        &self,
+        hash: u64,
+    ) -> std::sync::MutexGuard<'_, std::collections::HashMap<u64, Vec<MirrorEntry>>> {
+        self.shards[(hash % MIRROR_SHARDS as u64) as usize]
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    /// The task of `key` (its `type_name` map's), if Lean's map has it.
+    fn find(
+        &self,
+        hash: u64,
+        type_name: &Name,
+        key: &Obj,
+        ops: &lean_containers::key::Instances<'_>,
+    ) -> Option<Obj> {
+        use lean_containers::key::KeyOps as _;
+        let shard = self.shard(hash);
+        shard.get(&hash)?.iter().find_map(|e| {
+            (e.type_name.get() == type_name && ops.eq(e.key.get(), key))
+                .then(|| e.task.get().clone())
+        })
+    }
+
+    /// `task`, the one Lean's map holds for `key`, recorded.
+    fn add(
+        &self,
+        hash: u64,
+        type_name: &Name,
+        key: &Obj,
+        task: &Obj,
+        ops: &lean_containers::key::Instances<'_>,
+    ) {
+        use lean_containers::key::KeyOps as _;
+        let mut shard = self.shard(hash);
+        let bucket = shard.entry(hash).or_default();
+        if !bucket
+            .iter()
+            .any(|e| e.type_name.get() == type_name && ops.eq(e.key.get(), key))
+        {
+            bucket.push(MirrorEntry {
+                type_name: lean_obj::Shared::new(type_name.clone()),
+                key: lean_obj::Shared::new(key.clone()),
+                task: lean_obj::Shared::new(task.clone()),
+            });
+        }
+    }
+}
+
+/// The mirror of the realization context `ctx` (the latest one asked for: a new imported context
+/// replaces it, so one context's entries are held at a time).
+fn realize_mirror_for(ctx: &Obj) -> std::sync::Arc<RealizeMirror> {
+    use std::sync::{Arc, Mutex};
+    static MIRROR: Mutex<Option<Arc<RealizeMirror>>> = Mutex::new(None);
+    thread_local! {
+        static LAST: std::cell::RefCell<Option<Arc<RealizeMirror>>> =
+            const { std::cell::RefCell::new(None) };
+    }
+    if let Some(m) = LAST.with(|l| {
+        l.borrow()
+            .as_ref()
+            .filter(|m| m.ctx.get().ptr_eq(ctx))
+            .cloned()
+    }) {
+        return m;
+    }
+    let m = {
+        let mut g = MIRROR
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        match &*g {
+            Some(m) if m.ctx.get().ptr_eq(ctx) => m.clone(),
+            _ => {
+                let m = Arc::new(RealizeMirror {
+                    ctx: lean_obj::Shared::new(ctx.clone()),
+                    shards: (0..MIRROR_SHARDS).map(|_| Mutex::default()).collect(),
+                });
+                *g = Some(m.clone());
+                m
+            }
+        }
+    };
+    LAST.with(|l| *l.borrow_mut() = Some(m.clone()));
+    m
+}
+
 /// `Environment.realizeValue env forConst key realize` (its `BEq`, `Hashable` and `TypeName`
 /// instances given): the value realized for `key` once per realization context, its task shared
 /// by every later request; heartbeats are restored after (the realization's count is not
@@ -3028,11 +3136,13 @@ pub fn realize_value(
     realize: Obj,
 ) -> Result<Obj, ExtIoError> {
     use lean_calls::lean::data::persistent_hash_map as phm;
+    use lean_containers::key::KeyOps as _;
     use lean_types::lean::environment::{RealizationContext, RealizationContextApi};
     // `TypeName α` is a structure of one field: the type's name itself
     let type_name = Name::from_obj(inst_type_name.into_obj());
     let heartbeats = lean_calls::init::system::io::get_num_heartbeats();
-    let ctx: RealizationContext = if !is_imported_const(&env, &for_const) {
+    let imported = is_imported_const(&env, &for_const);
+    let ctx: RealizationContext = if !imported {
         match local_realization_ctxs(&env).get(quick_cmp, &for_const) {
             Some(c) => c.clone(),
             None => {
@@ -3060,12 +3170,35 @@ pub fn realize_value(
             .get(quick_cmp, &type_name)
             .map(|v| PersistentHashMap::<Obj, Obj>::from_obj(v.clone()))
     };
+    // The imported context's mirror first: a key already in Lean's map, found without taking the
+    // map's reference.
+    let inst_beq_obj = inst_beq.clone().into_obj();
+    let inst_hashable_obj = inst_hashable.clone().into_obj();
+    let ops = lean_containers::key::Instances {
+        beq: &inst_beq_obj,
+        hash: &inst_hashable_obj,
+    };
+    let mirror = imported.then(|| realize_mirror_for(ctx.as_obj()));
+    let key_hash = mirror.as_ref().map_or(0, |_| ops.hash(&key));
+    if let Some(mi) = &mirror {
+        if let Some(t) = mi.find(key_hash, &type_name, &key, &ops) {
+            let res = lean_obj::LTask::<Obj>::cast_ref(&t).get().clone();
+            lean_calls::init::system::io::set_num_heartbeats(heartbeats);
+            return Ok(res);
+        }
+    }
+    let mirror_add = |t: &Obj| {
+        if let Some(mi) = &mirror {
+            mi.add(key_hash, &type_name, &key, t, &ops);
+        }
+    };
     // First the key, non-atomically: (de)allocating the promise is expensive.
     let snapshot = lean_calls::init::system::st::r_ref_get_(r);
     if let Some(m2) = typed(&snapshot) {
         if let Some(t) =
             phm::find_q(inst_beq.clone(), inst_hashable.clone(), &m2, key.clone()).get()
         {
+            mirror_add(t);
             let res = lean_obj::LTask::<Obj>::cast_ref(t).get().clone();
             lean_calls::init::system::io::set_num_heartbeats(heartbeats);
             return Ok(res);
@@ -3125,6 +3258,7 @@ pub fn realize_value(
     };
     let existing: Option<Obj> = if taken.map().ptr_eq(&snapshot) {
         taken.put(built);
+        mirror_add(lean_calls::init::system::promise::result_bang(&prom).as_obj());
         None
     } else {
         drop(built);
@@ -3137,11 +3271,13 @@ pub fn realize_value(
         match found {
             Some(t) => {
                 drop(taken);
+                mirror_add(&t);
                 Some(t)
             }
             None => {
                 let m = with_key(taken.map().clone(), m2);
                 taken.put(m);
+                mirror_add(lean_calls::init::system::promise::result_bang(&prom).as_obj());
                 None
             }
         }
