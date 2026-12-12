@@ -538,17 +538,18 @@ impl Simp {
         args: &[Arg],
         must_inline: bool,
     ) -> Res<Code> {
-        let mut subst: HashMap<FVarId, Arg> = HashMapExt::empty();
+        // `code.internalize subst` (`run'`: the substitution is dropped), on a Rust substitution.
+        let mut subst = <crate::lcnf::internalize::Subst as HashMapExt<FVarId, Arg>>::empty();
         for (param, arg) in params.iter().zip(args.iter()) {
             subst = subst.insert(param.fvar_id().clone(), arg.clone());
         }
-        let code = crate::lcnf::internalize::code_internalize(
-            m,
-            Purity::Pure,
-            code.clone(),
-            lean_obj::Value::into_obj(subst),
-            false,
-        )?;
+        let code = crate::lcnf::internalize::Internalize {
+            m: &mut *m,
+            pu: Purity::Pure,
+            subst,
+            unique_idents: false,
+        }
+        .internalize_code(code)?;
         self.update_fun_decl_info(m, &code, must_inline)?;
         Ok(code)
     }

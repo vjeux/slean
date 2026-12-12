@@ -1,6 +1,7 @@
 //! Port of `Lean.Compiler.LCNF.Internalize` (`src/Lean/Compiler/LCNF/Internalize.lean`): gives
 //! the free variables of code fresh ids, storing their declarations in the local context.
 
+use crate::lcnf::basic::FKey;
 use crate::lcnf::basic::{
     alt_code, arg_update_type, let_value_update_args, let_value_update_box, let_value_update_fvar,
     let_value_update_is_shared, let_value_update_proj, let_value_update_reset,
@@ -8,7 +9,7 @@ use crate::lcnf::basic::{
 };
 use crate::lcnf::compiler_m::{
     FVarSubst, NormFVarResult, find_param, lctx_add_fun_decl, lctx_add_let_decl, lctx_add_param,
-    mk_fresh_fvar_id, mk_return_erased, modify_lctx, next_idx, norm_arg_imp, norm_fvar_imp,
+    mk_fresh_fvar_id, mk_return_erased, modify_lctx, next_idx, norm_arg_imp,
 };
 use lean_calls::lean::compiler::lcnf::types::{ANY_EXPR, ERASED_EXPR};
 use lean_containers::hash_map::HashMapExt;
@@ -22,6 +23,7 @@ use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{Expr, ExprView, FVarId};
 use lean_types::monad::CompilerM;
 use lean_types::prelude::*;
+use rustc_hash::FxHashMap;
 use slean_core::rt::views::ExprUpdate;
 
 type Res<T> = Result<T, Exception>;
@@ -31,10 +33,147 @@ type Res<T> = Result<T, Exception>;
 pub(crate) struct Internalize<'m, 'a> {
     pub(crate) m: &'m mut CompilerM<'a>,
     pub(crate) pu: Purity,
-    pub(crate) subst: FVarSubst,
+    pub(crate) subst: Subst,
     pub(crate) unique_idents: bool,
 }
 
+/// `InternalizeM`'s substitution: the caller's [`FVarSubst`] (read-only here) under the bindings
+/// this run adds, which go to a Rust map instead of the persistent `Std.HashMap` (an insert per
+/// binder there, with its hashing and comparisons through the `FVarId` instances, was most of
+/// internalization's cost). Every addition is kept in order: [`Subst::into_lean`] replays them on
+/// the caller's map, so a run that hands its substitution back to Lean (`with_internalize_m`)
+/// leaves exactly the map, iteration order included, that Lean's run leaves.
+pub(crate) struct Subst {
+    /// The caller's map; `None` is `{}` (`emptyWithCapacity 8`), built only when needed.
+    base: Option<FVarSubst>,
+    /// Each added key's latest entry in `added`.
+    index: FxHashMap<FKey, usize>,
+    /// The additions, in order (a key added twice appears twice, as Lean inserts it twice).
+    added: Vec<(FVarId, Arg)>,
+}
+
+impl Subst {
+    /// The substitution over the caller's map `base`.
+    pub(crate) fn over(base: FVarSubst) -> Subst {
+        Subst {
+            base: Some(base),
+            index: FxHashMap::default(),
+            added: Vec::new(),
+        }
+    }
+
+    /// `s.insert fvarId arg`.
+    fn add(&mut self, fvar_id: FVarId, arg: Arg) {
+        self.index.insert(FKey(fvar_id.clone()), self.added.len());
+        self.added.push((fvar_id, arg));
+    }
+
+    /// `s[fvarId]?`.
+    pub(crate) fn find(&self, fvar_id: &FVarId) -> Option<&Arg> {
+        if !self.added.is_empty() {
+            if let Some(&i) = self.index.get(&FKey(fvar_id.clone())) {
+                return Some(&self.added[i].1);
+            }
+        }
+        self.base.as_ref().and_then(|b| b.get(fvar_id))
+    }
+
+    /// `normFVarImp s fvarId (translator := true)`: one lookup, no chasing.
+    fn norm_fvar(&self, fvar_id: &FVarId) -> NormFVarResult {
+        match self.find(fvar_id) {
+            Some(arg) => match arg.view() {
+                ArgView::Fvar { fvar_id: f } => NormFVarResult::Fvar(f.clone()),
+                // Types and type formers are only hints: erased in relevant positions.
+                ArgView::Erased | ArgView::Type { .. } => NormFVarResult::Erased,
+            },
+            None => NormFVarResult::Fvar(fvar_id.clone()),
+        }
+    }
+
+    /// `normArgImp s arg (translator := true)`.
+    fn norm_arg(&self, arg: &Arg) -> Arg {
+        match arg.view() {
+            ArgView::Erased => arg.clone(),
+            ArgView::Fvar { fvar_id } => match self.find(fvar_id) {
+                Some(new) => new.clone(),
+                None => arg.clone(),
+            },
+            // A type argument normalizes its expression over the whole map.
+            ArgView::Type { .. } => norm_arg_imp(&self.to_lean(), arg, true),
+        }
+    }
+
+    /// The Lean map this substitution stands for: the caller's, with the additions replayed.
+    pub(crate) fn into_lean(self) -> FVarSubst {
+        let mut s = self.base.unwrap_or_else(HashMapExt::empty);
+        for (k, v) in self.added {
+            s = s.insert(k, v);
+        }
+        s
+    }
+
+    /// [`Subst::into_lean`] of a copy.
+    fn to_lean(&self) -> FVarSubst {
+        Subst {
+            base: self.base.clone(),
+            index: FxHashMap::default(),
+            added: self.added.clone(),
+        }
+        .into_lean()
+    }
+}
+
+/// `Std.HashMap`'s operations, for the passes that build an [`Internalize`] with a substitution of
+/// their own (`subst: HashMapExt::empty()`, then `insert`s).
+impl HashMapExt<FVarId, Arg> for Subst {
+    fn empty() -> Self {
+        Subst {
+            base: None,
+            index: FxHashMap::default(),
+            added: Vec::new(),
+        }
+    }
+    fn with_capacity(capacity: usize) -> Self {
+        Subst::over(FVarSubst::with_capacity(capacity))
+    }
+    fn size(&self) -> usize {
+        let base = self.base.as_ref().map_or(0, |b| b.size());
+        let new = self
+            .index
+            .keys()
+            .filter(|k| !self.base.as_ref().is_some_and(|b| b.contains(&k.0)))
+            .count();
+        base + new
+    }
+    fn get(&self, k: &FVarId) -> Option<&Arg> {
+        self.find(k)
+    }
+    fn get_key(&self, k: &FVarId) -> Option<&FVarId> {
+        if let Some(&i) = self.index.get(&FKey(k.clone())) {
+            return Some(&self.added[i].0);
+        }
+        self.base.as_ref().and_then(|b| b.get_key(k))
+    }
+    fn contains(&self, k: &FVarId) -> bool {
+        self.find(k).is_some()
+    }
+    fn insert(mut self, k: FVarId, v: Arg) -> Self {
+        self.add(k, v);
+        self
+    }
+    fn insert_if_new(mut self, k: FVarId, v: Arg) -> Self {
+        if !self.contains(&k) {
+            self.add(k, v);
+        }
+        self
+    }
+    fn erase(self, k: &FVarId) -> Self {
+        Subst::over(self.into_lean().erase(k))
+    }
+    fn fold<A>(&self, init: A, f: impl FnMut(A, &FVarId, &Arg) -> A) -> A {
+        self.to_lean().fold(init, f)
+    }
+}
 /// A declaration of the code spine, internalized, waiting for its continuation.
 enum Frame {
     Let(LetDecl),
@@ -61,14 +200,13 @@ impl Internalize<'_, '_> {
 
     /// `normFVar` (translator): the substitution's variable for `fvar_id`.
     fn norm_fvar(&self, fvar_id: &FVarId) -> NormFVarResult {
-        norm_fvar_imp(&self.subst, fvar_id, true)
+        self.subst.norm_fvar(fvar_id)
     }
 
     /// `mkNewFVarId` (private).
     fn mk_new_fvar_id(&mut self, fvar_id: &FVarId) -> FVarId {
         let fresh = mk_fresh_fvar_id(self.m);
-        let subst = std::mem::replace(&mut self.subst, HashMapExt::empty());
-        self.subst = subst.insert(fvar_id.clone(), Arg::fvar(fresh.clone()));
+        self.subst.add(fvar_id.clone(), Arg::fvar(fresh.clone()));
         fresh
     }
 
@@ -90,7 +228,7 @@ impl Internalize<'_, '_> {
             return e.clone();
         }
         match e.view() {
-            ExprView::Fvar { fvar_id } => match self.subst.get(fvar_id).cloned() {
+            ExprView::Fvar { fvar_id } => match self.subst.find(fvar_id).cloned() {
                 Some(arg) => match arg.view() {
                     // In LCNF, types cannot depend on let-bound variables.
                     ArgView::Fvar { fvar_id: f } => {
@@ -183,7 +321,7 @@ impl Internalize<'_, '_> {
     /// `Lean.Compiler.LCNF.Internalize.internalizeArg`.
     pub(crate) fn internalize_arg(&mut self, arg: &Arg) -> Arg {
         match arg.view() {
-            ArgView::Fvar { fvar_id } => match self.subst.get(fvar_id) {
+            ArgView::Fvar { fvar_id } => match self.subst.find(fvar_id) {
                 Some(new) => new.clone(),
                 None => arg.clone(),
             },
@@ -363,7 +501,7 @@ impl Internalize<'_, '_> {
                 }
                 CodeView::Oset { fvar_id, i, y, k } => match self.norm_fvar(fvar_id) {
                     NormFVarResult::Fvar(f) => {
-                        let y = norm_arg_imp(&self.subst, y, true);
+                        let y = self.subst.norm_arg(y);
                         frames.push(Frame::Oset(f, i.clone(), y));
                         k.clone()
                     }
@@ -491,7 +629,7 @@ pub fn code_internalize(
     let mut i = Internalize {
         m,
         pu,
-        subst: FVarSubst::from_obj(s),
+        subst: Subst::over(FVarSubst::from_obj(s)),
         unique_idents,
     };
     i.internalize_code(&code)
@@ -508,7 +646,7 @@ pub fn decl_internalize(
     let mut i = Internalize {
         m,
         pu,
-        subst: FVarSubst::from_obj(s),
+        subst: Subst::over(FVarSubst::from_obj(s)),
         unique_idents,
     };
     i.internalize_decl(&decl)
@@ -584,11 +722,11 @@ fn with_internalize_m<R>(
         let mut i = Internalize {
             m: st.inner_mut(),
             pu,
-            subst,
+            subst: Subst::over(subst),
             unique_idents,
         };
         let r = f(&mut i);
-        (r, i.subst)
+        (r, i.subst.into_lean())
     };
     st.state().update(|_| subst);
     r
