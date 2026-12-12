@@ -335,7 +335,14 @@ pub fn record_ext_gen_access(
         return Ok(unit());
     }
     let Some(i) = ext.gen_idx_q().get().cloned() else {
-        return crate::exports::lean_corem::originals::record_ext_gen_access(m, ext);
+        // `return panic! s!"environment extension `{ext.name}` (index {ext.idx}) is not
+        // generation-tracked"`
+        let msg = format!(
+            "environment extension `{}` (index {}) is not generation-tracked",
+            crate::environment::ext_name_string(&ext),
+            ext.idx()
+        );
+        return Ok(core_panic(unit(), "Lean.recordExtGenAccess", 969, 13, &msg));
     };
     let known = m.with_state(|s| s.recorded_deps().ext_gens().iter().any(|p| *p.fst() == i));
     if !known {
@@ -421,13 +428,44 @@ pub fn with_fresh_macro_scope(m: &mut CoreM<'_>, x: Obj) -> CoreResult<Obj> {
     })
 }
 
-/// `instMonadOptionsCoreM.checkedOptions ctx`: the options (inside a recording computation the
-/// panic is the original's).
+/// `instMonadOptionsCoreM.checkedOptions ctx`: the options, after Lean's panic inside a recording
+/// computation.
 pub fn checked_options(ctx: &Context) -> lean_types::lean::data::options::Options {
     if ctx.is_recording_deps() {
-        return crate::exports::lean_corem::originals::checked_options(ctx);
+        return core_panic(
+            ctx.to_cold().options().clone(),
+            "Lean.Core.instMonadOptionsCoreM.checkedOptions",
+            409,
+            6,
+            "`getOptions` called inside a computation recording its dependencies; use \
+             `Lean.getRecordedOption` for reads that can influence the result and \
+             `getOptionsUnrestricted` for all others",
+        );
     }
     ctx.to_cold().options().clone()
+}
+
+/// `panic! msg` in `decl` at `Lean.CoreM:line:col`: Lean's message (`mkPanicMessageWithDecl`),
+/// then `default`.
+fn core_panic<T: lean_obj::Value>(default: T, decl: &str, line: u32, col: u32, msg: &str) -> T {
+    let s = format!("PANIC at {decl} Lean.CoreM:{line}:{col}: {msg}");
+    lean_calls::init::prelude::panic_core(
+        &lean_types::init::prelude::Inhabited::<T>::from_obj(default.into_obj()),
+        lean_obj::LString::new(&s),
+    )
+}
+
+/// A failed `assert!` in a `CoreM` action: Lean's panic, then `instInhabitedCoreM`'s default
+/// action, which throws the default exception.
+fn core_assert_failed<T>(decl: &str, line: u32, col: u32, msg: &str) -> Result<T, Exception> {
+    use lean_types::lean::exception::ExceptionApi as _;
+    core_panic(unit(), decl, line, col, msg);
+    Err(Exception::error(
+        lean_types::init::prelude::Syntax::missing(),
+        lean_calls::lean::message::INST_INHABITED_MESSAGE_DATA_DEFAULT
+            .get()
+            .clone(),
+    ))
 }
 
 static EMPTY_CAPTION: lean_obj::LeanLazy<lean_obj::LString> =
@@ -521,8 +559,7 @@ pub fn core_enable_realizations_for_const(m: &mut CoreM<'_>, n: Name) -> Result<
 
 /// `Core.withRestoreOrSaveFull reusableResult? act`: the reused result with its state restored
 /// (and its heartbeats added), or `act`'s result with the state after it and the heartbeats it
-/// took. A reuse while recording dependencies fails the original's assertion, through the
-/// original.
+/// took. A reuse while recording dependencies fails Lean's assertion.
 pub fn with_restore_or_save_full(
     m: &mut CoreM<'_>,
     reusable: lean_types::Option<lean_types::Prod<Obj, lean_types::lean::core_m::SavedState>>,
@@ -532,10 +569,12 @@ pub fn with_restore_or_save_full(
     use lean_types::{Prod, ProdApi};
     if let Some(p) = reusable.get() {
         if m.ctx().is_recording_deps() {
-            return crate::exports::lean_corem::originals::with_restore_or_save_full(
-                m,
-                reusable.clone(),
-                act,
+            return core_assert_failed(
+                "Lean.Core.withRestoreOrSaveFull",
+                559,
+                4,
+                "assertion violation: !( __do_lift._@.Lean.CoreM.805701171._hygCtx._hyg.57.0 \
+                 ).isRecordingDeps\n    ",
             );
         }
         let state = p.snd().clone();
@@ -789,8 +828,7 @@ pub fn wa_lam_1(
 
 /// `Core.wrapAsync act cancelTk?`: the name generators split between this branch and the forked
 /// one, then a closure running `act` on the fork's state with the context's cancellation token
-/// `cancelTk?` (a fork while recording dependencies fails the original's assertion, through the
-/// original).
+/// `cancelTk?` (a fork while recording dependencies fails Lean's assertion after the split).
 pub fn wrap_async(
     m: &mut CoreM<'_>,
     act: Obj,
@@ -800,11 +838,6 @@ pub fn wrap_async(
     use lean_types::init::meta_types::NameGeneratorApi;
     use lean_types::init::prelude::NameApi;
     use lean_types::lean::core_m::{ColdApi, ContextApi, StateApi};
-    if m.ctx().is_recording_deps() {
-        // the forked action's final state, and with it its recorded dependencies, is discarded:
-        // the original fails its assertion (after splitting the generators)
-        return crate::exports::lean_corem::originals::wrap_async(m, act, cancel_tk);
-    }
     // `(childNGen, parentNGen) := (← getNGen).mkChild`
     let ngen = m.with_state(|s| s.ngen().clone());
     let child_ngen = lean_types::init::meta_types::NameGenerator::mk(
@@ -819,6 +852,16 @@ pub fn wrap_async(
     let (child_dngen, parent_dngen) = (p.fst().clone(), p.snd().clone());
     m.state()
         .update(|s| s.with_aux_decl_n_gen(parent_dngen.clone()));
+    if m.ctx().is_recording_deps() {
+        // the forked action's final state, and with it its recorded dependencies, is discarded
+        return core_assert_failed(
+            "Lean.Core.wrapAsync",
+            735,
+            2,
+            "assertion violation: !( __do_lift._@.Lean.CoreM.467288738._hygCtx._hyg.112.0 \
+             ).isRecordingDeps\n  ",
+        );
+    }
     let st = m.with_state(|s| {
         s.clone()
             .with_aux_decl_n_gen(child_dngen.clone())

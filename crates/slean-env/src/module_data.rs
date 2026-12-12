@@ -1316,14 +1316,7 @@ fn fpe_get_state(e: &EnvExtension<Obj>, env: &LeanEnvironment) -> Obj {
                 )
                 .into_obj(),
             );
-            crate::exports::lean_environment::originals::get_state_unsafe(
-                &inst,
-                e,
-                env.clone(),
-                &sync,
-                anonymous,
-                false,
-            )
+            crate::environment::state_panic(&inst, e, env, false)
         }
     }
 }

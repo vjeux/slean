@@ -16,18 +16,22 @@ pub fn format_deprecated_module_warning(
     entry: DeprecatedModuleEntry,
 ) -> LString {
     let header = crate::environment::header_ref(env);
-    let Some(md) = idx
+    let md = idx
         .to_u64()
-        .and_then(|i| header.module_data().get(i as usize))
-    else {
-        // `moduleData[idx]!` out of range: the original's panic.
-        return crate::exports::lean_deprecatedmodule::originals::format_deprecated_module_warning(
-            env, idx, mod_name, entry,
+        .and_then(|i| header.module_data().get(i as usize));
+    if md.is_none() {
+        // `moduleData[idx]!` out of range: `lean_array_get_panic`'s message, then the default
+        // module data, which imports nothing
+        lean_calls::init::prelude::panic_core(
+            &lean_types::init::prelude::Inhabited::<lean_obj::Obj>::from_obj(lean_obj::Obj::boxed(
+                0,
+            )),
+            LString::new("Error: index out of bounds"),
         );
-    };
+    }
     let init = slean_data::vocab::closed::mk_name("Init");
     let mut lines = String::new();
-    for imp in md.imports().iter() {
+    for imp in md.iter().flat_map(|md| md.imports().iter()) {
         if imp.module() != &init {
             lines.push_str("import ");
             lines.push_str(
