@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: ccd4e95425c6a99f
+//! ports.txt fingerprint: fcf082eb32ebf2f4
 
 lean_obj::export! {
     module lean_elab_deriving = "Lean.Elab.Deriving";
@@ -1978,8 +1978,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Elab_Tactic_Simp, runtime_initialize_Lean_Elab_Tactic_Conv_Basic] meta [];
     forward [
-        l_Lean_Elab_Tactic_Conv_matchPattern_x3f(O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Conv.matchPattern? def (Object, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Tactic_Conv_matchPattern_x3f___boxed(O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Conv.matchPattern? (boxed)
     ];
     aliases [];
     globals [];
@@ -2902,10 +2900,7 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Meta_Tactic_Lets, runtime_initialize_Lean_Elab_Tactic_Location, runtime_initialize_Lean_Elab_Binders, runtime_initialize_Lean_Linter_Init, runtime_initialize_Lean_Elab_ConfigEval] meta [];
     forward [
-        l_Lean_Elab_Tactic_elabExtractLetsConfig(O, O, u8, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.elabExtractLetsConfig def (TObject, Object, UInt8, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Tactic_elabExtractLetsConfig___boxed(O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.elabExtractLetsConfig (boxed)
         l_Lean_Elab_Tactic_elabExtractLetsConfig___redArg(O, O, u8, O, O, O) -> O; // Lean.Elab.Tactic.elabExtractLetsConfig._redArg def (TObject, Object, UInt8, @& Object, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Tactic_elabExtractLetsConfig___redArg___boxed(O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.elabExtractLetsConfig._redArg (boxed)
         l_Lean_Elab_Tactic_extractLetsAddVarInfo(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.extractLetsAddVarInfo def (Object, Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
     ];
     aliases [];
@@ -2952,8 +2947,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Meta_Tactic_LibrarySearch, runtime_initialize_Lean_Meta_Tactic_TryThis, runtime_initialize_Lean_Elab_Tactic_ElabTerm, runtime_initialize_Lean_Elab_ConfigEval] meta [];
     forward [
-        l_Lean_Elab_LibrarySearch_exact_x3f(O, O, O, u8, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.LibrarySearch.exact? def (TObject, Object, TObject, UInt8, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_LibrarySearch_exact_x3f___boxed(O, O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.LibrarySearch.exact? (boxed)
     ];
     aliases [];
     globals [];
@@ -3111,10 +3104,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Meta_Tactic_NormCast, runtime_initialize_Lean_Elab_Tactic_Conv_Simp, runtime_initialize_Lean_Elab_ConfigEval] meta [];
     forward [
-        l_Lean_Elab_Tactic_NormCast_elabNormCastConfig(O, O, u8, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.NormCast.elabNormCastConfig def (TObject, Object, UInt8, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Tactic_NormCast_elabNormCastConfig___boxed(O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.NormCast.elabNormCastConfig (boxed)
-        l_Lean_Elab_Tactic_NormCast_elabNormCastConfig___redArg(O, O, u8, O, O, O) -> O; // Lean.Elab.Tactic.NormCast.elabNormCastConfig._redArg def (TObject, Object, UInt8, @& Object, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Tactic_NormCast_elabNormCastConfig___redArg___boxed(O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.NormCast.elabNormCastConfig._redArg (boxed)
     ];
     aliases [];
     globals [];

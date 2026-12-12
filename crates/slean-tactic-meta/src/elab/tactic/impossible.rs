@@ -114,11 +114,21 @@ lean_obj::global! {
     pub static ELAB_ASYNC: lean_types::lean::data::options::Option<lean_types::Boxed<bool>> = "l_Lean_Elab_async";
 }
 
-lean_obj::import! {
-    // `elabImpossibleConfig cfg init logExceptions` (this module's `declare_config_elab`, kept
-    // compiled for the shared configuration engine).
-    #[slot]
-    fn elab_impossible_config(m: &mut lean_types::monad::TacticM<'_>, cfg: lean_types::init::prelude::Syntax, init: bool, log_exceptions: bool) -> core::result::Result<bool, Exception> = "l_Lean_Elab_Tactic_elabImpossibleConfig"(cfg, init, log_exceptions, m..8);
+/// `elabImpossibleConfig cfg init logExceptions` (`declare_config_elab elabImpossibleConfig
+/// Parser.Tactic.ImpossibleConfig`): the shared configuration elaborator over lean-types'
+/// `ImpossibleConfigCfg` descriptor. The configuration is a one-`Bool` structure, so its object is
+/// the boxed `levels`.
+pub fn elab_impossible_config(
+    t: &mut lean_types::monad::TacticM<'_>,
+    cfg: lean_types::init::prelude::Syntax,
+    init: bool,
+    log_exceptions: bool,
+) -> Res<bool> {
+    let init = lean_types::init::tactics::ImpossibleConfigCfg::from_obj(lean_obj::Obj::boxed(
+        init as usize,
+    ));
+    let r = slean_tactic::elab::tactic::config_elabs::config_elab(t, cfg, init, log_exceptions)?;
+    Ok(r.into_obj().unbox() == Some(1))
 }
 
 /// `evalImpossible`: `impossible (cfg)? by tacs` proves the negation of the (reverted) goal with
@@ -215,6 +225,7 @@ pub fn eval_impossible(
 
 /// Exported entry points (Lean's ABI shapes; generated exports call these).
 pub mod exports {
+    pub use super::elab_impossible_config;
     use super::*;
 
     pub fn mk_impossible_neg_type(

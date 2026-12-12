@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: b0153e9f3e2c15f0
+//! ports.txt fingerprint: 0e5d5b2e2ef9d6c5
 
 lean_obj::export! {
     module lean_elab = "Lean.Elab";
@@ -8521,8 +8521,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Elab_InfoTree, runtime_initialize_Init_Syntax] meta [];
     forward [
-        l___private_Lean_Elab_SetOption_0__Lean_Elab_ctorType_x3f(O) -> O; // _private.Lean.Elab.SetOption.0.Lean.Elab.ctorType? def (@& Object) : TObject
-        l___private_Lean_Elab_SetOption_0__Lean_Elab_ctorType_x3f___boxed(O) -> O; // _private.Lean.Elab.SetOption.0.Lean.Elab.ctorType? (boxed)
     ];
     aliases [];
     globals [l_Lean_Elab_linter_deprecated_options];
@@ -8531,6 +8529,10 @@ lean_obj::export! {
     port "_private.Lean.Elab.SetOption.0.Lean.Elab.initFn._@.Lean.Elab.SetOption.1989029226._hygCtx._hyg.4" = crate::set_option_startup::init_fn_linter_deprecated_options {
         fn l___private_Lean_Elab_SetOption_0__Lean_Elab_initFn_00___x40_Lean_Elab_SetOption_1989029226____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
         boxed l___private_Lean_Elab_SetOption_0__Lean_Elab_initFn_00___x40_Lean_Elab_SetOption_1989029226____hygCtx___hyg_4____boxed;
+    }
+    port "_private.Lean.Elab.SetOption.0.Lean.Elab.ctorType?" = crate::set_option::entry_ctor_type_q {
+        fn l___private_Lean_Elab_SetOption_0__Lean_Elab_ctorType_x3f(x0: &lean_types::lean::data::kv_map::DataValue) -> lean_types::Option<lean_types::lean::expr::Expr>;
+        boxed l___private_Lean_Elab_SetOption_0__Lean_Elab_ctorType_x3f___boxed;
     }
 }
 

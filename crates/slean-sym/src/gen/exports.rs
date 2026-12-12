@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 20fa5a24829f73e5
+//! ports.txt fingerprint: 4db2e8dbaab69fed
 
 lean_obj::export! {
     module lean_cadical = "Lean.Cadical";
@@ -2030,15 +2030,15 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Meta_Sym_Arith_MonadRing, runtime_initialize_Lean_Meta_Sym_Arith_MonadSemiring, runtime_initialize_Init_Grind_Ring] meta [];
     forward [
-        l_Lean_Meta_Sym_Arith_getAddRightCancelInst_x3f(O, O, O, O) -> O; // Lean.Meta.Sym.Arith.getAddRightCancelInst? def (Erased, Object, Object, Object) : TObject
-        l_Lean_Meta_Sym_Arith_getAddRightCancelInst_x3f___redArg(O, O, O) -> O; // Lean.Meta.Sym.Arith.getAddRightCancelInst?._redArg def (Object, Object, Object) : TObject
-        l___private_Lean_Meta_Sym_Arith_Functions_0__Lean_Meta_Sym_Arith_checkInst(O, O, O, O, O, O, O) -> O; // _private.Lean.Meta.Sym.Arith.Functions.0.Lean.Meta.Sym.Arith.checkInst def (TObject, Object, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l___private_Lean_Meta_Sym_Arith_Functions_0__Lean_Meta_Sym_Arith_checkInst___boxed(O, O, O, O, O, O, O, O) -> O; // _private.Lean.Meta.Sym.Arith.Functions.0.Lean.Meta.Sym.Arith.checkInst (boxed)
     ];
     aliases [];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
+    port "_private.Lean.Meta.Sym.Arith.Functions.0.Lean.Meta.Sym.Arith.checkInst" = crate::arith::functions::dict::entry_check_inst {
+        fn l___private_Lean_Meta_Sym_Arith_Functions_0__Lean_Meta_Sym_Arith_checkInst(x0: lean_types::init::prelude::Name, x1: lean_types::lean::expr::Expr, x2: lean_types::lean::expr::Expr, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio () via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Meta_Sym_Arith_Functions_0__Lean_Meta_Sym_Arith_checkInst___boxed;
+    }
     port "Lean.Meta.Sym.Arith.getNatSMulFn" = crate::arith::functions::dict::get_nat_smul_fn {
         fn l_Lean_Meta_Sym_Arith_getNatSMulFn(x0: _ O, x1: lean_types::init::prelude::MonadLiftT<lean_obj::Obj, lean_obj::Obj>, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: lean_types::lean::meta::sym::arith::monad_canon::MonadCanon<lean_obj::Obj>, x4: lean_types::lean::meta::sym::arith::monad_ring::MonadRing<lean_obj::Obj>) -> lean_obj::Obj;
     }
@@ -2195,8 +2195,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Meta_Sym_Arith_Types] meta [];
     forward [
-        l_Lean_Meta_Sym_Arith_MonadCanon_synthInstance(O, O, O, O, O) -> O; // Lean.Meta.Sym.Arith.MonadCanon.synthInstance def (Erased, Object, Object, Object, Object) : TObject
-        l_Lean_Meta_Sym_Arith_MonadCanon_synthInstance___redArg(O, O, O, O) -> O; // Lean.Meta.Sym.Arith.MonadCanon.synthInstance._redArg def (Object, Object, Object, Object) : TObject
     ];
     aliases [];
     globals [];
@@ -2205,6 +2203,12 @@ lean_obj::export! {
     port "Lean.Meta.Sym.Arith.instMonadCanonOfMonadLift" = crate::arith::monad_insts::inst_monad_canon_of_monad_lift {
         fn l_Lean_Meta_Sym_Arith_instMonadCanonOfMonadLift(x0: _ O, x1: _ O, x2: lean_types::init::prelude::MonadLift<lean_obj::Obj>, x3: lean_types::lean::meta::sym::arith::monad_canon::MonadCanon<lean_obj::Obj>) -> lean_types::lean::meta::sym::arith::monad_canon::MonadCanon<lean_obj::Obj>;
         red_arg l_Lean_Meta_Sym_Arith_instMonadCanonOfMonadLift___redArg(x2, x3);
+    }
+    port "Lean.Meta.Sym.Arith.MonadCanon.synthInstance" = crate::arith::monad_insts::monad_canon_synth_instance {
+        fn l_Lean_Meta_Sym_Arith_MonadCanon_synthInstance(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::lean::exception::MonadError<lean_obj::Obj>, x3: lean_types::lean::meta::sym::arith::monad_canon::MonadCanon<lean_obj::Obj>, x4: lean_types::lean::expr::Expr) -> lean_obj::Obj;
+    }
+    port "Lean.Meta.Sym.Arith.MonadCanon.synthInstance._redArg" = crate::arith::monad_insts::monad_canon_synth_instance_red {
+        fn l_Lean_Meta_Sym_Arith_MonadCanon_synthInstance___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::Obj;
     }
 }
 
@@ -2310,10 +2314,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Meta_Sym_Arith_SafePoly, runtime_initialize_Lean_Meta_Sym_LitValues, runtime_initialize_Lean_Meta_Sym_Arith_DenoteExpr, runtime_initialize_Lean_Meta_Sym_Simp_Result, runtime_initialize_Lean_Meta_Sym_Canon, runtime_initialize_Lean_Meta_Sym_SynthInstance, runtime_initialize_Lean_Meta_Sym_Arith_Classify, runtime_initialize_Lean_Meta_Sym_Arith_VarRename, runtime_initialize_Lean_Meta_Sym_Arith_ToExpr, runtime_initialize_Lean_Meta_Sym_Simp_App, runtime_initialize_Lean_Meta_AppBuilder, runtime_initialize_Lean_Meta_Sym_AlphaShareBuilder, runtime_initialize_Lean_Data_RArray, runtime_initialize_Init_Grind_Norm, runtime_initialize_Init_Grind_Ring_FieldSolver, runtime_initialize_Init_Grind_Ring_IntSolver] meta [];
     forward [
-        l_Lean_Meta_Sym_Arith_normalize_x3f(O, O, O, O, O, O, O, u8, u8) -> O; // Lean.Meta.Sym.Arith.normalize? def (Erased, Object, TObject, TObject, Object, TObject, TObject, UInt8, UInt8) : TObject
-        l_Lean_Meta_Sym_Arith_normalize_x3f___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Sym.Arith.normalize? (boxed)
-        l_Lean_Meta_Sym_Arith_normalize_x3f___redArg(O, O, O, O, O, O, u8, u8) -> O; // Lean.Meta.Sym.Arith.normalize?._redArg def (Object, TObject, TObject, Object, TObject, TObject, UInt8, UInt8) : TObject
-        l_Lean_Meta_Sym_Arith_normalize_x3f___redArg___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Sym.Arith.normalize?._redArg (boxed)
     ];
     aliases [];
     globals [l_Lean_Meta_Sym_Arith_sym_arith_maxDegree, l_Lean_Meta_Sym_Arith_sym_arith_maxTerms];
@@ -2729,12 +2729,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Meta_Sym_Arith_Functions, runtime_initialize_Lean_Meta_Sym_Arith_MonadVar, runtime_initialize_Lean_Meta_Sym_LitValues] meta [];
     forward [
-        l_Lean_Meta_Sym_Arith_reifyRing_x3f(O, O, O, O, O, O, O, O, O, u8) -> O; // Lean.Meta.Sym.Arith.reifyRing? def (Erased, TObject, TObject, Object, Object, Object, Object, TObject, Object, UInt8) : TObject
-        l_Lean_Meta_Sym_Arith_reifyRing_x3f___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Sym.Arith.reifyRing? (boxed)
-        l_Lean_Meta_Sym_Arith_reifyRing_x3f___redArg(O, O, O, O, O, O, O, O, u8) -> O; // Lean.Meta.Sym.Arith.reifyRing?._redArg def (TObject, TObject, Object, Object, Object, Object, TObject, Object, UInt8) : TObject
-        l_Lean_Meta_Sym_Arith_reifyRing_x3f___redArg___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Sym.Arith.reifyRing?._redArg (boxed)
-        l_Lean_Meta_Sym_Arith_reifySemiring_x3f(O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Sym.Arith.reifySemiring? def (Erased, TObject, TObject, Object, Object, Object, Object, TObject, Object) : TObject
-        l_Lean_Meta_Sym_Arith_reifySemiring_x3f___redArg(O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Sym.Arith.reifySemiring?._redArg def (TObject, TObject, Object, Object, Object, Object, TObject, Object) : TObject
     ];
     aliases [];
     globals [];
@@ -4936,7 +4930,6 @@ lean_obj::export! {
     phases runtime [runtime_initialize_Lean_Meta_Sym_Simp_SimpM, runtime_initialize_Init_Sym_Lemmas, runtime_initialize_Lean_Meta_Sym_LitValues, runtime_initialize_Lean_Meta_StringLitProof, runtime_initialize_Lean_Meta_Offset] meta [];
     forward [
         l___private_Lean_Meta_Sym_Simp_EvalGround_0__Lean_Meta_Sym_Simp_evalGroundCore___redArg(O, O, O, O, O, O, O, O) -> O; // _private.Lean.Meta.Sym.Simp.EvalGround.0.Lean.Meta.Sym.Simp.evalGroundCore._redArg def (Object, @& Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l___private_Lean_Meta_Sym_Simp_EvalGround_0__Lean_Meta_Sym_Simp_evalGroundCore___redArg___boxed(O, O, O, O, O, O, O, O, O) -> O; // _private.Lean.Meta.Sym.Simp.EvalGround.0.Lean.Meta.Sym.Simp.evalGroundCore._redArg (boxed)
     ];
     aliases [];
     globals [];
@@ -6425,8 +6418,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Meta_Tactic_AC_Main, runtime_initialize_Lean_Meta_Tactic_BVDecide_Normalize_Basic] meta [];
     forward [
-        l_Lean_Meta_Tactic_BVDecide_Normalize_Op_ofApp2_x3f(O) -> O; // Lean.Meta.Tactic.BVDecide.Normalize.Op.ofApp2? def (Object) : TObject
-        l_Lean_Meta_Tactic_BVDecide_Normalize_Op_ofExpr_x3f(O) -> O; // Lean.Meta.Tactic.BVDecide.Normalize.Op.ofExpr? def (Object) : TObject
     ];
     aliases [];
     globals [];

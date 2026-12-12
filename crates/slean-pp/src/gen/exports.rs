@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 1ea5a22f2fb73178
+//! ports.txt fingerprint: 4f427948a4f73e7a
 
 lean_obj::export! {
     module lean_parser = "Lean.Parser";
@@ -1692,8 +1692,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Meta_SynthInstance, runtime_initialize_Lean_Util_FindMVar, runtime_initialize_Lean_Util_FindLevelMVar, runtime_initialize_Lean_Util_CollectLevelParams, runtime_initialize_Lean_Util_ReplaceLevel, runtime_initialize_Lean_PrettyPrinter_Delaborator_FieldNotation, runtime_initialize_Lean_PrettyPrinter_Delaborator_SubExpr, runtime_initialize_Lean_Elab_Config] meta [];
     forward [
-        l_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_analyzeAppStagedCore(O, O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.TopDownAnalyze.analyzeAppStagedCore def (@& Object, Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_analyzeAppStagedCore___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.TopDownAnalyze.analyzeAppStagedCore (boxed)
     ];
     aliases [];
     globals [l_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_analyzeFailureId];
