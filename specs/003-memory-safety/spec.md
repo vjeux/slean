@@ -68,3 +68,7 @@ Decided by vjeux, Dec 8 ("do it"). Until every crate is migrated:
 - `slean-hooks`, the recorder injected into the reference Lean for measurements, and `slean-coverage`, the development-only coverage instrumentation, are tier 1 and are not linked into slean.
 
 Dec 8, 2026.
+
+### DEC-4 — Eliminate all unneeded unsafe blocks
+
+vjeux, Dec 12: "please have an agent work on removing all the unsafe blocks that are not needed". Every crate whose `unsafe` is leftover pre-safe-API code rather than a genuine tier-1 boundary (runtime, memory-mapped regions, JIT/AOT, C/C++ FFI) is migrated onto `lean-obj`'s safe API and moved from `PENDING_BUDGETS` into `FORBID` (`#![forbid(unsafe_code)]`), with budgets lowered in every commit: `slean-lake`, `slean-meta` and `slean-grind` (already at 0 hand-written blocks), then `slean-core` (107 blocks), `slean-frontend` (94, keeping only `dynlib` if needed), `slean-kernel-lean` (175), and `slean-leanobj` (261, deleting dead legacy code and moving any genuinely needed tier-1 primitive behind `lean-obj` with a `SAFETY:` comment and reviewed budget). Also check `slean-record`, `slean-cli`, `slean-build` and `slean-export` for any trivially removable blocks. One dedicated agent (`frontend`, the owner of this spec's core API) drives this track continuously while the rest of the fleet closes the all-Rust finish line. Dec 12, 2026.
