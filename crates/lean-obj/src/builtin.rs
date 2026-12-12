@@ -147,6 +147,10 @@ pub enum BuiltinData {
 pub struct BuiltinEntry {
     pub module: &'static str,
     pub decl: &'static str,
+    /// Which of the declaration's registrations of this kind it is, from 0: a declaration Lean
+    /// registers under several keys (an attribute applied with several keys) has one Declare step
+    /// per key, in init order.
+    pub ordinal: u32,
     pub data: BuiltinData,
 }
 
@@ -186,6 +190,7 @@ builtin_entry!(
     SENTINEL = BuiltinEntry {
         module: "",
         decl: "",
+        ordinal: 0,
         data: BuiltinData::DocString { doc: "" },
     }
 );
@@ -210,20 +215,25 @@ pub fn entries() -> &'static [BuiltinEntry] {
     }
 }
 
-/// The entry registering `kind` for the declaration `decl` of `module`, if a ported function
-/// carries it.
-pub fn find(module: &str, decl: &str, kind: BuiltinKind) -> Option<&'static BuiltinEntry> {
-    type Index = HashMap<(&'static str, &'static str, BuiltinKind), usize>;
+/// The entry registering the `ordinal`-th `kind` step (from 0) of the declaration `decl` of
+/// `module`, if a ported function carries it.
+pub fn find(
+    module: &str,
+    decl: &str,
+    kind: BuiltinKind,
+    ordinal: u32,
+) -> Option<&'static BuiltinEntry> {
+    type Index = HashMap<(&'static str, &'static str, BuiltinKind, u32), usize>;
     static INDEX: OnceLock<Index> = OnceLock::new();
     let index = INDEX.get_or_init(|| {
         entries()
             .iter()
             .enumerate()
             .filter(|(_, e)| !e.module.is_empty())
-            .map(|(i, e)| ((e.module, e.decl, e.kind()), i))
+            .map(|(i, e)| ((e.module, e.decl, e.kind(), e.ordinal), i))
             .collect()
     });
-    let &i = index.get(&(module, decl, kind))?;
+    let &i = index.get(&(module, decl, kind, ordinal))?;
     Some(&entries()[i])
 }
 
@@ -309,6 +319,7 @@ mod tests {
         TEST_ENTRY = BuiltinEntry {
             module: "Slean.Test",
             decl: "Slean.Test.elab",
+            ordinal: 0,
             data: BuiltinData::DocString { doc: "a doc" },
         }
     );
@@ -318,10 +329,12 @@ mod tests {
     #[test]
     fn entries_are_found_by_module_declaration_and_kind() {
         assert!(entries().len() >= 2);
-        let e = find("Slean.Test", "Slean.Test.elab", BuiltinKind::DocString).expect("found");
+        let e = find("Slean.Test", "Slean.Test.elab", BuiltinKind::DocString, 0).expect("found");
         assert_eq!(e.decl, "Slean.Test.elab");
         assert!(matches!(e.data, BuiltinData::DocString { doc: "a doc" }));
-        assert!(find("Slean.Test", "Slean.Test.elab", BuiltinKind::Declare).is_none());
-        assert!(find("", "", BuiltinKind::DocString).is_none());
+        assert!(find("Slean.Test", "Slean.Test.elab", BuiltinKind::Declare, 0).is_none());
+        // Another ordinal of the same kind is another step.
+        assert!(find("Slean.Test", "Slean.Test.elab", BuiltinKind::DocString, 1).is_none());
+        assert!(find("", "", BuiltinKind::DocString, 0).is_none());
     }
 }

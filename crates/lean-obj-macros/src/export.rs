@@ -1969,6 +1969,10 @@ fn expand_module(m: &Module) -> syn::Result<Tokens> {
     };
     let steps_body = |steps: &[InitStep]| -> syn::Result<Tokens> {
         let mut out = Tokens::new();
+        // Each builtin step's ordinal among the declaration's steps of its kind (spec 002
+        // FR19: a declaration Lean registers under several keys has one Declare step per key).
+        let mut seen: std::collections::HashMap<(String, String), u32> =
+            std::collections::HashMap::new();
         for s in steps {
             out.extend(match s {
                 InitStep::Init {
@@ -2023,11 +2027,17 @@ fn expand_module(m: &Module) -> syn::Result<Tokens> {
                 }
                 InitStep::Builtin { sym, decl, kind } => {
                     let sym_s = sym.to_string();
+                    let ord = {
+                        let n = seen.entry((decl.value(), kind.to_string())).or_insert(0);
+                        *n += 1;
+                        *n - 1
+                    };
                     quote! {
                         match ::lean_obj::builtin::find(
                             MODULE,
                             #decl,
                             ::lean_obj::builtin::BuiltinKind::#kind,
+                            #ord,
                         ) {
                             Some(e) => {
                                 // Check mode: the original's registration first, which the entry compares

@@ -70,6 +70,9 @@ struct Args {
     /// (`builtin_parser`; default 1000, Lean's `eval_prio default`).
     trailing: bool,
     prio: Option<LitStr>,
+    /// Which of the declaration's Declare steps the attribute's key is, from 0 (default 0): a
+    /// declaration Lean registers under several keys carries one attribute per key.
+    ordinal: Option<LitStr>,
 }
 
 impl Parse for Args {
@@ -83,6 +86,7 @@ impl Parse for Args {
         let (mut doc, mut pre, mut up, mut down) = (false, false, false, false);
         let mut trailing = false;
         let (mut keys, mut sets, mut phase, mut prio) = (None, None, None, None);
+        let mut ordinal = None;
         let mut first = key.is_none();
         while !input.is_empty() {
             if !first {
@@ -116,6 +120,7 @@ impl Parse for Args {
                 "sets" => sets = Some(v),
                 "phase" => phase = Some(v),
                 "prio" => prio = Some(v),
+                "ordinal" => ordinal = Some(v),
                 n => {
                     return Err(syn::Error::new(
                         name.span(),
@@ -145,6 +150,7 @@ impl Parse for Args {
             down,
             trailing,
             prio,
+            ordinal,
         })
     }
 }
@@ -535,12 +541,27 @@ pub(crate) fn expand(attr: &str, args: Tokens, item: Tokens) -> syn::Result<Toke
     let decl = args.decl.value();
     let fn_ident = &f.sig.ident;
     let upper = fn_ident.to_string().to_uppercase();
+    let ordinal: u32 = match &args.ordinal {
+        Some(o) => o
+            .value()
+            .parse()
+            .map_err(|_| syn::Error::new(o.span(), "`ordinal` is a number"))?,
+        None => 0,
+    };
+    // A Declare entry is the attribute's `ordinal`-th Declare step of the declaration; its doc
+    // string and ranges are the declaration's only ones (ordinal 0).
     let entry = |suffix: &str, data: Tokens| {
-        let name = format_ident!("__BUILTIN_{}_{}", suffix, upper);
+        let ord = if suffix == "DECLARE" { ordinal } else { 0 };
+        let name = if ord == 0 {
+            format_ident!("__BUILTIN_{}_{}", suffix, upper)
+        } else {
+            format_ident!("__BUILTIN_{}{}_{}", suffix, ord, upper)
+        };
         quote! {
             ::lean_obj::builtin_entry!(#name = ::lean_obj::builtin::BuiltinEntry {
                 module: #module,
                 decl: #decl,
+                ordinal: #ord,
                 data: #data,
             });
         }
