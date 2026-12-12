@@ -1,7 +1,6 @@
 //! Port of `Lean.Compiler.InitAttr` (`src/Lean/Compiler/InitAttr.lean`): the `@[init]` and
-//! `@[builtin_init]` queries. The attributes' registration (`registerInitAttrUnsafe`, whose
-//! parameter elaboration runs `realizeGlobalConstNoOverloadWithInfo`), `declareBuiltin` and the
-//! interpreter-side initializer runs (`runInitAttrs`, `runInitAttrForMod`) stay Lean's.
+//! `@[builtin_init]` attributes and queries, `declareBuiltin`, and the interpreter-side initializer
+//! runs (`runInitAttrs`, `runInitAttrsForModules`, `runInitAttrForMod`).
 
 use lean_calls::lean::compiler::init_attr::{BUILTIN_INIT_ATTR, REGULAR_INIT_ATTR};
 use lean_obj::{LArray, LString, Nat, Obj, Value};
@@ -455,4 +454,134 @@ pub fn declare_builtin(
             }
         }
     })
+}
+
+/// `runInitAttrForMod env opts mod modIdx` (private, unsafe): the module's native initializer
+/// when the interpreter's process has one (`runModInit`), else, once per module
+/// (`interpretedModInits`), each of its `[init]` declarations, interpreted (`evalConst` of an
+/// `IO Unit` declaration, or `runInit` of its initializer).
+pub fn run_init_attr_for_mod(
+    env: LeanEnvironment,
+    opts: &lean_types::lean::data::options::Options,
+    m: lean_types::lean::environment::EffectiveImport,
+    mod_idx: &Nat,
+) -> Result<(), IoError> {
+    use lean_types::Prod;
+    use lean_types::init::prelude::{ExceptView, Inhabited, InhabitedApi as _};
+    use lean_types::init::system::io_error::ErrorApi as _;
+    use lean_types::lean_std::data::tree_set::basic::TreeSet;
+    let in_server = slean_data::data::options::get_bool_q(
+        opts,
+        &slean_core::rt::names::name(&["Elab", "inServer"]),
+    )
+    .unwrap_or(false);
+    let init_runtime = in_server || m.ir_phases() != IRPhases::Runtime;
+    let module = m.to_import().module().clone();
+    let pkg = crate::compiler::mod_pkg_ext::environment_get_module_package_by_idx_q(&env, mod_idx);
+    if slean_env::environment::header(&env).is_module() {
+        let runtime = init_runtime && run_mod_init(module.clone(), &pkg, IRPhases::Runtime)?;
+        let comptime = run_mod_init(module.clone(), &pkg, IRPhases::Comptime)?;
+        if runtime || comptime {
+            return Ok(());
+        }
+    } else if run_mod_init(module.clone(), &pkg, IRPhases::All)? {
+        return Ok(());
+    }
+    // `[init]` declarations can have global side effects: each module's run at most once.
+    let inits = lean_obj::monad::LeanRef::<TreeSet<Name>>::new(INTERPRETED_MOD_INITS.get().clone())
+        .expect("interpretedModInits: an IO.Ref");
+    if lean_calls::lean::data::name_map::basic::name_set_contains(&inits.get(), &module) {
+        return Ok(());
+    }
+    inits.modify(|s| lean_calls::lean::data::name_map::basic::name_set_insert(s, module.clone()));
+    // `regularInitAttr.ext.getModuleEntries env modIdx`, then its `.ir` entries not among them.
+    let ext = PersistentEnvExtension::<Prod<Name, Name>, Prod<Name, Name>, Obj>::cast_ref(
+        REGULAR_INIT_ATTR.get().ext().as_obj(),
+    );
+    let inst = Inhabited::mk(
+        Prod::<Obj, Obj>::new(lean_types::List::<Obj>::nil().into_obj(), Obj::boxed(1)).into_obj(),
+    );
+    let entries: LArray<Prod<Name, Name>> =
+        lean_calls::lean::environment::get_module_entries(inst.clone(), ext, &env, mod_idx, 0);
+    let ir: LArray<Prod<Name, Name>> =
+        lean_calls::lean::environment::get_module_ir_entries(inst, ext, &env, mod_idx);
+    let same = |a: &Prod<Name, Name>, b: &Prod<Name, Name>| {
+        lean_calls::init::prelude::name_beq(a.fst(), b.fst())
+            && lean_calls::init::prelude::name_beq(a.snd(), b.snd())
+    };
+    let mut all: Vec<Prod<Name, Name>> = entries.iter().cloned().collect();
+    let first = all.len();
+    for e in ir.iter() {
+        if !all[..first].iter().any(|x| same(x, e)) {
+            all.push(e.clone());
+        }
+    }
+    for e in &all {
+        let (decl, init_decl) = (e.fst(), e.snd());
+        if !init_runtime
+            && lean_calls::lean::compiler::meta_attr::get_ir_phases(env.clone(), decl.clone())
+                == IRPhases::Runtime as u8
+        {
+            continue;
+        }
+        if matches!(init_decl.view(), NameView::Anonymous) {
+            let f = match lean_calls::lean::environment::eval_const::<Obj>(&env, opts, decl, false)
+                .view()
+            {
+                ExceptView::Ok { a0 } => lean_obj::closure::Closure::from_obj(a0.clone()),
+                ExceptView::Error { a0 } => return Err(IoError::user_error(a0.clone())),
+            };
+            f.call(&mut lean_obj::monad::Io::new(), Vec::new())
+                .map_err(IoError::from_obj)?;
+        } else {
+            lean_calls::lean::compiler::init_attr::run_init(&env, opts, decl, init_decl)?;
+        }
+    }
+    Ok(())
+}
+
+/// `runInitAttrsForModules env modIdxs opts` (`--incr-load`): [`run_init_attr_for_mod`] for each
+/// given module index in range, once initializer execution is enabled.
+pub fn run_init_attrs_for_modules(
+    env: LeanEnvironment,
+    mod_idxs: &LArray<Nat>,
+    opts: &lean_types::lean::data::options::Options,
+) -> Result<(), IoError> {
+    use lean_types::init::system::io_error::ErrorApi as _;
+    if !slean_data::util::importing_flag::is_initializer_execution_enabled() {
+        return Err(IoError::user_error(LString::new(
+            "`enableInitializersExecution` must be run before reusing a `--incr-load` snapshot",
+        )));
+    }
+    let mods = slean_env::environment::header(&env).modules().clone();
+    for idx in mod_idxs.iter() {
+        if let Some(m) = idx.to_u64().and_then(|i| mods.get(i as usize)) {
+            run_init_attr_for_mod(env.clone(), opts, m.clone(), idx)?;
+        }
+    }
+    Ok(())
+}
+
+/// `runInitAttrs env opts` (private, `@[export lean_run_init_attrs]`): [`run_init_attr_for_mod`]
+/// for every imported module, once initializer execution is enabled.
+pub fn run_init_attrs(
+    env: LeanEnvironment,
+    opts: lean_types::lean::data::options::Options,
+) -> Result<(), IoError> {
+    use lean_types::init::system::io_error::ErrorApi as _;
+    if !slean_data::util::importing_flag::is_initializer_execution_enabled() {
+        return Err(IoError::user_error(LString::new(
+            "`enableInitializersExecution` must be run before calling `importModules (loadExts := true)`",
+        )));
+    }
+    let mods = slean_env::environment::header(&env).modules().clone();
+    for (i, m) in mods.iter().enumerate() {
+        run_init_attr_for_mod(env.clone(), &opts, m.clone(), &Nat::from_u64(i as u64))?;
+    }
+    Ok(())
+}
+
+lean_obj::global! {
+    /// `interpretedModInits : IO.Ref NameSet` (this module's own; its initFn is ported above).
+    pub static INTERPRETED_MOD_INITS: Obj = "l_Lean_interpretedModInits";
 }

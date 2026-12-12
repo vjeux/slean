@@ -56,6 +56,9 @@ Lean.isIOUnitInitFn = compiler::init_attr::is_io_unit_init_fn
 Lean.hasInitAttr = compiler::init_attr::has_init_attr
 Lean.setBuiltinInitAttr = compiler::init_attr::set_builtin_init_attr
 Lean.declareBuiltin = compiler::init_attr::declare_builtin
+_private.Lean.Compiler.InitAttr.0.Lean.runInitAttrForMod = compiler::init_attr::run_init_attr_for_mod
+Lean.runInitAttrsForModules = compiler::init_attr::run_init_attrs_for_modules
+_private.Lean.Compiler.InitAttr.0.Lean.runInitAttrs = compiler::init_attr::run_init_attrs
 Lean.getRegularInitAttrModIdxs = compiler::init_attr::get_regular_init_attr_mod_idxs
 Lean.registerInitAttrUnsafe = compiler::init_attr::register_init_attr_unsafe
 Lean.registerInitAttrUnsafe._lam_0 = compiler::init_attr::register_init_attr_unsafe_lam_0 (via Lean.Core.CoreM)
@@ -671,7 +674,6 @@ Lean.LLVM.Linkage.linkerPrivateWeak = compiler::ir::llvm_bindings::linkage_linke
 # unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.Compiler.CSimp.State.switch
 # unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.Compiler.hasCSimpAttribute
 # unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.registerInitAttr
-# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.InitAttr.0.Lean.runInitAttrs
 # unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.InitAttr.0.Lean.getIOTypeArg
 # unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.InitAttr.0.Lean.isUnitType
 # unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.InitAttr.0.Lean.isIOUnit
