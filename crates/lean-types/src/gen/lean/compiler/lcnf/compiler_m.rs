@@ -179,6 +179,14 @@ pub trait StateApi: Sized {
     fn lctx(&self) -> &crate::lean::compiler::lcnf::l_ctx::LCtx;
     /// `{ self with lctx := v }`
     fn with_lctx(self, v: crate::lean::compiler::lcnf::l_ctx::LCtx) -> Self;
+    /// `{ self with lctx := f self.lctx }`, in place: the field is taken out of the object
+    /// (copied first only when shared), so `f` gets it exclusive when nothing else holds it.
+    fn update_lctx(
+        self,
+        f: impl FnOnce(
+            crate::lean::compiler::lcnf::l_ctx::LCtx,
+        ) -> crate::lean::compiler::lcnf::l_ctx::LCtx,
+    ) -> Self;
     /// `nextIdx`
     fn next_idx(&self) -> &lean_obj::Nat;
     /// `{ self with nextIdx := v }`
@@ -213,6 +221,18 @@ impl StateApi for State {
             let mut m = o.make_mut().expect("a constructor");
             m.set(0, lean_obj::Value::into_obj(v));
         }
+        lean_obj::Lean::from_obj(o)
+    }
+    fn update_lctx(
+        self,
+        f: impl FnOnce(
+            crate::lean::compiler::lcnf::l_ctx::LCtx,
+        ) -> crate::lean::compiler::lcnf::l_ctx::LCtx,
+    ) -> Self {
+        let mut o = self.into_obj();
+        let v = o.make_mut().expect("a constructor").take(0);
+        let v = lean_obj::Value::into_obj(f(lean_obj::Value::from_obj(v)));
+        o.make_mut().expect("a constructor").set(0, v);
         lean_obj::Lean::from_obj(o)
     }
     fn next_idx(&self) -> &lean_obj::Nat {

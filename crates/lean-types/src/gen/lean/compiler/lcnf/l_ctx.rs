@@ -124,6 +124,20 @@ pub trait LCtxApi: Sized {
             crate::lean::compiler::lcnf::basic::Param,
         >,
     ) -> Self;
+    /// `{ self with paramsPure := f self.paramsPure }`, in place: the field is taken out of the object
+    /// (copied first only when shared), so `f` gets it exclusive when nothing else holds it.
+    fn update_params_pure(
+        self,
+        f: impl FnOnce(
+            crate::lean_std::data::hash_map::basic::HashMap<
+                crate::lean::expr::FVarId,
+                crate::lean::compiler::lcnf::basic::Param,
+            >,
+        ) -> crate::lean_std::data::hash_map::basic::HashMap<
+            crate::lean::expr::FVarId,
+            crate::lean::compiler::lcnf::basic::Param,
+        >,
+    ) -> Self;
     /// `paramsImpure`
     fn params_impure(
         &self,
@@ -135,6 +149,20 @@ pub trait LCtxApi: Sized {
     fn with_params_impure(
         self,
         v: crate::lean_std::data::hash_map::basic::HashMap<
+            crate::lean::expr::FVarId,
+            crate::lean::compiler::lcnf::basic::Param,
+        >,
+    ) -> Self;
+    /// `{ self with paramsImpure := f self.paramsImpure }`, in place: the field is taken out of the object
+    /// (copied first only when shared), so `f` gets it exclusive when nothing else holds it.
+    fn update_params_impure(
+        self,
+        f: impl FnOnce(
+            crate::lean_std::data::hash_map::basic::HashMap<
+                crate::lean::expr::FVarId,
+                crate::lean::compiler::lcnf::basic::Param,
+            >,
+        ) -> crate::lean_std::data::hash_map::basic::HashMap<
             crate::lean::expr::FVarId,
             crate::lean::compiler::lcnf::basic::Param,
         >,
@@ -154,6 +182,20 @@ pub trait LCtxApi: Sized {
             crate::lean::compiler::lcnf::basic::LetDecl,
         >,
     ) -> Self;
+    /// `{ self with letDeclsPure := f self.letDeclsPure }`, in place: the field is taken out of the object
+    /// (copied first only when shared), so `f` gets it exclusive when nothing else holds it.
+    fn update_let_decls_pure(
+        self,
+        f: impl FnOnce(
+            crate::lean_std::data::hash_map::basic::HashMap<
+                crate::lean::expr::FVarId,
+                crate::lean::compiler::lcnf::basic::LetDecl,
+            >,
+        ) -> crate::lean_std::data::hash_map::basic::HashMap<
+            crate::lean::expr::FVarId,
+            crate::lean::compiler::lcnf::basic::LetDecl,
+        >,
+    ) -> Self;
     /// `letDeclsImpure`
     fn let_decls_impure(
         &self,
@@ -165,6 +207,20 @@ pub trait LCtxApi: Sized {
     fn with_let_decls_impure(
         self,
         v: crate::lean_std::data::hash_map::basic::HashMap<
+            crate::lean::expr::FVarId,
+            crate::lean::compiler::lcnf::basic::LetDecl,
+        >,
+    ) -> Self;
+    /// `{ self with letDeclsImpure := f self.letDeclsImpure }`, in place: the field is taken out of the object
+    /// (copied first only when shared), so `f` gets it exclusive when nothing else holds it.
+    fn update_let_decls_impure(
+        self,
+        f: impl FnOnce(
+            crate::lean_std::data::hash_map::basic::HashMap<
+                crate::lean::expr::FVarId,
+                crate::lean::compiler::lcnf::basic::LetDecl,
+            >,
+        ) -> crate::lean_std::data::hash_map::basic::HashMap<
             crate::lean::expr::FVarId,
             crate::lean::compiler::lcnf::basic::LetDecl,
         >,
@@ -184,6 +240,20 @@ pub trait LCtxApi: Sized {
             crate::lean::compiler::lcnf::basic::FunDecl,
         >,
     ) -> Self;
+    /// `{ self with funDeclsPure := f self.funDeclsPure }`, in place: the field is taken out of the object
+    /// (copied first only when shared), so `f` gets it exclusive when nothing else holds it.
+    fn update_fun_decls_pure(
+        self,
+        f: impl FnOnce(
+            crate::lean_std::data::hash_map::basic::HashMap<
+                crate::lean::expr::FVarId,
+                crate::lean::compiler::lcnf::basic::FunDecl,
+            >,
+        ) -> crate::lean_std::data::hash_map::basic::HashMap<
+            crate::lean::expr::FVarId,
+            crate::lean::compiler::lcnf::basic::FunDecl,
+        >,
+    ) -> Self;
     /// `funDeclsImpure`
     fn fun_decls_impure(
         &self,
@@ -195,6 +265,20 @@ pub trait LCtxApi: Sized {
     fn with_fun_decls_impure(
         self,
         v: crate::lean_std::data::hash_map::basic::HashMap<
+            crate::lean::expr::FVarId,
+            crate::lean::compiler::lcnf::basic::FunDecl,
+        >,
+    ) -> Self;
+    /// `{ self with funDeclsImpure := f self.funDeclsImpure }`, in place: the field is taken out of the object
+    /// (copied first only when shared), so `f` gets it exclusive when nothing else holds it.
+    fn update_fun_decls_impure(
+        self,
+        f: impl FnOnce(
+            crate::lean_std::data::hash_map::basic::HashMap<
+                crate::lean::expr::FVarId,
+                crate::lean::compiler::lcnf::basic::FunDecl,
+            >,
+        ) -> crate::lean_std::data::hash_map::basic::HashMap<
             crate::lean::expr::FVarId,
             crate::lean::compiler::lcnf::basic::FunDecl,
         >,
@@ -274,6 +358,24 @@ impl LCtxApi for LCtx {
         }
         lean_obj::Lean::from_obj(o)
     }
+    fn update_params_pure(
+        self,
+        f: impl FnOnce(
+            crate::lean_std::data::hash_map::basic::HashMap<
+                crate::lean::expr::FVarId,
+                crate::lean::compiler::lcnf::basic::Param,
+            >,
+        ) -> crate::lean_std::data::hash_map::basic::HashMap<
+            crate::lean::expr::FVarId,
+            crate::lean::compiler::lcnf::basic::Param,
+        >,
+    ) -> Self {
+        let mut o = self.into_obj();
+        let v = o.make_mut().expect("a constructor").take(0);
+        let v = lean_obj::Value::into_obj(f(lean_obj::Value::from_obj(v)));
+        o.make_mut().expect("a constructor").set(0, v);
+        lean_obj::Lean::from_obj(o)
+    }
     fn params_impure(
         &self,
     ) -> &crate::lean_std::data::hash_map::basic::HashMap<
@@ -302,6 +404,24 @@ impl LCtxApi for LCtx {
             let mut m = o.make_mut().expect("a constructor");
             m.set(1, lean_obj::Value::into_obj(v));
         }
+        lean_obj::Lean::from_obj(o)
+    }
+    fn update_params_impure(
+        self,
+        f: impl FnOnce(
+            crate::lean_std::data::hash_map::basic::HashMap<
+                crate::lean::expr::FVarId,
+                crate::lean::compiler::lcnf::basic::Param,
+            >,
+        ) -> crate::lean_std::data::hash_map::basic::HashMap<
+            crate::lean::expr::FVarId,
+            crate::lean::compiler::lcnf::basic::Param,
+        >,
+    ) -> Self {
+        let mut o = self.into_obj();
+        let v = o.make_mut().expect("a constructor").take(1);
+        let v = lean_obj::Value::into_obj(f(lean_obj::Value::from_obj(v)));
+        o.make_mut().expect("a constructor").set(1, v);
         lean_obj::Lean::from_obj(o)
     }
     fn let_decls_pure(
@@ -334,6 +454,24 @@ impl LCtxApi for LCtx {
         }
         lean_obj::Lean::from_obj(o)
     }
+    fn update_let_decls_pure(
+        self,
+        f: impl FnOnce(
+            crate::lean_std::data::hash_map::basic::HashMap<
+                crate::lean::expr::FVarId,
+                crate::lean::compiler::lcnf::basic::LetDecl,
+            >,
+        ) -> crate::lean_std::data::hash_map::basic::HashMap<
+            crate::lean::expr::FVarId,
+            crate::lean::compiler::lcnf::basic::LetDecl,
+        >,
+    ) -> Self {
+        let mut o = self.into_obj();
+        let v = o.make_mut().expect("a constructor").take(2);
+        let v = lean_obj::Value::into_obj(f(lean_obj::Value::from_obj(v)));
+        o.make_mut().expect("a constructor").set(2, v);
+        lean_obj::Lean::from_obj(o)
+    }
     fn let_decls_impure(
         &self,
     ) -> &crate::lean_std::data::hash_map::basic::HashMap<
@@ -362,6 +500,24 @@ impl LCtxApi for LCtx {
             let mut m = o.make_mut().expect("a constructor");
             m.set(3, lean_obj::Value::into_obj(v));
         }
+        lean_obj::Lean::from_obj(o)
+    }
+    fn update_let_decls_impure(
+        self,
+        f: impl FnOnce(
+            crate::lean_std::data::hash_map::basic::HashMap<
+                crate::lean::expr::FVarId,
+                crate::lean::compiler::lcnf::basic::LetDecl,
+            >,
+        ) -> crate::lean_std::data::hash_map::basic::HashMap<
+            crate::lean::expr::FVarId,
+            crate::lean::compiler::lcnf::basic::LetDecl,
+        >,
+    ) -> Self {
+        let mut o = self.into_obj();
+        let v = o.make_mut().expect("a constructor").take(3);
+        let v = lean_obj::Value::into_obj(f(lean_obj::Value::from_obj(v)));
+        o.make_mut().expect("a constructor").set(3, v);
         lean_obj::Lean::from_obj(o)
     }
     fn fun_decls_pure(
@@ -394,6 +550,24 @@ impl LCtxApi for LCtx {
         }
         lean_obj::Lean::from_obj(o)
     }
+    fn update_fun_decls_pure(
+        self,
+        f: impl FnOnce(
+            crate::lean_std::data::hash_map::basic::HashMap<
+                crate::lean::expr::FVarId,
+                crate::lean::compiler::lcnf::basic::FunDecl,
+            >,
+        ) -> crate::lean_std::data::hash_map::basic::HashMap<
+            crate::lean::expr::FVarId,
+            crate::lean::compiler::lcnf::basic::FunDecl,
+        >,
+    ) -> Self {
+        let mut o = self.into_obj();
+        let v = o.make_mut().expect("a constructor").take(4);
+        let v = lean_obj::Value::into_obj(f(lean_obj::Value::from_obj(v)));
+        o.make_mut().expect("a constructor").set(4, v);
+        lean_obj::Lean::from_obj(o)
+    }
     fn fun_decls_impure(
         &self,
     ) -> &crate::lean_std::data::hash_map::basic::HashMap<
@@ -422,6 +596,24 @@ impl LCtxApi for LCtx {
             let mut m = o.make_mut().expect("a constructor");
             m.set(5, lean_obj::Value::into_obj(v));
         }
+        lean_obj::Lean::from_obj(o)
+    }
+    fn update_fun_decls_impure(
+        self,
+        f: impl FnOnce(
+            crate::lean_std::data::hash_map::basic::HashMap<
+                crate::lean::expr::FVarId,
+                crate::lean::compiler::lcnf::basic::FunDecl,
+            >,
+        ) -> crate::lean_std::data::hash_map::basic::HashMap<
+            crate::lean::expr::FVarId,
+            crate::lean::compiler::lcnf::basic::FunDecl,
+        >,
+    ) -> Self {
+        let mut o = self.into_obj();
+        let v = o.make_mut().expect("a constructor").take(5);
+        let v = lean_obj::Value::into_obj(f(lean_obj::Value::from_obj(v)));
+        o.make_mut().expect("a constructor").set(5, v);
         lean_obj::Lean::from_obj(o)
     }
 }
