@@ -465,8 +465,11 @@ fn run_corpus(a: &CorpusArgs) -> Result<(), String> {
         .filter(|p| !resumed.iter().any(|r| r.key == p.key()))
         .cloned()
         .collect();
-    // Fetch and prepare ahead of the builds, `fetch_jobs` at once.
+    // Fetch and prepare ahead of the builds, `fetch_jobs` at once, at most `fetch_jobs + 1`
+    // packages ahead of the build (a prepared tree can hold gigabytes: Mathlib's cache).
     let (tx, rx) = std::sync::mpsc::channel::<(usize, Result<Prepared, String>)>();
+    let gate = std::sync::Arc::new((std::sync::Mutex::new(0usize), std::sync::Condvar::new()));
+    let prep_gate = gate.clone();
     let pkgs = todo.clone();
     let prep_cache = cache.clone();
     let prep_ref = reference.clone();
@@ -474,6 +477,7 @@ fn run_corpus(a: &CorpusArgs) -> Result<(), String> {
     let fetch_jobs = a.fetch_jobs.max(1);
     let preparer = std::thread::spawn(move || {
         let next = std::sync::atomic::AtomicUsize::new(0);
+        let ahead = fetch_jobs + 1;
         std::thread::scope(|s| {
             for _ in 0..fetch_jobs {
                 s.spawn(|| {
@@ -481,6 +485,13 @@ fn run_corpus(a: &CorpusArgs) -> Result<(), String> {
                         let i = next.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
                         if i >= pkgs.len() {
                             break;
+                        }
+                        {
+                            let (started, cv) = &*prep_gate;
+                            let mut n = started.lock().unwrap();
+                            while i >= *n + ahead {
+                                n = cv.wait(n).unwrap();
+                            }
                         }
                         let p = &pkgs[i];
                         let logs = prep_out.join(p.key());
@@ -513,6 +524,11 @@ fn run_corpus(a: &CorpusArgs) -> Result<(), String> {
         let prepared = ready[i]
             .take()
             .unwrap_or_else(|| Err("preparation stopped".into()));
+        {
+            let (started, cv) = &*gate;
+            *started.lock().unwrap() = i + 1;
+            cv.notify_all();
+        }
         let result = run_package(
             a,
             pkg,
