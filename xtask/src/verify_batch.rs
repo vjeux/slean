@@ -148,7 +148,8 @@ fn run_cold(
     Ok((wall, rs))
 }
 
-/// The end-to-end batch: small files in three header groups (none, `import Lean`, `import Std`),
+/// The end-to-end batch: small files in four header groups (none, `import Lean`, `import Std`, and a
+/// module that does not exist),
 /// with errors, `sorry`, parse errors, unsolved goals, output and same-named declarations in
 /// different files.
 fn e2e_files() -> Vec<(&'static str, &'static str)> {
@@ -157,6 +158,11 @@ fn e2e_files() -> Vec<(&'static str, &'static str)> {
         ("wrong", "theorem b : 1 + 1 = 3 := rfl\n"),
         ("sorry", "theorem c : True := sorry\n"),
         ("foo1", "def foo := 1\ntheorem d : foo = 1 := rfl\n"),
+        // A header that does not import: every file of its group fails, no other (FR2).
+        (
+            "missing-import",
+            "import Nonexistent.Module\ntheorem z : 1 = 1 := rfl\n",
+        ),
         ("foo2", "def foo := 2\ntheorem e : foo = 2 := rfl\n"),
         (
             "lean",
@@ -279,8 +285,8 @@ fn test(a: &crate::util::Args) -> Result<(), String> {
         format!("{results:?}"),
     );
     check(
-        "three header groups".into(),
-        stderr.contains("3 header group(s)"),
+        "four header groups".into(),
+        stderr.contains("4 header group(s)"),
         stderr.clone(),
     );
     for (k, (id, code)) in files.iter().enumerate() {
