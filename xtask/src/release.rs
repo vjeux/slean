@@ -1,5 +1,5 @@
 //! `cargo xtask release` (spec 035): slean's release archives, the toolchains `elan` installs as
-//! `vjeux/slean:v4.36.0-slean.N`, built, verified and published from our own machines, never by
+//! `vjeux/slean:v4.36.0-slean.<major>.<minor>.<patch>`, built, verified and published from our own machines, never by
 //! GitHub Actions.
 //!
 //! `build` stages a self-contained toolchain and writes it as a `.tar.zst` archive with its
@@ -20,13 +20,13 @@ use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
 pub const USAGE: &str =
-    "  release build --tag v4.36.0-slean.N [--profile pgo|release] [--toolchain DIR] [--stock DIR]
+    "  release build --tag v4.36.0-slean.X.Y.Z [--profile pgo|release] [--toolchain DIR] [--stock DIR]
                 [--out DIR] [--jobs N]
       Packages slean for elan (spec 035): the stock Lean v4.36.0 toolchain (--stock, default
       elan's) with every file materialized (no hard links, no symlink leaving its directory),
       slean's lean, lake, leanc, leanchecker, leanexport and leanir in place of Lean's (symbol
       tables stripped) and slean-release.json, written as
-      OUT/slean-4.36.0-slean.N-<elan target>.tar.zst and its .sha256 (OUT: target/slean-release).
+      OUT/slean-4.36.0-slean.X.Y.Z-<elan target>.tar.zst and its .sha256 (OUT: target/slean-release).
       The binaries come from --toolchain (a release-profile toolchain), else from a build run here
       (`xtask slean --pgo`, or `--lto` for --profile release) with the build machine's paths
       remapped out of them. Never runs gh.
@@ -138,11 +138,12 @@ impl Platform {
     }
 }
 
-/// A release tag, `v<lean version>-slean.<N>` (spec 035 FR2).
+/// A release tag, `v<lean version>-slean.<major>.<minor>.<patch>` (spec 035 FR2, DEC-1).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Tag {
     pub lean: String,
-    pub n: u32,
+    /// slean's own version: major, minor, patch.
+    pub version: [u32; 3],
 }
 
 fn is_number(s: &str) -> bool {
@@ -151,24 +152,45 @@ fn is_number(s: &str) -> bool {
 
 impl Tag {
     pub fn parse(s: &str) -> Result<Tag, String> {
-        let bad =
-            || format!("{s}: a release tag is v<lean version>-slean.<N>, N from 1 (spec 035 FR2)");
+        let bad = || {
+            format!(
+                "{s}: a release tag is v<lean version>-slean.<major>.<minor>.<patch>, e.g. v{LEAN_VERSION}-slean.1.0.0 (spec 035 FR2)"
+            )
+        };
         let rest = s.strip_prefix('v').ok_or_else(bad)?;
-        let (lean, n) = rest.split_once("-slean.").ok_or_else(bad)?;
-        let parts: Vec<&str> = lean.split('.').collect();
-        if parts.len() != 3 || !parts.iter().all(|p| is_number(p)) || !is_number(n) || n == "0" {
-            return Err(bad());
-        }
+        let (lean, version) = rest.split_once("-slean.").ok_or_else(bad)?;
+        let three = |v: &str| -> Option<[u32; 3]> {
+            let parts: Vec<&str> = v.split('.').collect();
+            if parts.len() != 3 || !parts.iter().all(|p| is_number(p)) {
+                return None;
+            }
+            Some([
+                parts[0].parse().ok()?,
+                parts[1].parse().ok()?,
+                parts[2].parse().ok()?,
+            ])
+        };
+        three(lean).ok_or_else(bad)?;
         Ok(Tag {
             lean: lean.to_string(),
-            n: n.parse().map_err(|_| bad())?,
+            version: three(version).ok_or_else(bad)?,
         })
     }
+    /// slean's version, `<major>.<minor>.<patch>`.
+    pub fn slean_version(&self) -> String {
+        let [a, b, c] = self.version;
+        format!("{a}.{b}.{c}")
+    }
     pub fn name(&self) -> String {
-        format!("v{}-slean.{}", self.lean, self.n)
+        format!("v{}-slean.{}", self.lean, self.slean_version())
     }
     pub fn stem(&self, p: Platform) -> String {
-        format!("slean-{}-slean.{}-{}", self.lean, self.n, p.informal())
+        format!(
+            "slean-{}-slean.{}-{}",
+            self.lean,
+            self.slean_version(),
+            p.informal()
+        )
     }
     pub fn archive(&self, p: Platform) -> String {
         format!("{}.tar.zst", self.stem(p))
@@ -554,7 +576,7 @@ fn machine_dirs() -> Vec<PathBuf> {
 fn build(args: &Args) -> Result<(), String> {
     let tag = Tag::parse(
         args.value("tag")
-            .ok_or("release build: --tag v4.36.0-slean.N is required")?,
+            .ok_or("release build: --tag v4.36.0-slean.X.Y.Z is required")?,
     )?;
     if tag.lean != LEAN_VERSION {
         return Err(format!(
@@ -1316,7 +1338,7 @@ fn verify(args: &Args) -> Result<(), String> {
         .unwrap_or_default()
         .to_string();
     let (tag, platform) = parse_archive_name(&name).ok_or_else(|| {
-        format!("{name}: not slean-<lean>-slean.<N>-<elan target>.tar.zst (spec 035 FR3)")
+        format!("{name}: not slean-<lean>-slean.<major>.<minor>.<patch>-<elan target>.tar.zst (spec 035 FR3)")
     })?;
     let t0 = Instant::now();
     let mut steps = Vec::new();
@@ -1537,7 +1559,7 @@ pub fn plan_draft(
             )
         } else {
             format!(
-                "{} is published and immutable (spec 035 FR2): release the next N",
+                "{} is published and immutable (spec 035 FR2): release a new version",
                 tag.name()
             )
         });
@@ -1883,7 +1905,7 @@ mod tests {
     use std::io::Cursor;
 
     fn tag1() -> Tag {
-        Tag::parse("v4.36.0-slean.1").unwrap()
+        Tag::parse("v4.36.0-slean.1.0.0").unwrap()
     }
 
     /// spec 035 FR5: on macOS the smoke checks run under a profile that denies every hidden directory,
@@ -1901,25 +1923,35 @@ mod tests {
         );
     }
 
-    /// spec 035 FR2: tags are `v<lean version>-slean.<N>`, N from 1, no leading zeros.
+    /// spec 035 FR2 (DEC-1): tags are `v<lean version>-slean.<major>.<minor>.<patch>`, three
+    /// non-negative integers without leading zeros; the single-integer `slean.<N>` is refused.
     #[test]
     fn tags_follow_the_release_scheme() {
         let t = tag1();
         assert_eq!(
-            (t.lean.as_str(), t.n, t.name()),
-            ("4.36.0", 1, "v4.36.0-slean.1".to_string())
+            (t.lean.as_str(), t.version, t.name()),
+            ("4.36.0", [1, 0, 0], "v4.36.0-slean.1.0.0".to_string())
         );
-        assert_eq!(Tag::parse("v4.36.0-slean.12").unwrap().n, 12);
+        let t = Tag::parse("v4.36.0-slean.0.12.3").unwrap();
+        assert_eq!(
+            (t.version, t.slean_version()),
+            ([0, 12, 3], "0.12.3".to_string())
+        );
         for bad in [
-            "4.36.0-slean.1",
+            "v4.36.0-slean.1",
+            "v4.36.0-slean.12",
+            "v4.36.0-slean.1.0",
+            "v4.36.0-slean.1.0.0.0",
+            "v4.36.0-slean.01.0.0",
+            "v4.36.0-slean.1.a.0",
+            "v4.36.0-slean.1..0",
+            "v4.36.0-slean.1.0.0-rc1",
+            "4.36.0-slean.1.0.0",
             "v4.36.0",
-            "v4.36.0-slean.0",
-            "v4.36.0-slean.01",
-            "v4.36-slean.1",
-            "v4.36.0-slean.1a",
+            "v4.36-slean.1.0.0",
             "v4.36.0-slean.",
-            "v4.36.0-rc1-slean.1",
-            "v04.36.0-slean.1",
+            "v4.36.0-rc1-slean.1.0.0",
+            "v04.36.0-slean.1.0.0",
         ] {
             assert!(Tag::parse(bad).is_err(), "{bad}");
         }
@@ -1932,11 +1964,11 @@ mod tests {
         let t = tag1();
         assert_eq!(
             t.archive(Platform::Linux),
-            "slean-4.36.0-slean.1-linux.tar.zst"
+            "slean-4.36.0-slean.1.0.0-linux.tar.zst"
         );
         assert_eq!(
             t.archive(Platform::DarwinAarch64),
-            "slean-4.36.0-slean.1-darwin_aarch64.tar.zst"
+            "slean-4.36.0-slean.1.0.0-darwin_aarch64.tar.zst"
         );
         let assets = vec![
             SUMS.to_string(),
@@ -1962,7 +1994,7 @@ mod tests {
         }
         assert_eq!(parse_archive_name("lean-4.36.0-linux.tar.zst"), None);
         assert_eq!(
-            parse_archive_name("slean-4.36.0-slean.1-linux.tar.gz"),
+            parse_archive_name("slean-4.36.0-slean.1.0.0-linux.tar.gz"),
             None
         );
     }
@@ -2189,7 +2221,7 @@ mod tests {
         let mut remote = Remote::default();
         let acts = plan_draft(&remote, &t, DEFAULT_REPO, &c).unwrap();
         assert!(
-            matches!(&acts[..], [Action::CreateDraft { notes, .. }] if notes.contains("vjeux/slean:v4.36.0-slean.1"))
+            matches!(&acts[..], [Action::CreateDraft { notes, .. }] if notes.contains("vjeux/slean:v4.36.0-slean.1.0.0"))
         );
         apply(&mut remote, &t, &acts, "");
         let sums_file = PathBuf::from("/tmp/x/SHA256SUMS");
@@ -2323,7 +2355,10 @@ mod tests {
         ];
         for a in &all {
             let argv = gh_argv(a, "vjeux/slean", &t);
-            assert_eq!(&argv[..3], ["release", argv[1].as_str(), "v4.36.0-slean.1"]);
+            assert_eq!(
+                &argv[..3],
+                ["release", argv[1].as_str(), "v4.36.0-slean.1.0.0"]
+            );
             assert!(["create", "upload", "edit"].contains(&argv[1].as_str()));
             assert!(argv.iter().any(|s| s == "vjeux/slean"));
             assert!(
