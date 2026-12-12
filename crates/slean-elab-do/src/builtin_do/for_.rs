@@ -616,6 +616,11 @@ fn q_item(q: &Q, e: Syntax) -> Syntax {
 
 /// `expandDoFor`: a `for` over several collections or a pattern, as `for x in xs` loops over
 /// streams.
+#[lean_obj::builtin_macro(
+    "Lean.Parser.Term.doFor",
+    decl = "Lean.Elab.Do.expandDoFor",
+    lean_src = "Lean/Elab/BuiltinDo/For.lean:24"
+)]
 pub fn expand_do_for(
     stx: Syntax,
     ctx: &lean_types::init::prelude::Context,

@@ -1425,6 +1425,11 @@ pub fn elab_do_erased(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<E
 
 /// `expandDoErasedArrow`: `erased $[mut]? x $[: t]? ← rhs` is
 /// `do let y $[: t]? ← rhs; erased $[mut]? x := y`.
+#[lean_obj::builtin_macro(
+    "Lean.Parser.Term.doErasedArrow",
+    decl = "Lean.Elab.Do.expandDoErasedArrow",
+    lean_src = "Lean/Elab/BuiltinDo/Let.lean:202"
+)]
 pub fn expand_do_erased_arrow(
     stx: Syntax,
     ctx: &lean_types::init::prelude::Context,
