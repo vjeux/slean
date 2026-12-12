@@ -506,29 +506,52 @@ pub struct BranchOutcome {
     pub child: Option<ProofState>,
 }
 
-/// Parses a candidate in the `tactic` category of `env`; `tac₁; tac₂` and other tactic
-/// sequences parse as the parenthesized sequence `(tac₁; tac₂)`.
-fn parse_tactic(
-    env: &LeanEnvironment,
-    candidate: &str,
-) -> Result<lean_types::init::prelude::Syntax, String> {
-    let parse = |s: &str| {
+/// A parsed candidate: its syntax and the text the syntax's positions refer to.
+struct ParsedCandidate {
+    stx: lean_types::init::prelude::Syntax,
+    /// The candidate's lines inside a `by` block (`by` on line 1, each line indented by two),
+    /// for a candidate of several lines; `None`: the candidate itself.
+    wrapped: Option<String>,
+}
+
+/// Parses a candidate tactic. One line: a tactic (category `tactic`), else a parenthesized
+/// sequence. Several lines: a tactic block, parsed as the body of `by` with the lines indented,
+/// so that a line starting at the block's column starts a new tactic (`·` bullets included)
+/// instead of continuing the term of the line above.
+fn parse_tactic(env: &LeanEnvironment, candidate: &str) -> Result<ParsedCandidate, String> {
+    let parse = |category: &str, s: &str| {
         lean_calls::lean::parser::extension::run_parser_category(
             env.clone(),
-            crate::support::name(&["tactic"]),
+            crate::support::name(&[category]),
             LString::new(s),
             LString::new("<candidate>"),
         )
     };
-    let first: Except<LString, lean_types::init::prelude::Syntax> = parse(candidate);
-    let first_err = match first.view() {
-        ExceptView::Ok { a0 } => return Ok(a0.clone()),
-        ExceptView::Error { a0 } => a0.as_str().to_string(),
+    let ok = |e: Except<LString, lean_types::init::prelude::Syntax>| match e.view() {
+        ExceptView::Ok { a0 } => Ok(a0.clone()),
+        ExceptView::Error { a0 } => Err(a0.as_str().to_string()),
         _ => unreachable!(),
     };
-    match parse(&format!("({candidate})")).view() {
-        ExceptView::Ok { a0 } => Ok(a0.clone()),
-        _ => Err(first_err),
+    if candidate.trim_end().contains('\n') {
+        let lines: Vec<String> = candidate.lines().map(|l| format!("  {l}")).collect();
+        let wrapped = format!("by\n{}", lines.join("\n"));
+        if let Ok(by) = ok(parse("term", &wrapped)) {
+            let by_kind = crate::support::name(&["Lean", "Parser", "Term", "byTactic"]);
+            if lean_calls::init::prelude::get_kind(by.clone()) == by_kind {
+                return Ok(ParsedCandidate {
+                    stx: lean_calls::init::prelude::get_arg(&by, &Nat::small(1)),
+                    wrapped: Some(wrapped),
+                });
+            }
+        }
+    }
+    let first_err = match ok(parse("tactic", candidate)) {
+        Ok(stx) => return Ok(ParsedCandidate { stx, wrapped: None }),
+        Err(e) => e,
+    };
+    match ok(parse("tactic", &format!("({candidate})"))) {
+        Ok(stx) => Ok(ParsedCandidate { stx, wrapped: None }),
+        Err(_) => Err(first_err),
     }
 }
 
@@ -682,7 +705,7 @@ pub fn run_candidate(
         ..Default::default()
     };
     let env = parent.core_state.get().env().clone();
-    let stx = match parse_tactic(&env, candidate) {
+    let parsed = match parse_tactic(&env, candidate) {
         Ok(s) => s,
         Err(e) => {
             out.error = Some(format!("parse error: {e}"));
@@ -690,6 +713,7 @@ pub fn run_candidate(
             return BranchOutcome { out, child: None };
         }
     };
+    let (stx, wrapped) = (parsed.stx, parsed.wrapped);
     let core_ctx = parent.core_ctx.get().clone();
     let options = core_ctx.to_cold().options().clone();
     let max_hb = max_heartbeats_of(&options, opts.max_heartbeats);
@@ -699,7 +723,7 @@ pub fn run_candidate(
         .clone()
         .with_file_name(LString::new("<candidate>"))
         .with_file_map(lean_calls::lean::data::position::of_string(LString::new(
-            candidate,
+            wrapped.as_deref().unwrap_or(candidate),
         )))
         .with_max_heartbeats(max_hb.clone());
     if let Some(tk) = cancel {
@@ -842,10 +866,18 @@ pub fn run_candidate(
             MessageSeverity::Warning => "warning",
             _ => "information",
         };
+        // Positions in the candidate: a `by` block's body is one line down and two columns in.
+        let (mut line, mut column) = (
+            msg.pos().line().to_small().unwrap_or(0) as u64,
+            msg.pos().column().to_small().unwrap_or(0) as u64,
+        );
+        if wrapped.is_some() {
+            (line, column) = (line.saturating_sub(1).max(1), column.saturating_sub(2));
+        }
         out.messages.push(MessageOut {
             severity,
-            line: msg.pos().line().to_small().unwrap_or(0) as u64,
-            column: msg.pos().column().to_small().unwrap_or(0) as u64,
+            line,
+            column,
             text: lean_calls::lean::message::message_data_to_string(msg.data().clone())
                 .as_str()
                 .to_string(),

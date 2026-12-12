@@ -273,6 +273,8 @@ fn e2e_candidates() -> Vec<Vec<&'static str>> {
             "constructor",
             "exact ⟨hp, hq⟩",
             "constructor <;> assumption",
+            "constructor\n· exact hp\n· exact hq",
+            "refine ⟨?_, ?_⟩\n· exact hq\n· exact hq",
             "exact hp",
         ],
         vec!["rfl", "decide", "simp", "norm_num"],
@@ -511,6 +513,13 @@ fn run_test(
             );
         }
         if i == 1 {
+            // FR3: a candidate of several lines is a tactic block: bullets start new tactics.
+            c.check(
+                "a multi-line candidate with bullets is a tactic block",
+                closed(&par, "constructor\n· exact hp\n· exact hq")
+                    && result_of(&par, "refine ⟨?_, ?_⟩\n· exact hq\n· exact hq")["ok"] == false,
+                || par.to_string(),
+            );
             // FR7: child snapshots, recursively.
             let r = result_of(&par, "constructor").clone();
             let child = r["childSnapshotId"]
