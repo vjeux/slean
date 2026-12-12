@@ -184,15 +184,20 @@ pub fn mod2_shift(i: usize, shift: usize) -> usize {
 pub fn mk_empty_array() -> LArray<Obj> {
     LArray::new()
 }
-/// `empty`.
+/// `PersistentArray.empty`: a closed term in Lean, built once here and shared (an update copies
+/// it, as it copies Lean's).
 pub fn empty() -> PArr {
-    PArr::mk(
-        PNode::from_obj(mk_node(LArray::new())),
-        LArray::new(),
-        nat(0),
-        INIT_SHIFT,
-        nat(0),
-    )
+    static EMPTY: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| {
+        PArr::mk(
+            PNode::from_obj(mk_node(LArray::new())),
+            LArray::new(),
+            nat(0),
+            INIT_SHIFT,
+            nat(0),
+        )
+        .into_obj()
+    });
+    PArr::from_obj(EMPTY.get().clone())
 }
 /// `isEmpty a`.
 pub fn is_empty(a: &PArr) -> bool {

@@ -22,6 +22,16 @@ type CoreResult<T> = Result<T, Exception>;
 /// `DeclExtState pu`: `PHashMap Name (Decl pu)`.
 type DeclExtState = lean_types::lean::data::persistent_hash_map::PersistentHashMap<Name, Obj>;
 
+/// `Inhabited (DeclExtState pu)`'s `{}`, the extension getters' default: a closed term in Lean,
+/// built once here (an empty `PHashMap` is an allocation, and every declaration lookup passes it).
+static EMPTY_DECL_EXT_STATE: lean_obj::LeanLazy<Obj> =
+    lean_obj::LeanLazy::new(|| DeclExtState::empty().into_obj());
+
+/// [`EMPTY_DECL_EXT_STATE`] as the getters' `Inhabited` argument.
+fn empty_state_inst() -> lean_types::init::prelude::Inhabited<Obj> {
+    lean_types::init::prelude::Inhabited::<Obj>::from_obj(EMPTY_DECL_EXT_STATE.get().clone())
+}
+
 /// The recording key of a `DeclExt` or `SigExt` (a `PersistentEnvExtension`): the name of its
 /// `toEnvExtension`.
 fn persistent_fp(ext: &Obj) -> Fp {
@@ -111,7 +121,7 @@ fn find_entry_native<T: Value>(
     };
     type State = lean_types::lean::data::persistent_hash_map::PersistentHashMap<Name, Obj>;
     let pext = environment::PersistentEnvExtension::<Obj, Obj, Obj>::cast_ref(ext);
-    let inst = lean_types::init::prelude::Inhabited::<Obj>::from_obj(State::empty().into_obj());
+    let inst = empty_state_inst();
     let header = env.base().private().header().as_obj();
     let key = (header.addr(), ext.addr(), NKey(n.clone()));
     let cached = IMPORTED.with(|c| c.borrow().get(&key).cloned());
@@ -247,8 +257,7 @@ pub fn get_impure_signature(m: &mut CoreM<'_>, decl_name: Name) -> CoreResult<LO
 /// they look up.
 fn local_state(env: &LeanEnvironment, ext: Option<&Obj>) -> DeclExtState {
     use lean_types::lean::environment::{EnvExtensionApi as _, PersistentEnvExtensionApi as _};
-    let inst =
-        lean_types::init::prelude::Inhabited::<Obj>::from_obj(DeclExtState::empty().into_obj());
+    let inst = empty_state_inst();
     let s = unrecorded(|| match ext {
         Some(ext) => {
             let pext = environment::PersistentEnvExtension::<Obj, Obj, Obj>::cast_ref(ext);
@@ -732,8 +741,7 @@ pub fn get_local_impure_decls(m: &mut CoreM<'_>) -> CoreResult<lean_obj::LArray<
     use lean_types::lean::environment::EnvExtensionApi as _;
     use slean_core::rt::core_m::CoreOps as _;
     let e = environment::EnvExtension::<Obj>::from_obj(IMPURE_EXT.get().as_obj().clone());
-    let inst =
-        lean_types::init::prelude::Inhabited::<Obj>::from_obj(DeclExtState::empty().into_obj());
+    let inst = empty_state_inst();
     let st = lean_calls::lean::environment::get_state_unsafe::<Obj>(
         &inst,
         &e,

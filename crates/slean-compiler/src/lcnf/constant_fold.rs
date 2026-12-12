@@ -58,16 +58,19 @@ fn get_folders(m: &mut lean_types::monad::CoreM<'_>) -> Res<Obj> {
     };
     use lean_types::{Prod, ProdApi as _};
     use slean_core::rt::core_m::CoreOps as _;
+    // `Inhabited (List FolderEntry × SMap Name Folder)`: `([], {})`, for the getter's panic path:
+    // a closed term in Lean, built once here (an empty `SMap` is three allocations, and every
+    // simp step's constant folding reads the folders)
+    static DEFAULT: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| {
+        Prod::<Obj, Obj>::new(Obj::boxed(0), SMap::<Name, Obj>::empty().into_obj()).into_obj()
+    });
     let ext = FOLDER_EXT.get();
     let mode = PersistentEnvExtension::<Obj, Obj, Obj>::cast_ref(ext)
         .to_env_extension()
         .async_mode()
         .clone()
         .into_obj();
-    // `Inhabited (List FolderEntry × SMap Name Folder)`: `([], {})`, for the getter's panic path
-    let default =
-        Prod::<Obj, Obj>::new(Obj::boxed(0), SMap::<Name, Obj>::empty().into_obj()).into_obj();
-    let st = persistent_get_state(default, ext, m.env(), &mode, Obj::boxed(0), 0);
+    let st = persistent_get_state(DEFAULT.get().clone(), ext, m.env(), &mode, Obj::boxed(0), 0);
     Ok(Prod::<Obj, Obj>::from_obj(st).snd().clone())
 }
 
