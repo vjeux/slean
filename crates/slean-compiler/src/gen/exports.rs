@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 5ad2bccbfd0e285c
+//! ports.txt fingerprint: 041e06e1e33895f7
 
 lean_obj::export! {
     module lean_compiler_lcnf = "Lean.Compiler.LCNF";
