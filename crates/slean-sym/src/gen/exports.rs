@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 25119f3795cfbcd6
+//! ports.txt fingerprint: 5b15b02895d33f0f
 
 lean_obj::export! {
     module lean_cadical = "Lean.Cadical";
@@ -56,12 +56,15 @@ lean_obj::export! {
         l_Lean_Cadical_instDecidableEqState_decEq___boxed(O, O) -> O; // Lean.Cadical.instDecidableEqState.decEq (boxed)
         l_Lean_Cadical_instDecidableEqStatus(u8, u8) -> u8; // Lean.Cadical.instDecidableEqStatus def (UInt8, UInt8) : UInt8
         l_Lean_Cadical_instDecidableEqStatus___boxed(O, O) -> O; // Lean.Cadical.instDecidableEqStatus (boxed)
-        l_Lean_Cadical_instHashableState_hash(u16) -> u64; // Lean.Cadical.instHashableState.hash def (UInt16) : UInt64
-        l_Lean_Cadical_instHashableState_hash___boxed(O) -> O; // Lean.Cadical.instHashableState.hash (boxed)
     ];
-    aliases [l_Lean_Cadical_instHashableState];
+    aliases [];
     globals [];
     scalar_globals [l_Lean_Cadical_State_adding: u16, l_Lean_Cadical_State_configuring: u16, l_Lean_Cadical_State_deleting: u16, l_Lean_Cadical_State_inconclusive: u16, l_Lean_Cadical_State_initializing: u16, l_Lean_Cadical_State_satisfied: u16, l_Lean_Cadical_State_solving: u16, l_Lean_Cadical_State_steady: u16, l_Lean_Cadical_State_unsatisfied: u16, l_Lean_Cadical_instInhabitedState: u16, l_Lean_Cadical_instInhabitedState_default: u16, l_Lean_Cadical_instInhabitedStatus: u8, l_Lean_Cadical_instInhabitedStatus_default: u8, l___private_Lean_Cadical_Basic_0__Lean_Cadical_State_invalid: u16, l___private_Lean_Cadical_Basic_0__Lean_Cadical_State_ready: u16, l___private_Lean_Cadical_Basic_0__Lean_Cadical_State_valid: u16];
+    port "Lean.Cadical.instHashableState.hash" = crate::derived::lean_cadical_inst_hashable_state_hash {
+        fn l_Lean_Cadical_instHashableState_hash(x0: u16) -> u64;
+        boxed l_Lean_Cadical_instHashableState_hash___boxed;
+    }
+    global l_Lean_Cadical_instHashableState = crate::derived::lean_cadical_inst_hashable_state;
     port "Lean.Cadical.instHashableStatus.hash" = crate::derived::lean_cadical_inst_hashable_status_hash {
         fn l_Lean_Cadical_instHashableStatus_hash(x0: u8 as lean_types::lean::cadical::basic::Status) -> u64;
         boxed l_Lean_Cadical_instHashableStatus_hash___boxed;

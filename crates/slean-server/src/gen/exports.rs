@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 55c016c62f76af19
+//! ports.txt fingerprint: c7a36814b869011b
 
 lean_obj::export! {
     module lean_compiler_ir_emitllvm = "Lean.Compiler.IR.EmitLLVM";
@@ -3413,18 +3413,24 @@ lean_obj::export! {
         l_Lean_Lsp_RpcWireFormat_v1_elim___boxed(O, O, O, O) -> O; // Lean.Lsp.RpcWireFormat.v1.elim (boxed)
         l_Lean_Lsp_RpcWireFormat_v1_elim___redArg(O) -> O; // Lean.Lsp.RpcWireFormat.v1.elim._redArg def (@& TObject) : TObject
         l_Lean_Lsp_RpcWireFormat_v1_elim___redArg___boxed(O) -> O; // Lean.Lsp.RpcWireFormat.v1.elim._redArg (boxed)
-        l_Lean_Lsp_instBEqRpcRef_beq(usize, usize) -> u8; // Lean.Lsp.instBEqRpcRef.beq def (USize, USize) : UInt8
-        l_Lean_Lsp_instBEqRpcRef_beq___boxed(O, O) -> O; // Lean.Lsp.instBEqRpcRef.beq (boxed)
-        l_Lean_Lsp_instHashableRpcRef_hash(usize) -> u64; // Lean.Lsp.instHashableRpcRef.hash def (USize) : UInt64
-        l_Lean_Lsp_instHashableRpcRef_hash___boxed(O) -> O; // Lean.Lsp.instHashableRpcRef.hash (boxed)
         l_Lean_Server_instInhabitedWithRpcRef(O, O) -> O; // Lean.Server.instInhabitedWithRpcRef def (Erased, TObject) : Object
         l_Lean_Server_instInhabitedWithRpcRef___redArg(O) -> O; // Lean.Server.instInhabitedWithRpcRef._redArg def (TObject) : Object
         l_Lean_Server_instInhabitedWithRpcRef_default(O, O) -> O; // Lean.Server.instInhabitedWithRpcRef.default def (Erased, TObject) : Object
         l_Lean_Server_instInhabitedWithRpcRef_default___redArg(O) -> O; // Lean.Server.instInhabitedWithRpcRef.default._redArg def (TObject) : Object
     ];
-    aliases [l_Lean_Lsp_instBEqRpcRef, l_Lean_Lsp_instHashableRpcRef];
+    aliases [];
     globals [l_Lean_Server_freshWithRpcRefId];
     scalar_globals [l_Lean_Lsp_instInhabitedRpcRef: usize, l_Lean_Lsp_instInhabitedRpcRef_default: usize];
+    port "Lean.Lsp.instBEqRpcRef.beq" = crate::derived::lean_lsp_inst_beq_rpc_ref_beq {
+        fn l_Lean_Lsp_instBEqRpcRef_beq(x0: usize, x1: usize) -> bool;
+        boxed l_Lean_Lsp_instBEqRpcRef_beq___boxed;
+    }
+    global l_Lean_Lsp_instBEqRpcRef = crate::derived::lean_lsp_inst_beq_rpc_ref;
+    port "Lean.Lsp.instHashableRpcRef.hash" = crate::derived::lean_lsp_inst_hashable_rpc_ref_hash {
+        fn l_Lean_Lsp_instHashableRpcRef_hash(x0: usize) -> u64;
+        boxed l_Lean_Lsp_instHashableRpcRef_hash___boxed;
+    }
+    global l_Lean_Lsp_instHashableRpcRef = crate::derived::lean_lsp_inst_hashable_rpc_ref;
     port "Lean.Lsp.instFromJsonRpcWireFormat.fromJson" = crate::derived::lean_lsp_inst_from_json_rpc_wire_format_from_json {
         fn l_Lean_Lsp_instFromJsonRpcWireFormat_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::Boxed<lean_types::lean::server::rpc::basic::RpcWireFormat>>;
     }
