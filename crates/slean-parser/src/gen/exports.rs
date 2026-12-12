@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 3155f6364dde4f99
+//! ports.txt fingerprint: f32ab9b4f70a0aff
 
 lean_obj::export! {
     module lean_docstring_extension = "Lean.DocString.Extension";
@@ -473,6 +473,10 @@ lean_obj::export! {
         boxed l_Lean_validateBuiltinDocString___boxed;
     }
     global l___private_Lean_DocString_Links_0__Lean_fallbackManualRoot = crate::safe::links::fallback_manual_root;
+    port "List.forIn'.loop._at_.Std.DHashMap.Internal.Raw₀.Const.insertMany._at_._private.Lean.DocString.Links.0.Lean.domainMap.spec_0.spec_1._redArg" = crate::safe::links::domain_map_insert_many_loop {
+        fn l_List_forIn_x27_loop___at___00Std_DHashMap_Internal_Raw_u2080_Const_insertMany___at___00__private_Lean_DocString_Links_0__Lean_domainMap_spec__0_spec__1___redArg(x0: &lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_List_forIn_x27_loop___at___00Std_DHashMap_Internal_Raw_u2080_Const_insertMany___at___00__private_Lean_DocString_Links_0__Lean_domainMap_spec__0_spec__1___redArg___boxed;
+    }
     global l_Lean_errorExplanationManualDomain = crate::safe::links::error_explanation_manual_domain;
     global l_Lean_manualDomains = crate::safe::links::manual_domains;
     port "_private.Lean.DocString.Links.0.Lean.initFn._@.Lean.DocString.Links.3730308748._hygCtx._hyg.2" = crate::safe::links::init_fn_manual_root {

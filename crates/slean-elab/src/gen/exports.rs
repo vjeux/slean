@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 6f5a24437660b289
+//! ports.txt fingerprint: acfd0fe3be46c015
 
 lean_obj::export! {
     module lean_elab = "Lean.Elab";
@@ -9730,6 +9730,14 @@ lean_obj::export! {
     port "Lean.Elab.Term.instMonadBacktrackSavedStateTermElabM._lam_0" = crate::term::term_elab_m::inst_monad_backtrack_restore_state {
         fn l_Lean_Elab_Term_instMonadBacktrackSavedStateTermElabM___lam__0(x0: lean_obj::Obj, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_obj::Obj via lean_types::monad::TermM<'_>;
         boxed l_Lean_Elab_Term_instMonadBacktrackSavedStateTermElabM___lam__0___boxed;
+    }
+    port "Lean.Elab.Tactic.instToSnapshotTreeTacticFinishedSnapshot._lam_0" = crate::term::term_elab_m::inst_to_snapshot_tree_tactic_finished_snapshot_lam_0 {
+        fn l_Lean_Elab_Tactic_instToSnapshotTreeTacticFinishedSnapshot___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Elab_Tactic_instToSnapshotTreeTacticFinishedSnapshot___lam__0___boxed;
+    }
+    port "Lean.Elab.Tactic.instToSnapshotTreeTacticFinishedSnapshot._lam_1" = crate::term::term_elab_m::inst_to_snapshot_tree_tactic_finished_snapshot_lam_1 {
+        fn l_Lean_Elab_Tactic_instToSnapshotTreeTacticFinishedSnapshot___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Elab_Tactic_instToSnapshotTreeTacticFinishedSnapshot___lam__1___boxed;
     }
     port "_private.Lean.Elab.Term.TermElabM.0.Lean.Elab.Term.elabTermAux" = crate::term::term_elab_m::elab_term_aux {
         fn l___private_Lean_Elab_Term_TermElabM_0__Lean_Elab_Term_elabTermAux(x0: lean_types::Option<lean_types::lean::expr::Expr>, x1: bool, x2: bool, x3: lean_types::init::prelude::Syntax, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::TermM<'_>;
