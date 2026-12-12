@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 23caaa819cd8cb7b
+//! ports.txt fingerprint: a6916dc90a97bdc3
 
 lean_obj::export! {
     module lean_compiler_ir_emitllvm = "Lean.Compiler.IR.EmitLLVM";
@@ -5343,6 +5343,26 @@ lean_obj::export! {
     port "_private.Lean.Widget.UserWidget.0.Lean.Widget.initFn._@.Lean.Widget.UserWidget.915949662._hygCtx._hyg.2" = crate::server_startup::init_fn_rpc_get_widgets {
         fn l___private_Lean_Widget_UserWidget_0__Lean_Widget_initFn_00___x40_Lean_Widget_UserWidget_915949662____hygCtx___hyg_2_(x0: void) -> eio ();
         boxed l___private_Lean_Widget_UserWidget_0__Lean_Widget_initFn_00___x40_Lean_Widget_UserWidget_915949662____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Widget.UserWidget.0.Lean.Widget.initFn._@.Lean.Widget.UserWidget.1579414551._hygCtx._hyg.2" = crate::server_startup::init_fn_widget_module_attr {
+        fn l___private_Lean_Widget_UserWidget_0__Lean_Widget_initFn_00___x40_Lean_Widget_UserWidget_1579414551____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::attributes::AttributeImpl;
+        boxed l___private_Lean_Widget_UserWidget_0__Lean_Widget_initFn_00___x40_Lean_Widget_UserWidget_1579414551____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Widget.UserWidget.0.Lean.Widget.initFn._lam_0._@.Lean.Widget.UserWidget.1579414551._hygCtx._hyg.2" = crate::server_startup::widget_module_attr_erase {
+        fn l___private_Lean_Widget_UserWidget_0__Lean_Widget_initFn___lam__0_00___x40_Lean_Widget_UserWidget_1579414551____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: slot, x3: slot cell, x4: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+        boxed l___private_Lean_Widget_UserWidget_0__Lean_Widget_initFn___lam__0_00___x40_Lean_Widget_UserWidget_1579414551____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Widget.UserWidget.0.Lean.Widget.initFn._lam_2._@.Lean.Widget.UserWidget.1579414551._hygCtx._hyg.2" = crate::server_startup::widget_module_add_body {
+        fn l___private_Lean_Widget_UserWidget_0__Lean_Widget_initFn___lam__2_00___x40_Lean_Widget_UserWidget_1579414551____hygCtx___hyg_2_(x0: u8, x1: lean_obj::Obj, x2: u8, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: lean_obj::Obj, x6: u8, x7: lean_obj::Obj, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Widget_UserWidget_0__Lean_Widget_initFn___lam__2_00___x40_Lean_Widget_UserWidget_1579414551____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Widget.UserWidget.0.Lean.Widget.initFn._lam_3._@.Lean.Widget.UserWidget.1579414551._hygCtx._hyg.2" = crate::server_startup::widget_module_attr_add {
+        fn l___private_Lean_Widget_UserWidget_0__Lean_Widget_initFn___lam__3_00___x40_Lean_Widget_UserWidget_1579414551____hygCtx___hyg_2_(x0: u8, x1: u8, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: lean_obj::Obj, x6: lean_obj::Obj, x7: lean_obj::Obj, x8: u8, x9: slot, x10: slot cell, x11: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+        boxed l___private_Lean_Widget_UserWidget_0__Lean_Widget_initFn___lam__3_00___x40_Lean_Widget_UserWidget_1579414551____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Widget.UserWidget.0.Lean.Widget.initFn._lam_4._@.Lean.Widget.UserWidget.1579414551._hygCtx._hyg.2" = crate::server_startup::widget_module_lam_4 {
+        fn l___private_Lean_Widget_UserWidget_0__Lean_Widget_initFn___lam__4_00___x40_Lean_Widget_UserWidget_1579414551____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: u8, x2: lean_obj::Obj, x3: void) -> lean_obj::Obj;
+        boxed l___private_Lean_Widget_UserWidget_0__Lean_Widget_initFn___lam__4_00___x40_Lean_Widget_UserWidget_1579414551____hygCtx___hyg_2____boxed;
     }
     global l_Lean_Widget_instRpcEncodableGetWidgetsResponse = crate::gen_constants::c_l_lean_widget_instrpcencodablegetwidgetsresponse;
     global l_Lean_Widget_instRpcEncodablePanelWidgetInstance = crate::gen_constants::c_l_lean_widget_instrpcencodablepanelwidgetinstance;

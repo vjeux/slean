@@ -32,13 +32,13 @@ use lean_types::prelude::*;
 use lean_types::{Boxed, List, Prod};
 use std::cmp::Ordering;
 
-type Hash = Boxed<u64>;
+pub(crate) type Hash = Boxed<u64>;
 
-fn cmp_hash(a: &Hash, b: &Hash) -> Ordering {
+pub(crate) fn cmp_hash(a: &Hash, b: &Hash) -> Ordering {
     a.get().cmp(&b.get())
 }
 
-fn builtin_modules_ref() -> LeanRef<TreeMap<Hash, Prod<Name, Module>>> {
+pub(crate) fn builtin_modules_ref() -> LeanRef<TreeMap<Hash, Prod<Name, Module>>> {
     LeanRef::new(uw_calls::BUILTIN_MODULES_REF.get().clone())
         .expect("builtinModulesRef is an IO.Ref")
 }
@@ -91,7 +91,7 @@ pub fn eval_panel_widgets(m: &mut MetaM<'_>) -> Result<Vec<WidgetInstance>, Exce
 }
 
 /// `moduleRegistry.getState env`.
-fn module_registry_state(
+pub(crate) fn module_registry_state(
     env: lean_types::lean::environment::LeanEnvironment,
 ) -> TreeMap<Hash, Prod<Name, Expr>> {
     use lean_types::lean::environment::{
