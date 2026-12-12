@@ -1,0 +1,7 @@
+{"module": "Lean.Server.Rpc.RequestHandling", "symbols": [
+{"boxed":null,"by_library":{"Lean":3,"ProofWidgets":1},"decl":"Lean.Server.Rpc.RequestHandling","form":"init","modules":4,"references":4,"symbol":"initialize_Lean_Server_Rpc_RequestHandling"},
+{"boxed":"l_Lean_Server_existsBuiltinRpcProcedure___boxed","by_library":{"ProofWidgets":2},"decl":"Lean.Server.existsBuiltinRpcProcedure","form":"call","modules":1,"references":2,"symbol":"l_Lean_Server_existsBuiltinRpcProcedure"},
+{"boxed":"l_Lean_Server_registerRpcProcedure___boxed","by_library":{"ProofWidgets":1},"decl":"Lean.Server.registerRpcProcedure","form":"call","modules":1,"references":1,"symbol":"l_Lean_Server_registerRpcProcedure"},
+{"boxed":null,"by_library":{"ProofWidgets":1},"decl":"Lean.Server.userRpcProcedures","form":"global","modules":1,"references":1,"symbol":"l_Lean_Server_userRpcProcedures"},
+{"boxed":null,"by_library":{"Lean":9},"decl":"_private.Lean.Server.Rpc.RequestHandling.0.Lean.Server.builtinRpcProcedures","form":"global","modules":2,"references":9,"symbol":"l___private_Lean_Server_Rpc_RequestHandling_0__Lean_Server_builtinRpcProcedures"}
+]}

@@ -1,0 +1,435 @@
+//! [`Local`]: a single-threaded overlay on a [`Frozen`] store.
+
+use crate::hash::lean_string_hash;
+use crate::ids::*;
+use crate::mdata::{self, KVMap, SyntaxNode};
+use crate::node::*;
+use crate::store::{BoxEntry, Frozen, ListEntry, StrEntry};
+use crate::terms::{Env, Terms, TermsMut, big_nat_hash, levels_hash_flags};
+use hashbrown::HashTable;
+use num_bigint::BigUint;
+
+/// A per-worker store layered on a shared [`Frozen`] base.
+///
+/// Interning first looks the object up in the base (without locks), so an object that
+/// exists in the base keeps its base id; new objects get local ids (top bit set).
+/// [`Local::clear`] drops every local object at once, invalidating local ids.
+pub struct Local<'a> {
+    base: &'a Frozen,
+    names: Vec<NameNode>,
+    name_idx: HashTable<u32>,
+    strs: Vec<StrEntry>,
+    str_idx: HashTable<u32>,
+    levels: Vec<LevelNode>,
+    level_idx: HashTable<u32>,
+    lists: Vec<ListEntry>,
+    list_idx: HashTable<u32>,
+    exprs: Vec<ExprNode>,
+    expr_idx: HashTable<u32>,
+    nats: Vec<BoxEntry<BigUint>>,
+    nat_idx: HashTable<u32>,
+    mdatas: Vec<BoxEntry<KVMap>>,
+    mdata_idx: HashTable<u32>,
+    syntaxes: Vec<BoxEntry<SyntaxNode>>,
+    syntax_idx: HashTable<u32>,
+}
+
+// SAFETY: the raw pointers in the entries point to heap objects owned by this overlay.
+unsafe impl Send for Local<'_> {}
+
+#[inline(always)]
+fn local_index(id: u32) -> usize {
+    (id & !LOCAL_BIT) as usize
+}
+
+impl<'a> Local<'a> {
+    /// An empty overlay on `base`.
+    pub fn new(base: &'a Frozen) -> Local<'a> {
+        Local {
+            base,
+            names: Vec::new(),
+            name_idx: HashTable::new(),
+            strs: Vec::new(),
+            str_idx: HashTable::new(),
+            levels: Vec::new(),
+            level_idx: HashTable::new(),
+            lists: Vec::new(),
+            list_idx: HashTable::new(),
+            exprs: Vec::new(),
+            expr_idx: HashTable::new(),
+            nats: Vec::new(),
+            nat_idx: HashTable::new(),
+            mdatas: Vec::new(),
+            mdata_idx: HashTable::new(),
+            syntaxes: Vec::new(),
+            syntax_idx: HashTable::new(),
+        }
+    }
+
+    /// The shared base.
+    pub fn base(&self) -> &'a Frozen {
+        self.base
+    }
+
+    /// The number of local expressions.
+    pub fn num_local_exprs(&self) -> usize {
+        self.exprs.len()
+    }
+
+    /// An estimate of the heap bytes held by local objects.
+    pub fn local_bytes(&self) -> usize {
+        self.exprs.capacity() * std::mem::size_of::<ExprNode>()
+            + self.expr_idx.capacity() * 5
+            + self.levels.capacity() * std::mem::size_of::<LevelNode>()
+            + self.names.capacity() * std::mem::size_of::<NameNode>()
+    }
+
+    /// Drops every local object. Every local id handed out before becomes invalid.
+    pub fn clear(&mut self) {
+        self.free_heap();
+        self.names.clear();
+        self.name_idx.clear();
+        self.strs.clear();
+        self.str_idx.clear();
+        self.levels.clear();
+        self.level_idx.clear();
+        self.lists.clear();
+        self.list_idx.clear();
+        self.exprs.clear();
+        self.expr_idx.clear();
+        self.nats.clear();
+        self.nat_idx.clear();
+        self.mdatas.clear();
+        self.mdata_idx.clear();
+        self.syntaxes.clear();
+        self.syntax_idx.clear();
+    }
+
+    fn free_heap(&mut self) {
+        // SAFETY: the overlay owns these entries; the vectors are cleared right after.
+        unsafe {
+            for e in &self.strs {
+                e.free();
+            }
+            for e in &self.lists {
+                e.free();
+            }
+            for e in &self.nats {
+                e.free();
+            }
+            for e in &self.mdatas {
+                e.free();
+            }
+            for e in &self.syntaxes {
+                e.free();
+            }
+        }
+    }
+
+    fn push<T>(v: &mut Vec<T>, x: T) -> u32 {
+        let i = v.len();
+        assert!(i < LOCAL_BIT as usize - 1, "slean-term local store is full");
+        v.push(x);
+        i as u32 | LOCAL_BIT
+    }
+}
+
+impl Drop for Local<'_> {
+    fn drop(&mut self) {
+        self.free_heap();
+    }
+}
+
+impl Terms for Local<'_> {
+    #[inline(always)]
+    fn expr(&self, e: ExprId) -> &ExprNode {
+        if e.0 & LOCAL_BIT != 0 {
+            &self.exprs[local_index(e.0)]
+        } else {
+            self.base.data.exprs.get(e.0)
+        }
+    }
+    #[inline(always)]
+    fn level(&self, l: LevelId) -> &LevelNode {
+        if l.0 & LOCAL_BIT != 0 {
+            &self.levels[local_index(l.0)]
+        } else {
+            self.base.data.levels.get(l.0)
+        }
+    }
+    #[inline(always)]
+    fn name(&self, n: NameId) -> &NameNode {
+        if n.0 & LOCAL_BIT != 0 {
+            &self.names[local_index(n.0)]
+        } else {
+            self.base.data.names.get(n.0)
+        }
+    }
+    #[inline(always)]
+    fn str(&self, s: StrId) -> &str {
+        if s.0 & LOCAL_BIT != 0 {
+            self.strs[local_index(s.0)].as_str()
+        } else {
+            self.base.data.str(s)
+        }
+    }
+    #[inline(always)]
+    fn levels(&self, ls: LevelsId) -> &[LevelId] {
+        if ls.0 & LOCAL_BIT != 0 {
+            self.lists[local_index(ls.0)].as_slice()
+        } else {
+            self.base.data.levels(ls)
+        }
+    }
+    #[inline(always)]
+    fn nat(&self, n: NatId) -> &BigUint {
+        if n.0 & LOCAL_BIT != 0 {
+            self.nats[local_index(n.0)].get()
+        } else {
+            self.base.data.nats.get(n.0).get()
+        }
+    }
+    #[inline(always)]
+    fn mdata(&self, m: MDataId) -> &KVMap {
+        if m.0 & LOCAL_BIT != 0 {
+            self.mdatas[local_index(m.0)].get()
+        } else {
+            self.base.data.mdatas.get(m.0).get()
+        }
+    }
+    #[inline(always)]
+    fn syntax(&self, s: SyntaxId) -> &SyntaxNode {
+        if s.0 & LOCAL_BIT != 0 {
+            self.syntaxes[local_index(s.0)].get()
+        } else {
+            self.base.data.syntaxes.get(s.0).get()
+        }
+    }
+    #[inline(always)]
+    fn str_hash(&self, s: StrId) -> u64 {
+        if s.0 & LOCAL_BIT != 0 {
+            self.strs[local_index(s.0)].hash
+        } else {
+            self.base.data.strs.get(s.0).hash
+        }
+    }
+    #[inline(always)]
+    fn levels_info(&self, ls: LevelsId) -> (u64, u8) {
+        let e = if ls.0 & LOCAL_BIT != 0 {
+            &self.lists[local_index(ls.0)]
+        } else {
+            self.base.data.lists.get(ls.0)
+        };
+        (e.hash, e.flags)
+    }
+    #[inline(always)]
+    fn nat_hash(&self, n: NatId) -> u64 {
+        if n.0 & LOCAL_BIT != 0 {
+            self.nats[local_index(n.0)].hash
+        } else {
+            self.base.data.nats.get(n.0).hash
+        }
+    }
+    #[inline(always)]
+    fn mdata_hash(&self, m: MDataId) -> u64 {
+        if m.0 & LOCAL_BIT != 0 {
+            self.mdatas[local_index(m.0)].hash
+        } else {
+            self.base.data.mdatas.get(m.0).hash
+        }
+    }
+    #[inline(always)]
+    fn syntax_hash(&self, s: SyntaxId) -> u64 {
+        if s.0 & LOCAL_BIT != 0 {
+            self.syntaxes[local_index(s.0)].hash
+        } else {
+            self.base.data.syntaxes.get(s.0).hash
+        }
+    }
+}
+
+impl TermsMut for Local<'_> {
+    fn intern_str(&mut self, s: &str) -> StrId {
+        let hash = lean_string_hash(s);
+        if let Some(id) = self.base.find_str(s, hash) {
+            return id;
+        }
+        let strs = &self.strs;
+        if let Some(&id) = self
+            .str_idx
+            .find(hash, |&id| strs[local_index(id)].as_str() == s)
+        {
+            return StrId(id);
+        }
+        let id = Self::push(&mut self.strs, StrEntry::new(s));
+        let strs = &self.strs;
+        self.str_idx
+            .insert_unique(hash, id, |&id| strs[local_index(id)].hash);
+        StrId(id)
+    }
+
+    fn intern_name(&mut self, v: NameView) -> NameId {
+        let node = match v {
+            NameView::Anonymous => return NameId::ANONYMOUS,
+            NameView::Str(p, s) => NameNode {
+                kind: crate::node::NAME_STR,
+                prefix: p.0,
+                payload: u64::from(s.0),
+                hash: crate::hash::name_str_hash(self.name(p).hash, self.str_hash(s)),
+            },
+            NameView::Num(p, n) => NameNode {
+                kind: crate::node::NAME_NUM,
+                prefix: p.0,
+                payload: n,
+                hash: crate::hash::name_num_hash(self.name(p).hash, n),
+            },
+        };
+        let base_children = node.prefix & LOCAL_BIT == 0
+            && (node.kind != crate::node::NAME_STR || (node.payload as u32) & LOCAL_BIT == 0);
+        if base_children && let Some(id) = self.base.find_name(&node) {
+            return id;
+        }
+        let names = &self.names;
+        if let Some(&id) = self
+            .name_idx
+            .find(node.hash, |&id| names[local_index(id)].same(&node))
+        {
+            return NameId(id);
+        }
+        let id = Self::push(&mut self.names, node);
+        let names = &self.names;
+        self.name_idx
+            .insert_unique(node.hash, id, |&id| names[local_index(id)].hash);
+        NameId(id)
+    }
+
+    fn intern_level(&mut self, v: LevelView) -> LevelId {
+        let node = LevelNode::build(
+            v,
+            |l| {
+                let n = self.level(l);
+                (n.hash, n.flags)
+            },
+            |n| self.name(n).hash,
+        );
+        let base_children = match node.kind {
+            LevelKind::Max | LevelKind::IMax => (node.a | node.b) & LOCAL_BIT == 0,
+            _ => node.a & LOCAL_BIT == 0,
+        };
+        if base_children && let Some(id) = self.base.find_level(&node) {
+            return id;
+        }
+        let levels = &self.levels;
+        if let Some(&id) = self
+            .level_idx
+            .find(node.hash, |&id| levels[local_index(id)].same(&node))
+        {
+            return LevelId(id);
+        }
+        let id = Self::push(&mut self.levels, node);
+        let levels = &self.levels;
+        self.level_idx
+            .insert_unique(node.hash, id, |&id| levels[local_index(id)].hash);
+        LevelId(id)
+    }
+
+    fn intern_levels(&mut self, ls: &[LevelId]) -> LevelsId {
+        let (hash, flags) = levels_hash_flags(self, ls);
+        if ls.iter().all(|l| !l.is_local())
+            && let Some(id) = self.base.find_levels(ls, hash)
+        {
+            return id;
+        }
+        let lists = &self.lists;
+        if let Some(&id) = self
+            .list_idx
+            .find(hash, |&id| lists[local_index(id)].as_slice() == ls)
+        {
+            return LevelsId(id);
+        }
+        let id = Self::push(&mut self.lists, ListEntry::new(ls, hash, flags));
+        let lists = &self.lists;
+        self.list_idx
+            .insert_unique(hash, id, |&id| lists[local_index(id)].hash);
+        LevelsId(id)
+    }
+
+    #[inline]
+    fn intern_expr(&mut self, v: ExprView) -> ExprId {
+        let node = ExprNode::build(v, &Env(&*self));
+        if node.children_are_base()
+            && let Some(id) = self.base.find_expr(&node)
+        {
+            return id;
+        }
+        let exprs = &self.exprs;
+        if let Some(&id) = self
+            .expr_idx
+            .find(node.hash, |&id| exprs[local_index(id)].same(&node))
+        {
+            return ExprId(id);
+        }
+        let id = Self::push(&mut self.exprs, node);
+        let exprs = &self.exprs;
+        self.expr_idx
+            .insert_unique(node.hash, id, |&id| exprs[local_index(id)].hash);
+        ExprId(id)
+    }
+
+    fn intern_big_nat(&mut self, n: BigUint) -> NatId {
+        let hash = big_nat_hash(&n);
+        if let Some(id) = self.base.find_nat(&n, hash) {
+            return id;
+        }
+        let nats = &self.nats;
+        if let Some(&id) = self
+            .nat_idx
+            .find(hash, |&id| *nats[local_index(id)].get() == n)
+        {
+            return NatId(id);
+        }
+        let id = Self::push(&mut self.nats, BoxEntry::new(n, hash));
+        let nats = &self.nats;
+        self.nat_idx
+            .insert_unique(hash, id, |&id| nats[local_index(id)].hash);
+        NatId(id)
+    }
+
+    fn intern_mdata(&mut self, m: KVMap) -> MDataId {
+        let hash = mdata::kvmap_hash(&m, &Env(&*self));
+        if let Some(id) = self.base.find_mdata(&m, hash) {
+            return id;
+        }
+        let ms = &self.mdatas;
+        if let Some(&id) = self
+            .mdata_idx
+            .find(hash, |&id| *ms[local_index(id)].get() == m)
+        {
+            return MDataId(id);
+        }
+        let id = Self::push(&mut self.mdatas, BoxEntry::new(m, hash));
+        let ms = &self.mdatas;
+        self.mdata_idx
+            .insert_unique(hash, id, |&id| ms[local_index(id)].hash);
+        MDataId(id)
+    }
+
+    fn intern_syntax(&mut self, s: SyntaxNode) -> SyntaxId {
+        let hash = mdata::syntax_hash(&s, &Env(&*self));
+        if let Some(id) = self.base.find_syntax(&s, hash) {
+            return id;
+        }
+        let ss = &self.syntaxes;
+        if let Some(&id) = self
+            .syntax_idx
+            .find(hash, |&id| *ss[local_index(id)].get() == s)
+        {
+            return SyntaxId(id);
+        }
+        let id = Self::push(&mut self.syntaxes, BoxEntry::new(s, hash));
+        let ss = &self.syntaxes;
+        self.syntax_idx
+            .insert_unique(hash, id, |&id| ss[local_index(id)].hash);
+        SyntaxId(id)
+    }
+}

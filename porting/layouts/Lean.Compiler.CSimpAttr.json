@@ -1,0 +1,4 @@
+{"module": "Lean.Compiler.CSimpAttr", "types": [
+{"ctors":[{"built_by":{"Lean.Compiler.CSimpAttr":3},"ctor":"Lean.Compiler.CSimp.Entry.mk","field_reads":{"fromDeclName":{"Lean.Compiler.CSimpAttr":1},"thmName":{"Lean.Compiler.CSimpAttr":2},"toDeclName":{"Lean.Compiler.CSimpAttr":1}},"fields":["fromDeclName","toDeclName","thmName"],"matched_by":{"Lean.Compiler.CSimpAttr":2}}],"type":"Lean.Compiler.CSimp.Entry"},
+{"ctors":[{"built_by":{"Lean.Compiler.CSimpAttr":5},"ctor":"Lean.Compiler.CSimp.State.mk","field_reads":{"map":{"Lean.Compiler.CSimpAttr":3,"Mathlib.Util.CompileInductive":1},"thmNames":{"Lean.Compiler.CSimpAttr":3}},"fields":["map","thmNames"],"matched_by":{"Lean.Compiler.CSimpAttr":4,"Mathlib.Util.CompileInductive":1}}],"type":"Lean.Compiler.CSimp.State"}
+]}

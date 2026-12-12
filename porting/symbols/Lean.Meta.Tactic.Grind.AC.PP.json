@@ -1,0 +1,4 @@
+{"module": "Lean.Meta.Tactic.Grind.AC.PP", "symbols": [
+{"boxed":null,"by_library":{"Lean":3},"decl":"Lean.Meta.Tactic.Grind.AC.PP","form":"init","modules":3,"references":3,"symbol":"initialize_Lean_Meta_Tactic_Grind_AC_PP"},
+{"boxed":"l_Lean_Meta_Grind_AC_pp_x3f___boxed","by_library":{"Lean":2},"decl":"Lean.Meta.Grind.AC.pp?","form":"call","modules":2,"references":2,"symbol":"l_Lean_Meta_Grind_AC_pp_x3f"}
+]}

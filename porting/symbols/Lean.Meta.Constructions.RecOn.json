@@ -1,0 +1,4 @@
+{"module": "Lean.Meta.Constructions.RecOn", "symbols": [
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Meta.Constructions.RecOn","form":"init","modules":1,"references":1,"symbol":"initialize_Lean_Meta_Constructions_RecOn"},
+{"boxed":"l_Lean_mkRecOn___boxed","by_library":{"Lean":1},"decl":"Lean.mkRecOn","form":"call","modules":1,"references":1,"symbol":"l_Lean_mkRecOn"}
+]}

@@ -1,0 +1,20 @@
+[package]
+name = "lean-obj"
+description = "The tier-1 core of SAFETY.md: Lean object handles with checked access, owned-only construction, make_mut, statics, typed values, monad handles with state guards, safe closures and the macros of the FFI glue. Every unsafe block carries a SAFETY comment; everything above this crate is safe Rust"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+slean-rt = { package = "slean-rt-core", path = "../slean-rt-core" }
+# graph: structural digests (slean-record's content versions).
+blake3 = { version = "1", features = ["pure"] }
+# import! (tier-2 glue, syntax by IR).
+lean-obj-macros = { path = "../lean-obj-macros" }
+
+[dev-dependencies]
+slean-rt = { package = "slean-rt-core", path = "../slean-rt-core", features = ["abi"] }
+# The runtime functions on the safe API (slean-rt-std: big Nat/Int arithmetic, strings, ...), whose
+# C entries the inline arithmetic of slean-rt-core calls; linked by the tests that use them.
+slean-rt-full = { package = "slean-rt", path = "../slean-rt", features = ["abi"] }

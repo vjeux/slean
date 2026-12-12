@@ -1,0 +1,942 @@
+//! Port of Lake's `Lake.DSL.Syntax` (`src/lake/Lake/DSL/Syntax.lean`): the syntax of
+//! `lakefile.lean` declarations, its `syntax` declarations as parser descriptions (from the
+//! compiled closed constants, `cargo xtask abi-gen --ir-resolve Lake.DSL.Syntax "" --rust`).
+//! The `Coe` instances into `Command` stay the original's. Lake code is not under a heartbeat
+//! budget.
+
+#![forbid(unsafe_code)]
+
+use super::decl_util::pd;
+use super::decl_util::{decl_val_do, ident_or_str, opt_config, simple_binder};
+use lean_types::init::prelude::ParserDescr;
+
+/// `Lake.DSL.depSpec`.
+pub fn dep_spec() -> ParserDescr {
+    pd::node_aq(
+        "depSpec",
+        "Lake.DSL.depSpec",
+        pd::and_then(
+            pd::and_then(
+                pd::and_then(
+                    pd::node_aq(
+                        "depName",
+                        "Lake.DSL.depName",
+                        pd::and_then(
+                            pd::optional(pd::unary(
+                                "atomic",
+                                pd::and_then(pd::constant("str"), pd::symbol(" / ")),
+                            )),
+                            ident_or_str(),
+                        ),
+                    ),
+                    pd::optional(pd::node_aq(
+                        "verClause",
+                        "Lake.DSL.verClause",
+                        pd::and_then(
+                            pd::symbol(" @ "),
+                            pd::node_aq(
+                                "verSpec",
+                                "Lake.DSL.verSpec",
+                                pd::and_then(
+                                    pd::optional(pd::non_reserved_symbol("git ", false)),
+                                    pd::cat("term", 1024),
+                                ),
+                            ),
+                        ),
+                    )),
+                ),
+                pd::optional(pd::node_aq(
+                    "fromClause",
+                    "Lake.DSL.fromClause",
+                    pd::and_then(
+                        pd::symbol(" from "),
+                        pd::node_aq(
+                            "fromSource",
+                            "Lake.DSL.fromSource",
+                            pd::or_else(
+                                pd::node_aq(
+                                    "fromGit",
+                                    "Lake.DSL.fromGit",
+                                    pd::and_then(
+                                        pd::and_then(
+                                            pd::and_then(
+                                                pd::non_reserved_symbol("git ", false),
+                                                pd::cat("term", 1024),
+                                            ),
+                                            pd::optional(pd::and_then(
+                                                pd::symbol("@"),
+                                                pd::cat("term", 1024),
+                                            )),
+                                        ),
+                                        pd::optional(pd::and_then(
+                                            pd::symbol("/"),
+                                            pd::cat("term", 0),
+                                        )),
+                                    ),
+                                ),
+                                pd::node_aq(
+                                    "fromPath",
+                                    "Lake.DSL.fromPath",
+                                    pd::and_then(
+                                        pd::optional(pd::non_reserved_symbol("copy ", false)),
+                                        pd::cat("term", 0),
+                                    ),
+                                ),
+                            ),
+                        ),
+                    ),
+                )),
+            ),
+            pd::optional(pd::node_aq(
+                "withClause",
+                "Lake.DSL.withClause",
+                pd::and_then(pd::symbol(" with "), pd::cat("term", 0)),
+            )),
+        ),
+    )
+}
+
+/// `Lake.DSL.fromClause`.
+pub fn from_clause() -> ParserDescr {
+    pd::node_aq(
+        "fromClause",
+        "Lake.DSL.fromClause",
+        pd::and_then(
+            pd::symbol(" from "),
+            pd::node_aq(
+                "fromSource",
+                "Lake.DSL.fromSource",
+                pd::or_else(
+                    pd::node_aq(
+                        "fromGit",
+                        "Lake.DSL.fromGit",
+                        pd::and_then(
+                            pd::and_then(
+                                pd::and_then(
+                                    pd::non_reserved_symbol("git ", false),
+                                    pd::cat("term", 1024),
+                                ),
+                                pd::optional(pd::and_then(pd::symbol("@"), pd::cat("term", 1024))),
+                            ),
+                            pd::optional(pd::and_then(pd::symbol("/"), pd::cat("term", 0))),
+                        ),
+                    ),
+                    pd::node_aq(
+                        "fromPath",
+                        "Lake.DSL.fromPath",
+                        pd::and_then(
+                            pd::optional(pd::non_reserved_symbol("copy ", false)),
+                            pd::cat("term", 0),
+                        ),
+                    ),
+                ),
+            ),
+        ),
+    )
+}
+
+/// `Lake.DSL.runIO`.
+pub fn run_io() -> ParserDescr {
+    pd::node(
+        "Lake.DSL.runIO",
+        1022,
+        pd::and_then(pd::symbol("run_io "), pd::constant("doSeq")),
+    )
+}
+
+/// `Lake.DSL.leanExeCommand`.
+pub fn lean_exe_command() -> ParserDescr {
+    pd::node(
+        "Lake.DSL.leanExeCommand",
+        1022,
+        pd::and_then(
+            pd::and_then(
+                pd::and_then(
+                    pd::and_then(
+                        pd::optional(pd::constant("docComment")),
+                        pd::optional(pd::parser("Lean.Parser.Term.attributes")),
+                    ),
+                    pd::symbol("lean_exe "),
+                ),
+                pd::optional(ident_or_str()),
+            ),
+            opt_config(),
+        ),
+    )
+}
+
+/// `Lake.DSL.requireDecl`.
+pub fn require_decl() -> ParserDescr {
+    pd::node(
+        "Lake.DSL.requireDecl",
+        1022,
+        pd::and_then(
+            pd::and_then(
+                pd::optional(pd::constant("docComment")),
+                pd::symbol("require "),
+            ),
+            pd::node_aq(
+                "depSpec",
+                "Lake.DSL.depSpec",
+                pd::and_then(
+                    pd::and_then(
+                        pd::and_then(
+                            pd::node_aq(
+                                "depName",
+                                "Lake.DSL.depName",
+                                pd::and_then(
+                                    pd::optional(pd::unary(
+                                        "atomic",
+                                        pd::and_then(pd::constant("str"), pd::symbol(" / ")),
+                                    )),
+                                    ident_or_str(),
+                                ),
+                            ),
+                            pd::optional(pd::node_aq(
+                                "verClause",
+                                "Lake.DSL.verClause",
+                                pd::and_then(
+                                    pd::symbol(" @ "),
+                                    pd::node_aq(
+                                        "verSpec",
+                                        "Lake.DSL.verSpec",
+                                        pd::and_then(
+                                            pd::optional(pd::non_reserved_symbol("git ", false)),
+                                            pd::cat("term", 1024),
+                                        ),
+                                    ),
+                                ),
+                            )),
+                        ),
+                        pd::optional(pd::node_aq(
+                            "fromClause",
+                            "Lake.DSL.fromClause",
+                            pd::and_then(
+                                pd::symbol(" from "),
+                                pd::node_aq(
+                                    "fromSource",
+                                    "Lake.DSL.fromSource",
+                                    pd::or_else(
+                                        pd::node_aq(
+                                            "fromGit",
+                                            "Lake.DSL.fromGit",
+                                            pd::and_then(
+                                                pd::and_then(
+                                                    pd::and_then(
+                                                        pd::non_reserved_symbol("git ", false),
+                                                        pd::cat("term", 1024),
+                                                    ),
+                                                    pd::optional(pd::and_then(
+                                                        pd::symbol("@"),
+                                                        pd::cat("term", 1024),
+                                                    )),
+                                                ),
+                                                pd::optional(pd::and_then(
+                                                    pd::symbol("/"),
+                                                    pd::cat("term", 0),
+                                                )),
+                                            ),
+                                        ),
+                                        pd::node_aq(
+                                            "fromPath",
+                                            "Lake.DSL.fromPath",
+                                            pd::and_then(
+                                                pd::optional(pd::non_reserved_symbol(
+                                                    "copy ", false,
+                                                )),
+                                                pd::cat("term", 0),
+                                            ),
+                                        ),
+                                    ),
+                                ),
+                            ),
+                        )),
+                    ),
+                    pd::optional(pd::node_aq(
+                        "withClause",
+                        "Lake.DSL.withClause",
+                        pd::and_then(pd::symbol(" with "), pd::cat("term", 0)),
+                    )),
+                ),
+            ),
+        ),
+    )
+}
+
+/// `Lake.DSL.verSpec`.
+pub fn ver_spec() -> ParserDescr {
+    pd::node_aq(
+        "verSpec",
+        "Lake.DSL.verSpec",
+        pd::and_then(
+            pd::optional(pd::non_reserved_symbol("git ", false)),
+            pd::cat("term", 1024),
+        ),
+    )
+}
+
+/// `Lake.DSL.packageCommand`.
+pub fn package_command() -> ParserDescr {
+    pd::node(
+        "Lake.DSL.packageCommand",
+        1022,
+        pd::and_then(
+            pd::and_then(
+                pd::and_then(
+                    pd::and_then(
+                        pd::optional(pd::constant("docComment")),
+                        pd::optional(pd::parser("Lean.Parser.Term.attributes")),
+                    ),
+                    pd::symbol("package "),
+                ),
+                pd::optional(ident_or_str()),
+            ),
+            opt_config(),
+        ),
+    )
+}
+
+/// `Lake.DSL.moduleTargetKeyLit`.
+pub fn module_target_key_lit() -> ParserDescr {
+    pd::node(
+        "Lake.DSL.moduleTargetKeyLit",
+        1024,
+        pd::and_then(
+            pd::and_then(
+                pd::and_then(pd::symbol("`+"), pd::constant("noWs")),
+                pd::constant("ident"),
+            ),
+            pd::unary(
+                "many",
+                pd::node_aq(
+                    "facetSuffix",
+                    "Lake.DSL.facetSuffix",
+                    pd::and_then(
+                        pd::unary(
+                            "atomic",
+                            pd::and_then(pd::symbol(":"), pd::constant("noWs")),
+                        ),
+                        pd::constant("ident"),
+                    ),
+                ),
+            ),
+        ),
+    )
+}
+
+/// `Lake.DSL.cmdDo`.
+pub fn cmd_do() -> ParserDescr {
+    pd::node_aq(
+        "cmdDo",
+        "Lake.DSL.cmdDo",
+        pd::or_else(
+            pd::unary(
+                "group",
+                pd::and_then(
+                    pd::symbol("do"),
+                    pd::unary("many1Indent", pd::cat("command", 0)),
+                ),
+            ),
+            pd::cat("command", 0),
+        ),
+    )
+}
+
+/// `Lake.DSL.packageTargetLit`.
+pub fn package_target_lit() -> ParserDescr {
+    pd::node_aq(
+        "packageTargetLit",
+        "Lake.DSL.packageTargetLit",
+        pd::and_then(
+            pd::optional(pd::unary(
+                "atomic",
+                pd::and_then(pd::symbol("+"), pd::constant("noWs")),
+            )),
+            pd::constant("ident"),
+        ),
+    )
+}
+
+/// `Lake.DSL.getConfig`.
+pub fn get_config() -> ParserDescr {
+    pd::node(
+        "Lake.DSL.getConfig",
+        1022,
+        pd::and_then(pd::symbol("get_config? "), pd::constant("ident")),
+    )
+}
+
+/// `Lake.DSL.packageFacetDecl`.
+pub fn package_facet_decl() -> ParserDescr {
+    pd::node(
+        "Lake.DSL.packageFacetDecl",
+        1022,
+        pd::and_then(
+            pd::and_then(
+                pd::and_then(
+                    pd::optional(pd::constant("docComment")),
+                    pd::optional(pd::parser("Lean.Parser.Term.attributes")),
+                ),
+                pd::symbol("package_facet "),
+            ),
+            pd::node_aq(
+                "buildDeclSig",
+                "Lake.DSL.buildDeclSig",
+                pd::and_then(
+                    pd::and_then(
+                        pd::and_then(
+                            ident_or_str(),
+                            pd::optional(pd::and_then(pd::constant("ppSpace"), simple_binder())),
+                        ),
+                        pd::parser("Lean.Parser.Term.typeSpec"),
+                    ),
+                    pd::parser("Lean.Parser.Command.declValSimple"),
+                ),
+            ),
+        ),
+    )
+}
+
+/// `Lake.DSL.postUpdateDecl`.
+pub fn post_update_decl() -> ParserDescr {
+    pd::node(
+        "Lake.DSL.postUpdateDecl",
+        1022,
+        pd::and_then(
+            pd::and_then(
+                pd::and_then(
+                    pd::and_then(
+                        pd::optional(pd::constant("docComment")),
+                        pd::optional(pd::parser("Lean.Parser.Term.attributes")),
+                    ),
+                    pd::symbol("post_update "),
+                ),
+                pd::optional(pd::and_then(pd::constant("ppSpace"), simple_binder())),
+            ),
+            pd::or_else(
+                pd::parser("Lean.Parser.Command.declValSimple"),
+                decl_val_do(),
+            ),
+        ),
+    )
+}
+
+/// `Lake.DSL.facetSuffix`.
+pub fn facet_suffix() -> ParserDescr {
+    pd::node_aq(
+        "facetSuffix",
+        "Lake.DSL.facetSuffix",
+        pd::and_then(
+            pd::unary(
+                "atomic",
+                pd::and_then(pd::symbol(":"), pd::constant("noWs")),
+            ),
+            pd::constant("ident"),
+        ),
+    )
+}
+
+/// `Lake.DSL.scriptDeclSpec`.
+pub fn script_decl_spec() -> ParserDescr {
+    pd::node_aq(
+        "scriptDeclSpec",
+        "Lake.DSL.scriptDeclSpec",
+        pd::and_then(
+            pd::and_then(
+                ident_or_str(),
+                pd::optional(pd::and_then(pd::constant("ppSpace"), simple_binder())),
+            ),
+            pd::or_else(
+                pd::parser("Lean.Parser.Command.declValSimple"),
+                decl_val_do(),
+            ),
+        ),
+    )
+}
+
+/// `Lake.DSL.inputDirCommand`.
+pub fn input_dir_command() -> ParserDescr {
+    pd::node(
+        "Lake.DSL.inputDirCommand",
+        1022,
+        pd::and_then(
+            pd::and_then(
+                pd::and_then(
+                    pd::and_then(
+                        pd::optional(pd::constant("docComment")),
+                        pd::optional(pd::parser("Lean.Parser.Term.attributes")),
+                    ),
+                    pd::symbol("input_dir "),
+                ),
+                pd::optional(ident_or_str()),
+            ),
+            opt_config(),
+        ),
+    )
+}
+
+/// `Lake.DSL.fromGit`.
+pub fn from_git() -> ParserDescr {
+    pd::node_aq(
+        "fromGit",
+        "Lake.DSL.fromGit",
+        pd::and_then(
+            pd::and_then(
+                pd::and_then(
+                    pd::non_reserved_symbol("git ", false),
+                    pd::cat("term", 1024),
+                ),
+                pd::optional(pd::and_then(pd::symbol("@"), pd::cat("term", 1024))),
+            ),
+            pd::optional(pd::and_then(pd::symbol("/"), pd::cat("term", 0))),
+        ),
+    )
+}
+
+/// `Lake.DSL.externLibCommand`.
+pub fn extern_lib_command() -> ParserDescr {
+    pd::node(
+        "Lake.DSL.externLibCommand",
+        1022,
+        pd::and_then(
+            pd::and_then(
+                pd::and_then(
+                    pd::optional(pd::constant("docComment")),
+                    pd::optional(pd::parser("Lean.Parser.Term.attributes")),
+                ),
+                pd::symbol("extern_lib "),
+            ),
+            pd::node_aq(
+                "externLibDeclSpec",
+                "Lake.DSL.externLibDeclSpec",
+                pd::and_then(
+                    pd::and_then(
+                        ident_or_str(),
+                        pd::optional(pd::and_then(pd::constant("ppSpace"), simple_binder())),
+                    ),
+                    pd::parser("Lean.Parser.Command.declValSimple"),
+                ),
+            ),
+        ),
+    )
+}
+
+/// `Lake.DSL.verLit`.
+pub fn ver_lit() -> ParserDescr {
+    pd::node(
+        "Lake.DSL.verLit",
+        1024,
+        pd::and_then(
+            pd::and_then(pd::symbol("v!"), pd::constant("noWs")),
+            pd::unary("interpolatedStr", pd::cat("term", 0)),
+        ),
+    )
+}
+
+/// `Lake.DSL.inputFileCommand`.
+pub fn input_file_command() -> ParserDescr {
+    pd::node(
+        "Lake.DSL.inputFileCommand",
+        1022,
+        pd::and_then(
+            pd::and_then(
+                pd::and_then(
+                    pd::and_then(
+                        pd::optional(pd::constant("docComment")),
+                        pd::optional(pd::parser("Lean.Parser.Term.attributes")),
+                    ),
+                    pd::symbol("input_file "),
+                ),
+                pd::optional(ident_or_str()),
+            ),
+            opt_config(),
+        ),
+    )
+}
+
+/// `Lake.DSL.fromSource`.
+pub fn from_source() -> ParserDescr {
+    pd::node_aq(
+        "fromSource",
+        "Lake.DSL.fromSource",
+        pd::or_else(
+            pd::node_aq(
+                "fromGit",
+                "Lake.DSL.fromGit",
+                pd::and_then(
+                    pd::and_then(
+                        pd::and_then(
+                            pd::non_reserved_symbol("git ", false),
+                            pd::cat("term", 1024),
+                        ),
+                        pd::optional(pd::and_then(pd::symbol("@"), pd::cat("term", 1024))),
+                    ),
+                    pd::optional(pd::and_then(pd::symbol("/"), pd::cat("term", 0))),
+                ),
+            ),
+            pd::node_aq(
+                "fromPath",
+                "Lake.DSL.fromPath",
+                pd::and_then(
+                    pd::optional(pd::non_reserved_symbol("copy ", false)),
+                    pd::cat("term", 0),
+                ),
+            ),
+        ),
+    )
+}
+
+/// `Lake.DSL.fromPath`.
+pub fn from_path() -> ParserDescr {
+    pd::node_aq(
+        "fromPath",
+        "Lake.DSL.fromPath",
+        pd::and_then(
+            pd::optional(pd::non_reserved_symbol("copy ", false)),
+            pd::cat("term", 0),
+        ),
+    )
+}
+
+/// `Lake.DSL.moduleFacetDecl`.
+pub fn module_facet_decl() -> ParserDescr {
+    pd::node(
+        "Lake.DSL.moduleFacetDecl",
+        1022,
+        pd::and_then(
+            pd::and_then(
+                pd::and_then(
+                    pd::optional(pd::constant("docComment")),
+                    pd::optional(pd::parser("Lean.Parser.Term.attributes")),
+                ),
+                pd::symbol("module_facet "),
+            ),
+            pd::node_aq(
+                "buildDeclSig",
+                "Lake.DSL.buildDeclSig",
+                pd::and_then(
+                    pd::and_then(
+                        pd::and_then(
+                            ident_or_str(),
+                            pd::optional(pd::and_then(pd::constant("ppSpace"), simple_binder())),
+                        ),
+                        pd::parser("Lean.Parser.Term.typeSpec"),
+                    ),
+                    pd::parser("Lean.Parser.Command.declValSimple"),
+                ),
+            ),
+        ),
+    )
+}
+
+/// `Lake.DSL.scriptDecl`.
+pub fn script_decl() -> ParserDescr {
+    pd::node(
+        "Lake.DSL.scriptDecl",
+        1022,
+        pd::and_then(
+            pd::and_then(
+                pd::and_then(
+                    pd::optional(pd::constant("docComment")),
+                    pd::optional(pd::parser("Lean.Parser.Term.attributes")),
+                ),
+                pd::symbol("script "),
+            ),
+            pd::node_aq(
+                "scriptDeclSpec",
+                "Lake.DSL.scriptDeclSpec",
+                pd::and_then(
+                    pd::and_then(
+                        ident_or_str(),
+                        pd::optional(pd::and_then(pd::constant("ppSpace"), simple_binder())),
+                    ),
+                    pd::or_else(
+                        pd::parser("Lean.Parser.Command.declValSimple"),
+                        decl_val_do(),
+                    ),
+                ),
+            ),
+        ),
+    )
+}
+
+/// `Lake.DSL.leanLibCommand`.
+pub fn lean_lib_command() -> ParserDescr {
+    pd::node(
+        "Lake.DSL.leanLibCommand",
+        1022,
+        pd::and_then(
+            pd::and_then(
+                pd::and_then(
+                    pd::and_then(
+                        pd::optional(pd::constant("docComment")),
+                        pd::optional(pd::parser("Lean.Parser.Term.attributes")),
+                    ),
+                    pd::symbol("lean_lib "),
+                ),
+                pd::optional(ident_or_str()),
+            ),
+            opt_config(),
+        ),
+    )
+}
+
+/// `Lake.DSL.nameConst`.
+pub fn name_const() -> ParserDescr {
+    pd::node("Lake.DSL.nameConst", 1024, pd::symbol("__name__"))
+}
+
+/// `Lake.DSL.libraryFacetDecl`.
+pub fn library_facet_decl() -> ParserDescr {
+    pd::node(
+        "Lake.DSL.libraryFacetDecl",
+        1022,
+        pd::and_then(
+            pd::and_then(
+                pd::and_then(
+                    pd::optional(pd::constant("docComment")),
+                    pd::optional(pd::parser("Lean.Parser.Term.attributes")),
+                ),
+                pd::symbol("library_facet "),
+            ),
+            pd::node_aq(
+                "buildDeclSig",
+                "Lake.DSL.buildDeclSig",
+                pd::and_then(
+                    pd::and_then(
+                        pd::and_then(
+                            ident_or_str(),
+                            pd::optional(pd::and_then(pd::constant("ppSpace"), simple_binder())),
+                        ),
+                        pd::parser("Lean.Parser.Term.typeSpec"),
+                    ),
+                    pd::parser("Lean.Parser.Command.declValSimple"),
+                ),
+            ),
+        ),
+    )
+}
+
+/// `Lake.DSL.externLibDeclSpec`.
+pub fn extern_lib_decl_spec() -> ParserDescr {
+    pd::node_aq(
+        "externLibDeclSpec",
+        "Lake.DSL.externLibDeclSpec",
+        pd::and_then(
+            pd::and_then(
+                ident_or_str(),
+                pd::optional(pd::and_then(pd::constant("ppSpace"), simple_binder())),
+            ),
+            pd::parser("Lean.Parser.Command.declValSimple"),
+        ),
+    )
+}
+
+/// `Lake.DSL.targetCommand`.
+pub fn target_command() -> ParserDescr {
+    pd::node(
+        "Lake.DSL.targetCommand",
+        1022,
+        pd::and_then(
+            pd::and_then(
+                pd::and_then(
+                    pd::optional(pd::constant("docComment")),
+                    pd::optional(pd::parser("Lean.Parser.Term.attributes")),
+                ),
+                pd::symbol("target "),
+            ),
+            pd::node_aq(
+                "buildDeclSig",
+                "Lake.DSL.buildDeclSig",
+                pd::and_then(
+                    pd::and_then(
+                        pd::and_then(
+                            ident_or_str(),
+                            pd::optional(pd::and_then(pd::constant("ppSpace"), simple_binder())),
+                        ),
+                        pd::parser("Lean.Parser.Term.typeSpec"),
+                    ),
+                    pd::parser("Lean.Parser.Command.declValSimple"),
+                ),
+            ),
+        ),
+    )
+}
+
+/// `Lake.DSL.depName`.
+pub fn dep_name() -> ParserDescr {
+    pd::node_aq(
+        "depName",
+        "Lake.DSL.depName",
+        pd::and_then(
+            pd::optional(pd::unary(
+                "atomic",
+                pd::and_then(pd::constant("str"), pd::symbol(" / ")),
+            )),
+            ident_or_str(),
+        ),
+    )
+}
+
+/// `Lake.DSL.evalVer`.
+pub fn eval_ver() -> ParserDescr {
+    pd::node(
+        "Lake.DSL.evalVer",
+        1022,
+        pd::and_then(pd::symbol("eval_ver%"), pd::cat("term", 0)),
+    )
+}
+
+/// `Lake.DSL.buildDeclSig`.
+pub fn build_decl_sig() -> ParserDescr {
+    pd::node_aq(
+        "buildDeclSig",
+        "Lake.DSL.buildDeclSig",
+        pd::and_then(
+            pd::and_then(
+                pd::and_then(
+                    ident_or_str(),
+                    pd::optional(pd::and_then(pd::constant("ppSpace"), simple_binder())),
+                ),
+                pd::parser("Lean.Parser.Term.typeSpec"),
+            ),
+            pd::parser("Lean.Parser.Command.declValSimple"),
+        ),
+    )
+}
+
+/// `Lake.DSL.metaIf`.
+pub fn meta_if() -> ParserDescr {
+    pd::node(
+        "Lake.DSL.metaIf",
+        1022,
+        pd::and_then(
+            pd::and_then(
+                pd::and_then(
+                    pd::and_then(
+                        pd::and_then(pd::symbol("meta "), pd::symbol("if ")),
+                        pd::cat("term", 0),
+                    ),
+                    pd::symbol(" then "),
+                ),
+                pd::node_aq(
+                    "cmdDo",
+                    "Lake.DSL.cmdDo",
+                    pd::or_else(
+                        pd::unary(
+                            "group",
+                            pd::and_then(
+                                pd::symbol("do"),
+                                pd::unary("many1Indent", pd::cat("command", 0)),
+                            ),
+                        ),
+                        pd::cat("command", 0),
+                    ),
+                ),
+            ),
+            pd::optional(pd::and_then(
+                pd::symbol(" else "),
+                pd::node_aq(
+                    "cmdDo",
+                    "Lake.DSL.cmdDo",
+                    pd::or_else(
+                        pd::unary(
+                            "group",
+                            pd::and_then(
+                                pd::symbol("do"),
+                                pd::unary("many1Indent", pd::cat("command", 0)),
+                            ),
+                        ),
+                        pd::cat("command", 0),
+                    ),
+                ),
+            )),
+        ),
+    )
+}
+
+/// `Lake.DSL.dirConst`.
+pub fn dir_const() -> ParserDescr {
+    pd::node("Lake.DSL.dirConst", 1024, pd::symbol("__dir__"))
+}
+
+/// `Lake.DSL.withClause`.
+pub fn with_clause() -> ParserDescr {
+    pd::node_aq(
+        "withClause",
+        "Lake.DSL.withClause",
+        pd::and_then(pd::symbol(" with "), pd::cat("term", 0)),
+    )
+}
+
+/// `Lake.DSL.verClause`.
+pub fn ver_clause() -> ParserDescr {
+    pd::node_aq(
+        "verClause",
+        "Lake.DSL.verClause",
+        pd::and_then(
+            pd::symbol(" @ "),
+            pd::node_aq(
+                "verSpec",
+                "Lake.DSL.verSpec",
+                pd::and_then(
+                    pd::optional(pd::non_reserved_symbol("git ", false)),
+                    pd::cat("term", 1024),
+                ),
+            ),
+        ),
+    )
+}
+
+/// `Lake.DSL.packageTargetKeyLit`.
+pub fn package_target_key_lit() -> ParserDescr {
+    pd::node(
+        "Lake.DSL.packageTargetKeyLit",
+        1024,
+        pd::and_then(
+            pd::and_then(
+                pd::and_then(
+                    pd::symbol("`@"),
+                    pd::optional(pd::and_then(pd::constant("noWs"), pd::constant("ident"))),
+                ),
+                pd::optional(pd::and_then(
+                    pd::unary(
+                        "atomic",
+                        pd::and_then(
+                            pd::and_then(pd::constant("noWs"), pd::symbol("/")),
+                            pd::constant("noWs"),
+                        ),
+                    ),
+                    pd::node_aq(
+                        "packageTargetLit",
+                        "Lake.DSL.packageTargetLit",
+                        pd::and_then(
+                            pd::optional(pd::unary(
+                                "atomic",
+                                pd::and_then(pd::symbol("+"), pd::constant("noWs")),
+                            )),
+                            pd::constant("ident"),
+                        ),
+                    ),
+                )),
+            ),
+            pd::unary(
+                "many",
+                pd::and_then(
+                    pd::constant("noWs"),
+                    pd::node_aq(
+                        "facetSuffix",
+                        "Lake.DSL.facetSuffix",
+                        pd::and_then(
+                            pd::unary(
+                                "atomic",
+                                pd::and_then(pd::symbol(":"), pd::constant("noWs")),
+                            ),
+                            pd::constant("ident"),
+                        ),
+                    ),
+                ),
+            ),
+        ),
+    )
+}

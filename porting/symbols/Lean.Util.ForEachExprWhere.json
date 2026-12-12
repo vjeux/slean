@@ -1,0 +1,4 @@
+{"module": "Lean.Util.ForEachExprWhere", "symbols": [
+{"boxed":null,"by_library":{"Lean":3},"decl":"Lean.Util.ForEachExprWhere","form":"init","modules":3,"references":3,"symbol":"initialize_Lean_Util_ForEachExprWhere"},
+{"boxed":null,"by_library":{"Lean":8},"decl":"Lean.ForEachExprWhere.initCache","form":"global","modules":8,"references":8,"symbol":"l_Lean_ForEachExprWhere_initCache"}
+]}
