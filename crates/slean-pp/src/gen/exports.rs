@@ -191,8 +191,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_PrettyPrinter_Delaborator_Basic, runtime_initialize_Lean_PrettyPrinter_Delaborator, runtime_initialize_Lean_Parser_Module, runtime_initialize_Lean_ParserCompiler, runtime_initialize_Lean_Util_NumObjs, runtime_initialize_Lean_Util_ShareCommon] meta [];
     forward [
-        l_Lean_PrettyPrinter_ppExprLegacy(O, O, O, O, O) -> O; // Lean.PrettyPrinter.ppExprLegacy def (Object, Object, Object, Object, Object, Void) : Object
-        l_Lean_PrettyPrinter_ppExprLegacy___boxed(O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.ppExprLegacy (boxed)
     ];
     aliases [];
     globals [l_Lean_PrettyPrinter_pp_exprSizes];
@@ -351,9 +349,6 @@ lean_obj::export! {
         l_Lean_PrettyPrinter_Delaborator_OmissionReason_proof_elim___redArg(O, O) -> O; // Lean.PrettyPrinter.Delaborator.OmissionReason.proof.elim._redArg def (TObject, TObject) : TObject
         l_Lean_PrettyPrinter_Delaborator_OmissionReason_string_elim(O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.OmissionReason.string.elim def (Erased, TObject, Erased, TObject) : TObject
         l_Lean_PrettyPrinter_Delaborator_OmissionReason_string_elim___redArg(O, O) -> O; // Lean.PrettyPrinter.Delaborator.OmissionReason.string.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_PrettyPrinter_Delaborator_instOrElseDelabM(O) -> O; // Lean.PrettyPrinter.Delaborator.instOrElseDelabM def (Erased) : Object
-        l_Lean_PrettyPrinter_Delaborator_instOrElseDelabM___redArg() -> O; // Lean.PrettyPrinter.Delaborator.instOrElseDelabM._redArg def (Void) : Object
-        l_Lean_PrettyPrinter_Delaborator_instOrElseDelabM___redArg___boxed(O) -> O; // Lean.PrettyPrinter.Delaborator.instOrElseDelabM._redArg (boxed)
     ];
     aliases [];
     globals [l_Lean_PrettyPrinter_Delaborator_appUnexpanderAttribute, l_Lean_PrettyPrinter_Delaborator_delabAttribute, l_Lean_PrettyPrinter_Delaborator_delabFailureId, l_Lean_PrettyPrinter_Delaborator_instAlternativeDelabM];
@@ -557,17 +552,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_PrettyPrinter_Delaborator_Basic, runtime_initialize_Lean_PrettyPrinter_Delaborator_Metavariable, runtime_initialize_Lean_Meta_CoeAttr, runtime_initialize_Lean_Meta_Structure, runtime_initialize_Lean_PrettyPrinter_Formatter, runtime_initialize_Lean_PrettyPrinter_Parenthesizer] meta [runtime_initialize_Lean_Parser_Command, runtime_initialize_Lean_PrettyPrinter_Delaborator_DeclWithSig];
     forward [
-        l_Lean_PrettyPrinter_Delaborator_AppImplicitArg_ctorElim(O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.AppImplicitArg.ctorElim def (Erased, @& TObject, TObject, Erased, TObject) : TObject
-        l_Lean_PrettyPrinter_Delaborator_AppImplicitArg_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.AppImplicitArg.ctorElim (boxed)
-        l_Lean_PrettyPrinter_Delaborator_AppImplicitArg_ctorElim___redArg(O, O) -> O; // Lean.PrettyPrinter.Delaborator.AppImplicitArg.ctorElim._redArg def (TObject, TObject) : TObject
-        l_Lean_PrettyPrinter_Delaborator_AppImplicitArg_named_elim(O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.AppImplicitArg.named.elim def (Erased, TObject, Erased, TObject) : TObject
-        l_Lean_PrettyPrinter_Delaborator_AppImplicitArg_named_elim___redArg(O, O) -> O; // Lean.PrettyPrinter.Delaborator.AppImplicitArg.named.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_PrettyPrinter_Delaborator_AppImplicitArg_optional_elim(O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.AppImplicitArg.optional.elim def (Erased, TObject, Erased, TObject) : TObject
-        l_Lean_PrettyPrinter_Delaborator_AppImplicitArg_optional_elim___redArg(O, O) -> O; // Lean.PrettyPrinter.Delaborator.AppImplicitArg.optional.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_PrettyPrinter_Delaborator_AppImplicitArg_regular_elim(O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.AppImplicitArg.regular.elim def (Erased, TObject, Erased, TObject) : TObject
-        l_Lean_PrettyPrinter_Delaborator_AppImplicitArg_regular_elim___redArg(O, O) -> O; // Lean.PrettyPrinter.Delaborator.AppImplicitArg.regular.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_PrettyPrinter_Delaborator_AppImplicitArg_skip_elim(O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.AppImplicitArg.skip.elim def (Erased, TObject, Erased, TObject) : TObject
-        l_Lean_PrettyPrinter_Delaborator_AppImplicitArg_skip_elim___redArg(O, O) -> O; // Lean.PrettyPrinter.Delaborator.AppImplicitArg.skip.elim._redArg def (TObject, TObject) : TObject
     ];
     aliases [];
     globals [];

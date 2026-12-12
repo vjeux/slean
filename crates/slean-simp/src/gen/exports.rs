@@ -305,20 +305,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Util_SortExprs, runtime_initialize_Lean_Meta_KExprMap, runtime_initialize_Lean_Data_RArray, runtime_initialize_Lean_Meta_NatInstTesters, runtime_initialize_Lean_Meta_Offset, runtime_initialize_Init_Data_Nat_Internal_Linear] meta [];
     forward [
-        l_Lean_Meta_Simp_Arith_Nat_ToLinear_addAsVar(O, O, O, O, O, O) -> O; // Lean.Meta.Simp.Arith.Nat.ToLinear.addAsVar def (Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_Simp_Arith_Nat_ToLinear_addAsVar___boxed(O, O, O, O, O, O, O) -> O; // Lean.Meta.Simp.Arith.Nat.ToLinear.addAsVar (boxed)
-        l_Lean_Meta_Simp_Arith_Nat_ToLinear_run(O, O, O, O, O, O) -> O; // Lean.Meta.Simp.Arith.Nat.ToLinear.run def (Erased, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_Simp_Arith_Nat_ToLinear_run___boxed(O, O, O, O, O, O, O) -> O; // Lean.Meta.Simp.Arith.Nat.ToLinear.run (boxed)
-        l_Lean_Meta_Simp_Arith_Nat_ToLinear_run___redArg(O, O, O, O, O) -> O; // Lean.Meta.Simp.Arith.Nat.ToLinear.run._redArg def (Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_Simp_Arith_Nat_ToLinear_run___redArg___boxed(O, O, O, O, O, O) -> O; // Lean.Meta.Simp.Arith.Nat.ToLinear.run._redArg (boxed)
-        l_Lean_Meta_Simp_Arith_Nat_ToLinear_toLinearCnstr_x3f(O, O, O, O, O, O) -> O; // Lean.Meta.Simp.Arith.Nat.ToLinear.toLinearCnstr? def (Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_Simp_Arith_Nat_ToLinear_toLinearCnstr_x3f___boxed(O, O, O, O, O, O, O) -> O; // Lean.Meta.Simp.Arith.Nat.ToLinear.toLinearCnstr? (boxed)
-        l_Lean_Meta_Simp_Arith_Nat_ToLinear_toLinearExpr(O, O, O, O, O, O) -> O; // Lean.Meta.Simp.Arith.Nat.ToLinear.toLinearExpr def (Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_Simp_Arith_Nat_ToLinear_toLinearExpr___boxed(O, O, O, O, O, O, O) -> O; // Lean.Meta.Simp.Arith.Nat.ToLinear.toLinearExpr (boxed)
-        l_Nat_Internal_Linear_ExprCnstr_applyPerm(O, O) -> O; // Nat.Internal.Linear.ExprCnstr.applyPerm def (@& Object, Object) : Object
-        l_Nat_Internal_Linear_ExprCnstr_applyPerm___boxed(O, O) -> O; // Nat.Internal.Linear.ExprCnstr.applyPerm (boxed)
-        l_Nat_Internal_Linear_Expr_applyPerm(O, O) -> O; // Nat.Internal.Linear.Expr.applyPerm def (@& Object, Object) : Object
-        l_Nat_Internal_Linear_Expr_applyPerm___boxed(O, O) -> O; // Nat.Internal.Linear.Expr.applyPerm (boxed)
     ];
     aliases [];
     globals [];
@@ -2604,10 +2590,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Meta_Tactic_Simp_Types, runtime_initialize_Lean_Linter_Init] meta [];
     forward [
-        l_Lean_Meta_Simp_withFreshUsedTheorems(O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Simp.withFreshUsedTheorems def (Erased, Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_Simp_withFreshUsedTheorems___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Simp.withFreshUsedTheorems (boxed)
-        l_Lean_Meta_Simp_withFreshUsedTheorems___redArg(O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Simp.withFreshUsedTheorems._redArg def (Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_Simp_withFreshUsedTheorems___redArg___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Simp.withFreshUsedTheorems._redArg (boxed)
     ];
     aliases [];
     globals [l_Lean_Meta_Simp_linter_loopingSimpArgs];
@@ -2647,10 +2629,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Meta_Tactic_Replace, runtime_initialize_Lean_Meta_Tactic_Simp_Rewrite, runtime_initialize_Lean_Meta_Tactic_Simp_Diagnostics, runtime_initialize_Lean_Meta_Match_Value, runtime_initialize_Lean_Meta_MonadSimp, runtime_initialize_Lean_Util_CollectLooseBVars, runtime_initialize_Lean_Meta_HaveTelescope, runtime_initialize_Lean_PrettyPrinter, runtime_initialize_Lean_ExtraModUses] meta [];
     forward [
-        l_Lean_Meta_Simp_lambdaTelescopeDSimp(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Simp.lambdaTelescopeDSimp def (Erased, Object, Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_Simp_lambdaTelescopeDSimp___boxed(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Simp.lambdaTelescopeDSimp (boxed)
-        l_Lean_Meta_Simp_lambdaTelescopeDSimp___redArg(O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Simp.lambdaTelescopeDSimp._redArg def (Object, Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_Simp_lambdaTelescopeDSimp___redArg___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Simp.lambdaTelescopeDSimp._redArg (boxed)
     ];
     aliases [];
     globals [l_Lean_Meta_Simp_backward_dsimp_proofs, l_Lean_Meta_Simp_congrHypothesisExceptionId, l_Lean_Meta_Simp_debug_simp_check_have];
@@ -3114,8 +3092,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Meta_Tactic_Simp_Main] meta [];
     forward [
-        l_Lean_Meta_SimpAll_main(O, O, O, O, O) -> O; // Lean.Meta.SimpAll.main def (@& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_SimpAll_main___boxed(O, O, O, O, O, O) -> O; // Lean.Meta.SimpAll.main (boxed)
     ];
     aliases [];
     globals [];
@@ -3239,8 +3215,6 @@ lean_obj::export! {
         l_Lean_Meta_SimpTheorems_addSimpEntry(O, O) -> O; // Lean.Meta.SimpTheorems.addSimpEntry def (Object, Object) : Object
         l_Lean_Meta_SimpTheorems_addSimpTheorem(O, O) -> O; // Lean.Meta.SimpTheorems.addSimpTheorem def (Object, Object) : Object
         l_Lean_Meta_SimpTheorems_registerDeclToUnfoldThms(O, O, O) -> O; // Lean.Meta.SimpTheorems.registerDeclToUnfoldThms def (Object, TObject, Object) : Object
-        l_Lean_Meta_instDecidableLtOrigin(O, O) -> u8; // Lean.Meta.instDecidableLtOrigin def (@& Object, @& Object) : UInt8
-        l_Lean_Meta_instDecidableLtOrigin___boxed(O, O) -> O; // Lean.Meta.instDecidableLtOrigin (boxed)
     ];
     aliases [];
     globals [l_Lean_Meta_backward_dsimp_useDefEqAttr, l_Lean_Meta_debug_tactic_simp_checkDefEqAttr, l_Lean_Meta_simpExtensionMapRef, l_Lean_Meta_simpGlobalConfig, l_Lean_Meta_simp_rfl_checkTransparency, l_Lean_Meta_warning_simp_otherHead, l_Lean_Meta_warning_simp_varHead, l_Lean_Meta_mkSimpExt___auto__1];
