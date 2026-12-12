@@ -58,7 +58,19 @@ pub const SLEAN_BINARIES: [&str; 6] = [
     "leanexport",
     "leanir",
 ];
-pub const HELPER_TOOLS: [&str; 5] = ["clang", "ld.lld", "llvm-ar", "leantar", "leanmake"];
+/// The stock helper tools an archive must carry (spec 035 FR4): the linker is `ld64.lld` in the
+/// macOS releases, `ld.lld` in the Linux ones.
+pub const HELPER_TOOLS: [&str; 5] = [
+    "clang",
+    if cfg!(target_os = "macos") {
+        "ld64.lld"
+    } else {
+        "ld.lld"
+    },
+    "llvm-ar",
+    "leantar",
+    "leanmake",
+];
 pub const MANIFEST: &str = "slean-release.json";
 pub const SUMS: &str = "SHA256SUMS";
 /// The largest zstd window elan's decoder accepts: the zstd crate's default limit
@@ -1152,32 +1164,53 @@ fn smoke(tc: &Path, work: &Path) -> Result<Vec<String>, String> {
 
 /// The smoke checks with this machine's directories hidden under empty tmpfs mounts, in a
 /// private user and mount namespace (`release smoke`, run under `unshare`).
+/// The smoke checks with this machine's directories hidden. On Linux: under empty tmpfs mounts, in
+/// a private user and mount namespace (`release smoke`, run under `unshare`). On macOS: under a
+/// Seatbelt profile (`sandbox-exec`) that denies reading and writing them except the verify
+/// directory, which may lie inside them there (Santa runs new binaries only under `~/fbsource*`).
 fn smoke_hidden(tc: &Path, work: &Path) -> Result<(Vec<String>, Vec<PathBuf>), String> {
     let hide = machine_dirs();
-    if let Some(h) = hide
-        .iter()
-        .find(|h| work.starts_with(h) || tc.starts_with(h))
-    {
-        return Err(format!(
-            "{} is under {}, which the smoke checks hide: set TMPDIR elsewhere",
-            work.display(),
-            h.display()
-        ));
+    let smoke = |cmd: &mut Command, exe: &Path| {
+        cmd.arg(exe)
+            .args(["release", "smoke", "--toolchain"])
+            .arg(tc)
+            .arg("--work")
+            .arg(work);
+    };
+    let mut cmd;
+    if cfg!(target_os = "linux") {
+        if let Some(h) = hide
+            .iter()
+            .find(|h| work.starts_with(h) || tc.starts_with(h))
+        {
+            return Err(format!(
+                "{} is under {}, which the smoke checks hide: set TMPDIR elsewhere",
+                work.display(),
+                h.display()
+            ));
+        }
+        cmd = Command::new("unshare");
+        cmd.args(["--user", "--map-root-user", "--mount", "--"]);
+        smoke(
+            &mut cmd,
+            &std::env::current_exe().map_err(|e| e.to_string())?,
+        );
+        for h in &hide {
+            cmd.arg("--hide").arg(h);
+        }
+    } else if cfg!(target_os = "macos") {
+        // The xtask binary lives in the hidden checkout: the smoke runs a copy of it.
+        let exe = work.join("xtask");
+        std::fs::copy(std::env::current_exe().map_err(|e| e.to_string())?, &exe)
+            .map_err(|e| format!("{}: {e}", exe.display()))?;
+        let real = std::fs::canonicalize(work).map_err(|e| e.to_string())?;
+        cmd = Command::new("/usr/bin/sandbox-exec");
+        cmd.arg("-p").arg(seatbelt_profile(&hide, &real));
+        smoke(&mut cmd, &exe);
+    } else {
+        return Err("hiding the build tree needs Linux or macOS: pass --no-hide".into());
     }
-    if !cfg!(target_os = "linux") {
-        return Err("hiding the build tree is Linux-only so far: pass --no-hide".into());
-    }
-    let mut cmd = Command::new("unshare");
-    cmd.args(["--user", "--map-root-user", "--mount", "--"])
-        .arg(std::env::current_exe().map_err(|e| e.to_string())?)
-        .args(["release", "smoke", "--toolchain"])
-        .arg(tc)
-        .arg("--work")
-        .arg(work);
-    for h in &hide {
-        cmd.arg("--hide").arg(h);
-    }
-    let o = cmd.output().map_err(|e| format!("unshare: {e}"))?;
+    let o = cmd.output().map_err(|e| format!("{cmd:?}: {e}"))?;
     if !o.status.success() {
         return Err(format!(
             "{}{}",
@@ -1192,6 +1225,27 @@ fn smoke_hidden(tc: &Path, work: &Path) -> Result<(Vec<String>, Vec<PathBuf>), S
             .collect(),
         hide,
     ))
+}
+
+/// A Seatbelt profile (SBPL) that allows everything but reading and writing under `hide`, except
+/// under `keep` (the last matching rule wins).
+pub fn seatbelt_profile(hide: &[PathBuf], keep: &Path) -> String {
+    let quote = |p: &Path| {
+        let s = p.display().to_string();
+        format!("\"{}\"", s.replace('\\', "\\\\").replace('"', "\\\""))
+    };
+    let mut profile = String::from("(version 1)\n(allow default)\n");
+    for h in hide {
+        profile.push_str(&format!(
+            "(deny file-read* file-write* (subpath {}))\n",
+            quote(h)
+        ));
+    }
+    profile.push_str(&format!(
+        "(allow file-read* file-write* (subpath {}))\n",
+        quote(keep)
+    ));
+    profile
 }
 
 /// `release smoke` (run by `verify` under `unshare`): hides each `--hide` directory, then runs
@@ -1814,6 +1868,21 @@ mod tests {
 
     fn tag1() -> Tag {
         Tag::parse("v4.36.0-slean.1").unwrap()
+    }
+
+    /// spec 035 FR5: on macOS the smoke checks run under a profile that denies every hidden directory,
+    /// the verify directory inside one excepted (Seatbelt: the last matching rule wins), quoting paths.
+    #[test]
+    fn seatbelt_profile_hides_all_but_the_verify_directory() {
+        let hide = [PathBuf::from("/Users/u"), PathBuf::from("/opt/a \"b\"")];
+        let p = seatbelt_profile(&hide, Path::new("/Users/u/fbsource-opensource/w/tmp/v"));
+        assert_eq!(
+            p,
+            "(version 1)\n(allow default)\n\
+             (deny file-read* file-write* (subpath \"/Users/u\"))\n\
+             (deny file-read* file-write* (subpath \"/opt/a \\\"b\\\"\"))\n\
+             (allow file-read* file-write* (subpath \"/Users/u/fbsource-opensource/w/tmp/v\"))\n"
+        );
     }
 
     /// spec 035 FR2: tags are `v<lean version>-slean.<N>`, N from 1, no leading zeros.
