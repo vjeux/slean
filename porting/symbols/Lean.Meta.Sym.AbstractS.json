@@ -1,0 +1,5 @@
+{"module": "Lean.Meta.Sym.AbstractS", "symbols": [
+{"boxed":null,"by_library":{"Lean":7},"decl":"Lean.Meta.Sym.AbstractS","form":"init","modules":7,"references":7,"symbol":"initialize_Lean_Meta_Sym_AbstractS"},
+{"boxed":"l_Lean_Meta_Sym_mkForallFVarsS___boxed","by_library":{"Lean":4},"decl":"Lean.Meta.Sym.mkForallFVarsS","form":"call","modules":2,"references":4,"symbol":"l_Lean_Meta_Sym_mkForallFVarsS"},
+{"boxed":"l_Lean_Meta_Sym_mkLambdaFVarsS___boxed","by_library":{"Lean":5},"decl":"Lean.Meta.Sym.mkLambdaFVarsS","form":"call","modules":4,"references":5,"symbol":"l_Lean_Meta_Sym_mkLambdaFVarsS"}
+]}

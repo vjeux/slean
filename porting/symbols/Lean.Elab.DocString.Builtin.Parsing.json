@@ -1,0 +1,7 @@
+{"module": "Lean.Elab.DocString.Builtin.Parsing", "symbols": [
+{"boxed":null,"by_library":{"Lean":3},"decl":"Lean.Elab.DocString.Builtin.Parsing","form":"init","modules":3,"references":3,"symbol":"initialize_Lean_Elab_DocString_Builtin_Parsing"},
+{"boxed":null,"by_library":{"Lean":2},"decl":"Lean.Doc.parseQuotedStrLit._redArg","form":"call","modules":1,"references":2,"symbol":"l_Lean_Doc_parseQuotedStrLit___redArg"},
+{"boxed":"l___private_Lean_Elab_DocString_Builtin_Parsing_0__Lean_Doc_argumentRange_isBlank___boxed","by_library":{"Lean":2},"decl":"_private.Lean.Elab.DocString.Builtin.Parsing.0.Lean.Doc.argumentRange.isBlank","form":"call","modules":2,"references":2,"symbol":"l___private_Lean_Elab_DocString_Builtin_Parsing_0__Lean_Doc_argumentRange_isBlank"},
+{"boxed":"l___private_Lean_Elab_DocString_Builtin_Parsing_0__Lean_Doc_parseQuotedStrLit_reposition___boxed","by_library":{"Lean":5},"decl":"_private.Lean.Elab.DocString.Builtin.Parsing.0.Lean.Doc.parseQuotedStrLit.reposition","form":"call","modules":2,"references":5,"symbol":"l___private_Lean_Elab_DocString_Builtin_Parsing_0__Lean_Doc_parseQuotedStrLit_reposition"},
+{"boxed":"l___private_Lean_Elab_DocString_Builtin_Parsing_0__Lean_Doc_parseQuotedStrLit_repositionSyntax___boxed","by_library":{"Lean":6},"decl":"_private.Lean.Elab.DocString.Builtin.Parsing.0.Lean.Doc.parseQuotedStrLit.repositionSyntax","form":"call","modules":2,"references":6,"symbol":"l___private_Lean_Elab_DocString_Builtin_Parsing_0__Lean_Doc_parseQuotedStrLit_repositionSyntax"}
+]}

@@ -1,0 +1,17 @@
+[package]
+name = "slean-data"
+description = "Lean's Lean/Data and Lean/Util modules ported to Rust on lean-obj's safe API, lean-types' views and lean-containers (SAFETY.md tier 3; olean/db track)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+lean-obj = { path = "../lean-obj" }
+lean-types = { path = "../lean-types" }
+lean-calls = { path = "../lean-calls" }
+lean-containers = { path = "../lean-containers" }
+# The swap and check machinery the generated export! entries call.
+slean-leanobj = { path = "../slean-leanobj" }
+# API only: out-of-line runtime functions bind to whichever Lean runtime the binary links.
+slean-rt = { path = "../slean-rt" }

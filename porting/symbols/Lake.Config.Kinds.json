@@ -1,0 +1,11 @@
+{"module": "Lake.Config.Kinds", "symbols": [
+{"boxed":null,"by_library":{"Lake":4},"decl":"Lake.Config.Kinds","form":"init","modules":2,"references":4,"symbol":"initialize_Lake_Config_Kinds"},
+{"boxed":null,"by_library":{"Lake":27},"decl":"Lake.ExternLib.keyword","form":"global","modules":8,"references":27,"symbol":"l_Lake_ExternLib_keyword"},
+{"boxed":null,"by_library":{"Lake":6},"decl":"Lake.InputDir.keyword","form":"global","modules":4,"references":6,"symbol":"l_Lake_InputDir_keyword"},
+{"boxed":null,"by_library":{"Lake":6},"decl":"Lake.InputFile.keyword","form":"global","modules":4,"references":6,"symbol":"l_Lake_InputFile_keyword"},
+{"boxed":null,"by_library":{"Lake":21},"decl":"Lake.LeanExe.keyword","form":"global","modules":10,"references":21,"symbol":"l_Lake_LeanExe_keyword"},
+{"boxed":null,"by_library":{"Lake":1},"decl":"Lake.LeanLib.keyword","form":"global","modules":1,"references":1,"symbol":"l_Lake_LeanLib_keyword"},
+{"boxed":null,"by_library":{"Lake":146},"decl":"Lake.Module.keyword","form":"global","modules":10,"references":146,"symbol":"l_Lake_Module_keyword"},
+{"boxed":null,"by_library":{"Lake":45},"decl":"Lake.Package.keyword","form":"global","modules":8,"references":45,"symbol":"l_Lake_Package_keyword"},
+{"boxed":"l___private_Lake_Config_Kinds_0__Lake_facetKindForNamespace___boxed","by_library":{"Lake":1},"decl":"_private.Lake.Config.Kinds.0.Lake.facetKindForNamespace","form":"call","modules":1,"references":1,"symbol":"l___private_Lake_Config_Kinds_0__Lake_facetKindForNamespace"}
+]}

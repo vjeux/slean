@@ -1,0 +1,1011 @@
+//! `cargo xtask grammar-gen --emit-pp <module> --out <file.rs> [--ports <rust::module>]`
+//! (spec 024 FR4): a module's formatters and parenthesizers, read from its .olean like its parsers
+//! (`grammar_gen.rs`), written as safe Rust. A definition's value applies combinators to literals
+//! and to other formatters; the Rust function runs it in the monad: the head combinator is called
+//! through lean-calls (or the module's own generated function) with the handle, and a formatter
+//! argument becomes a closure over its own generated code (`fclo`/`pclo`). Definitions whose
+//! callees don't all resolve, or whose values are code (lambdas, `do` blocks), stay compiled.
+
+use crate::grammar_gen::{
+    Callee, GrammarKind, Index, Term, emit, lean_calls_paths, read_module, rust_fn_name, translate,
+};
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::Path;
+
+/// The type of a definition's parameter.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum PType {
+    /// A formatter or parenthesizer: a closure.
+    Pp,
+    Nat,
+    Bool,
+    Str,
+    Name,
+    /// A function: passed on as an object (a closure).
+    Opaque,
+    /// A `List String`.
+    StrList,
+}
+
+fn ptype(lean: &str) -> Option<PType> {
+    Some(match lean {
+        "Lean.PrettyPrinter.Formatter" | "Lean.PrettyPrinter.Parenthesizer" => PType::Pp,
+        "Nat" => PType::Nat,
+        "Bool" => PType::Bool,
+        "String" | "Lean.Parser.Token" => PType::Str,
+        "Lean.Name" | "Lean.SyntaxNodeKind" => PType::Name,
+        "→" => PType::Opaque,
+        "List String" => PType::StrList,
+        _ => return None,
+    })
+}
+
+fn rust_type(p: PType) -> &'static str {
+    match p {
+        PType::Pp => "Obj",
+        PType::Nat => "Nat",
+        PType::Bool => "bool",
+        PType::Str => "LString",
+        PType::Name => "Name",
+        PType::Opaque => "Obj",
+        PType::StrList => "lean_types::List<LString>",
+    }
+}
+
+/// The handle type, closure and run helpers of a kind.
+fn kind_names(k: GrammarKind) -> (&'static str, &'static str, &'static str) {
+    match k {
+        GrammarKind::Formatter => ("FormatterM", "fclo", "frun"),
+        _ => ("ParenthesizerM", "pclo", "prun"),
+    }
+}
+
+/// A generated definition: its Rust function, parameters (with their types) and arity.
+#[derive(Clone)]
+struct Local {
+    rust: String,
+    arity: usize,
+    /// Which parameters are opaque objects (`List String`, a function): an argument there is
+    /// passed as an object.
+    opaque: Vec<bool>,
+    /// Which parameters are `List String`s.
+    str_list: Vec<bool>,
+}
+
+struct Ctx<'a> {
+    kind: GrammarKind,
+    params: &'a [String],
+    ptypes: &'a [PType],
+    calls: &'a BTreeMap<String, Callee>,
+    local: &'a BTreeMap<String, Local>,
+    missing: &'a mut BTreeSet<String>,
+    /// The module's hoisted closures (the emission pass only): a formatter argument that captures
+    /// no parameter is a constant, built once into a persistent static as compiled Lean hoists it
+    /// into a closed term, instead of a new closure per run of its parent.
+    statics: Option<&'a std::cell::RefCell<PpStatics>>,
+}
+
+/// Closures hoisted out of a module's formatters (see `Ctx::statics`): each distinct
+/// `(constructor, monad, body)`, numbered in order of first use.
+#[derive(Default)]
+struct PpStatics {
+    closures: Vec<(String, String, String)>,
+    index: BTreeMap<(String, String, String), usize>,
+}
+
+impl PpStatics {
+    /// The static holding the closure `clo` (`fclo_static`/`pclo_static`) over `body` in monad
+    /// `m`.
+    fn closure(&mut self, clo: &str, m: &str, body: String) -> String {
+        let key = (clo.to_string(), m.to_string(), body);
+        let n = match self.index.get(&key) {
+            Some(&n) => n,
+            None => {
+                let n = self.closures.len();
+                self.closures.push(key.clone());
+                self.index.insert(key, n);
+                n
+            }
+        };
+        format!("PP_C{n}.get().clone()")
+    }
+}
+impl Ctx<'_> {
+    fn monad(&self) -> &'static str {
+        kind_names(self.kind).0
+    }
+
+    /// Whether `t` is a formatter (parenthesizer) of this kind: run in the monad.
+    fn is_pp(&self, t: &Term) -> bool {
+        match t {
+            Term::Call(f, _) | Term::Ref(f) => {
+                self.local.contains_key(f)
+                    || self
+                        .calls
+                        .get(f)
+                        .is_some_and(|c| c.monad.as_deref() == Some(self.monad()))
+                    || f.ends_with(".formatter") && self.kind == GrammarKind::Formatter
+                    || f.ends_with(".parenthesizer") && self.kind == GrammarKind::Parenthesizer
+            }
+            Term::Param(i) => self.ptypes[*i] == PType::Pp,
+            Term::If(_, a, b) => self.is_pp(a) && self.is_pp(b),
+            _ => false,
+        }
+    }
+
+    /// `t` run in the monad `m`: a `Result<(), Exception>` expression.
+    fn run(&mut self, t: &Term) -> String {
+        match t {
+            Term::Call(f, args) => self.call(f, args),
+            Term::Ref(f) => self.call(f, &[]),
+            Term::Param(i) => format!("{}(m, &{})", kind_names(self.kind).2, self.params[*i]),
+            Term::If(c, a, b) => {
+                let c = self.value(c, false, None);
+                format!("if {c} {{ {} }} else {{ {} }}", self.run(a), self.run(b))
+            }
+            other => {
+                self.missing
+                    .insert(format!("<run of {}>", other_shape(other)));
+                "unreachable!()".into()
+            }
+        }
+    }
+
+    fn call(&mut self, f: &str, args: &[Term]) -> String {
+        // `andthen p₁ p₂` runs `p₂`, then `p₁` (formatters and parenthesizers go right to left, as
+        // slean-pp's `andthen_formatter` does): inline, without a closure for either side.
+        if args.len() == 2
+            && matches!(
+                f,
+                "Lean.PrettyPrinter.Formatter.andthen.formatter"
+                    | "Lean.PrettyPrinter.Parenthesizer.andthen.parenthesizer"
+            )
+            && self.is_pp(&args[0])
+            && self.is_pp(&args[1])
+        {
+            let r2 = self.run(&args[1]);
+            let r1 = self.run(&args[0]);
+            return format!("{{ {r2}?; {r1} }}");
+        }
+        // `orelse p₁ p₂` (the choice-node case and the backtracking included) through slean-pp's
+        // `orelse_*_with`, its two sides inline Rust closures rather than closure objects.
+        if args.len() == 2
+            && self.is_pp(&args[0])
+            && self.is_pp(&args[1])
+            && let Some(with) = match f {
+                "Lean.PrettyPrinter.Formatter.orelse.formatter" => {
+                    Some("slean_pp::formatter::orelse_formatter_with")
+                }
+                "Lean.PrettyPrinter.Parenthesizer.orelse.parenthesizer" => {
+                    Some("slean_pp::parenthesizer::orelse_parenthesizer_with")
+                }
+                _ => None,
+            }
+        {
+            let m = self.monad();
+            let r1 = self.run(&args[0]);
+            let r2 = self.run(&args[1]);
+            return format!(
+                "{with}(m, &|m: &mut {m}<'_>| -> Result<(), Exception> {{ {r1} }}, &|m: &mut {m}<'_>| -> Result<(), Exception> {{ {r2} }})"
+            );
+        }
+        if let Some(l) = self.local.get(f).cloned() {
+            if l.arity != args.len() {
+                self.missing
+                    .insert(format!("{f} (applied to {} of {})", args.len(), l.arity));
+            }
+            let mut xs = vec!["m".to_string()];
+            for (i, a) in args.iter().enumerate() {
+                xs.push(if ignores_fn_arg(f, i, a) {
+                    "Obj::boxed(0)".to_string()
+                } else if l.opaque.get(i).copied().unwrap_or(false) {
+                    format!("Value::into_obj({})", self.value(a, false, None))
+                } else if l.str_list.get(i).copied().unwrap_or(false) {
+                    let v = self.value(a, false, None);
+                    format!("{{ let v: lean_types::List<LString> = {v}; v }}")
+                } else {
+                    self.value(a, false, None)
+                });
+            }
+            return format!("{}({})", l.rust, xs.join(", "));
+        }
+        match self.calls.get(f).cloned() {
+            Some(c) if c.monad.as_deref() == Some(self.monad()) => {
+                // `borrowed[0]` is the handle.
+                if c.borrowed.len() != args.len() + 1 {
+                    self.missing.insert(format!(
+                        "{f} (applied to {} of {})",
+                        args.len(),
+                        c.borrowed.len() - 1
+                    ));
+                }
+                let mut xs = vec!["m".to_string()];
+                for (i, a) in args.iter().enumerate() {
+                    if ignores_fn_arg(f, i, a) {
+                        let br = c.borrowed.get(i + 1).copied().unwrap_or(false);
+                        xs.push(
+                            if br {
+                                "&Obj::boxed(0)"
+                            } else {
+                                "Obj::boxed(0)"
+                            }
+                            .to_string(),
+                        );
+                        continue;
+                    }
+                    let ty = c.types.get(i + 1).cloned();
+                    xs.push(self.value(a, c.borrowed.get(i + 1).copied().unwrap_or(false), ty));
+                }
+                format!("{}({}).map(drop)", c.path, xs.join(", "))
+            }
+            _ => {
+                self.missing.insert(f.to_string());
+                format!("missing_{}(m)", f.replace('.', "_"))
+            }
+        }
+    }
+
+    /// `t` as an argument value: a formatter becomes a closure over its code; the others are
+    /// written as the parser generator writes them.
+    fn value(&mut self, t: &Term, borrowed: bool, ty: Option<String>) -> String {
+        let e = if self.is_pp(t) {
+            match t {
+                Term::Param(i) => format!("{}.clone()", self.params[*i]),
+                _ => {
+                    let body = self.run(t);
+                    let clones: String = self
+                        .params
+                        .iter()
+                        .map(|p| format!("let {p} = {p}.clone(); "))
+                        .collect();
+                    let (m, clo, _) = kind_names(self.kind);
+                    if clones.is_empty() {
+                        match self.statics {
+                            Some(s) => s.borrow_mut().closure(clo, m, body),
+                            None => format!("{clo}(Box::new(move |m: &mut {m}<'_>| {body}))"),
+                        }
+                    } else {
+                        format!("{clo}({{ {clones}Box::new(move |m: &mut {m}<'_>| {body}) }})")
+                    }
+                }
+            }
+        } else if let Some(e) = self.special_value(t, ty.as_deref()) {
+            e
+        } else if let (Term::Param(i), Some(ty)) = (t, ty.as_deref()) {
+            // an object parameter where the callee takes its typed view
+            let base = ty.trim_start_matches('&');
+            if self.ptypes[*i] == PType::Opaque && base != "lean_obj::Obj" {
+                format!("<{base} as Value>::from_obj({}.clone())", self.params[*i])
+            } else {
+                format!("{}.clone()", self.params[*i])
+            }
+        } else {
+            self.check_value(t, ty.as_deref());
+            let none = BTreeMap::new();
+            emit(t, self.params, self.calls, &none, self.missing)
+        };
+        if borrowed { format!("&{e}") } else { e }
+    }
+}
+
+impl Ctx<'_> {
+    /// A value the parser generator's `emit` does not write: a constructor of `Format` or
+    /// `Option`, and a pure function applied to fewer arguments than it takes (a closure over the
+    /// arguments given, through `Closure::from_fn`; its parameters must be objects).
+    /// Whether `t` is a `Name` (for `++`).
+    fn is_name_term(&self, t: &Term) -> bool {
+        match t {
+            Term::Name(_) => true,
+            Term::Param(i) => self.ptypes[*i] == PType::Name,
+            Term::If(_, a, b) => self.is_name_term(a) && self.is_name_term(b),
+            Term::Call(f, args) if f == "HAppend.hAppend" && args.len() == 2 => {
+                self.is_name_term(&args[0]) || self.is_name_term(&args[1])
+            }
+            _ => false,
+        }
+    }
+
+    /// Whether `t` is a `String` (for `++`).
+    fn is_str_term(&self, t: &Term) -> bool {
+        match t {
+            Term::Str(_) => true,
+            Term::Param(i) => self.ptypes[*i] == PType::Str,
+            Term::Call(f, args) if f == "HAppend.hAppend" && args.len() == 2 => {
+                self.is_str_term(&args[0]) || self.is_str_term(&args[1])
+            }
+            _ => false,
+        }
+    }
+
+    fn special_value(&mut self, t: &Term, ty: Option<&str>) -> Option<String> {
+        let wants_obj = ty.is_some_and(|ty| ty.trim_start_matches('&') == "lean_obj::Obj");
+        let obj = |e: String| {
+            if wants_obj {
+                format!("{e}.into_obj()")
+            } else {
+                e
+            }
+        };
+        let (f, args): (&str, &[Term]) = match t {
+            Term::Call(f, args) => (f, args),
+            Term::Ref(f) => (f, &[]),
+            _ => return None,
+        };
+        match (f, args.len()) {
+            ("Std.Format.text", 1) => {
+                let s = self.value(&args[0], false, None);
+                return Some(obj(format!(
+                    "lean_types::init::data::format::basic::Format::text({s})"
+                )));
+            }
+            ("HAppend.hAppend", 2)
+                if self.is_name_term(&args[0]) || self.is_name_term(&args[1]) =>
+            {
+                let x = self.value(&args[0], false, None);
+                let y = self.value(&args[1], false, None);
+                return Some(obj(format!(
+                    "lean_calls::init::prelude::name_append({x}, {y})"
+                )));
+            }
+            ("HAppend.hAppend", 2) if self.is_str_term(&args[0]) || self.is_str_term(&args[1]) => {
+                let x = self.value(&args[0], false, None);
+                let y = self.value(&args[1], false, None);
+                return Some(obj(format!(
+                    "LString::new(&format!(\"{{}}{{}}\", ({x}).as_str(), ({y}).as_str()))"
+                )));
+            }
+            ("Option.none", 0) => {
+                return Some(if wants_obj {
+                    "lean_types::Option::<Obj>::none().into_obj()".into()
+                } else {
+                    "lean_types::Option::none()".into()
+                });
+            }
+            _ => {}
+        }
+        let c = self.calls.get(f).cloned()?;
+        if c.monad.is_some() || c.is_static || c.borrowed.len() <= args.len() {
+            return None;
+        }
+        let scalar = |ty: &str| {
+            let ty = ty.trim_start_matches('&');
+            matches!(
+                ty,
+                "bool" | "u8" | "u16" | "u32" | "u64" | "usize" | "f64" | "f32"
+            )
+        };
+        if c.types.iter().any(|ty| scalar(ty)) {
+            self.missing
+                .insert(format!("{f} (a closure over scalar parameters)"));
+            return None;
+        }
+        let given: Vec<String> = args
+            .iter()
+            .enumerate()
+            .map(|(i, a)| {
+                let v = self.value(a, false, c.types.get(i).cloned());
+                format!("let a{i} = {v};")
+            })
+            .collect();
+        // The given arguments (objects: scalar parameters are left out above) are the closure's
+        // captures, its own fixed arguments (spec 003 FR13), read back by type.
+        let caps: Vec<String> = (0..args.len())
+            .map(|i| format!("Value::into_obj(a{i})"))
+            .collect();
+        let rest = c.borrowed.len() - args.len();
+        let call_args: Vec<String> = (0..c.borrowed.len())
+            .map(|i| {
+                let ty = c.types.get(i).cloned().unwrap_or_default();
+                let base = ty.trim_start_matches('&').to_string();
+                let v = if i < args.len() {
+                    format!("<{base} as Value>::from_obj(caps[{i}].clone())")
+                } else {
+                    format!(
+                        "<{base} as Value>::from_obj(xs[{}].clone())",
+                        i - args.len()
+                    )
+                };
+                if c.borrowed.get(i).copied().unwrap_or(false) {
+                    format!("&{v}")
+                } else {
+                    v
+                }
+            })
+            .collect();
+        Some(format!(
+            "{{ {} Closure::from_fn_with(vec![{}], {rest}, |caps: &[Obj], xs: Vec<Obj>| {}({}).into_obj()).into_obj() }}",
+            given.join(" "),
+            caps.join(", "),
+            c.path,
+            call_args.join(", ")
+        ))
+    }
+}
+
+impl Ctx<'_> {
+    /// Flags what the parser generator's `emit` would write wrong: a function applied to fewer
+    /// arguments than it takes (a closure, which needs a partial application), and a number
+    /// literal where the callee takes something else (an `Int`).
+    fn check_value(&mut self, t: &Term, ty: Option<&str>) {
+        match t {
+            Term::Call(f, args) => {
+                if let Some(c) = self.calls.get(f).cloned() {
+                    if c.monad.is_none() && !c.is_static {
+                        if c.borrowed.len() != args.len() {
+                            self.missing.insert(format!(
+                                "{f} (applied to {} of {})",
+                                args.len(),
+                                c.borrowed.len()
+                            ));
+                        }
+                        for (i, a) in args.iter().enumerate() {
+                            self.check_value(a, c.types.get(i).map(String::as_str));
+                        }
+                    }
+                }
+            }
+            Term::Nat(_) => {
+                if let Some(ty) = ty.filter(|ty| !ty.contains("Nat")) {
+                    self.missing.insert(format!("a number literal at {ty}"));
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+/// `Term::is_supported`, but a lambda passed where the formatter never runs it is fine.
+fn pp_supported(t: &Term) -> bool {
+    match t {
+        Term::Unsupported(_) => false,
+        Term::Call(f, args) => args
+            .iter()
+            .enumerate()
+            .all(|(i, a)| ignores_fn_arg(f, i, a) || pp_supported(a)),
+        Term::List(args) | Term::Array(args) => args.iter().all(pp_supported),
+        Term::If(c, t, e) => pp_supported(c) && pp_supported(t) && pp_supported(e),
+        Term::Not(c) => pp_supported(c),
+        _ => true,
+    }
+}
+
+/// Whether argument `i` of `f` is a function the formatter never runs, so that a lambda there
+/// (which the generator does not translate) can be any object: `withFn.formatter (_ : ParserFn →
+/// ParserFn) p := p`, and `adaptCacheableContext.formatter f p`, which passes `f` only to
+/// `withFn.formatter` (through `adaptCacheableContextFn f`).
+fn ignores_fn_arg(f: &str, i: usize, a: &Term) -> bool {
+    i == 0
+        && matches!(a, Term::Unsupported(_))
+        && matches!(
+            f,
+            "Lean.PrettyPrinter.Formatter.withFn.formatter"
+                | "Lean.PrettyPrinter.Parenthesizer.withFn.parenthesizer"
+                | "Lean.Parser.adaptCacheableContext.formatter"
+                | "Lean.Parser.adaptCacheableContext.parenthesizer"
+        )
+}
+
+fn other_shape(t: &Term) -> String {
+    match t {
+        Term::Unsupported(why) => why.clone(),
+        Term::Name(_) => "a name".into(),
+        Term::Nat(_) => "a number".into(),
+        Term::Str(_) => "a string".into(),
+        Term::Bool(_) => "a Bool".into(),
+        Term::List(_) | Term::Array(_) => "a list".into(),
+        Term::Not(_) => "a negation".into(),
+        _ => "a term".into(),
+    }
+}
+
+/// The generated file, the definitions left out with why, and the generated ones with their
+/// port entries.
+pub fn emit_pp_module(lib: &Path, module: &str) -> Result<crate::grammar_gen::Emitted, String> {
+    let md = read_module(lib, module)?;
+    let borrowed: BTreeMap<String, Vec<bool>> =
+        match lean_abi_gen::calls::module_ir(&[lib.to_path_buf()], module) {
+            Ok(ir) => ir
+                .decls
+                .iter()
+                .filter_map(|d| match d {
+                    slean_ir::types::Decl::Fdecl { name, params, .. } => {
+                        Some((name.to_string(), params.iter().map(|p| p.borrow).collect()))
+                    }
+                    _ => None,
+                })
+                .collect(),
+            Err(_) => BTreeMap::new(),
+        };
+    let index = Index::load(lib, module)?;
+    let calls = lean_calls_paths(&crate::util::repo_root().join("crates/lean-calls/src"))?;
+    // spec 002 FR19: a formatter or parenthesizer Lean registers as builtin (its `_regBuiltin`
+    // init entry) carries its registry attribute, keyed by its parser's full name.
+    let unquote = |s: &str| s.replace(['«', '»'], "");
+    let search = [lib.to_path_buf()];
+    let registered: BTreeSet<String> = lean_abi_gen::calls::init_order(&search, module)
+        .map(|es| {
+            es.iter()
+                .filter_map(|e| {
+                    let s = unquote(&e.decl.to_string());
+                    let (_, rest) = s.split_once("._regBuiltin.")?;
+                    let (base, n) = rest.rsplit_once('_')?;
+                    n.parse::<u32>().ok()?;
+                    (base.ends_with(".formatter") || base.ends_with(".parenthesizer"))
+                        .then(|| base.to_string())
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    let lines: BTreeMap<String, usize> = lean_abi_gen::calls::decl_lines(&search, module)
+        .unwrap_or_default()
+        .into_iter()
+        .map(|(n, l)| (unquote(&n), l))
+        .collect();
+    struct Def<'a> {
+        g: &'a crate::grammar_gen::Grammar,
+        params: Vec<String>,
+        ptypes: Option<Vec<PType>>,
+        term: Term,
+    }
+    let defs: Vec<Def> = md
+        .grammars
+        .iter()
+        .filter(|g| g.kind != GrammarKind::Parser)
+        .map(|g| {
+            let (params, term) = translate(&md.arena, &index, g.ty, g.value);
+            let ptypes: Option<Vec<PType>> = params.iter().map(|(_, ty)| ptype(ty)).collect();
+            let names = params
+                .iter()
+                .enumerate()
+                .map(|(i, (n, _))| {
+                    if n.contains('@') || n.contains("_hyg") || n == "_" {
+                        format!("p{i}")
+                    } else {
+                        let s = lean_abi_gen::types::snake(n);
+                        // a parameter must not shadow the handle or the file's helpers
+                        if matches!(s.as_str(), "m" | "name" | "fclo" | "frun" | "pclo" | "prun") {
+                            format!("{s}_")
+                        } else {
+                            s
+                        }
+                    }
+                })
+                .collect();
+            Def {
+                g,
+                params: names,
+                ptypes,
+                term,
+            }
+        })
+        .collect();
+    let mut local: BTreeMap<String, Local> = defs
+        .iter()
+        .filter(|d| d.ptypes.is_some() && pp_supported(&d.term))
+        .map(|d| {
+            (
+                d.g.name.clone(),
+                Local {
+                    // `byTactic'` and `terminationBy?` end in `_`: keep the name snake case
+                    rust: rust_fn_name(&d.g.name, "Lean.Parser").replace("__", "_x_"),
+                    arity: d.params.len(),
+                    opaque: d
+                        .ptypes
+                        .as_ref()
+                        .map(|p| p.iter().map(|t| *t == PType::Opaque).collect())
+                        .unwrap_or_default(),
+                    str_list: d
+                        .ptypes
+                        .as_ref()
+                        .map(|p| p.iter().map(|t| *t == PType::StrList).collect())
+                        .unwrap_or_default(),
+                },
+            )
+        })
+        .collect();
+    loop {
+        let before = local.len();
+        for d in &defs {
+            if !local.contains_key(&d.g.name) {
+                continue;
+            }
+            let mut missing = BTreeSet::new();
+            let ptypes = d.ptypes.clone().unwrap_or_default();
+            let snapshot = local.clone();
+            let mut c = Ctx {
+                kind: d.g.kind,
+                params: &d.params,
+                ptypes: &ptypes,
+                calls: &calls,
+                local: &snapshot,
+                missing: &mut missing,
+                statics: None,
+            };
+            c.run(&d.term);
+            if !missing.is_empty() {
+                local.remove(&d.g.name);
+            }
+        }
+        if local.len() == before {
+            break;
+        }
+    }
+    let file = module.replace('.', "/");
+    let mut out = format!(
+        "//! Port of Lean v4.36.0's `src/{file}.lean` (Copyright Microsoft Corporation, Apache\n//! 2.0): its formatters and parenthesizers, generated by `cargo xtask grammar-gen --emit-pp\n//! {module}` from their definitions in {file}.olean (spec 024 FR4): each runs its combinators\n//! through lean-calls, a formatter argument a closure over its own code. Generated; do not edit.\n\n#![forbid(unsafe_code)]\n#![allow(unused_imports, unused_variables, dead_code, non_snake_case, clippy::redundant_closure)]\n\nuse lean_obj::closure::Closure;\nuse lean_obj::{{LString, Nat, Obj, Value}};\nuse lean_types::init::prelude::Name;\nuse lean_types::lean::exception::Exception;\nuse lean_types::monad::{{FormatterFamily, FormatterM, ParenthesizerFamily, ParenthesizerM}};\nuse lean_types::prelude::*;\n\n/// A `Name` literal.\nfn name(parts: &[&str]) -> Name {{\n    parts\n        .iter()\n        .fold(Name::anonymous(), |p, s| Name::str(p, LString::new(s)))\n}}\n\n/// A formatter: a closure running `f` (boxed: one instantiation of the closure machinery),\n/// thread-local: built and run within one formatting call, never shared across threads.\nfn fclo(f: Box<dyn Fn(&mut FormatterM<'_>) -> Result<(), Exception>>) -> Obj {{\n    Closure::from_monadic_fn_local::<FormatterFamily>(0, move |m, _| {{\n        f(m).map(|()| Obj::boxed(0)).map_err(Value::into_obj)\n    }})\n    .into_obj()\n}}\n\n/// Runs the formatter `p`.\nfn frun(m: &mut FormatterM<'_>, p: &Obj) -> Result<(), Exception> {{\n    if let Some(d) = slean_pp::direct::formatter(p) {{\n        return d(m);\n    }}\n    Closure::from_obj(p.clone())\n        .call(m, Vec::new())\n        .map(drop)\n        .map_err(Exception::from_obj)\n}}\n\n/// A parenthesizer: a closure running `f` (boxed), thread-local as a formatter.\nfn pclo(f: Box<dyn Fn(&mut ParenthesizerM<'_>) -> Result<(), Exception>>) -> Obj {{\n    Closure::from_monadic_fn_local::<ParenthesizerFamily>(0, move |m, _| {{\n        f(m).map(|()| Obj::boxed(0)).map_err(Value::into_obj)\n    }})\n    .into_obj()\n}}\n\n/// Runs the parenthesizer `p`.\nfn prun(m: &mut ParenthesizerM<'_>, p: &Obj) -> Result<(), Exception> {{\n    if let Some(d) = slean_pp::direct::parenthesizer(p) {{\n        return d(m);\n    }}\n    Closure::from_obj(p.clone())\n        .call(m, Vec::new())\n        .map(drop)\n        .map_err(Exception::from_obj)\n}}\n"
+    );
+    let mut left_out = Vec::new();
+    let prelude_len = {
+        out.push_str(STATIC_CLOSURES);
+        out.len()
+    };
+    let statics = std::cell::RefCell::new(PpStatics::default());
+    let mut emitted = Vec::new();
+    for d in &defs {
+        let Some(l) = local.get(&d.g.name).cloned() else {
+            let mut missing = BTreeSet::new();
+            if let Some(ptypes) = d.ptypes.clone() {
+                let mut c = Ctx {
+                    kind: d.g.kind,
+                    params: &d.params,
+                    ptypes: &ptypes,
+                    calls: &calls,
+                    local: &local,
+                    missing: &mut missing,
+                    statics: None,
+                };
+                c.run(&d.term);
+            } else {
+                missing.insert("a parameter type".into());
+            }
+            left_out.push(format!("{}: {missing:?}", d.g.name));
+            continue;
+        };
+        let ptypes = d.ptypes.clone().unwrap_or_default();
+        let mut missing = BTreeSet::new();
+        let mut c = Ctx {
+            kind: d.g.kind,
+            params: &d.params,
+            ptypes: &ptypes,
+            calls: &calls,
+            local: &local,
+            missing: &mut missing,
+            statics: Some(&statics),
+        };
+        let body = c.run(&d.term);
+        let (m, _, _) = kind_names(d.g.kind);
+        let ps: Vec<String> = d
+            .params
+            .iter()
+            .zip(&ptypes)
+            .map(|(n, t)| format!("{n}: {}", rust_type(*t)))
+            .collect();
+        let mut sig = vec![format!("m: &mut {m}<'_>")];
+        sig.extend(ps);
+        let attr = match (
+            d.g.name.strip_suffix(".formatter"),
+            d.g.name.strip_suffix(".parenthesizer"),
+        ) {
+            _ if !registered.contains(&unquote(&d.g.name)) => String::new(),
+            // A hand-written formatter (its own declaration range) may be registered under another
+            // key (`@[builtin_formatter ident] def ident.formatter`): its registration stays the
+            // original's; a generated one is keyed by its parser's name.
+            _ if lines.contains_key(&unquote(&d.g.name)) => String::new(),
+            (Some(parser), _) | (_, Some(parser)) => {
+                let kind = if d.g.name.ends_with(".formatter") {
+                    "builtin_formatter"
+                } else {
+                    "builtin_parenthesizer"
+                };
+                let line = lines
+                    .get(&unquote(parser))
+                    .or_else(|| lines.get(&unquote(&d.g.name)))
+                    .copied()
+                    .unwrap_or(1);
+                format!(
+                    "#[lean_obj::{kind}({parser:?}, decl = {:?}, lean_src = \"{file}.lean:{line}\")]\n",
+                    d.g.name
+                )
+            }
+            _ => String::new(),
+        };
+        out.push_str(&format!(
+            "\n/// `{}`\n{attr}pub fn {}({}) -> Result<(), Exception> {{\n    {body}\n}}\n",
+            d.g.name,
+            l.rust,
+            sig.join(", ")
+        ));
+        // The port entry: compiled Lean's borrowed parameters by reference.
+        match borrowed
+            .get(&d.g.name)
+            .filter(|b| b.iter().take(d.params.len()).any(|&b| b))
+        {
+            Some(b) => {
+                let mut sig = vec![format!("m: &mut {m}<'_>")];
+                let mut args = vec!["m".to_string()];
+                for ((n, t), &br) in d.params.iter().zip(&ptypes).zip(b.iter()) {
+                    if br {
+                        sig.push(format!("{n}: &{}", rust_type(*t)));
+                        args.push(format!("{n}.clone()"));
+                    } else {
+                        sig.push(format!("{n}: {}", rust_type(*t)));
+                        args.push(n.clone());
+                    }
+                }
+                out.push_str(&format!(
+                    "\n/// `{}` with compiled Lean's borrowed parameters (its port entry).\npub fn {}_entry({}) -> Result<(), Exception> {{\n    {}({})\n}}\n",
+                    d.g.name,
+                    l.rust,
+                    sig.join(", "),
+                    l.rust,
+                    args.join(", ")
+                ));
+                emitted.push((d.g.name.clone(), format!("{}_entry", l.rust)));
+            }
+            None => emitted.push((d.g.name.clone(), l.rust.clone())),
+        }
+    }
+    // The hoisted closures, then every name and string literal of the functions and closures as
+    // a persistent static of its own.
+    let fns = out.split_off(prelude_len);
+    let mut closures = String::new();
+    for (n, (clo, m, body)) in statics.into_inner().closures.iter().enumerate() {
+        closures.push_str(&format!(
+            "\nfn pp_c{n}(m: &mut {m}<'_>) -> Result<(), Exception> {{\n    {body}\n}}\n\nstatic PP_C{n}: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| {clo}_static(pp_c{n}));\n"
+        ));
+    }
+    let mut lits = Literals::default();
+    out.push_str(&lits.hoist(&fns));
+    out.push_str(&lits.hoist(&closures));
+    out.push_str(&lits.statics());
+    Ok((out, left_out, emitted))
+}
+
+/// The helpers of the hoisted closures (`PP_C*`), after the module's prelude.
+const STATIC_CLOSURES: &str = "
+/// A formatter that captures nothing, as the persistent static `PP_C*` holds it: built once and
+/// shared by every thread, like the closed term compiled Lean makes of it; registered with
+/// slean-pp's direct formatters, so that running it calls `f` without a closure application.
+fn fclo_static(f: slean_pp::direct::DirectFormatter) -> Obj {
+    let c = Closure::from_monadic_fn::<FormatterFamily>(0, move |m, _| {
+        f(m).map(|()| Obj::boxed(0)).map_err(Value::into_obj)
+    })
+    .into_obj();
+    slean_pp::direct::register_formatter(&c, f);
+    c
+}
+
+/// A parenthesizer that captures nothing, as `fclo_static`.
+fn pclo_static(f: slean_pp::direct::DirectParenthesizer) -> Obj {
+    let c = Closure::from_monadic_fn::<ParenthesizerFamily>(0, move |m, _| {
+        f(m).map(|()| Obj::boxed(0)).map_err(Value::into_obj)
+    })
+    .into_obj();
+    slean_pp::direct::register_parenthesizer(&c, f);
+    c
+}
+";
+
+/// A module's name and string literals (`name(&[\"a\", \"b\"])`, `LString::new(\"x\")`), each
+/// hoisted into a persistent static (`PP_N*`, `PP_S*`) that is built once: a formatter otherwise
+/// allocates (and hashes) its literals on every run, where compiled Lean's are closed terms.
+#[derive(Default)]
+struct Literals {
+    names: Vec<String>,
+    strs: Vec<String>,
+    index: BTreeMap<String, String>,
+}
+
+impl Literals {
+    /// The static for the literal expression `lit` (its whole source text).
+    fn get(&mut self, lit: &str, is_name: bool) -> String {
+        if let Some(s) = self.index.get(lit) {
+            return s.clone();
+        }
+        let s = if is_name {
+            self.names.push(lit.to_string());
+            format!("PP_N{}", self.names.len() - 1)
+        } else {
+            self.strs.push(lit.to_string());
+            format!("PP_S{}", self.strs.len() - 1)
+        };
+        self.index.insert(lit.to_string(), s.clone());
+        s
+    }
+
+    /// `text` with each name and string literal replaced by its static's value.
+    fn hoist(&mut self, text: &str) -> String {
+        let mut out = String::with_capacity(text.len());
+        let mut rest = text;
+        loop {
+            let n = find_call(rest, "name(&[");
+            let s = find_call(rest, "LString::new(\"");
+            let (at, is_name) = match (n, s) {
+                (Some(a), Some(b)) if a <= b => (a, true),
+                (Some(a), None) => (a, true),
+                (_, Some(b)) => (b, false),
+                (None, None) => break,
+            };
+            let lit_len = if is_name {
+                name_literal_len(&rest[at..])
+            } else {
+                str_literal_len(&rest[at..])
+            };
+            match lit_len {
+                Some(len) => {
+                    out.push_str(&rest[..at]);
+                    let st = self.get(&rest[at..at + len], is_name);
+                    out.push_str(&format!("{st}.get().clone()"));
+                    rest = &rest[at + len..];
+                }
+                None => {
+                    // not a literal (a computed name or string): leave it
+                    out.push_str(&rest[..at + 1]);
+                    rest = &rest[at + 1..];
+                }
+            }
+        }
+        out.push_str(rest);
+        out
+    }
+
+    /// The statics' definitions.
+    fn statics(&self) -> String {
+        let mut out = String::new();
+        for (i, lit) in self.names.iter().enumerate() {
+            out.push_str(&format!(
+                "\nstatic PP_N{i}: lean_obj::LeanLazy<Name> = lean_obj::LeanLazy::new(|| {lit});\n"
+            ));
+        }
+        for (i, lit) in self.strs.iter().enumerate() {
+            out.push_str(&format!(
+                "\nstatic PP_S{i}: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| {lit});\n"
+            ));
+        }
+        out
+    }
+}
+
+/// The first `pat` in `text` that starts a call (not the tail of a longer identifier).
+fn find_call(text: &str, pat: &str) -> Option<usize> {
+    let mut from = 0;
+    while let Some(i) = text[from..].find(pat) {
+        let at = from + i;
+        let prev = text[..at].chars().next_back();
+        if !prev.is_some_and(|c| c.is_alphanumeric() || c == '_' || c == ':') || pat.contains("::")
+        {
+            return Some(at);
+        }
+        from = at + pat.len();
+    }
+    None
+}
+
+/// The length of a Rust string literal at the start of `s` (`"…"`, with escapes).
+fn quoted_len(s: &str) -> Option<usize> {
+    let mut chars = s.char_indices();
+    if chars.next()?.1 != '"' {
+        return None;
+    }
+    let mut escaped = false;
+    for (i, c) in chars {
+        match c {
+            _ if escaped => escaped = false,
+            '\\' => escaped = true,
+            '"' => return Some(i + 1),
+            _ => {}
+        }
+    }
+    None
+}
+
+/// The length of `name(&["a", "b"])` at the start of `s`: string literals only.
+fn name_literal_len(s: &str) -> Option<usize> {
+    let mut i = "name(&[".len();
+    loop {
+        let rest = &s[i..];
+        let skip = rest.len() - rest.trim_start_matches([' ', ',']).len();
+        i += skip;
+        let rest = &s[i..];
+        if let Some(r) = rest.strip_prefix("])") {
+            let _ = r;
+            return Some(i + 2);
+        }
+        i += quoted_len(rest)?;
+    }
+}
+
+/// The length of `LString::new("…")` at the start of `s`.
+fn str_literal_len(s: &str) -> Option<usize> {
+    let i = "LString::new(".len();
+    let q = quoted_len(&s[i..])?;
+    s[i + q..].starts_with(')').then_some(i + q + 1)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn monadic(path: &str, monad: &str, borrowed: &[bool]) -> Callee {
+        Callee {
+            path: path.into(),
+            is_static: false,
+            monad: Some(monad.into()),
+            types: Vec::new(),
+            borrowed: borrowed.to_vec(),
+        }
+    }
+
+    /// spec 024 FR4: a formatter definition becomes a call of its head combinator with the
+    /// monad handle, a formatter argument a boxed closure over its own code, a definition of the
+    /// module a direct call; a lambda passed to `withFn.formatter` (never run) is any object;
+    /// `andthen p₁ p₂` runs `p₂`, then `p₁`, inline.
+    #[test]
+    fn formatters_become_handle_calls_and_closures() {
+        let mut calls = BTreeMap::new();
+        calls.insert(
+            "Lean.PrettyPrinter.Formatter.andthen.formatter".to_string(),
+            monadic(
+                "lean_calls::lean::pretty_printer::formatter::andthen_formatter",
+                "FormatterM",
+                &[true, false, false],
+            ),
+        );
+        calls.insert(
+            "Lean.PrettyPrinter.Formatter.withFn.formatter".to_string(),
+            monadic(
+                "lean_calls::lean::pretty_printer::formatter::with_fn_formatter",
+                "FormatterM",
+                &[true, false, false],
+            ),
+        );
+        let mut local = BTreeMap::new();
+        local.insert(
+            "Lean.Parser.Term.argument.formatter".to_string(),
+            Local {
+                rust: "term_argument_formatter".into(),
+                arity: 0,
+                opaque: Vec::new(),
+                str_list: Vec::new(),
+            },
+        );
+        let t = Term::Call(
+            "Lean.PrettyPrinter.Formatter.andthen.formatter".into(),
+            vec![
+                Term::Ref("Lean.Parser.Term.argument.formatter".into()),
+                Term::Call(
+                    "Lean.PrettyPrinter.Formatter.withFn.formatter".into(),
+                    vec![
+                        Term::Unsupported("a lambda".into()),
+                        Term::Ref("Lean.Parser.Term.argument.formatter".into()),
+                    ],
+                ),
+            ],
+        );
+        assert!(pp_supported(&t));
+        let mut missing = BTreeSet::new();
+        let mut c = Ctx {
+            kind: GrammarKind::Formatter,
+            params: &[],
+            ptypes: &[],
+            calls: &calls,
+            local: &local,
+            missing: &mut missing,
+            statics: None,
+        };
+        let out = c.run(&t);
+        assert!(missing.is_empty(), "{missing:?}");
+        assert_eq!(
+            out,
+            "{ lean_calls::lean::pretty_printer::formatter::with_fn_formatter(m, Obj::boxed(0), \
+             fclo(Box::new(move |m: &mut FormatterM<'_>| term_argument_formatter(m)))).map(drop)?; \
+             term_argument_formatter(m) }"
+        );
+        // a lambda anywhere else leaves the definition compiled
+        let bad = Term::Call(
+            "Lean.PrettyPrinter.Formatter.andthen.formatter".into(),
+            vec![Term::Unsupported("a lambda".into()), Term::Ref("x".into())],
+        );
+        assert!(!pp_supported(&bad));
+    }
+}

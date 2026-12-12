@@ -1,0 +1,56 @@
+//! Port of Lean v4.36.0's `src/Lean/Elab/PreDefinition/WF/Basic.lean` (Copyright Lean FRO, LLC,
+//! Apache 2.0): `applyCleanWfTactic`, the `clean_wf` cleanup of decreasing goals.
+
+use crate::elab::pre_definition::util::Res;
+use lean_obj::LString;
+use lean_types::init::prelude::{Syntax, SyntaxApi};
+use lean_types::monad::TacticM;
+
+crate::name! {
+    DEBUG_RAW_DECREASING_BY_GOAL = "debug.rawDecreasingByGoal",
+    ALL_GOALS = "Lean.Parser.Tactic.allGoals",
+    TACTIC_SEQ = "Lean.Parser.Tactic.tacticSeq",
+    TACTIC_SEQ1_INDENTED = "Lean.Parser.Tactic.tacticSeq1Indented",
+    NULL_KIND = "null",
+    TACTIC_CLEAN_WF = "tacticClean_wf",
+}
+
+/// `applyCleanWfTactic`: `all_goals clean_wf`, unless `debug.rawDecreasingByGoal` is set.
+pub fn apply_clean_wf_tactic(m: &mut TacticM<'_>) -> Res<()> {
+    use lean_calls::init::prelude::{node1, node2};
+    use lean_types::lean::core_m::ContextApi;
+    let core = m.inner().inner().inner().ctx().clone();
+    let opts = lean_calls::lean::core_m::checked_options(&core);
+    if lean_calls::lean::data::options::options_get_bool(
+        &opts,
+        DEBUG_RAW_DECREASING_BY_GOAL.get(),
+        false,
+    ) {
+        return Ok(());
+    }
+    // `(tactic| all_goals clean_wf)`
+    let info = lean_calls::init::prelude::from_ref(core.r#ref(), false);
+    let atom = |s: &str| Syntax::atom(info.clone(), LString::new(s));
+    let clean_wf = node1(
+        info.clone(),
+        TACTIC_CLEAN_WF.get().clone(),
+        atom("clean_wf"),
+    );
+    let seq = node1(
+        info.clone(),
+        TACTIC_SEQ.get().clone(),
+        node1(
+            info.clone(),
+            TACTIC_SEQ1_INDENTED.get().clone(),
+            node1(info.clone(), NULL_KIND.get().clone(), clean_wf),
+        ),
+    );
+    let stx = node2(
+        info.clone(),
+        ALL_GOALS.get().clone(),
+        atom("all_goals"),
+        seq,
+    );
+    lean_calls::lean::elab::tactic::basic::eval_tactic(m, stx)?;
+    Ok(())
+}
