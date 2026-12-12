@@ -39,6 +39,8 @@ lean_obj::import! {
     fn region_save(fname: &FilePath, key: &Name, data: &Obj, dep_regions: &LArray<CompactedRegion>, prev: lean_types::Option<Obj>, allow_closures: u8) -> core::result::Result<Obj, lean_types::init::system::io_error::Error> = "lean_compacted_region_save";
     /// `CompactedRegion.read fname depRegions`.
     fn region_read(fname: &FilePath, dep_regions: &LArray<CompactedRegion>) -> core::result::Result<Prod<Obj, CompactedRegion>, lean_types::init::system::io_error::Error> = "lean_compacted_region_read";
+    /// `CompactedRegion.free region`.
+    fn region_free(region: CompactedRegion) -> core::result::Result<Obj, lean_types::init::system::io_error::Error> = "lean_compacted_region_free";
 }
 
 /// The index directory, read once.
@@ -72,7 +74,7 @@ fn role() -> Option<&'static str> {
     ROLE.with(|r| r.get())
 }
 
-/// `SLEAN_EXACT_INDEX_LOG=<file>`: one line per lookup (`hit`, `miss`, `refused`) and save
+/// `SLEAN_EXACT_INDEX_LOG=<file>`: one line per lookup (`hit`, `miss`, `refused (<why>)`) and save
 /// (`saved`, `save-failed`), with the index file, to check that runs used an index without
 /// touching their output.
 fn log(what: &str, path: &Path) {
@@ -210,9 +212,13 @@ impl Index {
         }
         let header = lean_calls::lean::environment::header(env);
         let fname = FilePath::mk(lean_obj::LString::new(self.path.to_str()?));
-        let Ok(pair) = region_read(&fname, header.regions()) else {
-            log("refused", &self.path);
-            return None;
+        let pair = match region_read(&fname, header.regions()) {
+            Ok(p) => p,
+            Err(e) => {
+                let why = lean_calls::init::system::io_error::to_string(e);
+                log(&format!("refused ({})", why.as_str()), &self.path);
+                return None;
+            }
         };
         log("hit", &self.path);
         let root = Prod::<Obj, Prod<Obj, Prod<Obj, Obj>>>::cast_ref(pair.fst());
@@ -230,6 +236,14 @@ impl Index {
 
     /// Saves the tree for later processes (written to a temporary file, then renamed into
     /// place); a tree that cannot be saved is left unsaved.
+    ///
+    /// A region's base address comes from its key's hash, and a region whose address range
+    /// overlaps one of its dependencies' cannot be read where it is not mapped at its base (its
+    /// pointers would be ambiguous: the reader refuses it). An import's module regions are spread
+    /// over the address space, so a large tree's range often overlaps one (about 40% of keys for
+    /// Mathlib's 1.36 GB tree among 55,625 regions): each candidate is read back here, where the
+    /// module regions are mapped at their base addresses, and another key (`key.<n>`) is tried
+    /// until one reads.
     pub fn save(
         &self,
         env: &LeanEnvironment,
@@ -257,23 +271,47 @@ impl Index {
             ),
         );
         let fname = FilePath::mk(lean_obj::LString::new(tmp_s));
-        let ok = region_save(
-            &fname,
-            &self.key,
-            data.as_obj(),
-            header.regions(),
-            lean_types::Option::none(),
-            0,
-        )
-        .is_ok();
-        if ok && std::fs::rename(&tmp, &self.path).is_ok() {
-            log("saved", &self.path);
-            return;
+        for attempt in 0..SAVE_ATTEMPTS {
+            let key = if attempt == 0 {
+                self.key.clone()
+            } else {
+                Name::num(self.key.clone(), Nat::from_u64(attempt))
+            };
+            let saved = region_save(
+                &fname,
+                &key,
+                data.as_obj(),
+                header.regions(),
+                lean_types::Option::none(),
+                0,
+            )
+            .is_ok();
+            if !saved {
+                break;
+            }
+            if let Ok(pair) = region_read(&fname, header.regions()) {
+                let region = pair.snd().clone();
+                // The root lives in the region about to be released (it has no reference count).
+                std::mem::forget(pair);
+                let _ = region_free(region);
+                if std::fs::rename(&tmp, &self.path).is_ok() {
+                    if attempt == 0 {
+                        log("saved", &self.path);
+                    } else {
+                        log(&format!("saved (key {attempt})"), &self.path);
+                    }
+                    return;
+                }
+                break;
+            }
         }
         log("save-failed", &self.path);
         let _ = std::fs::remove_file(&tmp);
     }
 }
+
+/// The keys [`Index::save`] tries.
+const SAVE_ATTEMPTS: u64 = 8;
 
 /// This thread's heartbeat count (`IO.getNumHeartbeats`).
 pub fn heartbeats() -> u64 {
