@@ -233,7 +233,7 @@ impl<'a> Vk<'a> {
         let f = match self.delta.get(&(c, ls)) {
             Some(&f) => f,
             None => {
-                let sub = self.mk_sub(&d.cval().level_params, ls);
+                let sub = self.mk_sub(c, &d.cval().level_params, ls);
                 let f = self.eval(value, EnvId::EMPTY, sub)?;
                 self.delta.insert((c, ls), f);
                 f
@@ -347,7 +347,7 @@ impl<'a> Vk<'a> {
         let rhs = match self.rules.get(&(r.cval.name, ri as u32, ls)) {
             Some(&f) => f,
             None => {
-                let sub = self.mk_sub(&r.cval.level_params, ls);
+                let sub = self.mk_sub(r.cval.name, &r.cval.level_params, ls);
                 let f = self.eval(rule.rhs, EnvId::EMPTY, sub)?;
                 self.rules.insert((r.cval.name, ri as u32, ls), f);
                 f
