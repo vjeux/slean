@@ -3072,11 +3072,13 @@ fn derived_exports(tdb: &TypeDb, lib: &std::path::Path) -> Result<(), String> {
             .push(format!("{decl} = derived::{f}"));
         globals.insert(format!("{decl} = derived::{f}"));
     }
-    // spec 002 FR17 with spec 016 FR46: a derived default whose value holds closures (the kernel
-    // translation's "a function", or a monadic default past its lambdas) is left out above; its
-    // crate's derived-left-out.txt names it and its instance object for FR46, which generates
-    // its closed term with closures over the compiled lambdas `<default>._lam_N`, and each
-    // lambda whose IR is straight-line is written here (derive_lams.rs), a derived entry.
+    // spec 002 FR17 with spec 016 FR46: a derived default of a type without parameters whose
+    // kernel value has no Rust translation (its value holds closures: "a function", a monadic
+    // default past its lambdas; or it reduces through a recursor, a platform's path) is left
+    // out above; its crate's derived-left-out.txt names it and its instance object for FR46,
+    // which generates its closed term from its IR, closures over the compiled lambdas
+    // `<default>._lam_N` included, and each lambda whose IR is straight-line is written here
+    // (derive_lams.rs), a derived entry.
     let mut left_out: std::collections::BTreeMap<String, Vec<String>> = Default::default();
     // Module IR, read once each; a closed term a lambda reads may be another module's.
     let irs: std::cell::RefCell<
@@ -3109,6 +3111,7 @@ fn derived_exports(tdb: &TypeDb, lib: &std::path::Path) -> Result<(), String> {
             .find(|d| matches!(d, slean_ir::types::Decl::Fdecl { name, .. } if name == n))
             .cloned()
     };
+    let is_constant = |n: &slean_ir::name::Name| tdb.record(&n.to_string()).is_some();
     let mut lams: std::collections::BTreeMap<String, lean_abi_gen::derive_lams::Lams<'_>> =
         Default::default();
     let skipped_defaults = tdb.inhabited_skipped.lock().expect("inhabited").clone();
@@ -3117,7 +3120,12 @@ fn derived_exports(tdb: &TypeDb, lib: &std::path::Path) -> Result<(), String> {
             continue;
         };
         let reason = reason.strip_suffix(')').unwrap_or(reason);
-        if reason != "a function" && reason != "Pure.pure: applied past its lambdas" {
+        // The derived `Inhabited` instance of a parametric type (`EnvExtension σ`) is a function
+        // of its parameters: the instance and its default are written from their IR too.
+        let parametric = reason == "a parametric type";
+        // A default that mentions its type's indices ("a free bound variable") is a function
+        // too, and one that no constant holds has nothing to generate.
+        if reason == "a free bound variable" || reason.starts_with("no ") {
             continue;
         }
         let (ns, last) = match name.rsplit_once('.') {
@@ -3153,21 +3161,63 @@ fn derived_exports(tdb: &TypeDb, lib: &std::path::Path) -> Result<(), String> {
         let Some(c) = derived_crates.iter().map(|s| s.as_str()).find(|d| *d == c) else {
             continue;
         };
-        let names = left_out.entry(c.to_string()).or_default();
-        names.push(default.clone());
-        names.push(inst);
         let Some(ir) = module_ir(&module) else {
             continue;
         };
-        let prefix = format!("{default}._lam_");
+        let l = lams
+            .entry(c.to_string())
+            .or_insert_with(|| lean_abi_gen::derive_lams::Lams::new(&lookup, &is_constant));
+        let mut prefixes = vec![format!("{default}._lam_")];
+        // A default with parameters (a structure's own, `PackageConfig (p n : Name)`) is a
+        // function too: FR46 generates nullary constants only.
+        let has_params = lookup(&slean_ir::name::Name::from_dotted(&default)).is_some_and(
+            |d| matches!(d, slean_ir::types::Decl::Fdecl { params, .. } if !params.is_empty()),
+        );
+        if parametric || has_params {
+            for decl in [&inst, &default] {
+                if hand_ported.contains(decl) || other_gen.contains(decl) {
+                    continue;
+                }
+                let Some(d) = lookup(&slean_ir::name::Name::from_dotted(decl)) else {
+                    continue;
+                };
+                let f = snake_decl(decl)
+                    .split('_')
+                    .enumerate()
+                    .filter(|(i, w)| *i == 0 || !w.is_empty())
+                    .map(|(_, w)| w)
+                    .collect::<Vec<_>>()
+                    .join("_");
+                match l.lambda_fn(&d, &f, true) {
+                    Ok(src) => {
+                        code.get_mut(c).expect("a derived crate").push_str(&src);
+                        entries
+                            .get_mut(c)
+                            .expect("a derived crate")
+                            .push(format!("{decl} = derived::{f}"));
+                    }
+                    Err(why) => {
+                        if std::env::var_os("SLEAN_DERIVE_DEBUG").is_some() {
+                            eprintln!("derive parametric instance left compiled: {why}");
+                        }
+                    }
+                }
+            }
+            prefixes.push(format!("{default}._redArg._lam_"));
+        } else {
+            let names = left_out.entry(c.to_string()).or_default();
+            names.push(default.clone());
+            names.push(inst);
+        }
         for d in &ir.decls {
             let slean_ir::types::Decl::Fdecl { name: n, .. } = d else {
                 continue;
             };
             let lam = n.to_string();
-            let is_lam = lam
-                .strip_prefix(&prefix)
-                .is_some_and(|k| !k.is_empty() && k.chars().all(|ch| ch.is_ascii_digit()));
+            let is_lam = prefixes.iter().any(|prefix| {
+                lam.strip_prefix(prefix.as_str())
+                    .is_some_and(|k| !k.is_empty() && k.chars().all(|ch| ch.is_ascii_digit()))
+            });
             if !is_lam || hand_ported.contains(&lam) {
                 continue;
             }
@@ -3179,10 +3229,7 @@ fn derived_exports(tdb: &TypeDb, lib: &std::path::Path) -> Result<(), String> {
                 .map(|(_, w)| w)
                 .collect::<Vec<_>>()
                 .join("_");
-            let l = lams
-                .entry(c.to_string())
-                .or_insert_with(|| lean_abi_gen::derive_lams::Lams::new(&lookup));
-            match l.lambda_fn(d, &f) {
+            match l.lambda_fn(d, &f, false) {
                 Ok(src) => {
                     code.get_mut(c).expect("a derived crate").push_str(&src);
                     entries
@@ -3203,7 +3250,14 @@ fn derived_exports(tdb: &TypeDb, lib: &std::path::Path) -> Result<(), String> {
     // engine, the one the configuration elaborators run), and the instance object the closure
     // over it; a crate without slean-elab keeps them compiled.
     let config_types = tdb.config_types();
-    for (ty, inst, eval) in tdb.eval_expr_instances() {
+    // `ensureEvalTerm`'s `EvalTerm` instances likewise read through the engine's term reader;
+    // their instance objects (the reader and the type's `Expr`) are FR46's closed terms.
+    let readers = tdb
+        .eval_expr_instances()
+        .into_iter()
+        .map(|i| (false, i))
+        .chain(tdb.eval_term_instances().into_iter().map(|i| (true, i)));
+    for (term, (ty, inst, eval)) in readers {
         let module = tdb.module_of(&inst).unwrap_or_default();
         if ["Init", "Std"]
             .iter()
@@ -3245,21 +3299,30 @@ fn derived_exports(tdb: &TypeDb, lib: &std::path::Path) -> Result<(), String> {
             continue;
         };
         // A one-field structure over a `Bool` is a `bool` to the glue, its descriptor its
-        // `<Type>Cfg`'s (safe_views).
-        let (rust, ret, conv) =
-            if tdb.trivial.contains_key(&ty) && tdb.trivial_field_rust(&ty) == Some("bool") {
-                (
-                    format!("lean_types::{path}Cfg"),
-                    "bool".to_string(),
-                    ".map(|o| o.unbox() == Some(1))",
-                )
-            } else {
-                (
-                    format!("lean_types::{path}"),
-                    format!("lean_types::{path}"),
-                    ".map(lean_obj::Value::from_obj)",
-                )
-            };
+        // `<Type>Cfg`'s (safe_views); an enumeration is its scalar.
+        let (rust, ret, conv) = if tdb.trivial.contains_key(&ty)
+            && tdb.trivial_field_rust(&ty) == Some("bool")
+        {
+            (
+                format!("lean_types::{path}Cfg"),
+                "bool".to_string(),
+                ".map(|o| o.unbox() == Some(1))".to_string(),
+            )
+        } else if tdb.is_enumeration(&ty) {
+            (
+                format!("lean_types::{path}"),
+                format!("lean_types::{path}"),
+                format!(
+                    ".map(|o| <lean_types::Boxed<lean_types::{path}> as lean_types::BoxedApi<lean_types::{path}>>::get(&lean_obj::Value::from_obj(o)))"
+                ),
+            )
+        } else {
+            (
+                format!("lean_types::{path}"),
+                format!("lean_types::{path}"),
+                ".map(lean_obj::Value::from_obj)".to_string(),
+            )
+        };
         let snake = |d: &str| {
             snake_decl(d)
                 .split('_')
@@ -3272,6 +3335,17 @@ fn derived_exports(tdb: &TypeDb, lib: &std::path::Path) -> Result<(), String> {
         let f = snake(&eval);
         let fi = snake(&inst);
         let sym = slean_ir::name::Name::from_dotted(&eval).mangle("l_");
+        if term {
+            // The glue gives the `Term` view (generic here) and converts the `α × Expr` object.
+            code.get_mut(c).expect("a derived crate").push_str(&format!(
+                "/// `{eval}`: the derived `EvalTerm {ty}` (`ensureEvalTerm`), config_eval's term reader over\n/// the type's descriptor.\npub fn {f}<S: lean_obj::Value>(\n    m: &mut lean_types::monad::TermM<'_>,\n    stx: S,\n) -> Result<lean_obj::Obj, lean_types::lean::exception::Exception> {{\n    {elab}::config_eval::engine::derived_eval_term(\n        m,\n        &<{rust} as lean_types::derive_config::LeanConfigTy>::TY,\n        &lean_obj::Value::from_obj(lean_obj::Value::into_obj(stx)),\n    )\n    .map(|(v, e)| lean_obj::Obj::new_ctor(0, [v, lean_obj::Value::into_obj(e)], 0).finish())\n}}\n"
+            ));
+            entries
+                .get_mut(c)
+                .expect("a derived crate")
+                .push(format!("{eval} = derived::{f}"));
+            continue;
+        }
         code.get_mut(c).expect("a derived crate").push_str(&format!(
             "/// `{eval}`: `declare_config_elab`'s derived `EvalExpr {ty}` (`ensureEvalExpr`), config_eval's\n/// reader over the configuration's descriptor.\npub fn {f}(\n    m: &mut lean_types::monad::MetaM<'_>,\n    e: lean_types::lean::expr::Expr,\n) -> Result<{ret}, lean_types::lean::exception::Exception> {{\n    {elab}::config_eval::engine::derived_eval_expr(\n        m,\n        &<{rust} as lean_types::derive_config::LeanConfigTy>::TY,\n        &e,\n    ){conv}\n}}\n"
         ));
@@ -3299,7 +3373,7 @@ fn derived_exports(tdb: &TypeDb, lib: &std::path::Path) -> Result<(), String> {
                 names.sort();
                 names.dedup();
                 let text = format!(
-                    "# Generated by `cargo xtask abi-gen --safe`; do not edit. Derived `Inhabited` defaults whose\n# values hold closures, and their instance objects (spec 002 FR17): spec 016 FR46 generates\n# them, closures over the lambdas lean-derive writes.\n{}\n",
+                    "# Generated by `cargo xtask abi-gen --safe`; do not edit. Derived `Inhabited` defaults whose\n# kernel values have no Rust translation (closures, recursors, platform paths), and their\n# instance objects (spec 002 FR17): spec 016 FR46 generates them from their IR, closures over\n# the lambdas lean-derive writes.\n{}\n",
                     names.join("\n")
                 );
                 std::fs::write(&path, text).map_err(|e| format!("{}: {e}", path.display()))?;

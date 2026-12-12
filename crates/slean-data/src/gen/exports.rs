@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 2ef7cc996e056830
+//! ports.txt fingerprint: 9f8517c4f3a11175
 
 lean_obj::export! {
     module lean = "Lean";
@@ -147,17 +147,19 @@ lean_obj::export! {
         l_Lean_AssocList_ctorElim___redArg(O, O) -> O; // Lean.AssocList.ctorElim._redArg def (TObject, TObject) : TObject
         l_Lean_AssocList_nil_elim(O, O, O, O, O, O) -> O; // Lean.AssocList.nil.elim def (Erased, Erased, Erased, TObject, Erased, TObject) : TObject
         l_Lean_AssocList_nil_elim___redArg(O, O) -> O; // Lean.AssocList.nil.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_instInhabitedAssocList(O, O) -> O; // Lean.instInhabitedAssocList def (Erased, Erased) : TObject
-        l_Lean_instInhabitedAssocList___redArg() -> O; // Lean.instInhabitedAssocList._redArg def (Void) : TObject
-        l_Lean_instInhabitedAssocList___redArg___boxed(O) -> O; // Lean.instInhabitedAssocList._redArg (boxed)
-        l_Lean_instInhabitedAssocList_default(O, O) -> O; // Lean.instInhabitedAssocList.default def (Erased, Erased) : TObject
-        l_Lean_instInhabitedAssocList_default___redArg() -> O; // Lean.instInhabitedAssocList.default._redArg def (Void) : TObject
-        l_Lean_instInhabitedAssocList_default___redArg___boxed(O) -> O; // Lean.instInhabitedAssocList.default._redArg (boxed)
     ];
     aliases [];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
+    port "Lean.instInhabitedAssocList" = crate::derived::lean_inst_inhabited_assoc_list {
+        fn l_Lean_instInhabitedAssocList(x0: _ O, x1: _ O) -> lean_types::init::prelude::Inhabited<lean_types::lean::data::assoc_list::AssocList<lean_obj::Obj, lean_obj::Obj>>;
+        red_arg l_Lean_instInhabitedAssocList___redArg(void) boxed l_Lean_instInhabitedAssocList___redArg___boxed;
+    }
+    port "Lean.instInhabitedAssocList.default" = crate::derived::lean_inst_inhabited_assoc_list_default {
+        fn l_Lean_instInhabitedAssocList_default(x0: _ O, x1: _ O) -> lean_types::lean::data::assoc_list::AssocList<lean_obj::Obj, lean_obj::Obj>;
+        red_arg l_Lean_instInhabitedAssocList_default___redArg(void) boxed l_Lean_instInhabitedAssocList_default___redArg___boxed;
+    }
     port "Lean.AssocList.empty" = crate::data::assoc_list::empty {
         fn l_Lean_AssocList_empty(x0: _ O, x1: _ O) -> lean_types::lean::data::assoc_list::AssocList<lean_obj::Obj, lean_obj::Obj>;
         red_arg l_Lean_AssocList_empty___redArg(void) boxed l_Lean_AssocList_empty___redArg___boxed;
@@ -430,9 +432,11 @@ lean_obj::export! {
     ];
     aliases [];
     globals [];
-    scalar_globals [l_Lean_FuzzyMatching_instInhabitedScore_default: u16, l___private_Lean_Data_FuzzyMatching_0__Lean_FuzzyMatching_instInhabitedScore: u16];
+    scalar_globals [];
     global l_Lean_FuzzyMatching_instInhabitedCharRole: u8 = crate::derived::lean_fuzzy_matching_inst_inhabited_char_role;
     global l_Lean_FuzzyMatching_instInhabitedCharRole_default: u8 = crate::derived::lean_fuzzy_matching_inst_inhabited_char_role_default;
+    global l___private_Lean_Data_FuzzyMatching_0__Lean_FuzzyMatching_instInhabitedScore: u16 = crate::derived::_private_lean_data_fuzzy_matching_0_lean_fuzzy_matching_inst_inhabited_score;
+    global l_Lean_FuzzyMatching_instInhabitedScore_default: u16 = crate::derived::lean_fuzzy_matching_inst_inhabited_score_default;
     port "Lean.FuzzyMatching.charType" = crate::data::fuzzy_matching::char_type {
         fn l_Lean_FuzzyMatching_charType(x0: char) -> u8 as lean_types::lean::data::fuzzy_matching::CharType;
         boxed l_Lean_FuzzyMatching_charType___boxed;
@@ -2182,24 +2186,6 @@ lean_obj::export! {
         l_Lean_JsonRpc_instBEqResponse_beq___boxed(O, O, O, O) -> O; // Lean.JsonRpc.instBEqResponse.beq (boxed)
         l_Lean_JsonRpc_instBEqResponse_beq___redArg(O, O, O) -> u8; // Lean.JsonRpc.instBEqResponse.beq._redArg def (Object, Object, Object) : UInt8
         l_Lean_JsonRpc_instBEqResponse_beq___redArg___boxed(O, O, O) -> O; // Lean.JsonRpc.instBEqResponse.beq._redArg (boxed)
-        l_Lean_JsonRpc_instInhabitedNotification(O, O) -> O; // Lean.JsonRpc.instInhabitedNotification def (Erased, TObject) : Object
-        l_Lean_JsonRpc_instInhabitedNotification___redArg(O) -> O; // Lean.JsonRpc.instInhabitedNotification._redArg def (TObject) : Object
-        l_Lean_JsonRpc_instInhabitedNotification_default(O, O) -> O; // Lean.JsonRpc.instInhabitedNotification.default def (Erased, TObject) : Object
-        l_Lean_JsonRpc_instInhabitedNotification_default___redArg(O) -> O; // Lean.JsonRpc.instInhabitedNotification.default._redArg def (TObject) : Object
-        l_Lean_JsonRpc_instInhabitedRequest(O, O) -> O; // Lean.JsonRpc.instInhabitedRequest def (Erased, TObject) : Object
-        l_Lean_JsonRpc_instInhabitedRequest___redArg(O) -> O; // Lean.JsonRpc.instInhabitedRequest._redArg def (TObject) : Object
-        l_Lean_JsonRpc_instInhabitedRequest_default(O, O) -> O; // Lean.JsonRpc.instInhabitedRequest.default def (Erased, TObject) : Object
-        l_Lean_JsonRpc_instInhabitedRequest_default___redArg(O) -> O; // Lean.JsonRpc.instInhabitedRequest.default._redArg def (TObject) : Object
-        l_Lean_JsonRpc_instInhabitedResponse(O, O) -> O; // Lean.JsonRpc.instInhabitedResponse def (Erased, TObject) : Object
-        l_Lean_JsonRpc_instInhabitedResponseError(O) -> O; // Lean.JsonRpc.instInhabitedResponseError def (Erased) : Object
-        l_Lean_JsonRpc_instInhabitedResponseError___redArg() -> O; // Lean.JsonRpc.instInhabitedResponseError._redArg def (Void) : Object
-        l_Lean_JsonRpc_instInhabitedResponseError___redArg___boxed(O) -> O; // Lean.JsonRpc.instInhabitedResponseError._redArg (boxed)
-        l_Lean_JsonRpc_instInhabitedResponseError_default(O) -> O; // Lean.JsonRpc.instInhabitedResponseError.default def (Erased) : Object
-        l_Lean_JsonRpc_instInhabitedResponseError_default___redArg() -> O; // Lean.JsonRpc.instInhabitedResponseError.default._redArg def (Void) : Object
-        l_Lean_JsonRpc_instInhabitedResponseError_default___redArg___boxed(O) -> O; // Lean.JsonRpc.instInhabitedResponseError.default._redArg (boxed)
-        l_Lean_JsonRpc_instInhabitedResponse___redArg(O) -> O; // Lean.JsonRpc.instInhabitedResponse._redArg def (TObject) : Object
-        l_Lean_JsonRpc_instInhabitedResponse_default(O, O) -> O; // Lean.JsonRpc.instInhabitedResponse.default def (Erased, TObject) : Object
-        l_Lean_JsonRpc_instInhabitedResponse_default___redArg(O) -> O; // Lean.JsonRpc.instInhabitedResponse.default._redArg def (TObject) : Object
         l_Lean_JsonRpc_instOrdRequestID_ord(O, O) -> u8; // Lean.JsonRpc.instOrdRequestID.ord def (TObject, TObject) : UInt8
         l_Lean_JsonRpc_instOrdRequestID_ord___boxed(O, O) -> O; // Lean.JsonRpc.instOrdRequestID.ord (boxed)
     ];
@@ -2250,6 +2236,38 @@ lean_obj::export! {
     global l_Lean_JsonRpc_instHashableRequestID = crate::derived::lean_json_rpc_inst_hashable_request_id;
     global l_Lean_JsonRpc_instInhabitedRequestID = crate::derived::lean_json_rpc_inst_inhabited_request_id;
     global l_Lean_JsonRpc_instInhabitedRequestID_default = crate::derived::lean_json_rpc_inst_inhabited_request_id_default;
+    port "Lean.JsonRpc.instInhabitedNotification" = crate::derived::lean_json_rpc_inst_inhabited_notification {
+        fn l_Lean_JsonRpc_instInhabitedNotification(x0: _ O, x1: lean_types::init::prelude::Inhabited<lean_obj::Obj>) -> lean_types::init::prelude::Inhabited<lean_types::lean::data::json_rpc::Notification<lean_obj::Obj>>;
+        red_arg l_Lean_JsonRpc_instInhabitedNotification___redArg(x1);
+    }
+    port "Lean.JsonRpc.instInhabitedNotification.default" = crate::derived::lean_json_rpc_inst_inhabited_notification_default {
+        fn l_Lean_JsonRpc_instInhabitedNotification_default(x0: _ O, x1: lean_types::init::prelude::Inhabited<lean_obj::Obj>) -> lean_types::lean::data::json_rpc::Notification<lean_obj::Obj>;
+        red_arg l_Lean_JsonRpc_instInhabitedNotification_default___redArg(x1);
+    }
+    port "Lean.JsonRpc.instInhabitedRequest" = crate::derived::lean_json_rpc_inst_inhabited_request {
+        fn l_Lean_JsonRpc_instInhabitedRequest(x0: _ O, x1: lean_types::init::prelude::Inhabited<lean_obj::Obj>) -> lean_types::init::prelude::Inhabited<lean_types::lean::data::json_rpc::Request<lean_obj::Obj>>;
+        red_arg l_Lean_JsonRpc_instInhabitedRequest___redArg(x1);
+    }
+    port "Lean.JsonRpc.instInhabitedRequest.default" = crate::derived::lean_json_rpc_inst_inhabited_request_default {
+        fn l_Lean_JsonRpc_instInhabitedRequest_default(x0: _ O, x1: lean_types::init::prelude::Inhabited<lean_obj::Obj>) -> lean_types::lean::data::json_rpc::Request<lean_obj::Obj>;
+        red_arg l_Lean_JsonRpc_instInhabitedRequest_default___redArg(x1);
+    }
+    port "Lean.JsonRpc.instInhabitedResponse" = crate::derived::lean_json_rpc_inst_inhabited_response {
+        fn l_Lean_JsonRpc_instInhabitedResponse(x0: _ O, x1: lean_types::init::prelude::Inhabited<lean_obj::Obj>) -> lean_types::init::prelude::Inhabited<lean_types::lean::data::json_rpc::Response<lean_obj::Obj>>;
+        red_arg l_Lean_JsonRpc_instInhabitedResponse___redArg(x1);
+    }
+    port "Lean.JsonRpc.instInhabitedResponse.default" = crate::derived::lean_json_rpc_inst_inhabited_response_default {
+        fn l_Lean_JsonRpc_instInhabitedResponse_default(x0: _ O, x1: lean_types::init::prelude::Inhabited<lean_obj::Obj>) -> lean_types::lean::data::json_rpc::Response<lean_obj::Obj>;
+        red_arg l_Lean_JsonRpc_instInhabitedResponse_default___redArg(x1);
+    }
+    port "Lean.JsonRpc.instInhabitedResponseError" = crate::derived::lean_json_rpc_inst_inhabited_response_error {
+        fn l_Lean_JsonRpc_instInhabitedResponseError(x0: _ O) -> lean_types::init::prelude::Inhabited<lean_types::lean::data::json_rpc::ResponseError<lean_obj::Obj>>;
+        red_arg l_Lean_JsonRpc_instInhabitedResponseError___redArg(void) boxed l_Lean_JsonRpc_instInhabitedResponseError___redArg___boxed;
+    }
+    port "Lean.JsonRpc.instInhabitedResponseError.default" = crate::derived::lean_json_rpc_inst_inhabited_response_error_default {
+        fn l_Lean_JsonRpc_instInhabitedResponseError_default(x0: _ O) -> lean_types::lean::data::json_rpc::ResponseError<lean_obj::Obj>;
+        red_arg l_Lean_JsonRpc_instInhabitedResponseError_default___redArg(void) boxed l_Lean_JsonRpc_instInhabitedResponseError_default___redArg___boxed;
+    }
     port "Lean.JsonRpc.RequestID.lt" = crate::data::json_rpc::request_id_lt {
         fn l_Lean_JsonRpc_RequestID_lt(x0: lean_types::lean::data::json_rpc::RequestID, x1: lean_types::lean::data::json_rpc::RequestID) -> bool;
         boxed l_Lean_JsonRpc_RequestID_lt___boxed;
@@ -2759,17 +2777,19 @@ lean_obj::export! {
         l_Lean_instBEqLOption_beq___boxed(O, O, O, O) -> O; // Lean.instBEqLOption.beq (boxed)
         l_Lean_instBEqLOption_beq___redArg(O, O, O) -> u8; // Lean.instBEqLOption.beq._redArg def (Object, TObject, TObject) : UInt8
         l_Lean_instBEqLOption_beq___redArg___boxed(O, O, O) -> O; // Lean.instBEqLOption.beq._redArg (boxed)
-        l_Lean_instInhabitedLOption(O) -> O; // Lean.instInhabitedLOption def (Erased) : TObject
-        l_Lean_instInhabitedLOption___redArg() -> O; // Lean.instInhabitedLOption._redArg def (Void) : TObject
-        l_Lean_instInhabitedLOption___redArg___boxed(O) -> O; // Lean.instInhabitedLOption._redArg (boxed)
-        l_Lean_instInhabitedLOption_default(O) -> O; // Lean.instInhabitedLOption.default def (Erased) : TObject
-        l_Lean_instInhabitedLOption_default___redArg() -> O; // Lean.instInhabitedLOption.default._redArg def (Void) : TObject
-        l_Lean_instInhabitedLOption_default___redArg___boxed(O) -> O; // Lean.instInhabitedLOption.default._redArg (boxed)
     ];
     aliases [];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
+    port "Lean.instInhabitedLOption" = crate::derived::lean_inst_inhabited_loption {
+        fn l_Lean_instInhabitedLOption(x0: _ O) -> lean_types::init::prelude::Inhabited<lean_types::lean::data::l_option::LOption<lean_obj::Obj>>;
+        red_arg l_Lean_instInhabitedLOption___redArg(void) boxed l_Lean_instInhabitedLOption___redArg___boxed;
+    }
+    port "Lean.instInhabitedLOption.default" = crate::derived::lean_inst_inhabited_loption_default {
+        fn l_Lean_instInhabitedLOption_default(x0: _ O) -> lean_types::lean::data::l_option::LOption<lean_obj::Obj>;
+        red_arg l_Lean_instInhabitedLOption_default___redArg(void) boxed l_Lean_instInhabitedLOption_default___redArg___boxed;
+    }
     port "Lean.LOption.toOption" = crate::data::l_option::to_option {
         fn l_Lean_LOption_toOption(x0: _ O, x1: lean_types::lean::data::l_option::LOption<lean_obj::Obj>) -> lean_types::Option<lean_obj::Obj>;
         red_arg l_Lean_LOption_toOption___redArg(x1);
@@ -3690,10 +3710,6 @@ lean_obj::export! {
         l_Lean_Lsp_instFromJsonDiagnosticWith___redArg(O) -> O; // Lean.Lsp.instFromJsonDiagnosticWith._redArg def (Object) : Object
         l_Lean_Lsp_instFromJsonDiagnosticWith_fromJson(O, O, O) -> O; // Lean.Lsp.instFromJsonDiagnosticWith.fromJson def (Erased, Object, TObject) : Object
         l_Lean_Lsp_instFromJsonDiagnosticWith_fromJson___redArg(O, O) -> O; // Lean.Lsp.instFromJsonDiagnosticWith.fromJson._redArg def (Object, TObject) : Object
-        l_Lean_Lsp_instInhabitedDiagnosticWith(O, O) -> O; // Lean.Lsp.instInhabitedDiagnosticWith def (Erased, TObject) : Object
-        l_Lean_Lsp_instInhabitedDiagnosticWith___redArg(O) -> O; // Lean.Lsp.instInhabitedDiagnosticWith._redArg def (TObject) : Object
-        l_Lean_Lsp_instInhabitedDiagnosticWith_default(O, O) -> O; // Lean.Lsp.instInhabitedDiagnosticWith.default def (Erased, TObject) : Object
-        l_Lean_Lsp_instInhabitedDiagnosticWith_default___redArg(O) -> O; // Lean.Lsp.instInhabitedDiagnosticWith.default._redArg def (TObject) : Object
         l_Lean_Lsp_instToJsonDiagnosticWith(O, O) -> O; // Lean.Lsp.instToJsonDiagnosticWith def (Erased, Object) : Object
         l_Lean_Lsp_instToJsonDiagnosticWith___redArg(O) -> O; // Lean.Lsp.instToJsonDiagnosticWith._redArg def (Object) : Object
         l_Lean_Lsp_instToJsonDiagnosticWith_toJson(O, O, O) -> O; // Lean.Lsp.instToJsonDiagnosticWith.toJson def (Erased, Object, Object) : TObject
@@ -3786,6 +3802,14 @@ lean_obj::export! {
         fn l_Lean_Lsp_instToJsonPublishDiagnosticsParams_toJson(x0: lean_types::lean::data::lsp::diagnostics::PublishDiagnosticsParams) -> lean_types::lean::data::json::basic::Json;
     }
     global l_Lean_Lsp_instToJsonPublishDiagnosticsParams = crate::derived::lean_lsp_inst_to_json_publish_diagnostics_params;
+    port "Lean.Lsp.instInhabitedDiagnosticWith" = crate::derived::lean_lsp_inst_inhabited_diagnostic_with {
+        fn l_Lean_Lsp_instInhabitedDiagnosticWith(x0: _ O, x1: lean_types::init::prelude::Inhabited<lean_obj::Obj>) -> lean_types::init::prelude::Inhabited<lean_types::lean::data::lsp::diagnostics::DiagnosticWith<lean_obj::Obj>>;
+        red_arg l_Lean_Lsp_instInhabitedDiagnosticWith___redArg(x1);
+    }
+    port "Lean.Lsp.instInhabitedDiagnosticWith.default" = crate::derived::lean_lsp_inst_inhabited_diagnostic_with_default {
+        fn l_Lean_Lsp_instInhabitedDiagnosticWith_default(x0: _ O, x1: lean_types::init::prelude::Inhabited<lean_obj::Obj>) -> lean_types::lean::data::lsp::diagnostics::DiagnosticWith<lean_obj::Obj>;
+        red_arg l_Lean_Lsp_instInhabitedDiagnosticWith_default___redArg(x1);
+    }
     port "Lean.Lsp.DiagnosticWith.fullRange" = crate::data::lsp::diagnostic_full_range {
         fn l_Lean_Lsp_DiagnosticWith_fullRange(x0: _ O, x1: &lean_types::lean::data::lsp::diagnostics::DiagnosticWith<lean_obj::Obj>) -> lean_types::lean::data::lsp::basic_aux::Range;
         boxed l_Lean_Lsp_DiagnosticWith_fullRange___boxed;
@@ -6552,6 +6576,14 @@ lean_obj::export! {
     global l_Lean_instInhabitedOptionDecl_default = crate::derived::lean_inst_inhabited_option_decl_default;
     global l_Lean_instInhabitedOptionDeprecation = crate::derived::lean_inst_inhabited_option_deprecation;
     global l_Lean_instInhabitedOptionDeprecation_default = crate::derived::lean_inst_inhabited_option_deprecation_default;
+    port "Lean.instInhabitedOption" = crate::derived::lean_inst_inhabited_option {
+        fn l_Lean_instInhabitedOption(x0: _ O, x1: lean_types::init::prelude::Inhabited<lean_obj::Obj>) -> lean_types::init::prelude::Inhabited<lean_types::lean::data::options::Option<lean_obj::Obj>>;
+        red_arg l_Lean_instInhabitedOption___redArg(x1);
+    }
+    port "Lean.instInhabitedOption.default" = crate::derived::lean_inst_inhabited_option_default {
+        fn l_Lean_instInhabitedOption_default(x0: _ O, x1: lean_types::init::prelude::Inhabited<lean_obj::Obj>) -> lean_types::lean::data::options::Option<lean_obj::Obj>;
+        red_arg l_Lean_instInhabitedOption_default___redArg(x1);
+    }
     port "Lean.Options.find?" = crate::data::options::find_q {
         fn l_Lean_Options_find_x3f(x0: &lean_types::lean::data::options::Options, x1: &lean_types::init::prelude::Name) -> lean_types::Option<lean_types::lean::data::kv_map::DataValue>;
         boxed l_Lean_Options_find_x3f___boxed;
@@ -6779,9 +6811,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Init_Data_Nat_Fold, runtime_initialize_Init_Data_UInt_Basic, runtime_initialize_Init_Data_String_Defs, runtime_initialize_Init_Data_ToString_Macro, runtime_initialize_Init_Omega] meta [];
     forward [
-        l_Lean_instInhabitedPersistentArrayNode_default(O) -> O; // Lean.instInhabitedPersistentArrayNode.default def (Erased) : Object
-        l_Lean_instInhabitedPersistentArrayNode_default___redArg() -> O; // Lean.instInhabitedPersistentArrayNode.default._redArg def (Void) : Object
-        l_Lean_instInhabitedPersistentArrayNode_default___redArg___boxed(O) -> O; // Lean.instInhabitedPersistentArrayNode.default._redArg (boxed)
         l_Lean_instInhabitedPersistentArray_default(O) -> O; // Lean.instInhabitedPersistentArray.default def (Erased) : Object
         l_Lean_instInhabitedPersistentArray_default___redArg() -> O; // Lean.instInhabitedPersistentArray.default._redArg def (Void) : Object
         l_Lean_instInhabitedPersistentArray_default___redArg___boxed(O) -> O; // Lean.instInhabitedPersistentArray.default._redArg (boxed)
@@ -6790,6 +6819,14 @@ lean_obj::export! {
     globals [];
     scalar_globals [];
     init_steps runtime [constant l_Lean_PersistentArray_initShift "Lean.PersistentArray.initShift" usize, constant l_Lean_PersistentArray_branching "Lean.PersistentArray.branching" usize, constant l_Lean_PersistentArray_tooBig "Lean.PersistentArray.tooBig"] meta [];
+    port "Lean.instInhabitedPersistentArrayNode" = crate::derived::lean_inst_inhabited_persistent_array_node {
+        fn l_Lean_instInhabitedPersistentArrayNode(x0: _ O) -> lean_types::init::prelude::Inhabited<lean_types::lean::data::persistent_array::PersistentArrayNode<lean_obj::Obj>>;
+        red_arg l_Lean_instInhabitedPersistentArrayNode___redArg(void) boxed l_Lean_instInhabitedPersistentArrayNode___redArg___boxed;
+    }
+    port "Lean.instInhabitedPersistentArrayNode.default" = crate::derived::lean_inst_inhabited_persistent_array_node_default {
+        fn l_Lean_instInhabitedPersistentArrayNode_default(x0: _ O) -> lean_types::lean::data::persistent_array::PersistentArrayNode<lean_obj::Obj>;
+        red_arg l_Lean_instInhabitedPersistentArrayNode_default___redArg(void) boxed l_Lean_instInhabitedPersistentArrayNode_default___redArg___boxed;
+    }
     port "Lean.PersistentArrayNode.isNode" = crate::data::persistent_array::is_node {
         fn l_Lean_PersistentArrayNode_isNode(x0: _ O, x1: &lean_types::lean::data::persistent_array::PersistentArrayNode<lean_obj::Obj>) -> bool;
         boxed l_Lean_PersistentArrayNode_isNode___boxed;
@@ -8550,36 +8587,12 @@ lean_obj::export! {
         l_Lean_Doc_instBEqPart_beq___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Doc.instBEqPart.beq (boxed)
         l_Lean_Doc_instBEqPart_beq___redArg(O, O, O, O, O) -> u8; // Lean.Doc.instBEqPart.beq._redArg def (Object, Object, Object, Object, Object) : UInt8
         l_Lean_Doc_instBEqPart_beq___redArg___boxed(O, O, O, O, O) -> O; // Lean.Doc.instBEqPart.beq._redArg (boxed)
-        l_Lean_Doc_instInhabitedBlock(O, O) -> O; // Lean.Doc.instInhabitedBlock def (Erased, Erased) : Object
-        l_Lean_Doc_instInhabitedBlock___redArg() -> O; // Lean.Doc.instInhabitedBlock._redArg def (Void) : Object
-        l_Lean_Doc_instInhabitedBlock___redArg___boxed(O) -> O; // Lean.Doc.instInhabitedBlock._redArg (boxed)
-        l_Lean_Doc_instInhabitedBlock_default(O, O) -> O; // Lean.Doc.instInhabitedBlock.default def (Erased, Erased) : Object
-        l_Lean_Doc_instInhabitedBlock_default___redArg() -> O; // Lean.Doc.instInhabitedBlock.default._redArg def (Void) : Object
-        l_Lean_Doc_instInhabitedBlock_default___redArg___boxed(O) -> O; // Lean.Doc.instInhabitedBlock.default._redArg (boxed)
-        l_Lean_Doc_instInhabitedDescItem(O, O) -> O; // Lean.Doc.instInhabitedDescItem def (Erased, Erased) : Object
-        l_Lean_Doc_instInhabitedDescItem___redArg() -> O; // Lean.Doc.instInhabitedDescItem._redArg def (Void) : Object
-        l_Lean_Doc_instInhabitedDescItem___redArg___boxed(O) -> O; // Lean.Doc.instInhabitedDescItem._redArg (boxed)
-        l_Lean_Doc_instInhabitedDescItem_default(O, O) -> O; // Lean.Doc.instInhabitedDescItem.default def (Erased, Erased) : Object
-        l_Lean_Doc_instInhabitedDescItem_default___redArg() -> O; // Lean.Doc.instInhabitedDescItem.default._redArg def (Void) : Object
-        l_Lean_Doc_instInhabitedDescItem_default___redArg___boxed(O) -> O; // Lean.Doc.instInhabitedDescItem.default._redArg (boxed)
-        l_Lean_Doc_instInhabitedInline(O) -> O; // Lean.Doc.instInhabitedInline def (Erased) : Object
-        l_Lean_Doc_instInhabitedInline___redArg() -> O; // Lean.Doc.instInhabitedInline._redArg def (Void) : Object
-        l_Lean_Doc_instInhabitedInline___redArg___boxed(O) -> O; // Lean.Doc.instInhabitedInline._redArg (boxed)
-        l_Lean_Doc_instInhabitedInline_default(O) -> O; // Lean.Doc.instInhabitedInline.default def (Erased) : Object
-        l_Lean_Doc_instInhabitedInline_default___redArg() -> O; // Lean.Doc.instInhabitedInline.default._redArg def (Void) : Object
-        l_Lean_Doc_instInhabitedInline_default___redArg___boxed(O) -> O; // Lean.Doc.instInhabitedInline.default._redArg (boxed)
         l_Lean_Doc_instInhabitedListItem(O) -> O; // Lean.Doc.instInhabitedListItem def (Erased) : Object
         l_Lean_Doc_instInhabitedListItem___redArg() -> O; // Lean.Doc.instInhabitedListItem._redArg def (Void) : Object
         l_Lean_Doc_instInhabitedListItem___redArg___boxed(O) -> O; // Lean.Doc.instInhabitedListItem._redArg (boxed)
         l_Lean_Doc_instInhabitedListItem_default(O) -> O; // Lean.Doc.instInhabitedListItem.default def (Erased) : Object
         l_Lean_Doc_instInhabitedListItem_default___redArg() -> O; // Lean.Doc.instInhabitedListItem.default._redArg def (Void) : Object
         l_Lean_Doc_instInhabitedListItem_default___redArg___boxed(O) -> O; // Lean.Doc.instInhabitedListItem.default._redArg (boxed)
-        l_Lean_Doc_instInhabitedPart(O, O, O) -> O; // Lean.Doc.instInhabitedPart def (Erased, Erased, Erased) : Object
-        l_Lean_Doc_instInhabitedPart___redArg() -> O; // Lean.Doc.instInhabitedPart._redArg def (Void) : Object
-        l_Lean_Doc_instInhabitedPart___redArg___boxed(O) -> O; // Lean.Doc.instInhabitedPart._redArg (boxed)
-        l_Lean_Doc_instInhabitedPart_default(O, O, O) -> O; // Lean.Doc.instInhabitedPart.default def (Erased, Erased, Erased) : Object
-        l_Lean_Doc_instInhabitedPart_default___redArg() -> O; // Lean.Doc.instInhabitedPart.default._redArg def (Void) : Object
-        l_Lean_Doc_instInhabitedPart_default___redArg___boxed(O) -> O; // Lean.Doc.instInhabitedPart.default._redArg (boxed)
         l_Lean_Doc_instOrdBlock(O, O, O, O) -> O; // Lean.Doc.instOrdBlock def (Erased, Erased, Object, Object) : Object
         l_Lean_Doc_instOrdBlock___redArg(O, O) -> O; // Lean.Doc.instOrdBlock._redArg def (Object, Object) : Object
         l_Lean_Doc_instOrdBlock_ord(O, O, O, O, O, O) -> u8; // Lean.Doc.instOrdBlock.ord def (Erased, Erased, Object, Object, Object, Object) : UInt8
@@ -8663,6 +8676,38 @@ lean_obj::export! {
         boxed l_Lean_Doc_instReprMathMode_repr___boxed;
     }
     global l_Lean_Doc_instReprMathMode = crate::derived::lean_doc_inst_repr_math_mode;
+    port "Lean.Doc.instInhabitedBlock" = crate::derived::lean_doc_inst_inhabited_block {
+        fn l_Lean_Doc_instInhabitedBlock(x0: _ O, x1: _ O) -> lean_types::init::prelude::Inhabited<lean_types::lean::doc_string::types::Block<lean_obj::Obj, lean_obj::Obj>>;
+        red_arg l_Lean_Doc_instInhabitedBlock___redArg(void) boxed l_Lean_Doc_instInhabitedBlock___redArg___boxed;
+    }
+    port "Lean.Doc.instInhabitedBlock.default" = crate::derived::lean_doc_inst_inhabited_block_default {
+        fn l_Lean_Doc_instInhabitedBlock_default(x0: _ O, x1: _ O) -> lean_types::lean::doc_string::types::Block<lean_obj::Obj, lean_obj::Obj>;
+        red_arg l_Lean_Doc_instInhabitedBlock_default___redArg(void) boxed l_Lean_Doc_instInhabitedBlock_default___redArg___boxed;
+    }
+    port "Lean.Doc.instInhabitedDescItem" = crate::derived::lean_doc_inst_inhabited_desc_item {
+        fn l_Lean_Doc_instInhabitedDescItem(x0: _ O, x1: _ O) -> lean_types::init::prelude::Inhabited<lean_types::lean::doc_string::types::DescItem<lean_obj::Obj, lean_obj::Obj>>;
+        red_arg l_Lean_Doc_instInhabitedDescItem___redArg(void) boxed l_Lean_Doc_instInhabitedDescItem___redArg___boxed;
+    }
+    port "Lean.Doc.instInhabitedDescItem.default" = crate::derived::lean_doc_inst_inhabited_desc_item_default {
+        fn l_Lean_Doc_instInhabitedDescItem_default(x0: _ O, x1: _ O) -> lean_types::lean::doc_string::types::DescItem<lean_obj::Obj, lean_obj::Obj>;
+        red_arg l_Lean_Doc_instInhabitedDescItem_default___redArg(void) boxed l_Lean_Doc_instInhabitedDescItem_default___redArg___boxed;
+    }
+    port "Lean.Doc.instInhabitedInline" = crate::derived::lean_doc_inst_inhabited_inline {
+        fn l_Lean_Doc_instInhabitedInline(x0: _ O) -> lean_types::init::prelude::Inhabited<lean_types::lean::doc_string::types::Inline<lean_obj::Obj>>;
+        red_arg l_Lean_Doc_instInhabitedInline___redArg(void) boxed l_Lean_Doc_instInhabitedInline___redArg___boxed;
+    }
+    port "Lean.Doc.instInhabitedInline.default" = crate::derived::lean_doc_inst_inhabited_inline_default {
+        fn l_Lean_Doc_instInhabitedInline_default(x0: _ O) -> lean_types::lean::doc_string::types::Inline<lean_obj::Obj>;
+        red_arg l_Lean_Doc_instInhabitedInline_default___redArg(void) boxed l_Lean_Doc_instInhabitedInline_default___redArg___boxed;
+    }
+    port "Lean.Doc.instInhabitedPart" = crate::derived::lean_doc_inst_inhabited_part {
+        fn l_Lean_Doc_instInhabitedPart(x0: _ O, x1: _ O, x2: _ O) -> lean_types::init::prelude::Inhabited<lean_types::lean::doc_string::types::Part<lean_obj::Obj, lean_obj::Obj, lean_obj::Obj>>;
+        red_arg l_Lean_Doc_instInhabitedPart___redArg(void) boxed l_Lean_Doc_instInhabitedPart___redArg___boxed;
+    }
+    port "Lean.Doc.instInhabitedPart.default" = crate::derived::lean_doc_inst_inhabited_part_default {
+        fn l_Lean_Doc_instInhabitedPart_default(x0: _ O, x1: _ O, x2: _ O) -> lean_types::lean::doc_string::types::Part<lean_obj::Obj, lean_obj::Obj, lean_obj::Obj>;
+        red_arg l_Lean_Doc_instInhabitedPart_default___redArg(void) boxed l_Lean_Doc_instInhabitedPart_default___redArg___boxed;
+    }
     port "Lean.Doc.Inline.cast" = crate::doc_string_types::inline_cast {
         fn l_Lean_Doc_Inline_cast(x0: _ O, x1: _ O, x2: _ O, x3: &lean_types::lean::doc_string::types::Inline<lean_obj::Obj>) -> lean_types::lean::doc_string::types::Inline<lean_obj::Obj>;
         boxed l_Lean_Doc_Inline_cast___boxed;
@@ -10407,6 +10452,14 @@ lean_obj::export! {
         boxed l_Lean_instReprTraceResult_repr___boxed;
     }
     global l_Lean_instReprTraceResult = crate::derived::lean_inst_repr_trace_result;
+    port "Lean.instInhabitedBaseMessage" = crate::derived::lean_inst_inhabited_base_message {
+        fn l_Lean_instInhabitedBaseMessage(x0: _ O, x1: lean_types::init::prelude::Inhabited<lean_obj::Obj>) -> lean_types::init::prelude::Inhabited<lean_types::lean::message::BaseMessage<lean_obj::Obj>>;
+        red_arg l_Lean_instInhabitedBaseMessage___redArg(x1);
+    }
+    port "Lean.instInhabitedBaseMessage.default" = crate::derived::lean_inst_inhabited_base_message_default {
+        fn l_Lean_instInhabitedBaseMessage_default(x0: _ O, x1: lean_types::init::prelude::Inhabited<lean_obj::Obj>) -> lean_types::lean::message::BaseMessage<lean_obj::Obj>;
+        red_arg l_Lean_instInhabitedBaseMessage_default___redArg(x1);
+    }
     port "Lean.MessageSeverity.toString" = crate::vocab::message::severity_to_string {
         fn l_Lean_MessageSeverity_toString(x0: u8 as lean_types::lean::message::MessageSeverity) -> lean_obj::LString;
         boxed l_Lean_MessageSeverity_toString___boxed;

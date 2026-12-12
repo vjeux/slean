@@ -1433,6 +1433,31 @@ pub fn lake_toml_inst_inhabited_key_ty_default() -> u8 {
 pub fn _private_lake_toml_elab_expression_0_lake_toml_inst_inhabited_key_ty() -> u8 {
     lake_toml_inst_inhabited_key_ty_default()
 }
+/// `Lake.instInhabitedFacetConfig`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lake_inst_inhabited_facet_config<A1: lean_obj::Value>(_x_1: &A1) -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = K_L_LAKE_INSTINHABITEDFACETCONFIG_DEFAULT___CLOSED__0
+        .get()
+        .clone();
+    x_2
+}
+/// `Lake.instInhabitedFacetConfig.default`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lake_inst_inhabited_facet_config_default<A1: lean_obj::Value>(_x_1: &A1) -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = K_L_LAKE_INSTINHABITEDFACETCONFIG_DEFAULT___CLOSED__0
+        .get()
+        .clone();
+    x_2
+}
+/// `Lake.instInhabitedFacetConfig.default._redArg._lam_1`: a derived default's closure (its IR, straight-line).
+pub fn lake_inst_inhabited_facet_config_default_red_arg_lam_1(
+    _x_1: u8,
+    _x_2: &lean_obj::Obj,
+) -> lean_obj::Obj {
+    let x_3: lean_obj::Obj =
+        K_L_LAKE_INSTINHABITEDFACETCONFIG_DEFAULT___REDARG___LAM__0___CLOSED__2
+            .get()
+            .clone();
+    x_3
+}
 /// `Lake.instInhabitedOrderedTagAttribute.default._lam_3`: a derived default's closure (its IR, straight-line).
 pub fn lake_inst_inhabited_ordered_tag_attribute_default_lam_3(
     _x_1: &lean_obj::Obj,
@@ -1468,6 +1493,60 @@ pub fn lake_inst_inhabited_ordered_tag_attribute_default_lam_1(
 ) -> lean_obj::Obj {
     x_1.clone()
 }
+/// `Lake.instInhabitedPattern`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lake_inst_inhabited_pattern() -> lean_obj::Obj {
+    let x_3: lean_obj::Obj = K_L_LAKE_INSTINHABITEDPATTERN_DEFAULT__1___CLOSED__0
+        .get()
+        .clone();
+    x_3
+}
+/// `Lake.instInhabitedPattern.default_1`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lake_inst_inhabited_pattern_default_1() -> lean_obj::Obj {
+    let x_3: lean_obj::Obj = K_L_LAKE_INSTINHABITEDPATTERN_DEFAULT__1___CLOSED__0
+        .get()
+        .clone();
+    x_3
+}
+/// `Lake.instInhabitedPatternDescr`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lake_inst_inhabited_pattern_descr() -> lean_obj::Obj {
+    let x_3: lean_obj::Obj = K_L_LAKE_INSTINHABITEDPATTERNDESCR_DEFAULT__1___CLOSED__0
+        .get()
+        .clone();
+    x_3
+}
+/// `Lake.instInhabitedPatternDescr.default_1`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lake_inst_inhabited_pattern_descr_default_1() -> lean_obj::Obj {
+    let x_3: lean_obj::Obj = K_L_LAKE_INSTINHABITEDPATTERNDESCR_DEFAULT__1___CLOSED__0
+        .get()
+        .clone();
+    x_3
+}
+/// `Lake.instInhabitedPostUpdateHook`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lake_inst_inhabited_post_update_hook<A1: lean_obj::Value>(_x_1: &A1) -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = K_L_LAKE_INSTINHABITEDPOSTUPDATEHOOK_DEFAULT___REDARG___CLOSED__0
+        .get()
+        .clone();
+    x_2
+}
+/// `Lake.instInhabitedPostUpdateHook.default`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lake_inst_inhabited_post_update_hook_default<A1: lean_obj::Value>(
+    _x_1: &A1,
+) -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = K_L_LAKE_INSTINHABITEDPOSTUPDATEHOOK_DEFAULT___REDARG___CLOSED__0
+        .get()
+        .clone();
+    x_2
+}
+/// `Lake.instInhabitedPostUpdateHook.default._redArg._lam_0`: a derived default's closure (its IR, straight-line).
+pub fn lake_inst_inhabited_post_update_hook_default_red_arg_lam_0(
+    _x_1: &lean_obj::Obj,
+    _x_2: &lean_obj::Obj,
+    x_3: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let x_5: lean_obj::Obj = lean_obj::Obj::boxed(0);
+    let x_6: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_5.clone(), x_3.clone()], 0).finish();
+    x_6
+}
 /// `Lake.instInhabitedScript.default._lam_0`: a derived default's closure (its IR, straight-line).
 pub fn lake_inst_inhabited_script_default_lam_0(
     _x_1: &lean_obj::Obj,
@@ -1479,6 +1558,136 @@ pub fn lake_inst_inhabited_script_default_lam_0(
     let x_5: lean_obj::Obj = lean_obj::Obj::new_ctor(1, [x_4.clone()], 0).finish();
     x_5
 }
+/// `Lake.instInhabitedTargetConfig`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lake_inst_inhabited_target_config<A1: lean_obj::Value, A2: lean_obj::Value>(
+    _x_1: &A1,
+    _x_2: &A2,
+) -> lean_obj::Obj {
+    let x_3: lean_obj::Obj = K_L_LAKE_INSTINHABITEDTARGETCONFIG_DEFAULT___CLOSED__0
+        .get()
+        .clone();
+    x_3
+}
+/// `Lake.instInhabitedTargetConfig.default`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lake_inst_inhabited_target_config_default<A1: lean_obj::Value, A2: lean_obj::Value>(
+    _x_1: &A1,
+    _x_2: &A2,
+) -> lean_obj::Obj {
+    let x_3: lean_obj::Obj = K_L_LAKE_INSTINHABITEDTARGETCONFIG_DEFAULT___CLOSED__0
+        .get()
+        .clone();
+    x_3
+}
+/// `Lake.instInhabitedTargetConfig.default._redArg._lam_1`: a derived default's closure (its IR, straight-line).
+pub fn lake_inst_inhabited_target_config_default_red_arg_lam_1(
+    _x_1: u8,
+    _x_2: &lean_obj::Obj,
+) -> lean_obj::Obj {
+    let x_3: lean_obj::Obj =
+        K_L_LAKE_INSTINHABITEDTARGETCONFIG_DEFAULT___REDARG___LAM__0___CLOSED__2
+            .get()
+            .clone();
+    x_3
+}
+/// `Lake.Toml.instInhabitedRBDict`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lake_toml_inst_inhabited_rbdict<A3: lean_obj::Value>(_x_3: &A3) -> lean_obj::Obj {
+    let x_4: lean_obj::Obj = K_L_LAKE_TOML_INSTINHABITEDRBDICT_DEFAULT___CLOSED__0
+        .get()
+        .clone();
+    x_4
+}
+/// `Lake.Toml.instInhabitedRBDict.default`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lake_toml_inst_inhabited_rbdict_default<A3: lean_obj::Value>(_x_3: &A3) -> lean_obj::Obj {
+    let x_4: lean_obj::Obj = K_L_LAKE_TOML_INSTINHABITEDRBDICT_DEFAULT___CLOSED__0
+        .get()
+        .clone();
+    x_4
+}
+/// `Lake.Toml.instInhabitedRBDict.default._closed_0`, a closed term the lambdas read, built once.
+static K_L_LAKE_TOML_INSTINHABITEDRBDICT_DEFAULT___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> =
+    lean_obj::LeanLazy::new(|| {
+        let x_1: lean_obj::Obj = {
+            let x_2: lean_obj::Obj = K_L_LAKE_TOML_INSTINHABITEDRBDICT_DEFAULT___REDARG___CLOSED__1
+                .get()
+                .clone();
+            x_2
+        };
+        x_1
+    });
+/// `Lake.Toml.instInhabitedRBDict.default._redArg._closed_0`, a closed term the lambdas read, built once.
+static K_L_LAKE_TOML_INSTINHABITEDRBDICT_DEFAULT___REDARG___CLOSED__0: lean_obj::LeanLazy<
+    lean_obj::Obj,
+> = lean_obj::LeanLazy::new(|| {
+    let _x_1: lean_obj::Obj = lean_obj::Obj::boxed(0);
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LArray::<lean_obj::Obj>::new());
+    x_2
+});
+/// `Lake.Toml.instInhabitedRBDict.default._redArg._closed_1`, a closed term the lambdas read, built once.
+static K_L_LAKE_TOML_INSTINHABITEDRBDICT_DEFAULT___REDARG___CLOSED__1: lean_obj::LeanLazy<
+    lean_obj::Obj,
+> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = lean_obj::Obj::boxed(1);
+    let x_2: lean_obj::Obj = K_L_LAKE_TOML_INSTINHABITEDRBDICT_DEFAULT___REDARG___CLOSED__0
+        .get()
+        .clone();
+    let x_3: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_2.clone(), x_1.clone()], 0).finish();
+    x_3
+});
+/// `Lake.instInhabitedFacetConfig.default._closed_0`, a closed term the lambdas read, built once.
+static K_L_LAKE_INSTINHABITEDFACETCONFIG_DEFAULT___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> =
+    lean_obj::LeanLazy::new(|| {
+        let x_1: lean_obj::Obj = {
+            let x_2: lean_obj::Obj = K_L_LAKE_INSTINHABITEDFACETCONFIG_DEFAULT___REDARG___CLOSED__2
+                .get()
+                .clone();
+            x_2
+        };
+        x_1
+    });
+/// `Lake.instInhabitedFacetConfig.default._redArg._closed_0`, a closed term the lambdas read, built once.
+static K_L_LAKE_INSTINHABITEDFACETCONFIG_DEFAULT___REDARG___CLOSED__0: lean_obj::LeanLazy<
+    lean_obj::Obj,
+> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(
+        pap_l_lake_instinhabitedfacetconfig_default_redarg_lam_0_boxed_0(),
+    );
+    x_1
+});
+/// `Lake.instInhabitedFacetConfig.default._redArg._closed_1`, a closed term the lambdas read, built once.
+static K_L_LAKE_INSTINHABITEDFACETCONFIG_DEFAULT___REDARG___CLOSED__1: lean_obj::LeanLazy<
+    lean_obj::Obj,
+> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(
+        pap_l_lake_instinhabitedfacetconfig_default_redarg_lam_1_boxed_0(),
+    );
+    x_1
+});
+/// `Lake.instInhabitedFacetConfig.default._redArg._closed_2`, a closed term the lambdas read, built once.
+static K_L_LAKE_INSTINHABITEDFACETCONFIG_DEFAULT___REDARG___CLOSED__2: lean_obj::LeanLazy<
+    lean_obj::Obj,
+> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = K_L_LAKE_INSTINHABITEDFACETCONFIG_DEFAULT___REDARG___CLOSED__1
+        .get()
+        .clone();
+    let x_2: u8 = 1u8;
+    let x_3: lean_obj::Obj = K_L_LAKE_INSTINHABITEDFACETCONFIG_DEFAULT___REDARG___CLOSED__0
+        .get()
+        .clone();
+    let x_4: lean_obj::Obj = lean_obj::Obj::boxed(0);
+    let mut x_5: lean_obj::Obj =
+        lean_obj::Obj::new_ctor(0, [x_4.clone(), x_3.clone(), x_4.clone(), x_1.clone()], 2)
+            .finish();
+    x_5.make_mut().expect("a new constructor").set_u8(0, x_2);
+    x_5.make_mut().expect("a new constructor").set_u8(1, x_2);
+    x_5
+});
+/// `Lake.instInhabitedFacetConfig.default._redArg._lam_0._closed_2`, a closed term the lambdas read, built once.
+static K_L_LAKE_INSTINHABITEDFACETCONFIG_DEFAULT___REDARG___LAM__0___CLOSED__2: lean_obj::LeanLazy<
+    lean_obj::Obj,
+> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new(""));
+    x_1
+});
 /// `Lake.instInhabitedOrderedTagAttribute.default._lam_0._closed_0`, a closed term the lambdas read, built once.
 static K_L_LAKE_INSTINHABITEDORDEREDTAGATTRIBUTE_DEFAULT___LAM__0___CLOSED__0: lean_obj::LeanLazy<
     lean_obj::Obj,
@@ -1517,6 +1726,69 @@ static K_L_LAKE_INSTINHABITEDORDEREDTAGATTRIBUTE_DEFAULT___LAM__2___CLOSED__1: l
         lean_obj::Obj::new_ctor(0, [x_1.clone(), x_1.clone(), x_1.clone()], 0).finish();
     x_2
 });
+/// `Lake.instInhabitedPatternDescr.default_1._closed_0`, a closed term the lambdas read, built once.
+static K_L_LAKE_INSTINHABITEDPATTERNDESCR_DEFAULT__1___CLOSED__0: lean_obj::LeanLazy<
+    lean_obj::Obj,
+> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = {
+        let x_2: lean_obj::Obj = K_L_LAKE_INSTINHABITEDPATTERNDESCR_DEFAULT__1___REDARG___CLOSED__0
+            .get()
+            .clone();
+        x_2
+    };
+    x_1
+});
+/// `Lake.instInhabitedPatternDescr.default_1._redArg._closed_0`, a closed term the lambdas read, built once.
+static K_L_LAKE_INSTINHABITEDPATTERNDESCR_DEFAULT__1___REDARG___CLOSED__0: lean_obj::LeanLazy<
+    lean_obj::Obj,
+> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = K_L_LAKE_INSTINHABITEDPATTERN_DEFAULT__1___CLOSED__0
+        .get()
+        .clone();
+    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_1.clone()], 0).finish();
+    x_2
+});
+/// `Lake.instInhabitedPattern.default_1._closed_0`, a closed term the lambdas read, built once.
+static K_L_LAKE_INSTINHABITEDPATTERN_DEFAULT__1___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> =
+    lean_obj::LeanLazy::new(|| {
+        let x_1: lean_obj::Obj = {
+            let x_2: lean_obj::Obj = K_L_LAKE_INSTINHABITEDPATTERN_DEFAULT__1___REDARG___CLOSED__1
+                .get()
+                .clone();
+            x_2
+        };
+        x_1
+    });
+/// `Lake.instInhabitedPattern.default_1._redArg._closed_0`, a closed term the lambdas read, built once.
+static K_L_LAKE_INSTINHABITEDPATTERN_DEFAULT__1___REDARG___CLOSED__0: lean_obj::LeanLazy<
+    lean_obj::Obj,
+> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj =
+        lean_obj::Value::into_obj(pap_l_lake_instinhabitedpattern_default_1_redarg_lam_0_boxed_0());
+    x_1
+});
+/// `Lake.instInhabitedPattern.default_1._redArg._closed_1`, a closed term the lambdas read, built once.
+static K_L_LAKE_INSTINHABITEDPATTERN_DEFAULT__1___REDARG___CLOSED__1: lean_obj::LeanLazy<
+    lean_obj::Obj,
+> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = lean_obj::Obj::boxed(0);
+    let x_2: lean_obj::Obj = lean_obj::Obj::boxed(0);
+    let x_3: lean_obj::Obj = K_L_LAKE_INSTINHABITEDPATTERN_DEFAULT__1___REDARG___CLOSED__0
+        .get()
+        .clone();
+    let x_4: lean_obj::Obj =
+        lean_obj::Obj::new_ctor(0, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish();
+    x_4
+});
+/// `Lake.instInhabitedPostUpdateHook.default._redArg._closed_0`, a closed term the lambdas read, built once.
+static K_L_LAKE_INSTINHABITEDPOSTUPDATEHOOK_DEFAULT___REDARG___CLOSED__0: lean_obj::LeanLazy<
+    lean_obj::Obj,
+> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(
+        pap_l_lake_instinhabitedpostupdatehook_default_redarg_lam_0_boxed_0(),
+    );
+    x_1
+});
 /// `Lake.instInhabitedScript.default._lam_0._closed_0`, a closed term the lambdas read, built once.
 static K_L_LAKE_INSTINHABITEDSCRIPT_DEFAULT___LAM__0___CLOSED__0: lean_obj::LeanLazy<
     lean_obj::Obj,
@@ -1536,3 +1808,60 @@ static K_L_LAKE_INSTINHABITEDSCRIPT_DEFAULT___LAM__0___CLOSED__1: lean_obj::Lean
     let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(18, [x_1.clone()], 0).finish();
     x_2
 });
+/// `Lake.instInhabitedTargetConfig.default._closed_0`, a closed term the lambdas read, built once.
+static K_L_LAKE_INSTINHABITEDTARGETCONFIG_DEFAULT___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> =
+    lean_obj::LeanLazy::new(|| {
+        let x_1: lean_obj::Obj = {
+            let x_2: lean_obj::Obj =
+                K_L_LAKE_INSTINHABITEDTARGETCONFIG_DEFAULT___REDARG___CLOSED__2
+                    .get()
+                    .clone();
+            x_2
+        };
+        x_1
+    });
+/// `Lake.instInhabitedTargetConfig.default._redArg._closed_0`, a closed term the lambdas read, built once.
+static K_L_LAKE_INSTINHABITEDTARGETCONFIG_DEFAULT___REDARG___CLOSED__0: lean_obj::LeanLazy<
+    lean_obj::Obj,
+> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(
+        pap_l_lake_instinhabitedtargetconfig_default_redarg_lam_0_boxed_0(),
+    );
+    x_1
+});
+/// `Lake.instInhabitedTargetConfig.default._redArg._closed_1`, a closed term the lambdas read, built once.
+static K_L_LAKE_INSTINHABITEDTARGETCONFIG_DEFAULT___REDARG___CLOSED__1: lean_obj::LeanLazy<
+    lean_obj::Obj,
+> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(
+        pap_l_lake_instinhabitedtargetconfig_default_redarg_lam_1_boxed_0(),
+    );
+    x_1
+});
+/// `Lake.instInhabitedTargetConfig.default._redArg._closed_2`, a closed term the lambdas read, built once.
+static K_L_LAKE_INSTINHABITEDTARGETCONFIG_DEFAULT___REDARG___CLOSED__2: lean_obj::LeanLazy<
+    lean_obj::Obj,
+> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = K_L_LAKE_INSTINHABITEDTARGETCONFIG_DEFAULT___REDARG___CLOSED__1
+        .get()
+        .clone();
+    let x_2: lean_obj::Obj = K_L_LAKE_INSTINHABITEDTARGETCONFIG_DEFAULT___REDARG___CLOSED__0
+        .get()
+        .clone();
+    let x_3: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_2.clone(), x_1.clone()], 0).finish();
+    x_3
+});
+/// `Lake.instInhabitedTargetConfig.default._redArg._lam_0._closed_2`, a closed term the lambdas read, built once.
+static K_L_LAKE_INSTINHABITEDTARGETCONFIG_DEFAULT___REDARG___LAM__0___CLOSED__2:
+    lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new(""));
+    x_1
+});
+lean_obj::import! {
+    pap fn pap_l_lake_instinhabitedfacetconfig_default_redarg_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lake_instInhabitedFacetConfig_default___redArg___lam__0___boxed" / 8;
+    pap fn pap_l_lake_instinhabitedfacetconfig_default_redarg_lam_1_boxed_0() -> lean_obj::closure::Closure = "l_Lake_instInhabitedFacetConfig_default___redArg___lam__1___boxed" / 2;
+    pap fn pap_l_lake_instinhabitedpattern_default_1_redarg_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lake_instInhabitedPattern_default__1___redArg___lam__0___boxed" / 1;
+    pap fn pap_l_lake_instinhabitedpostupdatehook_default_redarg_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lake_instInhabitedPostUpdateHook_default___redArg___lam__0___boxed" / 4;
+    pap fn pap_l_lake_instinhabitedtargetconfig_default_redarg_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lake_instInhabitedTargetConfig_default___redArg___lam__0___boxed" / 8;
+    pap fn pap_l_lake_instinhabitedtargetconfig_default_redarg_lam_1_boxed_0() -> lean_obj::closure::Closure = "l_Lake_instInhabitedTargetConfig_default___redArg___lam__1___boxed" / 2;
+}

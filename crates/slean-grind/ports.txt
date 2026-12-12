@@ -2718,4 +2718,11 @@ _private.Lean.Meta.Tactic.Grind.MBTC.0.Lean.Meta.Grind.instHashableKey = derived
 _private.Lean.Meta.Tactic.Grind.PP.0.Lean.Meta.Grind.instInhabitedResult = derived::_private_lean_meta_tactic_grind_pp_0_lean_meta_grind_inst_inhabited_result
 Lean.Meta.Grind.instInhabitedResult.default = derived::lean_meta_grind_inst_inhabited_result_default
 Lean.Meta.Grind.instInhabitedMethods.default._lam_0 = derived::lean_meta_grind_inst_inhabited_methods_default_lam_0
+Lean.Meta.Grind.instInhabitedSolverExtension = derived::lean_meta_grind_inst_inhabited_solver_extension
+Lean.Meta.Grind.instInhabitedSolverExtension.default = derived::lean_meta_grind_inst_inhabited_solver_extension_default
+Lean.Meta.Grind.instInhabitedSolverExtension.default._redArg._lam_1 = derived::lean_meta_grind_inst_inhabited_solver_extension_default_red_arg_lam_1
+Lean.Meta.Grind.instInhabitedSolverExtension.default._redArg._lam_4 = derived::lean_meta_grind_inst_inhabited_solver_extension_default_red_arg_lam_4
+Lean.Meta.Grind.instInhabitedSolverExtension.default._redArg._lam_5 = derived::lean_meta_grind_inst_inhabited_solver_extension_default_red_arg_lam_5
+Lean.Meta.Grind.instInhabitedSolverExtension.default._redArg._lam_2 = derived::lean_meta_grind_inst_inhabited_solver_extension_default_red_arg_lam_2
+Lean.Meta.Grind.instInhabitedSolverExtension.default._redArg._lam_0 = derived::lean_meta_grind_inst_inhabited_solver_extension_default_red_arg_lam_0
 # ---- end of derived instances ----

@@ -375,9 +375,11 @@ impl TypeDb {
                 .is_none()
                 .then(|| self.trivial_json(name))
                 .flatten();
+            let signed = self.trivial_signed_rust(name);
             let Some(rust) = self
                 .trivial_field_rust(name)
                 .or(parent_json.as_ref().map(|(_, r, _)| *r))
+                .or(signed)
             else {
                 continue;
             };
@@ -418,8 +420,8 @@ impl TypeDb {
                     }
                     continue;
                 }
-                // A structure over a `Float`: only its default (above).
-                if rust == "f64" {
+                // A structure over a `Float` or a signed integer: only its default (above).
+                if rust == "f64" || signed.is_some() {
                     continue;
                 }
                 // A structure over a scalar with JSON base impls: its one field's property.

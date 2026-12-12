@@ -553,6 +553,27 @@ impl TypeDb {
         })
     }
 
+    /// The scalar a one-field structure over a signed integer (`Int16`: FuzzyMatching's `Score`)
+    /// is to compiled code: the unsigned integer of its width. Only its derived default uses it
+    /// (a signed integer's `Repr` and `Hashable` are not the unsigned one's).
+    pub(crate) fn trivial_signed_rust(&self, name: &str) -> Option<&'static str> {
+        let t = self.trivial.get(name)?;
+        let ind = self.inductive(name)?;
+        if ind.num_params != 0 {
+            return None;
+        }
+        let heads = self.ctor_field_heads(&ind, &t.ctor);
+        let (_, head) = heads.get(t.field_idx as usize)?;
+        Some(match head.as_deref()? {
+            "Int8" => "u8",
+            "Int16" => "u16",
+            "Int32" => "u32",
+            "Int64" => "u64",
+            "ISize" => "usize",
+            _ => return None,
+        })
+    }
+
     pub(crate) fn derive_shape(&self, ind: &Inductive) -> Option<Shape> {
         if self
             .impure
@@ -1496,14 +1517,40 @@ impl TypeDb {
     /// (configuration type, instance, its `evalExpr`), for every instance constant named
     /// `…instEvalExpr…` of type `Lean.Elab.ConfigEval.EvalExpr S` with an `evalExpr` definition.
     pub fn eval_expr_instances(&self) -> Vec<(String, String, String)> {
+        self.config_eval_instances("EvalExpr", "evalExpr")
+    }
+
+    /// Whether `name` is an enumeration (an inductive type of nullary constructors only, a
+    /// scalar to compiled code).
+    pub fn is_enumeration(&self, name: &str) -> bool {
+        self.inductive(name).is_some_and(|ind| {
+            ind.num_params == 0
+                && ind.num_indices == 0
+                && ind.ctors.len() > 1
+                && ind
+                    .ctors
+                    .iter()
+                    .all(|c| self.ctor_fields(&ind, c).is_empty())
+        })
+    }
+
+    /// The derived `EvalTerm` instances (`ensureEvalTerm`, `ensure_eval_term_expr_instances`):
+    /// (configuration type, instance, its `evalTerm`).
+    pub fn eval_term_instances(&self) -> Vec<(String, String, String)> {
+        self.config_eval_instances("EvalTerm", "evalTerm")
+    }
+
+    fn config_eval_instances(&self, class: &str, method: &str) -> Vec<(String, String, String)> {
         let t = self.db.terms();
         let mut out = Vec::new();
+        let prefix = format!("inst{class}");
+        let class = format!("Lean.Elab.ConfigEval.{class}");
         for c in self.db.consts() {
             let name = self.name(slean_term::NameId(c.name));
             if !name
                 .rsplit('.')
                 .next()
-                .is_some_and(|l| l.starts_with("instEvalExpr"))
+                .is_some_and(|l| l.starts_with(prefix.as_str()))
             {
                 continue;
             }
@@ -1514,10 +1561,10 @@ impl TypeDb {
             else {
                 continue;
             };
-            if self.name(fc) != "Lean.Elab.ConfigEval.EvalExpr" {
+            if self.name(fc) != class {
                 continue;
             }
-            let eval = format!("{name}.evalExpr");
+            let eval = format!("{name}.{method}");
             if self.record(&eval).is_some() {
                 out.push((self.name(s), name, eval));
             }

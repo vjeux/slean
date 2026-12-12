@@ -379,6 +379,10 @@ Lean.Elab.Do.instInhabitedDoOps.default._lam_3 = derived::lean_elab_do_inst_inha
 Lean.Elab.Do.instInhabitedDoOps.default._lam_4 = derived::lean_elab_do_inst_inhabited_do_ops_default_lam_4
 Lean.Elab.Do.instInhabitedDoOps.default._lam_1 = derived::lean_elab_do_inst_inhabited_do_ops_default_lam_1
 Lean.Elab.Do.instInhabitedDoOps.default._lam_2 = derived::lean_elab_do_inst_inhabited_do_ops_default_lam_2
+Lean.Elab.Term.Do.instInhabitedAlt = derived::lean_elab_term_do_inst_inhabited_alt
+Lean.Elab.Term.Do.instInhabitedAlt.default = derived::lean_elab_term_do_inst_inhabited_alt_default
+Lean.Elab.Term.Do.instInhabitedAltExpr = derived::lean_elab_term_do_inst_inhabited_alt_expr
+Lean.Elab.Term.Do.instInhabitedAltExpr.default = derived::lean_elab_term_do_inst_inhabited_alt_expr_default
 # ---- end of derived instances ----
 
 Lean.Elab.Do.warnIntrinsicExperimental = do_::basic::warn_intrinsic_experimental

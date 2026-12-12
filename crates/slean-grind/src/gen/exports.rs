@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 90fad7af137529ee
+//! ports.txt fingerprint: 8ee6106c0ff4219d
 
 lean_obj::export! {
     module lean_meta_tactic_grind = "Lean.Meta.Tactic.Grind";
@@ -10614,9 +10614,6 @@ lean_obj::export! {
         l_Lean_Meta_Grind_instInhabitedGoalM(O) -> O; // Lean.Meta.Grind.instInhabitedGoalM def (Erased) : Object
         l_Lean_Meta_Grind_instInhabitedGoalM___redArg() -> O; // Lean.Meta.Grind.instInhabitedGoalM._redArg def (Void) : TObject
         l_Lean_Meta_Grind_instInhabitedGoalM___redArg___boxed(O) -> O; // Lean.Meta.Grind.instInhabitedGoalM._redArg (boxed)
-        l_Lean_Meta_Grind_instInhabitedSolverExtension_default(O) -> O; // Lean.Meta.Grind.instInhabitedSolverExtension.default def (Erased) : Object
-        l_Lean_Meta_Grind_instInhabitedSolverExtension_default___redArg() -> O; // Lean.Meta.Grind.instInhabitedSolverExtension.default._redArg def (Void) : Object
-        l_Lean_Meta_Grind_instInhabitedSolverExtension_default___redArg___boxed(O) -> O; // Lean.Meta.Grind.instInhabitedSolverExtension.default._redArg (boxed)
     ];
     extern_boxed [
         l_Lean_Meta_Grind_internalize___boxed = lean_grind_internalize(O, O, O, O, O, O, O, O, O, O, O, O, O, void) -> O; // Lean.Meta.Grind.internalize (boxed, over its extern symbol)
@@ -10690,6 +10687,34 @@ lean_obj::export! {
     port "Lean.Meta.Grind.instInhabitedMethods.default._lam_0" = crate::derived::lean_meta_grind_inst_inhabited_methods_default_lam_0 {
         fn l_Lean_Meta_Grind_instInhabitedMethods_default___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: &lean_obj::Obj, x7: &lean_obj::Obj, x8: &lean_obj::Obj, x9: &lean_obj::Obj, x10: &lean_obj::Obj, x11: void) -> lean_obj::Obj;
         boxed l_Lean_Meta_Grind_instInhabitedMethods_default___lam__0___boxed;
+    }
+    port "Lean.Meta.Grind.instInhabitedSolverExtension" = crate::derived::lean_meta_grind_inst_inhabited_solver_extension {
+        fn l_Lean_Meta_Grind_instInhabitedSolverExtension(x0: _ O) -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::SolverExtension<lean_obj::Obj>>;
+        red_arg l_Lean_Meta_Grind_instInhabitedSolverExtension___redArg(void) boxed l_Lean_Meta_Grind_instInhabitedSolverExtension___redArg___boxed;
+    }
+    port "Lean.Meta.Grind.instInhabitedSolverExtension.default" = crate::derived::lean_meta_grind_inst_inhabited_solver_extension_default {
+        fn l_Lean_Meta_Grind_instInhabitedSolverExtension_default(x0: _ O) -> lean_types::lean::meta::tactic::grind::types::SolverExtension<lean_obj::Obj>;
+        red_arg l_Lean_Meta_Grind_instInhabitedSolverExtension_default___redArg(void) boxed l_Lean_Meta_Grind_instInhabitedSolverExtension_default___redArg___boxed;
+    }
+    port "Lean.Meta.Grind.instInhabitedSolverExtension.default._redArg._lam_1" = crate::derived::lean_meta_grind_inst_inhabited_solver_extension_default_red_arg_lam_1 {
+        fn l_Lean_Meta_Grind_instInhabitedSolverExtension_default___redArg___lam__1(x0: &lean_obj::Obj, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: &lean_obj::Obj, x7: &lean_obj::Obj, x8: &lean_obj::Obj, x9: &lean_obj::Obj, x10: &lean_obj::Obj, x11: &lean_obj::Obj, x12: void) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Grind_instInhabitedSolverExtension_default___redArg___lam__1___boxed;
+    }
+    port "Lean.Meta.Grind.instInhabitedSolverExtension.default._redArg._lam_4" = crate::derived::lean_meta_grind_inst_inhabited_solver_extension_default_red_arg_lam_4 {
+        fn l_Lean_Meta_Grind_instInhabitedSolverExtension_default___redArg___lam__4(x0: u8, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: &lean_obj::Obj, x7: &lean_obj::Obj, x8: &lean_obj::Obj, x9: &lean_obj::Obj, x10: &lean_obj::Obj, x11: void) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Grind_instInhabitedSolverExtension_default___redArg___lam__4___boxed;
+    }
+    port "Lean.Meta.Grind.instInhabitedSolverExtension.default._redArg._lam_5" = crate::derived::lean_meta_grind_inst_inhabited_solver_extension_default_red_arg_lam_5 {
+        fn l_Lean_Meta_Grind_instInhabitedSolverExtension_default___redArg___lam__5(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: &lean_obj::Obj, x7: &lean_obj::Obj, x8: &lean_obj::Obj, x9: &lean_obj::Obj, x10: &lean_obj::Obj, x11: void) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Grind_instInhabitedSolverExtension_default___redArg___lam__5___boxed;
+    }
+    port "Lean.Meta.Grind.instInhabitedSolverExtension.default._redArg._lam_2" = crate::derived::lean_meta_grind_inst_inhabited_solver_extension_default_red_arg_lam_2 {
+        fn l_Lean_Meta_Grind_instInhabitedSolverExtension_default___redArg___lam__2(x0: void) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Grind_instInhabitedSolverExtension_default___redArg___lam__2___boxed;
+    }
+    port "Lean.Meta.Grind.instInhabitedSolverExtension.default._redArg._lam_0" = crate::derived::lean_meta_grind_inst_inhabited_solver_extension_default_red_arg_lam_0 {
+        fn l_Lean_Meta_Grind_instInhabitedSolverExtension_default___redArg___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: &lean_obj::Obj, x7: &lean_obj::Obj, x8: &lean_obj::Obj, x9: &lean_obj::Obj, x10: &lean_obj::Obj, x11: &lean_obj::Obj, x12: void) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Grind_instInhabitedSolverExtension_default___redArg___lam__0___boxed;
     }
     port "Lean.Meta.Grind.Goal.getENode?" = crate::goal_types::goal_get_enode_q {
         fn l_Lean_Meta_Grind_Goal_getENode_x3f(x0: &lean_types::lean::meta::tactic::grind::types::Goal, x1: &lean_types::lean::expr::Expr) -> lean_types::Option<lean_types::lean::meta::tactic::grind::types::ENode>;

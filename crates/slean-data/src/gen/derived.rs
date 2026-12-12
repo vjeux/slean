@@ -11929,6 +11929,14 @@ pub fn lean_util_param_minimizer_inst_repr_status() -> lean_types::init::data::r
         lean_util_param_minimizer_inst_repr_status_closure(),
     ))
 }
+/// `Lean.FuzzyMatching.instInhabitedScore.default`: a scalar constant.
+pub fn lean_fuzzy_matching_inst_inhabited_score_default() -> u16 {
+    0u16
+}
+/// `_private.Lean.Data.FuzzyMatching.0.Lean.FuzzyMatching.instInhabitedScore`: its default (a one-field class is its field), a scalar constant.
+pub fn _private_lean_data_fuzzy_matching_0_lean_fuzzy_matching_inst_inhabited_score() -> u16 {
+    lean_fuzzy_matching_inst_inhabited_score_default()
+}
 /// `Lean.instImpl._@.Lean.Data.Html.Basic.2686543190._hygCtx._hyg.140`: `deriving TypeName`'s name of `Lean.Html`.
 pub fn lean_inst_impl_lean_data_html_basic_2686543190_hyg_ctx_hyg_140()
 -> lean_types::init::prelude::Name {
@@ -11939,4 +11947,558 @@ pub fn lean_inst_impl_lean_data_html_basic_2686543190_hyg_ctx_hyg_140()
         ),
         lean_obj::LString::new("Html"),
     )
+}
+/// `Lean.instInhabitedAssocList`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_inst_inhabited_assoc_list() -> lean_obj::Obj {
+    let x_3: lean_obj::Obj = lean_obj::Obj::boxed(0);
+    x_3
+}
+/// `Lean.instInhabitedAssocList.default`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_inst_inhabited_assoc_list_default() -> lean_obj::Obj {
+    let x_3: lean_obj::Obj = lean_obj::Obj::boxed(0);
+    x_3
+}
+/// `Lean.instInhabitedBaseMessage`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_inst_inhabited_base_message<A2: lean_obj::Value>(x_2: A2) -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
+    let x_3: lean_obj::Obj = {
+        let (x_1,): (lean_obj::Obj,) = (x_2.clone(),);
+        let x_2: lean_obj::Obj = K_L_LEAN_MKERRORSTRINGWITHPOS___CLOSED__2.get().clone();
+        let x_3: lean_obj::Obj = G_L_LEAN_INSTINHABITEDPOSITION_DEFAULT.get().clone();
+        let x_4: lean_obj::Obj = lean_obj::Obj::boxed(0);
+        let x_5: u8 = 0u8;
+        let x_6: u8 = 2u8;
+        let mut x_7: lean_obj::Obj = lean_obj::Obj::new_ctor(
+            0,
+            [
+                x_2.clone(),
+                x_3.clone(),
+                x_4.clone(),
+                x_2.clone(),
+                x_1.clone(),
+            ],
+            3,
+        )
+        .finish();
+        x_7.make_mut().expect("a new constructor").set_u8(0, x_5);
+        x_7.make_mut().expect("a new constructor").set_u8(1, x_6);
+        x_7.make_mut().expect("a new constructor").set_u8(2, x_5);
+        x_7
+    };
+    x_3
+}
+/// `Lean.instInhabitedBaseMessage.default`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_inst_inhabited_base_message_default<A2: lean_obj::Value>(x_2: A2) -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
+    let x_3: lean_obj::Obj = {
+        let (x_1,): (lean_obj::Obj,) = (x_2.clone(),);
+        let x_2: lean_obj::Obj = K_L_LEAN_MKERRORSTRINGWITHPOS___CLOSED__2.get().clone();
+        let x_3: lean_obj::Obj = G_L_LEAN_INSTINHABITEDPOSITION_DEFAULT.get().clone();
+        let x_4: lean_obj::Obj = lean_obj::Obj::boxed(0);
+        let x_5: u8 = 0u8;
+        let x_6: u8 = 2u8;
+        let mut x_7: lean_obj::Obj = lean_obj::Obj::new_ctor(
+            0,
+            [
+                x_2.clone(),
+                x_3.clone(),
+                x_4.clone(),
+                x_2.clone(),
+                x_1.clone(),
+            ],
+            3,
+        )
+        .finish();
+        x_7.make_mut().expect("a new constructor").set_u8(0, x_5);
+        x_7.make_mut().expect("a new constructor").set_u8(1, x_6);
+        x_7.make_mut().expect("a new constructor").set_u8(2, x_5);
+        x_7
+    };
+    x_3
+}
+/// `Lean.Doc.instInhabitedBlock`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_doc_inst_inhabited_block() -> lean_obj::Obj {
+    let x_3: lean_obj::Obj = K_L_LEAN_DOC_INSTINHABITEDBLOCK_DEFAULT___CLOSED__0
+        .get()
+        .clone();
+    x_3
+}
+/// `Lean.Doc.instInhabitedBlock.default`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_doc_inst_inhabited_block_default() -> lean_obj::Obj {
+    let x_3: lean_obj::Obj = K_L_LEAN_DOC_INSTINHABITEDBLOCK_DEFAULT___CLOSED__0
+        .get()
+        .clone();
+    x_3
+}
+/// `Lean.Doc.instInhabitedDescItem`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_doc_inst_inhabited_desc_item() -> lean_obj::Obj {
+    let x_3: lean_obj::Obj = K_L_LEAN_DOC_INSTINHABITEDDESCITEM_DEFAULT___CLOSED__0
+        .get()
+        .clone();
+    x_3
+}
+/// `Lean.Doc.instInhabitedDescItem.default`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_doc_inst_inhabited_desc_item_default() -> lean_obj::Obj {
+    let x_3: lean_obj::Obj = K_L_LEAN_DOC_INSTINHABITEDDESCITEM_DEFAULT___CLOSED__0
+        .get()
+        .clone();
+    x_3
+}
+/// `Lean.Doc.instInhabitedInline`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_doc_inst_inhabited_inline() -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = K_L_LEAN_DOC_INSTINHABITEDINLINE_DEFAULT___CLOSED__0
+        .get()
+        .clone();
+    x_2
+}
+/// `Lean.Doc.instInhabitedInline.default`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_doc_inst_inhabited_inline_default() -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = K_L_LEAN_DOC_INSTINHABITEDINLINE_DEFAULT___CLOSED__0
+        .get()
+        .clone();
+    x_2
+}
+/// `Lean.Doc.instInhabitedPart`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_doc_inst_inhabited_part() -> lean_obj::Obj {
+    let x_4: lean_obj::Obj = K_L_LEAN_DOC_INSTINHABITEDPART_DEFAULT___CLOSED__0
+        .get()
+        .clone();
+    x_4
+}
+/// `Lean.Doc.instInhabitedPart.default`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_doc_inst_inhabited_part_default() -> lean_obj::Obj {
+    let x_4: lean_obj::Obj = K_L_LEAN_DOC_INSTINHABITEDPART_DEFAULT___CLOSED__0
+        .get()
+        .clone();
+    x_4
+}
+/// `Lean.JsonRpc.instInhabitedNotification`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_json_rpc_inst_inhabited_notification<A2: lean_obj::Value>(x_2: A2) -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
+    let x_3: lean_obj::Obj = {
+        let (x_1,): (lean_obj::Obj,) = (x_2.clone(),);
+        let x_2: lean_obj::Obj = K_L_LEAN_JSONRPC_INSTINHABITEDREQUESTID_DEFAULT___CLOSED__0
+            .get()
+            .clone();
+        let x_3: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_2.clone(), x_1.clone()], 0).finish();
+        x_3
+    };
+    x_3
+}
+/// `Lean.JsonRpc.instInhabitedNotification.default`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_json_rpc_inst_inhabited_notification_default<A2: lean_obj::Value>(
+    x_2: A2,
+) -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
+    let x_3: lean_obj::Obj = {
+        let (x_1,): (lean_obj::Obj,) = (x_2.clone(),);
+        let x_2: lean_obj::Obj = K_L_LEAN_JSONRPC_INSTINHABITEDREQUESTID_DEFAULT___CLOSED__0
+            .get()
+            .clone();
+        let x_3: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_2.clone(), x_1.clone()], 0).finish();
+        x_3
+    };
+    x_3
+}
+/// `Lean.JsonRpc.instInhabitedRequest`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_json_rpc_inst_inhabited_request<A2: lean_obj::Value>(x_2: A2) -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
+    let x_3: lean_obj::Obj = {
+        let (x_1,): (lean_obj::Obj,) = (x_2.clone(),);
+        let x_2: lean_obj::Obj = G_L_LEAN_JSONRPC_INSTINHABITEDREQUESTID_DEFAULT
+            .get()
+            .clone();
+        let x_3: lean_obj::Obj = K_L_LEAN_JSONRPC_INSTINHABITEDREQUESTID_DEFAULT___CLOSED__0
+            .get()
+            .clone();
+        let x_4: lean_obj::Obj =
+            lean_obj::Obj::new_ctor(0, [x_2.clone(), x_3.clone(), x_1.clone()], 0).finish();
+        x_4
+    };
+    x_3
+}
+/// `Lean.JsonRpc.instInhabitedRequest.default`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_json_rpc_inst_inhabited_request_default<A2: lean_obj::Value>(x_2: A2) -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
+    let x_3: lean_obj::Obj = {
+        let (x_1,): (lean_obj::Obj,) = (x_2.clone(),);
+        let x_2: lean_obj::Obj = G_L_LEAN_JSONRPC_INSTINHABITEDREQUESTID_DEFAULT
+            .get()
+            .clone();
+        let x_3: lean_obj::Obj = K_L_LEAN_JSONRPC_INSTINHABITEDREQUESTID_DEFAULT___CLOSED__0
+            .get()
+            .clone();
+        let x_4: lean_obj::Obj =
+            lean_obj::Obj::new_ctor(0, [x_2.clone(), x_3.clone(), x_1.clone()], 0).finish();
+        x_4
+    };
+    x_3
+}
+/// `Lean.JsonRpc.instInhabitedResponse`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_json_rpc_inst_inhabited_response<A2: lean_obj::Value>(x_2: A2) -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
+    let x_3: lean_obj::Obj = {
+        let (x_1,): (lean_obj::Obj,) = (x_2.clone(),);
+        let x_2: lean_obj::Obj = G_L_LEAN_JSONRPC_INSTINHABITEDREQUESTID_DEFAULT
+            .get()
+            .clone();
+        let x_3: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_2.clone(), x_1.clone()], 0).finish();
+        x_3
+    };
+    x_3
+}
+/// `Lean.JsonRpc.instInhabitedResponse.default`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_json_rpc_inst_inhabited_response_default<A2: lean_obj::Value>(
+    x_2: A2,
+) -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
+    let x_3: lean_obj::Obj = {
+        let (x_1,): (lean_obj::Obj,) = (x_2.clone(),);
+        let x_2: lean_obj::Obj = G_L_LEAN_JSONRPC_INSTINHABITEDREQUESTID_DEFAULT
+            .get()
+            .clone();
+        let x_3: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_2.clone(), x_1.clone()], 0).finish();
+        x_3
+    };
+    x_3
+}
+/// `Lean.JsonRpc.instInhabitedResponseError`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_json_rpc_inst_inhabited_response_error() -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = K_L_LEAN_JSONRPC_INSTINHABITEDRESPONSEERROR_DEFAULT___CLOSED__0
+        .get()
+        .clone();
+    x_2
+}
+/// `Lean.JsonRpc.instInhabitedResponseError.default`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_json_rpc_inst_inhabited_response_error_default() -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = K_L_LEAN_JSONRPC_INSTINHABITEDRESPONSEERROR_DEFAULT___CLOSED__0
+        .get()
+        .clone();
+    x_2
+}
+/// `Lean.instInhabitedLOption`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_inst_inhabited_loption() -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = lean_obj::Obj::boxed(0);
+    x_2
+}
+/// `Lean.instInhabitedLOption.default`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_inst_inhabited_loption_default() -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = lean_obj::Obj::boxed(0);
+    x_2
+}
+/// `Lean.Lsp.instInhabitedDiagnosticWith`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_lsp_inst_inhabited_diagnostic_with<A2: lean_obj::Value>(x_2: A2) -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
+    let x_3: lean_obj::Obj = {
+        let (x_1,): (lean_obj::Obj,) = (x_2.clone(),);
+        let x_2: lean_obj::Obj = G_L_LEAN_LSP_INSTINHABITEDRANGE_DEFAULT.get().clone();
+        let x_3: lean_obj::Obj =
+            K_L_LEAN_LSP_INSTINHABITEDDIAGNOSTICWITH_DEFAULT___REDARG___CLOSED__0
+                .get()
+                .clone();
+        let x_4: lean_obj::Obj = lean_obj::Obj::boxed(0);
+        let x_5: lean_obj::Obj = lean_obj::Obj::new_ctor(
+            0,
+            [
+                x_2.clone(),
+                x_3.clone(),
+                x_4.clone(),
+                x_4.clone(),
+                x_4.clone(),
+                x_4.clone(),
+                x_1.clone(),
+                x_4.clone(),
+                x_4.clone(),
+                x_4.clone(),
+                x_4.clone(),
+            ],
+            0,
+        )
+        .finish();
+        x_5
+    };
+    x_3
+}
+/// `Lean.Lsp.instInhabitedDiagnosticWith.default`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_lsp_inst_inhabited_diagnostic_with_default<A2: lean_obj::Value>(
+    x_2: A2,
+) -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
+    let x_3: lean_obj::Obj = {
+        let (x_1,): (lean_obj::Obj,) = (x_2.clone(),);
+        let x_2: lean_obj::Obj = G_L_LEAN_LSP_INSTINHABITEDRANGE_DEFAULT.get().clone();
+        let x_3: lean_obj::Obj =
+            K_L_LEAN_LSP_INSTINHABITEDDIAGNOSTICWITH_DEFAULT___REDARG___CLOSED__0
+                .get()
+                .clone();
+        let x_4: lean_obj::Obj = lean_obj::Obj::boxed(0);
+        let x_5: lean_obj::Obj = lean_obj::Obj::new_ctor(
+            0,
+            [
+                x_2.clone(),
+                x_3.clone(),
+                x_4.clone(),
+                x_4.clone(),
+                x_4.clone(),
+                x_4.clone(),
+                x_1.clone(),
+                x_4.clone(),
+                x_4.clone(),
+                x_4.clone(),
+                x_4.clone(),
+            ],
+            0,
+        )
+        .finish();
+        x_5
+    };
+    x_3
+}
+/// `Lean.instInhabitedOption`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_inst_inhabited_option<A2: lean_obj::Value>(x_2: A2) -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
+    let x_3: lean_obj::Obj = {
+        let (x_1,): (lean_obj::Obj,) = (x_2.clone(),);
+        let x_2: lean_obj::Obj = lean_obj::Obj::boxed(0);
+        let x_3: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_2.clone(), x_1.clone()], 0).finish();
+        x_3
+    };
+    x_3
+}
+/// `Lean.instInhabitedOption.default`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_inst_inhabited_option_default<A2: lean_obj::Value>(x_2: A2) -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
+    let x_3: lean_obj::Obj = {
+        let (x_1,): (lean_obj::Obj,) = (x_2.clone(),);
+        let x_2: lean_obj::Obj = lean_obj::Obj::boxed(0);
+        let x_3: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_2.clone(), x_1.clone()], 0).finish();
+        x_3
+    };
+    x_3
+}
+/// `Lean.instInhabitedPersistentArrayNode`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_inst_inhabited_persistent_array_node() -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = K_L_LEAN_INSTINHABITEDPERSISTENTARRAYNODE_DEFAULT___CLOSED__0
+        .get()
+        .clone();
+    x_2
+}
+/// `Lean.instInhabitedPersistentArrayNode.default`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_inst_inhabited_persistent_array_node_default() -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = K_L_LEAN_INSTINHABITEDPERSISTENTARRAYNODE_DEFAULT___CLOSED__0
+        .get()
+        .clone();
+    x_2
+}
+/// `Lean.Doc.instInhabitedBlock.default._closed_0`, a closed term the lambdas read, built once.
+static K_L_LEAN_DOC_INSTINHABITEDBLOCK_DEFAULT___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> =
+    lean_obj::LeanLazy::new(|| {
+        let x_1: lean_obj::Obj = {
+            let x_2: lean_obj::Obj = K_L_LEAN_DOC_INSTINHABITEDBLOCK_DEFAULT___REDARG___CLOSED__1
+                .get()
+                .clone();
+            x_2
+        };
+        x_1
+    });
+/// `Lean.Doc.instInhabitedBlock.default._redArg._closed_0`, a closed term the lambdas read, built once.
+static K_L_LEAN_DOC_INSTINHABITEDBLOCK_DEFAULT___REDARG___CLOSED__0: lean_obj::LeanLazy<
+    lean_obj::Obj,
+> = lean_obj::LeanLazy::new(|| {
+    let _x_1: lean_obj::Obj = lean_obj::Obj::boxed(0);
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LArray::<lean_obj::Obj>::new());
+    x_2
+});
+/// `Lean.Doc.instInhabitedBlock.default._redArg._closed_1`, a closed term the lambdas read, built once.
+static K_L_LEAN_DOC_INSTINHABITEDBLOCK_DEFAULT___REDARG___CLOSED__1: lean_obj::LeanLazy<
+    lean_obj::Obj,
+> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = K_L_LEAN_DOC_INSTINHABITEDBLOCK_DEFAULT___REDARG___CLOSED__0
+        .get()
+        .clone();
+    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_1.clone()], 0).finish();
+    x_2
+});
+/// `Lean.Doc.instInhabitedDescItem.default._closed_0`, a closed term the lambdas read, built once.
+static K_L_LEAN_DOC_INSTINHABITEDDESCITEM_DEFAULT___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> =
+    lean_obj::LeanLazy::new(|| {
+        let x_1: lean_obj::Obj = {
+            let x_2: lean_obj::Obj =
+                K_L_LEAN_DOC_INSTINHABITEDDESCITEM_DEFAULT___REDARG___CLOSED__0
+                    .get()
+                    .clone();
+            x_2
+        };
+        x_1
+    });
+/// `Lean.Doc.instInhabitedDescItem.default._redArg._closed_0`, a closed term the lambdas read, built once.
+static K_L_LEAN_DOC_INSTINHABITEDDESCITEM_DEFAULT___REDARG___CLOSED__0: lean_obj::LeanLazy<
+    lean_obj::Obj,
+> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = K_L_LEAN_DOC_INSTINHABITEDLISTITEM_DEFAULT___REDARG___CLOSED__0
+        .get()
+        .clone();
+    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_1.clone(), x_1.clone()], 0).finish();
+    x_2
+});
+/// `Lean.Doc.instInhabitedInline.default._closed_0`, a closed term the lambdas read, built once.
+static K_L_LEAN_DOC_INSTINHABITEDINLINE_DEFAULT___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> =
+    lean_obj::LeanLazy::new(|| {
+        let x_1: lean_obj::Obj = {
+            let x_2: lean_obj::Obj = K_L_LEAN_DOC_INSTINHABITEDINLINE_DEFAULT___REDARG___CLOSED__1
+                .get()
+                .clone();
+            x_2
+        };
+        x_1
+    });
+/// `Lean.Doc.instInhabitedInline.default._redArg._closed_0`, a closed term the lambdas read, built once.
+static K_L_LEAN_DOC_INSTINHABITEDINLINE_DEFAULT___REDARG___CLOSED__0: lean_obj::LeanLazy<
+    lean_obj::Obj,
+> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new(""));
+    x_1
+});
+/// `Lean.Doc.instInhabitedInline.default._redArg._closed_1`, a closed term the lambdas read, built once.
+static K_L_LEAN_DOC_INSTINHABITEDINLINE_DEFAULT___REDARG___CLOSED__1: lean_obj::LeanLazy<
+    lean_obj::Obj,
+> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = K_L_LEAN_DOC_INSTINHABITEDINLINE_DEFAULT___REDARG___CLOSED__0
+        .get()
+        .clone();
+    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_1.clone()], 0).finish();
+    x_2
+});
+/// `Lean.Doc.instInhabitedListItem.default._redArg._closed_0`, a closed term the lambdas read, built once.
+static K_L_LEAN_DOC_INSTINHABITEDLISTITEM_DEFAULT___REDARG___CLOSED__0: lean_obj::LeanLazy<
+    lean_obj::Obj,
+> = lean_obj::LeanLazy::new(|| {
+    let _x_1: lean_obj::Obj = lean_obj::Obj::boxed(0);
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LArray::<lean_obj::Obj>::new());
+    x_2
+});
+/// `Lean.Doc.instInhabitedPart.default._closed_0`, a closed term the lambdas read, built once.
+static K_L_LEAN_DOC_INSTINHABITEDPART_DEFAULT___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> =
+    lean_obj::LeanLazy::new(|| {
+        let x_1: lean_obj::Obj = {
+            let x_2: lean_obj::Obj = K_L_LEAN_DOC_INSTINHABITEDPART_DEFAULT___REDARG___CLOSED__0
+                .get()
+                .clone();
+            x_2
+        };
+        x_1
+    });
+/// `Lean.Doc.instInhabitedPart.default._redArg._closed_0`, a closed term the lambdas read, built once.
+static K_L_LEAN_DOC_INSTINHABITEDPART_DEFAULT___REDARG___CLOSED__0: lean_obj::LeanLazy<
+    lean_obj::Obj,
+> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = lean_obj::Obj::boxed(0);
+    let x_2: lean_obj::Obj = K_L_LEAN_DOC_INSTINHABITEDINLINE_DEFAULT___REDARG___CLOSED__0
+        .get()
+        .clone();
+    let x_3: lean_obj::Obj = K_L_LEAN_DOC_INSTINHABITEDBLOCK_DEFAULT___REDARG___CLOSED__0
+        .get()
+        .clone();
+    let x_4: lean_obj::Obj = lean_obj::Obj::new_ctor(
+        0,
+        [
+            x_3.clone(),
+            x_2.clone(),
+            x_1.clone(),
+            x_3.clone(),
+            x_3.clone(),
+        ],
+        0,
+    )
+    .finish();
+    x_4
+});
+/// `Lean.JsonRpc.instInhabitedRequestID.default._closed_0`, a closed term the lambdas read, built once.
+static K_L_LEAN_JSONRPC_INSTINHABITEDREQUESTID_DEFAULT___CLOSED__0: lean_obj::LeanLazy<
+    lean_obj::Obj,
+> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new(""));
+    x_1
+});
+/// `Lean.JsonRpc.instInhabitedResponseError.default._closed_0`, a closed term the lambdas read, built once.
+static K_L_LEAN_JSONRPC_INSTINHABITEDRESPONSEERROR_DEFAULT___CLOSED__0: lean_obj::LeanLazy<
+    lean_obj::Obj,
+> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = {
+        let x_2: lean_obj::Obj =
+            K_L_LEAN_JSONRPC_INSTINHABITEDRESPONSEERROR_DEFAULT___REDARG___CLOSED__0
+                .get()
+                .clone();
+        x_2
+    };
+    x_1
+});
+/// `Lean.JsonRpc.instInhabitedResponseError.default._redArg._closed_0`, a closed term the lambdas read, built once.
+static K_L_LEAN_JSONRPC_INSTINHABITEDRESPONSEERROR_DEFAULT___REDARG___CLOSED__0:
+    lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = lean_obj::Obj::boxed(0);
+    let x_2: lean_obj::Obj = K_L_LEAN_JSONRPC_INSTINHABITEDREQUESTID_DEFAULT___CLOSED__0
+        .get()
+        .clone();
+    let x_3: u8 = 0u8;
+    let x_4: lean_obj::Obj = G_L_LEAN_JSONRPC_INSTINHABITEDREQUESTID_DEFAULT
+        .get()
+        .clone();
+    let mut x_5: lean_obj::Obj =
+        lean_obj::Obj::new_ctor(0, [x_4.clone(), x_2.clone(), x_1.clone()], 1).finish();
+    x_5.make_mut().expect("a new constructor").set_u8(0, x_3);
+    x_5
+});
+/// `Lean.Lsp.instInhabitedDiagnosticWith.default._redArg._closed_0`, a closed term the lambdas read, built once.
+static K_L_LEAN_LSP_INSTINHABITEDDIAGNOSTICWITH_DEFAULT___REDARG___CLOSED__0: lean_obj::LeanLazy<
+    lean_obj::Obj,
+> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = G_L_LEAN_LSP_INSTINHABITEDRANGE_DEFAULT.get().clone();
+    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(1, [x_1.clone()], 0).finish();
+    x_2
+});
+/// `Lean.instInhabitedPersistentArrayNode.default._closed_0`, a closed term the lambdas read, built once.
+static K_L_LEAN_INSTINHABITEDPERSISTENTARRAYNODE_DEFAULT___CLOSED__0: lean_obj::LeanLazy<
+    lean_obj::Obj,
+> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = {
+        let x_2: lean_obj::Obj =
+            K_L_LEAN_INSTINHABITEDPERSISTENTARRAYNODE_DEFAULT___REDARG___CLOSED__1
+                .get()
+                .clone();
+        x_2
+    };
+    x_1
+});
+/// `Lean.instInhabitedPersistentArrayNode.default._redArg._closed_0`, a closed term the lambdas read, built once.
+static K_L_LEAN_INSTINHABITEDPERSISTENTARRAYNODE_DEFAULT___REDARG___CLOSED__0: lean_obj::LeanLazy<
+    lean_obj::Obj,
+> = lean_obj::LeanLazy::new(|| {
+    let _x_1: lean_obj::Obj = lean_obj::Obj::boxed(0);
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LArray::<lean_obj::Obj>::new());
+    x_2
+});
+/// `Lean.instInhabitedPersistentArrayNode.default._redArg._closed_1`, a closed term the lambdas read, built once.
+static K_L_LEAN_INSTINHABITEDPERSISTENTARRAYNODE_DEFAULT___REDARG___CLOSED__1: lean_obj::LeanLazy<
+    lean_obj::Obj,
+> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = K_L_LEAN_INSTINHABITEDPERSISTENTARRAYNODE_DEFAULT___REDARG___CLOSED__0
+        .get()
+        .clone();
+    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_1.clone()], 0).finish();
+    x_2
+});
+/// `Lean.mkErrorStringWithPos._closed_2`, a closed term the lambdas read, built once.
+static K_L_LEAN_MKERRORSTRINGWITHPOS___CLOSED__2: lean_obj::LeanLazy<lean_obj::Obj> =
+    lean_obj::LeanLazy::new(|| {
+        let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new(""));
+        x_1
+    });
+lean_obj::global! {
+    /// The constant `l_Lean_JsonRpc_instInhabitedRequestID_default`.
+    pub static G_L_LEAN_JSONRPC_INSTINHABITEDREQUESTID_DEFAULT: lean_obj::Obj = "l_Lean_JsonRpc_instInhabitedRequestID_default";
+    /// The constant `l_Lean_Lsp_instInhabitedRange_default`.
+    pub static G_L_LEAN_LSP_INSTINHABITEDRANGE_DEFAULT: lean_obj::Obj = "l_Lean_Lsp_instInhabitedRange_default";
+    /// The constant `l_Lean_instInhabitedPosition_default`.
+    pub static G_L_LEAN_INSTINHABITEDPOSITION_DEFAULT: lean_obj::Obj = "l_Lean_instInhabitedPosition_default";
 }

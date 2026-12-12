@@ -1619,6 +1619,109 @@ pub fn lean_server_inst_inhabited_rpc_procedure_default_lam_0(
     let x_6: lean_obj::Obj = lean_obj::Obj::new_ctor(1, [x_5.clone()], 0).finish();
     x_6
 }
+/// `Lean.Server.instInhabitedServerRequestResponse`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_server_inst_inhabited_server_request_response() -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = K_L_LEAN_SERVER_INSTINHABITEDSERVERREQUESTRESPONSE_DEFAULT___CLOSED__0
+        .get()
+        .clone();
+    x_2
+}
+/// `Lean.Server.instInhabitedServerRequestResponse.default`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_server_inst_inhabited_server_request_response_default() -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = K_L_LEAN_SERVER_INSTINHABITEDSERVERREQUESTRESPONSE_DEFAULT___CLOSED__0
+        .get()
+        .clone();
+    x_2
+}
+/// `Lean.Widget.instInhabitedStrictOrLazy`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_widget_inst_inhabited_strict_or_lazy<A2: lean_obj::Value>(x_2: A2) -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
+    let x_4: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_2.clone()], 0).finish();
+    x_4
+}
+/// `Lean.Widget.instInhabitedStrictOrLazy.default`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_widget_inst_inhabited_strict_or_lazy_default<A3: lean_obj::Value>(
+    x_3: A3,
+) -> lean_obj::Obj {
+    let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
+    let x_4: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_3.clone()], 0).finish();
+    x_4
+}
+/// `Lean.Widget.instInhabitedTaggedText`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_widget_inst_inhabited_tagged_text() -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = K_L_LEAN_WIDGET_INSTINHABITEDTAGGEDTEXT_DEFAULT___CLOSED__0
+        .get()
+        .clone();
+    x_2
+}
+/// `Lean.Widget.instInhabitedTaggedText.default`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_widget_inst_inhabited_tagged_text_default() -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = K_L_LEAN_WIDGET_INSTINHABITEDTAGGEDTEXT_DEFAULT___CLOSED__0
+        .get()
+        .clone();
+    x_2
+}
+/// `Lean.Server.instInhabitedRequestError.default._closed_0`, a closed term the lambdas read, built once.
+static K_L_LEAN_SERVER_INSTINHABITEDREQUESTERROR_DEFAULT___CLOSED__0: lean_obj::LeanLazy<
+    lean_obj::Obj,
+> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new(""));
+    x_1
+});
+/// `Lean.Server.instInhabitedServerRequestResponse.default._closed_0`, a closed term the lambdas read, built once.
+static K_L_LEAN_SERVER_INSTINHABITEDSERVERREQUESTRESPONSE_DEFAULT___CLOSED__0: lean_obj::LeanLazy<
+    lean_obj::Obj,
+> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = {
+        let x_2: lean_obj::Obj =
+            K_L_LEAN_SERVER_INSTINHABITEDSERVERREQUESTRESPONSE_DEFAULT___REDARG___CLOSED__0
+                .get()
+                .clone();
+        x_2
+    };
+    x_1
+});
+/// `Lean.Server.instInhabitedServerRequestResponse.default._redArg._closed_0`, a closed term the lambdas read, built once.
+static K_L_LEAN_SERVER_INSTINHABITEDSERVERREQUESTRESPONSE_DEFAULT___REDARG___CLOSED__0:
+    lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = K_L_LEAN_SERVER_INSTINHABITEDREQUESTERROR_DEFAULT___CLOSED__0
+        .get()
+        .clone();
+    let x_2: u8 = 0u8;
+    let mut x_3: lean_obj::Obj = lean_obj::Obj::new_ctor(1, [x_1.clone()], 1).finish();
+    x_3.make_mut().expect("a new constructor").set_u8(0, x_2);
+    x_3
+});
+/// `Lean.Widget.instInhabitedTaggedText.default._closed_0`, a closed term the lambdas read, built once.
+static K_L_LEAN_WIDGET_INSTINHABITEDTAGGEDTEXT_DEFAULT___CLOSED__0: lean_obj::LeanLazy<
+    lean_obj::Obj,
+> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = {
+        let x_2: lean_obj::Obj =
+            K_L_LEAN_WIDGET_INSTINHABITEDTAGGEDTEXT_DEFAULT___REDARG___CLOSED__1
+                .get()
+                .clone();
+        x_2
+    };
+    x_1
+});
+/// `Lean.Widget.instInhabitedTaggedText.default._redArg._closed_0`, a closed term the lambdas read, built once.
+static K_L_LEAN_WIDGET_INSTINHABITEDTAGGEDTEXT_DEFAULT___REDARG___CLOSED__0: lean_obj::LeanLazy<
+    lean_obj::Obj,
+> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new(""));
+    x_1
+});
+/// `Lean.Widget.instInhabitedTaggedText.default._redArg._closed_1`, a closed term the lambdas read, built once.
+static K_L_LEAN_WIDGET_INSTINHABITEDTAGGEDTEXT_DEFAULT___REDARG___CLOSED__1: lean_obj::LeanLazy<
+    lean_obj::Obj,
+> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = K_L_LEAN_WIDGET_INSTINHABITEDTAGGEDTEXT_DEFAULT___REDARG___CLOSED__0
+        .get()
+        .clone();
+    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_1.clone()], 0).finish();
+    x_2
+});
 lean_obj::global! {
     /// The constant `l_Lean_Server_instInhabitedRequestError_default`.
     pub static G_L_LEAN_SERVER_INSTINHABITEDREQUESTERROR_DEFAULT: lean_obj::Obj = "l_Lean_Server_instInhabitedRequestError_default";

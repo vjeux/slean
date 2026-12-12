@@ -7275,11 +7275,26 @@ _private.Lake.Toml.Elab.Expression.0.Lake.Toml.instInhabitedElabState = derived:
 Lake.Toml.instInhabitedElabState.default = derived::lake_toml_inst_inhabited_elab_state_default
 _private.Lake.Toml.Elab.Expression.0.Lake.Toml.instInhabitedKeyTy = derived::_private_lake_toml_elab_expression_0_lake_toml_inst_inhabited_key_ty
 Lake.Toml.instInhabitedKeyTy.default = derived::lake_toml_inst_inhabited_key_ty_default
+Lake.instInhabitedFacetConfig = derived::lake_inst_inhabited_facet_config
+Lake.instInhabitedFacetConfig.default = derived::lake_inst_inhabited_facet_config_default
+Lake.instInhabitedFacetConfig.default._redArg._lam_1 = derived::lake_inst_inhabited_facet_config_default_red_arg_lam_1
 Lake.instInhabitedOrderedTagAttribute.default._lam_3 = derived::lake_inst_inhabited_ordered_tag_attribute_default_lam_3
 Lake.instInhabitedOrderedTagAttribute.default._lam_2 = derived::lake_inst_inhabited_ordered_tag_attribute_default_lam_2
 Lake.instInhabitedOrderedTagAttribute.default._lam_0 = derived::lake_inst_inhabited_ordered_tag_attribute_default_lam_0
 Lake.instInhabitedOrderedTagAttribute.default._lam_1 = derived::lake_inst_inhabited_ordered_tag_attribute_default_lam_1
+Lake.instInhabitedPattern = derived::lake_inst_inhabited_pattern
+Lake.instInhabitedPattern.default_1 = derived::lake_inst_inhabited_pattern_default_1
+Lake.instInhabitedPatternDescr = derived::lake_inst_inhabited_pattern_descr
+Lake.instInhabitedPatternDescr.default_1 = derived::lake_inst_inhabited_pattern_descr_default_1
+Lake.instInhabitedPostUpdateHook = derived::lake_inst_inhabited_post_update_hook
+Lake.instInhabitedPostUpdateHook.default = derived::lake_inst_inhabited_post_update_hook_default
+Lake.instInhabitedPostUpdateHook.default._redArg._lam_0 = derived::lake_inst_inhabited_post_update_hook_default_red_arg_lam_0
 Lake.instInhabitedScript.default._lam_0 = derived::lake_inst_inhabited_script_default_lam_0
+Lake.instInhabitedTargetConfig = derived::lake_inst_inhabited_target_config
+Lake.instInhabitedTargetConfig.default = derived::lake_inst_inhabited_target_config_default
+Lake.instInhabitedTargetConfig.default._redArg._lam_1 = derived::lake_inst_inhabited_target_config_default_red_arg_lam_1
+Lake.Toml.instInhabitedRBDict = derived::lake_toml_inst_inhabited_rbdict
+Lake.Toml.instInhabitedRBDict.default = derived::lake_toml_inst_inhabited_rbdict_default
 # ---- end of derived instances ----
 
 # ---- generated decoders: `cargo xtask abi-gen --exports --decoders` (spec 016 FR51); do not edit ----

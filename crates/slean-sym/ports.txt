@@ -1726,4 +1726,7 @@ _private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.instTypeNameEqnTypes = de
 _private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.instTypeNameEqnTypesKey = derived::_private_lean_elab_pre_definition_eqns_0_lean_elab_eqns_inst_type_name_eqn_types_key
 Lean.Meta.Sym.DSimp.instInhabitedMethods.default._lam_0 = derived::lean_meta_sym_dsimp_inst_inhabited_methods_default_lam_0
 Lean.Meta.Sym.Simp.instInhabitedMethods.default._lam_0 = derived::lean_meta_sym_simp_inst_inhabited_methods_default_lam_0
+Lean.Meta.Sym.instInhabitedSymExtension = derived::lean_meta_sym_inst_inhabited_sym_extension
+Lean.Meta.Sym.instInhabitedSymExtension.default = derived::lean_meta_sym_inst_inhabited_sym_extension_default
+Lean.Meta.Sym.instInhabitedSymExtension.default._redArg._lam_0 = derived::lean_meta_sym_inst_inhabited_sym_extension_default_red_arg_lam_0
 # ---- end of derived instances ----
