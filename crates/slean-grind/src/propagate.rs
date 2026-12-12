@@ -165,6 +165,12 @@ fn const_levels(e: &Expr) -> List<Level> {
 }
 
 /// `propagateAndUp` (`↑And`).
+#[lean_obj::builtin_grind_propagator(
+    "And",
+    decl = "Lean.Meta.Grind.propagateAndUp",
+    lean_src = "Lean/Meta/Tactic/Grind/Propagate.lean:25",
+    up
+)]
 pub fn propagate_and_up(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     let Some([a, b]) = args_of(&e, AND.get()) else {
         return Ok(());
@@ -196,6 +202,12 @@ pub fn propagate_and_up(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
 }
 
 /// `propagateAndDown` (`↓And`).
+#[lean_obj::builtin_grind_propagator(
+    "And",
+    decl = "Lean.Meta.Grind.propagateAndDown",
+    lean_src = "Lean/Meta/Tactic/Grind/Propagate.lean:44",
+    down
+)]
 pub fn propagate_and_down(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     if is_eq_true(g, e.clone())? {
         let Some([a, b]) = args_of(&e, AND.get()) else {
@@ -220,6 +232,12 @@ pub fn propagate_and_down(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
 }
 
 /// `propagateOrUp` (`↑Or`).
+#[lean_obj::builtin_grind_propagator(
+    "Or",
+    decl = "Lean.Meta.Grind.propagateOrUp",
+    lean_src = "Lean/Meta/Tactic/Grind/Propagate.lean:61",
+    up
+)]
 pub fn propagate_or_up(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     let Some([a, b]) = args_of(&e, OR.get()) else {
         return Ok(());
@@ -251,6 +269,12 @@ pub fn propagate_or_up(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
 }
 
 /// `propagateOrDown` (`↓Or`).
+#[lean_obj::builtin_grind_propagator(
+    "Or",
+    decl = "Lean.Meta.Grind.propagateOrDown",
+    lean_src = "Lean/Meta/Tactic/Grind/Propagate.lean:80",
+    down
+)]
 pub fn propagate_or_down(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     if is_eq_false(g, e.clone())? {
         let Some([a, b]) = args_of(&e, OR.get()) else {
@@ -275,6 +299,12 @@ pub fn propagate_or_down(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
 }
 
 /// `propagateNotUp` (`↑Not`).
+#[lean_obj::builtin_grind_propagator(
+    "Not",
+    decl = "Lean.Meta.Grind.propagateNotUp",
+    lean_src = "Lean/Meta/Tactic/Grind/Propagate.lean:94",
+    up
+)]
 pub fn propagate_not_up(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     let Some([a]) = args_of(&e, NOT.get()) else {
         return Ok(());
@@ -293,6 +323,12 @@ pub fn propagate_not_up(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
 }
 
 /// `propagateNotDown` (`↓Not`).
+#[lean_obj::builtin_grind_propagator(
+    "Not",
+    decl = "Lean.Meta.Grind.propagateNotDown",
+    lean_src = "Lean/Meta/Tactic/Grind/Propagate.lean:112",
+    down
+)]
 pub fn propagate_not_down(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     let Some([a]) = args_of(&e, NOT.get()) else {
         return Ok(());
@@ -382,6 +418,12 @@ fn mk_ne(g: &mut GoalM<'_>, a: &Expr, b: &Expr, a_ctor: &Expr, b_ctor: &Expr) ->
 }
 
 /// `propagateEqUp` (`↑Eq`).
+#[lean_obj::builtin_grind_propagator(
+    "Eq",
+    decl = "Lean.Meta.Grind.propagateEqUp",
+    lean_src = "Lean/Meta/Tactic/Grind/Propagate.lean:134",
+    up
+)]
 pub fn propagate_eq_up(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     let Some([alpha, a, b]) = args_of(&e, EQ.get()) else {
         return Ok(());
@@ -489,6 +531,12 @@ pub fn propagate_eq_up(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
 }
 
 /// `propagateEqDown` (`↓Eq`).
+#[lean_obj::builtin_grind_propagator(
+    "Eq",
+    decl = "Lean.Meta.Grind.propagateEqDown",
+    lean_src = "Lean/Meta/Tactic/Grind/Propagate.lean:209",
+    down
+)]
 pub fn propagate_eq_down(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     if is_eq_true(g, e.clone())? {
         let Some([_, a, b]) = args_of(&e, EQ.get()) else {
@@ -540,6 +588,12 @@ fn get_lawful_beq_inst_q(
 }
 
 /// `propagateBEqUp` (`↑BEq.beq`).
+#[lean_obj::builtin_grind_propagator(
+    "BEq.beq",
+    decl = "Lean.Meta.Grind.propagateBEqUp",
+    lean_src = "Lean/Meta/Tactic/Grind/Propagate.lean:247",
+    up
+)]
 pub fn propagate_beq_up(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     let Some([alpha, binst, a, b]) = args_of(&e, BEQ_BEQ.get()) else {
         return Ok(());
@@ -575,6 +629,12 @@ pub fn propagate_beq_up(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
 }
 
 /// `propagateBEqDown` (`↓BEq.beq`).
+#[lean_obj::builtin_grind_propagator(
+    "BEq.beq",
+    decl = "Lean.Meta.Grind.propagateBEqDown",
+    lean_src = "Lean/Meta/Tactic/Grind/Propagate.lean:263",
+    down
+)]
 pub fn propagate_beq_down(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     let Some([alpha, binst, a, b]) = args_of(&e, BEQ_BEQ.get()) else {
         return Ok(());
@@ -627,6 +687,12 @@ pub fn propagate_beq_down(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
 }
 
 /// `propagateEqMatchDown` (`↓Grind.EqMatch`).
+#[lean_obj::builtin_grind_propagator(
+    "Lean.Grind.EqMatch",
+    decl = "Lean.Meta.Grind.propagateEqMatchDown",
+    lean_src = "Lean/Meta/Tactic/Grind/Propagate.lean:277",
+    down
+)]
 pub fn propagate_eq_match_down(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     if is_eq_true(g, e.clone())? {
         let Some([_, a, b, origin]) = args_of(&e, EQ_MATCH.get()) else {
@@ -640,6 +706,12 @@ pub fn propagate_eq_match_down(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
 }
 
 /// `propagateHEqDown` (`↓HEq`).
+#[lean_obj::builtin_grind_propagator(
+    "HEq",
+    decl = "Lean.Meta.Grind.propagateHEqDown",
+    lean_src = "Lean/Meta/Tactic/Grind/Propagate.lean:284",
+    down
+)]
 pub fn propagate_heq_down(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     if is_eq_true(g, e.clone())? {
         let Some([_, a, _, b]) = args_of(&e, HEQ.get()) else {
@@ -652,6 +724,12 @@ pub fn propagate_heq_down(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
 }
 
 /// `propagateHEqUp` (`↑HEq`).
+#[lean_obj::builtin_grind_propagator(
+    "HEq",
+    decl = "Lean.Meta.Grind.propagateHEqUp",
+    lean_src = "Lean/Meta/Tactic/Grind/Propagate.lean:290",
+    up
+)]
 pub fn propagate_heq_up(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     let Some([_, a, _, b]) = args_of(&e, HEQ.get()) else {
         return Ok(());
@@ -706,6 +784,12 @@ fn arg_bang(args: &[Expr], i: usize) -> Res<Expr> {
 }
 
 /// `propagateIte` (`↑ite`).
+#[lean_obj::builtin_grind_propagator(
+    "ite",
+    decl = "Lean.Meta.Grind.propagateIte",
+    lean_src = "Lean/Meta/Tactic/Grind/Propagate.lean:341",
+    up
+)]
 pub fn propagate_ite(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     let args = app_args(&e);
     if args.len() < 5 {
@@ -757,6 +841,12 @@ fn simp_result_parts(
 }
 
 /// `propagateDIte` (`↑dite`).
+#[lean_obj::builtin_grind_propagator(
+    "dite",
+    decl = "Lean.Meta.Grind.propagateDIte",
+    lean_src = "Lean/Meta/Tactic/Grind/Propagate.lean:359",
+    up
+)]
 pub fn propagate_dite(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     let args = app_args(&e);
     if args.len() < 5 {
@@ -789,6 +879,12 @@ pub fn propagate_dite(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
 }
 
 /// `propagateDecideDown` (`↓decide`).
+#[lean_obj::builtin_grind_propagator(
+    "Decidable.decide",
+    decl = "Lean.Meta.Grind.propagateDecideDown",
+    lean_src = "Lean/Meta/Tactic/Grind/Propagate.lean:384",
+    down
+)]
 pub fn propagate_decide_down(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     let root = get_root_e_node(g, e.clone())?;
     if !root.ctor() {
@@ -809,6 +905,12 @@ pub fn propagate_decide_down(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
 }
 
 /// `propagateDecideUp` (`↑decide`).
+#[lean_obj::builtin_grind_propagator(
+    "Decidable.decide",
+    decl = "Lean.Meta.Grind.propagateDecideUp",
+    lean_src = "Lean/Meta/Tactic/Grind/Propagate.lean:393",
+    up
+)]
 pub fn propagate_decide_up(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     let Some([p, h]) = args_of(&e, DECIDE.get()) else {
         return Ok(());
@@ -826,6 +928,12 @@ pub fn propagate_decide_up(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
 }
 
 /// `propagateBoolAndUp` (`↑Bool.and`).
+#[lean_obj::builtin_grind_propagator(
+    "Bool.and",
+    decl = "Lean.Meta.Grind.propagateBoolAndUp",
+    lean_src = "Lean/Meta/Tactic/Grind/Propagate.lean:401",
+    up
+)]
 pub fn propagate_bool_and_up(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     let Some([a, b]) = args_of(&e, BOOL_AND.get()) else {
         return Ok(());
@@ -857,6 +965,12 @@ pub fn propagate_bool_and_up(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
 }
 
 /// `propagateBoolAndDown` (`↓Bool.and`).
+#[lean_obj::builtin_grind_propagator(
+    "Bool.and",
+    decl = "Lean.Meta.Grind.propagateBoolAndDown",
+    lean_src = "Lean/Meta/Tactic/Grind/Propagate.lean:413",
+    down
+)]
 pub fn propagate_bool_and_down(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     if is_eq_bool_true(g, e.clone())? {
         let Some([a, b]) = args_of(&e, BOOL_AND.get()) else {
@@ -881,6 +995,12 @@ pub fn propagate_bool_and_down(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
 }
 
 /// `propagateBoolOrUp` (`↑Bool.or`).
+#[lean_obj::builtin_grind_propagator(
+    "Bool.or",
+    decl = "Lean.Meta.Grind.propagateBoolOrUp",
+    lean_src = "Lean/Meta/Tactic/Grind/Propagate.lean:421",
+    up
+)]
 pub fn propagate_bool_or_up(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     let Some([a, b]) = args_of(&e, BOOL_OR.get()) else {
         return Ok(());
@@ -912,6 +1032,12 @@ pub fn propagate_bool_or_up(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
 }
 
 /// `propagateBoolOrDown` (`↓Bool.or`).
+#[lean_obj::builtin_grind_propagator(
+    "Bool.or",
+    decl = "Lean.Meta.Grind.propagateBoolOrDown",
+    lean_src = "Lean/Meta/Tactic/Grind/Propagate.lean:433",
+    down
+)]
 pub fn propagate_bool_or_down(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     if is_eq_bool_false(g, e.clone())? {
         let Some([a, b]) = args_of(&e, BOOL_OR.get()) else {
@@ -936,6 +1062,12 @@ pub fn propagate_bool_or_down(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
 }
 
 /// `propagateBoolNotUp` (`↑Bool.not`).
+#[lean_obj::builtin_grind_propagator(
+    "Bool.not",
+    decl = "Lean.Meta.Grind.propagateBoolNotUp",
+    lean_src = "Lean/Meta/Tactic/Grind/Propagate.lean:441",
+    up
+)]
 pub fn propagate_bool_not_up(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     let Some([a]) = args_of(&e, BOOL_NOT.get()) else {
         return Ok(());
@@ -954,6 +1086,12 @@ pub fn propagate_bool_not_up(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
 }
 
 /// `propagateBoolNotDown` (`↓Bool.not`).
+#[lean_obj::builtin_grind_propagator(
+    "Bool.not",
+    decl = "Lean.Meta.Grind.propagateBoolNotDown",
+    lean_src = "Lean/Meta/Tactic/Grind/Propagate.lean:451",
+    down
+)]
 pub fn propagate_bool_not_down(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     let Some([a]) = args_of(&e, BOOL_NOT.get()) else {
         return Ok(());

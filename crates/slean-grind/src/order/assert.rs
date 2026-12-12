@@ -848,11 +848,23 @@ pub fn process_new_eq_go(g: &mut GoalM<'_>, a: Expr, b: Expr, h: Expr) -> Res<()
 fn _level(_: Level) {}
 
 /// `propagateLE` (`↓LE.le`): `propagateIneq`.
+#[lean_obj::builtin_grind_propagator(
+    "LE.le",
+    decl = "_private.Lean.Meta.Tactic.Grind.Order.Assert.0.Lean.Meta.Grind.Order.propagateLE",
+    lean_src = "Lean/Meta/Tactic/Grind/Order/Assert.lean:369",
+    down
+)]
 pub fn propagate_le(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     propagate_ineq(g, e)
 }
 
 /// `propagateLT` (`↓LT.lt`): `propagateIneq`.
+#[lean_obj::builtin_grind_propagator(
+    "LT.lt",
+    decl = "_private.Lean.Meta.Tactic.Grind.Order.Assert.0.Lean.Meta.Grind.Order.propagateLT",
+    lean_src = "Lean/Meta/Tactic/Grind/Order/Assert.lean:370",
+    down
+)]
 pub fn propagate_lt(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     propagate_ineq(g, e)
 }

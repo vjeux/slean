@@ -37,6 +37,12 @@ fn app_fn(e: &Expr) -> Option<&Expr> {
 }
 
 /// `propagatePower e`.
+#[lean_obj::builtin_grind_propagator(
+    "HPow.hPow",
+    decl = "Lean.Meta.Grind.Arith.CommRing.propagatePower",
+    lean_src = "Lean/Meta/Tactic/Grind/Arith/CommRing/Power.lean:19",
+    up
+)]
 pub fn propagate_power(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     let ec = cleanup_annotations(e.clone());
     let (head, args) = spine(&ec);

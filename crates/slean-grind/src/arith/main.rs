@@ -14,6 +14,12 @@ use lean_types::lean::expr::Expr;
 use lean_types::monad::GoalM;
 
 /// `propagateLE` (`↓LE.le`): a `≤` known true or false goes to cutsat and linarith.
+#[lean_obj::builtin_grind_propagator(
+    "LE.le",
+    decl = "Lean.Meta.Grind.Arith.propagateLE",
+    lean_src = "Lean/Meta/Tactic/Grind/Arith/Main.lean:15",
+    down
+)]
 pub fn propagate_le(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     if is_eq_true(g, e.clone())? {
         cutsat_propagate_le(g, e.clone(), true)?;
@@ -26,6 +32,12 @@ pub fn propagate_le(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
 }
 
 /// `propagateLT` (`↓LT.lt`): a `<` known true or false goes to linarith.
+#[lean_obj::builtin_grind_propagator(
+    "LT.lt",
+    decl = "Lean.Meta.Grind.Arith.propagateLT",
+    lean_src = "Lean/Meta/Tactic/Grind/Arith/Main.lean:23",
+    down
+)]
 pub fn propagate_lt(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     if is_eq_true(g, e.clone())? {
         propagate_ineq(g, e, true)?;

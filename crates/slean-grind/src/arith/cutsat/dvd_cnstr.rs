@@ -373,6 +373,12 @@ pub fn entry_propagate_nat_dvd(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
 }
 
 /// `propagateDvd`'s C entry signature.
+#[lean_obj::builtin_grind_propagator(
+    "Dvd.dvd",
+    decl = "Lean.Meta.Grind.Arith.Cutsat.propagateDvd",
+    lean_src = "Lean/Meta/Tactic/Grind/Arith/Cutsat/DvdCnstr.lean:138",
+    down
+)]
 pub fn entry_propagate_dvd(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     propagate_dvd(g, &e)
 }

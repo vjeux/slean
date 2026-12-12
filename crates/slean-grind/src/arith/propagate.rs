@@ -122,21 +122,45 @@ pub fn propagate_nat_bin_op(
 }
 
 /// `propagateNatAnd e` (`↑HAnd.hAnd`).
+#[lean_obj::builtin_grind_propagator(
+    "HAnd.hAnd",
+    decl = "Lean.Meta.Grind.Arith.propagateNatAnd",
+    lean_src = "Lean/Meta/Tactic/Grind/Arith/Propagate.lean:59",
+    up
+)]
 pub fn propagate_nat_and(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     propagate_nat_bin_op(g, H_AND.get(), NAT_AND_CONGR.get(), |a, b| a.land(b), e)
 }
 
 /// `propagateNatOr e` (`↑HOr.hOr`).
+#[lean_obj::builtin_grind_propagator(
+    "HOr.hOr",
+    decl = "Lean.Meta.Grind.Arith.propagateNatOr",
+    lean_src = "Lean/Meta/Tactic/Grind/Arith/Propagate.lean:60",
+    up
+)]
 pub fn propagate_nat_or(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     propagate_nat_bin_op(g, H_OR.get(), NAT_OR_CONGR.get(), |a, b| a.lor(b), e)
 }
 
 /// `propagateNatXOr e` (`↑HXor.hXor`).
+#[lean_obj::builtin_grind_propagator(
+    "HXor.hXor",
+    decl = "Lean.Meta.Grind.Arith.propagateNatXOr",
+    lean_src = "Lean/Meta/Tactic/Grind/Arith/Propagate.lean:61",
+    up
+)]
 pub fn propagate_nat_xor(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     propagate_nat_bin_op(g, H_XOR.get(), NAT_XOR_CONGR.get(), |a, b| a.lxor(b), e)
 }
 
 /// `propagateNatShiftLeft e` (`↑HShiftLeft.hShiftLeft`).
+#[lean_obj::builtin_grind_propagator(
+    "HShiftLeft.hShiftLeft",
+    decl = "Lean.Meta.Grind.Arith.propagateNatShiftLeft",
+    lean_src = "Lean/Meta/Tactic/Grind/Arith/Propagate.lean:62",
+    up
+)]
 pub fn propagate_nat_shift_left(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     propagate_nat_bin_op(
         g,
@@ -148,6 +172,12 @@ pub fn propagate_nat_shift_left(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
 }
 
 /// `propagateNatShiftRight e` (`↑HShiftRight.hShiftRight`).
+#[lean_obj::builtin_grind_propagator(
+    "HShiftRight.hShiftRight",
+    decl = "Lean.Meta.Grind.Arith.propagateNatShiftRight",
+    lean_src = "Lean/Meta/Tactic/Grind/Arith/Propagate.lean:64",
+    up
+)]
 pub fn propagate_nat_shift_right(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     propagate_nat_bin_op(
         g,
@@ -226,6 +256,12 @@ pub fn is_of_nat_q(m: &mut MetaM<'_>, a: &Expr) -> Res<LOption<Nat>> {
 }
 
 /// `propagateMul e` (`↑HMul.hMul`): `0 * b`, `1 * b`, `a * 0` and `a * 1` in such a semiring.
+#[lean_obj::builtin_grind_propagator(
+    "HMul.hMul",
+    decl = "Lean.Meta.Grind.Arith.propagateMul",
+    lean_src = "Lean/Meta/Tactic/Grind/Arith/Propagate.lean:113",
+    up
+)]
 pub fn propagate_mul(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     let (f, a6) = spine(&e);
     let Some([a1, a2, a3, _, a, b]) = app_of(&f, &a6, H_MUL.get(), 6) else {
