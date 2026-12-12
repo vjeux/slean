@@ -75,9 +75,12 @@ pub unsafe fn dep_regions(arr: b_lean_obj_arg) -> Vec<RegionView> {
 
 unsafe fn str_of(s: b_lean_obj_arg) -> String {
     unsafe {
-        CStr::from_ptr(lean_string_cstr(s) as *const std::ffi::c_char)
-            .to_string_lossy()
-            .into_owned()
+        let bytes = CStr::from_ptr(lean_string_cstr(s) as *const std::ffi::c_char).to_bytes();
+        // valid UTF-8 (every path Lean builds): one validation pass, no lossy decoding
+        match std::str::from_utf8(bytes) {
+            Ok(s) => s.to_owned(),
+            Err(_) => String::from_utf8_lossy(bytes).into_owned(),
+        }
     }
 }
 
