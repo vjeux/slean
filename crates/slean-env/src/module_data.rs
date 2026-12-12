@@ -889,12 +889,38 @@ pub fn olean_entries_uniform(a: Obj) -> OLeanEntries<Obj> {
 // ----- `finalizeImport` (Lean source: src/Lean/Environment.lean) -----
 
 lean_obj::import! {
-    /// `importConstMaps moduleData extraConstNames publicData leakEnv` (slean-olean-abi's native
-    /// maps; `none` asks for the Lean fallback).
-    fn fi_import_const_maps(md: &Obj, extra: &Obj, public: &Obj, leak_env: u8) -> Obj =
-        "slean_import_const_maps";
+    /// `importConstMaps moduleData extraConstNames publicData leakEnv` as an
+    /// `Except (Nat × Name) maps` (slean-olean-abi's native maps): the error is the constant two
+    /// modules define differently and the index of the module importing it second.
+    fn fi_import_const_maps_checked(md: &Obj, extra: &Obj, public: &Obj, leak_env: u8) -> Obj =
+        "slean_import_const_maps_checked";
     /// `ST.Prim.mkRef`.
     fn fi_mk_ref(v: Obj) -> Obj = "lean_st_mk_ref";
+}
+
+/// `const2ModIdx` as `finalizeImport`'s loop has built it when module `mod_idx` fails on
+/// `cname`, at `cname`: the first module before it whose constants or IR `extraConstNames` name
+/// `cname` (`insertIfNew`, module by module). `throwAlreadyImported` reads nothing else.
+fn first_module_of(
+    module_data: &[ModuleData],
+    ir_data: &[ModuleData],
+    mod_idx: &Nat,
+    cname: &Name,
+) -> HashMap<Name, Nat> {
+    use lean_containers::key::Key;
+    let before = mod_idx.to_u64().map_or(usize::MAX, |i| i as usize);
+    let names_it = |a: &LArray<Name>| a.iter().any(|n| n.key_eq(cname));
+    let first = (0..before.min(module_data.len())).find(|&j| {
+        names_it(module_data[j].const_names())
+            || ir_data
+                .get(j)
+                .is_some_and(|d| names_it(d.extra_const_names()))
+    });
+    let map: HashMap<Name, Nat> = HashMap::empty();
+    match first {
+        Some(j) => map.insert(cname.clone(), Nat::from_u64(j as u64)),
+        None => map,
+    }
 }
 
 /// `ST.Prim.mkRef v` (a fresh `IO.Ref`).
@@ -903,9 +929,10 @@ pub(crate) fn mk_ref(v: Obj) -> Obj {
 }
 
 /// `finalizeImport s imports opts trustLevel leakEnv loadExts level isModule loadIRSig`: the
-/// imported environment: its constant maps (slean's native `importConstMaps`; without them, or
-/// under `SLEAN_IMPORT_CHECK=1`, the original builds and checks them), the imported extension
-/// entries, then the extensions' finalization, the realization context last.
+/// imported environment: its constant maps (slean's native `importConstMaps`; a constant two
+/// modules define differently fails the import with `throwAlreadyImported`'s error; under
+/// `SLEAN_IMPORT_CHECK=1` the original builds and checks them), the imported extension entries,
+/// then the extensions' finalization, the realization context last.
 #[allow(clippy::too_many_arguments)]
 pub fn finalize_import(
     s: &ImportState,
@@ -976,20 +1003,15 @@ pub fn finalize_import(
             .map(|d| d.extra_const_names().clone())
             .collect::<Vec<_>>(),
     );
-    let maps = LOption::<
-        Prod<HashMap<Name, Nat>, Prod<HashMap<Name, ConstantInfo>, HashMap<Name, ConstantInfo>>>,
-    >::from_obj(fi_import_const_maps(
-        md_arr.as_obj(),
-        extra.as_obj(),
-        LArray::from_vec(public_data).as_obj(),
-        leak_env as u8,
-    ));
+    type Maps =
+        Prod<HashMap<Name, Nat>, Prod<HashMap<Name, ConstantInfo>, HashMap<Name, ConstantInfo>>>;
     let check =
         lean_calls::init::system::io::get_env(&lean_obj::LString::new("SLEAN_IMPORT_CHECK"))
             .get()
             .is_some_and(|v| v.as_str() == "1");
-    let Some(maps) = maps.get().cloned().filter(|_| !check) else {
-        // the original itself (`lean_calls` would call this port back)
+    if check {
+        // `SLEAN_IMPORT_CHECK=1` (lean-patches/README.md, a debugging mode): the original itself
+        // builds and checks the maps (`lean_calls` would call this port back).
         return crate::exports::lean_environment::originals::finalize_import(
             s,
             imports,
@@ -1003,6 +1025,25 @@ pub fn finalize_import(
         )
         .map(|e| LeanEnvironment::from_obj(e.into_obj()))
         .map_err(|e| IoError::from_obj(e.into_obj()));
+    }
+    // The maps, or the constant two modules define differently with the index of the module
+    // importing it second (olean/db's checked `importConstMaps`).
+    let built = lean_types::init::prelude::Except::<Prod<Nat, Name>, Maps>::from_obj(
+        fi_import_const_maps_checked(
+            md_arr.as_obj(),
+            extra.as_obj(),
+            LArray::from_vec(public_data).as_obj(),
+            leak_env as u8,
+        ),
+    );
+    let maps = match built.view() {
+        lean_types::init::prelude::ExceptView::Ok { a0 } => a0.clone(),
+        lean_types::init::prelude::ExceptView::Error { a0 } => {
+            let (mod_idx, cname) = (a0.fst().clone(), a0.snd().clone());
+            let const2mod = first_module_of(&module_data, &ir_data, &mod_idx, &cname);
+            return throw_already_imported(s, &const2mod, &mod_idx, cname)
+                .map(LeanEnvironment::from_obj);
+        }
     };
     let (const2_mod_idx, rest) = (maps.fst().clone(), maps.snd().clone());
     let (private_map, public_map) = (rest.fst().clone(), rest.snd().clone());
