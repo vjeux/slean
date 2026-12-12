@@ -11,7 +11,6 @@
 pub mod derived;
 
 pub mod dm;
-pub mod orig;
 pub mod quote;
 pub mod do_ {
     pub mod basic;
