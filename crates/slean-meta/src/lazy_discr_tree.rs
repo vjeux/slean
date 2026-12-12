@@ -468,15 +468,19 @@ pub fn pre_append(x: PreDiscrTree<Obj>, y: PreDiscrTree<Obj>) -> PreDiscrTree<Ob
         let ys = ya.get(yi).cloned().unwrap_or_else(LArray::new);
         pre_modify_at(d, Key::cast_ref(k).clone(), &|xs: LArray<Obj>| {
             if small_first {
-                // `fun x y => x ++ y` applied as `f ya[yi]! d[k]`.
+                // `fun x y => x ++ y` applied as `f ya[yi]! d[k]`: the small tree's array, shared,
+                // receives (copied, as Lean's `++` copies it).
                 let mut v: Vec<Obj> = ys.iter().cloned().collect();
                 v.extend(xs.iter().cloned());
                 LArray::from_vec(v)
             } else {
-                // `fun y x => x ++ y`.
-                let mut v: Vec<Obj> = xs.iter().cloned().collect();
-                v.extend(ys.iter().cloned());
-                LArray::from_vec(v)
+                // `fun y x => x ++ y`: the big tree's array receives, in place when exclusive (it
+                // was taken out of its tree), as Lean's `Array.append` pushes.
+                let mut xs = xs;
+                for y in ys.iter() {
+                    xs = xs.push(y.clone());
+                }
+                xs
             }
         })
     })
@@ -919,16 +923,34 @@ pub fn extract_key(
     run_match(m, &t, |m, st| extract_key_aux(m, st, idx, rest))
 }
 
-/// `InitResults.append x y`.
+/// `InitResults.append x y`: `x`'s fields moved out (not cloned), so its tree, exclusive here, is
+/// appended to in place as compiled Lean's is (a clone kept it shared, and every combination of a
+/// task's results copied the whole accumulated tree).
 pub fn init_results_append(
     x: lean_types::lean::meta::lazy_discr_tree::InitResults<Obj>,
     y: lean_types::lean::meta::lazy_discr_tree::InitResults<Obj>,
 ) -> lean_types::lean::meta::lazy_discr_tree::InitResults<Obj> {
     use lean_types::lean::meta::lazy_discr_tree::{InitResults, InitResultsApi as _};
-    let tree = pre_append(x.tree().clone(), y.tree().clone());
-    let mut errs: Vec<_> = x.errors().iter().cloned().collect();
-    errs.extend(y.errors().iter().cloned());
-    InitResults::mk(tree, LArray::from_vec(errs))
+    let mut o = x.into_obj();
+    let (x_tree, x_errors) = {
+        let mut c = o.make_mut().expect("InitResults: a constructor");
+        (
+            PreDiscrTree::<Obj>::from_obj(c.take(0)),
+            LArray::<lean_types::lean::meta::lazy_discr_tree::ImportFailure>::from_obj(c.take(1)),
+        )
+    };
+    drop(o);
+    let tree = pre_append(x_tree, y.tree().clone());
+    let errs = if y.errors().is_empty() {
+        x_errors
+    } else {
+        let mut errs = x_errors;
+        for e in y.errors().iter() {
+            errs = errs.push(e.clone());
+        }
+        errs
+    };
+    InitResults::mk(tree, errs)
 }
 
 // ---------------------------------------------------------------------------------------------
