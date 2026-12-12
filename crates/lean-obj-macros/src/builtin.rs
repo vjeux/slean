@@ -511,7 +511,11 @@ pub(crate) fn expand(attr: &str, args: Tokens, item: Tokens) -> syn::Result<Toke
     // The registrations of spec 016 FR44 (hygienic `declare_N` init entries).
     let declared = matches!(
         attr,
-        "builtin_simproc" | "builtin_dsimproc" | "builtin_cbv_simproc" | "builtin_grind_propagator"
+        "builtin_simproc"
+            | "builtin_dsimproc"
+            | "builtin_cbv_simproc"
+            | "builtin_grind_propagator"
+            | "builtin_parser"
     );
     if keyed.is_none() && !declared && attr != "builtin_doc" {
         return Err(syn::Error::new(
