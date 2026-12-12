@@ -720,3 +720,56 @@ lean_obj::import! {
     pap fn assert_exists_add_imported() -> lean_obj::closure::Closure = "l___private_Lean_Elab_AssertExists_0__Lean_Elab_Command_initFn___lam__1_00___x40_Lean_Elab_AssertExists_2003177635____hygCtx___hyg_2____boxed" / 1;
     pap fn assert_exists_to_array() -> lean_obj::closure::Closure = "l___private_Lean_Elab_AssertExists_0__Lean_Elab_Command_initFn___lam__0_00___x40_Lean_Elab_AssertExists_2003177635____hygCtx___hyg_2_" / 1;
 }
+
+/// `src/Lean/Elab/Quotation/Precheck.lean`'s `unsafe builtin_initialize precheckAttribute :
+/// KeyedDeclsAttribute Precheck ← KeyedDeclsAttribute.init { builtinName := `builtin_quot_precheck,
+/// name := `quot_precheck, descr := "…", valueTypeName := ``Precheck }`: its `initFn`, `evalKey`
+/// and `onAdded` the `Def` defaults (the exported `_lam_0`/`_lam_1`), every value multi-threaded.
+pub fn init_fn_precheck_attribute() -> Result<Obj, IoError> {
+    use lean_types::lean::keyed_decls_attribute::{Def, DefApi as _};
+    let s = |p: &[&str]| lean_obj::Shared::new(slean_core::rt::names::name(p)).into_inner();
+    let def = Def::<Obj>::mk(
+        s(&["builtin_quot_precheck"]),
+        s(&["quot_precheck"]),
+        lean_obj::Shared::new(lean_obj::LString::new(
+            "Register a double backtick syntax quotation pre-check.",
+        ))
+        .into_inner(),
+        s(&["Lean", "Elab", "Term", "Quotation", "Precheck"]),
+        lean_obj::Value::into_obj(precheck_eval_key()),
+        lean_obj::Value::into_obj(precheck_on_added()),
+    );
+    lean_calls::lean::keyed_decls_attribute::init(
+        lean_obj::Shared::new(def).into_inner(),
+        s(&["Lean", "Elab", "Term", "Quotation", "precheckAttribute"]),
+    )
+    .map(lean_obj::Value::into_obj)
+}
+
+/// `precheckAttribute`'s `evalKey`, the `Def` default (`initFn._lam_0`): `evalIdentKey stx`.
+pub fn precheck_attribute_eval_key(
+    m: &mut lean_types::monad::CoreM<'_>,
+    _builtin: u8,
+    stx: Obj,
+) -> Result<Obj, lean_types::lean::exception::Exception> {
+    slean_env::keyed_decls_attribute::eval_ident_key(
+        m,
+        lean_types::init::prelude::Syntax::from_obj(stx),
+    )
+    .map(lean_obj::Value::into_obj)
+}
+
+/// `precheckAttribute`'s `onAdded`, the `Def` default (`initFn._lam_1`): `pure ()`.
+pub fn precheck_attribute_on_added(
+    _m: &mut lean_types::monad::CoreM<'_>,
+    _builtin: u8,
+    _decl: &Obj,
+    _key: &Obj,
+) -> Result<Obj, lean_types::lean::exception::Exception> {
+    Ok(Obj::boxed(0))
+}
+
+lean_obj::import! {
+    pap fn precheck_eval_key() -> lean_obj::closure::Closure = "l___private_Lean_Elab_Quotation_Precheck_0__Lean_Elab_Term_Quotation_initFn___lam__0_00___x40_Lean_Elab_Quotation_Precheck_4121763900____hygCtx___hyg_2____boxed" / 5;
+    pap fn precheck_on_added() -> lean_obj::closure::Closure = "l___private_Lean_Elab_Quotation_Precheck_0__Lean_Elab_Term_Quotation_initFn___lam__1_00___x40_Lean_Elab_Quotation_Precheck_4121763900____hygCtx___hyg_2____boxed" / 6;
+}

@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 7aa58dc87b0f632c
+//! ports.txt fingerprint: c9ba4d8af9147eba
 
 lean_obj::export! {
     module lean_elab = "Lean.Elab";
@@ -7999,6 +7999,18 @@ lean_obj::export! {
         fn l_Lean_Elab_Term_Quotation_precheckHygieneInfo(x0: &lean_types::init::prelude::Syntax, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio () via lean_types::monad::PrecheckM<'_>;
         boxed l_Lean_Elab_Term_Quotation_precheckHygieneInfo___boxed;
         red_arg l_Lean_Elab_Term_Quotation_precheckHygieneInfo___redArg(void) boxed l_Lean_Elab_Term_Quotation_precheckHygieneInfo___redArg___boxed;
+    }
+    port "_private.Lean.Elab.Quotation.Precheck.0.Lean.Elab.Term.Quotation.initFn._@.Lean.Elab.Quotation.Precheck.4121763900._hygCtx._hyg.2" = crate::trace_startup::init_fn_precheck_attribute {
+        fn l___private_Lean_Elab_Quotation_Precheck_0__Lean_Elab_Term_Quotation_initFn_00___x40_Lean_Elab_Quotation_Precheck_4121763900____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::keyed_decls_attribute::KeyedDeclsAttribute<lean_obj::Obj>;
+        boxed l___private_Lean_Elab_Quotation_Precheck_0__Lean_Elab_Term_Quotation_initFn_00___x40_Lean_Elab_Quotation_Precheck_4121763900____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Elab.Quotation.Precheck.0.Lean.Elab.Term.Quotation.initFn._lam_0._@.Lean.Elab.Quotation.Precheck.4121763900._hygCtx._hyg.2" = crate::trace_startup::precheck_attribute_eval_key {
+        fn l___private_Lean_Elab_Quotation_Precheck_0__Lean_Elab_Term_Quotation_initFn___lam__0_00___x40_Lean_Elab_Quotation_Precheck_4121763900____hygCtx___hyg_2_(x0: u8, x1: lean_obj::Obj, x2: slot, x3: slot cell, x4: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+        boxed l___private_Lean_Elab_Quotation_Precheck_0__Lean_Elab_Term_Quotation_initFn___lam__0_00___x40_Lean_Elab_Quotation_Precheck_4121763900____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Elab.Quotation.Precheck.0.Lean.Elab.Term.Quotation.initFn._lam_1._@.Lean.Elab.Quotation.Precheck.4121763900._hygCtx._hyg.2" = crate::trace_startup::precheck_attribute_on_added {
+        fn l___private_Lean_Elab_Quotation_Precheck_0__Lean_Elab_Term_Quotation_initFn___lam__1_00___x40_Lean_Elab_Quotation_Precheck_4121763900____hygCtx___hyg_2_(x0: u8, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: slot, x4: slot cell, x5: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+        boxed l___private_Lean_Elab_Quotation_Precheck_0__Lean_Elab_Term_Quotation_initFn___lam__1_00___x40_Lean_Elab_Quotation_Precheck_4121763900____hygCtx___hyg_2____boxed;
     }
 }
 
