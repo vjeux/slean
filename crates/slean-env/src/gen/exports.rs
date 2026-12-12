@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 9453a3661b3518e0
+//! ports.txt fingerprint: 5f6834fa9d349df1
 
 lean_obj::export! {
     module lean_adddecl = "Lean.AddDecl";
@@ -1348,7 +1348,7 @@ lean_obj::export! {
         l_Lean_updateEnvAttributes___boxed = lean_update_env_attributes(O, void) -> O; // Lean.updateEnvAttributes (boxed, over its extern symbol)
     ];
     aliases [];
-    globals [l_Lean_debug_skipKernelTC, l_Lean_defHeightOverrideExt, l_Lean_instInhabitedAsyncConstantInfo, l_Lean_instInhabitedAsyncConstantInfo_default, l_Lean_persistentEnvExtensionsRef, l_Lean_Kernel_Environment___private__1, l___private_Lean_Environment_0__Lean_EnvExtension_envExtensionsRef, l___private_Lean_Environment_0__Lean_EnvExtension_numTrackedExtsRef];
+    globals [l_Lean_debug_skipKernelTC, l_Lean_defHeightOverrideExt, l_Lean_instInhabitedAsyncConstantInfo, l_Lean_instInhabitedAsyncConstantInfo_default, l_Lean_persistentEnvExtensionsRef, l___private_Lean_Environment_0__Lean_EnvExtension_envExtensionsRef, l___private_Lean_Environment_0__Lean_EnvExtension_numTrackedExtsRef];
     scalar_globals [];
     port "Lean.instBEqAsyncBranch.beq" = crate::derived::lean_inst_beq_async_branch_beq {
         fn l_Lean_instBEqAsyncBranch_beq(x0: u8 as lean_types::lean::environment::AsyncBranch, x1: u8 as lean_types::lean::environment::AsyncBranch) -> bool;
@@ -2088,6 +2088,31 @@ lean_obj::export! {
         fn lean_environment_free_regions(x0: lean_types::lean::environment::LeanEnvironment, x1: void) -> eio ();
         boxed l_Lean_Environment_freeRegions___boxed;
     }
+    port "_private.Lean.Environment.0.Lean.EnvExtension.initFn._@.Lean.Environment.2748517946._hygCtx._hyg.2" = crate::environment_startup::init_fn_env_extensions_ref {
+        fn l___private_Lean_Environment_0__Lean_EnvExtension_initFn_00___x40_Lean_Environment_2748517946____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+        boxed l___private_Lean_Environment_0__Lean_EnvExtension_initFn_00___x40_Lean_Environment_2748517946____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Environment.0.Lean.EnvExtension.initFn._@.Lean.Environment.2640339748._hygCtx._hyg.2" = crate::environment_startup::init_fn_num_tracked_exts_ref {
+        fn l___private_Lean_Environment_0__Lean_EnvExtension_initFn_00___x40_Lean_Environment_2640339748____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+        boxed l___private_Lean_Environment_0__Lean_EnvExtension_initFn_00___x40_Lean_Environment_2640339748____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Environment.0.Lean.initFn._@.Lean.Environment.948872833._hygCtx._hyg.2" = crate::environment_startup::init_fn_persistent_env_extensions_ref {
+        fn l___private_Lean_Environment_0__Lean_initFn_00___x40_Lean_Environment_948872833____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+        boxed l___private_Lean_Environment_0__Lean_initFn_00___x40_Lean_Environment_948872833____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Environment.0.Lean.initFn._@.Lean.Environment.2925065011._hygCtx._hyg.2" = crate::environment_startup::init_fn_def_height_override_ext {
+        fn l___private_Lean_Environment_0__Lean_initFn_00___x40_Lean_Environment_2925065011____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::environment::EnvExtension<lean_obj::Obj>;
+        boxed l___private_Lean_Environment_0__Lean_initFn_00___x40_Lean_Environment_2925065011____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Environment.0.Lean.initFn._lam_0._@.Lean.Environment.2925065011._hygCtx._hyg.2" = crate::environment_startup::dho_mk_initial_l {
+        fn l___private_Lean_Environment_0__Lean_initFn___lam__0_00___x40_Lean_Environment_2925065011____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: void) -> lean_obj::Obj;
+        boxed l___private_Lean_Environment_0__Lean_initFn___lam__0_00___x40_Lean_Environment_2925065011____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Environment.0.Lean.initFn._@.Lean.Environment.811641457._hygCtx._hyg.4" = crate::environment_startup::init_fn_skip_kernel_tc {
+        fn l___private_Lean_Environment_0__Lean_initFn_00___x40_Lean_Environment_811641457____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+        boxed l___private_Lean_Environment_0__Lean_initFn_00___x40_Lean_Environment_811641457____hygCtx___hyg_4____boxed;
+    }
+    global l_Lean_Kernel_Environment___private__1 = crate::environment_startup::kernel_environment_header_default;
     global l_Lean_instBEqModuleIdx = crate::gen_constants::c_l_lean_instbeqmoduleidx;
     global l_Lean_instHashableModuleIdx = crate::gen_constants::c_l_lean_insthashablemoduleidx;
     global l_Lean_instToStringModuleIdx = crate::gen_constants::c_l_lean_insttostringmoduleidx;
@@ -2974,30 +2999,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_ScopedEnvExtension] meta [];
     forward [
-        l_Lean_ReducibilityStatus_ctorElim(O, O, u8, O, O) -> O; // Lean.ReducibilityStatus.ctorElim def (Erased, @& TObject, UInt8, Erased, @& TObject) : TObject
-        l_Lean_ReducibilityStatus_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.ReducibilityStatus.ctorElim (boxed)
-        l_Lean_ReducibilityStatus_ctorElim___redArg(O) -> O; // Lean.ReducibilityStatus.ctorElim._redArg def (@& TObject) : TObject
-        l_Lean_ReducibilityStatus_ctorElim___redArg___boxed(O) -> O; // Lean.ReducibilityStatus.ctorElim._redArg (boxed)
-        l_Lean_ReducibilityStatus_implicitReducible_elim(O, u8, O, O) -> O; // Lean.ReducibilityStatus.implicitReducible.elim def (Erased, UInt8, Erased, @& TObject) : TObject
-        l_Lean_ReducibilityStatus_implicitReducible_elim___boxed(O, O, O, O) -> O; // Lean.ReducibilityStatus.implicitReducible.elim (boxed)
-        l_Lean_ReducibilityStatus_implicitReducible_elim___redArg(O) -> O; // Lean.ReducibilityStatus.implicitReducible.elim._redArg def (@& TObject) : TObject
-        l_Lean_ReducibilityStatus_implicitReducible_elim___redArg___boxed(O) -> O; // Lean.ReducibilityStatus.implicitReducible.elim._redArg (boxed)
-        l_Lean_ReducibilityStatus_instanceReducible_elim(O, u8, O, O) -> O; // Lean.ReducibilityStatus.instanceReducible.elim def (Erased, UInt8, Erased, @& TObject) : TObject
-        l_Lean_ReducibilityStatus_instanceReducible_elim___boxed(O, O, O, O) -> O; // Lean.ReducibilityStatus.instanceReducible.elim (boxed)
-        l_Lean_ReducibilityStatus_instanceReducible_elim___redArg(O) -> O; // Lean.ReducibilityStatus.instanceReducible.elim._redArg def (@& TObject) : TObject
-        l_Lean_ReducibilityStatus_instanceReducible_elim___redArg___boxed(O) -> O; // Lean.ReducibilityStatus.instanceReducible.elim._redArg (boxed)
-        l_Lean_ReducibilityStatus_irreducible_elim(O, u8, O, O) -> O; // Lean.ReducibilityStatus.irreducible.elim def (Erased, UInt8, Erased, @& TObject) : TObject
-        l_Lean_ReducibilityStatus_irreducible_elim___boxed(O, O, O, O) -> O; // Lean.ReducibilityStatus.irreducible.elim (boxed)
-        l_Lean_ReducibilityStatus_irreducible_elim___redArg(O) -> O; // Lean.ReducibilityStatus.irreducible.elim._redArg def (@& TObject) : TObject
-        l_Lean_ReducibilityStatus_irreducible_elim___redArg___boxed(O) -> O; // Lean.ReducibilityStatus.irreducible.elim._redArg (boxed)
-        l_Lean_ReducibilityStatus_reducible_elim(O, u8, O, O) -> O; // Lean.ReducibilityStatus.reducible.elim def (Erased, UInt8, Erased, @& TObject) : TObject
-        l_Lean_ReducibilityStatus_reducible_elim___boxed(O, O, O, O) -> O; // Lean.ReducibilityStatus.reducible.elim (boxed)
-        l_Lean_ReducibilityStatus_reducible_elim___redArg(O) -> O; // Lean.ReducibilityStatus.reducible.elim._redArg def (@& TObject) : TObject
-        l_Lean_ReducibilityStatus_reducible_elim___redArg___boxed(O) -> O; // Lean.ReducibilityStatus.reducible.elim._redArg (boxed)
-        l_Lean_ReducibilityStatus_semireducible_elim(O, u8, O, O) -> O; // Lean.ReducibilityStatus.semireducible.elim def (Erased, UInt8, Erased, @& TObject) : TObject
-        l_Lean_ReducibilityStatus_semireducible_elim___boxed(O, O, O, O) -> O; // Lean.ReducibilityStatus.semireducible.elim (boxed)
-        l_Lean_ReducibilityStatus_semireducible_elim___redArg(O) -> O; // Lean.ReducibilityStatus.semireducible.elim._redArg def (@& TObject) : TObject
-        l_Lean_ReducibilityStatus_semireducible_elim___redArg___boxed(O) -> O; // Lean.ReducibilityStatus.semireducible.elim._redArg (boxed)
     ];
     aliases [];
     globals [l_Lean_allowUnsafeReducibility, l_Lean_reducibilityCoreExt, l_Lean_reducibilityExtraExt];
@@ -3079,6 +3080,75 @@ lean_obj::export! {
     port "_private.Lean.ReducibilityAttrs.0.Lean.initFn._@.Lean.ReducibilityAttrs.3530019704._hygCtx._hyg.4" = crate::options_startup::init_fn_allow_unsafe_reducibility {
         fn l___private_Lean_ReducibilityAttrs_0__Lean_initFn_00___x40_Lean_ReducibilityAttrs_3530019704____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
         boxed l___private_Lean_ReducibilityAttrs_0__Lean_initFn_00___x40_Lean_ReducibilityAttrs_3530019704____hygCtx___hyg_4____boxed;
+    }
+    port "_private.Lean.ReducibilityAttrs.0.Lean.initFn._@.Lean.ReducibilityAttrs.599401733._hygCtx._hyg.2" = crate::reducibility_attrs_startup::init_fn_reducibility_core_ext {
+        fn l___private_Lean_ReducibilityAttrs_0__Lean_initFn_00___x40_Lean_ReducibilityAttrs_599401733____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::environment::PersistentEnvExtension<lean_types::Prod<lean_types::init::prelude::Name, lean_types::Boxed<lean_types::lean::reducibility_attrs::ReducibilityStatus>>, lean_types::Prod<lean_types::init::prelude::Name, lean_types::Boxed<lean_types::lean::reducibility_attrs::ReducibilityStatus>>, lean_obj::Obj>;
+        boxed l___private_Lean_ReducibilityAttrs_0__Lean_initFn_00___x40_Lean_ReducibilityAttrs_599401733____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.ReducibilityAttrs.0.Lean.initFn._lam_0._@.Lean.ReducibilityAttrs.599401733._hygCtx._hyg.2" = crate::reducibility_attrs_startup::rce_add_entry_l {
+        fn l___private_Lean_ReducibilityAttrs_0__Lean_initFn___lam__0_00___x40_Lean_ReducibilityAttrs_599401733____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "_private.Lean.ReducibilityAttrs.0.Lean.initFn._lam_1._@.Lean.ReducibilityAttrs.599401733._hygCtx._hyg.2" = crate::reducibility_attrs_startup::rce_export_entries_ex_l {
+        fn l___private_Lean_ReducibilityAttrs_0__Lean_initFn___lam__1_00___x40_Lean_ReducibilityAttrs_599401733____hygCtx___hyg_2_(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lean_ReducibilityAttrs_0__Lean_initFn___lam__1_00___x40_Lean_ReducibilityAttrs_599401733____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.ReducibilityAttrs.0.Lean.initFn._lam_2._@.Lean.ReducibilityAttrs.599401733._hygCtx._hyg.2" = crate::reducibility_attrs_startup::rce_stats_l {
+        fn l___private_Lean_ReducibilityAttrs_0__Lean_initFn___lam__2_00___x40_Lean_ReducibilityAttrs_599401733____hygCtx___hyg_2_(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "_private.Lean.ReducibilityAttrs.0.Lean.initFn._lam_3._@.Lean.ReducibilityAttrs.599401733._hygCtx._hyg.2" = crate::reducibility_attrs_startup::rce_replay_l {
+        fn l___private_Lean_ReducibilityAttrs_0__Lean_initFn___lam__3_00___x40_Lean_ReducibilityAttrs_599401733____hygCtx___hyg_2_(x0: &lean_obj::Obj, x1: &lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lean_ReducibilityAttrs_0__Lean_initFn___lam__3_00___x40_Lean_ReducibilityAttrs_599401733____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.ReducibilityAttrs.0.Lean.initFn._lam_4._@.Lean.ReducibilityAttrs.599401733._hygCtx._hyg.2" = crate::reducibility_attrs_startup::rce_export_entries_l {
+        fn l___private_Lean_ReducibilityAttrs_0__Lean_initFn___lam__4_00___x40_Lean_ReducibilityAttrs_599401733____hygCtx___hyg_2_(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lean_ReducibilityAttrs_0__Lean_initFn___lam__4_00___x40_Lean_ReducibilityAttrs_599401733____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.ReducibilityAttrs.0.Lean.initFn._lam_5._@.Lean.ReducibilityAttrs.599401733._hygCtx._hyg.2" = crate::reducibility_attrs_startup::rce_mk_initial_l {
+        fn l___private_Lean_ReducibilityAttrs_0__Lean_initFn___lam__5_00___x40_Lean_ReducibilityAttrs_599401733____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: void) -> lean_obj::Obj;
+        boxed l___private_Lean_ReducibilityAttrs_0__Lean_initFn___lam__5_00___x40_Lean_ReducibilityAttrs_599401733____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.ReducibilityAttrs.0.Lean.initFn._lam_6._@.Lean.ReducibilityAttrs.599401733._hygCtx._hyg.2" = crate::reducibility_attrs_startup::rce_add_imported_l {
+        fn l___private_Lean_ReducibilityAttrs_0__Lean_initFn___lam__6_00___x40_Lean_ReducibilityAttrs_599401733____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: void) -> lean_obj::Obj;
+        boxed l___private_Lean_ReducibilityAttrs_0__Lean_initFn___lam__6_00___x40_Lean_ReducibilityAttrs_599401733____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.ReducibilityAttrs.0.Lean.initFn._@.Lean.ReducibilityAttrs.3383261721._hygCtx._hyg.2" = crate::reducibility_attrs_startup::init_fn_reducibility_extra_ext {
+        fn l___private_Lean_ReducibilityAttrs_0__Lean_initFn_00___x40_Lean_ReducibilityAttrs_3383261721____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+        boxed l___private_Lean_ReducibilityAttrs_0__Lean_initFn_00___x40_Lean_ReducibilityAttrs_3383261721____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.ReducibilityAttrs.0.Lean.initFn._lam_0._@.Lean.ReducibilityAttrs.3383261721._hygCtx._hyg.2" = crate::reducibility_attrs_startup::rxe_entry_decl_l {
+        fn l___private_Lean_ReducibilityAttrs_0__Lean_initFn___lam__0_00___x40_Lean_ReducibilityAttrs_3383261721____hygCtx___hyg_2_(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lean_ReducibilityAttrs_0__Lean_initFn___lam__0_00___x40_Lean_ReducibilityAttrs_3383261721____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.ReducibilityAttrs.0.Lean.initFn._lam_1._@.Lean.ReducibilityAttrs.3383261721._hygCtx._hyg.2" = crate::reducibility_attrs_startup::rxe_export_entry_l {
+        fn l___private_Lean_ReducibilityAttrs_0__Lean_initFn___lam__1_00___x40_Lean_ReducibilityAttrs_3383261721____hygCtx___hyg_2_(x0: &lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lean_ReducibilityAttrs_0__Lean_initFn___lam__1_00___x40_Lean_ReducibilityAttrs_3383261721____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.ReducibilityAttrs.0.Lean.initFn._lam_2._@.Lean.ReducibilityAttrs.3383261721._hygCtx._hyg.2" = crate::reducibility_attrs_startup::rxe_add_entry_l {
+        fn l___private_Lean_ReducibilityAttrs_0__Lean_initFn___lam__2_00___x40_Lean_ReducibilityAttrs_3383261721____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "_private.Lean.ReducibilityAttrs.0.Lean.initFn._@.Lean.ReducibilityAttrs.562565324._hygCtx._hyg.2" = crate::reducibility_attrs_startup::init_fn_irreducible_attr {
+        fn l___private_Lean_ReducibilityAttrs_0__Lean_initFn_00___x40_Lean_ReducibilityAttrs_562565324____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_ReducibilityAttrs_0__Lean_initFn_00___x40_Lean_ReducibilityAttrs_562565324____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.ReducibilityAttrs.0.Lean.initFn._@.Lean.ReducibilityAttrs.4118757939._hygCtx._hyg.2" = crate::reducibility_attrs_startup::init_fn_reducible_attr {
+        fn l___private_Lean_ReducibilityAttrs_0__Lean_initFn_00___x40_Lean_ReducibilityAttrs_4118757939____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_ReducibilityAttrs_0__Lean_initFn_00___x40_Lean_ReducibilityAttrs_4118757939____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.ReducibilityAttrs.0.Lean.initFn._@.Lean.ReducibilityAttrs.2994861043._hygCtx._hyg.2" = crate::reducibility_attrs_startup::init_fn_semireducible_attr {
+        fn l___private_Lean_ReducibilityAttrs_0__Lean_initFn_00___x40_Lean_ReducibilityAttrs_2994861043____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_ReducibilityAttrs_0__Lean_initFn_00___x40_Lean_ReducibilityAttrs_2994861043____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.ReducibilityAttrs.0.Lean.initFn._@.Lean.ReducibilityAttrs.82891871._hygCtx._hyg.2" = crate::reducibility_attrs_startup::init_fn_implicit_reducible_attr {
+        fn l___private_Lean_ReducibilityAttrs_0__Lean_initFn_00___x40_Lean_ReducibilityAttrs_82891871____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_ReducibilityAttrs_0__Lean_initFn_00___x40_Lean_ReducibilityAttrs_82891871____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.ReducibilityAttrs.0.Lean.initFn._@.Lean.ReducibilityAttrs.2104212786._hygCtx._hyg.2" = crate::reducibility_attrs_startup::init_fn_instance_reducible_attr {
+        fn l___private_Lean_ReducibilityAttrs_0__Lean_initFn_00___x40_Lean_ReducibilityAttrs_2104212786____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_ReducibilityAttrs_0__Lean_initFn_00___x40_Lean_ReducibilityAttrs_2104212786____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.ReducibilityAttrs.0.Lean.initFn._lam_0._@.Lean.ReducibilityAttrs.562565324._hygCtx._hyg.2" = crate::reducibility_attrs_startup::attr_erase_l {
+        fn l___private_Lean_ReducibilityAttrs_0__Lean_initFn___lam__0_00___x40_Lean_ReducibilityAttrs_562565324____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: slot, x3: slot cell, x4: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+        boxed l___private_Lean_ReducibilityAttrs_0__Lean_initFn___lam__0_00___x40_Lean_ReducibilityAttrs_562565324____hygCtx___hyg_2____boxed;
     }
 }
 
@@ -3370,6 +3440,17 @@ lean_obj::export! {
     port "Lean.instMonadResolveNameOfMonadLift" = crate::resolve_name::inaccessible::inst_monad_resolve_name_of_monad_lift {
         fn l_Lean_instMonadResolveNameOfMonadLift(x0: _ O, x1: _ O, x2: lean_types::init::prelude::MonadLift<lean_obj::Obj>, x3: lean_types::lean::resolve_name::MonadResolveName<lean_obj::Obj>) -> lean_types::lean::resolve_name::MonadResolveName<lean_obj::Obj>;
         red_arg l_Lean_instMonadResolveNameOfMonadLift___redArg(x2, x3);
+    }
+    port "_private.Lean.ResolveName.0.Lean.initFn._@.Lean.ResolveName.1437735408._hygCtx._hyg.2" = crate::resolve_name::init_fn_alias_extension {
+        fn l___private_Lean_ResolveName_0__Lean_initFn_00___x40_Lean_ResolveName_1437735408____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+        boxed l___private_Lean_ResolveName_0__Lean_initFn_00___x40_Lean_ResolveName_1437735408____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.ResolveName.0.Lean.initFn._lam_0._@.Lean.ResolveName.1437735408._hygCtx._hyg.2" = crate::resolve_name::alias_extension_lam_0 {
+        fn l___private_Lean_ResolveName_0__Lean_initFn___lam__0_00___x40_Lean_ResolveName_1437735408____hygCtx___hyg_2_(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "_private.Lean.ResolveName.0.Lean.initFn._lam_1._@.Lean.ResolveName.1437735408._hygCtx._hyg.2" = crate::resolve_name::alias_extension_lam_1 {
+        fn l___private_Lean_ResolveName_0__Lean_initFn___lam__1_00___x40_Lean_ResolveName_1437735408____hygCtx___hyg_2_(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lean_ResolveName_0__Lean_initFn___lam__1_00___x40_Lean_ResolveName_1437735408____hygCtx___hyg_2____boxed;
     }
     port "Lean.resolveLocalName" = crate::resolve_name::local_name::resolve_local_name {
         fn l_Lean_resolveLocalName(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::lean::resolve_name::MonadResolveName<lean_obj::Obj>, x3: lean_types::lean::environment::MonadEnv<lean_obj::Obj>, x4: lean_types::lean::data::options::MonadOptions<lean_obj::Obj>, x5: lean_types::lean::log::MonadLog<lean_obj::Obj>, x6: lean_types::lean::message::AddMessageContext<lean_obj::Obj>, x7: lean_types::lean::local_context::MonadLCtx<lean_obj::Obj>, x8: lean_types::init::prelude::Name) -> lean_obj::Obj;
@@ -4056,6 +4137,41 @@ lean_obj::export! {
         fn l___private_Lean_Structure_0__Lean_mergeStructureResolutionOrders_selectParent(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_obj::LArray<lean_obj::LArray<lean_types::init::prelude::Name>>) -> lean_obj::Obj;
         red_arg l___private_Lean_Structure_0__Lean_mergeStructureResolutionOrders_selectParent___redArg(x1, x2);
     }
+    port "_private.Lean.Structure.0.Lean.initFn._@.Lean.Structure.1029248034._hygCtx._hyg.2" = crate::structure_startup::init_fn_structure_ext {
+        fn l___private_Lean_Structure_0__Lean_initFn_00___x40_Lean_Structure_1029248034____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::environment::PersistentEnvExtension<lean_types::lean::structure::StructureInfo, lean_types::lean::structure::StructureInfo, lean_types::Prod<lean_obj::Obj, lean_types::lean::structure::StructureState>>;
+        boxed l___private_Lean_Structure_0__Lean_initFn_00___x40_Lean_Structure_1029248034____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Structure.0.Lean.initFn._lam_0._@.Lean.Structure.1029248034._hygCtx._hyg.2" = crate::structure_startup::se_stats_l {
+        fn l___private_Lean_Structure_0__Lean_initFn___lam__0_00___x40_Lean_Structure_1029248034____hygCtx___hyg_2_(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lean_Structure_0__Lean_initFn___lam__0_00___x40_Lean_Structure_1029248034____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Structure.0.Lean.initFn._lam_1._@.Lean.Structure.1029248034._hygCtx._hyg.2" = crate::structure_startup::se_export_entries_ex_l {
+        fn l___private_Lean_Structure_0__Lean_initFn___lam__1_00___x40_Lean_Structure_1029248034____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lean_Structure_0__Lean_initFn___lam__1_00___x40_Lean_Structure_1029248034____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Structure.0.Lean.initFn._lam_2._@.Lean.Structure.1029248034._hygCtx._hyg.2" = crate::structure_startup::se_export_entries_l {
+        fn l___private_Lean_Structure_0__Lean_initFn___lam__2_00___x40_Lean_Structure_1029248034____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lean_Structure_0__Lean_initFn___lam__2_00___x40_Lean_Structure_1029248034____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Structure.0.Lean.initFn._lam_3._@.Lean.Structure.1029248034._hygCtx._hyg.2" = crate::structure_startup::se_add_entry_l {
+        fn l___private_Lean_Structure_0__Lean_initFn___lam__3_00___x40_Lean_Structure_1029248034____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "_private.Lean.Structure.0.Lean.initFn._lam_4._@.Lean.Structure.1029248034._hygCtx._hyg.2" = crate::structure_startup::se_mk_initial_l {
+        fn l___private_Lean_Structure_0__Lean_initFn___lam__4_00___x40_Lean_Structure_1029248034____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: void) -> lean_obj::Obj;
+        boxed l___private_Lean_Structure_0__Lean_initFn___lam__4_00___x40_Lean_Structure_1029248034____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Structure.0.Lean.initFn._lam_5._@.Lean.Structure.1029248034._hygCtx._hyg.2" = crate::structure_startup::se_add_imported_l {
+        fn l___private_Lean_Structure_0__Lean_initFn___lam__5_00___x40_Lean_Structure_1029248034____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: void) -> lean_obj::Obj;
+        boxed l___private_Lean_Structure_0__Lean_initFn___lam__5_00___x40_Lean_Structure_1029248034____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Structure.0.Lean.initFn._@.Lean.Structure.2045624844._hygCtx._hyg.2" = crate::structure_startup::init_fn_structure_resolution_ext {
+        fn l___private_Lean_Structure_0__Lean_initFn_00___x40_Lean_Structure_2045624844____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::environment::EnvExtension<lean_types::lean::structure::StructureResolutionState>;
+        boxed l___private_Lean_Structure_0__Lean_initFn_00___x40_Lean_Structure_2045624844____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Structure.0.Lean.initFn._lam_0._@.Lean.Structure.2045624844._hygCtx._hyg.2" = crate::structure_startup::sre_mk_initial_l {
+        fn l___private_Lean_Structure_0__Lean_initFn___lam__0_00___x40_Lean_Structure_2045624844____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: void) -> lean_obj::Obj;
+        boxed l___private_Lean_Structure_0__Lean_initFn___lam__0_00___x40_Lean_Structure_2045624844____hygCtx___hyg_2____boxed;
+    }
 }
 
 lean_obj::export! {
@@ -4097,6 +4213,33 @@ lean_obj::export! {
     port "_private.Lean.Util.CollectAxioms.0.Lean.CollectAxioms.insertArray" = crate::collect_axioms::insert_array_e {
         fn l___private_Lean_Util_CollectAxioms_0__Lean_CollectAxioms_insertArray(x0: lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::init::prelude::Name>, x1: &lean_obj::LArray<lean_types::init::prelude::Name>) -> lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::init::prelude::Name>;
         boxed l___private_Lean_Util_CollectAxioms_0__Lean_CollectAxioms_insertArray___boxed;
+    }
+    port "_private.Lean.Util.CollectAxioms.0.Lean.initFn._@.Lean.Util.CollectAxioms.53144371._hygCtx._hyg.2" = crate::collect_axioms::init_fn_exported_axioms_ext {
+        fn l___private_Lean_Util_CollectAxioms_0__Lean_initFn_00___x40_Lean_Util_CollectAxioms_53144371____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::environment::PersistentEnvExtension<lean_types::Prod<lean_types::init::prelude::Name, lean_obj::LArray<lean_types::init::prelude::Name>>, lean_types::Prod<lean_types::init::prelude::Name, lean_obj::LArray<lean_types::init::prelude::Name>>, lean_types::lean::util::collect_axioms::ExportedAxiomsState>;
+        boxed l___private_Lean_Util_CollectAxioms_0__Lean_initFn_00___x40_Lean_Util_CollectAxioms_53144371____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Util.CollectAxioms.0.Lean.initFn._lam_0._@.Lean.Util.CollectAxioms.53144371._hygCtx._hyg.2" = crate::collect_axioms::eae_export_entries_l {
+        fn l___private_Lean_Util_CollectAxioms_0__Lean_initFn___lam__0_00___x40_Lean_Util_CollectAxioms_53144371____hygCtx___hyg_2_(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lean_Util_CollectAxioms_0__Lean_initFn___lam__0_00___x40_Lean_Util_CollectAxioms_53144371____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Util.CollectAxioms.0.Lean.initFn._lam_1._@.Lean.Util.CollectAxioms.53144371._hygCtx._hyg.2" = crate::collect_axioms::eae_stats_l {
+        fn l___private_Lean_Util_CollectAxioms_0__Lean_initFn___lam__1_00___x40_Lean_Util_CollectAxioms_53144371____hygCtx___hyg_2_(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lean_Util_CollectAxioms_0__Lean_initFn___lam__1_00___x40_Lean_Util_CollectAxioms_53144371____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Util.CollectAxioms.0.Lean.initFn._lam_2._@.Lean.Util.CollectAxioms.53144371._hygCtx._hyg.2" = crate::collect_axioms::eae_add_entry_l {
+        fn l___private_Lean_Util_CollectAxioms_0__Lean_initFn___lam__2_00___x40_Lean_Util_CollectAxioms_53144371____hygCtx___hyg_2_(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lean_Util_CollectAxioms_0__Lean_initFn___lam__2_00___x40_Lean_Util_CollectAxioms_53144371____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Util.CollectAxioms.0.Lean.initFn._lam_3._@.Lean.Util.CollectAxioms.53144371._hygCtx._hyg.2" = crate::collect_axioms::eae_add_imported_l {
+        fn l___private_Lean_Util_CollectAxioms_0__Lean_initFn___lam__3_00___x40_Lean_Util_CollectAxioms_53144371____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: void) -> lean_obj::Obj;
+        boxed l___private_Lean_Util_CollectAxioms_0__Lean_initFn___lam__3_00___x40_Lean_Util_CollectAxioms_53144371____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Util.CollectAxioms.0.Lean.initFn._lam_5._@.Lean.Util.CollectAxioms.53144371._hygCtx._hyg.2" = crate::collect_axioms::eae_export_entries_ex_l {
+        fn l___private_Lean_Util_CollectAxioms_0__Lean_initFn___lam__5_00___x40_Lean_Util_CollectAxioms_53144371____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "_private.Lean.Util.CollectAxioms.0.Lean.initFn._lam_6._@.Lean.Util.CollectAxioms.53144371._hygCtx._hyg.2" = crate::collect_axioms::eae_mk_initial_l {
+        fn l___private_Lean_Util_CollectAxioms_0__Lean_initFn___lam__6_00___x40_Lean_Util_CollectAxioms_53144371____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: void) -> lean_obj::Obj;
+        boxed l___private_Lean_Util_CollectAxioms_0__Lean_initFn___lam__6_00___x40_Lean_Util_CollectAxioms_53144371____hygCtx___hyg_2____boxed;
     }
     global l___private_Lean_Util_CollectAxioms_0__Lean_instInhabitedExportedAxiomsState = crate::gen_constants::c_l_private_lean_util_collectaxioms_0_lean_instinhabitedexportedaxiomsstate;
 }
