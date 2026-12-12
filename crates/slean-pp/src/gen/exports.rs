@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: e6aff0a75a8537fe
+//! ports.txt fingerprint: a709e778d348afa0
 
 lean_obj::export! {
     module lean_parser = "Lean.Parser";
@@ -398,22 +398,32 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_KeyedDeclsAttribute, runtime_initialize_Lean_PrettyPrinter_Delaborator_TopDownAnalyze, runtime_initialize_Lean_Elab_InfoTree_Main, runtime_initialize_Lean_ExtraModUses] meta [runtime_initialize_Init_Data_ToString_Name];
     forward [
-        l_Lean_PrettyPrinter_Delaborator_OmissionReason_ctorElim(O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.OmissionReason.ctorElim def (Erased, @& TObject, TObject, Erased, TObject) : TObject
-        l_Lean_PrettyPrinter_Delaborator_OmissionReason_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.OmissionReason.ctorElim (boxed)
-        l_Lean_PrettyPrinter_Delaborator_OmissionReason_ctorElim___redArg(O, O) -> O; // Lean.PrettyPrinter.Delaborator.OmissionReason.ctorElim._redArg def (TObject, TObject) : TObject
-        l_Lean_PrettyPrinter_Delaborator_OmissionReason_deep_elim(O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.OmissionReason.deep.elim def (Erased, TObject, Erased, TObject) : TObject
-        l_Lean_PrettyPrinter_Delaborator_OmissionReason_deep_elim___redArg(O, O) -> O; // Lean.PrettyPrinter.Delaborator.OmissionReason.deep.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_PrettyPrinter_Delaborator_OmissionReason_maxSteps_elim(O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.OmissionReason.maxSteps.elim def (Erased, TObject, Erased, TObject) : TObject
-        l_Lean_PrettyPrinter_Delaborator_OmissionReason_maxSteps_elim___redArg(O, O) -> O; // Lean.PrettyPrinter.Delaborator.OmissionReason.maxSteps.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_PrettyPrinter_Delaborator_OmissionReason_proof_elim(O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.OmissionReason.proof.elim def (Erased, TObject, Erased, TObject) : TObject
-        l_Lean_PrettyPrinter_Delaborator_OmissionReason_proof_elim___redArg(O, O) -> O; // Lean.PrettyPrinter.Delaborator.OmissionReason.proof.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_PrettyPrinter_Delaborator_OmissionReason_string_elim(O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.OmissionReason.string.elim def (Erased, TObject, Erased, TObject) : TObject
-        l_Lean_PrettyPrinter_Delaborator_OmissionReason_string_elim___redArg(O, O) -> O; // Lean.PrettyPrinter.Delaborator.OmissionReason.string.elim._redArg def (TObject, TObject) : TObject
     ];
     aliases [];
     globals [l_Lean_PrettyPrinter_Delaborator_appUnexpanderAttribute, l_Lean_PrettyPrinter_Delaborator_delabAttribute, l_Lean_PrettyPrinter_Delaborator_delabFailureId];
     scalar_globals [];
     init_steps runtime [init l___private_Lean_PrettyPrinter_Delaborator_Basic_0__Lean_PrettyPrinter_Delaborator_initFn_00___x40_Lean_PrettyPrinter_Delaborator_Basic_2007592451____hygCtx___hyg_2_ -> l_Lean_PrettyPrinter_Delaborator_delabFailureId, constant l_Lean_PrettyPrinter_Delaborator_instAlternativeDelabM "Lean.PrettyPrinter.Delaborator.instAlternativeDelabM", init l___private_Lean_PrettyPrinter_Delaborator_Basic_0__Lean_PrettyPrinter_Delaborator_initFn_00___x40_Lean_PrettyPrinter_Delaborator_Basic_3103770728____hygCtx___hyg_2_ -> l_Lean_PrettyPrinter_Delaborator_delabAttribute, builtin l___private_Lean_PrettyPrinter_Delaborator_Basic_0__Lean_PrettyPrinter_Delaborator_delabAttribute___regBuiltin_Lean_PrettyPrinter_Delaborator_delabAttribute_docString__1 "Lean.PrettyPrinter.Delaborator.delabAttribute" DocString, builtin l___private_Lean_PrettyPrinter_Delaborator_Basic_0__Lean_PrettyPrinter_Delaborator_delabAttribute___regBuiltin_Lean_PrettyPrinter_Delaborator_delabAttribute_declRange__3 "Lean.PrettyPrinter.Delaborator.delabAttribute" DeclRange, init l___private_Lean_PrettyPrinter_Delaborator_Basic_0__Lean_PrettyPrinter_Delaborator_initFn_00___x40_Lean_PrettyPrinter_Delaborator_Basic_688057830____hygCtx___hyg_2_ -> l_Lean_PrettyPrinter_Delaborator_appUnexpanderAttribute, builtin l___private_Lean_PrettyPrinter_Delaborator_Basic_0__Lean_PrettyPrinter_Delaborator_appUnexpanderAttribute___regBuiltin_Lean_PrettyPrinter_Delaborator_appUnexpanderAttribute_docString__1 "Lean.PrettyPrinter.Delaborator.appUnexpanderAttribute" DocString, builtin l___private_Lean_PrettyPrinter_Delaborator_Basic_0__Lean_PrettyPrinter_Delaborator_appUnexpanderAttribute___regBuiltin_Lean_PrettyPrinter_Delaborator_appUnexpanderAttribute_declRange__3 "Lean.PrettyPrinter.Delaborator.appUnexpanderAttribute" DeclRange, init l___private_Lean_PrettyPrinter_Delaborator_Basic_0__Lean_PrettyPrinter_initFn_00___x40_Lean_PrettyPrinter_Delaborator_Basic_407216755____hygCtx___hyg_2_] meta [];
+    port "Lean.PrettyPrinter.Delaborator.OmissionReason.deep.elim" = crate::derived::lean_pretty_printer_delaborator_omission_reason_deep_elim {
+        fn l_Lean_PrettyPrinter_Delaborator_OmissionReason_deep_elim(x0: _ O, x1: lean_types::lean::pretty_printer::delaborator::basic::OmissionReason, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_PrettyPrinter_Delaborator_OmissionReason_deep_elim___redArg(x1, x3);
+    }
+    port "Lean.PrettyPrinter.Delaborator.OmissionReason.string.elim" = crate::derived::lean_pretty_printer_delaborator_omission_reason_string_elim {
+        fn l_Lean_PrettyPrinter_Delaborator_OmissionReason_string_elim(x0: _ O, x1: lean_types::lean::pretty_printer::delaborator::basic::OmissionReason, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_PrettyPrinter_Delaborator_OmissionReason_string_elim___redArg(x1, x3);
+    }
+    port "Lean.PrettyPrinter.Delaborator.OmissionReason.maxSteps.elim" = crate::derived::lean_pretty_printer_delaborator_omission_reason_max_steps_elim {
+        fn l_Lean_PrettyPrinter_Delaborator_OmissionReason_maxSteps_elim(x0: _ O, x1: lean_types::lean::pretty_printer::delaborator::basic::OmissionReason, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_PrettyPrinter_Delaborator_OmissionReason_maxSteps_elim___redArg(x1, x3);
+    }
+    port "Lean.PrettyPrinter.Delaborator.OmissionReason.proof.elim" = crate::derived::lean_pretty_printer_delaborator_omission_reason_proof_elim {
+        fn l_Lean_PrettyPrinter_Delaborator_OmissionReason_proof_elim(x0: _ O, x1: lean_types::lean::pretty_printer::delaborator::basic::OmissionReason, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_PrettyPrinter_Delaborator_OmissionReason_proof_elim___redArg(x1, x3);
+    }
+    port "Lean.PrettyPrinter.Delaborator.OmissionReason.ctorElim" = crate::derived::lean_pretty_printer_delaborator_omission_reason_ctor_elim {
+        fn l_Lean_PrettyPrinter_Delaborator_OmissionReason_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_types::lean::pretty_printer::delaborator::basic::OmissionReason, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_PrettyPrinter_Delaborator_OmissionReason_ctorElim___boxed;
+        red_arg l_Lean_PrettyPrinter_Delaborator_OmissionReason_ctorElim___redArg(x2, x4);
+    }
     port "Lean.PrettyPrinter.Delaborator.getExprKind" = crate::delab_basic::entries::get_expr_kind {
         fn l_Lean_PrettyPrinter_Delaborator_getExprKind(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::init::prelude::Name via lean_types::monad::DelabM<'_>;
         boxed l_Lean_PrettyPrinter_Delaborator_getExprKind___boxed;
@@ -651,6 +661,27 @@ lean_obj::export! {
     global l_Lean_PrettyPrinter_Delaborator_instInhabitedAppImplicitArg_default = crate::derived::lean_pretty_printer_delaborator_inst_inhabited_app_implicit_arg_default;
     global l_Lean_PrettyPrinter_Delaborator_instInhabitedParamKind = crate::derived::lean_pretty_printer_delaborator_inst_inhabited_param_kind;
     global l_Lean_PrettyPrinter_Delaborator_instInhabitedParamKind_default = crate::derived::lean_pretty_printer_delaborator_inst_inhabited_param_kind_default;
+    port "Lean.PrettyPrinter.Delaborator.AppImplicitArg.named.elim" = crate::derived::lean_pretty_printer_delaborator_app_implicit_arg_named_elim {
+        fn l_Lean_PrettyPrinter_Delaborator_AppImplicitArg_named_elim(x0: _ O, x1: lean_types::lean::pretty_printer::delaborator::builtins::AppImplicitArg, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_PrettyPrinter_Delaborator_AppImplicitArg_named_elim___redArg(x1, x3);
+    }
+    port "Lean.PrettyPrinter.Delaborator.AppImplicitArg.skip.elim" = crate::derived::lean_pretty_printer_delaborator_app_implicit_arg_skip_elim {
+        fn l_Lean_PrettyPrinter_Delaborator_AppImplicitArg_skip_elim(x0: _ O, x1: lean_types::lean::pretty_printer::delaborator::builtins::AppImplicitArg, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_PrettyPrinter_Delaborator_AppImplicitArg_skip_elim___redArg(x1, x3);
+    }
+    port "Lean.PrettyPrinter.Delaborator.AppImplicitArg.optional.elim" = crate::derived::lean_pretty_printer_delaborator_app_implicit_arg_optional_elim {
+        fn l_Lean_PrettyPrinter_Delaborator_AppImplicitArg_optional_elim(x0: _ O, x1: lean_types::lean::pretty_printer::delaborator::builtins::AppImplicitArg, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_PrettyPrinter_Delaborator_AppImplicitArg_optional_elim___redArg(x1, x3);
+    }
+    port "Lean.PrettyPrinter.Delaborator.AppImplicitArg.regular.elim" = crate::derived::lean_pretty_printer_delaborator_app_implicit_arg_regular_elim {
+        fn l_Lean_PrettyPrinter_Delaborator_AppImplicitArg_regular_elim(x0: _ O, x1: lean_types::lean::pretty_printer::delaborator::builtins::AppImplicitArg, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_PrettyPrinter_Delaborator_AppImplicitArg_regular_elim___redArg(x1, x3);
+    }
+    port "Lean.PrettyPrinter.Delaborator.AppImplicitArg.ctorElim" = crate::derived::lean_pretty_printer_delaborator_app_implicit_arg_ctor_elim {
+        fn l_Lean_PrettyPrinter_Delaborator_AppImplicitArg_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_types::lean::pretty_printer::delaborator::builtins::AppImplicitArg, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_PrettyPrinter_Delaborator_AppImplicitArg_ctorElim___boxed;
+        red_arg l_Lean_PrettyPrinter_Delaborator_AppImplicitArg_ctorElim___redArg(x2, x4);
+    }
     port "Lean.PrettyPrinter.Delaborator.delabBVar" = crate::delab_builtins::entries::delab_bvar {
         fn l_Lean_PrettyPrinter_Delaborator_delabBVar(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::init::prelude::TSyntax via lean_types::monad::DelabM<'_>;
         boxed l_Lean_PrettyPrinter_Delaborator_delabBVar___boxed;

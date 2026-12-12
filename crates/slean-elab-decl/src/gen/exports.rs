@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: f40b99f5b7d4c1d9
+//! ports.txt fingerprint: 78a9615bb3f9941a
 
 lean_obj::export! {
     module lean_elab_coinductive = "Lean.Elab.Coinductive";
@@ -827,33 +827,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Meta_Structure, runtime_initialize_Lean_Elab_MutualInductive, runtime_initialize_Init_Omega] meta [];
     forward [
-        l_Lean_Elab_Command_Structure_StructFieldDefault_autoParam_elim(O, O, O, O) -> O; // Lean.Elab.Command.Structure.StructFieldDefault.autoParam.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Elab_Command_Structure_StructFieldDefault_autoParam_elim___redArg(O, O) -> O; // Lean.Elab.Command.Structure.StructFieldDefault.autoParam.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Elab_Command_Structure_StructFieldDefault_ctorElim(O, O, O, O, O) -> O; // Lean.Elab.Command.Structure.StructFieldDefault.ctorElim def (Erased, @& TObject, Object, Erased, TObject) : TObject
-        l_Lean_Elab_Command_Structure_StructFieldDefault_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Elab.Command.Structure.StructFieldDefault.ctorElim (boxed)
-        l_Lean_Elab_Command_Structure_StructFieldDefault_ctorElim___redArg(O, O) -> O; // Lean.Elab.Command.Structure.StructFieldDefault.ctorElim._redArg def (Object, TObject) : TObject
-        l_Lean_Elab_Command_Structure_StructFieldDefault_optParam_elim(O, O, O, O) -> O; // Lean.Elab.Command.Structure.StructFieldDefault.optParam.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Elab_Command_Structure_StructFieldDefault_optParam_elim___redArg(O, O) -> O; // Lean.Elab.Command.Structure.StructFieldDefault.optParam.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Elab_Command_Structure_StructFieldKind_copiedField_elim(O, O, O, O) -> O; // Lean.Elab.Command.Structure.StructFieldKind.copiedField.elim def (Erased, TObject, Erased, TObject) : TObject
-        l_Lean_Elab_Command_Structure_StructFieldKind_copiedField_elim___redArg(O, O) -> O; // Lean.Elab.Command.Structure.StructFieldKind.copiedField.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_Elab_Command_Structure_StructFieldKind_ctorElim(O, O, O, O, O) -> O; // Lean.Elab.Command.Structure.StructFieldKind.ctorElim def (Erased, @& TObject, TObject, Erased, TObject) : TObject
-        l_Lean_Elab_Command_Structure_StructFieldKind_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Elab.Command.Structure.StructFieldKind.ctorElim (boxed)
-        l_Lean_Elab_Command_Structure_StructFieldKind_ctorElim___redArg(O, O) -> O; // Lean.Elab.Command.Structure.StructFieldKind.ctorElim._redArg def (TObject, TObject) : TObject
-        l_Lean_Elab_Command_Structure_StructFieldKind_fromSubobject_elim(O, O, O, O) -> O; // Lean.Elab.Command.Structure.StructFieldKind.fromSubobject.elim def (Erased, TObject, Erased, TObject) : TObject
-        l_Lean_Elab_Command_Structure_StructFieldKind_fromSubobject_elim___redArg(O, O) -> O; // Lean.Elab.Command.Structure.StructFieldKind.fromSubobject.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_Elab_Command_Structure_StructFieldKind_newField_elim(O, O, O, O) -> O; // Lean.Elab.Command.Structure.StructFieldKind.newField.elim def (Erased, TObject, Erased, TObject) : TObject
-        l_Lean_Elab_Command_Structure_StructFieldKind_newField_elim___redArg(O, O) -> O; // Lean.Elab.Command.Structure.StructFieldKind.newField.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_Elab_Command_Structure_StructFieldKind_otherParent_elim(O, O, O, O) -> O; // Lean.Elab.Command.Structure.StructFieldKind.otherParent.elim def (Erased, TObject, Erased, TObject) : TObject
-        l_Lean_Elab_Command_Structure_StructFieldKind_otherParent_elim___redArg(O, O) -> O; // Lean.Elab.Command.Structure.StructFieldKind.otherParent.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_Elab_Command_Structure_StructFieldKind_subobject_elim(O, O, O, O) -> O; // Lean.Elab.Command.Structure.StructFieldKind.subobject.elim def (Erased, TObject, Erased, TObject) : TObject
-        l_Lean_Elab_Command_Structure_StructFieldKind_subobject_elim___redArg(O, O) -> O; // Lean.Elab.Command.Structure.StructFieldKind.subobject.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_Elab_Command_Structure_StructFieldViewDefault_autoParam_elim(O, O, O, O) -> O; // Lean.Elab.Command.Structure.StructFieldViewDefault.autoParam.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Elab_Command_Structure_StructFieldViewDefault_autoParam_elim___redArg(O, O) -> O; // Lean.Elab.Command.Structure.StructFieldViewDefault.autoParam.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Elab_Command_Structure_StructFieldViewDefault_ctorElim(O, O, O, O, O) -> O; // Lean.Elab.Command.Structure.StructFieldViewDefault.ctorElim def (Erased, @& TObject, Object, Erased, TObject) : TObject
-        l_Lean_Elab_Command_Structure_StructFieldViewDefault_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Elab.Command.Structure.StructFieldViewDefault.ctorElim (boxed)
-        l_Lean_Elab_Command_Structure_StructFieldViewDefault_ctorElim___redArg(O, O) -> O; // Lean.Elab.Command.Structure.StructFieldViewDefault.ctorElim._redArg def (Object, TObject) : TObject
-        l_Lean_Elab_Command_Structure_StructFieldViewDefault_optParam_elim(O, O, O, O) -> O; // Lean.Elab.Command.Structure.StructFieldViewDefault.optParam.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Elab_Command_Structure_StructFieldViewDefault_optParam_elim___redArg(O, O) -> O; // Lean.Elab.Command.Structure.StructFieldViewDefault.optParam.elim._redArg def (Object, TObject) : TObject
         l_Lean_Elab_Command_Structure_instDecidableEqStructFieldKind(O, O) -> u8; // Lean.Elab.Command.Structure.instDecidableEqStructFieldKind def (@& TObject, @& TObject) : UInt8
         l_Lean_Elab_Command_Structure_instDecidableEqStructFieldKind___boxed(O, O) -> O; // Lean.Elab.Command.Structure.instDecidableEqStructFieldKind (boxed)
     ];
@@ -885,6 +858,57 @@ lean_obj::export! {
     global l_Lean_Elab_Command_Structure_instInhabitedStructView_default = crate::derived::lean_elab_command_structure_inst_inhabited_struct_view_default;
     global l___private_Lean_Elab_Structure_0__Lean_Elab_Command_Structure_instInhabitedState = crate::derived::_private_lean_elab_structure_0_lean_elab_command_structure_inst_inhabited_state;
     global l_Lean_Elab_Command_Structure_instInhabitedState_default = crate::derived::lean_elab_command_structure_inst_inhabited_state_default;
+    port "Lean.Elab.Command.Structure.StructFieldKind.subobject.elim" = crate::derived::lean_elab_command_structure_struct_field_kind_subobject_elim {
+        fn l_Lean_Elab_Command_Structure_StructFieldKind_subobject_elim(x0: _ O, x1: lean_types::lean::elab::structure::StructFieldKind, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Elab_Command_Structure_StructFieldKind_subobject_elim___redArg(x1, x3);
+    }
+    port "Lean.Elab.Command.Structure.StructFieldKind.copiedField.elim" = crate::derived::lean_elab_command_structure_struct_field_kind_copied_field_elim {
+        fn l_Lean_Elab_Command_Structure_StructFieldKind_copiedField_elim(x0: _ O, x1: lean_types::lean::elab::structure::StructFieldKind, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Elab_Command_Structure_StructFieldKind_copiedField_elim___redArg(x1, x3);
+    }
+    port "Lean.Elab.Command.Structure.StructFieldKind.ctorElim" = crate::derived::lean_elab_command_structure_struct_field_kind_ctor_elim {
+        fn l_Lean_Elab_Command_Structure_StructFieldKind_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_types::lean::elab::structure::StructFieldKind, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Elab_Command_Structure_StructFieldKind_ctorElim___boxed;
+        red_arg l_Lean_Elab_Command_Structure_StructFieldKind_ctorElim___redArg(x2, x4);
+    }
+    port "Lean.Elab.Command.Structure.StructFieldDefault.ctorElim" = crate::derived::lean_elab_command_structure_struct_field_default_ctor_elim {
+        fn l_Lean_Elab_Command_Structure_StructFieldDefault_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_types::lean::elab::structure::StructFieldDefault, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Elab_Command_Structure_StructFieldDefault_ctorElim___boxed;
+        red_arg l_Lean_Elab_Command_Structure_StructFieldDefault_ctorElim___redArg(x2, x4);
+    }
+    port "Lean.Elab.Command.Structure.StructFieldViewDefault.ctorElim" = crate::derived::lean_elab_command_structure_struct_field_view_default_ctor_elim {
+        fn l_Lean_Elab_Command_Structure_StructFieldViewDefault_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_types::lean::elab::structure::StructFieldViewDefault, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Elab_Command_Structure_StructFieldViewDefault_ctorElim___boxed;
+        red_arg l_Lean_Elab_Command_Structure_StructFieldViewDefault_ctorElim___redArg(x2, x4);
+    }
+    port "Lean.Elab.Command.Structure.StructFieldKind.otherParent.elim" = crate::derived::lean_elab_command_structure_struct_field_kind_other_parent_elim {
+        fn l_Lean_Elab_Command_Structure_StructFieldKind_otherParent_elim(x0: _ O, x1: lean_types::lean::elab::structure::StructFieldKind, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Elab_Command_Structure_StructFieldKind_otherParent_elim___redArg(x1, x3);
+    }
+    port "Lean.Elab.Command.Structure.StructFieldKind.fromSubobject.elim" = crate::derived::lean_elab_command_structure_struct_field_kind_from_subobject_elim {
+        fn l_Lean_Elab_Command_Structure_StructFieldKind_fromSubobject_elim(x0: _ O, x1: lean_types::lean::elab::structure::StructFieldKind, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Elab_Command_Structure_StructFieldKind_fromSubobject_elim___redArg(x1, x3);
+    }
+    port "Lean.Elab.Command.Structure.StructFieldDefault.optParam.elim" = crate::derived::lean_elab_command_structure_struct_field_default_opt_param_elim {
+        fn l_Lean_Elab_Command_Structure_StructFieldDefault_optParam_elim(x0: _ O, x1: lean_types::lean::elab::structure::StructFieldDefault, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Elab_Command_Structure_StructFieldDefault_optParam_elim___redArg(x1, x3);
+    }
+    port "Lean.Elab.Command.Structure.StructFieldKind.newField.elim" = crate::derived::lean_elab_command_structure_struct_field_kind_new_field_elim {
+        fn l_Lean_Elab_Command_Structure_StructFieldKind_newField_elim(x0: _ O, x1: lean_types::lean::elab::structure::StructFieldKind, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Elab_Command_Structure_StructFieldKind_newField_elim___redArg(x1, x3);
+    }
+    port "Lean.Elab.Command.Structure.StructFieldViewDefault.autoParam.elim" = crate::derived::lean_elab_command_structure_struct_field_view_default_auto_param_elim {
+        fn l_Lean_Elab_Command_Structure_StructFieldViewDefault_autoParam_elim(x0: _ O, x1: lean_types::lean::elab::structure::StructFieldViewDefault, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Elab_Command_Structure_StructFieldViewDefault_autoParam_elim___redArg(x1, x3);
+    }
+    port "Lean.Elab.Command.Structure.StructFieldViewDefault.optParam.elim" = crate::derived::lean_elab_command_structure_struct_field_view_default_opt_param_elim {
+        fn l_Lean_Elab_Command_Structure_StructFieldViewDefault_optParam_elim(x0: _ O, x1: lean_types::lean::elab::structure::StructFieldViewDefault, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Elab_Command_Structure_StructFieldViewDefault_optParam_elim___redArg(x1, x3);
+    }
+    port "Lean.Elab.Command.Structure.StructFieldDefault.autoParam.elim" = crate::derived::lean_elab_command_structure_struct_field_default_auto_param_elim {
+        fn l_Lean_Elab_Command_Structure_StructFieldDefault_autoParam_elim(x0: _ O, x1: lean_types::lean::elab::structure::StructFieldDefault, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Elab_Command_Structure_StructFieldDefault_autoParam_elim___redArg(x1, x3);
+    }
     global l___private_Lean_Elab_Structure_0__Lean_Elab_Command_Structure_defaultCtorName = crate::structure::default_ctor_name;
     port "_private.Lean.Elab.Structure.0.Lean.Elab.Command.Structure.instInhabitedStructElabM" = crate::structure::inst_inhabited_struct_elab_m {
         fn l___private_Lean_Elab_Structure_0__Lean_Elab_Command_Structure_instInhabitedStructElabM(x0: _ O) -> lean_types::init::prelude::Inhabited<lean_obj::Obj>;
