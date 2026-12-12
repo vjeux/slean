@@ -3,13 +3,32 @@
 //! once and kept persistent; a constant's is ported as its `global`.
 
 lean_obj::import! {
+    fn f_l_instmonadeio_redarg(a0: lean_obj::Obj) -> lean_obj::Obj = "l_instMonadEIO___redArg";
     fn f_l_lean_expr_const_override(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Expr_const___override";
+    fn f_l_lean_instadderrormessagecontextofaddmessagecontextofmonad_redarg(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_instAddErrorMessageContextOfAddMessageContextOfMonad___redArg";
+    fn f_l_lean_instmonadquotationofmonadfunctorofmonadlift_redarg(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_instMonadQuotationOfMonadFunctorOfMonadLift___redArg";
     fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
     fn f_l_lean_name_mkstr5(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj, a4: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr5";
+    fn f_l_readert_instmonad_redarg(a0: lean_obj::Obj) -> lean_obj::Obj = "l_ReaderT_instMonad___redArg";
+    fn f_l_statereft_x27_instmonad_redarg(a0: lean_obj::Obj) -> lean_obj::Obj = "l_StateRefT_x27_instMonad___redArg";
+    pap fn p_l_lean_core_instmonadcorem_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Core_instMonadCoreM___lam__0___boxed" / 5;
+    pap fn p_l_lean_core_instmonadcorem_lam_1_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Core_instMonadCoreM___lam__1___boxed" / 7;
+    pap fn p_l_lean_instaddmessagecontextofmonadlift_redarg_lam_0_2(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_instAddMessageContextOfMonadLift___redArg___lam__0" / 3;
+    pap fn p_l_lean_meta_instmonadmetam_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Meta_instMonadMetaM___lam__0___boxed" / 7;
+    pap fn p_l_lean_meta_instmonadmetam_lam_1_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Meta_instMonadMetaM___lam__1___boxed" / 9;
+    pap fn p_l_lean_meta_sym_arith_getkind_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_Arith_getKind___boxed" / 9;
     pap fn p_l_lean_meta_sym_arith_instmonadcanonnormm_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_Arith_instMonadCanonNormM___lam__0___boxed" / 10;
     pap fn p_l_lean_meta_sym_arith_instmonadcanonnormm_lam_1_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_Arith_instMonadCanonNormM___lam__1___boxed" / 10;
+    pap fn p_l_lean_meta_sym_arith_instmonadcommringnormm_lam_0_boxed_3(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_Arith_instMonadCommRingNormM___lam__0___boxed" / 13;
+    pap fn p_l_lean_meta_sym_arith_instmonadcommringnormm_lam_2_boxed_2(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_Arith_instMonadCommRingNormM___lam__2___boxed" / 12;
+    pap fn p_l_lean_meta_sym_arith_instmonadcommsemiringnormm_lam_0_boxed_3(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_Arith_instMonadCommSemiringNormM___lam__0___boxed" / 13;
+    pap fn p_l_lean_meta_sym_arith_instmonadcommsemiringnormm_lam_2_boxed_2(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_Arith_instMonadCommSemiringNormM___lam__2___boxed" / 12;
     pap fn p_l_lean_meta_sym_arith_instmonadgetvarnormm_lam_0_boxed_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_Arith_instMonadGetVarNormM___lam__0___boxed" / 11;
     pap fn p_l_lean_meta_sym_arith_instmonadmkvarnormm_lam_0_boxed_2(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_Arith_instMonadMkVarNormM___lam__0___boxed" / 12;
+    pap fn p_l_lean_meta_sym_arith_instmonadringnormm_lam_0_boxed_4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_Arith_instMonadRingNormM___lam__0___boxed" / 14;
+    pap fn p_l_lean_meta_sym_arith_instmonadringnormm_lam_3_boxed_2(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_Arith_instMonadRingNormM___lam__3___boxed" / 12;
+    pap fn p_l_lean_meta_sym_arith_instmonadsemiringnormm_lam_0_boxed_4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_Arith_instMonadSemiringNormM___lam__0___boxed" / 14;
+    pap fn p_l_lean_meta_sym_arith_instmonadsemiringnormm_lam_3_boxed_2(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_Arith_instMonadSemiringNormM___lam__3___boxed" / 12;
     pap fn p_l_lean_meta_sym_instbeqexprptr_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_instBEqExprPtr___lam__0___boxed" / 2;
     pap fn p_l_lean_meta_sym_insthashableexprptr_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_instHashableExprPtr___lam__0___boxed" / 1;
     pap fn p_l_lean_meta_tactic_bvdecide_normalize_andflatteningpass_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Meta_Tactic_BVDecide_Normalize_andFlatteningPass___lam__0___boxed" / 12;
@@ -27,10 +46,31 @@ lean_obj::import! {
     pap fn p_l_private_lean_meta_tactic_bvdecide_attr_0_lean_meta_tactic_bvdecide_instevalexprbvdecideconfig_evalexpr_boxed_0() -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_BVDecide_Attr_0__Lean_Meta_Tactic_BVDecide_instEvalExprBVDecideConfig_evalExpr___boxed" / 6;
     pap fn p_l_private_lean_meta_tactic_bvdecide_attr_0_lean_meta_tactic_bvdecide_instevalexprsolvermode_evalexpr_boxed_0() -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_BVDecide_Attr_0__Lean_Meta_Tactic_BVDecide_instEvalExprSolverMode_evalExpr___boxed" / 6;
     pap fn p_l_private_lean_meta_tactic_bvdecide_attr_0_lean_meta_tactic_bvdecide_instevaltermsolvermode_evalterm_boxed_0() -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_BVDecide_Attr_0__Lean_Meta_Tactic_BVDecide_instEvalTermSolverMode_evalTerm___boxed" / 8;
+    pap fn p_l_readert_bind_boxed_7(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj, a4: lean_obj::Obj, a5: lean_obj::Obj, a6: lean_obj::Obj) -> lean_obj::closure::Closure = "l_ReaderT_bind___boxed" / 8;
+    pap fn p_l_readert_instapplicativeofmonad_redarg_lam_1_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_ReaderT_instApplicativeOfMonad___redArg___lam__1" / 6;
+    pap fn p_l_readert_instapplicativeofmonad_redarg_lam_3_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_ReaderT_instApplicativeOfMonad___redArg___lam__3" / 6;
+    pap fn p_l_readert_instapplicativeofmonad_redarg_lam_4_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_ReaderT_instApplicativeOfMonad___redArg___lam__4" / 6;
+    pap fn p_l_readert_instfunctorofmonad_redarg_lam_0_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_ReaderT_instFunctorOfMonad___redArg___lam__0" / 6;
+    pap fn p_l_readert_instfunctorofmonad_redarg_lam_1_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_ReaderT_instFunctorOfMonad___redArg___lam__1" / 6;
+    pap fn p_l_readert_instmonadexceptof_redarg_lam_0_boxed_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_ReaderT_instMonadExceptOf___redArg___lam__0___boxed" / 4;
+    pap fn p_l_readert_instmonadexceptof_redarg_lam_2_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_ReaderT_instMonadExceptOf___redArg___lam__2" / 5;
+    pap fn p_l_readert_instmonadfunctor_redarg_lam_0_0() -> lean_obj::closure::Closure = "l_ReaderT_instMonadFunctor___redArg___lam__0" / 4;
+    pap fn p_l_readert_instmonadlift_redarg_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_ReaderT_instMonadLift___redArg___lam__0___boxed" / 3;
+    pap fn p_l_statereft_x27_instmonadexceptof_redarg_lam_0_boxed_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_StateRefT_x27_instMonadExceptOf___redArg___lam__0___boxed" / 4;
+    pap fn p_l_statereft_x27_instmonadexceptof_redarg_lam_2_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_StateRefT_x27_instMonadExceptOf___redArg___lam__2" / 5;
+    pap fn p_l_statereft_x27_instmonadfunctor_aux_1_boxed_3(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::closure::Closure = "l_StateRefT_x27_instMonadFunctor___aux__1___boxed" / 7;
+    pap fn p_l_statereft_x27_lift_boxed_3(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::closure::Closure = "l_StateRefT_x27_lift___boxed" / 6;
 }
 
 lean_obj::global! {
+    pub static G_L_LEAN_CORE_INSTMONADQUOTATIONCOREM: lean_obj::Obj = "l_Lean_Core_instMonadQuotationCoreM";
     pub static G_L_LEAN_INSTINHABITEDEXPR: lean_obj::Obj = "l_Lean_instInhabitedExpr";
+    pub static G_L_LEAN_INSTMONADEXCEPTOFEXCEPTIONCOREM: lean_obj::Obj = "l_Lean_instMonadExceptOfExceptionCoreM";
+    pub static G_L_LEAN_META_INSTADDMESSAGECONTEXTMETAM: lean_obj::Obj = "l_Lean_Meta_instAddMessageContextMetaM";
+    pub static G_L_LEAN_META_SYM_ARITH_INSTINHABITEDCOMMRING_DEFAULT: lean_obj::Obj = "l_Lean_Meta_Sym_Arith_instInhabitedCommRing_default";
+    pub static G_L_LEAN_META_SYM_ARITH_INSTINHABITEDCOMMSEMIRING_DEFAULT: lean_obj::Obj = "l_Lean_Meta_Sym_Arith_instInhabitedCommSemiring_default";
+    pub static G_L_LEAN_META_SYM_ARITH_INSTINHABITEDRING_DEFAULT: lean_obj::Obj = "l_Lean_Meta_Sym_Arith_instInhabitedRing_default";
+    pub static G_L_LEAN_META_SYM_ARITH_INSTINHABITEDSEMIRING_DEFAULT: lean_obj::Obj = "l_Lean_Meta_Sym_Arith_instInhabitedSemiring_default";
 }
 
 /// `Lean.Cadical.State.adding`
@@ -111,6 +151,666 @@ pub fn c_l_lean_meta_sym_arith_instmonadcanonnormm_closed_2() -> lean_obj::Obj {
     V.get().clone()
 }
 
+/// `Lean.Meta.Sym.Arith.instMonadCommRingNormM`
+pub fn c_l_lean_meta_sym_arith_instmonadcommringnormm() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_meta_sym_arith_instmonadcommringnormm_closed_1();
+        let x_2 = x_1.ctor().expect("a constructor object").field(0).clone();
+        let x_3 = x_2.ctor().expect("a constructor object").field(0).clone();
+        let x_4 = x_2.ctor().expect("a constructor object").field(2).clone();
+        let x_5 = x_2.ctor().expect("a constructor object").field(3).clone();
+        let x_6 = x_2.ctor().expect("a constructor object").field(4).clone();
+        let x_7 = c_l_lean_meta_sym_arith_instmonadcommringnormm_closed_2();
+        let x_8 = c_l_lean_meta_sym_arith_instmonadcommringnormm_closed_3();
+        let x_9 =
+            lean_obj::Value::into_obj(p_l_readert_instfunctorofmonad_redarg_lam_0_1(x_3.clone()));
+        let x_10 =
+            lean_obj::Value::into_obj(p_l_readert_instfunctorofmonad_redarg_lam_1_1(x_3.clone()));
+        let x_11 = lean_obj::Obj::new_ctor(0, [x_9.clone(), x_10.clone()], 0).finish();
+        let x_12 = lean_obj::Value::into_obj(p_l_readert_instapplicativeofmonad_redarg_lam_1_1(
+            x_6.clone(),
+        ));
+        let x_13 = lean_obj::Value::into_obj(p_l_readert_instapplicativeofmonad_redarg_lam_3_1(
+            x_5.clone(),
+        ));
+        let x_14 = lean_obj::Value::into_obj(p_l_readert_instapplicativeofmonad_redarg_lam_4_1(
+            x_4.clone(),
+        ));
+        let x_15 = lean_obj::Obj::new_ctor(
+            0,
+            [
+                x_11.clone(),
+                x_7.clone(),
+                x_14.clone(),
+                x_13.clone(),
+                x_12.clone(),
+            ],
+            0,
+        )
+        .finish();
+        let x_16 = lean_obj::Obj::new_ctor(0, [x_15.clone(), x_8.clone()], 0).finish();
+        let x_17 = f_l_statereft_x27_instmonad_redarg(x_16.clone());
+        let x_18 = x_17.ctor().expect("a constructor object").field(0).clone();
+        let _x_19 = lean_obj::Obj::boxed(0);
+        let x_21 = x_18.ctor().expect("a constructor object").field(0).clone();
+        let x_22 = x_18.ctor().expect("a constructor object").field(2).clone();
+        let x_23 = x_18.ctor().expect("a constructor object").field(3).clone();
+        let x_24 = x_18.ctor().expect("a constructor object").field(4).clone();
+        let _x_25 = lean_obj::Obj::boxed(0);
+        let x_27 = c_l_lean_meta_sym_arith_instmonadcommringnormm_closed_4();
+        let x_28 = c_l_lean_meta_sym_arith_instmonadcommringnormm_closed_5();
+        let x_29 =
+            lean_obj::Value::into_obj(p_l_readert_instfunctorofmonad_redarg_lam_0_1(x_21.clone()));
+        let x_30 =
+            lean_obj::Value::into_obj(p_l_readert_instfunctorofmonad_redarg_lam_1_1(x_21.clone()));
+        let x_31 = lean_obj::Obj::new_ctor(0, [x_29.clone(), x_30.clone()], 0).finish();
+        let x_32 = lean_obj::Value::into_obj(p_l_readert_instapplicativeofmonad_redarg_lam_1_1(
+            x_24.clone(),
+        ));
+        let x_33 = lean_obj::Value::into_obj(p_l_readert_instapplicativeofmonad_redarg_lam_3_1(
+            x_23.clone(),
+        ));
+        let x_34 = lean_obj::Value::into_obj(p_l_readert_instapplicativeofmonad_redarg_lam_4_1(
+            x_22.clone(),
+        ));
+        let x_54 = lean_obj::Obj::new_ctor(
+            0,
+            [
+                x_31.clone(),
+                x_27.clone(),
+                x_34.clone(),
+                x_33.clone(),
+                x_32.clone(),
+            ],
+            0,
+        )
+        .finish();
+        let x_35 = x_54.clone();
+        let x_53 = lean_obj::Obj::new_ctor(0, [x_35.clone(), x_28.clone()], 0).finish();
+        let x_36 = x_53.clone();
+        let x_37 = f_l_statereft_x27_instmonad_redarg(x_36.clone());
+        let x_38 = f_l_readert_instmonad_redarg(x_37.clone());
+        let x_39 = f_l_statereft_x27_instmonad_redarg(x_38.clone());
+        let x_40 = f_l_readert_instmonad_redarg(x_39.clone());
+        let x_41 = c_l_lean_meta_sym_arith_instmonadcommringnormm_closed_25();
+        let x_42 = c_l_lean_meta_sym_arith_instmonadcommringnormm_closed_33();
+        let x_43 = x_42.ctor().expect("a constructor object").field(0).clone();
+        let x_44 = G_L_LEAN_META_SYM_ARITH_INSTINHABITEDCOMMRING_DEFAULT
+            .get()
+            .clone();
+        let x_45 = c_l_lean_meta_sym_arith_instmonadcommringnormm_closed_37();
+        let x_46 = f_l_lean_instadderrormessagecontextofaddmessagecontextofmonad_redarg(
+            x_45.clone(),
+            x_40.clone(),
+        );
+        let x_47 =
+            lean_obj::Obj::new_ctor(0, [x_41.clone(), x_43.clone(), x_46.clone()], 0).finish();
+        let x_48 = lean_obj::Value::into_obj(
+            p_l_lean_meta_sym_arith_instmonadcommringnormm_lam_0_boxed_3(
+                x_44.clone(),
+                x_40.clone(),
+                x_47.clone(),
+            ),
+        );
+        let x_49 = lean_obj::Value::into_obj(
+            p_l_lean_meta_sym_arith_instmonadcommringnormm_lam_2_boxed_2(
+                x_40.clone(),
+                x_47.clone(),
+            ),
+        );
+        let x_50 = lean_obj::Value::into_obj(p_l_lean_meta_sym_arith_getkind_boxed_0());
+        let x_51 = lean_obj::Value::into_obj(p_l_readert_bind_boxed_7(
+            lean_obj::Obj::boxed(0),
+            lean_obj::Obj::boxed(0),
+            x_39.clone(),
+            lean_obj::Obj::boxed(0),
+            lean_obj::Obj::boxed(0),
+            x_50.clone(),
+            x_48.clone(),
+        ));
+        lean_obj::Obj::new_ctor(0, [x_51.clone(), x_49.clone()], 0).finish()
+    });
+    V.get().clone()
+}
+
+/// `Lean.Meta.Sym.Arith.instMonadCommRingNormM._closed_0`
+pub fn c_l_lean_meta_sym_arith_instmonadcommringnormm_closed_0() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| f_l_instmonadeio_redarg(lean_obj::Obj::boxed(0)));
+    V.get().clone()
+}
+
+/// `Lean.Meta.Sym.Arith.instMonadCommRingNormM._closed_1`
+pub fn c_l_lean_meta_sym_arith_instmonadcommringnormm_closed_1() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_meta_sym_arith_instmonadcommringnormm_closed_0();
+        f_l_statereft_x27_instmonad_redarg(x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `Lean.Meta.Sym.Arith.instMonadCommRingNormM._closed_10`
+pub fn c_l_lean_meta_sym_arith_instmonadcommringnormm_closed_10() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_meta_sym_arith_instmonadcommringnormm_closed_9();
+        let x_2 = c_l_lean_meta_sym_arith_instmonadcommringnormm_closed_8();
+        lean_obj::Obj::new_ctor(0, [x_2.clone(), x_1.clone()], 0).finish()
+    });
+    V.get().clone()
+}
+
+/// `Lean.Meta.Sym.Arith.instMonadCommRingNormM._closed_11`
+pub fn c_l_lean_meta_sym_arith_instmonadcommringnormm_closed_11() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_meta_sym_arith_instmonadcommringnormm_closed_10();
+        lean_obj::Value::into_obj(p_l_readert_instmonadexceptof_redarg_lam_0_boxed_1(
+            x_1.clone(),
+        ))
+    });
+    V.get().clone()
+}
+
+/// `Lean.Meta.Sym.Arith.instMonadCommRingNormM._closed_12`
+pub fn c_l_lean_meta_sym_arith_instmonadcommringnormm_closed_12() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_meta_sym_arith_instmonadcommringnormm_closed_10();
+        lean_obj::Value::into_obj(p_l_readert_instmonadexceptof_redarg_lam_2_1(x_1.clone()))
+    });
+    V.get().clone()
+}
+
+/// `Lean.Meta.Sym.Arith.instMonadCommRingNormM._closed_13`
+pub fn c_l_lean_meta_sym_arith_instmonadcommringnormm_closed_13() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_meta_sym_arith_instmonadcommringnormm_closed_12();
+        let x_2 = c_l_lean_meta_sym_arith_instmonadcommringnormm_closed_11();
+        lean_obj::Obj::new_ctor(0, [x_2.clone(), x_1.clone()], 0).finish()
+    });
+    V.get().clone()
+}
+
+/// `Lean.Meta.Sym.Arith.instMonadCommRingNormM._closed_14`
+pub fn c_l_lean_meta_sym_arith_instmonadcommringnormm_closed_14() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_meta_sym_arith_instmonadcommringnormm_closed_13();
+        lean_obj::Value::into_obj(p_l_statereft_x27_instmonadexceptof_redarg_lam_0_boxed_1(
+            x_1.clone(),
+        ))
+    });
+    V.get().clone()
+}
+
+/// `Lean.Meta.Sym.Arith.instMonadCommRingNormM._closed_15`
+pub fn c_l_lean_meta_sym_arith_instmonadcommringnormm_closed_15() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_meta_sym_arith_instmonadcommringnormm_closed_13();
+        lean_obj::Value::into_obj(p_l_statereft_x27_instmonadexceptof_redarg_lam_2_1(
+            x_1.clone(),
+        ))
+    });
+    V.get().clone()
+}
+
+/// `Lean.Meta.Sym.Arith.instMonadCommRingNormM._closed_16`
+pub fn c_l_lean_meta_sym_arith_instmonadcommringnormm_closed_16() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_meta_sym_arith_instmonadcommringnormm_closed_15();
+        let x_2 = c_l_lean_meta_sym_arith_instmonadcommringnormm_closed_14();
+        lean_obj::Obj::new_ctor(0, [x_2.clone(), x_1.clone()], 0).finish()
+    });
+    V.get().clone()
+}
+
+/// `Lean.Meta.Sym.Arith.instMonadCommRingNormM._closed_17`
+pub fn c_l_lean_meta_sym_arith_instmonadcommringnormm_closed_17() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_meta_sym_arith_instmonadcommringnormm_closed_16();
+        lean_obj::Value::into_obj(p_l_readert_instmonadexceptof_redarg_lam_0_boxed_1(
+            x_1.clone(),
+        ))
+    });
+    V.get().clone()
+}
+
+/// `Lean.Meta.Sym.Arith.instMonadCommRingNormM._closed_18`
+pub fn c_l_lean_meta_sym_arith_instmonadcommringnormm_closed_18() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_meta_sym_arith_instmonadcommringnormm_closed_16();
+        lean_obj::Value::into_obj(p_l_readert_instmonadexceptof_redarg_lam_2_1(x_1.clone()))
+    });
+    V.get().clone()
+}
+
+/// `Lean.Meta.Sym.Arith.instMonadCommRingNormM._closed_19`
+pub fn c_l_lean_meta_sym_arith_instmonadcommringnormm_closed_19() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_meta_sym_arith_instmonadcommringnormm_closed_18();
+        let x_2 = c_l_lean_meta_sym_arith_instmonadcommringnormm_closed_17();
+        lean_obj::Obj::new_ctor(0, [x_2.clone(), x_1.clone()], 0).finish()
+    });
+    V.get().clone()
+}
+
+/// `Lean.Meta.Sym.Arith.instMonadCommRingNormM._closed_2`
+pub fn c_l_lean_meta_sym_arith_instmonadcommringnormm_closed_2() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        lean_obj::Value::into_obj(p_l_lean_core_instmonadcorem_lam_0_boxed_0())
+    });
+    V.get().clone()
+}
+
+/// `Lean.Meta.Sym.Arith.instMonadCommRingNormM._closed_20`
+pub fn c_l_lean_meta_sym_arith_instmonadcommringnormm_closed_20() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_meta_sym_arith_instmonadcommringnormm_closed_19();
+        lean_obj::Value::into_obj(p_l_statereft_x27_instmonadexceptof_redarg_lam_0_boxed_1(
+            x_1.clone(),
+        ))
+    });
+    V.get().clone()
+}
+
+/// `Lean.Meta.Sym.Arith.instMonadCommRingNormM._closed_21`
+pub fn c_l_lean_meta_sym_arith_instmonadcommringnormm_closed_21() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_meta_sym_arith_instmonadcommringnormm_closed_19();
+        lean_obj::Value::into_obj(p_l_statereft_x27_instmonadexceptof_redarg_lam_2_1(
+            x_1.clone(),
+        ))
+    });
+    V.get().clone()
+}
+
+/// `Lean.Meta.Sym.Arith.instMonadCommRingNormM._closed_22`
+pub fn c_l_lean_meta_sym_arith_instmonadcommringnormm_closed_22() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_meta_sym_arith_instmonadcommringnormm_closed_21();
+        let x_2 = c_l_lean_meta_sym_arith_instmonadcommringnormm_closed_20();
+        lean_obj::Obj::new_ctor(0, [x_2.clone(), x_1.clone()], 0).finish()
+    });
+    V.get().clone()
+}
+
+/// `Lean.Meta.Sym.Arith.instMonadCommRingNormM._closed_23`
+pub fn c_l_lean_meta_sym_arith_instmonadcommringnormm_closed_23() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_meta_sym_arith_instmonadcommringnormm_closed_22();
+        lean_obj::Value::into_obj(p_l_readert_instmonadexceptof_redarg_lam_0_boxed_1(
+            x_1.clone(),
+        ))
+    });
+    V.get().clone()
+}
+
+/// `Lean.Meta.Sym.Arith.instMonadCommRingNormM._closed_24`
+pub fn c_l_lean_meta_sym_arith_instmonadcommringnormm_closed_24() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_meta_sym_arith_instmonadcommringnormm_closed_22();
+        lean_obj::Value::into_obj(p_l_readert_instmonadexceptof_redarg_lam_2_1(x_1.clone()))
+    });
+    V.get().clone()
+}
+
+/// `Lean.Meta.Sym.Arith.instMonadCommRingNormM._closed_25`
+pub fn c_l_lean_meta_sym_arith_instmonadcommringnormm_closed_25() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_meta_sym_arith_instmonadcommringnormm_closed_24();
+        let x_2 = c_l_lean_meta_sym_arith_instmonadcommringnormm_closed_23();
+        lean_obj::Obj::new_ctor(0, [x_2.clone(), x_1.clone()], 0).finish()
+    });
+    V.get().clone()
+}
+
+/// `Lean.Meta.Sym.Arith.instMonadCommRingNormM._closed_26`
+pub fn c_l_lean_meta_sym_arith_instmonadcommringnormm_closed_26() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        lean_obj::Value::into_obj(p_l_readert_instmonadfunctor_redarg_lam_0_0())
+    });
+    V.get().clone()
+}
+
+/// `Lean.Meta.Sym.Arith.instMonadCommRingNormM._closed_27`
+pub fn c_l_lean_meta_sym_arith_instmonadcommringnormm_closed_27() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        lean_obj::Value::into_obj(p_l_statereft_x27_instmonadfunctor_aux_1_boxed_3(
+            lean_obj::Obj::boxed(0),
+            lean_obj::Obj::boxed(0),
+            lean_obj::Obj::boxed(0),
+        ))
+    });
+    V.get().clone()
+}
+
+/// `Lean.Meta.Sym.Arith.instMonadCommRingNormM._closed_28`
+pub fn c_l_lean_meta_sym_arith_instmonadcommringnormm_closed_28() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = G_L_LEAN_CORE_INSTMONADQUOTATIONCOREM.get().clone();
+        let x_2 = c_l_lean_meta_sym_arith_instmonadcommringnormm_closed_7();
+        let x_3 = c_l_lean_meta_sym_arith_instmonadcommringnormm_closed_27();
+        f_l_lean_instmonadquotationofmonadfunctorofmonadlift_redarg(
+            x_3.clone(),
+            x_2.clone(),
+            x_1.clone(),
+        )
+    });
+    V.get().clone()
+}
+
+/// `Lean.Meta.Sym.Arith.instMonadCommRingNormM._closed_29`
+pub fn c_l_lean_meta_sym_arith_instmonadcommringnormm_closed_29() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_meta_sym_arith_instmonadcommringnormm_closed_28();
+        let x_2 = c_l_lean_meta_sym_arith_instmonadcommringnormm_closed_6();
+        let x_3 = c_l_lean_meta_sym_arith_instmonadcommringnormm_closed_26();
+        f_l_lean_instmonadquotationofmonadfunctorofmonadlift_redarg(
+            x_3.clone(),
+            x_2.clone(),
+            x_1.clone(),
+        )
+    });
+    V.get().clone()
+}
+
+/// `Lean.Meta.Sym.Arith.instMonadCommRingNormM._closed_3`
+pub fn c_l_lean_meta_sym_arith_instmonadcommringnormm_closed_3() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        lean_obj::Value::into_obj(p_l_lean_core_instmonadcorem_lam_1_boxed_0())
+    });
+    V.get().clone()
+}
+
+/// `Lean.Meta.Sym.Arith.instMonadCommRingNormM._closed_30`
+pub fn c_l_lean_meta_sym_arith_instmonadcommringnormm_closed_30() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_meta_sym_arith_instmonadcommringnormm_closed_29();
+        let x_2 = c_l_lean_meta_sym_arith_instmonadcommringnormm_closed_7();
+        let x_3 = c_l_lean_meta_sym_arith_instmonadcommringnormm_closed_27();
+        f_l_lean_instmonadquotationofmonadfunctorofmonadlift_redarg(
+            x_3.clone(),
+            x_2.clone(),
+            x_1.clone(),
+        )
+    });
+    V.get().clone()
+}
+
+/// `Lean.Meta.Sym.Arith.instMonadCommRingNormM._closed_31`
+pub fn c_l_lean_meta_sym_arith_instmonadcommringnormm_closed_31() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_meta_sym_arith_instmonadcommringnormm_closed_30();
+        let x_2 = c_l_lean_meta_sym_arith_instmonadcommringnormm_closed_6();
+        let x_3 = c_l_lean_meta_sym_arith_instmonadcommringnormm_closed_26();
+        f_l_lean_instmonadquotationofmonadfunctorofmonadlift_redarg(
+            x_3.clone(),
+            x_2.clone(),
+            x_1.clone(),
+        )
+    });
+    V.get().clone()
+}
+
+/// `Lean.Meta.Sym.Arith.instMonadCommRingNormM._closed_32`
+pub fn c_l_lean_meta_sym_arith_instmonadcommringnormm_closed_32() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_meta_sym_arith_instmonadcommringnormm_closed_31();
+        let x_2 = c_l_lean_meta_sym_arith_instmonadcommringnormm_closed_7();
+        let x_3 = c_l_lean_meta_sym_arith_instmonadcommringnormm_closed_27();
+        f_l_lean_instmonadquotationofmonadfunctorofmonadlift_redarg(
+            x_3.clone(),
+            x_2.clone(),
+            x_1.clone(),
+        )
+    });
+    V.get().clone()
+}
+
+/// `Lean.Meta.Sym.Arith.instMonadCommRingNormM._closed_33`
+pub fn c_l_lean_meta_sym_arith_instmonadcommringnormm_closed_33() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_meta_sym_arith_instmonadcommringnormm_closed_32();
+        let x_2 = c_l_lean_meta_sym_arith_instmonadcommringnormm_closed_6();
+        let x_3 = c_l_lean_meta_sym_arith_instmonadcommringnormm_closed_26();
+        f_l_lean_instmonadquotationofmonadfunctorofmonadlift_redarg(
+            x_3.clone(),
+            x_2.clone(),
+            x_1.clone(),
+        )
+    });
+    V.get().clone()
+}
+
+/// `Lean.Meta.Sym.Arith.instMonadCommRingNormM._closed_34`
+pub fn c_l_lean_meta_sym_arith_instmonadcommringnormm_closed_34() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_meta_sym_arith_instmonadcommringnormm_closed_7();
+        let x_2 = G_L_LEAN_META_INSTADDMESSAGECONTEXTMETAM.get().clone();
+        lean_obj::Value::into_obj(p_l_lean_instaddmessagecontextofmonadlift_redarg_lam_0_2(
+            x_2.clone(),
+            x_1.clone(),
+        ))
+    });
+    V.get().clone()
+}
+
+/// `Lean.Meta.Sym.Arith.instMonadCommRingNormM._closed_35`
+pub fn c_l_lean_meta_sym_arith_instmonadcommringnormm_closed_35() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_meta_sym_arith_instmonadcommringnormm_closed_6();
+        let x_2 = c_l_lean_meta_sym_arith_instmonadcommringnormm_closed_34();
+        lean_obj::Value::into_obj(p_l_lean_instaddmessagecontextofmonadlift_redarg_lam_0_2(
+            x_2.clone(),
+            x_1.clone(),
+        ))
+    });
+    V.get().clone()
+}
+
+/// `Lean.Meta.Sym.Arith.instMonadCommRingNormM._closed_36`
+pub fn c_l_lean_meta_sym_arith_instmonadcommringnormm_closed_36() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_meta_sym_arith_instmonadcommringnormm_closed_7();
+        let x_2 = c_l_lean_meta_sym_arith_instmonadcommringnormm_closed_35();
+        lean_obj::Value::into_obj(p_l_lean_instaddmessagecontextofmonadlift_redarg_lam_0_2(
+            x_2.clone(),
+            x_1.clone(),
+        ))
+    });
+    V.get().clone()
+}
+
+/// `Lean.Meta.Sym.Arith.instMonadCommRingNormM._closed_37`
+pub fn c_l_lean_meta_sym_arith_instmonadcommringnormm_closed_37() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_meta_sym_arith_instmonadcommringnormm_closed_6();
+        let x_2 = c_l_lean_meta_sym_arith_instmonadcommringnormm_closed_36();
+        lean_obj::Value::into_obj(p_l_lean_instaddmessagecontextofmonadlift_redarg_lam_0_2(
+            x_2.clone(),
+            x_1.clone(),
+        ))
+    });
+    V.get().clone()
+}
+
+/// `Lean.Meta.Sym.Arith.instMonadCommRingNormM._closed_4`
+pub fn c_l_lean_meta_sym_arith_instmonadcommringnormm_closed_4() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        lean_obj::Value::into_obj(p_l_lean_meta_instmonadmetam_lam_0_boxed_0())
+    });
+    V.get().clone()
+}
+
+/// `Lean.Meta.Sym.Arith.instMonadCommRingNormM._closed_5`
+pub fn c_l_lean_meta_sym_arith_instmonadcommringnormm_closed_5() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        lean_obj::Value::into_obj(p_l_lean_meta_instmonadmetam_lam_1_boxed_0())
+    });
+    V.get().clone()
+}
+
+/// `Lean.Meta.Sym.Arith.instMonadCommRingNormM._closed_6`
+pub fn c_l_lean_meta_sym_arith_instmonadcommringnormm_closed_6() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        lean_obj::Value::into_obj(p_l_readert_instmonadlift_redarg_lam_0_boxed_0())
+    });
+    V.get().clone()
+}
+
+/// `Lean.Meta.Sym.Arith.instMonadCommRingNormM._closed_7`
+pub fn c_l_lean_meta_sym_arith_instmonadcommringnormm_closed_7() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        lean_obj::Value::into_obj(p_l_statereft_x27_lift_boxed_3(
+            lean_obj::Obj::boxed(0),
+            lean_obj::Obj::boxed(0),
+            lean_obj::Obj::boxed(0),
+        ))
+    });
+    V.get().clone()
+}
+
+/// `Lean.Meta.Sym.Arith.instMonadCommRingNormM._closed_8`
+pub fn c_l_lean_meta_sym_arith_instmonadcommringnormm_closed_8() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = G_L_LEAN_INSTMONADEXCEPTOFEXCEPTIONCOREM.get().clone();
+        lean_obj::Value::into_obj(p_l_statereft_x27_instmonadexceptof_redarg_lam_0_boxed_1(
+            x_1.clone(),
+        ))
+    });
+    V.get().clone()
+}
+
+/// `Lean.Meta.Sym.Arith.instMonadCommRingNormM._closed_9`
+pub fn c_l_lean_meta_sym_arith_instmonadcommringnormm_closed_9() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = G_L_LEAN_INSTMONADEXCEPTOFEXCEPTIONCOREM.get().clone();
+        lean_obj::Value::into_obj(p_l_statereft_x27_instmonadexceptof_redarg_lam_2_1(
+            x_1.clone(),
+        ))
+    });
+    V.get().clone()
+}
+
+/// `Lean.Meta.Sym.Arith.instMonadCommSemiringNormM`
+pub fn c_l_lean_meta_sym_arith_instmonadcommsemiringnormm() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_meta_sym_arith_instmonadcommringnormm_closed_1();
+        let x_2 = x_1.ctor().expect("a constructor object").field(0).clone();
+        let x_3 = x_2.ctor().expect("a constructor object").field(0).clone();
+        let x_4 = x_2.ctor().expect("a constructor object").field(2).clone();
+        let x_5 = x_2.ctor().expect("a constructor object").field(3).clone();
+        let x_6 = x_2.ctor().expect("a constructor object").field(4).clone();
+        let x_7 = c_l_lean_meta_sym_arith_instmonadcommringnormm_closed_2();
+        let x_8 = c_l_lean_meta_sym_arith_instmonadcommringnormm_closed_3();
+        let x_9 =
+            lean_obj::Value::into_obj(p_l_readert_instfunctorofmonad_redarg_lam_0_1(x_3.clone()));
+        let x_10 =
+            lean_obj::Value::into_obj(p_l_readert_instfunctorofmonad_redarg_lam_1_1(x_3.clone()));
+        let x_11 = lean_obj::Obj::new_ctor(0, [x_9.clone(), x_10.clone()], 0).finish();
+        let x_12 = lean_obj::Value::into_obj(p_l_readert_instapplicativeofmonad_redarg_lam_1_1(
+            x_6.clone(),
+        ));
+        let x_13 = lean_obj::Value::into_obj(p_l_readert_instapplicativeofmonad_redarg_lam_3_1(
+            x_5.clone(),
+        ));
+        let x_14 = lean_obj::Value::into_obj(p_l_readert_instapplicativeofmonad_redarg_lam_4_1(
+            x_4.clone(),
+        ));
+        let x_15 = lean_obj::Obj::new_ctor(
+            0,
+            [
+                x_11.clone(),
+                x_7.clone(),
+                x_14.clone(),
+                x_13.clone(),
+                x_12.clone(),
+            ],
+            0,
+        )
+        .finish();
+        let x_16 = lean_obj::Obj::new_ctor(0, [x_15.clone(), x_8.clone()], 0).finish();
+        let x_17 = f_l_statereft_x27_instmonad_redarg(x_16.clone());
+        let x_18 = x_17.ctor().expect("a constructor object").field(0).clone();
+        let _x_19 = lean_obj::Obj::boxed(0);
+        let x_21 = x_18.ctor().expect("a constructor object").field(0).clone();
+        let x_22 = x_18.ctor().expect("a constructor object").field(2).clone();
+        let x_23 = x_18.ctor().expect("a constructor object").field(3).clone();
+        let x_24 = x_18.ctor().expect("a constructor object").field(4).clone();
+        let _x_25 = lean_obj::Obj::boxed(0);
+        let x_27 = c_l_lean_meta_sym_arith_instmonadcommringnormm_closed_4();
+        let x_28 = c_l_lean_meta_sym_arith_instmonadcommringnormm_closed_5();
+        let x_29 =
+            lean_obj::Value::into_obj(p_l_readert_instfunctorofmonad_redarg_lam_0_1(x_21.clone()));
+        let x_30 =
+            lean_obj::Value::into_obj(p_l_readert_instfunctorofmonad_redarg_lam_1_1(x_21.clone()));
+        let x_31 = lean_obj::Obj::new_ctor(0, [x_29.clone(), x_30.clone()], 0).finish();
+        let x_32 = lean_obj::Value::into_obj(p_l_readert_instapplicativeofmonad_redarg_lam_1_1(
+            x_24.clone(),
+        ));
+        let x_33 = lean_obj::Value::into_obj(p_l_readert_instapplicativeofmonad_redarg_lam_3_1(
+            x_23.clone(),
+        ));
+        let x_34 = lean_obj::Value::into_obj(p_l_readert_instapplicativeofmonad_redarg_lam_4_1(
+            x_22.clone(),
+        ));
+        let x_54 = lean_obj::Obj::new_ctor(
+            0,
+            [
+                x_31.clone(),
+                x_27.clone(),
+                x_34.clone(),
+                x_33.clone(),
+                x_32.clone(),
+            ],
+            0,
+        )
+        .finish();
+        let x_35 = x_54.clone();
+        let x_53 = lean_obj::Obj::new_ctor(0, [x_35.clone(), x_28.clone()], 0).finish();
+        let x_36 = x_53.clone();
+        let x_37 = f_l_statereft_x27_instmonad_redarg(x_36.clone());
+        let x_38 = f_l_readert_instmonad_redarg(x_37.clone());
+        let x_39 = f_l_statereft_x27_instmonad_redarg(x_38.clone());
+        let x_40 = f_l_readert_instmonad_redarg(x_39.clone());
+        let x_41 = c_l_lean_meta_sym_arith_instmonadcommringnormm_closed_25();
+        let x_42 = c_l_lean_meta_sym_arith_instmonadcommringnormm_closed_33();
+        let x_43 = x_42.ctor().expect("a constructor object").field(0).clone();
+        let x_44 = G_L_LEAN_META_SYM_ARITH_INSTINHABITEDCOMMSEMIRING_DEFAULT
+            .get()
+            .clone();
+        let x_45 = c_l_lean_meta_sym_arith_instmonadcommringnormm_closed_37();
+        let x_46 = f_l_lean_instadderrormessagecontextofaddmessagecontextofmonad_redarg(
+            x_45.clone(),
+            x_40.clone(),
+        );
+        let x_47 =
+            lean_obj::Obj::new_ctor(0, [x_41.clone(), x_43.clone(), x_46.clone()], 0).finish();
+        let x_48 = lean_obj::Value::into_obj(
+            p_l_lean_meta_sym_arith_instmonadcommsemiringnormm_lam_0_boxed_3(
+                x_44.clone(),
+                x_40.clone(),
+                x_47.clone(),
+            ),
+        );
+        let x_49 = lean_obj::Value::into_obj(
+            p_l_lean_meta_sym_arith_instmonadcommsemiringnormm_lam_2_boxed_2(
+                x_40.clone(),
+                x_47.clone(),
+            ),
+        );
+        let x_50 = lean_obj::Value::into_obj(p_l_lean_meta_sym_arith_getkind_boxed_0());
+        let x_51 = lean_obj::Value::into_obj(p_l_readert_bind_boxed_7(
+            lean_obj::Obj::boxed(0),
+            lean_obj::Obj::boxed(0),
+            x_39.clone(),
+            lean_obj::Obj::boxed(0),
+            lean_obj::Obj::boxed(0),
+            x_50.clone(),
+            x_48.clone(),
+        ));
+        lean_obj::Obj::new_ctor(0, [x_51.clone(), x_49.clone()], 0).finish()
+    });
+    V.get().clone()
+}
+
 /// `Lean.Meta.Sym.Arith.instMonadGetVarNormM`
 pub fn c_l_lean_meta_sym_arith_instmonadgetvarnormm() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
@@ -161,6 +861,254 @@ pub fn c_l_lean_meta_sym_arith_instmonadmkvarnormm_closed_2() -> lean_obj::Obj {
             x_2.clone(),
             x_1.clone(),
         ))
+    });
+    V.get().clone()
+}
+
+/// `Lean.Meta.Sym.Arith.instMonadRingNormM`
+pub fn c_l_lean_meta_sym_arith_instmonadringnormm() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_meta_sym_arith_instmonadcommringnormm_closed_1();
+        let x_2 = x_1.ctor().expect("a constructor object").field(0).clone();
+        let x_3 = x_2.ctor().expect("a constructor object").field(0).clone();
+        let x_4 = x_2.ctor().expect("a constructor object").field(2).clone();
+        let x_5 = x_2.ctor().expect("a constructor object").field(3).clone();
+        let x_6 = x_2.ctor().expect("a constructor object").field(4).clone();
+        let x_7 = c_l_lean_meta_sym_arith_instmonadcommringnormm_closed_2();
+        let x_8 = c_l_lean_meta_sym_arith_instmonadcommringnormm_closed_3();
+        let x_9 =
+            lean_obj::Value::into_obj(p_l_readert_instfunctorofmonad_redarg_lam_0_1(x_3.clone()));
+        let x_10 =
+            lean_obj::Value::into_obj(p_l_readert_instfunctorofmonad_redarg_lam_1_1(x_3.clone()));
+        let x_11 = lean_obj::Obj::new_ctor(0, [x_9.clone(), x_10.clone()], 0).finish();
+        let x_12 = lean_obj::Value::into_obj(p_l_readert_instapplicativeofmonad_redarg_lam_1_1(
+            x_6.clone(),
+        ));
+        let x_13 = lean_obj::Value::into_obj(p_l_readert_instapplicativeofmonad_redarg_lam_3_1(
+            x_5.clone(),
+        ));
+        let x_14 = lean_obj::Value::into_obj(p_l_readert_instapplicativeofmonad_redarg_lam_4_1(
+            x_4.clone(),
+        ));
+        let x_15 = lean_obj::Obj::new_ctor(
+            0,
+            [
+                x_11.clone(),
+                x_7.clone(),
+                x_14.clone(),
+                x_13.clone(),
+                x_12.clone(),
+            ],
+            0,
+        )
+        .finish();
+        let x_16 = lean_obj::Obj::new_ctor(0, [x_15.clone(), x_8.clone()], 0).finish();
+        let x_17 = f_l_statereft_x27_instmonad_redarg(x_16.clone());
+        let x_18 = x_17.ctor().expect("a constructor object").field(0).clone();
+        let _x_19 = lean_obj::Obj::boxed(0);
+        let x_21 = x_18.ctor().expect("a constructor object").field(0).clone();
+        let x_22 = x_18.ctor().expect("a constructor object").field(2).clone();
+        let x_23 = x_18.ctor().expect("a constructor object").field(3).clone();
+        let x_24 = x_18.ctor().expect("a constructor object").field(4).clone();
+        let _x_25 = lean_obj::Obj::boxed(0);
+        let x_27 = c_l_lean_meta_sym_arith_instmonadcommringnormm_closed_4();
+        let x_28 = c_l_lean_meta_sym_arith_instmonadcommringnormm_closed_5();
+        let x_29 =
+            lean_obj::Value::into_obj(p_l_readert_instfunctorofmonad_redarg_lam_0_1(x_21.clone()));
+        let x_30 =
+            lean_obj::Value::into_obj(p_l_readert_instfunctorofmonad_redarg_lam_1_1(x_21.clone()));
+        let x_31 = lean_obj::Obj::new_ctor(0, [x_29.clone(), x_30.clone()], 0).finish();
+        let x_32 = lean_obj::Value::into_obj(p_l_readert_instapplicativeofmonad_redarg_lam_1_1(
+            x_24.clone(),
+        ));
+        let x_33 = lean_obj::Value::into_obj(p_l_readert_instapplicativeofmonad_redarg_lam_3_1(
+            x_23.clone(),
+        ));
+        let x_34 = lean_obj::Value::into_obj(p_l_readert_instapplicativeofmonad_redarg_lam_4_1(
+            x_22.clone(),
+        ));
+        let x_55 = lean_obj::Obj::new_ctor(
+            0,
+            [
+                x_31.clone(),
+                x_27.clone(),
+                x_34.clone(),
+                x_33.clone(),
+                x_32.clone(),
+            ],
+            0,
+        )
+        .finish();
+        let x_35 = x_55.clone();
+        let x_54 = lean_obj::Obj::new_ctor(0, [x_35.clone(), x_28.clone()], 0).finish();
+        let x_36 = x_54.clone();
+        let x_37 = f_l_statereft_x27_instmonad_redarg(x_36.clone());
+        let x_38 = f_l_readert_instmonad_redarg(x_37.clone());
+        let x_39 = f_l_statereft_x27_instmonad_redarg(x_38.clone());
+        let x_40 = f_l_readert_instmonad_redarg(x_39.clone());
+        let x_41 = c_l_lean_meta_sym_arith_instmonadcommringnormm_closed_25();
+        let x_42 = c_l_lean_meta_sym_arith_instmonadcommringnormm_closed_33();
+        let x_43 = x_42.ctor().expect("a constructor object").field(0).clone();
+        let x_44 = G_L_LEAN_META_SYM_ARITH_INSTINHABITEDCOMMRING_DEFAULT
+            .get()
+            .clone();
+        let x_45 = G_L_LEAN_META_SYM_ARITH_INSTINHABITEDRING_DEFAULT
+            .get()
+            .clone();
+        let x_46 = c_l_lean_meta_sym_arith_instmonadcommringnormm_closed_37();
+        let x_47 = f_l_lean_instadderrormessagecontextofaddmessagecontextofmonad_redarg(
+            x_46.clone(),
+            x_40.clone(),
+        );
+        let x_48 =
+            lean_obj::Obj::new_ctor(0, [x_41.clone(), x_43.clone(), x_47.clone()], 0).finish();
+        let x_49 =
+            lean_obj::Value::into_obj(p_l_lean_meta_sym_arith_instmonadringnormm_lam_0_boxed_4(
+                x_44.clone(),
+                x_45.clone(),
+                x_40.clone(),
+                x_48.clone(),
+            ));
+        let x_50 = lean_obj::Value::into_obj(
+            p_l_lean_meta_sym_arith_instmonadringnormm_lam_3_boxed_2(x_40.clone(), x_48.clone()),
+        );
+        let x_51 = lean_obj::Value::into_obj(p_l_lean_meta_sym_arith_getkind_boxed_0());
+        let x_52 = lean_obj::Value::into_obj(p_l_readert_bind_boxed_7(
+            lean_obj::Obj::boxed(0),
+            lean_obj::Obj::boxed(0),
+            x_39.clone(),
+            lean_obj::Obj::boxed(0),
+            lean_obj::Obj::boxed(0),
+            x_51.clone(),
+            x_49.clone(),
+        ));
+        lean_obj::Obj::new_ctor(0, [x_52.clone(), x_50.clone()], 0).finish()
+    });
+    V.get().clone()
+}
+
+/// `Lean.Meta.Sym.Arith.instMonadSemiringNormM`
+pub fn c_l_lean_meta_sym_arith_instmonadsemiringnormm() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_meta_sym_arith_instmonadcommringnormm_closed_1();
+        let x_2 = x_1.ctor().expect("a constructor object").field(0).clone();
+        let x_3 = x_2.ctor().expect("a constructor object").field(0).clone();
+        let x_4 = x_2.ctor().expect("a constructor object").field(2).clone();
+        let x_5 = x_2.ctor().expect("a constructor object").field(3).clone();
+        let x_6 = x_2.ctor().expect("a constructor object").field(4).clone();
+        let x_7 = c_l_lean_meta_sym_arith_instmonadcommringnormm_closed_2();
+        let x_8 = c_l_lean_meta_sym_arith_instmonadcommringnormm_closed_3();
+        let x_9 =
+            lean_obj::Value::into_obj(p_l_readert_instfunctorofmonad_redarg_lam_0_1(x_3.clone()));
+        let x_10 =
+            lean_obj::Value::into_obj(p_l_readert_instfunctorofmonad_redarg_lam_1_1(x_3.clone()));
+        let x_11 = lean_obj::Obj::new_ctor(0, [x_9.clone(), x_10.clone()], 0).finish();
+        let x_12 = lean_obj::Value::into_obj(p_l_readert_instapplicativeofmonad_redarg_lam_1_1(
+            x_6.clone(),
+        ));
+        let x_13 = lean_obj::Value::into_obj(p_l_readert_instapplicativeofmonad_redarg_lam_3_1(
+            x_5.clone(),
+        ));
+        let x_14 = lean_obj::Value::into_obj(p_l_readert_instapplicativeofmonad_redarg_lam_4_1(
+            x_4.clone(),
+        ));
+        let x_15 = lean_obj::Obj::new_ctor(
+            0,
+            [
+                x_11.clone(),
+                x_7.clone(),
+                x_14.clone(),
+                x_13.clone(),
+                x_12.clone(),
+            ],
+            0,
+        )
+        .finish();
+        let x_16 = lean_obj::Obj::new_ctor(0, [x_15.clone(), x_8.clone()], 0).finish();
+        let x_17 = f_l_statereft_x27_instmonad_redarg(x_16.clone());
+        let x_18 = x_17.ctor().expect("a constructor object").field(0).clone();
+        let _x_19 = lean_obj::Obj::boxed(0);
+        let x_21 = x_18.ctor().expect("a constructor object").field(0).clone();
+        let x_22 = x_18.ctor().expect("a constructor object").field(2).clone();
+        let x_23 = x_18.ctor().expect("a constructor object").field(3).clone();
+        let x_24 = x_18.ctor().expect("a constructor object").field(4).clone();
+        let _x_25 = lean_obj::Obj::boxed(0);
+        let x_27 = c_l_lean_meta_sym_arith_instmonadcommringnormm_closed_4();
+        let x_28 = c_l_lean_meta_sym_arith_instmonadcommringnormm_closed_5();
+        let x_29 =
+            lean_obj::Value::into_obj(p_l_readert_instfunctorofmonad_redarg_lam_0_1(x_21.clone()));
+        let x_30 =
+            lean_obj::Value::into_obj(p_l_readert_instfunctorofmonad_redarg_lam_1_1(x_21.clone()));
+        let x_31 = lean_obj::Obj::new_ctor(0, [x_29.clone(), x_30.clone()], 0).finish();
+        let x_32 = lean_obj::Value::into_obj(p_l_readert_instapplicativeofmonad_redarg_lam_1_1(
+            x_24.clone(),
+        ));
+        let x_33 = lean_obj::Value::into_obj(p_l_readert_instapplicativeofmonad_redarg_lam_3_1(
+            x_23.clone(),
+        ));
+        let x_34 = lean_obj::Value::into_obj(p_l_readert_instapplicativeofmonad_redarg_lam_4_1(
+            x_22.clone(),
+        ));
+        let x_55 = lean_obj::Obj::new_ctor(
+            0,
+            [
+                x_31.clone(),
+                x_27.clone(),
+                x_34.clone(),
+                x_33.clone(),
+                x_32.clone(),
+            ],
+            0,
+        )
+        .finish();
+        let x_35 = x_55.clone();
+        let x_54 = lean_obj::Obj::new_ctor(0, [x_35.clone(), x_28.clone()], 0).finish();
+        let x_36 = x_54.clone();
+        let x_37 = f_l_statereft_x27_instmonad_redarg(x_36.clone());
+        let x_38 = f_l_readert_instmonad_redarg(x_37.clone());
+        let x_39 = f_l_statereft_x27_instmonad_redarg(x_38.clone());
+        let x_40 = f_l_readert_instmonad_redarg(x_39.clone());
+        let x_41 = c_l_lean_meta_sym_arith_instmonadcommringnormm_closed_25();
+        let x_42 = c_l_lean_meta_sym_arith_instmonadcommringnormm_closed_33();
+        let x_43 = x_42.ctor().expect("a constructor object").field(0).clone();
+        let x_44 = G_L_LEAN_META_SYM_ARITH_INSTINHABITEDCOMMSEMIRING_DEFAULT
+            .get()
+            .clone();
+        let x_45 = G_L_LEAN_META_SYM_ARITH_INSTINHABITEDSEMIRING_DEFAULT
+            .get()
+            .clone();
+        let x_46 = c_l_lean_meta_sym_arith_instmonadcommringnormm_closed_37();
+        let x_47 = f_l_lean_instadderrormessagecontextofaddmessagecontextofmonad_redarg(
+            x_46.clone(),
+            x_40.clone(),
+        );
+        let x_48 =
+            lean_obj::Obj::new_ctor(0, [x_41.clone(), x_43.clone(), x_47.clone()], 0).finish();
+        let x_49 = lean_obj::Value::into_obj(
+            p_l_lean_meta_sym_arith_instmonadsemiringnormm_lam_0_boxed_4(
+                x_44.clone(),
+                x_45.clone(),
+                x_40.clone(),
+                x_48.clone(),
+            ),
+        );
+        let x_50 = lean_obj::Value::into_obj(
+            p_l_lean_meta_sym_arith_instmonadsemiringnormm_lam_3_boxed_2(
+                x_40.clone(),
+                x_48.clone(),
+            ),
+        );
+        let x_51 = lean_obj::Value::into_obj(p_l_lean_meta_sym_arith_getkind_boxed_0());
+        let x_52 = lean_obj::Value::into_obj(p_l_readert_bind_boxed_7(
+            lean_obj::Obj::boxed(0),
+            lean_obj::Obj::boxed(0),
+            x_39.clone(),
+            lean_obj::Obj::boxed(0),
+            lean_obj::Obj::boxed(0),
+            x_51.clone(),
+            x_49.clone(),
+        ));
+        lean_obj::Obj::new_ctor(0, [x_52.clone(), x_50.clone()], 0).finish()
     });
     V.get().clone()
 }

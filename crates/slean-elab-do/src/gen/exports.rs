@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: f524f42b0572bd62
+//! ports.txt fingerprint: b7dfd2b2c3befdb5
 
 lean_obj::export! {
     module lean_elab_builtindo = "Lean.Elab.BuiltinDo";
@@ -1858,6 +1858,11 @@ lean_obj::export! {
         fn l___private_Lean_Elab_Do_Switch_0__Lean_Elab_Term_initFn_00___x40_Lean_Elab_Do_Switch_1835640568____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
         boxed l___private_Lean_Elab_Do_Switch_0__Lean_Elab_Term_initFn_00___x40_Lean_Elab_Do_Switch_1835640568____hygCtx___hyg_4____boxed;
     }
+}
+
+lean_obj::export! {
+    pending lean_elab_do_basic_pending;
+    global l_Lean_Elab_Do_instToMessageDataMutVar = crate::gen_constants::c_l_lean_elab_do_insttomessagedatamutvar;
 }
 
 lean_obj::export! {

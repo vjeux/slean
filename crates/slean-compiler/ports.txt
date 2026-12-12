@@ -2712,11 +2712,14 @@ Lean.Compiler.LCNF.ToLCNF.instInhabitedElement.default = derived::lean_compiler_
 # ---- generated constants: `cargo xtask abi-gen --constants` (spec 016 FR46); do not edit ----
 Lean.Compiler.LCNF.instToStringPurity = gen_constants::c_l_lean_compiler_lcnf_insttostringpurity
 Lean.Compiler.LCNF.CSE.instMonadFVarSubstStateMPure = gen_constants::c_l_lean_compiler_lcnf_cse_instmonadfvarsubststatempure
+Lean.Compiler.LCNF.CSE.instMonadFVarSubstMPureFalse = gen_constants::c_l_lean_compiler_lcnf_cse_instmonadfvarsubstmpurefalse
 Lean.Compiler.LCNF.Pass.phaseInv._autoParam = gen_constants::c_l_lean_compiler_lcnf_pass_phaseinv_autoparam
 Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_97._boxed_const_1 = gen_constants::c_l_lean_compiler_lcnf_simp_constantfold_arithmeticfolders_closed_97_boxed_const_1
 Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_153._boxed_const_1 = gen_constants::c_l_lean_compiler_lcnf_simp_constantfold_arithmeticfolders_closed_153_boxed_const_1
 Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_157._boxed_const_1 = gen_constants::c_l_lean_compiler_lcnf_simp_constantfold_arithmeticfolders_closed_157_boxed_const_1
+Lean.Compiler.LCNF.Simp.instMonadSimpM = gen_constants::c_l_lean_compiler_lcnf_simp_instmonadsimpm
 Lean.Compiler.LCNF.simpCase = gen_constants::c_l_lean_compiler_lcnf_simpcase
+_private.Lean.Compiler.LCNF.Specialize.0.Lean.Compiler.LCNF.Specialize.instMonadScopeSpecializeM = gen_constants::c_l_private_lean_compiler_lcnf_specialize_0_lean_compiler_lcnf_specialize_instmonadscopespecializem
 Lean.Compiler.LCNF.toposortPass = gen_constants::c_l_lean_compiler_lcnf_toposortpass
 Lean.Compiler.term◾ = gen_constants::c_l_lean_compiler_term_u25fe
 Lean.Compiler.LCNF.checkTemplateVisibility = gen_constants::c_l_lean_compiler_lcnf_checktemplatevisibility
