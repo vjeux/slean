@@ -537,3 +537,114 @@ pub fn inst_to_snapshot_tree_body_processed_snapshot() -> lean_obj::Obj {
     })
     .into_obj()
 }
+
+// The `ToSnapshotTree` instances' compiled lambdas (src/Lean/Elab/DefView.lean:55-98) that their
+// generated constants close over: the functions `toSnapshotTreeM` maps over the children, each
+// applied to the transformation context (the reader's), and the trees' builders.
+
+/// `xs.mapM g` in the instances' reader monad (`inst`), run on the context `ctx`.
+fn map_children(
+    inst: &lean_obj::Obj,
+    g: &lean_obj::Obj,
+    xs: lean_obj::Obj,
+    ctx: &lean_obj::Obj,
+) -> lean_obj::Obj {
+    use lean_obj::{LArray, Obj, Value};
+    let xs = LArray::<lean_types::init::core::NonScalar>::from_obj(xs);
+    let n = xs.len();
+    let act: Obj = lean_calls::init::data::array::basic::map_m_unsafe_map::<Obj>(
+        lean_types::init::prelude::Monad::from_obj(inst.clone()),
+        g.clone(),
+        n,
+        0,
+        xs,
+    );
+    lean_obj::closure::Closure::from_obj(act).apply1(ctx.clone())
+}
+
+/// `SnapshotTree.mk element children`.
+fn snapshot_tree(element: lean_obj::Obj, children: lean_obj::Obj) -> lean_obj::Obj {
+    lean_obj::Obj::new_ctor(0, [element, children], 0).finish()
+}
+
+/// `instToSnapshotTreeDefsParsedSnapshot._lam_0 f d ctx`: the definition's
+/// `headerProcessedSnap.transformWith f`.
+pub fn defs_parsed_snapshot_lam_0(
+    f: lean_obj::Obj,
+    d: lean_obj::Obj,
+    ctx: &lean_obj::Obj,
+) -> lean_obj::Obj {
+    let task = d.ctor().expect("a DefParsed").field(1).clone();
+    snapshot_task_transform_with(task, f, ctx)
+}
+
+/// `instToSnapshotTreeDefsParsedSnapshot._lam_1 inst g s ctx`: `⟨s.toSnapshot.transform, s.defs.mapM g⟩`.
+pub fn defs_parsed_snapshot_lam_1(
+    inst: lean_obj::Obj,
+    g: lean_obj::Obj,
+    s: lean_obj::Obj,
+    ctx: &lean_obj::Obj,
+) -> lean_obj::Obj {
+    let c = s.ctor().expect("a DefsParsedSnapshot");
+    let element = snapshot_transform(c.field(0).clone(), ctx);
+    let children = map_children(&inst, &g, c.field(1).clone(), ctx);
+    snapshot_tree(element, children)
+}
+
+/// `instToSnapshotTreeHeaderProcessedSnapshot._lam_0 f t ctx`: `t.transformWith f`.
+pub fn header_processed_snapshot_lam_0(
+    f: lean_obj::Obj,
+    t: lean_obj::Obj,
+    ctx: &lean_obj::Obj,
+) -> lean_obj::Obj {
+    snapshot_task_transform_with(t, f, ctx)
+}
+
+/// `instToSnapshotTreeHeaderProcessedSnapshot._lam_2 inst g f h s ctx`: `⟨s.toSnapshot.transform,
+/// (s.tacSnap?.toArray.mapM g) ++ #[s.bodySnap.transformWith f] ++ (s.moreSnaps.mapM h)⟩`.
+pub fn header_processed_snapshot_lam_2(
+    inst: lean_obj::Obj,
+    g: lean_obj::Obj,
+    f: lean_obj::Obj,
+    h: lean_obj::Obj,
+    s: lean_obj::Obj,
+    ctx: &lean_obj::Obj,
+) -> lean_obj::Obj {
+    use lean_obj::{LArray, Obj, Value};
+    let c = s.ctor().expect("a HeaderProcessedSnapshot");
+    let element = snapshot_transform(c.field(0).clone(), ctx);
+    let tac: Vec<Obj> = match c.field(4).ctor() {
+        Some(some) => vec![some.field(0).clone()],
+        None => Vec::new(),
+    };
+    let tacs = map_children(&inst, &g, LArray::from_vec(tac).into_obj(), ctx);
+    let body = snapshot_task_transform_with(c.field(6).clone(), f, ctx);
+    let more = map_children(&inst, &h, c.field(7).clone(), ctx);
+    let mut children: Vec<Obj> = LArray::<Obj>::from_obj(tacs).iter().cloned().collect();
+    children.push(body);
+    children.extend(LArray::<Obj>::from_obj(more).iter().cloned());
+    snapshot_tree(element, LArray::from_vec(children).into_obj())
+}
+
+/// `instToSnapshotTreeBodyProcessedSnapshot._lam_0 f t ctx`: `t.transformWith f`.
+pub fn body_processed_snapshot_lam_0(
+    f: lean_obj::Obj,
+    t: lean_obj::Obj,
+    ctx: &lean_obj::Obj,
+) -> lean_obj::Obj {
+    snapshot_task_transform_with(t, f, ctx)
+}
+
+/// `instToSnapshotTreeBodyProcessedSnapshot._lam_1 inst g s ctx`: `⟨s.toSnapshot.transform,
+/// s.moreSnaps.mapM g⟩`.
+pub fn body_processed_snapshot_lam_1(
+    inst: lean_obj::Obj,
+    g: lean_obj::Obj,
+    s: lean_obj::Obj,
+    ctx: &lean_obj::Obj,
+) -> lean_obj::Obj {
+    let c = s.ctor().expect("a BodyProcessedSnapshot");
+    let element = snapshot_transform(c.field(0).clone(), ctx);
+    let children = map_children(&inst, &g, c.field(3).clone(), ctx);
+    snapshot_tree(element, children)
+}

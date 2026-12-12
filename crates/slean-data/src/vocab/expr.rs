@@ -1219,3 +1219,14 @@ pub fn app_fn_cleanup(e: Expr) -> Expr {
     let f = o.ctor().expect("an application").field(0);
     super::expr2::cleanup_annotations(Expr::cast_ref(f).clone())
 }
+/// `Expr.getArg!' e i n` (src/Lean/Expr.lean:1301): `getRevArg!' e (n - i - 1)`, `Nat`
+/// subtraction truncating at zero.
+pub fn get_arg_bang_prime(e: &Expr, i: &Nat, n: &Nat) -> Expr {
+    // An index past `u64` names no argument of a real application: `getRevArg!'`'s panic.
+    let r = match (n.to_u64(), i.to_u64()) {
+        (Some(n), Some(i)) => n.saturating_sub(i).saturating_sub(1),
+        (Some(_), None) => 0,
+        (None, _) => u64::MAX,
+    };
+    get_rev_arg_bang_prime(e, Nat::from_u64(r))
+}

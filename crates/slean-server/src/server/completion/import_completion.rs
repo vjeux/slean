@@ -385,32 +385,47 @@ pub fn compute_partial_import_completions(
 /// `Lean.Lsp.ImportCompletion.collectAvailableImportsFromSrcSearchPath` (IO): the modules under
 /// the source search path's directories, in walk order.
 pub fn collect_available_imports_from_src_search_path() -> Result<LArray<Name>, IoError> {
-    // The modules found so far, in an `IO.Ref` the closure captures (spec 003 FR13).
-    let mods: lean_types::init::system::st::Ref<Obj, LArray<Name>> =
-        lean_calls::init::system::st::prim_mk_ref(LArray::new());
+    let mut mods: Vec<Name> = Vec::new();
     for p in lean_calls::lean::util::path::get_src_search_path()?.iter() {
         if !io_calls::is_dir(p) {
             continue;
         }
-        // `fun mod => modify (·.push mod)`.
-        let f = Closure::from_fn_with(vec![mods.clone().into_obj()], 2, |caps, a| {
-            let r = lean_types::init::system::st::Ref::<Obj, LArray<Name>>::cast_ref(&caps[0]);
-            let found: LArray<Name> = lean_calls::init::system::st::r_ref_take(r);
-            let _ = lean_calls::init::system::st::r_ref_put_(
-                r,
-                found.push(Name::from_obj(a[0].clone())),
-            );
-            lean_obj::Obj::new_ctor(0, [Obj::boxed(0)], 0).finish()
-        });
-        let act = lean_calls::lean::util::path::for_each_module_in_dir::<Obj>(
-            io_calls::inst_monad_eio(),
-            prelude_calls::inst_monad_lift_t(),
-            p.clone(),
-            f.into_obj(),
+        modules_in_dir(p, &Name::anonymous(), &mut mods)?;
+    }
+    Ok(LArray::from_vec(mods))
+}
+
+/// `Lean.forEachModuleInDir dir fun mod => modify (·.push mod)` (src/Lean/Util/Path.lean:34): the
+/// modules of the directory's `.lean` files and subdirectories, recursively, in `readDir` order,
+/// each named `pre ++ mod` (a subdirectory's name prefixing its modules, a file's stem one
+/// component).
+fn modules_in_dir(
+    dir: &lean_types::init::system::file_path::FilePath,
+    pre: &Name,
+    out: &mut Vec<Name>,
+) -> Result<(), IoError> {
+    use lean_types::init::prelude::NameApi as _;
+    use lean_types::init::system::file_path::FilePathApi as _;
+    use lean_types::init::system::io::DirEntryApi as _;
+    for entry in lean_calls::init::system::io::read_dir(dir)?.iter() {
+        let name = entry.file_name().clone();
+        // `DirEntry.path`: `root / fileName`.
+        let path = lean_calls::init::system::file_path::join(
+            entry.root().clone(),
+            lean_types::init::system::file_path::FilePath::mk(name.clone()),
         );
-        if let Err(e) = support::run_io(&act, vec![]) {
-            return Err(IoError::from_obj(e));
+        if io_calls::is_dir(&path) {
+            modules_in_dir(&path, &Name::str(pre.clone(), name), out)?;
+        } else if lean_calls::init::system::file_path::extension(path.clone())
+            .get()
+            .is_some_and(|e| e.as_str() == "lean")
+        {
+            let stem = lean_calls::init::system::file_path::with_extension(
+                lean_types::init::system::file_path::FilePath::mk(name),
+                &lean_obj::LString::new(""),
+            );
+            out.push(Name::str(pre.clone(), stem.to_string().clone()));
         }
     }
-    Ok(lean_calls::init::system::st::r_ref_get_(&mods))
+    Ok(())
 }

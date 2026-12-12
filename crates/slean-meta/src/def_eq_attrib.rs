@@ -247,16 +247,11 @@ static CORE_MONAD_ERROR: LeanLazy<MonadError<Obj>> = LeanLazy::new(|| {
 /// MetaM`'s `modifyEnv` does.
 fn set_tag(m: &mut MetaM<'_>, attr: &TagAttribute, decl: Name) -> MetaResult<()> {
     use lean_types::lean::meta::basic::StateApi as _;
-    let act = lc::attributes::set_tag::<Obj>(
-        lc::core_m::INST_MONAD_CORE_M.get().clone(),
-        CORE_MONAD_ERROR.get().clone(),
-        lc::core_m::INST_MONAD_ENV_CORE_M.get().clone(),
-        attr.clone(),
-        decl,
-    );
-    Closure::cast_ref(&act)
-        .call(m.inner_mut(), Vec::new())
-        .map_err(Exception::from_obj)?;
+    use slean_core::rt::core_m::CoreOps as _;
+    // slean-env's `TagAttribute.setTag` at `CoreM` (its checks, then `modifyEnv`)
+    slean_env::attributes::tag_attribute_set_tag_check(m.inner_mut(), attr, &decl)?;
+    m.inner_mut()
+        .modify_env(|env| slean_env::attributes::tag_attribute_set_tag_entry(attr, env, &decl));
     let cache = lc::meta::basic::INST_INHABITED_CACHE_DEFAULT.get().clone();
     m.state().update(|s| s.with_cache(cache));
     Ok(())

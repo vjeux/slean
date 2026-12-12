@@ -257,3 +257,34 @@ pub fn visit(
         )
     })
 }
+
+/// `(ForEachExprWhere.visit p f e stopWhenVisited).run' initCache` with Rust callbacks
+/// (`e.forEachWhere p f stopWhenVisited` on a fresh cache): `f` on each subterm satisfying `p`,
+/// once per structurally equal subterm, in `visit`'s order (a subterm satisfying `p` is passed to
+/// `f` before the rest of the traversal; its children are visited unless `stop_when_visited`).
+pub fn for_each_where<E>(
+    e: &Expr,
+    p: impl Fn(&Expr) -> bool,
+    mut f: impl FnMut(&Expr) -> Result<(), E>,
+    stop_when_visited: bool,
+) -> Result<(), E> {
+    let st = init_cache();
+    let mut visited = st.visited().clone();
+    let mut checked = st.checked().clone();
+    drop(st);
+    let mut stack = vec![e.clone()];
+    while let Some(e) = stack.pop() {
+        if visited_slot(&mut visited, &e) {
+            continue;
+        }
+        if p(&e) && !checked_set(&mut checked, &e) {
+            if !stop_when_visited {
+                push_children(&mut stack, &e);
+            }
+            f(&e)?;
+            continue;
+        }
+        push_children(&mut stack, &e);
+    }
+    Ok(())
+}
