@@ -1199,6 +1199,7 @@ lean::core_m::wrap_async
 lean::core_m::wrap_async_as_snapshot
 lean::data::declaration_range::INST_INHABITED_DECLARATION_RANGES
 lean::data::declaration_range::INST_INHABITED_DECLARATION_RANGES_DEFAULT
+lean::data::declaration_range::INST_TO_EXPR_DECLARATION_RANGES
 lean::data::edit_distance::levenshtein
 lean::data::format::INST_TO_FORMAT_DATA_VALUE
 lean::data::format::INST_TO_FORMAT_NAME_LEAN
