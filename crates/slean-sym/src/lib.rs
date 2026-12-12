@@ -14,6 +14,7 @@
 #[path = "gen/derived.rs"]
 pub mod derived;
 pub mod init_globals;
+pub mod sym_m_startup;
 
 #[path = "gen/exports.rs"]
 pub mod exports;

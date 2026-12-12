@@ -1514,6 +1514,9 @@ Lean.Meta.Sym.Simp = module
 Lean.Meta.Tactic.BVDecide.LRAT = module
 Lean.Meta.Tactic.BVDecide.Prover = module
 
+# Sym.SymM's startup code (kernel perf, the all-Rust finish line's init steps)
+_private.Lean.Meta.Sym.SymM.0.Lean.Meta.Sym.initFn._@.Lean.Meta.Sym.SymM.2410647589._hygCtx._hyg.2 = sym_m_startup::init_fn_sym_issues
+_private.Lean.Meta.Sym.SymM.0.Lean.Meta.Sym.initFn._@.Lean.Meta.Sym.SymM.1317853661._hygCtx._hyg.2 = sym_m_startup::init_fn_sym_extensions_ref
 # ---- generated constants: `cargo xtask abi-gen --constants` (spec 016 FR46); do not edit ----
 Lean.Meta.Sym.Arith.instMonadCanonNormM = gen_constants::c_l_lean_meta_sym_arith_instmonadcanonnormm
 Lean.Meta.Sym.Arith.instMonadMkVarNormM = gen_constants::c_l_lean_meta_sym_arith_instmonadmkvarnormm
