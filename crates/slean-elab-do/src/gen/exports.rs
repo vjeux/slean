@@ -611,18 +611,6 @@ lean_obj::export! {
         l_Lean_Elab_Do_DoElemContKind_nonDuplicable_elim___boxed(O, O, O, O) -> O; // Lean.Elab.Do.DoElemContKind.nonDuplicable.elim (boxed)
         l_Lean_Elab_Do_DoElemContKind_nonDuplicable_elim___redArg(O) -> O; // Lean.Elab.Do.DoElemContKind.nonDuplicable.elim._redArg def (@& TObject) : TObject
         l_Lean_Elab_Do_DoElemContKind_nonDuplicable_elim___redArg___boxed(O) -> O; // Lean.Elab.Do.DoElemContKind.nonDuplicable.elim._redArg (boxed)
-        l_Lean_Elab_Do_controlAtTermElabM(O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Do.controlAtTermElabM def (Erased, Object, @& Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Do_controlAtTermElabM___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Do.controlAtTermElabM (boxed)
-        l_Lean_Elab_Do_controlAtTermElabM___redArg(O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Do.controlAtTermElabM._redArg def (Object, @& Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Do_controlAtTermElabM___redArg___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Do.controlAtTermElabM._redArg (boxed)
-        l_Lean_Elab_Do_map1TermElabM(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Do.map1TermElabM def (Erased, Object, Erased, Object, @& Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Do_map1TermElabM___boxed(O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Do.map1TermElabM (boxed)
-        l_Lean_Elab_Do_map1TermElabM___redArg(O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Do.map1TermElabM._redArg def (Object, Object, @& Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Do_map1TermElabM___redArg___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Do.map1TermElabM._redArg (boxed)
-        l_Lean_Elab_Do_mapTermElabM(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Do.mapTermElabM def (Object, Erased, Object, @& Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Do_mapTermElabM___boxed(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Do.mapTermElabM (boxed)
-        l_Lean_Elab_Do_mapTermElabM___redArg(O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Do.mapTermElabM._redArg def (Object, Object, @& Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Do_mapTermElabM___redArg___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Do.mapTermElabM._redArg (boxed)
     ];
     aliases [l_Lean_Elab_Do_instInhabitedDoOps, l_Lean_Elab_Do_instInhabitedDoOps_default];
     globals [l_Lean_Elab_Do_doElemElabAttribute, l_Lean_Elab_Do_experimental_intrinsic, l_Lean_Elab_Do_instInhabitedContInfo, l_Lean_Elab_Do_instInhabitedContInfo_default, l_Lean_Elab_Do_instInhabitedDoElemCont, l_Lean_Elab_Do_instInhabitedDoElemCont_default, l_Lean_Elab_Do_instInhabitedReturnCont, l_Lean_Elab_Do_instInhabitedReturnCont_default, l_Lean_Elab_Do_instToMessageDataMutVar];
@@ -1290,12 +1278,6 @@ lean_obj::export! {
         l_Lean_Elab_Term_Do_ToTerm_Kind_regular_elim___boxed(O, O, O, O) -> O; // Lean.Elab.Term.Do.ToTerm.Kind.regular.elim (boxed)
         l_Lean_Elab_Term_Do_ToTerm_Kind_regular_elim___redArg(O) -> O; // Lean.Elab.Term.Do.ToTerm.Kind.regular.elim._redArg def (@& TObject) : TObject
         l_Lean_Elab_Term_Do_ToTerm_Kind_regular_elim___redArg___boxed(O) -> O; // Lean.Elab.Term.Do.ToTerm.Kind.regular.elim._redArg (boxed)
-        l_Lean_Elab_Term_Do_addFreshJP(O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.Do.addFreshJP def (Object, Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Term_Do_addFreshJP___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.Do.addFreshJP (boxed)
-        l_Lean_Elab_Term_Do_addFreshJP___redArg(O, O, O, O, O) -> O; // Lean.Elab.Term.Do.addFreshJP._redArg def (Object, Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Term_Do_addFreshJP___redArg___boxed(O, O, O, O, O, O) -> O; // Lean.Elab.Term.Do.addFreshJP._redArg (boxed)
-        l_Lean_Elab_Term_Do_annotate(O, O, O, O, O, O) -> O; // Lean.Elab.Term.Do.annotate def (Erased, Object, Object, Object, TObject, TObject) : TObject
-        l_Lean_Elab_Term_Do_annotate___redArg(O, O, O, O, O) -> O; // Lean.Elab.Term.Do.annotate._redArg def (Object, Object, Object, TObject, TObject) : TObject
         l_Lean_Elab_Term_Do_instInhabitedAlt(O, O) -> O; // Lean.Elab.Term.Do.instInhabitedAlt def (Erased, TObject) : Object
         l_Lean_Elab_Term_Do_instInhabitedAltExpr(O, O) -> O; // Lean.Elab.Term.Do.instInhabitedAltExpr def (Erased, TObject) : Object
         l_Lean_Elab_Term_Do_instInhabitedAltExpr___redArg(O) -> O; // Lean.Elab.Term.Do.instInhabitedAltExpr._redArg def (TObject) : Object
@@ -1304,16 +1286,6 @@ lean_obj::export! {
         l_Lean_Elab_Term_Do_instInhabitedAlt___redArg(O) -> O; // Lean.Elab.Term.Do.instInhabitedAlt._redArg def (TObject) : Object
         l_Lean_Elab_Term_Do_instInhabitedAlt_default(O, O) -> O; // Lean.Elab.Term.Do.instInhabitedAlt.default def (Erased, TObject) : Object
         l_Lean_Elab_Term_Do_instInhabitedAlt_default___redArg(O) -> O; // Lean.Elab.Term.Do.instInhabitedAlt.default._redArg def (TObject) : Object
-        l_Lean_Elab_Term_Do_mkAuxDeclFor(O, O, O, O, O) -> O; // Lean.Elab.Term.Do.mkAuxDeclFor def (Erased, Object, Object, TObject, TObject) : TObject
-        l_Lean_Elab_Term_Do_mkAuxDeclFor___redArg(O, O, O, O) -> O; // Lean.Elab.Term.Do.mkAuxDeclFor._redArg def (Object, Object, TObject, TObject) : TObject
-        l_Lean_Elab_Term_Do_mkJmp(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.Do.mkJmp def (TObject, TObject, TObject, Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Term_Do_mkJmp___boxed(O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.Do.mkJmp (boxed)
-        l_Lean_Elab_Term_Do_mkSimpleJmp(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.Do.mkSimpleJmp def (TObject, TObject, Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Term_Do_mkSimpleJmp___boxed(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.Do.mkSimpleJmp (boxed)
-        l_Lean_Elab_Term_Do_mkSimpleJmp___redArg(O, O, O, O, O, O) -> O; // Lean.Elab.Term.Do.mkSimpleJmp._redArg def (TObject, TObject, Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Term_Do_mkSimpleJmp___redArg___boxed(O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.Do.mkSimpleJmp._redArg (boxed)
-        l_Lean_Elab_Term_Do_pullExitPointsAux(O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.Do.pullExitPointsAux def (TObject, Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Term_Do_pullExitPointsAux___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.Do.pullExitPointsAux (boxed)
     ];
     aliases [];
     globals [];
