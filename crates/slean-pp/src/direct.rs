@@ -54,20 +54,41 @@ pub fn register_parenthesizer(c: &Obj, f: DirectParenthesizer) {
         .insert(key(c), f);
 }
 
-/// The body of the formatter closure `c`, if it is a registered persistent one.
+/// The body of the formatter closure `c`, if it is a registered persistent one (found once in the
+/// shared registry, then in this thread's own copy, without a lock).
 pub fn formatter(c: &Obj) -> Option<DirectFormatter> {
-    formatters()
+    thread_local! {
+        static SEEN: std::cell::RefCell<FxHashMap<usize, DirectFormatter>> =
+            std::cell::RefCell::new(FxHashMap::default());
+    }
+    let k = key(c);
+    if let Some(f) = SEEN.with(|s| s.borrow().get(&k).copied()) {
+        return Some(f);
+    }
+    let f = formatters()
         .read()
         .expect("direct formatters")
-        .get(&key(c))
-        .copied()
+        .get(&k)
+        .copied()?;
+    SEEN.with(|s| s.borrow_mut().insert(k, f));
+    Some(f)
 }
 
 /// The body of the parenthesizer closure `c`, if it is a registered persistent one.
 pub fn parenthesizer(c: &Obj) -> Option<DirectParenthesizer> {
-    parenthesizers()
+    thread_local! {
+        static SEEN: std::cell::RefCell<FxHashMap<usize, DirectParenthesizer>> =
+            std::cell::RefCell::new(FxHashMap::default());
+    }
+    let k = key(c);
+    if let Some(f) = SEEN.with(|s| s.borrow().get(&k).copied()) {
+        return Some(f);
+    }
+    let f = parenthesizers()
         .read()
         .expect("direct parenthesizers")
-        .get(&key(c))
-        .copied()
+        .get(&k)
+        .copied()?;
+    SEEN.with(|s| s.borrow_mut().insert(k, f));
+    Some(f)
 }

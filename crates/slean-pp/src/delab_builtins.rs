@@ -3040,8 +3040,30 @@ pub mod entries18 {
 /// `unresolveNameGlobalAvoidingLocals? n₀ (fullNames)` at `DelabM` (src/Lean/ResolveName.lean;
 /// the compiled `delabConst`'s specialization): slean-env's port of the generic declaration over
 /// `MetaM`'s dictionaries, run at the inner `MetaM` (`DelabM` lifts every class it uses from
-/// `MetaM`).
+/// `MetaM`). One delaboration computes each answer once (`crate::delab_memo`).
 fn unresolve_name_global_avoiding_locals_q(
+    m: &mut DelabM<'_>,
+    n: Name,
+    full_names: bool,
+) -> Result<lean_types::Option<Name>, Exception> {
+    use lean_types::lean::core_m::ColdApi as _;
+    use lean_types::lean::meta::basic::ContextApi as _;
+    let objs = {
+        let cold = m.inner().inner().ctx().to_cold();
+        [
+            crate::delab_basic::env(m).into_obj(),
+            m.inner().ctx().lctx().clone().into_obj(),
+            cold.options().clone().into_obj(),
+            cold.curr_namespace().clone().into_obj(),
+            cold.open_decls().clone().into_obj(),
+        ]
+    };
+    crate::delab_memo::unresolve(objs, &n.clone(), full_names, || {
+        unresolve_name_global_avoiding_locals_q_uncached(m, n, full_names)
+    })
+}
+
+fn unresolve_name_global_avoiding_locals_q_uncached(
     m: &mut DelabM<'_>,
     n: Name,
     full_names: bool,

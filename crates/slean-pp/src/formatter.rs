@@ -402,6 +402,29 @@ pub fn orelse_formatter(m: &mut FormatterM<'_>, p1: Obj, p2: Obj) -> FResult<Obj
     }
 }
 
+/// `orelse.formatter p1 p2` over formatters given as Rust code (the generated formatters'
+/// inline arguments: no closure object for either).
+pub fn orelse_formatter_with(
+    m: &mut FormatterM<'_>,
+    p1: &dyn Fn(&mut FormatterM<'_>) -> FResult<()>,
+    p2: &dyn Fn(&mut FormatterM<'_>) -> FResult<()>,
+) -> FResult<()> {
+    let stx = get_cur(m);
+    if kind(&stx) == *CHOICE_KIND.get() {
+        visit_args_with(m, |m| {
+            orelse_formatter_with(m, p1, p2).map(|()| Obj::boxed(0))
+        })
+        .map(drop)
+    } else {
+        or_else(
+            m,
+            |m| p1(m).map(|()| Obj::boxed(0)),
+            |m| p2(m).map(|()| Obj::boxed(0)),
+        )
+        .map(drop)
+    }
+}
+
 /// `recover.formatter fmt`, `recover'.formatter fmt`, `withFn.formatter _ p`,
 /// `withForbiddens.formatter _ p _`, `withoutInfo.formatter p`: the formatter itself.
 pub fn id_formatter(m: &mut FormatterM<'_>, p: Obj) -> FResult<Obj> {

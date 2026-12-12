@@ -167,6 +167,28 @@ impl Ctx<'_> {
             let r1 = self.run(&args[0]);
             return format!("{{ {r2}?; {r1} }}");
         }
+        // `orelse p₁ p₂` (the choice-node case and the backtracking included) through slean-pp's
+        // `orelse_*_with`, its two sides inline Rust closures rather than closure objects.
+        if args.len() == 2
+            && self.is_pp(&args[0])
+            && self.is_pp(&args[1])
+            && let Some(with) = match f {
+                "Lean.PrettyPrinter.Formatter.orelse.formatter" => {
+                    Some("slean_pp::formatter::orelse_formatter_with")
+                }
+                "Lean.PrettyPrinter.Parenthesizer.orelse.parenthesizer" => {
+                    Some("slean_pp::parenthesizer::orelse_parenthesizer_with")
+                }
+                _ => None,
+            }
+        {
+            let m = self.monad();
+            let r1 = self.run(&args[0]);
+            let r2 = self.run(&args[1]);
+            return format!(
+                "{with}(m, &|m: &mut {m}<'_>| -> Result<(), Exception> {{ {r1} }}, &|m: &mut {m}<'_>| -> Result<(), Exception> {{ {r2} }})"
+            );
+        }
         if let Some(l) = self.local.get(f).cloned() {
             if l.arity != args.len() {
                 self.missing

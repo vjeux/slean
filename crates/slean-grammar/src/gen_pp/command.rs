@@ -97,7 +97,7 @@ pub fn command_declaration_formatter(m: &mut FormatterM<'_>) -> Result<(), Excep
     lean_calls::lean::parser::extra::with_cache_formatter(
         m,
         &PP_N0.get().clone(),
-        PP_C23.get().clone(),
+        PP_C3.get().clone(),
     )
     .map(drop)
 }
@@ -114,7 +114,7 @@ pub fn command_initialize_keyword_parenthesizer(
     lean_calls::lean::parser::extra::with_cache_parenthesizer(
         m,
         &PP_N1.get().clone(),
-        PP_C29.get().clone(),
+        PP_C7.get().clone(),
     )
     .map(drop)
 }
@@ -129,7 +129,7 @@ pub fn command_print_formatter(m: &mut FormatterM<'_>) -> Result<(), Exception> 
     lean_calls::lean::parser::extra::with_cache_formatter(
         m,
         &PP_N2.get().clone(),
-        PP_C35.get().clone(),
+        PP_C11.get().clone(),
     )
     .map(drop)
 }
@@ -144,7 +144,7 @@ pub fn command_struct_parent_formatter(m: &mut FormatterM<'_>) -> Result<(), Exc
     lean_calls::lean::parser::extra::with_cache_formatter(
         m,
         &PP_N3.get().clone(),
-        PP_C41.get().clone(),
+        PP_C17.get().clone(),
     )
     .map(drop)
 }
@@ -159,7 +159,7 @@ pub fn term_quot_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(), Excepti
     lean_calls::lean::parser::extra::with_cache_parenthesizer(
         m,
         &PP_N4.get().clone(),
-        PP_C47.get().clone(),
+        PP_C23.get().clone(),
     )
     .map(drop)
 }
@@ -169,7 +169,7 @@ pub fn command_decl_modifiers_formatter(
     m: &mut FormatterM<'_>,
     inline: bool,
 ) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(m, fclo({ let inline = inline.clone(); Box::new(move |m: &mut FormatterM<'_>| lean_calls::lean::parser::extra::mk_antiquot_formatter(m, PP_S0.get().clone(), PP_N5.get().clone(), true, false).map(drop)) }), fclo({ let inline = inline.clone(); Box::new(move |m: &mut FormatterM<'_>| lean_calls::lean::parser::extra::leading_node_formatter(m, PP_N5.get().clone(), &Nat::small(1024), fclo({ let inline = inline.clone(); Box::new(move |m: &mut FormatterM<'_>| { { { { { { lean_calls::lean::parser::extra::optional_formatter(m, fclo({ let inline = inline.clone(); Box::new(move |m: &mut FormatterM<'_>| lean_calls::lean::pretty_printer::formatter::orelse_formatter(m, fclo({ let inline = inline.clone(); Box::new(move |m: &mut FormatterM<'_>| command_partial_formatter(m)) }), fclo({ let inline = inline.clone(); Box::new(move |m: &mut FormatterM<'_>| command_nonrec_formatter(m)) })).map(drop)) })).map(drop)?; lean_calls::lean::parser::extra::optional_formatter(m, fclo({ let inline = inline.clone(); Box::new(move |m: &mut FormatterM<'_>| command_unsafe_formatter(m)) })).map(drop) }?; lean_calls::lean::parser::extra::optional_formatter(m, fclo({ let inline = inline.clone(); Box::new(move |m: &mut FormatterM<'_>| lean_calls::lean::pretty_printer::formatter::orelse_formatter(m, fclo({ let inline = inline.clone(); Box::new(move |m: &mut FormatterM<'_>| command_meta_formatter(m)) }), fclo({ let inline = inline.clone(); Box::new(move |m: &mut FormatterM<'_>| command_noncomputable_formatter(m)) })).map(drop)) })).map(drop) }?; lean_calls::lean::parser::extra::optional_formatter(m, fclo({ let inline = inline.clone(); Box::new(move |m: &mut FormatterM<'_>| command_protected_formatter(m)) })).map(drop) }?; lean_calls::lean::parser::extra::optional_formatter(m, fclo({ let inline = inline.clone(); Box::new(move |m: &mut FormatterM<'_>| command_visibility_formatter(m)) })).map(drop) }?; lean_calls::lean::parser::extra::optional_formatter(m, fclo({ let inline = inline.clone(); Box::new(move |m: &mut FormatterM<'_>| { if inline.clone() { lean_calls::lean::pretty_printer::formatter::skip_formatter(m).map(drop) } else { lean_calls::lean::parser::extra::pp_dedent_formatter(m, fclo({ let inline = inline.clone(); Box::new(move |m: &mut FormatterM<'_>| lean_calls::lean::parser::extra::pp_line_formatter(m).map(drop)) })).map(drop) }?; lean_calls::lean::parser::term::attributes_formatter(m).map(drop) }) })).map(drop) }?; lean_calls::lean::parser::extra::optional_formatter(m, fclo({ let inline = inline.clone(); Box::new(move |m: &mut FormatterM<'_>| lean_calls::lean::parser::term::doc_comment_formatter(m).map(drop)) })).map(drop) }) })).map(drop)) })).map(drop)
+    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(m, fclo({ let inline = inline.clone(); Box::new(move |m: &mut FormatterM<'_>| lean_calls::lean::parser::extra::mk_antiquot_formatter(m, PP_S0.get().clone(), PP_N5.get().clone(), true, false).map(drop)) }), fclo({ let inline = inline.clone(); Box::new(move |m: &mut FormatterM<'_>| lean_calls::lean::parser::extra::leading_node_formatter(m, PP_N5.get().clone(), &Nat::small(1024), fclo({ let inline = inline.clone(); Box::new(move |m: &mut FormatterM<'_>| { { { { { { lean_calls::lean::parser::extra::optional_formatter(m, fclo({ let inline = inline.clone(); Box::new(move |m: &mut FormatterM<'_>| slean_pp::formatter::orelse_formatter_with(m, &|m: &mut FormatterM<'_>| -> Result<(), Exception> { command_partial_formatter(m) }, &|m: &mut FormatterM<'_>| -> Result<(), Exception> { command_nonrec_formatter(m) })) })).map(drop)?; lean_calls::lean::parser::extra::optional_formatter(m, fclo({ let inline = inline.clone(); Box::new(move |m: &mut FormatterM<'_>| command_unsafe_formatter(m)) })).map(drop) }?; lean_calls::lean::parser::extra::optional_formatter(m, fclo({ let inline = inline.clone(); Box::new(move |m: &mut FormatterM<'_>| slean_pp::formatter::orelse_formatter_with(m, &|m: &mut FormatterM<'_>| -> Result<(), Exception> { command_meta_formatter(m) }, &|m: &mut FormatterM<'_>| -> Result<(), Exception> { command_noncomputable_formatter(m) })) })).map(drop) }?; lean_calls::lean::parser::extra::optional_formatter(m, fclo({ let inline = inline.clone(); Box::new(move |m: &mut FormatterM<'_>| command_protected_formatter(m)) })).map(drop) }?; lean_calls::lean::parser::extra::optional_formatter(m, fclo({ let inline = inline.clone(); Box::new(move |m: &mut FormatterM<'_>| command_visibility_formatter(m)) })).map(drop) }?; lean_calls::lean::parser::extra::optional_formatter(m, fclo({ let inline = inline.clone(); Box::new(move |m: &mut FormatterM<'_>| { if inline.clone() { lean_calls::lean::pretty_printer::formatter::skip_formatter(m).map(drop) } else { lean_calls::lean::parser::extra::pp_dedent_formatter(m, fclo({ let inline = inline.clone(); Box::new(move |m: &mut FormatterM<'_>| lean_calls::lean::parser::extra::pp_line_formatter(m).map(drop)) })).map(drop) }?; lean_calls::lean::parser::term::attributes_formatter(m).map(drop) }) })).map(drop) }?; lean_calls::lean::parser::extra::optional_formatter(m, fclo({ let inline = inline.clone(); Box::new(move |m: &mut FormatterM<'_>| lean_calls::lean::parser::term::doc_comment_formatter(m).map(drop)) })).map(drop) }) })).map(drop)) })).map(drop)
 }
 
 /// `Lean.Parser.Command.assertNotImported.parenthesizer`
@@ -184,7 +184,7 @@ pub fn command_assert_not_imported_parenthesizer(
     lean_calls::lean::parser::extra::with_cache_parenthesizer(
         m,
         &PP_N6.get().clone(),
-        PP_C52.get().clone(),
+        PP_C28.get().clone(),
     )
     .map(drop)
 }
@@ -199,7 +199,7 @@ pub fn command_monotonicity_by_parenthesizer(m: &mut ParenthesizerM<'_>) -> Resu
     lean_calls::lean::parser::extra::with_cache_parenthesizer(
         m,
         &PP_N7.get().clone(),
-        PP_C57.get().clone(),
+        PP_C33.get().clone(),
     )
     .map(drop)
 }
@@ -214,7 +214,7 @@ pub fn command_example_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(), E
     lean_calls::lean::parser::extra::with_cache_parenthesizer(
         m,
         &PP_N8.get().clone(),
-        PP_C62.get().clone(),
+        PP_C38.get().clone(),
     )
     .map(drop)
 }
@@ -229,7 +229,7 @@ pub fn command_contract_decl_val_formatter(m: &mut FormatterM<'_>) -> Result<(),
     lean_calls::lean::parser::extra::with_cache_formatter(
         m,
         &PP_N9.get().clone(),
-        PP_C71.get().clone(),
+        PP_C47.get().clone(),
     )
     .map(drop)
 }
@@ -244,7 +244,7 @@ pub fn command_open_simple_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(
     lean_calls::lean::parser::extra::with_cache_parenthesizer(
         m,
         &PP_N10.get().clone(),
-        PP_C76.get().clone(),
+        PP_C52.get().clone(),
     )
     .map(drop)
 }
@@ -269,7 +269,7 @@ pub fn command_import_path_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(
     lean_calls::lean::parser::extra::with_cache_parenthesizer(
         m,
         &PP_N12.get().clone(),
-        PP_C80.get().clone(),
+        PP_C56.get().clone(),
     )
     .map(drop)
 }
@@ -284,7 +284,7 @@ pub fn command_recommended_spelling_formatter(m: &mut FormatterM<'_>) -> Result<
     lean_calls::lean::parser::extra::with_cache_formatter(
         m,
         &PP_N13.get().clone(),
-        PP_C86.get().clone(),
+        PP_C63.get().clone(),
     )
     .map(drop)
 }
@@ -299,7 +299,7 @@ pub fn command_check_formatter(m: &mut FormatterM<'_>) -> Result<(), Exception> 
     lean_calls::lean::parser::extra::with_cache_formatter(
         m,
         &PP_N14.get().clone(),
-        PP_C90.get().clone(),
+        PP_C67.get().clone(),
     )
     .map(drop)
 }
@@ -319,7 +319,7 @@ pub fn command_recall_cmd_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<()
     lean_calls::lean::parser::extra::with_cache_parenthesizer(
         m,
         &PP_N15.get().clone(),
-        PP_C96.get().clone(),
+        PP_C73.get().clone(),
     )
     .map(drop)
 }
@@ -334,7 +334,7 @@ pub fn command_extends_formatter(m: &mut FormatterM<'_>) -> Result<(), Exception
     lean_calls::lean::parser::extra::with_cache_formatter(
         m,
         &PP_N16.get().clone(),
-        PP_C101.get().clone(),
+        PP_C78.get().clone(),
     )
     .map(drop)
 }
@@ -349,7 +349,7 @@ pub fn command_named_prio_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<()
     lean_calls::lean::parser::extra::with_cache_parenthesizer(
         m,
         &PP_N17.get().clone(),
-        PP_C107.get().clone(),
+        PP_C84.get().clone(),
     )
     .map(drop)
 }
@@ -364,7 +364,7 @@ pub fn command_inductive_formatter(m: &mut FormatterM<'_>) -> Result<(), Excepti
     lean_calls::lean::parser::extra::with_cache_formatter(
         m,
         &PP_N18.get().clone(),
-        PP_C120.get().clone(),
+        PP_C95.get().clone(),
     )
     .map(drop)
 }
@@ -379,7 +379,7 @@ pub fn command_deriving_class_formatter(m: &mut FormatterM<'_>) -> Result<(), Ex
     lean_calls::lean::parser::extra::with_cache_formatter(
         m,
         &PP_N19.get().clone(),
-        PP_C126.get().clone(),
+        PP_C101.get().clone(),
     )
     .map(drop)
 }
@@ -394,7 +394,7 @@ pub fn command_noncomputable_formatter(m: &mut FormatterM<'_>) -> Result<(), Exc
     lean_calls::lean::parser::extra::with_cache_formatter(
         m,
         &PP_N20.get().clone(),
-        PP_C130.get().clone(),
+        PP_C105.get().clone(),
     )
     .map(drop)
 }
@@ -409,7 +409,7 @@ pub fn command_partial_formatter(m: &mut FormatterM<'_>) -> Result<(), Exception
     lean_calls::lean::parser::extra::with_cache_formatter(
         m,
         &PP_N21.get().clone(),
-        PP_C134.get().clone(),
+        PP_C109.get().clone(),
     )
     .map(drop)
 }
@@ -426,7 +426,7 @@ pub fn command_struct_inst_binder_parenthesizer(
     lean_calls::lean::parser::extra::with_cache_parenthesizer(
         m,
         &PP_N22.get().clone(),
-        PP_C140.get().clone(),
+        PP_C115.get().clone(),
     )
     .map(drop)
 }
@@ -441,7 +441,7 @@ pub fn command_class_tk_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(), 
     lean_calls::lean::parser::extra::with_cache_parenthesizer(
         m,
         &PP_N23.get().clone(),
-        PP_C144.get().clone(),
+        PP_C119.get().clone(),
     )
     .map(drop)
 }
@@ -456,7 +456,7 @@ pub fn command_throws_clause_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result
     lean_calls::lean::parser::extra::with_cache_parenthesizer(
         m,
         &PP_N24.get().clone(),
-        PP_C150.get().clone(),
+        PP_C125.get().clone(),
     )
     .map(drop)
 }
@@ -471,7 +471,7 @@ pub fn command_print_sig_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
     lean_calls::lean::parser::extra::with_cache_parenthesizer(
         m,
         &PP_N25.get().clone(),
-        PP_C154.get().clone(),
+        PP_C129.get().clone(),
     )
     .map(drop)
 }
@@ -480,9 +480,9 @@ pub fn command_print_sig_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
 pub fn command_deriving_classes_formatter(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::sep_by1_formatter(
         m,
-        PP_C155.get().clone(),
+        PP_C130.get().clone(),
         PP_S1.get().clone(),
-        PP_C82.get().clone(),
+        PP_C59.get().clone(),
         false,
     )
     .map(drop)
@@ -498,7 +498,7 @@ pub fn command_synth_formatter(m: &mut FormatterM<'_>) -> Result<(), Exception> 
     lean_calls::lean::parser::extra::with_cache_formatter(
         m,
         &PP_N26.get().clone(),
-        PP_C159.get().clone(),
+        PP_C134.get().clone(),
     )
     .map(drop)
 }
@@ -513,7 +513,7 @@ pub fn command_export_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(), Ex
     lean_calls::lean::parser::extra::with_cache_parenthesizer(
         m,
         &PP_N27.get().clone(),
-        PP_C163.get().clone(),
+        PP_C138.get().clone(),
     )
     .map(drop)
 }
@@ -528,14 +528,14 @@ pub fn term_set_option_formatter(m: &mut FormatterM<'_>) -> Result<(), Exception
     lean_calls::lean::parser::extra::with_cache_formatter(
         m,
         &PP_N28.get().clone(),
-        PP_C168.get().clone(),
+        PP_C143.get().clone(),
     )
     .map(drop)
 }
 
 /// `Lean.Parser.Command.optNamedPrio.parenthesizer`
 pub fn command_opt_named_prio_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::optional_parenthesizer(m, PP_C169.get().clone()).map(drop)
+    lean_calls::lean::parser::extra::optional_parenthesizer(m, PP_C144.get().clone()).map(drop)
 }
 
 /// `Lean.Parser.Command.instance.parenthesizer`
@@ -548,7 +548,7 @@ pub fn command_instance_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(), 
     lean_calls::lean::parser::extra::with_cache_parenthesizer(
         m,
         &PP_N29.get().clone(),
-        PP_C175.get().clone(),
+        PP_C150.get().clone(),
     )
     .map(drop)
 }
@@ -563,7 +563,7 @@ pub fn command_with_weak_namespace_formatter(m: &mut FormatterM<'_>) -> Result<(
     lean_calls::lean::parser::extra::with_cache_formatter(
         m,
         &PP_N30.get().clone(),
-        PP_C179.get().clone(),
+        PP_C154.get().clone(),
     )
     .map(drop)
 }
@@ -578,7 +578,7 @@ pub fn command_eval_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(), Exce
     lean_calls::lean::parser::extra::with_cache_parenthesizer(
         m,
         &PP_N31.get().clone(),
-        PP_C183.get().clone(),
+        PP_C158.get().clone(),
     )
     .map(drop)
 }
@@ -588,7 +588,7 @@ pub fn command_decl_modifiers_parenthesizer(
     m: &mut ParenthesizerM<'_>,
     inline: bool,
 ) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(m, pclo({ let inline = inline.clone(); Box::new(move |m: &mut ParenthesizerM<'_>| lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(m, PP_S0.get().clone(), PP_N5.get().clone(), true, false).map(drop)) }), pclo({ let inline = inline.clone(); Box::new(move |m: &mut ParenthesizerM<'_>| lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(m, PP_N5.get().clone(), Nat::small(1024), pclo({ let inline = inline.clone(); Box::new(move |m: &mut ParenthesizerM<'_>| { { { { { { lean_calls::lean::parser::extra::optional_parenthesizer(m, pclo({ let inline = inline.clone(); Box::new(move |m: &mut ParenthesizerM<'_>| lean_calls::lean::pretty_printer::parenthesizer::orelse_parenthesizer(m, pclo({ let inline = inline.clone(); Box::new(move |m: &mut ParenthesizerM<'_>| command_partial_parenthesizer(m)) }), pclo({ let inline = inline.clone(); Box::new(move |m: &mut ParenthesizerM<'_>| command_nonrec_parenthesizer(m)) })).map(drop)) })).map(drop)?; lean_calls::lean::parser::extra::optional_parenthesizer(m, pclo({ let inline = inline.clone(); Box::new(move |m: &mut ParenthesizerM<'_>| command_unsafe_parenthesizer(m)) })).map(drop) }?; lean_calls::lean::parser::extra::optional_parenthesizer(m, pclo({ let inline = inline.clone(); Box::new(move |m: &mut ParenthesizerM<'_>| lean_calls::lean::pretty_printer::parenthesizer::orelse_parenthesizer(m, pclo({ let inline = inline.clone(); Box::new(move |m: &mut ParenthesizerM<'_>| command_meta_parenthesizer(m)) }), pclo({ let inline = inline.clone(); Box::new(move |m: &mut ParenthesizerM<'_>| command_noncomputable_parenthesizer(m)) })).map(drop)) })).map(drop) }?; lean_calls::lean::parser::extra::optional_parenthesizer(m, pclo({ let inline = inline.clone(); Box::new(move |m: &mut ParenthesizerM<'_>| command_protected_parenthesizer(m)) })).map(drop) }?; lean_calls::lean::parser::extra::optional_parenthesizer(m, pclo({ let inline = inline.clone(); Box::new(move |m: &mut ParenthesizerM<'_>| command_visibility_parenthesizer(m)) })).map(drop) }?; lean_calls::lean::parser::extra::optional_parenthesizer(m, pclo({ let inline = inline.clone(); Box::new(move |m: &mut ParenthesizerM<'_>| { if inline.clone() { lean_calls::lean::pretty_printer::parenthesizer::skip_parenthesizer(m).map(drop) } else { lean_calls::lean::parser::extra::pp_dedent_parenthesizer(m, pclo({ let inline = inline.clone(); Box::new(move |m: &mut ParenthesizerM<'_>| lean_calls::lean::parser::extra::pp_line_parenthesizer(m).map(drop)) })).map(drop) }?; lean_calls::lean::parser::term::attributes_parenthesizer(m).map(drop) }) })).map(drop) }?; lean_calls::lean::parser::extra::optional_parenthesizer(m, pclo({ let inline = inline.clone(); Box::new(move |m: &mut ParenthesizerM<'_>| lean_calls::lean::parser::term::doc_comment_parenthesizer(m).map(drop)) })).map(drop) }) })).map(drop)) })).map(drop)
+    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(m, pclo({ let inline = inline.clone(); Box::new(move |m: &mut ParenthesizerM<'_>| lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(m, PP_S0.get().clone(), PP_N5.get().clone(), true, false).map(drop)) }), pclo({ let inline = inline.clone(); Box::new(move |m: &mut ParenthesizerM<'_>| lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(m, PP_N5.get().clone(), Nat::small(1024), pclo({ let inline = inline.clone(); Box::new(move |m: &mut ParenthesizerM<'_>| { { { { { { lean_calls::lean::parser::extra::optional_parenthesizer(m, pclo({ let inline = inline.clone(); Box::new(move |m: &mut ParenthesizerM<'_>| slean_pp::parenthesizer::orelse_parenthesizer_with(m, &|m: &mut ParenthesizerM<'_>| -> Result<(), Exception> { command_partial_parenthesizer(m) }, &|m: &mut ParenthesizerM<'_>| -> Result<(), Exception> { command_nonrec_parenthesizer(m) })) })).map(drop)?; lean_calls::lean::parser::extra::optional_parenthesizer(m, pclo({ let inline = inline.clone(); Box::new(move |m: &mut ParenthesizerM<'_>| command_unsafe_parenthesizer(m)) })).map(drop) }?; lean_calls::lean::parser::extra::optional_parenthesizer(m, pclo({ let inline = inline.clone(); Box::new(move |m: &mut ParenthesizerM<'_>| slean_pp::parenthesizer::orelse_parenthesizer_with(m, &|m: &mut ParenthesizerM<'_>| -> Result<(), Exception> { command_meta_parenthesizer(m) }, &|m: &mut ParenthesizerM<'_>| -> Result<(), Exception> { command_noncomputable_parenthesizer(m) })) })).map(drop) }?; lean_calls::lean::parser::extra::optional_parenthesizer(m, pclo({ let inline = inline.clone(); Box::new(move |m: &mut ParenthesizerM<'_>| command_protected_parenthesizer(m)) })).map(drop) }?; lean_calls::lean::parser::extra::optional_parenthesizer(m, pclo({ let inline = inline.clone(); Box::new(move |m: &mut ParenthesizerM<'_>| command_visibility_parenthesizer(m)) })).map(drop) }?; lean_calls::lean::parser::extra::optional_parenthesizer(m, pclo({ let inline = inline.clone(); Box::new(move |m: &mut ParenthesizerM<'_>| { if inline.clone() { lean_calls::lean::pretty_printer::parenthesizer::skip_parenthesizer(m).map(drop) } else { lean_calls::lean::parser::extra::pp_dedent_parenthesizer(m, pclo({ let inline = inline.clone(); Box::new(move |m: &mut ParenthesizerM<'_>| lean_calls::lean::parser::extra::pp_line_parenthesizer(m).map(drop)) })).map(drop) }?; lean_calls::lean::parser::term::attributes_parenthesizer(m).map(drop) }) })).map(drop) }?; lean_calls::lean::parser::extra::optional_parenthesizer(m, pclo({ let inline = inline.clone(); Box::new(move |m: &mut ParenthesizerM<'_>| lean_calls::lean::parser::term::doc_comment_parenthesizer(m).map(drop)) })).map(drop) }) })).map(drop)) })).map(drop)
 }
 
 /// `Lean.Parser.Command.contractDeclVal.parenthesizer`
@@ -603,7 +603,7 @@ pub fn command_contract_decl_val_parenthesizer(
     lean_calls::lean::parser::extra::with_cache_parenthesizer(
         m,
         &PP_N9.get().clone(),
-        PP_C191.get().clone(),
+        PP_C166.get().clone(),
     )
     .map(drop)
 }
@@ -618,7 +618,7 @@ pub fn command_example_formatter(m: &mut FormatterM<'_>) -> Result<(), Exception
     lean_calls::lean::parser::extra::with_cache_formatter(
         m,
         &PP_N8.get().clone(),
-        PP_C195.get().clone(),
+        PP_C170.get().clone(),
     )
     .map(drop)
 }
@@ -633,7 +633,7 @@ pub fn command_monotonicity_by_formatter(m: &mut FormatterM<'_>) -> Result<(), E
     lean_calls::lean::parser::extra::with_cache_formatter(
         m,
         &PP_N7.get().clone(),
-        PP_C199.get().clone(),
+        PP_C174.get().clone(),
     )
     .map(drop)
 }
@@ -648,7 +648,7 @@ pub fn command_assert_not_imported_formatter(m: &mut FormatterM<'_>) -> Result<(
     lean_calls::lean::parser::extra::with_cache_formatter(
         m,
         &PP_N6.get().clone(),
-        PP_C203.get().clone(),
+        PP_C178.get().clone(),
     )
     .map(drop)
 }
@@ -663,7 +663,7 @@ pub fn command_gen_injective_theorems_formatter(m: &mut FormatterM<'_>) -> Resul
     lean_calls::lean::parser::extra::with_cache_formatter(
         m,
         &PP_N32.get().clone(),
-        PP_C207.get().clone(),
+        PP_C182.get().clone(),
     )
     .map(drop)
 }
@@ -678,7 +678,7 @@ pub fn command_open_renaming_formatter(m: &mut FormatterM<'_>) -> Result<(), Exc
     lean_calls::lean::parser::extra::with_cache_formatter(
         m,
         &PP_N33.get().clone(),
-        PP_C213.get().clone(),
+        PP_C188.get().clone(),
     )
     .map(drop)
 }
@@ -693,7 +693,7 @@ pub fn command_deriving_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(), 
     lean_calls::lean::parser::extra::with_cache_parenthesizer(
         m,
         &PP_N34.get().clone(),
-        PP_C220.get().clone(),
+        PP_C195.get().clone(),
     )
     .map(drop)
 }
@@ -710,7 +710,7 @@ pub fn command_dump_async_env_state_parenthesizer(
     lean_calls::lean::parser::extra::with_cache_parenthesizer(
         m,
         &PP_N35.get().clone(),
-        PP_C224.get().clone(),
+        PP_C199.get().clone(),
     )
     .map(drop)
 }
@@ -725,7 +725,7 @@ pub fn command_decl_id_formatter(m: &mut FormatterM<'_>) -> Result<(), Exception
     lean_calls::lean::parser::extra::with_cache_formatter(
         m,
         &PP_N36.get().clone(),
-        PP_C230.get().clone(),
+        PP_C205.get().clone(),
     )
     .map(drop)
 }
@@ -734,8 +734,8 @@ pub fn command_decl_id_formatter(m: &mut FormatterM<'_>) -> Result<(), Exception
 pub fn command_visibility_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
         m,
-        PP_C231.get().clone(),
-        PP_C234.get().clone(),
+        PP_C206.get().clone(),
+        PP_C207.get().clone(),
     )
     .map(drop)
 }
@@ -750,7 +750,7 @@ pub fn command_universe_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(), 
     lean_calls::lean::parser::extra::with_cache_parenthesizer(
         m,
         &PP_N37.get().clone(),
-        PP_C238.get().clone(),
+        PP_C211.get().clone(),
     )
     .map(drop)
 }
@@ -765,7 +765,7 @@ pub fn command_variable_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(), 
     lean_calls::lean::parser::extra::with_cache_parenthesizer(
         m,
         &PP_N38.get().clone(),
-        PP_C244.get().clone(),
+        PP_C217.get().clone(),
     )
     .map(drop)
 }
@@ -780,7 +780,7 @@ pub fn command_opt_decl_sig_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<
     lean_calls::lean::parser::extra::with_cache_parenthesizer(
         m,
         &PP_N39.get().clone(),
-        PP_C253.get().clone(),
+        PP_C224.get().clone(),
     )
     .map(drop)
 }
@@ -795,7 +795,7 @@ pub fn command_def_type_spec_formatter(m: &mut FormatterM<'_>) -> Result<(), Exc
             PP_S4.get().clone(),
             PP_S5.get().clone(),
         ]),
-        PP_C254.get().clone(),
+        PP_C225.get().clone(),
     )
     .map(drop)
 }
@@ -812,7 +812,7 @@ pub fn command_register_error_explanation_stx_formatter(
     lean_calls::lean::parser::extra::with_cache_formatter(
         m,
         &PP_N40.get().clone(),
-        PP_C259.get().clone(),
+        PP_C230.get().clone(),
     )
     .map(drop)
 }
@@ -827,7 +827,7 @@ pub fn command_unlock_limits_formatter(m: &mut FormatterM<'_>) -> Result<(), Exc
     lean_calls::lean::parser::extra::with_cache_formatter(
         m,
         &PP_N41.get().clone(),
-        PP_C263.get().clone(),
+        PP_C234.get().clone(),
     )
     .map(drop)
 }
@@ -836,8 +836,8 @@ pub fn command_unlock_limits_formatter(m: &mut FormatterM<'_>) -> Result<(), Exc
 pub fn command_open_decl_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
         m,
-        PP_C264.get().clone(),
-        PP_C273.get().clone(),
+        PP_C235.get().clone(),
+        PP_C236.get().clone(),
     )
     .map(drop)
 }
@@ -852,7 +852,7 @@ pub fn command_erase_attr_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<()
     lean_calls::lean::parser::extra::with_cache_parenthesizer(
         m,
         &PP_N42.get().clone(),
-        PP_C277.get().clone(),
+        PP_C240.get().clone(),
     )
     .map(drop)
 }
@@ -867,7 +867,7 @@ pub fn command_open_hiding_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(
     lean_calls::lean::parser::extra::with_cache_parenthesizer(
         m,
         &PP_N43.get().clone(),
-        PP_C282.get().clone(),
+        PP_C245.get().clone(),
     )
     .map(drop)
 }
@@ -882,7 +882,7 @@ pub fn command_decl_sig_formatter(m: &mut FormatterM<'_>) -> Result<(), Exceptio
     lean_calls::lean::parser::extra::with_cache_formatter(
         m,
         &PP_N44.get().clone(),
-        PP_C289.get().clone(),
+        PP_C250.get().clone(),
     )
     .map(drop)
 }
@@ -897,7 +897,7 @@ pub fn command_eoi_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(), Excep
     lean_calls::lean::parser::extra::with_cache_parenthesizer(
         m,
         &PP_N45.get().clone(),
-        PP_C293.get().clone(),
+        PP_C254.get().clone(),
     )
     .map(drop)
 }
@@ -912,7 +912,7 @@ pub fn command_decl_val_eqns_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result
     lean_calls::lean::parser::extra::with_cache_parenthesizer(
         m,
         &PP_N46.get().clone(),
-        PP_C297.get().clone(),
+        PP_C258.get().clone(),
     )
     .map(drop)
 }
@@ -927,7 +927,7 @@ pub fn command_open_renaming_item_formatter(m: &mut FormatterM<'_>) -> Result<()
     lean_calls::lean::parser::extra::with_cache_formatter(
         m,
         &PP_N47.get().clone(),
-        PP_C301.get().clone(),
+        PP_C262.get().clone(),
     )
     .map(drop)
 }
@@ -942,7 +942,7 @@ pub fn command_private_formatter(m: &mut FormatterM<'_>) -> Result<(), Exception
     lean_calls::lean::parser::extra::with_cache_formatter(
         m,
         &PP_N48.get().clone(),
-        PP_C305.get().clone(),
+        PP_C266.get().clone(),
     )
     .map(drop)
 }
@@ -957,7 +957,7 @@ pub fn command_class_inductive_parenthesizer(m: &mut ParenthesizerM<'_>) -> Resu
     lean_calls::lean::parser::extra::with_cache_parenthesizer(
         m,
         &PP_N49.get().clone(),
-        PP_C316.get().clone(),
+        PP_C275.get().clone(),
     )
     .map(drop)
 }
@@ -972,7 +972,7 @@ pub fn command_module_doc_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<()
     lean_calls::lean::parser::extra::with_cache_parenthesizer(
         m,
         &PP_N50.get().clone(),
-        PP_C323.get().clone(),
+        PP_C282.get().clone(),
     )
     .map(drop)
 }
@@ -987,7 +987,7 @@ pub fn command_computed_field_parenthesizer(m: &mut ParenthesizerM<'_>) -> Resul
     lean_calls::lean::parser::extra::with_cache_parenthesizer(
         m,
         &PP_N51.get().clone(),
-        PP_C327.get().clone(),
+        PP_C286.get().clone(),
     )
     .map(drop)
 }
@@ -1002,7 +1002,7 @@ pub fn command_given_clause_formatter(m: &mut FormatterM<'_>) -> Result<(), Exce
     lean_calls::lean::parser::extra::with_cache_formatter(
         m,
         &PP_N52.get().clone(),
-        PP_C333.get().clone(),
+        PP_C292.get().clone(),
     )
     .map(drop)
 }
@@ -1017,7 +1017,7 @@ pub fn command_section_header_parenthesizer(m: &mut ParenthesizerM<'_>) -> Resul
     lean_calls::lean::parser::extra::with_cache_parenthesizer(
         m,
         &PP_N53.get().clone(),
-        PP_C340.get().clone(),
+        PP_C299.get().clone(),
     )
     .map(drop)
 }
@@ -1032,7 +1032,7 @@ pub fn command_definition_formatter(m: &mut FormatterM<'_>) -> Result<(), Except
     lean_calls::lean::parser::extra::with_cache_formatter(
         m,
         &PP_N54.get().clone(),
-        PP_C345.get().clone(),
+        PP_C303.get().clone(),
     )
     .map(drop)
 }
@@ -1047,7 +1047,7 @@ pub fn command_omit_formatter(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::with_cache_formatter(
         m,
         &PP_N55.get().clone(),
-        PP_C351.get().clone(),
+        PP_C308.get().clone(),
     )
     .map(drop)
 }
@@ -1062,7 +1062,7 @@ pub fn command_structure_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
     lean_calls::lean::parser::extra::with_cache_parenthesizer(
         m,
         &PP_N56.get().clone(),
-        PP_C363.get().clone(),
+        PP_C316.get().clone(),
     )
     .map(drop)
 }
@@ -1077,7 +1077,7 @@ pub fn command_init_quot_formatter(m: &mut FormatterM<'_>) -> Result<(), Excepti
     lean_calls::lean::parser::extra::with_cache_formatter(
         m,
         &PP_N57.get().clone(),
-        PP_C367.get().clone(),
+        PP_C320.get().clone(),
     )
     .map(drop)
 }
@@ -1092,14 +1092,14 @@ pub fn command_struct_ctor_formatter(m: &mut FormatterM<'_>) -> Result<(), Excep
     lean_calls::lean::parser::extra::with_cache_formatter(
         m,
         &PP_N58.get().clone(),
-        PP_C374.get().clone(),
+        PP_C327.get().clone(),
     )
     .map(drop)
 }
 
 /// `Lean.Parser.Command.optDefDeriving.parenthesizer`
 pub fn command_opt_def_deriving_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::optional_parenthesizer(m, PP_C376.get().clone()).map(drop)
+    lean_calls::lean::parser::extra::optional_parenthesizer(m, PP_C329.get().clone()).map(drop)
 }
 
 /// `Lean.Parser.Command.computedFields.parenthesizer`
@@ -1112,7 +1112,7 @@ pub fn command_computed_fields_parenthesizer(m: &mut ParenthesizerM<'_>) -> Resu
     lean_calls::lean::parser::extra::with_cache_parenthesizer(
         m,
         &PP_N59.get().clone(),
-        PP_C382.get().clone(),
+        PP_C335.get().clone(),
     )
     .map(drop)
 }
@@ -1127,7 +1127,7 @@ pub fn command_namespace_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
     lean_calls::lean::parser::extra::with_cache_parenthesizer(
         m,
         &PP_N60.get().clone(),
-        PP_C386.get().clone(),
+        PP_C339.get().clone(),
     )
     .map(drop)
 }
@@ -1144,7 +1144,7 @@ pub fn command_recall_question_cmd_parenthesizer(
     lean_calls::lean::parser::extra::with_cache_parenthesizer(
         m,
         &PP_N61.get().clone(),
-        PP_C390.get().clone(),
+        PP_C343.get().clone(),
     )
     .map(drop)
 }
@@ -1159,7 +1159,7 @@ pub fn command_open_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(), Exce
     lean_calls::lean::parser::extra::with_cache_parenthesizer(
         m,
         &PP_N62.get().clone(),
-        PP_C395.get().clone(),
+        PP_C348.get().clone(),
     )
     .map(drop)
 }
@@ -1174,7 +1174,7 @@ pub fn command_set_option_formatter(m: &mut FormatterM<'_>) -> Result<(), Except
     lean_calls::lean::parser::extra::with_cache_formatter(
         m,
         &PP_N63.get().clone(),
-        PP_C399.get().clone(),
+        PP_C352.get().clone(),
     )
     .map(drop)
 }
@@ -1189,7 +1189,7 @@ pub fn command_struct_simple_binder_formatter(m: &mut FormatterM<'_>) -> Result<
     lean_calls::lean::parser::extra::with_cache_formatter(
         m,
         &PP_N64.get().clone(),
-        PP_C407.get().clone(),
+        PP_C358.get().clone(),
     )
     .map(drop)
 }
@@ -1204,7 +1204,7 @@ pub fn command_add_doc_string_formatter(m: &mut FormatterM<'_>) -> Result<(), Ex
     lean_calls::lean::parser::extra::with_cache_formatter(
         m,
         &PP_N65.get().clone(),
-        PP_C411.get().clone(),
+        PP_C362.get().clone(),
     )
     .map(drop)
 }
@@ -1219,7 +1219,7 @@ pub fn command_deriving_formatter(m: &mut FormatterM<'_>) -> Result<(), Exceptio
     lean_calls::lean::parser::extra::with_cache_formatter(
         m,
         &PP_N34.get().clone(),
-        PP_C416.get().clone(),
+        PP_C367.get().clone(),
     )
     .map(drop)
 }
@@ -1234,7 +1234,7 @@ pub fn command_open_renaming_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result
     lean_calls::lean::parser::extra::with_cache_parenthesizer(
         m,
         &PP_N33.get().clone(),
-        PP_C422.get().clone(),
+        PP_C373.get().clone(),
     )
     .map(drop)
 }
@@ -1251,7 +1251,7 @@ pub fn command_gen_injective_theorems_parenthesizer(
     lean_calls::lean::parser::extra::with_cache_parenthesizer(
         m,
         &PP_N32.get().clone(),
-        PP_C426.get().clone(),
+        PP_C377.get().clone(),
     )
     .map(drop)
 }
@@ -1260,8 +1260,8 @@ pub fn command_gen_injective_theorems_parenthesizer(
 pub fn command_visibility_formatter(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
         m,
-        PP_C427.get().clone(),
-        PP_C430.get().clone(),
+        PP_C378.get().clone(),
+        PP_C379.get().clone(),
     )
     .map(drop)
 }
@@ -1276,7 +1276,7 @@ pub fn command_decl_id_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(), E
     lean_calls::lean::parser::extra::with_cache_parenthesizer(
         m,
         &PP_N36.get().clone(),
-        PP_C436.get().clone(),
+        PP_C385.get().clone(),
     )
     .map(drop)
 }
@@ -1291,7 +1291,7 @@ pub fn command_dump_async_env_state_formatter(m: &mut FormatterM<'_>) -> Result<
     lean_calls::lean::parser::extra::with_cache_formatter(
         m,
         &PP_N35.get().clone(),
-        PP_C440.get().clone(),
+        PP_C389.get().clone(),
     )
     .map(drop)
 }
@@ -1306,7 +1306,7 @@ pub fn command_with_exporting_parenthesizer(m: &mut ParenthesizerM<'_>) -> Resul
     lean_calls::lean::parser::extra::with_cache_parenthesizer(
         m,
         &PP_N66.get().clone(),
-        PP_C444.get().clone(),
+        PP_C393.get().clone(),
     )
     .map(drop)
 }
@@ -1321,7 +1321,7 @@ pub fn command_abbrev_formatter(m: &mut FormatterM<'_>) -> Result<(), Exception>
     lean_calls::lean::parser::extra::with_cache_formatter(
         m,
         &PP_N67.get().clone(),
-        PP_C448.get().clone(),
+        PP_C397.get().clone(),
     )
     .map(drop)
 }
@@ -1336,7 +1336,7 @@ pub fn term_prechecked_quot_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<
     lean_calls::lean::parser::extra::with_cache_parenthesizer(
         m,
         &PP_N68.get().clone(),
-        PP_C452.get().clone(),
+        PP_C401.get().clone(),
     )
     .map(drop)
 }
@@ -1351,7 +1351,7 @@ pub fn command_struct_fields_formatter(m: &mut FormatterM<'_>) -> Result<(), Exc
     lean_calls::lean::parser::extra::with_cache_formatter(
         m,
         &PP_N69.get().clone(),
-        PP_C464.get().clone(),
+        PP_C407.get().clone(),
     )
     .map(drop)
 }
@@ -1366,7 +1366,7 @@ pub fn command_theorem_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(), E
     lean_calls::lean::parser::extra::with_cache_parenthesizer(
         m,
         &PP_N70.get().clone(),
-        PP_C468.get().clone(),
+        PP_C411.get().clone(),
     )
     .map(drop)
 }
@@ -1381,7 +1381,7 @@ pub fn command_axiom_formatter(m: &mut FormatterM<'_>) -> Result<(), Exception> 
     lean_calls::lean::parser::extra::with_cache_formatter(
         m,
         &PP_N71.get().clone(),
-        PP_C473.get().clone(),
+        PP_C416.get().clone(),
     )
     .map(drop)
 }
@@ -1396,7 +1396,7 @@ pub fn command_eval_bang_formatter(m: &mut FormatterM<'_>) -> Result<(), Excepti
     lean_calls::lean::parser::extra::with_cache_formatter(
         m,
         &PP_N72.get().clone(),
-        PP_C477.get().clone(),
+        PP_C420.get().clone(),
     )
     .map(drop)
 }
@@ -1411,7 +1411,7 @@ pub fn command_tactic_extension_formatter(m: &mut FormatterM<'_>) -> Result<(), 
     lean_calls::lean::parser::extra::with_cache_formatter(
         m,
         &PP_N73.get().clone(),
-        PP_C481.get().clone(),
+        PP_C424.get().clone(),
     )
     .map(drop)
 }
@@ -1426,7 +1426,7 @@ pub fn term_open_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(), Excepti
     lean_calls::lean::parser::extra::with_cache_parenthesizer(
         m,
         &PP_N74.get().clone(),
-        PP_C486.get().clone(),
+        PP_C429.get().clone(),
     )
     .map(drop)
 }
@@ -1443,7 +1443,7 @@ pub fn command_in_formatter(m: &mut FormatterM<'_>) -> Result<(), Exception> {
         PP_N75.get().clone(),
         &Nat::small(1024),
         &Nat::small(0),
-        PP_C490.get().clone(),
+        PP_C433.get().clone(),
     )
     .map(drop)
 }
@@ -1458,7 +1458,7 @@ pub fn command_print_axioms_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<
     lean_calls::lean::parser::extra::with_cache_parenthesizer(
         m,
         &PP_N76.get().clone(),
-        PP_C494.get().clone(),
+        PP_C437.get().clone(),
     )
     .map(drop)
 }
@@ -1473,7 +1473,7 @@ pub fn command_protected_formatter(m: &mut FormatterM<'_>) -> Result<(), Excepti
     lean_calls::lean::parser::extra::with_cache_formatter(
         m,
         &PP_N77.get().clone(),
-        PP_C498.get().clone(),
+        PP_C441.get().clone(),
     )
     .map(drop)
 }
@@ -1493,7 +1493,7 @@ pub fn command_requires_clause_formatter(m: &mut FormatterM<'_>) -> Result<(), E
     lean_calls::lean::parser::extra::with_cache_formatter(
         m,
         &PP_N78.get().clone(),
-        PP_C507.get().clone(),
+        PP_C448.get().clone(),
     )
     .map(drop)
 }
@@ -1508,7 +1508,7 @@ pub fn command_show_deprecated_modules_formatter(m: &mut FormatterM<'_>) -> Resu
     lean_calls::lean::parser::extra::with_cache_formatter(
         m,
         &PP_N79.get().clone(),
-        PP_C511.get().clone(),
+        PP_C452.get().clone(),
     )
     .map(drop)
 }
@@ -1523,19 +1523,48 @@ pub fn tactic_set_option_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
     lean_calls::lean::parser::extra::with_cache_parenthesizer(
         m,
         &PP_N80.get().clone(),
-        PP_C516.get().clone(),
+        PP_C457.get().clone(),
     )
     .map(drop)
 }
 
 /// `Lean.Parser.Command.optionValue.formatter`
 pub fn command_option_value_formatter(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::formatter::orelse_formatter(
+    slean_pp::formatter::orelse_formatter_with(
         m,
-        PP_C517.get().clone(),
-        PP_C521.get().clone(),
+        &|m: &mut FormatterM<'_>| -> Result<(), Exception> {
+            lean_calls::lean::parser::extra::non_reserved_symbol_formatter(
+                m,
+                PP_S6.get().clone(),
+                false,
+            )
+            .map(drop)
+        },
+        &|m: &mut FormatterM<'_>| -> Result<(), Exception> {
+            slean_pp::formatter::orelse_formatter_with(
+                m,
+                &|m: &mut FormatterM<'_>| -> Result<(), Exception> {
+                    lean_calls::lean::parser::extra::non_reserved_symbol_formatter(
+                        m,
+                        PP_S7.get().clone(),
+                        false,
+                    )
+                    .map(drop)
+                },
+                &|m: &mut FormatterM<'_>| -> Result<(), Exception> {
+                    slean_pp::formatter::orelse_formatter_with(
+                        m,
+                        &|m: &mut FormatterM<'_>| -> Result<(), Exception> {
+                            lean_calls::lean::parser::extra::str_lit_formatter(m).map(drop)
+                        },
+                        &|m: &mut FormatterM<'_>| -> Result<(), Exception> {
+                            lean_calls::lean::parser::extra::num_lit_formatter(m).map(drop)
+                        },
+                    )
+                },
+            )
+        },
     )
-    .map(drop)
 }
 
 /// `Lean.Parser.Command.declValSimple.formatter`
@@ -1548,7 +1577,7 @@ pub fn command_decl_val_simple_formatter(m: &mut FormatterM<'_>) -> Result<(), E
     lean_calls::lean::parser::extra::with_cache_formatter(
         m,
         &PP_N81.get().clone(),
-        PP_C526.get().clone(),
+        PP_C462.get().clone(),
     )
     .map(drop)
 }
@@ -1563,7 +1592,7 @@ pub fn command_import_formatter(m: &mut FormatterM<'_>) -> Result<(), Exception>
     lean_calls::lean::parser::extra::with_cache_formatter(
         m,
         &PP_N82.get().clone(),
-        PP_C530.get().clone(),
+        PP_C466.get().clone(),
     )
     .map(drop)
 }
@@ -1578,7 +1607,7 @@ pub fn command_structure_tk_formatter(m: &mut FormatterM<'_>) -> Result<(), Exce
     lean_calls::lean::parser::extra::with_cache_formatter(
         m,
         &PP_N83.get().clone(),
-        PP_C534.get().clone(),
+        PP_C470.get().clone(),
     )
     .map(drop)
 }
@@ -1593,7 +1622,7 @@ pub fn command_where_struct_inst_formatter(m: &mut FormatterM<'_>) -> Result<(),
     lean_calls::lean::parser::extra::with_cache_formatter(
         m,
         &PP_N84.get().clone(),
-        PP_C542.get().clone(),
+        PP_C478.get().clone(),
     )
     .map(drop)
 }
@@ -1608,19 +1637,33 @@ pub fn tactic_open_formatter(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::with_cache_formatter(
         m,
         &PP_N85.get().clone(),
-        PP_C547.get().clone(),
+        PP_C483.get().clone(),
     )
     .map(drop)
 }
 
 /// `Lean.Parser.Command.declBody.formatter`
 pub fn command_decl_body_formatter(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::formatter::orelse_formatter(
+    slean_pp::formatter::orelse_formatter_with(
         m,
-        PP_C550.get().clone(),
-        PP_C122.get().clone(),
+        &|m: &mut FormatterM<'_>| -> Result<(), Exception> {
+            {
+                lean_calls::lean::parser::extra::term_parser_formatter(
+                    m,
+                    &lean_calls::lean::parser::types::LEAD_PREC.get().clone(),
+                )
+                .map(drop)?;
+                lean_calls::lean::pretty_printer::formatter::lookahead_formatter(
+                    m,
+                    &PP_C485.get().clone(),
+                )
+                .map(drop)
+            }
+        },
+        &|m: &mut FormatterM<'_>| -> Result<(), Exception> {
+            lean_calls::lean::parser::extra::term_parser_formatter(m, &Nat::small(0)).map(drop)
+        },
     )
-    .map(drop)
 }
 
 /// `Lean.Parser.Command.importPath.formatter`
@@ -1633,7 +1676,7 @@ pub fn command_import_path_formatter(m: &mut FormatterM<'_>) -> Result<(), Excep
     lean_calls::lean::parser::extra::with_cache_formatter(
         m,
         &PP_N12.get().clone(),
-        PP_C554.get().clone(),
+        PP_C489.get().clone(),
     )
     .map(drop)
 }
@@ -1648,7 +1691,7 @@ pub fn command_open_simple_formatter(m: &mut FormatterM<'_>) -> Result<(), Excep
     lean_calls::lean::parser::extra::with_cache_formatter(
         m,
         &PP_N10.get().clone(),
-        PP_C559.get().clone(),
+        PP_C494.get().clone(),
     )
     .map(drop)
 }
@@ -1663,7 +1706,7 @@ pub fn command_struct_inst_binder_formatter(m: &mut FormatterM<'_>) -> Result<()
     lean_calls::lean::parser::extra::with_cache_formatter(
         m,
         &PP_N22.get().clone(),
-        PP_C565.get().clone(),
+        PP_C500.get().clone(),
     )
     .map(drop)
 }
@@ -1678,7 +1721,7 @@ pub fn command_noncomputable_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result
     lean_calls::lean::parser::extra::with_cache_parenthesizer(
         m,
         &PP_N20.get().clone(),
-        PP_C568.get().clone(),
+        PP_C503.get().clone(),
     )
     .map(drop)
 }
@@ -1693,7 +1736,7 @@ pub fn command_partial_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(), E
     lean_calls::lean::parser::extra::with_cache_parenthesizer(
         m,
         &PP_N21.get().clone(),
-        PP_C572.get().clone(),
+        PP_C507.get().clone(),
     )
     .map(drop)
 }
@@ -1708,7 +1751,7 @@ pub fn command_deriving_class_parenthesizer(m: &mut ParenthesizerM<'_>) -> Resul
     lean_calls::lean::parser::extra::with_cache_parenthesizer(
         m,
         &PP_N19.get().clone(),
-        PP_C577.get().clone(),
+        PP_C512.get().clone(),
     )
     .map(drop)
 }
@@ -1723,7 +1766,7 @@ pub fn command_inductive_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
     lean_calls::lean::parser::extra::with_cache_parenthesizer(
         m,
         &PP_N18.get().clone(),
-        PP_C583.get().clone(),
+        PP_C518.get().clone(),
     )
     .map(drop)
 }
@@ -1738,7 +1781,7 @@ pub fn command_named_prio_formatter(m: &mut FormatterM<'_>) -> Result<(), Except
     lean_calls::lean::parser::extra::with_cache_formatter(
         m,
         &PP_N17.get().clone(),
-        PP_C589.get().clone(),
+        PP_C524.get().clone(),
     )
     .map(drop)
 }
@@ -1753,7 +1796,7 @@ pub fn command_extends_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(), E
     lean_calls::lean::parser::extra::with_cache_parenthesizer(
         m,
         &PP_N16.get().clone(),
-        PP_C594.get().clone(),
+        PP_C529.get().clone(),
     )
     .map(drop)
 }
@@ -1768,7 +1811,7 @@ pub fn command_recall_cmd_formatter(m: &mut FormatterM<'_>) -> Result<(), Except
     lean_calls::lean::parser::extra::with_cache_formatter(
         m,
         &PP_N15.get().clone(),
-        PP_C598.get().clone(),
+        PP_C533.get().clone(),
     )
     .map(drop)
 }
@@ -1783,7 +1826,7 @@ pub fn command_check_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(), Exc
     lean_calls::lean::parser::extra::with_cache_parenthesizer(
         m,
         &PP_N14.get().clone(),
-        PP_C602.get().clone(),
+        PP_C537.get().clone(),
     )
     .map(drop)
 }
@@ -1805,7 +1848,7 @@ pub fn command_recommended_spelling_parenthesizer(
     lean_calls::lean::parser::extra::with_cache_parenthesizer(
         m,
         &PP_N13.get().clone(),
-        PP_C607.get().clone(),
+        PP_C542.get().clone(),
     )
     .map(drop)
 }
@@ -1820,7 +1863,7 @@ pub fn command_with_exporting_formatter(m: &mut FormatterM<'_>) -> Result<(), Ex
     lean_calls::lean::parser::extra::with_cache_formatter(
         m,
         &PP_N66.get().clone(),
-        PP_C611.get().clone(),
+        PP_C546.get().clone(),
     )
     .map(drop)
 }
@@ -1835,7 +1878,7 @@ pub fn command_tactic_extension_parenthesizer(m: &mut ParenthesizerM<'_>) -> Res
     lean_calls::lean::parser::extra::with_cache_parenthesizer(
         m,
         &PP_N73.get().clone(),
-        PP_C615.get().clone(),
+        PP_C550.get().clone(),
     )
     .map(drop)
 }
@@ -1850,7 +1893,7 @@ pub fn command_axiom_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(), Exc
     lean_calls::lean::parser::extra::with_cache_parenthesizer(
         m,
         &PP_N71.get().clone(),
-        PP_C619.get().clone(),
+        PP_C554.get().clone(),
     )
     .map(drop)
 }
@@ -1865,7 +1908,7 @@ pub fn command_eval_bang_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
     lean_calls::lean::parser::extra::with_cache_parenthesizer(
         m,
         &PP_N72.get().clone(),
-        PP_C623.get().clone(),
+        PP_C558.get().clone(),
     )
     .map(drop)
 }
@@ -1880,7 +1923,7 @@ pub fn command_theorem_formatter(m: &mut FormatterM<'_>) -> Result<(), Exception
     lean_calls::lean::parser::extra::with_cache_formatter(
         m,
         &PP_N70.get().clone(),
-        PP_C627.get().clone(),
+        PP_C562.get().clone(),
     )
     .map(drop)
 }
@@ -1895,7 +1938,7 @@ pub fn command_struct_fields_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result
     lean_calls::lean::parser::extra::with_cache_parenthesizer(
         m,
         &PP_N69.get().clone(),
-        PP_C639.get().clone(),
+        PP_C568.get().clone(),
     )
     .map(drop)
 }
@@ -1910,7 +1953,7 @@ pub fn term_prechecked_quot_formatter(m: &mut FormatterM<'_>) -> Result<(), Exce
     lean_calls::lean::parser::extra::with_cache_formatter(
         m,
         &PP_N68.get().clone(),
-        PP_C643.get().clone(),
+        PP_C572.get().clone(),
     )
     .map(drop)
 }
@@ -1925,7 +1968,7 @@ pub fn command_abbrev_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(), Ex
     lean_calls::lean::parser::extra::with_cache_parenthesizer(
         m,
         &PP_N67.get().clone(),
-        PP_C647.get().clone(),
+        PP_C576.get().clone(),
     )
     .map(drop)
 }
@@ -1940,7 +1983,7 @@ pub fn command_protected_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
     lean_calls::lean::parser::extra::with_cache_parenthesizer(
         m,
         &PP_N77.get().clone(),
-        PP_C651.get().clone(),
+        PP_C580.get().clone(),
     )
     .map(drop)
 }
@@ -1955,7 +1998,7 @@ pub fn command_print_axioms_formatter(m: &mut FormatterM<'_>) -> Result<(), Exce
     lean_calls::lean::parser::extra::with_cache_formatter(
         m,
         &PP_N76.get().clone(),
-        PP_C655.get().clone(),
+        PP_C584.get().clone(),
     )
     .map(drop)
 }
@@ -1972,7 +2015,7 @@ pub fn command_in_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(), Except
         PP_N75.get().clone(),
         Nat::small(1024),
         Nat::small(0),
-        PP_C659.get().clone(),
+        PP_C588.get().clone(),
     )
     .map(drop)
 }
@@ -1987,7 +2030,7 @@ pub fn term_open_formatter(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::with_cache_formatter(
         m,
         &PP_N74.get().clone(),
-        PP_C663.get().clone(),
+        PP_C592.get().clone(),
     )
     .map(drop)
 }
@@ -2007,7 +2050,7 @@ pub fn command_check_assertions_parenthesizer(m: &mut ParenthesizerM<'_>) -> Res
     lean_calls::lean::parser::extra::with_cache_parenthesizer(
         m,
         &PP_N86.get().clone(),
-        PP_C668.get().clone(),
+        PP_C597.get().clone(),
     )
     .map(drop)
 }
@@ -2024,7 +2067,7 @@ pub fn command_struct_explicit_binder_parenthesizer(
     lean_calls::lean::parser::extra::with_cache_parenthesizer(
         m,
         &PP_N87.get().clone(),
-        PP_C677.get().clone(),
+        PP_C604.get().clone(),
     )
     .map(drop)
 }
@@ -2039,7 +2082,7 @@ pub fn command_quot_formatter(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::with_cache_formatter(
         m,
         &PP_N88.get().clone(),
-        PP_C684.get().clone(),
+        PP_C611.get().clone(),
     )
     .map(drop)
 }
@@ -2054,7 +2097,7 @@ pub fn command_open_only_formatter(m: &mut FormatterM<'_>) -> Result<(), Excepti
     lean_calls::lean::parser::extra::with_cache_formatter(
         m,
         &PP_N89.get().clone(),
-        PP_C689.get().clone(),
+        PP_C616.get().clone(),
     )
     .map(drop)
 }
@@ -2069,7 +2112,7 @@ pub fn command_print_tac_tags_formatter(m: &mut FormatterM<'_>) -> Result<(), Ex
     lean_calls::lean::parser::extra::with_cache_formatter(
         m,
         &PP_N90.get().clone(),
-        PP_C693.get().clone(),
+        PP_C620.get().clone(),
     )
     .map(drop)
 }
@@ -2084,7 +2127,7 @@ pub fn command_struct_implicit_binder_formatter(m: &mut FormatterM<'_>) -> Resul
     lean_calls::lean::parser::extra::with_cache_formatter(
         m,
         &PP_N91.get().clone(),
-        PP_C698.get().clone(),
+        PP_C625.get().clone(),
     )
     .map(drop)
 }
@@ -2099,7 +2142,7 @@ pub fn command_where_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(), Exc
     lean_calls::lean::parser::extra::with_cache_parenthesizer(
         m,
         &PP_N92.get().clone(),
-        PP_C702.get().clone(),
+        PP_C629.get().clone(),
     )
     .map(drop)
 }
@@ -2114,7 +2157,7 @@ pub fn command_meta_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(), Exce
     lean_calls::lean::parser::extra::with_cache_parenthesizer(
         m,
         &PP_N93.get().clone(),
-        PP_C705.get().clone(),
+        PP_C632.get().clone(),
     )
     .map(drop)
 }
@@ -2129,7 +2172,7 @@ pub fn command_nonrec_formatter(m: &mut FormatterM<'_>) -> Result<(), Exception>
     lean_calls::lean::parser::extra::with_cache_formatter(
         m,
         &PP_N94.get().clone(),
-        PP_C709.get().clone(),
+        PP_C636.get().clone(),
     )
     .map(drop)
 }
@@ -2144,7 +2187,7 @@ pub fn command_ensures_clause_formatter(m: &mut FormatterM<'_>) -> Result<(), Ex
     lean_calls::lean::parser::extra::with_cache_formatter(
         m,
         &PP_N95.get().clone(),
-        PP_C714.get().clone(),
+        PP_C641.get().clone(),
     )
     .map(drop)
 }
@@ -2161,7 +2204,7 @@ pub fn command_deprecated_syntax_parenthesizer(
     lean_calls::lean::parser::extra::with_cache_parenthesizer(
         m,
         &PP_N96.get().clone(),
-        PP_C720.get().clone(),
+        PP_C647.get().clone(),
     )
     .map(drop)
 }
@@ -2176,7 +2219,7 @@ pub fn command_open_scoped_formatter(m: &mut FormatterM<'_>) -> Result<(), Excep
     lean_calls::lean::parser::extra::with_cache_formatter(
         m,
         &PP_N97.get().clone(),
-        PP_C724.get().clone(),
+        PP_C651.get().clone(),
     )
     .map(drop)
 }
@@ -2191,7 +2234,7 @@ pub fn command_initialize_formatter(m: &mut FormatterM<'_>) -> Result<(), Except
     lean_calls::lean::parser::extra::with_cache_formatter(
         m,
         &PP_N98.get().clone(),
-        PP_C730.get().clone(),
+        PP_C657.get().clone(),
     )
     .map(drop)
 }
@@ -2206,7 +2249,7 @@ pub fn command_print_eqns_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<()
     lean_calls::lean::parser::extra::with_cache_parenthesizer(
         m,
         &PP_N99.get().clone(),
-        PP_C736.get().clone(),
+        PP_C661.get().clone(),
     )
     .map(drop)
 }
@@ -2221,7 +2264,7 @@ pub fn command_exit_formatter(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::with_cache_formatter(
         m,
         &PP_N100.get().clone(),
-        PP_C740.get().clone(),
+        PP_C665.get().clone(),
     )
     .map(drop)
 }
@@ -2236,7 +2279,7 @@ pub fn command_coinductive_formatter(m: &mut FormatterM<'_>) -> Result<(), Excep
     lean_calls::lean::parser::extra::with_cache_formatter(
         m,
         &PP_N101.get().clone(),
-        PP_C744.get().clone(),
+        PP_C669.get().clone(),
     )
     .map(drop)
 }
@@ -2251,7 +2294,7 @@ pub fn command_check_failure_formatter(m: &mut FormatterM<'_>) -> Result<(), Exc
     lean_calls::lean::parser::extra::with_cache_formatter(
         m,
         &PP_N102.get().clone(),
-        PP_C748.get().clone(),
+        PP_C673.get().clone(),
     )
     .map(drop)
 }
@@ -2266,7 +2309,7 @@ pub fn command_opt_deriving_formatter(m: &mut FormatterM<'_>) -> Result<(), Exce
     lean_calls::lean::parser::extra::with_cache_formatter(
         m,
         &PP_N103.get().clone(),
-        PP_C754.get().clone(),
+        PP_C679.get().clone(),
     )
     .map(drop)
 }
@@ -2281,7 +2324,7 @@ pub fn command_mutual_formatter(m: &mut FormatterM<'_>) -> Result<(), Exception>
     lean_calls::lean::parser::extra::with_cache_formatter(
         m,
         &PP_N104.get().clone(),
-        PP_C760.get().clone(),
+        PP_C685.get().clone(),
     )
     .map(drop)
 }
@@ -2296,7 +2339,7 @@ pub fn command_include_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(), E
     lean_calls::lean::parser::extra::with_cache_parenthesizer(
         m,
         &PP_N105.get().clone(),
-        PP_C764.get().clone(),
+        PP_C689.get().clone(),
     )
     .map(drop)
 }
@@ -2311,7 +2354,7 @@ pub fn command_unlock_limits_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result
     lean_calls::lean::parser::extra::with_cache_parenthesizer(
         m,
         &PP_N41.get().clone(),
-        PP_C768.get().clone(),
+        PP_C693.get().clone(),
     )
     .map(drop)
 }
@@ -2328,7 +2371,7 @@ pub fn command_register_error_explanation_stx_parenthesizer(
     lean_calls::lean::parser::extra::with_cache_parenthesizer(
         m,
         &PP_N40.get().clone(),
-        PP_C772.get().clone(),
+        PP_C697.get().clone(),
     )
     .map(drop)
 }
@@ -2343,7 +2386,7 @@ pub fn command_def_type_spec_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result
             PP_S4.get().clone(),
             PP_S5.get().clone(),
         ]),
-        PP_C773.get().clone(),
+        PP_C698.get().clone(),
     )
     .map(drop)
 }
@@ -2358,7 +2401,7 @@ pub fn command_opt_decl_sig_formatter(m: &mut FormatterM<'_>) -> Result<(), Exce
     lean_calls::lean::parser::extra::with_cache_formatter(
         m,
         &PP_N39.get().clone(),
-        PP_C779.get().clone(),
+        PP_C704.get().clone(),
     )
     .map(drop)
 }
@@ -2373,7 +2416,7 @@ pub fn command_variable_formatter(m: &mut FormatterM<'_>) -> Result<(), Exceptio
     lean_calls::lean::parser::extra::with_cache_formatter(
         m,
         &PP_N38.get().clone(),
-        PP_C785.get().clone(),
+        PP_C710.get().clone(),
     )
     .map(drop)
 }
@@ -2388,7 +2431,7 @@ pub fn command_universe_formatter(m: &mut FormatterM<'_>) -> Result<(), Exceptio
     lean_calls::lean::parser::extra::with_cache_formatter(
         m,
         &PP_N37.get().clone(),
-        PP_C789.get().clone(),
+        PP_C714.get().clone(),
     )
     .map(drop)
 }
@@ -2403,7 +2446,7 @@ pub fn command_eoi_formatter(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::with_cache_formatter(
         m,
         &PP_N45.get().clone(),
-        PP_C793.get().clone(),
+        PP_C718.get().clone(),
     )
     .map(drop)
 }
@@ -2418,7 +2461,7 @@ pub fn command_decl_sig_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(), 
     lean_calls::lean::parser::extra::with_cache_parenthesizer(
         m,
         &PP_N44.get().clone(),
-        PP_C797.get().clone(),
+        PP_C722.get().clone(),
     )
     .map(drop)
 }
@@ -2433,7 +2476,7 @@ pub fn command_erase_attr_formatter(m: &mut FormatterM<'_>) -> Result<(), Except
     lean_calls::lean::parser::extra::with_cache_formatter(
         m,
         &PP_N42.get().clone(),
-        PP_C801.get().clone(),
+        PP_C726.get().clone(),
     )
     .map(drop)
 }
@@ -2448,7 +2491,7 @@ pub fn command_open_hiding_formatter(m: &mut FormatterM<'_>) -> Result<(), Excep
     lean_calls::lean::parser::extra::with_cache_formatter(
         m,
         &PP_N43.get().clone(),
-        PP_C806.get().clone(),
+        PP_C731.get().clone(),
     )
     .map(drop)
 }
@@ -2457,8 +2500,8 @@ pub fn command_open_hiding_formatter(m: &mut FormatterM<'_>) -> Result<(), Excep
 pub fn command_open_decl_formatter(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
         m,
-        PP_C807.get().clone(),
-        PP_C816.get().clone(),
+        PP_C732.get().clone(),
+        PP_C733.get().clone(),
     )
     .map(drop)
 }
@@ -2473,7 +2516,7 @@ pub fn command_decl_val_eqns_formatter(m: &mut FormatterM<'_>) -> Result<(), Exc
     lean_calls::lean::parser::extra::with_cache_formatter(
         m,
         &PP_N46.get().clone(),
-        PP_C820.get().clone(),
+        PP_C737.get().clone(),
     )
     .map(drop)
 }
@@ -2488,7 +2531,7 @@ pub fn command_section_header_formatter(m: &mut FormatterM<'_>) -> Result<(), Ex
     lean_calls::lean::parser::extra::with_cache_formatter(
         m,
         &PP_N53.get().clone(),
-        PP_C827.get().clone(),
+        PP_C744.get().clone(),
     )
     .map(drop)
 }
@@ -2503,7 +2546,7 @@ pub fn command_given_clause_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<
     lean_calls::lean::parser::extra::with_cache_parenthesizer(
         m,
         &PP_N52.get().clone(),
-        PP_C833.get().clone(),
+        PP_C750.get().clone(),
     )
     .map(drop)
 }
@@ -2518,7 +2561,7 @@ pub fn command_module_doc_formatter(m: &mut FormatterM<'_>) -> Result<(), Except
     lean_calls::lean::parser::extra::with_cache_formatter(
         m,
         &PP_N50.get().clone(),
-        PP_C840.get().clone(),
+        PP_C757.get().clone(),
     )
     .map(drop)
 }
@@ -2533,7 +2576,7 @@ pub fn command_computed_field_formatter(m: &mut FormatterM<'_>) -> Result<(), Ex
     lean_calls::lean::parser::extra::with_cache_formatter(
         m,
         &PP_N51.get().clone(),
-        PP_C844.get().clone(),
+        PP_C761.get().clone(),
     )
     .map(drop)
 }
@@ -2548,7 +2591,7 @@ pub fn command_class_inductive_formatter(m: &mut FormatterM<'_>) -> Result<(), E
     lean_calls::lean::parser::extra::with_cache_formatter(
         m,
         &PP_N49.get().clone(),
-        PP_C850.get().clone(),
+        PP_C767.get().clone(),
     )
     .map(drop)
 }
@@ -2563,7 +2606,7 @@ pub fn command_private_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(), E
     lean_calls::lean::parser::extra::with_cache_parenthesizer(
         m,
         &PP_N48.get().clone(),
-        PP_C854.get().clone(),
+        PP_C771.get().clone(),
     )
     .map(drop)
 }
@@ -2580,7 +2623,7 @@ pub fn command_open_renaming_item_parenthesizer(
     lean_calls::lean::parser::extra::with_cache_parenthesizer(
         m,
         &PP_N47.get().clone(),
-        PP_C858.get().clone(),
+        PP_C775.get().clone(),
     )
     .map(drop)
 }
@@ -2595,7 +2638,7 @@ pub fn command_nonrec_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(), Ex
     lean_calls::lean::parser::extra::with_cache_parenthesizer(
         m,
         &PP_N94.get().clone(),
-        PP_C862.get().clone(),
+        PP_C779.get().clone(),
     )
     .map(drop)
 }
@@ -2610,7 +2653,7 @@ pub fn command_meta_formatter(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::with_cache_formatter(
         m,
         &PP_N93.get().clone(),
-        PP_C865.get().clone(),
+        PP_C782.get().clone(),
     )
     .map(drop)
 }
@@ -2625,7 +2668,7 @@ pub fn command_where_formatter(m: &mut FormatterM<'_>) -> Result<(), Exception> 
     lean_calls::lean::parser::extra::with_cache_formatter(
         m,
         &PP_N92.get().clone(),
-        PP_C869.get().clone(),
+        PP_C786.get().clone(),
     )
     .map(drop)
 }
@@ -2642,7 +2685,7 @@ pub fn command_struct_implicit_binder_parenthesizer(
     lean_calls::lean::parser::extra::with_cache_parenthesizer(
         m,
         &PP_N91.get().clone(),
-        PP_C874.get().clone(),
+        PP_C791.get().clone(),
     )
     .map(drop)
 }
@@ -2657,7 +2700,7 @@ pub fn command_print_tac_tags_parenthesizer(m: &mut ParenthesizerM<'_>) -> Resul
     lean_calls::lean::parser::extra::with_cache_parenthesizer(
         m,
         &PP_N90.get().clone(),
-        PP_C878.get().clone(),
+        PP_C795.get().clone(),
     )
     .map(drop)
 }
@@ -2672,7 +2715,7 @@ pub fn command_open_only_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
     lean_calls::lean::parser::extra::with_cache_parenthesizer(
         m,
         &PP_N89.get().clone(),
-        PP_C883.get().clone(),
+        PP_C800.get().clone(),
     )
     .map(drop)
 }
@@ -2687,7 +2730,7 @@ pub fn command_quot_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(), Exce
     lean_calls::lean::parser::extra::with_cache_parenthesizer(
         m,
         &PP_N88.get().clone(),
-        PP_C890.get().clone(),
+        PP_C807.get().clone(),
     )
     .map(drop)
 }
@@ -2702,7 +2745,7 @@ pub fn command_struct_explicit_binder_formatter(m: &mut FormatterM<'_>) -> Resul
     lean_calls::lean::parser::extra::with_cache_formatter(
         m,
         &PP_N87.get().clone(),
-        PP_C896.get().clone(),
+        PP_C813.get().clone(),
     )
     .map(drop)
 }
@@ -2717,7 +2760,7 @@ pub fn command_check_assertions_formatter(m: &mut FormatterM<'_>) -> Result<(), 
     lean_calls::lean::parser::extra::with_cache_formatter(
         m,
         &PP_N86.get().clone(),
-        PP_C901.get().clone(),
+        PP_C818.get().clone(),
     )
     .map(drop)
 }
@@ -2732,7 +2775,7 @@ pub fn command_ensures_clause_parenthesizer(m: &mut ParenthesizerM<'_>) -> Resul
     lean_calls::lean::parser::extra::with_cache_parenthesizer(
         m,
         &PP_N95.get().clone(),
-        PP_C906.get().clone(),
+        PP_C823.get().clone(),
     )
     .map(drop)
 }
@@ -2747,7 +2790,7 @@ pub fn command_opaque_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(), Ex
     lean_calls::lean::parser::extra::with_cache_parenthesizer(
         m,
         &PP_N106.get().clone(),
-        PP_C911.get().clone(),
+        PP_C828.get().clone(),
     )
     .map(drop)
 }
@@ -2762,7 +2805,7 @@ pub fn command_section_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(), E
     lean_calls::lean::parser::extra::with_cache_parenthesizer(
         m,
         &PP_N107.get().clone(),
-        PP_C915.get().clone(),
+        PP_C832.get().clone(),
     )
     .map(drop)
 }
@@ -2777,7 +2820,7 @@ pub fn command_attribute_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
     lean_calls::lean::parser::extra::with_cache_parenthesizer(
         m,
         &PP_N108.get().clone(),
-        PP_C924.get().clone(),
+        PP_C839.get().clone(),
     )
     .map(drop)
 }
@@ -2792,7 +2835,7 @@ pub fn command_public_formatter(m: &mut FormatterM<'_>) -> Result<(), Exception>
     lean_calls::lean::parser::extra::with_cache_formatter(
         m,
         &PP_N109.get().clone(),
-        PP_C927.get().clone(),
+        PP_C842.get().clone(),
     )
     .map(drop)
 }
@@ -2809,7 +2852,7 @@ pub fn command_register_tactic_tag_parenthesizer(
     lean_calls::lean::parser::extra::with_cache_parenthesizer(
         m,
         &PP_N110.get().clone(),
-        PP_C931.get().clone(),
+        PP_C846.get().clone(),
     )
     .map(drop)
 }
@@ -2824,7 +2867,7 @@ pub fn command_unsafe_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(), Ex
     lean_calls::lean::parser::extra::with_cache_parenthesizer(
         m,
         &PP_N111.get().clone(),
-        PP_C935.get().clone(),
+        PP_C850.get().clone(),
     )
     .map(drop)
 }
@@ -2841,7 +2884,7 @@ pub fn command_deprecated_module_parenthesizer(
     lean_calls::lean::parser::extra::with_cache_parenthesizer(
         m,
         &PP_N112.get().clone(),
-        PP_C939.get().clone(),
+        PP_C854.get().clone(),
     )
     .map(drop)
 }
@@ -2858,7 +2901,7 @@ pub fn command_assert_not_exists_parenthesizer(
     lean_calls::lean::parser::extra::with_cache_parenthesizer(
         m,
         &PP_N113.get().clone(),
-        PP_C943.get().clone(),
+        PP_C858.get().clone(),
     )
     .map(drop)
 }
@@ -2873,7 +2916,7 @@ pub fn command_export_formatter(m: &mut FormatterM<'_>) -> Result<(), Exception>
     lean_calls::lean::parser::extra::with_cache_formatter(
         m,
         &PP_N27.get().clone(),
-        PP_C947.get().clone(),
+        PP_C862.get().clone(),
     )
     .map(drop)
 }
@@ -2888,7 +2931,7 @@ pub fn command_synth_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(), Exc
     lean_calls::lean::parser::extra::with_cache_parenthesizer(
         m,
         &PP_N26.get().clone(),
-        PP_C951.get().clone(),
+        PP_C866.get().clone(),
     )
     .map(drop)
 }
@@ -2897,9 +2940,9 @@ pub fn command_synth_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(), Exc
 pub fn command_deriving_classes_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::sep_by1_parenthesizer(
         m,
-        PP_C952.get().clone(),
+        PP_C867.get().clone(),
         PP_S1.get().clone(),
-        PP_C216.get().clone(),
+        PP_C191.get().clone(),
         false,
     )
     .map(drop)
@@ -2915,7 +2958,7 @@ pub fn command_print_sig_formatter(m: &mut FormatterM<'_>) -> Result<(), Excepti
     lean_calls::lean::parser::extra::with_cache_formatter(
         m,
         &PP_N25.get().clone(),
-        PP_C956.get().clone(),
+        PP_C871.get().clone(),
     )
     .map(drop)
 }
@@ -2930,7 +2973,7 @@ pub fn command_throws_clause_formatter(m: &mut FormatterM<'_>) -> Result<(), Exc
     lean_calls::lean::parser::extra::with_cache_formatter(
         m,
         &PP_N24.get().clone(),
-        PP_C961.get().clone(),
+        PP_C876.get().clone(),
     )
     .map(drop)
 }
@@ -2945,7 +2988,7 @@ pub fn command_class_tk_formatter(m: &mut FormatterM<'_>) -> Result<(), Exceptio
     lean_calls::lean::parser::extra::with_cache_formatter(
         m,
         &PP_N23.get().clone(),
-        PP_C965.get().clone(),
+        PP_C880.get().clone(),
     )
     .map(drop)
 }
@@ -2960,7 +3003,7 @@ pub fn command_eval_formatter(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::with_cache_formatter(
         m,
         &PP_N31.get().clone(),
-        PP_C969.get().clone(),
+        PP_C884.get().clone(),
     )
     .map(drop)
 }
@@ -2977,7 +3020,7 @@ pub fn command_with_weak_namespace_parenthesizer(
     lean_calls::lean::parser::extra::with_cache_parenthesizer(
         m,
         &PP_N30.get().clone(),
-        PP_C973.get().clone(),
+        PP_C888.get().clone(),
     )
     .map(drop)
 }
@@ -2992,14 +3035,14 @@ pub fn command_instance_formatter(m: &mut FormatterM<'_>) -> Result<(), Exceptio
     lean_calls::lean::parser::extra::with_cache_formatter(
         m,
         &PP_N29.get().clone(),
-        PP_C978.get().clone(),
+        PP_C893.get().clone(),
     )
     .map(drop)
 }
 
 /// `Lean.Parser.Command.optNamedPrio.formatter`
 pub fn command_opt_named_prio_formatter(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::optional_formatter(m, PP_C979.get().clone()).map(drop)
+    lean_calls::lean::parser::extra::optional_formatter(m, PP_C894.get().clone()).map(drop)
 }
 
 /// `Lean.Parser.Term.set_option.parenthesizer`
@@ -3012,7 +3055,7 @@ pub fn term_set_option_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(), E
     lean_calls::lean::parser::extra::with_cache_parenthesizer(
         m,
         &PP_N28.get().clone(),
-        PP_C983.get().clone(),
+        PP_C898.get().clone(),
     )
     .map(drop)
 }
@@ -3027,7 +3070,7 @@ pub fn command_import_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(), Ex
     lean_calls::lean::parser::extra::with_cache_parenthesizer(
         m,
         &PP_N82.get().clone(),
-        PP_C987.get().clone(),
+        PP_C902.get().clone(),
     )
     .map(drop)
 }
@@ -3042,19 +3085,48 @@ pub fn command_decl_val_simple_parenthesizer(m: &mut ParenthesizerM<'_>) -> Resu
     lean_calls::lean::parser::extra::with_cache_parenthesizer(
         m,
         &PP_N81.get().clone(),
-        PP_C992.get().clone(),
+        PP_C907.get().clone(),
     )
     .map(drop)
 }
 
 /// `Lean.Parser.Command.optionValue.parenthesizer`
 pub fn command_option_value_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::orelse_parenthesizer(
+    slean_pp::parenthesizer::orelse_parenthesizer_with(
         m,
-        PP_C993.get().clone(),
-        PP_C998.get().clone(),
+        &|m: &mut ParenthesizerM<'_>| -> Result<(), Exception> {
+            lean_calls::lean::parser::extra::non_reserved_symbol_parenthesizer(
+                m,
+                PP_S6.get().clone(),
+                false,
+            )
+            .map(drop)
+        },
+        &|m: &mut ParenthesizerM<'_>| -> Result<(), Exception> {
+            slean_pp::parenthesizer::orelse_parenthesizer_with(
+                m,
+                &|m: &mut ParenthesizerM<'_>| -> Result<(), Exception> {
+                    lean_calls::lean::parser::extra::non_reserved_symbol_parenthesizer(
+                        m,
+                        PP_S7.get().clone(),
+                        false,
+                    )
+                    .map(drop)
+                },
+                &|m: &mut ParenthesizerM<'_>| -> Result<(), Exception> {
+                    slean_pp::parenthesizer::orelse_parenthesizer_with(
+                        m,
+                        &|m: &mut ParenthesizerM<'_>| -> Result<(), Exception> {
+                            lean_calls::lean::parser::extra::str_lit_parenthesizer(m).map(drop)
+                        },
+                        &|m: &mut ParenthesizerM<'_>| -> Result<(), Exception> {
+                            lean_calls::lean::parser::extra::num_lit_parenthesizer(m).map(drop)
+                        },
+                    )
+                },
+            )
+        },
     )
-    .map(drop)
 }
 
 /// `Lean.Parser.Tactic.set_option.formatter`
@@ -3067,7 +3139,7 @@ pub fn tactic_set_option_formatter(m: &mut FormatterM<'_>) -> Result<(), Excepti
     lean_calls::lean::parser::extra::with_cache_formatter(
         m,
         &PP_N80.get().clone(),
-        PP_C1002.get().clone(),
+        PP_C911.get().clone(),
     )
     .map(drop)
 }
@@ -3084,7 +3156,7 @@ pub fn command_show_deprecated_modules_parenthesizer(
     lean_calls::lean::parser::extra::with_cache_parenthesizer(
         m,
         &PP_N79.get().clone(),
-        PP_C1006.get().clone(),
+        PP_C915.get().clone(),
     )
     .map(drop)
 }
@@ -3099,7 +3171,7 @@ pub fn command_requires_clause_parenthesizer(m: &mut ParenthesizerM<'_>) -> Resu
     lean_calls::lean::parser::extra::with_cache_parenthesizer(
         m,
         &PP_N78.get().clone(),
-        PP_C1014.get().clone(),
+        PP_C921.get().clone(),
     )
     .map(drop)
 }
@@ -3114,7 +3186,7 @@ pub fn tactic_open_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(), Excep
     lean_calls::lean::parser::extra::with_cache_parenthesizer(
         m,
         &PP_N85.get().clone(),
-        PP_C1018.get().clone(),
+        PP_C925.get().clone(),
     )
     .map(drop)
 }
@@ -3131,7 +3203,7 @@ pub fn command_where_struct_inst_parenthesizer(
     lean_calls::lean::parser::extra::with_cache_parenthesizer(
         m,
         &PP_N84.get().clone(),
-        PP_C1026.get().clone(),
+        PP_C933.get().clone(),
     )
     .map(drop)
 }
@@ -3146,7 +3218,7 @@ pub fn command_structure_tk_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<
     lean_calls::lean::parser::extra::with_cache_parenthesizer(
         m,
         &PP_N83.get().clone(),
-        PP_C1030.get().clone(),
+        PP_C937.get().clone(),
     )
     .map(drop)
 }
@@ -3161,7 +3233,7 @@ pub fn command_public_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(), Ex
     lean_calls::lean::parser::extra::with_cache_parenthesizer(
         m,
         &PP_N109.get().clone(),
-        PP_C1033.get().clone(),
+        PP_C940.get().clone(),
     )
     .map(drop)
 }
@@ -3176,7 +3248,7 @@ pub fn command_attribute_formatter(m: &mut FormatterM<'_>) -> Result<(), Excepti
     lean_calls::lean::parser::extra::with_cache_formatter(
         m,
         &PP_N108.get().clone(),
-        PP_C1042.get().clone(),
+        PP_C947.get().clone(),
     )
     .map(drop)
 }
@@ -3191,7 +3263,7 @@ pub fn command_section_formatter(m: &mut FormatterM<'_>) -> Result<(), Exception
     lean_calls::lean::parser::extra::with_cache_formatter(
         m,
         &PP_N107.get().clone(),
-        PP_C1046.get().clone(),
+        PP_C951.get().clone(),
     )
     .map(drop)
 }
@@ -3206,7 +3278,7 @@ pub fn command_opaque_formatter(m: &mut FormatterM<'_>) -> Result<(), Exception>
     lean_calls::lean::parser::extra::with_cache_formatter(
         m,
         &PP_N106.get().clone(),
-        PP_C1051.get().clone(),
+        PP_C956.get().clone(),
     )
     .map(drop)
 }
@@ -3221,7 +3293,7 @@ pub fn command_assert_not_exists_formatter(m: &mut FormatterM<'_>) -> Result<(),
     lean_calls::lean::parser::extra::with_cache_formatter(
         m,
         &PP_N113.get().clone(),
-        PP_C1055.get().clone(),
+        PP_C960.get().clone(),
     )
     .map(drop)
 }
@@ -3236,7 +3308,7 @@ pub fn command_deprecated_module_formatter(m: &mut FormatterM<'_>) -> Result<(),
     lean_calls::lean::parser::extra::with_cache_formatter(
         m,
         &PP_N112.get().clone(),
-        PP_C1061.get().clone(),
+        PP_C966.get().clone(),
     )
     .map(drop)
 }
@@ -3251,7 +3323,7 @@ pub fn command_unsafe_formatter(m: &mut FormatterM<'_>) -> Result<(), Exception>
     lean_calls::lean::parser::extra::with_cache_formatter(
         m,
         &PP_N111.get().clone(),
-        PP_C1065.get().clone(),
+        PP_C970.get().clone(),
     )
     .map(drop)
 }
@@ -3266,7 +3338,7 @@ pub fn command_register_tactic_tag_formatter(m: &mut FormatterM<'_>) -> Result<(
     lean_calls::lean::parser::extra::with_cache_formatter(
         m,
         &PP_N110.get().clone(),
-        PP_C1069.get().clone(),
+        PP_C974.get().clone(),
     )
     .map(drop)
 }
@@ -3275,8 +3347,8 @@ pub fn command_register_tactic_tag_formatter(m: &mut FormatterM<'_>) -> Result<(
 pub fn command_decl_val_formatter(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
         m,
-        PP_C1070.get().clone(),
-        PP_C1074.get().clone(),
+        PP_C975.get().clone(),
+        PP_C976.get().clone(),
     )
     .map(drop)
 }
@@ -3291,7 +3363,7 @@ pub fn command_docs_to_verso_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result
     lean_calls::lean::parser::extra::with_cache_parenthesizer(
         m,
         &PP_N114.get().clone(),
-        PP_C1078.get().clone(),
+        PP_C980.get().clone(),
     )
     .map(drop)
 }
@@ -3306,7 +3378,7 @@ pub fn command_ctor_formatter(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::with_cache_formatter(
         m,
         &PP_N115.get().clone(),
-        PP_C1084.get().clone(),
+        PP_C986.get().clone(),
     )
     .map(drop)
 }
@@ -3321,7 +3393,7 @@ pub fn command_end_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(), Excep
     lean_calls::lean::parser::extra::with_cache_parenthesizer(
         m,
         &PP_N116.get().clone(),
-        PP_C1089.get().clone(),
+        PP_C991.get().clone(),
     )
     .map(drop)
 }
@@ -3336,7 +3408,7 @@ pub fn command_version_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(), E
     lean_calls::lean::parser::extra::with_cache_parenthesizer(
         m,
         &PP_N117.get().clone(),
-        PP_C1093.get().clone(),
+        PP_C995.get().clone(),
     )
     .map(drop)
 }
@@ -3351,7 +3423,7 @@ pub fn term_quot_formatter(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::with_cache_formatter(
         m,
         &PP_N4.get().clone(),
-        PP_C1098.get().clone(),
+        PP_C1000.get().clone(),
     )
     .map(drop)
 }
@@ -3366,7 +3438,7 @@ pub fn command_struct_parent_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result
     lean_calls::lean::parser::extra::with_cache_parenthesizer(
         m,
         &PP_N3.get().clone(),
-        PP_C1104.get().clone(),
+        PP_C1006.get().clone(),
     )
     .map(drop)
 }
@@ -3381,7 +3453,7 @@ pub fn command_print_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(), Exc
     lean_calls::lean::parser::extra::with_cache_parenthesizer(
         m,
         &PP_N2.get().clone(),
-        PP_C1108.get().clone(),
+        PP_C1010.get().clone(),
     )
     .map(drop)
 }
@@ -3396,7 +3468,7 @@ pub fn command_initialize_keyword_formatter(m: &mut FormatterM<'_>) -> Result<()
     lean_calls::lean::parser::extra::with_cache_formatter(
         m,
         &PP_N1.get().clone(),
-        PP_C1114.get().clone(),
+        PP_C1014.get().clone(),
     )
     .map(drop)
 }
@@ -3411,7 +3483,7 @@ pub fn command_declaration_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(
     lean_calls::lean::parser::extra::with_cache_parenthesizer(
         m,
         &PP_N0.get().clone(),
-        PP_C1138.get().clone(),
+        PP_C1018.get().clone(),
     )
     .map(drop)
 }
@@ -3426,7 +3498,7 @@ pub fn command_add_doc_string_parenthesizer(m: &mut ParenthesizerM<'_>) -> Resul
     lean_calls::lean::parser::extra::with_cache_parenthesizer(
         m,
         &PP_N65.get().clone(),
-        PP_C1142.get().clone(),
+        PP_C1022.get().clone(),
     )
     .map(drop)
 }
@@ -3443,7 +3515,7 @@ pub fn command_struct_simple_binder_parenthesizer(
     lean_calls::lean::parser::extra::with_cache_parenthesizer(
         m,
         &PP_N64.get().clone(),
-        PP_C1147.get().clone(),
+        PP_C1027.get().clone(),
     )
     .map(drop)
 }
@@ -3458,7 +3530,7 @@ pub fn command_set_option_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<()
     lean_calls::lean::parser::extra::with_cache_parenthesizer(
         m,
         &PP_N63.get().clone(),
-        PP_C1151.get().clone(),
+        PP_C1031.get().clone(),
     )
     .map(drop)
 }
@@ -3473,7 +3545,7 @@ pub fn command_recall_question_cmd_formatter(m: &mut FormatterM<'_>) -> Result<(
     lean_calls::lean::parser::extra::with_cache_formatter(
         m,
         &PP_N61.get().clone(),
-        PP_C1155.get().clone(),
+        PP_C1035.get().clone(),
     )
     .map(drop)
 }
@@ -3488,7 +3560,7 @@ pub fn command_open_formatter(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::with_cache_formatter(
         m,
         &PP_N62.get().clone(),
-        PP_C1160.get().clone(),
+        PP_C1040.get().clone(),
     )
     .map(drop)
 }
@@ -3503,7 +3575,7 @@ pub fn command_computed_fields_formatter(m: &mut FormatterM<'_>) -> Result<(), E
     lean_calls::lean::parser::extra::with_cache_formatter(
         m,
         &PP_N59.get().clone(),
-        PP_C1166.get().clone(),
+        PP_C1046.get().clone(),
     )
     .map(drop)
 }
@@ -3518,14 +3590,14 @@ pub fn command_namespace_formatter(m: &mut FormatterM<'_>) -> Result<(), Excepti
     lean_calls::lean::parser::extra::with_cache_formatter(
         m,
         &PP_N60.get().clone(),
-        PP_C1170.get().clone(),
+        PP_C1050.get().clone(),
     )
     .map(drop)
 }
 
 /// `Lean.Parser.Command.optDefDeriving.formatter`
 pub fn command_opt_def_deriving_formatter(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::optional_formatter(m, PP_C1171.get().clone()).map(drop)
+    lean_calls::lean::parser::extra::optional_formatter(m, PP_C1051.get().clone()).map(drop)
 }
 
 /// `Lean.Parser.Command.structCtor.parenthesizer`
@@ -3538,7 +3610,7 @@ pub fn command_struct_ctor_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(
     lean_calls::lean::parser::extra::with_cache_parenthesizer(
         m,
         &PP_N58.get().clone(),
-        PP_C1178.get().clone(),
+        PP_C1058.get().clone(),
     )
     .map(drop)
 }
@@ -3553,7 +3625,7 @@ pub fn command_structure_formatter(m: &mut FormatterM<'_>) -> Result<(), Excepti
     lean_calls::lean::parser::extra::with_cache_formatter(
         m,
         &PP_N56.get().clone(),
-        PP_C1190.get().clone(),
+        PP_C1066.get().clone(),
     )
     .map(drop)
 }
@@ -3568,7 +3640,7 @@ pub fn command_init_quot_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
     lean_calls::lean::parser::extra::with_cache_parenthesizer(
         m,
         &PP_N57.get().clone(),
-        PP_C1194.get().clone(),
+        PP_C1070.get().clone(),
     )
     .map(drop)
 }
@@ -3583,7 +3655,7 @@ pub fn command_definition_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<()
     lean_calls::lean::parser::extra::with_cache_parenthesizer(
         m,
         &PP_N54.get().clone(),
-        PP_C1199.get().clone(),
+        PP_C1074.get().clone(),
     )
     .map(drop)
 }
@@ -3598,7 +3670,7 @@ pub fn command_omit_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(), Exce
     lean_calls::lean::parser::extra::with_cache_parenthesizer(
         m,
         &PP_N55.get().clone(),
-        PP_C1205.get().clone(),
+        PP_C1079.get().clone(),
     )
     .map(drop)
 }
@@ -3613,7 +3685,7 @@ pub fn command_check_failure_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result
     lean_calls::lean::parser::extra::with_cache_parenthesizer(
         m,
         &PP_N102.get().clone(),
-        PP_C1209.get().clone(),
+        PP_C1083.get().clone(),
     )
     .map(drop)
 }
@@ -3628,7 +3700,7 @@ pub fn command_coinductive_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(
     lean_calls::lean::parser::extra::with_cache_parenthesizer(
         m,
         &PP_N101.get().clone(),
-        PP_C1213.get().clone(),
+        PP_C1087.get().clone(),
     )
     .map(drop)
 }
@@ -3643,7 +3715,7 @@ pub fn command_exit_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(), Exce
     lean_calls::lean::parser::extra::with_cache_parenthesizer(
         m,
         &PP_N100.get().clone(),
-        PP_C1217.get().clone(),
+        PP_C1091.get().clone(),
     )
     .map(drop)
 }
@@ -3658,7 +3730,7 @@ pub fn command_print_eqns_formatter(m: &mut FormatterM<'_>) -> Result<(), Except
     lean_calls::lean::parser::extra::with_cache_formatter(
         m,
         &PP_N99.get().clone(),
-        PP_C1223.get().clone(),
+        PP_C1095.get().clone(),
     )
     .map(drop)
 }
@@ -3673,7 +3745,7 @@ pub fn command_initialize_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<()
     lean_calls::lean::parser::extra::with_cache_parenthesizer(
         m,
         &PP_N98.get().clone(),
-        PP_C1229.get().clone(),
+        PP_C1101.get().clone(),
     )
     .map(drop)
 }
@@ -3688,7 +3760,7 @@ pub fn command_open_scoped_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(
     lean_calls::lean::parser::extra::with_cache_parenthesizer(
         m,
         &PP_N97.get().clone(),
-        PP_C1233.get().clone(),
+        PP_C1105.get().clone(),
     )
     .map(drop)
 }
@@ -3703,7 +3775,7 @@ pub fn command_deprecated_syntax_formatter(m: &mut FormatterM<'_>) -> Result<(),
     lean_calls::lean::parser::extra::with_cache_formatter(
         m,
         &PP_N96.get().clone(),
-        PP_C1237.get().clone(),
+        PP_C1109.get().clone(),
     )
     .map(drop)
 }
@@ -3718,7 +3790,7 @@ pub fn command_include_formatter(m: &mut FormatterM<'_>) -> Result<(), Exception
     lean_calls::lean::parser::extra::with_cache_formatter(
         m,
         &PP_N105.get().clone(),
-        PP_C1241.get().clone(),
+        PP_C1113.get().clone(),
     )
     .map(drop)
 }
@@ -3733,7 +3805,7 @@ pub fn command_mutual_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(), Ex
     lean_calls::lean::parser::extra::with_cache_parenthesizer(
         m,
         &PP_N104.get().clone(),
-        PP_C1247.get().clone(),
+        PP_C1119.get().clone(),
     )
     .map(drop)
 }
@@ -3748,7 +3820,7 @@ pub fn command_opt_deriving_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<
     lean_calls::lean::parser::extra::with_cache_parenthesizer(
         m,
         &PP_N103.get().clone(),
-        PP_C1252.get().clone(),
+        PP_C1124.get().clone(),
     )
     .map(drop)
 }
@@ -3763,7 +3835,7 @@ pub fn command_docs_to_verso_formatter(m: &mut FormatterM<'_>) -> Result<(), Exc
     lean_calls::lean::parser::extra::with_cache_formatter(
         m,
         &PP_N114.get().clone(),
-        PP_C1256.get().clone(),
+        PP_C1128.get().clone(),
     )
     .map(drop)
 }
@@ -3772,8 +3844,8 @@ pub fn command_docs_to_verso_formatter(m: &mut FormatterM<'_>) -> Result<(), Exc
 pub fn command_decl_val_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
         m,
-        PP_C1257.get().clone(),
-        PP_C1261.get().clone(),
+        PP_C1129.get().clone(),
+        PP_C1130.get().clone(),
     )
     .map(drop)
 }
@@ -3788,7 +3860,7 @@ pub fn command_version_formatter(m: &mut FormatterM<'_>) -> Result<(), Exception
     lean_calls::lean::parser::extra::with_cache_formatter(
         m,
         &PP_N117.get().clone(),
-        PP_C1265.get().clone(),
+        PP_C1134.get().clone(),
     )
     .map(drop)
 }
@@ -3803,7 +3875,7 @@ pub fn command_end_formatter(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::with_cache_formatter(
         m,
         &PP_N116.get().clone(),
-        PP_C1270.get().clone(),
+        PP_C1139.get().clone(),
     )
     .map(drop)
 }
@@ -3818,7 +3890,7 @@ pub fn command_ctor_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(), Exce
     lean_calls::lean::parser::extra::with_cache_parenthesizer(
         m,
         &PP_N115.get().clone(),
-        PP_C1276.get().clone(),
+        PP_C1145.get().clone(),
     )
     .map(drop)
 }
@@ -3826,7 +3898,7 @@ pub fn command_ctor_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(), Exce
 fn pp_c0(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::mk_antiquot_formatter(
         m,
-        PP_S6.get().clone(),
+        PP_S8.get().clone(),
         PP_N0.get().clone(),
         true,
         false,
@@ -3837,76 +3909,185 @@ fn pp_c0(m: &mut FormatterM<'_>) -> Result<(), Exception> {
 static PP_C0: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c0));
 
 fn pp_c1(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    command_abbrev_formatter(m)
+    {
+        slean_pp::formatter::orelse_formatter_with(
+            m,
+            &|m: &mut FormatterM<'_>| -> Result<(), Exception> { command_abbrev_formatter(m) },
+            &|m: &mut FormatterM<'_>| -> Result<(), Exception> {
+                slean_pp::formatter::orelse_formatter_with(
+                    m,
+                    &|m: &mut FormatterM<'_>| -> Result<(), Exception> {
+                        command_definition_formatter(m)
+                    },
+                    &|m: &mut FormatterM<'_>| -> Result<(), Exception> {
+                        slean_pp::formatter::orelse_formatter_with(
+                            m,
+                            &|m: &mut FormatterM<'_>| -> Result<(), Exception> {
+                                command_theorem_formatter(m)
+                            },
+                            &|m: &mut FormatterM<'_>| -> Result<(), Exception> {
+                                slean_pp::formatter::orelse_formatter_with(
+                                    m,
+                                    &|m: &mut FormatterM<'_>| -> Result<(), Exception> {
+                                        command_opaque_formatter(m)
+                                    },
+                                    &|m: &mut FormatterM<'_>| -> Result<(), Exception> {
+                                        slean_pp::formatter::orelse_formatter_with(
+                                            m,
+                                            &|m: &mut FormatterM<'_>| -> Result<(), Exception> {
+                                                command_instance_formatter(m)
+                                            },
+                                            &|m: &mut FormatterM<'_>| -> Result<(), Exception> {
+                                                slean_pp::formatter::orelse_formatter_with(m, &|m: &mut FormatterM<'_>| -> Result<(), Exception> { command_axiom_formatter(m) }, &|m: &mut FormatterM<'_>| -> Result<(), Exception> { slean_pp::formatter::orelse_formatter_with(m, &|m: &mut FormatterM<'_>| -> Result<(), Exception> { command_example_formatter(m) }, &|m: &mut FormatterM<'_>| -> Result<(), Exception> { slean_pp::formatter::orelse_formatter_with(m, &|m: &mut FormatterM<'_>| -> Result<(), Exception> { command_inductive_formatter(m) }, &|m: &mut FormatterM<'_>| -> Result<(), Exception> { slean_pp::formatter::orelse_formatter_with(m, &|m: &mut FormatterM<'_>| -> Result<(), Exception> { command_coinductive_formatter(m) }, &|m: &mut FormatterM<'_>| -> Result<(), Exception> { slean_pp::formatter::orelse_formatter_with(m, &|m: &mut FormatterM<'_>| -> Result<(), Exception> { command_class_inductive_formatter(m) }, &|m: &mut FormatterM<'_>| -> Result<(), Exception> { command_structure_formatter(m) }) }) }) }) })
+                                            },
+                                        )
+                                    },
+                                )
+                            },
+                        )
+                    },
+                )
+            },
+        )?;
+        command_decl_modifiers_formatter(m, false)
+    }
 }
 
 static PP_C1: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1));
 
 fn pp_c2(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    command_definition_formatter(m)
+    lean_calls::lean::parser::extra::leading_node_formatter(
+        m,
+        PP_N0.get().clone(),
+        &Nat::small(1024),
+        PP_C1.get().clone(),
+    )
+    .map(drop)
 }
 
 static PP_C2: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c2));
 
 fn pp_c3(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    command_theorem_formatter(m)
+    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
+        m,
+        PP_C0.get().clone(),
+        PP_C2.get().clone(),
+    )
+    .map(drop)
 }
 
 static PP_C3: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c3));
 
-fn pp_c4(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    command_opaque_formatter(m)
+fn pp_c4(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
+        m,
+        PP_S9.get().clone(),
+        PP_N1.get().clone(),
+        true,
+        false,
+    )
+    .map(drop)
 }
 
-static PP_C4: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c4));
+static PP_C4: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c4));
 
-fn pp_c5(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    command_instance_formatter(m)
+fn pp_c5(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    slean_pp::parenthesizer::orelse_parenthesizer_with(
+        m,
+        &|m: &mut ParenthesizerM<'_>| -> Result<(), Exception> {
+            lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S10.get().clone()).map(drop)
+        },
+        &|m: &mut ParenthesizerM<'_>| -> Result<(), Exception> {
+            lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S11.get().clone()).map(drop)
+        },
+    )
 }
 
-static PP_C5: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c5));
+static PP_C5: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c5));
 
-fn pp_c6(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    command_axiom_formatter(m)
+fn pp_c6(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
+        m,
+        PP_N1.get().clone(),
+        Nat::small(1024),
+        PP_C5.get().clone(),
+    )
+    .map(drop)
 }
 
-static PP_C6: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c6));
+static PP_C6: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c6));
 
-fn pp_c7(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    command_example_formatter(m)
+fn pp_c7(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
+        m,
+        PP_C4.get().clone(),
+        PP_C6.get().clone(),
+    )
+    .map(drop)
 }
 
-static PP_C7: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c7));
+static PP_C7: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c7));
 
 fn pp_c8(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    command_inductive_formatter(m)
+    lean_calls::lean::parser::extra::mk_antiquot_formatter(
+        m,
+        PP_S12.get().clone(),
+        PP_N2.get().clone(),
+        true,
+        false,
+    )
+    .map(drop)
 }
 
 static PP_C8: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c8));
 
 fn pp_c9(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    command_coinductive_formatter(m)
+    {
+        slean_pp::formatter::orelse_formatter_with(
+            m,
+            &|m: &mut FormatterM<'_>| -> Result<(), Exception> {
+                lean_calls::lean::parser::extra::ident_formatter(m).map(drop)
+            },
+            &|m: &mut FormatterM<'_>| -> Result<(), Exception> {
+                lean_calls::lean::parser::extra::str_lit_formatter(m).map(drop)
+            },
+        )?;
+        lean_calls::lean::parser::extra::symbol_formatter(m, PP_S13.get().clone()).map(drop)
+    }
 }
 
 static PP_C9: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c9));
 
 fn pp_c10(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    command_class_inductive_formatter(m)
+    lean_calls::lean::parser::extra::leading_node_formatter(
+        m,
+        PP_N2.get().clone(),
+        &Nat::small(1024),
+        PP_C9.get().clone(),
+    )
+    .map(drop)
 }
 
 static PP_C10: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c10));
 
 fn pp_c11(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    command_structure_formatter(m)
+    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
+        m,
+        PP_C8.get().clone(),
+        PP_C10.get().clone(),
+    )
+    .map(drop)
 }
 
 static PP_C11: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c11));
 
 fn pp_c12(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::formatter::orelse_formatter(
+    lean_calls::lean::parser::extra::mk_antiquot_formatter(
         m,
-        PP_C10.get().clone(),
-        PP_C11.get().clone(),
+        PP_S14.get().clone(),
+        PP_N3.get().clone(),
+        true,
+        false,
     )
     .map(drop)
 }
@@ -3914,42 +4095,34 @@ fn pp_c12(m: &mut FormatterM<'_>) -> Result<(), Exception> {
 static PP_C12: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c12));
 
 fn pp_c13(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::formatter::orelse_formatter(
-        m,
-        PP_C9.get().clone(),
-        PP_C12.get().clone(),
-    )
-    .map(drop)
+    {
+        lean_calls::lean::parser::extra::symbol_formatter(m, PP_S15.get().clone()).map(drop)?;
+        lean_calls::lean::parser::extra::ident_formatter(m).map(drop)
+    }
 }
 
 static PP_C13: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c13));
 
 fn pp_c14(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::formatter::orelse_formatter(
-        m,
-        PP_C8.get().clone(),
-        PP_C13.get().clone(),
-    )
-    .map(drop)
+    lean_calls::lean::parser::extra::atomic_formatter(m, PP_C13.get().clone()).map(drop)
 }
 
 static PP_C14: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c14));
 
 fn pp_c15(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::formatter::orelse_formatter(
-        m,
-        PP_C7.get().clone(),
-        PP_C14.get().clone(),
-    )
-    .map(drop)
+    {
+        lean_calls::lean::parser::extra::term_parser_formatter(m, &Nat::small(0)).map(drop)?;
+        lean_calls::lean::parser::extra::optional_formatter(m, PP_C14.get().clone()).map(drop)
+    }
 }
 
 static PP_C15: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c15));
 
 fn pp_c16(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::formatter::orelse_formatter(
+    lean_calls::lean::parser::extra::leading_node_formatter(
         m,
-        PP_C6.get().clone(),
+        PP_N3.get().clone(),
+        &Nat::small(1024),
         PP_C15.get().clone(),
     )
     .map(drop)
@@ -3958,9 +4131,9 @@ fn pp_c16(m: &mut FormatterM<'_>) -> Result<(), Exception> {
 static PP_C16: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c16));
 
 fn pp_c17(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::formatter::orelse_formatter(
+    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
         m,
-        PP_C5.get().clone(),
+        PP_C12.get().clone(),
         PP_C16.get().clone(),
     )
     .map(drop)
@@ -3968,81 +4141,73 @@ fn pp_c17(m: &mut FormatterM<'_>) -> Result<(), Exception> {
 
 static PP_C17: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c17));
 
-fn pp_c18(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::formatter::orelse_formatter(
+fn pp_c18(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
         m,
-        PP_C4.get().clone(),
-        PP_C17.get().clone(),
+        PP_S16.get().clone(),
+        PP_N4.get().clone(),
+        true,
+        false,
     )
     .map(drop)
 }
 
-static PP_C18: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c18));
+static PP_C18: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c18));
 
-fn pp_c19(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::formatter::orelse_formatter(
-        m,
-        PP_C3.get().clone(),
-        PP_C18.get().clone(),
-    )
-    .map(drop)
+fn pp_c19(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::term_parser_parenthesizer(m, Nat::small(0)).map(drop)
 }
 
-static PP_C19: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c19));
+static PP_C19: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c19));
 
-fn pp_c20(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::formatter::orelse_formatter(
-        m,
-        PP_C2.get().clone(),
-        PP_C19.get().clone(),
-    )
-    .map(drop)
+fn pp_c20(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::inc_quot_depth_parenthesizer(m, PP_C19.get().clone()).map(drop)
 }
 
-static PP_C20: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c20));
+static PP_C20: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c20));
 
-fn pp_c21(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c21(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     {
-        lean_calls::lean::pretty_printer::formatter::orelse_formatter(
-            m,
-            PP_C1.get().clone(),
-            PP_C20.get().clone(),
-        )
-        .map(drop)?;
-        command_decl_modifiers_formatter(m, false)
+        {
+            lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S17.get().clone())
+                .map(drop)?;
+            lean_calls::lean::parser::extra::without_position_parenthesizer(m, PP_C20.get().clone())
+                .map(drop)
+        }?;
+        lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S18.get().clone()).map(drop)
     }
 }
 
-static PP_C21: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c21));
+static PP_C21: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c21));
 
-fn pp_c22(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::leading_node_formatter(
+fn pp_c22(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
         m,
-        PP_N0.get().clone(),
-        &Nat::small(1024),
+        PP_N4.get().clone(),
+        Nat::small(1024),
         PP_C21.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C22: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c22));
+static PP_C22: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c22));
 
-fn pp_c23(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
+fn pp_c23(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
         m,
-        PP_C0.get().clone(),
+        PP_C18.get().clone(),
         PP_C22.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C23: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c23));
+static PP_C23: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c23));
 
 fn pp_c24(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
         m,
-        PP_S7.get().clone(),
-        PP_N1.get().clone(),
+        PP_S19.get().clone(),
+        PP_N6.get().clone(),
         true,
         false,
     )
@@ -4052,21 +4217,25 @@ fn pp_c24(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
 static PP_C24: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c24));
 
 fn pp_c25(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S8.get().clone()).map(drop)
+    lean_calls::lean::parser::extra::ident_parenthesizer(m).map(drop)
 }
 
 static PP_C25: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c25));
 
 fn pp_c26(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S9.get().clone()).map(drop)
+    {
+        lean_calls::lean::parser::extra::many1_parenthesizer(m, PP_C25.get().clone()).map(drop)?;
+        lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S20.get().clone()).map(drop)
+    }
 }
 
 static PP_C26: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c26));
 
 fn pp_c27(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::orelse_parenthesizer(
+    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
         m,
-        PP_C25.get().clone(),
+        PP_N6.get().clone(),
+        Nat::small(1024),
         PP_C26.get().clone(),
     )
     .map(drop)
@@ -4075,10 +4244,9 @@ fn pp_c27(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
 static PP_C27: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c27));
 
 fn pp_c28(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
+    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
         m,
-        PP_N1.get().clone(),
-        Nat::small(1024),
+        PP_C24.get().clone(),
         PP_C27.get().clone(),
     )
     .map(drop)
@@ -4087,205 +4255,210 @@ fn pp_c28(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
 static PP_C28: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c28));
 
 fn pp_c29(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
+    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
         m,
-        PP_C24.get().clone(),
-        PP_C28.get().clone(),
+        PP_S21.get().clone(),
+        PP_N7.get().clone(),
+        true,
+        false,
     )
     .map(drop)
 }
 
 static PP_C29: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c29));
 
-fn pp_c30(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_formatter(
+fn pp_c30(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::pp_line_parenthesizer(m).map(drop)
+}
+
+static PP_C30: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c30));
+
+fn pp_c31(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    {
+        {
+            lean_calls::lean::parser::term::basic::tactic_seq_indent_gt_parenthesizer(m)
+                .map(drop)?;
+            lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S22.get().clone()).map(drop)
+        }?;
+        lean_calls::lean::parser::extra::pp_dedent_parenthesizer(m, PP_C30.get().clone()).map(drop)
+    }
+}
+
+static PP_C31: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c31));
+
+fn pp_c32(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
         m,
-        PP_S10.get().clone(),
-        PP_N2.get().clone(),
+        PP_N7.get().clone(),
+        Nat::small(1024),
+        PP_C31.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C32: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c32));
+
+fn pp_c33(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
+        m,
+        PP_C29.get().clone(),
+        PP_C32.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C33: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c33));
+
+fn pp_c34(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
+        m,
+        PP_S23.get().clone(),
+        PP_N8.get().clone(),
         true,
         false,
     )
     .map(drop)
 }
 
-static PP_C30: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c30));
+static PP_C34: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c34));
 
-fn pp_c31(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::ident_formatter(m).map(drop)
+fn pp_c35(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    command_opt_decl_sig_parenthesizer(m)
 }
 
-static PP_C31: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c31));
+static PP_C35: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c35));
 
-fn pp_c32(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::str_lit_formatter(m).map(drop)
-}
-
-static PP_C32: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c32));
-
-fn pp_c33(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c36(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     {
-        lean_calls::lean::pretty_printer::formatter::orelse_formatter(
-            m,
-            PP_C31.get().clone(),
-            PP_C32.get().clone(),
-        )
-        .map(drop)?;
-        lean_calls::lean::parser::extra::symbol_formatter(m, PP_S11.get().clone()).map(drop)
+        {
+            command_decl_val_parenthesizer(m)?;
+            lean_calls::lean::parser::extra::pp_indent_parenthesizer(m, PP_C35.get().clone())
+                .map(drop)
+        }?;
+        lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S23.get().clone()).map(drop)
     }
 }
 
-static PP_C33: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c33));
+static PP_C36: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c36));
 
-fn pp_c34(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::leading_node_formatter(
+fn pp_c37(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
         m,
-        PP_N2.get().clone(),
-        &Nat::small(1024),
-        PP_C33.get().clone(),
+        PP_N8.get().clone(),
+        Nat::small(1024),
+        PP_C36.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C34: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c34));
+static PP_C37: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c37));
 
-fn pp_c35(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
+fn pp_c38(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
         m,
-        PP_C30.get().clone(),
         PP_C34.get().clone(),
+        PP_C37.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C35: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c35));
-
-fn pp_c36(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_formatter(
-        m,
-        PP_S12.get().clone(),
-        PP_N3.get().clone(),
-        true,
-        false,
-    )
-    .map(drop)
-}
-
-static PP_C36: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c36));
-
-fn pp_c37(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    {
-        lean_calls::lean::parser::extra::symbol_formatter(m, PP_S13.get().clone()).map(drop)?;
-        lean_calls::lean::parser::extra::ident_formatter(m).map(drop)
-    }
-}
-
-static PP_C37: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c37));
-
-fn pp_c38(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::atomic_formatter(m, PP_C37.get().clone()).map(drop)
-}
-
-static PP_C38: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c38));
+static PP_C38: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c38));
 
 fn pp_c39(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    {
-        lean_calls::lean::parser::extra::term_parser_formatter(m, &Nat::small(0)).map(drop)?;
-        lean_calls::lean::parser::extra::optional_formatter(m, PP_C38.get().clone()).map(drop)
-    }
+    lean_calls::lean::parser::extra::mk_antiquot_formatter(
+        m,
+        PP_S24.get().clone(),
+        PP_N9.get().clone(),
+        true,
+        false,
+    )
+    .map(drop)
 }
 
 static PP_C39: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c39));
 
 fn pp_c40(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::leading_node_formatter(
-        m,
-        PP_N3.get().clone(),
-        &Nat::small(1024),
-        PP_C39.get().clone(),
-    )
-    .map(drop)
+    command_decl_val_formatter(m)
 }
 
 static PP_C40: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c40));
 
 fn pp_c41(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
-        m,
-        PP_C36.get().clone(),
-        PP_C40.get().clone(),
-    )
-    .map(drop)
+    command_throws_clause_formatter(m)
 }
 
 static PP_C41: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c41));
 
-fn pp_c42(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
-        m,
-        PP_S14.get().clone(),
-        PP_N4.get().clone(),
-        true,
-        false,
-    )
-    .map(drop)
+fn pp_c42(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    command_ensures_clause_formatter(m)
 }
 
-static PP_C42: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c42));
+static PP_C42: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c42));
 
-fn pp_c43(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::term_parser_parenthesizer(m, Nat::small(0)).map(drop)
+fn pp_c43(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    command_requires_clause_formatter(m)
 }
 
-static PP_C43: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c43));
+static PP_C43: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c43));
 
-fn pp_c44(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::inc_quot_depth_parenthesizer(m, PP_C43.get().clone()).map(drop)
+fn pp_c44(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    command_given_clause_formatter(m)
 }
 
-static PP_C44: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c44));
+static PP_C44: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c44));
 
-fn pp_c45(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+fn pp_c45(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     {
         {
-            lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S15.get().clone())
-                .map(drop)?;
-            lean_calls::lean::parser::extra::without_position_parenthesizer(m, PP_C44.get().clone())
-                .map(drop)
+            {
+                {
+                    lean_calls::lean::pretty_printer::formatter::without_info_formatter(
+                        m,
+                        PP_C40.get().clone(),
+                    )
+                    .map(drop)?;
+                    lean_calls::lean::parser::extra::many_formatter(m, PP_C41.get().clone())
+                        .map(drop)
+                }?;
+                lean_calls::lean::parser::extra::optional_formatter(m, PP_C42.get().clone())
+                    .map(drop)
+            }?;
+            lean_calls::lean::parser::extra::optional_formatter(m, PP_C43.get().clone()).map(drop)
         }?;
-        lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S16.get().clone()).map(drop)
+        lean_calls::lean::parser::extra::optional_formatter(m, PP_C44.get().clone()).map(drop)
     }
 }
 
-static PP_C45: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c45));
+static PP_C45: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c45));
 
-fn pp_c46(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
+fn pp_c46(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::leading_node_formatter(
         m,
-        PP_N4.get().clone(),
-        Nat::small(1024),
+        PP_N9.get().clone(),
+        &Nat::small(1024),
         PP_C45.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C46: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c46));
+static PP_C46: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c46));
 
-fn pp_c47(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
+fn pp_c47(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
         m,
-        PP_C42.get().clone(),
+        PP_C39.get().clone(),
         PP_C46.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C47: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c47));
+static PP_C47: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c47));
 
 fn pp_c48(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
         m,
-        PP_S17.get().clone(),
-        PP_N6.get().clone(),
+        PP_S25.get().clone(),
+        PP_N10.get().clone(),
         true,
         false,
     )
@@ -4295,16 +4468,19 @@ fn pp_c48(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
 static PP_C48: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c48));
 
 fn pp_c49(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::ident_parenthesizer(m).map(drop)
+    {
+        {
+            lean_calls::lean::parser::extra::ident_parenthesizer(m).map(drop)?;
+            lean_calls::lean::pretty_printer::parenthesizer::check_col_gt_parenthesizer(m).map(drop)
+        }?;
+        lean_calls::lean::parser::extra::pp_space_parenthesizer(m).map(drop)
+    }
 }
 
 static PP_C49: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c49));
 
 fn pp_c50(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    {
-        lean_calls::lean::parser::extra::many1_parenthesizer(m, PP_C49.get().clone()).map(drop)?;
-        lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S18.get().clone()).map(drop)
-    }
+    lean_calls::lean::parser::extra::many1_parenthesizer(m, PP_C49.get().clone()).map(drop)
 }
 
 static PP_C50: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c50));
@@ -4312,7 +4488,7 @@ static PP_C50: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(
 fn pp_c51(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
         m,
-        PP_N6.get().clone(),
+        PP_N10.get().clone(),
         Nat::small(1024),
         PP_C50.get().clone(),
     )
@@ -4335,8 +4511,8 @@ static PP_C52: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(
 fn pp_c53(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
         m,
-        PP_S19.get().clone(),
-        PP_N7.get().clone(),
+        PP_S26.get().clone(),
+        PP_N12.get().clone(),
         true,
         false,
     )
@@ -4346,29 +4522,30 @@ fn pp_c53(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
 static PP_C53: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c53));
 
 fn pp_c54(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::pp_line_parenthesizer(m).map(drop)
+    {
+        lean_calls::lean::parser::extra::ident_parenthesizer(m).map(drop)?;
+        lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S27.get().clone()).map(drop)
+    }
 }
 
 static PP_C54: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c54));
 
 fn pp_c55(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    {
-        {
-            lean_calls::lean::parser::term::basic::tactic_seq_indent_gt_parenthesizer(m)
-                .map(drop)?;
-            lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S20.get().clone()).map(drop)
-        }?;
-        lean_calls::lean::parser::extra::pp_dedent_parenthesizer(m, PP_C54.get().clone()).map(drop)
-    }
+    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
+        m,
+        PP_N12.get().clone(),
+        Nat::small(1024),
+        PP_C54.get().clone(),
+    )
+    .map(drop)
 }
 
 static PP_C55: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c55));
 
 fn pp_c56(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
+    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
         m,
-        PP_N7.get().clone(),
-        Nat::small(1024),
+        PP_C53.get().clone(),
         PP_C55.get().clone(),
     )
     .map(drop)
@@ -4376,265 +4553,10 @@ fn pp_c56(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
 
 static PP_C56: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c56));
 
-fn pp_c57(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
-        m,
-        PP_C53.get().clone(),
-        PP_C56.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C57: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c57));
-
-fn pp_c58(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
-        m,
-        PP_S21.get().clone(),
-        PP_N8.get().clone(),
-        true,
-        false,
-    )
-    .map(drop)
-}
-
-static PP_C58: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c58));
-
-fn pp_c59(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    command_opt_decl_sig_parenthesizer(m)
-}
-
-static PP_C59: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c59));
-
-fn pp_c60(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    {
-        {
-            command_decl_val_parenthesizer(m)?;
-            lean_calls::lean::parser::extra::pp_indent_parenthesizer(m, PP_C59.get().clone())
-                .map(drop)
-        }?;
-        lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S21.get().clone()).map(drop)
-    }
-}
-
-static PP_C60: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c60));
-
-fn pp_c61(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
-        m,
-        PP_N8.get().clone(),
-        Nat::small(1024),
-        PP_C60.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C61: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c61));
-
-fn pp_c62(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
-        m,
-        PP_C58.get().clone(),
-        PP_C61.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C62: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c62));
-
-fn pp_c63(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c57(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::mk_antiquot_formatter(
         m,
-        PP_S22.get().clone(),
-        PP_N9.get().clone(),
-        true,
-        false,
-    )
-    .map(drop)
-}
-
-static PP_C63: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c63));
-
-fn pp_c64(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    command_decl_val_formatter(m)
-}
-
-static PP_C64: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c64));
-
-fn pp_c65(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    command_throws_clause_formatter(m)
-}
-
-static PP_C65: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c65));
-
-fn pp_c66(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    command_ensures_clause_formatter(m)
-}
-
-static PP_C66: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c66));
-
-fn pp_c67(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    command_requires_clause_formatter(m)
-}
-
-static PP_C67: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c67));
-
-fn pp_c68(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    command_given_clause_formatter(m)
-}
-
-static PP_C68: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c68));
-
-fn pp_c69(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    {
-        {
-            {
-                {
-                    lean_calls::lean::pretty_printer::formatter::without_info_formatter(
-                        m,
-                        PP_C64.get().clone(),
-                    )
-                    .map(drop)?;
-                    lean_calls::lean::parser::extra::many_formatter(m, PP_C65.get().clone())
-                        .map(drop)
-                }?;
-                lean_calls::lean::parser::extra::optional_formatter(m, PP_C66.get().clone())
-                    .map(drop)
-            }?;
-            lean_calls::lean::parser::extra::optional_formatter(m, PP_C67.get().clone()).map(drop)
-        }?;
-        lean_calls::lean::parser::extra::optional_formatter(m, PP_C68.get().clone()).map(drop)
-    }
-}
-
-static PP_C69: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c69));
-
-fn pp_c70(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::leading_node_formatter(
-        m,
-        PP_N9.get().clone(),
-        &Nat::small(1024),
-        PP_C69.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C70: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c70));
-
-fn pp_c71(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
-        m,
-        PP_C63.get().clone(),
-        PP_C70.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C71: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c71));
-
-fn pp_c72(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
-        m,
-        PP_S23.get().clone(),
-        PP_N10.get().clone(),
-        true,
-        false,
-    )
-    .map(drop)
-}
-
-static PP_C72: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c72));
-
-fn pp_c73(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    {
-        {
-            lean_calls::lean::parser::extra::ident_parenthesizer(m).map(drop)?;
-            lean_calls::lean::pretty_printer::parenthesizer::check_col_gt_parenthesizer(m).map(drop)
-        }?;
-        lean_calls::lean::parser::extra::pp_space_parenthesizer(m).map(drop)
-    }
-}
-
-static PP_C73: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c73));
-
-fn pp_c74(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::many1_parenthesizer(m, PP_C73.get().clone()).map(drop)
-}
-
-static PP_C74: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c74));
-
-fn pp_c75(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
-        m,
-        PP_N10.get().clone(),
-        Nat::small(1024),
-        PP_C74.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C75: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c75));
-
-fn pp_c76(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
-        m,
-        PP_C72.get().clone(),
-        PP_C75.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C76: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c76));
-
-fn pp_c77(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
-        m,
-        PP_S24.get().clone(),
-        PP_N12.get().clone(),
-        true,
-        false,
-    )
-    .map(drop)
-}
-
-static PP_C77: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c77));
-
-fn pp_c78(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    {
-        lean_calls::lean::parser::extra::ident_parenthesizer(m).map(drop)?;
-        lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S25.get().clone()).map(drop)
-    }
-}
-
-static PP_C78: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c78));
-
-fn pp_c79(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
-        m,
-        PP_N12.get().clone(),
-        Nat::small(1024),
-        PP_C78.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C79: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c79));
-
-fn pp_c80(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
-        m,
-        PP_C77.get().clone(),
-        PP_C79.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C80: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c80));
-
-fn pp_c81(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_formatter(
-        m,
-        PP_S26.get().clone(),
+        PP_S28.get().clone(),
         PP_N13.get().clone(),
         true,
         false,
@@ -4642,24 +4564,30 @@ fn pp_c81(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     .map(drop)
 }
 
-static PP_C81: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c81));
+static PP_C57: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c57));
 
-fn pp_c82(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c58(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::ident_formatter(m).map(drop)
+}
+
+static PP_C58: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c58));
+
+fn pp_c59(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::symbol_formatter(m, PP_S1.get().clone()).map(drop)
 }
 
-static PP_C82: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c82));
+static PP_C59: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c59));
 
-fn pp_c83(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c60(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     {
         lean_calls::lean::parser::extra::pp_line_formatter(m).map(drop)?;
         lean_calls::lean::parser::term::doc_comment_formatter(m).map(drop)
     }
 }
 
-static PP_C83: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c83));
+static PP_C60: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c60));
 
-fn pp_c84(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c61(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     {
         {
             {
@@ -4670,72 +4598,72 @@ fn pp_c84(m: &mut FormatterM<'_>) -> Result<(), Exception> {
                                 {
                                     lean_calls::lean::parser::extra::symbol_formatter(
                                         m,
-                                        PP_S27.get().clone(),
+                                        PP_S29.get().clone(),
                                     )
                                     .map(drop)?;
                                     lean_calls::lean::parser::extra::sep_by1_formatter(
                                         m,
-                                        PP_C31.get().clone(),
+                                        PP_C58.get().clone(),
                                         PP_S1.get().clone(),
-                                        PP_C82.get().clone(),
+                                        PP_C59.get().clone(),
                                         false,
                                     )
                                     .map(drop)
                                 }?;
                                 lean_calls::lean::parser::extra::symbol_formatter(
                                     m,
-                                    PP_S28.get().clone(),
+                                    PP_S30.get().clone(),
                                 )
                                 .map(drop)
                             }?;
                             lean_calls::lean::parser::extra::symbol_formatter(
                                 m,
-                                PP_S29.get().clone(),
+                                PP_S31.get().clone(),
                             )
                             .map(drop)
                         }?;
                         lean_calls::lean::parser::extra::str_lit_formatter(m).map(drop)
                     }?;
-                    lean_calls::lean::parser::extra::symbol_formatter(m, PP_S30.get().clone())
+                    lean_calls::lean::parser::extra::symbol_formatter(m, PP_S32.get().clone())
                         .map(drop)
                 }?;
                 lean_calls::lean::parser::extra::str_lit_formatter(m).map(drop)
             }?;
-            lean_calls::lean::parser::extra::symbol_formatter(m, PP_S31.get().clone()).map(drop)
+            lean_calls::lean::parser::extra::symbol_formatter(m, PP_S33.get().clone()).map(drop)
         }?;
-        lean_calls::lean::parser::extra::optional_formatter(m, PP_C83.get().clone()).map(drop)
+        lean_calls::lean::parser::extra::optional_formatter(m, PP_C60.get().clone()).map(drop)
     }
 }
 
-static PP_C84: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c84));
+static PP_C61: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c61));
 
-fn pp_c85(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c62(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::leading_node_formatter(
         m,
         PP_N13.get().clone(),
         &Nat::small(1024),
-        PP_C84.get().clone(),
+        PP_C61.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C85: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c85));
+static PP_C62: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c62));
 
-fn pp_c86(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c63(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
         m,
-        PP_C81.get().clone(),
-        PP_C85.get().clone(),
+        PP_C57.get().clone(),
+        PP_C62.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C86: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c86));
+static PP_C63: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c63));
 
-fn pp_c87(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c64(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::mk_antiquot_formatter(
         m,
-        PP_S32.get().clone(),
+        PP_S34.get().clone(),
         PP_N14.get().clone(),
         true,
         false,
@@ -4743,44 +4671,44 @@ fn pp_c87(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     .map(drop)
 }
 
-static PP_C87: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c87));
+static PP_C64: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c64));
 
-fn pp_c88(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c65(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     {
         lean_calls::lean::parser::extra::term_parser_formatter(m, &Nat::small(0)).map(drop)?;
-        lean_calls::lean::parser::extra::symbol_formatter(m, PP_S33.get().clone()).map(drop)
+        lean_calls::lean::parser::extra::symbol_formatter(m, PP_S35.get().clone()).map(drop)
     }
 }
 
-static PP_C88: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c88));
+static PP_C65: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c65));
 
-fn pp_c89(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c66(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::leading_node_formatter(
         m,
         PP_N14.get().clone(),
         &Nat::small(1024),
-        PP_C88.get().clone(),
+        PP_C65.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C89: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c89));
+static PP_C66: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c66));
 
-fn pp_c90(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c67(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
         m,
-        PP_C87.get().clone(),
-        PP_C89.get().clone(),
+        PP_C64.get().clone(),
+        PP_C66.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C90: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c90));
+static PP_C67: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c67));
 
-fn pp_c91(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+fn pp_c68(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
         m,
-        PP_S34.get().clone(),
+        PP_S36.get().clone(),
         PP_N15.get().clone(),
         true,
         false,
@@ -4788,73 +4716,73 @@ fn pp_c91(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     .map(drop)
 }
 
-static PP_C91: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c91));
+static PP_C68: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c68));
 
-fn pp_c92(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+fn pp_c69(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     command_decl_val_parenthesizer(m)
 }
 
-static PP_C92: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c92));
+static PP_C69: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c69));
 
-fn pp_c93(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+fn pp_c70(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::term::doc_comment_parenthesizer(m).map(drop)
 }
 
-static PP_C93: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c93));
+static PP_C70: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c70));
 
-fn pp_c94(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+fn pp_c71(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     {
         {
             {
                 {
                     lean_calls::lean::parser::extra::optional_parenthesizer(
                         m,
-                        PP_C92.get().clone(),
+                        PP_C69.get().clone(),
                     )
                     .map(drop)?;
                     lean_calls::lean::parser::extra::pp_indent_parenthesizer(
                         m,
-                        PP_C59.get().clone(),
+                        PP_C35.get().clone(),
                     )
                     .map(drop)
                 }?;
                 lean_calls::lean::parser::extra::ident_parenthesizer(m).map(drop)
             }?;
-            lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S35.get().clone()).map(drop)
+            lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S37.get().clone()).map(drop)
         }?;
-        lean_calls::lean::parser::extra::optional_parenthesizer(m, PP_C93.get().clone()).map(drop)
+        lean_calls::lean::parser::extra::optional_parenthesizer(m, PP_C70.get().clone()).map(drop)
     }
 }
 
-static PP_C94: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c94));
+static PP_C71: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c71));
 
-fn pp_c95(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+fn pp_c72(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
         m,
         PP_N15.get().clone(),
         Nat::small(1024),
-        PP_C94.get().clone(),
+        PP_C71.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C95: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c95));
+static PP_C72: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c72));
 
-fn pp_c96(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+fn pp_c73(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
         m,
-        PP_C91.get().clone(),
-        PP_C95.get().clone(),
+        PP_C68.get().clone(),
+        PP_C72.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C96: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c96));
+static PP_C73: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c73));
 
-fn pp_c97(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c74(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::mk_antiquot_formatter(
         m,
-        PP_S36.get().clone(),
+        PP_S38.get().clone(),
         PP_N16.get().clone(),
         true,
         false,
@@ -4862,28 +4790,309 @@ fn pp_c97(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     .map(drop)
 }
 
+static PP_C74: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c74));
+
+fn pp_c75(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    command_struct_parent_formatter(m)
+}
+
+static PP_C75: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c75));
+
+fn pp_c76(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    {
+        {
+            lean_calls::lean::parser::term::basic::opt_type_formatter(m).map(drop)?;
+            lean_calls::lean::parser::extra::sep_by1_formatter(
+                m,
+                PP_C75.get().clone(),
+                PP_S1.get().clone(),
+                PP_C59.get().clone(),
+                false,
+            )
+            .map(drop)
+        }?;
+        lean_calls::lean::parser::extra::symbol_formatter(m, PP_S39.get().clone()).map(drop)
+    }
+}
+
+static PP_C76: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c76));
+
+fn pp_c77(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::leading_node_formatter(
+        m,
+        PP_N16.get().clone(),
+        &Nat::small(1024),
+        PP_C76.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C77: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c77));
+
+fn pp_c78(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
+        m,
+        PP_C74.get().clone(),
+        PP_C77.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C78: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c78));
+
+fn pp_c79(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
+        m,
+        PP_S40.get().clone(),
+        PP_N17.get().clone(),
+        true,
+        false,
+    )
+    .map(drop)
+}
+
+static PP_C79: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c79));
+
+fn pp_c80(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::attr::priority_parser_parenthesizer(m, Nat::small(0)).map(drop)
+}
+
+static PP_C80: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c80));
+
+fn pp_c81(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    {
+        lean_calls::lean::parser::extra::non_reserved_symbol_parenthesizer(
+            m,
+            PP_S41.get().clone(),
+            false,
+        )
+        .map(drop)?;
+        lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S42.get().clone()).map(drop)
+    }
+}
+
+static PP_C81: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c81));
+
+fn pp_c82(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    {
+        {
+            {
+                lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S17.get().clone())
+                    .map(drop)?;
+                lean_calls::lean::parser::extra::without_position_parenthesizer(
+                    m,
+                    PP_C80.get().clone(),
+                )
+                .map(drop)
+            }?;
+            lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S43.get().clone()).map(drop)
+        }?;
+        lean_calls::lean::pretty_printer::parenthesizer::atomic_parenthesizer(
+            m,
+            PP_C81.get().clone(),
+        )
+        .map(drop)
+    }
+}
+
+static PP_C82: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c82));
+
+fn pp_c83(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
+        m,
+        PP_N17.get().clone(),
+        Nat::small(1024),
+        PP_C82.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C83: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c83));
+
+fn pp_c84(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
+        m,
+        PP_C79.get().clone(),
+        PP_C83.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C84: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c84));
+
+fn pp_c85(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::mk_antiquot_formatter(
+        m,
+        PP_S44.get().clone(),
+        PP_N18.get().clone(),
+        true,
+        false,
+    )
+    .map(drop)
+}
+
+static PP_C85: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c85));
+
+fn pp_c86(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    command_monotonicity_by_formatter(m)
+}
+
+static PP_C86: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c86));
+
+fn pp_c87(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::pp_line_formatter(m).map(drop)
+}
+
+static PP_C87: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c87));
+
+fn pp_c88(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    {
+        command_computed_fields_formatter(m)?;
+        lean_calls::lean::parser::extra::pp_dedent_formatter(m, PP_C87.get().clone()).map(drop)
+    }
+}
+
+static PP_C88: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c88));
+
+fn pp_c89(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    command_ctor_formatter(m)
+}
+
+static PP_C89: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c89));
+
+fn pp_c90(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    slean_pp::formatter::orelse_formatter_with(
+        m,
+        &|m: &mut FormatterM<'_>| -> Result<(), Exception> {
+            lean_calls::lean::parser::extra::symbol_formatter(m, PP_S45.get().clone()).map(drop)
+        },
+        &|m: &mut FormatterM<'_>| -> Result<(), Exception> {
+            lean_calls::lean::parser::extra::symbol_formatter(m, PP_S46.get().clone()).map(drop)
+        },
+    )
+}
+
+static PP_C90: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c90));
+
+fn pp_c91(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    command_opt_decl_sig_formatter(m)
+}
+
+static PP_C91: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c91));
+
+fn pp_c92(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    command_decl_id_formatter(m)
+}
+
+static PP_C92: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c92));
+
+fn pp_c93(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    {
+        {
+            {
+                {
+                    {
+                        {
+                            {
+                                lean_calls::lean::parser::extra::optional_formatter(
+                                    m,
+                                    PP_C86.get().clone(),
+                                )
+                                .map(drop)?;
+                                command_opt_deriving_formatter(m)
+                            }?;
+                            lean_calls::lean::parser::extra::optional_formatter(
+                                m,
+                                PP_C88.get().clone(),
+                            )
+                            .map(drop)
+                        }?;
+                        lean_calls::lean::parser::extra::many_formatter(m, PP_C89.get().clone())
+                            .map(drop)
+                    }?;
+                    lean_calls::lean::parser::extra::optional_formatter(m, PP_C90.get().clone())
+                        .map(drop)
+                }?;
+                lean_calls::lean::parser::extra::pp_indent_formatter(m, PP_C91.get().clone())
+                    .map(drop)
+            }?;
+            lean_calls::lean::pretty_printer::formatter::recover_formatter(m, PP_C92.get().clone())
+                .map(drop)
+        }?;
+        lean_calls::lean::parser::extra::symbol_formatter(m, PP_S47.get().clone()).map(drop)
+    }
+}
+
+static PP_C93: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c93));
+
+fn pp_c94(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::leading_node_formatter(
+        m,
+        PP_N18.get().clone(),
+        &Nat::small(1024),
+        PP_C93.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C94: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c94));
+
+fn pp_c95(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
+        m,
+        PP_C85.get().clone(),
+        PP_C94.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C95: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c95));
+
+fn pp_c96(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::mk_antiquot_formatter(
+        m,
+        PP_S48.get().clone(),
+        PP_N19.get().clone(),
+        true,
+        false,
+    )
+    .map(drop)
+}
+
+static PP_C96: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c96));
+
+fn pp_c97(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::term_parser_formatter(m, &Nat::small(0)).map(drop)
+}
+
 static PP_C97: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c97));
 
 fn pp_c98(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    command_struct_parent_formatter(m)
+    {
+        {
+            lean_calls::lean::parser::extra::symbol_formatter(m, PP_S29.get().clone()).map(drop)?;
+            lean_calls::lean::parser::extra::non_reserved_symbol_formatter(
+                m,
+                PP_S49.get().clone(),
+                false,
+            )
+            .map(drop)
+        }?;
+        lean_calls::lean::parser::extra::symbol_formatter(m, PP_S50.get().clone()).map(drop)
+    }
 }
 
 static PP_C98: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c98));
 
 fn pp_c99(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     {
-        {
-            lean_calls::lean::parser::term::basic::opt_type_formatter(m).map(drop)?;
-            lean_calls::lean::parser::extra::sep_by1_formatter(
-                m,
-                PP_C98.get().clone(),
-                PP_S1.get().clone(),
-                PP_C82.get().clone(),
-                false,
-            )
-            .map(drop)
-        }?;
-        lean_calls::lean::parser::extra::symbol_formatter(m, PP_S37.get().clone()).map(drop)
+        lean_calls::lean::parser::extra::with_forbidden_formatter(
+            m,
+            &PP_S51.get().clone(),
+            PP_C97.get().clone(),
+        )
+        .map(drop)?;
+        lean_calls::lean::parser::extra::optional_formatter(m, PP_C98.get().clone()).map(drop)
     }
 }
 
@@ -4892,7 +5101,7 @@ static PP_C99: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(
 fn pp_c100(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::leading_node_formatter(
         m,
-        PP_N16.get().clone(),
+        PP_N19.get().clone(),
         &Nat::small(1024),
         PP_C99.get().clone(),
     )
@@ -4904,7 +5113,7 @@ static PP_C100: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static
 fn pp_c101(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
         m,
-        PP_C97.get().clone(),
+        PP_C96.get().clone(),
         PP_C100.get().clone(),
     )
     .map(drop)
@@ -4912,93 +5121,73 @@ fn pp_c101(m: &mut FormatterM<'_>) -> Result<(), Exception> {
 
 static PP_C101: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c101));
 
-fn pp_c102(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
-        m,
-        PP_S38.get().clone(),
-        PP_N17.get().clone(),
-        true,
-        false,
-    )
-    .map(drop)
-}
-
-static PP_C102: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c102));
-
-fn pp_c103(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::attr::priority_parser_parenthesizer(m, Nat::small(0)).map(drop)
-}
-
-static PP_C103: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c103));
-
-fn pp_c104(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    {
-        lean_calls::lean::parser::extra::non_reserved_symbol_parenthesizer(
-            m,
-            PP_S39.get().clone(),
-            false,
-        )
-        .map(drop)?;
-        lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S40.get().clone()).map(drop)
-    }
-}
-
-static PP_C104: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c104));
-
-fn pp_c105(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    {
-        {
-            {
-                lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S15.get().clone())
-                    .map(drop)?;
-                lean_calls::lean::parser::extra::without_position_parenthesizer(
-                    m,
-                    PP_C103.get().clone(),
-                )
-                .map(drop)
-            }?;
-            lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S41.get().clone()).map(drop)
-        }?;
-        lean_calls::lean::pretty_printer::parenthesizer::atomic_parenthesizer(
-            m,
-            PP_C104.get().clone(),
-        )
-        .map(drop)
-    }
-}
-
-static PP_C105: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c105));
-
-fn pp_c106(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
-        m,
-        PP_N17.get().clone(),
-        Nat::small(1024),
-        PP_C105.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C106: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c106));
-
-fn pp_c107(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
-        m,
-        PP_C102.get().clone(),
-        PP_C106.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C107: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c107));
-
-fn pp_c108(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c102(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::mk_antiquot_formatter(
         m,
-        PP_S42.get().clone(),
-        PP_N18.get().clone(),
+        PP_S52.get().clone(),
+        PP_N20.get().clone(),
         true,
         false,
+    )
+    .map(drop)
+}
+
+static PP_C102: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c102));
+
+fn pp_c103(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::symbol_formatter(m, PP_S53.get().clone()).map(drop)
+}
+
+static PP_C103: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c103));
+
+fn pp_c104(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::leading_node_formatter(
+        m,
+        PP_N20.get().clone(),
+        &Nat::small(1024),
+        PP_C103.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C104: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c104));
+
+fn pp_c105(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
+        m,
+        PP_C102.get().clone(),
+        PP_C104.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C105: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c105));
+
+fn pp_c106(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::mk_antiquot_formatter(
+        m,
+        PP_S54.get().clone(),
+        PP_N21.get().clone(),
+        true,
+        false,
+    )
+    .map(drop)
+}
+
+static PP_C106: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c106));
+
+fn pp_c107(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::symbol_formatter(m, PP_S55.get().clone()).map(drop)
+}
+
+static PP_C107: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c107));
+
+fn pp_c108(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::leading_node_formatter(
+        m,
+        PP_N21.get().clone(),
+        &Nat::small(1024),
+        PP_C107.get().clone(),
     )
     .map(drop)
 }
@@ -5006,240 +5195,258 @@ fn pp_c108(m: &mut FormatterM<'_>) -> Result<(), Exception> {
 static PP_C108: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c108));
 
 fn pp_c109(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    command_monotonicity_by_formatter(m)
+    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
+        m,
+        PP_C106.get().clone(),
+        PP_C108.get().clone(),
+    )
+    .map(drop)
 }
 
 static PP_C109: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c109));
 
-fn pp_c110(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::pp_line_formatter(m).map(drop)
+fn pp_c110(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
+        m,
+        PP_S56.get().clone(),
+        PP_N22.get().clone(),
+        true,
+        false,
+    )
+    .map(drop)
 }
 
-static PP_C110: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c110));
+static PP_C110: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c110));
 
-fn pp_c111(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c111(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     {
-        command_computed_fields_formatter(m)?;
-        lean_calls::lean::parser::extra::pp_dedent_formatter(m, PP_C110.get().clone()).map(drop)
+        command_decl_sig_parenthesizer(m)?;
+        lean_calls::lean::parser::extra::many1_parenthesizer(m, PP_C25.get().clone()).map(drop)
     }
 }
 
-static PP_C111: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c111));
+static PP_C111: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c111));
 
-fn pp_c112(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    command_ctor_formatter(m)
+fn pp_c112(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    {
+        lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S30.get().clone()).map(drop)?;
+        command_decl_modifiers_parenthesizer(m, true)
+    }
 }
 
-static PP_C112: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c112));
+static PP_C112: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c112));
 
-fn pp_c113(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::symbol_formatter(m, PP_S43.get().clone()).map(drop)
+fn pp_c113(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    {
+        {
+            lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S29.get().clone())
+                .map(drop)?;
+            lean_calls::lean::parser::extra::without_position_parenthesizer(
+                m,
+                PP_C111.get().clone(),
+            )
+            .map(drop)
+        }?;
+        lean_calls::lean::pretty_printer::parenthesizer::atomic_parenthesizer(
+            m,
+            PP_C112.get().clone(),
+        )
+        .map(drop)
+    }
 }
 
-static PP_C113: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c113));
+static PP_C113: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c113));
 
-fn pp_c114(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::symbol_formatter(m, PP_S44.get().clone()).map(drop)
-}
-
-static PP_C114: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c114));
-
-fn pp_c115(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::formatter::orelse_formatter(
+fn pp_c114(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
         m,
+        PP_N22.get().clone(),
+        Nat::small(1024),
         PP_C113.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C114: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c114));
+
+fn pp_c115(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
+        m,
+        PP_C110.get().clone(),
         PP_C114.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C115: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c115));
+static PP_C115: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c115));
 
-fn pp_c116(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    command_opt_decl_sig_formatter(m)
-}
-
-static PP_C116: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c116));
-
-fn pp_c117(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    command_decl_id_formatter(m)
-}
-
-static PP_C117: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c117));
-
-fn pp_c118(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    {
-        {
-            {
-                {
-                    {
-                        {
-                            {
-                                lean_calls::lean::parser::extra::optional_formatter(
-                                    m,
-                                    PP_C109.get().clone(),
-                                )
-                                .map(drop)?;
-                                command_opt_deriving_formatter(m)
-                            }?;
-                            lean_calls::lean::parser::extra::optional_formatter(
-                                m,
-                                PP_C111.get().clone(),
-                            )
-                            .map(drop)
-                        }?;
-                        lean_calls::lean::parser::extra::many_formatter(m, PP_C112.get().clone())
-                            .map(drop)
-                    }?;
-                    lean_calls::lean::parser::extra::optional_formatter(m, PP_C115.get().clone())
-                        .map(drop)
-                }?;
-                lean_calls::lean::parser::extra::pp_indent_formatter(m, PP_C116.get().clone())
-                    .map(drop)
-            }?;
-            lean_calls::lean::pretty_printer::formatter::recover_formatter(m, PP_C117.get().clone())
-                .map(drop)
-        }?;
-        lean_calls::lean::parser::extra::symbol_formatter(m, PP_S45.get().clone()).map(drop)
-    }
-}
-
-static PP_C118: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c118));
-
-fn pp_c119(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::leading_node_formatter(
+fn pp_c116(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
         m,
-        PP_N18.get().clone(),
-        &Nat::small(1024),
+        PP_S57.get().clone(),
+        PP_N23.get().clone(),
+        true,
+        false,
+    )
+    .map(drop)
+}
+
+static PP_C116: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c116));
+
+fn pp_c117(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S58.get().clone()).map(drop)
+}
+
+static PP_C117: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c117));
+
+fn pp_c118(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
+        m,
+        PP_N23.get().clone(),
+        Nat::small(1024),
+        PP_C117.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C118: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c118));
+
+fn pp_c119(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
+        m,
+        PP_C116.get().clone(),
         PP_C118.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C119: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c119));
+static PP_C119: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c119));
 
-fn pp_c120(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
+fn pp_c120(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
         m,
-        PP_C108.get().clone(),
-        PP_C119.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C120: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c120));
-
-fn pp_c121(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_formatter(
-        m,
-        PP_S46.get().clone(),
-        PP_N19.get().clone(),
+        PP_S59.get().clone(),
+        PP_N24.get().clone(),
         true,
         false,
     )
     .map(drop)
 }
 
-static PP_C121: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c121));
+static PP_C120: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c120));
 
-fn pp_c122(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::term_parser_formatter(m, &Nat::small(0)).map(drop)
+fn pp_c121(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::term::basic_fun_parenthesizer(m).map(drop)
 }
 
-static PP_C122: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c122));
+static PP_C121: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c121));
 
-fn pp_c123(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c122(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     {
         {
-            lean_calls::lean::parser::extra::symbol_formatter(m, PP_S27.get().clone()).map(drop)?;
-            lean_calls::lean::parser::extra::non_reserved_symbol_formatter(
+            lean_calls::lean::parser::extra::with_forbidden_parenthesizer(
                 m,
-                PP_S47.get().clone(),
+                &PP_S5.get().clone(),
+                PP_C121.get().clone(),
+            )
+            .map(drop)?;
+            lean_calls::lean::parser::extra::non_reserved_symbol_parenthesizer(
+                m,
+                PP_S5.get().clone(),
                 false,
             )
             .map(drop)
         }?;
-        lean_calls::lean::parser::extra::symbol_formatter(m, PP_S48.get().clone()).map(drop)
+        lean_calls::lean::parser::extra::pp_line_parenthesizer(m).map(drop)
     }
 }
 
-static PP_C123: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c123));
+static PP_C122: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c122));
 
-fn pp_c124(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    {
-        lean_calls::lean::parser::extra::with_forbidden_formatter(
-            m,
-            &PP_S49.get().clone(),
-            PP_C122.get().clone(),
-        )
-        .map(drop)?;
-        lean_calls::lean::parser::extra::optional_formatter(m, PP_C123.get().clone()).map(drop)
-    }
+fn pp_c123(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::pp_indent_parenthesizer(m, PP_C122.get().clone()).map(drop)
 }
 
-static PP_C124: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c124));
+static PP_C123: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c123));
 
-fn pp_c125(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::leading_node_formatter(
+fn pp_c124(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
         m,
-        PP_N19.get().clone(),
-        &Nat::small(1024),
+        PP_N24.get().clone(),
+        Nat::small(1024),
+        PP_C123.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C124: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c124));
+
+fn pp_c125(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
+        m,
+        PP_C120.get().clone(),
         PP_C124.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C125: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c125));
+static PP_C125: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c125));
 
-fn pp_c126(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
+fn pp_c126(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
         m,
-        PP_C121.get().clone(),
-        PP_C125.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C126: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c126));
-
-fn pp_c127(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_formatter(
-        m,
-        PP_S50.get().clone(),
-        PP_N20.get().clone(),
+        PP_S60.get().clone(),
+        PP_N25.get().clone(),
         true,
         false,
     )
     .map(drop)
 }
 
-static PP_C127: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c127));
+static PP_C126: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c126));
 
-fn pp_c128(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::symbol_formatter(m, PP_S51.get().clone()).map(drop)
+fn pp_c127(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    {
+        {
+            lean_calls::lean::parser::extra::ident_parenthesizer(m).map(drop)?;
+            lean_calls::lean::parser::extra::non_reserved_symbol_parenthesizer(
+                m,
+                PP_S61.get().clone(),
+                false,
+            )
+            .map(drop)
+        }?;
+        lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S13.get().clone()).map(drop)
+    }
 }
 
-static PP_C128: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c128));
+static PP_C127: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c127));
 
-fn pp_c129(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::leading_node_formatter(
+fn pp_c128(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
         m,
-        PP_N20.get().clone(),
-        &Nat::small(1024),
+        PP_N25.get().clone(),
+        Nat::small(1024),
+        PP_C127.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C128: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c128));
+
+fn pp_c129(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
+        m,
+        PP_C126.get().clone(),
         PP_C128.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C129: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c129));
+static PP_C129: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c129));
 
 fn pp_c130(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
-        m,
-        PP_C127.get().clone(),
-        PP_C129.get().clone(),
-    )
-    .map(drop)
+    command_deriving_class_formatter(m)
 }
 
 static PP_C130: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c130));
@@ -5247,8 +5454,8 @@ static PP_C130: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static
 fn pp_c131(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::mk_antiquot_formatter(
         m,
-        PP_S52.get().clone(),
-        PP_N21.get().clone(),
+        PP_S62.get().clone(),
+        PP_N26.get().clone(),
         true,
         false,
     )
@@ -5258,7 +5465,10 @@ fn pp_c131(m: &mut FormatterM<'_>) -> Result<(), Exception> {
 static PP_C131: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c131));
 
 fn pp_c132(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::symbol_formatter(m, PP_S53.get().clone()).map(drop)
+    {
+        lean_calls::lean::parser::extra::term_parser_formatter(m, &Nat::small(0)).map(drop)?;
+        lean_calls::lean::parser::extra::symbol_formatter(m, PP_S63.get().clone()).map(drop)
+    }
 }
 
 static PP_C132: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c132));
@@ -5266,7 +5476,7 @@ static PP_C132: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static
 fn pp_c133(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::leading_node_formatter(
         m,
-        PP_N21.get().clone(),
+        PP_N26.get().clone(),
         &Nat::small(1024),
         PP_C132.get().clone(),
     )
@@ -5289,8 +5499,8 @@ static PP_C134: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static
 fn pp_c135(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
         m,
-        PP_S54.get().clone(),
-        PP_N22.get().clone(),
+        PP_S64.get().clone(),
+        PP_N27.get().clone(),
         true,
         false,
     )
@@ -5301,104 +5511,117 @@ static PP_C135: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static
 
 fn pp_c136(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     {
-        command_decl_sig_parenthesizer(m)?;
-        lean_calls::lean::parser::extra::many1_parenthesizer(m, PP_C49.get().clone()).map(drop)
+        {
+            {
+                {
+                    lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S17.get().clone())
+                        .map(drop)?;
+                    lean_calls::lean::parser::extra::many1_parenthesizer(m, PP_C25.get().clone())
+                        .map(drop)
+                }?;
+                lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S42.get().clone())
+                    .map(drop)
+            }?;
+            lean_calls::lean::parser::extra::ident_parenthesizer(m).map(drop)
+        }?;
+        lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S65.get().clone()).map(drop)
     }
 }
 
 static PP_C136: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c136));
 
 fn pp_c137(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    {
-        lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S28.get().clone()).map(drop)?;
-        command_decl_modifiers_parenthesizer(m, true)
-    }
+    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
+        m,
+        PP_N27.get().clone(),
+        Nat::small(1024),
+        PP_C136.get().clone(),
+    )
+    .map(drop)
 }
 
 static PP_C137: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c137));
 
 fn pp_c138(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    {
-        {
-            lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S27.get().clone())
-                .map(drop)?;
-            lean_calls::lean::parser::extra::without_position_parenthesizer(
-                m,
-                PP_C136.get().clone(),
-            )
-            .map(drop)
-        }?;
-        lean_calls::lean::pretty_printer::parenthesizer::atomic_parenthesizer(
-            m,
-            PP_C137.get().clone(),
-        )
-        .map(drop)
-    }
+    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
+        m,
+        PP_C135.get().clone(),
+        PP_C137.get().clone(),
+    )
+    .map(drop)
 }
 
 static PP_C138: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c138));
 
-fn pp_c139(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
+fn pp_c139(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::mk_antiquot_formatter(
         m,
-        PP_N22.get().clone(),
-        Nat::small(1024),
-        PP_C138.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C139: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c139));
-
-fn pp_c140(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
-        m,
-        PP_C135.get().clone(),
-        PP_C139.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C140: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c140));
-
-fn pp_c141(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
-        m,
-        PP_S55.get().clone(),
-        PP_N23.get().clone(),
+        PP_S66.get().clone(),
+        PP_N28.get().clone(),
         true,
         false,
     )
     .map(drop)
 }
 
-static PP_C141: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c141));
+static PP_C139: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c139));
 
-fn pp_c142(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S56.get().clone()).map(drop)
+fn pp_c140(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    {
+        lean_calls::lean::parser::extra::term_parser_formatter(m, &Nat::small(0)).map(drop)?;
+        lean_calls::lean::parser::extra::symbol_formatter(m, PP_S31.get().clone()).map(drop)
+    }
 }
 
-static PP_C142: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c142));
+static PP_C140: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c140));
 
-fn pp_c143(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
+fn pp_c141(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    {
+        {
+            {
+                {
+                    lean_calls::lean::parser::extra::with_set_option_value_formatter(
+                        m,
+                        PP_C140.get().clone(),
+                    )
+                    .map(drop)?;
+                    command_option_value_formatter(m)
+                }?;
+                lean_calls::lean::parser::extra::pp_space_formatter(m).map(drop)
+            }?;
+            lean_calls::lean::parser::extra::ident_with_partial_trailing_dot_formatter(m).map(drop)
+        }?;
+        lean_calls::lean::parser::extra::symbol_formatter(m, PP_S67.get().clone()).map(drop)
+    }
+}
+
+static PP_C141: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c141));
+
+fn pp_c142(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::leading_node_formatter(
         m,
-        PP_N23.get().clone(),
-        Nat::small(1024),
+        PP_N28.get().clone(),
+        &lean_calls::lean::parser::types::LEAD_PREC.get().clone(),
+        PP_C141.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C142: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c142));
+
+fn pp_c143(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
+        m,
+        PP_C139.get().clone(),
         PP_C142.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C143: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c143));
+static PP_C143: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c143));
 
 fn pp_c144(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
-        m,
-        PP_C141.get().clone(),
-        PP_C143.get().clone(),
-    )
-    .map(drop)
+    command_named_prio_parenthesizer(m)
 }
 
 static PP_C144: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c144));
@@ -5406,8 +5629,8 @@ static PP_C144: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static
 fn pp_c145(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
         m,
-        PP_S57.get().clone(),
-        PP_N24.get().clone(),
+        PP_S68.get().clone(),
+        PP_N29.get().clone(),
         true,
         false,
     )
@@ -5417,35 +5640,45 @@ fn pp_c145(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
 static PP_C145: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c145));
 
 fn pp_c146(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::term::basic_fun_parenthesizer(m).map(drop)
+    command_decl_sig_parenthesizer(m)
 }
 
 static PP_C146: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c146));
 
 fn pp_c147(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     {
-        {
-            lean_calls::lean::parser::extra::with_forbidden_parenthesizer(
-                m,
-                &PP_S5.get().clone(),
-                PP_C146.get().clone(),
-            )
-            .map(drop)?;
-            lean_calls::lean::parser::extra::non_reserved_symbol_parenthesizer(
-                m,
-                PP_S5.get().clone(),
-                false,
-            )
-            .map(drop)
-        }?;
-        lean_calls::lean::parser::extra::pp_line_parenthesizer(m).map(drop)
+        command_decl_id_parenthesizer(m)?;
+        lean_calls::lean::parser::extra::pp_space_parenthesizer(m).map(drop)
     }
 }
 
 static PP_C147: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c147));
 
 fn pp_c148(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::pp_indent_parenthesizer(m, PP_C147.get().clone()).map(drop)
+    {
+        {
+            {
+                {
+                    {
+                        command_decl_val_parenthesizer(m)?;
+                        lean_calls::lean::parser::extra::pp_indent_parenthesizer(
+                            m,
+                            PP_C146.get().clone(),
+                        )
+                        .map(drop)
+                    }?;
+                    lean_calls::lean::parser::extra::optional_parenthesizer(
+                        m,
+                        PP_C147.get().clone(),
+                    )
+                    .map(drop)
+                }?;
+                command_opt_named_prio_parenthesizer(m)
+            }?;
+            lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S68.get().clone()).map(drop)
+        }?;
+        lean_calls::lean::parser::term::attr_kind_parenthesizer(m).map(drop)
+    }
 }
 
 static PP_C148: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c148));
@@ -5453,7 +5686,7 @@ static PP_C148: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static
 fn pp_c149(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
         m,
-        PP_N24.get().clone(),
+        PP_N29.get().clone(),
         Nat::small(1024),
         PP_C148.get().clone(),
     )
@@ -5473,324 +5706,10 @@ fn pp_c150(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
 
 static PP_C150: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c150));
 
-fn pp_c151(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
-        m,
-        PP_S58.get().clone(),
-        PP_N25.get().clone(),
-        true,
-        false,
-    )
-    .map(drop)
-}
-
-static PP_C151: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c151));
-
-fn pp_c152(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    {
-        {
-            lean_calls::lean::parser::extra::ident_parenthesizer(m).map(drop)?;
-            lean_calls::lean::parser::extra::non_reserved_symbol_parenthesizer(
-                m,
-                PP_S59.get().clone(),
-                false,
-            )
-            .map(drop)
-        }?;
-        lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S11.get().clone()).map(drop)
-    }
-}
-
-static PP_C152: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c152));
-
-fn pp_c153(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
-        m,
-        PP_N25.get().clone(),
-        Nat::small(1024),
-        PP_C152.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C153: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c153));
-
-fn pp_c154(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
-        m,
-        PP_C151.get().clone(),
-        PP_C153.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C154: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c154));
-
-fn pp_c155(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    command_deriving_class_formatter(m)
-}
-
-static PP_C155: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c155));
-
-fn pp_c156(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c151(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::mk_antiquot_formatter(
         m,
-        PP_S60.get().clone(),
-        PP_N26.get().clone(),
-        true,
-        false,
-    )
-    .map(drop)
-}
-
-static PP_C156: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c156));
-
-fn pp_c157(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    {
-        lean_calls::lean::parser::extra::term_parser_formatter(m, &Nat::small(0)).map(drop)?;
-        lean_calls::lean::parser::extra::symbol_formatter(m, PP_S61.get().clone()).map(drop)
-    }
-}
-
-static PP_C157: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c157));
-
-fn pp_c158(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::leading_node_formatter(
-        m,
-        PP_N26.get().clone(),
-        &Nat::small(1024),
-        PP_C157.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C158: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c158));
-
-fn pp_c159(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
-        m,
-        PP_C156.get().clone(),
-        PP_C158.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C159: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c159));
-
-fn pp_c160(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
-        m,
-        PP_S62.get().clone(),
-        PP_N27.get().clone(),
-        true,
-        false,
-    )
-    .map(drop)
-}
-
-static PP_C160: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c160));
-
-fn pp_c161(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    {
-        {
-            {
-                {
-                    lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S15.get().clone())
-                        .map(drop)?;
-                    lean_calls::lean::parser::extra::many1_parenthesizer(m, PP_C49.get().clone())
-                        .map(drop)
-                }?;
-                lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S40.get().clone())
-                    .map(drop)
-            }?;
-            lean_calls::lean::parser::extra::ident_parenthesizer(m).map(drop)
-        }?;
-        lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S63.get().clone()).map(drop)
-    }
-}
-
-static PP_C161: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c161));
-
-fn pp_c162(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
-        m,
-        PP_N27.get().clone(),
-        Nat::small(1024),
-        PP_C161.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C162: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c162));
-
-fn pp_c163(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
-        m,
-        PP_C160.get().clone(),
-        PP_C162.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C163: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c163));
-
-fn pp_c164(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_formatter(
-        m,
-        PP_S64.get().clone(),
-        PP_N28.get().clone(),
-        true,
-        false,
-    )
-    .map(drop)
-}
-
-static PP_C164: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c164));
-
-fn pp_c165(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    {
-        lean_calls::lean::parser::extra::term_parser_formatter(m, &Nat::small(0)).map(drop)?;
-        lean_calls::lean::parser::extra::symbol_formatter(m, PP_S29.get().clone()).map(drop)
-    }
-}
-
-static PP_C165: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c165));
-
-fn pp_c166(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    {
-        {
-            {
-                {
-                    lean_calls::lean::parser::extra::with_set_option_value_formatter(
-                        m,
-                        PP_C165.get().clone(),
-                    )
-                    .map(drop)?;
-                    command_option_value_formatter(m)
-                }?;
-                lean_calls::lean::parser::extra::pp_space_formatter(m).map(drop)
-            }?;
-            lean_calls::lean::parser::extra::ident_with_partial_trailing_dot_formatter(m).map(drop)
-        }?;
-        lean_calls::lean::parser::extra::symbol_formatter(m, PP_S65.get().clone()).map(drop)
-    }
-}
-
-static PP_C166: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c166));
-
-fn pp_c167(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::leading_node_formatter(
-        m,
-        PP_N28.get().clone(),
-        &lean_calls::lean::parser::types::LEAD_PREC.get().clone(),
-        PP_C166.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C167: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c167));
-
-fn pp_c168(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
-        m,
-        PP_C164.get().clone(),
-        PP_C167.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C168: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c168));
-
-fn pp_c169(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    command_named_prio_parenthesizer(m)
-}
-
-static PP_C169: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c169));
-
-fn pp_c170(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
-        m,
-        PP_S66.get().clone(),
-        PP_N29.get().clone(),
-        true,
-        false,
-    )
-    .map(drop)
-}
-
-static PP_C170: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c170));
-
-fn pp_c171(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    command_decl_sig_parenthesizer(m)
-}
-
-static PP_C171: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c171));
-
-fn pp_c172(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    {
-        command_decl_id_parenthesizer(m)?;
-        lean_calls::lean::parser::extra::pp_space_parenthesizer(m).map(drop)
-    }
-}
-
-static PP_C172: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c172));
-
-fn pp_c173(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    {
-        {
-            {
-                {
-                    {
-                        command_decl_val_parenthesizer(m)?;
-                        lean_calls::lean::parser::extra::pp_indent_parenthesizer(
-                            m,
-                            PP_C171.get().clone(),
-                        )
-                        .map(drop)
-                    }?;
-                    lean_calls::lean::parser::extra::optional_parenthesizer(
-                        m,
-                        PP_C172.get().clone(),
-                    )
-                    .map(drop)
-                }?;
-                command_opt_named_prio_parenthesizer(m)
-            }?;
-            lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S66.get().clone()).map(drop)
-        }?;
-        lean_calls::lean::parser::term::attr_kind_parenthesizer(m).map(drop)
-    }
-}
-
-static PP_C173: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c173));
-
-fn pp_c174(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
-        m,
-        PP_N29.get().clone(),
-        Nat::small(1024),
-        PP_C173.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C174: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c174));
-
-fn pp_c175(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
-        m,
-        PP_C170.get().clone(),
-        PP_C174.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C175: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c175));
-
-fn pp_c176(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_formatter(
-        m,
-        PP_S67.get().clone(),
+        PP_S69.get().clone(),
         PP_N30.get().clone(),
         true,
         false,
@@ -5798,9 +5717,9 @@ fn pp_c176(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     .map(drop)
 }
 
-static PP_C176: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c176));
+static PP_C151: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c151));
 
-fn pp_c177(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c152(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     {
         {
             {
@@ -5820,17 +5739,299 @@ fn pp_c177(m: &mut FormatterM<'_>) -> Result<(), Exception> {
             }?;
             lean_calls::lean::pretty_printer::formatter::check_col_gt_formatter(m).map(drop)
         }?;
-        lean_calls::lean::parser::extra::symbol_formatter(m, PP_S68.get().clone()).map(drop)
+        lean_calls::lean::parser::extra::symbol_formatter(m, PP_S70.get().clone()).map(drop)
     }
+}
+
+static PP_C152: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c152));
+
+fn pp_c153(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::leading_node_formatter(
+        m,
+        PP_N30.get().clone(),
+        &Nat::small(1024),
+        PP_C152.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C153: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c153));
+
+fn pp_c154(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
+        m,
+        PP_C151.get().clone(),
+        PP_C153.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C154: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c154));
+
+fn pp_c155(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
+        m,
+        PP_S71.get().clone(),
+        PP_N31.get().clone(),
+        true,
+        false,
+    )
+    .map(drop)
+}
+
+static PP_C155: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c155));
+
+fn pp_c156(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    {
+        lean_calls::lean::parser::extra::term_parser_parenthesizer(m, Nat::small(0)).map(drop)?;
+        lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S72.get().clone()).map(drop)
+    }
+}
+
+static PP_C156: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c156));
+
+fn pp_c157(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
+        m,
+        PP_N31.get().clone(),
+        Nat::small(1024),
+        PP_C156.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C157: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c157));
+
+fn pp_c158(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
+        m,
+        PP_C155.get().clone(),
+        PP_C157.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C158: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c158));
+
+fn pp_c159(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
+        m,
+        PP_S24.get().clone(),
+        PP_N9.get().clone(),
+        true,
+        false,
+    )
+    .map(drop)
+}
+
+static PP_C159: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c159));
+
+fn pp_c160(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    command_throws_clause_parenthesizer(m)
+}
+
+static PP_C160: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c160));
+
+fn pp_c161(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    command_ensures_clause_parenthesizer(m)
+}
+
+static PP_C161: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c161));
+
+fn pp_c162(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    command_requires_clause_parenthesizer(m)
+}
+
+static PP_C162: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c162));
+
+fn pp_c163(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    command_given_clause_parenthesizer(m)
+}
+
+static PP_C163: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c163));
+
+fn pp_c164(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    {
+        {
+            {
+                {
+                    lean_calls::lean::pretty_printer::parenthesizer::without_info_parenthesizer(
+                        m,
+                        PP_C69.get().clone(),
+                    )
+                    .map(drop)?;
+                    lean_calls::lean::parser::extra::many_parenthesizer(m, PP_C160.get().clone())
+                        .map(drop)
+                }?;
+                lean_calls::lean::parser::extra::optional_parenthesizer(m, PP_C161.get().clone())
+                    .map(drop)
+            }?;
+            lean_calls::lean::parser::extra::optional_parenthesizer(m, PP_C162.get().clone())
+                .map(drop)
+        }?;
+        lean_calls::lean::parser::extra::optional_parenthesizer(m, PP_C163.get().clone()).map(drop)
+    }
+}
+
+static PP_C164: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c164));
+
+fn pp_c165(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
+        m,
+        PP_N9.get().clone(),
+        Nat::small(1024),
+        PP_C164.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C165: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c165));
+
+fn pp_c166(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
+        m,
+        PP_C159.get().clone(),
+        PP_C165.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C166: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c166));
+
+fn pp_c167(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::mk_antiquot_formatter(
+        m,
+        PP_S23.get().clone(),
+        PP_N8.get().clone(),
+        true,
+        false,
+    )
+    .map(drop)
+}
+
+static PP_C167: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c167));
+
+fn pp_c168(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    {
+        {
+            command_decl_val_formatter(m)?;
+            lean_calls::lean::parser::extra::pp_indent_formatter(m, PP_C91.get().clone()).map(drop)
+        }?;
+        lean_calls::lean::parser::extra::symbol_formatter(m, PP_S23.get().clone()).map(drop)
+    }
+}
+
+static PP_C168: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c168));
+
+fn pp_c169(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::leading_node_formatter(
+        m,
+        PP_N8.get().clone(),
+        &Nat::small(1024),
+        PP_C168.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C169: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c169));
+
+fn pp_c170(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
+        m,
+        PP_C167.get().clone(),
+        PP_C169.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C170: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c170));
+
+fn pp_c171(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::mk_antiquot_formatter(
+        m,
+        PP_S21.get().clone(),
+        PP_N7.get().clone(),
+        true,
+        false,
+    )
+    .map(drop)
+}
+
+static PP_C171: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c171));
+
+fn pp_c172(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    {
+        {
+            lean_calls::lean::parser::term::basic::tactic_seq_indent_gt_formatter(m).map(drop)?;
+            lean_calls::lean::parser::extra::symbol_formatter(m, PP_S22.get().clone()).map(drop)
+        }?;
+        lean_calls::lean::parser::extra::pp_dedent_formatter(m, PP_C87.get().clone()).map(drop)
+    }
+}
+
+static PP_C172: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c172));
+
+fn pp_c173(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::leading_node_formatter(
+        m,
+        PP_N7.get().clone(),
+        &Nat::small(1024),
+        PP_C172.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C173: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c173));
+
+fn pp_c174(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
+        m,
+        PP_C171.get().clone(),
+        PP_C173.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C174: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c174));
+
+fn pp_c175(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::mk_antiquot_formatter(
+        m,
+        PP_S19.get().clone(),
+        PP_N6.get().clone(),
+        true,
+        false,
+    )
+    .map(drop)
+}
+
+static PP_C175: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c175));
+
+fn pp_c176(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    {
+        lean_calls::lean::parser::extra::many1_formatter(m, PP_C58.get().clone()).map(drop)?;
+        lean_calls::lean::parser::extra::symbol_formatter(m, PP_S20.get().clone()).map(drop)
+    }
+}
+
+static PP_C176: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c176));
+
+fn pp_c177(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::leading_node_formatter(
+        m,
+        PP_N6.get().clone(),
+        &Nat::small(1024),
+        PP_C176.get().clone(),
+    )
+    .map(drop)
 }
 
 static PP_C177: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c177));
 
 fn pp_c178(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::leading_node_formatter(
+    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
         m,
-        PP_N30.get().clone(),
-        &Nat::small(1024),
+        PP_C175.get().clone(),
         PP_C177.get().clone(),
     )
     .map(drop)
@@ -5839,233 +6040,242 @@ fn pp_c178(m: &mut FormatterM<'_>) -> Result<(), Exception> {
 static PP_C178: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c178));
 
 fn pp_c179(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
+    lean_calls::lean::parser::extra::mk_antiquot_formatter(
         m,
-        PP_C176.get().clone(),
-        PP_C178.get().clone(),
+        PP_S73.get().clone(),
+        PP_N32.get().clone(),
+        true,
+        false,
     )
     .map(drop)
 }
 
 static PP_C179: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c179));
 
-fn pp_c180(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
+fn pp_c180(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    {
+        lean_calls::lean::parser::extra::ident_formatter(m).map(drop)?;
+        lean_calls::lean::parser::extra::symbol_formatter(m, PP_S74.get().clone()).map(drop)
+    }
+}
+
+static PP_C180: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c180));
+
+fn pp_c181(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::leading_node_formatter(
         m,
-        PP_S69.get().clone(),
-        PP_N31.get().clone(),
-        true,
-        false,
+        PP_N32.get().clone(),
+        &Nat::small(1024),
+        PP_C180.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C180: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c180));
+static PP_C181: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c181));
 
-fn pp_c181(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    {
-        lean_calls::lean::parser::extra::term_parser_parenthesizer(m, Nat::small(0)).map(drop)?;
-        lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S70.get().clone()).map(drop)
-    }
-}
-
-static PP_C181: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c181));
-
-fn pp_c182(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
+fn pp_c182(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
         m,
-        PP_N31.get().clone(),
-        Nat::small(1024),
+        PP_C179.get().clone(),
         PP_C181.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C182: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c182));
+static PP_C182: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c182));
 
-fn pp_c183(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
+fn pp_c183(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::mk_antiquot_formatter(
         m,
-        PP_C180.get().clone(),
-        PP_C182.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C183: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c183));
-
-fn pp_c184(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
-        m,
-        PP_S22.get().clone(),
-        PP_N9.get().clone(),
+        PP_S75.get().clone(),
+        PP_N33.get().clone(),
         true,
         false,
     )
     .map(drop)
 }
 
-static PP_C184: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c184));
+static PP_C183: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c183));
 
-fn pp_c185(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    command_throws_clause_parenthesizer(m)
+fn pp_c184(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    command_open_renaming_item_formatter(m)
 }
 
-static PP_C185: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c185));
+static PP_C184: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c184));
 
-fn pp_c186(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    command_ensures_clause_parenthesizer(m)
+fn pp_c185(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    {
+        lean_calls::lean::parser::extra::symbol_formatter(m, PP_S76.get().clone()).map(drop)?;
+        lean_calls::lean::parser::extra::ident_formatter(m).map(drop)
+    }
 }
 
-static PP_C186: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c186));
+static PP_C185: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c185));
 
-fn pp_c187(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    command_requires_clause_parenthesizer(m)
-}
-
-static PP_C187: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c187));
-
-fn pp_c188(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    command_given_clause_parenthesizer(m)
-}
-
-static PP_C188: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c188));
-
-fn pp_c189(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+fn pp_c186(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     {
         {
-            {
-                {
-                    lean_calls::lean::pretty_printer::parenthesizer::without_info_parenthesizer(
-                        m,
-                        PP_C92.get().clone(),
-                    )
-                    .map(drop)?;
-                    lean_calls::lean::parser::extra::many_parenthesizer(m, PP_C185.get().clone())
-                        .map(drop)
-                }?;
-                lean_calls::lean::parser::extra::optional_parenthesizer(m, PP_C186.get().clone())
-                    .map(drop)
-            }?;
-            lean_calls::lean::parser::extra::optional_parenthesizer(m, PP_C187.get().clone())
-                .map(drop)
+            lean_calls::lean::parser::extra::sep_by1_formatter(
+                m,
+                PP_C184.get().clone(),
+                PP_S1.get().clone(),
+                PP_C59.get().clone(),
+                false,
+            )
+            .map(drop)?;
+            lean_calls::lean::parser::extra::atomic_formatter(m, PP_C185.get().clone()).map(drop)
         }?;
-        lean_calls::lean::parser::extra::optional_parenthesizer(m, PP_C188.get().clone()).map(drop)
+        lean_calls::lean::parser::extra::pp_space_formatter(m).map(drop)
     }
+}
+
+static PP_C186: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c186));
+
+fn pp_c187(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::leading_node_formatter(
+        m,
+        PP_N33.get().clone(),
+        &Nat::small(1024),
+        PP_C186.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C187: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c187));
+
+fn pp_c188(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
+        m,
+        PP_C183.get().clone(),
+        PP_C187.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C188: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c188));
+
+fn pp_c189(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
+        m,
+        PP_S77.get().clone(),
+        PP_N34.get().clone(),
+        true,
+        false,
+    )
+    .map(drop)
 }
 
 static PP_C189: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c189));
 
 fn pp_c190(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
-        m,
-        PP_N9.get().clone(),
-        Nat::small(1024),
-        PP_C189.get().clone(),
-    )
-    .map(drop)
+    lean_calls::lean::pretty_printer::parenthesizer::recover_parenthesizer(m, PP_C19.get().clone())
+        .map(drop)
 }
 
 static PP_C190: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c190));
 
 fn pp_c191(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
-        m,
-        PP_C184.get().clone(),
-        PP_C190.get().clone(),
-    )
-    .map(drop)
+    lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S1.get().clone()).map(drop)
 }
 
 static PP_C191: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c191));
 
-fn pp_c192(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_formatter(
-        m,
-        PP_S21.get().clone(),
-        PP_N8.get().clone(),
-        true,
-        false,
-    )
-    .map(drop)
+fn pp_c192(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S53.get().clone()).map(drop)
 }
 
-static PP_C192: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c192));
+static PP_C192: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c192));
 
-fn pp_c193(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c193(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     {
         {
-            command_decl_val_formatter(m)?;
-            lean_calls::lean::parser::extra::pp_indent_formatter(m, PP_C116.get().clone()).map(drop)
+            {
+                {
+                    {
+                        lean_calls::lean::parser::extra::sep_by1_parenthesizer(
+                            m,
+                            PP_C190.get().clone(),
+                            PP_S1.get().clone(),
+                            PP_C191.get().clone(),
+                            false,
+                        )
+                        .map(drop)?;
+                        lean_calls::lean::parser::extra::symbol_parenthesizer(
+                            m,
+                            PP_S32.get().clone(),
+                        )
+                        .map(drop)
+                    }?;
+                    command_deriving_classes_parenthesizer(m)
+                }?;
+                lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S78.get().clone())
+                    .map(drop)
+            }?;
+            lean_calls::lean::parser::extra::optional_parenthesizer(m, PP_C192.get().clone())
+                .map(drop)
         }?;
-        lean_calls::lean::parser::extra::symbol_formatter(m, PP_S21.get().clone()).map(drop)
+        lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S79.get().clone()).map(drop)
     }
 }
 
-static PP_C193: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c193));
+static PP_C193: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c193));
 
-fn pp_c194(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::leading_node_formatter(
+fn pp_c194(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
         m,
-        PP_N8.get().clone(),
-        &Nat::small(1024),
+        PP_N34.get().clone(),
+        Nat::small(1024),
         PP_C193.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C194: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c194));
+static PP_C194: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c194));
 
-fn pp_c195(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
+fn pp_c195(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
         m,
-        PP_C192.get().clone(),
+        PP_C189.get().clone(),
         PP_C194.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C195: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c195));
+static PP_C195: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c195));
 
-fn pp_c196(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_formatter(
+fn pp_c196(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
         m,
-        PP_S19.get().clone(),
-        PP_N7.get().clone(),
+        PP_S80.get().clone(),
+        PP_N35.get().clone(),
         true,
         false,
     )
     .map(drop)
 }
 
-static PP_C196: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c196));
+static PP_C196: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c196));
 
-fn pp_c197(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    {
-        {
-            lean_calls::lean::parser::term::basic::tactic_seq_indent_gt_formatter(m).map(drop)?;
-            lean_calls::lean::parser::extra::symbol_formatter(m, PP_S20.get().clone()).map(drop)
-        }?;
-        lean_calls::lean::parser::extra::pp_dedent_formatter(m, PP_C110.get().clone()).map(drop)
-    }
+fn pp_c197(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S81.get().clone()).map(drop)
 }
 
-static PP_C197: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c197));
+static PP_C197: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c197));
 
-fn pp_c198(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::leading_node_formatter(
+fn pp_c198(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
         m,
-        PP_N7.get().clone(),
-        &Nat::small(1024),
+        PP_N35.get().clone(),
+        Nat::small(1024),
         PP_C197.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C198: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c198));
+static PP_C198: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c198));
 
-fn pp_c199(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
+fn pp_c199(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
         m,
         PP_C196.get().clone(),
         PP_C198.get().clone(),
@@ -6073,13 +6283,13 @@ fn pp_c199(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     .map(drop)
 }
 
-static PP_C199: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c199));
+static PP_C199: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c199));
 
 fn pp_c200(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::mk_antiquot_formatter(
         m,
-        PP_S17.get().clone(),
-        PP_N6.get().clone(),
+        PP_S82.get().clone(),
+        PP_N36.get().clone(),
         true,
         false,
     )
@@ -6089,44 +6299,50 @@ fn pp_c200(m: &mut FormatterM<'_>) -> Result<(), Exception> {
 static PP_C200: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c200));
 
 fn pp_c201(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    {
-        lean_calls::lean::parser::extra::many1_formatter(m, PP_C31.get().clone()).map(drop)?;
-        lean_calls::lean::parser::extra::symbol_formatter(m, PP_S18.get().clone()).map(drop)
-    }
+    lean_calls::lean::pretty_printer::formatter::recover_formatter(m, PP_C58.get().clone())
+        .map(drop)
 }
 
 static PP_C201: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c201));
 
 fn pp_c202(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::leading_node_formatter(
-        m,
-        PP_N6.get().clone(),
-        &Nat::small(1024),
-        PP_C201.get().clone(),
-    )
-    .map(drop)
+    {
+        {
+            {
+                lean_calls::lean::parser::extra::symbol_formatter(m, PP_S83.get().clone())
+                    .map(drop)?;
+                lean_calls::lean::parser::extra::sep_by1_formatter(
+                    m,
+                    PP_C201.get().clone(),
+                    PP_S1.get().clone(),
+                    PP_C59.get().clone(),
+                    false,
+                )
+                .map(drop)
+            }?;
+            lean_calls::lean::parser::extra::symbol_formatter(m, PP_S84.get().clone()).map(drop)
+        }?;
+        lean_calls::lean::pretty_printer::formatter::check_no_ws_before_formatter(m).map(drop)
+    }
 }
 
 static PP_C202: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c202));
 
 fn pp_c203(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
-        m,
-        PP_C200.get().clone(),
-        PP_C202.get().clone(),
-    )
-    .map(drop)
+    {
+        lean_calls::lean::parser::extra::optional_formatter(m, PP_C202.get().clone()).map(drop)?;
+        lean_calls::lean::parser::extra::ident_formatter(m).map(drop)
+    }
 }
 
 static PP_C203: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c203));
 
 fn pp_c204(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_formatter(
+    lean_calls::lean::parser::extra::leading_node_formatter(
         m,
-        PP_S71.get().clone(),
-        PP_N32.get().clone(),
-        true,
-        false,
+        PP_N36.get().clone(),
+        &Nat::small(1024),
+        PP_C203.get().clone(),
     )
     .map(drop)
 }
@@ -6134,211 +6350,211 @@ fn pp_c204(m: &mut FormatterM<'_>) -> Result<(), Exception> {
 static PP_C204: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c204));
 
 fn pp_c205(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    {
-        lean_calls::lean::parser::extra::ident_formatter(m).map(drop)?;
-        lean_calls::lean::parser::extra::symbol_formatter(m, PP_S72.get().clone()).map(drop)
-    }
+    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
+        m,
+        PP_C200.get().clone(),
+        PP_C204.get().clone(),
+    )
+    .map(drop)
 }
 
 static PP_C205: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c205));
 
-fn pp_c206(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::leading_node_formatter(
-        m,
-        PP_N32.get().clone(),
-        &Nat::small(1024),
-        PP_C205.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C206: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c206));
-
-fn pp_c207(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
-        m,
-        PP_C204.get().clone(),
-        PP_C206.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C207: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c207));
-
-fn pp_c208(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_formatter(
-        m,
-        PP_S73.get().clone(),
-        PP_N33.get().clone(),
-        true,
-        false,
-    )
-    .map(drop)
-}
-
-static PP_C208: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c208));
-
-fn pp_c209(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    command_open_renaming_item_formatter(m)
-}
-
-static PP_C209: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c209));
-
-fn pp_c210(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    {
-        lean_calls::lean::parser::extra::symbol_formatter(m, PP_S74.get().clone()).map(drop)?;
-        lean_calls::lean::parser::extra::ident_formatter(m).map(drop)
-    }
-}
-
-static PP_C210: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c210));
-
-fn pp_c211(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    {
-        {
-            lean_calls::lean::parser::extra::sep_by1_formatter(
-                m,
-                PP_C209.get().clone(),
-                PP_S1.get().clone(),
-                PP_C82.get().clone(),
-                false,
-            )
-            .map(drop)?;
-            lean_calls::lean::parser::extra::atomic_formatter(m, PP_C210.get().clone()).map(drop)
-        }?;
-        lean_calls::lean::parser::extra::pp_space_formatter(m).map(drop)
-    }
-}
-
-static PP_C211: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c211));
-
-fn pp_c212(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::leading_node_formatter(
-        m,
-        PP_N33.get().clone(),
-        &Nat::small(1024),
-        PP_C211.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C212: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c212));
-
-fn pp_c213(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
-        m,
-        PP_C208.get().clone(),
-        PP_C212.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C213: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c213));
-
-fn pp_c214(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+fn pp_c206(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
         m,
-        PP_S75.get().clone(),
-        PP_N34.get().clone(),
+        PP_S85.get().clone(),
+        PP_N118.get().clone(),
+        true,
+        true,
+    )
+    .map(drop)
+}
+
+static PP_C206: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c206));
+
+fn pp_c207(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    slean_pp::parenthesizer::orelse_parenthesizer_with(
+        m,
+        &|m: &mut ParenthesizerM<'_>| -> Result<(), Exception> { command_private_parenthesizer(m) },
+        &|m: &mut ParenthesizerM<'_>| -> Result<(), Exception> { command_public_parenthesizer(m) },
+    )
+}
+
+static PP_C207: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c207));
+
+fn pp_c208(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
+        m,
+        PP_S86.get().clone(),
+        PP_N37.get().clone(),
         true,
         false,
     )
     .map(drop)
+}
+
+static PP_C208: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c208));
+
+fn pp_c209(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    {
+        lean_calls::lean::parser::extra::many1_parenthesizer(m, PP_C49.get().clone()).map(drop)?;
+        lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S86.get().clone()).map(drop)
+    }
+}
+
+static PP_C209: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c209));
+
+fn pp_c210(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
+        m,
+        PP_N37.get().clone(),
+        Nat::small(1024),
+        PP_C209.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C210: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c210));
+
+fn pp_c211(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
+        m,
+        PP_C208.get().clone(),
+        PP_C210.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C211: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c211));
+
+fn pp_c212(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
+        m,
+        PP_S87.get().clone(),
+        PP_N38.get().clone(),
+        true,
+        false,
+    )
+    .map(drop)
+}
+
+static PP_C212: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c212));
+
+fn pp_c213(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    {
+        {
+            lean_calls::lean::parser::term::basic::bracketed_binder_parenthesizer(m, false)
+                .map(drop)?;
+            lean_calls::lean::pretty_printer::parenthesizer::check_col_gt_parenthesizer(m).map(drop)
+        }?;
+        lean_calls::lean::parser::extra::pp_space_parenthesizer(m).map(drop)
+    }
+}
+
+static PP_C213: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c213));
+
+fn pp_c214(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    command_visibility_parenthesizer(m)
 }
 
 static PP_C214: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c214));
 
 fn pp_c215(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::recover_parenthesizer(m, PP_C43.get().clone())
-        .map(drop)
+    {
+        {
+            lean_calls::lean::parser::extra::many1_parenthesizer(m, PP_C213.get().clone())
+                .map(drop)?;
+            lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S87.get().clone()).map(drop)
+        }?;
+        lean_calls::lean::parser::extra::optional_parenthesizer(m, PP_C214.get().clone()).map(drop)
+    }
 }
 
 static PP_C215: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c215));
 
 fn pp_c216(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S1.get().clone()).map(drop)
+    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
+        m,
+        PP_N38.get().clone(),
+        Nat::small(1024),
+        PP_C215.get().clone(),
+    )
+    .map(drop)
 }
 
 static PP_C216: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c216));
 
 fn pp_c217(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S51.get().clone()).map(drop)
+    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
+        m,
+        PP_C212.get().clone(),
+        PP_C216.get().clone(),
+    )
+    .map(drop)
 }
 
 static PP_C217: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c217));
 
 fn pp_c218(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    {
-        {
-            {
-                {
-                    {
-                        lean_calls::lean::parser::extra::sep_by1_parenthesizer(
-                            m,
-                            PP_C215.get().clone(),
-                            PP_S1.get().clone(),
-                            PP_C216.get().clone(),
-                            false,
-                        )
-                        .map(drop)?;
-                        lean_calls::lean::parser::extra::symbol_parenthesizer(
-                            m,
-                            PP_S30.get().clone(),
-                        )
-                        .map(drop)
-                    }?;
-                    command_deriving_classes_parenthesizer(m)
-                }?;
-                lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S76.get().clone())
-                    .map(drop)
-            }?;
-            lean_calls::lean::parser::extra::optional_parenthesizer(m, PP_C217.get().clone())
-                .map(drop)
-        }?;
-        lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S77.get().clone()).map(drop)
-    }
-}
-
-static PP_C218: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c218));
-
-fn pp_c219(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
-        m,
-        PP_N34.get().clone(),
-        Nat::small(1024),
-        PP_C218.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C219: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c219));
-
-fn pp_c220(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
-        m,
-        PP_C214.get().clone(),
-        PP_C219.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C220: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c220));
-
-fn pp_c221(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
         m,
-        PP_S78.get().clone(),
-        PP_N35.get().clone(),
+        PP_S88.get().clone(),
+        PP_N39.get().clone(),
         true,
         false,
     )
     .map(drop)
 }
 
+static PP_C218: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c218));
+
+fn pp_c219(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    command_def_type_spec_parenthesizer(m)
+}
+
+static PP_C219: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c219));
+
+fn pp_c220(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    {
+        slean_pp::parenthesizer::orelse_parenthesizer_with(
+            m,
+            &|m: &mut ParenthesizerM<'_>| -> Result<(), Exception> {
+                lean_calls::lean::parser::term::basic::binder_ident_parenthesizer(m).map(drop)
+            },
+            &|m: &mut ParenthesizerM<'_>| -> Result<(), Exception> {
+                lean_calls::lean::parser::term::basic::bracketed_binder_parenthesizer(m, false)
+                    .map(drop)
+            },
+        )?;
+        lean_calls::lean::parser::extra::pp_space_parenthesizer(m).map(drop)
+    }
+}
+
+static PP_C220: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c220));
+
+fn pp_c221(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::many_parenthesizer(m, PP_C220.get().clone()).map(drop)
+}
+
 static PP_C221: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c221));
 
 fn pp_c222(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S79.get().clone()).map(drop)
+    {
+        lean_calls::lean::parser::extra::optional_parenthesizer(m, PP_C219.get().clone())
+            .map(drop)?;
+        lean_calls::lean::pretty_printer::parenthesizer::with_forbiddens_parenthesizer(
+            m,
+            &lean_obj::LArray::from_vec(vec![
+                PP_S2.get().clone(),
+                PP_S3.get().clone(),
+                PP_S4.get().clone(),
+                PP_S5.get().clone(),
+            ]),
+            PP_C221.get().clone(),
+        )
+        .map(drop)
+    }
 }
 
 static PP_C222: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c222));
@@ -6346,7 +6562,7 @@ static PP_C222: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static
 fn pp_c223(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
         m,
-        PP_N35.get().clone(),
+        PP_N39.get().clone(),
         Nat::small(1024),
         PP_C222.get().clone(),
     )
@@ -6358,7 +6574,7 @@ static PP_C223: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static
 fn pp_c224(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
         m,
-        PP_C221.get().clone(),
+        PP_C218.get().clone(),
         PP_C223.get().clone(),
     )
     .map(drop)
@@ -6367,52 +6583,41 @@ fn pp_c224(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
 static PP_C224: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c224));
 
 fn pp_c225(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::term::basic::type_spec_formatter(m).map(drop)
+}
+
+static PP_C225: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c225));
+
+fn pp_c226(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::mk_antiquot_formatter(
         m,
-        PP_S80.get().clone(),
-        PP_N36.get().clone(),
+        PP_S89.get().clone(),
+        PP_N40.get().clone(),
         true,
         false,
     )
     .map(drop)
 }
 
-static PP_C225: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c225));
-
-fn pp_c226(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::formatter::recover_formatter(m, PP_C31.get().clone())
-        .map(drop)
-}
-
 static PP_C226: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c226));
 
 fn pp_c227(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    {
-        {
-            {
-                lean_calls::lean::parser::extra::symbol_formatter(m, PP_S81.get().clone())
-                    .map(drop)?;
-                lean_calls::lean::parser::extra::sep_by1_formatter(
-                    m,
-                    PP_C226.get().clone(),
-                    PP_S1.get().clone(),
-                    PP_C82.get().clone(),
-                    false,
-                )
-                .map(drop)
-            }?;
-            lean_calls::lean::parser::extra::symbol_formatter(m, PP_S82.get().clone()).map(drop)
-        }?;
-        lean_calls::lean::pretty_printer::formatter::check_no_ws_before_formatter(m).map(drop)
-    }
+    lean_calls::lean::parser::term::doc_comment_formatter(m).map(drop)
 }
 
 static PP_C227: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c227));
 
 fn pp_c228(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     {
-        lean_calls::lean::parser::extra::optional_formatter(m, PP_C227.get().clone()).map(drop)?;
-        lean_calls::lean::parser::extra::ident_formatter(m).map(drop)
+        {
+            {
+                lean_calls::lean::parser::extra::term_parser_formatter(m, &Nat::small(0))
+                    .map(drop)?;
+                lean_calls::lean::parser::extra::ident_formatter(m).map(drop)
+            }?;
+            lean_calls::lean::parser::extra::symbol_formatter(m, PP_S90.get().clone()).map(drop)
+        }?;
+        lean_calls::lean::parser::extra::optional_formatter(m, PP_C227.get().clone()).map(drop)
     }
 }
 
@@ -6421,7 +6626,7 @@ static PP_C228: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static
 fn pp_c229(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::leading_node_formatter(
         m,
-        PP_N36.get().clone(),
+        PP_N40.get().clone(),
         &Nat::small(1024),
         PP_C228.get().clone(),
     )
@@ -6433,7 +6638,7 @@ static PP_C229: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static
 fn pp_c230(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
         m,
-        PP_C225.get().clone(),
+        PP_C226.get().clone(),
         PP_C229.get().clone(),
     )
     .map(drop)
@@ -6441,49 +6646,55 @@ fn pp_c230(m: &mut FormatterM<'_>) -> Result<(), Exception> {
 
 static PP_C230: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c230));
 
-fn pp_c231(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
+fn pp_c231(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::mk_antiquot_formatter(
         m,
-        PP_S83.get().clone(),
-        PP_N118.get().clone(),
+        PP_S91.get().clone(),
+        PP_N41.get().clone(),
         true,
-        true,
+        false,
     )
     .map(drop)
 }
 
-static PP_C231: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c231));
+static PP_C231: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c231));
 
-fn pp_c232(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    command_private_parenthesizer(m)
+fn pp_c232(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::symbol_formatter(m, PP_S91.get().clone()).map(drop)
 }
 
-static PP_C232: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c232));
+static PP_C232: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c232));
 
-fn pp_c233(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    command_public_parenthesizer(m)
-}
-
-static PP_C233: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c233));
-
-fn pp_c234(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::orelse_parenthesizer(
+fn pp_c233(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::leading_node_formatter(
         m,
+        PP_N41.get().clone(),
+        &Nat::small(1024),
         PP_C232.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C233: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c233));
+
+fn pp_c234(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
+        m,
+        PP_C231.get().clone(),
         PP_C233.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C234: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c234));
+static PP_C234: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c234));
 
 fn pp_c235(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
         m,
-        PP_S84.get().clone(),
-        PP_N37.get().clone(),
+        PP_S92.get().clone(),
+        PP_N119.get().clone(),
         true,
-        false,
+        true,
     )
     .map(drop)
 }
@@ -6491,20 +6702,50 @@ fn pp_c235(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
 static PP_C235: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c235));
 
 fn pp_c236(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    {
-        lean_calls::lean::parser::extra::many1_parenthesizer(m, PP_C73.get().clone()).map(drop)?;
-        lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S84.get().clone()).map(drop)
-    }
+    slean_pp::parenthesizer::orelse_parenthesizer_with(
+        m,
+        &|m: &mut ParenthesizerM<'_>| -> Result<(), Exception> {
+            command_open_hiding_parenthesizer(m)
+        },
+        &|m: &mut ParenthesizerM<'_>| -> Result<(), Exception> {
+            slean_pp::parenthesizer::orelse_parenthesizer_with(
+                m,
+                &|m: &mut ParenthesizerM<'_>| -> Result<(), Exception> {
+                    command_open_renaming_parenthesizer(m)
+                },
+                &|m: &mut ParenthesizerM<'_>| -> Result<(), Exception> {
+                    slean_pp::parenthesizer::orelse_parenthesizer_with(
+                        m,
+                        &|m: &mut ParenthesizerM<'_>| -> Result<(), Exception> {
+                            command_open_only_parenthesizer(m)
+                        },
+                        &|m: &mut ParenthesizerM<'_>| -> Result<(), Exception> {
+                            slean_pp::parenthesizer::orelse_parenthesizer_with(
+                                m,
+                                &|m: &mut ParenthesizerM<'_>| -> Result<(), Exception> {
+                                    command_open_simple_parenthesizer(m)
+                                },
+                                &|m: &mut ParenthesizerM<'_>| -> Result<(), Exception> {
+                                    command_open_scoped_parenthesizer(m)
+                                },
+                            )
+                        },
+                    )
+                },
+            )
+        },
+    )
 }
 
 static PP_C236: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c236));
 
 fn pp_c237(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
+    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
         m,
-        PP_N37.get().clone(),
-        Nat::small(1024),
-        PP_C236.get().clone(),
+        PP_S93.get().clone(),
+        PP_N42.get().clone(),
+        true,
+        false,
     )
     .map(drop)
 }
@@ -6512,23 +6753,20 @@ fn pp_c237(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
 static PP_C237: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c237));
 
 fn pp_c238(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
-        m,
-        PP_C235.get().clone(),
-        PP_C237.get().clone(),
-    )
-    .map(drop)
+    {
+        lean_calls::lean::parser::extra::raw_ident_parenthesizer(m).map(drop)?;
+        lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S94.get().clone()).map(drop)
+    }
 }
 
 static PP_C238: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c238));
 
 fn pp_c239(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
+    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
         m,
-        PP_S85.get().clone(),
-        PP_N38.get().clone(),
-        true,
-        false,
+        PP_N42.get().clone(),
+        Nat::small(1024),
+        PP_C238.get().clone(),
     )
     .map(drop)
 }
@@ -6536,53 +6774,60 @@ fn pp_c239(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
 static PP_C239: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c239));
 
 fn pp_c240(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    {
-        {
-            lean_calls::lean::parser::term::basic::bracketed_binder_parenthesizer(m, false)
-                .map(drop)?;
-            lean_calls::lean::pretty_printer::parenthesizer::check_col_gt_parenthesizer(m).map(drop)
-        }?;
-        lean_calls::lean::parser::extra::pp_space_parenthesizer(m).map(drop)
-    }
+    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
+        m,
+        PP_C237.get().clone(),
+        PP_C239.get().clone(),
+    )
+    .map(drop)
 }
 
 static PP_C240: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c240));
 
 fn pp_c241(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    command_visibility_parenthesizer(m)
+    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
+        m,
+        PP_S95.get().clone(),
+        PP_N43.get().clone(),
+        true,
+        false,
+    )
+    .map(drop)
 }
 
 static PP_C241: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c241));
 
 fn pp_c242(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     {
-        {
-            lean_calls::lean::parser::extra::many1_parenthesizer(m, PP_C240.get().clone())
-                .map(drop)?;
-            lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S85.get().clone()).map(drop)
-        }?;
-        lean_calls::lean::parser::extra::optional_parenthesizer(m, PP_C241.get().clone()).map(drop)
+        lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S96.get().clone()).map(drop)?;
+        lean_calls::lean::parser::extra::ident_parenthesizer(m).map(drop)
     }
 }
 
 static PP_C242: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c242));
 
 fn pp_c243(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
-        m,
-        PP_N38.get().clone(),
-        Nat::small(1024),
-        PP_C242.get().clone(),
-    )
-    .map(drop)
+    {
+        {
+            lean_calls::lean::parser::extra::many1_parenthesizer(m, PP_C49.get().clone())
+                .map(drop)?;
+            lean_calls::lean::pretty_printer::parenthesizer::atomic_parenthesizer(
+                m,
+                PP_C242.get().clone(),
+            )
+            .map(drop)
+        }?;
+        lean_calls::lean::parser::extra::pp_space_parenthesizer(m).map(drop)
+    }
 }
 
 static PP_C243: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c243));
 
 fn pp_c244(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
+    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
         m,
-        PP_C239.get().clone(),
+        PP_N43.get().clone(),
+        Nat::small(1024),
         PP_C243.get().clone(),
     )
     .map(drop)
@@ -6591,92 +6836,103 @@ fn pp_c244(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
 static PP_C244: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c244));
 
 fn pp_c245(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
+    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
         m,
-        PP_S86.get().clone(),
-        PP_N39.get().clone(),
-        true,
-        false,
+        PP_C241.get().clone(),
+        PP_C244.get().clone(),
     )
     .map(drop)
 }
 
 static PP_C245: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c245));
 
-fn pp_c246(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    command_def_type_spec_parenthesizer(m)
+fn pp_c246(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::mk_antiquot_formatter(
+        m,
+        PP_S97.get().clone(),
+        PP_N44.get().clone(),
+        true,
+        false,
+    )
+    .map(drop)
 }
 
-static PP_C246: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c246));
+static PP_C246: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c246));
 
-fn pp_c247(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::term::basic::binder_ident_parenthesizer(m).map(drop)
-}
-
-static PP_C247: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c247));
-
-fn pp_c248(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::term::basic::bracketed_binder_parenthesizer(m, false).map(drop)
-}
-
-static PP_C248: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c248));
-
-fn pp_c249(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+fn pp_c247(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     {
-        lean_calls::lean::pretty_printer::parenthesizer::orelse_parenthesizer(
+        slean_pp::formatter::orelse_formatter_with(
             m,
-            PP_C247.get().clone(),
-            PP_C248.get().clone(),
-        )
-        .map(drop)?;
-        lean_calls::lean::parser::extra::pp_space_parenthesizer(m).map(drop)
+            &|m: &mut FormatterM<'_>| -> Result<(), Exception> {
+                lean_calls::lean::parser::term::basic::binder_ident_formatter(m).map(drop)
+            },
+            &|m: &mut FormatterM<'_>| -> Result<(), Exception> {
+                lean_calls::lean::parser::term::basic::bracketed_binder_formatter(m, false)
+                    .map(drop)
+            },
+        )?;
+        lean_calls::lean::parser::extra::pp_space_formatter(m).map(drop)
     }
 }
 
-static PP_C249: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c249));
+static PP_C247: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c247));
 
-fn pp_c250(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::many_parenthesizer(m, PP_C249.get().clone()).map(drop)
+fn pp_c248(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    {
+        lean_calls::lean::parser::term::basic::type_spec_formatter(m).map(drop)?;
+        lean_calls::lean::parser::extra::many_formatter(m, PP_C247.get().clone()).map(drop)
+    }
 }
 
-static PP_C250: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c250));
+static PP_C248: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c248));
+
+fn pp_c249(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::leading_node_formatter(
+        m,
+        PP_N44.get().clone(),
+        &Nat::small(1024),
+        PP_C248.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C249: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c249));
+
+fn pp_c250(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
+        m,
+        PP_C246.get().clone(),
+        PP_C249.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C250: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c250));
 
 fn pp_c251(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    {
-        lean_calls::lean::parser::extra::optional_parenthesizer(m, PP_C246.get().clone())
-            .map(drop)?;
-        lean_calls::lean::pretty_printer::parenthesizer::with_forbiddens_parenthesizer(
-            m,
-            &lean_obj::LArray::from_vec(vec![
-                PP_S2.get().clone(),
-                PP_S3.get().clone(),
-                PP_S4.get().clone(),
-                PP_S5.get().clone(),
-            ]),
-            PP_C250.get().clone(),
-        )
-        .map(drop)
-    }
+    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
+        m,
+        PP_S98.get().clone(),
+        PP_N45.get().clone(),
+        true,
+        false,
+    )
+    .map(drop)
 }
 
 static PP_C251: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c251));
 
 fn pp_c252(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
-        m,
-        PP_N39.get().clone(),
-        Nat::small(1024),
-        PP_C251.get().clone(),
-    )
-    .map(drop)
+    lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S99.get().clone()).map(drop)
 }
 
 static PP_C252: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c252));
 
 fn pp_c253(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
+    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
         m,
-        PP_C245.get().clone(),
+        PP_N45.get().clone(),
+        Nat::small(1024),
         PP_C252.get().clone(),
     )
     .map(drop)
@@ -6684,64 +6940,66 @@ fn pp_c253(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
 
 static PP_C253: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c253));
 
-fn pp_c254(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::term::basic::type_spec_formatter(m).map(drop)
+fn pp_c254(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
+        m,
+        PP_C251.get().clone(),
+        PP_C253.get().clone(),
+    )
+    .map(drop)
 }
 
-static PP_C254: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c254));
+static PP_C254: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c254));
 
-fn pp_c255(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_formatter(
+fn pp_c255(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
         m,
-        PP_S87.get().clone(),
-        PP_N40.get().clone(),
+        PP_S100.get().clone(),
+        PP_N46.get().clone(),
         true,
         false,
     )
     .map(drop)
 }
 
-static PP_C255: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c255));
+static PP_C255: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c255));
 
-fn pp_c256(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::term::doc_comment_formatter(m).map(drop)
+fn pp_c256(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::term::match_alts_where_decls_parenthesizer(m).map(drop)
 }
 
-static PP_C256: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c256));
+static PP_C256: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c256));
 
-fn pp_c257(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    {
-        {
-            {
-                lean_calls::lean::parser::extra::term_parser_formatter(m, &Nat::small(0))
-                    .map(drop)?;
-                lean_calls::lean::parser::extra::ident_formatter(m).map(drop)
-            }?;
-            lean_calls::lean::parser::extra::symbol_formatter(m, PP_S88.get().clone()).map(drop)
-        }?;
-        lean_calls::lean::parser::extra::optional_formatter(m, PP_C256.get().clone()).map(drop)
-    }
-}
-
-static PP_C257: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c257));
-
-fn pp_c258(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::leading_node_formatter(
+fn pp_c257(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
         m,
-        PP_N40.get().clone(),
-        &Nat::small(1024),
+        PP_N46.get().clone(),
+        Nat::small(1024),
+        PP_C256.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C257: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c257));
+
+fn pp_c258(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
+        m,
+        PP_C255.get().clone(),
         PP_C257.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C258: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c258));
+static PP_C258: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c258));
 
 fn pp_c259(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
+    lean_calls::lean::parser::extra::mk_antiquot_formatter(
         m,
-        PP_C255.get().clone(),
-        PP_C258.get().clone(),
+        PP_S101.get().clone(),
+        PP_N47.get().clone(),
+        true,
+        false,
     )
     .map(drop)
 }
@@ -6749,29 +7007,42 @@ fn pp_c259(m: &mut FormatterM<'_>) -> Result<(), Exception> {
 static PP_C259: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c259));
 
 fn pp_c260(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_formatter(
-        m,
-        PP_S89.get().clone(),
-        PP_N41.get().clone(),
-        true,
-        false,
-    )
-    .map(drop)
+    {
+        {
+            {
+                lean_calls::lean::parser::extra::ident_formatter(m).map(drop)?;
+                lean_calls::lean::pretty_printer::formatter::check_col_gt_formatter(m).map(drop)
+            }?;
+            lean_calls::lean::parser::extra::unicode_symbol_formatter(
+                m,
+                PP_S102.get().clone(),
+                PP_S103.get().clone(),
+                false,
+            )
+            .map(drop)
+        }?;
+        lean_calls::lean::parser::extra::ident_formatter(m).map(drop)
+    }
 }
 
 static PP_C260: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c260));
 
 fn pp_c261(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::symbol_formatter(m, PP_S89.get().clone()).map(drop)
+    lean_calls::lean::parser::extra::leading_node_formatter(
+        m,
+        PP_N47.get().clone(),
+        &Nat::small(1024),
+        PP_C260.get().clone(),
+    )
+    .map(drop)
 }
 
 static PP_C261: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c261));
 
 fn pp_c262(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::leading_node_formatter(
+    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
         m,
-        PP_N41.get().clone(),
-        &Nat::small(1024),
+        PP_C259.get().clone(),
         PP_C261.get().clone(),
     )
     .map(drop)
@@ -6780,110 +7051,145 @@ fn pp_c262(m: &mut FormatterM<'_>) -> Result<(), Exception> {
 static PP_C262: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c262));
 
 fn pp_c263(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
+    lean_calls::lean::parser::extra::mk_antiquot_formatter(
         m,
-        PP_C260.get().clone(),
-        PP_C262.get().clone(),
+        PP_S104.get().clone(),
+        PP_N48.get().clone(),
+        true,
+        false,
     )
     .map(drop)
 }
 
 static PP_C263: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c263));
 
-fn pp_c264(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
+fn pp_c264(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::symbol_formatter(m, PP_S105.get().clone()).map(drop)
+}
+
+static PP_C264: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c264));
+
+fn pp_c265(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::leading_node_formatter(
         m,
-        PP_S90.get().clone(),
-        PP_N119.get().clone(),
-        true,
-        true,
+        PP_N48.get().clone(),
+        &Nat::small(1024),
+        PP_C264.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C264: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c264));
+static PP_C265: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c265));
 
-fn pp_c265(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    command_open_hiding_parenthesizer(m)
+fn pp_c266(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
+        m,
+        PP_C263.get().clone(),
+        PP_C265.get().clone(),
+    )
+    .map(drop)
 }
 
-static PP_C265: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c265));
-
-fn pp_c266(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    command_open_renaming_parenthesizer(m)
-}
-
-static PP_C266: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c266));
+static PP_C266: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c266));
 
 fn pp_c267(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    command_open_only_parenthesizer(m)
+    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
+        m,
+        PP_S106.get().clone(),
+        PP_N49.get().clone(),
+        true,
+        false,
+    )
+    .map(drop)
 }
 
 static PP_C267: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c267));
 
 fn pp_c268(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    command_open_simple_parenthesizer(m)
+    command_ctor_parenthesizer(m)
 }
 
 static PP_C268: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c268));
 
 fn pp_c269(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    command_open_scoped_parenthesizer(m)
+    slean_pp::parenthesizer::orelse_parenthesizer_with(
+        m,
+        &|m: &mut ParenthesizerM<'_>| -> Result<(), Exception> {
+            lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S45.get().clone()).map(drop)
+        },
+        &|m: &mut ParenthesizerM<'_>| -> Result<(), Exception> {
+            lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S46.get().clone()).map(drop)
+        },
+    )
 }
 
 static PP_C269: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c269));
 
 fn pp_c270(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::orelse_parenthesizer(
-        m,
-        PP_C268.get().clone(),
-        PP_C269.get().clone(),
-    )
-    .map(drop)
+    command_decl_id_parenthesizer(m)
 }
 
 static PP_C270: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c270));
 
 fn pp_c271(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::orelse_parenthesizer(
-        m,
-        PP_C267.get().clone(),
-        PP_C270.get().clone(),
-    )
-    .map(drop)
+    {
+        lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S47.get().clone()).map(drop)?;
+        lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S58.get().clone()).map(drop)
+    }
 }
 
 static PP_C271: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c271));
 
 fn pp_c272(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::orelse_parenthesizer(
-        m,
-        PP_C266.get().clone(),
-        PP_C271.get().clone(),
-    )
-    .map(drop)
+    lean_calls::lean::parser::extra::group_parenthesizer(m, PP_C271.get().clone()).map(drop)
 }
 
 static PP_C272: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c272));
 
 fn pp_c273(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::orelse_parenthesizer(
-        m,
-        PP_C265.get().clone(),
-        PP_C272.get().clone(),
-    )
-    .map(drop)
+    {
+        {
+            {
+                {
+                    {
+                        command_opt_deriving_parenthesizer(m)?;
+                        lean_calls::lean::parser::extra::many_parenthesizer(
+                            m,
+                            PP_C268.get().clone(),
+                        )
+                        .map(drop)
+                    }?;
+                    lean_calls::lean::parser::extra::optional_parenthesizer(
+                        m,
+                        PP_C269.get().clone(),
+                    )
+                    .map(drop)
+                }?;
+                lean_calls::lean::parser::extra::pp_indent_parenthesizer(m, PP_C35.get().clone())
+                    .map(drop)
+            }?;
+            lean_calls::lean::pretty_printer::parenthesizer::recover_parenthesizer(
+                m,
+                PP_C270.get().clone(),
+            )
+            .map(drop)
+        }?;
+        lean_calls::lean::pretty_printer::parenthesizer::atomic_parenthesizer(
+            m,
+            PP_C272.get().clone(),
+        )
+        .map(drop)
+    }
 }
 
 static PP_C273: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c273));
 
 fn pp_c274(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
+    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
         m,
-        PP_S91.get().clone(),
-        PP_N42.get().clone(),
-        true,
-        false,
+        PP_N49.get().clone(),
+        Nat::small(1024),
+        PP_C273.get().clone(),
     )
     .map(drop)
 }
@@ -6891,20 +7197,23 @@ fn pp_c274(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
 static PP_C274: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c274));
 
 fn pp_c275(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    {
-        lean_calls::lean::parser::extra::raw_ident_parenthesizer(m).map(drop)?;
-        lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S92.get().clone()).map(drop)
-    }
+    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
+        m,
+        PP_C267.get().clone(),
+        PP_C274.get().clone(),
+    )
+    .map(drop)
 }
 
 static PP_C275: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c275));
 
 fn pp_c276(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
+    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
         m,
-        PP_N42.get().clone(),
-        Nat::small(1024),
-        PP_C275.get().clone(),
+        PP_S107.get().clone(),
+        PP_N50.get().clone(),
+        true,
+        false,
     )
     .map(drop)
 }
@@ -6912,51 +7221,37 @@ fn pp_c276(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
 static PP_C276: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c276));
 
 fn pp_c277(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
-        m,
-        PP_C274.get().clone(),
-        PP_C276.get().clone(),
-    )
-    .map(drop)
+    lean_calls::lean::parser::term::verso_comment_body_parenthesizer(m).map(drop)
 }
 
 static PP_C277: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c277));
 
 fn pp_c278(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
-        m,
-        PP_S93.get().clone(),
-        PP_N43.get().clone(),
-        true,
-        false,
-    )
-    .map(drop)
+    lean_calls::lean::parser::term::comment_body_parenthesizer(m).map(drop)
 }
 
 static PP_C278: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c278));
 
 fn pp_c279(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     {
-        lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S94.get().clone()).map(drop)?;
-        lean_calls::lean::parser::extra::ident_parenthesizer(m).map(drop)
+        {
+            lean_calls::lean::parser::extra::pp_line_parenthesizer(m).map(drop)?;
+            lean_calls::lean::doc_string::parser::if_verso_module_docs_parenthesizer(
+                m,
+                PP_C277.get().clone(),
+                PP_C278.get().clone(),
+            )
+            .map(drop)
+        }?;
+        lean_calls::lean::parser::term::doc_comment_open_parenthesizer(m, PP_S108.get().clone())
+            .map(drop)
     }
 }
 
 static PP_C279: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c279));
 
 fn pp_c280(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    {
-        {
-            lean_calls::lean::parser::extra::many1_parenthesizer(m, PP_C73.get().clone())
-                .map(drop)?;
-            lean_calls::lean::pretty_printer::parenthesizer::atomic_parenthesizer(
-                m,
-                PP_C279.get().clone(),
-            )
-            .map(drop)
-        }?;
-        lean_calls::lean::parser::extra::pp_space_parenthesizer(m).map(drop)
-    }
+    lean_calls::lean::parser::extra::pp_dedent_parenthesizer(m, PP_C279.get().clone()).map(drop)
 }
 
 static PP_C280: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c280));
@@ -6964,7 +7259,7 @@ static PP_C280: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static
 fn pp_c281(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
         m,
-        PP_N43.get().clone(),
+        PP_N50.get().clone(),
         Nat::small(1024),
         PP_C280.get().clone(),
     )
@@ -6976,7 +7271,7 @@ static PP_C281: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static
 fn pp_c282(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
         m,
-        PP_C278.get().clone(),
+        PP_C276.get().clone(),
         PP_C281.get().clone(),
     )
     .map(drop)
@@ -6984,460 +7279,10 @@ fn pp_c282(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
 
 static PP_C282: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c282));
 
-fn pp_c283(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_formatter(
-        m,
-        PP_S95.get().clone(),
-        PP_N44.get().clone(),
-        true,
-        false,
-    )
-    .map(drop)
-}
-
-static PP_C283: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c283));
-
-fn pp_c284(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::term::basic::binder_ident_formatter(m).map(drop)
-}
-
-static PP_C284: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c284));
-
-fn pp_c285(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::term::basic::bracketed_binder_formatter(m, false).map(drop)
-}
-
-static PP_C285: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c285));
-
-fn pp_c286(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    {
-        lean_calls::lean::pretty_printer::formatter::orelse_formatter(
-            m,
-            PP_C284.get().clone(),
-            PP_C285.get().clone(),
-        )
-        .map(drop)?;
-        lean_calls::lean::parser::extra::pp_space_formatter(m).map(drop)
-    }
-}
-
-static PP_C286: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c286));
-
-fn pp_c287(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    {
-        lean_calls::lean::parser::term::basic::type_spec_formatter(m).map(drop)?;
-        lean_calls::lean::parser::extra::many_formatter(m, PP_C286.get().clone()).map(drop)
-    }
-}
-
-static PP_C287: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c287));
-
-fn pp_c288(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::leading_node_formatter(
-        m,
-        PP_N44.get().clone(),
-        &Nat::small(1024),
-        PP_C287.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C288: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c288));
-
-fn pp_c289(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
-        m,
-        PP_C283.get().clone(),
-        PP_C288.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C289: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c289));
-
-fn pp_c290(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+fn pp_c283(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
         m,
-        PP_S96.get().clone(),
-        PP_N45.get().clone(),
-        true,
-        false,
-    )
-    .map(drop)
-}
-
-static PP_C290: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c290));
-
-fn pp_c291(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S97.get().clone()).map(drop)
-}
-
-static PP_C291: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c291));
-
-fn pp_c292(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
-        m,
-        PP_N45.get().clone(),
-        Nat::small(1024),
-        PP_C291.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C292: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c292));
-
-fn pp_c293(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
-        m,
-        PP_C290.get().clone(),
-        PP_C292.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C293: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c293));
-
-fn pp_c294(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
-        m,
-        PP_S98.get().clone(),
-        PP_N46.get().clone(),
-        true,
-        false,
-    )
-    .map(drop)
-}
-
-static PP_C294: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c294));
-
-fn pp_c295(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::term::match_alts_where_decls_parenthesizer(m).map(drop)
-}
-
-static PP_C295: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c295));
-
-fn pp_c296(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
-        m,
-        PP_N46.get().clone(),
-        Nat::small(1024),
-        PP_C295.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C296: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c296));
-
-fn pp_c297(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
-        m,
-        PP_C294.get().clone(),
-        PP_C296.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C297: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c297));
-
-fn pp_c298(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_formatter(
-        m,
-        PP_S99.get().clone(),
-        PP_N47.get().clone(),
-        true,
-        false,
-    )
-    .map(drop)
-}
-
-static PP_C298: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c298));
-
-fn pp_c299(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    {
-        {
-            {
-                lean_calls::lean::parser::extra::ident_formatter(m).map(drop)?;
-                lean_calls::lean::pretty_printer::formatter::check_col_gt_formatter(m).map(drop)
-            }?;
-            lean_calls::lean::parser::extra::unicode_symbol_formatter(
-                m,
-                PP_S100.get().clone(),
-                PP_S101.get().clone(),
-                false,
-            )
-            .map(drop)
-        }?;
-        lean_calls::lean::parser::extra::ident_formatter(m).map(drop)
-    }
-}
-
-static PP_C299: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c299));
-
-fn pp_c300(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::leading_node_formatter(
-        m,
-        PP_N47.get().clone(),
-        &Nat::small(1024),
-        PP_C299.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C300: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c300));
-
-fn pp_c301(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
-        m,
-        PP_C298.get().clone(),
-        PP_C300.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C301: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c301));
-
-fn pp_c302(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_formatter(
-        m,
-        PP_S102.get().clone(),
-        PP_N48.get().clone(),
-        true,
-        false,
-    )
-    .map(drop)
-}
-
-static PP_C302: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c302));
-
-fn pp_c303(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::symbol_formatter(m, PP_S103.get().clone()).map(drop)
-}
-
-static PP_C303: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c303));
-
-fn pp_c304(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::leading_node_formatter(
-        m,
-        PP_N48.get().clone(),
-        &Nat::small(1024),
-        PP_C303.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C304: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c304));
-
-fn pp_c305(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
-        m,
-        PP_C302.get().clone(),
-        PP_C304.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C305: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c305));
-
-fn pp_c306(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
-        m,
-        PP_S104.get().clone(),
-        PP_N49.get().clone(),
-        true,
-        false,
-    )
-    .map(drop)
-}
-
-static PP_C306: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c306));
-
-fn pp_c307(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    command_ctor_parenthesizer(m)
-}
-
-static PP_C307: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c307));
-
-fn pp_c308(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S43.get().clone()).map(drop)
-}
-
-static PP_C308: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c308));
-
-fn pp_c309(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S44.get().clone()).map(drop)
-}
-
-static PP_C309: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c309));
-
-fn pp_c310(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::orelse_parenthesizer(
-        m,
-        PP_C308.get().clone(),
-        PP_C309.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C310: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c310));
-
-fn pp_c311(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    command_decl_id_parenthesizer(m)
-}
-
-static PP_C311: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c311));
-
-fn pp_c312(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    {
-        lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S45.get().clone()).map(drop)?;
-        lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S56.get().clone()).map(drop)
-    }
-}
-
-static PP_C312: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c312));
-
-fn pp_c313(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::group_parenthesizer(m, PP_C312.get().clone()).map(drop)
-}
-
-static PP_C313: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c313));
-
-fn pp_c314(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    {
-        {
-            {
-                {
-                    {
-                        command_opt_deriving_parenthesizer(m)?;
-                        lean_calls::lean::parser::extra::many_parenthesizer(
-                            m,
-                            PP_C307.get().clone(),
-                        )
-                        .map(drop)
-                    }?;
-                    lean_calls::lean::parser::extra::optional_parenthesizer(
-                        m,
-                        PP_C310.get().clone(),
-                    )
-                    .map(drop)
-                }?;
-                lean_calls::lean::parser::extra::pp_indent_parenthesizer(m, PP_C59.get().clone())
-                    .map(drop)
-            }?;
-            lean_calls::lean::pretty_printer::parenthesizer::recover_parenthesizer(
-                m,
-                PP_C311.get().clone(),
-            )
-            .map(drop)
-        }?;
-        lean_calls::lean::pretty_printer::parenthesizer::atomic_parenthesizer(
-            m,
-            PP_C313.get().clone(),
-        )
-        .map(drop)
-    }
-}
-
-static PP_C314: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c314));
-
-fn pp_c315(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
-        m,
-        PP_N49.get().clone(),
-        Nat::small(1024),
-        PP_C314.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C315: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c315));
-
-fn pp_c316(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
-        m,
-        PP_C306.get().clone(),
-        PP_C315.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C316: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c316));
-
-fn pp_c317(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
-        m,
-        PP_S105.get().clone(),
-        PP_N50.get().clone(),
-        true,
-        false,
-    )
-    .map(drop)
-}
-
-static PP_C317: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c317));
-
-fn pp_c318(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::term::verso_comment_body_parenthesizer(m).map(drop)
-}
-
-static PP_C318: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c318));
-
-fn pp_c319(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::term::comment_body_parenthesizer(m).map(drop)
-}
-
-static PP_C319: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c319));
-
-fn pp_c320(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    {
-        {
-            lean_calls::lean::parser::extra::pp_line_parenthesizer(m).map(drop)?;
-            lean_calls::lean::doc_string::parser::if_verso_module_docs_parenthesizer(
-                m,
-                PP_C318.get().clone(),
-                PP_C319.get().clone(),
-            )
-            .map(drop)
-        }?;
-        lean_calls::lean::parser::term::doc_comment_open_parenthesizer(m, PP_S106.get().clone())
-            .map(drop)
-    }
-}
-
-static PP_C320: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c320));
-
-fn pp_c321(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::pp_dedent_parenthesizer(m, PP_C320.get().clone()).map(drop)
-}
-
-static PP_C321: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c321));
-
-fn pp_c322(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
-        m,
-        PP_N50.get().clone(),
-        Nat::small(1024),
-        PP_C321.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C322: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c322));
-
-fn pp_c323(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
-        m,
-        PP_C317.get().clone(),
-        PP_C322.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C323: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c323));
-
-fn pp_c324(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
-        m,
-        PP_S107.get().clone(),
+        PP_S109.get().clone(),
         PP_N51.get().clone(),
         true,
         false,
@@ -7445,22 +7290,22 @@ fn pp_c324(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     .map(drop)
 }
 
-static PP_C324: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c324));
+static PP_C283: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c283));
 
-fn pp_c325(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+fn pp_c284(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     {
         {
             {
                 {
                     lean_calls::lean::parser::term::match_alts_parenthesizer(
                         m,
-                        PP_C43.get().clone(),
+                        PP_C19.get().clone(),
                     )
                     .map(drop)?;
                     lean_calls::lean::parser::extra::term_parser_parenthesizer(m, Nat::small(0))
                         .map(drop)
                 }?;
-                lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S13.get().clone())
+                lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S15.get().clone())
                     .map(drop)
             }?;
             lean_calls::lean::parser::extra::ident_parenthesizer(m).map(drop)
@@ -7469,35 +7314,35 @@ fn pp_c325(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     }
 }
 
-static PP_C325: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c325));
+static PP_C284: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c284));
 
-fn pp_c326(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+fn pp_c285(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
         m,
         PP_N51.get().clone(),
         Nat::small(1024),
-        PP_C325.get().clone(),
+        PP_C284.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C326: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c326));
+static PP_C285: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c285));
 
-fn pp_c327(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+fn pp_c286(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
         m,
-        PP_C324.get().clone(),
-        PP_C326.get().clone(),
+        PP_C283.get().clone(),
+        PP_C285.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C327: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c327));
+static PP_C286: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c286));
 
-fn pp_c328(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c287(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::mk_antiquot_formatter(
         m,
-        PP_S108.get().clone(),
+        PP_S110.get().clone(),
         PP_N52.get().clone(),
         true,
         false,
@@ -7505,15 +7350,15 @@ fn pp_c328(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     .map(drop)
 }
 
-static PP_C328: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c328));
+static PP_C287: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c287));
 
-fn pp_c329(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::many1_formatter(m, PP_C286.get().clone()).map(drop)
+fn pp_c288(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::many1_formatter(m, PP_C247.get().clone()).map(drop)
 }
 
-static PP_C329: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c329));
+static PP_C288: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c288));
 
-fn pp_c330(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c289(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     {
         {
             lean_calls::lean::pretty_printer::formatter::with_forbiddens_formatter(
@@ -7523,7 +7368,7 @@ fn pp_c330(m: &mut FormatterM<'_>) -> Result<(), Exception> {
                     PP_S4.get().clone(),
                     PP_S5.get().clone(),
                 ]),
-                PP_C329.get().clone(),
+                PP_C288.get().clone(),
             )
             .map(drop)?;
             lean_calls::lean::parser::extra::non_reserved_symbol_formatter(
@@ -7537,41 +7382,41 @@ fn pp_c330(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     }
 }
 
-static PP_C330: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c330));
+static PP_C289: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c289));
 
-fn pp_c331(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::pp_indent_formatter(m, PP_C330.get().clone()).map(drop)
+fn pp_c290(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::pp_indent_formatter(m, PP_C289.get().clone()).map(drop)
 }
 
-static PP_C331: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c331));
+static PP_C290: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c290));
 
-fn pp_c332(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c291(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::leading_node_formatter(
         m,
         PP_N52.get().clone(),
         &Nat::small(1024),
-        PP_C331.get().clone(),
+        PP_C290.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C332: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c332));
+static PP_C291: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c291));
 
-fn pp_c333(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c292(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
         m,
-        PP_C328.get().clone(),
-        PP_C332.get().clone(),
+        PP_C287.get().clone(),
+        PP_C291.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C333: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c333));
+static PP_C292: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c292));
 
-fn pp_c334(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+fn pp_c293(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
         m,
-        PP_S109.get().clone(),
+        PP_S111.get().clone(),
         PP_N53.get().clone(),
         true,
         false,
@@ -7579,16 +7424,536 @@ fn pp_c334(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     .map(drop)
 }
 
+static PP_C293: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c293));
+
+fn pp_c294(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S112.get().clone()).map(drop)
+}
+
+static PP_C294: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c294));
+
+fn pp_c295(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S113.get().clone()).map(drop)
+}
+
+static PP_C295: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c295));
+
+fn pp_c296(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    {
+        {
+            lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S114.get().clone())
+                .map(drop)?;
+            lean_calls::lean::parser::extra::non_reserved_symbol_parenthesizer(
+                m,
+                PP_S49.get().clone(),
+                false,
+            )
+            .map(drop)
+        }?;
+        lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S50.get().clone()).map(drop)
+    }
+}
+
+static PP_C296: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c296));
+
+fn pp_c297(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    {
+        {
+            {
+                lean_calls::lean::parser::extra::optional_parenthesizer(m, PP_C294.get().clone())
+                    .map(drop)?;
+                lean_calls::lean::parser::extra::optional_parenthesizer(m, PP_C192.get().clone())
+                    .map(drop)
+            }?;
+            lean_calls::lean::parser::extra::optional_parenthesizer(m, PP_C295.get().clone())
+                .map(drop)
+        }?;
+        lean_calls::lean::parser::extra::optional_parenthesizer(m, PP_C296.get().clone()).map(drop)
+    }
+}
+
+static PP_C297: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c297));
+
+fn pp_c298(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
+        m,
+        PP_N53.get().clone(),
+        Nat::small(1024),
+        PP_C297.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C298: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c298));
+
+fn pp_c299(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
+        m,
+        PP_C293.get().clone(),
+        PP_C298.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C299: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c299));
+
+fn pp_c300(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::mk_antiquot_formatter(
+        m,
+        PP_S115.get().clone(),
+        PP_N54.get().clone(),
+        true,
+        false,
+    )
+    .map(drop)
+}
+
+static PP_C300: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c300));
+
+fn pp_c301(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    {
+        {
+            {
+                {
+                    command_opt_def_deriving_formatter(m)?;
+                    slean_pp::formatter::orelse_formatter_with(
+                        m,
+                        &|m: &mut FormatterM<'_>| -> Result<(), Exception> {
+                            command_decl_val_formatter(m)
+                        },
+                        &|m: &mut FormatterM<'_>| -> Result<(), Exception> {
+                            command_contract_decl_val_formatter(m)
+                        },
+                    )
+                }?;
+                lean_calls::lean::parser::extra::pp_indent_formatter(m, PP_C91.get().clone())
+                    .map(drop)
+            }?;
+            lean_calls::lean::pretty_printer::formatter::recover_formatter(m, PP_C92.get().clone())
+                .map(drop)
+        }?;
+        lean_calls::lean::parser::extra::symbol_formatter(m, PP_S116.get().clone()).map(drop)
+    }
+}
+
+static PP_C301: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c301));
+
+fn pp_c302(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::leading_node_formatter(
+        m,
+        PP_N54.get().clone(),
+        &Nat::small(1024),
+        PP_C301.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C302: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c302));
+
+fn pp_c303(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
+        m,
+        PP_C300.get().clone(),
+        PP_C302.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C303: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c303));
+
+fn pp_c304(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::mk_antiquot_formatter(
+        m,
+        PP_S117.get().clone(),
+        PP_N55.get().clone(),
+        true,
+        false,
+    )
+    .map(drop)
+}
+
+static PP_C304: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c304));
+
+fn pp_c305(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    {
+        {
+            slean_pp::formatter::orelse_formatter_with(
+                m,
+                &|m: &mut FormatterM<'_>| -> Result<(), Exception> {
+                    lean_calls::lean::parser::extra::ident_formatter(m).map(drop)
+                },
+                &|m: &mut FormatterM<'_>| -> Result<(), Exception> {
+                    lean_calls::lean::parser::term::basic::inst_binder_formatter(m).map(drop)
+                },
+            )?;
+            lean_calls::lean::pretty_printer::formatter::check_col_gt_formatter(m).map(drop)
+        }?;
+        lean_calls::lean::parser::extra::pp_space_formatter(m).map(drop)
+    }
+}
+
+static PP_C305: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c305));
+
+fn pp_c306(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    {
+        lean_calls::lean::parser::extra::many1_formatter(m, PP_C305.get().clone()).map(drop)?;
+        lean_calls::lean::parser::extra::symbol_formatter(m, PP_S117.get().clone()).map(drop)
+    }
+}
+
+static PP_C306: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c306));
+
+fn pp_c307(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::leading_node_formatter(
+        m,
+        PP_N55.get().clone(),
+        &Nat::small(1024),
+        PP_C306.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C307: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c307));
+
+fn pp_c308(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
+        m,
+        PP_C304.get().clone(),
+        PP_C307.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C308: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c308));
+
+fn pp_c309(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
+        m,
+        PP_S118.get().clone(),
+        PP_N56.get().clone(),
+        true,
+        false,
+    )
+    .map(drop)
+}
+
+static PP_C309: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c309));
+
+fn pp_c310(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    command_struct_ctor_parenthesizer(m)
+}
+
+static PP_C310: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c310));
+
+fn pp_c311(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    {
+        {
+            command_struct_fields_parenthesizer(m)?;
+            lean_calls::lean::parser::extra::optional_parenthesizer(m, PP_C310.get().clone())
+                .map(drop)
+        }?;
+        slean_pp::parenthesizer::orelse_parenthesizer_with(
+            m,
+            &|m: &mut ParenthesizerM<'_>| -> Result<(), Exception> {
+                lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S43.get().clone())
+                    .map(drop)
+            },
+            &|m: &mut ParenthesizerM<'_>| -> Result<(), Exception> {
+                lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S119.get().clone())
+                    .map(drop)
+            },
+        )
+    }
+}
+
+static PP_C311: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c311));
+
+fn pp_c312(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    command_extends_parenthesizer(m)
+}
+
+static PP_C312: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c312));
+
+fn pp_c313(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    {
+        lean_calls::lean::parser::extra::optional_parenthesizer(m, PP_C312.get().clone())
+            .map(drop)?;
+        command_opt_decl_sig_parenthesizer(m)
+    }
+}
+
+static PP_C313: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c313));
+
+fn pp_c314(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    {
+        {
+            {
+                {
+                    command_opt_deriving_parenthesizer(m)?;
+                    lean_calls::lean::parser::extra::optional_parenthesizer(
+                        m,
+                        PP_C311.get().clone(),
+                    )
+                    .map(drop)
+                }?;
+                lean_calls::lean::parser::extra::pp_indent_parenthesizer(m, PP_C313.get().clone())
+                    .map(drop)
+            }?;
+            command_decl_id_parenthesizer(m)
+        }?;
+        slean_pp::parenthesizer::orelse_parenthesizer_with(
+            m,
+            &|m: &mut ParenthesizerM<'_>| -> Result<(), Exception> {
+                command_structure_tk_parenthesizer(m)
+            },
+            &|m: &mut ParenthesizerM<'_>| -> Result<(), Exception> {
+                command_class_tk_parenthesizer(m)
+            },
+        )
+    }
+}
+
+static PP_C314: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c314));
+
+fn pp_c315(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
+        m,
+        PP_N56.get().clone(),
+        Nat::small(1024),
+        PP_C314.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C315: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c315));
+
+fn pp_c316(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
+        m,
+        PP_C309.get().clone(),
+        PP_C315.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C316: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c316));
+
+fn pp_c317(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::mk_antiquot_formatter(
+        m,
+        PP_S120.get().clone(),
+        PP_N57.get().clone(),
+        true,
+        false,
+    )
+    .map(drop)
+}
+
+static PP_C317: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c317));
+
+fn pp_c318(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::symbol_formatter(m, PP_S120.get().clone()).map(drop)
+}
+
+static PP_C318: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c318));
+
+fn pp_c319(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::leading_node_formatter(
+        m,
+        PP_N57.get().clone(),
+        &Nat::small(1024),
+        PP_C318.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C319: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c319));
+
+fn pp_c320(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
+        m,
+        PP_C317.get().clone(),
+        PP_C319.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C320: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c320));
+
+fn pp_c321(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::mk_antiquot_formatter(
+        m,
+        PP_S121.get().clone(),
+        PP_N58.get().clone(),
+        true,
+        false,
+    )
+    .map(drop)
+}
+
+static PP_C321: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c321));
+
+fn pp_c322(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    {
+        lean_calls::lean::parser::term::basic::bracketed_binder_formatter(m, false).map(drop)?;
+        lean_calls::lean::parser::extra::pp_space_formatter(m).map(drop)
+    }
+}
+
+static PP_C322: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c322));
+
+fn pp_c323(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    {
+        {
+            {
+                lean_calls::lean::parser::extra::symbol_formatter(m, PP_S122.get().clone())
+                    .map(drop)?;
+                lean_calls::lean::parser::extra::many_formatter(m, PP_C322.get().clone()).map(drop)
+            }?;
+            lean_calls::lean::parser::extra::ident_formatter(m).map(drop)
+        }?;
+        command_decl_modifiers_formatter(m, true)
+    }
+}
+
+static PP_C323: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c323));
+
+fn pp_c324(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::pp_indent_formatter(m, PP_C323.get().clone()).map(drop)
+}
+
+static PP_C324: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c324));
+
+fn pp_c325(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::atomic_formatter(m, PP_C324.get().clone()).map(drop)
+}
+
+static PP_C325: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c325));
+
+fn pp_c326(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::leading_node_formatter(
+        m,
+        PP_N58.get().clone(),
+        &Nat::small(1024),
+        PP_C325.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C326: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c326));
+
+fn pp_c327(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
+        m,
+        PP_C321.get().clone(),
+        PP_C326.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C327: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c327));
+
+fn pp_c328(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    {
+        {
+            lean_calls::lean::parser::extra::not_symbol_parenthesizer(m, &PP_S52.get().clone())
+                .map(drop)?;
+            lean_calls::lean::parser::extra::not_symbol_parenthesizer(m, &PP_S68.get().clone())
+                .map(drop)
+        }?;
+        lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S79.get().clone()).map(drop)
+    }
+}
+
+static PP_C328: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c328));
+
+fn pp_c329(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    {
+        {
+            command_deriving_classes_parenthesizer(m)?;
+            lean_calls::lean::pretty_printer::parenthesizer::atomic_parenthesizer(
+                m,
+                PP_C328.get().clone(),
+            )
+            .map(drop)
+        }?;
+        lean_calls::lean::parser::extra::pp_dedent_parenthesizer(m, PP_C30.get().clone()).map(drop)
+    }
+}
+
+static PP_C329: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c329));
+
+fn pp_c330(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
+        m,
+        PP_S123.get().clone(),
+        PP_N59.get().clone(),
+        true,
+        false,
+    )
+    .map(drop)
+}
+
+static PP_C330: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c330));
+
+fn pp_c331(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    command_computed_field_parenthesizer(m)
+}
+
+static PP_C331: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c331));
+
+fn pp_c332(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    {
+        lean_calls::lean::parser::extra::pp_group_parenthesizer(m, PP_C331.get().clone())
+            .map(drop)?;
+        lean_calls::lean::parser::extra::pp_line_parenthesizer(m).map(drop)
+    }
+}
+
+static PP_C332: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c332));
+
+fn pp_c333(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    {
+        lean_calls::lean::parser::extra::many_indent_parenthesizer(m, PP_C332.get().clone())
+            .map(drop)?;
+        lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S124.get().clone()).map(drop)
+    }
+}
+
+static PP_C333: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c333));
+
+fn pp_c334(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
+        m,
+        PP_N59.get().clone(),
+        Nat::small(1024),
+        PP_C333.get().clone(),
+    )
+    .map(drop)
+}
+
 static PP_C334: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c334));
 
 fn pp_c335(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S110.get().clone()).map(drop)
+    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
+        m,
+        PP_C330.get().clone(),
+        PP_C334.get().clone(),
+    )
+    .map(drop)
 }
 
 static PP_C335: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c335));
 
 fn pp_c336(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S111.get().clone()).map(drop)
+    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
+        m,
+        PP_S125.get().clone(),
+        PP_N60.get().clone(),
+        true,
+        false,
+    )
+    .map(drop)
 }
 
 static PP_C336: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c336));
@@ -7596,44 +7961,31 @@ static PP_C336: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static
 fn pp_c337(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     {
         {
-            lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S112.get().clone())
-                .map(drop)?;
-            lean_calls::lean::parser::extra::non_reserved_symbol_parenthesizer(
-                m,
-                PP_S47.get().clone(),
-                false,
-            )
-            .map(drop)
+            lean_calls::lean::parser::extra::ident_parenthesizer(m).map(drop)?;
+            lean_calls::lean::pretty_printer::parenthesizer::check_col_gt_parenthesizer(m).map(drop)
         }?;
-        lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S48.get().clone()).map(drop)
+        lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S126.get().clone()).map(drop)
     }
 }
 
 static PP_C337: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c337));
 
 fn pp_c338(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    {
-        {
-            {
-                lean_calls::lean::parser::extra::optional_parenthesizer(m, PP_C335.get().clone())
-                    .map(drop)?;
-                lean_calls::lean::parser::extra::optional_parenthesizer(m, PP_C217.get().clone())
-                    .map(drop)
-            }?;
-            lean_calls::lean::parser::extra::optional_parenthesizer(m, PP_C336.get().clone())
-                .map(drop)
-        }?;
-        lean_calls::lean::parser::extra::optional_parenthesizer(m, PP_C337.get().clone()).map(drop)
-    }
+    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
+        m,
+        PP_N60.get().clone(),
+        Nat::small(1024),
+        PP_C337.get().clone(),
+    )
+    .map(drop)
 }
 
 static PP_C338: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c338));
 
 fn pp_c339(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
+    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
         m,
-        PP_N53.get().clone(),
-        Nat::small(1024),
+        PP_C336.get().clone(),
         PP_C338.get().clone(),
     )
     .map(drop)
@@ -7642,144 +7994,138 @@ fn pp_c339(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
 static PP_C339: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c339));
 
 fn pp_c340(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
+    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
         m,
-        PP_C334.get().clone(),
-        PP_C339.get().clone(),
+        PP_S127.get().clone(),
+        PP_N61.get().clone(),
+        true,
+        false,
     )
     .map(drop)
 }
 
 static PP_C340: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c340));
 
-fn pp_c341(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_formatter(
-        m,
-        PP_S113.get().clone(),
-        PP_N54.get().clone(),
-        true,
-        false,
-    )
-    .map(drop)
-}
-
-static PP_C341: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c341));
-
-fn pp_c342(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    command_contract_decl_val_formatter(m)
-}
-
-static PP_C342: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c342));
-
-fn pp_c343(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c341(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     {
-        {
-            {
-                {
-                    command_opt_def_deriving_formatter(m)?;
-                    lean_calls::lean::pretty_printer::formatter::orelse_formatter(
-                        m,
-                        PP_C64.get().clone(),
-                        PP_C342.get().clone(),
-                    )
-                    .map(drop)
-                }?;
-                lean_calls::lean::parser::extra::pp_indent_formatter(m, PP_C116.get().clone())
-                    .map(drop)
-            }?;
-            lean_calls::lean::pretty_printer::formatter::recover_formatter(m, PP_C117.get().clone())
-                .map(drop)
-        }?;
-        lean_calls::lean::parser::extra::symbol_formatter(m, PP_S114.get().clone()).map(drop)
+        lean_calls::lean::parser::extra::ident_parenthesizer(m).map(drop)?;
+        lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S128.get().clone()).map(drop)
     }
 }
 
-static PP_C343: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c343));
+static PP_C341: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c341));
 
-fn pp_c344(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::leading_node_formatter(
+fn pp_c342(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
         m,
-        PP_N54.get().clone(),
-        &Nat::small(1024),
-        PP_C343.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C344: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c344));
-
-fn pp_c345(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
-        m,
+        PP_N61.get().clone(),
+        Nat::small(1024),
         PP_C341.get().clone(),
-        PP_C344.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C345: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c345));
+static PP_C342: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c342));
 
-fn pp_c346(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_formatter(
+fn pp_c343(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
         m,
-        PP_S115.get().clone(),
-        PP_N55.get().clone(),
+        PP_C340.get().clone(),
+        PP_C342.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C343: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c343));
+
+fn pp_c344(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
+        m,
+        PP_S129.get().clone(),
+        PP_N62.get().clone(),
         true,
         false,
     )
     .map(drop)
 }
 
-static PP_C346: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c346));
+static PP_C344: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c344));
 
-fn pp_c347(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::term::basic::inst_binder_formatter(m).map(drop)
-}
-
-static PP_C347: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c347));
-
-fn pp_c348(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c345(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     {
-        {
-            lean_calls::lean::pretty_printer::formatter::orelse_formatter(
-                m,
-                PP_C31.get().clone(),
-                PP_C347.get().clone(),
-            )
-            .map(drop)?;
-            lean_calls::lean::pretty_printer::formatter::check_col_gt_formatter(m).map(drop)
-        }?;
-        lean_calls::lean::parser::extra::pp_space_formatter(m).map(drop)
+        command_open_decl_parenthesizer(m)?;
+        lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S129.get().clone()).map(drop)
     }
 }
 
-static PP_C348: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c348));
+static PP_C345: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c345));
+
+fn pp_c346(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::parenthesizer::with_position_parenthesizer(
+        m,
+        PP_C345.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C346: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c346));
+
+fn pp_c347(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
+        m,
+        PP_N62.get().clone(),
+        Nat::small(1024),
+        PP_C346.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C347: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c347));
+
+fn pp_c348(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
+        m,
+        PP_C344.get().clone(),
+        PP_C347.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C348: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c348));
 
 fn pp_c349(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    {
-        lean_calls::lean::parser::extra::many1_formatter(m, PP_C348.get().clone()).map(drop)?;
-        lean_calls::lean::parser::extra::symbol_formatter(m, PP_S115.get().clone()).map(drop)
-    }
+    lean_calls::lean::parser::extra::mk_antiquot_formatter(
+        m,
+        PP_S66.get().clone(),
+        PP_N63.get().clone(),
+        true,
+        false,
+    )
+    .map(drop)
 }
 
 static PP_C349: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c349));
 
 fn pp_c350(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::leading_node_formatter(
-        m,
-        PP_N55.get().clone(),
-        &Nat::small(1024),
-        PP_C349.get().clone(),
-    )
-    .map(drop)
+    {
+        {
+            {
+                command_option_value_formatter(m)?;
+                lean_calls::lean::parser::extra::pp_space_formatter(m).map(drop)
+            }?;
+            lean_calls::lean::parser::extra::ident_with_partial_trailing_dot_formatter(m).map(drop)
+        }?;
+        lean_calls::lean::parser::extra::symbol_formatter(m, PP_S67.get().clone()).map(drop)
+    }
 }
 
 static PP_C350: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c350));
 
 fn pp_c351(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
+    lean_calls::lean::parser::extra::leading_node_formatter(
         m,
-        PP_C346.get().clone(),
+        PP_N63.get().clone(),
+        &Nat::small(1024),
         PP_C350.get().clone(),
     )
     .map(drop)
@@ -7787,149 +8133,182 @@ fn pp_c351(m: &mut FormatterM<'_>) -> Result<(), Exception> {
 
 static PP_C351: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c351));
 
-fn pp_c352(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
+fn pp_c352(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
         m,
-        PP_S116.get().clone(),
-        PP_N56.get().clone(),
+        PP_C349.get().clone(),
+        PP_C351.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C352: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c352));
+
+fn pp_c353(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::mk_antiquot_formatter(
+        m,
+        PP_S130.get().clone(),
+        PP_N64.get().clone(),
         true,
         false,
     )
     .map(drop)
 }
 
-static PP_C352: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c352));
+static PP_C353: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c353));
 
-fn pp_c353(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    command_struct_ctor_parenthesizer(m)
-}
-
-static PP_C353: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c353));
-
-fn pp_c354(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S41.get().clone()).map(drop)
-}
-
-static PP_C354: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c354));
-
-fn pp_c355(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S117.get().clone()).map(drop)
-}
-
-static PP_C355: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c355));
-
-fn pp_c356(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    {
-        {
-            command_struct_fields_parenthesizer(m)?;
-            lean_calls::lean::parser::extra::optional_parenthesizer(m, PP_C353.get().clone())
-                .map(drop)
-        }?;
-        lean_calls::lean::pretty_printer::parenthesizer::orelse_parenthesizer(
-            m,
-            PP_C354.get().clone(),
-            PP_C355.get().clone(),
-        )
-        .map(drop)
-    }
-}
-
-static PP_C356: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c356));
-
-fn pp_c357(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    command_extends_parenthesizer(m)
-}
-
-static PP_C357: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c357));
-
-fn pp_c358(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    {
-        lean_calls::lean::parser::extra::optional_parenthesizer(m, PP_C357.get().clone())
-            .map(drop)?;
-        command_opt_decl_sig_parenthesizer(m)
-    }
-}
-
-static PP_C358: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c358));
-
-fn pp_c359(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    command_structure_tk_parenthesizer(m)
-}
-
-static PP_C359: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c359));
-
-fn pp_c360(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    command_class_tk_parenthesizer(m)
-}
-
-static PP_C360: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c360));
-
-fn pp_c361(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    {
-        {
-            {
-                {
-                    command_opt_deriving_parenthesizer(m)?;
-                    lean_calls::lean::parser::extra::optional_parenthesizer(
-                        m,
-                        PP_C356.get().clone(),
-                    )
-                    .map(drop)
-                }?;
-                lean_calls::lean::parser::extra::pp_indent_parenthesizer(m, PP_C358.get().clone())
-                    .map(drop)
-            }?;
-            command_decl_id_parenthesizer(m)
-        }?;
-        lean_calls::lean::pretty_printer::parenthesizer::orelse_parenthesizer(
-            m,
-            PP_C359.get().clone(),
-            PP_C360.get().clone(),
-        )
-        .map(drop)
-    }
-}
-
-static PP_C361: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c361));
-
-fn pp_c362(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
+fn pp_c354(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    slean_pp::formatter::orelse_formatter_with(
         m,
-        PP_N56.get().clone(),
-        Nat::small(1024),
+        &|m: &mut FormatterM<'_>| -> Result<(), Exception> {
+            lean_calls::lean::parser::term::basic::binder_tactic_formatter(m).map(drop)
+        },
+        &|m: &mut FormatterM<'_>| -> Result<(), Exception> {
+            lean_calls::lean::parser::term::basic::binder_default_formatter(m).map(drop)
+        },
+    )
+}
+
+static PP_C354: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c354));
+
+fn pp_c355(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    {
+        lean_calls::lean::parser::extra::ident_formatter(m).map(drop)?;
+        command_decl_modifiers_formatter(m, true)
+    }
+}
+
+static PP_C355: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c355));
+
+fn pp_c356(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    {
+        {
+            lean_calls::lean::parser::extra::optional_formatter(m, PP_C354.get().clone())
+                .map(drop)?;
+            command_opt_decl_sig_formatter(m)
+        }?;
+        lean_calls::lean::parser::extra::atomic_formatter(m, PP_C355.get().clone()).map(drop)
+    }
+}
+
+static PP_C356: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c356));
+
+fn pp_c357(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::leading_node_formatter(
+        m,
+        PP_N64.get().clone(),
+        &Nat::small(1024),
+        PP_C356.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C357: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c357));
+
+fn pp_c358(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
+        m,
+        PP_C353.get().clone(),
+        PP_C357.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C358: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c358));
+
+fn pp_c359(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::mk_antiquot_formatter(
+        m,
+        PP_S131.get().clone(),
+        PP_N65.get().clone(),
+        true,
+        false,
+    )
+    .map(drop)
+}
+
+static PP_C359: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c359));
+
+fn pp_c360(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    {
+        {
+            lean_calls::lean::parser::extra::ident_formatter(m).map(drop)?;
+            lean_calls::lean::parser::extra::symbol_formatter(m, PP_S132.get().clone()).map(drop)
+        }?;
+        lean_calls::lean::parser::term::doc_comment_formatter(m).map(drop)
+    }
+}
+
+static PP_C360: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c360));
+
+fn pp_c361(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::leading_node_formatter(
+        m,
+        PP_N65.get().clone(),
+        &Nat::small(1024),
+        PP_C360.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C361: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c361));
+
+fn pp_c362(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
+        m,
+        PP_C359.get().clone(),
         PP_C361.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C362: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c362));
+static PP_C362: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c362));
 
-fn pp_c363(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
-        m,
-        PP_C352.get().clone(),
-        PP_C362.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C363: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c363));
-
-fn pp_c364(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c363(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::mk_antiquot_formatter(
         m,
-        PP_S118.get().clone(),
-        PP_N57.get().clone(),
+        PP_S77.get().clone(),
+        PP_N34.get().clone(),
         true,
         false,
     )
     .map(drop)
 }
 
+static PP_C363: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c363));
+
+fn pp_c364(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::formatter::recover_formatter(m, PP_C97.get().clone())
+        .map(drop)
+}
+
 static PP_C364: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c364));
 
 fn pp_c365(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::symbol_formatter(m, PP_S118.get().clone()).map(drop)
+    {
+        {
+            {
+                {
+                    {
+                        lean_calls::lean::parser::extra::sep_by1_formatter(
+                            m,
+                            PP_C364.get().clone(),
+                            PP_S1.get().clone(),
+                            PP_C59.get().clone(),
+                            false,
+                        )
+                        .map(drop)?;
+                        lean_calls::lean::parser::extra::symbol_formatter(m, PP_S32.get().clone())
+                            .map(drop)
+                    }?;
+                    command_deriving_classes_formatter(m)
+                }?;
+                lean_calls::lean::parser::extra::symbol_formatter(m, PP_S78.get().clone()).map(drop)
+            }?;
+            lean_calls::lean::parser::extra::optional_formatter(m, PP_C103.get().clone()).map(drop)
+        }?;
+        lean_calls::lean::parser::extra::symbol_formatter(m, PP_S79.get().clone()).map(drop)
+    }
 }
 
 static PP_C365: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c365));
@@ -7937,7 +8316,7 @@ static PP_C365: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static
 fn pp_c366(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::leading_node_formatter(
         m,
-        PP_N57.get().clone(),
+        PP_N34.get().clone(),
         &Nat::small(1024),
         PP_C365.get().clone(),
     )
@@ -7949,7 +8328,7 @@ static PP_C366: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static
 fn pp_c367(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
         m,
-        PP_C364.get().clone(),
+        PP_C363.get().clone(),
         PP_C366.get().clone(),
     )
     .map(drop)
@@ -7957,201 +8336,218 @@ fn pp_c367(m: &mut FormatterM<'_>) -> Result<(), Exception> {
 
 static PP_C367: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c367));
 
-fn pp_c368(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_formatter(
+fn pp_c368(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
         m,
-        PP_S119.get().clone(),
-        PP_N58.get().clone(),
+        PP_S75.get().clone(),
+        PP_N33.get().clone(),
         true,
         false,
     )
     .map(drop)
 }
 
-static PP_C368: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c368));
+static PP_C368: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c368));
 
-fn pp_c369(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c369(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    command_open_renaming_item_parenthesizer(m)
+}
+
+static PP_C369: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c369));
+
+fn pp_c370(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     {
-        lean_calls::lean::parser::term::basic::bracketed_binder_formatter(m, false).map(drop)?;
-        lean_calls::lean::parser::extra::pp_space_formatter(m).map(drop)
+        lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S76.get().clone()).map(drop)?;
+        lean_calls::lean::parser::extra::ident_parenthesizer(m).map(drop)
     }
 }
 
-static PP_C369: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c369));
+static PP_C370: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c370));
 
-fn pp_c370(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c371(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     {
         {
-            {
-                lean_calls::lean::parser::extra::symbol_formatter(m, PP_S120.get().clone())
-                    .map(drop)?;
-                lean_calls::lean::parser::extra::many_formatter(m, PP_C369.get().clone()).map(drop)
-            }?;
-            lean_calls::lean::parser::extra::ident_formatter(m).map(drop)
+            lean_calls::lean::parser::extra::sep_by1_parenthesizer(
+                m,
+                PP_C369.get().clone(),
+                PP_S1.get().clone(),
+                PP_C191.get().clone(),
+                false,
+            )
+            .map(drop)?;
+            lean_calls::lean::pretty_printer::parenthesizer::atomic_parenthesizer(
+                m,
+                PP_C370.get().clone(),
+            )
+            .map(drop)
         }?;
-        command_decl_modifiers_formatter(m, true)
+        lean_calls::lean::parser::extra::pp_space_parenthesizer(m).map(drop)
     }
 }
 
-static PP_C370: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c370));
+static PP_C371: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c371));
 
-fn pp_c371(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::pp_indent_formatter(m, PP_C370.get().clone()).map(drop)
-}
-
-static PP_C371: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c371));
-
-fn pp_c372(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::atomic_formatter(m, PP_C371.get().clone()).map(drop)
-}
-
-static PP_C372: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c372));
-
-fn pp_c373(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::leading_node_formatter(
+fn pp_c372(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
         m,
-        PP_N58.get().clone(),
-        &Nat::small(1024),
+        PP_N33.get().clone(),
+        Nat::small(1024),
+        PP_C371.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C372: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c372));
+
+fn pp_c373(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
+        m,
+        PP_C368.get().clone(),
         PP_C372.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C373: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c373));
+static PP_C373: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c373));
 
-fn pp_c374(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
+fn pp_c374(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
         m,
-        PP_C368.get().clone(),
-        PP_C373.get().clone(),
+        PP_S73.get().clone(),
+        PP_N32.get().clone(),
+        true,
+        false,
     )
     .map(drop)
 }
 
-static PP_C374: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c374));
+static PP_C374: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c374));
 
 fn pp_c375(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     {
-        {
-            lean_calls::lean::parser::extra::not_symbol_parenthesizer(m, &PP_S50.get().clone())
-                .map(drop)?;
-            lean_calls::lean::parser::extra::not_symbol_parenthesizer(m, &PP_S66.get().clone())
-                .map(drop)
-        }?;
-        lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S77.get().clone()).map(drop)
+        lean_calls::lean::parser::extra::ident_parenthesizer(m).map(drop)?;
+        lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S74.get().clone()).map(drop)
     }
 }
 
 static PP_C375: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c375));
 
 fn pp_c376(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    {
-        {
-            command_deriving_classes_parenthesizer(m)?;
-            lean_calls::lean::pretty_printer::parenthesizer::atomic_parenthesizer(
-                m,
-                PP_C375.get().clone(),
-            )
-            .map(drop)
-        }?;
-        lean_calls::lean::parser::extra::pp_dedent_parenthesizer(m, PP_C54.get().clone()).map(drop)
-    }
+    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
+        m,
+        PP_N32.get().clone(),
+        Nat::small(1024),
+        PP_C375.get().clone(),
+    )
+    .map(drop)
 }
 
 static PP_C376: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c376));
 
 fn pp_c377(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
+    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
         m,
-        PP_S121.get().clone(),
-        PP_N59.get().clone(),
-        true,
-        false,
+        PP_C374.get().clone(),
+        PP_C376.get().clone(),
     )
     .map(drop)
 }
 
 static PP_C377: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c377));
 
-fn pp_c378(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    command_computed_field_parenthesizer(m)
+fn pp_c378(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::mk_antiquot_formatter(
+        m,
+        PP_S85.get().clone(),
+        PP_N118.get().clone(),
+        true,
+        true,
+    )
+    .map(drop)
 }
 
-static PP_C378: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c378));
+static PP_C378: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c378));
 
-fn pp_c379(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    {
-        lean_calls::lean::parser::extra::pp_group_parenthesizer(m, PP_C378.get().clone())
-            .map(drop)?;
-        lean_calls::lean::parser::extra::pp_line_parenthesizer(m).map(drop)
-    }
+fn pp_c379(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    slean_pp::formatter::orelse_formatter_with(
+        m,
+        &|m: &mut FormatterM<'_>| -> Result<(), Exception> { command_private_formatter(m) },
+        &|m: &mut FormatterM<'_>| -> Result<(), Exception> { command_public_formatter(m) },
+    )
 }
 
-static PP_C379: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c379));
+static PP_C379: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c379));
 
 fn pp_c380(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    {
-        lean_calls::lean::parser::extra::many_indent_parenthesizer(m, PP_C379.get().clone())
-            .map(drop)?;
-        lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S122.get().clone()).map(drop)
-    }
-}
-
-static PP_C380: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c380));
-
-fn pp_c381(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
-        m,
-        PP_N59.get().clone(),
-        Nat::small(1024),
-        PP_C380.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C381: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c381));
-
-fn pp_c382(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
-        m,
-        PP_C377.get().clone(),
-        PP_C381.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C382: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c382));
-
-fn pp_c383(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
         m,
-        PP_S123.get().clone(),
-        PP_N60.get().clone(),
+        PP_S82.get().clone(),
+        PP_N36.get().clone(),
         true,
         false,
     )
     .map(drop)
 }
 
+static PP_C380: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c380));
+
+fn pp_c381(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::parenthesizer::recover_parenthesizer(m, PP_C25.get().clone())
+        .map(drop)
+}
+
+static PP_C381: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c381));
+
+fn pp_c382(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    {
+        {
+            {
+                lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S83.get().clone())
+                    .map(drop)?;
+                lean_calls::lean::parser::extra::sep_by1_parenthesizer(
+                    m,
+                    PP_C381.get().clone(),
+                    PP_S1.get().clone(),
+                    PP_C191.get().clone(),
+                    false,
+                )
+                .map(drop)
+            }?;
+            lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S84.get().clone()).map(drop)
+        }?;
+        lean_calls::lean::pretty_printer::parenthesizer::check_no_ws_before_parenthesizer(m)
+            .map(drop)
+    }
+}
+
+static PP_C382: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c382));
+
+fn pp_c383(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    {
+        lean_calls::lean::parser::extra::optional_parenthesizer(m, PP_C382.get().clone())
+            .map(drop)?;
+        lean_calls::lean::parser::extra::ident_parenthesizer(m).map(drop)
+    }
+}
+
 static PP_C383: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c383));
 
 fn pp_c384(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    {
-        {
-            lean_calls::lean::parser::extra::ident_parenthesizer(m).map(drop)?;
-            lean_calls::lean::pretty_printer::parenthesizer::check_col_gt_parenthesizer(m).map(drop)
-        }?;
-        lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S124.get().clone()).map(drop)
-    }
+    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
+        m,
+        PP_N36.get().clone(),
+        Nat::small(1024),
+        PP_C383.get().clone(),
+    )
+    .map(drop)
 }
 
 static PP_C384: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c384));
 
 fn pp_c385(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
+    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
         m,
-        PP_N60.get().clone(),
-        Nat::small(1024),
+        PP_C380.get().clone(),
         PP_C384.get().clone(),
     )
     .map(drop)
@@ -8159,56 +8555,55 @@ fn pp_c385(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
 
 static PP_C385: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c385));
 
-fn pp_c386(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
+fn pp_c386(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::mk_antiquot_formatter(
         m,
-        PP_C383.get().clone(),
-        PP_C385.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C386: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c386));
-
-fn pp_c387(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
-        m,
-        PP_S125.get().clone(),
-        PP_N61.get().clone(),
+        PP_S80.get().clone(),
+        PP_N35.get().clone(),
         true,
         false,
     )
     .map(drop)
 }
 
-static PP_C387: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c387));
+static PP_C386: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c386));
 
-fn pp_c388(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    {
-        lean_calls::lean::parser::extra::ident_parenthesizer(m).map(drop)?;
-        lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S126.get().clone()).map(drop)
-    }
+fn pp_c387(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::symbol_formatter(m, PP_S81.get().clone()).map(drop)
 }
 
-static PP_C388: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c388));
+static PP_C387: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c387));
 
-fn pp_c389(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
+fn pp_c388(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::leading_node_formatter(
         m,
-        PP_N61.get().clone(),
-        Nat::small(1024),
+        PP_N35.get().clone(),
+        &Nat::small(1024),
+        PP_C387.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C388: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c388));
+
+fn pp_c389(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
+        m,
+        PP_C386.get().clone(),
         PP_C388.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C389: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c389));
+static PP_C389: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c389));
 
 fn pp_c390(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
+    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
         m,
-        PP_C387.get().clone(),
-        PP_C389.get().clone(),
+        PP_S133.get().clone(),
+        PP_N66.get().clone(),
+        true,
+        false,
     )
     .map(drop)
 }
@@ -8216,30 +8611,31 @@ fn pp_c390(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
 static PP_C390: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c390));
 
 fn pp_c391(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
-        m,
-        PP_S127.get().clone(),
-        PP_N62.get().clone(),
-        true,
-        false,
-    )
-    .map(drop)
+    {
+        lean_calls::lean::parser::extra::command_parser_parenthesizer(m, Nat::small(0))
+            .map(drop)?;
+        lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S134.get().clone()).map(drop)
+    }
 }
 
 static PP_C391: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c391));
 
 fn pp_c392(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    {
-        command_open_decl_parenthesizer(m)?;
-        lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S127.get().clone()).map(drop)
-    }
+    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
+        m,
+        PP_N66.get().clone(),
+        Nat::small(1024),
+        PP_C391.get().clone(),
+    )
+    .map(drop)
 }
 
 static PP_C392: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c392));
 
 fn pp_c393(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::with_position_parenthesizer(
+    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
         m,
+        PP_C390.get().clone(),
         PP_C392.get().clone(),
     )
     .map(drop)
@@ -8247,36 +8643,41 @@ fn pp_c393(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
 
 static PP_C393: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c393));
 
-fn pp_c394(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
-        m,
-        PP_N62.get().clone(),
-        Nat::small(1024),
-        PP_C393.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C394: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c394));
-
-fn pp_c395(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
-        m,
-        PP_C391.get().clone(),
-        PP_C394.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C395: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c395));
-
-fn pp_c396(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c394(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::mk_antiquot_formatter(
         m,
-        PP_S64.get().clone(),
-        PP_N63.get().clone(),
+        PP_S135.get().clone(),
+        PP_N67.get().clone(),
         true,
         false,
+    )
+    .map(drop)
+}
+
+static PP_C394: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c394));
+
+fn pp_c395(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    {
+        {
+            {
+                command_decl_val_formatter(m)?;
+                lean_calls::lean::parser::extra::pp_indent_formatter(m, PP_C91.get().clone())
+                    .map(drop)
+            }?;
+            command_decl_id_formatter(m)
+        }?;
+        lean_calls::lean::parser::extra::symbol_formatter(m, PP_S136.get().clone()).map(drop)
+    }
+}
+
+static PP_C395: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c395));
+
+fn pp_c396(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::leading_node_formatter(
+        m,
+        PP_N67.get().clone(),
+        &Nat::small(1024),
+        PP_C395.get().clone(),
     )
     .map(drop)
 }
@@ -8284,97 +8685,119 @@ fn pp_c396(m: &mut FormatterM<'_>) -> Result<(), Exception> {
 static PP_C396: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c396));
 
 fn pp_c397(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    {
-        {
-            {
-                command_option_value_formatter(m)?;
-                lean_calls::lean::parser::extra::pp_space_formatter(m).map(drop)
-            }?;
-            lean_calls::lean::parser::extra::ident_with_partial_trailing_dot_formatter(m).map(drop)
-        }?;
-        lean_calls::lean::parser::extra::symbol_formatter(m, PP_S65.get().clone()).map(drop)
-    }
+    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
+        m,
+        PP_C394.get().clone(),
+        PP_C396.get().clone(),
+    )
+    .map(drop)
 }
 
 static PP_C397: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c397));
 
-fn pp_c398(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::leading_node_formatter(
+fn pp_c398(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
         m,
-        PP_N63.get().clone(),
-        &Nat::small(1024),
-        PP_C397.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C398: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c398));
-
-fn pp_c399(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
-        m,
-        PP_C396.get().clone(),
-        PP_C398.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C399: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c399));
-
-fn pp_c400(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_formatter(
-        m,
-        PP_S128.get().clone(),
-        PP_N64.get().clone(),
+        PP_S137.get().clone(),
+        PP_N68.get().clone(),
         true,
         false,
     )
     .map(drop)
 }
 
-static PP_C400: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c400));
+static PP_C398: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c398));
 
-fn pp_c401(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::term::basic::binder_tactic_formatter(m).map(drop)
+fn pp_c399(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    {
+        term_quot_parenthesizer(m)?;
+        lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S138.get().clone()).map(drop)
+    }
 }
 
-static PP_C401: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c401));
+static PP_C399: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c399));
+
+fn pp_c400(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
+        m,
+        PP_N68.get().clone(),
+        Nat::small(1024),
+        PP_C399.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C400: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c400));
+
+fn pp_c401(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
+        m,
+        PP_C398.get().clone(),
+        PP_C400.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C401: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c401));
 
 fn pp_c402(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::term::basic::binder_default_formatter(m).map(drop)
+    lean_calls::lean::parser::extra::mk_antiquot_formatter(
+        m,
+        PP_S139.get().clone(),
+        PP_N69.get().clone(),
+        true,
+        false,
+    )
+    .map(drop)
 }
 
 static PP_C402: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c402));
 
 fn pp_c403(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::formatter::orelse_formatter(
+    slean_pp::formatter::orelse_formatter_with(
         m,
-        PP_C401.get().clone(),
-        PP_C402.get().clone(),
+        &|m: &mut FormatterM<'_>| -> Result<(), Exception> {
+            command_struct_explicit_binder_formatter(m)
+        },
+        &|m: &mut FormatterM<'_>| -> Result<(), Exception> {
+            slean_pp::formatter::orelse_formatter_with(
+                m,
+                &|m: &mut FormatterM<'_>| -> Result<(), Exception> {
+                    command_struct_implicit_binder_formatter(m)
+                },
+                &|m: &mut FormatterM<'_>| -> Result<(), Exception> {
+                    slean_pp::formatter::orelse_formatter_with(
+                        m,
+                        &|m: &mut FormatterM<'_>| -> Result<(), Exception> {
+                            command_struct_inst_binder_formatter(m)
+                        },
+                        &|m: &mut FormatterM<'_>| -> Result<(), Exception> {
+                            command_struct_simple_binder_formatter(m)
+                        },
+                    )
+                },
+            )
+        },
     )
-    .map(drop)
 }
 
 static PP_C403: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c403));
 
 fn pp_c404(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     {
-        lean_calls::lean::parser::extra::ident_formatter(m).map(drop)?;
-        command_decl_modifiers_formatter(m, true)
+        {
+            lean_calls::lean::parser::extra::pp_group_formatter(m, PP_C403.get().clone())
+                .map(drop)?;
+            lean_calls::lean::pretty_printer::formatter::check_col_ge_formatter(m).map(drop)
+        }?;
+        lean_calls::lean::parser::extra::pp_line_formatter(m).map(drop)
     }
 }
 
 static PP_C404: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c404));
 
 fn pp_c405(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    {
-        {
-            lean_calls::lean::parser::extra::optional_formatter(m, PP_C403.get().clone())
-                .map(drop)?;
-            command_opt_decl_sig_formatter(m)
-        }?;
-        lean_calls::lean::parser::extra::atomic_formatter(m, PP_C404.get().clone()).map(drop)
-    }
+    lean_calls::lean::parser::extra::many_indent_formatter(m, PP_C404.get().clone()).map(drop)
 }
 
 static PP_C405: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c405));
@@ -8382,7 +8805,7 @@ static PP_C405: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static
 fn pp_c406(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::leading_node_formatter(
         m,
-        PP_N64.get().clone(),
+        PP_N69.get().clone(),
         &Nat::small(1024),
         PP_C405.get().clone(),
     )
@@ -8394,7 +8817,7 @@ static PP_C406: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static
 fn pp_c407(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
         m,
-        PP_C400.get().clone(),
+        PP_C402.get().clone(),
         PP_C406.get().clone(),
     )
     .map(drop)
@@ -8402,45 +8825,53 @@ fn pp_c407(m: &mut FormatterM<'_>) -> Result<(), Exception> {
 
 static PP_C407: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c407));
 
-fn pp_c408(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_formatter(
+fn pp_c408(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
         m,
-        PP_S129.get().clone(),
-        PP_N65.get().clone(),
+        PP_S140.get().clone(),
+        PP_N70.get().clone(),
         true,
         false,
     )
     .map(drop)
 }
 
-static PP_C408: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c408));
+static PP_C408: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c408));
 
-fn pp_c409(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c409(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     {
         {
-            lean_calls::lean::parser::extra::ident_formatter(m).map(drop)?;
-            lean_calls::lean::parser::extra::symbol_formatter(m, PP_S130.get().clone()).map(drop)
+            {
+                command_decl_val_parenthesizer(m)?;
+                lean_calls::lean::parser::extra::pp_indent_parenthesizer(m, PP_C146.get().clone())
+                    .map(drop)
+            }?;
+            lean_calls::lean::pretty_printer::parenthesizer::recover_parenthesizer(
+                m,
+                PP_C270.get().clone(),
+            )
+            .map(drop)
         }?;
-        lean_calls::lean::parser::term::doc_comment_formatter(m).map(drop)
+        lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S141.get().clone()).map(drop)
     }
 }
 
-static PP_C409: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c409));
+static PP_C409: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c409));
 
-fn pp_c410(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::leading_node_formatter(
+fn pp_c410(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
         m,
-        PP_N65.get().clone(),
-        &Nat::small(1024),
+        PP_N70.get().clone(),
+        Nat::small(1024),
         PP_C409.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C410: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c410));
+static PP_C410: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c410));
 
-fn pp_c411(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
+fn pp_c411(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
         m,
         PP_C408.get().clone(),
         PP_C410.get().clone(),
@@ -8448,13 +8879,13 @@ fn pp_c411(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     .map(drop)
 }
 
-static PP_C411: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c411));
+static PP_C411: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c411));
 
 fn pp_c412(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::mk_antiquot_formatter(
         m,
-        PP_S75.get().clone(),
-        PP_N34.get().clone(),
+        PP_S142.get().clone(),
+        PP_N71.get().clone(),
         true,
         false,
     )
@@ -8464,8 +8895,7 @@ fn pp_c412(m: &mut FormatterM<'_>) -> Result<(), Exception> {
 static PP_C412: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c412));
 
 fn pp_c413(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::formatter::recover_formatter(m, PP_C122.get().clone())
-        .map(drop)
+    command_decl_sig_formatter(m)
 }
 
 static PP_C413: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c413));
@@ -8473,27 +8903,12 @@ static PP_C413: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static
 fn pp_c414(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     {
         {
-            {
-                {
-                    {
-                        lean_calls::lean::parser::extra::sep_by1_formatter(
-                            m,
-                            PP_C413.get().clone(),
-                            PP_S1.get().clone(),
-                            PP_C82.get().clone(),
-                            false,
-                        )
-                        .map(drop)?;
-                        lean_calls::lean::parser::extra::symbol_formatter(m, PP_S30.get().clone())
-                            .map(drop)
-                    }?;
-                    command_deriving_classes_formatter(m)
-                }?;
-                lean_calls::lean::parser::extra::symbol_formatter(m, PP_S76.get().clone()).map(drop)
-            }?;
-            lean_calls::lean::parser::extra::optional_formatter(m, PP_C128.get().clone()).map(drop)
+            lean_calls::lean::parser::extra::pp_indent_formatter(m, PP_C413.get().clone())
+                .map(drop)?;
+            lean_calls::lean::pretty_printer::formatter::recover_formatter(m, PP_C92.get().clone())
+                .map(drop)
         }?;
-        lean_calls::lean::parser::extra::symbol_formatter(m, PP_S77.get().clone()).map(drop)
+        lean_calls::lean::parser::extra::symbol_formatter(m, PP_S143.get().clone()).map(drop)
     }
 }
 
@@ -8502,7 +8917,7 @@ static PP_C414: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static
 fn pp_c415(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::leading_node_formatter(
         m,
-        PP_N34.get().clone(),
+        PP_N71.get().clone(),
         &Nat::small(1024),
         PP_C414.get().clone(),
     )
@@ -8522,108 +8937,106 @@ fn pp_c416(m: &mut FormatterM<'_>) -> Result<(), Exception> {
 
 static PP_C416: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c416));
 
-fn pp_c417(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
+fn pp_c417(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::mk_antiquot_formatter(
         m,
-        PP_S73.get().clone(),
-        PP_N33.get().clone(),
+        PP_S144.get().clone(),
+        PP_N72.get().clone(),
         true,
         false,
     )
     .map(drop)
 }
 
-static PP_C417: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c417));
+static PP_C417: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c417));
 
-fn pp_c418(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    command_open_renaming_item_parenthesizer(m)
-}
-
-static PP_C418: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c418));
-
-fn pp_c419(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+fn pp_c418(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     {
-        lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S74.get().clone()).map(drop)?;
-        lean_calls::lean::parser::extra::ident_parenthesizer(m).map(drop)
+        lean_calls::lean::parser::extra::term_parser_formatter(m, &Nat::small(0)).map(drop)?;
+        lean_calls::lean::parser::extra::symbol_formatter(m, PP_S145.get().clone()).map(drop)
     }
 }
 
-static PP_C419: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c419));
+static PP_C418: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c418));
 
-fn pp_c420(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    {
-        {
-            lean_calls::lean::parser::extra::sep_by1_parenthesizer(
-                m,
-                PP_C418.get().clone(),
-                PP_S1.get().clone(),
-                PP_C216.get().clone(),
-                false,
-            )
-            .map(drop)?;
-            lean_calls::lean::pretty_printer::parenthesizer::atomic_parenthesizer(
-                m,
-                PP_C419.get().clone(),
-            )
-            .map(drop)
-        }?;
-        lean_calls::lean::parser::extra::pp_space_parenthesizer(m).map(drop)
-    }
-}
-
-static PP_C420: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c420));
-
-fn pp_c421(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
+fn pp_c419(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::leading_node_formatter(
         m,
-        PP_N33.get().clone(),
-        Nat::small(1024),
-        PP_C420.get().clone(),
+        PP_N72.get().clone(),
+        &Nat::small(1024),
+        PP_C418.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C421: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c421));
+static PP_C419: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c419));
 
-fn pp_c422(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
+fn pp_c420(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
         m,
         PP_C417.get().clone(),
-        PP_C421.get().clone(),
+        PP_C419.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C422: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c422));
+static PP_C420: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c420));
 
-fn pp_c423(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
+fn pp_c421(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::mk_antiquot_formatter(
         m,
-        PP_S71.get().clone(),
-        PP_N32.get().clone(),
+        PP_S146.get().clone(),
+        PP_N73.get().clone(),
         true,
         false,
     )
     .map(drop)
 }
 
-static PP_C423: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c423));
+static PP_C421: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c421));
 
-fn pp_c424(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+fn pp_c422(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     {
-        lean_calls::lean::parser::extra::ident_parenthesizer(m).map(drop)?;
-        lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S72.get().clone()).map(drop)
+        {
+            lean_calls::lean::parser::extra::ident_formatter(m).map(drop)?;
+            lean_calls::lean::parser::extra::symbol_formatter(m, PP_S147.get().clone()).map(drop)
+        }?;
+        lean_calls::lean::parser::extra::optional_formatter(m, PP_C60.get().clone()).map(drop)
     }
 }
 
-static PP_C424: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c424));
+static PP_C422: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c422));
+
+fn pp_c423(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::leading_node_formatter(
+        m,
+        PP_N73.get().clone(),
+        &Nat::small(1024),
+        PP_C422.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C423: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c423));
+
+fn pp_c424(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
+        m,
+        PP_C421.get().clone(),
+        PP_C423.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C424: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c424));
 
 fn pp_c425(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
+    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
         m,
-        PP_N32.get().clone(),
-        Nat::small(1024),
-        PP_C424.get().clone(),
+        PP_S129.get().clone(),
+        PP_N74.get().clone(),
+        true,
+        false,
     )
     .map(drop)
 }
@@ -8631,122 +9044,116 @@ fn pp_c425(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
 static PP_C425: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c425));
 
 fn pp_c426(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
-        m,
-        PP_C423.get().clone(),
-        PP_C425.get().clone(),
-    )
-    .map(drop)
+    {
+        lean_calls::lean::parser::extra::term_parser_parenthesizer(m, Nat::small(0)).map(drop)?;
+        lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S31.get().clone()).map(drop)
+    }
 }
 
 static PP_C426: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c426));
 
-fn pp_c427(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_formatter(
+fn pp_c427(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    {
+        {
+            lean_calls::lean::parser::extra::with_open_decl_parenthesizer(m, PP_C426.get().clone())
+                .map(drop)?;
+            command_open_decl_parenthesizer(m)
+        }?;
+        lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S129.get().clone()).map(drop)
+    }
+}
+
+static PP_C427: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c427));
+
+fn pp_c428(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
         m,
-        PP_S83.get().clone(),
-        PP_N118.get().clone(),
-        true,
-        true,
+        PP_N74.get().clone(),
+        lean_calls::lean::parser::types::LEAD_PREC.get().clone(),
+        PP_C427.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C427: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c427));
+static PP_C428: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c428));
 
-fn pp_c428(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    command_private_formatter(m)
+fn pp_c429(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
+        m,
+        PP_C425.get().clone(),
+        PP_C428.get().clone(),
+    )
+    .map(drop)
 }
 
-static PP_C428: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c428));
-
-fn pp_c429(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    command_public_formatter(m)
-}
-
-static PP_C429: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c429));
+static PP_C429: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c429));
 
 fn pp_c430(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::formatter::orelse_formatter(
-        m,
-        PP_C428.get().clone(),
-        PP_C429.get().clone(),
-    )
-    .map(drop)
+    {
+        {
+            lean_calls::lean::parser::extra::command_parser_formatter(m, &Nat::small(0))
+                .map(drop)?;
+            lean_calls::lean::parser::extra::pp_line_formatter(m).map(drop)
+        }?;
+        lean_calls::lean::parser::extra::symbol_formatter(m, PP_S148.get().clone()).map(drop)
+    }
 }
 
 static PP_C430: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c430));
 
-fn pp_c431(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+fn pp_c431(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::pp_dedent_formatter(m, PP_C430.get().clone()).map(drop)
+}
+
+static PP_C431: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c431));
+
+fn pp_c432(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::with_set_option_formatter(m, PP_C431.get().clone()).map(drop)
+}
+
+static PP_C432: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c432));
+
+fn pp_c433(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::with_open_formatter(m, PP_C432.get().clone()).map(drop)
+}
+
+static PP_C433: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c433));
+
+fn pp_c434(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
         m,
-        PP_S80.get().clone(),
-        PP_N36.get().clone(),
+        PP_S149.get().clone(),
+        PP_N76.get().clone(),
         true,
         false,
     )
     .map(drop)
 }
 
-static PP_C431: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c431));
-
-fn pp_c432(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::recover_parenthesizer(m, PP_C49.get().clone())
-        .map(drop)
-}
-
-static PP_C432: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c432));
-
-fn pp_c433(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    {
-        {
-            {
-                lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S81.get().clone())
-                    .map(drop)?;
-                lean_calls::lean::parser::extra::sep_by1_parenthesizer(
-                    m,
-                    PP_C432.get().clone(),
-                    PP_S1.get().clone(),
-                    PP_C216.get().clone(),
-                    false,
-                )
-                .map(drop)
-            }?;
-            lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S82.get().clone()).map(drop)
-        }?;
-        lean_calls::lean::pretty_printer::parenthesizer::check_no_ws_before_parenthesizer(m)
-            .map(drop)
-    }
-}
-
-static PP_C433: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c433));
-
-fn pp_c434(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    {
-        lean_calls::lean::parser::extra::optional_parenthesizer(m, PP_C433.get().clone())
-            .map(drop)?;
-        lean_calls::lean::parser::extra::ident_parenthesizer(m).map(drop)
-    }
-}
-
 static PP_C434: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c434));
 
 fn pp_c435(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
-        m,
-        PP_N36.get().clone(),
-        Nat::small(1024),
-        PP_C434.get().clone(),
-    )
-    .map(drop)
+    {
+        {
+            lean_calls::lean::parser::extra::ident_parenthesizer(m).map(drop)?;
+            lean_calls::lean::parser::extra::non_reserved_symbol_parenthesizer(
+                m,
+                PP_S150.get().clone(),
+                false,
+            )
+            .map(drop)
+        }?;
+        lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S13.get().clone()).map(drop)
+    }
 }
 
 static PP_C435: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c435));
 
 fn pp_c436(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
+    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
         m,
-        PP_C431.get().clone(),
+        PP_N76.get().clone(),
+        Nat::small(1024),
         PP_C435.get().clone(),
     )
     .map(drop)
@@ -8754,41 +9161,41 @@ fn pp_c436(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
 
 static PP_C436: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c436));
 
-fn pp_c437(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c437(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
+        m,
+        PP_C434.get().clone(),
+        PP_C436.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C437: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c437));
+
+fn pp_c438(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::mk_antiquot_formatter(
         m,
-        PP_S78.get().clone(),
-        PP_N35.get().clone(),
+        PP_S151.get().clone(),
+        PP_N77.get().clone(),
         true,
         false,
     )
     .map(drop)
 }
 
-static PP_C437: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c437));
-
-fn pp_c438(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::symbol_formatter(m, PP_S79.get().clone()).map(drop)
-}
-
 static PP_C438: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c438));
 
 fn pp_c439(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::leading_node_formatter(
-        m,
-        PP_N35.get().clone(),
-        &Nat::small(1024),
-        PP_C438.get().clone(),
-    )
-    .map(drop)
+    lean_calls::lean::parser::extra::symbol_formatter(m, PP_S152.get().clone()).map(drop)
 }
 
 static PP_C439: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c439));
 
 fn pp_c440(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
+    lean_calls::lean::parser::extra::leading_node_formatter(
         m,
-        PP_C437.get().clone(),
+        PP_N77.get().clone(),
+        &Nat::small(1024),
         PP_C439.get().clone(),
     )
     .map(drop)
@@ -8796,654 +9203,21 @@ fn pp_c440(m: &mut FormatterM<'_>) -> Result<(), Exception> {
 
 static PP_C440: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c440));
 
-fn pp_c441(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
-        m,
-        PP_S131.get().clone(),
-        PP_N66.get().clone(),
-        true,
-        false,
-    )
-    .map(drop)
-}
-
-static PP_C441: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c441));
-
-fn pp_c442(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    {
-        lean_calls::lean::parser::extra::command_parser_parenthesizer(m, Nat::small(0))
-            .map(drop)?;
-        lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S132.get().clone()).map(drop)
-    }
-}
-
-static PP_C442: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c442));
-
-fn pp_c443(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
-        m,
-        PP_N66.get().clone(),
-        Nat::small(1024),
-        PP_C442.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C443: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c443));
-
-fn pp_c444(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
-        m,
-        PP_C441.get().clone(),
-        PP_C443.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C444: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c444));
-
-fn pp_c445(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_formatter(
-        m,
-        PP_S133.get().clone(),
-        PP_N67.get().clone(),
-        true,
-        false,
-    )
-    .map(drop)
-}
-
-static PP_C445: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c445));
-
-fn pp_c446(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    {
-        {
-            {
-                command_decl_val_formatter(m)?;
-                lean_calls::lean::parser::extra::pp_indent_formatter(m, PP_C116.get().clone())
-                    .map(drop)
-            }?;
-            command_decl_id_formatter(m)
-        }?;
-        lean_calls::lean::parser::extra::symbol_formatter(m, PP_S134.get().clone()).map(drop)
-    }
-}
-
-static PP_C446: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c446));
-
-fn pp_c447(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::leading_node_formatter(
-        m,
-        PP_N67.get().clone(),
-        &Nat::small(1024),
-        PP_C446.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C447: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c447));
-
-fn pp_c448(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c441(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
         m,
-        PP_C445.get().clone(),
-        PP_C447.get().clone(),
+        PP_C438.get().clone(),
+        PP_C440.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C448: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c448));
+static PP_C441: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c441));
 
-fn pp_c449(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
-        m,
-        PP_S135.get().clone(),
-        PP_N68.get().clone(),
-        true,
-        false,
-    )
-    .map(drop)
-}
-
-static PP_C449: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c449));
-
-fn pp_c450(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    {
-        term_quot_parenthesizer(m)?;
-        lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S136.get().clone()).map(drop)
-    }
-}
-
-static PP_C450: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c450));
-
-fn pp_c451(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
-        m,
-        PP_N68.get().clone(),
-        Nat::small(1024),
-        PP_C450.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C451: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c451));
-
-fn pp_c452(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
-        m,
-        PP_C449.get().clone(),
-        PP_C451.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C452: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c452));
-
-fn pp_c453(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c442(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::mk_antiquot_formatter(
         m,
-        PP_S137.get().clone(),
-        PP_N69.get().clone(),
-        true,
-        false,
-    )
-    .map(drop)
-}
-
-static PP_C453: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c453));
-
-fn pp_c454(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    command_struct_explicit_binder_formatter(m)
-}
-
-static PP_C454: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c454));
-
-fn pp_c455(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    command_struct_implicit_binder_formatter(m)
-}
-
-static PP_C455: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c455));
-
-fn pp_c456(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    command_struct_inst_binder_formatter(m)
-}
-
-static PP_C456: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c456));
-
-fn pp_c457(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    command_struct_simple_binder_formatter(m)
-}
-
-static PP_C457: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c457));
-
-fn pp_c458(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::formatter::orelse_formatter(
-        m,
-        PP_C456.get().clone(),
-        PP_C457.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C458: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c458));
-
-fn pp_c459(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::formatter::orelse_formatter(
-        m,
-        PP_C455.get().clone(),
-        PP_C458.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C459: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c459));
-
-fn pp_c460(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::formatter::orelse_formatter(
-        m,
-        PP_C454.get().clone(),
-        PP_C459.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C460: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c460));
-
-fn pp_c461(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    {
-        {
-            lean_calls::lean::parser::extra::pp_group_formatter(m, PP_C460.get().clone())
-                .map(drop)?;
-            lean_calls::lean::pretty_printer::formatter::check_col_ge_formatter(m).map(drop)
-        }?;
-        lean_calls::lean::parser::extra::pp_line_formatter(m).map(drop)
-    }
-}
-
-static PP_C461: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c461));
-
-fn pp_c462(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::many_indent_formatter(m, PP_C461.get().clone()).map(drop)
-}
-
-static PP_C462: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c462));
-
-fn pp_c463(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::leading_node_formatter(
-        m,
-        PP_N69.get().clone(),
-        &Nat::small(1024),
-        PP_C462.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C463: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c463));
-
-fn pp_c464(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
-        m,
-        PP_C453.get().clone(),
-        PP_C463.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C464: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c464));
-
-fn pp_c465(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
-        m,
-        PP_S138.get().clone(),
-        PP_N70.get().clone(),
-        true,
-        false,
-    )
-    .map(drop)
-}
-
-static PP_C465: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c465));
-
-fn pp_c466(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    {
-        {
-            {
-                command_decl_val_parenthesizer(m)?;
-                lean_calls::lean::parser::extra::pp_indent_parenthesizer(m, PP_C171.get().clone())
-                    .map(drop)
-            }?;
-            lean_calls::lean::pretty_printer::parenthesizer::recover_parenthesizer(
-                m,
-                PP_C311.get().clone(),
-            )
-            .map(drop)
-        }?;
-        lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S139.get().clone()).map(drop)
-    }
-}
-
-static PP_C466: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c466));
-
-fn pp_c467(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
-        m,
-        PP_N70.get().clone(),
-        Nat::small(1024),
-        PP_C466.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C467: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c467));
-
-fn pp_c468(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
-        m,
-        PP_C465.get().clone(),
-        PP_C467.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C468: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c468));
-
-fn pp_c469(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_formatter(
-        m,
-        PP_S140.get().clone(),
-        PP_N71.get().clone(),
-        true,
-        false,
-    )
-    .map(drop)
-}
-
-static PP_C469: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c469));
-
-fn pp_c470(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    command_decl_sig_formatter(m)
-}
-
-static PP_C470: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c470));
-
-fn pp_c471(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    {
-        {
-            lean_calls::lean::parser::extra::pp_indent_formatter(m, PP_C470.get().clone())
-                .map(drop)?;
-            lean_calls::lean::pretty_printer::formatter::recover_formatter(m, PP_C117.get().clone())
-                .map(drop)
-        }?;
-        lean_calls::lean::parser::extra::symbol_formatter(m, PP_S141.get().clone()).map(drop)
-    }
-}
-
-static PP_C471: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c471));
-
-fn pp_c472(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::leading_node_formatter(
-        m,
-        PP_N71.get().clone(),
-        &Nat::small(1024),
-        PP_C471.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C472: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c472));
-
-fn pp_c473(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
-        m,
-        PP_C469.get().clone(),
-        PP_C472.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C473: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c473));
-
-fn pp_c474(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_formatter(
-        m,
-        PP_S142.get().clone(),
-        PP_N72.get().clone(),
-        true,
-        false,
-    )
-    .map(drop)
-}
-
-static PP_C474: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c474));
-
-fn pp_c475(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    {
-        lean_calls::lean::parser::extra::term_parser_formatter(m, &Nat::small(0)).map(drop)?;
-        lean_calls::lean::parser::extra::symbol_formatter(m, PP_S143.get().clone()).map(drop)
-    }
-}
-
-static PP_C475: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c475));
-
-fn pp_c476(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::leading_node_formatter(
-        m,
-        PP_N72.get().clone(),
-        &Nat::small(1024),
-        PP_C475.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C476: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c476));
-
-fn pp_c477(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
-        m,
-        PP_C474.get().clone(),
-        PP_C476.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C477: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c477));
-
-fn pp_c478(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_formatter(
-        m,
-        PP_S144.get().clone(),
-        PP_N73.get().clone(),
-        true,
-        false,
-    )
-    .map(drop)
-}
-
-static PP_C478: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c478));
-
-fn pp_c479(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    {
-        {
-            lean_calls::lean::parser::extra::ident_formatter(m).map(drop)?;
-            lean_calls::lean::parser::extra::symbol_formatter(m, PP_S145.get().clone()).map(drop)
-        }?;
-        lean_calls::lean::parser::extra::optional_formatter(m, PP_C83.get().clone()).map(drop)
-    }
-}
-
-static PP_C479: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c479));
-
-fn pp_c480(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::leading_node_formatter(
-        m,
-        PP_N73.get().clone(),
-        &Nat::small(1024),
-        PP_C479.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C480: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c480));
-
-fn pp_c481(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
-        m,
-        PP_C478.get().clone(),
-        PP_C480.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C481: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c481));
-
-fn pp_c482(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
-        m,
-        PP_S127.get().clone(),
-        PP_N74.get().clone(),
-        true,
-        false,
-    )
-    .map(drop)
-}
-
-static PP_C482: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c482));
-
-fn pp_c483(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    {
-        lean_calls::lean::parser::extra::term_parser_parenthesizer(m, Nat::small(0)).map(drop)?;
-        lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S29.get().clone()).map(drop)
-    }
-}
-
-static PP_C483: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c483));
-
-fn pp_c484(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    {
-        {
-            lean_calls::lean::parser::extra::with_open_decl_parenthesizer(m, PP_C483.get().clone())
-                .map(drop)?;
-            command_open_decl_parenthesizer(m)
-        }?;
-        lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S127.get().clone()).map(drop)
-    }
-}
-
-static PP_C484: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c484));
-
-fn pp_c485(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
-        m,
-        PP_N74.get().clone(),
-        lean_calls::lean::parser::types::LEAD_PREC.get().clone(),
-        PP_C484.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C485: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c485));
-
-fn pp_c486(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
-        m,
-        PP_C482.get().clone(),
-        PP_C485.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C486: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c486));
-
-fn pp_c487(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    {
-        {
-            lean_calls::lean::parser::extra::command_parser_formatter(m, &Nat::small(0))
-                .map(drop)?;
-            lean_calls::lean::parser::extra::pp_line_formatter(m).map(drop)
-        }?;
-        lean_calls::lean::parser::extra::symbol_formatter(m, PP_S146.get().clone()).map(drop)
-    }
-}
-
-static PP_C487: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c487));
-
-fn pp_c488(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::pp_dedent_formatter(m, PP_C487.get().clone()).map(drop)
-}
-
-static PP_C488: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c488));
-
-fn pp_c489(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::with_set_option_formatter(m, PP_C488.get().clone()).map(drop)
-}
-
-static PP_C489: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c489));
-
-fn pp_c490(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::with_open_formatter(m, PP_C489.get().clone()).map(drop)
-}
-
-static PP_C490: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c490));
-
-fn pp_c491(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
-        m,
-        PP_S147.get().clone(),
-        PP_N76.get().clone(),
-        true,
-        false,
-    )
-    .map(drop)
-}
-
-static PP_C491: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c491));
-
-fn pp_c492(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    {
-        {
-            lean_calls::lean::parser::extra::ident_parenthesizer(m).map(drop)?;
-            lean_calls::lean::parser::extra::non_reserved_symbol_parenthesizer(
-                m,
-                PP_S148.get().clone(),
-                false,
-            )
-            .map(drop)
-        }?;
-        lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S11.get().clone()).map(drop)
-    }
-}
-
-static PP_C492: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c492));
-
-fn pp_c493(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
-        m,
-        PP_N76.get().clone(),
-        Nat::small(1024),
-        PP_C492.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C493: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c493));
-
-fn pp_c494(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
-        m,
-        PP_C491.get().clone(),
-        PP_C493.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C494: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c494));
-
-fn pp_c495(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_formatter(
-        m,
-        PP_S149.get().clone(),
-        PP_N77.get().clone(),
-        true,
-        false,
-    )
-    .map(drop)
-}
-
-static PP_C495: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c495));
-
-fn pp_c496(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::symbol_formatter(m, PP_S150.get().clone()).map(drop)
-}
-
-static PP_C496: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c496));
-
-fn pp_c497(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::leading_node_formatter(
-        m,
-        PP_N77.get().clone(),
-        &Nat::small(1024),
-        PP_C496.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C497: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c497));
-
-fn pp_c498(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
-        m,
-        PP_C495.get().clone(),
-        PP_C497.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C498: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c498));
-
-fn pp_c499(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_formatter(
-        m,
-        PP_S151.get().clone(),
+        PP_S153.get().clone(),
         PP_N78.get().clone(),
         true,
         false,
@@ -9451,47 +9225,39 @@ fn pp_c499(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     .map(drop)
 }
 
-static PP_C499: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c499));
+static PP_C442: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c442));
 
-fn pp_c500(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c443(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::term::basic_fun_formatter(m).map(drop)
 }
 
-static PP_C500: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c500));
+static PP_C443: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c443));
 
-fn pp_c501(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::atomic_formatter(m, PP_C500.get().clone()).map(drop)
-}
-
-static PP_C501: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c501));
-
-fn pp_c502(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    {
-        lean_calls::lean::parser::extra::term_parser_formatter(m, &Nat::small(0)).map(drop)?;
-        lean_calls::lean::parser::extra::pp_space_formatter(m).map(drop)
-    }
-}
-
-static PP_C502: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c502));
-
-fn pp_c503(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::formatter::orelse_formatter(
+fn pp_c444(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    slean_pp::formatter::orelse_formatter_with(
         m,
-        PP_C501.get().clone(),
-        PP_C502.get().clone(),
+        &|m: &mut FormatterM<'_>| -> Result<(), Exception> {
+            lean_calls::lean::parser::extra::atomic_formatter(m, PP_C443.get().clone()).map(drop)
+        },
+        &|m: &mut FormatterM<'_>| -> Result<(), Exception> {
+            {
+                lean_calls::lean::parser::extra::term_parser_formatter(m, &Nat::small(0))
+                    .map(drop)?;
+                lean_calls::lean::parser::extra::pp_space_formatter(m).map(drop)
+            }
+        },
     )
-    .map(drop)
 }
 
-static PP_C503: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c503));
+static PP_C444: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c444));
 
-fn pp_c504(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c445(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     {
         {
             lean_calls::lean::pretty_printer::formatter::with_forbiddens_formatter(
                 m,
                 &lean_obj::LArray::from_vec(vec![PP_S4.get().clone(), PP_S5.get().clone()]),
-                PP_C503.get().clone(),
+                PP_C444.get().clone(),
             )
             .map(drop)?;
             lean_calls::lean::parser::extra::non_reserved_symbol_formatter(
@@ -9505,41 +9271,41 @@ fn pp_c504(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     }
 }
 
-static PP_C504: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c504));
+static PP_C445: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c445));
 
-fn pp_c505(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::pp_indent_formatter(m, PP_C504.get().clone()).map(drop)
+fn pp_c446(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::pp_indent_formatter(m, PP_C445.get().clone()).map(drop)
 }
 
-static PP_C505: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c505));
+static PP_C446: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c446));
 
-fn pp_c506(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c447(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::leading_node_formatter(
         m,
         PP_N78.get().clone(),
         &Nat::small(1024),
-        PP_C505.get().clone(),
+        PP_C446.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C506: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c506));
+static PP_C447: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c447));
 
-fn pp_c507(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c448(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
         m,
-        PP_C499.get().clone(),
-        PP_C506.get().clone(),
+        PP_C442.get().clone(),
+        PP_C447.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C507: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c507));
+static PP_C448: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c448));
 
-fn pp_c508(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c449(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::mk_antiquot_formatter(
         m,
-        PP_S152.get().clone(),
+        PP_S154.get().clone(),
         PP_N79.get().clone(),
         true,
         false,
@@ -9547,41 +9313,41 @@ fn pp_c508(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     .map(drop)
 }
 
-static PP_C508: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c508));
+static PP_C449: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c449));
 
-fn pp_c509(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::symbol_formatter(m, PP_S153.get().clone()).map(drop)
+fn pp_c450(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::symbol_formatter(m, PP_S155.get().clone()).map(drop)
 }
 
-static PP_C509: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c509));
+static PP_C450: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c450));
 
-fn pp_c510(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c451(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::leading_node_formatter(
         m,
         PP_N79.get().clone(),
         &Nat::small(1024),
-        PP_C509.get().clone(),
+        PP_C450.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C510: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c510));
+static PP_C451: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c451));
 
-fn pp_c511(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c452(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
         m,
-        PP_C508.get().clone(),
-        PP_C510.get().clone(),
+        PP_C449.get().clone(),
+        PP_C451.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C511: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c511));
+static PP_C452: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c452));
 
-fn pp_c512(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+fn pp_c453(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
         m,
-        PP_S64.get().clone(),
+        PP_S66.get().clone(),
         PP_N80.get().clone(),
         true,
         false,
@@ -9589,25 +9355,25 @@ fn pp_c512(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     .map(drop)
 }
 
-static PP_C512: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c512));
+static PP_C453: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c453));
 
-fn pp_c513(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+fn pp_c454(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     {
         lean_calls::lean::parser::term::basic::tactic_seq_parenthesizer(m).map(drop)?;
-        lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S29.get().clone()).map(drop)
+        lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S31.get().clone()).map(drop)
     }
 }
 
-static PP_C513: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c513));
+static PP_C454: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c454));
 
-fn pp_c514(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+fn pp_c455(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     {
         {
             {
                 {
                     lean_calls::lean::parser::extra::with_set_option_value_parenthesizer(
                         m,
-                        PP_C513.get().clone(),
+                        PP_C454.get().clone(),
                     )
                     .map(drop)?;
                     command_option_value_parenthesizer(m)
@@ -9617,78 +9383,36 @@ fn pp_c514(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
             lean_calls::lean::parser::extra::ident_with_partial_trailing_dot_parenthesizer(m)
                 .map(drop)
         }?;
-        lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S65.get().clone()).map(drop)
+        lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S67.get().clone()).map(drop)
     }
 }
 
-static PP_C514: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c514));
+static PP_C455: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c455));
 
-fn pp_c515(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+fn pp_c456(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
         m,
         PP_N80.get().clone(),
         lean_calls::lean::parser::types::LEAD_PREC.get().clone(),
-        PP_C514.get().clone(),
+        PP_C455.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C515: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c515));
+static PP_C456: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c456));
 
-fn pp_c516(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+fn pp_c457(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
         m,
-        PP_C512.get().clone(),
-        PP_C515.get().clone(),
+        PP_C453.get().clone(),
+        PP_C456.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C516: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c516));
+static PP_C457: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c457));
 
-fn pp_c517(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::non_reserved_symbol_formatter(m, PP_S154.get().clone(), false)
-        .map(drop)
-}
-
-static PP_C517: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c517));
-
-fn pp_c518(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::non_reserved_symbol_formatter(m, PP_S155.get().clone(), false)
-        .map(drop)
-}
-
-static PP_C518: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c518));
-
-fn pp_c519(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::num_lit_formatter(m).map(drop)
-}
-
-static PP_C519: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c519));
-
-fn pp_c520(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::formatter::orelse_formatter(
-        m,
-        PP_C32.get().clone(),
-        PP_C519.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C520: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c520));
-
-fn pp_c521(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::formatter::orelse_formatter(
-        m,
-        PP_C518.get().clone(),
-        PP_C520.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C521: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c521));
-
-fn pp_c522(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c458(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::mk_antiquot_formatter(
         m,
         PP_S156.get().clone(),
@@ -9699,20 +9423,20 @@ fn pp_c522(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     .map(drop)
 }
 
-static PP_C522: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c522));
+static PP_C458: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c458));
 
-fn pp_c523(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c459(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::term::where_decls_formatter(m).map(drop)
 }
 
-static PP_C523: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c523));
+static PP_C459: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c459));
 
-fn pp_c524(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c460(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     {
         {
             {
                 {
-                    lean_calls::lean::parser::extra::optional_formatter(m, PP_C523.get().clone())
+                    lean_calls::lean::parser::extra::optional_formatter(m, PP_C459.get().clone())
                         .map(drop)?;
                     lean_calls::lean::parser::term::suffix_formatter(m).map(drop)
                 }?;
@@ -9720,36 +9444,36 @@ fn pp_c524(m: &mut FormatterM<'_>) -> Result<(), Exception> {
             }?;
             lean_calls::lean::parser::extra::pp_hard_line_unless_ungrouped_formatter(m).map(drop)
         }?;
-        lean_calls::lean::parser::extra::symbol_formatter(m, PP_S43.get().clone()).map(drop)
+        lean_calls::lean::parser::extra::symbol_formatter(m, PP_S45.get().clone()).map(drop)
     }
 }
 
-static PP_C524: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c524));
+static PP_C460: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c460));
 
-fn pp_c525(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c461(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::leading_node_formatter(
         m,
         PP_N81.get().clone(),
         &Nat::small(1024),
-        PP_C524.get().clone(),
+        PP_C460.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C525: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c525));
+static PP_C461: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c461));
 
-fn pp_c526(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c462(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
         m,
-        PP_C522.get().clone(),
-        PP_C525.get().clone(),
+        PP_C458.get().clone(),
+        PP_C461.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C526: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c526));
+static PP_C462: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c462));
 
-fn pp_c527(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c463(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::mk_antiquot_formatter(
         m,
         PP_S157.get().clone(),
@@ -9760,38 +9484,38 @@ fn pp_c527(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     .map(drop)
 }
 
-static PP_C527: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c527));
+static PP_C463: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c463));
 
-fn pp_c528(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c464(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::symbol_formatter(m, PP_S157.get().clone()).map(drop)
 }
 
-static PP_C528: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c528));
+static PP_C464: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c464));
 
-fn pp_c529(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c465(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::leading_node_formatter(
         m,
         PP_N82.get().clone(),
         &Nat::small(1024),
-        PP_C528.get().clone(),
+        PP_C464.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C529: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c529));
+static PP_C465: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c465));
 
-fn pp_c530(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c466(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
         m,
-        PP_C527.get().clone(),
-        PP_C529.get().clone(),
+        PP_C463.get().clone(),
+        PP_C465.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C530: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c530));
+static PP_C466: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c466));
 
-fn pp_c531(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c467(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::mk_antiquot_formatter(
         m,
         PP_S158.get().clone(),
@@ -9802,38 +9526,38 @@ fn pp_c531(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     .map(drop)
 }
 
-static PP_C531: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c531));
+static PP_C467: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c467));
 
-fn pp_c532(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c468(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::symbol_formatter(m, PP_S159.get().clone()).map(drop)
 }
 
-static PP_C532: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c532));
+static PP_C468: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c468));
 
-fn pp_c533(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c469(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::leading_node_formatter(
         m,
         PP_N83.get().clone(),
         &Nat::small(1024),
-        PP_C532.get().clone(),
+        PP_C468.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C533: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c533));
+static PP_C469: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c469));
 
-fn pp_c534(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c470(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
         m,
-        PP_C531.get().clone(),
-        PP_C533.get().clone(),
+        PP_C467.get().clone(),
+        PP_C469.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C534: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c534));
+static PP_C470: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c470));
 
-fn pp_c535(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c471(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::mk_antiquot_formatter(
         m,
         PP_S160.get().clone(),
@@ -9844,86 +9568,905 @@ fn pp_c535(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     .map(drop)
 }
 
-static PP_C535: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c535));
+static PP_C471: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c471));
 
-fn pp_c536(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c472(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::term::basic::struct_inst_field_formatter(m).map(drop)
 }
 
-static PP_C536: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c536));
+static PP_C472: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c472));
 
-fn pp_c537(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c473(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::symbol_formatter(m, PP_S161.get().clone()).map(drop)
 }
 
-static PP_C537: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c537));
+static PP_C473: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c473));
 
-fn pp_c538(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c474(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::sep_by_indent_formatter(
         m,
-        PP_C536.get().clone(),
+        PP_C472.get().clone(),
         &PP_S161.get().clone(),
-        PP_C537.get().clone(),
+        PP_C473.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C538: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c538));
+static PP_C474: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c474));
 
-fn pp_c539(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c475(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::pp_space_formatter(m).map(drop)
 }
 
-static PP_C539: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c539));
+static PP_C475: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c475));
 
-fn pp_c540(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c476(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     {
         {
             {
-                lean_calls::lean::parser::extra::optional_formatter(m, PP_C523.get().clone())
+                lean_calls::lean::parser::extra::optional_formatter(m, PP_C459.get().clone())
                     .map(drop)?;
                 lean_calls::lean::parser::term::basic::struct_inst_fields_formatter(
                     m,
-                    PP_C538.get().clone(),
+                    PP_C474.get().clone(),
                 )
                 .map(drop)
             }?;
             lean_calls::lean::parser::extra::symbol_formatter(m, PP_S162.get().clone()).map(drop)
         }?;
-        lean_calls::lean::parser::extra::pp_indent_formatter(m, PP_C539.get().clone()).map(drop)
+        lean_calls::lean::parser::extra::pp_indent_formatter(m, PP_C475.get().clone()).map(drop)
     }
 }
 
-static PP_C540: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c540));
+static PP_C476: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c476));
 
-fn pp_c541(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c477(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::leading_node_formatter(
         m,
         PP_N84.get().clone(),
         &Nat::small(1024),
+        PP_C476.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C477: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c477));
+
+fn pp_c478(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
+        m,
+        PP_C471.get().clone(),
+        PP_C477.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C478: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c478));
+
+fn pp_c479(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::mk_antiquot_formatter(
+        m,
+        PP_S129.get().clone(),
+        PP_N85.get().clone(),
+        true,
+        false,
+    )
+    .map(drop)
+}
+
+static PP_C479: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c479));
+
+fn pp_c480(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    {
+        lean_calls::lean::parser::term::basic::tactic_seq_formatter(m).map(drop)?;
+        lean_calls::lean::parser::extra::symbol_formatter(m, PP_S31.get().clone()).map(drop)
+    }
+}
+
+static PP_C480: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c480));
+
+fn pp_c481(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    {
+        {
+            lean_calls::lean::parser::extra::with_open_decl_formatter(m, PP_C480.get().clone())
+                .map(drop)?;
+            command_open_decl_formatter(m)
+        }?;
+        lean_calls::lean::parser::extra::symbol_formatter(m, PP_S163.get().clone()).map(drop)
+    }
+}
+
+static PP_C481: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c481));
+
+fn pp_c482(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::leading_node_formatter(
+        m,
+        PP_N85.get().clone(),
+        &lean_calls::lean::parser::types::LEAD_PREC.get().clone(),
+        PP_C481.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C482: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c482));
+
+fn pp_c483(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
+        m,
+        PP_C479.get().clone(),
+        PP_C482.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C483: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c483));
+
+fn pp_c484(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::symbol_formatter(m, PP_S164.get().clone()).map(drop)
+}
+
+static PP_C484: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c484));
+
+fn pp_c485(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::set_expected_formatter(
+        m,
+        &lean_types::List::from_vec(vec![]),
+        PP_C484.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C485: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c485));
+
+fn pp_c486(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::mk_antiquot_formatter(
+        m,
+        PP_S26.get().clone(),
+        PP_N12.get().clone(),
+        true,
+        false,
+    )
+    .map(drop)
+}
+
+static PP_C486: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c486));
+
+fn pp_c487(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    {
+        lean_calls::lean::parser::extra::ident_formatter(m).map(drop)?;
+        lean_calls::lean::parser::extra::symbol_formatter(m, PP_S27.get().clone()).map(drop)
+    }
+}
+
+static PP_C487: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c487));
+
+fn pp_c488(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::leading_node_formatter(
+        m,
+        PP_N12.get().clone(),
+        &Nat::small(1024),
+        PP_C487.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C488: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c488));
+
+fn pp_c489(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
+        m,
+        PP_C486.get().clone(),
+        PP_C488.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C489: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c489));
+
+fn pp_c490(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::mk_antiquot_formatter(
+        m,
+        PP_S25.get().clone(),
+        PP_N10.get().clone(),
+        true,
+        false,
+    )
+    .map(drop)
+}
+
+static PP_C490: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c490));
+
+fn pp_c491(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    {
+        {
+            lean_calls::lean::parser::extra::ident_formatter(m).map(drop)?;
+            lean_calls::lean::pretty_printer::formatter::check_col_gt_formatter(m).map(drop)
+        }?;
+        lean_calls::lean::parser::extra::pp_space_formatter(m).map(drop)
+    }
+}
+
+static PP_C491: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c491));
+
+fn pp_c492(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::many1_formatter(m, PP_C491.get().clone()).map(drop)
+}
+
+static PP_C492: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c492));
+
+fn pp_c493(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::leading_node_formatter(
+        m,
+        PP_N10.get().clone(),
+        &Nat::small(1024),
+        PP_C492.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C493: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c493));
+
+fn pp_c494(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
+        m,
+        PP_C490.get().clone(),
+        PP_C493.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C494: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c494));
+
+fn pp_c495(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::mk_antiquot_formatter(
+        m,
+        PP_S56.get().clone(),
+        PP_N22.get().clone(),
+        true,
+        false,
+    )
+    .map(drop)
+}
+
+static PP_C495: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c495));
+
+fn pp_c496(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    {
+        command_decl_sig_formatter(m)?;
+        lean_calls::lean::parser::extra::many1_formatter(m, PP_C58.get().clone()).map(drop)
+    }
+}
+
+static PP_C496: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c496));
+
+fn pp_c497(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    {
+        lean_calls::lean::parser::extra::symbol_formatter(m, PP_S30.get().clone()).map(drop)?;
+        command_decl_modifiers_formatter(m, true)
+    }
+}
+
+static PP_C497: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c497));
+
+fn pp_c498(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    {
+        {
+            lean_calls::lean::parser::extra::symbol_formatter(m, PP_S29.get().clone()).map(drop)?;
+            lean_calls::lean::parser::extra::without_position_formatter(m, PP_C496.get().clone())
+                .map(drop)
+        }?;
+        lean_calls::lean::parser::extra::atomic_formatter(m, PP_C497.get().clone()).map(drop)
+    }
+}
+
+static PP_C498: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c498));
+
+fn pp_c499(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::leading_node_formatter(
+        m,
+        PP_N22.get().clone(),
+        &Nat::small(1024),
+        PP_C498.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C499: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c499));
+
+fn pp_c500(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
+        m,
+        PP_C495.get().clone(),
+        PP_C499.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C500: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c500));
+
+fn pp_c501(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
+        m,
+        PP_S52.get().clone(),
+        PP_N20.get().clone(),
+        true,
+        false,
+    )
+    .map(drop)
+}
+
+static PP_C501: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c501));
+
+fn pp_c502(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
+        m,
+        PP_N20.get().clone(),
+        Nat::small(1024),
+        PP_C192.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C502: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c502));
+
+fn pp_c503(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
+        m,
+        PP_C501.get().clone(),
+        PP_C502.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C503: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c503));
+
+fn pp_c504(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
+        m,
+        PP_S54.get().clone(),
+        PP_N21.get().clone(),
+        true,
+        false,
+    )
+    .map(drop)
+}
+
+static PP_C504: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c504));
+
+fn pp_c505(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S55.get().clone()).map(drop)
+}
+
+static PP_C505: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c505));
+
+fn pp_c506(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
+        m,
+        PP_N21.get().clone(),
+        Nat::small(1024),
+        PP_C505.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C506: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c506));
+
+fn pp_c507(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
+        m,
+        PP_C504.get().clone(),
+        PP_C506.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C507: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c507));
+
+fn pp_c508(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
+        m,
+        PP_S48.get().clone(),
+        PP_N19.get().clone(),
+        true,
+        false,
+    )
+    .map(drop)
+}
+
+static PP_C508: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c508));
+
+fn pp_c509(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    {
+        {
+            lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S29.get().clone())
+                .map(drop)?;
+            lean_calls::lean::parser::extra::non_reserved_symbol_parenthesizer(
+                m,
+                PP_S49.get().clone(),
+                false,
+            )
+            .map(drop)
+        }?;
+        lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S50.get().clone()).map(drop)
+    }
+}
+
+static PP_C509: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c509));
+
+fn pp_c510(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    {
+        lean_calls::lean::parser::extra::with_forbidden_parenthesizer(
+            m,
+            &PP_S51.get().clone(),
+            PP_C19.get().clone(),
+        )
+        .map(drop)?;
+        lean_calls::lean::parser::extra::optional_parenthesizer(m, PP_C509.get().clone()).map(drop)
+    }
+}
+
+static PP_C510: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c510));
+
+fn pp_c511(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
+        m,
+        PP_N19.get().clone(),
+        Nat::small(1024),
+        PP_C510.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C511: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c511));
+
+fn pp_c512(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
+        m,
+        PP_C508.get().clone(),
+        PP_C511.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C512: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c512));
+
+fn pp_c513(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
+        m,
+        PP_S44.get().clone(),
+        PP_N18.get().clone(),
+        true,
+        false,
+    )
+    .map(drop)
+}
+
+static PP_C513: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c513));
+
+fn pp_c514(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    command_monotonicity_by_parenthesizer(m)
+}
+
+static PP_C514: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c514));
+
+fn pp_c515(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    {
+        command_computed_fields_parenthesizer(m)?;
+        lean_calls::lean::parser::extra::pp_dedent_parenthesizer(m, PP_C30.get().clone()).map(drop)
+    }
+}
+
+static PP_C515: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c515));
+
+fn pp_c516(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    {
+        {
+            {
+                {
+                    {
+                        {
+                            {
+                                lean_calls::lean::parser::extra::optional_parenthesizer(
+                                    m,
+                                    PP_C514.get().clone(),
+                                )
+                                .map(drop)?;
+                                command_opt_deriving_parenthesizer(m)
+                            }?;
+                            lean_calls::lean::parser::extra::optional_parenthesizer(
+                                m,
+                                PP_C515.get().clone(),
+                            )
+                            .map(drop)
+                        }?;
+                        lean_calls::lean::parser::extra::many_parenthesizer(
+                            m,
+                            PP_C268.get().clone(),
+                        )
+                        .map(drop)
+                    }?;
+                    lean_calls::lean::parser::extra::optional_parenthesizer(
+                        m,
+                        PP_C269.get().clone(),
+                    )
+                    .map(drop)
+                }?;
+                lean_calls::lean::parser::extra::pp_indent_parenthesizer(m, PP_C35.get().clone())
+                    .map(drop)
+            }?;
+            lean_calls::lean::pretty_printer::parenthesizer::recover_parenthesizer(
+                m,
+                PP_C270.get().clone(),
+            )
+            .map(drop)
+        }?;
+        lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S47.get().clone()).map(drop)
+    }
+}
+
+static PP_C516: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c516));
+
+fn pp_c517(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
+        m,
+        PP_N18.get().clone(),
+        Nat::small(1024),
+        PP_C516.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C517: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c517));
+
+fn pp_c518(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
+        m,
+        PP_C513.get().clone(),
+        PP_C517.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C518: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c518));
+
+fn pp_c519(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::mk_antiquot_formatter(
+        m,
+        PP_S40.get().clone(),
+        PP_N17.get().clone(),
+        true,
+        false,
+    )
+    .map(drop)
+}
+
+static PP_C519: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c519));
+
+fn pp_c520(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::attr::priority_parser_formatter(m, &Nat::small(0)).map(drop)
+}
+
+static PP_C520: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c520));
+
+fn pp_c521(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    {
+        lean_calls::lean::parser::extra::non_reserved_symbol_formatter(
+            m,
+            PP_S41.get().clone(),
+            false,
+        )
+        .map(drop)?;
+        lean_calls::lean::parser::extra::symbol_formatter(m, PP_S42.get().clone()).map(drop)
+    }
+}
+
+static PP_C521: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c521));
+
+fn pp_c522(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    {
+        {
+            {
+                lean_calls::lean::parser::extra::symbol_formatter(m, PP_S17.get().clone())
+                    .map(drop)?;
+                lean_calls::lean::parser::extra::without_position_formatter(
+                    m,
+                    PP_C520.get().clone(),
+                )
+                .map(drop)
+            }?;
+            lean_calls::lean::parser::extra::symbol_formatter(m, PP_S43.get().clone()).map(drop)
+        }?;
+        lean_calls::lean::parser::extra::atomic_formatter(m, PP_C521.get().clone()).map(drop)
+    }
+}
+
+static PP_C522: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c522));
+
+fn pp_c523(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::leading_node_formatter(
+        m,
+        PP_N17.get().clone(),
+        &Nat::small(1024),
+        PP_C522.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C523: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c523));
+
+fn pp_c524(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
+        m,
+        PP_C519.get().clone(),
+        PP_C523.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C524: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c524));
+
+fn pp_c525(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
+        m,
+        PP_S38.get().clone(),
+        PP_N16.get().clone(),
+        true,
+        false,
+    )
+    .map(drop)
+}
+
+static PP_C525: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c525));
+
+fn pp_c526(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    command_struct_parent_parenthesizer(m)
+}
+
+static PP_C526: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c526));
+
+fn pp_c527(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    {
+        {
+            lean_calls::lean::parser::term::basic::opt_type_parenthesizer(m).map(drop)?;
+            lean_calls::lean::parser::extra::sep_by1_parenthesizer(
+                m,
+                PP_C526.get().clone(),
+                PP_S1.get().clone(),
+                PP_C191.get().clone(),
+                false,
+            )
+            .map(drop)
+        }?;
+        lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S39.get().clone()).map(drop)
+    }
+}
+
+static PP_C527: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c527));
+
+fn pp_c528(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
+        m,
+        PP_N16.get().clone(),
+        Nat::small(1024),
+        PP_C527.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C528: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c528));
+
+fn pp_c529(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
+        m,
+        PP_C525.get().clone(),
+        PP_C528.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C529: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c529));
+
+fn pp_c530(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::mk_antiquot_formatter(
+        m,
+        PP_S36.get().clone(),
+        PP_N15.get().clone(),
+        true,
+        false,
+    )
+    .map(drop)
+}
+
+static PP_C530: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c530));
+
+fn pp_c531(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    {
+        {
+            {
+                {
+                    lean_calls::lean::parser::extra::optional_formatter(m, PP_C40.get().clone())
+                        .map(drop)?;
+                    lean_calls::lean::parser::extra::pp_indent_formatter(m, PP_C91.get().clone())
+                        .map(drop)
+                }?;
+                lean_calls::lean::parser::extra::ident_formatter(m).map(drop)
+            }?;
+            lean_calls::lean::parser::extra::symbol_formatter(m, PP_S37.get().clone()).map(drop)
+        }?;
+        lean_calls::lean::parser::extra::optional_formatter(m, PP_C227.get().clone()).map(drop)
+    }
+}
+
+static PP_C531: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c531));
+
+fn pp_c532(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::leading_node_formatter(
+        m,
+        PP_N15.get().clone(),
+        &Nat::small(1024),
+        PP_C531.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C532: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c532));
+
+fn pp_c533(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
+        m,
+        PP_C530.get().clone(),
+        PP_C532.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C533: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c533));
+
+fn pp_c534(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
+        m,
+        PP_S34.get().clone(),
+        PP_N14.get().clone(),
+        true,
+        false,
+    )
+    .map(drop)
+}
+
+static PP_C534: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c534));
+
+fn pp_c535(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    {
+        lean_calls::lean::parser::extra::term_parser_parenthesizer(m, Nat::small(0)).map(drop)?;
+        lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S35.get().clone()).map(drop)
+    }
+}
+
+static PP_C535: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c535));
+
+fn pp_c536(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
+        m,
+        PP_N14.get().clone(),
+        Nat::small(1024),
+        PP_C535.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C536: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c536));
+
+fn pp_c537(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
+        m,
+        PP_C534.get().clone(),
+        PP_C536.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C537: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c537));
+
+fn pp_c538(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
+        m,
+        PP_S28.get().clone(),
+        PP_N13.get().clone(),
+        true,
+        false,
+    )
+    .map(drop)
+}
+
+static PP_C538: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c538));
+
+fn pp_c539(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    {
+        lean_calls::lean::parser::extra::pp_line_parenthesizer(m).map(drop)?;
+        lean_calls::lean::parser::term::doc_comment_parenthesizer(m).map(drop)
+    }
+}
+
+static PP_C539: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c539));
+
+fn pp_c540(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    {
+        {
+            {
+                {
+                    {
+                        {
+                            {
+                                {
+                                    lean_calls::lean::parser::extra::symbol_parenthesizer(
+                                        m,
+                                        PP_S29.get().clone(),
+                                    )
+                                    .map(drop)?;
+                                    lean_calls::lean::parser::extra::sep_by1_parenthesizer(
+                                        m,
+                                        PP_C25.get().clone(),
+                                        PP_S1.get().clone(),
+                                        PP_C191.get().clone(),
+                                        false,
+                                    )
+                                    .map(drop)
+                                }?;
+                                lean_calls::lean::parser::extra::symbol_parenthesizer(
+                                    m,
+                                    PP_S30.get().clone(),
+                                )
+                                .map(drop)
+                            }?;
+                            lean_calls::lean::parser::extra::symbol_parenthesizer(
+                                m,
+                                PP_S31.get().clone(),
+                            )
+                            .map(drop)
+                        }?;
+                        lean_calls::lean::parser::extra::str_lit_parenthesizer(m).map(drop)
+                    }?;
+                    lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S32.get().clone())
+                        .map(drop)
+                }?;
+                lean_calls::lean::parser::extra::str_lit_parenthesizer(m).map(drop)
+            }?;
+            lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S33.get().clone()).map(drop)
+        }?;
+        lean_calls::lean::parser::extra::optional_parenthesizer(m, PP_C539.get().clone()).map(drop)
+    }
+}
+
+static PP_C540: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c540));
+
+fn pp_c541(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
+        m,
+        PP_N13.get().clone(),
+        Nat::small(1024),
         PP_C540.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C541: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c541));
+static PP_C541: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c541));
 
-fn pp_c542(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
+fn pp_c542(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
         m,
-        PP_C535.get().clone(),
+        PP_C538.get().clone(),
         PP_C541.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C542: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c542));
+static PP_C542: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c542));
 
 fn pp_c543(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::mk_antiquot_formatter(
         m,
-        PP_S127.get().clone(),
-        PP_N85.get().clone(),
+        PP_S133.get().clone(),
+        PP_N66.get().clone(),
         true,
         false,
     )
@@ -9934,31 +10477,29 @@ static PP_C543: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static
 
 fn pp_c544(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     {
-        lean_calls::lean::parser::term::basic::tactic_seq_formatter(m).map(drop)?;
-        lean_calls::lean::parser::extra::symbol_formatter(m, PP_S29.get().clone()).map(drop)
+        lean_calls::lean::parser::extra::command_parser_formatter(m, &Nat::small(0)).map(drop)?;
+        lean_calls::lean::parser::extra::symbol_formatter(m, PP_S134.get().clone()).map(drop)
     }
 }
 
 static PP_C544: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c544));
 
 fn pp_c545(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    {
-        {
-            lean_calls::lean::parser::extra::with_open_decl_formatter(m, PP_C544.get().clone())
-                .map(drop)?;
-            command_open_decl_formatter(m)
-        }?;
-        lean_calls::lean::parser::extra::symbol_formatter(m, PP_S163.get().clone()).map(drop)
-    }
+    lean_calls::lean::parser::extra::leading_node_formatter(
+        m,
+        PP_N66.get().clone(),
+        &Nat::small(1024),
+        PP_C544.get().clone(),
+    )
+    .map(drop)
 }
 
 static PP_C545: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c545));
 
 fn pp_c546(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::leading_node_formatter(
+    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
         m,
-        PP_N85.get().clone(),
-        &lean_calls::lean::parser::types::LEAD_PREC.get().clone(),
+        PP_C543.get().clone(),
         PP_C545.get().clone(),
     )
     .map(drop)
@@ -9966,84 +10507,99 @@ fn pp_c546(m: &mut FormatterM<'_>) -> Result<(), Exception> {
 
 static PP_C546: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c546));
 
-fn pp_c547(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
+fn pp_c547(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
         m,
-        PP_C543.get().clone(),
-        PP_C546.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C547: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c547));
-
-fn pp_c548(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::symbol_formatter(m, PP_S164.get().clone()).map(drop)
-}
-
-static PP_C548: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c548));
-
-fn pp_c549(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::set_expected_formatter(
-        m,
-        &lean_types::List::from_vec(vec![]),
-        PP_C548.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C549: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c549));
-
-fn pp_c550(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    {
-        lean_calls::lean::parser::extra::term_parser_formatter(
-            m,
-            &lean_calls::lean::parser::types::LEAD_PREC.get().clone(),
-        )
-        .map(drop)?;
-        lean_calls::lean::pretty_printer::formatter::lookahead_formatter(m, &PP_C549.get().clone())
-            .map(drop)
-    }
-}
-
-static PP_C550: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c550));
-
-fn pp_c551(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_formatter(
-        m,
-        PP_S24.get().clone(),
-        PP_N12.get().clone(),
+        PP_S146.get().clone(),
+        PP_N73.get().clone(),
         true,
         false,
     )
     .map(drop)
 }
 
-static PP_C551: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c551));
+static PP_C547: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c547));
 
-fn pp_c552(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c548(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     {
-        lean_calls::lean::parser::extra::ident_formatter(m).map(drop)?;
-        lean_calls::lean::parser::extra::symbol_formatter(m, PP_S25.get().clone()).map(drop)
+        {
+            lean_calls::lean::parser::extra::ident_parenthesizer(m).map(drop)?;
+            lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S147.get().clone())
+                .map(drop)
+        }?;
+        lean_calls::lean::parser::extra::optional_parenthesizer(m, PP_C539.get().clone()).map(drop)
     }
 }
 
-static PP_C552: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c552));
+static PP_C548: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c548));
 
-fn pp_c553(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::leading_node_formatter(
+fn pp_c549(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
         m,
-        PP_N12.get().clone(),
-        &Nat::small(1024),
+        PP_N73.get().clone(),
+        Nat::small(1024),
+        PP_C548.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C549: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c549));
+
+fn pp_c550(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
+        m,
+        PP_C547.get().clone(),
+        PP_C549.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C550: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c550));
+
+fn pp_c551(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
+        m,
+        PP_S142.get().clone(),
+        PP_N71.get().clone(),
+        true,
+        false,
+    )
+    .map(drop)
+}
+
+static PP_C551: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c551));
+
+fn pp_c552(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    {
+        {
+            lean_calls::lean::parser::extra::pp_indent_parenthesizer(m, PP_C146.get().clone())
+                .map(drop)?;
+            lean_calls::lean::pretty_printer::parenthesizer::recover_parenthesizer(
+                m,
+                PP_C270.get().clone(),
+            )
+            .map(drop)
+        }?;
+        lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S143.get().clone()).map(drop)
+    }
+}
+
+static PP_C552: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c552));
+
+fn pp_c553(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
+        m,
+        PP_N71.get().clone(),
+        Nat::small(1024),
         PP_C552.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C553: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c553));
+static PP_C553: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c553));
 
-fn pp_c554(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
+fn pp_c554(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
         m,
         PP_C551.get().clone(),
         PP_C553.get().clone(),
@@ -10051,56 +10607,60 @@ fn pp_c554(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     .map(drop)
 }
 
-static PP_C554: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c554));
+static PP_C554: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c554));
 
-fn pp_c555(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_formatter(
+fn pp_c555(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
         m,
-        PP_S23.get().clone(),
-        PP_N10.get().clone(),
+        PP_S144.get().clone(),
+        PP_N72.get().clone(),
         true,
         false,
     )
     .map(drop)
 }
 
-static PP_C555: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c555));
+static PP_C555: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c555));
 
-fn pp_c556(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c556(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     {
-        {
-            lean_calls::lean::parser::extra::ident_formatter(m).map(drop)?;
-            lean_calls::lean::pretty_printer::formatter::check_col_gt_formatter(m).map(drop)
-        }?;
-        lean_calls::lean::parser::extra::pp_space_formatter(m).map(drop)
+        lean_calls::lean::parser::extra::term_parser_parenthesizer(m, Nat::small(0)).map(drop)?;
+        lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S145.get().clone()).map(drop)
     }
 }
 
-static PP_C556: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c556));
+static PP_C556: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c556));
 
-fn pp_c557(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::many1_formatter(m, PP_C556.get().clone()).map(drop)
+fn pp_c557(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
+        m,
+        PP_N72.get().clone(),
+        Nat::small(1024),
+        PP_C556.get().clone(),
+    )
+    .map(drop)
 }
 
-static PP_C557: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c557));
+static PP_C557: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c557));
 
-fn pp_c558(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::leading_node_formatter(
+fn pp_c558(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
         m,
-        PP_N10.get().clone(),
-        &Nat::small(1024),
+        PP_C555.get().clone(),
         PP_C557.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C558: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c558));
+static PP_C558: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c558));
 
 fn pp_c559(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
+    lean_calls::lean::parser::extra::mk_antiquot_formatter(
         m,
-        PP_C555.get().clone(),
-        PP_C558.get().clone(),
+        PP_S140.get().clone(),
+        PP_N70.get().clone(),
+        true,
+        false,
     )
     .map(drop)
 }
@@ -10108,81 +10668,103 @@ fn pp_c559(m: &mut FormatterM<'_>) -> Result<(), Exception> {
 static PP_C559: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c559));
 
 fn pp_c560(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_formatter(
-        m,
-        PP_S54.get().clone(),
-        PP_N22.get().clone(),
-        true,
-        false,
-    )
-    .map(drop)
+    {
+        {
+            {
+                command_decl_val_formatter(m)?;
+                lean_calls::lean::parser::extra::pp_indent_formatter(m, PP_C413.get().clone())
+                    .map(drop)
+            }?;
+            lean_calls::lean::pretty_printer::formatter::recover_formatter(m, PP_C92.get().clone())
+                .map(drop)
+        }?;
+        lean_calls::lean::parser::extra::symbol_formatter(m, PP_S141.get().clone()).map(drop)
+    }
 }
 
 static PP_C560: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c560));
 
 fn pp_c561(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    {
-        command_decl_sig_formatter(m)?;
-        lean_calls::lean::parser::extra::many1_formatter(m, PP_C31.get().clone()).map(drop)
-    }
+    lean_calls::lean::parser::extra::leading_node_formatter(
+        m,
+        PP_N70.get().clone(),
+        &Nat::small(1024),
+        PP_C560.get().clone(),
+    )
+    .map(drop)
 }
 
 static PP_C561: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c561));
 
 fn pp_c562(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    {
-        lean_calls::lean::parser::extra::symbol_formatter(m, PP_S28.get().clone()).map(drop)?;
-        command_decl_modifiers_formatter(m, true)
-    }
+    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
+        m,
+        PP_C559.get().clone(),
+        PP_C561.get().clone(),
+    )
+    .map(drop)
 }
 
 static PP_C562: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c562));
 
-fn pp_c563(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    {
-        {
-            lean_calls::lean::parser::extra::symbol_formatter(m, PP_S27.get().clone()).map(drop)?;
-            lean_calls::lean::parser::extra::without_position_formatter(m, PP_C561.get().clone())
-                .map(drop)
-        }?;
-        lean_calls::lean::parser::extra::atomic_formatter(m, PP_C562.get().clone()).map(drop)
-    }
-}
-
-static PP_C563: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c563));
-
-fn pp_c564(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::leading_node_formatter(
-        m,
-        PP_N22.get().clone(),
-        &Nat::small(1024),
-        PP_C563.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C564: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c564));
-
-fn pp_c565(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
-        m,
-        PP_C560.get().clone(),
-        PP_C564.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C565: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c565));
-
-fn pp_c566(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+fn pp_c563(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
         m,
-        PP_S50.get().clone(),
-        PP_N20.get().clone(),
+        PP_S139.get().clone(),
+        PP_N69.get().clone(),
         true,
         false,
     )
     .map(drop)
+}
+
+static PP_C563: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c563));
+
+fn pp_c564(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    slean_pp::parenthesizer::orelse_parenthesizer_with(
+        m,
+        &|m: &mut ParenthesizerM<'_>| -> Result<(), Exception> {
+            command_struct_explicit_binder_parenthesizer(m)
+        },
+        &|m: &mut ParenthesizerM<'_>| -> Result<(), Exception> {
+            slean_pp::parenthesizer::orelse_parenthesizer_with(
+                m,
+                &|m: &mut ParenthesizerM<'_>| -> Result<(), Exception> {
+                    command_struct_implicit_binder_parenthesizer(m)
+                },
+                &|m: &mut ParenthesizerM<'_>| -> Result<(), Exception> {
+                    slean_pp::parenthesizer::orelse_parenthesizer_with(
+                        m,
+                        &|m: &mut ParenthesizerM<'_>| -> Result<(), Exception> {
+                            command_struct_inst_binder_parenthesizer(m)
+                        },
+                        &|m: &mut ParenthesizerM<'_>| -> Result<(), Exception> {
+                            command_struct_simple_binder_parenthesizer(m)
+                        },
+                    )
+                },
+            )
+        },
+    )
+}
+
+static PP_C564: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c564));
+
+fn pp_c565(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    {
+        {
+            lean_calls::lean::parser::extra::pp_group_parenthesizer(m, PP_C564.get().clone())
+                .map(drop)?;
+            lean_calls::lean::pretty_printer::parenthesizer::check_col_ge_parenthesizer(m).map(drop)
+        }?;
+        lean_calls::lean::parser::extra::pp_line_parenthesizer(m).map(drop)
+    }
+}
+
+static PP_C565: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c565));
+
+fn pp_c566(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::many_indent_parenthesizer(m, PP_C565.get().clone()).map(drop)
 }
 
 static PP_C566: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c566));
@@ -10190,9 +10772,9 @@ static PP_C566: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static
 fn pp_c567(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
         m,
-        PP_N20.get().clone(),
+        PP_N69.get().clone(),
         Nat::small(1024),
-        PP_C217.get().clone(),
+        PP_C566.get().clone(),
     )
     .map(drop)
 }
@@ -10202,7 +10784,7 @@ static PP_C567: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static
 fn pp_c568(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
         m,
-        PP_C566.get().clone(),
+        PP_C563.get().clone(),
         PP_C567.get().clone(),
     )
     .map(drop)
@@ -10210,39 +10792,42 @@ fn pp_c568(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
 
 static PP_C568: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c568));
 
-fn pp_c569(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
+fn pp_c569(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::mk_antiquot_formatter(
         m,
-        PP_S52.get().clone(),
-        PP_N21.get().clone(),
+        PP_S137.get().clone(),
+        PP_N68.get().clone(),
         true,
         false,
     )
     .map(drop)
 }
 
-static PP_C569: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c569));
+static PP_C569: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c569));
 
-fn pp_c570(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S53.get().clone()).map(drop)
+fn pp_c570(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    {
+        term_quot_formatter(m)?;
+        lean_calls::lean::parser::extra::symbol_formatter(m, PP_S138.get().clone()).map(drop)
+    }
 }
 
-static PP_C570: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c570));
+static PP_C570: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c570));
 
-fn pp_c571(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
+fn pp_c571(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::leading_node_formatter(
         m,
-        PP_N21.get().clone(),
-        Nat::small(1024),
+        PP_N68.get().clone(),
+        &Nat::small(1024),
         PP_C570.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C571: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c571));
+static PP_C571: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c571));
 
-fn pp_c572(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
+fn pp_c572(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
         m,
         PP_C569.get().clone(),
         PP_C571.get().clone(),
@@ -10250,13 +10835,13 @@ fn pp_c572(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     .map(drop)
 }
 
-static PP_C572: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c572));
+static PP_C572: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c572));
 
 fn pp_c573(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
         m,
-        PP_S46.get().clone(),
-        PP_N19.get().clone(),
+        PP_S135.get().clone(),
+        PP_N67.get().clone(),
         true,
         false,
     )
@@ -10268,40 +10853,35 @@ static PP_C573: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static
 fn pp_c574(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     {
         {
-            lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S27.get().clone())
-                .map(drop)?;
-            lean_calls::lean::parser::extra::non_reserved_symbol_parenthesizer(
-                m,
-                PP_S47.get().clone(),
-                false,
-            )
-            .map(drop)
+            {
+                command_decl_val_parenthesizer(m)?;
+                lean_calls::lean::parser::extra::pp_indent_parenthesizer(m, PP_C35.get().clone())
+                    .map(drop)
+            }?;
+            command_decl_id_parenthesizer(m)
         }?;
-        lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S48.get().clone()).map(drop)
+        lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S136.get().clone()).map(drop)
     }
 }
 
 static PP_C574: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c574));
 
 fn pp_c575(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    {
-        lean_calls::lean::parser::extra::with_forbidden_parenthesizer(
-            m,
-            &PP_S49.get().clone(),
-            PP_C43.get().clone(),
-        )
-        .map(drop)?;
-        lean_calls::lean::parser::extra::optional_parenthesizer(m, PP_C574.get().clone()).map(drop)
-    }
+    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
+        m,
+        PP_N67.get().clone(),
+        Nat::small(1024),
+        PP_C574.get().clone(),
+    )
+    .map(drop)
 }
 
 static PP_C575: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c575));
 
 fn pp_c576(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
+    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
         m,
-        PP_N19.get().clone(),
-        Nat::small(1024),
+        PP_C573.get().clone(),
         PP_C575.get().clone(),
     )
     .map(drop)
@@ -10310,10 +10890,12 @@ fn pp_c576(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
 static PP_C576: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c576));
 
 fn pp_c577(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
+    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
         m,
-        PP_C573.get().clone(),
-        PP_C576.get().clone(),
+        PP_S151.get().clone(),
+        PP_N77.get().clone(),
+        true,
+        false,
     )
     .map(drop)
 }
@@ -10321,224 +10903,175 @@ fn pp_c577(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
 static PP_C577: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c577));
 
 fn pp_c578(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
-        m,
-        PP_S42.get().clone(),
-        PP_N18.get().clone(),
-        true,
-        false,
-    )
-    .map(drop)
+    lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S152.get().clone()).map(drop)
 }
 
 static PP_C578: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c578));
 
 fn pp_c579(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    command_monotonicity_by_parenthesizer(m)
+    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
+        m,
+        PP_N77.get().clone(),
+        Nat::small(1024),
+        PP_C578.get().clone(),
+    )
+    .map(drop)
 }
 
 static PP_C579: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c579));
 
 fn pp_c580(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    {
-        command_computed_fields_parenthesizer(m)?;
-        lean_calls::lean::parser::extra::pp_dedent_parenthesizer(m, PP_C54.get().clone()).map(drop)
-    }
-}
-
-static PP_C580: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c580));
-
-fn pp_c581(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    {
-        {
-            {
-                {
-                    {
-                        {
-                            {
-                                lean_calls::lean::parser::extra::optional_parenthesizer(
-                                    m,
-                                    PP_C579.get().clone(),
-                                )
-                                .map(drop)?;
-                                command_opt_deriving_parenthesizer(m)
-                            }?;
-                            lean_calls::lean::parser::extra::optional_parenthesizer(
-                                m,
-                                PP_C580.get().clone(),
-                            )
-                            .map(drop)
-                        }?;
-                        lean_calls::lean::parser::extra::many_parenthesizer(
-                            m,
-                            PP_C307.get().clone(),
-                        )
-                        .map(drop)
-                    }?;
-                    lean_calls::lean::parser::extra::optional_parenthesizer(
-                        m,
-                        PP_C310.get().clone(),
-                    )
-                    .map(drop)
-                }?;
-                lean_calls::lean::parser::extra::pp_indent_parenthesizer(m, PP_C59.get().clone())
-                    .map(drop)
-            }?;
-            lean_calls::lean::pretty_printer::parenthesizer::recover_parenthesizer(
-                m,
-                PP_C311.get().clone(),
-            )
-            .map(drop)
-        }?;
-        lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S45.get().clone()).map(drop)
-    }
-}
-
-static PP_C581: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c581));
-
-fn pp_c582(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
+    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
         m,
-        PP_N18.get().clone(),
-        Nat::small(1024),
-        PP_C581.get().clone(),
+        PP_C577.get().clone(),
+        PP_C579.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C582: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c582));
+static PP_C580: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c580));
 
-fn pp_c583(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
+fn pp_c581(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::mk_antiquot_formatter(
         m,
-        PP_C578.get().clone(),
+        PP_S149.get().clone(),
+        PP_N76.get().clone(),
+        true,
+        false,
+    )
+    .map(drop)
+}
+
+static PP_C581: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c581));
+
+fn pp_c582(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    {
+        {
+            lean_calls::lean::parser::extra::ident_formatter(m).map(drop)?;
+            lean_calls::lean::parser::extra::non_reserved_symbol_formatter(
+                m,
+                PP_S150.get().clone(),
+                false,
+            )
+            .map(drop)
+        }?;
+        lean_calls::lean::parser::extra::symbol_formatter(m, PP_S13.get().clone()).map(drop)
+    }
+}
+
+static PP_C582: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c582));
+
+fn pp_c583(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::leading_node_formatter(
+        m,
+        PP_N76.get().clone(),
+        &Nat::small(1024),
         PP_C582.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C583: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c583));
+static PP_C583: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c583));
 
 fn pp_c584(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_formatter(
+    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
         m,
-        PP_S38.get().clone(),
-        PP_N17.get().clone(),
-        true,
-        false,
+        PP_C581.get().clone(),
+        PP_C583.get().clone(),
     )
     .map(drop)
 }
 
 static PP_C584: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c584));
 
-fn pp_c585(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::attr::priority_parser_formatter(m, &Nat::small(0)).map(drop)
-}
-
-static PP_C585: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c585));
-
-fn pp_c586(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    {
-        lean_calls::lean::parser::extra::non_reserved_symbol_formatter(
-            m,
-            PP_S39.get().clone(),
-            false,
-        )
-        .map(drop)?;
-        lean_calls::lean::parser::extra::symbol_formatter(m, PP_S40.get().clone()).map(drop)
-    }
-}
-
-static PP_C586: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c586));
-
-fn pp_c587(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c585(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     {
         {
-            {
-                lean_calls::lean::parser::extra::symbol_formatter(m, PP_S15.get().clone())
-                    .map(drop)?;
-                lean_calls::lean::parser::extra::without_position_formatter(
-                    m,
-                    PP_C585.get().clone(),
-                )
-                .map(drop)
-            }?;
-            lean_calls::lean::parser::extra::symbol_formatter(m, PP_S41.get().clone()).map(drop)
+            lean_calls::lean::parser::extra::command_parser_parenthesizer(m, Nat::small(0))
+                .map(drop)?;
+            lean_calls::lean::parser::extra::pp_line_parenthesizer(m).map(drop)
         }?;
-        lean_calls::lean::parser::extra::atomic_formatter(m, PP_C586.get().clone()).map(drop)
+        lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S148.get().clone()).map(drop)
     }
 }
 
-static PP_C587: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c587));
+static PP_C585: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c585));
 
-fn pp_c588(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::leading_node_formatter(
-        m,
-        PP_N17.get().clone(),
-        &Nat::small(1024),
-        PP_C587.get().clone(),
-    )
-    .map(drop)
+fn pp_c586(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::pp_dedent_parenthesizer(m, PP_C585.get().clone()).map(drop)
 }
 
-static PP_C588: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c588));
+static PP_C586: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c586));
+
+fn pp_c587(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::with_set_option_parenthesizer(m, PP_C586.get().clone())
+        .map(drop)
+}
+
+static PP_C587: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c587));
+
+fn pp_c588(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::with_open_parenthesizer(m, PP_C587.get().clone()).map(drop)
+}
+
+static PP_C588: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c588));
 
 fn pp_c589(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
+    lean_calls::lean::parser::extra::mk_antiquot_formatter(
         m,
-        PP_C584.get().clone(),
-        PP_C588.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C589: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c589));
-
-fn pp_c590(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
-        m,
-        PP_S36.get().clone(),
-        PP_N16.get().clone(),
+        PP_S129.get().clone(),
+        PP_N74.get().clone(),
         true,
         false,
     )
     .map(drop)
 }
 
-static PP_C590: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c590));
+static PP_C589: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c589));
 
-fn pp_c591(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    command_struct_parent_parenthesizer(m)
-}
-
-static PP_C591: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c591));
-
-fn pp_c592(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+fn pp_c590(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     {
         {
-            lean_calls::lean::parser::term::basic::opt_type_parenthesizer(m).map(drop)?;
-            lean_calls::lean::parser::extra::sep_by1_parenthesizer(
-                m,
-                PP_C591.get().clone(),
-                PP_S1.get().clone(),
-                PP_C216.get().clone(),
-                false,
-            )
-            .map(drop)
+            lean_calls::lean::parser::extra::with_open_decl_formatter(m, PP_C140.get().clone())
+                .map(drop)?;
+            command_open_decl_formatter(m)
         }?;
-        lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S37.get().clone()).map(drop)
+        lean_calls::lean::parser::extra::symbol_formatter(m, PP_S129.get().clone()).map(drop)
     }
 }
 
-static PP_C592: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c592));
+static PP_C590: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c590));
+
+fn pp_c591(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::leading_node_formatter(
+        m,
+        PP_N74.get().clone(),
+        &lean_calls::lean::parser::types::LEAD_PREC.get().clone(),
+        PP_C590.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C591: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c591));
+
+fn pp_c592(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
+        m,
+        PP_C589.get().clone(),
+        PP_C591.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C592: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c592));
 
 fn pp_c593(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
+    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
         m,
-        PP_N16.get().clone(),
-        Nat::small(1024),
-        PP_C592.get().clone(),
+        PP_S165.get().clone(),
+        PP_N86.get().clone(),
+        true,
+        false,
     )
     .map(drop)
 }
@@ -10546,124 +11079,122 @@ fn pp_c593(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
 static PP_C593: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c593));
 
 fn pp_c594(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
-        m,
-        PP_C590.get().clone(),
-        PP_C593.get().clone(),
-    )
-    .map(drop)
+    lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S166.get().clone()).map(drop)
 }
 
 static PP_C594: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c594));
 
-fn pp_c595(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_formatter(
+fn pp_c595(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    {
+        lean_calls::lean::parser::extra::optional_parenthesizer(m, PP_C594.get().clone())
+            .map(drop)?;
+        lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S167.get().clone()).map(drop)
+    }
+}
+
+static PP_C595: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c595));
+
+fn pp_c596(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
         m,
-        PP_S34.get().clone(),
-        PP_N15.get().clone(),
-        true,
-        false,
+        PP_N86.get().clone(),
+        Nat::small(1024),
+        PP_C595.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C595: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c595));
+static PP_C596: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c596));
 
-fn pp_c596(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    {
-        {
-            {
-                {
-                    lean_calls::lean::parser::extra::optional_formatter(m, PP_C64.get().clone())
-                        .map(drop)?;
-                    lean_calls::lean::parser::extra::pp_indent_formatter(m, PP_C116.get().clone())
-                        .map(drop)
-                }?;
-                lean_calls::lean::parser::extra::ident_formatter(m).map(drop)
-            }?;
-            lean_calls::lean::parser::extra::symbol_formatter(m, PP_S35.get().clone()).map(drop)
-        }?;
-        lean_calls::lean::parser::extra::optional_formatter(m, PP_C256.get().clone()).map(drop)
-    }
-}
-
-static PP_C596: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c596));
-
-fn pp_c597(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::leading_node_formatter(
+fn pp_c597(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
         m,
-        PP_N15.get().clone(),
-        &Nat::small(1024),
+        PP_C593.get().clone(),
         PP_C596.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C597: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c597));
+static PP_C597: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c597));
 
-fn pp_c598(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
-        m,
-        PP_C595.get().clone(),
-        PP_C597.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C598: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c598));
-
-fn pp_c599(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+fn pp_c598(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
         m,
-        PP_S32.get().clone(),
-        PP_N14.get().clone(),
+        PP_S168.get().clone(),
+        PP_N87.get().clone(),
         true,
         false,
     )
     .map(drop)
+}
+
+static PP_C598: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c598));
+
+fn pp_c599(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    slean_pp::parenthesizer::orelse_parenthesizer_with(
+        m,
+        &|m: &mut ParenthesizerM<'_>| -> Result<(), Exception> {
+            lean_calls::lean::parser::term::basic::binder_tactic_parenthesizer(m).map(drop)
+        },
+        &|m: &mut ParenthesizerM<'_>| -> Result<(), Exception> {
+            lean_calls::lean::parser::term::basic::binder_default_parenthesizer(m).map(drop)
+        },
+    )
 }
 
 static PP_C599: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c599));
 
 fn pp_c600(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     {
-        lean_calls::lean::parser::extra::term_parser_parenthesizer(m, Nat::small(0)).map(drop)?;
-        lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S33.get().clone()).map(drop)
+        {
+            lean_calls::lean::parser::extra::optional_parenthesizer(m, PP_C599.get().clone())
+                .map(drop)?;
+            lean_calls::lean::parser::extra::pp_indent_parenthesizer(m, PP_C35.get().clone())
+                .map(drop)
+        }?;
+        lean_calls::lean::parser::extra::many1_parenthesizer(m, PP_C25.get().clone()).map(drop)
     }
 }
 
 static PP_C600: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c600));
 
 fn pp_c601(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
-        m,
-        PP_N14.get().clone(),
-        Nat::small(1024),
-        PP_C600.get().clone(),
-    )
-    .map(drop)
+    {
+        lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S169.get().clone())
+            .map(drop)?;
+        command_decl_modifiers_parenthesizer(m, true)
+    }
 }
 
 static PP_C601: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c601));
 
 fn pp_c602(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
-        m,
-        PP_C599.get().clone(),
-        PP_C601.get().clone(),
-    )
-    .map(drop)
+    {
+        {
+            lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S17.get().clone())
+                .map(drop)?;
+            lean_calls::lean::parser::extra::without_position_parenthesizer(
+                m,
+                PP_C600.get().clone(),
+            )
+            .map(drop)
+        }?;
+        lean_calls::lean::pretty_printer::parenthesizer::atomic_parenthesizer(
+            m,
+            PP_C601.get().clone(),
+        )
+        .map(drop)
+    }
 }
 
 static PP_C602: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c602));
 
 fn pp_c603(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
+    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
         m,
-        PP_S26.get().clone(),
-        PP_N13.get().clone(),
-        true,
-        false,
+        PP_N87.get().clone(),
+        Nat::small(1024),
+        PP_C602.get().clone(),
     )
     .map(drop)
 }
@@ -10671,104 +11202,56 @@ fn pp_c603(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
 static PP_C603: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c603));
 
 fn pp_c604(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    {
-        lean_calls::lean::parser::extra::pp_line_parenthesizer(m).map(drop)?;
-        lean_calls::lean::parser::term::doc_comment_parenthesizer(m).map(drop)
-    }
+    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
+        m,
+        PP_C598.get().clone(),
+        PP_C603.get().clone(),
+    )
+    .map(drop)
 }
 
 static PP_C604: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c604));
 
-fn pp_c605(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    {
-        {
-            {
-                {
-                    {
-                        {
-                            {
-                                {
-                                    lean_calls::lean::parser::extra::symbol_parenthesizer(
-                                        m,
-                                        PP_S27.get().clone(),
-                                    )
-                                    .map(drop)?;
-                                    lean_calls::lean::parser::extra::sep_by1_parenthesizer(
-                                        m,
-                                        PP_C49.get().clone(),
-                                        PP_S1.get().clone(),
-                                        PP_C216.get().clone(),
-                                        false,
-                                    )
-                                    .map(drop)
-                                }?;
-                                lean_calls::lean::parser::extra::symbol_parenthesizer(
-                                    m,
-                                    PP_S28.get().clone(),
-                                )
-                                .map(drop)
-                            }?;
-                            lean_calls::lean::parser::extra::symbol_parenthesizer(
-                                m,
-                                PP_S29.get().clone(),
-                            )
-                            .map(drop)
-                        }?;
-                        lean_calls::lean::parser::extra::str_lit_parenthesizer(m).map(drop)
-                    }?;
-                    lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S30.get().clone())
-                        .map(drop)
-                }?;
-                lean_calls::lean::parser::extra::str_lit_parenthesizer(m).map(drop)
-            }?;
-            lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S31.get().clone()).map(drop)
-        }?;
-        lean_calls::lean::parser::extra::optional_parenthesizer(m, PP_C604.get().clone()).map(drop)
-    }
-}
-
-static PP_C605: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c605));
-
-fn pp_c606(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
-        m,
-        PP_N13.get().clone(),
-        Nat::small(1024),
-        PP_C605.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C606: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c606));
-
-fn pp_c607(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
-        m,
-        PP_C603.get().clone(),
-        PP_C606.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C607: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c607));
-
-fn pp_c608(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c605(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::mk_antiquot_formatter(
         m,
-        PP_S131.get().clone(),
-        PP_N66.get().clone(),
+        PP_S16.get().clone(),
+        PP_N88.get().clone(),
         true,
         false,
     )
     .map(drop)
 }
 
+static PP_C605: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c605));
+
+fn pp_c606(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::command_parser_formatter(m, &Nat::small(0)).map(drop)
+}
+
+static PP_C606: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c606));
+
+fn pp_c607(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::formatter::many1_unbox_formatter(m, PP_C606.get().clone())
+        .map(drop)
+}
+
+static PP_C607: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c607));
+
+fn pp_c608(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::inc_quot_depth_formatter(m, PP_C607.get().clone()).map(drop)
+}
+
 static PP_C608: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c608));
 
 fn pp_c609(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     {
-        lean_calls::lean::parser::extra::command_parser_formatter(m, &Nat::small(0)).map(drop)?;
-        lean_calls::lean::parser::extra::symbol_formatter(m, PP_S132.get().clone()).map(drop)
+        {
+            lean_calls::lean::parser::extra::symbol_formatter(m, PP_S17.get().clone()).map(drop)?;
+            lean_calls::lean::parser::extra::without_position_formatter(m, PP_C608.get().clone())
+                .map(drop)
+        }?;
+        lean_calls::lean::parser::extra::symbol_formatter(m, PP_S18.get().clone()).map(drop)
     }
 }
 
@@ -10777,7 +11260,7 @@ static PP_C609: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static
 fn pp_c610(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::leading_node_formatter(
         m,
-        PP_N66.get().clone(),
+        PP_N88.get().clone(),
         &Nat::small(1024),
         PP_C609.get().clone(),
     )
@@ -10789,7 +11272,7 @@ static PP_C610: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static
 fn pp_c611(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
         m,
-        PP_C608.get().clone(),
+        PP_C605.get().clone(),
         PP_C610.get().clone(),
     )
     .map(drop)
@@ -10797,816 +11280,7 @@ fn pp_c611(m: &mut FormatterM<'_>) -> Result<(), Exception> {
 
 static PP_C611: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c611));
 
-fn pp_c612(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
-        m,
-        PP_S144.get().clone(),
-        PP_N73.get().clone(),
-        true,
-        false,
-    )
-    .map(drop)
-}
-
-static PP_C612: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c612));
-
-fn pp_c613(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    {
-        {
-            lean_calls::lean::parser::extra::ident_parenthesizer(m).map(drop)?;
-            lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S145.get().clone())
-                .map(drop)
-        }?;
-        lean_calls::lean::parser::extra::optional_parenthesizer(m, PP_C604.get().clone()).map(drop)
-    }
-}
-
-static PP_C613: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c613));
-
-fn pp_c614(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
-        m,
-        PP_N73.get().clone(),
-        Nat::small(1024),
-        PP_C613.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C614: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c614));
-
-fn pp_c615(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
-        m,
-        PP_C612.get().clone(),
-        PP_C614.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C615: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c615));
-
-fn pp_c616(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
-        m,
-        PP_S140.get().clone(),
-        PP_N71.get().clone(),
-        true,
-        false,
-    )
-    .map(drop)
-}
-
-static PP_C616: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c616));
-
-fn pp_c617(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    {
-        {
-            lean_calls::lean::parser::extra::pp_indent_parenthesizer(m, PP_C171.get().clone())
-                .map(drop)?;
-            lean_calls::lean::pretty_printer::parenthesizer::recover_parenthesizer(
-                m,
-                PP_C311.get().clone(),
-            )
-            .map(drop)
-        }?;
-        lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S141.get().clone()).map(drop)
-    }
-}
-
-static PP_C617: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c617));
-
-fn pp_c618(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
-        m,
-        PP_N71.get().clone(),
-        Nat::small(1024),
-        PP_C617.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C618: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c618));
-
-fn pp_c619(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
-        m,
-        PP_C616.get().clone(),
-        PP_C618.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C619: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c619));
-
-fn pp_c620(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
-        m,
-        PP_S142.get().clone(),
-        PP_N72.get().clone(),
-        true,
-        false,
-    )
-    .map(drop)
-}
-
-static PP_C620: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c620));
-
-fn pp_c621(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    {
-        lean_calls::lean::parser::extra::term_parser_parenthesizer(m, Nat::small(0)).map(drop)?;
-        lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S143.get().clone()).map(drop)
-    }
-}
-
-static PP_C621: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c621));
-
-fn pp_c622(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
-        m,
-        PP_N72.get().clone(),
-        Nat::small(1024),
-        PP_C621.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C622: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c622));
-
-fn pp_c623(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
-        m,
-        PP_C620.get().clone(),
-        PP_C622.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C623: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c623));
-
-fn pp_c624(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_formatter(
-        m,
-        PP_S138.get().clone(),
-        PP_N70.get().clone(),
-        true,
-        false,
-    )
-    .map(drop)
-}
-
-static PP_C624: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c624));
-
-fn pp_c625(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    {
-        {
-            {
-                command_decl_val_formatter(m)?;
-                lean_calls::lean::parser::extra::pp_indent_formatter(m, PP_C470.get().clone())
-                    .map(drop)
-            }?;
-            lean_calls::lean::pretty_printer::formatter::recover_formatter(m, PP_C117.get().clone())
-                .map(drop)
-        }?;
-        lean_calls::lean::parser::extra::symbol_formatter(m, PP_S139.get().clone()).map(drop)
-    }
-}
-
-static PP_C625: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c625));
-
-fn pp_c626(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::leading_node_formatter(
-        m,
-        PP_N70.get().clone(),
-        &Nat::small(1024),
-        PP_C625.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C626: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c626));
-
-fn pp_c627(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
-        m,
-        PP_C624.get().clone(),
-        PP_C626.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C627: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c627));
-
-fn pp_c628(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
-        m,
-        PP_S137.get().clone(),
-        PP_N69.get().clone(),
-        true,
-        false,
-    )
-    .map(drop)
-}
-
-static PP_C628: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c628));
-
-fn pp_c629(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    command_struct_explicit_binder_parenthesizer(m)
-}
-
-static PP_C629: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c629));
-
-fn pp_c630(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    command_struct_implicit_binder_parenthesizer(m)
-}
-
-static PP_C630: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c630));
-
-fn pp_c631(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    command_struct_inst_binder_parenthesizer(m)
-}
-
-static PP_C631: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c631));
-
-fn pp_c632(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    command_struct_simple_binder_parenthesizer(m)
-}
-
-static PP_C632: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c632));
-
-fn pp_c633(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::orelse_parenthesizer(
-        m,
-        PP_C631.get().clone(),
-        PP_C632.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C633: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c633));
-
-fn pp_c634(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::orelse_parenthesizer(
-        m,
-        PP_C630.get().clone(),
-        PP_C633.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C634: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c634));
-
-fn pp_c635(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::orelse_parenthesizer(
-        m,
-        PP_C629.get().clone(),
-        PP_C634.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C635: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c635));
-
-fn pp_c636(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    {
-        {
-            lean_calls::lean::parser::extra::pp_group_parenthesizer(m, PP_C635.get().clone())
-                .map(drop)?;
-            lean_calls::lean::pretty_printer::parenthesizer::check_col_ge_parenthesizer(m).map(drop)
-        }?;
-        lean_calls::lean::parser::extra::pp_line_parenthesizer(m).map(drop)
-    }
-}
-
-static PP_C636: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c636));
-
-fn pp_c637(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::many_indent_parenthesizer(m, PP_C636.get().clone()).map(drop)
-}
-
-static PP_C637: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c637));
-
-fn pp_c638(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
-        m,
-        PP_N69.get().clone(),
-        Nat::small(1024),
-        PP_C637.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C638: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c638));
-
-fn pp_c639(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
-        m,
-        PP_C628.get().clone(),
-        PP_C638.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C639: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c639));
-
-fn pp_c640(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_formatter(
-        m,
-        PP_S135.get().clone(),
-        PP_N68.get().clone(),
-        true,
-        false,
-    )
-    .map(drop)
-}
-
-static PP_C640: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c640));
-
-fn pp_c641(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    {
-        term_quot_formatter(m)?;
-        lean_calls::lean::parser::extra::symbol_formatter(m, PP_S136.get().clone()).map(drop)
-    }
-}
-
-static PP_C641: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c641));
-
-fn pp_c642(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::leading_node_formatter(
-        m,
-        PP_N68.get().clone(),
-        &Nat::small(1024),
-        PP_C641.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C642: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c642));
-
-fn pp_c643(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
-        m,
-        PP_C640.get().clone(),
-        PP_C642.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C643: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c643));
-
-fn pp_c644(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
-        m,
-        PP_S133.get().clone(),
-        PP_N67.get().clone(),
-        true,
-        false,
-    )
-    .map(drop)
-}
-
-static PP_C644: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c644));
-
-fn pp_c645(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    {
-        {
-            {
-                command_decl_val_parenthesizer(m)?;
-                lean_calls::lean::parser::extra::pp_indent_parenthesizer(m, PP_C59.get().clone())
-                    .map(drop)
-            }?;
-            command_decl_id_parenthesizer(m)
-        }?;
-        lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S134.get().clone()).map(drop)
-    }
-}
-
-static PP_C645: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c645));
-
-fn pp_c646(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
-        m,
-        PP_N67.get().clone(),
-        Nat::small(1024),
-        PP_C645.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C646: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c646));
-
-fn pp_c647(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
-        m,
-        PP_C644.get().clone(),
-        PP_C646.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C647: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c647));
-
-fn pp_c648(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
-        m,
-        PP_S149.get().clone(),
-        PP_N77.get().clone(),
-        true,
-        false,
-    )
-    .map(drop)
-}
-
-static PP_C648: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c648));
-
-fn pp_c649(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S150.get().clone()).map(drop)
-}
-
-static PP_C649: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c649));
-
-fn pp_c650(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
-        m,
-        PP_N77.get().clone(),
-        Nat::small(1024),
-        PP_C649.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C650: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c650));
-
-fn pp_c651(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
-        m,
-        PP_C648.get().clone(),
-        PP_C650.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C651: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c651));
-
-fn pp_c652(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_formatter(
-        m,
-        PP_S147.get().clone(),
-        PP_N76.get().clone(),
-        true,
-        false,
-    )
-    .map(drop)
-}
-
-static PP_C652: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c652));
-
-fn pp_c653(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    {
-        {
-            lean_calls::lean::parser::extra::ident_formatter(m).map(drop)?;
-            lean_calls::lean::parser::extra::non_reserved_symbol_formatter(
-                m,
-                PP_S148.get().clone(),
-                false,
-            )
-            .map(drop)
-        }?;
-        lean_calls::lean::parser::extra::symbol_formatter(m, PP_S11.get().clone()).map(drop)
-    }
-}
-
-static PP_C653: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c653));
-
-fn pp_c654(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::leading_node_formatter(
-        m,
-        PP_N76.get().clone(),
-        &Nat::small(1024),
-        PP_C653.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C654: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c654));
-
-fn pp_c655(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
-        m,
-        PP_C652.get().clone(),
-        PP_C654.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C655: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c655));
-
-fn pp_c656(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    {
-        {
-            lean_calls::lean::parser::extra::command_parser_parenthesizer(m, Nat::small(0))
-                .map(drop)?;
-            lean_calls::lean::parser::extra::pp_line_parenthesizer(m).map(drop)
-        }?;
-        lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S146.get().clone()).map(drop)
-    }
-}
-
-static PP_C656: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c656));
-
-fn pp_c657(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::pp_dedent_parenthesizer(m, PP_C656.get().clone()).map(drop)
-}
-
-static PP_C657: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c657));
-
-fn pp_c658(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::with_set_option_parenthesizer(m, PP_C657.get().clone())
-        .map(drop)
-}
-
-static PP_C658: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c658));
-
-fn pp_c659(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::with_open_parenthesizer(m, PP_C658.get().clone()).map(drop)
-}
-
-static PP_C659: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c659));
-
-fn pp_c660(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_formatter(
-        m,
-        PP_S127.get().clone(),
-        PP_N74.get().clone(),
-        true,
-        false,
-    )
-    .map(drop)
-}
-
-static PP_C660: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c660));
-
-fn pp_c661(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    {
-        {
-            lean_calls::lean::parser::extra::with_open_decl_formatter(m, PP_C165.get().clone())
-                .map(drop)?;
-            command_open_decl_formatter(m)
-        }?;
-        lean_calls::lean::parser::extra::symbol_formatter(m, PP_S127.get().clone()).map(drop)
-    }
-}
-
-static PP_C661: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c661));
-
-fn pp_c662(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::leading_node_formatter(
-        m,
-        PP_N74.get().clone(),
-        &lean_calls::lean::parser::types::LEAD_PREC.get().clone(),
-        PP_C661.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C662: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c662));
-
-fn pp_c663(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
-        m,
-        PP_C660.get().clone(),
-        PP_C662.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C663: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c663));
-
-fn pp_c664(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
-        m,
-        PP_S165.get().clone(),
-        PP_N86.get().clone(),
-        true,
-        false,
-    )
-    .map(drop)
-}
-
-static PP_C664: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c664));
-
-fn pp_c665(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S166.get().clone()).map(drop)
-}
-
-static PP_C665: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c665));
-
-fn pp_c666(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    {
-        lean_calls::lean::parser::extra::optional_parenthesizer(m, PP_C665.get().clone())
-            .map(drop)?;
-        lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S167.get().clone()).map(drop)
-    }
-}
-
-static PP_C666: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c666));
-
-fn pp_c667(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
-        m,
-        PP_N86.get().clone(),
-        Nat::small(1024),
-        PP_C666.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C667: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c667));
-
-fn pp_c668(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
-        m,
-        PP_C664.get().clone(),
-        PP_C667.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C668: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c668));
-
-fn pp_c669(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
-        m,
-        PP_S168.get().clone(),
-        PP_N87.get().clone(),
-        true,
-        false,
-    )
-    .map(drop)
-}
-
-static PP_C669: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c669));
-
-fn pp_c670(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::term::basic::binder_tactic_parenthesizer(m).map(drop)
-}
-
-static PP_C670: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c670));
-
-fn pp_c671(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::term::basic::binder_default_parenthesizer(m).map(drop)
-}
-
-static PP_C671: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c671));
-
-fn pp_c672(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::orelse_parenthesizer(
-        m,
-        PP_C670.get().clone(),
-        PP_C671.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C672: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c672));
-
-fn pp_c673(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    {
-        {
-            lean_calls::lean::parser::extra::optional_parenthesizer(m, PP_C672.get().clone())
-                .map(drop)?;
-            lean_calls::lean::parser::extra::pp_indent_parenthesizer(m, PP_C59.get().clone())
-                .map(drop)
-        }?;
-        lean_calls::lean::parser::extra::many1_parenthesizer(m, PP_C49.get().clone()).map(drop)
-    }
-}
-
-static PP_C673: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c673));
-
-fn pp_c674(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    {
-        lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S169.get().clone())
-            .map(drop)?;
-        command_decl_modifiers_parenthesizer(m, true)
-    }
-}
-
-static PP_C674: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c674));
-
-fn pp_c675(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    {
-        {
-            lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S15.get().clone())
-                .map(drop)?;
-            lean_calls::lean::parser::extra::without_position_parenthesizer(
-                m,
-                PP_C673.get().clone(),
-            )
-            .map(drop)
-        }?;
-        lean_calls::lean::pretty_printer::parenthesizer::atomic_parenthesizer(
-            m,
-            PP_C674.get().clone(),
-        )
-        .map(drop)
-    }
-}
-
-static PP_C675: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c675));
-
-fn pp_c676(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
-        m,
-        PP_N87.get().clone(),
-        Nat::small(1024),
-        PP_C675.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C676: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c676));
-
-fn pp_c677(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
-        m,
-        PP_C669.get().clone(),
-        PP_C676.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C677: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c677));
-
-fn pp_c678(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_formatter(
-        m,
-        PP_S14.get().clone(),
-        PP_N88.get().clone(),
-        true,
-        false,
-    )
-    .map(drop)
-}
-
-static PP_C678: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c678));
-
-fn pp_c679(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::command_parser_formatter(m, &Nat::small(0)).map(drop)
-}
-
-static PP_C679: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c679));
-
-fn pp_c680(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::formatter::many1_unbox_formatter(m, PP_C679.get().clone())
-        .map(drop)
-}
-
-static PP_C680: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c680));
-
-fn pp_c681(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::inc_quot_depth_formatter(m, PP_C680.get().clone()).map(drop)
-}
-
-static PP_C681: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c681));
-
-fn pp_c682(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    {
-        {
-            lean_calls::lean::parser::extra::symbol_formatter(m, PP_S15.get().clone()).map(drop)?;
-            lean_calls::lean::parser::extra::without_position_formatter(m, PP_C681.get().clone())
-                .map(drop)
-        }?;
-        lean_calls::lean::parser::extra::symbol_formatter(m, PP_S16.get().clone()).map(drop)
-    }
-}
-
-static PP_C682: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c682));
-
-fn pp_c683(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::leading_node_formatter(
-        m,
-        PP_N88.get().clone(),
-        &Nat::small(1024),
-        PP_C682.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C683: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c683));
-
-fn pp_c684(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
-        m,
-        PP_C678.get().clone(),
-        PP_C683.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C684: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c684));
-
-fn pp_c685(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c612(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::mk_antiquot_formatter(
         m,
         PP_S170.get().clone(),
@@ -11617,57 +11291,57 @@ fn pp_c685(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     .map(drop)
 }
 
-static PP_C685: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c685));
+static PP_C612: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c612));
 
-fn pp_c686(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c613(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     {
-        lean_calls::lean::parser::extra::symbol_formatter(m, PP_S40.get().clone()).map(drop)?;
+        lean_calls::lean::parser::extra::symbol_formatter(m, PP_S42.get().clone()).map(drop)?;
         lean_calls::lean::parser::extra::ident_formatter(m).map(drop)
     }
 }
 
-static PP_C686: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c686));
+static PP_C613: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c613));
 
-fn pp_c687(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c614(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     {
         {
             {
-                lean_calls::lean::parser::extra::symbol_formatter(m, PP_S15.get().clone())
+                lean_calls::lean::parser::extra::symbol_formatter(m, PP_S17.get().clone())
                     .map(drop)?;
-                lean_calls::lean::parser::extra::many1_formatter(m, PP_C31.get().clone()).map(drop)
+                lean_calls::lean::parser::extra::many1_formatter(m, PP_C58.get().clone()).map(drop)
             }?;
-            lean_calls::lean::parser::extra::atomic_formatter(m, PP_C686.get().clone()).map(drop)
+            lean_calls::lean::parser::extra::atomic_formatter(m, PP_C613.get().clone()).map(drop)
         }?;
         lean_calls::lean::parser::extra::pp_space_formatter(m).map(drop)
     }
 }
 
-static PP_C687: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c687));
+static PP_C614: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c614));
 
-fn pp_c688(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c615(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::leading_node_formatter(
         m,
         PP_N89.get().clone(),
         &Nat::small(1024),
-        PP_C687.get().clone(),
+        PP_C614.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C688: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c688));
+static PP_C615: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c615));
 
-fn pp_c689(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c616(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
         m,
-        PP_C685.get().clone(),
-        PP_C688.get().clone(),
+        PP_C612.get().clone(),
+        PP_C615.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C689: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c689));
+static PP_C616: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c616));
 
-fn pp_c690(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c617(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::mk_antiquot_formatter(
         m,
         PP_S171.get().clone(),
@@ -11678,9 +11352,9 @@ fn pp_c690(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     .map(drop)
 }
 
-static PP_C690: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c690));
+static PP_C617: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c617));
 
-fn pp_c691(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c618(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     {
         {
             lean_calls::lean::parser::extra::non_reserved_symbol_formatter(
@@ -11696,36 +11370,36 @@ fn pp_c691(m: &mut FormatterM<'_>) -> Result<(), Exception> {
             )
             .map(drop)
         }?;
-        lean_calls::lean::parser::extra::symbol_formatter(m, PP_S11.get().clone()).map(drop)
+        lean_calls::lean::parser::extra::symbol_formatter(m, PP_S13.get().clone()).map(drop)
     }
 }
 
-static PP_C691: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c691));
+static PP_C618: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c618));
 
-fn pp_c692(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c619(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::leading_node_formatter(
         m,
         PP_N90.get().clone(),
         &Nat::small(1024),
-        PP_C691.get().clone(),
+        PP_C618.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C692: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c692));
+static PP_C619: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c619));
 
-fn pp_c693(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c620(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
         m,
-        PP_C690.get().clone(),
-        PP_C692.get().clone(),
+        PP_C617.get().clone(),
+        PP_C619.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C693: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c693));
+static PP_C620: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c620));
 
-fn pp_c694(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c621(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::mk_antiquot_formatter(
         m,
         PP_S174.get().clone(),
@@ -11736,54 +11410,54 @@ fn pp_c694(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     .map(drop)
 }
 
-static PP_C694: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c694));
+static PP_C621: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c621));
 
-fn pp_c695(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c622(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     {
         lean_calls::lean::parser::extra::symbol_formatter(m, PP_S175.get().clone()).map(drop)?;
         command_decl_modifiers_formatter(m, true)
     }
 }
 
-static PP_C695: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c695));
+static PP_C622: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c622));
 
-fn pp_c696(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c623(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     {
         {
-            lean_calls::lean::parser::extra::symbol_formatter(m, PP_S81.get().clone()).map(drop)?;
-            lean_calls::lean::parser::extra::without_position_formatter(m, PP_C561.get().clone())
+            lean_calls::lean::parser::extra::symbol_formatter(m, PP_S83.get().clone()).map(drop)?;
+            lean_calls::lean::parser::extra::without_position_formatter(m, PP_C496.get().clone())
                 .map(drop)
         }?;
-        lean_calls::lean::parser::extra::atomic_formatter(m, PP_C695.get().clone()).map(drop)
+        lean_calls::lean::parser::extra::atomic_formatter(m, PP_C622.get().clone()).map(drop)
     }
 }
 
-static PP_C696: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c696));
+static PP_C623: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c623));
 
-fn pp_c697(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c624(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::leading_node_formatter(
         m,
         PP_N91.get().clone(),
         &Nat::small(1024),
-        PP_C696.get().clone(),
+        PP_C623.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C697: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c697));
+static PP_C624: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c624));
 
-fn pp_c698(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c625(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
         m,
-        PP_C694.get().clone(),
-        PP_C697.get().clone(),
+        PP_C621.get().clone(),
+        PP_C624.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C698: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c698));
+static PP_C625: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c625));
 
-fn pp_c699(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+fn pp_c626(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
         m,
         PP_S162.get().clone(),
@@ -11794,38 +11468,38 @@ fn pp_c699(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     .map(drop)
 }
 
-static PP_C699: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c699));
+static PP_C626: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c626));
 
-fn pp_c700(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+fn pp_c627(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S176.get().clone()).map(drop)
 }
 
-static PP_C700: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c700));
+static PP_C627: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c627));
 
-fn pp_c701(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+fn pp_c628(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
         m,
         PP_N92.get().clone(),
         Nat::small(1024),
-        PP_C700.get().clone(),
+        PP_C627.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C701: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c701));
+static PP_C628: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c628));
 
-fn pp_c702(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+fn pp_c629(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
         m,
-        PP_C699.get().clone(),
-        PP_C701.get().clone(),
+        PP_C626.get().clone(),
+        PP_C628.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C702: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c702));
+static PP_C629: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c629));
 
-fn pp_c703(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+fn pp_c630(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
         m,
         PP_S177.get().clone(),
@@ -11836,32 +11510,32 @@ fn pp_c703(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     .map(drop)
 }
 
-static PP_C703: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c703));
+static PP_C630: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c630));
 
-fn pp_c704(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+fn pp_c631(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
         m,
         PP_N93.get().clone(),
         Nat::small(1024),
-        PP_C335.get().clone(),
+        PP_C294.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C704: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c704));
+static PP_C631: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c631));
 
-fn pp_c705(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+fn pp_c632(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
         m,
-        PP_C703.get().clone(),
-        PP_C704.get().clone(),
+        PP_C630.get().clone(),
+        PP_C631.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C705: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c705));
+static PP_C632: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c632));
 
-fn pp_c706(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c633(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::mk_antiquot_formatter(
         m,
         PP_S178.get().clone(),
@@ -11872,38 +11546,38 @@ fn pp_c706(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     .map(drop)
 }
 
-static PP_C706: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c706));
+static PP_C633: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c633));
 
-fn pp_c707(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c634(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::symbol_formatter(m, PP_S179.get().clone()).map(drop)
 }
 
-static PP_C707: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c707));
+static PP_C634: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c634));
 
-fn pp_c708(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c635(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::leading_node_formatter(
         m,
         PP_N94.get().clone(),
         &Nat::small(1024),
-        PP_C707.get().clone(),
+        PP_C634.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C708: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c708));
+static PP_C635: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c635));
 
-fn pp_c709(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c636(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
         m,
-        PP_C706.get().clone(),
-        PP_C708.get().clone(),
+        PP_C633.get().clone(),
+        PP_C635.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C709: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c709));
+static PP_C636: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c636));
 
-fn pp_c710(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c637(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::mk_antiquot_formatter(
         m,
         PP_S180.get().clone(),
@@ -11914,15 +11588,15 @@ fn pp_c710(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     .map(drop)
 }
 
-static PP_C710: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c710));
+static PP_C637: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c637));
 
-fn pp_c711(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c638(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     {
         {
             lean_calls::lean::parser::extra::with_forbidden_formatter(
                 m,
                 &PP_S5.get().clone(),
-                PP_C500.get().clone(),
+                PP_C443.get().clone(),
             )
             .map(drop)?;
             lean_calls::lean::parser::extra::non_reserved_symbol_formatter(
@@ -11936,38 +11610,38 @@ fn pp_c711(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     }
 }
 
-static PP_C711: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c711));
+static PP_C638: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c638));
 
-fn pp_c712(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::pp_indent_formatter(m, PP_C711.get().clone()).map(drop)
+fn pp_c639(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::pp_indent_formatter(m, PP_C638.get().clone()).map(drop)
 }
 
-static PP_C712: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c712));
+static PP_C639: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c639));
 
-fn pp_c713(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c640(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::leading_node_formatter(
         m,
         PP_N95.get().clone(),
         &Nat::small(1024),
-        PP_C712.get().clone(),
+        PP_C639.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C713: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c713));
+static PP_C640: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c640));
 
-fn pp_c714(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c641(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
         m,
-        PP_C710.get().clone(),
-        PP_C713.get().clone(),
+        PP_C637.get().clone(),
+        PP_C640.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C714: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c714));
+static PP_C641: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c641));
 
-fn pp_c715(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+fn pp_c642(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
         m,
         PP_S181.get().clone(),
@@ -11978,18 +11652,18 @@ fn pp_c715(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     .map(drop)
 }
 
-static PP_C715: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c715));
+static PP_C642: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c642));
 
-fn pp_c716(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+fn pp_c643(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     {
         {
             {
                 {
-                    lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S15.get().clone())
+                    lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S17.get().clone())
                         .map(drop)?;
                     lean_calls::lean::parser::extra::str_lit_parenthesizer(m).map(drop)
                 }?;
-                lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S41.get().clone())
+                lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S43.get().clone())
                     .map(drop)
             }?;
             lean_calls::lean::parser::extra::non_reserved_symbol_parenthesizer(
@@ -11999,28 +11673,28 @@ fn pp_c716(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
             )
             .map(drop)
         }?;
-        lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S40.get().clone()).map(drop)
+        lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S42.get().clone()).map(drop)
     }
 }
 
-static PP_C716: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c716));
+static PP_C643: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c643));
 
-fn pp_c717(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+fn pp_c644(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     {
         lean_calls::lean::parser::extra::str_lit_parenthesizer(m).map(drop)?;
         lean_calls::lean::parser::extra::pp_space_parenthesizer(m).map(drop)
     }
 }
 
-static PP_C717: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c717));
+static PP_C644: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c644));
 
-fn pp_c718(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+fn pp_c645(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     {
         {
             {
-                lean_calls::lean::parser::extra::optional_parenthesizer(m, PP_C716.get().clone())
+                lean_calls::lean::parser::extra::optional_parenthesizer(m, PP_C643.get().clone())
                     .map(drop)?;
-                lean_calls::lean::parser::extra::optional_parenthesizer(m, PP_C717.get().clone())
+                lean_calls::lean::parser::extra::optional_parenthesizer(m, PP_C644.get().clone())
                     .map(drop)
             }?;
             lean_calls::lean::parser::extra::ident_parenthesizer(m).map(drop)
@@ -12029,32 +11703,32 @@ fn pp_c718(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     }
 }
 
-static PP_C718: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c718));
+static PP_C645: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c645));
 
-fn pp_c719(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+fn pp_c646(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
         m,
         PP_N96.get().clone(),
         Nat::small(1024),
-        PP_C718.get().clone(),
+        PP_C645.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C719: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c719));
+static PP_C646: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c646));
 
-fn pp_c720(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+fn pp_c647(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
         m,
-        PP_C715.get().clone(),
-        PP_C719.get().clone(),
+        PP_C642.get().clone(),
+        PP_C646.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C720: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c720));
+static PP_C647: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c647));
 
-fn pp_c721(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c648(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::mk_antiquot_formatter(
         m,
         PP_S184.get().clone(),
@@ -12065,41 +11739,41 @@ fn pp_c721(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     .map(drop)
 }
 
-static PP_C721: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c721));
+static PP_C648: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c648));
 
-fn pp_c722(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c649(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     {
-        lean_calls::lean::parser::extra::many1_formatter(m, PP_C556.get().clone()).map(drop)?;
+        lean_calls::lean::parser::extra::many1_formatter(m, PP_C491.get().clone()).map(drop)?;
         lean_calls::lean::parser::extra::symbol_formatter(m, PP_S185.get().clone()).map(drop)
     }
 }
 
-static PP_C722: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c722));
+static PP_C649: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c649));
 
-fn pp_c723(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c650(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::leading_node_formatter(
         m,
         PP_N97.get().clone(),
         &Nat::small(1024),
-        PP_C722.get().clone(),
+        PP_C649.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C723: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c723));
+static PP_C650: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c650));
 
-fn pp_c724(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c651(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
         m,
-        PP_C721.get().clone(),
-        PP_C723.get().clone(),
+        PP_C648.get().clone(),
+        PP_C650.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C724: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c724));
+static PP_C651: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c651));
 
-fn pp_c725(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c652(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::mk_antiquot_formatter(
         m,
         PP_S186.get().clone(),
@@ -12110,9 +11784,9 @@ fn pp_c725(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     .map(drop)
 }
 
-static PP_C725: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c725));
+static PP_C652: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c652));
 
-fn pp_c726(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c653(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     {
         {
             {
@@ -12125,20 +11799,20 @@ fn pp_c726(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     }
 }
 
-static PP_C726: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c726));
+static PP_C653: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c653));
 
-fn pp_c727(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::atomic_formatter(m, PP_C726.get().clone()).map(drop)
+fn pp_c654(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::atomic_formatter(m, PP_C653.get().clone()).map(drop)
 }
 
-static PP_C727: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c727));
+static PP_C654: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c654));
 
-fn pp_c728(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c655(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     {
         {
             {
                 lean_calls::lean::parser::r#do::do_seq_formatter(m).map(drop)?;
-                lean_calls::lean::parser::extra::optional_formatter(m, PP_C727.get().clone())
+                lean_calls::lean::parser::extra::optional_formatter(m, PP_C654.get().clone())
                     .map(drop)
             }?;
             command_initialize_keyword_formatter(m)
@@ -12147,32 +11821,32 @@ fn pp_c728(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     }
 }
 
-static PP_C728: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c728));
+static PP_C655: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c655));
 
-fn pp_c729(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c656(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::leading_node_formatter(
         m,
         PP_N98.get().clone(),
         &Nat::small(1024),
-        PP_C728.get().clone(),
+        PP_C655.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C729: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c729));
+static PP_C656: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c656));
 
-fn pp_c730(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c657(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
         m,
-        PP_C725.get().clone(),
-        PP_C729.get().clone(),
+        PP_C652.get().clone(),
+        PP_C656.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C730: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c730));
+static PP_C657: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c657));
 
-fn pp_c731(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+fn pp_c658(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
         m,
         PP_S187.get().clone(),
@@ -12183,71 +11857,62 @@ fn pp_c731(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     .map(drop)
 }
 
-static PP_C731: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c731));
+static PP_C658: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c658));
 
-fn pp_c732(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::non_reserved_symbol_parenthesizer(
-        m,
-        PP_S188.get().clone(),
-        false,
-    )
-    .map(drop)
-}
-
-static PP_C732: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c732));
-
-fn pp_c733(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::non_reserved_symbol_parenthesizer(
-        m,
-        PP_S189.get().clone(),
-        false,
-    )
-    .map(drop)
-}
-
-static PP_C733: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c733));
-
-fn pp_c734(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+fn pp_c659(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     {
         {
             lean_calls::lean::parser::extra::ident_parenthesizer(m).map(drop)?;
-            lean_calls::lean::pretty_printer::parenthesizer::orelse_parenthesizer(
+            slean_pp::parenthesizer::orelse_parenthesizer_with(
                 m,
-                PP_C732.get().clone(),
-                PP_C733.get().clone(),
+                &|m: &mut ParenthesizerM<'_>| -> Result<(), Exception> {
+                    lean_calls::lean::parser::extra::non_reserved_symbol_parenthesizer(
+                        m,
+                        PP_S188.get().clone(),
+                        false,
+                    )
+                    .map(drop)
+                },
+                &|m: &mut ParenthesizerM<'_>| -> Result<(), Exception> {
+                    lean_calls::lean::parser::extra::non_reserved_symbol_parenthesizer(
+                        m,
+                        PP_S189.get().clone(),
+                        false,
+                    )
+                    .map(drop)
+                },
             )
-            .map(drop)
         }?;
-        lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S11.get().clone()).map(drop)
+        lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S13.get().clone()).map(drop)
     }
 }
 
-static PP_C734: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c734));
+static PP_C659: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c659));
 
-fn pp_c735(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+fn pp_c660(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
         m,
         PP_N99.get().clone(),
         Nat::small(1024),
-        PP_C734.get().clone(),
+        PP_C659.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C735: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c735));
+static PP_C660: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c660));
 
-fn pp_c736(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+fn pp_c661(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
         m,
-        PP_C731.get().clone(),
-        PP_C735.get().clone(),
+        PP_C658.get().clone(),
+        PP_C660.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C736: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c736));
+static PP_C661: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c661));
 
-fn pp_c737(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c662(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::mk_antiquot_formatter(
         m,
         PP_S190.get().clone(),
@@ -12258,38 +11923,38 @@ fn pp_c737(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     .map(drop)
 }
 
-static PP_C737: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c737));
+static PP_C662: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c662));
 
-fn pp_c738(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c663(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::symbol_formatter(m, PP_S191.get().clone()).map(drop)
 }
 
-static PP_C738: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c738));
+static PP_C663: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c663));
 
-fn pp_c739(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c664(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::leading_node_formatter(
         m,
         PP_N100.get().clone(),
         &Nat::small(1024),
-        PP_C738.get().clone(),
+        PP_C663.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C739: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c739));
+static PP_C664: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c664));
 
-fn pp_c740(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c665(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
         m,
-        PP_C737.get().clone(),
-        PP_C739.get().clone(),
+        PP_C662.get().clone(),
+        PP_C664.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C740: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c740));
+static PP_C665: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c665));
 
-fn pp_c741(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c666(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::mk_antiquot_formatter(
         m,
         PP_S192.get().clone(),
@@ -12300,9 +11965,9 @@ fn pp_c741(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     .map(drop)
 }
 
-static PP_C741: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c741));
+static PP_C666: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c666));
 
-fn pp_c742(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c667(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     {
         {
             {
@@ -12312,59 +11977,59 @@ fn pp_c742(m: &mut FormatterM<'_>) -> Result<(), Exception> {
                             {
                                 lean_calls::lean::parser::extra::optional_formatter(
                                     m,
-                                    PP_C109.get().clone(),
+                                    PP_C86.get().clone(),
                                 )
                                 .map(drop)?;
                                 command_opt_deriving_formatter(m)
                             }?;
                             lean_calls::lean::parser::extra::optional_formatter(
                                 m,
-                                PP_C111.get().clone(),
+                                PP_C88.get().clone(),
                             )
                             .map(drop)
                         }?;
-                        lean_calls::lean::parser::extra::many_formatter(m, PP_C112.get().clone())
+                        lean_calls::lean::parser::extra::many_formatter(m, PP_C89.get().clone())
                             .map(drop)
                     }?;
-                    lean_calls::lean::parser::extra::optional_formatter(m, PP_C115.get().clone())
+                    lean_calls::lean::parser::extra::optional_formatter(m, PP_C90.get().clone())
                         .map(drop)
                 }?;
-                lean_calls::lean::parser::extra::pp_indent_formatter(m, PP_C116.get().clone())
+                lean_calls::lean::parser::extra::pp_indent_formatter(m, PP_C91.get().clone())
                     .map(drop)
             }?;
-            lean_calls::lean::pretty_printer::formatter::recover_formatter(m, PP_C117.get().clone())
+            lean_calls::lean::pretty_printer::formatter::recover_formatter(m, PP_C92.get().clone())
                 .map(drop)
         }?;
         lean_calls::lean::parser::extra::symbol_formatter(m, PP_S193.get().clone()).map(drop)
     }
 }
 
-static PP_C742: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c742));
+static PP_C667: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c667));
 
-fn pp_c743(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c668(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::leading_node_formatter(
         m,
         PP_N101.get().clone(),
         &Nat::small(1024),
-        PP_C742.get().clone(),
+        PP_C667.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C743: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c743));
+static PP_C668: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c668));
 
-fn pp_c744(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c669(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
         m,
-        PP_C741.get().clone(),
-        PP_C743.get().clone(),
+        PP_C666.get().clone(),
+        PP_C668.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C744: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c744));
+static PP_C669: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c669));
 
-fn pp_c745(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c670(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::mk_antiquot_formatter(
         m,
         PP_S194.get().clone(),
@@ -12375,41 +12040,41 @@ fn pp_c745(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     .map(drop)
 }
 
-static PP_C745: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c745));
+static PP_C670: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c670));
 
-fn pp_c746(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c671(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     {
         lean_calls::lean::parser::extra::term_parser_formatter(m, &Nat::small(0)).map(drop)?;
         lean_calls::lean::parser::extra::symbol_formatter(m, PP_S195.get().clone()).map(drop)
     }
 }
 
-static PP_C746: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c746));
+static PP_C671: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c671));
 
-fn pp_c747(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c672(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::leading_node_formatter(
         m,
         PP_N102.get().clone(),
         &Nat::small(1024),
-        PP_C746.get().clone(),
+        PP_C671.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C747: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c747));
+static PP_C672: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c672));
 
-fn pp_c748(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c673(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
         m,
-        PP_C745.get().clone(),
-        PP_C747.get().clone(),
+        PP_C670.get().clone(),
+        PP_C672.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C748: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c748));
+static PP_C673: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c673));
 
-fn pp_c749(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c674(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::mk_antiquot_formatter(
         m,
         PP_S196.get().clone(),
@@ -12420,64 +12085,64 @@ fn pp_c749(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     .map(drop)
 }
 
-static PP_C749: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c749));
+static PP_C674: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c674));
 
-fn pp_c750(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c675(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     {
         {
-            lean_calls::lean::parser::extra::not_symbol_formatter(m, &PP_S50.get().clone())
+            lean_calls::lean::parser::extra::not_symbol_formatter(m, &PP_S52.get().clone())
                 .map(drop)?;
-            lean_calls::lean::parser::extra::not_symbol_formatter(m, &PP_S66.get().clone())
+            lean_calls::lean::parser::extra::not_symbol_formatter(m, &PP_S68.get().clone())
                 .map(drop)
         }?;
-        lean_calls::lean::parser::extra::symbol_formatter(m, PP_S77.get().clone()).map(drop)
+        lean_calls::lean::parser::extra::symbol_formatter(m, PP_S79.get().clone()).map(drop)
     }
 }
 
-static PP_C750: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c750));
+static PP_C675: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c675));
 
-fn pp_c751(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c676(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     {
         {
             command_deriving_classes_formatter(m)?;
-            lean_calls::lean::parser::extra::atomic_formatter(m, PP_C750.get().clone()).map(drop)
+            lean_calls::lean::parser::extra::atomic_formatter(m, PP_C675.get().clone()).map(drop)
         }?;
         lean_calls::lean::parser::extra::pp_line_formatter(m).map(drop)
     }
 }
 
-static PP_C751: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c751));
+static PP_C676: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c676));
 
-fn pp_c752(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::optional_formatter(m, PP_C751.get().clone()).map(drop)
+fn pp_c677(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::optional_formatter(m, PP_C676.get().clone()).map(drop)
 }
 
-static PP_C752: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c752));
+static PP_C677: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c677));
 
-fn pp_c753(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c678(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::leading_node_formatter(
         m,
         PP_N103.get().clone(),
         &Nat::small(1024),
-        PP_C752.get().clone(),
+        PP_C677.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C753: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c753));
+static PP_C678: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c678));
 
-fn pp_c754(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c679(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
         m,
-        PP_C749.get().clone(),
-        PP_C753.get().clone(),
+        PP_C674.get().clone(),
+        PP_C678.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C754: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c754));
+static PP_C679: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c679));
 
-fn pp_c755(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c680(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::mk_antiquot_formatter(
         m,
         PP_S197.get().clone(),
@@ -12488,18 +12153,18 @@ fn pp_c755(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     .map(drop)
 }
 
-static PP_C755: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c755));
+static PP_C680: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c680));
 
-fn pp_c756(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c681(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     {
         lean_calls::lean::parser::extra::symbol_formatter(m, PP_S198.get().clone()).map(drop)?;
         lean_calls::lean::parser::extra::pp_line_formatter(m).map(drop)
     }
 }
 
-static PP_C756: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c756));
+static PP_C681: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c681));
 
-fn pp_c757(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c682(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     {
         {
             lean_calls::lean::parser::extra::command_parser_formatter(m, &Nat::small(0))
@@ -12511,45 +12176,45 @@ fn pp_c757(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     }
 }
 
-static PP_C757: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c757));
+static PP_C682: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c682));
 
-fn pp_c758(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c683(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     {
         {
-            lean_calls::lean::parser::extra::pp_dedent_formatter(m, PP_C756.get().clone())
+            lean_calls::lean::parser::extra::pp_dedent_formatter(m, PP_C681.get().clone())
                 .map(drop)?;
-            lean_calls::lean::parser::extra::many1_formatter(m, PP_C757.get().clone()).map(drop)
+            lean_calls::lean::parser::extra::many1_formatter(m, PP_C682.get().clone()).map(drop)
         }?;
         lean_calls::lean::parser::extra::symbol_formatter(m, PP_S197.get().clone()).map(drop)
     }
 }
 
-static PP_C758: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c758));
+static PP_C683: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c683));
 
-fn pp_c759(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c684(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::leading_node_formatter(
         m,
         PP_N104.get().clone(),
         &Nat::small(1024),
-        PP_C758.get().clone(),
+        PP_C683.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C759: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c759));
+static PP_C684: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c684));
 
-fn pp_c760(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c685(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
         m,
-        PP_C755.get().clone(),
-        PP_C759.get().clone(),
+        PP_C680.get().clone(),
+        PP_C684.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C760: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c760));
+static PP_C685: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c685));
 
-fn pp_c761(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+fn pp_c686(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
         m,
         PP_S199.get().clone(),
@@ -12560,44 +12225,44 @@ fn pp_c761(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     .map(drop)
 }
 
-static PP_C761: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c761));
+static PP_C686: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c686));
 
-fn pp_c762(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+fn pp_c687(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     {
-        lean_calls::lean::parser::extra::many1_parenthesizer(m, PP_C73.get().clone()).map(drop)?;
+        lean_calls::lean::parser::extra::many1_parenthesizer(m, PP_C49.get().clone()).map(drop)?;
         lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S199.get().clone()).map(drop)
     }
 }
 
-static PP_C762: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c762));
+static PP_C687: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c687));
 
-fn pp_c763(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+fn pp_c688(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
         m,
         PP_N105.get().clone(),
         Nat::small(1024),
-        PP_C762.get().clone(),
+        PP_C687.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C763: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c763));
+static PP_C688: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c688));
 
-fn pp_c764(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+fn pp_c689(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
         m,
-        PP_C761.get().clone(),
-        PP_C763.get().clone(),
+        PP_C686.get().clone(),
+        PP_C688.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C764: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c764));
+static PP_C689: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c689));
 
-fn pp_c765(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+fn pp_c690(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
         m,
-        PP_S89.get().clone(),
+        PP_S91.get().clone(),
         PP_N41.get().clone(),
         true,
         false,
@@ -12605,41 +12270,41 @@ fn pp_c765(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     .map(drop)
 }
 
-static PP_C765: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c765));
+static PP_C690: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c690));
 
-fn pp_c766(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S89.get().clone()).map(drop)
+fn pp_c691(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S91.get().clone()).map(drop)
 }
 
-static PP_C766: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c766));
+static PP_C691: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c691));
 
-fn pp_c767(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+fn pp_c692(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
         m,
         PP_N41.get().clone(),
         Nat::small(1024),
-        PP_C766.get().clone(),
+        PP_C691.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C767: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c767));
+static PP_C692: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c692));
 
-fn pp_c768(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+fn pp_c693(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
         m,
-        PP_C765.get().clone(),
-        PP_C767.get().clone(),
+        PP_C690.get().clone(),
+        PP_C692.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C768: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c768));
+static PP_C693: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c693));
 
-fn pp_c769(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+fn pp_c694(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
         m,
-        PP_S87.get().clone(),
+        PP_S89.get().clone(),
         PP_N40.get().clone(),
         true,
         false,
@@ -12647,9 +12312,9 @@ fn pp_c769(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     .map(drop)
 }
 
-static PP_C769: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c769));
+static PP_C694: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c694));
 
-fn pp_c770(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+fn pp_c695(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     {
         {
             {
@@ -12657,47 +12322,47 @@ fn pp_c770(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
                     .map(drop)?;
                 lean_calls::lean::parser::extra::ident_parenthesizer(m).map(drop)
             }?;
-            lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S88.get().clone()).map(drop)
+            lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S90.get().clone()).map(drop)
         }?;
-        lean_calls::lean::parser::extra::optional_parenthesizer(m, PP_C93.get().clone()).map(drop)
+        lean_calls::lean::parser::extra::optional_parenthesizer(m, PP_C70.get().clone()).map(drop)
     }
 }
 
-static PP_C770: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c770));
+static PP_C695: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c695));
 
-fn pp_c771(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+fn pp_c696(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
         m,
         PP_N40.get().clone(),
         Nat::small(1024),
-        PP_C770.get().clone(),
+        PP_C695.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C771: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c771));
+static PP_C696: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c696));
 
-fn pp_c772(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+fn pp_c697(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
         m,
-        PP_C769.get().clone(),
-        PP_C771.get().clone(),
+        PP_C694.get().clone(),
+        PP_C696.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C772: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c772));
+static PP_C697: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c697));
 
-fn pp_c773(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+fn pp_c698(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::term::basic::type_spec_parenthesizer(m).map(drop)
 }
 
-static PP_C773: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c773));
+static PP_C698: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c698));
 
-fn pp_c774(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c699(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::mk_antiquot_formatter(
         m,
-        PP_S86.get().clone(),
+        PP_S88.get().clone(),
         PP_N39.get().clone(),
         true,
         false,
@@ -12705,23 +12370,23 @@ fn pp_c774(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     .map(drop)
 }
 
-static PP_C774: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c774));
+static PP_C699: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c699));
 
-fn pp_c775(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c700(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     command_def_type_spec_formatter(m)
 }
 
-static PP_C775: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c775));
+static PP_C700: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c700));
 
-fn pp_c776(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::many_formatter(m, PP_C286.get().clone()).map(drop)
+fn pp_c701(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::many_formatter(m, PP_C247.get().clone()).map(drop)
 }
 
-static PP_C776: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c776));
+static PP_C701: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c701));
 
-fn pp_c777(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c702(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     {
-        lean_calls::lean::parser::extra::optional_formatter(m, PP_C775.get().clone()).map(drop)?;
+        lean_calls::lean::parser::extra::optional_formatter(m, PP_C700.get().clone()).map(drop)?;
         lean_calls::lean::pretty_printer::formatter::with_forbiddens_formatter(
             m,
             &lean_obj::LArray::from_vec(vec![
@@ -12730,41 +12395,41 @@ fn pp_c777(m: &mut FormatterM<'_>) -> Result<(), Exception> {
                 PP_S4.get().clone(),
                 PP_S5.get().clone(),
             ]),
-            PP_C776.get().clone(),
+            PP_C701.get().clone(),
         )
         .map(drop)
     }
 }
 
-static PP_C777: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c777));
+static PP_C702: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c702));
 
-fn pp_c778(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c703(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::leading_node_formatter(
         m,
         PP_N39.get().clone(),
         &Nat::small(1024),
-        PP_C777.get().clone(),
+        PP_C702.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C778: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c778));
+static PP_C703: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c703));
 
-fn pp_c779(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c704(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
         m,
-        PP_C774.get().clone(),
-        PP_C778.get().clone(),
+        PP_C699.get().clone(),
+        PP_C703.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C779: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c779));
+static PP_C704: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c704));
 
-fn pp_c780(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c705(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::mk_antiquot_formatter(
         m,
-        PP_S85.get().clone(),
+        PP_S87.get().clone(),
         PP_N38.get().clone(),
         true,
         false,
@@ -12772,9 +12437,9 @@ fn pp_c780(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     .map(drop)
 }
 
-static PP_C780: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c780));
+static PP_C705: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c705));
 
-fn pp_c781(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c706(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     {
         {
             lean_calls::lean::parser::term::basic::bracketed_binder_formatter(m, false)
@@ -12785,53 +12450,53 @@ fn pp_c781(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     }
 }
 
-static PP_C781: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c781));
+static PP_C706: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c706));
 
-fn pp_c782(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c707(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     command_visibility_formatter(m)
 }
 
-static PP_C782: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c782));
+static PP_C707: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c707));
 
-fn pp_c783(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c708(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     {
         {
-            lean_calls::lean::parser::extra::many1_formatter(m, PP_C781.get().clone()).map(drop)?;
-            lean_calls::lean::parser::extra::symbol_formatter(m, PP_S85.get().clone()).map(drop)
+            lean_calls::lean::parser::extra::many1_formatter(m, PP_C706.get().clone()).map(drop)?;
+            lean_calls::lean::parser::extra::symbol_formatter(m, PP_S87.get().clone()).map(drop)
         }?;
-        lean_calls::lean::parser::extra::optional_formatter(m, PP_C782.get().clone()).map(drop)
+        lean_calls::lean::parser::extra::optional_formatter(m, PP_C707.get().clone()).map(drop)
     }
 }
 
-static PP_C783: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c783));
+static PP_C708: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c708));
 
-fn pp_c784(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c709(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::leading_node_formatter(
         m,
         PP_N38.get().clone(),
         &Nat::small(1024),
-        PP_C783.get().clone(),
+        PP_C708.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C784: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c784));
+static PP_C709: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c709));
 
-fn pp_c785(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c710(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
         m,
-        PP_C780.get().clone(),
-        PP_C784.get().clone(),
+        PP_C705.get().clone(),
+        PP_C709.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C785: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c785));
+static PP_C710: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c710));
 
-fn pp_c786(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c711(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::mk_antiquot_formatter(
         m,
-        PP_S84.get().clone(),
+        PP_S86.get().clone(),
         PP_N37.get().clone(),
         true,
         false,
@@ -12839,44 +12504,44 @@ fn pp_c786(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     .map(drop)
 }
 
-static PP_C786: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c786));
+static PP_C711: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c711));
 
-fn pp_c787(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c712(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     {
-        lean_calls::lean::parser::extra::many1_formatter(m, PP_C556.get().clone()).map(drop)?;
-        lean_calls::lean::parser::extra::symbol_formatter(m, PP_S84.get().clone()).map(drop)
+        lean_calls::lean::parser::extra::many1_formatter(m, PP_C491.get().clone()).map(drop)?;
+        lean_calls::lean::parser::extra::symbol_formatter(m, PP_S86.get().clone()).map(drop)
     }
 }
 
-static PP_C787: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c787));
+static PP_C712: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c712));
 
-fn pp_c788(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c713(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::leading_node_formatter(
         m,
         PP_N37.get().clone(),
         &Nat::small(1024),
-        PP_C787.get().clone(),
+        PP_C712.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C788: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c788));
+static PP_C713: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c713));
 
-fn pp_c789(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c714(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
         m,
-        PP_C786.get().clone(),
-        PP_C788.get().clone(),
+        PP_C711.get().clone(),
+        PP_C713.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C789: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c789));
+static PP_C714: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c714));
 
-fn pp_c790(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c715(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::mk_antiquot_formatter(
         m,
-        PP_S96.get().clone(),
+        PP_S98.get().clone(),
         PP_N45.get().clone(),
         true,
         false,
@@ -12884,41 +12549,41 @@ fn pp_c790(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     .map(drop)
 }
 
-static PP_C790: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c790));
+static PP_C715: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c715));
 
-fn pp_c791(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::symbol_formatter(m, PP_S97.get().clone()).map(drop)
+fn pp_c716(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::symbol_formatter(m, PP_S99.get().clone()).map(drop)
 }
 
-static PP_C791: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c791));
+static PP_C716: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c716));
 
-fn pp_c792(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c717(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::leading_node_formatter(
         m,
         PP_N45.get().clone(),
         &Nat::small(1024),
-        PP_C791.get().clone(),
+        PP_C716.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C792: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c792));
+static PP_C717: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c717));
 
-fn pp_c793(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c718(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
         m,
-        PP_C790.get().clone(),
-        PP_C792.get().clone(),
+        PP_C715.get().clone(),
+        PP_C717.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C793: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c793));
+static PP_C718: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c718));
 
-fn pp_c794(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+fn pp_c719(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
         m,
-        PP_S95.get().clone(),
+        PP_S97.get().clone(),
         PP_N44.get().clone(),
         true,
         false,
@@ -12926,44 +12591,44 @@ fn pp_c794(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     .map(drop)
 }
 
-static PP_C794: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c794));
+static PP_C719: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c719));
 
-fn pp_c795(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+fn pp_c720(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     {
         lean_calls::lean::parser::term::basic::type_spec_parenthesizer(m).map(drop)?;
-        lean_calls::lean::parser::extra::many_parenthesizer(m, PP_C249.get().clone()).map(drop)
+        lean_calls::lean::parser::extra::many_parenthesizer(m, PP_C220.get().clone()).map(drop)
     }
 }
 
-static PP_C795: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c795));
+static PP_C720: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c720));
 
-fn pp_c796(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+fn pp_c721(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
         m,
         PP_N44.get().clone(),
         Nat::small(1024),
-        PP_C795.get().clone(),
+        PP_C720.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C796: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c796));
+static PP_C721: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c721));
 
-fn pp_c797(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+fn pp_c722(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
         m,
-        PP_C794.get().clone(),
-        PP_C796.get().clone(),
+        PP_C719.get().clone(),
+        PP_C721.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C797: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c797));
+static PP_C722: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c722));
 
-fn pp_c798(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c723(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::mk_antiquot_formatter(
         m,
-        PP_S91.get().clone(),
+        PP_S93.get().clone(),
         PP_N42.get().clone(),
         true,
         false,
@@ -12971,44 +12636,44 @@ fn pp_c798(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     .map(drop)
 }
 
-static PP_C798: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c798));
+static PP_C723: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c723));
 
-fn pp_c799(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c724(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     {
         lean_calls::lean::parser::extra::raw_ident_formatter(m).map(drop)?;
-        lean_calls::lean::parser::extra::symbol_formatter(m, PP_S92.get().clone()).map(drop)
+        lean_calls::lean::parser::extra::symbol_formatter(m, PP_S94.get().clone()).map(drop)
     }
 }
 
-static PP_C799: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c799));
+static PP_C724: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c724));
 
-fn pp_c800(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c725(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::leading_node_formatter(
         m,
         PP_N42.get().clone(),
         &Nat::small(1024),
-        PP_C799.get().clone(),
+        PP_C724.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C800: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c800));
+static PP_C725: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c725));
 
-fn pp_c801(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c726(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
         m,
-        PP_C798.get().clone(),
-        PP_C800.get().clone(),
+        PP_C723.get().clone(),
+        PP_C725.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C801: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c801));
+static PP_C726: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c726));
 
-fn pp_c802(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c727(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::mk_antiquot_formatter(
         m,
-        PP_S93.get().clone(),
+        PP_S95.get().clone(),
         PP_N43.get().clone(),
         true,
         false,
@@ -13016,56 +12681,56 @@ fn pp_c802(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     .map(drop)
 }
 
-static PP_C802: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c802));
+static PP_C727: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c727));
 
-fn pp_c803(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c728(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     {
-        lean_calls::lean::parser::extra::symbol_formatter(m, PP_S94.get().clone()).map(drop)?;
+        lean_calls::lean::parser::extra::symbol_formatter(m, PP_S96.get().clone()).map(drop)?;
         lean_calls::lean::parser::extra::ident_formatter(m).map(drop)
     }
 }
 
-static PP_C803: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c803));
+static PP_C728: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c728));
 
-fn pp_c804(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c729(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     {
         {
-            lean_calls::lean::parser::extra::many1_formatter(m, PP_C556.get().clone()).map(drop)?;
-            lean_calls::lean::parser::extra::atomic_formatter(m, PP_C803.get().clone()).map(drop)
+            lean_calls::lean::parser::extra::many1_formatter(m, PP_C491.get().clone()).map(drop)?;
+            lean_calls::lean::parser::extra::atomic_formatter(m, PP_C728.get().clone()).map(drop)
         }?;
         lean_calls::lean::parser::extra::pp_space_formatter(m).map(drop)
     }
 }
 
-static PP_C804: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c804));
+static PP_C729: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c729));
 
-fn pp_c805(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c730(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::leading_node_formatter(
         m,
         PP_N43.get().clone(),
         &Nat::small(1024),
-        PP_C804.get().clone(),
+        PP_C729.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C805: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c805));
+static PP_C730: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c730));
 
-fn pp_c806(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c731(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
         m,
-        PP_C802.get().clone(),
-        PP_C805.get().clone(),
+        PP_C727.get().clone(),
+        PP_C730.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C806: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c806));
+static PP_C731: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c731));
 
-fn pp_c807(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c732(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::mk_antiquot_formatter(
         m,
-        PP_S90.get().clone(),
+        PP_S92.get().clone(),
         PP_N119.get().clone(),
         true,
         true,
@@ -13073,86 +12738,48 @@ fn pp_c807(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     .map(drop)
 }
 
-static PP_C807: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c807));
+static PP_C732: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c732));
 
-fn pp_c808(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    command_open_hiding_formatter(m)
-}
-
-static PP_C808: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c808));
-
-fn pp_c809(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    command_open_renaming_formatter(m)
-}
-
-static PP_C809: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c809));
-
-fn pp_c810(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    command_open_only_formatter(m)
-}
-
-static PP_C810: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c810));
-
-fn pp_c811(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    command_open_simple_formatter(m)
-}
-
-static PP_C811: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c811));
-
-fn pp_c812(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    command_open_scoped_formatter(m)
-}
-
-static PP_C812: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c812));
-
-fn pp_c813(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::formatter::orelse_formatter(
+fn pp_c733(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    slean_pp::formatter::orelse_formatter_with(
         m,
-        PP_C811.get().clone(),
-        PP_C812.get().clone(),
+        &|m: &mut FormatterM<'_>| -> Result<(), Exception> { command_open_hiding_formatter(m) },
+        &|m: &mut FormatterM<'_>| -> Result<(), Exception> {
+            slean_pp::formatter::orelse_formatter_with(
+                m,
+                &|m: &mut FormatterM<'_>| -> Result<(), Exception> {
+                    command_open_renaming_formatter(m)
+                },
+                &|m: &mut FormatterM<'_>| -> Result<(), Exception> {
+                    slean_pp::formatter::orelse_formatter_with(
+                        m,
+                        &|m: &mut FormatterM<'_>| -> Result<(), Exception> {
+                            command_open_only_formatter(m)
+                        },
+                        &|m: &mut FormatterM<'_>| -> Result<(), Exception> {
+                            slean_pp::formatter::orelse_formatter_with(
+                                m,
+                                &|m: &mut FormatterM<'_>| -> Result<(), Exception> {
+                                    command_open_simple_formatter(m)
+                                },
+                                &|m: &mut FormatterM<'_>| -> Result<(), Exception> {
+                                    command_open_scoped_formatter(m)
+                                },
+                            )
+                        },
+                    )
+                },
+            )
+        },
     )
-    .map(drop)
 }
 
-static PP_C813: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c813));
+static PP_C733: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c733));
 
-fn pp_c814(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::formatter::orelse_formatter(
-        m,
-        PP_C810.get().clone(),
-        PP_C813.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C814: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c814));
-
-fn pp_c815(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::formatter::orelse_formatter(
-        m,
-        PP_C809.get().clone(),
-        PP_C814.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C815: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c815));
-
-fn pp_c816(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::formatter::orelse_formatter(
-        m,
-        PP_C808.get().clone(),
-        PP_C815.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C816: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c816));
-
-fn pp_c817(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c734(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::mk_antiquot_formatter(
         m,
-        PP_S98.get().clone(),
+        PP_S100.get().clone(),
         PP_N46.get().clone(),
         true,
         false,
@@ -13160,41 +12787,41 @@ fn pp_c817(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     .map(drop)
 }
 
-static PP_C817: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c817));
+static PP_C734: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c734));
 
-fn pp_c818(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c735(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::term::match_alts_where_decls_formatter(m).map(drop)
 }
 
-static PP_C818: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c818));
+static PP_C735: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c735));
 
-fn pp_c819(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c736(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::leading_node_formatter(
         m,
         PP_N46.get().clone(),
         &Nat::small(1024),
-        PP_C818.get().clone(),
+        PP_C735.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C819: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c819));
+static PP_C736: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c736));
 
-fn pp_c820(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c737(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
         m,
-        PP_C817.get().clone(),
-        PP_C819.get().clone(),
+        PP_C734.get().clone(),
+        PP_C736.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C820: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c820));
+static PP_C737: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c737));
 
-fn pp_c821(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c738(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::mk_antiquot_formatter(
         m,
-        PP_S109.get().clone(),
+        PP_S111.get().clone(),
         PP_N53.get().clone(),
         true,
         false,
@@ -13202,82 +12829,82 @@ fn pp_c821(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     .map(drop)
 }
 
-static PP_C821: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c821));
+static PP_C738: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c738));
 
-fn pp_c822(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::symbol_formatter(m, PP_S110.get().clone()).map(drop)
+fn pp_c739(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::symbol_formatter(m, PP_S112.get().clone()).map(drop)
 }
 
-static PP_C822: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c822));
+static PP_C739: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c739));
 
-fn pp_c823(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::symbol_formatter(m, PP_S111.get().clone()).map(drop)
+fn pp_c740(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::symbol_formatter(m, PP_S113.get().clone()).map(drop)
 }
 
-static PP_C823: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c823));
+static PP_C740: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c740));
 
-fn pp_c824(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c741(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     {
         {
-            lean_calls::lean::parser::extra::symbol_formatter(m, PP_S112.get().clone())
+            lean_calls::lean::parser::extra::symbol_formatter(m, PP_S114.get().clone())
                 .map(drop)?;
             lean_calls::lean::parser::extra::non_reserved_symbol_formatter(
                 m,
-                PP_S47.get().clone(),
+                PP_S49.get().clone(),
                 false,
             )
             .map(drop)
         }?;
-        lean_calls::lean::parser::extra::symbol_formatter(m, PP_S48.get().clone()).map(drop)
+        lean_calls::lean::parser::extra::symbol_formatter(m, PP_S50.get().clone()).map(drop)
     }
 }
 
-static PP_C824: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c824));
+static PP_C741: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c741));
 
-fn pp_c825(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c742(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     {
         {
             {
-                lean_calls::lean::parser::extra::optional_formatter(m, PP_C822.get().clone())
+                lean_calls::lean::parser::extra::optional_formatter(m, PP_C739.get().clone())
                     .map(drop)?;
-                lean_calls::lean::parser::extra::optional_formatter(m, PP_C128.get().clone())
+                lean_calls::lean::parser::extra::optional_formatter(m, PP_C103.get().clone())
                     .map(drop)
             }?;
-            lean_calls::lean::parser::extra::optional_formatter(m, PP_C823.get().clone()).map(drop)
+            lean_calls::lean::parser::extra::optional_formatter(m, PP_C740.get().clone()).map(drop)
         }?;
-        lean_calls::lean::parser::extra::optional_formatter(m, PP_C824.get().clone()).map(drop)
+        lean_calls::lean::parser::extra::optional_formatter(m, PP_C741.get().clone()).map(drop)
     }
 }
 
-static PP_C825: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c825));
+static PP_C742: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c742));
 
-fn pp_c826(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c743(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::leading_node_formatter(
         m,
         PP_N53.get().clone(),
         &Nat::small(1024),
-        PP_C825.get().clone(),
+        PP_C742.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C826: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c826));
+static PP_C743: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c743));
 
-fn pp_c827(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c744(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
         m,
-        PP_C821.get().clone(),
-        PP_C826.get().clone(),
+        PP_C738.get().clone(),
+        PP_C743.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C827: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c827));
+static PP_C744: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c744));
 
-fn pp_c828(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+fn pp_c745(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
         m,
-        PP_S108.get().clone(),
+        PP_S110.get().clone(),
         PP_N52.get().clone(),
         true,
         false,
@@ -13285,15 +12912,15 @@ fn pp_c828(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     .map(drop)
 }
 
-static PP_C828: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c828));
+static PP_C745: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c745));
 
-fn pp_c829(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::many1_parenthesizer(m, PP_C249.get().clone()).map(drop)
+fn pp_c746(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::many1_parenthesizer(m, PP_C220.get().clone()).map(drop)
 }
 
-static PP_C829: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c829));
+static PP_C746: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c746));
 
-fn pp_c830(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+fn pp_c747(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     {
         {
             lean_calls::lean::pretty_printer::parenthesizer::with_forbiddens_parenthesizer(
@@ -13303,7 +12930,7 @@ fn pp_c830(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
                     PP_S4.get().clone(),
                     PP_S5.get().clone(),
                 ]),
-                PP_C829.get().clone(),
+                PP_C746.get().clone(),
             )
             .map(drop)?;
             lean_calls::lean::parser::extra::non_reserved_symbol_parenthesizer(
@@ -13317,19 +12944,1020 @@ fn pp_c830(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     }
 }
 
+static PP_C747: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c747));
+
+fn pp_c748(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::pp_indent_parenthesizer(m, PP_C747.get().clone()).map(drop)
+}
+
+static PP_C748: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c748));
+
+fn pp_c749(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
+        m,
+        PP_N52.get().clone(),
+        Nat::small(1024),
+        PP_C748.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C749: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c749));
+
+fn pp_c750(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
+        m,
+        PP_C745.get().clone(),
+        PP_C749.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C750: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c750));
+
+fn pp_c751(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::mk_antiquot_formatter(
+        m,
+        PP_S107.get().clone(),
+        PP_N50.get().clone(),
+        true,
+        false,
+    )
+    .map(drop)
+}
+
+static PP_C751: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c751));
+
+fn pp_c752(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::term::verso_comment_body_formatter(m).map(drop)
+}
+
+static PP_C752: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c752));
+
+fn pp_c753(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::term::comment_body_formatter(m).map(drop)
+}
+
+static PP_C753: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c753));
+
+fn pp_c754(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    {
+        {
+            lean_calls::lean::parser::extra::pp_line_formatter(m).map(drop)?;
+            lean_calls::lean::doc_string::parser::if_verso_module_docs_formatter(
+                m,
+                PP_C752.get().clone(),
+                PP_C753.get().clone(),
+            )
+            .map(drop)
+        }?;
+        lean_calls::lean::parser::term::doc_comment_open_formatter(m, PP_S108.get().clone())
+            .map(drop)
+    }
+}
+
+static PP_C754: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c754));
+
+fn pp_c755(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::pp_dedent_formatter(m, PP_C754.get().clone()).map(drop)
+}
+
+static PP_C755: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c755));
+
+fn pp_c756(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::leading_node_formatter(
+        m,
+        PP_N50.get().clone(),
+        &Nat::small(1024),
+        PP_C755.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C756: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c756));
+
+fn pp_c757(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
+        m,
+        PP_C751.get().clone(),
+        PP_C756.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C757: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c757));
+
+fn pp_c758(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::mk_antiquot_formatter(
+        m,
+        PP_S109.get().clone(),
+        PP_N51.get().clone(),
+        true,
+        false,
+    )
+    .map(drop)
+}
+
+static PP_C758: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c758));
+
+fn pp_c759(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    {
+        {
+            {
+                {
+                    lean_calls::lean::parser::term::match_alts_formatter(m, PP_C97.get().clone())
+                        .map(drop)?;
+                    lean_calls::lean::parser::extra::term_parser_formatter(m, &Nat::small(0))
+                        .map(drop)
+                }?;
+                lean_calls::lean::parser::extra::symbol_formatter(m, PP_S15.get().clone()).map(drop)
+            }?;
+            lean_calls::lean::parser::extra::ident_formatter(m).map(drop)
+        }?;
+        command_decl_modifiers_formatter(m, true)
+    }
+}
+
+static PP_C759: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c759));
+
+fn pp_c760(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::leading_node_formatter(
+        m,
+        PP_N51.get().clone(),
+        &Nat::small(1024),
+        PP_C759.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C760: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c760));
+
+fn pp_c761(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
+        m,
+        PP_C758.get().clone(),
+        PP_C760.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C761: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c761));
+
+fn pp_c762(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::mk_antiquot_formatter(
+        m,
+        PP_S106.get().clone(),
+        PP_N49.get().clone(),
+        true,
+        false,
+    )
+    .map(drop)
+}
+
+static PP_C762: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c762));
+
+fn pp_c763(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    {
+        lean_calls::lean::parser::extra::symbol_formatter(m, PP_S47.get().clone()).map(drop)?;
+        lean_calls::lean::parser::extra::symbol_formatter(m, PP_S58.get().clone()).map(drop)
+    }
+}
+
+static PP_C763: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c763));
+
+fn pp_c764(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::group_formatter(m, PP_C763.get().clone()).map(drop)
+}
+
+static PP_C764: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c764));
+
+fn pp_c765(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    {
+        {
+            {
+                {
+                    {
+                        command_opt_deriving_formatter(m)?;
+                        lean_calls::lean::parser::extra::many_formatter(m, PP_C89.get().clone())
+                            .map(drop)
+                    }?;
+                    lean_calls::lean::parser::extra::optional_formatter(m, PP_C90.get().clone())
+                        .map(drop)
+                }?;
+                lean_calls::lean::parser::extra::pp_indent_formatter(m, PP_C91.get().clone())
+                    .map(drop)
+            }?;
+            lean_calls::lean::pretty_printer::formatter::recover_formatter(m, PP_C92.get().clone())
+                .map(drop)
+        }?;
+        lean_calls::lean::parser::extra::atomic_formatter(m, PP_C764.get().clone()).map(drop)
+    }
+}
+
+static PP_C765: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c765));
+
+fn pp_c766(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::leading_node_formatter(
+        m,
+        PP_N49.get().clone(),
+        &Nat::small(1024),
+        PP_C765.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C766: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c766));
+
+fn pp_c767(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
+        m,
+        PP_C762.get().clone(),
+        PP_C766.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C767: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c767));
+
+fn pp_c768(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
+        m,
+        PP_S104.get().clone(),
+        PP_N48.get().clone(),
+        true,
+        false,
+    )
+    .map(drop)
+}
+
+static PP_C768: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c768));
+
+fn pp_c769(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S105.get().clone()).map(drop)
+}
+
+static PP_C769: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c769));
+
+fn pp_c770(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
+        m,
+        PP_N48.get().clone(),
+        Nat::small(1024),
+        PP_C769.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C770: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c770));
+
+fn pp_c771(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
+        m,
+        PP_C768.get().clone(),
+        PP_C770.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C771: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c771));
+
+fn pp_c772(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
+        m,
+        PP_S101.get().clone(),
+        PP_N47.get().clone(),
+        true,
+        false,
+    )
+    .map(drop)
+}
+
+static PP_C772: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c772));
+
+fn pp_c773(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    {
+        {
+            {
+                lean_calls::lean::parser::extra::ident_parenthesizer(m).map(drop)?;
+                lean_calls::lean::pretty_printer::parenthesizer::check_col_gt_parenthesizer(m)
+                    .map(drop)
+            }?;
+            lean_calls::lean::parser::extra::unicode_symbol_parenthesizer(
+                m,
+                PP_S102.get().clone(),
+                PP_S103.get().clone(),
+                false,
+            )
+            .map(drop)
+        }?;
+        lean_calls::lean::parser::extra::ident_parenthesizer(m).map(drop)
+    }
+}
+
+static PP_C773: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c773));
+
+fn pp_c774(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
+        m,
+        PP_N47.get().clone(),
+        Nat::small(1024),
+        PP_C773.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C774: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c774));
+
+fn pp_c775(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
+        m,
+        PP_C772.get().clone(),
+        PP_C774.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C775: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c775));
+
+fn pp_c776(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
+        m,
+        PP_S178.get().clone(),
+        PP_N94.get().clone(),
+        true,
+        false,
+    )
+    .map(drop)
+}
+
+static PP_C776: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c776));
+
+fn pp_c777(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S179.get().clone()).map(drop)
+}
+
+static PP_C777: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c777));
+
+fn pp_c778(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
+        m,
+        PP_N94.get().clone(),
+        Nat::small(1024),
+        PP_C777.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C778: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c778));
+
+fn pp_c779(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
+        m,
+        PP_C776.get().clone(),
+        PP_C778.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C779: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c779));
+
+fn pp_c780(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::mk_antiquot_formatter(
+        m,
+        PP_S177.get().clone(),
+        PP_N93.get().clone(),
+        true,
+        false,
+    )
+    .map(drop)
+}
+
+static PP_C780: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c780));
+
+fn pp_c781(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::leading_node_formatter(
+        m,
+        PP_N93.get().clone(),
+        &Nat::small(1024),
+        PP_C739.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C781: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c781));
+
+fn pp_c782(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
+        m,
+        PP_C780.get().clone(),
+        PP_C781.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C782: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c782));
+
+fn pp_c783(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::mk_antiquot_formatter(
+        m,
+        PP_S162.get().clone(),
+        PP_N92.get().clone(),
+        true,
+        false,
+    )
+    .map(drop)
+}
+
+static PP_C783: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c783));
+
+fn pp_c784(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::symbol_formatter(m, PP_S176.get().clone()).map(drop)
+}
+
+static PP_C784: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c784));
+
+fn pp_c785(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::leading_node_formatter(
+        m,
+        PP_N92.get().clone(),
+        &Nat::small(1024),
+        PP_C784.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C785: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c785));
+
+fn pp_c786(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
+        m,
+        PP_C783.get().clone(),
+        PP_C785.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C786: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c786));
+
+fn pp_c787(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
+        m,
+        PP_S174.get().clone(),
+        PP_N91.get().clone(),
+        true,
+        false,
+    )
+    .map(drop)
+}
+
+static PP_C787: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c787));
+
+fn pp_c788(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    {
+        lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S175.get().clone())
+            .map(drop)?;
+        command_decl_modifiers_parenthesizer(m, true)
+    }
+}
+
+static PP_C788: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c788));
+
+fn pp_c789(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    {
+        {
+            lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S83.get().clone())
+                .map(drop)?;
+            lean_calls::lean::parser::extra::without_position_parenthesizer(
+                m,
+                PP_C111.get().clone(),
+            )
+            .map(drop)
+        }?;
+        lean_calls::lean::pretty_printer::parenthesizer::atomic_parenthesizer(
+            m,
+            PP_C788.get().clone(),
+        )
+        .map(drop)
+    }
+}
+
+static PP_C789: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c789));
+
+fn pp_c790(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
+        m,
+        PP_N91.get().clone(),
+        Nat::small(1024),
+        PP_C789.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C790: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c790));
+
+fn pp_c791(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
+        m,
+        PP_C787.get().clone(),
+        PP_C790.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C791: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c791));
+
+fn pp_c792(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
+        m,
+        PP_S171.get().clone(),
+        PP_N90.get().clone(),
+        true,
+        false,
+    )
+    .map(drop)
+}
+
+static PP_C792: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c792));
+
+fn pp_c793(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    {
+        {
+            lean_calls::lean::parser::extra::non_reserved_symbol_parenthesizer(
+                m,
+                PP_S172.get().clone(),
+                false,
+            )
+            .map(drop)?;
+            lean_calls::lean::parser::extra::non_reserved_symbol_parenthesizer(
+                m,
+                PP_S173.get().clone(),
+                false,
+            )
+            .map(drop)
+        }?;
+        lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S13.get().clone()).map(drop)
+    }
+}
+
+static PP_C793: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c793));
+
+fn pp_c794(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
+        m,
+        PP_N90.get().clone(),
+        Nat::small(1024),
+        PP_C793.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C794: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c794));
+
+fn pp_c795(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
+        m,
+        PP_C792.get().clone(),
+        PP_C794.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C795: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c795));
+
+fn pp_c796(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
+        m,
+        PP_S170.get().clone(),
+        PP_N89.get().clone(),
+        true,
+        false,
+    )
+    .map(drop)
+}
+
+static PP_C796: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c796));
+
+fn pp_c797(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    {
+        lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S42.get().clone()).map(drop)?;
+        lean_calls::lean::parser::extra::ident_parenthesizer(m).map(drop)
+    }
+}
+
+static PP_C797: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c797));
+
+fn pp_c798(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    {
+        {
+            {
+                lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S17.get().clone())
+                    .map(drop)?;
+                lean_calls::lean::parser::extra::many1_parenthesizer(m, PP_C25.get().clone())
+                    .map(drop)
+            }?;
+            lean_calls::lean::pretty_printer::parenthesizer::atomic_parenthesizer(
+                m,
+                PP_C797.get().clone(),
+            )
+            .map(drop)
+        }?;
+        lean_calls::lean::parser::extra::pp_space_parenthesizer(m).map(drop)
+    }
+}
+
+static PP_C798: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c798));
+
+fn pp_c799(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
+        m,
+        PP_N89.get().clone(),
+        Nat::small(1024),
+        PP_C798.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C799: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c799));
+
+fn pp_c800(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
+        m,
+        PP_C796.get().clone(),
+        PP_C799.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C800: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c800));
+
+fn pp_c801(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
+        m,
+        PP_S16.get().clone(),
+        PP_N88.get().clone(),
+        true,
+        false,
+    )
+    .map(drop)
+}
+
+static PP_C801: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c801));
+
+fn pp_c802(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::command_parser_parenthesizer(m, Nat::small(0)).map(drop)
+}
+
+static PP_C802: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c802));
+
+fn pp_c803(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::parenthesizer::many1_unbox_parenthesizer(
+        m,
+        PP_C802.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C803: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c803));
+
+fn pp_c804(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::inc_quot_depth_parenthesizer(m, PP_C803.get().clone())
+        .map(drop)
+}
+
+static PP_C804: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c804));
+
+fn pp_c805(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    {
+        {
+            lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S17.get().clone())
+                .map(drop)?;
+            lean_calls::lean::parser::extra::without_position_parenthesizer(
+                m,
+                PP_C804.get().clone(),
+            )
+            .map(drop)
+        }?;
+        lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S18.get().clone()).map(drop)
+    }
+}
+
+static PP_C805: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c805));
+
+fn pp_c806(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
+        m,
+        PP_N88.get().clone(),
+        Nat::small(1024),
+        PP_C805.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C806: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c806));
+
+fn pp_c807(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
+        m,
+        PP_C801.get().clone(),
+        PP_C806.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C807: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c807));
+
+fn pp_c808(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::mk_antiquot_formatter(
+        m,
+        PP_S168.get().clone(),
+        PP_N87.get().clone(),
+        true,
+        false,
+    )
+    .map(drop)
+}
+
+static PP_C808: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c808));
+
+fn pp_c809(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    {
+        {
+            lean_calls::lean::parser::extra::optional_formatter(m, PP_C354.get().clone())
+                .map(drop)?;
+            lean_calls::lean::parser::extra::pp_indent_formatter(m, PP_C91.get().clone()).map(drop)
+        }?;
+        lean_calls::lean::parser::extra::many1_formatter(m, PP_C58.get().clone()).map(drop)
+    }
+}
+
+static PP_C809: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c809));
+
+fn pp_c810(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    {
+        lean_calls::lean::parser::extra::symbol_formatter(m, PP_S169.get().clone()).map(drop)?;
+        command_decl_modifiers_formatter(m, true)
+    }
+}
+
+static PP_C810: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c810));
+
+fn pp_c811(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    {
+        {
+            lean_calls::lean::parser::extra::symbol_formatter(m, PP_S17.get().clone()).map(drop)?;
+            lean_calls::lean::parser::extra::without_position_formatter(m, PP_C809.get().clone())
+                .map(drop)
+        }?;
+        lean_calls::lean::parser::extra::atomic_formatter(m, PP_C810.get().clone()).map(drop)
+    }
+}
+
+static PP_C811: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c811));
+
+fn pp_c812(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::leading_node_formatter(
+        m,
+        PP_N87.get().clone(),
+        &Nat::small(1024),
+        PP_C811.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C812: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c812));
+
+fn pp_c813(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
+        m,
+        PP_C808.get().clone(),
+        PP_C812.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C813: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c813));
+
+fn pp_c814(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::mk_antiquot_formatter(
+        m,
+        PP_S165.get().clone(),
+        PP_N86.get().clone(),
+        true,
+        false,
+    )
+    .map(drop)
+}
+
+static PP_C814: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c814));
+
+fn pp_c815(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::symbol_formatter(m, PP_S166.get().clone()).map(drop)
+}
+
+static PP_C815: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c815));
+
+fn pp_c816(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    {
+        lean_calls::lean::parser::extra::optional_formatter(m, PP_C815.get().clone()).map(drop)?;
+        lean_calls::lean::parser::extra::symbol_formatter(m, PP_S167.get().clone()).map(drop)
+    }
+}
+
+static PP_C816: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c816));
+
+fn pp_c817(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::leading_node_formatter(
+        m,
+        PP_N86.get().clone(),
+        &Nat::small(1024),
+        PP_C816.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C817: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c817));
+
+fn pp_c818(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
+        m,
+        PP_C814.get().clone(),
+        PP_C817.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C818: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c818));
+
+fn pp_c819(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
+        m,
+        PP_S180.get().clone(),
+        PP_N95.get().clone(),
+        true,
+        false,
+    )
+    .map(drop)
+}
+
+static PP_C819: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c819));
+
+fn pp_c820(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    {
+        {
+            lean_calls::lean::parser::extra::with_forbidden_parenthesizer(
+                m,
+                &PP_S5.get().clone(),
+                PP_C121.get().clone(),
+            )
+            .map(drop)?;
+            lean_calls::lean::parser::extra::non_reserved_symbol_parenthesizer(
+                m,
+                PP_S4.get().clone(),
+                false,
+            )
+            .map(drop)
+        }?;
+        lean_calls::lean::parser::extra::pp_line_parenthesizer(m).map(drop)
+    }
+}
+
+static PP_C820: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c820));
+
+fn pp_c821(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::pp_indent_parenthesizer(m, PP_C820.get().clone()).map(drop)
+}
+
+static PP_C821: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c821));
+
+fn pp_c822(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
+        m,
+        PP_N95.get().clone(),
+        Nat::small(1024),
+        PP_C821.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C822: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c822));
+
+fn pp_c823(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
+        m,
+        PP_C819.get().clone(),
+        PP_C822.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C823: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c823));
+
+fn pp_c824(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
+        m,
+        PP_S200.get().clone(),
+        PP_N106.get().clone(),
+        true,
+        false,
+    )
+    .map(drop)
+}
+
+static PP_C824: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c824));
+
+fn pp_c825(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    command_decl_val_simple_parenthesizer(m)
+}
+
+static PP_C825: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c825));
+
+fn pp_c826(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    {
+        {
+            {
+                lean_calls::lean::parser::extra::optional_parenthesizer(m, PP_C825.get().clone())
+                    .map(drop)?;
+                lean_calls::lean::parser::extra::pp_indent_parenthesizer(m, PP_C146.get().clone())
+                    .map(drop)
+            }?;
+            lean_calls::lean::pretty_printer::parenthesizer::recover_parenthesizer(
+                m,
+                PP_C270.get().clone(),
+            )
+            .map(drop)
+        }?;
+        lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S201.get().clone()).map(drop)
+    }
+}
+
+static PP_C826: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c826));
+
+fn pp_c827(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
+        m,
+        PP_N106.get().clone(),
+        Nat::small(1024),
+        PP_C826.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C827: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c827));
+
+fn pp_c828(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
+        m,
+        PP_C824.get().clone(),
+        PP_C827.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C828: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c828));
+
+fn pp_c829(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
+        m,
+        PP_S202.get().clone(),
+        PP_N107.get().clone(),
+        true,
+        false,
+    )
+    .map(drop)
+}
+
+static PP_C829: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c829));
+
+fn pp_c830(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    {
+        {
+            lean_calls::lean::parser::extra::optional_parenthesizer(m, PP_C49.get().clone())
+                .map(drop)?;
+            lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S202.get().clone())
+                .map(drop)
+        }?;
+        command_section_header_parenthesizer(m)
+    }
+}
+
 static PP_C830: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c830));
 
 fn pp_c831(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::pp_indent_parenthesizer(m, PP_C830.get().clone()).map(drop)
+    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
+        m,
+        PP_N107.get().clone(),
+        Nat::small(1024),
+        PP_C830.get().clone(),
+    )
+    .map(drop)
 }
 
 static PP_C831: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c831));
 
 fn pp_c832(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
+    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
         m,
-        PP_N52.get().clone(),
-        Nat::small(1024),
+        PP_C829.get().clone(),
         PP_C831.get().clone(),
     )
     .map(drop)
@@ -13338,82 +13966,108 @@ fn pp_c832(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
 static PP_C832: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c832));
 
 fn pp_c833(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
+    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
         m,
-        PP_C828.get().clone(),
-        PP_C832.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C833: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c833));
-
-fn pp_c834(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_formatter(
-        m,
-        PP_S105.get().clone(),
-        PP_N50.get().clone(),
+        PP_S203.get().clone(),
+        PP_N108.get().clone(),
         true,
         false,
     )
     .map(drop)
 }
 
-static PP_C834: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c834));
+static PP_C833: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c833));
 
-fn pp_c835(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::term::verso_comment_body_formatter(m).map(drop)
-}
-
-static PP_C835: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c835));
-
-fn pp_c836(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::term::comment_body_formatter(m).map(drop)
-}
-
-static PP_C836: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c836));
-
-fn pp_c837(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c834(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     {
-        {
-            lean_calls::lean::parser::extra::pp_line_formatter(m).map(drop)?;
-            lean_calls::lean::doc_string::parser::if_verso_module_docs_formatter(
-                m,
-                PP_C835.get().clone(),
-                PP_C836.get().clone(),
-            )
-            .map(drop)
-        }?;
-        lean_calls::lean::parser::term::doc_comment_open_formatter(m, PP_S106.get().clone())
-            .map(drop)
+        lean_calls::lean::parser::extra::ident_parenthesizer(m).map(drop)?;
+        lean_calls::lean::parser::extra::pp_space_parenthesizer(m).map(drop)
     }
 }
 
-static PP_C837: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c837));
+static PP_C834: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c834));
 
-fn pp_c838(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::pp_dedent_formatter(m, PP_C837.get().clone()).map(drop)
+fn pp_c835(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    slean_pp::parenthesizer::orelse_parenthesizer_with(
+        m,
+        &|m: &mut ParenthesizerM<'_>| -> Result<(), Exception> {
+            command_erase_attr_parenthesizer(m)
+        },
+        &|m: &mut ParenthesizerM<'_>| -> Result<(), Exception> {
+            lean_calls::lean::parser::term::attr_instance_parenthesizer(m).map(drop)
+        },
+    )
 }
 
-static PP_C838: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c838));
+static PP_C835: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c835));
 
-fn pp_c839(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::leading_node_formatter(
+fn pp_c836(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::sep_by1_parenthesizer(
         m,
-        PP_N50.get().clone(),
-        &Nat::small(1024),
+        PP_C835.get().clone(),
+        PP_S1.get().clone(),
+        PP_C191.get().clone(),
+        false,
+    )
+    .map(drop)
+}
+
+static PP_C836: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c836));
+
+fn pp_c837(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    {
+        {
+            {
+                {
+                    lean_calls::lean::parser::extra::many1_parenthesizer(m, PP_C834.get().clone())
+                        .map(drop)?;
+                    lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S29.get().clone())
+                        .map(drop)
+                }?;
+                lean_calls::lean::parser::extra::without_position_parenthesizer(
+                    m,
+                    PP_C836.get().clone(),
+                )
+                .map(drop)
+            }?;
+            lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S30.get().clone()).map(drop)
+        }?;
+        lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S204.get().clone()).map(drop)
+    }
+}
+
+static PP_C837: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c837));
+
+fn pp_c838(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
+        m,
+        PP_N108.get().clone(),
+        Nat::small(1024),
+        PP_C837.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C838: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c838));
+
+fn pp_c839(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
+        m,
+        PP_C833.get().clone(),
         PP_C838.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C839: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c839));
+static PP_C839: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c839));
 
 fn pp_c840(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
+    lean_calls::lean::parser::extra::mk_antiquot_formatter(
         m,
-        PP_C834.get().clone(),
-        PP_C839.get().clone(),
+        PP_S205.get().clone(),
+        PP_N109.get().clone(),
+        true,
+        false,
     )
     .map(drop)
 }
@@ -13421,12 +14075,11 @@ fn pp_c840(m: &mut FormatterM<'_>) -> Result<(), Exception> {
 static PP_C840: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c840));
 
 fn pp_c841(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_formatter(
+    lean_calls::lean::parser::extra::leading_node_formatter(
         m,
-        PP_S107.get().clone(),
-        PP_N51.get().clone(),
-        true,
-        false,
+        PP_N109.get().clone(),
+        &Nat::small(1024),
+        PP_C740.get().clone(),
     )
     .map(drop)
 }
@@ -13434,129 +14087,115 @@ fn pp_c841(m: &mut FormatterM<'_>) -> Result<(), Exception> {
 static PP_C841: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c841));
 
 fn pp_c842(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    {
-        {
-            {
-                {
-                    lean_calls::lean::parser::term::match_alts_formatter(m, PP_C122.get().clone())
-                        .map(drop)?;
-                    lean_calls::lean::parser::extra::term_parser_formatter(m, &Nat::small(0))
-                        .map(drop)
-                }?;
-                lean_calls::lean::parser::extra::symbol_formatter(m, PP_S13.get().clone()).map(drop)
-            }?;
-            lean_calls::lean::parser::extra::ident_formatter(m).map(drop)
-        }?;
-        command_decl_modifiers_formatter(m, true)
-    }
+    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
+        m,
+        PP_C840.get().clone(),
+        PP_C841.get().clone(),
+    )
+    .map(drop)
 }
 
 static PP_C842: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c842));
 
-fn pp_c843(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::leading_node_formatter(
+fn pp_c843(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
         m,
-        PP_N51.get().clone(),
-        &Nat::small(1024),
-        PP_C842.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C843: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c843));
-
-fn pp_c844(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
-        m,
-        PP_C841.get().clone(),
-        PP_C843.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C844: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c844));
-
-fn pp_c845(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_formatter(
-        m,
-        PP_S104.get().clone(),
-        PP_N49.get().clone(),
+        PP_S206.get().clone(),
+        PP_N110.get().clone(),
         true,
         false,
     )
     .map(drop)
 }
 
-static PP_C845: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c845));
+static PP_C843: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c843));
 
-fn pp_c846(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    {
-        lean_calls::lean::parser::extra::symbol_formatter(m, PP_S45.get().clone()).map(drop)?;
-        lean_calls::lean::parser::extra::symbol_formatter(m, PP_S56.get().clone()).map(drop)
-    }
-}
-
-static PP_C846: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c846));
-
-fn pp_c847(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::group_formatter(m, PP_C846.get().clone()).map(drop)
-}
-
-static PP_C847: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c847));
-
-fn pp_c848(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c844(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     {
         {
             {
-                {
-                    {
-                        command_opt_deriving_formatter(m)?;
-                        lean_calls::lean::parser::extra::many_formatter(m, PP_C112.get().clone())
-                            .map(drop)
-                    }?;
-                    lean_calls::lean::parser::extra::optional_formatter(m, PP_C115.get().clone())
-                        .map(drop)
-                }?;
-                lean_calls::lean::parser::extra::pp_indent_formatter(m, PP_C116.get().clone())
-                    .map(drop)
+                lean_calls::lean::parser::extra::str_lit_parenthesizer(m).map(drop)?;
+                lean_calls::lean::parser::extra::ident_parenthesizer(m).map(drop)
             }?;
-            lean_calls::lean::pretty_printer::formatter::recover_formatter(m, PP_C117.get().clone())
+            lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S207.get().clone())
                 .map(drop)
         }?;
-        lean_calls::lean::parser::extra::atomic_formatter(m, PP_C847.get().clone()).map(drop)
+        lean_calls::lean::parser::extra::optional_parenthesizer(m, PP_C539.get().clone()).map(drop)
     }
 }
 
-static PP_C848: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c848));
+static PP_C844: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c844));
 
-fn pp_c849(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::leading_node_formatter(
+fn pp_c845(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
         m,
-        PP_N49.get().clone(),
-        &Nat::small(1024),
+        PP_N110.get().clone(),
+        Nat::small(1024),
+        PP_C844.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C845: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c845));
+
+fn pp_c846(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
+        m,
+        PP_C843.get().clone(),
+        PP_C845.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C846: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c846));
+
+fn pp_c847(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
+        m,
+        PP_S208.get().clone(),
+        PP_N111.get().clone(),
+        true,
+        false,
+    )
+    .map(drop)
+}
+
+static PP_C847: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c847));
+
+fn pp_c848(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S209.get().clone()).map(drop)
+}
+
+static PP_C848: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c848));
+
+fn pp_c849(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
+        m,
+        PP_N111.get().clone(),
+        Nat::small(1024),
         PP_C848.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C849: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c849));
+static PP_C849: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c849));
 
-fn pp_c850(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
+fn pp_c850(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
         m,
-        PP_C845.get().clone(),
+        PP_C847.get().clone(),
         PP_C849.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C850: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c850));
+static PP_C850: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c850));
 
 fn pp_c851(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
         m,
-        PP_S102.get().clone(),
-        PP_N48.get().clone(),
+        PP_S210.get().clone(),
+        PP_N112.get().clone(),
         true,
         false,
     )
@@ -13566,7 +14205,15 @@ fn pp_c851(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
 static PP_C851: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c851));
 
 fn pp_c852(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S103.get().clone()).map(drop)
+    {
+        {
+            lean_calls::lean::parser::extra::optional_parenthesizer(m, PP_C643.get().clone())
+                .map(drop)?;
+            lean_calls::lean::parser::extra::optional_parenthesizer(m, PP_C644.get().clone())
+                .map(drop)
+        }?;
+        lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S210.get().clone()).map(drop)
+    }
 }
 
 static PP_C852: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c852));
@@ -13574,7 +14221,7 @@ static PP_C852: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static
 fn pp_c853(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
         m,
-        PP_N48.get().clone(),
+        PP_N112.get().clone(),
         Nat::small(1024),
         PP_C852.get().clone(),
     )
@@ -13597,8 +14244,8 @@ static PP_C854: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static
 fn pp_c855(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
         m,
-        PP_S99.get().clone(),
-        PP_N47.get().clone(),
+        PP_S211.get().clone(),
+        PP_N113.get().clone(),
         true,
         false,
     )
@@ -13609,21 +14256,8 @@ static PP_C855: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static
 
 fn pp_c856(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     {
-        {
-            {
-                lean_calls::lean::parser::extra::ident_parenthesizer(m).map(drop)?;
-                lean_calls::lean::pretty_printer::parenthesizer::check_col_gt_parenthesizer(m)
-                    .map(drop)
-            }?;
-            lean_calls::lean::parser::extra::unicode_symbol_parenthesizer(
-                m,
-                PP_S100.get().clone(),
-                PP_S101.get().clone(),
-                false,
-            )
-            .map(drop)
-        }?;
-        lean_calls::lean::parser::extra::ident_parenthesizer(m).map(drop)
+        lean_calls::lean::parser::extra::many1_parenthesizer(m, PP_C25.get().clone()).map(drop)?;
+        lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S212.get().clone()).map(drop)
     }
 }
 
@@ -13632,7 +14266,7 @@ static PP_C856: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static
 fn pp_c857(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
         m,
-        PP_N47.get().clone(),
+        PP_N113.get().clone(),
         Nat::small(1024),
         PP_C856.get().clone(),
     )
@@ -13652,39 +14286,53 @@ fn pp_c858(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
 
 static PP_C858: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c858));
 
-fn pp_c859(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
+fn pp_c859(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::mk_antiquot_formatter(
         m,
-        PP_S178.get().clone(),
-        PP_N94.get().clone(),
+        PP_S64.get().clone(),
+        PP_N27.get().clone(),
         true,
         false,
     )
     .map(drop)
 }
 
-static PP_C859: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c859));
+static PP_C859: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c859));
 
-fn pp_c860(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S179.get().clone()).map(drop)
+fn pp_c860(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    {
+        {
+            {
+                {
+                    lean_calls::lean::parser::extra::symbol_formatter(m, PP_S17.get().clone())
+                        .map(drop)?;
+                    lean_calls::lean::parser::extra::many1_formatter(m, PP_C58.get().clone())
+                        .map(drop)
+                }?;
+                lean_calls::lean::parser::extra::symbol_formatter(m, PP_S42.get().clone()).map(drop)
+            }?;
+            lean_calls::lean::parser::extra::ident_formatter(m).map(drop)
+        }?;
+        lean_calls::lean::parser::extra::symbol_formatter(m, PP_S65.get().clone()).map(drop)
+    }
 }
 
-static PP_C860: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c860));
+static PP_C860: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c860));
 
-fn pp_c861(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
+fn pp_c861(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::leading_node_formatter(
         m,
-        PP_N94.get().clone(),
-        Nat::small(1024),
+        PP_N27.get().clone(),
+        &Nat::small(1024),
         PP_C860.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C861: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c861));
+static PP_C861: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c861));
 
-fn pp_c862(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
+fn pp_c862(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
         m,
         PP_C859.get().clone(),
         PP_C861.get().clone(),
@@ -13692,69 +14340,66 @@ fn pp_c862(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     .map(drop)
 }
 
-static PP_C862: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c862));
+static PP_C862: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c862));
 
-fn pp_c863(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_formatter(
+fn pp_c863(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
         m,
-        PP_S177.get().clone(),
-        PP_N93.get().clone(),
+        PP_S62.get().clone(),
+        PP_N26.get().clone(),
         true,
         false,
     )
     .map(drop)
 }
 
-static PP_C863: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c863));
+static PP_C863: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c863));
 
-fn pp_c864(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::leading_node_formatter(
-        m,
-        PP_N93.get().clone(),
-        &Nat::small(1024),
-        PP_C822.get().clone(),
-    )
-    .map(drop)
+fn pp_c864(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    {
+        lean_calls::lean::parser::extra::term_parser_parenthesizer(m, Nat::small(0)).map(drop)?;
+        lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S63.get().clone()).map(drop)
+    }
 }
 
-static PP_C864: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c864));
+static PP_C864: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c864));
 
-fn pp_c865(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
+fn pp_c865(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
         m,
-        PP_C863.get().clone(),
+        PP_N26.get().clone(),
+        Nat::small(1024),
         PP_C864.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C865: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c865));
+static PP_C865: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c865));
 
-fn pp_c866(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_formatter(
+fn pp_c866(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
         m,
-        PP_S162.get().clone(),
-        PP_N92.get().clone(),
-        true,
-        false,
+        PP_C863.get().clone(),
+        PP_C865.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C866: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c866));
+static PP_C866: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c866));
 
-fn pp_c867(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::symbol_formatter(m, PP_S176.get().clone()).map(drop)
+fn pp_c867(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    command_deriving_class_parenthesizer(m)
 }
 
-static PP_C867: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c867));
+static PP_C867: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c867));
 
 fn pp_c868(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::leading_node_formatter(
+    lean_calls::lean::parser::extra::mk_antiquot_formatter(
         m,
-        PP_N92.get().clone(),
-        &Nat::small(1024),
-        PP_C867.get().clone(),
+        PP_S60.get().clone(),
+        PP_N25.get().clone(),
+        true,
+        false,
     )
     .map(drop)
 }
@@ -13762,412 +14407,432 @@ fn pp_c868(m: &mut FormatterM<'_>) -> Result<(), Exception> {
 static PP_C868: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c868));
 
 fn pp_c869(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
-        m,
-        PP_C866.get().clone(),
-        PP_C868.get().clone(),
-    )
-    .map(drop)
+    {
+        {
+            lean_calls::lean::parser::extra::ident_formatter(m).map(drop)?;
+            lean_calls::lean::parser::extra::non_reserved_symbol_formatter(
+                m,
+                PP_S61.get().clone(),
+                false,
+            )
+            .map(drop)
+        }?;
+        lean_calls::lean::parser::extra::symbol_formatter(m, PP_S13.get().clone()).map(drop)
+    }
 }
 
 static PP_C869: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c869));
 
-fn pp_c870(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
+fn pp_c870(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::leading_node_formatter(
         m,
-        PP_S174.get().clone(),
-        PP_N91.get().clone(),
-        true,
-        false,
+        PP_N25.get().clone(),
+        &Nat::small(1024),
+        PP_C869.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C870: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c870));
+static PP_C870: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c870));
 
-fn pp_c871(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    {
-        lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S175.get().clone())
-            .map(drop)?;
-        command_decl_modifiers_parenthesizer(m, true)
-    }
-}
-
-static PP_C871: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c871));
-
-fn pp_c872(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    {
-        {
-            lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S81.get().clone())
-                .map(drop)?;
-            lean_calls::lean::parser::extra::without_position_parenthesizer(
-                m,
-                PP_C136.get().clone(),
-            )
-            .map(drop)
-        }?;
-        lean_calls::lean::pretty_printer::parenthesizer::atomic_parenthesizer(
-            m,
-            PP_C871.get().clone(),
-        )
-        .map(drop)
-    }
-}
-
-static PP_C872: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c872));
-
-fn pp_c873(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
+fn pp_c871(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
         m,
-        PP_N91.get().clone(),
-        Nat::small(1024),
-        PP_C872.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C873: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c873));
-
-fn pp_c874(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
-        m,
+        PP_C868.get().clone(),
         PP_C870.get().clone(),
-        PP_C873.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C874: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c874));
+static PP_C871: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c871));
 
-fn pp_c875(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
+fn pp_c872(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::mk_antiquot_formatter(
         m,
-        PP_S171.get().clone(),
-        PP_N90.get().clone(),
+        PP_S59.get().clone(),
+        PP_N24.get().clone(),
         true,
         false,
     )
     .map(drop)
 }
 
-static PP_C875: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c875));
+static PP_C872: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c872));
 
-fn pp_c876(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+fn pp_c873(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     {
         {
-            lean_calls::lean::parser::extra::non_reserved_symbol_parenthesizer(
+            lean_calls::lean::parser::extra::with_forbidden_formatter(
                 m,
-                PP_S172.get().clone(),
-                false,
+                &PP_S5.get().clone(),
+                PP_C443.get().clone(),
             )
             .map(drop)?;
-            lean_calls::lean::parser::extra::non_reserved_symbol_parenthesizer(
+            lean_calls::lean::parser::extra::non_reserved_symbol_formatter(
                 m,
-                PP_S173.get().clone(),
+                PP_S5.get().clone(),
                 false,
             )
             .map(drop)
         }?;
-        lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S11.get().clone()).map(drop)
+        lean_calls::lean::parser::extra::pp_line_formatter(m).map(drop)
     }
 }
 
-static PP_C876: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c876));
+static PP_C873: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c873));
 
-fn pp_c877(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
+fn pp_c874(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::pp_indent_formatter(m, PP_C873.get().clone()).map(drop)
+}
+
+static PP_C874: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c874));
+
+fn pp_c875(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::leading_node_formatter(
         m,
-        PP_N90.get().clone(),
-        Nat::small(1024),
-        PP_C876.get().clone(),
+        PP_N24.get().clone(),
+        &Nat::small(1024),
+        PP_C874.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C877: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c877));
+static PP_C875: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c875));
 
-fn pp_c878(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
+fn pp_c876(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
         m,
+        PP_C872.get().clone(),
         PP_C875.get().clone(),
-        PP_C877.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C878: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c878));
+static PP_C876: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c876));
 
-fn pp_c879(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
+fn pp_c877(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::mk_antiquot_formatter(
         m,
-        PP_S170.get().clone(),
-        PP_N89.get().clone(),
+        PP_S57.get().clone(),
+        PP_N23.get().clone(),
         true,
         false,
     )
     .map(drop)
 }
 
-static PP_C879: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c879));
+static PP_C877: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c877));
 
-fn pp_c880(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    {
-        lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S40.get().clone()).map(drop)?;
-        lean_calls::lean::parser::extra::ident_parenthesizer(m).map(drop)
-    }
+fn pp_c878(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::symbol_formatter(m, PP_S58.get().clone()).map(drop)
 }
 
-static PP_C880: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c880));
+static PP_C878: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c878));
 
-fn pp_c881(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    {
-        {
-            {
-                lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S15.get().clone())
-                    .map(drop)?;
-                lean_calls::lean::parser::extra::many1_parenthesizer(m, PP_C49.get().clone())
-                    .map(drop)
-            }?;
-            lean_calls::lean::pretty_printer::parenthesizer::atomic_parenthesizer(
-                m,
-                PP_C880.get().clone(),
-            )
-            .map(drop)
-        }?;
-        lean_calls::lean::parser::extra::pp_space_parenthesizer(m).map(drop)
-    }
-}
-
-static PP_C881: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c881));
-
-fn pp_c882(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
+fn pp_c879(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::leading_node_formatter(
         m,
-        PP_N89.get().clone(),
-        Nat::small(1024),
-        PP_C881.get().clone(),
+        PP_N23.get().clone(),
+        &Nat::small(1024),
+        PP_C878.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C882: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c882));
+static PP_C879: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c879));
 
-fn pp_c883(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
+fn pp_c880(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
         m,
+        PP_C877.get().clone(),
         PP_C879.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C880: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c880));
+
+fn pp_c881(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::mk_antiquot_formatter(
+        m,
+        PP_S71.get().clone(),
+        PP_N31.get().clone(),
+        true,
+        false,
+    )
+    .map(drop)
+}
+
+static PP_C881: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c881));
+
+fn pp_c882(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    {
+        lean_calls::lean::parser::extra::term_parser_formatter(m, &Nat::small(0)).map(drop)?;
+        lean_calls::lean::parser::extra::symbol_formatter(m, PP_S72.get().clone()).map(drop)
+    }
+}
+
+static PP_C882: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c882));
+
+fn pp_c883(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::leading_node_formatter(
+        m,
+        PP_N31.get().clone(),
+        &Nat::small(1024),
         PP_C882.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C883: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c883));
+static PP_C883: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c883));
 
-fn pp_c884(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
+fn pp_c884(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
         m,
-        PP_S14.get().clone(),
-        PP_N88.get().clone(),
-        true,
-        false,
+        PP_C881.get().clone(),
+        PP_C883.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C884: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c884));
+static PP_C884: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c884));
 
 fn pp_c885(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::command_parser_parenthesizer(m, Nat::small(0)).map(drop)
+    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
+        m,
+        PP_S69.get().clone(),
+        PP_N30.get().clone(),
+        true,
+        false,
+    )
+    .map(drop)
 }
 
 static PP_C885: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c885));
 
 fn pp_c886(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::many1_unbox_parenthesizer(
-        m,
-        PP_C885.get().clone(),
-    )
-    .map(drop)
+    {
+        {
+            {
+                {
+                    {
+                        lean_calls::lean::parser::extra::command_parser_parenthesizer(
+                            m,
+                            Nat::small(0),
+                        )
+                        .map(drop)?;
+                        lean_calls::lean::pretty_printer::parenthesizer::check_col_gt_parenthesizer(
+                            m,
+                        )
+                        .map(drop)
+                    }?;
+                    lean_calls::lean::parser::extra::pp_space_parenthesizer(m).map(drop)
+                }?;
+                lean_calls::lean::parser::extra::ident_parenthesizer(m).map(drop)
+            }?;
+            lean_calls::lean::pretty_printer::parenthesizer::check_col_gt_parenthesizer(m).map(drop)
+        }?;
+        lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S70.get().clone()).map(drop)
+    }
 }
 
 static PP_C886: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c886));
 
 fn pp_c887(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::inc_quot_depth_parenthesizer(m, PP_C886.get().clone())
-        .map(drop)
+    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
+        m,
+        PP_N30.get().clone(),
+        Nat::small(1024),
+        PP_C886.get().clone(),
+    )
+    .map(drop)
 }
 
 static PP_C887: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c887));
 
 fn pp_c888(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    {
-        {
-            lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S15.get().clone())
-                .map(drop)?;
-            lean_calls::lean::parser::extra::without_position_parenthesizer(
-                m,
-                PP_C887.get().clone(),
-            )
-            .map(drop)
-        }?;
-        lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S16.get().clone()).map(drop)
-    }
+    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
+        m,
+        PP_C885.get().clone(),
+        PP_C887.get().clone(),
+    )
+    .map(drop)
 }
 
 static PP_C888: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c888));
 
-fn pp_c889(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
-        m,
-        PP_N88.get().clone(),
-        Nat::small(1024),
-        PP_C888.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C889: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c889));
-
-fn pp_c890(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
-        m,
-        PP_C884.get().clone(),
-        PP_C889.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C890: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c890));
-
-fn pp_c891(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c889(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::mk_antiquot_formatter(
         m,
-        PP_S168.get().clone(),
-        PP_N87.get().clone(),
+        PP_S68.get().clone(),
+        PP_N29.get().clone(),
         true,
         false,
     )
     .map(drop)
+}
+
+static PP_C889: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c889));
+
+fn pp_c890(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    {
+        command_decl_id_formatter(m)?;
+        lean_calls::lean::parser::extra::pp_space_formatter(m).map(drop)
+    }
+}
+
+static PP_C890: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c890));
+
+fn pp_c891(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    {
+        {
+            {
+                {
+                    {
+                        command_decl_val_formatter(m)?;
+                        lean_calls::lean::parser::extra::pp_indent_formatter(
+                            m,
+                            PP_C413.get().clone(),
+                        )
+                        .map(drop)
+                    }?;
+                    lean_calls::lean::parser::extra::optional_formatter(m, PP_C890.get().clone())
+                        .map(drop)
+                }?;
+                command_opt_named_prio_formatter(m)
+            }?;
+            lean_calls::lean::parser::extra::symbol_formatter(m, PP_S68.get().clone()).map(drop)
+        }?;
+        lean_calls::lean::parser::term::attr_kind_formatter(m).map(drop)
+    }
 }
 
 static PP_C891: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c891));
 
 fn pp_c892(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    {
-        {
-            lean_calls::lean::parser::extra::optional_formatter(m, PP_C403.get().clone())
-                .map(drop)?;
-            lean_calls::lean::parser::extra::pp_indent_formatter(m, PP_C116.get().clone()).map(drop)
-        }?;
-        lean_calls::lean::parser::extra::many1_formatter(m, PP_C31.get().clone()).map(drop)
-    }
+    lean_calls::lean::parser::extra::leading_node_formatter(
+        m,
+        PP_N29.get().clone(),
+        &Nat::small(1024),
+        PP_C891.get().clone(),
+    )
+    .map(drop)
 }
 
 static PP_C892: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c892));
 
 fn pp_c893(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    {
-        lean_calls::lean::parser::extra::symbol_formatter(m, PP_S169.get().clone()).map(drop)?;
-        command_decl_modifiers_formatter(m, true)
-    }
+    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
+        m,
+        PP_C889.get().clone(),
+        PP_C892.get().clone(),
+    )
+    .map(drop)
 }
 
 static PP_C893: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c893));
 
 fn pp_c894(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    {
-        {
-            lean_calls::lean::parser::extra::symbol_formatter(m, PP_S15.get().clone()).map(drop)?;
-            lean_calls::lean::parser::extra::without_position_formatter(m, PP_C892.get().clone())
-                .map(drop)
-        }?;
-        lean_calls::lean::parser::extra::atomic_formatter(m, PP_C893.get().clone()).map(drop)
-    }
+    command_named_prio_formatter(m)
 }
 
 static PP_C894: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c894));
 
-fn pp_c895(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::leading_node_formatter(
+fn pp_c895(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
         m,
-        PP_N87.get().clone(),
-        &Nat::small(1024),
-        PP_C894.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C895: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c895));
-
-fn pp_c896(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
-        m,
-        PP_C891.get().clone(),
-        PP_C895.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C896: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c896));
-
-fn pp_c897(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_formatter(
-        m,
-        PP_S165.get().clone(),
-        PP_N86.get().clone(),
+        PP_S66.get().clone(),
+        PP_N28.get().clone(),
         true,
         false,
     )
     .map(drop)
 }
 
-static PP_C897: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c897));
+static PP_C895: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c895));
 
-fn pp_c898(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::symbol_formatter(m, PP_S166.get().clone()).map(drop)
-}
-
-static PP_C898: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c898));
-
-fn pp_c899(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c896(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     {
-        lean_calls::lean::parser::extra::optional_formatter(m, PP_C898.get().clone()).map(drop)?;
-        lean_calls::lean::parser::extra::symbol_formatter(m, PP_S167.get().clone()).map(drop)
+        {
+            {
+                {
+                    lean_calls::lean::parser::extra::with_set_option_value_parenthesizer(
+                        m,
+                        PP_C426.get().clone(),
+                    )
+                    .map(drop)?;
+                    command_option_value_parenthesizer(m)
+                }?;
+                lean_calls::lean::parser::extra::pp_space_parenthesizer(m).map(drop)
+            }?;
+            lean_calls::lean::parser::extra::ident_with_partial_trailing_dot_parenthesizer(m)
+                .map(drop)
+        }?;
+        lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S67.get().clone()).map(drop)
     }
 }
 
-static PP_C899: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c899));
+static PP_C896: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c896));
 
-fn pp_c900(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::leading_node_formatter(
+fn pp_c897(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
         m,
-        PP_N86.get().clone(),
-        &Nat::small(1024),
-        PP_C899.get().clone(),
+        PP_N28.get().clone(),
+        lean_calls::lean::parser::types::LEAD_PREC.get().clone(),
+        PP_C896.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C900: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c900));
+static PP_C897: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c897));
 
-fn pp_c901(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
+fn pp_c898(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
         m,
+        PP_C895.get().clone(),
         PP_C897.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C898: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c898));
+
+fn pp_c899(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
+        m,
+        PP_S157.get().clone(),
+        PP_N82.get().clone(),
+        true,
+        false,
+    )
+    .map(drop)
+}
+
+static PP_C899: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c899));
+
+fn pp_c900(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S157.get().clone()).map(drop)
+}
+
+static PP_C900: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c900));
+
+fn pp_c901(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
+        m,
+        PP_N82.get().clone(),
+        Nat::small(1024),
         PP_C900.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C901: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c901));
+static PP_C901: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c901));
 
 fn pp_c902(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
+    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
         m,
-        PP_S180.get().clone(),
-        PP_N95.get().clone(),
-        true,
-        false,
+        PP_C899.get().clone(),
+        PP_C901.get().clone(),
     )
     .map(drop)
 }
@@ -14175,49 +14840,52 @@ fn pp_c902(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
 static PP_C902: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c902));
 
 fn pp_c903(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    {
-        {
-            lean_calls::lean::parser::extra::with_forbidden_parenthesizer(
-                m,
-                &PP_S5.get().clone(),
-                PP_C146.get().clone(),
-            )
-            .map(drop)?;
-            lean_calls::lean::parser::extra::non_reserved_symbol_parenthesizer(
-                m,
-                PP_S4.get().clone(),
-                false,
-            )
-            .map(drop)
-        }?;
-        lean_calls::lean::parser::extra::pp_line_parenthesizer(m).map(drop)
-    }
+    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
+        m,
+        PP_S156.get().clone(),
+        PP_N81.get().clone(),
+        true,
+        false,
+    )
+    .map(drop)
 }
 
 static PP_C903: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c903));
 
 fn pp_c904(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::pp_indent_parenthesizer(m, PP_C903.get().clone()).map(drop)
+    lean_calls::lean::parser::term::where_decls_parenthesizer(m).map(drop)
 }
 
 static PP_C904: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c904));
 
 fn pp_c905(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
-        m,
-        PP_N95.get().clone(),
-        Nat::small(1024),
-        PP_C904.get().clone(),
-    )
-    .map(drop)
+    {
+        {
+            {
+                {
+                    lean_calls::lean::parser::extra::optional_parenthesizer(
+                        m,
+                        PP_C904.get().clone(),
+                    )
+                    .map(drop)?;
+                    lean_calls::lean::parser::term::suffix_parenthesizer(m).map(drop)
+                }?;
+                command_decl_body_parenthesizer(m)
+            }?;
+            lean_calls::lean::parser::extra::pp_hard_line_unless_ungrouped_parenthesizer(m)
+                .map(drop)
+        }?;
+        lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S45.get().clone()).map(drop)
+    }
 }
 
 static PP_C905: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c905));
 
 fn pp_c906(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
+    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
         m,
-        PP_C902.get().clone(),
+        PP_N81.get().clone(),
+        Nat::small(1024),
         PP_C905.get().clone(),
     )
     .map(drop)
@@ -14226,73 +14894,79 @@ fn pp_c906(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
 static PP_C906: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c906));
 
 fn pp_c907(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
+    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
         m,
-        PP_S200.get().clone(),
-        PP_N106.get().clone(),
-        true,
-        false,
+        PP_C903.get().clone(),
+        PP_C906.get().clone(),
     )
     .map(drop)
 }
 
 static PP_C907: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c907));
 
-fn pp_c908(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    command_decl_val_simple_parenthesizer(m)
+fn pp_c908(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::mk_antiquot_formatter(
+        m,
+        PP_S66.get().clone(),
+        PP_N80.get().clone(),
+        true,
+        false,
+    )
+    .map(drop)
 }
 
-static PP_C908: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c908));
+static PP_C908: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c908));
 
-fn pp_c909(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+fn pp_c909(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     {
         {
             {
-                lean_calls::lean::parser::extra::optional_parenthesizer(m, PP_C908.get().clone())
+                {
+                    lean_calls::lean::parser::extra::with_set_option_value_formatter(
+                        m,
+                        PP_C480.get().clone(),
+                    )
                     .map(drop)?;
-                lean_calls::lean::parser::extra::pp_indent_parenthesizer(m, PP_C171.get().clone())
-                    .map(drop)
+                    command_option_value_formatter(m)
+                }?;
+                lean_calls::lean::parser::extra::pp_space_formatter(m).map(drop)
             }?;
-            lean_calls::lean::pretty_printer::parenthesizer::recover_parenthesizer(
-                m,
-                PP_C311.get().clone(),
-            )
-            .map(drop)
+            lean_calls::lean::parser::extra::ident_with_partial_trailing_dot_formatter(m).map(drop)
         }?;
-        lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S201.get().clone()).map(drop)
+        lean_calls::lean::parser::extra::symbol_formatter(m, PP_S67.get().clone()).map(drop)
     }
 }
 
-static PP_C909: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c909));
+static PP_C909: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c909));
 
-fn pp_c910(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
+fn pp_c910(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::leading_node_formatter(
         m,
-        PP_N106.get().clone(),
-        Nat::small(1024),
+        PP_N80.get().clone(),
+        &lean_calls::lean::parser::types::LEAD_PREC.get().clone(),
         PP_C909.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C910: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c910));
+static PP_C910: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c910));
 
-fn pp_c911(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
+fn pp_c911(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
         m,
-        PP_C907.get().clone(),
+        PP_C908.get().clone(),
         PP_C910.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C911: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c911));
+static PP_C911: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c911));
 
 fn pp_c912(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
         m,
-        PP_S202.get().clone(),
-        PP_N107.get().clone(),
+        PP_S154.get().clone(),
+        PP_N79.get().clone(),
         true,
         false,
     )
@@ -14302,15 +14976,7 @@ fn pp_c912(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
 static PP_C912: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c912));
 
 fn pp_c913(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    {
-        {
-            lean_calls::lean::parser::extra::optional_parenthesizer(m, PP_C73.get().clone())
-                .map(drop)?;
-            lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S202.get().clone())
-                .map(drop)
-        }?;
-        command_section_header_parenthesizer(m)
-    }
+    lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S155.get().clone()).map(drop)
 }
 
 static PP_C913: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c913));
@@ -14318,7 +14984,7 @@ static PP_C913: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static
 fn pp_c914(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
         m,
-        PP_N107.get().clone(),
+        PP_N79.get().clone(),
         Nat::small(1024),
         PP_C913.get().clone(),
     )
@@ -14341,8 +15007,8 @@ static PP_C915: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static
 fn pp_c916(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
         m,
-        PP_S203.get().clone(),
-        PP_N108.get().clone(),
+        PP_S153.get().clone(),
+        PP_N78.get().clone(),
         true,
         false,
     )
@@ -14352,1143 +15018,34 @@ fn pp_c916(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
 static PP_C916: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c916));
 
 fn pp_c917(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    {
-        lean_calls::lean::parser::extra::ident_parenthesizer(m).map(drop)?;
-        lean_calls::lean::parser::extra::pp_space_parenthesizer(m).map(drop)
-    }
+    slean_pp::parenthesizer::orelse_parenthesizer_with(
+        m,
+        &|m: &mut ParenthesizerM<'_>| -> Result<(), Exception> {
+            lean_calls::lean::pretty_printer::parenthesizer::atomic_parenthesizer(
+                m,
+                PP_C121.get().clone(),
+            )
+            .map(drop)
+        },
+        &|m: &mut ParenthesizerM<'_>| -> Result<(), Exception> {
+            {
+                lean_calls::lean::parser::extra::term_parser_parenthesizer(m, Nat::small(0))
+                    .map(drop)?;
+                lean_calls::lean::parser::extra::pp_space_parenthesizer(m).map(drop)
+            }
+        },
+    )
 }
 
 static PP_C917: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c917));
 
 fn pp_c918(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    command_erase_attr_parenthesizer(m)
-}
-
-static PP_C918: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c918));
-
-fn pp_c919(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::term::attr_instance_parenthesizer(m).map(drop)
-}
-
-static PP_C919: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c919));
-
-fn pp_c920(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::orelse_parenthesizer(
-        m,
-        PP_C918.get().clone(),
-        PP_C919.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C920: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c920));
-
-fn pp_c921(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::sep_by1_parenthesizer(
-        m,
-        PP_C920.get().clone(),
-        PP_S1.get().clone(),
-        PP_C216.get().clone(),
-        false,
-    )
-    .map(drop)
-}
-
-static PP_C921: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c921));
-
-fn pp_c922(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    {
-        {
-            {
-                {
-                    lean_calls::lean::parser::extra::many1_parenthesizer(m, PP_C917.get().clone())
-                        .map(drop)?;
-                    lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S27.get().clone())
-                        .map(drop)
-                }?;
-                lean_calls::lean::parser::extra::without_position_parenthesizer(
-                    m,
-                    PP_C921.get().clone(),
-                )
-                .map(drop)
-            }?;
-            lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S28.get().clone()).map(drop)
-        }?;
-        lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S204.get().clone()).map(drop)
-    }
-}
-
-static PP_C922: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c922));
-
-fn pp_c923(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
-        m,
-        PP_N108.get().clone(),
-        Nat::small(1024),
-        PP_C922.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C923: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c923));
-
-fn pp_c924(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
-        m,
-        PP_C916.get().clone(),
-        PP_C923.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C924: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c924));
-
-fn pp_c925(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_formatter(
-        m,
-        PP_S205.get().clone(),
-        PP_N109.get().clone(),
-        true,
-        false,
-    )
-    .map(drop)
-}
-
-static PP_C925: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c925));
-
-fn pp_c926(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::leading_node_formatter(
-        m,
-        PP_N109.get().clone(),
-        &Nat::small(1024),
-        PP_C823.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C926: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c926));
-
-fn pp_c927(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
-        m,
-        PP_C925.get().clone(),
-        PP_C926.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C927: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c927));
-
-fn pp_c928(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
-        m,
-        PP_S206.get().clone(),
-        PP_N110.get().clone(),
-        true,
-        false,
-    )
-    .map(drop)
-}
-
-static PP_C928: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c928));
-
-fn pp_c929(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    {
-        {
-            {
-                lean_calls::lean::parser::extra::str_lit_parenthesizer(m).map(drop)?;
-                lean_calls::lean::parser::extra::ident_parenthesizer(m).map(drop)
-            }?;
-            lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S207.get().clone())
-                .map(drop)
-        }?;
-        lean_calls::lean::parser::extra::optional_parenthesizer(m, PP_C604.get().clone()).map(drop)
-    }
-}
-
-static PP_C929: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c929));
-
-fn pp_c930(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
-        m,
-        PP_N110.get().clone(),
-        Nat::small(1024),
-        PP_C929.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C930: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c930));
-
-fn pp_c931(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
-        m,
-        PP_C928.get().clone(),
-        PP_C930.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C931: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c931));
-
-fn pp_c932(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
-        m,
-        PP_S208.get().clone(),
-        PP_N111.get().clone(),
-        true,
-        false,
-    )
-    .map(drop)
-}
-
-static PP_C932: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c932));
-
-fn pp_c933(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S209.get().clone()).map(drop)
-}
-
-static PP_C933: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c933));
-
-fn pp_c934(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
-        m,
-        PP_N111.get().clone(),
-        Nat::small(1024),
-        PP_C933.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C934: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c934));
-
-fn pp_c935(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
-        m,
-        PP_C932.get().clone(),
-        PP_C934.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C935: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c935));
-
-fn pp_c936(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
-        m,
-        PP_S210.get().clone(),
-        PP_N112.get().clone(),
-        true,
-        false,
-    )
-    .map(drop)
-}
-
-static PP_C936: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c936));
-
-fn pp_c937(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    {
-        {
-            lean_calls::lean::parser::extra::optional_parenthesizer(m, PP_C716.get().clone())
-                .map(drop)?;
-            lean_calls::lean::parser::extra::optional_parenthesizer(m, PP_C717.get().clone())
-                .map(drop)
-        }?;
-        lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S210.get().clone()).map(drop)
-    }
-}
-
-static PP_C937: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c937));
-
-fn pp_c938(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
-        m,
-        PP_N112.get().clone(),
-        Nat::small(1024),
-        PP_C937.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C938: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c938));
-
-fn pp_c939(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
-        m,
-        PP_C936.get().clone(),
-        PP_C938.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C939: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c939));
-
-fn pp_c940(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
-        m,
-        PP_S211.get().clone(),
-        PP_N113.get().clone(),
-        true,
-        false,
-    )
-    .map(drop)
-}
-
-static PP_C940: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c940));
-
-fn pp_c941(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    {
-        lean_calls::lean::parser::extra::many1_parenthesizer(m, PP_C49.get().clone()).map(drop)?;
-        lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S212.get().clone()).map(drop)
-    }
-}
-
-static PP_C941: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c941));
-
-fn pp_c942(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
-        m,
-        PP_N113.get().clone(),
-        Nat::small(1024),
-        PP_C941.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C942: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c942));
-
-fn pp_c943(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
-        m,
-        PP_C940.get().clone(),
-        PP_C942.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C943: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c943));
-
-fn pp_c944(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_formatter(
-        m,
-        PP_S62.get().clone(),
-        PP_N27.get().clone(),
-        true,
-        false,
-    )
-    .map(drop)
-}
-
-static PP_C944: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c944));
-
-fn pp_c945(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    {
-        {
-            {
-                {
-                    lean_calls::lean::parser::extra::symbol_formatter(m, PP_S15.get().clone())
-                        .map(drop)?;
-                    lean_calls::lean::parser::extra::many1_formatter(m, PP_C31.get().clone())
-                        .map(drop)
-                }?;
-                lean_calls::lean::parser::extra::symbol_formatter(m, PP_S40.get().clone()).map(drop)
-            }?;
-            lean_calls::lean::parser::extra::ident_formatter(m).map(drop)
-        }?;
-        lean_calls::lean::parser::extra::symbol_formatter(m, PP_S63.get().clone()).map(drop)
-    }
-}
-
-static PP_C945: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c945));
-
-fn pp_c946(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::leading_node_formatter(
-        m,
-        PP_N27.get().clone(),
-        &Nat::small(1024),
-        PP_C945.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C946: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c946));
-
-fn pp_c947(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
-        m,
-        PP_C944.get().clone(),
-        PP_C946.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C947: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c947));
-
-fn pp_c948(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
-        m,
-        PP_S60.get().clone(),
-        PP_N26.get().clone(),
-        true,
-        false,
-    )
-    .map(drop)
-}
-
-static PP_C948: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c948));
-
-fn pp_c949(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    {
-        lean_calls::lean::parser::extra::term_parser_parenthesizer(m, Nat::small(0)).map(drop)?;
-        lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S61.get().clone()).map(drop)
-    }
-}
-
-static PP_C949: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c949));
-
-fn pp_c950(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
-        m,
-        PP_N26.get().clone(),
-        Nat::small(1024),
-        PP_C949.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C950: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c950));
-
-fn pp_c951(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
-        m,
-        PP_C948.get().clone(),
-        PP_C950.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C951: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c951));
-
-fn pp_c952(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    command_deriving_class_parenthesizer(m)
-}
-
-static PP_C952: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c952));
-
-fn pp_c953(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_formatter(
-        m,
-        PP_S58.get().clone(),
-        PP_N25.get().clone(),
-        true,
-        false,
-    )
-    .map(drop)
-}
-
-static PP_C953: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c953));
-
-fn pp_c954(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    {
-        {
-            lean_calls::lean::parser::extra::ident_formatter(m).map(drop)?;
-            lean_calls::lean::parser::extra::non_reserved_symbol_formatter(
-                m,
-                PP_S59.get().clone(),
-                false,
-            )
-            .map(drop)
-        }?;
-        lean_calls::lean::parser::extra::symbol_formatter(m, PP_S11.get().clone()).map(drop)
-    }
-}
-
-static PP_C954: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c954));
-
-fn pp_c955(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::leading_node_formatter(
-        m,
-        PP_N25.get().clone(),
-        &Nat::small(1024),
-        PP_C954.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C955: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c955));
-
-fn pp_c956(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
-        m,
-        PP_C953.get().clone(),
-        PP_C955.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C956: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c956));
-
-fn pp_c957(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_formatter(
-        m,
-        PP_S57.get().clone(),
-        PP_N24.get().clone(),
-        true,
-        false,
-    )
-    .map(drop)
-}
-
-static PP_C957: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c957));
-
-fn pp_c958(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    {
-        {
-            lean_calls::lean::parser::extra::with_forbidden_formatter(
-                m,
-                &PP_S5.get().clone(),
-                PP_C500.get().clone(),
-            )
-            .map(drop)?;
-            lean_calls::lean::parser::extra::non_reserved_symbol_formatter(
-                m,
-                PP_S5.get().clone(),
-                false,
-            )
-            .map(drop)
-        }?;
-        lean_calls::lean::parser::extra::pp_line_formatter(m).map(drop)
-    }
-}
-
-static PP_C958: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c958));
-
-fn pp_c959(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::pp_indent_formatter(m, PP_C958.get().clone()).map(drop)
-}
-
-static PP_C959: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c959));
-
-fn pp_c960(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::leading_node_formatter(
-        m,
-        PP_N24.get().clone(),
-        &Nat::small(1024),
-        PP_C959.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C960: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c960));
-
-fn pp_c961(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
-        m,
-        PP_C957.get().clone(),
-        PP_C960.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C961: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c961));
-
-fn pp_c962(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_formatter(
-        m,
-        PP_S55.get().clone(),
-        PP_N23.get().clone(),
-        true,
-        false,
-    )
-    .map(drop)
-}
-
-static PP_C962: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c962));
-
-fn pp_c963(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::symbol_formatter(m, PP_S56.get().clone()).map(drop)
-}
-
-static PP_C963: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c963));
-
-fn pp_c964(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::leading_node_formatter(
-        m,
-        PP_N23.get().clone(),
-        &Nat::small(1024),
-        PP_C963.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C964: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c964));
-
-fn pp_c965(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
-        m,
-        PP_C962.get().clone(),
-        PP_C964.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C965: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c965));
-
-fn pp_c966(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_formatter(
-        m,
-        PP_S69.get().clone(),
-        PP_N31.get().clone(),
-        true,
-        false,
-    )
-    .map(drop)
-}
-
-static PP_C966: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c966));
-
-fn pp_c967(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    {
-        lean_calls::lean::parser::extra::term_parser_formatter(m, &Nat::small(0)).map(drop)?;
-        lean_calls::lean::parser::extra::symbol_formatter(m, PP_S70.get().clone()).map(drop)
-    }
-}
-
-static PP_C967: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c967));
-
-fn pp_c968(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::leading_node_formatter(
-        m,
-        PP_N31.get().clone(),
-        &Nat::small(1024),
-        PP_C967.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C968: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c968));
-
-fn pp_c969(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
-        m,
-        PP_C966.get().clone(),
-        PP_C968.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C969: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c969));
-
-fn pp_c970(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
-        m,
-        PP_S67.get().clone(),
-        PP_N30.get().clone(),
-        true,
-        false,
-    )
-    .map(drop)
-}
-
-static PP_C970: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c970));
-
-fn pp_c971(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    {
-        {
-            {
-                {
-                    {
-                        lean_calls::lean::parser::extra::command_parser_parenthesizer(
-                            m,
-                            Nat::small(0),
-                        )
-                        .map(drop)?;
-                        lean_calls::lean::pretty_printer::parenthesizer::check_col_gt_parenthesizer(
-                            m,
-                        )
-                        .map(drop)
-                    }?;
-                    lean_calls::lean::parser::extra::pp_space_parenthesizer(m).map(drop)
-                }?;
-                lean_calls::lean::parser::extra::ident_parenthesizer(m).map(drop)
-            }?;
-            lean_calls::lean::pretty_printer::parenthesizer::check_col_gt_parenthesizer(m).map(drop)
-        }?;
-        lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S68.get().clone()).map(drop)
-    }
-}
-
-static PP_C971: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c971));
-
-fn pp_c972(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
-        m,
-        PP_N30.get().clone(),
-        Nat::small(1024),
-        PP_C971.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C972: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c972));
-
-fn pp_c973(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
-        m,
-        PP_C970.get().clone(),
-        PP_C972.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C973: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c973));
-
-fn pp_c974(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_formatter(
-        m,
-        PP_S66.get().clone(),
-        PP_N29.get().clone(),
-        true,
-        false,
-    )
-    .map(drop)
-}
-
-static PP_C974: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c974));
-
-fn pp_c975(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    {
-        command_decl_id_formatter(m)?;
-        lean_calls::lean::parser::extra::pp_space_formatter(m).map(drop)
-    }
-}
-
-static PP_C975: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c975));
-
-fn pp_c976(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    {
-        {
-            {
-                {
-                    {
-                        command_decl_val_formatter(m)?;
-                        lean_calls::lean::parser::extra::pp_indent_formatter(
-                            m,
-                            PP_C470.get().clone(),
-                        )
-                        .map(drop)
-                    }?;
-                    lean_calls::lean::parser::extra::optional_formatter(m, PP_C975.get().clone())
-                        .map(drop)
-                }?;
-                command_opt_named_prio_formatter(m)
-            }?;
-            lean_calls::lean::parser::extra::symbol_formatter(m, PP_S66.get().clone()).map(drop)
-        }?;
-        lean_calls::lean::parser::term::attr_kind_formatter(m).map(drop)
-    }
-}
-
-static PP_C976: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c976));
-
-fn pp_c977(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::leading_node_formatter(
-        m,
-        PP_N29.get().clone(),
-        &Nat::small(1024),
-        PP_C976.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C977: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c977));
-
-fn pp_c978(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
-        m,
-        PP_C974.get().clone(),
-        PP_C977.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C978: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c978));
-
-fn pp_c979(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    command_named_prio_formatter(m)
-}
-
-static PP_C979: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c979));
-
-fn pp_c980(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
-        m,
-        PP_S64.get().clone(),
-        PP_N28.get().clone(),
-        true,
-        false,
-    )
-    .map(drop)
-}
-
-static PP_C980: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c980));
-
-fn pp_c981(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    {
-        {
-            {
-                {
-                    lean_calls::lean::parser::extra::with_set_option_value_parenthesizer(
-                        m,
-                        PP_C483.get().clone(),
-                    )
-                    .map(drop)?;
-                    command_option_value_parenthesizer(m)
-                }?;
-                lean_calls::lean::parser::extra::pp_space_parenthesizer(m).map(drop)
-            }?;
-            lean_calls::lean::parser::extra::ident_with_partial_trailing_dot_parenthesizer(m)
-                .map(drop)
-        }?;
-        lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S65.get().clone()).map(drop)
-    }
-}
-
-static PP_C981: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c981));
-
-fn pp_c982(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
-        m,
-        PP_N28.get().clone(),
-        lean_calls::lean::parser::types::LEAD_PREC.get().clone(),
-        PP_C981.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C982: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c982));
-
-fn pp_c983(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
-        m,
-        PP_C980.get().clone(),
-        PP_C982.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C983: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c983));
-
-fn pp_c984(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
-        m,
-        PP_S157.get().clone(),
-        PP_N82.get().clone(),
-        true,
-        false,
-    )
-    .map(drop)
-}
-
-static PP_C984: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c984));
-
-fn pp_c985(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S157.get().clone()).map(drop)
-}
-
-static PP_C985: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c985));
-
-fn pp_c986(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
-        m,
-        PP_N82.get().clone(),
-        Nat::small(1024),
-        PP_C985.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C986: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c986));
-
-fn pp_c987(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
-        m,
-        PP_C984.get().clone(),
-        PP_C986.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C987: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c987));
-
-fn pp_c988(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
-        m,
-        PP_S156.get().clone(),
-        PP_N81.get().clone(),
-        true,
-        false,
-    )
-    .map(drop)
-}
-
-static PP_C988: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c988));
-
-fn pp_c989(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::term::where_decls_parenthesizer(m).map(drop)
-}
-
-static PP_C989: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c989));
-
-fn pp_c990(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    {
-        {
-            {
-                {
-                    lean_calls::lean::parser::extra::optional_parenthesizer(
-                        m,
-                        PP_C989.get().clone(),
-                    )
-                    .map(drop)?;
-                    lean_calls::lean::parser::term::suffix_parenthesizer(m).map(drop)
-                }?;
-                command_decl_body_parenthesizer(m)
-            }?;
-            lean_calls::lean::parser::extra::pp_hard_line_unless_ungrouped_parenthesizer(m)
-                .map(drop)
-        }?;
-        lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S43.get().clone()).map(drop)
-    }
-}
-
-static PP_C990: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c990));
-
-fn pp_c991(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
-        m,
-        PP_N81.get().clone(),
-        Nat::small(1024),
-        PP_C990.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C991: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c991));
-
-fn pp_c992(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
-        m,
-        PP_C988.get().clone(),
-        PP_C991.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C992: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c992));
-
-fn pp_c993(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::non_reserved_symbol_parenthesizer(
-        m,
-        PP_S154.get().clone(),
-        false,
-    )
-    .map(drop)
-}
-
-static PP_C993: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c993));
-
-fn pp_c994(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::non_reserved_symbol_parenthesizer(
-        m,
-        PP_S155.get().clone(),
-        false,
-    )
-    .map(drop)
-}
-
-static PP_C994: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c994));
-
-fn pp_c995(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::str_lit_parenthesizer(m).map(drop)
-}
-
-static PP_C995: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c995));
-
-fn pp_c996(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::num_lit_parenthesizer(m).map(drop)
-}
-
-static PP_C996: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c996));
-
-fn pp_c997(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::orelse_parenthesizer(
-        m,
-        PP_C995.get().clone(),
-        PP_C996.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C997: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c997));
-
-fn pp_c998(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::orelse_parenthesizer(
-        m,
-        PP_C994.get().clone(),
-        PP_C997.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C998: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c998));
-
-fn pp_c999(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_formatter(
-        m,
-        PP_S64.get().clone(),
-        PP_N80.get().clone(),
-        true,
-        false,
-    )
-    .map(drop)
-}
-
-static PP_C999: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c999));
-
-fn pp_c1000(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    {
-        {
-            {
-                {
-                    lean_calls::lean::parser::extra::with_set_option_value_formatter(
-                        m,
-                        PP_C544.get().clone(),
-                    )
-                    .map(drop)?;
-                    command_option_value_formatter(m)
-                }?;
-                lean_calls::lean::parser::extra::pp_space_formatter(m).map(drop)
-            }?;
-            lean_calls::lean::parser::extra::ident_with_partial_trailing_dot_formatter(m).map(drop)
-        }?;
-        lean_calls::lean::parser::extra::symbol_formatter(m, PP_S65.get().clone()).map(drop)
-    }
-}
-
-static PP_C1000: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1000));
-
-fn pp_c1001(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::leading_node_formatter(
-        m,
-        PP_N80.get().clone(),
-        &lean_calls::lean::parser::types::LEAD_PREC.get().clone(),
-        PP_C1000.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C1001: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1001));
-
-fn pp_c1002(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
-        m,
-        PP_C999.get().clone(),
-        PP_C1001.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C1002: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1002));
-
-fn pp_c1003(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
-        m,
-        PP_S152.get().clone(),
-        PP_N79.get().clone(),
-        true,
-        false,
-    )
-    .map(drop)
-}
-
-static PP_C1003: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1003));
-
-fn pp_c1004(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S153.get().clone()).map(drop)
-}
-
-static PP_C1004: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1004));
-
-fn pp_c1005(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
-        m,
-        PP_N79.get().clone(),
-        Nat::small(1024),
-        PP_C1004.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C1005: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1005));
-
-fn pp_c1006(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
-        m,
-        PP_C1003.get().clone(),
-        PP_C1005.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C1006: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1006));
-
-fn pp_c1007(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
-        m,
-        PP_S151.get().clone(),
-        PP_N78.get().clone(),
-        true,
-        false,
-    )
-    .map(drop)
-}
-
-static PP_C1007: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1007));
-
-fn pp_c1008(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::atomic_parenthesizer(m, PP_C146.get().clone())
-        .map(drop)
-}
-
-static PP_C1008: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1008));
-
-fn pp_c1009(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    {
-        lean_calls::lean::parser::extra::term_parser_parenthesizer(m, Nat::small(0)).map(drop)?;
-        lean_calls::lean::parser::extra::pp_space_parenthesizer(m).map(drop)
-    }
-}
-
-static PP_C1009: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1009));
-
-fn pp_c1010(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::orelse_parenthesizer(
-        m,
-        PP_C1008.get().clone(),
-        PP_C1009.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C1010: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1010));
-
-fn pp_c1011(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     {
         {
             lean_calls::lean::pretty_printer::parenthesizer::with_forbiddens_parenthesizer(
                 m,
                 &lean_obj::LArray::from_vec(vec![PP_S4.get().clone(), PP_S5.get().clone()]),
-                PP_C1010.get().clone(),
+                PP_C917.get().clone(),
             )
             .map(drop)?;
             lean_calls::lean::parser::extra::non_reserved_symbol_parenthesizer(
@@ -15502,42 +15059,1151 @@ fn pp_c1011(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     }
 }
 
-static PP_C1011: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1011));
+static PP_C918: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c918));
 
-fn pp_c1012(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::pp_indent_parenthesizer(m, PP_C1011.get().clone()).map(drop)
+fn pp_c919(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::pp_indent_parenthesizer(m, PP_C918.get().clone()).map(drop)
 }
 
-static PP_C1012: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1012));
+static PP_C919: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c919));
 
-fn pp_c1013(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+fn pp_c920(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
         m,
         PP_N78.get().clone(),
         Nat::small(1024),
+        PP_C919.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C920: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c920));
+
+fn pp_c921(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
+        m,
+        PP_C916.get().clone(),
+        PP_C920.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C921: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c921));
+
+fn pp_c922(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
+        m,
+        PP_S129.get().clone(),
+        PP_N85.get().clone(),
+        true,
+        false,
+    )
+    .map(drop)
+}
+
+static PP_C922: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c922));
+
+fn pp_c923(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    {
+        {
+            lean_calls::lean::parser::extra::with_open_decl_parenthesizer(m, PP_C454.get().clone())
+                .map(drop)?;
+            command_open_decl_parenthesizer(m)
+        }?;
+        lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S163.get().clone()).map(drop)
+    }
+}
+
+static PP_C923: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c923));
+
+fn pp_c924(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
+        m,
+        PP_N85.get().clone(),
+        lean_calls::lean::parser::types::LEAD_PREC.get().clone(),
+        PP_C923.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C924: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c924));
+
+fn pp_c925(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
+        m,
+        PP_C922.get().clone(),
+        PP_C924.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C925: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c925));
+
+fn pp_c926(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
+        m,
+        PP_S160.get().clone(),
+        PP_N84.get().clone(),
+        true,
+        false,
+    )
+    .map(drop)
+}
+
+static PP_C926: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c926));
+
+fn pp_c927(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::term::basic::struct_inst_field_parenthesizer(m).map(drop)
+}
+
+static PP_C927: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c927));
+
+fn pp_c928(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S161.get().clone()).map(drop)
+}
+
+static PP_C928: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c928));
+
+fn pp_c929(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::sep_by_indent_parenthesizer(
+        m,
+        PP_C927.get().clone(),
+        PP_S161.get().clone(),
+        PP_C928.get().clone(),
+        true,
+    )
+    .map(drop)
+}
+
+static PP_C929: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c929));
+
+fn pp_c930(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::pp_space_parenthesizer(m).map(drop)
+}
+
+static PP_C930: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c930));
+
+fn pp_c931(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    {
+        {
+            {
+                lean_calls::lean::parser::extra::optional_parenthesizer(m, PP_C904.get().clone())
+                    .map(drop)?;
+                lean_calls::lean::parser::term::basic::struct_inst_fields_parenthesizer(
+                    m,
+                    PP_C929.get().clone(),
+                )
+                .map(drop)
+            }?;
+            lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S162.get().clone())
+                .map(drop)
+        }?;
+        lean_calls::lean::parser::extra::pp_indent_parenthesizer(m, PP_C930.get().clone()).map(drop)
+    }
+}
+
+static PP_C931: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c931));
+
+fn pp_c932(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
+        m,
+        PP_N84.get().clone(),
+        Nat::small(1024),
+        PP_C931.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C932: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c932));
+
+fn pp_c933(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
+        m,
+        PP_C926.get().clone(),
+        PP_C932.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C933: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c933));
+
+fn pp_c934(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
+        m,
+        PP_S158.get().clone(),
+        PP_N83.get().clone(),
+        true,
+        false,
+    )
+    .map(drop)
+}
+
+static PP_C934: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c934));
+
+fn pp_c935(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S159.get().clone()).map(drop)
+}
+
+static PP_C935: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c935));
+
+fn pp_c936(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
+        m,
+        PP_N83.get().clone(),
+        Nat::small(1024),
+        PP_C935.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C936: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c936));
+
+fn pp_c937(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
+        m,
+        PP_C934.get().clone(),
+        PP_C936.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C937: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c937));
+
+fn pp_c938(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
+        m,
+        PP_S205.get().clone(),
+        PP_N109.get().clone(),
+        true,
+        false,
+    )
+    .map(drop)
+}
+
+static PP_C938: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c938));
+
+fn pp_c939(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
+        m,
+        PP_N109.get().clone(),
+        Nat::small(1024),
+        PP_C295.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C939: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c939));
+
+fn pp_c940(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
+        m,
+        PP_C938.get().clone(),
+        PP_C939.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C940: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c940));
+
+fn pp_c941(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::mk_antiquot_formatter(
+        m,
+        PP_S203.get().clone(),
+        PP_N108.get().clone(),
+        true,
+        false,
+    )
+    .map(drop)
+}
+
+static PP_C941: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c941));
+
+fn pp_c942(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    {
+        lean_calls::lean::parser::extra::ident_formatter(m).map(drop)?;
+        lean_calls::lean::parser::extra::pp_space_formatter(m).map(drop)
+    }
+}
+
+static PP_C942: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c942));
+
+fn pp_c943(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    slean_pp::formatter::orelse_formatter_with(
+        m,
+        &|m: &mut FormatterM<'_>| -> Result<(), Exception> { command_erase_attr_formatter(m) },
+        &|m: &mut FormatterM<'_>| -> Result<(), Exception> {
+            lean_calls::lean::parser::term::attr_instance_formatter(m).map(drop)
+        },
+    )
+}
+
+static PP_C943: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c943));
+
+fn pp_c944(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::sep_by1_formatter(
+        m,
+        PP_C943.get().clone(),
+        PP_S1.get().clone(),
+        PP_C59.get().clone(),
+        false,
+    )
+    .map(drop)
+}
+
+static PP_C944: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c944));
+
+fn pp_c945(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    {
+        {
+            {
+                {
+                    lean_calls::lean::parser::extra::many1_formatter(m, PP_C942.get().clone())
+                        .map(drop)?;
+                    lean_calls::lean::parser::extra::symbol_formatter(m, PP_S29.get().clone())
+                        .map(drop)
+                }?;
+                lean_calls::lean::parser::extra::without_position_formatter(
+                    m,
+                    PP_C944.get().clone(),
+                )
+                .map(drop)
+            }?;
+            lean_calls::lean::parser::extra::symbol_formatter(m, PP_S30.get().clone()).map(drop)
+        }?;
+        lean_calls::lean::parser::extra::symbol_formatter(m, PP_S204.get().clone()).map(drop)
+    }
+}
+
+static PP_C945: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c945));
+
+fn pp_c946(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::leading_node_formatter(
+        m,
+        PP_N108.get().clone(),
+        &Nat::small(1024),
+        PP_C945.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C946: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c946));
+
+fn pp_c947(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
+        m,
+        PP_C941.get().clone(),
+        PP_C946.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C947: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c947));
+
+fn pp_c948(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::mk_antiquot_formatter(
+        m,
+        PP_S202.get().clone(),
+        PP_N107.get().clone(),
+        true,
+        false,
+    )
+    .map(drop)
+}
+
+static PP_C948: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c948));
+
+fn pp_c949(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    {
+        {
+            lean_calls::lean::parser::extra::optional_formatter(m, PP_C491.get().clone())
+                .map(drop)?;
+            lean_calls::lean::parser::extra::symbol_formatter(m, PP_S202.get().clone()).map(drop)
+        }?;
+        command_section_header_formatter(m)
+    }
+}
+
+static PP_C949: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c949));
+
+fn pp_c950(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::leading_node_formatter(
+        m,
+        PP_N107.get().clone(),
+        &Nat::small(1024),
+        PP_C949.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C950: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c950));
+
+fn pp_c951(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
+        m,
+        PP_C948.get().clone(),
+        PP_C950.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C951: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c951));
+
+fn pp_c952(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::mk_antiquot_formatter(
+        m,
+        PP_S200.get().clone(),
+        PP_N106.get().clone(),
+        true,
+        false,
+    )
+    .map(drop)
+}
+
+static PP_C952: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c952));
+
+fn pp_c953(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    command_decl_val_simple_formatter(m)
+}
+
+static PP_C953: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c953));
+
+fn pp_c954(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    {
+        {
+            {
+                lean_calls::lean::parser::extra::optional_formatter(m, PP_C953.get().clone())
+                    .map(drop)?;
+                lean_calls::lean::parser::extra::pp_indent_formatter(m, PP_C413.get().clone())
+                    .map(drop)
+            }?;
+            lean_calls::lean::pretty_printer::formatter::recover_formatter(m, PP_C92.get().clone())
+                .map(drop)
+        }?;
+        lean_calls::lean::parser::extra::symbol_formatter(m, PP_S201.get().clone()).map(drop)
+    }
+}
+
+static PP_C954: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c954));
+
+fn pp_c955(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::leading_node_formatter(
+        m,
+        PP_N106.get().clone(),
+        &Nat::small(1024),
+        PP_C954.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C955: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c955));
+
+fn pp_c956(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
+        m,
+        PP_C952.get().clone(),
+        PP_C955.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C956: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c956));
+
+fn pp_c957(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::mk_antiquot_formatter(
+        m,
+        PP_S211.get().clone(),
+        PP_N113.get().clone(),
+        true,
+        false,
+    )
+    .map(drop)
+}
+
+static PP_C957: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c957));
+
+fn pp_c958(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    {
+        lean_calls::lean::parser::extra::many1_formatter(m, PP_C58.get().clone()).map(drop)?;
+        lean_calls::lean::parser::extra::symbol_formatter(m, PP_S212.get().clone()).map(drop)
+    }
+}
+
+static PP_C958: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c958));
+
+fn pp_c959(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::leading_node_formatter(
+        m,
+        PP_N113.get().clone(),
+        &Nat::small(1024),
+        PP_C958.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C959: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c959));
+
+fn pp_c960(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
+        m,
+        PP_C957.get().clone(),
+        PP_C959.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C960: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c960));
+
+fn pp_c961(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::mk_antiquot_formatter(
+        m,
+        PP_S210.get().clone(),
+        PP_N112.get().clone(),
+        true,
+        false,
+    )
+    .map(drop)
+}
+
+static PP_C961: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c961));
+
+fn pp_c962(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    {
+        {
+            {
+                {
+                    lean_calls::lean::parser::extra::symbol_formatter(m, PP_S17.get().clone())
+                        .map(drop)?;
+                    lean_calls::lean::parser::extra::str_lit_formatter(m).map(drop)
+                }?;
+                lean_calls::lean::parser::extra::symbol_formatter(m, PP_S43.get().clone()).map(drop)
+            }?;
+            lean_calls::lean::parser::extra::non_reserved_symbol_formatter(
+                m,
+                PP_S182.get().clone(),
+                false,
+            )
+            .map(drop)
+        }?;
+        lean_calls::lean::parser::extra::symbol_formatter(m, PP_S42.get().clone()).map(drop)
+    }
+}
+
+static PP_C962: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c962));
+
+fn pp_c963(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    {
+        lean_calls::lean::parser::extra::str_lit_formatter(m).map(drop)?;
+        lean_calls::lean::parser::extra::pp_space_formatter(m).map(drop)
+    }
+}
+
+static PP_C963: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c963));
+
+fn pp_c964(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    {
+        {
+            lean_calls::lean::parser::extra::optional_formatter(m, PP_C962.get().clone())
+                .map(drop)?;
+            lean_calls::lean::parser::extra::optional_formatter(m, PP_C963.get().clone()).map(drop)
+        }?;
+        lean_calls::lean::parser::extra::symbol_formatter(m, PP_S210.get().clone()).map(drop)
+    }
+}
+
+static PP_C964: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c964));
+
+fn pp_c965(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::leading_node_formatter(
+        m,
+        PP_N112.get().clone(),
+        &Nat::small(1024),
+        PP_C964.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C965: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c965));
+
+fn pp_c966(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
+        m,
+        PP_C961.get().clone(),
+        PP_C965.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C966: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c966));
+
+fn pp_c967(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::mk_antiquot_formatter(
+        m,
+        PP_S208.get().clone(),
+        PP_N111.get().clone(),
+        true,
+        false,
+    )
+    .map(drop)
+}
+
+static PP_C967: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c967));
+
+fn pp_c968(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::symbol_formatter(m, PP_S209.get().clone()).map(drop)
+}
+
+static PP_C968: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c968));
+
+fn pp_c969(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::leading_node_formatter(
+        m,
+        PP_N111.get().clone(),
+        &Nat::small(1024),
+        PP_C968.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C969: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c969));
+
+fn pp_c970(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
+        m,
+        PP_C967.get().clone(),
+        PP_C969.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C970: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c970));
+
+fn pp_c971(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::mk_antiquot_formatter(
+        m,
+        PP_S206.get().clone(),
+        PP_N110.get().clone(),
+        true,
+        false,
+    )
+    .map(drop)
+}
+
+static PP_C971: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c971));
+
+fn pp_c972(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    {
+        {
+            {
+                lean_calls::lean::parser::extra::str_lit_formatter(m).map(drop)?;
+                lean_calls::lean::parser::extra::ident_formatter(m).map(drop)
+            }?;
+            lean_calls::lean::parser::extra::symbol_formatter(m, PP_S207.get().clone()).map(drop)
+        }?;
+        lean_calls::lean::parser::extra::optional_formatter(m, PP_C60.get().clone()).map(drop)
+    }
+}
+
+static PP_C972: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c972));
+
+fn pp_c973(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::leading_node_formatter(
+        m,
+        PP_N110.get().clone(),
+        &Nat::small(1024),
+        PP_C972.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C973: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c973));
+
+fn pp_c974(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
+        m,
+        PP_C971.get().clone(),
+        PP_C973.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C974: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c974));
+
+fn pp_c975(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::mk_antiquot_formatter(
+        m,
+        PP_S213.get().clone(),
+        PP_N120.get().clone(),
+        true,
+        true,
+    )
+    .map(drop)
+}
+
+static PP_C975: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c975));
+
+fn pp_c976(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    slean_pp::formatter::orelse_formatter_with(
+        m,
+        &|m: &mut FormatterM<'_>| -> Result<(), Exception> { command_decl_val_simple_formatter(m) },
+        &|m: &mut FormatterM<'_>| -> Result<(), Exception> {
+            slean_pp::formatter::orelse_formatter_with(
+                m,
+                &|m: &mut FormatterM<'_>| -> Result<(), Exception> {
+                    command_decl_val_eqns_formatter(m)
+                },
+                &|m: &mut FormatterM<'_>| -> Result<(), Exception> {
+                    command_where_struct_inst_formatter(m)
+                },
+            )
+        },
+    )
+}
+
+static PP_C976: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c976));
+
+fn pp_c977(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
+        m,
+        PP_S214.get().clone(),
+        PP_N114.get().clone(),
+        true,
+        false,
+    )
+    .map(drop)
+}
+
+static PP_C977: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c977));
+
+fn pp_c978(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    {
+        lean_calls::lean::parser::extra::sep_by1_parenthesizer(
+            m,
+            PP_C25.get().clone(),
+            PP_S1.get().clone(),
+            PP_C191.get().clone(),
+            false,
+        )
+        .map(drop)?;
+        lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S215.get().clone()).map(drop)
+    }
+}
+
+static PP_C978: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c978));
+
+fn pp_c979(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
+        m,
+        PP_N114.get().clone(),
+        Nat::small(1024),
+        PP_C978.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C979: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c979));
+
+fn pp_c980(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
+        m,
+        PP_C977.get().clone(),
+        PP_C979.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C980: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c980));
+
+fn pp_c981(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::mk_antiquot_formatter(
+        m,
+        PP_S216.get().clone(),
+        PP_N115.get().clone(),
+        true,
+        false,
+    )
+    .map(drop)
+}
+
+static PP_C981: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c981));
+
+fn pp_c982(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    {
+        {
+            command_opt_decl_sig_formatter(m)?;
+            lean_calls::lean::parser::extra::raw_ident_formatter(m).map(drop)
+        }?;
+        command_decl_modifiers_formatter(m, true)
+    }
+}
+
+static PP_C982: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c982));
+
+fn pp_c983(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    {
+        lean_calls::lean::parser::extra::symbol_formatter(m, PP_S217.get().clone()).map(drop)?;
+        lean_calls::lean::parser::extra::optional_formatter(m, PP_C227.get().clone()).map(drop)
+    }
+}
+
+static PP_C983: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c983));
+
+fn pp_c984(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    {
+        lean_calls::lean::parser::extra::pp_group_formatter(m, PP_C982.get().clone()).map(drop)?;
+        lean_calls::lean::parser::extra::atomic_formatter(m, PP_C983.get().clone()).map(drop)
+    }
+}
+
+static PP_C984: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c984));
+
+fn pp_c985(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::leading_node_formatter(
+        m,
+        PP_N115.get().clone(),
+        &Nat::small(1024),
+        PP_C984.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C985: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c985));
+
+fn pp_c986(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
+        m,
+        PP_C981.get().clone(),
+        PP_C985.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C986: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c986));
+
+fn pp_c987(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
+        m,
+        PP_S198.get().clone(),
+        PP_N116.get().clone(),
+        true,
+        false,
+    )
+    .map(drop)
+}
+
+static PP_C987: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c987));
+
+fn pp_c988(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    {
+        {
+            lean_calls::lean::parser::extra::ident_with_partial_trailing_dot_parenthesizer(m)
+                .map(drop)?;
+            lean_calls::lean::pretty_printer::parenthesizer::check_col_gt_parenthesizer(m).map(drop)
+        }?;
+        lean_calls::lean::parser::extra::pp_space_parenthesizer(m).map(drop)
+    }
+}
+
+static PP_C988: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c988));
+
+fn pp_c989(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    {
+        lean_calls::lean::parser::extra::optional_parenthesizer(m, PP_C988.get().clone())
+            .map(drop)?;
+        lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S198.get().clone()).map(drop)
+    }
+}
+
+static PP_C989: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c989));
+
+fn pp_c990(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
+        m,
+        PP_N116.get().clone(),
+        Nat::small(1024),
+        PP_C989.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C990: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c990));
+
+fn pp_c991(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
+        m,
+        PP_C987.get().clone(),
+        PP_C990.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C991: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c991));
+
+fn pp_c992(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
+        m,
+        PP_S218.get().clone(),
+        PP_N117.get().clone(),
+        true,
+        false,
+    )
+    .map(drop)
+}
+
+static PP_C992: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c992));
+
+fn pp_c993(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S219.get().clone()).map(drop)
+}
+
+static PP_C993: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c993));
+
+fn pp_c994(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
+        m,
+        PP_N117.get().clone(),
+        Nat::small(1024),
+        PP_C993.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C994: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c994));
+
+fn pp_c995(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
+        m,
+        PP_C992.get().clone(),
+        PP_C994.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C995: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c995));
+
+fn pp_c996(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::mk_antiquot_formatter(
+        m,
+        PP_S16.get().clone(),
+        PP_N4.get().clone(),
+        true,
+        false,
+    )
+    .map(drop)
+}
+
+static PP_C996: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c996));
+
+fn pp_c997(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::inc_quot_depth_formatter(m, PP_C97.get().clone()).map(drop)
+}
+
+static PP_C997: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c997));
+
+fn pp_c998(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    {
+        {
+            lean_calls::lean::parser::extra::symbol_formatter(m, PP_S17.get().clone()).map(drop)?;
+            lean_calls::lean::parser::extra::without_position_formatter(m, PP_C997.get().clone())
+                .map(drop)
+        }?;
+        lean_calls::lean::parser::extra::symbol_formatter(m, PP_S18.get().clone()).map(drop)
+    }
+}
+
+static PP_C998: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c998));
+
+fn pp_c999(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::leading_node_formatter(
+        m,
+        PP_N4.get().clone(),
+        &Nat::small(1024),
+        PP_C998.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C999: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c999));
+
+fn pp_c1000(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
+        m,
+        PP_C996.get().clone(),
+        PP_C999.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C1000: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1000));
+
+fn pp_c1001(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
+        m,
+        PP_S14.get().clone(),
+        PP_N3.get().clone(),
+        true,
+        false,
+    )
+    .map(drop)
+}
+
+static PP_C1001: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1001));
+
+fn pp_c1002(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    {
+        lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S15.get().clone()).map(drop)?;
+        lean_calls::lean::parser::extra::ident_parenthesizer(m).map(drop)
+    }
+}
+
+static PP_C1002: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1002));
+
+fn pp_c1003(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::parenthesizer::atomic_parenthesizer(m, PP_C1002.get().clone())
+        .map(drop)
+}
+
+static PP_C1003: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1003));
+
+fn pp_c1004(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    {
+        lean_calls::lean::parser::extra::term_parser_parenthesizer(m, Nat::small(0)).map(drop)?;
+        lean_calls::lean::parser::extra::optional_parenthesizer(m, PP_C1003.get().clone()).map(drop)
+    }
+}
+
+static PP_C1004: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1004));
+
+fn pp_c1005(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
+        m,
+        PP_N3.get().clone(),
+        Nat::small(1024),
+        PP_C1004.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C1005: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1005));
+
+fn pp_c1006(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
+        m,
+        PP_C1001.get().clone(),
+        PP_C1005.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C1006: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1006));
+
+fn pp_c1007(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
+        m,
+        PP_S12.get().clone(),
+        PP_N2.get().clone(),
+        true,
+        false,
+    )
+    .map(drop)
+}
+
+static PP_C1007: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1007));
+
+fn pp_c1008(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    {
+        slean_pp::parenthesizer::orelse_parenthesizer_with(
+            m,
+            &|m: &mut ParenthesizerM<'_>| -> Result<(), Exception> {
+                lean_calls::lean::parser::extra::ident_parenthesizer(m).map(drop)
+            },
+            &|m: &mut ParenthesizerM<'_>| -> Result<(), Exception> {
+                lean_calls::lean::parser::extra::str_lit_parenthesizer(m).map(drop)
+            },
+        )?;
+        lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S13.get().clone()).map(drop)
+    }
+}
+
+static PP_C1008: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1008));
+
+fn pp_c1009(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
+        m,
+        PP_N2.get().clone(),
+        Nat::small(1024),
+        PP_C1008.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C1009: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1009));
+
+fn pp_c1010(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
+        m,
+        PP_C1007.get().clone(),
+        PP_C1009.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C1010: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1010));
+
+fn pp_c1011(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::mk_antiquot_formatter(
+        m,
+        PP_S9.get().clone(),
+        PP_N1.get().clone(),
+        true,
+        false,
+    )
+    .map(drop)
+}
+
+static PP_C1011: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1011));
+
+fn pp_c1012(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    slean_pp::formatter::orelse_formatter_with(
+        m,
+        &|m: &mut FormatterM<'_>| -> Result<(), Exception> {
+            lean_calls::lean::parser::extra::symbol_formatter(m, PP_S10.get().clone()).map(drop)
+        },
+        &|m: &mut FormatterM<'_>| -> Result<(), Exception> {
+            lean_calls::lean::parser::extra::symbol_formatter(m, PP_S11.get().clone()).map(drop)
+        },
+    )
+}
+
+static PP_C1012: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1012));
+
+fn pp_c1013(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::leading_node_formatter(
+        m,
+        PP_N1.get().clone(),
+        &Nat::small(1024),
         PP_C1012.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C1013: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1013));
+static PP_C1013: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1013));
 
-fn pp_c1014(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
+fn pp_c1014(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
         m,
-        PP_C1007.get().clone(),
+        PP_C1011.get().clone(),
         PP_C1013.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C1014: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1014));
+static PP_C1014: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1014));
 
 fn pp_c1015(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
         m,
-        PP_S127.get().clone(),
-        PP_N85.get().clone(),
+        PP_S8.get().clone(),
+        PP_N0.get().clone(),
         true,
         false,
     )
@@ -15548,12 +16214,48 @@ static PP_C1015: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_stati
 
 fn pp_c1016(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     {
-        {
-            lean_calls::lean::parser::extra::with_open_decl_parenthesizer(m, PP_C513.get().clone())
-                .map(drop)?;
-            command_open_decl_parenthesizer(m)
-        }?;
-        lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S163.get().clone()).map(drop)
+        slean_pp::parenthesizer::orelse_parenthesizer_with(
+            m,
+            &|m: &mut ParenthesizerM<'_>| -> Result<(), Exception> {
+                command_abbrev_parenthesizer(m)
+            },
+            &|m: &mut ParenthesizerM<'_>| -> Result<(), Exception> {
+                slean_pp::parenthesizer::orelse_parenthesizer_with(
+                    m,
+                    &|m: &mut ParenthesizerM<'_>| -> Result<(), Exception> {
+                        command_definition_parenthesizer(m)
+                    },
+                    &|m: &mut ParenthesizerM<'_>| -> Result<(), Exception> {
+                        slean_pp::parenthesizer::orelse_parenthesizer_with(
+                            m,
+                            &|m: &mut ParenthesizerM<'_>| -> Result<(), Exception> {
+                                command_theorem_parenthesizer(m)
+                            },
+                            &|m: &mut ParenthesizerM<'_>| -> Result<(), Exception> {
+                                slean_pp::parenthesizer::orelse_parenthesizer_with(
+                                    m,
+                                    &|m: &mut ParenthesizerM<'_>| -> Result<(), Exception> {
+                                        command_opaque_parenthesizer(m)
+                                    },
+                                    &|m: &mut ParenthesizerM<'_>| -> Result<(), Exception> {
+                                        slean_pp::parenthesizer::orelse_parenthesizer_with(
+                                            m,
+                                            &|m: &mut ParenthesizerM<'_>| -> Result<(), Exception> {
+                                                command_instance_parenthesizer(m)
+                                            },
+                                            &|m: &mut ParenthesizerM<'_>| -> Result<(), Exception> {
+                                                slean_pp::parenthesizer::orelse_parenthesizer_with(m, &|m: &mut ParenthesizerM<'_>| -> Result<(), Exception> { command_axiom_parenthesizer(m) }, &|m: &mut ParenthesizerM<'_>| -> Result<(), Exception> { slean_pp::parenthesizer::orelse_parenthesizer_with(m, &|m: &mut ParenthesizerM<'_>| -> Result<(), Exception> { command_example_parenthesizer(m) }, &|m: &mut ParenthesizerM<'_>| -> Result<(), Exception> { slean_pp::parenthesizer::orelse_parenthesizer_with(m, &|m: &mut ParenthesizerM<'_>| -> Result<(), Exception> { command_inductive_parenthesizer(m) }, &|m: &mut ParenthesizerM<'_>| -> Result<(), Exception> { slean_pp::parenthesizer::orelse_parenthesizer_with(m, &|m: &mut ParenthesizerM<'_>| -> Result<(), Exception> { command_coinductive_parenthesizer(m) }, &|m: &mut ParenthesizerM<'_>| -> Result<(), Exception> { slean_pp::parenthesizer::orelse_parenthesizer_with(m, &|m: &mut ParenthesizerM<'_>| -> Result<(), Exception> { command_class_inductive_parenthesizer(m) }, &|m: &mut ParenthesizerM<'_>| -> Result<(), Exception> { command_structure_parenthesizer(m) }) }) }) }) })
+                                            },
+                                        )
+                                    },
+                                )
+                            },
+                        )
+                    },
+                )
+            },
+        )?;
+        command_decl_modifiers_parenthesizer(m, false)
     }
 }
 
@@ -15562,8 +16264,8 @@ static PP_C1016: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_stati
 fn pp_c1017(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
         m,
-        PP_N85.get().clone(),
-        lean_calls::lean::parser::types::LEAD_PREC.get().clone(),
+        PP_N0.get().clone(),
+        Nat::small(1024),
         PP_C1016.get().clone(),
     )
     .map(drop)
@@ -15585,8 +16287,8 @@ static PP_C1018: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_stati
 fn pp_c1019(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
         m,
-        PP_S160.get().clone(),
-        PP_N84.get().clone(),
+        PP_S131.get().clone(),
+        PP_N65.get().clone(),
         true,
         false,
     )
@@ -15596,24 +16298,35 @@ fn pp_c1019(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
 static PP_C1019: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1019));
 
 fn pp_c1020(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::term::basic::struct_inst_field_parenthesizer(m).map(drop)
+    {
+        {
+            lean_calls::lean::parser::extra::ident_parenthesizer(m).map(drop)?;
+            lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S132.get().clone())
+                .map(drop)
+        }?;
+        lean_calls::lean::parser::term::doc_comment_parenthesizer(m).map(drop)
+    }
 }
 
 static PP_C1020: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1020));
 
 fn pp_c1021(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S161.get().clone()).map(drop)
+    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
+        m,
+        PP_N65.get().clone(),
+        Nat::small(1024),
+        PP_C1020.get().clone(),
+    )
+    .map(drop)
 }
 
 static PP_C1021: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1021));
 
 fn pp_c1022(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::sep_by_indent_parenthesizer(
+    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
         m,
-        PP_C1020.get().clone(),
-        PP_S161.get().clone(),
+        PP_C1019.get().clone(),
         PP_C1021.get().clone(),
-        true,
     )
     .map(drop)
 }
@@ -15621,49 +16334,49 @@ fn pp_c1022(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
 static PP_C1022: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1022));
 
 fn pp_c1023(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::pp_space_parenthesizer(m).map(drop)
+    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
+        m,
+        PP_S130.get().clone(),
+        PP_N64.get().clone(),
+        true,
+        false,
+    )
+    .map(drop)
 }
 
 static PP_C1023: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1023));
 
 fn pp_c1024(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     {
-        {
-            {
-                lean_calls::lean::parser::extra::optional_parenthesizer(m, PP_C989.get().clone())
-                    .map(drop)?;
-                lean_calls::lean::parser::term::basic::struct_inst_fields_parenthesizer(
-                    m,
-                    PP_C1022.get().clone(),
-                )
-                .map(drop)
-            }?;
-            lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S162.get().clone())
-                .map(drop)
-        }?;
-        lean_calls::lean::parser::extra::pp_indent_parenthesizer(m, PP_C1023.get().clone())
-            .map(drop)
+        lean_calls::lean::parser::extra::ident_parenthesizer(m).map(drop)?;
+        command_decl_modifiers_parenthesizer(m, true)
     }
 }
 
 static PP_C1024: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1024));
 
 fn pp_c1025(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
-        m,
-        PP_N84.get().clone(),
-        Nat::small(1024),
-        PP_C1024.get().clone(),
-    )
-    .map(drop)
+    {
+        {
+            lean_calls::lean::parser::extra::optional_parenthesizer(m, PP_C599.get().clone())
+                .map(drop)?;
+            command_opt_decl_sig_parenthesizer(m)
+        }?;
+        lean_calls::lean::pretty_printer::parenthesizer::atomic_parenthesizer(
+            m,
+            PP_C1024.get().clone(),
+        )
+        .map(drop)
+    }
 }
 
 static PP_C1025: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1025));
 
 fn pp_c1026(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
+    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
         m,
-        PP_C1019.get().clone(),
+        PP_N64.get().clone(),
+        Nat::small(1024),
         PP_C1025.get().clone(),
     )
     .map(drop)
@@ -15672,12 +16385,10 @@ fn pp_c1026(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
 static PP_C1026: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1026));
 
 fn pp_c1027(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
+    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
         m,
-        PP_S158.get().clone(),
-        PP_N83.get().clone(),
-        true,
-        false,
+        PP_C1023.get().clone(),
+        PP_C1026.get().clone(),
     )
     .map(drop)
 }
@@ -15685,27 +16396,39 @@ fn pp_c1027(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
 static PP_C1027: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1027));
 
 fn pp_c1028(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S159.get().clone()).map(drop)
+    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
+        m,
+        PP_S66.get().clone(),
+        PP_N63.get().clone(),
+        true,
+        false,
+    )
+    .map(drop)
 }
 
 static PP_C1028: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1028));
 
 fn pp_c1029(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
-        m,
-        PP_N83.get().clone(),
-        Nat::small(1024),
-        PP_C1028.get().clone(),
-    )
-    .map(drop)
+    {
+        {
+            {
+                command_option_value_parenthesizer(m)?;
+                lean_calls::lean::parser::extra::pp_space_parenthesizer(m).map(drop)
+            }?;
+            lean_calls::lean::parser::extra::ident_with_partial_trailing_dot_parenthesizer(m)
+                .map(drop)
+        }?;
+        lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S67.get().clone()).map(drop)
+    }
 }
 
 static PP_C1029: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1029));
 
 fn pp_c1030(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
+    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
         m,
-        PP_C1027.get().clone(),
+        PP_N63.get().clone(),
+        Nat::small(1024),
         PP_C1029.get().clone(),
     )
     .map(drop)
@@ -15714,48 +16437,44 @@ fn pp_c1030(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
 static PP_C1030: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1030));
 
 fn pp_c1031(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
+    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
         m,
-        PP_S205.get().clone(),
-        PP_N109.get().clone(),
-        true,
-        false,
+        PP_C1028.get().clone(),
+        PP_C1030.get().clone(),
     )
     .map(drop)
 }
 
 static PP_C1031: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1031));
 
-fn pp_c1032(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
-        m,
-        PP_N109.get().clone(),
-        Nat::small(1024),
-        PP_C336.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C1032: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1032));
-
-fn pp_c1033(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
-        m,
-        PP_C1031.get().clone(),
-        PP_C1032.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C1033: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1033));
-
-fn pp_c1034(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c1032(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::mk_antiquot_formatter(
         m,
-        PP_S203.get().clone(),
-        PP_N108.get().clone(),
+        PP_S127.get().clone(),
+        PP_N61.get().clone(),
         true,
         false,
+    )
+    .map(drop)
+}
+
+static PP_C1032: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1032));
+
+fn pp_c1033(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    {
+        lean_calls::lean::parser::extra::ident_formatter(m).map(drop)?;
+        lean_calls::lean::parser::extra::symbol_formatter(m, PP_S128.get().clone()).map(drop)
+    }
+}
+
+static PP_C1033: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1033));
+
+fn pp_c1034(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::leading_node_formatter(
+        m,
+        PP_N61.get().clone(),
+        &Nat::small(1024),
+        PP_C1033.get().clone(),
     )
     .map(drop)
 }
@@ -15763,44 +16482,50 @@ fn pp_c1034(m: &mut FormatterM<'_>) -> Result<(), Exception> {
 static PP_C1034: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1034));
 
 fn pp_c1035(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    {
-        lean_calls::lean::parser::extra::ident_formatter(m).map(drop)?;
-        lean_calls::lean::parser::extra::pp_space_formatter(m).map(drop)
-    }
+    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
+        m,
+        PP_C1032.get().clone(),
+        PP_C1034.get().clone(),
+    )
+    .map(drop)
 }
 
 static PP_C1035: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1035));
 
 fn pp_c1036(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    command_erase_attr_formatter(m)
+    lean_calls::lean::parser::extra::mk_antiquot_formatter(
+        m,
+        PP_S129.get().clone(),
+        PP_N62.get().clone(),
+        true,
+        false,
+    )
+    .map(drop)
 }
 
 static PP_C1036: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1036));
 
 fn pp_c1037(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::term::attr_instance_formatter(m).map(drop)
+    {
+        command_open_decl_formatter(m)?;
+        lean_calls::lean::parser::extra::symbol_formatter(m, PP_S129.get().clone()).map(drop)
+    }
 }
 
 static PP_C1037: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1037));
 
 fn pp_c1038(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::formatter::orelse_formatter(
-        m,
-        PP_C1036.get().clone(),
-        PP_C1037.get().clone(),
-    )
-    .map(drop)
+    lean_calls::lean::parser::extra::with_position_formatter(m, PP_C1037.get().clone()).map(drop)
 }
 
 static PP_C1038: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1038));
 
 fn pp_c1039(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::sep_by1_formatter(
+    lean_calls::lean::parser::extra::leading_node_formatter(
         m,
+        PP_N62.get().clone(),
+        &Nat::small(1024),
         PP_C1038.get().clone(),
-        PP_S1.get().clone(),
-        PP_C82.get().clone(),
-        false,
     )
     .map(drop)
 }
@@ -15808,35 +16533,23 @@ fn pp_c1039(m: &mut FormatterM<'_>) -> Result<(), Exception> {
 static PP_C1039: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1039));
 
 fn pp_c1040(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    {
-        {
-            {
-                {
-                    lean_calls::lean::parser::extra::many1_formatter(m, PP_C1035.get().clone())
-                        .map(drop)?;
-                    lean_calls::lean::parser::extra::symbol_formatter(m, PP_S27.get().clone())
-                        .map(drop)
-                }?;
-                lean_calls::lean::parser::extra::without_position_formatter(
-                    m,
-                    PP_C1039.get().clone(),
-                )
-                .map(drop)
-            }?;
-            lean_calls::lean::parser::extra::symbol_formatter(m, PP_S28.get().clone()).map(drop)
-        }?;
-        lean_calls::lean::parser::extra::symbol_formatter(m, PP_S204.get().clone()).map(drop)
-    }
+    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
+        m,
+        PP_C1036.get().clone(),
+        PP_C1039.get().clone(),
+    )
+    .map(drop)
 }
 
 static PP_C1040: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1040));
 
 fn pp_c1041(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::leading_node_formatter(
+    lean_calls::lean::parser::extra::mk_antiquot_formatter(
         m,
-        PP_N108.get().clone(),
-        &Nat::small(1024),
-        PP_C1040.get().clone(),
+        PP_S123.get().clone(),
+        PP_N59.get().clone(),
+        true,
+        false,
     )
     .map(drop)
 }
@@ -15844,37 +16557,25 @@ fn pp_c1041(m: &mut FormatterM<'_>) -> Result<(), Exception> {
 static PP_C1041: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1041));
 
 fn pp_c1042(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
-        m,
-        PP_C1034.get().clone(),
-        PP_C1041.get().clone(),
-    )
-    .map(drop)
+    command_computed_field_formatter(m)
 }
 
 static PP_C1042: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1042));
 
 fn pp_c1043(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_formatter(
-        m,
-        PP_S202.get().clone(),
-        PP_N107.get().clone(),
-        true,
-        false,
-    )
-    .map(drop)
+    {
+        lean_calls::lean::parser::extra::pp_group_formatter(m, PP_C1042.get().clone()).map(drop)?;
+        lean_calls::lean::parser::extra::pp_line_formatter(m).map(drop)
+    }
 }
 
 static PP_C1043: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1043));
 
 fn pp_c1044(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     {
-        {
-            lean_calls::lean::parser::extra::optional_formatter(m, PP_C556.get().clone())
-                .map(drop)?;
-            lean_calls::lean::parser::extra::symbol_formatter(m, PP_S202.get().clone()).map(drop)
-        }?;
-        command_section_header_formatter(m)
+        lean_calls::lean::parser::extra::many_indent_formatter(m, PP_C1043.get().clone())
+            .map(drop)?;
+        lean_calls::lean::parser::extra::symbol_formatter(m, PP_S124.get().clone()).map(drop)
     }
 }
 
@@ -15883,7 +16584,7 @@ static PP_C1044: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_stati
 fn pp_c1045(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::leading_node_formatter(
         m,
-        PP_N107.get().clone(),
+        PP_N59.get().clone(),
         &Nat::small(1024),
         PP_C1044.get().clone(),
     )
@@ -15895,7 +16596,7 @@ static PP_C1045: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_stati
 fn pp_c1046(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
         m,
-        PP_C1043.get().clone(),
+        PP_C1041.get().clone(),
         PP_C1045.get().clone(),
     )
     .map(drop)
@@ -15906,8 +16607,8 @@ static PP_C1046: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_stati
 fn pp_c1047(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::mk_antiquot_formatter(
         m,
-        PP_S200.get().clone(),
-        PP_N106.get().clone(),
+        PP_S125.get().clone(),
+        PP_N60.get().clone(),
         true,
         false,
     )
@@ -15917,34 +16618,33 @@ fn pp_c1047(m: &mut FormatterM<'_>) -> Result<(), Exception> {
 static PP_C1047: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1047));
 
 fn pp_c1048(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    command_decl_val_simple_formatter(m)
+    {
+        {
+            lean_calls::lean::parser::extra::ident_formatter(m).map(drop)?;
+            lean_calls::lean::pretty_printer::formatter::check_col_gt_formatter(m).map(drop)
+        }?;
+        lean_calls::lean::parser::extra::symbol_formatter(m, PP_S126.get().clone()).map(drop)
+    }
 }
 
 static PP_C1048: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1048));
 
 fn pp_c1049(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    {
-        {
-            {
-                lean_calls::lean::parser::extra::optional_formatter(m, PP_C1048.get().clone())
-                    .map(drop)?;
-                lean_calls::lean::parser::extra::pp_indent_formatter(m, PP_C470.get().clone())
-                    .map(drop)
-            }?;
-            lean_calls::lean::pretty_printer::formatter::recover_formatter(m, PP_C117.get().clone())
-                .map(drop)
-        }?;
-        lean_calls::lean::parser::extra::symbol_formatter(m, PP_S201.get().clone()).map(drop)
-    }
+    lean_calls::lean::parser::extra::leading_node_formatter(
+        m,
+        PP_N60.get().clone(),
+        &Nat::small(1024),
+        PP_C1048.get().clone(),
+    )
+    .map(drop)
 }
 
 static PP_C1049: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1049));
 
 fn pp_c1050(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::leading_node_formatter(
+    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
         m,
-        PP_N106.get().clone(),
-        &Nat::small(1024),
+        PP_C1047.get().clone(),
         PP_C1049.get().clone(),
     )
     .map(drop)
@@ -15953,178 +16653,179 @@ fn pp_c1050(m: &mut FormatterM<'_>) -> Result<(), Exception> {
 static PP_C1050: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1050));
 
 fn pp_c1051(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
-        m,
-        PP_C1047.get().clone(),
-        PP_C1050.get().clone(),
-    )
-    .map(drop)
+    {
+        {
+            command_deriving_classes_formatter(m)?;
+            lean_calls::lean::parser::extra::atomic_formatter(m, PP_C675.get().clone()).map(drop)
+        }?;
+        lean_calls::lean::parser::extra::pp_dedent_formatter(m, PP_C87.get().clone()).map(drop)
+    }
 }
 
 static PP_C1051: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1051));
 
-fn pp_c1052(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_formatter(
+fn pp_c1052(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
         m,
-        PP_S211.get().clone(),
-        PP_N113.get().clone(),
+        PP_S121.get().clone(),
+        PP_N58.get().clone(),
         true,
         false,
     )
     .map(drop)
 }
 
-static PP_C1052: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1052));
+static PP_C1052: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1052));
 
-fn pp_c1053(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c1053(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     {
-        lean_calls::lean::parser::extra::many1_formatter(m, PP_C31.get().clone()).map(drop)?;
-        lean_calls::lean::parser::extra::symbol_formatter(m, PP_S212.get().clone()).map(drop)
+        lean_calls::lean::parser::term::basic::bracketed_binder_parenthesizer(m, false)
+            .map(drop)?;
+        lean_calls::lean::parser::extra::pp_space_parenthesizer(m).map(drop)
     }
 }
 
-static PP_C1053: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1053));
+static PP_C1053: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1053));
 
-fn pp_c1054(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::leading_node_formatter(
-        m,
-        PP_N113.get().clone(),
-        &Nat::small(1024),
-        PP_C1053.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C1054: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1054));
-
-fn pp_c1055(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
-        m,
-        PP_C1052.get().clone(),
-        PP_C1054.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C1055: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1055));
-
-fn pp_c1056(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_formatter(
-        m,
-        PP_S210.get().clone(),
-        PP_N112.get().clone(),
-        true,
-        false,
-    )
-    .map(drop)
-}
-
-static PP_C1056: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1056));
-
-fn pp_c1057(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c1054(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     {
         {
             {
-                {
-                    lean_calls::lean::parser::extra::symbol_formatter(m, PP_S15.get().clone())
-                        .map(drop)?;
-                    lean_calls::lean::parser::extra::str_lit_formatter(m).map(drop)
-                }?;
-                lean_calls::lean::parser::extra::symbol_formatter(m, PP_S41.get().clone()).map(drop)
+                lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S122.get().clone())
+                    .map(drop)?;
+                lean_calls::lean::parser::extra::many_parenthesizer(m, PP_C1053.get().clone())
+                    .map(drop)
             }?;
-            lean_calls::lean::parser::extra::non_reserved_symbol_formatter(
-                m,
-                PP_S182.get().clone(),
-                false,
-            )
-            .map(drop)
+            lean_calls::lean::parser::extra::ident_parenthesizer(m).map(drop)
         }?;
-        lean_calls::lean::parser::extra::symbol_formatter(m, PP_S40.get().clone()).map(drop)
+        command_decl_modifiers_parenthesizer(m, true)
     }
 }
 
-static PP_C1057: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1057));
+static PP_C1054: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1054));
 
-fn pp_c1058(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    {
-        lean_calls::lean::parser::extra::str_lit_formatter(m).map(drop)?;
-        lean_calls::lean::parser::extra::pp_space_formatter(m).map(drop)
-    }
+fn pp_c1055(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::pp_indent_parenthesizer(m, PP_C1054.get().clone()).map(drop)
 }
 
-static PP_C1058: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1058));
+static PP_C1055: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1055));
+
+fn pp_c1056(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::parenthesizer::atomic_parenthesizer(m, PP_C1055.get().clone())
+        .map(drop)
+}
+
+static PP_C1056: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1056));
+
+fn pp_c1057(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
+        m,
+        PP_N58.get().clone(),
+        Nat::small(1024),
+        PP_C1056.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C1057: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1057));
+
+fn pp_c1058(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
+        m,
+        PP_C1052.get().clone(),
+        PP_C1057.get().clone(),
+    )
+    .map(drop)
+}
+
+static PP_C1058: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1058));
 
 fn pp_c1059(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    {
-        {
-            lean_calls::lean::parser::extra::optional_formatter(m, PP_C1057.get().clone())
-                .map(drop)?;
-            lean_calls::lean::parser::extra::optional_formatter(m, PP_C1058.get().clone()).map(drop)
-        }?;
-        lean_calls::lean::parser::extra::symbol_formatter(m, PP_S210.get().clone()).map(drop)
-    }
+    lean_calls::lean::parser::extra::mk_antiquot_formatter(
+        m,
+        PP_S118.get().clone(),
+        PP_N56.get().clone(),
+        true,
+        false,
+    )
+    .map(drop)
 }
 
 static PP_C1059: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1059));
 
 fn pp_c1060(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::leading_node_formatter(
-        m,
-        PP_N112.get().clone(),
-        &Nat::small(1024),
-        PP_C1059.get().clone(),
-    )
-    .map(drop)
+    command_struct_ctor_formatter(m)
 }
 
 static PP_C1060: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1060));
 
 fn pp_c1061(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
-        m,
-        PP_C1056.get().clone(),
-        PP_C1060.get().clone(),
-    )
-    .map(drop)
+    {
+        {
+            command_struct_fields_formatter(m)?;
+            lean_calls::lean::parser::extra::optional_formatter(m, PP_C1060.get().clone()).map(drop)
+        }?;
+        slean_pp::formatter::orelse_formatter_with(
+            m,
+            &|m: &mut FormatterM<'_>| -> Result<(), Exception> {
+                lean_calls::lean::parser::extra::symbol_formatter(m, PP_S43.get().clone()).map(drop)
+            },
+            &|m: &mut FormatterM<'_>| -> Result<(), Exception> {
+                lean_calls::lean::parser::extra::symbol_formatter(m, PP_S119.get().clone())
+                    .map(drop)
+            },
+        )
+    }
 }
 
 static PP_C1061: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1061));
 
 fn pp_c1062(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_formatter(
-        m,
-        PP_S208.get().clone(),
-        PP_N111.get().clone(),
-        true,
-        false,
-    )
-    .map(drop)
+    command_extends_formatter(m)
 }
 
 static PP_C1062: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1062));
 
 fn pp_c1063(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::symbol_formatter(m, PP_S209.get().clone()).map(drop)
+    {
+        lean_calls::lean::parser::extra::optional_formatter(m, PP_C1062.get().clone()).map(drop)?;
+        command_opt_decl_sig_formatter(m)
+    }
 }
 
 static PP_C1063: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1063));
 
 fn pp_c1064(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::leading_node_formatter(
-        m,
-        PP_N111.get().clone(),
-        &Nat::small(1024),
-        PP_C1063.get().clone(),
-    )
-    .map(drop)
+    {
+        {
+            {
+                {
+                    command_opt_deriving_formatter(m)?;
+                    lean_calls::lean::parser::extra::optional_formatter(m, PP_C1061.get().clone())
+                        .map(drop)
+                }?;
+                lean_calls::lean::parser::extra::pp_indent_formatter(m, PP_C1063.get().clone())
+                    .map(drop)
+            }?;
+            command_decl_id_formatter(m)
+        }?;
+        slean_pp::formatter::orelse_formatter_with(
+            m,
+            &|m: &mut FormatterM<'_>| -> Result<(), Exception> {
+                command_structure_tk_formatter(m)
+            },
+            &|m: &mut FormatterM<'_>| -> Result<(), Exception> { command_class_tk_formatter(m) },
+        )
+    }
 }
 
 static PP_C1064: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1064));
 
 fn pp_c1065(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
+    lean_calls::lean::parser::extra::leading_node_formatter(
         m,
-        PP_C1062.get().clone(),
+        PP_N56.get().clone(),
+        &Nat::small(1024),
         PP_C1064.get().clone(),
     )
     .map(drop)
@@ -16133,108 +16834,130 @@ fn pp_c1065(m: &mut FormatterM<'_>) -> Result<(), Exception> {
 static PP_C1065: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1065));
 
 fn pp_c1066(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_formatter(
+    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
         m,
-        PP_S206.get().clone(),
-        PP_N110.get().clone(),
-        true,
-        false,
+        PP_C1059.get().clone(),
+        PP_C1065.get().clone(),
     )
     .map(drop)
 }
 
 static PP_C1066: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1066));
 
-fn pp_c1067(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    {
-        {
-            {
-                lean_calls::lean::parser::extra::str_lit_formatter(m).map(drop)?;
-                lean_calls::lean::parser::extra::ident_formatter(m).map(drop)
-            }?;
-            lean_calls::lean::parser::extra::symbol_formatter(m, PP_S207.get().clone()).map(drop)
-        }?;
-        lean_calls::lean::parser::extra::optional_formatter(m, PP_C83.get().clone()).map(drop)
-    }
-}
-
-static PP_C1067: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1067));
-
-fn pp_c1068(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::leading_node_formatter(
+fn pp_c1067(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
         m,
-        PP_N110.get().clone(),
-        &Nat::small(1024),
-        PP_C1067.get().clone(),
+        PP_S120.get().clone(),
+        PP_N57.get().clone(),
+        true,
+        false,
     )
     .map(drop)
 }
 
-static PP_C1068: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1068));
+static PP_C1067: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1067));
 
-fn pp_c1069(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
+fn pp_c1068(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S120.get().clone()).map(drop)
+}
+
+static PP_C1068: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1068));
+
+fn pp_c1069(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
         m,
-        PP_C1066.get().clone(),
+        PP_N57.get().clone(),
+        Nat::small(1024),
         PP_C1068.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C1069: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1069));
+static PP_C1069: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1069));
 
-fn pp_c1070(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_formatter(
+fn pp_c1070(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
         m,
-        PP_S213.get().clone(),
-        PP_N120.get().clone(),
-        true,
-        true,
+        PP_C1067.get().clone(),
+        PP_C1069.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C1070: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1070));
+static PP_C1070: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1070));
 
-fn pp_c1071(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    command_decl_val_eqns_formatter(m)
-}
-
-static PP_C1071: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1071));
-
-fn pp_c1072(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    command_where_struct_inst_formatter(m)
-}
-
-static PP_C1072: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1072));
-
-fn pp_c1073(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::formatter::orelse_formatter(
+fn pp_c1071(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
         m,
-        PP_C1071.get().clone(),
+        PP_S115.get().clone(),
+        PP_N54.get().clone(),
+        true,
+        false,
+    )
+    .map(drop)
+}
+
+static PP_C1071: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1071));
+
+fn pp_c1072(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    {
+        {
+            {
+                {
+                    command_opt_def_deriving_parenthesizer(m)?;
+                    slean_pp::parenthesizer::orelse_parenthesizer_with(
+                        m,
+                        &|m: &mut ParenthesizerM<'_>| -> Result<(), Exception> {
+                            command_decl_val_parenthesizer(m)
+                        },
+                        &|m: &mut ParenthesizerM<'_>| -> Result<(), Exception> {
+                            command_contract_decl_val_parenthesizer(m)
+                        },
+                    )
+                }?;
+                lean_calls::lean::parser::extra::pp_indent_parenthesizer(m, PP_C35.get().clone())
+                    .map(drop)
+            }?;
+            lean_calls::lean::pretty_printer::parenthesizer::recover_parenthesizer(
+                m,
+                PP_C270.get().clone(),
+            )
+            .map(drop)
+        }?;
+        lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S116.get().clone()).map(drop)
+    }
+}
+
+static PP_C1072: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1072));
+
+fn pp_c1073(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
+        m,
+        PP_N54.get().clone(),
+        Nat::small(1024),
         PP_C1072.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C1073: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1073));
+static PP_C1073: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1073));
 
-fn pp_c1074(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::formatter::orelse_formatter(
+fn pp_c1074(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
         m,
-        PP_C1048.get().clone(),
+        PP_C1071.get().clone(),
         PP_C1073.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C1074: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1074));
+static PP_C1074: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1074));
 
 fn pp_c1075(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
         m,
-        PP_S214.get().clone(),
-        PP_N114.get().clone(),
+        PP_S117.get().clone(),
+        PP_N55.get().clone(),
         true,
         false,
     )
@@ -16245,36 +16968,39 @@ static PP_C1075: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_stati
 
 fn pp_c1076(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     {
-        lean_calls::lean::parser::extra::sep_by1_parenthesizer(
-            m,
-            PP_C49.get().clone(),
-            PP_S1.get().clone(),
-            PP_C216.get().clone(),
-            false,
-        )
-        .map(drop)?;
-        lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S215.get().clone()).map(drop)
+        {
+            slean_pp::parenthesizer::orelse_parenthesizer_with(
+                m,
+                &|m: &mut ParenthesizerM<'_>| -> Result<(), Exception> {
+                    lean_calls::lean::parser::extra::ident_parenthesizer(m).map(drop)
+                },
+                &|m: &mut ParenthesizerM<'_>| -> Result<(), Exception> {
+                    lean_calls::lean::parser::term::basic::inst_binder_parenthesizer(m).map(drop)
+                },
+            )?;
+            lean_calls::lean::pretty_printer::parenthesizer::check_col_gt_parenthesizer(m).map(drop)
+        }?;
+        lean_calls::lean::parser::extra::pp_space_parenthesizer(m).map(drop)
     }
 }
 
 static PP_C1076: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1076));
 
 fn pp_c1077(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
-        m,
-        PP_N114.get().clone(),
-        Nat::small(1024),
-        PP_C1076.get().clone(),
-    )
-    .map(drop)
+    {
+        lean_calls::lean::parser::extra::many1_parenthesizer(m, PP_C1076.get().clone())
+            .map(drop)?;
+        lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S117.get().clone()).map(drop)
+    }
 }
 
 static PP_C1077: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1077));
 
 fn pp_c1078(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
+    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
         m,
-        PP_C1075.get().clone(),
+        PP_N55.get().clone(),
+        Nat::small(1024),
         PP_C1077.get().clone(),
     )
     .map(drop)
@@ -16282,1374 +17008,18 @@ fn pp_c1078(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
 
 static PP_C1078: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1078));
 
-fn pp_c1079(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_formatter(
-        m,
-        PP_S216.get().clone(),
-        PP_N115.get().clone(),
-        true,
-        false,
-    )
-    .map(drop)
-}
-
-static PP_C1079: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1079));
-
-fn pp_c1080(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    {
-        {
-            command_opt_decl_sig_formatter(m)?;
-            lean_calls::lean::parser::extra::raw_ident_formatter(m).map(drop)
-        }?;
-        command_decl_modifiers_formatter(m, true)
-    }
-}
-
-static PP_C1080: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1080));
-
-fn pp_c1081(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    {
-        lean_calls::lean::parser::extra::symbol_formatter(m, PP_S217.get().clone()).map(drop)?;
-        lean_calls::lean::parser::extra::optional_formatter(m, PP_C256.get().clone()).map(drop)
-    }
-}
-
-static PP_C1081: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1081));
-
-fn pp_c1082(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    {
-        lean_calls::lean::parser::extra::pp_group_formatter(m, PP_C1080.get().clone()).map(drop)?;
-        lean_calls::lean::parser::extra::atomic_formatter(m, PP_C1081.get().clone()).map(drop)
-    }
-}
-
-static PP_C1082: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1082));
-
-fn pp_c1083(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::leading_node_formatter(
-        m,
-        PP_N115.get().clone(),
-        &Nat::small(1024),
-        PP_C1082.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C1083: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1083));
-
-fn pp_c1084(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
-        m,
-        PP_C1079.get().clone(),
-        PP_C1083.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C1084: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1084));
-
-fn pp_c1085(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
-        m,
-        PP_S198.get().clone(),
-        PP_N116.get().clone(),
-        true,
-        false,
-    )
-    .map(drop)
-}
-
-static PP_C1085: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1085));
-
-fn pp_c1086(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    {
-        {
-            lean_calls::lean::parser::extra::ident_with_partial_trailing_dot_parenthesizer(m)
-                .map(drop)?;
-            lean_calls::lean::pretty_printer::parenthesizer::check_col_gt_parenthesizer(m).map(drop)
-        }?;
-        lean_calls::lean::parser::extra::pp_space_parenthesizer(m).map(drop)
-    }
-}
-
-static PP_C1086: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1086));
-
-fn pp_c1087(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    {
-        lean_calls::lean::parser::extra::optional_parenthesizer(m, PP_C1086.get().clone())
-            .map(drop)?;
-        lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S198.get().clone()).map(drop)
-    }
-}
-
-static PP_C1087: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1087));
-
-fn pp_c1088(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
-        m,
-        PP_N116.get().clone(),
-        Nat::small(1024),
-        PP_C1087.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C1088: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1088));
-
-fn pp_c1089(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+fn pp_c1079(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
         m,
-        PP_C1085.get().clone(),
-        PP_C1088.get().clone(),
+        PP_C1075.get().clone(),
+        PP_C1078.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C1089: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1089));
+static PP_C1079: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1079));
 
-fn pp_c1090(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
-        m,
-        PP_S218.get().clone(),
-        PP_N117.get().clone(),
-        true,
-        false,
-    )
-    .map(drop)
-}
-
-static PP_C1090: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1090));
-
-fn pp_c1091(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S219.get().clone()).map(drop)
-}
-
-static PP_C1091: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1091));
-
-fn pp_c1092(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
-        m,
-        PP_N117.get().clone(),
-        Nat::small(1024),
-        PP_C1091.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C1092: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1092));
-
-fn pp_c1093(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
-        m,
-        PP_C1090.get().clone(),
-        PP_C1092.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C1093: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1093));
-
-fn pp_c1094(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_formatter(
-        m,
-        PP_S14.get().clone(),
-        PP_N4.get().clone(),
-        true,
-        false,
-    )
-    .map(drop)
-}
-
-static PP_C1094: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1094));
-
-fn pp_c1095(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::inc_quot_depth_formatter(m, PP_C122.get().clone()).map(drop)
-}
-
-static PP_C1095: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1095));
-
-fn pp_c1096(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    {
-        {
-            lean_calls::lean::parser::extra::symbol_formatter(m, PP_S15.get().clone()).map(drop)?;
-            lean_calls::lean::parser::extra::without_position_formatter(m, PP_C1095.get().clone())
-                .map(drop)
-        }?;
-        lean_calls::lean::parser::extra::symbol_formatter(m, PP_S16.get().clone()).map(drop)
-    }
-}
-
-static PP_C1096: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1096));
-
-fn pp_c1097(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::leading_node_formatter(
-        m,
-        PP_N4.get().clone(),
-        &Nat::small(1024),
-        PP_C1096.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C1097: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1097));
-
-fn pp_c1098(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
-        m,
-        PP_C1094.get().clone(),
-        PP_C1097.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C1098: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1098));
-
-fn pp_c1099(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
-        m,
-        PP_S12.get().clone(),
-        PP_N3.get().clone(),
-        true,
-        false,
-    )
-    .map(drop)
-}
-
-static PP_C1099: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1099));
-
-fn pp_c1100(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    {
-        lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S13.get().clone()).map(drop)?;
-        lean_calls::lean::parser::extra::ident_parenthesizer(m).map(drop)
-    }
-}
-
-static PP_C1100: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1100));
-
-fn pp_c1101(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::atomic_parenthesizer(m, PP_C1100.get().clone())
-        .map(drop)
-}
-
-static PP_C1101: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1101));
-
-fn pp_c1102(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    {
-        lean_calls::lean::parser::extra::term_parser_parenthesizer(m, Nat::small(0)).map(drop)?;
-        lean_calls::lean::parser::extra::optional_parenthesizer(m, PP_C1101.get().clone()).map(drop)
-    }
-}
-
-static PP_C1102: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1102));
-
-fn pp_c1103(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
-        m,
-        PP_N3.get().clone(),
-        Nat::small(1024),
-        PP_C1102.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C1103: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1103));
-
-fn pp_c1104(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
-        m,
-        PP_C1099.get().clone(),
-        PP_C1103.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C1104: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1104));
-
-fn pp_c1105(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
-        m,
-        PP_S10.get().clone(),
-        PP_N2.get().clone(),
-        true,
-        false,
-    )
-    .map(drop)
-}
-
-static PP_C1105: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1105));
-
-fn pp_c1106(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    {
-        lean_calls::lean::pretty_printer::parenthesizer::orelse_parenthesizer(
-            m,
-            PP_C49.get().clone(),
-            PP_C995.get().clone(),
-        )
-        .map(drop)?;
-        lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S11.get().clone()).map(drop)
-    }
-}
-
-static PP_C1106: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1106));
-
-fn pp_c1107(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
-        m,
-        PP_N2.get().clone(),
-        Nat::small(1024),
-        PP_C1106.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C1107: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1107));
-
-fn pp_c1108(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
-        m,
-        PP_C1105.get().clone(),
-        PP_C1107.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C1108: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1108));
-
-fn pp_c1109(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_formatter(
-        m,
-        PP_S7.get().clone(),
-        PP_N1.get().clone(),
-        true,
-        false,
-    )
-    .map(drop)
-}
-
-static PP_C1109: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1109));
-
-fn pp_c1110(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::symbol_formatter(m, PP_S8.get().clone()).map(drop)
-}
-
-static PP_C1110: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1110));
-
-fn pp_c1111(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::symbol_formatter(m, PP_S9.get().clone()).map(drop)
-}
-
-static PP_C1111: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1111));
-
-fn pp_c1112(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::formatter::orelse_formatter(
-        m,
-        PP_C1110.get().clone(),
-        PP_C1111.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C1112: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1112));
-
-fn pp_c1113(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::leading_node_formatter(
-        m,
-        PP_N1.get().clone(),
-        &Nat::small(1024),
-        PP_C1112.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C1113: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1113));
-
-fn pp_c1114(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
-        m,
-        PP_C1109.get().clone(),
-        PP_C1113.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C1114: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1114));
-
-fn pp_c1115(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
-        m,
-        PP_S6.get().clone(),
-        PP_N0.get().clone(),
-        true,
-        false,
-    )
-    .map(drop)
-}
-
-static PP_C1115: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1115));
-
-fn pp_c1116(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    command_abbrev_parenthesizer(m)
-}
-
-static PP_C1116: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1116));
-
-fn pp_c1117(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    command_definition_parenthesizer(m)
-}
-
-static PP_C1117: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1117));
-
-fn pp_c1118(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    command_theorem_parenthesizer(m)
-}
-
-static PP_C1118: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1118));
-
-fn pp_c1119(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    command_opaque_parenthesizer(m)
-}
-
-static PP_C1119: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1119));
-
-fn pp_c1120(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    command_instance_parenthesizer(m)
-}
-
-static PP_C1120: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1120));
-
-fn pp_c1121(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    command_axiom_parenthesizer(m)
-}
-
-static PP_C1121: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1121));
-
-fn pp_c1122(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    command_example_parenthesizer(m)
-}
-
-static PP_C1122: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1122));
-
-fn pp_c1123(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    command_inductive_parenthesizer(m)
-}
-
-static PP_C1123: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1123));
-
-fn pp_c1124(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    command_coinductive_parenthesizer(m)
-}
-
-static PP_C1124: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1124));
-
-fn pp_c1125(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    command_class_inductive_parenthesizer(m)
-}
-
-static PP_C1125: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1125));
-
-fn pp_c1126(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    command_structure_parenthesizer(m)
-}
-
-static PP_C1126: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1126));
-
-fn pp_c1127(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::orelse_parenthesizer(
-        m,
-        PP_C1125.get().clone(),
-        PP_C1126.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C1127: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1127));
-
-fn pp_c1128(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::orelse_parenthesizer(
-        m,
-        PP_C1124.get().clone(),
-        PP_C1127.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C1128: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1128));
-
-fn pp_c1129(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::orelse_parenthesizer(
-        m,
-        PP_C1123.get().clone(),
-        PP_C1128.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C1129: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1129));
-
-fn pp_c1130(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::orelse_parenthesizer(
-        m,
-        PP_C1122.get().clone(),
-        PP_C1129.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C1130: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1130));
-
-fn pp_c1131(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::orelse_parenthesizer(
-        m,
-        PP_C1121.get().clone(),
-        PP_C1130.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C1131: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1131));
-
-fn pp_c1132(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::orelse_parenthesizer(
-        m,
-        PP_C1120.get().clone(),
-        PP_C1131.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C1132: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1132));
-
-fn pp_c1133(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::orelse_parenthesizer(
-        m,
-        PP_C1119.get().clone(),
-        PP_C1132.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C1133: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1133));
-
-fn pp_c1134(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::orelse_parenthesizer(
-        m,
-        PP_C1118.get().clone(),
-        PP_C1133.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C1134: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1134));
-
-fn pp_c1135(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::orelse_parenthesizer(
-        m,
-        PP_C1117.get().clone(),
-        PP_C1134.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C1135: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1135));
-
-fn pp_c1136(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    {
-        lean_calls::lean::pretty_printer::parenthesizer::orelse_parenthesizer(
-            m,
-            PP_C1116.get().clone(),
-            PP_C1135.get().clone(),
-        )
-        .map(drop)?;
-        command_decl_modifiers_parenthesizer(m, false)
-    }
-}
-
-static PP_C1136: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1136));
-
-fn pp_c1137(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
-        m,
-        PP_N0.get().clone(),
-        Nat::small(1024),
-        PP_C1136.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C1137: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1137));
-
-fn pp_c1138(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
-        m,
-        PP_C1115.get().clone(),
-        PP_C1137.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C1138: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1138));
-
-fn pp_c1139(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
-        m,
-        PP_S129.get().clone(),
-        PP_N65.get().clone(),
-        true,
-        false,
-    )
-    .map(drop)
-}
-
-static PP_C1139: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1139));
-
-fn pp_c1140(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    {
-        {
-            lean_calls::lean::parser::extra::ident_parenthesizer(m).map(drop)?;
-            lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S130.get().clone())
-                .map(drop)
-        }?;
-        lean_calls::lean::parser::term::doc_comment_parenthesizer(m).map(drop)
-    }
-}
-
-static PP_C1140: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1140));
-
-fn pp_c1141(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
-        m,
-        PP_N65.get().clone(),
-        Nat::small(1024),
-        PP_C1140.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C1141: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1141));
-
-fn pp_c1142(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
-        m,
-        PP_C1139.get().clone(),
-        PP_C1141.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C1142: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1142));
-
-fn pp_c1143(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
-        m,
-        PP_S128.get().clone(),
-        PP_N64.get().clone(),
-        true,
-        false,
-    )
-    .map(drop)
-}
-
-static PP_C1143: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1143));
-
-fn pp_c1144(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    {
-        lean_calls::lean::parser::extra::ident_parenthesizer(m).map(drop)?;
-        command_decl_modifiers_parenthesizer(m, true)
-    }
-}
-
-static PP_C1144: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1144));
-
-fn pp_c1145(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    {
-        {
-            lean_calls::lean::parser::extra::optional_parenthesizer(m, PP_C672.get().clone())
-                .map(drop)?;
-            command_opt_decl_sig_parenthesizer(m)
-        }?;
-        lean_calls::lean::pretty_printer::parenthesizer::atomic_parenthesizer(
-            m,
-            PP_C1144.get().clone(),
-        )
-        .map(drop)
-    }
-}
-
-static PP_C1145: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1145));
-
-fn pp_c1146(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
-        m,
-        PP_N64.get().clone(),
-        Nat::small(1024),
-        PP_C1145.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C1146: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1146));
-
-fn pp_c1147(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
-        m,
-        PP_C1143.get().clone(),
-        PP_C1146.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C1147: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1147));
-
-fn pp_c1148(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
-        m,
-        PP_S64.get().clone(),
-        PP_N63.get().clone(),
-        true,
-        false,
-    )
-    .map(drop)
-}
-
-static PP_C1148: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1148));
-
-fn pp_c1149(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    {
-        {
-            {
-                command_option_value_parenthesizer(m)?;
-                lean_calls::lean::parser::extra::pp_space_parenthesizer(m).map(drop)
-            }?;
-            lean_calls::lean::parser::extra::ident_with_partial_trailing_dot_parenthesizer(m)
-                .map(drop)
-        }?;
-        lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S65.get().clone()).map(drop)
-    }
-}
-
-static PP_C1149: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1149));
-
-fn pp_c1150(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
-        m,
-        PP_N63.get().clone(),
-        Nat::small(1024),
-        PP_C1149.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C1150: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1150));
-
-fn pp_c1151(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
-        m,
-        PP_C1148.get().clone(),
-        PP_C1150.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C1151: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1151));
-
-fn pp_c1152(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_formatter(
-        m,
-        PP_S125.get().clone(),
-        PP_N61.get().clone(),
-        true,
-        false,
-    )
-    .map(drop)
-}
-
-static PP_C1152: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1152));
-
-fn pp_c1153(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    {
-        lean_calls::lean::parser::extra::ident_formatter(m).map(drop)?;
-        lean_calls::lean::parser::extra::symbol_formatter(m, PP_S126.get().clone()).map(drop)
-    }
-}
-
-static PP_C1153: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1153));
-
-fn pp_c1154(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::leading_node_formatter(
-        m,
-        PP_N61.get().clone(),
-        &Nat::small(1024),
-        PP_C1153.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C1154: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1154));
-
-fn pp_c1155(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
-        m,
-        PP_C1152.get().clone(),
-        PP_C1154.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C1155: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1155));
-
-fn pp_c1156(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_formatter(
-        m,
-        PP_S127.get().clone(),
-        PP_N62.get().clone(),
-        true,
-        false,
-    )
-    .map(drop)
-}
-
-static PP_C1156: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1156));
-
-fn pp_c1157(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    {
-        command_open_decl_formatter(m)?;
-        lean_calls::lean::parser::extra::symbol_formatter(m, PP_S127.get().clone()).map(drop)
-    }
-}
-
-static PP_C1157: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1157));
-
-fn pp_c1158(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::with_position_formatter(m, PP_C1157.get().clone()).map(drop)
-}
-
-static PP_C1158: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1158));
-
-fn pp_c1159(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::leading_node_formatter(
-        m,
-        PP_N62.get().clone(),
-        &Nat::small(1024),
-        PP_C1158.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C1159: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1159));
-
-fn pp_c1160(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
-        m,
-        PP_C1156.get().clone(),
-        PP_C1159.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C1160: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1160));
-
-fn pp_c1161(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_formatter(
-        m,
-        PP_S121.get().clone(),
-        PP_N59.get().clone(),
-        true,
-        false,
-    )
-    .map(drop)
-}
-
-static PP_C1161: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1161));
-
-fn pp_c1162(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    command_computed_field_formatter(m)
-}
-
-static PP_C1162: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1162));
-
-fn pp_c1163(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    {
-        lean_calls::lean::parser::extra::pp_group_formatter(m, PP_C1162.get().clone()).map(drop)?;
-        lean_calls::lean::parser::extra::pp_line_formatter(m).map(drop)
-    }
-}
-
-static PP_C1163: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1163));
-
-fn pp_c1164(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    {
-        lean_calls::lean::parser::extra::many_indent_formatter(m, PP_C1163.get().clone())
-            .map(drop)?;
-        lean_calls::lean::parser::extra::symbol_formatter(m, PP_S122.get().clone()).map(drop)
-    }
-}
-
-static PP_C1164: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1164));
-
-fn pp_c1165(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::leading_node_formatter(
-        m,
-        PP_N59.get().clone(),
-        &Nat::small(1024),
-        PP_C1164.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C1165: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1165));
-
-fn pp_c1166(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
-        m,
-        PP_C1161.get().clone(),
-        PP_C1165.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C1166: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1166));
-
-fn pp_c1167(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_formatter(
-        m,
-        PP_S123.get().clone(),
-        PP_N60.get().clone(),
-        true,
-        false,
-    )
-    .map(drop)
-}
-
-static PP_C1167: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1167));
-
-fn pp_c1168(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    {
-        {
-            lean_calls::lean::parser::extra::ident_formatter(m).map(drop)?;
-            lean_calls::lean::pretty_printer::formatter::check_col_gt_formatter(m).map(drop)
-        }?;
-        lean_calls::lean::parser::extra::symbol_formatter(m, PP_S124.get().clone()).map(drop)
-    }
-}
-
-static PP_C1168: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1168));
-
-fn pp_c1169(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::leading_node_formatter(
-        m,
-        PP_N60.get().clone(),
-        &Nat::small(1024),
-        PP_C1168.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C1169: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1169));
-
-fn pp_c1170(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
-        m,
-        PP_C1167.get().clone(),
-        PP_C1169.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C1170: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1170));
-
-fn pp_c1171(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    {
-        {
-            command_deriving_classes_formatter(m)?;
-            lean_calls::lean::parser::extra::atomic_formatter(m, PP_C750.get().clone()).map(drop)
-        }?;
-        lean_calls::lean::parser::extra::pp_dedent_formatter(m, PP_C110.get().clone()).map(drop)
-    }
-}
-
-static PP_C1171: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1171));
-
-fn pp_c1172(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
-        m,
-        PP_S119.get().clone(),
-        PP_N58.get().clone(),
-        true,
-        false,
-    )
-    .map(drop)
-}
-
-static PP_C1172: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1172));
-
-fn pp_c1173(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    {
-        lean_calls::lean::parser::term::basic::bracketed_binder_parenthesizer(m, false)
-            .map(drop)?;
-        lean_calls::lean::parser::extra::pp_space_parenthesizer(m).map(drop)
-    }
-}
-
-static PP_C1173: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1173));
-
-fn pp_c1174(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    {
-        {
-            {
-                lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S120.get().clone())
-                    .map(drop)?;
-                lean_calls::lean::parser::extra::many_parenthesizer(m, PP_C1173.get().clone())
-                    .map(drop)
-            }?;
-            lean_calls::lean::parser::extra::ident_parenthesizer(m).map(drop)
-        }?;
-        command_decl_modifiers_parenthesizer(m, true)
-    }
-}
-
-static PP_C1174: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1174));
-
-fn pp_c1175(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::pp_indent_parenthesizer(m, PP_C1174.get().clone()).map(drop)
-}
-
-static PP_C1175: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1175));
-
-fn pp_c1176(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::atomic_parenthesizer(m, PP_C1175.get().clone())
-        .map(drop)
-}
-
-static PP_C1176: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1176));
-
-fn pp_c1177(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
-        m,
-        PP_N58.get().clone(),
-        Nat::small(1024),
-        PP_C1176.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C1177: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1177));
-
-fn pp_c1178(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
-        m,
-        PP_C1172.get().clone(),
-        PP_C1177.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C1178: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1178));
-
-fn pp_c1179(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_formatter(
-        m,
-        PP_S116.get().clone(),
-        PP_N56.get().clone(),
-        true,
-        false,
-    )
-    .map(drop)
-}
-
-static PP_C1179: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1179));
-
-fn pp_c1180(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    command_struct_ctor_formatter(m)
-}
-
-static PP_C1180: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1180));
-
-fn pp_c1181(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::symbol_formatter(m, PP_S41.get().clone()).map(drop)
-}
-
-static PP_C1181: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1181));
-
-fn pp_c1182(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::symbol_formatter(m, PP_S117.get().clone()).map(drop)
-}
-
-static PP_C1182: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1182));
-
-fn pp_c1183(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    {
-        {
-            command_struct_fields_formatter(m)?;
-            lean_calls::lean::parser::extra::optional_formatter(m, PP_C1180.get().clone()).map(drop)
-        }?;
-        lean_calls::lean::pretty_printer::formatter::orelse_formatter(
-            m,
-            PP_C1181.get().clone(),
-            PP_C1182.get().clone(),
-        )
-        .map(drop)
-    }
-}
-
-static PP_C1183: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1183));
-
-fn pp_c1184(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    command_extends_formatter(m)
-}
-
-static PP_C1184: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1184));
-
-fn pp_c1185(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    {
-        lean_calls::lean::parser::extra::optional_formatter(m, PP_C1184.get().clone()).map(drop)?;
-        command_opt_decl_sig_formatter(m)
-    }
-}
-
-static PP_C1185: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1185));
-
-fn pp_c1186(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    command_structure_tk_formatter(m)
-}
-
-static PP_C1186: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1186));
-
-fn pp_c1187(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    command_class_tk_formatter(m)
-}
-
-static PP_C1187: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1187));
-
-fn pp_c1188(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    {
-        {
-            {
-                {
-                    command_opt_deriving_formatter(m)?;
-                    lean_calls::lean::parser::extra::optional_formatter(m, PP_C1183.get().clone())
-                        .map(drop)
-                }?;
-                lean_calls::lean::parser::extra::pp_indent_formatter(m, PP_C1185.get().clone())
-                    .map(drop)
-            }?;
-            command_decl_id_formatter(m)
-        }?;
-        lean_calls::lean::pretty_printer::formatter::orelse_formatter(
-            m,
-            PP_C1186.get().clone(),
-            PP_C1187.get().clone(),
-        )
-        .map(drop)
-    }
-}
-
-static PP_C1188: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1188));
-
-fn pp_c1189(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::leading_node_formatter(
-        m,
-        PP_N56.get().clone(),
-        &Nat::small(1024),
-        PP_C1188.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C1189: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1189));
-
-fn pp_c1190(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
-        m,
-        PP_C1179.get().clone(),
-        PP_C1189.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C1190: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1190));
-
-fn pp_c1191(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
-        m,
-        PP_S118.get().clone(),
-        PP_N57.get().clone(),
-        true,
-        false,
-    )
-    .map(drop)
-}
-
-static PP_C1191: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1191));
-
-fn pp_c1192(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S118.get().clone()).map(drop)
-}
-
-static PP_C1192: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1192));
-
-fn pp_c1193(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
-        m,
-        PP_N57.get().clone(),
-        Nat::small(1024),
-        PP_C1192.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C1193: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1193));
-
-fn pp_c1194(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
-        m,
-        PP_C1191.get().clone(),
-        PP_C1193.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C1194: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1194));
-
-fn pp_c1195(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
-        m,
-        PP_S113.get().clone(),
-        PP_N54.get().clone(),
-        true,
-        false,
-    )
-    .map(drop)
-}
-
-static PP_C1195: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1195));
-
-fn pp_c1196(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    command_contract_decl_val_parenthesizer(m)
-}
-
-static PP_C1196: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1196));
-
-fn pp_c1197(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    {
-        {
-            {
-                {
-                    command_opt_def_deriving_parenthesizer(m)?;
-                    lean_calls::lean::pretty_printer::parenthesizer::orelse_parenthesizer(
-                        m,
-                        PP_C92.get().clone(),
-                        PP_C1196.get().clone(),
-                    )
-                    .map(drop)
-                }?;
-                lean_calls::lean::parser::extra::pp_indent_parenthesizer(m, PP_C59.get().clone())
-                    .map(drop)
-            }?;
-            lean_calls::lean::pretty_printer::parenthesizer::recover_parenthesizer(
-                m,
-                PP_C311.get().clone(),
-            )
-            .map(drop)
-        }?;
-        lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S114.get().clone()).map(drop)
-    }
-}
-
-static PP_C1197: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1197));
-
-fn pp_c1198(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
-        m,
-        PP_N54.get().clone(),
-        Nat::small(1024),
-        PP_C1197.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C1198: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1198));
-
-fn pp_c1199(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
-        m,
-        PP_C1195.get().clone(),
-        PP_C1198.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C1199: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1199));
-
-fn pp_c1200(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
-        m,
-        PP_S115.get().clone(),
-        PP_N55.get().clone(),
-        true,
-        false,
-    )
-    .map(drop)
-}
-
-static PP_C1200: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1200));
-
-fn pp_c1201(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::term::basic::inst_binder_parenthesizer(m).map(drop)
-}
-
-static PP_C1201: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1201));
-
-fn pp_c1202(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    {
-        {
-            lean_calls::lean::pretty_printer::parenthesizer::orelse_parenthesizer(
-                m,
-                PP_C49.get().clone(),
-                PP_C1201.get().clone(),
-            )
-            .map(drop)?;
-            lean_calls::lean::pretty_printer::parenthesizer::check_col_gt_parenthesizer(m).map(drop)
-        }?;
-        lean_calls::lean::parser::extra::pp_space_parenthesizer(m).map(drop)
-    }
-}
-
-static PP_C1202: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1202));
-
-fn pp_c1203(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    {
-        lean_calls::lean::parser::extra::many1_parenthesizer(m, PP_C1202.get().clone())
-            .map(drop)?;
-        lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S115.get().clone()).map(drop)
-    }
-}
-
-static PP_C1203: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1203));
-
-fn pp_c1204(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
-        m,
-        PP_N55.get().clone(),
-        Nat::small(1024),
-        PP_C1203.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C1204: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1204));
-
-fn pp_c1205(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
-        m,
-        PP_C1200.get().clone(),
-        PP_C1204.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C1205: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1205));
-
-fn pp_c1206(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+fn pp_c1080(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
         m,
         PP_S194.get().clone(),
@@ -17660,41 +17030,41 @@ fn pp_c1206(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     .map(drop)
 }
 
-static PP_C1206: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1206));
+static PP_C1080: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1080));
 
-fn pp_c1207(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+fn pp_c1081(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     {
         lean_calls::lean::parser::extra::term_parser_parenthesizer(m, Nat::small(0)).map(drop)?;
         lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S195.get().clone()).map(drop)
     }
 }
 
-static PP_C1207: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1207));
+static PP_C1081: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1081));
 
-fn pp_c1208(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+fn pp_c1082(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
         m,
         PP_N102.get().clone(),
         Nat::small(1024),
-        PP_C1207.get().clone(),
+        PP_C1081.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C1208: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1208));
+static PP_C1082: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1082));
 
-fn pp_c1209(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+fn pp_c1083(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
         m,
-        PP_C1206.get().clone(),
-        PP_C1208.get().clone(),
+        PP_C1080.get().clone(),
+        PP_C1082.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C1209: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1209));
+static PP_C1083: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1083));
 
-fn pp_c1210(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+fn pp_c1084(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
         m,
         PP_S192.get().clone(),
@@ -17705,9 +17075,9 @@ fn pp_c1210(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     .map(drop)
 }
 
-static PP_C1210: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1210));
+static PP_C1084: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1084));
 
-fn pp_c1211(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+fn pp_c1085(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     {
         {
             {
@@ -17717,35 +17087,35 @@ fn pp_c1211(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
                             {
                                 lean_calls::lean::parser::extra::optional_parenthesizer(
                                     m,
-                                    PP_C579.get().clone(),
+                                    PP_C514.get().clone(),
                                 )
                                 .map(drop)?;
                                 command_opt_deriving_parenthesizer(m)
                             }?;
                             lean_calls::lean::parser::extra::optional_parenthesizer(
                                 m,
-                                PP_C580.get().clone(),
+                                PP_C515.get().clone(),
                             )
                             .map(drop)
                         }?;
                         lean_calls::lean::parser::extra::many_parenthesizer(
                             m,
-                            PP_C307.get().clone(),
+                            PP_C268.get().clone(),
                         )
                         .map(drop)
                     }?;
                     lean_calls::lean::parser::extra::optional_parenthesizer(
                         m,
-                        PP_C310.get().clone(),
+                        PP_C269.get().clone(),
                     )
                     .map(drop)
                 }?;
-                lean_calls::lean::parser::extra::pp_indent_parenthesizer(m, PP_C59.get().clone())
+                lean_calls::lean::parser::extra::pp_indent_parenthesizer(m, PP_C35.get().clone())
                     .map(drop)
             }?;
             lean_calls::lean::pretty_printer::parenthesizer::recover_parenthesizer(
                 m,
-                PP_C311.get().clone(),
+                PP_C270.get().clone(),
             )
             .map(drop)
         }?;
@@ -17753,32 +17123,32 @@ fn pp_c1211(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     }
 }
 
-static PP_C1211: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1211));
+static PP_C1085: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1085));
 
-fn pp_c1212(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+fn pp_c1086(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
         m,
         PP_N101.get().clone(),
         Nat::small(1024),
-        PP_C1211.get().clone(),
+        PP_C1085.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C1212: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1212));
+static PP_C1086: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1086));
 
-fn pp_c1213(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+fn pp_c1087(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
         m,
-        PP_C1210.get().clone(),
-        PP_C1212.get().clone(),
+        PP_C1084.get().clone(),
+        PP_C1086.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C1213: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1213));
+static PP_C1087: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1087));
 
-fn pp_c1214(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+fn pp_c1088(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
         m,
         PP_S190.get().clone(),
@@ -17789,38 +17159,38 @@ fn pp_c1214(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     .map(drop)
 }
 
-static PP_C1214: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1214));
+static PP_C1088: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1088));
 
-fn pp_c1215(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+fn pp_c1089(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S191.get().clone()).map(drop)
 }
 
-static PP_C1215: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1215));
+static PP_C1089: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1089));
 
-fn pp_c1216(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+fn pp_c1090(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
         m,
         PP_N100.get().clone(),
         Nat::small(1024),
-        PP_C1215.get().clone(),
+        PP_C1089.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C1216: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1216));
+static PP_C1090: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1090));
 
-fn pp_c1217(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+fn pp_c1091(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
         m,
-        PP_C1214.get().clone(),
-        PP_C1216.get().clone(),
+        PP_C1088.get().clone(),
+        PP_C1090.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C1217: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1217));
+static PP_C1091: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1091));
 
-fn pp_c1218(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c1092(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::mk_antiquot_formatter(
         m,
         PP_S187.get().clone(),
@@ -17831,63 +17201,62 @@ fn pp_c1218(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     .map(drop)
 }
 
-static PP_C1218: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1218));
+static PP_C1092: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1092));
 
-fn pp_c1219(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::non_reserved_symbol_formatter(m, PP_S188.get().clone(), false)
-        .map(drop)
-}
-
-static PP_C1219: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1219));
-
-fn pp_c1220(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::non_reserved_symbol_formatter(m, PP_S189.get().clone(), false)
-        .map(drop)
-}
-
-static PP_C1220: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1220));
-
-fn pp_c1221(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c1093(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     {
         {
             lean_calls::lean::parser::extra::ident_formatter(m).map(drop)?;
-            lean_calls::lean::pretty_printer::formatter::orelse_formatter(
+            slean_pp::formatter::orelse_formatter_with(
                 m,
-                PP_C1219.get().clone(),
-                PP_C1220.get().clone(),
+                &|m: &mut FormatterM<'_>| -> Result<(), Exception> {
+                    lean_calls::lean::parser::extra::non_reserved_symbol_formatter(
+                        m,
+                        PP_S188.get().clone(),
+                        false,
+                    )
+                    .map(drop)
+                },
+                &|m: &mut FormatterM<'_>| -> Result<(), Exception> {
+                    lean_calls::lean::parser::extra::non_reserved_symbol_formatter(
+                        m,
+                        PP_S189.get().clone(),
+                        false,
+                    )
+                    .map(drop)
+                },
             )
-            .map(drop)
         }?;
-        lean_calls::lean::parser::extra::symbol_formatter(m, PP_S11.get().clone()).map(drop)
+        lean_calls::lean::parser::extra::symbol_formatter(m, PP_S13.get().clone()).map(drop)
     }
 }
 
-static PP_C1221: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1221));
+static PP_C1093: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1093));
 
-fn pp_c1222(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c1094(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::leading_node_formatter(
         m,
         PP_N99.get().clone(),
         &Nat::small(1024),
-        PP_C1221.get().clone(),
+        PP_C1093.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C1222: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1222));
+static PP_C1094: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1094));
 
-fn pp_c1223(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c1095(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
         m,
-        PP_C1218.get().clone(),
-        PP_C1222.get().clone(),
+        PP_C1092.get().clone(),
+        PP_C1094.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C1223: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1223));
+static PP_C1095: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1095));
 
-fn pp_c1224(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+fn pp_c1096(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
         m,
         PP_S186.get().clone(),
@@ -17898,9 +17267,9 @@ fn pp_c1224(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     .map(drop)
 }
 
-static PP_C1224: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1224));
+static PP_C1096: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1096));
 
-fn pp_c1225(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+fn pp_c1097(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     {
         {
             {
@@ -17913,21 +17282,21 @@ fn pp_c1225(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     }
 }
 
-static PP_C1225: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1225));
+static PP_C1097: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1097));
 
-fn pp_c1226(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::atomic_parenthesizer(m, PP_C1225.get().clone())
+fn pp_c1098(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::parenthesizer::atomic_parenthesizer(m, PP_C1097.get().clone())
         .map(drop)
 }
 
-static PP_C1226: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1226));
+static PP_C1098: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1098));
 
-fn pp_c1227(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+fn pp_c1099(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     {
         {
             {
                 lean_calls::lean::parser::r#do::do_seq_parenthesizer(m).map(drop)?;
-                lean_calls::lean::parser::extra::optional_parenthesizer(m, PP_C1226.get().clone())
+                lean_calls::lean::parser::extra::optional_parenthesizer(m, PP_C1098.get().clone())
                     .map(drop)
             }?;
             command_initialize_keyword_parenthesizer(m)
@@ -17936,32 +17305,32 @@ fn pp_c1227(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     }
 }
 
-static PP_C1227: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1227));
+static PP_C1099: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1099));
 
-fn pp_c1228(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+fn pp_c1100(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
         m,
         PP_N98.get().clone(),
         Nat::small(1024),
-        PP_C1227.get().clone(),
+        PP_C1099.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C1228: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1228));
+static PP_C1100: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1100));
 
-fn pp_c1229(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+fn pp_c1101(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
         m,
-        PP_C1224.get().clone(),
-        PP_C1228.get().clone(),
+        PP_C1096.get().clone(),
+        PP_C1100.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C1229: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1229));
+static PP_C1101: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1101));
 
-fn pp_c1230(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+fn pp_c1102(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
         m,
         PP_S184.get().clone(),
@@ -17972,41 +17341,41 @@ fn pp_c1230(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     .map(drop)
 }
 
-static PP_C1230: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1230));
+static PP_C1102: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1102));
 
-fn pp_c1231(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+fn pp_c1103(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     {
-        lean_calls::lean::parser::extra::many1_parenthesizer(m, PP_C73.get().clone()).map(drop)?;
+        lean_calls::lean::parser::extra::many1_parenthesizer(m, PP_C49.get().clone()).map(drop)?;
         lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S185.get().clone()).map(drop)
     }
 }
 
-static PP_C1231: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1231));
+static PP_C1103: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1103));
 
-fn pp_c1232(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+fn pp_c1104(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
         m,
         PP_N97.get().clone(),
         Nat::small(1024),
-        PP_C1231.get().clone(),
+        PP_C1103.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C1232: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1232));
+static PP_C1104: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1104));
 
-fn pp_c1233(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+fn pp_c1105(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
         m,
-        PP_C1230.get().clone(),
-        PP_C1232.get().clone(),
+        PP_C1102.get().clone(),
+        PP_C1104.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C1233: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1233));
+static PP_C1105: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1105));
 
-fn pp_c1234(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c1106(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::mk_antiquot_formatter(
         m,
         PP_S181.get().clone(),
@@ -18017,15 +17386,15 @@ fn pp_c1234(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     .map(drop)
 }
 
-static PP_C1234: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1234));
+static PP_C1106: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1106));
 
-fn pp_c1235(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c1107(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     {
         {
             {
-                lean_calls::lean::parser::extra::optional_formatter(m, PP_C1057.get().clone())
+                lean_calls::lean::parser::extra::optional_formatter(m, PP_C962.get().clone())
                     .map(drop)?;
-                lean_calls::lean::parser::extra::optional_formatter(m, PP_C1058.get().clone())
+                lean_calls::lean::parser::extra::optional_formatter(m, PP_C963.get().clone())
                     .map(drop)
             }?;
             lean_calls::lean::parser::extra::ident_formatter(m).map(drop)
@@ -18034,32 +17403,32 @@ fn pp_c1235(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     }
 }
 
-static PP_C1235: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1235));
+static PP_C1107: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1107));
 
-fn pp_c1236(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c1108(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::leading_node_formatter(
         m,
         PP_N96.get().clone(),
         &Nat::small(1024),
-        PP_C1235.get().clone(),
+        PP_C1107.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C1236: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1236));
+static PP_C1108: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1108));
 
-fn pp_c1237(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c1109(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
         m,
-        PP_C1234.get().clone(),
-        PP_C1236.get().clone(),
+        PP_C1106.get().clone(),
+        PP_C1108.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C1237: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1237));
+static PP_C1109: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1109));
 
-fn pp_c1238(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c1110(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::mk_antiquot_formatter(
         m,
         PP_S199.get().clone(),
@@ -18070,41 +17439,41 @@ fn pp_c1238(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     .map(drop)
 }
 
-static PP_C1238: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1238));
+static PP_C1110: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1110));
 
-fn pp_c1239(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c1111(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     {
-        lean_calls::lean::parser::extra::many1_formatter(m, PP_C556.get().clone()).map(drop)?;
+        lean_calls::lean::parser::extra::many1_formatter(m, PP_C491.get().clone()).map(drop)?;
         lean_calls::lean::parser::extra::symbol_formatter(m, PP_S199.get().clone()).map(drop)
     }
 }
 
-static PP_C1239: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1239));
+static PP_C1111: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1111));
 
-fn pp_c1240(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c1112(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::leading_node_formatter(
         m,
         PP_N105.get().clone(),
         &Nat::small(1024),
-        PP_C1239.get().clone(),
+        PP_C1111.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C1240: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1240));
+static PP_C1112: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1112));
 
-fn pp_c1241(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c1113(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
         m,
-        PP_C1238.get().clone(),
-        PP_C1240.get().clone(),
+        PP_C1110.get().clone(),
+        PP_C1112.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C1241: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1241));
+static PP_C1113: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1113));
 
-fn pp_c1242(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+fn pp_c1114(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
         m,
         PP_S197.get().clone(),
@@ -18115,9 +17484,9 @@ fn pp_c1242(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     .map(drop)
 }
 
-static PP_C1242: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1242));
+static PP_C1114: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1114));
 
-fn pp_c1243(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+fn pp_c1115(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     {
         lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S198.get().clone())
             .map(drop)?;
@@ -18125,9 +17494,9 @@ fn pp_c1243(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     }
 }
 
-static PP_C1243: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1243));
+static PP_C1115: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1115));
 
-fn pp_c1244(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+fn pp_c1116(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     {
         {
             lean_calls::lean::parser::extra::command_parser_parenthesizer(m, Nat::small(0))
@@ -18139,46 +17508,46 @@ fn pp_c1244(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     }
 }
 
-static PP_C1244: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1244));
+static PP_C1116: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1116));
 
-fn pp_c1245(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+fn pp_c1117(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     {
         {
-            lean_calls::lean::parser::extra::pp_dedent_parenthesizer(m, PP_C1243.get().clone())
+            lean_calls::lean::parser::extra::pp_dedent_parenthesizer(m, PP_C1115.get().clone())
                 .map(drop)?;
-            lean_calls::lean::parser::extra::many1_parenthesizer(m, PP_C1244.get().clone())
+            lean_calls::lean::parser::extra::many1_parenthesizer(m, PP_C1116.get().clone())
                 .map(drop)
         }?;
         lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S197.get().clone()).map(drop)
     }
 }
 
-static PP_C1245: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1245));
+static PP_C1117: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1117));
 
-fn pp_c1246(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+fn pp_c1118(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
         m,
         PP_N104.get().clone(),
         Nat::small(1024),
-        PP_C1245.get().clone(),
+        PP_C1117.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C1246: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1246));
+static PP_C1118: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1118));
 
-fn pp_c1247(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+fn pp_c1119(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
         m,
-        PP_C1242.get().clone(),
-        PP_C1246.get().clone(),
+        PP_C1114.get().clone(),
+        PP_C1118.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C1247: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1247));
+static PP_C1119: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1119));
 
-fn pp_c1248(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+fn pp_c1120(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
         m,
         PP_S196.get().clone(),
@@ -18189,15 +17558,15 @@ fn pp_c1248(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     .map(drop)
 }
 
-static PP_C1248: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1248));
+static PP_C1120: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1120));
 
-fn pp_c1249(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+fn pp_c1121(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     {
         {
             command_deriving_classes_parenthesizer(m)?;
             lean_calls::lean::pretty_printer::parenthesizer::atomic_parenthesizer(
                 m,
-                PP_C375.get().clone(),
+                PP_C328.get().clone(),
             )
             .map(drop)
         }?;
@@ -18205,38 +17574,38 @@ fn pp_c1249(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     }
 }
 
-static PP_C1249: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1249));
+static PP_C1121: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1121));
 
-fn pp_c1250(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::optional_parenthesizer(m, PP_C1249.get().clone()).map(drop)
+fn pp_c1122(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    lean_calls::lean::parser::extra::optional_parenthesizer(m, PP_C1121.get().clone()).map(drop)
 }
 
-static PP_C1250: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1250));
+static PP_C1122: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1122));
 
-fn pp_c1251(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+fn pp_c1123(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
         m,
         PP_N103.get().clone(),
         Nat::small(1024),
-        PP_C1250.get().clone(),
+        PP_C1122.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C1251: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1251));
+static PP_C1123: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1123));
 
-fn pp_c1252(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+fn pp_c1124(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
         m,
-        PP_C1248.get().clone(),
-        PP_C1251.get().clone(),
+        PP_C1120.get().clone(),
+        PP_C1123.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C1252: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1252));
+static PP_C1124: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1124));
 
-fn pp_c1253(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c1125(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::mk_antiquot_formatter(
         m,
         PP_S214.get().clone(),
@@ -18247,15 +17616,15 @@ fn pp_c1253(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     .map(drop)
 }
 
-static PP_C1253: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1253));
+static PP_C1125: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1125));
 
-fn pp_c1254(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c1126(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     {
         lean_calls::lean::parser::extra::sep_by1_formatter(
             m,
-            PP_C31.get().clone(),
+            PP_C58.get().clone(),
             PP_S1.get().clone(),
-            PP_C82.get().clone(),
+            PP_C59.get().clone(),
             false,
         )
         .map(drop)?;
@@ -18263,32 +17632,32 @@ fn pp_c1254(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     }
 }
 
-static PP_C1254: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1254));
+static PP_C1126: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1126));
 
-fn pp_c1255(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c1127(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::leading_node_formatter(
         m,
         PP_N114.get().clone(),
         &Nat::small(1024),
-        PP_C1254.get().clone(),
+        PP_C1126.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C1255: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1255));
+static PP_C1127: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1127));
 
-fn pp_c1256(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c1128(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
         m,
-        PP_C1253.get().clone(),
-        PP_C1255.get().clone(),
+        PP_C1125.get().clone(),
+        PP_C1127.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C1256: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1256));
+static PP_C1128: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1128));
 
-fn pp_c1257(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+fn pp_c1129(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
         m,
         PP_S213.get().clone(),
@@ -18299,43 +17668,31 @@ fn pp_c1257(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     .map(drop)
 }
 
-static PP_C1257: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1257));
+static PP_C1129: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1129));
 
-fn pp_c1258(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    command_decl_val_eqns_parenthesizer(m)
-}
-
-static PP_C1258: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1258));
-
-fn pp_c1259(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    command_where_struct_inst_parenthesizer(m)
-}
-
-static PP_C1259: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1259));
-
-fn pp_c1260(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::orelse_parenthesizer(
+fn pp_c1130(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+    slean_pp::parenthesizer::orelse_parenthesizer_with(
         m,
-        PP_C1258.get().clone(),
-        PP_C1259.get().clone(),
+        &|m: &mut ParenthesizerM<'_>| -> Result<(), Exception> {
+            command_decl_val_simple_parenthesizer(m)
+        },
+        &|m: &mut ParenthesizerM<'_>| -> Result<(), Exception> {
+            slean_pp::parenthesizer::orelse_parenthesizer_with(
+                m,
+                &|m: &mut ParenthesizerM<'_>| -> Result<(), Exception> {
+                    command_decl_val_eqns_parenthesizer(m)
+                },
+                &|m: &mut ParenthesizerM<'_>| -> Result<(), Exception> {
+                    command_where_struct_inst_parenthesizer(m)
+                },
+            )
+        },
     )
-    .map(drop)
 }
 
-static PP_C1260: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1260));
+static PP_C1130: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1130));
 
-fn pp_c1261(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::pretty_printer::parenthesizer::orelse_parenthesizer(
-        m,
-        PP_C908.get().clone(),
-        PP_C1260.get().clone(),
-    )
-    .map(drop)
-}
-
-static PP_C1261: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1261));
-
-fn pp_c1262(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c1131(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::mk_antiquot_formatter(
         m,
         PP_S218.get().clone(),
@@ -18346,38 +17703,38 @@ fn pp_c1262(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     .map(drop)
 }
 
-static PP_C1262: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1262));
+static PP_C1131: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1131));
 
-fn pp_c1263(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c1132(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::symbol_formatter(m, PP_S219.get().clone()).map(drop)
 }
 
-static PP_C1263: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1263));
+static PP_C1132: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1132));
 
-fn pp_c1264(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c1133(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::leading_node_formatter(
         m,
         PP_N117.get().clone(),
         &Nat::small(1024),
-        PP_C1263.get().clone(),
+        PP_C1132.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C1264: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1264));
+static PP_C1133: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1133));
 
-fn pp_c1265(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c1134(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
         m,
-        PP_C1262.get().clone(),
-        PP_C1264.get().clone(),
+        PP_C1131.get().clone(),
+        PP_C1133.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C1265: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1265));
+static PP_C1134: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1134));
 
-fn pp_c1266(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c1135(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::mk_antiquot_formatter(
         m,
         PP_S198.get().clone(),
@@ -18388,9 +17745,9 @@ fn pp_c1266(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     .map(drop)
 }
 
-static PP_C1266: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1266));
+static PP_C1135: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1135));
 
-fn pp_c1267(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c1136(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     {
         {
             lean_calls::lean::parser::extra::ident_with_partial_trailing_dot_formatter(m)
@@ -18401,41 +17758,41 @@ fn pp_c1267(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     }
 }
 
-static PP_C1267: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1267));
+static PP_C1136: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1136));
 
-fn pp_c1268(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c1137(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     {
-        lean_calls::lean::parser::extra::optional_formatter(m, PP_C1267.get().clone()).map(drop)?;
+        lean_calls::lean::parser::extra::optional_formatter(m, PP_C1136.get().clone()).map(drop)?;
         lean_calls::lean::parser::extra::symbol_formatter(m, PP_S198.get().clone()).map(drop)
     }
 }
 
-static PP_C1268: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1268));
+static PP_C1137: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1137));
 
-fn pp_c1269(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c1138(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::leading_node_formatter(
         m,
         PP_N116.get().clone(),
         &Nat::small(1024),
-        PP_C1268.get().clone(),
+        PP_C1137.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C1269: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1269));
+static PP_C1138: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1138));
 
-fn pp_c1270(m: &mut FormatterM<'_>) -> Result<(), Exception> {
+fn pp_c1139(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
         m,
-        PP_C1266.get().clone(),
-        PP_C1269.get().clone(),
+        PP_C1135.get().clone(),
+        PP_C1138.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C1270: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1270));
+static PP_C1139: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| fclo_static(pp_c1139));
 
-fn pp_c1271(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+fn pp_c1140(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
         m,
         PP_S216.get().clone(),
@@ -18446,9 +17803,9 @@ fn pp_c1271(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     .map(drop)
 }
 
-static PP_C1271: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1271));
+static PP_C1140: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1140));
 
-fn pp_c1272(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+fn pp_c1141(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     {
         {
             command_opt_decl_sig_parenthesizer(m)?;
@@ -18458,54 +17815,54 @@ fn pp_c1272(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     }
 }
 
-static PP_C1272: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1272));
+static PP_C1141: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1141));
 
-fn pp_c1273(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+fn pp_c1142(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     {
         lean_calls::lean::parser::extra::symbol_parenthesizer(m, PP_S217.get().clone())
             .map(drop)?;
-        lean_calls::lean::parser::extra::optional_parenthesizer(m, PP_C93.get().clone()).map(drop)
+        lean_calls::lean::parser::extra::optional_parenthesizer(m, PP_C70.get().clone()).map(drop)
     }
 }
 
-static PP_C1273: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1273));
+static PP_C1142: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1142));
 
-fn pp_c1274(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+fn pp_c1143(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     {
-        lean_calls::lean::parser::extra::pp_group_parenthesizer(m, PP_C1272.get().clone())
+        lean_calls::lean::parser::extra::pp_group_parenthesizer(m, PP_C1141.get().clone())
             .map(drop)?;
         lean_calls::lean::pretty_printer::parenthesizer::atomic_parenthesizer(
             m,
-            PP_C1273.get().clone(),
+            PP_C1142.get().clone(),
         )
         .map(drop)
     }
 }
 
-static PP_C1274: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1274));
+static PP_C1143: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1143));
 
-fn pp_c1275(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+fn pp_c1144(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
         m,
         PP_N115.get().clone(),
         Nat::small(1024),
-        PP_C1274.get().clone(),
+        PP_C1143.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C1275: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1275));
+static PP_C1144: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1144));
 
-fn pp_c1276(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
+fn pp_c1145(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
         m,
-        PP_C1271.get().clone(),
-        PP_C1275.get().clone(),
+        PP_C1140.get().clone(),
+        PP_C1144.get().clone(),
     )
     .map(drop)
 }
 
-static PP_C1276: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1276));
+static PP_C1145: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| pclo_static(pp_c1145));
 
 static PP_N0: lean_obj::LeanLazy<Name> =
     lean_obj::LeanLazy::new(|| name(&["Lean", "Parser", "Command", "declaration"]));
@@ -18882,357 +18239,358 @@ static PP_S4: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::
 
 static PP_S5: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("throws"));
 
-static PP_S6: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("declaration"));
+static PP_S6: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("true"));
 
-static PP_S7: lean_obj::LeanLazy<LString> =
-    lean_obj::LeanLazy::new(|| LString::new("initializeKeyword"));
+static PP_S7: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("false"));
 
-static PP_S8: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("initialize "));
+static PP_S8: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("declaration"));
 
 static PP_S9: lean_obj::LeanLazy<LString> =
+    lean_obj::LeanLazy::new(|| LString::new("initializeKeyword"));
+
+static PP_S10: lean_obj::LeanLazy<LString> =
+    lean_obj::LeanLazy::new(|| LString::new("initialize "));
+
+static PP_S11: lean_obj::LeanLazy<LString> =
     lean_obj::LeanLazy::new(|| LString::new("builtin_initialize "));
 
-static PP_S10: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("print"));
+static PP_S12: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("print"));
 
-static PP_S11: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("#print "));
+static PP_S13: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("#print "));
 
-static PP_S12: lean_obj::LeanLazy<LString> =
+static PP_S14: lean_obj::LeanLazy<LString> =
     lean_obj::LeanLazy::new(|| LString::new("structParent"));
 
-static PP_S13: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new(" : "));
+static PP_S15: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new(" : "));
 
-static PP_S14: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("quot"));
+static PP_S16: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("quot"));
 
-static PP_S15: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new(")"));
+static PP_S17: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new(")"));
 
-static PP_S16: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("`("));
-
-static PP_S17: lean_obj::LeanLazy<LString> =
-    lean_obj::LeanLazy::new(|| LString::new("assertNotImported"));
-
-static PP_S18: lean_obj::LeanLazy<LString> =
-    lean_obj::LeanLazy::new(|| LString::new("assert_not_imported "));
+static PP_S18: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("`("));
 
 static PP_S19: lean_obj::LeanLazy<LString> =
-    lean_obj::LeanLazy::new(|| LString::new("monotonicityBy"));
+    lean_obj::LeanLazy::new(|| LString::new("assertNotImported"));
 
 static PP_S20: lean_obj::LeanLazy<LString> =
-    lean_obj::LeanLazy::new(|| LString::new("monotonicity_by "));
+    lean_obj::LeanLazy::new(|| LString::new("assert_not_imported "));
 
-static PP_S21: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("example"));
+static PP_S21: lean_obj::LeanLazy<LString> =
+    lean_obj::LeanLazy::new(|| LString::new("monotonicityBy"));
 
 static PP_S22: lean_obj::LeanLazy<LString> =
+    lean_obj::LeanLazy::new(|| LString::new("monotonicity_by "));
+
+static PP_S23: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("example"));
+
+static PP_S24: lean_obj::LeanLazy<LString> =
     lean_obj::LeanLazy::new(|| LString::new("contractDeclVal"));
 
-static PP_S23: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("openSimple"));
+static PP_S25: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("openSimple"));
 
-static PP_S24: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("importPath"));
+static PP_S26: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("importPath"));
 
-static PP_S25: lean_obj::LeanLazy<LString> =
+static PP_S27: lean_obj::LeanLazy<LString> =
     lean_obj::LeanLazy::new(|| LString::new("#import_path "));
 
-static PP_S26: lean_obj::LeanLazy<LString> =
+static PP_S28: lean_obj::LeanLazy<LString> =
     lean_obj::LeanLazy::new(|| LString::new("recommended_spelling"));
 
-static PP_S27: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("]"));
+static PP_S29: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("]"));
 
-static PP_S28: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("["));
+static PP_S30: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("["));
 
-static PP_S29: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new(" in "));
+static PP_S31: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new(" in "));
 
-static PP_S30: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new(" for "));
+static PP_S32: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new(" for "));
 
-static PP_S31: lean_obj::LeanLazy<LString> =
+static PP_S33: lean_obj::LeanLazy<LString> =
     lean_obj::LeanLazy::new(|| LString::new("recommended_spelling "));
 
-static PP_S32: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("check"));
+static PP_S34: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("check"));
 
-static PP_S33: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("#check "));
+static PP_S35: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("#check "));
 
-static PP_S34: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("recallCmd"));
+static PP_S36: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("recallCmd"));
 
-static PP_S35: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("recall "));
+static PP_S37: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("recall "));
 
-static PP_S36: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("extends"));
+static PP_S38: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("extends"));
 
-static PP_S37: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new(" extends "));
+static PP_S39: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new(" extends "));
 
-static PP_S38: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("namedPrio"));
+static PP_S40: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("namedPrio"));
 
-static PP_S39: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("priority"));
+static PP_S41: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("priority"));
 
-static PP_S40: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new(" ("));
+static PP_S42: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new(" ("));
 
-static PP_S41: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new(" := "));
+static PP_S43: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new(" := "));
 
-static PP_S42: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("inductive"));
+static PP_S44: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("inductive"));
 
-static PP_S43: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new(" :="));
+static PP_S45: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new(" :="));
 
-static PP_S44: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new(" where"));
+static PP_S46: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new(" where"));
 
-static PP_S45: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("inductive "));
+static PP_S47: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("inductive "));
 
-static PP_S46: lean_obj::LeanLazy<LString> =
+static PP_S48: lean_obj::LeanLazy<LString> =
     lean_obj::LeanLazy::new(|| LString::new("derivingClass"));
 
-static PP_S47: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("expose"));
+static PP_S49: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("expose"));
 
-static PP_S48: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("@["));
+static PP_S50: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("@["));
 
-static PP_S49: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("for"));
+static PP_S51: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("for"));
 
-static PP_S50: lean_obj::LeanLazy<LString> =
+static PP_S52: lean_obj::LeanLazy<LString> =
     lean_obj::LeanLazy::new(|| LString::new("noncomputable"));
 
-static PP_S51: lean_obj::LeanLazy<LString> =
+static PP_S53: lean_obj::LeanLazy<LString> =
     lean_obj::LeanLazy::new(|| LString::new("noncomputable "));
 
-static PP_S52: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("partial"));
+static PP_S54: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("partial"));
 
-static PP_S53: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("partial "));
+static PP_S55: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("partial "));
 
-static PP_S54: lean_obj::LeanLazy<LString> =
+static PP_S56: lean_obj::LeanLazy<LString> =
     lean_obj::LeanLazy::new(|| LString::new("structInstBinder"));
 
-static PP_S55: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("classTk"));
+static PP_S57: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("classTk"));
 
-static PP_S56: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("class "));
+static PP_S58: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("class "));
 
-static PP_S57: lean_obj::LeanLazy<LString> =
+static PP_S59: lean_obj::LeanLazy<LString> =
     lean_obj::LeanLazy::new(|| LString::new("throwsClause"));
 
-static PP_S58: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("printSig"));
+static PP_S60: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("printSig"));
 
-static PP_S59: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("sig "));
+static PP_S61: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("sig "));
 
-static PP_S60: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("synth"));
+static PP_S62: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("synth"));
 
-static PP_S61: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("#synth "));
+static PP_S63: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("#synth "));
 
-static PP_S62: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("export"));
+static PP_S64: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("export"));
 
-static PP_S63: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("export "));
+static PP_S65: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("export "));
 
-static PP_S64: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("set_option"));
-
-static PP_S65: lean_obj::LeanLazy<LString> =
-    lean_obj::LeanLazy::new(|| LString::new("set_option "));
-
-static PP_S66: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("instance"));
+static PP_S66: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("set_option"));
 
 static PP_S67: lean_obj::LeanLazy<LString> =
+    lean_obj::LeanLazy::new(|| LString::new("set_option "));
+
+static PP_S68: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("instance"));
+
+static PP_S69: lean_obj::LeanLazy<LString> =
     lean_obj::LeanLazy::new(|| LString::new("withWeakNamespace"));
 
-static PP_S68: lean_obj::LeanLazy<LString> =
+static PP_S70: lean_obj::LeanLazy<LString> =
     lean_obj::LeanLazy::new(|| LString::new("with_weak_namespace "));
 
-static PP_S69: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("eval"));
+static PP_S71: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("eval"));
 
-static PP_S70: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("#eval "));
-
-static PP_S71: lean_obj::LeanLazy<LString> =
-    lean_obj::LeanLazy::new(|| LString::new("genInjectiveTheorems"));
-
-static PP_S72: lean_obj::LeanLazy<LString> =
-    lean_obj::LeanLazy::new(|| LString::new("gen_injective_theorems% "));
+static PP_S72: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("#eval "));
 
 static PP_S73: lean_obj::LeanLazy<LString> =
+    lean_obj::LeanLazy::new(|| LString::new("genInjectiveTheorems"));
+
+static PP_S74: lean_obj::LeanLazy<LString> =
+    lean_obj::LeanLazy::new(|| LString::new("gen_injective_theorems% "));
+
+static PP_S75: lean_obj::LeanLazy<LString> =
     lean_obj::LeanLazy::new(|| LString::new("openRenaming"));
 
-static PP_S74: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new(" renaming "));
+static PP_S76: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new(" renaming "));
 
-static PP_S75: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("deriving"));
+static PP_S77: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("deriving"));
 
-static PP_S76: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("instance "));
+static PP_S78: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("instance "));
 
-static PP_S77: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("deriving "));
+static PP_S79: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("deriving "));
 
-static PP_S78: lean_obj::LeanLazy<LString> =
+static PP_S80: lean_obj::LeanLazy<LString> =
     lean_obj::LeanLazy::new(|| LString::new("dumpAsyncEnvState"));
 
-static PP_S79: lean_obj::LeanLazy<LString> =
+static PP_S81: lean_obj::LeanLazy<LString> =
     lean_obj::LeanLazy::new(|| LString::new("#dump_async_env_state"));
 
-static PP_S80: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("declId"));
+static PP_S82: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("declId"));
 
-static PP_S81: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("}"));
+static PP_S83: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("}"));
 
-static PP_S82: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new(".{"));
+static PP_S84: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new(".{"));
 
-static PP_S83: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("visibility"));
+static PP_S85: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("visibility"));
 
-static PP_S84: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("universe"));
+static PP_S86: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("universe"));
 
-static PP_S85: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("variable"));
+static PP_S87: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("variable"));
 
-static PP_S86: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("optDeclSig"));
-
-static PP_S87: lean_obj::LeanLazy<LString> =
-    lean_obj::LeanLazy::new(|| LString::new("registerErrorExplanationStx"));
-
-static PP_S88: lean_obj::LeanLazy<LString> =
-    lean_obj::LeanLazy::new(|| LString::new("register_error_explanation "));
+static PP_S88: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("optDeclSig"));
 
 static PP_S89: lean_obj::LeanLazy<LString> =
+    lean_obj::LeanLazy::new(|| LString::new("registerErrorExplanationStx"));
+
+static PP_S90: lean_obj::LeanLazy<LString> =
+    lean_obj::LeanLazy::new(|| LString::new("register_error_explanation "));
+
+static PP_S91: lean_obj::LeanLazy<LString> =
     lean_obj::LeanLazy::new(|| LString::new("unlock_limits"));
 
-static PP_S90: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("openDecl"));
+static PP_S92: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("openDecl"));
 
-static PP_S91: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("eraseAttr"));
+static PP_S93: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("eraseAttr"));
 
-static PP_S92: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("-"));
+static PP_S94: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("-"));
 
-static PP_S93: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("openHiding"));
+static PP_S95: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("openHiding"));
 
-static PP_S94: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new(" hiding"));
+static PP_S96: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new(" hiding"));
 
-static PP_S95: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("declSig"));
+static PP_S97: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("declSig"));
 
-static PP_S96: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("eoi"));
+static PP_S98: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("eoi"));
 
-static PP_S97: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new(""));
+static PP_S99: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new(""));
 
-static PP_S98: lean_obj::LeanLazy<LString> =
+static PP_S100: lean_obj::LeanLazy<LString> =
     lean_obj::LeanLazy::new(|| LString::new("declValEqns"));
 
-static PP_S99: lean_obj::LeanLazy<LString> =
+static PP_S101: lean_obj::LeanLazy<LString> =
     lean_obj::LeanLazy::new(|| LString::new("openRenamingItem"));
 
-static PP_S100: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new(" → "));
+static PP_S102: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new(" → "));
 
-static PP_S101: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new(" -> "));
+static PP_S103: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new(" -> "));
 
-static PP_S102: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("private"));
+static PP_S104: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("private"));
 
-static PP_S103: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("private "));
+static PP_S105: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("private "));
 
-static PP_S104: lean_obj::LeanLazy<LString> =
+static PP_S106: lean_obj::LeanLazy<LString> =
     lean_obj::LeanLazy::new(|| LString::new("classInductive"));
 
-static PP_S105: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("moduleDoc"));
+static PP_S107: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("moduleDoc"));
 
-static PP_S106: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("/-!"));
-
-static PP_S107: lean_obj::LeanLazy<LString> =
-    lean_obj::LeanLazy::new(|| LString::new("computedField"));
-
-static PP_S108: lean_obj::LeanLazy<LString> =
-    lean_obj::LeanLazy::new(|| LString::new("givenClause"));
+static PP_S108: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("/-!"));
 
 static PP_S109: lean_obj::LeanLazy<LString> =
+    lean_obj::LeanLazy::new(|| LString::new("computedField"));
+
+static PP_S110: lean_obj::LeanLazy<LString> =
+    lean_obj::LeanLazy::new(|| LString::new("givenClause"));
+
+static PP_S111: lean_obj::LeanLazy<LString> =
     lean_obj::LeanLazy::new(|| LString::new("sectionHeader"));
 
-static PP_S110: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("meta "));
+static PP_S112: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("meta "));
 
-static PP_S111: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("public "));
+static PP_S113: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("public "));
 
-static PP_S112: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("] "));
+static PP_S114: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("] "));
 
-static PP_S113: lean_obj::LeanLazy<LString> =
+static PP_S115: lean_obj::LeanLazy<LString> =
     lean_obj::LeanLazy::new(|| LString::new("definition"));
 
-static PP_S114: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("def "));
+static PP_S116: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("def "));
 
-static PP_S115: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("omit"));
+static PP_S117: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("omit"));
 
-static PP_S116: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("structure"));
+static PP_S118: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("structure"));
 
-static PP_S117: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new(" where "));
+static PP_S119: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new(" where "));
 
-static PP_S118: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("init_quot"));
-
-static PP_S119: lean_obj::LeanLazy<LString> =
-    lean_obj::LeanLazy::new(|| LString::new("structCtor"));
-
-static PP_S120: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new(" :: "));
+static PP_S120: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("init_quot"));
 
 static PP_S121: lean_obj::LeanLazy<LString> =
+    lean_obj::LeanLazy::new(|| LString::new("structCtor"));
+
+static PP_S122: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new(" :: "));
+
+static PP_S123: lean_obj::LeanLazy<LString> =
     lean_obj::LeanLazy::new(|| LString::new("computedFields"));
 
-static PP_S122: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("with"));
+static PP_S124: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("with"));
 
-static PP_S123: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("namespace"));
+static PP_S125: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("namespace"));
 
-static PP_S124: lean_obj::LeanLazy<LString> =
+static PP_S126: lean_obj::LeanLazy<LString> =
     lean_obj::LeanLazy::new(|| LString::new("namespace "));
 
-static PP_S125: lean_obj::LeanLazy<LString> =
+static PP_S127: lean_obj::LeanLazy<LString> =
     lean_obj::LeanLazy::new(|| LString::new("recallQuestionCmd"));
 
-static PP_S126: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("recall? "));
+static PP_S128: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("recall? "));
 
-static PP_S127: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("open"));
-
-static PP_S128: lean_obj::LeanLazy<LString> =
-    lean_obj::LeanLazy::new(|| LString::new("structSimpleBinder"));
-
-static PP_S129: lean_obj::LeanLazy<LString> =
-    lean_obj::LeanLazy::new(|| LString::new("addDocString"));
+static PP_S129: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("open"));
 
 static PP_S130: lean_obj::LeanLazy<LString> =
-    lean_obj::LeanLazy::new(|| LString::new("add_decl_doc "));
+    lean_obj::LeanLazy::new(|| LString::new("structSimpleBinder"));
 
 static PP_S131: lean_obj::LeanLazy<LString> =
-    lean_obj::LeanLazy::new(|| LString::new("withExporting"));
+    lean_obj::LeanLazy::new(|| LString::new("addDocString"));
 
 static PP_S132: lean_obj::LeanLazy<LString> =
+    lean_obj::LeanLazy::new(|| LString::new("add_decl_doc "));
+
+static PP_S133: lean_obj::LeanLazy<LString> =
+    lean_obj::LeanLazy::new(|| LString::new("withExporting"));
+
+static PP_S134: lean_obj::LeanLazy<LString> =
     lean_obj::LeanLazy::new(|| LString::new("#with_exporting "));
 
-static PP_S133: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("abbrev"));
+static PP_S135: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("abbrev"));
 
-static PP_S134: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("abbrev "));
-
-static PP_S135: lean_obj::LeanLazy<LString> =
-    lean_obj::LeanLazy::new(|| LString::new("precheckedQuot"));
-
-static PP_S136: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("`"));
+static PP_S136: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("abbrev "));
 
 static PP_S137: lean_obj::LeanLazy<LString> =
+    lean_obj::LeanLazy::new(|| LString::new("precheckedQuot"));
+
+static PP_S138: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("`"));
+
+static PP_S139: lean_obj::LeanLazy<LString> =
     lean_obj::LeanLazy::new(|| LString::new("structFields"));
 
-static PP_S138: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("theorem"));
+static PP_S140: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("theorem"));
 
-static PP_S139: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("theorem "));
+static PP_S141: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("theorem "));
 
-static PP_S140: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("axiom"));
+static PP_S142: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("axiom"));
 
-static PP_S141: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("axiom "));
+static PP_S143: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("axiom "));
 
-static PP_S142: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("evalBang"));
+static PP_S144: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("evalBang"));
 
-static PP_S143: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("#eval! "));
+static PP_S145: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("#eval! "));
 
-static PP_S144: lean_obj::LeanLazy<LString> =
+static PP_S146: lean_obj::LeanLazy<LString> =
     lean_obj::LeanLazy::new(|| LString::new("tactic_extension"));
 
-static PP_S145: lean_obj::LeanLazy<LString> =
+static PP_S147: lean_obj::LeanLazy<LString> =
     lean_obj::LeanLazy::new(|| LString::new("tactic_extension "));
 
-static PP_S146: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new(" in"));
+static PP_S148: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new(" in"));
 
-static PP_S147: lean_obj::LeanLazy<LString> =
+static PP_S149: lean_obj::LeanLazy<LString> =
     lean_obj::LeanLazy::new(|| LString::new("printAxioms"));
 
-static PP_S148: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("axioms "));
+static PP_S150: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("axioms "));
 
-static PP_S149: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("protected"));
-
-static PP_S150: lean_obj::LeanLazy<LString> =
-    lean_obj::LeanLazy::new(|| LString::new("protected "));
-
-static PP_S151: lean_obj::LeanLazy<LString> =
-    lean_obj::LeanLazy::new(|| LString::new("requiresClause"));
+static PP_S151: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("protected"));
 
 static PP_S152: lean_obj::LeanLazy<LString> =
-    lean_obj::LeanLazy::new(|| LString::new("showDeprecatedModules"));
+    lean_obj::LeanLazy::new(|| LString::new("protected "));
 
 static PP_S153: lean_obj::LeanLazy<LString> =
+    lean_obj::LeanLazy::new(|| LString::new("requiresClause"));
+
+static PP_S154: lean_obj::LeanLazy<LString> =
+    lean_obj::LeanLazy::new(|| LString::new("showDeprecatedModules"));
+
+static PP_S155: lean_obj::LeanLazy<LString> =
     lean_obj::LeanLazy::new(|| LString::new("#show_deprecated_modules"));
-
-static PP_S154: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("true"));
-
-static PP_S155: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("false"));
 
 static PP_S156: lean_obj::LeanLazy<LString> =
     lean_obj::LeanLazy::new(|| LString::new("declValSimple"));

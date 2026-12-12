@@ -203,6 +203,33 @@ pub fn orelse_parenthesizer(m: &mut ParenthesizerM<'_>, p1: Obj, p2: Obj) -> PRe
     }
 }
 
+/// `orelse.parenthesizer p1 p2` over parenthesizers given as Rust code (the generated
+/// parenthesizers' inline arguments: no closure object for either).
+pub fn orelse_parenthesizer_with(
+    m: &mut ParenthesizerM<'_>,
+    p1: &dyn Fn(&mut ParenthesizerM<'_>) -> PResult<()>,
+    p2: &dyn Fn(&mut ParenthesizerM<'_>) -> PResult<()>,
+) -> PResult<()> {
+    let stx = get_cur(m);
+    if kind(&stx) == static_name!("choice").clone() {
+        let n = args_len(&stx);
+        visit_args_with(m, |m| {
+            for _ in 0..n {
+                orelse_parenthesizer_with(m, p1, p2)?;
+            }
+            unit()
+        })
+        .map(drop)
+    } else {
+        or_else(
+            m,
+            |m| p1(m).map(|()| Obj::boxed(0)),
+            |m| p2(m).map(|()| Obj::boxed(0)),
+        )
+        .map(drop)
+    }
+}
+
 /// The parenthesizers that are their argument (`recover`, `recover'`, `atomic`, `withFn`,
 /// `withForbiddens`, `withoutInfo`).
 pub fn id_parenthesizer(m: &mut ParenthesizerM<'_>, p: Obj) -> PResult<Obj> {
