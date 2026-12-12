@@ -1,7 +1,10 @@
-//! `SLEAN_PARALLEL_IMPORT=1` (or `check`): `finalizePersistentExtensions` computes the imported
-//! state of every extension whose `addImportedFn` is pure by construction on its own worker thread,
-//! started before the loop, and the loop takes each result at the extension's own index, so the
-//! environment is updated in the same order as without it.
+//! Parallel import (on unless `SLEAN_PARALLEL_IMPORT=0`; `SLEAN_PARALLEL_IMPORT=check` also checks
+//! it): `finalizePersistentExtensions` computes the imported state of every extension whose
+//! `addImportedFn` is pure by construction on its own worker thread, started before the loop, and
+//! the loop takes each result at the extension's own index, so the environment is updated in the
+//! same order as without it. Workers run on idle cores only (the cores the kernel counts no
+//! runnable thread for, the largest extensions first), so that a fully busy machine imports
+//! sequentially and pays no CPU for them.
 //!
 //! Pure by construction means made by `registerSimplePersistentEnvExtension` (its
 //! `addImportedFn` is `fun as => pure ([], descr.addImportedFn as)` over the descriptor's pure
@@ -35,14 +38,31 @@ pub enum Mode {
     Check,
 }
 
-/// The mode, read once.
+/// The mode, read once: on unless `SLEAN_PARALLEL_IMPORT=0`.
 pub fn mode() -> Mode {
     static M: OnceLock<Mode> = OnceLock::new();
     *M.get_or_init(|| match std::env::var("SLEAN_PARALLEL_IMPORT").as_deref() {
         Ok("check") => Mode::Check,
-        Ok("") | Ok("0") | Err(_) => Mode::Off,
-        Ok(_) => Mode::On,
+        Ok("0") => Mode::Off,
+        _ => Mode::On,
     })
+}
+
+/// How many cores are idle now: the cores this process may use, less the threads the kernel
+/// counts as runnable (`/proc/loadavg`'s fourth field, this thread included). The workers only
+/// use idle cores, so that a machine that is fully busy (a parallel build) imports sequentially
+/// and pays no CPU for them; `None` when the count cannot be read.
+fn idle_cores() -> Option<usize> {
+    let cores = std::thread::available_parallelism().ok()?.get();
+    let s = std::fs::read_to_string("/proc/loadavg").ok()?;
+    let runnable: usize = s
+        .split_whitespace()
+        .nth(3)?
+        .split('/')
+        .next()?
+        .parse()
+        .ok()?;
+    Some(cores.saturating_sub(runnable))
 }
 
 fn pure_exts() -> &'static Mutex<FxHashSet<usize>> {
@@ -128,17 +148,33 @@ pub fn start(
     if mode() == Mode::Off {
         return None;
     }
+    // The workers use idle cores only (`check` runs every one, to compare them all).
+    let cap = match mode() {
+        Mode::Check => usize::MAX,
+        _ => idle_cores().unwrap_or(0),
+    };
+    if cap == 0 {
+        return None;
+    }
     let pure = pure_exts().lock().unwrap().clone();
-    let mut jobs = FxHashMap::default();
+    let mut candidates = vec![];
     for (i, d) in descrs.iter().enumerate() {
         let idx = d.to_env_extension().idx().to_u64();
         if !idx.is_some_and(|x| pure.contains(&(x as usize))) {
             continue;
         }
         let es = entries(i);
-        if es.iter().map(|a| a.len()).sum::<usize>() < MIN_ENTRIES {
-            continue;
+        let n = es.iter().map(|a| a.len()).sum::<usize>();
+        if n >= MIN_ENTRIES {
+            candidates.push((n, i, es));
         }
+    }
+    // The largest first, when there are more than idle cores.
+    candidates.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)));
+    candidates.truncate(cap);
+    let mut jobs = FxHashMap::default();
+    for (_, i, es) in candidates {
+        let d = descrs.get(i).expect("an extension");
         let f = Shared::new(d.add_imported_fn().clone());
         let es = Shared::new(es.into_obj());
         let h = std::thread::Builder::new()
