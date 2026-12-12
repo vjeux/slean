@@ -24,7 +24,7 @@ use serde_json::{Value as Json, json};
 use slean_build::daemon::cache::{Cache, FileKey, HeaderKey, Start};
 use slean_build::daemon::fast;
 use slean_build::daemon::server::{self, CheckRequest, CheckResult, Engine, ServeConfig};
-use slean_build::record::Recording;
+use slean_build::record::{ConstPart, Recording};
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::OnceLock;
@@ -490,6 +490,24 @@ impl LeanEngine {
                     );
                 }
                 return Err(format!("a later command read {}", read_name(&r, changed)));
+            }
+        }
+        // A later command that names a declaration whose statement changed (or that came or went)
+        // may read it where recordings do not see: a message formatting its signature when printed.
+        for (fp, part) in &changed.consts {
+            if *part > ConstPart::Interface {
+                continue;
+            }
+            let Some(name) = changed.names.get(fp) else {
+                continue;
+            };
+            if spans[j..last]
+                .iter()
+                .any(|&(s, end)| fast::mentions(&old.text[s..end], name))
+            {
+                return Err(format!(
+                    "a later command names {name}, whose statement changed"
+                ));
             }
         }
         if effects.dedup_changed
