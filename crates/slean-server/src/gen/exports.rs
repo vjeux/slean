@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 2edc5fdf034489ec
+//! ports.txt fingerprint: 98d581fce55c62b3
 
 lean_obj::export! {
     module lean_compiler_ir_emitllvm = "Lean.Compiler.IR.EmitLLVM";
@@ -121,6 +121,7 @@ lean_obj::export! {
     aliases [];
     globals [l_Lean_LibrarySuggestions_librarySuggestionsAttr, l_Lean_LibrarySuggestions_librarySuggestionsExt, l_Lean_LibrarySuggestions_moduleDenyListExt, l_Lean_LibrarySuggestions_nameDenyListExt, l_Lean_LibrarySuggestions_typePrefixDenyListExt];
     scalar_globals [];
+    init_steps runtime [constant l___private_Lean_LibrarySuggestions_Basic_0__Lean_Expr_FoldRelevantConstantsImpl_instInhabitedArgKind "_private.Lean.LibrarySuggestions.Basic.0.Lean.Expr.FoldRelevantConstantsImpl.instInhabitedArgKind" u8, constant l_Lean_LibrarySuggestions_Selector_intersperse___closed__2___boxed__const__1 "Lean.LibrarySuggestions.Selector.intersperse._closed_2._boxed_const_1", init l___private_Lean_LibrarySuggestions_Basic_0__Lean_LibrarySuggestions_initFn_00___x40_Lean_LibrarySuggestions_Basic_2108197918____hygCtx___hyg_2_ -> l_Lean_LibrarySuggestions_moduleDenyListExt, init l___private_Lean_LibrarySuggestions_Basic_0__Lean_LibrarySuggestions_initFn_00___x40_Lean_LibrarySuggestions_Basic_611429871____hygCtx___hyg_2_ -> l_Lean_LibrarySuggestions_nameDenyListExt, init l___private_Lean_LibrarySuggestions_Basic_0__Lean_LibrarySuggestions_initFn_00___x40_Lean_LibrarySuggestions_Basic_3406067637____hygCtx___hyg_2_ -> l_Lean_LibrarySuggestions_typePrefixDenyListExt, init l___private_Lean_LibrarySuggestions_Basic_0__Lean_LibrarySuggestions_initFn_00___x40_Lean_LibrarySuggestions_Basic_2654663577____hygCtx___hyg_2_ -> l_Lean_LibrarySuggestions_librarySuggestionsExt, init l___private_Lean_LibrarySuggestions_Basic_0__Lean_LibrarySuggestions_initFn_00___x40_Lean_LibrarySuggestions_Basic_3716816319____hygCtx___hyg_2_ -> l_Lean_LibrarySuggestions_librarySuggestionsAttr, builtin l___private_Lean_LibrarySuggestions_Basic_0__Lean_LibrarySuggestions_elabSetLibrarySuggestions___regBuiltin_Lean_LibrarySuggestions_elabSetLibrarySuggestions__1 "Lean.LibrarySuggestions.elabSetLibrarySuggestions" Declare, builtin l___private_Lean_LibrarySuggestions_Basic_0__Lean_LibrarySuggestions_evalSuggestions___regBuiltin_Lean_LibrarySuggestions_evalSuggestions__1 "Lean.LibrarySuggestions.evalSuggestions" Declare, constant l_Lean_Expr_FoldRelevantConstantsImpl_instInhabitedArgKind_default "Lean.Expr.FoldRelevantConstantsImpl.instInhabitedArgKind.default" u8] meta [];
     global l___private_Lean_LibrarySuggestions_Basic_0__Lean_Expr_FoldRelevantConstantsImpl_instInhabitedArgKind: u8 = crate::derived::_private_lean_library_suggestions_basic_0_lean_expr_fold_relevant_constants_impl_inst_inhabited_arg_kind;
     global l_Lean_Expr_FoldRelevantConstantsImpl_instInhabitedArgKind_default: u8 = crate::derived::lean_expr_fold_relevant_constants_impl_inst_inhabited_arg_kind_default;
     port "_private.Lean.LibrarySuggestions.Basic.0.Lean.Expr.FoldRelevantConstantsImpl.argKinds" = crate::library_suggestions::basic::arg_kinds {
@@ -216,6 +217,7 @@ lean_obj::export! {
         fn l_Lean_LibrarySuggestions_elabSetLibrarySuggestions(x0: lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: void) -> eio () via lean_types::monad::CommandM<'_>;
         boxed l_Lean_LibrarySuggestions_elabSetLibrarySuggestions___boxed;
     }
+    global l_Lean_LibrarySuggestions_Selector_intersperse___closed__2___boxed__const__1 = crate::library_suggestions::basic::intersperse_closed_2_boxed_const_1;
 }
 
 lean_obj::export! {
@@ -228,8 +230,10 @@ lean_obj::export! {
     forward [
     ];
     aliases [];
-    globals [l_Lean_LibrarySuggestions___librarySuggestions___closed__1___boxed__const__1_00___x40_Lean_LibrarySuggestions_Default_2105568102____hygCtx___hyg_2_];
+    globals [];
     scalar_globals [];
+    init_steps runtime [constant l_Lean_LibrarySuggestions___librarySuggestions___closed__1___boxed__const__1_00___x40_Lean_LibrarySuggestions_Default_2105568102____hygCtx___hyg_2_ "Lean.LibrarySuggestions._librarySuggestions._closed_1._boxed_const_1._@.Lean.LibrarySuggestions.Default.2105568102._hygCtx._hyg.2"] meta [];
+    global l_Lean_LibrarySuggestions___librarySuggestions___closed__1___boxed__const__1_00___x40_Lean_LibrarySuggestions_Default_2105568102____hygCtx___hyg_2_ = crate::library_suggestions::basic::library_suggestions_default_closed_1_boxed_const_1;
 }
 
 lean_obj::export! {
@@ -289,6 +293,7 @@ lean_obj::export! {
     aliases [];
     globals [l___private_Lean_LibrarySuggestions_SineQuaNon_0__Lean_LibrarySuggestions_SineQuaNon_sineQuaNonTriggersRef, l___private_Lean_LibrarySuggestions_SineQuaNon_0__Lean_LibrarySuggestions_SineQuaNon_triggerDenyListExt];
     scalar_globals [];
+    init_steps runtime [init l___private_Lean_LibrarySuggestions_SineQuaNon_0__Lean_LibrarySuggestions_SineQuaNon_initFn_00___x40_Lean_LibrarySuggestions_SineQuaNon_4180265299____hygCtx___hyg_2_, init l___private_Lean_LibrarySuggestions_SineQuaNon_0__Lean_LibrarySuggestions_SineQuaNon_initFn_00___x40_Lean_LibrarySuggestions_SineQuaNon_830398421____hygCtx___hyg_2_ -> l___private_Lean_LibrarySuggestions_SineQuaNon_0__Lean_LibrarySuggestions_SineQuaNon_triggerDenyListExt, constant l___private_Lean_LibrarySuggestions_SineQuaNon_0__Lean_LibrarySuggestions_SineQuaNon_triggersOf___closed__0___boxed__const__1 "_private.Lean.LibrarySuggestions.SineQuaNon.0.Lean.LibrarySuggestions.SineQuaNon.triggersOf._closed_0._boxed_const_1", init l___private_Lean_LibrarySuggestions_SineQuaNon_0__Lean_LibrarySuggestions_SineQuaNon_initFn_00___x40_Lean_LibrarySuggestions_SineQuaNon_2990577130____hygCtx___hyg_2_ -> l___private_Lean_LibrarySuggestions_SineQuaNon_0__Lean_LibrarySuggestions_SineQuaNon_sineQuaNonTriggersRef, constant l___private_Lean_LibrarySuggestions_SineQuaNon_0__Lean_LibrarySuggestions_SineQuaNon_sineQuaNonTriggerMap___closed__1___boxed__const__1 "_private.Lean.LibrarySuggestions.SineQuaNon.0.Lean.LibrarySuggestions.SineQuaNon.sineQuaNonTriggerMap._closed_1._boxed_const_1"] meta [];
     port "_private.Lean.LibrarySuggestions.SineQuaNon.0.Lean.LibrarySuggestions.SineQuaNon.triggersOf" = crate::library_suggestions::sine_qua_non::triggers_of {
         fn l___private_Lean_LibrarySuggestions_SineQuaNon_0__Lean_LibrarySuggestions_SineQuaNon_triggersOf(x0: lean_obj::Obj, x1: &lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::init::prelude::Name>, x2: &lean_obj::LArray<lean_types::init::prelude::Name>, x3: f64) -> lean_obj::LArray<lean_types::Prod<lean_types::init::prelude::Name, lean_types::Boxed<f64>>>;
         boxed l___private_Lean_LibrarySuggestions_SineQuaNon_0__Lean_LibrarySuggestions_SineQuaNon_triggersOf___boxed;
@@ -331,6 +336,8 @@ lean_obj::export! {
         fn l_Lean_LibrarySuggestions_sineQuaNonSelector(x0: f64, x1: lean_types::lean::expr::MVarId, x2: lean_types::lean::library_suggestions::basic::Config, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_obj::LArray<lean_types::lean::library_suggestions::basic::Suggestion> via lean_types::monad::MetaM<'_>;
         boxed l_Lean_LibrarySuggestions_sineQuaNonSelector___boxed;
     }
+    global l___private_Lean_LibrarySuggestions_SineQuaNon_0__Lean_LibrarySuggestions_SineQuaNon_triggersOf___closed__0___boxed__const__1 = crate::library_suggestions::basic::sine_qua_non_triggers_of_closed_0_boxed_const_1;
+    global l___private_Lean_LibrarySuggestions_SineQuaNon_0__Lean_LibrarySuggestions_SineQuaNon_sineQuaNonTriggerMap___closed__1___boxed__const__1 = crate::library_suggestions::basic::sine_qua_non_trigger_map_closed_1_boxed_const_1;
 }
 
 lean_obj::export! {
@@ -1963,8 +1970,9 @@ lean_obj::export! {
     forward [
     ];
     aliases [l_Lean_Server_FileWorker_docKinds, l_Lean_Server_FileWorker_noHighlightKinds];
-    globals [l_Lean_Server_FileWorker_keywordSemanticTokenMap];
+    globals [];
     scalar_globals [];
+    init_steps runtime [constant l_Lean_Server_FileWorker_keywordSemanticTokenMap "Lean.Server.FileWorker.keywordSemanticTokenMap", constant l_Lean_Server_FileWorker_instInhabitedSemanticTokensState_default "Lean.Server.FileWorker.instInhabitedSemanticTokensState.default", constant l_Lean_Server_FileWorker_instInhabitedSemanticTokensState "Lean.Server.FileWorker.instInhabitedSemanticTokensState", init l___private_Lean_Server_FileWorker_SemanticHighlighting_0__Lean_Server_FileWorker_initFn_00___x40_Lean_Server_FileWorker_SemanticHighlighting_3469202329____hygCtx___hyg_2_] meta [];
     port "Lean.Server.FileWorker.instBEqAbsoluteLspSemanticToken.beq" = crate::derived::lean_server_file_worker_inst_beq_absolute_lsp_semantic_token_beq {
         fn l_Lean_Server_FileWorker_instBEqAbsoluteLspSemanticToken_beq(x0: &lean_types::lean::server::file_worker::semantic_highlighting::AbsoluteLspSemanticToken, x1: &lean_types::lean::server::file_worker::semantic_highlighting::AbsoluteLspSemanticToken) -> bool;
         boxed l_Lean_Server_FileWorker_instBEqAbsoluteLspSemanticToken_beq___boxed;
@@ -2047,6 +2055,7 @@ lean_obj::export! {
     port "Lean.Server.FileWorker.collectInfoBasedSemanticTokens" = crate::server::file_worker::semantic_highlighting::collect_info_based_semantic_tokens {
         fn l_Lean_Server_FileWorker_collectInfoBasedSemanticTokens(x0: lean_types::lean::elab::info_tree::types::InfoTree) -> lean_obj::LArray<lean_types::lean::server::file_worker::semantic_highlighting::LeanSemanticToken>;
     }
+    global l_Lean_Server_FileWorker_keywordSemanticTokenMap = crate::server::file_worker::semantic_highlighting::keyword_semantic_token_map;
     port "_private.Lean.Server.FileWorker.SemanticHighlighting.0.Lean.Server.FileWorker.collectVersoTokens" = crate::server::file_worker::semantic_highlighting::verso::collect_verso_tokens_entry {
         fn l___private_Lean_Server_FileWorker_SemanticHighlighting_0__Lean_Server_FileWorker_collectVersoTokens(x0: lean_types::init::prelude::Syntax, x1: lean_obj::Obj) -> lean_obj::LArray<lean_types::lean::server::file_worker::semantic_highlighting::LeanSemanticToken>;
     }
@@ -5523,7 +5532,6 @@ lean_obj::export! {
     pending lean_server_fileworker_semantichighlighting_pending;
     global l_Lean_Server_FileWorker_noHighlightKinds = crate::server::file_worker::semantic_highlighting::no_highlight_kinds;
     global l_Lean_Server_FileWorker_docKinds = crate::server::file_worker::semantic_highlighting::doc_kinds;
-    global l_Lean_Server_FileWorker_keywordSemanticTokenMap = crate::server::file_worker::semantic_highlighting::keyword_semantic_token_map;
 }
 
 lean_obj::export! {

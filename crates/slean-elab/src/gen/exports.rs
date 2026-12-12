@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 8514685b4d9f39d9
+//! ports.txt fingerprint: 53f188eeb053ab15
 
 lean_obj::export! {
     module lean_elab = "Lean.Elab";
@@ -3790,6 +3790,30 @@ lean_obj::export! {
     port "_private.Lean.Elab.DefView.0.Lean.Elab.Command.initFn._@.Lean.Elab.DefView.2390142386._hygCtx._hyg.2" = crate::trace_startup::init_fn_trace_def_view_2390142386 {
         fn l___private_Lean_Elab_DefView_0__Lean_Elab_Command_initFn_00___x40_Lean_Elab_DefView_2390142386____hygCtx___hyg_2_(x0: void) -> eio ();
         boxed l___private_Lean_Elab_DefView_0__Lean_Elab_Command_initFn_00___x40_Lean_Elab_DefView_2390142386____hygCtx___hyg_2____boxed;
+    }
+    port "Lean.Elab.instToSnapshotTreeDefsParsedSnapshot._lam_0" = crate::def_view::defs_parsed_snapshot_lam_0 {
+        fn l_Lean_Elab_instToSnapshotTreeDefsParsedSnapshot___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Elab_instToSnapshotTreeDefsParsedSnapshot___lam__0___boxed;
+    }
+    port "Lean.Elab.instToSnapshotTreeDefsParsedSnapshot._lam_1" = crate::def_view::defs_parsed_snapshot_lam_1 {
+        fn l_Lean_Elab_instToSnapshotTreeDefsParsedSnapshot___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Elab_instToSnapshotTreeDefsParsedSnapshot___lam__1___boxed;
+    }
+    port "Lean.Elab.instToSnapshotTreeHeaderProcessedSnapshot._lam_0" = crate::def_view::header_processed_snapshot_lam_0 {
+        fn l_Lean_Elab_instToSnapshotTreeHeaderProcessedSnapshot___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Elab_instToSnapshotTreeHeaderProcessedSnapshot___lam__0___boxed;
+    }
+    port "Lean.Elab.instToSnapshotTreeHeaderProcessedSnapshot._lam_2" = crate::def_view::header_processed_snapshot_lam_2 {
+        fn l_Lean_Elab_instToSnapshotTreeHeaderProcessedSnapshot___lam__2(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Elab_instToSnapshotTreeHeaderProcessedSnapshot___lam__2___boxed;
+    }
+    port "Lean.Elab.instToSnapshotTreeBodyProcessedSnapshot._lam_0" = crate::def_view::body_processed_snapshot_lam_0 {
+        fn l_Lean_Elab_instToSnapshotTreeBodyProcessedSnapshot___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Elab_instToSnapshotTreeBodyProcessedSnapshot___lam__0___boxed;
+    }
+    port "Lean.Elab.instToSnapshotTreeBodyProcessedSnapshot._lam_1" = crate::def_view::body_processed_snapshot_lam_1 {
+        fn l_Lean_Elab_instToSnapshotTreeBodyProcessedSnapshot___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Elab_instToSnapshotTreeBodyProcessedSnapshot___lam__1___boxed;
     }
     global l_Lean_Elab_instImpl_00___x40_Lean_Elab_DefView_2042677648____hygCtx___hyg_21_ = crate::gen_constants::c_l_lean_elab_instimpl_00_x40_lean_elab_defview_2042677648_hygctx_hyg_21;
     global l_Lean_Elab_instTypeNameDefsParsedSnapshot = crate::gen_constants::c_l_lean_elab_insttypenamedefsparsedsnapshot;

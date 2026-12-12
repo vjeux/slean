@@ -3794,11 +3794,11 @@ Lean.OpenDecl.instToString._lam_0 = inst_lambdas::open_decl_inst_to_string_lam_0
 
 _private.Lean.Expr.0.Lean.Expr.updateLet!Impl = vocab::expr_odb::update_let_bang_impl
 
-# pending (runtime batch 36): Lean.Expr.getArg!' = vocab::expr::get_arg_bang_prime
+Lean.Expr.getArg!' = vocab::expr::get_arg_bang_prime
 Lean.Data.Iterators.Producers = module
 
-# pending (runtime batch 36): Lean.instToExprDeclarationRange._lam_0 = inst_lambdas::inst_to_expr_declaration_range_lam_0
-# pending (runtime batch 36): Lean.instToExprDeclarationRanges._lam_0 = inst_lambdas::inst_to_expr_declaration_ranges_lam_0
+Lean.instToExprDeclarationRange._lam_0 = inst_lambdas::inst_to_expr_declaration_range_lam_0
+Lean.instToExprDeclarationRanges._lam_0 = inst_lambdas::inst_to_expr_declaration_ranges_lam_0
 
 # ---- generated constants: `cargo xtask abi-gen --constants` (spec 016 FR46); do not edit ----
 Lean.instToExprDeclarationRange = gen_constants::c_l_lean_insttoexprdeclarationrange

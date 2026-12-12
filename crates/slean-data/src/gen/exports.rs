@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: fc5b2f5b3ac84a86
+//! ports.txt fingerprint: 647936e50458c58f
 
 lean_obj::export! {
     module lean = "Lean";
@@ -287,6 +287,12 @@ lean_obj::export! {
         red_arg l_Lean_instReprDeclarationRanges_repr___redArg(x0);
     }
     global l_Lean_instReprDeclarationRanges = crate::derived::lean_inst_repr_declaration_ranges;
+    port "Lean.instToExprDeclarationRange._lam_0" = crate::inst_lambdas::inst_to_expr_declaration_range_lam_0 {
+        fn l_Lean_instToExprDeclarationRange___lam__0(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.instToExprDeclarationRanges._lam_0" = crate::inst_lambdas::inst_to_expr_declaration_ranges_lam_0 {
+        fn l_Lean_instToExprDeclarationRanges___lam__0(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
     global l_Lean_instToExprDeclarationRange = crate::gen_constants::c_l_lean_insttoexprdeclarationrange;
     global l_Lean_instToExprDeclarationRanges = crate::gen_constants::c_l_lean_insttoexprdeclarationranges;
 }
@@ -1121,6 +1127,21 @@ lean_obj::export! {
         Lean_Data_Iterators_Producers: runtime_initialize_Lean_Data_Iterators_Producers, initialize_Lean_Data_Iterators_Producers;
     ];
     phases runtime [runtime_initialize_Lean_Data_Iterators_Producers] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+}
+
+lean_obj::export! {
+    module lean_data_iterators_producers = "Lean.Data.Iterators.Producers";
+    initializers runtime_initialize_Lean_Data_Iterators_Producers, meta_initialize_Lean_Data_Iterators_Producers, initialize_Lean_Data_Iterators_Producers;
+    imports [
+        Lean_Data_Iterators_Producers_PersistentHashMap: runtime_initialize_Lean_Data_Iterators_Producers_PersistentHashMap, initialize_Lean_Data_Iterators_Producers_PersistentHashMap;
+    ];
+    phases runtime [runtime_initialize_Lean_Data_Iterators_Producers_PersistentHashMap] meta [];
     forward [
     ];
     aliases [];
@@ -9726,6 +9747,10 @@ lean_obj::export! {
         fn l___private_Lean_Expr_0__Lean_Expr_updateLet_x21Impl(x0: lean_types::lean::expr::Expr, x1: lean_types::lean::expr::Expr, x2: lean_types::lean::expr::Expr, x3: lean_types::lean::expr::Expr, x4: bool) -> lean_types::lean::expr::Expr;
         boxed l___private_Lean_Expr_0__Lean_Expr_updateLet_x21Impl___boxed;
     }
+    port "Lean.Expr.getArg!'" = crate::vocab::expr::get_arg_bang_prime {
+        fn l_Lean_Expr_getArg_x21_x27(x0: &lean_types::lean::expr::Expr, x1: &lean_obj::Nat, x2: &lean_obj::Nat) -> lean_types::lean::expr::Expr;
+        boxed l_Lean_Expr_getArg_x21_x27___boxed;
+    }
     global l_Lean_Expr_instHashable = crate::gen_constants::c_l_lean_expr_insthashable;
     global l_Lean_instCoeExprExprStructEq = crate::gen_constants::c_l_lean_instcoeexprexprstructeq;
     global l_Lean_instHashableBinderInfo = crate::gen_constants::c_l_lean_insthashablebinderinfo;
@@ -14830,5 +14855,5 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    entry_points [lean, lean_data, lean_data_array, lean_data_assoclist, lean_data_declarationrange, lean_data_editdistance, lean_data_format, lean_data_fuzzymatching, lean_data_html, lean_data_html_basic, lean_data_html_charref, lean_data_html_elab, lean_data_html_printer, lean_data_html_spec, lean_data_html_syntax, lean_data_iterators, lean_data_iterators_producers_persistenthashmap, lean_data_json, lean_data_json_basic, lean_data_json_elab, lean_data_json_fromtojson, lean_data_json_fromtojson_basic, lean_data_json_fromtojson_extra, lean_data_json_parser, lean_data_json_printer, lean_data_json_stream, lean_data_jsonrpc, lean_data_kvmap, lean_data_lbool, lean_data_loption, lean_data_lsp, lean_data_lsp_basic, lean_data_lsp_basicaux, lean_data_lsp_cancelparams, lean_data_lsp_capabilities, lean_data_lsp_client, lean_data_lsp_codeactions, lean_data_lsp_communication, lean_data_lsp_diagnostics, lean_data_lsp_extra, lean_data_lsp_initshutdown, lean_data_lsp_internal, lean_data_lsp_ipc, lean_data_lsp_languagefeatures, lean_data_lsp_textsync, lean_data_lsp_utf16, lean_data_lsp_window, lean_data_lsp_workspace, lean_data_name, lean_data_namemap, lean_data_namemap_additionaloperations, lean_data_namemap_basic, lean_data_nametrie, lean_data_opendecl, lean_data_options, lean_data_ppcontext, lean_data_persistentarray, lean_data_persistenthashmap, lean_data_persistenthashset, lean_data_position, lean_data_prefixtree, lean_data_rarray, lean_data_rbmap, lean_data_rbtree, lean_data_smap, lean_data_sset, lean_data_trie, lean_declaration, lean_docstring_types, lean_elab_infotree_types, lean_expr, lean_importingflag, lean_level, lean_localcontext, lean_message, lean_metavarcontext, lean_postprocesstraces, lean_postprocesstraces_storedtraces, lean_subexpr, lean_syntax, lean_toexpr, lean_util, lean_util_collectfvars, lean_util_collectlevelmvars, lean_util_collectlevelparams, lean_util_collectloosebvars, lean_util_collectmvars, lean_util_diff, lean_util_fvarsubset, lean_util_findexpr, lean_util_findlevelmvar, lean_util_findmvar, lean_util_foldconsts, lean_util_foreachexpr, lean_util_foreachexprwhere, lean_util_hasconstcache, lean_util_heartbeats, lean_util_lakepath, lean_util_leanoptions, lean_util_monadbacktrack, lean_util_monadcache, lean_util_numapps, lean_util_numobjs, lean_util_occurscheck, lean_util_paramminimizer, lean_util_path, lean_util_profile, lean_util_profiler, lean_util_profilerserver, lean_util_ptrset, lean_util_recdepth, lean_util_recognizers, lean_util_replaceexpr, lean_util_replacelevel, lean_util_scc, lean_util_sharecommon, lean_util_sorry, lean_util_sortexprs, lean_util_trace, lean_util_unusedbinders];
+    entry_points [lean, lean_data, lean_data_array, lean_data_assoclist, lean_data_declarationrange, lean_data_editdistance, lean_data_format, lean_data_fuzzymatching, lean_data_html, lean_data_html_basic, lean_data_html_charref, lean_data_html_elab, lean_data_html_printer, lean_data_html_spec, lean_data_html_syntax, lean_data_iterators, lean_data_iterators_producers, lean_data_iterators_producers_persistenthashmap, lean_data_json, lean_data_json_basic, lean_data_json_elab, lean_data_json_fromtojson, lean_data_json_fromtojson_basic, lean_data_json_fromtojson_extra, lean_data_json_parser, lean_data_json_printer, lean_data_json_stream, lean_data_jsonrpc, lean_data_kvmap, lean_data_lbool, lean_data_loption, lean_data_lsp, lean_data_lsp_basic, lean_data_lsp_basicaux, lean_data_lsp_cancelparams, lean_data_lsp_capabilities, lean_data_lsp_client, lean_data_lsp_codeactions, lean_data_lsp_communication, lean_data_lsp_diagnostics, lean_data_lsp_extra, lean_data_lsp_initshutdown, lean_data_lsp_internal, lean_data_lsp_ipc, lean_data_lsp_languagefeatures, lean_data_lsp_textsync, lean_data_lsp_utf16, lean_data_lsp_window, lean_data_lsp_workspace, lean_data_name, lean_data_namemap, lean_data_namemap_additionaloperations, lean_data_namemap_basic, lean_data_nametrie, lean_data_opendecl, lean_data_options, lean_data_ppcontext, lean_data_persistentarray, lean_data_persistenthashmap, lean_data_persistenthashset, lean_data_position, lean_data_prefixtree, lean_data_rarray, lean_data_rbmap, lean_data_rbtree, lean_data_smap, lean_data_sset, lean_data_trie, lean_declaration, lean_docstring_types, lean_elab_infotree_types, lean_expr, lean_importingflag, lean_level, lean_localcontext, lean_message, lean_metavarcontext, lean_postprocesstraces, lean_postprocesstraces_storedtraces, lean_subexpr, lean_syntax, lean_toexpr, lean_util, lean_util_collectfvars, lean_util_collectlevelmvars, lean_util_collectlevelparams, lean_util_collectloosebvars, lean_util_collectmvars, lean_util_diff, lean_util_fvarsubset, lean_util_findexpr, lean_util_findlevelmvar, lean_util_findmvar, lean_util_foldconsts, lean_util_foreachexpr, lean_util_foreachexprwhere, lean_util_hasconstcache, lean_util_heartbeats, lean_util_lakepath, lean_util_leanoptions, lean_util_monadbacktrack, lean_util_monadcache, lean_util_numapps, lean_util_numobjs, lean_util_occurscheck, lean_util_paramminimizer, lean_util_path, lean_util_profile, lean_util_profiler, lean_util_profilerserver, lean_util_ptrset, lean_util_recdepth, lean_util_recognizers, lean_util_replaceexpr, lean_util_replacelevel, lean_util_scc, lean_util_sharecommon, lean_util_sorry, lean_util_sortexprs, lean_util_trace, lean_util_unusedbinders];
 }

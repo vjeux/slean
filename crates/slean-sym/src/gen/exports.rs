@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 2dbd95d05af0ab80
+//! ports.txt fingerprint: 70b325dd8194273c
 
 lean_obj::export! {
     module lean_cadical = "Lean.Cadical";
@@ -7073,6 +7073,10 @@ lean_obj::export! {
         boxed l_Lean_Meta_Tactic_BVDecide_Normalize_addDefaultTypeAnalysisLemmas___boxed;
     }
     global l___private_Lean_Meta_Tactic_BVDecide_Normalize_TypeAnalysis_0__Lean_Meta_Tactic_BVDecide_Normalize_builtinTypes = crate::bv_decide::normalize::type_analysis::builtin_types;
+    port "Lean.Meta.Tactic.BVDecide.Normalize.typeAnalysisPass._lam_1" = crate::bv_decide::normalize::type_analysis::entry_type_analysis_run {
+        fn l_Lean_Meta_Tactic_BVDecide_Normalize_typeAnalysisPass___lam__1(x0: slot, x1: slot restored, x2: slot, x3: slot, x4: slot restored, x5: slot, x6: slot restored, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_obj::Obj via lean_types::monad::PreProcessM<'_>;
+        boxed l_Lean_Meta_Tactic_BVDecide_Normalize_typeAnalysisPass___lam__1___boxed;
+    }
     global l_Lean_Meta_Tactic_BVDecide_Normalize_typeAnalysisPass = crate::gen_constants::c_l_lean_meta_tactic_bvdecide_normalize_typeanalysispass;
 }
 
