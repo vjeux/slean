@@ -101,8 +101,7 @@ pub fn with_discr_ctor_imp_update_ctx(
         .map(|p| Arg::fvar(p.fvar_id().clone()))
         .collect();
     let ctx = d.ctx().clone();
-    let discr_type =
-        lean_calls::lean::compiler::lcnf::compiler_m::get_type(compiler(d), discr.clone())?;
+    let discr_type = crate::lcnf::compiler_m_ports::entries::get_type(compiler(d), discr.clone())?;
     let ind_info =
         crate::lcnf::simp::get_ind_info(compiler(d).inner_mut(), &discr_type, ctor_val.induct())?;
     let map = DiscrCtorMap::from_obj(ctx.discr_ctor_map().clone());
@@ -157,7 +156,7 @@ pub fn simp_ctor_discr_core_q(d: &mut LcnfDiscrM<'_>, e: &Expr) -> Res<Option<FV
     let Some(discr) = map.find(e).cloned() else {
         return Ok(None);
     };
-    let t1 = lean_calls::lean::compiler::lcnf::compiler_m::get_type(compiler(d), discr.clone())?;
+    let t1 = crate::lcnf::compiler_m_ports::entries::get_type(compiler(d), discr.clone())?;
     let t2 = crate::lcnf::infer_type::infer_type(compiler(d), e)?;
     if !lean_calls::lean::compiler::lcnf::infer_type::eqv_types(t1, t2) {
         return Ok(None);

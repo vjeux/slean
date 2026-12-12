@@ -161,7 +161,7 @@ pub fn with_inlining_check(s: &mut LcnfSimpM<'_>, recursive: bool, decl_name: &N
         }
         None => false,
     };
-    let max = lean_calls::lean::compiler::lcnf::compiler_m::get_config(compiler(s))?
+    let max = crate::lcnf::compiler_m_ports::entries::get_config(compiler(s))?
         .max_rec_inline_if_reduce()
         .clone();
     if recursive && inline_if_reduce && num_occs > max {
@@ -277,7 +277,7 @@ pub fn is_once_or_must_inline(s: &mut LcnfSimpM<'_>, fvar_id: &FVarId) -> bool {
 
 /// `isSmall code`: `code.sizeLe (← getConfig).smallThreshold`.
 pub fn is_small(s: &mut LcnfSimpM<'_>, code: &Code) -> Res<bool> {
-    let n = lean_calls::lean::compiler::lcnf::compiler_m::get_config(compiler(s))?
+    let n = crate::lcnf::compiler_m_ports::entries::get_config(compiler(s))?
         .small_threshold()
         .clone();
     Ok(lean_calls::lean::compiler::lcnf::basic::size_le(
@@ -339,15 +339,11 @@ pub fn add_fvar_subst(s: &mut LcnfSimpM<'_>, fvar_id: &FVarId, fvar_id2: &FVarId
             .insert(fvar_id.clone(), Arg::fvar(fvar_id2.clone()));
         st.with_subst(subst.into_obj())
     });
-    let binder_name = lean_calls::lean::compiler::lcnf::compiler_m::get_binder_name(
-        compiler(s),
-        fvar_id.clone(),
-    )?;
+    let binder_name =
+        crate::lcnf::compiler_m_ports::entries::get_binder_name(compiler(s), fvar_id.clone())?;
     if !lean_calls::lean::data::name::is_internal(&binder_name) {
-        let binder_name2 = lean_calls::lean::compiler::lcnf::compiler_m::get_binder_name(
-            compiler(s),
-            fvar_id2.clone(),
-        )?;
+        let binder_name2 =
+            crate::lcnf::compiler_m_ports::entries::get_binder_name(compiler(s), fvar_id2.clone())?;
         if lean_calls::lean::data::name::is_internal(&binder_name2) {
             let f2 = fvar_id2.clone();
             modify(s, |st| {

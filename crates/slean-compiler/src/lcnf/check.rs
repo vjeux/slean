@@ -537,7 +537,7 @@ pub fn decl_check(m: &mut CompilerM<'_>, pu: Purity, decl: &Decl) -> Res<()> {
         return Ok(());
     }
     use lean_types::lean::compiler::lcnf::config_options::ConfigOptionsApi as _;
-    let check_types = lean_calls::lean::compiler::lcnf::compiler_m::get_config(m)?.check_types();
+    let check_types = crate::lcnf::compiler_m_ports::entries::get_config(m)?.check_types();
     let mut c = Check {
         jps: FVarSet::default(),
         vars: FVarSet::default(),
@@ -616,7 +616,7 @@ pub mod check_m_entries {
             })
         });
         let check_types =
-            lean_calls::lean::compiler::lcnf::compiler_m::get_config(compiler(c))?.check_types();
+            crate::lcnf::compiler_m_ports::entries::get_config(compiler(c))?.check_types();
         let mut chk = Check {
             jps: to_set(ctx.jps()),
             vars: to_set(ctx.vars()),
@@ -665,7 +665,7 @@ pub mod check_m_entries {
     /// `checkTypes`.
     pub fn check_types(c: &mut LcnfCheckM<'_>) -> Res<bool> {
         use lean_types::lean::compiler::lcnf::config_options::ConfigOptionsApi as _;
-        Ok(lean_calls::lean::compiler::lcnf::compiler_m::get_config(compiler(c))?.check_types())
+        Ok(crate::lcnf::compiler_m_ports::entries::get_config(compiler(c))?.check_types())
     }
 
     /// `checkFVar fvarId`.
