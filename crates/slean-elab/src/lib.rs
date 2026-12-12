@@ -44,6 +44,7 @@ pub mod eval;
 pub mod exception;
 pub mod extra;
 pub mod frontend;
+pub mod frontend_startup;
 pub mod guard_msgs;
 pub mod import;
 pub mod info_trees;
