@@ -1375,6 +1375,12 @@ _private.Lean.Elab.PreDefinition.PartialFixpoint.Induction.0.Lean.Elab.PartialFi
 _private.Lean.Elab.PreDefinition.PartialFixpoint.Induction.0.Lean.Elab.PartialFixpoint.initFn._lam_0._@.Lean.Elab.PreDefinition.PartialFixpoint.Induction.411941085._hygCtx._hyg.2 = trace_startup::partial_fixpoint_induct_action (via Lean.Core.CoreM)
 _private.Lean.Elab.PreDefinition.PartialFixpoint.Induction.0.Lean.Elab.PartialFixpoint.initFn._@.Lean.Elab.PreDefinition.PartialFixpoint.Induction.2457962117._hygCtx._hyg.2 = trace_startup::init_fn_partial_fixpoint_partial_correctness_names
 _private.Lean.Elab.PreDefinition.PartialFixpoint.Induction.0.Lean.Elab.PartialFixpoint.initFn._lam_0._@.Lean.Elab.PreDefinition.PartialFixpoint.Induction.2457962117._hygCtx._hyg.2 = trace_startup::partial_fixpoint_partial_correctness_action (via Lean.Core.CoreM)
+# Computed constants (kernel perf, abi-gen --init-gaps): Sym.Simp.Attr, Simp.Theorems and Intro initialize through init! steps (spec 016 FR37)
+Lean.Meta.Sym.Simp.mkSymSimpAttr._auto_1 = init_globals::mk_sym_simp_attr_auto_1
+Lean.Meta.Sym.Simp.registerSymSimpAttr._auto_1 = init_globals::register_sym_simp_attr_auto_1
+Lean.Meta.Sym.Simp.mkSymSimpExt._auto_1 = init_globals::mk_sym_simp_ext_auto_1
+_private.Lean.Meta.Sym.Intro.0.Lean.Meta.Sym.hugeNat = init_globals::huge_nat
+
 # ---- generated constants: `cargo xtask abi-gen --constants` (spec 016 FR46); do not edit ----
 Lean.Meta.Sym.Arith.instMonadCanonNormM = gen_constants::c_l_lean_meta_sym_arith_instmonadcanonnormm
 Lean.Meta.Sym.Arith.instMonadMkVarNormM = gen_constants::c_l_lean_meta_sym_arith_instmonadmkvarnormm

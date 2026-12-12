@@ -212,6 +212,12 @@ static G_BY_RFL: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| {
     .into_obj()
 });
 
+/// `by exact decl_name%`: the `(ref : Name := by exact decl_name%)` default of a registration
+/// function, for the other crates' `_auto_N` constants (one shared closed `Syntax`).
+pub fn by_exact_decl_name() -> Obj {
+    G_BY_EXACT_DECL_NAME.get().clone()
+}
+
 /// `AttributeImplCore.ref`'s `:= by exact decl_name%` (src/Lean/Attributes.lean).
 pub fn attribute_impl_core_ref_auto_param() -> Obj {
     G_BY_EXACT_DECL_NAME.get().clone()
