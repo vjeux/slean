@@ -367,6 +367,7 @@ _private.Lean.ExtraModUses.0.Lean.initFn._@.Lean.ExtraModUses.4259277863._hygCtx
 Lean.addClass = class::add_class
 Lean.getErrorExplanationRaw? = error_explanation::get_error_explanation_raw_q
 Lean.getErrorExplanationsRaw = error_explanation::get_error_explanations_raw
+Lean.ErrorExplanation.summaryWithSeverity = error_explanation::summary_with_severity
 _private.Lean.ErrorExplanation.0.Lean.initFn._@.Lean.ErrorExplanation.3643637962._hygCtx._hyg.2 = olean_db_startup::init_fn_error_explanation_ext
 _private.Lean.ErrorExplanation.0.Lean.initFn._lam_0._@.Lean.ErrorExplanation.3643637962._hygCtx._hyg.2 = olean_db_startup::error_explanation_ext_add_entry
 _private.Lean.ErrorExplanation.0.Lean.initFn._lam_1._@.Lean.ErrorExplanation.3643637962._hygCtx._hyg.2 = olean_db_startup::error_explanation_ext_add_imported

@@ -47,7 +47,7 @@ Heartbeat parity for these ports follows spec 001 FR5 (deferred until after the 
 | Req | Verification | Level |
 |---|---|---|
 | FR1 | `recompact_is_byte_identical`; `typed_round_trip_is_byte_identical`; `read_and_save_back_byte_for_byte`; `relocated_chain_saves_back_byte_for_byte`; `oracle lean-tests` | unit, integration |
-| FR2 | `headers_are_lean_4_36_0`; `rejects_garbage`; `whole_environment_is_leanexports`; `named_constants_are_leanexports`; `archived_regions_read_like_files`; `constant_maps_have_leans_layout`; `public_map_of_an_importing_module` | unit, integration |
+| FR2 | `headers_are_lean_4_36_0`; `rejects_garbage`; `whole_environment_is_leanexports`; `named_constants_are_leanexports`; `archived_regions_read_like_files`; `constant_maps_have_leans_layout`; `a_constant_defined_twice_names_the_module_importing_it_second`; `public_map_of_an_importing_module` | unit, integration |
 | FR3 | `xtask core-selftest` | integration |
 | FR4 | `oracle slean-tests` | integration |
 | FR5 | `oracle slean-tests` | integration |

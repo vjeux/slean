@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 9f8eb5c5f68939d4
+//! ports.txt fingerprint: a7893962e5f5ad9e
 
 lean_obj::export! {
     module lean_adddecl = "Lean.AddDecl";
@@ -2682,7 +2682,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Message, runtime_initialize_Lean_EnvExtension, runtime_initialize_Lean_DocString_Links] meta [runtime_initialize_Lean_Message];
     forward [
-        l_Lean_ErrorExplanation_summaryWithSeverity(O) -> O; // Lean.ErrorExplanation.summaryWithSeverity def (@& Object) : Object
     ];
     aliases [];
     globals [l_Lean_errorExplanationExt];
@@ -2702,6 +2701,10 @@ lean_obj::export! {
     }
     port "Lean.getErrorExplanationsRaw" = crate::error_explanation::get_error_explanations_raw {
         fn l_Lean_getErrorExplanationsRaw(x0: lean_types::lean::environment::LeanEnvironment) -> lean_obj::LArray<lean_types::Prod<lean_types::init::prelude::Name, lean_types::lean::error_explanation::ErrorExplanation>>;
+    }
+    port "Lean.ErrorExplanation.summaryWithSeverity" = crate::error_explanation::summary_with_severity {
+        fn l_Lean_ErrorExplanation_summaryWithSeverity(x0: &lean_types::lean::error_explanation::ErrorExplanation) -> lean_obj::LString;
+        boxed l_Lean_ErrorExplanation_summaryWithSeverity___boxed;
     }
     port "_private.Lean.ErrorExplanation.0.Lean.initFn._@.Lean.ErrorExplanation.3643637962._hygCtx._hyg.2" = crate::olean_db_startup::init_fn_error_explanation_ext {
         fn l___private_Lean_ErrorExplanation_0__Lean_initFn_00___x40_Lean_ErrorExplanation_3643637962____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;

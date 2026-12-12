@@ -3844,7 +3844,12 @@ fn derived_exports(tdb: &TypeDb, lib: &std::path::Path) -> Result<(), String> {
         let l = lams.entry(c.to_string()).or_insert_with(|| {
             lean_abi_gen::derive_lams::Lams::new(&lookup, &is_constant).with_ctor_sizes(&ctor_sizes)
         });
-        l.bool_ret = tdb.returns_bool(&decl);
+        // A declaration with a type and a world parameter (a monadic one): its typed glue would
+        // want a monad handle, so its entry takes the IR signature's glue (`(ir)`), returning the
+        // `EST.Out` object as the C symbol does.
+        let ir_glue = matches!(&d, slean_ir::types::Decl::Fdecl { name, params, .. }
+            if is_constant(name) && params.iter().any(|p| p.ty == slean_ir::types::IrType::Void));
+        l.bool_ret = !ir_glue && tdb.returns_bool(&decl);
         let r = l.lambda_fn(&d, &f, true);
         l.bool_ret = false;
         match r {
@@ -3875,10 +3880,10 @@ fn derived_exports(tdb: &TypeDb, lib: &std::path::Path) -> Result<(), String> {
                     ),
                 );
                 code.get_mut(c).expect("a derived crate").push_str(&src);
-                entries
-                    .get_mut(c)
-                    .expect("a derived crate")
-                    .push(format!("{decl} = derived::{f}"));
+                entries.get_mut(c).expect("a derived crate").push(format!(
+                    "{decl} = derived::{f}{}",
+                    if ir_glue { " (ir)" } else { "" }
+                ));
                 names.insert(f);
             }
             Err(why) => {
@@ -4056,10 +4061,15 @@ fn derived_exports(tdb: &TypeDb, lib: &std::path::Path) -> Result<(), String> {
         let keys: Vec<String> = callees.keys().cloned().collect();
         for decl in keys {
             let (c, f, cs) = callees[&decl].clone();
-            let line = format!("{decl} = derived::{f}");
-            if !entries[c.as_str()].contains(&line) {
+            let base = format!("{decl} = derived::{f}");
+            let ir = format!("{base} (ir)");
+            let Some(line) = entries[c.as_str()]
+                .iter()
+                .find(|e| **e == base || **e == ir)
+                .cloned()
+            else {
                 continue;
-            }
+            };
             if let Some(s) = cs.iter().find(|s| !provided(s, &entries)) {
                 entries
                     .get_mut(c.as_str())

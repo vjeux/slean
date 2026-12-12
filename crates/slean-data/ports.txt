@@ -3183,6 +3183,7 @@ Lean.Elab.PostprocessTraces.runAndCollectMessages = postprocess_traces::run_and_
 _private.Lean.PostprocessTraces.Basic.0.Lean.Elab.PostprocessTraces.evalPostprocessor = postprocess_traces::eval_postprocessor
 Lean.Elab.PostprocessTraces.evalPostprocessorTopLevel = postprocess_traces::eval_postprocessor_top_level
 Lean.Elab.PostprocessTraces.elabPostprocessTraces = postprocess_traces::elab_postprocess_traces
+Lean.PostprocessTraces.instInhabitedTracePostprocessor._lam_0 = postprocess_traces::inst_inhabited_trace_postprocessor_lam_0 (via Lean.Core.CoreM)
 Lean.PostprocessTraces.Postprocessors = module
 Lean.PostprocessTraces.PostprocessTracesCommand = module
 

@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: f8ef02f946b9eb0d
+//! ports.txt fingerprint: 416e316c6906d2a4
 
 lean_obj::export! {
     module lean = "Lean";
@@ -13739,6 +13739,10 @@ lean_obj::export! {
     port "Lean.Elab.PostprocessTraces.evalPostprocessorTopLevel" = crate::postprocess_traces::eval_postprocessor_top_level {
         fn l_Lean_Elab_PostprocessTraces_evalPostprocessorTopLevel(x0: lean_types::init::prelude::TSyntax, x1: slot, x2: slot cell, x3: void) -> eio lean_obj::Obj via lean_types::monad::CommandM<'_>;
         boxed l_Lean_Elab_PostprocessTraces_evalPostprocessorTopLevel___boxed;
+    }
+    port "Lean.PostprocessTraces.instInhabitedTracePostprocessor._lam_0" = crate::postprocess_traces::inst_inhabited_trace_postprocessor_lam_0 {
+        fn l_Lean_PostprocessTraces_instInhabitedTracePostprocessor___lam__0(x0: lean_obj::Obj, x1: slot, x2: slot cell, x3: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_PostprocessTraces_instInhabitedTracePostprocessor___lam__0___boxed;
     }
     global l_Lean_PostprocessTraces_instInhabitedTracePostprocessor = crate::gen_constants::c_l_lean_postprocesstraces_instinhabitedtracepostprocessor;
     global l_Lean_PostprocessTraces_instInhabitedTraceTree = crate::gen_constants::c_l_lean_postprocesstraces_instinhabitedtracetree;

@@ -4570,6 +4570,28 @@ pub fn lean_server_watchdog_server_event_client_error_elim<
     };
     x_5
 }
+/// `Lean.Server.Watchdog.LogMsg.serialized.elim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_server_watchdog_log_msg_serialized_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
+    x_2: A2,
+    x_4: A4,
+) -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
+    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
+    let x_5: lean_obj::Obj = {
+        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
+        let i1_3: u8 = {
+            let c = i1_1.ctor().expect("a constructor");
+            c.u8(8 * (1 - c.num_objs()) + 0)
+        };
+        let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+        let i1_5: lean_obj::Obj = lean_obj::Obj::boxed(i1_3 as usize);
+        let i1_6: lean_obj::Obj =
+            <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                .apply(vec![i1_5.clone(), i1_4.clone()]);
+        i1_6
+    };
+    x_5
+}
 /// `Lean.Server.Watchdog.WorkerState.cannotWrite.elim`: a derived instance of a parametric type (its IR, straight-line).
 pub fn lean_server_watchdog_worker_state_cannot_write_elim<A2, A4: lean_obj::Value>(
     _x_2: A2,
@@ -4666,6 +4688,28 @@ pub fn lean_server_watchdog_worker_event_terminated_elim<
     };
     x_5
 }
+/// `Lean.Server.Watchdog.LogMsg.deserialized.elim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_server_watchdog_log_msg_deserialized_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
+    x_2: A2,
+    x_4: A4,
+) -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
+    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
+    let x_5: lean_obj::Obj = {
+        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
+        let i1_3: u8 = {
+            let c = i1_1.ctor().expect("a constructor");
+            c.u8(8 * (1 - c.num_objs()) + 0)
+        };
+        let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+        let i1_5: lean_obj::Obj = lean_obj::Obj::boxed(i1_3 as usize);
+        let i1_6: lean_obj::Obj =
+            <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                .apply(vec![i1_5.clone(), i1_4.clone()]);
+        i1_6
+    };
+    x_5
+}
 /// `Lean.Server.Watchdog.WorkerState.running.elim`: a derived instance of a parametric type (its IR, straight-line).
 pub fn lean_server_watchdog_worker_state_running_elim<A2, A4: lean_obj::Value>(
     _x_2: A2,
@@ -4681,6 +4725,33 @@ pub fn lean_server_watchdog_worker_state_crashed_elim<A2, A4: lean_obj::Value>(
 ) -> lean_obj::Obj {
     let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
     x_4.clone()
+}
+/// `Lean.Server.Watchdog.LogMsg.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_server_watchdog_log_msg_ctor_elim<
+    A2: lean_obj::Value,
+    A3: lean_obj::Value,
+    A5: lean_obj::Value,
+>(
+    _x_2: &A2,
+    x_3: A3,
+    x_5: A5,
+) -> lean_obj::Obj {
+    let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
+    let x_5: lean_obj::Obj = lean_obj::Value::into_obj(x_5);
+    let x_6: lean_obj::Obj = {
+        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_3.clone(), x_5.clone());
+        let i1_3: u8 = {
+            let c = i1_1.ctor().expect("a constructor");
+            c.u8(8 * (1 - c.num_objs()) + 0)
+        };
+        let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+        let i1_5: lean_obj::Obj = lean_obj::Obj::boxed(i1_3 as usize);
+        let i1_6: lean_obj::Obj =
+            <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                .apply(vec![i1_5.clone(), i1_4.clone()]);
+        i1_6
+    };
+    x_6
 }
 /// `Lean.Server.Watchdog.ServerEvent.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
 pub fn lean_server_watchdog_server_event_ctor_elim<

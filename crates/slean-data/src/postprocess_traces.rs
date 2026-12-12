@@ -929,3 +929,12 @@ pub fn elab_postprocess_traces(m: &mut CommandM<'_>, stx: Syntax) -> CoreResult<
     }
     Ok(Obj::boxed(0))
 }
+
+/// `instance : Inhabited TracePostprocessor := ⟨fun roots => pure roots⟩`'s lambda (a `CoreM`
+/// action): the roots unchanged.
+pub fn inst_inhabited_trace_postprocessor_lam_0(
+    _m: &mut lean_types::monad::CoreM<'_>,
+    roots: Obj,
+) -> Result<Obj, lean_types::lean::exception::Exception> {
+    Ok(roots)
+}

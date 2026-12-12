@@ -1396,12 +1396,6 @@ _private.Lean.LibrarySuggestions.SineQuaNon.0.Lean.LibrarySuggestions.SineQuaNon
 _private.Lean.LibrarySuggestions.SineQuaNon.0.Lean.LibrarySuggestions.SineQuaNon.initFn._lam_0._@.Lean.LibrarySuggestions.SineQuaNon.830398421._hygCtx._hyg.2 = library_suggestions_startup::trigger_to_array
 Lean.mkStateFromImportedEntries._at_._private.Lean.LibrarySuggestions.SineQuaNon.0.Lean.LibrarySuggestions.SineQuaNon.initFn._@.Lean.LibrarySuggestions.SineQuaNon.830398421._hygCtx._hyg.2.spec_0 = library_suggestions_startup::trigger_add_imported
 
-Lean.Server.Watchdog.LogMsg.ctorElim = watchdog_elims::log_msg_ctor_elim
-Lean.Server.Watchdog.LogMsg.ctorElim._redArg = watchdog_elims::log_msg_ctor_elim_red_arg
-Lean.Server.Watchdog.LogMsg.deserialized.elim = watchdog_elims::log_msg_deserialized_elim
-Lean.Server.Watchdog.LogMsg.deserialized.elim._redArg = watchdog_elims::log_msg_deserialized_elim_red_arg
-Lean.Server.Watchdog.LogMsg.serialized.elim = watchdog_elims::log_msg_serialized_elim
-Lean.Server.Watchdog.LogMsg.serialized.elim._redArg = watchdog_elims::log_msg_serialized_elim_red_arg
 
 _private.Lean.LibrarySuggestions.SymbolFrequency.0.Lean.LibrarySuggestions.withUncountedHeartbeats = library_suggestions::symbol_frequency::with_uncounted_heartbeats_export
 _private.Lean.LibrarySuggestions.SymbolFrequency.0.Lean.LibrarySuggestions.SharedCache.getOrCompute._redArg = library_suggestions::symbol_frequency::get_or_compute_export (via Lean.Core.CoreM)
@@ -1694,12 +1688,15 @@ Lean.Server.Test.Runner.Client.HighlightedMsgEmbed.expr.elim = derived::lean_ser
 Lean.Server.Test.Runner.Client.MsgEmbed.ctorElim = derived::lean_server_test_runner_client_msg_embed_ctor_elim
 Lean.Server.Test.Runner.Client.HighlightedMsgEmbed.highlighted.elim = derived::lean_server_test_runner_client_highlighted_msg_embed_highlighted_elim
 Lean.Server.Watchdog.ServerEvent.clientError.elim = derived::lean_server_watchdog_server_event_client_error_elim
+Lean.Server.Watchdog.LogMsg.serialized.elim = derived::lean_server_watchdog_log_msg_serialized_elim
 Lean.Server.Watchdog.WorkerState.cannotWrite.elim = derived::lean_server_watchdog_worker_state_cannot_write_elim
 Lean.Server.Watchdog.ServerEvent.workerEvent.elim = derived::lean_server_watchdog_server_event_worker_event_elim
 Lean.Server.Watchdog.WorkerState.ctorElim = derived::lean_server_watchdog_worker_state_ctor_elim
 Lean.Server.Watchdog.WorkerEvent.terminated.elim = derived::lean_server_watchdog_worker_event_terminated_elim
+Lean.Server.Watchdog.LogMsg.deserialized.elim = derived::lean_server_watchdog_log_msg_deserialized_elim
 Lean.Server.Watchdog.WorkerState.running.elim = derived::lean_server_watchdog_worker_state_running_elim
 Lean.Server.Watchdog.WorkerState.crashed.elim = derived::lean_server_watchdog_worker_state_crashed_elim
+Lean.Server.Watchdog.LogMsg.ctorElim = derived::lean_server_watchdog_log_msg_ctor_elim
 Lean.Server.Watchdog.ServerEvent.ctorElim = derived::lean_server_watchdog_server_event_ctor_elim
 Lean.Server.Watchdog.WorkerState.terminating.elim = derived::lean_server_watchdog_worker_state_terminating_elim
 Lean.Server.Watchdog.WorkerEvent.ioError.elim = derived::lean_server_watchdog_worker_event_io_error_elim

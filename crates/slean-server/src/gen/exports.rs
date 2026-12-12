@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: ef6d0a3b3a258d38
+//! ports.txt fingerprint: 04f9a533f748c249
 
 lean_obj::export! {
     module lean_compiler_ir_emitllvm = "Lean.Compiler.IR.EmitLLVM";
@@ -4953,6 +4953,10 @@ lean_obj::export! {
         fn l_Lean_Server_Watchdog_ServerEvent_clientError_elim(x0: _ O, x1: lean_types::lean::server::watchdog::ServerEvent, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
         red_arg l_Lean_Server_Watchdog_ServerEvent_clientError_elim___redArg(x1, x3);
     }
+    port "Lean.Server.Watchdog.LogMsg.serialized.elim" = crate::derived::lean_server_watchdog_log_msg_serialized_elim {
+        fn l_Lean_Server_Watchdog_LogMsg_serialized_elim(x0: _ O, x1: lean_types::lean::server::watchdog::LogMsg, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Server_Watchdog_LogMsg_serialized_elim___redArg(x1, x3);
+    }
     port "Lean.Server.Watchdog.WorkerState.cannotWrite.elim" = crate::derived::lean_server_watchdog_worker_state_cannot_write_elim {
         fn l_Lean_Server_Watchdog_WorkerState_cannotWrite_elim(x0: _ O, x1: u8 as lean_types::lean::server::watchdog::WorkerState, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
         boxed l_Lean_Server_Watchdog_WorkerState_cannotWrite_elim___boxed;
@@ -4971,6 +4975,10 @@ lean_obj::export! {
         fn l_Lean_Server_Watchdog_WorkerEvent_terminated_elim(x0: _ O, x1: lean_types::lean::server::watchdog::WorkerEvent, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
         red_arg l_Lean_Server_Watchdog_WorkerEvent_terminated_elim___redArg(x1, x3);
     }
+    port "Lean.Server.Watchdog.LogMsg.deserialized.elim" = crate::derived::lean_server_watchdog_log_msg_deserialized_elim {
+        fn l_Lean_Server_Watchdog_LogMsg_deserialized_elim(x0: _ O, x1: lean_types::lean::server::watchdog::LogMsg, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Server_Watchdog_LogMsg_deserialized_elim___redArg(x1, x3);
+    }
     port "Lean.Server.Watchdog.WorkerState.running.elim" = crate::derived::lean_server_watchdog_worker_state_running_elim {
         fn l_Lean_Server_Watchdog_WorkerState_running_elim(x0: _ O, x1: u8 as lean_types::lean::server::watchdog::WorkerState, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
         boxed l_Lean_Server_Watchdog_WorkerState_running_elim___boxed;
@@ -4980,6 +4988,11 @@ lean_obj::export! {
         fn l_Lean_Server_Watchdog_WorkerState_crashed_elim(x0: _ O, x1: u8 as lean_types::lean::server::watchdog::WorkerState, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
         boxed l_Lean_Server_Watchdog_WorkerState_crashed_elim___boxed;
         red_arg l_Lean_Server_Watchdog_WorkerState_crashed_elim___redArg(x3 borrowed) boxed l_Lean_Server_Watchdog_WorkerState_crashed_elim___redArg___boxed;
+    }
+    port "Lean.Server.Watchdog.LogMsg.ctorElim" = crate::derived::lean_server_watchdog_log_msg_ctor_elim {
+        fn l_Lean_Server_Watchdog_LogMsg_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_types::lean::server::watchdog::LogMsg, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Server_Watchdog_LogMsg_ctorElim___boxed;
+        red_arg l_Lean_Server_Watchdog_LogMsg_ctorElim___redArg(x2, x4);
     }
     port "Lean.Server.Watchdog.ServerEvent.ctorElim" = crate::derived::lean_server_watchdog_server_event_ctor_elim {
         fn l_Lean_Server_Watchdog_ServerEvent_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_types::lean::server::watchdog::ServerEvent, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
@@ -5444,25 +5457,6 @@ lean_obj::export! {
     port "_private.Lean.Server.Watchdog.0.Lean.Server.Watchdog.handleCallHierarchyOutgoingCalls.collapseSameOutgoingCalls" = crate::server::watchdog::hashed::collapse_same_outgoing_calls {
         fn l___private_Lean_Server_Watchdog_0__Lean_Server_Watchdog_handleCallHierarchyOutgoingCalls_collapseSameOutgoingCalls(x0: &lean_obj::LArray<lean_types::lean::data::lsp::language_features::CallHierarchyOutgoingCall>) -> lean_obj::LArray<lean_types::lean::data::lsp::language_features::CallHierarchyOutgoingCall>;
         boxed l___private_Lean_Server_Watchdog_0__Lean_Server_Watchdog_handleCallHierarchyOutgoingCalls_collapseSameOutgoingCalls___boxed;
-    }
-    port "Lean.Server.Watchdog.LogMsg.ctorElim" = crate::watchdog_elims::log_msg_ctor_elim {
-        fn l_Lean_Server_Watchdog_LogMsg_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_types::lean::server::watchdog::LogMsg, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
-        boxed l_Lean_Server_Watchdog_LogMsg_ctorElim___boxed;
-    }
-    port "Lean.Server.Watchdog.LogMsg.ctorElim._redArg" = crate::watchdog_elims::log_msg_ctor_elim_red_arg {
-        fn l_Lean_Server_Watchdog_LogMsg_ctorElim___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
-    }
-    port "Lean.Server.Watchdog.LogMsg.deserialized.elim" = crate::watchdog_elims::log_msg_deserialized_elim {
-        fn l_Lean_Server_Watchdog_LogMsg_deserialized_elim(x0: _ O, x1: lean_types::lean::server::watchdog::LogMsg, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
-    }
-    port "Lean.Server.Watchdog.LogMsg.deserialized.elim._redArg" = crate::watchdog_elims::log_msg_deserialized_elim_red_arg {
-        fn l_Lean_Server_Watchdog_LogMsg_deserialized_elim___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
-    }
-    port "Lean.Server.Watchdog.LogMsg.serialized.elim" = crate::watchdog_elims::log_msg_serialized_elim {
-        fn l_Lean_Server_Watchdog_LogMsg_serialized_elim(x0: _ O, x1: lean_types::lean::server::watchdog::LogMsg, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
-    }
-    port "Lean.Server.Watchdog.LogMsg.serialized.elim._redArg" = crate::watchdog_elims::log_msg_serialized_elim_red_arg {
-        fn l_Lean_Server_Watchdog_LogMsg_serialized_elim___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
     }
 }
 
