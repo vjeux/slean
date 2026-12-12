@@ -2,6 +2,7 @@
 //! Main}.lean` and of the driver in `Lean/Compiler/LCNF/Simp.lean`.
 
 use super::*;
+use lean_types::lean::level::Level;
 
 impl Simp {
     // --- InlineCandidate.lean
@@ -233,7 +234,9 @@ impl Simp {
         }
     }
 
-    /// `inlineProjInst?.visit`.
+    /// `inlineProjInst?.visit`. A call of an instance is beta-reduced, but only the declarations
+    /// the projections reach are internalized ([`Simp::proj_spine`]); when its code is not a plain
+    /// spine of declarations, the whole of it is (`betaReduce` and `visitCode`).
     fn proj_visit(
         &mut self,
         m: &mut CompilerM<'_>,
@@ -242,111 +245,359 @@ impl Simp {
         decls: &mut Vec<CodeDecl>,
     ) -> Res<Option<FVarId>> {
         let mut fvar_id = fvar_id;
+        // A call the projections reached in an instance's code whose declaration was not
+        // internalized (its value, internalized).
+        let mut call: Option<(Name, List<Level>, LArray<Arg>)> = None;
         loop {
-            let Some(let_decl) = find_let_decl(m, &fvar_id)? else {
+            let (decl_name, us, args) = match call.take() {
+                Some(c) => c,
+                None => {
+                    let Some(let_decl) = find_let_decl(m, &fvar_id)? else {
+                        return Ok(None);
+                    };
+                    match let_decl.value().view() {
+                        LetValueView::Proj {
+                            idx: i,
+                            r#struct: s,
+                            ..
+                        } => {
+                            projs.push(nat(i));
+                            fvar_id = s.clone();
+                            continue;
+                        }
+                        LetValueView::Const {
+                            decl_name,
+                            us,
+                            args,
+                        } => (decl_name.clone(), us.clone(), args.clone()),
+                        _ => return Ok(None),
+                    }
+                }
+            };
+            if let Some(ctor_val) = find_ctor_val(m, &decl_name) {
+                let i = projs.pop().expect("inlineProjInst?: a projection");
+                let arg = args
+                    .iter()
+                    .nth(nat(ctor_val.num_params()) + i)
+                    .cloned()
+                    .unwrap_or_else(Arg::erased);
+                let f = match arg.view() {
+                    ArgView::Fvar { fvar_id } => fvar_id.clone(),
+                    ArgView::Erased | ArgView::Type { .. } => {
+                        let aux =
+                            crate::lcnf::compiler_m_ports::mk_let_decl_erased(m, Purity::Pure);
+                        let f = aux.fvar_id().clone();
+                        decls.push(CodeDecl::r#let(aux));
+                        f
+                    }
+                };
+                if projs.is_empty() {
+                    return Ok(Some(f));
+                }
+                fvar_id = f;
+                continue;
+            }
+            let Some(sig) = crate::lcnf::phase_ext::get_decl_q(m, decl_name.clone())?
+                .get()
+                .cloned()
+            else {
                 return Ok(None);
             };
-            match let_decl.value().view() {
-                LetValueView::Proj {
-                    idx: i,
-                    r#struct: s,
-                    ..
-                } => {
-                    projs.push(nat(i));
-                    fvar_id = s.clone();
+            if sig.fst().get() as u8 != Purity::Pure as u8 {
+                return Ok(None);
+            }
+            let decl = <Decl as lean_obj::Value>::cast_ref(sig.snd()).clone();
+            let DeclValueView::Code { code } = decl.value().view() else {
+                return Ok(None);
+            };
+            if decl.recursive() || decl.to_signature().params().len() != args.len() {
+                return Ok(None);
+            }
+            let params = crate::lcnf::basic_ports::entries::decl_instantiate_params_level_params(
+                Purity::Pure,
+                decl.clone(),
+                us.clone(),
+            );
+            let code = crate::lcnf::basic_ports::entries::code_instantiate_value_level_params(
+                code.clone(),
+                decl.to_signature().level_params().clone(),
+                us.clone(),
+            );
+            let args: Vec<Arg> = args.iter().cloned().collect();
+            match self.proj_spine(m, &params, &code, &args, &mut projs, decls)? {
+                Some(SpineExit::Done(f)) => return Ok(Some(f)),
+                Some(SpineExit::Var(f)) => {
+                    fvar_id = f;
+                    continue;
                 }
-                LetValueView::Const {
+                Some(SpineExit::Call(c)) => {
+                    call = Some(c);
+                    continue;
+                }
+                None => {}
+            }
+            let code = self.beta_reduce(m, &params, &code, &args, true)?;
+            // `visitCode`.
+            let mut c = code;
+            loop {
+                match c.view() {
+                    CodeView::Let { decl, k } => {
+                        decls.push(CodeDecl::r#let(decl.clone()));
+                        let k = k.clone();
+                        c = k;
+                    }
+                    CodeView::Fun { decl, k } => {
+                        decls.push(CodeDecl::fun(decl.clone()));
+                        let k = k.clone();
+                        c = k;
+                    }
+                    CodeView::Return { fvar_id: f } => {
+                        fvar_id = f.clone();
+                        break;
+                    }
+                    _ => {
+                        crate::lcnf::compiler_m_ports::entries::erase_code(m, Purity::Pure, &c)?;
+                        return Ok(None);
+                    }
+                }
+            }
+        }
+    }
+
+    /// `betaReduce params code args (mustInline := true)` followed by `visitCode` and the visit
+    /// of the variable the code returns, for an instance whose code is a spine of `let`s and
+    /// `fun`s ending in `return`, internalizing only the declarations the projections reach (the
+    /// rest of an instance is erased by `attachCodeDecls` unused, and internalizing it was most of
+    /// `inlineProjInst?`'s cost). Everything else is as the full internalization leaves it: the
+    /// declarations internalized get the same fresh ids and binder names (the skipped ones advance
+    /// the counters as their internalization would), `FunDeclInfoMap.update` counts the same
+    /// occurrences of the caller's functions (the skipped declarations' through
+    /// [`Internalize::skip_let_decl`]), and the declarations not internalized are ones
+    /// `attachCodeDecls` erases (nothing the visit returns depends on them). `None`, before any
+    /// effect, when the projections leave the spine in a way the full path must handle (an erased
+    /// argument, a local function, a value `visit` fails on).
+    fn proj_spine(
+        &mut self,
+        m: &mut CompilerM<'_>,
+        params: &LArray<Param>,
+        code: &Code,
+        args: &[Arg],
+        projs: &mut Vec<usize>,
+        decls: &mut Vec<CodeDecl>,
+    ) -> Res<Option<SpineExit>> {
+        enum Spine<'c> {
+            Let(&'c LetDecl),
+            Fun(&'c FunDecl),
+        }
+        let mut spine: Vec<Spine<'_>> = Vec::new();
+        let mut c = code;
+        let ret = loop {
+            match c.view() {
+                CodeView::Let { decl, k } => {
+                    spine.push(Spine::Let(decl));
+                    c = k;
+                }
+                CodeView::Fun { decl, k } => {
+                    spine.push(Spine::Fun(decl));
+                    c = k;
+                }
+                CodeView::Return { fvar_id } => break fvar_id.clone(),
+                _ => return Ok(None),
+            }
+        };
+        let index: FxHashMap<FKey, usize> = spine
+            .iter()
+            .enumerate()
+            .map(|(k, d)| {
+                let f = match d {
+                    Spine::Let(d) => d.fvar_id(),
+                    Spine::Fun(d) => d.fvar_id(),
+                };
+                (FKey(f.clone()), k)
+            })
+            .collect();
+        let mut subst = <crate::lcnf::internalize::Subst as HashMapExt<FVarId, Arg>>::empty();
+        for (param, arg) in params.iter().zip(args.iter()) {
+            subst.add(param.fvar_id().clone(), arg.clone());
+        }
+        let mut i = crate::lcnf::internalize::Internalize {
+            m: &mut *m,
+            pu: Purity::Pure,
+            subst,
+            unique_idents: false,
+        };
+        // `visit` from the variable the code returns, on the code before internalization.
+        enum Exit {
+            /// The projections end at this variable.
+            Done(FVarId),
+            /// The projections continue at this variable of the caller.
+            Var(FVarId),
+            /// The projections reach this declaration's call of another instance.
+            Call(usize),
+        }
+        let mut ps = projs.clone();
+        let mut cur = ret;
+        let exit = loop {
+            match index.get(&FKey(cur.clone())) {
+                Some(&k) => {
+                    let Spine::Let(d) = spine[k] else {
+                        return Ok(None);
+                    };
+                    match d.value().view() {
+                        LetValueView::Proj {
+                            idx, r#struct: s, ..
+                        } => {
+                            if i.erased_ref(s) {
+                                return Ok(None);
+                            }
+                            ps.push(nat(idx));
+                            cur = s.clone();
+                        }
+                        LetValueView::Const {
+                            decl_name,
+                            args: cargs,
+                            ..
+                        } => {
+                            let Some(ctor_val) = find_ctor_val(i.m, decl_name) else {
+                                break Exit::Call(k);
+                            };
+                            let j = ps.pop().expect("inlineProjInst?: a projection");
+                            let arg = cargs.iter().nth(nat(ctor_val.num_params()) + j);
+                            match arg.map(|a| a.view()) {
+                                Some(ArgView::Fvar { fvar_id: x }) if !i.erased_ref(x) => {
+                                    if ps.is_empty() {
+                                        break Exit::Done(x.clone());
+                                    }
+                                    cur = x.clone();
+                                }
+                                _ => return Ok(None),
+                            }
+                        }
+                        _ => return Ok(None),
+                    }
+                }
+                // A parameter (its argument, a variable of the caller), or a variable of the caller.
+                None => match i.subst.find(&cur).map(|a| a.view()) {
+                    Some(ArgView::Fvar { fvar_id: x }) => break Exit::Var(x.clone()),
+                    Some(_) => return Ok(None),
+                    None => break Exit::Var(cur),
+                },
+            }
+        };
+        // The declarations to internalize: what the exit reaches, closed under dependencies
+        // (types included), which only point to earlier declarations.
+        let mut needed = vec![false; spine.len()];
+        {
+            let mut mark = |f: &FVarId| {
+                if let Some(&k) = index.get(&FKey(f.clone())) {
+                    needed[k] = true;
+                }
+            };
+            match &exit {
+                Exit::Done(x) => mark(x),
+                Exit::Call(k) => {
+                    if let Spine::Let(d) = spine[*k] {
+                        refs::let_value(d.value(), &mut mark);
+                    }
+                }
+                Exit::Var(_) => {}
+            }
+        }
+        for k in (0..spine.len()).rev() {
+            if !needed[k] {
+                continue;
+            }
+            let mut mark = |f: &FVarId| {
+                if let Some(&j) = index.get(&FKey(f.clone())) {
+                    needed[j] = true;
+                }
+            };
+            match spine[k] {
+                Spine::Let(d) => refs::let_decl(d, &mut mark),
+                Spine::Fun(d) => refs::fun_decl(d, &mut mark),
+            }
+        }
+        let mut skip = crate::lcnf::internalize::Skip::default();
+        let mut out: Vec<CodeDecl> = Vec::new();
+        for (k, d) in spine.iter().enumerate() {
+            if needed[k] {
+                i.take_skipped_counts(&mut skip);
+                out.push(match d {
+                    Spine::Let(d) => CodeDecl::r#let(i.internalize_let_decl(d)),
+                    Spine::Fun(d) => CodeDecl::fun(i.internalize_fun_decl(d)?),
+                });
+            } else {
+                match d {
+                    Spine::Let(d) => i.skip_let_decl(d, &mut skip),
+                    Spine::Fun(d) => i.skip_fun_decl(d, &mut skip),
+                }
+            }
+        }
+        i.take_skipped_counts(&mut skip);
+        let exit = match exit {
+            Exit::Done(x) => SpineExit::Done(match i.subst.find(&x).map(|a| a.view()) {
+                Some(ArgView::Fvar { fvar_id }) => fvar_id.clone(),
+                _ => x,
+            }),
+            Exit::Var(x) => SpineExit::Var(x),
+            Exit::Call(k) => {
+                let Spine::Let(d) = spine[k] else {
+                    unreachable!("a call is a `let`")
+                };
+                let LetValueView::Const {
                     decl_name,
                     us,
-                    args,
-                } => {
-                    if let Some(ctor_val) = find_ctor_val(m, decl_name) {
-                        let i = projs.pop().expect("inlineProjInst?: a projection");
-                        let arg = args
-                            .iter()
-                            .nth(nat(ctor_val.num_params()) + i)
-                            .cloned()
-                            .unwrap_or_else(Arg::erased);
-                        let f = match arg.view() {
-                            ArgView::Fvar { fvar_id } => fvar_id.clone(),
-                            ArgView::Erased | ArgView::Type { .. } => {
-                                let aux = crate::lcnf::compiler_m_ports::mk_let_decl_erased(
-                                    m,
-                                    Purity::Pure,
-                                );
-                                let f = aux.fvar_id().clone();
-                                decls.push(CodeDecl::r#let(aux));
-                                f
+                    args: cargs,
+                } = d.value().view()
+                else {
+                    unreachable!("a call is a constant application")
+                };
+                SpineExit::Call((decl_name.clone(), us.clone(), i.internalize_args(cargs)))
+            }
+        };
+        // `FunDeclInfoMap.update code (mustInline := true)`: the internalized declarations, then the
+        // skipped ones' occurrences (counts commute; a skipped declaration's use of an internalized
+        // local function comes after that function's `mustInline`, a no-op as in Lean).
+        let mut chain = Code::unreach(crate::lcnf::types::erased_expr());
+        for d in out.iter().rev() {
+            chain = match d.view() {
+                CodeDeclView::Let { decl } => Code::r#let(decl.clone(), chain),
+                CodeDeclView::Fun { decl } => Code::fun(decl.clone(), chain),
+                _ => unreachable!("a spine of `let`s and `fun`s"),
+            };
+        }
+        self.update_fun_decl_info(m, &chain, true)?;
+        for occ in skip.occs {
+            match occ {
+                crate::lcnf::internalize::Occ::Arg(t) => {
+                    if let Some(fd) = find_fun_decl_follow(m, &t)? {
+                        self.add_fun_ho_occ(fd.fvar_id());
+                    }
+                }
+                crate::lcnf::internalize::Occ::App(head, ts) => {
+                    let found = match head {
+                        None => true,
+                        Some(h) => match find_fun_decl_follow(m, &h)? {
+                            Some(fd) => {
+                                self.add_fun_occ(fd.fvar_id());
+                                true
                             }
-                        };
-                        if projs.is_empty() {
-                            return Ok(Some(f));
-                        }
-                        fvar_id = f;
-                    } else {
-                        let Some(sig) = crate::lcnf::phase_ext::get_decl_q(m, decl_name.clone())?
-                            .get()
-                            .cloned()
-                        else {
-                            return Ok(None);
-                        };
-                        if sig.fst().get() as u8 != Purity::Pure as u8 {
-                            return Ok(None);
-                        }
-                        let decl = <Decl as lean_obj::Value>::cast_ref(sig.snd()).clone();
-                        let DeclValueView::Code { code } = decl.value().view() else {
-                            return Ok(None);
-                        };
-                        if decl.recursive() || decl.to_signature().params().len() != args.len() {
-                            return Ok(None);
-                        }
-                        let params =
-                            crate::lcnf::basic_ports::entries::decl_instantiate_params_level_params(
-                                Purity::Pure,
-                                decl.clone(),
-                                us.clone(),
-                            );
-                        let code =
-                            crate::lcnf::basic_ports::entries::code_instantiate_value_level_params(
-                                code.clone(),
-                                decl.to_signature().level_params().clone(),
-                                us.clone(),
-                            );
-                        let args: Vec<Arg> = args.iter().cloned().collect();
-                        let code = self.beta_reduce(m, &params, &code, &args, true)?;
-                        // `visitCode`.
-                        let mut c = code;
-                        loop {
-                            match c.view() {
-                                CodeView::Let { decl, k } => {
-                                    decls.push(CodeDecl::r#let(decl.clone()));
-                                    let k = k.clone();
-                                    c = k;
-                                }
-                                CodeView::Fun { decl, k } => {
-                                    decls.push(CodeDecl::fun(decl.clone()));
-                                    let k = k.clone();
-                                    c = k;
-                                }
-                                CodeView::Return { fvar_id: f } => {
-                                    fvar_id = f.clone();
-                                    break;
-                                }
-                                _ => {
-                                    crate::lcnf::compiler_m_ports::entries::erase_code(
-                                        m,
-                                        Purity::Pure,
-                                        &c,
-                                    )?;
-                                    return Ok(None);
-                                }
+                            None => false,
+                        },
+                    };
+                    if found {
+                        for t in ts {
+                            if let Some(fd) = find_fun_decl_follow(m, &t)? {
+                                self.add_fun_ho_occ(fd.fvar_id());
                             }
                         }
                     }
                 }
-                _ => return Ok(None),
             }
         }
+        decls.extend(out);
+        *projs = ps;
+        Ok(Some(exit))
     }
 
     // --- SimpValue.lean
@@ -1160,4 +1411,124 @@ pub fn decl_simp_go(
     config: lean_types::lean::compiler::lcnf::simp::config::Config,
 ) -> Res<Decl> {
     simp_loop(m, decl, config_of(&config))
+}
+
+/// Where a call of an instance leaves `inlineProjInst?.visit` ([`Simp::proj_spine`]).
+enum SpineExit {
+    /// The projections end at this variable.
+    Done(FVarId),
+    /// The projections continue at this variable.
+    Var(FVarId),
+    /// The projections reach a call of another instance (internalized).
+    Call((Name, List<Level>, LArray<Arg>)),
+}
+
+/// The variables a declaration refers to (in its types too), for the declarations
+/// [`Simp::proj_spine`] must internalize.
+mod refs {
+    use super::*;
+
+    pub(super) fn expr(e: &Expr, f: &mut impl FnMut(&FVarId)) {
+        if !e.has_fvar() {
+            return;
+        }
+        match e.view() {
+            ExprView::Fvar { fvar_id } => f(fvar_id),
+            ExprView::App { r#fn, arg } => {
+                expr(r#fn, f);
+                expr(arg, f);
+            }
+            ExprView::Lam {
+                binder_type, body, ..
+            }
+            | ExprView::ForallE {
+                binder_type, body, ..
+            } => {
+                expr(binder_type, f);
+                expr(body, f);
+            }
+            ExprView::LetE {
+                r#type,
+                value,
+                body,
+                ..
+            } => {
+                expr(r#type, f);
+                expr(value, f);
+                expr(body, f);
+            }
+            ExprView::Mdata { expr: e, .. } | ExprView::Proj { r#struct: e, .. } => expr(e, f),
+            _ => {}
+        }
+    }
+
+    fn arg(a: &Arg, f: &mut impl FnMut(&FVarId)) {
+        match a.view() {
+            ArgView::Fvar { fvar_id } => f(fvar_id),
+            ArgView::Type { expr: e } => expr(e, f),
+            ArgView::Erased => {}
+        }
+    }
+
+    pub(super) fn let_value(v: &LetValue, f: &mut impl FnMut(&FVarId)) {
+        match v.view() {
+            LetValueView::Erased | LetValueView::Lit { .. } => {}
+            LetValueView::Proj { r#struct, .. } => f(r#struct),
+            LetValueView::Const { args, .. } => args.iter().for_each(|a| arg(a, f)),
+            LetValueView::Fvar { fvar_id, args } => {
+                f(fvar_id);
+                args.iter().for_each(|a| arg(a, f));
+            }
+            _ => unreachable!("an impure value in the base phase"),
+        }
+    }
+
+    pub(super) fn let_decl(d: &LetDecl, f: &mut impl FnMut(&FVarId)) {
+        expr(d.r#type(), f);
+        let_value(d.value(), f);
+    }
+
+    fn params(ps: &LArray<Param>, f: &mut impl FnMut(&FVarId)) {
+        ps.iter().for_each(|p| expr(p.r#type(), f));
+    }
+
+    pub(super) fn fun_decl(d: &FunDecl, f: &mut impl FnMut(&FVarId)) {
+        expr(d.r#type(), f);
+        params(d.params(), f);
+        code(d.value(), f);
+    }
+
+    fn code(c: &Code, f: &mut impl FnMut(&FVarId)) {
+        let mut c = c;
+        loop {
+            match c.view() {
+                CodeView::Let { decl, k } => {
+                    let_decl(decl, f);
+                    c = k;
+                }
+                CodeView::Fun { decl, k } | CodeView::Jp { decl, k } => {
+                    fun_decl(decl, f);
+                    c = k;
+                }
+                CodeView::Return { fvar_id } => return f(fvar_id),
+                CodeView::Jmp { fvar_id, args } => {
+                    f(fvar_id);
+                    return args.iter().for_each(|a| arg(a, f));
+                }
+                CodeView::Unreach { r#type } => return expr(r#type, f),
+                CodeView::Cases { cases } => {
+                    f(cases.discr());
+                    expr(cases.result_type(), f);
+                    for alt in cases.alts().iter() {
+                        if let AltView::Alt { params: ps, .. } = alt.view() {
+                            params(ps, f);
+                        }
+                        code(alt_code(alt), f);
+                    }
+                    return;
+                }
+                _ => unreachable!("impure code in the base phase"),
+            }
+        }
+    }
 }

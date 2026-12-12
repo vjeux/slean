@@ -504,6 +504,228 @@ impl Internalize<'_, '_> {
     }
 }
 
+/// A binder of skipped code (see [`Internalize::skip_let_decl`]), as `findFunDecl'?` would see
+/// its internalized copy in the local context.
+#[derive(Clone)]
+pub(crate) enum Skipped {
+    /// A local function or join point: `findFunDecl'?` finds it.
+    Fun,
+    /// A parameter, or a `let` whose value is not a variable: `findFunDecl'?` finds nothing.
+    Opaque,
+    /// `let x := y` (no arguments): `findFunDecl'?` follows it to `y`.
+    Alias(FVarId),
+}
+
+/// Where `findFunDecl'?` lands for a variable of skipped code.
+pub(crate) enum Target {
+    /// Nowhere (`none`), or the argument is no variable.
+    Nothing,
+    /// A local function or join point of skipped code: found, but its own info is never read
+    /// again (it is erased with the code), so there is no count to keep.
+    Skipped,
+    /// A variable of the local context: `findFunDecl'?` itself decides.
+    Lctx(FVarId),
+}
+
+/// An occurrence `FunDeclInfoMap.update` would count in the internalized copy of skipped code.
+pub(crate) enum Occ {
+    /// `addArgOcc` of an argument.
+    Arg(FVarId),
+    /// A `let _ := f args`, or a jump's arguments: when the head is found (`None`: a skipped local
+    /// function, always found), its occurrence (not for a skipped one) and its arguments' count.
+    App(Option<FVarId>, Vec<FVarId>),
+}
+
+/// What skipping declarations leaves to do: the fresh ids and binder-name indices their
+/// internalization would have taken (not yet taken), their binders, and their occurrences.
+#[derive(Default)]
+pub(crate) struct Skip {
+    pub(crate) fresh_ids: u64,
+    pub(crate) name_idxs: u64,
+    pub(crate) binders: rustc_hash::FxHashMap<crate::lcnf::basic::FKey, Skipped>,
+    pub(crate) occs: Vec<Occ>,
+}
+
+impl Internalize<'_, '_> {
+    /// Takes the fresh ids and binder-name indices skipped code would have taken, so that what
+    /// is internalized next gets the ids and names a full internalization gives it.
+    pub(crate) fn take_skipped_counts(&mut self, skip: &mut Skip) {
+        crate::lcnf::compiler_m::advance_fresh_fvar_ids(self.m, skip.fresh_ids);
+        crate::lcnf::compiler_m::advance_next_idx(self.m, skip.name_idxs);
+        skip.fresh_ids = 0;
+        skip.name_idxs = 0;
+    }
+
+    /// Whether `normFVar f` is `.erased` (a variable substituted by an erased or type argument).
+    pub(crate) fn erased_ref(&self, f: &FVarId) -> bool {
+        matches!(
+            self.subst.find(f).map(|a| a.view()),
+            Some(ArgView::Erased | ArgView::Type { .. })
+        )
+    }
+
+    /// Where `findFunDecl'?` lands for `f` (a variable of skipped code, before substitution).
+    pub(crate) fn target(&self, skip: &Skip, f: &FVarId) -> Target {
+        let mut f = f.clone();
+        loop {
+            match skip.binders.get(&crate::lcnf::basic::FKey(f.clone())) {
+                Some(Skipped::Fun) => return Target::Skipped,
+                Some(Skipped::Opaque) => return Target::Nothing,
+                Some(Skipped::Alias(y)) => {
+                    f = y.clone();
+                    continue;
+                }
+                None => {}
+            }
+            return match self.subst.find(&f) {
+                Some(a) => match a.view() {
+                    ArgView::Fvar { fvar_id } => Target::Lctx(fvar_id.clone()),
+                    _ => Target::Nothing,
+                },
+                None => Target::Lctx(f),
+            };
+        }
+    }
+
+    /// The arguments `addArgOcc` counts in `args`' internalized copy: their local-context targets.
+    fn arg_targets(&self, skip: &Skip, args: &LArray<Arg>) -> Vec<FVarId> {
+        args.iter()
+            .filter_map(|a| match a.view() {
+                ArgView::Fvar { fvar_id } => match self.target(skip, fvar_id) {
+                    Target::Lctx(t) => Some(t),
+                    Target::Nothing | Target::Skipped => None,
+                },
+                ArgView::Erased | ArgView::Type { .. } => None,
+            })
+            .collect()
+    }
+
+    /// `refreshBinderName`'s count: an index for a numbered name (or any, with `uniqueIdents`).
+    fn skip_binder_name(&self, n: &Name, skip: &mut Skip) {
+        if self.unique_idents || matches!(n.view(), NameView::Num { .. }) {
+            skip.name_idxs += 1;
+        }
+    }
+
+    fn skip_param(&self, p: &Param, skip: &mut Skip) {
+        self.skip_binder_name(p.binder_name(), skip);
+        skip.fresh_ids += 1;
+        skip.binders.insert(
+            crate::lcnf::basic::FKey(p.fvar_id().clone()),
+            Skipped::Opaque,
+        );
+    }
+
+    /// Skips `d`: builds nothing and takes nothing yet, recording what internalizing it would take
+    /// ([`Internalize::take_skipped_counts`] takes the counts), bind and count.
+    pub(crate) fn skip_let_decl(&self, d: &LetDecl, skip: &mut Skip) {
+        self.skip_binder_name(d.binder_name(), skip);
+        // `FunDeclInfoMap.update`'s `addLetValueOccs` on the internalized value.
+        match d.value().view() {
+            LetValueView::Const { args, .. } => {
+                for t in self.arg_targets(skip, args) {
+                    skip.occs.push(Occ::Arg(t));
+                }
+            }
+            LetValueView::Fvar { fvar_id, args } => match self.target(skip, fvar_id) {
+                Target::Nothing => {}
+                Target::Skipped => {
+                    let ts = self.arg_targets(skip, args);
+                    skip.occs.push(Occ::App(None, ts));
+                }
+                Target::Lctx(t) => {
+                    let ts = self.arg_targets(skip, args);
+                    skip.occs.push(Occ::App(Some(t), ts));
+                }
+            },
+            _ => {}
+        }
+        skip.fresh_ids += 1;
+        let kind = match d.value().view() {
+            LetValueView::Fvar { fvar_id, args }
+                if args.is_empty() && !self.erased_ref(fvar_id) =>
+            {
+                Skipped::Alias(fvar_id.clone())
+            }
+            _ => Skipped::Opaque,
+        };
+        skip.binders
+            .insert(crate::lcnf::basic::FKey(d.fvar_id().clone()), kind);
+    }
+
+    /// [`Internalize::skip_let_decl`] for a local function or join point.
+    pub(crate) fn skip_fun_decl(&self, d: &FunDecl, skip: &mut Skip) {
+        self.skip_binder_name(d.binder_name(), skip);
+        for p in d.params().iter() {
+            self.skip_param(p, skip);
+        }
+        self.skip_code(d.value(), skip);
+        skip.fresh_ids += 1;
+        skip.binders
+            .insert(crate::lcnf::basic::FKey(d.fvar_id().clone()), Skipped::Fun);
+    }
+
+    /// `mkReturnErased`'s count: a binder name and a fresh id.
+    fn skip_return_erased(skip: &mut Skip) {
+        skip.name_idxs += 1;
+        skip.fresh_ids += 1;
+    }
+
+    /// [`Internalize::internalize_code`]'s counts and binders without building anything (pure
+    /// code: the base phase's).
+    fn skip_code(&self, code: &Code, skip: &mut Skip) {
+        let mut c = code;
+        loop {
+            match c.view() {
+                CodeView::Let { decl, k } => {
+                    self.skip_let_decl(decl, skip);
+                    c = k;
+                }
+                CodeView::Fun { decl, k } | CodeView::Jp { decl, k } => {
+                    self.skip_fun_decl(decl, skip);
+                    c = k;
+                }
+                CodeView::Return { fvar_id } => {
+                    if self.erased_ref(fvar_id) {
+                        Self::skip_return_erased(skip);
+                    }
+                    return;
+                }
+                CodeView::Jmp { fvar_id, args } => {
+                    if self.erased_ref(fvar_id) {
+                        Self::skip_return_erased(skip);
+                    } else {
+                        // `getFunDecl` of the join point, then `addArgOcc` of its arguments.
+                        let head = match self.target(skip, fvar_id) {
+                            Target::Lctx(t) => Some(t),
+                            Target::Skipped | Target::Nothing => None,
+                        };
+                        let ts = self.arg_targets(skip, args);
+                        skip.occs.push(Occ::App(head, ts));
+                    }
+                    return;
+                }
+                CodeView::Unreach { .. } => return,
+                CodeView::Cases { cases } => {
+                    if self.erased_ref(cases.discr()) {
+                        Self::skip_return_erased(skip);
+                        return;
+                    }
+                    for alt in cases.alts().iter() {
+                        if let AltView::Alt { params, .. } = alt.view() {
+                            for p in params.iter() {
+                                self.skip_param(p, skip);
+                            }
+                        }
+                        self.skip_code(alt_code(alt), skip);
+                    }
+                    return;
+                }
+                _ => unreachable!("skip_code: impure code in the base phase"),
+            }
+        }
+    }
+}
 /// `Lean.Compiler.LCNF.Code.internalize`.
 pub fn code_internalize(
     m: &mut CompilerM<'_>,
