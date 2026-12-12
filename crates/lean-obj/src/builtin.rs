@@ -66,6 +66,17 @@ pub enum BuiltinTable {
     Parenthesizer,
     /// `Lean.PrettyPrinter.categoryParenthesizerAttribute` (a syntax category's parenthesizer).
     CategoryParenthesizer,
+    /// `Lean.PrettyPrinter.Delaborator.delabAttribute` (`@[builtin_delab]`).
+    Delab,
+    /// `Lean.Elab.Term.Quotation.precheckAttribute` (`@[builtin_quot_precheck]`).
+    QuotPrecheck,
+    /// `Lean.Elab.Do.doElemElabAttribute` (`@[builtin_doElem_elab]`).
+    DoElem,
+    /// `Lean.Elab.Do.controlInfoElemAttribute` (`@[builtin_doElem_control_info]`).
+    ControlInfoElem,
+    /// `Lean.Elab.Command.inductiveElabAttr` (`@[builtin_inductive_elab]`): its values are
+    /// descriptors (the declaration's constant), not closures.
+    InductiveElab,
 }
 
 /// A position of a declaration range: line, column and UTF-16 column.
@@ -75,7 +86,8 @@ pub type BuiltinPos = (u64, u64, u64);
 #[derive(Debug)]
 pub enum BuiltinData {
     /// `addBuiltin table key decl v`, `v` the closure of the declaration: its boxed entry `boxed`
-    /// (a C symbol) of `arity` arguments.
+    /// (a C symbol) of `arity` arguments; with `arity` 0, the declaration's constant: the value of
+    /// its global `boxed` (a descriptor table's, `InductiveElab`).
     Keyed {
         table: BuiltinTable,
         key: &'static str,

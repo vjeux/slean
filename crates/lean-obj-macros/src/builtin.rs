@@ -38,6 +38,17 @@ fn keyed(attr: &str) -> Option<(Tokens, u32)> {
             quote!(::lean_obj::builtin::BuiltinTable::CategoryParenthesizer),
             6,
         ),
+        // `Delab := DelabM Term`: the delaborator's and MetaM's contexts and states, the world.
+        "builtin_delab" => (quote!(::lean_obj::builtin::BuiltinTable::Delab), 7),
+        // `Precheck := Syntax → PrecheckM Unit` over `TermElabM`.
+        "builtin_quot_precheck" => (quote!(::lean_obj::builtin::BuiltinTable::QuotPrecheck), 9),
+        "builtin_do_elem_elab" => (quote!(::lean_obj::builtin::BuiltinTable::DoElem), 10),
+        "builtin_do_elem_control_info" => (
+            quote!(::lean_obj::builtin::BuiltinTable::ControlInfoElem),
+            8,
+        ),
+        // Descriptors, not closures: the declaration's constant (arity 0).
+        "builtin_inductive_elab" => (quote!(::lean_obj::builtin::BuiltinTable::InductiveElab), 0),
         _ => return None,
     })
 }
@@ -643,7 +654,12 @@ pub(crate) fn expand(attr: &str, args: Tokens, item: Tokens) -> syn::Result<Toke
     }
     match (keyed, &args.key) {
         (Some((table, arity)), Some(key)) => {
-            let boxed = boxed_symbol(&decl);
+            // Arity 0 (a descriptor table): the declaration's global, its constant.
+            let boxed = if arity == 0 {
+                symbol(&decl)
+            } else {
+                boxed_symbol(&decl)
+            };
             out.extend(entry(
                 "DECLARE",
                 quote!(::lean_obj::builtin::BuiltinData::Keyed {

@@ -681,6 +681,51 @@ pub fn builtin_grind_propagator(args: TokenStream, item: TokenStream) -> TokenSt
         .into()
 }
 
+/// spec 002 FR19: `#[builtin_delab("<key>", decl = …, lean_src = …)]`, as [`builtin_term_elab`],
+/// for a ported delaborator (`@[builtin_delab]`).
+#[proc_macro_attribute]
+pub fn builtin_delab(args: TokenStream, item: TokenStream) -> TokenStream {
+    builtin::expand("builtin_delab", args.into(), item.into())
+        .unwrap_or_else(|e| e.to_compile_error())
+        .into()
+}
+
+/// spec 002 FR19: `#[builtin_quot_precheck("<key>", …)]`, as [`builtin_term_elab`], for a ported
+/// quotation pre-check (`@[builtin_quot_precheck]`).
+#[proc_macro_attribute]
+pub fn builtin_quot_precheck(args: TokenStream, item: TokenStream) -> TokenStream {
+    builtin::expand("builtin_quot_precheck", args.into(), item.into())
+        .unwrap_or_else(|e| e.to_compile_error())
+        .into()
+}
+
+/// spec 002 FR19: `#[builtin_do_elem_elab("<key>", …)]`, as [`builtin_term_elab`], for a ported
+/// do-element elaborator (`@[builtin_doElem_elab]`).
+#[proc_macro_attribute]
+pub fn builtin_do_elem_elab(args: TokenStream, item: TokenStream) -> TokenStream {
+    builtin::expand("builtin_do_elem_elab", args.into(), item.into())
+        .unwrap_or_else(|e| e.to_compile_error())
+        .into()
+}
+
+/// spec 002 FR19: `#[builtin_do_elem_control_info("<key>", …)]`, as [`builtin_term_elab`], for a
+/// ported do-element control-info handler (`@[builtin_doElem_control_info]`).
+#[proc_macro_attribute]
+pub fn builtin_do_elem_control_info(args: TokenStream, item: TokenStream) -> TokenStream {
+    builtin::expand("builtin_do_elem_control_info", args.into(), item.into())
+        .unwrap_or_else(|e| e.to_compile_error())
+        .into()
+}
+
+/// spec 002 FR19: `#[builtin_inductive_elab("<key>", …)]` on a ported inductive-elaborator
+/// descriptor constant (`@[builtin_inductive_elab]`): it registers the constant's value.
+#[proc_macro_attribute]
+pub fn builtin_inductive_elab(args: TokenStream, item: TokenStream) -> TokenStream {
+    builtin::expand("builtin_inductive_elab", args.into(), item.into())
+        .unwrap_or_else(|e| e.to_compile_error())
+        .into()
+}
+
 /// spec 002 FR19: `#[builtin_parser("<category>", decl = "<Lean name>", lean_src = "File.lean:line",
 /// [trailing], [prio = "N"], [doc], [range = "…", selection = "…"])]` on a ported parser constant
 /// registers what Lean's `@[builtin_term_parser]`, `@[builtin_tactic_parser]`, … do

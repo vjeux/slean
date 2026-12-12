@@ -731,6 +731,23 @@ const KEYED: &[(&str, &str)] = &[
         "Lean.PrettyPrinter.categoryParenthesizerAttribute",
         "builtin_category_parenthesizer",
     ),
+    (
+        "Lean.PrettyPrinter.Delaborator.delabAttribute",
+        "builtin_delab",
+    ),
+    (
+        "Lean.Elab.Term.Quotation.precheckAttribute",
+        "builtin_quot_precheck",
+    ),
+    ("Lean.Elab.Do.doElemElabAttribute", "builtin_do_elem_elab"),
+    (
+        "Lean.Elab.Do.controlInfoElemAttribute",
+        "builtin_do_elem_control_info",
+    ),
+    (
+        "Lean.Elab.Command.inductiveElabAttr",
+        "builtin_inductive_elab",
+    ),
 ];
 
 /// An argument of a registration call: the global it reads (an attribute, a parser) when it reads

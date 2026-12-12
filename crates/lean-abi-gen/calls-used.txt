@@ -2133,6 +2133,7 @@ lean::elab::pre_definition::wf::rel::elab_wf_rel
 lean::elab::pre_definition::wf::unfold::mk_binary_unfold_eq
 lean::elab::pre_definition::wf::unfold::mk_unfold_eq
 lean::elab::pre_definition::wf::unfold::mk_unfold_proof
+lean::elab::quotation::precheck::PRECHECK_ATTRIBUTE
 lean::elab::quotation::precheck::precheck
 lean::elab::quotation::precheck::with_new_locals
 lean::elab::quotation::util::get_pattern_vars

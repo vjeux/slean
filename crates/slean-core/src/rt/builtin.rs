@@ -56,6 +56,25 @@ fn table(t: BuiltinTable) -> &'static KeyedDeclsAttribute<Obj> {
         BuiltinTable::CategoryParenthesizer => {
             lean_calls::lean::pretty_printer::parenthesizer::CATEGORY_PARENTHESIZER_ATTRIBUTE.get()
         }
+        BuiltinTable::Delab => {
+            lean_calls::lean::pretty_printer::delaborator::basic::DELAB_ATTRIBUTE.get()
+        }
+        BuiltinTable::QuotPrecheck => {
+            lean_calls::lean::elab::quotation::precheck::PRECHECK_ATTRIBUTE.get()
+        }
+        BuiltinTable::DoElem => lean_calls::lean::elab::r#do::basic::DO_ELEM_ELAB_ATTRIBUTE.get(),
+        BuiltinTable::ControlInfoElem => {
+            lean_calls::lean::elab::r#do::infer_control_info::CONTROL_INFO_ELEM_ATTRIBUTE.get()
+        }
+        BuiltinTable::InductiveElab => {
+            // A table of descriptors (`InductiveElabDescr`), read as any table's objects.
+            use lean_obj::Value as _;
+            KeyedDeclsAttribute::<Obj>::cast_ref(
+                lean_calls::lean::elab::mutual_inductive::INDUCTIVE_ELAB_ATTR
+                    .get()
+                    .as_obj(),
+            )
+        }
     }
 }
 
@@ -168,8 +187,13 @@ pub fn run(e: &BuiltinEntry) -> Result<(), Obj> {
             boxed,
             arity,
         } => {
-            let value = shared(lean_obj::builtin::decl_closure(boxed, *arity));
-            add_builtin(table(*t), shared(name(key)), decl, value.into_obj())
+            // Arity 0: a descriptor table's value, the declaration's constant (its global).
+            let value = if *arity == 0 {
+                shared(lean_obj::builtin::decl_global(boxed))
+            } else {
+                shared(lean_obj::builtin::decl_closure(boxed, *arity)).into_obj()
+            };
+            add_builtin(table(*t), shared(name(key)), decl, value)
         }
         BuiltinData::DocString { doc } => {
             let doc = shared(LString::new(doc));
