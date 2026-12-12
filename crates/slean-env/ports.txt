@@ -502,6 +502,7 @@ Lean.Environment.addConstAsync._lam_8 = environment::aca_lam_8
 Lean.Environment.addConstAsync = environment::add_const_async
 Lean.Environment.AddConstAsyncResult.commitSignature = environment::commit_signature
 Lean.Environment.AddConstAsyncResult.commitConst = environment::commit_const
+List.toString._at_.Lean.Environment.AddConstAsyncResult.commitConst.spec_1 = environment::list_to_string_names
 Lean.Environment.AddConstAsyncResult.commitCheckEnv._lam_0 = environment::cce_lam_0
 Lean.Environment.AddConstAsyncResult.commitCheckEnv._lam_1 = environment::cce_lam_1
 Lean.Environment.AddConstAsyncResult.commitCheckEnv = environment::commit_check_env
