@@ -284,6 +284,9 @@ _private.Lean.Linter.MissingDocs.0.Lean.Linter.MissingDocs.initFn._lam_2._@.Lean
 _private.Lean.Linter.MissingDocs.0.Lean.Linter.MissingDocs.initFn._lam_3._@.Lean.Linter.MissingDocs.103323494._hygCtx._hyg.2 = compiler_ir_startup::missing_docs_ext_lam_3
 _private.Lean.Linter.MissingDocs.0.Lean.Linter.MissingDocs.initFn._lam_4._@.Lean.Linter.MissingDocs.103323494._hygCtx._hyg.2 = compiler_ir_startup::missing_docs_ext_lam_4
 _private.Lean.Linter.MissingDocs.0.Lean.Linter.MissingDocs.initFn._lam_5._@.Lean.Linter.MissingDocs.103323494._hygCtx._hyg.2 = compiler_ir_startup::missing_docs_ext_lam_5
+_private.Lean.Linter.MissingDocs.0.Lean.Linter.MissingDocs.initFn._@.Lean.Linter.MissingDocs.573930092._hygCtx._hyg.2 = compiler_ir_startup::init_fn_missing_docs_handler_attrs
+_private.Lean.Linter.MissingDocs.0.Lean.Linter.MissingDocs.initFn._lam_0._@.Lean.Linter.MissingDocs.573930092._hygCtx._hyg.2 = compiler_ir_startup::missing_docs_handler_attr_erase (via Lean.Core.CoreM)
+_private.Lean.Linter.MissingDocs.0.Lean.Linter.MissingDocs.initFn._lam_2._@.Lean.Linter.MissingDocs.573930092._hygCtx._hyg.2 = compiler_ir_startup::missing_docs_handler_attr_add (via Lean.Core.CoreM)
 # Computed constants (kernel perf, abi-gen --init-gaps): Linter.Sets initializes through init! steps (spec 016 FR37)
 Lean.Linter.registerSet._auto_1 = init_globals::register_set_auto_1
 _private.Lean.Linter.UnusedSimpArgs.0.Lean.Linter.warnUnused = unused_simp_args::warn_unused
