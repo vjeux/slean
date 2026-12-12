@@ -2154,12 +2154,11 @@ pub fn set_nary_fun_ind_info(
     if slean_tactic::calls::name_beq(&fun_ind_name, unary_induct) {
         return Ok(());
     }
-    let Some(unary) = lm::tactic::fun_ind_info::get_fun_ind_info_for_induct_q(
+    let Some(unary) = slean_tactic::meta::tactic::fun_ind_info::get_fun_ind_info_for_induct_q(
         m.inner_mut(),
-        unary_induct.clone(),
+        unary_induct,
     )?
-    .get()
-    .cloned() else {
+    else {
         return throw(m, m!("Expected `", unary_induct, "` to have FunIndInfo"));
     };
     let perm: Vec<Option<usize>> = match fixed_param_perms.perms().iter().next() {

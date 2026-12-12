@@ -58,25 +58,8 @@ pub fn get_fun_induct_q(
     cases: bool,
     decl_name: &Name,
 ) -> MetaResult<Option<Name>> {
-    // `getConstInfo declName`: an unknown constant goes through the compiled original, for its
-    // error.
-    let env = slean_core::rt::core_m::CoreOps::env(c);
-    let Some(info) =
-        lean_calls::lean::environment::environment_find_q_(env, decl_name.clone(), false)
-            .get()
-            .cloned()
-    else {
-        return Ok(
-            lean_calls::lean::meta::tactic::fun_ind_info::get_fun_induct_q(
-                c,
-                unfolding,
-                cases,
-                decl_name.clone(),
-            )?
-            .get()
-            .cloned(),
-        );
-    };
+    // `getConstInfo declName` (an unknown constant's error).
+    let info = slean_core::rt::monad_env::get_const_info(c, decl_name.clone())?;
     if !matches!(info.view(), ConstantInfoView::DefnInfo { .. }) {
         return Ok(None);
     }
@@ -100,15 +83,32 @@ pub fn get_fun_ind_info_for_induct_q(
     c: &mut CoreM<'_>,
     induct_name: &Name,
 ) -> MetaResult<Option<FunIndInfo>> {
-    // The compiled original (`funIndInfoExt.find?` at the extension's async mode).
-    Ok(
-        lean_calls::lean::meta::tactic::fun_ind_info::get_fun_ind_info_for_induct_q(
-            c,
-            induct_name.clone(),
-        )?
-        .get()
-        .cloned(),
+    // `funIndInfoExt.find? (← getEnv) inductName` (the extension's async mode, exported level).
+    use lean_types::lean::env_extension::MapDeclarationExtension;
+    use lean_types::lean::environment::{EnvExtensionApi as _, PersistentEnvExtensionApi as _};
+    let ext = MapDeclarationExtension::<lean_obj::Obj>::from_obj(FUN_IND_INFO_EXT.get().clone());
+    let mode = ext
+        .to_persistent_env_extension()
+        .to_env_extension()
+        .async_mode()
+        .clone();
+    let env = slean_core::rt::core_m::CoreOps::env(c);
+    let inhabited = lean_types::init::prelude::Inhabited::mk(
+        lean_calls::lean::meta::tactic::fun_ind_info::INST_INHABITED_FUN_IND_INFO_DEFAULT
+            .get()
+            .clone()
+            .into_obj(),
+    );
+    Ok(slean_env::env_extension::map_find(
+        inhabited,
+        &ext,
+        env,
+        induct_name.clone(),
+        &mode,
+        lean_types::lean::environment::OLeanLevel::Exported,
     )
+    .get()
+    .map(|o| FunIndInfo::from_obj(o.clone())))
 }
 
 /// `getFunIndInfo? cases unfolding funName`.

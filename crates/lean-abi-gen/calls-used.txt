@@ -5134,10 +5134,8 @@ lean::meta::tactic::fun_ind_collect::push
 lean::meta::tactic::fun_ind_collect::uniques
 lean::meta::tactic::fun_ind_info::INST_INHABITED_FUN_IND_INFO_DEFAULT
 lean::meta::tactic::fun_ind_info::get_fun_cases_name
-lean::meta::tactic::fun_ind_info::get_fun_ind_info_for_induct_q
 lean::meta::tactic::fun_ind_info::get_fun_ind_info_q
 lean::meta::tactic::fun_ind_info::get_fun_induct_name
-lean::meta::tactic::fun_ind_info::get_fun_induct_q
 lean::meta::tactic::fun_ind_info::get_mutual_induct_name
 lean::meta::tactic::fun_ind_info::set_fun_ind_info
 lean::meta::tactic::grind::ac::eq::check_prime
