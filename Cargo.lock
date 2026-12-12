@@ -986,6 +986,7 @@ dependencies = [
  "slean-frontend",
  "slean-grind",
  "slean-ir",
+ "slean-kcheck",
  "slean-kernel",
  "slean-leanobj",
  "slean-meta-match",
@@ -1305,6 +1306,7 @@ version = "0.0.0"
 dependencies = [
  "slean-export",
  "slean-kernel",
+ "slean-olean",
  "slean-term",
 ]
 

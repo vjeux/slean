@@ -16,6 +16,7 @@ slean-frontend = { path = "../slean-frontend" }
 slean-grind = { path = "../slean-grind" }
 slean-export = { path = "../slean-export" }
 slean-kernel = { path = "../slean-kernel" }
+slean-kcheck = { path = "../slean-kcheck" }
 slean-build = { path = "../slean-build" }
 slean-olean = { path = "../slean-olean" }
 slean-olean-abi = { path = "../slean-olean-abi" }

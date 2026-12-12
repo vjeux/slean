@@ -20,11 +20,10 @@
 //! environment still holds all of them); `--slowest N` prints the N slowest declarations.
 //!
 //! `slean check --olean --roots=A,B <search dir>...` re-verifies the declarations of .olean files
-//! (see `olean_check`).
+//! (see `slean_kcheck::olean_check`).
 
 mod daemon;
 mod export;
-mod olean_check;
 
 use slean_term::Terms;
 use std::io::Write;
@@ -111,7 +110,7 @@ fn main() {
                 .map(|a| a.to_string_lossy().into_owned())
                 .collect();
             if rest.iter().any(|a| a == "--olean") {
-                std::process::exit(olean_check::main(&rest));
+                std::process::exit(slean_kcheck::olean_check::main(&rest));
             }
             std::process::exit(check(&rest));
         }
@@ -239,37 +238,6 @@ fn parse_check_args(args: &[String]) -> Result<CheckArgs, String> {
     })
 }
 
-/// A digest of every expression node of a store (fields and cached data, in id order), to
-/// compare stores built differently. Names, levels and literals enter through the nodes'
-/// content hashes, not their ids (which a parallel read assigns in any order).
-fn store_digest(store: &slean_term::Frozen) -> u64 {
-    use slean_term::ExprView;
-    let mut h: u64 = 0xcbf2_9ce4_8422_2325;
-    let mut mix = |x: u64| {
-        h = (h ^ x).wrapping_mul(0x0000_0100_0000_01b3).rotate_left(17);
-    };
-    store.for_each_expr(|id, n| {
-        let (bits, kids) = match n.view() {
-            ExprView::App(f, a) => (0, [f.0, a.0, u32::MAX]),
-            ExprView::Lam(_, t, b, bi) | ExprView::Pi(_, t, b, bi) => {
-                (bi as u64, [t.0, b.0, u32::MAX])
-            }
-            ExprView::Let(_, t, v, b, nd) => (u64::from(nd), [t.0, v.0, b.0]),
-            ExprView::Proj(_, i, x) => (u64::from(i), [x.0, u32::MAX, u32::MAX]),
-            ExprView::MData(_, x) => (0, [x.0, u32::MAX, u32::MAX]),
-            ExprView::BVar(i) => (u64::from(i), [u32::MAX; 3]),
-            _ => (0, [u32::MAX; 3]),
-        };
-        mix(u64::from(id.0));
-        mix(n.kind() as u64 | (bits << 8) | (u64::from(n.flags()) << 40));
-        mix(u64::from(n.loose_bvar_range()));
-        mix(u64::from(kids[0]) | (u64::from(kids[1]) << 32));
-        mix(u64::from(kids[2]));
-        mix(n.hash());
-    });
-    h
-}
-
 /// `slean check`; returns the exit code.
 fn check(args: &[String]) -> i32 {
     let a = match parse_check_args(args) {
@@ -299,7 +267,10 @@ fn check(args: &[String]) -> i32 {
         );
     }
     if a.digest {
-        eprintln!("store digest {:016x}", store_digest(&export.store));
+        eprintln!(
+            "store digest {:016x}",
+            slean_kcheck::store_digest(&export.store)
+        );
     }
     let t1 = Instant::now();
     let mut only = None;

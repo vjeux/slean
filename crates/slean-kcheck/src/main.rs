@@ -1,4 +1,5 @@
-//! `slean-kcheck [check] FILE.ndjson [-j THREADS] [--stats] [--slowest N] [--only NAME]... [--read-only]`: `slean check` with the
+//! `slean-kcheck [check] FILE.ndjson [-j THREADS] [--stats] [--slowest N] [--only NAME]... [--read-only] [--digest]`
+//! (and `slean-kcheck [check] --olean ...`, as `slean check --olean`): `slean check` with the
 //! evaluation-based kernel and nothing else. It links none of Lean's frontend, so it builds in
 //! seconds, also with profile instrumentation: `cargo xtask kbench-build --pgo` runs it on
 //! training exports to make the profile `slean` is then built with (the kernel's functions are
@@ -16,10 +17,19 @@ static GLOBAL: slean_kernel::alloc::HugePageAlloc = slean_kernel::alloc::HugePag
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
+    // `--olean`: re-verify .olean files, as `slean check --olean` does.
+    if args.iter().any(|a| a == "--olean") {
+        let rest = match args.first().map(String::as_str) {
+            Some("check") => &args[1..],
+            _ => &args[..],
+        };
+        std::process::exit(slean_kcheck::olean_check::main(rest));
+    }
     let mut file = None;
     let mut threads = 4usize;
     let mut stats = false;
     let mut read_only = false;
+    let mut digest = false;
     let mut slowest = 0usize;
     let mut only_names: Vec<String> = Vec::new();
     let mut it = args.iter().peekable();
@@ -37,6 +47,7 @@ fn main() {
             }
             "--stats" => stats = true,
             "--read-only" => read_only = true,
+            "--digest" => digest = true,
             "--only" => only_names.push(
                 it.next()
                     .cloned()
@@ -68,6 +79,12 @@ fn main() {
             export.decls.len(),
             export.store.expr_capacity(),
             t0.elapsed()
+        );
+    }
+    if digest {
+        eprintln!(
+            "store digest {:016x}",
+            slean_kcheck::store_digest(&export.store)
         );
     }
     // `--read-only`: the export reader alone (for measuring it).
@@ -125,7 +142,7 @@ fn main() {
 
 fn usage(msg: &str) -> ! {
     eprintln!(
-        "usage: slean-kcheck [check] FILE.ndjson [-j THREADS] [--stats] [--slowest N] [--only NAME]... [--read-only]\n{msg}"
+        "usage: slean-kcheck [check] FILE.ndjson [-j THREADS] [--stats] [--slowest N] [--only NAME]... [--read-only] [--digest]\n{msg}"
     );
     std::process::exit(2);
 }
