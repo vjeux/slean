@@ -259,10 +259,3 @@ lean_obj::global! {
     /// `Lean.Doc.builtinCodeBlockSuggestions`
     pub static BUILTIN_CODE_BLOCK_SUGGESTIONS: lean_obj::Obj = "l_Lean_Doc_builtinCodeBlockSuggestions";
 }
-// From calls-aux.txt, checked against the IR:
-lean_obj::import! {
-    /// `Lean.MVarId.assign._at_.Lean.Doc.registerDocMVar.spec_0` (calls-aux.txt)
-    pub fn term_mvar_id_assign(m: &mut lean_types::monad::TermM<'_>, mvar_id: lean_types::lean::expr::MVarId, val: lean_types::lean::expr::Expr) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_MVarId_assign___at___00Lean_Doc_registerDocMVar_spec__0"(mvar_id, val, m..6);
-    /// `Lean.mkFreshFVarId._at_._private.Lean.Elab.DocString.0.Lean.Doc.DocM.exec.buildContext.spec_6` (calls-aux.txt)
-    pub fn term_mk_fresh_fvar_id(m: &mut lean_types::monad::TermM<'_>) -> core::result::Result<lean_types::lean::expr::FVarId, lean_types::lean::exception::Exception> = "l_Lean_mkFreshFVarId___at___00__private_Lean_Elab_DocString_0__Lean_Doc_DocM_exec_buildContext_spec__6"(m..6);
-}

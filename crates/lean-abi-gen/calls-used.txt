@@ -2450,7 +2450,6 @@ lean::elab::doc_string::builtin::keywords::with_atoms
 lean::elab::doc_string::builtin::lean
 lean::elab::doc_string::builtin::lean_role
 lean::elab::doc_string::builtin::lean_term
-lean::elab::doc_string::builtin::lean_term_contents
 lean::elab::doc_string::builtin::lit
 lean::elab::doc_string::builtin::manual
 lean::elab::doc_string::builtin::mk_ident_from_prime
@@ -2461,8 +2460,6 @@ lean::elab::doc_string::builtin::open
 lean::elab::doc_string::builtin::option
 lean::elab::doc_string::builtin::option_name_and_val
 lean::elab::doc_string::builtin::output
-lean::elab::doc_string::builtin::parsing::parse_from_contents
-lean::elab::doc_string::builtin::parsing::str_lit_range
 lean::elab::doc_string::builtin::postponed::BUILTIN_HANDLERS
 lean::elab::doc_string::builtin::postponed::DEFERRED
 lean::elab::doc_string::builtin::postponed::HANDLER_EXT
@@ -2931,7 +2928,6 @@ lean::elab::r#do::basic::ensure_unit_at
 lean::elab::r#do::basic::enter_finally
 lean::elab::r#do::basic::enter_loop_body
 lean::elab::r#do::basic::expand_nested_actions
-lean::elab::r#do::basic::expand_nested_actions_aux
 lean::elab::r#do::basic::extract_monad_info
 lean::elab::r#do::basic::find_mut_var_q
 lean::elab::r#do::basic::get_break_cont

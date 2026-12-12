@@ -5,8 +5,3 @@ lean_obj::import! {
     #[slot]
     pub fn set_decl_name(stx0: lean_types::init::prelude::Syntax, name1: lean_types::init::prelude::Name) -> lean_types::init::prelude::Syntax = "l___private_Lean_Elab_Declaration_0__Lean_Elab_Command_setDeclName";
 }
-// From calls-aux.txt, checked against the IR:
-lean_obj::import! {
-    /// `Lean.Elab.elabAttrs._at_.Lean.Elab.elabDeclAttrs._at_.Lean.Elab.elabModifiers._at_.Lean.Elab.Command.elabDeclaration.spec_2.spec_5.spec_8` (calls-aux.txt)
-    pub fn elab_attrs_at_elab_declaration(m: &mut lean_types::monad::CommandM<'_>, attr_insts: &lean_obj::LArray<lean_types::init::prelude::Syntax>) -> core::result::Result<lean_obj::LArray<lean_types::lean::elab::attributes::Attribute>, lean_types::lean::exception::Exception> = "l_Lean_Elab_elabAttrs___at___00Lean_Elab_elabDeclAttrs___at___00Lean_Elab_elabModifiers___at___00Lean_Elab_Command_elabDeclaration_spec__2_spec__5_spec__8"(attr_insts, m..2);
-}

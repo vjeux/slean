@@ -53,12 +53,3 @@ lean_obj::import! {
     /// the handle's (spec 016 FR33).
     pub fn to_term_run_m(m: &mut lean_types::monad::MacroM<'_>, code0: lean_types::lean::elab::r#do::legacy::Code, m1: lean_types::init::prelude::Syntax, return_type2: lean_types::init::prelude::Syntax, uvars3: lean_obj::LArray<lean_types::init::prelude::Syntax>, kind4: u8) -> core::result::Result<lean_types::init::prelude::Syntax, lean_types::init::prelude::Exception> = "l_Lean_Elab_Term_Do_ToTerm_run"(code0, m1, return_type2, uvars3, kind4, m..2 value);
 }
-// From calls-aux.txt, checked against the IR:
-lean_obj::import! {
-    /// `Lean.Elab.liftMacroM._at_.Lean.Elab.Term.Do.concat.spec_0` (calls-aux.txt)
-    pub fn lift_macro_m_legacy(m: &mut lean_types::monad::TermM<'_>, x: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_liftMacroM___at___00Lean_Elab_Term_Do_concat_spec__0"(_, x, m..6);
-    /// `Lean.Elab.liftMacroM._at_.Lean.Elab.Term.Do.ToCodeBlock.mkForInBody.spec_0` (calls-aux.txt)
-    pub fn lift_macro_m_tcb(m: &mut lean_types::monad::ToCodeBlockM<'_>, x: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_liftMacroM___at___00Lean_Elab_Term_Do_ToCodeBlock_mkForInBody_spec__0"(_, x, m..7);
-    /// `Lean.Elab.Term.withMacroExpansion._at_.Lean.Elab.Term.Do.elabDo.spec_0` (calls-aux.txt)
-    pub fn with_macro_expansion_legacy(m: &mut lean_types::monad::TermM<'_>, before: lean_types::init::prelude::Syntax, after: lean_types::init::prelude::Syntax, x: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_Term_withMacroExpansion___at___00Lean_Elab_Term_Do_elabDo_spec__0"(_, before, after, x, m..6);
-}
