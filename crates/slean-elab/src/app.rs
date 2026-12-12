@@ -4458,12 +4458,7 @@ pub fn synthesize_pending_and_normalize_fun_type(m: &mut ElabAppArgsM<'_>) -> Re
         return Ok(());
     }
     // Deprecated and invalid named arguments (each iteration throws).
-    lean_calls::lean::elab::app::named_args_loop_at_synthesize_pending_and_normalize_fun_type(
-        m,
-        &f,
-        &named_args,
-        Obj::boxed(0),
-    )?;
+    named_args_not_applicable(m, &f, &named_args)?;
     let text = |s: &str| string_to_message_data(LString::new(s));
     let extra = match args.iter().next().map(|a| a.view()) {
         Some(ArgView::Stx { val }) => note(MessageData::compose(
@@ -5040,15 +5035,14 @@ pub fn elab_app_fn_id_throw_unknown_id_with_suggestions(
 }
 
 /// `findDeprecatedBinderName? namedArgs f binderName` (private in Lean): the named argument whose
-/// deprecated name was renamed to `binderName`, with its deprecation warning logged (the loop
-/// that checks and warns stays compiled).
+/// deprecated name was renamed to `binderName`, with its deprecation warning logged
+/// ([`find_deprecated_binder_name_loop`]).
 pub fn find_deprecated_binder_name_q(
     m: &mut TermM<'_>,
     named_args: &List<NamedArg>,
     f: &Expr,
     binder_name: Name,
 ) -> Result<LOption<NamedArg>> {
-    use lean_types::ProdApi as _;
     use lean_types::lean::core_m::StateApi as _;
     let opts = lean_calls::lean::core_m::checked_options(m.inner().inner().ctx());
     if !crate::options::get_bool_option(&opts, &name_of(&["linter", "deprecated", "arg"]), true) {
@@ -5060,19 +5054,7 @@ pub fn find_deprecated_binder_name_q(
     }
     let decl_name = lean_calls::lean::expr::const_name_bang(&head);
     let env = m.inner().inner().with_state(|s| s.env().clone());
-    let init =
-        lean_types::Prod::<LOption<LOption<NamedArg>>, Obj>::new(LOption::none(), Obj::boxed(0));
-    let r = lean_calls::lean::elab::app::find_deprecated_binder_name_loop(
-        m,
-        env,
-        &decl_name,
-        true,
-        binder_name,
-        named_args,
-        init.into_obj(),
-    )?;
-    let r = lean_types::Prod::<LOption<LOption<NamedArg>>, Obj>::from_obj(r);
-    Ok(r.fst().get().cloned().unwrap_or_else(LOption::none))
+    find_deprecated_binder_name_loop(m, env, &decl_name, &binder_name, named_args)
 }
 
 /// `mkTupleHint`'s code-action title `s!"Change projection `{idx}` to `{s}`"`.
@@ -6635,4 +6617,186 @@ fn invalid_field_suggestions(
         })
         .collect();
     LArray::from_vec(v)
+}
+
+/// `synthesizePendingAndNormalizeFunType`'s loop over the named arguments when the function is
+/// not a function (its first iteration throws): a deprecated argument without a replacement is an
+/// error with a deletion hint, any other one an invalid argument name.
+fn named_args_not_applicable(
+    m: &mut ElabAppArgsM<'_>,
+    f: &Expr,
+    named_args: &List<NamedArg>,
+) -> Result<()> {
+    use lean_types::lean::elab::arg::NamedArgApi as _;
+    use lean_types::lean::elab::deprecated_arg::DeprecatedArgEntryApi as _;
+    use lean_types::lean::meta::try_this::{
+        Suggestion, SuggestionApi as _, SuggestionText, SuggestionTextApi as _,
+    };
+    let Some(na) = named_args.iter().next().cloned() else {
+        return Ok(());
+    };
+    let head = lean_calls::lean::expr::get_app_fn(f);
+    let is_const = matches!(head.view(), lean_types::lean::expr::ExprView::Const { .. });
+    if is_const {
+        let tm = m.inner_mut();
+        let env = tm.inner().inner().with_state(|s| {
+            use lean_types::lean::core_m::StateApi as _;
+            s.env().clone()
+        });
+        let opts = lean_calls::lean::core_m::checked_options(tm.inner().inner().ctx());
+        if crate::options::get_bool_option(&opts, &name_of(&["linter", "deprecated", "arg"]), true)
+        {
+            let decl = lean_calls::lean::expr::const_name_bang(&head);
+            if let Some(entry) = crate::deprecated_arg::find_deprecated_arg_q(env, &decl, na.name())
+                .get()
+                .cloned()
+            {
+                if entry.new_arg_q().get().is_none() {
+                    let msg = crate::deprecated_arg::format_deprecated_arg_msg(entry.clone());
+                    let r = na.r#ref().clone();
+                    let original = matches!(
+                        lean_calls::init::prelude::get_head_info(&r).view(),
+                        lean_types::init::prelude::SourceInfoView::Original { .. }
+                    );
+                    let hint = if original {
+                        let old = lean_calls::init::data::to_string::name::to_string(
+                            entry.old_arg().clone(),
+                            true,
+                        );
+                        let title = Closure::from_fn_with(vec![old.into_obj()], 1, |caps, _| {
+                            let s = format!(
+                                "Delete deprecated argument `{}`",
+                                LString::cast_ref(&caps[0]).as_str()
+                            );
+                            LString::new(&s).into_obj()
+                        });
+                        let s = hint_suggestion(
+                            Suggestion::mk(
+                                SuggestionText::string(LString::new("")),
+                                LOption::none(),
+                                LOption::none(),
+                                LOption::none(),
+                                LOption::none(),
+                                LOption::some(title.into_obj()),
+                            ),
+                            LOption::some(r.clone()),
+                            lean_types::lean::meta::hint::DiffGranularity::Auto,
+                        );
+                        let header = lean_calls::lean::message::of_format(
+                            lean_types::init::data::format::basic::Format::text(LString::new(
+                                "Delete this argument:",
+                            )),
+                        );
+                        lean_calls::lean::meta::hint::hint(
+                            tm.inner_mut().inner_mut(),
+                            header,
+                            &LArray::from_vec(vec![s]),
+                            LOption::none(),
+                            LOption::none(),
+                            false,
+                        )?
+                    } else {
+                        lean_calls::lean::message::NIL.get().clone()
+                    };
+                    let msg = MessageData::compose(msg, hint);
+                    return crate::term::term_elab_m::with_ref(tm, &r, |tm| {
+                        crate::term::term_elab_m::throw_error(tm, msg)
+                    });
+                }
+            }
+        }
+    }
+    let valid = get_found_named_args(m)?;
+    let fn_q = if is_const {
+        LOption::some(lean_calls::lean::expr::const_name_bang(&head))
+    } else {
+        LOption::none()
+    };
+    throw_invalid_named_arg(m.inner_mut(), na, fn_q, valid)?;
+    Ok(())
+}
+
+/// `findDeprecatedBinderName?`'s loop: the first named argument whose deprecated name was renamed
+/// to `binderName`, its deprecation warning (tagged `deprecatedArgExt`, with a rename hint)
+/// logged at it.
+fn find_deprecated_binder_name_loop(
+    m: &mut TermM<'_>,
+    env: lean_types::lean::environment::LeanEnvironment,
+    decl_name: &Name,
+    binder_name: &Name,
+    named_args: &List<NamedArg>,
+) -> Result<LOption<NamedArg>> {
+    use lean_types::lean::elab::arg::NamedArgApi as _;
+    use lean_types::lean::elab::deprecated_arg::DeprecatedArgEntryApi as _;
+    use lean_types::lean::meta::try_this::{
+        Suggestion, SuggestionApi as _, SuggestionText, SuggestionTextApi as _,
+    };
+    for na in named_args.iter() {
+        let Some(entry) =
+            crate::deprecated_arg::find_deprecated_arg_q(env.clone(), decl_name, na.name())
+                .get()
+                .cloned()
+        else {
+            continue;
+        };
+        let Some(new_arg) = entry.new_arg_q().get().cloned() else {
+            continue;
+        };
+        if !lean_calls::init::prelude::name_beq(&new_arg, binder_name) {
+            continue;
+        }
+        let msg = crate::deprecated_arg::format_deprecated_arg_msg(entry.clone());
+        let span = crate::quot::arg(na.r#ref(), 1);
+        let original = matches!(
+            lean_calls::init::prelude::get_head_info(&span).view(),
+            lean_types::init::prelude::SourceInfoView::Original { .. }
+        );
+        let hint = if original {
+            let to_s =
+                |n: &Name| lean_calls::init::data::to_string::name::to_string(n.clone(), true);
+            let old = to_s(entry.old_arg());
+            let title = Closure::from_fn_with(vec![old.into_obj()], 1, |caps, args| {
+                let s = format!(
+                    "Rename argument `{}` to `{}`",
+                    LString::cast_ref(&caps[0]).as_str(),
+                    LString::cast_ref(&args[0]).as_str()
+                );
+                LString::new(&s).into_obj()
+            });
+            let s = hint_suggestion(
+                Suggestion::mk(
+                    SuggestionText::string(to_s(&new_arg)),
+                    LOption::none(),
+                    LOption::none(),
+                    LOption::none(),
+                    LOption::none(),
+                    LOption::some(title.into_obj()),
+                ),
+                LOption::some(span),
+                lean_types::lean::meta::hint::DiffGranularity::Auto,
+            );
+            let header = lean_calls::lean::message::of_format(
+                lean_types::init::data::format::basic::Format::text(LString::new(
+                    "Rename this argument:",
+                )),
+            );
+            lean_calls::lean::meta::hint::hint(
+                m.inner_mut().inner_mut(),
+                header,
+                &LArray::from_vec(vec![s]),
+                LOption::none(),
+                LOption::none(),
+                false,
+            )?
+        } else {
+            lean_calls::lean::message::NIL.get().clone()
+        };
+        let msg = MessageData::compose(
+            MessageData::tagged(name_of(&["Lean", "Elab", "deprecatedArgExt"]), msg),
+            hint,
+        );
+        slean_core::rt::log::log_warning_at(m, na.r#ref(), msg)?;
+        return Ok(LOption::some(na.clone()));
+    }
+    Ok(LOption::none())
 }
