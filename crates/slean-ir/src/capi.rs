@@ -435,10 +435,10 @@ impl Env for LeanEnv {
         )
     }
 
-    fn jit_compile(&self, code: &Code) {
+    fn jit_compile(&self, code: &Code, known: &crate::interp::KnownCodes) {
         // The environment of the interpreter running `code`; the compiled code holds references
         // to it.
-        crate::jit::compile_hot(Arc::new(self.owned_copy()), code);
+        crate::jit::compile_hot(Arc::new(self.owned_copy()), code, known);
     }
 
     fn owned(&self) -> Option<Arc<dyn Env>> {
@@ -448,6 +448,18 @@ impl Env for LeanEnv {
 
 impl crate::jit::JitEnv for LeanEnv {
     fn decl(&self, f: &Name) -> Option<Arc<crate::types::Decl>> {
+        // spec 015 FR10: the declarations of the module being elaborated are read from its
+        // kernel-checked environment, which the running code may itself be producing (a
+        // tactic's code, say): the compiler waits for none of them, leaving such a function to
+        // the interpreter until that environment is ready.
+        let n = name_obj(intern(f));
+        if lean_calls::lean::environment::get_module_idx_for_q(self.env(), &n)
+            .get()
+            .is_none()
+            && lean_calls::init::system::io::get_task_state(&self.env().checked()) != 2
+        {
+            return None;
+        }
         let opt = self.find_decl(intern(f), false);
         opt.get().and_then(|d| decoded_decl(d.as_obj()))
     }

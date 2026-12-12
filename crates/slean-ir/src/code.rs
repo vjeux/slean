@@ -71,6 +71,7 @@ impl std::hash::Hasher for FxHasher {
 }
 
 pub type FxMap<K, V> = HashMap<K, V, std::hash::BuildHasherDefault<FxHasher>>;
+pub type FxSet<K> = std::collections::HashSet<K, std::hash::BuildHasherDefault<FxHasher>>;
 
 struct Interner {
     ids: FxMap<Name, FnId>,
