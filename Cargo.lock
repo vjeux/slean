@@ -1608,6 +1608,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "slean-sat"
+version = "0.0.0"
+
+[[package]]
 name = "slean-server"
 version = "0.0.0"
 dependencies = [
