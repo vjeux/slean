@@ -162,16 +162,19 @@ pub fn lib_search_find_decls(
     >::from_obj(
         crate::gen_constants::c_l_lean_meta_librarysearch_droppedkeys()
     );
-    let r = slean_meta::lazy_discr_tree::find_matches(
-        m,
-        LIB_SEARCH_EXT.get(),
-        &add,
-        &dropped_keys,
-        // `constantsPerImportTask`
-        &lean_obj::Nat::small(6500),
-        &lean_types::Option::some(STAR_LEMMAS_EXT.get().clone()),
-        &ty,
-    )?;
+    let r =
+        slean_meta::exact_index::with_role("Lean.Meta.LibrarySearch.libSearchFindDecls", || {
+            slean_meta::lazy_discr_tree::find_matches(
+                m,
+                LIB_SEARCH_EXT.get(),
+                &add,
+                &dropped_keys,
+                // `constantsPerImportTask`
+                &lean_obj::Nat::small(6500),
+                &lean_types::Option::some(STAR_LEMMAS_EXT.get().clone()),
+                &ty,
+            )
+        })?;
     Ok(LArray::from_obj(r.into_obj()))
 }
 
