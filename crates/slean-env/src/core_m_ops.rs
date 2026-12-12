@@ -987,7 +987,17 @@ fn wans_lam_1(m: &mut CoreM<'_>, act: &Obj, a: Obj, msg: &Obj) -> Result<Obj, Ex
             slean_core::rt::log::log_error(m, md)
         }
     };
-    // `finally addTraceAsMessages`, at CoreM's instances
+    // `finally addTraceAsMessages`, at CoreM's instances (no traces: nothing to log, and the
+    // reset leaves them empty)
+    let no_traces = m.with_state(|s| {
+        use lean_types::lean::data::persistent_array::PersistentArrayApi as _;
+        use lean_types::lean::util::trace::TraceStateApi as _;
+        s.trace_state().traces().size().to_small() == Some(0)
+    });
+    if no_traces {
+        r?;
+        return Ok(m.get_state().into_obj());
+    }
     let act = lean_calls::lean::util::trace::add_trace_as_messages::<Obj>(
         lean_calls::lean::core_m::INST_MONAD_OPTIONS_CORE_M
             .get()

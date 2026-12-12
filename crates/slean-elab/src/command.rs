@@ -1178,6 +1178,15 @@ pub fn profileit_m(
 /// slean-data's port of the generic declaration over `CommandElabM`'s instances.
 pub fn add_trace_as_messages(m: &mut CommandM<'_>) -> CommandResult<()> {
     use lean_calls::lean::elab::command as c;
+    // No traces: nothing to log, and `getResetTraces`' reset leaves them empty as they are
+    // (whether or not the profile is exported).
+    if m.with_state(|s| {
+        use lean_types::lean::data::persistent_array::PersistentArrayApi as _;
+        use lean_types::lean::util::trace::TraceStateApi as _;
+        s.trace_state().traces().size().to_small() == Some(0)
+    }) {
+        return Ok(());
+    }
     let act = lean_calls::lean::util::trace::add_trace_as_messages::<Obj>(
         c::INST_MONAD_OPTIONS_COMMAND_ELAB_M.get().clone(),
         c::INST_MONAD_COMMAND_ELAB_M.get().clone(),
