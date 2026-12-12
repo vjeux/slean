@@ -436,8 +436,12 @@ mod lean_alloc {
         fn mi_free(p: *mut u8);
     }
     pub struct LeanAlloc;
+    // SAFETY: mimalloc's functions honor `GlobalAlloc`'s contract: blocks of at least the asked
+    // size at the asked alignment (the aligned variants above 8 bytes, which `mi_malloc`
+    // guarantees), null on failure, freed only by `mi_free` (any block, whatever its layout).
     unsafe impl GlobalAlloc for LeanAlloc {
         unsafe fn alloc(&self, l: Layout) -> *mut u8 {
+            // SAFETY: see the impl.
             unsafe {
                 if l.align() <= 8 {
                     mi_malloc(l.size())
@@ -447,12 +451,16 @@ mod lean_alloc {
             }
         }
         unsafe fn alloc_zeroed(&self, l: Layout) -> *mut u8 {
+            // SAFETY: see the impl (zeroed by mimalloc).
             unsafe { mi_zalloc_aligned(l.size(), l.align()) }
         }
         unsafe fn realloc(&self, p: *mut u8, l: Layout, new_size: usize) -> *mut u8 {
+            // SAFETY: `p` is a live block of this allocator at alignment `l.align()` (the
+            // caller's contract), kept at that alignment.
             unsafe { mi_realloc_aligned(p, new_size, l.align()) }
         }
         unsafe fn dealloc(&self, p: *mut u8, _l: Layout) {
+            // SAFETY: `p` is a live block of this allocator (the caller's contract).
             unsafe { mi_free(p) }
         }
     }

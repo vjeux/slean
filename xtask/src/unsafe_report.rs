@@ -264,6 +264,14 @@ pub(crate) const TIER1_BUDGETS: &[(&str, usize)] = &[
     // initializers and their static aliases; crosscheck_m.rs: check mode's run-both driver;
     // statics.rs: static Lean objects in Rust memory), kept apart from lean-obj's object core.
     ("slean-leanobj", 62),
+    // spec 003 DEC-4 (Dec 12, the coordinator's sweep): mimalloc as Rust's global allocator in
+    // builds linking Lean's C runtime (the `GlobalAlloc` impl and its 3 calls).
+    ("slean-cli", 4),
+    // spec 003 DEC-4: the export loader's bulk expression-store writes and reads (one owner per
+    // id during a pass, published after).
+    ("slean-export", 3),
+    // spec 003 DEC-4: `lean_initialize_runtime_module`, once per `slean build` process.
+    ("slean-build", 1),
 ];
 
 /// Crates with `unsafe` not yet audited to the tier-1 standard (no SAFETY comment required yet),
@@ -281,12 +289,9 @@ pub(crate) const PENDING_BUDGETS: &[(&str, usize)] = &[
     ("slean-olean", 16),
     ("slean-image", 12),
     ("slean-db", 5),
-    ("slean-cli", 4),
     // `leanchecker`'s main (moved from slean-leanchecker, which no budget listed): its C `main`'s
     // entry and `lean_run_main` call.
     ("slean-leanchecker-bin", 2),
-    ("slean-export", 3),
-    ("slean-build", 1),
     ("lean-abi-gen", 26),
 ];
 
