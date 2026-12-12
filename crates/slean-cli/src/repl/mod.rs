@@ -77,7 +77,17 @@ pub enum Input {
         limit_ms: u64,
     },
     /// spec 034 FR8: commands checked together (`slean.commands`), each item a `REPL.Command`.
-    CommandBatch(Vec<Json>),
+    CommandBatch {
+        items: Vec<Json>,
+        limit_ms: Option<u64>,
+    },
+    /// spec 034 FR9: a command with a time limit (`slean.timeoutMs`).
+    LimitedCommand {
+        opts: CommandOptions,
+        env: Option<Nat>,
+        cmd: String,
+        limit_ms: u64,
+    },
     /// A request whose `slean` object is not one `slean repl` understands.
     ExtError(String),
 }
@@ -184,13 +194,10 @@ pub fn parse(query: &str) -> Result<Input, Uncaught> {
                 ));
             }
             if let Some(items) = e.commands {
-                if e.timeout_ms.is_some() {
-                    return Ok(Input::ExtError(
-                        "slean: `timeoutMs` applies to tactic requests and tactic batches for now"
-                            .into(),
-                    ));
-                }
-                return Ok(Input::CommandBatch(items));
+                return Ok(Input::CommandBatch {
+                    items,
+                    limit_ms: e.timeout_ms,
+                });
             }
             if let Some(tactics) = e.tactics {
                 let s = Fields {
@@ -290,9 +297,14 @@ pub fn parse(query: &str) -> Result<Input, Uncaught> {
                         tactic,
                         limit_ms,
                     },
+                    (Some(limit_ms), Input::Command { opts, env, cmd }) => Input::LimitedCommand {
+                        opts,
+                        env,
+                        cmd,
+                        limit_ms,
+                    },
                     (Some(_), _) => Input::ExtError(
-                        "slean: `timeoutMs` applies to tactic requests and tactic batches for now"
-                            .into(),
+                        "slean: `timeoutMs` applies to commands, tactics and their batches".into(),
                     ),
                 });
             }
@@ -403,7 +415,24 @@ pub fn run_input(state: &mut State, input: Input) -> Result<Json, Uncaught> {
             ),
         },
         Input::ExtError(e) => Ok(error_value(&e)),
-        Input::CommandBatch(items) => Ok(ext::run_command_batch(state, &items)),
+        Input::CommandBatch { items, limit_ms } => {
+            Ok(ext::run_command_batch(state, &items, limit_ms))
+        }
+        Input::LimitedCommand {
+            opts,
+            env,
+            cmd,
+            limit_ms,
+        } => {
+            if unknown_env(state, &env) {
+                return Ok(error_value("Unknown environment."));
+            }
+            Ok(
+                ext::command_batch_results(state, vec![Ok((opts, env, cmd))], Some(limit_ms))
+                    .pop()
+                    .expect("one result"),
+            )
+        }
         Input::Command { opts, env, cmd } => {
             if unknown_env(state, &env) {
                 return Ok(error_value("Unknown environment."));

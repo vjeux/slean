@@ -776,6 +776,7 @@ fn extension_suite(sides: &Sides, out: &Path, timeout_s: u64) -> Result<Vec<Row>
     );
     rows.extend(command_batch_rows(sides, &dir, timeout_s)?);
     rows.extend(time_limit_rows(sides, &dir, timeout_s)?);
+    rows.extend(command_time_limit_rows(sides, &dir, timeout_s)?);
     Ok(rows)
 }
 
@@ -925,6 +926,82 @@ fn time_limit_rows(sides: &Sides, dir: &Path, timeout_s: u64) -> Result<Vec<Row>
     // The whole session, two stopped tactics included, well under the tactic's own time.
     row(
         "limit-session-time",
+        elapsed < std::time::Duration::from_secs(4),
+    );
+    Ok(rows)
+}
+
+/// spec 034 FR9: a command that elaborates for seconds, given 300 ms, alone and in a command
+/// batch: answered with a timeout, recording nothing.
+fn command_time_limit_rows(sides: &Sides, dir: &Path, timeout_s: u64) -> Result<Vec<Row>, String> {
+    let n = 40_000u64;
+    let setup = "{\"cmd\": \"def base := 10\"}\n\n";
+    let heavy = format!(
+        "{{\"cmd\": \"example : (List.range {n}).foldl (· + ·) 0 = {} := by set_option maxRecDepth 1000000 in decide\", \"env\": 0}}",
+        n * (n - 1) / 2
+    );
+    let light = "{\"cmd\": \"def after := base + 1\", \"env\": 0}";
+    let limited = heavy.trim_end_matches('}').to_string() + ", \"slean\": {\"timeoutMs\": 300}}";
+    let candidate = format!(
+        "{setup}{limited}\n\n{light}\n\n{{\"slean\": {{\"commands\": [{heavy}, {light}], \"timeoutMs\": 300}}}}\n\n{light}\n\n"
+    );
+    let reference = format!("{setup}{light}\n\n{light}\n\n{light}\n\n");
+    let (rs, rc) = &sides.reference;
+    let (cs, cc) = &sides.candidate;
+    let fr = dir.join("cmd-limit-reference.in");
+    let fc = dir.join("cmd-limit-candidate.in");
+    std::fs::write(&fr, &reference).map_err(|e| e.to_string())?;
+    std::fs::write(&fc, &candidate).map_err(|e| e.to_string())?;
+    let (ro, co) = (
+        dir.join("cmd-limit-reference.out"),
+        dir.join("cmd-limit-candidate.out"),
+    );
+    let rexit = run_one(rs, dir, rc, &fr, &ro, timeout_s, RUN_ENV)?;
+    let started = std::time::Instant::now();
+    let cexit = run_one(cs, dir, cc, &fc, &co, timeout_s, RUN_ENV)?;
+    let elapsed = started.elapsed();
+    let r = responses(&std::fs::read(&ro).map_err(|e| e.to_string())?);
+    let c = responses(&std::fs::read(&co).map_err(|e| e.to_string())?);
+    let timeout = |v: Option<&serde_json::Value>| {
+        v.and_then(|v| v.get("slean"))
+            .and_then(|s| s.get("timeout"))
+            .and_then(|t| t.as_bool())
+            == Some(true)
+    };
+    let batch = c
+        .get(3)
+        .and_then(|b| b.get("slean"))
+        .and_then(|s| s.get("results"))
+        .and_then(|v| v.as_array())
+        .cloned()
+        .unwrap_or_default();
+    let mut rows = vec![];
+    let mut row = |test: &str, identical: bool| {
+        rows.push(Row {
+            suite: "extensions".into(),
+            test: test.into(),
+            identical,
+            reference_as_expected: None,
+            exits: [rexit.clone(), cexit.clone()],
+        })
+    };
+    row("cmd-limit-setup", r.first() == c.first());
+    row("cmd-limit-timeout", timeout(c.get(1)));
+    row(
+        "cmd-limit-after-timeout",
+        r.get(1).is_some() && r.get(1) == c.get(2),
+    );
+    row("cmd-limit-batch-timeout", timeout(batch.first()));
+    row(
+        "cmd-limit-batch-other",
+        batch.get(1).is_some() && batch.get(1) == r.get(2),
+    );
+    row(
+        "cmd-limit-after-batch",
+        r.get(3).is_some() && r.get(3) == c.get(4),
+    );
+    row(
+        "cmd-limit-session-time",
         elapsed < std::time::Duration::from_secs(4),
     );
     Ok(rows)

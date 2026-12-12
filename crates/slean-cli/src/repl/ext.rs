@@ -425,17 +425,26 @@ pub fn run_tactic_batch(
     )])
 }
 
-/// A command batch's shared work: each item's environment (when it exists before the batch)
-/// and decoded command, the next item to take, and each item's computed outcome.
+/// A decoded command item: its environment's snapshot (when it exists before the batch), its
+/// options and text.
+type CommandItem = (
+    Option<super::share::SharedCmdSnapshot>,
+    super::CommandOptions,
+    String,
+);
+
+/// The language processor's first command of a run, as published for cancellation.
+type ProcessorTask =
+    Shared<lean_types::Task<lean_types::lean::language::lean::types::CommandParsedSnapshot>>;
+
+/// A command batch's shared work: the items checked here (the others run later, in order), the
+/// next one to take, when each started, each one's language processor (for a time limit), and
+/// each one's computed outcome.
 struct CommandWork {
-    items: Vec<
-        Option<(
-            Option<super::share::SharedCmdSnapshot>,
-            super::CommandOptions,
-            String,
-        )>,
-    >,
+    items: Vec<Option<CommandItem>>,
     next: AtomicUsize,
+    started: Mutex<Vec<Option<Instant>>>,
+    processors: Mutex<Vec<Option<ProcessorTask>>>,
     results: Mutex<Vec<Option<super::share::SharedCommand>>>,
 }
 
@@ -449,33 +458,63 @@ impl CommandWork {
             let Some((snap, opts, cmd)) = &self.items[k] else {
                 continue;
             };
+            self.started.lock().unwrap_or_else(|e| e.into_inner())[k] = Some(Instant::now());
             let snapshot = snap.as_ref().map(|s| s.get());
-            let outcome = super::command::compute_command(snapshot.as_ref(), opts, cmd);
+            let publish = |t: &lean_types::Task<
+                lean_types::lean::language::lean::types::CommandParsedSnapshot,
+            >| {
+                self.processors.lock().unwrap_or_else(|e| e.into_inner())[k] =
+                    Some(Shared::new(t.clone()));
+            };
+            let outcome =
+                super::command::compute_command(snapshot.as_ref(), opts, cmd, Some(&publish));
             let shared = super::share::SharedCommand::new(outcome);
             self.results.lock().unwrap_or_else(|e| e.into_inner())[k] = Some(shared);
         }
     }
 }
 
-/// FR8: the items that name an environment existing before the batch (or none) checked on the
-/// task pool; then the responses in list order, each as its own request would get it, the new
-/// environments and proof states numbered in list order. An item naming an environment made
+/// Cancels a run of the language processor (FR9): every snapshot task's cancellation token set
+/// as the run reaches it (`SnapshotTask.cancelRec` on the first command's children, which stops
+/// the running command and the parsing of the next), on its own task, without waiting.
+fn cancel_processor(t: ProcessorTask) {
+    let act = lean_obj::closure::Closure::from_fn(1, move |_world| {
+        let snap = t.get().get().clone();
+        let tree = lean_types::lean::language::basic::SnapshotTree::from_obj(
+            slean_elab::language::lean::types::inst_to_snapshot_tree_command_parsed_snapshot_go(
+                snap,
+                &slean_elab::language::basic::default_transform(),
+            ),
+        );
+        let inst = slean_elab::language::basic::inst_to_snapshot_tree_snapshot_tree();
+        use lean_types::lean::language::basic::SnapshotTreeApi as _;
+        for c in tree.children().iter() {
+            lean_calls::lean::language::basic::cancel_rec::<
+                lean_types::lean::language::basic::SnapshotTree,
+            >(Value::from_obj(inst.clone()), c.clone());
+        }
+        lean_obj::closure::est_out(Ok::<Obj, Obj>(Obj::boxed(0)))
+    });
+    let t = lean_calls::init::system::io::io_as_task::<Obj>(act.into_obj(), Nat::small(PRIO_MAX));
+    drop(t);
+}
+
+/// FR8, FR9: the items that name an environment existing before the batch (or none) checked on
+/// the task pool; then the responses in list order, each as its own request would get it, the
+/// new environments and proof states numbered in list order. An item naming an environment made
 /// by an earlier item of the batch is checked once that one is recorded; one that is not a
 /// command gets the reference's decoding error; one whose own request would end the session gets
-/// that error as its response.
-pub fn run_command_batch(state: &mut State, items: &[Json]) -> Json {
-    let n = items.len();
+/// that error as its response. With a time limit, an item still running past it is cancelled
+/// through its language processor (abandoned if it does not stop within `STOP_GRACE`, or if it
+/// is still importing) and answered with `timeout_value`; it records nothing.
+pub fn command_batch_results(
+    state: &mut State,
+    decoded: Vec<Result<(super::CommandOptions, Option<Nat>, String), String>>,
+    limit_ms: Option<u64>,
+) -> Vec<Json> {
+    let n = decoded.len();
     let known = state.cmd_states.len();
-    let decoded: Vec<Result<(super::CommandOptions, Option<Nat>, String), String>> =
-        items.iter().map(super::decode_command).collect();
-    // The items checked in parallel: decoded, on no environment or one recorded before the batch.
-    let parallel: Vec<
-        Option<(
-            Option<super::share::SharedCmdSnapshot>,
-            super::CommandOptions,
-            String,
-        )>,
-    > = decoded
+    let parallel: Vec<Option<CommandItem>> = decoded
         .iter()
         .map(|d| match d {
             Ok((opts, env, cmd)) => match env {
@@ -494,32 +533,88 @@ pub fn run_command_batch(state: &mut State, items: &[Json]) -> Json {
     let work = Arc::new(CommandWork {
         items: parallel,
         next: AtomicUsize::new(0),
+        started: Mutex::new(vec![None; n]),
+        processors: Mutex::new((0..n).map(|_| None).collect()),
         results: Mutex::new((0..n).map(|_| None).collect()),
     });
     let workers = std::thread::available_parallelism()
         .map(|p| p.get())
         .unwrap_or(4)
         .min(n.max(1));
-    let tasks: Vec<lean_types::Task<Obj>> = (0..workers)
-        .map(|_| {
-            let w = work.clone();
-            let act = lean_obj::closure::Closure::from_fn(1, move |_world| {
-                w.drain();
-                lean_obj::closure::est_out(Ok::<Obj, Obj>(Obj::boxed(0)))
-            });
-            let t = lean_calls::init::system::io::io_as_task::<Obj>(
-                act.into_obj(),
-                Nat::small(PRIO_MAX),
-            );
-            lean_types::Task::from_obj(t.into_obj())
-        })
-        .collect();
-    for t in &tasks {
-        t.get();
+    let spawn = |w: Arc<CommandWork>| -> lean_types::Task<Obj> {
+        let act = lean_obj::closure::Closure::from_fn(1, move |_world| {
+            w.drain();
+            lean_obj::closure::est_out(Ok::<Obj, Obj>(Obj::boxed(0)))
+        });
+        let t =
+            lean_calls::init::system::io::io_as_task::<Obj>(act.into_obj(), Nat::small(PRIO_MAX));
+        lean_types::Task::from_obj(t.into_obj())
+    };
+    let mut tasks: Vec<lean_types::Task<Obj>> = (0..workers).map(|_| spawn(work.clone())).collect();
+    let mut timed_out = vec![false; n];
+    match limit_ms {
+        None => {
+            for t in &tasks {
+                t.get();
+            }
+        }
+        Some(ms) => {
+            let limit = Duration::from_millis(ms);
+            let mut fired_at: Vec<Option<Instant>> = vec![None; n];
+            let mut abandoned = vec![false; n];
+            loop {
+                let finished: Vec<bool> = work
+                    .results
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .iter()
+                    .enumerate()
+                    .map(|(k, r)| r.is_some() || work.items[k].is_none())
+                    .collect();
+                if (0..n).all(|k| finished[k] || abandoned[k]) {
+                    break;
+                }
+                let starts = work
+                    .started
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .clone();
+                for k in 0..n {
+                    if finished[k] || abandoned[k] {
+                        continue;
+                    }
+                    let Some(s) = starts[k] else { continue };
+                    match fired_at[k] {
+                        None if s.elapsed() >= limit => {
+                            let p = work.processors.lock().unwrap_or_else(|e| e.into_inner())[k]
+                                .clone();
+                            if let Some(p) = p {
+                                cancel_processor(p);
+                            }
+                            fired_at[k] = Some(Instant::now());
+                            timed_out[k] = true;
+                        }
+                        Some(at) if at.elapsed() >= STOP_GRACE => {
+                            abandoned[k] = true;
+                            ABANDONED.fetch_add(1, Ordering::SeqCst);
+                            if work.next.load(Ordering::SeqCst) < n {
+                                tasks.push(spawn(work.clone()));
+                            }
+                        }
+                        _ => {}
+                    }
+                }
+                std::thread::sleep(Duration::from_millis(1));
+            }
+        }
     }
     let mut computed = std::mem::take(&mut *work.results.lock().unwrap_or_else(|e| e.into_inner()));
     let mut results = vec![];
     for (k, d) in decoded.into_iter().enumerate() {
+        if timed_out[k] {
+            results.push(timeout_value(limit_ms.unwrap_or(0)));
+            continue;
+        }
         let r = match d {
             Err(e) => Ok(error_value(&format!(
                 "Could not parse as a valid JSON command:\n{e}"
@@ -541,6 +636,13 @@ pub fn run_command_batch(state: &mut State, items: &[Json]) -> Json {
             Err(Uncaught(e)) => error_value(&format!("uncaught exception: {e}")),
         });
     }
+    results
+}
+
+/// FR8: a command batch's response, `{"slean": {"results": […]}}`.
+pub fn run_command_batch(state: &mut State, items: &[Json], limit_ms: Option<u64>) -> Json {
+    let decoded = items.iter().map(super::decode_command).collect();
+    let results = command_batch_results(state, decoded, limit_ms);
     mk_obj(vec![(
         "slean",
         mk_obj(vec![("results", Json::arr(LArray::from_vec(results)))]),

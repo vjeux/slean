@@ -24,6 +24,11 @@ pub struct CommandSnapshot {
     pub cmd_context: lean_types::lean::elab::command::Context,
 }
 
+/// A sink for the language processor's first command (`process_input`), which a time limit
+/// cancels through (spec 034 FR9).
+pub type Publish<'a> =
+    dyn Fn(&lean_types::Task<lean_types::lean::language::lean::types::CommandParsedSnapshot>) + 'a;
+
 /// `IO.processInput`'s results: the command state before the commands (the header's only, for
 /// a new environment), the state after them, their messages and info trees.
 pub struct Processed {
@@ -39,12 +44,30 @@ fn process_commands_with_info_trees(
     input_ctx: lean_types::lean::parser::types::InputContext,
     parser_state: lean_types::lean::parser::module::ModuleParserState,
     command_state: CommandState,
+    publish: Option<&Publish<'_>>,
 ) -> Result<(CommandState, Vec<LMessage>, Vec<InfoTree>), IoError> {
     let info = command_state.info_state().clone().with_enabled(true);
     let command_state = command_state.with_info_state(info);
-    let s = slean_elab::frontend::io_process_commands(input_ctx, parser_state, command_state)?;
-    use lean_types::lean::elab::frontend::StateApi as _;
-    let s = s.command_state().clone();
+    // `IO.processCommands`: the language processor's first command, published (for a time
+    // limit, spec 034 FR9), then every command waited for.
+    let task = slean_elab::language::lean::main::process_commands(
+        &input_ctx,
+        parser_state,
+        command_state,
+        lean_types::Option::none(),
+    );
+    if let Some(p) = publish {
+        p(&task);
+    }
+    let initial = task.get().clone();
+    let st = slean_elab::frontend::io_process_commands_incrementally_go(
+        input_ctx,
+        initial,
+        task,
+        LArray::new(),
+    );
+    use lean_types::lean::elab::frontend::{IncrementalStateApi as _, StateApi as _};
+    let s = st.to_state().command_state().clone();
     let messages = lean_calls::lean::message::to_array(s.messages())
         .iter()
         .cloned()
@@ -59,7 +82,11 @@ fn process_commands_with_info_trees(
 /// `Lean.Elab.IO.processInput input cmdState? opts fileName?` (REPL/Frontend.lean), with the
 /// default options and file name `<input>`: a new environment from the input's header when
 /// there is no command state, else the commands on top of it.
-pub fn process_input(input: &str, cmd_state: Option<&CommandState>) -> Result<Processed, IoError> {
+pub fn process_input(
+    input: &str,
+    cmd_state: Option<&CommandState>,
+    publish: Option<&Publish<'_>>,
+) -> Result<Processed, IoError> {
     let sysroot = super::sysroot()
         .map_err(|e| lean_calls::init::system::io_error::user_error(LString::new(&e)))?;
     lean_calls::lean::util::path::init_search_path(sysroot, lean_types::List::nil())?;
@@ -91,8 +118,12 @@ pub fn process_input(input: &str, cmd_state: Option<&CommandState>) -> Result<Pr
             )?;
             let (env, messages) = (r.fst().clone(), r.snd().clone());
             let header_only = lean_calls::lean::elab::command::mk_state(env, messages, opts);
-            let (after, messages, trees) =
-                process_commands_with_info_trees(input_ctx, parser_state, header_only.clone())?;
+            let (after, messages, trees) = process_commands_with_info_trees(
+                input_ctx,
+                parser_state,
+                header_only.clone(),
+                publish,
+            )?;
             Ok(Processed {
                 initial: header_only,
                 after,
@@ -103,7 +134,7 @@ pub fn process_input(input: &str, cmd_state: Option<&CommandState>) -> Result<Pr
         Some(before) => {
             let parser_state = lean_types::lean::parser::module::ModuleParserState::default_value();
             let (after, messages, trees) =
-                process_commands_with_info_trees(input_ctx, parser_state, before.clone())?;
+                process_commands_with_info_trees(input_ctx, parser_state, before.clone(), publish)?;
             Ok(Processed {
                 initial: before.clone(),
                 after,
@@ -187,8 +218,9 @@ pub fn compute_command(
     snapshot: Option<&CommandSnapshot>,
     opts: &CommandOptions,
     cmd: &str,
+    publish: Option<&Publish<'_>>,
 ) -> CommandOutcome {
-    let processed = match process_input(cmd, snapshot.map(|s| &s.cmd_state)) {
+    let processed = match process_input(cmd, snapshot.map(|s| &s.cmd_state), publish) {
         Ok(p) => p,
         Err(e) => {
             let msg = lean_calls::init::system::io_error::to_string(e);
@@ -300,7 +332,7 @@ pub fn run_command(
         .as_ref()
         .and_then(|e| super::index(e, state.cmd_states.len()))
         .map(|i| state.cmd_states[i].clone());
-    let outcome = compute_command(snapshot.as_ref(), opts, cmd);
+    let outcome = compute_command(snapshot.as_ref(), opts, cmd, None);
     emit_command(state, outcome)
 }
 
