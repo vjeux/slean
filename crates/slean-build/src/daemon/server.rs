@@ -48,6 +48,11 @@ pub trait Engine {
     fn flush_output(&mut self) {}
     /// Runs after the client has its exit status (freeing old snapshots, cache upkeep).
     fn after_reply(&mut self) {}
+    /// Why the daemon should leave the next check to a new process, if it should (spec 030
+    /// FR17: memory the engine cannot give back, such as imported environments).
+    fn should_exit(&self) -> Option<String> {
+        None
+    }
     /// The engine's state for `slean daemon --status`.
     fn status(&self) -> Value {
         Value::Null
@@ -282,6 +287,10 @@ fn handle(stream: UnixStream, state: &mut State) -> Option<String> {
             state.served += 1;
             let stop = check(stream, state, &cwd, &args, stamp_check);
             state.engine.after_reply();
+            if let Some(why) = state.engine.should_exit() {
+                state.unlink_socket();
+                return Some(why);
+            }
             // spec 030 FR17: a daemon past its memory budget leaves the next check to a new one.
             if let (Some(rss), Some(max)) = (resident_bytes(), max_resident_bytes())
                 && rss > max
@@ -482,7 +491,7 @@ fn resident_bytes() -> Option<u64> {
 }
 
 /// The resident memory past which the daemon exits after a check (spec 030 FR17):
-/// `SLEAN_DAEMON_MAX_RSS` megabytes, else half the machine's memory.
+/// `SLEAN_DAEMON_MAX_RSS` megabytes, else a quarter of the machine's memory.
 fn max_resident_bytes() -> Option<u64> {
     if let Some(mb) = std::env::var("SLEAN_DAEMON_MAX_RSS")
         .ok()
@@ -499,5 +508,5 @@ fn max_resident_bytes() -> Option<u64> {
         .trim()
         .parse()
         .ok()?;
-    Some(kb * 1024 / 2)
+    Some(kb * 1024 / 4)
 }
