@@ -1,0 +1,5 @@
+{"module": "Lean.Elab.Coinductive", "symbols": [
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Elab.Coinductive","form":"init","modules":1,"references":1,"symbol":"initialize_Lean_Elab_Coinductive"},
+{"boxed":null,"by_library":{"Lean":2},"decl":"Lean.Elab.Command.addFunctorPostfix","form":"call","modules":1,"references":2,"symbol":"l_Lean_Elab_Command_addFunctorPostfix"},
+{"boxed":"l_Lean_Elab_Command_elabCoinductive___boxed","by_library":{"Lean":1},"decl":"Lean.Elab.Command.elabCoinductive","form":"call","modules":1,"references":1,"symbol":"l_Lean_Elab_Command_elabCoinductive"}
+]}

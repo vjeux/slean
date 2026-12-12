@@ -1,0 +1,6 @@
+{"module": "Lean.Meta.Tactic.LibrarySearch", "symbols": [
+{"boxed":null,"by_library":{"Lean":2,"Mathlib":1},"decl":"Lean.Meta.Tactic.LibrarySearch","form":"init","modules":3,"references":3,"symbol":"initialize_Lean_Meta_Tactic_LibrarySearch"},
+{"boxed":"l_Lean_Meta_LibrarySearch_libSearchFindDecls___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.LibrarySearch.libSearchFindDecls","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_LibrarySearch_libSearchFindDecls"},
+{"boxed":"l_Lean_Meta_LibrarySearch_librarySearch___boxed","by_library":{"Lean":3,"Mathlib":1},"decl":"Lean.Meta.LibrarySearch.librarySearch","form":"call","modules":3,"references":4,"symbol":"l_Lean_Meta_LibrarySearch_librarySearch"},
+{"boxed":"l_Lean_Meta_LibrarySearch_solveByElim___boxed","by_library":{"Lean":3,"Mathlib":1},"decl":"Lean.Meta.LibrarySearch.solveByElim","form":"call","modules":3,"references":4,"symbol":"l_Lean_Meta_LibrarySearch_solveByElim"}
+]}

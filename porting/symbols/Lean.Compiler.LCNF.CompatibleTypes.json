@@ -1,0 +1,4 @@
+{"module": "Lean.Compiler.LCNF.CompatibleTypes", "symbols": [
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Compiler.LCNF.CompatibleTypes","form":"init","modules":1,"references":1,"symbol":"initialize_Lean_Compiler_LCNF_CompatibleTypes"},
+{"boxed":"l_Lean_Compiler_LCNF_InferType_Pure_compatibleTypes___boxed","by_library":{"Lean":4},"decl":"Lean.Compiler.LCNF.InferType.Pure.compatibleTypes","form":"call","modules":1,"references":4,"symbol":"l_Lean_Compiler_LCNF_InferType_Pure_compatibleTypes"}
+]}

@@ -1,0 +1,8 @@
+{"module": "Lean.Meta.Tactic.Cbv.CbvSimproc", "symbols": [
+{"boxed":null,"by_library":{"Lean":6},"decl":"Lean.Meta.Tactic.Cbv.CbvSimproc","form":"init","modules":6,"references":6,"symbol":"initialize_Lean_Meta_Tactic_Cbv_CbvSimproc"},
+{"boxed":"l_Lean_Meta_Tactic_Cbv_addCbvSimprocBuiltinAttr___boxed","by_library":{"Lean":14},"decl":"Lean.Meta.Tactic.Cbv.addCbvSimprocBuiltinAttr","form":"call","modules":4,"references":14,"symbol":"l_Lean_Meta_Tactic_Cbv_addCbvSimprocBuiltinAttr"},
+{"boxed":"l_Lean_Meta_Tactic_Cbv_cbvSimprocDispatch___boxed","by_library":{"Lean":3},"decl":"Lean.Meta.Tactic.Cbv.cbvSimprocDispatch","form":"call","modules":1,"references":3,"symbol":"l_Lean_Meta_Tactic_Cbv_cbvSimprocDispatch"},
+{"boxed":"l_Lean_Meta_Tactic_Cbv_getCbvSimprocs___redArg___boxed","by_library":{"Lean":5},"decl":"Lean.Meta.Tactic.Cbv.getCbvSimprocs._redArg","form":"call","modules":1,"references":5,"symbol":"l_Lean_Meta_Tactic_Cbv_getCbvSimprocs___redArg"},
+{"boxed":"l_Lean_Meta_Tactic_Cbv_registerBuiltinCbvSimproc___boxed","by_library":{"Lean":14},"decl":"Lean.Meta.Tactic.Cbv.registerBuiltinCbvSimproc","form":"call","modules":4,"references":14,"symbol":"l_Lean_Meta_Tactic_Cbv_registerBuiltinCbvSimproc"},
+{"boxed":"l_Lean_Meta_Tactic_Cbv_registerCbvSimproc___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.Tactic.Cbv.registerCbvSimproc","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Tactic_Cbv_registerCbvSimproc"}
+]}

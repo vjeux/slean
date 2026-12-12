@@ -1,0 +1,15 @@
+{"module": "Lean.Meta.Instances", "symbols": [
+{"boxed":null,"by_library":{"Batteries":2,"Lean":3},"decl":"Lean.Meta.Instances","form":"init","modules":5,"references":5,"symbol":"initialize_Lean_Meta_Instances"},
+{"boxed":"l_Lean_Meta_addInstance___boxed","by_library":{"Lean":2,"Mathlib":2},"decl":"Lean.Meta.addInstance","form":"call","modules":4,"references":4,"symbol":"l_Lean_Meta_addInstance"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Meta.addInstance._boxed","form":"closure","modules":1,"references":1,"symbol":"l_Lean_Meta_addInstance___boxed"},
+{"boxed":null,"by_library":{"Lean":3,"Mathlib":1},"decl":"Lean.Meta.defaultInstanceExtension","form":"global","modules":3,"references":4,"symbol":"l_Lean_Meta_defaultInstanceExtension"},
+{"boxed":"l_Lean_Meta_getErasedInstances___redArg___boxed","by_library":{"Batteries":1,"Lean":1},"decl":"Lean.Meta.getErasedInstances._redArg","form":"call","modules":2,"references":2,"symbol":"l_Lean_Meta_getErasedInstances___redArg"},
+{"boxed":"l_Lean_Meta_getGlobalInstancesIndex___redArg___boxed","by_library":{"Batteries":1,"Lean":1},"decl":"Lean.Meta.getGlobalInstancesIndex._redArg","form":"call","modules":2,"references":2,"symbol":"l_Lean_Meta_getGlobalInstancesIndex___redArg"},
+{"boxed":"l_Lean_Meta_getInstanceAttrKind_x3f___redArg___boxed","by_library":{"Mathlib":1},"decl":"Lean.Meta.getInstanceAttrKind?._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_getInstanceAttrKind_x3f___redArg"},
+{"boxed":"l_Lean_Meta_getInstancePriority_x3f___redArg___boxed","by_library":{"Mathlib":1},"decl":"Lean.Meta.getInstancePriority?._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_getInstancePriority_x3f___redArg"},
+{"boxed":null,"by_library":{"Lean":3,"Mathlib":1},"decl":"Lean.Meta.instInhabitedDefaultInstances.default","form":"global","modules":3,"references":4,"symbol":"l_Lean_Meta_instInhabitedDefaultInstances_default"},
+{"boxed":null,"by_library":{"Lean":4,"Mathlib":1},"decl":"Lean.Meta.instanceExtension","form":"global","modules":3,"references":5,"symbol":"l_Lean_Meta_instanceExtension"},
+{"boxed":"l_Lean_Meta_isInstanceCore___boxed","by_library":{"Lean":2,"Mathlib":1},"decl":"Lean.Meta.isInstanceCore","form":"call","modules":3,"references":3,"symbol":"l_Lean_Meta_isInstanceCore"},
+{"boxed":"l_Lean_Meta_isInstance___redArg___boxed","by_library":{"Batteries":4,"Lean":2,"Mathlib":2},"decl":"Lean.Meta.isInstance._redArg","form":"call","modules":6,"references":8,"symbol":"l_Lean_Meta_isInstance___redArg"},
+{"boxed":"l_Lean_Meta_registerInstance___boxed","by_library":{"Lean":3,"Mathlib":1},"decl":"Lean.Meta.registerInstance","form":"call","modules":4,"references":4,"symbol":"l_Lean_Meta_registerInstance"}
+]}

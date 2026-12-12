@@ -1,0 +1,6 @@
+{"module": "Lean.Meta.Sym.Apply", "symbols": [
+{"boxed":null,"by_library":{"Lean":7},"decl":"Lean.Meta.Sym.Apply","form":"init","modules":7,"references":7,"symbol":"initialize_Lean_Meta_Sym_Apply"},
+{"boxed":"l_Lean_Meta_Sym_BackwardRule_apply___boxed","by_library":{"Lean":6},"decl":"Lean.Meta.Sym.BackwardRule.apply","form":"call","modules":4,"references":6,"symbol":"l_Lean_Meta_Sym_BackwardRule_apply"},
+{"boxed":"l_Lean_Meta_Sym_mkBackwardRuleFromDecl___boxed","by_library":{"Lean":13},"decl":"Lean.Meta.Sym.mkBackwardRuleFromDecl","form":"call","modules":2,"references":13,"symbol":"l_Lean_Meta_Sym_mkBackwardRuleFromDecl"},
+{"boxed":"l_Lean_Meta_Sym_mkBackwardRuleFromExpr___boxed","by_library":{"Lean":5},"decl":"Lean.Meta.Sym.mkBackwardRuleFromExpr","form":"call","modules":3,"references":5,"symbol":"l_Lean_Meta_Sym_mkBackwardRuleFromExpr"}
+]}

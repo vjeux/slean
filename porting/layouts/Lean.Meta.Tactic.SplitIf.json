@@ -1,0 +1,4 @@
+{"module": "Lean.Meta.Tactic.SplitIf", "types": [
+{"ctors":[{"built_by":{"Lean.Meta.Tactic.SplitIf":2},"ctor":"Lean.Meta.FindSplitImpl.Context.mk","field_reads":{"exceptionSet":{"Lean.Meta.Tactic.SplitIf":1},"kind":{"Lean.Meta.Tactic.SplitIf":1}},"fields":["exceptionSet","kind"],"matched_by":{"Lean.Meta.Tactic.SplitIf":1}}],"type":"Lean.Meta.FindSplitImpl.Context"},
+{"ctors":[{"built_by":{"Lean.Meta.Tactic.Split":2},"ctor":"Lean.Meta.SplitKind.both","field_reads":{},"fields":[],"matched_by":{"Lean.Meta.Tactic.SplitIf":2}},{"built_by":{"Lean.Meta.Tactic.SplitIf":1},"ctor":"Lean.Meta.SplitKind.ite","field_reads":{},"fields":[],"matched_by":{"Lean.Meta.Tactic.SplitIf":1}},{"built_by":{"Lean.Meta.Tactic.Split":1},"ctor":"Lean.Meta.SplitKind.match","field_reads":{},"fields":[],"matched_by":{"Lean.Meta.Tactic.SplitIf":1}}],"type":"Lean.Meta.SplitKind"}
+]}

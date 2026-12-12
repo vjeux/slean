@@ -1,0 +1,32 @@
+[package]
+name = "slean-leanchecker-bin"
+description = "slean's `leanchecker` binary, over slean-leanchecker: a package of its own, so that the link arguments `cargo xtask slean` writes relink it without rebuilding slean-leanchecker's library"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[[bin]]
+name = "leanchecker"
+path = "src/main.rs"
+
+[dependencies]
+slean-leanchecker = { path = "../slean-leanchecker" }
+slean-frontend = { path = "../slean-frontend" }
+slean-leanexport = { path = "../slean-leanexport" }
+slean-lake = { path = "../slean-lake" }
+slean-leanobj = { path = "../slean-leanobj" }
+slean-panic = { path = "../slean-panic" }
+slean-ir = { path = "../slean-ir" }
+slean-rt = { path = "../slean-rt" }
+lean-obj = { path = "../lean-obj" }
+lean-types = { path = "../lean-types" }
+slean-coverage = { path = "../slean-coverage", optional = true }
+
+[features]
+# The same features as slean-leanchecker's, which `cargo xtask slean` builds every toolchain package
+# with.
+slean-runtime = ["slean-leanchecker/slean-runtime", "slean-rt/lean-lib"]
+coverage = ["slean-leanchecker/coverage", "dep:slean-coverage"]
+memcheck = ["slean-runtime", "slean-leanchecker/memcheck"]
+asan = ["memcheck", "slean-leanchecker/asan"]
