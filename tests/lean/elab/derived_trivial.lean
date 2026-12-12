@@ -46,3 +46,7 @@ structures extending them, whose flattened fields are read through the parent's 
 #eval toJson ({ sessionId := 12345678901234567890 } : Lsp.RpcConnected)
 #eval (fromJson? (toJson ({ sessionId := 7 } : Lsp.RpcConnected)) : Except String Lsp.RpcConnected).map (·.sessionId)
 #eval toJson ({ prepareProvider := false } : Lsp.RenameOptions)
+-- A structure extending a one-field structure with no field of its own: the parent's field's JSON.
+#eval toJson ({} : Lsp.DocumentColorOptions)
+#eval (fromJson? (Json.mkObj [("workDoneProgress", true)]) : Except String Lsp.DocumentColorOptions).map toJson
+#eval (fromJson? (Json.mkObj [("workDoneProgress", 1)]) : Except String Lsp.DocumentColorOptions).map toJson

@@ -368,7 +368,17 @@ impl TypeDb {
                 ));
         }
         for name in trivial {
-            let Some(rust) = self.trivial_field_rust(name) else {
+            // A structure extending such a structure with no field of its own
+            // (`DocumentColorOptions`): its JSON is the parent's field's (`trivial_json`).
+            let parent_json = self
+                .trivial_field_rust(name)
+                .is_none()
+                .then(|| self.trivial_json(name))
+                .flatten();
+            let Some(rust) = self
+                .trivial_field_rust(name)
+                .or(parent_json.as_ref().map(|(_, r, _)| *r))
+            else {
                 continue;
             };
             let Some(classes) = self.derived.get(name) else {
@@ -415,16 +425,22 @@ impl TypeDb {
                 // A structure over a scalar with JSON base impls: its one field's property.
                 let json = (*c == "ToJson" || *c == "FromJson")
                     && matches!(rust, "bool" | "u64" | "usize");
+                if parent_json.is_some() && !json {
+                    continue;
+                }
                 if *c == "BEq" || *c == "Hashable" || json {
-                    let field = self
-                        .inductive(name)
-                        .and_then(|ind| {
-                            let t = &self.trivial[name];
-                            self.ctor_fields(&ind, &t.ctor)
-                                .get(t.field_idx as usize)
-                                .map(|(n, _)| n.clone())
-                        })
-                        .unwrap_or_default();
+                    let field = match &parent_json {
+                        Some((_, _, f)) => f.clone(),
+                        None => self
+                            .inductive(name)
+                            .and_then(|ind| {
+                                let t = &self.trivial[name];
+                                self.ctor_fields(&ind, &t.ctor)
+                                    .get(t.field_idx as usize)
+                                    .map(|(n, _)| n.clone())
+                            })
+                            .unwrap_or_default(),
+                    };
                     derive_emitted.push((
                         name.clone(),
                         // `trivial:<field type>|<view type>|<field>`: a type with a view wraps the

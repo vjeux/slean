@@ -7516,7 +7516,13 @@ pub mod kinds {
     #[lean(field = "item", get = item, ty = crate::lean::data::lsp::language_features::CallHierarchyItem)]
     #[lean(mk = <crate::lean::data::lsp::language_features::CallHierarchyIncomingCallsParams as crate::lean::data::lsp::language_features::CallHierarchyIncomingCallsParamsApi>::mk(item))]
     pub struct CallHierarchyIncomingCallsParams;
-    #[derive(lean_derive::ToJson, lean_derive::FromJson, lean_derive::Inhabited)]
+    #[derive(
+        lean_derive::ToJson,
+        lean_derive::FromJson,
+        lean_derive::BEq,
+        lean_derive::Hashable,
+        lean_derive::Inhabited,
+    )]
     #[lean(default = <crate::lean::data::lsp::language_features::CallHierarchyItem as crate::lean::data::lsp::language_features::CallHierarchyItemApi>::mk(lean_obj::LString::new(""), <crate::lean::data::lsp::language_features::SymbolKind as crate::derive::Inhabited>::default_value(), <crate::Option<lean_obj::LArray<crate::lean::data::lsp::language_features::SymbolTag>> as crate::OptionApi<_>>::none(), <crate::Option<lean_obj::LString> as crate::OptionApi<_>>::none(), lean_obj::LString::new(""), <crate::lean::data::lsp::basic_aux::Range as crate::derive::Inhabited>::default_value(), <crate::lean::data::lsp::basic_aux::Range as crate::derive::Inhabited>::default_value(), <crate::Option<crate::lean::data::json::basic::Json> as crate::OptionApi<_>>::none()))]
     #[lean(name = "Lean.Lsp.CallHierarchyItem", rust = crate::lean::data::lsp::language_features::CallHierarchyItem, structure)]
     #[lean(field = "name", get = name, ty = lean_obj::LString)]
@@ -7527,6 +7533,14 @@ pub mod kinds {
     #[lean(field = "range", get = range, ty = crate::lean::data::lsp::basic_aux::Range)]
     #[lean(field = "selectionRange", get = selection_range, ty = crate::lean::data::lsp::basic_aux::Range)]
     #[lean(field = "data?", get = data_q, ty = crate::Option<crate::lean::data::json::basic::Json>)]
+    #[lean(raw = name)]
+    #[lean(raw = kind)]
+    #[lean(raw = tags_q)]
+    #[lean(raw = detail_q)]
+    #[lean(raw = uri)]
+    #[lean(raw = range)]
+    #[lean(raw = selection_range)]
+    #[lean(raw = data_q)]
     #[lean(mk = <crate::lean::data::lsp::language_features::CallHierarchyItem as crate::lean::data::lsp::language_features::CallHierarchyItemApi>::mk(name, kind, tags_q, detail_q, uri, range, selection_range, data_q))]
     pub struct CallHierarchyItem;
     #[derive(lean_derive::ToJson, lean_derive::FromJson, lean_derive::Inhabited)]
@@ -7564,7 +7578,9 @@ pub mod kinds {
     #[lean(ctor = "const", variant = Const, mk = <crate::lean::data::lsp::language_features::CompletionIdentifier as crate::lean::data::lsp::language_features::CompletionIdentifierApi>::r#const(decl_name), fields(decl_name: crate::init::prelude::Name = "declName"))]
     #[lean(ctor = "fvar", variant = Fvar, mk = <crate::lean::data::lsp::language_features::CompletionIdentifier as crate::lean::data::lsp::language_features::CompletionIdentifierApi>::fvar(id), fields(id: crate::lean::expr::FVarId = "id"))]
     pub struct CompletionIdentifier;
-    #[derive(lean_derive::ToJson, lean_derive::FromJson, lean_derive::Inhabited)]
+    #[derive(
+        lean_derive::ToJson, lean_derive::FromJson, lean_derive::Hashable, lean_derive::Inhabited,
+    )]
     #[lean(default = <crate::lean::data::lsp::language_features::CompletionItem as crate::lean::data::lsp::language_features::CompletionItemApi>::mk(lean_obj::LString::new(""), <crate::Option<lean_obj::LString> as crate::OptionApi<_>>::none(), <crate::Option<crate::lean::data::lsp::basic::MarkupContent> as crate::OptionApi<_>>::none(), <crate::Option<crate::Boxed<crate::lean::data::lsp::language_features::CompletionItemKind>> as crate::OptionApi<_>>::none(), <crate::Option<crate::lean::data::lsp::language_features::InsertReplaceEdit> as crate::OptionApi<_>>::none(), <crate::Option<lean_obj::LString> as crate::OptionApi<_>>::none(), <crate::Option<crate::lean::data::json::basic::Json> as crate::OptionApi<_>>::none(), <crate::Option<lean_obj::LArray<crate::lean::data::lsp::language_features::CompletionItemTag>> as crate::OptionApi<_>>::none()))]
     #[lean(name = "Lean.Lsp.CompletionItem", rust = crate::lean::data::lsp::language_features::CompletionItem, structure)]
     #[lean(field = "label", get = label, ty = lean_obj::LString)]
@@ -7575,6 +7591,14 @@ pub mod kinds {
     #[lean(field = "sortText?", get = sort_text_q, ty = crate::Option<lean_obj::LString>)]
     #[lean(field = "data?", get = data_q, ty = crate::Option<crate::lean::data::json::basic::Json>)]
     #[lean(field = "tags?", get = tags_q, ty = crate::Option<lean_obj::LArray<crate::lean::data::lsp::language_features::CompletionItemTag>>)]
+    #[lean(raw = label)]
+    #[lean(raw = detail_q)]
+    #[lean(raw = documentation_q)]
+    #[lean(raw = kind_q)]
+    #[lean(raw = text_edit_q)]
+    #[lean(raw = sort_text_q)]
+    #[lean(raw = data_q)]
+    #[lean(raw = tags_q)]
     #[lean(mk = <crate::lean::data::lsp::language_features::CompletionItem as crate::lean::data::lsp::language_features::CompletionItemApi>::mk(label, detail_q, documentation_q, kind_q, text_edit_q, sort_text_q, data_q, tags_q))]
     pub struct CompletionItem;
     #[derive(lean_derive::Hashable, lean_derive::Repr, lean_derive::Inhabited)]

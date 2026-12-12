@@ -38,6 +38,8 @@ const HAND_BASE: &[(&str, &[&str])] = &[
     ("init::prelude::PosRaw", &["BEq", "Repr"]),
     ("init::system::file_path::FilePath", &["Repr"]),
     ("lean::data::json_rpc::RequestID", &["ToJson", "FromJson"]),
+    ("lean::data::json::basic::Json", &["BEq", "Hashable"]),
+    ("lean::data::json::basic::JsonNumber", &["BEq"]),
     (
         "lean::data::lsp::diagnostics::DiagnosticCode",
         &["ToJson", "FromJson"],

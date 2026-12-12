@@ -1052,14 +1052,29 @@ pub mod kinds {
     #[lean(raw = method)]
     #[lean(raw = param)]
     pub struct Notification<T0>(core::marker::PhantomData<fn() -> (T0,)>);
+    #[derive(lean_derive::BEq)]
+    #[lean(name = "Lean.JsonRpc.Request", rust = crate::lean::data::json_rpc::Request<T0>, structure)]
+    #[lean(raw = id)]
+    #[lean(raw = method)]
+    #[lean(raw = param)]
     pub struct Request<T0>(core::marker::PhantomData<fn() -> (T0,)>);
-    #[derive(lean_derive::Hashable, lean_derive::Inhabited)]
+    #[derive(lean_derive::BEq, lean_derive::Hashable, lean_derive::Inhabited)]
     #[lean(default = <crate::lean::data::json_rpc::RequestID as crate::lean::data::json_rpc::RequestIDApi>::str(lean_obj::LString::new("")))]
     #[lean(name = "Lean.JsonRpc.RequestID", rust = crate::lean::data::json_rpc::RequestID, inductive)]
     #[lean(ctor = "str", variant = Str, mk = <crate::lean::data::json_rpc::RequestID as crate::lean::data::json_rpc::RequestIDApi>::str(s), fields(s: lean_obj::LString = "s"))]
     #[lean(ctor = "num", variant = Num, mk = <crate::lean::data::json_rpc::RequestID as crate::lean::data::json_rpc::RequestIDApi>::num(n), fields(n: crate::lean::data::json::basic::JsonNumber = "n"))]
     #[lean(ctor = "null", variant = Null, mk = <crate::lean::data::json_rpc::RequestID as crate::lean::data::json_rpc::RequestIDApi>::null(), fields())]
     pub struct RequestID;
+    #[derive(lean_derive::BEq)]
+    #[lean(name = "Lean.JsonRpc.Response", rust = crate::lean::data::json_rpc::Response<T0>, structure)]
+    #[lean(raw = id)]
+    #[lean(raw = result)]
     pub struct Response<T0>(core::marker::PhantomData<fn() -> (T0,)>);
+    #[derive(lean_derive::BEq)]
+    #[lean(name = "Lean.JsonRpc.ResponseError", rust = crate::lean::data::json_rpc::ResponseError<T0>, structure)]
+    #[lean(raw = id)]
+    #[lean(raw = code)]
+    #[lean(raw = message)]
+    #[lean(raw = data_q)]
     pub struct ResponseError<T0>(core::marker::PhantomData<fn() -> (T0,)>);
 }

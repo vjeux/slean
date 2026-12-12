@@ -45,3 +45,13 @@ def ih : Lsp.InlayHint := { position := ⟨0, 1⟩, label := .parts #[{ value :=
 #eval (fromJson? (toJson ih) : Except String Lsp.InlayHint).map toJson
 #eval (fromJson? ((toJson ih).setObjVal! "label" 5) : Except String Lsp.InlayHint).map toJson
 #eval (fromJson? ((toJson ih).setObjVal! "kind" 3) : Except String Lsp.InlayHint).map toJson
+-- `Json`'s and `JsonNumber`'s hand-written `BEq`/`Hashable` as fields (CallHierarchyItem's `data?`, CancelParams' RequestID).
+def r : Lsp.Range := ⟨⟨1, 2⟩, ⟨3, 4⟩⟩
+def c (d : Option Json) : Lsp.CallHierarchyItem := { name := "f", kind := .function, uri := "u", range := r, selectionRange := r, data? := d }
+#eval hash (c none)
+#eval hash (c (some (Json.mkObj [("a", 1), ("b", "x"), ("c", Json.arr #[true, Json.null, Json.num ⟨25, 1⟩])])))
+#eval c (some (Json.mkObj [("a", 1), ("b", "x")])) == c (some (Json.mkObj [("b", "x"), ("a", 1)]))
+#eval c (some (Json.mkObj [("a", 1)])) == c (some (Json.mkObj [("a", 1), ("b", "x")]))
+#eval c (some (Json.num ⟨10, 1⟩)) == c (some (Json.num ⟨1, 0⟩))
+#eval ({ id := .num 5 } : Lsp.CancelParams) == { id := .num 5 }
+#eval ({ id := .str "a" } : Lsp.CancelParams) == { id := .num 5 }
