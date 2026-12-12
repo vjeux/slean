@@ -11,9 +11,12 @@ use super::snapshots::ProofSnapshot;
 use super::tactic::{Step, StepData, compute_step, emit_step};
 use super::{State, Uncaught, error_value, mk_obj};
 use lean_obj::{LArray, LString, Nat, Obj, Shared, Value};
+use lean_types::OptionApi as _;
+use lean_types::init::prelude::ExceptView;
 use lean_types::lean::data::json::basic::{Json, JsonApi, JsonView};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 
 /// The extension fields of a request (its `slean` object).
 #[derive(Clone, Default)]
@@ -22,10 +25,12 @@ pub struct Ext {
     pub tactics: Option<Vec<String>>,
     /// FR8: the commands of a command batch (each a `REPL.Command` object).
     pub commands: Option<Vec<Json>>,
+    /// FR9: the time limit of the request (or of each item of a batch), in milliseconds.
+    pub timeout_ms: Option<u64>,
 }
 
 /// The fields `slean` may hold.
-const KNOWN: &[&str] = &["tactics", "commands"];
+const KNOWN: &[&str] = &["tactics", "commands", "timeoutMs"];
 
 /// The request's `slean` object: `None` when it has none (or `null`); an error for anything
 /// but an object of known fields.
@@ -57,6 +62,17 @@ pub fn parse_ext(j: &Json) -> Result<Option<Ext>, String> {
                     return Err("slean: `commands` must be an array of command objects".into());
                 };
                 ext.commands = Some(elems.iter().cloned().collect());
+            }
+            "timeoutMs" => {
+                let n = lean_calls::lean::data::json::basic::get_nat_q(v.clone());
+                let ms = match n.view() {
+                    ExceptView::Ok { a0 } => a0.to_u64(),
+                    _ => None,
+                };
+                match ms {
+                    Some(ms) => ext.timeout_ms = Some(ms),
+                    None => return Err("slean: `timeoutMs` must be a natural number".into()),
+                }
             }
             other => {
                 return Err(format!(
@@ -199,27 +215,46 @@ impl SharedStep {
     }
 }
 
-/// A tactic batch's shared work: the proof state, the tactics, the next one to take, and each
-/// tactic's computed step.
+/// A tactic batch's shared work: the proof state, the tactics, each one's cancellation token
+/// (when the batch has a time limit), the next one to take, when each started, and each one's
+/// computed step.
 struct Batch {
     parent: SharedSnapshot,
     tactics: Vec<String>,
+    tokens: Vec<Option<Shared<lean_types::init::system::cancel_token::CancelToken>>>,
     next: AtomicUsize,
+    started: Mutex<Vec<Option<Instant>>>,
     results: Mutex<Vec<Option<SharedStep>>>,
 }
 
 impl Batch {
-    /// Takes tactics until none is left: each run from the proof state and its response
-    /// computed up to the ids.
+    /// Takes tactics until none is left: each run from the proof state (with its token in the
+    /// core context, so that the elaborator stops when it is set) and its response computed up
+    /// to the ids.
     fn drain(&self) {
+        use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
         loop {
             let k = self.next.fetch_add(1, Ordering::SeqCst);
             if k >= self.tactics.len() {
                 return;
             }
+            self.started.lock().unwrap_or_else(|e| e.into_inner())[k] = Some(Instant::now());
             let p = self.parent.get();
-            let step = match p.run_string(&self.tactics[k]) {
-                Ok(p2) => compute_step(p2, Some(&p)),
+            let mut run_from = p.clone();
+            if let Some(tk) = &self.tokens[k] {
+                let cold = run_from
+                    .core_context
+                    .to_cold()
+                    .clone()
+                    .with_cancel_tk_q(lean_types::Option::some(tk.get().clone()));
+                run_from.core_context = run_from.core_context.clone().with_to_cold(cold);
+            }
+            let step = match run_from.run_string(&self.tactics[k]) {
+                Ok(mut p2) => {
+                    // The new proof state keeps the parent's context, without the token.
+                    p2.core_context = p.core_context.clone();
+                    compute_step(p2, Some(&p))
+                }
                 Err(e) => Step {
                     rec: vec![],
                     result: Err(Uncaught(e)),
@@ -234,41 +269,133 @@ impl Batch {
 /// `Task.Priority.max`: the batch runs on the pool's threads.
 const PRIO_MAX: usize = 8;
 
-/// FR7: each tactic run from proof state `i` on the task pool, then the responses in list
+/// How long a computation whose token was set may take to stop before it is abandoned (FR9).
+const STOP_GRACE: Duration = Duration::from_secs(1);
+
+/// How many computations were abandoned: they may still be running, so the process exits
+/// without waiting for its tasks (`exit_now`).
+static ABANDONED: AtomicUsize = AtomicUsize::new(0);
+
+/// Whether the session left computations running that the runtime would wait for at exit.
+pub fn abandoned() -> bool {
+    ABANDONED.load(Ordering::SeqCst) > 0
+}
+
+/// The answer to a request (or batch item) stopped at its time limit (FR9).
+pub fn timeout_value(limit_ms: u64) -> Json {
+    mk_obj(vec![
+        (
+            "message",
+            super::jstr(&format!(
+                "slean: the request ran longer than its time limit of {limit_ms} ms and was stopped"
+            )),
+        ),
+        ("slean", mk_obj(vec![("timeout", Json::bool(true))])),
+    ])
+}
+
+/// FR7, FR9: each tactic run from proof state `i` on the task pool, then the responses in list
 /// order, each as its own tactic-mode request would get it (`Lean error:` and the error for
-/// one that fails), the new proof states numbered in list order.
-pub fn run_tactic_batch(state: &mut State, i: usize, tactics: &[String]) -> Json {
+/// one that fails), the new proof states numbered in list order. With a time limit, a tactic
+/// still running when it is over is stopped through its cancellation token (abandoned if it does
+/// not stop within `STOP_GRACE`) and answered with `timeout_value`; it records nothing.
+pub fn tactic_batch_results(
+    state: &mut State,
+    i: usize,
+    tactics: &[String],
+    limit_ms: Option<u64>,
+) -> Vec<Json> {
     let n = tactics.len();
     let batch = Arc::new(Batch {
         parent: SharedSnapshot::new(&state.proof_states[i]),
         tactics: tactics.to_vec(),
+        tokens: (0..n)
+            .map(|_| limit_ms.map(|_| Shared::new(lean_calls::init::system::cancel_token::new())))
+            .collect(),
         next: AtomicUsize::new(0),
+        started: Mutex::new(vec![None; n]),
         results: Mutex::new((0..n).map(|_| None).collect()),
     });
     let workers = std::thread::available_parallelism()
         .map(|p| p.get())
         .unwrap_or(4)
-        .min(n);
-    let tasks: Vec<lean_types::Task<Obj>> = (0..workers)
-        .map(|_| {
-            let b = batch.clone();
-            let act = lean_obj::closure::Closure::from_fn(1, move |_world| {
-                b.drain();
-                lean_obj::closure::est_out(Ok::<Obj, Obj>(Obj::boxed(0)))
-            });
-            let t = lean_calls::init::system::io::io_as_task::<Obj>(
-                act.into_obj(),
-                Nat::small(PRIO_MAX),
-            );
-            lean_types::Task::from_obj(t.into_obj())
-        })
-        .collect();
-    for t in &tasks {
-        t.get();
+        .min(n.max(1));
+    let mut tasks: Vec<lean_types::Task<Obj>> = vec![];
+    let spawn = |b: Arc<Batch>| -> lean_types::Task<Obj> {
+        let act = lean_obj::closure::Closure::from_fn(1, move |_world| {
+            b.drain();
+            lean_obj::closure::est_out(Ok::<Obj, Obj>(Obj::boxed(0)))
+        });
+        let t =
+            lean_calls::init::system::io::io_as_task::<Obj>(act.into_obj(), Nat::small(PRIO_MAX));
+        lean_types::Task::from_obj(t.into_obj())
+    };
+    for _ in 0..workers {
+        tasks.push(spawn(batch.clone()));
+    }
+    let mut timed_out = vec![false; n];
+    match limit_ms {
+        None => {
+            for t in &tasks {
+                t.get();
+            }
+        }
+        Some(ms) => {
+            // Each tactic's clock starts when a worker takes it; past the limit its token is set,
+            // and past the grace it is abandoned (a new worker takes over the rest of the queue).
+            let limit = Duration::from_millis(ms);
+            let mut fired_at: Vec<Option<Instant>> = vec![None; n];
+            let mut abandoned = vec![false; n];
+            loop {
+                let finished: Vec<bool> = batch
+                    .results
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .iter()
+                    .map(Option::is_some)
+                    .collect();
+                if (0..n).all(|k| finished[k] || abandoned[k]) {
+                    break;
+                }
+                let starts = batch
+                    .started
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .clone();
+                for k in 0..n {
+                    if finished[k] || abandoned[k] {
+                        continue;
+                    }
+                    let Some(s) = starts[k] else { continue };
+                    match fired_at[k] {
+                        None if s.elapsed() >= limit => {
+                            if let Some(tk) = &batch.tokens[k] {
+                                lean_calls::init::system::cancel_token::set(tk.get());
+                            }
+                            fired_at[k] = Some(Instant::now());
+                            timed_out[k] = true;
+                        }
+                        Some(at) if at.elapsed() >= STOP_GRACE => {
+                            abandoned[k] = true;
+                            ABANDONED.fetch_add(1, Ordering::SeqCst);
+                            if batch.next.load(Ordering::SeqCst) < n {
+                                tasks.push(spawn(batch.clone()));
+                            }
+                        }
+                        _ => {}
+                    }
+                }
+                std::thread::sleep(Duration::from_millis(1));
+            }
+        }
     }
     let steps = std::mem::take(&mut *batch.results.lock().unwrap_or_else(|e| e.into_inner()));
     let mut results = vec![];
-    for s in steps {
+    for (k, s) in steps.into_iter().enumerate() {
+        if timed_out[k] {
+            results.push(timeout_value(limit_ms.unwrap_or(0)));
+            continue;
+        }
         let step = match s {
             Some(s) => s.get(),
             None => Step {
@@ -281,6 +408,17 @@ pub fn run_tactic_batch(state: &mut State, i: usize, tactics: &[String]) -> Json
             Err(Uncaught(e)) => error_value(&format!("Lean error:\n{e}")),
         });
     }
+    results
+}
+
+/// FR7: a tactic batch's response, `{"slean": {"results": […]}}`.
+pub fn run_tactic_batch(
+    state: &mut State,
+    i: usize,
+    tactics: &[String],
+    limit_ms: Option<u64>,
+) -> Json {
+    let results = tactic_batch_results(state, i, tactics, limit_ms);
     mk_obj(vec![(
         "slean",
         mk_obj(vec![("results", Json::arr(LArray::from_vec(results)))]),

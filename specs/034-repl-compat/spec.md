@@ -32,6 +32,8 @@ Most AI provers drive Lean through the community REPL (leanprover-community/repl
 
 *Command batch (FR8):* `{"slean": {"commands": [c₁, …, cₖ]}}`, each `cᵢ` a command request object (`cmd`, `env`, and the options), is answered with `{"slean": {"results": [r₁, …, rₖ]}}`, each `rᵢ` the response `cᵢ` would get as its own request, the new environments and proof states numbered as if the k requests had come one after the other in list order. The items run in parallel except one naming an environment that an earlier item of the batch makes, which runs once that item is recorded. An item that is not a command object gets the reference's decoding message as its result, and an item whose own request would end the session gets `{"message": "uncaught exception: …"}` instead.
 
+*Time limit (FR9):* `"slean": {"timeoutMs": t}` on a tactic request, or on a tactic batch for each of its tactics, stops a tactic still running after t milliseconds (through the cancellation token of its core context; one that does not stop within a second is abandoned and keeps its thread) and answers it with `{"message": "slean: the request ran longer than its time limit of t ms and was stopped", "slean": {"timeout": true}}`; it records nothing, so later requests see the ids they would see without it. On commands it is not available yet and gets `{"message": "slean: …"}`.
+
 ## Verification plan
 
 | Req | Verification | Level |
@@ -44,7 +46,7 @@ Most AI provers drive Lean through the community REPL (leanprover-community/repl
 | FR6 | TODO | integration |
 | FR7 | `xtask repl diff --suites extensions` (each batch result against its tactic sent alone to the reference, and the ids after the batch) | integration |
 | FR8 | `xtask repl diff --suites extensions` (each batch result against its command sent alone to the reference, an item on an environment of the batch, and the ids after the batch) | integration |
-| FR9 | TODO | integration |
+| FR9 | `xtask repl diff --suites extensions` (a tactic of seconds given 300 ms, alone and in a batch, the ids after it, the session time); commands to come | integration |
 | FR10 | TODO | integration |
 | FR11 | TODO | integration |
 

@@ -68,6 +68,13 @@ pub enum Input {
     TacticBatch {
         proof_state: Nat,
         tactics: Vec<String>,
+        limit_ms: Option<u64>,
+    },
+    /// spec 034 FR9: a tactic request with a time limit (`slean.timeoutMs`).
+    LimitedProofStep {
+        proof_state: Nat,
+        tactic: String,
+        limit_ms: u64,
     },
     /// spec 034 FR8: commands checked together (`slean.commands`), each item a `REPL.Command`.
     CommandBatch(Vec<Json>),
@@ -166,15 +173,23 @@ pub fn parse(query: &str) -> Result<Input, Uncaught> {
     };
     // The extensions first (spec 034 FR4): a request with a `slean` object is not a reference
     // request.
+    let mut limit: Option<u64> = None;
     match ext::parse_ext(&j) {
         Err(e) => return Ok(Input::ExtError(e)),
         Ok(Some(e)) => {
+            limit = e.timeout_ms;
             if e.tactics.is_some() && e.commands.is_some() {
                 return Ok(Input::ExtError(
                     "slean: a request is one batch, of `tactics` or of `commands`".into(),
                 ));
             }
             if let Some(items) = e.commands {
+                if e.timeout_ms.is_some() {
+                    return Ok(Input::ExtError(
+                        "slean: `timeoutMs` applies to tactic requests and tactic batches for now"
+                            .into(),
+                    ));
+                }
                 return Ok(Input::CommandBatch(items));
             }
             if let Some(tactics) = e.tactics {
@@ -186,6 +201,7 @@ pub fn parse(query: &str) -> Result<Input, Uncaught> {
                     Ok(proof_state) => Input::TacticBatch {
                         proof_state,
                         tactics,
+                        limit_ms: e.timeout_ms,
                     },
                     Err(_) => Input::ExtError(
                         "slean: a tactic batch needs `proofState`, a natural number".into(),
@@ -260,7 +276,26 @@ pub fn parse(query: &str) -> Result<Input, Uncaught> {
     let mut last = String::new();
     for d in decoders {
         match d() {
-            Ok(i) => return Ok(i),
+            Ok(i) => {
+                return Ok(match (limit, i) {
+                    (None, i) => i,
+                    (
+                        Some(limit_ms),
+                        Input::ProofStep {
+                            proof_state,
+                            tactic,
+                        },
+                    ) => Input::LimitedProofStep {
+                        proof_state,
+                        tactic,
+                        limit_ms,
+                    },
+                    (Some(_), _) => Input::ExtError(
+                        "slean: `timeoutMs` applies to tactic requests and tactic batches for now"
+                            .into(),
+                    ),
+                });
+            }
             Err(e) => last = e,
         }
     }
@@ -350,9 +385,22 @@ pub fn run_input(state: &mut State, input: Input) -> Result<Json, Uncaught> {
         Input::TacticBatch {
             proof_state,
             tactics,
+            limit_ms,
         } => match index(&proof_state, state.proof_states.len()) {
             None => Ok(error_value("Unknown proof state.")),
-            Some(i) => Ok(ext::run_tactic_batch(state, i, &tactics)),
+            Some(i) => Ok(ext::run_tactic_batch(state, i, &tactics, limit_ms)),
+        },
+        Input::LimitedProofStep {
+            proof_state,
+            tactic,
+            limit_ms,
+        } => match index(&proof_state, state.proof_states.len()) {
+            None => Ok(error_value("Unknown proof state.")),
+            Some(i) => Ok(
+                ext::tactic_batch_results(state, i, &[tactic], Some(limit_ms))
+                    .pop()
+                    .expect("one result"),
+            ),
         },
         Input::ExtError(e) => Ok(error_value(&e)),
         Input::CommandBatch(items) => Ok(ext::run_command_batch(state, &items)),
@@ -482,9 +530,20 @@ fn repl_main(_args: Obj) -> Result<Obj, Obj> {
     let mut r = stdin.lock();
     let mut state = State::default();
     match repl_loop(&mut r, &mut state) {
+        Ok(()) if ext::abandoned() => {
+            // A computation stopped at its time limit that never stopped is still running; the
+            // runtime would wait for it at exit (spec 034 FR9).
+            let _ = std::io::stdout().flush();
+            std::process::exit(0)
+        }
         Ok(()) => Ok(Obj::boxed(0)),
         Err(Uncaught(msg)) => {
             let _ = std::io::stdout().flush();
+            if ext::abandoned() {
+                // As the runtime reports it, without waiting for the abandoned computations.
+                eprintln!("uncaught exception: {msg}");
+                std::process::exit(1)
+            }
             Err(lean_calls::init::system::io_error::user_error(LString::new(&msg)).into_obj())
         }
     }
