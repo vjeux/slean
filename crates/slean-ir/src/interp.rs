@@ -383,19 +383,74 @@ fn jit_threshold() -> u32 {
     })
 }
 
-/// The native code of a function compiled just in time, as the interpreter calls it.
+/// The native code of a function compiled just in time, as the interpreter calls it: through its
+/// boxed wrapper, or its own entry when that takes and returns objects only ([`call_native`]
+/// boxes every argument). Without either, the interpreter runs the function itself.
 fn jit_native(code: &Code) -> Option<Native> {
     let j = (*code.jit.get()?)?;
-    Some(match j.boxed {
-        Some(b) => Native {
+    match j.boxed {
+        Some(b) => Some(Native {
             addr: b as *mut c_void,
             boxed: true,
-        },
-        None => Native {
-            addr: j.unboxed as *mut c_void,
-            boxed: false,
-        },
-    })
+        }),
+        None if !code.ret.is_scalar() && !code.params.iter().any(|p| p.ty.is_scalar()) => {
+            Some(Native {
+                addr: j.unboxed as *mut c_void,
+                boxed: false,
+            })
+        }
+        None => None,
+    }
+}
+
+#[cfg(test)]
+mod jit_native_tests {
+    use crate::code::JitCode;
+    use crate::types::{Decl, IrType, Param};
+
+    fn code(params: &[IrType], ret: IrType, jit: JitCode) -> crate::code::Code {
+        let params = params
+            .iter()
+            .enumerate()
+            .map(|(i, ty)| Param {
+                x: i as u32,
+                borrow: false,
+                ty: ty.clone(),
+            })
+            .collect();
+        let d = Decl::Extern {
+            name: crate::name::Name::from_dotted("jitNativeTest.f"),
+            params,
+            ty: ret,
+            ext: Vec::new(),
+        };
+        let c = crate::code::compile(&d).unwrap();
+        c.jit.set(Some(jit)).unwrap();
+        c
+    }
+
+    /// spec 015 FR10: the interpreter enters a compiled function through its boxed wrapper, or
+    /// through its own entry only when that takes and returns objects: with an unboxed parameter
+    /// or result and no wrapper compiled, it runs the function itself.
+    #[test]
+    fn compiled_code_is_entered_with_boxed_arguments_only() {
+        let unboxed_only = JitCode {
+            unboxed: 0x1000,
+            boxed: None,
+        };
+        let o = || IrType::Object;
+        let objects = code(&[o(), o()], o(), unboxed_only);
+        let n = super::jit_native(&objects).unwrap();
+        assert!(!n.boxed && n.addr as usize == 0x1000);
+        assert!(super::jit_native(&code(&[o(), IrType::UInt8], o(), unboxed_only)).is_none());
+        assert!(super::jit_native(&code(&[o()], IrType::Float, unboxed_only)).is_none());
+        let wrapped = JitCode {
+            unboxed: 0x1000,
+            boxed: Some(0x2000),
+        };
+        let n = super::jit_native(&code(&[IrType::UInt8], IrType::UInt8, wrapped)).unwrap();
+        assert!(n.boxed && n.addr as usize == 0x2000);
+    }
 }
 
 /// A native symbol: its address, and whether it is the boxed version where the IR uses the
