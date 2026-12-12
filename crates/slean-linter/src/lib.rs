@@ -15,6 +15,7 @@ pub mod builtin;
 pub mod check_univs;
 pub mod code_quality_frontend;
 pub mod coe;
+pub mod compiler_ir_startup;
 pub mod constants;
 pub mod constructor_as_variable;
 pub mod def_prop;
