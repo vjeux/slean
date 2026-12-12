@@ -735,6 +735,8 @@ Lean.PrettyPrinter.Delaborator = module
 
 
 # ---- generated constants: `cargo xtask abi-gen --constants` (spec 016 FR46); do not edit ----
+# pending (generated constants, off until their landing gate): Lean.ParserCompiler.instInhabitedCombinatorAttribute = gen_constants::c_l_lean_parsercompiler_instinhabitedcombinatorattribute
+# pending (generated constants, off until their landing gate): Lean.ParserCompiler.instInhabitedCombinatorAttribute.default = gen_constants::c_l_lean_parsercompiler_instinhabitedcombinatorattribute_default
 # pending (generated constants, off until their landing gate): Lean.ParserCompiler.registerCombinatorAttribute._auto_1 = gen_constants::c_l_lean_parsercompiler_registercombinatorattribute_auto_1
 Lean.PrettyPrinter.Delaborator.attrApp_delab_ = gen_constants::c_l_lean_prettyprinter_delaborator_attrapp_delab
 # pending (generated constants, off until their landing gate): Lean.PrettyPrinter.Delaborator.instAlternativeDelabM = gen_constants::c_l_lean_prettyprinter_delaborator_instalternativedelabm

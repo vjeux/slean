@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 24c64a74702208a7
+//! ports.txt fingerprint: b92edef8614ef83e
 
 lean_obj::export! {
     module lean_docstring_extension = "Lean.DocString.Extension";
@@ -3677,6 +3677,14 @@ lean_obj::export! {
     global l_Lean_Parser_instInhabitedError_default = crate::derived::lean_parser_inst_inhabited_error_default;
     global l_Lean_Parser_instInhabitedFirstTokens = crate::derived::lean_parser_inst_inhabited_first_tokens;
     global l_Lean_Parser_instInhabitedFirstTokens_default = crate::derived::lean_parser_inst_inhabited_first_tokens_default;
+    port "Lean.Parser.instInhabitedParserInfo.default._lam_0" = crate::derived::lean_parser_inst_inhabited_parser_info_default_lam_0 {
+        fn l_Lean_Parser_instInhabitedParserInfo_default___lam__0(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Parser_instInhabitedParserInfo_default___lam__0___boxed;
+    }
+    port "Lean.Parser.instInhabitedParserInfo.default._lam_1" = crate::derived::lean_parser_inst_inhabited_parser_info_default_lam_1 {
+        fn l_Lean_Parser_instInhabitedParserInfo_default___lam__1(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Parser_instInhabitedParserInfo_default___lam__1___boxed;
+    }
     port "Lean.Parser.adaptCacheableContext" = crate::safe::entries::adapt_cacheable_context {
         fn l_Lean_Parser_adaptCacheableContext(x0: lean_obj::Obj, x1: lean_types::lean::parser::types::Parser) -> lean_types::lean::parser::types::Parser;
     }
@@ -3952,6 +3960,12 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    pending lean_docstring_parser_pending;
+    global l_Lean_Doc_Parser_instInhabitedInlineCtxt = crate::gen_constants::c_l_lean_doc_parser_instinhabitedinlinectxt;
+    global l_Lean_Doc_Parser_instInhabitedInlineCtxt_default = crate::gen_constants::c_l_lean_doc_parser_instinhabitedinlinectxt_default;
+}
+
+lean_obj::export! {
     pending lean_parser_extension_pending;
     global l_Lean_Parser_ParserExtension_instInhabitedEntry = crate::derived::lean_parser_parser_extension_inst_inhabited_entry;
     global l_Lean_Parser_ParserExtension_instInhabitedEntry_default = crate::derived::lean_parser_parser_extension_inst_inhabited_entry_default;
@@ -3964,6 +3978,14 @@ lean_obj::export! {
     global l_Lean_Parser_registerBuiltinDynamicParserAttribute___auto__1 = crate::gen_constants::c_l_lean_parser_registerbuiltindynamicparserattribute_auto_1;
     global l_Lean_Parser_registerBuiltinParserAttribute___auto__1 = crate::gen_constants::c_l_lean_parser_registerbuiltinparserattribute_auto_1;
     global l_Lean_Parser_registerParserCategory___auto__1 = crate::gen_constants::c_l_lean_parser_registerparsercategory_auto_1;
+}
+
+lean_obj::export! {
+    pending lean_parser_types_pending;
+    global l_Lean_Parser_instInhabitedParser = crate::gen_constants::c_l_lean_parser_instinhabitedparser;
+    global l_Lean_Parser_instInhabitedParserInfo = crate::gen_constants::c_l_lean_parser_instinhabitedparserinfo;
+    global l_Lean_Parser_instInhabitedParserInfo_default = crate::gen_constants::c_l_lean_parser_instinhabitedparserinfo_default;
+    global l_Lean_Parser_instInhabitedParser_default = crate::gen_constants::c_l_lean_parser_instinhabitedparser_default;
 }
 
 lean_obj::export! {

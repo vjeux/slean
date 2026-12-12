@@ -6,6 +6,224 @@ lean_obj::import! {
     fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
     fn f_l_lean_name_mkstr2(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr2";
     fn f_l_lean_name_mkstr4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr4";
+    pap fn p_l_lean_elab_command_instinhabitedinductiveelabdescr_default_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Elab_Command_instInhabitedInductiveElabDescr_default___lam__0___boxed" / 9;
+    pap fn p_l_lean_elab_command_instinhabitedinductiveelabstep1_default_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Elab_Command_instInhabitedInductiveElabStep1_default___lam__0___boxed" / 10;
+    pap fn p_l_lean_elab_command_instinhabitedinductiveelabstep2_default_lam_0_boxed_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_Command_instInhabitedInductiveElabStep2_default___lam__0___boxed" / 8;
+    pap fn p_l_lean_elab_command_instinhabitedinductiveelabstep2_default_lam_1_boxed_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_Command_instInhabitedInductiveElabStep2_default___lam__1___boxed" / 11;
+    pap fn p_l_lean_elab_command_instinhabitedinductiveelabstep2_default_lam_2_boxed_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_Command_instInhabitedInductiveElabStep2_default___lam__2___boxed" / 7;
+    pap fn p_l_lean_elab_command_instinhabitedinductiveelabstep2_default_lam_4_boxed_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_Command_instInhabitedInductiveElabStep2_default___lam__4___boxed" / 10;
+}
+
+lean_obj::global! {
+    pub static G_L_LEAN_ELAB_INSTINHABITEDMODIFIERS_DEFAULT: lean_obj::Obj = "l_Lean_Elab_instInhabitedModifiers_default";
+}
+
+/// `Lean.Elab.Command.instInhabitedInductiveElabDescr`
+pub fn c_l_lean_elab_command_instinhabitedinductiveelabdescr() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        c_l_lean_elab_command_instinhabitedinductiveelabdescr_default_closed_0()
+    });
+    V.get().clone()
+}
+
+/// `Lean.Elab.Command.instInhabitedInductiveElabDescr.default`
+pub fn c_l_lean_elab_command_instinhabitedinductiveelabdescr_default() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        c_l_lean_elab_command_instinhabitedinductiveelabdescr_default_closed_0()
+    });
+    V.get().clone()
+}
+
+/// `Lean.Elab.Command.instInhabitedInductiveElabDescr.default._closed_0`
+pub fn c_l_lean_elab_command_instinhabitedinductiveelabdescr_default_closed_0() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        lean_obj::Value::into_obj(
+            p_l_lean_elab_command_instinhabitedinductiveelabdescr_default_lam_0_boxed_0(),
+        )
+    });
+    V.get().clone()
+}
+
+/// `Lean.Elab.Command.instInhabitedInductiveElabStep1`
+pub fn c_l_lean_elab_command_instinhabitedinductiveelabstep1() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| c_l_lean_elab_command_instinhabitedinductiveelabstep1_default());
+    V.get().clone()
+}
+
+/// `Lean.Elab.Command.instInhabitedInductiveElabStep1.default`
+pub fn c_l_lean_elab_command_instinhabitedinductiveelabstep1_default() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        c_l_lean_elab_command_instinhabitedinductiveelabstep1_default_closed_1()
+    });
+    V.get().clone()
+}
+
+/// `Lean.Elab.Command.instInhabitedInductiveElabStep1.default._closed_0`
+pub fn c_l_lean_elab_command_instinhabitedinductiveelabstep1_default_closed_0() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        lean_obj::Value::into_obj(
+            p_l_lean_elab_command_instinhabitedinductiveelabstep1_default_lam_0_boxed_0(),
+        )
+    });
+    V.get().clone()
+}
+
+/// `Lean.Elab.Command.instInhabitedInductiveElabStep1.default._closed_1`
+pub fn c_l_lean_elab_command_instinhabitedinductiveelabstep1_default_closed_1() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_elab_command_instinhabitedinductiveelabstep1_default_closed_0();
+        let x_2 = c_l_lean_elab_command_instinhabitedinductiveview_default();
+        lean_obj::Obj::new_ctor(0, [x_2.clone(), x_1.clone()], 0).finish()
+    });
+    V.get().clone()
+}
+
+/// `Lean.Elab.Command.instInhabitedInductiveElabStep2`
+pub fn c_l_lean_elab_command_instinhabitedinductiveelabstep2() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| c_l_lean_elab_command_instinhabitedinductiveelabstep2_default());
+    V.get().clone()
+}
+
+/// `Lean.Elab.Command.instInhabitedInductiveElabStep2.default`
+pub fn c_l_lean_elab_command_instinhabitedinductiveelabstep2_default() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        c_l_lean_elab_command_instinhabitedinductiveelabstep2_default_closed_4()
+    });
+    V.get().clone()
+}
+
+/// `Lean.Elab.Command.instInhabitedInductiveElabStep2.default._closed_0`
+pub fn c_l_lean_elab_command_instinhabitedinductiveelabstep2_default_closed_0() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = lean_obj::Obj::boxed(0);
+        lean_obj::Value::into_obj(
+            p_l_lean_elab_command_instinhabitedinductiveelabstep2_default_lam_0_boxed_1(
+                x_1.clone(),
+            ),
+        )
+    });
+    V.get().clone()
+}
+
+/// `Lean.Elab.Command.instInhabitedInductiveElabStep2.default._closed_1`
+pub fn c_l_lean_elab_command_instinhabitedinductiveelabstep2_default_closed_1() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_elab_command_instinhabitedinductiveelabstep2_default_closed_0();
+        lean_obj::Value::into_obj(
+            p_l_lean_elab_command_instinhabitedinductiveelabstep2_default_lam_1_boxed_1(
+                x_1.clone(),
+            ),
+        )
+    });
+    V.get().clone()
+}
+
+/// `Lean.Elab.Command.instInhabitedInductiveElabStep2.default._closed_2`
+pub fn c_l_lean_elab_command_instinhabitedinductiveelabstep2_default_closed_2() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = lean_obj::Obj::boxed(0);
+        lean_obj::Value::into_obj(
+            p_l_lean_elab_command_instinhabitedinductiveelabstep2_default_lam_2_boxed_1(
+                x_1.clone(),
+            ),
+        )
+    });
+    V.get().clone()
+}
+
+/// `Lean.Elab.Command.instInhabitedInductiveElabStep2.default._closed_3`
+pub fn c_l_lean_elab_command_instinhabitedinductiveelabstep2_default_closed_3() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = lean_obj::Obj::boxed(0);
+        lean_obj::Value::into_obj(
+            p_l_lean_elab_command_instinhabitedinductiveelabstep2_default_lam_4_boxed_1(
+                x_1.clone(),
+            ),
+        )
+    });
+    V.get().clone()
+}
+
+/// `Lean.Elab.Command.instInhabitedInductiveElabStep2.default._closed_4`
+pub fn c_l_lean_elab_command_instinhabitedinductiveelabstep2_default_closed_4() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_elab_command_instinhabitedinductiveelabstep2_default_closed_1();
+        let x_2 = c_l_lean_elab_command_instinhabitedinductiveelabstep2_default_closed_0();
+        let x_3 = c_l_lean_elab_command_instinhabitedinductiveelabstep2_default_closed_3();
+        let x_4 = c_l_lean_elab_command_instinhabitedinductiveelabstep2_default_closed_2();
+        let x_5 = lean_obj::Obj::boxed(0);
+        lean_obj::Obj::new_ctor(
+            0,
+            [
+                x_5.clone(),
+                x_4.clone(),
+                x_4.clone(),
+                x_3.clone(),
+                x_2.clone(),
+                x_1.clone(),
+            ],
+            0,
+        )
+        .finish()
+    });
+    V.get().clone()
+}
+
+/// `Lean.Elab.Command.instInhabitedInductiveView.default`
+pub fn c_l_lean_elab_command_instinhabitedinductiveview_default() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        c_l_lean_elab_command_instinhabitedinductiveview_default_closed_1()
+    });
+    V.get().clone()
+}
+
+/// `Lean.Elab.Command.instInhabitedInductiveView.default._closed_0`
+pub fn c_l_lean_elab_command_instinhabitedinductiveview_default_closed_0() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let _x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(0));
+        lean_obj::Value::into_obj(lean_obj::LArray::<lean_obj::Obj>::new())
+    });
+    V.get().clone()
+}
+
+/// `Lean.Elab.Command.instInhabitedInductiveView.default._closed_1`
+pub fn c_l_lean_elab_command_instinhabitedinductiveview_default_closed_1() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_elab_command_instinhabitedinductiveview_default_closed_0();
+        let x_2 = lean_obj::Obj::boxed(0);
+        let x_3 = lean_obj::Obj::boxed(0);
+        let x_4 = lean_obj::Obj::boxed(0);
+        let x_5 = 0u8;
+        let x_6 = G_L_LEAN_ELAB_INSTINHABITEDMODIFIERS_DEFAULT.get().clone();
+        let x_7 = lean_obj::Obj::boxed(0);
+        lean_obj::Obj::new_ctor(
+            0,
+            [
+                x_7.clone(),
+                x_7.clone(),
+                x_6.clone(),
+                x_4.clone(),
+                x_4.clone(),
+                x_3.clone(),
+                x_7.clone(),
+                x_2.clone(),
+                x_1.clone(),
+                x_1.clone(),
+                x_1.clone(),
+                x_2.clone(),
+                x_2.clone(),
+            ],
+            4,
+        )
+        .u8(0, x_5)
+        .u8(1, x_5)
+        .u8(2, x_5)
+        .u8(3, x_5)
+        .finish()
+    });
+    V.get().clone()
 }
 
 /// `Lean.Elab.Command.reprove`

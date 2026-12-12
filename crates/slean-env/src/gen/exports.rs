@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: a90cb8d2126a70c2
+//! ports.txt fingerprint: 5425328664ccaff4
 
 lean_obj::export! {
     module lean_adddecl = "Lean.AddDecl";
@@ -156,6 +156,26 @@ lean_obj::export! {
     global l_Lean_instBEqAttributeKind = crate::derived::lean_inst_beq_attribute_kind;
     global l_Lean_instInhabitedAttributeKind: u8 = crate::derived::lean_inst_inhabited_attribute_kind;
     global l_Lean_instInhabitedAttributeKind_default: u8 = crate::derived::lean_inst_inhabited_attribute_kind_default;
+    port "Lean.instInhabitedAttributeImpl.default._lam_0" = crate::derived::lean_inst_inhabited_attribute_impl_default_lam_0 {
+        fn l_Lean_instInhabitedAttributeImpl_default___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj, x2: u8, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: void) -> lean_obj::Obj;
+        boxed l_Lean_instInhabitedAttributeImpl_default___lam__0___boxed;
+    }
+    port "Lean.instInhabitedTagAttribute.default._lam_0" = crate::derived::lean_inst_inhabited_tag_attribute_default_lam_0 {
+        fn l_Lean_instInhabitedTagAttribute_default___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj, x2: void) -> lean_obj::Obj;
+        boxed l_Lean_instInhabitedTagAttribute_default___lam__0___boxed;
+    }
+    port "Lean.instInhabitedTagAttribute.default._lam_3" = crate::derived::lean_inst_inhabited_tag_attribute_default_lam_3 {
+        fn l_Lean_instInhabitedTagAttribute_default___lam__3(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_instInhabitedTagAttribute_default___lam__3___boxed;
+    }
+    port "Lean.instInhabitedTagAttribute.default._lam_2" = crate::derived::lean_inst_inhabited_tag_attribute_default_lam_2 {
+        fn l_Lean_instInhabitedTagAttribute_default___lam__2(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_instInhabitedTagAttribute_default___lam__2___boxed;
+    }
+    port "Lean.instInhabitedTagAttribute.default._lam_1" = crate::derived::lean_inst_inhabited_tag_attribute_default_lam_1 {
+        fn l_Lean_instInhabitedTagAttribute_default___lam__1(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_instInhabitedTagAttribute_default___lam__1___boxed;
+    }
     port "Lean.TagAttribute.hasTag" = crate::attributes::has_tag {
         fn l_Lean_TagAttribute_hasTag(x0: &lean_types::lean::attributes::TagAttribute, x1: lean_types::lean::environment::LeanEnvironment, x2: lean_types::init::prelude::Name) -> bool;
         boxed l_Lean_TagAttribute_hasTag___boxed;
@@ -4313,6 +4333,26 @@ lean_obj::export! {
     globals [l_Lean_ppExt, l_Lean_ppFnsRef, l_Lean_pp_raw, l_Lean_pp_rawOnError, l_Lean_pp_raw_maxDepth, l_Lean_pp_raw_showInfo];
     scalar_globals [];
     init_steps runtime [init l___private_Lean_Util_PPExt_0__Lean_initFn_00___x40_Lean_Util_PPExt_2520900279____hygCtx___hyg_4_ -> l_Lean_pp_raw, init l___private_Lean_Util_PPExt_0__Lean_initFn_00___x40_Lean_Util_PPExt_2448793243____hygCtx___hyg_4_ -> l_Lean_pp_raw_showInfo, init l___private_Lean_Util_PPExt_0__Lean_initFn_00___x40_Lean_Util_PPExt_3942376209____hygCtx___hyg_4_ -> l_Lean_pp_raw_maxDepth, init l___private_Lean_Util_PPExt_0__Lean_initFn_00___x40_Lean_Util_PPExt_3629515885____hygCtx___hyg_4_ -> l_Lean_pp_rawOnError, init l___private_Lean_Util_PPExt_0__Lean_initFn_00___x40_Lean_Util_PPExt_491208886____hygCtx___hyg_2_ -> l_Lean_ppFnsRef, init l___private_Lean_Util_PPExt_0__Lean_initFn_00___x40_Lean_Util_PPExt_1764952756____hygCtx___hyg_2_ -> l_Lean_ppExt] meta [];
+    port "Lean.instInhabitedPPFns.default._lam_3" = crate::derived::lean_inst_inhabited_ppfns_default_lam_3 {
+        fn l_Lean_instInhabitedPPFns_default___lam__3(x0: &lean_obj::Obj, x1: &lean_obj::Obj, x2: void) -> lean_obj::Obj;
+        boxed l_Lean_instInhabitedPPFns_default___lam__3___boxed;
+    }
+    port "Lean.instInhabitedPPFns.default._lam_1" = crate::derived::lean_inst_inhabited_ppfns_default_lam_1 {
+        fn l_Lean_instInhabitedPPFns_default___lam__1(x0: &lean_obj::Obj, x1: &lean_obj::Obj, x2: void) -> lean_obj::Obj;
+        boxed l_Lean_instInhabitedPPFns_default___lam__1___boxed;
+    }
+    port "Lean.instInhabitedPPFns.default._lam_4" = crate::derived::lean_inst_inhabited_ppfns_default_lam_4 {
+        fn l_Lean_instInhabitedPPFns_default___lam__4(x0: &lean_obj::Obj, x1: &lean_obj::Obj, x2: void) -> lean_obj::Obj;
+        boxed l_Lean_instInhabitedPPFns_default___lam__4___boxed;
+    }
+    port "Lean.instInhabitedPPFns.default._lam_2" = crate::derived::lean_inst_inhabited_ppfns_default_lam_2 {
+        fn l_Lean_instInhabitedPPFns_default___lam__2(x0: &lean_obj::Obj, x1: &lean_obj::Obj, x2: void) -> lean_obj::Obj;
+        boxed l_Lean_instInhabitedPPFns_default___lam__2___boxed;
+    }
+    port "Lean.instInhabitedPPFns.default._lam_0" = crate::derived::lean_inst_inhabited_ppfns_default_lam_0 {
+        fn l_Lean_instInhabitedPPFns_default___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj, x2: void) -> lean_obj::Obj;
+        boxed l_Lean_instInhabitedPPFns_default___lam__0___boxed;
+    }
     port "_private.Lean.Util.PPExt.0.Lean.PPContext.unrestricted" = crate::pp_ext::pp_context_unrestricted {
         fn l___private_Lean_Util_PPExt_0__Lean_PPContext_unrestricted(x0: lean_types::lean::data::pp_context::PPContext) -> lean_types::lean::data::pp_context::PPContext;
     }
@@ -4421,6 +4461,14 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    pending lean_attributes_pending;
+    global l_Lean_instInhabitedAttributeImpl = crate::gen_constants::c_l_lean_instinhabitedattributeimpl;
+    global l_Lean_instInhabitedAttributeImpl_default = crate::gen_constants::c_l_lean_instinhabitedattributeimpl_default;
+    global l_Lean_instInhabitedTagAttribute = crate::gen_constants::c_l_lean_instinhabitedtagattribute;
+    global l_Lean_instInhabitedTagAttribute_default = crate::gen_constants::c_l_lean_instinhabitedtagattribute_default;
+}
+
+lean_obj::export! {
     pending lean_corem_pending;
     port "Lean.Core.setMessageLog" = crate::core_m_ops::set_message_log {
         fn l_Lean_Core_setMessageLog(x0: lean_types::lean::message::MessageLog, x1: slot, x2: slot cell, x3: void) -> eio () via lean_types::monad::CoreM<'_>;
@@ -4487,6 +4535,12 @@ lean_obj::export! {
         boxed l_Lean_Environment_contains___boxed;
     }
     global l_Lean_getMaxHeight___boxed__const__1 = crate::gen_constants::c_l_lean_getmaxheight_boxed_const_1;
+}
+
+lean_obj::export! {
+    pending lean_util_ppext_pending;
+    global l_Lean_instInhabitedPPFns = crate::gen_constants::c_l_lean_instinhabitedppfns;
+    global l_Lean_instInhabitedPPFns_default = crate::gen_constants::c_l_lean_instinhabitedppfns_default;
 }
 
 lean_obj::export! {

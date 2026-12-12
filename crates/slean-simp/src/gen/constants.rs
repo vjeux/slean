@@ -10,6 +10,11 @@ lean_obj::import! {
     fn f_l_lean_name_mkstr8(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj, a4: lean_obj::Obj, a5: lean_obj::Obj, a6: lean_obj::Obj, a7: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr8";
     pap fn p_l_lean_meta_instbeqsimptheorem_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Meta_instBEqSimpTheorem___lam__0___boxed" / 2;
     pap fn p_l_lean_meta_simp_dsimp_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Meta_Simp_dsimp___boxed" / 9;
+    pap fn p_l_lean_meta_simp_instinhabitedmethods_default_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Meta_Simp_instInhabitedMethods_default___lam__0___boxed" / 9;
+    pap fn p_l_lean_meta_simp_instinhabitedmethods_default_lam_1_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Meta_Simp_instInhabitedMethods_default___lam__1___boxed" / 9;
+    pap fn p_l_lean_meta_simp_instinhabitedmethods_default_lam_2_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Meta_Simp_instInhabitedMethods_default___lam__2___boxed" / 9;
+    pap fn p_l_lean_meta_simp_instinhabitedmethods_default_lam_3_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Meta_Simp_instInhabitedMethods_default___lam__3___boxed" / 9;
+    pap fn p_l_lean_meta_simp_instinhabitedmethods_default_lam_4_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Meta_Simp_instInhabitedMethods_default___lam__4___boxed" / 9;
     pap fn p_l_lean_meta_simp_instmonadsimpsimpm_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Meta_Simp_instMonadSimpSimpM___lam__0___boxed" / 9;
     pap fn p_l_lean_meta_simp_withnewlemmas_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Meta_Simp_withNewLemmas___boxed" / 11;
 }
@@ -770,6 +775,86 @@ pub fn c_l_lean_meta_mksimpext_auto_1_closed_9() -> lean_obj::Obj {
 pub fn c_l_lean_meta_registersimpattr_auto_1() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| c_l_lean_meta_mksimpattr_auto_1_closed_28());
+    V.get().clone()
+}
+
+/// `Lean.Meta.Simp.instInhabitedMethods`
+pub fn c_l_lean_meta_simp_instinhabitedmethods() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| c_l_lean_meta_simp_instinhabitedmethods_default());
+    V.get().clone()
+}
+
+/// `Lean.Meta.Simp.instInhabitedMethods.default`
+pub fn c_l_lean_meta_simp_instinhabitedmethods_default() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| c_l_lean_meta_simp_instinhabitedmethods_default_closed_5());
+    V.get().clone()
+}
+
+/// `Lean.Meta.Simp.instInhabitedMethods.default._closed_0`
+pub fn c_l_lean_meta_simp_instinhabitedmethods_default_closed_0() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        lean_obj::Value::into_obj(p_l_lean_meta_simp_instinhabitedmethods_default_lam_0_boxed_0())
+    });
+    V.get().clone()
+}
+
+/// `Lean.Meta.Simp.instInhabitedMethods.default._closed_1`
+pub fn c_l_lean_meta_simp_instinhabitedmethods_default_closed_1() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        lean_obj::Value::into_obj(p_l_lean_meta_simp_instinhabitedmethods_default_lam_1_boxed_0())
+    });
+    V.get().clone()
+}
+
+/// `Lean.Meta.Simp.instInhabitedMethods.default._closed_2`
+pub fn c_l_lean_meta_simp_instinhabitedmethods_default_closed_2() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        lean_obj::Value::into_obj(p_l_lean_meta_simp_instinhabitedmethods_default_lam_2_boxed_0())
+    });
+    V.get().clone()
+}
+
+/// `Lean.Meta.Simp.instInhabitedMethods.default._closed_3`
+pub fn c_l_lean_meta_simp_instinhabitedmethods_default_closed_3() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        lean_obj::Value::into_obj(p_l_lean_meta_simp_instinhabitedmethods_default_lam_3_boxed_0())
+    });
+    V.get().clone()
+}
+
+/// `Lean.Meta.Simp.instInhabitedMethods.default._closed_4`
+pub fn c_l_lean_meta_simp_instinhabitedmethods_default_closed_4() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        lean_obj::Value::into_obj(p_l_lean_meta_simp_instinhabitedmethods_default_lam_4_boxed_0())
+    });
+    V.get().clone()
+}
+
+/// `Lean.Meta.Simp.instInhabitedMethods.default._closed_5`
+pub fn c_l_lean_meta_simp_instinhabitedmethods_default_closed_5() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = 1u8;
+        let x_2 = c_l_lean_meta_simp_instinhabitedmethods_default_closed_4();
+        let x_3 = c_l_lean_meta_simp_instinhabitedmethods_default_closed_3();
+        let x_4 = c_l_lean_meta_simp_instinhabitedmethods_default_closed_2();
+        let x_5 = c_l_lean_meta_simp_instinhabitedmethods_default_closed_1();
+        let x_6 = c_l_lean_meta_simp_instinhabitedmethods_default_closed_0();
+        lean_obj::Obj::new_ctor(
+            0,
+            [
+                x_6.clone(),
+                x_5.clone(),
+                x_4.clone(),
+                x_3.clone(),
+                x_2.clone(),
+            ],
+            1,
+        )
+        .u8(0, x_1)
+        .finish()
+    });
     V.get().clone()
 }
 

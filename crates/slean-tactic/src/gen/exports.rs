@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 20c66e9adc09ab25
+//! ports.txt fingerprint: 360e7bd333edd316
 
 lean_obj::export! {
     module lean_elab_deriving = "Lean.Elab.Deriving";
@@ -6761,6 +6761,12 @@ lean_obj::export! {
         boxed l___private_Lean_Elab_Tactic_Simp_0__Lean_Elab_Tactic_elabDSimpConfigCore___boxed;
         red_arg l___private_Lean_Elab_Tactic_Simp_0__Lean_Elab_Tactic_elabDSimpConfigCore___redArg(x0, x1, x2, x3 borrowed, x9 borrowed, x10 borrowed, void) boxed l___private_Lean_Elab_Tactic_Simp_0__Lean_Elab_Tactic_elabDSimpConfigCore___redArg___boxed;
     }
+}
+
+lean_obj::export! {
+    pending lean_meta_tactic_normcast_pending;
+    global l_Lean_Meta_NormCast_instInhabitedNormCastExtension = crate::gen_constants::c_l_lean_meta_normcast_instinhabitednormcastextension;
+    global l_Lean_Meta_NormCast_instInhabitedNormCastExtension_default = crate::gen_constants::c_l_lean_meta_normcast_instinhabitednormcastextension_default;
 }
 
 lean_obj::export! {

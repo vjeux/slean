@@ -19,6 +19,7 @@ lean_obj::import! {
     pap fn p_l_lean_compiler_lcnf_checktemplatevisibility_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Compiler_LCNF_checkTemplateVisibility___lam__0___boxed" / 6;
     pap fn p_l_lean_compiler_lcnf_cse_instmonadfvarsubstmpurefalse_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Compiler_LCNF_CSE_instMonadFVarSubstMPureFalse___lam__0___boxed" / 7;
     pap fn p_l_lean_compiler_lcnf_cse_instmonadfvarsubststatempure_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Compiler_LCNF_CSE_instMonadFVarSubstStateMPure___lam__0___boxed" / 7;
+    pap fn p_l_lean_compiler_lcnf_instinhabitedpassinstaller_default_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Compiler_LCNF_instInhabitedPassInstaller_default___lam__0___boxed" / 4;
     pap fn p_l_lean_compiler_lcnf_instmonadcompilerm_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Compiler_LCNF_instMonadCompilerM___lam__0___boxed" / 7;
     pap fn p_l_lean_compiler_lcnf_instmonadcompilerm_lam_1_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Compiler_LCNF_instMonadCompilerM___lam__1___boxed" / 9;
     pap fn p_l_lean_compiler_lcnf_insttostringpurity_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Compiler_LCNF_instToStringPurity___lam__0___boxed" / 1;
@@ -386,6 +387,43 @@ pub fn c_l_lean_compiler_lcnf_cse_instmonadfvarsubststatempure_closed_0() -> lea
         lean_obj::Value::into_obj(
             p_l_lean_compiler_lcnf_cse_instmonadfvarsubststatempure_lam_0_boxed_0(),
         )
+    });
+    V.get().clone()
+}
+
+/// `Lean.Compiler.LCNF.instInhabitedPassInstaller`
+pub fn c_l_lean_compiler_lcnf_instinhabitedpassinstaller() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| c_l_lean_compiler_lcnf_instinhabitedpassinstaller_default());
+    V.get().clone()
+}
+
+/// `Lean.Compiler.LCNF.instInhabitedPassInstaller.default`
+pub fn c_l_lean_compiler_lcnf_instinhabitedpassinstaller_default() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        c_l_lean_compiler_lcnf_instinhabitedpassinstaller_default_closed_1()
+    });
+    V.get().clone()
+}
+
+/// `Lean.Compiler.LCNF.instInhabitedPassInstaller.default._closed_0`
+pub fn c_l_lean_compiler_lcnf_instinhabitedpassinstaller_default_closed_0() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        lean_obj::Value::into_obj(
+            p_l_lean_compiler_lcnf_instinhabitedpassinstaller_default_lam_0_boxed_0(),
+        )
+    });
+    V.get().clone()
+}
+
+/// `Lean.Compiler.LCNF.instInhabitedPassInstaller.default._closed_1`
+pub fn c_l_lean_compiler_lcnf_instinhabitedpassinstaller_default_closed_1() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_compiler_lcnf_instinhabitedpassinstaller_default_closed_0();
+        let x_2 = 0u8;
+        lean_obj::Obj::new_ctor(0, [x_1.clone()], 1)
+            .u8(0, x_2)
+            .finish()
     });
     V.get().clone()
 }

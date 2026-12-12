@@ -16,8 +16,10 @@ lean_obj::import! {
     pap fn p_l_lean_meta_grind_arith_linear_instmonadringstatelinearm_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_Arith_Linear_instMonadRingStateLinearM___lam__0___boxed" / 13;
     pap fn p_l_lean_meta_grind_arith_linear_instmonadringstatelinearm_lam_2_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_Arith_Linear_instMonadRingStateLinearM___lam__2___boxed" / 13;
     pap fn p_l_lean_meta_grind_arith_linear_withringm_boxed_2(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_Arith_Linear_withRingM___boxed" / 14;
+    pap fn p_l_lean_meta_grind_evaltactic_skip_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_EvalTactic_skip___boxed" / 12;
     pap fn p_l_lean_meta_grind_instandthenvarcollector_lam_0_0() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_instAndThenVarCollector___lam__0" / 3;
     pap fn p_l_lean_meta_grind_instcoefunvarrenameforallvar_lam_0_boxed_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_instCoeFunVarRenameForallVar___lam__0___boxed" / 3;
+    pap fn p_l_lean_meta_grind_instinhabitedmethods_default_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_instInhabitedMethods_default___lam__0___boxed" / 12;
     pap fn p_l_lean_meta_instmonadmetam_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Meta_instMonadMetaM___lam__0___boxed" / 7;
     pap fn p_l_lean_meta_instmonadmetam_lam_1_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Meta_instMonadMetaM___lam__1___boxed" / 9;
     pap fn p_l_private_lean_meta_tactic_grind_arith_commring_pp_0_lean_meta_grind_arith_commring_instmonadcommringm_lam_0_boxed_0() -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_Grind_Arith_CommRing_PP_0__Lean_Meta_Grind_Arith_CommRing_instMonadCommRingM___lam__0___boxed" / 7;
@@ -267,6 +269,38 @@ pub fn c_l_lean_meta_grind_instcoefunvarrenameforallvar_closed_1() -> lean_obj::
         lean_obj::Value::into_obj(
             p_l_lean_meta_grind_instcoefunvarrenameforallvar_lam_0_boxed_1(x_1.clone()),
         )
+    });
+    V.get().clone()
+}
+
+/// `Lean.Meta.Grind.instInhabitedMethods`
+pub fn c_l_lean_meta_grind_instinhabitedmethods() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| c_l_lean_meta_grind_instinhabitedmethods_default());
+    V.get().clone()
+}
+
+/// `Lean.Meta.Grind.instInhabitedMethods.default`
+pub fn c_l_lean_meta_grind_instinhabitedmethods_default() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| c_l_lean_meta_grind_instinhabitedmethods_default_closed_1());
+    V.get().clone()
+}
+
+/// `Lean.Meta.Grind.instInhabitedMethods.default._closed_0`
+pub fn c_l_lean_meta_grind_instinhabitedmethods_default_closed_0() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        lean_obj::Value::into_obj(p_l_lean_meta_grind_instinhabitedmethods_default_lam_0_boxed_0())
+    });
+    V.get().clone()
+}
+
+/// `Lean.Meta.Grind.instInhabitedMethods.default._closed_1`
+pub fn c_l_lean_meta_grind_instinhabitedmethods_default_closed_1() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = lean_obj::Value::into_obj(p_l_lean_meta_grind_evaltactic_skip_boxed_0());
+        let x_2 = c_l_lean_meta_grind_instinhabitedmethods_default_closed_0();
+        lean_obj::Obj::new_ctor(0, [x_2.clone(), x_2.clone(), x_1.clone()], 0).finish()
     });
     V.get().clone()
 }

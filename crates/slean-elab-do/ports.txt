@@ -387,6 +387,14 @@ Lean.Elab.Do = module
 Lean.Elab.BuiltinDo = module
 
 # ---- generated constants: `cargo xtask abi-gen --constants` (spec 016 FR46); do not edit ----
+# pending (generated constants, off until their landing gate): Lean.Elab.Do.instInhabitedDoOps = gen_constants::c_l_lean_elab_do_instinhabiteddoops
+# pending (generated constants, off until their landing gate): Lean.Elab.Do.instInhabitedDoOps.default = gen_constants::c_l_lean_elab_do_instinhabiteddoops_default
+# pending (generated constants, off until their landing gate): Lean.Elab.Do.instInhabitedContInfo = gen_constants::c_l_lean_elab_do_instinhabitedcontinfo
+# pending (generated constants, off until their landing gate): Lean.Elab.Do.instInhabitedContInfo.default = gen_constants::c_l_lean_elab_do_instinhabitedcontinfo_default
+# pending (generated constants, off until their landing gate): Lean.Elab.Do.instInhabitedDoElemCont = gen_constants::c_l_lean_elab_do_instinhabiteddoelemcont
+# pending (generated constants, off until their landing gate): Lean.Elab.Do.instInhabitedDoElemCont.default = gen_constants::c_l_lean_elab_do_instinhabiteddoelemcont_default
+# pending (generated constants, off until their landing gate): Lean.Elab.Do.instInhabitedReturnCont = gen_constants::c_l_lean_elab_do_instinhabitedreturncont
+# pending (generated constants, off until their landing gate): Lean.Elab.Do.instInhabitedReturnCont.default = gen_constants::c_l_lean_elab_do_instinhabitedreturncont_default
 # pending (generated constants, off until their landing gate): Lean.Elab.Do.instToMessageDataMutVar = gen_constants::c_l_lean_elab_do_insttomessagedatamutvar
 Lean.Elab.Term.Do.ToTerm.instInhabitedKind = gen_constants::c_l_lean_elab_term_do_toterm_instinhabitedkind
 # ---- end of generated constants ----

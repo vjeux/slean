@@ -6,6 +6,7 @@ lean_obj::import! {
     fn f_l_instmonadeio_redarg(a0: lean_obj::Obj) -> lean_obj::Obj = "l_instMonadEIO___redArg";
     fn f_l_lean_expr_const_override(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Expr_const___override";
     fn f_l_lean_instadderrormessagecontextofaddmessagecontextofmonad_redarg(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_instAddErrorMessageContextOfAddMessageContextOfMonad___redArg";
+    fn f_l_lean_instinhabitedscopedenvextension_default_redarg(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_instInhabitedScopedEnvExtension_default___redArg";
     fn f_l_lean_instmonadquotationofmonadfunctorofmonadlift_redarg(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_instMonadQuotationOfMonadFunctorOfMonadLift___redArg";
     fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
     fn f_l_lean_name_mkstr3(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr3";
@@ -57,6 +58,7 @@ lean_obj::global! {
     pub static G_L_LEAN_ELAB_TERM_INSTMONADMACROADAPTERTERMELABM: lean_obj::Obj = "l_Lean_Elab_Term_instMonadMacroAdapterTermElabM";
     pub static G_L_LEAN_INSTMONADEXCEPTOFEXCEPTIONCOREM: lean_obj::Obj = "l_Lean_instMonadExceptOfExceptionCoreM";
     pub static G_L_LEAN_META_INSTADDMESSAGECONTEXTMETAM: lean_obj::Obj = "l_Lean_Meta_instAddMessageContextMetaM";
+    pub static G_L_LEAN_META_INSTINHABITEDSIMPENTRY_DEFAULT: lean_obj::Obj = "l_Lean_Meta_instInhabitedSimpEntry_default";
 }
 
 /// `Lean.Elab.ConfigEval.evalExprWithElab._at_.Lean.Elab.ConfigEval.evalTermOrExprWithElab._at_._private.Lean.Elab.Tactic.Simp.0.Lean.Elab.Tactic.elabSimpConfigAux.evalConfigItem.spec_3.spec_6._closed_0`
@@ -982,6 +984,39 @@ pub fn c_l_lean_meta_librarysearch_droppedkeys_closed_8() -> lean_obj::Obj {
         let x_1 = c_l_lean_meta_librarysearch_droppedkeys_closed_7();
         let x_2 = c_l_lean_meta_librarysearch_droppedkeys_closed_0();
         lean_obj::Obj::new_ctor(1, [x_2.clone(), x_1.clone()], 0).finish()
+    });
+    V.get().clone()
+}
+
+/// `Lean.Meta.NormCast.instInhabitedNormCastExtension`
+pub fn c_l_lean_meta_normcast_instinhabitednormcastextension() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| c_l_lean_meta_normcast_instinhabitednormcastextension_default());
+    V.get().clone()
+}
+
+/// `Lean.Meta.NormCast.instInhabitedNormCastExtension.default`
+pub fn c_l_lean_meta_normcast_instinhabitednormcastextension_default() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        c_l_lean_meta_normcast_instinhabitednormcastextension_default_closed_1()
+    });
+    V.get().clone()
+}
+
+/// `Lean.Meta.NormCast.instInhabitedNormCastExtension.default._closed_0`
+pub fn c_l_lean_meta_normcast_instinhabitednormcastextension_default_closed_0() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = G_L_LEAN_META_INSTINHABITEDSIMPENTRY_DEFAULT.get().clone();
+        f_l_lean_instinhabitedscopedenvextension_default_redarg(x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `Lean.Meta.NormCast.instInhabitedNormCastExtension.default._closed_1`
+pub fn c_l_lean_meta_normcast_instinhabitednormcastextension_default_closed_1() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_meta_normcast_instinhabitednormcastextension_default_closed_0();
+        lean_obj::Obj::new_ctor(0, [x_1.clone(), x_1.clone(), x_1.clone()], 0).finish()
     });
     V.get().clone()
 }

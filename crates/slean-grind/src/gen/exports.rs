@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: ca3e6548ba2aa09f
+//! ports.txt fingerprint: 90fad7af137529ee
 
 lean_obj::export! {
     module lean_meta_tactic_grind = "Lean.Meta.Tactic.Grind";
@@ -10687,6 +10687,10 @@ lean_obj::export! {
     global l_Lean_Meta_Grind_instInhabitedTheoremGuard_default = crate::derived::lean_meta_grind_inst_inhabited_theorem_guard_default;
     global l_Lean_Meta_Grind_UnitLike_instInhabitedState = crate::derived::lean_meta_grind_unit_like_inst_inhabited_state;
     global l_Lean_Meta_Grind_UnitLike_instInhabitedState_default = crate::derived::lean_meta_grind_unit_like_inst_inhabited_state_default;
+    port "Lean.Meta.Grind.instInhabitedMethods.default._lam_0" = crate::derived::lean_meta_grind_inst_inhabited_methods_default_lam_0 {
+        fn l_Lean_Meta_Grind_instInhabitedMethods_default___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: &lean_obj::Obj, x7: &lean_obj::Obj, x8: &lean_obj::Obj, x9: &lean_obj::Obj, x10: &lean_obj::Obj, x11: void) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Grind_instInhabitedMethods_default___lam__0___boxed;
+    }
     port "Lean.Meta.Grind.Goal.getENode?" = crate::goal_types::goal_get_enode_q {
         fn l_Lean_Meta_Grind_Goal_getENode_x3f(x0: &lean_types::lean::meta::tactic::grind::types::Goal, x1: &lean_types::lean::expr::Expr) -> lean_types::Option<lean_types::lean::meta::tactic::grind::types::ENode>;
         boxed l_Lean_Meta_Grind_Goal_getENode_x3f___boxed;
@@ -11727,6 +11731,8 @@ lean_obj::export! {
 
 lean_obj::export! {
     pending lean_meta_tactic_grind_types_pending;
+    global l_Lean_Meta_Grind_instInhabitedMethods = crate::gen_constants::c_l_lean_meta_grind_instinhabitedmethods;
+    global l_Lean_Meta_Grind_instInhabitedMethods_default = crate::gen_constants::c_l_lean_meta_grind_instinhabitedmethods_default;
     global l_Lean_Meta_Grind_instInhabitedSolverExtensionState = crate::gen_constants::c_l_lean_meta_grind_instinhabitedsolverextensionstate;
     global l_Lean_Meta_Grind_anchorPrefixToString___boxed__const__1 = crate::gen_constants::c_l_lean_meta_grind_anchorprefixtostring_boxed_const_1;
 }

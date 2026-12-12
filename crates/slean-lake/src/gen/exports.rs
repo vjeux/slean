@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 6c0146a6f4ec7392
+//! ports.txt fingerprint: 6a23f7a7142e431d
 
 lean_obj::export! {
     module lake_build_actions = "Lake.Build.Actions";
@@ -14685,7 +14685,21 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    pending lake_config_pattern_pending;
+    global l_Lake_instInhabitedPathPatDescr = crate::gen_constants::c_l_lake_instinhabitedpathpatdescr;
+    global l_Lake_instInhabitedPathPatDescr_default = crate::gen_constants::c_l_lake_instinhabitedpathpatdescr_default;
+}
+
+lean_obj::export! {
+    pending lake_config_script_pending;
+    global l_Lake_instInhabitedScript = crate::gen_constants::c_l_lake_instinhabitedscript;
+    global l_Lake_instInhabitedScript_default = crate::gen_constants::c_l_lake_instinhabitedscript_default;
+}
+
+lean_obj::export! {
     pending lake_util_orderedtagattribute_pending;
+    global l_Lake_instInhabitedOrderedTagAttribute = crate::gen_constants::c_l_lake_instinhabitedorderedtagattribute;
+    global l_Lake_instInhabitedOrderedTagAttribute_default = crate::gen_constants::c_l_lake_instinhabitedorderedtagattribute_default;
     global l_Lake_registerOrderedTagAttribute___auto__1 = crate::gen_constants::c_l_lake_registerorderedtagattribute_auto_1;
 }
 

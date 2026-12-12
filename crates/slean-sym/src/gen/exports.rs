@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 6b38ee5f0b215ad7
+//! ports.txt fingerprint: d5080a39ce5d7793
 
 lean_obj::export! {
     module lean_cadical = "Lean.Cadical";
@@ -2958,6 +2958,10 @@ lean_obj::export! {
     global l_Lean_Meta_Sym_DSimp_instInhabitedConfig_default = crate::derived::lean_meta_sym_dsimp_inst_inhabited_config_default;
     global l_Lean_Meta_Sym_DSimp_instInhabitedResult = crate::derived::lean_meta_sym_dsimp_inst_inhabited_result;
     global l_Lean_Meta_Sym_DSimp_instInhabitedResult_default = crate::derived::lean_meta_sym_dsimp_inst_inhabited_result_default;
+    port "Lean.Meta.Sym.DSimp.instInhabitedMethods.default._lam_0" = crate::derived::lean_meta_sym_dsimp_inst_inhabited_methods_default_lam_0 {
+        fn l_Lean_Meta_Sym_DSimp_instInhabitedMethods_default___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: &lean_obj::Obj, x7: &lean_obj::Obj, x8: &lean_obj::Obj, x9: &lean_obj::Obj, x10: void) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Sym_DSimp_instInhabitedMethods_default___lam__0___boxed;
+    }
     port "Lean.Meta.Sym.DSimp.getMethods" = crate::d_simp::d_simp_m::get_methods {
         fn l_Lean_Meta_Sym_DSimp_getMethods(x0: slot, x1: slot, x2: slot restored, x3: slot, x4: slot restored, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_types::lean::meta::sym::d_simp::d_simp_m::Methods via lean_types::monad::DSimpM<'_>;
         boxed l_Lean_Meta_Sym_DSimp_getMethods___boxed;
@@ -5068,6 +5072,10 @@ lean_obj::export! {
     global l_Lean_Meta_Sym_Simp_instInhabitedConfig_default = crate::derived::lean_meta_sym_simp_inst_inhabited_config_default;
     global l_Lean_Meta_Sym_Simp_instInhabitedResult = crate::derived::lean_meta_sym_simp_inst_inhabited_result;
     global l_Lean_Meta_Sym_Simp_instInhabitedResult_default = crate::derived::lean_meta_sym_simp_inst_inhabited_result_default;
+    port "Lean.Meta.Sym.Simp.instInhabitedMethods.default._lam_0" = crate::derived::lean_meta_sym_simp_inst_inhabited_methods_default_lam_0 {
+        fn l_Lean_Meta_Sym_Simp_instInhabitedMethods_default___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: &lean_obj::Obj, x7: &lean_obj::Obj, x8: &lean_obj::Obj, x9: &lean_obj::Obj, x10: void) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Sym_Simp_instInhabitedMethods_default___lam__0___boxed;
+    }
     port "Lean.Meta.Sym.Simp.mkRflResult" = crate::simp::simp_m::mk_rfl_result {
         fn l_Lean_Meta_Sym_Simp_mkRflResult(x0: bool, x1: bool) -> lean_types::lean::meta::sym::simp::simp_m::Result;
         boxed l_Lean_Meta_Sym_Simp_mkRflResult___boxed;
@@ -8001,6 +8009,18 @@ lean_obj::export! {
     global l___private_Lean_Elab_PreDefinition_Eqns_0__Lean_Elab_Eqns_instImpl_00___x40_Lean_Elab_PreDefinition_Eqns_2651471495____hygCtx___hyg_59_ = crate::elab::pre_definition::eqns::derived_entries::inst_impl_eqn_types_key;
     global l___private_Lean_Elab_PreDefinition_Eqns_0__Lean_Elab_Eqns_instTypeNameEqnTypes = crate::elab::pre_definition::eqns::derived_entries::inst_type_name_eqn_types;
     global l___private_Lean_Elab_PreDefinition_Eqns_0__Lean_Elab_Eqns_instTypeNameEqnTypesKey = crate::elab::pre_definition::eqns::derived_entries::inst_type_name_eqn_types_key;
+}
+
+lean_obj::export! {
+    pending lean_meta_sym_dsimp_dsimpm_pending;
+    global l_Lean_Meta_Sym_DSimp_instInhabitedMethods = crate::gen_constants::c_l_lean_meta_sym_dsimp_instinhabitedmethods;
+    global l_Lean_Meta_Sym_DSimp_instInhabitedMethods_default = crate::gen_constants::c_l_lean_meta_sym_dsimp_instinhabitedmethods_default;
+}
+
+lean_obj::export! {
+    pending lean_meta_sym_simp_simpm_pending;
+    global l_Lean_Meta_Sym_Simp_instInhabitedMethods = crate::gen_constants::c_l_lean_meta_sym_simp_instinhabitedmethods;
+    global l_Lean_Meta_Sym_Simp_instInhabitedMethods_default = crate::gen_constants::c_l_lean_meta_sym_simp_instinhabitedmethods_default;
 }
 
 lean_obj::export! {

@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: b7dfd2b2c3befdb5
+//! ports.txt fingerprint: 1610c554e91e21c0
 
 lean_obj::export! {
     module lean_elab_builtindo = "Lean.Elab.BuiltinDo";
@@ -619,6 +619,29 @@ lean_obj::export! {
     global l_Lean_Elab_Do_instInhabitedDoElemContKind_default: u8 = crate::derived::lean_elab_do_inst_inhabited_do_elem_cont_kind_default;
     global l_Lean_Elab_Do_instInhabitedMutVar = crate::derived::lean_elab_do_inst_inhabited_mut_var;
     global l_Lean_Elab_Do_instInhabitedMutVar_default = crate::derived::lean_elab_do_inst_inhabited_mut_var_default;
+    port "Lean.Elab.Do.instInhabitedDoElemCont.default._lam_0" = crate::derived::lean_elab_do_inst_inhabited_do_elem_cont_default_lam_0 {
+        fn l_Lean_Elab_Do_instInhabitedDoElemCont_default___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: &lean_obj::Obj, x7: void) -> lean_obj::Obj;
+        boxed l_Lean_Elab_Do_instInhabitedDoElemCont_default___lam__0___boxed;
+    }
+    port "Lean.Elab.Do.instInhabitedDoOps.default._lam_0" = crate::derived::lean_elab_do_inst_inhabited_do_ops_default_lam_0 {
+        fn l_Lean_Elab_Do_instInhabitedDoOps_default___lam__0(x0: &lean_obj::Obj, x1: lean_obj::Obj, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: &lean_obj::Obj, x7: &lean_obj::Obj, x8: &lean_obj::Obj, x9: void) -> lean_obj::Obj;
+        boxed l_Lean_Elab_Do_instInhabitedDoOps_default___lam__0___boxed;
+    }
+    port "Lean.Elab.Do.instInhabitedDoOps.default._lam_3" = crate::derived::lean_elab_do_inst_inhabited_do_ops_default_lam_3 {
+        fn l_Lean_Elab_Do_instInhabitedDoOps_default___lam__3(x0: &lean_obj::Obj, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: &lean_obj::Obj, x7: void) -> lean_obj::Obj;
+        boxed l_Lean_Elab_Do_instInhabitedDoOps_default___lam__3___boxed;
+    }
+    port "Lean.Elab.Do.instInhabitedDoOps.default._lam_4" = crate::derived::lean_elab_do_inst_inhabited_do_ops_default_lam_4 {
+        fn l_Lean_Elab_Do_instInhabitedDoOps_default___lam__4(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: &lean_obj::Obj, x7: &lean_obj::Obj, x8: void) -> lean_obj::Obj;
+        boxed l_Lean_Elab_Do_instInhabitedDoOps_default___lam__4___boxed;
+    }
+    port "Lean.Elab.Do.instInhabitedDoOps.default._lam_1" = crate::derived::lean_elab_do_inst_inhabited_do_ops_default_lam_1 {
+        fn l_Lean_Elab_Do_instInhabitedDoOps_default___lam__1(x0: &lean_obj::Obj, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: lean_obj::Obj, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: &lean_obj::Obj, x7: &lean_obj::Obj, x8: &lean_obj::Obj, x9: &lean_obj::Obj, x10: &lean_obj::Obj, x11: void) -> lean_obj::Obj;
+        boxed l_Lean_Elab_Do_instInhabitedDoOps_default___lam__1___boxed;
+    }
+    port "Lean.Elab.Do.instInhabitedDoOps.default._lam_2" = crate::derived::lean_elab_do_inst_inhabited_do_ops_default_lam_2 {
+        fn l_Lean_Elab_Do_instInhabitedDoOps_default___lam__2(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
     port "Lean.Elab.Do.CodeLiveness.lub" = crate::do_::basic::code_liveness_lub {
         fn l_Lean_Elab_Do_CodeLiveness_lub(x0: u8 as lean_types::lean::elab::r#do::basic::CodeLiveness, x1: u8 as lean_types::lean::elab::r#do::basic::CodeLiveness) -> u8 as lean_types::lean::elab::r#do::basic::CodeLiveness;
         boxed l_Lean_Elab_Do_CodeLiveness_lub___boxed;
@@ -1862,6 +1885,14 @@ lean_obj::export! {
 
 lean_obj::export! {
     pending lean_elab_do_basic_pending;
+    global l_Lean_Elab_Do_instInhabitedDoOps = crate::gen_constants::c_l_lean_elab_do_instinhabiteddoops;
+    global l_Lean_Elab_Do_instInhabitedDoOps_default = crate::gen_constants::c_l_lean_elab_do_instinhabiteddoops_default;
+    global l_Lean_Elab_Do_instInhabitedContInfo = crate::gen_constants::c_l_lean_elab_do_instinhabitedcontinfo;
+    global l_Lean_Elab_Do_instInhabitedContInfo_default = crate::gen_constants::c_l_lean_elab_do_instinhabitedcontinfo_default;
+    global l_Lean_Elab_Do_instInhabitedDoElemCont = crate::gen_constants::c_l_lean_elab_do_instinhabiteddoelemcont;
+    global l_Lean_Elab_Do_instInhabitedDoElemCont_default = crate::gen_constants::c_l_lean_elab_do_instinhabiteddoelemcont_default;
+    global l_Lean_Elab_Do_instInhabitedReturnCont = crate::gen_constants::c_l_lean_elab_do_instinhabitedreturncont;
+    global l_Lean_Elab_Do_instInhabitedReturnCont_default = crate::gen_constants::c_l_lean_elab_do_instinhabitedreturncont_default;
     global l_Lean_Elab_Do_instToMessageDataMutVar = crate::gen_constants::c_l_lean_elab_do_insttomessagedatamutvar;
 }
 
