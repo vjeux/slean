@@ -368,6 +368,7 @@ Lean.Compiler.LCNF.Decl.saveBase = lcnf::phase_ext::decl_save_base
 Lean.Compiler.LCNF.Decl.saveMono = lcnf::phase_ext::decl_save_mono
 Lean.Compiler.LCNF.Decl.saveImpure = lcnf::phase_ext::decl_save_impure
 Lean.Compiler.LCNF.Decl.save = lcnf::phase_ext::decl_save
+Lean.Compiler.LCNF.getImpureDeclIndices = lcnf::phase_ext::get_impure_decl_indices
 # Lean.Compiler.LCNF.ScopeM over the LcnfScopeM handle.
 Lean.Compiler.LCNF.ScopeM.getScope = lcnf::scope_m::get_scope
 Lean.Compiler.LCNF.ScopeM.setScope = lcnf::scope_m::set_scope
@@ -2131,7 +2132,6 @@ _private.Lean.Compiler.LCNF.Specialize.0.Lean.Compiler.LCNF.Specialize.initFn._@
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lean.Compiler.LCNF.PassInstaller.run
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.PassManager.0.Lean.Compiler.LCNF.PassInstaller.getPassInstallerUnsafe
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lean.Compiler.LCNF.PassInstaller.runFromDecl
-# unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lean.Compiler.LCNF.getImpureDeclIndices
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lean.Compiler.LCNF.getLocalImpureDecls
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lean.Compiler.LCNF.getLocalImpureDecls._redArg
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lean.Compiler.LCNF.instInhabitedDeclExt
