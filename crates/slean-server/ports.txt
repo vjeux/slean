@@ -605,7 +605,7 @@ Lean.Server.Watchdog.RequestQueueMap.instEmptyCollection = server::watchdog::req
 Lean.Server.Watchdog.mkLeanServerCapabilities = server::watchdog::mk_lean_server_capabilities
 # pending (init! would interpret: the module's other computed constants are not all Rust yet): Lean.Server.FileWorker.noHighlightKinds = server::file_worker::semantic_highlighting::no_highlight_kinds
 # pending (init! would interpret: the module's other computed constants are not all Rust yet): Lean.Server.FileWorker.docKinds = server::file_worker::semantic_highlighting::doc_kinds
-# pending (runtime batch 36): Lean.Server.FileWorker.keywordSemanticTokenMap = server::file_worker::semantic_highlighting::keyword_semantic_token_map
+Lean.Server.FileWorker.keywordSemanticTokenMap = server::file_worker::semantic_highlighting::keyword_semantic_token_map
 Lean.Server.FileWorker.RpcSession.keepAliveTimeMs = server::file_worker::utils::rpc_session_keep_alive_time_ms
 Lean.Lsp.instToStringRpcRef = server::rpc::basic::inst_to_string_rpc_ref
 Lean.Server.instCoeCodeActionLazyCodeAction = server::code_actions::basic::inst_coe_code_action_lazy_code_action
@@ -1341,10 +1341,10 @@ _private.Lean.Server.CodeActions.Basic.0.Lean.Server.initFn._@.Lean.Server.CodeA
 
 # pending (runtime batch 35): Lean.Server.rpcStoreRef._redArg._boxed_const_1 = server::rpc::basic::rpc_store_ref_boxed_const_1
 
-# pending (runtime batch 36): Lean.LibrarySuggestions.Selector.intersperse._closed_2._boxed_const_1 = library_suggestions::basic::intersperse_closed_2_boxed_const_1
-# pending (runtime batch 36): Lean.LibrarySuggestions._librarySuggestions._closed_1._boxed_const_1._@.Lean.LibrarySuggestions.Default.2105568102._hygCtx._hyg.2 = library_suggestions::basic::library_suggestions_default_closed_1_boxed_const_1
-# pending (runtime batch 36): _private.Lean.LibrarySuggestions.SineQuaNon.0.Lean.LibrarySuggestions.SineQuaNon.triggersOf._closed_0._boxed_const_1 = library_suggestions::basic::sine_qua_non_triggers_of_closed_0_boxed_const_1
-# pending (runtime batch 36): _private.Lean.LibrarySuggestions.SineQuaNon.0.Lean.LibrarySuggestions.SineQuaNon.sineQuaNonTriggerMap._closed_1._boxed_const_1 = library_suggestions::basic::sine_qua_non_trigger_map_closed_1_boxed_const_1
+Lean.LibrarySuggestions.Selector.intersperse._closed_2._boxed_const_1 = library_suggestions::basic::intersperse_closed_2_boxed_const_1
+Lean.LibrarySuggestions._librarySuggestions._closed_1._boxed_const_1._@.Lean.LibrarySuggestions.Default.2105568102._hygCtx._hyg.2 = library_suggestions::basic::library_suggestions_default_closed_1_boxed_const_1
+_private.Lean.LibrarySuggestions.SineQuaNon.0.Lean.LibrarySuggestions.SineQuaNon.triggersOf._closed_0._boxed_const_1 = library_suggestions::basic::sine_qua_non_triggers_of_closed_0_boxed_const_1
+_private.Lean.LibrarySuggestions.SineQuaNon.0.Lean.LibrarySuggestions.SineQuaNon.sineQuaNonTriggerMap._closed_1._boxed_const_1 = library_suggestions::basic::sine_qua_non_trigger_map_closed_1_boxed_const_1
 
 Lean.Server.rpcStoreRef._redArg._boxed_const_1 = server::rpc::basic::rpc_store_ref_boxed_const_1
 _private.Lean.Server.FileWorker.0.Lean.Server.FileWorker.initFn._@.Lean.Server.FileWorker.3591085687._hygCtx._hyg.4 = server_startup::init_fn_server_report_delay_ms
