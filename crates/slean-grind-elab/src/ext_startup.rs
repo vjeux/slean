@@ -16,7 +16,7 @@ pub fn to_array_fn(es: Obj) -> Obj {
 }
 
 /// `registerSimplePersistentEnvExtension { addEntryFn := (·.insert), addImportedFn :=
-/// mkStateFromImportedEntries (·.insert) {} }` named `Lean.Elab.Tactic.Grind.<name>` (the
+/// mkStateFromImportedEntries (·.insert) {} }` named `_private.Lean.Elab.Tactic.Grind.Lint.0.Lean.Elab.Tactic.Grind.<name>` (private: the module declares it outside a `public section`; the
 /// defaults: `asyncMode := .mainOnly`, no export or replay functions).
 fn name_set_ext(name: &str) -> Result<Obj, IoError> {
     use lean_types::containers::OptionApi as _;
@@ -27,9 +27,10 @@ fn name_set_ext(name: &str) -> Result<Obj, IoError> {
     let shared = |o: Obj| lean_obj::Shared::new(o).into_inner();
     let empty = Obj::boxed(1); // `NameSet.empty`: `Std.TreeSet`'s leaf.
     let descr = SimplePersistentEnvExtensionDescr::<Obj, Obj>::mk(
-        lean_obj::Shared::new(slean_core::rt::names::name(&[
-            "Lean", "Elab", "Tactic", "Grind", name,
-        ]))
+        lean_obj::Shared::new(slean_data::data::options::private_name(
+            "Lean.Elab.Tactic.Grind.Lint",
+            &format!("Lean.Elab.Tactic.Grind.{name}"),
+        ))
         .into_inner(),
         shared(name_set_insert().into_obj()),
         shared(imported(name_set_insert().into_obj(), empty.clone()).into_obj()),
