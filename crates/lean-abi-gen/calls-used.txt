@@ -5912,6 +5912,7 @@ lean::parser::attr::priority_parser_parenthesizer
 lean::parser::basic::ANTIQUOT_EXPR
 lean::parser::basic::ANTIQUOT_NESTED_EXPR
 lean::parser::basic::CATEGORY_PARSER_FN_EXTENSION
+lean::parser::basic::CATEGORY_PARSER_FN_REF
 lean::parser::basic::CHAR_LIT_NO_ANTIQUOT
 lean::parser::basic::CHECK_NO_IMMEDIATE_COLON
 lean::parser::basic::EPSILON_INFO

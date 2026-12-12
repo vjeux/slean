@@ -259,4 +259,6 @@ lean_obj::global! {
     pub static ANTIQUOT_EXPR: lean_types::lean::parser::types::Parser = "l_Lean_Parser_antiquotExpr";
     /// `Lean.Parser.identNoAntiquot`
     pub static IDENT_NO_ANTIQUOT: lean_types::lean::parser::types::Parser = "l_Lean_Parser_identNoAntiquot";
+    /// `Lean.Parser.categoryParserFnRef`
+    pub static CATEGORY_PARSER_FN_REF: lean_obj::Obj = "l_Lean_Parser_categoryParserFnRef";
 }

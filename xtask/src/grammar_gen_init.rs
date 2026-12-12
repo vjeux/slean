@@ -23,6 +23,7 @@ const STATEMENTS: &[&str] = &[
     "Lean.Parser.registerAlias",
     "Lean.PrettyPrinter.Formatter.registerAlias",
     "Lean.PrettyPrinter.Parenthesizer.registerAlias",
+    "Lean.Doc.DeferredCheck.addBuiltinHandler",
 ];
 
 /// A component of a `Name` literal.

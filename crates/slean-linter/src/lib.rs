@@ -30,6 +30,7 @@ pub mod info_util;
 pub mod init;
 pub mod init_startup;
 pub mod internal_module;
+pub mod linter_init;
 pub mod list;
 pub mod missing_docs;
 pub mod omit;
