@@ -788,6 +788,9 @@ const OWNERS: &[(&str, &str)] = &[
     ("Lean.Server.Test", "elaborator core"),
     // Dec 9, twenty agents (spec 006 DEC-4): the rest of Lake.Config, Toml and Util is
     // lake-config's; the server and widgets are server's.
+    // 04:19 (the coordinator): Lake.Config.Meta and Lake.CLI.Translate move from IR to frontend.
+    ("Lake.Config.Meta", "frontend"),
+    ("Lake.CLI.Translate", "frontend"),
     ("Lake.Config", "IR"),
     ("Lake.Toml", "IR"),
     ("Lake.Util", "IR"),

@@ -446,6 +446,16 @@ pub fn status(
     pending: &BTreeSet<String>,
     fns: &BTreeMap<String, BTreeSet<String>>,
 ) -> Status {
+    // A source name escaped with guillemets (`Lean.Parser.Attr.«tactic_alt»`) is the same
+    // declaration as the entry's plain name (`Lean.Parser.Attr.tactic_alt`): the coordinator, Dec 12,
+    // runtime's ported grammar declarations counted as left.
+    if name.contains('«') {
+        let plain = name.replace(['«', '»'], "");
+        let st = status(&plain, module, on, pending, fns);
+        if st != Status::Left {
+            return st;
+        }
+    }
     // A private declaration's entry carries its mangled name (`_private.<module>.0.<name>`), which
     // the .ilean and the source do not (server, Dec 10).
     let private = format!("_private.{module}.0.{name}");
@@ -1640,4 +1650,38 @@ pub fn codeless(
                         .is_some_and(|s| s.starts_with(&format!("{sym}___")))
             })
     })
+}
+
+#[cfg(test)]
+mod guillemet_tests {
+    use std::collections::{BTreeMap, BTreeSet};
+
+    /// spec 040 FR26: a source name escaped with guillemets matches the entry's plain name
+    /// (positive control: an unported escaped name stays left).
+    #[test]
+    fn escaped_source_names_match_plain_entries() {
+        let on: BTreeSet<String> = ["Lean.Parser.Attr.tactic_alt".to_string()].into();
+        let none = BTreeSet::new();
+        let fns = BTreeMap::new();
+        assert_eq!(
+            super::status(
+                "Lean.Parser.Attr.«tactic_alt»",
+                "Lean.Parser.Attr",
+                &on,
+                &none,
+                &fns
+            ),
+            super::Status::On
+        );
+        assert_eq!(
+            super::status(
+                "Lean.Parser.Attr.«tactic_tag»",
+                "Lean.Parser.Attr",
+                &on,
+                &none,
+                &fns
+            ),
+            super::Status::Left
+        );
+    }
 }
