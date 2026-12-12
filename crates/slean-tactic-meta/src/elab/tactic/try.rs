@@ -3046,7 +3046,387 @@ fn register_try_tactic_cmd(
             Name::str(n, lean_obj::LString::new(s))
         })
     }
-    q.node_of(&dotted(&["Lean", "Parser", "Command", "in"]), vec![q.node_of(&dotted(&["Lean", "Parser", "Command", "open"]), vec![q.atom("open"), q.node_of(&dotted(&["Lean", "Parser", "Command", "openSimple"]), vec![q.null(vec![q.ident("Lean", &dotted(&["Lean"]), vec![Preresolved::namespace(dotted(&["Lean"]))]), q.ident("Meta", &dotted(&["Meta"]), vec![Preresolved::namespace(dotted(&["Lean", "Meta"]))]), q.ident("Elab", &dotted(&["Elab"]), vec![Preresolved::namespace(dotted(&["Lean", "Elab"]))]), q.ident("Tactic", &dotted(&["Tactic"]), vec![Preresolved::decl(dotted(&["Lean", "Elab", "Tactic", "Tactic"]), List::from_vec(vec![])), Preresolved::namespace(dotted(&["Lean", "Elab", "Tactic"])), Preresolved::namespace(dotted(&["Lean", "Meta", "Tactic"]))]), q.ident("Try", &dotted(&["Try"]), vec![Preresolved::namespace(dotted(&["Lean", "Elab", "Tactic", "Try"])), Preresolved::namespace(dotted(&["Lean", "Meta", "Try"]))])])])]), q.atom("in"), q.node_of(&dotted(&["Lean", "Parser", "Command", "declaration"]), vec![q.node_of(&dotted(&["Lean", "Parser", "Command", "declModifiers"]), vec![q.null(vec![]), q.null(vec![q.node_of(&dotted(&["Lean", "Parser", "Term", "attributes"]), vec![q.atom("@["), q.null(vec![q.node_of(&dotted(&["Lean", "Parser", "Term", "attrInstance"]), vec![q.node_of(&dotted(&["Lean", "Parser", "Term", "attrKind"]), vec![q.null(vec![])]), q.node_of(&dotted(&["Lean", "Parser", "Attr", "simple"]), vec![q.ident("try_suggestion", &dotted(&["try_suggestion"]), vec![]), q.null(vec![prio_stx.clone()])])])]), q.atom("]")])]), q.null(vec![]), q.null(vec![]), q.null(vec![q.node_of(&dotted(&["Lean", "Parser", "Command", "meta"]), vec![q.atom("meta")])]), q.null(vec![]), q.null(vec![])]), q.node_of(&dotted(&["Lean", "Parser", "Command", "definition"]), vec![q.atom("def"), q.node_of(&dotted(&["Lean", "Parser", "Command", "declId"]), vec![name_id.clone(), q.null(vec![])]), q.node_of(&dotted(&["Lean", "Parser", "Command", "optDeclSig"]), vec![q.null(vec![q.node_of(&dotted(&["Lean", "Parser", "Term", "explicitBinder"]), vec![q.atom("("), q.null(vec![q.ident("_goal", &dotted(&["_goal"]), vec![])]), q.null(vec![q.atom(":"), q.ident("MVarId", &dotted(&["MVarId"]), vec![Preresolved::decl(dotted(&["Lean", "MVarId"]), List::from_vec(vec![])), Preresolved::namespace(dotted(&["Lean", "MVarId"]))])]), q.null(vec![]), q.atom(")")]), q.node_of(&dotted(&["Lean", "Parser", "Term", "explicitBinder"]), vec![q.atom("("), q.null(vec![q.ident("_info", &dotted(&["_info"]), vec![])]), q.null(vec![q.atom(":"), q.ident("Try.Info", &dotted(&["Try", "Info"]), vec![Preresolved::decl(dotted(&["Lean", "Meta", "Try", "Info"]), List::from_vec(vec![]))])]), q.null(vec![]), q.atom(")")])]), q.null(vec![q.node_of(&dotted(&["Lean", "Parser", "Term", "typeSpec"]), vec![q.atom(":"), q.node_of(&dotted(&["Lean", "Parser", "Term", "app"]), vec![q.ident("MetaM", &dotted(&["MetaM"]), vec![Preresolved::decl(dotted(&["Lean", "Meta", "MetaM"]), List::from_vec(vec![])), Preresolved::namespace(dotted(&["Lean", "Meta", "MetaM"]))]), q.null(vec![q.node_of(&dotted(&["Lean", "Parser", "Term", "paren"]), vec![q.node_of(&dotted(&["Lean", "Parser", "Term", "hygienicLParen"]), vec![q.atom("("), q.node_of(&dotted(&["hygieneInfo"]), vec![q.ident("", &dotted(&[]), vec![Preresolved::namespace(dotted(&["Lean", "Elab", "Tactic", "Try"])), Preresolved::namespace(dotted(&["Lean", "Meta"]))])])]), q.node_of(&dotted(&["Lean", "Parser", "Term", "app"]), vec![q.ident("Array", &dotted(&["Array"]), vec![Preresolved::decl(dotted(&["Array"]), List::from_vec(vec![])), Preresolved::namespace(dotted(&["Lean", "Array"]))]), q.null(vec![q.node_of(&dotted(&["Lean", "Parser", "Term", "paren"]), vec![q.node_of(&dotted(&["Lean", "Parser", "Term", "hygienicLParen"]), vec![q.atom("("), q.node_of(&dotted(&["hygieneInfo"]), vec![q.ident("", &dotted(&[]), vec![Preresolved::namespace(dotted(&["Lean", "Elab", "Tactic", "Try"])), Preresolved::namespace(dotted(&["Lean", "Meta"]))])])]), q.node_of(&dotted(&["Lean", "Parser", "Term", "app"]), vec![q.ident("TSyntax", &dotted(&["TSyntax"]), vec![Preresolved::decl(dotted(&["Lean", "TSyntax"]), List::from_vec(vec![])), Preresolved::namespace(dotted(&["Lean", "TSyntax"]))]), q.null(vec![q.node_of(&dotted(&["Lean", "Parser", "Term", "quotedName"]), vec![q.node_of(&dotted(&["name"]), vec![q.atom("`tactic")])])])]), q.atom(")")])])]), q.atom(")")])])])])])]), q.node_of(&dotted(&["Lean", "Parser", "Command", "declValSimple"]), vec![q.atom(":="), q.node_of(&dotted(&["Lean", "Parser", "Term", "do"]), vec![q.atom("do"), q.node_of(&dotted(&["Lean", "Parser", "Term", "doSeqIndent"]), vec![q.null(vec![q.node_of(&dotted(&["Lean", "Parser", "Term", "doSeqItem"]), vec![q.node_of(&dotted(&["Lean", "Parser", "Term", "doLetArrow"]), vec![q.atom("let"), q.null(vec![]), q.node_of(&dotted(&["Lean", "Parser", "Term", "letConfig"]), vec![q.null(vec![])]), q.node_of(&dotted(&["Lean", "Parser", "Term", "doIdDecl"]), vec![q.ident("env", &dotted(&["env"]), vec![]), q.null(vec![]), q.atom("←"), q.node_of(&dotted(&["Lean", "Parser", "Term", "doExpr"]), vec![q.ident("getEnv", &dotted(&["getEnv"]), vec![Preresolved::decl(dotted(&["Lean", "MonadEnv", "getEnv"]), List::from_vec(vec![]))])])])]), q.null(vec![])]), q.node_of(&dotted(&["Lean", "Parser", "Term", "doSeqItem"]), vec![q.node_of(&dotted(&["Lean", "Parser", "Term", "doMatch"]), vec![q.atom("match"), q.null(vec![]), q.null(vec![]), q.null(vec![]), q.null(vec![q.node_of(&dotted(&["Lean", "Parser", "Term", "matchDiscr"]), vec![q.null(vec![]), q.node_of(&dotted(&["Lean", "Parser", "Term", "app"]), vec![q.ident("Parser.runParserCategory", &dotted(&["Parser", "runParserCategory"]), vec![Preresolved::decl(dotted(&["Lean", "Parser", "runParserCategory"]), List::from_vec(vec![]))]), q.null(vec![q.ident("env", &dotted(&["env"]), vec![]), q.node_of(&dotted(&["Lean", "Parser", "Term", "quotedName"]), vec![q.node_of(&dotted(&["name"]), vec![q.atom("`tactic")])]), tac_text.clone()])])])]), q.atom("with"), q.node_of(&dotted(&["Lean", "Parser", "Term", "matchAlts"]), vec![q.null(vec![q.node_of(&dotted(&["Lean", "Parser", "Term", "matchAlt"]), vec![q.atom("|"), q.null(vec![q.null(vec![q.node_of(&dotted(&["Lean", "Parser", "Term", "app"]), vec![q.ident("Except.ok", &dotted(&["Except", "ok"]), vec![Preresolved::decl(dotted(&["Except", "ok"]), List::from_vec(vec![])), Preresolved::namespace(dotted(&["Except", "ok"]))]), q.null(vec![q.ident("stx", &dotted(&["stx"]), vec![])])])])]), q.atom("=>"), q.node_of(&dotted(&["Lean", "Parser", "Term", "doSeqIndent"]), vec![q.null(vec![q.node_of(&dotted(&["Lean", "Parser", "Term", "doSeqItem"]), vec![q.node_of(&dotted(&["Lean", "Parser", "Term", "doReturn"]), vec![q.atom("return"), q.null(vec![q.node_of(&dotted(&["term#[_,]"]), vec![q.atom("#["), q.null(vec![q.node_of(&dotted(&["Lean", "Parser", "Term", "anonymousCtor"]), vec![q.atom("⟨"), q.null(vec![q.ident("stx", &dotted(&["stx"]), vec![])]), q.atom("⟩")])]), q.atom("]")])])]), q.null(vec![])])])])]), q.node_of(&dotted(&["Lean", "Parser", "Term", "matchAlt"]), vec![q.atom("|"), q.null(vec![q.null(vec![q.node_of(&dotted(&["Lean", "Parser", "Term", "app"]), vec![q.ident("Except.error", &dotted(&["Except", "error"]), vec![Preresolved::decl(dotted(&["Except", "error"]), List::from_vec(vec![])), Preresolved::namespace(dotted(&["Except", "error"]))]), q.null(vec![q.node_of(&dotted(&["Lean", "Parser", "Term", "hole"]), vec![q.atom("_")])])])])]), q.atom("=>"), q.node_of(&dotted(&["Lean", "Parser", "Term", "doSeqIndent"]), vec![q.null(vec![q.node_of(&dotted(&["Lean", "Parser", "Term", "doSeqItem"]), vec![q.node_of(&dotted(&["Lean", "Parser", "Term", "doReturn"]), vec![q.atom("return"), q.null(vec![q.node_of(&dotted(&["term#[_,]"]), vec![q.atom("#["), q.null(vec![]), q.atom("]")])])]), q.null(vec![])])])])])])])]), q.null(vec![])])])])]), q.node_of(&dotted(&["Lean", "Parser", "Termination", "suffix"]), vec![q.null(vec![]), q.null(vec![])]), q.null(vec![])]), q.null(vec![])])])])
+    // Built bottom-up, one node per binding (a single nested expression takes rustfmt minutes).
+    let s0 = q.ident(
+        "Lean",
+        &dotted(&["Lean"]),
+        vec![Preresolved::namespace(dotted(&["Lean"]))],
+    );
+    let s1 = q.ident(
+        "Meta",
+        &dotted(&["Meta"]),
+        vec![Preresolved::namespace(dotted(&["Lean", "Meta"]))],
+    );
+    let s2 = q.ident(
+        "Elab",
+        &dotted(&["Elab"]),
+        vec![Preresolved::namespace(dotted(&["Lean", "Elab"]))],
+    );
+    let s3 = q.ident(
+        "Tactic",
+        &dotted(&["Tactic"]),
+        vec![
+            Preresolved::decl(
+                dotted(&["Lean", "Elab", "Tactic", "Tactic"]),
+                List::from_vec(vec![]),
+            ),
+            Preresolved::namespace(dotted(&["Lean", "Elab", "Tactic"])),
+            Preresolved::namespace(dotted(&["Lean", "Meta", "Tactic"])),
+        ],
+    );
+    let s4 = q.ident(
+        "Try",
+        &dotted(&["Try"]),
+        vec![
+            Preresolved::namespace(dotted(&["Lean", "Elab", "Tactic", "Try"])),
+            Preresolved::namespace(dotted(&["Lean", "Meta", "Try"])),
+        ],
+    );
+    let s5 = q.null(vec![s0, s1, s2, s3, s4]);
+    let s6 = q.node_of(
+        &dotted(&["Lean", "Parser", "Command", "openSimple"]),
+        vec![s5],
+    );
+    let s7 = q.node_of(
+        &dotted(&["Lean", "Parser", "Command", "open"]),
+        vec![q.atom("open"), s6],
+    );
+    let s8 = q.null(vec![]);
+    let s9 = q.null(vec![]);
+    let s10 = q.node_of(&dotted(&["Lean", "Parser", "Term", "attrKind"]), vec![s9]);
+    let s11 = q.ident("try_suggestion", &dotted(&["try_suggestion"]), vec![]);
+    let s12 = prio_stx.clone();
+    let s13 = q.null(vec![s12]);
+    let s14 = q.node_of(
+        &dotted(&["Lean", "Parser", "Attr", "simple"]),
+        vec![s11, s13],
+    );
+    let s15 = q.node_of(
+        &dotted(&["Lean", "Parser", "Term", "attrInstance"]),
+        vec![s10, s14],
+    );
+    let s16 = q.null(vec![s15]);
+    let s17 = q.node_of(
+        &dotted(&["Lean", "Parser", "Term", "attributes"]),
+        vec![q.atom("@["), s16, q.atom("]")],
+    );
+    let s18 = q.null(vec![s17]);
+    let s19 = q.null(vec![]);
+    let s20 = q.null(vec![]);
+    let s21 = q.node_of(
+        &dotted(&["Lean", "Parser", "Command", "meta"]),
+        vec![q.atom("meta")],
+    );
+    let s22 = q.null(vec![s21]);
+    let s23 = q.null(vec![]);
+    let s24 = q.null(vec![]);
+    let s25 = q.node_of(
+        &dotted(&["Lean", "Parser", "Command", "declModifiers"]),
+        vec![s8, s18, s19, s20, s22, s23, s24],
+    );
+    let s26 = q.null(vec![]);
+    let s27 = q.node_of(
+        &dotted(&["Lean", "Parser", "Command", "declId"]),
+        vec![name_id.clone(), s26],
+    );
+    let s28 = q.ident("_goal", &dotted(&["_goal"]), vec![]);
+    let s29 = q.null(vec![s28]);
+    let s30 = q.ident(
+        "MVarId",
+        &dotted(&["MVarId"]),
+        vec![
+            Preresolved::decl(dotted(&["Lean", "MVarId"]), List::from_vec(vec![])),
+            Preresolved::namespace(dotted(&["Lean", "MVarId"])),
+        ],
+    );
+    let s31 = q.null(vec![q.atom(":"), s30]);
+    let s32 = q.null(vec![]);
+    let s33 = q.node_of(
+        &dotted(&["Lean", "Parser", "Term", "explicitBinder"]),
+        vec![q.atom("("), s29, s31, s32, q.atom(")")],
+    );
+    let s34 = q.ident("_info", &dotted(&["_info"]), vec![]);
+    let s35 = q.null(vec![s34]);
+    let s36 = q.ident(
+        "Try.Info",
+        &dotted(&["Try", "Info"]),
+        vec![Preresolved::decl(
+            dotted(&["Lean", "Meta", "Try", "Info"]),
+            List::from_vec(vec![]),
+        )],
+    );
+    let s37 = q.null(vec![q.atom(":"), s36]);
+    let s38 = q.null(vec![]);
+    let s39 = q.node_of(
+        &dotted(&["Lean", "Parser", "Term", "explicitBinder"]),
+        vec![q.atom("("), s35, s37, s38, q.atom(")")],
+    );
+    let s40 = q.null(vec![s33, s39]);
+    let s41 = q.ident(
+        "MetaM",
+        &dotted(&["MetaM"]),
+        vec![
+            Preresolved::decl(dotted(&["Lean", "Meta", "MetaM"]), List::from_vec(vec![])),
+            Preresolved::namespace(dotted(&["Lean", "Meta", "MetaM"])),
+        ],
+    );
+    let s42 = q.ident(
+        "",
+        &dotted(&[]),
+        vec![
+            Preresolved::namespace(dotted(&["Lean", "Elab", "Tactic", "Try"])),
+            Preresolved::namespace(dotted(&["Lean", "Meta"])),
+        ],
+    );
+    let s43 = q.node_of(&dotted(&["hygieneInfo"]), vec![s42]);
+    let s44 = q.node_of(
+        &dotted(&["Lean", "Parser", "Term", "hygienicLParen"]),
+        vec![q.atom("("), s43],
+    );
+    let s45 = q.ident(
+        "Array",
+        &dotted(&["Array"]),
+        vec![
+            Preresolved::decl(dotted(&["Array"]), List::from_vec(vec![])),
+            Preresolved::namespace(dotted(&["Lean", "Array"])),
+        ],
+    );
+    let s46 = q.ident(
+        "",
+        &dotted(&[]),
+        vec![
+            Preresolved::namespace(dotted(&["Lean", "Elab", "Tactic", "Try"])),
+            Preresolved::namespace(dotted(&["Lean", "Meta"])),
+        ],
+    );
+    let s47 = q.node_of(&dotted(&["hygieneInfo"]), vec![s46]);
+    let s48 = q.node_of(
+        &dotted(&["Lean", "Parser", "Term", "hygienicLParen"]),
+        vec![q.atom("("), s47],
+    );
+    let s49 = q.ident(
+        "TSyntax",
+        &dotted(&["TSyntax"]),
+        vec![
+            Preresolved::decl(dotted(&["Lean", "TSyntax"]), List::from_vec(vec![])),
+            Preresolved::namespace(dotted(&["Lean", "TSyntax"])),
+        ],
+    );
+    let s50 = q.node_of(&dotted(&["name"]), vec![q.atom("`tactic")]);
+    let s51 = q.node_of(
+        &dotted(&["Lean", "Parser", "Term", "quotedName"]),
+        vec![s50],
+    );
+    let s52 = q.null(vec![s51]);
+    let s53 = q.node_of(&dotted(&["Lean", "Parser", "Term", "app"]), vec![s49, s52]);
+    let s54 = q.node_of(
+        &dotted(&["Lean", "Parser", "Term", "paren"]),
+        vec![s48, s53, q.atom(")")],
+    );
+    let s55 = q.null(vec![s54]);
+    let s56 = q.node_of(&dotted(&["Lean", "Parser", "Term", "app"]), vec![s45, s55]);
+    let s57 = q.node_of(
+        &dotted(&["Lean", "Parser", "Term", "paren"]),
+        vec![s44, s56, q.atom(")")],
+    );
+    let s58 = q.null(vec![s57]);
+    let s59 = q.node_of(&dotted(&["Lean", "Parser", "Term", "app"]), vec![s41, s58]);
+    let s60 = q.node_of(
+        &dotted(&["Lean", "Parser", "Term", "typeSpec"]),
+        vec![q.atom(":"), s59],
+    );
+    let s61 = q.null(vec![s60]);
+    let s62 = q.node_of(
+        &dotted(&["Lean", "Parser", "Command", "optDeclSig"]),
+        vec![s40, s61],
+    );
+    let s63 = q.null(vec![]);
+    let s64 = q.null(vec![]);
+    let s65 = q.node_of(&dotted(&["Lean", "Parser", "Term", "letConfig"]), vec![s64]);
+    let s66 = q.ident("env", &dotted(&["env"]), vec![]);
+    let s67 = q.null(vec![]);
+    let s68 = q.ident(
+        "getEnv",
+        &dotted(&["getEnv"]),
+        vec![Preresolved::decl(
+            dotted(&["Lean", "MonadEnv", "getEnv"]),
+            List::from_vec(vec![]),
+        )],
+    );
+    let s69 = q.node_of(&dotted(&["Lean", "Parser", "Term", "doExpr"]), vec![s68]);
+    let s70 = q.node_of(
+        &dotted(&["Lean", "Parser", "Term", "doIdDecl"]),
+        vec![s66, s67, q.atom("←"), s69],
+    );
+    let s71 = q.node_of(
+        &dotted(&["Lean", "Parser", "Term", "doLetArrow"]),
+        vec![q.atom("let"), s63, s65, s70],
+    );
+    let s72 = q.null(vec![]);
+    let s73 = q.node_of(
+        &dotted(&["Lean", "Parser", "Term", "doSeqItem"]),
+        vec![s71, s72],
+    );
+    let s74 = q.null(vec![]);
+    let s75 = q.null(vec![]);
+    let s76 = q.null(vec![]);
+    let s77 = q.null(vec![]);
+    let s78 = q.ident(
+        "Parser.runParserCategory",
+        &dotted(&["Parser", "runParserCategory"]),
+        vec![Preresolved::decl(
+            dotted(&["Lean", "Parser", "runParserCategory"]),
+            List::from_vec(vec![]),
+        )],
+    );
+    let s79 = q.ident("env", &dotted(&["env"]), vec![]);
+    let s80 = q.node_of(&dotted(&["name"]), vec![q.atom("`tactic")]);
+    let s81 = q.node_of(
+        &dotted(&["Lean", "Parser", "Term", "quotedName"]),
+        vec![s80],
+    );
+    let s82 = tac_text.clone();
+    let s83 = q.null(vec![s79, s81, s82]);
+    let s84 = q.node_of(&dotted(&["Lean", "Parser", "Term", "app"]), vec![s78, s83]);
+    let s85 = q.node_of(
+        &dotted(&["Lean", "Parser", "Term", "matchDiscr"]),
+        vec![s77, s84],
+    );
+    let s86 = q.null(vec![s85]);
+    let s87 = q.ident(
+        "Except.ok",
+        &dotted(&["Except", "ok"]),
+        vec![
+            Preresolved::decl(dotted(&["Except", "ok"]), List::from_vec(vec![])),
+            Preresolved::namespace(dotted(&["Except", "ok"])),
+        ],
+    );
+    let s88 = q.ident("stx", &dotted(&["stx"]), vec![]);
+    let s89 = q.null(vec![s88]);
+    let s90 = q.node_of(&dotted(&["Lean", "Parser", "Term", "app"]), vec![s87, s89]);
+    let s91 = q.null(vec![s90]);
+    let s92 = q.null(vec![s91]);
+    let s93 = q.ident("stx", &dotted(&["stx"]), vec![]);
+    let s94 = q.null(vec![s93]);
+    let s95 = q.node_of(
+        &dotted(&["Lean", "Parser", "Term", "anonymousCtor"]),
+        vec![q.atom("⟨"), s94, q.atom("⟩")],
+    );
+    let s96 = q.null(vec![s95]);
+    let s97 = q.node_of(
+        &dotted(&["term#[_,]"]),
+        vec![q.atom("#["), s96, q.atom("]")],
+    );
+    let s98 = q.null(vec![s97]);
+    let s99 = q.node_of(
+        &dotted(&["Lean", "Parser", "Term", "doReturn"]),
+        vec![q.atom("return"), s98],
+    );
+    let s100 = q.null(vec![]);
+    let s101 = q.node_of(
+        &dotted(&["Lean", "Parser", "Term", "doSeqItem"]),
+        vec![s99, s100],
+    );
+    let s102 = q.null(vec![s101]);
+    let s103 = q.node_of(
+        &dotted(&["Lean", "Parser", "Term", "doSeqIndent"]),
+        vec![s102],
+    );
+    let s104 = q.node_of(
+        &dotted(&["Lean", "Parser", "Term", "matchAlt"]),
+        vec![q.atom("|"), s92, q.atom("=>"), s103],
+    );
+    let s105 = q.ident(
+        "Except.error",
+        &dotted(&["Except", "error"]),
+        vec![
+            Preresolved::decl(dotted(&["Except", "error"]), List::from_vec(vec![])),
+            Preresolved::namespace(dotted(&["Except", "error"])),
+        ],
+    );
+    let s106 = q.node_of(
+        &dotted(&["Lean", "Parser", "Term", "hole"]),
+        vec![q.atom("_")],
+    );
+    let s107 = q.null(vec![s106]);
+    let s108 = q.node_of(
+        &dotted(&["Lean", "Parser", "Term", "app"]),
+        vec![s105, s107],
+    );
+    let s109 = q.null(vec![s108]);
+    let s110 = q.null(vec![s109]);
+    let s111 = q.null(vec![]);
+    let s112 = q.node_of(
+        &dotted(&["term#[_,]"]),
+        vec![q.atom("#["), s111, q.atom("]")],
+    );
+    let s113 = q.null(vec![s112]);
+    let s114 = q.node_of(
+        &dotted(&["Lean", "Parser", "Term", "doReturn"]),
+        vec![q.atom("return"), s113],
+    );
+    let s115 = q.null(vec![]);
+    let s116 = q.node_of(
+        &dotted(&["Lean", "Parser", "Term", "doSeqItem"]),
+        vec![s114, s115],
+    );
+    let s117 = q.null(vec![s116]);
+    let s118 = q.node_of(
+        &dotted(&["Lean", "Parser", "Term", "doSeqIndent"]),
+        vec![s117],
+    );
+    let s119 = q.node_of(
+        &dotted(&["Lean", "Parser", "Term", "matchAlt"]),
+        vec![q.atom("|"), s110, q.atom("=>"), s118],
+    );
+    let s120 = q.null(vec![s104, s119]);
+    let s121 = q.node_of(
+        &dotted(&["Lean", "Parser", "Term", "matchAlts"]),
+        vec![s120],
+    );
+    let s122 = q.node_of(
+        &dotted(&["Lean", "Parser", "Term", "doMatch"]),
+        vec![q.atom("match"), s74, s75, s76, s86, q.atom("with"), s121],
+    );
+    let s123 = q.null(vec![]);
+    let s124 = q.node_of(
+        &dotted(&["Lean", "Parser", "Term", "doSeqItem"]),
+        vec![s122, s123],
+    );
+    let s125 = q.null(vec![s73, s124]);
+    let s126 = q.node_of(
+        &dotted(&["Lean", "Parser", "Term", "doSeqIndent"]),
+        vec![s125],
+    );
+    let s127 = q.node_of(
+        &dotted(&["Lean", "Parser", "Term", "do"]),
+        vec![q.atom("do"), s126],
+    );
+    let s128 = q.null(vec![]);
+    let s129 = q.null(vec![]);
+    let s130 = q.node_of(
+        &dotted(&["Lean", "Parser", "Termination", "suffix"]),
+        vec![s128, s129],
+    );
+    let s131 = q.null(vec![]);
+    let s132 = q.node_of(
+        &dotted(&["Lean", "Parser", "Command", "declValSimple"]),
+        vec![q.atom(":="), s127, s130, s131],
+    );
+    let s133 = q.null(vec![]);
+    let s134 = q.node_of(
+        &dotted(&["Lean", "Parser", "Command", "definition"]),
+        vec![q.atom("def"), s27, s62, s132, s133],
+    );
+    let s135 = q.node_of(
+        &dotted(&["Lean", "Parser", "Command", "declaration"]),
+        vec![s25, s134],
+    );
+    let s136 = q.node_of(
+        &dotted(&["Lean", "Parser", "Command", "in"]),
+        vec![s7, q.atom("in"), s135],
+    );
+    s136
 }
 
 /// `elabRegisterTryTactic`: `register_try?_tactic (priority := p)? tac` adds a `try?` suggestion
@@ -3059,9 +3439,14 @@ pub fn elab_register_try_tactic(
     let env = c.with_state(|s| s.env().clone());
     let try_module = ["Lean", "Elab", "Tactic", "Try"]
         .iter()
-        .fold(slean_tactic::names::anonymous(), |n, s| Name::str(n, lean_obj::LString::new(s)));
+        .fold(slean_tactic::names::anonymous(), |n, s| {
+            Name::str(n, lean_obj::LString::new(s))
+        });
     let mods = lean_calls::lean::environment::all_imported_module_names(&env);
-    if !mods.iter().any(|n| slean_tactic::calls::name_beq(n, &try_module)) {
+    if !mods
+        .iter()
+        .any(|n| slean_tactic::calls::name_beq(n, &try_module))
+    {
         let msg = slean_tactic::calls::string_to_message_data(
             "Add `import Lean.Elab.Tactic.Try` before using the `register_try?_tactic` command.",
         );
@@ -3092,8 +3477,11 @@ pub fn elab_register_try_tactic(
     let name = slean_tactic::names::simple(&format!("_auxTryTactic{tac_hash}"));
     let none = lean_types::init::prelude::SourceInfo::none();
     let prio_stx: Syntax = lean_obj::Value::from_obj(
-        lean_calls::init::meta::defs::mk_num_lit(lean_obj::LString::new(&prio.to_string()), none.clone())
-            .into_obj(),
+        lean_calls::init::meta::defs::mk_num_lit(
+            lean_obj::LString::new(&prio.to_string()),
+            none.clone(),
+        )
+        .into_obj(),
     );
     let name_id: Syntax =
         lean_obj::Value::from_obj(lean_calls::init::meta::defs::lean_mk_ident(name).into_obj());
@@ -3110,7 +3498,6 @@ pub fn elab_register_try_tactic(
     slean_elab::command::elab_command(c, final_cmd)
 }
 
-
 pub mod exports {
     use super::*;
 
@@ -3120,7 +3507,6 @@ pub mod exports {
     ) -> Result<(), lean_types::lean::exception::Exception> {
         super::elab_register_try_tactic(c, stx)
     }
-
 
     /// `evalTryTrace` (the `try?` tactic).
     #[lean_obj::builtin_tactic(

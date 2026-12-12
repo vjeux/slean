@@ -952,12 +952,18 @@ pub fn try_this_provider(
         PartialResultParams, PartialResultParamsApi as _, WorkDoneProgressParams,
         WorkDoneProgressParamsApi as _,
     };
-    use lean_types::lean::data::lsp::basic_aux::{PositionApi as _, Range as LspRange, RangeApi as _};
-    use lean_types::lean::data::lsp::code_actions::{CodeAction, CodeActionApi as _, CodeActionParamsApi as _};
+    use lean_types::lean::data::lsp::basic_aux::{
+        PositionApi as _, Range as LspRange, RangeApi as _,
+    };
+    use lean_types::lean::data::lsp::code_actions::{
+        CodeAction, CodeActionApi as _, CodeActionParamsApi as _,
+    };
     use lean_types::lean::elab::info_tree::types::{CustomInfoApi as _, Info, InfoView};
     use lean_types::lean::meta::try_this::{TryThisInfo, TryThisInfoApi as _};
     use lean_types::lean::server::code_actions::basic::{LazyCodeAction, LazyCodeActionApi as _};
-    use lean_types::lean::server::file_worker::utils::{EditableDocumentApi as _, EditableDocumentCoreApi as _};
+    use lean_types::lean::server::file_worker::utils::{
+        EditableDocumentApi as _, EditableDocumentCoreApi as _,
+    };
     use lean_types::lean::server::utils::DocumentMetaApi as _;
     let doc = rc.doc().clone();
     let text = doc.to_editable_document_core().meta().text().clone();
@@ -974,11 +980,15 @@ pub fn try_this_provider(
             return result.into_obj();
         };
         let tti = TryThisInfo::from_obj(v);
-        let Some(stx_range) = lean_calls::lean::syntax::syntax_get_range_q(i.stx(), false).get().cloned() else {
+        let Some(stx_range) = lean_calls::lean::syntax::syntax_get_range_q(i.stx(), false)
+            .get()
+            .cloned()
+        else {
             return result.into_obj();
         };
         let text = lean_types::lean::data::position::FileMap::cast_ref(&caps[0]).clone();
-        let stx_range = lean_calls::lean::data::lsp::utf16::utf8_range_to_lsp_range(text, stx_range);
+        let stx_range =
+            lean_calls::lean::data::lsp::utf16::utf8_range_to_lsp_range(text, stx_range);
         let params_range = LspRange::cast_ref(&caps[2]);
         if !(stx_range.start().line() <= params_range.end().line()) {
             return result.into_obj();
@@ -986,7 +996,9 @@ pub fn try_this_provider(
         if !(params_range.start().line() <= stx_range.end().line()) {
             return result.into_obj();
         }
-        let vid = lean_types::lean::data::lsp::basic::VersionedTextDocumentIdentifier::cast_ref(&caps[1]).clone();
+        let vid =
+            lean_types::lean::data::lsp::basic::VersionedTextDocumentIdentifier::cast_ref(&caps[1])
+                .clone();
         let edit = lean_calls::lean::data::lsp::basic::of_text_edit(vid, tti.edit().clone());
         let eager = CodeAction::mk(
             WorkDoneProgressParams::mk(lean_types::Option::none()),
@@ -1000,7 +1012,9 @@ pub fn try_this_provider(
             lean_types::Option::none(),
             lean_types::Option::none(),
         );
-        result.push(LazyCodeAction::mk(eager, lean_types::Option::none())).into_obj()
+        result
+            .push(LazyCodeAction::mk(eager, lean_types::Option::none()))
+            .into_obj()
     });
     let tree = lean_calls::lean::server::snapshots::info_tree(snap);
     lean_calls::lean::elab::info_tree::util::fold_info(f.into_obj(), lean_obj::LArray::new(), tree)
@@ -1009,7 +1023,6 @@ pub fn try_this_provider(
 slean_sym::name! {
     N_TRY_THIS_INFO = "Lean.Meta.Tactic.TryThis.TryThisInfo",
 }
-
 
 /// Entries for the generated exports (`ports.txt`): Lean's ABI shapes over the functions above.
 pub mod exports {
