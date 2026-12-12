@@ -460,3 +460,10 @@ pub fn entry_mk_ematch_diag_messages(
         m, trace, counters,
     )?))
 }
+
+/// `instInhabitedFloat` boxed: the constant `mkBranchingMessages`' `get!` panic specialization
+/// returns (its `_boxed_const_1`).
+pub fn branching_messages_panic_default() -> lean_obj::Obj {
+    use lean_obj::ffi::IntoBoxed as _;
+    0.0f64.into_boxed()
+}

@@ -325,7 +325,6 @@ pub fn is_backward_rfl_proof(m: &mut MetaM<'_>, proof: &Expr) -> R<bool> {
 // ---------------------------------------------------------------------------------------------
 // Building simp theorems
 
-
 /// `withConfigWithKey c x` in `MetaM`.
 pub fn with_config_with_key<T>(
     m: &mut MetaM<'_>,
