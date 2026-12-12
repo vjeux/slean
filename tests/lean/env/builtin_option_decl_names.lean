@@ -39,3 +39,11 @@ initFn's name. -/
     | some d => IO.println s!"{n}: {d.declName} | {repr d.defValue} | {repr d.descr}"
     | none => IO.println s!"{n}: not registered"
 
+
+/-! Lets' `linter.tactic.unusedName` (its `register_builtin_option` initFn in Rust). -/
+#eval show IO Unit from do
+  let decls ← getOptionDecls
+  for n in [`linter.tactic.unusedName] do
+    match decls.find? n with
+    | some d => IO.println s!"{n}: {d.declName} | {repr d.defValue} | {repr d.descr}"
+    | none => IO.println s!"{n}: not registered"

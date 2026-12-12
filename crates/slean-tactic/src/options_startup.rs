@@ -16,6 +16,13 @@ slean_data::builtin_options! {
         "if set to `true`, then `fun_induction` and `fun_cases` will use the \"unfolding functional induction (resp. cases) principle\" (`….induct_unfolding`/`….fun_cases_unfolding`), which will attempt to replace the function goal of interest in the goal with the appropriate right-hand-side in each case. If `false`, the regular \"functional induction principle\" (`….induct`/`….fun_cases`) is used.";
 }
 
+// src/Lean/Elab/Tactic/Lets.lean
+slean_data::builtin_options! {
+    namespace "Lean.Elab.Tactic";
+    init_fn_linter_tactic_unused_name = "linter.tactic.unusedName": Bool = true,
+        "enable the 'unused name' tactic linter";
+}
+
 // src/Lean/Meta/Tactic/SplitIf.lean
 slean_data::builtin_options! {
     namespace "Lean.Meta";

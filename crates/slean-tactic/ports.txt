@@ -1011,6 +1011,7 @@ _private.Lean.Elab.Tactic.TreeTacAttr.0.Std.Internal.initFn._@.Lean.Elab.Tactic.
 _private.Lean.Elab.Tactic.Induction.0.Lean.initFn._@.Lean.Elab.Tactic.Induction.28371769._hygCtx._hyg.4 = options_startup::init_fn_tactic_custom_eliminators
 _private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.initFn._@.Lean.Elab.Tactic.Induction.3941137370._hygCtx._hyg.4 = options_startup::init_fn_tactic_fun_induction_unfolding
 _private.Lean.Meta.Tactic.SplitIf.0.Lean.Meta.initFn._@.Lean.Meta.Tactic.SplitIf.4163081528._hygCtx._hyg.4 = options_startup::init_fn_backward_split
+_private.Lean.Elab.Tactic.Lets.0.Lean.Elab.Tactic.initFn._@.Lean.Elab.Tactic.Lets.363591437._hygCtx._hyg.4 = options_startup::init_fn_linter_tactic_unused_name
 
 # Lean.Meta.Tactic.Split's startup code (tactic-meta)
 _private.Lean.Meta.Tactic.Split.0.Lean.Meta.Split.initFn._@.Lean.Meta.Tactic.Split.806046213._hygCtx._hyg.2 = meta::tactic::split::startup::init_fn_discr_gen_ex_id
