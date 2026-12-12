@@ -117,6 +117,11 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let root = value("--root").unwrap_or_else(crate::util::repo_root);
     let lean_c = value("--lean-c")
         .unwrap_or_else(|| root.join("target/lean4/build/release/stage1/lib/temp"));
+    // --lean-src DIR: Lean's sources (`@[export]` and the inline family read from them); else
+    // $LEAN_SRC or the toolchain's.
+    if let Some(src) = value("--lean-src") {
+        let _ = LEAN_SRC_FLAG.set(src);
+    }
     let mathlib = value("--mathlib")
         .unwrap_or_else(|| crate::oracle::work_dir(None).join("lean-bench/mathlib/.lake/packages"));
     let names: Vec<String> = args
@@ -127,7 +132,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
                 && !(*i > 0
                     && matches!(
                         args[i - 1].as_str(),
-                        "--lean-c" | "--mathlib" | "--module" | "--owner"
+                        "--lean-c" | "--lean-src" | "--mathlib" | "--module" | "--owner"
                     ))
         })
         .map(|(_, a)| a.clone())
@@ -1021,6 +1026,8 @@ fn mark_unreferenced(root: &Path, module: &str, names: &[String]) -> Result<(), 
 /// function's first inner block and through static closures, so earlier evidence needs this.
 fn verify(root: &Path, lean_c: &Path, mathlib: &Path) -> Result<(), String> {
     use std::collections::{HashMap, HashSet};
+    // spec 040 FR33: without Lean's sources the @[export] and inline checks would pass silently.
+    sources_or_error(lean_sources())?;
     let mut files = vec![];
     c_files(lean_c, &mut files);
     let lean_n = files.len();
@@ -1140,6 +1147,16 @@ fn verify(root: &Path, lean_c: &Path, mathlib: &Path) -> Result<(), String> {
         let exported = lean_sources()
             .map(|s| exported_declarations(&s, &module))
             .unwrap_or_default();
+        // spec 040 FR33: code Lean exports for inlining (small functions, the @[inline] family,
+        // instances) reaches the user code that inlines it, even when Rust ports it: its calls
+        // count (sym_simp_3.lean's IR called evalGroundCore._redArg through evalGround).
+        let inline_owners: HashSet<String> = lean_sources()
+            .map(|s| inline_declarations(&s, &module))
+            .unwrap_or_default()
+            .iter()
+            .map(|n| code_owner(&c_symbol(n)))
+            .collect();
+        let small = small_functions(&std::fs::read_to_string(&files[i]).unwrap_or_default());
         for (krate, name) in names {
             let o = code_owner(&c_symbol(name));
             let sym = c_symbol(name);
@@ -1165,6 +1182,25 @@ fn verify(root: &Path, lean_c: &Path, mathlib: &Path) -> Result<(), String> {
                         .find(|s| downstream.contains(s))
                 })
                 .flatten();
+            let boxed = format!("{sym}___boxed");
+            let inline_ref = parsed[i].iter().find_map(|(current, refs)| {
+                let co = code_owner(current);
+                // Initializers and builtin registrations run once at start-up: no user code
+                // inlines them.
+                let startup = current.contains("initFn")
+                    || current.contains("_regBuiltin")
+                    || current.contains("___hygCtx___hyg_");
+                if co == o
+                    || marked.contains(&co)
+                    || startup
+                    || !(small.contains(current) || inline_owners.contains(&co))
+                {
+                    return None;
+                }
+                refs.iter()
+                    .find(|t| **t == sym || **t == boxed || (!aux && code_owner(t) == o))
+                    .map(|t| (t.clone(), current.clone()))
+            });
             if let Some(s) = downstream_ref {
                 live_lines.push(format!(
                     "{krate}: {name}: live: {s} called by downstream compiled code (porting/downstream-refs.tsv)"
@@ -1173,6 +1209,10 @@ fn verify(root: &Path, lean_c: &Path, mathlib: &Path) -> Result<(), String> {
                 live_lines.push(format!(
                     "{krate}: {name}: live: {s} referenced directly by {}",
                     files[j].display()
+                ));
+            } else if let Some((s, by)) = inline_ref {
+                live_lines.push(format!(
+                    "{krate}: {name}: live: {s} called by {by}, whose code Lean exports for inlining into user code"
                 ));
             } else if exported.contains(name) {
                 live_lines.push(format!(
@@ -1841,16 +1881,153 @@ fn exported_in(text: &str, module: &str) -> std::collections::HashSet<String> {
     out
 }
 
+/// spec 040 FR33: the declarations of `module` whose code Lean exports for inlining into user
+/// code (`@[inline]`, `@[always_inline]`, `@[macro_inline]`, `@[specialize]`, instances): their
+/// bodies' calls reach whatever compiles or interprets code that uses them (the coordinator,
+/// Dec 12: sym_simp_3.lean's own IR called evalGroundCore._redArg through evalGround).
+pub fn inline_declarations(src: &Path, module: &str) -> std::collections::HashSet<String> {
+    let rel = module.replace('.', "/") + ".lean";
+    let Some(text) = [src.join(&rel), src.join("lake").join(&rel)]
+        .into_iter()
+        .find_map(|p| std::fs::read_to_string(p).ok())
+    else {
+        return Default::default();
+    };
+    inline_in(&text, module)
+}
+
+fn inline_in(text: &str, module: &str) -> std::collections::HashSet<String> {
+    let mut out = std::collections::HashSet::new();
+    for c in crate::port_context::chunks(text) {
+        let attributed = c.text.lines().any(|l| {
+            let l = l.trim_start();
+            l.starts_with("@[")
+                && l.split(['[', ',', ']']).any(|a| {
+                    matches!(
+                        a.trim(),
+                        "inline" | "always_inline" | "macro_inline" | "specialize"
+                    ) || a.trim_start().starts_with("specialize ")
+                })
+        });
+        if (attributed || c.kind == "instance") && !c.name.contains('<') {
+            out.insert(c.name.clone());
+            out.insert(format!("_private.{module}.0.{}", c.name));
+        }
+    }
+    out
+}
+
+/// spec 040 FR33: the functions of a compiled module small enough for Lean to inline into user
+/// code without an attribute (a body of at most [`SMALL_BODY`] statements besides declarations):
+/// Lean exports their code, so their calls reach the user code that inlines them.
+pub fn small_functions(c: &str) -> std::collections::HashSet<String> {
+    let mut out = std::collections::HashSet::new();
+    let mut cur: Option<(String, i32, usize)> = None;
+    for line in c.lines() {
+        let t = line.trim();
+        if cur.is_none() {
+            if (t.starts_with("LEAN_EXPORT ") || t.starts_with("static ")) && t.ends_with('{') {
+                if let Some(open) = t.find('(') {
+                    let name = t[..open].rsplit([' ', '*']).next().unwrap_or("");
+                    if name.starts_with("l_") || name.starts_with("lp_") {
+                        cur = Some((name.to_string(), 1, 0));
+                    }
+                }
+            }
+            continue;
+        }
+        let (name, depth, stmts) = cur.as_mut().expect("in a function");
+        // String literals may hold braces: count them outside quotes only.
+        let mut in_str = false;
+        let mut esc = false;
+        for ch in t.chars() {
+            match (in_str, esc, ch) {
+                (true, true, _) => esc = false,
+                (true, false, '\\') => esc = true,
+                (true, false, '"') => in_str = false,
+                (false, _, '"') => in_str = true,
+                (false, _, '{') => *depth += 1,
+                (false, _, '}') => *depth -= 1,
+                _ => {}
+            }
+        }
+        let declaration = t.ends_with(';')
+            && t.split_whitespace().count() == 2
+            && t.split_whitespace()
+                .nth(1)
+                .is_some_and(|v| v.starts_with("x_"));
+        if t.ends_with(';') && !declaration {
+            *stmts += 1;
+        }
+        if *depth <= 0 {
+            if *stmts <= SMALL_BODY {
+                out.insert(name.clone());
+            }
+            cur = None;
+        }
+    }
+    out
+}
+
+/// The statement count (besides variable declarations) up to which a compiled function counts as
+/// small enough to inline: one call with its reference counting and boxing.
+const SMALL_BODY: usize = 8;
+
+static LEAN_SRC_FLAG: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
+
+/// spec 040 FR33: `--verify` refuses to run without Lean's sources (its `@[export]` and inline
+/// checks read them; a missing directory once turned them off silently).
+fn sources_or_error(found: Option<PathBuf>) -> Result<PathBuf, String> {
+    found.ok_or_else(|| {
+        "refscan --verify needs Lean's sources for its @[export] and inline checks: pass --lean-src DIR or set LEAN_SRC (or LEAN_SYSROOT)".to_string()
+    })
+}
+
 /// Lean's sources for `--verify`: `$LEAN_SRC`, else the toolchain's (`$LEAN_SYSROOT/src/lean`).
 fn lean_sources() -> Option<PathBuf> {
-    std::env::var_os("LEAN_SRC")
-        .map(PathBuf::from)
+    LEAN_SRC_FLAG
+        .get()
+        .cloned()
+        .or_else(|| std::env::var_os("LEAN_SRC").map(PathBuf::from))
         .or_else(|| std::env::var_os("LEAN_SYSROOT").map(|s| PathBuf::from(s).join("src/lean")))
         .filter(|p| p.is_dir())
 }
 
 #[cfg(test)]
 mod export_tests {
+    /// spec 040 FR33: `--verify` refuses to run without Lean's sources, which its `@[export]`
+    /// and inline checks read (a missing directory once turned both off and every @[export] mark
+    /// passed as dead; positive control: a directory found is returned).
+    #[test]
+    fn verify_needs_the_lean_sources() {
+        let e = super::sources_or_error(None).unwrap_err();
+        assert!(e.contains("--lean-src"), "{e}");
+        assert_eq!(
+            super::sources_or_error(Some(std::path::PathBuf::from("/src/lean"))),
+            Ok(std::path::PathBuf::from("/src/lean"))
+        );
+    }
+
+    /// spec 040 FR33: code Lean exports for inlining is found: the @[inline] family and
+    /// instances in the source, and compiled functions with a small body (positive controls: a
+    /// plain declaration and a large function are not).
+    #[test]
+    fn code_exported_for_inlining_is_found() {
+        let src = "namespace Lean.Meta\n\n@[inline] def fast (x : Nat) : Nat := x\n\n@[specialize] def spec (f : Nat → Nat) : Nat := f 0\n\ninstance instFoo : Inhabited Nat := ⟨0⟩\n\ndef plain : Nat := 2\n\nend Lean.Meta\n";
+        let e = super::inline_in(src, "Lean.Meta.X");
+        assert!(e.contains("Lean.Meta.fast"), "{e:?}");
+        assert!(e.contains("Lean.Meta.spec"), "{e:?}");
+        assert!(e.iter().any(|n| n.ends_with("instFoo")), "{e:?}");
+        assert!(!e.iter().any(|n| n.ends_with("plain")), "{e:?}");
+        let c = "LEAN_EXPORT lean_object* l_Lean_Meta_Sym_Simp_evalGround(lean_object* x_1, lean_object* x_2) {\n_start:\n{\nlean_object* x_3; \nx_3 = l___private_Lean_Meta_Sym_Simp_EvalGround_0__Lean_Meta_Sym_Simp_evalGroundCore___redArg(x_2, x_1);\nreturn x_3;\n}\n}\nLEAN_EXPORT lean_object* l_Lean_big(lean_object* x_1) {\n_start:\n{\nlean_object* x_2; \nx_2 = lean_mk_string_unchecked(\"{\", 1, 1);\nlean_inc(x_1);\nlean_inc(x_1);\nlean_inc(x_1);\nlean_inc(x_1);\nlean_inc(x_1);\nlean_inc(x_1);\nlean_inc(x_1);\nlean_inc(x_1);\nreturn x_2;\n}\n}\n";
+        let small = super::small_functions(c);
+        assert!(
+            small.contains("l_Lean_Meta_Sym_Simp_evalGround"),
+            "{small:?}"
+        );
+        assert!(!small.contains("l_Lean_big"), "{small:?}");
+    }
+
     /// spec 040 FR33: `@[export]` declarations are found, in an attribute list too (positive
     /// control: a plain declaration is not).
     #[test]
