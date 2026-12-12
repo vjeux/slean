@@ -14,6 +14,8 @@ lean-obj = { path = "../lean-obj" }
 lean-types = { path = "../lean-types" }
 slean-core = { path = "../slean-core" }
 slean-elab = { path = "../slean-elab" }
+# recordExtraModUse (slean_env::extra_mod_uses).
+slean-env = { path = "../slean-env" }
 slean-grind = { path = "../slean-grind" }
 slean-leanobj = { path = "../slean-leanobj" }
 slean-meta = { path = "../slean-meta" }

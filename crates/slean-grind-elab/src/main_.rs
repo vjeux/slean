@@ -306,13 +306,106 @@ pub fn grind(
                     .map_err(|e| e.into_obj())
             },
         );
-        lean_calls::lean::elab::tactic::grind::main::tactic_with_protected_mctx(
+        with_protected_mctx(t, config, mvar_id, k.into_obj()).map(drop)
+    })
+}
+
+/// `withNewMCtxDepth k` at `TacticM` (`controlAt MetaM`): the metavariable context one level
+/// deeper and no postponed constraints while `k` runs, both put back afterwards whatever happens
+/// (`withNewMCtxDepthImp`'s `try … finally`).
+fn with_new_mctx_depth_tactic<R>(t: &mut TacticM<'_>, k: impl FnOnce(&mut TacticM<'_>) -> R) -> R {
+    use lean_types::lean::meta::basic::StateApi as _;
+    let mm = t.inner_mut().inner_mut();
+    let (saved_mctx, saved_postponed) =
+        mm.with_state(|s| (s.mctx().clone(), s.postponed().clone()));
+    mm.state().update(|s| {
+        let mctx = s.mctx().clone();
+        s.with_mctx(slean_meta::imports::metavar_context_inc_depth(mctx, false))
+            .with_postponed(slean_core::rt::imports::persistent_array_empty())
+    });
+    let r = k(t);
+    t.inner_mut()
+        .inner_mut()
+        .state()
+        .update(|s| s.with_mctx(saved_mctx).with_postponed(saved_postponed));
+    r
+}
+
+/// `Grind.withProtectedMCtx config mvarId k` at `TacticM` (Lean/Meta/Tactic/Grind/Main.lean): `k`
+/// on a fresh synthetic opaque goal of the goal's type (its metavariables instantiated, its
+/// implementation details cleared under `revert`), one metavariable-context level deeper; the
+/// proof found, finalized, assigns the goal. An exception (runtime ones too, `tryCatchRuntimeEx`)
+/// admits the goal first.
+fn with_protected_mctx(
+    t: &mut TacticM<'_>,
+    config: lean_types::init::grind::config::Config,
+    mvar_id: MVarId,
+    k: lean_obj::Obj,
+) -> Res<lean_obj::Obj> {
+    use lean_types::init::grind::config::ConfigApi as _;
+    let mut mvar_id =
+        slean_grind::util::mvar_id_instantiate_goal_mvars(t.inner_mut().inner_mut(), mvar_id)?;
+    if config.revert() {
+        mvar_id =
+            slean_grind::util::mvar_id_clear_impl_details(t.inner_mut().inner_mut(), mvar_id)?;
+    }
+    let k = <lean_obj::closure::Closure as lean_obj::Value>::from_obj(k);
+    match with_protected_mctx_main(t, &config, &mvar_id, &k) {
+        Ok(a) => Ok(a),
+        Err(ex) => {
+            slean_tactic::meta::tactic::util::admit(t.inner_mut().inner_mut(), &mvar_id, true)?;
+            Err(ex)
+        }
+    }
+}
+
+/// `withProtectedMCtx.main mvarId`.
+fn with_protected_mctx_main(
+    t: &mut TacticM<'_>,
+    config: &lean_types::init::grind::config::Config,
+    mvar_id: &MVarId,
+    k: &lean_obj::closure::Closure,
+) -> Res<lean_obj::Obj> {
+    use lean_types::lean::metavar_context::MetavarDeclApi as _;
+    use slean_meta::basic::MetaOps as _;
+    use slean_tactic::runtime::TacticOps as _;
+    t.with_mvar_context_tactic(mvar_id, |t| {
+        let ty = t
+            .inner_mut()
+            .inner_mut()
+            .get_mvar_decl(mvar_id)?
+            .r#type()
+            .clone();
+        let (a, val) = with_new_mctx_depth_tactic(
             t,
+            |t| -> Res<(lean_obj::Obj, lean_types::lean::expr::Expr)> {
+                let mvar2 = slean_tactic::calls::mk_fresh_expr_synthetic_opaque_mvar(
+                    t.inner_mut().inner_mut(),
+                    ty,
+                    lean_types::init::prelude::Name::anonymous(),
+                )?;
+                let id2 = lean_calls::lean::expr::mvar_id_bang(&mvar2);
+                let a = k
+                    .call(t, vec![lean_obj::Value::into_obj(id2)])
+                    .map_err(lean_types::lean::exception::Exception::from_obj)?;
+                let val = slean_meta::basic_misc::instantiate_mvars_profiling(
+                    t.inner_mut().inner_mut(),
+                    mvar2,
+                )?;
+                let val = slean_grind::main_hyps::resolve_delayed_mvar_assignments(
+                    t.inner_mut().inner_mut(),
+                    val,
+                )?;
+                Ok((a, val))
+            },
+        )?;
+        let val = slean_grind::main_hyps::with_protected_mctx_finalize(
+            t.inner_mut().inner_mut(),
             config,
-            mvar_id,
-            k.into_obj(),
-        )
-        .map(drop)
+            val,
+        )?;
+        slean_tactic::calls::assign(t.inner_mut().inner_mut(), mvar_id, val);
+        Ok(a)
     })
 }
 
@@ -602,10 +695,11 @@ fn elab_grind_config_prime(
     lean_src = "Lean/Elab/Tactic/Grind/Main.lean:352"
 )]
 pub fn eval_grind(t: &mut TacticM<'_>, stx: Syntax) -> Res<()> {
-    lean_calls::lean::elab::tactic::grind::main::tactic_record_extra_mod_use(
+    slean_env::extra_mod_uses::record_extra_mod_use_core(
         t,
         INIT_GRIND_TACTICS.get().clone(),
         false,
+        &lean_types::init::prelude::Name::anonymous(),
     )?;
     if &kind(&stx) != GRIND.get()
         || !crate::runtime::stx_is_of_kind(&arg(&stx, 1), K_OPT_CONFIG.get())
@@ -884,10 +978,11 @@ pub fn eval_cutsat(t: &mut TacticM<'_>, stx: Syntax) -> Res<()> {
 pub fn eval_sym(t: &mut TacticM<'_>, stx: Syntax) -> Res<()> {
     use lean_obj::Value;
     use slean_tactic::runtime::TacticOps;
-    lean_calls::lean::elab::tactic::grind::main::tactic_record_extra_mod_use(
+    slean_env::extra_mod_uses::record_extra_mod_use_core(
         t,
         INIT_GRIND_TACTICS.get().clone(),
         false,
+        &lean_types::init::prelude::Name::anonymous(),
     )?;
     let config_stx = arg(&stx, 1);
     let seq = arg(&stx, 5);
@@ -943,13 +1038,7 @@ pub fn eval_sym(t: &mut TacticM<'_>, stx: Syntax) -> Res<()> {
                 .map_err(|e| e.into_obj())
             },
         );
-        lean_calls::lean::elab::tactic::grind::main::tactic_with_protected_mctx(
-            t,
-            config,
-            mvar_id,
-            k.into_obj(),
-        )
-        .map(drop)
+        with_protected_mctx(t, config, mvar_id, k.into_obj()).map(drop)
     })
 }
 
@@ -1137,12 +1226,7 @@ pub fn eval_grind_trace_core(
                 .map_err(|e| e.into_obj())
             },
         );
-        let tacs = lean_calls::lean::elab::tactic::grind::main::tactic_with_protected_mctx(
-            t,
-            config,
-            mvar_id,
-            k.into_obj(),
-        )?;
+        let tacs = with_protected_mctx(t, config, mvar_id, k.into_obj())?;
         Ok(LArray::<TSyntax>::from_obj(tacs))
     })
 }
