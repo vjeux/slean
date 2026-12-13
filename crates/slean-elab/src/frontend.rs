@@ -138,8 +138,9 @@ pub fn process(
         .cloned()
         .unwrap_or_else(|| LString::new("<input>"));
     let end_pos = PosRaw::mk(Nat::small(input.as_str().len()));
-    let input_ctx =
-        lean_calls::lean::parser::extension::mk_input_context(input, file_name, true, end_pos);
+    let input_ctx = slean_parser::safe::extension::ext_entries3::mk_input_context(
+        input, file_name, true, end_pos,
+    );
     let s = io_process_commands(
         input_ctx,
         ModuleParserState::mk(PosRaw::mk(Nat::small(0)), false, true),
@@ -592,8 +593,9 @@ pub fn run_frontend(
         n.to_u64().map_or(f64::MAX, |n| n as f64) / 1_000_000_000.0
     };
     let end_pos = PosRaw::mk(Nat::small(input.as_str().len()));
-    let input_ctx =
-        lean_calls::lean::parser::extension::mk_input_context(input, file_name, true, end_pos);
+    let input_ctx = slean_parser::safe::extension::ext_entries3::mk_input_context(
+        input, file_name, true, end_pos,
+    );
     let bool_value = || {
         lean_calls::lean::data::kv_map::INST_VALUE_BOOL
             .get()
@@ -1066,7 +1068,7 @@ pub fn frontend_process_command(m: &mut FrontendM<'_>) -> Result<bool, IoError> 
         ],
         1,
         |caps, _| {
-            lean_calls::lean::parser::module::parse_command(
+            slean_parser::safe::entries2::parse_command(
                 Value::from_obj(caps[0].clone()),
                 Value::from_obj(caps[1].clone()),
                 Value::from_obj(caps[2].clone()),
@@ -1094,7 +1096,7 @@ pub fn frontend_process_command(m: &mut FrontendM<'_>) -> Result<bool, IoError> 
     frontend_set_parser_state(m, ps)?;
     frontend_set_messages(m, messages)?;
     frontend_elab_command_at_frontend(m, cmd.clone())?;
-    Ok(lean_calls::lean::parser::module::is_terminal_command(cmd))
+    Ok(slean_parser::safe::entries2::is_terminal_command(cmd))
 }
 
 /// `Frontend.processCommands`: commands processed until the terminal one.

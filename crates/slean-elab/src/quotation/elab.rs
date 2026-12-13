@@ -290,7 +290,7 @@ pub fn get_quot_kind(m: &mut TermM<'_>, stx: &Syntax) -> R<Name> {
                 let n = lean_calls::init::prelude::erase_macro_scopes(
                     &lean_calls::init::prelude::get_id(&id),
                 );
-                let k = match lean_calls::lean::parser::extension::get_syntax_kind_of_parser_alias_q(
+                let k = match slean_parser::safe::extension::alias_entries::get_syntax_kind_of_parser_alias_q(
                     &n,
                 ) {
                     Ok(k) => k,

@@ -101,9 +101,9 @@ pub fn elab_recommended_spelling(m: &mut CommandM<'_>, stx: Syntax) -> Result<()
     );
     m.state().update(|s| {
         let env = s.env().clone();
-        s.with_env(
-            lean_calls::lean::parser::term::doc::add_recommended_spelling(env, rs, decl_names),
-        )
+        s.with_env(slean_parser::safe::term_doc::add_recommended_spelling(
+            env, rs, decl_names,
+        ))
     });
     Ok(())
 }

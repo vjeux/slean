@@ -858,7 +858,7 @@ pub fn fmt_term_and_module_q(
             };
             let tp_fmt = slean_meta::basic_misc::exports::pp_expr(m, tp)?;
             if let ExprView::Const { decl_name, .. } = e.view() {
-                let e_fmt = lean_calls::lean::pretty_printer::pp_signature(m, decl_name.clone())?;
+                let e_fmt = slean_pp::pretty_printer::entries3::pp_signature(m, decl_name.clone())?;
                 let module = fmt_module_q(m, decl_name.clone())?;
                 let fmt = lean_block(e_fmt.fmt_().clone());
                 let f = FormatWithInfos::mk(fmt, e_fmt.infos().clone());

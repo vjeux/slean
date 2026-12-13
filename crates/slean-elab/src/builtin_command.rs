@@ -947,7 +947,7 @@ pub fn elab_check_core(
                             crate::log::log_info_at(
                                 m,
                                 &tk,
-                                lean_calls::lean::pretty_printer::signature(c),
+                                slean_pp::pretty_printer::entries5::signature(c),
                             )?;
                             return Ok(true);
                         }
@@ -1099,11 +1099,11 @@ pub fn elab_module_doc(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
             };
             let doc = doc.clone();
             let env = m.with_state(|s| s.env().clone());
-            if lean_calls::lean::doc_string::extension::is_empty(
-                &lean_calls::lean::doc_string::extension::get_main_verso_module_docs(env),
+            if slean_parser::safe::doc_extension::entries::is_empty(
+                &slean_parser::safe::doc_extension::rest::get_main_verso_module_docs(env),
             ) {
                 m.state().update(move |s| {
-                    let env = lean_calls::lean::doc_string::extension::add_main_module_doc(
+                    let env = slean_parser::safe::doc_extension::rest::add_main_module_doc(
                         s.env().clone(),
                         ModuleDoc::mk(doc, range),
                     );

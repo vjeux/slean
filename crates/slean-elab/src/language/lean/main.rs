@@ -560,7 +560,7 @@ pub fn process_do_elab(
             let r: Result<(), lean_types::lean::exception::Exception> = (|| {
                 let _ = crate::info_tree::main::get_reset_info_trees(m);
                 crate::command::elab_command_top_level(m, stx.clone())?;
-                if lean_calls::lean::parser::module::is_terminal_command(stx.clone()) {
+                if slean_parser::safe::entries2::is_terminal_command(stx.clone()) {
                     let cmds: Vec<Syntax> = rev_cmds.iter().cloned().collect();
                     let cmds: Vec<Syntax> = cmds.into_iter().rev().collect();
                     crate::command_linters::entries::run_module_linters_async(
@@ -796,7 +796,7 @@ pub fn process_parse_cmd(
         ],
         1,
         |caps, _| {
-            lean_calls::lean::parser::module::parse_command(
+            slean_parser::safe::entries2::parse_command(
                 Value::from_obj(caps[0].clone()),
                 Value::from_obj(caps[1].clone()),
                 Value::from_obj(caps[2].clone()),
@@ -997,7 +997,7 @@ fn parse_cmd_elab(a: ParseCmdElab, ctx: &LeanProcessingContext) {
         scope.opts(),
         lean_calls::lean::core_m::CMDLINE_SNAPSHOTS.get(),
     );
-    let is_terminal = lean_calls::lean::parser::module::is_terminal_command(a.stx.clone());
+    let is_terminal = slean_parser::safe::entries2::is_terminal_command(a.stx.clone());
     let (stx2, parser_state2) = if cmdline_snapshots && !is_terminal {
         (
             Syntax::missing(),

@@ -469,15 +469,11 @@ fn map_fields(
                             Nat,
                             lean_types::lean::data::options::Options,
                         > as Value>::from_obj(Obj::boxed(1));
-                        lean_calls::lean::pretty_printer::delaborator::basic::pretty_printer_delab(
-                            m,
-                            val.clone(),
-                            empty,
-                        )
+                        slean_pp::delab_basic::entries7::delab_at_meta(m, val.clone(), empty)
                     },
                 )?;
                 let stx = <Syntax as Value>::from_obj(stx.into_obj());
-                let fmt = lean_calls::lean::pretty_printer::pp_category(
+                let fmt = slean_pp::pretty_printer::entries2::pp_category(
                     m.inner_mut(),
                     name(&["term"]),
                     stx,

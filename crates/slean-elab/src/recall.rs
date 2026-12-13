@@ -148,7 +148,7 @@ pub fn mk_recall_suggestion(m: &mut MetaM<'_>, decl_name: Name) -> R<LString> {
         use lean_types::ProdApi as _;
         r.fst().clone()
     };
-    let fmt = lean_calls::lean::pretty_printer::pp_term(
+    let fmt = slean_pp::pretty_printer::entries2::pp_term(
         m.inner_mut(),
         lean_types::init::prelude::TSyntax::from_obj(stx.into_obj()),
     )?;

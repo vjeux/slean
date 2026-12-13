@@ -106,7 +106,7 @@ pub fn mk_antiquot_node(m: &mut CommandM<'_>, stx: &Syntax, term: &Syntax) -> R<
             Some(V::Category { cat }) => return Ok(antiquot(cat.clone(), term.clone(), true)),
             Some(V::Alias { .. }) => {
                 let a = lean_calls::init::prelude::erase_macro_scopes(&crate::quot::get_id(&id));
-                let k = lean_calls::lean::parser::extension::get_syntax_kind_of_parser_alias_q(&a)
+                let k = slean_parser::safe::extension::alias_entries::get_syntax_kind_of_parser_alias_q(&a)
                     .map_err(io_to_exception(m))?;
                 return Ok(antiquot(
                     k.get().cloned().unwrap_or_else(Name::anonymous),
@@ -148,7 +148,7 @@ pub fn mk_antiquot_node(m: &mut CommandM<'_>, stx: &Syntax, term: &Syntax) -> R<
                 && matches_null(&arg(&s, 2), 1);
             let keep = if is_cat_id || is_unary_id {
                 use lean_types::lean::parser::extension::ParserAliasInfoApi as _;
-                let info = lean_calls::lean::parser::extension::get_parser_alias_info(
+                let info = slean_parser::safe::extension::alias_entries::get_parser_alias_info(
                     &crate::quot::get_id(&sid),
                 )
                 .map_err(io_to_exception(m))?;

@@ -900,12 +900,15 @@ pub fn core_throw_error<T>(m: &mut CoreM<'_>, msg: MessageData) -> Result<T, Exc
 pub fn check_syntax_node_kind(m: &mut CoreM<'_>, k: &Name) -> Result<Name, Exception> {
     use lean_types::lean::environment::LeanEnvironmentApi;
     let env = m.with_state(|s| s.env().clone());
-    if lean_calls::lean::parser::extension::is_valid_syntax_node_kind(env.clone(), k.clone()) {
+    if slean_parser::safe::extension::wrap_entries::is_valid_syntax_node_kind(
+        env.clone(),
+        k.clone(),
+    ) {
         return Ok(k.clone());
     }
     if !env.is_exporting() && !slean_core::private_name::is_private_name(k) {
         let k = slean_core::modifiers::mk_private_name(&env, k.clone());
-        if lean_calls::lean::parser::extension::is_valid_syntax_node_kind(env, k.clone()) {
+        if slean_parser::safe::extension::wrap_entries::is_valid_syntax_node_kind(env, k.clone()) {
             return Ok(k);
         }
     }

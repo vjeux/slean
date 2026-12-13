@@ -16,7 +16,6 @@ use lean_calls::lean::compiler::mod_pkg_ext::set_module_package;
 use lean_calls::lean::core_m::IN_SERVER;
 use lean_calls::lean::data::name_map::basic::find_q as name_map_find_q;
 use lean_calls::lean::deprecated_module::MODULE as LINTER_DEPRECATED_MODULE;
-use lean_calls::lean::parser::extension::mk_input_context;
 use lean_calls::lean::parser::module::parse_header;
 use lean_obj::{LArray, LString, LeanLazy, Nat, Obj, Value};
 use lean_types::init::data::format::basic::Format;
@@ -720,7 +719,9 @@ pub fn parse_imports(
         None => LString::new("<input>"),
     };
     let end_pos = PosRaw::mk(Nat::from_u64(input.as_bytes().len() as u64));
-    let input_ctx = mk_input_context(input, file_name, true, end_pos);
+    let input_ctx = slean_parser::safe::extension::ext_entries3::mk_input_context(
+        input, file_name, true, end_pos,
+    );
     let r = parse_header(input_ctx.clone())?;
     let (header, rest) = (r.fst(), r.snd());
     let (parser_state, messages) = (rest.fst(), rest.snd());

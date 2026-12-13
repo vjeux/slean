@@ -25,6 +25,8 @@ slean-meta = { path = "../slean-meta" }
 slean-env = { path = "../slean-env" }
 # matchMatcherApp? (slean-meta-match's port, instead of a compiled call-site specialization).
 slean-meta-match = { path = "../slean-meta-match" }
+slean-parser = { path = "../slean-parser" }
+slean-pp = { path = "../slean-pp" }
 
 [dev-dependencies]
 slean-rt = { path = "../slean-rt", features = ["abi"] }

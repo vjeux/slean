@@ -676,7 +676,7 @@ pub fn print_recursor(m: &mut CommandM<'_>, sig_only: bool, rec_info: &RecursorV
     msg = cat(vec![
         msg,
         s(" "),
-        lean_calls::lean::pretty_printer::signature(rec_name.clone()),
+        slean_pp::pretty_printer::entries5::signature(rec_name.clone()),
     ]);
     if !sig_only {
         let field =
@@ -1204,7 +1204,7 @@ fn print_structure_signature(s: Expr) -> lean_obj::closure::Closure {
                 delab.into_obj(),
             )
             .map_err(Value::into_obj)?;
-            let fmt = lean_calls::lean::pretty_printer::pp_term(
+            let fmt = slean_pp::pretty_printer::entries2::pp_term(
                 mm.inner_mut(),
                 lean_types::init::prelude::TSyntax::from_obj(p.fst().clone().into_obj()),
             )
@@ -1295,7 +1295,7 @@ fn print_structure_body(
             msg = cat(vec![
                 msg,
                 s(" "),
-                lean_calls::lean::pretty_printer::of_format_with_infos_m(sig.into_obj()),
+                slean_pp::pretty_printer::entries5::of_format_with_infos_m(sig.into_obj()),
             ]);
             msg = cat(vec![
                 msg,
@@ -1483,7 +1483,7 @@ fn print_structure_body(
                 s("constructor:"),
                 indent_d(MessageData::compose(
                     s(ctor_modifier),
-                    lean_calls::lean::pretty_printer::signature(cname),
+                    slean_pp::pretty_printer::entries5::signature(cname),
                 )),
             ]);
             // Resolution order

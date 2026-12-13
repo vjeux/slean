@@ -68,7 +68,7 @@ pub fn term_elab_to_syntax_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(
         m,
         &name(&["Lean", "Parser", "Term", "elabToSyntax"]),
         pclo(Box::new(move |m: &mut ParenthesizerM<'_>| {
-            lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
+            slean_pp::paren_entries::with_antiquot_parenthesizer(
                 m,
                 pclo(Box::new(move |m: &mut ParenthesizerM<'_>| {
                     lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
@@ -81,12 +81,12 @@ pub fn term_elab_to_syntax_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(
                     .map(drop)
                 })),
                 pclo(Box::new(move |m: &mut ParenthesizerM<'_>| {
-                    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
+                    slean_pp::paren_entries::leading_node_parenthesizer(
                         m,
                         name(&["Lean", "Parser", "Term", "elabToSyntax"]),
                         Nat::small(1024),
                         pclo(Box::new(move |m: &mut ParenthesizerM<'_>| {
-                            lean_calls::lean::pretty_printer::parenthesizer::andthen_parenthesizer(
+                            slean_pp::paren_entries::andthen_parenthesizer(
                                 m,
                                 pclo(Box::new(move |m: &mut ParenthesizerM<'_>| {
                                     lean_calls::lean::parser::extra::symbol_parenthesizer(
@@ -123,7 +123,7 @@ pub fn term_elab_to_syntax_formatter(m: &mut FormatterM<'_>) -> Result<(), Excep
         m,
         &name(&["Lean", "Parser", "Term", "elabToSyntax"]),
         fclo(Box::new(move |m: &mut FormatterM<'_>| {
-            lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
+            slean_pp::entries::with_antiquot_formatter(
                 m,
                 fclo(Box::new(move |m: &mut FormatterM<'_>| {
                     lean_calls::lean::parser::extra::mk_antiquot_formatter(
@@ -141,7 +141,7 @@ pub fn term_elab_to_syntax_formatter(m: &mut FormatterM<'_>) -> Result<(), Excep
                         name(&["Lean", "Parser", "Term", "elabToSyntax"]),
                         &Nat::small(1024),
                         fclo(Box::new(move |m: &mut FormatterM<'_>| {
-                            lean_calls::lean::pretty_printer::formatter::andthen_formatter(
+                            slean_pp::entries::andthen_formatter(
                                 m,
                                 fclo(Box::new(move |m: &mut FormatterM<'_>| {
                                     lean_calls::lean::parser::extra::symbol_formatter(

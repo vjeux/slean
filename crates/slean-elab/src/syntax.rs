@@ -340,7 +340,10 @@ fn check_syntax_node_kind(
 ) -> Option<Name> {
     use lean_types::lean::environment::LeanEnvironmentApi;
     let valid = |k: &Name| {
-        lean_calls::lean::parser::extension::is_valid_syntax_node_kind(env.clone(), k.clone())
+        slean_parser::safe::extension::wrap_entries::is_valid_syntax_node_kind(
+            env.clone(),
+            k.clone(),
+        )
     };
     if valid(k) {
         return Some(k.clone());
@@ -861,8 +864,8 @@ fn pd_process_alias(
 ) -> Result<(Syntax, Nat), Exception> {
     use lean_types::lean::parser::extension::ParserAliasInfoApi as _;
     let alias = lean_calls::init::prelude::erase_macro_scopes(&crate::quot::get_id(id));
-    let info =
-        lean_calls::lean::parser::extension::get_parser_alias_info(&alias).map_err(io_err(m))?;
+    let info = slean_parser::safe::extension::alias_entries::get_parser_alias_info(&alias)
+        .map_err(io_err(m))?;
     add_alias_info(m, id, &info)?;
     let mut a2 = Vec::new();
     for x in a {
@@ -926,8 +929,10 @@ fn pd_process_alias(
     };
     let stx = match ps.len() {
         0 => {
-            lean_calls::lean::parser::extension::ensure_constant_parser_alias(alias.clone())
-                .map_err(io_err(m))?;
+            slean_parser::safe::extension::alias_entries::ensure_constant_parser_alias(
+                alias.clone(),
+            )
+            .map_err(io_err(m))?;
             let q = term_quot(m);
             app(
                 &q,
@@ -936,7 +941,7 @@ fn pd_process_alias(
             )
         }
         1 => {
-            lean_calls::lean::parser::extension::ensure_unary_parser_alias(alias.clone())
+            slean_parser::safe::extension::alias_entries::ensure_unary_parser_alias(alias.clone())
                 .map_err(io_err(m))?;
             let q = term_quot(m);
             app(
@@ -946,7 +951,7 @@ fn pd_process_alias(
             )
         }
         2 => {
-            lean_calls::lean::parser::extension::ensure_binary_parser_alias(alias.clone())
+            slean_parser::safe::extension::alias_entries::ensure_binary_parser_alias(alias.clone())
                 .map_err(io_err(m))?;
             let q = term_quot(m);
             app(
@@ -994,7 +999,7 @@ fn pd_process_nullary_or_cat(
             is_descr: false,
         }) => {
             let c = decl.clone();
-            let info = lean_calls::lean::parser::extension::get_parser_alias_info(&id)
+            let info = slean_parser::safe::extension::alias_entries::get_parser_alias_info(&id)
                 .map_err(io_err(m))?;
             if *info.decl_name() == c {
                 ensure_no_prec(m, stx)?;
@@ -1176,7 +1181,7 @@ pub fn to_parser_descr(
     use lean_types::lean::core_m::StateApi as _;
     let env = m.inner().inner().with_state(|s| s.env().clone());
     let behavior =
-        lean_calls::lean::parser::extension::leading_ident_behavior(env, &cat_name.clone()) as u8;
+        slean_parser::safe::entries2::leading_ident_behavior(env, &cat_name.clone()) as u8;
     let ctx = PdCtx {
         cat_name: cat_name.clone(),
         first: true,
@@ -1451,8 +1456,7 @@ pub fn elab_syntax(m: &mut CommandM<'_>, stx: &Syntax) -> Result<Name, Exception
     crate::macro_rules::cmd_with_exporting(m, !local, |m| {
         let cat_id = lean_calls::init::prelude::erase_macro_scopes(&crate::quot::get_id(&sc.cat));
         let env = cmd_env(m);
-        match lean_calls::lean::parser::extension::get_parser_category_q(env.clone(), &cat_id).get()
-        {
+        match slean_parser::safe::entries2::get_parser_category(env.clone(), &cat_id).get() {
             Some(cat) => {
                 use lean_types::lean::parser::basic::ParserCategoryApi as _;
                 let decl = cat.decl_name().clone();
@@ -1935,11 +1939,11 @@ pub fn elab_declare_syntax_cat(m: &mut CommandM<'_>, stx: &Syntax) -> Result<(),
         cat_name.clone(),
     );
     let env = cmd_env(m);
-    let r = lean_calls::lean::parser::extension::register_parser_category(
+    let r = slean_parser::safe::extension::token_entries::register_parser_category(
         env,
         attr_name,
         cat_name.clone(),
-        behavior,
+        lean_types::lean::parser::basic::LeadingIdentBehavior::from_repr(behavior),
         cat_decl_name.clone(),
     );
     let env = match r {
@@ -2192,7 +2196,7 @@ pub fn elab_parser_name_q(
                 let cat_id = cat_id.clone();
                 let env = m.inner().inner().with_state(|s| s.env().clone());
                 if let Some(cat) =
-                    lean_calls::lean::parser::extension::get_parser_category_q(env, &cat_id).get()
+                    slean_parser::safe::entries2::get_parser_category(env, &cat_id).get()
                 {
                     use lean_types::lean::parser::basic::ParserCategoryApi as _;
                     let decl = cat.decl_name().clone();

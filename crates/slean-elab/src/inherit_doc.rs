@@ -198,7 +198,7 @@ fn add_inherited_doc_string(m: &mut CoreM<'_>, decl_name: Name, target: Name) ->
         })
     };
     if !is_private(&decl_name) && is_private(&target) {
-        let doc = lean_calls::lean::doc_string::extension::find_internal_doc_string_q(
+        let doc = slean_parser::safe::doc_extension::rest::find_internal_doc_string_q(
             env(m),
             target.clone(),
             true,
@@ -301,7 +301,7 @@ pub fn init_fn_add(
         let decl_name = without_exporting(m, |m| {
             crate::info_tree::main::realize_global_const_no_overload_with_info(m, &id, None)
         })?;
-        let own = lean_calls::lean::doc_string::markdown::find_simple_doc_string_q(
+        let own = slean_parser::safe::markdown::render::find_simple_doc_string_q(
             env(m),
             decl.clone(),
             false,
@@ -330,7 +330,7 @@ pub fn init_fn_add(
             slean_env::environment::header(&env(m)).is_module()
         };
         if !is_module || in_server {
-            let target_doc = lean_calls::lean::doc_string::extension::find_internal_doc_string_q(
+            let target_doc = slean_parser::safe::doc_extension::rest::find_internal_doc_string_q(
                 env(m),
                 decl_name.clone(),
                 true,

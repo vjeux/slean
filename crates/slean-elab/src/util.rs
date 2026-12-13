@@ -859,7 +859,7 @@ pub fn check_syntax_node_kind_private(
     to_pure: lean_obj::Obj,
     env: lean_obj::Obj,
 ) -> lean_obj::Obj {
-    if lean_calls::lean::parser::extension::is_valid_syntax_node_kind(
+    if slean_parser::safe::extension::wrap_entries::is_valid_syntax_node_kind(
         lean_obj::Value::from_obj(env),
         Name::from_obj(k.clone()),
     ) {
@@ -923,7 +923,7 @@ pub fn check_syntax_node_kind_check(
     to_pure: lean_obj::Obj,
     env: lean_obj::Obj,
 ) -> lean_obj::Obj {
-    if lean_calls::lean::parser::extension::is_valid_syntax_node_kind(
+    if slean_parser::safe::extension::wrap_entries::is_valid_syntax_node_kind(
         lean_obj::Value::from_obj(env),
         Name::from_obj(k.clone()),
     ) {
@@ -1811,12 +1811,15 @@ fn core_check_syntax_node_kind(
     use lean_types::lean::environment::LeanEnvironmentApi as _;
     use slean_core::rt::core_m::CoreOps as _;
     let env = m.env();
-    if lean_calls::lean::parser::extension::is_valid_syntax_node_kind(env.clone(), k.clone()) {
+    if slean_parser::safe::extension::wrap_entries::is_valid_syntax_node_kind(
+        env.clone(),
+        k.clone(),
+    ) {
         return Ok(k);
     }
     if !env.is_exporting() && !slean_core::private_name::is_private_name(&k) {
         let k = slean_core::modifiers::mk_private_name(&env, k);
-        if lean_calls::lean::parser::extension::is_valid_syntax_node_kind(env, k.clone()) {
+        if slean_parser::safe::extension::wrap_entries::is_valid_syntax_node_kind(env, k.clone()) {
             return Ok(k);
         }
     }

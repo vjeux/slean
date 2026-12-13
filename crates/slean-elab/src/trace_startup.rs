@@ -639,7 +639,7 @@ fn mutual_def_attr_doc(ctx: u64, doc: &str) -> Result<(), IoError> {
         ctx,
         2,
     );
-    lean_calls::lean::doc_string::extension::add_builtin_doc_string(
+    slean_parser::safe::doc_extension::rest::add_builtin_doc_string(
         lean_obj::Shared::new(n).into_inner(),
         lean_obj::Shared::new(lean_obj::LString::new(doc)).into_inner(),
     )
