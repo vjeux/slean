@@ -1,14 +1,20 @@
 // Included into `lean.rs`: boxing of scalars and the unsigned fixed-width integer operations of
 // `lean.h`. (The signed IntN and Float operations follow in a later commit.)
 
+/// # Safety
+/// None (a 32-bit value fits a scalar on 64-bit targets).
 #[inline(always)]
 pub unsafe fn lean_box_uint32(v: u32) -> lean_obj_res {
     lean_box(v as usize)
 }
+/// # Safety
+/// `o` is a boxed `UInt32`.
 #[inline(always)]
 pub unsafe fn lean_unbox_uint32(o: b_lean_obj_arg) -> u32 {
     lean_unbox(o) as u32
 }
+/// # Safety
+/// The runtime's allocator is set up.
 #[inline(always)]
 pub unsafe fn lean_box_uint64(v: u64) -> lean_obj_res {
     unsafe {
@@ -17,10 +23,14 @@ pub unsafe fn lean_box_uint64(v: u64) -> lean_obj_res {
         r
     }
 }
+/// # Safety
+/// `o` is a live boxed `UInt64` (a constructor with 8 scalar bytes).
 #[inline(always)]
 pub unsafe fn lean_unbox_uint64(o: b_lean_obj_arg) -> u64 {
     unsafe { lean_ctor_get_uint64(o, 0) }
 }
+/// # Safety
+/// The runtime's allocator is set up.
 #[inline(always)]
 pub unsafe fn lean_box_usize(v: usize) -> lean_obj_res {
     unsafe {
@@ -29,10 +39,14 @@ pub unsafe fn lean_box_usize(v: usize) -> lean_obj_res {
         r
     }
 }
+/// # Safety
+/// `o` is a live boxed `USize` (a constructor with one scalar word).
 #[inline(always)]
 pub unsafe fn lean_unbox_usize(o: b_lean_obj_arg) -> usize {
     unsafe { lean_ctor_get_usize(o, 0) }
 }
+/// # Safety
+/// The runtime's allocator is set up.
 #[inline(always)]
 pub unsafe fn lean_box_float(v: f64) -> lean_obj_res {
     unsafe {
@@ -41,10 +55,14 @@ pub unsafe fn lean_box_float(v: f64) -> lean_obj_res {
         r
     }
 }
+/// # Safety
+/// `o` is a live boxed `Float` (a constructor with 8 scalar bytes).
 #[inline(always)]
 pub unsafe fn lean_unbox_float(o: b_lean_obj_arg) -> f64 {
     unsafe { lean_ctor_get_float(o, 0) }
 }
+/// # Safety
+/// The runtime's allocator is set up.
 #[inline(always)]
 pub unsafe fn lean_box_float32(v: f32) -> lean_obj_res {
     unsafe {
@@ -53,6 +71,8 @@ pub unsafe fn lean_box_float32(v: f32) -> lean_obj_res {
         r
     }
 }
+/// # Safety
+/// `o` is a live boxed `Float32` (a constructor with 4 scalar bytes).
 #[inline(always)]
 pub unsafe fn lean_unbox_float32(o: b_lean_obj_arg) -> f32 {
     unsafe { lean_ctor_get_float32(o, 0) }
@@ -63,10 +83,14 @@ macro_rules! uint_ops {
     ($t:ty, $bits:expr, $of_big:ident, $of_nat:ident, $of_nat_mk:ident, $to_nat:ident,
      $add:ident, $sub:ident, $mul:ident, $div:ident, $mod_:ident, $land:ident, $lor:ident, $xor:ident,
      $shl:ident, $shr:ident, $compl:ident, $neg:ident, $log2:ident, $eq:ident, $lt:ident, $le:ident) => {
+        /// # Safety
+        /// `a` is a live `Nat` (borrowed).
         #[inline(always)]
         pub unsafe fn $of_nat(a: b_lean_obj_arg) -> $t {
             unsafe { if lean_is_scalar(a) { lean_unbox(a) as $t } else { $of_big(a) } }
         }
+        /// # Safety
+        /// `a` is an owned `Nat`, released here.
         #[inline(always)]
         pub unsafe fn $of_nat_mk(a: lean_obj_arg) -> $t {
             unsafe {
@@ -75,6 +99,8 @@ macro_rules! uint_ops {
                 r
             }
         }
+        /// # Safety
+        /// The runtime's allocator is set up (a big number allocates).
         #[inline(always)]
         pub unsafe fn $to_nat(a: $t) -> lean_obj_res {
             unsafe { lean_usize_to_nat(a as usize) }

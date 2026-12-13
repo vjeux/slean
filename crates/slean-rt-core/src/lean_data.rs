@@ -4,6 +4,9 @@
 // ---------------------------------------------------------------------------------------------
 // Arrays
 
+/// # Safety
+/// The runtime's allocator is set up. Returns a fresh array object of `capacity` slots, whose first
+/// `size` slots (`size <= capacity`) the caller fills before the array is read or released.
 #[inline(always)]
 pub unsafe fn lean_alloc_array(size: usize, capacity: usize) -> lean_obj_res {
     unsafe {
@@ -15,50 +18,76 @@ pub unsafe fn lean_alloc_array(size: usize, capacity: usize) -> lean_obj_res {
         o
     }
 }
+/// # Safety
+/// `o` is a live array object.
 #[inline(always)]
 pub unsafe fn lean_array_size(o: b_lean_obj_arg) -> usize {
     unsafe { (*lean_to_array(o)).m_size }
 }
+/// # Safety
+/// `o` is a live array object.
 #[inline(always)]
 pub unsafe fn lean_array_capacity(o: b_lean_obj_arg) -> usize {
     unsafe { (*lean_to_array(o)).m_capacity }
 }
+/// # Safety
+/// `o` is a live array object.
 #[inline(always)]
 pub unsafe fn lean_array_byte_size(o: *mut lean_object) -> usize {
     unsafe { 24 + 8 * lean_array_capacity(o) }
 }
+/// # Safety
+/// `o` is a live array object.
 #[inline(always)]
 pub unsafe fn lean_array_data_byte_size(o: *mut lean_object) -> usize {
     unsafe { 24 + 8 * lean_array_size(o) }
 }
+/// # Safety
+/// `o` is a live array object; the pointer is valid while it lives (for writes, while it is
+/// exclusive).
 #[inline(always)]
 pub unsafe fn lean_array_cptr(o: *mut lean_object) -> *mut *mut lean_object {
     unsafe { (&raw mut (*lean_to_array(o)).m_data) as *mut *mut lean_object }
 }
+/// # Safety
+/// `o` is a live array object and `i` is below its size; the result is borrowed from it.
 #[inline(always)]
 pub unsafe fn lean_array_get_core(o: b_lean_obj_arg, i: usize) -> b_lean_obj_res {
     unsafe { *lean_array_cptr(o).add(i) }
 }
+/// # Safety
+/// `o` is an exclusive array object and `i` is below its capacity; the slot's previous object is
+/// overwritten, not released, and the array takes over `v`.
 #[inline(always)]
 pub unsafe fn lean_array_set_core(o: u_lean_obj_arg, i: usize, v: lean_obj_arg) {
     unsafe { *lean_array_cptr(o).add(i) = v }
 }
+/// # Safety
+/// `o` is a live array object.
 #[inline(always)]
 pub unsafe fn lean_array_is_marked_linear(o: b_lean_obj_arg) -> bool {
     unsafe { lean_is_marked_linear_core(o) }
 }
+/// # Safety
+/// `o` is an exclusive array object.
 #[inline(always)]
 pub unsafe fn lean_array_mark_linear_core(o: u_lean_obj_arg) {
     unsafe { lean_mark_linear_core(o) }
 }
+/// # Safety
+/// `a` is a live array object (borrowed).
 #[inline(always)]
 pub unsafe fn lean_array_get_size(a: b_lean_obj_arg) -> lean_obj_res {
     unsafe { lean_box(lean_array_size(a)) }
 }
+/// # Safety
+/// The runtime's allocator is set up.
 #[inline(always)]
 pub unsafe fn lean_mk_empty_array() -> lean_obj_res {
     unsafe { lean_alloc_array(0, 0) }
 }
+/// # Safety
+/// `a` is a live array object (borrowed) and `i` is below its size; returns a new reference.
 #[inline(always)]
 pub unsafe fn lean_array_uget(a: b_lean_obj_arg, i: usize) -> lean_obj_res {
     unsafe {
@@ -67,18 +96,28 @@ pub unsafe fn lean_array_uget(a: b_lean_obj_arg, i: usize) -> lean_obj_res {
         r
     }
 }
+/// # Safety
+/// `a` is a live array object and `i` is below its size; the result is borrowed from it.
 #[inline(always)]
 pub unsafe fn lean_array_uget_borrowed(a: b_lean_obj_arg, i: usize) -> b_lean_obj_res {
     unsafe { lean_array_get_core(a, i) }
 }
+/// # Safety
+/// `a` is a live array object (borrowed) and `i` a boxed index below its size; returns a new
+/// reference.
 #[inline(always)]
 pub unsafe fn lean_array_fget(a: b_lean_obj_arg, i: b_lean_obj_arg) -> lean_obj_res {
     unsafe { lean_array_uget(a, lean_unbox(i)) }
 }
+/// # Safety
+/// `a` is a live array object and `i` a boxed index below its size; the result is borrowed from it.
 #[inline(always)]
 pub unsafe fn lean_array_fget_borrowed(a: b_lean_obj_arg, i: b_lean_obj_arg) -> b_lean_obj_res {
     unsafe { lean_array_get_core(a, lean_unbox(i)) }
 }
+/// # Safety
+/// `def_val` and the array `a` are live objects (borrowed); `i` is any `Nat` (out of range, the
+/// panic returns a new reference to `def_val`).
 #[inline(always)]
 pub unsafe fn lean_array_get(def_val: b_lean_obj_arg, a: b_lean_obj_arg, i: b_lean_obj_arg) -> lean_obj_res {
     unsafe {
@@ -92,6 +131,9 @@ pub unsafe fn lean_array_get(def_val: b_lean_obj_arg, a: b_lean_obj_arg, i: b_le
         lean_array_get_panic(def_val)
     }
 }
+/// # Safety
+/// `def_val` and the array `a` are live objects (borrowed); `i` is any `Nat` (in range, the result
+/// is borrowed from `a`; out of range, the panic returns a new reference to `def_val`).
 #[inline(always)]
 pub unsafe fn lean_array_get_borrowed(def_val: b_lean_obj_arg, a: b_lean_obj_arg, i: b_lean_obj_arg) -> lean_obj_res {
     unsafe {
@@ -105,6 +147,8 @@ pub unsafe fn lean_array_get_borrowed(def_val: b_lean_obj_arg, a: b_lean_obj_arg
         lean_array_get_panic(def_val)
     }
 }
+/// # Safety
+/// `a` is an owned array object; returns an exclusive one (`a` itself or a copy).
 #[inline(always)]
 pub unsafe fn lean_ensure_exclusive_array(a: lean_obj_arg) -> lean_obj_res {
     unsafe {
@@ -114,6 +158,8 @@ pub unsafe fn lean_ensure_exclusive_array(a: lean_obj_arg) -> lean_obj_res {
         lean_copy_expand_array_nonlinear(a, false)
     }
 }
+/// # Safety
+/// `a` is an owned array object.
 #[inline(always)]
 pub unsafe fn lean_array_mark_linear(a: lean_obj_arg) -> lean_obj_res {
     unsafe {
@@ -122,10 +168,14 @@ pub unsafe fn lean_array_mark_linear(a: lean_obj_arg) -> lean_obj_res {
         r
     }
 }
+/// # Safety
+/// `src` is a live array object (borrowed) and `dst` an owned array object.
 #[inline(always)]
 pub unsafe fn lean_array_propagate_mark(src: b_lean_obj_arg, dst: lean_obj_arg) -> lean_obj_res {
     unsafe { if !lean_array_is_marked_linear(src) { dst } else { lean_array_mark_linear(dst) } }
 }
+/// # Safety
+/// `a` is an owned array object, `i` is below its size and `v` is owned.
 #[inline(always)]
 pub unsafe fn lean_array_uset(a: lean_obj_arg, i: usize, v: lean_obj_arg) -> lean_obj_res {
     unsafe {
@@ -136,10 +186,15 @@ pub unsafe fn lean_array_uset(a: lean_obj_arg, i: usize, v: lean_obj_arg) -> lea
         r
     }
 }
+/// # Safety
+/// `a` is an owned array object, `i` a boxed index below its size and `v` owned.
 #[inline(always)]
 pub unsafe fn lean_array_fset(a: lean_obj_arg, i: b_lean_obj_arg, v: lean_obj_arg) -> lean_obj_res {
     unsafe { lean_array_uset(a, lean_unbox(i), v) }
 }
+/// # Safety
+/// `a` is an owned array object and `v` is owned; `i` is any `Nat` (out of range panics, releasing
+/// `v`).
 #[inline(always)]
 pub unsafe fn lean_array_set(a: lean_obj_arg, i: b_lean_obj_arg, v: lean_obj_arg) -> lean_obj_res {
     unsafe {
@@ -152,6 +207,8 @@ pub unsafe fn lean_array_set(a: lean_obj_arg, i: b_lean_obj_arg, v: lean_obj_arg
         lean_array_set_panic(a, v)
     }
 }
+/// # Safety
+/// `a` is an owned array object.
 #[inline(always)]
 pub unsafe fn lean_array_pop(a: lean_obj_arg) -> lean_obj_res {
     unsafe {
@@ -167,6 +224,8 @@ pub unsafe fn lean_array_pop(a: lean_obj_arg) -> lean_obj_res {
         r
     }
 }
+/// # Safety
+/// `a` is an owned array object; `i` and `j` are below its size.
 #[inline(always)]
 pub unsafe fn lean_array_uswap(a: lean_obj_arg, i: usize, j: usize) -> lean_obj_res {
     unsafe {
@@ -176,10 +235,14 @@ pub unsafe fn lean_array_uswap(a: lean_obj_arg, i: usize, j: usize) -> lean_obj_
         r
     }
 }
+/// # Safety
+/// `a` is an owned array object; `i` and `j` are boxed indices below its size.
 #[inline(always)]
 pub unsafe fn lean_array_fswap(a: lean_obj_arg, i: b_lean_obj_arg, j: b_lean_obj_arg) -> lean_obj_res {
     unsafe { lean_array_uswap(a, lean_unbox(i), lean_unbox(j)) }
 }
+/// # Safety
+/// `a` is an owned array object; `i` and `j` are any `Nat`s (out of range leaves `a` unchanged).
 #[inline(always)]
 pub unsafe fn lean_array_swap(a: lean_obj_arg, i: b_lean_obj_arg, j: b_lean_obj_arg) -> lean_obj_res {
     unsafe {
@@ -198,6 +261,10 @@ pub unsafe fn lean_array_swap(a: lean_obj_arg, i: b_lean_obj_arg, j: b_lean_obj_
 // ---------------------------------------------------------------------------------------------
 // Scalar arrays
 
+/// # Safety
+/// The runtime's allocator is set up. Returns a fresh scalar array of `capacity` elements of
+/// `elem_size` bytes, whose first `size` elements (`size <= capacity`) the caller writes before
+/// they are read.
 #[inline(always)]
 pub unsafe fn lean_alloc_sarray(elem_size: u32, size: usize, capacity: usize) -> lean_obj_res {
     unsafe {
@@ -212,42 +279,64 @@ pub unsafe fn lean_alloc_sarray(elem_size: u32, size: usize, capacity: usize) ->
         o
     }
 }
+/// # Safety
+/// `o` is a live scalar array object.
 #[inline(always)]
 pub unsafe fn lean_sarray_elem_size(o: *mut lean_object) -> u32 {
     unsafe { lean_ptr_other(o) & !(LEAN_LINEAR_MARK_MASK as u32) }
 }
+/// # Safety
+/// `o` is a live scalar array object.
 #[inline(always)]
 pub unsafe fn lean_sarray_capacity(o: *mut lean_object) -> usize {
     unsafe { (*lean_to_sarray(o)).m_capacity }
 }
+/// # Safety
+/// `o` is a live scalar array object.
 #[inline(always)]
 pub unsafe fn lean_sarray_byte_size(o: *mut lean_object) -> usize {
     unsafe { 24 + lean_sarray_elem_size(o) as usize * lean_sarray_capacity(o) }
 }
+/// # Safety
+/// `o` is a live scalar array object.
 #[inline(always)]
 pub unsafe fn lean_sarray_size(o: b_lean_obj_arg) -> usize {
     unsafe { (*lean_to_sarray(o)).m_size }
 }
+/// # Safety
+/// `o` is a live scalar array object.
 #[inline(always)]
 pub unsafe fn lean_sarray_data_byte_size(o: *mut lean_object) -> usize {
     unsafe { 24 + lean_sarray_elem_size(o) as usize * lean_sarray_size(o) }
 }
+/// # Safety
+/// `o` is an exclusive scalar array object, `sz` is at most its capacity and its first `sz`
+/// elements are initialized.
 #[inline(always)]
 pub unsafe fn lean_sarray_set_size(o: u_lean_obj_arg, sz: usize) {
     unsafe { (*lean_to_sarray(o)).m_size = sz }
 }
+/// # Safety
+/// `o` is a live scalar array object; the pointer is valid while it lives (for writes, while it is
+/// exclusive).
 #[inline(always)]
 pub unsafe fn lean_sarray_cptr(o: *mut lean_object) -> *mut u8 {
     unsafe { (&raw mut (*lean_to_sarray(o)).m_data) as *mut u8 }
 }
+/// # Safety
+/// `o` is a live scalar array object.
 #[inline(always)]
 pub unsafe fn lean_sarray_is_marked_linear(o: b_lean_obj_arg) -> bool {
     unsafe { lean_is_marked_linear_core(o) }
 }
+/// # Safety
+/// `o` is an exclusive scalar array object.
 #[inline(always)]
 pub unsafe fn lean_sarray_mark_linear_core(o: u_lean_obj_arg) {
     unsafe { lean_mark_linear_core(o) }
 }
+/// # Safety
+/// `a` is an owned scalar array object; returns an exclusive one (`a` itself or a copy).
 #[inline(always)]
 pub unsafe fn lean_sarray_ensure_exclusive(a: lean_obj_arg) -> lean_obj_res {
     unsafe {
@@ -257,6 +346,8 @@ pub unsafe fn lean_sarray_ensure_exclusive(a: lean_obj_arg) -> lean_obj_res {
         lean_copy_sarray_nonlinear(a, lean_sarray_capacity(a))
     }
 }
+/// # Safety
+/// `a` is an owned scalar array object.
 #[inline(always)]
 pub unsafe fn lean_sarray_mark_linear(a: lean_obj_arg) -> lean_obj_res {
     unsafe {
@@ -265,11 +356,15 @@ pub unsafe fn lean_sarray_mark_linear(a: lean_obj_arg) -> lean_obj_res {
         r
     }
 }
+/// # Safety
+/// `a1` and `a2` are live scalar arrays of one element size (borrowed).
 #[inline(always)]
 pub unsafe fn lean_sarray_eq(a1: b_lean_obj_arg, a2: b_lean_obj_arg) -> bool {
     unsafe { a1 == a2 || (lean_sarray_size(a1) == lean_sarray_size(a2) && lean_sarray_eq_cold(a1, a2)) }
 }
 
+/// # Safety
+/// `capacity` is a live `Nat` (borrowed; a big one panics: out of memory).
 #[inline(always)]
 pub unsafe fn lean_mk_empty_byte_array(capacity: b_lean_obj_arg) -> lean_obj_res {
     if !lean_is_scalar(capacity) {
@@ -277,10 +372,14 @@ pub unsafe fn lean_mk_empty_byte_array(capacity: b_lean_obj_arg) -> lean_obj_res
     }
     unsafe { lean_alloc_sarray(1, 0, lean_unbox(capacity)) }
 }
+/// # Safety
+/// `a` is a live `ByteArray` and `i` is below its size.
 #[inline(always)]
 pub unsafe fn lean_byte_array_uget(a: b_lean_obj_arg, i: usize) -> u8 {
     unsafe { *lean_sarray_cptr(a).add(i) }
 }
+/// # Safety
+/// `a` is an owned `ByteArray` and `i` is below its size.
 #[inline(always)]
 pub unsafe fn lean_byte_array_uset(a: lean_obj_arg, i: usize, v: u8) -> lean_obj_res {
     unsafe {
@@ -290,14 +389,21 @@ pub unsafe fn lean_byte_array_uset(a: lean_obj_arg, i: usize, v: u8) -> lean_obj
     }
 }
 
+/// # Safety
+/// `a` is a live `FloatArray` (8-byte elements); the pointer is valid while it lives (for writes,
+/// while it is exclusive).
 #[inline(always)]
 pub unsafe fn lean_float_array_cptr(a: b_lean_obj_arg) -> *mut f64 {
     unsafe { lean_sarray_cptr(a) as *mut f64 }
 }
+/// # Safety
+/// `a` is a live `FloatArray` and `i` is below its size.
 #[inline(always)]
 pub unsafe fn lean_float_array_uget(a: b_lean_obj_arg, i: usize) -> f64 {
     unsafe { *lean_float_array_cptr(a).add(i) }
 }
+/// # Safety
+/// `a` is an owned `FloatArray` and `i` is below its size.
 #[inline(always)]
 pub unsafe fn lean_float_array_uset(a: lean_obj_arg, i: usize, d: f64) -> lean_obj_res {
     unsafe {
@@ -310,6 +416,10 @@ pub unsafe fn lean_float_array_uset(a: lean_obj_arg, i: usize, d: f64) -> lean_o
 // ---------------------------------------------------------------------------------------------
 // Strings
 
+/// # Safety
+/// The runtime's allocator is set up. Returns a fresh string object of `capacity` bytes, whose
+/// `size` bytes (UTF-8 text of `len` characters, then a NUL; `size <= capacity`) the caller writes
+/// before it is read.
 #[inline(always)]
 pub unsafe fn lean_alloc_string(size: usize, capacity: usize, len: usize) -> lean_obj_res {
     unsafe {
@@ -322,10 +432,14 @@ pub unsafe fn lean_alloc_string(size: usize, capacity: usize, len: usize) -> lea
         o
     }
 }
+/// # Safety
+/// `o` is a live string object.
 #[inline(always)]
 pub unsafe fn lean_string_capacity(o: *mut lean_object) -> usize {
     unsafe { (*lean_to_string(o)).m_capacity }
 }
+/// # Safety
+/// `o` is a live string object.
 #[inline(always)]
 pub unsafe fn lean_string_byte_size(o: *mut lean_object) -> usize {
     unsafe { 32 + lean_string_capacity(o) }
@@ -334,39 +448,58 @@ pub unsafe fn lean_string_byte_size(o: *mut lean_object) -> usize {
 pub fn lean_char_default_value() -> u32 {
     'A' as u32
 }
+/// # Safety
+/// `o` is a live string object; the pointer (`size` bytes, the last a NUL) is valid while it lives.
 #[inline(always)]
 pub unsafe fn lean_string_cstr(o: b_lean_obj_arg) -> *const u8 {
     unsafe { (&raw const (*lean_to_string(o)).m_data) as *const u8 }
 }
+/// # Safety
+/// `o` is a live string object; writes need it exclusive and stay within its capacity.
 #[inline(always)]
 pub unsafe fn lean_string_wcstr(o: b_lean_obj_arg) -> *mut u8 {
     unsafe { (&raw mut (*lean_to_string(o)).m_data) as *mut u8 }
 }
+/// # Safety
+/// `o` is a live string object.
 #[inline(always)]
 pub unsafe fn lean_string_size(o: b_lean_obj_arg) -> usize {
     unsafe { (*lean_to_string(o)).m_size }
 }
+/// # Safety
+/// `o` is a live string object.
 #[inline(always)]
 pub unsafe fn lean_string_len(o: b_lean_obj_arg) -> usize {
     unsafe { (*lean_to_string(o)).m_length }
 }
+/// # Safety
+/// `o` is a live string object.
 #[inline(always)]
 pub unsafe fn lean_string_data_byte_size(o: *mut lean_object) -> usize {
     unsafe { 32 + lean_string_size(o) }
 }
 /// The bytes of a string, without the terminating NUL.
+///
+/// # Safety
+/// `o` is a live string object that outlives `'a` and is not modified meanwhile.
 #[inline(always)]
 pub unsafe fn lean_string_bytes<'a>(o: b_lean_obj_arg) -> &'a [u8] {
     unsafe { core::slice::from_raw_parts(lean_string_cstr(o), lean_string_size(o) - 1) }
 }
+/// # Safety
+/// `o` is a live string object.
 #[inline(always)]
 pub unsafe fn lean_string_is_marked_linear(o: b_lean_obj_arg) -> bool {
     unsafe { lean_is_marked_linear_core(o) }
 }
+/// # Safety
+/// `o` is an exclusive string object.
 #[inline(always)]
 pub unsafe fn lean_string_mark_linear_core(o: u_lean_obj_arg) {
     unsafe { lean_mark_linear_core(o) }
 }
+/// # Safety
+/// `s` is an owned string object; returns an exclusive one (`s` itself or a copy).
 #[inline(always)]
 pub unsafe fn lean_string_ensure_exclusive(s: lean_obj_arg) -> lean_obj_res {
     unsafe {
@@ -376,6 +509,8 @@ pub unsafe fn lean_string_ensure_exclusive(s: lean_obj_arg) -> lean_obj_res {
         lean_copy_string_nonlinear(s, lean_string_capacity(s))
     }
 }
+/// # Safety
+/// `s` is an owned string object.
 #[inline(always)]
 pub unsafe fn lean_string_mark_linear(s: lean_obj_arg) -> lean_obj_res {
     unsafe {
@@ -384,6 +519,8 @@ pub unsafe fn lean_string_mark_linear(s: lean_obj_arg) -> lean_obj_res {
         r
     }
 }
+/// # Safety
+/// `s` is an owned string object and `c` a Unicode scalar value.
 #[inline(always)]
 pub unsafe fn lean_string_push(s: lean_obj_arg, c: u32) -> lean_obj_res {
     unsafe {
@@ -402,6 +539,9 @@ pub unsafe fn lean_string_push(s: lean_obj_arg, c: u32) -> lean_obj_res {
         lean_string_push_cold(s, c)
     }
 }
+/// # Safety
+/// `s` is a live string object and `i` a boxed valid UTF-8 position inside its text (before the
+/// NUL).
 #[inline(always)]
 pub unsafe fn lean_string_utf8_get_fast(s: b_lean_obj_arg, i: b_lean_obj_arg) -> u32 {
     unsafe {
@@ -414,6 +554,9 @@ pub unsafe fn lean_string_utf8_get_fast(s: b_lean_obj_arg, i: b_lean_obj_arg) ->
         lean_string_utf8_get_fast_cold(str, idx, lean_string_size(s), c)
     }
 }
+/// # Safety
+/// `s` is a live string object and `i` a boxed valid UTF-8 position inside its text (before the
+/// NUL).
 #[inline(always)]
 pub unsafe fn lean_string_utf8_next_fast(s: b_lean_obj_arg, i: b_lean_obj_arg) -> lean_obj_res {
     unsafe {
@@ -425,18 +568,26 @@ pub unsafe fn lean_string_utf8_next_fast(s: b_lean_obj_arg, i: b_lean_obj_arg) -
         lean_string_utf8_next_fast_cold(idx, c)
     }
 }
+/// # Safety
+/// `s` is a live string object (borrowed); `i` is any `Nat`.
 #[inline(always)]
 pub unsafe fn lean_string_utf8_at_end(s: b_lean_obj_arg, i: b_lean_obj_arg) -> u8 {
     unsafe { (!lean_is_scalar(i) || lean_unbox(i) >= lean_string_size(s) - 1) as u8 }
 }
+/// # Safety
+/// `s` is a live string object (borrowed).
 #[inline(always)]
 pub unsafe fn lean_string_utf8_byte_size(s: b_lean_obj_arg) -> lean_obj_res {
     unsafe { lean_box(lean_string_size(s) - 1) }
 }
+/// # Safety
+/// `s1` and `s2` are live string objects (borrowed).
 #[inline(always)]
 pub unsafe fn lean_string_eq(s1: b_lean_obj_arg, s2: b_lean_obj_arg) -> bool {
     unsafe { s1 == s2 || (lean_string_size(s1) == lean_string_size(s2) && lean_string_eq_cold(s1, s2)) }
 }
+/// # Safety
+/// `s1` and `s2` are live string objects (borrowed).
 #[inline(always)]
 pub unsafe fn lean_string_dec_eq(s1: b_lean_obj_arg, s2: b_lean_obj_arg) -> u8 {
     unsafe { lean_string_eq(s1, s2) as u8 }
@@ -445,6 +596,8 @@ pub unsafe fn lean_string_dec_eq(s1: b_lean_obj_arg, s2: b_lean_obj_arg) -> u8 {
 // ---------------------------------------------------------------------------------------------
 // Thunks
 
+/// # Safety
+/// `c` is an owned closure taking the unit, which the thunk takes over.
 #[inline(always)]
 pub unsafe fn lean_mk_thunk(c: lean_obj_arg) -> lean_obj_res {
     unsafe {
@@ -456,6 +609,8 @@ pub unsafe fn lean_mk_thunk(c: lean_obj_arg) -> lean_obj_res {
         o
     }
 }
+/// # Safety
+/// `v` is an owned object, which the thunk takes over.
 #[inline(always)]
 pub unsafe fn lean_thunk_pure(v: lean_obj_arg) -> lean_obj_res {
     unsafe {
@@ -467,6 +622,8 @@ pub unsafe fn lean_thunk_pure(v: lean_obj_arg) -> lean_obj_res {
         o
     }
 }
+/// # Safety
+/// `t` is a live thunk object; the result is borrowed from it (forcing it runs its closure once).
 #[inline(always)]
 pub unsafe fn lean_thunk_get(t: b_lean_obj_arg) -> b_lean_obj_res {
     unsafe {
@@ -481,14 +638,20 @@ pub unsafe fn lean_thunk_get(t: b_lean_obj_arg) -> b_lean_obj_res {
 // ---------------------------------------------------------------------------------------------
 // Tasks
 
+/// # Safety
+/// `x` is an owned task, `f` an owned closure from its value to a task, and `prio` a boxed `Nat`.
 #[inline(always)]
 pub unsafe fn lean_task_bind(x: lean_obj_arg, f: lean_obj_arg, prio: lean_obj_arg, sync: u8) -> lean_obj_res {
     unsafe { lean_task_bind_core(x, f, lean_unbox(prio) as u32, sync != 0, false) }
 }
+/// # Safety
+/// `f` is an owned closure on the task's value, `t` an owned task, and `prio` a boxed `Nat`.
 #[inline(always)]
 pub unsafe fn lean_task_map(f: lean_obj_arg, t: lean_obj_arg, prio: lean_obj_arg, sync: u8) -> lean_obj_res {
     unsafe { lean_task_map_core(f, t, lean_unbox(prio) as u32, sync != 0, false) }
 }
+/// # Safety
+/// `t` is an owned task object; blocks until its value is set and returns a new reference to it.
 #[inline(always)]
 pub unsafe fn lean_task_get_own(t: lean_obj_arg) -> lean_obj_res {
     unsafe {
@@ -505,6 +668,9 @@ pub const LEAN_TASK_STATE_FINISHED: u8 = 2;
 // ---------------------------------------------------------------------------------------------
 // External objects
 
+/// # Safety
+/// `cls` is a registered external class that outlives the object, whose finalizer and foreach
+/// accept `data`.
 #[inline(always)]
 pub unsafe fn lean_alloc_external(cls: *mut lean_external_class, data: *mut c_void) -> lean_obj_res {
     unsafe {
@@ -515,10 +681,14 @@ pub unsafe fn lean_alloc_external(cls: *mut lean_external_class, data: *mut c_vo
         o
     }
 }
+/// # Safety
+/// `o` is a live external object.
 #[inline(always)]
 pub unsafe fn lean_get_external_class(o: *mut lean_object) -> *mut lean_external_class {
     unsafe { (*lean_to_external(o)).m_class }
 }
+/// # Safety
+/// `o` is a live external object.
 #[inline(always)]
 pub unsafe fn lean_get_external_data(o: *mut lean_object) -> *mut c_void {
     unsafe { (*lean_to_external(o)).m_data }
@@ -527,22 +697,32 @@ pub unsafe fn lean_get_external_data(o: *mut lean_object) -> *mut c_void {
 // ---------------------------------------------------------------------------------------------
 // Natural numbers
 
+/// # Safety
+/// The runtime's allocator is set up (a big number allocates).
 #[inline(always)]
 pub unsafe fn lean_usize_to_nat(n: usize) -> lean_obj_res {
     if n <= LEAN_MAX_SMALL_NAT { lean_box(n) } else { unsafe { lean_big_usize_to_nat(n) } }
 }
+/// # Safety
+/// The runtime's allocator is set up (a big number allocates).
 #[inline(always)]
 pub unsafe fn lean_unsigned_to_nat(n: u32) -> lean_obj_res {
     unsafe { lean_usize_to_nat(n as usize) }
 }
+/// # Safety
+/// The runtime's allocator is set up (a big number allocates).
 #[inline(always)]
 pub unsafe fn lean_uint64_to_nat(n: u64) -> lean_obj_res {
     if n <= LEAN_MAX_SMALL_NAT as u64 { lean_box(n as usize) } else { unsafe { lean_big_uint64_to_nat(n) } }
 }
+/// # Safety
+/// `a` is a live `Nat` (borrowed).
 #[inline(always)]
 pub unsafe fn lean_nat_succ(a: b_lean_obj_arg) -> lean_obj_res {
     unsafe { if lean_is_scalar(a) { lean_usize_to_nat(lean_unbox(a) + 1) } else { lean_nat_big_succ(a) } }
 }
+/// # Safety
+/// `a1` and `a2` are live `Nat`s (borrowed).
 #[inline(always)]
 pub unsafe fn lean_nat_add(a1: b_lean_obj_arg, a2: b_lean_obj_arg) -> lean_obj_res {
     unsafe {
@@ -553,6 +733,8 @@ pub unsafe fn lean_nat_add(a1: b_lean_obj_arg, a2: b_lean_obj_arg) -> lean_obj_r
         }
     }
 }
+/// # Safety
+/// `a1` and `a2` are live `Nat`s (borrowed).
 #[inline(always)]
 pub unsafe fn lean_nat_sub(a1: b_lean_obj_arg, a2: b_lean_obj_arg) -> lean_obj_res {
     unsafe {
@@ -564,6 +746,8 @@ pub unsafe fn lean_nat_sub(a1: b_lean_obj_arg, a2: b_lean_obj_arg) -> lean_obj_r
         }
     }
 }
+/// # Safety
+/// `a1` and `a2` are live `Nat`s (borrowed).
 #[inline(always)]
 pub unsafe fn lean_nat_mul(a1: b_lean_obj_arg, a2: b_lean_obj_arg) -> lean_obj_res {
     unsafe {
@@ -580,6 +764,8 @@ pub unsafe fn lean_nat_mul(a1: b_lean_obj_arg, a2: b_lean_obj_arg) -> lean_obj_r
         }
     }
 }
+/// # Safety
+/// `a1` and `a2` are live `Nat`s (borrowed).
 #[inline(always)]
 pub unsafe fn lean_nat_div(a1: b_lean_obj_arg, a2: b_lean_obj_arg) -> lean_obj_res {
     unsafe {
@@ -591,6 +777,8 @@ pub unsafe fn lean_nat_div(a1: b_lean_obj_arg, a2: b_lean_obj_arg) -> lean_obj_r
         }
     }
 }
+/// # Safety
+/// `a1` and `a2` are live `Nat`s (borrowed).
 #[inline(always)]
 pub unsafe fn lean_nat_mod(a1: b_lean_obj_arg, a2: b_lean_obj_arg) -> lean_obj_res {
     unsafe {
@@ -602,34 +790,48 @@ pub unsafe fn lean_nat_mod(a1: b_lean_obj_arg, a2: b_lean_obj_arg) -> lean_obj_r
         }
     }
 }
+/// # Safety
+/// `a1` and `a2` are live `Nat`s (borrowed).
 #[inline(always)]
 pub unsafe fn lean_nat_eq(a1: b_lean_obj_arg, a2: b_lean_obj_arg) -> bool {
     unsafe { if lean_is_scalar(a1) && lean_is_scalar(a2) { a1 == a2 } else { lean_nat_big_eq(a1, a2) } }
 }
+/// # Safety
+/// `a1` and `a2` are live `Nat`s (borrowed).
 #[inline(always)]
 pub unsafe fn lean_nat_dec_eq(a1: b_lean_obj_arg, a2: b_lean_obj_arg) -> u8 {
     unsafe { lean_nat_eq(a1, a2) as u8 }
 }
+/// # Safety
+/// `a1` and `a2` are live `Nat`s (borrowed).
 #[inline(always)]
 pub unsafe fn lean_nat_le(a1: b_lean_obj_arg, a2: b_lean_obj_arg) -> bool {
     unsafe {
         if lean_is_scalar(a1) && lean_is_scalar(a2) { (a1 as usize) <= (a2 as usize) } else { lean_nat_big_le(a1, a2) }
     }
 }
+/// # Safety
+/// `a1` and `a2` are live `Nat`s (borrowed).
 #[inline(always)]
 pub unsafe fn lean_nat_dec_le(a1: b_lean_obj_arg, a2: b_lean_obj_arg) -> u8 {
     unsafe { lean_nat_le(a1, a2) as u8 }
 }
+/// # Safety
+/// `a1` and `a2` are live `Nat`s (borrowed).
 #[inline(always)]
 pub unsafe fn lean_nat_lt(a1: b_lean_obj_arg, a2: b_lean_obj_arg) -> bool {
     unsafe {
         if lean_is_scalar(a1) && lean_is_scalar(a2) { (a1 as usize) < (a2 as usize) } else { lean_nat_big_lt(a1, a2) }
     }
 }
+/// # Safety
+/// `a1` and `a2` are live `Nat`s (borrowed).
 #[inline(always)]
 pub unsafe fn lean_nat_dec_lt(a1: b_lean_obj_arg, a2: b_lean_obj_arg) -> u8 {
     unsafe { lean_nat_lt(a1, a2) as u8 }
 }
+/// # Safety
+/// `a1` and `a2` are live `Nat`s (borrowed).
 #[inline(always)]
 pub unsafe fn lean_nat_land(a1: b_lean_obj_arg, a2: b_lean_obj_arg) -> lean_obj_res {
     unsafe {
@@ -640,6 +842,8 @@ pub unsafe fn lean_nat_land(a1: b_lean_obj_arg, a2: b_lean_obj_arg) -> lean_obj_
         }
     }
 }
+/// # Safety
+/// `a1` and `a2` are live `Nat`s (borrowed).
 #[inline(always)]
 pub unsafe fn lean_nat_lor(a1: b_lean_obj_arg, a2: b_lean_obj_arg) -> lean_obj_res {
     unsafe {
@@ -650,6 +854,8 @@ pub unsafe fn lean_nat_lor(a1: b_lean_obj_arg, a2: b_lean_obj_arg) -> lean_obj_r
         }
     }
 }
+/// # Safety
+/// `a1` and `a2` are live `Nat`s (borrowed).
 #[inline(always)]
 pub unsafe fn lean_nat_lxor(a1: b_lean_obj_arg, a2: b_lean_obj_arg) -> lean_obj_res {
     unsafe {
@@ -660,6 +866,8 @@ pub unsafe fn lean_nat_lxor(a1: b_lean_obj_arg, a2: b_lean_obj_arg) -> lean_obj_
         }
     }
 }
+/// # Safety
+/// `a1` and `a2` are live `Nat`s (borrowed).
 #[inline(always)]
 pub unsafe fn lean_nat_shiftr(a1: b_lean_obj_arg, a2: b_lean_obj_arg) -> lean_obj_res {
     unsafe {
@@ -675,6 +883,8 @@ pub unsafe fn lean_nat_shiftr(a1: b_lean_obj_arg, a2: b_lean_obj_arg) -> lean_ob
 // ---------------------------------------------------------------------------------------------
 // Integers
 
+/// # Safety
+/// The runtime's allocator is set up (a big integer allocates).
 #[inline(always)]
 pub unsafe fn lean_int64_to_int(n: i64) -> lean_obj_res {
     if LEAN_MIN_SMALL_INT <= n && n <= LEAN_MAX_SMALL_INT {
@@ -683,14 +893,20 @@ pub unsafe fn lean_int64_to_int(n: i64) -> lean_obj_res {
         unsafe { lean_big_int64_to_int(n) }
     }
 }
+/// # Safety
+/// `a` is a boxed (small) `Int`.
 #[inline(always)]
 pub unsafe fn lean_scalar_to_int64(a: b_lean_obj_arg) -> i64 {
     lean_unbox(a) as u32 as i32 as i64
 }
+/// # Safety
+/// `a` is a boxed (small) `Int`.
 #[inline(always)]
 pub unsafe fn lean_scalar_to_int(a: b_lean_obj_arg) -> i32 {
     lean_unbox(a) as u32 as i32
 }
+/// # Safety
+/// `a` is an owned `Nat`; returns it as an owned `Int`.
 #[inline(always)]
 pub unsafe fn lean_nat_to_int(a: lean_obj_arg) -> lean_obj_res {
     unsafe {
@@ -702,12 +918,16 @@ pub unsafe fn lean_nat_to_int(a: lean_obj_arg) -> lean_obj_res {
         }
     }
 }
+/// # Safety
+/// `a` is a live `Int` (borrowed).
 #[inline(always)]
 pub unsafe fn lean_int_neg(a: b_lean_obj_arg) -> lean_obj_res {
     unsafe { if lean_is_scalar(a) { lean_int64_to_int(-lean_scalar_to_int64(a)) } else { lean_int_big_neg(a) } }
 }
 macro_rules! int_binop {
     ($name:ident, $big:ident, |$a1:ident, $a2:ident, $x:ident, $y:ident| $e:expr) => {
+        /// # Safety
+        /// `a1` and `a2` are live `Int`s (borrowed).
         #[inline(always)]
         pub unsafe fn $name($a1: b_lean_obj_arg, $a2: b_lean_obj_arg) -> lean_obj_res {
             unsafe {
@@ -750,10 +970,14 @@ int_binop!(lean_int_emod, lean_int_big_emod, |a1, a2, n, d| if d == 0 {
     }
     lean_int64_to_int(r)
 });
+/// # Safety
+/// `a1` and `a2` are live `Int`s (borrowed).
 #[inline(always)]
 pub unsafe fn lean_int_eq(a1: b_lean_obj_arg, a2: b_lean_obj_arg) -> bool {
     unsafe { if lean_is_scalar(a1) && lean_is_scalar(a2) { a1 == a2 } else { lean_int_big_eq(a1, a2) } }
 }
+/// # Safety
+/// `a1` and `a2` are live `Int`s (borrowed).
 #[inline(always)]
 pub unsafe fn lean_int_le(a1: b_lean_obj_arg, a2: b_lean_obj_arg) -> bool {
     unsafe {
@@ -764,6 +988,8 @@ pub unsafe fn lean_int_le(a1: b_lean_obj_arg, a2: b_lean_obj_arg) -> bool {
         }
     }
 }
+/// # Safety
+/// `a1` and `a2` are live `Int`s (borrowed).
 #[inline(always)]
 pub unsafe fn lean_int_lt(a1: b_lean_obj_arg, a2: b_lean_obj_arg) -> bool {
     unsafe {
@@ -774,10 +1000,14 @@ pub unsafe fn lean_int_lt(a1: b_lean_obj_arg, a2: b_lean_obj_arg) -> bool {
         }
     }
 }
+/// # Safety
+/// `a` is an owned non-negative `Int`; returns it as an owned `Nat`.
 #[inline(always)]
 pub unsafe fn lean_int_to_nat(a: lean_obj_arg) -> lean_obj_res {
     unsafe { if lean_is_scalar(a) { a } else { lean_big_int_to_nat(a) } }
 }
+/// # Safety
+/// `i` is a live `Int` (borrowed).
 #[inline(always)]
 pub unsafe fn lean_nat_abs(i: b_lean_obj_arg) -> lean_obj_res {
     unsafe {
@@ -789,10 +1019,14 @@ pub unsafe fn lean_nat_abs(i: b_lean_obj_arg) -> lean_obj_res {
         }
     }
 }
+/// # Safety
+/// `a1` and `a2` are live `Int`s (borrowed).
 #[inline(always)]
 pub unsafe fn lean_int_dec_eq(a1: b_lean_obj_arg, a2: b_lean_obj_arg) -> u8 {
     unsafe { lean_int_eq(a1, a2) as u8 }
 }
+/// # Safety
+/// `a1` and `a2` are live `Int`s (borrowed).
 #[inline(always)]
 pub unsafe fn lean_int_dec_lt(a1: b_lean_obj_arg, a2: b_lean_obj_arg) -> u8 {
     unsafe { lean_int_lt(a1, a2) as u8 }
@@ -805,22 +1039,32 @@ pub unsafe fn lean_int_dec_lt(a1: b_lean_obj_arg, a2: b_lean_obj_arg) -> u8 {
 pub fn lean_io_mk_world() -> lean_obj_res {
     lean_box(0)
 }
+/// # Safety
+/// `r` is a live `IO` result object.
 #[inline(always)]
 pub unsafe fn lean_io_result_is_ok(r: b_lean_obj_arg) -> bool {
     unsafe { lean_ptr_tag(r) == 0 }
 }
+/// # Safety
+/// `r` is a live `IO` result object.
 #[inline(always)]
 pub unsafe fn lean_io_result_is_error(r: b_lean_obj_arg) -> bool {
     unsafe { lean_ptr_tag(r) == 1 }
 }
+/// # Safety
+/// `r` is a live `ok` `IO` result; the value is borrowed from it.
 #[inline(always)]
 pub unsafe fn lean_io_result_get_value(r: b_lean_obj_arg) -> b_lean_obj_res {
     unsafe { lean_ctor_get(r, 0) }
 }
+/// # Safety
+/// `r` is a live `error` `IO` result; the error is borrowed from it.
 #[inline(always)]
 pub unsafe fn lean_io_result_get_error(r: b_lean_obj_arg) -> b_lean_obj_res {
     unsafe { lean_ctor_get(r, 0) }
 }
+/// # Safety
+/// The runtime's allocator is set up; `a` is owned, and the result takes it over.
 #[inline(always)]
 pub unsafe fn lean_io_result_mk_ok(a: lean_obj_arg) -> lean_obj_res {
     unsafe {
@@ -829,6 +1073,8 @@ pub unsafe fn lean_io_result_mk_ok(a: lean_obj_arg) -> lean_obj_res {
         r
     }
 }
+/// # Safety
+/// The runtime's allocator is set up; `e` is owned, and the result takes it over.
 #[inline(always)]
 pub unsafe fn lean_io_result_mk_error(e: lean_obj_arg) -> lean_obj_res {
     unsafe {
@@ -837,10 +1083,14 @@ pub unsafe fn lean_io_result_mk_error(e: lean_obj_arg) -> lean_obj_res {
         r
     }
 }
+/// # Safety
+/// `n` is a live `Name.str` or `Name.num` (two object fields, then the cached hash).
 #[inline(always)]
 pub unsafe fn lean_name_hash_ptr(n: b_lean_obj_arg) -> u64 {
     unsafe { lean_ctor_get_uint64(n, 16) }
 }
+/// # Safety
+/// `n` is a live `Name`.
 #[inline(always)]
 pub unsafe fn lean_name_hash(n: b_lean_obj_arg) -> u64 {
     if lean_is_scalar(n) { 1723 } else { unsafe { lean_name_hash_ptr(n) } }
@@ -913,6 +1163,9 @@ pub fn lean_manual_get_root(_unit: lean_obj_arg) -> lean_obj_res {
 
 macro_rules! once_fn {
     ($($name:ident, $cold:ident: $t:ty),* $(,)?) => {$(
+        /// # Safety
+        /// `loc` and `tok` are the value cell and token of one `_once` constant, and `init`
+        /// computes its value; concurrent callers synchronize on `tok`.
         #[inline(always)]
         pub unsafe fn $name(loc: *mut $t, tok: *mut lean_once_cell_t, init: unsafe extern "C-unwind" fn() -> $t) -> $t {
             unsafe {

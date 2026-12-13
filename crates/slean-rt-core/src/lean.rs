@@ -51,7 +51,6 @@ pub const LEAN_MAX_SMALL_NAT: usize = usize::MAX >> 1;
 pub const LEAN_MAX_SMALL_INT: i64 = i32::MAX as i64;
 pub const LEAN_MIN_SMALL_INT: i64 = i32::MIN as i64;
 
-
 /// Object header: `int m_rc; unsigned m_cs_sz:16, m_other:8, m_tag:8`.
 #[repr(C)]
 pub struct lean_object {
@@ -196,19 +195,30 @@ pub fn lean_unbox(o: *const lean_object) -> usize {
     o as usize >> 1
 }
 
+/// # Safety
+/// `o` is a live heap object (not a scalar) that outlives `'a`.
 #[inline(always)]
 pub unsafe fn lean_rc_atomic<'a>(o: *mut lean_object) -> &'a AtomicI32 {
     unsafe { AtomicI32::from_ptr(&raw mut (*o).m_rc) }
 }
 /// Relaxed atomic accesses compile to plain loads/stores, matching `lean.h`'s plain accesses.
+///
+/// # Safety
+/// `o` is a live heap object (not a scalar).
 #[inline(always)]
 pub unsafe fn lean_internal_get_rc(o: *mut lean_object) -> i32 {
     unsafe { lean_rc_atomic(o).load(Ordering::Relaxed) }
 }
+/// # Safety
+/// `o` is a live heap object that no other thread reads or writes meanwhile (one being initialized,
+/// or a single-threaded one), as `lean.h`'s plain store assumes.
 #[inline(always)]
 pub unsafe fn lean_internal_set_rc(o: *mut lean_object, rc: i32) {
     unsafe { lean_rc_atomic(o).store(rc, Ordering::Relaxed) }
 }
+/// # Safety
+/// `o` is a live heap object that no other thread reads or writes meanwhile (a single-threaded
+/// one), as `lean.h`'s plain update assumes.
 #[inline(always)]
 pub unsafe fn lean_internal_add_rc(o: *mut lean_object, add: i32) {
     unsafe {
@@ -239,6 +249,9 @@ pub fn lean_usize_add_checked(a: usize, b: usize) -> usize {
     }
 }
 
+/// # Safety
+/// The runtime's allocator is set up and `sz` is at most `LEAN_MAX_SMALL_OBJECT_SIZE`; the caller
+/// initializes the object (header and fields) before it is read or released.
 #[inline(always)]
 pub unsafe fn lean_alloc_small_object(sz: u32) -> *mut lean_object {
     let sz = lean_align(sz as usize, LEAN_OBJECT_SIZE_DELTA);
@@ -247,6 +260,7 @@ pub unsafe fn lean_alloc_small_object(sz: u32) -> *mut lean_object {
         crate::alloc::alloc_small(sz)
     }
     // As `lean.h` does, so that it also works with Lean's own runtime.
+    // SAFETY: the function's contract, for Lean's own allocator.
     #[cfg(not(feature = "abi"))]
     unsafe {
         if sz <= LEAN_SMALL_OBJECT_CORE_MAX {
@@ -259,6 +273,9 @@ pub unsafe fn lean_alloc_small_object(sz: u32) -> *mut lean_object {
     }
 }
 
+/// # Safety
+/// The runtime's allocator is set up and `sz` is at most `LEAN_MAX_SMALL_OBJECT_SIZE`; the caller
+/// initializes the object (header and fields) before it is read or released.
 #[inline(always)]
 pub unsafe fn lean_alloc_ctor_memory(sz: u32) -> *mut lean_object {
     let sz1 = lean_align(sz as usize, LEAN_OBJECT_SIZE_DELTA);
@@ -271,8 +288,10 @@ pub unsafe fn lean_alloc_ctor_memory(sz: u32) -> *mut lean_object {
     }
 }
 
-
 /// Frees an object allocated by `lean_alloc_small_object` (does not read `m_cs_sz`).
+///
+/// # Safety
+/// `o` came from `lean_alloc_small_object`, is referenced no more and was not freed before.
 #[inline(always)]
 pub unsafe fn lean_free_small_object(o: *mut lean_object) {
     #[cfg(feature = "abi")]
@@ -280,12 +299,15 @@ pub unsafe fn lean_free_small_object(o: *mut lean_object) {
         crate::alloc::free_small(o)
     }
     // Lean's own runtime frees small objects with mimalloc's `mi_free`.
+    // SAFETY: the function's contract (Lean's own runtime allocated `o` with mimalloc).
     #[cfg(not(feature = "abi"))]
     unsafe {
         mi_free(o as *mut c_void)
     }
 }
 
+/// # Safety
+/// `o` is a scalar or a heap object referenced no more, whose fields were released.
 #[inline(always)]
 pub unsafe fn lean_del_object(o: *mut lean_object) {
     if !lean_is_scalar(o) {
@@ -293,40 +315,58 @@ pub unsafe fn lean_del_object(o: *mut lean_object) {
     }
 }
 
+/// # Safety
+/// `o` is a live heap object (not a scalar).
 #[inline(always)]
 pub unsafe fn lean_ptr_tag(o: *const lean_object) -> u8 {
     unsafe { (*o).m_tag }
 }
+/// # Safety
+/// `o` is a live heap object (not a scalar).
 #[inline(always)]
 pub unsafe fn lean_ptr_other(o: *const lean_object) -> u32 {
     unsafe { (*o).m_other as u32 }
 }
 
+/// # Safety
+/// `o` is a live heap object (not a scalar).
 #[inline(always)]
 pub unsafe fn lean_is_mt(o: *mut lean_object) -> bool {
     unsafe { lean_internal_get_rc(o) < 0 }
 }
+/// # Safety
+/// `o` is a live heap object (not a scalar).
 #[inline(always)]
 pub unsafe fn lean_is_st(o: *mut lean_object) -> bool {
     unsafe { lean_internal_get_rc(o) > 0 }
 }
+/// # Safety
+/// `o` is a live heap object (not a scalar).
 #[inline(always)]
 pub unsafe fn lean_is_persistent(o: *mut lean_object) -> bool {
     unsafe { lean_internal_get_rc(o) == 0 }
 }
+/// # Safety
+/// `o` is a live heap object (not a scalar).
 #[inline(always)]
 pub unsafe fn lean_has_rc(o: *mut lean_object) -> bool {
     unsafe { lean_internal_get_rc(o) != 0 }
 }
+/// # Safety
+/// `o` is a live heap object (not a scalar).
 #[inline(always)]
 pub unsafe fn lean_is_unstuck_mt(o: *mut lean_object) -> bool {
     unsafe { (lean_internal_get_rc(o) as u32) > (LEAN_RC_STICKY as u32) }
 }
+/// # Safety
+/// `o` is a live heap object (not a scalar).
 #[inline(always)]
 pub unsafe fn lean_is_never_freed(o: *mut lean_object) -> bool {
     unsafe { (lean_internal_get_rc(o) as u32) <= (LEAN_RC_STICKY_DROP as u32) }
 }
 
+/// # Safety
+/// `o` is a live heap object (not a scalar).
 #[inline(always)]
 pub unsafe fn lean_inc_ref_n(o: *mut lean_object, n: usize) {
     unsafe {
@@ -343,10 +383,14 @@ pub unsafe fn lean_inc_ref_n(o: *mut lean_object, n: usize) {
         }
     }
 }
+/// # Safety
+/// `o` is a live heap object (not a scalar).
 #[inline(always)]
 pub unsafe fn lean_inc_ref(o: *mut lean_object) {
     unsafe { lean_inc_ref_n(o, 1) }
 }
+/// # Safety
+/// `o` is a live heap object (not a scalar) whose reference the caller gives up.
 #[inline(always)]
 pub unsafe fn lean_dec_ref(o: *mut lean_object) {
     unsafe {
@@ -360,18 +404,24 @@ pub unsafe fn lean_dec_ref(o: *mut lean_object) {
         }
     }
 }
+/// # Safety
+/// `o` is a scalar or a live heap object.
 #[inline(always)]
 pub unsafe fn lean_inc(o: *mut lean_object) {
     if !lean_is_scalar(o) {
         unsafe { lean_inc_ref(o) }
     }
 }
+/// # Safety
+/// `o` is a scalar or a live heap object.
 #[inline(always)]
 pub unsafe fn lean_inc_n(o: *mut lean_object, n: usize) {
     if !lean_is_scalar(o) {
         unsafe { lean_inc_ref_n(o, n) }
     }
 }
+/// # Safety
+/// `o` is a scalar or a live heap object whose reference the caller gives up.
 #[inline(always)]
 pub unsafe fn lean_dec(o: *mut lean_object) {
     if !lean_is_scalar(o) {
@@ -381,6 +431,8 @@ pub unsafe fn lean_dec(o: *mut lean_object) {
 
 macro_rules! tag_pred {
     ($($name:ident => $tag:expr),* $(,)?) => {$(
+        /// # Safety
+        /// `o` is a live heap object (not a scalar).
         #[inline(always)]
         pub unsafe fn $name(o: *const lean_object) -> bool { unsafe { lean_ptr_tag(o) == $tag } }
     )*};
@@ -392,6 +444,8 @@ tag_pred! {
     lean_is_ref => LeanRef,
 }
 
+/// # Safety
+/// `o` is a scalar or a live heap object.
 #[inline(always)]
 pub unsafe fn lean_obj_tag(o: *const lean_object) -> u32 {
     if lean_is_scalar(o) {
@@ -400,65 +454,101 @@ pub unsafe fn lean_obj_tag(o: *const lean_object) -> u32 {
         unsafe { lean_ptr_tag(o) as u32 }
     }
 }
+/// # Safety
+/// `o` is a scalar or a live heap object.
 #[inline(always)]
 pub unsafe fn lean_obj_tag_nat(o: b_lean_obj_arg) -> lean_obj_res {
     unsafe { lean_box(lean_obj_tag(o) as usize) }
 }
 
+/// # Safety
+/// None for the cast itself; the result can be dereferenced only while `o` is a live constructor
+/// object.
 #[inline(always)]
 pub unsafe fn lean_to_ctor(o: *mut lean_object) -> *mut lean_ctor_object {
     o as _
 }
+/// # Safety
+/// None for the cast itself; the result can be dereferenced only while `o` is a live closure
+/// object.
 #[inline(always)]
 pub unsafe fn lean_to_closure(o: *mut lean_object) -> *mut lean_closure_object {
     o as _
 }
+/// # Safety
+/// None for the cast itself; the result can be dereferenced only while `o` is a live array object.
 #[inline(always)]
 pub unsafe fn lean_to_array(o: *mut lean_object) -> *mut lean_array_object {
     o as _
 }
+/// # Safety
+/// None for the cast itself; the result can be dereferenced only while `o` is a live scalar array
+/// object.
 #[inline(always)]
 pub unsafe fn lean_to_sarray(o: *mut lean_object) -> *mut lean_sarray_object {
     o as _
 }
+/// # Safety
+/// None for the cast itself; the result can be dereferenced only while `o` is a live string object.
 #[inline(always)]
 pub unsafe fn lean_to_string(o: *mut lean_object) -> *mut lean_string_object {
     o as _
 }
+/// # Safety
+/// None for the cast itself; the result can be dereferenced only while `o` is a live thunk object.
 #[inline(always)]
 pub unsafe fn lean_to_thunk(o: *mut lean_object) -> *mut lean_thunk_object {
     o as _
 }
+/// # Safety
+/// None for the cast itself; the result can be dereferenced only while `o` is a live task object.
 #[inline(always)]
 pub unsafe fn lean_to_task(o: *mut lean_object) -> *mut lean_task_object {
     o as _
 }
+/// # Safety
+/// None for the cast itself; the result can be dereferenced only while `o` is a live promise
+/// object.
 #[inline(always)]
 pub unsafe fn lean_to_promise(o: *mut lean_object) -> *mut lean_promise_object {
     o as _
 }
+/// # Safety
+/// None for the cast itself; the result can be dereferenced only while `o` is a live reference
+/// object.
 #[inline(always)]
 pub unsafe fn lean_to_ref(o: *mut lean_object) -> *mut lean_ref_object {
     o as _
 }
+/// # Safety
+/// None for the cast itself; the result can be dereferenced only while `o` is a live external
+/// object.
 #[inline(always)]
 pub unsafe fn lean_to_external(o: *mut lean_object) -> *mut lean_external_object {
     o as _
 }
 
+/// # Safety
+/// `o` is a live heap object (not a scalar).
 #[inline(always)]
 pub unsafe fn lean_is_exclusive(o: *mut lean_object) -> bool {
     unsafe { lean_internal_get_rc(o) == 1 }
 }
+/// # Safety
+/// `o` is a live heap object (not a scalar).
 #[inline(always)]
 pub unsafe fn lean_is_marked_linear_core(o: b_lean_obj_arg) -> bool {
     unsafe { ((*o).m_other & LEAN_LINEAR_MARK_MASK) != 0 }
 }
+/// # Safety
+/// `o` is an exclusive heap object.
 #[inline(always)]
 pub unsafe fn lean_mark_linear_core(o: u_lean_obj_arg) {
     unsafe { (*o).m_other |= LEAN_LINEAR_MARK_MASK }
 }
 
+/// # Safety
+/// `o` is a fresh object being initialized, which nothing else references yet.
 #[inline(always)]
 pub unsafe fn lean_set_st_header(o: *mut lean_object, tag: u32, other: u32) {
     unsafe {
@@ -467,6 +557,9 @@ pub unsafe fn lean_set_st_header(o: *mut lean_object, tag: u32, other: u32) {
         (*o).m_other = other as u8;
     }
 }
+/// # Safety
+/// `o` points to `sz` bytes of static or region memory being initialized as a persistent object,
+/// which nothing else reads yet.
 #[inline(always)]
 pub unsafe fn lean_set_non_heap_header(o: *mut lean_object, sz: usize, tag: u32, other: u32) {
     unsafe {
@@ -480,18 +573,30 @@ pub unsafe fn lean_set_non_heap_header(o: *mut lean_object, sz: usize, tag: u32,
 // ---------------------------------------------------------------------------------------------
 // Constructor objects
 
+/// # Safety
+/// `o` is a live constructor object.
 #[inline(always)]
 pub unsafe fn lean_ctor_num_objs(o: *mut lean_object) -> u32 {
     unsafe { lean_ptr_other(o) }
 }
+/// # Safety
+/// `o` is a live constructor object; the pointer is valid while it lives (for writes, while it is
+/// exclusive or being initialized).
 #[inline(always)]
 pub unsafe fn lean_ctor_obj_cptr(o: *mut lean_object) -> *mut *mut lean_object {
     unsafe { (&raw mut (*lean_to_ctor(o)).m_objs) as *mut *mut lean_object }
 }
+/// # Safety
+/// `o` is a live constructor object; the pointer is valid while it lives (for writes, while it is
+/// exclusive or being initialized).
 #[inline(always)]
 pub unsafe fn lean_ctor_scalar_cptr(o: *mut lean_object) -> *mut u8 {
     unsafe { lean_ctor_obj_cptr(o).add(lean_ctor_num_objs(o) as usize) as *mut u8 }
 }
+/// # Safety
+/// The runtime's allocator is set up, `tag` is at most `LeanMaxCtorTag`, `num_objs` at most
+/// `LEAN_MAX_CTOR_NUM_OBJS` and the object fits a small object; the caller sets every object field
+/// before the object is read or released.
 #[inline(always)]
 pub unsafe fn lean_alloc_ctor(tag: u32, num_objs: u32, scalar_sz: u32) -> *mut lean_object {
     unsafe {
@@ -500,14 +605,23 @@ pub unsafe fn lean_alloc_ctor(tag: u32, num_objs: u32, scalar_sz: u32) -> *mut l
         o
     }
 }
+/// # Safety
+/// `o` is a live constructor object with more than `i` object fields; the result is borrowed from
+/// it.
 #[inline(always)]
 pub unsafe fn lean_ctor_get(o: b_lean_obj_arg, i: u32) -> b_lean_obj_res {
     unsafe { *lean_ctor_obj_cptr(o).add(i as usize) }
 }
+/// # Safety
+/// `o` is a constructor object with more than `i` object fields that only the caller references
+/// (being initialized, or exclusive); the field's previous object is overwritten, not released, and
+/// `o` takes over `v`.
 #[inline(always)]
 pub unsafe fn lean_ctor_set(o: b_lean_obj_arg, i: u32, v: lean_obj_arg) {
     unsafe { *lean_ctor_obj_cptr(o).add(i as usize) = v }
 }
+/// # Safety
+/// `o` is a live constructor object with `objs` object fields, whose reference the caller gives up.
 #[inline(always)]
 pub unsafe fn lean_dec_ref_known(o: *mut lean_object, objs: u32) {
     unsafe {
@@ -521,10 +635,14 @@ pub unsafe fn lean_dec_ref_known(o: *mut lean_object, objs: u32) {
         }
     }
 }
+/// # Safety
+/// `o` is an exclusive constructor object and `new_tag` a constructor tag of the same layout.
 #[inline(always)]
 pub unsafe fn lean_ctor_set_tag(o: b_lean_obj_arg, new_tag: u8) {
     unsafe { (*o).m_tag = new_tag }
 }
+/// # Safety
+/// `o` is an exclusive constructor object with more than `i` object fields.
 #[inline(always)]
 pub unsafe fn lean_ctor_release(o: b_lean_obj_arg, i: u32) {
     unsafe {
@@ -533,10 +651,17 @@ pub unsafe fn lean_ctor_release(o: b_lean_obj_arg, i: u32) {
         *p = lean_box(0);
     }
 }
+/// # Safety
+/// `o` is a live constructor object whose word `i` (counted from the first object field, at or past
+/// its object fields) is a `usize` field.
 #[inline(always)]
 pub unsafe fn lean_ctor_get_usize(o: b_lean_obj_arg, i: u32) -> usize {
     unsafe { *(lean_ctor_obj_cptr(o).add(i as usize) as *const usize) }
 }
+/// # Safety
+/// `o` is a constructor object that only the caller references (being initialized, or exclusive),
+/// whose word `i` (counted from the first object field, at or past its object fields) is a `usize`
+/// field.
 #[inline(always)]
 pub unsafe fn lean_ctor_set_usize(o: b_lean_obj_arg, i: u32, v: usize) {
     unsafe { *(lean_ctor_obj_cptr(o).add(i as usize) as *mut usize) = v }
@@ -544,10 +669,17 @@ pub unsafe fn lean_ctor_set_usize(o: b_lean_obj_arg, i: u32, v: usize) {
 
 macro_rules! ctor_scalar {
     ($($get:ident, $set:ident: $t:ty),* $(,)?) => {$(
+        /// # Safety
+        /// `o` is a live constructor object, and `offset` (in bytes from the first object field)
+        /// is a field of this type in its scalar area.
         #[inline(always)]
         pub unsafe fn $get(o: b_lean_obj_arg, offset: u32) -> $t {
             unsafe { ((lean_ctor_obj_cptr(o) as *const u8).add(offset as usize) as *const $t).read_unaligned() }
         }
+        /// # Safety
+        /// `o` is a constructor object that only the caller references (being initialized, or
+        /// exclusive), and `offset` (in bytes from the first object field) is a field of this type
+        /// in its scalar area.
         #[inline(always)]
         pub unsafe fn $set(o: b_lean_obj_arg, offset: u32, v: $t) {
             unsafe { ((lean_ctor_obj_cptr(o) as *mut u8).add(offset as usize) as *mut $t).write_unaligned(v) }
@@ -566,22 +698,35 @@ ctor_scalar! {
 // ---------------------------------------------------------------------------------------------
 // Closures
 
+/// # Safety
+/// `o` is a live closure object.
 #[inline(always)]
 pub unsafe fn lean_closure_fun(o: *mut lean_object) -> *mut c_void {
     unsafe { (*lean_to_closure(o)).m_fun }
 }
+/// # Safety
+/// `o` is a live closure object.
 #[inline(always)]
 pub unsafe fn lean_closure_arity(o: *mut lean_object) -> u32 {
     unsafe { (*lean_to_closure(o)).m_arity as u32 }
 }
+/// # Safety
+/// `o` is a live closure object.
 #[inline(always)]
 pub unsafe fn lean_closure_num_fixed(o: *mut lean_object) -> u32 {
     unsafe { (*lean_to_closure(o)).m_num_fixed as u32 }
 }
+/// # Safety
+/// `o` is a live closure object; the pointer is valid while it lives (for writes, while it is
+/// exclusive or being initialized).
 #[inline(always)]
 pub unsafe fn lean_closure_arg_cptr(o: *mut lean_object) -> *mut *mut lean_object {
     unsafe { (&raw mut (*lean_to_closure(o)).m_objs) as *mut *mut lean_object }
 }
+/// # Safety
+/// The runtime's allocator is set up; `fun` takes `arity` arguments in Lean's convention for
+/// closures (boxed, an array past 16), `num_fixed` is below `arity`, and the caller sets the
+/// `num_fixed` fixed arguments before the closure is read or released.
 #[inline(always)]
 pub unsafe fn lean_alloc_closure(fun: *mut c_void, arity: u32, num_fixed: u32) -> lean_obj_res {
     unsafe {
@@ -595,18 +740,27 @@ pub unsafe fn lean_alloc_closure(fun: *mut c_void, arity: u32, num_fixed: u32) -
         o
     }
 }
+/// # Safety
+/// `o` is a live closure object with more than `i` fixed arguments; the result is borrowed from it.
 #[inline(always)]
 pub unsafe fn lean_closure_get(o: b_lean_obj_arg, i: u32) -> b_lean_obj_res {
     unsafe { *lean_closure_arg_cptr(o).add(i as usize) }
 }
+/// # Safety
+/// `o` is a closure with more than `i` fixed arguments that only the caller references (being
+/// initialized, or exclusive); the closure takes over `a`.
 #[inline(always)]
 pub unsafe fn lean_closure_set(o: u_lean_obj_arg, i: u32, a: lean_obj_arg) {
     unsafe { *lean_closure_arg_cptr(o).add(i as usize) = a }
 }
+/// # Safety
+/// `o` is a live closure object.
 #[inline(always)]
 pub unsafe fn lean_closure_byte_size(o: *mut lean_object) -> usize {
     unsafe { 24 + 8 * lean_closure_num_fixed(o) as usize }
 }
+/// # Safety
+/// `o` is a live closure object.
 #[inline(always)]
 pub unsafe fn lean_closure_data_byte_size(o: *mut lean_object) -> usize {
     unsafe { lean_closure_byte_size(o) }
