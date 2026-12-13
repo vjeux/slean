@@ -1,7 +1,7 @@
 //! `Std.HashSet` (Std/Data/HashSet/Basic.lean): a `Std.HashMap α Unit` (`HashSet` has one
 //! field), each key with the value `()` (the scalar 0).
 
-use crate::hash_map::{DEFAULT_CAPACITY, raw_ops};
+use crate::hash_map::raw_ops;
 use crate::key::Key;
 use lean_obj::Obj;
 use lean_types::lean_std::data::hash_set::basic::HashSet;
@@ -32,7 +32,8 @@ pub trait HashSetExt<K: Key>: Sized {
 
 impl<K: Key> HashSetExt<K> for HashSet<K> {
     fn empty() -> Self {
-        Self::with_capacity(DEFAULT_CAPACITY)
+        // `{}`: `Std.HashMap`'s shared closed term (a set is its map of units)
+        Self::from_obj(raw_ops::shared_empty())
     }
     fn with_capacity(capacity: usize) -> Self {
         Self::from_obj(raw_ops::empty_obj(capacity))

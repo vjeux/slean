@@ -261,6 +261,15 @@ pub(crate) fn empty_obj(capacity: usize) -> Obj {
     Obj::new_ctor(0, [Nat::small(0).into_obj(), buckets.into_obj()], 0).finish()
 }
 
+/// `{}` (`emptyWithCapacity 8`), a closed term in compiled Lean: one shared object, which an insert
+/// copies (as it copies Lean's), built once instead of a bucket array at every call. `Std.HashSet`'s
+/// `{}` is the same object (a set is its map of units): a `std::mem::replace(.., HashSet::empty())`
+/// placeholder then allocates nothing, so it charges no heartbeat Lean does not.
+pub(crate) fn shared_empty() -> Obj {
+    static EMPTY: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| empty_obj(DEFAULT_CAPACITY));
+    EMPTY.get().clone()
+}
+
 /// `Std.HashMap K V` operations.
 pub trait HashMapExt<K: Key, V: Value>: Sized {
     /// `{}` (`emptyWithCapacity 8`: 16 buckets).
@@ -291,11 +300,7 @@ pub trait HashMapExt<K: Key, V: Value>: Sized {
 
 impl<K: Key, V: Value> HashMapExt<K, V> for HashMap<K, V> {
     fn empty() -> Self {
-        // `{}` is a closed term in compiled Lean: one shared object, which an insert copies (as
-        // it copies Lean's); built once here instead of a bucket array at every call
-        static EMPTY: lean_obj::LeanLazy<Obj> =
-            lean_obj::LeanLazy::new(|| empty_obj(DEFAULT_CAPACITY));
-        Self::from_obj(EMPTY.get().clone())
+        Self::from_obj(shared_empty())
     }
     fn with_capacity(capacity: usize) -> Self {
         Self::from_obj(empty_obj(capacity))
@@ -328,7 +333,9 @@ impl<K: Key, V: Value> HashMapExt<K, V> for HashMap<K, V> {
 
 pub(crate) mod raw_ops {
     //! The operations on the map object, for `Std.HashSet`.
-    pub(crate) use super::{empty_obj, erase_obj, find_entry_obj, fold_obj, insert_obj, raw};
+    pub(crate) use super::{
+        empty_obj, erase_obj, find_entry_obj, fold_obj, insert_obj, raw, shared_empty,
+    };
 }
 
 /// The algorithms on raw maps, for ports of generic declarations over `Std.HashMap`, whose keys
