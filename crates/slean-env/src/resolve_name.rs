@@ -44,17 +44,21 @@ static PREDICATES_DEFAULT: LeanLazy<Obj> =
 pub fn is_reserved_name(env: LeanEnvironment, n: Name) -> bool {
     reserved(&env, &n)
 }
-pub(crate) fn reserved(env: &LeanEnvironment, n: &Name) -> bool {
+/// `reservedNamePredicatesExt.getState env`: the registered predicates.
+fn reserved_name_predicates(env: &LeanEnvironment) -> Obj {
     let ext = EnvExtension::<Obj>::cast_ref(RESERVED_NAME_PREDICATES_EXT.get().as_obj());
     let mode = ext.async_mode().clone();
-    let ps = crate::environment::env_state_ref(
+    crate::environment::env_state_ref(
         || PREDICATES_DEFAULT.get().clone(),
         ext,
         env,
         &mode,
         &Name::anonymous(),
         false,
-    );
+    )
+}
+pub(crate) fn reserved(env: &LeanEnvironment, n: &Name) -> bool {
+    let ps = reserved_name_predicates(env);
     let ps = LArray::<Obj>::cast_ref(&ps);
     let plan = predicate_plan(ps);
     ps.iter().zip(plan.iter()).any(|(p, fast)| match fast {
@@ -66,6 +70,15 @@ pub(crate) fn reserved(env: &LeanEnvironment, n: &Name) -> bool {
                 == Some(1)
         }
     })
+}
+
+/// Whether every registered reserved-name predicate has a borrowed form (the builtin ones, whose
+/// reads are the environment's constants and extension states).
+fn builtin_predicates_only(env: &LeanEnvironment) -> bool {
+    let ps = reserved_name_predicates(env);
+    predicate_plan(LArray::<Obj>::cast_ref(&ps))
+        .iter()
+        .all(Option::is_some)
 }
 
 /// A reserved-name predicate's borrowed-argument form: what its registered closure answers for
@@ -301,8 +314,162 @@ fn erase_dups(v: Vec<Name>) -> Vec<Name> {
     }
     out
 }
-/// `ResolveName.resolveGlobalName env opts ns openDecls id`.
+/// `ResolveName.resolveGlobalName env opts ns openDecls id`, through this thread's memo of the
+/// scope's answers (see [`GlobalNameMemo`]).
 pub fn resolve_global_name(
+    env: LeanEnvironment,
+    opts: &Options,
+    ns: Name,
+    open_decls: List<OpenDecl>,
+    id: Name,
+) -> List<Prod<Name, List<LString>>> {
+    // The lookups record what they read for the query engine (slean-record): there, every
+    // resolution runs. So it does when a reserved-name predicate is Lean code (registered by a
+    // library), which may read any part of the environment.
+    if slean_record::active() || !builtin_predicates_only(&env) {
+        return resolve_global_name_uncached(env, opts, ns, open_decls, id);
+    }
+    // `backward.privateInPublic` is the only option read, and only while exporting.
+    let private_in_public = env.is_exporting()
+        && slean_data::data::options::get_bool(opts, PRIVATE_IN_PUBLIC.get(), false);
+    let key = NameKey(id);
+    let hit = GLOBAL_NAME_MEMO.with(|m| {
+        let mut m = m.borrow_mut();
+        let i = match m
+            .iter()
+            .position(|memo| memo.answers_for(&env, &ns, &open_decls, private_in_public))
+        {
+            Some(i) => i,
+            None => {
+                if m.len() == GLOBAL_NAME_MEMO_SCOPES {
+                    m.pop();
+                }
+                m.insert(
+                    0,
+                    GlobalNameMemo::new(&env, &ns, &open_decls, private_in_public),
+                );
+                return None;
+            }
+        };
+        // Most recently used first.
+        let memo = m.remove(i);
+        let r = memo.answers.get(&key).cloned();
+        m.insert(0, memo);
+        r
+    });
+    if let Some(r) = hit {
+        return r;
+    }
+    // Computed outside the memo's borrow: a registered reserved-name predicate is arbitrary code.
+    let r = resolve_global_name_uncached(
+        env.clone(),
+        opts,
+        ns.clone(),
+        open_decls.clone(),
+        key.0.clone(),
+    );
+    GLOBAL_NAME_MEMO.with(|m| {
+        let mut m = m.borrow_mut();
+        if let Some(memo) = m
+            .iter_mut()
+            .find(|memo| memo.answers_for(&env, &ns, &open_decls, private_in_public))
+        {
+            if memo.answers.len() >= GLOBAL_NAME_MEMO_CAPACITY {
+                memo.answers.clear();
+            }
+            memo.answers.insert(key, r.clone());
+        }
+    });
+    r
+}
+
+/// `resolveGlobalName`'s answers in one scope, by identifier. The answer is a function of the
+/// environment's constants, extension states and header (its `base`, `serverBaseExts`, `checked`
+/// and `asyncConstsMap`), whether it is exporting, the namespace, the open declarations and
+/// `backward.privateInPublic`: the scope. Lean 4.36's `resolveLocalName` resolves each prefix of
+/// every identifier globally, and each resolution builds and looks up one candidate name per
+/// enclosing namespace, open declaration and projection split, and as many private names again,
+/// one per `import all` module: cedar-spec's `Cedar.Thm.Ext.Datetime.Lemmas` (22 `import all`s)
+/// spent most of its time there, in Lean as in slean, resolving the same identifiers again.
+/// The environment's other fields (its synthesis cache, change log, generations) change far more
+/// often and are not read, by the resolution or by the builtin reserved-name predicates (the
+/// memo answers only while they are the only ones). The memo holds the objects it compares by address, so no address is
+/// reused while it answers for them, and a shared object is never updated in place: a hit
+/// answers exactly what the resolution answers.
+struct GlobalNameMemo {
+    base: Obj,
+    server_base_exts: Obj,
+    checked: Obj,
+    async_consts: Obj,
+    exporting: bool,
+    ns: Name,
+    open_decls: List<OpenDecl>,
+    private_in_public: bool,
+    answers: std::collections::HashMap<NameKey, List<Prod<Name, List<LString>>>>,
+}
+
+impl GlobalNameMemo {
+    fn new(env: &LeanEnvironment, ns: &Name, open_decls: &List<OpenDecl>, pip: bool) -> Self {
+        GlobalNameMemo {
+            base: env.base().as_obj().clone(),
+            server_base_exts: env.server_base_exts().as_obj().clone(),
+            checked: env.checked().as_obj().clone(),
+            async_consts: env.async_consts_map().as_obj().clone(),
+            exporting: env.is_exporting(),
+            ns: ns.clone(),
+            open_decls: open_decls.clone(),
+            private_in_public: pip,
+            answers: std::collections::HashMap::new(),
+        }
+    }
+
+    fn answers_for(
+        &self,
+        env: &LeanEnvironment,
+        ns: &Name,
+        open_decls: &List<OpenDecl>,
+        pip: bool,
+    ) -> bool {
+        self.base.ptr_eq(env.base().as_obj())
+            && self.async_consts.ptr_eq(env.async_consts_map().as_obj())
+            && self.checked.ptr_eq(env.checked().as_obj())
+            && self
+                .server_base_exts
+                .ptr_eq(env.server_base_exts().as_obj())
+            && self.exporting == env.is_exporting()
+            && self.private_in_public == pip
+            && self.open_decls.as_obj().ptr_eq(open_decls.as_obj())
+            && self.ns == *ns
+    }
+}
+
+/// Scopes kept per thread, most recently used first: name resolution alternates between a few
+/// (the elaborated declaration's and its auxiliary environments, nested namespaces).
+const GLOBAL_NAME_MEMO_SCOPES: usize = 4;
+/// Answers kept per scope before it starts over (each a few names).
+const GLOBAL_NAME_MEMO_CAPACITY: usize = 4096;
+
+thread_local! {
+    static GLOBAL_NAME_MEMO: std::cell::RefCell<Vec<GlobalNameMemo>> =
+        const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// A name as a hash-map key: `Name.hash` and `Name.beq`.
+struct NameKey(Name);
+impl std::hash::Hash for NameKey {
+    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+        state.write_u64(lean_containers::name::hash_of(self.0.as_obj()));
+    }
+}
+impl PartialEq for NameKey {
+    fn eq(&self, other: &Self) -> bool {
+        self.0 == other.0
+    }
+}
+impl Eq for NameKey {}
+
+/// `ResolveName.resolveGlobalName env opts ns openDecls id`, computed.
+fn resolve_global_name_uncached(
     env: LeanEnvironment,
     opts: &Options,
     ns: Name,

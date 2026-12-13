@@ -21,6 +21,7 @@ Lean's elaborator (`src/Lean/Elab`, minus tactics and deriving), its info trees 
 - **FR4 — Command frames in Rust.** *(review)* When the command driver is ported, the B2 command frames MUST move from lean-patches/0070 into its Rust, with the same recording.
 - **FR5 — Heartbeats.** Heartbeats follow spec 001 FR5 (parity deferred): a Rust loop that allocates no Lean objects MUST charge per step; no allocation mirroring.
 - **FR6 — Stack depth.** With the elaborator's ports switched on, an input the reference elaborates without a deep-recursion error, at Lean's default stack or at the `--tstack` its test gives, MUST elaborate without one; `--tstack`'s default stays Lean's (spec 001). The Rust frames that sit under each nested elaboration (the exported entry points, their check-mode wrapper, the ported dispatch) MUST keep cold paths out of line, so that a nesting level costs no more stack than the compiled code's.
+- **FR7 — Name resolution's shortcuts are unobservable.** `resolveLocalName` MUST give Lean's answer, and MAY run the global resolutions that only decide `globalDeclFound` when the answer depends on them: when, not skipping auxiliary declarations, the local lookup answers one. `resolveGlobalName` MAY answer from a memo only for the same scope (the environment's constants, extension states and header, whether it exports, the namespace, the open declarations and `backward.privateInPublic`), only while every reserved-name predicate is a builtin one, and never while reads are recorded (spec 030). cedar-spec's `Cedar.Thm.Ext.Datetime.Lemmas` (22 `import all`s) spent most of its time in these resolutions, in Lean as in slean (Dec 13: 299 G instructions in Lean, 210 G → 70 G in slean).
 
 ## Verification plan
 
@@ -32,6 +33,7 @@ Lean's elaborator (`src/Lean/Elab`, minus tactics and deriving), its info trees 
 | FR4 | `review: lean-patches/0070 removed when Language.Lean is ported` | review |
 | FR5 | `oracle heartbeats` (report-only until the heartbeat phase) | integration |
 | FR6 | `oracle lean-tests --landing-gate` (`tests/elab_bench/simp_congr.lean`, run at `--tstack=16384`); `oracle slean-tests` (`tests/lean/elab/deep_term_recursion.lean`, a term nested 48,000 deep at the default stack) | integration |
+| FR7 | `oracle slean-tests` (`tests/lean/elab/resolve_name_scopes.lean`: auxiliary declarations under projections, shadowing, the same identifiers after the environment, namespace and open declarations change); `oracle lean-tests` (`tests/elab/aStructPerfIssue.lean`, `1850.lean`, `3079.lean`, `resolveGlobalName.lean`) | integration |
 
 ## Decision log
 
