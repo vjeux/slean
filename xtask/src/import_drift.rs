@@ -355,9 +355,12 @@ pub fn run(mut args: impl Iterator<Item = String>) -> Result<(), String> {
                         "{at}: `{}` changed: ({from}) -> ({to})",
                         imp.symbol
                     ))
+                } else if b.is_some() {
+                    // Unchanged since the base build, which the import was written against.
+                    None
                 } else {
-                    // A closure's arity: the wrapper's argument count, or past 16 the wrapped
-                    // function's (one more with a world token).
+                    // An import of the target alone: a closure's arity is the wrapper's argument
+                    // count, or past 16 the wrapped function's (one more with a world token).
                     let arity_ok = |n: usize| match t {
                         Some(p) if p.len() == 1 && p[0] == "lean_object**" => tu
                             .and_then(|u| u.as_ref())
