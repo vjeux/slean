@@ -3,7 +3,6 @@
 //! (`@[congr]`): lookup, insertion by priority and `mkSimpCongrTheorem`. The extension
 //! (`congrExtension`, `addSimpCongrTheorem`, `getSimpCongrTheorems`) stays compiled.
 
-use lean_calls::lean as lc;
 use lean_containers::SMapExt as _;
 use lean_obj::{LArray, Nat};
 use lean_types::lean::meta::tactic::simp::simp_congr_theorems::{

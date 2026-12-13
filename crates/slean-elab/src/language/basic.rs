@@ -12,7 +12,6 @@ use lean_calls::init::system::io::{base_io_as_task, base_io_bind_task, get_task_
 use lean_calls::init::system::io_error::to_string as io_error_to_string;
 use lean_calls::lean::data::name_map::basic::find_q as name_map_find_q;
 use lean_calls::lean::data::persistent_array::{empty as pa_empty, to_array as pa_to_array};
-use lean_calls::lean::elab::info_tree::basic::{add_trailing, add_trailing_q};
 use lean_calls::lean::language::basic::{MAX_ERRORS, PRINT_MESSAGE_END_POS};
 use lean_calls::lean::message::{EMPTY as MESSAGE_LOG_EMPTY, message_data_kind};
 use lean_obj::closure::{Closure, decode_est_out};

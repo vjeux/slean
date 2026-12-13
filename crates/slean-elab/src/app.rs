@@ -4,7 +4,6 @@
 //! hint-building errors and the `app`/`ident`/... elaborators stay compiled for now.
 
 use crate::options::name_of;
-use lean_calls::lean::message::{indent_expr, string_to_message_data};
 use lean_obj::closure::Closure;
 use lean_obj::{HashEq, LArray, LString, LeanLazy, Nat, Obj, Value};
 use lean_types::init::prelude::Name;
