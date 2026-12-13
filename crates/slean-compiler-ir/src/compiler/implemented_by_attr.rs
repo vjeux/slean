@@ -27,11 +27,11 @@ pub fn set_implemented_by(
     decl_name: Name,
     imp_name: Name,
 ) -> Except<LString, LeanEnvironment> {
-    lean_calls::lean::attributes::set_param(
-        IMPLEMENTED_BY_ATTR.get().clone(),
+    slean_env::attributes::set_param(
+        crate::recast(IMPLEMENTED_BY_ATTR.get().clone()),
         env,
         decl_name,
-        imp_name,
+        imp_name.into_obj(),
     )
 }
 
@@ -90,14 +90,14 @@ pub fn init_fn() -> Result<ParametricAttribute<Name>, IoError> {
         LString::new("name of the Lean (probably unsafe) function that implements opaque constant"),
         AttributeApplicationTime::AfterTypeChecking,
     );
-    let r#impl = ParametricAttributeImpl::mk(
+    let r#impl = ParametricAttributeImpl::<lean_obj::Obj>::mk(
         core,
         init_fn_get_param().into_obj(),
         init_fn_after_set().into_obj(),
         false,
         init_fn_filter_export(0).into_obj(),
     );
-    lean_calls::lean::attributes::register_parametric_attribute(crate::shared(r#impl))
+    slean_env::attributes::register_parametric_attribute(crate::shared(r#impl)).map(crate::recast)
 }
 
 /// `withoutExporting x` in `CoreM` (`withExporting (isExporting := false)`): the environment
@@ -139,7 +139,7 @@ pub fn init_fn_lam_1(m: &mut CoreM<'_>, decl_name: Obj, stx: Obj) -> Result<Obj,
                 LOption::none(),
             )?;
         let fn_decl = get_const_val(m, fn_name.clone())?;
-        let decl_val = lean_calls::lean::declaration::to_constant_val(&decl);
+        let decl_val = slean_data::vocab::declaration::to_constant_val(&decl);
         let decl_level_params = decl_val.level_params().clone();
         let n_decl = decl_level_params.iter().count();
         let n_fn = fn_decl.level_params().iter().count();
@@ -162,11 +162,10 @@ pub fn init_fn_lam_1(m: &mut CoreM<'_>, decl_name: Obj, stx: Obj) -> Result<Obj,
         let us = lean_types::List::from_vec(
             decl_level_params
                 .iter()
-                .map(|p| lean_calls::lean::level::mk_level_param(p.clone()))
+                .map(|p| slean_data::vocab::level::mk_level_param(p.clone()))
                 .collect(),
         );
-        let fn_type =
-            lean_calls::lean::core_m::instantiate_type_level_params(m, fn_decl.clone(), us)?;
+        let fn_type = slean_env::core_m_ops::instantiate_type_level_params(m, fn_decl.clone(), us)?;
         if !lean_calls::lean::expr::eqv(&decl_type, &fn_type) {
             let msg = slean_core::m!(
                 "Invalid `implemented_by` argument `",

@@ -119,7 +119,7 @@ fn erase_proj_inc_for(
 
 /// `Lean.Compiler.LCNF.mkIf`: `cases discr` on `Bool`'s constructor indices.
 fn mk_if(discr: &FVarId, discr_type: &Expr, result_type: &Expr, t: Code, e: Code) -> Code {
-    let type_name = match lean_calls::lean::expr::get_app_fn(discr_type).view() {
+    let type_name = match slean_data::vocab::expr::get_app_fn(discr_type).view() {
         lean_types::lean::expr::ExprView::Const { decl_name, .. } => decl_name.clone(),
         _ => Name::anonymous(),
     };

@@ -759,7 +759,7 @@ fn code_to_impure(m: &mut CompilerM<'_>, b: &mut Builder, c: &Code) -> Res<Code>
                         alts.push(alt_to_impure(m, b, &discr, alt)?);
                     }
                     let t = name_to_impure_type(m.inner_mut(), cv.type_name)?;
-                    let type_name = match lean_calls::lean::expr::get_app_fn(&t).view() {
+                    let type_name = match slean_data::vocab::expr::get_app_fn(&t).view() {
                         ExprView::Const { decl_name, .. } => decl_name.clone(),
                         _ => crate::panic_at(
                             Name::anonymous(),
@@ -976,14 +976,14 @@ pub fn init_fn_tagged_return_attr()
     use lean_obj::Value as _;
     use lean_types::lean::attributes::AttributeApplicationTime;
     use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
-    lean_calls::lean::attributes::register_tag_attribute(
+    slean_env::attributes::register_tag_attribute(
         TAGGED_RETURN.get().clone(),
         crate::shared(lean_obj::LString::new(
             "mark extern definition to always return tagged values",
         )),
         crate::shared(tagged_return_attr_validate().into_obj()),
         crate::shared(tagged_return_attr_name()),
-        AttributeApplicationTime::AfterTypeChecking as u8,
+        AttributeApplicationTime::AfterTypeChecking,
         AsyncMode::main_only(),
         false,
     )

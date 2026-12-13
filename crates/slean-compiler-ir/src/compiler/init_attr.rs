@@ -135,11 +135,11 @@ pub fn set_builtin_init_attr(
     decl_name: Name,
     init_fn_name: Name,
 ) -> Except<LString, LeanEnvironment> {
-    lean_calls::lean::attributes::set_param(
-        BUILTIN_INIT_ATTR.get().clone(),
+    slean_env::attributes::set_param(
+        crate::recast(BUILTIN_INIT_ATTR.get().clone()),
         env,
         decl_name,
-        init_fn_name,
+        init_fn_name.into_obj(),
     )
 }
 
@@ -194,14 +194,14 @@ pub fn register_init_attr_unsafe(
         LString::new("initialization procedure for global references"),
         AttributeApplicationTime::AfterTypeChecking,
     );
-    let r#impl = ParametricAttributeImpl::mk(
+    let r#impl = ParametricAttributeImpl::<lean_obj::Obj>::mk(
         core,
         register_init_attr_get_param().into_obj(),
         register_init_attr_after_set().into_obj(),
         true,
         register_init_attr_filter_export(run_after_import as u8, 1).into_obj(),
     );
-    lean_calls::lean::attributes::register_parametric_attribute(crate::shared(r#impl))
+    slean_env::attributes::register_parametric_attribute(crate::shared(r#impl)).map(crate::recast)
 }
 
 /// `registerInitAttrUnsafe`'s `getParam` body (under `withoutExporting`, see
@@ -215,7 +215,7 @@ pub fn register_init_attr_unsafe_lam_0(
 ) -> Result<Obj, lean_types::lean::exception::Exception> {
     use lean_types::lean::declaration::{ConstantInfo, ConstantValApi as _};
     let decl = init_attr_get_const_info(m, Name::from_obj(decl_name))?;
-    let decl_type = lean_calls::lean::declaration::to_constant_val(&decl)
+    let decl_type = slean_data::vocab::declaration::to_constant_val(&decl)
         .r#type()
         .clone();
     let ident =
@@ -229,7 +229,7 @@ pub fn register_init_attr_unsafe_lam_0(
                     LOption::none(),
                 )?;
             let init_decl: ConstantInfo = init_attr_get_const_info(m, init_fn_name.clone())?;
-            let init_type = lean_calls::lean::declaration::to_constant_val(&init_decl)
+            let init_type = slean_data::vocab::declaration::to_constant_val(&init_decl)
                 .r#type()
                 .clone();
             match get_io_type_arg(&init_type) {
@@ -499,10 +499,20 @@ pub fn run_init_attr_for_mod(
     let inst = Inhabited::mk(
         Prod::<Obj, Obj>::new(lean_types::List::<Obj>::nil().into_obj(), Obj::boxed(1)).into_obj(),
     );
-    let entries: LArray<Prod<Name, Name>> =
-        lean_calls::lean::environment::get_module_entries(inst.clone(), ext, &env, mod_idx, 0);
-    let ir: LArray<Prod<Name, Name>> =
-        lean_calls::lean::environment::get_module_ir_entries(inst, ext, &env, mod_idx);
+    let entries: LArray<Prod<Name, Name>> = LArray::from_obj(
+        slean_env::environment::get_module_entries(
+            inst.clone(),
+            crate::recast_ref(ext),
+            &env,
+            mod_idx,
+            lean_types::lean::environment::OLeanLevel::Exported,
+        )
+        .into_obj(),
+    );
+    let ir: LArray<Prod<Name, Name>> = LArray::from_obj(
+        slean_env::environment::get_module_ir_entries(inst, crate::recast_ref(ext), &env, mod_idx)
+            .into_obj(),
+    );
     let same = |a: &Prod<Name, Name>, b: &Prod<Name, Name>| {
         lean_calls::init::prelude::name_beq(a.fst(), b.fst())
             && lean_calls::init::prelude::name_beq(a.snd(), b.snd())
@@ -517,15 +527,13 @@ pub fn run_init_attr_for_mod(
     for e in &all {
         let (decl, init_decl) = (e.fst(), e.snd());
         if !init_runtime
-            && lean_calls::lean::compiler::meta_attr::get_ir_phases(env.clone(), decl.clone())
-                == IRPhases::Runtime as u8
+            && crate::compiler::meta_attr::get_ir_phases(env.clone(), decl.clone())
+                == IRPhases::Runtime
         {
             continue;
         }
         if matches!(init_decl.view(), NameView::Anonymous) {
-            let f = match lean_calls::lean::environment::eval_const::<Obj>(&env, opts, decl, false)
-                .view()
-            {
+            let f = match slean_env::environment::eval_const(&env, opts, decl, false).view() {
                 ExceptView::Ok { a0 } => lean_obj::closure::Closure::from_obj(a0.clone()),
                 ExceptView::Error { a0 } => return Err(IoError::user_error(a0.clone())),
             };

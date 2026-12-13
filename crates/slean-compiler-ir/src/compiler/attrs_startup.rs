@@ -88,12 +88,12 @@ lean_obj::import! {
 /// `applicationTime := .afterTypeChecking`, `asyncMode := .mainOnly`), `ref` the attribute's
 /// declaration.
 fn tag_attribute(attr: &str, descr: &str, decl: &str) -> Result<TagAttribute, IoError> {
-    lean_calls::lean::attributes::register_tag_attribute(
+    slean_env::attributes::register_tag_attribute(
         name(&[attr]),
         crate::shared(LString::new(descr)),
         crate::shared(tag_attr_validate_pap().into_obj()),
         name(&["Lean", "Compiler", decl]),
-        AttributeApplicationTime::AfterTypeChecking as u8,
+        AttributeApplicationTime::AfterTypeChecking,
         AsyncMode::main_only(),
         false,
     )
@@ -188,7 +188,7 @@ pub fn specialize_after_set(_m: &mut CoreM<'_>, _decl: &Obj, _args: &Obj) -> Res
 /// `specializeAttr`'s `filterExport b env declName _` (`initFn._lam_2`): `env.contains declName`
 /// (`skipRealize := b`).
 pub fn specialize_filter_export(b: u8, env: Obj, decl_name: Obj, _args: &Obj) -> u8 {
-    u8::from(lean_calls::lean::environment::contains(
+    u8::from(slean_env::environment::contains(
         lean_types::lean::environment::LeanEnvironment::from_obj(env),
         Name::from_obj(decl_name),
         b != 0,
@@ -233,7 +233,7 @@ pub fn elab_spec_args(
         return Ok(LArray::from_vec(Vec::new()));
     }
     let info = slean_core::rt::monad_env::get_const_info(m, decl_name.clone())?;
-    let ty = lean_calls::lean::declaration::r_type(&info);
+    let ty = slean_data::vocab::declaration::ci_type(&info);
     let k = Closure::from_monadic_fn_with::<lean_types::monad::MetaFamily>(
         vec![decl_name.into_obj(), args.into_obj()],
         2,

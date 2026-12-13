@@ -2065,7 +2065,7 @@ fn main_returns_uint32(env: &LeanEnvironment) -> bool {
         );
         return false;
     };
-    let mut t = lean_calls::lean::declaration::r_type(&ci);
+    let mut t = slean_data::vocab::declaration::ci_type(&ci);
     while let ExprView::ForallE { body, .. } = t.view() {
         let b = body.clone();
         t = b;

@@ -249,6 +249,18 @@ pub(crate) fn shared<T: lean_obj::Value>(v: T) -> T {
     lean_obj::Shared::new(v).into_inner()
 }
 
+/// The same Lean object at another of its Rust types: a typed value passed to, or returned by, a
+/// Rust port that takes the `Obj`-parameterized form (`ParametricAttribute<Obj>` for a
+/// `ParametricAttribute<Name>`), as lean-calls' generic signatures did implicitly.
+pub(crate) fn recast<A: lean_obj::Value, B: lean_obj::Value>(a: A) -> B {
+    B::from_obj(a.into_obj())
+}
+
+/// [`recast`] of a borrowed value.
+pub(crate) fn recast_ref<A: lean_obj::Value, B: lean_obj::Value>(a: &A) -> &B {
+    B::cast_ref(a.as_obj())
+}
+
 /// `by exact decl_name%`, the tactic block of a `(ref : Name := by exact decl_name%)`
 /// auto-parameter (slean-core's shared constant).
 pub(crate) fn decl_name_auto_param() -> lean_types::init::prelude::Syntax {

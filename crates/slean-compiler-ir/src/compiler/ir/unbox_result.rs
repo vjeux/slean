@@ -37,14 +37,14 @@ slean_core::static_name! {
 pub fn init_fn() -> Result<lean_types::lean::attributes::TagAttribute, IoError> {
     use lean_obj::Value as _;
     use lean_types::lean::environment::AsyncModeApi as _;
-    lean_calls::lean::attributes::register_tag_attribute(
+    slean_env::attributes::register_tag_attribute(
         UNBOX.get().clone(),
         crate::shared(LString::new(
             "compiler tries to unbox result values if their types are tagged with `[unbox]`",
         )),
         crate::shared(init_fn_validate().into_obj()),
         LEAN_IR_UNBOX_RESULT_UNBOX_ATTR.get().clone(),
-        lean_types::lean::attributes::AttributeApplicationTime::AfterTypeChecking as u8,
+        lean_types::lean::attributes::AttributeApplicationTime::AfterTypeChecking,
         lean_types::lean::environment::AsyncMode::main_only(),
         false,
     )

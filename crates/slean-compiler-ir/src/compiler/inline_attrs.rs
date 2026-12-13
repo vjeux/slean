@@ -27,11 +27,11 @@ pub fn set_inline_attribute(
     decl_name: Name,
     kind: InlineAttributeKind,
 ) -> Except<LString, LeanEnvironment> {
-    lean_calls::lean::attributes::set_value(
-        INLINE_ATTRS.get().clone(),
+    slean_env::attributes::enum_set_value(
+        crate::recast(INLINE_ATTRS.get().clone()),
         env,
         decl_name,
-        Boxed::new(kind),
+        Boxed::new(kind).into_obj(),
     )
 }
 

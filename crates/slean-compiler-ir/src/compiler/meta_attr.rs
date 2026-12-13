@@ -166,11 +166,12 @@ static PRIVATE_META_EXT: lean_obj::LeanLazy<Name> = lean_obj::LeanLazy::new(|| {
 /// out (`name := decl_name%`, `logWrites := false`).
 pub fn init_fn_meta_ext() -> Result<Obj, lean_types::init::system::io_error::Error> {
     use lean_types::lean::environment::{AsyncBranch, AsyncMode, AsyncModeApi as _};
-    lean_calls::lean::env_extension::mk_tag_declaration_extension(
+    slean_env::env_extension::mk_tag_declaration_extension(
         PRIVATE_META_EXT.get().clone(),
         AsyncMode::r#async(AsyncBranch::MainEnv),
         false,
     )
+    .map(lean_obj::Value::into_obj)
 }
 
 /// `declMetaExt`'s own name: `_private.Lean.Compiler.MetaAttr.0.Lean.declMetaExt`.
@@ -206,10 +207,11 @@ pub fn init_fn_decl_meta_ext() -> Result<Obj, lean_types::init::system::io_error
         LOption::some(replay.into_obj()),
         false,
     );
-    lean_calls::lean::env_extension::register_simple_persistent_env_extension(
+    slean_env::env_extension::register_simple_persistent_env_extension(
         &crate::shared(name_set_inhabited()),
-        crate::shared(descr),
+        crate::shared(crate::recast(descr)),
     )
+    .map(lean_obj::Value::into_obj)
 }
 
 /// `initFn`'s `addImportedFn := fun _ => {}`.

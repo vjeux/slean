@@ -111,14 +111,14 @@ pub fn init_fn() -> Result<ParametricAttribute<Name>, IoError> {
         LString::new("name to be used by code generators"),
         AttributeApplicationTime::AfterTypeChecking,
     );
-    let r#impl = ParametricAttributeImpl::mk(
+    let r#impl = ParametricAttributeImpl::<lean_obj::Obj>::mk(
         core,
         init_fn_get_param().into_obj(),
         init_fn_after_set().into_obj(),
         false,
         init_fn_filter_export(0).into_obj(),
     );
-    lean_calls::lean::attributes::register_parametric_attribute(crate::shared(r#impl))
+    slean_env::attributes::register_parametric_attribute(crate::shared(r#impl)).map(crate::recast)
 }
 
 /// `initFn`'s `getParam`: the attribute's identifier, a valid C++ name.

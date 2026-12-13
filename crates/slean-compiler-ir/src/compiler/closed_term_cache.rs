@@ -78,7 +78,7 @@ pub fn init_fn() -> Result<EnvExtension<ClosedTermCache>, lean_types::init::syst
         lean_types::lean_std::data::tree_set::basic::TreeSet::empty(),
         List::nil(),
     );
-    lean_calls::lean::environment::register_env_extension::<ClosedTermCache>(
+    slean_env::environment::register_env_extension(
         crate::shared(init_fn_mk_initial(empty.into_obj()).into_obj()),
         crate::shared(LOption::some(init_fn_replay().into_obj())),
         AsyncMode::sync(),
@@ -86,6 +86,7 @@ pub fn init_fn() -> Result<EnvExtension<ClosedTermCache>, lean_types::init::syst
         false,
         false,
     )
+    .map(|e| EnvExtension::from_obj(e.into_obj()))
 }
 
 /// `initFn`'s `pure {}`, the initial state passed in (an `IO` action's result).
@@ -97,9 +98,12 @@ pub fn init_fn_lam_1(initial: Obj) -> Obj {
 pub fn init_fn_lam_0(old_state: &Obj, new_state: Obj, _new_entries: &Obj, s: Obj) -> Obj {
     let old_state = ClosedTermCache::cast_ref(old_state);
     let new_state = ClosedTermCache::from_obj(new_state);
-    let new_exprs = lean_calls::lean::environment::take_new_entries(
-        new_state.rev_exprs().clone(),
-        old_state.rev_exprs(),
+    let new_exprs = List::<Expr>::from_obj(
+        slean_env::environment::take_new_entries(
+            List::from_obj(new_state.rev_exprs().clone().into_obj()),
+            List::cast_ref(old_state.rev_exprs().as_obj()),
+        )
+        .into_obj(),
     );
     let new_map = PersistentHashMap::<Expr, Name>::cast_ref(new_state.map());
     let mut s = ClosedTermCache::from_obj(s);

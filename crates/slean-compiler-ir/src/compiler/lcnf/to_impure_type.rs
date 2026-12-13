@@ -298,7 +298,7 @@ pub fn to_impure_type(m: &mut CoreM<'_>, t: &Expr) -> Res<Expr> {
     match t.view() {
         ExprView::Const { decl_name, .. } => to_impure_type_visit_app(m, decl_name, &LArray::new()),
         ExprView::App { .. } => {
-            let f = lean_calls::lean::expr::get_app_fn(t);
+            let f = slean_data::vocab::expr::get_app_fn(t);
             match f.view() {
                 ExprView::Const { decl_name, .. } => {
                     let args = slean_data::vocab::expr::get_app_args(t.clone());
@@ -483,7 +483,7 @@ fn private_ext_name(n: &str) -> Name {
 
 fn mk_map_ext(n: &str, export: Obj) -> Result<Obj, lean_types::init::system::io_error::Error> {
     use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
-    lean_calls::lean::env_extension::mk_map_declaration_extension::<Obj>(
+    slean_env::env_extension::mk_map_declaration_extension(
         crate::shared(private_ext_name(n)),
         AsyncMode::sync(),
         false,
