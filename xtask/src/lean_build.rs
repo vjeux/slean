@@ -238,6 +238,13 @@ pub fn build(args: impl Iterator<Item = String>) -> Result<(), String> {
     if cfg!(target_vendor = "apple") {
         configure.arg("-DLEANSHARED_LINKER_FLAGS=-Wl,-U,_slean_kernel_reset_heartbeat");
     }
+    // macOS: the stock toolchain's floor (`minos 11.0`), also slean's C and Rust's (stdlib.rs
+    // MACOS_MIN). clang reads it from the environment for every compile, CaDiCaL's own build
+    // included, and CMake when it first configures; otherwise they target the running macOS. A
+    // build directory configured without it keeps its objects until rebuilt from scratch.
+    if cfg!(target_vendor = "apple") && std::env::var_os("MACOSX_DEPLOYMENT_TARGET").is_none() {
+        env.push(("MACOSX_DEPLOYMENT_TARGET", "11.0".to_string()));
+    }
     for (k, v) in &args.flags {
         if k == "cmake-arg" {
             configure.arg(v.as_deref().unwrap_or_default());

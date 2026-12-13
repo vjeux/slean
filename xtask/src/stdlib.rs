@@ -56,6 +56,15 @@ const CFLAGS: &[&str] = &[
     "-Wno-unused-command-line-argument",
 ];
 
+/// macOS: the oldest release slean's binaries run on, the stock toolchain's (its `lean` says
+/// `minos 11.0`), and rustc's default for aarch64-apple-darwin, so C and Rust objects agree; clang
+/// otherwise targets the running macOS (spec 035 FR7).
+const MACOS_MIN: &[&str] = if cfg!(target_vendor = "apple") {
+    &["-mmacosx-version-min=11.0"]
+} else {
+    &[]
+};
+
 /// `--coverage`: every function of Lean's generated C calls a coverage hook on entry, with a
 /// table of the functions' addresses (crates/slean-coverage records them for the oracle's test
 /// selection).
@@ -1239,6 +1248,7 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
     // newer than their object.
     let mut flags: Vec<String> = CFLAGS.iter().map(|s| s.to_string()).collect();
     flags.push(format!("-I{}", include.display()));
+    flags.extend(MACOS_MIN.iter().map(|f| f.to_string()));
     if args.has("coverage") {
         flags.push(COVERAGE_CFLAG.to_string());
     }
@@ -1957,6 +1967,7 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
         );
     }
     tail.extend(system_ldflags(&lean_build, &cc)?);
+    tail.extend(linker.drop_unused_dylibs().map(String::from));
     tail.push(linker.export_dynamic().into());
     link.extend(tail.iter().cloned());
     let link_file = out.join("link-args.txt");
@@ -2041,6 +2052,16 @@ impl Linker {
                 .chain(std::iter::once("-Wl,--end-group".to_string()))
                 .collect(),
             Linker::Ld64 => libs,
+        }
+    }
+
+    /// Leaves out the shared libraries nothing references. rustc passes `--as-needed` on Linux;
+    /// ld64 keeps every dylib it is given, so slean needed the Homebrew OpenSSL Lean's configure
+    /// had found, which no symbol uses (spec 035 FR4, FR7).
+    fn drop_unused_dylibs(self) -> Option<&'static str> {
+        match self {
+            Linker::Gnu => None,
+            Linker::Ld64 => Some("-Wl,-dead_strip_dylibs"),
         }
     }
 
@@ -2358,6 +2379,7 @@ mod tests {
             ]
         );
         assert_eq!(Linker::Gnu.export_dynamic(), "-rdynamic");
+        assert_eq!(Linker::Gnu.drop_unused_dylibs(), None);
         assert_eq!(
             Linker::Ld64.whole_archives(archives()),
             ["-Wl,-force_load,a/libInit.a", "-Wl,-force_load,a/libLean.a"]
@@ -2365,6 +2387,10 @@ mod tests {
         assert_eq!(Linker::Ld64.undefined("slean_cpp_f"), "-Wl,-u,_slean_cpp_f");
         assert_eq!(Linker::Ld64.group(libs()), libs());
         assert_eq!(Linker::Ld64.export_dynamic(), "-Wl,-export_dynamic");
+        assert_eq!(
+            Linker::Ld64.drop_unused_dylibs(),
+            Some("-Wl,-dead_strip_dylibs")
+        );
         assert_eq!(
             Linker::host(),
             if cfg!(target_vendor = "apple") {
@@ -2651,6 +2677,7 @@ fn gate_link_files(
     };
     if stale(&trap_o, &trap_c) {
         let s = Command::new(cc)
+            .args(MACOS_MIN)
             .args(["-c", "-O2", "-fPIC", "-o"])
             .arg(&trap_o)
             .arg(&trap_c)
