@@ -355,3 +355,60 @@ pub fn trie_find<'a>(t: &'a Obj, n: &Name) -> Option<&'a Obj> {
     let path = prefixes_of(n);
     trie_find_aux(t, &path, path.len())
 }
+
+/// `ConstTrie.foldlM` at `Id` (Lean/ConstTrie.lean): a `leaf`'s and a `node`'s own value, then its
+/// children in order.
+fn trie_fold<S>(t: &Obj, s: S, f: &mut impl FnMut(S, &Name, &Obj) -> S) -> S {
+    let c = t.ctor().expect("a ConstTrie");
+    match c.tag() {
+        // `leaf k v`
+        0 => f(s, Name::cast_ref(c.field(0)), c.field(1)),
+        // `inner k cs`
+        1 => LArray::<Obj>::cast_ref(c.field(1))
+            .iter()
+            .fold(s, |s, ch| trie_fold(ch, s, f)),
+        // `node k v cs`
+        _ => {
+            let s = f(s, Name::cast_ref(c.field(0)), c.field(1));
+            LArray::<Obj>::cast_ref(c.field(2))
+                .iter()
+                .fold(s, |s, ch| trie_fold(ch, s, f))
+        }
+    }
+}
+
+/// `ImportedTree.foldlEntriesM` at `Id`: a module's tree with its index, a `merged` or `lazy`
+/// node's `entry?` (its value and first module), then its children in order (a `lazy` node's
+/// forced).
+fn tree_fold<S>(t: &Obj, s: S, f: &mut impl FnMut(S, &Name, &Obj, &Obj) -> S) -> S {
+    let c = t.ctor().expect("an ImportedTree");
+    if c.tag() == 0 {
+        let idx = c.field(0);
+        return trie_fold(c.field(1), s, &mut |s, n, v| f(s, n, v, idx));
+    }
+    let mut s = s;
+    if let Some(e) = c.field(1).ctor() {
+        let pair = e.field(0).ctor().expect("a pair");
+        s = f(s, Name::cast_ref(c.field(0)), pair.field(0), pair.field(1));
+    }
+    let children = if c.tag() == 1 {
+        LArray::<Obj>::cast_ref(c.field(2))
+    } else {
+        LThunk::<LArray<Obj>>::cast_ref(c.field(2)).get()
+    };
+    children.iter().fold(s, |s, ch| tree_fold(ch, s, f))
+}
+
+/// `ImportedConsts.foldl t f init`: every name and value in Lean's order (a name several modules
+/// declare once, at its merged node).
+pub fn fold<S>(t: &Obj, init: S, mut f: impl FnMut(S, &Name, &Obj) -> S) -> S {
+    let tree = t.ctor().expect("an ImportedConsts").field(1);
+    tree_fold(tree, init, &mut |s, n, v, _| f(s, n, v))
+}
+
+/// `ImportedConsts.foldlEntriesM t f init` at `Id`: [`fold`] with the index of the first module
+/// declaring each name (a boxed `Nat`).
+pub fn fold_entries<S>(t: &Obj, init: S, mut f: impl FnMut(S, &Name, &Obj, &Obj) -> S) -> S {
+    let tree = t.ctor().expect("an ImportedConsts").field(1);
+    tree_fold(tree, init, &mut f)
+}
