@@ -39,10 +39,9 @@ pub const USAGE: &str =
       Prints FILE's index entry and channel as JSON.
 ";
 
-/// The value store layout (spec 037 FR2) until slean-db exposes `values::LAYOUT` (olean/db,
-/// batch 5): 1 is the layout with the module count, the content id, the segment and per-module
-/// bounds.
-const LAYOUT: u32 = 1;
+/// The value store layout a channel names (spec 037 FR2): slean-db's own, so that a new layout is a
+/// new channel.
+const LAYOUT: u32 = slean_db::values::LAYOUT;
 
 pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let raw: Vec<String> = args.collect();
