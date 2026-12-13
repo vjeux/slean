@@ -165,8 +165,14 @@ pub fn init_fn_cbv_eval_ext() -> Result<lean_obj::Obj, lean_types::init::system:
 /// `induct`/`fun_cases` principles of a safe definition: its `initFn`.
 pub fn init_fn_fun_ind_reserved_names()
 -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
-    register_reserved_name_predicate(is_fun_induct_name_pap())?;
-    register_reserved_name_predicate(is_fun_cases_name_pap())?;
+    register_reserved_name_predicate_fast(
+        is_fun_induct_name_pap(),
+        crate::meta::tactic::fun_ind::is_fun_induct_name,
+    )?;
+    register_reserved_name_predicate_fast(
+        is_fun_cases_name_pap(),
+        crate::meta::tactic::fun_ind::is_fun_cases_name,
+    )?;
     register_reserved_name_action(|c, name| {
         use lean_types::init::prelude::NameView;
         let env = slean_core::rt::core_m::CoreOps::env(c);

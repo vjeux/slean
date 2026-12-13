@@ -197,12 +197,15 @@ lean_obj::import! {
 }
 
 /// `registerReservedNamePredicate p; registerReservedNameAction act` with both closures over
-/// exported entries (spec 002 FR26), every value multi-threaded (FR25).
+/// exported entries (spec 002 FR26), every value multi-threaded (FR25); `fast` is the predicate's
+/// form over borrowed arguments, which `isReservedName` calls instead of applying `p`.
 fn register_reserved_names(
     p: lean_obj::closure::Closure,
+    fast: slean_env::resolve_name::FastReservedNamePredicate,
     act: lean_obj::closure::Closure,
 ) -> Result<Obj, IoError> {
     use lean_obj::Value as _;
+    slean_env::resolve_name::register_fast_reserved_name_predicate(p.as_obj(), fast);
     slean_env::resolve_name::register_reserved_name_predicate(
         lean_obj::Shared::new(p.into_obj()).into_inner(),
     )?;
@@ -215,7 +218,11 @@ fn register_reserved_names(
 /// registerReservedNamePredicate isInductName; registerReservedNameAction fun name => …`: its
 /// `initFn` (the action's fixed argument the closed term's `{}`).
 pub fn init_fn_partial_fixpoint_induct_names() -> Result<Obj, IoError> {
-    register_reserved_names(is_induct_name_pap(), induct_action_pap(Obj::boxed(1)))
+    register_reserved_names(
+        is_induct_name_pap(),
+        crate::elab::pre_definition::partial_fixpoint::induction::is_induct_name,
+        induct_action_pap(Obj::boxed(1)),
+    )
 }
 
 /// The `…induct` reserved-name action (`initFn._lam_0`): for `p.<s>` that `isInductName`
@@ -250,6 +257,7 @@ pub fn partial_fixpoint_induct_action(
 pub fn init_fn_partial_fixpoint_partial_correctness_names() -> Result<Obj, IoError> {
     register_reserved_names(
         is_partial_correctness_name_pap(),
+        crate::elab::pre_definition::partial_fixpoint::induction::is_partial_correctness_name,
         partial_correctness_action_pap(Obj::boxed(1)),
     )
 }

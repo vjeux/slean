@@ -43,16 +43,25 @@ const MATCH_EQ_COND_SUFFIX: &str = "eq_cond_enumToBitVec";
 /// Normalize.Enums' predicate (`_lam_0`): a realized name of a supported suffix, a match
 /// condition only for a matcher.
 pub fn bv_enums_reserved_name_predicate(env: lean_obj::Obj, n: lean_obj::Obj) -> u8 {
-    let env = lean_types::lean::environment::LeanEnvironment::from_obj(env);
-    let n = lean_types::init::prelude::Name::from_obj(n);
-    let Some((decl, suffix)) = crate::bv_decide::normalize::enums::is_realized_name_q(&env, &n)
+    bv_enums_reserved_name_predicate_ref(
+        &lean_types::lean::environment::LeanEnvironment::from_obj(env),
+        &lean_types::init::prelude::Name::from_obj(n),
+    ) as u8
+}
+
+/// [`bv_enums_reserved_name_predicate`] over borrowed arguments (its registered fast form).
+fn bv_enums_reserved_name_predicate_ref(
+    env: &lean_types::lean::environment::LeanEnvironment,
+    n: &lean_types::init::prelude::Name,
+) -> bool {
+    let Some((decl, suffix)) = crate::bv_decide::normalize::enums::is_realized_name_q(env, n)
     else {
-        return 0;
+        return false;
     };
     if suffix.as_str() == MATCH_EQ_COND_SUFFIX {
-        lean_calls::lean::meta::r#match::matcher_info::is_matcher_core(env, decl) as u8
+        lean_calls::lean::meta::r#match::matcher_info::is_matcher_core(env.clone(), decl)
     } else {
-        1
+        true
     }
 }
 
@@ -105,8 +114,13 @@ fn is_enum_type_core(
 /// Normalize.Enums' `builtin_initialize registerReservedNamePredicate …`: its `initFn`.
 pub fn init_fn_bv_enums_reserved_name_predicate()
 -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
+    let p = bv_enums_predicate_pap();
+    slean_env::resolve_name::register_fast_reserved_name_predicate(
+        lean_obj::Value::as_obj(&p),
+        bv_enums_reserved_name_predicate_ref,
+    );
     slean_env::resolve_name::register_reserved_name_predicate(
-        lean_obj::Shared::new(lean_obj::Value::into_obj(bv_enums_predicate_pap())).into_inner(),
+        lean_obj::Shared::new(lean_obj::Value::into_obj(p)).into_inner(),
     )
 }
 

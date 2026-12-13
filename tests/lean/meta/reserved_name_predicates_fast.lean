@@ -6,8 +6,9 @@ borrowed Rust forms of the builtin predicates it knows instead of applying their
 other predicates are still applied). Each builtin predicate's names resolve when the declaration
 they name exists, and look-alike names do not: equation lemmas (`eq_<n>`, `eq_def`), congruence
 theorems (`hcongr_<n>`, `congr_simp`), constructor `hinj` theorems, matcher equations, splitters
-and congruence equations, and sparse `casesOn` `else_eq` theorems, through `#check` and
-`Lean.isReservedName`. -/
+and congruence equations, sparse `casesOn` `else_eq` theorems, functional induction and cases principles, partial
+fixpoint induction and partial correctness theorems, and `bv_decide`'s enum lemmas, through
+`#check` and `Lean.isReservedName`. -/
 
 def f : Nat → Nat
   | 0 => 1
@@ -19,6 +20,12 @@ def g (b : Bool) : Nat := match b with
 
 inductive T where
   | a | b (n : Nat) | c (x y : Nat)
+
+def loop (n : Nat) : Option Nat := loop (n + 1)
+partial_fixpoint
+
+inductive E where
+  | x | y | z
 
 #check f.eq_1
 #check f.eq_2
@@ -45,6 +52,14 @@ inductive T where
     `Nat.add.congr_simp, `Nat.add.hcongr_1, `Nat.add.hcongr_2, `Nat.add.hcongr_,
     `Nat.add.hcongr_x, `Nat.missing.congr_simp, `List.map.eq_1, `List.map.eq_def,
     `T.casesOn.else_eq, `Nat.else_eq, `else_eq, `eq_1, `x.y.z, .anonymous,
+    `f.induct, `f.induct_unfolding, `f.mutual_induct, `f.fun_cases, `f.fun_cases_unfolding,
+    `g.induct, `g.fun_cases, `T.induct, `f.inductx,
+    `loop.fixpoint_induct, `loop.partial_correctness, `loop.mutual_partial_correctness,
+    `loop.coinduct, `f.fixpoint_induct, `f.partial_correctness,
+    `E.enumToBitVec, `E.eq_iff_enumToBitVec_eq, `E.enumToBitVec_le, `T.enumToBitVec,
+    `g.match_1.eq_cond_enumToBitVec, `E.enumToBitVecx,
     Name.mkNum `f 1, (Name.mkNum `f 1).str "eq_1"]
-  for n in names do
+  let privs : List Name := [`E.enumToBitVec, `E.eq_iff_enumToBitVec_eq, `E.enumToBitVec_le,
+    `T.enumToBitVec, `g.match_1.eq_cond_enumToBitVec, `E.enumToBitVecx, `f.eq_1, `f.induct]
+  for n in names ++ privs.map (mkPrivateName env) do
     IO.println s!"{n}: {isReservedName env n}"
