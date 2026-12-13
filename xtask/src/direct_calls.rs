@@ -898,6 +898,20 @@ fn repr_wrapper(label: &str, enums: &BTreeMap<String, String>) -> Option<String>
     enums.get(&name).cloned()
 }
 
+/// The edit dropping rewrite `r`'s turbofish when rustc's label at it is "expected 0 generic
+/// arguments" (a port the name index took for generic: another function of its name is).
+fn without_turbofish(r: &Rewrite, label: &str) -> Option<Rewrite> {
+    if !label.starts_with("expected 0 generic argument") {
+        return None;
+    }
+    let at = r.to.find("::<")?;
+    Some(Rewrite {
+        from: r.to.clone(),
+        to: r.to[..at].to_string(),
+        ..r.clone()
+    })
+}
+
 /// Whether a primary span's label is `expected `u8`, found `X`` for an enum `X` (a rewritten
 /// call returning the enum where its index was used).
 fn repr_index(label: &str, enums: &BTreeMap<String, String>) -> bool {
@@ -1886,6 +1900,29 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             }
             continue;
         }
+        // A port the name index took for generic (another function of its name is) keeps the
+        // call's turbofish: rustc's "expected 0 generic arguments" at that rewritten call drops
+        // it, and the check runs again.
+        let mut dropped = false;
+        for spans in &errs {
+            let Some(p) = spans.iter().find(|s| s.primary) else {
+                continue;
+            };
+            for r in kept
+                .iter_mut()
+                .filter(|r| r.file == p.file && r.line == p.line)
+            {
+                let Some(plain) = without_turbofish(r, &p.label) else {
+                    continue;
+                };
+                apply(&plain, false)?;
+                r.to = plain.to;
+                dropped = true;
+            }
+        }
+        if dropped {
+            continue;
+        }
         // Then the rewrites the remaining errors point at (any of their spans).
         let lines: BTreeSet<(PathBuf, usize)> = errs
             .iter()
@@ -2051,6 +2088,31 @@ mod tests {
     /// in place (`Value::from_obj(Value::into_obj(..))`, or `cast_ref(as_obj(..))` for a borrow),
     /// what batch 3 left as "expected 0 generic arguments" and "expected `Lean<X<Obj>>`, found
     /// `Lean<X<Lean<T>>>`" (254 of 462 reverts in six crates).
+    /// spec 016 FR54: a turbofish kept for a port that is not generic (the name index saw a
+    /// generic function of the same name) goes when rustc says "expected 0 generic arguments".
+    #[test]
+    fn a_turbofish_the_port_rejects_goes() {
+        let r = Rewrite {
+            file: PathBuf::from("a.rs"),
+            line: 3,
+            from: "lean_calls::lean::compiler::lcnf::compiler_m::run::<Decl>".into(),
+            to: "crate::lcnf::compiler_m_ports::m_entries::compiler_m_run::<Decl>".into(),
+            decl: "Lean.Compiler.LCNF.CompilerM.run".into(),
+        };
+        let e = without_turbofish(&r, "expected 0 generic arguments").expect("dropped");
+        assert_eq!(e.from, r.to);
+        assert_eq!(
+            e.to,
+            "crate::lcnf::compiler_m_ports::m_entries::compiler_m_run"
+        );
+        assert!(without_turbofish(&r, "expected `u8`, found `Phase`").is_none());
+        let plain = Rewrite {
+            to: e.to.clone(),
+            ..r.clone()
+        };
+        assert!(without_turbofish(&plain, "expected 0 generic arguments").is_none());
+    }
+
     #[test]
     fn turbofishes_and_object_views_are_converted() {
         assert_eq!(turbofish("::<Lean<Expr>>(m, e)"), "::<Lean<Expr>>");
