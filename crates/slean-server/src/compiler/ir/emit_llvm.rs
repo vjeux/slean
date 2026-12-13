@@ -2085,10 +2085,12 @@ impl M {
             None => return Err(format!("Unknown join point {}", jp_str(jp))),
         };
         if xs.len() != ps.len() {
-            return Err(
+            return Err(slean_version::if_else_ge_4_35!({
                 "Invalid goto, mismatched sizes between arguments and formal parameters."
-                    .to_string(),
-            );
+            } else {
+                "Invalid goto, mismatched sizes between arguments, formal parameters."
+            })
+            .to_string());
         }
         for (p, x) in ps.iter().zip(xs.iter()) {
             let (_xty, xv) = self.emit_arg_val(builder, x, "")?;

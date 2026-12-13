@@ -9,3 +9,21 @@
 <=4.35 Lean.Server.Watchdog.handleDidOpen = compat_entries::handle_did_open
 <=4.35 _private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.findTaggedTextMatches = compat_entries::find_tagged_text_matches_e
 <=4.35 _private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.unfoldMessageDataTracesContaining = compat_entries::unfold_message_data_traces_containing_e
+# `hold`: the version's own compiled declaration runs (its source drifted from v4.36's port;
+# port-drift 4.33 -> 4.35, 4.34 matching 4.33 unless noted). Language-server and library-suggestion
+# code only: a call that Rust makes directly still runs the port.
+<=4.34 Lean.LibrarySuggestions.isDeniedPremise = hold
+<=4.34 Lean.LibrarySuggestions.symbolFrequencyMap = hold
+<=4.34 _private.Lean.LibrarySuggestions.SineQuaNon.0.Lean.LibrarySuggestions.SineQuaNon.prepareTriggers = hold
+<=4.34 _private.Lean.LibrarySuggestions.SineQuaNon.0.Lean.LibrarySuggestions.SineQuaNon.sineQuaNonTriggerMap = hold
+<=4.34 _private.Lean.LibrarySuggestions.SineQuaNon.0.Lean.LibrarySuggestions.SineQuaNon.triggerSymbols = hold
+<=4.34 Lean.Server.FileWorker.computeQueries = hold
+<=4.34 Lean.Server.FileWorker.findCompletionCmdDataAtPos = hold
+<=4.34 Lean.Server.FileWorker.findGoalsAt? = hold
+<=4.34 Lean.Server.FileWorker.getInteractiveTermGoal = hold
+<=4.34 Lean.Server.FileWorker.handleSignatureHelp = hold
+<=4.34 Lean.Server.FileWorker.waitUnknownIdentifierRanges = hold
+<=4.34 Lean.Widget.getWidgets = hold
+# v4.33 only (4.34 matches 4.35):
+<=4.33 Lean.String.charactersIn = hold
+<=4.33 _private.Lean.Server.Completion.CompletionUtils.0.Lean.String.charactersIn.goFastScalar = hold
