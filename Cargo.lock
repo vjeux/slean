@@ -1494,6 +1494,7 @@ name = "slean-lake-bin"
 version = "0.0.0"
 dependencies = [
  "lean-obj",
+ "rayon",
  "serde_json",
  "slean-build",
  "slean-coverage",

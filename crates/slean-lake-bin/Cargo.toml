@@ -21,6 +21,8 @@ slean-panic = { path = "../slean-panic" }
 slean-ir = { path = "../slean-ir" }
 # API only: out-of-line runtime functions bind to whichever Lean runtime the binary links.
 slean-rt = { path = "../slean-rt" }
+# The build workers' pool, whose threads give their heaps back after each request (spec 030 FR17).
+rayon = "1.10"
 slean-coverage = { path = "../slean-coverage", optional = true }
 
 [features]
