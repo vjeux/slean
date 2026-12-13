@@ -103,6 +103,14 @@ pub fn run_core_with<A>(m: &mut CommandM<'_>, x: impl FnOnce(&mut CoreM<'_>) -> 
         ctx.suppress_elab_errors(),
         false,
     );
+    // v4.37's `checkDeprecated := ctx.checkDeprecated`: the command's (`Command.withoutCheckDeprecated`
+    // turns it off for generated code such as `declare_config_elab`'s, tests/elab/deprecated_config).
+    let core_ctx = slean_version::if_else_ge_4_37!({{
+        use lean_types::lean::elab::command::ContextApi as _;
+        lean_types::compat::core_ctx_with_check_deprecated(core_ctx, ctx.check_deprecated())
+    }} else {
+        core_ctx
+    });
     let info: InfoState = s.info_state().clone();
     let core_info = InfoState::mk(
         info.enabled(),
