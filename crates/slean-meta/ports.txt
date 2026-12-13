@@ -1155,7 +1155,7 @@ Lean.Meta.AbstractMVars.mkFreshId = abstract_mvars::exports::mk_fresh_id_e
 Lean.Meta.AbstractMVars.mkFreshFVarId = abstract_mvars::exports::mk_fresh_fvar_id_e
 Lean.Expr.instantiateLevelParamsCore = level_params::exports::instantiate_level_params_core
 # unreferenced (oracle refscan 2873d704: no reference in slean or Mathlib's compiled code): Lean.Expr.getMVarDependencies
-# unreferenced (oracle refscan 2873d704: no reference in slean or Mathlib's compiled code): Lean.Expr.instantiateLevelParamsLean
+Lean.Expr.instantiateLevelParamsLean = level_params::exports::instantiate_level_params_lean
 # unreferenced (oracle refscan 2873d704: no reference in slean or Mathlib's compiled code): Lean.Meta.AbstractNestedProofs.getLambdaBody
 # unreferenced (oracle refscan 2873d704: no reference in slean or Mathlib's compiled code): Lean.Meta.AbstractNestedProofs.visit
 # unreferenced (oracle refscan 2873d704: no reference in slean or Mathlib's compiled code): Lean.Meta.CheckAssignment.assignToConstFun

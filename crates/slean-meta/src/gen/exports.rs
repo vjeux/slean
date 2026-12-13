@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 952634d61f48b993
+//! ports.txt fingerprint: 4ded91d8e16e0816
 
 lean_obj::export! {
     module lean_defeqattrib = "Lean.DefEqAttrib";
@@ -7554,7 +7554,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Util_ReplaceExpr] meta [];
     forward [
-        slean_meta_lean_instantiate_level_params(O, O, O) -> O; // Lean.Expr.instantiateLevelParamsLean def (Object, TObject, TObject) : Object
     ];
     extern_boxed [
         l_Lean_Expr_instantiateLevelParamsHook___boxed = slean_meta_instantiate_level_params(O borrowed, O, O) -> O; // Lean.Expr.instantiateLevelParamsHook (boxed, over its extern symbol)
@@ -7577,6 +7576,9 @@ lean_obj::export! {
     port "Lean.Expr.instantiateLevelParamsCore" = crate::level_params::exports::instantiate_level_params_core {
         fn l_Lean_Expr_instantiateLevelParamsCore(x0: lean_obj::Obj, x1: &lean_types::lean::expr::Expr) -> lean_types::lean::expr::Expr;
         boxed l_Lean_Expr_instantiateLevelParamsCore___boxed;
+    }
+    port "Lean.Expr.instantiateLevelParamsLean" = crate::level_params::exports::instantiate_level_params_lean {
+        fn slean_meta_lean_instantiate_level_params(x0: lean_types::lean::expr::Expr, x1: lean_types::List<lean_types::init::prelude::Name>, x2: lean_types::List<lean_types::lean::level::Level>) -> lean_types::lean::expr::Expr;
     }
     port "_private.Lean.Util.InstantiateLevelParams.0.Lean.Expr.getParamSubstArray" = crate::level_params::exports::get_param_subst_array {
         fn l___private_Lean_Util_InstantiateLevelParams_0__Lean_Expr_getParamSubstArray(x0: &lean_obj::LArray<lean_types::init::prelude::Name>, x1: &lean_obj::LArray<lean_types::lean::level::Level>, x2: &lean_types::init::prelude::Name, x3: lean_obj::Nat) -> lean_types::Option<lean_types::lean::level::Level>;

@@ -187,9 +187,16 @@ pub fn instantiate_core(s: &lean_obj::closure::Closure, e: &Expr) -> Expr {
 /// (the first parameter of that name, while both lists last), so each runs [`instantiate`].
 pub mod exports {
 
-    /// `instantiateLevelParamsCore s e` (`s` a Lean `Name → Option Level`).
+    /// `instantiateLevelParamsCore s e`: `e.replace replaceFn` with the Lean substitution `s`.
     pub fn instantiate_level_params_core(s: lean_obj::Obj, e: &Expr) -> Expr {
         super::instantiate_core(&lean_obj::closure::Closure::from_obj(s), e)
+    }
+
+    /// `instantiateLevelParamsLean e ps us` (`@[export slean_meta_lean_instantiate_level_params]`,
+    /// the hook's C default): `instantiateLevelParamsCore (getParamSubst ps us) e`, for any lists
+    /// (empty ones substitute nothing, so `e` comes back unchanged).
+    pub fn instantiate_level_params_lean(e: Expr, ps: List<Name>, us: List<Level>) -> Expr {
+        super::instantiate(&e, ps, us)
     }
     use super::*;
     use lean_obj::LArray;
