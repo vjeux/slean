@@ -58,26 +58,6 @@ pub unsafe fn lean_unbox_float32(o: b_lean_obj_arg) -> f32 {
     unsafe { lean_ctor_get_float32(o, 0) }
 }
 
-#[inline(always)]
-pub fn lean_bool_to_uint8(a: u8) -> u8 {
-    a
-}
-#[inline(always)]
-pub fn lean_bool_to_uint16(a: u8) -> u16 {
-    a as u16
-}
-#[inline(always)]
-pub fn lean_bool_to_uint32(a: u8) -> u32 {
-    a as u32
-}
-#[inline(always)]
-pub fn lean_bool_to_uint64(a: u8) -> u64 {
-    a as u64
-}
-#[inline(always)]
-pub fn lean_bool_to_usize(a: u8) -> usize {
-    a as usize
-}
 
 macro_rules! uint_ops {
     ($t:ty, $bits:expr, $of_big:ident, $of_nat:ident, $of_nat_mk:ident, $to_nat:ident,

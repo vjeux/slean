@@ -51,10 +51,6 @@ pub const LEAN_MAX_SMALL_NAT: usize = usize::MAX >> 1;
 pub const LEAN_MAX_SMALL_INT: i64 = i32::MAX as i64;
 pub const LEAN_MIN_SMALL_INT: i64 = i32::MIN as i64;
 
-#[inline(always)]
-pub fn lean_is_big_object_tag(tag: u8) -> bool {
-    tag == LeanArray || tag == LeanStructArray || tag == LeanScalarArray || tag == LeanString
-}
 
 /// Object header: `int m_rc; unsigned m_cs_sz:16, m_other:8, m_tag:8`.
 #[repr(C)]
@@ -222,18 +218,10 @@ pub unsafe fn lean_internal_add_rc(o: *mut lean_object, add: i32) {
         )
     }
 }
-#[inline(always)]
-pub unsafe fn lean_internal_sub_rc(o: *mut lean_object, sub: i32) {
-    unsafe { lean_internal_set_rc(o, lean_internal_get_rc(o).wrapping_sub(sub)) }
-}
 
 #[inline(always)]
 pub fn lean_align(v: usize, a: usize) -> usize {
     (v / a) * a + a * ((v % a != 0) as usize)
-}
-#[inline(always)]
-pub fn lean_get_slot_idx(sz: u32) -> u32 {
-    sz / LEAN_OBJECT_SIZE_DELTA as u32 - 1
 }
 
 #[inline(always)]
@@ -283,10 +271,6 @@ pub unsafe fn lean_alloc_ctor_memory(sz: u32) -> *mut lean_object {
     }
 }
 
-#[inline(always)]
-pub unsafe fn lean_small_object_size(o: *mut lean_object) -> u32 {
-    unsafe { (*o).m_cs_sz as u32 }
-}
 
 /// Frees an object allocated by `lean_alloc_small_object` (does not read `m_cs_sz`).
 #[inline(always)]
@@ -407,10 +391,6 @@ tag_pred! {
     lean_is_task => LeanTask, lean_is_promise => LeanPromise, lean_is_external => LeanExternal,
     lean_is_ref => LeanRef,
 }
-#[inline(always)]
-pub unsafe fn lean_is_ctor(o: *const lean_object) -> bool {
-    unsafe { lean_ptr_tag(o) <= LeanMaxCtorTag }
-}
 
 #[inline(always)]
 pub unsafe fn lean_obj_tag(o: *const lean_object) -> u32 {
@@ -471,14 +451,6 @@ pub unsafe fn lean_is_exclusive(o: *mut lean_object) -> bool {
     unsafe { lean_internal_get_rc(o) == 1 }
 }
 #[inline(always)]
-pub unsafe fn lean_is_exclusive_obj(o: *mut lean_object) -> u8 {
-    unsafe { lean_is_exclusive(o) as u8 }
-}
-#[inline(always)]
-pub unsafe fn lean_is_shared(o: *mut lean_object) -> bool {
-    unsafe { lean_internal_get_rc(o) > 1 }
-}
-#[inline(always)]
 pub unsafe fn lean_is_marked_linear_core(o: b_lean_obj_arg) -> bool {
     unsafe { ((*o).m_other & LEAN_LINEAR_MARK_MASK) != 0 }
 }
@@ -503,10 +475,6 @@ pub unsafe fn lean_set_non_heap_header(o: *mut lean_object, sz: usize, tag: u32,
         (*o).m_other = other as u8;
         (*o).m_cs_sz = sz as u16;
     }
-}
-#[inline(always)]
-pub unsafe fn lean_set_non_heap_header_for_big(o: *mut lean_object, tag: u32, other: u32) {
-    unsafe { lean_set_non_heap_header(o, 1, tag, other) }
 }
 
 // ---------------------------------------------------------------------------------------------
