@@ -599,7 +599,12 @@ pub fn from_report(
         .and_then(|t| t.parent())
         .ok_or("bad tree path")?;
     let work = cache.join("work").join(key);
-    let (differ, _, _) = super::compare::output_differences(&r.outputs, &s.outputs);
+    // Modules whose outputs differ, then those only the reference wrote (slean's compile failed,
+    // or never ran after a failure upstream: those compile alone as the reference's and are
+    // skipped).
+    let (mut differ, only_reference, _) =
+        super::compare::output_differences(&r.outputs, &s.outputs);
+    differ.extend(only_reference);
     Ok((tree, work, differing_modules(&differ)))
 }
 
