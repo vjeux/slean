@@ -1845,25 +1845,37 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             let Some(p) = spans.iter().find(|s| s.primary) else {
                 continue;
             };
-            let w = if let Some(w) = repr_wrapper(&p.label, &enums)
-                && inside(&kept, &p.file, p.byte_start, p.byte_end)
-            {
-                Wrap::FromRepr(w)
-            } else if repr_index(&p.label, &enums)
-                && covers(&kept, &p.file, p.byte_start, p.byte_end)
-            {
-                Wrap::AsU8
-            } else if let Some(borrowed) = retype_of(&p.label)
-                && inside(&kept, &p.file, p.byte_start, p.byte_end)
-            {
-                Wrap::Retype { borrowed }
+            // "arguments to this function are incorrect" labels each wrong argument on a span of
+            // its own, the primary one (the callee) unlabeled: those are the candidates then.
+            let candidates: Vec<&Span> = if p.label.is_empty() {
+                spans
+                    .iter()
+                    .filter(|s| !s.primary && !s.label.is_empty() && s.file == p.file)
+                    .collect()
             } else {
-                continue;
+                vec![p]
             };
-            edits
-                .entry(p.file.clone())
-                .or_default()
-                .push((p.byte_start, p.byte_end, w));
+            for p in candidates {
+                let w = if let Some(w) = repr_wrapper(&p.label, &enums)
+                    && inside(&kept, &p.file, p.byte_start, p.byte_end)
+                {
+                    Wrap::FromRepr(w)
+                } else if repr_index(&p.label, &enums)
+                    && covers(&kept, &p.file, p.byte_start, p.byte_end)
+                {
+                    Wrap::AsU8
+                } else if let Some(borrowed) = retype_of(&p.label)
+                    && inside(&kept, &p.file, p.byte_start, p.byte_end)
+                {
+                    Wrap::Retype { borrowed }
+                } else {
+                    continue;
+                };
+                edits
+                    .entry(p.file.clone())
+                    .or_default()
+                    .push((p.byte_start, p.byte_end, w));
+            }
         }
         if !edits.is_empty() {
             for (f, es) in edits {
