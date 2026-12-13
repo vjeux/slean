@@ -27,13 +27,23 @@ const POOLED_CACHE_CAPACITY: usize = 448;
 /// C++ `replace_rec_fn`: `f(e, offset)` returns the replacement of `e` under `offset` binders,
 /// or `None` to visit its children. Results for subterms that are not likely unshared are
 /// cached by (pointer, offset).
-pub struct ReplaceRec<F: FnMut(&Expr, u32) -> Option<Expr>> {
+///
+/// `keep(e, offset)` is the test with which `f` returns `e` itself (instantiate's "no loose bound
+/// variable at or above `offset`", abstract's "no free or meta variable"): such a subterm is
+/// returned before the cache is consulted and is not cached. The result is the same object `f`
+/// would have returned and the cache would have handed back; the C++ looked each one up and
+/// stored it (every shared constant, sort and free variable a traversal reaches).
+pub struct ReplaceRec<
+    F: FnMut(&Expr, u32) -> Option<Expr>,
+    K: Fn(&Expr, u32) -> bool = fn(&Expr, u32) -> bool,
+> {
     cache: FxHashMap<(usize, u32), Expr>,
     f: F,
+    keep: K,
     use_cache: bool,
 }
 
-impl<F: FnMut(&Expr, u32) -> Option<Expr>> Drop for ReplaceRec<F> {
+impl<F: FnMut(&Expr, u32) -> Option<Expr>, K: Fn(&Expr, u32) -> bool> Drop for ReplaceRec<F, K> {
     fn drop(&mut self) {
         let mut cache = std::mem::take(&mut self.cache);
         if cache.capacity() == 0 || cache.capacity() > POOLED_CACHE_CAPACITY {
@@ -47,6 +57,12 @@ impl<F: FnMut(&Expr, u32) -> Option<Expr>> Drop for ReplaceRec<F> {
 
 impl<F: FnMut(&Expr, u32) -> Option<Expr>> ReplaceRec<F> {
     pub fn new(f: F, use_cache: bool) -> Self {
+        ReplaceRec::new_keeping(f, |_, _| false, use_cache)
+    }
+}
+
+impl<F: FnMut(&Expr, u32) -> Option<Expr>, K: Fn(&Expr, u32) -> bool> ReplaceRec<F, K> {
+    pub fn new_keeping(f: F, keep: K, use_cache: bool) -> Self {
         let cache = if use_cache {
             REPLACE_CACHES
                 .try_with(|p| p.borrow_mut().pop())
@@ -59,6 +75,7 @@ impl<F: FnMut(&Expr, u32) -> Option<Expr>> ReplaceRec<F> {
         ReplaceRec {
             cache,
             f,
+            keep,
             use_cache,
         }
     }
@@ -74,6 +91,9 @@ impl<F: FnMut(&Expr, u32) -> Option<Expr>> ReplaceRec<F> {
     }
 
     pub fn apply(&mut self, e: &Expr, offset: u32) -> Expr {
+        if (self.keep)(e, offset) {
+            return e.clone();
+        }
         let mut shared = false;
         if self.use_cache && !e.is_likely_unshared() {
             if let Some(r) = self.cache.get(&(e.obj().addr(), offset)) {
@@ -124,6 +144,16 @@ impl<F: FnMut(&Expr, u32) -> Option<Expr>> ReplaceRec<F> {
 /// C++ `replace(e, f, use_cache = true)`.
 pub fn replace(e: &Expr, f: impl FnMut(&Expr, u32) -> Option<Expr>) -> Expr {
     ReplaceRec::new(f, true).apply(e, 0)
+}
+
+/// [`replace`] whose `f` returns every subterm satisfying `keep` unchanged (see [`ReplaceRec`]).
+#[inline]
+pub fn replace_keeping(
+    e: &Expr,
+    keep: impl Fn(&Expr, u32) -> bool,
+    f: impl FnMut(&Expr, u32) -> Option<Expr>,
+) -> Expr {
+    ReplaceRec::new_keeping(f, keep, true).apply(e, 0)
 }
 
 /// C++ `replace_fn`: like [`ReplaceRec`] without offsets, with a Lean closure

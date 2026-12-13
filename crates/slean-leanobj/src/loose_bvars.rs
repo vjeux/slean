@@ -4,7 +4,7 @@
 
 use crate::for_each::for_each_offset;
 use crate::obj::*;
-use crate::replace::replace;
+use crate::replace::replace_keeping;
 use lean_obj::{Nat, Value};
 
 /// `bvar_idx(e) >= k` for a `Nat` index (a big number is larger).
@@ -53,12 +53,21 @@ pub fn has_loose_bvar(e: &Expr, i: u32) -> bool {
     found
 }
 
+/// The subterms lower's and lift's callbacks return unchanged: no loose bound variable at or
+/// above `s + offset` (or that sum overflows).
+fn keep_below(s: u32) -> impl Fn(&Expr, u32) -> bool {
+    move |e, offset| {
+        let s1 = s.wrapping_add(offset);
+        s1 < s || s1 >= e.loose_bvar_range()
+    }
+}
+
 /// C++ `lower_loose_bvars(e, s, d)`: loose bound variables `>= s` move down by `d`.
 pub fn lower_loose_bvars(e: &Expr, s: u32, d: u32) -> Expr {
     if d == 0 || s >= e.loose_bvar_range() {
         return e.clone();
     }
-    replace(e, |e, offset| {
+    replace_keeping(e, keep_below(s), |e, offset| {
         let s1 = s.wrapping_add(offset);
         if s1 < s {
             return Some(e.clone()); // overflow, vidx can't be >= max unsigned
@@ -80,7 +89,7 @@ pub fn lift_loose_bvars(e: &Expr, s: u32, d: u32) -> Expr {
     if d == 0 || s >= e.loose_bvar_range() {
         return e.clone();
     }
-    replace(e, |e, offset| {
+    replace_keeping(e, keep_below(s), |e, offset| {
         let s1 = s.wrapping_add(offset);
         if s1 < s {
             return Some(e.clone()); // overflow, vidx can't be >= max unsigned

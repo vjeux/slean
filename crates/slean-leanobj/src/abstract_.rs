@@ -3,7 +3,7 @@
 //! metavariables by loose bound variables (the inverse of `instantiate`).
 
 use crate::obj::*;
-use crate::replace::replace;
+use crate::replace::replace_keeping;
 use lean_obj::{LArray, Nat, Value};
 
 /// C++ `lean_expr_abstract_core`: the first `n` entries of `subst` (fvars or mvars, outermost
@@ -12,7 +12,9 @@ pub fn abstract_core(e: &Expr, n: usize, subst: &[Expr]) -> Expr {
     if !e.has_fvar() && !e.has_mvar() {
         return e.clone();
     }
-    replace(e, |m, offset| {
+    // The subterms the callback returns unchanged: no free or meta variable.
+    let keep = |m: &Expr, _: u32| !m.has_fvar() && !m.has_mvar();
+    replace_keeping(e, keep, |m, offset| {
         let mn = ExprNode::of(m);
         if !mn.has_fvar() && !mn.has_mvar() {
             return Some(m.clone()); // m contains no free/meta variables

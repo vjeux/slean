@@ -5,7 +5,7 @@
 use crate::abi::internal_panic;
 use crate::loose_bvars::lift_loose_bvars;
 use crate::obj::*;
-use crate::replace::replace;
+use crate::replace::replace_keeping;
 use lean_obj::{LArray, Nat, Value};
 
 /// `bvar_idx(m) - n` as a `Nat` (C++ `vidx - nat(n)`).
@@ -26,7 +26,12 @@ pub fn instantiate(a: &Expr, s: u32, subst: &[&Expr]) -> Expr {
     if s >= a.loose_bvar_range() || n == 0 {
         return a.clone();
     }
-    replace(a, |m, offset| {
+    // The subterms the callback returns unchanged: no loose bound variable at or above `s1`.
+    let keep = |m: &Expr, offset: u32| {
+        let s1 = s.wrapping_add(offset);
+        s1 < s || s1 >= m.loose_bvar_range()
+    };
+    replace_keeping(a, keep, |m, offset| {
         let s1 = s.wrapping_add(offset);
         if s1 < s {
             return Some(m.clone()); // overflow, vidx can't be >= max unsigned
@@ -79,7 +84,9 @@ pub fn instantiate_core<S: SubstEntry>(a: &Expr, subst: &[S], rev: bool) -> Expr
     if !a.has_loose_bvars() || (!rev && n == 0) {
         return a.clone();
     }
-    replace(a, |m, offset| {
+    // The subterms the callback returns unchanged: no loose bound variable at or above `offset`.
+    let keep = |m: &Expr, offset: u32| offset >= m.loose_bvar_range();
+    replace_keeping(a, keep, |m, offset| {
         let mn = ExprNode::of(m);
         if offset >= mn.loose_bvar_range() {
             return Some(m.clone()); // m has no loose bound variables with idx >= offset
