@@ -191,6 +191,9 @@ struct CorpusArgs {
     /// the others: resumes an interrupted run.
     #[arg(long)]
     resume: Option<PathBuf>,
+    /// Stop the run (its report written) when the cache's file system has less free space.
+    #[arg(long, default_value_t = 40)]
+    min_free_gb: u64,
     /// With `--resume`: reuse the earlier report's identical results even when another slean made
     /// them (each says so; every other package is built again), to finish a long tier with a
     /// newer toolchain.
@@ -636,6 +639,19 @@ fn run_corpus(a: &CorpusArgs) -> Result<(), String> {
             write_report(&rep, &out)?;
             continue;
         }
+        // A full disk stalls every process on the machine: stop before it fills (the report so far
+        // is written; `--resume` continues).
+        if let Some(free) = free_gb(&cache)
+            && free < a.min_free_gb
+        {
+            return Err(format!(
+                "corpus: only {free} GB free under {} (--min-free-gb {}): stopping before {}; resume with --resume {}",
+                cache.display(),
+                a.min_free_gb,
+                pkg.name,
+                out.join("report.json").display()
+            ));
+        }
         let i = next_todo;
         next_todo += 1;
         while ready[i].is_none() {
@@ -925,6 +941,24 @@ fn olean_diffs(
         }
     }
     out
+}
+
+/// Free space in GB of the file system holding `dir` (`df -Pk`), if `df` answers.
+fn free_gb(dir: &Path) -> Option<u64> {
+    let o = std::process::Command::new("df")
+        .args(["-Pk"])
+        .arg(dir)
+        .output()
+        .ok()?;
+    let text = String::from_utf8_lossy(&o.stdout);
+    let kb: u64 = text
+        .lines()
+        .nth(1)?
+        .split_whitespace()
+        .nth(3)?
+        .parse()
+        .ok()?;
+    Some(kb / (1024 * 1024))
 }
 
 /// `corpus bisect <report.json> --package NAME [--module M]...` (spec 041 FR8).
