@@ -682,6 +682,9 @@ struct Span {
     byte_end: usize,
     primary: bool,
     label: String,
+    /// The message of the diagnostic (or child note) the span belongs to, for `--explain` where
+    /// the span has no label.
+    message: String,
 }
 
 /// The errors `cargo check -p krate` reports: each one's spans, its children's included.
@@ -700,7 +703,7 @@ fn errors(root: &Path, krate: &str) -> Result<Vec<Vec<Span>>, String> {
     fn spans_of(m: &serde_json::Value, root: &Path, out: &mut Vec<Span>) {
         // A span inside a macro's expansion also names its use site (`expansion.span`), where a
         // rewritten call passed to the macro is: every span of the chain counts.
-        fn push(s: &serde_json::Value, root: &Path, out: &mut Vec<Span>) {
+        fn push(s: &serde_json::Value, message: &str, root: &Path, out: &mut Vec<Span>) {
             out.push(Span {
                 file: root.join(s["file_name"].as_str().unwrap_or_default()),
                 line: s["line_start"].as_u64().unwrap_or(0) as usize,
@@ -708,17 +711,19 @@ fn errors(root: &Path, krate: &str) -> Result<Vec<Vec<Span>>, String> {
                 byte_end: s["byte_end"].as_u64().unwrap_or(0) as usize,
                 primary: s["is_primary"].as_bool().unwrap_or(false),
                 label: s["label"].as_str().unwrap_or_default().to_string(),
+                message: message.to_string(),
             });
             let up = &s["expansion"]["span"];
             if up.is_object() {
                 let mut site = up.clone();
                 // The use site is never the primary span: conversions apply to the original only.
                 site["is_primary"] = serde_json::Value::Bool(false);
-                push(&site, root, out);
+                push(&site, message, root, out);
             }
         }
+        let message = m["message"].as_str().unwrap_or_default();
         for s in m["spans"].as_array().into_iter().flatten() {
-            push(s, root, out);
+            push(s, message, root, out);
         }
         for c in m["children"].as_array().into_iter().flatten() {
             spans_of(c, root, out);
@@ -1930,7 +1935,13 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
                         let label = spans
                             .iter()
                             .find(|s| s.primary)
-                            .map(|s| s.label.clone())
+                            .map(|s| {
+                                if s.label.is_empty() {
+                                    s.message.clone()
+                                } else {
+                                    s.label.clone()
+                                }
+                            })
                             .unwrap_or_default();
                         Some((near, label))
                     })
