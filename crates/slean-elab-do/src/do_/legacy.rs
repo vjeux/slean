@@ -182,7 +182,7 @@ pub fn has_nested_action(stx: &Syntax) -> bool {
 pub fn mk_unknown_monad_result(m: &mut MetaM<'_>) -> R<ExtractMonadResult> {
     let u = slean_meta::meta_basic::exports::mk_fresh_level_mvar(m)?;
     let v = slean_meta::meta_basic::exports::mk_fresh_level_mvar(m)?;
-    let arrow = lean_calls::lean::core_m::mk_arrow(
+    let arrow = slean_env::core_m_ops::mk_arrow(
         m.inner_mut(),
         slean_data::vocab::expr::mk_sort(slean_data::vocab::level::mk_level_succ(u.clone())),
         slean_data::vocab::expr::mk_sort(slean_data::vocab::level::mk_level_succ(v)),
@@ -264,8 +264,7 @@ fn extract_step_q(
             expected_type.clone(),
         ))),
         Err(ex) => {
-            if lean_calls::lean::exception::is_interrupt(&ex)
-                || lean_calls::lean::core_m::is_runtime(ex.clone())
+            if slean_env::exception::is_interrupt(&ex) || slean_env::core_m::is_runtime(ex.clone())
             {
                 Err(ex)
             } else {
@@ -1224,8 +1223,7 @@ fn term_or_else<T>(
     match x(m) {
         Ok(v) => Ok(v),
         Err(ex) => {
-            if lean_calls::lean::exception::is_interrupt(&ex)
-                || lean_calls::lean::core_m::is_runtime(ex.clone())
+            if slean_env::exception::is_interrupt(&ex) || slean_env::core_m::is_runtime(ex.clone())
             {
                 Err(ex)
             } else {
@@ -3372,7 +3370,7 @@ pub fn mk_fresh_jp(
     };
     // Remark: the compiler frontend implemented in C++ currently detects join points created by
     // the "do" notation by testing the name. See hack at method `visit_let` at `lcnf.cpp`
-    let name = lean_calls::lean::core_m::mk_fresh_user_name(
+    let name = slean_env::core_m_ops::mk_fresh_user_name(
         m.inner_mut().inner_mut(),
         name_of(&["__do_jp"]),
     )?;
@@ -4896,13 +4894,10 @@ fn expand_nested_action_aux(
                     m.inner().inner().inner().with_state(|s| s.env().clone())
                 };
                 let ak = lean_calls::init::prelude::get_kind(a.clone());
-                lean_calls::lean::parser::extension::get_parser_category_q(
-                    env,
-                    QK_DO_ELEM_CAT.get(),
-                )
-                .get()
-                .map(|c| crate::do_::basic::kinds_contains(c.kinds().as_obj(), &ak))
-                .unwrap_or(false)
+                slean_parser::safe::entries2::get_parser_category(env, QK_DO_ELEM_CAT.get())
+                    .get()
+                    .map(|c| crate::do_::basic::kinds_contains(c.kinds().as_obj(), &ak))
+                    .unwrap_or(false)
             };
             let term_arg = if crate::dm::name_eq(&kind(&a), QK_DO_EXPR.get()) {
                 arg(&a, 0)

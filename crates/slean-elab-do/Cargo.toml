@@ -22,3 +22,5 @@ slean-core = { path = "../slean-core" }
 slean-elab = { path = "../slean-elab" }
 # MetaOps (mkFreshFVarId) for the local-context combinators.
 slean-meta = { path = "../slean-meta" }
+slean-env = { path = "../slean-env" }
+slean-parser = { path = "../slean-parser" }

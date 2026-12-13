@@ -66,7 +66,7 @@ pub(crate) fn fvar_id_bang(e: &Expr) -> FVarId {
 
 /// `mkFreshUserName n` (`Core.mkFreshUserName`, lifted).
 pub(crate) fn mk_fresh_user_name(m: &mut DoElabM<'_>, n: Name) -> R<Name> {
-    lean_calls::lean::core_m::mk_fresh_user_name(dm::core(m), n)
+    slean_env::core_m_ops::mk_fresh_user_name(dm::core(m), n)
 }
 
 /// `getFVarFromUserName n` (lifted from `MetaM`).
@@ -155,7 +155,7 @@ pub(crate) fn mk_let_fvars(
 
 /// `mkArrow d b` (lifted from `CoreM`).
 pub(crate) fn mk_arrow(m: &mut DoElabM<'_>, d: Expr, b: Expr) -> R<Expr> {
-    lean_calls::lean::core_m::mk_arrow(dm::core(m), d, b)
+    slean_env::core_m_ops::mk_arrow(dm::core(m), d, b)
 }
 
 /// `e.abstractM xs` (lifted from `MetaM`).
@@ -286,8 +286,7 @@ pub fn mk_pure_app(m: &mut DoElabM<'_>, alpha: Expr, e: Expr) -> R<Expr> {
 
 /// `DoElemCont.mkPure resultType`: a duplicable continuation returning its result with `pure`.
 pub fn do_elem_cont_mk_pure(m: &mut TermM<'_>, result_type: Expr) -> R<DoElemCont> {
-    let r =
-        lean_calls::lean::core_m::mk_fresh_user_name(m.inner_mut().inner_mut(), name_of(&["r"]))?;
+    let r = slean_env::core_m_ops::mk_fresh_user_name(m.inner_mut().inner_mut(), name_of(&["r"]))?;
     let r2 = r.clone();
     let k = do_fn(0, move |m, _| {
         let decl = get_local_decl_from_user_name(m, r2.clone())?;
@@ -783,18 +782,15 @@ pub fn do_elem_cont_elab_as_syntactically_dead_code(m: &mut DoElabM<'_>, dec: Do
             |m| {
                 let ty = mk_fresh_result_type_n(m, name_of(&["α"]))?;
                 dm::with_local_decl(m, dec.result_name().clone(), 0, ty, 1, |m, _| {
-                    use lean_calls::lean::core_m::{
-                        get_and_empty_message_log, get_message_log, set_message_log,
-                    };
                     let s = slean_elab::term::term_elab_m::save_state(dm::term(m))?;
-                    let log = get_and_empty_message_log(dm::core(m))?;
+                    let log = slean_env::core_m_ops::get_and_empty_message_log(dm::core(m))?;
                     let k = dec.k().clone();
                     dm::try_catch(m, |m| dm::run(m, &k, vec![]).map(|_| ()), |_, _| Ok(()))?;
                     let warnings = slean_data::vocab::message::get_warning_messages(
-                        get_message_log(dm::core(m))?,
+                        slean_env::core_m_ops::get_message_log(dm::core(m))?,
                     );
                     slean_elab::term::term_elab_m::saved_state_restore(dm::term(m), s, false)?;
-                    set_message_log(
+                    slean_env::core_m_ops::set_message_log(
                         dm::core(m),
                         slean_data::vocab::message::message_log_append(log, warnings),
                     )?;
@@ -1305,7 +1301,7 @@ pub(crate) fn with_duplicable_cont_r(
     for mv in &mut_vars {
         mut_types.push(mut_var_state_type(dm::meta(m), mv)?);
     }
-    let arrows = lean_calls::lean::core_m::mk_arrow_n(
+    let arrows = slean_env::core_m_ops::mk_arrow_n(
         dm::core(m),
         &larray(mut_types.clone()),
         m_gamma.clone(),
@@ -1657,7 +1653,7 @@ pub fn extract_monad_info_mk_unknown_monad_result(m: &mut TermM<'_>) -> R<Prod<M
     let meta = m.inner_mut();
     let u = slean_meta::meta_basic::exports::mk_fresh_level_mvar(meta)?;
     let v = slean_meta::meta_basic::exports::mk_fresh_level_mvar(meta)?;
-    let arrow = lean_calls::lean::core_m::mk_arrow(
+    let arrow = slean_env::core_m_ops::mk_arrow(
         meta.inner_mut(),
         slean_data::vocab::expr::mk_sort(slean_data::vocab::level::mk_level_succ(u.clone())),
         slean_data::vocab::expr::mk_sort(slean_data::vocab::level::mk_level_succ(v.clone())),
@@ -2138,7 +2134,7 @@ fn elab_do_elem_core(
                                 true,
                             );
                         }
-                        let entries = lean_calls::lean::keyed_decls_attribute::get_entries(
+                        let entries = slean_env::keyed_decls_attribute::get_entries(
                             orig::DO_ELEM_ELAB_ATTRIBUTE.get(),
                             dm::env(m),
                             k,
@@ -2429,7 +2425,7 @@ fn expand_nested_actions_aux_r(
             let is_do_elem = {
                 use lean_types::lean::parser::basic::ParserCategoryApi;
                 let ak = lean_calls::init::prelude::get_kind(a.clone());
-                lean_calls::lean::parser::extension::get_parser_category_q(env, K_DO_ELEM_CAT.get())
+                slean_parser::safe::entries2::get_parser_category(env, K_DO_ELEM_CAT.get())
                     .get()
                     .map(|c| kinds_contains(c.kinds().as_obj(), &ak))
                     .unwrap_or(false)
@@ -2608,7 +2604,7 @@ pub fn do_ops_default_mk_bind_app(m: &mut DoElabM<'_>, a: Obj, b: Obj, e: Obj, k
     let a = ensure_has_type(m, sort, a)?;
     let ma = Expr::app(info.m().clone(), a.clone());
     let e = ensure_has_type(m, ma, e)?;
-    let arrow = lean_calls::lean::core_m::mk_arrow(
+    let arrow = slean_env::core_m_ops::mk_arrow(
         dm::core(m),
         a.clone(),
         Expr::app(info.m().clone(), b.clone()),
@@ -2798,14 +2794,14 @@ pub fn warn_intrinsic_experimental(
             ),
         );
         // `logWarningAt kw msg`
-        lean_calls::lean::log::log_at(
+        slean_env::log::log_at(
             lean_types::init::prelude::Monad::from_obj(c[0].clone()),
             lean_types::lean::log::MonadLog::from_obj(c[1].clone()),
             lean_types::lean::message::AddMessageContext::from_obj(c[2].clone()),
             lean_types::lean::data::options::MonadOptions::from_obj(c[3].clone()),
             lean_types::init::prelude::Syntax::from_obj(c[4].clone()),
             msg,
-            1,
+            lean_types::lean::message::MessageSeverity::from_repr(1),
             false,
         )
     });

@@ -996,7 +996,7 @@ fn expr_to_syntax(m: &mut DoElabM<'_>, e: Expr) -> R<Syntax> {
 }
 
 fn env_contains(m: &DoElabM<'_>, n: &Name) -> bool {
-    lean_calls::lean::environment::contains(dm::env(m), n.clone(), false)
+    slean_env::environment::contains(dm::env(m), n.clone(), false)
 }
 
 /// `checkPureForIn invClause h? xs α mi` (private): the class the `invariant` clause is stated over.

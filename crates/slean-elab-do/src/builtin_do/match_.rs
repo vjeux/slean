@@ -163,7 +163,7 @@ pub fn mk_user_name_for(m: &mut TermM<'_>, e: Expr) -> R<Name> {
                 m.inner_mut(),
                 fvar_id.clone(),
             )?;
-            lean_calls::lean::core_m::mk_fresh_user_name(m.inner_mut().inner_mut(), n)
+            slean_env::core_m_ops::mk_fresh_user_name(m.inner_mut().inner_mut(), n)
         }
         _ => Ok(term_fresh_binder_name(m)),
     }
@@ -180,7 +180,7 @@ pub fn elab_discrs(m: &mut TermM<'_>, discr_stxs: &Obj) -> R<LArray<Discr>> {
         let discr = lean_calls::lean::elab::term::term_elab_m::term_instantiate_mvars(m, discr)?;
         let h_q = match h_q {
             Some(stx) if is_kind(&stx, &K_HOLE) => {
-                let n = lean_calls::lean::core_m::mk_fresh_user_name(
+                let n = slean_env::core_m_ops::mk_fresh_user_name(
                     m.inner_mut().inner_mut(),
                     name_of(&["h"]),
                 )?;
