@@ -68,10 +68,6 @@ lean_obj::import! {
     pub fn l_Lean_instHashableExtraModUse_hash(x: &lean_obj::Obj) -> u64 = "l_Lean_instHashableExtraModUse_hash";
     /// `Lean.instBEqExtraModUse.beq`
     pub fn l_Lean_instBEqExtraModUse_beq(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool = "l_Lean_instBEqExtraModUse_beq";
-    /// `Lean.instHashableFVarId.hash`
-    pub fn l_Lean_instHashableFVarId_hash(x: &lean_obj::Obj) -> u64 = "l_Lean_instHashableFVarId_hash";
-    /// `Lean.instBEqFVarId.beq`
-    pub fn l_Lean_instBEqFVarId_beq(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool = "l_Lean_instBEqFVarId_beq";
     /// `Lean.Grind.CommRing.instHashableExpr.hash`
     pub fn l_Lean_Grind_CommRing_instHashableExpr_hash(x: &lean_obj::Obj) -> u64 = "l_Lean_Grind_CommRing_instHashableExpr_hash";
     /// `Lean.Grind.CommRing.instBEqExpr.beq`
@@ -112,10 +108,6 @@ lean_obj::import! {
     pub fn l_Lean_JsonRpc_instHashableRequestID_hash(x: &lean_obj::Obj) -> u64 = "l_Lean_JsonRpc_instHashableRequestID_hash";
     /// `Lean.JsonRpc.instBEqRequestID.beq`
     pub fn l_Lean_JsonRpc_instBEqRequestID_beq(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool = "l_Lean_JsonRpc_instBEqRequestID_beq";
-    /// `Lean.instHashableLevelMVarId.hash`
-    pub fn l_Lean_instHashableLevelMVarId_hash(x: &lean_obj::Obj) -> u64 = "l_Lean_instHashableLevelMVarId_hash";
-    /// `Lean.instBEqLevelMVarId.beq`
-    pub fn l_Lean_instBEqLevelMVarId_beq(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool = "l_Lean_instBEqLevelMVarId_beq";
     /// `Lean.Literal.hash`
     pub fn l_Lean_Literal_hash(x: &lean_obj::Obj) -> u64 = "l_Lean_Literal_hash";
     /// `Lean.instBEqLiteral.beq`
@@ -164,10 +156,6 @@ lean_obj::import! {
     pub fn l_Lean_Lsp_instHashableSymbolTag_hash(x: lean_obj::Obj) -> u64 = "l_Lean_Lsp_instHashableSymbolTag_hash";
     /// `Lean.Lsp.instBEqSymbolTag.beq`
     pub fn l_Lean_Lsp_instBEqSymbolTag_beq(a: lean_obj::Obj, b: lean_obj::Obj) -> bool = "l_Lean_Lsp_instBEqSymbolTag_beq";
-    /// `Lean.instHashableMVarId.hash`
-    pub fn l_Lean_instHashableMVarId_hash(x: &lean_obj::Obj) -> u64 = "l_Lean_instHashableMVarId_hash";
-    /// `Lean.instBEqMVarId.beq`
-    pub fn l_Lean_instBEqMVarId_beq(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool = "l_Lean_instBEqMVarId_beq";
     /// `Lean.Meta.instHashableAuxLemmaKey.hash`
     pub fn l_Lean_Meta_instHashableAuxLemmaKey_hash(x: &lean_obj::Obj) -> u64 = "l_Lean_Meta_instHashableAuxLemmaKey_hash";
     /// `Lean.Meta.instBEqAuxLemmaKey.beq`
