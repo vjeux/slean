@@ -30,7 +30,7 @@ slean-compiler ports Lean's code generator (`Lean/Compiler/LCNF`, `Lean/Compiler
 | FR2 | `xtask compiler-diff` (sharing shows in `.olean` bytes); slean-compiler-ir `var_jp_maps_collect_every_binding` (mkVarJPMaps's maps, join point bodies and case alternatives included); `oracle lean-tests` with the batch's modules in `--rust-check` while porting | integration |
 | FR3 | `xtask compiler-diff`; slean-tests `tests/lean/compiler/simp_inline_info_traces.lean` (FunDeclInfoMap.format, in `Std.HashMap.toList` order) | integration |
 | FR4 | `oracle lean-tests` with each batch's modules in `--rust-check` | integration |
-| FR5 | slean-tests `tests/lean/compiler/generated_data_heavy.lean` (a 4,000-entry list literal: 11.8 s and 4.8 GB before, 4.1 s and 0.5 GB after, the reference 3.9 s and 0.7 GB); lean-bench `core/generated-data-heavy` | integration |
+| FR5 | slean-tests `tests/lean/compiler/generated_data_heavy.lean` (a 4,000-entry list literal: 11.8 s and 4.8 GB before, 4.1 s and 0.5 GB after, the reference 3.9 s and 0.7 GB), `tests/lean/compiler/join_point_chain.lean` (600 join points under a growing scope, output as the reference's); lean-bench `core/generated-data-heavy` | integration |
 
 ## Decision log
 
