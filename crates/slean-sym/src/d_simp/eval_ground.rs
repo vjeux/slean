@@ -569,9 +569,32 @@ fn nat_shiftr(a: &Nat, s: &Nat) -> Nat {
     Nat::from_limbs(&v)
 }
 
+/// `BitVec.clz x`: v4.37's compiled form is `BitVec.clzFast` (`clz` is noncomputable there, `@[csimp]
+/// clz_eq_clzFast`): `w` on zero, else `w` minus the bit length of `x.toNat`.
+pub(crate) fn bv_clz(
+    w: &Nat,
+    x: &lean_types::init::prelude::BitVec,
+) -> lean_types::init::prelude::BitVec {
+    slean_version::if_else_ge_4_37!({{
+        let v: Nat = lean_obj::Value::from_obj(lean_obj::Value::as_obj(x).clone());
+        let bits = match v.limbs() {
+            Some(l) => {
+                let top = *l.last().expect("a big number has limbs");
+                64 * (l.len() as u64 - 1) + u64::from(64 - top.leading_zeros())
+            }
+            None => u64::from(64 - v.to_u64().expect("a small number").leading_zeros()),
+        };
+        let r = if bits == 0 { w.clone() } else { w.sub(&Nat::from_u64(bits)) };
+        lean_obj::Value::from_obj(lean_obj::Value::into_obj(r))
+    }} else {
+        lean_calls::init::data::bit_vec::basic::clz(w, x)
+    })
+}
+
 /// `Nat.shiftLeft a s`.
 fn nat_shiftl(a: &Nat, s: &Nat) -> Nat {
-    lean_calls::init::data::nat::bitwise::basic::shift_left(a, s)
+    // v4.37 compiles `Nat.shiftLeft` to the runtime's `lean_nat_shiftl` (no `l_Nat_shiftLeft`).
+    slean_version::if_else_ge_4_37!({ a.shiftl(s) } else { lean_calls::init::data::nat::bitwise::basic::shift_left(a, s) })
 }
 
 /// `m ^ k` on integers (`Int.pow`).
@@ -1655,7 +1678,7 @@ pub fn eval_ground(
         bv::smt_s_div
     ));
     on!(BV_ABS, 2, |x| eval_unary_bitvec(d, &x[1], bv::abs));
-    on!(BV_CLZ, 2, |x| eval_unary_bitvec(d, &x[1], bv::clz));
+    on!(BV_CLZ, 2, |x| eval_unary_bitvec(d, &x[1], bv_clz));
     on!(BV_CPOP, 2, |x| eval_unary_bitvec(
         d,
         &x[1],

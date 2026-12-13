@@ -31,7 +31,10 @@ pub mod alpha_share_builder;
 pub mod alpha_share_common_safe;
 pub mod apply;
 pub mod arith;
-pub mod bv_decide;
+// spec 036 FR4: held on v4.37 (its Lean modules were reworked there; ports-compat.txt).
+slean_version::if_lt_4_37! {
+    pub mod bv_decide;
+}
 slean_version::if_ge_4_36! {
     pub mod cadical;
 }

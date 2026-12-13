@@ -19,7 +19,9 @@ use lean_types::Prod;
 use lean_types::init::prelude::{BEq, Name};
 use lean_types::lean::data::assoc_list::{AssocList, AssocListView};
 use lean_types::lean::expr::{Expr, ExprView};
-use lean_types::lean::meta::discr_tree::types::{DiscrTree, Key, KeyView, Trie, TrieView};
+#[allow(unused_imports)]
+use lean_types::lean::meta::discr_tree::types::TrieView;
+use lean_types::lean::meta::discr_tree::types::{DiscrTree, Key, KeyView, Trie};
 use lean_types::lean::meta::sym::pattern::Pattern;
 use lean_types::lean::meta::sym::sym_m::{ProofInstArgInfo, ProofInstInfo};
 use lean_types::lean::metavar_context::MetavarContext;
@@ -247,9 +249,11 @@ fn push_args_todo(todo: &mut Vec<Expr>, mut e: &Expr) {
 
 /// `Trie.nodeValues`.
 fn node_values(c: &Trie<Obj>) -> Vec<Obj> {
-    match lean_types::compat::discr_trie_view(c) {
+    match lean_types::compat::discr_trie_view(&lean_types::compat::discr_trie_force(c)) {
         lean_types::compat::CompatTrieView::Chain { .. } => Vec::new(),
         lean_types::compat::CompatTrieView::Node { vs, .. } => vs.iter().cloned().collect(),
+        #[allow(unreachable_patterns)]
+        _ => unreachable!("a forced trie is a chain or a node"),
     }
 }
 
@@ -260,7 +264,8 @@ fn get_match_loop(
     c: &Trie<Obj>,
     mut result: Vec<Obj>,
 ) -> Vec<Obj> {
-    match lean_types::compat::discr_trie_view(c) {
+    let forced = lean_types::compat::discr_trie_force(c);
+    match lean_types::compat::discr_trie_view(&forced) {
         lean_types::compat::CompatTrieView::Chain { key, child } => {
             let Some(e) = todo.pop() else {
                 return result;
@@ -297,6 +302,8 @@ fn get_match_loop(
                 }
             }
         }
+        #[allow(unreachable_patterns)]
+        _ => unreachable!("a forced trie is a chain or a node"),
     }
 }
 
