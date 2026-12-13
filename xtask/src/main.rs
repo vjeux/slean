@@ -69,6 +69,7 @@ mod repl_diff;
 mod rt;
 mod rust_bisect;
 mod scoreboard;
+mod slean_format;
 mod snapshot;
 mod specs;
 mod stall;
@@ -112,6 +113,7 @@ fn usage() -> String {
         port_context::USAGE,
         release::USAGE,
         cdn::USAGE,
+        slean_format::USAGE,
         remaining::USAGE,
         builtin_attrs::USAGE,
         stall::USAGE,
@@ -266,6 +268,7 @@ fn main() {
         Some("regions-archive") => rt::regions_archive(args),
         Some("release") => release::run(args),
         Some("cdn") => cdn::run(args),
+        Some("slean-format-check") => slean_format::run(args),
         Some(task) => Err(format!("unknown task: {task}\n\n{}", usage())),
     };
     if let Err(e) = result {

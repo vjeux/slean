@@ -186,8 +186,94 @@ pub fn mk_ir_data(env: LeanEnvironment) -> ModuleData {
     )
 }
 
-/// `writeModule env fname writeIR`.
+/// `writeModule env fname writeIR`. spec 038 FR1: a `.slean` file name (`lean -o M.slean`) writes the
+/// module's parts as one one-module value store instead ([`write_module_slean`]); `SLEAN_OLEAN=1`
+/// writes the `.olean` files beside it as before.
 pub fn write_module(env: LeanEnvironment, fname: FilePath, write_ir: bool) -> Result<Obj, IoError> {
+    let path = fname.to_string().as_str().to_owned();
+    if let Some(stem) = path.strip_suffix(".slean") {
+        if olean_forced() {
+            let olean = FilePath::mk(lean_obj::LString::new(&format!("{stem}.olean")));
+            return write_module_parts(env, olean, write_ir);
+        }
+        return write_module_slean(env, std::path::Path::new(&path), write_ir);
+    }
+    write_module_parts(env, fname, write_ir)
+}
+
+/// spec 038 (`--olean`, `SLEAN_OLEAN=1`): `.olean` files are read and written as stock Lean's.
+pub fn olean_forced() -> bool {
+    std::env::var_os("SLEAN_OLEAN").is_some_and(|v| v == "1")
+}
+
+/// spec 038 FR1: the parts `writeModule` saves (`.olean`, `.olean.server`, `.olean.private`, `.ir.sig`,
+/// `.ir`) as one one-module value store at `target` (spec 018 FR12), its columns raw (the local
+/// profile: a module's parts take ~5x less room, encoded in ~35 ms for a 1.5 MB Mathlib module),
+/// written under a temporary name and renamed into place. The parts are saved beside a scratch
+/// name and encoded from there, then removed (until a region can be saved to memory).
+fn write_module_slean(
+    env: LeanEnvironment,
+    target: &std::path::Path,
+    write_ir: bool,
+) -> Result<Obj, IoError> {
+    let main = name_string(crate::environment::header_ref(&env).main_module());
+    let scratch = target.with_extension(format!("slean.{}.olean", std::process::id()));
+    let saved = write_module_parts(
+        env,
+        FilePath::mk(lean_obj::LString::new(&scratch.to_string_lossy())),
+        write_ir,
+    );
+    let encoded =
+        saved.and_then(|_| encode_module(&scratch, &main, target).map_err(|e| user_error(&e)));
+    for ext in ["olean", "olean.server", "olean.private", "ir.sig", "ir"] {
+        let _ = std::fs::remove_file(scratch.with_extension(ext));
+    }
+    encoded.map(|_| Obj::boxed(0))
+}
+
+/// The module `name` whose parts are saved at `olean` (and beside it), as a one-module value store
+/// file at `target`.
+fn encode_module(
+    olean: &std::path::Path,
+    name: &str,
+    target: &std::path::Path,
+) -> Result<(), String> {
+    let at = |e: &dyn std::fmt::Display| format!("{}: {e}", target.display());
+    let image = slean_olean::Image::open_module(olean).map_err(|e| at(&e))?;
+    let data = slean_olean::ModuleData::read(&image, image.root()).map_err(|e| at(&e))?;
+    let module = slean_olean::closure::ClosureModule {
+        name: name.split('.').map(str::to_string).collect(),
+        path: olean.to_path_buf(),
+        image,
+        data,
+    };
+    let enc = slean_db::values::encode(&[module]).map_err(|e| at(&e))?;
+    let modules = slean_db::values::modules(&enc).map_err(|e| at(&e))?;
+    let (v, g) = modules
+        .first()
+        .and_then(|m| m.chains.first())
+        .map(|c| (c.lean_version.clone(), c.githash.clone()))
+        .unwrap_or_default();
+    let sections = enc.into_sections();
+    let raw: Vec<(u32, u32, &[u8])> = sections
+        .iter()
+        .map(|(id, b)| (*id, slean_db::format::codec::RAW, &b[..]))
+        .collect();
+    let bytes = slean_db::format::assemble_coded(&v, &g, &raw);
+    let tmp = target.with_extension(format!("slean.{}.tmp", std::process::id()));
+    std::fs::write(&tmp, &bytes).map_err(|e| at(&e))?;
+    std::fs::rename(&tmp, target).map_err(|e| {
+        let _ = std::fs::remove_file(&tmp);
+        at(&e)
+    })
+}
+
+/// `writeModule`'s own parts: the `.olean` files Lean writes.
+fn write_module_parts(
+    env: LeanEnvironment,
+    fname: FilePath,
+    write_ir: bool,
+) -> Result<Obj, IoError> {
     let header = crate::environment::header_ref(&env);
     let main = header.main_module().clone();
     if header.is_module() {

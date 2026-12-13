@@ -26,7 +26,7 @@
 
 | Req | Verification | Level |
 |---|---|---|
-| FR1 | TODO: unit and integration tests for direct `.slean` module emit and zero-`.olean` `importModules` round-trip (`oracle lean-tests` + Mathlib sample in native `.slean` mode vs `--olean`) | unit, integration, corpus |
+| FR1 | `xtask slean-format-check` (the writer: `lean -o M.slean` writes one one-module value store whose files, rebuilt, are what `lean -o M.olean` writes, byte for byte, for a `module` file and a plain one; `SLEAN_OLEAN=1` writes the `.olean` files); TODO: unit and integration tests for the zero-`.olean` `importModules` round-trip (`oracle lean-tests` + Mathlib sample in native `.slean` mode vs `--olean`) | unit, integration, corpus |
 | FR2 | TODO: `xtask release verify` (zero `.olean`s in installed `lib/lean`) + `xtask lake-cdn-check` (zero `.olean` hydration on Mathlib consumer build) | integration, corpus |
 | FR3 | TODO: `leanchecker`, `leanexport`, `kcheck`, `leanir`, and `repl` pickle tests running over `.slean` inputs/outputs with zero `.olean` files present | integration |
 | FR4 | TODO: `import Mathlib` memory measurement confirming proof bodies stay unloaded until demanded | integration |
