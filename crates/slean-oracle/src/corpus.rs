@@ -1257,6 +1257,9 @@ pub fn harness_key(kind: &str, version: u64, side: H) -> KeyBuilder {
 /// Dec 13).
 pub fn item_slean_env(id: &str) -> &'static [(&'static str, &'static str)] {
     const CLANG: (&str, &str) = ("SLEAN_PRECOMPILE_CLANG", "1");
+    if REF_KERNEL_ITEMS.contains(&id) {
+        return &[("SLEAN_KERNEL", "ref")];
+    }
     const OLEAN: (&str, &str) = ("SLEAN_OLEAN", "1");
     match (id.starts_with("tests/lake/"), OLEAN_ITEMS.contains(&id)) {
         (true, true) => &[CLANG, OLEAN],
@@ -1265,6 +1268,11 @@ pub fn item_slean_env(id: &str) -> &'static [(&'static str, &'static str)] {
         (false, false) => &[],
     }
 }
+
+/// spec 013 FR4: slean's tests that pin the reference kernel's heartbeats (a deterministic
+/// timeout at an exact `maxHeartbeats`), which only `SLEAN_KERNEL=ref` keeps: the default kernel is
+/// the evaluation-based one (spec 014 FR15), whose heartbeats are not the reference's.
+const REF_KERNEL_ITEMS: &[&str] = &["tests/lean/elab/kernel_speculation.lean"];
 
 /// spec 040 FR53 (spec 038 FR2, DEC-1): the items of Lean's tests that assert `.olean` files by
 /// name (they `test -f`, `rm` or `cp` `M.olean`, grep `olean.private` in setup files, check
@@ -2153,6 +2161,12 @@ fn run_cmd_side_with(
     for s in t.setup.iter().chain(std::iter::once(&t.step)) {
         k.str(&step_string(s));
     }
+    // The variables the item adds to slean's side (`item_slean_env`).
+    if slean_side {
+        for (var, value) in item_slean_env(&item.id) {
+            k.str(var).str(value);
+        }
+    }
     for i in &t.inputs {
         k.str(&i.to_string_lossy());
         k.hash(ctx.file_hash(i)?);
@@ -2185,7 +2199,9 @@ fn run_cmd_side_with(
         let spec = cmd_step_spec(t, s, &bin, &dir)?;
         Ok(match (&ctx.slean, slean_side) {
             (Some(sl), true) => {
-                let mut spec = sl.apply(spec.env("SLEAN_TRACE", &trace));
+                // The item's own variables take padding slots (`Slean::apply_with`).
+                let mut spec =
+                    sl.apply_with(spec.env("SLEAN_TRACE", &trace), item_slean_env(&item.id));
                 if let Some(d) = &coverage {
                     spec = spec.env("SLEAN_COVERAGE_DIR", d);
                 }

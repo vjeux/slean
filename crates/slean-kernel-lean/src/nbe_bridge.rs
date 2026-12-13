@@ -1,11 +1,12 @@
 //! The fast kernel on `addDecl` (spec 014 FR15): slean-kernel, the slean-term kernel that
 //! decides definitional equality by evaluation, checks a declaration the elaborator adds.
 //!
-//! - `SLEAN_KERNEL=nbe`: the fast kernel's verdict stands. An accepted declaration is added
-//!   without checking (an inductive block is still added, and so checked, by the reference, which
-//!   generates its constants); a rejected one raises a kernel exception with the fast kernel's
-//!   message; one the fast kernel declines or does not handle (the quotient package) goes to the
-//!   reference.
+//! - By default (and with `SLEAN_KERNEL=nbe`): the fast kernel's acceptance stands. An accepted
+//!   declaration is added without checking (an inductive block is still added, and so checked, by
+//!   the reference, which generates its constants); a rejected one goes to the reference, whose
+//!   verdict stands (its exception and message, or its acceptance, the disagreement logged); one
+//!   the fast kernel declines or does not handle (the quotient package) goes to the reference.
+//! - `SLEAN_KERNEL=ref`: the reference kernel alone.
 //! - `SLEAN_FAST_KERNEL_CHECK=1`: the reference's result stands, and the fast kernel checks the
 //!   same declaration beside it; a different verdict (one accepts, the other rejects) is written
 //!   to `SLEAN_FAST_KERNEL_LOG` (a file, appended to; standard error when unset), as a line
@@ -62,17 +63,27 @@ pub fn use_reference_kernel() {
     let _ = MODE.set(Mode::Off);
 }
 
-/// The mode from the environment (read once).
+/// The mode from the environment (read once), [`mode_from`] `SLEAN_KERNEL` and
+/// `SLEAN_FAST_KERNEL_CHECK`.
 pub fn mode() -> Mode {
     *MODE.get_or_init(|| {
-        if std::env::var("SLEAN_KERNEL").is_ok_and(|v| v == "nbe") {
-            Mode::Nbe
-        } else if std::env::var("SLEAN_FAST_KERNEL_CHECK").is_ok_and(|v| v == "1") {
-            Mode::Shadow
-        } else {
-            Mode::Off
-        }
+        mode_from(
+            std::env::var("SLEAN_KERNEL").ok().as_deref(),
+            std::env::var("SLEAN_FAST_KERNEL_CHECK").ok().as_deref(),
+        )
     })
+}
+
+/// spec 014 FR15: the fast kernel decides unless `SLEAN_KERNEL=ref` (the reference alone) or
+/// `SLEAN_FAST_KERNEL_CHECK=1` (the reference decides, the fast kernel checks beside it);
+/// `SLEAN_KERNEL=nbe` asks for the fast kernel whatever the other says.
+fn mode_from(kernel: Option<&str>, shadow: Option<&str>) -> Mode {
+    match kernel {
+        Some("ref") => Mode::Off,
+        Some("nbe") => Mode::Nbe,
+        _ if shadow == Some("1") => Mode::Shadow,
+        _ => Mode::Nbe,
+    }
 }
 
 /// The fast kernel's verdict on a declaration.
@@ -188,7 +199,7 @@ fn check_caught(env: &Environment, d: &Obj, after: Option<&Environment>) -> Verd
 }
 
 /// `env.add(d, check)` with the fast kernel as the mode says: `speculated` is the addition a valid
-/// speculative check stands in for (spec 013 FR9; under `SLEAN_KERNEL=nbe` the speculation is
+/// speculative check stands in for (spec 013 FR9; with the fast kernel deciding, the speculation is
 /// slean-kernel's), `reference` the reference kernel's checked addition.
 pub(crate) fn add_checked(
     env: &Environment,
@@ -247,17 +258,17 @@ pub(crate) fn add_checked(
             if let Some(e) = speculated() {
                 return Ok(e);
             }
-            // A rejection the reference agrees with is reported as the reference reports it (its
-            // exception and message); one it does not is slean-kernel's, and logged.
+            // A rejection is the reference's to decide: its exception and message when it rejects
+            // the declaration too, its acceptance (the disagreement logged) when it does not.
             let rejected = |m: String, reference: &dyn Fn() -> R<Environment>| match reference() {
                 Err(e) => Err(e),
-                Ok(_) => {
+                Ok(e) => {
                     log_line(&format!(
                         "slean-kernel disagreement: {} reference=accept fast={}",
                         decl_label(d),
-                        Verdict::Reject(m.clone()).label()
+                        Verdict::Reject(m).label()
                     ));
-                    Err(crate::exception::exception(&m))
+                    Ok(e)
                 }
             };
             DEPTH_LIMIT.with(|c| c.set(crate::interrupt::rec_depth_budget()));
@@ -799,7 +810,7 @@ thread_local! {
     static PHASES: std::cell::Cell<[f64; 3]> = const { std::cell::Cell::new([0.0; 3]) };
     /// Within the last decoding: thawing the store, decoding, freezing it (milliseconds).
     static DECODE_PHASES: std::cell::Cell<[f64; 3]> = const { std::cell::Cell::new([0.0; 3]) };
-    /// Under `SLEAN_KERNEL=nbe`, the recursion depth the reference allows the current check: a
+    /// With the fast kernel deciding, the recursion depth the reference allows the current check: a
     /// declaration nested deeper goes to the reference, which reports `deepRecursion`.
     static DEPTH_LIMIT: std::cell::Cell<Option<usize>> = const { std::cell::Cell::new(None) };
     /// Each thread that adds declarations keeps its own (Lean objects stay on their thread).
@@ -1299,7 +1310,7 @@ fn expr_diff<T: Terms>(t: &T, a: ExprId, b: ExprId) -> Option<String> {
 }
 
 /// Lean objects for slean-term terms: the constants slean-kernel generates for an inductive
-/// declaration, added to the environment under `SLEAN_KERNEL=nbe` (spec 014 FR15). `None` for a
+/// declaration, added to the environment by the fast kernel (spec 014 FR15). `None` for a
 /// term Lean's generated constants never hold (free variables, metavariables, metadata, numerals
 /// past 2^64).
 struct Enc<'t, T: Terms> {
@@ -1617,7 +1628,7 @@ fn prepare(
     (decoded, expected)
 }
 
-/// What slean-kernel makes of an inductive declaration under `SLEAN_KERNEL=nbe`.
+/// What slean-kernel makes of an inductive declaration when it decides.
 enum IndOutcome {
     /// Checked, and its generated constants added to the environment.
     Added(Environment),
@@ -1627,7 +1638,7 @@ enum IndOutcome {
     Unknown,
 }
 
-/// Under `SLEAN_KERNEL=nbe`, checks the inductive declaration `d` (or the quotient package) with
+/// With the fast kernel deciding, checks the inductive declaration `d` (or the quotient package) with
 /// slean-kernel and adds the constants it generates (spec 014 FR15), on this thread: Lean objects
 /// are made here.
 fn nbe_inductive(env: &Environment, d: &Obj) -> IndOutcome {
@@ -1698,7 +1709,7 @@ fn nbe_inductive_caught(env: &Environment, d: &Obj) -> IndOutcome {
     }
 }
 
-/// Under `SLEAN_KERNEL=nbe`, slean-kernel's speculative check of `d` against a speculative
+/// With the fast kernel deciding, slean-kernel's speculative check of `d` against a speculative
 /// environment (spec 013 FR9, spec 014 FR15), with the recursion budget of the speculation's
 /// scope: whether it accepts.
 pub(crate) fn speculate_check(env: &Environment, d: &Obj) -> bool {
@@ -1709,4 +1720,23 @@ pub(crate) fn speculate_check(env: &Environment, d: &Obj) -> bool {
     let v = check_caught(env, d, None);
     DEPTH_LIMIT.with(|c| c.set(None));
     matches!(v, Verdict::Accept)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// spec 014 FR15: the fast kernel decides unless `SLEAN_KERNEL=ref` or, without
+    /// `SLEAN_KERNEL=nbe`, `SLEAN_FAST_KERNEL_CHECK=1`.
+    #[test]
+    fn the_fast_kernel_is_the_default() {
+        assert_eq!(mode_from(None, None), Mode::Nbe);
+        assert_eq!(mode_from(Some("nbe"), None), Mode::Nbe);
+        assert_eq!(mode_from(Some(""), None), Mode::Nbe);
+        assert_eq!(mode_from(Some("ref"), None), Mode::Off);
+        assert_eq!(mode_from(Some("ref"), Some("1")), Mode::Off);
+        assert_eq!(mode_from(None, Some("1")), Mode::Shadow);
+        assert_eq!(mode_from(Some("nbe"), Some("1")), Mode::Nbe);
+        assert_eq!(mode_from(None, Some("0")), Mode::Nbe);
+    }
 }

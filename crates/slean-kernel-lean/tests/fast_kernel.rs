@@ -45,7 +45,8 @@ fn kernel_errors(out: &str) -> Vec<String> {
 /// elaborator adds beside the reference and agrees with it on each (accepted and rejected ones
 /// alike), logging no disagreement, no panic and no inductive block whose generated constants
 /// differ from the reference's (binder names included: `FkList`'s are hygienic); with
-/// `SLEAN_KERNEL=nbe`, its verdicts are the elaborator's, inductive blocks added with the
+/// `SLEAN_KERNEL=nbe` and by default, its verdicts are the elaborator's (the output the reference
+/// kernel's, `SLEAN_KERNEL=ref`, messages included), inductive blocks added with the
 /// constants it generates: the same declarations are rejected as with the reference kernel.
 #[test]
 fn the_fast_kernel_checks_add_decl() {
@@ -87,7 +88,8 @@ fn the_fast_kernel_checks_add_decl() {
     ] {
         assert!(text.contains(line), "no `{line}` in the log:\n{text}");
     }
-    let reference = kernel_errors(&run(&lean, ADD_DECL, &[]));
+    let ref_out = run(&lean, ADD_DECL, &[("SLEAN_KERNEL", "ref".into())]);
+    let reference = kernel_errors(&ref_out);
     assert_eq!(
         reference.len(),
         4,
@@ -100,6 +102,12 @@ fn the_fast_kernel_checks_add_decl() {
     );
     let nbe = run(&lean, ADD_DECL, &[("SLEAN_KERNEL", "nbe".into())]);
     assert_eq!(kernel_errors(&nbe), reference, "{nbe}");
+    // The default is the fast kernel, and its output, messages included, the reference's.
+    assert_eq!(
+        run(&lean, ADD_DECL, &[]),
+        ref_out,
+        "the default kernel's output"
+    );
 }
 
 /// spec 014 FR15: the quotient package. With `SLEAN_FAST_KERNEL_CHECK=1`, the four constants the

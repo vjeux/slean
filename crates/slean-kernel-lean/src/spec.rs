@@ -928,7 +928,7 @@ fn speculate(job: &Job) -> Result<Spec, Why> {
     RECORDER.with(|r| *r.borrow_mut() = Recorder::default());
     RECORDING.with(|r| r.set(true));
     let hb0 = heartbeats();
-    // Under `SLEAN_KERNEL=nbe` the speculation is slean-kernel's check (spec 014 FR15), its
+    // With the fast kernel deciding, the speculation is slean-kernel's check (spec 014 FR15), its
     // lookups recorded the same way; a verdict other than acceptance leaves the real check to run.
     let r = if crate::nbe_bridge::mode() == crate::nbe_bridge::Mode::Nbe {
         crate::nbe_bridge::speculate_check(&env, &slot.decl.get()).then_some(Ok(()))

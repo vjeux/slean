@@ -315,6 +315,11 @@ mod tests {
         let extra = crate::corpus::item_slean_env("tests/lake/tests/precompileLink");
         assert_eq!(extra, &[("SLEAN_PRECOMPILE_CLANG", "1")]);
         assert!(crate::corpus::item_slean_env("tests/elab/1234.lean").is_empty());
+        // spec 013 FR4: slean's test pinning the reference kernel's heartbeats runs on it.
+        assert_eq!(
+            crate::corpus::item_slean_env("tests/lean/elab/kernel_speculation.lean"),
+            &[("SLEAN_KERNEL", "ref")]
+        );
         // spec 040 FR53: the items asserting `.olean` files also get SLEAN_OLEAN=1.
         assert_eq!(
             crate::corpus::item_slean_env("tests/lake/tests/copyDep"),
