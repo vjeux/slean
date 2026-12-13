@@ -258,6 +258,12 @@ pub fn descr_is_pure(descr: &Obj) -> bool {
     lazy_descrs().lock().unwrap().contains(&descr_name(descr))
 }
 
+/// Whether `s`, a state's `state` of a pure scoped extension, is lazy.
+#[inline]
+pub fn is_lazy_scoped(s: &Obj) -> bool {
+    s.tag() == Some(THUNK_TAG)
+}
+
 /// `σ`, a state's `state` of a pure scoped extension, with a lazy one forced.
 #[inline]
 pub fn force_scoped(s: Obj) -> Obj {

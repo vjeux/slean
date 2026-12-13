@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 0a8e2cc7e51e4a09
+//! ports.txt fingerprint: 65e5ff5aea18fc61
 
 lean_obj::export! {
     module lean_adddecl = "Lean.AddDecl";
@@ -2110,17 +2110,17 @@ lean_obj::export! {
     port "Lean.Kernel.Exception.ctorElim._redArg" = crate::derived::lean_kernel_exception_ctor_elim_red_arg {
         fn l_Lean_Kernel_Exception_ctorElim___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
     }
-    port "_private.Lean.Environment.0.Lean.EnvExtension.getStateUnsafe" = crate::environment::get_state_unsafe {
+    port "_private.Lean.Environment.0.Lean.EnvExtension.getStateUnsafe" = crate::environment::get_state_unsafe_export {
         fn l___private_Lean_Environment_0__Lean_EnvExtension_getStateUnsafe(x0: _ O, x1: &lean_types::init::prelude::Inhabited<lean_obj::Obj>, x2: &lean_types::lean::environment::EnvExtension<lean_obj::Obj>, x3: lean_types::lean::environment::LeanEnvironment, x4: &lean_types::lean::environment::AsyncMode, x5: lean_types::init::prelude::Name, x6: bool) -> lean_obj::Obj;
         boxed l___private_Lean_Environment_0__Lean_EnvExtension_getStateUnsafe___boxed;
         red_arg l___private_Lean_Environment_0__Lean_EnvExtension_getStateUnsafe___redArg(x1 borrowed, x2 borrowed, x3, x4 borrowed, x5, x6) boxed l___private_Lean_Environment_0__Lean_EnvExtension_getStateUnsafe___redArg___boxed;
     }
-    port "_private.Lean.Environment.0.Lean.EnvExtension.modifyStateCore" = crate::environment::modify_state_core {
+    port "_private.Lean.Environment.0.Lean.EnvExtension.modifyStateCore" = crate::environment::modify_state_core_export {
         fn l___private_Lean_Environment_0__Lean_EnvExtension_modifyStateCore(x0: _ O, x1: lean_types::lean::environment::EnvExtension<lean_obj::Obj>, x2: lean_types::lean::environment::LeanEnvironment, x3: lean_obj::Obj, x4: &lean_types::lean::environment::AsyncMode, x5: lean_types::init::prelude::Name, x6: bool) -> lean_types::lean::environment::LeanEnvironment;
         boxed l___private_Lean_Environment_0__Lean_EnvExtension_modifyStateCore___boxed;
         red_arg l___private_Lean_Environment_0__Lean_EnvExtension_modifyStateCore___redArg(x1, x2, x3, x4 borrowed, x5, x6) boxed l___private_Lean_Environment_0__Lean_EnvExtension_modifyStateCore___redArg___boxed;
     }
-    port "_private.Lean.Environment.0.Lean.EnvExtension.modifyStateImpl" = crate::environment::modify_state_impl_entry {
+    port "_private.Lean.Environment.0.Lean.EnvExtension.modifyStateImpl" = crate::environment::modify_state_impl_entry_export {
         fn l___private_Lean_Environment_0__Lean_EnvExtension_modifyStateImpl(x0: _ O, x1: &lean_types::lean::environment::EnvExtension<lean_obj::Obj>, x2: lean_obj::LArray<lean_obj::Obj>, x3: lean_obj::Obj) -> lean_obj::LArray<lean_obj::Obj>;
         boxed l___private_Lean_Environment_0__Lean_EnvExtension_modifyStateImpl___boxed;
         red_arg l___private_Lean_Environment_0__Lean_EnvExtension_modifyStateImpl___redArg(x1 borrowed, x2, x3) boxed l___private_Lean_Environment_0__Lean_EnvExtension_modifyStateImpl___redArg___boxed;
@@ -2342,7 +2342,7 @@ lean_obj::export! {
         boxed l_Lean_PersistentEnvExtension_getModuleIREntries___boxed;
         red_arg l_Lean_PersistentEnvExtension_getModuleIREntries___redArg(x3, x4 borrowed, x5 borrowed, x6 borrowed) boxed l_Lean_PersistentEnvExtension_getModuleIREntries___redArg___boxed;
     }
-    port "Lean.PersistentEnvExtension.getState" = crate::environment::persistent_get_state {
+    port "Lean.PersistentEnvExtension.getState" = crate::environment::persistent_get_state_export {
         fn l_Lean_PersistentEnvExtension_getState(x0: _ O, x1: _ O, x2: _ O, x3: lean_types::init::prelude::Inhabited<lean_obj::Obj>, x4: &lean_types::lean::environment::PersistentEnvExtension<lean_obj::Obj, lean_obj::Obj, lean_obj::Obj>, x5: lean_types::lean::environment::LeanEnvironment, x6: &lean_types::lean::environment::AsyncMode, x7: lean_types::init::prelude::Name, x8: bool) -> lean_obj::Obj;
         boxed l_Lean_PersistentEnvExtension_getState___boxed;
         red_arg l_Lean_PersistentEnvExtension_getState___redArg(x3, x4 borrowed, x5, x6 borrowed, x7, x8) boxed l_Lean_PersistentEnvExtension_getState___redArg___boxed;
@@ -2493,7 +2493,7 @@ lean_obj::export! {
         fn l_Lean_Environment_hasUnsafe(x0: lean_types::lean::environment::LeanEnvironment, x1: &lean_types::lean::expr::Expr) -> bool;
         boxed l_Lean_Environment_hasUnsafe___boxed;
     }
-    port "Lean.EnvExtension.modifyState" = crate::environment::env_ext_modify_state {
+    port "Lean.EnvExtension.modifyState" = crate::environment::env_ext_modify_state_export {
         fn l_Lean_EnvExtension_modifyState(x0: _ O, x1: lean_types::lean::environment::EnvExtension<lean_obj::Obj>, x2: lean_types::lean::environment::LeanEnvironment, x3: lean_obj::Obj, x4: &lean_types::lean::environment::AsyncMode, x5: lean_types::init::prelude::Name, x6: bool, x7: lean_types::lean::environment::WriteLog) -> lean_types::lean::environment::LeanEnvironment;
         boxed l_Lean_EnvExtension_modifyState___boxed;
         red_arg l_Lean_EnvExtension_modifyState___redArg(x1, x2, x3, x4 borrowed, x5, x6, x7) boxed l_Lean_EnvExtension_modifyState___redArg___boxed;
@@ -2526,7 +2526,7 @@ lean_obj::export! {
         fn l___private_Lean_Environment_0__Lean_Environment_findAsyncConst_x3f(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name, x2: bool) -> lean_types::Option<lean_types::lean::environment::AsyncConst>;
         boxed l___private_Lean_Environment_0__Lean_Environment_findAsyncConst_x3f___boxed;
     }
-    port "Lean.PersistentEnvExtension.modifyState" = crate::environment::persistent_modify_state {
+    port "Lean.PersistentEnvExtension.modifyState" = crate::environment::persistent_modify_state_export {
         fn l_Lean_PersistentEnvExtension_modifyState(x0: _ O, x1: _ O, x2: _ O, x3: lean_types::lean::environment::PersistentEnvExtension<lean_obj::Obj, lean_obj::Obj, lean_obj::Obj>, x4: lean_types::lean::environment::LeanEnvironment, x5: lean_obj::Obj, x6: &lean_types::lean::environment::AsyncMode, x7: lean_types::init::prelude::Name, x8: bool, x9: lean_types::lean::environment::WriteLog) -> lean_types::lean::environment::LeanEnvironment;
         boxed l_Lean_PersistentEnvExtension_modifyState___boxed;
         red_arg l_Lean_PersistentEnvExtension_modifyState___redArg(x3, x4, x5, x6 borrowed, x7, x8, x9) boxed l_Lean_PersistentEnvExtension_modifyState___redArg___boxed;

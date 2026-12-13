@@ -534,6 +534,36 @@ pub fn modify_state(ext: Ext, env: LeanEnvironment, f: Obj) -> LeanEnvironment {
     )
 }
 
+/// spec 017 FR23: `s`, a pure scoped extension's state stack, with every lazy `state` forced: what
+/// Lean code reading the stack itself sees (through `PersistentEnvExtension.getState` or
+/// `modifyState`, or `EnvExtension`'s, rather than ScopedEnvExtension's functions, which force the
+/// top state themselves), the reference holding computed states there. A stack without a lazy
+/// state is returned as it is.
+pub fn force_lazy_states(s: Obj) -> Obj {
+    let stack = Stack::from_obj(s);
+    if !stack
+        .state_stack()
+        .iter()
+        .any(|st| crate::lazy_import::is_lazy_scoped(st.state()))
+    {
+        return stack.into_obj();
+    }
+    let (stack, states): (Stack, List<State<Obj>>) = take_field(stack, 0);
+    let forced: Vec<State<Obj>> = states
+        .iter()
+        .map(|st| {
+            let st = st.clone();
+            if crate::lazy_import::is_lazy_scoped(st.state()) {
+                let (st, state): (State<Obj>, Obj) = take_field(st, 0);
+                st.with_state(crate::lazy_import::force_scoped(state))
+            } else {
+                st
+            }
+        })
+        .collect();
+    stack.with_state_stack(List::from_vec(forced)).into_obj()
+}
+
 /// `addImportedFn descr as`: the initial state with the imported global entries added (each
 /// through `ofOLeanEntry` in `ImportM`), the scoped ones collected by namespace, then
 /// `finalizeImport`; one state on the stack.

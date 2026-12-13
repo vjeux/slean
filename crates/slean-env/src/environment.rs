@@ -4700,6 +4700,148 @@ pub fn modify_state_impl_entry(ext: &EnvExtension<Obj>, exts: LArray<Obj>, f: Ob
     modify_state_impl_port(ext, exts, |s| Closure::cast_ref(&f).apply1(s))
 }
 
+/// spec 017 FR23: whether the extension with index `idx` may hold a pure scoped extension's lazy
+/// states.
+fn scoped_lazy(idx: &Nat) -> bool {
+    idx.to_u64()
+        .is_some_and(|i| crate::lazy_import::scoped_may_be_lazy(i as usize))
+}
+
+/// An extension's state `s`, a persistent extension's `{ importedEntries, state }`, with a pure
+/// scoped extension's lazy states forced.
+fn forced_slot(s: Obj) -> Obj {
+    use lean_types::lean::environment::{
+        PersistentEnvExtensionState, PersistentEnvExtensionStateApi,
+    };
+    let p = PersistentEnvExtensionState::<Obj, Obj>::from_obj(s);
+    let state = p.state().clone();
+    p.with_state(crate::scoped_env_extension::force_lazy_states(state))
+        .into_obj()
+}
+
+/// `f` on a state `force` gives first.
+fn forcing(f: Obj, force: fn(Obj) -> Obj) -> Obj {
+    Closure::from_fn_with(vec![f], 1, move |caps, mut args| {
+        let s = args.pop().expect("one argument");
+        Closure::cast_ref(&caps[0]).apply1(force(s))
+    })
+    .into_obj()
+}
+
+// spec 017 FR23: the entry points Lean code calls (the exports), which hand an extension's whole
+// state to it, with a pure scoped extension's lazy states forced first: Lean code may read a
+// scoped extension's state stack itself (`ext.ext.modifyState env fun st => match st.stateStack
+// with | top :: _ => … top.state …`), and must find the state the reference computed at import
+// there, not the thunk standing for it. slean's own functions call the functions they wrap, so
+// scope operations still copy lazy states without forcing them.
+
+/// `EnvExtension.getStateUnsafe` for Lean code ([`get_state_unsafe`], lazy states forced).
+pub fn get_state_unsafe_export(
+    inst: &Inhabited<Obj>,
+    ext: &EnvExtension<Obj>,
+    env: LeanEnvironment,
+    async_mode: &AsyncMode,
+    async_decl: Name,
+    gen_recorded: bool,
+) -> Obj {
+    let s = get_state_unsafe(inst, ext, env, async_mode, async_decl, gen_recorded);
+    if scoped_lazy(ext.idx()) {
+        forced_slot(s)
+    } else {
+        s
+    }
+}
+
+/// `EnvExtension.modifyStateCore` for Lean code ([`modify_state_core`], `f` given lazy states
+/// forced).
+pub fn modify_state_core_export(
+    ext: EnvExtension<Obj>,
+    env: LeanEnvironment,
+    f: Obj,
+    async_mode: &AsyncMode,
+    async_decl: Name,
+    bump_gen: bool,
+) -> LeanEnvironment {
+    let f = if scoped_lazy(ext.idx()) {
+        forcing(f, forced_slot)
+    } else {
+        f
+    };
+    modify_state_core(ext, env, f, async_mode, async_decl, bump_gen)
+}
+
+/// `EnvExtension.modifyStateImpl` for Lean code ([`modify_state_impl_entry`], `f` given lazy
+/// states forced).
+pub fn modify_state_impl_entry_export(
+    ext: &EnvExtension<Obj>,
+    exts: LArray<Obj>,
+    f: Obj,
+) -> LArray<Obj> {
+    let f = if scoped_lazy(ext.idx()) {
+        forcing(f, forced_slot)
+    } else {
+        f
+    };
+    modify_state_impl_entry(ext, exts, f)
+}
+
+/// `EnvExtension.modifyState` for Lean code ([`env_ext_modify_state`], `f` given lazy states
+/// forced).
+pub fn env_ext_modify_state_export(
+    ext: EnvExtension<Obj>,
+    env: LeanEnvironment,
+    f: Obj,
+    async_mode: &AsyncMode,
+    async_decl: Name,
+    bump_gen: bool,
+    log: lean_types::lean::environment::WriteLog,
+) -> LeanEnvironment {
+    let f = if scoped_lazy(ext.idx()) {
+        forcing(f, forced_slot)
+    } else {
+        f
+    };
+    env_ext_modify_state(ext, env, f, async_mode, async_decl, bump_gen, log)
+}
+
+/// `PersistentEnvExtension.getState` for Lean code ([`persistent_get_state`], lazy states
+/// forced).
+pub fn persistent_get_state_export(
+    inst: Inhabited<Obj>,
+    ext: &PersistentEnvExtension<Obj, Obj, Obj>,
+    env: LeanEnvironment,
+    async_mode: &AsyncMode,
+    async_decl: Name,
+    gen_recorded: bool,
+) -> Obj {
+    let lazy = scoped_lazy(ext.to_env_extension().idx());
+    let s = persistent_get_state(inst, ext, env, async_mode, async_decl, gen_recorded);
+    if lazy {
+        crate::scoped_env_extension::force_lazy_states(s)
+    } else {
+        s
+    }
+}
+
+/// `PersistentEnvExtension.modifyState` for Lean code ([`persistent_modify_state`], `f` given lazy
+/// states forced).
+pub fn persistent_modify_state_export(
+    ext: PersistentEnvExtension<Obj, Obj, Obj>,
+    env: LeanEnvironment,
+    f: Obj,
+    async_mode: &AsyncMode,
+    async_decl: Name,
+    bump_gen: bool,
+    log: lean_types::lean::environment::WriteLog,
+) -> LeanEnvironment {
+    let f = if scoped_lazy(ext.to_env_extension().idx()) {
+        forcing(f, crate::scoped_env_extension::force_lazy_states)
+    } else {
+        f
+    };
+    persistent_modify_state(ext, env, f, async_mode, async_decl, bump_gen, log)
+}
+
 /// `dyn.get? AsyncConsts |>.getD default` (Lean source: src/Init/Dynamic.lean's `Dynamic.get?Impl`):
 /// the value when the `Dynamic`'s type name is `AsyncConsts`'s.
 fn async_consts_of_dynamic(dynamic: &Obj) -> AsyncConsts {
