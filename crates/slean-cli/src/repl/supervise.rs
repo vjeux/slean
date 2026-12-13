@@ -15,7 +15,7 @@
 use std::collections::VecDeque;
 use std::io::{BufRead, BufReader, Write};
 use std::os::unix::process::ExitStatusExt as _;
-use std::process::{Child, ChildStdin, Command, ExitStatus, Stdio};
+use std::process::{Child, Command, ExitStatus, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, mpsc};
 
@@ -59,15 +59,131 @@ enum Event {
     WorkerEnd(u64),
 }
 
+/// What a worker is: a process of the session's own, or a session of a shared server
+/// (`SLEAN_REPL_SERVER=SOCKET`, `slean repl --serve`), which tells how the session ended in a
+/// last line.
+enum Backend {
+    Process {
+        child: Arc<Mutex<Child>>,
+        pid: u32,
+    },
+    Server {
+        stream: std::os::unix::net::UnixStream,
+        end: Arc<Mutex<Option<(i32, Option<String>)>>>,
+        ended: mpsc::Receiver<()>,
+    },
+}
+
 struct Worker {
-    child: Arc<Mutex<Child>>,
-    pid: u32,
-    stdin: Option<ChildStdin>,
+    backend: Backend,
+    stdin: Option<Box<dyn Write + Send>>,
     generation: u64,
+}
+
+/// The shared server's socket, when sessions go to one (`SLEAN_REPL_SERVER`).
+fn server_socket() -> Option<std::path::PathBuf> {
+    std::env::var_os("SLEAN_REPL_SERVER")
+        .filter(|s| !s.is_empty())
+        .map(std::path::PathBuf::from)
+}
+
+/// A connection to the shared server at `sock`, starting one there (`slean repl --serve`, left
+/// running for the next clients) when none answers.
+fn connect_or_start(sock: &std::path::Path) -> Result<std::os::unix::net::UnixStream, String> {
+    use std::os::unix::net::UnixStream;
+    if let Ok(s) = UnixStream::connect(sock) {
+        return Ok(s);
+    }
+    let exe = std::env::current_exe().map_err(|e| format!("slean repl: {e}"))?;
+    Command::new(exe)
+        .args(["repl", "--serve"])
+        .arg(sock)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .map_err(|e| {
+            format!(
+                "slean repl: cannot start a server at {}: {e}",
+                sock.display()
+            )
+        })?;
+    let started = std::time::Instant::now();
+    loop {
+        match UnixStream::connect(sock) {
+            Ok(s) => return Ok(s),
+            Err(e) if started.elapsed() > std::time::Duration::from_secs(60) => {
+                return Err(format!(
+                    "slean repl: SLEAN_REPL_SERVER={}: {e}",
+                    sock.display()
+                ));
+            }
+            Err(_) => std::thread::sleep(std::time::Duration::from_millis(20)),
+        }
+    }
+}
+
+/// Reads a worker's responses (the lines up to a blank one) as events, and its end: the end of
+/// its output, or the server's last line (recorded in `end`).
+fn read_responses(
+    output: impl std::io::Read + Send + 'static,
+    generation: u64,
+    tx: mpsc::Sender<Event>,
+    end: Option<(Arc<Mutex<Option<(i32, Option<String>)>>>, mpsc::Sender<()>)>,
+) {
+    std::thread::spawn(move || {
+        let mut r = BufReader::new(output);
+        let mut response = String::new();
+        loop {
+            let mut line = String::new();
+            let n = r.read_line(&mut line).unwrap_or(0);
+            let last = (n == 0)
+                .then_some(None)
+                .or_else(|| super::serve::parse_end(&line).map(Some));
+            if let Some(last) = last {
+                if let Some((slot, done)) = &end {
+                    *slot.lock().unwrap_or_else(|e| e.into_inner()) =
+                        Some(last.unwrap_or((
+                            1,
+                            Some("slean repl: the server ended the session".into()),
+                        )));
+                    let _ = done.send(());
+                }
+                let _ = tx.send(Event::WorkerEnd(generation));
+                return;
+            }
+            let blank = line == "\n";
+            response.push_str(&line);
+            if blank {
+                let r = std::mem::take(&mut response);
+                if tx.send(Event::Response(generation, r)).is_err() {
+                    return;
+                }
+            }
+        }
+    });
 }
 
 impl Worker {
     fn spawn(args: &[String], generation: u64, tx: &mpsc::Sender<Event>) -> Result<Worker, String> {
+        if let Some(sock) = server_socket() {
+            let stream = connect_or_start(&sock)?;
+            // This process's directory, against which the server finds the files requests name.
+            let cwd = std::env::current_dir().map_err(|e| e.to_string())?;
+            (&stream)
+                .write_all(format!("{}cwd {}\n", super::serve::END_MARK, cwd.display()).as_bytes())
+                .map_err(|e| format!("slean repl: SLEAN_REPL_SERVER: {e}"))?;
+            let output = stream.try_clone().map_err(|e| e.to_string())?;
+            let input = stream.try_clone().map_err(|e| e.to_string())?;
+            let end = Arc::new(Mutex::new(None));
+            let (done, ended) = mpsc::channel();
+            read_responses(output, generation, tx.clone(), Some((end.clone(), done)));
+            return Ok(Worker {
+                backend: Backend::Server { stream, end, ended },
+                stdin: Some(Box::new(input)),
+                generation,
+            });
+        }
         let exe = std::env::current_exe().map_err(|e| format!("slean repl: {e}"))?;
         let mut child = Command::new(exe)
             .arg("repl")
@@ -83,36 +199,28 @@ impl Worker {
             .stdout
             .take()
             .ok_or("slean repl: worker without stdout")?;
-        let tx = tx.clone();
-        std::thread::spawn(move || {
-            let mut r = BufReader::new(stdout);
-            let mut response = String::new();
-            loop {
-                let mut line = String::new();
-                match r.read_line(&mut line) {
-                    Ok(0) | Err(_) => {
-                        let _ = tx.send(Event::WorkerEnd(generation));
-                        return;
-                    }
-                    Ok(_) => {
-                        let blank = line == "\n";
-                        response.push_str(&line);
-                        if blank {
-                            let r = std::mem::take(&mut response);
-                            if tx.send(Event::Response(generation, r)).is_err() {
-                                return;
-                            }
-                        }
-                    }
-                }
-            }
-        });
+        read_responses(stdout, generation, tx.clone(), None);
         Ok(Worker {
-            pid: child.id(),
-            child: Arc::new(Mutex::new(child)),
-            stdin,
+            backend: Backend::Process {
+                pid: child.id(),
+                child: Arc::new(Mutex::new(child)),
+            },
+            stdin: stdin.map(|s| Box::new(s) as Box<dyn Write + Send>),
             generation,
         })
+    }
+
+    /// Whether the session runs in a shared server (no process of its own to isolate in).
+    fn shared(&self) -> bool {
+        matches!(self.backend, Backend::Server { .. })
+    }
+
+    /// Ends the worker's input (a server session's write side).
+    fn close_input(&mut self) {
+        drop(self.stdin.take());
+        if let Backend::Server { stream, .. } = &self.backend {
+            let _ = stream.shutdown(std::net::Shutdown::Write);
+        }
     }
 
     /// Writes a request; false when the worker no longer reads.
@@ -127,26 +235,42 @@ impl Worker {
             .is_ok();
         if ends {
             // The input ended there: so does the worker's.
-            drop(self.stdin.take());
+            self.close_input();
         }
         ok
     }
 
-    /// Ends the worker's input and waits for it.
+    /// Ends the worker's input and waits for it: a process's status, or the one a server session
+    /// tells (reporting its uncaught exception on stderr, as the process would have).
     fn finish(&mut self) -> Option<ExitStatus> {
-        drop(self.stdin.take());
-        self.child
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .wait()
-            .ok()
+        self.close_input();
+        match &self.backend {
+            Backend::Process { child, .. } => {
+                child.lock().unwrap_or_else(|e| e.into_inner()).wait().ok()
+            }
+            Backend::Server { end, ended, .. } => {
+                let _ = ended.recv();
+                let (code, msg) = end
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .clone()
+                    .unwrap_or((1, None));
+                if let Some(m) = msg {
+                    eprintln!("uncaught exception: {m}");
+                }
+                Some(ExitStatus::from_raw((code & 0xff) << 8))
+            }
+        }
     }
 
     /// Kills the worker if its private memory goes over `limit_kb` before `done` is set; the flag
     /// it raises then.
     fn watch_memory(&self, limit_kb: u64, done: Arc<AtomicBool>) -> Arc<AtomicBool> {
         let over = Arc::new(AtomicBool::new(false));
-        let (o, child, pid) = (over.clone(), self.child.clone(), self.pid);
+        let Backend::Process { child, pid } = &self.backend else {
+            return over;
+        };
+        let (o, child, pid) = (over.clone(), child.clone(), *pid);
         std::thread::spawn(move || {
             while !done.load(Ordering::SeqCst) {
                 if crate::verify_batch::rss_anon_kb(pid).is_some_and(|kb| kb > limit_kb) {
@@ -396,6 +520,17 @@ impl<'a> Front<'a> {
     /// worker ends the session: `Some(exit code)`.
     fn run_alone(&mut self, q: Query) -> Result<Option<i32>, String> {
         let (isolated, limit_mb) = isolation(&q.text());
+        if isolated && self.worker.shared() {
+            // A shared server has no process of this session's own to isolate the request in.
+            print(&format!(
+                "{{\"message\":\n {}}}\n\n",
+                serde_json::Value::from(
+                    "slean: `isolate` and `memoryLimitMb` need a worker process of the session's \
+                     own, not a shared server (SLEAN_REPL_SERVER)"
+                )
+            ));
+            return Ok(None);
+        }
         match self.alone(&q, limit_mb)? {
             Alone::Answered(r) => {
                 print(&r);

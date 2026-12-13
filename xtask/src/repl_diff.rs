@@ -26,7 +26,8 @@ pub const USAGE: &str = "\
       PATH), outputs compared byte for byte: the reference suite (DIR/test/*.in, run in DIR),
       the generated inputs (each in a fresh directory), pickles written by each side and read by
       each (FR3), slean's extensions against the requests they stand for (`--suites extensions`;
-      FR7, FR8: a batch against its items one by one), and recorded sessions (DIR2/*.in, with
+      FR7, FR8: a batch against its items one by one), the generated inputs again through
+      clients of one `slean repl --serve` (`--suites served`, FR6), and recorded sessions (DIR2/*.in, with
       --sessions DIR2). Fails on any difference; outputs under OUT (default
       $TMPDIR/slean-repl-diff).
   repl inputs --out DIR
@@ -310,6 +311,7 @@ pub fn run_suite(
     inputs: &[(String, PathBuf, CwdFor, Option<PathBuf>)],
     out: &Path,
     timeout_s: u64,
+    candidate_env: &[(&str, &str)],
 ) -> Result<Vec<Row>, String> {
     let mut rows = vec![];
     for (name, input, cwd, expected) in inputs {
@@ -331,7 +333,12 @@ pub fn run_suite(
                     d
                 }
             };
-            exits.push(run_one(side, &wd, cmd, input, &o, timeout_s, RUN_ENV)?);
+            let env = if label == "candidate" {
+                candidate_env
+            } else {
+                RUN_ENV
+            };
+            exits.push(run_one(side, &wd, cmd, input, &o, timeout_s, env)?);
             outputs.push(std::fs::read(&o).map_err(|e| e.to_string())?);
         }
         let reference_as_expected = match expected {
@@ -516,6 +523,10 @@ fn diff(a: &crate::util::Args, out: &Path) -> Result<(), String> {
             rows.extend(extension_suite(&sides, out, timeout)?);
             continue;
         }
+        if suite == "served" {
+            rows.extend(served_suite(&sides, out, timeout)?);
+            continue;
+        }
         let inputs: Vec<(String, PathBuf, CwdFor, Option<PathBuf>)> = match suite.as_str() {
             "reference" => {
                 let dir = repl.join("test");
@@ -563,11 +574,11 @@ fn diff(a: &crate::util::Args, out: &Path) -> Result<(), String> {
             }
             s => {
                 return Err(format!(
-                    "unknown suite {s} (reference, generated, sessions, pickles, extensions)"
+                    "unknown suite {s} (reference, generated, sessions, pickles, extensions, served)"
                 ));
             }
         };
-        rows.extend(run_suite(&sides, suite, &inputs, out, timeout)?);
+        rows.extend(run_suite(&sides, suite, &inputs, out, timeout, RUN_ENV)?);
     }
     for l in report(&rows) {
         println!("{l}");
@@ -635,7 +646,7 @@ mod tests {
             reference: mk("/bin/cat"),
             candidate: mk("/bin/cat"),
         };
-        let rows = run_suite(&same, "t", &inputs, &d.join("o1"), 30).unwrap();
+        let rows = run_suite(&same, "t", &inputs, &d.join("o1"), 30, RUN_ENV).unwrap();
         assert!(rows[0].identical);
         let tac = Path::new("/usr/bin/tac");
         if tac.exists() {
@@ -643,7 +654,7 @@ mod tests {
                 reference: mk("/bin/cat"),
                 candidate: mk("/usr/bin/tac"),
             };
-            let rows = run_suite(&different, "t", &inputs, &d.join("o2"), 30).unwrap();
+            let rows = run_suite(&different, "t", &inputs, &d.join("o2"), 30, RUN_ENV).unwrap();
             assert!(!rows[0].identical);
             assert!(report(&rows)[0].starts_with("t/x: DIFFER"));
         }
@@ -1242,4 +1253,58 @@ fn crash_rows(sides: &Sides, dir: &Path, timeout_s: u64) -> Result<Vec<Row>, Str
         r.get(3).is_some() && r.get(3) == c.get(6),
     );
     Ok(rows)
+}
+
+/// spec 034 FR6: the generated inputs through clients of one `slean repl --serve` (each a session
+/// of the same process, sharing its header cache), against the reference's processes. The input
+/// that exits the process (`process-exit`) is left out: in a shared server it ends every session.
+fn served_suite(sides: &Sides, out: &Path, timeout_s: u64) -> Result<Vec<Row>, String> {
+    let (cs, cc) = &sides.candidate;
+    let dir = out.join("served-inputs");
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let sock = dir.join("server.sock");
+    let bin = cs.toolchain.join("bin");
+    let path = format!(
+        "{}:{}",
+        bin.display(),
+        std::env::var("PATH").unwrap_or_default()
+    );
+    let mut server = std::process::Command::new(&cc[0])
+        .args(["repl", "--serve"])
+        .arg(&sock)
+        .current_dir(&dir)
+        .env("PATH", path)
+        .env("LEAN_BACKTRACE", "0")
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+        .map_err(|e| format!("repl --serve: {e}"))?;
+    let t0 = std::time::Instant::now();
+    while std::os::unix::net::UnixStream::connect(&sock).is_err() {
+        if t0.elapsed() > std::time::Duration::from_secs(60) {
+            let _ = server.kill();
+            return Err("repl --serve: no socket after 60 s".into());
+        }
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+    let mut inputs = vec![];
+    for (name, content) in generated_inputs() {
+        if name == "process-exit" {
+            continue;
+        }
+        let f = dir.join(format!("{name}.in"));
+        std::fs::write(&f, content).map_err(|e| e.to_string())?;
+        inputs.push((name, f, CwdFor::Fresh, None));
+    }
+    let sock_s = sock.display().to_string();
+    let env: Vec<(&str, &str)> = RUN_ENV
+        .iter()
+        .copied()
+        .chain([("SLEAN_REPL_SERVER", sock_s.as_str())])
+        .collect();
+    let rows = run_suite(sides, "served", &inputs, out, timeout_s, &env);
+    let _ = server.kill();
+    let _ = server.wait();
+    rows
 }

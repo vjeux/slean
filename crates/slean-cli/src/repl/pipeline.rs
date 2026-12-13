@@ -151,21 +151,37 @@ fn try_start(
     Some(job)
 }
 
-fn print(j: &lean_types::lean::data::json::basic::Json) {
-    let mut out = std::io::stdout().lock();
+/// Where a session's responses go: the process's stdout, or a client's connection (`--serve`).
+pub type Out = Arc<Mutex<dyn Write + Send>>;
+
+fn print(out: &Out, j: &lean_types::lean::data::json::basic::Json) {
+    let mut out = out.lock().unwrap_or_else(|e| e.into_inner());
     let _ = writeln!(out, "{}", pretty(j));
     let _ = writeln!(out);
     let _ = out.flush();
 }
 
-/// The read-eval-print loop (`repl.loop`), with requests read ahead (spec 034 FR6).
+/// The read-eval-print loop (`repl.loop`) on the process's stdin and stdout.
 pub fn repl_loop(state: &mut State) -> Result<(), Uncaught> {
+    let out: Out = Arc::new(Mutex::new(std::io::stdout()));
+    session_loop(
+        state,
+        Box::new(std::io::BufReader::new(std::io::stdin())),
+        &out,
+    )
+}
+
+/// The read-eval-print loop of one session, with requests read ahead (spec 034 FR6).
+pub fn session_loop(
+    state: &mut State,
+    input: Box<dyn std::io::BufRead + Send>,
+    out: &Out,
+) -> Result<(), Uncaught> {
     let (tx, rx) = mpsc::channel::<Event>();
     {
         let tx = tx.clone();
         std::thread::spawn(move || {
-            let stdin = std::io::stdin();
-            let mut r = stdin.lock();
+            let mut r = input;
             loop {
                 match get_lines(&mut r) {
                     Ok(q) => {
@@ -260,7 +276,7 @@ pub fn repl_loop(state: &mut State) -> Result<(), Uncaught> {
                 }
                 Some(Outcome::Command(c)) => {
                     queue.pop_front();
-                    print(&command::emit_command(state, c.get())?);
+                    print(out, &command::emit_command(state, c.get())?);
                 }
                 Some(Outcome::Step(s)) => {
                     queue.pop_front();
@@ -268,7 +284,7 @@ pub fn repl_loop(state: &mut State) -> Result<(), Uncaught> {
                         Ok(j) => j,
                         Err(Uncaught(e)) => error_value(&format!("Lean error:\n{e}")),
                     };
-                    print(&j);
+                    print(out, &j);
                 }
             }
             continue;
@@ -276,6 +292,6 @@ pub fn repl_loop(state: &mut State) -> Result<(), Uncaught> {
         let input = front.input.take().expect("an entry not yet run");
         queue.pop_front();
         let j = run_input(state, input?)?;
-        print(&j);
+        print(out, &j);
     }
 }

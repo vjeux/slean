@@ -476,11 +476,21 @@ fn tree_pss_kb(root: u32) -> u64 {
 
 /// K processes of `side` each answering `import Mathlib` and a theorem, alive together: the sum
 /// of their trees' PSS, and the slowest one's time to that point.
-fn pool(side: &Side, k: usize, lean_path: &str, cwd: &Path) -> Result<(u64, f64), String> {
+fn pool(
+    side: &Side,
+    k: usize,
+    lean_path: &str,
+    cwd: &Path,
+    server: Option<&Path>,
+) -> Result<(u64, f64), String> {
     let started = Instant::now();
     let mut children = vec![];
     for _ in 0..k {
-        let mut child = Command::new(&side.argv[0])
+        let mut cmd = Command::new(&side.argv[0]);
+        if let Some(s) = server {
+            cmd.env("SLEAN_REPL_SERVER", s);
+        }
+        let mut child = cmd
             .args(&side.argv[1..])
             .current_dir(cwd)
             .env("LEAN_PATH", lean_path)
@@ -788,7 +798,7 @@ pub fn run(a: &crate::util::Args) -> Result<(), String> {
     if pool_k > 0 {
         let mut pools = serde_json::Map::new();
         for s in &sides {
-            let (pss, ready) = pool(s, pool_k, &lean_path, &cwd)?;
+            let (pss, ready) = pool(s, pool_k, &lean_path, &cwd, None)?;
             println!(
                 "pool of {pool_k} {:>9}: {:.2} GB PSS in all ({:.2} GB a process), ready in {:.1} s",
                 s.name,
@@ -801,6 +811,46 @@ pub fn run(a: &crate::util::Args) -> Result<(), String> {
                 serde_json::json!({"pss_kb": pss, "ready_s": ready}),
             );
         }
+        // The candidate's clients served by one process (`slean repl --serve`): the clients'
+        // trees and the server's.
+        let sock =
+            std::env::temp_dir().join(format!("slean-repl-bench-{}.sock", std::process::id()));
+        let mut server = Command::new(&sides[1].argv[0])
+            .args(["repl", "--serve"])
+            .arg(&sock)
+            .current_dir(&cwd)
+            .env("LEAN_PATH", &lean_path)
+            .env("PATH", sides[1].path())
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .map_err(|e| format!("repl --serve: {e}"))?;
+        let t0 = Instant::now();
+        while std::os::unix::net::UnixStream::connect(&sock).is_err() {
+            if t0.elapsed() > Duration::from_secs(60) {
+                let _ = server.kill();
+                return Err("repl --serve: no socket after 60 s".into());
+            }
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        let served = pool(&sides[1], pool_k, &lean_path, &cwd, Some(&sock));
+        let server_pss = tree_pss_kb(server.id());
+        let _ = server.kill();
+        let _ = server.wait();
+        let _ = std::fs::remove_file(&sock);
+        let (pss, ready) = served?;
+        let total = pss + server_pss;
+        println!(
+            "pool of {pool_k} slean clients of one `repl --serve`: {:.2} GB PSS in all (server {:.2} GB), ready in {:.1} s",
+            total as f64 / 1024.0 / 1024.0,
+            server_pss as f64 / 1024.0 / 1024.0,
+            ready
+        );
+        pools.insert(
+            "slean-served".into(),
+            serde_json::json!({"pss_kb": total, "server_pss_kb": server_pss, "ready_s": ready}),
+        );
         report.insert("pool".into(), serde_json::Value::Object(pools));
     }
     if let Some(f) = a.value("json") {
