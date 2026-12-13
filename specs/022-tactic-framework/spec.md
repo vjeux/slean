@@ -31,6 +31,7 @@ A tactic proof elaborated by slean behaves exactly as under Lean v4.36.0: the sa
 - **FR9 — Messages, info trees and snapshots.** Tactic blocks MUST produce the same messages in the same order, the same info trees and the same incremental snapshot tree as Lean, including the messages the framework moves into snapshot diagnostics (`evalSepTactics`, macro unfoldings recorded in `tacSnap?`).
 - **FR10 — Generic code through dictionaries.** A generic export MUST return, for every monad and instances (user-defined ones included), a computation that yields the same results and exceptions, leaves the same goals and assignments, and calls its function arguments the same number of times as Lean's compiled generic code. It MUST perform the same binds in the same order, since a user monad can tell them apart.
 - **FR12 — Registration.** Built-in tactic elaborators, macros, doc strings and declaration ranges MUST be registered in Lean's order with Lean's keys and declaration names, so that `getEntries` order and the `elaborator` names that `[no_fallback]`, incrementality and error messages see are Lean's.
+- **FR13 — Profiler categories.** A ported tactic function MUST run under the `profileitM` categories its original runs under (`librarySearch` for `exact?`/`apply?`'s search), so that `-Dprofiler=true` reports Lean's categories (their times aside), each with the time Lean attributes to it rather than to the enclosing `tactic execution`.
 
 ## Verification plan
 
@@ -47,6 +48,7 @@ A tactic proof elaborated by slean behaves exactly as under Lean v4.36.0: the sa
 | FR9 | `oracle slean-tests` (tests/lean/tactic/library_search_trace.lean: `Tactic.librarySearch` nodes classified by their result type, a closed goal printing ❌; tests/lean/tactic/messages_and_traces.lean: message order across snapshots, `Elab.step` traces, info trees); `oracle lean-tests` (server and interactive tests); TODO: `oracle edits` on tactic proofs | integration |
 | FR10 | `xtask tactic-selftest` (crates/slean-tactic/tests/lean/repeat.lean: `repeat'Core`, `repeat'`, `repeat1'` in `MetaM`, `TacticM` and `StateT Nat MetaM` with a user `MonadBacktrack`, side by side with the compiled originals) | integration |
 | FR12 | TODO: a test comparing the registration order of ported modules with Lean's | unit |
+| FR13 | `oracle slean-tests` (tests/lean/tactic/library_search_profiler.lean: `exact?` under `-Dprofiler=true` reports the `librarySearch` category) | integration |
 
 ## Decision log
 

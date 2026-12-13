@@ -483,51 +483,102 @@ pub fn library_search(
             Ok(m!(ty))
         },
         |m| {
-            // `{ allowSynthFailures := true }`.
-            let cfg = ApplyConfig::mk(ApplyNewGoals::NonDependentFirst, true, true, true);
-            let should_abort = mk_heartbeat_check(m, leave_percent)?;
-            let mut act = |m: &mut MetaM<'_>, cand: &Candidate| -> MetaResult<List<MVarId>> {
-                if should_abort(m)? {
-                    return abort_speculation();
-                }
-                library_search_lemma(m, &cfg, tactic, allow_failure, cand)
-            };
-            let find = Closure::from_monadic_fn::<MetaFamily>(1, |m, mut args| {
-                let ty = Expr::from_obj(args.pop().expect("one argument"));
-                lib_search_find_decls(m, ty)
-                    .map(|a| a.into_obj())
-                    .map_err(|e| e.into_obj())
-            })
-            .into_obj();
-            let candidates = library_search_symm(m, &find, goal)?;
-            let Some(results) = try_on_each(m, &mut act, &candidates, collect_all)? else {
-                return Ok(None);
-            };
-            let has_complete = results.iter().any(|(r, _)| r.iter().next().is_none());
-            if has_complete || (!collect_all && !results.is_empty()) || !include_star {
-                return Ok(Some(results));
-            }
-            let star_lemmas = get_star_lemmas(m)?;
-            if star_lemmas.is_empty() {
-                return Ok(Some(results));
-            }
-            let mctx = m.mctx();
-            let star_candidates: Vec<Candidate> = star_lemmas
-                .iter()
-                .map(|e| mk_candidate(goal, &mctx, e))
-                .collect();
-            match try_on_each(m, &mut act, &star_candidates, collect_all)? {
-                None => Ok(None),
-                Some(star_results) => {
-                    let mut all = results;
-                    all.extend(star_results);
-                    Ok(Some(all))
-                }
-            }
+            // `profileitM Exception "librarySearch" (← getOptions)`: with the profiler on, the
+            // search's time is reported under its own category, as in Lean.
+            use slean_core::rt::core_m::CoreOps as _;
+            let opts = m.inner().options().clone();
+            let (goal, tactic, allow_failure, leave_percent) = (
+                goal.clone(),
+                tactic.clone(),
+                allow_failure.clone(),
+                leave_percent.clone(),
+            );
+            let r = slean_meta::imports::profileit_meta(
+                m,
+                "librarySearch",
+                &opts,
+                Name::anonymous(),
+                move |m| {
+                    let r = library_search_core(
+                        m,
+                        &goal,
+                        &tactic,
+                        &allow_failure,
+                        &leave_percent,
+                        include_star,
+                        collect_all,
+                    )?;
+                    Ok(r.map(|v| {
+                        LArray::from_vec(
+                            v.into_iter()
+                                .map(|(goals, mctx)| Prod::new(goals, mctx))
+                                .collect::<Vec<_>>(),
+                        )
+                    }))
+                },
+            )?;
+            Ok(r.map(|a| {
+                a.iter()
+                    .map(|p| (p.fst().clone(), p.snd().clone()))
+                    .collect()
+            }))
         },
         true,
         "",
     )
+}
+
+/// `librarySearch'`'s body, under its trace node and `profileitM`.
+fn library_search_core(
+    m: &mut MetaM<'_>,
+    goal: &MVarId,
+    tactic: &Obj,
+    allow_failure: &Obj,
+    leave_percent: &Nat,
+    include_star: bool,
+    collect_all: bool,
+) -> MetaResult<Option<Vec<(List<MVarId>, MetavarContext)>>> {
+    // `{ allowSynthFailures := true }`.
+    let cfg = ApplyConfig::mk(ApplyNewGoals::NonDependentFirst, true, true, true);
+    let should_abort = mk_heartbeat_check(m, leave_percent)?;
+    let mut act = |m: &mut MetaM<'_>, cand: &Candidate| -> MetaResult<List<MVarId>> {
+        if should_abort(m)? {
+            return abort_speculation();
+        }
+        library_search_lemma(m, &cfg, tactic, allow_failure, cand)
+    };
+    let find = Closure::from_monadic_fn::<MetaFamily>(1, |m, mut args| {
+        let ty = Expr::from_obj(args.pop().expect("one argument"));
+        lib_search_find_decls(m, ty)
+            .map(|a| a.into_obj())
+            .map_err(|e| e.into_obj())
+    })
+    .into_obj();
+    let candidates = library_search_symm(m, &find, goal)?;
+    let Some(results) = try_on_each(m, &mut act, &candidates, collect_all)? else {
+        return Ok(None);
+    };
+    let has_complete = results.iter().any(|(r, _)| r.iter().next().is_none());
+    if has_complete || (!collect_all && !results.is_empty()) || !include_star {
+        return Ok(Some(results));
+    }
+    let star_lemmas = get_star_lemmas(m)?;
+    if star_lemmas.is_empty() {
+        return Ok(Some(results));
+    }
+    let mctx = m.mctx();
+    let star_candidates: Vec<Candidate> = star_lemmas
+        .iter()
+        .map(|e| mk_candidate(goal, &mctx, e))
+        .collect();
+    match try_on_each(m, &mut act, &star_candidates, collect_all)? {
+        None => Ok(None),
+        Some(star_results) => {
+            let mut all = results;
+            all.extend(star_results);
+            Ok(Some(all))
+        }
+    }
 }
 
 fn results_obj(
