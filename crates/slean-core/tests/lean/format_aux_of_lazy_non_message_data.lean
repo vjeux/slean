@@ -1,12 +1,10 @@
--- env: SLEAN_RUST=none
--- env: SLEAN_RUST=all
 import Lean
 /-!
-Test of `MessageData.formatAux`'s panic path (spec 040 FR41), run against the compiled original
-(`SLEAN_RUST=none`) and against slean-data's Rust form (the ports on). An `ofLazy` whose `Dynamic`
-is not a `MessageData` panics, and that message's format is `Format.nil`, which the enclosing
-formats go on with. The Rust form used to run its own original there, which the all-Rust binary
-does not have.
+Test of `MessageData.formatAux`'s panic path (spec 040 FR41) on slean-data's Rust form (the
+expectations are the compiled original's, which the file also ran against while the hybrid build
+linked it). An `ofLazy` whose `Dynamic` is not a `MessageData` panics, and that message's format
+is `Format.nil`, which the enclosing formats go on with. The Rust form used to run its own
+original there, which the all-Rust binary does not have.
 -/
 open Lean
 

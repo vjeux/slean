@@ -1,13 +1,11 @@
--- env: SLEAN_RUST=none
--- env: SLEAN_RUST=all
 import Lean
 /-!
-Test of the instance-generic `Lean.logAt` (spec 021 FR17), run against the compiled original
-(`SLEAN_RUST=none`) and against the shared layer's Rust form (the ports on). `logWith` takes the
-instance dictionaries as parameters and is never specialized, so the call to `logAt` stays the
-generic one. A warning logged while `getOptions` (the first of `MonadOptions`' two fields) says
-`warningAsError` must be logged as an error; the unrestricted read (the second field, here without
-the option) must not be the one consulted.
+Test of the instance-generic `Lean.logAt` (spec 021 FR17) on the shared layer's Rust form (the
+expectation is the compiled original's, which the file also ran against while the hybrid build
+linked it). `logWith` takes the instance dictionaries as parameters and is never specialized, so
+the call to `logAt` stays the generic one. A warning logged while `getOptions` (the first of
+`MonadOptions`' two fields) says `warningAsError` must be logged as an error; the unrestricted read
+(the second field, here without the option) must not be the one consulted.
 -/
 open Lean
 

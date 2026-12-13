@@ -179,7 +179,7 @@ pub fn gate_selftests(lean: &Path) -> Result<(), String> {
                     .strip_prefix(&root)
                     .map(|p| p.to_string_lossy().to_string())
                     .unwrap_or_default();
-                if all_rust && needs_originals(&rel, &envs) {
+                if all_rust && needs_originals(&envs) {
                     let label: Vec<String> = envs.iter().map(|(k, v)| format!("{k}={v}")).collect();
                     println!(
                         "{rel} [{}]: skipped (all-Rust link: needs the compiled originals)",
@@ -283,14 +283,11 @@ mod gate_tests {
     }
 }
 
-/// The selftest files that compare against Lean's compiled functions whatever their runs'
-/// variables (the abi skeleton: glue against the compiled originals).
-pub const NEEDS_ORIGINALS: &[&str] = &["crates/slean-core/tests/abi/skeleton.lean"];
-
 /// Whether a selftest run needs the compiled originals: a run with `SLEAN_RUST` other than `all`
-/// (its other side is the compiled original), or a file of [`NEEDS_ORIGINALS`].
-pub fn needs_originals(rel: &str, envs: &[(String, String)]) -> bool {
-    NEEDS_ORIGINALS.contains(&rel) || envs.iter().any(|(k, v)| k == "SLEAN_RUST" && v != "all")
+/// (its other side is the compiled original). The abi skeleton compares the glue with Lean's own
+/// functions in one binary, which the all-Rust link runs too.
+pub fn needs_originals(envs: &[(String, String)]) -> bool {
+    envs.iter().any(|(k, v)| k == "SLEAN_RUST" && v != "all")
 }
 
 /// Whether the toolchain of `lean` (`<toolchain>/bin/lean`) links all-Rust: its build stamp's
@@ -308,28 +305,15 @@ mod all_rust_tests {
     use super::*;
 
     /// spec 004 FR2: on an all-Rust link the runs against compiled originals are skipped
-    /// (`SLEAN_RUST` other than `all`, the abi skeleton); the `all` runs and plain files are not
-    /// (positive control); the link is read from the build stamp, a missing field being hybrid.
+    /// (`SLEAN_RUST` other than `all`); the `all` runs and plain files are not (positive control);
+    /// the link is read from the build stamp, a missing field being hybrid.
     #[test]
     fn all_rust_links_skip_only_the_runs_against_originals() {
         let e = |v: &str| vec![("SLEAN_RUST".to_string(), v.to_string())];
-        assert!(needs_originals(
-            "crates/slean-core/tests/lean/a.lean",
-            &e("none")
-        ));
-        assert!(needs_originals(
-            "crates/slean-core/tests/lean/a.lean",
-            &e("all,-X")
-        ));
-        assert!(needs_originals(
-            "crates/slean-core/tests/abi/skeleton.lean",
-            &[]
-        ));
-        assert!(!needs_originals(
-            "crates/slean-core/tests/lean/a.lean",
-            &e("all")
-        ));
-        assert!(!needs_originals("crates/slean-core/tests/lean/a.lean", &[]));
+        assert!(needs_originals(&e("none")));
+        assert!(needs_originals(&e("all,-X")));
+        assert!(!needs_originals(&e("all")));
+        assert!(!needs_originals(&[]));
         let d = std::env::temp_dir().join(format!("slean-link-stamp-{}", std::process::id()));
         std::fs::create_dir_all(d.join("bin")).unwrap();
         let lean = d.join("bin/lean");

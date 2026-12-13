@@ -459,9 +459,14 @@ pub fn register_init_constant(module: &'static str, symbol: &'static str, rust_s
 /// - Closures: registrations pass closed terms, `static const` closure objects whose function is
 ///   bound at link time. Every such object of the executable whose function is a Rust-defined
 ///   entry point must point at the Rust definition, never at the original's `slean_lean_`
-///   alias. A scan that finds none over Rust-defined entries fails too.
+///   alias. A scan that finds no closed-term closure at all fails too (a broken scan). Since the
+///   all-Rust link (spec 040 FR36) the only compiled code is Init's and Std's, whose closed terms
+///   may name no Rust-defined entry point.
 /// - Constants: every object constant an `init!` step stored must be the same non-null object in
-///   the Rust static and in the original's storage, which registrations read.
+///   the Rust static and in the original's storage, which registrations read, when the binary
+///   links that original (Init's and Std's ported declarations; the all-Rust binary links none of
+///   Lean's or Lake's, spec 040 FR36, so their constants have only the Rust static and are
+///   counted apart).
 pub fn check_registrations() -> Result<String, String> {
     let syms = exe_symbols();
     let u32_at = |b: &[u8], o: usize| u32::from_le_bytes(b[o..o + 4].try_into().unwrap()) as usize;
@@ -495,8 +500,8 @@ pub fn check_registrations() -> Result<String, String> {
         }
     }
     let consts = INIT_CONSTANTS.lock().unwrap().clone();
-    let (mut reach, mut to_originals) = (0usize, Vec::new());
-    let (mut same, mut differ) = (0usize, Vec::new());
+    let (mut reach, mut to_originals, mut scanned) = (0usize, Vec::new(), 0usize);
+    let (mut same, mut differ, mut rust_only) = (0usize, Vec::new(), 0usize);
     // SAFETY: each scanned symbol is a Lean closed term (`l_…_value`, STT_OBJECT = 1, at least a
     // header and a function pointer long) in the executable's loaded data, so its header byte 7
     // (`m_tag`) and, for a closure (tag 245), its `m_fun` word are readable; each registered
@@ -516,6 +521,7 @@ pub fn check_registrations() -> Result<String, String> {
             if *((addr + 7) as *const u8) != 245 {
                 continue;
             }
+            scanned += 1;
             let fun = *((addr + 8) as *const usize);
             if let Some(entry) = originals.get(&fun) {
                 to_originals.push(format!(
@@ -529,7 +535,11 @@ pub fn check_registrations() -> Result<String, String> {
         }
         for &(module, symbol, at) in &consts {
             let r = *(at as *const *mut lean_object);
-            let o = original_global(symbol);
+            let Some(storage) = original_addr_if_linked(symbol) else {
+                rust_only += 1;
+                continue;
+            };
+            let o = *(storage as *const *mut lean_object);
             if !r.is_null() && r == o {
                 same += 1;
             } else {
@@ -539,7 +549,7 @@ pub fn check_registrations() -> Result<String, String> {
     }
     let shown = |v: &[String]| v.iter().take(20).cloned().collect::<Vec<_>>().join("; ");
     let report = format!(
-        "closures: {reach} closed terms over Rust-defined entry points reach the Rust definitions, {} reach originals{}{}; constants: {same} init! constants are the same object in both storages, {} differ{}{}",
+        "closures: {scanned} closed-term closures scanned, {reach} over Rust-defined entry points reach the Rust definitions, {} reach originals{}{}; constants: {same} init! constants are the same object in both storages, {} differ{}{}, {rust_only} have no linked original",
         to_originals.len(),
         if to_originals.is_empty() { "" } else { ": " },
         shown(&to_originals),
@@ -547,7 +557,7 @@ pub fn check_registrations() -> Result<String, String> {
         if differ.is_empty() { "" } else { ": " },
         shown(&differ),
     );
-    if to_originals.is_empty() && differ.is_empty() && (reach > 0 || originals.is_empty()) {
+    if to_originals.is_empty() && differ.is_empty() && scanned > 0 {
         Ok(format!("registrations ok: {report}"))
     } else {
         Err(format!("registrations FAILED: {report}"))

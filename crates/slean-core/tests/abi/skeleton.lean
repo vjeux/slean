@@ -2,11 +2,11 @@ import Lean
 /-!
 Runtime test of the generated glue (`cargo xtask abi-selftest`): each `SleanAbi` declaration is a
 Rust function (crates/slean-core/src/abi_selftest.rs) reaching Lean through lean-calls' `import!`
-and `global!` items or export!'s entries, and must return what Lean's compiled function returns,
-exceptions included. It covers `MetaM` calls through lean-types' handles (owned and boxed results,
-the exception path), pure functions with borrowed and scalar parameters and results, constants
-read from their globals, export!'s native entries and hooks, a pap built in Rust, and the startup
-check of registrations.
+and `global!` items or export!'s entries, and must return what Lean's own call returns (its port,
+in the all-Rust link), exceptions included. It covers `MetaM` calls through lean-types' handles
+(owned and boxed results, the exception path), pure functions with borrowed and scalar parameters
+and results, constants read from their globals, export!'s native entries and hooks, a pap built in
+Rust, and the startup check of registrations.
 -/
 open Lean Meta
 
