@@ -7,6 +7,43 @@ use crate::fx::FxHashSet;
 use crate::level::level_eq;
 use crate::obj::*;
 use lean_obj::{LString, Value};
+use std::cell::RefCell;
+
+thread_local! {
+    /// The emptied pair caches of finished comparisons, reused by the next ones (a stack, as
+    /// replace.rs pools its caches): a fresh set per comparison that compares shared subterms
+    /// grew from empty and was freed (about 2% of big_omega's instructions in hashbrown's insert
+    /// and rehash). The caching decisions are unchanged; only the set's memory is reused.
+    static EQ_CACHES: RefCell<Vec<FxHashSet<(usize, usize)>>> = const { RefCell::new(Vec::new()) };
+}
+
+/// A cache above this capacity is freed instead of pooled (replace.rs's bound: `clear` costs the
+/// capacity).
+const POOLED_CACHE_CAPACITY: usize = 448;
+
+/// A pooled pair cache, else a new one. Out of line, as [`return_cache`]: most comparisons never
+/// make a cache, and inlined pool code slowed their common path (big_omega +0.4%).
+#[cold]
+#[inline(never)]
+fn take_cache() -> FxHashSet<(usize, usize)> {
+    EQ_CACHES
+        .try_with(|p| p.borrow_mut().pop())
+        .ok()
+        .flatten()
+        .unwrap_or_default()
+}
+
+/// A finished comparison's cache back to the pool, emptied (freed when above
+/// [`POOLED_CACHE_CAPACITY`]).
+#[cold]
+#[inline(never)]
+fn return_cache(mut cache: FxHashSet<(usize, usize)>) {
+    if cache.capacity() <= POOLED_CACHE_CAPACITY {
+        cache.clear();
+        // During thread teardown the pool may be gone: the set is then just freed.
+        let _ = EQ_CACHES.try_with(|p| p.borrow_mut().push(cache));
+    }
+}
 
 lean_obj::import! {
     /// `DataValue.beqExp` (`src/Lean/Data/KVMap.lean`): owned arguments.
@@ -84,7 +121,7 @@ impl<const COMPARE_BINDER_INFO: bool> ExprEq<COMPARE_BINDER_INFO> {
         if !a.is_shared() || !b.is_shared() {
             return false;
         }
-        let cache = self.cache.get_or_insert_with(FxHashSet::default);
+        let cache = self.cache.get_or_insert_with(take_cache);
         !cache.insert((a.obj().addr(), b.obj().addr()))
     }
 
@@ -172,6 +209,9 @@ impl<const COMPARE_BINDER_INFO: bool> Drop for ExprEq<COMPARE_BINDER_INFO> {
     fn drop(&mut self) {
         if self.counter > 0 {
             add_heartbeats(self.counter);
+        }
+        if let Some(cache) = self.cache.take() {
+            return_cache(cache);
         }
     }
 }
