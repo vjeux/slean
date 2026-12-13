@@ -15,7 +15,7 @@ pub const USAGE: &str = "  direct-calls --crate NAME [--own-only] [--write]
       --own-only). --write rewrites them, then runs `cargo check -p NAME`: an argument a
       rewritten call rejects as a Purity or Phase passed as its index is converted, and every
       rewrite the compiler still rejects (a signature that differs, a private function) is
-      reverted, until it builds; it reports what stayed.";
+      reverted, until it builds; then it formats the crate and reports what stayed.";
 
 /// The lean-calls functions: (`<module path>::<fn>` under `lean_calls::`) → Lean declaration.
 pub fn lean_calls_decls(root: &Path) -> BTreeMap<String, String> {
@@ -550,6 +550,15 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             unwrap_in(r)?;
             apply(r, true)?;
         }
+    }
+    // The rewritten paths have other lengths: rustfmt lays the calls out again.
+    let fmt = std::process::Command::new("cargo")
+        .args(["fmt", "-p", &krate])
+        .current_dir(&root)
+        .status()
+        .map_err(|e| e.to_string())?;
+    if !fmt.success() {
+        return Err(format!("cargo fmt -p {krate} failed"));
     }
     println!(
         "direct-calls: {} of {} call(s) rewritten, {wrapped} argument(s) converted with from_repr (the rest kept their lean-calls path: their Rust function's signature differs)",
