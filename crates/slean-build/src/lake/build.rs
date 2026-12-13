@@ -109,6 +109,8 @@ pub struct Module {
     pub ltar: PathBuf,
     pub trace_file: PathBuf,
     pub setup_file: PathBuf,
+    /// spec 038 FR2: the module's own `.slean`, in native mode in place of its `.olean` files.
+    pub slean: PathBuf,
 }
 
 impl Module {
@@ -130,6 +132,7 @@ impl Module {
             trace_file: at(&lib_dir, "trace"),
             c: at(&ir_dir, "c"),
             setup_file: at(&ir_dir, "setup.json"),
+            slean: at(&lib_dir, "slean"),
             name,
             pkg,
             lib,
@@ -259,6 +262,9 @@ pub struct Outputs {
     pub ir_sig: Option<Hash>,
     pub ir: Option<Hash>,
     pub c: Option<Hash>,
+    /// spec 038 FR2: where the module is held natively (its own `.slean`, or a store holding it) and
+    /// its content id; `None` for `.olean` files.
+    pub slean: Option<(PathBuf, [u8; 16])>,
 }
 
 impl Outputs {
@@ -284,6 +290,9 @@ impl Outputs {
         }
         if let Some(h) = self.c {
             o.insert("c".into(), d(h, "c"));
+        }
+        if let Some((_, id)) = &self.slean {
+            o.insert("s".into(), Value::String(format!("{}.slean", hex_id(id))));
         }
         Value::Object(o)
     }
@@ -371,6 +380,14 @@ impl ExportInfo {
                 .mix(private)
                 .mix(ir_sig)
                 .mix(ir);
+        }
+        // spec 038 FR2: a module held natively is read from its one `.slean` (or the store holding
+        // it), named in place of each of its files, so that importers' `--setup` keeps Lake's
+        // shape (which parts an import reads) and the traces stay Lake's.
+        if let Some((held, _)) = &out.slean {
+            for f in e.arts.iter_mut().chain(e.all_arts.iter_mut()).flatten() {
+                *f = held.clone();
+            }
         }
         Ok(e)
     }
@@ -524,6 +541,9 @@ pub struct Plan {
     pub cos: Vec<usize>,
     /// For each module, its object file job, if any.
     co_of: Vec<Option<usize>>,
+    /// spec 038 FR2: modules are built as their own `.slean` files and read where they are held
+    /// natively (`SLEAN_NATIVE_SLEAN=1`, opt-in for now; never with `SLEAN_OLEAN=1`).
+    pub native_slean: bool,
 }
 
 /// An executable target of the plan (spec 031 FR17).
@@ -1111,6 +1131,10 @@ impl Plan {
             exes: Vec::new(),
             cos: Vec::new(),
             co_of: Vec::new(),
+            native_slean: native_slean_wanted(
+                std::env::var("SLEAN_NATIVE_SLEAN").ok().as_deref(),
+                slean_db::native::olean_only(),
+            ),
         };
         plan.check_supported()?;
         plan.check_acyclic()?;
@@ -1922,6 +1946,9 @@ impl Plan {
     /// Hashes of the outputs, from `.hash` files unless `rehash` (`fetchFileHash`), writing the
     /// `.hash` files that are missing.
     fn outputs(&self, i: usize, rehash: bool, write: bool) -> Result<Outputs, String> {
+        if let Some(held) = self.held(i) {
+            return self.native_outputs(i, &held, rehash, write);
+        }
         let m = &self.modules[i];
         let is_module = self.inputs[i].header.is_module;
         let h = |p: &Path| fetch_file_hash(p, rehash, write);
@@ -1942,12 +1969,106 @@ impl Plan {
             ir_sig: if is_module { Some(h(&m.ir_sig)?) } else { None },
             ir: if is_module { Some(h(&m.ir)?) } else { None },
             c: Some(h(&m.c)?),
+            slean: None,
+        })
+    }
+
+    /// spec 038 FR2: the search-path directories natively held modules are looked up in (and a
+    /// delta store's base): the workspace's library directories and the toolchain's.
+    fn search_dirs(&self) -> Vec<PathBuf> {
+        let mut dirs = self.ws.lean_path();
+        dirs.push(self.toolchain.sysroot.join("lib").join("lean"));
+        dirs
+    }
+
+    /// spec 038 FR2: where module `i` is held natively in native mode: its library directory's store
+    /// or its own `.slean` when its `.olean` does not exist (slean-db's `native::find`, as `lean`
+    /// reads it), else the store of another search-path directory holding it (a CDN install).
+    fn held(&self, i: usize) -> Option<slean_db::native::Held> {
+        if !self.native_slean {
+            return None;
+        }
+        let m = &self.modules[i];
+        let name = super::workspace::display_unescaped(&m.name);
+        let dirs = self.search_dirs();
+        let search = || dirs.clone();
+        let lib_dir = self.ws.packages[m.pkg].lean_lib_dir();
+        slean_db::native::find(&lib_dir, &name, &search).or_else(|| {
+            dirs.iter()
+                .find_map(|d| slean_db::native::find_in_store(d, &name, &search))
+        })
+    }
+
+    /// spec 038 FR2: the outputs of module `i`, held natively at `held`: its parts' hashes (the bytes
+    /// of its `.olean` files, hashed as Lake hashes them, so traces are the same in both modes), from
+    /// its trace file unless `rehash` or the trace does not record them for its content id, and its
+    /// `.ilean` and C files' hashes as Lake fetches them.
+    fn native_outputs(
+        &self,
+        i: usize,
+        held: &slean_db::native::Held,
+        rehash: bool,
+        write: bool,
+    ) -> Result<Outputs, String> {
+        let m = &self.modules[i];
+        let is_module = self.inputs[i].header.is_module;
+        let name = super::workspace::display_unescaped(&m.name);
+        let dirs = self.search_dirs();
+        let search = || dirs.clone();
+        let id = slean_db::native::module_id(held, &name, &search)
+            .ok_or_else(|| format!("{}: no module {name}", held.path().display()))?;
+        let recorded = if rehash {
+            None
+        } else {
+            recorded_part_hashes(&m.trace_file, &id)
+        };
+        let parts = match recorded {
+            Some(p) => p,
+            None => slean_db::native::module_files(held, &name, &search)
+                .map_err(|e| format!("{}: {e}", held.path().display()))?
+                .iter()
+                .map(|(s, b)| (s.to_string(), Hash::of_bytes(b)))
+                .collect(),
+        };
+        let part = |s: &str| {
+            parts
+                .get(s)
+                .copied()
+                .ok_or_else(|| format!("{}: {name} has no {s} part", held.path().display()))
+        };
+        let h = |p: &Path| fetch_file_hash(p, rehash, write);
+        Ok(Outputs {
+            is_module,
+            olean: part(".olean")?,
+            olean_server: if is_module {
+                Some(part(".olean.server")?)
+            } else {
+                None
+            },
+            olean_private: if is_module {
+                Some(part(".olean.private")?)
+            } else {
+                None
+            },
+            ilean: h(&m.ilean)?,
+            ir_sig: if is_module {
+                Some(part(".ir.sig")?)
+            } else {
+                None
+            },
+            ir: if is_module { Some(part(".ir")?) } else { None },
+            c: Some(h(&m.c)?),
+            slean: Some((held.path().to_path_buf(), id)),
         })
     }
 
     /// `Module.checkArtifactsExist`.
     fn artifacts_exist(&self, i: usize) -> bool {
         let m = &self.modules[i];
+        // spec 038 FR2: a module held natively has its parts in its `.slean` (or a store).
+        if self.held(i).is_some() {
+            return m.ilean.exists() && m.c.exists();
+        }
         let is_module = self.inputs[i].header.is_module;
         let mut files = vec![&m.olean, &m.ilean, &m.c];
         if is_module {
@@ -2627,6 +2748,7 @@ impl Plan {
             &m.ir_sig,
             &m.ir,
             &m.c,
+            &m.slean,
         ] {
             let _ = std::fs::remove_file(f);
             let _ = std::fs::remove_file(hash_file(f));
@@ -2643,7 +2765,13 @@ impl Plan {
         let mut args: Vec<String> = p.lib_weak_lean_args(l);
         args.extend(p.lib_lean_args(l));
         args.push(m.lean_file.display().to_string());
-        args.extend(["-o".into(), m.olean.display().to_string()]);
+        // spec 038 FR2: in native mode `lean` writes the module as its own `.slean` (all its parts).
+        let out = if self.native_slean {
+            &m.slean
+        } else {
+            &m.olean
+        };
+        args.extend(["-o".into(), out.display().to_string()]);
         args.extend(["-i".into(), m.ilean.display().to_string()]);
         args.extend(["-c".into(), m.c.display().to_string()]);
         args.extend(["--setup".into(), m.setup_file.display().to_string()]);
@@ -2849,6 +2977,45 @@ fn hash_file(p: &Path) -> PathBuf {
     s.into()
 }
 
+/// spec 038 FR2: whether the build keeps modules as `.slean` files: `SLEAN_NATIVE_SLEAN` (its value,
+/// if set) is `1`, and `.olean` files are not asked for (`SLEAN_OLEAN=1`, `--olean`).
+fn native_slean_wanted(value: Option<&str>, olean_only: bool) -> bool {
+    value == Some("1") && !olean_only
+}
+
+/// A content id in lowercase hexadecimal.
+fn hex_id(id: &[u8; 16]) -> String {
+    id.iter().map(|b| format!("{b:02x}")).collect()
+}
+
+/// spec 038 FR2: the hashes of a natively held module's parts as a trace file records them (its
+/// outputs descriptor: `o`, `rs`, `r`, by suffix), when it records them for the module `id` (`s`;
+/// a trace without `s`, as a CDN install writes it, is taken as it is: its inputs matched).
+fn recorded_part_hashes(trace_file: &Path, id: &[u8; 16]) -> Option<HashMap<String, Hash>> {
+    let tf = TraceFile::read(trace_file).ok()??.ok()?;
+    let o = tf.outputs?;
+    if let Some(s) = o.get("s") {
+        if s.as_str()? != format!("{}.slean", hex_id(id)) {
+            return None;
+        }
+    }
+    let mut out = HashMap::new();
+    let mut add = |v: &Value| -> Option<()> {
+        let (h, ext) = v.as_str()?.split_once('.')?;
+        out.insert(format!(".{ext}"), Hash::from_hex(h)?);
+        Some(())
+    };
+    for v in o.get("o")?.as_array()? {
+        add(v)?;
+    }
+    for k in ["rs", "r"] {
+        if let Some(v) = o.get(k) {
+            add(v)?;
+        }
+    }
+    Some(out)
+}
+
 /// `fetchFileHash` (binary): the `.hash` file's value if present and trusted, else the
 /// content hash, saved to the `.hash` file when `write`.
 fn fetch_file_hash(p: &Path, rehash: bool, write: bool) -> Result<Hash, String> {
@@ -2935,6 +3102,53 @@ mod tests {
             verb: "Ran".into(),
             log: Vec::new(),
         }
+    }
+
+    /// spec 038 FR2: native mode is `SLEAN_NATIVE_SLEAN=1` (opt-in for now), never with `SLEAN_OLEAN=1`.
+    #[test]
+    fn native_mode_is_opt_in_and_yields_to_olean() {
+        assert!(native_slean_wanted(Some("1"), false));
+        assert!(!native_slean_wanted(Some("1"), true));
+        assert!(!native_slean_wanted(None, false));
+        assert!(!native_slean_wanted(Some("0"), false));
+    }
+
+    /// spec 038 FR2: a natively held module's part hashes come from its trace's outputs descriptor
+    /// when the trace names its content id (or names none, as a CDN install's does), and not when
+    /// it names another.
+    #[test]
+    fn part_hashes_are_read_from_traces_naming_the_module() {
+        let dir = std::env::temp_dir().join(format!("slean-parts-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let f = dir.join("M.trace");
+        let id = [7u8; 16];
+        let write = |s: Option<&str>| {
+            let mut o = serde_json::json!({
+                "m": true,
+                "o": ["0000000000000001.olean", "0000000000000002.olean.server", "0000000000000003.olean.private"],
+                "rs": "0000000000000004.ir.sig",
+                "r": "0000000000000005.ir",
+                "i": "0000000000000006.ilean",
+            });
+            if let Some(s) = s {
+                o["s"] = serde_json::Value::String(s.into());
+            }
+            let t = serde_json::json!({"depHash": "0000000000000009", "inputs": [], "outputs": o, "log": [], "synthetic": false});
+            std::fs::write(&f, t.to_string()).unwrap();
+        };
+        write(Some(&format!("{}.slean", hex_id(&id))));
+        let p = recorded_part_hashes(&f, &id).expect("recorded");
+        assert_eq!(p.len(), 5);
+        assert_eq!(
+            p[".olean.private"],
+            Hash::from_hex("0000000000000003").unwrap()
+        );
+        assert_eq!(p[".ir"], Hash::from_hex("0000000000000005").unwrap());
+        write(None);
+        assert!(recorded_part_hashes(&f, &id).is_some());
+        write(Some(&format!("{}.slean", hex_id(&[8u8; 16]))));
+        assert!(recorded_part_hashes(&f, &id).is_none());
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// spec 031 FR3: a module trace's `Package.id?` caption is Lake's `toString` of the option: a
