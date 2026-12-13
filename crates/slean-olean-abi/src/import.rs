@@ -203,56 +203,81 @@ impl Eqv {
     }
 }
 
-/// One `Std.HashMap` under construction, as chained flat arrays: each bucket's entries from
-/// its head (the newest, as in its `AssocList`) through `next`.
+/// One `Std.HashMap` under construction: its entries in insertion order, found through an
+/// open-addressed index, its buckets (Lean's) computed when it is made. Objects are kept as their
+/// addresses, so that a map can be built on a thread of its own.
 struct Map {
-    /// Per bucket: its newest entry + 1, or 0.
-    heads: Vec<u32>,
-    keys: Vec<Obj>,
-    vals: Vec<Obj>,
+    /// The number of buckets of the Lean map (`nextPowerOfTwo (capacity * 4 / 3)`).
+    buckets: usize,
+    /// The index (a power of two, at most half full): per slot, the high half of an entry's hash
+    /// and the entry + 1 in the low half, or 0; probed linearly from the slot of the hash.
+    slots: Vec<u64>,
+    keys: Vec<usize>,
+    vals: Vec<usize>,
     hashes: Vec<u64>,
-    /// Per entry: the next (older) entry of its bucket + 1, or 0.
-    next: Vec<u32>,
     /// Per entry: whether its key and value are counted objects, on which the Lean map takes a
     /// reference (false for persistent ones, whose headers are then never read: FR8).
     counted: Vec<bool>,
 }
 
+/// The high half of a hash, kept in an index slot.
+const HIGH: u64 = !0xffff_ffff;
+
 impl Map {
     fn with_capacity(capacity: usize) -> Map {
-        let n = (capacity * 4 / 3).next_power_of_two();
         Map {
-            heads: vec![0; n],
+            buckets: (capacity * 4 / 3).next_power_of_two(),
+            slots: vec![0; (capacity * 2).next_power_of_two().max(2)],
             keys: Vec::with_capacity(capacity),
             vals: Vec::with_capacity(capacity),
             hashes: Vec::with_capacity(capacity),
-            next: Vec::with_capacity(capacity),
             counted: Vec::with_capacity(capacity),
         }
     }
 
+    /// Lean's bucket of a hash.
     fn bucket(&self, h: u64) -> usize {
-        (scramble_hash(h) as usize) & (self.heads.len() - 1)
+        (scramble_hash(h) as usize) & (self.buckets - 1)
     }
 
-    /// The entry of key `k` (hash `h`).
-    unsafe fn find(&self, k: Obj, h: u64) -> Option<usize> {
-        let mut e = self.heads[self.bucket(h)];
-        while e != 0 {
-            let i = (e - 1) as usize;
-            // SAFETY: keys are names.
-            if self.hashes[i] == h && unsafe { name_eq(self.keys[i], k) } {
-                return Some(i);
+    /// The first index slot of a hash (Fibonacci hashing: the top bits of a multiple).
+    fn slot(&self, h: u64) -> usize {
+        let bits = self.slots.len().trailing_zeros();
+        (h.wrapping_mul(0x9e37_79b9_7f4a_7c15) >> (64 - bits)) as usize
+    }
+
+    /// The entry of key `k` (hash `h`), or the empty slot where it would go.
+    ///
+    /// # Safety
+    /// `k` is a live `Name`, and the map's keys are live `Name`s.
+    unsafe fn probe(&self, k: Obj, h: u64) -> Result<usize, usize> {
+        let mask = self.slots.len() - 1;
+        let mut s = self.slot(h);
+        loop {
+            let v = self.slots[s];
+            if v == 0 {
+                return Err(s);
             }
-            e = self.next[i];
+            let i = (v as u32 - 1) as usize;
+            // SAFETY: keys are names.
+            if v & HIGH == h & HIGH
+                && self.hashes[i] == h
+                && unsafe { name_eq(self.keys[i] as Obj, k) }
+            {
+                return Ok(i);
+            }
+            s = (s + 1) & mask;
         }
-        None
     }
 
     /// # Safety
     /// `k` is a live `Name`, and the map's keys are live `Name`s.
     unsafe fn get(&self, k: Obj) -> Option<Obj> {
-        unsafe { self.find(k, name_hash(k)).map(|i| self.vals[i]) }
+        unsafe {
+            self.probe(k, name_hash(k))
+                .ok()
+                .map(|i| self.vals[i] as Obj)
+        }
     }
 
     /// `insertIfNew` of a key whose `Name.hash` is `h` (taken from the name, or from a database
@@ -270,18 +295,16 @@ impl Map {
         counted: bool,
     ) -> Option<Obj> {
         // SAFETY: the function's contract.
-        unsafe {
-            if let Some(i) = self.find(k, h) {
-                return Some(self.vals[i]);
+        match unsafe { self.probe(k, h) } {
+            Ok(i) => Some(self.vals[i] as Obj),
+            Err(s) => {
+                self.keys.push(k as usize);
+                self.vals.push(v as usize);
+                self.hashes.push(h);
+                self.counted.push(counted);
+                self.slots[s] = (h & HIGH) | self.keys.len() as u64;
+                None
             }
-            let b = self.bucket(h);
-            self.keys.push(k);
-            self.vals.push(v);
-            self.hashes.push(h);
-            self.next.push(self.heads[b]);
-            self.counted.push(counted);
-            self.heads[b] = self.keys.len() as u32;
-            None
         }
     }
 
@@ -291,22 +314,10 @@ impl Map {
     /// `k` is a live `Name` whose `Name.hash` is `h`, already a key, and `v` a live object, both
     /// alive while the map holds them.
     unsafe fn replace(&mut self, k: Obj, h: u64, v: Obj, counted: bool) {
-        unsafe {
-            let i = self.find(k, h).expect("replace of a present key");
-            self.keys[i] = k;
-            self.vals[i] = v;
-            self.counted[i] = counted;
-        }
-    }
-
-    /// The entries of bucket `b`, from its head.
-    fn chain(&self, b: usize, out: &mut Vec<usize>) {
-        out.clear();
-        let mut e = self.heads[b];
-        while e != 0 {
-            out.push((e - 1) as usize);
-            e = self.next[(e - 1) as usize];
-        }
+        let i = unsafe { self.probe(k, h) }.expect("replace of a present key");
+        self.keys[i] = k as usize;
+        self.vals[i] = v as usize;
+        self.counted[i] = counted;
     }
 
     /// The map as a Lean object (`Raw`: size, buckets), with new references to keys and values.
@@ -326,14 +337,14 @@ impl Map {
                 }
                 o
             };
-            let n = self.heads.len();
+            let n = self.buckets;
             let arr = mark(lean_alloc_array(n, n));
             let lists = lean_array_cptr(arr);
             for b in 0..n {
                 *lists.add(b) = lean_box(0);
             }
             for i in 0..self.keys.len() {
-                let (k, v) = (self.keys[i], self.vals[i]);
+                let (k, v) = (self.keys[i] as Obj, self.vals[i] as Obj);
                 let b = self.bucket(self.hashes[i]);
                 let c = mark(lean_alloc_ctor(1, 3, 0));
                 if self.counted[i] {
@@ -352,13 +363,20 @@ impl Map {
         }
     }
 
-    /// Every entry in `fold` order (buckets in order, each list from its head).
+    /// Every entry in `fold` order (buckets in order, each list from its head: newest first).
     pub fn fold_order(&self) -> Vec<(Obj, Obj)> {
-        let mut out = Vec::with_capacity(self.keys.len());
-        let mut chain = Vec::new();
-        for b in 0..self.heads.len() {
-            self.chain(b, &mut chain);
-            out.extend(chain.iter().map(|&i| (self.keys[i], self.vals[i])));
+        let mut start = vec![0usize; self.buckets + 1];
+        for &h in &self.hashes {
+            start[self.bucket(h) + 1] += 1;
+        }
+        for b in 0..self.buckets {
+            start[b + 1] += start[b];
+        }
+        let mut out = vec![(std::ptr::null_mut(), std::ptr::null_mut()); self.keys.len()];
+        for i in (0..self.keys.len()).rev() {
+            let b = self.bucket(self.hashes[i]);
+            out[start[b]] = (self.keys[i] as Obj, self.vals[i] as Obj);
+            start[b] += 1;
         }
         out
     }
@@ -520,89 +538,150 @@ pub unsafe fn build_maps(
     extra_const_names: &[Obj],
     public_data: Option<&[Obj]>,
 ) -> Result<Maps, AlreadyImported> {
+    // SAFETY: the function's contract; the objects are only read (names, hashes, constants), from
+    // the worker threads too, and no reference count is touched until `to_lean`.
     unsafe {
-        // `ModuleData`: imports, constNames, constants, extraConstNames, entries; isModule.
         let names = |d: Obj| lean_ctor_get(d, 1);
         let consts = |d: Obj| lean_ctor_get(d, 2);
-        let num_private: usize = module_data
+        // Objects travel to the worker threads as their addresses.
+        let addrs = |v: &[Obj]| -> Vec<usize> { v.iter().map(|&o| o as usize).collect() };
+        let data = addrs(module_data);
+        let extra = addrs(extra_const_names);
+        let public_addrs = public_data.map(addrs);
+        let num_private: usize = data
             .iter()
-            .map(|&d| lean_array_size(consts(d)))
+            .map(|&d| lean_array_size(consts(d as Obj)))
             .sum();
-        let num_extra: usize = extra_const_names
+        let num_extra: usize = extra
             .iter()
-            .filter(|p| !p.is_null())
-            .map(|&a| lean_array_size(a))
+            .filter(|&&p| p != 0)
+            .map(|&a| lean_array_size(a as Obj))
             .sum();
-        let num_public: usize = public_data.map_or(0, |ps| {
+        let num_public: usize = public_addrs.as_ref().map_or(0, |ps| {
             ps.iter()
-                .filter(|p| !p.is_null())
-                .map(|&d| lean_array_size(consts(d)))
+                .filter(|&&p| p != 0)
+                .map(|&d| lean_array_size(consts(d as Obj)))
                 .sum()
         });
-        let mut const2mod = Map::with_capacity(num_private + num_extra);
-        let mut private = Map::with_capacity(num_private);
-        let mut public = Map::with_capacity(num_public);
-        let mut eqv = Eqv {
-            seen: Default::default(),
-        };
-        for (mi, &d) in module_data.iter().enumerate() {
-            let (ns, cs) = (names(d), consts(d));
-            // A persistent module's names and constants are persistent too (FR8): reading the
-            // module's own header, already read by the import, is the only check.
-            let counted = !lean_is_persistent(d);
+        // The hashes of a module's constants: recorded with a database's data, else stored in
+        // each name (reading it touches the name: page faults on mapped regions), in parallel.
+        let hashes_of = |d: usize| -> Vec<u64> {
+            let (ns, cs) = (names(d as Obj), consts(d as Obj));
             let n = lean_array_size(cs).min(lean_array_size(ns));
-            // The names' hashes from a `SLEAN_DB` database that served this module (spec 018
-            // FR9), so that the names are not read either.
-            let db_hashes = slean_olean::recorded::root_hashes(d as usize)
-                .filter(|h| h.len() == lean_array_size(ns));
-            for i in 0..n {
-                let (cname, cinfo) = (lean_array_get_core(ns, i), lean_array_get_core(cs, i));
-                let h = match db_hashes {
-                    Some(hs) => hs[i],
-                    None => name_hash(cname),
+            match slean_olean::recorded::root_hashes(d).filter(|h| h.len() == lean_array_size(ns)) {
+                Some(hs) => hs[..n].to_vec(),
+                None => (0..n)
+                    .map(|i| name_hash(lean_array_get_core(ns, i)))
+                    .collect(),
+            }
+        };
+        let threads = std::thread::available_parallelism()
+            .map_or(1, |n| n.get())
+            .min(16);
+        let all_hashes = |ds: &[usize]| -> Vec<Vec<u64>> {
+            let chunk = ds.len().div_ceil(threads).max(1);
+            std::thread::scope(|s| {
+                let parts: Vec<_> = ds
+                    .chunks(chunk)
+                    .map(|c| {
+                        s.spawn(move || {
+                            c.iter()
+                                .map(|&d| if d == 0 { Vec::new() } else { hashes_of(d) })
+                                .collect::<Vec<_>>()
+                        })
+                    })
+                    .collect();
+                parts
+                    .into_iter()
+                    .flat_map(|p| p.join().expect("hashing names"))
+                    .collect()
+            })
+        };
+        let private_hashes = all_hashes(&data);
+        let public_hashes = public_addrs.as_deref().map(all_hashes);
+        // The three maps, each in import order on a thread of its own.
+        let (private, const2mod, public) = std::thread::scope(|s| {
+            let private = s.spawn(|| -> Result<Map, (usize, usize)> {
+                let mut private = Map::with_capacity(num_private);
+                let mut eqv = Eqv {
+                    seen: Default::default(),
                 };
-                if let Some(prev) = private.insert_if_new_hashed(cname, h, cinfo, counted) {
-                    if subsumes(&private, &mut eqv, cinfo, prev) {
-                        private.replace(cname, h, cinfo, counted);
-                    } else if !subsumes(&private, &mut eqv, prev, cinfo) {
-                        return Err(AlreadyImported {
-                            module_index: mi,
-                            constant: cname,
-                        });
+                for (mi, &d) in data.iter().enumerate() {
+                    let (ns, cs) = (names(d as Obj), consts(d as Obj));
+                    let counted = !lean_is_persistent(d as Obj);
+                    for (i, &h) in private_hashes[mi].iter().enumerate() {
+                        let (cname, cinfo) =
+                            (lean_array_get_core(ns, i), lean_array_get_core(cs, i));
+                        if let Some(prev) = private.insert_if_new_hashed(cname, h, cinfo, counted) {
+                            if subsumes(&private, &mut eqv, cinfo, prev) {
+                                private.replace(cname, h, cinfo, counted);
+                            } else if !subsumes(&private, &mut eqv, prev, cinfo) {
+                                return Err((mi, cname as usize));
+                            }
+                        }
                     }
                 }
-                const2mod.insert_if_new_hashed(cname, h, lean_box(mi), counted);
-            }
-            if let Some(&extra) = extra_const_names.get(mi)
-                && !extra.is_null()
-            {
-                let counted = !lean_is_persistent(extra);
-                for i in 0..lean_array_size(extra) {
-                    let k = lean_array_get_core(extra, i);
-                    const2mod.insert_if_new_hashed(k, name_hash(k), lean_box(mi), counted);
-                }
-            }
-        }
-        if let Some(ps) = public_data {
-            for &d in ps.iter().filter(|p| !p.is_null()) {
-                let (ns, cs) = (names(d), consts(d));
-                let counted = !lean_is_persistent(d);
-                let db_hashes = slean_olean::recorded::root_hashes(d as usize)
-                    .filter(|h| h.len() == lean_array_size(ns));
-                for i in 0..lean_array_size(cs).min(lean_array_size(ns)) {
-                    let (cname, cinfo) = (lean_array_get_core(ns, i), lean_array_get_core(cs, i));
-                    let h = match db_hashes {
-                        Some(hs) => hs[i],
-                        None => name_hash(cname),
-                    };
-                    if let Some(prev) = public.insert_if_new_hashed(cname, h, cinfo, counted)
-                        && subsumes(&public, &mut eqv, cinfo, prev)
+                Ok(private)
+            });
+            let const2mod = s.spawn(|| {
+                let mut const2mod = Map::with_capacity(num_private + num_extra);
+                for (mi, &d) in data.iter().enumerate() {
+                    let ns = names(d as Obj);
+                    let counted = !lean_is_persistent(d as Obj);
+                    for (i, &h) in private_hashes[mi].iter().enumerate() {
+                        const2mod.insert_if_new_hashed(
+                            lean_array_get_core(ns, i),
+                            h,
+                            lean_box(mi),
+                            counted,
+                        );
+                    }
+                    if let Some(&x) = extra.get(mi)
+                        && x != 0
                     {
-                        public.replace(cname, h, cinfo, counted);
+                        let extra = x as Obj;
+                        let counted = !lean_is_persistent(extra);
+                        for i in 0..lean_array_size(extra) {
+                            let k = lean_array_get_core(extra, i);
+                            const2mod.insert_if_new_hashed(k, name_hash(k), lean_box(mi), counted);
+                        }
                     }
                 }
-            }
-        }
+                const2mod
+            });
+            let public = s.spawn(|| {
+                let mut public = Map::with_capacity(num_public);
+                let mut eqv = Eqv {
+                    seen: Default::default(),
+                };
+                if let (Some(ps), Some(phs)) = (public_addrs.as_ref(), public_hashes.as_ref()) {
+                    for (&d, hs) in ps.iter().zip(phs).filter(|(d, _)| **d != 0) {
+                        let (ns, cs) = (names(d as Obj), consts(d as Obj));
+                        let counted = !lean_is_persistent(d as Obj);
+                        for (i, &h) in hs.iter().enumerate() {
+                            let (cname, cinfo) =
+                                (lean_array_get_core(ns, i), lean_array_get_core(cs, i));
+                            if let Some(prev) =
+                                public.insert_if_new_hashed(cname, h, cinfo, counted)
+                                && subsumes(&public, &mut eqv, cinfo, prev)
+                            {
+                                public.replace(cname, h, cinfo, counted);
+                            }
+                        }
+                    }
+                }
+                public
+            });
+            (
+                private.join().expect("the private map"),
+                const2mod.join().expect("the module map"),
+                public.join().expect("the public map"),
+            )
+        });
+        let private = private.map_err(|(module_index, constant)| AlreadyImported {
+            module_index,
+            constant: constant as Obj,
+        })?;
         Ok(Maps {
             const2mod,
             private,
