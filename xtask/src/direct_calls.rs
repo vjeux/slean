@@ -190,11 +190,71 @@ pub struct Rewrite {
 
 /// The rewrites of one source text: fully qualified `lean_calls::<key>` call sites (followed by
 /// `(` or `::<`) whose declaration `ports` maps (to a full Rust path).
+/// The functions the `.rs` files under `src` define, each with whether any definition of that name
+/// takes generic parameters (`fn f<T>(`).
+fn generic_fns(src: &Path) -> BTreeMap<String, bool> {
+    let mut files = vec![];
+    util::walk(src, &mut files);
+    let mut out: BTreeMap<String, bool> = BTreeMap::new();
+    for f in files
+        .iter()
+        .filter(|f| f.extension().is_some_and(|e| e == "rs"))
+    {
+        let Ok(text) = std::fs::read_to_string(f) else {
+            continue;
+        };
+        for (at, _) in text.match_indices("fn ") {
+            if text[..at].ends_with(|c: char| c.is_ascii_alphanumeric() || c == '_') {
+                continue;
+            }
+            let rest = &text[at + 3..];
+            let name: String = rest
+                .chars()
+                .take_while(|c| c.is_ascii_alphanumeric() || *c == '_')
+                .collect();
+            if name.is_empty() {
+                continue;
+            }
+            let generic = rest[name.len()..].starts_with('<');
+            *out.entry(name).or_insert(false) |= generic;
+        }
+    }
+    out
+}
+
+/// The turbofish `::<…>` that `after` starts with (its angle brackets balanced, a `->` inside a
+/// function type skipped), or "".
+pub fn turbofish(after: &str) -> &str {
+    let Some(rest) = after.strip_prefix("::<") else {
+        return "";
+    };
+    let mut depth = 1usize;
+    let mut prev = ' ';
+    for (i, c) in rest.char_indices() {
+        match c {
+            '<' => depth += 1,
+            '>' if prev != '-' => {
+                depth -= 1;
+                if depth == 0 {
+                    return &after[..3 + i + 1];
+                }
+            }
+            _ => {}
+        }
+        prev = c;
+    }
+    ""
+}
+
+/// The rewrites of `text`'s lean-calls calls whose declaration a port has. A lean-calls function is
+/// generic over its result view, so a call's turbofish (`f::<T>(..)`) goes with the rewrite unless
+/// `generic` says the port takes generic parameters too.
 pub fn rewrites_of(
     file: &Path,
     text: &str,
     calls: &BTreeMap<String, String>,
     ports: &BTreeMap<String, String>,
+    generic: &dyn Fn(&str) -> bool,
 ) -> Vec<Rewrite> {
     let mut out = vec![];
     let uses = lc_uses(text);
@@ -228,11 +288,16 @@ pub fn rewrites_of(
             let Some(target) = ports.get(decl) else {
                 continue;
             };
+            let tf = turbofish(after);
             out.push(Rewrite {
                 file: file.to_path_buf(),
                 line: i + 1,
-                from: format!("lean_calls::{path}"),
-                to: target.clone(),
+                from: format!("lean_calls::{path}{tf}"),
+                to: if generic(target) {
+                    format!("{target}{tf}")
+                } else {
+                    target.clone()
+                },
                 decl: decl.clone(),
             });
         }
@@ -254,7 +319,8 @@ pub fn rewrites_of(
                 if !(after.starts_with('(') || after.starts_with("::<")) {
                     continue;
                 }
-                let from = format!("{name}{rest}");
+                let tf = turbofish(after);
+                let from = format!("{name}{rest}{tf}");
                 if line.find(&from) != Some(at) {
                     continue;
                 }
@@ -274,7 +340,11 @@ pub fn rewrites_of(
                     file: file.to_path_buf(),
                     line: i + 1,
                     from,
-                    to: target.clone(),
+                    to: if generic(target) {
+                        format!("{target}{tf}")
+                    } else {
+                        target.clone()
+                    },
                     decl: decl.clone(),
                 });
             }
@@ -576,6 +646,39 @@ enum Wrap {
     FromRepr(String),
     /// `(… as u8)`: the enum where the index was used.
     AsU8,
+    /// The same object as another view (`Lean<X<Obj>>` where the value is `Lean<X<Lean<T>>>`,
+    /// `Obj` where it is a `Lean<_>`, …): `Value::from_obj(Value::into_obj(…))`, or for a borrow
+    /// `Value::cast_ref(Value::as_obj(…))`, the target view inferred.
+    Retype { borrowed: bool },
+}
+
+/// The owned and borrowed retype conversions [`Wrap::Retype`] writes, as prefixes closed by `))`.
+const RETYPE_OWNED: &str = "::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(";
+const RETYPE_BORROWED: &str = "::lean_obj::Value::cast_ref(::lean_obj::Value::as_obj(";
+
+/// Whether a type rustc names in a mismatch is a view of a Lean object (`Lean<_>`, `Obj`,
+/// `LArray<_>`), and whether it is a borrow of one.
+fn object_view(ty: &str) -> Option<bool> {
+    let (borrowed, t) = match ty.strip_prefix('&') {
+        Some(t) => (true, t.trim_start()),
+        None => (false, ty),
+    };
+    let t = t
+        .trim_start_matches("lean_obj::obj::")
+        .trim_start_matches("lean_obj::containers::")
+        .trim_start_matches("lean_obj::")
+        .trim_start_matches("lean_types::");
+    (t.starts_with("Lean<") || t == "Obj" || t.starts_with("LArray<")).then_some(borrowed)
+}
+
+/// The retype a mismatch label (`expected \`A\`, found \`B\``) between two views of a Lean
+/// object calls for: `Some(borrowed)` when both are views, borrowed alike.
+pub fn retype_of(label: &str) -> Option<bool> {
+    let rest = label.strip_prefix("expected `")?;
+    let (want, rest) = rest.split_once("`, found `")?;
+    let have = rest.strip_suffix('`')?;
+    let (w, h) = (object_view(want)?, object_view(have)?);
+    (w == h && want != have).then_some(w)
 }
 
 /// Wraps the byte ranges `(start, end, wrap)` of `file`'s text, last first. Returns the conversions
@@ -596,8 +699,15 @@ fn wrap(
             // about them there); anywhere else they keep `x as u8 < 1` and the like parsing.
             Wrap::AsU8 if is_argument(&text, s, e) => format!("{arg} as u8"),
             Wrap::AsU8 => format!("({arg} as u8)"),
+            Wrap::Retype { borrowed: false } => format!("{RETYPE_OWNED}{arg}))"),
+            Wrap::Retype { borrowed: true } => format!("{RETYPE_BORROWED}{arg}))"),
         };
-        if !new.contains("::from_repr(") && !new.ends_with(" as u8)") && !new.ends_with(" as u8") {
+        if !new.contains("::from_repr(")
+            && !new.ends_with(" as u8)")
+            && !new.ends_with(" as u8")
+            && !new.starts_with(RETYPE_OWNED)
+            && !new.starts_with(RETYPE_BORROWED)
+        {
             simplified.push((new.clone(), arg));
         }
         text.replace_range(s..e, &new);
@@ -644,21 +754,23 @@ fn unwrap_in(
     while at < close {
         let found = enums
             .values()
-            .filter_map(|w| {
-                let pat = format!("{w}::from_repr(");
-                text[at..close].find(&pat).map(|p| (at + p, pat.len()))
-            })
-            .min();
-        let Some((p, len)) = found else {
+            .map(|w| format!("{w}::from_repr("))
+            .chain([RETYPE_OWNED.to_string(), RETYPE_BORROWED.to_string()])
+            .filter_map(|pat| text[at..close].find(&pat).map(|p| (at + p, pat)))
+            .min_by_key(|(p, _)| *p);
+        let Some((p, pat)) = found else {
             break;
         };
-        let inner_open = p + len - 1;
+        // A retype is two calls deep (`from_obj(into_obj(x))`): its argument ends at the inner `)`.
+        let retype = pat == RETYPE_OWNED || pat == RETYPE_BORROWED;
+        let inner_open = p + pat.len() - 1;
         let Some(inner_close) = matching_paren(&text, inner_open) else {
             break;
         };
+        let end = if retype { inner_close + 1 } else { inner_close };
         let inner = text[inner_open + 1..inner_close].to_string();
-        text.replace_range(p..=inner_close, &inner);
-        close -= inner_close + 1 - p - inner.len();
+        text.replace_range(p..=end, &inner);
+        close -= end + 1 - p - inner.len();
         at = p + inner.len();
     }
     // A conversion simplified to a constructor (`MetavarKind::Natural`) has no `from_repr` to
@@ -1230,6 +1342,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let mut check = false;
     let mut counts = false;
     let mut tidy = false;
+    let mut explain = false;
     let mut base = "origin/main".to_string();
     let mut args = args;
     while let Some(a) = args.next() {
@@ -1241,6 +1354,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             "--check" => check = true,
             "--counts" => counts = true,
             "--tidy-uses" => tidy = true,
+            "--explain" => explain = true,
             "--base" => base = args.next().ok_or("--base needs a revision")?,
             _ => return Err(format!("unknown argument {a}\n{USAGE}")),
         }
@@ -1276,6 +1390,23 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let calls = lean_calls_decls(&root);
     let mut files = vec![];
     util::walk(&dir.join("src"), &mut files);
+    // Whether a port (its Rust path) takes generic parameters: by the functions of that name its
+    // crate defines, each crate indexed once.
+    let fn_index = std::cell::RefCell::new(BTreeMap::<String, BTreeMap<String, bool>>::new());
+    let generic = |target: &str| -> bool {
+        let first = target.split("::").next().unwrap_or_default();
+        let name = target.rsplit("::").next().unwrap_or_default();
+        let owner = if first == "crate" {
+            krate.clone()
+        } else {
+            first.replace('_', "-")
+        };
+        let mut index = fn_index.borrow_mut();
+        let fns = index
+            .entry(owner.clone())
+            .or_insert_with(|| generic_fns(&root.join("crates").join(&owner).join("src")));
+        fns.get(name).copied().unwrap_or(false)
+    };
     let mut all = vec![];
     for f in files
         .iter()
@@ -1283,7 +1414,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         .filter(|f| !f.components().any(|c| c.as_os_str() == "gen"))
     {
         let text = std::fs::read_to_string(f).map_err(|e| e.to_string())?;
-        all.extend(rewrites_of(f, &text, &calls, &ports));
+        all.extend(rewrites_of(f, &text, &calls, &ports, &generic));
     }
     if !write {
         for r in &all {
@@ -1362,6 +1493,10 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
                 && covers(&kept, &p.file, p.byte_start, p.byte_end)
             {
                 Wrap::AsU8
+            } else if let Some(borrowed) = retype_of(&p.label)
+                && inside(&kept, &p.file, p.byte_start, p.byte_end)
+            {
+                Wrap::Retype { borrowed }
             } else {
                 continue;
             };
@@ -1427,6 +1562,34 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             ));
         }
         for r in &bad {
+            if explain {
+                // The error that reverts it: one with a span on its line, else the nearest.
+                let why = errs
+                    .iter()
+                    .filter_map(|spans| {
+                        let near = spans
+                            .iter()
+                            .filter(|s| s.file == r.file)
+                            .map(|s| s.line.abs_diff(r.line))
+                            .min()?;
+                        let label = spans
+                            .iter()
+                            .find(|s| s.primary)
+                            .map(|s| s.label.clone())
+                            .unwrap_or_default();
+                        Some((near, label))
+                    })
+                    .min_by_key(|(near, _)| *near)
+                    .map(|(_, l)| l)
+                    .unwrap_or_default();
+                println!(
+                    "reverted {}:{}: {} -> {}: {why}",
+                    r.file.strip_prefix(&root).unwrap_or(&r.file).display(),
+                    r.line,
+                    r.from,
+                    r.to
+                );
+            }
             unwrap_in(r, &enums, &simplified)?;
             apply(r, true)?;
         }
@@ -1490,6 +1653,62 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
 mod tests {
     use super::*;
 
+    /// spec 016 FR54: a lean-calls call's turbofish (its result view) goes with the rewrite when
+    /// the port is not generic, and a mismatch between two views of one Lean object is converted
+    /// in place (`Value::from_obj(Value::into_obj(..))`, or `cast_ref(as_obj(..))` for a borrow),
+    /// what batch 3 left as "expected 0 generic arguments" and "expected `Lean<X<Obj>>`, found
+    /// `Lean<X<Lean<T>>>`" (254 of 462 reverts in six crates).
+    #[test]
+    fn turbofishes_and_object_views_are_converted() {
+        assert_eq!(turbofish("::<Lean<Expr>>(m, e)"), "::<Lean<Expr>>");
+        assert_eq!(
+            turbofish("::<fn(Obj) -> Obj, Obj>(f)"),
+            "::<fn(Obj) -> Obj, Obj>"
+        );
+        assert_eq!(turbofish("(m, e)"), "");
+        let calls: BTreeMap<String, String> = [(
+            "lean::environment::get_state".to_string(),
+            "Lean.getState".to_string(),
+        )]
+        .into();
+        let ports: BTreeMap<String, String> = [(
+            "Lean.getState".to_string(),
+            "slean_env::environment::persistent_get_state".to_string(),
+        )]
+        .into();
+        let src = "let s = lean_calls::lean::environment::get_state::<Obj>(ext, env);\n";
+        let plain = rewrites_of(Path::new("a.rs"), src, &calls, &ports, &|_| false);
+        assert_eq!(
+            plain[0].from,
+            "lean_calls::lean::environment::get_state::<Obj>"
+        );
+        assert_eq!(plain[0].to, "slean_env::environment::persistent_get_state");
+        let generic = rewrites_of(Path::new("a.rs"), src, &calls, &ports, &|_| true);
+        assert_eq!(
+            generic[0].to,
+            "slean_env::environment::persistent_get_state::<Obj>"
+        );
+        assert_eq!(
+            retype_of(
+                "expected `Lean<SolverExtension<Obj>>`, found `Lean<SolverExtension<Lean<State>>>`"
+            ),
+            Some(false)
+        );
+        assert_eq!(retype_of("expected `Obj`, found `Lean<Expr>`"), Some(false));
+        assert_eq!(
+            retype_of(
+                "expected `&Lean<PersistentArray<Obj>>`, found `&Lean<PersistentArray<Lean<InfoTree>>>`"
+            ),
+            Some(true)
+        );
+        assert_eq!(retype_of("expected `u8`, found `MessageKind`"), None);
+        assert_eq!(
+            retype_of("expected `Result<Obj, Obj>`, found `Result<(), Obj>`"),
+            None
+        );
+        assert_eq!(retype_of("expected `Obj`, found `&Lean<Expr>`"), None);
+    }
+
     /// spec 016 FR55: a name a `use` binds to a counted lean-calls path counts at each use, as
     /// the path written out does, and the `use` itself does not count, so that aliasing a path or
     /// writing an alias out moves no crate's count (slean-meta had about 600 calls behind `lc::`,
@@ -1536,7 +1755,7 @@ mod tests {
         .map(|(a, b)| (a.to_string(), b.to_string()))
         .collect();
         let src = "use lean_calls::lean::meta::basic as cm;\nuse lean_calls::lean::meta::whnf::whnf;\nfn f() {\n    let a = cm::get_lctx(m)?;\n    let c = whnf(m, e)?;\n    let k = calc::get_lctx(m);\n}\n";
-        let rs = rewrites_of(Path::new("a.rs"), src, &calls, &ports);
+        let rs = rewrites_of(Path::new("a.rs"), src, &calls, &ports, &|_| false);
         let got: Vec<(usize, &str, &str)> = rs
             .iter()
             .map(|r| (r.line, r.from.as_str(), r.to.as_str()))
@@ -1569,7 +1788,7 @@ mod tests {
         // `use ..::float_let_in::beq;` in one function and its own `fn beq` helper elsewhere.
         let scoped = "fn a() {\n    use lean_calls::lean::meta::whnf::whnf;\n    whnf(m, e);\n}\nfn whnf(m: u8, e: u8) {}\nfn b() {\n    whnf(m, e);\n}\n";
         assert_eq!(crossings_in(scoped), 1);
-        let rs = rewrites_of(Path::new("a.rs"), scoped, &calls, &ports);
+        let rs = rewrites_of(Path::new("a.rs"), scoped, &calls, &ports, &|_| false);
         let got: Vec<usize> = rs.iter().map(|r| r.line).collect();
         assert_eq!(got, [3], "only the call in the use's block");
     }
@@ -1619,7 +1838,7 @@ mod tests {
             Some("crate::a::entries::f")
         );
         let src = "use lean_calls::lean::a::f;\nlet y = lean_calls::lean::a::f(m, x)?;\nlet z = lean_calls::lean::a::g(x);\nlet p = lean_calls::lean::a::f;\nlet q = lean_calls::lean::a::h();\nlet k = lean_calls::lean::b::k(x);\n";
-        let rs = rewrites_of(Path::new("x.rs"), src, &calls, &ports);
+        let rs = rewrites_of(Path::new("x.rs"), src, &calls, &ports, &|_| false);
         assert_eq!(rs.len(), 2, "{rs:?}");
         assert_eq!((rs[0].line, rs[0].to.as_str()), (2, "crate::a::entries::f"));
         assert_eq!((rs[1].line, rs[1].to.as_str()), (6, "dep_crate::b::k"));
