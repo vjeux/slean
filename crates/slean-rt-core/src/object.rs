@@ -1129,12 +1129,21 @@ const MT_SPINS: u32 = 1024;
 pub unsafe extern "C-unwind" fn lean_st_ref_get(r: b_lean_obj_arg) -> lean_obj_res {
     // SAFETY: O1, O3: a ref shared between threads is read by taking its value out of the slot
     // (so no other thread frees it meanwhile), counting a new reference and putting it back; a
-    // thread-local ref is read in place.
+    // scalar is read without the take: the load is the ref's value at that moment and a scalar is
+    // neither counted nor freed (its bits are never dereferenced). A thread-local ref is read in
+    // place.
     unsafe {
         if ref_maybe_mt(r) {
+            let a = mt_ref_val(r);
+            // A scalar value (a `Bool` flag, a cancellation token's state: `IO.checkSystem`
+            // reads one per call) skips the take's two swaps. A null slot (taken by another
+            // thread) or an object goes the counted way.
+            let v = a.load(Ordering::Acquire);
+            if lean_is_scalar(v) {
+                return v;
+            }
             // owning the slot's reference while counting a new one: another thread could otherwise
             // replace the value and free it in between
-            let a = mt_ref_val(r);
             let v = mt_take(a);
             lean_inc(v);
             a.swap(v, Ordering::SeqCst);
