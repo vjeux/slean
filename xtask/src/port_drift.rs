@@ -20,6 +20,8 @@ pub const USAGE: &str =
       keeps one crate, --diff prints both texts of each change. --write-compat holds each changed
       declaration's ports on the target version (`>=V <decl> = pending`, a generated block at the
       end of each crate's ports-compat.txt), so its compiled original runs there until re-ported.
+      --callers lists the held ports whose Rust function Rust code still calls (those keep v4.36's
+      behavior there: each must follow the target itself).
 ";
 
 type Range = (lean_abi_gen::calls::Position, lean_abi_gen::calls::Position);
@@ -237,6 +239,9 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let only = flag("--crate");
     let show_diff = args.iter().any(|a| a == "--diff");
     let write_compat = args.iter().any(|a| a == "--write-compat");
+    if args.iter().any(|a| a == "--callers") {
+        return held_with_rust_callers(&PathBuf::from("."), target, only.as_deref());
+    }
     let (base_root, target_root) = (
         crate::abi_gen::resolve_sysroot(base, true)?,
         crate::abi_gen::resolve_sysroot(target, true)?,
@@ -451,5 +456,159 @@ fn write_compat_blocks(
             std::fs::write(&path, text).map_err(|e| format!("{}: {e}", path.display()))?;
         }
     }
+    Ok(())
+}
+
+/// spec 036 FR2: the held ports (`>=<target> <decl> = pending` in ports-compat.txt) whose Rust
+/// function Rust code still calls. Holding a port drops only its export: Lean's callers then run
+/// the compiled original, but a Rust caller still runs the v4.36 port, so each of these must follow
+/// the target itself (re-ported, or delegating to the compiled original, held there). Call sites
+/// are found by name (`name(`, not after `fn `) in crates/*/src outside `src/gen/`, so a common
+/// function name can show sites of another function.
+fn held_with_rust_callers(
+    root: &Path,
+    target: slean_version::LeanMinor,
+    only: Option<&str>,
+) -> Result<(), String> {
+    let mut sources: Vec<(PathBuf, String)> = Vec::new();
+    let mut stack = vec![root.join("crates")];
+    while let Some(d) = stack.pop() {
+        let Ok(rd) = std::fs::read_dir(&d) else {
+            continue;
+        };
+        for e in rd.flatten() {
+            let p = e.path();
+            if p.is_dir() {
+                if p.file_name().is_some_and(|n| n != "gen" && n != "target") {
+                    stack.push(p);
+                }
+            } else if p.extension().is_some_and(|x| x == "rs")
+                && p.components().any(|c| c.as_os_str() == "src")
+                && let Ok(t) = std::fs::read_to_string(&p)
+            {
+                sources.push((p, t));
+            }
+        }
+    }
+    // Every `ident(` call site, by identifier (not after `fn`), indexed once, with the function it
+    // is in (the nearest `fn name` line before it).
+    let mut calls: HashMap<String, Vec<(String, String)>> = HashMap::new();
+    for (p, text) in &sources {
+        let mut enclosing = String::new();
+        for (i, line) in text.lines().enumerate() {
+            if let Some(rest) = line.trim_start().split("fn ").nth(1)
+                && (line.trim_start().starts_with("fn ")
+                    || line.trim_start().starts_with("pub fn ")
+                    || line.trim_start().starts_with("pub(crate) fn ")
+                    || line.trim_start().starts_with("pub(super) fn "))
+            {
+                enclosing = rest
+                    .chars()
+                    .take_while(|c| c.is_alphanumeric() || *c == '_')
+                    .collect();
+            }
+            let b = line.as_bytes();
+            let mut j = 0;
+            while j < b.len() {
+                if b[j].is_ascii_alphabetic() || b[j] == b'_' {
+                    let s = j;
+                    while j < b.len() && (b[j].is_ascii_alphanumeric() || b[j] == b'_') {
+                        j += 1;
+                    }
+                    if j < b.len() && b[j] == b'(' && !line[..s].trim_end().ends_with("fn") {
+                        calls
+                            .entry(line[s..j].to_owned())
+                            .or_default()
+                            .push((format!("{}:{}", p.display(), i + 1), enclosing.clone()));
+                    }
+                } else {
+                    j += 1;
+                }
+            }
+        }
+    }
+    let pred = format!(">={} ", target.minor_str());
+    let crates = std::fs::read_dir(root.join("crates")).map_err(|e| e.to_string())?;
+    let mut names: Vec<String> = crates
+        .flatten()
+        .map(|d| d.file_name().to_string_lossy().into_owned())
+        .collect();
+    names.sort();
+    // Every crate's held ports: (crate, declaration, Rust path, Rust function name).
+    let mut held_ports: Vec<(String, String, String, String)> = Vec::new();
+    for krate in &names {
+        let dir = root.join("crates").join(krate);
+        let (Ok(ports), Ok(compat)) = (
+            std::fs::read_to_string(dir.join("ports.txt")),
+            std::fs::read_to_string(dir.join("ports-compat.txt")),
+        ) else {
+            continue;
+        };
+        let held: BTreeSet<&str> = compat
+            .lines()
+            .filter_map(|l| l.trim().strip_prefix(&pred))
+            .filter_map(|l| l.strip_suffix(" = pending"))
+            .collect();
+        for l in ports.lines() {
+            let l = l.trim();
+            if l.starts_with('#') {
+                continue;
+            }
+            let Some((lean, rust)) = l.split_once(" = ") else {
+                continue;
+            };
+            if !held.contains(lean.trim()) {
+                continue;
+            }
+            let rust = rust.split_whitespace().next().unwrap_or("");
+            if let Some(f) = rust.rsplit("::").next().filter(|f| !f.is_empty()) {
+                held_ports.push((
+                    krate.clone(),
+                    lean.trim().to_owned(),
+                    rust.to_owned(),
+                    f.to_owned(),
+                ));
+            }
+        }
+    }
+    // A call from inside another held port's function is no caller on the target (that function
+    // only runs through its export, which the target drops).
+    let held_fns: BTreeSet<&str> = held_ports.iter().map(|p| p.3.as_str()).collect();
+    let mut by_crate: BTreeMap<&str, Vec<(&str, &str, Vec<&str>)>> = BTreeMap::new();
+    for (krate, lean, rust, f) in &held_ports {
+        if only.is_some_and(|c| c != krate) {
+            continue;
+        }
+        let sites: Vec<&str> = calls
+            .get(f)
+            .map(|v| {
+                v.iter()
+                    .filter(|(_, encl)| !held_fns.contains(encl.as_str()))
+                    .map(|(site, _)| site.as_str())
+                    .collect()
+            })
+            .unwrap_or_default();
+        if !sites.is_empty() {
+            by_crate.entry(krate).or_default().push((lean, rust, sites));
+        }
+    }
+    let mut total = 0;
+    for (krate, out) in &by_crate {
+        println!("{krate} ({}):", out.len());
+        for (lean, rust, sites) in out {
+            let shown: Vec<&str> = sites.iter().take(3).copied().collect();
+            println!(
+                "  `{lean}` = {rust}: {} call site(s): {}{}",
+                sites.len(),
+                shown.join(", "),
+                if sites.len() > 3 { ", …" } else { "" }
+            );
+        }
+        total += out.len();
+    }
+    println!(
+        "port-drift --callers: {total} ports held on {} that Rust code outside held ports still calls",
+        target.minor_str()
+    );
     Ok(())
 }
