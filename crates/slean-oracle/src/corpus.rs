@@ -1055,16 +1055,34 @@ pub fn harness_key(kind: &str, version: u64, side: H) -> KeyBuilder {
     k
 }
 
+/// spec 015 FR21 / spec 031 DEC-6: the variables an item of Lean's tests adds to slean's side.
+/// Lake's own tests check stock Lake's outputs exactly (the precompiled `.so` files, plugins in
+/// setup files), which slean promises only under `SLEAN_PRECOMPILE_CLANG=1`; its native
+/// precompilation has a check of its own (`cargo xtask lake-precompile-check`; perf-daemon,
+/// Dec 13).
+pub fn item_slean_env(id: &str) -> &'static [(&'static str, &'static str)] {
+    if id.starts_with("tests/lake/") {
+        &[("SLEAN_PRECOMPILE_CLANG", "1")]
+    } else {
+        &[]
+    }
+}
+
 fn script_key(
     ctx: &Ctx,
     side: &ScriptSide,
     t: &ScriptTask,
     src_tree: &Path,
+    item_env: &[(&str, &str)],
 ) -> Result<String, String> {
     let mut k = harness_key("script", SCRIPT_KEY_VERSION, side.id);
     if !side.is_slean {
         // The reference side's padding variables (see `reference_padding`).
         k.u64(reference_padding_count(ctx));
+    } else {
+        for (var, value) in item_env {
+            k.str(var).str(value);
+        }
     }
     match &t.kind {
         ScriptKind::Pile { pile, file } => k.str("pile").str(&pile.to_string_lossy()).str(file),
@@ -1173,7 +1191,8 @@ fn run_script_once(
     } else {
         "reference-script"
     };
-    let key = script_key(ctx, side, t, src_tree)?;
+    let item_env = item_slean_env(&item.id);
+    let key = script_key(ctx, side, t, src_tree, item_env)?;
     // A coverage run must run slean: its results are not cached.
     let cached = !(side.is_slean && ctx.coverage.is_some());
     if cached
@@ -1244,7 +1263,7 @@ fn run_script_once(
             spec = spec.env(var, file);
         }
         if let Some(sl) = &ctx.slean {
-            spec = sl.apply(spec);
+            spec = sl.apply_with(spec, item_env);
         }
     } else {
         for (k, v) in reference_padding(ctx, true) {

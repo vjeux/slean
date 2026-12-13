@@ -136,13 +136,27 @@ impl Slean {
     }
 
     /// `spec` with slean's extra environment.
-    pub fn apply(&self, mut spec: crate::process::Spec) -> crate::process::Spec {
+    pub fn apply(&self, spec: crate::process::Spec) -> crate::process::Spec {
+        self.apply_with(spec, &[])
+    }
+
+    /// [`Slean::apply`] plus an item's own variables (`extra`), which take padding slots, so both
+    /// sides still see `ENV_SLOTS` variables.
+    pub fn apply_with(
+        &self,
+        mut spec: crate::process::Spec,
+        extra: &[(&str, &str)],
+    ) -> crate::process::Spec {
         for (k, v) in &self.env {
+            spec = spec.env(k, v);
+        }
+        for (k, v) in extra {
             spec = spec.env(k, v);
         }
         // Padding up to ENV_SLOTS variables, as the reference gets (`corpus::reference_padding`):
         // both sides see as many variables whatever slean's environment holds.
-        for i in self.env.len()..self.env.len() + padding_slots(self.env.len()) {
+        let own = self.env.len() + extra.len();
+        for i in own..own + padding_slots(own) {
             spec = spec.env(format!("SLEAN_PAD_{i}"), "0");
         }
         spec
@@ -258,6 +272,24 @@ mod tests {
                 .count();
             assert_eq!(own, ENV_SLOTS.max(sl.env.len()), "{:?}", spec.env);
         }
+        // spec 015 FR21: an item's own variables (Lake's tests: SLEAN_PRECOMPILE_CLANG=1) take
+        // padding slots, so the count stays the same; other items add none.
+        let sl = Slean::with_env(&bin, vec![]).unwrap();
+        let extra = crate::corpus::item_slean_env("tests/lake/tests/precompileLink");
+        assert_eq!(extra, &[("SLEAN_PRECOMPILE_CLANG", "1")]);
+        assert!(crate::corpus::item_slean_env("tests/elab/1234.lean").is_empty());
+        let spec = sl.apply_with(crate::process::Spec::new(&bin, &dir), extra);
+        let own: Vec<_> = spec
+            .env
+            .iter()
+            .filter(|(k, _)| k.to_string_lossy().starts_with("SLEAN_"))
+            .collect();
+        assert_eq!(own.len(), ENV_SLOTS, "{:?}", spec.env);
+        assert!(
+            own.iter()
+                .any(|(k, v)| k.to_string_lossy() == "SLEAN_PRECOMPILE_CLANG"
+                    && v.as_ref().is_some_and(|v| v.to_string_lossy() == "1"))
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 
