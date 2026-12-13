@@ -2,10 +2,13 @@
 //! affiliates, Apache 2.0): `Sym.liftLets`, moving `let`/`have` declarations of a maximally
 //! shared term toward its root, merging those with pointer-equal types and values.
 //!
-//! `LiftLet.State` never escapes `liftLets`, so it is plain Rust here: the environment `xs`
-//! (a `PArray Expr` whose identity keys the cache) is a vector with an identity number, the
-//! empty one shared as `PersistentArray.empty` is, and the caches are keyed by addresses (their
-//! terms kept alive). Safe code over lean-types handles; its C entry is generated (`ports.txt`,
+//! `LiftLet.State` never escapes `liftLets`, so it is plain Rust here. The environment `xs`
+//! (a `PArray Expr` whose identity keys the cache) is an identity number and a window of one
+//! stack the traversal shares: `xs.push x` is O(1) as `PArray.push` is (a vector copied per
+//! `push` made a chain of n `let`s quadratic). An environment is only read while the traversal
+//! is under it, so its window is never overwritten while in use. The empty environment is shared
+//! as `PersistentArray.empty` is, and the caches are keyed by addresses (their terms kept
+//! alive). Safe code over lean-types handles; its C entry is generated (`ports.txt`,
 //! `gen/exports.rs`).
 
 use crate::alpha_share_builder::{
@@ -36,11 +39,25 @@ struct Decl {
     nondep: bool,
 }
 
-/// The traversal environment `xs : PArray Expr`, with the identity of its object.
-#[derive(Clone)]
+/// The traversal environment `xs : PArray Expr`: the identity of its object, and its entries,
+/// `State::stack[base..base + len]`.
+#[derive(Clone, Copy)]
 struct Env {
     id: usize,
-    xs: Rc<Vec<Expr>>,
+    base: usize,
+    len: usize,
+}
+
+impl Env {
+    /// `{}` for a closed subterm visited under `self`: an empty window above `self`'s, so
+    /// declarations pushed under it leave `self`'s entries alone.
+    fn empty_above(&self) -> Env {
+        Env {
+            id: 0,
+            base: self.base + self.len,
+            len: 0,
+        }
+    }
 }
 
 /// `LiftLet.State`, the caches keyed by addresses (each with its key terms alive).
@@ -52,6 +69,8 @@ struct State {
     decls: Vec<Decl>,
     value_map: HashMap<(usize, usize), (Expr, Expr, usize)>,
     next_env: usize,
+    /// The entries of every live environment (`Env::base`, `Env::len`).
+    stack: Rc<Vec<Expr>>,
 }
 
 /// `throwError msg` in `SymM`.
@@ -64,15 +83,23 @@ fn throw_error<T>(s: &mut SymM<'_>, msg: &str) -> Res<T> {
 }
 
 impl State {
-    /// `xs.push x`: a new environment object.
+    /// `xs.push x`: a new environment object, `env`'s entries and `x`. Entries above `env`'s
+    /// belong to environments the traversal has left.
     fn push(&mut self, env: &Env, x: Expr) -> Env {
         self.next_env += 1;
-        let mut xs = (*env.xs).clone();
-        xs.push(x);
+        let stack = Rc::make_mut(&mut self.stack);
+        stack.truncate(env.base + env.len);
+        stack.push(x);
         Env {
             id: self.next_env,
-            xs: Rc::new(xs),
+            base: env.base,
+            len: env.len + 1,
         }
+    }
+
+    /// `xs[xs.size - idx - 1]`, when `idx < xs.size`.
+    fn lookup(&self, env: &Env, idx: usize) -> Option<&Expr> {
+        (idx < env.len).then(|| &self.stack[env.base + env.len - idx - 1])
     }
 
     /// `hasLiftableLet e`.
@@ -133,14 +160,16 @@ impl State {
 
     /// `substEnv xs e`: the loose bound variables of `e` replaced by their scratch variables.
     fn subst_env(&mut self, s: &mut SymM<'_>, env: &Env, e: &Expr) -> Res<Expr> {
-        let xs = env.xs.clone();
-        let n = xs.len();
+        // The window is read by the replacement only; `push` runs again after it returns, the
+        // stack unshared by then.
+        let stack = self.stack.clone();
+        let (base, n) = (env.base, env.len);
         replace_s(s, e, move |_, sub, offset| match sub.view() {
             ExprView::Bvar { de_bruijn_index } => {
                 let idx = crate::loose_bvars_s::small(de_bruijn_index);
                 if idx >= offset {
                     let i = n.saturating_sub(idx - offset).saturating_sub(1);
-                    Ok(Some(match xs.get(i) {
+                    Ok(Some(match (i < n).then(|| &stack[base + i]) {
                         Some(x) => x.clone(),
                         None => {
                             lean_panic("Error: index out of bounds");
@@ -171,9 +200,8 @@ impl State {
         match e.view() {
             ExprView::Bvar { de_bruijn_index } => {
                 let idx = crate::loose_bvars_s::small(de_bruijn_index);
-                let n = env.xs.len();
-                if idx < n {
-                    Ok(env.xs[n - idx - 1].clone())
+                if let Some(x) = self.lookup(env, idx) {
+                    Ok(x.clone())
                 } else {
                     throw_error(s, "`Sym.liftLets` internal error, input term is not closed")
                 }
@@ -191,11 +219,7 @@ impl State {
                     if let Some((_, r)) = self.cache_closed.get(&e.obj().addr()) {
                         return Ok(r.clone());
                     }
-                    let empty = Env {
-                        id: 0,
-                        xs: Rc::new(Vec::new()),
-                    };
-                    let r = self.visit(s, &empty, e)?;
+                    let r = self.visit(s, &env.empty_above(), e)?;
                     self.cache_closed
                         .insert(e.obj().addr(), (e.clone(), r.clone()));
                     Ok(r)
@@ -314,7 +338,8 @@ pub fn lift_lets(s: &mut SymM<'_>, e: Expr) -> Res<Expr> {
     let mut st = State::default();
     let empty = Env {
         id: 0,
-        xs: Rc::new(Vec::new()),
+        base: 0,
+        len: 0,
     };
     let r = st.go(s, &empty, &e)?;
     st.mk_lets(s, r)
