@@ -1215,10 +1215,44 @@ impl Jit {
         unsafe extern "C" {
             fn __register_frame(begin: *const u8);
         }
-        // SAFETY: a well-formed `.eh_frame` section that lives as long as the process.
-        unsafe { __register_frame(bytes.as_ptr()) };
+        // libgcc takes the section; macOS's unwinder (libunwind) one FDE per call.
+        let starts: Vec<*const u8> = if cfg!(target_vendor = "apple") {
+            fde_offsets(bytes)
+                .into_iter()
+                .map(|o| bytes[o..].as_ptr())
+                .collect()
+        } else {
+            vec![bytes.as_ptr()]
+        };
+        for p in starts {
+            // SAFETY: a well-formed `.eh_frame` section, or an FDE of one, that lives as long as
+            // the process.
+            unsafe { __register_frame(p) };
+        }
         Ok(())
     }
+}
+
+/// The offsets of the FDEs of the `.eh_frame` section `eh`: its entries (a 4-byte length, then
+/// that many bytes) whose CIE pointer, their first word, is not 0 (a CIE's), up to the
+/// zero-length terminator.
+fn fde_offsets(eh: &[u8]) -> Vec<usize> {
+    let word = |o: usize| {
+        eh.get(o..o + 4)
+            .map(|w| u32::from_le_bytes(w.try_into().unwrap()))
+    };
+    let mut out = Vec::new();
+    let mut off = 0;
+    while let (Some(len), Some(id)) = (word(off), word(off + 4)) {
+        if len == 0 {
+            break;
+        }
+        if id != 0 {
+            out.push(off);
+        }
+        off += 4 + len as usize;
+    }
+    out
 }
 
 struct Translator<'a, 'b> {
@@ -2343,6 +2377,40 @@ mod settings_tests {
         // `cargo test` builds have debug assertions: the tests' code is verified.
         if cfg!(debug_assertions) {
             assert!(verify_ir());
+        }
+    }
+}
+
+#[cfg(test)]
+mod eh_frame_tests {
+    /// spec 015 FR11: the FDEs of an `.eh_frame` section, which macOS's unwinder registers one by
+    /// one: every entry after the CIE, up to the terminator.
+    #[test]
+    fn fde_offsets_skip_the_cie_and_stop_at_the_terminator() {
+        use cranelift_codegen::gimli::write::{
+            Address, EhFrame, EndianVec, FrameDescriptionEntry, FrameTable,
+        };
+        let isa = super::host_isa(false).unwrap();
+        let mut table = FrameTable::default();
+        let cie = table.add_cie(isa.create_systemv_cie().unwrap());
+        for a in [0x1000u64, 0x2000] {
+            table.add_fde(cie, FrameDescriptionEntry::new(Address::Constant(a), 16));
+        }
+        let mut eh = EhFrame(EndianVec::new(
+            cranelift_codegen::gimli::RunTimeEndian::Little,
+        ));
+        table.write_eh_frame(&mut eh).unwrap();
+        let mut bytes = eh.0.into_vec();
+        let cie_len = u32::from_le_bytes(bytes[..4].try_into().unwrap()) as usize;
+        bytes.extend_from_slice(&[0; 4]);
+        let offs = super::fde_offsets(&bytes);
+        assert_eq!(offs.len(), 2);
+        assert_eq!(offs[0], 4 + cie_len, "the first FDE follows the CIE");
+        for o in offs {
+            assert_ne!(
+                u32::from_le_bytes(bytes[o + 4..o + 8].try_into().unwrap()),
+                0
+            );
         }
     }
 }
