@@ -25,7 +25,9 @@ pub const USAGE: &str = "  link-check [--run-tests | --startup-gap] [--owner NAM
       in startup-gap.tsv, what start-up needs from the originals: the alias statics the
       generated glue looks up by name, the initializers of modules no crate ports, and the
       unresolved data symbols (spec 040 FR36). --owner NAME also lists that owner's unresolved
-      symbols, by module.
+      symbols, by module. The run's directory (/tmp/slean-link-check-<pid>) is removed at the end,
+      its reports (unresolved.tsv, startup-gap.tsv, discovery.tsv, link-stderr.txt) copied to
+      target/link-check/; --keep keeps it, the all-Rust toolchains it builds included.
 ";
 
 /// The quoted arguments of a printed link command (`KEY="v" "cc" "-m64" ...`): the environment
@@ -458,16 +460,29 @@ fn build_stubbed(
     let stubs = stub_object(tmp, syms, log)?;
     let toolchain = tmp.join(format!("toolchain-{tag}"));
     let _ = std::fs::remove_dir_all(&toolchain);
-    let st = Command::new("cp")
-        .arg("-r")
+    // A tree of hard links (no copy of the toolchain's ~4 GB: the coordinator, Dec 12, /tmp
+    // filled boxes), but real files, so each binary's own path stays in this toolchain; a copy
+    // when /tmp is another file system.
+    let linked = Command::new("cp")
+        .arg("-al")
         .arg(root.join("target/slean-toolchain"))
         .arg(&toolchain)
         .status()
-        .map_err(|e| e.to_string())?;
-    if !st.success() {
-        return Err("link-check: copying target/slean-toolchain failed".into());
+        .is_ok_and(|s| s.success());
+    if !linked {
+        let _ = std::fs::remove_dir_all(&toolchain);
+        let st = Command::new("cp")
+            .arg("-r")
+            .arg(root.join("target/slean-toolchain"))
+            .arg(&toolchain)
+            .status()
+            .map_err(|e| e.to_string())?;
+        if !st.success() {
+            return Err("link-check: copying target/slean-toolchain failed".into());
+        }
     }
     let bin = toolchain.join("bin/lean");
+    // The link's output replaces the hard link (never writes through it into the toolchain).
     let _ = std::fs::remove_file(&bin);
     // spec 040 FR43: the stubs resolve the link's references only.
     let script = tmp.join(format!("all-rust-{tag}.ver"));
@@ -1129,6 +1144,13 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let link = NoImplLink::capture(&root, &profile)?;
     let tmp = std::env::temp_dir().join(format!("slean-link-check-{}", std::process::id()));
     std::fs::create_dir_all(&tmp).map_err(|e| e.to_string())?;
+    // The run's directory goes when link-check returns, its reports copied to
+    // target/link-check/ first; `--keep` keeps it (the all-Rust toolchains in it included).
+    let _cleanup = TmpRun {
+        tmp: tmp.clone(),
+        reports: root.join("target/link-check"),
+        keep: args.iter().any(|a| a == "--keep"),
+    };
     let (ok, stderr) = link.link(&tmp.join("slean"), &["-Wl,--error-limit=0".into()])?;
     // The linker's report, kept beside unresolved.tsv: its `>>> referenced by` lines name the
     // Rust function (or generated glue) behind each unresolved symbol.
@@ -2289,5 +2311,78 @@ mod clean_link_tests {
         assert!(super::continue_after_clean_link(false, true, false));
         assert!(super::continue_after_clean_link(false, false, true));
         assert!(!super::continue_after_clean_link(false, false, false));
+    }
+}
+
+/// spec 040 FR27: a link-check run's temporary directory, removed when the run ends (its small
+/// reports copied to `reports` first) unless `keep` (`--keep`): each run left ~4 GB in /tmp
+/// (the coordinator, Dec 12: 31 GB on one box).
+struct TmpRun {
+    tmp: PathBuf,
+    reports: PathBuf,
+    keep: bool,
+}
+
+/// The reports a run leaves in its directory, copied out before it goes.
+const RUN_REPORTS: &[&str] = &[
+    "unresolved.tsv",
+    "startup-gap.tsv",
+    "discovery.tsv",
+    "link-stderr.txt",
+];
+
+impl Drop for TmpRun {
+    fn drop(&mut self) {
+        let _ = std::fs::create_dir_all(&self.reports);
+        for r in RUN_REPORTS {
+            let from = self.tmp.join(r);
+            if from.is_file() {
+                let _ = std::fs::copy(&from, self.reports.join(r));
+            }
+        }
+        if self.keep {
+            eprintln!("link-check: kept {} (--keep)", self.tmp.display());
+        } else {
+            let _ = std::fs::remove_dir_all(&self.tmp);
+            eprintln!(
+                "link-check: reports in {}; {} removed (--keep keeps it)",
+                self.reports.display(),
+                self.tmp.display()
+            );
+        }
+    }
+}
+
+#[cfg(test)]
+mod tmp_run_tests {
+    /// spec 040 FR27: a run's directory goes when the run ends, its reports copied out first;
+    /// `--keep` keeps it (positive control).
+    #[test]
+    fn a_run_cleans_its_directory_unless_kept() {
+        let base = std::env::temp_dir().join(format!("slean-tmprun-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        let tmp = base.join("run");
+        let reports = base.join("reports");
+        std::fs::create_dir_all(tmp.join("toolchain-log/bin")).unwrap();
+        std::fs::write(tmp.join("unresolved.tsv"), "x\n").unwrap();
+        std::fs::write(tmp.join("toolchain-log/bin/lean"), "big").unwrap();
+        drop(super::TmpRun {
+            tmp: tmp.clone(),
+            reports: reports.clone(),
+            keep: false,
+        });
+        assert!(!tmp.exists());
+        assert_eq!(
+            std::fs::read_to_string(reports.join("unresolved.tsv")).unwrap(),
+            "x\n"
+        );
+        std::fs::create_dir_all(&tmp).unwrap();
+        drop(super::TmpRun {
+            tmp: tmp.clone(),
+            reports,
+            keep: true,
+        });
+        assert!(tmp.exists());
+        let _ = std::fs::remove_dir_all(&base);
     }
 }
