@@ -3754,19 +3754,20 @@ pub fn para_fn(ctxt: &BlockCtxt, c: &ParserContext, s: ParserState) -> ParserSta
         )
     });
     let s = ok_then(s, |s| {
-        // `guardContent base startPos`
-        let st = s.stx_stack().clone();
-        for i in base..stack_size(&st) {
-            let element = stack_get(&st, i);
-            let inlines: Vec<Syntax> = match element.view() {
+        // `guardContent base startPos` (the stack read in place: a copy of it alive would make
+        // `restore` copy the whole stack)
+        let st = s.stx_stack();
+        let content = (base..stack_size(st)).any(|i| {
+            let element = stack_get(st, i);
+            match element.view() {
                 SyntaxView::Node { kind, args, .. } if *kind == null_kind() => {
-                    args.iter().cloned().collect()
+                    args.iter().any(|x| !blank_inline(x))
                 }
-                _ => vec![element.clone()],
-            };
-            if inlines.iter().any(|x| !blank_inline(x)) {
-                return s;
+                _ => !blank_inline(&element),
             }
+        });
+        if content {
+            return s;
         }
         mk_error(restore(s, base, start), "paragraph content")
     });
@@ -4166,18 +4167,19 @@ fn with_delimiter(
     s: ParserState,
     p: impl FnOnce(&SourceInfo, &LString, &ParserContext, ParserState) -> ParserState,
 ) -> ParserState {
-    let st = s.stx_stack().clone();
-    let n = stack_size(&st);
-    let get_back = |k: usize| -> Syntax {
+    // the stack read in place: a copy of it alive while `p` runs would make `p`'s first push copy
+    // the whole stack
+    let n = stack_size(s.stx_stack());
+    let get_back = |s: &ParserState, k: usize| -> Syntax {
         if n > k {
-            stack_get(&st, n - 1 - k)
+            stack_get(s.stx_stack(), n - 1 - k)
         } else {
             Syntax::missing()
         }
     };
     let idx = n.wrapping_sub(at_depth + 1);
     let elem = if idx < n {
-        stack_get(&st, idx)
+        stack_get(s.stx_stack(), idx)
     } else {
         Syntax::missing()
     };
@@ -4201,10 +4203,10 @@ fn with_delimiter(
             let msg = format!(
                 "Internal error - index {at_depth} wasn't the directive delimiter - it was {} in {}, {}, {}, {}",
                 stx_to_string(&atom),
-                stx_to_string(&get_back(0)),
-                stx_to_string(&get_back(1)),
-                stx_to_string(&get_back(2)),
-                stx_to_string(&get_back(3)),
+                stx_to_string(&get_back(&s, 0)),
+                stx_to_string(&get_back(&s, 1)),
+                stx_to_string(&get_back(&s, 2)),
+                stx_to_string(&get_back(&s, 3)),
             );
             mk_error(s, &msg)
         }
