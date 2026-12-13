@@ -150,7 +150,7 @@ fn script_fn_ident(q: &Quot) -> Syntax {
 #[lean_obj::builtin_macro(
     "Lake.DSL.scriptDecl",
     decl = "_private.Lake.DSL.Script.0.Lake.DSL.expandScriptDecl",
-    lean_src = "lake/Lake/DSL/Script.lean:22"
+    lean_src = "Lake/DSL/Script.lean:22"
 )]
 pub fn expand_script_decl(stx: Syntax, ctx: &MacroContext, state: MacroState) -> MacroResult {
     MacroResult::from_obj(expand_script_decl_s(stx, ctx.as_obj(), state.into_obj()))

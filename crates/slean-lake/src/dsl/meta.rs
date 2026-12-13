@@ -39,7 +39,7 @@ lean_obj::import! {
 #[lean_obj::builtin_command_elab(
     "Lake.DSL.metaIf",
     decl = "_private.Lake.DSL.Meta.0.Lake.DSL.elabMetaIf",
-    lean_src = "lake/Lake/DSL/Meta.lean:27"
+    lean_src = "Lake/DSL/Meta.lean:27"
 )]
 pub fn elab_meta_if(
     m: &mut lean_types::monad::CommandM<'_>,
@@ -118,7 +118,7 @@ fn text_msg(s: lean_obj::LString) -> lean_types::lean::message::MessageData {
 #[lean_obj::builtin_term_elab(
     "Lake.DSL.runIO",
     decl = "_private.Lake.DSL.Meta.0.Lake.DSL.elabRunIO",
-    lean_src = "lake/Lake/DSL/Meta.lean:43"
+    lean_src = "Lake/DSL/Meta.lean:43"
 )]
 pub fn elab_run_io(
     m: &mut lean_types::monad::TermM<'_>,

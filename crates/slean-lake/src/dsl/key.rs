@@ -142,7 +142,7 @@ fn partial_build_key(q: &Quot, key: Syntax) -> Syntax {
 #[lean_obj::builtin_macro(
     "Lake.DSL.moduleTargetKeyLit",
     decl = "_private.Lake.DSL.Key.0.Lake.DSL.expandModuleTargetKeyLit",
-    lean_src = "lake/Lake/DSL/Key.lean:37"
+    lean_src = "Lake/DSL/Key.lean:37"
 )]
 pub fn expand_module_target_key_lit(
     stx: Syntax,
@@ -181,7 +181,7 @@ pub fn expand_module_target_key_lit(
 #[lean_obj::builtin_macro(
     "Lake.DSL.packageTargetKeyLit",
     decl = "_private.Lake.DSL.Key.0.Lake.DSL.expandPackageTargetKeyLit",
-    lean_src = "lake/Lake/DSL/Key.lean:47"
+    lean_src = "Lake/DSL/Key.lean:47"
 )]
 pub fn expand_package_target_key_lit(
     stx: Syntax,

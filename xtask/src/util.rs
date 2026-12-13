@@ -123,9 +123,9 @@ pub fn require_crosscheck(dir: &Path, what: &str) -> Result<(), String> {
 }
 
 /// Writes the build stamp of a toolchain just built from the tree at `root`, recording how its
-/// binary was linked (`link`, spec 002 FR28): `all-rust`, or `hybrid` (with the originals of
-/// the ported Lean modules, `--hybrid`), for the tools that need those originals (the selftests'
-/// differential runs) to know whether they are there.
+/// binary was linked (`link`, spec 002 FR28): `all-rust` (`hybrid`, with the originals of the
+/// ported Lean modules, or no field, is a toolchain from before `--hybrid` went), for the tools
+/// that need those originals (the selftests' differential runs) to know whether they are there.
 pub fn write_build_stamp(dir: &Path, root: &Path, link: &str) -> Result<(), String> {
     let commit = std::process::Command::new("git")
         .args(["rev-parse", "--short=12", "HEAD"])

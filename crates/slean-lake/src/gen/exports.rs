@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 4817d48e7af3bd91
+//! ports.txt fingerprint: 64e75cd69792d1ae
 
 lean_obj::export! {
     module lake_build_actions = "Lake.Build.Actions";
@@ -11061,18 +11061,26 @@ lean_obj::export! {
     phases runtime [runtime_initialize_Lake_Config_Defaults, runtime_initialize_Lake_Config_MetaClasses, runtime_initialize_Lake_Config_Meta] meta [runtime_initialize_Lake_Config_Meta];
     forward [
     ];
-    aliases [l_Lake_instReprWorkspaceConfig];
-    globals [l_Lake_WorkspaceConfig___fields, l_Lake_WorkspaceConfig_instConfigFields, l_Lake_WorkspaceConfig_instConfigInfo, l_Lake_WorkspaceConfig_instEmptyCollection, l_Lake_instInhabitedWorkspaceConfig, l_Lake_instInhabitedWorkspaceConfig_default];
+    aliases [];
+    globals [];
     scalar_globals [];
+    init_steps runtime [constant l_Lake_WorkspaceConfig___fields "Lake.WorkspaceConfig._fields", constant l_Lake_WorkspaceConfig_instConfigFields "Lake.WorkspaceConfig.instConfigFields", constant l_Lake_WorkspaceConfig_instConfigInfo "Lake.WorkspaceConfig.instConfigInfo", constant l_Lake_WorkspaceConfig_instEmptyCollection "Lake.WorkspaceConfig.instEmptyCollection", constant l_Lake_instInhabitedWorkspaceConfig_default "Lake.instInhabitedWorkspaceConfig.default", constant l_Lake_instInhabitedWorkspaceConfig "Lake.instInhabitedWorkspaceConfig"] meta [];
+    global l_Lake_instInhabitedWorkspaceConfig = crate::derived::lake_inst_inhabited_workspace_config;
+    global l_Lake_instInhabitedWorkspaceConfig_default = crate::derived::lake_inst_inhabited_workspace_config_default;
     port "Lake.instReprWorkspaceConfig.repr" = crate::derived::lake_inst_repr_workspace_config_repr {
         fn l_Lake_instReprWorkspaceConfig_repr(x0: lean_obj::Obj, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
         boxed l_Lake_instReprWorkspaceConfig_repr___boxed;
     }
+    global l_Lake_instReprWorkspaceConfig = crate::derived::lake_inst_repr_workspace_config;
     port "Lake.instReprWorkspaceConfig.repr._redArg" = crate::derived::lake_inst_repr_workspace_config_repr_red_arg {
         fn l_Lake_instReprWorkspaceConfig_repr___redArg(x0: lean_obj::Obj) -> lean_obj::Obj;
     }
     global l_Lake_WorkspaceConfig_packagesDir___proj = crate::gen_constants::c_l_lake_workspaceconfig_packagesdir_proj;
     global l_Lake_WorkspaceConfig_packagesDir_instConfigField = crate::gen_constants::c_l_lake_workspaceconfig_packagesdir_instconfigfield;
+    global l_Lake_WorkspaceConfig___fields = crate::gen_constants::c_l_lake_workspaceconfig_fields;
+    global l_Lake_WorkspaceConfig_instConfigFields = crate::gen_constants::c_l_lake_workspaceconfig_instconfigfields;
+    global l_Lake_WorkspaceConfig_instConfigInfo = crate::gen_constants::c_l_lake_workspaceconfig_instconfiginfo;
+    global l_Lake_WorkspaceConfig_instEmptyCollection = crate::gen_constants::c_l_lake_workspaceconfig_instemptycollection;
     port "Lake.WorkspaceConfig.instConfigInfo._lam_0" = crate::gen_constants::d_l_lake_workspaceconfig_instconfiginfo_lam_0 {
         fn l_Lake_WorkspaceConfig_instConfigInfo___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
     }
@@ -11131,6 +11139,18 @@ lean_obj::export! {
     globals [];
     scalar_globals [];
     init_steps runtime [init l___private_Lake_DSL_Attributes_0__Lake_initFn_00___x40_Lake_DSL_Attributes_945171751____hygCtx___hyg_2_] meta [];
+    port "_private.Lake.DSL.Attributes.0.Lake.initFn._@.Lake.DSL.Attributes.945171751._hygCtx._hyg.2" = crate::dsl::attributes::init_fn_test_runner {
+        fn l___private_Lake_DSL_Attributes_0__Lake_initFn_00___x40_Lake_DSL_Attributes_945171751____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lake_DSL_Attributes_0__Lake_initFn_00___x40_Lake_DSL_Attributes_945171751____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lake.DSL.Attributes.0.Lake.initFn._lam_0._@.Lake.DSL.Attributes.945171751._hygCtx._hyg.2" = crate::dsl::attributes::test_runner_add_lam {
+        fn l___private_Lake_DSL_Attributes_0__Lake_initFn___lam__0_00___x40_Lake_DSL_Attributes_945171751____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: u8, x4: slot, x5: slot cell, x6: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+        boxed l___private_Lake_DSL_Attributes_0__Lake_initFn___lam__0_00___x40_Lake_DSL_Attributes_945171751____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lake.DSL.Attributes.0.Lake.initFn._lam_1._@.Lake.DSL.Attributes.945171751._hygCtx._hyg.2" = crate::dsl::attributes::test_runner_erase_lam {
+        fn l___private_Lake_DSL_Attributes_0__Lake_initFn___lam__1_00___x40_Lake_DSL_Attributes_945171751____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: slot, x3: slot cell, x4: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+        boxed l___private_Lake_DSL_Attributes_0__Lake_initFn___lam__1_00___x40_Lake_DSL_Attributes_945171751____hygCtx___hyg_2____boxed;
+    }
 }
 
 lean_obj::export! {
@@ -18096,17 +18116,6 @@ lean_obj::export! {
     global l_Lake_versionStringCore = crate::version::version_string_core;
     global l_Lake_versionString = crate::version::version_string;
     global l_Lake_uiVersionString = crate::version::ui_version_string;
-}
-
-lean_obj::export! {
-    pending lake_config_workspaceconfig_pending;
-    global l_Lake_instInhabitedWorkspaceConfig = crate::derived::lake_inst_inhabited_workspace_config;
-    global l_Lake_instInhabitedWorkspaceConfig_default = crate::derived::lake_inst_inhabited_workspace_config_default;
-    global l_Lake_instReprWorkspaceConfig = crate::derived::lake_inst_repr_workspace_config;
-    global l_Lake_WorkspaceConfig___fields = crate::gen_constants::c_l_lake_workspaceconfig_fields;
-    global l_Lake_WorkspaceConfig_instConfigFields = crate::gen_constants::c_l_lake_workspaceconfig_instconfigfields;
-    global l_Lake_WorkspaceConfig_instConfigInfo = crate::gen_constants::c_l_lake_workspaceconfig_instconfiginfo;
-    global l_Lake_WorkspaceConfig_instEmptyCollection = crate::gen_constants::c_l_lake_workspaceconfig_instemptycollection;
 }
 
 lean_obj::export! {

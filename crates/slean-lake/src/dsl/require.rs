@@ -413,7 +413,7 @@ fn quote_name(n: lean_types::init::prelude::Name) -> Syntax {
 #[lean_obj::builtin_macro(
     "Lake.DSL.requireDecl",
     decl = "_private.Lake.DSL.Require.0.Lake.DSL.expandRequireDecl",
-    lean_src = "lake/Lake/DSL/Require.lean:64"
+    lean_src = "Lake/DSL/Require.lean:64"
 )]
 pub fn expand_require_decl(stx: Syntax, ctx: &MacroContext, state: MacroState) -> MacroResult {
     let c = ctx.as_obj();

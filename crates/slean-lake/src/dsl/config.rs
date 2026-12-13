@@ -80,7 +80,7 @@ fn mk_str_lit(s: LString, info: lean_types::init::prelude::SourceInfo) -> Syntax
 #[lean_obj::builtin_term_elab(
     "Lake.DSL.nameConst",
     decl = "_private.Lake.DSL.Config.0.Lake.DSL.elabNameConst",
-    lean_src = "lake/Lake/DSL/Config.lean:18"
+    lean_src = "Lake/DSL/Config.lean:18"
 )]
 pub fn elab_name_const(m: &mut TermM<'_>, stx: Syntax, expected: Opt<Expr>) -> R<Expr> {
     let expected = expected.into_obj();
@@ -109,7 +109,7 @@ pub fn elab_name_const(m: &mut TermM<'_>, stx: Syntax, expected: Opt<Expr>) -> R
 #[lean_obj::builtin_term_elab(
     "Lake.DSL.dirConst",
     decl = "_private.Lake.DSL.Config.0.Lake.DSL.elabDirConst",
-    lean_src = "lake/Lake/DSL/Config.lean:36"
+    lean_src = "Lake/DSL/Config.lean:36"
 )]
 pub fn elab_dir_const(m: &mut TermM<'_>, stx: Syntax, expected: Opt<Expr>) -> R<Expr> {
     let expected = expected.into_obj();
@@ -180,7 +180,7 @@ pub(crate) fn quote_name(n: Name) -> Syntax {
 #[lean_obj::builtin_term_elab(
     "Lake.DSL.getConfig",
     decl = "_private.Lake.DSL.Config.0.Lake.DSL.elabGetConfig",
-    lean_src = "lake/Lake/DSL/Config.lean:53"
+    lean_src = "Lake/DSL/Config.lean:53"
 )]
 pub fn elab_get_config(m: &mut TermM<'_>, stx: Syntax, expected: Opt<Expr>) -> R<Expr> {
     let expected = expected.into_obj();

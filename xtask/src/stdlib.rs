@@ -23,10 +23,6 @@ const PACKAGES: &[&str] = &["Lake", "LeanExport", "Lean", "Std", "Init"];
 /// but hides from `lean`'s by-name lookups (spec 004 FR26).
 const SLEAN_PACKAGES: &[&str] = &["Lean", "Std", "Init"];
 
-/// Packages the multi-call binary links (spec 004 FR26), with the tools' drivers (`LakeMain`,
-/// `LeanExport`, `LeanChecker`), whose C `main`s are renamed `slean_<tool>_main`.
-const LAKE_PACKAGES: &[&str] = &["Lake", "LeanExport", "Lean", "Std", "Init"];
-
 /// `Std` modules whose compiled code Rust replaces (spec 002 DEC-5: their declarations stay Lean,
 /// the executable code of hot functions moves to Rust by symbol replacement), swapped like a ported
 /// module of Lean's: `Std.Tactic.BVDecide.LRAT.Internal.Checker` by slean-sat-lean (spec 028).
@@ -90,17 +86,16 @@ const HOST_TARGET: &str = if cfg!(all(target_os = "macos", target_arch = "aarch6
 
 pub const USAGE: &str =
     "  stdlib [--lean-build DIR] [--include DIR] [--out DIR] [--cc CC] [--ar AR] [--jobs N]
-         [--runtime lean|slean] [--coverage | --memcheck | --asan] [--hybrid]
+         [--runtime lean|slean] [--coverage | --memcheck | --asan]
       Compile Lean's generated C for Init/Std/Lean/LeanExport/Lake, found in the lib/temp of
       a Lean stage-1 build directory (--lean-build, default target/lean4/build/release/stage1),
       against lean/lean.h in --include (default crates/slean-rt/include). Writes
       lib/lib<Pkg>.a and link-args.txt (for SLEAN_LINK_ARGS: the multi-call binary's, spec 004
-      FR26) to --out (default target/slean). The link is all-Rust for Lean itself (spec 002
-      FR28): the originals of the ported Lean modules stay out, with the forwarders that could
-      only reach them kept out of the dynamic symbol table; Init, Std and the originals of their
-      ported modules stay in, and so does Lake's and LeanExport's compiled code until Lake is
-      wholly ported. --hybrid links Lean's originals too, as before the flip to all-Rust (for
-      bisecting against them). --runtime slean (the default) links
+      FR26) to --out (default target/slean). The link is all-Rust (spec 002 FR28): none of Lean's,
+      Lake's or LeanExport's compiled code is linked (every module of theirs is defined in Rust;
+      their archives are still written, for the tools that read them), and the forwarders that
+      could only reach it stay out of the dynamic symbol table; Init, Std and the originals of
+      their ported modules stay in. --runtime slean (the default) links
       slean-rt as the runtime (the `slean-runtime` feature of slean-cli and slean-lake) and none
       of Lean's C++ but CaDiCaL and its bindings; --runtime lean links Lean's C++ runtime and
       library instead. --coverage compiles the C with function coverage hooks
@@ -191,7 +186,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     args.check(
         &[
             &flags[..],
-            &["coverage", "memcheck", "asan", "pgo-generate", "hybrid"],
+            &["coverage", "memcheck", "asan", "pgo-generate"],
         ]
         .concat(),
     )?;
@@ -224,7 +219,6 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
                 "pgo-generate",
                 "pgo",
                 "debuginfo",
-                "hybrid",
             ],
         ]
         .concat(),
@@ -573,15 +567,7 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
     // The profile the toolchain was built with: the startup check picks its baseline by it.
     std::fs::write(toolchain.join("slean-profile.txt"), format!("{profile}\n"))
         .map_err(|e| e.to_string())?;
-    util::write_build_stamp(
-        &toolchain,
-        &util::repo_root(),
-        if args.has("hybrid") {
-            "hybrid"
-        } else {
-            "all-rust"
-        },
-    )?;
+    util::write_build_stamp(&toolchain, &util::repo_root(), "all-rust")?;
     Ok(())
 }
 
@@ -1852,7 +1838,6 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
     if !leanexport_originals.is_empty() {
         groups.push(("LeanExportOriginals".into(), leanexport_originals));
     }
-    let hybrid = args.has("hybrid");
     for (name, members) in &groups {
         let lib = lib_dir.join(format!("lib{name}.a"));
         let rsp = lib_dir.join(format!("lib{name}.rsp"));
@@ -1880,7 +1865,7 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
         }
         // The multi-call binary's (spec 004 FR26, spec 002 FR28): every package's, with the
         // ported modules' originals that the link keeps.
-        if archive_linked(name, hybrid) {
+        if archive_linked(name) {
             archives.push(lib);
         }
     }
@@ -1946,9 +1931,7 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
     tail.extend(system_ldflags(&lean_build, &cc)?);
     tail.extend(linker.drop_unused_dylibs().map(String::from));
     tail.push(linker.export_dynamic().into());
-    if !hybrid {
-        tail.extend(all_rust_hidden_forwards(&root, &out, linker)?);
-    }
+    tail.extend(all_rust_hidden_forwards(&root, &out, linker)?);
     // spec 004 FR26: one binary is the toolchain's `lean`, `lake`, `leanc`, `leanexport`,
     // `leanchecker`, `leanir` and `kcheck`, so `slean` links what each of them linked: the three
     // drivers (each keeping only its entry symbols global), then every package's archive whole,
@@ -2035,25 +2018,20 @@ impl Linker {
     }
 }
 
-/// spec 002 FR28: whether the multi-call binary links the `stdlib` archive `name`. By default the
-/// link is all-Rust for Lean itself: every Lean module is defined in Rust, so the originals of
-/// the ported Lean modules (`LeanOriginals`, and `Lean` if a module were still compiled) stay out;
-/// Init, Std and their ported modules' originals (`InitStdOriginals`, which a Rust swap of a Std
-/// module may still delegate to) stay in, and so does Lake's and LeanExport's compiled code (their
-/// unported modules and the originals of their ported ones) until Lake is wholly ported.
-/// `--hybrid` links Lean's originals too, as before the flip, for bisecting against them.
-fn archive_linked(name: &str, hybrid: bool) -> bool {
-    match name {
-        "Lean" | "LeanOriginals" => hybrid,
-        "InitStdOriginals" | "LakeOriginals" | "LeanExportOriginals" => true,
-        n => LAKE_PACKAGES.contains(&n),
-    }
+/// spec 002 FR28: whether the multi-call binary links the `stdlib` archive `name`. The link is
+/// all-Rust: every module of Lean, Lake and LeanExport is defined in Rust, so none of their
+/// compiled code is linked (their archives, `Lake` and `Lean` if a module were still compiled, and
+/// the originals of their ported modules); Init, Std and their ported modules' originals
+/// (`InitStdOriginals`, which a Rust swap of a Std module may still delegate to) stay in. The
+/// hybrid link (`--hybrid`, Lean's originals too) went with the swap glue (PLAN Phase 1 #4).
+fn archive_linked(name: &str) -> bool {
+    matches!(name, "Init" | "Std" | "InitStdOriginals")
 }
 
-/// Whether the all-Rust link keeps the compiled original of `module` (spec 002 FR28): Init's,
-/// Std's, Lake's and LeanExport's.
+/// Whether the all-Rust link keeps the compiled original of `module` (spec 002 FR28): Init's and
+/// Std's.
 fn original_kept(module: &str) -> bool {
-    ["Init", "Std", "Lake", "LeanExport"]
+    ["Init", "Std"]
         .iter()
         .any(|p| module == *p || module.starts_with(&format!("{p}.")))
 }
@@ -2417,30 +2395,26 @@ mod tests {
             }
         }
     }
-    /// spec 002 FR28: by default the multi-call binary links Init, Std, their ported modules'
-    /// originals, and Lake's and LeanExport's compiled code, but not the originals of the ported
-    /// Lean modules; `--hybrid` links those too.
+    /// spec 002 FR28: the multi-call binary links Init, Std and their ported modules' originals,
+    /// but none of Lean's, Lake's or LeanExport's compiled code.
     #[test]
-    fn the_default_link_leaves_out_leans_originals() {
+    fn the_link_leaves_out_lean_lake_and_leanexport_code() {
+        for name in ["Init", "Std", "InitStdOriginals"] {
+            assert!(super::archive_linked(name), "{name}");
+        }
         for name in [
-            "Init",
-            "Std",
+            "Lean",
+            "LeanOriginals",
             "Lake",
-            "LeanExport",
-            "InitStdOriginals",
             "LakeOriginals",
+            "LeanExport",
             "LeanExportOriginals",
         ] {
-            assert!(super::archive_linked(name, false), "{name}");
-            assert!(super::archive_linked(name, true), "{name}");
-        }
-        for name in ["Lean", "LeanOriginals"] {
-            assert!(!super::archive_linked(name, false), "{name}");
-            assert!(super::archive_linked(name, true), "{name}");
+            assert!(!super::archive_linked(name), "{name}");
         }
         assert!(super::original_kept("Std.Tactic.BVDecide.Reflect"));
-        assert!(super::original_kept("Lake.Build.Job"));
-        assert!(super::original_kept("LeanExport"));
+        assert!(!super::original_kept("Lake.Build.Job"));
+        assert!(!super::original_kept("LeanExport"));
         assert!(!super::original_kept("Lean.Elab.Term"));
         assert!(!super::original_kept("LeanChecker"));
     }

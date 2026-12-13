@@ -194,7 +194,7 @@ pub(crate) fn abbrev(q: &Quot, id: Syntax, ty: Option<Syntax>, val: Syntax) -> S
 #[lean_obj::builtin_command_elab(
     "Lake.DSL.packageCommand",
     decl = "_private.Lake.DSL.Package.0.Lake.DSL.elabPackageCommand",
-    lean_src = "lake/Lake/DSL/Package.lean:22"
+    lean_src = "Lake/DSL/Package.lean:22"
 )]
 pub fn elab_package_command(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
     let bad = |m: &mut CommandM<'_>| {
@@ -329,7 +329,7 @@ pub fn elab_package_command(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
 #[lean_obj::builtin_macro(
     "Lake.DSL.postUpdateDecl",
     decl = "_private.Lake.DSL.Package.0.Lake.DSL.expandPostUpdateDecl",
-    lean_src = "lake/Lake/DSL/Package.lean:50"
+    lean_src = "Lake/DSL/Package.lean:50"
 )]
 pub fn expand_post_update_decl(
     stx: Syntax,

@@ -329,7 +329,7 @@ fn elab_target_command(
 #[lean_obj::builtin_command_elab(
     "Lake.DSL.leanLibCommand",
     decl = "_private.Lake.DSL.Targets.0.Lake.DSL.elabLeanLibCommand",
-    lean_src = "lake/Lake/DSL/Targets.lean:175"
+    lean_src = "Lake/DSL/Targets.lean:175"
 )]
 pub fn elab_lean_lib_command(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
     elab_target_command(
@@ -349,7 +349,7 @@ pub fn elab_lean_lib_command(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
 #[lean_obj::builtin_command_elab(
     "Lake.DSL.leanExeCommand",
     decl = "_private.Lake.DSL.Targets.0.Lake.DSL.elabLeanExeCommand",
-    lean_src = "lake/Lake/DSL/Targets.lean:183"
+    lean_src = "Lake/DSL/Targets.lean:183"
 )]
 pub fn elab_lean_exe_command(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
     elab_target_command(
@@ -369,7 +369,7 @@ pub fn elab_lean_exe_command(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
 #[lean_obj::builtin_command_elab(
     "Lake.DSL.inputFileCommand",
     decl = "_private.Lake.DSL.Targets.0.Lake.DSL.elabInputfileCommand",
-    lean_src = "lake/Lake/DSL/Targets.lean:191"
+    lean_src = "Lake/DSL/Targets.lean:191"
 )]
 pub fn elab_inputfile_command(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
     elab_target_command(
@@ -389,7 +389,7 @@ pub fn elab_inputfile_command(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
 #[lean_obj::builtin_command_elab(
     "Lake.DSL.inputDirCommand",
     decl = "_private.Lake.DSL.Targets.0.Lake.DSL.elabInputDirCommand",
-    lean_src = "lake/Lake/DSL/Targets.lean:199"
+    lean_src = "Lake/DSL/Targets.lean:199"
 )]
 pub fn elab_input_dir_command(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
     elab_target_command(
@@ -573,7 +573,7 @@ fn expand_facet_decl(stx: Syntax, ctx: &Obj, state: Obj, spec: &FacetSpec) -> Ob
 #[lean_obj::builtin_macro(
     "Lake.DSL.moduleFacetDecl",
     decl = "_private.Lake.DSL.Targets.0.Lake.DSL.expandModuleFacetDecl",
-    lean_src = "lake/Lake/DSL/Targets.lean:38"
+    lean_src = "Lake/DSL/Targets.lean:38"
 )]
 pub fn expand_module_facet_decl(
     stx: Syntax,
@@ -604,7 +604,7 @@ pub fn expand_module_facet_decl(
 #[lean_obj::builtin_macro(
     "Lake.DSL.packageFacetDecl",
     decl = "_private.Lake.DSL.Targets.0.Lake.DSL.expandPackageFacetDecl",
-    lean_src = "lake/Lake/DSL/Targets.lean:64"
+    lean_src = "Lake/DSL/Targets.lean:64"
 )]
 pub fn expand_package_facet_decl(
     stx: Syntax,
@@ -635,7 +635,7 @@ pub fn expand_package_facet_decl(
 #[lean_obj::builtin_macro(
     "Lake.DSL.libraryFacetDecl",
     decl = "_private.Lake.DSL.Targets.0.Lake.DSL.expandLibraryFacetDecl",
-    lean_src = "lake/Lake/DSL/Targets.lean:90"
+    lean_src = "Lake/DSL/Targets.lean:90"
 )]
 pub fn expand_library_facet_decl(
     stx: Syntax,
@@ -669,7 +669,7 @@ pub fn expand_library_facet_decl(
 #[lean_obj::builtin_macro(
     "Lake.DSL.targetCommand",
     decl = "_private.Lake.DSL.Targets.0.Lake.DSL.expandTargetCommand",
-    lean_src = "lake/Lake/DSL/Targets.lean:123"
+    lean_src = "Lake/DSL/Targets.lean:123"
 )]
 pub fn expand_target_command(
     stx: Syntax,
@@ -876,7 +876,7 @@ lean_obj::global! {
 #[lean_obj::builtin_macro(
     "Lake.DSL.externLibCommand",
     decl = "_private.Lake.DSL.Targets.0.Lake.DSL.expandExternLibCommand",
-    lean_src = "lake/Lake/DSL/Targets.lean:218"
+    lean_src = "Lake/DSL/Targets.lean:218"
 )]
 pub fn expand_extern_lib_command(
     stx: Syntax,
