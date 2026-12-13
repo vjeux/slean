@@ -56,7 +56,7 @@ pub fn adapt_cacheable_context_fn(
     x2: ParserContext,
     x3: ParserState,
 ) -> ParserState {
-    t::adapt_cacheable_context_fn(&cl(x0), &cl(x1), &x2, x3)
+    t::adapt_cacheable_context_fn(cl(x0), &cl(x1), &x2, x3)
 }
 
 /// `Lean.Parser.adaptUncacheableContextFn`.
@@ -66,7 +66,7 @@ pub fn adapt_uncacheable_context_fn(
     x2: ParserContext,
     x3: ParserState,
 ) -> ParserState {
-    t::adapt_uncacheable_context_fn(&cl(x0), &cl(x1), &x2, x3)
+    t::adapt_uncacheable_context_fn(cl(x0), &cl(x1), &x2, x3)
 }
 
 /// `Lean.Parser.adaptCacheableContext`.

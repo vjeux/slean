@@ -586,14 +586,18 @@ pub fn with_cacheable(c: &ParserContext, cc: CacheableParserContext) -> ParserCo
     ParserContext::mk(core.with_to_cacheable_parser_context(cc))
 }
 
-/// `adaptCacheableContextFn f p c s`.
+/// `adaptCacheableContextFn f p c s`. `f` is released before `p` runs, as compiled Lean's
+/// `lean_apply_1` consumes it: `withPosition`'s `f` captures the state (for its position), and
+/// alive during `p` it would share the state, so that each push and parser-cache insert of `p`
+/// copied the whole syntax stack and cache (a list of n structure instances parsed in O(n²)).
 pub fn adapt_cacheable_context_fn(
-    f: &lean_obj::closure::Closure,
+    f: lean_obj::closure::Closure,
     p: &lean_obj::closure::Closure,
     c: &ParserContext,
     s: ParserState,
 ) -> ParserState {
     let cc = CacheableParserContext::from_obj(f.apply1(cacheable_of(c).clone().into_obj()));
+    drop(f);
     run(p, &with_cacheable(c, cc), s)
 }
 
@@ -654,21 +658,23 @@ pub fn with_reset_cache_fn(
     )
 }
 
-/// `adaptUncacheableContextFn f p c s`.
+/// `adaptUncacheableContextFn f p c s`. `f` is released before `p` runs, as in
+/// `adaptCacheableContextFn`.
 pub fn adapt_uncacheable_context_fn(
-    f: &lean_obj::closure::Closure,
+    f: lean_obj::closure::Closure,
     p: &lean_obj::closure::Closure,
     c: &ParserContext,
     s: ParserState,
 ) -> ParserState {
     with_reset_cache_fn(
-        |c, s| {
+        move |c, s| {
             // The adapted context's environment belongs to the parser (e.g. withNamespaces' scoped
             // entries for `open … in` inside a term): its changes are no command's writes, so they
             // are not recorded (spec 030 FR9).
             let core = slean_record::unrecorded(|| {
                 ParserContextCore::from_obj(f.apply1(c.to_parser_context_core().clone().into_obj()))
             });
+            drop(f);
             run(p, &ParserContext::mk(core), s)
         },
         c,

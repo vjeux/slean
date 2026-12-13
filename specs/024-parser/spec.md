@@ -29,6 +29,7 @@ Code and data are ported differently (PORT-DESIGN.md, SAFETY.md §4). The combin
 - **FR9 — Check mode agrees.** In check mode (spec 004 FR2), every ported parser function's results MUST compare with Lean's by value, with no mismatch. That includes the parsers they build: closures are compared by arity and fixed arguments, so a port builds the closures Lean's compiled code builds, with the same fixed arguments.
 - **FR10 — Lean's formats and parentheses.** The ported formatter and parenthesizer (`slean-pp`: `Lean.PrettyPrinter.Formatter`, `Lean.PrettyPrinter.Parenthesizer`) MUST produce Lean's `Format` and Lean's parenthesized `Syntax` for every syntax tree (tokens, whitespace, comments, tags, groups, nesting; precedences and categories), and leave Lean's state, with backtracking restoring the state as `FormatterM.orElse`/`ParenthesizerM.orElse` do. Their functions that trace (`checkKind`, `symbolNoAntiquot`, `categoryFormatterCore`, `maybeParenthesize`, `format`, `parenthesize`), `parseToken` and the category parenthesizers stay compiled until traces are ported.
 - **FR11 — Registries while importing.** The parser's global registries (`Parser.registerAliasCore` and the alias tables) MUST accept registrations exactly when Lean's `Lean.initializing` holds: `IO.initializing`, or the importing flag, which is set while imported modules' `initialize` declarations run (Mathlib registers parser aliases from `initialize`). Outside both, they MUST refuse with Lean's message.
+- **FR12 — States stay exclusive.** A ported combinator MUST NOT keep the parser state, or a closure over it, alive while it runs an inner parser: compiled Lean consumes such a closure (`lean_apply_1`) before the inner parser runs, so the state is updated in place, and a port that keeps it shared copies the whole syntax stack and parser cache at every push and insert (`adaptCacheableContextFn` under `withPosition`, Dec 13: a list of n structure instances parsed in O(n²), 22.1 s for 4,000 against Lean's 0.53 s).
 
 ## Verification plan
 
@@ -45,6 +46,7 @@ Code and data are ported differently (PORT-DESIGN.md, SAFETY.md §4). The combin
 | FR9 | `oracle lean-tests --landing-gate --gate-check Lean.Parser.Types,Lean.Parser.Basic`: the safe port builds the closures compiled Lean builds (import!'s `pap` over the same functions and lambdas, with the same fixed arguments) | integration |
 | FR10 | `oracle lean-tests --landing-gate --gate-check Lean.PrettyPrinter.Formatter` and `--gate-check Lean.PrettyPrinter.Parenthesizer` (check mode compares each call's result and state with Lean's); `oracle lean-tests`; `oracle lean-tests-smoke --rust all` | integration |
 | FR11 | `oracle slean-tests` (tests/lean/parser/alias_registration_importing.lean: a registration under `withImporting` succeeds, one outside initialization and importing is refused with Lean's message) | integration |
+| FR12 | `adapt_context_fns_release_their_function_before_the_parser` (slean-parser tests/safe_units.rs: while `p` runs, the object `f` captured has only the test's references) | unit |
 
 ## Decision log
 

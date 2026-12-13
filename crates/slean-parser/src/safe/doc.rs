@@ -46,8 +46,9 @@ fn input_str(c: &ParserContext) -> LString {
 /// `atomicFn' p`: like `atomicFn`, and also rewinds `p`'s recovered errors and syntax stack.
 pub fn atomic_fn_prime(p: &Closure, c: &ParserContext, s: ParserState) -> ParserState {
     let ini_pos = state_pos(&s);
-    let ini_sz = s.stx_stack().clone();
-    let ini_sz = stack_size(&ini_sz);
+    // The size only: a clone of the stack (a shadowed binding lives to the end of the block)
+    // would keep it shared while `p` runs, and each push of `p` would copy it (spec 024 FR12).
+    let ini_sz = state_stack_size(&s);
     let ini_errs = s.recovered_errors().clone();
     let r = run(p, c, s);
     if has_error(&r) {
@@ -4637,7 +4638,7 @@ pub fn metadata_block_fn(ctxt: &BlockCtxt, c: &ParserContext, s: ParserState) ->
                 lean_calls::lean::data::trie::insert(core.tokens().clone(), &ls("%%%"), ls("%%%"));
             core.with_tokens(tokens).into_obj()
         });
-        adapt_uncacheable_context_fn(&f, &contents, c, s)
+        adapt_uncacheable_context_fn(f, &contents, c, s)
     });
     // `closer`
     let s = ok_then(s, |s| {

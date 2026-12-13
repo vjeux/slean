@@ -278,7 +278,10 @@ pub fn without_position_lam_0(c: Obj) -> Obj {
 }
 /// `adaptUncacheableContextFn f p`'s `fun c s => p (f c) s`.
 pub fn adapt_uncacheable_context_fn_lam_0(f: Obj, p: Obj, c: Obj, s: Obj) -> Obj {
-    app2(&p, app1(&f, c), s)
+    // `f` released before `p` runs (see types::adapt_cacheable_context_fn).
+    let c = app1(&f, c);
+    drop(f);
+    app2(&p, c, s)
 }
 /// `withResetCacheFn p`'s `fun c s => …`: `p` run with an empty parser cache (the token cache
 /// kept), the original parser cache put back afterwards.
