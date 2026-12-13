@@ -385,6 +385,7 @@ pub(crate) const FORBID: &[&str] = &[
     "slean-panic",
     "slean-rt",
     "slean-rt-macros",
+    "slean-rt-static",
     "slean-snapshot-client",
 ];
 

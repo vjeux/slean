@@ -415,12 +415,19 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     if runtime_slean {
         let cargo = std::env::var("CARGO").unwrap_or_else(|_| "cargo".to_string());
         let st = Command::new(cargo)
-            .args(["build", "--release", "-p", "slean-rt", "--features", "abi"])
+            .args([
+                "build",
+                "--release",
+                "-p",
+                "slean-rt-static",
+                "--features",
+                "abi",
+            ])
             .current_dir(&root)
             .status()
             .map_err(|e| e.to_string())?;
         if !st.success() {
-            return Err("building slean-rt failed".to_string());
+            return Err("building slean-rt-static failed".to_string());
         }
     }
     let tmp = match args.value("keep") {
@@ -433,7 +440,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             .unwrap_or_else(|| lean_src.join("tests").join(&pile)),
         toolchain: toolchain_dir()?,
         runtime_slean,
-        rt_lib: root.join("target/release/libslean_rt.a"),
+        rt_lib: root.join("target/release/libslean_rt_static.a"),
         include: root.join("crates/slean-rt/include"),
         tmp: tmp.clone(),
         bench: args.has("bench"),
@@ -630,12 +637,19 @@ pub fn bench(args: impl Iterator<Item = String>) -> Result<(), String> {
     let root = repo_root();
     let cargo = std::env::var("CARGO").unwrap_or_else(|_| "cargo".to_string());
     let st = Command::new(cargo)
-        .args(["build", "--release", "-p", "slean-rt", "--features", "abi"])
+        .args([
+            "build",
+            "--release",
+            "-p",
+            "slean-rt-static",
+            "--features",
+            "abi",
+        ])
         .current_dir(&root)
         .status()
         .map_err(|e| e.to_string())?;
     if !st.success() {
-        return Err("building slean-rt failed".to_string());
+        return Err("building slean-rt-static failed".to_string());
     }
     let keep = args.value("keep").map(PathBuf::from);
     let tmp = keep.clone().unwrap_or_else(|| {
@@ -645,7 +659,7 @@ pub fn bench(args: impl Iterator<Item = String>) -> Result<(), String> {
         pile: lean_src.join("tests").join(pile),
         toolchain: toolchain_dir()?,
         runtime_slean: true,
-        rt_lib: root.join("target/release/libslean_rt.a"),
+        rt_lib: root.join("target/release/libslean_rt_static.a"),
         include: root.join("crates/slean-rt/include"),
         tmp: tmp.clone(),
         bench: true,

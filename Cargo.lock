@@ -1737,6 +1737,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "slean-rt-static"
+version = "0.0.0"
+dependencies = [
+ "slean-rt",
+]
+
+[[package]]
 name = "slean-rt-std"
 version = "0.0.0"
 dependencies = [

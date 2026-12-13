@@ -2380,6 +2380,43 @@ fn asan_ignorelist(globals: &[String]) -> String {
 
 #[cfg(test)]
 mod tests {
+    /// spec 004 FR28: no crate depends on a crate that builds a `staticlib` or a `cdylib`. Such an
+    /// output needs every dependency codegen'd, so a library crate with one keeps cargo from
+    /// starting its dependents on its dependencies' metadata (slean-rt's did, on lean-types', for
+    /// every crate past slean-rt); slean-rt-static builds the runtime's archive instead.
+    #[test]
+    fn no_crate_depends_on_a_static_or_dynamic_library_crate() {
+        let crates = crate::util::repo_root().join("crates");
+        let manifests: Vec<(String, String)> = std::fs::read_dir(&crates)
+            .unwrap()
+            .flatten()
+            .filter_map(|d| {
+                let toml = std::fs::read_to_string(d.path().join("Cargo.toml")).ok()?;
+                Some((d.file_name().to_string_lossy().to_string(), toml))
+            })
+            .collect();
+        let libraries: Vec<&String> = manifests
+            .iter()
+            .filter(|(_, toml)| {
+                toml.lines().any(|l| {
+                    let l = l.trim_start();
+                    l.starts_with("crate-type") && (l.contains("staticlib") || l.contains("cdylib"))
+                })
+            })
+            .map(|(name, _)| name)
+            .collect();
+        assert!(libraries.iter().any(|n| *n == "slean-rt-static"));
+        assert!(!libraries.iter().any(|n| *n == "slean-rt"));
+        for (name, toml) in &manifests {
+            for lib in &libraries {
+                assert!(
+                    !toml.lines().any(|l| l.starts_with(&format!("{lib} ="))
+                        || l.starts_with(&format!("{lib}.workspace"))),
+                    "{name} depends on {lib}, which builds a staticlib or cdylib"
+                );
+            }
+        }
+    }
     /// spec 002 FR28: by default the multi-call binary links Init, Std, their ported modules'
     /// originals, and Lake's and LeanExport's compiled code, but not the originals of the ported
     /// Lean modules; `--hybrid` links those too.
