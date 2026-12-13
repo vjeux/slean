@@ -21,7 +21,8 @@ pub const USAGE: &str = "  lake-slean-check [--slean BIN]
       rebuild after an edit what the `.olean` build rebuilds (a proof-only edit stops at the public
       part); with SLEAN_OLEAN=1 as well, `.olean` files; and Lake's own build (a workspace that
       goes to it) must write `.slean` files too, report and trace as with `.olean` files, and find
-      them built (a no-op, `--no-build`). BIN is a slean toolchain's lake (default
+      them built (a no-op, `--no-build`), and a module's artifact archive (`:ltar`) must hold its
+      `.slean` and restore it. BIN is a slean toolchain's lake (default
       target/slean-toolchain/bin/lake).
 ";
 
@@ -333,6 +334,28 @@ pub fn run(args: &Args) -> Result<(), String> {
         format!(
             "no-op:\n{}{}\n--no-build:\n{}{}",
             l3.out, l3.err, l4.out, l4.err
+        ),
+    );
+    // 9. A module's artifact archive (`:ltar`) holds its `.slean`, and restores it.
+    let l5 = run_in(&lake_ws, &lake, &["build", "+Foo.Basic:ltar"], &native_env)?;
+    let ltar = lake_ws.join(".lake/build/ir/Foo/Basic.ltar");
+    let own = lake_ws.join(".lake/build/lib/lean/Foo/Basic.slean");
+    let packed = l5.code == 0 && ltar.is_file();
+    let _ = std::fs::remove_file(&own);
+    let l6 = run_in(&lake_ws, &lake, &["build"], &native_env)?;
+    let restored = l6.code == 0 && own.is_file();
+    step(
+        9,
+        "an archive (:ltar) holds and restores the .slean",
+        packed && restored,
+        format!(
+            "pack (archive {}):\n{}{}\nrestore (.slean {}):\n{}{}",
+            ltar.is_file(),
+            l5.out,
+            l5.err,
+            own.is_file(),
+            l6.out,
+            l6.err
         ),
     );
     if failures.is_empty() {

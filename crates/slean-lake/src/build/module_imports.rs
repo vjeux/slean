@@ -3206,22 +3206,37 @@ fn pack_ltar_in(
         path_s(&md::module_ltar_file(m.clone())),
         fname("trace"),
     ];
+    // spec 038 FR2: a module held as its own `.slean` (native mode) is archived as that file, in
+    // place of its `.olean` and IR files (which it holds), and restored as it.
+    let own = matches!(
+        crate::build::native_slean::held(m),
+        Some((slean_build::lake::slean_files::Held::Own(_), _, _))
+    );
+    if own {
+        args.push("-i".into());
+        args.push("0".into());
+        args.push(fname("slean"));
+    }
     let mut add = |idx: &str, art: &Obj| {
         let (_, ext) = crate::config::artifact::descr_fields_pub(field(art, 0));
         args.push("-i".into());
         args.push(idx.into());
         args.push(fname(ext.as_str()));
     };
-    add("0", ac.field(0));
-    for i in [1, 2] {
-        if let Some(a) = some_art(ac.field(i)) {
-            add("0", &a);
+    if own {
+        add("0", ac.field(3));
+    } else {
+        add("0", ac.field(0));
+        for i in [1, 2] {
+            if let Some(a) = some_art(ac.field(i)) {
+                add("0", &a);
+            }
         }
-    }
-    add("0", ac.field(3));
-    for i in [4, 5] {
-        if let Some(a) = some_art(ac.field(i)) {
-            add("0", &a);
+        add("0", ac.field(3));
+        for i in [4, 5] {
+            if let Some(a) = some_art(ac.field(i)) {
+                add("0", &a);
+            }
         }
     }
     if let Some(a) = some_art(ac.field(6)) {
