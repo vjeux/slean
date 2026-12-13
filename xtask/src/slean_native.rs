@@ -10,8 +10,10 @@ pub const USAGE: &str = "  slean-native-check [--lean PATH]
       kept as `.olean`) and a file importing them, then checks that the importing file prints
       what it prints over `.olean` files when the modules are held in their own `.slean` files
       (written by `lean -o M.slean`) and in a directory's `.store.slean`: read through the region
-      cache (filled on the first run, mapped on the next) and in memory (SLEAN_REGION_CACHE=0);
-      that a module held natively is not found under SLEAN_OLEAN=1; and that the `.slean`
+      cache (filled on the first run, mapped on the next) and in memory (SLEAN_REGION_CACHE=0),
+      and through --setup import artifacts in the shape Lake writes for .olean files (each path
+      the module's .slean, as many parts read as listed); that a module held natively is not
+      found under SLEAN_OLEAN=1; and that the `.slean`
       directories hold no `.olean` file afterwards. PATH defaults to
       target/slean-toolchain/bin/lean.
 ";
@@ -203,6 +205,62 @@ fn check(lean: &Path, dir: &Path) -> Result<(), String> {
         }
         _ => {}
     }
+    // `--setup` (Lake's native mode): import artifacts in the shape Lake writes for `.olean` files
+    // (two data parts and the IR for a plain import of a `module` file, one part for a plain
+    // module), each path the module's `.slean`; the reference lists the `.olean` files the same way.
+    let setup = |a: &str, m: &str, c: &str| {
+        format!(
+            "{{\"name\": \"B\", \"importArts\": {{\"A\": [[\"{a}\"]], \"M\": [[\"{m}\", \"{m}\"], [\"{m}\", \"{m}\"]], \"C\": [[\"{c}\"]]}}}}"
+        )
+    };
+    let p = |s: &str| dir.join(s).to_string_lossy().into_owned();
+    std::fs::write(
+        dir.join("setup-ref.json"),
+        format!(
+            "{{\"name\": \"B\", \"importArts\": {{\"A\": [[\"{}\"]], \"M\": [[\"{}\", \"{}\"], [\"{}\", \"{}\"]], \"C\": [[\"{}\"]]}}}}",
+            p("ref/A.olean"),
+            p("ref/M.olean"),
+            p("ref/M.olean.server"),
+            p("ref/M.ir.sig"),
+            p("ref/M.ir"),
+            p("ref/C.olean")
+        ),
+    )
+    .map_err(|e| format!("setup-ref.json: {e}"))?;
+    std::fs::write(
+        dir.join("setup-own.json"),
+        setup(&p("own/A.slean"), &p("own/M.slean"), &p("own/C.olean")),
+    )
+    .map_err(|e| format!("setup-own.json: {e}"))?;
+    let via_setup = lean_run(
+        lean,
+        dir,
+        &["--setup", "setup-ref.json", "B.lean"],
+        &[("SLEAN_OLEAN", "1")],
+    )?;
+    if via_setup != expected {
+        return Err(format!(
+            "the reference through --setup printed\n{via_setup}"
+        ));
+    }
+    same(
+        "--setup naming own .slean files",
+        lean_run(
+            lean,
+            dir,
+            &["--setup", "setup-own.json", "B.lean"],
+            &[("SLEAN_REGION_CACHE", cache_s.as_str())],
+        ),
+    )?;
+    same(
+        "--setup naming own .slean files, in memory",
+        lean_run(
+            lean,
+            dir,
+            &["--setup", "setup-own.json", "B.lean"],
+            &[("SLEAN_REGION_CACHE", "0")],
+        ),
+    )?;
     // (a) A directory's store holding all three modules, made of their `.olean` files.
     let store_dir = dir.join("store");
     mkdir(&store_dir)?;

@@ -67,10 +67,15 @@ fn suffixes(ir: bool) -> &'static [&'static str] {
 
 /// The regions of a module's parts given as bytes (its data parts, or with `ir` its IR parts), each
 /// loaded with the earlier parts' regions, named as the files beside `stem` would be.
-fn load(files: &[(&'static str, Vec<u8>)], stem: &Path, ir: bool) -> Result<Parts, IoError> {
+fn load(
+    files: &[(&'static str, Vec<u8>)],
+    stem: &Path,
+    ir: bool,
+    limit: usize,
+) -> Result<Parts, IoError> {
     let mut deps: LArray<CompactedRegion> = LArray::new();
     let mut parts = LArray::new();
-    for s in suffixes(ir) {
+    for s in suffixes(ir).iter().take(limit) {
         let Some((_, bytes)) = files.iter().find(|(x, _)| x == s) else {
             break;
         };
@@ -87,9 +92,9 @@ fn load(files: &[(&'static str, Vec<u8>)], stem: &Path, ir: bool) -> Result<Part
 
 /// The regions of a module's cached part files (its data parts, or with `ir` its IR parts), mapped
 /// as `.olean` files are, each with the earlier parts' regions.
-fn read_cached(stem: &Path, ir: bool) -> Result<Parts, IoError> {
+fn read_cached(stem: &Path, ir: bool, limit: usize) -> Result<Parts, IoError> {
     let mut fnames = LArray::new();
-    for s in suffixes(ir) {
+    for s in suffixes(ir).iter().take(limit) {
         let p = format!("{}{s}", stem.display());
         if !Path::new(&p).is_file() {
             break;
@@ -102,13 +107,19 @@ fn read_cached(stem: &Path, ir: bool) -> Result<Parts, IoError> {
 /// spec 038 FR1: the parts of module `m` (its data parts, or with `ir` its IR parts) where it is
 /// held: mapped from the region cache (written there first when it lacks them, DEC-2), or else
 /// decoded in memory, the regions then named as the files beside `olean` would be.
-fn read_held(held: &Held, m: &Name, olean: &Path, ir: bool) -> Result<Parts, IoError> {
+fn read_held(
+    held: &Held,
+    m: &Name,
+    olean: &Path,
+    ir: bool,
+    limit: usize,
+) -> Result<Parts, IoError> {
     let name = crate::db_import::dotted(m).unwrap_or_default();
     let fail = |e: slean_db::Error| {
         crate::module_data::user_error(&format!("failed to read '{}': {e}", held.path().display()))
     };
     if let Some(stem) = slean_db::native::ensure_cached(held, &name, &search) {
-        return read_cached(&stem.map_err(fail)?, ir);
+        return read_cached(&stem.map_err(fail)?, ir, limit);
     }
     let key = (held.path().to_path_buf(), name.clone());
     let hit = if ir {
@@ -126,7 +137,7 @@ fn read_held(held: &Held, m: &Name, olean: &Path, ir: bool) -> Result<Parts, IoE
             f
         }
     };
-    load(&files, &olean.with_extension(""), ir)
+    load(&files, &olean.with_extension(""), ir, limit)
 }
 
 /// spec 038 FR1: the parts of module `m`, whose `.olean` `findOLean` resolved to `m_file`, from
@@ -149,7 +160,13 @@ pub fn read_store(m: &Name, m_file: &FilePath, ir: bool) -> Option<Result<Parts,
         .as_str()
         .get(..olean.as_str().len().checked_sub(rel + 1)?)?;
     let held = slean_db::native::find_in_store(Path::new(dir), &name, &search)?;
-    Some(read_held(&held, m, Path::new(olean.as_str()), ir))
+    Some(read_held(
+        &held,
+        m,
+        Path::new(olean.as_str()),
+        ir,
+        usize::MAX,
+    ))
 }
 
 /// spec 038 FR1: the parts of module `m` from its own `.slean` beside `m_file` ((b) above), which
@@ -157,7 +174,7 @@ pub fn read_store(m: &Name, m_file: &FilePath, ir: bool) -> Option<Result<Parts,
 pub fn read_own(m: &Name, m_file: &FilePath, ir: bool) -> Option<Result<Parts, IoError>> {
     let olean = PathBuf::from(m_file.to_string().as_str());
     let held = slean_db::native::find_own(&olean)?;
-    Some(read_held(&held, m, &olean, ir))
+    Some(read_held(&held, m, &olean, ir, usize::MAX))
 }
 
 /// Whether `--setup` names the module's `.slean` or a store (its import artifacts' first path ends
@@ -172,9 +189,12 @@ pub fn setup_slean(first: Option<&FilePath>) -> Option<PathBuf> {
         .then(|| PathBuf::from(p.as_str()))
 }
 
-/// spec 038 FR1: the parts of module `m` from the `.slean` `--setup` names for it (a module's own
-/// file, or a store holding it), the regions named as its files in that directory would be.
-pub fn read_setup(slean: &Path, m: &Name, ir: bool) -> Result<Parts, IoError> {
+/// spec 038 FR1: the first `limit` parts of module `m` (its data parts, or with `ir` its IR parts)
+/// from the `.slean` `--setup` names for it (a module's own file, or a store holding it): as many as
+/// the import artifacts list (Lake writes the lists it writes for `.olean` files, each path the
+/// module's `.slean`: a plain import of a `module` reads no private part), the regions named as its
+/// files in that directory would be.
+pub fn read_setup(slean: &Path, m: &Name, ir: bool, limit: usize) -> Result<Parts, IoError> {
     let (held, olean) = if slean.file_name().is_some_and(|f| f == STORE_FILE) {
         let name = crate::db_import::dotted(m).unwrap_or_default();
         let mut p = slean.parent().unwrap_or(Path::new("")).to_path_buf();
@@ -186,7 +206,7 @@ pub fn read_setup(slean: &Path, m: &Name, ir: bool) -> Result<Parts, IoError> {
             slean.with_extension("olean"),
         )
     };
-    read_held(&held, m, &olean, ir)
+    read_held(&held, m, &olean, ir, limit)
 }
 
 thread_local! {

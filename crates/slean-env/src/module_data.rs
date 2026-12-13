@@ -685,10 +685,12 @@ impl Core<'_> {
     /// `loadData i`.
     fn load_data(&self, i: &Import) -> Result<Parts, IoError> {
         match self.find_arts(i.module()) {
-            // spec 038 FR1: `--setup` naming the module's `.slean`.
+            // spec 038 FR1: `--setup` naming the module's `.slean`: as many parts as the lists name.
             Some(a) if crate::native_slean::setup_slean(art(&a, 0, 0).as_ref()).is_some() => {
                 let p = crate::native_slean::setup_slean(art(&a, 0, 0).as_ref()).expect("checked");
-                crate::native_slean::read_setup(&p, i.module(), false)
+                let in_server = self.global_level as u8 >= OLeanLevel::Server as u8;
+                let n = import_artifacts_olean_parts(in_server, &a).len();
+                crate::native_slean::read_setup(&p, i.module(), false, n)
             }
             Some(a) => {
                 let in_server = self.global_level as u8 >= OLeanLevel::Server as u8;
@@ -701,7 +703,10 @@ impl Core<'_> {
     fn load_ir(&self, i: &Import) -> Result<Parts, IoError> {
         match self.find_arts(i.module()) {
             Some(a) => match crate::native_slean::setup_slean(art(&a, 0, 0).as_ref()) {
-                Some(p) => crate::native_slean::read_setup(&p, i.module(), true),
+                Some(p) => match import_artifacts_ir_parts(&a).len() {
+                    0 => Ok(LArray::new()),
+                    n => crate::native_slean::read_setup(&p, i.module(), true, n),
+                },
                 None => read_module_data_parts(&import_artifacts_ir_parts(&a)),
             },
             None => read_ir_parts_of_mod(i.module().clone()),
