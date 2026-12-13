@@ -23,6 +23,52 @@ fn is_name1(n: &Name, c: &str) -> bool {
     }
 }
 
+/// The module names of `SLEAN_NATIVE_IMPORTS`' file, one per line (spec 015 FR21).
+fn parse_native_imports(text: &str) -> std::collections::HashSet<String> {
+    text.lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty())
+        .map(String::from)
+        .collect()
+}
+
+/// `n`'s components joined by `.`, unescaped: a module name as Lake's planner writes it.
+fn dotted(n: &Name) -> String {
+    let mut comps = Vec::new();
+    let mut cur = n.clone();
+    loop {
+        let next = match cur.view() {
+            NameView::Str { pre, str } => {
+                comps.push(str.as_str().to_string());
+                pre.clone()
+            }
+            NameView::Num { pre, i } => {
+                comps.push(i.to_string());
+                pre.clone()
+            }
+            NameView::Anonymous => break,
+        };
+        cur = next;
+    }
+    comps.reverse();
+    comps.join(".")
+}
+
+/// spec 015 FR21: whether `module` is one of the imports whose native code stock Lake loads into
+/// this process (a precompiled library's shared library, among its `--setup` plugins) and that
+/// slean's build runs natively without it: `SLEAN_NATIVE_IMPORTS` names a file of such modules,
+/// which slean-build writes for each module it builds so.
+fn is_native_import(module: &Name) -> bool {
+    static S: std::sync::OnceLock<std::collections::HashSet<String>> = std::sync::OnceLock::new();
+    let s = S.get_or_init(|| {
+        std::env::var_os("SLEAN_NATIVE_IMPORTS")
+            .and_then(|p| std::fs::read_to_string(p).ok())
+            .map(|t| parse_native_imports(&t))
+            .unwrap_or_default()
+    });
+    !s.is_empty() && s.contains(&dotted(module))
+}
+
 /// `Lean.getIOTypeArg` (private): `α` of `IO α`.
 pub fn get_io_type_arg(e: &Expr) -> Option<&Expr> {
     match e.view() {
@@ -497,38 +543,55 @@ pub fn run_init_attr_for_mod(
         return Ok(());
     }
     inits.modify(|s| slean_data::data::name_map::basic::name_set_insert(s, module.clone()));
-    // `regularInitAttr.ext.getModuleEntries env modIdx`, then its `.ir` entries not among them.
-    let ext = PersistentEnvExtension::<Prod<Name, Name>, Prod<Name, Name>, Obj>::cast_ref(
-        REGULAR_INIT_ATTR.get().ext().as_obj(),
-    );
-    let inst = Inhabited::mk(
-        Prod::<Obj, Obj>::new(lean_types::List::<Obj>::nil().into_obj(), Obj::boxed(1)).into_obj(),
-    );
-    let entries: LArray<Prod<Name, Name>> = LArray::from_obj(
-        slean_env::environment::get_module_entries(
-            inst.clone(),
-            crate::recast_ref(ext),
-            &env,
-            mod_idx,
-            lean_types::lean::environment::OLeanLevel::Exported,
-        )
-        .into_obj(),
-    );
-    let ir: LArray<Prod<Name, Name>> = LArray::from_obj(
-        slean_env::environment::get_module_ir_entries(inst, crate::recast_ref(ext), &env, mod_idx)
+    // `attr.ext.getModuleEntries env modIdx`, then its `.ir` entries not among them.
+    let module_entries = |attr: &ParametricAttribute<Name>| -> Vec<Prod<Name, Name>> {
+        let ext = PersistentEnvExtension::<Prod<Name, Name>, Prod<Name, Name>, Obj>::cast_ref(
+            attr.ext().as_obj(),
+        );
+        let inst = Inhabited::mk(
+            Prod::<Obj, Obj>::new(lean_types::List::<Obj>::nil().into_obj(), Obj::boxed(1))
+                .into_obj(),
+        );
+        let entries: LArray<Prod<Name, Name>> = LArray::from_obj(
+            slean_env::environment::get_module_entries(
+                inst.clone(),
+                crate::recast_ref(ext),
+                &env,
+                mod_idx,
+                lean_types::lean::environment::OLeanLevel::Exported,
+            )
             .into_obj(),
-    );
-    let same = |a: &Prod<Name, Name>, b: &Prod<Name, Name>| {
-        lean_calls::init::prelude::name_beq(a.fst(), b.fst())
-            && lean_calls::init::prelude::name_beq(a.snd(), b.snd())
-    };
-    let mut all: Vec<Prod<Name, Name>> = entries.iter().cloned().collect();
-    let first = all.len();
-    for e in ir.iter() {
-        if !all[..first].iter().any(|x| same(x, e)) {
-            all.push(e.clone());
+        );
+        let ir: LArray<Prod<Name, Name>> = LArray::from_obj(
+            slean_env::environment::get_module_ir_entries(
+                inst,
+                crate::recast_ref(ext),
+                &env,
+                mod_idx,
+            )
+            .into_obj(),
+        );
+        let same = |a: &Prod<Name, Name>, b: &Prod<Name, Name>| {
+            lean_calls::init::prelude::name_beq(a.fst(), b.fst())
+                && lean_calls::init::prelude::name_beq(a.snd(), b.snd())
+        };
+        let mut all: Vec<Prod<Name, Name>> = entries.iter().cloned().collect();
+        let first = all.len();
+        for e in ir.iter() {
+            if !all[..first].iter().any(|x| same(x, e)) {
+                all.push(e.clone());
+            }
         }
-    }
+        all
+    };
+    // spec 015 FR21: a module whose native code stock Lake would have loaded here, run natively
+    // without it, runs its `[builtin_init]` initializers too, as its native initializer does.
+    let mut all = if is_native_import(&module) {
+        module_entries(BUILTIN_INIT_ATTR.get())
+    } else {
+        Vec::new()
+    };
+    all.extend(module_entries(REGULAR_INIT_ATTR.get()));
     for e in &all {
         let (decl, init_decl) = (e.fst(), e.snd());
         if !init_runtime
@@ -595,4 +658,18 @@ pub fn run_init_attrs(
 lean_obj::global! {
     /// `interpretedModInits : IO.Ref NameSet` (this module's own; its initFn is ported above).
     pub static INTERPRETED_MOD_INITS: Obj = "l_Lean_interpretedModInits";
+}
+
+#[cfg(test)]
+mod native_import_tests {
+    /// spec 015 FR21: `SLEAN_NATIVE_IMPORTS`' file lists module names one per line, blank lines and
+    /// surrounding spaces ignored.
+    #[test]
+    fn native_imports_are_read_one_module_per_line() {
+        let s = super::parse_native_imports("Foo.Baz\n\n  Lib.Base \nLib\n");
+        let mut v: Vec<&str> = s.iter().map(String::as_str).collect();
+        v.sort_unstable();
+        assert_eq!(v, ["Foo.Baz", "Lib", "Lib.Base"]);
+        assert!(super::parse_native_imports("").is_empty());
+    }
 }
