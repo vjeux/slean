@@ -24,7 +24,7 @@ type Res<T> = Result<T, Exception>;
 
 /// `Option.isSome (e.find? fun e => (smartUnfoldingMatch? e).isSome)`.
 fn contains_sunfold_match(e: &Expr) -> bool {
-    if lean_calls::lean::meta::whnf::smart_unfolding_match_q(e)
+    if slean_meta::whnf::exports::smart_unfolding_match_q(e)
         .get()
         .is_some()
     {
@@ -82,13 +82,13 @@ fn visit(m: &mut MetaM<'_>, decl_name: &Name, rec_arg_pos: &Nat, e: &Expr) -> Re
                     rec_arg_pos,
                     &lean_calls::lean::expr::instantiate1(&b, &x),
                 )?;
-                lean_calls::lean::meta::basic::mk_let_f_vars(
+                slean_meta::binding::exports::mk_let_fvars(
                     m,
                     &LArray::from_vec(vec![x]),
                     b2,
                     true,
                     false,
-                    lean_types::lean::expr::BinderInfo::Implicit as u8,
+                    lean_types::lean::expr::BinderInfo::Implicit,
                 )
             })
         }
@@ -157,7 +157,7 @@ fn visit(m: &mut MetaM<'_>, decl_name: &Name, rec_arg_pos: &Nat, e: &Expr) -> Re
                     }
                     let alt_body = visit(m, decl_name, rec_arg_pos, &alt_body)?;
                     let alt_body = if !contains_sunfold_match(&alt_body) {
-                        lean_calls::lean::meta::whnf::mark_smart_unfolding_match_alt(alt_body)
+                        slean_meta::whnf::exports::mark_smart_unfolding_match_alt(alt_body)
                     } else {
                         alt_body
                     };
@@ -167,7 +167,7 @@ fn visit(m: &mut MetaM<'_>, decl_name: &Name, rec_arg_pos: &Nat, e: &Expr) -> Re
             }
             let ma2 = ma.with_alts(LArray::from_vec(alts_new));
             let ex = lean_calls::lean::meta::r#match::matcher_app::basic::to_expr(ma2);
-            Ok(lean_calls::lean::meta::whnf::mark_smart_unfolding_match(ex))
+            Ok(slean_meta::whnf::exports::mark_smart_unfolding_match(ex))
         }
         _ => Ok(e.clone()),
     }
@@ -181,7 +181,7 @@ pub fn add_smart_unfolding_def_aux(
     rec_arg_pos: &Nat,
 ) -> Res<PreDefinition> {
     let decl_name = pre_def.decl_name().clone();
-    let name = lean_calls::lean::meta::whnf::mk_smart_unfolding_name_for(decl_name.clone());
+    let name = slean_meta::whnf::exports::mk_smart_unfolding_name_for(decl_name.clone());
     let value = visit(m, &decl_name, rec_arg_pos, pre_def.value())?;
     let modifiers = lean_calls::lean::elab::decl_modifiers::INST_INHABITED_MODIFIERS
         .get()
@@ -219,7 +219,7 @@ pub fn add_smart_unfolding_def(
 ) -> Res<()> {
     use lean_types::lean::core_m::StateApi as _;
     use lean_types::lean::elab::info_tree::types::InfoStateApi as _;
-    if lean_calls::lean::meta::infer_type::is_prop(m.inner_mut(), pre_def.r#type().clone())? {
+    if slean_meta::infer_type::exports::is_prop(m.inner_mut(), pre_def.r#type().clone())? {
         return Ok(());
     }
     let set_enabled = |m: &mut lean_types::monad::TermM<'_>, flag: bool| {

@@ -20,7 +20,7 @@ pub fn register_eqns_info(
     args_packer: &ArgsPacker,
 ) -> Res<()> {
     for p in pre_defs {
-        lean_calls::lean::meta::eqns::ensure_eqn_reserved_names_available(
+        slean_meta::eqns::exports::ensure_eqn_reserved_names_available(
             m.inner_mut(),
             p.decl_name().clone(),
         )?;

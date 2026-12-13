@@ -37,7 +37,7 @@ fn app_opt(m: &mut MetaM<'_>, n: &Name, args: Vec<Option<Expr>>) -> Res<Expr> {
         .into_iter()
         .map(lean_types::Option::from_option)
         .collect();
-    lean_calls::lean::meta::app_builder::mk_app_opt_m(m, n.clone(), LArray::from_vec(args))
+    slean_meta::app_builder::exports::mk_app_opt_m(m, n.clone(), LArray::from_vec(args))
 }
 
 /// `mkAdmAnd α instα adm₁ adm₂`.
@@ -66,7 +66,7 @@ pub fn mk_adm_and(
 /// packed (`PProd`) order.
 pub fn mk_adm_proj(m: &mut MetaM<'_>, packed_inst: &Expr, i: &Nat, e: &Expr) -> Res<Expr> {
     let found =
-        lean_calls::lean::meta::whnf::whnf_until(m, packed_inst.clone(), INST_CCPO_PPROD.get())?;
+        slean_meta::whnf::exports::whnf_until(m, packed_inst.clone(), INST_CCPO_PPROD.get())?;
     if let Some(inst) = found.get().cloned() {
         let Some(a) = slean_meta::expr_match::safe::app_args(&inst, INST_CCPO_PPROD.get(), 4)
         else {
@@ -161,11 +161,11 @@ pub fn unfold_pred_rel(
         }
         match fixpoint_type {
             2 => {
-                let a = lean_calls::lean::core_m::mk_arrow(m.inner_mut(), l, r)?;
+                let a = slean_env::core_m_ops::mk_arrow(m.inner_mut(), l, r)?;
                 mk_forall_fvars(m, ts, a)
             }
             1 => {
-                let a = lean_calls::lean::core_m::mk_arrow(m.inner_mut(), r, l)?;
+                let a = slean_env::core_m_ops::mk_arrow(m.inner_mut(), r, l)?;
                 mk_forall_fvars(m, ts, a)
             }
             _ => throw(
@@ -238,7 +238,7 @@ pub fn mk_is_meet_proof(
                     Expr::r#const(leaf.clone(), lean_types::List::nil()),
                     mk_app_n(pv.clone(), ts),
                 ),
-                lean_calls::lean::expr::beta(fi.clone(), ts_arr),
+                slean_data::vocab::expr2::beta(fi.clone(), ts_arr),
             );
             for t in ts.iter().rev() {
                 let ty = m.infer_type(proof.clone())?;
@@ -291,17 +291,17 @@ pub fn mk_is_meet_proof(
         };
         let tail =
             |xs: &[Expr]| LArray::from_vec(xs.get(j..).map(|s| s.to_vec()).unwrap_or_default());
-        let sub_x = lean_calls::lean::meta::p_prod_n::mk(
+        let sub_x = slean_meta::prod_n::exports::mk(
             m,
             lean_types::lean::level::Level::zero(),
             tail(pred_vars),
         )?;
-        let sub_y = lean_calls::lean::meta::p_prod_n::mk(
+        let sub_y = slean_meta::prod_n::exports::mk(
             m,
             lean_types::lean::level::Level::zero(),
             tail(f_insts),
         )?;
-        let sub_w = lean_calls::lean::meta::p_prod_n::mk(
+        let sub_w = slean_meta::prod_n::exports::mk(
             m,
             lean_types::lean::level::Level::zero(),
             tail(w_components),
@@ -340,7 +340,7 @@ pub fn mk_option_adm(m: &mut MetaM<'_>, motive: &Expr) -> Res<Expr> {
                 )
             }
         };
-        let mut inst = lean_calls::lean::meta::app_builder::mk_app_m(
+        let mut inst = slean_meta::app_builder::exports::mk_app_m(
             m,
             OPT_ADM_EQ_SOME.get().clone(),
             LArray::from_vec(vec![p, r.clone()]),
@@ -738,7 +738,7 @@ fn get_const_info_defn(
             c(
                 c(
                     of_str("`"),
-                    lean_calls::lean::message::of_const_name(n.clone(), false),
+                    slean_data::vocab::message_format::of_const_name_port(n.clone(), false),
                 ),
                 of_str("` is not a definition"),
             ),
@@ -773,7 +773,7 @@ pub fn unfold_pred_rel_mutual(
         get_const_info_defn(m, n)?;
     }
     let n = Nat::from_u64(names.len() as u64);
-    let pred_types = lean_calls::lean::meta::p_prod_n::unpack(m, alpha, n.clone())?;
+    let pred_types = slean_meta::prod_n::exports::unpack(m, alpha, n.clone())?;
     let pt = pred_types.clone();
     slean_core::rt::trace::trace(m, TRACE_PF_INDUCTION.get(), || {
         c(
@@ -784,9 +784,9 @@ pub fn unfold_pred_rel_mutual(
     let mut out = Vec::with_capacity(names.len());
     for i in 0..names.len() {
         let ni = Nat::from_u64(i as u64);
-        let l = lean_calls::lean::meta::p_prod_n::proj_m(m, &n, &ni, lhs.clone())?;
-        let l = lean_calls::lean::meta::p_prod_n::reduce_projs(m, l)?;
-        let r = lean_calls::lean::meta::p_prod_n::proj_m(m, &n, &ni, rhs.clone())?;
+        let l = slean_meta::prod_n::exports::proj_m(m, &n, &ni, lhs.clone())?;
+        let l = slean_meta::prod_n::exports::reduce_projs(m, l)?;
+        let r = slean_meta::prod_n::exports::proj_m(m, &n, &ni, rhs.clone())?;
         let pred_type = match pred_types.get(i) {
             Some(t) => t.clone(),
             None => {
@@ -880,7 +880,7 @@ pub fn derive_partial_correctness(
                 .map_err(|e| e.into_obj())
         },
     );
-    lean_calls::lean::meta::basic::realize_const(m, name, induct_name, act.into_obj())?;
+    slean_meta::realize::exports::realize_const(m, name, induct_name, act.into_obj())?;
     Ok(())
 }
 
@@ -929,7 +929,7 @@ fn derive_partial_correctness_body(
         return throw(
             m,
             c(
-                lean_calls::lean::message::of_name(name.clone()),
+                slean_data::vocab::message::message_of_name(name.clone()),
                 of_str(" is not defined by partial_fixpoint"),
             ),
         );
@@ -1002,7 +1002,7 @@ fn derive_partial_correctness_body(
                 };
                 let gamma = a[0].clone();
                 let r_name =
-                    lean_calls::lean::core_m::mk_fresh_user_name(m.inner_mut(), R_NAME.get().clone())?;
+                    slean_env::core_m_ops::mk_fresh_user_name(m.inner_mut(), R_NAME.get().clone())?;
                 m.with_local_decl(r_name, lean_types::lean::expr::BinderInfo::Default, gamma, |m, r| {
                     let mut ysr: Vec<Expr> = ys.to_vec();
                     ysr.push(r);
@@ -1027,7 +1027,7 @@ fn derive_partial_correctness_body(
             let mut motives2 = Vec::with_capacity(motives.len());
             for (i, motive) in motives.iter().enumerate() {
                 let f_name =
-                    lean_calls::lean::core_m::mk_fresh_user_name(m.inner_mut(), F_NAME.get().clone())?;
+                    slean_env::core_m_ops::mk_fresh_user_name(m.inner_mut(), F_NAME.get().clone())?;
                 let ty_i = types.get(i).cloned().unwrap_or_else(|| {
                     crate::sym_m::lean_panic("Error: index out of bounds");
                     Expr::sort(lean_types::lean::level::Level::zero())
@@ -1042,14 +1042,14 @@ fn derive_partial_correctness_body(
                                 (Vec::new(), Expr::sort(lean_types::lean::level::Level::zero()))
                             }
                         };
-                        let some_r = lean_calls::lean::meta::app_builder::mk_app_m(
+                        let some_r = slean_meta::app_builder::exports::mk_app_m(
                             m,
                             OPTION_SOME.get().clone(),
                             LArray::from_vec(vec![r]),
                         )?;
-                        let heq = lean_calls::lean::meta::app_builder::mk_eq(m, mk_app_n(f.clone(), &ys), some_r)?;
+                        let heq = slean_meta::app_builder::exports::mk_eq(m, mk_app_n(f.clone(), &ys), some_r)?;
                         let concl = mk_app_n(motive.clone(), ysr);
-                        let mv = lean_calls::lean::core_m::mk_arrow(m.inner_mut(), heq, concl)?;
+                        let mv = slean_env::core_m_ops::mk_arrow(m.inner_mut(), heq, concl)?;
                         let mv = mk_forall_fvars(m, ysr, mv)?;
                         mk_lambda_fvars(m, &[f.clone()], mv)
                     })
@@ -1058,14 +1058,14 @@ fn derive_partial_correctness_body(
             }
             let mut args: Vec<lean_types::Option<Expr>> = xs.iter().cloned().map(lean_types::Option::some).collect();
             args.extend(motives2.into_iter().map(lean_types::Option::some));
-            let e = lean_calls::lean::meta::app_builder::mk_app_opt_m(m, fixpoint_induct_thm.clone(), LArray::from_vec(args))?;
+            let e = slean_meta::app_builder::exports::mk_app_opt_m(m, fixpoint_induct_thm.clone(), LArray::from_vec(args))?;
             let mut adms = Vec::with_capacity(motives.len());
             for motive in motives.iter() {
                 adms.push(mk_option_adm(m, motive)?);
             }
             let e = mk_app_n(e, &adms);
             let e = mk_lambda_fvars(m, motives, e)?;
-            let e = lean_calls::lean::meta::basic::mk_lambda_f_vars(
+            let e = slean_meta::binding::exports::mk_lambda_fvars(
                 m,
                 &xs,
                 e,
@@ -1073,7 +1073,7 @@ fn derive_partial_correctness_body(
                 true,
                 false,
                 true,
-                lean_types::lean::expr::BinderInfo::Default as u8,
+                lean_types::lean::expr::BinderInfo::Default,
             )?;
             let e = m.instantiate_mvars(e);
             let e2 = e.clone();
@@ -1084,14 +1084,13 @@ fn derive_partial_correctness_body(
         })
     })?;
     let e_typ = m.infer_type(e2.clone())?;
-    let e_typ = lean_calls::lean::meta::injective::elim_opt_param(m.inner_mut(), e_typ)?;
-    let e_typ = lean_calls::lean::meta::transform::beta_reduce(m.inner_mut(), e_typ)?;
+    let e_typ = slean_meta::injective::exports::elim_opt_param(m.inner_mut(), e_typ)?;
+    let e_typ = slean_meta::transform::exports::beta_reduce(m.inner_mut(), e_typ)?;
     let empty = lean_calls::lean::util::collect_level_params::INST_INHABITED_STATE
         .get()
         .default()
         .clone();
-    let params =
-        lean_calls::lean::util::collect_level_params::collect_level_params(empty, e_typ.clone());
+    let params = slean_data::util::collect_level_params::collect_level_params(empty, e_typ.clone());
     let us: Vec<Name> = info0
         .level_params()
         .iter()
@@ -1107,7 +1106,7 @@ fn derive_partial_correctness_body(
         e2,
         lean_types::List::cons(induct_name.clone(), lean_types::List::nil()),
     ));
-    lean_calls::lean::add_decl::lean_add_decl(m.inner_mut(), decl, false)?;
+    slean_env::add_decl::add_decl(m.inner_mut(), decl, false)?;
     Ok(())
 }
 
@@ -1260,7 +1259,7 @@ pub fn derive_induction(m: &mut MetaM<'_>, name: Name, is_mutual: bool, strong: 
             slean_core::rt::trace::trace(m, TRACE_PF.get(), || {
                 c(
                     of_str("Called deriveInduction for "),
-                    lean_calls::lean::message::of_name(n2),
+                    slean_data::vocab::message::message_of_name(n2),
                 )
             })
             .map_err(|e| e.into_obj())?;
@@ -1271,7 +1270,7 @@ pub fn derive_induction(m: &mut MetaM<'_>, name: Name, is_mutual: bool, strong: 
                 .map_err(|ex| crate::elab::pre_definition::util::prepend_error(ex, msg).into_obj())
         },
     );
-    lean_calls::lean::meta::basic::realize_const(m, name, induct_name, act.into_obj())?;
+    slean_meta::realize::exports::realize_const(m, name, induct_name, act.into_obj())?;
     Ok(())
 }
 
@@ -1297,7 +1296,7 @@ fn derive_induction_body(
         return throw(
             m,
             c(
-                lean_calls::lean::message::of_name(name.clone()),
+                slean_data::vocab::message::message_of_name(name.clone()),
                 of_str(" is not defined by partial_fixpoint"),
             ),
         );
@@ -1358,7 +1357,7 @@ fn derive_induction_body(
         for bs in binders {
             e = mk_lambda_fvars(m, bs, e)?;
         }
-        let e = lean_calls::lean::meta::basic::mk_lambda_f_vars(
+        let e = slean_meta::binding::exports::mk_lambda_fvars(
             m,
             &xs,
             e,
@@ -1366,7 +1365,7 @@ fn derive_induction_body(
             true,
             false,
             true,
-            lean_types::lean::expr::BinderInfo::Default as u8,
+            lean_types::lean::expr::BinderInfo::Default,
         )?;
         let e = m.instantiate_mvars(e);
         let e2 = e.clone();
@@ -1380,7 +1379,7 @@ fn derive_induction_body(
         if is_mutual {
             Ok(e)
         } else {
-            lean_calls::lean::meta::p_prod_n::proj_m(m, &nat(n_infos), &nat(idx_of_name), e)
+            slean_meta::prod_n::exports::proj_m(m, &nat(n_infos), &nat(idx_of_name), e)
         }
     };
     let e_final = m.with_meta_ctx(&ctx, |m| -> Res<Expr> {
@@ -1390,7 +1389,7 @@ fn derive_induction_body(
             info0_value.clone(),
             xs.clone(),
         )?;
-        let body2 = lean_calls::lean::meta::p_prod_n::strip_projs(&lean_calls::lean::expr::eta(body.clone()));
+        let body2 = slean_meta::prod_n::exports::strip_projs(&slean_data::vocab::expr3::eta(body.clone()));
         let f_insts = |m: &mut MetaM<'_>| -> Res<Vec<Expr>> {
             let mut out = Vec::with_capacity(n_infos);
             for (i, info) in infos.iter().enumerate() {
@@ -1402,12 +1401,12 @@ fn derive_induction_body(
                     f_eta,
                     xs.clone(),
                 )?;
-                out.push(lean_calls::lean::expr::eta(f_inst));
+                out.push(slean_data::vocab::expr3::eta(f_inst));
             }
             Ok(out)
         };
         if all_lattice {
-            let Some(fix_app) = lean_calls::lean::meta::whnf::whnf_until(m, body2.clone(), LFP_MONOTONE.get())?
+            let Some(fix_app) = slean_meta::whnf::exports::whnf_until(m, body2.clone(), LFP_MONOTONE.get())?
                 .get()
                 .cloned()
             else {
@@ -1432,17 +1431,17 @@ fn derive_induction_body(
             };
             let (alpha, inst_cl, big_f, hmono) = (a[0].clone(), a[1].clone(), a[2].clone(), a[3].clone());
             let f_insts = f_insts(m)?;
-            let packed_conclusion = lean_calls::lean::meta::p_prod_n::mk(
+            let packed_conclusion = slean_meta::prod_n::exports::mk(
                 m,
                 lvl1(),
                 LArray::from_vec(f_insts.clone()),
             )?;
             let pred_types: Vec<Expr> =
-                lean_calls::lean::meta::p_prod_n::unpack(m, alpha.clone(), nat(n_infos))?.iter().cloned().collect();
+                slean_meta::prod_n::exports::unpack(m, alpha.clone(), nat(n_infos))?.iter().cloned().collect();
             let pred_names: Vec<Name> = number_names(&nat(n_infos), "pred").iter().cloned().collect();
             let predicates: Vec<(Name, Expr)> = pred_names.into_iter().zip(pred_types.iter().cloned()).collect();
             with_local_decls_d(m, &predicates, 0, Vec::new(), &mut |m, pred_vars| {
-                let pred_var = lean_calls::lean::meta::p_prod_n::mk(
+                let pred_var = slean_meta::prod_n::exports::mk(
                     m,
                     lvl0(),
                     LArray::from_vec(pred_vars.to_vec()),
@@ -1456,19 +1455,19 @@ fn derive_induction_body(
                             let fi = at(&f_insts, i, sort0);
                             let body = mk_app_n(
                                 lean_calls::lean::expr::mk_const(conn.clone(), lean_types::List::nil()),
-                                &[mk_app_n(pv, ts), lean_calls::lean::expr::beta(fi, LArray::from_vec(ts.to_vec()))],
+                                &[mk_app_n(pv, ts), slean_data::vocab::expr2::beta(fi, LArray::from_vec(ts.to_vec()))],
                             );
                             mk_lambda_fvars(m, ts, body)
                         })?;
                         w_components.push(w);
                     }
-                    let w_packed = lean_calls::lean::meta::p_prod_n::mk(
+                    let w_packed = slean_meta::prod_n::exports::mk(
                         m,
                         lvl0(),
                         LArray::from_vec(w_components.clone()),
                     )?;
                     let hw = mk_is_meet_proof(m, &pred_types, pred_vars, &w_components, &f_insts, &fts)?;
-                    let e = lean_calls::lean::meta::app_builder::mk_app_opt_m(
+                    let e = slean_meta::app_builder::exports::mk_app_opt_m(
                         m,
                         LFP_LE_OF_LE_MEET_MONOTONE.get().clone(),
                         LArray::from_vec(
@@ -1487,13 +1486,13 @@ fn derive_induction_body(
                     let premises = unfold_pred_rel_mutual(m, &eqn_info, &premise_type, true)?;
                     let mut premises2 = Vec::with_capacity(premises.len());
                     for p in premises.iter() {
-                        let p = lean_calls::lean::meta::p_prod_n::reduce_projs(m, p.clone())?;
-                        premises2.push(lean_calls::lean::meta::transform::beta_reduce(m.inner_mut(), p)?);
+                        let p = slean_meta::prod_n::exports::reduce_projs(m, p.clone())?;
+                        premises2.push(slean_meta::transform::exports::beta_reduce(m.inner_mut(), p)?);
                     }
                     let hyp_names: Vec<Name> = number_names(&nat(n_infos), "hyp").iter().cloned().collect();
                     let hyps: Vec<(Name, Expr)> = hyp_names.into_iter().zip(premises2).collect();
                     with_local_decls_d(m, &hyps, 0, Vec::new(), &mut |m, motive_vars| {
-                        let packed_hyp = lean_calls::lean::meta::p_prod_n::mk(
+                        let packed_hyp = slean_meta::prod_n::exports::mk(
                             m,
                             lvl0(),
                             LArray::from_vec(motive_vars.to_vec()),
@@ -1511,7 +1510,7 @@ fn derive_induction_body(
                                 ),
                             );
                         };
-                        let new_concl = lean_calls::lean::meta::app_builder::mk_app_opt_m(
+                        let new_concl = slean_meta::app_builder::exports::mk_app_opt_m(
                             m,
                             PARTIAL_ORDER_REL.get().clone(),
                             LArray::from_vec(
@@ -1524,20 +1523,20 @@ fn derive_induction_body(
                         let unfolded = unfold_pred_rel_mutual(m, &eqn_info, &new_concl, false)?;
                         let mut unfolded2 = Vec::with_capacity(unfolded.len());
                         for u in unfolded.iter() {
-                            unfolded2.push(lean_calls::lean::meta::transform::beta_reduce(m.inner_mut(), u.clone())?);
+                            unfolded2.push(slean_meta::transform::exports::beta_reduce(m.inner_mut(), u.clone())?);
                         }
-                        let packed = lean_calls::lean::meta::p_prod_n::pack(
+                        let packed = slean_meta::prod_n::exports::pack(
                             m,
                             lvl0(),
                             LArray::from_vec(unfolded2),
                         )?;
-                        let concl_type = lean_calls::lean::meta::p_prod_n::reduce_projs(m, packed)?;
-                        let e = lean_calls::lean::meta::app_builder::mk_expected_type_hint(m, e, concl_type)?;
+                        let concl_type = slean_meta::prod_n::exports::reduce_projs(m, packed)?;
+                        let e = slean_meta::app_builder::exports::mk_expected_type_hint(m, e, concl_type)?;
                         let e = project(m, e)?;
                         fin(m, e, &[motive_vars, pred_vars], "Complete body of strong fixpoint induction principle:")
                     })
                 } else {
-                    let e = lean_calls::lean::meta::app_builder::mk_app_opt_m(
+                    let e = slean_meta::app_builder::exports::mk_app_opt_m(
                         m,
                         LFP_LE_OF_LE_MONOTONE.get().clone(),
                         LArray::from_vec(
@@ -1560,7 +1559,7 @@ fn derive_induction_body(
                                 ),
                             );
                         };
-                        let new_body = lean_calls::lean::meta::app_builder::mk_app_opt_m(
+                        let new_body = slean_meta::app_builder::exports::mk_app_opt_m(
                             m,
                             PARTIAL_ORDER_REL.get().clone(),
                             LArray::from_vec(
@@ -1573,16 +1572,16 @@ fn derive_induction_body(
                         let unfolded = unfold_pred_rel_mutual(m, &eqn_info, &new_body, false)?;
                         let mut unfolded2 = Vec::with_capacity(unfolded.len());
                         for u in unfolded.iter() {
-                            unfolded2.push(lean_calls::lean::meta::transform::beta_reduce(m.inner_mut(), u.clone())?);
+                            unfolded2.push(slean_meta::transform::exports::beta_reduce(m.inner_mut(), u.clone())?);
                         }
-                        let new_body = lean_calls::lean::meta::p_prod_n::pack(
+                        let new_body = slean_meta::prod_n::exports::pack(
                             m,
                             lvl0(),
                             LArray::from_vec(unfolded2),
                         )?;
                         mk_forall_fvars(m, args_, new_body)
                     })?;
-                    let e = lean_calls::lean::meta::app_builder::mk_expected_type_hint(m, e, e_typ.clone())?;
+                    let e = slean_meta::app_builder::exports::mk_expected_type_hint(m, e, e_typ.clone())?;
                     let motives = m.forall_telescope(e_typ.clone(), false, |m, args_, _| {
                         let a1 = at(args_, 1, sort0);
                         let a1_ty = m.infer_type(a1)?;
@@ -1596,21 +1595,21 @@ fn derive_induction_body(
                     })?;
                     let mut new_motives = Vec::with_capacity(motives.len());
                     for mt in motives.iter() {
-                        let nm = lean_calls::lean::meta::basic::instantiate_forall(
+                        let nm = slean_meta::basic_misc::exports::instantiate_forall(
                             m,
                             mt.clone(),
                             &LArray::from_vec(vec![pred_var.clone()]),
                         )?;
-                        new_motives.push(lean_calls::lean::meta::p_prod_n::reduce_projs(m, nm)?);
+                        new_motives.push(slean_meta::prod_n::exports::reduce_projs(m, nm)?);
                     }
                     let hyp_names: Vec<Name> = number_names(&nat(n_infos), "hyp").iter().cloned().collect();
                     let hyps: Vec<(Name, Expr)> = hyp_names.into_iter().zip(new_motives).collect();
                     with_local_decls_d(m, &hyps, 0, Vec::new(), &mut |m, motive_vars| {
                         let e = mk_app_n(e.clone(), &[pred_var.clone()]);
                         let e_typ = m.infer_type(e.clone())?;
-                        let e_typ = lean_calls::lean::meta::p_prod_n::reduce_projs(m, e_typ)?;
-                        let e = lean_calls::lean::meta::app_builder::mk_expected_type_hint(m, e, e_typ)?;
-                        let packed_premise = lean_calls::lean::meta::p_prod_n::mk(
+                        let e_typ = slean_meta::prod_n::exports::reduce_projs(m, e_typ)?;
+                        let e = slean_meta::app_builder::exports::mk_expected_type_hint(m, e, e_typ)?;
+                        let packed_premise = slean_meta::prod_n::exports::mk(
                             m,
                             lvl0(),
                             LArray::from_vec(motive_vars.to_vec()),
@@ -1622,7 +1621,7 @@ fn derive_induction_body(
                 }
             })
         } else {
-            let Some(fix_app) = lean_calls::lean::meta::whnf::whnf_until(m, body2.clone(), LEAN_ORDER_FIX.get())?
+            let Some(fix_app) = slean_meta::whnf::exports::whnf_until(m, body2.clone(), LEAN_ORDER_FIX.get())?
                 .get()
                 .cloned()
             else {
@@ -1656,20 +1655,20 @@ fn derive_induction_body(
                     xs.clone(),
                 )?);
             }
-            let packed_type = lean_calls::lean::meta::p_prod_n::pack(
+            let packed_type = slean_meta::prod_n::exports::pack(
                 m,
                 lvl0(),
                 LArray::from_vec(types.clone()),
             )?;
             let mut motive_types = Vec::with_capacity(types.len());
             for t in types.iter() {
-                motive_types.push(lean_calls::lean::core_m::mk_arrow(m.inner_mut(), t.clone(), sort0())?);
+                motive_types.push(slean_env::core_m_ops::mk_arrow(m.inner_mut(), t.clone(), sort0())?);
             }
             let motive_names: Vec<Name> = number_names(&nat(motive_types.len()), "motive").iter().cloned().collect();
             let motive_decls: Vec<(Name, Expr)> = motive_names.into_iter().zip(motive_types).collect();
             with_local_decls_d(m, &motive_decls, 0, Vec::new(), &mut |m, motives| {
                 let n_m = motives.len();
-                let x_name = lean_calls::lean::core_m::mk_fresh_user_name(m.inner_mut(), X_NAME.get().clone())?;
+                let x_name = slean_env::core_m_ops::mk_fresh_user_name(m.inner_mut(), X_NAME.get().clone())?;
                 let packed_motive = m.with_local_decl(
                     x_name,
                     lean_types::lean::expr::BinderInfo::Default,
@@ -1681,11 +1680,11 @@ fn derive_induction_body(
                             .map(|(idx, motive)| {
                                 mk_app_n(
                                     motive.clone(),
-                                    &[lean_calls::lean::meta::p_prod_n::proj(&nat(n_m), &nat(idx), packed_type.clone(), x.clone())],
+                                    &[slean_meta::prod_n::exports::proj(&nat(n_m), &nat(idx), packed_type.clone(), x.clone())],
                                 )
                             })
                             .collect();
-                        let packed = lean_calls::lean::meta::p_prod_n::pack(
+                        let packed = slean_meta::prod_n::exports::pack(
                             m,
                             lvl0(),
                             LArray::from_vec(parts),
@@ -1695,7 +1694,7 @@ fn derive_induction_body(
                 )?;
                 let mut adm_types = Vec::with_capacity(n_m);
                 for (i, motive) in motives.iter().enumerate() {
-                    adm_types.push(lean_calls::lean::meta::app_builder::mk_app_opt_m(
+                    adm_types.push(slean_meta::app_builder::exports::mk_app_opt_m(
                         m,
                         ADMISSIBLE.get().clone(),
                         LArray::from_vec(vec![
@@ -1753,20 +1752,20 @@ fn derive_induction_body(
                                 .map(|(j, approx)| (IH_NAME.get().clone(), mk_app_n(at(motives, j, sort0), &[approx.clone()])))
                                 .collect();
                             with_local_decls_d(m, &ih_decls, 0, Vec::new(), &mut |m, ihs| {
-                                let f = lean_calls::lean::meta::p_prod_n::mk(
+                                let f = slean_meta::prod_n::exports::mk(
                                     m,
                                     lvl0(),
                                     LArray::from_vec(approxs.to_vec()),
                                 )?;
-                                let ff = lean_calls::lean::expr::beta(big_f.clone(), LArray::from_vec(vec![f]));
-                                let ffi = lean_calls::lean::meta::p_prod_n::proj(&nat(n_m), &nat(i), packed_type.clone(), ff);
+                                let ff = slean_data::vocab::expr2::beta(big_f.clone(), LArray::from_vec(vec![f]));
+                                let ffi = slean_meta::prod_n::exports::proj(&nat(n_m), &nat(i), packed_type.clone(), ff);
                                 let t = mk_app_n(at(motives, i, sort0), &[ffi]);
-                                let t = lean_calls::lean::meta::p_prod_n::reduce_projs(m, t)?;
+                                let t = slean_meta::prod_n::exports::reduce_projs(m, t)?;
                                 let mask: Vec<lean_types::Boxed<bool>> = approxs
                                     .iter()
                                     .map(|a| {
                                         use lean_types::BoxedApi;
-                                        lean_types::Boxed::new(lean_calls::lean::expr::contains_f_var(
+                                        lean_types::Boxed::new(slean_data::vocab::expr2::contains_fvar(
                                             &t,
                                             &lean_calls::lean::expr::fvar_id_bang(a),
                                         ))
@@ -1790,14 +1789,14 @@ fn derive_induction_body(
                             packed_type.clone(),
                             |m, approx| {
                                 let packed_ih_type =
-                                    lean_calls::lean::expr::beta(packed_motive.clone(), LArray::from_vec(vec![approx.clone()]));
+                                    slean_data::vocab::expr2::beta(packed_motive.clone(), LArray::from_vec(vec![approx.clone()]));
                                 m.with_local_decl(
                                     IH_NAME.get().clone(),
                                     lean_types::lean::expr::BinderInfo::Default,
                                     packed_ih_type.clone(),
                                     |m, ih| {
-                                        let approxs = lean_calls::lean::meta::p_prod_n::projs(nat(n_m), packed_type.clone(), approx.clone());
-                                        let ihs = lean_calls::lean::meta::p_prod_n::projs(nat(n_m), packed_ih_type.clone(), ih.clone());
+                                        let approxs = slean_meta::prod_n::exports::projs(nat(n_m), packed_type.clone(), approx.clone());
+                                        let ihs = slean_meta::prod_n::exports::projs(nat(n_m), packed_ih_type.clone(), ih.clone());
                                         let parts: Vec<Expr> = hs
                                             .iter()
                                             .enumerate()
@@ -1808,7 +1807,7 @@ fn derive_induction_body(
                                                 mk_app_n(h.clone(), &bs)
                                             })
                                             .collect();
-                                        let e = lean_calls::lean::meta::p_prod_n::mk(
+                                        let e = slean_meta::prod_n::exports::mk(
                                             m,
                                             lvl0(),
                                             LArray::from_vec(parts),
@@ -1818,7 +1817,7 @@ fn derive_induction_body(
                                 )
                             },
                         )?;
-                        let e = lean_calls::lean::meta::app_builder::mk_app_opt_m(
+                        let e = slean_meta::app_builder::exports::mk_app_opt_m(
                             m,
                             FIX_INDUCT_THM.get().clone(),
                             LArray::from_vec(
@@ -1839,9 +1838,9 @@ fn derive_induction_body(
                                 f_eta,
                                 xs.clone(),
                             )?;
-                            concls.push(mk_app_n(motive.clone(), &[lean_calls::lean::expr::eta(f_inst)]));
+                            concls.push(mk_app_n(motive.clone(), &[slean_data::vocab::expr3::eta(f_inst)]));
                         }
-                        let packed_conclusion = lean_calls::lean::meta::p_prod_n::pack(
+                        let packed_conclusion = slean_meta::prod_n::exports::pack(
                             m,
                             lvl0(),
                             LArray::from_vec(concls),
@@ -1856,7 +1855,7 @@ fn derive_induction_body(
                                 of_str(&idx_of_name.to_string()),
                             )
                         })?;
-                        let e = lean_calls::lean::meta::app_builder::mk_expected_type_hint(m, e, packed_conclusion)?;
+                        let e = slean_meta::app_builder::exports::mk_expected_type_hint(m, e, packed_conclusion)?;
                         let e = project(m, e)?;
                         fin(m, e, &[hs, adms, motives], "Complete body of fixpoint induction principle:")
                     })
@@ -1869,13 +1868,12 @@ fn derive_induction_body(
     slean_core::rt::trace::trace(m, TRACE_PF_INDUCTION.get(), || {
         c(of_str("eTyp last: "), of_expr(&et))
     })?;
-    let e_typ = lean_calls::lean::meta::injective::elim_opt_param(m.inner_mut(), e_typ)?;
+    let e_typ = slean_meta::injective::exports::elim_opt_param(m.inner_mut(), e_typ)?;
     let empty = lean_calls::lean::util::collect_level_params::INST_INHABITED_STATE
         .get()
         .default()
         .clone();
-    let params =
-        lean_calls::lean::util::collect_level_params::collect_level_params(empty, e_typ.clone());
+    let params = slean_data::util::collect_level_params::collect_level_params(empty, e_typ.clone());
     let us: Vec<Name> = info0_lps
         .iter()
         .filter(|u| params.params().iter().any(|p| p == *u))
@@ -1892,7 +1890,7 @@ fn derive_induction_body(
     );
     let env = m.inner().env();
     let decl = crate::elab::pre_definition::eqns::mk_thm_or_unsafe_def(&env, thm);
-    lean_calls::lean::add_decl::lean_add_decl(m.inner_mut(), decl, false)?;
+    slean_env::add_decl::add_decl(m.inner_mut(), decl, false)?;
     Ok(())
 }
 

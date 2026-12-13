@@ -279,7 +279,7 @@ fn is_app_of(e: &Expr, n: &Name) -> bool {
 }
 
 fn nat_lit(n: &Nat) -> Expr {
-    lean_calls::lean::expr::mk_nat_lit(n.clone())
+    slean_data::vocab::expr::mk_nat_lit(n.clone())
 }
 
 fn pow2(w: &Nat) -> Nat {
@@ -560,7 +560,7 @@ pub fn mk_decide_proof_with(p: &Expr, inst: &Expr) -> Expr {
     let t = c(BOOL_TRUE.get());
     let dec_eq_true = app(cl(EQ.get(), &[l1()]), &[&bool_ty, &dec_p, &t]);
     let h = app(cl(EQ_REFL.get(), &[l1()]), &[&bool_ty, &t]);
-    let h = lean_calls::lean::meta::app_builder::mk_expected_prop_hint(h, dec_eq_true);
+    let h = slean_meta::app_builder::exports::mk_expected_prop_hint_e(h, dec_eq_true);
     app(c(OF_DECIDE_EQ_TRUE.get()), &[p, inst, &h])
 }
 
@@ -2427,7 +2427,7 @@ pub fn bool_eq_to_beq(d: &mut SM<'_>, lhs: &Expr, rhs: &Expr) -> Res<R> {
         return Ok(rfl());
     }
     use slean_core::rt::trace::MetaStack;
-    let beq_app = lean_calls::lean::meta::app_builder::mk_app_m(
+    let beq_app = slean_meta::app_builder::exports::mk_app_m(
         d.meta_m_mut(),
         BEQ_BEQ.get().clone(),
         LArray::from_vec(vec![lhs.clone(), rhs.clone()]),
@@ -2741,7 +2741,7 @@ pub fn bv_sshift_right_nat(d: &mut SM<'_>, w_expr: &Expr, lhs: &Expr, rhs: &Expr
 /// `mkEqRefl e` (MetaM's, compiled).
 fn mk_eq_refl(d: &mut SM<'_>, e: &Expr) -> Res<Expr> {
     use slean_core::rt::trace::MetaStack;
-    lean_calls::lean::meta::app_builder::mk_eq_refl(d.meta_m_mut(), e.clone())
+    slean_meta::app_builder::exports::mk_eq_refl(d.meta_m_mut(), e.clone())
 }
 
 /// `bvAppend α β lhs rhs`.

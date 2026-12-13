@@ -63,7 +63,7 @@ pub fn simp_step(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
     match e.view() {
         ExprView::Lit { a0 } => {
             if let LiteralView::NatVal { val } = a0.view() {
-                let lit = lean_calls::lean::expr::mk_nat_lit(val.clone());
+                let lit = slean_data::vocab::expr::mk_nat_lit(val.clone());
                 let e2 = crate::sym_m::share(sym(d), lit)?;
                 let h = mk_eq_refl(sym(d), e2.clone())?;
                 return Ok(SResult::step(e2, h, false, false));

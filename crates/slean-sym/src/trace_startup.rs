@@ -203,7 +203,7 @@ fn register_reserved_names(
     act: lean_obj::closure::Closure,
 ) -> Result<Obj, IoError> {
     use lean_obj::Value as _;
-    lean_calls::lean::resolve_name::register_reserved_name_predicate(
+    slean_env::resolve_name::register_reserved_name_predicate(
         lean_obj::Shared::new(p.into_obj()).into_inner(),
     )?;
     lean_calls::lean::reserved_name_action::register_reserved_name_action(

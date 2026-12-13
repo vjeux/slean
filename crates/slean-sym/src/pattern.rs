@@ -970,8 +970,10 @@ fn binding_go(
 /// `isAssignableMVar mvarId`.
 fn is_assignable_mvar(s: &mut SymM<'_>, d: &DefEq, id: &MVarId) -> Res<bool> {
     if d.unify {
-        let ro =
-            lean_calls::lean::meta::basic::is_read_only_or_synthetic_opaque(meta(s), id.clone())?;
+        let ro = slean_meta::meta_basic::exports::mvar_id_is_read_only_or_synthetic_opaque(
+            meta(s),
+            id.clone(),
+        )?;
         Ok(!ro)
     } else {
         Ok(d.mvars_new.iter().any(|m| m == id))
@@ -1513,7 +1515,7 @@ fn mk_pre_result(s: &mut SymM<'_>, u: &mut Unify<'_>) -> Res<PreResult> {
             let ty = instantiate_level_params_s(s, &var_type(i), &level_params, &us_l)?;
             let ty = instantiate_rev_beta_s(s, &ty, &LArray::from_vec(args.clone()))?;
             if pattern_is_instance(pattern, i) {
-                let r = lean_calls::lean::meta::synth_instance::try_synth_instance(
+                let r = slean_meta::synth_instance::exports::try_synth_instance(
                     meta(s),
                     ty.clone(),
                     LOption::none(),
@@ -1566,7 +1568,7 @@ fn process_pending_level(s: &mut SymM<'_>, u: &mut Unify<'_>) -> Res<bool> {
     let params = u.pattern.level_params().clone();
     let us = to_list(&u.us);
     for (l, v) in u.u_pending.clone() {
-        let l = lean_calls::lean::level::instantiate_params(l, params.clone(), us.clone());
+        let l = slean_data::vocab::level::instantiate_params(l, params.clone(), us.clone());
         if !is_level_def_eq_s(meta(s), &l, &v)? {
             return Ok(false);
         }
@@ -1833,7 +1835,7 @@ pub fn preprocess_decl_pattern(
     );
     let ty = slean_meta::imports::instantiate_type_level_params(m, cv, us)?;
     let ty = crate::proof_inst_info::preprocess_type(m, ty, zeta_reduce_lhs_only, false)?;
-    let ty = lean_calls::lean::meta::sym::util::normalize_levels(m.inner_mut(), ty)?;
+    let ty = crate::util::entry_normalize_levels(m.inner_mut(), ty)?;
     Ok((level_params, ty))
 }
 
@@ -1855,7 +1857,7 @@ pub fn preprocess_expr_pattern(
     );
     let ty = slean_meta::imports::expr_instantiate_level_params(&ty, level_params0, &us);
     let ty = crate::proof_inst_info::preprocess_type(m, ty, zeta_reduce_lhs_only, false)?;
-    let ty = lean_calls::lean::meta::sym::util::normalize_levels(m.inner_mut(), ty)?;
+    let ty = crate::util::entry_normalize_levels(m.inner_mut(), ty)?;
     Ok((level_params, ty))
 }
 

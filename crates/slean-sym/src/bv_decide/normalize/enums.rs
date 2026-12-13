@@ -152,12 +152,12 @@ pub fn enum_to_bit_vec_ctor(d: &mut SimpM<'_>, e: &Expr) -> Res<R> {
     let lit = Expr::app(
         Expr::app(
             Expr::r#const(BITVEC_OF_NAT.get().clone(), lean_types::List::nil()),
-            lean_calls::lean::expr::mk_nat_lit(bv_size),
+            slean_data::vocab::expr::mk_nat_lit(bv_size),
         ),
-        lean_calls::lean::expr::mk_nat_lit(v),
+        slean_data::vocab::expr::mk_nat_lit(v),
     );
     let ground = crate::sym_m::share(d.inner_mut().inner_mut(), lit)?;
-    let proof = lean_calls::lean::meta::app_builder::mk_eq_refl(d.meta_m_mut(), ground.clone())?;
+    let proof = slean_meta::app_builder::exports::mk_eq_refl(d.meta_m_mut(), ground.clone())?;
     Ok(R::step(ground, proof, true, false))
 }
 
@@ -182,23 +182,23 @@ pub fn enum_eq_to_bit_vec_eq(
     };
     let info = info.clone();
     let m = d.meta_m_mut();
-    let lhs_bv = lean_calls::lean::meta::app_builder::mk_app_m(
+    let lhs_bv = slean_meta::app_builder::exports::mk_app_m(
         m,
         info.to_bit_vec().clone(),
         LArray::from_vec(vec![lhs.clone()]),
     )?;
-    let rhs_bv = lean_calls::lean::meta::app_builder::mk_app_m(
+    let rhs_bv = slean_meta::app_builder::exports::mk_app_m(
         m,
         info.to_bit_vec().clone(),
         LArray::from_vec(vec![rhs.clone()]),
     )?;
-    let expr2 = lean_calls::lean::meta::app_builder::mk_eq(m, lhs_bv, rhs_bv)?;
-    let lemma = lean_calls::lean::meta::app_builder::mk_app_m(
+    let expr2 = slean_meta::app_builder::exports::mk_eq(m, lhs_bv, rhs_bv)?;
+    let lemma = slean_meta::app_builder::exports::mk_app_m(
         m,
         info.to_bit_vec_lemma().clone(),
         LArray::from_vec(vec![lhs, rhs]),
     )?;
-    let proof = lean_calls::lean::meta::app_builder::mk_prop_ext(m, lemma)?;
+    let proof = slean_meta::app_builder::exports::mk_prop_ext(m, lemma)?;
     let expr2 = crate::sym_m::share(d.inner_mut().inner_mut(), expr2)?;
     Ok(R::step(expr2, proof, false, false))
 }
@@ -249,7 +249,7 @@ fn inhabited_name() -> lean_types::init::prelude::Inhabited<Name> {
 
 /// `toExpr n` for a `Nat` (`mkNatLit`).
 fn nat_expr(n: Nat) -> Expr {
-    lean_calls::lean::expr::mk_nat_lit(n)
+    slean_data::vocab::expr::mk_nat_lit(n)
 }
 
 /// `toExpr (BitVec.ofNat w v)`: `BitVec.ofNat w (v % 2^w)`.
@@ -340,7 +340,7 @@ fn with_local_decls_dnd<T>(
 
 /// `mkLambdaFVars xs e` with its defaults.
 fn mk_lambda_fvars(m: &mut MetaM<'_>, xs: &[Expr], e: Expr) -> Res<Expr> {
-    lean_calls::lean::meta::basic::mk_lambda_f_vars(
+    slean_meta::binding::exports::mk_lambda_fvars(
         m,
         &LArray::from_vec(xs.to_vec()),
         e,
@@ -348,54 +348,54 @@ fn mk_lambda_fvars(m: &mut MetaM<'_>, xs: &[Expr], e: Expr) -> Res<Expr> {
         true,
         false,
         true,
-        lean_types::lean::expr::BinderInfo::Implicit as u8,
+        lean_types::lean::expr::BinderInfo::Implicit,
     )
 }
 
 /// `mkForallFVars xs e` with its defaults.
 fn mk_forall_fvars(m: &mut MetaM<'_>, xs: &[Expr], e: Expr) -> Res<Expr> {
-    lean_calls::lean::meta::basic::mk_forall_f_vars(
+    slean_meta::binding::exports::mk_forall_fvars(
         m,
         &LArray::from_vec(xs.to_vec()),
         e,
         false,
         true,
         true,
-        lean_types::lean::expr::BinderInfo::Implicit as u8,
+        lean_types::lean::expr::BinderInfo::Implicit,
     )
 }
 
 /// `mkLetFVars xs e` with its defaults.
 fn mk_let_fvars(m: &mut MetaM<'_>, xs: &[Expr], e: Expr) -> Res<Expr> {
-    lean_calls::lean::meta::basic::mk_let_f_vars(
+    slean_meta::binding::exports::mk_let_fvars(
         m,
         &LArray::from_vec(xs.to_vec()),
         e,
         true,
         true,
-        lean_types::lean::expr::BinderInfo::Implicit as u8,
+        lean_types::lean::expr::BinderInfo::Implicit,
     )
 }
 
 fn mk_arrow(m: &mut MetaM<'_>, d: Expr, b: Expr) -> Res<Expr> {
-    lean_calls::lean::core_m::mk_arrow(m.inner_mut(), d, b)
+    slean_env::core_m_ops::mk_arrow(m.inner_mut(), d, b)
 }
 
 fn mk_eq(m: &mut MetaM<'_>, a: Expr, b: Expr) -> Res<Expr> {
-    lean_calls::lean::meta::app_builder::mk_eq(m, a, b)
+    slean_meta::app_builder::exports::mk_eq(m, a, b)
 }
 
 fn mk_eq_refl(m: &mut MetaM<'_>, a: Expr) -> Res<Expr> {
-    lean_calls::lean::meta::app_builder::mk_eq_refl(m, a)
+    slean_meta::app_builder::exports::mk_eq_refl(m, a)
 }
 
 fn mk_app_m(m: &mut MetaM<'_>, c: &Name, args: Vec<Expr>) -> Res<Expr> {
-    lean_calls::lean::meta::app_builder::mk_app_m(m, c.clone(), LArray::from_vec(args))
+    slean_meta::app_builder::exports::mk_app_m(m, c.clone(), LArray::from_vec(args))
 }
 
 /// `addDecl decl`.
 fn add_decl(m: &mut MetaM<'_>, decl: lean_types::lean::declaration::Declaration) -> Res<()> {
-    lean_calls::lean::add_decl::lean_add_decl(m.inner_mut(), decl, false).map(drop)
+    slean_env::add_decl::add_decl(m.inner_mut(), decl, false).map(drop)
 }
 
 /// `.thmDecl { name, levelParams, type, value }` (`all := [name]`).
@@ -455,7 +455,7 @@ fn realize_const(
                 .map_err(lean_obj::Value::into_obj)
         },
     );
-    lean_calls::lean::meta::basic::realize_const(
+    slean_meta::realize::exports::realize_const(
         m,
         for_const.clone(),
         const_name.clone(),
@@ -493,7 +493,7 @@ fn enum_to_bit_vec_body(m: &mut MetaM<'_>, decl_name: &Name, name: &Name) -> Res
     } = info.view()
     else {
         let msg = MessageData::compose(
-            lean_calls::lean::message::of_const_name(decl_name.clone(), false),
+            slean_data::vocab::message_format::of_const_name_port(decl_name.clone(), false),
             of_str(" is not an inductive."),
         );
         return slean_meta::imports::throw_error_meta(m, msg);
@@ -501,7 +501,7 @@ fn enum_to_bit_vec_body(m: &mut MetaM<'_>, decl_name: &Name, name: &Name) -> Res
     let inductive_info = inductive_info.clone();
     if !super::procs::is_enum_type(m, decl_name)? {
         let msg = MessageData::compose(
-            lean_calls::lean::message::of_const_name(decl_name.clone(), false),
+            slean_data::vocab::message_format::of_const_name_port(decl_name.clone(), false),
             of_str(" is not an enum inductive."),
         );
         return slean_meta::imports::throw_error_meta(m, msg);
@@ -530,7 +530,7 @@ fn enum_to_bit_vec_body(m: &mut MetaM<'_>, decl_name: &Name, name: &Name) -> Res
         mk_lambda_fvars(m, &[x], translator)
     })?;
     let ty = mk_arrow(m, decl_type, bv_type)?;
-    let height = lean_calls::lean::environment::get_max_height(env, translator.clone());
+    let height = slean_env::environment::get_max_height(env, translator.clone());
     add_decl(
         m,
         Declaration::defn_decl(DefinitionVal::mk(
@@ -554,7 +554,7 @@ pub fn mk_cond_chain(
     values: &[Expr],
     acc: Expr,
 ) -> Res<Expr> {
-    let inst_beq = lean_calls::lean::meta::synth_instance::meta_synth_instance(
+    let inst_beq = slean_meta::synth_instance::exports::synth_instance(
         m,
         Expr::app(
             Expr::r#const(BEQ.get().clone(), levels_zero()),
@@ -594,7 +594,7 @@ pub fn enum_cases<C>(
     for c in context {
         args.push(lean_types::Option::some(f(m, c)?));
     }
-    lean_calls::lean::meta::app_builder::mk_app_opt_m(
+    slean_meta::app_builder::exports::mk_app_opt_m(
         m,
         mk_rec_on_name(decl_name),
         LArray::from_vec(args),
@@ -723,7 +723,7 @@ fn le_body(m: &mut MetaM<'_>, decl_name: &Name, name: &Name) -> Res<()> {
     let bv_type = bit_vec_type(&bv_size);
     let decl_type = Expr::r#const(decl_name.clone(), level_params.clone());
     let max_value = bit_vec_expr(&bv_size, &Nat::from_u64(domain_size.saturating_sub(1)));
-    let inst_le = lean_calls::lean::meta::synth_instance::meta_synth_instance(
+    let inst_le = slean_meta::synth_instance::exports::synth_instance(
         m,
         Expr::app(
             Expr::r#const(LE.get().clone(), levels_zero()),
@@ -748,7 +748,7 @@ fn le_body(m: &mut MetaM<'_>, decl_name: &Name, name: &Name) -> Res<()> {
         let motive = mk_lambda_fvars(m, &[x.clone()], statement.clone())?;
         let cases = enum_cases(m, decl_name, motive, x.clone(), &ctors, &mut |m, c| {
             let statement = mk_statement(Expr::r#const(c.clone(), level_params.clone()));
-            lean_calls::lean::meta::app_builder::mk_decide_proof(m, statement)
+            slean_meta::app_builder::exports::mk_decide_proof(m, statement)
         })?;
         let ty = mk_forall_fvars(m, &[x.clone()], statement)?;
         let value = mk_lambda_fvars(m, &[x], cases)?;
@@ -1039,7 +1039,7 @@ pub fn get_match_eq_cond_for(m: &mut MetaM<'_>, decl_name: &Name) -> Res<Name> {
             of_str(&format!(
                 "{MATCH_EQ_COND_SUFFIX} lemma could not be established for "
             )),
-            lean_calls::lean::message::of_const_name(decl_name.clone(), false),
+            slean_data::vocab::message_format::of_const_name_port(decl_name.clone(), false),
         ),
         of_str(""),
     );
@@ -1113,10 +1113,8 @@ pub fn enums_run(m: &mut PreM<'_>) -> Res<bool> {
             });
         for (matcher, kind) in &matchers {
             let lemma = get_match_eq_cond_for_aux(meta(m), matcher, kind)?;
-            let thm =
-                lean_calls::lean::meta::sym::simp::theorems::mk_theorem_from_decl(meta(m), lemma)?;
-            relevant_lemmas =
-                lean_calls::lean::meta::sym::simp::theorems::insert(relevant_lemmas, thm);
+            let thm = crate::simp::theorems::entry_mk_theorem_from_decl(meta(m), lemma)?;
+            relevant_lemmas = crate::simp::theorems::theorems_insert(relevant_lemmas, thm);
         }
         let methods: Methods = default_methods();
         let fns = to_bit_vec_fns.into_obj();
@@ -1149,7 +1147,7 @@ pub fn enums_run(m: &mut PreM<'_>) -> Res<bool> {
         let cfg = m.ctx().config().clone();
         methods = super::type_analysis::add_default_type_analysis_lemmas(m, methods)?;
         if cfg.structures() {
-            methods = lean_calls::lean::meta::tactic::bv_decide::normalize::structures::add_structure_simp_lemmas(
+            methods = crate::bv_decide::normalize::structures::entry_add_structure_simp_lemmas(
                 m, methods,
             )?;
         }
@@ -1358,7 +1356,7 @@ fn get_const_info_induct(
             let msg = MessageData::compose(
                 MessageData::compose(
                     of_str("`"),
-                    lean_calls::lean::message::of_const_name(n.clone(), false),
+                    slean_data::vocab::message_format::of_const_name_port(n.clone(), false),
                 ),
                 of_str("` is not an inductive type"),
             );

@@ -20,12 +20,8 @@ pub fn apply_clean_wf_tactic(m: &mut TacticM<'_>) -> Res<()> {
     use lean_calls::init::prelude::{node1, node2};
     use lean_types::lean::core_m::ContextApi;
     let core = m.inner().inner().inner().ctx().clone();
-    let opts = lean_calls::lean::core_m::checked_options(&core);
-    if lean_calls::lean::data::options::options_get_bool(
-        &opts,
-        DEBUG_RAW_DECREASING_BY_GOAL.get(),
-        false,
-    ) {
+    let opts = slean_env::core_m_ops::checked_options(&core);
+    if slean_data::data::options::get_bool(&opts, DEBUG_RAW_DECREASING_BY_GOAL.get(), false) {
         return Ok(());
     }
     // `(tactic| all_goals clean_wf)`

@@ -1471,7 +1471,7 @@ pub fn eval_bitvec_of_nat(d: &mut DSimpM<'_>, n: &Expr, a: &Expr) -> Res<DResult
         return Ok(rfl());
     }
     let Some(n) =
-        lean_calls::lean::meta::offset::eval_nat(crate::d_simp::d_simp_m::meta(d), n.clone())?
+        slean_meta::offset::exports::eval_nat(crate::d_simp::d_simp_m::meta(d), n.clone())?
             .get()
             .cloned()
     else {

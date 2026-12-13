@@ -64,7 +64,7 @@ pub fn check_codomains(
                     .map(lean_calls::lean::expr::fvar_id_bang)
                     .collect();
                 let p = crate::elab::pre_definition::util::fvar_set_pred(fvars, false);
-                if lean_calls::lean::expr::has_any_f_var(codomain.clone(), p.into_obj()) {
+                if slean_data::vocab::expr2::has_any_fvar(codomain.clone(), p.into_obj()) {
                     let msg = c(
                         c(
                             of_str("The termination measure's type must not depend on the "),
@@ -72,7 +72,7 @@ pub fn check_codomains(
                                 c(
                                     c(
                                         of_str("function's varying parameters, but "),
-                                        lean_calls::lean::message::of_name(name.clone()),
+                                        slean_data::vocab::message::message_of_name(name.clone()),
                                     ),
                                     of_str("'s termination measure does:"),
                                 ),
@@ -90,7 +90,7 @@ pub fn check_codomains(
     }
     let codomain0 = crate::elab::pre_definition::util::get_bang(&codomains, 0);
     for i in 1..codomains.len() {
-        if !lean_calls::lean::meta::basic::is_def_eq_guarded(
+        if !slean_meta::basic_misc::exports::is_def_eq_guarded(
             m,
             codomain0.clone(),
             codomains[i].clone(),
@@ -112,7 +112,7 @@ pub fn check_codomains(
                                     of_str(
                                         "must have the same return type, but the termination measure of ",
                                     ),
-                                    lean_calls::lean::message::of_name(name_at(0)),
+                                    slean_data::vocab::message::message_of_name(name_at(0)),
                                 ),
                                 of_str(" has type"),
                             ),
@@ -123,7 +123,7 @@ pub fn check_codomains(
                         c(
                             c(
                                 of_str("while the termination measure of "),
-                                lean_calls::lean::message::of_name(name_at(i)),
+                                slean_data::vocab::message::message_of_name(name_at(i)),
                             ),
                             of_str(" has type"),
                         ),
@@ -231,7 +231,7 @@ fn elab_wf_rel_body(
     use lean_types::lean::expr::ExprApi;
     use lean_types::lean::meta::args_packer::basic::ArgsPackerApi;
     let alpha = arg_type.clone();
-    let u = lean_calls::lean::meta::infer_type::get_level(m.inner_mut(), alpha.clone())?;
+    let u = slean_meta::infer_type::exports::get_level(m.inner_mut(), alpha.clone())?;
     let names: Vec<Name> = decl_names.iter().cloned().collect();
     let var_namess: Vec<Vec<Name>> = args_packer
         .var_namess()
@@ -251,7 +251,7 @@ fn elab_wf_rel_body(
         &arities,
         &tms,
     )?;
-    let v = lean_calls::lean::meta::infer_type::get_level(m.inner_mut(), beta.clone())?;
+    let v = slean_meta::infer_type::exports::get_level(m.inner_mut(), beta.clone())?;
     let perms: Vec<LArray<lean_types::Option<Nat>>> =
         fixed_param_perms.perms().iter().cloned().collect();
     let mut fns = Vec::with_capacity(tms.len());
@@ -281,7 +281,7 @@ fn elab_wf_rel_body(
         beta.clone(),
     );
     let inst = slean_meta::synth_instance::synth_instance(m.inner_mut(), wf_ty, None)?;
-    let rel = lean_calls::lean::expr::mk_app_n(
+    let rel = slean_data::vocab::expr::mk_app_n(
         Expr::r#const(
             INV_IMAGE.get().clone(),
             lean_types::List::from_vec(vec![u, v]),

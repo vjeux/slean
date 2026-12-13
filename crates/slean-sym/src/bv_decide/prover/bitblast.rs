@@ -62,9 +62,9 @@ fn mk_aux_decl_core(
     c.with_options_unrestricted(
         |opts| {
             if recording {
-                lean_calls::lean::core_m::report_violation(opts)
+                slean_env::globals::core_report_violation(opts)
             } else {
-                lean_calls::lean::data::options::set_bool(
+                slean_data::data::options::set_bool(
                     opts,
                     COMPILER_EXTRACT_CLOSED.get().clone(),
                     false,
@@ -80,12 +80,7 @@ fn mk_aux_decl_core(
                 DefinitionSafety::Safe,
                 all,
             );
-            lean_calls::lean::add_decl::add_and_compile(
-                c,
-                Declaration::defn_decl(dval),
-                true,
-                false,
-            )?;
+            slean_env::add_decl::add_and_compile(c, Declaration::defn_decl(dval), true, false)?;
             Ok(())
         },
     )
@@ -156,7 +151,7 @@ pub fn to_reflection_proof(
         |m| {
             use slean_core::rt::core_m::CoreOps;
             let r = lean_types::Option::some(m.inner().ref_());
-            let res = lean_calls::lean::meta::native::native_eq_true(
+            let res = slean_meta::native::exports::native_eq_true(
                 m,
                 BV_DECIDE.get().clone(),
                 term.clone(),
@@ -214,12 +209,11 @@ pub fn lrat_checker(
                 trim,
             )?;
             let proof = to_reflection_proof(m.meta_m_mut(), &cert, ctx, rr)?;
-            let prove_false =
-                lean_calls::lean::meta::tactic::bv_decide::reflect::sat_at_bv_logical::prove_false(
-                    m.inner_mut(),
-                    rr.sat_expr().clone(),
-                    proof,
-                )?;
+            let prove_false = crate::bv_decide::reflect::reify::entry_prove_false(
+                m.inner_mut(),
+                rr.sat_expr().clone(),
+                proof,
+            )?;
             slean_meta::imports::mvar_id_assign(m.meta_m_mut(), goal.clone(), prove_false)?;
             Ok(Except::ok(lean_obj::Obj::boxed(0)))
         },
@@ -503,12 +497,11 @@ pub fn lrat_bitblaster(
                         of_str("SAT solver found a proof.")
                     })?;
                     let proof = to_reflection_proof(m.meta_m_mut(), cert, ctx, rr)?;
-                    let prove_false =
-                        lean_calls::lean::meta::tactic::bv_decide::reflect::sat_at_bv_logical::prove_false(
-                            m.inner_mut(),
-                            rr.sat_expr().clone(),
-                            proof,
-                        )?;
+                    let prove_false = crate::bv_decide::reflect::reify::entry_prove_false(
+                        m.inner_mut(),
+                        rr.sat_expr().clone(),
+                        proof,
+                    )?;
                     slean_meta::imports::mvar_id_assign(m.meta_m_mut(), goal.clone(), prove_false)?;
                     Ok(Except::ok(cert.clone().into_obj()))
                 }

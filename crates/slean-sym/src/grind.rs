@@ -141,7 +141,7 @@ fn instantiate_mvars(m: &mut MetaM<'_>, e: Expr) -> Expr {
         return e;
     }
     let mctx = m.with_state(|st| st.mctx().clone());
-    let r = lean_calls::lean::metavar_context::instantiate_m_vars_core(mctx, e);
+    let r = slean_data::vocab::metavar_context::instantiate::instantiate_mvars_core(mctx, e);
     let (e, mctx) = (r.fst().clone(), r.snd().clone());
     m.state().update(|st| st.with_mctx(mctx));
     e
@@ -163,12 +163,7 @@ fn goal_simp_core(
     ignore_no_progress: bool,
 ) -> Res<SimpGoalResult> {
     use lean_types::lean::meta::sym::simp::goal::SimpGoalResultView;
-    let r = lean_calls::lean::meta::sym::simp::goal::simp_goal(
-        s,
-        goal.mvar_id().clone(),
-        methods,
-        config,
-    )?;
+    let r = crate::simp::goal::entry_simp_goal(s, goal.mvar_id().clone(), methods, config)?;
     Ok(match r.view() {
         SimpGoalResultView::Goal { mvar_id } => {
             SimpGoalResult::goal(goal.clone().with_mvar_id(mvar_id.clone()))

@@ -371,13 +371,13 @@ fn to_have_go(
         });
     }
     let f = elim_aux_apps(s, &f, &xs, var_deps)?;
-    let r = lean_calls::lean::meta::basic::mk_let_f_vars(
+    let r = slean_meta::binding::exports::mk_let_fvars(
         s.inner_mut(),
         &LArray::from_vec(xs),
         f,
         false,
         false,
-        1,
+        lean_types::lean::expr::BinderInfo::from_repr(1),
     )?;
     share(s, r)
 }
@@ -679,7 +679,7 @@ pub fn simp_have_and_zeta_unused(
         ResultView::Rfl {
             context_dependent, ..
         } => {
-            let e2 = lean_calls::lean::meta::have_telescope::zeta_unused(meta(d), e1.clone())?;
+            let e2 = slean_meta::have_telescope::exports::zeta_unused(meta(d), e1.clone())?;
             if is_same_expr(e1, &e2) {
                 Ok(mk_rfl_result_cd(context_dependent))
             } else {
@@ -696,7 +696,7 @@ pub fn simp_have_and_zeta_unused(
             context_dependent,
             ..
         } => {
-            let e3 = lean_calls::lean::meta::have_telescope::zeta_unused(meta(d), e2.clone())?;
+            let e3 = slean_meta::have_telescope::exports::zeta_unused(meta(d), e2.clone())?;
             if is_same_expr(e2, &e3) {
                 Ok(r.result.clone())
             } else {

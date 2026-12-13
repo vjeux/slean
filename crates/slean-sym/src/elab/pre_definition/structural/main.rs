@@ -49,7 +49,7 @@ fn list_msg(xs: Vec<MessageData>) -> MessageData {
         .into_iter()
         .rev()
         .fold(lean_types::List::nil(), |l, x| lean_types::List::cons(x, l));
-    lean_calls::lean::message::of_list(l)
+    slean_data::vocab::message::message_of_list(l)
 }
 
 fn exprs_msg(xs: &[Expr]) -> MessageData {
@@ -195,7 +195,7 @@ pub fn elim_mutual_recursion(
                 c(
                     c(
                         of_str("assignments of type formers of "),
-                        lean_calls::lean::message::of_name(n.clone()),
+                        slean_data::vocab::message::message_of_name(n.clone()),
                     ),
                     of_str(" to functions: "),
                 ),
@@ -203,7 +203,7 @@ pub fn elim_mutual_recursion(
             )
         })?;
     }
-    let is_ind_pred = lean_calls::lean::meta::basic::is_inductive_predicate(m, ind_name.clone())?;
+    let is_ind_pred = slean_meta::basic_misc::exports::is_inductive_predicate(m, ind_name.clone())?;
     let body = |m: &mut MetaM<'_>,
                 fun_types: Vec<Expr>,
                 motives: Vec<Expr>|
@@ -284,9 +284,9 @@ pub fn elim_mutual_recursion(
                         lam,
                     )?;
                 let ty = m.infer_type(f_value.clone())?;
-                let f_type = lean_calls::lean::meta::let_to_have::let_to_have(m, ty)?;
+                let f_type = slean_meta::let_to_have::exports::let_to_have(m, ty)?;
                 let env = m.inner().env();
-                let f_height = lean_calls::lean::environment::get_max_height(env, f_value.clone());
+                let f_height = slean_env::environment::get_max_height(env, f_value.clone());
                 let safety = if {
                     use lean_types::lean::elab::decl_modifiers::ModifiersApi;
                     p.modifiers().is_unsafe()
@@ -306,10 +306,10 @@ pub fn elim_mutual_recursion(
                     safety,
                     lean_types::List::cons(f_name.clone(), lean_types::List::nil()),
                 ));
-                lean_calls::lean::add_decl::lean_add_decl(m.inner_mut(), decl, false)?;
+                slean_env::add_decl::add_decl(m.inner_mut(), decl, false)?;
                 let (fname2, h) = (f_name.clone(), f_height);
                 slean_meta::imports::meta_modify_env(m, move |e| {
-                    lean_calls::lean::environment::set_def_height_override(e, fname2, h)
+                    slean_env::environment::set_def_height_override(e, fname2, h)
                 });
                 // `setReducibleAttribute fName` (`setReducibilityStatus fName .reducible`).
                 let fname3 = f_name.clone();
@@ -330,7 +330,7 @@ pub fn elim_mutual_recursion(
         let num_indices = ind_info.num_indices().to_usize().unwrap_or(0);
         let dflt = expr_default();
         let brec_on = mk_app_n(brec_on, &vec![dflt; num_indices + 1]);
-        let packed_f_types: Vec<Expr> = lean_calls::lean::meta::infer_type::infer_argument_types_n(
+        let packed_f_types: Vec<Expr> = slean_meta::infer_type::exports::infer_argument_types_n(
             m,
             Nat::from_u64(positions.len() as u64),
             brec_on,
@@ -339,7 +339,7 @@ pub fn elim_mutual_recursion(
         .cloned()
         .collect();
         let packed_f_args = map_m_with(m, &positions, &packed_f_types, &f_args, |m, y, es| {
-            lean_calls::lean::meta::p_prod_n::mk_lambdas(m, y.clone(), LArray::from_vec(es))
+            slean_meta::prod_n::exports::mk_lambdas(m, y.clone(), LArray::from_vec(es))
         })?;
         {
             let pf = packed_f_args.clone();
@@ -369,7 +369,8 @@ pub fn elim_mutual_recursion(
                     LArray::from_vec(ys.to_vec()),
                 );
                 let all: Vec<Expr> = all.iter().cloned().collect();
-                let body = lean_calls::lean::expr::beta(vn.clone(), LArray::from_vec(ys.to_vec()));
+                let body =
+                    slean_data::vocab::expr2::beta(vn.clone(), LArray::from_vec(ys.to_vec()));
                 mk_lambda_fvars(m, &all, body)
             })?);
         }
@@ -426,7 +427,7 @@ fn with_fun_types<R>(
         }
         lambda_telescope(m, values[i].clone(), move |m, xs, value| {
             let ty = m.infer_type(value)?;
-            let ty = lean_calls::lean::expr::head_beta(ty);
+            let ty = slean_data::vocab::expr2::head_beta(ty);
             let fun_type = mk_lambda_fvars(m, xs, ty)?;
             let name = lean_calls::init::meta::defs::append_index_after(
                 FUN_TYPE.get().clone(),
@@ -614,12 +615,12 @@ pub fn infer_rec_arg_pos(
                             let f = array_repr(
                             infos
                                 .iter()
-                                .map(|r| lean_calls::lean::elab::pre_definition::structural::rec_arg_info::repr(r.clone(), &Nat::small(0)))
+                                .map(|r| crate::derived::lean_elab_structural_inst_repr_rec_arg_info_repr(r.clone(), &Nat::small(0)))
                                 .collect(),
                         );
                             c(
                                 of_str("New recArgInfos "),
-                                lean_calls::lean::message::of_format(f),
+                                slean_data::vocab::message::message_of_format(f),
                             )
                         })?;
                     }
@@ -667,7 +668,7 @@ pub fn infer_rec_arg_pos(
                 }
                 // `withErasedFVars toErase`.
                 let lctx = to_erase.iter().fold(m.lctx().clone(), |l, f| {
-                    lean_calls::lean::local_context::erase(l, f)
+                    slean_data::vocab::local_context::erase(l, f)
                 });
                 let insts = m.local_instances().clone();
                 let insts: Vec<_> = insts
@@ -753,7 +754,7 @@ pub fn structural_recursion(
     let (rec_arg_poss, pre_defs_non_rec, fpp) =
         infer_rec_arg_pos(m.inner_mut(), pre_defs, term_measure_qs)?;
     for (rec_arg_pos, pre_def) in rec_arg_poss.iter().zip(pre_defs.iter()) {
-        lean_calls::lean::elab::pre_definition::structural::main::report_term_measure(
+        crate::elab::pre_definition::structural::main::report_term_measure(
             m.inner_mut(),
             pre_def.clone(),
             rec_arg_pos.clone(),
@@ -802,16 +803,21 @@ pub fn structural_recursion(
                 &fpp,
             )?;
         }
-        lean_calls::lean::elab::pre_definition::structural::smart_unfolding::add_smart_unfolding_def(m, doc_ctx.clone(), pre_def, rec_arg_pos.clone())?;
+        crate::elab::pre_definition::structural::smart_unfolding::add_smart_unfolding_def(
+            m,
+            doc_ctx.clone(),
+            pre_def,
+            rec_arg_pos.clone(),
+        )?;
     }
     for p in &erased {
-        lean_calls::lean::meta::eqns::save_eqn_affecting_options(
+        slean_meta::eqns::exports::save_eqn_affecting_options(
             m.inner_mut(),
             p.decl_name().clone(),
         )?;
     }
     for p in &erased {
-        lean_calls::lean::core_m::enable_realizations_for_const(
+        slean_env::core_m_ops::core_enable_realizations_for_const(
             m.inner_mut().inner_mut(),
             p.decl_name().clone(),
         )?;

@@ -65,7 +65,7 @@ fn const_info(
             let msg = MessageData::compose(
                 MessageData::compose(
                     of_str("`"),
-                    lean_calls::lean::message::of_const_name(n.clone(), false),
+                    slean_data::vocab::message_format::of_const_name_port(n.clone(), false),
                 ),
                 of_str(what),
             );
@@ -136,7 +136,7 @@ pub fn structures_run(m: &mut PreProcessM<'_>) -> Res<bool> {
         let env = sym(m).inner().inner().env();
         while let Some((value, struct_const, us, params)) = worklist.pop() {
             let fields =
-                lean_calls::lean::structure::get_structure_info(env.clone(), struct_const.clone())
+                slean_env::structure::get_structure_info(env.clone(), struct_const.clone())
                     .field_names()
                     .len();
             let ind_info = const_info(m, &struct_const, "` is not an inductive type")?;
@@ -144,7 +144,10 @@ pub fn structures_run(m: &mut PreProcessM<'_>) -> Res<bool> {
                 let msg = MessageData::compose(
                     MessageData::compose(
                         of_str("`"),
-                        lean_calls::lean::message::of_const_name(struct_const.clone(), false),
+                        slean_data::vocab::message_format::of_const_name_port(
+                            struct_const.clone(),
+                            false,
+                        ),
                     ),
                     of_str("` is not an inductive type"),
                 );
@@ -164,7 +167,7 @@ pub fn structures_run(m: &mut PreProcessM<'_>) -> Res<bool> {
                 let msg = MessageData::compose(
                     MessageData::compose(
                         of_str("`"),
-                        lean_calls::lean::message::of_const_name(ctor.clone(), false),
+                        slean_data::vocab::message_format::of_const_name_port(ctor.clone(), false),
                     ),
                     of_str("` is not a constructor"),
                 );
@@ -173,7 +176,7 @@ pub fn structures_run(m: &mut PreProcessM<'_>) -> Res<bool> {
             let ctor_val = ctor_val.clone();
             let params_arr = LArray::from_vec(params.clone());
             for proj in 0..fields {
-                let pv = lean_calls::lean::meta::whnf::mk_proj_fn(
+                let pv = slean_meta::whnf::exports::mk_proj_fn(
                     sym(m).inner_mut().inner_mut(),
                     ctor_val.clone(),
                     us.clone(),
@@ -226,12 +229,17 @@ fn get_const_info_induct(
 ) -> Result<lean_types::lean::declaration::InductiveVal, Exception> {
     use slean_core::rt::trace::TraceM as _;
     let env = m.trace_core().with_state(|s| s.env().clone());
-    if let Some(v) = lean_calls::lean::monad_env::is_inductive_core_q(env, n.clone()).get() {
+    if let Some(v) = slean_env::monad_env::is_inductive_core_q(env, n.clone()).get() {
         return Ok(v.clone());
     }
-    let s = |t: &str| lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(t));
+    let s = |t: &str| {
+        slean_data::vocab::message_format::string_to_message_data_port(lean_obj::LString::new(t))
+    };
     let msg = MessageData::compose(
-        MessageData::compose(s("`"), lean_calls::lean::message::of_const_name(n, false)),
+        MessageData::compose(
+            s("`"),
+            slean_data::vocab::message_format::of_const_name_port(n, false),
+        ),
         s("` is not an inductive type"),
     );
     let r = m.trace_core().ctx().r#ref().clone();
@@ -256,13 +264,13 @@ fn get_const_val(
 /// the ext theorems of `declName`.
 fn mk_const_app_with_mvars(m: &mut lean_types::monad::MetaM<'_>, decl_name: Name) -> Res<Expr> {
     use lean_types::ProdApi;
-    let c = lean_calls::lean::meta::basic::mk_const_with_fresh_m_var_levels(m, decl_name)?;
+    let c = slean_meta::meta_basic::exports::mk_const_with_fresh_mvar_levels(m, decl_name)?;
     let ty = lean_calls::lean::meta::basic::infer_type(m, c.clone())?;
-    let r = lean_calls::lean::meta::basic::forall_meta_telescope_reducing(
+    let r = slean_meta::meta_telescope::exports::forall_meta_telescope_reducing(
         m,
         ty,
         lean_types::Option::none(),
-        0,
+        lean_types::lean::metavar_context::MetavarKind::from_repr(0),
     )?;
     Ok(slean_meta::imports::mk_app_n(c, r.fst()))
 }
@@ -340,7 +348,7 @@ pub fn add_structure_simp_lemmas(m: &mut PreProcessM<'_>, methods: Methods) -> R
                     ),
                 )
             });
-        let ctor_arity = lean_calls::lean::expr::get_forall_arity(
+        let ctor_arity = slean_data::vocab::expr2::get_forall_arity(
             get_const_val(m, ctor.clone())?.r#type().clone(),
         );
         ctor_index = ctor_index.insert(ctor.clone(), ctor_arity);
@@ -348,33 +356,30 @@ pub fn add_structure_simp_lemmas(m: &mut PreProcessM<'_>, methods: Methods) -> R
             let t = ext_iff_thm.clone();
             slean_core::rt::trace::trace(m, META_TACTIC_BV.get(), move || {
                 MessageData::compose(
-                    lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(
-                        "Using ext_iff: ",
-                    )),
-                    lean_calls::lean::message::of_name(t),
+                    slean_data::vocab::message_format::string_to_message_data_port(
+                        lean_obj::LString::new("Using ext_iff: "),
+                    ),
+                    slean_data::vocab::message::message_of_name(t),
                 )
             })?;
-            let thm = lean_calls::lean::meta::sym::simp::theorems::mk_theorem_from_decl(
-                m.meta_m_mut(),
-                ext_iff_thm,
-            )?;
-            ext_theorems = lean_calls::lean::meta::sym::simp::theorems::insert(ext_theorems, thm);
+            let thm =
+                crate::simp::theorems::entry_mk_theorem_from_decl(m.meta_m_mut(), ext_iff_thm)?;
+            ext_theorems = crate::simp::theorems::theorems_insert(ext_theorems, thm);
         }
-        let struct_info = lean_calls::lean::structure::get_structure_info(env.clone(), c.clone());
+        let struct_info = slean_env::structure::get_structure_info(env.clone(), c.clone());
         let fields = {
             use lean_types::lean::structure::StructureInfoApi;
             struct_info.field_names().len()
         };
         for proj in 0..fields {
-            let Some(proj_fn) = lean_calls::lean::structure::get_proj_fn_q(
-                &struct_info,
-                &Nat::from_u64(proj as u64),
-            )
-            .get()
-            .cloned() else {
+            let Some(proj_fn) =
+                slean_env::structure::get_proj_fn_q(&struct_info, &Nat::from_u64(proj as u64))
+                    .get()
+                    .cloned()
+            else {
                 continue;
             };
-            let arity = lean_calls::lean::expr::get_forall_arity(
+            let arity = slean_data::vocab::expr2::get_forall_arity(
                 get_const_val(m, proj_fn.clone())?.r#type().clone(),
             );
             proj_fns = proj_fns.insert(proj_fn.clone());

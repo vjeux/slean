@@ -87,7 +87,7 @@ pub fn hyp_source_msg(s: &HypSource) -> MessageData {
         }
         HypSourceView::EnumDomain { n } => c(
             of_str("enum domain size lemma for "),
-            lean_calls::lean::message::of_name(n.clone()),
+            slean_data::vocab::message::message_of_name(n.clone()),
         ),
         HypSourceView::StructureProjection { e } => {
             c(of_str("structure lemma projection: "), of_expr(e))
@@ -351,7 +351,7 @@ pub(crate) fn map_hyps(
     let mut new_hyps: Vec<Hyp> = Vec::with_capacity(hyps.len());
     for hyp in hyps.iter() {
         let new_hyp = f(m, hyp)?;
-        if lean_calls::lean::expr::is_false(new_hyp.r#type().clone()) {
+        if slean_data::vocab::expr2::is_false(new_hyp.r#type().clone()) {
             close_target(m, new_hyp.value().clone())?;
             return Ok(true);
         }
@@ -426,7 +426,7 @@ pub fn pass_run(
         |_, _| {
             Ok(MessageData::compose(
                 of_str("Running pass: "),
-                lean_calls::lean::message::of_name(name.clone()),
+                slean_data::vocab::message::message_of_name(name.clone()),
             ))
         },
         |m| match Closure::from_obj(run.clone()).call(m, Vec::new()) {
@@ -861,7 +861,7 @@ pub(crate) fn theorems_rewrite_simproc(
         1,
         |d, caps, mut args| {
             let e = Expr::from_obj(args.pop().expect("one argument"));
-            lean_calls::lean::meta::sym::simp::rewrite::theorems_rewrite(
+            crate::simp::rewrite::entry_theorems_rewrite(
                 d,
                 lean_types::lean::meta::sym::simp::theorems::Theorems::cast_ref(&caps[0]),
                 caps[1].clone(),

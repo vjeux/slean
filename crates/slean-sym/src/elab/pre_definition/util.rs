@@ -40,7 +40,7 @@ pub(crate) fn list_msg(xs: Vec<MessageData>) -> MessageData {
         .into_iter()
         .rev()
         .fold(lean_types::List::nil(), |l, x| lean_types::List::cons(x, l));
-    lean_calls::lean::message::of_list(l)
+    slean_data::vocab::message::message_of_list(l)
 }
 
 /// `toMessageData xs` for expressions.
@@ -102,7 +102,7 @@ pub(crate) fn get_const_info_induct(m: &mut MetaM<'_>, n: &Name) -> Res<Inductiv
             let msg = c(
                 c(
                     of_str("`"),
-                    lean_calls::lean::message::of_const_name(n.clone(), false),
+                    slean_data::vocab::message_format::of_const_name_port(n.clone(), false),
                 ),
                 of_str("` is not an inductive type"),
             );
@@ -225,7 +225,7 @@ pub(crate) fn get_const_info_defn(
                 c(
                     c(
                         slean_core::rt::message::of_str("`"),
-                        lean_calls::lean::message::of_const_name(n.clone(), false),
+                        slean_data::vocab::message_format::of_const_name_port(n.clone(), false),
                     ),
                     slean_core::rt::message::of_str("` is not a definition"),
                 ),

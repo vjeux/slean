@@ -286,20 +286,24 @@ pub fn normalize_levels(c: &mut lean_types::monad::CoreM<'_>, e: Expr) -> Res<Ex
     }
     let mut pre = |_c: &mut lean_types::monad::CoreM<'_>, e: &Expr| -> Res<Step> {
         Ok(match e.view() {
-            ExprView::Sort { u } => Step::Done(lean_calls::lean::expr::update_sort_bang_impl(
-                e,
-                lean_calls::lean::level::normalize(u),
-            )),
+            ExprView::Sort { u } => Step::Done(
+                slean_data::vocab::expr_odb::more_entries::update_sort_bang_impl(
+                    e,
+                    slean_data::vocab::level::normalize(u),
+                ),
+            ),
             ExprView::Const { us, .. } => {
                 let us: Vec<_> = us.iter().map(lean_calls::lean::level::normalize).collect();
                 let us = us
                     .into_iter()
                     .rev()
                     .fold(lean_types::List::nil(), |l, u| lean_types::List::cons(u, l));
-                Step::Done(lean_calls::lean::expr::update_const_bang_impl(
-                    e.clone(),
-                    us,
-                ))
+                Step::Done(
+                    slean_data::vocab::expr_odb::more_entries::update_const_bang_impl(
+                        e.clone(),
+                        us,
+                    ),
+                )
             }
             _ => Step::Continue(None),
         })

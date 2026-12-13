@@ -47,7 +47,7 @@ fn with_inhabited_instances<R>(
         }
         let x = xs[i].clone();
         let x_ty = m.infer_type(x.clone())?;
-        let u = lean_calls::lean::meta::infer_type::get_level(m, x_ty.clone())?;
+        let u = slean_meta::infer_type::exports::get_level(m, x_ty.clone())?;
         let inst_ty = Expr::app(cst(INHABITED.get(), vec![u.clone()]), x_ty.clone());
         let inst_val = Expr::app(Expr::app(cst(INHABITED_MK.get(), vec![u]), x_ty), x);
         m.with_let_decl(
@@ -68,9 +68,9 @@ fn with_inhabited_instances<R>(
 /// `mkInhabitant? type useOfNonempty`: `mkOfNonempty`/`mkDefault`, `none` on failure.
 fn mk_inhabitant_q(m: &mut MetaM<'_>, ty: &Expr, use_of_nonempty: bool) -> Res<Option<Expr>> {
     let r = if use_of_nonempty {
-        lean_calls::lean::meta::app_builder::mk_of_nonempty(m, ty.clone())
+        slean_meta::app_builder::exports::mk_of_nonempty(m, ty.clone())
     } else {
-        lean_calls::lean::meta::app_builder::mk_default(m, ty.clone())
+        slean_meta::app_builder::exports::mk_default(m, ty.clone())
     };
     match r {
         Ok(v) => Ok(Some(v)),
@@ -89,17 +89,17 @@ fn mk_inhabitant_for_aux_q(
 ) -> Res<Option<Expr>> {
     m.with_inc_rec_depth(|m| {
         if let Some(val) = mk_inhabitant_q(m, ty, use_of_nonempty)? {
-            let body = lean_calls::lean::meta::basic::mk_let_f_vars(
+            let body = slean_meta::binding::exports::mk_let_fvars(
                 m,
                 &LArray::from_vec(insts.to_vec()),
                 val,
                 true,
                 true,
-                BinderInfo::Implicit as u8,
+                BinderInfo::Implicit,
             )?;
             return Ok(Some(mk_lambda_fvars(m, xs, body)?));
         }
-        let ty = lean_calls::lean::meta::whnf::whnf_core(m, ty.clone())?;
+        let ty = slean_meta::whnf::exports::whnf_core(m, ty.clone())?;
         if matches!(ty.view(), ExprView::ForallE { .. }) {
             let (xs, insts) = (xs.to_vec(), insts.to_vec());
             return m.forall_telescope(ty, false, move |m, xs2, ty2| {
@@ -111,7 +111,7 @@ fn mk_inhabitant_for_aux_q(
                 })
             });
         }
-        match lean_calls::lean::meta::whnf::unfold_definition_q(m, ty.clone(), false)?
+        match slean_meta::whnf::exports::unfold_definition_q(m, ty.clone(), false)?
             .get()
             .cloned()
         {
@@ -138,7 +138,8 @@ pub fn mk_inhabitant_for(
             return Ok(v);
         }
         let t = mk_forall_fvars(m, xs, ty.clone())?;
-        let ocn = |n: &Name| lean_calls::lean::message::of_const_name(n.clone(), false);
+        let ocn =
+            |n: &Name| slean_data::vocab::message_format::of_const_name_port(n.clone(), false);
         let msg = c(
             c(
                 c(

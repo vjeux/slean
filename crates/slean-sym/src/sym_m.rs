@@ -181,7 +181,7 @@ pub fn mk_shared_exprs(
         let bfalse_expr = shared(c(BOOL_FALSE.get()))?;
         let btrue_expr = shared(c(BOOL_TRUE.get()))?;
         // `mkNatLit 0`: `OfNat.ofNat Nat 0 (instOfNatNat 0)`, not the raw literal.
-        let nat_z_expr = shared(lean_calls::lean::expr::mk_nat_lit(Nat::small(0)))?;
+        let nat_z_expr = shared(slean_data::vocab::expr::mk_nat_lit(Nat::small(0)))?;
         let ord_eq_expr = shared(c(ORDERING_EQ.get()))?;
         let int_expr = shared(c(INT.get()))?;
         Ok(SharedExprs::mk(
@@ -610,14 +610,14 @@ pub fn with_let_decl_sym<R>(
     use slean_meta::basic::MetaOps;
     let m = meta(s);
     let fvar_id = m.mk_fresh_fvar_id();
-    let lctx = lean_calls::lean::local_context::mk_let_decl(
+    let lctx = slean_data::vocab::local_context::mk_let_decl(
         m.lctx().clone(),
         fvar_id.clone(),
         n,
         ty.clone(),
         val,
         nondep,
-        0,
+        lean_types::lean::local_context::LocalDeclKind::from_repr(0),
     );
     let ctx = m.ctx().clone().with_lctx(lctx);
     let fvar = Expr::fvar(fvar_id);
@@ -746,7 +746,7 @@ pub fn sym_m_run<R>(m: &mut MetaM<'_>, f: impl for<'b> FnOnce(&mut SymM<'b>) -> 
             unreachable!("mkSharedExprs runs with the checks disabled")
         }
     };
-    let opts = lean_calls::lean::core_m::checked_options(m.inner().ctx());
+    let opts = slean_env::core_m_ops::checked_options(m.inner().ctx());
     let debug = slean_core::rt::options::get_bool(&opts, OPT_SYM_DEBUG.get(), false);
     let extensions = match sym_extensions_mk_initial_states() {
         Ok(exts) => exts,
@@ -843,7 +843,7 @@ pub fn fold_projs(m: &mut MetaM<'_>, e: Expr) -> Res<Expr> {
             return Ok(Step::Done(e.clone()));
         };
         let env = m.inner().env();
-        let Some(info) = lean_calls::lean::structure::get_structure_info_q(env, type_name.clone())
+        let Some(info) = slean_env::structure::get_structure_info_q(env, type_name.clone())
             .get()
             .cloned()
         else {
@@ -1059,7 +1059,7 @@ pub fn register_sym_extension(
 > {
     use lean_types::init::system::io_error::{Error as IoError, ErrorApi};
     use lean_types::lean::meta::sym::sym_m::{SymExtension, SymExtensionApi};
-    if !lean_calls::lean::importing_flag::initializing() {
+    if !slean_data::util::importing_flag::initializing() {
         return Err(IoError::user_error(lean_obj::LString::new(
             "failed to register `Sym` extension, extensions can only be registered during initialization",
         )));
@@ -1166,7 +1166,7 @@ pub fn without_share_common_checks(
 /// (`Lean/Meta/Sym/SymM.lean`), its `_redArg` (the type erased): the action that throws it.
 pub fn inst_inhabited_sym_m_red_arg() -> lean_obj::Obj {
     lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::SymFamily>(vec![], 0, |s, _, _| {
-        throw_error::<lean_obj::Obj>(s, lean_calls::lean::message::of_format(<lean_types::init::data::format::basic::Format as lean_types::init::data::format::basic::FormatApi>::text(
+        throw_error::<lean_obj::Obj>(s, slean_data::vocab::message::message_of_format(<lean_types::init::data::format::basic::Format as lean_types::init::data::format::basic::FormatApi>::text(
             lean_obj::LString::new("<SymM default value>"),
         )))
         .map_err(lean_obj::Value::into_obj)

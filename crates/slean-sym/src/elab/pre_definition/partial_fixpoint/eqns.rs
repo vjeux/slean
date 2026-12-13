@@ -32,9 +32,7 @@ crate::name! {
 const MODULE: &str = "Lean.Elab.PreDefinition.PartialFixpoint.Eqns";
 
 fn eq_q(e: &Expr) -> Option<(Expr, Expr, Expr)> {
-    let p = lean_calls::lean::util::recognizers::eq_q(e)
-        .get()
-        .cloned()?;
+    let p = slean_data::util::recognizers::eq_q(e).get().cloned()?;
     let (t, rest) = (p.fst().clone(), p.snd().clone());
     Some((t, rest.fst().clone(), rest.snd().clone()))
 }
@@ -89,7 +87,7 @@ pub fn delta_lhs_until_fix(
             p.into_obj(),
             false,
         )?;
-        let eq = lean_calls::lean::meta::app_builder::mk_eq(m, lhs2, rhs)?;
+        let eq = slean_meta::app_builder::exports::mk_eq(m, lhs2, rhs)?;
         lean_calls::lean::meta::tactic::replace::replace_target_def_eq(m, mvar_id.clone(), eq)
     })
 }
@@ -113,7 +111,7 @@ pub fn rw_fix_under(m: &mut MetaM<'_>, lhs: &Expr) -> Res<Expr> {
         ExprView::App { r#fn, arg } => {
             let (f, a) = (r#fn.clone(), arg.clone());
             let h = rw_fix_under(m, &f)?;
-            lean_calls::lean::meta::app_builder::mk_app_m(
+            slean_meta::app_builder::exports::mk_app_m(
                 m,
                 CONGR_FUN.get().clone(),
                 LArray::from_vec(vec![h, a]),
@@ -122,13 +120,13 @@ pub fn rw_fix_under(m: &mut MetaM<'_>, lhs: &Expr) -> Res<Expr> {
         ExprView::Proj { r#struct, .. } => {
             let s = r#struct.clone();
             let st = m.infer_type(s.clone())?;
-            let body = lean_calls::lean::expr::update_proj_bang_impl(
+            let body = slean_data::vocab::expr_odb::more_entries::update_proj_bang_impl(
                 lhs.clone(),
                 Expr::bvar(Nat::small(0)),
             );
             let f = Expr::lam(P.get().clone(), st, body, BinderInfo::Default);
             let h = rw_fix_under(m, &s)?;
-            lean_calls::lean::meta::app_builder::mk_app_m(
+            slean_meta::app_builder::exports::mk_app_m(
                 m,
                 CONGR_ARG.get().clone(),
                 LArray::from_vec(vec![f, h]),
@@ -155,14 +153,14 @@ pub fn rw_fix_eq(m: &mut MetaM<'_>, mvar_id: &MVarId) -> Res<MVarId> {
         let Some((_, _, lhs_new)) = eq_q(&ht) else {
             return unreachable_at(DECL, "115:51");
         };
-        let target_new = lean_calls::lean::meta::app_builder::mk_eq(m, lhs_new, rhs)?;
+        let target_new = slean_meta::app_builder::exports::mk_eq(m, lhs_new, rhs)?;
         let mvar_new = slean_meta::imports::mk_fresh_expr_mvar(
             m,
             Some(target_new),
             lean_types::lean::metavar_context::MetavarKind::SyntheticOpaque,
             Name::anonymous(),
         )?;
-        let pf = lean_calls::lean::meta::app_builder::mk_eq_trans(m, h, mvar_new.clone())?;
+        let pf = slean_meta::app_builder::exports::mk_eq_trans(m, h, mvar_new.clone())?;
         slean_meta::imports::mvar_id_assign(m, mvar_id.clone(), pf)?;
         Ok(lean_calls::lean::expr::mvar_id_bang(&mvar_new))
     })
@@ -192,12 +190,15 @@ pub fn rw_fix_eq_with(
             let e = Expr::from_obj(args[0].clone());
             lean_types::Boxed::new(lean_calls::lean::expr::is_app_of_arity(&e, n, k)).into_obj()
         });
-        let found = lean_calls::lean::util::find_expr::find_q(&p.into_obj(), &lhs);
+        let found = slean_data::util::find_expr::find_q(&p.into_obj(), &lhs);
         let Some(packed) = found.get().cloned() else {
             let msg = c(
                 c(
                     of_str("no application of `"),
-                    lean_calls::lean::message::of_const_name(decl_name_non_rec.clone(), false),
+                    slean_data::vocab::message_format::of_const_name_port(
+                        decl_name_non_rec.clone(),
+                        false,
+                    ),
                 ),
                 of_str("` found"),
             );
@@ -209,24 +210,23 @@ pub fn rw_fix_eq_with(
             );
         };
         let pt = m.infer_type(packed.clone())?;
-        let abst =
-            lean_calls::lean::meta::k_abstract::kabstract(m, lhs.clone(), packed.clone(), {
-                use lean_types::init::meta_types::OccurrencesApi;
-                lean_types::init::meta_types::Occurrences::all()
-            })?;
+        let abst = slean_meta::kabstract::exports::kabstract(m, lhs.clone(), packed.clone(), {
+            use lean_types::init::meta_types::OccurrencesApi;
+            lean_types::init::meta_types::Occurrences::all()
+        })?;
         let f = Expr::lam(P.get().clone(), pt, abst, BinderInfo::Default);
         let h = mk_app_n(
             Expr::r#const(fix_eq.clone(), levels_of_head(&packed)),
             &get_app(&packed).1,
         );
-        let h = lean_calls::lean::meta::app_builder::mk_congr_arg(m, f, h)?;
+        let h = slean_meta::app_builder::exports::mk_congr_arg(m, f, h)?;
         let ht = m.infer_type(h.clone())?;
         let Some((_, _, lhs_new)) = eq_q(&ht) else {
             return unreachable_at(DECL, "134:51");
         };
-        let eq = lean_calls::lean::meta::app_builder::mk_eq(
+        let eq = slean_meta::app_builder::exports::mk_eq(
             m,
-            lean_calls::lean::expr::head_beta(lhs_new),
+            slean_data::vocab::expr2::head_beta(lhs_new),
             rhs,
         )?;
         let mvar_new = slean_meta::imports::mk_fresh_expr_mvar(
@@ -235,7 +235,7 @@ pub fn rw_fix_eq_with(
             lean_types::lean::metavar_context::MetavarKind::SyntheticOpaque,
             Name::anonymous(),
         )?;
-        let pf = lean_calls::lean::meta::app_builder::mk_eq_trans(m, h, mvar_new.clone())?;
+        let pf = slean_meta::app_builder::exports::mk_eq_trans(m, h, mvar_new.clone())?;
         slean_meta::imports::mvar_id_assign(m, mvar_id.clone(), pf)?;
         Ok(lean_calls::lean::expr::mvar_id_bang(&mvar_new))
     })
@@ -292,7 +292,7 @@ pub fn register_eqns_info(
     use lean_containers::Key;
     use lean_types::lean::elab::pre_definition::basic::PreDefinitionApi;
     for p in pre_defs {
-        lean_calls::lean::meta::eqns::ensure_eqn_reserved_names_available(
+        slean_meta::eqns::exports::ensure_eqn_reserved_names_available(
             m.inner_mut(),
             p.decl_name().clone(),
         )?;
@@ -363,7 +363,7 @@ pub fn get_unfold_for_q(m: &mut MetaM<'_>, decl_name: &Name) -> Res<Option<Name>
     use lean_types::lean::environment::{EnvExtensionApi, PersistentEnvExtensionApi};
     use slean_core::rt::core_m::CoreOps;
     let env = m.inner().env();
-    let name = lean_calls::lean::meta::eqns::mk_eq_like_name_for(
+    let name = slean_meta::eqns::exports::mk_eq_like_name_for(
         env.clone(),
         decl_name.clone(),
         lean_obj::LString::new("eq_def"),
@@ -403,8 +403,7 @@ pub fn mk_fix_eq(m: &mut MetaM<'_>, decl_name_non_rec: &Name) -> Res<Name> {
         DefinitionVal, DefinitionValApi as _, ReducibilityHints, ReducibilityHintsApi as _,
         TheoremVal, TheoremValApi as _,
     };
-    let exposed =
-        lean_calls::lean::environment::has_exposed_body(m.env(), decl_name_non_rec.clone());
+    let exposed = slean_env::environment::has_exposed_body(m.env(), decl_name_non_rec.clone());
     slean_meta::imports::with_exporting(m, exposed, |m| {
         let env = m.env();
         let name = slean_meta::eqns::mk_eq_like_name_for(&env, decl_name_non_rec, "_fix_eq");
@@ -438,7 +437,7 @@ pub fn mk_fix_eq(m: &mut MetaM<'_>, decl_name_non_rec: &Name) -> Res<Name> {
                                 c(
                                     c(
                                         of_str("mkFixEq: unexpected body of `"),
-                                        lean_calls::lean::message::of_const_name(
+                                        slean_data::vocab::message_format::of_const_name_port(
                                             decl_name_non_rec.clone(),
                                             false,
                                         ),
@@ -491,7 +490,7 @@ pub fn mk_fix_eq(m: &mut MetaM<'_>, decl_name_non_rec: &Name) -> Res<Name> {
                     LFP_MONO_FIX.get().clone()
                 };
                 let value = mk_app_n(Expr::r#const(thm, levels_of_head(&body)), &get_app(&body).1);
-                let eq = lean_calls::lean::meta::app_builder::mk_eq(m, lhs, rhs)?;
+                let eq = slean_meta::app_builder::exports::mk_eq(m, lhs, rhs)?;
                 let ty =
                     crate::elab::pre_definition::structural::b_rec_on::mk_forall_fvars(m, xs, eq)?;
                 let val = crate::elab::pre_definition::structural::b_rec_on::mk_lambda_fvars(
@@ -573,7 +572,7 @@ fn mk_unfold_eq_do_realize(
                         .collect(),
                 );
                 let lhs = mk_app_n(Expr::r#const(decl_name.clone(), us), xs);
-                let ty = lean_calls::lean::meta::app_builder::mk_eq(m, lhs, body)?;
+                let ty = slean_meta::app_builder::exports::mk_eq(m, lhs, body)?;
                 let goal = m.with_new_mctx_depth(false, |m| {
                     let r = (|| -> Res<Expr> {
                         let goal =
@@ -626,7 +625,7 @@ fn mk_unfold_eq_do_realize(
                                 slean_meta::synth_instance::with_options_unrestricted_meta(
                                     m,
                                     |o| {
-                                        lean_calls::lean::data::options::set_bool(
+                                        slean_data::data::options::set_bool(
                                             o,
                                             SMART_UNFOLDING.get().clone(),
                                             false,
@@ -652,7 +651,7 @@ fn mk_unfold_eq_do_realize(
                                 c(
                                     c(
                                         of_str("failed to generate unfold theorem for `"),
-                                        lean_calls::lean::message::of_const_name(
+                                        slean_data::vocab::message_format::of_const_name_port(
                                             decl_name.clone(),
                                             false,
                                         ),
@@ -668,7 +667,7 @@ fn mk_unfold_eq_do_realize(
                 })?;
                 let ty =
                     crate::elab::pre_definition::structural::b_rec_on::mk_forall_fvars(m, xs, ty)?;
-                let ty = lean_calls::lean::meta::let_to_have::let_to_have(m, ty)?;
+                let ty = slean_meta::let_to_have::exports::let_to_have(m, ty)?;
                 let value = crate::elab::pre_definition::structural::b_rec_on::mk_lambda_fvars(
                     m, xs, goal,
                 )?;

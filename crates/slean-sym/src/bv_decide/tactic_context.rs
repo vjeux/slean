@@ -40,7 +40,7 @@ fn sat_solver_option(
 /// `TacticContext.new.determineSolver`: the `sat.solver` option, or the `cadical` next to the
 /// running binary when it exists, else `cadical` from the `PATH`.
 fn determine_solver(c: &mut CoreM<'_>) -> Res<FilePath> {
-    let opts = lean_calls::lean::core_m::checked_options(c.ctx());
+    let opts = slean_env::core_m_ops::checked_options(c.ctx());
     let option = sat_solver_option(
         &opts,
         lean_calls::lean::meta::tactic::bv_decide::attr::SOLVER.get(),
@@ -108,12 +108,12 @@ pub fn tactic_context_new(
     slean_core::rt::trace::trace(t.meta_m_mut(), META_TACTIC_SAT.get(), move || {
         MessageData::compose(
             MessageData::compose(
-                lean_calls::lean::message::string_to_message_data(LString::new(
+                slean_data::vocab::message_format::string_to_message_data_port(LString::new(
                     "Using SAT solver at '",
                 )),
                 slean_core::rt::message::of_text_string(s),
             ),
-            lean_calls::lean::message::string_to_message_data(LString::new("'")),
+            slean_data::vocab::message_format::string_to_message_data_port(LString::new("'")),
         )
     })?;
     Ok(TacticContext::mk(

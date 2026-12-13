@@ -200,9 +200,11 @@ pub fn check_bit_vec(d: &mut CegarM<'_>) -> Res<Except<CexArray, LString>> {
         &bv,
         slean_core::rt::trace::default_trace_result,
         |_, _| {
-            Ok(lean_calls::lean::message::string_to_message_data(
-                LString::new("Checking BitVec abstraction"),
-            ))
+            Ok(
+                slean_data::vocab::message_format::string_to_message_data_port(LString::new(
+                    "Checking BitVec abstraction",
+                )),
+            )
         },
         check_bit_vec_body,
         true,
@@ -213,7 +215,7 @@ pub fn check_bit_vec(d: &mut CegarM<'_>) -> Res<Except<CexArray, LString>> {
 /// `trace[cls] msg` for a plain string.
 fn trace_str(d: &mut CegarM<'_>, cls: &Name, msg: String) -> Res<()> {
     slean_core::rt::trace::trace(d, cls, move || {
-        lean_calls::lean::message::string_to_message_data(LString::new(&msg))
+        slean_data::vocab::message_format::string_to_message_data_port(LString::new(&msg))
     })
 }
 
@@ -233,9 +235,11 @@ fn check_bit_vec_body(d: &mut CegarM<'_>) -> Res<Except<CexArray, LString>> {
         &bv,
         slean_core::rt::trace::default_trace_result,
         |_, _| {
-            Ok(lean_calls::lean::message::string_to_message_data(
-                LString::new("Bitblasting BVLogicalExpr to AIG"),
-            ))
+            Ok(
+                slean_data::vocab::message_format::string_to_message_data_port(LString::new(
+                    "Bitblasting BVLogicalExpr to AIG",
+                )),
+            )
         },
         |_| {
             Ok(lean_calls::lean_std::tactic::bv_decide::bitblast::bv_expr::circuit::r#impl::substructure::bitblast_with_cache(
@@ -288,9 +292,11 @@ fn check_bit_vec_body(d: &mut CegarM<'_>) -> Res<Except<CexArray, LString>> {
         &sat,
         slean_core::rt::trace::default_trace_result,
         |_, _| {
-            Ok(lean_calls::lean::message::string_to_message_data(
-                LString::new("Converting AIG to CNF"),
-            ))
+            Ok(
+                slean_data::vocab::message_format::string_to_message_data_port(LString::new(
+                    "Converting AIG to CNF",
+                )),
+            )
         },
         |_| {
             let hashable =
@@ -330,9 +336,11 @@ fn check_bit_vec_body(d: &mut CegarM<'_>) -> Res<Except<CexArray, LString>> {
         &sat,
         slean_core::rt::trace::default_trace_result,
         |_, _| {
-            Ok(lean_calls::lean::message::string_to_message_data(
-                LString::new("Running incremental SAT solver"),
-            ))
+            Ok(
+                slean_data::vocab::message_format::string_to_message_data_port(LString::new(
+                    "Running incremental SAT solver",
+                )),
+            )
         },
         |d| run_sat_solver(d, &solver),
         true,
@@ -343,16 +351,15 @@ fn check_bit_vec_body(d: &mut CegarM<'_>) -> Res<Except<CexArray, LString>> {
         Status::Satisfiable => {
             trace_str(d, &sat, "SAT solver found a counter example.".to_string())?;
             let assignment = get_assignment(d, aig_size)?;
-            let atoms =
-                lean_calls::lean::meta::tactic::bv_decide::reflect::basic::atoms_assignment_map(
-                    d.inner_mut().inner_mut(),
-                )?;
+            let atoms = crate::bv_decide::reflect::basic::entry_atoms_assignment_map(
+                d.inner_mut().inner_mut(),
+            )?;
             let equations =
                 reconstruct_counter_example(entry.aig().clone(), assignment, atoms.into_obj());
             Ok(Except::error(equations))
         }
         Status::Unsatisfiable => {
-            lean_calls::lean::meta::tactic::bv_decide::prover::cegar::basic::clear_caches(d)?;
+            crate::bv_decide::prover::cegar::basic::entry_clear_caches(d)?;
             let goal = d.ctx().goal().clone();
             let reflection = super::basic::get_reflection_result(d);
             match lrat_bitblaster(d.inner_mut(), ctx, goal, reflection)?.view() {
@@ -361,9 +368,9 @@ fn check_bit_vec_body(d: &mut CegarM<'_>) -> Res<Except<CexArray, LString>> {
                     use slean_core::rt::trace::MetaStack;
                     slean_meta::imports::throw_error_meta(
                         d.meta_m_mut(),
-                        lean_calls::lean::message::string_to_message_data(LString::new(
-                            "Error during proof recovery",
-                        )),
+                        slean_data::vocab::message_format::string_to_message_data_port(
+                            LString::new("Error during proof recovery"),
+                        ),
                     )
                 }
                 lean_types::init::prelude::ExceptView::_Phantom(..) => unreachable!(),

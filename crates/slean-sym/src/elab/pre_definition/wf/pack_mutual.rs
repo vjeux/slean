@@ -63,11 +63,11 @@ pub fn mutual_name(
 ) -> Name {
     let first = pre_def_bang(pre_defs, 0).decl_name().clone();
     if lean_calls::lean::elab::pre_definition::fixed_params::fixed_are_prefix(fpp.clone())
-        && lean_calls::lean::meta::args_packer::only_one_unary(args_packer)
+        && slean_meta::args_packer::exports::only_one_unary(args_packer)
     {
         return first;
     }
-    let n = lean_calls::lean::meta::args_packer::num_funcs(args_packer);
+    let n = slean_meta::args_packer::exports::num_funcs(args_packer);
     if n.to_usize().is_none_or(|n| n > 1) {
         lean_calls::init::prelude::name_append(first, MUTUAL.get().clone())
     } else {
@@ -115,7 +115,7 @@ pub fn pack_mutual(
                 )?,
             );
         }
-        let ty = lean_calls::lean::meta::args_packer::args_packer_uncurry_type(
+        let ty = slean_meta::args_packer::exports::uncurry_type(
             m,
             args_packer,
             &LArray::from_vec(types),
@@ -134,13 +134,10 @@ pub fn pack_mutual(
                 lean_types::List::cons(lean_types::lean::level::Level::param(n.clone()), l)
             });
         let f = mk_app_n(Expr::r#const(new_fn.clone(), us), &ys);
-        let value = lean_calls::lean::meta::args_packer::args_packer_uncurry(
-            m,
-            args_packer,
-            &LArray::from_vec(vals),
-        )?;
+        let value =
+            slean_meta::args_packer::exports::uncurry(m, args_packer, &LArray::from_vec(vals))?;
         let names = LArray::from_vec(pre_defs.iter().map(|p| p.decl_name().clone()).collect());
-        let value = lean_calls::lean::elab::pre_definition::wf::pack_mutual::pack_calls(
+        let value = crate::elab::pre_definition::wf::pack_mutual::entry_pack_calls(
             m,
             fpp.clone(),
             args_packer.clone(),
@@ -181,7 +178,7 @@ pub fn varying_var_names(
                 continue;
             }
             let id = lean_calls::lean::expr::fvar_id_bang(x);
-            ns.push(lean_calls::lean::meta::basic::get_user_name(m, id)?);
+            ns.push(slean_meta::meta_basic::exports::fvar_id_get_user_name(m, id)?);
         }
         Ok(LArray::from_vec(ns))
     })
@@ -226,8 +223,8 @@ pub fn pre_defs_from_unary_non_rec(
                 let ys = lean_calls::lean::elab::pre_definition::fixed_params::pick_varying(&perm, &params_arr);
                 let xs: Vec<Expr> = xs.iter().cloned().collect();
                 let value = mk_app_n(Expr::r#const(unary.decl_name().clone(), us2), &xs);
-                let value = lean_calls::lean::meta::args_packer::curry_proj(m, args_packer, value, Nat::from_u64(fidx as u64))?;
-                let value = lean_calls::lean::expr::beta(value, ys);
+                let value = slean_meta::args_packer::exports::curry_proj(m, args_packer, value, Nat::from_u64(fidx as u64))?;
+                let value = slean_data::vocab::expr2::beta(value, ys);
                 mk_lambda_fvars(m, params, value)
             })?;
             {
@@ -235,7 +232,7 @@ pub fn pre_defs_from_unary_non_rec(
                 slean_core::rt::trace::trace(m, WF_CLS.get(), || {
                     c(
                         c(
-                            lean_calls::lean::message::of_name(n.clone()),
+                            slean_data::vocab::message::message_of_name(n.clone()),
                             slean_core::rt::message::of_str(" := "),
                         ),
                         of_expr(&v),
@@ -298,12 +295,12 @@ pub fn with_app_n(
     e: &Expr,
     k: impl FnOnce(&mut MetaM<'_>, LArray<Expr>) -> Res<Expr>,
 ) -> Res<Expr> {
-    let args = lean_calls::lean::expr::get_app_args(e.clone());
+    let args = slean_data::vocab::expr::get_app_args(e.clone());
     if n <= args.len() {
         let first = LArray::from_vec(args.iter().take(n).cloned().collect());
         let e2 = k(m, first)?;
         let rest = LArray::from_vec(args.iter().skip(n).cloned().collect());
-        return Ok(lean_calls::lean::expr::mk_app_n(e2, &rest));
+        return Ok(slean_data::vocab::expr::mk_app_n(e2, &rest));
     }
     let missing = n - args.len();
     let ty = lean_calls::lean::meta::basic::infer_type(m, e.clone())?;
@@ -315,7 +312,7 @@ pub fn with_app_n(
         let mut all: Vec<Expr> = args.iter().cloned().collect();
         all.extend(xs.iter().cloned());
         let e2 = k(m, LArray::from_vec(all))?;
-        lean_calls::lean::meta::basic::mk_lambda_f_vars(
+        slean_meta::binding::exports::mk_lambda_fvars(
             m,
             &LArray::from_vec(xs.to_vec()),
             e2,
@@ -323,7 +320,7 @@ pub fn with_app_n(
             true,
             false,
             true,
-            lean_types::lean::expr::BinderInfo::Implicit as u8,
+            lean_types::lean::expr::BinderInfo::Implicit,
         )
     })
 }
@@ -390,7 +387,7 @@ pub fn pack_calls(
         let e2 = with_app_n(m, arity, e, |m, args| {
             let varying =
                 lean_calls::lean::elab::pre_definition::fixed_params::pick_varying(&perm, &args);
-            let packed = lean_calls::lean::meta::args_packer::args_packer_pack(
+            let packed = slean_meta::args_packer::exports::pack(
                 m,
                 args_packer,
                 domain.clone(),

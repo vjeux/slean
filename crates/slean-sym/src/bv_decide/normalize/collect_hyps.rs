@@ -44,8 +44,9 @@ crate::name! {
 /// `recordLocalHyp fvarId`: the hypothesis' name, its type (`instantiateMVarsS`), the free
 /// variable as its proof, and its source.
 pub fn record_local_hyp(s: &mut SymM<'_>, fvar_id: &FVarId) -> Res<Hyp> {
-    let name = lean_calls::lean::meta::basic::get_user_name(s.inner_mut(), fvar_id.clone())?;
-    let ty = lean_calls::lean::meta::basic::get_type(s.inner_mut(), fvar_id.clone())?;
+    let name =
+        slean_meta::meta_basic::exports::fvar_id_get_user_name(s.inner_mut(), fvar_id.clone())?;
+    let ty = slean_meta::meta_basic::exports::fvar_id_get_type(s.inner_mut(), fvar_id.clone())?;
     let ty = crate::instantiate_mvars_s::instantiate_mvars_s(s, ty)?;
     Ok(Hyp::mk(
         name,
@@ -103,7 +104,7 @@ fn collect_true(g: &mut GoalM<'_>, c: &mut Collect<'_>) -> Res<()> {
             continue;
         }
         let p = lean_calls::lean::meta::tactic::grind::types::mk_eq_true_proof(g, prop.clone())?;
-        let value = lean_calls::lean::meta::app_builder::mk_of_eq_true(meta(g), p)?;
+        let value = slean_meta::app_builder::exports::mk_of_eq_true(meta(g), p)?;
         record_hyp(c, grind_hyp(prop, value));
     }
     Ok(())
@@ -117,9 +118,9 @@ fn collect_false(g: &mut GoalM<'_>, c: &mut Collect<'_>) -> Res<()> {
             continue;
         }
         let ty =
-            crate::sym_m::share_common_inc(sym(g), lean_calls::lean::expr::mk_not(prop.clone()))?;
+            crate::sym_m::share_common_inc(sym(g), slean_data::vocab::expr3::mk_not(prop.clone()))?;
         let p = lean_calls::lean::meta::tactic::grind::types::mk_eq_false_proof(g, prop)?;
-        let value = lean_calls::lean::meta::app_builder::mk_of_eq_false(meta(g), p)?;
+        let value = slean_meta::app_builder::exports::mk_of_eq_false(meta(g), p)?;
         record_hyp(c, grind_hyp(ty, value));
     }
     Ok(())
@@ -154,7 +155,7 @@ fn is_const_of(e: &Expr, n: &Name) -> bool {
 fn analyze_class(g: &mut GoalM<'_>, c: &Collect<'_>, root: &Expr) -> Res<Option<Expr>> {
     use crate::lit_values::{get_bitvec_value, get_int_value, get_nat_value};
     let ty = crate::infer_type::infer_type(sym(g), root.clone())?;
-    let t = lean_calls::lean::expr::cleanup_annotations(ty.clone());
+    let t = slean_data::vocab::expr2::cleanup_annotations(ty.clone());
     let nat_const = |e: &Expr| get_nat_value(e).is_some();
     let int_const = |e: &Expr| get_int_value(e).is_some();
     if is_const_of(&t, BOOL.get()) {
@@ -168,7 +169,7 @@ fn analyze_class(g: &mut GoalM<'_>, c: &Collect<'_>, root: &Expr) -> Res<Option<
     }
     if let ExprView::App { r#fn: f, arg: w } = t.view() {
         if is_const_of(
-            &lean_calls::lean::expr::cleanup_annotations(f.clone()),
+            &slean_data::vocab::expr2::cleanup_annotations(f.clone()),
             BIT_VEC.get(),
         ) {
             if get_nat_value(w).is_none() {
@@ -216,7 +217,7 @@ fn analyze_class(g: &mut GoalM<'_>, c: &Collect<'_>, root: &Expr) -> Res<Option<
         return Ok(None);
     }
     for e in get_eqc(g, root) {
-        if lean_calls::lean::meta::ctor_recognizer::is_constructor_app(meta(g), e.clone())? {
+        if slean_meta::dec_level::exports::is_constructor_app(meta(g), e.clone())? {
             return Ok(Some(e));
         }
     }
@@ -263,7 +264,7 @@ fn collect_relevant_equalities(g: &mut GoalM<'_>, c: &mut Collect<'_>) -> Res<()
             {
                 continue;
             }
-            let eq = lean_calls::lean::meta::app_builder::mk_eq(
+            let eq = slean_meta::app_builder::exports::mk_eq(
                 meta(g),
                 e.clone(),
                 representative.clone(),
@@ -295,11 +296,8 @@ fn collect_num_bits(g: &mut GoalM<'_>, c: &mut Collect<'_>) -> Res<()> {
         .into_iter()
         .find(|e| crate::lit_values::get_nat_value(e).is_some())
     {
-        let eq = lean_calls::lean::meta::app_builder::mk_eq(
-            meta(g),
-            num_bits.clone(),
-            constant.clone(),
-        )?;
+        let eq =
+            slean_meta::app_builder::exports::mk_eq(meta(g), num_bits.clone(), constant.clone())?;
         let ty = crate::sym_m::share_common_inc(sym(g), eq)?;
         let value =
             lean_calls::lean::meta::tactic::grind::types::mk_eq_proof(g, num_bits, constant)?;
@@ -355,12 +353,12 @@ pub fn sym_by_contradiction(s: &mut SymM<'_>, goal: MVarId) -> Res<(Vec<FVarId>,
     with_mvar_context(s, &g, move |s| {
         let goal_type =
             lean_calls::lean::meta::tactic::util::get_type(s.inner_mut(), goal.clone())?;
-        if !lean_calls::lean::meta::infer_type::is_prop(s.inner_mut(), goal_type.clone())? {
+        if !slean_meta::infer_type::exports::is_prop(s.inner_mut(), goal_type.clone())? {
             let goal = lean_calls::lean::meta::tactic::apply::exfalso(s.inner_mut(), goal)?;
             let goal = crate::util::preprocess_mvar(s, goal)?;
             return Ok((fvar_ids, goal));
         }
-        if lean_calls::lean::expr::is_false(goal_type) {
+        if slean_data::vocab::expr2::is_false(goal_type) {
             return Ok((fvar_ids, goal));
         }
         let Some(goal) =
@@ -440,13 +438,21 @@ fn setup_target(m: &mut PreProcessM<'_>) -> Res<Option<Vec<Hyp>>> {
             let (hyps, g) = super::basic::goal_m_run(m.inner_mut(), g, move |gm| {
                 let mut hypotheses = collect_goal_hyps(gm, &cfg)?;
                 for fvar_id in introduced {
-                    let ty = lean_calls::lean::meta::basic::get_type(meta(gm), fvar_id.clone())?;
-                    if !lean_calls::lean::meta::infer_type::is_prop(meta(gm), ty)? {
+                    let ty = slean_meta::meta_basic::exports::fvar_id_get_type(
+                        meta(gm),
+                        fvar_id.clone(),
+                    )?;
+                    if !slean_meta::infer_type::exports::is_prop(meta(gm), ty)? {
                         continue;
                     }
-                    let name =
-                        lean_calls::lean::meta::basic::get_user_name(meta(gm), fvar_id.clone())?;
-                    let ty = lean_calls::lean::meta::basic::get_type(meta(gm), fvar_id.clone())?;
+                    let name = slean_meta::meta_basic::exports::fvar_id_get_user_name(
+                        meta(gm),
+                        fvar_id.clone(),
+                    )?;
+                    let ty = slean_meta::meta_basic::exports::fvar_id_get_type(
+                        meta(gm),
+                        fvar_id.clone(),
+                    )?;
                     let ty = lean_calls::lean::meta::tactic::grind::simp::preprocess_light(gm, ty)?;
                     hypotheses.push(Hyp::mk(
                         name,

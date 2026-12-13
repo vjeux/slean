@@ -51,7 +51,7 @@ fn nm(s: &str) -> Name {
 
 /// An `m!` literal chunk: `stringToMessageData s`.
 fn text(s: &str) -> MessageData {
-    lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(s))
+    slean_data::vocab::message_format::string_to_message_data_port(lean_obj::LString::new(s))
 }
 
 fn msg_cat(parts: Vec<MessageData>) -> MessageData {
@@ -113,7 +113,7 @@ fn lambda_telescope_meta<T>(
 
 /// `mkLambdaFVars xs e` (the default flags).
 fn mk_lambda_fvars_default(m: &mut MetaM<'_>, xs: &LArray<Expr>, e: Expr) -> R<Expr> {
-    lean_calls::lean::meta::basic::mk_lambda_f_vars(
+    slean_meta::binding::exports::mk_lambda_fvars(
         m,
         xs,
         e,
@@ -121,20 +121,20 @@ fn mk_lambda_fvars_default(m: &mut MetaM<'_>, xs: &LArray<Expr>, e: Expr) -> R<E
         true,
         false,
         true,
-        lean_types::lean::expr::BinderInfo::Implicit as u8,
+        lean_types::lean::expr::BinderInfo::Implicit,
     )
 }
 
 /// `mkForallFVars xs e` (the default flags).
 fn mk_forall_fvars_default(m: &mut MetaM<'_>, xs: &LArray<Expr>, e: Expr) -> R<Expr> {
-    lean_calls::lean::meta::basic::mk_forall_f_vars(
+    slean_meta::binding::exports::mk_forall_fvars(
         m,
         xs,
         e,
         false,
         true,
         true,
-        lean_types::lean::expr::BinderInfo::Implicit as u8,
+        lean_types::lean::expr::BinderInfo::Implicit,
     )
 }
 
@@ -150,15 +150,15 @@ fn trace_pf<'a, M: slean_core::rt::trace::TraceM<'a>>(
 }
 
 fn of_expr(e: Expr) -> MessageData {
-    lean_calls::lean::message::of_expr(e)
+    slean_data::vocab::message_format::of_expr_port(e)
 }
 
 fn of_name(n: Name) -> MessageData {
-    lean_calls::lean::message::of_name(n)
+    slean_data::vocab::message::message_of_name(n)
 }
 
 fn exprs_msg(xs: &[Expr]) -> MessageData {
-    lean_calls::lean::message::of_list(lean_types::List::from_vec(
+    slean_data::vocab::message::message_of_list(lean_types::List::from_vec(
         xs.iter().cloned().map(of_expr).collect(),
     ))
 }
@@ -241,7 +241,7 @@ fn fixpoint_inst(m: &mut MetaM<'_>, pre_def: &PreDefinition, hint: &PartialFixpo
             ])
         })?;
         let xs_arr = LArray::from_vec(xs.to_vec());
-        let ty = lean_calls::lean::meta::basic::instantiate_forall(
+        let ty = slean_meta::basic_misc::exports::instantiate_forall(
             m,
             pre_def.r#type().clone(),
             &xs_arr,
@@ -276,7 +276,7 @@ fn fixpoint_inst(m: &mut MetaM<'_>, pre_def: &PreDefinition, hint: &PartialFixpo
             )?,
             PartialFixpointType::PartialFixpoint => {
                 let ccpo = (|| -> R<Expr> {
-                    let c = lean_calls::lean::meta::app_builder::mk_app_m(
+                    let c = slean_meta::app_builder::exports::mk_app_m(
                         m,
                         nm("Lean.Order.CCPO"),
                         LArray::from_vec(vec![ty.clone()]),
@@ -301,17 +301,17 @@ fn fixpoint_inst(m: &mut MetaM<'_>, pre_def: &PreDefinition, hint: &PartialFixpo
                             text("' using `partial_fixpoint`"),
                         ]);
                         let w = mk_inhabitant_for(m, msg, LArray::new(), pre_def.r#type().clone())?;
-                        let inst_nonempty = lean_calls::lean::meta::app_builder::mk_app_m(
+                        let inst_nonempty = slean_meta::app_builder::exports::mk_app_m(
                             m,
                             nm("Nonempty.intro"),
-                            LArray::from_vec(vec![lean_calls::lean::expr::mk_app_n(w, &xs_arr)]),
+                            LArray::from_vec(vec![slean_data::vocab::expr::mk_app_n(w, &xs_arr)]),
                         )?;
-                        let classical_witness = lean_calls::lean::meta::app_builder::mk_app_opt_m(
+                        let classical_witness = slean_meta::app_builder::exports::mk_app_opt_m(
                             m,
                             nm("Classical.ofNonempty"),
                             LArray::from_vec(vec![LOption::none(), LOption::some(inst_nonempty)]),
                         )?;
-                        lean_calls::lean::meta::app_builder::mk_app_opt_m(
+                        slean_meta::app_builder::exports::mk_app_opt_m(
                             m,
                             nm("Lean.Order.FlatOrder.instCCPO"),
                             LArray::from_vec(vec![
@@ -378,16 +378,16 @@ fn fail_k_body(m: &mut MetaM<'_>, mono_thms: &LArray<Name>, t: Expr) -> R<Obj> {
             .map(|c| {
                 msg_cat(vec![
                     text("'"),
-                    lean_calls::lean::message::of_const_name(c.clone(), false),
+                    slean_data::vocab::message_format::of_const_name_port(c.clone(), false),
                     text("'"),
                 ])
             })
             .collect();
         msg_cat(vec![
             text("Tried to apply "),
-            lean_calls::lean::message::and_list(lean_types::List::from_vec(thms)),
+            slean_data::vocab::message::message_and_list(lean_types::List::from_vec(thms)),
             text(", but failed.\nPossible cause: A missing `"),
-            lean_calls::lean::message::of_const_name(nm("Lean.Order.MonoBind"), false),
+            slean_data::vocab::message_format::of_const_name_port(nm("Lean.Order.MonoBind"), false),
             text("` instance.\nUse `set_option trace.Elab.Tactic.monotonicity true` to debug."),
         ])
     };
@@ -397,7 +397,7 @@ fn fail_k_body(m: &mut MetaM<'_>, mono_thms: &LArray<Name>, t: Expr) -> R<Obj> {
                 as usize,
         )
     });
-    match lean_calls::lean::util::find_expr::find_q(p.as_obj(), &t)
+    match slean_data::util::find_expr::find_q(p.as_obj(), &t)
         .get()
         .cloned()
     {
@@ -423,9 +423,9 @@ fn fail_k_body(m: &mut MetaM<'_>, mono_thms: &LArray<Name>, t: Expr) -> R<Obj> {
             };
             let msg = msg_cat(vec![
                 text("Cannot eliminate recursive call `"),
-                lean_calls::lean::message::of_syntax(syn.clone()),
+                slean_data::vocab::message_format::of_syntax(syn.clone()),
                 text("` enclosed in"),
-                lean_calls::lean::message::indent_expr(t),
+                slean_data::vocab::message_format::indent_expr_port(t),
                 text("\n"),
                 extra_msg,
             ]);
@@ -434,7 +434,7 @@ fn fail_k_body(m: &mut MetaM<'_>, mono_thms: &LArray<Name>, t: Expr) -> R<Obj> {
         None => {
             let msg = msg_cat(vec![
                 text("Cannot eliminate recursive call in"),
-                lean_calls::lean::message::indent_expr(t),
+                slean_data::vocab::message_format::indent_expr_port(t),
                 text("\n"),
                 extra_msg,
             ]);
@@ -576,7 +576,7 @@ fn partial_fixpoint_body(
             fixed_args.clone(),
         )?);
     }
-    let packed_type = lean_calls::lean::meta::p_prod_n::pack(
+    let packed_type = slean_meta::prod_n::exports::pack(
         m.inner_mut(),
         lean_types::lean::level::Level::zero(),
         LArray::from_vec(types.clone()),
@@ -602,7 +602,7 @@ fn partial_fixpoint_body(
                 fixed_args.clone(),
             )?;
             let f_name =
-                lean_calls::lean::core_m::mk_fresh_user_name(m.inner_mut().inner_mut(), nm("f"))?;
+                slean_env::core_m_ops::mk_fresh_user_name(m.inner_mut().inner_mut(), nm("f"))?;
             let mm = m.inner_mut();
             let fv = mm.with_local_decl(
                 f_name,
@@ -630,7 +630,7 @@ fn partial_fixpoint_body(
                     mk_lambda_fvars_default(
                         mm,
                         &LArray::from_vec(vec![f]),
-                        lean_calls::lean::expr::head_beta(body2),
+                        slean_data::vocab::expr2::head_beta(body2),
                     )
                 },
             )?;
@@ -654,7 +654,7 @@ fn partial_fixpoint_body(
                 Expr::sort(lean_types::lean::level::Level::zero())
             });
             let inst = to_partial_order(m.inner_mut(), inst_i, LOption::some(ty.clone()))?;
-            let goal = lean_calls::lean::meta::app_builder::mk_app_opt_m(
+            let goal = slean_meta::app_builder::exports::mk_app_opt_m(
                 m.inner_mut(),
                 nm("Lean.Order.monotone"),
                 LArray::from_vec(vec![
@@ -694,10 +694,8 @@ fn partial_fixpoint_body(
                     lean_types::lean::elab::synthetic_m_vars::PostponeBehavior::No as u8,
                 )?;
                 let hmono = m.inner_mut().instantiate_mvars(hmono);
-                let mvars = lean_calls::lean::meta::collect_m_vars::get_m_vars(
-                    m.inner_mut(),
-                    hmono.clone(),
-                )?;
+                let mvars =
+                    slean_meta::collect_mvars::exports::get_mvars(m.inner_mut(), hmono.clone())?;
                 if mvars.is_empty() {
                     hmonos.push(Prod::new(goal, hmono));
                 } else {
@@ -707,7 +705,7 @@ fn partial_fixpoint_body(
                         LOption::none(),
                     )?;
                     let s =
-                        lean_calls::lean::meta::sorry::mk_sorry(m.inner_mut(), goal.clone(), true)?;
+                        slean_meta::sorry::exports::mk_sorry(m.inner_mut(), goal.clone(), true)?;
                     hmonos.push(Prod::new(goal, s));
                 }
             } else {
@@ -814,15 +812,15 @@ fn partial_fixpoint_body(
                         .collect(),
                 );
                 let value = Expr::r#const(pre_def_non_rec.decl_name().clone(), us);
-                let value = lean_calls::lean::expr::mk_app_n(value, &LArray::from_vec(fixed));
-                let value = lean_calls::lean::meta::p_prod_n::proj(
+                let value = slean_data::vocab::expr::mk_app_n(value, &LArray::from_vec(fixed));
+                let value = slean_meta::prod_n::exports::proj(
                     &Nat::from_u64(pre_defs.len() as u64),
                     &Nat::from_u64(fidx as u64),
                     packed_type.clone(),
                     value,
                 );
-                let value = lean_calls::lean::expr::mk_app_n(value, &LArray::from_vec(varying));
-                lean_calls::lean::meta::basic::mk_lambda_f_vars(
+                let value = slean_data::vocab::expr::mk_app_n(value, &LArray::from_vec(varying));
+                slean_meta::binding::exports::mk_lambda_fvars(
                     mm,
                     &LArray::from_vec(params.to_vec()),
                     value,
@@ -830,7 +828,7 @@ fn partial_fixpoint_body(
                     true,
                     true,
                     true,
-                    lean_types::lean::expr::BinderInfo::Implicit as u8,
+                    lean_types::lean::expr::BinderInfo::Implicit,
                 )
             },
         )?;
@@ -885,7 +883,7 @@ fn prepend_error(ex: Exception, msg: MessageData) -> Exception {
     match ex.view() {
         ExceptionView::Error { r#ref, msg: e } => Exception::error(
             r#ref.clone(),
-            MessageData::compose(msg, lean_calls::lean::message::indent_d(e.clone())),
+            MessageData::compose(msg, slean_data::vocab::message::indent_d(e.clone())),
         ),
         _ => ex,
     }

@@ -155,7 +155,7 @@ fn app(f: Expr, args: &[&Expr]) -> Expr {
 }
 
 fn nat(n: &Nat) -> Expr {
-    lean_calls::lean::expr::mk_nat_lit(n.clone())
+    slean_data::vocab::expr::mk_nat_lit(n.clone())
 }
 
 fn nat_u(n: u64) -> Expr {
@@ -734,7 +734,7 @@ fn mk_cond_lemma(
     } else {
         (discr_expr.clone(), discr.clone())
     };
-    let beq = lean_calls::lean::meta::app_builder::mk_app_m(
+    let beq = slean_meta::app_builder::exports::mk_app_m(
         m.meta_m_mut(),
         BEQ_BEQ.get().clone(),
         LArray::from_vec(vec![atom_expr.clone(), res_expr.clone()]),
@@ -904,12 +904,7 @@ pub fn register_atom(
     let sub_atoms: Vec<Expr> = if synthetic || super::basic::is_atom(m.inner_mut(), e) {
         Vec::new()
     } else {
-        match lean_calls::lean::meta::tactic::bv_decide::reflect::reify::check_fun_atom(
-            m,
-            e.clone(),
-        )?
-        .get()
-        {
+        match crate::bv_decide::reflect::reify::entry_check_fun_atom(m, e.clone())?.get() {
             Some(subs) => subs.iter().cloned().collect(),
             None => Vec::new(),
         }
@@ -1366,7 +1361,7 @@ fn expr_go(m: &mut LemmaM<'_>, orig_expr: &Expr) -> Res<Option<ReifiedBVExpr>> {
             rhs.bv_expr().clone(),
         );
         let w_expr = nat(&w);
-        let refl = lean_calls::lean::meta::app_builder::mk_eq_refl(m.meta_m_mut(), w_expr.clone())?;
+        let refl = slean_meta::app_builder::exports::mk_eq_refl(m.meta_m_mut(), w_expr.clone())?;
         let expr = share(
             m.inner_mut(),
             app(
@@ -1437,7 +1432,7 @@ fn expr_go(m: &mut LemmaM<'_>, orig_expr: &Expr) -> Res<Option<ReifiedBVExpr>> {
         );
         let new_w_expr = nat(&new_w);
         let refl =
-            lean_calls::lean::meta::app_builder::mk_eq_refl(m.meta_m_mut(), new_w_expr.clone())?;
+            slean_meta::app_builder::exports::mk_eq_refl(m.meta_m_mut(), new_w_expr.clone())?;
         let expr = share(
             m.inner_mut(),
             app(
@@ -2217,10 +2212,10 @@ fn unwrap_bool_atom(m: &mut ReifyM<'_>, e: &Expr) -> (Expr, bool) {
         m.inner_mut().inner_mut().inner_mut().inner_mut(),
         e,
     );
-    let e2 = lean_calls::lean::expr::cleanup_annotations(e2);
+    let e2 = slean_data::vocab::expr2::cleanup_annotations(e2);
     if let ExprView::App { arg, .. } = e2.view() {
         // `e.appFnCleanup`: the function of the (cleaned-up) application itself.
-        let f = lean_calls::lean::expr::app_fn_cleanup(e2.clone());
+        let f = slean_data::vocab::expr::app_fn_cleanup(e2.clone());
         if lean_calls::lean::expr::is_const_of(&f, BITVEC_OF_BOOL.get()) {
             return (arg.clone(), true);
         }
@@ -2291,7 +2286,7 @@ fn with_local_decls_dnd<R>(
 /// abstracted.
 fn get_function_pattern(m: &mut ReifyM<'_>, fun_atom: &Expr, mask: &[bool]) -> Res<Expr> {
     let f = lean_calls::lean::expr::get_app_fn(fun_atom);
-    let args: Vec<Expr> = lean_calls::lean::expr::get_app_args(fun_atom.clone())
+    let args: Vec<Expr> = slean_data::vocab::expr::get_app_args(fun_atom.clone())
         .iter()
         .cloned()
         .collect();
@@ -2326,7 +2321,7 @@ fn get_function_pattern(m: &mut ReifyM<'_>, fun_atom: &Expr, mask: &[bool]) -> R
                     new_args.push(arg.clone());
                 }
             }
-            let expr = lean_calls::lean::expr::mk_app_n(f.clone(), &LArray::from_vec(new_args));
+            let expr = slean_data::vocab::expr::mk_app_n(f.clone(), &LArray::from_vec(new_args));
             slean_meta::binding::mk_lambda_fvars(
                 meta,
                 &LArray::from_vec(vars.to_vec()),
@@ -2364,15 +2359,15 @@ pub fn check_fun_atom(m: &mut LemmaM<'_>, e: &Expr) -> Res<Option<Vec<Expr>>> {
         let e = e.clone();
         slean_core::rt::trace::trace(m, META_TACTIC_BV.get(), move || {
             MessageData::compose(
-                lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(
-                    "Checking for fun atom ",
-                )),
-                lean_calls::lean::message::of_expr(e),
+                slean_data::vocab::message_format::string_to_message_data_port(
+                    lean_obj::LString::new("Checking for fun atom "),
+                ),
+                slean_data::vocab::message_format::of_expr_port(e),
             )
         })?;
     }
     let f = lean_calls::lean::expr::get_app_fn(&e);
-    let args: Vec<Expr> = lean_calls::lean::expr::get_app_args(e.clone())
+    let args: Vec<Expr> = slean_data::vocab::expr::get_app_args(e.clone())
         .iter()
         .cloned()
         .collect();
@@ -2436,16 +2431,16 @@ pub fn check_fun_atom(m: &mut LemmaM<'_>, e: &Expr) -> Res<Option<Vec<Expr>>> {
             MessageData::compose(
                 MessageData::compose(
                     MessageData::compose(
-                        lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(
-                            "Registered fun atom: ",
-                        )),
-                        lean_calls::lean::message::of_expr(e),
+                        slean_data::vocab::message_format::string_to_message_data_port(
+                            lean_obj::LString::new("Registered fun atom: "),
+                        ),
+                        slean_data::vocab::message_format::of_expr_port(e),
                     ),
-                    lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(
-                        ", mask: ",
-                    )),
+                    slean_data::vocab::message_format::string_to_message_data_port(
+                        lean_obj::LString::new(", mask: "),
+                    ),
                 ),
-                lean_calls::lean::message::of_list(lean_types::List::from_vec(items)),
+                slean_data::vocab::message::message_of_list(lean_types::List::from_vec(items)),
             )
         })?;
     }

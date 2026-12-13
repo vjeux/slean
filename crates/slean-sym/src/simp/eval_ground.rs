@@ -608,7 +608,7 @@ fn eval_string_eq(d: &mut SimpM<'_>, a: &Expr, b: &Expr) -> Res<SResult> {
         );
         return Ok(done(e, h));
     }
-    let ne = lean_calls::lean::meta::string_lit_proof::mk_string_lit_ne_proof(meta(d), x, y)?;
+    let ne = slean_meta::string_lit_proof::exports::mk_string_lit_ne_proof(meta(d), x, y)?;
     let eq = Expr::app(
         Expr::app(
             Expr::app(
@@ -733,11 +733,9 @@ fn bvlit(e: &Expr) -> Option<(Nat, BitVec)> {
 
 /// `evalNat e`, `none` on failure.
 fn eval_nat(d: &mut SimpM<'_>, e: &Expr) -> Res<Option<Nat>> {
-    Ok(
-        lean_calls::lean::meta::offset::eval_nat(meta(d), e.clone())?
-            .get()
-            .cloned(),
-    )
+    Ok(slean_meta::offset::exports::eval_nat(meta(d), e.clone())?
+        .get()
+        .cloned())
 }
 
 /// `evalFixedToBitVec`: `UIntN.toBitVec`/`IntN.toBitVec` of a literal.

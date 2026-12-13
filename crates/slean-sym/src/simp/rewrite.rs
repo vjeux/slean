@@ -79,7 +79,12 @@ fn check_perm(m: &mut MetaM<'_>, perm: bool, e: &Expr, result: &Expr) -> Res<boo
     if !perm {
         return Ok(true);
     }
-    lean_calls::lean::meta::ac_lt::ac_lt(m, result.clone(), e.clone(), 2)
+    slean_meta::ac_lt::exports::ac_lt(
+        m,
+        result.clone(),
+        e.clone(),
+        lean_types::lean::meta::ac_lt::ReduceMode::from_repr(2),
+    )
 }
 
 /// `thm.rewrite e d`: `e` rewritten by `thm` when its pattern matches and the discharger `d`

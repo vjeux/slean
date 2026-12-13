@@ -41,7 +41,7 @@ crate::name! {
 /// each application, as `let_expr` does).
 fn match_eq(e: &lean_types::lean::expr::Expr) -> Option<(Expr, Expr, Expr)> {
     use lean_types::lean::expr::ExprView;
-    let clean = |e: Expr| lean_calls::lean::expr::cleanup_annotations(e);
+    let clean = |e: Expr| slean_data::vocab::expr2::cleanup_annotations(e);
     let e = clean(e.clone());
     let ExprView::App { r#fn: f1, arg: rhs } = e.view() else {
         return None;
@@ -77,7 +77,7 @@ fn find_num_bits_eq(
             };
             let num_bits = NUM_BITS.get();
             if lean_calls::lean::expr::is_const_of(&lhs, num_bits) {
-                let v = lean_calls::lean::meta::lit_values::get_nat_value_q(
+                let v = slean_meta::lit_values::exports::get_nat_value_q(
                     slean_core::rt::trace::MetaStack::meta_m_mut(m),
                     &rhs,
                 )?;
@@ -86,7 +86,7 @@ fn find_num_bits_eq(
                 };
                 return Ok(Some((val, hyp.value().clone())));
             } else if lean_calls::lean::expr::is_const_of(&rhs, num_bits) {
-                let v = lean_calls::lean::meta::lit_values::get_nat_value_q(
+                let v = slean_meta::lit_values::exports::get_nat_value_q(
                     slean_core::rt::trace::MetaStack::meta_m_mut(m),
                     &lhs,
                 )?;
@@ -100,7 +100,7 @@ fn find_num_bits_eq(
                         lean_types::List::nil(),
                     ),
                 );
-                let proof = lean_calls::lean::expr::mk_app_n(
+                let proof = slean_data::vocab::expr::mk_app_n(
                     symm,
                     &lean_obj::LArray::from_vec(vec![ty, lhs, rhs, hyp.value().clone()]),
                 );
@@ -150,7 +150,7 @@ pub fn add_int_to_bit_vec_lemmas(
     use lean_obj::Value as _;
     use lean_obj::closure::Closure;
     use lean_types::monad::SimpFamily;
-    let thms = lean_calls::lean::meta::sym::simp::theorems::get_theorems(
+    let thms = crate::simp::theorems::sym_simp_extension_get_theorems(
         slean_core::rt::trace::MetaStack::meta_m_mut(m).inner_mut(),
         lean_calls::lean::meta::tactic::bv_decide::attr::SYM_INT_TO_BIT_VEC_EXT.get(),
     )?;
@@ -172,7 +172,7 @@ pub fn add_int_to_bit_vec_lemmas(
         1,
         |d, caps, mut args| {
             let e = Expr::from_obj(args.pop().expect("one argument"));
-            lean_calls::lean::meta::sym::simp::rewrite::theorems_rewrite(
+            crate::simp::rewrite::entry_theorems_rewrite(
                 d,
                 lean_types::lean::meta::sym::simp::theorems::Theorems::cast_ref(&caps[0]),
                 caps[1].clone(),

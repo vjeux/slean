@@ -134,10 +134,9 @@ pub fn counter_example_of_array(
     let mut atom_cex: HashMap<Nat, PackedBitVec> = HashMap::with_capacity(arr.len());
     for p in arr.iter() {
         let (expr, val) = (p.fst(), p.snd().snd());
-        let Some(atom) =
-            lean_calls::lean::meta::tactic::bv_decide::reflect::basic::get_atom_number(m, expr)?
-                .get()
-                .cloned()
+        let Some(atom) = crate::bv_decide::reflect::basic::entry_get_atom_number(m, expr)?
+            .get()
+            .cloned()
         else {
             crate::sym_m::lean_panic(
                 "PANIC at Lean.Meta.Tactic.BVDecide.CegarM.CounterExample.ofArray Lean.Meta.Tactic.BVDecide.Prover.Cegar.Basic:239:48: unreachable code has been reached",

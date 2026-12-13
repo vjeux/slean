@@ -88,7 +88,7 @@ pub fn unfold(
         let Some(value) = value else {
             return Ok(DResult::rfl(false));
         };
-        if lean_calls::lean::expr::get_num_head_lambdas(&value)
+        if slean_data::vocab::expr2::get_num_head_lambdas(&value)
             > lean_obj::Nat::small(e.get_app_num_args())
         {
             return Ok(DResult::rfl(false));

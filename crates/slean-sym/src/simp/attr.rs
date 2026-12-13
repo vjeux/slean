@@ -179,7 +179,7 @@ pub fn mk_sym_simp_attr(
     .finish();
     let add = add_pap(Obj::boxed(1), ext, validate_pap().into_obj());
     let attr = Obj::new_ctor(0, [core, add.into_obj(), erase_pap().into_obj()], 0).finish();
-    lean_calls::lean::attributes::register_builtin_attribute(Value::from_obj(attr))
+    slean_env::attributes::register_builtin_attribute(Value::from_obj(attr))
 }
 
 /// `mkSymSimpAttr attrName attrDescr ext ref`.

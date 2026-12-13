@@ -438,9 +438,15 @@ fn with_binder<R>(
     let x = mk_fvar_s(s, fvar_id.clone())?;
     let lctx: LocalContext = meta(s).lctx().clone();
     let lctx = match value {
-        Some((v, nondep)) => {
-            lean_calls::lean::local_context::mk_let_decl(lctx, fvar_id, n, ty, v, nondep, 0)
-        }
+        Some((v, nondep)) => slean_data::vocab::local_context::mk_let_decl(
+            lctx,
+            fvar_id,
+            n,
+            ty,
+            v,
+            nondep,
+            lean_types::lean::local_context::LocalDeclKind::from_repr(0),
+        ),
         None => lean_calls::lean::local_context::mk_local_decl(
             lctx,
             fvar_id,

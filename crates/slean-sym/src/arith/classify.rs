@@ -107,7 +107,7 @@ fn trace_ring(
 /// `getDecLevel? type` (`MetaM`).
 fn get_dec_level_q(s: &mut SymM<'_>, ty: &Expr) -> Res<Option<Level>> {
     Ok(
-        lean_calls::lean::meta::dec_level::get_dec_level_q(s.inner_mut(), ty.clone())?
+        slean_meta::dec_level::exports::get_dec_level_q(s.inner_mut(), ty.clone())?
             .get()
             .cloned(),
     )

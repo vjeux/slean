@@ -68,7 +68,7 @@ fn app(f: Expr, args: &[&Expr]) -> Expr {
 
 /// `toExpr n` for a `Nat`.
 fn nat(n: &Nat) -> Expr {
-    lean_calls::lean::expr::mk_nat_lit(n.clone())
+    slean_data::vocab::expr::mk_nat_lit(n.clone())
 }
 
 /// `mkApp2 (mkConst ``Eq.refl [1]) (mkConst ``Nat) e`.
@@ -539,7 +539,7 @@ fn update_atoms_assignment(m: &mut ReifyM<'_>) -> Res<Expr> {
         app(
             c(PACKED_BIT_VEC_MK.get()),
             &[
-                &lean_calls::lean::expr::mk_nat_lit(p.fst().clone()),
+                &slean_data::vocab::expr::mk_nat_lit(p.fst().clone()),
                 p.snd(),
             ],
         )

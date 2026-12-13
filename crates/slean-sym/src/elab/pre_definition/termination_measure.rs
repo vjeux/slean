@@ -123,7 +123,7 @@ fn parameters(n: usize) -> MessageData {
         of_str("one parameter")
     } else {
         cat(
-            lean_calls::lean::message::of_format(
+            slean_data::vocab::message::message_of_format(
                 lean_types::init::data::format::basic::Format::text(lean_obj::LString::new(
                     &n.to_string(),
                 )),
@@ -204,7 +204,7 @@ fn elab_core(
             cat(
                 cat(
                     cat(
-                        lean_calls::lean::message::of_name(fun_name.clone()),
+                        slean_data::vocab::message::message_of_name(fun_name.clone()),
                         of_str(" only binds "),
                     ),
                     parameters(extra),
@@ -214,7 +214,7 @@ fn elab_core(
         );
         let first = vars.get(0).cloned().expect("nonempty");
         if lean_calls::init::prelude::is_of_kind(first.clone(), &ident_kind())
-            && lean_calls::lean::data::name::is_suffix_of(
+            && slean_data::data::name::is_suffix_of(
                 &lean_calls::init::prelude::get_id(&first),
                 &fun_name,
             )
@@ -253,7 +253,11 @@ fn elab_core(
             x.into_obj(),
         )?,
     );
-    lean_calls::lean::meta::check::meta_check(m.inner_mut(), r.clone(), 0)?;
+    slean_meta::check::exports::check(
+        m.inner_mut(),
+        r.clone(),
+        lean_types::init::meta_types::TransparencyMode::from_repr(0),
+    )?;
     Ok(TerminationMeasure::mk(
         hint.r#ref().clone(),
         hint.structural(),
@@ -341,7 +345,7 @@ fn binders_body(
     let mut all: Vec<Expr> = ys.iter().cloned().collect();
     all.extend(xs.iter().cloned());
     if hint.structural() && !all.iter().any(|e| lean_calls::lean::expr::eqv(e, &body)) {
-        let params = lean_calls::lean::message::and_list(lean_types::List::from_vec(
+        let params = slean_data::vocab::message::message_and_list(lean_types::List::from_vec(
             all.iter()
                 .map(|e| cat(cat(of_str("'"), of_expr(e)), of_str("'")))
                 .collect(),
@@ -382,7 +386,7 @@ fn binders_body(
     let (ctx, zs, _) = forall_bounded_telescope_ctx(m.inner_mut(), ty, rest, false)?;
     with_meta_ctx(m, &ctx, |m| {
         all.extend(zs.iter().cloned());
-        lean_calls::lean::meta::basic::mk_lambda_f_vars(
+        slean_meta::binding::exports::mk_lambda_fvars(
             m.inner_mut(),
             &LArray::from_vec(all),
             body,
@@ -390,7 +394,7 @@ fn binders_body(
             true,
             false,
             true,
-            lean_types::lean::expr::BinderInfo::Implicit as u8,
+            lean_types::lean::expr::BinderInfo::Implicit,
         )
     })
 }
@@ -529,7 +533,7 @@ fn go_zero(m: &mut DelabM<'_>, measure: &TerminationMeasure, vars: LArray<Syntax
     let mut vars: Vec<Syntax> = vars
         .iter()
         .map(|i| {
-            if lean_calls::lean::syntax::has_ident(&lean_calls::init::prelude::get_id(i), &body) {
+            if slean_data::vocab::syntax::has_ident(&lean_calls::init::prelude::get_id(i), &body) {
                 i.clone()
             } else {
                 hole.clone()

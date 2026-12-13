@@ -156,7 +156,7 @@ impl Rec<'_> {
             trace(m, cls(), || {
                 c(of_str("replaceRecApp: eta-expanding"), indent_expr(e))
             })?;
-            let e2 = lean_calls::lean::meta::basic::eta_expand(m, e.clone())?;
+            let e2 = slean_meta::basic_misc::exports::eta_expand(m, e.clone())?;
             return self.r#loop(m, f, &e2);
         }
         let a = self.r#loop(m, f, &get_bang(&args, self.fixed_prefix_size))?;
@@ -205,7 +205,7 @@ impl Rec<'_> {
             let (e0, e1) = (e.clone(), e2.clone());
             m.with_transparency(lean_types::init::meta_types::TransparencyMode::All, |m| {
                 m.with_new_mctx_depth(false, |m| -> Res<()> {
-                    if !lean_calls::lean::meta::check::is_type_correct(m, e1.clone())? {
+                    if !slean_meta::check::exports::is_type_correct(m, e1.clone())? {
                         return throw(
                             m,
                             c(
@@ -223,9 +223,8 @@ impl Rec<'_> {
                     let t1 = m.infer_type(e0.clone())?;
                     let t2 = m.infer_type(e1.clone())?;
                     if !m.is_def_eq(t1.clone(), t2.clone())? {
-                        let p = lean_calls::lean::meta::check::add_pp_explicit_to_expose_diff(
-                            m, t1, t2,
-                        )?;
+                        let p =
+                            slean_meta::check::exports::add_pp_explicit_to_expose_diff(m, t1, t2)?;
                         let (t1, t2) = (p.fst().clone(), p.snd().clone());
                         let msg = c(
                             c(
@@ -299,13 +298,13 @@ impl Rec<'_> {
                 let (n, b) = (decl_name.clone(), body.clone());
                 m.with_let_decl(n, t, v, nondep, 0, |m, x| {
                     let b2 = self.r#loop(m, f, &lean_calls::lean::expr::instantiate1(&b, &x))?;
-                    lean_calls::lean::meta::basic::mk_let_f_vars(
+                    slean_meta::binding::exports::mk_let_fvars(
                         m,
                         &LArray::from_vec(vec![x]),
                         b2,
                         false,
                         false,
-                        BinderInfo::Implicit as u8,
+                        BinderInfo::Implicit,
                     )
                 })
             }
@@ -465,10 +464,14 @@ pub fn assign_subsumed(m: &mut MetaM<'_>, mvars: &[MVarId]) -> Res<Vec<MVarId>> 
             use lean_types::lean::metavar_context::MetavarDeclApi;
             let (keepi, keepj) = if eqv(d1.r#type(), d2.r#type()) {
                 let empty = LArray::from_vec(Vec::new());
-                if lean_calls::lean::local_context::is_sub_prefix_of(d1.lctx(), d2.lctx(), &empty) {
+                if slean_data::vocab::local_context::odb_entries::is_sub_prefix_of(
+                    d1.lctx(),
+                    d2.lctx(),
+                    &empty,
+                ) {
                     slean_meta::imports::mvar_id_assign(m, mv2.clone(), Expr::mvar(mv1.clone()))?;
                     (true, false)
-                } else if lean_calls::lean::local_context::is_sub_prefix_of(
+                } else if slean_data::vocab::local_context::odb_entries::is_sub_prefix_of(
                     d2.lctx(),
                     d1.lctx(),
                     &empty,
@@ -529,10 +532,9 @@ pub fn group_goals_by_function(
                 ),
             );
         };
-        let Some(p) =
-            lean_calls::lean::meta::args_packer::args_packer_unpack(args_packer, param.clone())
-                .get()
-                .cloned()
+        let Some(p) = slean_meta::args_packer::exports::unpack(args_packer, param.clone())
+            .get()
+            .cloned()
         else {
             return throw(
                 m,
@@ -674,10 +676,10 @@ fn refine_motive(
     x: &Expr,
 ) -> Res<(Expr, lean_types::lean::level::Level)> {
     crate::elab::pre_definition::structural::b_rec_on::lambda_telescope(m, motive, |m, xs, ty| {
-        let d = lean_calls::lean::expr::replace_f_var(f_type, x.clone(), &get_bang(xs, 0));
-        let ty = lean_calls::lean::core_m::mk_arrow(m.inner_mut(), d, ty)?;
+        let d = slean_data::vocab::expr2::replace_fvar(f_type, x.clone(), &get_bang(xs, 0));
+        let ty = slean_env::core_m_ops::mk_arrow(m.inner_mut(), d, ty)?;
         let lam = mk_lambda_fvars(m, xs, ty.clone())?;
-        let lvl = lean_calls::lean::meta::infer_type::get_level(m, ty)?;
+        let lvl = slean_meta::infer_type::exports::get_level(m, ty)?;
         Ok((lam, lvl))
     })
 }
@@ -710,7 +712,7 @@ pub fn process_sum_cases_on(
     let mut mk_minor_new = |m: &mut MetaM<'_>, ctor_name: &Name, minor: Expr| -> Res<Expr> {
         lambda_bounded_telescope(m, minor, 1, |m, xs, body| {
             let x_new = get_bang(xs, 0);
-            let app = lean_calls::lean::meta::app_builder::mk_app_opt_m(
+            let app = slean_meta::app_builder::exports::mk_app_opt_m(
                 m,
                 ctor_name.clone(),
                 LArray::from_vec(vec![
@@ -719,7 +721,7 @@ pub fn process_sum_cases_on(
                     lean_types::Option::some(x_new.clone()),
                 ]),
             )?;
-            let f_type_new = lean_calls::lean::expr::replace_f_var(&f_type, x.clone(), &app);
+            let f_type_new = slean_data::vocab::expr2::replace_fvar(&f_type, x.clone(), &app);
             m.with_local_decl(
                 f_user_name.clone(),
                 BinderInfo::Default,
@@ -734,8 +736,8 @@ pub fn process_sum_cases_on(
     };
     let minor_left = mk_minor_new(m, PSUM_INL.get(), get_bang(&args, 4))?;
     let minor_right = mk_minor_new(m, PSUM_INR.get(), get_bang(&args, 5))?;
-    let lu = lean_calls::lean::meta::infer_type::get_level(m, alpha.clone())?;
-    let lv = lean_calls::lean::meta::infer_type::get_level(m, beta.clone())?;
+    let lu = slean_meta::infer_type::exports::get_level(m, alpha.clone())?;
+    let lv = slean_meta::infer_type::exports::get_level(m, beta.clone())?;
     let c = Expr::r#const(
         PSUM_CASES_ON.get().clone(),
         lean_types::List::from_vec(vec![u, lu, lv]),
@@ -795,7 +797,7 @@ pub fn process_psigma_cases_on(
             let x_new = get_bang(xs, 1);
             let rest: Vec<Expr> = xs.iter().skip(2).cloned().collect();
             let val_new = mk_lambda_fvars(m, &rest, body)?;
-            let app = lean_calls::lean::meta::app_builder::mk_app_opt_m(
+            let app = slean_meta::app_builder::exports::mk_app_opt_m(
                 m,
                 PSIGMA_MK.get().clone(),
                 LArray::from_vec(vec![
@@ -805,7 +807,7 @@ pub fn process_psigma_cases_on(
                     lean_types::Option::some(x_new.clone()),
                 ]),
             )?;
-            let f_type_new = lean_calls::lean::expr::replace_f_var(&f_type, x.clone(), &app);
+            let f_type_new = slean_data::vocab::expr2::replace_fvar(&f_type, x.clone(), &app);
             m.with_local_decl(
                 f_user_name.clone(),
                 BinderInfo::Default,
@@ -842,7 +844,7 @@ pub fn mk_fix(
     use lean_types::lean::elab::pre_definition::basic::PreDefinitionApi;
 
     let m = m.inner_mut();
-    let ty = lean_calls::lean::meta::basic::instantiate_forall(
+    let ty = slean_meta::basic_misc::exports::instantiate_forall(
         m,
         pre_def.r#type().clone(),
         &prefix_args,
@@ -859,8 +861,8 @@ pub fn mk_fix(
                 &crate::elab::pre_definition::util::get_fvar_local_decl(m, &x)?,
             );
             let alpha = m.infer_type(x.clone())?;
-            let u = lean_calls::lean::meta::infer_type::get_level(m, alpha.clone())?;
-            let v = lean_calls::lean::meta::infer_type::get_level(m, ty.clone())?;
+            let u = slean_meta::infer_type::exports::get_level(m, alpha.clone())?;
+            let v = slean_meta::infer_type::exports::get_level(m, ty.clone())?;
             let motive = mk_lambda_fvars(m, &[x], ty)?;
             let levels = lean_types::List::from_vec(vec![u, v]);
             if let Some(measure) = is_nat_lt_wf(m, &wf_rel)? {
@@ -869,7 +871,7 @@ pub fn mk_fix(
             }
             let rel = Expr::proj(WF_RELATION.get().clone(), Nat::small(0), wf_rel.clone());
             let wf = Expr::proj(WF_RELATION.get().clone(), Nat::small(1), wf_rel.clone());
-            let wf = lean_calls::lean::meta::app_builder::mk_app_m(
+            let wf = slean_meta::app_builder::exports::mk_app_m(
                 m,
                 OPAQUE_ID.get().clone(),
                 LArray::from_vec(vec![wf]),
@@ -885,7 +887,7 @@ pub fn mk_fix(
         let x = get_bang(xs, 0);
         // `x` renamed, so the decreasing goals keep the variable's name when the function has
         // one varying argument (the `process*` functions rename it otherwise)
-        let lctx = lean_calls::lean::local_context::local_context_set_user_name(
+        let lctx = slean_data::vocab::local_context::lctx_set_user_name(
             m.lctx().clone(),
             lean_calls::lean::expr::fvar_id_bang(&x),
             var_name.clone(),
@@ -894,7 +896,8 @@ pub fn mk_fix(
             let f = get_bang(xs, 1);
             let mut args: Vec<Expr> = prefix_args.iter().cloned().collect();
             args.push(x.clone());
-            let val = lean_calls::lean::expr::beta(pre_def.value().clone(), LArray::from_vec(args));
+            let val =
+                slean_data::vocab::expr2::beta(pre_def.value().clone(), LArray::from_vec(args));
             let rec_fn_name = pre_def.decl_name().clone();
             let fixed_prefix_size = prefix_args.len();
             let val = process_sum_cases_on(m, x.clone(), f.clone(), val, &mut |m, x, f, val| {
@@ -1051,7 +1054,7 @@ fn strip_goal_mdata(m: &mut MetaM<'_>, goal: &MVarId) -> Res<Expr> {
     let ty = slean_meta::imports::mvar_id_get_decl(m, goal.clone())?
         .r#type()
         .clone();
-    lean_calls::lean::meta::basic::set_type(
+    slean_meta::meta_basic::exports::mvar_id_set_type(
         m,
         goal.clone(),
         lean_calls::lean::expr::mdata_expr_bang(&ty),
@@ -1088,7 +1091,7 @@ fn solve_decreasing_goals_fn(
                         ),
                     );
                 };
-                lean_calls::lean::meta::basic::set_type(
+                slean_meta::meta_basic::exports::mvar_id_set_type(
                     m.inner_mut(),
                     goal.clone(),
                     lean_calls::lean::expr::mdata_expr_bang(&ty),
@@ -1186,7 +1189,7 @@ pub fn solve_decreasing_goals(
 ) -> Res<Expr> {
     super::unfold::without_exporting_meta(m, |m| {
         let goals: Vec<MVarId> =
-            lean_calls::lean::meta::collect_m_vars::get_m_vars_no_delayed(m, value.clone())?
+            slean_meta::collect_mvars::exports::get_mvars_no_delayed(m, value.clone())?
                 .iter()
                 .cloned()
                 .collect();

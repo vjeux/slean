@@ -72,7 +72,7 @@ pub fn original_var_names(m: &mut MetaM<'_>, pre_def: &PreDefinition) -> Res<LAr
     lambda_telescope(m, pre_def.value().clone(), |m, xs, _| {
         let mut ns = Vec::with_capacity(xs.len());
         for x in xs {
-            ns.push(lean_calls::lean::meta::basic::get_user_name(
+            ns.push(slean_meta::meta_basic::exports::fvar_id_get_user_name(
                 m,
                 lean_calls::lean::expr::fvar_id_bang(x),
             )?);
@@ -97,10 +97,10 @@ pub fn may_omit_size_of(m: &mut MetaM<'_>, is_mutual: bool, args: &[Expr], x: &E
             })
             .collect();
         let p = crate::elab::pre_definition::util::fvar_set_pred(ids, false);
-        if lean_calls::lean::expr::has_any_f_var(t.clone(), p.into_obj()) {
+        if slean_data::vocab::expr2::has_any_fvar(t.clone(), p.into_obj()) {
             return Ok(false);
         }
-        let u = lean_calls::lean::meta::infer_type::get_level(m, t.clone())?;
+        let u = slean_meta::infer_type::exports::get_level(m, t.clone())?;
         let wfi = slean_meta::synth_instance::synth_instance(
             m,
             Expr::app(cst(WF_REL.get(), vec![u.clone()]), t.clone()),
@@ -133,7 +133,7 @@ fn with_user_names<R>(
 ) -> Res<R> {
     let mut lctx = m.lctx().clone();
     for (x, n) in xs.iter().zip(ns.iter()) {
-        lctx = lean_calls::lean::local_context::local_context_set_user_name(
+        lctx = slean_data::vocab::local_context::lctx_set_user_name(
             lctx,
             lean_calls::lean::expr::fvar_id_bang(x),
             n.clone(),
@@ -167,7 +167,7 @@ pub fn simple_measures(
             with_user_names(m, &xs, &names, |m| {
                 let mut ret = Vec::new();
                 for x in &xs {
-                    let so = lean_calls::lean::meta::app_builder::mk_app_m(
+                    let so = slean_meta::app_builder::exports::mk_app_m(
                         m,
                         SIZE_OF_FN.get().clone(),
                         LArray::from_vec(vec![x.clone()]),
@@ -176,7 +176,7 @@ pub fn simple_measures(
                     if matches!(size_of.view(), ExprView::Lit { .. }) {
                         continue;
                     }
-                    let so2 = lean_calls::lean::meta::app_builder::mk_app_m(
+                    let so2 = slean_meta::app_builder::exports::mk_app_m(
                         m,
                         SIZE_OF_FN.get().clone(),
                         LArray::from_vec(vec![x.clone()]),
@@ -261,7 +261,7 @@ pub fn mk_prod_elem(m: &mut MetaM<'_>, xs: &[Expr]) -> Res<Expr> {
         n => {
             let mut p = xs[n - 1].clone();
             for x in xs[..n - 1].iter().rev() {
-                p = lean_calls::lean::meta::app_builder::mk_app_m(
+                p = slean_meta::app_builder::exports::mk_app_m(
                     m,
                     PROD_MK.get().clone(),
                     LArray::from_vec(vec![x.clone(), p]),
@@ -321,11 +321,11 @@ pub fn to_termination_measures(
                                     lean_calls::lean::elab::pre_definition::wf::guess_lex::INST_INHABITED_BASIC_MEASURE.get().default().to_termination_measure().r#fn().clone()
                                 }
                             };
-                            lean_calls::lean::expr::beta(f, params_arr.clone())
+                            slean_data::vocab::expr2::beta(f, params_arr.clone())
                         }
                         MutualMeasureView::Func { a0: f_idx } => {
                             let one = f_idx.to_usize() == Some(fun_idx);
-                            lean_calls::lean::expr::mk_nat_lit(Nat::small(if one { 1 } else { 0 }))
+                            slean_data::vocab::expr::mk_nat_lit(Nat::small(if one { 1 } else { 0 }))
                         }
                         MutualMeasureView::_Phantom(..) => unreachable!(),
                     });
@@ -423,7 +423,7 @@ pub fn saved_local_context_create(
     };
     let lctx = m.lctx().clone();
     let insts = m.local_instances().clone();
-    let st = lean_calls::lean::meta::basic::save_state(m)?;
+    let st = slean_meta::basic_state::exports::save_state(m)?;
     Ok(SavedLocalContext::mk(lctx, insts, st))
 }
 
@@ -477,9 +477,12 @@ pub fn filter_subsumed(
             {
                 let lci = ri.ctxt().saved_local_context();
                 let lcj = rj.ctxt().saved_local_context();
-                if lean_calls::lean::local_context::is_sub_prefix_of(lci, lcj, &empty) {
+                if slean_data::vocab::local_context::odb_entries::is_sub_prefix_of(lci, lcj, &empty)
+                {
                     keep_j = false;
-                } else if lean_calls::lean::local_context::is_sub_prefix_of(lcj, lci, &empty) {
+                } else if slean_data::vocab::local_context::odb_entries::is_sub_prefix_of(
+                    lcj, lci, &empty,
+                ) {
                     keep_i = false;
                 }
             }
@@ -596,13 +599,13 @@ pub fn pos_string(
     else {
         return Ok(String::new());
     };
-    let position = lean_calls::lean::data::position::to_position(file_map.clone(), &pos);
+    let position = slean_data::data::position::to_position(file_map.clone(), &pos);
     let end = match lean_calls::init::prelude::syntax_get_tail_pos_q(r, false)
         .get()
         .cloned()
     {
         Some(end_pos) => {
-            let ep = lean_calls::lean::data::position::to_position(file_map.clone(), &end_pos);
+            let ep = slean_data::data::position::to_position(file_map.clone(), &end_pos);
             if ep.line() == position.line() {
                 format!("-{}", ep.column())
             } else {
@@ -662,7 +665,7 @@ pub fn explain_non_mutual_failure(
         for arg_idx in 0..measures.len() {
             let k = Nat::from_u64(arg_idx as u64);
             row.push(
-                lean_calls::lean::elab::pre_definition::wf::guess_lex::pretty_entry(m, rc, &k, &k)?
+                crate::elab::pre_definition::wf::guess_lex::entry_pretty_entry(m, rc, &k, &k)?
                     .as_str()
                     .to_string(),
             );
@@ -746,11 +749,9 @@ pub fn explain_mutual_failure(
             for arg_idx in 0..len_at(caller) {
                 let k = Nat::from_u64(arg_idx as u64);
                 row.push(
-                    lean_calls::lean::elab::pre_definition::wf::guess_lex::pretty_entry(
-                        m, rc, &k, &k,
-                    )?
-                    .as_str()
-                    .to_string(),
+                    crate::elab::pre_definition::wf::guess_lex::entry_pretty_entry(m, rc, &k, &k)?
+                        .as_str()
+                        .to_string(),
                 );
             }
             table.push(row);
@@ -771,7 +772,7 @@ pub fn explain_mutual_failure(
                         Nat::from_u64(arg_idx as u64),
                     );
                     row.push(
-                        lean_calls::lean::elab::pre_definition::wf::guess_lex::pretty_entry(
+                        crate::elab::pre_definition::wf::guess_lex::entry_pretty_entry(
                             m, rc, &pk, &ak,
                         )?
                         .as_str()
@@ -1031,7 +1032,7 @@ pub fn entry_inspect_call(
 pub fn basic_measure_to_string(m: &mut MetaM<'_>, measure: &BasicMeasure) -> Res<String> {
     let f = measure.to_termination_measure().r#fn().clone();
     crate::elab::pre_definition::structural::b_rec_on::lambda_telescope(m, f, |m, _xs, e| {
-        let fmt = lean_calls::lean::meta::basic::pp_expr(m, e)?;
+        let fmt = slean_meta::basic_misc::exports::pp_expr(m, e)?;
         let w = lean_calls::init::data::format::basic::DEF_WIDTH
             .get()
             .clone();
@@ -1289,16 +1290,16 @@ fn saved_local_context_run_with<T>(
     k: impl FnOnce(&mut MetaM<'_>) -> Res<T>,
 ) -> Res<T> {
     use lean_types::lean::elab::pre_definition::wf::guess_lex::SavedLocalContextApi;
-    let s = lean_calls::lean::meta::basic::save_state(m)?;
+    let s = slean_meta::basic_state::exports::save_state(m)?;
     let r = m.with_local_context(
         slc.saved_local_context().clone(),
         slc.saved_local_instances().clone(),
         |m| -> Res<T> {
-            lean_calls::lean::meta::basic::restore(m, slc.saved_state().clone())?;
+            slean_meta::basic_state::exports::saved_state_restore(m, slc.saved_state().clone())?;
             k(m)
         },
     );
-    lean_calls::lean::meta::basic::restore(m, s)?;
+    slean_meta::basic_state::exports::saved_state_restore(m, s)?;
     r
 }
 
@@ -1344,18 +1345,14 @@ pub fn report_termination_measures(
                 tm.clone(),
             )
         };
-        let opts = lean_calls::lean::core_m::checked_options(m.inner().ctx());
-        if lean_calls::lean::data::options::options_get_bool(
-            &opts,
-            SHOW_INFERRED_TERMINATION_BY.get(),
-            false,
-        ) {
+        let opts = slean_env::core_m_ops::checked_options(m.inner().ctx());
+        if slean_data::data::options::get_bool(&opts, SHOW_INFERRED_TERMINATION_BY.get(), false) {
             let s = stx(m)?;
             let msg = MessageData::compose(
                 slean_core::rt::message::of_str("Inferred termination measure:\n"),
-                lean_calls::lean::message::of_syntax(lean_types::init::prelude::Syntax::from_obj(
-                    s.into_obj(),
-                )),
+                slean_data::vocab::message_format::of_syntax(
+                    lean_types::init::prelude::Syntax::from_obj(s.into_obj()),
+                ),
             );
             slean_core::rt::log::log_at(
                 m,
@@ -1393,7 +1390,7 @@ pub fn report_termination_measures(
 /// `e.hasAnyFVar (ids.contains ·)` (`(! ids.contains ·)` when `negate`).
 fn has_any_fvar(e: &Expr, ids: Vec<lean_types::lean::expr::FVarId>, negate: bool) -> bool {
     let p = crate::elab::pre_definition::util::fvar_set_pred(ids, negate);
-    lean_calls::lean::expr::has_any_f_var(e.clone(), p.into_obj())
+    slean_data::vocab::expr2::has_any_fvar(e.clone(), p.into_obj())
 }
 
 /// `complexMeasures preDefs fixedParamPerms userVarNamess recCalls`: per function, the
@@ -1495,7 +1492,7 @@ pub fn complex_measures(
                         let body = if e1_is_const {
                             e2
                         } else {
-                            lean_calls::lean::expr::mk_nat_sub(e2, e1)
+                            slean_data::vocab::expr3::mk_nat_sub(e2, e1)
                         };
                         // no simple measures
                         if matches!(body.view(), ExprView::Fvar { .. }) {
@@ -1556,7 +1553,7 @@ impl<T> RecApps<'_, T> {
             .map(|n| (n as usize) < self.fixed_prefix_size + 1)
             .unwrap_or(false)
         {
-            let e2 = lean_calls::lean::meta::basic::eta_expand(m, e.clone())?;
+            let e2 = slean_meta::basic_misc::exports::eta_expand(m, e.clone())?;
             return self.r#loop(m, param, &e2);
         }
         let args =
@@ -1707,7 +1704,7 @@ impl<T> RecApps<'_, T> {
                                 );
                                 return crate::elab::pre_definition::util::throw(m, msg);
                             }
-                            let alt_body = lean_calls::lean::expr::beta(
+                            let alt_body = slean_data::vocab::expr2::beta(
                                 alt.clone(),
                                 LArray::from_vec(xs.to_vec()),
                             );
@@ -1796,7 +1793,7 @@ pub fn collect_rec_calls(
 ) -> Res<LArray<lean_types::lean::elab::pre_definition::wf::guess_lex::RecCallWithContext>> {
     use crate::elab::pre_definition::util::c;
     use slean_core::rt::message::{indent_expr, of_expr, of_str};
-    let s = lean_calls::lean::meta::basic::save_state(m)?;
+    let s = slean_meta::basic_state::exports::save_state(m)?;
     let r = (|| -> Res<LArray<_>> {
         lean_calls::lean::elab::pre_definition::basic::add_as_axiom(m, &unary_pre_def)?;
         let num_fixed = fixed_param_perms.num_fixed().to_u64().unwrap_or(u64::MAX) as usize;
@@ -1829,7 +1826,7 @@ pub fn collect_rec_calls(
                         }
                         let arg = args.get(num_fixed).cloned().expect("checked");
                         slean_core::rt::trace::trace(m, WF_TRACE_CLS.get(), || {
-                            let n = lean_calls::lean::message::of_name(name.clone());
+                            let n = slean_data::vocab::message::message_of_name(name.clone());
                             c(
                                 c(
                                     c(
@@ -1851,12 +1848,9 @@ pub fn collect_rec_calls(
                             )
                         })?;
                         let Some(unpacked) =
-                            lean_calls::lean::meta::args_packer::args_packer_unpack(
-                                &args_packer,
-                                param.clone(),
-                            )
-                            .get()
-                            .cloned()
+                            slean_meta::args_packer::exports::unpack(&args_packer, param.clone())
+                                .get()
+                                .cloned()
                         else {
                             return crate::elab::pre_definition::util::throw(
                                 m,
@@ -1867,12 +1861,9 @@ pub fn collect_rec_calls(
                             );
                         };
                         let Some(unpacked_arg) =
-                            lean_calls::lean::meta::args_packer::args_packer_unpack(
-                                &args_packer,
-                                arg.clone(),
-                            )
-                            .get()
-                            .cloned()
+                            slean_meta::args_packer::exports::unpack(&args_packer, arg.clone())
+                                .get()
+                                .cloned()
                         else {
                             return crate::elab::pre_definition::util::throw(
                                 m,
@@ -1920,7 +1911,7 @@ pub fn collect_rec_calls(
             },
         )
     })();
-    lean_calls::lean::meta::basic::restore(m, s)?;
+    slean_meta::basic_state::exports::saved_state_restore(m, s)?;
     r
 }
 
@@ -1993,7 +1984,7 @@ pub fn guess_lex(
             .map(|ns| {
                 list_msg(
                     ns.iter()
-                        .map(|n| lean_calls::lean::message::of_name(n.clone()))
+                        .map(|n| slean_data::vocab::message::message_of_name(n.clone()))
                         .collect(),
                 )
             })
@@ -2075,7 +2066,7 @@ pub fn guess_lex(
                 c(
                     c(
                         of_text("Could not find a decreasing measure.\n"),
-                        lean_calls::lean::message::of_format(explanation),
+                        slean_data::vocab::message::message_of_format(explanation),
                     ),
                     of_text("\n"),
                 ),
@@ -2137,7 +2128,7 @@ fn eval_rec_call_tactic(
                     || {
                         crate::elab::pre_definition::util::c(
                             slean_core::rt::message::of_str("Using tactic "),
-                            lean_calls::lean::message::of_syntax(raw2),
+                            slean_data::vocab::message_format::of_syntax(raw2),
                         )
                     },
                 )?;
@@ -2186,8 +2177,9 @@ pub fn eval_rec_call(
     let ctxt = rcc.ctxt().clone();
     saved_local_context_run_with(m, &ctxt, |m| {
         let param =
-            lean_calls::lean::expr::beta(caller_measure.nat_fn().clone(), rcc.params().clone());
-        let arg = lean_calls::lean::expr::beta(callee_measure.nat_fn().clone(), rcc.args().clone());
+            slean_data::vocab::expr2::beta(caller_measure.nat_fn().clone(), rcc.params().clone());
+        let arg =
+            slean_data::vocab::expr2::beta(callee_measure.nat_fn().clone(), rcc.args().clone());
         {
             let (caller, callee, p, a) = (
                 rcc.caller().clone(),
@@ -2197,7 +2189,7 @@ pub fn eval_rec_call(
             );
             slean_core::rt::trace::trace(m, ELAB_DEFINITION_WF_TRACE.get(), || {
                 let nat = |n: &Nat| {
-                    lean_calls::lean::message::of_format(
+                    slean_data::vocab::message::message_of_format(
                         lean_types::init::data::format::basic::Format::text(
                             lean_obj::LString::new(&n.to_string()),
                         ),
@@ -2231,7 +2223,7 @@ pub fn eval_rec_call(
             })?;
         }
         for rel in [GuessLexRel::Eq, GuessLexRel::Lt, GuessLexRel::Le] {
-            let goal_expr = lean_calls::lean::expr::mk_app_n(
+            let goal_expr = slean_data::vocab::expr::mk_app_n(
                 to_nat_rel(rel),
                 &LArray::from_vec(vec![arg.clone(), param.clone()]),
             );
@@ -2242,7 +2234,7 @@ pub fn eval_rec_call(
                         crate::elab::pre_definition::util::c(
                             crate::elab::pre_definition::util::c(
                                 of_str("Goal for "),
-                                lean_calls::lean::message::of_format(
+                                slean_data::vocab::message::message_of_format(
                                     lean_types::init::data::format::basic::Format::text(
                                         lean_obj::LString::new(rel_string(rel)),
                                     ),
@@ -2254,7 +2246,11 @@ pub fn eval_rec_call(
                     )
                 })?;
             }
-            lean_calls::lean::meta::check::meta_check(m, goal_expr.clone(), 0)?;
+            slean_meta::check::exports::check(
+                m,
+                goal_expr.clone(),
+                lean_types::init::meta_types::TransparencyMode::from_repr(0),
+            )?;
             let mvar = slean_meta::meta_basic::mk_fresh_expr_mvar(
                 m,
                 Some(goal_expr),
@@ -2335,7 +2331,7 @@ pub fn eval_rec_call(
                                     crate::elab::pre_definition::util::c(
                                         crate::elab::pre_definition::util::c(
                                             of_str("Did not find "),
-                                            lean_calls::lean::message::of_format(
+                                            slean_data::vocab::message::message_of_format(
                                                 lean_types::init::data::format::basic::Format::text(
                                                     lean_obj::LString::new(rel_string(rel)),
                                                 ),
@@ -2349,8 +2345,8 @@ pub fn eval_rec_call(
                                 ),
                                 of_str("\nError:"),
                             ),
-                            lean_calls::lean::message::indent_d(
-                                lean_calls::lean::exception::to_message_data(e),
+                            slean_data::vocab::message::indent_d(
+                                slean_env::exception::to_message_data(e),
                             ),
                         )
                     })?;

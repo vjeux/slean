@@ -263,7 +263,7 @@ fn wrap_inner(m: &mut MetaM<'_>, pattern: &Pattern, expr: Expr, wrap: &Name) -> 
     m.forall_telescope_aux_aux(false, Some(n), ty, false, false, |m, xs, _| {
         let xs_l = LArray::from_vec(xs.to_vec());
         let h = slean_meta::imports::mk_app_n(expr, &xs_l);
-        let w = lean_calls::lean::meta::app_builder::mk_app_m(m, wrap, LArray::from_vec(vec![h]))?;
+        let w = slean_meta::app_builder::exports::mk_app_m(m, wrap, LArray::from_vec(vec![h]))?;
         slean_meta::imports::mk_lambda_fvars(
             m,
             &xs_l,
@@ -291,12 +291,13 @@ fn mk_rhs_var_mask(num_vars: usize, rhs: &Expr) -> Nat {
 
 /// `ensurePropType type declName?` (private): an error unless `type` is a proposition.
 fn ensure_prop_type(m: &mut MetaM<'_>, ty: &Expr, decl_name: Option<&Name>) -> Res<()> {
-    if !lean_calls::lean::meta::infer_type::is_prop(m, ty.clone())? {
+    if !slean_meta::infer_type::exports::is_prop(m, ty.clone())? {
         let decl = match decl_name {
             Some(n) => slean_core::m!(
                 " `",
                 slean_core::rt::message::MessageData::from_obj(
-                    lean_calls::lean::message::of_const_name(n.clone(), false).into_obj()
+                    slean_data::vocab::message_format::of_const_name_port(n.clone(), false)
+                        .into_obj()
                 ),
                 "`"
             ),
@@ -450,7 +451,8 @@ fn cannot_use(decl_name: &Name, why: &str) -> slean_core::rt::message::MessageDa
     slean_core::m!(
         "cannot use `",
         slean_core::rt::message::MessageData::from_obj(
-            lean_calls::lean::message::of_const_name(decl_name.clone(), false).into_obj()
+            slean_data::vocab::message_format::of_const_name_port(decl_name.clone(), false)
+                .into_obj()
         ),
         "` as a simp theorem, ",
         why
@@ -474,7 +476,7 @@ pub fn get_simp_theorem_names(
     };
     let info = slean_core::rt::monad_env::get_async_const_info(m, decl_name.clone(), false)?;
     let ty = info.sig().get().r#type().clone();
-    if lean_calls::lean::meta::infer_type::is_prop(m, ty)? {
+    if slean_meta::infer_type::exports::is_prop(m, ty)? {
         return Ok(names(vec![decl_name.clone()], None));
     }
     if info.kind() != ConstantKind::Defn {
@@ -492,7 +494,8 @@ pub fn get_simp_theorem_names(
         let msg = slean_core::m!(
             "`",
             slean_core::rt::message::MessageData::from_obj(
-                lean_calls::lean::message::of_const_name(decl_name.clone(), false).into_obj()
+                slean_data::vocab::message_format::of_const_name_port(decl_name.clone(), false)
+                    .into_obj()
             ),
             "` is a reducible definition, `Sym.simp` unfolds it during preprocessing"
         );

@@ -55,7 +55,7 @@ pub fn mk_mono_pprod(
     .into_iter()
     .map(lean_types::Option::from_option)
     .collect();
-    let proof = lean_calls::lean::meta::app_builder::mk_app_opt_m(
+    let proof = slean_meta::app_builder::exports::mk_app_opt_m(
         m,
         PPROD_MONOTONE_MK.get().clone(),
         LArray::from_vec(args),
@@ -120,12 +120,8 @@ pub fn replace_rec_apps(
             &perm,
             &LArray::from_vec(args.to_vec()),
         );
-        let p = lean_calls::lean::meta::p_prod_n::proj(
-            &n,
-            &Nat::from_u64(idx as u64),
-            t.clone(),
-            f.clone(),
-        );
+        let p =
+            slean_meta::prod_n::exports::proj(&n, &Nat::from_u64(idx as u64), t.clone(), f.clone());
         let r = varying.iter().fold(p, |g, a| Expr::app(g, a.clone()));
         Ok(slean_meta::transform::Step::Continue(Some(r)))
     };
@@ -215,7 +211,7 @@ pub fn un_replace_rec_apps(
             )?;
             fns.push(fun);
         }
-        let packed_fn = lean_calls::lean::meta::p_prod_n::mk(
+        let packed_fn = slean_meta::prod_n::exports::mk(
             m,
             lean_types::lean::level::Level::zero(),
             LArray::from_vec(fns),
@@ -237,10 +233,10 @@ pub fn un_replace_rec_apps(
                             lean_types::Option::<Expr>::none().into_obj()
                         }
                     });
-                let e = lean_calls::lean::util::replace_expr::replace(replace.as_obj(), &e);
+                let e = slean_data::util::replace_expr::expr_replace(replace.as_obj(), &e);
                 // the projection and beta redexes `f`'s replacement introduced, reduced
-                let e = lean_calls::lean::meta::p_prod_n::reduce_projs(m, e)?;
-                lean_calls::lean::meta::transform::beta_reduce(m.inner_mut(), e)
+                let e = slean_meta::prod_n::exports::reduce_projs(m, e)?;
+                slean_meta::transform::exports::beta_reduce(m.inner_mut(), e)
             },
         )?;
         lean_obj::closure::Closure::from_obj(k)

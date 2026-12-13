@@ -244,8 +244,8 @@ fn bitvec_to_expr(w: &Nat, n: &Nat) -> Expr {
     app(
         c0("BitVec.ofNat"),
         &[
-            &lean_calls::lean::expr::mk_nat_lit(w.clone()),
-            &lean_calls::lean::expr::mk_nat_lit(n.clone()),
+            &slean_data::vocab::expr::mk_nat_lit(w.clone()),
+            &slean_data::vocab::expr::mk_nat_lit(n.clone()),
         ],
     )
 }
@@ -343,11 +343,8 @@ fn transform_equation(m: &mut MetaM<'_>, var: &Expr, value: &PackedBitVec) -> Re
     {
         let env = m.inner().env().clone();
         if let Some(p) =
-            lean_calls::lean::meta::tactic::bv_decide::normalize::enums::enum_to_bit_vec_type_q(
-                env,
-                decl_name.clone(),
-            )
-            .get()
+            crate::bv_decide::normalize::enums::entry_enum_to_bit_vec_type_q(env, decl_name.clone())
+                .get()
         {
             let p = p.clone();
             let info = slean_core::rt::monad_env::get_const_info(m, p.clone())?;
@@ -404,7 +401,7 @@ fn diagnose(m: &mut MetaM<'_>, cex: &CounterExample) -> Res<Diagnosis> {
                 // `checkRelevantHypsUsed fvarId`.
                 for hyp in set_to_list(cex.unused_hypotheses().obj()) {
                     let h = Hyp::cast_ref(&hyp);
-                    if lean_calls::lean::expr::contains_f_var(h.r#type(), fvar_id) {
+                    if slean_data::vocab::expr2::contains_fvar(h.r#type(), fvar_id) {
                         let s = std::mem::replace(&mut d.unused_relevant_hypotheses, Obj::boxed(0));
                         d.unused_relevant_hypotheses =
                             hraw::insert(&HypOps, s, hyp.clone(), Obj::boxed(0), false);
@@ -464,22 +461,26 @@ pub fn explain_counter_example_quality(
         .iter()
         .map(|o| Expr::cast_ref(o).clone())
         .collect();
-    let hyps: Vec<Box<dyn FnOnce(MessageData) -> MessageData + '_>> = set_to_list(&d.unused_relevant_hypotheses)
-        .iter()
-        .map(|o| -> Box<dyn FnOnce(MessageData) -> MessageData + '_> {
-            let h = Hyp::cast_ref(o).clone();
-            Box::new(move |pre| {
-                let t = MessageData::compose(pre, slean_core::rt::message::of_expr(&h.r#type().clone()));
-                let v = MessageData::compose(t, of_str(" derived via "));
-                MessageData::compose(
-                    v,
-                    lean_calls::lean::meta::tactic::bv_decide::normalize::basic::inst_to_message_data_hyp_source_go(
-                        h.source().clone(),
-                    ),
-                )
+    let hyps: Vec<Box<dyn FnOnce(MessageData) -> MessageData + '_>> =
+        set_to_list(&d.unused_relevant_hypotheses)
+            .iter()
+            .map(|o| -> Box<dyn FnOnce(MessageData) -> MessageData + '_> {
+                let h = Hyp::cast_ref(o).clone();
+                Box::new(move |pre| {
+                    let t = MessageData::compose(
+                        pre,
+                        slean_core::rt::message::of_expr(&h.r#type().clone()),
+                    );
+                    let v = MessageData::compose(t, of_str(" derived via "));
+                    MessageData::compose(
+                        v,
+                        crate::bv_decide::normalize::basic::entry_hyp_source_msg(
+                            h.source().clone(),
+                        ),
+                    )
+                })
             })
-        })
-        .collect();
+            .collect();
     let spurious: Vec<MessageData> = [
         explain(
             "It abstracted the following unsupported expressions as opaque variables:",

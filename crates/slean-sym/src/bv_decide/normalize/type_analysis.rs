@@ -75,7 +75,7 @@ fn env<'a, M: MetaStack<'a>>(m: &mut M) -> lean_types::lean::environment::LeanEn
 }
 
 fn is_structure(env: &lean_types::lean::environment::LeanEnvironment, n: &Name) -> bool {
-    lean_calls::lean::structure::is_structure(env.clone(), n.clone())
+    slean_env::structure::is_structure(env.clone(), n.clone())
 }
 
 /// `typeAnalysisPass.seedRestrictedTypes types`.
@@ -101,7 +101,10 @@ pub fn seed_restricted_types(m: &mut PreProcessM<'_>, types: &LArray<Name>) -> R
             );
         } else {
             let msg = MessageData::compose(
-                MessageData::compose(of_str("`"), lean_calls::lean::message::of_name(ty.clone())),
+                MessageData::compose(
+                    of_str("`"),
+                    slean_data::vocab::message::message_of_name(ty.clone()),
+                ),
                 of_str("` is neither a structure nor an enum inductive"),
             );
             return slean_meta::imports::throw_error_meta(m.meta_m_mut(), msg);
@@ -225,7 +228,7 @@ pub fn analyze_structure(m: &mut AnalysisM<'_>, n: &Name) -> Res<bool> {
         let msg = MessageData::compose(
             MessageData::compose(
                 of_str("`"),
-                lean_calls::lean::message::of_const_name(n.clone(), false),
+                slean_data::vocab::message_format::of_const_name_port(n.clone(), false),
             ),
             of_str("` is not an inductive type"),
         );
@@ -250,7 +253,7 @@ pub fn analyze_structure(m: &mut AnalysisM<'_>, n: &Name) -> Res<bool> {
         let msg = MessageData::compose(
             MessageData::compose(
                 of_str("`"),
-                lean_calls::lean::message::of_const_name(ctor.clone(), false),
+                slean_data::vocab::message_format::of_const_name_port(ctor.clone(), false),
             ),
             of_str("` is not a constructor"),
         );
@@ -339,11 +342,8 @@ pub fn add_default_type_analysis_lemmas(
     use lean_types::lean::meta::sym::simp::simp_m::MethodsApi;
     let mut lemmas = super::basic::empty_theorems();
     for name in [DITE_EQ_ITE.get(), GET_ELEM_EQ_GET_LSBD.get()] {
-        let thm = lean_calls::lean::meta::sym::simp::theorems::mk_theorem_from_decl(
-            m.meta_m_mut(),
-            name.clone(),
-        )?;
-        lemmas = lean_calls::lean::meta::sym::simp::theorems::insert(lemmas, thm);
+        let thm = crate::simp::theorems::entry_mk_theorem_from_decl(m.meta_m_mut(), name.clone())?;
+        lemmas = crate::simp::theorems::theorems_insert(lemmas, thm);
     }
     let pre = super::basic::simproc_and_then(
         methods.pre().clone(),
@@ -439,9 +439,9 @@ pub fn type_analysis_run(m: &mut PreProcessM<'_>) -> Res<bool> {
     let names_msg = |l: lean_types::List<Name>| {
         let msgs: Vec<MessageData> = l
             .iter()
-            .map(|n| lean_calls::lean::message::of_name(n.clone()))
+            .map(|n| slean_data::vocab::message::message_of_name(n.clone()))
             .collect();
-        lean_calls::lean::message::of_list(lean_types::List::from_vec(msgs))
+        slean_data::vocab::message::message_of_list(lean_types::List::from_vec(msgs))
     };
     let structures = analysis.interesting_structures().clone();
     slean_core::rt::trace::trace(m, META_TACTIC_BV.get(), || {

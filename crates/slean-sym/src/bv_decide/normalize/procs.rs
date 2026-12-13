@@ -218,12 +218,12 @@ fn run_proc(d: &mut SimpM<'_>, expr: &Expr, width: u64, thm: Expr) -> Res<R> {
     let lit = app(
         c(BITVEC_OF_NAT.get()),
         &[
-            &lean_calls::lean::expr::mk_nat_lit(w),
-            &lean_calls::lean::expr::mk_nat_lit(v),
+            &slean_data::vocab::expr::mk_nat_lit(w),
+            &slean_data::vocab::expr::mk_nat_lit(v),
         ],
     );
     let expr = crate::sym_m::share(sym(d), lit)?;
-    let proof = Expr::app(thm, lean_calls::lean::expr::mk_nat_lit(value));
+    let proof = Expr::app(thm, slean_data::vocab::expr::mk_nat_lit(value));
     Ok(R::step(expr, proof, false, false))
 }
 
@@ -248,7 +248,7 @@ pub fn dsimp_proj_q(
     let Some(info) = info_q.get() else {
         return Ok(DR::rfl(false));
     };
-    let args = lean_calls::lean::expr::get_app_args(e.clone());
+    let args = slean_data::vocab::expr::get_app_args(e.clone());
     let np = info
         .num_params()
         .to_u64()
@@ -257,7 +257,7 @@ pub fn dsimp_proj_q(
         return Ok(DR::rfl(false));
     }
     let discr = args.get(np).cloned().expect("index checked");
-    if !lean_calls::lean::meta::ctor_recognizer::is_constructor_app(d.meta_m_mut(), discr)? {
+    if !slean_meta::dec_level::exports::is_constructor_app(d.meta_m_mut(), discr)? {
         return Ok(DR::rfl(false));
     }
     crate::d_simp::reduce::dsimp_proj(d, e.clone())
@@ -270,7 +270,7 @@ pub fn dsimp_proj_q(
 fn apply_control_flow(d: &mut SimpM<'_>, head_syms: &HashSet<Name>, e: &Expr, ite: bool) -> Res<R> {
     let rfl = || R::rfl(false, false);
     let f = lean_calls::lean::expr::get_app_fn(e);
-    let args = lean_calls::lean::expr::get_app_args(e.clone());
+    let args = slean_data::vocab::expr::get_app_args(e.clone());
     let Some(last) = args.iter().last().cloned() else {
         return Ok(rfl());
     };
@@ -334,13 +334,13 @@ fn apply_control_flow(d: &mut SimpM<'_>, head_syms: &HashSet<Name>, e: &Expr, it
             ],
         ),
     };
-    let new_if = lean_calls::lean::meta::app_builder::mk_app_opt_m(
+    let new_if = slean_meta::app_builder::exports::mk_app_opt_m(
         d.meta_m_mut(),
         name.clone(),
         LArray::from_vec(xs),
     )?;
     let new_if = crate::sym_m::share(sym(d), new_if)?;
-    let proof = lean_calls::lean::meta::app_builder::mk_app_opt_m(
+    let proof = slean_meta::app_builder::exports::mk_app_opt_m(
         d.meta_m_mut(),
         pname.clone(),
         LArray::from_vec(pxs),
@@ -372,7 +372,7 @@ pub fn proj_ctor_proc(
 ) -> Res<R> {
     let rfl = || R::rfl(false, false);
     let f = lean_calls::lean::expr::get_app_fn(e);
-    let args = lean_calls::lean::expr::get_app_args(e.clone());
+    let args = slean_data::vocab::expr::get_app_args(e.clone());
     let ExprView::Const {
         decl_name: fname, ..
     } = f.view()
@@ -393,7 +393,7 @@ pub fn proj_ctor_proc(
         }
     };
     let sf = lean_calls::lean::expr::get_app_fn(&struct_arg);
-    let sargs = lean_calls::lean::expr::get_app_args(struct_arg.clone());
+    let sargs = slean_data::vocab::expr::get_app_args(struct_arg.clone());
     let ExprView::Const {
         decl_name: sname, ..
     } = sf.view()
@@ -417,7 +417,7 @@ pub fn proj_ctor_proc(
             expr_default()
         }
     };
-    let refl = lean_calls::lean::meta::app_builder::mk_eq_refl(d.meta_m_mut(), result.clone())?;
+    let refl = slean_meta::app_builder::exports::mk_eq_refl(d.meta_m_mut(), result.clone())?;
     Ok(R::step(result, refl, false, false))
 }
 
@@ -456,7 +456,7 @@ pub(crate) fn is_enum_type(m: &mut MetaM<'_>, decl_name: &Name) -> Res<bool> {
 
 /// `arrow? e` as `(dom, body)`.
 fn arrow(e: &Expr) -> Option<(Expr, Expr)> {
-    lean_calls::lean::util::recognizers::arrow_q(e)
+    slean_data::util::recognizers::arrow_q(e)
         .get()
         .map(|p| (p.fst().clone(), p.snd().clone()))
 }
@@ -482,7 +482,7 @@ fn unit_arm(ty: &Expr) -> Option<(Expr, Name)> {
 /// `e.withApp fun fn arg => fn == motive && arg.size == 1 && arg[0]! == x`.
 fn is_motive_app(e: &Expr, motive: &Expr, x: &Expr) -> bool {
     let f = lean_calls::lean::expr::get_app_fn(e);
-    let args = lean_calls::lean::expr::get_app_args(e.clone());
+    let args = slean_data::vocab::expr::get_app_args(e.clone());
     lean_calls::lean::expr::eqv(&f, motive)
         && args.len() == 1
         && args

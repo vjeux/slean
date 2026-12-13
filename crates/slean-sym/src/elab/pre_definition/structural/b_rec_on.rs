@@ -193,20 +193,15 @@ fn to_below_aux(
             false,
             false,
             move |m, xs, below_dict| {
-                let arg = lean_calls::lean::meta::transform::zeta_reduce(
-                    m,
-                    arg.clone(),
-                    true,
-                    true,
-                    true,
-                )?;
+                let arg =
+                    slean_meta::transform::exports::zeta_reduce(m, arg.clone(), true, true, true)?;
                 let (_, arg_args) = get_app(&arg);
                 if arg_args.len() < xs.len() {
                     return throw_to_below_failed(m);
                 }
                 let n = arg_args.len();
                 let tail: Vec<Expr> = arg_args[n - xs.len()..n].to_vec();
-                let below_dict = lean_calls::lean::expr::replace_f_vars(
+                let below_dict = slean_data::vocab::expr2::replace_fvars(
                     &below_dict,
                     &LArray::from_vec(xs.to_vec()),
                     &LArray::from_vec(tail.clone()),
@@ -284,7 +279,7 @@ pub(crate) fn map_m_with<T>(
 
 /// `PProdN.packLambdas type es`.
 fn pack_lambdas(m: &mut MetaM<'_>, ty: &Expr, es: Vec<Expr>) -> Res<Expr> {
-    lean_calls::lean::meta::p_prod_n::pack_lambdas(m, ty.clone(), LArray::from_vec(es))
+    slean_meta::prod_n::exports::pack_lambdas(m, ty.clone(), LArray::from_vec(es))
 }
 
 /// `withLocalDeclsD decls k` for constant types.
@@ -327,7 +322,7 @@ fn with_below_dict(
     let num_type_formers = positions.len();
     let below_type = m.infer_type(below.clone())?;
     trace(m, cls(), || c(of_str("belowType: "), of_expr(&below_type)))?;
-    if tracing(m) && !lean_calls::lean::meta::check::is_type_correct(m, below.clone())? {
+    if tracing(m) && !slean_meta::check::exports::is_type_correct(m, below.clone())? {
         trace(m, cls(), || of_str("not type correct!"))?;
     }
     let (f, args) = get_app(&below_type);
@@ -340,7 +335,7 @@ fn with_below_dict(
     let params = &args[..num_ind_params];
     let final_args = &args[num_ind_params + num_type_formers..];
     let pre = mk_app_n(f, params);
-    let motive_types: Vec<Expr> = lean_calls::lean::meta::infer_type::infer_argument_types_n(
+    let motive_types: Vec<Expr> = slean_meta::infer_type::exports::infer_argument_types_n(
         m,
         Nat::from_u64(num_type_formers as u64),
         pre.clone(),
@@ -366,7 +361,7 @@ fn with_below_dict(
     }
     let mut c_decls = Vec::with_capacity(c_types.len());
     for t in c_types {
-        let n = lean_calls::lean::core_m::mk_fresh_user_name(m.inner_mut(), C.get().clone())?;
+        let n = slean_env::core_m_ops::mk_fresh_user_name(m.inner_mut(), C.get().clone())?;
         c_decls.push((n, t));
     }
     with_local_decls_d(m, c_decls, move |m, cs| {
@@ -384,7 +379,7 @@ fn with_below_dict(
                 indent_expr(&below_dict),
             )
         })?;
-        if tracing(m) && !lean_calls::lean::meta::check::is_type_correct(m, below_dict.clone())? {
+        if tracing(m) && !slean_meta::check::exports::is_type_correct(m, below_dict.clone())? {
             trace(m, cls(), || of_str("not type correct!"))?;
         }
         k(m, cs, below_dict)
@@ -591,13 +586,13 @@ fn replace_loop(
                     below,
                     &lean_calls::lean::expr::instantiate1(&b, &x),
                 )?;
-                lean_calls::lean::meta::basic::mk_let_f_vars(
+                slean_meta::binding::exports::mk_let_fvars(
                     m,
                     &LArray::from_vec(vec![x]),
                     b2,
                     false,
                     false,
-                    BinderInfo::Implicit as u8,
+                    BinderInfo::Implicit,
                 )
             })
         }
@@ -805,7 +800,7 @@ pub fn mk_brec_on_motive(
     ty: &Expr,
 ) -> Res<Expr> {
     lambda_telescope(m, value.clone(), |m, xs, _| {
-        let ty = lean_calls::lean::meta::basic::instantiate_forall(
+        let ty = slean_meta::basic_misc::exports::instantiate_forall(
             m,
             ty.clone(),
             &LArray::from_vec(xs.to_vec()),
@@ -827,12 +822,12 @@ pub fn mk_brec_on_f(
 ) -> Res<Expr> {
     lambda_telescope(m, value.clone(), |m, xs, value| {
         let (index_major, others) = pick_indices_major(info, xs);
-        let f_type = lean_calls::lean::meta::basic::instantiate_forall(
+        let f_type = slean_meta::basic_misc::exports::instantiate_forall(
             m,
             f_type.clone(),
             &LArray::from_vec(index_major.clone()),
         )?;
-        let w = lean_calls::lean::meta::basic::whnf_forall(m, f_type.clone())?;
+        let w = slean_meta::meta_basic::exports::whnf_forall(m, f_type.clone())?;
         let ExprView::ForallE {
             binder_name,
             binder_type,
@@ -901,7 +896,7 @@ pub fn mk_brec_on_const(
         None
     } else {
         Some(lambda_telescope(m, motive, |m, _, ty| {
-            lean_calls::lean::meta::infer_type::get_level(m, ty)
+            slean_meta::infer_type::exports::get_level(m, ty)
         })?)
     };
     let brec_on_aux = brec_on_cons(&info0, &brec_on_univ, &Nat::small(0));
@@ -910,7 +905,7 @@ pub fn mk_brec_on_const(
             info0.ind_group_inst().to_ind_group_info(),
         );
     let packed_motive_types: Vec<Expr> =
-        lean_calls::lean::meta::infer_type::infer_argument_types_n(m, num_motives, brec_on_aux)?
+        slean_meta::infer_type::exports::infer_argument_types_n(m, num_motives, brec_on_aux)?
             .iter()
             .cloned()
             .collect();
@@ -962,14 +957,18 @@ pub fn infer_brec_on_f_types(
     let info = get_info_bang(rec_arg_infos, 0);
     let brec_on = brec_on_const(info.ind_idx());
     // `prependError m!"brecOn is type incorrect" do check brecOn`.
-    if let Err(ex) = lean_calls::lean::meta::check::meta_check(m, brec_on.clone(), 0) {
+    if let Err(ex) = slean_meta::check::exports::check(
+        m,
+        brec_on.clone(),
+        lean_types::init::meta_types::TransparencyMode::from_repr(0),
+    ) {
         return Err(prepend_error(ex, of_str("brecOn is type incorrect")));
     }
     let brec_on_type = m.infer_type(brec_on)?;
     let skip = info.indices_pos().len() + 1;
     let packed: Vec<Expr> =
         m.forall_telescope_reducing_aux(brec_on_type, Some(skip), false, false, |m, _, t| {
-            lean_calls::lean::meta::infer_type::arrow_domains_n(
+            slean_meta::infer_type::exports::arrow_domains_n(
                 m,
                 Nat::from_u64(num_type_formers as u64),
                 t,
@@ -1034,19 +1033,19 @@ pub fn mk_brec_on_app(
             );
             return throw(m, msg);
         };
-        let brec_on = lean_calls::lean::meta::p_prod_n::proj_m(
+        let brec_on = slean_meta::prod_n::exports::proj_m(
             m,
             &Nat::from_u64(size as u64),
             &Nat::from_u64(idx as u64),
             brec_on,
         )?;
-        let body = lean_calls::lean::meta::basic::mk_let_f_vars(
+        let body = slean_meta::binding::exports::mk_let_fvars(
             m,
             &LArray::from_vec(fun_types.to_vec()),
             mk_app_n(brec_on, &others),
             true,
             true,
-            BinderInfo::Implicit as u8,
+            BinderInfo::Implicit,
         )?;
         mk_lambda_fvars(m, ys, body)
     })

@@ -100,7 +100,7 @@ fn theorems_rewrite_with(
         1,
         |d, caps, mut args| {
             let e = Expr::from_obj(args.pop().expect("one argument"));
-            lean_calls::lean::meta::sym::simp::rewrite::theorems_rewrite(
+            crate::simp::rewrite::entry_theorems_rewrite(
                 d,
                 lean_types::lean::meta::sym::simp::theorems::Theorems::cast_ref(&caps[0]),
                 caps[1].clone(),
@@ -207,7 +207,7 @@ fn qsort<T>(v: &mut [T], lt: &impl Fn(&T, &T) -> bool) {
 /// how often each simproc rule fired.
 pub fn rewrite_rules_run(m: &mut PreProcessM<'_>) -> Res<bool> {
     use lean_containers::HashMapExt;
-    let bv_thms = lean_calls::lean::meta::sym::simp::theorems::get_theorems(
+    let bv_thms = crate::simp::theorems::sym_simp_extension_get_theorems(
         slean_core::rt::trace::MetaStack::meta_m_mut(m).inner_mut(),
         lean_calls::lean::meta::tactic::bv_decide::attr::BV_NORMALIZE_EXT.get(),
     )?;
@@ -271,8 +271,8 @@ pub fn rewrite_rules_run(m: &mut PreProcessM<'_>) -> Res<bool> {
                     slean_core::rt::trace::trace(m, META_TACTIC_BV.get(), move || {
                         MessageData::compose(
                             MessageData::compose(
-                                lean_calls::lean::message::of_name(rule),
-                                lean_calls::lean::message::string_to_message_data(
+                                slean_data::vocab::message::message_of_name(rule),
+                                slean_data::vocab::message_format::string_to_message_data_port(
                                     lean_obj::LString::new(": "),
                                 ),
                             ),
@@ -335,12 +335,12 @@ pub fn rewrite_rules_pass() -> lean_types::lean::meta::tactic::bv_decide::normal
 /// `rewriteRulesPass._lam_0 _`: the header of the simproc statistics trace,
 /// `m!"rewriteRules simproc statistics:"`.
 pub fn rewrite_rules_stats_header(_m: &mut PreProcessM<'_>, _unit: &Obj) -> Result<Obj, Obj> {
-    Ok(
-        lean_calls::lean::message::of_format(lean_types::init::data::format::basic::Format::text(
-            lean_obj::LString::new("rewriteRules simproc statistics:"),
-        ))
-        .into_obj(),
+    Ok(slean_data::vocab::message::message_of_format(
+        lean_types::init::data::format::basic::Format::text(lean_obj::LString::new(
+            "rewriteRules simproc statistics:",
+        )),
     )
+    .into_obj())
 }
 
 /// `rewriteRulesPass._lam_1 e`: the simp methods' `pre`, `simpControl e` with `done` cleared so

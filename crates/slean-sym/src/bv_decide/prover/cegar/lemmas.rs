@@ -95,12 +95,9 @@ fn process_new_hyps_body(d: &mut CegarM<'_>) -> Res<ProcessHypResult> {
         let l = d.inner_mut();
         // `LemmaM.resetLemmas`
         l.state().update(|s| s.with_lemmas(LArray::new()));
-        match lean_calls::lean::meta::tactic::bv_decide::reflect::sat_at_bv_logical::of(
-            l,
-            hyp.clone(),
-        )?
-        .get()
-        .cloned()
+        match crate::bv_decide::reflect::reify::entry_sat_of(l, hyp.clone())?
+            .get()
+            .cloned()
         {
             Some(reflected) => {
                 // `LemmaM.getLemmas`
@@ -110,10 +107,10 @@ fn process_new_hyps_body(d: &mut CegarM<'_>) -> Res<ProcessHypResult> {
             }
             None => {
                 let msg = MessageData::compose(
-                    lean_calls::lean::message::string_to_message_data(LString::new(
+                    slean_data::vocab::message_format::string_to_message_data_port(LString::new(
                         "Failed to reify CEGAR lemma ",
                     )),
-                    lean_calls::lean::message::of_expr(hyp.r#type().clone()),
+                    slean_data::vocab::message_format::of_expr_port(hyp.r#type().clone()),
                 );
                 return slean_meta::imports::throw_error_meta(d.meta_m_mut(), msg);
             }
@@ -124,11 +121,7 @@ fn process_new_hyps_body(d: &mut CegarM<'_>) -> Res<ProcessHypResult> {
     }
     let mut sat = d.with_state(|s| s.sat_expr().clone());
     for s in sats {
-        sat = lean_calls::lean::meta::tactic::bv_decide::reflect::sat_at_bv_logical::and(
-            d.inner_mut().inner_mut(),
-            sat,
-            s,
-        )?;
+        sat = crate::bv_decide::reflect::reify::entry_sat_and(d.inner_mut().inner_mut(), sat, s)?;
     }
     d.state().update(|s| s.with_sat_expr(sat));
     Ok(ProcessHypResult::NewHyps)

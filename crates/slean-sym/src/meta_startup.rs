@@ -105,7 +105,7 @@ fn is_enum_type_core(
 /// Normalize.Enums' `builtin_initialize registerReservedNamePredicate …`: its `initFn`.
 pub fn init_fn_bv_enums_reserved_name_predicate()
 -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
-    lean_calls::lean::resolve_name::register_reserved_name_predicate(
+    slean_env::resolve_name::register_reserved_name_predicate(
         lean_obj::Shared::new(lean_obj::Value::into_obj(bv_enums_predicate_pap())).into_inner(),
     )
 }
@@ -154,7 +154,7 @@ fn register_sym_simp_attr(
     descr: &str,
     r: &[&str],
 ) -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
-    lean_calls::lean::meta::sym::simp::attr::register_sym_simp_attr(
+    crate::simp::attr::entry_register_sym_simp_attr(
         lean_obj::Shared::new(slean_core::rt::names::name(attr)).into_inner(),
         lean_obj::Shared::new(lean_obj::LString::new(descr)).into_inner(),
         lean_obj::Shared::new(slean_core::rt::names::name(r)).into_inner(),
@@ -197,7 +197,7 @@ pub fn int_to_bit_vec_attr_add(
     use lean_types::lean::exception::ExceptionApi as _;
     for attr in ["int_toBitVec_meta", "int_toBitVec_sym"] {
         let env = slean_core::rt::core_m::CoreOps::env(c);
-        let imp = match lean_calls::lean::attributes::get_attribute_impl(
+        let imp = match slean_env::attributes::get_attribute_impl(
             env,
             slean_core::rt::names::name(&[attr]),
         )

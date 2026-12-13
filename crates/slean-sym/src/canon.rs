@@ -77,7 +77,7 @@ pub fn norm_of_nat_args_q(m: &mut MetaM<'_>, args: &[Expr]) -> Res<Option<Vec<Ex
     let mut args = args.to_vec();
     let mut modified = false;
     if is_const_of(args[1].get_app_fn(), OF_NAT.get()) {
-        if let Some(val) = lean_calls::lean::meta::lit_values::get_nat_value_q(m, &args[1])?
+        if let Some(val) = slean_meta::lit_values::exports::get_nat_value_q(m, &args[1])?
             .get()
             .cloned()
         {
@@ -86,13 +86,13 @@ pub fn norm_of_nat_args_q(m: &mut MetaM<'_>, args: &[Expr]) -> Res<Option<Vec<Ex
         }
     }
     let inst = args[2].clone();
-    if lean_calls::lean::meta::nat_inst_testers::is_inst_of_nat_nat(m, inst.clone())?
+    if slean_meta::inst_testers::exports::nat_s_is_inst_of_nat_nat(m, inst.clone())?
         && !is_const_of(&args[0], NAT.get())
     {
         args[0] = lean_calls::lean::expr::NAT_MK_TYPE.get().clone();
         return Ok(Some(args));
     }
-    if lean_calls::lean::meta::int_inst_testers::is_inst_of_nat_int(m, inst)?
+    if slean_meta::inst_testers::exports::int_s_is_inst_of_nat_int(m, inst)?
         && !is_const_of(&args[0], INT.get())
     {
         args[0] = lean_calls::lean::expr::INT_MK_TYPE.get().clone();
@@ -175,7 +175,7 @@ fn char_to_expr(v: &Nat) -> Expr {
 
 /// `normNumLit?.bitVecOfNatForm e`.
 fn bit_vec_of_nat_form(m: &mut MetaM<'_>, e: &Expr) -> Res<Option<Expr>> {
-    let r = lean_calls::lean::meta::lit_values::get_bit_vec_value_q(m, e.clone())?;
+    let r = slean_meta::lit_values::exports::get_bit_vec_value_q_e(m, e.clone())?;
     let Some(sig) = r.get() else {
         return Ok(None);
     };
@@ -183,7 +183,7 @@ fn bit_vec_of_nat_form(m: &mut MetaM<'_>, e: &Expr) -> Res<Option<Expr>> {
     // A `BitVec w` is its `Nat` at run time.
     let v = Nat::from_obj(sig.snd().clone());
     let ty = Expr::app(mk_const0(BITVEC.get()), mk_nat_lit(w));
-    Ok(Some(lean_calls::lean::meta::app_builder::mk_numeral(
+    Ok(Some(slean_meta::app_builder::exports::mk_numeral(
         m, ty, v,
     )?))
 }
@@ -305,7 +305,7 @@ pub fn should_canon(
             return Ok(ShouldCanonResult::Visit);
         } else if pinfo.binder_info() == BinderInfo::Implicit {
             return Ok(
-                if lean_calls::lean::meta::infer_type::is_type_former(m, arg.clone())? {
+                if slean_meta::infer_type::exports::is_type_former(m, arg.clone())? {
                     ShouldCanonResult::CanonType
                 } else {
                     ShouldCanonResult::CanonImplicit
@@ -315,7 +315,7 @@ pub fn should_canon(
     }
     if slean_meta::infer_type::is_prop(m, arg)? {
         Ok(ShouldCanonResult::Visit)
-    } else if lean_calls::lean::meta::infer_type::is_type_former(m, arg.clone())? {
+    } else if slean_meta::infer_type::exports::is_type_former(m, arg.clone())? {
         Ok(ShouldCanonResult::CanonType)
     } else {
         Ok(ShouldCanonResult::Visit)
@@ -341,14 +341,14 @@ fn reduce_proj_fn_q(
     if info.from_class() {
         return Ok(None);
     }
-    let Some(e) = lean_calls::lean::meta::whnf::unfold_definition_q(meta(s), e.clone(), false)?
+    let Some(e) = slean_meta::whnf::exports::unfold_definition_q(meta(s), e.clone(), false)?
         .get()
         .cloned()
     else {
         return Ok(None);
     };
     let f = e.get_app_fn().clone();
-    match lean_calls::lean::meta::whnf::reduce_proj_q(meta(s), f)?.get() {
+    match slean_meta::whnf::exports::reduce_proj_q(meta(s), f)?.get() {
         Some(f) => Ok(Some(slean_meta::imports::mk_app_n(
             f.clone(),
             &LArray::from_vec(e.get_app_args().to_vec()),
@@ -404,10 +404,7 @@ pub fn canon(s: &mut SymM<'_>, it: bool, e: &Expr) -> Res<Expr> {
         ExprView::Proj { .. } => with_caching(s, it, e, |s| canon_proj(s, it, e)),
         ExprView::Mdata { expr, .. } => {
             let b = canon(s, it, expr)?;
-            Ok(lean_calls::lean::expr::update_m_data_bang_impl(
-                e.clone(),
-                b,
-            ))
+            Ok(slean_data::vocab::expr_odb::more_entries::update_mdata_bang_impl(e.clone(), b))
         }
         _ => Ok(e.clone()),
     }
@@ -662,7 +659,14 @@ fn canon_let(s: &mut SymM<'_>, it: bool, fvars: Vec<Expr>, e: &Expr) -> Res<Expr
             let xs = LArray::from_vec(fvars);
             let b = lean_calls::lean::expr::instantiate_rev(e, &xs);
             let b = canon(s, it, &b)?;
-            lean_calls::lean::meta::basic::mk_let_f_vars(meta(s), &xs, b, true, false, 1)
+            slean_meta::binding::exports::mk_let_fvars(
+                meta(s),
+                &xs,
+                b,
+                true,
+                false,
+                lean_types::lean::expr::BinderInfo::from_repr(1),
+            )
         }
     }
 }
@@ -698,7 +702,8 @@ fn canon_app_default(s: &mut SymM<'_>, it: bool, e: &Expr) -> Res<Expr> {
         f = f2;
         modified = true;
     }
-    let info = lean_calls::lean::meta::fun_info::get_fun_info(meta(s), f.clone(), LOption::none())?;
+    let info =
+        slean_meta::fun_info::exports::get_fun_info_ported(meta(s), f.clone(), LOption::none())?;
     let pinfos = info.param_info().clone();
     for i in 0..args.len() {
         let arg = args[i].clone();
@@ -841,14 +846,14 @@ fn canon_app_and_post(s: &mut SymM<'_>, it: bool, e: &Expr) -> Res<Expr> {
 /// `canon.canonMatch e`.
 fn canon_match(s: &mut SymM<'_>, it: bool, e: &Expr) -> Res<Expr> {
     if let ReduceMatcherResultView::Reduced { val } =
-        lean_calls::lean::meta::whnf::reduce_matcher_q(meta(s), e)?.view()
+        slean_meta::whnf::exports::reduce_matcher_q(meta(s), e)?.view()
     {
         let v = val.clone();
         return canon(s, it, &v);
     }
     let e = canon_app_default(s, it, e)?;
     if let ReduceMatcherResultView::Reduced { val } =
-        lean_calls::lean::meta::whnf::reduce_matcher_q(meta(s), &e)?.view()
+        slean_meta::whnf::exports::reduce_matcher_q(meta(s), &e)?.view()
     {
         let v = val.clone();
         return canon(s, it, &v);
@@ -886,9 +891,9 @@ fn canon_app(s: &mut SymM<'_>, it: bool, e: &Expr) -> Res<Expr> {
 fn canon_proj(s: &mut SymM<'_>, it: bool, e: &Expr) -> Res<Expr> {
     let pe = lean_calls::lean::expr::proj_expr_bang(e);
     let pe2 = canon(s, it, &pe)?;
-    let e = lean_calls::lean::expr::update_proj_bang_impl(e.clone(), pe2);
+    let e = slean_data::vocab::expr_odb::more_entries::update_proj_bang_impl(e.clone(), pe2);
     Ok(
-        lean_calls::lean::meta::whnf::reduce_proj_q(meta(s), e.clone())?
+        slean_meta::whnf::exports::reduce_proj_q(meta(s), e.clone())?
             .get()
             .cloned()
             .unwrap_or(e),

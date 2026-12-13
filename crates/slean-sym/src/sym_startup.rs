@@ -77,7 +77,7 @@ pub fn init_fn_canon() -> Result<Obj, IoError> {
         &["Lean", "Meta", "Sym", "Canon", "initFn"],
         1925315962,
     );
-    lean_calls::lean::util::trace::register_trace_class(SYM_DEBUG_CANON.get().clone(), false, r)
+    slean_data::util::trace::register_trace_class(SYM_DEBUG_CANON.get().clone(), false, r)
 }
 
 /// `builtin_initialize registerTraceClass `sym.simp.debug.cache` (`Simp/Main.lean`): its
@@ -88,11 +88,7 @@ pub fn init_fn_simp_main() -> Result<Obj, IoError> {
         &["Lean", "Meta", "Sym", "Simp", "initFn"],
         2936340881,
     );
-    lean_calls::lean::util::trace::register_trace_class(
-        SYM_SIMP_DEBUG_CACHE.get().clone(),
-        false,
-        r,
-    )
+    slean_data::util::trace::register_trace_class(SYM_SIMP_DEBUG_CACHE.get().clone(), false, r)
 }
 
 /// `builtin_initialize symSimpExtension : SymSimpExtension ← registerSymSimpAttr `sym_simp
@@ -162,7 +158,7 @@ pub fn init_fn_simp_variant_extension() -> Result<Obj, IoError> {
 
 fn register_simple_scoped(descr: Obj) -> Result<Obj, IoError> {
     use lean_types::lean::scoped_env_extension::SimpleScopedEnvExtensionDescr;
-    lean_calls::lean::scoped_env_extension::register_simple_scoped_env_extension(
+    slean_env::scoped_env_extension::register_simple_scoped_env_extension(
         SimpleScopedEnvExtensionDescr::<Obj, Obj>::from_obj(Shared::new(descr).into_inner()),
     )
 }

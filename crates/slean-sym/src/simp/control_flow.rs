@@ -137,7 +137,7 @@ pub fn simp_ite(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
                     Ok(SResult::step(b, p, false, cd))
                 } else {
                     let ty = Expr::app(mk_const(DECIDABLE.get(), vec![]), c2.clone());
-                    let r = lean_calls::lean::meta::synth_instance::try_synth_instance(
+                    let r = slean_meta::synth_instance::exports::try_synth_instance(
                         meta(d),
                         ty,
                         lean_types::Option::none(),
@@ -204,7 +204,7 @@ pub fn simp_dite(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
             } => {
                 let (c2, h) = (c2.clone(), h.clone());
                 if is_true_expr(sym(d), &c2)? {
-                    let hc = lean_calls::lean::meta::app_builder::mk_of_eq_true_core(
+                    let hc = slean_meta::app_builder::exports::mk_of_eq_true_core_e(
                         c.clone(),
                         h.clone(),
                     );
@@ -216,7 +216,7 @@ pub fn simp_dite(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
                     );
                     Ok(SResult::step(a2, p, false, cd))
                 } else if is_false_expr(sym(d), &c2)? {
-                    let hc = lean_calls::lean::meta::app_builder::mk_of_eq_false_core(
+                    let hc = slean_meta::app_builder::exports::mk_of_eq_false_core_e(
                         c.clone(),
                         h.clone(),
                     );
@@ -229,7 +229,7 @@ pub fn simp_dite(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
                     Ok(SResult::step(b2, p, false, cd))
                 } else {
                     let ty = Expr::app(mk_const(DECIDABLE.get(), vec![]), c2.clone());
-                    let r = lean_calls::lean::meta::synth_instance::try_synth_instance(
+                    let r = slean_meta::synth_instance::exports::try_synth_instance(
                         meta(d),
                         ty,
                         lean_types::Option::none(),

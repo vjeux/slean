@@ -96,7 +96,7 @@ pub fn is_potential_type_analysis_type(
         return Ok(true);
     }
     let env = m.env();
-    if !cfg.structures() || !lean_calls::lean::structure::is_structure(env, decl_name.clone()) {
+    if !cfg.structures() || !slean_env::structure::is_structure(env, decl_name.clone()) {
         return Ok(false);
     }
     let info = get_const_info(m, decl_name.clone())?;
@@ -133,7 +133,10 @@ pub fn elab_bv_decide_types(
             )?;
         if !is_potential_type_analysis_type(m, cfg, &decl_name)? {
             let msg = MessageData::compose(
-                MessageData::compose(of_str("`"), lean_calls::lean::message::of_name(decl_name)),
+                MessageData::compose(
+                    of_str("`"),
+                    slean_data::vocab::message::message_of_name(decl_name),
+                ),
                 of_str(
                     "` cannot be used in a `types` clause, only non-recursive structures and enum inductives are supported",
                 ),

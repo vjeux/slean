@@ -83,7 +83,14 @@ pub fn rewrite_with(d: &mut DSimpM<'_>, thm: &Theorem, e: &Expr) -> Res<DResult>
         if is_same_expr(e, &e2) {
             return Ok(DResult::rfl(false));
         }
-        if thm.perm() && !lean_calls::lean::meta::ac_lt::ac_lt(meta(d), e2.clone(), e.clone(), 2)? {
+        if thm.perm()
+            && !slean_meta::ac_lt::exports::ac_lt(
+                meta(d),
+                e2.clone(),
+                e.clone(),
+                lean_types::lean::meta::ac_lt::ReduceMode::from_repr(2),
+            )?
+        {
             return Ok(DResult::rfl(false));
         }
         Ok(DResult::step(e2, false))
@@ -98,7 +105,7 @@ fn rewrite_over_applied(
     e: &Expr,
     num_extra: usize,
 ) -> Res<DResult> {
-    let f = lean_calls::lean::expr::get_bounded_app_fn(Nat::from_u64(num_extra as u64), e);
+    let f = slean_data::vocab::expr::get_bounded_app_fn(Nat::from_u64(num_extra as u64), e);
     let r = rewrite_with(d, thm, &f)?;
     let ResultView::Step { e_prime: f2, .. } = r.view() else {
         return Ok(DResult::rfl(false));
@@ -179,12 +186,13 @@ pub fn decls_add(
     use lean_types::lean::meta::sym::simp::theorems::DeclTheoremNamesApi;
     let info = slean_core::rt::monad_env::get_async_const_info(m, decl_name.clone(), false)?;
     let ty = info.sig().get().r#type().clone();
-    if lean_calls::lean::meta::infer_type::is_prop(m, ty)? {
+    if slean_meta::infer_type::exports::is_prop(m, ty)? {
         if !is_rfl_theorem(m.inner_mut(), decl_name.clone())? {
             let msg = slean_core::m!(
                 "cannot use `",
                 slean_core::rt::message::MessageData::from_obj(
-                    lean_calls::lean::message::of_const_name(decl_name.clone(), false).into_obj()
+                    slean_data::vocab::message_format::of_const_name_port(decl_name.clone(), false)
+                        .into_obj()
                 ),
                 "` as a dsimp theorem, it is not proved by `rfl`"
             );

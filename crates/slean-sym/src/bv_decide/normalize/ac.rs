@@ -75,7 +75,7 @@ pub fn mk_inst_hmul(w: &Expr) -> Expr {
 pub fn mk_bit_vec_lit(w: &Expr, n: &Nat) -> Expr {
     app(
         c(BITVEC_OF_NAT.get()),
-        &[w, &lean_calls::lean::expr::mk_nat_lit(n.clone())],
+        &[w, &slean_data::vocab::expr::mk_nat_lit(n.clone())],
     )
 }
 
@@ -260,7 +260,7 @@ fn merge(op: &Op, a: Option<Expr>, b: Option<Expr>) -> Option<Expr> {
 /// `proveEqualityByAC x y`: `x = y` by `ac_rfl`.
 pub fn prove_equality_by_ac(m: &mut MetaM<'_>, x: &Expr, y: &Expr) -> Res<Expr> {
     use slean_meta::basic::MetaOps;
-    let expected = lean_calls::lean::meta::app_builder::mk_eq(m, x.clone(), y.clone())?;
+    let expected = slean_meta::app_builder::exports::mk_eq(m, x.clone(), y.clone())?;
     let proof = slean_meta::imports::mk_fresh_expr_mvar(
         m,
         Some(expected),
@@ -370,7 +370,7 @@ fn bv_ac_nfpost_core(d: &mut SimpM<'_>, e: &Expr) -> Res<R> {
         trace(d, META_TACTIC_BV.get(), || {
             of_str("bv_ac_nf ✅️ found `BEq.beq`.")
         })?;
-        let u = lean_calls::lean::meta::dec_level::get_dec_level(d.meta_m_mut(), ty.clone())?;
+        let u = slean_meta::dec_level::exports::get_dec_level(d.meta_m_mut(), ty.clone())?;
         let p = app(cl(BEQ_BEQ.get(), &[u]), &[&ty, &inst]);
         return canonicalize_with_sharing(d, &p, &lhs, &rhs);
     }
@@ -379,7 +379,7 @@ fn bv_ac_nfpost_core(d: &mut SimpM<'_>, e: &Expr) -> Res<R> {
         trace(d, META_TACTIC_BV.get(), || {
             of_str("bv_ac_nf ✅️ found `Eq`.")
         })?;
-        let u = lean_calls::lean::meta::infer_type::get_level(d.meta_m_mut(), ty.clone())?;
+        let u = slean_meta::infer_type::exports::get_level(d.meta_m_mut(), ty.clone())?;
         let p = Expr::app(cl(EQ.get(), &[u]), ty);
         return canonicalize_with_sharing(d, &p, &lhs, &rhs);
     }

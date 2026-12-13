@@ -26,7 +26,7 @@ name! {
 
 /// `e.isTrue` (after `cleanupAnnotations`).
 fn is_true(e: &Expr) -> bool {
-    let e = lean_calls::lean::expr::cleanup_annotations(e.clone());
+    let e = slean_data::vocab::expr2::cleanup_annotations(e.clone());
     matches!(e.view(), ExprView::Const { decl_name, .. } if decl_name == TRUE.get())
 }
 

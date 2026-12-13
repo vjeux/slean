@@ -310,8 +310,8 @@ pub fn add_function_congruence_lemma(
     mask: &LArray<lean_types::Boxed<bool>>,
     pattern: &Expr,
 ) -> Res<()> {
-    let lhs_args = lean_calls::lean::expr::get_app_args(lhs.clone());
-    let rhs_args = lean_calls::lean::expr::get_app_args(rhs.clone());
+    let lhs_args = slean_data::vocab::expr::get_app_args(lhs.clone());
+    let rhs_args = slean_data::vocab::expr::get_app_args(rhs.clone());
     let mut congr_lemma = get_congr_lemma_for_pattern(d, pattern)?;
     for ((l, r), m) in lhs_args.iter().zip(rhs_args.iter()).zip(mask.iter()) {
         if !m.view() {
@@ -325,8 +325,10 @@ pub fn add_function_congruence_lemma(
         let stmt = congr_statement.clone();
         slean_core::rt::trace::trace(d, &name("Meta.Tactic.bv.uf"), move || {
             MessageData::compose(
-                lean_calls::lean::message::string_to_message_data(LString::new("new lemma: ")),
-                lean_calls::lean::message::of_expr(stmt),
+                slean_data::vocab::message_format::string_to_message_data_port(LString::new(
+                    "new lemma: ",
+                )),
+                slean_data::vocab::message_format::of_expr_port(stmt),
             )
         })?;
     }
@@ -454,9 +456,11 @@ pub fn check_uf(d: &mut CegarM<'_>, cex: &CounterExample) -> Res<bool> {
         &cls,
         slean_core::rt::trace::bool_trace_result,
         |_, _| {
-            Ok(lean_calls::lean::message::string_to_message_data(
-                LString::new("UF conflict detection"),
-            ))
+            Ok(
+                slean_data::vocab::message_format::string_to_message_data_port(LString::new(
+                    "UF conflict detection",
+                )),
+            )
         },
         |d| check_uf_body(d, cex),
         true,
@@ -488,7 +492,7 @@ fn check_uf_body(d: &mut CegarM<'_>, cex: &CounterExample) -> Res<bool> {
         let args = eval_args(
             d,
             cex,
-            &lean_calls::lean::expr::get_app_args(fun_expr.clone()),
+            &slean_data::vocab::expr::get_app_args(fun_expr.clone()),
             mask,
         )?;
         let key = if fun_atom.is_bool_atom() {
@@ -513,22 +517,22 @@ fn check_uf_body(d: &mut CegarM<'_>, cex: &CounterExample) -> Res<bool> {
                         MessageData::compose(
                             MessageData::compose(
                                 MessageData::compose(
-                                    lean_calls::lean::message::string_to_message_data(
+                                    slean_data::vocab::message_format::string_to_message_data_port(
                                         LString::new("Checking: "),
                                     ),
-                                    lean_calls::lean::message::of_expr(f),
+                                    slean_data::vocab::message_format::of_expr_port(f),
                                 ),
-                                lean_calls::lean::message::string_to_message_data(LString::new(
-                                    ", value: ",
-                                )),
+                                slean_data::vocab::message_format::string_to_message_data_port(
+                                    LString::new(", value: "),
+                                ),
                             ),
                             slean_core::rt::message::of_text_string(bv),
                         ),
-                        lean_calls::lean::message::string_to_message_data(LString::new(
-                            ", pattern: ",
-                        )),
+                        slean_data::vocab::message_format::string_to_message_data_port(
+                            LString::new(", pattern: "),
+                        ),
                     ),
-                    lean_calls::lean::message::of_expr(p),
+                    slean_data::vocab::message_format::of_expr_port(p),
                 )
             })?;
         }
@@ -554,16 +558,16 @@ fn check_uf_body(d: &mut CegarM<'_>, cex: &CounterExample) -> Res<bool> {
                         MessageData::compose(
                             MessageData::compose(
                                 MessageData::compose(
-                                    lean_calls::lean::message::string_to_message_data(
+                                    slean_data::vocab::message_format::string_to_message_data_port(
                                         LString::new("Detected UF conflict on: "),
                                     ),
-                                    lean_calls::lean::message::of_expr(f),
+                                    slean_data::vocab::message_format::of_expr_port(f),
                                 ),
-                                lean_calls::lean::message::string_to_message_data(LString::new(
-                                    " vs ",
-                                )),
+                                slean_data::vocab::message_format::string_to_message_data_port(
+                                    LString::new(" vs "),
+                                ),
                             ),
-                            lean_calls::lean::message::of_expr(c),
+                            slean_data::vocab::message_format::of_expr_port(c),
                         )
                     })?;
                 }

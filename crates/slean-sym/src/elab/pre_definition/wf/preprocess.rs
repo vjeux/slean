@@ -26,7 +26,7 @@ pub fn is_wf_param_q(e: &Expr) -> Option<Expr> {
 
 /// `mkWfParam e`: `wfParam e`.
 pub fn mk_wf_param(m: &mut MetaM<'_>, e: &Expr) -> Res<Expr> {
-    lean_calls::lean::meta::app_builder::mk_app_m(
+    slean_meta::app_builder::exports::mk_app_m(
         m,
         WF_PARAM.get().clone(),
         LArray::from_vec(vec![e.clone()]),
@@ -80,10 +80,10 @@ pub fn process_param_let(m: &mut MetaM<'_>, e: &Expr) -> Res<Expr> {
     let (t, v, b) = (r#type.clone(), value.clone(), body.clone());
     if let Some(v2) = is_wf_param_q(&v) {
         if slean_meta::infer_type::is_prop(m, &t)? {
-            let e2 = lean_calls::lean::expr::update_let_e_bang(e.clone(), t, v2, b);
+            let e2 = slean_data::vocab::expr3::update_let_e_bang(e.clone(), t, v2, b);
             return process_param_let(m, &e2);
         }
-        let u = lean_calls::lean::meta::infer_type::get_level(m, t.clone())?;
+        let u = slean_meta::infer_type::exports::get_level(m, t.clone())?;
         let wf = Expr::app(
             Expr::app(
                 Expr::r#const(
@@ -95,7 +95,7 @@ pub fn process_param_let(m: &mut MetaM<'_>, e: &Expr) -> Res<Expr> {
             Expr::bvar(Nat::small(0)),
         );
         let b2 = lean_calls::lean::expr::instantiate1(&b, &wf);
-        let e2 = lean_calls::lean::expr::update_let_e_bang(e.clone(), t, v2, b2);
+        let e2 = slean_data::vocab::expr3::update_let_e_bang(e.clone(), t, v2, b2);
         return process_param_let(m, &e2);
     }
     let num = num_lets_with_value_not_is_wf_param(e, &Nat::small(0));
@@ -118,13 +118,13 @@ pub fn process_param_let(m: &mut MetaM<'_>, e: &Expr) -> Res<Expr> {
         false,
         |m, xs, b| {
             let b2 = process_param_let(m, &b)?;
-            lean_calls::lean::meta::basic::mk_let_f_vars(
+            slean_meta::binding::exports::mk_let_fvars(
                 m,
                 &LArray::from_vec(xs.to_vec()),
                 b2,
                 false,
                 false,
-                lean_types::lean::expr::BinderInfo::Implicit as u8,
+                lean_types::lean::expr::BinderInfo::Implicit,
             )
         },
     )
@@ -253,7 +253,7 @@ fn non_prop_have_to_let(m: &mut MetaM<'_>, e: &Expr) -> Res<Expr> {
                             }
                             _ => decl.clone(),
                         };
-                        lctx2 = lean_calls::lean::local_context::add_decl(lctx2, decl2);
+                        lctx2 = slean_data::vocab::local_context::add_decl(lctx2, decl2);
                     }
                     m.with_lctx(lctx2, |m| {
                         slean_meta::binding::exports::mk_let_fvars(
@@ -281,11 +281,11 @@ pub fn preprocess(
     e: Expr,
 ) -> Res<lean_types::lean::meta::tactic::simp::types::Result> {
     use lean_types::lean::meta::tactic::simp::types::{Result as SimpResult, ResultApi};
-    let opts = lean_calls::lean::core_m::checked_options(m.inner().ctx());
+    let opts = slean_env::core_m_ops::checked_options(m.inner().ctx());
     if !slean_core::rt::options::get_bool(&opts, WF_PREPROCESS.get(), true) {
         return Ok(SimpResult::mk(e, lean_types::Option::none(), true));
     }
-    let e = lean_calls::lean::meta::let_to_have::let_to_have(m, e)?;
+    let e = slean_meta::let_to_have::exports::let_to_have(m, e)?;
     slean_meta::imports::lambda_telescope_imp(
         m,
         e.clone(),
@@ -300,7 +300,7 @@ pub fn preprocess(
             for x in xs {
                 xs2.push(mk_wf_param(m, x)?);
             }
-            let e1 = lean_calls::lean::expr::beta(e.clone(), LArray::from_vec(xs2));
+            let e1 = slean_data::vocab::expr2::beta(e.clone(), LArray::from_vec(xs2));
             use lean_calls::lean::meta::tactic::simp::simproc::simprocs_add;
             let sp = lean_calls::lean::meta::tactic::simp::types::INST_INHABITED_SIMPROCS_DEFAULT
                 .get()
@@ -330,10 +330,10 @@ pub fn preprocess(
                 &mut |_, e| {
                     let f = lean_calls::lean::expr::get_app_fn(e);
                     if lean_calls::lean::expr::is_const_of(&f, WF_PARAM.get()) {
-                        let args = lean_calls::lean::expr::get_app_args(e.clone());
+                        let args = slean_data::vocab::expr::get_app_args(e.clone());
                         if args.len() >= 2 {
                             let rest: Vec<Expr> = args.iter().skip(2).cloned().collect();
-                            let r = lean_calls::lean::expr::mk_app_n(
+                            let r = slean_data::vocab::expr::mk_app_n(
                                 args.get(1).cloned().unwrap_or_else(|| e.clone()),
                                 &LArray::from_vec(rest),
                             );
@@ -447,7 +447,7 @@ pub mod simprocs {
                 for x in xs {
                     xs2.push(mk_wf_param(m, x)?);
                 }
-                let body2 = lean_calls::lean::expr::replace_f_vars(
+                let body2 = slean_data::vocab::expr2::replace_fvars(
                     &body,
                     &LArray::from_vec(xs.to_vec()),
                     &LArray::from_vec(xs2),

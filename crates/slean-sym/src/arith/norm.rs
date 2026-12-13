@@ -319,7 +319,7 @@ crate::name! {
 }
 
 fn mk_expected_prop_hint(h: Expr, p: Expr) -> Expr {
-    lean_calls::lean::meta::app_builder::mk_expected_prop_hint(h, p)
+    slean_meta::app_builder::exports::mk_expected_prop_hint_e(h, p)
 }
 
 /// `mkApp3 (mkConst ``Eq [u.succ]) type a b`.
@@ -847,7 +847,7 @@ pub fn mk_context(
     zero: &Expr,
     vars: &[Expr],
 ) -> Res<Expr> {
-    let u = lean_calls::lean::meta::dec_level::get_dec_level(m, ty.clone())?;
+    let u = slean_meta::dec_level::exports::get_dec_level(m, ty.clone())?;
     let leaf = cl(RARRAY_LEAF.get(), &[&u]);
     let branch = cl(RARRAY_BRANCH.get(), &[&u]);
     // `RArray.ofFn (vars[·])`, then `RArray.toExpr type id`.
@@ -1046,7 +1046,7 @@ pub fn normalize_dvd_core(
     let c = poly_const(p);
     let q = div_mon_coeffs(&g, p);
     let nc = get_nat_cast_fn(d)?;
-    let zero = Expr::app(nc, lean_calls::lean::expr::mk_nat_lit(Nat::small(0)));
+    let zero = Expr::app(nc, slean_data::vocab::expr::mk_nat_lit(Nat::small(0)));
     let ctx = mk_context(nsym(d).inner_mut(), ring.r#type(), &zero, vars)?;
     let gi = Int::of_nat(&g);
     let eager = lean_calls::lean::expr::EAGER_REFL_BOOL_TRUE.get().clone();
@@ -1066,7 +1066,7 @@ pub fn normalize_dvd_core(
         let e2 = crate::sym_m::get_false_expr(nsym(d))?;
         return Ok(CoreResult::step(
             e2.clone(),
-            mk_expected_prop_hint(h, lean_calls::lean::expr::mk_prop_eq(e1.clone(), e2)),
+            mk_expected_prop_hint(h, slean_data::vocab::expr3::mk_prop_eq(e1.clone(), e2)),
         ));
     }
     let k2 = k.ediv(&gi);
@@ -1078,7 +1078,7 @@ pub fn normalize_dvd_core(
         nsym(d),
         app(
             dvd_fn.clone(),
-            &[&lean_calls::lean::expr::mk_int_lit(&k2), &xe],
+            &[&slean_data::vocab::expr3::mk_int_lit(&k2), &xe],
         ),
     )?;
     if crate::expr_ptr::is_same_expr(&e2, e1) {
@@ -1100,7 +1100,7 @@ pub fn normalize_dvd_core(
     );
     Ok(CoreResult::step(
         e2.clone(),
-        mk_expected_prop_hint(h, lean_calls::lean::expr::mk_prop_eq(e1.clone(), e2)),
+        mk_expected_prop_hint(h, slean_data::vocab::expr3::mk_prop_eq(e1.clone(), e2)),
     ))
 }
 
@@ -1377,8 +1377,8 @@ fn nat_pairs_to_expr(l: &[(Nat, Nat)]) -> Expr {
             &[
                 &nat,
                 &nat,
-                &lean_calls::lean::expr::mk_nat_lit(a.clone()),
-                &lean_calls::lean::expr::mk_nat_lit(b.clone()),
+                &slean_data::vocab::expr::mk_nat_lit(a.clone()),
+                &slean_data::vocab::expr::mk_nat_lit(b.clone()),
             ],
         );
         app(cons.clone(), &[&p, &acc])
@@ -1432,8 +1432,8 @@ pub fn mk_inv_atoms_ok(
                 r.r#type(),
                 r.ring_inst(),
                 ctx,
-                &lean_calls::lean::expr::mk_nat_lit(y.clone()),
-                &lean_calls::lean::expr::mk_nat_lit(x.clone()),
+                &slean_data::vocab::expr::mk_nat_lit(y.clone()),
+                &slean_data::vocab::expr::mk_nat_lit(x.clone()),
                 &nat_pairs_to_expr(&inv_atoms_list(rest)),
                 &hxy,
                 &go(r, u, fi, ctx, vars, rest),
@@ -1645,7 +1645,7 @@ pub fn mk_certificate(
     use crate::arith::poly::poly_to_expr;
     use crate::arith::to_expr::of_ring_expr;
     let kind = get_kind(d);
-    let nat0 = || lean_calls::lean::expr::mk_nat_lit(Nat::small(0));
+    let nat0 = || slean_data::vocab::expr::mk_nat_lit(Nat::small(0));
     let (ty, u, inst, char_q, zero) = match kind.view() {
         KindView::CommRing { .. } => {
             let ring = get_comm_ring(d)?;
@@ -1760,7 +1760,7 @@ pub fn mk_certificate(
                 cl(EQ_OF_TO_POLY_C.get(), &[&u]),
                 &[
                     &ty,
-                    &lean_calls::lean::expr::mk_nat_lit(c.clone()),
+                    &slean_data::vocab::expr::mk_nat_lit(c.clone()),
                     &inst,
                     ci,
                 ],
@@ -1770,7 +1770,7 @@ pub fn mk_certificate(
                 cl(EQ_OF_TO_POLY_C_NC.get(), &[&u]),
                 &[
                     &ty,
-                    &lean_calls::lean::expr::mk_nat_lit(c.clone()),
+                    &slean_data::vocab::expr::mk_nat_lit(c.clone()),
                     &inst,
                     ci,
                 ],
@@ -1840,7 +1840,7 @@ pub fn normalize_rel_core(
     let kind = get_kind(d);
     let budget = d.ctx().poly_cfg().clone();
     let eager = lean_calls::lean::expr::EAGER_REFL_BOOL_TRUE.get().clone();
-    let prop_eq = |a: &Expr, b: &Expr| lean_calls::lean::expr::mk_prop_eq(a.clone(), b.clone());
+    let prop_eq = |a: &Expr, b: &Expr| slean_data::vocab::expr3::mk_prop_eq(a.clone(), b.clone());
     let order = || -> lean_types::lean::meta::sym::arith::types::Order {
         match order_q {
             Some(o) => o.clone(),
@@ -1941,7 +1941,7 @@ pub fn normalize_rel_core(
                 if rel == eq && c.emod(&ki) != Int::from_i64(0) {
                     let z = Expr::app(
                         get_nat_cast_fn(d)?,
-                        lean_calls::lean::expr::mk_nat_lit(Nat::small(0)),
+                        slean_data::vocab::expr::mk_nat_lit(Nat::small(0)),
                     );
                     let ctx = mk_context(nsym(d).inner_mut(), ring.r#type(), &z, vars)?;
                     let h = app(
@@ -2069,7 +2069,7 @@ pub fn normalize_rel_core(
         }
         let z = Expr::app(
             get_nat_cast_fn(d)?,
-            lean_calls::lean::expr::mk_nat_lit(Nat::small(0)),
+            slean_data::vocab::expr::mk_nat_lit(Nat::small(0)),
         );
         let ctx = mk_context(nsym(d).inner_mut(), ring.r#type(), &z, vars)?;
         let hoka = if ainvs.is_empty() {
@@ -2115,7 +2115,7 @@ pub fn normalize_rel_core(
             });
             let h = app(
                 cl(EQ_NORM_MUL_C.get(), &[&u]),
-                &[&ty, &lean_calls::lean::expr::mk_nat_lit(c), &inst, &ci],
+                &[&ty, &slean_data::vocab::expr::mk_nat_lit(c), &inst, &ci],
             );
             app(
                 h,
@@ -2137,7 +2137,7 @@ pub fn normalize_rel_core(
                     cl(name, &[&u]),
                     &[
                         &ty,
-                        &lean_calls::lean::expr::mk_nat_lit(c.clone()),
+                        &slean_data::vocab::expr::mk_nat_lit(c.clone()),
                         &inst,
                         ci,
                     ],
@@ -2436,7 +2436,7 @@ fn normalize_rel_core_semiring(
     }
     let z = Expr::app(
         get_nat_cast_fn_p(d)?,
-        lean_calls::lean::expr::mk_nat_lit(Nat::small(0)),
+        slean_data::vocab::expr::mk_nat_lit(Nat::small(0)),
     );
     let ctx = mk_context(nsym(d).inner_mut(), &ty, &z, vars)?;
     let eager = lean_calls::lean::expr::EAGER_REFL_BOOL_TRUE.get().clone();
@@ -2514,7 +2514,7 @@ fn normalize_rel_core_semiring(
     let ecc = share(nsym(d), dc)?;
     let h_cancel = mk_expected_prop_hint(
         mk_prop_ext(&ec, &e2, &mk_iff(&el, &er, &ecc, &cancel)),
-        lean_calls::lean::expr::mk_prop_eq(ec.clone(), e2.clone()),
+        slean_data::vocab::expr3::mk_prop_eq(ec.clone(), e2.clone()),
     );
     match rel1.view() {
         lean_types::lean::meta::sym::simp::simp_m::ResultView::Rfl { .. } => {

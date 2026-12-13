@@ -32,9 +32,7 @@ fn of_goal(g: &MVarId) -> MessageData {
 
 /// `e.eq?`: the type and sides of an equation.
 fn eq_q(e: &Expr) -> Option<(Expr, Expr, Expr)> {
-    let p = lean_calls::lean::util::recognizers::eq_q(e)
-        .get()
-        .cloned()?;
+    let p = slean_data::util::recognizers::eq_q(e).get().cloned()?;
     let (t, rest) = (p.fst().clone(), p.snd().clone());
     Some((t, rest.fst().clone(), rest.snd().clone()))
 }
@@ -57,7 +55,7 @@ pub fn find_brec_on_lhs(m: &mut MetaM<'_>, goal: &Expr) -> Res<(Expr, Expr)> {
         return throw(m, c(of_str("goal not an equality"), indent_expr(goal)));
     };
     find_go(m, &lhs, &mut |m, brec_on_app, x, ctx| {
-        let eq = lean_calls::lean::meta::app_builder::mk_eq(m, ctx, rhs.clone())?;
+        let eq = slean_meta::app_builder::exports::mk_eq(m, ctx, rhs.clone())?;
         let lam = mk_lambda_fvars(m, &[x.clone()], eq)?;
         Ok((brec_on_app.clone(), lam))
     })
@@ -137,7 +135,7 @@ pub fn delta_rhs_q(m: &mut MetaM<'_>, mvar_id: &MVarId, decl_name: &Name) -> Res
         .cloned() else {
             return Ok(None);
         };
-        let eq = lean_calls::lean::meta::app_builder::mk_eq(m, lhs, rhs)?;
+        let eq = slean_meta::app_builder::exports::mk_eq(m, lhs, rhs)?;
         Ok(Some(
             lean_calls::lean::meta::tactic::replace::replace_target_def_eq(m, mvar_id.clone(), eq)?,
         ))
@@ -177,7 +175,10 @@ pub fn mk_proof(m: &mut MetaM<'_>, decl_name: &Name, ty: &Expr) -> Res<Expr> {
                 let msg = c(
                     c(
                         of_str("failed to generate equational theorem for `"),
-                        lean_calls::lean::message::of_const_name(decl_name.clone(), false),
+                        slean_data::vocab::message_format::of_const_name_port(
+                            decl_name.clone(),
+                            false,
+                        ),
                     ),
                     of_str("`"),
                 );
@@ -218,7 +219,9 @@ fn go_unfold(m: &mut MetaM<'_>, decl_name: &Name, mvar_id: &MVarId) -> Res<()> {
                         c(
                             c(
                                 of_str("no theorem `"),
-                                lean_calls::lean::message::of_name(brec_on_thm_name.clone()),
+                                slean_data::vocab::message::message_of_name(
+                                    brec_on_thm_name.clone(),
+                                ),
                             ),
                             of_str("`\n"),
                         ),
@@ -228,7 +231,7 @@ fn go_unfold(m: &mut MetaM<'_>, decl_name: &Name, mvar_id: &MVarId) -> Res<()> {
                 }
                 let thm = Expr::r#const(brec_on_thm_name.clone(), us.clone());
                 let eq_thm_type = m.infer_type(thm.clone())?;
-                let eq_thm_type = lean_calls::lean::meta::basic::instantiate_forall(
+                let eq_thm_type = slean_meta::basic_misc::exports::instantiate_forall(
                     m,
                     eq_thm_type,
                     &LArray::from_vec(brec_on_app_args.clone()),
@@ -238,7 +241,9 @@ fn go_unfold(m: &mut MetaM<'_>, decl_name: &Name, mvar_id: &MVarId) -> Res<()> {
                         c(
                             c(
                                 of_str("theorem `"),
-                                lean_calls::lean::message::of_name(brec_on_thm_name.clone()),
+                                slean_data::vocab::message::message_of_name(
+                                    brec_on_thm_name.clone(),
+                                ),
                             ),
                             of_str("` is not an equality\n"),
                         ),
@@ -260,7 +265,7 @@ fn go_unfold(m: &mut MetaM<'_>, decl_name: &Name, mvar_id: &MVarId) -> Res<()> {
                             c(
                                 c(
                                     of_str("abstracting"),
-                                    lean_calls::lean::message::inline_expr(
+                                    slean_data::vocab::message_inline::inline_expr(
                                         ra.clone(),
                                         Nat::small(8),
                                     ),
@@ -287,7 +292,7 @@ fn go_unfold(m: &mut MetaM<'_>, decl_name: &Name, mvar_id: &MVarId) -> Res<()> {
                         Expr::fvar(r.clone()),
                     );
                     let thm_app = mk_app_n(thm.clone(), &brec_on_app_args);
-                    let h = lean_calls::lean::meta::app_builder::mk_congr_arg(
+                    let h = slean_meta::app_builder::exports::mk_congr_arg(
                         m,
                         context.clone(),
                         thm_app,
@@ -456,10 +461,7 @@ pub fn register_eqns_info(
     use lean_types::lean::elab::pre_definition::basic::PreDefinitionApi;
     use lean_types::lean::elab::pre_definition::structural::eqns::{EqnInfo, EqnInfoApi};
     use slean_core::rt::core_m::CoreOps;
-    lean_calls::lean::meta::eqns::ensure_eqn_reserved_names_available(
-        m,
-        pre_def.decl_name().clone(),
-    )?;
+    slean_meta::eqns::exports::ensure_eqn_reserved_names_available(m, pre_def.decl_name().clone())?;
     let info = EqnInfo::mk(
         pre_def.decl_name().clone(),
         pre_def.level_params().clone(),
@@ -590,12 +592,12 @@ fn mk_unfold_eq_do_realize(
                         .collect(),
                 );
                 let lhs = mk_app_n(Expr::r#const(decl_name.clone(), us), xs);
-                let ty = lean_calls::lean::meta::app_builder::mk_eq(m, lhs, body)?;
+                let ty = slean_meta::app_builder::exports::mk_eq(m, lhs, body)?;
                 let value =
                     slean_meta::imports::without_exporting(m, |m| mk_proof(m, decl_name, &ty))?;
                 let ty =
                     crate::elab::pre_definition::structural::b_rec_on::mk_forall_fvars(m, xs, ty)?;
-                let ty = lean_calls::lean::meta::let_to_have::let_to_have(m, ty)?;
+                let ty = slean_meta::let_to_have::exports::let_to_have(m, ty)?;
                 let value = mk_lambda_fvars(m, xs, value)?;
                 let decl = Declaration::thm_decl(TheoremVal::mk(
                     ConstantVal::mk(name.clone(), info.level_params().clone(), ty),
@@ -603,7 +605,7 @@ fn mk_unfold_eq_do_realize(
                     lean_types::List::cons(name.clone(), lean_types::List::nil()),
                 ));
                 slean_env::add_decl::add_decl(m.inner_mut(), decl, false)?;
-                lean_calls::lean::def_eq_attrib::infer_def_eq_attr(m, name.clone())?;
+                slean_meta::def_eq_attrib::infer_def_eq_attr(m, name.clone())?;
                 Ok(())
             },
         )

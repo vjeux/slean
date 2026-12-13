@@ -77,7 +77,7 @@ pub fn reflect_bv(m: &mut ReifyM<'_>, g: &MVarId) -> Res<ReflectionResult> {
             let h = hyp.clone();
             let (reflected, lemmas) =
                 crate::bv_decide::reflect::basic::lemma_m_run(m, empty_lemma_state(), |d| {
-                    lean_calls::lean::meta::tactic::bv_decide::reflect::sat_at_bv_logical::of(d, h)
+                    crate::bv_decide::reflect::reify::entry_sat_of(d, h)
                 })?;
             match reflected.get() {
                 Some(reflected) => {
@@ -95,11 +95,7 @@ pub fn reflect_bv(m: &mut ReifyM<'_>, g: &MVarId) -> Res<ReflectionResult> {
         };
         let mut sat = first.clone();
         for s in rest {
-            sat = lean_calls::lean::meta::tactic::bv_decide::reflect::sat_at_bv_logical::and(
-                m,
-                sat,
-                s.clone(),
-            )?;
+            sat = crate::bv_decide::reflect::reify::entry_sat_and(m, sat, s.clone())?;
         }
         let shared = Value::from_obj(share_common_pure(sat.bv_expr().clone().into_obj()));
         let sat = sat.with_bv_expr(shared);
