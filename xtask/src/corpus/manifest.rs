@@ -10,6 +10,7 @@ pub const TIERS: &[(&str, &str)] = &[
     ("reservoir", "corpus/v4.36-reservoir.json"),
     ("mega", "corpus/v4.36-mega.json"),
     ("law", "corpus/v4.36-law.json"),
+    ("pl-verif", "corpus/v4.36-pl-verif.json"),
 ];
 
 /// The toolchain every manifest targets: the reference's (spec 001).
