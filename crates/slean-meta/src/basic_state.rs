@@ -285,10 +285,18 @@ pub fn saved_state_restore(m: &mut MetaM<'_>, b: &SavedState) -> MetaResult<()> 
                         .clone()
                         .with_synth_instance(bm.cache().synth_instance().clone())
                 } else if stamps_rolled_back {
-                    let rolled = synth_instance_cache_roll_back(
-                        s.cache().synth_instance().clone(),
-                        &restored,
-                    );
+                    // v4.37 rewrote the cache (`SynthInstanceCache`): its `rollBack` is held there.
+                    let rolled = slean_version::if_else_ge_4_37!({
+                        synth_instance_cache_roll_back_v437(
+                            s.cache().synth_instance().clone(),
+                            restored.clone(),
+                        )
+                    } else {
+                        synth_instance_cache_roll_back(
+                            s.cache().synth_instance().clone(),
+                            &restored,
+                        )
+                    });
                     s.cache().clone().with_synth_instance(rolled)
                 } else {
                     s.cache().clone()
@@ -320,10 +328,18 @@ pub fn saved_state_restore(m: &mut MetaM<'_>, b: &SavedState) -> MetaResult<()> 
 use lean_types::init::meta_types::{EtaStructMode, TransparencyMode};
 use lean_types::lean::meta::basic::{Config, ConfigWithKey, ProjReductionKind};
 
+slean_version::if_ge_4_37! {
+    lean_obj::import! {
+        /// `Lean.Meta.SynthInstanceCache.rollBack c env`: v4.37's compiled original (its port is
+        /// held there).
+        fn synth_instance_cache_roll_back_v437(c0: lean_types::lean::meta::basic::SynthInstanceCache, env1: lean_types::lean::environment::LeanEnvironment) -> lean_types::lean::meta::basic::SynthInstanceCache = "l_Lean_Meta_SynthInstanceCache_rollBack";
+    }
+}
+
 /// `Config.toKey c`: the configuration's flags packed into a `UInt64`.
 pub fn config_to_key(c: &Config) -> u64 {
     let b = |v: bool| v as u64;
-    (c.transparency() as u64)
+    let key = (c.transparency() as u64)
         | (b(c.fo_approx()) << 3)
         | (b(c.ctx_approx()) << 4)
         | (b(c.quasi_pattern_approx()) << 5)
@@ -342,7 +358,9 @@ pub fn config_to_key(c: &Config) -> u64 {
         | ((c.proj() as u64) << 19)
         | (b(c.zeta_have()) << 21)
         | (b(c.zeta_unused()) << 22)
-        | (b(c.can_unfold_predicate_config()) << 23)
+        | (b(c.can_unfold_predicate_config()) << 23);
+    // v4.37's `stringLitToCtor` (Lean/Meta/Basic.lean:248 there).
+    slean_version::if_else_ge_4_37!({ key | (b(c.string_lit_to_ctor()) << 24) } else { key })
 }
 
 /// `c.setTransparency transparency` on a keyed configuration: the low three bits of the key.

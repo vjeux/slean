@@ -753,17 +753,27 @@ lean_obj::import! {
 
 /// `{}` of `Instances`: the empty discrimination tree, instance-name map and erased set.
 fn empty_instances() -> lean_types::lean::meta::instances::Instances {
-    use lean_containers::PersistentHashSetExt as _;
-    use lean_types::lean::meta::instances::{Instances, InstancesApi as _};
-    Instances::mk(
-        lean_obj::Value::from_obj(lean_obj::Value::into_obj(crate::discr_tree::basic::empty())),
-        empty_phash_map(),
-        lean_obj::Value::into_obj(
-            lean_types::lean::data::persistent_hash_set::PersistentHashSet::<
-                lean_types::init::prelude::Name,
-            >::empty(),
-        ),
-    )
+    // v4.37 added `classChanges` and keeps the names in a `DeclKeyedMap`: its `Inhabited` default
+    // there (the instance extension's initFn is held on v4.37, see ports-compat.txt).
+    slean_version::if_else_ge_4_37!({{
+        use lean_types::init::prelude::InhabitedApi as _;
+        lean_calls::lean::meta::instances::INST_INHABITED_INSTANCES
+            .get()
+            .default()
+            .clone()
+    }} else {{
+        use lean_containers::PersistentHashSetExt as _;
+        use lean_types::lean::meta::instances::{Instances, InstancesApi as _};
+        Instances::mk(
+            lean_obj::Value::from_obj(lean_obj::Value::into_obj(crate::discr_tree::basic::empty())),
+            empty_phash_map(),
+            lean_obj::Value::into_obj(
+                lean_types::lean::data::persistent_hash_set::PersistentHashSet::<
+                    lean_types::init::prelude::Name,
+                >::empty(),
+            ),
+        )
+    }})
 }
 
 /// Instances' `builtin_initialize instanceExtension : SimpleScopedEnvExtension InstanceEntry
@@ -832,10 +842,8 @@ pub fn instance_attr_erase(
     _inst: &lean_obj::Obj,
     decl: lean_obj::Obj,
 ) -> CoreR<lean_obj::Obj> {
-    use lean_containers::PersistentHashMapExt as _;
     use lean_obj::Value as _;
     use lean_types::lean::exception::ExceptionApi as _;
-    use lean_types::lean::meta::instances::InstancesApi as _;
     use slean_core::rt::trace::TraceM as _;
     let name = lean_types::init::prelude::Name::from_obj(decl);
     let ext = lean_calls::lean::meta::instances::INSTANCE_EXTENSION
@@ -843,11 +851,7 @@ pub fn instance_attr_erase(
         .clone();
     let env = slean_core::rt::core_m::CoreOps::env(c);
     let s = crate::instances::instances_state(&env);
-    let names = lean_types::lean::data::persistent_hash_map::PersistentHashMap::<
-        lean_types::init::prelude::Name,
-        lean_obj::Obj,
-    >::from_obj(s.instance_names().clone());
-    if !names.contains(&name) {
+    if !crate::instances::is_instance_core(&env, &name) {
         let msg = slean_core::m!(
             "`",
             lean_calls::lean::message::of_const_name(name, false),
