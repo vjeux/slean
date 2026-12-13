@@ -170,7 +170,15 @@ impl Tag {
                 parts[2].parse().ok()?,
             ])
         };
-        three(lean).ok_or_else(bad)?;
+        // Lean's own version: a release, or a release candidate (`4.37.0-rc2`, spec 036 FR6).
+        let (base, rc) = match lean.split_once("-rc") {
+            Some((b, n)) => (b, Some(n)),
+            None => (lean, None),
+        };
+        three(base).ok_or_else(bad)?;
+        if rc.is_some_and(|n| !is_number(n)) {
+            return Err(bad());
+        }
         Ok(Tag {
             lean: lean.to_string(),
             version: three(version).ok_or_else(bad)?,
@@ -498,12 +506,6 @@ fn build(args: &Args) -> Result<(), String> {
         args.value("tag")
             .ok_or("release build: --tag v4.36.0-slean.X.Y.Z is required")?,
     )?;
-    if tag.lean != LEAN_VERSION {
-        return Err(format!(
-            "{}: slean builds on Lean v{LEAN_VERSION}",
-            tag.name()
-        ));
-    }
     let platform = Platform::host().ok_or("release build: this machine has no elan target")?;
     let profile = args.value("profile").unwrap_or("pgo");
     if profile != "pgo" && profile != "release" {
@@ -512,16 +514,15 @@ fn build(args: &Args) -> Result<(), String> {
     let root = util::repo_root();
     let toolchain = match args.value("toolchain") {
         Some(d) => PathBuf::from(d),
-        None => build_toolchain(&root, profile)?,
+        None => build_toolchain(&root, profile, &tag.lean)?,
     };
     let stamp = check_toolchain(&toolchain)?;
     let stock = match args.value("stock") {
         Some(d) => PathBuf::from(d),
-        None => {
-            crate::stdlib::official_toolchain().ok_or("no stock Lean v4.36.0: pass --stock DIR")?
-        }
+        None => official_toolchain(&tag.lean)
+            .ok_or_else(|| format!("no stock Lean v{}: pass --stock DIR", tag.lean))?,
     };
-    let stock_version = check_stock(&stock)?;
+    let stock_version = check_stock(&stock, &tag.lean)?;
     let out = args
         .value("out")
         .map(PathBuf::from)
@@ -582,7 +583,7 @@ fn build(args: &Args) -> Result<(), String> {
     let clean = util::source_key(&root)? == source && uncommitted.is_empty();
     let manifest = serde_json::json!({
         "tag": tag.name(),
-        "lean_version": LEAN_VERSION,
+        "lean_version": tag.lean,
         "platform": platform.informal(),
         "os": std::env::consts::OS,
         "arch": std::env::consts::ARCH,
@@ -649,7 +650,7 @@ fn build(args: &Args) -> Result<(), String> {
 
 /// Builds the release binaries here, with the build machine's paths remapped out of them (FR4):
 /// panic locations otherwise name `$CARGO_HOME`'s registry and this checkout's build scripts.
-fn build_toolchain(root: &Path, profile: &str) -> Result<PathBuf, String> {
+fn build_toolchain(root: &Path, profile: &str, lean: &str) -> Result<PathBuf, String> {
     let mut flags = std::env::var("RUSTFLAGS").unwrap_or_default();
     for (from, to) in cargo_home()
         .map(|c| (c, "/cargo"))
@@ -659,8 +660,13 @@ fn build_toolchain(root: &Path, profile: &str) -> Result<PathBuf, String> {
         flags.push_str(&format!(" --remap-path-prefix={}={to}", from.display()));
     }
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
-    let st = Command::new(exe)
-        .args(["slean", if profile == "pgo" { "--pgo" } else { "--lto" }])
+    // spec 036 FR2, FR6: another Lean version than the default is `xtask slean --lean-version`'s.
+    let mut cmd = Command::new(exe);
+    cmd.args(["slean", if profile == "pgo" { "--pgo" } else { "--lto" }]);
+    if lean != LEAN_VERSION {
+        cmd.args(["--lean-version", lean]);
+    }
+    let st = cmd
         .env("RUSTFLAGS", flags.trim())
         .current_dir(root)
         .status()
@@ -699,14 +705,33 @@ fn check_toolchain(dir: &Path) -> Result<serde_json::Value, String> {
     serde_json::from_str(&stamp).map_err(|e| e.to_string())
 }
 
-fn check_stock(dir: &Path) -> Result<String, String> {
+/// Stock Lean v`lean` as elan installs it (`leanprover--lean4---v<lean>`), if elan has it.
+fn official_toolchain(lean: &str) -> Option<PathBuf> {
+    let elan = std::env::var_os("ELAN_HOME")
+        .map(PathBuf::from)
+        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".elan")))?;
+    let dir = elan.join(format!("toolchains/leanprover--lean4---v{lean}"));
+    dir.join("bin/lean").exists().then_some(dir)
+}
+
+/// The Lean version of a staged or unpacked toolchain, from its manifest (the default's before
+/// one is written).
+fn manifest_lean_version(tc: &Path) -> String {
+    std::fs::read_to_string(tc.join(MANIFEST))
+        .ok()
+        .and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok())
+        .and_then(|m| m["lean_version"].as_str().map(str::to_string))
+        .unwrap_or_else(|| LEAN_VERSION.to_string())
+}
+
+fn check_stock(dir: &Path, lean: &str) -> Result<String, String> {
     let o = Command::new(dir.join("bin/lean"))
         .arg("--version")
         .output()
         .map_err(|e| format!("{}: {e}", dir.display()))?;
     let v = String::from_utf8_lossy(&o.stdout).trim().to_string();
-    if !v.contains(&format!("version {LEAN_VERSION},")) {
-        return Err(format!("{}: not Lean v{LEAN_VERSION} ({v})", dir.display()));
+    if !v.contains(&format!("version {lean},")) {
+        return Err(format!("{}: not Lean v{lean} ({v})", dir.display()));
     }
     Ok(v)
 }
@@ -1088,7 +1113,7 @@ fn check_unpacked(
         serde_json::from_str(&text).map_err(|e| format!("{MANIFEST}: {e}"))?;
     if m["tag"] != tag.name()
         || m["platform"] != platform.informal()
-        || m["lean_version"] != LEAN_VERSION
+        || m["lean_version"] != tag.lean.as_str()
     {
         return Err(format!(
             "{MANIFEST} names {} {}, the archive {} {}",
@@ -1176,6 +1201,7 @@ type SmokeStep<'a> = (&'a str, PathBuf, Vec<&'a str>, &'a Path, Vec<String>);
 /// The smoke checks (FR5), in `work`, with a clean environment: `PATH` the toolchain's `bin`
 /// and the system's, `HOME` and `TMPDIR` in `work`.
 fn smoke(tc: &Path, work: &Path) -> Result<Vec<String>, String> {
+    let lean = manifest_lean_version(tc);
     let (home, tmp, elab, proj, projl) = (
         work.join("home"),
         work.join("tmp"),
@@ -1211,7 +1237,7 @@ fn smoke(tc: &Path, work: &Path) -> Result<Vec<String>, String> {
             bin.join("lean"),
             vec!["--version"],
             work,
-            vec![format!("version {LEAN_VERSION},")],
+            vec![format!("version {lean},")],
         ),
         (
             "lean Smoke.lean",
@@ -1225,7 +1251,7 @@ fn smoke(tc: &Path, work: &Path) -> Result<Vec<String>, String> {
             bin.join("lake"),
             vec!["--version"],
             work,
-            vec![format!("(Lean version {LEAN_VERSION})")],
+            vec![format!("(Lean version {lean})")],
         ),
         ("lake build", bin.join("lake"), vec!["build"], &proj, vec![]),
         (
@@ -2152,6 +2178,22 @@ mod tests {
     #[test]
     fn tags_follow_the_release_scheme() {
         let t = tag1();
+        // spec 036 FR6: any Lean release slean builds on, a release candidate included.
+        for (s, lean) in [
+            ("v4.35.0-slean.1.0.0", "4.35.0"),
+            ("v4.37.0-rc2-slean.1.0.0", "4.37.0-rc2"),
+        ] {
+            let t = Tag::parse(s).unwrap();
+            assert_eq!((t.lean.as_str(), t.name()), (lean, s.to_string()));
+            assert_eq!(
+                t.archive(Platform::Linux),
+                format!("slean-{lean}-slean.1.0.0-linux.tar.zst")
+            );
+            assert_eq!(
+                parse_archive_name(&t.archive(Platform::Linux)),
+                Some((t, Platform::Linux))
+            );
+        }
         assert_eq!(
             (t.lean.as_str(), t.version, t.name()),
             ("4.36.0", [1, 0, 0], "v4.36.0-slean.1.0.0".to_string())
@@ -2174,7 +2216,9 @@ mod tests {
             "v4.36.0",
             "v4.36-slean.1.0.0",
             "v4.36.0-slean.",
-            "v4.36.0-rc1-slean.1.0.0",
+            "v4.36.0-rc-slean.1.0.0",
+            "v4.36.0-rc01-slean.1.0.0",
+            "v4.36.0-beta1-slean.1.0.0",
             "v04.36.0-slean.1.0.0",
         ] {
             assert!(Tag::parse(bad).is_err(), "{bad}");
