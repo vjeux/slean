@@ -28,3 +28,4 @@ slean-parser = { path = "../slean-parser" }
 slean-elab = { path = "../slean-elab" }
 slean-env = { path = "../slean-env" }
 slean-meta = { path = "../slean-meta" }
+slean-pp = { path = "../slean-pp" }

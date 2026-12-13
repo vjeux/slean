@@ -141,7 +141,7 @@ fn type_from_info(
                 .get()
                 .cloned()
                 {
-                    Some(t) => Ok(LOption::some(lean_calls::lean::pretty_printer::pp_expr(
+                    Some(t) => Ok(LOption::some(slean_pp::pretty_printer::entries3::pp_expr(
                         m, t,
                     )?)),
                     None => Ok(LOption::none()),
@@ -172,7 +172,7 @@ fn to_doc_info(m: &mut DocM<'_>, infos: Vec<(ContextInfo, Info)>) -> R<LOption<D
                   n: Name|
      -> R<lean_types::init::data::format::basic::Format> {
         let sig = run_meta(m, ci, lctx, vec![n.into_obj()], |m, caps| {
-            lean_calls::lean::pretty_printer::pp_signature(m, Name::from_obj(caps[0].clone()))
+            slean_pp::pretty_printer::entries3::pp_signature(m, Name::from_obj(caps[0].clone()))
         })?;
         use lean_types::lean::util::pp_ext::FormatWithInfosApi as _;
         Ok(sig.fmt_().clone())
@@ -216,7 +216,7 @@ fn to_doc_info(m: &mut DocM<'_>, infos: Vec<(ContextInfo, Info)>) -> R<LOption<D
                                     .cloned()
                                     {
                                         Some(ldecl) => {
-                                            let ty = lean_calls::lean::pretty_printer::pp_expr(
+                                            let ty = slean_pp::pretty_printer::entries3::pp_expr(
                                                 m,
                                                 ldecl.type_().clone(),
                                             )?;

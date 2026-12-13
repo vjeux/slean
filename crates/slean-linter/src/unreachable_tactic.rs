@@ -136,7 +136,7 @@ pub fn run(m: &mut CommandM<'_>, inst: &Obj, stx: &Syntax) -> Result<(), Excepti
         return Ok(());
     }
     let env = m.with_state(|st| st.env().clone());
-    let ext = lean_calls::lean::parser::extension::PARSER_EXTENSION.get();
+    let ext = slean_parser::lean_globals::lean::parser::extension::PARSER_EXTENSION.get();
     let async_mode = ext.ext().to_env_extension().async_mode();
     let state: lean_types::lean::parser::extension::State =
         slean_core::rt::compat::scoped_ext_get_state(

@@ -1340,7 +1340,7 @@ pub fn derive_instance(
 
 /// `matchAltTerm`: `Lean.Parser.Term.matchAlt (rhsParser := Lean.Parser.termParser)`.
 pub fn match_alt_term() -> lean_types::lean::parser::types::Parser {
-    lean_calls::lean::parser::term::match_alt(lean_calls::lean::parser::basic::term_parser(
+    lean_calls::lean::parser::term::match_alt(slean_parser::safe::entries::term_parser(
         lean_obj::Nat::small(0),
     ))
 }

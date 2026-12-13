@@ -2,7 +2,6 @@
 //! and each command, and running elaboration monads on it.
 
 use lean_calls::init::prelude as prelude_calls;
-use lean_calls::lean::parser::module as module_calls;
 use lean_containers::persistent_array::PersistentArrayExt;
 use lean_obj::monad::LeanRef;
 use lean_obj::{LString, Nat, Obj, Value};
@@ -84,7 +83,7 @@ pub fn snapshot_info_tree(s: Snapshot) -> InfoTree {
 
 /// `Lean.Server.Snapshots.Snapshot.isAtEnd s`: `Parser.isTerminalCommand s.stx`.
 pub fn snapshot_is_at_end(s: Snapshot) -> bool {
-    module_calls::is_terminal_command(s.stx().clone())
+    slean_parser::safe::entries2::is_terminal_command(s.stx().clone())
 }
 
 /// `Lean.Server.Snapshots.Snapshot.runCommandElabM snap doc c` (EIO Exception): `c` with the

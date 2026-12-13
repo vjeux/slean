@@ -212,8 +212,8 @@ pub fn m_goal_pure_trivial(m: &mut MetaM<'_>, goal: &MGoal) -> MetaResult<Option
         let closed = match mvar_apply_rfl_and_and_intro(m, &id) {
             Ok(()) => true,
             Err(ex) => {
-                if lean_calls::lean::exception::is_interrupt(&ex)
-                    || lean_calls::lean::core_m::is_runtime(ex.clone())
+                if slean_env::exception::is_interrupt(&ex)
+                    || slean_env::core_m::is_runtime(ex.clone())
                 {
                     return Err(ex);
                 }
@@ -244,8 +244,7 @@ pub fn m_goal_pure_trivial(m: &mut MetaM<'_>, goal: &MGoal) -> MetaResult<Option
         Ok((true, prf)) => Ok(Some(prf)),
         Ok((false, _)) => Ok(None),
         Err(ex) => {
-            if lean_calls::lean::exception::is_interrupt(&ex)
-                || lean_calls::lean::core_m::is_runtime(ex.clone())
+            if slean_env::exception::is_interrupt(&ex) || slean_env::core_m::is_runtime(ex.clone())
             {
                 Err(ex)
             } else {

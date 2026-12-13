@@ -243,7 +243,7 @@ pub fn pp_tactic(
         |m, caps| {
             let tstx = lean_types::init::prelude::TSyntax::from_obj(caps[0].clone());
             Ok(
-                match lean_calls::lean::pretty_printer::pp_tactic(m.inner_mut(), tstx) {
+                match slean_pp::pretty_printer::entries2::pp_tactic(m.inner_mut(), tstx) {
                     Ok(f) => f,
                     Err(_) => Format::text(lean_obj::LString::new("<failed to pretty print>")),
                 }

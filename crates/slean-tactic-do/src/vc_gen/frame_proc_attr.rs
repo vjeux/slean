@@ -27,8 +27,7 @@ type IoResult<T> = Result<T, IoError>;
 /// `@[frameproc]` declaration, through `evalConst`.
 pub fn get_frame_proc_from_decl_impl(decl_name: &Name, ctx: &ImportContext) -> IoResult<FrameProc> {
     let env = ctx.env().clone();
-    let info =
-        lean_calls::lean::environment::environment_find_q_(env.clone(), decl_name.clone(), false);
+    let info = slean_env::environment::find_q(env.clone(), decl_name.clone(), false);
     let Some(info) = info.get().cloned() else {
         let s = lean_calls::init::data::to_string::name::to_string(decl_name.clone(), true);
         return Err(IoError::user_error(LString::new(&format!(
@@ -79,11 +78,11 @@ pub fn add_frame_proc_attr(
     use lean_types::lean::core_m::{
         ColdApi, ContextApi as CoreContextApi, StateApi as CoreStateApi,
     };
-    lean_calls::lean::attributes::ensure_attr_decl_is_meta(
+    slean_env::attributes::ensure_attr_decl_is_meta(
         m,
         FRAMEPROC_ATTR.get().clone(),
         decl_name.clone(),
-        kind as u8,
+        lean_types::lean::attributes::AttributeKind::from_repr(kind as u8),
     )?;
     let env = m.with_state(|s| s.env().clone());
     let core_ctx = m.ctx().clone();

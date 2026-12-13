@@ -98,7 +98,7 @@ pub fn process_input(
         .map_err(|e| lean_calls::init::system::io_error::user_error(LString::new(&e)))?;
     slean_data::util::path::init_search_path(sysroot, lean_types::List::nil())?;
     slean_data::util::importing_flag::enable_initializers_execution();
-    let input_ctx = lean_calls::lean::parser::extension::mk_input_context(
+    let input_ctx = slean_parser::safe::extension::ext_entries3::mk_input_context(
         LString::new(input),
         LString::new("<input>"),
         true,

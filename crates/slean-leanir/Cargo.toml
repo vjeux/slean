@@ -27,6 +27,8 @@ slean-leanobj = { path = "../slean-leanobj" }
 slean-panic = { path = "../slean-panic" }
 slean-version = { path = "../slean-version" }
 slean-coverage = { path = "../slean-coverage", optional = true }
+slean-elab = { path = "../slean-elab" }
+slean-meta = { path = "../slean-meta" }
 
 [features]
 # slean-rt as the runtime (`cargo xtask slean --runtime slean`), as for `slean-cli` and `lake`.

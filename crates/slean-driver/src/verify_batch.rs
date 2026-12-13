@@ -667,7 +667,7 @@ struct Split {
 }
 
 fn split_header(code: &str, file_name: &str) -> Result<Split, String> {
-    let input_ctx = lean_calls::lean::parser::extension::mk_input_context(
+    let input_ctx = slean_parser::safe::extension::ext_entries3::mk_input_context(
         LString::new(code),
         LString::new(file_name),
         true,

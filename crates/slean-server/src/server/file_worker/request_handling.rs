@@ -718,7 +718,7 @@ pub mod handlers {
     /// `ppExprTagged`'s default delaborator, `Delaborator.delab`.
     pub(crate) fn default_delab() -> Obj {
         crate::support::closure_monadic_fn::<lean_types::monad::DelabFamily>(0, |m, _| {
-            lean_calls::lean::pretty_printer::delaborator::basic::delaborator_delab(m)
+            slean_pp::delab_basic::entries4::delab(m)
                 .map(Value::into_obj)
                 .map_err(Value::into_obj)
         })

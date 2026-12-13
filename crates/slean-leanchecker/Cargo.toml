@@ -39,6 +39,7 @@ slean-kernel-lean = { path = "../slean-kernel-lean" }
 rayon = "1.10"
 rustc-hash = "2"
 slean-coverage = { path = "../slean-coverage", optional = true }
+slean-data = { path = "../slean-data" }
 
 [features]
 # slean-rt as the runtime (`cargo xtask slean --runtime slean`), as for `slean-cli` and `slean-lake`.

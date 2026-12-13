@@ -390,7 +390,7 @@ pub fn thms_to_message_data(m: &mut MetaM<'_>, thms: &Obj) -> Res<MessageData> {
     for (decl_name, counter) in data {
         let e = slean_elab::info_tree::main::mk_const_with_level_params(m.inner_mut(), &decl_name)?;
         let msg = m!(
-            lean_calls::lean::pretty_printer::of_const(e),
+            slean_pp::pretty_printer::entries5::of_const(e),
             " ↦ ",
             slean_core::rt::message::of_text(&counter.to_string())
         );
@@ -732,7 +732,7 @@ pub fn elab_grind_lint_check(c: &mut CommandM<'_>, stx: Syntax) -> Res<()> {
                 }
             }
             if !problematic.is_empty() {
-                let check_cmd = lean_calls::lean::pretty_printer::pp_category(
+                let check_cmd = slean_pp::pretty_printer::entries2::pp_category(
                     m.inner_mut().inner_mut(),
                     CAT_COMMAND.get().clone(),
                     stx.clone(),

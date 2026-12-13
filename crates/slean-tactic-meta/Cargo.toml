@@ -26,3 +26,4 @@ slean-linter = { path = "../slean-linter" }
 slean-simp = { path = "../slean-simp" }
 slean-env = { path = "../slean-env" }
 slean-parser = { path = "../slean-parser" }
+slean-pp = { path = "../slean-pp" }

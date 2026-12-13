@@ -218,7 +218,7 @@ pub fn extension_state_array_find(
 /// `parseModifier s`: a modifier string parsed as `Lean.Parser.Attr.grindMod`.
 pub fn parse_modifier(c: &mut CoreM<'_>, s: LString) -> Res<AttrKind> {
     let env = c.env();
-    let stx = lean_calls::lean::parser::extension::run_parser_category(
+    let stx = slean_parser::safe::extension::ext_entries3::run_parser_category(
         env,
         GRIND_MOD.get().clone(),
         s.clone(),

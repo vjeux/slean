@@ -146,7 +146,7 @@ pub fn add_simp_specs(
             m,
             m!(
                 "`vcgen` uses only post-rewrite simp lemmas as specs; ignoring the pre-rewrite lemma `",
-                lean_calls::lean::meta::tactic::simp::simp_theorems::key(simp_thm.origin()),
+                slean_simp::simp_theorems::exports::origin_key(simp_thm.origin()),
                 "`."
             ),
         )?;

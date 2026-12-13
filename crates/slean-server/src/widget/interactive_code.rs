@@ -7,8 +7,6 @@ use crate::server::rpc::basic::with_rpc_ref_mk;
 use crate::support;
 use crate::widget::tagged_text::{pretty_tagged, strip_tags};
 use lean_calls::lean::data::persistent_array as pa_calls;
-use lean_calls::lean::pretty_printer as pp_calls;
-use lean_calls::lean::pretty_printer::delaborator::options as pp_options;
 use lean_containers::tree_map::raw as tree_raw;
 use lean_obj::{LArray, LString, LeanLazy, Nat, Obj, Value};
 use lean_types::init::prelude::Name;
@@ -107,7 +105,7 @@ pub fn pp_expr_tagged(
 ) -> Result<TaggedText<SubexprInfo>, Exception> {
     let opts = m.options();
     if support::get_bool(opts, pp_raw_name(), false) {
-        let e = if pp_options::get_pp_instantiate_m_vars(m.options()) {
+        let e = if slean_pp::delab_options::get_pp_instantiate_mvars(m.options()) {
             m.instantiate_mvars(e)
         } else {
             e
@@ -115,7 +113,7 @@ pub fn pp_expr_tagged(
         return Ok(TaggedText::text(slean_leanobj::print::dbg_to_string(&e)));
     }
     let empty_opts = TreeMap::from_obj(tree_raw::empty());
-    let fwi = pp_calls::pp_expr_with_infos(m, e, empty_opts, delab)?;
+    let fwi = slean_pp::pretty_printer::entries3::pp_expr_with_infos(m, e, empty_opts, delab)?;
     let tt = pretty_tagged(fwi.fmt_().clone(), Nat::small(0), &Nat::small(120));
     let core_ctx = m.core().ctx().to_cold();
     let (curr_namespace, open_decls) = (

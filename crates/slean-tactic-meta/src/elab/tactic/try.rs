@@ -1327,14 +1327,10 @@ pub fn eval_suggest_exact(t: &mut TacticM<'_>) -> TacticResult<TSyntax> {
             slean_meta::basic::MetaOps::instantiate_mvars(meta(t), Expr::mvar(mvar_id.clone()));
         let proof = slean_data::vocab::expr2::head_beta(proof);
         let tac = if is_expr_accessible(meta(t), &proof)? {
-            let stx = lean_calls::lean::pretty_printer::delaborator::basic::pretty_printer_delab(
-                meta(t),
-                proof,
-                {
-                    use lean_containers::TreeMapExt;
-                    lean_types::lean_std::data::tree_map::basic::TreeMap::empty()
-                },
-            )?;
+            let stx = slean_pp::delab_basic::entries7::delab_at_meta(meta(t), proof, {
+                use lean_containers::TreeMapExt;
+                lean_types::lean_std::data::tree_map::basic::TreeMap::empty()
+            })?;
             let i = ref_info(meta(t).inner());
             tsyntax(node(
                 &i,
@@ -1343,15 +1339,10 @@ pub fn eval_suggest_exact(t: &mut TacticM<'_>) -> TacticResult<TSyntax> {
             ))
         } else {
             crate::meta::tactic::try_this::with_exposed_names(meta(t), |m| {
-                let stx =
-                    lean_calls::lean::pretty_printer::delaborator::basic::pretty_printer_delab(
-                        m,
-                        proof,
-                        {
-                            use lean_containers::TreeMapExt;
-                            lean_types::lean_std::data::tree_map::basic::TreeMap::empty()
-                        },
-                    )?;
+                let stx = slean_pp::delab_basic::entries7::delab_at_meta(m, proof, {
+                    use lean_containers::TreeMapExt;
+                    lean_types::lean_std::data::tree_map::basic::TreeMap::empty()
+                })?;
                 let i = ref_info(m.inner());
                 let exact = node(&i, EXACT.get(), vec![atom(&i, "exact"), raw(&stx).clone()]);
                 let expose = node(&i, EXPOSE_NAMES.get(), vec![atom(&i, "expose_names")]);
@@ -2206,14 +2197,10 @@ fn mk_fun_ind_stx(
     }
     let is_accessible = is_expr_accessible(m, expr)?;
     crate::meta::tactic::try_this::with_exposed_names(m, |m| {
-        let stx = lean_calls::lean::pretty_printer::delaborator::basic::pretty_printer_delab(
-            m,
-            expr.clone(),
-            {
-                use lean_containers::TreeMapExt;
-                lean_types::lean_std::data::tree_map::basic::TreeMap::empty()
-            },
-        )?;
+        let stx = slean_pp::delab_basic::entries7::delab_at_meta(m, expr.clone(), {
+            use lean_containers::TreeMapExt;
+            lean_types::lean_std::data::tree_map::basic::TreeMap::empty()
+        })?;
         let i = ref_info(m.inner());
         let tac1 = fun_induction_stx(&i, raw(&stx).clone(), cont);
         if is_accessible {
@@ -2251,14 +2238,10 @@ fn mk_ind_stx(
     let fvar = Expr::fvar(cand.fvar_id().clone());
     let is_accessible = is_expr_accessible(m, &fvar)?;
     crate::meta::tactic::try_this::with_exposed_names(m, |m| {
-        let stx = lean_calls::lean::pretty_printer::delaborator::basic::pretty_printer_delab(
-            m,
-            fvar.clone(),
-            {
-                use lean_containers::TreeMapExt;
-                lean_types::lean_std::data::tree_map::basic::TreeMap::empty()
-            },
-        )?;
+        let stx = slean_pp::delab_basic::entries7::delab_at_meta(m, fvar.clone(), {
+            use lean_containers::TreeMapExt;
+            lean_types::lean_std::data::tree_map::basic::TreeMap::empty()
+        })?;
         let i = ref_info(m.inner());
         let target = node(
             &i,

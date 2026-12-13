@@ -465,8 +465,8 @@ pub fn mk_spec_context(
             ) {
                 Ok(r) => r,
                 Err(e) => {
-                    if lean_calls::lean::exception::is_interrupt(&e)
-                        || lean_calls::lean::core_m::is_runtime(e.clone())
+                    if slean_env::exception::is_interrupt(&e)
+                        || slean_env::core_m::is_runtime(e.clone())
                     {
                         return Err(e);
                     }
@@ -658,7 +658,7 @@ pub fn lift_simp_m(
     let simp_ctx = v.ctx().simp_ctx().clone();
     let simprocs = v.ctx().simprocs().clone();
     let s0 = v.with_state(|s| s.simp_state().clone());
-    let methods = lean_calls::lean::meta::tactic::simp::rewrite::mk_default_methods_core(simprocs);
+    let methods = slean_simp::rewrite::exports::mk_default_methods_core(simprocs);
     let m: &mut MetaM<'_> = v.inner_mut();
     let (r, s1) = lean_obj::monad::Layer::run(&simp_ctx, s0, m.reborrow(), |layer| {
         let mut sm = lean_obj::monad::ReaderLayer::new(&methods, layer.reborrow());

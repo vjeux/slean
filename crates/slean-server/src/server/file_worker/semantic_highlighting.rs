@@ -710,7 +710,7 @@ pub mod verso {
     /// `collectVersoTokens.goArg arg`.
     pub(crate) fn verso_go_arg(st: &mut VersoTokens, arg: &Syntax) {
         use dv::{ArgViewApi, ArgViewView};
-        let Some(v) = lean_calls::lean::doc_string::view::arg_view_of(TSyntax::from_obj(
+        let Some(v) = slean_parser::safe::view::entries::arg_view_of(TSyntax::from_obj(
             arg.clone().into_obj(),
         ))
         .get()
@@ -777,10 +777,10 @@ pub mod verso {
         use dv::CodeViewApi;
         verso_tok(st, code.opener().raw(), Stt::Keyword);
         let lines: LArray<TSyntax> = Value::from_obj(
-            lean_calls::lean::doc_string::syntax::get_verso_code_lines(code.content()),
+            slean_parser::safe::doc_syntax::entries::get_verso_code_lines(code.content()),
         );
         for line in lines.iter() {
-            let value = lean_calls::lean::doc_string::syntax::get_verso_code_line(line);
+            let value = slean_parser::safe::doc_syntax::entries::get_verso_code_line(line);
             if let Some(region) = verso_code_line(line.raw(), &value) {
                 verso_tok(st, &region, Stt::String);
             }
@@ -831,7 +831,7 @@ pub mod verso {
     pub(crate) fn verso_go(st: &mut VersoTokens, stx: &Syntax) {
         use dv::*;
         let ts = TSyntax::from_obj(stx.clone().into_obj());
-        if let Some(v) = lean_calls::lean::doc_string::view::inline_view_of(ts.clone())
+        if let Some(v) = slean_parser::safe::view::entries::inline_view_of(ts.clone())
             .get()
             .cloned()
         {
@@ -882,7 +882,7 @@ pub mod verso {
                 }
                 _ => unreachable!(),
             }
-        } else if let Some(v) = lean_calls::lean::doc_string::view::block_view_of(ts)
+        } else if let Some(v) = slean_parser::safe::view::entries::block_view_of(ts)
             .get()
             .cloned()
         {
@@ -901,12 +901,12 @@ pub mod verso {
                         }
                     }
                     let lines: LArray<TSyntax> = Value::from_obj(
-                        lean_calls::lean::doc_string::syntax::get_verso_code_block_lines(
+                        slean_parser::safe::doc_syntax::entries::get_verso_code_block_lines(
                             v.content(),
                         ),
                     );
                     for line in lines.iter() {
-                        let value = lean_calls::lean::doc_string::syntax::get_verso_code_line(line);
+                        let value = slean_parser::safe::doc_syntax::entries::get_verso_code_line(line);
                         if let Some(region) = verso_code_line(line.raw(), &value) {
                             verso_tok(st, &region, Stt::String);
                         }

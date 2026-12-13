@@ -107,15 +107,15 @@ pub fn simp_discrs_q(
         SplitInfoView::Dite { .. } | SplitInfoView::Ite { .. } | SplitInfoView::Cond { .. } => {
             Ok(None)
         }
-        SplitInfoView::Matcher { matcher_app } => Ok(
-            lean_calls::lean::meta::tactic::simp::rewrite::simp_match_discrs_q(
+        SplitInfoView::Matcher { matcher_app } => {
+            Ok(slean_simp::rewrite::exports::simp_match_discrs_q(
                 m,
                 matcher_app.to_matcher_info().clone(),
                 e.clone(),
             )?
             .get()
-            .cloned(),
-        ),
+            .cloned())
+        }
         _ => unreachable!(),
     }
 }
@@ -295,7 +295,7 @@ fn mk_lambda_fvars(m: &mut MetaM<'_>, xs: &[Expr], e: Expr) -> MetaResult<Expr> 
 }
 
 fn mk_fresh_user_name(m: &mut MetaM<'_>, n: &Name) -> MetaResult<Name> {
-    lean_calls::lean::core_m::mk_fresh_user_name(m.inner_mut(), n.clone())
+    slean_env::core_m_ops::mk_fresh_user_name(m.inner_mut(), n.clone())
 }
 
 /// `withLocalDeclD n type k`.
@@ -370,16 +370,10 @@ pub fn with_abstract<R>(
             with_local_decl_d(m, N_C.get(), Expr::sort(Level::zero()), |m, c| {
                 let dec_ty = Expr::app(konst(DECIDABLE.get(), Vec::new()), c.clone());
                 with_local_decl_d(m, N_DEC.get(), dec_ty, |m, dec| {
-                    let t_ty = lean_calls::lean::core_m::mk_arrow(
-                        m.inner_mut(),
-                        c.clone(),
-                        res_ty.clone(),
-                    )?;
-                    let e_ty = lean_calls::lean::core_m::mk_arrow(
-                        m.inner_mut(),
-                        mk_not(&c),
-                        res_ty.clone(),
-                    )?;
+                    let t_ty =
+                        slean_env::core_m_ops::mk_arrow(m.inner_mut(), c.clone(), res_ty.clone())?;
+                    let e_ty =
+                        slean_env::core_m_ops::mk_arrow(m.inner_mut(), mk_not(&c), res_ty.clone())?;
                     with_local_decl_d(m, N_T.get(), t_ty, |m, t| {
                         with_local_decl_d(m, N_E.get(), e_ty, |m, e| {
                             let u = get_level(m)?;

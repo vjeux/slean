@@ -156,11 +156,11 @@ pub fn simp_only_with(
     use lean_types::ProdApi;
     use lean_types::lean::meta::tactic::simp::types::ResultApi as SimpResultApi;
     let mut thms =
-        lean_calls::lean::meta::tactic::simp::simp_theorems::INST_INHABITED_SIMP_THEOREMS_DEFAULT
+        slean_simp::lean_globals::lean::meta::tactic::simp::simp_theorems::INST_INHABITED_SIMP_THEOREMS_DEFAULT
             .get()
             .clone();
     for n in names {
-        thms = lean_calls::lean::meta::tactic::simp::simp_theorems::add_const(
+        thms = slean_simp::simp_theorems::exports::add_const(
             m.inner_mut(),
             thms,
             n.clone(),
@@ -169,10 +169,10 @@ pub fn simp_only_with(
             lean_obj::Nat::small(1000),
         )?;
     }
-    let congr = lean_calls::lean::meta::tactic::simp::simp_congr_theorems::get_simp_congr_theorems(
+    let congr = slean_simp::simp_congr_theorems::exports::get_simp_congr_theorems_core(
         m.inner_mut().inner_mut(),
     )?;
-    let ctx = lean_calls::lean::meta::tactic::simp::types::mk_context(
+    let ctx = slean_simp::types::exports::mk_context(
         m.inner_mut(),
         lean_calls::init::meta_types::INST_INHABITED_CONFIG_DEFAULT
             .get()
@@ -183,13 +183,13 @@ pub fn simp_only_with(
             .get()
             .clone(),
     )?;
-    let r = lean_calls::lean::meta::tactic::simp::main::simp(
+    let r = slean_simp::main::exports::meta_simp(
         m.inner_mut(),
         e.clone(),
         ctx,
         LArray::new(),
         lean_types::Option::none(),
-        &lean_calls::lean::meta::tactic::simp::types::INST_INHABITED_STATS_DEFAULT
+        &slean_simp::lean_globals::lean::meta::tactic::simp::types::INST_INHABITED_STATS_DEFAULT
             .get()
             .clone(),
     )?;
@@ -307,7 +307,7 @@ pub fn elab_do_assertion(
         use slean_meta::basic::MetaOps;
         m.inner().inner().env().clone()
     };
-    if !lean_calls::lean::environment::contains(env, ASSERT_GADGET.get().clone(), true) {
+    if !slean_env::environment::contains(env, ASSERT_GADGET.get().clone(), true) {
         return lean_calls::lean::elab::tactic::r#do::contract::throw_error_at_do(
             m,
             &tk,

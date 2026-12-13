@@ -1085,24 +1085,24 @@ pub fn suggest_invariant(
                             let some = slean_meta::app_builder::mk_some(m, rho.clone(), r.clone())?;
                             let p2 = slean_meta::app_builder::mk_app_m(m, NAME_PROD_MK_SI.get(), &[some, let_muts.clone()])?;
                             let on_return = crate::util::beta(on_return.clone(), &[p2]);
-                            let simp_thms = lean_calls::lean::meta::tactic::simp::attr::get_simp_theorems(m.inner_mut())?;
-                            let congr = lean_calls::lean::meta::tactic::simp::simp_congr_theorems::get_simp_congr_theorems(m.inner_mut())?;
-                            let ctx = lean_calls::lean::meta::tactic::simp::types::mk_context(
+                            let simp_thms = slean_simp::attr::exports::get_simp_theorems(m.inner_mut())?;
+                            let congr = slean_simp::simp_congr_theorems::exports::get_simp_congr_theorems_core(m.inner_mut())?;
+                            let ctx = slean_simp::types::exports::mk_context(
                                 m,
                                 lean_calls::init::meta_types::INST_INHABITED_CONFIG_DEFAULT.get().clone(),
                                 LArray::from_vec(vec![simp_thms]),
                                 congr,
                                 slean_data::lean_globals::lean::data::options::EMPTY.get().clone(),
                             )?;
-                            let simprocs = lean_calls::lean::meta::tactic::simp::simproc::simprocs_array_add(
+                            let simprocs = slean_simp::simproc::simprocs_array_add(
                                 m.inner_mut(),
                                 LArray::new(),
                                 NAME_REDUCE_CTOR_EQ.get().clone(),
                                 false,
                             )?;
-                            let stats = lean_calls::lean::meta::tactic::simp::types::INST_INHABITED_STATS_DEFAULT.get().clone();
-                            let r1 = lean_calls::lean::meta::tactic::simp::main::simp(m, on_continue, ctx.clone(), simprocs.clone(), lean_types::Option::none(), &stats)?;
-                            let r2 = lean_calls::lean::meta::tactic::simp::main::simp(m, on_return, ctx, simprocs, lean_types::Option::none(), &stats)?;
+                            let stats = slean_simp::lean_globals::lean::meta::tactic::simp::types::INST_INHABITED_STATS_DEFAULT.get().clone();
+                            let r1 = slean_simp::main::exports::meta_simp(m, on_continue, ctx.clone(), simprocs.clone(), lean_types::Option::none(), &stats)?;
+                            let r2 = slean_simp::main::exports::meta_simp(m, on_return, ctx, simprocs, lean_types::Option::none(), &stats)?;
                             use lean_types::lean::meta::tactic::simp::types::ResultApi as SimpResultApi;
                             use lean_types::ProdApi;
                             let a = delab(m, r1.fst().expr().clone())?;

@@ -386,7 +386,7 @@ pub fn get_fresh_hyp_name(c: &mut CoreM<'_>, stx: &Syntax) -> MetaResult<(Name, 
     match binder_ident_ident(stx) {
         Some(name) => Ok((slean_tactic::syntax::get_id(&name), name)),
         None => {
-            let n = lean_calls::lean::core_m::mk_fresh_user_name(c, H.get().clone())?;
+            let n = slean_env::core_m_ops::mk_fresh_user_name(c, H.get().clone())?;
             Ok((n, stx.clone()))
         }
     }

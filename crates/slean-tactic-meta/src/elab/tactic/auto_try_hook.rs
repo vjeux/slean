@@ -688,7 +688,7 @@ fn emit_append_suggestions(
     for tac in suggs {
         let tac2 = tac.clone();
         let fmt: lean_types::init::data::format::basic::Format = lift_core(m, move |c| {
-            lean_calls::lean::pretty_printer::pp_tactic(
+            slean_pp::pretty_printer::entries2::pp_tactic(
                 c,
                 lean_types::init::prelude::TSyntax::from_obj(tac2.clone().into_obj()),
             )

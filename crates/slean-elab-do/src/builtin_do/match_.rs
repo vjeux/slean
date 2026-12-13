@@ -462,7 +462,7 @@ pub fn compile_match(
         lhss.clone(),
         LOption::none(),
     );
-    let matcher_result = lean_calls::lean::meta::r#match::r#match::mk_matcher(dm::meta(m), input)?;
+    let matcher_result = slean_meta_match::match_::match_::exports::mk_matcher(dm::meta(m), input)?;
     slean_elab::match_elab::report_matcher_result_errors(
         dm::term(m),
         &lhss,

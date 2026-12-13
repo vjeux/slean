@@ -1064,7 +1064,7 @@ pub fn id_completion_core(
     if !dangling_dot {
         if let NameView::Str { pre, str: s } = id.view() {
             if matches!(pre.view(), NameView::Anonymous) {
-                let keywords = lean_calls::lean::parser::extension::get_token_table(env.clone());
+                let keywords = slean_parser::safe::entries2::get_token_table(env.clone());
                 for keyword in trie_find_prefix(&keywords, s).iter() {
                     tri!(add_keyword_completion_item(m, keyword.clone()));
                 }

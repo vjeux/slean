@@ -550,7 +550,7 @@ fn bv_trace_have(
     use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
     use lean_types::lean::meta::tactic::bv_decide::normalize::basic::HypApi as _;
     use lean_types::lean::meta::tactic::bv_decide::prover::cegar::basic::CegarHypApi as _;
-    let lemma_stx = lean_calls::lean::pretty_printer::delaborator::basic::pretty_printer_delab(
+    let lemma_stx = slean_pp::delab_basic::entries7::delab_at_meta(
         m,
         lemma.hyp().r#type().clone(),
         lean_types::lean_std::data::tree_map::basic::TreeMap::empty(),

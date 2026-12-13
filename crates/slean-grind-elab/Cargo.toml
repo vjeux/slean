@@ -23,3 +23,6 @@ slean-meta = { path = "../slean-meta" }
 slean-rt = { path = "../slean-rt" }
 slean-sym = { path = "../slean-sym" }
 slean-tactic = { path = "../slean-tactic" }
+slean-parser = { path = "../slean-parser" }
+slean-pp = { path = "../slean-pp" }
+slean-simp = { path = "../slean-simp" }

@@ -486,7 +486,7 @@ pub fn eq_spec_to_wp_q(
     if !ok {
         return Ok(None);
     }
-    let arrow = lean_calls::lean::core_m::mk_arrow(m.inner_mut(), value(info), pred(info))?;
+    let arrow = slean_env::core_m_ops::mk_arrow(m.inner_mut(), value(info), pred(info))?;
     let post = fresh_mvar(m, arrow, Q.get())?;
     let eposts = fresh_mvar(m, wp_eposts(info), E.get())?;
     let mut xs: Vec<LOption<Expr>> = wp_args7(info).into_iter().map(LOption::some).collect();
@@ -817,7 +817,7 @@ fn split_rule_body(
         excess.push((S_SPLIT.get().clone(), ty));
     }
     crate::do_::proof_mode::revert::with_local_decls_dnd(m, &excess, |m, ss| {
-        let post_ty = lean_calls::lean::core_m::mk_arrow(m.inner_mut(), a.clone(), pred(info))?;
+        let post_ty = slean_env::core_m_ops::mk_arrow(m.inner_mut(), a.clone(), pred(info))?;
         with_local_decl_d(m, POST_SPLIT.get().clone(), post_ty, |m, post| {
             with_local_decl_d(
                 m,

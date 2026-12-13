@@ -3,7 +3,6 @@
 //! declarations whose compilation `lean` postponed, saves the module's `.ir` (on top of its
 //! `.ir.sig`) and writes its C code.
 
-use lean_calls::lean as lc;
 use lean_obj::{LArray, LString, Obj, Value};
 use lean_types::Prod;
 use lean_types::init::prelude::Name;
@@ -110,7 +109,7 @@ pub fn set_config_option(opts: Options, arg: &str) -> IoResult<Options> {
         |a: &Name, b: &Name| lean_containers::name::quick_cmp(a, b),
         &name,
     ) {
-        Some(decl) => lc::language::lean::set_option(
+        Some(decl) => slean_elab::language::lean::main::set_option(
             opts,
             lean_types::lean::data::options::OptionDecl::cast_ref(decl).clone(),
             name,

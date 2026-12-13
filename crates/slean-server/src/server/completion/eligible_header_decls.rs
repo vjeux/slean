@@ -4,7 +4,6 @@
 //! (compiler-ir's); `forEligibleDeclsM` is plain Rust over the caller's dictionaries.
 
 use crate::server::file_worker::utils::atomically;
-use lean_calls::lean::linter::deprecated as deprecated_calls;
 use lean_containers::hash_map::HashMapExt;
 use lean_containers::phash_map::PersistentHashMapExt;
 use lean_obj::closure::Closure;
@@ -113,7 +112,7 @@ pub fn get_completion_tags_for_decl(
     m: &mut MetaM<'_>,
     decl_name: Name,
 ) -> Result<LArray<CompletionItemTag>, Exception> {
-    if deprecated_calls::is_deprecated(m.env(), decl_name) {
+    if slean_linter::deprecated::entries::is_deprecated(m.env(), decl_name) {
         Ok(LArray::from_vec(vec![CompletionItemTag::deprecated()]))
     } else {
         Ok(LArray::new())
