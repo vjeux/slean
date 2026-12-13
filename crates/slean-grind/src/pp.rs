@@ -825,9 +825,15 @@ fn pp_comm_ring(
     rings: &Rings,
     out: &mut Vec<MessageData>,
 ) -> Res<()> {
-    if let Some(msg) =
-        lean_calls::lean::meta::tactic::grind::arith::comm_ring::pp::pp_q(m, goal, rings)?.get()
-    {
+    let pp_res = slean_version::if_else_ge_4_36!({
+        lean_calls::lean::meta::tactic::grind::arith::comm_ring::pp::pp_q(m, goal, rings)?
+    } else {
+        {
+            let _ = rings;
+            lean_calls::lean::meta::tactic::grind::arith::comm_ring::pp::pp_q(m, goal)?
+        }
+    });
+    if let Some(msg) = pp_res.get() {
         push_msg(out, msg.clone());
     }
     Ok(())

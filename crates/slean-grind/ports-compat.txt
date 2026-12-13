@@ -1,0 +1,14 @@
+# Multi-version C-ABI trampolines for slean-grind (spec 036 FR2, FR4).
+<=4.35 Lean.Meta.Grind.Arith.CommRing.getOne = compat_entries::comm_ring_get_one
+<=4.35 Lean.Meta.Grind.Arith.CommRing.pp? = compat_entries::comm_ring_pp_q
+<=4.35 Lean.Meta.Grind.Arith.CommRing.reify? = compat_entries::comm_ring_reify_q
+<=4.35 Lean.Meta.Grind.Arith.CommRing.ncreify? = compat_entries::comm_ring_ncreify_q
+<=4.35 Lean.Meta.Grind.Arith.CommRing.nonzeroChar? = compat_entries::comm_ring_nonzero_char_q
+<=4.35 Lean.Grind.CommRing.Expr.denoteAsRingExpr = compat_entries::expr_denote_as_ring_expr
+<=4.35 _private.Lean.Meta.Tactic.Grind.Arith.CommRing.SemiringM.0.Lean.Grind.CommRing.Expr.denoteAsRingExpr.go = compat_entries::denote_as_ring_expr_go
+<=4.35 Lean.Meta.Grind.Arith.Linear.reify? = compat_entries::linear_reify_q
+<=4.35 Lean.Meta.Grind.mkFinishTactic = compat_entries::mk_finish_tactic
+<=4.35 Lean.Meta.Grind.addHomoAttr = compat_entries::add_homo_attr
+<=4.35 Lean.Meta.Grind.goalDiagToMessageData = compat_entries::goal_diag_to_message_data
+<=4.35 Lean.Meta.Grind.goalToMessageData = compat_entries::goal_to_message_data
+<=4.35 _private.Lean.Meta.Tactic.Grind.Types.0.Lean.Meta.Grind.propagateDiseqOf = compat_entries::propagate_diseq_of

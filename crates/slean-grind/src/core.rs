@@ -30,9 +30,10 @@ use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::lean::level::Level;
 use lean_types::lean::meta::sym::expr_ptr::{ExprPtr, ExprPtrApi};
-use lean_types::lean::meta::tactic::grind::types::{
-    DelayedTheoremInstance, ENode, ParentSet, ToProcessElement, ToProcessElementView,
-};
+use lean_types::lean::meta::tactic::grind::types::{DelayedTheoremInstance, ENode, ParentSet};
+slean_version::if_ge_4_36! {
+    use lean_types::lean::meta::tactic::grind::types::{ToProcessElement, ToProcessElementView};
+}
 use lean_types::monad::GoalM;
 use lean_types::prelude::*;
 use lean_types::{List, Option as LOption};
@@ -542,12 +543,12 @@ pub fn add_eq_step(g: &mut GoalM<'_>, lhs: Expr, rhs: Expr, proof: Expr, is_heq:
 fn reset_to_process(g: &mut GoalM<'_>) {
     crate::goal_types::modify_goal_state(g, |gsm| {
         gsm.update(|gs| {
-            let gs = gs.with_to_process(LArray::new());
-            gs
+            slean_version::if_else_ge_4_36!({ gs.with_to_process(LArray::new()) } else { gs.with_new_facts(LArray::new()) })
         })
     });
 }
 
+slean_version::if_ge_4_36! {
 /// `popToProcess?` (private): the last queued element.
 fn pop_to_process(g: &mut GoalM<'_>) -> Option<ToProcessElement> {
     let r = g.with_state(|goal| goal.to_goal_state().to_process().iter().last().cloned());
@@ -567,6 +568,28 @@ fn pop_to_process(g: &mut GoalM<'_>) -> Option<ToProcessElement> {
     }
     r
 }
+}
+
+slean_version::if_lt_4_36! {
+fn pop_new_fact(g: &mut GoalM<'_>) -> Option<lean_types::lean::meta::tactic::grind::types::NewFact> {
+    use lean_types::lean::meta::tactic::grind::types::{GoalState, NewFact};
+    let r = g.with_state(|goal| goal.to_goal_state().new_facts().iter().last().cloned());
+    if r.is_some() {
+        crate::goal_types::modify_goal_state(g, |gs| {
+            gs.modify_field(
+                crate::goal_types::gs_field::TO_PROCESS,
+                |s: &GoalState| s.new_facts().as_obj(),
+                |tp| {
+                    let mut tp = LArray::<NewFact>::from_obj(tp);
+                    tp.make_mut().pop();
+                    tp.into_obj()
+                },
+            )
+        });
+    }
+    r
+}
+}
 
 /// `processToDoImpl` (`lean_grind_process_to_do`): the queue drained until empty or
 /// inconsistent.
@@ -577,49 +600,80 @@ pub fn process_to_do(g: &mut GoalM<'_>) -> Res<()> {
             return Ok(());
         }
         lean_calls::lean::core_m::check_system(core(g), LString::new("grind"))?;
-        let Some(next) = pop_to_process(g) else {
-            return Ok(());
-        };
-        match next.view() {
-            ToProcessElementView::Eq {
-                lhs,
-                rhs,
-                proof,
-                is_h_eq,
-            } => {
-                let (l, r, p, h) = (lhs.clone(), rhs.clone(), proof.clone(), is_h_eq);
-                add_eq_step(g, l, r, p, h)?;
+        slean_version::if_else_ge_4_36!({
+            {
+                let Some(next) = pop_to_process(g) else {
+                    return Ok(());
+                };
+                match next.view() {
+                    ToProcessElementView::Eq {
+                        lhs,
+                        rhs,
+                        proof,
+                        is_h_eq,
+                    } => {
+                        let (l, r, p, h) = (lhs.clone(), rhs.clone(), proof.clone(), is_h_eq);
+                        add_eq_step(g, l, r, p, h)?;
+                    }
+                    ToProcessElementView::Fact {
+                        prop,
+                        proof,
+                        generation,
+                    } => {
+                        let (p, q, gen_) = (prop.clone(), proof.clone(), generation.clone());
+                        add_fact_step(g, p, q, gen_)?;
+                    }
+                    ToProcessElementView::PropagateUp { e } => {
+                        let e = e.clone();
+                        propagate_up(g, e)?;
+                    }
+                    ToProcessElementView::SolverEq {
+                        solver_id,
+                        lhs,
+                        rhs,
+                    } => {
+                        let (id, l, r) = (solver_id.clone(), lhs.clone(), rhs.clone());
+                        solvers_new_eq(g, &id, l, r)?;
+                    }
+                    ToProcessElementView::SolverDiseq {
+                        solver_id,
+                        lhs,
+                        rhs,
+                    } => {
+                        let (id, l, r) = (solver_id.clone(), lhs.clone(), rhs.clone());
+                        solvers_new_diseq(g, &id, l, r)?;
+                    }
+                    _ => return Ok(()),
+                }
             }
-            ToProcessElementView::Fact {
-                prop,
-                proof,
-                generation,
-            } => {
-                let (p, q, gen_) = (prop.clone(), proof.clone(), generation.clone());
-                add_fact_step(g, p, q, gen_)?;
+        } else {
+            {
+                use lean_types::lean::meta::tactic::grind::types::NewFactView;
+                let Some(next) = pop_new_fact(g) else {
+                    return Ok(());
+                };
+                match next.view() {
+                    NewFactView::Eq {
+                        lhs,
+                        rhs,
+                        proof,
+                        is_h_eq,
+                    } => {
+                        let (l, r, p, h) = (lhs.clone(), rhs.clone(), proof.clone(), is_h_eq);
+                        add_eq_step(g, l, r, p, h)?;
+                    }
+                    NewFactView::Fact {
+                        prop,
+                        proof,
+                        generation,
+                    } => {
+                        let (p, q, gen_) = (prop.clone(), proof.clone(), generation.clone());
+                        add_fact_step(g, p, q, gen_)?;
+                    }
+                    _ => return Ok(()),
+                }
             }
-            ToProcessElementView::PropagateUp { e } => {
-                let e = e.clone();
-                propagate_up(g, e)?;
-            }
-            ToProcessElementView::SolverEq {
-                solver_id,
-                lhs,
-                rhs,
-            } => {
-                let (id, l, r) = (solver_id.clone(), lhs.clone(), rhs.clone());
-                solvers_new_eq(g, &id, l, r)?;
-            }
-            ToProcessElementView::SolverDiseq {
-                solver_id,
-                lhs,
-                rhs,
-            } => {
-                let (id, l, r) = (solver_id.clone(), lhs.clone(), rhs.clone());
-                solvers_new_diseq(g, &id, l, r)?;
-            }
-            _ => return Ok(()),
-        }
+        });
     }
 }
 

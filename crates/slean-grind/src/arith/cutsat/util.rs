@@ -779,10 +779,18 @@ pub fn poly_norm_comm_ring_q(
             e,
         )?;
         let generation = poly_get_generation_go(r.inner_mut(), &p, Nat::small(0))?;
-        let Some(re) =
+        let Some(re) = slean_version::if_else_ge_4_36!({
             lean_calls::lean::meta::tactic::grind::arith::comm_ring::reify::reify_q(r, e, true)?
-                .get()
-                .cloned()
+        } else {
+            lean_calls::lean::meta::tactic::grind::arith::comm_ring::reify::reify_q(
+                r,
+                e,
+                true,
+                Nat::small(0),
+            )?
+        })
+        .get()
+        .cloned()
         else {
             return Ok(LOption::none());
         };

@@ -401,7 +401,13 @@ pub fn without_modifying_state<R>(
     use lean_types::lean::meta::tactic::grind::types::GoalStateApi;
     let saved = get_goal(g);
     crate::goal_types::modify_goal_state(g, |gsm| {
-        gsm.update(|gs| gs.with_to_process(LArray::from_vec(Vec::new())))
+        gsm.update(|gs| {
+            slean_version::if_else_ge_4_36!({
+                gs.with_to_process(LArray::from_vec(Vec::new()))
+            } else {
+                gs.with_new_facts(LArray::from_vec(Vec::new()))
+            })
+        })
     });
     let r = x(g);
     g.state().update(move |_| saved);

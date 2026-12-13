@@ -12,9 +12,12 @@ use crate::handles::{Res, config, meta, report_issue, sym, throw_error};
 use crate::meta_calls::is_def_eq_d;
 use lean_calls::lean::meta::app_builder::mk_numeral;
 use lean_calls::lean::meta::dec_level::{get_dec_level, get_dec_level_q};
-use lean_calls::lean::meta::sym::arith::insts::{
-    get_is_char_inst_q, mk_is_linear_order_inst_q, mk_is_partial_order_inst_q,
-    mk_is_preorder_inst_q, mk_lawful_order_lt_inst_q,
+use slean_sym::arith::insts::{
+    entry_get_is_char_inst_q as get_is_char_inst_q,
+    entry_mk_is_linear_order_inst_q as mk_is_linear_order_inst_q,
+    entry_mk_is_partial_order_inst_q as mk_is_partial_order_inst_q,
+    entry_mk_is_preorder_inst_q as mk_is_preorder_inst_q,
+    entry_mk_lawful_order_lt_inst_q as mk_lawful_order_lt_inst_q,
 };
 use lean_calls::lean::meta::sym::canon::sym_canon;
 use lean_calls::lean::meta::sym::sym_m::share_common;
@@ -23,7 +26,7 @@ use lean_calls::lean::meta::sym::synth_instance::{
 };
 use lean_calls::lean::meta::tactic::grind::arith::comm_ring::ring_id::get_comm_ring_id_q;
 use lean_calls::lean::meta::tactic::grind::arith::comm_ring::ring_m::get_comm_ring;
-use lean_calls::lean::meta::tactic::grind::arith::cutsat::util::is_cutsat_type;
+use crate::arith::cutsat::util::is_cutsat_type;
 use lean_calls::lean::meta::tactic::grind::types::grind_internalize;
 use lean_containers::{PersistentArrayExt, PersistentHashMapExt, PersistentHashSetExt, TreeSetExt};
 use lean_obj::monad::MonadHandle;

@@ -338,20 +338,34 @@ pub fn mk_result(
             slean_core::rt::log::log_info(grind_meta(m), msg)?;
         }
     }
-    let rings =
-        lean_calls::lean::meta::sym::arith::types::get_arith_state(m.inner_mut().inner_mut())?
-            .rings()
-            .clone();
-    Ok(GrindResult::mk(
-        failure_q,
-        issues,
-        params.config().clone(),
-        counters,
-        simp,
-        split_diags,
-        ematch_diags,
-        rings,
-    ))
+    Ok(slean_version::if_else_ge_4_36!({
+        {
+            let rings =
+                lean_calls::lean::meta::sym::arith::types::get_arith_state(m.inner_mut().inner_mut())?
+                    .rings()
+                    .clone();
+            GrindResult::mk(
+                failure_q,
+                issues,
+                params.config().clone(),
+                counters,
+                simp,
+                split_diags,
+                ematch_diags,
+                rings,
+            )
+        }
+    } else {
+        GrindResult::mk(
+            failure_q,
+            issues,
+            params.config().clone(),
+            counters,
+            simp,
+            split_diags,
+            ematch_diags,
+        )
+    }))
 }
 
 /// `mkGoalCore mvarId`: a new goal for the metavariable (its names exposed under
@@ -426,27 +440,50 @@ pub fn mk_goal_core(m: &mut GrindM<'_>, mvar_id: MVarId) -> Res<Goal> {
         Value::from_obj(lean_containers::hash_map::raw::empty(8)),
         phash_map(),
     );
-    let state = GoalState::mk(
-        zero(),
-        phash_map(),
-        parray(),
-        phash_map(),
-        phash_set(),
-        phash_map(),
-        phash_set(),
-        lean_obj::LArray::new(),
-        lean_obj::LArray::new(),
-        false,
-        zero(),
-        Queue::mk(List::nil(), List::nil()),
-        parray(),
-        phash_map(),
-        ematch,
-        inj,
-        split,
-        clean,
-        sstates,
-    );
+    let state = slean_version::if_else_ge_4_36!({
+        GoalState::mk(
+            zero(),
+            phash_map(),
+            parray(),
+            phash_map(),
+            phash_set(),
+            phash_map(),
+            phash_set(),
+            lean_obj::LArray::new(),
+            lean_obj::LArray::new(),
+            false,
+            zero(),
+            Queue::mk(List::nil(), List::nil()),
+            parray(),
+            phash_map(),
+            ematch,
+            inj,
+            split,
+            clean,
+            sstates,
+        )
+    } else {
+        GoalState::mk(
+            zero(),
+            phash_map(),
+            parray(),
+            phash_map(),
+            phash_set(),
+            phash_map(),
+            phash_set(),
+            lean_obj::LArray::new(),
+            false,
+            zero(),
+            Queue::mk(List::nil(), List::nil()),
+            parray(),
+            phash_map(),
+            ematch,
+            inj,
+            split,
+            clean,
+            sstates,
+        )
+    });
     let goal = Goal::mk(state, mvar_id);
     let ((), goal) = crate::action::goal_m_run(m, goal, |g| {
         use crate::main_hyps::init_enode_core;
@@ -525,20 +562,35 @@ fn empty_grind_state() -> lean_types::lean::meta::tactic::grind::types::GrindSta
         Nat::from_u64(0),
         Diagnostics::mk(phm(), phm(), phm(), Value::from_obj(parr())),
     );
-    GrindState::mk(
-        phm(),
-        simp,
-        SState::mk(Nat::from_u64(0), phm(), phm(), phm()),
-        DState::mk(Nat::from_u64(0), phm()),
-        Name::anonymous(),
-        Counters::mk(phm(), phm(), phm(), phm()),
-        parr(),
-        parr(),
-        phm(),
-        phm(),
-        phm(),
-        LeanHashMap::empty(),
-    )
+    slean_version::if_else_ge_4_36!({
+        GrindState::mk(
+            phm(),
+            simp,
+            SState::mk(Nat::from_u64(0), phm(), phm(), phm()),
+            DState::mk(Nat::from_u64(0), phm()),
+            Name::anonymous(),
+            Counters::mk(phm(), phm(), phm(), phm()),
+            parr(),
+            parr(),
+            phm(),
+            phm(),
+            phm(),
+            LeanHashMap::empty(),
+        )
+    } else {
+        GrindState::mk(
+            phm(),
+            simp,
+            Name::anonymous(),
+            Counters::mk(phm(), phm(), phm(), phm()),
+            parr(),
+            parr(),
+            phm(),
+            phm(),
+            phm(),
+            LeanHashMap::empty(),
+        )
+    })
 }
 
 /// `GrindM.run x params evalTactic?`: `x` in `SymM.run` and a new issue context, `Sym.Config`'s
@@ -569,30 +621,13 @@ pub fn grind_m_run<R>(
             let sym_config = sym_ctx.config().clone().with_verbose(config.verbose());
             let sym_ctx = sym_ctx.with_config(sym_config);
             s.with_ctx(&sym_ctx, |s| {
-                let opts = lean_calls::lean::core_m::checked_options(s.inner().inner().ctx());
+                let opts = slean_core::rt::compat::core_ctx_checked_options(s.inner().inner().ctx());
                 let flag =
                     |o: &lean_types::lean::data::options::Option<lean_types::Boxed<bool>>| {
                         let (name, default) = slean_core::rt::imports::bool_option(o);
                         slean_core::rt::options::get_bool(&opts, &name, default)
                     };
                 use lean_calls::lean::meta::tactic::grind::types as gt;
-                let (sym_simp_methods, sym_dsimp_methods) = if flag(gt::NORMALIZER.get()) {
-                    use lean_types::lean::meta::sym::d_simp::d_simp_m::{
-                        Methods as DMethods, MethodsApi as _,
-                    };
-                    use lean_types::lean::meta::sym::simp::simp_m::{
-                        Methods as SMethods, MethodsApi as _,
-                    };
-                    let p = default_simproc().into_obj();
-                    let d = default_dsimproc().into_obj();
-                    (SMethods::mk(p.clone(), p), DMethods::mk(d.clone(), d))
-                } else {
-                    let thms = crate::norm_sym::mk_norm_sym_theorems(s.inner_mut())?;
-                    (
-                        crate::norm_sym::mk_norm_sym_methods(&config, thms.clone()),
-                        crate::norm_sym::mk_norm_sym_d_simp_methods(&config, thms),
-                    )
-                };
                 let debug = flag(gt::DEBUG.get());
                 let ematch_diag = flag(gt::DIAGNOSTICS.get());
                 slean_sym::arith::types::set_exp_threshold(s, config.exp().clone())?;
@@ -600,22 +635,58 @@ pub fn grind_m_run<R>(
                     s.inner_mut().inner_mut(),
                     eval_tactic_q.clone(),
                 )?;
-                let ctx = Context::mk(
-                    params.norm().clone(),
-                    simp_methods.clone(),
-                    sym_simp_methods,
-                    sym_dsimp_methods,
-                    config.clone(),
-                    params.anchor_refs_q().clone(),
-                    false,
-                    true,
-                    SplitSource::input(),
-                    EMatchDiagSource::other(),
-                    params.sym_prios().clone(),
-                    params.extensions().clone(),
-                    debug,
-                    ematch_diag,
-                );
+                let ctx = slean_version::if_else_ge_4_36!({
+                    {
+                        let (sym_simp_methods, sym_dsimp_methods) = if flag(gt::NORMALIZER.get()) {
+                            use lean_types::lean::meta::sym::d_simp::d_simp_m::{
+                                Methods as DMethods, MethodsApi as _,
+                            };
+                            use lean_types::lean::meta::sym::simp::simp_m::{
+                                Methods as SMethods, MethodsApi as _,
+                            };
+                            let p = default_simproc().into_obj();
+                            let d = default_dsimproc().into_obj();
+                            (SMethods::mk(p.clone(), p), DMethods::mk(d.clone(), d))
+                        } else {
+                            let thms = crate::norm_sym::mk_norm_sym_theorems(s.inner_mut())?;
+                            (
+                                crate::norm_sym::mk_norm_sym_methods(&config, thms.clone()),
+                                crate::norm_sym::mk_norm_sym_d_simp_methods(&config, thms),
+                            )
+                        };
+                        Context::mk(
+                            params.norm().clone(),
+                            simp_methods.clone(),
+                            sym_simp_methods,
+                            sym_dsimp_methods,
+                            config.clone(),
+                            params.anchor_refs_q().clone(),
+                            false,
+                            true,
+                            SplitSource::input(),
+                            EMatchDiagSource::other(),
+                            params.sym_prios().clone(),
+                            params.extensions().clone(),
+                            debug,
+                            ematch_diag,
+                        )
+                    }
+                } else {
+                    Context::mk(
+                        params.norm().clone(),
+                        simp_methods.clone(),
+                        config.clone(),
+                        params.anchor_refs_q().clone(),
+                        false,
+                        true,
+                        SplitSource::input(),
+                        EMatchDiagSource::other(),
+                        params.sym_prios().clone(),
+                        params.extensions().clone(),
+                        debug,
+                        ematch_diag,
+                    )
+                });
                 use lean_obj::monad::MonadHandle as _;
                 let (r, _) =
                     lean_obj::monad::Layer::run(&ctx, empty_grind_state(), s.reborrow(), |l| {

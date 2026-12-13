@@ -13,7 +13,11 @@ use lean_calls::lean::meta::sym::arith::poly::degree as poly_degree;
 use lean_calls::lean::meta::sym::arith::types::get_arith_state;
 use lean_calls::lean::meta::sym::canon::sym_canon;
 use lean_calls::lean::meta::sym::sym_m::share_common;
-use lean_calls::lean::meta::tactic::grind::arith::comm_ring::types::{RING_EXT, get_ring};
+use super::types::{
+    CompatCommRingState as CommRingState, CompatCommRingStateApi as CommRingStateApi,
+    state_get_ring as get_ring,
+};
+use lean_calls::lean::meta::tactic::grind::arith::comm_ring::types::RING_EXT;
 use lean_containers::{PersistentHashMapExt, TreeSetExt};
 use lean_obj::{LArray, Nat, Value};
 use lean_types::init::grind::ring::comm_solver::Poly;
@@ -22,7 +26,7 @@ use lean_types::lean::expr::Expr;
 use lean_types::lean::level::Level;
 use lean_types::lean::meta::sym::arith::types::CommRing;
 use lean_types::lean::meta::sym::expr_ptr::{ExprPtr, ExprPtrApi};
-use lean_types::lean::meta::tactic::grind::arith::comm_ring::types::{CommRingState, State};
+use lean_types::lean::meta::tactic::grind::arith::comm_ring::types::State;
 use lean_types::monad::{GoalM, RingM};
 use lean_types::prelude::*;
 use lean_types::{List, Option as LOption, Prod};
@@ -208,7 +212,6 @@ pub fn get_next_q(
     m: &mut RingM<'_>,
 ) -> Res<Option<lean_types::lean::meta::tactic::grind::arith::comm_ring::types::EqCnstr>> {
     use lean_containers::tree_set::TreeSetExt;
-    use lean_types::lean::meta::tactic::grind::arith::comm_ring::types::CommRingStateApi;
     let s = get_comm_ring_state(m)?;
     let Some(c) = s.queue().min().cloned() else {
         return Ok(None);
@@ -249,9 +252,6 @@ pub fn modify_comm_ring(m: &mut RingM<'_>, f: impl FnOnce(CommRing) -> CommRing)
 /// `getOne`: the ring's `1` (made and recorded on first use), internalized unless already denoted.
 pub fn get_one(m: &mut RingM<'_>) -> Res<Expr> {
     use lean_types::lean::meta::sym::arith::types::{CommRingApi, RingApi};
-    use lean_types::lean::meta::tactic::grind::arith::comm_ring::types::{
-        CommRingStateApi, RingStateApi,
-    };
     let ring = get_comm_ring(m)?.to_ring().clone();
     let one = match ring.one_q().get() {
         Some(one) => one.clone(),
@@ -272,8 +272,9 @@ pub fn get_one(m: &mut RingM<'_>) -> Res<Expr> {
         }
     };
     let st = get_comm_ring_state(m)?;
-    let denoted =
-        PersistentHashMap::<ExprPtr, lean_obj::Obj>::cast_ref(st.to_ring_state().denote())
+    let denoted = PersistentHashMap::<ExprPtr, lean_obj::Obj>::cast_ref(
+        crate::arith::comm_ring::types::comm_ring_state_to_ring(&st).denote(),
+    )
             .find(&ExprPtr::mk(one.clone()))
             .is_some();
     if !denoted {

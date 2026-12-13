@@ -7,7 +7,40 @@
 
 use super::linear_m::get_struct;
 use crate::handles::Res;
-use lean_calls::init::grind::ring::comm_solver::{cancel_var_prime, max_degree_of, mul_const};
+use lean_calls::init::grind::ring::comm_solver::{cancel_var_prime, mul_const};
+slean_version::if_ge_4_36! {
+    use lean_calls::init::grind::ring::comm_solver::max_degree_of;
+}
+slean_version::if_lt_4_36! {
+    fn max_degree_of(p: &RingPoly, x: &Nat) -> Nat {
+        use lean_types::init::grind::ring::comm_solver::{Mon, MonView, PolyView, PowerApi as _};
+        fn mon_deg(m: &Mon, x: &Nat) -> Nat {
+            match m.view() {
+                MonView::Unit => Nat::small(0),
+                MonView::Mult { p: pw, m } => {
+                    if pw.x() == x {
+                        pw.k().clone()
+                    } else {
+                        mon_deg(m, x)
+                    }
+                }
+                MonView::_Phantom(..) => unreachable!(),
+            }
+        }
+        fn go(p: &RingPoly, x: &Nat, best: Nat) -> Nat {
+            match p.view() {
+                PolyView::Num { .. } => best,
+                PolyView::Add { v: m, p, .. } => {
+                    let d = mon_deg(m, x);
+                    let best = if d > best { d } else { best };
+                    go(p, x, best)
+                }
+                PolyView::_Phantom(..) => unreachable!(),
+            }
+        }
+        go(p, x, Nat::small(0))
+    }
+}
 use lean_calls::lean::meta::tactic::grind::arith::comm_ring::safe_poly::poly_find_inv_numeral_var_q;
 use lean_calls::lean::meta::tactic::grind::arith::linear::linear_m::throw_not_comm_ring;
 use lean_obj::monad::MonadHandle;

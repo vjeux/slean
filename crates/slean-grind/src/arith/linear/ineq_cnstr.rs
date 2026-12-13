@@ -123,7 +123,11 @@ fn ring_reify(m: &mut LinearM<'_>, e: Expr) -> Res<Option<RingExpr>> {
     };
     let ctx = RingContext::mk(ring_id, false);
     let mut r = RingM::new(&ctx, m.inner_mut().reborrow());
-    Ok(ring_reify_q(&mut r, e, false)?.get().cloned())
+    slean_version::if_else_ge_4_36!({
+        Ok(ring_reify_q(&mut r, e, false)?.get().cloned())
+    } else {
+        Ok(ring_reify_q(&mut r, e, false, Nat::small(0))?.get().cloned())
+    })
 }
 
 fn ignore(m: &mut LinearM<'_>, e: Expr) {
@@ -135,6 +139,14 @@ fn ignore(m: &mut LinearM<'_>, e: Expr) {
     });
 }
 
+fn linear_reify(m: &mut LinearM<'_>, e: Expr, skip_var: bool) -> Res<Option<LinExpr>> {
+    slean_version::if_else_ge_4_36!({
+        Ok(reify_q(m, e, skip_var)?.get().cloned())
+    } else {
+        Ok(reify_q(m, e, skip_var, Nat::small(0))?.get().cloned())
+    })
+}
+
 /// The normalized ring constraint `p ≤ 0` (or `< 0`), back as an int-module constraint.
 fn assert_ring_cnstr(
     m: &mut LinearM<'_>,
@@ -144,7 +156,7 @@ fn assert_ring_cnstr(
 ) -> Res<()> {
     let c = ring_ineq_cnstr_cleanup_denominators(m, c)?;
     let lhs = to_int_module_expr(m, c.p().clone(), generation)?;
-    let Some(lhs) = reify_q(m, lhs, false)?.get().cloned() else {
+    let Some(lhs) = linear_reify(m, lhs, false)? else {
         return Ok(());
     };
     let p = expr_norm(lhs.clone());
@@ -191,10 +203,10 @@ pub fn propagate_int_module_ineq(
     strict: bool,
     eq_true: bool,
 ) -> Res<()> {
-    let Some(lhs) = reify_q(m, lhs, false)?.get().cloned() else {
+    let Some(lhs) = linear_reify(m, lhs, false)? else {
         return Ok(());
     };
-    let Some(rhs) = reify_q(m, rhs, false)?.get().cloned() else {
+    let Some(rhs) = linear_reify(m, rhs, false)? else {
         return Ok(());
     };
     if eq_true {
@@ -230,10 +242,10 @@ pub fn propagate_nat_module_ineq(
     let rhs1 = of_nat_module(m, rhs)?.fst().clone();
     let (sid, nid) = (ns.struct_id().clone(), ns.id().clone());
     run(m.inner_mut(), sid, |m| {
-        let Some(lhs2) = reify_q(m, lhs1, false)?.get().cloned() else {
+        let Some(lhs2) = linear_reify(m, lhs1, false)? else {
             return Ok(());
         };
-        let Some(rhs2) = reify_q(m, rhs1, false)?.get().cloned() else {
+        let Some(rhs2) = linear_reify(m, rhs1, false)? else {
             return Ok(());
         };
         if eq_true {

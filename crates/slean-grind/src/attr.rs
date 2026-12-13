@@ -186,10 +186,10 @@ pub fn get_attr_kind_core(m: &mut CoreM<'_>, stx: &Syntax) -> Res<AttrKind> {
         return Ok(AttrKind::unfold());
     }
     if of_kind(&x, K_HOM.get()) {
-        return Ok(AttrKind::homo(false));
+        return Ok(slean_version::if_else_ge_4_36!({ AttrKind::homo(false) } else { AttrKind::homo() }));
     }
     if of_kind(&x, K_HOM_FALLBACK.get()) {
-        return Ok(AttrKind::homo(true));
+        return Ok(slean_version::if_else_ge_4_36!({ AttrKind::homo(true) } else { AttrKind::homo() }));
     }
     if of_kind(&x, K_HOM_PRED.get()) {
         return Ok(AttrKind::homo_pred());
@@ -618,11 +618,23 @@ pub fn entry_lam_add(
             }
             unit()
         }
-        AttrKindView::Homo { fallback } => {
+        AttrKindView::Homo { .. } => {
             only_default(m, "homomorphism rules")?;
-            lean_calls::lean::meta::tactic::grind::homo::add_homo_attr(
-                m, decl_name, attr_kind, fallback,
-            )?;
+            slean_version::if_else_ge_4_36!({
+                {
+                    let fallback = match k.view() {
+                        AttrKindView::Homo { fallback } => fallback,
+                        _ => false,
+                    };
+                    lean_calls::lean::meta::tactic::grind::homo::add_homo_attr(
+                        m, decl_name, attr_kind, fallback,
+                    )?;
+                }
+            } else {
+                lean_calls::lean::meta::tactic::grind::homo::add_homo_attr(
+                    m, decl_name, attr_kind,
+                )?;
+            });
             unit()
         }
         AttrKindView::HomoPred => {

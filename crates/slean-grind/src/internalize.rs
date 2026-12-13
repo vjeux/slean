@@ -737,6 +737,7 @@ pub fn internalize_impl(
             trace_goal(g, CLS_DEBUG_INTERNALIZE.get(), |_| {
                 Ok(m!("already internalized: ", e2.clone()))
             })?;
+            slean_version::if_ge_4_36! {
             if grind_ctx(g).debug() {
                 let inside = g.with_state(|goal| {
                     goal.to_goal_state()
@@ -753,6 +754,7 @@ pub fn internalize_impl(
                         ),
                     );
                 }
+            }
             }
             solvers_internalize(g, e, parent)?;
             return Ok(());
@@ -913,12 +915,16 @@ fn internalize_go(
 }
 
 fn modify_internalizing(g: &mut GoalM<'_>, f: impl FnOnce(LArray<Expr>) -> LArray<Expr>) {
-    crate::goal_types::modify_goal_state(g, |gsm| {
-        gsm.modify_struct(
-            crate::goal_types::gs_field::INTERNALIZING,
-            |s: &lean_types::lean::meta::tactic::grind::types::GoalState| s.internalizing(),
-            f,
-        )
+    slean_version::if_else_ge_4_36!({
+        crate::goal_types::modify_goal_state(g, |gsm| {
+            gsm.modify_struct(
+                crate::goal_types::gs_field::INTERNALIZING,
+                |s: &lean_types::lean::meta::tactic::grind::types::GoalState| s.internalizing(),
+                f,
+            )
+        });
+    } else {
+        let _ = (g, f);
     });
 }
 

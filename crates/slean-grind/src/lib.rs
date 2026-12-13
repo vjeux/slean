@@ -39,6 +39,7 @@ pub mod cases_match;
 pub mod cast_like;
 pub mod check_result;
 pub mod collect_params;
+pub mod compat_entries;
 pub mod congr;
 pub mod core;
 pub mod ctor;
@@ -92,7 +93,9 @@ pub mod match_cond;
 pub mod match_discr_only;
 pub mod mbtc;
 pub mod methods;
-pub mod norm_sym;
+slean_version::if_ge_4_36! {
+    pub mod norm_sym;
+}
 pub mod norm_sym_procs;
 pub mod normalize_pattern;
 pub mod normalizer;

@@ -1517,7 +1517,7 @@ fn mk_ring_context(m: &mut LinearProofM<'_>, h: Expr) -> Res<Expr> {
         let mut rm = lean_obj::monad::ReaderLayer::new(&rctx, goal(m).reborrow());
         let st = crate::arith::comm_ring::ring_m::get_comm_ring_state(&mut rm)?;
         lean_types::lean::data::persistent_array::PersistentArray::<Expr>::cast_ref(
-            st.to_ring_state().vars(),
+            crate::arith::comm_ring::types::comm_ring_state_vars(&st),
         )
         .clone()
     };
@@ -1818,7 +1818,7 @@ pub fn entry_unsat_proof_to_expr_proof(m: &mut LinearM<'_>, h: UnsatProof) -> Re
 pub fn to_context_expr(m: &mut LinearM<'_>, vars: &lean_obj::LArray<Expr>) -> Res<Expr> {
     let s = crate::arith::linear::linear_m::get_struct(m)?;
     let v: Vec<Expr> = vars.iter().cloned().collect();
-    slean_sym::arith::norm::mk_context(
+    slean_sym::arith::to_expr::mk_context(
         crate::handles::meta(m.inner_mut()),
         s.r#type(),
         s.zero(),

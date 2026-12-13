@@ -282,7 +282,7 @@ fn is_nonlinear_term(g: &mut GoalM<'_>, e: &Expr) -> Res<bool> {
                 return Err(ex);
             }
             Err(_) => {
-                restore(meta(g), saved)?;
+                slean_core::rt::compat::meta_saved_state_restore(meta(g), saved)?;
                 get_int_value_q(meta(g), b)?
             }
         };

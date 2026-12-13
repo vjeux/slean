@@ -194,7 +194,11 @@ fn ring_reify(m: &mut LinearM<'_>, e: Expr) -> Res<Option<RingExpr>> {
     };
     let ctx = RingContext::mk(ring_id, false);
     let mut r = RingM::new(&ctx, m.inner_mut().reborrow());
-    Ok(ring_reify_q(&mut r, e, false)?.get().cloned())
+    slean_version::if_else_ge_4_36!({
+        Ok(ring_reify_q(&mut r, e, false)?.get().cloned())
+    } else {
+        Ok(ring_reify_q(&mut r, e, false, Nat::small(0))?.get().cloned())
+    })
 }
 
 fn max_generation(m: &mut LinearM<'_>, a: &Expr, b: &Expr) -> Res<Nat> {

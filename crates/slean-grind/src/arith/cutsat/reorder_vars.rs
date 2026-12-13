@@ -314,8 +314,15 @@ pub fn reorder_vars(g: &mut GoalM<'_>) -> Res<()> {
     let new2old = sort_vars(&infos);
     let old2new = mk_perm_inv(&new2old);
     let s = get(g)?;
-    let history = PersistentArray::<Obj>::cast_ref(s.vars_history()).clone();
-    let first_time = PersistentArrayExt::size(&history) == 0;
+    let (first_time, epoch) = slean_version::if_else_ge_4_36!({
+        {
+            let history = PersistentArray::<Obj>::cast_ref(s.vars_history()).clone();
+            let sz = PersistentArrayExt::size(&history);
+            (sz == 0, sz + 1)
+        }
+    } else {
+        (true, 1)
+    });
     let needed = (0..n).any(|x| {
         old2new.get(x).copied().unwrap_or(0) != x
             && (first_time || cost1_of(&infos[x]) > Nat::small(1))
@@ -323,7 +330,6 @@ pub fn reorder_vars(g: &mut GoalM<'_>) -> Res<()> {
     if !needed {
         return Ok(());
     }
-    let epoch = PersistentArrayExt::size(&history) + 1;
     drop(s);
     trace(g, CLS_REORDER.get(), |_| {
         Ok(m!(
@@ -360,9 +366,6 @@ pub fn reorder_vars(g: &mut GoalM<'_>) -> Res<()> {
         let new_vars = reorder_var_map(&vs, &n2o, || Expr::bvar(Nat::small(0)));
         let var_map = PersistentHashMap::<ExprPtr, Nat>::cast_ref(s.var_map()).clone();
         let new_var_map = map_expr_ptr_values(var_map.clone(), &o2n2);
-        let history = PersistentArray::<Obj>::cast_ref(s.vars_history())
-            .clone()
-            .push(Prod::new(vs.into_obj(), var_map.into_obj()).into_obj());
         let nat_def = map_expr_ptr_values(
             PersistentHashMap::<ExprPtr, Nat>::cast_ref(s.nat_def()).clone(),
             &o2n2,
@@ -398,9 +401,18 @@ pub fn reorder_vars(g: &mut GoalM<'_>) -> Res<()> {
             PersistentArray::<TreeSet<Nat>>::cast_ref(s.occurs()).clone(),
             TreeSet::<Nat>::empty(),
         );
+        let s = slean_version::if_else_ge_4_36!({
+            {
+                let history = PersistentArray::<Obj>::cast_ref(s.vars_history())
+                    .clone()
+                    .push(Prod::new(vs.into_obj(), var_map.into_obj()).into_obj());
+                s.with_vars_history(history.into_obj())
+            }
+        } else {
+            s
+        });
         s.with_vars(new_vars.into_obj())
             .with_var_map(new_var_map.into_obj())
-            .with_vars_history(history.into_obj())
             .with_nat_def(nat_def.into_obj())
             .with_dvds(dvds.into_obj())
             .with_lowers(lowers.into_obj())

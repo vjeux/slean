@@ -76,7 +76,7 @@ fn eager_refl_bool_true() -> Expr {
 fn head(
     m: &mut OrderM<'_>,
     decl_name: &Name,
-) -> Res<(Expr, lean_types::lean::meta::sym::arith::types::Order)> {
+) -> Res<(Expr, super::order_m::CompatOrder)> {
     let s = get_order(m)?;
     Ok((
         Expr::r#const(decl_name.clone(), List::from_vec(vec![s.u().clone()])),

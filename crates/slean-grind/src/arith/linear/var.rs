@@ -326,8 +326,6 @@ impl<'b, 'a> slean_sym::arith::monad::ArithM<'a> for LinearArith<'b, 'a> {
     }
     fn get_var(&mut self, x: &Nat) -> Res<lean_types::lean::expr::Expr> {
         // `(← getRingState).vars[x]!`, `getRingState` through `withRingM`.
-        use lean_types::lean::meta::tactic::grind::arith::comm_ring::types::CommRingStateApi as _;
-        use lean_types::lean::meta::tactic::grind::arith::comm_ring::types::RingStateApi as _;
         let s = super::linear_m::with_ring_m(self.0, |r| {
             crate::arith::comm_ring::ring_m::get_comm_ring_state(r)
         })?;
@@ -335,7 +333,9 @@ impl<'b, 'a> slean_sym::arith::monad::ArithM<'a> for LinearArith<'b, 'a> {
             crate::arith::comm_ring::arith_insts::vars_get_bang(
                 <lean_types::lean::data::persistent_array::PersistentArray<
                     lean_types::lean::expr::Expr,
-                > as lean_obj::Value>::cast_ref(s.to_ring_state().vars()),
+                > as lean_obj::Value>::cast_ref(
+                    crate::arith::comm_ring::types::comm_ring_state_vars(&s),
+                ),
                 x,
             ),
         )

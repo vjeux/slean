@@ -13,9 +13,7 @@ slean_version::if_ge_4_36! {
 }
 pub mod poly;
 pub mod reify;
-slean_version::if_ge_4_36! {
-    pub mod safe_poly;
-}
+pub mod safe_poly;
 pub mod to_expr;
 pub mod types;
 pub mod var_rename;

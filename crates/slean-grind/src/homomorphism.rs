@@ -495,13 +495,17 @@ pub fn process_new_eq(g: &mut GoalM<'_>, a: Expr, b: Expr) -> Res<()> {
         return Ok(());
     };
     let pf = lean_calls::lean::meta::tactic::grind::types::mk_eq_proof(g, a.clone(), b.clone())?;
-    let fact = lean_calls::lean::meta::app_builder::mk_eq_mp_core(
-        crate::handles::meta(g),
-        eq.clone(),
-        t.clone(),
-        h_eq_prop,
-        pf,
-    )?;
+    let fact = slean_version::if_else_ge_4_36!({
+        lean_calls::lean::meta::app_builder::mk_eq_mp_core(
+            crate::handles::meta(g),
+            eq.clone(),
+            t.clone(),
+            h_eq_prop,
+            pf,
+        )?
+    } else {
+        lean_calls::lean::meta::app_builder::mk_eq_mp(crate::handles::meta(g), h_eq_prop, pf)?
+    });
     let generation = max_generation(g, &a, &b)?;
     let (x, y) = (eq, t.clone());
     crate::handles::trace_goal(g, CLS_HOM.get(), |_| Ok(m!(x, "\n===>\n", y)))?;
@@ -529,13 +533,17 @@ pub fn process_new_diseq(g: &mut GoalM<'_>, a: Expr, b: Expr) -> Res<()> {
         not_c,
         h_eq_prop,
     )?;
-    let fact = lean_calls::lean::meta::app_builder::mk_eq_mp_core(
-        crate::handles::meta(g),
-        not_eq.clone(),
-        not_t.clone(),
-        cong,
-        hne,
-    )?;
+    let fact = slean_version::if_else_ge_4_36!({
+        lean_calls::lean::meta::app_builder::mk_eq_mp_core(
+            crate::handles::meta(g),
+            not_eq.clone(),
+            not_t.clone(),
+            cong,
+            hne,
+        )?
+    } else {
+        lean_calls::lean::meta::app_builder::mk_eq_mp(crate::handles::meta(g), cong, hne)?
+    });
     let generation = max_generation(g, &a, &b)?;
     let (x, y) = (not_eq, not_t.clone());
     crate::handles::trace_goal(g, CLS_HOM.get(), |_| Ok(m!(x, "\n===>\n", y)))?;
@@ -801,7 +809,7 @@ fn homo_ext_state(m: &lean_types::monad::CoreM<'_>, ext: &Obj) -> Obj {
     let async_mode = ext.ext().to_env_extension().async_mode().clone();
     // `Std.DTreeMap.Internal.Impl.leaf`, the empty tree.
     let inst = lean_types::init::prelude::Inhabited::<Obj>::from_obj(Obj::boxed(1));
-    lean_calls::lean::scoped_env_extension::get_state(
+    slean_core::rt::compat::scoped_ext_get_state(
         &inst,
         &ext,
         slean_core::rt::core_m::CoreOps::env(m),
@@ -962,10 +970,11 @@ pub fn add_homo_attr(
     if fallback {
         homo_validate(m, &decl_name, attr_kind)?;
         let thm = lean_calls::lean::meta::sym::simp::theorems::mk_theorem_from_decl(m, decl_name)?;
+        let thm = slean_version::if_else_ge_4_36!({ thm.with_fallback(true) } else { thm });
         crate::handles::scoped_env_extension_add(
             m,
             lean_calls::lean::meta::tactic::grind::homo::HOMO_EXT.get(),
-            thm.with_fallback(true).into_obj(),
+            thm.into_obj(),
             attr_kind,
         )?;
         return Ok(());
@@ -1063,7 +1072,11 @@ fn mk_rewriter(g: &mut GoalM<'_>) -> Res<Obj> {
     use lean_types::lean::meta::sym::simp::eval_ground::{EvalStepConfig, EvalStepConfigApi as _};
     let goal = crate::handles::get_goal(g);
     let thms = get_thms(g)?;
-    let config = EvalStepConfig::mk(Nat::from_u64(255), false);
+    let config = slean_version::if_else_ge_4_36!({
+        EvalStepConfig::mk(Nat::from_u64(255), false)
+    } else {
+        EvalStepConfig::mk(Nat::from_u64(255))
+    });
     Ok(mk_rewriter_lam_0_pap(
         goal.into_obj(),
         Obj::boxed(0),

@@ -729,9 +729,10 @@ pub fn mk_context(pm: &mut PM<'_>, h: &Expr) -> Res<Expr> {
     });
     let vars2 = found_vars_to_array(&used);
     let var_rename = mk_var_rename(&vars2);
-    let all_vars =
-        PersistentArray::<Expr>::cast_ref(get_comm_ring_state(ring_of(pm))?.to_ring_state().vars())
-            .clone();
+    let all_vars = PersistentArray::<Expr>::cast_ref(
+        crate::arith::comm_ring::types::comm_ring_state_vars(&get_comm_ring_state(ring_of(pm))?),
+    )
+    .clone();
     let vars = vars_at(&all_vars, &vars2)?;
     let r = var_rename.clone();
     let h = mk_let_of_map(
@@ -808,7 +809,10 @@ pub fn mk_semiring_context(pm: &mut PM<'_>, h: Expr) -> Res<Expr> {
     let vars2 = found_vars_to_array(&used);
     let var_rename = mk_var_rename(&vars2);
     let svars = semiring_m_run(goal_of(pm), semiring_id.clone(), |s| {
-        Ok(PersistentArray::<Expr>::cast_ref(get_semiring_state(s)?.vars()).clone())
+        Ok(PersistentArray::<Expr>::cast_ref(
+            crate::arith::comm_ring::types::comm_semiring_state_vars(&get_semiring_state(s)?),
+        )
+        .clone())
     })?;
     let vars = vars_at(&svars, &vars2)?;
     let r = var_rename.clone();
@@ -974,7 +978,10 @@ pub fn set_semiring_diseq_unsat(
 ) -> Res<()> {
     let semiring = get_comm_semiring(s)?;
     let hne = mk_diseq_proof(s.inner_mut(), a, b)?;
-    let vars = PersistentArray::<Expr>::cast_ref(get_semiring_state(s)?.vars()).clone();
+    let vars = PersistentArray::<Expr>::cast_ref(
+        crate::arith::comm_ring::types::comm_semiring_state_vars(&get_semiring_state(s)?),
+    )
+    .clone();
     let (vs, r) = rename_all(&vars, &[&sa, &sb])?;
     let sa = expr_rename_vars(&sa, &r);
     let sb = expr_rename_vars(&sb, &r);
@@ -1113,7 +1120,7 @@ pub fn mk_le_iff_proof(
 ) -> Res<Expr> {
     let ring = get_comm_ring(m)?;
     let r = ring.to_ring();
-    let vars = get_comm_ring_state(m)?.to_ring_state().vars().clone();
+    let vars = crate::arith::comm_ring::types::comm_ring_state_vars(&get_comm_ring_state(m)?).clone();
     let nr = norm(&vars, lhs, rhs, lhs2, rhs2);
     let ctx = to_context_expr(&mut RingArith(m), nr.vars())?;
     let h = apps(
@@ -1165,7 +1172,7 @@ pub fn mk_lt_iff_proof(
 ) -> Res<Expr> {
     let ring = get_comm_ring(m)?;
     let r = ring.to_ring();
-    let vars = get_comm_ring_state(m)?.to_ring_state().vars().clone();
+    let vars = crate::arith::comm_ring::types::comm_ring_state_vars(&get_comm_ring_state(m)?).clone();
     let nr = norm(&vars, lhs, rhs, lhs2, rhs2);
     let ctx = to_context_expr(&mut RingArith(m), nr.vars())?;
     let h = apps(
@@ -1223,7 +1230,7 @@ pub fn mk_eq_iff_proof(
 ) -> Res<Expr> {
     let ring = get_comm_ring(m)?;
     let r = ring.to_ring();
-    let vars = get_comm_ring_state(m)?.to_ring_state().vars().clone();
+    let vars = crate::arith::comm_ring::types::comm_ring_state_vars(&get_comm_ring_state(m)?).clone();
     let nr = norm(&vars, lhs, rhs, lhs2, rhs2);
     let ctx = to_context_expr(&mut RingArith(m), nr.vars())?;
     let h = apps(
@@ -1256,7 +1263,7 @@ pub fn mk_eq_iff_proof(
 pub fn mk_term_eq_proof(m: &mut RingM<'_>, e: RingExpr, e2: RingExpr) -> Res<Expr> {
     let ring = get_comm_ring(m)?;
     let r = ring.to_ring();
-    let vars = get_comm_ring_state(m)?.to_ring_state().vars().clone();
+    let vars = crate::arith::comm_ring::types::comm_ring_state_vars(&get_comm_ring_state(m)?).clone();
     let zero = RingExpr::num(Int::from_i64(0));
     let nr = norm(&vars, e, zero.clone(), e2, zero);
     let ctx = to_context_expr(&mut RingArith(m), nr.vars())?;
@@ -1465,7 +1472,7 @@ fn to_context_expr<'a, A: slean_sym::arith::monad::ArithM<'a>>(
     } else {
         Expr::bvar(Nat::small(0))
     };
-    slean_sym::arith::norm::mk_context(d.meta(), ring.r#type(), &zero, &vs)
+    slean_sym::arith::to_expr::mk_context(d.meta(), ring.r#type(), &zero, &vs)
 }
 
 /// `toSContextExpr' vars` (private): [`to_context_expr`] for a semiring.
@@ -1484,5 +1491,5 @@ fn to_s_context_expr_prime<'a, A: slean_sym::arith::monad::ArithM<'a>>(
     } else {
         Expr::bvar(Nat::small(0))
     };
-    slean_sym::arith::norm::mk_context(d.meta(), semiring.r#type(), &zero, &vs)
+    slean_sym::arith::to_expr::mk_context(d.meta(), semiring.r#type(), &zero, &vs)
 }

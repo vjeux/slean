@@ -9,8 +9,9 @@
 use super::ring_m::{get_prime, modify_with};
 use crate::handles::{Res, report_issue, sym, throw_error};
 use lean_calls::lean::meta::sym::arith::types::get_arith_state;
-use lean_calls::lean::meta::tactic::grind::arith::comm_ring::types::{
-    get_nc_ring, get_nc_semiring,
+use super::types::{
+    CompatRingState as RingState, CompatSemiringState as SemiringState,
+    state_get_nc_ring as get_nc_ring, state_get_nc_semiring as get_nc_semiring,
 };
 use lean_containers::PersistentHashMapExt;
 use lean_obj::{Nat, Value};
@@ -19,7 +20,6 @@ use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::expr::Expr;
 use lean_types::lean::meta::sym::arith::types::{Ring, Semiring};
 use lean_types::lean::meta::sym::expr_ptr::{ExprPtr, ExprPtrApi};
-use lean_types::lean::meta::tactic::grind::arith::comm_ring::types::{RingState, SemiringState};
 use lean_types::monad::{GoalM, NonCommRingM, NonCommSemiringM};
 use lean_types::prelude::*;
 use slean_core::m;

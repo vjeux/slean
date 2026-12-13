@@ -41,7 +41,7 @@ fn private(name: &str) -> String {
 
 /// `checkVars` (private): `varMap` and `vars` agree.
 pub fn check_vars(m: &mut RingM<'_>) -> Res<()> {
-    let s = get_comm_ring_state(m)?.to_ring_state().clone();
+    let s = crate::arith::comm_ring::types::comm_ring_state_to_ring(&get_comm_ring_state(m)?).clone();
     let vars = PersistentArray::<Expr>::cast_ref(s.vars()).clone();
     let entries: Vec<(Expr, Nat)> = PersistentHashMap::<ExprPtr, Nat>::cast_ref(s.var_map()).foldl(
         Vec::new(),

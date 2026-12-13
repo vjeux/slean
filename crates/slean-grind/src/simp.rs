@@ -39,22 +39,34 @@ pub fn is_legacy_normalizer(m: &mut CoreM<'_>) -> Res<bool> {
 
 /// `simpCore e`: the legacy or the `Sym` normalizer.
 pub fn simp_core(m: &mut GrindM<'_>, e: Expr) -> Res<SimpResult> {
-    let legacy = is_legacy_normalizer(m.inner_mut().inner_mut().inner_mut().inner_mut())?;
-    if legacy {
-        legacy_simp_core(m, e)
+    slean_version::if_else_ge_4_36!({
+        {
+            let legacy = is_legacy_normalizer(m.inner_mut().inner_mut().inner_mut().inner_mut())?;
+            if legacy {
+                legacy_simp_core(m, e)
+            } else {
+                sym_simp_core(m, e)
+            }
+        }
     } else {
-        sym_simp_core(m, e)
-    }
+        legacy_simp_core(m, e)
+    })
 }
 
 /// `dsimpCore e`.
 pub fn dsimp_core(m: &mut GrindM<'_>, e: Expr) -> Res<Expr> {
-    let legacy = is_legacy_normalizer(m.inner_mut().inner_mut().inner_mut().inner_mut())?;
-    if legacy {
-        legacy_d_simp_core(m, e)
+    slean_version::if_else_ge_4_36!({
+        {
+            let legacy = is_legacy_normalizer(m.inner_mut().inner_mut().inner_mut().inner_mut())?;
+            if legacy {
+                legacy_d_simp_core(m, e)
+            } else {
+                sym_d_simp_core(m, e)
+            }
+        }
     } else {
-        sym_d_simp_core(m, e)
-    }
+        legacy_d_simp_core(m, e)
+    })
 }
 
 /// `preprocessImpl e` (`lean_grind_preprocess`): `e` normalized, its auxiliary markers and
@@ -328,6 +340,7 @@ pub fn entry_sym_norm(
     Ok(lean_types::Prod::new(r, lean_types::Prod::new(st, ds)))
 }
 
+slean_version::if_ge_4_36! {
 /// `symSimpCore e` (private): [`sym_norm`] with the grind context's `Sym` methods over the grind
 /// state's simplifier states (taken out while it runs), under the profiler's "grind simp".
 pub fn sym_simp_core(m: &mut GrindM<'_>, e: Expr) -> Res<SimpResult> {
@@ -409,4 +422,5 @@ pub fn norm_sym(m: &mut GrindM<'_>, e: Expr) -> Res<SimpResult> {
         empty_sym_d_simp_state(),
     )?;
     Ok(r)
+}
 }

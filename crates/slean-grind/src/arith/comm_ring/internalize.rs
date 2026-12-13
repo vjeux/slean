@@ -29,7 +29,8 @@ use crate::meta_calls::{mk_eq, mk_expected_prop_hint};
 use lean_calls::lean::meta::lit_values::get_nat_value_q;
 use lean_calls::lean::meta::tactic::grind::arith::comm_ring::types::RING_EXT;
 use lean_calls::lean::meta::tactic::grind::simp::push_new_fact;
-use lean_calls::lean::meta::tactic::grind::types::{mark_term, push_eq, push_new_fact_core};
+use crate::goal_types::push_new_fact_core;
+use lean_calls::lean::meta::tactic::grind::types::{mark_term, push_eq};
 use lean_containers::{PersistentArrayExt, PersistentHashMapExt, PersistentHashSetExt};
 use lean_obj::{Int, Nat, Value};
 use lean_types::init::grind::ring::comm_solver::Expr as RingExpr;
@@ -309,8 +310,12 @@ pub fn process_inv(m: &mut RingM<'_>, e: Expr, inst: &Expr, a: Expr) -> Res<()> 
 /// `processPowIdentityVars` (private): `x ^ p = x` for each new variable of a ring with
 /// `PowIdentity α p`.
 pub fn process_pow_identity_vars(m: &mut RingM<'_>) -> Res<()> {
-    let ring = get_comm_ring(m)?;
-    let Some(pi) = ring.pow_identity_inst_q().get().cloned() else {
+    let pi_opt = slean_version::if_else_ge_4_36!({
+        get_comm_ring(m)?.pow_identity_inst_q().get().cloned()
+    } else {
+        get_comm_ring_state(m)?.pow_identity_inst_q().get().cloned()
+    });
+    let Some(pi) = pi_opt else {
         return Ok(());
     };
     let (pow_identity_inst, cs_inst, p) = (
@@ -320,11 +325,15 @@ pub fn process_pow_identity_vars(m: &mut RingM<'_>) -> Res<()> {
     );
     let st = get_comm_ring_state(m)?;
     let start = st.pow_identity_var_count().clone();
-    let vars = PersistentArray::<Expr>::cast_ref(st.to_ring_state().vars()).clone();
+    let vars = PersistentArray::<Expr>::cast_ref(
+        crate::arith::comm_ring::types::comm_ring_state_vars(&st),
+    )
+    .clone();
     let size = PersistentArrayExt::size(&vars);
     if start >= Nat::small(size) {
         return Ok(());
     }
+    let ring = get_comm_ring(m)?;
     let r = ring.to_ring();
     let ps = p.to_string();
     for i in start.to_small().unwrap_or(size)..size {
@@ -407,15 +416,18 @@ pub fn internalize(g: &mut GoalM<'_>, e: Expr, parent: LOption<Expr>) -> Res<()>
             set_term_ring_id(m, e.clone())?;
             mark_term(goal(m), RING_EXT.get().clone(), e.clone())?;
             modify_comm_ring_state(m, move |s| {
-                let rs = s.to_ring_state().clone();
+                let rs = crate::arith::comm_ring::types::comm_ring_state_to_ring(&s).clone();
                 let denote = PersistentHashMap::<ExprPtr, RingExpr>::cast_ref(rs.denote())
                     .clone()
                     .insert(ExprPtr::mk(e.clone()), re.clone());
                 let entries = PersistentArray::<Prod<Expr, RingExpr>>::cast_ref(s.denote_entries())
                     .clone()
                     .push(Prod::new(e, re));
-                s.with_to_ring_state(rs.with_denote(denote.into_obj()))
-                    .with_denote_entries(entries.into_obj())
+                crate::arith::comm_ring::types::comm_ring_state_with_to_ring(
+                    s,
+                    rs.with_denote(denote.into_obj()),
+                )
+                .with_denote_entries(entries.into_obj())
             });
             process_pow_identity_vars(m)
         })
@@ -432,10 +444,15 @@ pub fn internalize(g: &mut GoalM<'_>, e: Expr, parent: LOption<Expr>) -> Res<()>
             set_term_semiring_id(s, e.clone())?;
             mark_term(s.inner_mut(), RING_EXT.get().clone(), e.clone())?;
             modify_semiring_state(s, move |st| {
-                let denote = PersistentHashMap::<ExprPtr, RingExpr>::cast_ref(st.denote())
-                    .clone()
-                    .insert(ExprPtr::mk(e), re);
-                st.with_denote(denote.into_obj())
+                let denote = PersistentHashMap::<ExprPtr, RingExpr>::cast_ref(
+                    crate::arith::comm_ring::types::comm_semiring_state_denote(&st),
+                )
+                .clone()
+                .insert(ExprPtr::mk(e), re);
+                crate::arith::comm_ring::types::comm_semiring_state_with_denote(
+                    st,
+                    denote.into_obj(),
+                )
             });
             Ok(())
         })

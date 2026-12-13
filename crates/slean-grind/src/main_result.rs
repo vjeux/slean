@@ -228,11 +228,12 @@ pub fn result_has_failed(r: &GrindResult) -> bool {
 pub fn result_to_message_data(m: &mut MetaM<'_>, result: &GrindResult) -> Res<MessageData> {
     let mut msgs = Vec::new();
     if let Some(goal) = result.failure_q().get() {
+        let rings = slean_version::if_else_ge_4_36!({ result.rings().clone() } else { lean_obj::LArray::new() });
         msgs.push(crate::pp::goal_to_message_data(
             m,
             goal,
             result.config(),
-            result.rings(),
+            &rings,
         )?);
     }
     if result.config().verbose() {

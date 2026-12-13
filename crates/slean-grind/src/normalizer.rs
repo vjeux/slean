@@ -14,7 +14,12 @@ use lean_types::prelude::*;
 
 /// `normalizeImp e config`: `e` normalized for E-matching patterns.
 pub fn normalize_imp(m: &mut MetaM<'_>, e: Expr, config: Config) -> Res<Expr> {
-    if crate::simp::is_legacy_normalizer(m.inner_mut())? {
+    let use_legacy = slean_version::if_else_ge_4_36!({
+        crate::simp::is_legacy_normalizer(m.inner_mut())?
+    } else {
+        true
+    });
+    if use_legacy {
         let ctx = crate::simp_util::get_simp_context(m, &config)?;
         let simprocs = crate::simp_util::get_simprocs(m)?;
         let stats = lean_calls::lean::meta::tactic::simp::types::INST_INHABITED_STATS_DEFAULT.get();
@@ -28,21 +33,25 @@ pub fn normalize_imp(m: &mut MetaM<'_>, e: Expr, config: Config) -> Res<Expr> {
         )?;
         return Ok(r.fst().expr().clone());
     }
-    slean_sym::sym_m::sym_m_run(m, |s| {
-        let e = lean_calls::lean::meta::sym::util::preprocess_expr(s, e)?;
-        let thms =
-            lean_calls::lean::meta::tactic::grind::norm_sym::mk_norm_sym_theorems(s.inner_mut())?;
-        let methods =
-            lean_calls::lean::meta::tactic::grind::norm_sym::mk_norm_sym_methods(&config, thms);
-        // `{ maxSteps := 100000, maxDischargeDepth := 2 }`, the defaults.
-        let sym_config = SymSimpConfig::mk(Nat::small(100000), Nat::small(2));
-        let target = e.clone();
-        let r = slean_sym::simp::simp_m::simp_m_run_prime(s, &methods, sym_config, move |d| {
-            lean_calls::lean::meta::sym::simp::simp_m::simp_simp(d, target)
-        })?;
-        Ok(match r.view() {
-            ResultView::Step { e_prime, .. } => e_prime.clone(),
-            _ => e,
+    slean_version::if_else_ge_4_36!({
+        slean_sym::sym_m::sym_m_run(m, |s| {
+            let e = lean_calls::lean::meta::sym::util::preprocess_expr(s, e)?;
+            let thms =
+                lean_calls::lean::meta::tactic::grind::norm_sym::mk_norm_sym_theorems(s.inner_mut())?;
+            let methods =
+                lean_calls::lean::meta::tactic::grind::norm_sym::mk_norm_sym_methods(&config, thms);
+            // `{ maxSteps := 100000, maxDischargeDepth := 2 }`, the defaults.
+            let sym_config = SymSimpConfig::mk(Nat::small(100000), Nat::small(2));
+            let target = e.clone();
+            let r = slean_sym::simp::simp_m::simp_m_run_prime(s, &methods, sym_config, move |d| {
+                lean_calls::lean::meta::sym::simp::simp_m::simp_simp(d, target)
+            })?;
+            Ok(match r.view() {
+                ResultView::Step { e_prime, .. } => e_prime.clone(),
+                _ => e,
+            })
         })
+    } else {
+        unreachable!()
     })
 }

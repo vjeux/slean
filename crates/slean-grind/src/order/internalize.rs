@@ -37,7 +37,7 @@ use lean_types::init::prelude::Name;
 use lean_types::lean::data::persistent_array::PersistentArray;
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::expr::Expr;
-use lean_types::lean::meta::sym::arith::types::Order;
+use super::order_m::CompatOrder as Order;
 use lean_types::lean::meta::sym::expr_ptr::{ExprPtr, ExprPtrApi};
 use lean_types::lean::meta::tactic::grind::arith::comm_ring::non_comm_ring_m::Context as NcContext;
 use lean_types::lean::meta::tactic::grind::arith::comm_ring::ring_m::Context as RingContext;
@@ -697,7 +697,12 @@ pub fn mk_comm_ring_cnstr_q(
     let v = slean_sym::arith::denote_expr::denote_ring_expr(&mut RingArith(m), &rhs2)?;
     let v = slean_sym::sym_m::share_common(sym(m.inner_mut()), v)?;
     let rhs2 = RingExpr::add(rhs2, RingExpr::int_cast(k.clone()));
-    use lean_types::lean::meta::sym::arith::types::OrderApi as _;
+    slean_version::if_ge_4_36! {
+        use lean_types::lean::meta::sym::arith::types::OrderApi as _;
+    }
+    slean_version::if_lt_4_36! {
+        use lean_types::lean::meta::tactic::grind::order::types::StructApi as _;
+    }
     let h = match kind {
         CnstrKind::Le => crate::arith::comm_ring::proof::mk_le_iff_proof(
             m,
@@ -773,7 +778,12 @@ pub fn mk_non_comm_ring_cnstr_q(
     let v = slean_sym::arith::denote_expr::denote_ring_expr(&mut NcRingArith(m), &rhs2)?;
     let v = slean_sym::sym_m::share_common(sym(m.inner_mut()), v)?;
     let rhs2 = RingExpr::add(rhs2, RingExpr::int_cast(k.clone()));
-    use lean_types::lean::meta::sym::arith::types::OrderApi as _;
+    slean_version::if_ge_4_36! {
+        use lean_types::lean::meta::sym::arith::types::OrderApi as _;
+    }
+    slean_version::if_lt_4_36! {
+        use lean_types::lean::meta::tactic::grind::order::types::StructApi as _;
+    }
     let h = match kind {
         CnstrKind::Le => crate::arith::comm_ring::proof::mk_non_comm_le_iff_proof(
             m,

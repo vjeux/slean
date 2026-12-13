@@ -121,7 +121,7 @@ fn resolve_global_const_no_overload(
                     use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
                     use slean_core::rt::core_m::CoreOps as _;
                     let ctx = m.inner().ctx().clone();
-                    let opts = lean_calls::lean::core_m::checked_options(&ctx);
+                    let opts = slean_core::rt::compat::core_ctx_checked_options(&ctx);
                     let cs = lean_calls::lean::resolve_name::resolve_name_resolve_global_name(
                         m.inner().env(),
                         &opts,

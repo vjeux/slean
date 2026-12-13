@@ -24,8 +24,10 @@ use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::lean::meta::sym::expr_ptr::{ExprPtr, ExprPtrApi};
 use lean_types::lean::meta::tactic::grind::types::{
     ENode, Goal, GoalState, GoalStateApi, ParentSet, SolverTerms, SplitInfo, SplitInfoView,
-    ToProcessElement,
 };
+slean_version::if_ge_4_36! {
+    use lean_types::lean::meta::tactic::grind::types::ToProcessElement;
+}
 use lean_types::monad::{GoalM, MetaM};
 use lean_types::prelude::*;
 use lean_types::{List, Option as LOption};
@@ -50,14 +52,25 @@ pub(crate) mod gs_field {
     pub const APP_MAP: usize = 5;
     pub const INDICES_FOUND: usize = 6;
     pub const TO_PROCESS: usize = 7;
-    pub const INTERNALIZING: usize = 8;
-    pub const NEW_RAW_FACTS: usize = 10;
-    pub const FACTS: usize = 11;
-    pub const EMATCH: usize = 13;
-    pub const INJ: usize = 14;
-    pub const SPLIT: usize = 15;
-    pub const CLEAN: usize = 16;
-    pub const SSTATES: usize = 17;
+    slean_version::if_ge_4_36! {
+        pub const INTERNALIZING: usize = 8;
+        pub const NEW_RAW_FACTS: usize = 10;
+        pub const FACTS: usize = 11;
+        pub const EMATCH: usize = 13;
+        pub const INJ: usize = 14;
+        pub const SPLIT: usize = 15;
+        pub const CLEAN: usize = 16;
+        pub const SSTATES: usize = 17;
+    }
+    slean_version::if_lt_4_36! {
+        pub const NEW_RAW_FACTS: usize = 9;
+        pub const FACTS: usize = 10;
+        pub const EMATCH: usize = 12;
+        pub const INJ: usize = 13;
+        pub const SPLIT: usize = 14;
+        pub const CLEAN: usize = 15;
+        pub const SSTATES: usize = 16;
+    }
 }
 
 /// The goal's `GoalState`, taken out of the goal for an update ([`modify_goal_state`]): a field
@@ -414,6 +427,7 @@ pub fn goal_get_target_q(goal: &Goal, e: &Expr) -> LOption<Expr> {
     }
 }
 
+slean_version::if_ge_4_36! {
 fn push_to_process(g: &mut GoalM<'_>, el: ToProcessElement) {
     modify_goal_state(g, |gs| {
         gs.modify_field(
@@ -426,6 +440,22 @@ fn push_to_process(g: &mut GoalM<'_>, el: ToProcessElement) {
             },
         )
     });
+}
+}
+slean_version::if_lt_4_36! {
+fn push_new_fact_el(g: &mut GoalM<'_>, el: lean_types::lean::meta::tactic::grind::types::NewFact) {
+    modify_goal_state(g, |gs| {
+        gs.modify_field(
+            gs_field::TO_PROCESS,
+            |s: &GoalState| s.new_facts().as_obj(),
+            |tp| {
+                lean_obj::LArray::<lean_types::lean::meta::tactic::grind::types::NewFact>::from_obj(tp)
+                    .push(el)
+                    .into_obj()
+            },
+        )
+    });
+}
 }
 
 /// `pushEqCore lhs rhs proof isHEq`: an equality queued for processing (checked in debug mode).
@@ -489,7 +519,14 @@ pub fn push_eq_core(g: &mut GoalM<'_>, lhs: Expr, rhs: Expr, proof: Expr, is_heq
             trace(g, CLS_GRIND_DEBUG.get(), |_| Ok(m!("pushEqCore: ", ex)))?;
         }
     }
-    push_to_process(g, ToProcessElement::eq(lhs, rhs, proof, is_heq));
+    slean_version::if_else_ge_4_36!({
+        push_to_process(g, ToProcessElement::eq(lhs, rhs, proof, is_heq));
+    } else {
+        push_new_fact_el(
+            g,
+            lean_types::lean::meta::tactic::grind::types::NewFact::eq(lhs, rhs, proof, is_heq),
+        );
+    });
     Ok(())
 }
 
@@ -502,13 +539,26 @@ pub fn has_same_type(m: &mut MetaM<'_>, a: Expr, b: Expr) -> Res<bool> {
 
 /// `pushPropagateUp e`.
 pub fn push_propagate_up(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
-    push_to_process(g, ToProcessElement::propagate_up(e));
-    Ok(())
+    slean_version::if_else_ge_4_36!({
+        {
+            push_to_process(g, ToProcessElement::propagate_up(e));
+            Ok(())
+        }
+    } else {
+        crate::types_misc::propagate_up(g, e)
+    })
 }
 
 /// `pushNewFactCore prop proof generation`.
 pub fn push_new_fact_core(g: &mut GoalM<'_>, prop: Expr, proof: Expr, generation: Nat) -> Res<()> {
-    push_to_process(g, ToProcessElement::fact(prop, proof, generation));
+    slean_version::if_else_ge_4_36!({
+        push_to_process(g, ToProcessElement::fact(prop, proof, generation));
+    } else {
+        push_new_fact_el(
+            g,
+            lean_types::lean::meta::tactic::grind::types::NewFact::fact(prop, proof, generation),
+        );
+    });
     Ok(())
 }
 

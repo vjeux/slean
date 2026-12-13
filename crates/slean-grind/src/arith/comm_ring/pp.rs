@@ -16,8 +16,9 @@ use lean_types::lean::data::persistent_array::PersistentArray;
 use lean_types::lean::exception::{Exception, ExceptionApi};
 use lean_types::lean::message::{MessageData, MessageDataApi, TraceData, TraceDataApi};
 use lean_types::lean::meta::sym::arith::types::CommRing as SymCommRing;
+use super::types::{CompatCommRingState as CommRingState, CompatCommRingStateApi as CommRingStateApi};
 use lean_types::lean::meta::tactic::grind::arith::comm_ring::types::{
-    CommRingState, CommRingStateApi, DiseqCnstr, EqCnstr, State, StateApi,
+    DiseqCnstr, EqCnstr, State, StateApi,
 };
 use lean_types::lean::meta::tactic::grind::types::Goal;
 use lean_types::monad::MetaM;
@@ -160,10 +161,7 @@ pub fn pp_q(
                 ),
             );
         };
-        let state = lean_calls::lean::meta::tactic::grind::arith::comm_ring::types::get_ring(
-            &s,
-            &Nat::small(i),
-        );
+        let state = crate::arith::comm_ring::types::state_get_ring(&s, &Nat::small(i));
         let (msg, _) = pp_ring_q(m, ring_info(ring, state))?;
         if let Some(msg) = msg {
             msgs.push(msg);
@@ -302,10 +300,9 @@ impl<'b, 'a> slean_sym::arith::monad::ArithM<'a> for PpArith<'b, 'a> {
         slean_sym::arith::monad::no_instance(self.meta, "MonadCommSemiring PP.M")
     }
     fn get_var(&mut self, x: &Nat) -> Res<lean_types::lean::expr::Expr> {
-        use lean_types::lean::meta::tactic::grind::arith::comm_ring::types::RingStateApi as _;
         let st = ring_info_state(&self.info);
         let vars = <PersistentArray<lean_types::lean::expr::Expr> as lean_obj::Value>::cast_ref(
-            st.to_ring_state().vars(),
+            crate::arith::comm_ring::types::comm_ring_state_vars(&st),
         );
         Ok(match x.to_small().and_then(|i| vars.get(i)) {
             Some(v) => v.clone(),

@@ -14,7 +14,7 @@ use lean_types::init::grind::ring::comm_solver::{
     Mon, MonApi, MonView, Poly, PolyApi, PolyView, Power, PowerApi,
 };
 use lean_types::lean::meta::sym::arith::poly::{SPolResult, SPolResultApi};
-use lean_types::lean::meta::sym::arith::safe_poly::{PolyConfig, PolyConfigApi};
+use slean_sym::arith::safe_poly::{PolyConfig, PolyConfigApi};
 use lean_types::lean::meta::sym::arith::types::{CommRingApi, RingApi};
 use lean_types::lean::meta::tactic::grind::arith::comm_ring::safe_poly::{
     SimpResult, SimpResultApi,
@@ -155,13 +155,10 @@ pub fn poly_spol_m(m: &mut RingM<'_>, p1: &Poly, p2: &Poly) -> Res<SPolResult> {
 
 fn ring_var(m: &mut RingM<'_>, x: &Nat) -> Res<lean_types::lean::expr::Expr> {
     use lean_obj::Value;
-    use lean_types::lean::meta::tactic::grind::arith::comm_ring::types::{
-        CommRingStateApi, RingStateApi,
-    };
     let st = crate::arith::comm_ring::ring_m::get_comm_ring_state(m)?;
     let vars = lean_types::lean::data::persistent_array::PersistentArray::<
         lean_types::lean::expr::Expr,
-    >::cast_ref(st.to_ring_state().vars())
+    >::cast_ref(crate::arith::comm_ring::types::comm_ring_state_vars(&st))
     .clone();
     let i = x.to_u64().map_or(usize::MAX, |v| v as usize);
     match lean_containers::PersistentArrayExt::get(&vars, i) {

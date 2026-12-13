@@ -10,7 +10,35 @@ use crate::meta_calls::get_level;
 use lean_calls::lean::expr::{
     get_forall_body, has_loose_b_var, instantiate1, mk_and, mk_forall, mk_lambda,
 };
-use lean_calls::lean::meta::app_builder::mk_eq_trans_core_prop;
+slean_version::if_ge_4_36! {
+    use lean_calls::lean::meta::app_builder::mk_eq_trans_core_prop;
+}
+slean_version::if_lt_4_36! {
+    fn mk_eq_trans_core_prop(a: Expr, b: Expr, c: Expr, h1: Expr, h2: Expr) -> Expr {
+        use lean_types::init::prelude::NameApi as _;
+        let eq_trans = Expr::r#const(
+            lean_types::init::prelude::Name::str(
+                lean_types::init::prelude::Name::str(
+                    lean_types::init::prelude::Name::anonymous(),
+                    lean_obj::LString::new("Eq"),
+                ),
+                lean_obj::LString::new("trans"),
+            ),
+            List::from_vec(vec![Level::succ(Level::zero())]),
+        );
+        let prop = Expr::sort(Level::zero());
+        Expr::app(
+            Expr::app(
+                Expr::app(
+                    Expr::app(Expr::app(Expr::app(eq_trans, prop), a), b),
+                    c,
+                ),
+                h1,
+            ),
+            h2,
+        )
+    }
+}
 use lean_calls::lean::meta::basic::{mk_forall_f_vars, mk_lambda_f_vars};
 use lean_obj::{LArray, Nat};
 use lean_types::expr_data::ExprDataApi;
