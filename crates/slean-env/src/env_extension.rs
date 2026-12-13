@@ -452,7 +452,7 @@ fn find_imported<'a>(
 
 /// `MapDeclarationExtension.find? ext env declName asyncMode level`.
 pub fn map_find(
-    inst: Inhabited<Obj>,
+    inst: impl std::borrow::Borrow<Inhabited<Obj>>,
     ext: &MapDeclarationExtension<Obj>,
     environment: LeanEnvironment,
     decl: Name,
@@ -488,7 +488,7 @@ pub fn map_find(
 
 /// `MapDeclarationExtension.contains ext env declName asyncMode`.
 pub fn map_contains(
-    inst: Inhabited<Obj>,
+    inst: impl std::borrow::Borrow<Inhabited<Obj>>,
     ext: &MapDeclarationExtension<Obj>,
     environment: LeanEnvironment,
     decl: Name,

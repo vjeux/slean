@@ -31,13 +31,15 @@ fn max_heartbeats(opts: &Options) -> usize {
     let n = slean_data::data::options::get_nat(opts, &opt_name("maxHeartbeats"), 200000);
     to_usize(&n.mul(&Nat::small(1000)))
 }
-/// `(maxRecDepth.get opts).toUSize`.
+/// `(maxRecDepth.get opts).toUSize`; from v4.37 `kernelMaxRecDepth opts` (Lean/AddDecl.lean): 0,
+/// i.e. no limit, when the value does not fit a `USize`, instead of its low bits.
 fn max_rec_depth(opts: &Options) -> usize {
-    to_usize(&slean_data::data::options::get_nat(
-        opts,
-        &opt_name("maxRecDepth"),
-        512,
-    ))
+    let n = slean_data::data::options::get_nat(opts, &opt_name("maxRecDepth"), 512);
+    if slean_version::TARGET.minor() >= 37 {
+        n.to_u64().map_or(0, |v| v as usize)
+    } else {
+        to_usize(&n)
+    }
 }
 
 /// The kernel's hook for the checks `addDecl` runs in tasks (spec 013 FR9: slean-kernel-lean's
