@@ -122,7 +122,7 @@ pub fn dump_env(
                     v
                 });
             all.reverse();
-            all.retain(|n| !lean_calls::lean::data::name::is_internal(n));
+            all.retain(|n| !slean_data::data::name::is_internal(n));
             all
         }
     };

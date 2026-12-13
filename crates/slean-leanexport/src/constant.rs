@@ -83,7 +83,7 @@ fn names(ns: &lean_types::List<Name>, s: State) -> R<Vec<u64>> {
 /// `dumpConstant.dumpDeps e`: every constant `e` uses.
 fn dump_deps(e: &Expr, ctx: &Context, s: State) -> Result<State, IoError> {
     let mut s = s;
-    for c in lean_calls::lean::util::fold_consts::get_used_constants(e.clone()).iter() {
+    for c in slean_data::util::fold_consts::get_used_constants(e.clone()).iter() {
         s = dump_constant_go(c, ctx, s)?;
     }
     Ok(s)
@@ -482,6 +482,6 @@ pub fn dump_obj_entry(
     _ctx: &Context,
     s: State,
 ) -> M<lean_obj::Obj> {
-    print_json(lean_calls::lean::data::json::basic::mk_obj(fields))?;
+    print_json(slean_data::data::json::mk_obj(fields))?;
     Ok(lean_types::Prod::new(lean_obj::Obj::boxed(0), s))
 }

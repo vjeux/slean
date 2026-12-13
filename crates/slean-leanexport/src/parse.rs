@@ -252,7 +252,7 @@ pub fn list_string_to_string(xs: &Obj) -> Obj {
 /// `parseJsonObj line`.
 fn parse_json_obj_go(line: LString, s: State) -> P<JsonObj> {
     use lean_types::init::prelude::ExceptView;
-    match lean_calls::lean::data::json::parser::parse(line).view() {
+    match slean_data::data::json_parse::parse(line).view() {
         ExceptView::Ok { a0 } => match as_obj(a0) {
             Some(o) => Ok((o, s)),
             None => fail("Expected JSON object"),

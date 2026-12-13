@@ -35,8 +35,8 @@ fn list<T: lean_obj::Value>(v: Vec<T>) -> lean_types::List<T> {
 /// `main args`: `leanexport [--flags] <modules…> [-- <constants…>]`: imports the modules and
 /// writes the NDJSON export of the constants (every non-internal one when none are given).
 pub fn main(args: lean_types::List<LString>) -> Result<Obj, IoError> {
-    let sysroot = lean_calls::lean::util::path::find_sysroot(LString::new("lean"))?;
-    lean_calls::lean::util::path::init_search_path(sysroot, lean_types::List::nil())?;
+    let sysroot = slean_data::util::path::find_sysroot(LString::new("lean"))?;
+    slean_data::util::path::init_search_path(sysroot, lean_types::List::nil())?;
     // `args.partition (fun s => s.startsWith "--" && s.length ≥ 3)`.
     let (opts, args): (Vec<LString>, Vec<LString>) = args
         .iter()
