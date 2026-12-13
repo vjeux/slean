@@ -1461,7 +1461,42 @@ fn elab_fun_value_telescope(
     let val = if use_proof_as_sorry(m.inner_mut().inner_mut(), view.kind())? {
         slean_meta::sorry::exports::mk_sorry(m.inner_mut(), ty.clone(), false)?
     } else {
-        elab_fun_value_body_term(m, header, &val_stx, &ty)?
+        // spec 038 FR6 (opt-in, `SLEAN_PROOF_CACHE`): a theorem's proof from the
+        // proof-term cache when the kernel accepts it, else elaborated (and stored).
+        let probe = if def_kind_is_theorem(view.kind()) {
+            crate::proof_cache::probe(
+                m,
+                data.decl_name(),
+                data.level_names(),
+                vars,
+                &xs,
+                &ty,
+                &val_stx,
+            )
+        } else {
+            None
+        };
+        if let Some(v) = probe.as_ref().and_then(|p| p.hit(m)) {
+            // The body's info node as its elaboration leaves it, without the tactics' children:
+            // the unused-variables linter reads the free variables of the value from it.
+            crate::info_tree::main::push_info_leaf(
+                m,
+                crate::term::term_elab_m::mk_body_info(val_stx.clone(), LOption::some(v.clone())),
+            );
+            v
+        } else {
+            if let Some(p) = &probe {
+                let marks = p.marks(m);
+                let (v, realized) = slean_meta::realize::recording_realized(|| {
+                    elab_fun_value_body_term(m, header, &val_stx, &ty)
+                });
+                let v = v?;
+                p.store(m, &v, marks, &realized);
+                v
+            } else {
+                elab_fun_value_body_term(m, header, &val_stx, &ty)?
+            }
+        }
     };
     let val = slean_meta::binding::exports::mk_lambda_fvars(
         m.inner_mut(),

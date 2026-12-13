@@ -1210,6 +1210,7 @@ dependencies = [
 name = "slean-elab"
 version = "0.0.0"
 dependencies = [
+ "blake3",
  "lean-calls",
  "lean-containers",
  "lean-obj",
@@ -1222,6 +1223,7 @@ dependencies = [
  "slean-meta-match",
  "slean-parser",
  "slean-pp",
+ "slean-record",
  "slean-rt",
  "slean-rt-std",
  "slean-version",

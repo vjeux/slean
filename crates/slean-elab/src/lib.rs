@@ -74,6 +74,8 @@ pub mod mutual_def_startup;
 pub(crate) mod options;
 pub mod options_startup;
 pub mod parallel;
+/// spec 038 FR6: the opt-in proof-term cache (`SLEAN_PROOF_CACHE`).
+pub mod proof_cache;
 pub mod synthetic_m_vars;
 pub mod task;
 pub mod term_ops;
