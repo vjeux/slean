@@ -196,6 +196,11 @@ impl Db {
     pub fn attach_proofs(&mut self, path: &Path) -> Result<()> {
         let bytes: Arc<Bytes> = Arc::new(map_file(path)?);
         let h = format::parse_header((*bytes).as_ref())?;
+        if h.packed {
+            return Err(Error::Corrupt(
+                "a packed store file (spec 038): read it with values::of_file".into(),
+            ));
+        }
         coded_sections(&h, (*bytes).as_ref())?;
         let meta = proof_meta(&h, (*bytes).as_ref())?;
         let mine = self.proof_meta;
@@ -241,6 +246,11 @@ impl Db {
 
     fn from_backing(bytes: Arc<Bytes>) -> Result<Db> {
         let h = format::parse_header((*bytes).as_ref())?;
+        if h.packed {
+            return Err(Error::Corrupt(
+                "a packed store file (spec 038): read it with values::of_file".into(),
+            ));
+        }
         let coded = coded_sections(&h, (*bytes).as_ref())?;
         let find = |id: u32| -> Result<Sec> {
             coded

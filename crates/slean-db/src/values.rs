@@ -2302,7 +2302,11 @@ pub fn to_file_with(enc: Encoded, profile: Profile) -> Result<Vec<u8>> {
         })
         .collect();
     let stored: Vec<(u32, u32, &[u8])> = coded.iter().map(|(i, c, b)| (*i, *c, &b[..])).collect();
-    Ok(crate::format::assemble_coded(&v, &g, &stored))
+    Ok(match profile {
+        // Read, never mapped: packed.
+        Profile::Local => crate::format::assemble_packed(&v, &g, &stored),
+        Profile::Distribute => crate::format::assemble_coded(&v, &g, &stored),
+    })
 }
 
 /// The value store of a database's sections (`section` gives one by id, if present).

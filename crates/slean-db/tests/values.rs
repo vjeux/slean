@@ -479,8 +479,8 @@ fn a_module_given_as_bytes_encodes_like_its_files() {
     }
 }
 
-/// spec 038 FR1, FR2: a module's own `.slean` under the local profile stores every section raw and
-/// round-trips; its module's content id (`ids_of_path`) is the module's own (`module_id`), the
+/// spec 038 FR1, FR2: a module's own `.slean` under the local profile stores every section raw,
+/// packed (no page padding; read, not opened as a database), and round-trips; its module's content id (`ids_of_path`) is the module's own (`module_id`), the
 /// same in a shipped file and in a store of many modules.
 #[test]
 fn a_local_slean_file_round_trips_with_its_modules_ids() {
@@ -492,6 +492,10 @@ fn a_local_slean_file_round_trips_with_its_modules_ids() {
     let local = to_file_with(enc.clone(), Profile::Local).unwrap();
     let h = slean_db::format::parse_header(&local).unwrap();
     assert!(h.codecs.iter().all(|&c| c == slean_db::format::codec::RAW));
+    // Packed: the header as long as its table, the sections after it with no padding.
+    assert!(h.packed);
+    let content: usize = h.sections.iter().map(|s| s.1.len()).sum();
+    assert_eq!(local.len(), 100 + 24 * h.sections.len() + content);
     let back = decode(&of_file(&local).unwrap().unwrap()).unwrap();
     let orig = decode(&enc).unwrap();
     assert!(back.module_files(0).unwrap() == orig.module_files(0).unwrap());
@@ -502,6 +506,8 @@ fn a_local_slean_file_round_trips_with_its_modules_ids() {
     assert_eq!(modules.len(), 1);
     assert_eq!(modules[0].0, "Init.Prelude");
     assert_eq!(ids_of_path(&dp).unwrap().unwrap(), (id, modules.clone()));
+    // Read, never mapped as a database.
+    assert!(slean_db::Db::open(&lp).is_err());
     // Init.Prelude inside Init.Core's closure store: the same module id.
     let closure =
         open_closure(&SearchPath::new(vec![lib_lean()]), &[mod_name("Init.Core")]).unwrap();
