@@ -7,7 +7,7 @@ use crate::lcnf::basic::{
     FKey, alt_update_code, code_size, code_update_alts, code_update_fun, code_update_let,
     map_mono_m,
 };
-use crate::lcnf::compiler_m::{lctx_add_let_decl, modify_lctx};
+
 use crate::lcnf::internalize::Internalize;
 use lean_calls::lean::compiler::lcnf::aux_decl_cache;
 use lean_containers::hash_map::HashMapExt;
@@ -129,7 +129,7 @@ impl Lift<'_> {
             value,
         );
         let d2 = decl_new.clone();
-        modify_lctx(m, |lctx| lctx_add_let_decl(lctx, Purity::Pure, d2));
+        crate::lcnf::lctx_store::add_let_decl(m, Purity::Pure, d2);
         crate::lcnf::compiler_m_ports::entries::erase_fun_decl(
             m,
             lean_types::lean::compiler::lcnf::basic::Purity::from_repr(PURE),

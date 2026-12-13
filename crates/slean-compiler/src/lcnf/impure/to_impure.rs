@@ -132,13 +132,11 @@ impl Builder {
 }
 
 fn add_let_decl(m: &mut CompilerM<'_>, d: &LetDecl) {
-    crate::lcnf::impure::lcnf_m::modify_lctx(m, |l| {
-        crate::lcnf::l_ctx::entries::add_let_decl(
-            lean_types::lean::compiler::lcnf::basic::Purity::from_repr(IMPURE),
-            l,
-            d.clone(),
-        )
-    });
+    crate::lcnf::lctx_store::add_let_decl(
+        m,
+        lean_types::lean::compiler::lcnf::basic::Purity::from_repr(IMPURE),
+        d.clone(),
+    );
 }
 
 /// `Lean.Compiler.LCNF.Param.toImpure`.
@@ -148,13 +146,11 @@ fn param_to_impure(m: &mut CompilerM<'_>, b: &mut Builder, p: &Param) -> Res<Par
         b.add_subst(p.fvar_id(), Arg::erased());
     }
     let p = p.clone().with_type(t);
-    crate::lcnf::impure::lcnf_m::modify_lctx(m, |l| {
-        crate::lcnf::l_ctx::entries::add_param(
-            lean_types::lean::compiler::lcnf::basic::Purity::from_repr(IMPURE),
-            l,
-            p.clone(),
-        )
-    });
+    crate::lcnf::lctx_store::add_param(
+        m,
+        lean_types::lean::compiler::lcnf::basic::Purity::from_repr(IMPURE),
+        p.clone(),
+    );
     Ok(p)
 }
 
@@ -858,13 +854,11 @@ fn code_to_impure(m: &mut CompilerM<'_>, b: &mut Builder, c: &Code) -> Res<Code>
                 let sv = src.view();
                 let t = lower_result_type(m.inner_mut(), sv.r#type, n)?;
                 let d = FunDecl::mk(sv.fvar_id.clone(), sv.binder_name.clone(), params, t, value);
-                crate::lcnf::impure::lcnf_m::modify_lctx(m, |l| {
-                    crate::lcnf::l_ctx::entries::add_fun_decl(
-                        lean_types::lean::compiler::lcnf::basic::Purity::from_repr(IMPURE),
-                        l,
-                        d.clone(),
-                    )
-                });
+                crate::lcnf::lctx_store::add_fun_decl(
+                    m,
+                    lean_types::lean::compiler::lcnf::basic::Purity::from_repr(IMPURE),
+                    d.clone(),
+                );
                 Code::jp(d, code)
             }
         };

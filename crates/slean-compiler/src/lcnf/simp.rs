@@ -248,22 +248,7 @@ fn find_fun_decl_follow_pu(m: &mut CompilerM<'_>, pu: u8, f: &FVarId) -> Res<Opt
     } else {
         Purity::Impure
     };
-    let mut f = f.clone();
-    loop {
-        if let Some(d) = crate::lcnf::compiler_m_ports::find_fun_decl(m, pu, &f) {
-            return Ok(Some(d));
-        }
-        match crate::lcnf::compiler_m_ports::find_let_decl(m, pu, &f)
-            .as_ref()
-            .map(|d| d.value())
-        {
-            Some(v) => match v.view() {
-                LetValueView::Fvar { fvar_id, args } if args.is_empty() => f = fvar_id.clone(),
-                _ => return Ok(None),
-            },
-            None => return Ok(None),
-        }
-    }
+    Ok(crate::lcnf::lctx_store::follow_fun_decl(m, pu, f))
 }
 
 /// `env.find? n` as a constructor.

@@ -7,7 +7,7 @@ use crate::lcnf::basic::{
     FKey, alt_update_alt, alt_update_code, code_update_cases, code_update_fun, code_update_jmp,
     code_update_let,
 };
-use crate::lcnf::compiler_m::{lctx_add_fun_decl, lctx_add_let_decl, modify_lctx};
+
 use crate::lcnf::mono_types::{name_is1, to_mono_type};
 use lean_calls::lean::compiler::lcnf::types::ANY_EXPR;
 use lean_obj::{LArray, LString, Nat};
@@ -405,7 +405,7 @@ impl ToMono {
     fn let_from_param(m: &mut CompilerM<'_>, p: &Param, ty: Expr, value: LetValue) -> LetDecl {
         let d = LetDecl::mk(p.fvar_id().clone(), p.binder_name().clone(), ty, value);
         let d2 = d.clone();
-        modify_lctx(m, |lctx| lctx_add_let_decl(lctx, Purity::Pure, d2));
+        crate::lcnf::lctx_store::add_let_decl(m, Purity::Pure, d2);
         d
     }
 
@@ -643,7 +643,7 @@ impl ToMono {
             Code::r#let(let_decl, ret),
         );
         let d2 = decl.clone();
-        modify_lctx(m, |lctx| lctx_add_fun_decl(lctx, Purity::Pure, d2));
+        crate::lcnf::lctx_store::add_fun_decl(m, Purity::Pure, d2);
         let k = self.code(m, &k)?;
         Ok(Code::fun(decl, k))
     }

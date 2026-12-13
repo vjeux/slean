@@ -7,8 +7,8 @@ use crate::lcnf::basic::{
     let_value_update_reuse, let_value_update_unbox,
 };
 use crate::lcnf::compiler_m::{
-    FVarSubst, NormFVarResult, find_param, lctx_add_fun_decl, lctx_add_let_decl, lctx_add_param,
-    mk_fresh_fvar_id, mk_return_erased, modify_lctx, next_idx, norm_arg_imp,
+    FVarSubst, NormFVarResult, find_param, mk_fresh_fvar_id, mk_return_erased, next_idx,
+    norm_arg_imp,
 };
 use crate::lcnf::overlay::OverlayMap;
 use lean_calls::lean::compiler::lcnf::types::{ANY_EXPR, ERASED_EXPR};
@@ -196,7 +196,7 @@ impl Internalize<'_, '_> {
         let fvar_id = self.mk_new_fvar_id(p.fvar_id());
         let p = Param::mk(fvar_id, binder_name, ty, p.borrow());
         let pu = self.pu;
-        modify_lctx(self.m, |lctx| lctx_add_param(lctx, pu, p.clone()));
+        crate::lcnf::lctx_store::add_param(self.m, pu, p.clone());
         p
     }
 
@@ -299,7 +299,7 @@ impl Internalize<'_, '_> {
         let fvar_id = self.mk_new_fvar_id(decl.fvar_id());
         let decl = LetDecl::mk(fvar_id, binder_name, ty, value);
         let pu = self.pu;
-        modify_lctx(self.m, |lctx| lctx_add_let_decl(lctx, pu, decl.clone()));
+        crate::lcnf::lctx_store::add_let_decl(self.m, pu, decl.clone());
         decl
     }
 
@@ -312,7 +312,7 @@ impl Internalize<'_, '_> {
         let fvar_id = self.mk_new_fvar_id(decl.fvar_id());
         let decl = FunDecl::mk(fvar_id, binder_name, params, ty, value);
         let pu = self.pu;
-        modify_lctx(self.m, |lctx| lctx_add_fun_decl(lctx, pu, decl.clone()));
+        crate::lcnf::lctx_store::add_fun_decl(self.m, pu, decl.clone());
         Ok(decl)
     }
 
@@ -794,9 +794,11 @@ pub fn normalize_fvar_ids(
             };
             let subst: lean_types::lean_std::data::hash_map::basic::HashMap<FVarId, Arg> =
                 HashMapExt::empty();
-            decl_internalize(m, pu, decl, subst.into_obj(), false)
-                .map(Value::into_obj)
-                .map_err(Value::into_obj)
+            crate::lcnf::lctx_store::run(m, |m| {
+                decl_internalize(m, pu, decl, subst.into_obj(), false)
+                    .map(Value::into_obj)
+                    .map_err(Value::into_obj)
+            })
         },
     );
     let st = lean_types::lean::compiler::lcnf::compiler_m::State::mk(

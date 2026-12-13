@@ -394,6 +394,13 @@ impl<'a, C: Value, S: Value, I: MonadHandle> Layer<'a, C, S, I> {
         self.st.get()
     }
 
+    /// The address of the layer's `ST.Ref`: the same for every handle over the same state (an
+    /// export's handle over the reference a compiled caller passed included), so Rust state kept
+    /// beside a run can be found from any of its handles.
+    pub fn state_addr(&self) -> usize {
+        self.st.cell.addr()
+    }
+
     /// The layer's state reference itself (a new reference to the same `ST.Ref`), for
     /// `liftWith`'s `run`: a closure that captures it and the context re-enters this layer later
     /// with [`Layer::with_state_ref`], its updates landing in the same cell.

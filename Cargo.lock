@@ -1072,7 +1072,9 @@ dependencies = [
  "slean-meta-match",
  "slean-record",
  "slean-rt",
+ "slean-rt-core",
  "slean-rt-std",
+ "slean-test-stubs",
  "slean-version",
 ]
 

@@ -390,7 +390,7 @@ pub fn compiler_m_run<T>(
     let st = State::mk(lctx, lean_obj::Nat::small(1));
     let (r, _) = lean_obj::monad::Layer::run(&ctx, st, core.reborrow(), |m2| {
         let mut m3 = m2.reborrow();
-        x(&mut m3)
+        crate::lcnf::lctx_store::run(&mut m3, x)
     });
     r
 }
@@ -577,6 +577,7 @@ fn run_pass_manager_part(
     passes: lean_obj::LArray<lean_types::lean::compiler::lcnf::pass_manager::Pass>,
     decls: lean_obj::LArray<Decl>,
     is_check_enabled: bool,
+    installed: bool,
 ) -> Res<lean_obj::LArray<Decl>> {
     profileit_compiler(m, profiler_name, move |m| {
         use lean_obj::Value as _;
@@ -591,6 +592,7 @@ fn run_pass_manager_part(
             let phase = pass.phase();
             let pass_name = pass.name().clone();
             let run = pass.run().clone();
+            let builtin = !installed || crate::lcnf::passes::is_builtin_pass(&pass);
             let input = state.clone();
             let pu_in = pu;
             let ds = slean_core::rt::trace::with_trace_node(
@@ -608,9 +610,16 @@ fn run_pass_manager_part(
                 move |t| {
                     with_phase(t.0, phase, |m| {
                         assert_purity(pu_in, to_purity(phase));
-                        let r = lean_obj::closure::Closure::from_obj(run)
-                            .call(m, vec![input.into_obj()])
-                            .map_err(Exception::from_obj)?;
+                        let call = |m: &mut CompilerM<'_>| {
+                            lean_obj::closure::Closure::from_obj(run)
+                                .call(m, vec![input.into_obj()])
+                                .map_err(Exception::from_obj)
+                        };
+                        let r = if builtin {
+                            call(m)?
+                        } else {
+                            crate::lcnf::lctx_store::suspend(m, call)?
+                        };
                         Ok(lean_obj::LArray::<Decl>::from_obj(r))
                     })
                 },
@@ -888,6 +897,7 @@ fn run_body(
     }
     let decls = crate::lcnf::basic::mark_rec_decls(Purity::Pure, lean_obj::LArray::from_vec(decls));
     let manager = crate::lcnf::passes::get_pass_manager(m.inner_mut())?;
+    let installed = crate::lcnf::passes::installers_applied(m.inner());
     let check = slean_core::rt::options::get_bool(
         m.inner().options(),
         &name(&["compiler", "check"]),
@@ -901,6 +911,7 @@ fn run_body(
         manager.base_passes().clone(),
         decls,
         check,
+        installed,
     )?;
     let decls = run_pass_manager_part(
         m,
@@ -910,6 +921,7 @@ fn run_body(
         manager.mono_passes().clone(),
         decls,
         check,
+        installed,
     )?;
     let split = name(&["Compiler", "splitSCC"]);
     let sccs = slean_core::rt::trace::with_trace_node(
@@ -933,6 +945,7 @@ fn run_body(
             manager.mono_passes_no_lambda().clone(),
             lean_obj::LArray::from_vec(scc),
             check,
+            installed,
         )?;
         let impure = manager.impure_passes().clone();
         with_phase(m, Phase::Impure, |m| -> Res<()> {
@@ -944,6 +957,7 @@ fn run_body(
                 impure,
                 decls,
                 check,
+                installed,
             )?;
             let result = name(&["Compiler", "result"]);
             if is_tracing_enabled_for(m.inner(), &result) {

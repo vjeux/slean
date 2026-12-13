@@ -4,7 +4,6 @@
 //! the safe API.
 
 use crate::to_ir_type::{ImpureType, impure_type};
-use lean_containers::hash_map::HashMapExt;
 use lean_types::init::prelude::{Name, NameView};
 use lean_types::lean::compiler::lcnf::basic::{FunDecl, LetDecl, Param, Purity};
 use lean_types::lean::compiler::lcnf::compiler_m::Phase;
@@ -26,38 +25,17 @@ pub(crate) fn get_purity(m: &CompilerM<'_>) -> Purity {
 
 /// `findParam?`.
 pub(crate) fn find_param(m: &CompilerM<'_>, pu: Purity, fvar_id: &FVarId) -> Option<Param> {
-    m.with_state(|s| {
-        let lctx = s.lctx();
-        let params = match pu {
-            Purity::Pure => lctx.params_pure(),
-            Purity::Impure => lctx.params_impure(),
-        };
-        params.get(fvar_id).cloned()
-    })
+    crate::lcnf::lctx_store::find_param(m, pu, fvar_id)
 }
 
 /// `findLetDecl?`.
 pub(crate) fn find_let_decl(m: &CompilerM<'_>, pu: Purity, fvar_id: &FVarId) -> Option<LetDecl> {
-    m.with_state(|s| {
-        let lctx = s.lctx();
-        let decls = match pu {
-            Purity::Pure => lctx.let_decls_pure(),
-            Purity::Impure => lctx.let_decls_impure(),
-        };
-        decls.get(fvar_id).cloned()
-    })
+    crate::lcnf::lctx_store::find_let_decl(m, pu, fvar_id)
 }
 
 /// `findFunDecl?`.
 pub(crate) fn find_fun_decl(m: &CompilerM<'_>, pu: Purity, fvar_id: &FVarId) -> Option<FunDecl> {
-    m.with_state(|s| {
-        let lctx = s.lctx();
-        let decls = match pu {
-            Purity::Pure => lctx.fun_decls_pure(),
-            Purity::Impure => lctx.fun_decls_impure(),
-        };
-        decls.get(fvar_id).cloned()
-    })
+    crate::lcnf::lctx_store::find_fun_decl(m, pu, fvar_id)
 }
 
 /// The `binderName` and `type` of a local declaration (let, then parameter, then function: the
@@ -121,12 +99,10 @@ impl<'a> TraceM<'a> for CompilerTrace<'_, 'a> {
     fn add_message_context(&mut self, msg: MessageData) -> Result<MessageData, Exception> {
         let env = self.0.inner().with_state(|s| s.env().clone());
         let pu = get_purity(self.0);
-        let lctx = self.0.with_state(|s| {
-            crate::lcnf::l_ctx::entries::to_local_context(
-                s.lctx(),
-                lean_types::lean::compiler::lcnf::basic::Purity::from_repr(pu as u8),
-            )
-        });
+        let lctx = crate::lcnf::l_ctx::entries::to_local_context(
+            &crate::lcnf::lctx_store::lctx(self.0),
+            lean_types::lean::compiler::lcnf::basic::Purity::from_repr(pu as u8),
+        );
         let opts = self.0.inner().ctx().to_cold().options().clone();
         Ok(slean_core::rt::trace::with_context(
             env,
@@ -201,24 +177,6 @@ pub(crate) fn expr_is_definite_ref(e: &Expr) -> bool {
     matches!(impure_type(e), Some(ImpureType::Object))
 }
 
-/// `modifyLCtx f`: the local context taken out of the state (so `f` updates it in place when
-/// nothing else holds it) and put back.
-pub(crate) fn modify_lctx(
-    m: &mut CompilerM<'_>,
-    f: impl FnOnce(
-        lean_types::lean::compiler::lcnf::l_ctx::LCtx,
-    ) -> lean_types::lean::compiler::lcnf::l_ctx::LCtx,
-) {
-    let placeholder = lean_calls::lean::compiler::lcnf::l_ctx::DEFAULT
-        .get()
-        .clone();
-    m.state().update(|s| {
-        let lctx = s.lctx().clone();
-        let s = s.with_lctx(placeholder);
-        s.with_lctx(f(lctx))
-    });
-}
-
 // ----- `ptrEq`-preserving updates (`Lean.Compiler.LCNF.Basic`, `CompilerM`) -----
 
 use lean_types::lean::compiler::lcnf::basic::{Arg, Code, CodeView, LetValue};
@@ -239,13 +197,11 @@ pub(crate) fn let_decl_update(
     }
     let d = decl.clone().with_type(t).with_value(value);
     let pu = get_purity(m);
-    modify_lctx(m, |l| {
-        crate::lcnf::l_ctx::entries::add_let_decl(
-            lean_types::lean::compiler::lcnf::basic::Purity::from_repr(pu as u8),
-            l,
-            d.clone(),
-        )
-    });
+    crate::lcnf::lctx_store::add_let_decl(
+        m,
+        lean_types::lean::compiler::lcnf::basic::Purity::from_repr(pu as u8),
+        d.clone(),
+    );
     d
 }
 
@@ -263,13 +219,11 @@ pub(crate) fn fun_decl_update(
     let v = decl.view();
     let d = FunDecl::mk(v.fvar_id.clone(), v.binder_name.clone(), params, t, value);
     let pu = get_purity(m);
-    modify_lctx(m, |l| {
-        crate::lcnf::l_ctx::entries::add_fun_decl(
-            lean_types::lean::compiler::lcnf::basic::Purity::from_repr(pu as u8),
-            l,
-            d.clone(),
-        )
-    });
+    crate::lcnf::lctx_store::add_fun_decl(
+        m,
+        lean_types::lean::compiler::lcnf::basic::Purity::from_repr(pu as u8),
+        d.clone(),
+    );
     d
 }
 
@@ -533,13 +487,11 @@ pub(crate) fn param_update_borrow(m: &mut CompilerM<'_>, p: &Param, borrow: bool
     }
     let p = p.clone().with_borrow(borrow);
     let pu = get_purity(m);
-    modify_lctx(m, |l| {
-        crate::lcnf::l_ctx::entries::add_param(
-            lean_types::lean::compiler::lcnf::basic::Purity::from_repr(pu as u8),
-            l,
-            p.clone(),
-        )
-    });
+    crate::lcnf::lctx_store::add_param(
+        m,
+        lean_types::lean::compiler::lcnf::basic::Purity::from_repr(pu as u8),
+        p.clone(),
+    );
     p
 }
 

@@ -4,8 +4,7 @@
 //! (over `compiler_m.rs`' helpers).
 
 use crate::lcnf::compiler_m::{
-    FVarSubst, NormFVarResult, find_param, lctx_add_fun_decl, lctx_add_let_decl, lctx_add_param,
-    mk_fresh_fvar_id, modify_lctx, next_idx, throw_error,
+    FVarSubst, NormFVarResult, find_param, mk_fresh_fvar_id, next_idx, throw_error,
 };
 use lean_containers::hash_map::HashMapExt;
 use lean_obj::{LArray, LString, Obj, Value};
@@ -15,7 +14,7 @@ use lean_types::lean::compiler::lcnf::basic::{
     FunDeclApi as _, LetDecl, LetDeclApi as _, LetValue, LetValueView, Param, ParamApi as _,
     Purity, SignatureApi as _,
 };
-use lean_types::lean::compiler::lcnf::compiler_m::{ContextApi as _, Phase, StateApi as _};
+use lean_types::lean::compiler::lcnf::compiler_m::{ContextApi as _, Phase};
 use lean_types::lean::compiler::lcnf::config_options::ConfigOptions;
 use lean_types::lean::declaration::ConstantInfoView;
 use lean_types::lean::exception::Exception;
@@ -57,24 +56,13 @@ fn unknown<T>(m: &mut CompilerM<'_>, what: &str, f: &FVarId) -> Res<T> {
 /// `getType fvarId`.
 pub fn get_type(m: &mut CompilerM<'_>, f: &FVarId) -> Res<Expr> {
     let pu = get_purity(m);
-    let found = m.with_state(|s| {
-        let l = s.lctx();
-        let (lets, params, funs) = match pu {
-            Purity::Pure => (l.let_decls_pure(), l.params_pure(), l.fun_decls_pure()),
-            Purity::Impure => (
-                l.let_decls_impure(),
-                l.params_impure(),
-                l.fun_decls_impure(),
-            ),
-        };
-        if let Some(d) = lets.get(f) {
-            Some(d.r#type().clone())
-        } else if let Some(p) = params.get(f) {
-            Some(p.r#type().clone())
-        } else {
-            funs.get(f).map(|d| d.r#type().clone())
-        }
-    });
+    let found = if let Some(d) = find_let_decl(m, pu, f) {
+        Some(d.r#type().clone())
+    } else if let Some(p) = find_param(m, pu, f) {
+        Some(p.r#type().clone())
+    } else {
+        find_fun_decl(m, pu, f).map(|d| d.r#type().clone())
+    };
     match found {
         Some(t) => Ok(t),
         None => unknown(m, "unknown free variable ", f),
@@ -84,24 +72,13 @@ pub fn get_type(m: &mut CompilerM<'_>, f: &FVarId) -> Res<Expr> {
 /// `getBinderName fvarId`.
 pub fn get_binder_name(m: &mut CompilerM<'_>, f: &FVarId) -> Res<Name> {
     let pu = get_purity(m);
-    let found = m.with_state(|s| {
-        let l = s.lctx();
-        let (lets, params, funs) = match pu {
-            Purity::Pure => (l.let_decls_pure(), l.params_pure(), l.fun_decls_pure()),
-            Purity::Impure => (
-                l.let_decls_impure(),
-                l.params_impure(),
-                l.fun_decls_impure(),
-            ),
-        };
-        if let Some(d) = lets.get(f) {
-            Some(d.binder_name().clone())
-        } else if let Some(p) = params.get(f) {
-            Some(p.binder_name().clone())
-        } else {
-            funs.get(f).map(|d| d.binder_name().clone())
-        }
-    });
+    let found = if let Some(d) = find_let_decl(m, pu, f) {
+        Some(d.binder_name().clone())
+    } else if let Some(p) = find_param(m, pu, f) {
+        Some(p.binder_name().clone())
+    } else {
+        find_fun_decl(m, pu, f).map(|d| d.binder_name().clone())
+    };
     match found {
         Some(n) => Ok(n),
         None => unknown(m, "unknown free variable ", f),
@@ -109,25 +86,15 @@ pub fn get_binder_name(m: &mut CompilerM<'_>, f: &FVarId) -> Res<Name> {
 }
 
 /// `findLetDecl? fvarId`.
+#[inline]
 pub fn find_let_decl(m: &CompilerM<'_>, pu: Purity, f: &FVarId) -> Option<LetDecl> {
-    m.with_state(|s| {
-        let l = s.lctx();
-        match pu {
-            Purity::Pure => l.let_decls_pure().get(f).cloned(),
-            Purity::Impure => l.let_decls_impure().get(f).cloned(),
-        }
-    })
+    crate::lcnf::lctx_store::find_let_decl(m, pu, f)
 }
 
 /// `findFunDecl? fvarId`.
+#[inline]
 pub fn find_fun_decl(m: &CompilerM<'_>, pu: Purity, f: &FVarId) -> Option<FunDecl> {
-    m.with_state(|s| {
-        let l = s.lctx();
-        match pu {
-            Purity::Pure => l.fun_decls_pure().get(f).cloned(),
-            Purity::Impure => l.fun_decls_impure().get(f).cloned(),
-        }
-    })
+    crate::lcnf::lctx_store::find_fun_decl(m, pu, f)
 }
 
 /// `findLetValue? fvarId`.
@@ -181,13 +148,11 @@ pub fn erase_code_decl(m: &mut CompilerM<'_>, pu: Purity, d: &CodeDecl) {
     match d.view() {
         CodeDeclView::Let { decl } => {
             let decl = decl.clone();
-            modify_lctx(m, |l| crate::lcnf::l_ctx::erase_let_decl(l, pu, &decl))
+            crate::lcnf::lctx_store::erase_let_decl(m, pu, &decl)
         }
         CodeDeclView::Jp { decl } | CodeDeclView::Fun { decl, .. } => {
             let decl = decl.clone();
-            modify_lctx(m, |l| {
-                crate::lcnf::l_ctx::erase_fun_decl(l, pu, &decl, true)
-            })
+            crate::lcnf::lctx_store::erase_fun_decl(m, pu, &decl, true)
         }
         _ => {}
     }
@@ -196,10 +161,10 @@ pub fn erase_code_decl(m: &mut CompilerM<'_>, pu: Purity, d: &CodeDecl) {
 /// `eraseDecl decl`.
 pub fn erase_decl(m: &mut CompilerM<'_>, pu: Purity, d: &Decl) {
     let ps = d.to_signature().params().clone();
-    modify_lctx(m, |l| crate::lcnf::l_ctx::erase_params(l, pu, &ps));
+    crate::lcnf::lctx_store::erase_params(m, pu, &ps);
     if let DeclValueView::Code { code } = d.value().view() {
         let code = code.clone();
-        modify_lctx(m, |l| crate::lcnf::l_ctx::erase_code(pu, &code, l));
+        crate::lcnf::lctx_store::erase_code(m, pu, &code);
     }
 }
 
@@ -230,7 +195,7 @@ pub fn mk_param(
     let n = ensure_not_anonymous(m, binder_name, name1("_y"));
     let p = Param::mk(f, n, ty, borrow);
     let p2 = p.clone();
-    modify_lctx(m, |l| lctx_add_param(l, pu, p2));
+    crate::lcnf::lctx_store::add_param(m, pu, p2);
     p
 }
 
@@ -246,7 +211,7 @@ pub fn mk_let_decl(
     let n = ensure_not_anonymous(m, binder_name, name1("_x"));
     let d = LetDecl::mk(f, n, ty, value);
     let d2 = d.clone();
-    modify_lctx(m, |l| lctx_add_let_decl(l, pu, d2));
+    crate::lcnf::lctx_store::add_let_decl(m, pu, d2);
     d
 }
 
@@ -263,7 +228,7 @@ pub fn mk_fun_decl(
     let n = ensure_not_anonymous(m, binder_name, name1("_f"));
     let d = FunDecl::mk(f, n, params, ty, value);
     let d2 = d.clone();
-    modify_lctx(m, |l| lctx_add_fun_decl(l, pu, d2));
+    crate::lcnf::lctx_store::add_fun_decl(m, pu, d2);
     d
 }
 
@@ -293,7 +258,7 @@ pub fn update_param(m: &mut CompilerM<'_>, pu: Purity, p: Param, ty: Expr) -> Pa
     }
     let p = p.with_type(ty);
     let p2 = p.clone();
-    modify_lctx(m, |l| lctx_add_param(l, pu, p2));
+    crate::lcnf::lctx_store::add_param(m, pu, p2);
     p
 }
 
@@ -304,7 +269,7 @@ pub fn update_param_borrow(m: &mut CompilerM<'_>, pu: Purity, p: Param, borrow: 
     }
     let p = p.with_borrow(borrow);
     let p2 = p.clone();
-    modify_lctx(m, |l| lctx_add_param(l, pu, p2));
+    crate::lcnf::lctx_store::add_param(m, pu, p2);
     p
 }
 
@@ -321,7 +286,7 @@ pub fn update_let_decl(
     }
     let d = d.with_type(ty).with_value(value);
     let d2 = d.clone();
-    modify_lctx(m, |l| lctx_add_let_decl(l, pu, d2));
+    crate::lcnf::lctx_store::add_let_decl(m, pu, d2);
     d
 }
 
@@ -348,7 +313,7 @@ pub fn update_fun_decl(
         value,
     );
     let d2 = d.clone();
-    modify_lctx(m, |l| lctx_add_fun_decl(l, pu, d2));
+    crate::lcnf::lctx_store::add_fun_decl(m, pu, d2);
     d
 }
 
@@ -469,7 +434,7 @@ pub mod entries {
     /// `eraseLetDecl`.
     pub fn erase_let_decl(m: &mut CompilerM<'_>, pu: Purity, d: &LetDecl) -> Res<()> {
         let d = d.clone();
-        modify_lctx(m, |l| crate::lcnf::l_ctx::erase_let_decl(l, pu, &d));
+        crate::lcnf::lctx_store::erase_let_decl(m, pu, &d);
         Ok(())
     }
     /// `eraseFunDecl`.
@@ -480,27 +445,25 @@ pub mod entries {
         recursive: bool,
     ) -> Res<()> {
         let d = d.clone();
-        modify_lctx(m, |l| {
-            crate::lcnf::l_ctx::erase_fun_decl(l, pu, &d, recursive)
-        });
+        crate::lcnf::lctx_store::erase_fun_decl(m, pu, &d, recursive);
         Ok(())
     }
     /// `eraseCode`.
     pub fn erase_code(m: &mut CompilerM<'_>, pu: Purity, c: &Code) -> Res<()> {
         let c = c.clone();
-        modify_lctx(m, |l| crate::lcnf::l_ctx::erase_code(pu, &c, l));
+        crate::lcnf::lctx_store::erase_code(m, pu, &c);
         Ok(())
     }
     /// `eraseParam`.
     pub fn erase_param(m: &mut CompilerM<'_>, pu: Purity, p: &Param) -> Res<()> {
         let p = p.clone();
-        modify_lctx(m, |l| crate::lcnf::l_ctx::erase_param(l, pu, &p));
+        crate::lcnf::lctx_store::erase_param(m, pu, &p);
         Ok(())
     }
     /// `eraseParams`.
     pub fn erase_params(m: &mut CompilerM<'_>, pu: Purity, ps: &LArray<Param>) -> Res<()> {
         let ps = ps.clone();
-        modify_lctx(m, |l| crate::lcnf::l_ctx::erase_params(l, pu, &ps));
+        crate::lcnf::lctx_store::erase_params(m, pu, &ps);
         Ok(())
     }
     /// `eraseCodeDecl`.
@@ -1117,10 +1080,13 @@ pub mod m_entries {
         > as Value>::cast_ref(s));
         let phase = Context::cast_ref(c).phase();
         let pu = phase_to_purity(phase);
-        let lctx = crate::lcnf::l_ctx::entries::to_local_context(
-            lean_types::lean::compiler::lcnf::l_ctx::LCtx::cast_ref(&field(&st, 0)),
-            pu,
-        );
+        let lctx = match crate::lcnf::lctx_store::lctx_of_cell(s.addr()) {
+            Some(l) => crate::lcnf::l_ctx::entries::to_local_context(&l, pu),
+            None => crate::lcnf::l_ctx::entries::to_local_context(
+                lean_types::lean::compiler::lcnf::l_ctx::LCtx::cast_ref(&field(&st, 0)),
+                pu,
+            ),
+        };
         let opts =
             slean_env::core_m_ops::checked_options(lean_types::lean::core_m::Context::cast_ref(cc));
         // `{}` : `MetavarContext`.

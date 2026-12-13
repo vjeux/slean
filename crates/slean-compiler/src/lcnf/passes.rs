@@ -316,6 +316,29 @@ lean_obj::global! {
     pub static BUILTIN_PASS_MANAGER_VALUE: Obj = "l_Lean_Compiler_LCNF_builtinPassManager";
 }
 
+/// Whether `pass` is one of `builtinPassManager`'s own passes (the same object): this crate's code,
+/// which reads the local context through `lctx_store`. Once an installer has run
+/// ([`installers_applied`]), any other pass may be compiled or interpreted Lean, run under
+/// `lctx_store::suspend` (spec 019 FR6).
+pub fn is_builtin_pass(pass: &lean_types::lean::compiler::lcnf::pass_manager::Pass) -> bool {
+    use lean_types::lean::compiler::lcnf::pass_manager::PassManagerApi as _;
+    static BUILTIN: std::sync::OnceLock<rustc_hash::FxHashSet<usize>> = std::sync::OnceLock::new();
+    BUILTIN
+        .get_or_init(|| {
+            let pm = PassManager::from_obj(BUILTIN_PASS_MANAGER_VALUE.get().clone());
+            [
+                pm.base_passes(),
+                pm.mono_passes(),
+                pm.mono_passes_no_lambda(),
+                pm.impure_passes(),
+            ]
+            .into_iter()
+            .flat_map(|ps| ps.iter().map(|p| p.obj().addr()).collect::<Vec<_>>())
+            .collect()
+        })
+        .contains(&pass.obj().addr())
+}
+
 /// `passManagerExt` as its type.
 fn ext() -> lean_types::lean::environment::PersistentEnvExtension<Name, Obj, Obj> {
     lean_types::lean::environment::PersistentEnvExtension::<Name, Obj, Obj>::from_obj(
@@ -323,22 +346,55 @@ fn ext() -> lean_types::lean::environment::PersistentEnvExtension<Name, Obj, Obj
     )
 }
 
-/// `getPassManager`: the pass manager in `passManagerExt`'s state.
-pub fn get_pass_manager(m: &mut CoreM<'_>) -> Res<PassManager> {
+/// `passManagerExt`'s state: this module's installers and the pass manager.
+fn pass_manager_state(m: &CoreM<'_>) -> Obj {
     let ext = ext();
     let inst = lean_types::Prod::new(Obj::boxed(0), PASS_MANAGER_DEFAULT.get().clone());
     let async_mode = ext.to_env_extension().async_mode().clone();
-    let s = slean_core::rt::compat::persistent_ext_get_state(
+    slean_core::rt::compat::persistent_ext_get_state(
         lean_types::init::prelude::Inhabited::from_obj(inst.into_obj()),
         &ext,
         m.env(),
         &async_mode,
         Name::anonymous(),
         false,
-    );
+    )
+}
+
+/// `getPassManager`: the pass manager in `passManagerExt`'s state.
+pub fn get_pass_manager(m: &mut CoreM<'_>) -> Res<PassManager> {
+    let s = pass_manager_state(m);
     Ok(PassManager::from_obj(
         s.ctor().expect("a pair").field(1).clone(),
     ))
+}
+
+/// Whether an installer has run on the environment's pass manager: one this module added (the
+/// names in `passManagerExt`'s state) or one an imported module did (its entries). Without one,
+/// every pass is `builtinPassManager`'s, this crate's code (an image's copy of it, whose objects are
+/// not the builtin ones, included): spec 019 FR6.
+pub fn installers_applied(m: &CoreM<'_>) -> bool {
+    let s = pass_manager_state(m);
+    if s.ctor().expect("a pair").field(0).unbox() != Some(0) {
+        return true;
+    }
+    let ext = ext();
+    let Some(idx) = ext
+        .to_env_extension()
+        .idx()
+        .to_u64()
+        .and_then(|i| usize::try_from(i).ok())
+    else {
+        return false;
+    };
+    let Some(st) = m.env().base().private().extensions().get(idx).cloned() else {
+        return false;
+    };
+    let st = slean_env::lazy_import::force(idx, st);
+    lean_types::lean::environment::PersistentEnvExtensionState::<Obj, Obj>::cast_ref(&st)
+        .imported_entries()
+        .iter()
+        .any(|es| !es.is_empty())
 }
 
 /// `addPass declName`: the pass installer `declName` run on the current pass manager, the result

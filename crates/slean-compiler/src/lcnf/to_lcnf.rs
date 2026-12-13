@@ -2459,13 +2459,11 @@ pub fn seq_to_code_go(
                         Code::cases(cases),
                     );
                     let added = aux.clone();
-                    crate::lcnf::compiler_m::modify_lctx(m, |lctx| {
-                        crate::lcnf::compiler_m::lctx_add_fun_decl(
-                            lctx,
-                            lean_types::lean::compiler::lcnf::basic::Purity::Pure,
-                            added,
-                        )
-                    });
+                    crate::lcnf::lctx_store::add_fun_decl(
+                        m,
+                        lean_types::lean::compiler::lcnf::basic::Purity::Pure,
+                        added,
+                    );
                     let aux = crate::lcnf::bind::entries::fun_decl_eta_expand(m, aux)?;
                     Code::r#fun(aux, c)
                 } else {

@@ -6,7 +6,7 @@ use crate::lcnf::basic::{
     alt_update_alt, alt_update_code, code_update_alts, code_update_cont, code_update_fun,
     code_update_let, map_mono_m,
 };
-use crate::lcnf::compiler_m::{lctx_add_fun_decl, lctx_add_let_decl, lctx_add_param, modify_lctx};
+
 use lean_containers::tree_map::TreeMapExt;
 use lean_obj::Obj;
 use lean_types::init::prelude::Name;
@@ -39,7 +39,7 @@ fn param_apply(m: &mut CompilerM<'_>, pu: Purity, p: &Param, r: &Renaming) -> Re
     };
     let p = p.clone().with_binder_name(binder_name);
     let p2 = p.clone();
-    modify_lctx(m, |lctx| lctx_add_param(lctx, pu, p2));
+    crate::lcnf::lctx_store::add_param(m, pu, p2);
     Ok(p)
 }
 
@@ -50,7 +50,7 @@ fn let_decl_apply(m: &mut CompilerM<'_>, pu: Purity, d: &LetDecl, r: &Renaming) 
     };
     let d = d.clone().with_binder_name(binder_name);
     let d2 = d.clone();
-    modify_lctx(m, |lctx| lctx_add_let_decl(lctx, pu, d2));
+    crate::lcnf::lctx_store::add_let_decl(m, pu, d2);
     Ok(d)
 }
 
@@ -61,7 +61,7 @@ fn fun_decl_apply(m: &mut CompilerM<'_>, pu: Purity, d: &FunDecl, r: &Renaming) 
             // `decl.updateBinderName`.
             let d = d.clone().with_binder_name(binder_name);
             let d2 = d.clone();
-            modify_lctx(m, |lctx| lctx_add_fun_decl(lctx, pu, d2));
+            crate::lcnf::lctx_store::add_fun_decl(m, pu, d2);
             d
         }
         None => d.clone(),

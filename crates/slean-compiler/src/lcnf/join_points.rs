@@ -13,9 +13,7 @@ use crate::lcnf::basic::{
     FKey, alt_code, alt_update_code, code_update_cases, code_update_fun, code_update_jmp,
     code_update_let, code_update_return, map_mono_m,
 };
-use crate::lcnf::compiler_m::{
-    CompilerTrace, FVarSubst, lctx_add_fun_decl, modify_lctx, norm_code,
-};
+use crate::lcnf::compiler_m::{CompilerTrace, FVarSubst, norm_code};
 use crate::lcnf::fvar_util::{arg_for_fvar, let_value_for_fvar};
 use lean_containers::hash_map::HashMapExt;
 use lean_containers::key::Key;
@@ -375,7 +373,7 @@ fn replace_go(m: &mut CompilerM<'_>, ctx: &FxHashMap<FKey, Name>, code: &Code) -
                         new_value,
                     );
                     let d2 = new_decl.clone();
-                    modify_lctx(m, |lctx| lctx_add_fun_decl(lctx, Purity::Pure, d2));
+                    crate::lcnf::lctx_store::add_fun_decl(m, Purity::Pure, d2);
                     pending.push(Pending::NewJp(new_decl));
                 } else {
                     let new_value = replace_go(m, ctx, decl.value())?;

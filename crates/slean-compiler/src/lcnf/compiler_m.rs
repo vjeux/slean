@@ -524,15 +524,9 @@ fn succ(n: &Nat) -> Nat {
 }
 
 /// `findParam?`.
+#[inline]
 pub(crate) fn find_param(m: &CompilerM<'_>, pu: Purity, fvar_id: &FVarId) -> Option<Param> {
-    m.with_state(|s| {
-        let lctx = s.lctx();
-        let params = match pu {
-            Purity::Pure => lctx.params_pure(),
-            Purity::Impure => lctx.params_impure(),
-        };
-        params.get(fvar_id).cloned()
-    })
+    crate::lcnf::lctx_store::find_param(m, pu, fvar_id)
 }
 
 /// `Lean.mkFreshFVarId` in `CoreM` (`mkFreshId`): the name generator's current name, and the
@@ -596,11 +590,12 @@ pub(crate) fn next_idx(m: &mut CompilerM<'_>) -> Nat {
     out.expect("set by the update")
 }
 
-/// `modifyLCtx f`: the local context taken out of the state (so `f` updates it in place when
-/// nothing else holds it, as Lean's `modify` does) and put back; the maps of `LCtx` are updated
-/// the same way (`update_<field>`, spec 016 FR49).
+/// `modifyLCtx f` for a function of the whole `LCtx` (the `modifyLCtx` export's): the local context
+/// taken out of the state (so `f` updates it in place when nothing else holds it, as Lean's `modify`
+/// does) and put back, built from the run's store and taken back into it when the run has one
+/// (`lctx_store::modify`). The binder additions and erasures go through `lctx_store`'s own.
 pub(crate) fn modify_lctx(m: &mut CompilerM<'_>, f: impl FnOnce(LCtx) -> LCtx) {
-    m.state().update(|s| s.update_lctx(f));
+    crate::lcnf::lctx_store::modify(m, f);
 }
 
 /// `LCtx.addParam`.
@@ -658,9 +653,10 @@ impl<'a> TraceM<'a> for CompilerTrace<'_, 'a> {
     fn add_message_context(&mut self, msg: MessageData) -> Result<MessageData, Exception> {
         let env = self.0.inner().with_state(|s| s.env().clone());
         let pu = get_purity(self.0);
-        let lctx = self
-            .0
-            .with_state(|s| crate::lcnf::l_ctx::entries::to_local_context(s.lctx(), pu));
+        let lctx = crate::lcnf::l_ctx::entries::to_local_context(
+            &crate::lcnf::lctx_store::lctx(self.0),
+            pu,
+        );
         let opts = self.0.inner().ctx().to_cold().options().clone();
         Ok(slean_core::rt::trace::with_context(
             env,

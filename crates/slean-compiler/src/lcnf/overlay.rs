@@ -34,8 +34,13 @@ impl<V: Value + Clone> OverlayMap<V> {
         }
     }
 
-    /// `m.insert k v`, in place.
+    /// `m.insert k v`, in place. The first insert reserves room for 32, so a declaration's worth of
+    /// binders does not rehash the index four times on its way there.
     pub(crate) fn add(&mut self, k: FVarId, v: V) {
+        if self.index.capacity() == 0 {
+            self.index.reserve(32);
+            self.added.reserve(32);
+        }
         self.index.insert(FKey(k.clone()), self.added.len());
         self.added.push((k, v));
     }

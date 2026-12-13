@@ -267,12 +267,24 @@ impl Spec {
         infos: &LArray<SpecParamInfo>,
         args: &LArray<Arg>,
     ) -> Res<(Vec<Option<Arg>>, LArray<Param>, Vec<CodeDecl>)> {
-        let fun_decls = m.with_state(|s| s.lctx().fun_decls_pure().clone());
+        // `lctx.funDecls.contains`: collection reads the local context and never changes it, so the
+        // live store answers as the `lctx` read here would; without a store, that `lctx`'s map.
+        let cell = m.state_addr();
+        let lean_fun_decls = (!crate::lcnf::lctx_store::active(m))
+            .then(|| m.with_state(|s| s.lctx().fun_decls_pure().clone()));
         let abstract_ = |f: &FVarId| {
             let k = FKey(f.clone());
-            fun_decls.get(f).is_none()
-                && !self.under_applied.contains(&k)
-                && !self.ground.contains(&k)
+            let is_fun = match &lean_fun_decls {
+                Some(ds) => ds.get(f).is_some(),
+                None => crate::lcnf::lctx_store::contains_in(
+                    cell,
+                    crate::lcnf::lctx_store::Kind::Fun,
+                    Purity::Pure,
+                    f,
+                )
+                .unwrap_or(false),
+            };
+            !is_fun && !self.under_applied.contains(&k) && !self.ground.contains(&k)
         };
         let in_scope = |f: &FVarId| self.scope.contains(&FKey(f.clone()));
         let mut mask = Vec::new();

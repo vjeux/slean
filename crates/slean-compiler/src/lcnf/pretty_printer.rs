@@ -579,11 +579,7 @@ fn run<T>(m: &mut CompilerM<'_>, x: impl FnOnce(&mut PP<'_, '_>) -> Res<T>) -> R
         |opts| slean_data::data::options::set_bool(opts, sanitize.clone(), false),
         |m| {
             let pu = crate::lcnf::compiler_m::get_purity(m);
-            let lctx = {
-                use lean_types::lean::compiler::lcnf::compiler_m::StateApi as _;
-                let st = m.get_state();
-                lctx_to_local_context(st.lctx(), pu as u8)
-            };
+            let lctx = lctx_to_local_context(&crate::lcnf::lctx_store::lctx(m), pu as u8);
             let mut pp = PP { m, lctx };
             x(&mut pp)
         },
@@ -868,11 +864,7 @@ pub mod pp_generic_entries {
             |opts| slean_data::data::options::set_bool(opts, sanitize.clone(), false),
             |m| {
                 let pu = crate::lcnf::compiler_m::get_purity(m);
-                let lctx = {
-                    use lean_types::lean::compiler::lcnf::compiler_m::StateApi as _;
-                    let st = m.get_state();
-                    lctx_to_local_context(st.lctx(), pu as u8)
-                };
+                let lctx = lctx_to_local_context(&crate::lcnf::lctx_store::lctx(m), pu as u8);
                 let mut h = lean_obj::monad::ReaderLayer::new(&lctx, m.reborrow());
                 lean_obj::closure::Closure::from_obj(x)
                     .call(&mut h, Vec::new())

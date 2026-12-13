@@ -85,13 +85,11 @@ fn s(m: &mut CompilerM<'_>, ctx: &Ctx<'_>, x: &FVarId, info: &CtorInfo, c: &Code
             Expr::r#const(TOBJ_N.get().clone(), List::nil()),
             LetValue::reset(info.view().size.clone(), x.clone()),
         );
-        crate::lcnf::impure::lcnf_m::modify_lctx(m, |l| {
-            crate::lcnf::l_ctx::entries::add_let_decl(
-                lean_types::lean::compiler::lcnf::basic::Purity::from_repr(IMPURE),
-                l,
-                decl.clone(),
-            )
-        });
+        crate::lcnf::lctx_store::add_let_decl(
+            m,
+            lean_types::lean::compiler::lcnf::basic::Purity::from_repr(IMPURE),
+            decl.clone(),
+        );
         Ok(Code::r#let(decl, c))
     } else {
         Ok(c)
