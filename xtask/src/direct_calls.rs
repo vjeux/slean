@@ -273,7 +273,9 @@ fn errors(root: &Path, krate: &str) -> Result<Vec<Vec<Span>>, String> {
         .output()
         .map_err(|e| e.to_string())?;
     fn spans_of(m: &serde_json::Value, root: &Path, out: &mut Vec<Span>) {
-        for s in m["spans"].as_array().into_iter().flatten() {
+        // A span inside a macro's expansion also names its use site (`expansion.span`), where a
+        // rewritten call passed to the macro is: every span of the chain counts.
+        fn push(s: &serde_json::Value, root: &Path, out: &mut Vec<Span>) {
             out.push(Span {
                 file: root.join(s["file_name"].as_str().unwrap_or_default()),
                 line: s["line_start"].as_u64().unwrap_or(0) as usize,
@@ -282,6 +284,16 @@ fn errors(root: &Path, krate: &str) -> Result<Vec<Vec<Span>>, String> {
                 primary: s["is_primary"].as_bool().unwrap_or(false),
                 label: s["label"].as_str().unwrap_or_default().to_string(),
             });
+            let up = &s["expansion"]["span"];
+            if up.is_object() {
+                let mut site = up.clone();
+                // The use site is never the primary span: conversions apply to the original only.
+                site["is_primary"] = serde_json::Value::Bool(false);
+                push(&site, root, out);
+            }
+        }
+        for s in m["spans"].as_array().into_iter().flatten() {
+            push(s, root, out);
         }
         for c in m["children"].as_array().into_iter().flatten() {
             spans_of(c, root, out);
@@ -887,17 +899,17 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             (bad, kept)
         };
         kept = good;
-        // Last: a type a rewritten call changed reaches a use further down its function; each
-        // error still unattributed reverts the nearest rewrite above it in its file.
+        // Last: a type a rewritten call changed reaches a use further down its function, or a
+        // closure's or a binding's declared type above it; each error still unattributed
+        // reverts the nearest rewrite in its file, above or below.
         let (bad, good): (Vec<Rewrite>, Vec<Rewrite>) = if bad.is_empty() {
             let nearest: BTreeSet<(PathBuf, usize)> = lines
                 .iter()
                 .filter_map(|(f, l)| {
                     kept.iter()
-                        .filter(|r| r.file == *f && r.line <= *l)
-                        .map(|r| r.line)
-                        .max()
-                        .map(|n| (f.clone(), n))
+                        .filter(|r| r.file == *f)
+                        .min_by_key(|r| r.line.abs_diff(*l))
+                        .map(|r| (f.clone(), r.line))
                 })
                 .collect();
             kept.into_iter()
