@@ -210,13 +210,14 @@ fn has_relevant_field(m: &mut CoreM<'_>, ctor_type: Expr, num_params: usize) -> 
         .clone();
     let (r, _) = lean_obj::monad::Layer::run(&ctx, st, m.reborrow(), |m2| {
         let mut m3 = m2.reborrow();
-        lean_calls::lean::meta::basic::forall_telescope_imp::<lean_types::Boxed<bool>>(
+        slean_meta::scoped::exports::forall_telescope_imp(
             &mut m3,
             ctor_type,
             k.into_obj(),
             false,
             false,
         )
+        .map(lean_types::Boxed::<bool>::from_obj)
     });
     Ok(r?.get())
 }
@@ -707,13 +708,14 @@ pub fn set_ctor_layout_fill_cache(m: &mut CoreM<'_>, ctor_name: &Name) -> Res<Ct
         },
     );
     run_meta(m, |mm| {
-        lean_calls::lean::meta::basic::forall_telescope_reducing_imp::<CtorLayout>(
+        slean_meta::scoped::exports::forall_telescope_reducing_imp(
             mm,
             ctor_type,
             k.into_obj(),
             false,
             false,
         )
+        .map(CtorLayout::from_obj)
     })
 }
 

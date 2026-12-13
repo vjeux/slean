@@ -7,11 +7,9 @@ use crate::lcnf::impure::lcnf_m::{
     code_update_jmp, code_update_jp, code_update_let, code_update_return, code_update_unreach,
     expr_is_scalar, expr_is_void, find_fun_decl, get_type, let_decl_update, let_value_update_args,
 };
-use lean_calls::lean::compiler::lcnf::compiler_m as lc;
 use lean_calls::lean::runtime::{CLOSURE_MAX_ARGS, MAX_SMALL_NAT};
 use lean_obj::{LArray, LString, Nat, Value};
 use lean_types::init::prelude::{Name, NameApi, NameView};
-use lean_types::lean::compiler::lcnf::aux_decl_cache::CacheAuxDeclResultView;
 use lean_types::lean::compiler::lcnf::basic::{
     AltApi, AltView, Arg, ArgView, Cases, CasesApi, Code, CodeApi, CodeView, Decl, DeclApi,
     DeclValue, DeclValueApi, DeclValueView, LetDecl, LetDeclApi, LetValue, LetValueApi,
@@ -234,15 +232,10 @@ impl Box {
                     Name::str(Name::anonymous(), LString::new(&suffix)),
                 );
                 let aux = mk_decl(name, expected.clone(), LArray::new(), body);
-                let r = lean_calls::lean::compiler::lcnf::aux_decl_cache::cache_aux_decl(
-                    m,
-                    IMPURE,
-                    aux.clone(),
-                )?;
-                match r.view() {
-                    CacheAuxDeclResultView::AlreadyCached { decl_name } => {
-                        let n = decl_name.clone();
-                        lc::erase(m, IMPURE, aux)?;
+                let r = crate::lcnf::aux_decl_cache::cache_aux_decl(m, Purity::Impure, &aux)?;
+                match r {
+                    crate::lcnf::aux_decl_cache::CacheAuxDeclResult::AlreadyCached(n) => {
+                        crate::lcnf::compiler_m_ports::entries::decl_erase(m, Purity::Impure, aux)?;
                         Ok(LetValue::fap(n, LArray::new()))
                     }
                     _ => {
