@@ -1,0 +1,59 @@
+**ID**: `037-slean-cdn` · **Created**: 2026-12-13 · **Status**: Draft · **Decider**: vjeux · **Owner**: perf-db · **Builds on**: spec 018, spec 035
+
+# slean-cdn: prebuilt `.slean` databases for download
+
+> The key words **MUST**, **MUST NOT**, **SHOULD**, **SHOULD NOT** and **MAY** are to be interpreted as described in RFC 2119 and RFC 8174 when, and only when, they appear in capitals.
+
+## Intent
+
+Building Mathlib's `.olean` files takes hours, and `lake exe cache get` downloads about 8 GB of them. slean can store a whole closure of modules as one pointer-free `.slean` file, Mathlib's in about 517 MB (spec 018's value store, byte-identical when hydrated). This spec publishes such files for Lean core, tagged Mathlib releases and popular Reservoir packages, and lets slean fetch them: a user installs the slean toolchain with elan (spec 035), and slean downloads one verified file for the dependencies of their project instead of building them. Publishing is driven from our own machines, as releases are (spec 035 DEC-1).
+
+## Terms
+
+- **Object**: one `.slean` database file, as `slean-db pack` writes it (spec 018): the interface tier and the value store of a closure of modules, a module set closed under imports.
+- **Digest**: the BLAKE3-256 digest of an object file, in lowercase hex.
+- **Content id**: the 16-byte BLAKE3 digest olean/db's value store records (`values::stored_id`), in lowercase hex. It covers the value store only, not the whole file.
+- **Index**: the JSON document that maps a project at a revision, in one channel, to an object.
+- **Channel**: one Lean build and database format: the Lean version and its githash (`lean --githash`), the database format version (`slean_db::format::VERSION`) and the value store layout (`values::LAYOUT`).
+- **Channel tag**: `<lean version>-f<format version>.<layout>`, `v4.36.0-f6.1` say.
+
+## Requirements
+
+- **FR1 — Content-addressed objects.** An object MUST be named `<digest>.slean`. A fetched object whose size or digest differs from its name and the index's MUST be rejected and deleted. Its hydrated modules MUST be cached under its value store's content id (spec 018), so that the same modules hit the same cache however they arrived.
+- **FR2 — One index per channel.** Each channel MUST have one index, `index.json`, holding its schema version, the channel (Lean version and githash, format version, layout) and for each published project and revision (`lean`, `mathlib@v4.36.0`, …) the object's digest, size, content id, roots, and the modules it holds, or the name of a `<digest>.modules` asset listing them. A project's imports are covered by an object exactly when every imported module is among its modules. A fetcher MUST ignore fields it does not know, and MUST refuse an index whose schema version, format version or layout it does not know, and use a channel only when its githash is the running toolchain's.
+- **FR3 — Immutable hosting.** Objects and indexes MUST be GitHub Release assets of the CDN repository, one release per channel, under its channel tag, never marked as the latest release. An object asset, once uploaded, MUST NOT be replaced or deleted; publishing adds assets and replaces only `index.json`.
+- **FR4 — Verified fetch.** `slean` MUST fetch the object of a project's dependencies named by the channel's index into `$XDG_CACHE_HOME/slean/cdn/`, verify it (FR1) before any use, reuse a verified object without downloading it again, and resume an interrupted download. It MUST NOT touch the network when the project's imports are already built or cached locally, so that a build with nothing to do stays offline. A fetched object is data: nothing in it MUST be executed or `dlopen`ed (spec 003 FR14).
+- **FR5 — A missing CDN is never an error.** When the index or an object cannot be fetched or fails verification, slean MUST fall back to the `.olean` files Lake builds or downloads, as stock Lean does. It MUST say so only in the log `SLEAN_CDN_LOG` names, never on standard output or standard error, whose bytes stay stock Lean's (spec 031).
+- **FR6 — Local publishing.** `cargo xtask cdn publish` MUST build the objects of the projects it is given with the release toolchain, upload the ones the channel's release lacks, then upload the new index, and refuse to replace an object. It MUST NOT run in GitHub Actions or need any service but GitHub.
+- **FR7 — A small bootstrapper.** An installer of at most 50 MB SHOULD install the slean toolchain for the machine's platform: it downloads that platform's archive of the latest release (spec 035), checks it against the release's `SHA256SUMS`, unpacks it as elan does and registers it with elan. It MAY then fetch Lean core's object for that toolchain's channel, through FR4's fetch. It is its own Rust binary, without the Lean runtime or any compiled Lean.
+
+## Verification plan
+
+| Req | Verification | Level |
+|---|---|---|
+| FR1 | TODO | unit |
+| FR2 | TODO | unit |
+| FR3 | TODO | unit |
+| FR4 | TODO | unit, integration |
+| FR5 | TODO | integration |
+| FR6 | TODO | unit |
+| FR7 | TODO | integration |
+
+## Decision log
+
+### DEC-1 — Content addressing: objects by digest, hydrated modules by content id
+
+perf-db and olean/db, Dec 13: an object is named by what it holds, not by where it was built or downloaded. It never changes once published, and a fetcher checks it against its name alone. The name is the whole file's digest: the value store's content id covers only the store, and two files with one store (an interface tier built by another format version, say) must not share a name. The hydrated modules are cached under the content id, which olean/db's value store records in its first section (#33b) and `values::stored_id` reads without decoding the rest, so the same modules hit the same cache whether they were built locally, copied or fetched. The channel carries the Lean githash because every hydrated file's header does, and Lean refuses parts of another build (olean/db).
+
+### DEC-2 — Downloads through the system's curl
+
+perf-db, Dec 13: the fetch (FR4), the publisher and the bootstrapper download with the `curl` every Linux and macOS machine has (`-fL`, resuming with `-C -`), as `xtask release` drives `gh`. slean then carries no TLS stack of its own, whose pure-Rust options are young and whose others bring C. A machine without curl is a machine the CDN cannot reach, which FR5 covers. The verified fetch is one small library that slean and the bootstrapper share.
+
+### DEC-3 — The bootstrapper is not the multi-call binary
+
+perf-daemon, Dec 13: slean's multi-call binary is 618 MB stripped and 139 MB compressed, so it can never fit FR7's 50 MB. The bootstrapper is a separate small binary (an estimated 5–10 MB) owned with the release tooling, which installs the multi-call toolchain. Its checks: a build that fails over 50 MB, and an install from a local copy of a release, run through elan.
+
+## Open questions
+
+- **OQ1 — Which repository hosts the CDN.** `vjeux/slean-cdn`, a new public repository (PLAN.md Phase 3), or releases on `vjeux/slean` under their own tag namespace. A CDN release must never become `vjeux/slean`'s latest release, which elan resolves `vjeux/slean:stable` to. Asked of vjeux on Dec 13.
+- **OQ2 — Range requests.** The value store's refs blocks never cross a segment, so a fetcher could download and decode one segment at a time with HTTP range requests, for a project that needs part of a closure.
