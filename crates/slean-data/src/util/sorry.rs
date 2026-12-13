@@ -47,9 +47,12 @@ pub fn is_non_synthetic_sorry(e: &Expr) -> bool {
 /// with one reference has one parent in the tree, so it is never reached twice).
 fn any_subterm(e: &Expr, p: &impl Fn(&Expr) -> bool) -> bool {
     fn go(e: &Expr, p: &impl Fn(&Expr) -> bool, seen: &mut HashSet<usize>) -> bool {
-        match e.view() {
-            ExprView::Const { .. } | ExprView::Bvar { .. } | ExprView::Sort { .. } => return p(e),
-            _ => {}
+        let v = e.view();
+        if matches!(
+            v,
+            ExprView::Const { .. } | ExprView::Bvar { .. } | ExprView::Sort { .. }
+        ) {
+            return p(e);
         }
         if !e.as_obj().is_likely_unshared() && !seen.insert(e.as_obj().addr()) {
             return false;
@@ -57,7 +60,7 @@ fn any_subterm(e: &Expr, p: &impl Fn(&Expr) -> bool) -> bool {
         if p(e) {
             return true;
         }
-        match e.view() {
+        match v {
             ExprView::ForallE {
                 binder_type, body, ..
             }
@@ -78,6 +81,59 @@ fn any_subterm(e: &Expr, p: &impl Fn(&Expr) -> bool) -> bool {
     }
     go(e, p, &mut HashSet::default())
 }
+
+/// Whether some subterm is a `sorryAx _ b ..` application whose `b` is `c`
+/// (`e.find? (isSorryWith c) |>.isSome`): [`any_subterm`] with the spine's head read once per
+/// application spine. Only an application whose head is `sorryAx` can match, and every prefix of
+/// a spine has the same head, so a spine with another head is not tested node by node (the test
+/// walked the spine at each of its nodes: quadratic in its length). The answer is the same: the
+/// search only reports whether a match exists, and the subterms it skips testing cannot match.
+fn any_sorry_with(e: &Expr, c: &'static lean_obj::LeanLazy<Name>) -> bool {
+    fn go(
+        e: &Expr,
+        c: &'static lean_obj::LeanLazy<Name>,
+        seen: &mut HashSet<usize>,
+        head_is_sorry: Option<bool>,
+    ) -> bool {
+        let v = e.view();
+        if matches!(
+            v,
+            ExprView::Const { .. } | ExprView::Bvar { .. } | ExprView::Sort { .. }
+        ) {
+            // a constant, bound variable or sort is no application: no match
+            return false;
+        }
+        if !e.as_obj().is_likely_unshared() && !seen.insert(e.as_obj().addr()) {
+            return false;
+        }
+        match v {
+            ExprView::App { r#fn, arg } => {
+                // the spine's head, read once from its top
+                let sorry_head = head_is_sorry.unwrap_or_else(|| is_sorry_app(e));
+                if sorry_head && is_sorry_with(e, c) {
+                    return true;
+                }
+                go(r#fn, c, seen, Some(sorry_head)) || go(arg, c, seen, None)
+            }
+            ExprView::ForallE {
+                binder_type, body, ..
+            }
+            | ExprView::Lam {
+                binder_type, body, ..
+            } => go(binder_type, c, seen, None) || go(body, c, seen, None),
+            ExprView::LetE {
+                r#type,
+                value,
+                body,
+                ..
+            } => go(r#type, c, seen, None) || go(value, c, seen, None) || go(body, c, seen, None),
+            ExprView::Mdata { expr, .. } => go(expr, c, seen, None),
+            ExprView::Proj { r#struct, .. } => go(r#struct, c, seen, None),
+            _ => false,
+        }
+    }
+    go(e, c, &mut HashSet::default(), None)
+}
 /// `Expr.isConstOf e c`, read in place.
 fn is_const_of(e: &Expr, c: &Name) -> bool {
     matches!(e.view(), ExprView::Const { decl_name, .. } if decl_name == c)
@@ -89,11 +145,11 @@ pub fn has_sorry(e: &Expr) -> bool {
 }
 /// `Expr.hasSyntheticSorry e`.
 pub fn has_synthetic_sorry(e: &Expr) -> bool {
-    any_subterm(e, &is_synthetic_sorry)
+    any_sorry_with(e, &closed::BOOL_TRUE)
 }
 /// `Expr.hasNonSyntheticSorry e`.
 pub fn has_non_synthetic_sorry(e: &Expr) -> bool {
-    any_subterm(e, &is_non_synthetic_sorry)
+    any_sorry_with(e, &closed::BOOL_FALSE)
 }
 
 /// The expressions `Declaration.foldExprM` visits, in its order (src/Lean/Declaration.lean).
