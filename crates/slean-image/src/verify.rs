@@ -202,6 +202,12 @@ fn mac_file(file: &std::fs::File, len: u64, key: &[u8; 32]) -> Result<[u8; MAC_L
     Ok(final_mac(key, len, &digests))
 }
 
+/// The closure code table of the image file `file` (`len` bytes, authenticated by its marker): as
+/// [`open_sealed`], without hashing the contents.
+pub fn open_marked(file: &std::fs::File, len: u64) -> Result<(usize, Vec<String>), String> {
+    code_table(file, len)
+}
+
 /// Authenticates the image file `file` (`len` bytes) under `key` and reads its closure code table:
 /// the length of what precedes the table (the region and its relocation table), and the names.
 /// Reads only the trailers whole; the rest is hashed part by part ([`mac_file`]).
@@ -210,29 +216,44 @@ pub fn open_sealed(
     len: u64,
     key: &[u8; 32],
 ) -> Result<(usize, Vec<String>), String> {
-    use std::os::unix::fs::FileExt;
-    let at = |o: u64, n: usize| -> Result<Vec<u8>, String> {
-        let mut b = vec![0u8; n];
-        file.read_exact_at(&mut b, o)
-            .map_err(|_| "truncated image".to_string())?;
-        Ok(b)
-    };
-    let trailer = (MAC_LEN + 8) as u64;
-    if len < trailer + 12 {
-        return Err("no MAC trailer".into());
-    }
-    let t = at(len - trailer, MAC_LEN + 8)?;
-    if &t[MAC_LEN..] != MAC_MAGIC {
-        return Err("no MAC trailer".into());
-    }
-    let stored: [u8; 32] = t[..MAC_LEN].try_into().unwrap();
-    if !same_mac(&mac_file(file, len - trailer, key)?, &stored) {
+    let stored = mac_trailer(file, len)?;
+    if !same_mac(&mac_file(file, len - (MAC_LEN + 8) as u64, key)?, &stored) {
         return Err(
             "MAC mismatch: the image was changed or written without this user's key".into(),
         );
     }
+    code_table(file, len)
+}
+
+/// `n` bytes of `file` at `o`.
+fn read_at(file: &std::fs::File, o: u64, n: usize) -> Result<Vec<u8>, String> {
+    use std::os::unix::fs::FileExt;
+    let mut b = vec![0u8; n];
+    file.read_exact_at(&mut b, o)
+        .map_err(|_| "truncated image".to_string())?;
+    Ok(b)
+}
+
+/// The MAC stored in the trailer of the image file `file` (`len` bytes).
+fn mac_trailer(file: &std::fs::File, len: u64) -> Result<[u8; 32], String> {
+    let trailer = (MAC_LEN + 8) as u64;
+    if len < trailer + 12 {
+        return Err("no MAC trailer".into());
+    }
+    let t = read_at(file, len - trailer, MAC_LEN + 8)?;
+    if &t[MAC_LEN..] != MAC_MAGIC {
+        return Err("no MAC trailer".into());
+    }
+    Ok(t[..MAC_LEN].try_into().unwrap())
+}
+
+/// The closure code table before the MAC trailer of the image file `file` (`len` bytes): the
+/// length of what precedes it, and the names.
+fn code_table(file: &std::fs::File, len: u64) -> Result<(usize, Vec<String>), String> {
+    mac_trailer(file, len)?;
+    let at = |o: u64, n: usize| read_at(file, o, n);
     // the code table, read back to front: magic, count, lengths, names
-    let end = len - trailer;
+    let end = len - (MAC_LEN + 8) as u64;
     let h = at(end - 12, 12)?;
     if &h[4..] != CODE_MAGIC {
         return Err("no closure code table".into());
@@ -288,6 +309,42 @@ pub fn unseal<'a>(bytes: &'a [u8], key: &[u8; 32]) -> Result<&'a [u8], String> {
         );
     }
     Ok(body)
+}
+
+/// A file's identity, as bytes: device, inode, size, and modification and change times (seconds and
+/// nanoseconds). A write to the file changes its change time, which no user can set.
+pub fn identity_bytes(meta: &std::fs::Metadata) -> [u8; 56] {
+    use std::os::unix::fs::MetadataExt;
+    let mut b = [0u8; 56];
+    for (i, v) in [
+        meta.dev(),
+        meta.ino(),
+        meta.size(),
+        meta.mtime() as u64,
+        meta.mtime_nsec() as u64,
+        meta.ctime() as u64,
+        meta.ctime_nsec() as u64,
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        b[8 * i..8 * i + 8].copy_from_slice(&v.to_le_bytes());
+    }
+    b
+}
+
+/// The verification marker of the image file `meta` describes: the HMAC of its identity under the
+/// key. An image whose marker file holds its marker was authenticated in full (its MAC) or written
+/// by this user's saver while it had its current identity, and nothing but its owner can have
+/// written it since ([`writable_only_by_owner`]) without changing its identity: a load need not
+/// hash its contents again.
+pub fn marker(key: &[u8; 32], meta: &std::fs::Metadata) -> [u8; 32] {
+    hmac(key, &[b"slean-image-ok-v1", &identity_bytes(meta)])
+}
+
+/// Whether `stored` (a marker file's bytes) is the marker of `meta` under `key`.
+pub fn marker_matches(key: &[u8; 32], meta: &std::fs::Metadata, stored: &[u8]) -> bool {
+    <&[u8; 32]>::try_from(stored).is_ok_and(|s| same_mac(&marker(key, meta), s))
 }
 
 /// An image file is used only when its owner is `euid` and neither its group nor others may write

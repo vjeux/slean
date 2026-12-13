@@ -320,12 +320,14 @@ fn import_cache_hits_only_identical_keys() {
             imports, opts, 0, 3, names, regions, env,
         ));
         assert_eq!(saved, lean_box(1));
-        let files: Vec<String> = std::fs::read_dir(&dir)
+        let mut files: Vec<String> = std::fs::read_dir(&dir)
             .unwrap()
             .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
             .collect();
-        assert_eq!(files.len(), 1, "{files:?}");
-        assert!(files[0].ends_with(".img"));
+        files.sort();
+        // the image and its verification marker (spec 011 FR11)
+        assert_eq!(files.len(), 2, "{files:?}");
+        assert!(files[0].ends_with(".img") && files[1] == files[0].replace(".img", ".ok"));
 
         let hit = io_value(slean_import_image_load(imports, opts, 0, 3, names, regions));
         assert_eq!(lean_obj_tag(hit), 1);
@@ -819,4 +821,103 @@ fn images_of_unlisted_code_are_not_saved() {
         lean_dec(clo);
         std::fs::remove_dir_all(&dir).unwrap();
     }
+}
+
+/// spec 003 FR14, spec 011 FR11: an image's verification marker stands for its MAC only at the
+/// file identity it names: the saver writes it; a load with it does not hash the contents again; a
+/// write to the image changes the identity, so the marker no longer applies and the MAC is checked
+/// (and the marker rewritten when it passes); another image's marker does not apply.
+#[test]
+fn markers_certify_only_the_identity_they_name() {
+    init();
+    unsafe {
+        let region = read_prelude();
+        let regions = mk_array(vec![region]);
+        let orig = sample_graph(lean_array_get_core(regions, 0));
+        let dir = temp_dir("marker");
+        let path = dir.join("m.img");
+        save_image(&path, "fp-mk", orig, dep_regions(regions)).unwrap();
+        let marker = slean_image::marker_path(&path);
+        let key = verify::load_key().unwrap();
+        let meta = |p: &Path| std::fs::metadata(p).unwrap();
+        let marked = |p: &Path| {
+            std::fs::read(slean_image::marker_path(p))
+                .is_ok_and(|m| verify::marker_matches(&key, &meta(p), &m))
+        };
+        let loads = |p: &Path| load_image(p, "fp-mk", dep_regions(regions)).is_some();
+        assert!(marked(&path), "the saver writes the image's marker");
+        assert!(loads(&path));
+        // without its marker, the MAC is checked and the marker written again
+        std::fs::remove_file(&marker).unwrap();
+        assert!(loads(&path) && marked(&path));
+        // a changed stored MAC: the write gives the image another identity, so the MAC is checked
+        let good = std::fs::read(&path).unwrap();
+        let mut bad = good.clone();
+        let n = bad.len();
+        bad[n - 9] ^= 1;
+        std::fs::write(&path, &bad).unwrap();
+        assert!(!marked(&path));
+        assert!(
+            !loads(&path),
+            "the marker names the old identity; the MAC refuses"
+        );
+        // the same bytes, with the marker of their current identity, load without the contents
+        // being hashed: the marker stands for a MAC already checked at that identity
+        std::fs::write(&marker, verify::marker(&key, &meta(&path))).unwrap();
+        assert!(
+            loads(&path),
+            "the marker of the current identity skips the content hash"
+        );
+        // another image's marker does not apply to this one
+        let other = dir.join("o.img");
+        std::fs::write(&other, &good).unwrap();
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(&other, std::fs::Permissions::from_mode(0o600)).unwrap();
+        }
+        std::fs::copy(&marker, slean_image::marker_path(&other)).unwrap();
+        assert!(!marked(&other));
+        assert!(load_image(&other, "fp-mk", dep_regions(regions)).is_some());
+        assert!(
+            marked(&other),
+            "its own marker, written after its MAC passed"
+        );
+        lean_dec(orig);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+}
+
+/// spec 011 FR7, FR11: an image's last use is its marker's time (loads touch the marker, not the
+/// image, whose identity the marker names), and an evicted image's marker goes with it.
+#[test]
+fn eviction_reads_last_use_from_markers() {
+    let dir = temp_dir("evict-marker");
+    let t0 = std::time::SystemTime::now();
+    let at = |name: &str, age: u64| {
+        let p = dir.join(name);
+        std::fs::write(&p, vec![0u8; 100]).unwrap();
+        let f = std::fs::File::options().append(true).open(&p).unwrap();
+        f.set_modified(t0 - std::time::Duration::from_secs(age))
+            .unwrap();
+    };
+    at("x.img", 300);
+    at("x.ok", 1);
+    at("y.img", 200);
+    at("z.img", 100);
+    at("z.ok", 50);
+    slean_image::evict(&dir, 200, &dir.join("none.img"));
+    let mut left: Vec<String> = std::fs::read_dir(&dir)
+        .unwrap()
+        .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+        .collect();
+    left.sort();
+    assert_eq!(left, ["x.img", "x.ok", "z.img", "z.ok"]);
+    slean_image::evict(&dir, 100, &dir.join("none.img"));
+    let mut left: Vec<String> = std::fs::read_dir(&dir)
+        .unwrap()
+        .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+        .collect();
+    left.sort();
+    assert_eq!(left, ["x.img", "x.ok"], "z goes with its marker");
+    std::fs::remove_dir_all(&dir).unwrap();
 }

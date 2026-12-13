@@ -816,7 +816,8 @@ pub unsafe fn save_image(
         verify::validate(data, base + DATA_OFFSET, &deps_at_base, &code, None)
             .map_err(|e| format!("the compacted image fails validation: {e}"))?;
         verify::append_code_names(&mut bytes, &code_names(&code)?);
-        verify::seal(&mut bytes, &verify::create_key().ok_or("no image key")?);
+        let key = verify::create_key().ok_or("no image key")?;
+        verify::seal(&mut bytes, &key);
         if std::env::var_os("SLEAN_IMAGE_STATS").is_some() {
             eprintln!("slean-image: relocation table in {:?}", t.elapsed());
         }
@@ -836,11 +837,20 @@ pub unsafe fn save_image(
         }
         .and_then(|mut f| {
             f.write_all(&bytes)?;
-            f.sync_data()
+            f.sync_data()?;
+            Ok(f)
         });
-        if let Err(e) = written.and_then(|_| std::fs::rename(&tmp, path)) {
-            let _ = std::fs::remove_file(&tmp);
-            return Err(format!("{}: {e}", path.display()));
+        let f = match written.and_then(|f| std::fs::rename(&tmp, path).map(|()| f)) {
+            Ok(f) => f,
+            Err(e) => {
+                let _ = std::fs::remove_file(&tmp);
+                return Err(format!("{}: {e}", path.display()));
+            }
+        };
+        // The marker of the image as renamed (renaming may change its change time), from the file
+        // this process wrote and still holds: no later replacement of the name can take it.
+        if let Ok(meta) = f.metadata() {
+            write_marker(&marker_path(path), &verify::marker(&key, &meta));
         }
         Ok(())
     }
@@ -892,7 +902,17 @@ pub unsafe fn load_image_why(
         // The image is mapped copy-on-write: a write to the file after it is authenticated would
         // show in the mapping. Only this user may write it (its owner, not writable by others).
         verify::writable_only_by_owner(&meta, libc::geteuid())?;
-        let (body_len, names) = verify::open_sealed(&file, meta.len(), &key)?;
+        // Authenticated by its marker (its MAC was checked at this identity before), else by its MAC,
+        // after which the marker is written for later loads.
+        let marker = marker_path(path);
+        let marked = std::fs::read(&marker).is_ok_and(|m| verify::marker_matches(&key, &meta, &m));
+        let (body_len, names) = if marked {
+            verify::open_marked(&file, meta.len())?
+        } else {
+            let r = verify::open_sealed(&file, meta.len(), &key)?;
+            write_marker(&marker, &verify::marker(&key, &meta));
+            r
+        };
         drop(file);
         // the file that was authenticated: the reader must map that one (not a replacement), unchanged
         let authenticated = {
@@ -1076,6 +1096,30 @@ fn touch(path: &Path) {
     }
 }
 
+/// The verification marker file of the image `image` (spec 011 FR11): `<key>.ok`. Its modification
+/// time is also the image's last use, for eviction: touching the image itself would change its
+/// identity, which the marker certifies.
+pub fn marker_path(image: &Path) -> PathBuf {
+    image.with_extension("ok")
+}
+
+/// Writes the marker file `path` (mode 0600, through a temporary name), best effort: without it the
+/// next load checks the image's MAC again.
+fn write_marker(path: &Path, m: &[u8; 32]) {
+    use std::os::unix::fs::OpenOptionsExt;
+    let tmp = path.with_extension(format!("ok.tmp.{}", std::process::id()));
+    let written = std::fs::OpenOptions::new()
+        .write(true)
+        .create(true)
+        .truncate(true)
+        .mode(0o600)
+        .open(&tmp)
+        .and_then(|mut f| f.write_all(m));
+    if written.and_then(|_| std::fs::rename(&tmp, path)).is_err() {
+        let _ = std::fs::remove_file(&tmp);
+    }
+}
+
 /// Evicts the least recently used images of `dir` until they total at most `max_bytes`, never
 /// `keep`.
 pub fn evict(dir: &Path, max_bytes: u64, keep: &Path) {
@@ -1090,7 +1134,12 @@ pub fn evict(dir: &Path, max_bytes: u64, keep: &Path) {
                 return None;
             }
             let m = e.metadata().ok()?;
-            Some((m.modified().ok()?, m.len(), p))
+            // last use: the marker's time when there is one (loads touch it, not the image)
+            let used = std::fs::metadata(marker_path(&p))
+                .and_then(|o| o.modified())
+                .ok()
+                .max(m.modified().ok())?;
+            Some((used, m.len(), p))
         })
         .collect();
     let mut total: u64 = images.iter().map(|i| i.1).sum();
@@ -1100,6 +1149,7 @@ pub fn evict(dir: &Path, max_bytes: u64, keep: &Path) {
             break;
         }
         if p != keep && std::fs::remove_file(&p).is_ok() {
+            let _ = std::fs::remove_file(marker_path(&p));
             total -= len;
         }
     }
@@ -1158,7 +1208,7 @@ pub unsafe extern "C" fn slean_import_image_load(
                 }
             };
             log_event("hit", &fp);
-            touch(&path);
+            touch(&marker_path(&path));
             Some(env)
         })();
         let r = match found {
