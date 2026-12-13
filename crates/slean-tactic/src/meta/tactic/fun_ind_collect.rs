@@ -14,7 +14,7 @@ use lean_types::monad::MetaM;
 use slean_core::rt::views::ExprExt;
 use slean_meta::basic::MetaOps;
 use slean_meta::imports::MetaResult;
-use std::collections::HashSet;
+use std::collections::HashMap;
 
 /// `SeenCalls`: the calls in order, and the relevant arguments of each (the function is fixed).
 #[derive(Default)]
@@ -58,16 +58,23 @@ impl SeenCalls {
 struct Collector<'a> {
     needle: &'a FunIndInfo,
     kinds: Vec<u8>,
-    cache: HashSet<usize>,
+    /// `Cache := PtrSet Expr`: the visited expressions by address, each kept alive (as Lean's
+    /// `PtrSet` holds them) until the walk ends. Each local declaration's instantiated value is a
+    /// fresh term freed after its visit; with bare addresses a later declaration's term could reuse
+    /// one and be skipped as visited, which lost every call in it (spec 001 FR1, corpus:
+    /// verse-lab/veil's `fun_cases tryExploreNeighbor`; tests/lean/tactic/fun_cases_collect.lean).
+    cache: HashMap<usize, Expr>,
     calls: SeenCalls,
 }
 
 impl Collector<'_> {
     /// `Collector.visit e` (with the pointer cache).
     fn visit(&mut self, e: &Expr) {
-        if !self.cache.insert(e.as_obj().addr()) {
+        let key = e.as_obj().addr();
+        if self.cache.contains_key(&key) {
             return;
         }
+        self.cache.insert(key, e.clone());
         match e.view() {
             ExprView::ForallE {
                 binder_type, body, ..
@@ -126,7 +133,7 @@ pub fn collect(m: &mut MetaM<'_>, needle: &FunIndInfo, mvar_id: &MVarId) -> Meta
         let mut c = Collector {
             needle,
             kinds: param_kinds(needle),
-            cache: HashSet::new(),
+            cache: HashMap::new(),
             calls: SeenCalls::default(),
         };
         let lctx = m.lctx();
