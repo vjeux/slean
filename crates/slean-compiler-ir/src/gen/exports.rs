@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 98155438bfb1da46
+//! ports.txt fingerprint: c36c64cde542c270
 
 lean_obj::export! {
     module lean_compiler = "Lean.Compiler";
@@ -1912,6 +1912,36 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    module lean_compiler_lcnf_publicdeclsext = "Lean.Compiler.LCNF.PublicDeclsExt";
+    initializers runtime_initialize_Lean_Compiler_LCNF_PublicDeclsExt, meta_initialize_Lean_Compiler_LCNF_PublicDeclsExt, initialize_Lean_Compiler_LCNF_PublicDeclsExt;
+    imports [
+        Lean_Environment: runtime_initialize_Lean_Environment, initialize_Lean_Environment;
+    ];
+    phases runtime [runtime_initialize_Lean_Environment] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [l___private_Lean_Compiler_LCNF_PublicDeclsExt_0__Lean_Compiler_LCNF_publicDeclsExt];
+    scalar_globals [];
+    init_steps runtime [init l___private_Lean_Compiler_LCNF_PublicDeclsExt_0__Lean_Compiler_LCNF_initFn_00___x40_Lean_Compiler_LCNF_PublicDeclsExt_3962556520____hygCtx___hyg_2_ -> l___private_Lean_Compiler_LCNF_PublicDeclsExt_0__Lean_Compiler_LCNF_publicDeclsExt] meta [];
+    port "Lean.Compiler.LCNF.isDeclPublic" = crate::compiler::lcnf::public_decls_ext::entries::is_decl_public {
+        fn l_Lean_Compiler_LCNF_isDeclPublic(x0: lean_types::lean::environment::LeanEnvironment, x1: &lean_types::init::prelude::Name) -> bool;
+        boxed l_Lean_Compiler_LCNF_isDeclPublic___boxed;
+    }
+    port "Lean.Compiler.LCNF.setDeclPublic" = crate::compiler::lcnf::public_decls_ext::entries::set_decl_public {
+        fn l_Lean_Compiler_LCNF_setDeclPublic(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> lean_types::lean::environment::LeanEnvironment;
+    }
+    port "Lean.Compiler.LCNF.mkOrderedDeclSetExt" = crate::compiler::lcnf::public_decls_ext::mk_ordered_decl_set_ext {
+        fn l_Lean_Compiler_LCNF_mkOrderedDeclSetExt(x0: void) -> eio lean_types::lean::environment::EnvExtension<lean_types::Prod<lean_types::List<lean_types::init::prelude::Name>, lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::init::prelude::Name>>>;
+        boxed l_Lean_Compiler_LCNF_mkOrderedDeclSetExt___boxed;
+    }
+    port "_private.Lean.Compiler.LCNF.PublicDeclsExt.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.PublicDeclsExt.3962556520._hygCtx._hyg.2" = crate::compiler::lcnf::public_decls_ext::init_fn_public_decls_ext {
+        fn l___private_Lean_Compiler_LCNF_PublicDeclsExt_0__Lean_Compiler_LCNF_initFn_00___x40_Lean_Compiler_LCNF_PublicDeclsExt_3962556520____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::environment::EnvExtension<lean_types::Prod<lean_types::List<lean_types::init::prelude::Name>, lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::init::prelude::Name>>>;
+        boxed l___private_Lean_Compiler_LCNF_PublicDeclsExt_0__Lean_Compiler_LCNF_initFn_00___x40_Lean_Compiler_LCNF_PublicDeclsExt_3962556520____hygCtx___hyg_2____boxed;
+    }
+}
+
+lean_obj::export! {
     module lean_compiler_main = "Lean.Compiler.Main";
     initializers runtime_initialize_Lean_Compiler_Main, meta_initialize_Lean_Compiler_Main, initialize_Lean_Compiler_Main;
     imports [
@@ -2373,5 +2403,5 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    entry_points [lean_compiler, lean_compiler_borrowedannotation, lean_compiler_csimpattr, lean_compiler_closedtermcache, lean_compiler_exportattr, lean_compiler_externattr, lean_compiler_ffi, lean_compiler_ir, lean_compiler_ir_basic, lean_compiler_ir_checker, lean_compiler_ir_compilerm, lean_compiler_ir_emitutil, lean_compiler_ir_format, lean_compiler_ir_llvmbindings, lean_compiler_ir_meta, lean_compiler_ir_normids, lean_compiler_ir_sorry, lean_compiler_ir_unboxresult, lean_compiler_implementedbyattr, lean_compiler_initattr, lean_compiler_inlineattrs, lean_compiler_main, lean_compiler_metaattr, lean_compiler_modpkgext, lean_compiler_namedemangling, lean_compiler_namemangling, lean_compiler_neverextractattr, lean_compiler_noncomputableattr, lean_compiler_old, lean_compiler_options, lean_compiler_specialize];
+    entry_points [lean_compiler, lean_compiler_borrowedannotation, lean_compiler_csimpattr, lean_compiler_closedtermcache, lean_compiler_exportattr, lean_compiler_externattr, lean_compiler_ffi, lean_compiler_ir, lean_compiler_ir_basic, lean_compiler_ir_checker, lean_compiler_ir_compilerm, lean_compiler_ir_emitutil, lean_compiler_ir_format, lean_compiler_ir_llvmbindings, lean_compiler_ir_meta, lean_compiler_ir_normids, lean_compiler_ir_sorry, lean_compiler_ir_unboxresult, lean_compiler_implementedbyattr, lean_compiler_initattr, lean_compiler_inlineattrs, lean_compiler_lcnf_publicdeclsext, lean_compiler_main, lean_compiler_metaattr, lean_compiler_modpkgext, lean_compiler_namedemangling, lean_compiler_namemangling, lean_compiler_neverextractattr, lean_compiler_noncomputableattr, lean_compiler_old, lean_compiler_options, lean_compiler_specialize];
 }
