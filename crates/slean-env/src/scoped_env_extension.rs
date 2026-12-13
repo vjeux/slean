@@ -701,6 +701,7 @@ fn add_imported_eager(
     let of_olean = closure(descr.of_o_lean_entry());
     let timing = std::env::var_os("SLEAN_IMPORT_EXT_TIMES").is_some();
     let (mut t_of, mut t_add, mut n_global) = (0f64, 0f64, 0usize);
+    let mut by_tag: [(usize, f64); 8] = [(0, 0.0); 8];
     for a in as_.iter() {
         for e in a.iter() {
             match e.view() {
@@ -715,6 +716,9 @@ fn add_imported_eager(
                     let t1 = std::time::Instant::now();
                     s = closure(descr.add_entry()).apply2(s, b);
                     if timing {
+                        let tag = a0.as_obj().ctor().map_or(7, |c| (c.tag() as usize).min(6));
+                        by_tag[tag].0 += 1;
+                        by_tag[tag].1 += (t1 - t0).as_secs_f64() * 1000.0;
                         t_of += (t1 - t0).as_secs_f64() * 1000.0;
                         t_add += t1.elapsed().as_secs_f64() * 1000.0;
                         n_global += 1;
@@ -738,6 +742,9 @@ fn add_imported_eager(
             "slean import: {}: {n_global} global entries, ofOLeanEntry {t_of:.1} ms, addEntry {t_add:.1} ms",
             crate::module_data::name_string(descr.name())
         );
+        for (tag, (n, ms)) in by_tag.iter().enumerate().filter(|(_, (n, _))| *n > 0) {
+            eprintln!("    entry tag {tag}: {n} entries, ofOLeanEntry {ms:.1} ms");
+        }
     }
     let s = closure(descr.finalize_import()).apply1(s);
     let state = lean_types::compat::scoped_state_mk(
