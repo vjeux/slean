@@ -391,10 +391,13 @@ fn preprocess(m: &mut MetaM<'_>, cache: &mut Cache, e: Expr) -> Res<Expr> {
     slean_sym::util::entry_normalize_levels(m.inner_mut(), e)
 }
 
-/// `markNestedSubsingletons e`: the nested proofs and `Decidable` instances of `e` marked.
+/// `markNestedSubsingletons e`: the nested proofs and `Decidable` instances of `e` marked, under
+/// the profiler's "grind mark subsingleton" (Lean's `profileitM`; spec 025 FR11).
 pub fn mark_nested_subsingletons(g: &mut GrindM<'_>, e: Expr) -> Res<Expr> {
-    let mut cache = Cache::empty();
-    visit(meta_of(g), &mut cache, &e)
+    crate::handles::profileit_grind(g, "grind mark subsingleton", move |g| {
+        let mut cache = Cache::empty();
+        visit(meta_of(g), &mut cache, &e)
+    })
 }
 
 /// `markProof e`: the proof `e` marked with `Lean.Grind.nestedProof`.

@@ -26,6 +26,7 @@
 - **FR8 — Rust-native e-graph only with its elaborator.** grind's e-graph tables and queues MAY become Rust-native data only in the same change that moves `Lean.Elab.Tactic.Grind` to Rust, and only while `GoalState.inconsistent` stays readable by the compiled code that reads it (`Lean.Elab.Tactic.VCGen.Driver`, `Lean.Meta.Tactic.BVDecide.Normalize.CollectHyps`, per IR's layout scan).
 - **FR9 — Handles in compiled order.** grind's monad handles MUST be lean-obj layers that take a compiled function's trailing arguments in Lean's unfolding order: `SymM` (`Layer` of the sym context and state over `MetaM`, 6), `GrindM` (`ReaderLayer` of the methods over a `Layer` of the grind context and state over `SymM`, 9) and `GoalM` (`StateLayer` of the goal over `GrindM`, 10), passed as `&mut` (spec 021 FR1).
 - **FR10 — Every global initialized.** A ported grind or sym module MUST define and set, in its initializers, every global the original module's initializers set (private constants and instances included), since compiled code and the interpreter read them by name and a global left to the original reads as null (spec 024 FR8's rule).
+- **FR11 — Lean's profiler categories.** A ported grind or Sym function MUST run under the `profileitM` categories its original runs under, so that `-Dprofiler=true` reports the same categories as Lean (their times aside), each with the time Lean attributes to it rather than to an enclosing category.
 
 ## Verification plan
 
@@ -41,6 +42,7 @@
 | FR8 | TODO: a layout check that fails when a module outside grind reads a `GoalState` field other than `inconsistent` | unit |
 | FR9 | `grind_monads_take_the_compiled_arguments` | unit |
 | FR10 | `xtask slean` (its port check lists no unset global of a grind or sym module); `oracle lean-tests` | integration |
+| FR11 | `slean-tests` (tests/lean/tactic/grind_profiler_categories.lean) | integration |
 
 ## Decision log
 
