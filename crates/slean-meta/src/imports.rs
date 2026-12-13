@@ -201,9 +201,23 @@ pub fn expr_instantiate_rev_range(
     lc::expr::instantiate_rev_range(e, &Nat::small(begin), &Nat::small(end), subst)
 }
 
-/// `Lean.Expr.cleanupAnnotations e`.
+/// `Lean.Expr.cleanupAnnotations e`. v4.37 changed it (its port is held there, spec 036 FR2) and
+/// its compiled code borrows `e`, so on v4.37 this calls the compiled original.
 pub fn expr_cleanup_annotations(e: Expr) -> Expr {
-    lc::expr::cleanup_annotations(e)
+    slean_version::if_else_ge_4_37!({
+        lc::expr::cleanup_annotations(&e)
+    } else {
+        lc::expr::cleanup_annotations(e)
+    })
+}
+
+/// `Lean.Expr.isFalse e`, through Lean's entry point (v4.37's compiled code borrows `e`).
+pub fn expr_is_false(e: &Expr) -> bool {
+    slean_version::if_else_ge_4_37!({
+        lc::expr::is_false(e)
+    } else {
+        lc::expr::is_false(e.clone())
+    })
 }
 
 /// `Lean.Expr.instantiateRev e subst`.
