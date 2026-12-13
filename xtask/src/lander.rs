@@ -1721,10 +1721,15 @@ static LAST_SOLO_FAILURE: std::sync::Mutex<Option<(String, String, String, Strin
 static MAIN_HOLDS: std::sync::Mutex<(String, Vec<String>)> =
     std::sync::Mutex::new((String::new(), vec![]));
 
-/// A failure's signature: its first specific error lines (not the generic push wrapper), with
-/// paths and hashes as they are, so two branches hitting one main problem match.
+/// A failure's signature: its first specific error line and the detail line after it (not the
+/// generic push wrapper, nor the reports every pre-push prints, such as unsafe-report's
+/// `slean-kernel: 11 unsafe blocks (budget 11)`: the coordinator, Dec 12, IR's direct-calls
+/// failure and perf-jit's byname-check failure matched on those and IR was held as main's
+/// fault three times), with paths and hashes as they are, so two branches hitting one main
+/// problem match.
 fn failure_signature(out: &str) -> String {
-    out.lines()
+    let lines: Vec<&str> = out
+        .lines()
         .map(str::trim)
         .filter(|l| !l.is_empty())
         .filter(|l| {
@@ -1732,9 +1737,21 @@ fn failure_signature(out: &str) -> String {
                 && !l.starts_with("Finished")
                 && !l.starts_with("Compiling")
                 && !l.starts_with("Running")
-                && (l.contains("error") || l.starts_with("slean-") || l.starts_with("lean-"))
         })
+        .collect();
+    if let Some(i) = lines.iter().position(|l| l.starts_with("error")) {
+        return lines[i..]
+            .iter()
+            .take(2)
+            .copied()
+            .collect::<Vec<_>>()
+            .join(" | ");
+    }
+    lines
+        .iter()
+        .filter(|l| l.contains("error") || l.starts_with("slean-") || l.starts_with("lean-"))
         .take(2)
+        .copied()
         .collect::<Vec<_>>()
         .join(" | ")
 }
@@ -1762,5 +1779,16 @@ mod main_fault_tests {
         assert!(!super::failure_signature(a).is_empty());
         let c = "error[E0425]: cannot find function `x` in module `y`";
         assert_ne!(super::failure_signature(a), super::failure_signature(c));
+        // The reports every pre-push prints before its error don't make two failures alike.
+        let reports = "slean-kernel: 11 unsafe blocks (budget 11)\nslean-term: 37 unsafe blocks (budget 37)\n";
+        let d = format!(
+            "{reports}error: direct-calls --check: over budget:\n  slean-cli: 145 lean-calls crossings into Lean/Lake, budget 144\nerror: push: pre-push failed; nothing was pushed"
+        );
+        let e = format!(
+            "{reports}error: byname-check: by-name lookups whose names cannot be enumerated statically:\n  crates/slean-ir/tests/plugin_shim.rs:72 lookup_native some\nerror: push: pre-push failed; nothing was pushed"
+        );
+        assert_ne!(super::failure_signature(&d), super::failure_signature(&e));
+        assert!(super::failure_signature(&d).contains("slean-cli: 145"));
+        assert!(super::failure_signature(&e).contains("plugin_shim.rs:72"));
     }
 }
