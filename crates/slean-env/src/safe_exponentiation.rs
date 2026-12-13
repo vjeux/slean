@@ -1,5 +1,6 @@
 //! Lean.Util.SafeExponentiation (src/Lean/Util/SafeExponentiation.lean; runtime's): the
-//! `exponentiation.threshold` option and `checkExponent`.
+//! `exponentiation.threshold` option and `checkExponent`, and v4.37's `isSafeBitVecWidth`,
+//! `isSafeShiftLeft` and `checkShiftLeft`.
 
 #![forbid(unsafe_code)]
 
@@ -48,4 +49,26 @@ pub fn check_exponent(m: &mut CoreM<'_>, n: Nat, warning: bool) -> Result<bool, 
         slean_core::rt::log::log_warning(m, msg)?;
     }
     Ok(false)
+}
+
+/// v4.37's `isSafeBitVecWidth w`: `w < 2^32`. Most bit-vector operations compute `2^w`, and the
+/// runtime's `Nat.pow` aborts the process past a 32-bit exponent, so a procedure evaluating
+/// bit-vector literals builds no `BitVec w` value of a wider `w`.
+pub fn is_safe_bit_vec_width(w: &Nat) -> bool {
+    *w < Nat::from_u64(1 << 32)
+}
+
+/// v4.37's `isSafeShiftLeft a n maxShift`: `a` is `0`, or `n ≤ maxShift` and `n` fits in 32 bits
+/// (the runtime's `Nat.shiftLeft` aborts on a nonzero value shifted past that).
+pub fn is_safe_shift_left(a: &Nat, n: &Nat, max_shift: &Nat) -> bool {
+    *a == Nat::from_u64(0) || (n <= max_shift && *n < Nat::from_u64(1 << 32))
+}
+
+slean_version::if_ge_4_37! {
+    lean_obj::import! {
+        /// v4.37's `checkShiftLeft a n warning` (src/Lean/Util/SafeExponentiation.lean), the
+        /// compiled original: `isSafeShiftLeft a n shiftLeft.threshold` (the option's access
+        /// recorded), else at most one `unsafe.shiftLeft` warning and `false`. `a` is borrowed.
+        pub fn check_shift_left(m: &mut CoreM<'_>, a: &Nat, n: Nat, warning: bool) -> Result<bool, Exception> = "l_Lean_checkShiftLeft"(a, n, warning, m..2);
+    }
 }
