@@ -578,7 +578,11 @@ pub fn is_decl_transparent(env: LeanEnvironment, phase: Phase, decl_name: &Name)
     if !slean_env::environment::header(&env).is_module() {
         return true;
     }
-    crate::lcnf::public_decls_ext::decl_set_contains(&env, &transparency_ext(phase), decl_name)
+    slean_compiler_ir::compiler::lcnf::public_decls_ext::decl_set_contains(
+        &env,
+        &transparency_ext(phase),
+        decl_name,
+    )
 }
 
 /// `setDeclTransparent env phase declName`: the environment itself when the declaration is already
@@ -591,7 +595,11 @@ pub fn set_decl_transparent(
     if is_decl_transparent(env.clone(), phase, &decl_name) {
         return env;
     }
-    crate::lcnf::public_decls_ext::decl_set_insert(env, &transparency_ext(phase), decl_name)
+    slean_compiler_ir::compiler::lcnf::public_decls_ext::decl_set_insert(
+        env,
+        &transparency_ext(phase),
+        decl_name,
+    )
 }
 
 lean_obj::global! {
@@ -604,7 +612,7 @@ lean_obj::global! {
 /// s.2.insert name)`.
 pub fn record_final_impure_decl(env: LeanEnvironment, name: Name) -> LeanEnvironment {
     let ext = environment::EnvExtension::<Obj>::from_obj(DECL_ORDER_EXT.get().clone());
-    crate::lcnf::public_decls_ext::decl_set_insert(env, &ext, name)
+    slean_compiler_ir::compiler::lcnf::public_decls_ext::decl_set_insert(env, &ext, name)
 }
 
 /// A `panic!` of `getImpureDeclIndices` (`mkPanicMessageWithDecl` at its line and column).

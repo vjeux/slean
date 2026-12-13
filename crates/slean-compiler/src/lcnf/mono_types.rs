@@ -333,6 +333,8 @@ pub fn get_other_decl_mono_type(m: &mut CoreM<'_>, decl_name: Name) -> Res<Expr>
             lean_obj::Obj::new_ctor(0, [s.field(0).clone(), state], 0).finish()
         },
     );
-    m.modify_env(|env| crate::lcnf::public_decls_ext::env_ext_modify_state(env, &env_ext, f));
+    m.modify_env(|env| {
+        slean_compiler_ir::compiler::lcnf::public_decls_ext::env_ext_modify_state(env, &env_ext, f)
+    });
     Ok(ty)
 }

@@ -454,7 +454,7 @@ pub fn get_ir_extra_const_names(
             .filter(|n| {
                 (include_decls || !slean_env::environment::contains(env.clone(), n.clone(), true))
                     && (level == OLeanLevel::Private
-                        || lean_calls::lean::compiler::lcnf::public_decls_ext::is_decl_public(
+                        || crate::compiler::lcnf::public_decls_ext::entries::is_decl_public(
                             env.clone(),
                             n,
                         )
@@ -554,7 +554,7 @@ pub fn init_fn_lam_0(env: Obj, _s: &Obj, entries: Obj) -> Obj {
                 if crate::compiler::meta_attr::is_decl_meta(env.clone(), &name) {
                     return Some(d);
                 }
-                if !lean_calls::lean::compiler::lcnf::public_decls_ext::is_decl_public(
+                if !crate::compiler::lcnf::public_decls_ext::entries::is_decl_public(
                     env.clone(),
                     &name,
                 ) {

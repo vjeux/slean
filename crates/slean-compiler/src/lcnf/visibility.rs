@@ -27,7 +27,7 @@ fn name(parts: &[&str]) -> Name {
     slean_core::rt::names::name(parts)
 }
 
-use crate::lcnf::public_decls_ext::{is_decl_public, set_decl_public};
+use slean_compiler_ir::compiler::lcnf::public_decls_ext::{is_decl_public, set_decl_public};
 
 /// `collectUsedDecls code`: the constants `code` references, in `NameSet` order.
 fn collect_used_decls(code: &Code) -> Vec<Name> {

@@ -380,7 +380,7 @@ pub fn compiler_m_run<T>(
     };
     use lean_types::lean::compiler::lcnf::l_ctx::{LCtx, LCtxApi as _};
     use lean_types::lean_std::data::hash_map::basic::HashMap;
-    let config = crate::lcnf::public_decls_ext::to_config_options(core.options());
+    let config = crate::lcnf::config_options::to_config_options(core.options());
     let ctx = Context::mk(phase, config);
     let lctx = LCtx::mk(
         HashMap::empty(),
@@ -750,7 +750,10 @@ fn run_body(
             continue;
         }
         resume_compilation(m.inner_mut(), fn_name.clone(), base_opts.clone())?;
-        if crate::lcnf::public_decls_ext::entries::is_decl_public(m.inner().env(), &fn_name) {
+        if slean_compiler_ir::compiler::lcnf::public_decls_ext::entries::is_decl_public(
+            m.inner().env(),
+            &fn_name,
+        ) {
             continue;
         }
         let at = |m: &mut CompilerM<'_>, phase: Phase| {

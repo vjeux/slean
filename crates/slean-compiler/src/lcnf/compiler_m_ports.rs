@@ -1140,7 +1140,7 @@ pub mod m_entries {
     /// `CompilerM.run x s phase`: `x` under `{ phase, config := toConfigOptions (← getOptions) }`
     /// from the state `s`, its final state dropped.
     pub fn compiler_m_run(m: &mut CoreM<'_>, x: Obj, s: State, phase: Phase) -> Res<Obj> {
-        let config = crate::lcnf::public_decls_ext::to_config_options(m.options());
+        let config = crate::lcnf::config_options::to_config_options(m.options());
         let ctx = Context::mk(phase, config);
         let (r, _) = lean_obj::monad::Layer::run(&ctx, s, m.reborrow(), |m2| {
             let mut m3 = m2.reborrow();

@@ -23,6 +23,10 @@ pub mod compiler {
     pub mod implemented_by_attr;
     pub mod init_attr;
     pub mod inline_attrs;
+    /// `Lean.Compiler.LCNF.PublicDeclsExt` (IR's port), below IR.CompilerM, which reads it.
+    pub mod lcnf {
+        pub mod public_decls_ext;
+    }
     pub mod main_startup;
     pub mod ir {
         pub mod basic;

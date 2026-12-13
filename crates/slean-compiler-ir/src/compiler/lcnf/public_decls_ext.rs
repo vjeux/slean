@@ -1,13 +1,11 @@
-//! Ports of `Lean.Compiler.LCNF.PublicDeclsExt` and `Lean.Compiler.LCNF.ConfigOptions`
-//! (`src/Lean/Compiler/LCNF/{PublicDeclsExt,ConfigOptions}.lean`, Copyright Lean FRO, Apache
-//! 2.0) on lean-obj's safe API: the module system's set of public compiled declarations, and the
-//! code generator's options.
+//! Port of `Lean.Compiler.LCNF.PublicDeclsExt` (`src/Lean/Compiler/LCNF/PublicDeclsExt.lean`,
+//! Copyright Lean FRO, Apache 2.0) on lean-obj's safe API: the module system's set of public
+//! compiled declarations, and `mkOrderedDeclSetExt`, which also makes PhaseExt's ordered sets. IR's
+//! port, in this crate below IR.CompilerM, which reads it, and below slean-compiler's LCNF.
 
 use lean_obj::closure::Closure;
-use lean_obj::{Nat, Obj, Value};
+use lean_obj::{Obj, Value};
 use lean_types::init::prelude::{Name, NameView};
-use lean_types::lean::compiler::lcnf::config_options::ConfigOptions;
-use lean_types::lean::data::options::Options;
 use lean_types::lean::environment::{
     EnvExtension, EnvExtensionApi as _, EnvironmentHeaderApi as _, LeanEnvironment,
 };
@@ -114,7 +112,7 @@ fn ordered_decl_set_replay(old: &Obj, new: &Obj, s: Obj) -> Obj {
 /// Whether the ordered declaration set `ext` (an `EnvExtension (List Name × NameSet)` of
 /// `mkOrderedDeclSetExt`: publicDeclsExt, PhaseExt's transparency sets) holds `n` in `env`:
 /// `(ext.getState env).2.contains n`, its default `([], {})`.
-pub(crate) fn decl_set_contains(env: &LeanEnvironment, e: &EnvExtension<Obj>, n: &Name) -> bool {
+pub fn decl_set_contains(env: &LeanEnvironment, e: &EnvExtension<Obj>, n: &Name) -> bool {
     let inst = lean_types::init::prelude::Inhabited::<Obj>::from_obj(
         lean_types::Prod::<lean_types::List<Name>, Obj>::new(
             lean_types::List::nil(),
@@ -137,7 +135,7 @@ pub(crate) fn decl_set_contains(env: &LeanEnvironment, e: &EnvExtension<Obj>, n:
 /// `ext.modifyState env f` for an untyped `EnvExtension` (`EnvExtension.modifyState` with its
 /// defaults: the extension's `asyncMode`, no `asyncDecl`, the writes logged): an unlogged
 /// write panics as Lean's does, then `modifyStateCore`.
-pub(crate) fn env_ext_modify_state(
+pub fn env_ext_modify_state(
     env: LeanEnvironment,
     e: &EnvExtension<Obj>,
     f: Closure,
@@ -158,11 +156,7 @@ pub(crate) fn env_ext_modify_state(
 }
 
 /// `ext.modifyState env fun s => (n :: s.1, s.2.insert n)` for an ordered declaration set.
-pub(crate) fn decl_set_insert(
-    env: LeanEnvironment,
-    e: &EnvExtension<Obj>,
-    n: Name,
-) -> LeanEnvironment {
+pub fn decl_set_insert(env: LeanEnvironment, e: &EnvExtension<Obj>, n: Name) -> LeanEnvironment {
     let f = Closure::from_fn_with(vec![n.into_obj()], 1, |caps, a| {
         let n = <Name as lean_obj::Value>::cast_ref(&caps[0]);
         let s = a[0].ctor().unwrap();
@@ -196,31 +190,7 @@ pub fn set_decl_public(env: LeanEnvironment, decl_name: Name) -> LeanEnvironment
     decl_set_insert(env, &ext(), decl_name)
 }
 
-fn opt_nat(opts: &Options, parts: &[&str], default: usize) -> Nat {
-    let n = slean_core::rt::names::name(parts);
-    Nat::small(slean_core::rt::options::get_nat(opts, &n, default))
-}
-
-fn opt_bool(opts: &Options, parts: &[&str], default: bool) -> bool {
-    let n = slean_core::rt::names::name(parts);
-    slean_core::rt::options::get_bool(opts, &n, default)
-}
-
-/// `toConfigOptions opts`.
-pub fn to_config_options(opts: &Options) -> ConfigOptions {
-    use lean_types::lean::compiler::lcnf::config_options::ConfigOptionsApi as _;
-    ConfigOptions::mk(
-        opt_nat(opts, &["compiler", "small"], 1),
-        opt_nat(opts, &["compiler", "maxRecInline"], 1),
-        opt_nat(opts, &["compiler", "maxRecInlineIfReduce"], 16),
-        opt_bool(opts, &["compiler", "checkTypes"], false),
-        opt_bool(opts, &["compiler", "extract_closed"], true),
-        opt_nat(opts, &["compiler", "maxRecSpecialize"], 64),
-        opt_bool(opts, &["compiler", "reuse"], true),
-    )
-}
-
-/// Port entries of `Lean.Compiler.LCNF.PublicDeclsExt` and `Lean.Compiler.LCNF.ConfigOptions`.
+/// Port entries of `Lean.Compiler.LCNF.PublicDeclsExt`.
 pub mod entries {
     use super::*;
 
@@ -232,8 +202,10 @@ pub mod entries {
     pub fn set_decl_public(env: LeanEnvironment, decl_name: Name) -> LeanEnvironment {
         super::set_decl_public(env, decl_name)
     }
-    /// `toConfigOptions`.
-    pub fn to_config_options(opts: &Options) -> ConfigOptions {
-        super::to_config_options(opts)
-    }
+}
+
+/// `builtin_initialize publicDeclsExt : EnvExtension (List Name × NameSet) ← mkOrderedDeclSetExt`:
+/// its `initFn` (kernel's port, with this module).
+pub fn init_fn_public_decls_ext() -> Result<Obj, lean_types::init::system::io_error::Error> {
+    mk_ordered_decl_set_ext().map(|e| e.into_obj())
 }

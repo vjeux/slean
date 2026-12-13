@@ -1,7 +1,7 @@
-//! Startup code of `Lean.Compiler.LCNF.PhaseExt` and `Lean.Compiler.LCNF.PublicDeclsExt`
-//! (`src/Lean/Compiler/LCNF/PhaseExt.lean`, `PublicDeclsExt.lean`): the `builtin_initialize`
-//! blocks that create their extensions through `mkOrderedDeclSetExt`, `mkDeclExt` and
-//! `mkSigDeclExt` (`name := decl_name%`). Ported by kernel for compiler-ir's startup work.
+//! Startup code of `Lean.Compiler.LCNF.PhaseExt` (`src/Lean/Compiler/LCNF/PhaseExt.lean`): the
+//! `builtin_initialize` blocks that create its extensions through `mkOrderedDeclSetExt`,
+//! `mkDeclExt` and `mkSigDeclExt` (`name := decl_name%`). Ported by kernel for compiler-ir's
+//! startup work. PublicDeclsExt's is in slean-compiler-ir, with its module.
 
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Obj, Shared, Value as _};
@@ -23,7 +23,8 @@ const PHASE_IMPURE: u8 = 2;
 
 /// `← mkOrderedDeclSetExt`: a replayable set of declaration names with their insertion order.
 fn ordered_decl_set_ext() -> Result<Obj, IoError> {
-    crate::lcnf::public_decls_ext::mk_ordered_decl_set_ext().map(|e| e.into_obj())
+    slean_compiler_ir::compiler::lcnf::public_decls_ext::mk_ordered_decl_set_ext()
+        .map(|e| e.into_obj())
 }
 
 /// `private builtin_initialize baseTransparentDeclsExt : EnvExtension (List Name × NameSet) ←
@@ -47,12 +48,6 @@ pub fn init_fn_impure_transparent_decls_ext() -> Result<Obj, IoError> {
 /// `builtin_initialize declOrderExt : EnvExtension (List Name × NameSet) ← mkOrderedDeclSetExt`:
 /// its `initFn`.
 pub fn init_fn_decl_order_ext() -> Result<Obj, IoError> {
-    ordered_decl_set_ext()
-}
-
-/// `builtin_initialize publicDeclsExt : EnvExtension (List Name × NameSet) ← mkOrderedDeclSetExt`
-/// (`PublicDeclsExt.lean`): its `initFn`.
-pub fn init_fn_public_decls_ext() -> Result<Obj, IoError> {
     ordered_decl_set_ext()
 }
 
@@ -287,27 +282,31 @@ fn mk_ext(phase: Phase, name: Name, decl: bool) -> Result<Obj, IoError> {
             _ => Phase::Impure,
         };
         let all = sorted_by_name(&s, decl);
-        let exported: Vec<Obj> = all
-            .iter()
-            .filter(|e| crate::lcnf::public_decls_ext::is_decl_public(&env, entry_name(e, decl)))
-            .map(|e| {
-                if !decl
-                    || crate::lcnf::phase_ext::is_decl_transparent(
-                        env.clone(),
-                        phase.clone(),
+        let exported: Vec<Obj> =
+            all.iter()
+                .filter(|e| {
+                    slean_compiler_ir::compiler::lcnf::public_decls_ext::is_decl_public(
+                        &env,
                         entry_name(e, decl),
                     )
-                {
-                    e.clone()
-                } else {
-                    let opaque = DeclValue::r#extern(ExternAttrData::mk(lean_types::List::cons(
-                        ExternEntry::opaque(),
-                        lean_types::List::nil(),
-                    )));
-                    Decl::from_obj(e.clone()).with_value(opaque).into_obj()
-                }
-            })
-            .collect();
+                })
+                .map(|e| {
+                    if !decl
+                        || crate::lcnf::phase_ext::is_decl_transparent(
+                            env.clone(),
+                            phase.clone(),
+                            entry_name(e, decl),
+                        )
+                    {
+                        e.clone()
+                    } else {
+                        let opaque = DeclValue::r#extern(ExternAttrData::mk(
+                            lean_types::List::cons(ExternEntry::opaque(), lean_types::List::nil()),
+                        ));
+                        Decl::from_obj(e.clone()).with_value(opaque).into_obj()
+                    }
+                })
+                .collect();
         let exported = LArray::from_vec(exported).into_obj();
         // `{ exported, server := exported, «private» := all }`
         Obj::new_ctor(

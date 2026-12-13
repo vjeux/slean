@@ -2115,7 +2115,7 @@ pub fn emit_c_for_decls(m: &mut CoreM<'_>, mod_name: Name, decls: &LArray<Name>)
     let opts = m.ctx().to_cold().options().clone();
     let ctx = lean_types::lean::compiler::lcnf::compiler_m::Context::mk(
         lean_types::lean::compiler::lcnf::compiler_m::Phase::Impure,
-        crate::lcnf::public_decls_ext::entries::to_config_options(&opts),
+        crate::lcnf::config_options::entries::to_config_options(&opts),
     );
     let st = lean_types::lean::compiler::lcnf::compiler_m::State::mk(
         lean_calls::lean::compiler::lcnf::l_ctx::DEFAULT

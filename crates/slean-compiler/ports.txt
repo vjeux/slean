@@ -581,15 +581,12 @@ Lean.Compiler.LCNF.builtinRuntimeTypes = lcnf::util::entries::builtin_runtime_ty
 Lean.Compiler.LCNF.isRuntimeBuiltinType = lcnf::util::entries::is_runtime_builtin_type
 Lean.Compiler.LCNF.getOtherDeclBaseType = lcnf::base_types::entries::get_other_decl_base_type
 Lean.Compiler.LCNF.getOtherDeclType = lcnf::base_types::entries::get_other_decl_type
-Lean.Compiler.LCNF.isDeclPublic = lcnf::public_decls_ext::entries::is_decl_public
-Lean.Compiler.LCNF.setDeclPublic = lcnf::public_decls_ext::entries::set_decl_public
-Lean.Compiler.LCNF.mkOrderedDeclSetExt = lcnf::public_decls_ext::mk_ordered_decl_set_ext
 Lean.Compiler.LCNF.mkDeclExt = phase_ext_startup::mk_decl_ext
 Lean.Compiler.LCNF.mkSigDeclExt = phase_ext_startup::mk_sig_decl_ext
 _private.Lean.Compiler.LCNF.PhaseExt.0.Lean.Compiler.LCNF.sortedEntries = phase_ext_startup::sorted_entries
 _private.Lean.Compiler.LCNF.PhaseExt.0.Lean.Compiler.LCNF.statsFn = phase_ext_startup::stats_fn
 _private.Lean.Compiler.LCNF.PhaseExt.0.Lean.Compiler.LCNF.replayFn = phase_ext_startup::replay_fn
-Lean.Compiler.LCNF.toConfigOptions = lcnf::public_decls_ext::entries::to_config_options
+Lean.Compiler.LCNF.toConfigOptions = lcnf::config_options::entries::to_config_options
 Lean.Compiler.LCNF.cacheAuxDecl = lcnf::aux_decl_cache::entries::cache_aux_decl
 Lean.Compiler.LCNF.normLevelParams = lcnf::level::entries::norm_level_params
 Lean.Compiler.LCNF.Decl.setLevelParams = lcnf::level::entries::decl_set_level_params
@@ -1215,7 +1212,7 @@ _private.Lean.Compiler.LCNF.ConfigOptions.0.Lean.Compiler.LCNF.initFn._@.Lean.Co
 _private.Lean.Compiler.LCNF.ConfigOptions.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.ConfigOptions.840336701._hygCtx._hyg.4 = config_options_startup::init_fn_compiler_extract_closed
 _private.Lean.Compiler.LCNF.ConfigOptions.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.ConfigOptions.2867675980._hygCtx._hyg.4 = config_options_startup::init_fn_compiler_max_rec_specialize
 _private.Lean.Compiler.LCNF.ConfigOptions.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.ConfigOptions.583794373._hygCtx._hyg.4 = config_options_startup::init_fn_compiler_reuse
-# PhaseExt's and PublicDeclsExt's extension initFns (kernel, for compiler-ir's startup work)
+# PhaseExt's extension initFns (kernel, for compiler-ir's startup work; PublicDeclsExt's is in slean-compiler-ir)
 _private.Lean.Compiler.LCNF.PhaseExt.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.PhaseExt.3496178540._hygCtx._hyg.2 = phase_ext_startup::init_fn_base_transparent_decls_ext
 _private.Lean.Compiler.LCNF.PhaseExt.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.PhaseExt.1977385844._hygCtx._hyg.2 = phase_ext_startup::init_fn_mono_transparent_decls_ext
 _private.Lean.Compiler.LCNF.PhaseExt.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.PhaseExt.975450157._hygCtx._hyg.2 = phase_ext_startup::init_fn_impure_transparent_decls_ext
@@ -1224,7 +1221,6 @@ _private.Lean.Compiler.LCNF.PhaseExt.0.Lean.Compiler.LCNF.initFn._@.Lean.Compile
 _private.Lean.Compiler.LCNF.PhaseExt.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.PhaseExt.346366741._hygCtx._hyg.2 = phase_ext_startup::init_fn_impure_sig_ext
 _private.Lean.Compiler.LCNF.PhaseExt.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.PhaseExt.882283628._hygCtx._hyg.2 = phase_ext_startup::init_fn_impure_ext
 _private.Lean.Compiler.LCNF.PhaseExt.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.PhaseExt.2540780834._hygCtx._hyg.2 = phase_ext_startup::init_fn_decl_order_ext
-_private.Lean.Compiler.LCNF.PublicDeclsExt.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.PublicDeclsExt.3962556520._hygCtx._hyg.2 = phase_ext_startup::init_fn_public_decls_ext
 # MonoTypes' extension initFns (kernel, for compiler-ir's startup work): pending, their exportEntriesFn lambdas on
 _private.Lean.Compiler.LCNF.MonoTypes.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.MonoTypes.1308376395._hygCtx._hyg.2 = mono_types_startup::init_fn_trivial_structure_info_ext
 _private.Lean.Compiler.LCNF.MonoTypes.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.MonoTypes.735612717._hygCtx._hyg.2 = mono_types_startup::init_fn_mono_type_ext

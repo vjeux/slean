@@ -23,6 +23,7 @@ pub mod lcnf {
     pub mod compatible_types;
     pub mod compiler_m;
     pub mod compiler_m_ports;
+    pub mod config_options;
     pub mod constant_fold;
     pub mod constant_fold_tables;
     pub mod cse;
@@ -54,7 +55,6 @@ pub mod lcnf {
     pub mod phase_ext;
     pub mod pretty_printer;
     pub mod probing;
-    pub mod public_decls_ext;
     pub mod pull_fun_decls;
     pub mod pull_let_decls;
     pub mod push_proj;
