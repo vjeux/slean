@@ -119,7 +119,7 @@ Lean's own forward declarations are the natural seams: `Meta/Basic.lean` declare
 - A C++ extern is replaced by defining its symbol in Rust: `cargo xtask slean` renames the C++ definition to `slean_cpp_<symbol>` (kept for cross-checks).
 - A forward-declared Lean export is replaced by a patch in `lean-patches/` that renames the export (`@[export lean_whnf]` becomes `@[export slean_lean_whnf]`): callers of `whnf` reach slean-meta's `lean_whnf`, and the Lean original stays callable (its own recursive calls stay in Lean).
 - A Lean function without an export keeps its name and IR signature; the patch makes its body call an extern (`@[extern "slean_meta_..."]`). `@[specialize]`/`@[inline]` functions are replaced at their (few) specialization sites instead. `cargo xtask lean-patches-check` verifies that no IR signature changes, so Mathlib's compiled code and the interpreter keep working.
-- slean-meta's files in `lean-patches/` are numbered from `0050-meta-*.patch` on; the read-recording hooks of the build track are separate files (`0001-slean-hooks.patch`).
+- slean-meta's files in `lean-patches/` are numbered from `0050-meta-*.patch` on.
 - Each replaced symbol is behind a switch, so slean runs with any subset of replacements, and with none (the baseline). `SLEAN_META=off|exact|check|fast` selects the mode at run time; per-function overrides (`SLEAN_META_OFF=whnf,...`) bisect a difference.
 
 ### 3.2 Data: Lean objects, read in place

@@ -3,7 +3,8 @@
 //! the second run could have reused from the first (the same syntax, and every read seeing what
 //! it saw then), and why the others could not.
 //!
-//! Usage: `slean-record-report <before.jsonl> <after.jsonl>`
+//! Usage: `slean-record-report <before.jsonl> <after.jsonl>` (`cargo run -p slean-record --bin
+//! slean-record-report -- <before.jsonl> <after.jsonl>`).
 
 use serde_json::Value;
 use std::collections::HashMap;

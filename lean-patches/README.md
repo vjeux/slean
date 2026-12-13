@@ -2,17 +2,12 @@
 
 Patches on Lean v4.36.0's sources. `cargo xtask lean-build` brings a Lean source tree's working
 tree to them without committing, so the build keeps Lean's githash and loads Mathlib's prebuilt
-`.olean` files. Two sets:
-
-- `lean-patches/*.patch`, the default set: function hooks that slean's link needs (PORTING.md,
-  "Function hooks"), each an `@[extern]` whose C default runs Lean's own code. This is the Lean
-  that slean links and that the tracks build. Every patch here must leave the compiled Lean
-  heartbeat-neutral: see "Checks".
-- `lean-patches/recording/*.patch`, applied after the default set only with
-  `lean-build --recording`: the read hooks with which the build track measures what each command
-  reads (INCREMENTAL.md, section 3), against the reference Lean. They are never linked into
-  slean, so they need not be neutral (though they try to be, so that recorded runs behave like
-  real ones). In the end state the reads are recorded by slean's Rust ports.
+`.olean` files. The patches, `lean-patches/*.patch`, are function hooks that slean's link needs
+(PORTING.md, "Function hooks"), each an `@[extern]` whose C default runs Lean's own code. This is
+the Lean that slean links and that the tracks build. Every patch here must leave the compiled Lean
+heartbeat-neutral: see "Checks". (The read hooks with which the build track once measured the
+reference Lean, `recording/*.patch` with their `slean-hooks` recorder, were deleted on Dec 13:
+slean's Rust ports record the reads, INCREMENTAL.md section 11.)
 
 ## Checks
 
@@ -112,73 +107,10 @@ environment variable would be. Without the option nothing changes: no other code
 `Lake.DSL` is untouched. A bridge until SAFETY.md's generated export glue lets slean call
 `sleanDescribe`'s JSON in-process (PORTING.md).
 
-## Recording set (`--recording`)
-
-### recording/0001-slean-hooks.patch
-
-Read hooks at the choke points of INCREMENTAL.md section 3:
-
-- `Lean/Environment.lean`: `find?`, `findConstVal?` and `findAsync?` pass their result through
-  `sleanHookConst*`; `EnvExtension.getState` (`getStateImpl`) passes the state through
-  `sleanHookExtRead`; `setState`/`modifyState` pass the new extension array through
-  `sleanHookExtWrite`; keyed reads (`sleanHookKeyedBegin`/`End`) in the accessors of attribute
-  tables, declaration maps and tags, namespaces, reducibility, IR declarations, class and
-  structure information; a scope's push and pop as bookkeeping (`sleanHookStructuralBegin`/`End`).
-- `Lean/Language/Lean.lean`: `doElab` passes the command's syntax through
-  `sleanHookCommandBegin`, its final `Command.State` through `sleanHookCommandEnd`, and, when a
-  recorder wants them, its outputs to `sleanHookCommandOutput`; linters run in their own frame.
-- `runtime/object.cpp`: the hooks' C functions. Each is the identity unless a recorder table was
-  registered with `slean_hooks_register` (a table rather than symbol interposition, because
-  `libleanshared.so` is linked with `-Bsymbolic`).
-- `stage0/src/runtime/object.cpp`: the hooks' boxed entry points for the stage0 interpreter,
-  which runs stage1 code while stage1 is being built.
-
-The hooks are `@[extern]` opaque identities on a value the caller uses, so the compiler cannot
-drop, inline or reduce the arity of their calls. They pass existing values through and allocate
-nothing; a hook on a borrowed argument takes it borrowed, so the caller's calling convention does
-not change.
-
-### recording/0003-slean-hooks-extension-entries.patch
-
-After each command, when a recorder wants outputs, `doElab` passes every persistent extension's
-entries for the module (`exportEntriesFn`, all levels) to `sleanHookExtEntries`, so the recorder
-versions those extensions by content: a proof edit that adds the same entries as before leaves
-later readers valid.
-
-### recording/0004-slean-hooks-scope-bookkeeping.patch
-
-`ScopedEnvExtension.setDelimitsLocal` (run by `end_local_scope`, which closes the scope of a
-declaration with a dotted name) is bookkeeping, like a scope's push and pop. When activating a
-namespace adds scoped entries (`open`), `sleanHookScopedActivate` tells the recorder that the
-write is a function of the namespace and the extension's entries.
-
-### recording/0005-slean-hooks-cache-lookups.patch
-
-More keyed reads, of caches whose content is an input by design: auxiliary lemmas (by type),
-matchers (by value), equation theorems, the code generator's caches (`CacheExtension.find?`) and
-visibility sets (`isDeclPublic`, `isDeclTransparent`), and `TagAttribute.hasTag` for local
-declarations; `sleanHookKeyedEndValue` takes any plain-data key. A module's imported entries
-(`getModuleEntries`, `getModuleIREntries`) are the same on every elaboration of the module, so
-reading them is not recorded (`sleanHookStructuralBeginOn`/`EndOn`).
-
-### Recording with the reference Lean
-
-`crates/slean-hooks` builds `libslean_hooks.so`, which registers its recorders when preloaded with
-`SLEAN_HOOKS_LOG` set, and writes one JSON line per command (its position, reads and outputs):
-
-```
-cargo xtask lean-build --src <tree> --recording
-SLEAN_HOOKS_LOG=reads.jsonl LD_PRELOAD=target/release/libslean_hooks.so \
-  <tree>/build/release/stage1/bin/lean -DElab.async=false File.lean
-target/release/slean-hooks-report reads.jsonl
-```
-
-`Elab.async=false` keeps proofs on the command's thread, inside its frame.
-
 ## Stacking
 
-Each patch is made on top of the ones before it (the default set in name order, then the recording
-set), and `lean-build` keeps the working tree at exactly that list: it records what it applied
+Each patch is made on top of the ones before it (in name order), and `lean-build` keeps the
+working tree at exactly that list: it records what it applied
 (copies of the patches and their order) in the tree's git directory,
 `<git-dir>/slean-lean-patches/`, trusts the record only if the patched files are what applying it
 to `HEAD` gives, reverts the recorded patches after the longest prefix shared with the list (last
@@ -198,6 +130,5 @@ in order, then
   take that patch's own version of the file and redo the change in it);
 
 and regenerate the patches with `git diff --text` between consecutive commits. `lean-build` then
-brings the build tree along. Default patches append their C defaults and stage0 boxed entry points
-after `lean_float_once_cold` at the end of `runtime/object.cpp`; recording patches go after
-those.
+brings the build tree along. Patches append their C defaults and stage0 boxed entry points after
+`lean_float_once_cold` at the end of `runtime/object.cpp`.

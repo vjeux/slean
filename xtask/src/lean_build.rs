@@ -28,12 +28,11 @@ const LIBUV: (&str, &[&str]) = (
 pub const USAGE: &str = "  lean-deps [--prefix DIR] [--jobs N]
       Build GMP and libuv (static, PIC, clang) into DIR (default target/lean-deps): the
       libraries Lean's CMake build needs, for machines without their development packages.
-  lean-build [--src DIR] [--deps DIR] [--patches DIR | --no-patches] [--recording] [--jobs N]
+  lean-build [--src DIR] [--deps DIR] [--patches DIR | --no-patches] [--jobs N]
       [--cmake-arg ARG]...
       Clone Lean v4.36.0 into DIR (default target/lean4) if missing, bring its working tree
       to the patches in --patches (default lean-patches/: DIR/*.patch, sorted, the patches
-      slean's link needs; with --recording also DIR/recording/*.patch after them, the read
-      hooks of slean's incremental-build measurements; --no-patches builds stock Lean), and
+      slean's link needs; --no-patches builds stock Lean), and
       build it with `cmake --preset release` and clang. --deps (default target/lean-deps, if
       present) is added to PKG_CONFIG_PATH and CMAKE_PREFIX_PATH. Each --cmake-arg is passed
       to the configure step, e.g. for a profiling build with frame pointers:
@@ -175,15 +174,7 @@ pub fn deps(args: impl Iterator<Item = String>) -> Result<(), String> {
 
 pub fn build(args: impl Iterator<Item = String>) -> Result<(), String> {
     let args = Args::parse(args, &["src", "deps", "patches", "jobs", "cmake-arg"])?;
-    args.check(&[
-        "src",
-        "deps",
-        "patches",
-        "no-patches",
-        "recording",
-        "jobs",
-        "cmake-arg",
-    ])?;
+    args.check(&["src", "deps", "patches", "no-patches", "jobs", "cmake-arg"])?;
     let root = util::repo_root();
     let src = args
         .value("src")
@@ -208,11 +199,11 @@ pub fn build(args: impl Iterator<Item = String>) -> Result<(), String> {
         (false, None) => Some(root.join("lean-patches")),
     };
     let applied = match &patch_dir {
-        Some(dir) => read_patch_set(dir, args.has("recording"))?,
+        Some(dir) => read_patch_set(dir)?,
         None => Vec::new(),
     };
     if let Some(dir) = patch_dir {
-        apply_patches(&src, &dir, args.has("recording"))?;
+        apply_patches(&src, &dir)?;
     }
     let mut env: Vec<(&str, String)> = Vec::new();
     if let Some(d) = &deps {
@@ -284,8 +275,8 @@ type Patch = (String, Vec<u8>);
 /// to `HEAD`; when no known version explains what is left (a renumbered or regenerated set), the
 /// files the patches touch are restored to `HEAD` (and the ones they create removed), with a
 /// message naming them. Then `dir` is applied from scratch.
-fn apply_patches(src: &Path, dir: &Path, recording: bool) -> Result<(), String> {
-    let new = read_patch_set(dir, recording)?;
+fn apply_patches(src: &Path, dir: &Path) -> Result<(), String> {
+    let new = read_patch_set(dir)?;
     let out = Command::new("git")
         .current_dir(src)
         .args(["rev-parse", "--absolute-git-dir"])
@@ -488,15 +479,14 @@ fn tree_matches(src: &Path, work: &Path, patches: &[Patch]) -> Result<bool, Stri
     Ok(same)
 }
 
-/// The file a patch named `name` (`recording/0001-...` for the recording set) is stored under in
-/// the record and its work directory, which are flat.
+/// The file a patch named `name` is stored under in the record and its work directory, which are
+/// flat (a name with a directory, as the deleted `recording/` set's had, gets `__` for `/`).
 fn stored_name(name: &str) -> String {
     name.replace('/', "__")
 }
 
-/// The patches slean links (`dir/*.patch`), then with `recording` the read hooks of slean's
-/// measurements (`dir/recording/*.patch`), each set in name order.
-fn read_patch_set(dir: &Path, recording: bool) -> Result<Vec<Patch>, String> {
+/// The patches slean links (`dir/*.patch`), in name order.
+fn read_patch_set(dir: &Path) -> Result<Vec<Patch>, String> {
     let list = |d: &Path| -> Vec<PathBuf> {
         let mut v: Vec<PathBuf> = std::fs::read_dir(d)
             .map(|rd| rd.flatten().map(|e| e.path()).collect())
@@ -505,17 +495,7 @@ fn read_patch_set(dir: &Path, recording: bool) -> Result<Vec<Patch>, String> {
         v.sort();
         v
     };
-    let mut files = list(dir);
-    if recording {
-        let r = list(&dir.join("recording"));
-        if r.is_empty() {
-            return Err(format!(
-                "{}: no recording patches",
-                dir.join("recording").display()
-            ));
-        }
-        files.extend(r);
-    }
+    let files = list(dir);
     let mut set: Vec<Patch> = Vec::new();
     for f in &files {
         let name = f
@@ -579,7 +559,7 @@ fn check_patch_record_against(dir: &Path, expected: &str) -> Result<(), String> 
 
 /// [`check_patch_record_against`] the tree's default set (`lean-patches/*.patch`).
 pub fn check_patch_record(dir: &Path) -> Result<(), String> {
-    let set = read_patch_set(&util::repo_root().join("lean-patches"), false)?;
+    let set = read_patch_set(&util::repo_root().join("lean-patches"))?;
     check_patch_record_against(dir, &patch_record(&set))
 }
 
@@ -717,9 +697,9 @@ mod tests {
         // Unrelated edits to the tree survive.
         std::fs::write(src.join("other.txt"), "mine\n").unwrap();
 
-        apply_patches(&src, &dir, false).unwrap();
+        apply_patches(&src, &dir).unwrap();
         assert_eq!(std::fs::read_to_string(src.join("a.txt")).unwrap(), v2);
-        apply_patches(&src, &dir, false).unwrap();
+        apply_patches(&src, &dir).unwrap();
         assert_eq!(std::fs::read_to_string(src.join("a.txt")).unwrap(), v2);
 
         // 0002 amended in place, and a new 0003.
@@ -734,7 +714,7 @@ mod tests {
             make_patch(&scratch, "a.txt", v2x, v3),
         )
         .unwrap();
-        apply_patches(&src, &dir, false).unwrap();
+        apply_patches(&src, &dir).unwrap();
         assert_eq!(std::fs::read_to_string(src.join("a.txt")).unwrap(), v3);
         assert_eq!(
             std::fs::read_to_string(src.join("other.txt")).unwrap(),
@@ -743,7 +723,7 @@ mod tests {
 
         // 0003 dropped.
         std::fs::remove_file(dir.join("0003-c.patch")).unwrap();
-        apply_patches(&src, &dir, false).unwrap();
+        apply_patches(&src, &dir).unwrap();
         assert_eq!(std::fs::read_to_string(src.join("a.txt")).unwrap(), v2x);
 
         // A tree with a gap: 0001 and 0003 applied, not 0002 (0003 touches other lines), and no
@@ -758,14 +738,14 @@ mod tests {
             .join("slean-lean-patches");
         std::fs::write(src.join("a.txt"), gap).unwrap();
         std::fs::remove_dir_all(&record).unwrap();
-        apply_patches(&src, &dir, false).unwrap();
+        apply_patches(&src, &dir).unwrap();
         assert_eq!(std::fs::read_to_string(src.join("a.txt")).unwrap(), v3);
         // The same gap under a record that claims all three: the record is not trusted.
         std::fs::write(src.join("a.txt"), gap).unwrap();
-        apply_patches(&src, &dir, false).unwrap();
+        apply_patches(&src, &dir).unwrap();
         assert_eq!(std::fs::read_to_string(src.join("a.txt")).unwrap(), v3);
         std::fs::remove_file(dir.join("0003-c.patch")).unwrap();
-        apply_patches(&src, &dir, false).unwrap();
+        apply_patches(&src, &dir).unwrap();
         assert_eq!(std::fs::read_to_string(src.join("a.txt")).unwrap(), v2x);
 
         // The tree edited where 0002 applies, so that no known version reverts: the patched
@@ -777,7 +757,7 @@ mod tests {
             make_patch(&scratch, "a.txt", v1, v2),
         )
         .unwrap();
-        apply_patches(&src, &dir, false).unwrap();
+        apply_patches(&src, &dir).unwrap();
         assert_eq!(std::fs::read_to_string(src.join("a.txt")).unwrap(), v2);
         assert_eq!(
             std::fs::read_to_string(src.join("other.txt")).unwrap(),

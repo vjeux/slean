@@ -279,8 +279,8 @@ pub(crate) const TIER1_BUDGETS: &[(&str, usize)] = &[
     // spec 003 DEC-4: `lean_initialize_runtime_module`, once per `slean build` process.
     ("slean-build", 1),
     // spec 003 DEC-4 (Dec 12, the coordinator's sweep; perf-daemon's go-ahead): the raw recording
-    // readers slean-hooks runs inside the reference Lean, without lean-obj (entry and diff
-    // fingerprints, a command's syntax fingerprint, the command hooks); the dead raw state path
+    // readers, without lean-obj (entry and diff fingerprints, slean-hooks' until its deletion on
+    // Dec 13; a command's syntax fingerprint, the command hooks); the dead raw state path
     // (StateFns, write_ext_state, drop_noop_writes, obj_eq) deleted for keyed's typed one.
     ("slean-record", 24),
     // spec 003 DEC-4 (Dec 12, olean/db's OK): region archives' system calls (the tables' private
@@ -315,7 +315,9 @@ pub(crate) const TIER1_BUDGETS: &[(&str, usize)] = &[
 /// Crates with `unsafe` not yet audited to the tier-1 standard (no SAFETY comment required yet),
 /// and the porting crates migrating onto lean-types: budgets that may only go down (spec 003 FR2,
 /// FR1). A crate leaves this list for TIER1_BUDGETS once audited, or for FORBID once at zero.
-pub(crate) const PENDING_BUDGETS: &[(&str, usize)] = &[("slean-hooks", 46)];
+/// Empty since Dec 13 (spec 003 DEC-4: slean-hooks, the last entry, was deleted): every crate is
+/// tier 1 with an audited budget, or forbids unsafe code.
+pub(crate) const PENDING_BUDGETS: &[(&str, usize)] = &[];
 
 /// Tier-3 crates: their lib.rs (a bin-only crate's main.rs) MUST say `#![forbid(unsafe_code)]`
 /// (spec 003 FR1).
@@ -697,7 +699,7 @@ mod tests {
     /// check.
     #[test]
     fn every_crate_is_on_one_list() {
-        assert!(unlisted(&["lean-obj", "slean-elab", "lean-calls", "slean-hooks"]).is_empty());
+        assert!(unlisted(&["lean-obj", "slean-elab", "lean-calls", "slean-olean-abi"]).is_empty());
         assert_eq!(unlisted(&["slean-new-crate"]), [("slean-new-crate", 0)]);
     }
 
