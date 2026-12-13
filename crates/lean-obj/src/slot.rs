@@ -11,9 +11,55 @@
 use crate::obj::{Obj, Value};
 use std::any::Any;
 use std::collections::HashMap;
+use std::hash::{BuildHasherDefault, Hasher};
 use std::sync::{Mutex, OnceLock};
 
-type Registry = HashMap<&'static str, Box<dyn Any + Send + Sync>>;
+/// rustc's FxHash, 8 bytes a step: the registry's keys are symbol names of 40 to 80 bytes, which
+/// std's SipHash-1-3 hashed at about 2% of `lean`'s start-up cycles (one insert per enabled port
+/// entry; runtime's profile, Dec 12). Only `register` and an import's first call hash.
+#[derive(Default, Clone, Copy)]
+struct FxHasher(u64);
+
+impl FxHasher {
+    #[inline]
+    fn add(&mut self, w: u64) {
+        self.0 = (self.0.rotate_left(5) ^ w).wrapping_mul(0x51_7c_c1_b7_27_22_0a_95);
+    }
+}
+
+impl Hasher for FxHasher {
+    #[inline]
+    fn write(&mut self, bytes: &[u8]) {
+        let mut words = bytes.chunks_exact(8);
+        for w in &mut words {
+            self.add(u64::from_le_bytes(w.try_into().unwrap()));
+        }
+        let rest = words.remainder();
+        if !rest.is_empty() {
+            let mut w = [0u8; 8];
+            w[..rest.len()].copy_from_slice(rest);
+            self.add(u64::from_le_bytes(w));
+        }
+    }
+    #[inline]
+    fn write_u8(&mut self, i: u8) {
+        self.add(u64::from(i));
+    }
+    #[inline]
+    fn write_usize(&mut self, i: usize) {
+        self.add(i as u64);
+    }
+    #[inline]
+    fn finish(&self) -> u64 {
+        self.0
+    }
+}
+
+type Registry = HashMap<&'static str, Box<dyn Any + Send + Sync>, BuildHasherDefault<FxHasher>>;
+
+/// The registry's first allocation: thousands of entries register at start-up, so it starts large
+/// instead of rehashing through every smaller size.
+const REGISTRY_CAPACITY: usize = 1 << 14;
 
 static REGISTRY: Mutex<Option<Registry>> = Mutex::new(None);
 
@@ -26,8 +72,10 @@ fn log() -> bool {
 /// `symbol` runs).
 pub fn register<F: Any + Send + Sync + Copy>(symbol: &'static str, f: F) {
     let mut g = REGISTRY.lock().unwrap_or_else(|e| e.into_inner());
-    g.get_or_insert_with(HashMap::new)
-        .insert(symbol, Box::new(f));
+    g.get_or_insert_with(|| {
+        Registry::with_capacity_and_hasher(REGISTRY_CAPACITY, Default::default())
+    })
+    .insert(symbol, Box::new(f));
 }
 
 fn lookup<F: Any + Copy>(symbol: &'static str) -> Option<F> {
