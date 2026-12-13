@@ -572,7 +572,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
 mod tests {
     use super::*;
 
-    /// PLAN.md Phase 2 (spec 016 FR56): a lean-calls call of a declaration the crate ports is
+    /// spec 016 FR54 (PLAN.md Phase 2): a lean-calls call of a declaration the crate ports is
     /// rewritten to the Rust function its ports.txt names; one of an unported declaration, a
     /// `use` line, a non-call path and a generated constant's entry are left alone.
     #[test]
@@ -641,7 +641,7 @@ mod tests {
         assert_eq!(call_extent(text, 2, "crate::a::f"), None);
     }
 
-    /// PLAN.md Phase 2 (spec 016 FR56): reverting a rewrite also restores the index its
+    /// spec 016 FR54 (PLAN.md Phase 2): reverting a rewrite also restores the index its
     /// converted arguments had, and only inside its own call.
     #[test]
     fn a_reverted_rewrite_gets_its_indices_back() {
