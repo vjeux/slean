@@ -240,7 +240,7 @@ fn unresolve_name_global_q(
         }
         let n = lean_calls::lean::private_name::private_to_user_name(n);
         let mut candidate = Name::anonymous();
-        for cmpt in lean_calls::lean::data::name::components_rev(n).iter() {
+        for cmpt in slean_data::data::name::components_rev(n).iter() {
             candidate = lean_calls::init::prelude::name_append_core(cmpt, candidate);
             if let Some(r) = try_resolve(g, with_view, candidate.clone()) {
                 return Some(r);
@@ -249,10 +249,10 @@ fn unresolve_name_global_q(
         None
     };
     // aliases first (no macro scopes of `n₀` on them), only those from a parent namespace of `n₁`
-    let n1_prefix = lean_calls::lean::data::name::get_prefix(&n1);
+    let n1_prefix = slean_data::data::name::get_prefix(&n1);
     for a in g.rev_aliases(n0) {
-        let a_prefix = lean_calls::lean::data::name::get_prefix(&a);
-        if !lean_calls::lean::data::name::is_prefix_of(&a_prefix, &n1_prefix) {
+        let a_prefix = slean_data::data::name::get_prefix(&a);
+        if !slean_data::data::name::is_prefix_of(&a_prefix, &n1_prefix) {
             continue;
         }
         if let Some(r) = unresolve_core(g, false, a) {

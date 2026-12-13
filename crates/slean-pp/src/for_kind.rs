@@ -34,7 +34,7 @@ pub fn formatter_for_kind_unsafe(m: &mut FormatterM<'_>, k: Name) -> Result<(), 
     let attr = lean_calls::lean::pretty_printer::formatter::FORMATTER_ATTRIBUTE
         .get()
         .clone();
-    let p: Obj = lean_calls::lean::pretty_printer::basic::run_for_node_kind(
+    let p: Obj = crate::pretty_printer::entries_basic::run_for_node_kind(
         m.inner_mut(),
         attr,
         k,
@@ -56,7 +56,7 @@ pub fn parenthesizer_for_kind_unsafe(m: &mut ParenthesizerM<'_>, k: Name) -> Res
     let attr = lean_calls::lean::pretty_printer::parenthesizer::PARENTHESIZER_ATTRIBUTE
         .get()
         .clone();
-    let p: Obj = lean_calls::lean::pretty_printer::basic::run_for_node_kind(
+    let p: Obj = crate::pretty_printer::entries_basic::run_for_node_kind(
         m.inner_mut(),
         attr,
         k,

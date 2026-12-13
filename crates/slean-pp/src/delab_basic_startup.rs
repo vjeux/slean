@@ -33,7 +33,7 @@ lean_obj::import! {
 /// `builtin_initialize delabFailureId : InternalExceptionId ← registerInternalExceptionId
 /// `delabFailure` (Basic.lean:67): its `initFn`.
 pub fn init_fn_delab_failure_id() -> Result<Obj, IoError> {
-    lean_calls::lean::internal_exception_id::register_internal_exception_id(name(&["delabFailure"]))
+    slean_env::internal_exception_id::register_internal_exception_id(name(&["delabFailure"]))
         .map(Value::into_obj)
 }
 
@@ -57,7 +57,7 @@ fn keyed_attr(
         eval_key.into_obj(),
         on_added.into_obj(),
     );
-    lean_calls::lean::keyed_decls_attribute::init(
+    slean_env::keyed_decls_attribute::init(
         lean_obj::Shared::new(def).into_inner(),
         name(attr_decl_name),
     )

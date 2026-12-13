@@ -231,7 +231,7 @@ pub fn options_per_pos_insert_at(
         .get(cmp, &pos)
         .cloned()
         .unwrap_or_else(|| lean_calls::lean::data::options::EMPTY.get().clone());
-    let opts = lean_calls::lean::data::options::insert(opts, name, value);
+    let opts = slean_data::data::options::insert(opts, name, value);
     options_per_pos.insert(cmp, pos, opts)
 }
 
@@ -258,7 +258,7 @@ pub fn options_per_pos_merge(
     let second = lean_obj::closure::Closure::from_fn_with(vec![], 3, |_, a| a[2].clone());
     opts2.foldl(opts1, |t, pos, o2| {
         let merged = match t.get(cmp, pos).cloned() {
-            Some(o1) => lean_calls::lean::data::options::merge_by(
+            Some(o1) => slean_data::data::options::merge_by(
                 lean_obj::Value::into_obj(second.clone()),
                 o1,
                 o2.clone(),

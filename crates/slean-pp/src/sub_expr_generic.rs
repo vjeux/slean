@@ -103,7 +103,7 @@ fn descend_o(wr: Obj, child: Expr, child_idx: Nat, x: Obj) -> Obj {
         1,
         |c, mut args| {
             let cfg = SubExpr::from_obj(args.remove(0));
-            let pos = lean_calls::lean::sub_expr::push(cfg.pos(), Nat::from_obj(c[1].clone()));
+            let pos = slean_data::vocab::sub_expr::push(cfg.pos(), Nat::from_obj(c[1].clone()));
             SubExpr::mk(Expr::from_obj(c[0].clone()), pos).into_obj()
         },
     );
@@ -257,10 +257,10 @@ fn with_bounded_app_fn_o(monad: Obj, reader: Obj, wr: Obj, max_args: Nat, xf: Ob
         ];
         bind(&c[0], gp, caps, |c, p| {
             let num_args = Nat::from_obj(c[2].clone());
-            let new_pos = lean_calls::lean::sub_expr::push_nary_fn(&num_args, &Nat::from_obj(p));
+            let new_pos = slean_data::vocab::sub_expr::push_nary_fn(&num_args, &Nat::from_obj(p));
             let e = Expr::from_obj(c[1].clone());
             let f = set_sub_expr(
-                lean_calls::lean::expr::get_bounded_app_fn(num_args, &e),
+                slean_data::vocab::expr::get_bounded_app_fn(num_args, &e),
                 Some(new_pos),
             );
             with_reader(&c[0], f, c[3].clone())
@@ -491,7 +491,7 @@ fn with_nary_fn_o(monad: Obj, reader: Obj, wr: Obj, x: Obj) -> Obj {
             vec![c[2].clone(), e.into_obj(), c[3].clone()],
             |c, p| {
                 let e = Expr::from_obj(c[1].clone());
-                let new_pos = lean_calls::lean::sub_expr::push_nary_fn(
+                let new_pos = slean_data::vocab::sub_expr::push_nary_fn(
                     &lean_calls::lean::expr::get_app_num_args(&e),
                     &Nat::from_obj(p),
                 );
@@ -508,13 +508,13 @@ fn with_nary_arg_o(monad: Obj, reader: Obj, wr: Obj, arg_idx: Nat, x: Obj) -> Ob
     let ge = get_expr(&monad, &reader);
     let caps = vec![monad.clone(), reader, wr, arg_idx.into_obj(), x];
     bind(&monad, ge, caps, |c, e| {
-        let args = lean_calls::lean::expr::get_app_args(Expr::from_obj(e));
+        let args = slean_data::vocab::expr::get_app_args(Expr::from_obj(e));
         let gp = get_pos(&c[0], &c[1]);
         let caps = vec![c[2].clone(), args.into_obj(), c[3].clone(), c[4].clone()];
         bind(&c[0], gp, caps, |c, p| {
             let args = LArray::<Expr>::cast_ref(&c[1]);
             let arg_idx = Nat::from_obj(c[2].clone());
-            let new_pos = lean_calls::lean::sub_expr::push_nary_arg(
+            let new_pos = slean_data::vocab::sub_expr::push_nary_arg(
                 &Nat::from_u64(args.len() as u64),
                 &arg_idx,
                 &Nat::from_obj(p),
@@ -545,12 +545,12 @@ fn next_extra_pos_o(monad: Obj, state: Obj) -> Obj {
         vec![monad.clone(), state.clone()],
         |c, iter| {
             let iter = HoleIterator::from_obj(iter);
-            let pos = lean_calls::lean::pretty_printer::delaborator::sub_expr::to_pos(&iter);
+            let pos = crate::delab_consts::hole_iterator_to_pos(&iter);
             let st = MonadStateOf::<Obj>::cast_ref(&c[1]);
             // `modifyThe HoleIterator HoleIterator.next`: `modifyGet fun s => ((), s.next)`
             let f = Closure::from_fn_with(Vec::new(), 1, |_, mut args| {
                 let s = HoleIterator::from_obj(args.remove(0));
-                let next = lean_calls::lean::pretty_printer::delaborator::sub_expr::next(s);
+                let next = crate::delab_basic::entries::hole_iterator_next(s);
                 lean_types::Prod::<Obj, HoleIterator>::new(Obj::boxed(0), next).into_obj()
             });
             let modify = Closure::cast_ref(st.modify_get()).apply2(Obj::boxed(0), f.into_obj());

@@ -65,7 +65,7 @@ pub fn pp_category(m: &mut CoreM<'_>, cat_name: Name, stx: Syntax) -> Result<For
     use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
     let opts = m.ctx().to_cold().options().clone();
     let st = NameSanitizerState::mk(opts, raw::empty(), raw::empty());
-    let r = lean_calls::lean::hygiene::sanitize_syntax(stx, st);
+    let r = slean_env::hygiene::sanitize_syntax(stx, st);
     // `StateM.run'`: the result, the final state dropped
     let stx = Syntax::from_obj(
         lean_types::containers::Prod::<Obj, Obj>::from_obj(r)
@@ -121,7 +121,7 @@ lean_obj::import! {
 fn checked_options_meta(
     m: &lean_types::monad::MetaM<'_>,
 ) -> lean_types::lean::data::options::Options {
-    lean_calls::lean::core_m::checked_options(m.inner().ctx())
+    slean_env::core_m_ops::checked_options(m.inner().ctx())
 }
 
 /// `(← getLCtx).sanitizeNames.run' { options := (← getOptions) }`.
@@ -224,7 +224,7 @@ pub fn pp_const_name_with_infos(
         .raw()
         .clone();
     let st = NameSanitizerState::mk(checked_options_meta(m), raw::empty(), raw::empty());
-    let r = lean_calls::lean::hygiene::sanitize_syntax(stx, st);
+    let r = slean_env::hygiene::sanitize_syntax(stx, st);
     let stx = Syntax::from_obj(
         lean_types::containers::Prod::<Obj, Obj>::from_obj(r)
             .fst()
@@ -401,21 +401,20 @@ pub fn maybe_prepend_expr_sizes_native(
 ) -> Result<Format, Exception> {
     use lean_types::init::data::format::basic::FormatApi;
     let opts = checked_options_meta(m);
-    if !lean_calls::lean::data::options::options_get_bool(&opts, &cat(&["pp", "exprSizes"]), false)
-    {
+    if !slean_data::data::options::get_bool(&opts, &cat(&["pp", "exprSizes"]), false) {
         return Ok(f);
     }
     let io_err = |m: &lean_types::monad::MetaM<'_>,
                   err: lean_types::init::system::io_error::Error| {
         use lean_types::lean::core_m::ContextApi as _;
-        let msg = lean_calls::lean::message::string_to_message_data(
+        let msg = slean_data::vocab::message_format::string_to_message_data_port(
             lean_calls::init::system::io_error::to_string(err),
         );
         Exception::error(m.inner().ctx().r#ref().clone(), msg)
     };
     let n1 = expr_num_objs(&e).map_err(|err| io_err(m, err))?;
     let n2 = expr_num_objs(&share_common_quick(e.clone())).map_err(|err| io_err(m, err))?;
-    let size = lean_calls::lean::expr::size_without_sharing(&e);
+    let size = slean_data::vocab::expr3::size_without_sharing(&e);
     let t = |s: &str| Format::text(lean_obj::LString::new(s));
     let n = |k: &lean_obj::Nat| Format::text(lean_calls::init::data::repr::repr_fast(k.clone()));
     let out = Format::append(t("[size "), n(&size));
@@ -438,7 +437,7 @@ pub fn pp_module(m: &mut CoreM<'_>, stx: TSyntax) -> Result<Format, Exception> {
 /// `MessageData.ofFormatWithInfosM fmt`: a lazy message running `fmt` when rendered.
 pub fn of_format_with_infos_m(fmt: Obj) -> MessageData {
     use lean_obj::Value as _;
-    lean_calls::lean::message::lazy(
+    slean_data::vocab::message_format::message_lazy(
         of_format_with_infos_m_lam_0(fmt).into_obj(),
         of_format_with_infos_m_lam_1().into_obj(),
         of_format_with_infos_m_lam_2().into_obj(),
@@ -453,12 +452,13 @@ pub fn of_const(e: Expr) -> MessageData {
     if !lean_calls::lean::expr::is_const(&e) {
         use lean_types::init::data::format::basic::FormatApi;
         let header = MessageData::compose(
-            lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(
+            slean_data::vocab::message_format::string_to_message_data_port(lean_obj::LString::new(
                 "[Error pretty printing: expression not a constant]",
             )),
-            lean_calls::lean::message::of_format(Format::line()),
+            slean_data::vocab::message::message_of_format(Format::line()),
         );
-        let default = MessageData::compose(header, lean_calls::lean::message::of_expr(e));
+        let default =
+            MessageData::compose(header, slean_data::vocab::message_format::of_expr_port(e));
         let msg = mk_panic_message_with_decl(
             lean_obj::LString::new("Lean.PrettyPrinter"),
             lean_obj::LString::new("Lean.MessageData.ofConst"),
@@ -484,7 +484,7 @@ pub fn of_const(e: Expr) -> MessageData {
 /// `MessageData.signature c`: a lazy message rendering `ppSignature c`.
 pub fn signature(c: Name) -> MessageData {
     use lean_obj::Value as _;
-    lean_calls::lean::message::lazy(
+    slean_data::vocab::message_format::message_lazy(
         signature_lam_0(c).into_obj(),
         of_format_with_infos_m_lam_1().into_obj(),
         of_format_with_infos_m_lam_2().into_obj(),
@@ -534,7 +534,7 @@ pub mod entries_basic {
         lean_types::lean::internal_exception_id::InternalExceptionId,
         lean_types::init::system::io_error::Error,
     > {
-        lean_calls::lean::internal_exception_id::register_internal_exception_id(Name::str(
+        slean_env::internal_exception_id::register_internal_exception_id(Name::str(
             Name::anonymous(),
             lean_obj::LString::new("backtrackFormatter"),
         ))
@@ -586,18 +586,21 @@ pub mod entries_basic {
                 .field(1)
                 .clone(),
         );
-        let s =
-            |t: &str| lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(t));
+        let s = |t: &str| {
+            slean_data::vocab::message_format::string_to_message_data_port(lean_obj::LString::new(
+                t,
+            ))
+        };
         let msg = MessageData::compose(
             MessageData::compose(
                 MessageData::compose(
                     MessageData::compose(
                         s("no declaration of attribute ["),
-                        lean_calls::lean::message::of_name(attr_name),
+                        slean_data::vocab::message::message_of_name(attr_name),
                     ),
                     s("] found for `"),
                 ),
-                lean_calls::lean::message::of_name(k),
+                slean_data::vocab::message::message_of_name(k),
             ),
             s("`"),
         );
@@ -620,12 +623,12 @@ pub mod lazy_lams {
     }
 
     fn str_msg(s: &str) -> MessageData {
-        lean_calls::lean::message::string_to_message_data(LString::new(s))
+        slean_data::vocab::message_format::string_to_message_data_port(LString::new(s))
     }
 
     /// `toMessageData (ex : IO.Error)`: `MessageData.ofFormat (format ex)`, its `toString` as text.
     fn io_error_msg(e: lean_types::init::system::io_error::Error) -> MessageData {
-        lean_calls::lean::message::of_format(Format::text(
+        slean_data::vocab::message::message_of_format(Format::text(
             lean_calls::init::system::io_error::to_string(e),
         ))
     }
@@ -656,7 +659,7 @@ pub mod lazy_lams {
     /// `ofFormatWithInfosM._lam_2`: `MessageData.lazy`'s default `onMissingContext`, `fun _ =>
     /// pure (.ofFormat "(invalid MessageData.lazy, missing context)")`.
     pub fn of_format_with_infos_m_lam_2(_x: Obj) -> Obj {
-        lean_calls::lean::message::of_format(Format::text(LString::new(
+        slean_data::vocab::message::message_of_format(Format::text(LString::new(
             "(invalid MessageData.lazy, missing context)",
         )))
         .into_obj()
@@ -683,11 +686,11 @@ pub mod lazy_lams {
                             ),
                             str_msg("]"),
                         ),
-                        lean_calls::lean::message::of_format(Format::line()),
+                        slean_data::vocab::message::message_of_format(Format::line()),
                     ),
-                    lean_calls::lean::message::of_name(lean_types::init::prelude::Name::from_obj(
-                        c,
-                    )),
+                    slean_data::vocab::message::message_of_name(
+                        lean_types::init::prelude::Name::from_obj(c),
+                    ),
                 )
                 .into_obj()
             }

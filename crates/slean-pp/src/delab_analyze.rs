@@ -58,14 +58,14 @@ pub fn is_id_like(arg: &Expr) -> bool {
 /// `isStructureInstance e`: a constructor application of a structure.
 pub fn is_structure_instance(m: &mut MetaM<'_>, e: &Expr) -> R<bool> {
     use lean_types::lean::declaration::ConstructorValApi;
-    let s = lean_calls::lean::meta::ctor_recognizer::is_constructor_app_q(m, e.clone())?;
+    let s = slean_meta::dec_level::exports::is_constructor_app_q(m, e.clone())?;
     Ok(match s.get() {
         Some(s) => {
             let env = m.inner().with_state(|st| {
                 use lean_types::lean::core_m::StateApi as _;
                 st.env().clone()
             });
-            lean_calls::lean::structure::is_structure(env, s.induct().clone())
+            slean_env::structure::is_structure(env, s.induct().clone())
         }
         None => false,
     })
@@ -153,7 +153,7 @@ pub fn has_mvar_at_curr_depth(m: &MetaM<'_>, e: &Expr) -> bool {
     let depth = mctx.depth().clone();
     exists_mvar(
         e,
-        &|id| match lean_calls::lean::metavar_context::find_decl_q(&mctx, id).get() {
+        &|id| match slean_data::vocab::metavar_context::find_decl_q(&mctx, id).get() {
             Some(d) => *d.depth() == depth,
             None => false,
         },
@@ -167,7 +167,7 @@ pub fn has_level_mvar_at_curr_depth(m: &MetaM<'_>, e: &Expr) -> bool {
     let mctx = m.with_state(|s| s.mctx().clone());
     let depth = mctx.depth().clone();
     exists_level_mvar(e, &|id| {
-        lean_calls::lean::metavar_context::find_level_depth_q(&mctx, id).get() == Some(&depth)
+        slean_data::vocab::metavar_context::find_level_depth_q(&mctx, id).get() == Some(&depth)
     })
 }
 
@@ -255,7 +255,7 @@ pub fn name_not_roundtrippable(n: &Name) -> bool {
 pub fn mvar_name(m: &mut MetaM<'_>, mvar: &Expr) -> R<Name> {
     use lean_types::lean::metavar_context::MetavarDeclApi;
     let id = lean_calls::lean::expr::mvar_id_bang(mvar);
-    let decl = lean_calls::lean::meta::basic::m_var_id_get_decl(m, id)?;
+    let decl = slean_meta::meta_basic::exports::mvar_id_get_decl(m, id)?;
     Ok(decl.user_name().clone())
 }
 
@@ -453,7 +453,7 @@ impl ACtx {
 }
 
 fn analyze_opts(m: &MetaM<'_>) -> Options {
-    lean_calls::lean::core_m::checked_options(m.inner().ctx())
+    slean_env::core_m_ops::checked_options(m.inner().ctx())
 }
 
 mod tda_opts {
@@ -476,7 +476,7 @@ pub fn replace_lps_with_vars(m: &mut MetaM<'_>, e: Expr) -> R<Expr> {
     if !e.has_level_param() {
         return Ok(e);
     }
-    let st = lean_calls::lean::util::collect_level_params::collect_level_params(
+    let st = slean_data::util::collect_level_params::collect_level_params(
         LpState::mk(
             lean_containers::hash_set::HashSetExt::empty(),
             lean_containers::hash_set::HashSetExt::empty(),
@@ -515,7 +515,7 @@ pub fn replace_lps_with_vars(m: &mut MetaM<'_>, e: Expr) -> R<Expr> {
             None => lean_types::Option::<Level>::none().into_obj(),
         }
     });
-    Ok(lean_calls::lean::util::replace_level::replace_level(
+    Ok(slean_data::util::replace_level::replace_level(
         f.into_obj(),
         e,
     ))
@@ -571,7 +571,7 @@ fn inspect_out_params(m: &mut MetaM<'_>, st: &mut AState, arg: &Expr, mvar: &Exp
             ) => (fd.clone(), fb.clone(), mb.clone()),
             _ => return Ok(()),
         };
-        if lean_calls::lean::expr::is_out_param(&fd) {
+        if slean_data::vocab::expr2::is_out_param(&fd) {
             try_unify(m, st, get_bang(&args, i), get_bang(&mvars, i))?;
         }
         f_type = lean_calls::lean::expr::instantiate1(&fb, &get_bang(&args, i));
@@ -608,8 +608,12 @@ fn is_trivial_bottom_up(m: &MetaM<'_>, e: &Expr) -> bool {
 /// `forallMetaBoundedTelescope fType n`: the metavariables, their binder infos and the result type.
 fn forall_meta_bounded(m: &mut MetaM<'_>, f_type: Expr, n: usize) -> R<(Vec<Expr>, Vec<u8>, Expr)> {
     use lean_types::ProdApi;
-    let r =
-        lean_calls::lean::meta::basic::forall_meta_bounded_telescope(m, f_type, Nat::small(n), 0)?;
+    let r = slean_meta::meta_telescope::exports::forall_meta_bounded_telescope(
+        m,
+        f_type,
+        Nat::small(n),
+        lean_types::lean::metavar_context::MetavarKind::from_repr(0),
+    )?;
     let mvars: Vec<Expr> = r.fst().iter().cloned().collect();
     let rest = r.snd();
     let binfos: Vec<u8> = rest.fst().iter().map(|b| b.get() as u8).collect();
@@ -690,7 +694,7 @@ fn annotate_bool_at(m: &mut MetaM<'_>, st: &mut AState, n: Name, pos: &Nat) -> R
         .get(nat_cmp, pos)
         .cloned()
         .unwrap_or_else(|| lean_calls::lean::data::options::EMPTY.get().clone());
-    let opts = lean_calls::lean::data::options::insert(opts, n.clone(), DataValue::of_bool(true));
+    let opts = slean_data::data::options::insert(opts, n.clone(), DataValue::of_bool(true));
     let cls = name(&["pp", "analyze", "annotate"]);
     let text = format!(
         "{} {}",
@@ -1088,7 +1092,7 @@ fn analyze_app_staged_core(
             }
         }
     }
-    let _ = lean_calls::lean::meta::basic::process_postponed(m, true, false)?;
+    let _ = slean_meta::meta_basic::exports::process_postponed(m, true, false)?;
     // applyFunBinderHeuristic
     for i in 0..n {
         if bi(app, i) == Some(BI_DEFAULT) {
@@ -1278,7 +1282,7 @@ pub fn top_down_analyze(m: &mut MetaM<'_>, e: Expr) -> R<Annotations> {
         m,
         &cls,
         slean_core::rt::trace::default_trace_result,
-        move |_, _| Ok(lean_calls::lean::message::of_expr(e_msg)),
+        move |_, _| Ok(slean_data::vocab::message_format::of_expr_port(e_msg)),
         |m| {
             // `withConfig Elab.Term.setElabConfig` (Lean/Elab/Config.lean)
             let cfg = m
@@ -1313,7 +1317,7 @@ pub fn top_down_analyze(m: &mut MetaM<'_>, e: Expr) -> R<Annotations> {
                         slean_core::rt::trace::trace(m, &cls, move || {
                             lean_types::lean::message::MessageData::compose(
                                 slean_core::rt::message::of_str("failed "),
-                                lean_calls::lean::exception::to_message_data(ex),
+                                slean_env::exception::to_message_data(ex),
                             )
                         })?;
                         Ok(Annotations::empty())

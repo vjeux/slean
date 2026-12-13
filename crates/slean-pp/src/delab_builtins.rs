@@ -89,9 +89,13 @@ pub fn maybe_add_block_implicit(
     ident_like: Syntax,
 ) -> Result<Syntax, Exception> {
     let opts = crate::delab_basic::get_options_at_curr_pos(m)?;
-    if lean_calls::lean::pretty_printer::delaborator::top_down_analyze::get_pp_analysis_block_implicit(&opts) {
+    if crate::delab_options::get_pp_analysis_block_implicit(&opts) {
         let info = ref_info(m);
-        Ok(node(&info, term_kind("explicit"), vec![atom(&info, "@"), ident_like]))
+        Ok(node(
+            &info,
+            term_kind("explicit"),
+            vec![atom(&info, "@"), ident_like],
+        ))
     } else {
         Ok(ident_like)
     }
@@ -107,7 +111,7 @@ pub fn delab_fvar(m: &mut DelabM<'_>) -> Result<TSyntax, Exception> {
     lean_obj::except::try_catch(
         m,
         |m| {
-            let decl = lean_calls::lean::meta::basic::f_var_id_get_decl(m.inner_mut(), fvar_id)?;
+            let decl = slean_meta::meta_basic::exports::fvar_id_get_decl(m.inner_mut(), fvar_id)?;
             let id = lean_calls::init::meta::defs::lean_mk_ident(
                 lean_calls::lean::local_context::user_name(&decl),
             );
@@ -162,13 +166,11 @@ pub fn delab_sort(m: &mut DelabM<'_>) -> Result<TSyntax, Exception> {
         _ => {}
     }
     let max_prec = Nat::small(1024);
-    let (kw, kind, lvl) = match lean_calls::lean::level::dec(&l).get() {
+    let (kw, kind, lvl) = match slean_data::vocab::level::dec(&l).get() {
         Some(l2) => ("Type", "type", l2.clone()),
         None => ("Sort", "sort", l.clone()),
     };
-    let ls = lean_calls::lean::pretty_printer::delaborator::basic::delaborator_delab_level(
-        m, lvl, &max_prec,
-    )?;
+    let ls = crate::delab_basic::entries5::delab_level(m, lvl, &max_prec)?;
     let info = ref_info(m);
     let arg = node(
         &info,
@@ -591,10 +593,7 @@ pub fn should_show_motive(
     }
     // `returnsPi` stays compiled: its `lambdaTelescope` advances the name generator
     if crate::delab_options::get_pp_motives_pi(opts)
-        && lean_calls::lean::pretty_printer::delaborator::top_down_analyze::returns_pi(
-            m,
-            motive.clone(),
-        )?
+        && crate::delab_analyze::returns_pi(m, motive.clone())?
     {
         return Ok(true);
     }
@@ -613,7 +612,7 @@ pub fn app_field_notation_candidate_q(
     let opts = crate::delab_basic::get_options_at_curr_pos(m)?;
     let generalized = crate::delab_options::get_pp_field_notation_generalized(&opts);
     let f = lean_calls::lean::expr::get_app_fn(&e);
-    let args: Vec<Expr> = lean_calls::lean::expr::get_app_args(e.clone())
+    let args: Vec<Expr> = slean_data::vocab::expr::get_app_args(e.clone())
         .iter()
         .cloned()
         .collect();
@@ -631,7 +630,7 @@ pub fn app_field_notation_candidate_q(
     if idx >= n {
         return Ok(None);
     }
-    let obj = lean_calls::lean::expr::get_arg_bang(&e, &idx, &n);
+    let obj = slean_data::vocab::expr_odb::more_entries::get_arg_bang(&e, &idx, &n);
     if lean_calls::lean::expr::is_raw_nat_lit(&obj)
         || lean_calls::lean::expr::is_app_of_arity(&obj, &name(&["OfNat", "ofNat"]), Nat::small(3))
         || lean_calls::lean::expr::is_app_of_arity(
@@ -695,7 +694,7 @@ pub fn delab_delayed_assigned_mvar(m: &mut DelabM<'_>) -> Result<TSyntax, Except
     use lean_types::lean::meta::basic::StateApi as _;
     let mctx = m.inner().with_state(|s| s.mctx().clone());
     let Some(decl) =
-        lean_calls::lean::metavar_context::get_delayed_m_var_assignment_core_q(&mctx, &mvar_id)
+        slean_data::vocab::metavar_context::get_delayed_mvar_assignment_core_q(&mctx, &mvar_id)
             .get()
             .cloned()
     else {
@@ -923,7 +922,8 @@ pub fn delab_div_rat_core(m: &mut DelabM<'_>, show_type: bool) -> RS {
         return failure(m);
     }
     let n = lean_calls::lean::expr::get_app_num_args(&e);
-    let arg = |i: usize| lean_calls::lean::expr::get_arg_bang(&e, &Nat::small(i), &n);
+    let arg =
+        |i: usize| slean_data::vocab::expr_odb::more_entries::get_arg_bang(&e, &Nat::small(i), &n);
     if !lean_calls::lean::expr::eqv(&arg(0), &arg(1)) {
         return failure(m);
     }
@@ -1000,7 +1000,9 @@ pub fn delab_of_scientific(m: &mut DelabM<'_>) -> RS {
         if n != Nat::small(5) {
             return failure(m);
         }
-        let arg = |i: usize| lean_calls::lean::expr::get_arg_bang(&expr, &Nat::small(i), &n);
+        let arg = |i: usize| {
+            slean_data::vocab::expr_odb::more_entries::get_arg_bang(&expr, &Nat::small(i), &n)
+        };
         let nat_lit = |e: Expr| match e.view() {
             ExprView::Lit { a0 } => match a0.view() {
                 LiteralView::NatVal { val } => Some(val.clone()),
@@ -1237,7 +1239,7 @@ pub fn coe_delaborator(m: &mut DelabM<'_>) -> RS {
     };
     let decl_name = decl_name.clone();
     let Some(info) =
-        lean_calls::lean::meta::coe_attr::get_coe_fn_info_q(m.inner_mut().inner_mut(), &decl_name)?
+        slean_meta::coe_attr::exports::get_coe_fn_info_q(m.inner_mut().inner_mut(), &decl_name)?
             .get()
             .cloned()
     else {
@@ -1282,7 +1284,7 @@ pub fn delab_lazy_binop(
                 name(&["Unit", "unit"]),
                 lean_types::List::from_vec(vec![]),
             );
-            let b = lean_calls::lean::expr::beta(get_expr(m), LArray::from_vec(vec![unit]));
+            let b = slean_data::vocab::expr2::beta(get_expr(m), LArray::from_vec(vec![unit]));
             // `pushBindingBody`: child 1
             let pos = crate::delab_basic::get_pos(m)
                 .mul(&Nat::small(4))
@@ -1422,7 +1424,7 @@ pub fn delab_range(m: &mut DelabM<'_>) -> RS {
         return failure(m);
     }
     let is = |m: &DelabM<'_>, v: usize| {
-        lean_calls::lean::expr::nat_q(get_expr(m)).get() == Some(&Nat::small(v))
+        slean_data::vocab::expr2::nat_q(get_expr(m)).get() == Some(&Nat::small(v))
     };
     let start = with_nary_arg(m, 0, |m| {
         if is(m, 0) {
@@ -1578,7 +1580,7 @@ pub fn delab_name_mk_str(m: &mut DelabM<'_>) -> RS {
     if !opt(m, crate::delab_options::get_pp_notation)? {
         return failure(m);
     }
-    match lean_calls::lean::util::recognizers::name_q(get_expr(m)).get() {
+    match slean_data::util::recognizers::name_q(get_expr(m)).get() {
         Some(n) => Ok(TSyntax::mk(quoted_name(n))),
         None => failure(m),
     }
@@ -1602,7 +1604,7 @@ pub fn delab_sorry(m: &mut DelabM<'_>) -> RS {
         return failure(m);
     }
     let sorry_source = opt(m, crate::delab_options::get_pp_sorry_source)?;
-    let Some(view) = lean_calls::lean::meta::sorry::is_labeled_sorry_q(&get_expr(m))
+    let Some(view) = slean_meta::sorry::exports::is_labeled_sorry_q(&get_expr(m))
         .get()
         .cloned()
     else {
@@ -1797,10 +1799,10 @@ fn get_param_kinds_core(
             // `failure`, caught as an ordinary exception
             return Ok(Vec::new());
         };
-        let def_val = lean_calls::lean::expr::get_opt_param_default_q(binder_type)
+        let def_val = slean_data::vocab::expr2::get_opt_param_default_q(binder_type)
             .get()
             .map(|d| rev(d, j, i));
-        let auto = lean_calls::lean::expr::is_auto_param(binder_type);
+        let auto = slean_data::vocab::expr2::is_auto_param(binder_type);
         result.push(param_kind(binder_name.clone(), binder_info, def_val, auto));
         let b = body.clone();
         fn_type = b;
@@ -1809,16 +1811,16 @@ fn get_param_kinds_core(
     m.forall_telescope_reducing(fn_type, false, false, |m, xs, _| {
         for x in xs {
             let fvar_id = lean_calls::lean::expr::fvar_id_bang(x);
-            let l = lean_calls::lean::meta::basic::f_var_id_get_decl(m, fvar_id)?;
+            let l = slean_meta::meta_basic::exports::fvar_id_get_decl(m, fvar_id)?;
             let ty = lean_calls::lean::local_context::r_type(&l);
             let bi = BinderInfo::from_repr(lean_calls::lean::local_context::binder_info(&l));
             result.push(param_kind(
                 lean_calls::lean::local_context::user_name(&l),
                 bi,
-                lean_calls::lean::expr::get_opt_param_default_q(&ty)
+                slean_data::vocab::expr2::get_opt_param_default_q(&ty)
                     .get()
                     .cloned(),
-                lean_calls::lean::expr::is_auto_param(&ty),
+                slean_data::vocab::expr2::is_auto_param(&ty),
             ));
         }
         Ok(result)
@@ -2186,7 +2188,7 @@ fn delab_forall_binders_with(
         let dom = lean_calls::lean::expr::binding_domain_bang(&e);
         let dom_prop = lean_obj::except::try_catch(
             m,
-            |m| lean_calls::lean::meta::infer_type::is_prop(m.inner_mut(), dom),
+            |m| slean_meta::infer_type::exports::is_prop(m.inner_mut(), dom),
             |_, _| Ok(false),
         )?;
         dep = !dom_prop;
@@ -2371,7 +2373,7 @@ pub fn delab_forall(m: &mut DelabM<'_>) -> RS {
     let e = get_expr(m);
     let prop = lean_obj::except::try_catch(
         m,
-        |m| lean_calls::lean::meta::infer_type::is_prop(m.inner_mut(), e),
+        |m| slean_meta::infer_type::exports::is_prop(m.inner_mut(), e),
         |_, _| Ok(false),
     )?;
     delab_forall_binders(m, prop, Vec::new(), false)
@@ -2521,7 +2523,7 @@ fn lam_group(
                 let named = dep
                     && cur_names.iter().any(|n| {
                         let id = lean_calls::init::meta::defs::get_id(&TSyntax::mk(n.clone()));
-                        lean_calls::lean::syntax::has_ident(&id, &body)
+                        slean_data::vocab::syntax::has_ident(&id, &body)
                     });
                 let t = with_binding_domain(m, delab)?;
                 let id = if named {
@@ -2572,7 +2574,7 @@ fn delab_lam_binders(
         let avoid = all_names.clone();
         with_binding_body_unused_name(m, false, &avoid, move |m, n| {
             let id = lean_calls::init::meta::defs::get_id(&n);
-            let all = lean_calls::lean::data::name_map::basic::name_set_insert(all_names, id);
+            let all = slean_data::data::name_map::basic::name_set_insert(all_names, id);
             let mut names = cur_names;
             names.push(n.raw().clone());
             delab_lam_binders(m, all, names, dep, pp_types)
@@ -2581,7 +2583,7 @@ fn delab_lam_binders(
         let avoid = all_names.clone();
         let (cur2, stx) = with_binding_body_unused_name(m, false, &avoid, move |m, n| {
             let id = lean_calls::init::meta::defs::get_id(&n);
-            let all = lean_calls::lean::data::name_map::basic::name_set_insert(all_names, id);
+            let all = slean_data::data::name_map::basic::name_set_insert(all_names, id);
             let mut names = cur_names;
             names.push(n.raw().clone());
             // `delabBody allNames'`
@@ -2710,7 +2712,7 @@ pub fn delab_m_data(m: &mut DelabM<'_>) -> RS {
         ));
         return crate::delab_basic::annotate_cur_pos(m, stx);
     }
-    if lean_calls::lean::expr::inaccessible_q(&e).get().is_some() {
+    if slean_data::vocab::expr3::inaccessible_q(&e).get().is_some() {
         let s = with_mdata_expr(m, delab)?;
         if m.ctx().in_pattern() {
             let info = ref_info(m);
@@ -2722,7 +2724,7 @@ pub fn delab_m_data(m: &mut DelabM<'_>) -> RS {
         }
         return Ok(s);
     }
-    if lean_calls::lean::expr::is_lhs_goal_q(&e).get().is_some() {
+    if slean_data::vocab::expr3::is_lhs_goal_q(&e).get().is_some() {
         return with_mdata_expr(m, |m| with_app_fn(m, |m| with_app_arg(m, delab)));
     }
     with_mdata_options(m, delab)
@@ -2812,7 +2814,7 @@ pub fn delab_do_elems(m: &mut DelabM<'_>) -> Result<Vec<Syntax>, Exception> {
     let e = get_expr(m);
     if lean_calls::lean::expr::is_app_of_arity(&e, &name(&["Bind", "bind"]), Nat::small(6)) {
         let n = lean_calls::lean::expr::get_app_num_args(&e);
-        let alpha = lean_calls::lean::expr::get_arg_bang(&e, &Nat::small(2), &n);
+        let alpha = slean_data::vocab::expr_odb::more_entries::get_arg_bang(&e, &Nat::small(2), &n);
         let ma = with_app_fn(m, |m| with_app_arg(m, delab))?;
         return with_app_arg(m, move |m| {
             let cur = get_expr(m);
@@ -3459,7 +3461,7 @@ pub fn delab_app_explicit_core(
     use crate::delab_basic::{annotate_term_info, delab, with_bounded_app_fn};
     use lean_types::lean::pretty_printer::delaborator::builtins::ParamKindApi;
     let e = get_expr(m);
-    let f = lean_calls::lean::expr::get_bounded_app_fn(Nat::small(num_args), &e);
+    let f = slean_data::vocab::expr::get_bounded_app_fn(Nat::small(num_args), &e);
     let insert_explicit = needs_explicit(&f, num_args, kinds);
     let field_notation = field_notation
         && !insert_explicit
@@ -3629,7 +3631,7 @@ fn try_app_unexpanders(m: &mut DelabM<'_>, fn_stx: &TSyntax, args: &[AppArg]) ->
     let c = decl_name.clone();
     let env = crate::delab_basic::env(m);
     let attr = lean_calls::lean::pretty_printer::delaborator::basic::APP_UNEXPANDER_ATTRIBUTE.get();
-    let fs: Vec<Obj> = lean_calls::lean::keyed_decls_attribute::get_values(attr, env, &c)
+    let fs: Vec<Obj> = slean_env::keyed_decls_attribute::get_values(attr, env, &c)
         .iter()
         .cloned()
         .collect();
@@ -3789,8 +3791,8 @@ pub fn delab_app_core(
         Ok(TSyntax::from_obj(r))
     };
     let e = get_expr(m);
-    let f = lean_calls::lean::expr::get_bounded_app_fn(Nat::small(max_args), &e);
-    let args: Vec<Expr> = lean_calls::lean::expr::get_bounded_app_args(Nat::small(max_args), e)
+    let f = slean_data::vocab::expr::get_bounded_app_fn(Nat::small(max_args), &e);
+    let args: Vec<Expr> = slean_data::vocab::expr::get_bounded_app_args(Nat::small(max_args), e)
         .iter()
         .cloned()
         .collect();
@@ -3953,7 +3955,7 @@ fn instantiate_struct_default_value_fn_q(
     let cinfo = slean_core::rt::monad_env::get_const_info(m.inner_mut(), default_fn)?;
     let us = match levels.get() {
         Some(us) => us.clone(),
-        None => lean_calls::lean::meta::basic::mk_fresh_level_m_vars_for(m.inner_mut(), &cinfo)?,
+        None => slean_meta::meta_basic::exports::mk_fresh_level_mvars_for(m.inner_mut(), &cinfo)?,
     };
     let n_params = lean_calls::lean::declaration::level_params(&cinfo)
         .iter()
@@ -3996,7 +3998,7 @@ fn instantiate_struct_default_value_fn_q(
         // without levels, unification solves the universe metavariables
         if levels.get().is_none() {
             let pty = lean_calls::lean::meta::basic::infer_type(m.inner_mut(), param.clone())?;
-            if !lean_calls::lean::meta::basic::is_expr_def_eq(m.inner_mut(), pty, t)? {
+            if !slean_meta::meta_basic::exports::is_expr_def_eq(m.inner_mut(), pty, t)? {
                 return none();
             }
         }
@@ -4020,7 +4022,7 @@ fn instantiate_struct_default_value_fn_q(
                     return none();
                 };
                 let vty = lean_calls::lean::meta::basic::infer_type(m.inner_mut(), v.clone())?;
-                if !lean_calls::lean::meta::basic::is_expr_def_eq(m.inner_mut(), vty, d)? {
+                if !slean_meta::meta_basic::exports::is_expr_def_eq(m.inner_mut(), vty, d)? {
                     return none();
                 }
                 used = used.insert(lean_containers::name::quick_cmp, n);
@@ -4028,13 +4030,13 @@ fn instantiate_struct_default_value_fn_q(
             }
             _ => {
                 // `let_expr id _ a := e | return some (usedFields, e)`
-                let c = lean_calls::lean::expr::cleanup_annotations(val.clone());
+                let c = slean_data::vocab::expr2::cleanup_annotations(val.clone());
                 let mut result = val.clone();
                 if let ExprView::App { arg, .. } = c.view() {
-                    let f = lean_calls::lean::expr::app_fn_cleanup(c.clone());
+                    let f = slean_data::vocab::expr::app_fn_cleanup(c.clone());
                     if matches!(f.view(), ExprView::App { .. })
                         && lean_calls::lean::expr::is_const_of(
-                            &lean_calls::lean::expr::app_fn_cleanup(f.clone()),
+                            &slean_data::vocab::expr::app_fn_cleanup(f.clone()),
                             N_ID_FN.get(),
                         )
                     {
@@ -4123,7 +4125,7 @@ fn collect_struct_fields(
     let env = crate::delab_basic::env(m);
     let induct = s.induct().clone();
     let field_names: Vec<Name> =
-        lean_calls::lean::structure::get_structure_fields(env.clone(), induct.clone())
+        slean_env::structure::get_structure_fields(env.clone(), induct.clone())
             .iter()
             .cloned()
             .collect();
@@ -4134,13 +4136,11 @@ fn collect_struct_fields(
                   (i, mut fv, mut fs): (usize, Vec<(Name, Expr)>, Vec<Syntax>)| {
         let field_name = field_names.get(i).cloned().unwrap_or_else(Name::anonymous);
         let env = crate::delab_basic::env(m);
-        let Some(field_info) = lean_calls::lean::structure::get_field_info_q(
-            env.clone(),
-            induct.clone(),
-            field_name.clone(),
-        )
-        .get()
-        .cloned() else {
+        let Some(field_info) =
+            slean_env::structure::get_field_info_q(env.clone(), induct.clone(), field_name.clone())
+                .get()
+                .cloned()
+        else {
             return lean_calls::lean::pretty_printer::delaborator::basic::failure::<Obj>(m)
                 .map(|_| (i, fv, fs));
         };
@@ -4148,11 +4148,9 @@ fn collect_struct_fields(
         insert_field_value(&mut fv, field_name.clone(), e.clone());
         if let Some(parent) = field_info.subobject_q().get() {
             if opt(m, crate::delab_options::get_pp_structure_instances_flatten)? {
-                if let Some(s2) = lean_calls::lean::meta::ctor_recognizer::is_constructor_app_q(
-                    m.inner_mut(),
-                    e.clone(),
-                )?
-                .get()
+                if let Some(s2) =
+                    slean_meta::dec_level::exports::is_constructor_app_q(m.inner_mut(), e.clone())?
+                        .get()
                 {
                     if s2.induct() == parent {
                         let s2 = s2.clone();
@@ -4165,7 +4163,7 @@ fn collect_struct_fields(
         }
         let in_pattern = m.ctx().in_pattern();
         if !(in_pattern || opt(m, crate::delab_options::get_pp_structure_instances_defaults)?) {
-            let def_fn = lean_calls::lean::structure::get_effective_default_fn_for_field_q(
+            let def_fn = slean_env::structure::get_effective_default_fn_for_field_q(
                 env.clone(),
                 struct_name.clone(),
                 field_name.clone(),
@@ -4244,15 +4242,14 @@ pub fn delab_structure_instance(m: &mut DelabM<'_>) -> RS {
     use slean_meta::basic::MetaOps;
     let env = crate::delab_basic::env(m);
     let e = get_expr(m);
-    let Some(s) =
-        lean_calls::lean::meta::ctor_recognizer::is_constructor_app_q(m.inner_mut(), e.clone())?
-            .get()
-            .cloned()
+    let Some(s) = slean_meta::dec_level::exports::is_constructor_app_q(m.inner_mut(), e.clone())?
+        .get()
+        .cloned()
     else {
         return failure(m);
     };
     let induct = s.induct().clone();
-    if !lean_calls::lean::structure::is_structure(env.clone(), induct.clone()) {
+    if !slean_env::structure::is_structure(env.clone(), induct.clone()) {
         return failure(m);
     }
     if !opt(m, crate::delab_options::get_pp_structure_instances)? {
@@ -4260,7 +4257,7 @@ pub fn delab_structure_instance(m: &mut DelabM<'_>) -> RS {
     }
     let attr = lean_calls::lean::pretty_printer::delaborator::basic::APP_UNEXPANDER_ATTRIBUTE.get();
     let cval = s.to_constant_val().clone();
-    if !lean_types::ListApi::is_nil(&lean_calls::lean::keyed_decls_attribute::get_values(
+    if !lean_types::ListApi::is_nil(&slean_env::keyed_decls_attribute::get_values(
         attr,
         env.clone(),
         cval.name(),
@@ -4289,30 +4286,47 @@ pub fn delab_structure_instance(m: &mut DelabM<'_>) -> RS {
         with_bounded_app_fn_args(m, usize::MAX, &mut xf, &mut xa)?;
     }
     let num_fields = s.num_fields().to_small().unwrap_or(usize::MAX);
-    if lean_calls::lean::pretty_printer::delaborator::attributes::has_pp_using_anonymous_constructor_attribute(env.clone(), induct.clone()) {
+    if slean_env::pp_attributes::has_pp_using_anonymous_constructor_attribute(
+        env.clone(),
+        induct.clone(),
+    ) {
         let ty = cval.r#type().clone();
         let bis: Vec<BinderInfo> = m.inner_mut().forall_telescope(ty, false, |mm, xs, _| {
             let mut v = Vec::with_capacity(xs.len());
             for x in xs {
                 let id = lean_calls::lean::expr::fvar_id_bang(x);
-                v.push(BinderInfo::from_repr(lean_calls::lean::meta::basic::get_binder_info(mm, id)?));
+                v.push(BinderInfo::from_repr(
+                    slean_meta::meta_basic::exports::fvar_id_get_binder_info(mm, id)?,
+                ));
             }
             Ok(v)
         })?;
-        if explicit && !bis.iter().skip(num_params).all(|b| *b == BinderInfo::Default) {
+        if explicit
+            && !bis
+                .iter()
+                .skip(num_params)
+                .all(|b| *b == BinderInfo::Default)
+        {
             return failure(m);
         }
         let mut xf = |_: &mut DelabM<'_>| Ok((0usize, Vec::<Syntax>::new()));
         let mut xa = |m: &mut DelabM<'_>, (i, mut args): (usize, Vec<Syntax>)| {
             if opt(m, crate::delab_options::get_pp_analysis_hole)? {
                 args.push(hole(m));
-            } else if bis.get(num_params + i).copied().unwrap_or(BinderInfo::Default) == BinderInfo::Default {
+            } else if bis
+                .get(num_params + i)
+                .copied()
+                .unwrap_or(BinderInfo::Default)
+                == BinderInfo::Default
+            {
                 args.push(delab(m)?.raw().clone());
             }
             Ok((i + 1, args))
         };
         let (_, args) = with_bounded_app_fn_args(m, num_fields, &mut xf, &mut xa)?;
-        let cond = with_type(m, |m| opt(m, crate::delab_options::get_pp_structure_instance_type))?;
+        let cond = with_type(m, |m| {
+            opt(m, crate::delab_options::get_pp_structure_instance_type)
+        })?;
         return with_type_ascription(
             m,
             move |m| {
@@ -4320,8 +4334,16 @@ pub fn delab_structure_instance(m: &mut DelabM<'_>) -> RS {
                     let info = ref_info(m);
                     // `$[$args],*` separates with `mkAtom ","` (no source information)
                     let sep = atom(&none_info(), ",");
-                    let elems: Vec<Syntax> = lean_calls::init::meta::defs::mk_sep_array(&LArray::from_vec(args), sep).iter().cloned().collect();
-                    Ok(TSyntax::mk(node(&info, term_kind("anonymousCtor"), vec![atom(&info, "⟨"), null_node(&info, elems), atom(&info, "⟩")])))
+                    let elems: Vec<Syntax> =
+                        lean_calls::init::meta::defs::mk_sep_array(&LArray::from_vec(args), sep)
+                            .iter()
+                            .cloned()
+                            .collect();
+                    Ok(TSyntax::mk(node(
+                        &info,
+                        term_kind("anonymousCtor"),
+                        vec![atom(&info, "⟨"), null_node(&info, elems), atom(&info, "⟩")],
+                    )))
                 })
             },
             cond,
@@ -4332,7 +4354,7 @@ pub fn delab_structure_instance(m: &mut DelabM<'_>) -> RS {
         return failure(m);
     };
     let levels = levels.clone();
-    let all_args = lean_calls::lean::expr::get_app_args(get_expr(m));
+    let all_args = slean_data::vocab::expr::get_app_args(get_expr(m));
     let params = LArray::from_vec(
         all_args
             .iter()
@@ -4418,7 +4440,7 @@ pub fn with_options<T>(
     let core_ctx = m.inner().inner().ctx();
     let old = core_ctx.to_cold().options().clone();
     let options = if core_ctx.is_recording_deps() {
-        lean_calls::lean::core_m::report_violation(old)
+        slean_env::globals::core_report_violation(old)
     } else {
         f(old)
     };
@@ -4453,7 +4475,7 @@ fn set_bool_option(
     v: bool,
 ) -> lean_types::lean::data::options::Options {
     use lean_types::lean::data::kv_map::{DataValue, DataValueApi};
-    lean_calls::lean::data::options::insert(opts, n, DataValue::of_bool(v))
+    slean_data::data::options::insert(opts, n, DataValue::of_bool(v))
 }
 
 /// `withFreshMacroScope <| MonadQuotation.addMacroScope n` over Core's state and context.
@@ -4559,13 +4581,13 @@ fn process_spine(
         body.clone(),
         binder_info,
     );
-    let used = lean_calls::lean::local_context::uses_user_name(m.lctx(), &n);
+    let used = slean_data::vocab::local_context::uses_user_name(m.lctx(), &n);
     m.with_local_decl(n.clone(), bi, t.clone(), |m, fvar| {
         let b1 = lean_calls::lean::expr::instantiate1(&b, &fvar);
         let (opts, b2) = process_spine(m, opts, b1, pos.mul(&Nat::small(4)).add(&Nat::small(1)))?;
         let b2 = lean_calls::lean::expr::r_abstract(&b2, &LArray::from_vec(vec![fvar.clone()]));
         let insert_at = |o: OptionsPerPos, k: Name| {
-            lean_calls::lean::pretty_printer::delaborator::sub_expr::insert_at(
+            crate::delab_consts::options_per_pos_insert_at(
                 o,
                 pos.clone(),
                 k,
@@ -4696,7 +4718,7 @@ fn delab_params_aux<T: lean_obj::Value>(
         n
     };
     let binding_names =
-        lean_calls::lean::data::name_map::basic::name_set_insert(binding_names, n.clone());
+        slean_data::data::name_map::basic::name_set_insert(binding_names, n.clone());
     if sig_should_group_with_next(&binding_names, &e, &e2) {
         let n2 = n.clone();
         return with_binding_body_prime(
@@ -4725,12 +4747,12 @@ fn delab_params_aux<T: lean_obj::Value>(
             BinderInfo::StrictImplicit => Group::StrictImplicit(delab_ty(m)?.raw().clone()),
             BinderInfo::InstImplicit => Group::Inst(delab_ty(m)?.raw().clone()),
             _ => {
-                if lean_calls::lean::expr::is_opt_param(&d) {
+                if slean_data::vocab::expr2::is_opt_param(&d) {
                     let ty = with_app_fn(m, |m| with_app_arg(m, delab_ty))?;
                     let val = with_app_arg(m, delab_ty)?;
                     Group::Default(ty.raw().clone(), Some(val.raw().clone()))
                 } else if let Some(tactic_decl) =
-                    lean_calls::lean::expr::get_auto_param_tactic_q(&d)
+                    slean_data::vocab::expr2::get_auto_param_tactic_q(&d)
                         .get()
                         .and_then(|t| match t.view() {
                             ExprView::Const { decl_name, .. } => Some(decl_name.clone()),
@@ -4853,7 +4875,7 @@ fn of_except_delab_params_aux(m: &mut DelabM<'_>, x: Obj) -> Result<Syntax, Exce
         ExceptView::Ok { a0 } => Ok(a0.clone()),
         ExceptView::Error { a0 } => slean_meta::imports::throw_error_meta(
             m.inner_mut(),
-            lean_calls::lean::message::string_to_message_data(a0.clone()),
+            slean_data::vocab::message_format::string_to_message_data_port(a0.clone()),
         ),
     }
 }
@@ -4871,7 +4893,7 @@ pub fn delab_forall_with_signature(m: &mut DelabM<'_>) -> RS {
     let e = get_expr(m);
     let is_prop = lean_obj::except::try_catch(
         m,
-        |m| lean_calls::lean::meta::infer_type::is_prop(m.inner_mut(), e),
+        |m| slean_meta::infer_type::exports::is_prop(m.inner_mut(), e),
         |_, _| Ok(false),
     )?;
     delab_forall_params_with_signature(m, &mut |m, groups, ty| {
@@ -5028,9 +5050,9 @@ fn skipping_binders<T: lean_obj::Value>(
                     Expr::r#const(name(&["Unit", "unit"]), lean_types::List::nil()),
                 )
             } else {
-                lean_calls::lean::expr::mk_app_n(e.clone(), &xs_arr)
+                slean_data::vocab::expr::mk_app_n(e.clone(), &xs_arr)
             };
-            lean_calls::lean::meta::basic::mk_lambda_f_vars(
+            slean_meta::binding::exports::mk_lambda_fvars(
                 mm,
                 &xs_arr,
                 body,
@@ -5038,7 +5060,7 @@ fn skipping_binders<T: lean_obj::Value>(
                 true,
                 false,
                 true,
-                BinderInfo::Implicit as u8,
+                BinderInfo::Implicit,
             )
         })?;
     let pos = crate::delab_basic::get_pos(m);
@@ -5073,7 +5095,7 @@ fn skipping_visit_lambda<T: lean_obj::Value>(
         });
     }
     if var_names.contains(&var_name) {
-        let v = lean_calls::lean::local_context::get_unused_name(
+        let v = slean_data::vocab::local_context::odb_entries::get_unused_name(
             &crate::delab_basic::lctx(m),
             &var_name,
         );
@@ -5156,14 +5178,14 @@ fn delab_app_match_core(
     // first pass: the motive, the discriminants and the alternatives
     let mut xf = |m: &mut DelabM<'_>| -> Result<AppMatchState, Exception> {
         let e = get_expr(m);
-        let params = lean_calls::lean::expr::get_app_args(e.clone());
+        let params = slean_data::vocab::expr::get_app_args(e.clone());
         let cval = get_const_val_delab(m, c.clone())?;
         let ty0 = lean_calls::lean::core_m::instantiate_type_level_params(
             m.inner_mut().inner_mut(),
             cval,
             us.clone(),
         )?;
-        let mty = lean_calls::lean::meta::basic::instantiate_forall(m.inner_mut(), ty0, &params)?;
+        let mty = slean_meta::basic_misc::exports::instantiate_forall(m.inner_mut(), ty0, &params)?;
         let pos = crate::delab_basic::get_pos(m)
             .mul(&Nat::small(4))
             .add(&Nat::small(3));
@@ -5198,14 +5220,14 @@ fn delab_app_match_core(
                 None,
                 false,
                 |m, xs, body| {
-                    lean_calls::lean::meta::basic::mk_forall_f_vars(
+                    slean_meta::binding::exports::mk_forall_fvars(
                         m,
                         &LArray::from_vec(xs.to_vec()),
                         body,
                         false,
                         true,
                         true,
-                        BinderInfo::Implicit as u8,
+                        BinderInfo::Implicit,
                     )
                 },
             )?;
@@ -5579,12 +5601,7 @@ pub mod entries_sig {
         opts: &lean_types::lean::data::options::Options,
         const_name: Name,
     ) -> Obj {
-        lean_calls::lean::environment::eval_const_check(
-            env,
-            opts,
-            name(&["Lean", "Syntax"]),
-            const_name,
-        )
+        slean_env::environment::eval_const_check(env, opts, name(&["Lean", "Syntax"]), const_name)
     }
 
     /// `withoutParentProjections explicit d` (any result type).
@@ -5814,7 +5831,7 @@ pub mod entries_binders {
                     name(&["Unit", "unit"]),
                     lean_types::List::from_vec(vec![]),
                 );
-                let b = lean_calls::lean::expr::beta(get_expr(m), LArray::from_vec(vec![unit]));
+                let b = slean_data::vocab::expr2::beta(get_expr(m), LArray::from_vec(vec![unit]));
                 // `pushBindingBody`: child 1
                 let pos = crate::delab_basic::get_pos(m)
                     .mul(&Nat::small(4))

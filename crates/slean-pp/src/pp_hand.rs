@@ -20,7 +20,7 @@ pub fn parse_token(
         ParserModuleContext, ParserModuleContextApi as _, ParserStateApi as _,
     };
     use slean_core::rt::core_m::CoreOps as _;
-    let file_map = lean_calls::lean::data::position::of_string(LString::new(""));
+    let file_map = slean_data::data::position::of_string(LString::new(""));
     let end = lean_types::init::prelude::PosRaw::from_obj(
         lean_obj::Nat::small(s.as_str().len()).into_obj(),
     );

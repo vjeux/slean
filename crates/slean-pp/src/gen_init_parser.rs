@@ -199,13 +199,13 @@ pub fn init_fn_1428529586_2() -> Result<(), lean_types::init::system::io_error::
             true,
         ),
     )?;
-    lean_calls::lean::pretty_printer::formatter::register_alias(
+    crate::formatter::entries7::register_alias(
         name(&[P::S("ws")]),
         AliasValue::r#const(
             lean_pretty_printer_formatter_check_ws_before_formatter_closure().into_obj(),
         ),
     )?;
-    lean_calls::lean::pretty_printer::parenthesizer::register_alias(
+    crate::parenthesizer::entries6::register_alias(
         name(&[P::S("ws")]),
         AliasValue::r#const(
             lean_pretty_printer_parenthesizer_check_ws_before_parenthesizer_closure().into_obj(),
@@ -228,13 +228,13 @@ pub fn init_fn_1428529586_2() -> Result<(), lean_types::init::system::io_error::
             true,
         ),
     )?;
-    lean_calls::lean::pretty_printer::formatter::register_alias(
+    crate::formatter::entries7::register_alias(
         name(&[P::S("noWs")]),
         AliasValue::r#const(
             lean_pretty_printer_formatter_check_no_ws_before_formatter_closure().into_obj(),
         ),
     )?;
-    lean_calls::lean::pretty_printer::parenthesizer::register_alias(
+    crate::parenthesizer::entries6::register_alias(
         name(&[P::S("noWs")]),
         AliasValue::r#const(
             lean_pretty_printer_parenthesizer_check_no_ws_before_parenthesizer_closure().into_obj(),
@@ -257,13 +257,13 @@ pub fn init_fn_1428529586_2() -> Result<(), lean_types::init::system::io_error::
             true,
         ),
     )?;
-    lean_calls::lean::pretty_printer::formatter::register_alias(
+    crate::formatter::entries7::register_alias(
         name(&[P::S("linebreak")]),
         AliasValue::r#const(
             lean_pretty_printer_formatter_check_linebreak_before_formatter_closure().into_obj(),
         ),
     )?;
-    lean_calls::lean::pretty_printer::parenthesizer::register_alias(
+    crate::parenthesizer::entries6::register_alias(
         name(&[P::S("linebreak")]),
         AliasValue::r#const(
             lean_pretty_printer_parenthesizer_check_linebreak_before_parenthesizer_closure()
@@ -281,11 +281,11 @@ pub fn init_fn_1428529586_2() -> Result<(), lean_types::init::system::io_error::
             true,
         ),
     )?;
-    lean_calls::lean::pretty_printer::formatter::register_alias(
+    crate::formatter::entries7::register_alias(
         name(&[P::S("num")]),
         AliasValue::r#const(lean_parser_num_lit_formatter_closure().into_obj()),
     )?;
-    lean_calls::lean::pretty_printer::parenthesizer::register_alias(
+    crate::parenthesizer::entries6::register_alias(
         name(&[P::S("num")]),
         AliasValue::r#const(lean_parser_num_lit_parenthesizer_closure().into_obj()),
     )?;
@@ -300,11 +300,11 @@ pub fn init_fn_1428529586_2() -> Result<(), lean_types::init::system::io_error::
             true,
         ),
     )?;
-    lean_calls::lean::pretty_printer::formatter::register_alias(
+    crate::formatter::entries7::register_alias(
         name(&[P::S("str")]),
         AliasValue::r#const(lean_parser_str_lit_formatter_closure().into_obj()),
     )?;
-    lean_calls::lean::pretty_printer::parenthesizer::register_alias(
+    crate::parenthesizer::entries6::register_alias(
         name(&[P::S("str")]),
         AliasValue::r#const(lean_parser_str_lit_parenthesizer_closure().into_obj()),
     )?;
@@ -319,11 +319,11 @@ pub fn init_fn_1428529586_2() -> Result<(), lean_types::init::system::io_error::
             true,
         ),
     )?;
-    lean_calls::lean::pretty_printer::formatter::register_alias(
+    crate::formatter::entries7::register_alias(
         name(&[P::S("char")]),
         AliasValue::r#const(lean_parser_char_lit_formatter_closure().into_obj()),
     )?;
-    lean_calls::lean::pretty_printer::parenthesizer::register_alias(
+    crate::parenthesizer::entries6::register_alias(
         name(&[P::S("char")]),
         AliasValue::r#const(lean_parser_char_lit_parenthesizer_closure().into_obj()),
     )?;
@@ -338,11 +338,11 @@ pub fn init_fn_1428529586_2() -> Result<(), lean_types::init::system::io_error::
             true,
         ),
     )?;
-    lean_calls::lean::pretty_printer::formatter::register_alias(
+    crate::formatter::entries7::register_alias(
         name(&[P::S("name")]),
         AliasValue::r#const(lean_parser_name_lit_formatter_closure().into_obj()),
     )?;
-    lean_calls::lean::pretty_printer::parenthesizer::register_alias(
+    crate::parenthesizer::entries6::register_alias(
         name(&[P::S("name")]),
         AliasValue::r#const(lean_parser_name_lit_parenthesizer_closure().into_obj()),
     )?;
@@ -361,11 +361,11 @@ pub fn init_fn_1428529586_2() -> Result<(), lean_types::init::system::io_error::
             true,
         ),
     )?;
-    lean_calls::lean::pretty_printer::formatter::register_alias(
+    crate::formatter::entries7::register_alias(
         name(&[P::S("scientific")]),
         AliasValue::r#const(lean_parser_scientific_lit_formatter_closure().into_obj()),
     )?;
-    lean_calls::lean::pretty_printer::parenthesizer::register_alias(
+    crate::parenthesizer::entries6::register_alias(
         name(&[P::S("scientific")]),
         AliasValue::r#const(lean_parser_scientific_lit_parenthesizer_closure().into_obj()),
     )?;
@@ -380,11 +380,11 @@ pub fn init_fn_1428529586_2() -> Result<(), lean_types::init::system::io_error::
             true,
         ),
     )?;
-    lean_calls::lean::pretty_printer::formatter::register_alias(
+    crate::formatter::entries7::register_alias(
         name(&[P::S("ident")]),
         AliasValue::r#const(lean_parser_ident_formatter_closure().into_obj()),
     )?;
-    lean_calls::lean::pretty_printer::parenthesizer::register_alias(
+    crate::parenthesizer::entries6::register_alias(
         name(&[P::S("ident")]),
         AliasValue::r#const(lean_parser_ident_parenthesizer_closure().into_obj()),
     )?;
@@ -399,11 +399,11 @@ pub fn init_fn_1428529586_2() -> Result<(), lean_types::init::system::io_error::
             true,
         ),
     )?;
-    lean_calls::lean::pretty_printer::formatter::register_alias(
+    crate::formatter::entries7::register_alias(
         name(&[P::S("rawIdent")]),
         AliasValue::r#const(lean_parser_raw_ident_formatter_closure().into_obj()),
     )?;
-    lean_calls::lean::pretty_printer::parenthesizer::register_alias(
+    crate::parenthesizer::entries6::register_alias(
         name(&[P::S("rawIdent")]),
         AliasValue::r#const(lean_parser_raw_ident_parenthesizer_closure().into_obj()),
     )?;
@@ -418,11 +418,11 @@ pub fn init_fn_1428529586_2() -> Result<(), lean_types::init::system::io_error::
             true,
         ),
     )?;
-    lean_calls::lean::pretty_printer::formatter::register_alias(
+    crate::formatter::entries7::register_alias(
         name(&[P::S("hygieneInfo")]),
         AliasValue::r#const(lean_parser_hygiene_info_formatter_closure().into_obj()),
     )?;
-    lean_calls::lean::pretty_printer::parenthesizer::register_alias(
+    crate::parenthesizer::entries6::register_alias(
         name(&[P::S("hygieneInfo")]),
         AliasValue::r#const(lean_parser_hygiene_info_parenthesizer_closure().into_obj()),
     )?;
@@ -439,13 +439,13 @@ pub fn init_fn_1428529586_2() -> Result<(), lean_types::init::system::io_error::
             true,
         ),
     )?;
-    lean_calls::lean::pretty_printer::formatter::register_alias(
+    crate::formatter::entries7::register_alias(
         name(&[P::S("colGt")]),
         AliasValue::r#const(
             lean_pretty_printer_formatter_check_col_gt_formatter_closure().into_obj(),
         ),
     )?;
-    lean_calls::lean::pretty_printer::parenthesizer::register_alias(
+    crate::parenthesizer::entries6::register_alias(
         name(&[P::S("colGt")]),
         AliasValue::r#const(
             lean_pretty_printer_parenthesizer_check_col_gt_parenthesizer_closure().into_obj(),
@@ -464,13 +464,13 @@ pub fn init_fn_1428529586_2() -> Result<(), lean_types::init::system::io_error::
             true,
         ),
     )?;
-    lean_calls::lean::pretty_printer::formatter::register_alias(
+    crate::formatter::entries7::register_alias(
         name(&[P::S("colGe")]),
         AliasValue::r#const(
             lean_pretty_printer_formatter_check_col_ge_formatter_closure().into_obj(),
         ),
     )?;
-    lean_calls::lean::pretty_printer::parenthesizer::register_alias(
+    crate::parenthesizer::entries6::register_alias(
         name(&[P::S("colGe")]),
         AliasValue::r#const(
             lean_pretty_printer_parenthesizer_check_col_ge_parenthesizer_closure().into_obj(),
@@ -489,13 +489,13 @@ pub fn init_fn_1428529586_2() -> Result<(), lean_types::init::system::io_error::
             true,
         ),
     )?;
-    lean_calls::lean::pretty_printer::formatter::register_alias(
+    crate::formatter::entries7::register_alias(
         name(&[P::S("colEq")]),
         AliasValue::r#const(
             lean_pretty_printer_formatter_check_col_eq_formatter_closure().into_obj(),
         ),
     )?;
-    lean_calls::lean::pretty_printer::parenthesizer::register_alias(
+    crate::parenthesizer::entries6::register_alias(
         name(&[P::S("colEq")]),
         AliasValue::r#const(
             lean_pretty_printer_parenthesizer_check_col_eq_parenthesizer_closure().into_obj(),
@@ -514,13 +514,13 @@ pub fn init_fn_1428529586_2() -> Result<(), lean_types::init::system::io_error::
             true,
         ),
     )?;
-    lean_calls::lean::pretty_printer::formatter::register_alias(
+    crate::formatter::entries7::register_alias(
         name(&[P::S("lineEq")]),
         AliasValue::r#const(
             lean_pretty_printer_formatter_check_line_eq_formatter_closure().into_obj(),
         ),
     )?;
-    lean_calls::lean::pretty_printer::parenthesizer::register_alias(
+    crate::parenthesizer::entries6::register_alias(
         name(&[P::S("lineEq")]),
         AliasValue::r#const(
             lean_pretty_printer_parenthesizer_check_line_eq_parenthesizer_closure().into_obj(),
@@ -537,11 +537,11 @@ pub fn init_fn_1428529586_2() -> Result<(), lean_types::init::system::io_error::
             true,
         ),
     )?;
-    lean_calls::lean::pretty_printer::formatter::register_alias(
+    crate::formatter::entries7::register_alias(
         name(&[P::S("lookahead")]),
         AliasValue::unary(lean_pretty_printer_formatter_lookahead_formatter_closure().into_obj()),
     )?;
-    lean_calls::lean::pretty_printer::parenthesizer::register_alias(
+    crate::parenthesizer::entries6::register_alias(
         name(&[P::S("lookahead")]),
         AliasValue::unary(
             lean_pretty_printer_parenthesizer_lookahead_parenthesizer_closure().into_obj(),
@@ -554,11 +554,11 @@ pub fn init_fn_1428529586_2() -> Result<(), lean_types::init::system::io_error::
         lean_types::Option::some(name(&[P::S("Lean"), P::S("Parser"), P::S("atomic")])),
         ParserAliasInfo::mk(name(&[]), lean_types::Option::none(), false),
     )?;
-    lean_calls::lean::pretty_printer::formatter::register_alias(
+    crate::formatter::entries7::register_alias(
         name(&[P::S("atomic")]),
         AliasValue::unary(lean_parser_atomic_formatter_closure().into_obj()),
     )?;
-    lean_calls::lean::pretty_printer::parenthesizer::register_alias(
+    crate::parenthesizer::entries6::register_alias(
         name(&[P::S("atomic")]),
         AliasValue::unary(
             lean_pretty_printer_parenthesizer_atomic_parenthesizer_closure().into_obj(),
@@ -575,11 +575,11 @@ pub fn init_fn_1428529586_2() -> Result<(), lean_types::init::system::io_error::
             true,
         ),
     )?;
-    lean_calls::lean::pretty_printer::formatter::register_alias(
+    crate::formatter::entries7::register_alias(
         name(&[P::S("many")]),
         AliasValue::unary(lean_parser_many_formatter_closure().into_obj()),
     )?;
-    lean_calls::lean::pretty_printer::parenthesizer::register_alias(
+    crate::parenthesizer::entries6::register_alias(
         name(&[P::S("many")]),
         AliasValue::unary(lean_parser_many_parenthesizer_closure().into_obj()),
     )?;
@@ -594,11 +594,11 @@ pub fn init_fn_1428529586_2() -> Result<(), lean_types::init::system::io_error::
             true,
         ),
     )?;
-    lean_calls::lean::pretty_printer::formatter::register_alias(
+    crate::formatter::entries7::register_alias(
         name(&[P::S("many1")]),
         AliasValue::unary(lean_parser_many1_formatter_closure().into_obj()),
     )?;
-    lean_calls::lean::pretty_printer::parenthesizer::register_alias(
+    crate::parenthesizer::entries6::register_alias(
         name(&[P::S("many1")]),
         AliasValue::unary(lean_parser_many1_parenthesizer_closure().into_obj()),
     )?;
@@ -613,11 +613,11 @@ pub fn init_fn_1428529586_2() -> Result<(), lean_types::init::system::io_error::
             true,
         ),
     )?;
-    lean_calls::lean::pretty_printer::formatter::register_alias(
+    crate::formatter::entries7::register_alias(
         name(&[P::S("manyIndent")]),
         AliasValue::unary(lean_parser_many_indent_formatter_closure().into_obj()),
     )?;
-    lean_calls::lean::pretty_printer::parenthesizer::register_alias(
+    crate::parenthesizer::entries6::register_alias(
         name(&[P::S("manyIndent")]),
         AliasValue::unary(lean_parser_many_indent_parenthesizer_closure().into_obj()),
     )?;
@@ -632,11 +632,11 @@ pub fn init_fn_1428529586_2() -> Result<(), lean_types::init::system::io_error::
             true,
         ),
     )?;
-    lean_calls::lean::pretty_printer::formatter::register_alias(
+    crate::formatter::entries7::register_alias(
         name(&[P::S("many1Indent")]),
         AliasValue::unary(lean_parser_many1_indent_formatter_closure().into_obj()),
     )?;
-    lean_calls::lean::pretty_printer::parenthesizer::register_alias(
+    crate::parenthesizer::entries6::register_alias(
         name(&[P::S("many1Indent")]),
         AliasValue::unary(lean_parser_many1_indent_parenthesizer_closure().into_obj()),
     )?;
@@ -651,11 +651,11 @@ pub fn init_fn_1428529586_2() -> Result<(), lean_types::init::system::io_error::
             false,
         ),
     )?;
-    lean_calls::lean::pretty_printer::formatter::register_alias(
+    crate::formatter::entries7::register_alias(
         name(&[P::S("optional")]),
         AliasValue::unary(lean_parser_optional_formatter_closure().into_obj()),
     )?;
-    lean_calls::lean::pretty_printer::parenthesizer::register_alias(
+    crate::parenthesizer::entries6::register_alias(
         name(&[P::S("optional")]),
         AliasValue::unary(lean_parser_optional_parenthesizer_closure().into_obj()),
     )?;
@@ -666,11 +666,11 @@ pub fn init_fn_1428529586_2() -> Result<(), lean_types::init::system::io_error::
         lean_types::Option::some(name(&[P::S("Lean"), P::S("Parser"), P::S("withPosition")])),
         ParserAliasInfo::mk(name(&[]), lean_types::Option::none(), false),
     )?;
-    lean_calls::lean::pretty_printer::formatter::register_alias(
+    crate::formatter::entries7::register_alias(
         name(&[P::S("withPosition")]),
         AliasValue::unary(lean_parser_with_position_formatter_closure().into_obj()),
     )?;
-    lean_calls::lean::pretty_printer::parenthesizer::register_alias(
+    crate::parenthesizer::entries6::register_alias(
         name(&[P::S("withPosition")]),
         AliasValue::unary(
             lean_pretty_printer_parenthesizer_with_position_parenthesizer_closure().into_obj(),
@@ -687,11 +687,11 @@ pub fn init_fn_1428529586_2() -> Result<(), lean_types::init::system::io_error::
         ])),
         ParserAliasInfo::mk(name(&[]), lean_types::Option::none(), false),
     )?;
-    lean_calls::lean::pretty_printer::formatter::register_alias(
+    crate::formatter::entries7::register_alias(
         name(&[P::S("withoutPosition")]),
         AliasValue::unary(lean_parser_without_position_formatter_closure().into_obj()),
     )?;
-    lean_calls::lean::pretty_printer::parenthesizer::register_alias(
+    crate::parenthesizer::entries6::register_alias(
         name(&[P::S("withoutPosition")]),
         AliasValue::unary(lean_parser_without_position_parenthesizer_closure().into_obj()),
     )?;
@@ -706,11 +706,11 @@ pub fn init_fn_1428529586_2() -> Result<(), lean_types::init::system::io_error::
         ])),
         ParserAliasInfo::mk(name(&[]), lean_types::Option::none(), false),
     )?;
-    lean_calls::lean::pretty_printer::formatter::register_alias(
+    crate::formatter::entries7::register_alias(
         name(&[P::S("withoutForbidden")]),
         AliasValue::unary(lean_parser_without_forbidden_formatter_closure().into_obj()),
     )?;
-    lean_calls::lean::pretty_printer::parenthesizer::register_alias(
+    crate::parenthesizer::entries6::register_alias(
         name(&[P::S("withoutForbidden")]),
         AliasValue::unary(lean_parser_without_forbidden_parenthesizer_closure().into_obj()),
     )?;
@@ -729,13 +729,13 @@ pub fn init_fn_1428529586_2() -> Result<(), lean_types::init::system::io_error::
             true,
         ),
     )?;
-    lean_calls::lean::pretty_printer::formatter::register_alias(
+    crate::formatter::entries7::register_alias(
         name(&[P::S("interpolatedStr")]),
         AliasValue::unary(
             lean_pretty_printer_formatter_interpolated_str_formatter_closure().into_obj(),
         ),
     )?;
-    lean_calls::lean::pretty_printer::parenthesizer::register_alias(
+    crate::parenthesizer::entries6::register_alias(
         name(&[P::S("interpolatedStr")]),
         AliasValue::unary(
             lean_pretty_printer_parenthesizer_interpolated_str_parenthesizer_closure().into_obj(),
@@ -752,11 +752,11 @@ pub fn init_fn_1428529586_2() -> Result<(), lean_types::init::system::io_error::
             true,
         ),
     )?;
-    lean_calls::lean::pretty_printer::formatter::register_alias(
+    crate::formatter::entries7::register_alias(
         name(&[P::S("hexnum")]),
         AliasValue::r#const(lean_pretty_printer_formatter_hexnum_formatter_closure().into_obj()),
     )?;
-    lean_calls::lean::pretty_printer::parenthesizer::register_alias(
+    crate::parenthesizer::entries6::register_alias(
         name(&[P::S("hexnum")]),
         AliasValue::r#const(
             lean_pretty_printer_parenthesizer_hexnum_parenthesizer_closure().into_obj(),
@@ -773,11 +773,11 @@ pub fn init_fn_1428529586_2() -> Result<(), lean_types::init::system::io_error::
             true,
         ),
     )?;
-    lean_calls::lean::pretty_printer::formatter::register_alias(
+    crate::formatter::entries7::register_alias(
         name(&[P::S("orelse")]),
         AliasValue::binary(lean_pretty_printer_formatter_orelse_formatter_closure().into_obj()),
     )?;
-    lean_calls::lean::pretty_printer::parenthesizer::register_alias(
+    crate::parenthesizer::entries6::register_alias(
         name(&[P::S("orelse")]),
         AliasValue::binary(
             lean_pretty_printer_parenthesizer_orelse_parenthesizer_closure().into_obj(),
@@ -790,11 +790,11 @@ pub fn init_fn_1428529586_2() -> Result<(), lean_types::init::system::io_error::
         lean_types::Option::some(name(&[P::S("Lean"), P::S("Parser"), P::S("andthen")])),
         ParserAliasInfo::mk(name(&[]), lean_types::Option::none(), false),
     )?;
-    lean_calls::lean::pretty_printer::formatter::register_alias(
+    crate::formatter::entries7::register_alias(
         name(&[P::S("andthen")]),
         AliasValue::binary(lean_pretty_printer_formatter_andthen_formatter_closure().into_obj()),
     )?;
-    lean_calls::lean::pretty_printer::parenthesizer::register_alias(
+    crate::parenthesizer::entries6::register_alias(
         name(&[P::S("andthen")]),
         AliasValue::binary(
             lean_pretty_printer_parenthesizer_andthen_parenthesizer_closure().into_obj(),
@@ -811,11 +811,11 @@ pub fn init_fn_1428529586_2() -> Result<(), lean_types::init::system::io_error::
             true,
         ),
     )?;
-    lean_calls::lean::pretty_printer::formatter::register_alias(
+    crate::formatter::entries7::register_alias(
         name(&[P::S("recover")]),
         AliasValue::unary(lean_pretty_printer_formatter_recover_formatter_closure().into_obj()),
     )?;
-    lean_calls::lean::pretty_printer::parenthesizer::register_alias(
+    crate::parenthesizer::entries6::register_alias(
         name(&[P::S("recover")]),
         AliasValue::unary(
             lean_pretty_printer_parenthesizer_recover_parenthesizer_closure().into_obj(),
@@ -832,13 +832,13 @@ pub fn init_fn_1428529586_2() -> Result<(), lean_types::init::system::io_error::
             true,
         ),
     )?;
-    lean_calls::lean::pretty_printer::parenthesizer::register_alias(
+    crate::parenthesizer::entries6::register_alias(
         name(&[P::S("notFollowedBy")]),
         AliasValue::unary(
             lean_pretty_printer_parenthesizer_not_followed_by_parenthesizer_closure().into_obj(),
         ),
     )?;
-    lean_calls::lean::pretty_printer::formatter::register_alias(
+    crate::formatter::entries7::register_alias(
         name(&[P::S("notFollowedBy")]),
         AliasValue::unary(
             lean_pretty_printer_formatter_not_followed_by_formatter_closure().into_obj(),

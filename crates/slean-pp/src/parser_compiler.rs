@@ -75,7 +75,11 @@ fn get_arg_bang(e: &Expr, i: usize) -> Expr {
     let (_, args) = app_fn_args(e);
     match args.get(i) {
         Some(a) => a.clone(),
-        None => lean_calls::lean::expr::get_arg_bang(e, &Nat::small(i), &Nat::small(args.len())),
+        None => slean_data::vocab::expr_odb::more_entries::get_arg_bang(
+            e,
+            &Nat::small(i),
+            &Nat::small(args.len()),
+        ),
     }
 }
 
@@ -88,7 +92,7 @@ pub fn replace_parser_ty(ctx: &Ctx, e: &Expr) -> Expr {
     let f = lean_obj::closure::Closure::from_fn_with(caps, 1, |c, args: Vec<Obj>| {
         let (ty, parser) = (Expr::cast_ref(&c[0]), Name::cast_ref(&c[1]));
         let e = Expr::from_obj(args[0].clone());
-        let e = if lean_calls::lean::expr::is_opt_param(&e) {
+        let e = if slean_data::vocab::expr2::is_opt_param(&e) {
             match e.view() {
                 ExprView::App { r#fn, .. } => match r#fn.view() {
                     ExprView::App { arg, .. } => arg.clone(),
@@ -105,7 +109,7 @@ pub fn replace_parser_ty(ctx: &Ctx, e: &Expr) -> Expr {
             lean_types::Option::<Expr>::none().into_obj()
         }
     });
-    lean_calls::lean::util::replace_expr::replace(&f.into_obj(), e)
+    slean_data::util::replace_expr::expr_replace(&f.into_obj(), e)
 }
 
 /// `lambdaLetTelescope (preserveNondepLet := false) e k`.
@@ -119,7 +123,7 @@ fn lambda_let_telescope<T>(
 
 /// `parserNodeKind? e`: the kind of the root node a parser expression produces.
 pub fn parser_node_kind_q(m: &mut MetaM<'_>, e: Expr) -> R<Option<Name>> {
-    let e = lean_calls::lean::meta::whnf::whnf_core(m, e)?;
+    let e = slean_meta::whnf::exports::whnf_core(m, e)?;
     if matches!(e.view(), ExprView::Lam { .. } | ExprView::LetE { .. }) {
         return lambda_let_telescope(m, e, |m, _, b| parser_node_kind_q(m, b));
     }
@@ -162,7 +166,7 @@ pub fn parser_node_kind_q(m: &mut MetaM<'_>, e: Expr) -> R<Option<Name>> {
 }
 
 fn msg_text(s: &str) -> lean_types::lean::message::MessageData {
-    lean_calls::lean::message::string_to_message_data(LString::new(s))
+    slean_data::vocab::message_format::string_to_message_data_port(LString::new(s))
 }
 
 fn msg_cat(
@@ -188,7 +192,7 @@ pub fn compile_parser_expr(
         ConstantVal, ConstantValApi as _, Declaration, DeclarationApi as _, DefinitionSafety,
         DefinitionVal, DefinitionValApi as _, ReducibilityHints, ReducibilityHintsApi as _,
     };
-    let e = lean_calls::lean::meta::whnf::whnf_core(m, e)?;
+    let e = slean_meta::whnf::exports::whnf_core(m, e)?;
     match e.view() {
         ExprView::Lam { .. } | ExprView::LetE { .. } => {
             // `mapLambdaLetTelescope (preserveNondepLet := false) e fun _ b => compileParserExpr b`
@@ -213,7 +217,7 @@ pub fn compile_parser_expr(
     let ExprView::Const { decl_name: c, .. } = f.view() else {
         let msg = msg_cat(vec![
             msg_text("call of unknown parser at `"),
-            lean_calls::lean::message::of_expr(e.clone()),
+            slean_data::vocab::message_format::of_expr_port(e.clone()),
             msg_text("`"),
         ]);
         return throw_error(m, msg).map(Expr::from_obj);
@@ -253,13 +257,13 @@ pub fn compile_parser_expr(
         || is_const_of(&result_ty, &name(&["Lean", "Parser", "Parser"])))
     {
         // a generic function: unfold it until parser combinators appear
-        let unfolded = lean_calls::lean::meta::whnf::unfold_definition_q(m, e.clone(), false)?;
+        let unfolded = slean_meta::whnf::exports::unfold_definition_q(m, e.clone(), false)?;
         let Some(e2) = unfolded.get().cloned() else {
             let msg = msg_cat(vec![
                 msg_text("don't know how to generate "),
-                lean_calls::lean::message::of_name(ctx.var_name().clone()),
+                slean_data::vocab::message::message_of_name(ctx.var_name().clone()),
                 msg_text(" for non-parser combinator `"),
-                lean_calls::lean::message::of_expr(e.clone()),
+                slean_data::vocab::message_format::of_expr_port(e.clone()),
                 msg_text("`"),
             ]);
             return throw_error(m, msg).map(Expr::from_obj);
@@ -272,9 +276,9 @@ pub fn compile_parser_expr(
     else {
         let msg = msg_cat(vec![
             msg_text("don't know how to generate "),
-            lean_calls::lean::message::of_name(ctx.var_name().clone()),
+            slean_data::vocab::message::message_of_name(ctx.var_name().clone()),
             msg_text(" for non-definition `"),
-            lean_calls::lean::message::of_expr(e.clone()),
+            slean_data::vocab::message_format::of_expr_port(e.clone()),
             msg_text("`"),
         ]);
         return throw_error(m, msg).map(Expr::from_obj);
@@ -285,7 +289,7 @@ pub fn compile_parser_expr(
     if imported && !force {
         let msg = msg_cat(vec![
             msg_text("refusing to generate code for imported parser declaration `"),
-            lean_calls::lean::message::of_name(c.clone()),
+            slean_data::vocab::message::message_of_name(c.clone()),
             msg_text("`; use `@[run_parser_attribute_hooks]` on its definition instead."),
         ]);
         return throw_error(m, msg).map(Expr::from_obj);
@@ -313,7 +317,7 @@ pub fn compile_parser_expr(
         lean_types::List::from_vec(vec![c2.clone()]),
     ));
     let mark_meta = is_marked_meta(env_of(m), c.clone());
-    lean_calls::lean::add_decl::add_and_compile(m.inner_mut(), decl, true, mark_meta)?;
+    slean_env::add_decl::add_and_compile(m.inner_mut(), decl, true, mark_meta)?;
     // `modifyEnv (ctx.combinatorAttr.setDeclFor · c c')` at MetaM: it also clears the Meta cache.
     {
         let attr = ctx.combinator_attr().clone().into_obj();
@@ -592,7 +596,7 @@ pub fn combinator_attribute_set_decl_for(
     use lean_types::{Prod, ProdApi as _};
     let ext = PersistentEnvExtension::<Obj, Obj, Obj>::from_obj(attr.ext().clone());
     let mode = ext.to_env_extension().async_mode().clone();
-    lean_calls::lean::environment::add_entry(
+    slean_env::environment::add_entry(
         ext,
         env,
         Prod::<Name, Name>::new(parser_decl, decl).into_obj(),
@@ -667,11 +671,13 @@ pub mod combinator_lams {
         name: Obj,
         _decl: &Obj,
     ) -> Result<Obj, Exception> {
-        let s = |x: &str| lean_calls::lean::message::string_to_message_data(LString::new(x));
+        let s = |x: &str| {
+            slean_data::vocab::message_format::string_to_message_data_port(LString::new(x))
+        };
         let msg = MessageData::compose(
             MessageData::compose(
                 s("Attribute `["),
-                lean_calls::lean::message::of_name(Name::from_obj(name)),
+                slean_data::vocab::message::message_of_name(Name::from_obj(name)),
             ),
             s("]` cannot be erased"),
         );
@@ -691,7 +697,8 @@ pub fn run_decl_for(
     use lean_types::lean::attributes::{AttributeImplApi as _, AttributeImplCoreApi as _};
     use lean_types::lean::core_m::{ContextApi as _, StateApi as _};
     use lean_types::lean::parser_compiler::attribute::CombinatorAttributeApi as _;
-    let text = |s: &str| lean_calls::lean::message::string_to_message_data(LString::new(s));
+    let text =
+        |s: &str| slean_data::vocab::message_format::string_to_message_data_port(LString::new(s));
     let env = m.with_state(|s| s.env().clone());
     match attribute_entries::get_decl_for_q(&attr, env.clone(), &parser_decl).get() {
         Some(d) => {
@@ -703,16 +710,16 @@ pub fn run_decl_for(
                 ExceptView::Ok { a0 } => Ok(a0.clone()),
                 ExceptView::Error { a0 } => slean_core::rt::monad_env::throw_error(
                     m,
-                    lean_calls::lean::message::string_to_message_data(a0.clone()),
+                    slean_data::vocab::message_format::string_to_message_data_port(a0.clone()),
                 ),
             }
         }
         None => {
             let attr_name = attr.r#impl().to_attribute_impl_core().name().clone();
             let msg = [
-                lean_calls::lean::message::of_name(attr_name),
+                slean_data::vocab::message::message_of_name(attr_name),
                 text("] found for `"),
-                lean_calls::lean::message::of_name(parser_decl),
+                slean_data::vocab::message::message_of_name(parser_decl),
                 text("`"),
             ]
             .into_iter()
@@ -754,7 +761,7 @@ pub fn register_combinator_attribute_lam_4(
     };
     use slean_core::rt::core_m::CoreOps as _;
     let env = m.env().clone();
-    let id = lean_calls::lean::attributes::get_ident(m, stx)?;
+    let id = slean_env::attributes::get_ident(m, stx)?;
     let parser_decl_name =
         lean_calls::lean::elab::info_tree::main::realize_global_const_no_overload_with_info(
             m,
@@ -765,7 +772,7 @@ pub fn register_combinator_attribute_lam_4(
     let ext = PersistentEnvExtension::<Obj, Obj, Obj>::from_obj(ext);
     let async_mode = ext.to_env_extension().async_mode().clone();
     let entry = lean_types::Prod::<Name, Name>::new(parser_decl_name, decl).into_obj();
-    let env = lean_calls::lean::environment::add_entry(
+    let env = slean_env::environment::add_entry(
         ext,
         env,
         entry,
@@ -837,7 +844,7 @@ fn eval_const_check_core(
         ExceptView::Ok { a0 } => Ok(a0.clone()),
         ExceptView::Error { a0 } => slean_core::rt::monad_env::throw_error(
             m,
-            lean_calls::lean::message::string_to_message_data(a0.clone()),
+            slean_data::vocab::message_format::string_to_message_data_port(a0.clone()),
         ),
     }
 }

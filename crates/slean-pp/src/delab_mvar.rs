@@ -36,14 +36,14 @@ fn lctx(m: &MetaM<'_>) -> LocalContext {
 
 fn find_decl(m: &mut MetaM<'_>, mvar: &MVarId) -> R<Option<MetavarDecl>> {
     Ok(
-        lean_calls::lean::meta::basic::m_var_id_find_decl_q(m, mvar)?
+        slean_meta::meta_basic::exports::mvar_id_find_decl_q(m, mvar)?
             .get()
             .cloned(),
     )
 }
 
 fn get_assignment(m: &MetaM<'_>, mvar: &MVarId) -> Option<Expr> {
-    lean_calls::lean::metavar_context::get_expr_assignment_core_q(&mctx(m), mvar)
+    slean_data::vocab::metavar_context::get_expr_assignment_core_q(&mctx(m), mvar)
         .get()
         .cloned()
 }
@@ -52,7 +52,7 @@ fn get_delayed(
     m: &MetaM<'_>,
     mvar: &MVarId,
 ) -> Option<lean_types::lean::metavar_context::DelayedMetavarAssignment> {
-    lean_calls::lean::metavar_context::get_delayed_m_var_assignment_core_q(&mctx(m), mvar)
+    slean_data::vocab::metavar_context::get_delayed_mvar_assignment_core_q(&mctx(m), mvar)
         .get()
         .cloned()
 }
@@ -62,7 +62,7 @@ fn instantiate_mvars(m: &mut MetaM<'_>, e: Expr) -> Expr {
     if !lean_calls::lean::expr::has_m_var(&e) {
         return e;
     }
-    let r = lean_calls::lean::metavar_context::instantiate_m_vars_core(mctx(m), e);
+    let r = slean_data::vocab::metavar_context::instantiate::instantiate_mvars_core(mctx(m), e);
     let (e2, mctx2) = (r.fst().clone(), r.snd().clone());
     m.state().update(|s| s.with_mctx(mctx2));
     e2
@@ -83,7 +83,7 @@ fn mvar_name(m: &mut MetaM<'_>, mvar: &MVarId, pp_mvars: bool, pp_anon: bool) ->
     match find_decl(m, mvar)? {
         Some(decl) => {
             let un = decl.user_name().clone();
-            if lean_calls::lean::data::name::is_anonymous(&un) {
+            if slean_data::data::name::is_anonymous(&un) {
                 if pp_anon {
                     Ok(MVarName::Named(Name::num(
                         name(&["m"]),
@@ -93,7 +93,7 @@ fn mvar_name(m: &mut MetaM<'_>, mvar: &MVarId, pp_mvars: bool, pp_anon: bool) ->
                     Ok(MVarName::Placeholder)
                 }
             } else {
-                let found = lean_calls::lean::metavar_context::find_user_name_q(&mctx(m), &un);
+                let found = slean_data::vocab::metavar_context::find_user_name_q(&mctx(m), &un);
                 if found.get() == Some(mvar) {
                     Ok(MVarName::Named(un))
                 } else {
@@ -181,7 +181,7 @@ pub fn check_delayed_mvar_assignment(
     e: &Expr,
     decl: &lean_types::lean::metavar_context::DelayedMetavarAssignment,
 ) -> R<bool> {
-    let args = lean_calls::lean::expr::get_app_args(e.clone());
+    let args = slean_data::vocab::expr::get_app_args(e.clone());
     let fvars = decl.fvars();
     if args.len() != fvars.len() {
         return Ok(false);
@@ -288,7 +288,7 @@ fn decls(l: &LocalContext) -> Vec<LocalDecl> {
         lean_types::List::<Obj>::cons(d, lean_types::List::<Obj>::from_obj(acc)).into_obj()
     });
     let nil = lean_types::List::<Obj>::nil().into_obj();
-    let l: Obj = lean_calls::lean::local_context::foldr(l.clone(), f.into_obj(), nil);
+    let l: Obj = slean_data::vocab::local_context::lctx_foldr(l.clone(), f.into_obj(), nil);
     lean_types::List::<Obj>::from_obj(l)
         .iter()
         .map(|d| LocalDecl::from_obj(d.clone()))
@@ -343,16 +343,19 @@ fn absent_lctx_vars(m: &MetaM<'_>, mdecl: &MetavarDecl, init_indices: &Nat) -> S
 
 /// `describeMVar.collectAwaiting e`.
 fn collect_awaiting(m: &mut MetaM<'_>, e: Expr) -> R<String> {
-    let mut awaiting: Vec<MVarId> =
-        lean_calls::lean::meta::collect_m_vars::get_m_vars_no_delayed(m, e)?
-            .iter()
-            .cloned()
-            .collect();
+    let mut awaiting: Vec<MVarId> = slean_meta::collect_mvars::exports::get_mvars_no_delayed(m, e)?
+        .iter()
+        .cloned()
+        .collect();
     let l = lctx(m);
     let mut filtered = Vec::new();
     for mv in &awaiting {
-        let md = lean_calls::lean::meta::basic::m_var_id_get_decl(m, mv.clone())?;
-        if !lean_calls::lean::local_context::is_sub_prefix_of(md.lctx(), &l, &LArray::new()) {
+        let md = slean_meta::meta_basic::exports::mvar_id_get_decl(m, mv.clone())?;
+        if !slean_data::vocab::local_context::odb_entries::is_sub_prefix_of(
+            md.lctx(),
+            &l,
+            &LArray::new(),
+        ) {
             filtered.push(mv.clone());
         }
     }
@@ -410,8 +413,8 @@ pub fn describe_mvar(
     }
     .to_owned();
     let un = decl.user_name().clone();
-    if !lean_calls::lean::data::name::is_anonymous(&un) {
-        let found = lean_calls::lean::metavar_context::find_user_name_q(&mctx(m), &un);
+    if !slean_data::data::name::is_anonymous(&un) {
+        let found = slean_data::vocab::metavar_context::find_user_name_q(&mctx(m), &un);
         if found.get() != Some(mvar) {
             msg.push_str("\n\nThis metavariable has a name but it is unreachable.");
         }
@@ -431,7 +434,11 @@ pub fn describe_mvar(
         msg.push_str(DELAYED_EXPL);
     }
     if from_delayed
-        && !lean_calls::lean::local_context::is_sub_prefix_of(decl.lctx(), &lctx(m), &LArray::new())
+        && !slean_data::vocab::local_context::odb_entries::is_sub_prefix_of(
+            decl.lctx(),
+            &lctx(m),
+            &LArray::new(),
+        )
     {
         msg.push_str(&extra_lctx_vars(m, &decl));
     } else {
@@ -443,7 +450,7 @@ pub fn describe_mvar(
 /// `MVarId.isAssignable mvarId`: its depth is the context's.
 fn is_assignable(m: &mut MetaM<'_>, mvar: &MVarId) -> R<bool> {
     use lean_types::lean::metavar_context::MetavarContextApi;
-    let d = lean_calls::lean::meta::basic::m_var_id_get_decl(m, mvar.clone())?;
+    let d = slean_meta::meta_basic::exports::mvar_id_get_decl(m, mvar.clone())?;
     Ok(*d.depth() == *mctx(m).depth())
 }
 

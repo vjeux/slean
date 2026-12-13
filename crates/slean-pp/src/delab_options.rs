@@ -15,7 +15,7 @@ use lean_types::{Boxed, BoxedApi};
 
 /// `opts.get name defValue` at `Bool`.
 pub fn get_bool(opts: &Options, n: &Name, def: bool) -> bool {
-    match lean_calls::lean::data::options::find_q(opts, n).get() {
+    match slean_data::data::options::find_q(opts, n).get() {
         Some(v) => match v.view() {
             DataValueView::OfBool { v } => v,
             _ => def,
@@ -26,7 +26,7 @@ pub fn get_bool(opts: &Options, n: &Name, def: bool) -> bool {
 
 /// `opts.get name defValue` at `Nat`.
 pub fn get_nat(opts: &Options, n: &Name, def: &Nat) -> Nat {
-    match lean_calls::lean::data::options::find_q(opts, n).get() {
+    match slean_data::data::options::find_q(opts, n).get() {
         Some(v) => match v.view() {
             DataValueView::OfNat { v } => v.clone(),
             _ => def.clone(),
@@ -301,7 +301,7 @@ pub fn init_fn_analyze_failure_id() -> Result<
     lean_types::lean::internal_exception_id::InternalExceptionId,
     lean_types::init::system::io_error::Error,
 > {
-    lean_calls::lean::internal_exception_id::register_internal_exception_id(
+    slean_env::internal_exception_id::register_internal_exception_id(
         lean_obj::Shared::new(slean_core::rt::names::name(&["analyzeFailure"])).into_inner(),
     )
 }
@@ -325,7 +325,7 @@ pub fn init_fn_pp_analyze_trace_classes() -> Result<(), lean_types::init::system
         (&["pp", "analyze", "error"], true),
     ];
     for (n, inherited) in classes {
-        lean_calls::lean::util::trace::register_trace_class(
+        slean_data::util::trace::register_trace_class(
             lean_obj::Shared::new(slean_core::rt::names::name(n)).into_inner(),
             inherited,
             r.clone(),

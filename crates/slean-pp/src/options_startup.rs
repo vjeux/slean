@@ -20,7 +20,7 @@ slean_data::builtin_options! {
 /// `initFn` (`inherited := false`, `ref := decl_name%`, the `initFn`'s own name).
 pub fn init_fn_trace_class_pretty_printer()
 -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
-    lean_calls::lean::util::trace::register_trace_class(
+    slean_data::util::trace::register_trace_class(
         slean_core::rt::names::name(&["PrettyPrinter"]),
         false,
         slean_core::rt::names::hygienic_private_name(

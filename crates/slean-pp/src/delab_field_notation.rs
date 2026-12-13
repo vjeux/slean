@@ -41,13 +41,13 @@ pub fn proj_info(m: &mut MetaM<'_>, c: &Name) -> R<Option<ProjInfo>> {
         _ => return Ok(None),
     };
     let field = Name::str(Name::anonymous(), field);
-    let Some(info) = lean_calls::lean::structure::get_structure_info_q(env.clone(), s.clone())
+    let Some(info) = slean_env::structure::get_structure_info_q(env.clone(), s.clone())
         .get()
         .cloned()
     else {
         return Ok(None);
     };
-    let is_from_class = lean_calls::lean::class::is_class(env.clone(), &s);
+    let is_from_class = slean_env::class::is_class(env.clone(), &s);
     // `getConstInfoInduct s`: a structure is an inductive type
     let num_params =
         match lean_calls::lean::environment::environment_find_q_(env.clone(), s.clone(), false)
@@ -61,7 +61,7 @@ pub fn proj_info(m: &mut MetaM<'_>, c: &Name) -> R<Option<ProjInfo>> {
             // `structure` registers only inductive types, so structure info implies an inductive
             _ => return Ok(None),
         };
-    if let Some(fi) = lean_calls::lean::structure::get_field_info_q(env, s, field.clone()).get() {
+    if let Some(fi) = slean_env::structure::get_field_info_q(env, s, field.clone()).get() {
         return Ok(Some(ProjInfo {
             field,
             num_params,
@@ -87,7 +87,7 @@ pub fn test_app_of(m: &mut MetaM<'_>, e: Expr, c: &Name) -> R<bool> {
     if lean_calls::lean::expr::is_app_of(&e, c) {
         return Ok(true);
     }
-    let e2 = lean_calls::lean::meta::basic::whnf_d(m, e)?;
+    let e2 = slean_meta::meta_basic::exports::whnf_d(m, e)?;
     Ok(lean_calls::lean::expr::is_app_of(&e2, c))
 }
 
@@ -181,8 +181,9 @@ fn get_const_info(
 /// `isAppOfBaseName e baseName` (private): the head constant, without its private prefix, is
 /// `baseName` and accessible.
 fn is_app_of_base_name(m: &mut MetaM<'_>, e: &Expr, base_name: &Name) -> R<bool> {
-    let head =
-        lean_calls::lean::expr::get_app_fn(&lean_calls::lean::expr::cleanup_annotations(e.clone()));
+    let head = lean_calls::lean::expr::get_app_fn(&slean_data::vocab::expr2::cleanup_annotations(
+        e.clone(),
+    ));
     match lean_calls::lean::expr::const_name_q(&head).get() {
         Some(c) => {
             if lean_calls::lean::private_name::private_to_user_name(c.clone()) != *base_name {
@@ -202,11 +203,11 @@ fn type_matches_base_name(m: &mut MetaM<'_>, ty: Expr, base_name: &Name) -> R<bo
         if is_app_of_base_name(m, &ty, base_name)? {
             return Ok(true);
         }
-        let ty = lean_calls::lean::meta::whnf::whnf_core(m, ty)?;
+        let ty = slean_meta::whnf::exports::whnf_core(m, ty)?;
         if is_app_of_base_name(m, &ty, base_name)? {
             return Ok(true);
         }
-        match lean_calls::lean::meta::whnf::unfold_definition_q(m, ty, false)?.get() {
+        match slean_meta::whnf::exports::unfold_definition_q(m, ty, false)?.get() {
             Some(t) => type_matches_base_name(m, t.clone(), base_name),
             None => Ok(false),
         }
@@ -234,13 +235,14 @@ fn generalized_field_info(m: &mut MetaM<'_>, c: &Name, args: &[Expr]) -> R<Optio
     m.forall_telescope_reducing_aux(ty, Some(args.len()), false, false, |m, params, _| {
         for (i, p) in params.iter().enumerate() {
             let fvar_id = lean_calls::lean::expr::fvar_id_bang(p);
-            if lean_calls::lean::meta::basic::get_user_name(m, fvar_id.clone())?
+            if slean_meta::meta_basic::exports::fvar_id_get_user_name(m, fvar_id.clone())?
                 == Name::str(Name::anonymous(), lean_obj::LString::new("motive"))
             {
                 return Ok(None);
             }
-            let fty = lean_calls::lean::meta::basic::get_type(m, fvar_id.clone())?;
-            let explicit = lean_calls::lean::meta::basic::get_binder_info(m, fvar_id.clone())? == 0;
+            let fty = slean_meta::meta_basic::exports::fvar_id_get_type(m, fvar_id.clone())?;
+            let explicit =
+                slean_meta::meta_basic::exports::fvar_id_get_binder_info(m, fvar_id.clone())? == 0;
             if type_matches_base_name(m, fty, &base_name)? {
                 if !explicit {
                     return Ok(None);
@@ -277,14 +279,11 @@ pub fn field_notation_candidate_q(
     if is_inaccessible_private_name(m, c.clone())? {
         return Ok(None);
     }
-    let prefix = lean_calls::lean::data::name::get_prefix(&c);
+    let prefix = slean_data::data::name::get_prefix(&c);
     if prefix == Name::anonymous() {
         return Ok(None);
     }
-    if lean_calls::lean::pretty_printer::delaborator::attributes::has_pp_no_dot_attribute(
-        env,
-        c.clone(),
-    ) {
+    if slean_env::pp_attributes::has_pp_no_dot_attribute(env, c.clone()) {
         return Ok(None);
     }
     if let Some(p) = proj_info(m, &c)? {
@@ -305,7 +304,7 @@ pub fn field_notation_candidate_q(
         let r = lean_obj::except::try_catch(
             m,
             |m| {
-                if lean_calls::lean::meta::infer_type::is_proof(m, f.clone())? {
+                if slean_meta::infer_type::exports::is_proof(m, f.clone())? {
                     return Ok(None);
                 }
                 generalized_field_info(m, &c, args)

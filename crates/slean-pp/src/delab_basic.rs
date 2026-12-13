@@ -98,7 +98,7 @@ pub fn get_options_at_curr_pos(m: &mut DelabM<'_>) -> Result<Options, Exception>
         // `for (k, v) in opts' do opts := opts.set k v`, over its name map in key order
         use lean_types::lean::data::options::OptionsApi;
         opts = lean_containers::tree_map::raw::foldl(over.map(), opts, |o, k, v| {
-            lean_calls::lean::data::options::insert(
+            slean_data::data::options::insert(
                 o,
                 Name::from_obj(k.clone()),
                 Value::from_obj(v.clone()),
@@ -232,7 +232,7 @@ pub fn add_omission_info(
     reason: &OmissionReason,
 ) -> Result<Obj, Exception> {
     let doc = LString::new(&omission_reason_to_string(reason));
-    lean_calls::lean::pretty_printer::delaborator::basic::add_delab_term_info(
+    crate::delab_basic::entries3::add_delab_term_info(
         m,
         pos,
         stx,
@@ -568,7 +568,7 @@ pub fn with_inc_depth<T>(m: &mut DelabM<'_>, x: impl FnOnce(&mut DelabM<'_>) -> 
 
 /// `shouldOmitProof e`: a proof that is not shallow, unless `pp.proofs`.
 pub fn should_omit_proof(m: &mut DelabM<'_>, e: &Expr) -> R<bool> {
-    if lean_calls::lean::expr::is_atomic(e) {
+    if slean_data::vocab::expr2::is_atomic(e) {
         return Ok(false);
     }
     let opts = get_options_at_curr_pos(m)?;
@@ -578,7 +578,7 @@ pub fn should_omit_proof(m: &mut DelabM<'_>, e: &Expr) -> R<bool> {
     let e2 = e.clone();
     let is_proof = lean_obj::except::try_catch(
         m,
-        |m| lean_calls::lean::meta::infer_type::is_proof(m.inner_mut(), e2),
+        |m| slean_meta::infer_type::exports::is_proof(m.inner_mut(), e2),
         |_, _| Ok(false),
     )?;
     if !is_proof {
@@ -597,13 +597,13 @@ pub fn env(m: &DelabM<'_>) -> lean_types::lean::environment::LeanEnvironment {
 
 /// `delabFor k`: the delaborators registered for `k`, then for its root.
 pub fn delab_for(m: &mut DelabM<'_>, k: &Name) -> R<TSyntax> {
-    if lean_calls::lean::data::name::is_anonymous(k) {
+    if slean_data::data::name::is_anonymous(k) {
         return failure(m);
     }
     or_else(
         m,
         |m| {
-            let vals = lean_calls::lean::keyed_decls_attribute::get_values(
+            let vals = slean_env::keyed_decls_attribute::get_values(
                 lean_calls::lean::pretty_printer::delaborator::basic::DELAB_ATTRIBUTE.get(),
                 env(m),
                 k,
@@ -613,7 +613,7 @@ pub fn delab_for(m: &mut DelabM<'_>, k: &Name) -> R<TSyntax> {
             annotate_term_info_unless_annotated(m, stx)
         },
         |m| {
-            if lean_calls::lean::data::name::is_atomic(k) {
+            if slean_data::data::name::is_atomic(k) {
                 failure(m)
             } else {
                 delab_for(m, &lean_calls::init::meta::defs::get_root(k))
@@ -795,7 +795,7 @@ pub fn get_unused_name(
     preserve_name: bool,
     avoid: &lean_types::lean_std::data::tree_set::basic::TreeSet<Name>,
 ) -> R<Name> {
-    let (has_scopes, suggestion) = if lean_calls::lean::data::name::is_anonymous(suggestion) {
+    let (has_scopes, suggestion) = if slean_data::data::name::is_anonymous(suggestion) {
         (true, name(&["a"]))
     } else {
         (
@@ -804,7 +804,7 @@ pub fn get_unused_name(
         )
     };
     let l = lctx(m);
-    if !lean_calls::lean::local_context::uses_user_name(&l, &suggestion)
+    if !slean_data::vocab::local_context::uses_user_name(&l, &suggestion)
         || (preserve_name && !has_scopes)
     {
         return Ok(suggestion);
@@ -824,15 +824,12 @@ pub fn get_unused_name(
     }
     let opts = get_options_at_curr_pos(m)?;
     if crate::delab_options::get_pp_safe_shadowing(&opts)
-        && !lean_calls::lean::data::name_map::basic::name_set_contains(avoid, &suggestion)
+        && !slean_data::data::name_map::basic::name_set_contains(avoid, &suggestion)
         && !body_uses_suggestion(&l, body, &suggestion)
     {
         return Ok(suggestion);
     }
-    Ok(lean_calls::lean::local_context::get_unused_name(
-        &l,
-        &suggestion,
-    ))
+    Ok(slean_data::vocab::local_context::odb_entries::get_unused_name(&l, &suggestion))
 }
 
 /// `getUnusedName.bodyUsesSuggestion lctx suggestion'`: a free variable of `body` has that name.
@@ -853,7 +850,7 @@ fn body_uses_suggestion(
             };
         Obj::boxed(usize::from(hit))
     });
-    lean_calls::lean::util::find_expr::find_q(&p.into_obj(), body)
+    slean_data::util::find_expr::find_q(&p.into_obj(), body)
         .get()
         .is_some()
 }
@@ -887,7 +884,7 @@ pub fn with_option_at_curr_pos(
         .get(cmp, &pos)
         .cloned()
         .unwrap_or_else(|| lean_calls::lean::data::options::EMPTY.get().clone());
-    let opts = lean_calls::lean::data::options::insert(opts, k, v);
+    let opts = slean_data::data::options::insert(opts, k, v);
     let ctx2 = ctx.with_options_per_pos(per_pos.insert(cmp, pos, opts));
     m.with_ctx(&ctx2, |m| x(m))
 }
@@ -1028,7 +1025,7 @@ pub fn with_bounded_app_fn<T>(
     let e = get_expr(m);
     let n = max_args.min(num_args(&e));
     let pos = get_pos(m).mul(&pow4(n));
-    let f = lean_calls::lean::expr::get_bounded_app_fn(Nat::small(n), &e);
+    let f = slean_data::vocab::expr::get_bounded_app_fn(Nat::small(n), &e);
     with_sub_expr_at(m, f, pos, x)
 }
 
@@ -1047,7 +1044,7 @@ pub fn with_nary_arg<T>(
 ) -> R<T> {
     let e = get_expr(m);
     let e2 = e.clone();
-    let args = lean_calls::lean::expr::get_app_args(e);
+    let args = slean_data::vocab::expr::get_app_args(e);
     let n = args.len();
     let pos = get_pos(m)
         .mul(&pow4(n.saturating_sub(idx)))
@@ -1055,7 +1052,11 @@ pub fn with_nary_arg<T>(
     // callers pass an index below the argument count
     let arg = match args.get(idx) {
         Some(a) => a.clone(),
-        None => lean_calls::lean::expr::get_arg_bang(&e2, &Nat::small(idx), &Nat::small(n)),
+        None => slean_data::vocab::expr_odb::more_entries::get_arg_bang(
+            &e2,
+            &Nat::small(idx),
+            &Nat::small(n),
+        ),
     };
     with_sub_expr_at(m, arg, pos, x)
 }
@@ -1086,7 +1087,7 @@ pub fn with_mdata_options<T>(m: &mut DelabM<'_>, x: impl FnOnce(&mut DelabM<'_>)
     for kv in data.entries().iter() {
         use lean_types::ProdApi;
         let (k, v) = (kv.fst().clone(), kv.snd().clone());
-        if lean_calls::lean::data::name::is_prefix_of(&pp, &k) {
+        if slean_data::data::name::is_prefix_of(&pp, &k) {
             let opts = per_pos
                 .get(cmp, &pos)
                 .cloned()
@@ -1094,7 +1095,7 @@ pub fn with_mdata_options<T>(m: &mut DelabM<'_>, x: impl FnOnce(&mut DelabM<'_>)
             per_pos = per_pos.insert(
                 cmp,
                 pos.clone(),
-                lean_calls::lean::data::options::insert(opts, k, v),
+                slean_data::data::options::insert(opts, k, v),
             );
         }
     }
@@ -1371,7 +1372,7 @@ fn core_ctx_with_options(
     use slean_core::rt::core_m::CoreOps;
     let ctx = core.ctx();
     let options = if ctx.is_recording_deps() {
-        lean_calls::lean::core_m::report_violation(ctx.to_cold().options().clone())
+        slean_env::globals::core_report_violation(ctx.to_cold().options().clone())
     } else {
         opts
     };
@@ -1410,17 +1411,17 @@ pub fn delab_core<T>(
     use slean_meta::basic::MetaOps;
     // one delaboration's `unresolveNameGlobalAvoidingLocals?` answers (`crate::delab_memo`)
     let _memo = crate::delab_memo::Scope::enter();
-    let e = lean_calls::lean::meta::transform::erase_pattern_ref_annotations(m.inner_mut(), e)?;
+    let e = slean_meta::transform::exports::erase_pattern_ref_annotations(m.inner_mut(), e)?;
     let cls = name(&["PrettyPrinter", "delab", "input"]);
     let e2 = e.clone();
     slean_core::rt::trace::trace(m, &cls, move || {
         slean_core::rt::message::of_format(Format::text(lean_calls::lean::expr::dbg_to_string(&e2)))
     })?;
-    let mut opts = lean_calls::lean::core_m::checked_options(m.inner().ctx());
+    let mut opts = slean_env::core_m_ops::checked_options(m.inner().ctx());
     let proofs = name(&["pp", "proofs"]);
     // `pp.proofs.get? opts == none`: unset, or not a `Bool`
     let proofs_set = matches!(
-        lean_calls::lean::data::options::find_q(&opts, &proofs)
+        slean_data::data::options::find_q(&opts, &proofs)
             .get()
             .map(|v| v.view()),
         Some(lean_types::lean::data::kv_map::DataValueView::OfBool { .. })
@@ -1428,11 +1429,11 @@ pub fn delab_core<T>(
     if !proofs_set && !matches!(e.view(), ExprView::Const { .. }) {
         let is_proof = lean_obj::except::try_catch(
             m,
-            |m| lean_calls::lean::meta::infer_type::is_proof(m, e.clone()).map(Some),
+            |m| slean_meta::infer_type::exports::is_proof(m, e.clone()).map(Some),
             |_, _| Ok(None),
         )?;
         if is_proof == Some(true) {
-            opts = lean_calls::lean::data::options::insert(opts, proofs, DataValue::of_bool(true));
+            opts = slean_data::data::options::insert(opts, proofs, DataValue::of_bool(true));
         }
     }
     let core2 = core_ctx_with_options(m.inner_mut(), opts.clone());
@@ -1444,18 +1445,13 @@ pub fn delab_core<T>(
                 e = m.instantiate_mvars(e);
             }
             if crate::delab_options::get_pp_beta(&opts) {
-                e = lean_calls::lean::meta::transform::beta_reduce(m.inner_mut(), e)?;
+                e = slean_meta::transform::exports::beta_reduce(m.inner_mut(), e)?;
             }
             let options_per_pos = if !crate::delab_options::get_pp_all(&opts)
-                && lean_calls::lean::pretty_printer::delaborator::top_down_analyze::get_pp_analyze(
-                    &opts,
-                )
+                && crate::delab_options::get_pp_analyze(&opts)
                 && options_per_pos.is_empty()
             {
-                lean_calls::lean::pretty_printer::delaborator::top_down_analyze::top_down_analyze(
-                    m,
-                    e.clone(),
-                )?
+                crate::delab_analyze::entries2::top_down_analyze(m, e.clone())?
             } else {
                 options_per_pos
             };
@@ -1468,7 +1464,7 @@ pub fn delab_core<T>(
                 options_per_pos,
                 cold.0,
                 cold.1,
-                lean_calls::lean::data::options::get_in_pattern(&opts),
+                slean_data::data::options::get_in_pattern(&opts),
                 SubExpr::mk(e, Nat::small(1)),
                 Nat::small(0),
                 lean_calls::lean::local_context::num_indices(m.lctx().clone()),

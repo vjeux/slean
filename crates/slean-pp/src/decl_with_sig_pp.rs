@@ -70,7 +70,7 @@ pub fn lean_pretty_printer_delaborator_decl_sig_with_id_formatter(
         m,
         &name(&["Lean", "PrettyPrinter", "Delaborator", "declSigWithId"]),
         fclo(Box::new(move |m: &mut FormatterM<'_>| {
-            lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
+            crate::entries::with_antiquot_formatter(
                 m,
                 fclo(Box::new(move |m: &mut FormatterM<'_>| {
                     lean_calls::lean::parser::extra::mk_antiquot_formatter(
@@ -88,7 +88,7 @@ pub fn lean_pretty_printer_delaborator_decl_sig_with_id_formatter(
                         name(&["Lean", "PrettyPrinter", "Delaborator", "declSigWithId"]),
                         &Nat::small(1024),
                         fclo(Box::new(move |m: &mut FormatterM<'_>| {
-                            lean_calls::lean::pretty_printer::formatter::andthen_formatter(
+                            crate::entries::andthen_formatter(
                                 m,
                                 fclo(Box::new(move |m: &mut FormatterM<'_>| {
                                     lean_calls::lean::parser::extra::term_parser_formatter(
@@ -127,7 +127,7 @@ pub fn lean_pretty_printer_delaborator_decl_sig_with_id_parenthesizer(
         m,
         &name(&["Lean", "PrettyPrinter", "Delaborator", "declSigWithId"]),
         pclo(Box::new(move |m: &mut ParenthesizerM<'_>| {
-            lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
+            crate::paren_entries::with_antiquot_parenthesizer(
                 m,
                 pclo(Box::new(move |m: &mut ParenthesizerM<'_>| {
                     lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
@@ -140,12 +140,12 @@ pub fn lean_pretty_printer_delaborator_decl_sig_with_id_parenthesizer(
                     .map(drop)
                 })),
                 pclo(Box::new(move |m: &mut ParenthesizerM<'_>| {
-                    lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
+                    crate::paren_entries::leading_node_parenthesizer(
                         m,
                         name(&["Lean", "PrettyPrinter", "Delaborator", "declSigWithId"]),
                         Nat::small(1024),
                         pclo(Box::new(move |m: &mut ParenthesizerM<'_>| {
-                            lean_calls::lean::pretty_printer::parenthesizer::andthen_parenthesizer(
+                            crate::paren_entries::andthen_parenthesizer(
                                 m,
                                 pclo(Box::new(move |m: &mut ParenthesizerM<'_>| {
                                     lean_calls::lean::parser::extra::term_parser_parenthesizer(

@@ -54,7 +54,7 @@ fn keyed_attr(
         eval_key.into_obj(),
         on_added.into_obj(),
     );
-    lean_calls::lean::keyed_decls_attribute::init(
+    slean_env::keyed_decls_attribute::init(
         lean_obj::Shared::new(def).into_inner(),
         name(attr_decl_name),
     )
@@ -289,7 +289,7 @@ fn eval_syntax_kind_key(
     if !known {
         let msg = slean_core::m!(
             format!("Invalid `[{attr}]` argument: Unknown syntax kind `").as_str(),
-            lean_calls::lean::message::of_name(id.clone()),
+            slean_data::vocab::message::message_of_name(id.clone()),
             "`"
         );
         return slean_core::rt::monad_env::throw_error(m, msg);

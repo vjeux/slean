@@ -82,7 +82,7 @@ pub fn get_cur(m: &FormatterM<'_>) -> Syntax {
 
 /// `goDown idx`.
 pub fn go_down(m: &mut FormatterM<'_>, idx: Nat) {
-    move_trav(m, |t| lean_calls::lean::syntax::down(t, idx));
+    move_trav(m, |t| slean_data::vocab::syntax::traverser_down(t, idx));
 }
 
 /// `goUp`.
@@ -278,7 +278,7 @@ fn modify_top(st: FormatterState, f: impl FnOnce(Format) -> Format) -> Formatter
 
 /// `Std.Format.getIndent` of the formatter's options.
 fn ctx_indent(m: &FormatterM<'_>) -> Int {
-    Int::of_nat(&lean_calls::lean::data::format::get_indent(
+    Int::of_nat(&slean_data::data::options::format_get_indent(
         m.ctx().options(),
     ))
 }
@@ -460,7 +460,7 @@ pub fn with_antiquot_suffix_splice_formatter(
     suffix: Obj,
 ) -> FResult<Obj> {
     let stx = get_cur(m);
-    if lean_calls::lean::syntax::is_antiquot_suffix_splice(&stx) {
+    if slean_data::vocab::syntax::is_antiquot_suffix_splice(&stx) {
         visit_args_with(m, |m| {
             run(m, &closure(&suffix))?;
             run(m, &closure(&p))
@@ -473,7 +473,7 @@ pub fn with_antiquot_suffix_splice_formatter(
 /// `tokenWithAntiquot.formatter p`.
 pub fn token_with_antiquot_formatter(m: &mut FormatterM<'_>, p: Obj) -> FResult<Obj> {
     let stx = get_cur(m);
-    if lean_calls::lean::syntax::is_token_antiquot(stx) {
+    if slean_data::vocab::syntax::is_token_antiquot(stx) {
         visit_args(m, p)
     } else {
         run(m, &closure(&p))
@@ -781,7 +781,7 @@ pub fn push_token(
             );
             let pre_nl = has_newline(&s, b, start);
             let post_nl = has_newline(&s, stop, e);
-            let opts_indent = Int::of_nat(&lean_calls::lean::data::format::get_indent(
+            let opts_indent = Int::of_nat(&slean_data::data::options::format_get_indent(
                 m.inner().ctx().to_cold().options(),
             ));
             let neg = opts_indent.neg();
@@ -980,13 +980,12 @@ pub fn unicode_symbol_no_antiquot_formatter(
     if uses_unicode || uses_ascii {
         let info = atom_info(&stx).expect("isToken holds only of atoms");
         let opts = m.inner().ctx().to_cold().options().clone();
-        let tk = if lean_calls::lean::pretty_printer::delaborator::options::get_pp_unicode(&opts)
-            && (!preserve_for_pp || uses_unicode)
-        {
-            sym
-        } else {
-            ascii_sym
-        };
+        let tk =
+            if crate::delab_options::get_pp_unicode(&opts) && (!preserve_for_pp || uses_unicode) {
+                sym
+            } else {
+                ascii_sym
+            };
         with_maybe_tag_with(m, get_expr_pos(&stx), |m| push_token(m, info, tk, false))?;
         go_left(m);
         unit()
@@ -1089,7 +1088,7 @@ pub fn category_formatter_core(m: &mut FormatterM<'_>, cat: &Name) -> FResult<Ob
         );
         MessageData::compose(
             msg_text("formatting "),
-            lean_calls::lean::message::indent_d(slean_core::rt::message::of_format(f)),
+            slean_data::vocab::message::indent_d(slean_core::rt::message::of_format(f)),
         )
     })?;
     if kind(&stx) == *CHOICE_KIND.get() {
@@ -1177,11 +1176,11 @@ pub fn format(
             false,
         ))
     })?;
-    let options = lean_calls::lean::core_m::checked_options(m.ctx());
+    let options = slean_env::core_m_ops::checked_options(m.ctx());
     let table = lean_calls::lean::parser::extension::get_token_table(m.env());
     let ctx = Context::mk(options.clone(), table);
     let init = FormatterState::mk(
-        lean_calls::lean::syntax::from_syntax(stx),
+        slean_data::vocab::syntax::traverser_from_syntax(stx),
         LString::new(""),
         false,
         false,
@@ -1211,7 +1210,7 @@ pub fn format(
             Ok(lean_calls::init::data::format::basic::fill(f))
         },
         |m, _| {
-            let msg = lean_calls::lean::message::string_to_message_data(LString::new(
+            let msg = slean_data::vocab::message_format::string_to_message_data_port(LString::new(
                 "format: uncaught backtrack exception",
             ));
             throw_error_core(m, msg).map(Format::from_obj)
@@ -1335,7 +1334,7 @@ fn neg_nat(n: &Nat) -> Int {
 pub fn pp_dedent_formatter(m: &mut FormatterM<'_>, p: Obj) -> FResult<Obj> {
     let n = {
         use slean_core::rt::core_m::CoreOps as _;
-        lean_calls::lean::data::format::get_indent(m.inner().options())
+        slean_data::data::options::format_get_indent(m.inner().options())
     };
     indent_with(m, |m| run(m, &closure(&p)), Some(neg_nat(&n)))
 }
@@ -1352,7 +1351,7 @@ pub fn pp_dedent_if_grouped_formatter(m: &mut FormatterM<'_>, p: Obj) -> FResult
     concat(m, p)?;
     let n = {
         use slean_core::rt::core_m::CoreOps as _;
-        lean_calls::lean::data::format::get_indent(m.inner().options())
+        slean_data::data::options::format_get_indent(m.inner().options())
     };
     let ungrouped = m.with_state(|st| st.is_ungrouped());
     if !ungrouped {
@@ -1455,7 +1454,9 @@ pub fn comment_body_formatter(m: &mut FormatterM<'_>) -> FResult<Obj> {
         let SyntaxView::Atom { info, val } = stx.view() else {
             use slean_core::rt::trace::TraceM as _;
             let msg = MessageData::compose(
-                lean_calls::lean::message::string_to_message_data(LString::new("not an atom: ")),
+                slean_data::vocab::message_format::string_to_message_data_port(LString::new(
+                    "not an atom: ",
+                )),
                 slean_core::rt::message::of_syntax(&stx),
             );
             let r = m.inner().ctx().r#ref().clone();
@@ -1645,7 +1646,7 @@ pub mod lam_entries {
     /// `_lam_0`): `(tokens.find? s).isSome`.
     pub fn ident_is_token(tokens: &Obj, s: &Obj) -> u8 {
         let tokens = lean_types::lean::data::trie::Trie::<Obj>::cast_ref(tokens);
-        lean_calls::lean::data::trie::find_q(tokens, lean_obj::LString::cast_ref(s))
+        slean_data::data::trie::find_q(tokens, lean_obj::LString::cast_ref(s))
             .get()
             .is_some() as u8
     }

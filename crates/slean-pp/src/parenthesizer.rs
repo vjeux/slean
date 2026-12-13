@@ -93,7 +93,9 @@ pub fn get_cur(m: &ParenthesizerM<'_>) -> Syntax {
 
 /// `goDown idx`.
 pub fn go_down(m: &mut ParenthesizerM<'_>, idx: usize) {
-    move_trav(m, |t| lean_calls::lean::syntax::down(t, Nat::small(idx)));
+    move_trav(m, |t| {
+        slean_data::vocab::syntax::traverser_down(t, Nat::small(idx))
+    });
 }
 
 /// `goUp`.
@@ -241,8 +243,8 @@ pub fn with_antiquot_parenthesizer(
     p: Obj,
 ) -> PResult<Obj> {
     let stx = get_cur(m);
-    if lean_calls::lean::syntax::is_antiquot(&stx)
-        || lean_calls::lean::syntax::is_antiquot_splice(&stx)
+    if slean_data::vocab::syntax::is_antiquot(&stx)
+        || slean_data::vocab::syntax::is_antiquot_splice(&stx)
     {
         orelse_parenthesizer(m, anti_p, p)
     } else {
@@ -257,7 +259,7 @@ pub fn with_antiquot_suffix_splice_parenthesizer(
     suffix: Obj,
 ) -> PResult<Obj> {
     let stx = get_cur(m);
-    if lean_calls::lean::syntax::is_antiquot_suffix_splice(&stx) {
+    if slean_data::vocab::syntax::is_antiquot_suffix_splice(&stx) {
         visit_args_with(m, |m| {
             run(m, &closure(&suffix))?;
             run(m, &closure(&p))
@@ -270,7 +272,7 @@ pub fn with_antiquot_suffix_splice_parenthesizer(
 /// `tokenWithAntiquot.parenthesizer p`.
 pub fn token_with_antiquot_parenthesizer(m: &mut ParenthesizerM<'_>, p: Obj) -> PResult<Obj> {
     let stx = get_cur(m);
-    if lean_calls::lean::syntax::is_token_antiquot(stx) {
+    if slean_data::vocab::syntax::is_token_antiquot(stx) {
         visit_args(m, p)
     } else {
         run(m, &closure(&p))
@@ -739,8 +741,8 @@ pub fn parenthesize_category_core(
                 }
                 unit()
             })?;
-        } else if lean_calls::lean::syntax::is_antiquot(&stx)
-            || lean_calls::lean::syntax::is_antiquot_splice(&stx)
+        } else if slean_data::vocab::syntax::is_antiquot(&stx)
+            || slean_data::vocab::syntax::is_antiquot_splice(&stx)
         {
             let s = lean_calls::init::data::to_string::name::to_string(cat.clone(), true);
             let anti = mk_antiquot_parenthesizer_pap(
@@ -769,7 +771,7 @@ pub fn category_parser_parenthesizer(
 ) -> PResult<Obj> {
     use lean_types::lean::core_m::StateApi as _;
     let env = m.inner().with_state(|s| s.env().clone());
-    let vals = lean_calls::lean::keyed_decls_attribute::get_values(
+    let vals = slean_env::keyed_decls_attribute::get_values(
         orig::CATEGORY_PARENTHESIZER_ATTRIBUTE.get(),
         env,
         cat,
@@ -1113,13 +1115,13 @@ pub fn parenthesize(
             false,
         ))
     })?;
-    let opts = lean_calls::lean::core_m::checked_options(m.ctx());
+    let opts = slean_env::core_m_ops::checked_options(m.ctx());
     let ctx = Context::mk(
         Name::anonymous(),
-        lean_calls::lean::pretty_printer::delaborator::options::get_pp_parens(&opts),
+        crate::delab_options::get_pp_parens(&opts),
     );
     let init = State::mk(
-        lean_calls::lean::syntax::from_syntax(stx),
+        slean_data::vocab::syntax::traverser_from_syntax(stx),
         lean_types::Option::none(),
         Name::anonymous(),
         lean_types::Option::none(),
@@ -1139,7 +1141,7 @@ pub fn parenthesize(
             Ok(st.stx_trav().cur().clone())
         },
         |m, _| {
-            let msg = lean_calls::lean::message::string_to_message_data(LString::new(
+            let msg = slean_data::vocab::message_format::string_to_message_data_port(LString::new(
                 "parenthesize: uncaught backtrack exception",
             ));
             throw_error_core(m, msg).map(Syntax::from_obj)
