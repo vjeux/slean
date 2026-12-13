@@ -43,6 +43,7 @@ mod decl;
 pub(crate) use decl::decl_terms;
 mod derive;
 mod eval;
+mod idtable;
 mod infer;
 mod value;
 mod whnf;
@@ -59,6 +60,7 @@ use smallvec::SmallVec;
 use crate::env::Env;
 use crate::names::Names;
 use crate::tc::{R, decline, reject};
+use idtable::IdTable;
 use value::*;
 
 /// Runs `$e` with `$label` on the diagnostic context stack (`SLEAN_DEBUG_UNFOLD`).
@@ -363,13 +365,6 @@ fn env_hash32(n: &EnvNode, fv: &[V]) -> u32 {
     }
 }
 
-/// The table hash of a 32-bit hash (hashbrown takes its bucket from the low bits and its
-/// tag from the high ones, so both must depend on all 32).
-#[inline(always)]
-fn spread(h: u32) -> u64 {
-    u64::from(h).wrapping_mul(0x9e37_79b9_7f4a_7c15)
-}
-
 /// The 32-bit hash of an application spine: its head, its length, then one multiply per
 /// argument (FxHash's step); the table spreads the 32 bits again ([`spread`]).
 #[inline(always)]
@@ -420,13 +415,13 @@ pub(crate) struct Vk<'a, const OVERLAY: bool = false> {
     big_hashes: Vec<u64>,
     big_index: HashTable<u32>,
     /// Value ids with the high half of their hash.
-    val_index: HashTable<u32>,
+    val_index: IdTable,
     envs: Vec<EnvNode>,
     /// The values of frame environments.
     frame_vals: Vec<V>,
     /// Pushes that collapsed a run of nodes into a frame, by value and environment.
     collapsed: FxHashMap<(u32, u32), EnvId>,
-    env_index: HashTable<u32>,
+    env_index: IdTable,
     sub_index: FxHashMap<SubEntry, u32>,
     /// Each substitution's parameter names and values, so that instantiating a level reads
     /// neither list back from the store.
@@ -594,10 +589,10 @@ pub struct Buffers {
     memo: Vec<Memo>,
     spine: Vec<V>,
     big_index: HashTable<u32>,
-    val_index: HashTable<u32>,
+    val_index: IdTable,
     envs: Vec<EnvNode>,
     frame_vals: Vec<V>,
-    env_index: HashTable<u32>,
+    env_index: IdTable,
     eval_open: Box<[(u32, u32, u32, u32); eval::EVAL_OPEN]>,
     eval_closed: Box<[(u32, u32, u32); eval::EVAL_CLOSED]>,
     inst_cache: Box<[(u32, u32, u32); eval::INST_CACHE]>,
@@ -623,10 +618,10 @@ impl Buffers {
             memo: Vec::with_capacity(INITIAL_VALUES),
             spine: Vec::with_capacity(INITIAL_VALUES),
             big_index: HashTable::with_capacity(1 << 16),
-            val_index: HashTable::with_capacity(session_values()),
+            val_index: IdTable::with_capacity(session_values()),
             envs: Vec::with_capacity(INITIAL_VALUES / 2),
             frame_vals: Vec::with_capacity(INITIAL_VALUES),
-            env_index: HashTable::with_capacity(session_values()),
+            env_index: IdTable::with_capacity(session_values()),
             eval_open: table((u32::MAX, 0, 0, 0)),
             eval_closed: table((u32::MAX, 0, 0)),
             inst_cache: table((u32::MAX, 0, 0)),
@@ -648,10 +643,10 @@ impl Buffers {
             memo: Vec::with_capacity(1 << 12),
             spine: Vec::with_capacity(1 << 12),
             big_index: HashTable::with_capacity(1 << 8),
-            val_index: HashTable::with_capacity(1 << 12),
+            val_index: IdTable::with_capacity(1 << 12),
             envs: Vec::with_capacity(1 << 11),
             frame_vals: Vec::with_capacity(1 << 12),
-            env_index: HashTable::with_capacity(1 << 11),
+            env_index: IdTable::with_capacity(1 << 11),
             ..Buffers::new()
         }
     }
@@ -771,11 +766,9 @@ impl<'a, const OVERLAY: bool> Vk<'a, OVERLAY> {
         self.big_nats.clear();
         self.big_hashes.clear();
         self.big_index.clear();
-        self.val_index.clear();
         self.envs.clear();
         self.frame_vals.clear();
         self.collapsed.clear();
-        self.env_index.clear();
         self.sub_index.clear();
         self.sub_args.clear();
         self.lparams.clear();
@@ -806,12 +799,8 @@ impl<'a, const OVERLAY: bool> Vk<'a, OVERLAY> {
         // Tables grown by a large session go back to the size of a normal one: a probe
         // into a sparse table of many megabytes misses the caches however few its entries.
         let keep = self.keep;
-        let vals = &self.vals;
-        self.val_index
-            .shrink_to(keep, |&id| spread(val_hash32(&vals[id as usize])));
-        let (envs, fv) = (&self.envs, &self.frame_vals);
-        self.env_index
-            .shrink_to(keep, |&id| spread(env_hash32(&envs[id as usize], fv)));
+        self.val_index.reset(keep);
+        self.env_index.reset(keep);
         self.eval_memo.shrink_to(keep / 2);
         self.deq_memo.shrink_to(keep / 2);
         self.infer_memo[0].shrink_to(keep);
@@ -1006,16 +995,15 @@ impl<'a, const OVERLAY: bool> Vk<'a, OVERLAY> {
     fn intern(&mut self, n: Node) -> V {
         stat!(self.interns);
         let h32 = n.hash32();
-        let h = spread(h32);
         let vals = &self.vals;
-        if let Some(&id) = self.val_index.find(h, |&id| vals[id as usize] == n) {
+        if let Some(id) = self.val_index.find(h32, |id| vals[id as usize] == n) {
             return V(id);
         }
-        self.intern_new(n, h32, h)
+        self.intern_new(n, h32)
     }
 
     #[inline(never)]
-    fn intern_new(&mut self, n: Node, h32: u32, h: u64) -> V {
+    fn intern_new(&mut self, n: Node, h32: u32) -> V {
         stat!(self.new_values);
         stat!(self.new_by_tag[n.tag as usize]);
         let id = self.vals.len() as u32;
@@ -1023,9 +1011,7 @@ impl<'a, const OVERLAY: bool> Vk<'a, OVERLAY> {
         self.vals.push(n);
         self.memo.push(Memo::EMPTY);
         debug_assert_eq!(val_hash32(&n), h32);
-        let vals = &self.vals;
-        self.val_index
-            .insert_unique(h, id, |&i| spread(val_hash32(&vals[i as usize])));
+        self.val_index.insert(h32, id);
         V(id)
     }
 
@@ -1144,9 +1130,8 @@ impl<'a, const OVERLAY: bool> Vk<'a, OVERLAY> {
         let (head, lo, m) = (V(n.a), n.b as usize, n.c as usize);
         let len = m + args.len();
         let h32 = spine_hash(head, len, self.spine[lo..lo + m].iter().chain(args));
-        let h = spread(h32);
         let (vals, spine) = (&self.vals, &self.spine);
-        if let Some(&id) = self.val_index.find(h, |&id| {
+        if let Some(id) = self.val_index.find(h32, |id| {
             // An application keeps its spine's hash in `d`.
             let c = vals[id as usize];
             c.tag == Tag::App && c.d == h32 && c.a == head.0 && c.c as usize == len && {
@@ -1168,7 +1153,6 @@ impl<'a, const OVERLAY: bool> Vk<'a, OVERLAY> {
         self.intern_new(
             Node::new(Tag::App, open, head.0, start, len as u32, h32),
             h32,
-            h,
         )
     }
 
@@ -1177,9 +1161,8 @@ impl<'a, const OVERLAY: bool> Vk<'a, OVERLAY> {
     fn mk_spine(&mut self, head: V, args: &[V]) -> V {
         stat!(self.interns);
         let h32 = spine_hash(head, args.len(), args.iter());
-        let h = spread(h32);
         let (vals, spine) = (&self.vals, &self.spine);
-        if let Some(&id) = self.val_index.find(h, |&id| {
+        if let Some(id) = self.val_index.find(h32, |id| {
             let n = vals[id as usize];
             n.tag == Tag::App
                 && n.d == h32
@@ -1189,11 +1172,11 @@ impl<'a, const OVERLAY: bool> Vk<'a, OVERLAY> {
         }) {
             return V(id);
         }
-        self.mk_spine_new(head, args, h32, h)
+        self.mk_spine_new(head, args, h32)
     }
 
     #[inline(never)]
-    fn mk_spine_new(&mut self, head: V, args: &[V], h32: u32, h: u64) -> V {
+    fn mk_spine_new(&mut self, head: V, args: &[V], h32: u32) -> V {
         let open = self.open(head) || args.iter().any(|&a| self.open(a));
         let start = self.spine.len() as u32;
         assert!(
@@ -1204,7 +1187,6 @@ impl<'a, const OVERLAY: bool> Vk<'a, OVERLAY> {
         self.intern_new(
             Node::new(Tag::App, open, head.0, start, args.len() as u32, h32),
             h32,
-            h,
         )
     }
 
@@ -1263,19 +1245,18 @@ impl<'a, const OVERLAY: bool> Vk<'a, OVERLAY> {
     fn push(&mut self, env: EnvId, v: V) -> EnvId {
         stat!(self.pushes);
         let h32 = (mix2(u64::from(v.0), u64::from(env.0)) >> 32) as u32;
-        let h = spread(h32);
         let envs = &self.envs;
-        if let Some(&id) = self.env_index.find(h, |&id| {
+        if let Some(id) = self.env_index.find(h32, |id| {
             let n = &envs[id as usize];
             n.head == v && n.tail == env && !n.frame
         }) {
             return EnvId(id);
         }
-        self.push_new(env, v, h)
+        self.push_new(env, v, h32)
     }
 
     #[inline(never)]
-    fn push_new(&mut self, env: EnvId, v: V, h: u64) -> EnvId {
+    fn push_new(&mut self, env: EnvId, v: V, h32: u32) -> EnvId {
         let t = self.envs[env.0 as usize];
         let (base, depth) = if t.frame || t.len == 0 {
             (env, 1)
@@ -1304,9 +1285,8 @@ impl<'a, const OVERLAY: bool> Vk<'a, OVERLAY> {
             open: t.open || self.open(v),
             frame: false,
         });
-        let (envs, fv) = (&self.envs, &self.frame_vals);
-        self.env_index
-            .insert_unique(h, id, |&i| spread(env_hash32(&envs[i as usize], fv)));
+        debug_assert_eq!(env_hash32(&self.envs[id as usize], &self.frame_vals), h32);
+        self.env_index.insert(h32, id);
         EnvId(id)
     }
 
@@ -1327,9 +1307,8 @@ impl<'a, const OVERLAY: bool> Vk<'a, OVERLAY> {
         }
         stat!(self.frames);
         let h32 = frame_hash(&self.frame_vals[start..]);
-        let h = spread(h32);
         let (envs, fv) = (&self.envs, &self.frame_vals);
-        if let Some(&id) = self.env_index.find(h, |&id| {
+        if let Some(id) = self.env_index.find(h32, |id| {
             let n = &envs[id as usize];
             n.frame
                 && n.len as usize == len
@@ -1350,9 +1329,8 @@ impl<'a, const OVERLAY: bool> Vk<'a, OVERLAY> {
             open,
             frame: true,
         });
-        let (envs, fv) = (&self.envs, &self.frame_vals);
-        self.env_index
-            .insert_unique(h, id, |&i| spread(env_hash32(&envs[i as usize], fv)));
+        debug_assert_eq!(env_hash32(&self.envs[id as usize], &self.frame_vals), h32);
+        self.env_index.insert(h32, id);
         EnvId(id)
     }
 
