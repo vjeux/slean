@@ -693,7 +693,9 @@ pub fn names_of_generated(text: &str) -> rustc_hash::FxHashMap<String, String> {
     let mut decl: Option<&str> = None;
     for l in text.lines().map(str::trim) {
         if let Some(rest) = l.strip_prefix("/// `") {
-            decl = rest.split('`').next();
+            // Only a doc line that is the declaration's name alone names its item: a MacroM
+            // wrapper's ("`X` over a `MacroM` handle: ...") is `<item>_m`, not the import of `X`.
+            decl = rest.strip_suffix('`').filter(|d| !d.contains('`'));
             continue;
         }
         let Some(d) = decl else { continue };
@@ -1131,6 +1133,18 @@ fn function(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 036 FR2: another Lean version keeps the default version's item names; a MacroM
+    /// wrapper's doc line (`X` over a `MacroM` handle) does not rename the import of `X`.
+    #[test]
+    fn wrapper_doc_lines_keep_the_import_name() {
+        let text = "    /// `Lean.Macro.getCurrNamespace`\n    pub fn get_curr_namespace(a0: &C, a1: S) -> R = \"l_x\";\n    /// `Lean.Macro.getCurrNamespace` over a `MacroM` handle: its context and state\n    /// kept (spec 016 FR33).\n    pub fn get_curr_namespace_m(m: &mut M<'_>) -> R = \"l_x\"(..);\n";
+        let names = names_of_generated(text);
+        assert_eq!(
+            names.get("Lean.Macro.getCurrNamespace").map(String::as_str),
+            Some("get_curr_namespace")
+        );
+    }
 
     /// spec 016 FR20: the functions lean.h defines `static inline` (return types with pointers
     /// included) are found, so that lean-calls skips the externs they implement; declarations

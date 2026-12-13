@@ -2432,6 +2432,8 @@ fn write_calls(
     };
     let pruned = usage.is_some() || listed.is_some();
     let kept: std::cell::RefCell<BTreeSet<String>> = Default::default();
+    // Every listed item a module offered (to report the listed ones none did).
+    let offered: std::cell::RefCell<BTreeSet<String>> = Default::default();
     let search = vec![sysroot.join("lib").join("lean")];
     let mut tdb = TypeDb::load(&search[0])?;
     let _ = tdb.emit_views(&|m: &str| !m.starts_with("Lake"));
@@ -2496,7 +2498,10 @@ fn write_calls(
                 (None, None) => true,
             };
             if k && prune {
-                kept.borrow_mut().insert(item);
+                kept.borrow_mut().insert(item.clone());
+            }
+            if k {
+                offered.borrow_mut().insert(item);
             }
             k
         };
@@ -2671,6 +2676,27 @@ fn write_calls(
             used_file.display(),
             kept.borrow().len()
         );
+    }
+    // A listed item no module offered: absent in this Lean version, skipped, or named otherwise
+    // (Dec 13: 4.37 named MacroM imports after their wrappers, and calls-used dropped them all).
+    if let Some(l) = &listed {
+        let offered = offered.borrow();
+        let missing: Vec<&String> = l.iter().filter(|i| !offered.contains(*i)).collect();
+        if !missing.is_empty() {
+            let shown: Vec<&str> = missing.iter().take(12).map(|s| s.as_str()).collect();
+            eprintln!(
+                "abi-gen: {} of {}'s {} items not generated (absent in this Lean version, skipped or named otherwise): {}{}",
+                missing.len(),
+                used_file.display(),
+                l.len(),
+                shown.join(", "),
+                if missing.len() > shown.len() {
+                    ", ..."
+                } else {
+                    ""
+                }
+            );
+        }
     }
     eprintln!(
         "abi-gen: lean-calls ({}): {} modules, {functions} imports, {skipped} skipped, {missing_modules} absent in this Lean version -> {}",
