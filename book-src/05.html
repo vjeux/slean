@@ -1,42 +1,304 @@
-<p>There is search in <code>def bump (n : Nat) : Nat := n + 1</code>, even though there is no tactic. Lean must supply an implementation of addition and an interpretation of the numeral. Conversely, <code>theorem bump_zero : bump 0 = 1 := rfl</code> needs no search through arithmetic theorems: the two sides agree by computation. A useful first question about automation is not “How hard is this goal?” but “What, exactly, am I asking Lean to find?”</p>
+<p>The <em>elaborator</em> converts source expressions into terms with explicit arguments.
+A <em>class</em> specifies an interface, and an <em>instance</em> is a value that implements it.
+<em>Instance synthesis</em> constructs a term of a specified class type.</p>
 
-<h2>Find a value with the requested interface</h2>
-<p>A <em>class</em> describes an interface; an <em>instance</em> is a value implementing it. <em>Synthesis</em> constructs an expression of the requested class type, much as you might pass a dictionary of methods explicitly. For <code>HAdd Nat Nat Nat</code>, one instance builds such a dictionary from <code>Add Nat</code>, which is another request. For an arbitrary class an instance need not even contain an operation: it could just hold a string. Then you can see which candidate won by reading the string.</p>
+<pre><code>def bump (n : Nat) : Nat := n + 1
+theorem bump_zero : bump 0 = 1 := rfl</code></pre>
+
+<p>The elaborator synthesizes instances for addition and the numeral in <code>bump</code>.
+The <em>kernel</em> checks the completed term against its declared type.
+It accepts the reflexivity proof <code>rfl</code> because <code>bump 0</code> computes to <code>1</code>.</p>
+
+<h2>Stock Lean 4</h2>
+<h3>Instance synthesis retrieves and checks candidates</h3>
+<p>For <code>HAdd Nat Nat Nat</code>, one candidate requires an instance of <code>Add Nat</code>.
+This requirement becomes a <em>subgoal</em>, a request within the search.
+Instances can also contain data, such as the string in this example.</p>
 
 <pre><code>class Shape (α : Type) where name : String
 instance (priority := low) lowShape : Shape Nat := ⟨"low"⟩
 instance firstShape  : Shape Nat := ⟨"first"⟩
 instance secondShape : Shape Nat := ⟨"second"⟩</code></pre>
 
-<p>Instead of trying every instance, Lean queries a <em>discrimination tree</em> (<code>DiscrTree</code>). It indexes expression shapes: a constant and its number of arguments, for example, or a wildcard for a parameter. A rule for <code>Shape (List α)</code> is worth examining for <code>Shape (List String)</code>; a rule just for <code>Shape Bool</code> is not. The index returns candidates, not answers. The search gives each candidate fresh holes, uses definitional equality to confirm its result type, and must still fill its required instance arguments. If the list rule needs <code>Shape String</code> and nothing provides it, the index hit has proved nothing.</p>
+<p>A <em>discrimination tree</em> (<code>DiscrTree</code>) indexes candidates by the structure of their result types.
+Keys include constants, argument counts, and wildcards for parameters.
+For <code>Shape (List String)</code>, the index can retrieve <code>Shape (List α)</code> and exclude <code>Shape Bool</code>.
+The search creates <em>metavariables</em>, or unknown terms, for missing candidate arguments.
+<em>Unification</em> assigns metavariables and checks that the result type agrees with the requested type after reduction.
+The list candidate also requires <code>Shape String</code> if its declaration requires an instance for the element type.
+If synthesis fails for that subgoal, the candidate fails.</p>
 
 <!--figure:search-->
 
-<p>Both stock Lean and slean use tabled search. A new goal gets a generator of candidates; a partially built answer can wait for a subgoal already in the table rather than recursively starting that search again. An answer wakes its waiting consumers. Order matters: with the declarations above, <code>#synth Shape Nat</code> selects <code>secondShape</code>, not <code>firstShape</code>. Globals are stably sorted by priority and tried from the back: higher first, most recently inserted first for ties at the same key. A matching local instance is tried before the globals. Reordering equal-priority declarations or their imports can thus change a program's value. slean keeps the private table and work stacks in Rust; hash-table iteration does not pick the winner.</p>
+<h3>Candidate order and search limits affect the result</h3>
+<p>Lean uses <em>tabled search</em>, which records subgoals and answers.
+A generator tries candidates for each new subgoal.
+Several candidates can wait for the same subgoal and resume when an answer becomes available.
+The search tries matching local instances before global instances.
+Higher global priorities come first.
+For ties at the same index key, the most recent entry comes first.
+Here <code>#synth Shape Nat</code> selects <code>secondShape</code>, whose <code>name</code> field contains <code>"second"</code>.
+Reordering declarations or imports can change this result.</p>
 
-<p>Add a list instance needing its element's shape and a pair instance needing both component shapes. With a leaf instance for <code>Bool</code>, the answer for <code>Shape (List (Nat × Bool))</code> uses four instances: list, pair, Nat, Bool. A <code>synthInstance.maxSize</code> of 4 admits it; 3 does not. This counts the constructed answer, not failed candidates. A different cutoff, <code>maxHeartbeats</code>, budgets work per command; <code>synthInstance.maxHeartbeats</code> budgets a synthesis problem. The latter defaults to 20,000 units of 1,000 internal heartbeats; a check stops when usage exceeds the limit, not at equality. Zero disables that limit. These are allocation-based work counters, not milliseconds or one tick per candidate. slean charges native loops too, but exact counts are not guaranteed to match stock Lean near a cutoff. Hitting a limit is not evidence that no instance exists.</p>
+<p>Suppose a list instance requires an element instance and a pair instance requires both component instances.
+With a <code>Shape Bool</code> instance available, <code>Shape (List (Nat × Bool))</code> uses four instances: list, pair, <code>Nat</code>, and <code>Bool</code>.
+The option <code>synthInstance.maxSize</code> limits the number of instances in the answer.
+A limit of 4 admits this answer, and 3 excludes it.
+The size excludes failed candidates.</p>
 
-<h2>Use an equality in one direction: simp</h2>
+<p>A <em>heartbeat</em> measures work, primarily through small memory allocations.
+The option <code>maxHeartbeats</code> limits work per command, and <code>synthInstance.maxHeartbeats</code> limits work per synthesis problem.
+The synthesis default is 20,000 units of 1,000 internal heartbeats each.
+A check stops the search when the count exceeds the limit.
+The search continues at the limit, and zero disables that limit.
+A timeout leaves the existence of an instance undecided.</p>
+
+<h3>The simp tactic applies rewrite rules</h3>
+<p>A <em>tactic</em> constructs a proof or produces subgoals.
+The simplifier, <code>simp</code>, uses a theorem as a <em>rewrite rule</em> to replace a matching expression.</p>
 <pre><code>example (n : Nat) : bump 0 * n = n := by
   simp only [bump_zero, Nat.one_mul]</code></pre>
-<p>Read the left side as two rewrites. <code>bump_zero</code> replaces <code>bump 0</code> by <code>1</code>. Then <code>Nat.one_mul</code> replaces <code>1 * n</code> by <code>n</code>. The sides now agree; the trace ends with <code>eq_self</code> rewriting <code>n = n</code> to <code>True</code>. Unlike the original <code>bump_zero</code>, this goal does not yield to <code>rfl</code>: multiplication cannot inspect the unknown <code>n</code>. The simplifier in Lean and slean indexes rewrite rules, confirms matches and builds evidence for the replacements, including any premises a conditional rule needs. <code>only</code> makes the supplied lemma set explicit. Unlike a search that tries equalities in both directions, <code>simp</code> aims for a common simplified form; two equivalent sides need not simplify to the same thing.</p>
+<p>The theorem <code>bump_zero</code> replaces <code>bump 0</code> with <code>1</code>.
+Then <code>Nat.one_mul</code> replaces <code>1 * n</code> with <code>n</code>.
+Finally, <code>eq_self</code> rewrites <code>n = n</code> to <code>True</code>.
+Reflexivity alone fails because this multiplication must inspect the unknown <code>n</code>.
+The keyword <code>only</code> restricts the supplied theorem set.
+A conditional rule also requires a proof for each premise.</p>
 
-<h2>Keep the equalities together: grind</h2>
+<h3>The grind tactic combines equalities</h3>
 <pre><code>example (f : Nat → Nat) (a b c : Nat) (h : a = b) (k : f b = c) :
     f a = c := by grind</code></pre>
-<p>There is no definition of <code>f</code> to unfold. Put <code>a</code> and <code>b</code> in one equivalence class using <code>h</code>. Applications of the same function to equal arguments are equal (congruence), so merge the classes of <code>f a</code> and <code>f b</code>. Now <code>k</code> puts <code>c</code> in that class too. The hand-written proof is <code>(congrArg f h).trans k</code>. Stock Lean's <code>grind</code> combines this equality reasoning with theorem instantiation and other solvers; it does not enumerate all mathematical proofs. slean preserves the reasons for the merges. When its goal state has a single owner, it can take out a table, update it in place and put it back, instead of copying a path through a shared map on every update.</p>
+<p>An <em>equivalence class</em> contains terms that the tactic has established as equal.
+The hypothesis <code>h</code> puts <code>a</code> and <code>b</code> in one equivalence class.
+<em>Congruence</em> gives equal results for applications of the same function to equal arguments.
+It puts <code>f a</code> and <code>f b</code> in one equivalence class.
+The hypothesis <code>k</code> adds <code>c</code> to that class.
+The tactic uses the reasons for these equalities to construct the proof.
+It can also instantiate theorems and use specialized solvers.</p>
 
-<h2>Look for a counterexample: bv_decide</h2>
+<h3>The bv_decide tactic checks a certificate</h3>
 <pre><code>-- With Std.Tactic.BVDecide imported
 example (x : BitVec 8) : x + 1 &lt; x ↔ x = 255 := by bv_decide</code></pre>
-<p>Change <code>bump</code>'s arithmetic to unsigned eight-bit words. Incrementing makes the value smaller precisely when all eight bits were set: <code>255 + 1</code> wraps to zero. You could test all 256 inputs. Instead, <code>bv_decide</code> asks whether there is an input on which the two Boolean conditions disagree. Its SAT path translates fixed-width operations into a circuit, then clauses whose joint satisfaction would describe such an input. This is not a procedure for unbounded <code>Nat</code>. The solver seeks a satisfying assignment. For this identity there is none; on the simpler but false claim that increment always increases the word, 255 is a witness.</p>
+<p>A <em>bit vector</em> represents a fixed number of bits.
+Incrementing this unsigned eight-bit value decreases it exactly when all eight bits are set.
+Then <code>255 + 1</code> gives zero.
+The tactic searches for an input where the two conditions disagree.
+It translates the operations into a Boolean circuit and the circuit into clauses.
+Each <em>clause</em> requires at least one Boolean alternative to hold.
+A <em>SAT solver</em> searches for an assignment that satisfies all clauses.
+For this theorem no such assignment exists.
+For the claim that increment always increases the value, 255 gives a counterexample.
+The fixed-width translation excludes unbounded <code>Nat</code> arithmetic.</p>
 
-<p>The solver's “unsatisfiable” is not a proof by itself. CaDiCaL supplies an LRAT certificate: hints for checking clause inferences through to the empty clause, a contradiction. Lean's reflection theorem connects a successful verifier run to the original goal. Lean 4.36 evaluates that verifier natively and records the true result as an auxiliary axiom: the kernel checks the ensuing term, not every SAT inference by kernel reduction. This trusts native evaluation, not a bare solver verdict. slean keeps the circuit and clause order, runs the bundled solver in process by default, and checks certificates with a flat word buffer and an assignment undo trail. Inputs outside the flat checker's range use the original checker. Racing solver seeds can produce a different valid certificate, so that optimization is opt-in.</p>
+<p>CaDiCaL supplies an <em>LRAT certificate</em>, which gives hints for checking clause inferences through the empty clause.
+The empty clause establishes a contradiction.
+Lean 4.36 runs the certificate verifier as native code.
+It adds an auxiliary axiom that states the successful result of certificate verification.
+A reflection theorem connects that result to the goal.
+The kernel checks the term that uses the axiom and the theorem.
+This procedure requires trust in native evaluation.</p>
+
+<h2>Alternative designs</h2>
+<h3>Explicit terms specify each choice</h3>
+<p>A programmer can pass the instance arguments to <code>HAdd.hAdd</code> explicitly.
+This fixes which addition the expression uses, even when the environment contains overlapping instances.
+For the congruence example, the explicit proof is <code>(congrArg f h).trans k</code>.
+The first part applies the function to the equality in <code>h</code>.
+The second part uses transitivity to connect that proof to <code>k</code>.
+This method requires the programmer to select the intermediate equality.</p>
+
+<h3>Exhaustive search has different costs for each problem</h3>
+<p>An instance search can scan all declarations and test each result type.
+A discrimination tree avoids many type comparisons but still requires confirmation of each candidate it tries.
+A rewrite search can try equalities in both directions, which can continually restore an earlier expression.
+The simplifier uses oriented rules, which can leave equal expressions in different forms.
+For one eight-bit word, enumeration can check all 256 inputs.
+For two independent eight-bit words, enumeration requires up to 65,536 input pairs.
+The SAT procedure can exclude many assignments through one clause inference.</p>
+
+<h2>slean implementation</h2>
+<h3>Instance search uses ordered work stacks</h3>
+<p>slean stores the table and the generator and resume stacks in Rust data structures.
+For a new goal, <code>get_instances</code> collects global candidates from the discrimination tree.
+A stable sort puts smaller priorities first in storage.
+After filtering unavailable entries, the procedure appends local instances of the requested class.
+The generator consumes entries from the end.</p>
+<pre><code>storage: lowShape, firstShape, secondShape, localShape
+trials:  localShape, secondShape, firstShape, lowShape</code></pre>
+<p>The row shows possible trial order at one key. A successful answer can stop the search earlier.
+At each step, the search checks its resource limits and processes a pending resume before generating another candidate.
+The order of a Rust hash table cannot select the instance.
+slean also charges Rust traversals for work that uses fewer Lean allocations.
+The same heartbeat setting can give different outcomes near the limit in stock Lean and slean.</p>
+
+<h3>The simplifier retains indexed candidate order</h3>
+<p>The indexed simplifier obtains pairs of rewrite rules and extra argument counts from <code>getMatchWithExtra</code>.
+It sorts candidates stably in decreasing priority and visits the resulting sequence from the beginning.
+Equal priorities retain the order from this lookup.
+The simplifier skips erased rules, checks applicable restrictions, and returns the first successful rewrite.
+The instance generator consumes a different candidate sequence in reverse order.
+Each algorithm must preserve its own order when several candidates can apply.</p>
+
+<h3>Grind separates address lookups from proof order</h3>
+<p>Grind shares identical expressions before it inserts them into its equality graph.
+It can then use addresses to look up graph nodes.
+Addresses vary between processes, so traversal order must come from a reproducible source.
+Grind stores parent terms in a list and visits graph nodes through the <code>exprs</code> sequence.
+Some other maps use structural hashes and contribute their iteration order to proof terms or diagnostics.
+For example, a different order of local definitions in a proof changes the term.
+slean must preserve the reference traversal for those maps.</p>
+
+<h3>Grind updates exclusively owned tables in place</h3>
+<p>A case split can share the goal state between branches.
+Cloning the 21-field state before each update can also force a path copy in its persistent map.
+The Rust implementation takes the state field out of the goal, updates the field, and restores it.
+With a single owner, it can update the table in place.
+Shared state still requires copy-on-write behavior to keep branches independent.</p>
+
+<h3>Library search reuses complete import indexes</h3>
+<p><code>exact?</code> searches library declarations for a proof, and <code>rw?</code> searches for a rewrite.
+These searches use a lazy discrimination tree with different entries for each search role.
+This tree indexes library declarations. The instance tree indexes registered instances.
+A stock process can build the library tree on first use.
+slean can map a saved tree when its inputs match.</p>
+<p>The key includes the ordered imports, module visibility, input file identities, and the slean binary.
+It also includes the search role, entry function, dropped keys, task size, options, and recursion limit.
+Local reducibility changes disable reuse because unfolding affects index entries.
+A saved tree retains failures and the heartbeat cost of construction.
+If that cost would exceed the available limit, the process builds the tree.
+By default a command can read a saved tree, but only long-lived processes save trees.</p>
+
+<h3>Library search reuses module slices across import sets</h3>
+<p>A <em>slice</em> stores one module's index entries in insertion order and the failures from that module.
+When a complete index misses, slean can use slices from an earlier search with different imports.</p>
+<pre><code>for module in task.import_order:
+    slice = matching_slice(module) or compute_entries(module)
+    append(slice.entries, slice.failures)
+combine_tasks_in_reference_order()</code></pre>
+<p>For example, a search under <code>import Lake</code> can reuse matching slices from a search under <code>import Lean</code>.
+The new search still processes modules that lack a matching slice.
+It preserves the module order and task boundaries of the new import set.
+The slice key includes the module and its dependencies, the binary, the search role, options, and private-name visibility.
+It includes imported changes to reducibility for declarations in that dependency set.
+An importer that marks another module's definition irreducible can invalidate a slice for unchanged files.
+The tests run <code>exact?</code> and <code>rw?</code> on different import sets. A separate test changes reducibility and checks the result of <code>exact?</code>.</p>
+
+<h3>Lazy index nodes expand in place</h3>
+<p>A lazy node contains pending entries whose remaining keys the search has not examined.
+When a search expands the node, slean takes the node out of its slot and removes its pending array.
+It updates the child map and arrays, then restores the node.
+This avoids copying a growing array for each pending entry.
+For <code>n</code> new entries at one node, array insertion work grows linearly rather than quadratically.
+Computing the keys and confirming the candidate theorems still require separate work.</p>
+
+<h3>Grind caches simplification procedures by state</h3>
+<p>A <em>simplification procedure</em> computes a rewrite for expressions of specified shapes.
+<code>Grind.getSimprocs</code> starts with the simplification procedures for symbolic evaluation, called the <code>seval</code> state.
+It removes two procedures and adds the procedures for grind in a fixed order.
+Building the result again for each theorem can repeat about 30 insertions into discrimination trees.</p>
+<p>Each thread keeps one pair: <code>(seval state, completed procedure array)</code>.
+If the state is the same object, the lookup returns the previous array.
+Retaining the state keeps its address valid.
+The added procedures and their keys come from imported built-ins.
+Adding or removing a <code>seval</code> procedure changes the state object and requires a new array.</p>
+
+<h3>Shared environment stack in Sym.liftLets</h3>
+<p><code>Sym.liftLets</code> moves eligible local definitions toward the root of an expression.
+It can merge definitions with identical type and value objects.
+The traversal must still resolve each reference under the correct local binders.
+Stock Lean uses a persistent array for the traversal environment.
+Copying an entire Rust vector at each nested binder would copy <code>0 + 1 + … + (n − 1)</code> entries.</p>
+<p>slean uses a shared stack and an environment descriptor <code>(id, base, length)</code>.
+The variable at index zero is the last entry in the current window.
+On a push, slean truncates expired entries, appends the variable, and assigns a fresh environment identifier.
+The cache for open expressions uses both the expression address and the environment identifier.
+For a chain of <code>n</code> binders, extending the environment takes linear total work.
+This bound applies to stack extension. Other parts of the transformation also traverse expressions.</p>
+
+<h3>SubstHistory for rcases substitutions</h3>
+<p>The tactic <code>rcases</code> splits an expression according to a pattern of constructors.
+Each split can introduce fresh local variables or eliminate an earlier variable.
+In Lean 4.36, <code>FVarSubst.append</code> composes the substitution from each step with earlier substitutions.
+Each insertion can rewrite values already in the combined substitution.
+For a tuple pattern with <code>n</code> names, repeated substitution composition can take Θ(<code>n⁴</code>) time.</p>
+<p>slean implements per-step history in this version.
+The reference Lean 4.36 implementation still uses the combined substitution.
+The repository test identifies per-step history as a separate upstream proposal.</p>
+<p>slean stores each step's substitution in <code>SubstHistory.steps</code> and records when it obtains each expression.</p>
+<pre><code>at capture:  since = history.length
+at subgoal:  next_history = clone(history)
+             next_history.push(step_substitution)
+at use:      apply entries from index since in order</code></pre>
+<p>Appending one substitution to an owned vector takes amortized constant time.
+The implementation clones the current history for each matched constructor subgoal, even when a constructor produces only one subgoal.
+A chain of <code>n</code> nested steps can therefore copy a quadratic number of substitution handles.
+An expression from step two of five requires only the last three substitutions.
+This representation avoids repeated composition of every previous substitution. It does not make the entire tactic linear.</p>
+
+<h3>Bit-blasting uses flat vectors</h3>
+<p><em>Bit-blasting</em> translates word operations into operations on individual bits.
+The flat circuit is an AND-inverter graph, which represents negation with a bit on a reference.
+Node zero represents false. An inverted reference to node zero represents true.
+Other nodes represent input bits or AND gates with two references.</p>
+<pre><code>reference = 2 * node_index + inversion_bit
+node 7: direct reference 14, inverted reference 15</code></pre>
+<p>slean stores the nodes in vectors and uses integer identifiers for the operands of bit-vector expressions.
+It reuses results for structurally equal bit-vector expressions and traverses Boolean combinations in the reference order.
+Gate caching, constant folding, and clause generation retain the same ordering as stock Lean.
+The order matters because the solver can generate a different certificate for equivalent clauses in a different order.
+Inputs outside the flat representation use the original implementation.</p>
+
+<h3>CaDiCaL runs in the same process</h3>
+<p>Stock Lean can pass a clause file to a separate solver process and read its proof file.
+slean uses the linked version of the bundled CaDiCaL solver by default.
+It applies the solver options in order and supplies the same clause text through a memory stream.
+The solver's input reader preserves clause numbers from 1 through the number of input clauses.
+The proof stream returns the certificate bytes. A supervising thread checks timeouts and cancellation.
+A different configured solver still runs as a separate program.
+The repository records 314 byte-identical refutations, 31 matching satisfiable results, and one matching timeout in a 346-call comparison.</p>
+
+<h3>Optional solver races validate the first refutation</h3>
+<p>An optional mode runs several CaDiCaL instances with different random seeds.
+The default instance uses the original arguments.
+The certificate verifier checks a refutation from a nondefault solver before the controller selects it.
+If this check fails, the controller uses the default solver. The usual reflection procedure still checks its refutation.
+The default instance supplies satisfiable results to preserve the counterexample.
+Scheduling can change which valid certificate finishes first, so this mode requires explicit selection.</p>
+
+<h3>LRAT verification uses a flat word buffer</h3>
+<p>Stock Lean uses an array of optional clauses and a map for the Boolean assignment.
+slean packs the input clauses and certificate steps into a buffer of 32-bit words.
+Each clause starts with its length. Each literal uses <code>2 * atom + polarity</code>, with one for positive polarity.
+For example, the clause containing positive atom three and negative atom five has the record <code>[2, 7, 10]</code>.</p>
+<p>During checking, clause numbers refer to offsets in a dense clause array.
+A byte per atom stores its state: zero for unassigned, one for false, and two for true.
+An undo list records the atoms that a verification step changes.
+Undoing those assignments costs work proportional to the changes and preserves the other entries.
+The certificate verifier accepts the first valid empty-clause step after a valid prefix.
+An atom above <code>2³¹ − 2</code> exceeds the flat encoding. slean then uses the original certificate verifier.
+The reflection proof requires successful certificate verification. The trust requirement includes native evaluation.</p>
 
 <details class="sources"><summary>Source notes</summary>
 <ul>
-<li>Candidates and answers: <code>crates/slean-meta/src/discr_tree/main.rs</code> (<code>get_unify_vec</code>), <code>crates/slean-meta/src/synth_instance.rs</code> (<code>get_instances</code>, <code>try_resolve</code>, <code>generate</code>, <code>add_answer</code>, <code>step</code>); concrete instances in <code>tests/lean/tc/answer_order.lean</code>. Limits: <code>crates/slean-meta/src/synth_instance_startup.rs</code>, <code>crates/slean-core/src/rt/imports.rs</code> (<code>heartbeats_over</code>), <code>specs/001-compatibility/spec.md</code>, FR5.</li>
-<li>Rewriting and congruence: <code>crates/slean-simp/src/rewrite.rs</code> (<code>rewrite_using_index_q</code>, <code>try_theorem_q</code>); <code>crates/slean-grind/src/congr.rs</code> (<code>has_same_root</code>); <code>crates/slean-grind/src/goal_types.rs</code> (<code>GoalStateMut::modify_field</code>).</li>
-<li>Certification and trust: <code>crates/slean-sym/src/bv_decide/prover/bitblast.rs</code> (<code>unsat_of_verifyBVExpr_eq_true</code>), <code>crates/slean-meta/src/native.rs</code> (<code>native_eq_true</code>), <code>crates/slean-sat/src/lrat/mod.rs</code> (<code>Problem</code>, <code>check</code>), <code>specs/028-sat/spec.md</code>, FR1, FR5, FR6 and FR9.</li>
+<li>Candidate order: <code>crates/slean-meta/src/discr_tree/main.rs</code>, <code>get_unify_vec</code>, and <code>crates/slean-meta/src/synth_instance.rs</code>, <code>get_instances</code>, <code>generate</code>, <code>step</code>, and <code>add_answer</code>.
+Order test: <code>tests/lean/tc/answer_order.lean</code>.
+Limits: <code>crates/slean-meta/src/synth_instance_startup.rs</code> and <code>crates/slean-core/src/rt/imports.rs</code>, <code>heartbeats_over</code>.</li>
+<li>Rewrite ordering: <code>crates/slean-simp/src/rewrite.rs</code>, <code>sort_by_priority</code> and <code>rewrite_using_index_q</code>.
+Graph ordering and updates: <code>crates/slean-grind/src/goal_types.rs</code>, <code>for_each_enode</code> and <code>GoalStateMut::modify_field</code>, and <code>crates/slean-grind/ADDRESS-KEYS.md</code>.</li>
+<li>Library indexes: <code>crates/slean-meta/src/exact_index.rs</code>, <code>Policy</code>, <code>Slice</code>, and <code>slices_for_import</code>.
+Tree construction: <code>crates/slean-meta/src/lazy_discr_tree.rs</code>, <code>create_imported_environment_seq_slices</code>, <code>combine_get</code>, and <code>eval_node</code>.
+Tests and conditions: <code>tests/lean/meta/exact_slices.lean</code> and <code>specs/027-meta-core/spec.md</code>, FR6 through FR9.</li>
+<li>Procedure caching: <code>crates/slean-grind/src/simp_util.rs</code>, <code>get_simprocs</code> and <code>build_simprocs</code>.
+State-change test: <code>tests/lean/tactic/grind_simprocs_cache.lean</code>.</li>
+<li>Binding environments: <code>crates/slean-sym/src/lift_let.rs</code>, <code>Env</code> and <code>State::push</code>.
+Nested-environment tests: <code>tests/lean/sym/lift_lets_windows.lean</code>.</li>
+<li>Case analysis: <code>crates/slean-tactic/src/elab/tactic/rcases.rs</code>, <code>SubstHistory::push</code>, <code>SubstHistory::apply</code>, and <code>PendingClear</code>.
+Substitution tests: <code>tests/lean/tactic/rcases_subst.lean</code>.</li>
+<li>Bit-blasting: <code>crates/slean-sat/src/bitblast.rs</code>, <code>bitblast</code>, and <code>crates/slean-sat/src/aig.rs</code>, <code>Fanin</code> and <code>Aig::to_cnf</code>.</li>
+<li>Solver interface: <code>crates/slean-cadical/src/lib.rs</code>, <code>Solver::read_dimacs</code>, and <code>crates/slean-sym/src/bv_decide/external_in_process.rs</code>, <code>is_bundled</code> and <code>Config</code>.
+Solver comparison and optional races: <code>specs/028-sat/spec.md</code>, DEC-5 and FR6.</li>
+<li>Certificate layout: <code>crates/slean-sat/src/lrat/problem.rs</code>, <code>Problem</code> and <code>MAX_ATOM</code>.
+Verification: <code>crates/slean-sat/src/lrat/check.rs</code>, <code>check</code>.
+Reflection: <code>crates/slean-sym/src/bv_decide/prover/bitblast.rs</code>, <code>to_reflection_proof</code>, and <code>crates/slean-meta/src/native.rs</code>, <code>native_eq_true</code>.</li>
 </ul>
 </details>

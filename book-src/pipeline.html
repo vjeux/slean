@@ -1,15 +1,15 @@
 <figure class="plate pipeline" data-figure="pipeline" id="fig-pipeline">
-<figcaption><span class="fig-no">Figure 0.1</span><span class="fig-name">The life of a declaration</span></figcaption>
-<div class="map-stage"><div class="map-core" role="group" aria-label="Inspect a compiler stage">
+<figcaption><span class="fig-no">Figure 0.1</span><span class="fig-name">Lean compiler stages</span></figcaption>
+<div class="map-stage"><div class="map-core" role="group" aria-label="Compiler stages">
 <svg aria-hidden="true" viewBox="0 0 480 174" preserveAspectRatio="none"><g class="map-line"><path d="M115 23h65m-6-4 6 4-6 4M298 17h65m-6-4 6 4-6 4M364 32h-64m6-4-6 4 6 4M240 44v24m-4-6 4 6 4-6M115 91h65m-6-4 6 4-6 4M298 91h65m-6-4 6 4-6 4M240 111v39H116m6-4-6 4 6 4M58 130v-19m-4 6 4-6 4 6"/><path class="aux" d="M116 82h21V42h43m-6-4 6 4-6 4"/></g></svg>
-<button type="button" class="station" style="left:0;top:2%" data-station="syntax" aria-pressed="true"><i>02</i> Syntax</button>
+<button type="button" class="station" style="left:0;top:2%" data-station="syntax" aria-pressed="true"><i>02</i> Parsing</button>
 <button type="button" class="station" style="left:38%;top:2%" data-station="elaboration" aria-pressed="false"><i>04</i> Elaboration</button>
-<button type="button" class="station" style="left:76%;top:2%" data-station="search" aria-pressed="false"><i>05</i> Search</button>
+<button type="button" class="station" style="left:76%;top:2%" data-station="search" aria-pressed="false"><i>05</i> Proof search</button>
 <button type="button" class="station" style="left:0;top:40%" data-station="environment" aria-pressed="false"><i>03</i> Imports</button>
 <button type="button" class="station" style="left:38%;top:40%" data-station="kernel" aria-pressed="false"><i>06</i> Kernel</button>
 <button type="button" class="station" style="left:76%;top:40%" data-station="execution" aria-pressed="false"><i>07</i> Execution</button>
 <button type="button" class="station" style="left:0;top:75%" data-station="storage" aria-pressed="false"><i>08</i> Storage</button>
-</div><div class="map-across"><span>Across the pipeline:</span><button type="button" data-station="objects" aria-pressed="false">01 · Object memory</button><button type="button" data-station="workbench" aria-pressed="false">09 · Project tooling</button></div></div>
-<div class="map-info" aria-live="polite"><span class="map-kicker">Selected stage · Syntax</span><p>Read <code>n + 1</code> as a tree with two operands and an operator. At this point <code>+</code> has a position and a precedence, but no chosen implementation.</p><a href="syntax.html">Read chapter 2 →</a></div>
-<noscript><p>The upper route turns syntax into a core term, calling search when needed. The kernel checks the term against the imported environment. Checked computational definitions can become executable; saved declarations can supply the imports of later files. Use the chapter links in the contents to follow either route.</p></noscript>
+</div><div class="map-across"><span>Related chapters:</span><button type="button" data-station="objects" aria-pressed="false">01 · Object memory</button><button type="button" data-station="workbench" aria-pressed="false">09 · Project tools</button></div></div>
+<div class="map-info" aria-live="polite"><span class="map-kicker">Selected stage · Parsing</span><p>The parser reads <code>n + 1</code> and produces a syntax tree. This tree records the operator and its two operands.</p><a href="syntax.html">Read chapter 2 →</a></div>
+<noscript><p>The parser supplies syntax to the elaborator. The elaborator can use proof search to construct a term. The kernel checks that term in the current environment. The compiler can produce executable code for a function. A later module can import stored declarations.</p></noscript>
 </figure>

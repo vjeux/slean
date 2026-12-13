@@ -1,34 +1,285 @@
-<p>What does Lean need to know when it reaches the second line of this file?</p>
+<p>An environment records the declarations and extension state that subsequent commands can use.
+A module is a unit of compilation that another file can import by name.
+These commands add two declarations to the environment of one module.</p>
 <pre><code>def bump (n : Nat) : Nat := n + 1
 theorem bump_zero : bump 0 = 1 := rfl</code></pre>
-<p>It needs the type of <code>bump</code> to make sense of the application <code>bump 0</code>, and its definition to see why reflexivity proves this equality. It does not need the source text of the first line. That line has contributed a declaration to the <em>environment</em>: a record of what has been declared and what subsequent commands may use. The parameter <code>n</code> is not a new global declaration. Its scope ends at the binder's body; the closed definition of <code>bump</code> is what survives.</p>
+<p>The second command uses the type of <code>bump</code> to form the application <code>bump 0</code>.
+The kernel can unfold the definition and reduce the left side of the equality to one.
+Reflexivity then proves the equality without a second copy of the definition text.
+The parameter <code>n</code> belongs to the definition, not to the table of global declarations.</p>
 
-<h2>A name is a path, not its spelling</h2>
-<p>As written, <code>bump</code> is one string component attached to the anonymous root. Put both declarations inside <code>namespace Counter</code> and their names become <code>Counter.bump</code> and <code>Counter.bump_zero</code>. Each last component points back to the same logical prefix, <code>Counter</code>. The underscore has no structural significance: <code>bump_zero</code> is one component, not a child of <code>bump</code>. Lean names also admit numeric components, distinct from strings of digits. A name carries a cached hash so a lookup need not hash the whole path each time. Equal hashes alone do not establish equal names.</p>
+<h2>Stock Lean 4</h2>
+<h3>Shared name prefixes and cached name hashes</h3>
+<p>The name <code>bump</code> contains one string component after the anonymous root.
+Inside <code>namespace Counter</code>, the two declarations have the names <code>Counter.bump</code> and <code>Counter.bump_zero</code>.
+Both names can share one prefix object for <code>Counter</code>.
+The underscore belongs to the string <code>bump_zero</code> and does not start a new component.</p>
+<pre><code>Name = anonymous | str(prefix, text, hash) | num(prefix, number, hash)
+c = str(anonymous, "Counter", ...)
+a = str(c, "bump", ...)
+b = str(c, "bump_zero", ...)</code></pre>
+<p>A numeric component differs from a string that contains the same digits.
+The cached hash permits a quick rejection when two names have different hashes.
+An equal hash still requires a component comparison unless the two references identify the same object.
+Opening a namespace changes name resolution, not the keys of existing declarations.
+A module name does not automatically become the namespace of its declarations.</p>
 <!--figure:names-->
-<p>Resolving an identifier and looking up a constant are separate operations. Opening a namespace can make the short spelling <code>bump</code> resolve to <code>Counter.bump</code>; it neither renames the declaration nor moves it in the table. Once resolved, an expression can refer to the full name independently of what namespaces the next file opens. A module is a unit of compilation and import, not an implicit namespace around everything in its file.</p>
 
-<h2>One table for imports, another for edits</h2>
-<p>In Lean 4.36, the version targeted by this slean environment, the constant table is an <code>SMap Name ConstantInfo</code>. An import produces many entries at once; the current file adds relatively few, one command at a time. The staged map matches those workloads. Its first stage uses a hash table. On finalizing imports, slean installs the populated table beside an empty persistent hash map and selects stage two. New declarations go into that second map. Ordinary <code>find?</code> tries it first, then the imported table. There is also an imported-first lookup: it works for constants because declaring a local replacement for an existing constant is an error.</p>
-<p>Keep three environment values: one after imports, one after <code>bump</code>, one after <code>bump_zero</code>. Looking up <code>bump_zero</code> succeeds only in the third. The imported table can be shared by all three; a persistent update shares unchanged branches of the local map rather than copying every constant. This is persistence in memory, not a disk write. It lets an editor retain the state before an edited command. It also lets elaboration branch: work on declarations can overlap, but a consumer asking for the checked kernel environment waits for the preceding checks. Finishing a later proof first does not reorder the declarations.</p>
-<p>There is a real alternative in stock Lean 4.37-rc2. Its <code>ConstTrie</code> indexes <em>name components</em>, not chunks of a hash. The module writer stores a trie in the module part itself. A node can carry a declaration, children, or both. To descend from <code>Counter</code>, lookup binary-searches its children by cached name hash and checks the last component among equal hashes. Import borrows a subtree found in just one module; where modules share a prefix, it can delay merging the next level until lookup descends there. Local declarations still use a persistent hash map. This saves rebuilding a flat index of every imported name, at the cost of storing the per-module trees and doing some work on lookup. It is not how the 4.36 <code>SMap</code> finds a bucket.</p>
+<h3>Staged constant lookup with SMap in Lean 4.36</h3>
+<p>An import can supply many constants before the current file adds its first declaration.
+Lean 4.36 separates this initial load from subsequent updates.
+The first stage uses a hash table for the imported constants.
+The second stage retains this table and inserts local constants into a persistent hash map.</p>
+<pre><code>SMap = { map₁: HashMap, map₂: PersistentHashMap, stage₁: Bool }
+after import: { map₁: imported, map₂: empty, stage₁: false }
+find?(key): try map₂ if stage two, then map₁
+insert(key, value): update the map for the current stage</code></pre>
+<p>On a 64-bit build, the constructor has an eight-byte header and two eight-byte object fields. The one-byte stage flag follows these fields. The field offsets are 8 for the imported map, 16 for the local map, and 24 for the flag. Allocator rounding can add more space. <code>SMapView</code> in <code>crates/lean-types/src/gen/lean/data/s_map.rs</code> checks this field layout.</p>
+<p>Save an environment after import, another after <code>bump</code>, and a third after <code>bump_zero</code>.
+All three share the imported table, but only the third contains <code>bump_zero</code>.
+The local map shares unchanged branches across updates.
+A local insertion does not copy all imported constants.
+The imported-first lookup also works for constants because the kernel rejects a new declaration with an existing name.</p>
 
-<h2>Modules contribute entries as well as declarations</h2>
-<p>Suppose modules <code>Left</code> and <code>Right</code> both import <code>Base</code>. Importing <code>Left</code> then <code>Right</code> visits dependencies before their users: in this little graph the order is <code>Base, Left, Right</code>, not two copies of <code>Base</code>. The import flags determine which data are visible. Even two distinct modules can contribute the same constant name. A compatible, more informative declaration may subsume an earlier one; incompatible declarations cause an import error, not an arbitrary choice of hash-table winner.</p>
+<h3>Ordered imports and persistent environment branches</h3>
+<p>In this example, <code>Left</code> and <code>Right</code> both import <code>Base</code>.
+A file imports <code>Left</code> first and <code>Right</code> second.
+The importer visits dependencies before their users and processes <code>Base</code> only once.</p>
+<pre><code>module order:        Base, Left, Right
+extension entries:   entries[Base], entries[Left], entries[Right]</code></pre>
+<p>Import flags determine which module data enter the environment.
+Two distinct modules can contribute the same constant name.
+A compatible declaration can subsume an earlier declaration.
+The importer reports an error if neither declaration subsumes the other.</p>
 <!--figure:imports-->
-<p>Knowing a theorem's name does not tell a simplifier to use it. An <em>environment extension</em> holds information such as a simplifier's rules in its own slot. A persistent extension exports entries from a module and reconstructs useful state from the imported modules' entries in order. That distinction lets the extension build an index without making the index itself its public file format. A scoped extension keeps a stack of states. Within a section, <code>attribute [local simp] bump_zero</code> can add the theorem as a rule; leaving the section drops the local rule, not the theorem. A global entry survives the pop. A namespace-scoped entry can travel with the module yet remain inactive until, for example, <code>open scoped Counter</code> activates that namespace.</p>
+<p>An editor can retain the environment before a command that the user changes.
+Concurrent elaboration tasks can also use different environments.
+A task that requests the checked kernel environment must wait for the preceding kernel checks.
+The order in which tasks finish elaboration does not change the order of kernel checks.</p>
 
-<h2>When does an imported index get built?</h2>
-<p>For extensions registered through the simple, pure constructors, slean can store a <code>Thunk</code> in place of the computed import state. The first reader or updater must obtain the same state that eager import would have built. Initially the thunk holds a closure and no result. One thread claims the closure; while it runs, another forcer waits. Once the first publishes the value, all readers get that value. The computation restores the forcing thread's heartbeat counter: moving import work into the first tactic must not exhaust that tactic's budget. For a simple scoped extension, building the stack collects entries by namespace but can leave the global index inside its first frame unevaluated. Pushing and popping an unused scope need not build that index.</p>
-<h3>What an import image actually saves</h3>
-<p>An import image avoids a different repetition: finalizing the <em>same import</em> in another process. The frontend considers an image when keeping a persistent environment and running initializers. It still resolves the module closure and loads its regions before the lookup. A hit maps the saved environment graph copy-on-write, referring back to those regions rather than copying their contents. The key includes ordered imports, options, trust level, flags, region identities, executable and loaded libraries. Required module initializers still run.</p>
-<p>The snapshot preserves sharing and can preserve supported Lean thunks; it forces lazy import thunks backed by Rust code rather than saving their closures. An external object can prevent a save. The saver validates the graph and seals it with a per-user key. A missing or rejected image costs a fresh finalization, not a different environment. This snapshot ends at the import boundary: it contains neither the current file's subsequent commands nor their results.</p>
+<h3>Persistent and scoped extension entries</h3>
+<p>An environment extension keeps its state in a separate slot.
+For example, the simplifier needs an index of rewrite rules, not every theorem in the constant table.
+A persistent extension exports entries and constructs its imported state from those entries in module order.
+The module file need not contain the index in its runtime form.</p>
+<p>A scoped extension keeps a stack of states, one for each active scope.
+Inside a section, <code>attribute [local simp] bump_zero</code> adds a local rule.
+Leaving the section removes the rule but preserves the theorem.
+A global entry remains effective after the section ends.
+A namespace-scoped entry can travel with a module without becoming active on import.
+For example, <code>open scoped Counter</code> activates entries for <code>Counter</code> in the current scope.</p>
+
+<h2>Alternative designs</h2>
+<h3>Region-resident ConstTrie and lazy child merges in Lean 4.37</h3>
+<p>Stock Lean 4.37.0-rc2 implements a different imported constant table.
+Its module writer builds a <code>ConstTrie</code> over actual name components, not chunks of a hash.
+A region holds runtime objects in a contiguous memory range.
+The per-module trie remains in the module region after import.</p>
+<pre><code>ConstTrie = leaf(key, value) | inner(key, children) | node(key, value, children)
+ImportedTree.mod(moduleIndex, trie)           // one contributing module
+ImportedTree.lazy(key, entry?, childrenThunk) // overlapping module prefixes
+childrenThunk : Thunk (Array (ImportedTree α))</code></pre>
+<p>A lookup visits prefixes from the root toward the final component.
+It uses binary search on child hashes and compares the last component within an equal-hash run.
+For a node with <code>b</code> children, this takes logarithmic search plus the equal-hash scan.</p>
+
+<h3>Lazy child thunks in the merged import tree</h3>
+<p>If only one module contributes a subtree, the merged index refers to that subtree directly.
+For a shared prefix, a thunk computes the next level only when a lookup descends there.
+The following pseudocode uses <code>LThunk</code> for that delayed computation.
+The stock field has type <code>Thunk (Array (ImportedTree α))</code>.</p>
+<pre><code>merge(prefix, one module): borrow module subtree
+merge(prefix, several modules):
+    children = LThunk(group child subtrees by next component)
+    return lazy(prefix, resolveEntry(prefix), children)</code></pre>
+<p>For example, two modules can contribute children of <code>Counter</code> without sharing the prefix <code>Counter.bump</code>.
+A lookup can expand <code>Counter</code> and then continue in one module's subtree.
+The importer checks conflicting declarations separately before it permits lookups.
+Lazy merging saves index construction but adds work on the first descent.
+The current module still puts new declarations into a persistent hash map.</p>
+
+<h2>slean implementation</h2>
+<h3>Single-walk private-name lookup in the asynchronous constant trie</h3>
+<p>A private declaration named <code>Counter.bump</code> in module <code>M</code> has the internal name <code>_private.M.0.Counter.bump</code>.
+During private-name resolution, the resolver can also consult constants from asynchronous elaboration tasks.
+Their prefix trie uses user names and is separate from the kernel constant table.
+The lookup needs the components <code>Counter</code> and <code>bump</code>, not a second allocated name for <code>Counter.bump</code>.</p>
+<pre><code>candidate:       _private.M.0.Counter.bump
+borrowed nodes:  [bump, Counter, 0, M, _private]   // last component first
+skip at root:    [_private, M, numeric zero]
+trie descent:    Counter, bump
+result:          longest prefix with an asynchronous constant</code></pre>
+<p><code>AsyncConsts.findPrefix?</code> calls <code>find_longest_prefix_user_q</code> on the normalized trie.
+The helper <code>collect_nodes</code> follows prefix links once and puts borrowed node references into a fixed stack array.
+The array holds up to 32 components.
+The helper <code>private_skip</code> recognizes the private header and its numeric zero marker.
+The lookup reads the remaining components in the opposite order and compares them directly with stored trie keys.
+It allocates neither a user name nor temporary <code>NamePart</code> objects for that key.</p>
+<p>The common path collects the nodes in linear time in the name depth, before the trie descent.
+A longer name uses the walking fallback instead of truncating the key.
+That fallback can revisit ancestors for each component and take quadratic component-access time.
+A nonzero first numeric component does not terminate a valid private prefix.</p>
+<h3>Zero-allocation user-name comparison for AsyncConsts.findRec?</h3>
+<p><code>AsyncConsts.findRec?</code> checks the full name of the constant found by the longest-prefix lookup.
+An exact full-name match succeeds.
+If only the private prefix differs, <code>user_names_eq</code> detects equal user names without constructing either name.
+This case returns no match rather than accepting a declaration from the wrong module.
+Otherwise the lookup continues among the nested asynchronous constants.
+The resolver still constructs private candidate names and applies its visibility and reserved-name checks.</p>
+
+<h3>Bulk construction of imported constant maps</h3>
+<p>The 4.36 slean importer builds the imported hash tables from the module name and constant arrays.
+It uses the cached name hash to select the same bucket as Lean.
+It installs each completed table in stage two with an empty local map.
+For objects in a persistent module region, insertion need not update the constant's reference count.
+This avoids reading each constant header just to retain an object that already lives with the region.</p>
+
+<h3>Root-component test for the private-name header</h3>
+<p>The private-name recognition path and the full private-name resolution path have different allocation costs.
+The function <code>is_private_name</code> follows borrowed prefix links toward the root.
+For a string link, <code>is_header</code> checks for an anonymous prefix and the bytes <code>_private</code>.
+The check uses one walk over at most the name depth, constant extra space, and no allocated name components.
+An interior string named <code>_private</code> does not satisfy the root test.</p>
+<p>In contrast, <code>resolve_private_name</code> checks whether export settings permit private lookup, then constructs the current module's candidate.
+It tests both declared and reserved names.
+On a miss under the module system, it tries the <code>import all</code> modules in order.
+Each candidate can require another name construction and lookup.
+The zero-allocation header comparison does not make that entire search allocation-free.</p>
+
+<h3>Borrowed dispatch for 13 built-in reserved-name predicates</h3>
+<p>Name resolution checks whether a candidate name is reserved even when the constant table has no entry.
+The 13 built-in fast registrations provide a borrowed function with type <code>fn(&amp;Environment, &amp;Name) -&gt; bool</code>.
+Registration associates that function with the code address of a two-argument closure without captures.
+A thread keeps a dispatch plan for the last predicate array and retains the array to preserve its identity.</p>
+<pre><code>for (closure, fast) in registeredOrder:
+    if fast exists: result = fast(borrow(env), borrow(name))
+    else:           result = apply(closure, retain(env), retain(name))
+    if result: return true
+return false</code></pre>
+<p>For example, the injectivity predicate first tests the last string component for <code>hinj</code>.
+For <code>Counter.bump</code>, it returns false without a constructor lookup.
+Borrowed dispatch avoids retaining both arguments and unboxing a result for each fast call.
+A complete miss still tests every registered predicate.
+An unrecognized closure keeps its ordinary call path and registration order.</p>
+
+<h3>Batched built-in registration for KeyedDeclsAttribute</h3>
+<p>A keyed declaration attribute can register several handlers before its table has a reader.
+Updating a shared table after every registration can copy a growing table each time.
+For <code>n</code> entries this can require quadratic copying.
+The function <code>add_builtin</code> queues each entry under its table reference instead.</p>
+<pre><code>addBuiltin(tableRef, entry): pending[identity(tableRef)].append(entry)
+mkInitial(tableRef):
+    batch = removePending(tableRef)
+    modify(tableRef, table =&gt; foldInRegistrationOrder(table, batch, insert))
+    return mkStateOfTable(read(tableRef))</code></pre>
+<p>The queue retains the table reference until the flush.
+The first insertion can copy the shared table, and later insertions update that copy in place.
+The only table reader flushes the queue before reading.
+If registrations arrive as A, B, A, the flush uses that order rather than grouping equal keys.</p>
+
+<h3>Deferred addImportedFn for pure extension slots</h3>
+<p>Simple persistent and simple scoped extension registration identify import functions that depend only on imported entries.
+For eligible slots, slean delays <code>addImportedFn</code> until a read or update needs the state.
+The slot index identifies eligible extensions, so slean does not force unrelated values that happen to be thunks.</p>
+<pre><code>slot = thunk(() =&gt; { importedEntries, state: addImportedFn(importedEntries) })
+unforced: closure present, result absent
+running:  one thread owns the closure, result absent
+ready:    result present, closure absent</code></pre>
+<p>The first thread takes the closure and computes its value.
+Concurrent callers wait for publication, and subsequent calls reuse the value.
+The computation restores the calling thread's heartbeat counter.
+Otherwise, the first tactic to read the index could exhaust its command budget on import work.
+An unused extension with local-only export need not build an imported index just to export no local entries.</p>
+
+<h3>Scoped extension forcing for stack operations and direct reads</h3>
+<p>A section changes the scope of many extensions even when the section uses none of their indexes.
+For a simple scoped extension, stack construction collects scoped entries by namespace.
+The first frame can retain a thunk for the state that incorporates global entries.
+A scope push copies the current frame without forcing that state.
+A scope pop or an activation without matching entries also needs no index construction.</p>
+<p>Adding a local rule or applying a matching scoped entry requires the state first.
+Code can also bypass the scoped interface and read the underlying extension through <code>ext.ext</code>.
+Such a reader can inspect every frame.
+The exported accessors call <code>force_lazy_states</code> before exposing the stack or passing it to an update function.
+Thus direct reads return the same values as eager import.</p>
+
+<h3>Reuse of finalized imports with slean-image</h3>
+<p>A cache keeps a result for reuse with matching inputs.
+The import image cache keeps the environment that import finalization constructs.
+The frontend considers the cache for persistent environments when it runs initializers.
+It still resolves the import closure and loads dependency regions before lookup.
+The key includes ordered imports, options, trust level, flags, region identities, executable identity, and loaded libraries.</p>
+<p>A hit maps the saved graph copy-on-write and refers back to dependency objects instead of copying them.
+The frontend still runs the required module initializers.
+The image preserves sharing and can preserve thunks that refer to supported exported Lean functions.
+It forces import thunks backed by Rust code instead of saving their closures.
+An external object can prevent a save.
+A rejected image causes normal finalization and never supplies a partially restored environment.</p>
+
+<h3>Non-overlapping base addresses for import images</h3>
+<p>The writer must distinguish references into its own image from references into dependency regions.
+It derives candidate logical base addresses from the import fingerprint and successive counters.
+It tries a one-gibibyte window and rejects any candidate that overlaps a recorded dependency range.
+If the actual image exceeds the window and overlaps a dependency, it retries with twice the actual size.</p>
+<pre><code>window = 1 GiB
+repeat:
+    base = first nonzero candidate with a free window
+    bytes = compact(root, base)
+    if [base, base + length(bytes)) misses all dependencies: finish
+    window = 2 * length(bytes)</code></pre>
+<p>Each candidate check can inspect all dependency ranges.
+A free address in this process alone does not establish that the serialized address ranges are distinct.</p>
+
+<h3>Authenticated image identity with the .ok marker</h3>
+<p>The saver validates the compacted graph and seals the image bytes with a per-user key.
+The loader checks ownership and write permissions.
+The <code>.ok</code> marker authenticates the file identity: device, inode, size, modification time, and change time.
+A matching authenticated marker avoids another full-file authentication pass.
+Otherwise the loader verifies the image seal before recording the identity again.
+It still checks the closure targets before returning the environment.
+A cache hit updates the marker time for eviction without changing the image identity.</p>
+
+<h3>Quiescence checks and double fork for background image saves</h3>
+<p>On Linux, an eligible save can run in another process while the importer continues.
+The importer parks the task workers and checks the operating system's thread count.
+It accounts for itself, known idle or waiting workers, and the waiting main thread when present.
+An extra thread could hold a lock that the child needs.
+If the counts differ, the importer does not use the background path.</p>
+<p>The first fork uses the runtime allocator's fork operation.
+The child forks the saver and exits, and the importer reaps that first child.
+The saver uses the copy-on-write snapshot and releases the per-key save lock when it finishes.
+The importer need not wait for the graph walk or disk write.
+Synchronous mode and a failed quiescence check keep the save in the importing process.
+The image ends at the import boundary and contains no later commands from the current file.</p>
 
 <details class="sources"><summary>Source notes</summary>
 <ul>
-<li>Names and staged maps: <code>crates/lean-containers/src/name.rs</code> (<code>hash_of</code>, <code>quick_cmp_aux</code>); <code>crates/lean-containers/src/smap.rs</code> (<code>SMapExt</code>); <code>crates/slean-env/src/environment.rs</code> (<code>ConstMap</code>, <code>add_const_async</code>).</li>
-<li>Stock Lean comparison: Lean 4.36 <code>src/Lean/Environment.lean</code> (<code>ConstMap</code>); Lean 4.37.0-rc2 <code>src/Lean/ConstTrie.lean</code> (<code>ConstTrie.ofArrays</code>, <code>findChildIdx?</code>, <code>ImportedConsts.mergeModuleTreesLazy</code>) and <code>src/Lean/ConstMap.lean</code> (<code>ConstMap.find?</code>).</li>
-<li>Import order and state: <code>crates/slean-env/src/module_data.rs</code> (<code>import_modules_core</code>, <code>finalize_import</code>, <code>finalize_persistent_extensions_loop</code>); <code>crates/slean-olean-abi/src/import.rs</code> (<code>slean_import_const_maps_checked</code>); <code>crates/slean-env/src/scoped_env_extension.rs</code> (<code>add_imported_fn</code>, <code>add_entry_fn</code>, <code>activate_scoped</code>).</li>
-<li>Deferral and snapshots: <code>crates/slean-env/src/lazy_import.rs</code> (<code>lazy_state</code>, <code>force</code>, <code>compute</code>); <code>crates/slean-rt-core/src/object.rs</code> (<code>lean_thunk_get_core</code>); <code>crates/slean-elab/src/import.rs</code> (<code>import_modules_with_image</code>); <code>crates/slean-image/src/lib.rs</code> (<code>slean_import_image_load</code>, <code>slean_import_image_save</code>); <code>crates/slean-image/tests/image.rs</code> (<code>unevaluated_thunks_stay_unevaluated</code>, <code>thunks_of_rust_code_are_forced_when_saved</code>).</li>
+<li>Lean 4.36: <code>src/Lean/Environment.lean</code> defines <code>ConstMap</code>.
+Lean 4.37.0-rc2: <code>src/Lean/ConstTrie.lean</code> defines <code>ConstTrie.ofArrays</code>, <code>findChildIdx?</code>, <code>ImportedTree.lazy</code>, and <code>ImportedConsts.mergeModuleTreesLazy</code>.
+<code>src/Lean/ConstMap.lean</code> defines <code>ConstMap.find?</code>.</li>
+<li><code>crates/lean-containers/src/name.rs</code>: <code>hash_of</code>, <code>quick_cmp_aux</code>.
+<code>crates/lean-containers/src/smap.rs</code>: <code>SMapExt</code>.
+<code>crates/slean-olean-abi/src/import.rs</code>: <code>slean_import_const_maps_checked</code>.</li>
+<li>Commits <code>c41750511</code> and <code>f07e0d228</code> implement the asynchronous private-name lookup.
+<code>crates/slean-data/src/data/name_trie.rs</code>: <code>find_longest_prefix_user_q</code>, <code>user_names_eq</code>, <code>collect_nodes</code>, <code>private_skip</code>, <code>MAX_NODES</code>.
+<code>crates/slean-env/src/environment.rs</code>: <code>async_consts_find_prefix</code>, <code>async_consts_find_rec</code>.
+<code>tests/lean/meta/private_name_async_prefix.lean</code> checks nested names, private twins, and numeric markers.</li>
+<li><code>crates/slean-core/src/private_name.rs</code>: <code>is_header</code>, <code>is_private_name</code>, <code>mk_private_name_core</code>.
+<code>crates/slean-env/src/resolve_name.rs</code>: <code>resolve_private_name</code>, <code>reserved</code>, <code>register_fast_reserved_name_predicate</code>, <code>predicate_plan</code>.</li>
+<li>Borrowed registrations: <code>crates/slean-meta/src/meta_startup.rs</code> includes <code>injective_reserved_name_predicate_ref</code>.
+<code>crates/slean-meta-match/src/meta_startup.rs</code> includes <code>init_fn_match_eqs_reserved_name_predicate</code>.
+<code>crates/slean-tactic-meta/src/meta_startup.rs</code> defines <code>init_fn_fun_ind_reserved_names</code>.
+<code>crates/slean-sym/src/meta_startup.rs</code> defines <code>init_fn_bv_enums_reserved_name_predicate</code>.
+<code>crates/slean-sym/src/trace_startup.rs</code> defines <code>register_reserved_names</code>.</li>
+<li><code>crates/slean-env/src/keyed_decls_attribute.rs</code>: <code>add_builtin</code>, <code>flush_pending</code>, <code>kda_mk_initial_lam</code>.
+<code>crates/slean-env/src/module_data.rs</code>: <code>import_modules_core</code>, <code>finalize_import</code>, <code>finalize_persistent_extensions_loop</code>.</li>
+<li><code>crates/slean-env/src/environment.rs</code>: <code>add_const_async</code>, <code>forced_slot</code>, <code>get_state_unsafe_export</code>.
+<code>crates/slean-env/src/scoped_env_extension.rs</code>: <code>add_imported_fn</code>, <code>force_lazy_states</code>.
+<code>crates/slean-env/src/lazy_import.rs</code>: <code>lazy_state</code>, <code>compute</code>, <code>unmodified_export_state</code>.
+<code>crates/slean-rt-core/src/object.rs</code>: <code>lean_thunk_get_core</code>.</li>
+<li><code>crates/slean-elab/src/import.rs</code>: <code>import_modules_with_image</code>.
+<code>crates/slean-image/src/lib.rs</code>: <code>image_base</code>, <code>save_image</code>, <code>load_image_why</code>, <code>in_background</code>, <code>fork_save</code>.
+<code>crates/slean-image/src/verify.rs</code>: <code>marker_matches</code>, <code>open_sealed</code>.
+<code>crates/slean-image/tests/image.rs</code>: <code>unevaluated_thunks_stay_unevaluated</code>, <code>thunks_of_rust_code_are_forced_when_saved</code>.</li>
 </ul>
 </details>

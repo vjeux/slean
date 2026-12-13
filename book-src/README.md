@@ -1,12 +1,16 @@
-# Inside the Lean compiler
+# Lean 4 compiler architecture
 
-Open `website/index.html`, or open any chapter directly from the `website/` directory. No server, installation, browser storage, external font, network request or JavaScript framework is required at runtime. Each folio has a readable chapter and real links before JavaScript runs. With JavaScript, the figures step and compare, and navigation moves between the included chapters without leaving the document. This is deliberate: an opaque-origin embedded reader cannot count on relative URLs resolving against the book. On a normal static host, links keep their real multi-page URLs and browser history; each chapter can also be printed on its own.
+Open `website/index.html` or any other chapter in `website/`. The published book requires no installation, local server, external fonts, or network requests. Each HTML file contains the chapter text and the first frame of each figure. With JavaScript disabled, the chapter links open the other HTML files. With JavaScript enabled, an embedded reader can open the other chapters without resolving URLs against the host page.
 
-## Editing
+## Source and build
 
-- `00.html` through `09.html` are the manuscripts. `<!--figure:name-->` places a numbered illustration; each chapter closes with its source notes. The source snapshot for the implementation is `7d4b8482a` with Lean 4.36.0 as the baseline.
-- `plate-core.js` provides drawing primitives. `front-plates.js`, `back-plates.js` and `project-plates.js` define the alternative traces and draw real, different states. `pipeline.html` is the stage inspector. These are explanatory models, not timing benchmarks or a Lean runtime in the browser.
-- `layout.html`, `book.css` and `reader.js` are the reading shell. `astryx/` contains the pinned, MIT-licensed Astryx Core and Neutral integration: real server-rendered SideNavItem, Button, Card, Text and Stack components, plus local tokens and styles. See its README for regeneration. All necessary outputs are checked in; a new reader does not install any of the authoring dependencies.
-- From the repository root, `cargo xtask compiler-book` typesets all ten physical entry points. The build uses Node to exercise every figure state and render the first frame ahead of time. `cargo xtask compiler-book --check` runs those checks and verifies the edition byte-for-byte without writing.
+- `00.html` through `09.html` contain the chapters. Chapter 9 includes `project-implementation.html`. The `h2` and `h3` headings supply the chapter section lists. The implementation index links directly to the implementation subsections. Every chapter distinguishes stock Lean, design alternatives, and the slean implementation.
+- `plate-core.js` supplies SVG drawing functions. `front-plates.js`, `back-plates.js`, and `project-plates.js` define the figure states. `pipeline.html` contains the compiler stage diagram. These figures explain algorithms. They do not execute Lean or measure elapsed time.
+- `layout.html`, `book.css`, `sections.css`, and `reader.js` implement the reader. `astryx/` contains the Astryx Core and Neutral components, styles, integrity lock, and license. It uses Astryx 0.7.24. Readers do not need the build dependencies.
+- From the repository root, run `cargo xtask compiler-book` to generate all ten HTML files. The build uses Node to render static first frames and check all figure states. Run `cargo xtask compiler-book --check` to check that the committed HTML matches the source files.
 
-The ten HTML files are the complete publishable tree. Author one chapter once; the typesetter embeds the other leaves so every entry works even when it is opened alone. Changing the reader or one manuscript changes the generated folios together. Store no measurements or generated timestamps in them.
+## Editorial scope
+
+Use ASD-STE100 Simplified Technical English for reader-facing text. Use a consistent technical term, an explicit subject, and one idea per sentence. Keep instructions within 20 words and descriptions within 25 words. State the input, procedure, result, invariant, and limitation of each optimization. Identify measured results and their conditions. Do not describe a specification requirement or a development revision as default release behavior.
+
+The reference version is Lean 4.36.0. The slean source baseline is `7d4b8482a`. The text identifies other source revisions and upstream version comparisons separately. Source notes name files and symbols so readers can check the descriptions offline against the corresponding checkout.

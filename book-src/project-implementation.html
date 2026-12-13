@@ -1,0 +1,86 @@
+<h3>Native Rust runner for lakefile.toml</h3>
+<p>A TOML configuration describes targets as data. The Rust runner does not need to evaluate Lean code to discover those targets. For example, this configuration names a library and selects it for a build without arguments.</p>
+<pre><code>name = "demo"
+defaultTargets = ["Basics"]
+
+[[lean_lib]]
+name = "Basics"</code></pre>
+<p><code>load_toml_config</code> in <code>crates/slean-build/src/lake/toml/decode.rs</code> parses the text, constructs a table, and decodes its fields into a <code>PackageConfig</code>. The runner resolves the requested targets and module imports before it schedules work. A current build trace permits reuse of a module output. A stale trace requires a build. In <code>crates/slean-build/src/lake/native.rs</code>, <code>try_lake</code> returns <code>Ran</code> for a completed native command. It returns <code>Delegate</code> for a command the runner cannot handle.</p>
+
+<h3>Workspace description for lakefile.lean</h3>
+<p>A Lean configuration is a program. A string search for target names cannot determine what this program declares. The parent starts Lake with <code>--slean-describe</code> and a private directory. The child evaluates the configuration once. It writes <code>workspace.json</code> with the root directory and the configuration text for each package it can describe.</p>
+<pre><code>workspace.json → parent plans the requested build
+verdict = native → child exits with 254; parent runs the plan
+verdict = lake   → child runs the command on its loaded workspace</code></pre>
+<p><code>Pending::native</code> in <code>crates/slean-build/src/lake/offer.rs</code> checks the exit code before the parent starts work. If the child cannot describe the workspace, the child handles the command. Its output and exit code remain the result.</p>
+
+<h3>Probe protocol for custom targets</h3>
+<p>A library can require a custom target, such as a generated resource. Only Lake can evaluate that target. <code>Pending::probe</code> in <code>crates/slean-build/src/lake/offer.rs</code> writes one package-directory and library-name pair per line of <code>probe.txt</code>. A tab separates the two fields. The child receives the <code>probe</code> verdict and checks only the requested libraries, with building disabled.</p>
+<p>The reply in <code>probes.json</code> supplies each dependency trace hash and the jobs that the check registered. The native plan mixes the hash into the dependent modules’ traces. It counts a shared job once by caption. A stale custom target requires Lake’s own build. A custom target requested directly also goes to Lake. Probing unrelated libraries could run configuration code that the requested build did not need.</p>
+
+<h3>Lake daemon v2: workspace cache</h3>
+<p>With <code>SLEAN_DAEMON=1</code>, eligible nonterminal builds can reuse a loaded workspace. This cache saves configuration loading, not compilation. The runner still checks module build traces. <code>KeptLoad</code> in <code>crates/slean-lake/src/cli/main.rs</code> holds one workspace, its request key, the input paths, and their recorded stamps.</p>
+<pre><code>request key = (working directory, command arguments)
+stamp(path) = (size, modification seconds, nanoseconds, inode) or absent
+reuse = same request key AND same stamps for every recorded path</code></pre>
+<p><code>load_inputs</code> includes package configurations, manifests, toolchain files, compiled configurations, and dependency working-tree inputs. A changed stamp makes <code>kept_load</code> miss. A load with messages is not cached. Otherwise, reuse could suppress a message. A configuration that imports project modules outside Lean, Lake, Init, or Std also prevents caching. Its extra inputs are not covered by this check.</p>
+
+<h3>Resident batch workers with one imported environment</h3>
+<p>Three input files with header keys <code>[A, B, A]</code> form two groups, with original indices <code>[0, 2]</code> and <code>[1]</code>. <code>header_key</code> in <code>crates/slean-snapshot-client/src/batch.rs</code> normalizes whitespace in header lines and preserves import order. Each group has a worker process. Different import sets stay in different processes because imports register environment extensions.</p>
+<p><code>worker_main</code> in <code>crates/slean-driver/src/verify_batch.rs</code> imports the first header once. A <code>Work</code> record holds the shared environment, options, input files, an atomic index, and one result slot per file.</p>
+<pre><code>start min(jobs, file_count) tasks
+each task repeats:
+    i = next.fetch_add(1)
+    if i ≥ file_count: stop this task
+    result[i] = check(file[i], shared_environment)</code></pre>
+<p>Each task starts its own command state. File 2 cannot use a theorem from file 0 unless it belongs to the imported environment. A header import error fails every file in that group. After a worker failure, the supervisor retains completed results and can retry unfinished files. It emits final results in original input order.</p>
+
+<h3>Immutable delta packages in slean-cdn</h3>
+<p>A delta stores the package objects that its base does not supply. Its index entry names the exact base by content ID. The package file has a separate identity: the BLAKE3 digest of the published bytes. In <code>crates/slean-cdn/src/lib.rs</code>, <code>Entry</code> records both identities, the byte length, and package names with their Git revisions.</p>
+<pre><code>index.json → package revisions, base content ID, size, digest
+&lt;digest&gt;.slean → package data relative to that base
+&lt;digest&gt;.lake.tar.zst → companion Lake files, including traces</code></pre>
+<p>A publisher adds an immutable object before updating the index. <code>Index::for_pins</code> selects the largest matching package set by package count. With fetching enabled, the consumer checks the size and digest before use. A different base content ID prevents reconstruction. A missing or invalid package leaves Lake to build from local sources and dependencies. On channel <code>v4.36.0-f6.2</code>, the Mathlib delta uses the Lean core from <code>v4.36.0-slean.1.1.0</code> as its base.</p>
+
+<h3>The slean-install bootstrapper</h3>
+<p>The installer does not contain the compiler. Specification 037, decision 3, records a 1.3 MB stripped Linux installer. That measurement excludes the toolchain archive and installed libraries. <code>install</code> in <code>crates/slean-install/src/lib.rs</code> selects an archive by release tag and platform. It checks the downloaded archive against the release’s <code>SHA256SUMS</code>. A checksum mismatch stops installation.</p>
+<p><code>unpack_like_elan</code> checks the archive’s top directory and permitted entry types. The installer expands the release and writes the Lean core modules from their store before the first compiler invocation. The result is a toolchain that elan can select by tag. This archive check uses SHA-256. The CDN uses BLAKE3 for its individual package objects.</p>
+
+<h3>Language server FileWorker snapshots</h3>
+<p>The client sends <code>$/slean/snapshotCapture</code> with a document and a position. <code>capture</code> in <code>crates/slean-server/src/snapshot_rpc/proof_state.rs</code> converts the editor’s UTF-16 column to a UTF-8 byte position. At a tactic, it selects the goals and metavariable context from the same side of that tactic. At a term placeholder, it constructs a goal of the expected type in the local context. An empty goal list at a tactic is not a resumable proof.</p>
+<p>The FileWorker stores the state behind an opaque identifier. <code>SnapshotStore</code> in <code>crates/slean-server/src/snapshot_rpc/store.rs</code> maps identifiers to states and orders identifiers by last use. Its default capacity is 1,024. Insertion into a full store evicts the least recently used entry. A released or evicted identifier no longer resolves. A branch from a retained identifier does not edit the document.</p>
+
+<h3>Reference-count guard for partially applied parsers</h3>
+<p>A partial application, or PAP, stores a function for a later call. A closure call transfers ownership of its arguments. A parser function can borrow its context instead. The <code>___boxed</code> entry accepts the owned reference, calls the borrowing function, and releases that reference. Without the release, old document environments can remain live after an edit.</p>
+<p>For example, <code>eoi_fn_pap</code> in <code>crates/slean-parser/src/safe/constants.rs</code> selects <code>l_Lean_Parser_eoiFn___boxed</code>. The guard is a source test, not an extra operation on each keystroke. <code>tree_violations</code> in <code>xtask/src/pap_check.rs</code> collects functions with boxed entries. It reports a PAP that names the plain entry of any function in that set.</p>
+
+<h3>REPL proof-state snapshots</h3>
+<p>A read–eval–print loop (REPL) accepts a command, runs it, and returns a result. The slean REPL accepts JSON requests. It uses session-local numeric identifiers rather than editor positions. <code>ProofSnapshot</code> in <code>crates/slean-driver/src/repl/snapshots.rs</code> stores the core and meta states, their contexts, the term state, current goals, and root goals. Each goal is a metavariable identifier. Its assignment resides in the saved metavariable context. Printed goal text alone cannot restore those assignments.</p>
+<pre><code>parent: hp : P, hq : Q ⊢ P ∧ Q
+branch(parent, "constructor") → child with goals [P, Q]
+branch(parent, "exact ⟨hp, hq⟩") → no remaining goals</code></pre>
+<p>Both branches start from the parent, not from each other. A tactic that does not apply returns an error. It does not replace the parent’s goals.</p>
+
+<h3>Pipelined lookahead with O(1) completion accounting</h3>
+<p><code>session_loop</code> in <code>crates/slean-driver/src/repl/pipeline.rs</code> separates running checks from checks that have started but have not returned a response. Let <code>P</code> be the available parallelism. At most <code>P</code> checks run ahead concurrently. At most <code>128 × P</code> started checks can await their replies.</p>
+<pre><code>start a queued check: running += 1; ahead += 1
+receive Done:         running -= 1
+emit its front entry: ahead -= 1; assign result identifiers</code></pre>
+<p>Suppose requests A, B, and C use an existing proof state. If B finishes before A, its completion frees a running slot. C can start while B’s reply waits. The client still receives A, B, then C. A completion updates a counter in constant time. It does not lock every pending result. The lookahead search itself can scan several deque entries. A command containing <code>#eval</code> stops that search, so later work does not start before the command runs.</p>
+
+<h3>One imported header for multiple REPL clients</h3>
+<p><code>slean repl --serve SOCKET</code> accepts connections on a Unix socket. <code>spawn_session</code> in <code>crates/slean-driver/src/repl/serve.rs</code> gives each connection its own <code>State</code>. Environment 0 in client A does not select environment 0 in client B. Both clients can nevertheless reuse the same imported declarations.</p>
+<p><code>HEADER_CACHE</code> in <code>crates/slean-driver/src/repl/command.rs</code> holds up to eight header texts and their imported environments. A successful import without messages can populate the cache. On a hit, <code>fresh_realizations</code> gives the new import its own empty map for declarations produced on demand. On a miss, the process imports the header. Session identifiers do not survive server exit. Shared sessions cannot provide process isolation for an individual request.</p>
+
+<h3>Pruning recorded command state</h3>
+<p>A command can produce a large information tree, even when the next command needs only its declarations and scope. <code>recorded</code> in <code>crates/slean-driver/src/repl/command.rs</code> clears the message log, information trees, their assignment maps, snapshot tasks, and code-quality tasks from the retained state. The reply can still report the command’s messages.</p>
+<p>Pruning fields does not delete an environment identifier. A later command can use a definition from that environment. Clearing the environment itself would break this operation. Keeping every information tree would retain past elaboration data for the lifetime of the session.</p>
+
+<h3>Saving a REPL snapshot as a .slean pickle</h3>
+<p>A pickle is a saved state that another session can read. The book’s baseline writes reference-compatible <code>.olean</code> pickles. Implementation revision <code>0852a788a</code> adds a different default in <code>crates/slean-driver/src/repl/pickle.rs</code>. Its <code>save_pickle</code> writes the compacted state as one part of one module in a local-profile <code>.slean</code> store. An explicit <code>.olean</code> suffix or <code>SLEAN_OLEAN=1</code> selects the reference format instead.</p>
+<p><code>read_pickle</code> inspects the first eight bytes rather than the filename. The <code>SLEANDB1</code> signature selects the native store reader. A command pickle records imports, constants added after import, compact state, and context. Restoring it imports those modules and restores the added state. Missing imports can prevent restoration. A successful read is not a new kernel check of every restored declaration.</p>
+
+<h3>Compile-time selection of Lean v4.33 through v4.37</h3>
+<p><code>TARGET</code> in <code>crates/slean-version/src/lib.rs</code> selects one minor version at compile time. With no explicit feature, the selection is v4.36. Two explicit minor features cause a compilation error. For example, <code>HAS_OLEAN_V4</code> is a build constant for the format change in v4.37. A reader need not test the selected compiler version for each object.</p>
+<p>A selectable feature is not proof of a released toolchain. The published tags <code>v4.36.0-slean.1.0.0</code> and <code>v4.36.0-slean.1.1.0</code> target Lean v4.36.0. For v4.35.0, implementation revision <code>e74bb2a03</code> reports 4,107 strict passes among 4,212 upstream tests. It also reports compilation of all 36 Lean files in its anneal test, with 33 byte-identical outputs. These results do not establish full parity.</p>
+<p>For v4.37.0-rc2, revision <code>2d6ed5d87</code> records byte-identical module round trips for <code>Init/Prelude</code>, <code>Init/Core</code>, and <code>Lean/Expr</code>. This verifies a file writer, not a final v4.37 toolchain. Specification 036 lists v4.34.1 and v4.33.1 as further verification targets. It separates compiler selection, per-minor tests, and release verification.</p>

@@ -6,16 +6,30 @@ const pages = new Map([leaf,...document.querySelector('#leaves').content.querySe
 const anchors = new Map();
 for (const [slug,a] of pages) for (const el of a.querySelectorAll('[id]')) anchors.set(el.id,slug);
 let current=leaf.dataset.chapter;
+let visibleHeadings=[], sectionUpdate=0;
+function markSection(){
+  sectionUpdate=0;
+  const edge=document.querySelector('.mast').getBoundingClientRect().bottom+36;
+  let lo=0,hi=visibleHeadings.length;
+  while(lo<hi){const mid=(lo+hi)>>>1;if(visibleHeadings[mid].getBoundingClientRect().top<=edge)lo=mid+1;else hi=mid;}
+  const id=lo?visibleHeadings[lo-1].id:null;
+  for(const nav of [document.querySelector('#section-nav'),main.querySelector('.inline-contents nav')]){
+    for(const l of nav.querySelectorAll('a')){if(id&&l.getAttribute('href').endsWith('#'+id))l.setAttribute('aria-current','location');else l.removeAttribute('aria-current');}
+  }
+}
+function queueSection(){if(!sectionUpdate)sectionUpdate=requestAnimationFrame(markSection);}
+window.addEventListener('scroll',queueSection,{passive:true});
+window.addEventListener('resize',queueSection);
 const stageNotes={
-  syntax:['Syntax',2,'Read <code>n + 1</code> as a tree with two operands and an operator. At this point <code>+</code> has a position and a precedence, but no chosen implementation.'],
-  elaboration:['Elaboration',4,'Resolve <code>n</code>, determine that the result is a natural number, and supply the missing arguments of addition. The product is a core expression, not a syntax tree.'],
-  search:['Proof search',5,'Elaboration asks for an addition instance; a tactic may also ask for a proof. Search returns candidate terms to the elaborator, not permissions to extend the logic.'],
-  environment:['Environments and imports',3,'An earlier module contributes the declaration of <code>Nat.add</code> and the instance that selects it. Imported extensions can even change how the next command is parsed.'],
-  kernel:['Kernel checking',6,'The checker compares the type of the reflexivity proof with <code>bump 0 = 1</code>. Unfolding and computation, not a test run, make the endpoints equal.'],
-  execution:['Compilation and execution',7,'Keep the computational content of <code>bump</code>, erase proof-only material, and lower operations to a calling convention. An interpreter or a native backend can now run the function.'],
-  storage:['Artifacts',8,'Record declarations and shared objects so another file can import them. A portable store names an object by an ID; a local region can make it available through ordinary memory loads.'],
-  objects:['Objects in memory',1,'Syntax, terms and environments are graphs of values. A uniquely owned object can often be updated in place; a shared one must preserve the old contents for its other reader.'],
-  workbench:['Whole-project tooling',9,'Lake orders module jobs. The editor retains command states; independent proof candidates can extend a shared import environment without inheriting one another’s declarations.']
+  syntax:['Parsing',2,'The parser reads <code>n + 1</code> and produces a syntax tree. This tree records the operator and its two operands.'],
+  elaboration:['Elaboration',4,'The elaborator resolves <code>n</code> and determines the operand types. It supplies the missing arguments for addition and produces a core term.'],
+  search:['Proof search',5,'Type class resolution selects an addition instance for the operand types. In a theorem, a tactic can also use search to construct a proof term.'],
+  environment:['Module imports',3,'An imported module supplies the declaration of <code>Nat.add</code>. It can also supply an instance or register syntax for later commands.'],
+  kernel:['Kernel checking',6,'The kernel checks the proof term against <code>bump 0 = 1</code>. It reduces <code>bump 0</code> to <code>1</code> during the comparison.'],
+  execution:['Compilation and execution',7,'The compiler removes ordinary proofs from executable code. It lowers the body of <code>bump</code> to operations that an interpreter or a native backend can execute.'],
+  storage:['Module storage',8,'The module file stores declarations for later imports. A pointer-free store uses object identifiers. A local region can provide direct access to decoded objects.'],
+  objects:['Object memory',1,'Syntax trees, terms, and environments can share heap objects. The runtime can update an exclusive object in place when its layout permits the update.'],
+  workbench:['Builds and interactive tools',9,'Lake schedules jobs by dependency. An editor retains command snapshots. Independent proof candidates can share an imported environment and keep separate declarations.']
 };
 const fileFor = slug=>slug==='introduction'?'index.html':`${slug}.html`;
 const fromFile = name=>name==='index.html'?'introduction':name.endsWith('.html')?name.slice(0,-5):null;
@@ -26,16 +40,18 @@ function show(slug, anchor, focus, scroll=true){
   const a=pages.get(slug); if(!a)return;
   prepare(a);
   closeMenu();
-  if(current!==slug){main.replaceChildren(a);current=slug;}
+  if(current!==slug){main.replaceChildren(a);current=slug;document.querySelector('.margin').scrollTop=0;}
+  visibleHeadings=Array.from(a.querySelectorAll('h2[id],h3[id]'));
   for(const link of document.querySelectorAll('#contents [data-chapter]')){
     if(link.dataset.chapter===slug)link.setAttribute('aria-current','page');else link.removeAttribute('aria-current');
   }
   const sec=document.querySelector('#section-nav');sec.replaceChildren();
-  for(const h of a.querySelectorAll('h2[id]')){const l=document.createElement('a');l.textContent=h.textContent;l.href=`${fileFor(slug)}#${h.id}`;if(h.id===anchor)l.setAttribute('aria-current','location');sec.append(l);}
+  for(const h of visibleHeadings){const l=document.createElement('a');l.textContent=h.textContent;l.dataset.heading=h.tagName.slice(1);l.href=`${fileFor(slug)}#${h.id}`;if(h.id===anchor)l.setAttribute('aria-current','location');sec.append(l);}
   document.title=`${a.querySelector('h1').textContent} · The slean compiler book`;
   const target=anchor?(document.getElementById(anchor)||a.querySelector('h1')):a.querySelector('h1');
   if(focus){if(!target.hasAttribute('tabindex'))target.tabIndex=-1;target.focus({preventScroll:true});}
   if(scroll){if(anchor)target.scrollIntoView({block:'start'});else window.scrollTo(0,0);}
+  queueSection();
 }
 function follow(slug,anchor,focus=true){
   if(!pages.has(slug))return;
@@ -63,6 +79,7 @@ window.addEventListener('click',e=>{
   if(!pages.has(slug))return;
   // Real multi-page URLs and browser history on a static host. Inside an
   // embed use the included leaves: a relative URL may name the host instead.
+  const disclosure=link.closest('.inline-contents');if(disclosure)disclosure.open=false;
   if(!inSrcdoc && window.self===window.top)return;
   e.preventDefault();if(id==='reader'){closeMenu();main.focus();main.scrollIntoView();return;}follow(slug,id);
 },true);

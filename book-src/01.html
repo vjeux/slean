@@ -1,31 +1,168 @@
-<p>The <code>1</code> in this definition is a digit in a file. The parser puts it in a syntax tree, but a running program can carry the number one in a machine word without allocating anything.</p>
+<p>The digit <code>1</code> at the end of the first line occupies one byte in the file.
+A parser groups source characters into a structure called a syntax tree.
+The tree records the digit. During execution, the program represents the number one without a separate allocation.</p>
 <pre><code>def bump (n : Nat) : Nat := n + 1
 theorem bump_zero : bump 0 = 1 := rfl</code></pre>
-<p>The first line defines a function on natural numbers. The second gives a proof by reflexivity, <code>rfl</code>: unfolding <code>bump</code> and computing the sum makes both sides the same number. This is not a test for equal addresses. The compiler can change where a value lives without changing what it means.</p>
+<p>The first line defines a function on natural numbers, the whole numbers starting at zero.
+The second states that applying the function to zero gives one.
+The proof <code>rfl</code> uses reflexivity: a value equals itself.
+The kernel can unfold <code>bump</code> and reduce the sum.
+Both sides then represent one, regardless of their addresses.</p>
 
-<h2>A word or a pointer</h2>
-<p>In Lean's object representation, which slean also uses, an aligned heap pointer has its low bit clear. Set that bit and the remaining bits can hold a small natural number. The object word for zero is therefore <code>1</code>; the word for one is <code>3</code>. Neither is an address to follow. On a 64-bit machine this leaves 63 bits for a small natural. Bumping the largest such number must produce a heap-backed natural, not wrap around to zero. The limit belongs to the representation, not to arithmetic.</p>
-<p>A heap constructor has a header, object fields and possibly unboxed data. Its tag distinguishes alternatives. The runtime knows how many object fields to visit: a string field owns a reference, but eight hash bytes own nothing, however much they resemble an address. Two fields can own the same child. Count the edges, not the distinct children.</p>
+<h2>Stock Lean 4</h2>
+<h3>Tagged numbers and constructor layout</h3>
+<p>A machine word can contain a small natural number or a pointer to a heap object.
+A pointer contains the address of storage in the heap, the memory available for individual allocations.
+Alignment leaves the lowest bit of each object address clear.
+A small natural number uses that bit as a tag with value one.
+Thus zero has the representation <code>1</code>, and one has the representation <code>3</code>.
+A 64-bit word has 63 bits available for the number.
+Adding one to the largest small number produces a larger natural number in the heap.</p>
+<p>A constructor builds a record from its fields. Its heap record starts with an eight-byte header.
+The tag identifies the constructor. For a constructor, <code>m_other</code> gives the number of object fields.
+Scalar fields contain data, such as hash bytes, that the runtime never follows as pointers.</p>
+<pre><code>lean_object header     m_rc: 4 bytes | m_cs_sz: 2 | m_other: 1 | m_tag: 1
+constructor payload    object fields | scalar bytes
+small Nat word         (value &lt;&lt; 1) | 1</code></pre>
 
-<h2>Follow the last owner</h2>
-<p>Suppose a local handle is the only owner of a heap array. Borrowing it to read its length leaves the count at one. Passing the handle to a function that consumes it also leaves the count at one: the owner moved. Keeping the handle <em>and</em> passing an owned argument requires a second reference. The count becomes two. A push now needs a separate array so that reading the old length still gives the old answer. Dropping the last owner of an ordinary counted array releases its elements and frees its storage.</p>
-<p>This is the point of Perceus-style reasoning: ask at each use whether the value is needed again. Stock Lean's compiler inserts retains and releases using liveness and looks for a dead constructor whose cell a new constructor of compatible layout could reuse. A dead local alone is not proof of exclusive storage; another owner may survive elsewhere. In slean's Rust code, cloning an <code>Obj</code> retains it, dropping it releases it, and <code>make_mut</code> on a constructor checks exclusivity. If it must copy, it retains the children rather than copying whole subtrees.</p>
+<h3>Reference count insertion and storage reuse</h3>
+<p>An owner holds a reference that keeps an object alive.
+The reference count records the number of owners of an ordinary single-threaded object.
+Two fields referring to the same child supply two owners.
+Borrowing an array to read its length adds no owner. Transferring its reference also leaves the count unchanged.
+Passing an owned argument while retaining the original reference increases the count from one to two.</p>
+<p>Perceus-style ownership analysis identifies the last use of a value along each program path.
+Stock Lean uses this information to insert reference count operations.
+After the last use, a compatible constructor can reuse the storage if no other owner remains.
+An exclusive array with spare capacity can accept another element in place.
+A shared array requires a copy to preserve its old contents. Even an exclusive array needs more storage when full.
+Releasing the last reference to a counted array releases its elements and frees its storage.</p>
 
-<h2>The position that kept a stack alive</h2>
-<p>A parser reading the body of <code>bump</code> must remember both where it is and what syntax it has assembled. Follow two edges: <code>ParserState.stxStack</code> leads to a stack record, and <code>SyntaxStack.raw</code> leads to its array. To push syntax, slean takes the stack out of field zero of the state, then the array out of field zero of the stack. Each take moves the reference and leaves a tagged zero in the slot. After pushing, it puts both fields back. If each object was exclusive and the array had room, no new array was needed.</p>
+<h2>Alternative designs</h2>
+<p>An arena allocates many objects in one region and releases that region as a unit.
+This can cost less than repeated reference count operations.
+A surviving syntax tree requires a copy out of the arena or prevents release of the region.
+An immutable constructor tree has no cycles, but mutable references can form cycles.
+Reference counting alone cannot free objects that still own one another.
+A tracing collector finds reachable objects and can reclaim unreachable cycles.
+Reachability alone does not establish exclusive ownership for an update.</p>
+
+<h2>slean implementation</h2>
+<h3>Exclusive updates to the syntax stack</h3>
+<p>In slean, cloning an <code>Obj</code> retains a reference, and dropping it releases that reference.
+For a constructor, <code>make_mut</code> checks exclusivity before permitting an update.
+While reading <code>bump</code>, the parser stores partial syntax trees in a stack.
+The field <code>ParserState.stxStack</code> contains the stack record. Its <code>SyntaxStack.raw</code> field contains the array.
+Each take below moves one reference and leaves a tagged zero in its place.</p>
+<pre><code>state = make_mut(state)
+stack = make_mut(take(state, 0))
+array = take(stack, 0)
+stack[0] = push(array, syntax)
+state[0] = stack</code></pre>
 <!--figure:owners-->
-<p>Now add one owner at the <em>root</em>. Lean's <code>withPosition</code> saves the current byte position for an inner parser. Its context-building closure captures the state to read <code>s.pos</code>. Keeping the closure alive during the inner parse makes the state shared even though nobody wants the old stack. The capture does not itself increment every descendant's count. Rather, copying the state shares the stack, copying the stack shares its array, and pushing must then copy the array. The parser cache is another child affected on insertion. Repeating this mistake while parsing a list of structure instances made the work quadratic. In slean, <code>adapt_cacheable_context_fn</code> applies the closure and explicitly drops it <em>before</em> running the inner parser. The saved position survives; the accidental owner does not.</p>
+<p>Lean's <code>withPosition</code> saves a byte position for an inner parser.
+Its closure, a function that retains values for later use, holds the whole state to read <code>s.pos</code>.
+Only the state gains an owner at capture time.
+If that owner remains, the state copy adds a stack owner. The stack copy then adds an array owner.
+The next push requires an array copy. Cache insertion has the same problem.
+Repeated copies make the work grow with the square of the length of a list of structure instances.
+<code>adapt_cacheable_context_fn</code> drops the closure after computing the position and before running the inner parser.</p>
 
-<h2>Try the same experiment with build inputs</h2>
-<p>Lake, Lean's build tool, folds dependency records called build traces. A trace has three object slots: caption, inputs array, modification time. Its hash occupies eight scalar bytes. Mixing two traces keeps the first caption, appends the second trace to the inputs, mixes the hashes and takes the later time. Clone the inputs while the record still owns them and a push must copy the array. Repeat for every import and the copied prefixes have lengths zero, one, two and so on. After <em>n</em> pushes that is <em>n(n − 1)/2</em> copied references: quadratic work for an array that grows by only <em>n</em> slots. Instead, slean makes the first record mutable and takes field one. A test starts with capacity eight: two mixes leave the array at the same address. Then it keeps a second owner of the trace and mixes once more. The kept trace has two inputs; the result has three. Suppressing that copy would be a bug.</p>
+<h3>Input array reuse in BuildTrace.mix</h3>
+<p>Lake, the Lean build tool, records dependencies in a <code>BuildTrace</code> record.
+Its object fields contain the caption, inputs array and modification time, in that order.
+The hash occupies eight separate bytes. Mixing keeps the first caption and appends the second trace to the inputs.
+It combines the hashes and selects the later time.
+Cloning the inputs before the push leaves an owner in the first trace.
+Successive pushes then copy prefixes of length zero, one, two and so on.
+For <em>n</em> added inputs, the copies total <em>n(n − 1)/2</em> references.</p>
+<p>slean takes field one from the mutable record before the push.
+A test starts with space for eight inputs. Two mixes use the same array address.
+The test keeps a second owner of the trace before the third mix.
+The old trace retains two inputs, and the result contains three.</p>
 
-<p>Copying must therefore propagate along the path being changed, not through every object reachable from the root. Reference counting alone cannot reclaim a cycle in which the objects keep one another alive; an immutable constructor tree avoids that problem by construction, but mutable references require care. Many quick retains and releases can also be more expensive than one regional allocation. The useful property for this parser is not that counting wins in general: it tells the array update when nobody else can observe its old contents.</p>
+<h3>Field transfer in JobState.merge</h3>
+<p>A build job stores its log, trace and elapsed time in fields zero through two.
+The merge takes the first job's log and trace, then releases the enclosing record.
+It appends the logs and mixes the traces without an extra owner in that record.
+The new record contains the total time, the larger action code and the logical OR of corresponding flags.
+This operation reuses exclusive children. It constructs a new outer record.</p>
 
-<h2>When reuse is not available</h2>
-<p>Even an exclusive array must grow when full. A compiler could allocate everything in an arena and discard it after parsing, but one surviving syntax tree would need copying out or would keep the arena alive. A tracing collector can reclaim unreachable cycles without counting each edge, but reachability alone does not tell a push that it has just one owner. For fresh small allocations slean uses per-thread pages serving one size class each; large requests go to the system allocator. A block freed on another thread goes on an atomic return list for its page.</p>
-<p>An ordinary slean handle cannot simply be sent to a worker: its count may use non-atomic updates. <code>Shared::new</code> marks reachable ordinary objects for atomic counting; they no longer qualify for in-place constructor updates. A persistent object is different again: zero in a live header means it needs no counting, not that it is free. Sharing a finished tree lets two readers use one copy. Sharing a stack still under construction costs atomic operations and may force copies. Do both readers really need the old version after the next push?</p>
+<h3>Thread-local allocation by size</h3>
+<p>For fresh objects, each thread allocates from aligned 4 MiB segments divided into 64 KiB pages.
+Each page supplies blocks of one size. Requests above 32 KiB use the system allocator.
+A local free returns a block to its page. Another thread uses an atomic return list for that page.
+Atomic updates prevent concurrent changes from overwriting one another.</p>
+
+<h3>Large page advice</h3>
+<p>On Linux, slean calls <code>madvise</code> with <code>MADV_HUGEPAGE</code> on a newly mapped segment.
+The system can then back the segment with larger physical pages to reduce page faults.
+This call requests a policy. It does not guarantee large pages.</p>
+
+<h3>Heap adoption after thread exit</h3>
+<p>A thread can exit while another thread still owns some of its blocks.
+<code>pthread_key_create</code> registers <code>abandon_at_exit</code> to sweep the heap and transfer it to the abandoned list.
+A later thread can adopt the heap and collect blocks that other threads returned.
+Destroying every block at thread exit would invalidate live references.</p>
+
+<h3>Delayed release of free pages</h3>
+<p>An idle worker calls <code>sweep_heap</code> through <code>alloc::collect</code>.
+On Linux, <code>MADV_DONTNEED</code> releases backing memory for eligible free pages and empty pooled segments, excluding their headers.
+Idle collection delays this release until the space has remained unused for one second.
+Earlier release can split large pages and cause new faults during the next allocation.
+A growing heap postpones this release. An exiting thread sweeps without the age delay.</p>
+
+<h3>Collection across worker heaps</h3>
+<p>After a reply, the Lake daemon also requests collection from the task manager.
+<code>collect_all</code> collects the calling thread's heap, advances a shared collection counter and wakes idle workers.
+Busy workers collect between tasks. In the main source used here, this function does not call <code>malloc_trim(0)</code>.</p>
+
+<h3>Separate release of system allocator pages</h3>
+<p>Runtime revision <code>7f69b457c</code> also releases pages that the C library retains in its own allocation regions.
+This revision calls <code>trim_system_heap</code> once at the end of <code>collect_all</code>.
+On GNU targets, this function calls <code>malloc_trim(0)</code> to release eligible free pages from the C library.
+One call avoids a separate scan of every allocation region by each worker.
+This system operation cannot release live blocks.</p>
+
+<h3>Reference counts for shared objects</h3>
+<p>A local handle cannot cross a thread boundary because its reference count can use non-atomic updates.
+<code>Shared::new</code> marks reachable ordinary objects for atomic counting. They lose eligibility for in-place constructor updates.
+A live persistent object has a reference count of zero and needs no count updates.</p>
+
+<h3>Sticky reference counts in speculative kernel checks</h3>
+<p>Several workers can check declarations in advance of their use. These speculative checks share declaration objects.
+Atomic count updates on different processors can repeatedly transfer the same cache line between processors.
+For batch checking, <code>freeze_shared</code> replaces a live shared count with a permanent value called a sticky count.
+An atomic compare-and-swap replaces the observed count only if it still matches. The operation retries after interference.
+A reference to the root keeps each immutable child alive while another worker takes or releases its own reference.
+The traversal follows constructor fields, closure arguments and array elements.
+It can freeze a mutable cell without following a child that another worker could replace.
+Subsequent retains and releases skip sticky counts. The objects remain allocated until process exit.
+Freezing each version of a declaration in an interactive editor would retain obsolete versions.</p>
+<p>Revision <code>e50a9a397</code> reports the <code>big_struct_dep</code> benchmark on one machine. Before freezing, speculative checks added about 0.17 billion user instructions and tens of billions of cycles. The authors estimated about 0.007 instructions per extra cycle. This ratio describes the additional work, not the average instruction rate for the complete program.</p>
+
+<h3>Address keys in PtrMap and PtrSet</h3>
+<p>A cache indexed by address must distinguish two objects that occupy the same address at different times.
+Otherwise a lookup for a new object can return the old object's result. This is an ABA error.
+Each <code>PtrMap</code> entry retains its key. Each <code>PtrSet</code> entry retains its element.
+The allocator cannot reuse that address while the entry exists.
+The retained reference also prevents an exclusive update. A bare address suffices only with an independent guarantee of object lifetime.</p>
 
 <details class="sources"><summary>Source notes</summary>
-<p>In the Lean 4.36.0 installation, <code>include/lean/lean.h</code> defines <code>lean_box</code>, constructor layout and exclusivity. In its source tree, <code>Lean/Compiler/LCNF/ExplicitRC.lean</code> explains owned and borrowed uses; <code>Lean/Compiler/LCNF/ResetReuse.lean</code> checks layout in <code>mayReuse</code>. Compare <code>Lean/Parser/Basic.lean</code> (<code>withPosition</code>), <code>Lean/Parser/Types.lean</code> (<code>pushSyntax</code>) and <code>lake/Lake/Build/Trace.lean</code> (<code>BuildTrace.mix</code>).</p>
-<p>In slean, <code>crates/lean-obj/src/obj.rs</code> implements <code>make_mut</code> and <code>CtorMut::take</code>. Follow <code>with_position_lam_1</code> in <code>crates/slean-parser/src/safe/lams.rs</code> into <code>adapt_cacheable_context_fn</code>, <code>modify_stack</code>, <code>modify_raw</code> and <code>with_cache_fn</code> in <code>crates/slean-parser/src/safe/types.rs</code>. <code>specs/024-parser/spec.md</code> records the structure-list case; <code>crates/slean-parser/tests/safe_units.rs</code> probes the lifetime during the inner call. <code>crates/slean-lake/src/build/trace.rs</code> contains both <code>build_trace_mix</code> and <code>mixing_into_an_exclusive_trace_reuses_its_inputs</code>. For the mechanisms beneath them see <code>lean_array_push</code> in <code>crates/slean-rt-core/src/object.rs</code>, the page layout in <code>crates/slean-rt-core/src/alloc.rs</code> and <code>Shared</code> in <code>crates/lean-obj/src/threads.rs</code>.</p>
+<p>Lean 4.36.0 defines <code>lean_box</code> and the header in <code>include/lean/lean.h</code>.
+<code>Lean/Compiler/LCNF/ExplicitRC.lean</code> inserts count operations. <code>mayReuse</code> in <code>Lean/Compiler/LCNF/ResetReuse.lean</code> checks layout compatibility.
+<code>Lean/Parser/Basic.lean</code> defines <code>withPosition</code>, and <code>Lean/Parser/Types.lean</code> defines <code>pushSyntax</code>.</p>
+<p><code>crates/lean-obj/src/obj.rs</code> implements <code>make_mut</code> and <code>CtorMut::take</code>.
+<code>with_position_lam_1</code> in <code>crates/slean-parser/src/safe/lams.rs</code> captures the state.
+<code>crates/slean-parser/src/safe/types.rs</code> implements <code>adapt_cacheable_context_fn</code>, <code>modify_stack</code>, <code>modify_raw</code> and <code>with_cache_fn</code>.
+<code>specs/024-parser/spec.md</code> documents the list case. <code>crates/slean-parser/tests/safe_units.rs</code> checks the count inside the call.
+<code>lake/Lake/Build/Trace.lean</code> defines <code>BuildTrace.mix</code>.
+<code>crates/slean-lake/src/build/trace.rs</code> defines <code>build_trace_mix</code> and <code>mixing_into_an_exclusive_trace_reuses_its_inputs</code>.
+<code>job_state_merge</code> in <code>crates/slean-lake/src/build/job_basic.rs</code> moves the nested fields.</p>
+<p><code>crates/slean-rt-core/src/lean.rs</code> checks the header size.
+<code>crates/slean-rt-core/src/alloc.rs</code> defines <code>MEDIUM_MAX</code>, large page advice, <code>abandon_at_exit</code>, <code>init_heap</code> and <code>sweep_heap</code>.
+<code>crates/slean-rt-core/src/task.rs</code> defines <code>collect_all</code>. <code>crates/slean-lake-bin/src/daemon.rs</code> calls it in <code>after_reply</code>.
+<code>crates/lean-obj/src/threads.rs</code> defines <code>Shared</code>. <code>crates/slean-rt-core/src/object.rs</code> implements <code>lean_array_push</code> and <code>freeze_count</code>.
+<code>freeze_declarations</code> in <code>crates/slean-kernel-lean/src/spec.rs</code> restricts freezing to batch elaboration.
+<code>crates/lean-obj/src/ptrmap.rs</code> implements <code>PtrMap</code> and <code>PtrSet</code>.</p>
 </details>

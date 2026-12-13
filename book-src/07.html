@@ -1,20 +1,52 @@
-<p>In <code>theorem bump_zero : bump 0 = 1 := rfl</code>, Lean computes just enough to check a proof. In <code>#eval bump 0</code>, it must run a program and show the result. Both use the definition below, but only the second needs a calling convention. The first would remain a theorem even on a machine with no code generator for its processor.</p>
+<p>The kernel checks the proof of <code>bump_zero</code> by comparing types.
+The command <code>#eval bump 0</code> runs executable code for the same definition.
+Only execution requires a calling convention that specifies how to pass arguments and return results.</p>
 
 <pre><code>def bump (n : Nat) : Nat := n + 1
 theorem bump_zero : bump 0 = 1 := rfl
 #eval bump 0    -- 1</code></pre>
 
-<h2>From a typed expression to a sequence of calls</h2>
-<p>Lean compiles the computational part of a declaration. A proof can constrain which programs type-check without occupying a slot when those programs run. There is no proof argument to test before adding one, and no call to <code>bump_zero</code> in the executable body of <code>bump</code>. Conversely, a tactic that <em>constructs</em> a proof is a program: its search can run as compiled code even though the proof term it returns must still be checked.</p>
+<h2>Stock Lean 4</h2>
+<h3>Erasure of proof terms</h3>
+<p>The compiler translates the computational part of a declaration into executable operations.
+A proof can restrict valid inputs without occupying storage during execution.
+The executable <code>bump</code> does not test a proof or call <code>bump_zero</code>.
+A tactic can run as native code to construct a proof term.
+The kernel still checks that term.</p>
 
-<p>The first useful compiler view is <em>LCNF</em>, Lean Compiler Normal Form. Instead of nesting calls inside arguments, it gives intermediate results names. In the base-phase trace for <code>bump</code>, the first <code>let</code> names the literal one; the second calls <code>Nat.add</code> on <code>n</code> and that name; a <code>return</code> delivers the sum. The overloaded addition of the source text is gone. More complicated functions have case alternatives and <em>join points</em>: named continuations to which different branches can jump without allocating a function closure.</p>
+<h3>Pure compiler representation</h3>
+<p>Lean Compiler Normal Form (LCNF) gives names to intermediate results.
+For <code>bump</code>, the first <code>let</code> in the base phase names the literal one.
+The next names the result of <code>Nat.add</code> on <code>n</code> and that literal.
+The function returns this sum.
+Branches can jump to a named block called a <em>join point</em> without allocating a function closure.</p>
 
-<p>The base and monomorphic phases use pure LCNF. Passes can specialize a known function or lift a local function out of its caller; types and proofs irrelevant to execution need no runtime representation. The impure phase makes object layouts, borrowing and updates explicit. “Impure” describes what the compiler may do to storage, not a change of <code>bump</code> from a mathematical function to an <code>IO</code> action. In the built-in order, the compiler identifies reset/reuse opportunities, infers borrows, makes boxing explicit, inserts reference-count operations, then expands reuse into branches.</p>
+<p>The base and monomorphic phases use pure LCNF without explicit reference counts or storage updates.
+The monomorphic phase represents types for execution without the full type parameter structure of the source.
+For example, a list cell does not need a field containing the type of its elements.</p>
 
-<p>The question is not just which passes exist, but when a pass makes another one useful. Suppose a helper calls a function parameter twice. Keeping the helper generic means one compiled helper can serve many functions, but the two calls may be indirect. Specialize it for a known function such as <code>bump</code> and those calls become known targets. Inlining may then expose constant arguments and dead branches; common-subexpression elimination can give two identical pure computations one binding. Specializing at every call also makes more code to build and keep in memory. An effectful call cannot be removed merely because an earlier call had the same printed arguments. Doing these transformations while purity and binding structure are explicit is easier than recovering them from a stream of loads and stores.</p>
+<h3>Specialization of function calls</h3>
+<p>Consider a helper that takes a function <code>f</code> and evaluates <code>f (f n)</code>.
+One generic version works for many functions, but both calls can require indirect dispatch.
+Specialization produces a version for a particular argument, such as <code>bump</code>.
+The specialized version can call <code>bump</code> directly in both places.</p>
 
-<h2>Who owns the argument after the call?</h2>
-<p>Here is the compiler IR for <code>bump</code> in Lean 4.36. Put <code>set_option trace.compiler.ir.result true in</code> immediately before the definition to see it. The first entry point borrows its argument (<code>@&amp;</code>). The second accepts an owned argument under the uniform convention used for closures.</p>
+<p>Inlining replaces a call with the function body and can expose constant arguments or unreachable branches.
+The compiler can also use one binding for two identical pure computations.
+It cannot remove a call with side effects solely because another call has identical arguments.
+Specialization at every call site can increase compilation time and the size of the executable code.</p>
+
+<h3>Impure compiler representation</h3>
+<p>In impure LCNF, the compiler specifies object layouts and operations that can modify storage.
+These operations do not change the pure result of <code>bump</code> into an input or output action.
+The compiler identifies storage for possible reuse and determines which parameters can use borrowed references.
+It then inserts representation conversions and reference-count operations before expanding the reuse branches.</p>
+
+<p>One translation of impure LCNF produces the compiler intermediate representation (IR).
+Compiler IR has numbered variables, typed calls, and explicit retain and release instructions.
+Each block ends with a return, jump, case selection, or unreachable instruction.
+The following Lean 4.36 trace shows the IR for two entry points of <code>bump</code>.
+To display the trace, put <code>set_option trace.compiler.ir.result true in</code> before the definition.</p>
 
 <pre><code>def bump (x_1 : @&amp; tobj) : tobj :=
   let x_2 : tagged := 1;
@@ -25,8 +57,95 @@ def bump._boxed (x_1 : tobj) : tobj :=
   dec x_1;
   ret x_2</code></pre>
 
-<p>A borrow lets the callee read the value while its owner keeps it alive. The wrapper still owes a release after the call: that is the <code>dec</code>. For this function the wrapper adapts <em>ownership</em>, not the bits of the number. A <code>Nat</code> already travels as an object word, either a tagged small number or a pointer to a large one. A specialized <code>UInt64</code> parameter, by contrast, can travel as raw bits; a wrapper at an object-only boundary must unbox it. Entering the wrong native entry point could turn a number into a bogus pointer.</p>
+<h3>Borrowed arguments and boxed entry points</h3>
+<p>The annotation <code>@&amp;</code> indicates a borrow: the caller retains ownership while the function reads the value.
+The wrapper <code>bump._boxed</code> accepts an owned argument under the uniform calling convention for closures.
+After calling <code>bump</code>, it releases its reference with <code>dec</code> and returns the result.</p>
 
+<p>Boxing converts a scalar into the object representation required by a generic call.
+A <code>Nat</code> already uses an object word: a tagged small number or a pointer to a larger number.
+The wrapper for <code>bump</code> therefore changes ownership handling without changing the number representation.
+By contrast, a specialized <code>UInt64</code> parameter can use raw bits.
+Its wrapper must unbox an object argument before the native call.
+Calling the wrong entry point can cause native code to use a number as a pointer.</p>
+
+<h3>Stock interpretation and C emission</h3>
+<p>Stock Lean 4.36 interprets compiler IR when it lacks a suitable native implementation.
+For native code that later processes can use, the usual stock Lean build emits C source.
+The C emitter reads impure LCNF directly rather than translating the interpreter's instructions.</p>
+
+<h2>Alternative designs</h2>
+<h3>Copying or updating compiler scope sets</h3>
+<p>A scope set records the names that code can use at the current position.
+A compiler pass can keep earlier set versions while it processes nested bindings.
+Lean's persistent sets share unchanged parts between versions.
+Copying a complete mutable set at each binding instead copies every preceding identifier again.
+For a sequence of <code>n</code> nested bindings, the copies contain up to <code>1 + … + n</code> entries.
+An in-place algorithm can record only the changes that it must reverse on scope exit.</p>
+
+<h3>Allocation or conditional storage reuse</h3>
+<p>A compiler can implement every new list cell with a fresh allocation.
+This always preserves the original list but also allocates when the original cell has no other owner.
+Conditional reuse avoids that allocation at the cost of a reference-count test.
+The compiler must preserve every value that another caller can still read.</p>
+
+<h3>Compilation time and repeated execution</h3>
+<p>Interpretation avoids the time to generate native code for functions that execute only once.
+Compilation can remove instruction dispatch from a loop that executes thousands of times.
+Compiling an entire package before execution allows multiple processes to reuse a native library.
+It also requires object files, linking, and a test that the library still matches its source IR.</p>
+
+<h2>slean implementation</h2>
+<h3>Scope updates for instance bindings</h3>
+<p>The <code>pullInstances</code> pass can move eligible instance bindings out of a local function or case alternative.
+An instance supplies operations for a type class, such as addition for a numeric type.
+A binding must not move past a variable on which its value depends.
+The pass tracks local variables in the <code>included</code> set and records candidate bindings in <code>to_pull</code>.</p>
+
+<pre><code>added = included.insert(variable)
+result = visit(continuation)
+if added: included.remove(variable)
+return result</code></pre>
+
+<p>One Boolean records whether insertion changed the set for a single variable.
+For a parameter list, the pass records only the identifiers that it added.
+The pass restores set membership without copying the entire set at each binder.
+A checkpoint retains dependent bindings in their original order and permits independent candidates to move farther out.
+Scope updates require an expected constant number of hash operations per single binder.</p>
+
+<h3>Scope validation for variables and join points</h3>
+<p>The LCNF validator checks the compiler representation, not the validity of a theorem.
+It maintains distinct membership sets named <code>vars</code> and <code>jps</code> for variables and join points.
+The set <code>all</code> records identifiers across the declaration to detect duplicates.</p>
+
+<p>On entry, the validator checks uniqueness, then inserts the identifier into the correct scope set.
+It validates the nested code and removes only that insertion, including on an error return.
+An identifier from another branch cannot make an invalid variable reference or jump valid.
+With distinct nested binders, scope storage grows linearly with the number of binders.</p>
+
+<h3>Borrow inference across mutually dependent functions</h3>
+<p>The <code>inferBorrow</code> pass analyzes a strongly connected component, a group of declarations that can call each other.
+Initially, eligible parameters that can hold references have candidate borrow annotations.
+Exported entry points have separate calling constraints.
+The analysis records uses that require ownership and propagates those requirements through calls and jumps.
+It repeats the analysis until a complete traversal makes no change.
+If the analysis needs several traversals, it pays the cost of visiting the component each time.</p>
+
+<h3>Parameter maps and indexed lookup</h3>
+<p>The compiler passes a Lean <code>ParamMap</code> from borrow inference to the pass that applies the annotations.
+Each key identifies a declaration or a join point within a declaration.
+Its value is an array of parameters.
+The Rust analysis also keeps an <code>FxHashMap</code> index and sets for membership tests.
+It updates the Lean map and the index together, then returns the Lean map.
+This retains the required Lean representation and iteration order without using that order for every internal lookup.</p>
+
+<p>For insertion, slean takes references to the map fields and releases the old parameter map structure first.
+If no other owner retains the bucket array, the update can modify that array in place.
+Retaining the original structure across each update can force a bucket array copy per insertion.
+For a growing map, these repeated copies can take quadratic time.
+The extra Rust index requires storage proportional to the number of entries.</p>
+
+<h3>Reference counts and list cell reuse</h3>
 <pre><code>def bumpHead : List Nat → List Nat
   | []      =&gt; []
   | x :: xs =&gt; bump x :: xs
@@ -35,30 +154,193 @@ def bump._boxed (x_1 : tobj) : tobj :=
 
 <!--figure:borrow-->
 
-<p>Look at the nonempty branch with <code>trace.Compiler.saveImpure</code>. Field 0 is the head, field 1 the tail. The code projects both and tests whether the input cell is shared. On the exclusive path it borrows the head for <code>bump</code>, releases the old head, and writes the result into field 0 of the same cell. It need not rewrite field 1. On the shared path it first retains the tail and head and releases its reference to the cell. After the same call and head release, it allocates a fresh cons with the new head and retained tail. Blindly overwriting the first cell on both paths would change the second component of the printed pair. Always allocating would give the right answer but miss the exclusive case.</p>
+<p>For a nonempty list, <code>trace.Compiler.saveImpure</code> shows a read of both fields of the input cell.
+Field 0 contains the head, and field 1 contains the tail.
+The code tests whether another reference shares the cell before it changes a field.</p>
 
-<h2>One program, four ways to run it</h2>
-<p>There is a fork after impure LCNF. One lowering builds compiler IR with numbered variables, typed calls and instructions such as <code>inc</code> and <code>dec</code>. A block ends in a return, jump, case or unreachable instruction. Three execution routes consume that IR; the fourth emits C <em>from impure LCNF</em>, not by translating the interpreter's bytecode.</p>
+<p>For an exclusive cell, the code passes the head to <code>bump</code> by borrow.
+It releases the old head and writes the result into field 0 of the same cell.
+Field 1 continues to refer to the original tail.</p>
+
+<p>For a shared cell, the code retains the tail and head before releasing its reference to the cell.
+It calls <code>bump</code> with the borrowed head and then releases its head reference.
+It allocates a new list cell for the result and the retained tail.
+The second list in the printed pair therefore still starts with four.
+An unconditional write to the original cell would change both lists.</p>
+
+<h3>Bytecode interpretation with frame slots</h3>
+<p>A backend translates or executes the output of the compiler.
+Three slean backends use compiler IR, while the C backend uses impure LCNF.</p>
 
 <!--figure:backends-->
 
-<p>One place to start is stock Lean 4.36: its interpreter executes compiler IR when a suitable compiled implementation is not available. For code that should run natively across invocations, the usual native build emits C and uses the toolchain's C compiler. slean's bytecode and Cranelift paths change the startup-versus-execution trade, not the meaning of <code>#eval</code>.</p>
-<p><strong>Bytecode interpreter.</strong> On first use, slean decodes a declaration's IR into blocks of operations on zero-based frame slots. This is in-memory bytecode, not the module's on-disk <code>.ir</code> format. For <code>bump 0</code>, slot 0 holds the argument, slot 1 gets one, and the result of adding them goes into slot 2 for return. Dispatch is cheap to start but costs work on every iteration; an interpreted caller can call a native <code>Nat.add</code>.</p>
+<p>On first use, slean converts an IR body into in-memory instructions called bytecode.
+The module file with extension <code>.ir</code> contains compiler IR, not this bytecode.
+A bytecode body contains its frame size, an entry block, and a table of join points.
+Each block contains an array of operations and one terminal instruction.
+The frame uses 64-bit slots for object words or scalar values, according to the IR type.</p>
 
-<p><strong>Cranelift JIT.</strong> Rather than compile every function mentioned by a file, the interpreter counts calls and iterations of self-tail-call loops. The default threshold is 4,096 interpreted runs. The hot function and eligible already-executed callees can become machine code in this process. A cold callee can go through the interpreter; a boxed wrapper lets interpreted code call back into the native body. A single evaluation of <code>bump 0</code> does not itself justify compiling <code>bump</code>.</p>
+<pre><code>slot 0 = argument
+slot 1 = tagged literal 1
+slot 2 = Nat.add(slot 0, slot 1)
+return slot 2</code></pre>
 
-<p><strong>Cranelift AOT.</strong> Compile a module's IR ahead of time into an object file, then link module objects into a shared library. A later process can use that code on its first call. The price is building and loading it. If an imported member's IR has changed, the loader must not silently use its old implementation. A current overlay can supply the changed code; without a current library the IR remains executable.</p>
+<p>IR variable <code>x_1</code> maps to slot 0, so <code>bump 0</code> returns one from slot 2.
+Calls can use interned function identifiers instead of repeatedly hashing full names.
+An interpreted function can call an available native implementation of <code>Nat.add</code>.
+If a function already has a native entry, the interpreter need not allocate bytecode for its body.</p>
 
-<p><strong>C and clang.</strong> Lean's C emitter can instead produce a module's C source. The toolchain's compiler and linker can combine it with external objects into a loadable <code>.so</code> plugin. This matters for a library that actually supplies C code: compiling the Lean caller does not supply a missing foreign function. The precompilation spec permits pure Lean libraries to use Cranelift without clang. That is not a promise about every Lake build: the extern detector distinguishes built-in from custom C entries, while the build planner's support check still lists <code>precompileModules</code> and <code>precompileLibrary</code> as unsupported there.</p>
+<h3>Just-in-time compilation of repeated calls and loops</h3>
+<p>Just-in-time (JIT) compilation produces machine code in the running process.
+The interpreter stores an atomic execution count for each eligible function.
+It counts interpreted calls and iterations of a loop formed by a self tail call.
+Cranelift can compile the function when its count reaches the default threshold of 4,096 runs.
+A nullary constant normally evaluates once per interpreter and does not qualify on its own.</p>
 
-<h3>What a backend cannot skip</h3>
-<p>Importing means more than resolving a function symbol. An <code>initialize</code> declaration can register an extension or allocate a reference that later commands will read. Loading native code still requires module initialization; interpreting each initializer from scratch would repeatedly decode the same dependencies. slean reuses the interpreter on a thread across top-level calls with identical environment and options objects, not across arbitrary environments. Whichever route runs the program owes the same results, output and errors. One simple test of that contract is <code>#eval bump 18446744073709551615</code>: the answer is <code>18446744073709551616</code>, not zero. No agreement between backends substitutes for a kernel check.</p>
+<p>The JIT compiler includes eligible callees that already executed, rather than every function the code might call.
+A call to an uncompiled function can still use the interpreter.
+The compiler includes the boxed wrapper when the interpreter needs that entry for the native call.
+Later calls can use the native entry without waiting for another compilation of the caller.
+With <code>SLEAN_JIT=0</code>, the interpreter does not request JIT compilation.</p>
+
+<p>JIT compilation uses Cranelift without its optimization passes to reduce the delay in this process.
+Larger batches can use shared reference-count helpers instead of duplicating their machine instructions at each use.
+A short computation such as one call to <code>bump</code> does not itself reach the default threshold.</p>
+
+<h3>Unwind information for each native function</h3>
+<p>Stack unwinding locates earlier call frames when execution leaves a function through an exception.
+The JIT compiler records unwind information after it determines a function's final code address.
+It constructs a separate <code>.eh_frame</code> section for each function.
+The section contains common unwind information, one frame description for that function, and a zero-length terminator.</p>
+
+<p>The system library <code>libgcc</code> treats each registered section as one address range.
+Functions from one compilation batch need not occupy a continuous range.
+Registering separate functions keeps the ranges disjoint even when different batches allocate adjacent code.
+The runtime retains each registered description for the lifetime of the process.
+This uses one registration and one copy of the common information per function.
+On Apple systems, the runtime registers the individual frame description rather than the section start.</p>
+
+<h3>Ahead-of-time module compilation</h3>
+<p>Ahead-of-time (AOT) compilation produces native object files before program execution.
+Cranelift compiles each module's IR into an object file with the expected function symbols and module initializer.
+A linker combines module objects into a shared library that another process can use on its first call.
+The object build can use Cranelift optimizations because subsequent processes do not repeat compilation.</p>
+
+<p>On import, slean checks whether the library contains current code for its imported members.
+An overlay library can supply updated objects without a complete link of an unchanged base library.
+If no valid library applies, slean can execute the IR instead of running obsolete machine code.
+The setting <code>SLEAN_AOT=0</code> disables use of the package AOT libraries.</p>
+
+<h3>Lazy symbol slots in AOT libraries</h3>
+<p>Resolving every cross-module symbol at library load time requires work even for functions that never execute.
+For eligible references to other package modules, slean emits an initially zero address slot.
+The linker merges equivalent slot definitions into one hidden eight-byte word per symbol in the library.</p>
+
+<pre><code>address = load(slot)
+if address is zero:
+    address = resolve(symbol)
+    store(slot, address)
+use address</code></pre>
+
+<p>On first use, resolution searches the loaded libraries in order, with the overlay before its base.
+Later uses read the cached address instead of repeating symbol lookup.
+This changes the timing of lookup, not the expected function signature.
+Lean runtime symbols and other external references can still require ordinary load-time relocations.</p>
+
+<h3>C emission and external objects</h3>
+<p>The C emitter generates module source directly from impure LCNF.
+Clang compiles this source into an object file using the Lean include files and compiler options.
+The linker can include other objects that implement external functions in a loadable <code>.so</code> plugin.
+Compiling the Lean caller does not provide an implementation of a missing C function.</p>
+
+<h3>Shared library names and plugin shims</h3>
+<p>A Linux plugin can require a named shared library even when the process already contains a compatible runtime.
+The shared object name, or SONAME, identifies that library to the dynamic loader.
+When necessary, slean loads a small library with the required SONAME and no function definitions.
+This satisfies the library dependency without loading a second Lean runtime.</p>
+
+<p>A plugin can also require a specific compiled Lean function that the process lacks.
+For these functions, slean can build an additional library called a shim.
+It finds the missing declarations in toolchain IR and includes their required callees if necessary.
+For a missing module initializer, it can compile the complete module.
+It loads and initializes the shim before loading the plugin.
+Building a shim costs compilation and linking time, so slean caches it for subsequent loads.
+Neither a name-only library nor a shim can synthesize a missing external C implementation from a declaration alone.</p>
+
+<h3>AOT library shim notes at revision 05c59fd3a</h3>
+<p>Revision <code>05c59fd3a</code> extends shim handling from plugins to package AOT libraries.
+After linking, slean checks which Lean functions or module initializers the current process lacks.
+If the library needs a shim, slean builds it and writes its cache name beside the library.
+The note uses the suffix <code>.shim</code> and is absent when no shim is necessary.</p>
+
+<p>The loader reads the note and verifies the cached shim before loading it.
+A missing shim or failed integrity check requires rebuilding the shim.
+The loader binds the runtime, loads and initializes the shim, then loads the AOT library.
+This supplies missing Lean implementations without changing which modules the build planner selects for precompilation.</p>
+
+<h3>Precompilation of pure Lean libraries</h3>
+<p>The precompilation specification permits Cranelift instead of a generated C plugin for a pure Lean library.
+It retains the C path for libraries with external objects or custom C implementations.
+This is a build policy, not a guarantee that every Lake configuration selects Cranelift.</p>
+
+<p>The implementation can examine source attributes or inspect the external declarations in built IR.
+A source scan can miss attributes that macros generate, whereas built IR contains the resulting declarations.
+The detector distinguishes available native symbols from custom implementations and inline C patterns.
+At the book's reference revision <code>7d4b8482a</code>, the planner still lists <code>precompileModules</code> and <code>precompileLibrary</code> as unsupported in this path.
+The existence of the detector does not establish complete integration with that planner.</p>
+
+<h3>Built-in initialization for named imports at revision 9f53a0169</h3>
+<p>Stock Lean normally runs built-in initializers through the native module initializer.
+Without the plugin, interpreting regular initializers alone can leave a built-in reference uninitialized.
+Revision <code>9f53a0169</code> handles this case for imports that the build identifies explicitly.
+The variable <code>SLEAN_NATIVE_IMPORTS</code> names a file containing one dotted module name per line.</p>
+
+<p>If a native module initializer runs, the runtime does not repeat initialization through the interpreter.
+Otherwise, for a listed import, it processes <code>[builtin_init]</code> entries before regular <code>[init]</code> entries.
+Unlisted imports retain the ordinary behavior, as do processes without the variable.
+This revision implements the runtime behavior, not automatic Cranelift selection for every pure Lean library.</p>
+
+<h3>Interpreter reuse during module initialization</h3>
+<p>An import can run an initializer to register an extension or allocate a reference for later commands.
+Loading native code does not remove this requirement.
+Repeated interpretation from an empty cache can decode the same dependencies for each initializer.
+On one thread, slean reuses an interpreter across top-level calls with identical environment and options objects.
+It retains decoded code and cached constants and replaces the interpreter when the environment changes.</p>
+
+<p>All backends must produce the same results, output, and errors for the same program.
+For example, <code>#eval bump 18446744073709551615</code> gives <code>18446744073709551616</code>, not zero from fixed-width overflow.
+Agreement on this result tests execution, not the validity of a proof.</p>
 
 <details class="sources"><summary>Source notes</summary>
 <ul>
-<li>Phase order and saved traces: <code>crates/slean-compiler/src/lcnf/passes.rs</code> (<code>builtin_pass_manager</code>); <code>specs/019-compiler/spec.md</code>, FR1–2. IR: <code>crates/slean-compiler/src/to_ir.rs</code> (<code>lower_param</code>, <code>lower_decl</code>); <code>crates/slean-ir/src/types.rs</code> (<code>Instr</code>, <code>Terminal</code>).</li>
-<li>Borrow diagram: <code>crates/slean-compiler/src/lcnf/impure/infer_borrow.rs</code> (<code>infer</code>), <code>crates/slean-compiler/src/lcnf/impure/explicit_boxing.rs</code> (<code>mk_boxed_version</code>), <code>crates/slean-compiler/src/lcnf/impure/explicit_rc.rs</code> (<code>decl_explicit_rc</code>) and <code>crates/slean-compiler/src/lcnf/impure/expand_reset_reuse.rs</code> (<code>decl_expand_reset_reuse</code>). The two branches above follow the saved impure trace of <code>bumpHead</code>.</li>
-<li>Backend diagram: <code>crates/slean-ir/src/code.rs</code> (<code>compile</code>, <code>Block</code>), <code>crates/slean-ir/src/interp.rs</code> (<code>with_interpreter</code>, <code>jit_threshold</code>), <code>crates/slean-ir/src/jit/mod.rs</code> (<code>compile_hot</code>), <code>crates/slean-ir/src/jit/aot.rs</code> (<code>compile_module</code>), <code>crates/slean-compiler/src/lcnf/impure/emit_c.rs</code> (<code>emit_c</code>), <code>crates/slean-leanc/src/lib.rs</code> (<code>plan</code>).</li>
-<li>Coverage and policy: <code>specs/015-interpreter-jit-aot/spec.md</code>, FR1–4, FR8–12, FR18, FR21; <code>crates/slean-ir/src/precompile.rs</code> (<code>custom_externs</code>); <code>crates/slean-build/src/lake/build.rs</code> (<code>check_supported</code>); <code>crates/slean-ir/tests/compile_pile.rs</code> (<code>compile_pile_no_native</code>, <code>compile_pile_hot</code>, <code>compile_pile_aot</code>) and <code>crates/slean-ir/tests/precompile_externs.rs</code> (<code>built_modules_need_c_for_the_externs_slean_cannot_call</code>).</li>
+<li>Phase order: <code>crates/slean-compiler/src/lcnf/passes.rs</code> (<code>builtin_pass_manager</code>).
+Specialization: <code>crates/slean-compiler/src/lcnf/specialize.rs</code> (<code>specialize_main</code>).
+Output and scope requirements: <code>specs/019-compiler/spec.md</code>, FR1, FR2 and FR5.</li>
+<li>IR translation: <code>crates/slean-compiler/src/to_ir.rs</code> (<code>lower_param</code>, <code>lower_decl</code>).
+Block instructions: <code>crates/slean-ir/src/types.rs</code> (<code>Instr</code>, <code>Terminal</code>).</li>
+<li>Instance scope updates: <code>crates/slean-compiler/src/lcnf/pull_let_decls.rs</code> (<code>with_fvar</code>, <code>with_params</code>, <code>with_checkpoint</code>).
+Scope validation: <code>crates/slean-compiler/src/lcnf/check.rs</code> (<code>add_fvar_id</code>, <code>with_fvar_id</code>, <code>with_jp</code>).</li>
+<li>Parameter map and Rust index: <code>crates/slean-compiler/src/lcnf/impure/infer_borrow.rs</code> (<code>PMap</code>, <code>param_map_insert</code>, <code>infer</code>, <code>apply</code>).
+Boxed entry points: <code>crates/slean-compiler/src/lcnf/impure/explicit_boxing.rs</code> (<code>mk_boxed_version</code>).
+Reference counts: <code>crates/slean-compiler/src/lcnf/impure/explicit_rc.rs</code> (<code>decl_explicit_rc</code>).
+Reuse branches: <code>crates/slean-compiler/src/lcnf/impure/expand_reset_reuse.rs</code> (<code>decl_expand_reset_reuse</code>).</li>
+<li>Bytecode: <code>crates/slean-ir/src/code.rs</code> (<code>Code</code>, <code>Body</code>, <code>Block</code>, <code>compile</code>).
+Interpreter state: <code>crates/slean-ir/src/interp.rs</code> (<code>with_interpreter</code>, <code>jit_threshold</code>).
+JIT compilation and unwind registration: <code>crates/slean-ir/src/jit/mod.rs</code> (<code>compile_hot</code>, <code>eh_frame_sections</code>, <code>register_fdes</code>).</li>
+<li>Module objects and symbol slots: <code>crates/slean-ir/src/jit/aot.rs</code> (<code>compile_module</code>, <code>lazy_slot</code>, <code>slean_aot_resolve</code>).
+Package library loading: <code>crates/slean-build/src/aot.rs</code> (<code>load_from_env</code>, <code>note_import</code>).
+Plugin dependencies: <code>crates/slean-ir/src/jit/shim.rs</code> (<code>load_soname_stubs</code>, <code>shim_decls</code>, <code>prepare</code>).</li>
+<li>C emission: <code>crates/slean-compiler/src/lcnf/impure/emit_c.rs</code> (<code>emit_c</code>).
+C compiler options: <code>crates/slean-leanc/src/lib.rs</code> (<code>plan</code>).
+External functions: <code>crates/slean-ir/src/precompile.rs</code> (<code>custom_externs</code>, <code>custom_externs_in_sources</code>).
+Build support: <code>crates/slean-build/src/lake/build.rs</code> (<code>check_supported</code>).</li>
+<li>Revision <code>05c59fd3a</code>: <code>crates/slean-ir/src/jit/aot.rs</code> (<code>link_shared</code>, <code>load_library</code>) and <code>crates/slean-ir/src/jit/shim.rs</code> (<code>note_library_shim</code>, <code>load_library_shim</code>).
+The test <code>an_aot_library_calling_functions_slean_lacks_gets_their_shim</code> in <code>crates/slean-ir/tests/plugin_shim.rs</code> covers the loader sequence.</li>
+<li>Revision <code>9f53a0169</code>: <code>crates/slean-compiler-ir/src/compiler/init_attr.rs</code> (<code>parse_native_imports</code>, <code>is_native_import</code>, <code>run_init_attr_for_mod</code>).
+The test <code>native_imports_are_read_one_module_per_line</code> checks the module list format.</li>
+<li>Backend requirements: <code>specs/015-interpreter-jit-aot/spec.md</code>, FR1 to FR4, FR8 to FR14, FR18 and FR21.
+Execution tests: <code>crates/slean-ir/tests/compile_pile.rs</code> (<code>compile_pile_no_native</code>, <code>compile_pile_hot</code>, <code>compile_pile_aot</code>).
+Symbol resolution test: <code>crates/slean-ir/tests/aot_link.rs</code> (<code>aot_libraries_bind_lazily_and_interpose</code>).
+External function test: <code>crates/slean-ir/tests/precompile_externs.rs</code> (<code>built_modules_need_c_for_the_externs_slean_cannot_call</code>).</li>
 </ul>
 </details>

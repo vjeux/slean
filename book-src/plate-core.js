@@ -22,5 +22,5 @@ const P = {
 };
 function svgFor(def,s,m){
   const [title,note]=def.modes[m].steps[s];
-  return `<svg viewBox="0 0 480 ${def.height}" role="img" aria-label="${esc(title+': '+note)}"><title>${esc(title)}</title>${def.draw(P,s,m)}</svg>`;
+  return `<svg viewBox="0 0 480 ${def.height}" role="img" aria-label="${esc(title)}" aria-description="${esc(note)}"><title>${esc(title)}</title><desc>${esc(note)}</desc>${def.draw(P,s,m)}</svg>`;
 }

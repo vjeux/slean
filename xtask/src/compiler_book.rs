@@ -35,95 +35,99 @@ const fn ch(
 const BOOK: [Chapter; 10] = [
     ch(
         "introduction",
-        "Inside the Lean compiler",
+        "Lean 4 compiler architecture",
         "Introduction",
-        "What survives when you erase the proof?",
-        "The compiled body of bump can still run. The theorem's statement and proof belong to a different product: an environment or artifact that another checker can use.",
+        "Proof erasure",
+        "The compiler removes ordinary proofs from executable code. An imported module can still provide the theorem statement. An independent kernel needs the proof term to check that statement.",
     ),
     ch(
         "objects",
-        "Objects in memory",
-        "Objects in memory",
-        "Does a borrow require copying the array?",
-        "No. A borrow that ends before the mutation is not another owner. An old array that must still be observable after the push is a different matter: its length and data cannot be overwritten.",
+        "Object representation and reference counting",
+        "Object memory",
+        "Array ownership",
+        "A borrow does not increase the reference count. If another owner retains the original array, an update must preserve its contents for that owner.",
     ),
     ch(
         "syntax",
-        "From text to syntax",
-        "Text and syntax",
-        "Would fresh spelling alone make a macro hygienic?",
-        "It might avoid one collision, not all of them. Scope information distinguishes inserted identifiers from introduced ones even when both print as n.",
+        "Parsing and macro expansion",
+        "Parsing and macros",
+        "Identifiers in a macro expansion",
+        "An identifier from the caller retains its original scope. A macro scope distinguishes that identifier from a binder that the macro introduces.",
     ),
     ch(
         "environment",
-        "Environments and modules",
-        "Environments and modules",
-        "Can an editor undo a declaration by deleting the name from a global table?",
-        "Not in general. A command can also install notation, change open scopes, or register an instance. Keeping the previous environment and command state restores these together.",
+        "Environments and module imports",
+        "Environments and imports",
+        "State before a command",
+        "A command can add a declaration, install notation, or register an instance. An editor can restore the environment and command state from before the command.",
     ),
     ch(
         "elaboration",
-        "Elaborating a term",
+        "Elaboration and metavariables",
         "Elaboration",
-        "When is a failed assignment not a type mismatch?",
-        "Two values can have the same type while one mentions a binder unavailable where the hole was created. Filling the hole with it would let a local variable escape.",
+        "Scope of a metavariable",
+        "An assignment can have the correct type and still fail the scope check. Its value must use only local variables available to the metavariable.",
     ),
     ch(
         "search",
-        "Finding a proof",
+        "Type class resolution and proof search",
         "Proof search",
-        "Does doubling the heartbeat budget change the logic?",
-        "No. It can change which searches finish. A timeout is not a proof of falsehood, and a candidate found with a larger budget must still have the requested type.",
+        "Search limits",
+        "A higher heartbeat limit permits more computation. Reaching that limit does not determine whether the statement is true. The kernel must check the resulting proof term.",
     ),
     ch(
         "kernel",
-        "The trusted core",
-        "The trusted core",
-        "Why not remove the unused middle slot altogether?",
-        "A de Bruijn index is a distance, not a name. Preserving the position while dropping the unnecessary captured value keeps later lookups meaningful.",
+        "Kernel checking and normalization",
+        "Kernel checking",
+        "Variable indices in a closure",
+        "The kernel can replace an unused value with a placeholder. The placeholder preserves the indices of the remaining values in the closure.",
     ),
     ch(
         "execution",
-        "Compiling and running Lean",
         "Compilation and execution",
-        "Could a different backend make a correct proof invalid?",
-        "Ordinary proof checking does not run the compiled implementation of bump. A backend must nevertheless preserve executable behavior. Facilities that explicitly trust native evaluation make a different trust choice.",
+        "Compilation and execution",
+        "Native evaluation and kernel checking",
+        "The kernel can check the proof of bump_zero without executing machine code for bump. A tactic that uses native evaluation can introduce an additional trust requirement.",
     ),
     ch(
         "storage",
-        "Artifacts on disk",
-        "Artifacts on disk",
-        "If two files disagree about object numbers, can they share a delta?",
-        "Not merely because they contain similar declarations. The delta's references mean something only in the numbering of its named base. A mismatched base must be rejected.",
+        "Module files and pointer-free storage",
+        "Module files and storage",
+        "Base store for a delta",
+        "The delta uses the object identifiers from a specific base store. The decoder must reject a different base store even if it contains similar declarations.",
     ),
     ch(
         "workbench",
-        "A compiler at project scale",
-        "Whole-project tooling",
-        "Which result should be saved for the next reader?",
-        "It depends on the reader: a build needs artifacts and traces, an editor needs positioned command and proof states, and an independent checker needs declarations and proof terms. None of these objects is a substitute for all of the others.",
+        "Project builds and interactive tools",
+        "Builds and interactive tools",
+        "Data for each operation",
+        "Lake uses module outputs and build traces. The editor uses source positions and proof states. The kernel uses declarations and proof terms.",
     ),
 ];
 struct Plate(usize, &'static str, &'static str);
 const PLATES: &[Plate] = &[
-    Plate(0, "pipeline", "The life of a declaration"),
-    Plate(1, "owners", "The owner that changed a push"),
-    Plate(2, "parse", "Which operator gets the next operand?"),
-    Plate(2, "hygiene", "Two letters, two binders"),
-    Plate(3, "names", "Two ways to index a name"),
-    Plate(3, "imports", "When an imported index comes to life"),
-    Plate(4, "unify", "What may fill the hole?"),
-    Plate(4, "whnf", "Reduce only what is needed"),
-    Plate(5, "search", "An index hit is not an answer"),
-    Plate(6, "closure", "Which slots does a closure read?"),
-    Plate(6, "workers", "When a checker must forget"),
-    Plate(7, "borrow", "A borrowed head and an owned cell"),
-    Plate(7, "backends", "Four routes to a running function"),
-    Plate(8, "store", "One graph, three representations"),
-    Plate(8, "refcode", "Predicting the next child"),
-    Plate(9, "dag", "One prerequisite, two importers"),
-    Plate(9, "branches", "A proof state with two futures"),
-    Plate(9, "replay", "Check an old term in today's environment"),
+    Plate(0, "pipeline", "Lean compiler stages"),
+    Plate(1, "owners", "Array updates and reference counts"),
+    Plate(2, "parse", "Operator precedence in the Pratt parser"),
+    Plate(2, "hygiene", "Identifier binding in a macro expansion"),
+    Plate(3, "names", "Constant lookup by name"),
+    Plate(3, "imports", "Initialization of imported extension states"),
+    Plate(4, "unify", "Metavariable assignment checks"),
+    Plate(4, "whnf", "Weak head reduction and closure evaluation"),
+    Plate(5, "search", "Type class instance selection"),
+    Plate(
+        6,
+        "closure",
+        "Closure environment and variable support mask",
+    ),
+    Plate(6, "workers", "Cache resets for forward references"),
+    Plate(7, "borrow", "Borrowing and list cell reuse"),
+    Plate(7, "backends", "Execution backends"),
+    Plate(8, "store", "Stored graphs and mapped regions"),
+    Plate(8, "refcode", "Child reference encoding"),
+    Plate(9, "dag", "Module dependencies and worker processes"),
+    Plate(9, "branches", "Independent tactics on a proof snapshot"),
+    Plate(9, "replay", "Kernel checking of a cached proof term"),
 ];
 #[derive(Deserialize)]
 struct Preview {
@@ -203,38 +207,121 @@ fn plate_html(num: &str, id: &str, title: &str, p: &Preview) -> String {
         count = p.steps.len()
     )
 }
-fn named_sections(html: &str, slug: &str) -> (String, Vec<(String, String)>) {
+#[derive(Debug)]
+struct Section {
+    level: u8,
+    id: String,
+    label: String,
+    implementation: bool,
+}
+
+fn named_sections(html: &str, slug: &str) -> Result<(String, Vec<Section>), String> {
     let mut result = String::new();
     let mut tail = html;
-    let mut sections = Vec::new();
-    while let Some(n) = tail.find("<h2>") {
+    let mut sections: Vec<Section> = Vec::new();
+    let mut implementation = false;
+    loop {
+        let next = [(2u8, "<h2>"), (3, "<h3>")]
+            .into_iter()
+            .filter_map(|(l, tag)| tail.find(tag).map(|n| (n, l)))
+            .min();
+        let Some((n, level)) = next else { break };
         result.push_str(&tail[..n]);
-        let (label, after) = tail[n + 4..]
-            .split_once("</h2>")
-            .expect("end of section title");
-        let id = format!(
-            "{slug}--{}",
-            label
-                .to_lowercase()
-                .split(|c: char| !c.is_ascii_alphanumeric())
-                .filter(|s| !s.is_empty())
-                .collect::<Vec<_>>()
-                .join("-")
-        );
-        write!(result, "<h2 id=\"{id}\">{label}</h2>").unwrap();
-        sections.push((id, label.to_owned()));
+        let close = format!("</h{level}>");
+        let (title, after) = tail[n + 4..]
+            .split_once(&close)
+            .ok_or_else(|| format!("{slug} has an unclosed h{level}"))?;
+        let title = if title == "Alternative designs" {
+            "Design alternatives and trade-offs"
+        } else {
+            title
+        };
+        let label = title
+            .replace("<code>", "")
+            .replace("</code>", "")
+            .replace("<em>", "")
+            .replace("</em>", "");
+        if level == 2 {
+            implementation = label == "slean implementation";
+        }
+        let stem = label
+            .to_lowercase()
+            .split(|c: char| !c.is_ascii_alphanumeric())
+            .filter(|s| !s.is_empty())
+            .collect::<Vec<_>>()
+            .join("-");
+        let id = if slug == "introduction"
+            && matches!(stem.as_str(), "implementation-index" | "figure-index")
+        {
+            stem
+        } else {
+            format!("{slug}--{stem}")
+        };
+        if sections.iter().any(|s| s.id == id) {
+            return Err(format!("duplicate heading in {slug}: {label}"));
+        }
+        write!(result, "<h{level} id=\"{id}\">{title}</h{level}>").unwrap();
+        sections.push(Section {
+            level,
+            id,
+            label,
+            implementation,
+        });
         tail = after;
     }
     result.push_str(tail);
-    (result, sections)
+    Ok((result, sections))
+}
+
+fn section_links(i: usize, sections: &[Section]) -> String {
+    sections
+        .iter()
+        .map(|s| {
+            format!(
+                "<a data-heading=\"{}\" href=\"{}#{}\">{}</a>",
+                s.level,
+                file(i),
+                s.id,
+                s.label
+            )
+        })
+        .collect()
+}
+
+fn implementation_index(chapters: &[Vec<Section>]) -> String {
+    let mut s = String::from("<p>Select a chapter to list its implementation details.</p>");
+    for (i, secs) in chapters.iter().enumerate() {
+        let entries: Vec<_> = secs
+            .iter()
+            .filter(|s| s.level == 3 && s.implementation)
+            .collect();
+        write!(
+            s,
+            "<details><summary><span>{i:02}</span> {}</summary><ul>",
+            BOOK[i].short
+        )
+        .unwrap();
+        for part in entries {
+            write!(
+                s,
+                "<li><a href=\"{}#{}\">{}</a></li>",
+                file(i),
+                part.id,
+                part.label
+            )
+            .unwrap();
+        }
+        s.push_str("</ul></details>");
+    }
+    s
 }
 fn fig_index() -> String {
     let mut s = String::from(
-        "<section class=\"figure-index\"><h2 id=\"figure-index\">Index of figures</h2><p class=\"index-intro\">Follow a particular mechanism through the book, or compare two implementations side by side.</p><dl>",
+        "<section class=\"figure-index\"><p class=\"index-intro\">Select a figure to inspect its data and compare implementations.</p><dl>",
     );
     for (i, c) in BOOK.iter().enumerate() {
         write!(s, "<dt>{} · {}</dt><dd>", folio(i), c.short).unwrap();
-        for (_, Plate(_, id, title)) in PLATES.iter().filter(|p| p.0 == i).enumerate() {
+        for Plate(_, id, title) in PLATES.iter().filter(|p| p.0 == i) {
             write!(s, "<a href=\"{}#fig-{id}\">{title}</a>", file(i)).unwrap();
         }
         s.push_str("</dd>");
@@ -288,7 +375,10 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let pipeline = read("pipeline.html")?;
     let layout = read("layout.html")?
         .replace("§AXCSS§", &read("astryx/tokens.css")?)
-        .replace("§CSS§", &read("book.css")?)
+        .replace(
+            "§CSS§",
+            &[read("book.css")?, read("sections.css")?].join("\n"),
+        )
         .replace(
             "§CONTROLS§",
             &read("astryx/controls.html")?.replace("BOOK_OPTIONS", ""),
@@ -300,9 +390,27 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         .replace("§READER§", &reader);
     let mut articles = Vec::new();
     let mut locals = Vec::new();
+    let mut outlines = Vec::new();
     for (i, c) in BOOK.iter().enumerate() {
         let body = read(&format!("{i:02}.html"))?;
-        let (mut b, mut sections) = named_sections(&body, c.slug);
+        let body = if body.contains("<!--project-implementation-->") {
+            body.replace(
+                "<!--project-implementation-->",
+                &read("project-implementation.html")?,
+            )
+        } else {
+            body
+        };
+        let body = body
+            .replace(
+                "<!--implementation-index-->",
+                "<section class=\"method-index\"><h2>Implementation index</h2>§DIRECTORY§</section>",
+            )
+            .replace(
+                "<!--figure-index-->",
+                "<h2>Figure index</h2>§ILLUSTRATIONS§",
+            );
+        let (mut b, sections) = named_sections(&body, c.slug)?;
         for (j, Plate(_, id, title)) in PLATES.iter().filter(|p| p.0 == i).enumerate() {
             let mark = format!("<!--figure:{id}-->");
             if b.matches(&mark).count() != 1 {
@@ -321,8 +429,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             b = b.replace(&mark, &fig);
         }
         if i == 0 {
-            b = b.replace("<!--figure-index-->", &fig_index());
-            sections.push(("figure-index".into(), "Index of figures".into()));
+            b = b.replace("§ILLUSTRATIONS§", &fig_index());
         }
         let ex = format!(
             "<details class=\"exercise\"><summary>{}</summary>{}</details>",
@@ -334,13 +441,41 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             return Err(format!("missing source notes for chapter {i}"));
         }
         b = b.replacen(src, &format!("{ex}\n{src}"), 1);
-        let sec = sections
+        for heading in [
+            "Stock Lean 4",
+            "Design alternatives and trade-offs",
+            "slean implementation",
+        ] {
+            if !sections.iter().any(|s| s.level == 2 && s.label == heading) {
+                return Err(format!("missing section {heading} in {}", c.slug));
+            }
+        }
+        let imp = sections
             .iter()
-            .map(|(id, name)| format!("<a href=\"{}#{id}\">{name}</a>", file(i)))
-            .collect::<String>();
+            .find(|s| s.label == "slean implementation")
+            .unwrap();
+        if !sections.iter().any(|s| s.level == 3 && s.implementation) {
+            return Err(format!("no indexed implementation in {}", c.slug));
+        }
+        let sec = section_links(i, &sections);
+        let inline = format!(
+            "<details class=\"inline-contents\"><summary>Chapter sections</summary><nav aria-label=\"Chapter sections\">{sec}</nav></details>"
+        );
+        let direct = if i == 0 {
+            "<a href=\"index.html#implementation-index\">Implementation index</a>".into()
+        } else {
+            format!(
+                "<a href=\"{}#{}\">slean implementation</a><span aria-hidden=\"true\"> · </span><a href=\"index.html#implementation-index\">Implementation index</a>",
+                file(i),
+                imp.id
+            )
+        };
+        let guide = format!("<div class=\"chapter-tools\"><div>{direct}</div>{inline}</div>");
         locals.push(sec);
-        articles.push(format!("<article data-chapter=\"{}\"><header><p class=\"folio\">{}</p><h1 tabindex=\"-1\">{}</h1></header><div class=\"chapter-body\">{b}</div>{}</article>",c.slug,folio(i),c.title,pager(i)));
+        outlines.push(sections);
+        articles.push(format!("<article data-chapter=\"{}\"><header><p class=\"folio\">{}</p><h1 tabindex=\"-1\">{}</h1></header>{guide}<div class=\"chapter-body\">{b}</div>{}</article>",c.slug,folio(i),c.title,pager(i)));
     }
+    articles[0] = articles[0].replace("§DIRECTORY§", &implementation_index(&outlines));
     if !check {
         fs::create_dir_all("website").map_err(|e| e.to_string())?;
     }
@@ -393,4 +528,45 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         PLATES.len()
     );
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn subsection_links_preserve_hierarchy_and_technical_names() {
+        let body = "<h2>Alternative designs</h2><h3>Separate processes</h3><h2>slean implementation</h2><h3>Cache in <code>FileWorker</code></h3>";
+        let (text, outline) = named_sections(body, "workbench").unwrap();
+        assert_eq!(outline.len(), 4);
+        assert!(!outline[1].implementation);
+        assert!(outline[3].implementation);
+        assert_eq!(outline[3].label, "Cache in FileWorker");
+        assert!(text.contains(
+            "<h3 id=\"workbench--cache-in-fileworker\">Cache in <code>FileWorker</code></h3>"
+        ));
+        assert!(
+            section_links(9, &outline).contains(
+                "data-heading=\"3\" href=\"workbench.html#workbench--cache-in-fileworker\""
+            )
+        );
+        assert!(text.contains("Design alternatives and trade-offs"));
+    }
+
+    #[test]
+    fn chapter_routes_reject_duplicate_fragments() {
+        assert!(named_sections("<h2>Types</h2><h3>types</h3>", "kernel").is_err());
+        assert!(named_sections("<h3>Missing end", "syntax").is_err());
+    }
+
+    #[test]
+    fn book_indexes_have_stable_entry_points() {
+        let (_, outline) = named_sections(
+            "<h2>Implementation index</h2><h2>Figure index</h2>",
+            "introduction",
+        )
+        .unwrap();
+        assert_eq!(outline[0].id, "implementation-index");
+        assert_eq!(outline[1].id, "figure-index");
+    }
 }

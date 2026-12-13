@@ -1,0 +1,57 @@
+/* Chapter navigation uses the same source headings as the printed text. */
+.chapter-tools {
+  margin: -4px 0 22px;
+  padding-bottom: 11px;
+  border-bottom: 1px solid var(--book-rule);
+  color: var(--color-text-secondary);
+  font: 13px/1.55 var(--font-family-body), system-ui, sans-serif;
+}
+.chapter-tools > div { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 10px; }
+.chapter-tools a { color: var(--book-leaf); }
+.inline-contents { display: none; }
+.margin { padding-right: 5px; scrollbar-color: var(--book-rule) transparent; }
+.margin > .micro { position: sticky; top: 0; z-index: 1; padding: 2px 0 8px; margin-bottom: 4px; background: var(--book-paper); }
+.margin nav { gap: 0; }
+.inline-contents a[aria-current="location"] { font-weight: 650; }
+.margin nav a { padding: 4px 0; overflow-wrap: anywhere; }
+.margin nav a[data-heading="2"] { color: var(--color-text-primary); font-weight: 600; }
+.margin nav a[data-heading="2"]:not(:first-child) { margin-top: 8px; }
+.margin nav a[data-heading="3"] { padding-left: 10px; border-left: 1px solid var(--book-rule); }
+.chapter-body h2 + h3 { margin-top: .8em; }
+.chapter-body h2 code, .chapter-body h3 code { font-size: .78em; overflow-wrap: anywhere; }
+.chapter-body dt { font-weight: 600; }
+.chapter-body dd { margin: 0 0 .65em; }
+.chapter-body table { width: 100%; border-collapse: collapse; margin: 1em 0 1.25em; font: 14px/1.5 var(--font-family-body), sans-serif; }
+.chapter-body caption { text-align: left; font-weight: 600; padding-bottom: 6px; }
+.chapter-body th, .chapter-body td { border-block-end: 1px solid var(--book-rule); text-align: left; vertical-align: top; padding: .4em .6em; overflow-wrap: anywhere; }
+.chapter-body th { font-weight: 600; background: var(--book-wash); }
+.chapter-body .method-index { font: 15px/1.55 var(--font-family-body), sans-serif; }
+.method-index details { border-top: 1px solid var(--book-rule); }
+.method-index details:last-child { border-bottom: 1px solid var(--book-rule); }
+.method-index summary { cursor: pointer; padding: 9px 0; font-weight: 550; }
+.method-index summary span { color: var(--book-leaf); font: 11px var(--code); padding-inline: 5px 8px; }
+.method-index ul { margin-top: 0; }
+.method-index a { color: var(--book-leaf); }
+.chapter-body .source-ref { font: 13px/1.5 var(--font-family-body), sans-serif; color: var(--color-text-secondary); }
+.chapter-body .source-ref code { font-size: .93em; }
+@media (min-width: 1140px) {
+  .book-grid { grid-template-columns: minmax(173px,208px) minmax(0,68ch) minmax(145px,194px); }
+}
+@media (max-width: 1139px) {
+  .inline-contents { display: block; margin-top: 8px; }
+  .inline-contents summary { font-weight: 600; cursor: pointer; width: fit-content; }
+  .inline-contents nav { display: grid; gap: 4px; padding: 7px 0 2px; }
+  .inline-contents [data-heading="2"] { margin-top: 5px; font-weight: 600; }
+  .inline-contents [data-heading="3"] { margin-left: 10px; border-left: 1px solid var(--book-rule); padding-left: 9px; }
+}
+@media (max-width: 520px) {
+  .mast-inner { gap: 8px; }
+  .mast-tools { flex-shrink: 0; gap: 14px; }
+  .imprint span, .mast-tools .index-link, #menu-button { white-space: nowrap; }
+  #menu-button { display: inline-flex; align-items: center; gap: 3px; }
+  .chapter-tools { margin: -5px 0 17px; }
+  .chapter-body table { font-size: 12px; }
+  .chapter-body h2, .chapter-body h3 { overflow-wrap: anywhere; }
+}
+@media (max-width: 370px) { .mast .imprint span { display: none; } }
+@media print { .chapter-tools, .method-index { display: none; } }

@@ -1,32 +1,175 @@
-<p>At the <code>+</code> in <code>n + 1</code>, the parser already has a tree for <code>n</code> on its stack. It has not looked up the name, decided what sort of addition this is, or computed a sum. Its next decision is whether the plus sign belongs to the tree it is building. That decision depends on who asked it to read a term.</p>
+<p>In the definition of <code>bump</code>, the parser reads the name <code>n</code> before the plus sign.
+The parser keeps the syntax tree for that name on its stack.
+The tree records the spelling and position of the name.
+It does not yet specify which addition operation the program uses.</p>
 <pre><code>def bump (n : Nat) : Nat := n + 1
 theorem bump_zero : bump 0 = 1 := rfl</code></pre>
-<p>At the beginning of the file the expected category is <em>command</em>. The definition grammar recognizes a name, a binder and a result type; after <code>:=</code> it requests a <em>term</em>. The theorem grammar also requests terms: one for the proposition and one for its proof. Parsing <code>rfl</code> in that last slot does not establish that the proof works. A category specifies what can be written in a slot, not which expressions make sense there.</p>
 
-<h2>Deciding who gets the next operator</h2>
-<p>A Pratt parser splits the decision in two. A <em>leading</em> parser starts a tree: an identifier, a numeral or an opening parenthesis will do in term position. A <em>trailing</em> parser extends an existing tree. In the body of <code>bump</code>, the identifier parser supplies the left operand. The trailing parser for addition takes it, reads the operator, requests a right operand and returns one new tree. Written without source information, the tree for this particular body has this shape:</p>
+<h2>Stock Lean 4</h2>
+<h3>Parser categories and term structure</h3>
+<p>A parser category specifies which forms of syntax can occur at a position.
+At the start of the file, Lean uses the command category.
+The definition command specifies a name, parameter, result type and body.
+After <code>:=</code>, the parser uses the term category to read the body.
+A term can describe a value, a type or a proof.
+The theorem contains terms for its statement <code>bump 0 = 1</code> and its proof <code>rfl</code>.
+The elaborator interprets these syntax trees as typed expressions.
+Recognizing <code>rfl</code> does not establish that the kernel accepts this proof.</p>
+
+<h3>Leading and trailing parsers</h3>
+<p>A leading parser starts a syntax tree at the current position.
+It can read a name, a numeral or an expression in parentheses.
+A trailing parser extends an existing syntax tree.
+A Pratt parser runs a leading parser once, then repeatedly applies suitable trailing parsers.
+In <code>bump</code>, the leading parser returns the identifier <code>n</code>.
+The trailing parser for addition takes that tree as its left operand, or first input.
+It reads the plus sign and parses the right operand.
+The resulting syntax tree has three children, including the plus sign itself.
+This representation omits the source positions:</p>
 <pre><code>term_+_(ident("n"), atom("+"), num(atom("1")))</code></pre>
 <!--figure:parse-->
-<p>Now try <code>n + 1 + 1</code>. Lean declares addition as <code>infixl:65</code>. Its right operand asks for precedence at least 66: the second plus, at 65, cannot extend that operand. The first addition finishes, and the outer trailing loop attaches the second plus to the whole result. Replace that second plus with multiplication, at 70, and it <em>can</em> extend the right operand. Right-associative notation works by reversing the unequal thresholds: exponentiation at 80 admits another exponentiation on the right. Likewise, in the theorem, application binds more tightly than equality, so the left child of the equality is the application <code>bump 0</code>, not just the name <code>bump</code>.</p>
-<p>A fixed ladder of parsing functions, one per precedence, could implement all these examples. But a Lean library can introduce notation without rebuilding the compiler. Stock Lean keeps categories and their leading and trailing parsers in the environment; slean's category lookup passes the current tables to its Pratt loop. An index by token narrows the candidates without excluding parsers whose first token is unknown. Several candidates can still fit. In the longest-match comparison, the ending position comes first, then success over error at the same position, then parser priority. Equal successful candidates can survive together in a choice node. Precedence decides nesting; priority helps decide between competing readings of the same input.</p>
+<p>Precedence is a number that controls which operators can extend an operand.
+Lean declares addition as <code>infixl:65</code>, with precedence 65 and left association.
+Left association groups the first two operands of <code>n + 1 + 1</code> together.
+Parsing the right operand requires precedence 66 or higher.
+The second plus has precedence 65, so parsing of the right operand stops before it.
+The outer parser attaches the second plus to the completed addition.
+Multiplication at precedence 70 can extend that right operand.
+Exponentiation at precedence 80 permits the same precedence on the right, which gives right association.
+Function application has higher precedence than equality. The whole application <code>bump 0</code> forms the left operand of the equality.</p>
 
-<h2>A failed guess is not a missing operand</h2>
-<p>Imagine an extension offering <code>pick left</code> or <code>pick right</code>. Simply trying the first sequence and then the second is not what Lean's ordinary alternative combinator does. Failure before consuming input allows a retry; failure after consuming <code>pick</code> commits the branch. Factor out the common prefix and choose after it, or mark the first sequence <code>atomic</code>. On failure the latter puts the cursor back; the enclosing alternative shrinks the syntax stack to its old size and clears the current error before trying again. Making everything atomic would reread long prefixes and could trade a useful error deep in a construct for an irrelevant one at its start.</p>
-<p>If the file ends just after <code>n +</code>, the plus really did start an addition. Giving back a successful parse of <code>n</code> would hide the missing operand. The trailing loop propagates a consuming failure. An end-of-input error can supply <code>Syntax.missing</code> where a child belongs; a recovery handler can resume while retaining a diagnostic. This makes an incomplete tree usable by tools without representing the hole as a valid proof.</p>
+<h3>Error commitment and recovery</h3>
+<p>An extension can accept either <code>pick left</code> or <code>pick right</code>.
+Backtracking returns the parser to an earlier position to try another alternative.
+An ordinary alternative permits a retry on failure only if it consumes no input.
+If the first alternative consumes <code>pick</code> and then fails, the enclosing parser reports the failure.
+The grammar can consume the common prefix once and select an alternative after it.
+Another design marks the first sequence <code>atomic</code>. On failure, this parser restores the starting position.
+The enclosing alternative restores the stack size and clears the error before the retry.</p>
+<p>If the file ends after <code>n +</code>, the addition lacks a right operand.
+The trailing parser has consumed the plus sign, so its loop returns the error.
+The end-of-input error can supply <code>Syntax.missing</code> for the absent child.
+A recovery handler can continue parsing and keep the diagnostic message.
+Tools can inspect the incomplete tree without treating it as a valid proof.</p>
 
-<h2>Where the plus sign was</h2>
-<p>In the isolated input <code>n + 1</code>, the plus token occupies bytes <code>[2, 3)</code>; the following space is trailing source information, not part of its spelling. Change the identifier to <code>α</code>. Now the plus starts at byte 3 but still at character column 2, counting from zero. Lean's file map indexes line starts by byte offset. To report a position, slean searches that array in place, then counts characters from the start of the line. On valid UTF-8 boundaries it counts non-continuation bytes, not every byte.</p>
-<p>Stock Lean's input-context constructor builds a file map from the input string. That is reasonable for one file, less so when many embedded code fragments each request a context over the same file. slean keeps the last string object and its map on the current thread. Keeping the string alive makes address identity a safe cache key; a different object with identical contents misses. If normalization changes CRLF to LF, the raw offsets after a newline shift. The constructor transfers the requested end through a logical line and column rather than reusing the old byte index.</p>
-
-<h2>Two names with the same spelling</h2>
-<p>A macro transforms a syntax tree, not a strip of source text. Here is another way to write <code>bump</code>:</p>
+<h3>Macro scope and name capture</h3>
+<p>A macro constructs a syntax tree from input syntax. This macro implements the same addition as <code>bump</code>:</p>
 <pre><code>macro "plusOne " e:term : term =&gt; `(let n : Nat := 1; $e + n)
 def bumpViaMacro (n : Nat) : Nat := plusOne n
 example : bumpViaMacro 4 = 5 := rfl</code></pre>
 <!--figure:hygiene-->
-<p>The backtick builds syntax from a template; <code>$e</code> inserts the caller's tree. Textual substitution would give <code>let n : Nat := 1; n + n</code>, always two. With hygiene, the introduced binder and its introduced use carry the same fresh macro scope. The inserted identifier keeps the caller's scope: when the parameter is four, the left operand is four and the right operand is one. slean's quotation code treats literal identifiers and inserted syntax separately for precisely this reason. A printed expansion might show three identical letters. The binding decision lives in the identifiers, not in the ink.</p>
+<p>The backtick introduces a syntax template. The expression <code>$e</code> inserts the caller's argument tree.
+Text substitution gives <code>let n : Nat := 1; n + n</code>, which always produces two.
+The local definition then changes the meaning of the caller's name. This error is name capture.
+Lean prevents capture with a fresh identifier component called a macro scope.
+The name in the local definition and its use after the plus sign receive the same macro scope.
+The argument tree retains the caller's identifier, which still refers to the parameter of <code>bumpViaMacro</code>.
+For input four, the operands have values four and one. This preservation of the original references is macro hygiene.</p>
+
+<h2>Alternative designs</h2>
+<p>A fixed grammar could use a separate function for each precedence.
+With that design, the compiler needs another function for each new precedence level.
+Lean permits libraries to introduce notation without rebuilding the compiler.
+Trying every parser at each token would also support extensions, but most parsers would fail immediately.
+Allowing every failure to backtrack would repeat work on long prefixes and could hide a useful error position.</p>
+
+<h2>slean implementation</h2>
+<h3>Parser selection by first token</h3>
+<p>A token is a unit of input such as a name or an operator.
+As in stock Lean, the environment contains the current grammar definitions.
+Category lookup supplies the current leading and trailing parser tables to the Pratt parser.
+An index selects candidates by token. The parser also includes candidates without a known first token.
+The longest-match rule prefers the candidate that reaches the farthest position.
+At equal positions, the parser prefers success over failure, then higher priority.
+A choice node can retain successful syntax trees when those comparisons give equal results.</p>
+
+<h3>Parser state record</h3>
+<p>The state contains six object words and no additional scalar bytes. The record below assumes an eight-byte object word. The byte offsets include the eight-byte header.</p>
+<pre><code>ParserState field      Offset   Width
+header                      0       8
+stxStack                    8       8
+lhsPrec                    16       8
+pos                        24       8
+cache                      32       8
+errorMsg                   40       8
+recoveredErrors            48       8</code></pre>
+<p>The record occupies 56 bytes before allocator rounding. <code>ParserStateView</code> in <code>crates/lean-types/src/gen/lean/parser/types.rs</code> specifies the field order. The syntax stack and parser cache have separate storage. A closure that retains this state also keeps the references to both fields.</p>
+<h3>Closure release before an inner parser call</h3>
+<p><code>withPosition</code> constructs a closure that retains the current state to read its position.
+The stock compiled call consumes that closure. In slean, <code>adapt_cacheable_context_fn</code> takes ownership of it.
+These operations must occur in order:</p>
+<pre><code>context2 = apply(closure, context)
+drop(closure)
+result = run(inner_parser, context2, state)</code></pre>
+<p>Retaining the closure across the inner call forces copies on stack updates and parser cache insertions.
+In a list of structure instances, repeated copies of growing data give quadratic work.
+Early release removes only the temporary owner. A genuine second owner still requires a copy.</p>
+
+<h3>File map reuse by string identity</h3>
+<p>A byte offset measures distance from the start of the input.
+A file map records the source string, the byte offsets of line starts and the final offset.
+Stock Lean builds a map when it creates an input context.
+Embedded fragments can each require a context for the same file.
+slean keeps the most recent string object and its map on the current thread.
+Retaining the string prevents reuse of its address for another object. A distinct string with identical contents misses the cache.
+Replacing a carriage return and line feed with one line feed changes subsequent byte offsets.
+The constructor converts the requested end offset through a line and column to preserve its position.</p>
+
+<h3>Binary search of line starts</h3>
+<p>Stock Lean and slean use binary search to locate a line in the file map.
+Each comparison with a middle offset halves the remaining search interval.
+slean reads the offsets directly from the array. For <em>L</em> lines, the comparison count grows as <em>O(log L)</em>.
+Copying the array before the search would add work proportional to <em>L</em> to every lookup.</p>
+
+<h3>Character column lookup on long lines</h3>
+<p>In the separate input <code>n + 1</code>, the plus sign occupies the byte interval <code>[2, 3)</code>.
+Its source information records the following space separately from the token spelling.
+The Greek letter <code>α</code> occupies two bytes in UTF-8, the source encoding.
+Replacing <code>n</code> with <code>α</code> moves the plus sign to byte three. Its character column remains two, counting from zero.
+Stock Lean steps from character to character after locating the line.
+Between valid character boundaries, slean counts bytes that begin characters in the corresponding slice.
+The scan still takes time proportional to the byte distance. If the boundary check fails, slean uses character stepping.</p>
+
+<h3>Syntax tree search with one path vector</h3>
+<p>After elaboration, tools sometimes need the path from a particular syntax node to the root.
+Stock Lean's <code>Syntax.findStack?</code> adds each parent and child index to an immutable list during descent.
+Copying an entire vector at every descent would copy a quadratic number of entries on a deep chain.
+slean keeps one vector ordered from the root. Before descending, it pushes the current parent and child index.
+On failure, it pops that entry before trying the next child.
+On success, it appends the accepted node with index zero and reverses the path for the result.
+The search uses temporary path space proportional to depth, even if it visits many siblings.</p>
+
+<h3>Range caching for unused variable checks</h3>
+<p>The unused variables linter checks whether the program uses each variable that it declares.
+For each declaration it searches syntax and elaboration information by source range.
+Computing a range can require a traversal to the last token.
+<code>RangeMemo</code> stores each result, including a missing range, for one linter run.
+Its <code>PtrMap</code> retains each syntax node as a key. Another node cannot reuse that address during the run.
+A separate cache retains information nodes. Both caches trade temporary memory for fewer repeated traversals.</p>
+
+<h3>Name comparison with a cached hash</h3>
+<p>Quoted identifiers and inserted identifiers can have the same spelling and different internal names.
+slean preserves that distinction when it constructs the macro output.
+A nonempty <code>Name</code> stores a prefix, a string or natural number component, and a cached 64-bit hash.
+The anonymous name has hash 1723. <code>lean_name_eq</code> first accepts identical pointers.
+It rejects incompatible representations or unequal hashes before comparing components.
+Equal hashes alone do not prove equality. The loop compares constructor tags and component values, then advances to the prefixes.
+Identical prefix pointers end the comparison. Names with equal hashes and distinct storage can still require structural comparison.</p>
 
 <details class="sources"><summary>Source notes</summary>
-<p>In the Lean 4.36.0 source tree, <code>Init/Notation.lean</code> sets the precedences and <code>Lean/Elab/Mixfix.lean</code> expands the two operand thresholds. Compare <code>Lean/Parser/Basic.lean</code> (<code>prattParser</code>, <code>atomicFn</code>, <code>recoverFn</code>) and <code>Lean/Parser/Extension.lean</code> (<code>mkInputContext</code>). <code>Parser.runParserCategory</code> in the term category gives the three children shown for <code>n + 1</code>.</p>
-<p>In slean, <code>crates/slean-parser/src/safe/basic.rs</code> implements <code>leading_parser_aux</code>, <code>trailing_loop</code>, <code>longest_match_step</code> and <code>recover_fn</code>. <code>tests/lean/parser/token_and_category_tables.lean</code> inspects the ordered tables and priorities. <code>crates/slean-parser/src/safe/extension.rs</code> contains <code>category_parser_fn_impl</code> and <code>LAST_FILE_MAP</code>; <code>crates/slean-data/src/data/position.rs</code> implements <code>of_string</code> and <code>to_position</code>. Compare <code>quoteSyntax</code> in Lean's <code>Lean/Elab/Quotation.lean</code> with <code>quote_syntax</code> in <code>crates/slean-elab/src/quotation/elab.rs</code> for the scoped identifier and antiquotation cases.</p>
+<p>In Lean 4.36.0, <code>Init/Notation.lean</code> defines precedences. <code>expandMixfix</code> in <code>Lean/Elab/Mixfix.lean</code> sets operand thresholds.
+<code>Lean/Parser/Basic.lean</code> defines <code>prattParser</code>, <code>atomicFn</code> and <code>recoverFn</code>.
+<code>Parser.runParserCategory</code> returns the addition tree for <code>n + 1</code>.
+<code>Lean/Parser/Extension.lean</code> constructs input contexts. <code>Lean/Data/Position.lean</code> defines <code>FileMap.toPosition</code>.
+<code>Lean/Syntax.lean</code> defines <code>Syntax.findStack?</code>.</p>
+<p><code>crates/slean-parser/src/safe/basic.rs</code> defines <code>leading_parser_aux</code>, <code>trailing_loop</code>, <code>longest_match_step</code> and <code>recover_fn</code>.
+<code>tests/lean/parser/token_and_category_tables.lean</code> inspects table order and priorities.
+<code>crates/slean-parser/src/safe/types.rs</code> implements <code>adapt_cacheable_context_fn</code>.
+<code>crates/slean-parser/src/safe/extension.rs</code> defines <code>category_parser_fn_impl</code> and <code>LAST_FILE_MAP</code>.
+<code>of_string</code> and <code>to_position</code> in <code>crates/slean-data/src/data/position.rs</code> implement the file map operations.</p>
+<p><code>find_stack_by</code> in <code>crates/slean-data/src/vocab/syntax.rs</code> returns the accepted path.
+<code>crates/slean-linter/src/unused_variables.rs</code> defines <code>RangeMemo</code> and <code>InfoRangeMemo</code>.
+<code>crates/slean-rt-core/src/lean_data.rs</code> defines <code>lean_name_hash</code>. <code>crates/slean-rt-core/src/object.rs</code> defines <code>lean_name_eq</code>.
+Lean defines its quotation rules in <code>quoteSyntax</code> in <code>Lean/Elab/Quotation.lean</code>.
+slean implements the identifier and insertion rules in <code>quote_syntax</code> in <code>crates/slean-elab/src/quotation/elab.rs</code>.</p>
 </details>

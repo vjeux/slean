@@ -1,49 +1,383 @@
-<p>What would you have to trust to believe that <code>bump 0 = 1</code>? Not the person who wrote the proof, and not the tactic that found it. Lean asks for something you can check after both have gone away: a term whose type is the statement.</p>
+<p>The Lean kernel checks a theorem by comparing the type of a proof term with the theorem statement.
+The proof term is an expression, not a record of the steps that produced it.</p>
 
 <pre><code>def bump (n : Nat) : Nat := n + 1
 theorem bump_zero : bump 0 = 1 := rfl</code></pre>
 
-<h2>What the kernel receives</h2>
-<p>In the first line the value is a function; in the second it is a proof. The elaborator has resolved <code>+</code>, supplied equality's implicit arguments, and given the literals type <code>Nat</code>. The proof is <code>rfl</code> at <code>bump 0</code>. Unfold <code>rfl</code> and you get <code>Eq.refl (bump 0)</code>: every term equals itself.</p>
+<h2>Stock Lean 4</h2>
+<h3>Proof terms and tactic scripts</h3>
+<p><code>bump</code> is a function on natural numbers, which have type <code>Nat</code>.
+The elaborator resolves <code>+</code> and supplies the implicit arguments of equality.
+Here <code>rfl</code> expands to <code>Eq.refl (bump 0)</code>, a proof that <code>bump 0</code> equals itself.</p>
 
-<p>You could instead write <code>by exact Eq.refl (bump 0)</code>. The <code>by</code> introduces a tactic script; <code>exact</code> offers the given term for the current goal. There is no “execute <code>exact</code>” instruction in the resulting proof. If a buggy tactic offered the very same term for <code>bump 0 = 2</code>, printing “no goals” would not make it a proof.</p>
+<p>A tactic is a procedure that constructs a proof term.
+In <code>by exact Eq.refl (bump 0)</code>, the tactic <code>exact</code> supplies that term for the current goal.
+The stock Lean kernel checks the term without executing the tactic.</p>
 
-<p>To see why, follow three operations. <em>Inference</em> finds a type for a term. For an application it finds the function's type, exposes its binder, and obtains the result type with the argument in place of the bound variable. In checking mode it checks the argument against the binder's domain too. <em>Checking</em> a theorem also requires a well-formed statement in <code>Prop</code> and a closed proof, with no unsolved holes. <em>Conversion</em> compares the inferred proof type with the statement. Here it compares <code>bump 0 = bump 0</code> with <code>bump 0 = 1</code>. Unfolding the definition, applying its lambda to zero and computing natural addition make the right endpoints agree. They would not make one agree with two. This comparison is called <em>definitional equality</em>; it does not search for another theorem.</p>
+<h3>Inference and conversion</h3>
+<p>Type inference determines the type of an expression from its parts.
+When checking an application, the kernel compares the argument type with the function parameter type.
+It substitutes the argument for the parameter in the result type.
+A theorem statement must belong to <code>Prop</code>, the type of propositions.
+The proof must contain no unbound variables or unresolved placeholders.</p>
 
-<h2>How a pattern match becomes a term</h2>
-<p>Where does the computation on natural numbers come from? <code>Nat</code> is an <em>inductive type</em>: zero is a natural number, and taking the successor of a natural number gives another one. To define a function out of it, give a result for zero and a way to proceed from the smaller number to its successor. The core expression that performs such case analysis or recursion is a <em>recursor</em>. A surface pattern match such as <code>match n with | Nat.zero =&gt; true | Nat.succ _ =&gt; false</code> need not be a new inference rule in the kernel. The compiler for patterns can generate a matcher using the existing eliminator. Applied to a known constructor, the recursor selects its corresponding rule; on an unknown variable the computation must wait.</p>
-<p>Lean checks inductive blocks rather than letting users declare arbitrary computation rules. It checks constructor types, including restrictions on how the new type may occur inside them, and constructs recursors from the admitted declaration. Recursive definitions used in ordinary proofs must also be justified by termination: descending through a smaller piece of data is one way; supplying a well-founded decreasing measure is another. An unrestricted loop can make sense as a program. It cannot be allowed to manufacture a proof by promising to return one after calling itself.</p>
+<p>The kernel compares types by computation, an operation called <em>conversion</em>.
+The inferred proof type here is <code>bump 0 = bump 0</code>.
+The required type is <code>bump 0 = 1</code>.
+The kernel can unfold <code>bump</code>, apply its function to zero, and reduce the addition to one.
+These types have <em>definitional equality</em>: the comparison requires no separate proof.
+The same proof term fails for <code>bump 0 = 2</code>, regardless of the tactic that supplies it.</p>
 
-<h2>Substitute a term, or remember its argument?</h2>
-<p>Lean's stock kernel reduces expressions as needed. It can substitute an argument into a lambda body, unfold a definition, or reduce a recursor on a constructor. It often needs only the outermost form: to check a call, expose the function type, not the normal forms of all its parts. slean's default elaboration kernel follows these choices closely. Here “exact” includes the exception raised and the point at which a deterministic work limit fires. A checker that reaches the same answer by doing less work can still behave differently on a file with a tight limit.</p>
+<h3>Inductive types and recursors</h3>
+<p>An inductive type specifies constructors that form its values.
+The constructors for <code>Nat</code> are zero and the successor of a natural number.
+A <em>recursor</em> is an operation that uses a rule for each constructor.
+For recursion on a natural number, the successor rule can use the result for the smaller number.</p>
 
-<p>The standalone fast checker uses <em>normalization by evaluation</em> (NbE). Unfold <code>bump</code> here and the lambda becomes a closure: its expression ID, an environment of argument values, and a substitution for universe parameters. Applying it pushes zero onto the environment. When evaluation reaches the occurrence of <code>n</code>, it reads slot zero; it doesn't rebuild the body with a zero pasted into it. The same body can serve the next application. The evaluator interns identical values, so matching IDs settle some comparisons immediately; different IDs still need conversion.</p>
+<pre><code>def isZero (n : Nat) : Bool :=
+  match n with
+  | Nat.zero   =&gt; true
+  | Nat.succ _ =&gt; false</code></pre>
 
-<p>Consider <code>fun (a b c : Nat) =&gt; a + c</code>. Syntax counts binders from the inside: in the sum, <code>c</code> is index 0, <code>a</code> index 2. A textbook evaluator can instead name an unknown argument by its <em>level</em> from the outside. At depth three, quoting a value back to syntax converts level 0 to index 2 by <code>depth − 1 − level</code>. These binder levels are not the universe levels of types. slean needn't quote two whole normal forms to compare them: it opens corresponding binders with the same scoped local value and compares the bodies as values. Its local identifiers index a context, not necessarily the current binder depth.</p>
+<p>The pattern compiler can express this match with a recursor instead of a new kernel rule.
+For a known successor, the result is <code>false</code> regardless of the smaller number.
+For an unknown parameter, this reduction cannot select either constructor rule.</p>
+
+<p>The kernel checks the constructor types before it generates the recursors for an inductive block.
+Positivity checks restrict the positions where the new type can occur in constructor arguments.
+For recursion in a proof, Lean also requires evidence of termination.
+A definition can use structurally smaller data or a measure that decreases in a well-founded order.
+An unrestricted recursive call does not establish a proposition.</p>
+
+<h2>Alternative designs</h2>
+<h3>Substitution and evaluation</h3>
+<p>The stock Lean kernel can substitute an argument directly into an expression.
+It reduces only as far as necessary to expose the function type or compare two terms.
+Substitution can allocate new expression nodes along each changed path.</p>
+
+<p><em>Normalization by evaluation</em> (NbE) represents a function as a closure instead.
+A closure retains the expression and an environment containing values for its outer variables.
+Application extends this environment instead of building another copy of the body.
+Different argument values can therefore use the same expression nodes.</p>
+
+<p>A binder introduces a variable, such as a function parameter.
+In <code>fun (a b c : Nat) =&gt; a + c</code>, variable indices count from the innermost binder.
+The body uses index 0 for <code>c</code> and index 2 for <code>a</code>.
+A standard NbE algorithm can use levels that count binders from the outside instead.
+Quotation converts a value back to expression syntax.
+At depth three, the formula <code>depth − 1 − level</code> converts binder level 0 to index 2.
+These binder levels differ from universe levels, which describe the hierarchy of types.</p>
+
+<h3>Sequential and parallel checking</h3>
+<p>A sequential kernel can start with an empty declaration environment and add each accepted declaration.
+The lookup can then return only declarations that already exist.
+A parallel kernel can share one table containing all declarations, including later declarations.
+In this design, both the lookup and any cached result must respect the current declaration's position.</p>
+
+<h2>slean implementation</h2>
+<h3>Compatibility during elaboration</h3>
+<p>The slean compatibility kernel follows the stock Lean kernel during ordinary elaboration.
+Compatibility includes the exception and the step at which the kernel exceeds a deterministic work limit.
+A different reduction order can change whether a file reaches that limit despite an identical mathematical result.</p>
+
+<h3>Comparison of closure values</h3>
+<p>In the slean NbE kernel, a function expression produces a lambda value.
+It contains an expression identifier, an environment identifier, and a substitution for universe parameters.
+For <code>bump 0</code>, the kernel adds zero to the environment and reads it at slot 0 for <code>n</code>.
+It can compare two function bodies using the same local value for the corresponding parameters.
+Its local identifiers refer to entries in a context, not necessarily to successive binder depths.
+This comparison does not require quotation of two complete normal forms.
+Identical stored values share an identifier, but different identifiers can still give definitional equality.</p>
 
 <!--figure:closure-->
 
-<h3>Which slots must the closure keep?</h3>
-<p>The sum reads slots 0 and 2: binary <code>101</code>. Application unions its children's masks. Crossing the binder for <code>c</code> shifts the body's mask right and unions it with the domain's mask (zero for <code>Nat</code>). The resulting <code>10</code> says that the inner lambda needs <code>a</code> but not <code>b</code>. It captures <code>[placeholder, a]</code>, not <code>[a]</code>: after pushing <code>c</code>, slot 2 must still mean <code>a</code>. If the mask missed that bit, closures with different answers could be interned as one value.</p>
+<h3>Hash-consed expression nodes</h3>
+<p>Hash-consing stores identical nodes once and represents references to them with identifiers.
+To intern a node, the term store computes its hash and looks for candidates in the corresponding table.
+It compares the kind, kind-specific bits, and field values before it reuses an identifier.
+A hash collision alone cannot establish equality.</p>
 
-<p>The store's <code>ExprNode</code> is 24 bytes: one byte each for kind and bits, two for the loose-variable range, four 32-bit fields, and one word packing 28 hash bits with four flags. Except on a <code>let</code>, the fourth field holds an exact support mask or <code>0xffffffff</code> for unknown. Indices 0–30 fit; index 31 already overflows. A <code>let</code> needs the field for its body. An open child with unknown support propagates unknown; a closed non-<code>let</code> always stores zero. Unknown never means empty: the worker can recover a wider mask through index 62, and if support is still unknown it keeps the environment. A known clear bit 0 can also save evaluating an argument when instantiating a dependent <em>type</em>; it does not excuse checking that argument's type. The 16-bit range has a different limit: if it saturates at 65,535, the checker declines rather than guessing whether the term is closed.</p>
+<pre><code>byte offset   field
+0             kind
+1             kind-specific bits
+2             loose variable range (16 bits)
+4, 8, 12, 16  fields a, b, c, d (32 bits each)
+20            hash (low 28 bits) and four flags (high bits)</code></pre>
 
-<h2>Workers may finish out of order; names may not</h2>
-<p>For a whole export, workers share the frozen terms and declaration environment but keep private values and conversion caches. The scheduler groups declarations by the first two components of their namespace, keeping file order within each group. Each worker starts with a contiguous slice. An idle worker takes a slice's back half, preferring one ahead in the schedule, then the longest. Keeping sessions small helps the working set fit in the processor's last-level (L3) cache: the code uses a threshold of 262,144 values or local expressions, not one worker pinned per L3. The spec describes immutable shared information. In code the reference-order table is filled concurrently using atomics, but the answer for a term is fixed by the export, not by which thread gets there first.</p>
+<p>The layout test checks that <code>ExprNode</code> occupies 24 bytes.
+One million such slots require 24 million bytes before the lookup index and other storage.
+Child identifiers have a fixed size regardless of the size of the child expression.</p>
+
+<h3>Inline support masks and closure trimming</h3>
+<p>A support mask identifies the outer variable slots that an expression uses.
+In the sum <code>a + c</code>, slots 0 and 2 give the binary mask <code>101</code>.
+For an application, the store combines the two child masks by bitwise OR.
+For a binder, it shifts the body mask right one bit and includes the parameter type mask.
+The type <code>Nat</code> contributes zero, so the inner function has mask <code>10</code>.
+It retains <code>[placeholder, a]</code> and uses <code>[c, placeholder, a]</code> after application.
+Removing the middle slot would change the index of <code>a</code>.</p>
+
+<p>Field <code>d</code> holds the body identifier for a <code>let</code> expression.
+For other nodes it holds an exact mask for indices 0 through 30, or <code>0xffffffff</code> for unknown support.
+Index 31 exceeds the inline mask.
+An open <code>let</code> supplies no inline mask to its parent.
+An open parent propagates unknown support if an open child has no mask.
+A closed node other than <code>let</code> stores zero even if its children lack masks.</p>
+
+<p>A worker is a kernel thread with private values and caches.
+For a missing mask, the worker can compute a wider mask through index 62 and cache the result.
+If support remains unknown, the worker retains the original environment.
+This design avoids a shared 64-bit mask for every expression.
+The separate 16-bit range holds one beyond the greatest loose variable index, or zero for a closed term.
+If this range saturates at 65,535, the kernel declines the declaration instead of assuming that it is closed.</p>
+
+<h3>Traversal of dependent function types</h3>
+<p>A dependent function type, or Pi type, can use its parameter in the result type.
+An application with several arguments can therefore require a sequence of dependent substitutions.
+A sequence of these binders is a <em>Pi spine</em>.
+The slean NbE kernel traverses the spine with the current node and its environment.</p>
+
+<pre><code>for each argument while the function type has a Pi binder:
+    check the argument against the current domain
+    if the body reads slot 0: extend the environment with the argument value
+    otherwise: extend the environment with a placeholder
+    advance to the body with this environment</code></pre>
+
+<p>This is the checking path, not the inference-only path.
+The kernel still checks an argument's type when its value is unnecessary for type substitution.
+For consecutive Pi nodes it evaluates each required domain without constructing an intermediate closure for every binder.
+The kernel constructs a value for the remaining type when the traversal ends.
+The loop visits each binder once, in addition to the cost of checking its argument.</p>
+
+<h3>Structure expansion before recursor reduction</h3>
+<p>Consider a proof <code>h : A ∧ B</code> where neither field of <code>h</code> has a known value.
+The projections <code>h.1</code> and <code>h.2</code> have types <code>A</code> and <code>B</code>.
+Structure eta expansion represents the structure by its constructor applied to its fields.
+For the conjunction recursor, <code>And.rec f h</code> can thus reduce to <code>f h.1 h.2</code>.</p>
+
+<p>The slean NbE kernel tests for this expansion before it reduces the recursor's main argument.
+It checks the type and constructs one projection per field for an eligible structure.
+It does not need to reduce <code>h</code> to its outer constructor first.
+That reduction alone need not terminate for every proof expression.</p>
+
+<p>For a structure in <code>Prop</code>, the recursor must permit elimination into every universe.
+In this case the fields are proofs, and proof irrelevance identifies proofs of the same proposition.
+The kernel does not apply this expansion to extract a data witness from an existential proposition.</p>
+
+<h3>Worker session size</h3>
+<p>Each worker retains its value table, environment table, and cached comparisons across several declarations.
+These tables use about 100 bytes per value in the measurement in specification 014.
+A mebibyte (MiB) contains 1,048,576 bytes.
+At that rate, the default threshold of 262,144 values corresponds to about 25 MiB.
+A worker also tests its local expression count against that threshold.
+It can start a new session between checks rather than extend the tables indefinitely.</p>
+
+<p>Smaller sessions require repeated computation but reduce pressure on the processor's last-level (L3) cache.
+The threshold does not limit a single declaration to 25 MiB.
+The scheduler does not assign one worker to each physical cache.</p>
+
+<h3>Large page allocation</h3>
+<p>Random access to a large term store requires many virtual address translations.
+On Linux, the standalone allocator requests transparent huge pages for allocations of at least 4 MiB.
+Within each allocation it requests only the complete regions aligned to 2 MiB boundaries.
+The 4 MiB value is the allocation threshold, not the page size.
+The operating system can ignore the request without changing any kernel result.</p>
+
+<h3>Namespace grouping and work stealing</h3>
+<p>Workers share frozen expressions and the declaration environment, not their private conversion results.
+The scheduler groups declarations by the first two components of their namespace.
+Groups follow first occurrence, and declarations within each group retain file order.
+Each worker starts with a contiguous range in this schedule.</p>
+
+<p>Work stealing transfers remaining checks from a busy worker to an idle worker.
+The idle worker scans the ranges and prefers a forward move in schedule order, then the longest range.
+It takes the second half while the original worker retains the first half.
+An atomic update of the range prevents both workers from taking the same declaration.
+Grouping can increase reuse of cached terms without changing which constants a declaration can use.</p>
 
 <!--figure:workers-->
 
-<p>In the two-worker regression, declaration 602, <code>early : T := late</code>, precedes 603, <code>late : T := t</code>. At 604, <code>use : T := late</code> is legal. Suppose the worker that checked 604 steals 602. A lookup at 602 hides every ordinary constant at index 602 or later, but a cached type for <code>late</code> could skip the lookup. Before checking below its session's high-water mark, the worker resets both checkers if the declaration names itself or a later constant. Here the reset forces the lookup, and 602 fails. A harmless backward move need not reset.</p>
+<h3>Visibility after a backward move</h3>
+<p>The scheduler uses namespace order, but the kernel tests visibility in file order.
+The shared reference-order table summarizes the greatest declaration index that a term names.
+Specification 014 describes immutable information: the export determines each answer.
+The implementation fills table entries concurrently with atomic writes.</p>
 
-<p>A theorem whose proof is stored separately also forces a backward reset: its references aren't known yet. Inductive blocks have a narrower exception. A constructor's type can name the type being defined, but not the block's constructors or recursors. If the block's type headers or constructor signatures mention one of those forbidden names, a backward move triggers a reset.</p>
+<pre><code>602  early : T := late
+603  late  : T := t
+604  use   : T := late</code></pre>
 
-<p>Whole-export acceptance requires every declaration to check under the right assumptions. A resource decline is not an acceptance. The logical guarantee comes from the checking rules, correctly implemented, relative to the axioms admitted; neither cache locality nor agreement with another checker proves those rules sound.</p>
+<p>Declaration 604 can use <code>late</code>, but declaration 602 cannot.
+A worker that checks 604 before 602 might otherwise reuse a cached type for <code>late</code>.
+Before checking below its greatest processed index, it tests the references in the new declaration.
+For an ordinary declaration that names itself or a later constant, it resets both kernel sessions.
+The new lookup at 602 excludes 603, and the kernel rejects 602.
+A backward move alone does not require a reset.</p>
+
+<p>A separately stored theorem proof requires a backward reset because its references are not yet available.
+An inductive block can contain internal references, but its constructor signatures cannot use its constructors or recursors.
+A forbidden reference in a type header or constructor signature also requires a backward reset.</p>
+
+<pre><code>if file_index &lt; greatest_file_index_in_session:
+    limit = file_index + (1 if inductive_block else 0)
+    if max_reference_code &gt; limit or forbidden_block_reference or proof_stored_separately:
+        reset_kernel_sessions()</code></pre>
+
+<p>The reference code normally equals one plus the greatest referenced declaration index.
+Zero marks an uncomputed table entry, and one also represents no references.
+The maximum value marks an unknown constant name.
+For declaration 602, a reference to 603 has code 604, which exceeds the limit 602.</p>
+
+<h3>Parallel reading of newline-delimited JSON</h3>
+<p>An export can contain one JSON record per line, a format called newline-delimited JSON (NDJSON).
+The reader divides a file into nominal chunks of 1 to 16 MiB and respects line boundaries.
+On the dense fast path, expression identifiers increase from zero in file order.
+Parsing workers place the expressions directly in their numbered slots.</p>
+
+<p>One stage processes names, levels, and declarations in order while other workers parse later chunks.
+Two workers translate chunk references after that stage has processed the relevant identifiers.
+A publisher releases the completed ranges in order.
+One to eight builders compute node data when the required children are ready.
+They finish deferred nodes in dependency order, including their hashes, flags, ranges, and masks.
+The reader can defer construction of the expression lookup index while kernel workers begin checking.</p>
+
+<h3>Compact records for the export reader</h3>
+<p>The byte parser recognizes common canonical layouts without building a general JSON tree.
+Its <code>FastRec</code> value represents a name, a universe level, or an expression.
+The record contains numeric identifiers and can refer to strings or number sequences in its chunk buffers.
+Copying this record does not allocate a separate heap object for each field.</p>
+
+<p><code>FastRec</code> has no export metadata variant.
+Declarations, exporter metadata, and unrecognized layouts use the general parser.
+For example, <code>MetaRec</code> carries the exporter name and the format and Lean versions.
+Only the parser changes: both paths must produce the same records for a recognized line.
+When the dense store assumptions fail, the reader uses the general store construction path.</p>
+
+<h3>NbE during live declaration checking</h3>
+<p>The elaborator calls <code>addDecl</code> to add a declaration to the kernel environment.
+With <code>SLEAN_KERNEL=nbe</code>, an adapter decodes the live declaration and its dependencies into the term store.
+A thread-local cache retains decoded objects and their identifiers to reduce repeated conversion.
+The cache keeps source objects alive while it uses their addresses as keys.
+Otherwise a new object could occupy an old address and receive the wrong identifier.</p>
+
+<p>After NbE acceptance, an ordinary declaration needs no second type check.
+For inductives and quotient declarations, the adapter can add the constants that the kernel generates.
+A rejection without theorem dependency bodies causes another check with those bodies available.
+On a final NbE rejection, the adapter uses the compatibility kernel's diagnostic if that kernel also rejects.
+A disagreement does not convert the NbE rejection into acceptance.</p>
+
+<p>The compatibility kernel handles a decline, cancellation, or an active diagnostic request.
+In comparison mode, <code>SLEAN_FAST_KERNEL_CHECK=1</code>, the compatibility kernel determines the result.
+The adapter records a disagreement without changing that result.</p>
+
+<h3>Validation of speculative checks</h3>
+<p>During elaboration, a worker can start checking an eligible declaration before the final environment becomes available.
+The worker records answers for constant lookups and any test of quotient initialization.
+Only an acceptance can replace the later check.
+The final environment must supply the same constant objects, including the same absent entries.</p>
+
+<p>The implementation also compares resource limits and cancellation token identity.
+It requires an unset token, zero initial kernel ticks, sufficient stack space, and disabled kernel diagnostics.
+On a match, the caller accounts for the worker's allocations and restores its final tick count.
+Otherwise the caller runs the normal check against the final environment.
+Validation costs one comparison per recorded lookup rather than a comparison of complete environments.</p>
+
+<h3>Bounded storage for abandoned branches</h3>
+<p>A speculative environment can include a declaration from an elaboration branch that no longer exists.
+The implementation examines pending entries when it rebuilds from a newer checked environment.
+It removes an absent entry if its real check started and the environment contains a later submission.
+A missing entry whose check has not started can still complete.</p>
+
+<p>The pending queue retains at most 256 declarations for reinsertion during a rebuild.
+A separate table limits retained speculative slots to 16,384 entries.
+Removing an entry can require another check, but cannot authorize unchecked acceptance.</p>
+
+<h3>Freezing shared declarations in batch elaboration</h3>
+<p>A batch process can retain submitted declarations until process exit.
+Before sharing such a declaration with workers, slean can call <code>Shared::freeze</code>.
+Its <code>freeze_shared</code> operation traverses immutable constructor fields, closure arguments, and array elements.
+It gives eligible objects a permanent reference count and does not traverse mutable contents.</p>
+
+<p>This traversal costs time proportional to the objects and references it visits.
+Later reference operations no longer update the same reference count from several processors.
+Frozen objects remain allocated even if their elaboration branch ends.
+Long-lived editing sessions do not use this batch optimization.</p>
+
+<h3>Bulk NbE checking and module replay</h3>
+<p>The standalone <code>slean check --olean</code> path checks an import closure with the slean NbE kernel by default.
+It builds the shared declaration environment once and schedules the selected declarations across workers.
+The <code>--modules</code> option checks selected modules and trusts the other declarations in the closure.
+With <code>--db</code>, workers can load individual theorem proofs from a database instead of retaining all proofs.</p>
+
+<p>At the book's reference revision <code>7d4b8482a</code>, the separate <code>leanchecker</code> command uses module replay.
+Its driver calls <code>Kernel.Environment.replay</code>, which processes dependencies and submits declarations to the kernel.
+With <code>--fresh</code>, replay starts from an empty environment instead of the module's imports.</p>
+
+<h3>Optional bulk NbE in leanchecker at revision 163a1e233</h3>
+<p>Revision <code>163a1e233</code> adds a bulk path for module checks under requirement FR16 of specification 014.
+It requires <code>SLEAN_KERNEL=nbe</code> and does not change the default or the <code>--from-export</code> path.
+Without <code>--fresh</code>, a module prefix can select multiple targets.
+The driver checks each target's own declarations against its imports.
+With <code>--fresh</code>, the driver requires one exact target and checks its entire import closure.
+The bulk path decodes the combined closure once and checks the required records in parallel.</p>
+
+<p>Sharing an environment must not make a constant visible to a module that never imported it.
+The driver builds a bit set of transitive imports for each module in import order.
+Without <code>--fresh</code>, it checks that each declaration's references are accessible from its own module.
+Literals require visibility of <code>Init.Prelude</code>, and targets with imports must not declare quotient constants.
+With <code>--fresh</code>, the closure must contain <code>Init.Prelude</code>.</p>
+
+<p>The driver checks file selection against Lean's first search directory containing the package.
+It checks part header flags and opens the required IR parts when an IR signature exists.
+For replay from imports, the target parts and their import lists must also agree with replay.</p>
+
+<p>Duplicate constant names qualify only for copies of the same theorem.
+The type comparison ignores binder names and binder annotations but requires matching universe parameters and declaration groups.
+Identical proofs can share one check when visibility agrees.
+Different required proofs get separate checks with their own bodies.
+The shared environment omits the body of a theorem with differing proofs.
+If another check needs to unfold that theorem, the bulk path declines.</p>
+
+<p>Only acceptance of all required records permits the driver to skip replay.
+It then preserves the ordinary verbose replay messages and returns exit code zero.
+A rejection, a decline, or a failed compatibility test starts ordinary replay with the slean compatibility kernel.
+Replay supplies the final result and any error message, not the unsuccessful bulk attempt.
+With <code>SLEAN_LEANCHECKER_STATS=1</code>, standard error gives counts and times on success or the reason for replay.</p>
+
+<p>Acceptance of a complete export requires every declaration to pass under its permitted assumptions.
+Soundness depends on the kernel rules, their implementation, and the admitted axioms.
+Thread order, agreement between kernels, and resource limits do not establish soundness.</p>
 
 <details class="sources"><summary>Source notes</summary>
 <ul>
-<li>Declaration checks and reduction: <code>crates/slean-kernel-lean/src/environment.rs</code> (<code>check_definition</code>, <code>check_theorem</code>); <code>crates/slean-kernel-lean/src/type_checker.rs</code> (<code>infer_app</code>, <code>whnf</code>, <code>is_def_eq</code>); <code>specs/013-exact-kernel/spec.md</code>, FR1–4.</li>
-<li>Closure diagram: <code>crates/slean-kernel/src/nbe/eval.rs</code> (<code>eval_miss</code>, <code>apply</code>), <code>crates/slean-kernel/src/nbe/conv.rs</code> (<code>def_eq_binding</code>) and <code>crates/slean-kernel/src/nbe/mod.rs</code> (<code>open_local</code>, <code>support_slow</code>, <code>trim</code>). Layout and overflow: <code>crates/slean-term/src/node.rs</code> (<code>ExprNode</code>, <code>support_mask</code>, <code>node_sizes</code>); <code>crates/slean-term/tests/support.rs</code> (<code>support_masks_are_exact_for_every_kind</code>).</li>
-<li>Inductive declarations: <code>crates/slean-kernel/src/inductive.rs</code> checks constructor types and generates recursors; <code>BlockVis</code> records the names visible at each stage. <code>crates/slean-kernel/src/decl.rs</code> distinguishes declarations with checked values from axioms.</li>
-<li>Worker diagram: <code>specs/014-fast-kernel/spec.md</code>, FR4, FR6, FR9–10, FR12; <code>crates/slean-kernel/src/nbe/decl.rs</code> (<code>check_nbe_impl</code>, <code>steal</code>, <code>names_own_ctor_or_rec</code>); <code>crates/slean-kernel/src/nbe/mod.rs</code> (<code>ConstOrders</code>, <code>decl</code>, <code>session_full</code>); <code>crates/slean-kcheck/tests/nbe_threads.rs</code> (<code>nbe_backward_steal_forgets_later_constants</code>, two initial ranges <code>[0,603)</code> and <code>[603,1206)</code>).</li>
+<li>Declaration checking: <code>crates/slean-kernel-lean/src/environment.rs</code> (<code>check_definition</code>, <code>check_theorem</code>).
+Conversion: <code>crates/slean-kernel-lean/src/type_checker.rs</code> (<code>infer_app</code>, <code>whnf</code>, <code>is_def_eq</code>).
+Inductive blocks: <code>crates/slean-kernel/src/inductive.rs</code> (<code>BlockVis</code>, <code>check_positivity</code>, <code>declare_recursors</code>).</li>
+<li>Closure evaluation: <code>crates/slean-kernel/src/nbe/eval.rs</code> (<code>eval_miss</code>, <code>apply</code>).
+Binder comparison: <code>crates/slean-kernel/src/nbe/conv.rs</code> (<code>def_eq_binding</code>).
+Variable support and trimming: <code>crates/slean-kernel/src/nbe/mod.rs</code> (<code>support_slow</code>, <code>trim</code>, <code>open_local</code>).</li>
+<li>Node layout: <code>crates/slean-term/src/node.rs</code> (<code>ExprNode</code>, <code>support_mask</code>, <code>node_sizes</code>).
+Interning: <code>crates/slean-term/src/store.rs</code> (<code>intern_expr</code>).
+Mask test: <code>crates/slean-term/tests/support.rs</code> (<code>support_masks_are_exact_for_every_kind</code>).</li>
+<li>Pi traversal: <code>crates/slean-kernel/src/nbe/infer.rs</code> (<code>infer_app</code>, <code>check_lam_in</code>).
+Structure expansion: <code>crates/slean-kernel/src/nbe/whnf.rs</code> (<code>ctor_when_structure</code>).
+Session sizing and measurements: <code>specs/014-fast-kernel/spec.md</code>, decisions 4, 6 and 13.
+Page requests: <code>crates/slean-kernel/src/alloc.rs</code> (<code>HugePageAlloc</code>, <code>hint</code>).</li>
+<li>Scheduling and resets: <code>crates/slean-kernel/src/nbe/decl.rs</code> (<code>check_nbe_impl</code>, <code>namespace_order</code>, <code>steal</code>, <code>names_own_ctor_or_rec</code>).
+Reference order: <code>crates/slean-kernel/src/nbe/mod.rs</code> (<code>ConstOrders</code>, <code>decl</code>, <code>session_full</code>).
+The test <code>nbe_backward_steal_forgets_later_constants</code> in <code>crates/slean-kcheck/tests/nbe_threads.rs</code> uses initial ranges <code>[0,603)</code> and <code>[603,1206)</code>.</li>
+<li>Reader stages: <code>crates/slean-export/src/lib.rs</code> (<code>chunking</code>, <code>read_fast_with</code>, <code>fix_up</code>).
+Record layout: <code>crates/slean-ndjson/src/parse.rs</code> (<code>FastRec</code>, <code>MetaRec</code>, <code>Arenas</code>).
+Byte parsing: <code>crates/slean-ndjson/src/fast.rs</code> (<code>fast_record</code>).</li>
+<li>Live checking: <code>crates/slean-kernel-lean/src/nbe_bridge.rs</code> (<code>add_checked</code>, <code>check_against</code>, <code>prepare</code>).
+Speculation: <code>crates/slean-kernel-lean/src/spec.rs</code> (<code>submit</code>, <code>consume</code>, <code>validate</code>, <code>SpecEnv::rebase</code>, <code>MAX_PENDING</code>).
+Compatibility conditions: <code>specs/013-exact-kernel/spec.md</code>, FR1 to FR4 and FR9.</li>
+<li>Batch freezing: <code>crates/lean-obj/src/threads.rs</code> (<code>Shared::freeze</code>) and <code>crates/slean-rt-core/src/object.rs</code> (<code>freeze_shared</code>).
+Bulk checking: <code>crates/slean-kcheck/src/olean_check.rs</code> (<code>main</code>).
+Module replay: <code>crates/slean-leanchecker/src/driver.rs</code> (<code>replay_from_imports</code>, <code>replay_from_fresh</code>) and <code>crates/slean-env/src/replay.rs</code> (<code>replay_constant</code>).</li>
+<li>Revision <code>163a1e233</code>: <code>specs/014-fast-kernel/spec.md</code>, FR16 and decision 14.
+Dispatch: <code>crates/slean-leanchecker/src/driver.rs</code> (<code>fast_path</code>, <code>check_olean</code>).
+Environment comparison: <code>crates/slean-leanchecker/src/fast.rs</code> (<code>read_as_lean_does</code>, <code>Reach</code>, <code>visibility</code>, <code>extra_copies</code>).
+Bulk verdict and replay selection: <code>crates/slean-kcheck/src/olean_check.rs</code> (<code>check_records</code>) and <code>crates/slean-kernel-lean/src/nbe_bridge.rs</code> (<code>use_reference_kernel</code>).</li>
 </ul>
 </details>

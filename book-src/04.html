@@ -1,45 +1,253 @@
-<p>Which addition does <code>+</code> call? What type does <code>1</code> have? The programmer did not say, but the kernel needs a term in which both questions have answers. Finding that term is <em>elaboration</em>. Here the result type and the type of one operand go a long way:</p>
+<p>The <em>elaborator</em> converts Lean source into a term with explicit types and arguments.
+A term is an expression that represents a type, a value, or a proof.
+The <em>kernel</em> checks that the term in a declaration has the declared type.</p>
 
 <pre><code>def bump (n : Nat) : Nat := n + 1
 theorem bump_zero : bump 0 = 1 := rfl</code></pre>
 
-<h2>Read the type in both directions</h2>
-<p>Start inside <code>bump</code>. Looking up <code>n</code> in the local context gives <code>Nat</code>: information flows up from a leaf. Reading the declaration gives an <em>expected type</em> of <code>Nat</code> for the body: information flows down from its use. The distinction matters even for an empty list. Inferring the element type by inspecting the elements of <code>[]</code> gets you nowhere. Checking <code>[]</code> against <code>List Bool</code> tells you which empty list to construct. Lean uses both directions rather than requiring every leaf to stand on its own.</p>
+<h2>Stock Lean 4</h2>
+<h3>Type information flows in two directions</h3>
+<p>The <em>local context</em> records the variables available at a position in an expression.
+For <code>bump</code>, the local context gives <code>n</code> the type <code>Nat</code>.
+The <em>expected type</em> is the type that the surrounding expression or declaration requires.
+The result annotation on <code>bump</code> gives the body an expected type of <code>Nat</code>.</p>
 
-<p>Addition is a method, <code>HAdd.hAdd</code>, with separate types for its left argument, right argument and result. The numeral is a call to <code>OfNat.ofNat</code>. Imagine labeling the three unknown types <code>?A</code>, <code>?B</code> and <code>?C</code>. The left argument imposes <code>?A = Nat</code>; the result must agree with <code>Nat</code>; the right argument needs a way to make a one at <code>?B</code>. These are constraints, not three independent guesses. In particular the result annotation alone doesn't imply that both operands are natural numbers. In this environment the constraints and instance synthesis produce the following body (universe arguments omitted):</p>
+<p>Type inference obtains a type from an expression and its context.
+Type checking compares that type with the expected type.
+For example, the empty list <code>[]</code> contains no element that determines the element type.
+The expected type <code>List Bool</code> supplies that information during elaboration.</p>
+
+<p>Lean uses the method <code>HAdd.hAdd</code> for addition.
+This method has separate type arguments for the left operand, the right operand, and the result.
+A <em>metavariable</em> represents an unknown term that the elaborator can assign later.
+Here <code>?A</code>, <code>?B</code>, and <code>?C</code> represent the three unknown types.
+The type of <code>n</code> requires <code>?A = Nat</code>.
+The expected type requires the result <code>?C</code> to agree with <code>Nat</code>.
+The numeral <code>1</code> requires an implementation of <code>OfNat.ofNat</code> for <code>?B</code>.</p>
+
+<p>An <em>instance</em> is a value that implements a Lean class, such as the class for addition.
+Instance synthesis constructs an instance for a specified class type.
+In this environment, the elaborator selects natural numbers for all three types.
+The following term omits universe arguments, which specify levels for types.</p>
 
 <pre><code>@HAdd.hAdd Nat Nat Nat (@instHAdd Nat instAddNat) n
   (@OfNat.ofNat Nat 1 (instOfNatNat 1))</code></pre>
 
-<p>The <code>@</code> exposes arguments that Lean normally supplies. The two instance arguments are values implementing operations, not instructions to look up a method at run time. Changing which instances are available can change the term constructed. The kernel receives the choice, not the overload set.</p>
+<p>The prefix <code>@</code> makes implicit arguments explicit.
+One instance supplies addition for natural numbers, and another interprets the numeral.
+The kernel receives a term that already contains both instances.
+A change to the available instances can change that term.</p>
 
-<p>No source language needs to infer all this. Requiring the fully explicit method call makes checking local and errors easier to place, at a substantial cost to the reader. A language with ordinary type variables might collect equations for a whole expression and solve them at the end. In Lean, a later constraint may need a type computed by an earlier argument, and that computation may itself be blocked on a hole. Carrying an expected type into a subterm and resuming blocked work lets inference exploit information while it is available.</p>
-
-<h2>What an unknown is allowed to become</h2>
-<p>A <em>metavariable</em> is a hole owned by the elaborator. It has a type, a record of the local variables available where it was created, and a place for an eventual assignment. Unification tries to make two expressions agree by assigning eligible holes. Compare <code>List ?A</code> with <code>List Nat</code>: the heads agree, so compare their arguments and record <code>?A := Nat</code>. Every occurrence of that hole now stands for the same type. The comparison has changed the elaborator's state, not the definition of <code>List</code>.</p>
+<h3>Unification checks metavariable assignments</h3>
+<p><em>Unification</em> compares two terms and tries to assign metavariables so that the terms agree.
+Each metavariable has a type and a local context from its creation point.
+For <code>List ?A</code> and <code>List Nat</code>, the outer type constructor is <code>List</code> on both sides.
+Unification compares the arguments and records <code>?A := Nat</code>.
+Each occurrence of the same metavariable then has the same assignment.</p>
 
 <!--figure:unify-->
 
-<p>Two tempting assignments have to fail for different reasons. If <code>?v : Nat</code> was created outside the binder for <code>n</code>, assigning <code>?v := n</code> would let a local name escape. Even though the types match, the scope check says no. If <code>?A</code> is a type, assigning <code>?A := List ?A</code> would make looking up its value expand forever. The <em>occurs check</em> follows other assignments too: an indirect cycle is still a cycle. slean's check skips expressions marked as containing no expression metavariables and remembers nodes already visited. Two references to one shared subtree need not buy two traversals.</p>
+<p>The <em>scope check</em> restricts an assignment to the variables available to the metavariable.
+Suppose that the elaborator creates <code>?v : Nat</code> before it introduces <code>n : Nat</code>.
+The scope check rejects <code>?v := n</code> because the local context for <code>?v</code> excludes <code>n</code>.
+The <em>occurs check</em> rejects a value that contains the metavariable itself.
+For example, <code>?A := List ?A</code> produces a cycle.
+The occurs check follows existing assignments to detect indirect cycles.</p>
 
-<p>“Not yet” is different from “no.” An instance request for a numeral can be stuck because its target type is still a hole. Lean can postpone the request, learn the type from another argument, then retry. Backtracking solves a different problem: a candidate can make an assignment and then fail on a later requirement. For example, a candidate with result type <code>?A × ?A</code> cannot serve a request for <code>Nat × Bool</code>. Choosing <code>Nat</code> for the first component only exposes the mismatch at the second. Trying the next candidate in that altered context would let a rejected guess constrain the answer. Lean and slean keep branch-local metavariable state for this reason. Neither promises to solve arbitrary equations between unknown functions; a stuck obligation may ultimately require an annotation.</p>
+<p><em>Postponement</em> delays a check that requires more information.
+The elaborator can postpone the instance request for a numeral until another argument determines its type.
+<em>Backtracking</em> restores the assignment state from before an unsuccessful attempt.
+For example, a candidate with result type <code>?A × ?A</code> must match the request <code>Nat × Bool</code>.
+The first component permits <code>?A := Nat</code>, but the second component requires <code>Bool</code>.
+The next candidate starts with the original assignment state.
+Unification has limits for equations between unknown functions.
+A type annotation can supply information that the elaborator cannot infer.</p>
 
-<h2>Reduce only what the comparison asks for</h2>
-<p>The proof <code>rfl</code> uses reflexivity: the same term equals itself. Its type here can be read as <code>bump 0 = bump 0</code>, whereas the requested type ends in <code>= 1</code>. No theorem about addition bridges the gap. Unfold <code>bump</code>, substitute <code>0</code> for <code>n</code>, and the chosen natural-number operations compute one. The two right-hand sides are <em>definitionally equal</em>. In contrast, <code>0 + n = n</code> for an unknown <code>n</code> is true but not settled this way: natural-number addition recurses on its second argument.</p>
+<h3>Definitional equality uses reduction</h3>
+<p><em>Reduction</em> applies the computation rules for a term, such as substitution into a function body.
+Two terms have <em>definitional equality</em> when Lean can treat them as equal by its built-in equality rules.
+The proof <code>rfl</code> uses reflexivity, the rule that every term equals itself.
+In <code>bump_zero</code>, this proof has type <code>bump 0 = bump 0</code>.
+The declaration requires <code>bump 0 = 1</code>.
+Reduction unfolds <code>bump</code> and substitutes <code>0</code> for <code>n</code>.
+Natural-number addition computes <code>1</code>, which establishes definitional equality for the two right sides.
+For <code>0 + n</code>, addition must inspect the unknown second argument.
+The true statement <code>0 + n = n</code> therefore requires a proof beyond reflexivity.</p>
 
 <!--figure:whnf-->
 
-<p>Put two computations in a pair: <code>(bump 0, bump (bump 0))</code>. Its <em>weak head normal form</em> (WHNF) is already that pair: the outer constructor is visible. Ask for WHNF of its first projection instead and the answer is <code>1</code>; nobody needed the second field. Eagerly reducing both fields to normal form would give <code>(1, 2)</code>, answering a question the projection never asked. WHNF is not itself an equality test: two pairs with the same constructor can still have different fields. Comparison can descend into fields as needed.</p>
+<p><em>Weak head normal form</em> (WHNF) exposes the outer form of a term as far as the reduction rules permit.
+The pair <code>(bump 0, bump (bump 0))</code> already has a visible pair constructor.
+Reduction to WHNF leaves both fields unchanged.
+The first projection selects the first field, which reduces to <code>1</code>.
+An equality comparison of two pairs can still require comparisons of their fields.</p>
 
-<p>Which definitions may be opened is the meta algorithm's <em>transparency</em> setting. At ordinary default transparency, meta-level WHNF of <code>bump 0</code> is <code>1</code>; at reducible-only transparency the ordinary <code>def bump</code> stays folded, so the answer is <code>bump 0</code>. The setting limits what this call will discover, not what arithmetic means. Stock Lean and slean's meta layer work on expressions with these policies, assignments and postponed constraints. Even a cached comparison must respect the configuration and what is known about the holes.</p>
+<p><em>Transparency</em> controls the definitions that the elaborator can unfold during a comparison.
+At default transparency, <code>bump 0</code> reduces to <code>1</code>.
+At reducible-only transparency, the ordinary definition of <code>bump</code> stays closed, and WHNF gives <code>bump 0</code>.
+The <em>meta layer</em> implements operations such as unification and WHNF for the elaborator.
+A cached comparison depends on the configuration and the metavariable assignments.
+A new postponed constraint can prevent the meta layer from caching a result.</p>
 
-<h2>Finding a term is not checking it</h2>
-<p>The kernel checks the finished declaration; it does not infer a missing addition instance. Stock Lean's kernel reduces by substituting expressions. slean's standalone checker instead uses <em>normalization by evaluation</em> (NbE): a function value pairs a body with an environment, so applying it extends that environment instead of copying an argument into the body. The checker shares values and compares them on demand; it need not print or even build two full normal forms. WHNF says <em>how far</em> to reduce; NbE says <em>what to compute with</em>. They are not opposites. slean can also select this checker when adding a declaration, with fallback on a decline. That switch changes the checker, not the unifier that filled in <code>bump</code>.</p>
+<h2>Alternative designs</h2>
+<h3>Explicit arguments and delayed type inference</h3>
+<p>A language can require the programmer to supply every argument.
+That design permits a local check at each call and requires longer source expressions.
+Another design collects type equations for an entire expression before it solves them.
+In Lean, the type of a later argument can depend on the value of an earlier argument.
+Expected types and postponement let the elaborator use that information during elaboration.</p>
+
+<h3>Eager reduction and normalization by evaluation</h3>
+<p>Eager reduction of both fields in the pair gives the full result <code>(1, 2)</code>.
+Computing the second field adds work when a projection selects only the first field.
+The stock Lean kernel substitutes expressions during reduction.
+<em>Normalization by evaluation</em> (NbE) uses values with environments to represent computation.
+A function value contains a body and an environment that stores the values of its variables.
+Function application extends the environment with the argument value.
+A kernel can compare two such values without constructing their full normal forms.
+WHNF specifies the extent of reduction, and NbE specifies a representation for evaluation.</p>
+
+<h2>slean implementation</h2>
+<h3>The fast kernel evaluates completed declarations</h3>
+<p>The slean meta layer works with Lean expressions and metavariable contexts during elaboration.
+The standalone slean kernel uses NbE by default when it checks completed declarations.
+It shares equivalent values using a table and reuses results for those values within a worker.
+slean can also select this kernel when the elaborator adds a declaration.
+If the NbE kernel declines that check, the reference kernel checks the declaration.
+Both settings use the same elaborator to construct the instance arguments of <code>bump</code>.</p>
+
+<h3>Expression and level constructors compute metadata in place</h3>
+<p>The Lean objects <code>Expr</code> and <code>Level</code> represent expressions and universe levels.
+An expression object stores references to its children followed by a scalar area.
+The first eight bytes of that area hold a metadata word.
+A binder stores its binder information at byte offset 8.
+The Rust constructors compute the same word as the stock runtime and write it directly into the object.
+The constructor needs no separate intermediate record for the computed fields.</p>
+<pre><code>Expr.data    0..31 hash   32..39 depth   40..43 flags   44..63 loose variable range
+Level.data   0..31 hash   32..33 flags                 40..63 depth</code></pre>
+<p>For <code>Expr.app f a</code>, the constructor reads the metadata words for <code>f</code> and <code>a</code>.
+It combines their flags, takes the larger range, and increments the larger depth up to 255.
+These operations have constant cost for an application.
+The occurs check reads the expression metavariable flag to skip an entire subtree.
+The level constructor uses different flags for level metavariables and level parameters.
+Level zero has a scalar representation with the implicit metadata value 2221.</p>
+
+<h3>Inline views retain object shape checks</h3>
+<p>A <em>view</em> interprets the constructor tag and fields of an existing object.
+A traversal often reads a view and immediately branches on the constructor tag.
+An ordinary function call can build a temporary view and then require another branch in the caller.
+The generated views for <code>Expr</code>, <code>Level</code>, and <code>Name</code> use <code>#[inline(always)]</code>.
+This allows the compiler to combine the two branches across Rust crates.
+Invalid tags enter the separate <code>#[cold]</code> panic path in <code>Obj::bad_shape</code>.
+Release builds retain the shape checks.
+The generator uses this inline policy for selected types, including <code>Expr</code> but excluding <code>Literal</code>.</p>
+
+<h3>Structural equality checks object identity first</h3>
+<p><code>Expr.eqv</code> compares structure while ignoring binder names and binder information.
+<code>Expr.equal</code> compares those fields as well.
+These operations compare the stored expressions without unfolding definitions or assigning metavariables.
+The first test compares addresses at the root and at each child.
+The same address gives equality immediately because the expressions are immutable.
+Different addresses require further checks.
+A different hash or constructor tag gives inequality, and equal hashes still require structural comparison.</p>
+
+<h3>Comparison stops at a shared tail</h3>
+<p>Lean represents a call with several arguments as a chain of application nodes.
+For example, the outer node of <code>f x y</code> contains the function expression <code>f x</code> and the argument <code>y</code>.
+slean compares the outer arguments and then follows the function fields of both applications.
+If both fields point to the same remaining chain, comparison stops at that field.
+The level lists on constants also permit this test at each list cell.
+A shared suffix of length <code>k</code> then needs one address comparison rather than <code>k</code> level comparisons.</p>
+
+<h3>Pair caches reuse bounded storage</h3>
+<p>A comparison can reach the same two distinct objects along several paths.
+For eligible pairs below the root, the comparison records the two addresses when both nodes are shared.
+A repeated pair uses the recorded entry.
+The comparison obtains a set only when it first needs one.
+After comparison, a thread can reuse the empty set if its capacity is at most 448 entries.
+Larger sets release their storage because clearing a set costs work proportional to its capacity.
+Only storage survives reuse. Each comparison starts with an empty set.</p>
+
+<h3>Replacement skips cache lookup for unchanged subterms</h3>
+<p>Replacement under binders normally uses the pair <code>(node address, binder depth)</code> as its cache key.
+The binder depth matters because a bound variable refers to a position relative to a binder.
+Some transformations can prove immediately that a complete subterm stays unchanged.
+For substitution, the metadata can establish that all loose variables fall below the current depth.</p>
+<pre><code>if keep(node, depth): return node
+if shared and cache contains (node, depth): return cached result
+visit children or apply the replacement</code></pre>
+<p>The specialized replacement returns the original object before cache lookup or insertion.
+The general replacement callback still runs when the caller supplies no such test.</p>
+
+<h3>Unfolding borrows constant information</h3>
+<p><code>getUnfoldableConst?</code> retrieves a definition only when transparency permits unfolding.
+slean borrows an imported constant from the environment.
+This avoids constructing the asynchronous wrapper and two task objects around an already available value.
+For a pending definition, the lookup still waits for its constant information.
+The lookup retains the definition information that it needs for the transparency test.
+A missing name raises the usual unknown-constant error.</p>
+
+<h3>Projection lookup borrows extension entries</h3>
+<p>A class projection selects a field from an instance, such as the method for addition.
+During reduction, <code>is_proj_inst</code> needs one field from an environment extension entry.
+The extension stores additional information about declarations.
+<code>map_find_with</code> lends the entry to a callback that reads the <code>fromClass</code> flag.
+The result is a Boolean value.
+The lookup avoids an owned copy of the entry and a Lean option object for the caller.
+Local declarations use the current extension map, and imported declarations use the entries for their module.</p>
+
+<h3>Cached global lookups in unresolveName</h3>
+<p>The pretty-printer chooses a source spelling for each constant in a term.
+The spelling must resolve to the original constant in the current context.
+For ordinary short names, the native implementation tries eligible aliases and then suffixes.
+It checks for a unique global result and for conflicts with local names.
+For example, a local <code>bump</code> can prevent printing a global constant as <code>bump</code>.</p>
+<p>Each thread retains global resolution and reverse-alias results for one configuration.
+The key contains four object identities: environment, options, current namespace, and open declarations.
+The cache retains those objects and repeats the local check on each call.
+An auxiliary declaration in the local context requires the general name resolution procedure.
+This optimization changes name lookup during printing only.</p>
+
+<h3>Rust traversals charge heartbeats for visits</h3>
+<p>A <em>heartbeat</em> measures work, primarily through small Lean allocations.
+The option <code>maxHeartbeats</code> limits work per command in units of 1,000 internal heartbeats.
+A traversal with a Rust set can record a node without allocating a Lean object.
+slean adds charges for this work as well as counting actual Lean allocations.
+These are the additional internal charges in specific loops.</p>
+<dl>
+<dt>Assignment and occurs checks</dt><dd>Each walk adds twice the number of nodes in its visited set or assignment cache at completion.</dd>
+<dt>Binder construction (<code>mkBinding</code>)</dt><dd>The Rust structural cache adds one per new key when it releases the cache.
+The dependency set adds two per newly recorded node when it releases the set.</dd>
+<dt>Expression transformation (<code>Core.transform</code> and <code>Meta.transform</code>)</dt><dd>A visit adds six on a cache miss or one on a cache hit.</dd>
+<dt>Discrimination tree paths (<code>mkPath</code>)</dt><dd>A completed path adds ten per new key.
+For three new keys, the additional charge is 30.</dd>
+<dt>Simplification (<code>simp</code>)</dt><dd>The simplifier adds 30 on a visit without a cached result or five on a cache hit.</dd>
+</dl>
+<p>These charges approximate work that stock Lean performs with different allocations.
+The cutoff test uses the accumulated count, and a batched charge takes effect at the next applicable check.
+Near a limit, stock Lean and slean can stop at different points.</p>
 
 <details class="sources"><summary>Source notes</summary>
 <ul>
-<li>Expected arguments and pending work: <code>crates/slean-elab/src/app.rs</code> (<code>ensure_arg_type</code>); <code>crates/slean-elab/src/synthetic_m_vars.rs</code> (<code>synthesize_synthetic_mvars_loop</code>, <code>resume_postponed</code>). Use <code>set_option pp.all true in #print bump</code> to inspect the instance arguments.</li>
-<li>Assignment, scope and cycles: <code>crates/slean-meta/src/expr_def_eq.rs</code> (<code>check_assignment</code>, <code>occurs_check</code>, <code>is_def_eq_app_fallback</code>). Reduction and transparency: <code>crates/slean-meta/src/whnf.rs</code> (<code>whnf_imp</code>) and <code>crates/slean-meta/src/get_unfoldable_const.rs</code> (<code>can_unfold_default_env</code>); cache policy in <code>specs/027-meta-core/spec.md</code>, FR2.</li>
-<li>Checker boundary: <code>crates/slean-kernel/src/nbe/mod.rs</code> (<code>Worker</code>), <code>crates/slean-kernel-lean/src/nbe_bridge.rs</code> and <code>specs/014-fast-kernel/spec.md</code>, FR6 and FR15.</li>
+<li>Argument checking: <code>crates/slean-elab/src/app.rs</code>, <code>ensure_arg_type</code>.
+Postponement: <code>crates/slean-elab/src/synthetic_m_vars.rs</code>, <code>resume_postponed</code>.
+The command <code>set_option pp.all true in #print bump</code> displays the instance arguments.</li>
+<li>Unification: <code>crates/slean-meta/src/expr_def_eq.rs</code>, <code>check_assignment</code>, <code>occurs_check</code>, and <code>is_def_eq_app_fallback</code>.
+Reduction: <code>crates/slean-meta/src/whnf.rs</code>, <code>whnf_imp</code>.
+Cache requirements: <code>specs/027-meta-core/spec.md</code>, FR2.</li>
+<li>NbE: <code>crates/slean-kernel/src/nbe/mod.rs</code>, <code>Worker</code>.
+Kernel selection: <code>crates/slean-kernel-lean/src/nbe_bridge.rs</code>, <code>mode</code>, and <code>specs/014-fast-kernel/spec.md</code>, FR15.</li>
+<li>Metadata layout and constructors: <code>crates/lean-types/src/computed.rs</code>, <code>expr_app</code>, <code>expr_mk_app_data</code>, <code>level_mk_data</code>, and <code>computed_data_follows_leans_formulas</code>.</li>
+<li>Views: <code>crates/lean-types/src/gen/lean/expr.rs</code>, <code>view</code>, and <code>crates/lean-obj/src/obj.rs</code>, <code>bad_shape</code>.
+Generation test: <code>crates/lean-abi-gen/tests/safe_views.rs</code>, <code>hot_views_are_inline</code>.</li>
+<li>Identity, tails, and pair caches: <code>crates/slean-leanobj/src/expr_eq.rs</code>, <code>ExprEq::child</code>, <code>apply_node</code>, <code>levels_eq</code>, <code>check_cache</code>, and <code>return_cache</code>.</li>
+<li>Replacement: <code>crates/slean-leanobj/src/replace.rs</code>, <code>ReplaceRec::apply</code> and <code>replace_keeping</code>.</li>
+<li>Constant lookup: <code>crates/slean-meta/src/get_unfoldable_const.rs</code>, <code>get_unfoldable_const_q</code>.
+Projection lookup: <code>crates/slean-meta/src/whnf.rs</code>, <code>is_proj_inst</code>, and <code>crates/slean-env/src/env_extension.rs</code>, <code>map_find_with</code>.</li>
+<li>Short names: <code>crates/slean-pp/src/unresolve.rs</code>, <code>unresolve_avoiding_locals</code>, <code>unresolve_name_global_q</code>, and <code>Globals</code>.</li>
+<li>Heartbeat rates: <code>crates/slean-meta/src/expr_def_eq.rs</code>, <code>charge_visited</code>, and <code>crates/slean-data/src/vocab/mk_binding.rs</code>, <code>StructCache</code> and <code>ExprSet</code>.
+The transformation rates are in <code>crates/slean-meta/src/transform.rs</code>, <code>VISIT_HEARTBEATS</code> and <code>HIT_HEARTBEATS</code>.
+The other loops are <code>mk_path_aux</code> in <code>crates/slean-meta/src/discr_tree/main.rs</code> and <code>simp_loop_body</code> in <code>crates/slean-simp/src/main.rs</code>.
+The accounting policy is <code>specs/001-compatibility/spec.md</code>, FR5.</li>
 </ul>
 </details>
