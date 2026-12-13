@@ -39,6 +39,92 @@ pub enum Lake {
     Delegate(Option<Vec<String>>),
 }
 
+// ----- `lake build` in a warm daemon (spec 030 FR19)
+
+/// Whether `lake <args>` may go to a warm daemon (spec 030 FR19), as far as can be told without
+/// loading the workspace: a `build` the native path takes (its options, slean's `lake` on, no
+/// terminal on standard output or error), of a workspace configured by `lakefile.toml` only (the
+/// root, and every package its manifest lists, which must be present), with its manifest, without
+/// Lake's artifact cache. Loading such a workspace only reads (no manifest is written, no
+/// dependency fetched, no `lakefile.lean` elaborated), so a request the daemon declines runs cold
+/// with the same result. `Err` names why not.
+pub fn daemon_routable(args: &[String]) -> Result<(), String> {
+    if std::env::var_os("SLEAN_LAKE_NATIVE").is_some_and(|v| v == "0") {
+        return Err("SLEAN_LAKE_NATIVE=0".into());
+    }
+    if super::offer::is_child(args) {
+        return Err("--slean-describe".into());
+    }
+    let mut inv = Invocation::parse(args).map_err(|_| "arguments")?;
+    if inv.command.as_deref() != Some("build") {
+        return Err("not a build".into());
+    }
+    inv.process_options().map_err(|_| "arguments")?;
+    if !inv.opts.other.is_empty() || inv.opts.wants_help || inv.opts.json {
+        return Err("options".into());
+    }
+    if inv.opts.config_file.is_some() {
+        return Err("option -f".into());
+    }
+    {
+        use std::io::IsTerminal;
+        if std::io::stdout().is_terminal() || std::io::stderr().is_terminal() {
+            return Err("terminal".into());
+        }
+    }
+    let dir = PathBuf::from(inv.opts.root_dir.as_deref().unwrap_or("."));
+    toml_workspace_present(&dir)
+}
+
+/// [`daemon_routable`]'s conditions on the workspace in `dir`.
+pub fn toml_workspace_present(dir: &std::path::Path) -> Result<(), String> {
+    toml_workspace_present_with(dir, &env_var)
+}
+
+/// [`toml_workspace_present`] with `env_var` as the environment.
+fn toml_workspace_present_with(
+    dir: &std::path::Path,
+    env_var: &dyn Fn(&str) -> Option<String>,
+) -> Result<(), String> {
+    if dir.join("lakefile.lean").exists() || !dir.join("lakefile.toml").is_file() {
+        return Err("not lakefile.toml".into());
+    }
+    if !dir.join("lake-manifest.json").is_file() {
+        return Err("no manifest".into());
+    }
+    if !all_packages_toml(dir) {
+        return Err("a dependency is missing or not lakefile.toml".into());
+    }
+    if artifact_cache_in_use_with(dir, env_var) {
+        return Err("artifact cache".into());
+    }
+    Ok(())
+}
+
+/// A `lake build` planned from the workspace a warm daemon's Lake loaded (spec 030 FR19).
+pub struct Planned {
+    plan: Plan,
+    inv: Invocation,
+}
+
+/// Plans `lake <args>` from the workspace a warm daemon's Lake loaded, described as
+/// lean-patches/0071 describes it (`description`, its JSON), as [`build_through_lake`] plans a
+/// child's description. `Err` names why not; nothing is printed then.
+pub fn plan_described(args: &[String], description: &str) -> Result<Planned, String> {
+    let mut inv = Invocation::parse(args).map_err(|_| "arguments")?;
+    inv.process_options().map_err(|_| "arguments")?;
+    let desc = super::offer::parse_description(description)?;
+    let (ws, toolchain) = described_workspace(&desc)?;
+    let plan = Plan::new(ws, toolchain, &inv.args).map_err(|e| format!("plan: {e}"))?;
+    Ok(Planned { plan, inv })
+}
+
+/// Builds what [`plan_described`] planned, with Lake's report: the exit code.
+pub fn run_planned(planned: &Planned, args: &[String]) -> i32 {
+    log_native(args);
+    run_build(&planned.plan, &planned.inv)
+}
+
 /// Why an invocation goes to Lean's Lake (logged), and its replacement arguments, if any.
 struct Delegated {
     why: String,
@@ -148,11 +234,41 @@ fn lake_toolchain(dir: &std::path::Path) -> Result<Toolchain, String> {
     let next_to_lake = std::env::current_exe()
         .ok()
         .and_then(|exe| exe.parent().and_then(|b| b.parent()).map(PathBuf::from));
-    match (std::env::var_os("LEAN_SYSROOT"), next_to_lake) {
-        (None, Some(sysroot)) => Toolchain::at_sysroot(sysroot),
-        _ => Toolchain::detect(dir),
+    let sysroot = match (std::env::var_os("LEAN_SYSROOT"), next_to_lake) {
+        (Some(s), _) => PathBuf::from(s),
+        (None, Some(sysroot)) => sysroot,
+        (None, None) => return Toolchain::detect(dir).map_err(|e| format!("toolchain: {e}")),
+    };
+    toolchain_at(sysroot).map_err(|e| format!("toolchain: {e}"))
+}
+
+/// The stamp of a file: size, modification time and inode.
+type Stamp = (u64, i64, i64, u64);
+
+/// The last toolchain [`toolchain_at`] found, with its sysroot and the stamp of its `lean`.
+static TOOLCHAIN: std::sync::Mutex<Option<(PathBuf, Stamp, Toolchain)>> =
+    std::sync::Mutex::new(None);
+
+/// [`Toolchain::at_sysroot`], remembered while the sysroot's `lean` keeps its stamp: a warm
+/// daemon runs `lean --version` (most of a no-op's time) once, not for every request (spec 030
+/// FR19).
+fn toolchain_at(sysroot: PathBuf) -> Result<Toolchain, String> {
+    use std::os::unix::fs::MetadataExt;
+    let stamp = std::fs::metadata(sysroot.join("bin").join("lean"))
+        .ok()
+        .map(|m| (m.len(), m.mtime(), m.mtime_nsec(), m.ino()));
+    let mut memo = TOOLCHAIN.lock().unwrap_or_else(|e| e.into_inner());
+    if let (Some(s), Some((root, st, tc))) = (stamp, memo.as_ref())
+        && *root == sysroot
+        && *st == s
+    {
+        return Ok(tc.clone());
     }
-    .map_err(|e| format!("toolchain: {e}"))
+    let tc = Toolchain::at_sysroot(sysroot.clone())?;
+    if let Some(s) = stamp {
+        *memo = Some((sysroot, s, tc.clone()));
+    }
+    Ok(tc)
 }
 
 /// Whether Lake's artifact cache can change what this build does: written by it
@@ -882,6 +998,43 @@ fn lake_env(inv: &Invocation) -> Option<i32> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 030 FR19: a `lake build` goes to the warm daemon only for a workspace whose loading
+    /// only reads: the root and every package of its manifest configured by `lakefile.toml` and
+    /// present, the manifest there, Lake's artifact cache unused.
+    #[test]
+    fn the_lake_daemon_takes_present_toml_workspaces() {
+        let d = std::env::temp_dir().join(format!("slean-lake-routable-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(d.join("dep")).unwrap();
+        let env = |_: &str| -> Option<String> { None };
+        let present = || toml_workspace_present_with(&d, &env);
+        assert_eq!(present(), Err("not lakefile.toml".into()));
+        std::fs::write(d.join("lakefile.toml"), "name = \"a\"\n").unwrap();
+        assert_eq!(present(), Err("no manifest".into()));
+        let manifest = r#"{"version": "1.1.0", "packagesDir": ".lake/packages", "packages": [{"type": "path", "name": "dep", "dir": "dep", "inherited": false, "scope": "", "manifestFile": "lake-manifest.json", "configFile": "lakefile.toml"}]}"#;
+        std::fs::write(d.join("lake-manifest.json"), manifest).unwrap();
+        assert_eq!(
+            present(),
+            Err("a dependency is missing or not lakefile.toml".into())
+        );
+        std::fs::write(d.join("dep/lakefile.toml"), "name = \"dep\"\n").unwrap();
+        assert_eq!(present(), Ok(()));
+        std::fs::write(d.join("dep/lakefile.lean"), "").unwrap();
+        assert!(present().is_err());
+        std::fs::remove_file(d.join("dep/lakefile.lean")).unwrap();
+        std::fs::create_dir_all(d.join(".lake/cache/artifacts")).unwrap();
+        std::fs::write(d.join(".lake/cache/artifacts/a"), "").unwrap();
+        assert_eq!(present(), Err("artifact cache".into()));
+        std::fs::remove_dir_all(d.join(".lake/cache")).unwrap();
+        std::fs::write(d.join("lakefile.lean"), "").unwrap();
+        assert_eq!(present(), Err("not lakefile.toml".into()));
+        // Not a build, or the child of an offer.
+        let args = |a: &[&str]| a.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        assert_eq!(daemon_routable(&args(&["env"])), Err("not a build".into()));
+        assert!(daemon_routable(&args(&["--slean-describe=/d", "build"])).is_err());
+        let _ = std::fs::remove_dir_all(&d);
+    }
 
     /// spec 031 FR10: Lake's paths as release `lake env` prints them for these configurations.
     #[test]

@@ -1321,6 +1321,12 @@ fn lake_build_cmd(c: &mut Cli) -> R<()> {
             none(),
         ))?;
     }
+    lake_build_loaded(c, &opts, &ws)
+}
+
+/// `Lake.lake.build` once the workspace is loaded: its targets parsed and built.
+fn lake_build_loaded(c: &mut Cli, opts: &Obj, ws: &Obj) -> R<()> {
+    let (opts, ws) = (opts.clone(), ws.clone());
     let target_specs = str_list(&c.take_args());
     let specs = parse_target_specs(&ws, &target_specs).map_err(Halt::Cli)?;
     let spec_arr = LArray::<Obj>::cast_ref(&specs);
@@ -2010,13 +2016,158 @@ pub fn cli(args: List<LString>) -> u32 {
     let args = args.into_obj();
     let opts = initial_options(args.clone(), elan, lean, lake_install);
     let mut c = Cli { args, opts };
-    match lake(&mut c) {
+    exit_code(lake(&mut c))
+}
+
+/// The exit code of a command's outcome, a CLI error logged first (as `Lake.cli` does).
+fn exit_code(r: R<()>) -> u32 {
+    match r {
         Ok(()) => 0,
         Err(Halt::Exit(rc)) => rc,
         Err(Halt::Cli(e)) => {
             let msg = crate::cli::error::cli_error_to_string(e);
             log_error(msg.as_str());
             1
+        }
+    }
+}
+
+// ----- `lake build` in a warm daemon (spec 030 FR19)
+
+/// A `lake build` command line loaded by a warm daemon (spec 030 FR19): the workspace Lake's own
+/// loader loaded, with the entries the load logged kept rather than printed, and the command
+/// line's rest. The daemon either builds natively from [`DaemonLoad::description`] (the log
+/// replayed first) or lets Lake's own `build` go on with the loaded workspace
+/// ([`DaemonLoad::lake_runs`]), as the child of `--slean-describe` does (lean-patches/0071), so
+/// that nothing is loaded twice.
+pub struct DaemonLoad {
+    c: Cli,
+    opts: Obj,
+    ws: Obj,
+    log: Obj,
+}
+
+/// What a daemon's load of a command line came to.
+pub enum DaemonOutcome {
+    /// A `lake build` whose workspace loaded.
+    Loaded(DaemonLoad),
+    /// The command ended before or while its workspace loaded (an option or configuration error,
+    /// a failed load), having printed what `lake` prints for it: its exit code.
+    Exited(u32),
+}
+
+impl DaemonLoad {
+    /// lean-patches/0071's description of the workspace (`sleanDescribe`'s JSON, without the
+    /// files): `None` when a package declares a target a `lakefile.toml` cannot express.
+    pub fn description(&self) -> Option<String> {
+        crate::cli::serve::slean_description(&self.ws, &LOption::none())
+            .map(|s| s.as_str().to_string())
+    }
+
+    /// Prints the entries the load logged, as the cold `lake` printed them while it loaded (the
+    /// options' level and ANSI mode).
+    pub fn replay(&self) {
+        let (lv, ansi) = (out_lv(&self.opts), byte(&self.opts, lob::ANSI_MODE));
+        for e in LArray::<Obj>::cast_ref(&self.log).iter() {
+            crate::util::log::out_stream_log_entry(&Obj::boxed(1), e, lv, ansi);
+        }
+        // Before anything the build prints.
+        flush_lean_output();
+    }
+
+    /// The log replayed, then the rest of Lake's own `build` with the loaded workspace: its exit
+    /// code.
+    pub fn lake_runs(mut self) -> u32 {
+        self.replay();
+        let (opts, ws) = (self.opts.clone(), self.ws.clone());
+        exit_code(lake_build_loaded(&mut self.c, &opts, &ws))
+    }
+}
+
+/// Flushes Lean's standard output and error (`IO.FS.Stream.flush`), so that what Lean's streams
+/// printed comes out before what is printed next, and before a warm daemon detaches its client's
+/// output (spec 030 FR19).
+pub fn flush_lean_output() {
+    use lean_types::init::system::io::StreamApi;
+    for stream in [
+        lean_calls::init::system::io::get_stdout(),
+        lean_calls::init::system::io::get_stderr(),
+    ] {
+        let _ = decode_est_out(Closure::cast_ref(stream.flush()).apply1(Obj::boxed(0)));
+    }
+}
+
+lean_obj::import! {
+    /// `ST.Prim.mkRef`.
+    fn st_mk_ref_d(a: Obj) -> Obj = "lean_st_mk_ref";
+    /// `ST.Prim.Ref.get`.
+    fn st_ref_get_d(r: &Obj) -> Obj = "lean_st_ref_get";
+}
+
+/// Loads `lake <args>` for a warm daemon (spec 030 FR19) when it is a `build`, as `Lake.cli` and
+/// `Lake.lake.build` do up to the load: the leading options, the command, its options, the load
+/// configuration, then `loadWorkspace` with a logger that keeps the entries (an `IO.Ref` of a
+/// `Log`). `Err` names why the daemon does not serve the command line; nothing was printed then.
+pub fn load_for_daemon(args: &[String]) -> Result<DaemonOutcome, String> {
+    if args.is_empty() || (args.len() == 1 && args[0] == "--version") {
+        return Err("not a build".into());
+    }
+    let installs = find_install_q();
+    let (elan, rest) = (field(&installs, 0).clone(), field(&installs, 1));
+    let (lean, lake_install) = (field(rest, 0).clone(), field(rest, 1).clone());
+    let largs: Vec<LString> = args.iter().map(|a| LString::new(a)).collect();
+    let largs = str_list(&largs);
+    let opts = initial_options(largs.clone(), elan, lean, lake_install);
+    let mut c = Cli { args: largs, opts };
+    // `lake`: the options between `lake` and the command, the command, those after it. An error
+    // here is the cold `lake`'s too.
+    if let Err(h) = process_leading_options(&mut c) {
+        return Ok(DaemonOutcome::Exited(exit_code(Err(h))));
+    }
+    match c.take_arg_q() {
+        Some(cmd) if cmd.as_str() == "build" => {}
+        _ => return Err("not a build".into()),
+    }
+    if let Err(h) = process_leading_options(&mut c) {
+        return Ok(DaemonOutcome::Exited(exit_code(Err(h))));
+    }
+    if get_wants_help(&c) {
+        return Err("help".into());
+    }
+    // `Lake.lake.build` up to the load.
+    if let Err(h) = process_options(&mut c) {
+        return Ok(DaemonOutcome::Exited(exit_code(Err(h))));
+    }
+    let opts = c.opts().clone();
+    if opt(field(&opts, lo::SLEAN_DESCRIBE)).is_some() {
+        return Err("--slean-describe".into());
+    }
+    let config = match c.load_config() {
+        Ok(cfg) => cfg,
+        Err(h) => return Ok(DaemonOutcome::Exited(exit_code(Err(h)))),
+    };
+    let log_ref = st_mk_ref_d(LArray::<Obj>::new().into_obj());
+    let logger = Closure::from_fn_with(vec![log_ref.clone()], 2, |captured, a| {
+        let r = &captured[0];
+        let log = LArray::<Obj>::from_obj(st_ref_get_d(r));
+        st_ref_put(r, log.push(a[0].clone()).into_obj());
+        Obj::boxed(0)
+    })
+    .into_obj();
+    let result = load_workspace(config, &logger);
+    let log = st_ref_get_d(&log_ref);
+    let load = DaemonLoad {
+        c,
+        opts,
+        ws: Obj::boxed(0),
+        log,
+    };
+    match result {
+        Ok(ws) => Ok(DaemonOutcome::Loaded(DaemonLoad { ws, ..load })),
+        // `CliStateM.runLoggerIO`: the entries were printed as they came, the failure an exit 1.
+        Err(_) => {
+            load.replay();
+            Ok(DaemonOutcome::Exited(1))
         }
     }
 }

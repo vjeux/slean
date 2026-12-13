@@ -18,7 +18,7 @@ pub struct ShellOpt {
 }
 
 /// A command line the daemon serves.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct CheckArgs {
     /// The options in command-line order.
     pub opts: Vec<ShellOpt>,

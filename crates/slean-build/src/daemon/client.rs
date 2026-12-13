@@ -35,6 +35,9 @@ pub struct ClientContext {
     pub dir: PathBuf,
     /// Whether `SLEAN_DAEMON` asks for routing.
     pub enabled_by_env: bool,
+    /// The arguments that make `exe` a daemon, before `--socket` (`daemon` for `slean`;
+    /// `--slean-daemon` for `lake`, spec 030 FR19).
+    pub daemon_args: Vec<OsString>,
 }
 
 impl ClientContext {
@@ -47,6 +50,7 @@ impl ClientContext {
             cwd: std::env::current_dir()?,
             dir: key::daemon_dir()?,
             enabled_by_env,
+            daemon_args: vec!["daemon".into()],
         })
     }
 
@@ -136,19 +140,81 @@ pub fn route_with(
         cwd: ctx.cwd.to_string_lossy().into_owned(),
         args: strings,
     };
+    match send(ctx, &socket, &req, start, out, err) {
+        Some(code) => Route::Done(code),
+        None => Route::Cold(cold),
+    }
+}
+
+/// The part of the `lake` daemon's socket name (spec 030 FR19), beside `slean`'s import sets.
+pub const LAKE_PART: &str = "lake";
+
+/// `lake`'s command line `args` (without the program name) routed through a warm daemon when
+/// `SLEAN_DAEMON` asks (spec 030 FR19), for a `lake build` the daemon may serve
+/// ([`crate::lake::native::daemon_routable`]): the daemon's exit code, or `None` to run it cold.
+/// The daemon is this binary started as `lake` with `--slean-daemon` (the `lake` beside this
+/// executable: the multi-call binary's link, spec 004 FR26; else this executable), one per binary
+/// and environment (its socket's part [`LAKE_PART`]). Without `SLEAN_DAEMON`, nothing but that
+/// variable is read.
+pub fn route_lake(args: &[String]) -> Option<i32> {
+    let enabled = std::env::var("SLEAN_DAEMON")
+        .is_ok_and(|v| matches!(v.as_str(), "1" | "true" | "on" | "yes"));
+    if !enabled {
+        return None;
+    }
+    crate::lake::native::daemon_routable(args).ok()?;
+    let mut ctx = ClientContext::from_process().ok()?;
+    let lake = ctx.exe.with_file_name("lake");
+    if lake.exists() {
+        ctx.exe = lake;
+    }
+    ctx.daemon_args = vec!["--slean-daemon".into()];
+    route_lake_with(
+        args,
+        &ctx,
+        &mut std::io::stdout().lock(),
+        &mut std::io::stderr().lock(),
+    )
+}
+
+/// [`route_lake`] once the command line qualifies, with an explicit context and output.
+pub fn route_lake_with(
+    args: &[String],
+    ctx: &ClientContext,
+    out: &mut dyn Write,
+    err: &mut dyn Write,
+) -> Option<i32> {
+    let start = Instant::now();
+    let socket = ctx.socket_for(LAKE_PART).ok()?;
+    let req = Request::Check {
+        cwd: ctx.cwd.to_string_lossy().into_owned(),
+        args: args.to_vec(),
+    };
+    send(ctx, &socket, &req, start, out, err)
+}
+
+/// Sends `req` to the daemon at `socket`: its exit code, or `None` when the request runs cold.
+fn send(
+    ctx: &ClientContext,
+    socket: &Path,
+    req: &Request,
+    start: Instant,
+    out: &mut dyn Write,
+    err: &mut dyn Write,
+) -> Option<i32> {
     // A daemon whose module files changed hands the request to a new one (spec 030 FR15).
     for _ in 0..3 {
-        match attempt(ctx, &socket, &req, out, err) {
+        match attempt(ctx, socket, req, out, err) {
             Attempt::Done(exit) => {
-                log_request(ctx, &req, &exit, start.elapsed());
-                return Route::Done(exit.code);
+                log_request(ctx, req, &exit, start.elapsed());
+                return Some(exit.code);
             }
-            Attempt::Failed(code) => return Route::Done(code),
-            Attempt::Cold => return Route::Cold(cold),
+            Attempt::Failed(code) => return Some(code),
+            Attempt::Cold => return None,
             Attempt::Restart => {}
         }
     }
-    Route::Cold(cold)
+    None
 }
 
 enum Attempt {
@@ -288,7 +354,7 @@ fn spawn_daemon(ctx: &ClientContext, socket: &Path) -> Option<std::process::Chil
         .open(log_path(socket))
         .ok()?;
     std::process::Command::new(&ctx.exe)
-        .arg("daemon")
+        .args(&ctx.daemon_args)
         .arg("--socket")
         .arg(socket)
         .arg("--detach")

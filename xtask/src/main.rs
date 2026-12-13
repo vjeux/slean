@@ -15,6 +15,7 @@ mod compiler_diff;
 mod core_selftest;
 mod corpus;
 mod daemon_check;
+mod daemon_check_lake;
 mod direct_calls;
 mod downstream;
 mod downstream_summary;
@@ -133,6 +134,7 @@ fn usage() -> String {
         batch_check::USAGE,
         ci_watch::USAGE,
         daemon_check::USAGE,
+        daemon_check_lake::USAGE,
         nightly::USAGE,
         bench_summary::USAGE,
         scoreboard::USAGE,

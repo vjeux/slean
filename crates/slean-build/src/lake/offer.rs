@@ -166,7 +166,14 @@ pub fn offer_with(exe: &Path, args: &[String]) -> Result<Offer, String> {
 /// Reads Lake's `workspace.json`.
 fn parse(json: &Path) -> Result<Description, String> {
     let text = std::fs::read_to_string(json).map_err(|e| e.to_string())?;
-    let v: serde_json::Value = serde_json::from_str(&text).map_err(|e| e.to_string())?;
+    parse_description(&text)
+}
+
+/// Reads a description as lean-patches/0071's `sleanDescribe` writes it (the child's
+/// `workspace.json`, or a warm daemon's in-process load, spec 030 FR19): the directories
+/// canonical.
+pub fn parse_description(text: &str) -> Result<Description, String> {
+    let v: serde_json::Value = serde_json::from_str(text).map_err(|e| e.to_string())?;
     let canonical = |p: &str| std::fs::canonicalize(p).map_err(|e| format!("{p}: {e}"));
     let root = canonical(v["root"].as_str().ok_or("root")?)?;
     let mut configs = HashMap::new();

@@ -141,21 +141,20 @@ fn join(
     )
 }
 
-/// `Lake.sleanDescribe ws dir header?` (slean's lean-patches/0071): when every package declares
-/// only targets a `lakefile.toml` can express (libraries, executables, input files and
-/// directories), the packages (directory, configuration file, and the TOML `translate-config`
-/// writes) and the setup header as JSON to `<dir>/workspace.json` (through a `.tmp` and a
-/// rename); then up to 600000 polls, a millisecond apart, for `<dir>/verdict`: `native` exits
-/// with 254, anything else returns.
-pub fn slean_describe(
-    ws: Obj,
-    dir: lean_types::init::system::file_path::FilePath,
-    header_q: lean_types::Option<lean_types::lean::setup::ModuleHeader>,
-) -> Result<Obj, IoError> {
+/// The description `Lake.sleanDescribe ws dir header?` writes (slean's lean-patches/0071), as its
+/// compressed JSON: when every package declares only targets a `lakefile.toml` can express
+/// (libraries, executables, input files and directories), the root's directory, the packages
+/// (directory, configuration file, and the TOML `translate-config` writes) and the setup header;
+/// `None` otherwise. A warm daemon's `lake build` takes it in-process (spec 030 FR19), the child
+/// of `--slean-describe` through files ([`slean_describe`]).
+pub fn slean_description(
+    ws: &Obj,
+    header_q: &lean_types::Option<lean_types::lean::setup::ModuleHeader>,
+) -> Option<LString> {
     use crate::config::kinds::{
         input_dir_config_kind, input_file_config_kind, lean_exe_config_kind, lean_lib_config_kind,
     };
-    let packages = LArray::<Obj>::cast_ref(field(&ws, 4));
+    let packages = LArray::<Obj>::cast_ref(field(ws, 4));
     let toml_kinds = [
         lean_lib_config_kind(),
         lean_exe_config_kind(),
@@ -170,7 +169,7 @@ pub fn slean_describe(
         })
     });
     if not_toml {
-        return Ok(Obj::boxed(0));
+        return None;
     }
     // `ws.root` is the first package.
     let root_dir = field(packages.get(0).expect("the root package"), 4).clone();
@@ -205,8 +204,22 @@ pub fn slean_describe(
         ),
         ("header", header),
     ]);
+    Some(slean_data::data::json::compress(Value::from_obj(desc)))
+}
+
+/// `Lake.sleanDescribe ws dir header?` (slean's lean-patches/0071): the description
+/// ([`slean_description`]), when there is one, to `<dir>/workspace.json` (through a `.tmp` and a
+/// rename); then up to 600000 polls, a millisecond apart, for `<dir>/verdict`: `native` exits
+/// with 254, anything else returns.
+pub fn slean_describe(
+    ws: Obj,
+    dir: lean_types::init::system::file_path::FilePath,
+    header_q: lean_types::Option<lean_types::lean::setup::ModuleHeader>,
+) -> Result<Obj, IoError> {
+    let Some(text) = slean_description(&ws, &header_q) else {
+        return Ok(Obj::boxed(0));
+    };
     let tmp = join(&dir, "workspace.json.tmp");
-    let text = slean_data::data::json::compress(Value::from_obj(desc));
     lean_calls::init::system::io::write_file(&tmp, &text)?;
     lean_calls::init::system::io::rename(&tmp, &join(&dir, "workspace.json"))?;
     let verdict = join(&dir, "verdict");

@@ -16,8 +16,11 @@ use slean_frontend as _;
 use slean_lake as _;
 use slean_leanexport as _;
 
+mod daemon;
+
+/// Keeps the code Lake's compiled Lean calls in the link.
 #[cfg(slean_lake_linked)]
-fn run(args: Vec<CString>) -> i32 {
+fn keep_entry_points() {
     // Keep slean-ir's interpreter entry points in the link: Lake evaluates lakefiles.
     std::hint::black_box(slean_frontend::interpreter_entry_points());
     // And the elaborator core's ports, which the Lean code linked here calls.
@@ -38,13 +41,33 @@ fn run(args: Vec<CString>) -> i32 {
     // And Lake's own ports.
     std::hint::black_box(slean_lake::entry_points());
     std::hint::black_box(slean_leanexport::entry_points());
+}
+
+#[cfg(slean_lake_linked)]
+fn run(args: Vec<CString>) -> i32 {
+    keep_entry_points();
     slean_lake::lake_main::run(args)
+}
+
+/// Lake's modules initialized as for `lake`, then `main` (the warm daemon's, spec 030 FR19).
+#[cfg(slean_lake_linked)]
+fn run_with(main: fn(lean_obj::Obj) -> Result<lean_obj::Obj, lean_obj::Obj>) -> i32 {
+    keep_entry_points();
+    let program = std::env::args_os().next().unwrap_or_default();
+    use std::os::unix::ffi::OsStrExt;
+    let args = vec![CString::new(program.as_bytes()).expect("no NUL")];
+    slean_lake::lake_main::run_with(args, main)
 }
 
 #[cfg(not(slean_lake_linked))]
 fn run(_args: Vec<CString>) -> i32 {
     eprintln!("lake: built without Lake (build it with `cargo xtask slean`)");
     1
+}
+
+#[cfg(not(slean_lake_linked))]
+fn run_with(_main: fn(lean_obj::Obj) -> Result<lean_obj::Obj, lean_obj::Obj>) -> i32 {
+    run(Vec::new())
 }
 
 // The coverage hooks Lean's instrumented C calls (`cargo xtask slean --coverage`); linked only
@@ -60,6 +83,17 @@ pub fn main() -> ! {
     // any of Lean's initializers runs.
     slean_leanobj::port::set_constant_evaluator(slean_ir::interp::eval_constant_for_init);
     use std::os::unix::ffi::OsStrExt;
+    // The warm daemon (spec 030 FR19), started by a client with its own environment.
+    if std::env::args_os()
+        .nth(1)
+        .is_some_and(|a| a == daemon::OPTION)
+    {
+        let rest: Vec<String> = std::env::args_os()
+            .skip(2)
+            .map(|a| a.to_string_lossy().into_owned())
+            .collect();
+        std::process::exit(daemon::serve(&rest));
+    }
     // The oracle's convention (as `slean`'s): with `SLEAN_TRACE` naming a file, every invocation
     // appends its arguments to it, so a test that ran slean's lake counts as exercising slean.
     if let Some(trace) = std::env::var_os("SLEAN_TRACE")
@@ -83,6 +117,10 @@ pub fn main() -> ! {
         .collect();
     let mut relayed = None;
     if let Some(utf8) = utf8 {
+        // `lake build` through the warm daemon, when `SLEAN_DAEMON` asks (spec 030 FR19).
+        if let Some(code) = slean_build::daemon::client::route_lake(&utf8) {
+            std::process::exit(code);
+        }
         match slean_build::lake::native::try_lake(&utf8) {
             slean_build::lake::native::Lake::Ran(code) => std::process::exit(code),
             slean_build::lake::native::Lake::Delegate(args) => relayed = args,

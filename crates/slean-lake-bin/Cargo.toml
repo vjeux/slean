@@ -11,6 +11,8 @@ path = "src/lib.rs"
 
 [dependencies]
 slean-lake = { path = "../slean-lake" }
+lean-obj = { path = "../lean-obj" }
+serde_json = { version = "1", features = ["preserve_order"] }
 slean-build = { path = "../slean-build" }
 slean-frontend = { path = "../slean-frontend" }
 slean-leanexport = { path = "../slean-leanexport" }
