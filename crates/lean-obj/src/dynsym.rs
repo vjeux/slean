@@ -184,6 +184,21 @@ pub fn lookup(_name: &[u8]) -> Option<usize> {
     None
 }
 
+/// Whether [`lookup`] has the executable's GNU hash table (validated on its `main`): then a name
+/// it lacks is not one the executable defines, and a caller looking only for the executable's own
+/// symbols (slean-leanobj's `slean_lean_<symbol>` originals) need not ask `dlsym` again. Never on
+/// macOS.
+#[cfg(target_os = "macos")]
+pub fn has_table() -> bool {
+    false
+}
+
+/// Whether [`lookup`] has the executable's GNU hash table (see the macOS form).
+#[cfg(not(target_os = "macos"))]
+pub fn has_table() -> bool {
+    table().is_some()
+}
+
 #[cfg(not(target_os = "macos"))]
 fn table() -> Option<&'static Table> {
     static T: OnceLock<Option<Table>> = OnceLock::new();

@@ -405,6 +405,23 @@ fn find_symbol(name: &[u8]) -> *mut c_void {
     lean_obj::dynsym::dlsym_addr(&CString::new(name).unwrap()) as *mut c_void
 }
 
+/// The address of a compiled original (`name` is `slean_lean_<symbol>`), as [`find_symbol`],
+/// except that a name the executable's GNU hash table lacks is not asked of `dlsym` again when
+/// that table is there (spec 002 FR22): an original can only be the executable's own symbol. The
+/// all-Rust binary has none of Lean's, so nearly all of the ~17,000 lookups a process makes miss,
+/// and each `dlsym` miss walked every loaded object (perf-sat: about 3% of an empty file's
+/// startup).
+fn find_original(name: &[u8]) -> *mut c_void {
+    log_original(name);
+    if let Some(a) = lean_obj::dynsym::lookup(name) {
+        return a as *mut c_void;
+    }
+    if lean_obj::dynsym::has_table() {
+        return std::ptr::null_mut();
+    }
+    lean_obj::dynsym::dlsym_addr(&CString::new(name).unwrap()) as *mut c_void
+}
+
 /// The compiled Lean original of a ported entry point (`slean_lean_<symbol>`). Aborts when the
 /// binary lacks it.
 ///
@@ -412,7 +429,7 @@ fn find_symbol(name: &[u8]) -> *mut c_void {
 /// `F` must be the `extern "C"` function pointer type of the symbol.
 pub unsafe fn original<F: Copy>(symbol: &str) -> F {
     assert_eq!(size_of::<F>(), size_of::<*mut c_void>());
-    let p = find_symbol(&original_name(symbol));
+    let p = find_original(&original_name(symbol));
     if p.is_null() {
         eprintln!("slean: slean_lean_{symbol} is not linked");
         std::process::abort();
@@ -976,7 +993,7 @@ fn release_refs(owned: &[*mut lean_object]) {
 /// a `lean_object*` variable), for a disabled port, whose original initializer sets the
 /// original's globals rather than the port's. Aborts when the binary lacks it.
 pub fn original_global(symbol: &str) -> *mut lean_object {
-    let p = find_symbol(&original_name(symbol));
+    let p = find_original(&original_name(symbol));
     if p.is_null() {
         eprintln!("slean: the original of {symbol} (slean_lean_{symbol}) is not linked");
         std::process::abort();
@@ -1313,14 +1330,14 @@ pub fn set_original_global(symbol: &str, value: *mut lean_object) {
     // The name is built once, without `format!` or a `CString` (every ported module's initializer
     // shares its globals: about 5% of `lean`'s instructions on an empty file went to formatting
     // the names twice).
-    share_global_with(symbol, value, find_symbol);
+    share_global_with(symbol, value, find_original);
 }
 
 /// The address of the compiled original's global `slean_lean_<symbol>`, or `None` when the
 /// binary lacks it (the all-Rust binary, spec 040 FR36): the executable's GNU hash table, else
 /// `dlsym` (spec 002 FR22).
 pub fn original_addr_if_linked(symbol: &str) -> Option<usize> {
-    let p = find_symbol(&original_name(symbol));
+    let p = find_original(&original_name(symbol));
     (!p.is_null()).then_some(p as usize)
 }
 

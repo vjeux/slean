@@ -35,3 +35,19 @@ fn lookup_agrees_with_dlsym() {
     }
     assert_eq!(lookup(b"slean_dynsym_no_such_symbol_anywhere"), None);
 }
+
+/// spec 002 FR22: with the executable's table there (`has_table`, its `main` found where `dlsym`
+/// finds it), a name the table lacks is one `dlsym` lacks too, which is what lets a lookup of
+/// the executable's own symbols (an original) stop at the table's miss.
+#[test]
+fn a_table_miss_is_a_dlsym_miss() {
+    use lean_obj::dynsym::{dlsym_addr, has_table, lookup};
+    assert!(has_table(), "the test binary exports main (build.rs)");
+    for name in [
+        c"slean_lean_l_Lean_no_such_original",
+        c"slean_dynsym_no_such_symbol_anywhere",
+    ] {
+        assert_eq!(lookup(name.to_bytes()), None, "{name:?}");
+        assert_eq!(dlsym_addr(name), 0, "{name:?}");
+    }
+}
