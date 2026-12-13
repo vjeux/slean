@@ -504,6 +504,9 @@ pub mod codec {
     /// store's lens, bodies and module table (spec 018 FR10), which it stores ~3.5x smaller than
     /// ruzstd's only encoder.
     pub const BROTLI: u32 = 3;
+    /// The term store's compact form under [`BROTLI`]: `TERMS` only, as [`COMPACT_TERMS`] is (a
+    /// compact database, spec 018 FR11), ~36% smaller on Mathlib (Dec 13).
+    pub const COMPACT_TERMS_BROTLI: u32 = 4;
 }
 
 /// The most bytes one [`codec::BROTLI`] chunk holds.

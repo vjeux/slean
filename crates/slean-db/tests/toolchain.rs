@@ -144,6 +144,47 @@ fn compact_database_unpacks_to_the_same_database() {
     let raw = Db::from_vec(bytes).unwrap();
     let c = slean_db::compact::pack(&raw).unwrap();
     assert!(slean_db::compact::is_compact(&c));
+    // spec 018 FR11: the term store's compact form, and the records, under brotli.
+    {
+        use slean_db::format::{self, codec};
+        let h = format::parse_header(&c).unwrap();
+        let codec_of = |s: u32| {
+            h.sections
+                .iter()
+                .zip(&h.codecs)
+                .find(|((id, _), _)| *id == s)
+                .map(|(_, c)| *c)
+        };
+        assert_eq!(codec_of(sec::TERMS), Some(codec::COMPACT_TERMS_BROTLI));
+        assert_eq!(codec_of(sec::CONSTS), Some(codec::BROTLI));
+        // A term store cut inside its last chunk, or whose chunk table runs past the section,
+        // is refused.
+        let with_terms = |f: &dyn Fn(&mut Vec<u8>)| {
+            let parts: Vec<(u32, u32, Vec<u8>)> = h
+                .sections
+                .iter()
+                .zip(&h.codecs)
+                .map(|((id, r), k)| {
+                    let mut b = c[r.clone()].to_vec();
+                    if *id == sec::TERMS {
+                        f(&mut b);
+                    }
+                    (*id, *k, b)
+                })
+                .collect();
+            let refs: Vec<(u32, u32, &[u8])> =
+                parts.iter().map(|(i, k, b)| (*i, *k, &b[..])).collect();
+            format::assemble_coded(&h.lean_version, &h.githash, &refs)
+        };
+        let cut = with_terms(&|b| b.truncate(b.len() - 1));
+        assert!(slean_db::compact::unpack(&cut).is_err(), "a cut chunk");
+        let past = with_terms(&|b| b[16..20].copy_from_slice(&u32::MAX.to_le_bytes()));
+        assert!(
+            slean_db::compact::unpack(&past).is_err(),
+            "a chunk past the end"
+        );
+        assert!(slean_db::compact::unpack(&with_terms(&|_| ())).is_ok());
+    }
     assert!(
         c.len() * 3 < raw.file_len(),
         "{} vs {}",
