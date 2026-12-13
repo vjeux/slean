@@ -197,9 +197,13 @@ pub fn object_data_symbols(path: &Path) -> Result<BTreeMap<String, bool>, String
         let zeroed = match s.section() {
             SymbolSection::Common => true,
             SymbolSection::Section(i) => file.section_by_index(i).is_ok_and(|sec| {
+                // (Mach-O's `__DATA,__common`, where -fno-common puts a global without an
+                // initializer, is a zero-filled section of its own kind: spec 035 FR7.)
                 matches!(
                     sec.kind(),
-                    SectionKind::UninitializedData | SectionKind::UninitializedTls
+                    SectionKind::UninitializedData
+                        | SectionKind::UninitializedTls
+                        | SectionKind::Common
                 )
             }),
             _ => false,

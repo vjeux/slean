@@ -2674,7 +2674,23 @@ fn gate_link_files(
     let dir = link_file.parent().ok_or("link-args.txt has no directory")?;
     let trap_c = dir.join("slean-gate-trap.c");
     let trap_o = dir.join("slean-gate-trap.o");
-    write_if_changed(&trap_c, GATE_TRAP_C)?;
+    let list = gate_unresolved(dir);
+    // ld64 (spec 035 FR7) takes no linker script, and `-alias` defines a symbol even in a binary
+    // that defines it itself (lake defines `runtime_initialize_LakeMain`, which leanchecker leaves
+    // unresolved): on macOS the trap itself is weak and each recorded symbol is its alias in the
+    // trap's own assembly, so a real definition wins, as with `PROVIDE_HIDDEN`.
+    let trap_text = if cfg!(target_vendor = "apple") {
+        let mut t = format!("#pragma weak slean_gate_unresolved\n{GATE_TRAP_C}");
+        for s in &list {
+            t.push_str(&format!(
+                "__asm__(\".globl _{s}\\n.set _{s}, _slean_gate_unresolved\");\n"
+            ));
+        }
+        t
+    } else {
+        GATE_TRAP_C.to_string()
+    };
+    write_if_changed(&trap_c, &trap_text)?;
     let stale = |o: &Path, c: &Path| -> bool {
         let m = |p: &Path| std::fs::metadata(p).and_then(|m| m.modified()).ok();
         match (m(o), m(c)) {
@@ -2694,7 +2710,6 @@ fn gate_link_files(
             return Err(format!("{cc} -c {} failed", trap_c.display()));
         }
     }
-    let list = gate_unresolved(dir);
     let mut ld = String::from(
         "/* spec 004 FR18: symbols the no-LTO gate link leaves unresolved (cargo xtask slean). */\n",
     );
@@ -2721,14 +2736,8 @@ fn gate_link_files(
         let out = gate_file_name(f);
         let base = std::fs::read_to_string(f).map_err(|e| format!("{}: {e}", f.display()))?;
         let text = if cfg!(target_vendor = "apple") {
-            // ld64 (spec 035 FR7) takes no linker script, `--error-limit` or `--no-demangle`:
-            // each recorded symbol is an alias of the trap instead (`-alias`, the equivalent of
-            // `PROVIDE_HIDDEN` for a symbol nothing else defines).
-            let mut t = format!("{}\n{}\n", base.trim_end(), trap_o.display());
-            for s in &list {
-                t.push_str(&format!("-Wl,-alias,_slean_gate_unresolved,_{s}\n"));
-            }
-            t
+            // ld64 takes no `--error-limit` or `--no-demangle`; the trap object carries the aliases.
+            format!("{}\n{}\n", base.trim_end(), trap_o.display())
         } else {
             format!(
                 "{}\n{}\n{}\n-Wl,--error-limit=0\n-Wl,--no-demangle\n",
