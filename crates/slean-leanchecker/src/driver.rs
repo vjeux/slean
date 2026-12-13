@@ -340,7 +340,7 @@ fn replay_task(m: &Name) -> lean_types::Task<Except<IoError, Obj>> {
     lean_calls::init::system::io::io_as_task::<Obj>(act.into_obj(), lean_obj::Nat::small(0))
 }
 
-/// spec 014 FR16: with `SLEAN_KERNEL=nbe`, the targets checked on the fast kernel
+/// spec 014 FR16: unless `SLEAN_KERNEL=ref`, the targets checked on the fast kernel
 /// ([`crate::fast::check`]); `true` when it accepted every check the reference makes, so the
 /// replay is skipped. `SLEAN_LEANCHECKER_STATS=1` says on stderr what it did.
 fn fast_path(sp: &List<FilePath>, targets: &[Name], fresh: bool) -> bool {

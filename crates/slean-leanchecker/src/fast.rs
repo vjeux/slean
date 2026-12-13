@@ -1,4 +1,5 @@
-//! spec 014 FR16: `leanchecker`'s checks on the evaluation-based kernel (`SLEAN_KERNEL=nbe`).
+//! spec 014 FR16: `leanchecker`'s checks on the evaluation-based kernel (the default; off with
+//! `SLEAN_KERNEL=ref`).
 //!
 //! The reference (lean4 `src/LeanChecker.lean`, v4.36.0) imports, for every target module, the
 //! environment of its imports and replays the module's own constants into it through Lean's
@@ -26,9 +27,16 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-/// Whether the fast path is on: `SLEAN_KERNEL=nbe` (spec 001 FR8: a fast mode is opt-in).
+/// Whether the fast path is on: unless `SLEAN_KERNEL=ref`. On by default since the oracle's olean
+/// corpus (Init, Lean, Mathlib) gave the reference leanchecker's exit codes and output with it on
+/// (spec 001 FR8).
 pub fn enabled() -> bool {
-    std::env::var_os("SLEAN_KERNEL").is_some_and(|v| v == "nbe")
+    enabled_by(std::env::var_os("SLEAN_KERNEL").as_deref())
+}
+
+/// [`enabled`] for a value of `SLEAN_KERNEL`.
+fn enabled_by(kernel: Option<&std::ffi::OsStr>) -> bool {
+    kernel.is_none_or(|v| v != "ref")
 }
 
 /// `SLEAN_LEANCHECKER_STATS=1`: what the fast path did, on stderr.
@@ -740,6 +748,17 @@ mod tests {
     use super::*;
     use slean_term::decl::{AxiomVal, ConstantVal, DefinitionSafety, DefinitionVal, TheoremVal};
     use slean_term::{LevelView, Store, TermsMut};
+
+    /// spec 014 FR16: the fast path is on unless `SLEAN_KERNEL=ref` (the reference kernel
+    /// alone), `SLEAN_KERNEL=nbe` included.
+    #[test]
+    fn the_fast_path_is_the_default() {
+        use std::ffi::OsStr;
+        assert!(enabled_by(None));
+        assert!(enabled_by(Some(OsStr::new("nbe"))));
+        assert!(enabled_by(Some(OsStr::new(""))));
+        assert!(!enabled_by(Some(OsStr::new("ref"))));
+    }
 
     /// spec 014 FR16: a module's environment holds its imports' constants, transitively, and
     /// not a module it does not import.
