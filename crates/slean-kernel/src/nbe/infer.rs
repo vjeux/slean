@@ -252,6 +252,7 @@ impl<const OVERLAY: bool> Vk<'_, OVERLAY> {
             ExprView::App(..) => self.infer_app(e, env, sub, infer_only),
             ExprView::Lam(_, t, b, _) => {
                 let d = self.eval(t, env, sub)?;
+                let mut body_ty = None;
                 if !infer_only {
                     let s = self.infer(t, env, sub, false)?;
                     self.ensure_sort(s)?;
@@ -259,11 +260,20 @@ impl<const OVERLAY: bool> Vk<'_, OVERLAY> {
                     let env2 = self.push(env, x);
                     let r = self.infer(b, env2, sub, false);
                     self.close(x);
-                    r?;
+                    body_ty = Some(r?);
                 }
                 let env = self.trim(env, e);
                 let open = self.open(d) || self.env_open(env);
-                Ok(self.intern(Node::new(Tag::PiTyped, open, e.0, env.0, sub.0, d.0)))
+                let p = self.intern(Node::new(Tag::PiTyped, open, e.0, env.0, sub.0, d.0));
+                // A body type with no free variable is the type for every argument: the
+                // lambda's type need not infer the body again where it is applied (a ladder of
+                // beta redexes was quadratic: arena perf/beta-ladder).
+                if let Some(bt) = body_ty
+                    && !self.open(bt)
+                {
+                    self.pi_typed_ty.insert(p.0, bt);
+                }
+                Ok(p)
             }
             ExprView::Pi(_, t, b, _) => {
                 let s = self.infer(t, env, sub, infer_only)?;
@@ -287,6 +297,22 @@ impl<const OVERLAY: bool> Vk<'_, OVERLAY> {
                     if !self.def_eq(vt, tv)? {
                         return reject("type mismatch at let-declaration");
                     }
+                    // The body is checked with the variable free and bound to its value, as
+                    // Lean's kernel checks it: a comparison folds `Nat` arithmetic only on terms
+                    // without free variables (`lazy_delta`), so one that needs only unfolding
+                    // does not evaluate the value (arena perf/let-fold).
+                    let v = self.eval(val, env, sub)?;
+                    let x = self.open_local(tv, v);
+                    let env2 = self.push(env, x);
+                    let r = self.infer(b, env2, sub, false);
+                    self.close(x);
+                    let bt = r?;
+                    if !self.open(bt) {
+                        return Ok(bt);
+                    }
+                    // A type that may mention the variable: the body's type with the value.
+                    let env2 = self.push(env, v);
+                    return self.infer(b, env2, sub, true);
                 }
                 let v = self.eval(val, env, sub)?;
                 let env2 = self.push(env, v);

@@ -244,6 +244,14 @@ impl<const OVERLAY: bool> Vk<'_, OVERLAY> {
     #[inline(never)]
     fn inst_miss(&mut self, clo: V, x: V, slot: usize) -> R<V> {
         let n = self.node(clo);
+        if n.tag == Tag::PiTyped
+            && let Some(&t) = self.pi_typed_ty.get(&clo.0)
+        {
+            // The lambda's body was checked under a free variable for its binder and its
+            // type mentions no free variable: the type for every argument.
+            self.inst_cache[slot] = (clo.0, x.0, t.0);
+            return Ok(t);
+        }
         let env = self.push(EnvId(n.b), x);
         let body = self.ex(ExprId(n.a)).binder_body();
         let r = match n.tag {

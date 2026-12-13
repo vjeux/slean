@@ -1336,6 +1336,7 @@ name = "slean-kcheck"
 version = "0.0.0"
 dependencies = [
  "rustc-hash",
+ "ruzstd",
  "slean-db",
  "slean-export",
  "slean-kernel",

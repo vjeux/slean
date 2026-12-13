@@ -479,6 +479,9 @@ pub(crate) struct Vk<'a, const OVERLAY: bool = false> {
     /// The arguments two applications of a constant must agree on, by (constant,
     /// number of arguments) ([`Vk::relevant_args`]); kept across sessions.
     arg_masks: FxHashMap<(u32, u32), u64>,
+    /// The type of a `PiTyped` value's lambda body when it mentions no free variable, found
+    /// where the lambda was checked (its type for every argument), for the session.
+    pi_typed_ty: FxHashMap<u32, V>,
     const_ty: FxHashMap<(NameId, LevelsId), V>,
     delta: FxHashMap<(NameId, LevelsId), V>,
     rules: FxHashMap<(NameId, u32, LevelsId), V>,
@@ -579,6 +582,7 @@ impl<'a, const OVERLAY: bool> Vk<'a, OVERLAY> {
             theorem_values: None,
             loaded: FxHashMap::default(),
             arg_masks: FxHashMap::default(),
+            pi_typed_ty: FxHashMap::default(),
             const_ty: FxHashMap::default(),
             delta: FxHashMap::default(),
             rules: FxHashMap::default(),
@@ -691,6 +695,7 @@ impl<'a, const OVERLAY: bool> Vk<'a, OVERLAY> {
             e.0 = u32::MAX;
         }
         self.const_ty.clear();
+        self.pi_typed_ty.clear();
         self.delta.clear();
         self.rules.clear();
         self.derived.clear();
