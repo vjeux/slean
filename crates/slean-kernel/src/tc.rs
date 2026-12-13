@@ -1336,8 +1336,12 @@ impl<'a> Checker<'a> {
         result
     }
 
+    /// A proposition is expanded too when the recursor eliminates into every universe (its
+    /// fields are then proofs; spec 014 DEC-13): the proof need not have a weak head normal
+    /// form, and by proof irrelevance it is its expansion.
     fn to_cnstr_when_structure(
         &mut self,
+        rec_val: &RecursorVal,
         induct: NameId,
         e: ExprId,
         cheap_rec: bool,
@@ -1346,6 +1350,12 @@ impl<'a> Checker<'a> {
         if !self.is_non_rec_structure(induct) {
             return Ok(e);
         }
+        let large = match self.find_const(induct).as_deref() {
+            Some(ConstantInfo::Induct(v)) => {
+                rec_val.cval.level_params.len() > v.cval.level_params.len()
+            }
+            _ => false,
+        };
         let h = self.st.app_head(e);
         if let ExprView::Const(c, _) = self.view(h)
             && self.is_constructor(c)
@@ -1357,7 +1367,7 @@ impl<'a> Checker<'a> {
         if !self.is_const_named(self.st.app_head(e_type), induct) {
             return Ok(e);
         }
-        if self.is_prop(e_type)? {
+        if !large && self.is_prop(e_type)? {
             return Ok(e);
         }
         Ok(self.expand_eta_struct(e_type, e))
@@ -1422,7 +1432,7 @@ impl<'a> Checker<'a> {
         if self.kind(major) != ExprKind::StrLit
             && let Some(induct) = self.major_induct(rec_val)
         {
-            major = self.to_cnstr_when_structure(induct, major, cheap_rec, cheap_proj)?;
+            major = self.to_cnstr_when_structure(rec_val, induct, major, cheap_rec, cheap_proj)?;
         }
         major = self.whnf_major(major, cheap_rec, cheap_proj)?;
         match self.kind(major) {

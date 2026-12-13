@@ -16,7 +16,7 @@
 
 ## Requirements
 
-- **FR1 — Arena verdicts.** On every arena test, `slean check` MUST give the expected outcome or time out. It MUST NOT accept a test that expects rejection, or reject one that expects acceptance. 271 of 272 tests pass; the one timeout is `corner-cases/eta-struct-major-and-no-whnf` (OQ1).
+- **FR1 — Arena verdicts.** On every arena test, `slean check` MUST give the expected outcome or time out. It MUST NOT accept a test that expects rejection, or reject one that expects acceptance. All 272 tests pass, none timing out (DEC-13 settled the one timeout, `corner-cases/eta-struct-major-and-no-whnf`).
 - **FR2 — lean-bench accepted.** `slean check` MUST accept every lean-bench export (the oracle's `lean-bench` corpus, kernel mode).
 - **FR3 — Mathlib accepted.** `slean check` MUST accept the whole Mathlib export and every Mathlib declaration from its .olean files (all 789,559 of the closure today).
 - **FR4 — Parallel checking.** The verdict of `slean check -j N` MUST NOT depend on `N`, nor on the order the workers check declarations in. Workers share only immutable data: the frozen store, the environment and the table of the constants each term names. A worker that checks a declaration after a later one MUST first drop what it learnt if the declaration names a constant declared at or after it (for an inductive block: after it, or one of its own constructors or recursors in the types of its types or constructors), since a term of an invalid export can name a constant declared after it.
@@ -34,7 +34,7 @@
 
 | Req | Verification | Level |
 |---|---|---|
-| FR1 | `oracle arena` | corpus |
+| FR1 | `oracle arena`; `a_proof_major_without_a_weak_head_normal_form_is_expanded`; `an_and_major_is_expanded` | corpus, integration |
 | FR2 | `oracle lean-bench` | integration |
 | FR3 | `oracle mathlib` | corpus |
 | FR4 | `nbe_verdict_does_not_depend_on_threads`; `nbe_rejects_a_forward_reference_at_any_number_of_threads`; `nbe_backward_steal_forgets_later_constants` | integration |
@@ -104,6 +104,10 @@ The evaluation-based kernel no longer keeps a shared support table of 8 bytes pe
 
 The expression index `slean check` and slean-kcheck build after the read, beside the workers (the deferred index), no longer lays out every expression id with its hash at once, in growing vectors per shard and thread (12 bytes an expression: 1.3 GB for the arena Mathlib export's 107 M expressions, which stayed resident after the build and added to the check's peak). It counts each shard's expressions, sizes the tables, and lays out half of the shards at a time in one buffer it reuses and then frees (0.64 GB), each table still filled in one go from its ids in increasing order. On the arena Mathlib export (kbench, -j 4, 6 rounds in alternating order, spec 005 FR9): peak memory 5.76 → 4.81 GB (medians, −0.95 GB, −17%), wall unchanged (medians 26.9 and 26.7 s), cycles within the noise (per-round differences from −14.3 to +15.6 G, median +2.0 G), instructions +0.9% (two more passes over the nodes); the build takes 0.53 s instead of 0.21 s, beside the workers' start. The index built during the read when it is not deferred (`Store::bulk_index_exprs`) keeps the one-pass layout: grouped, the export read in 2.51 s instead of 2.31 s, for 0.83 GB less. slean-kcheck cannot skip the index: the reference port compares terms with its well-known constants by id, which stay canonical because a local term whose children are all in the store is looked up in it (4 to 8 M lookups a Mathlib check, the first from `Checker::new`). Dec 12, 2026.
 
+### DEC-13 — Structure eta of a proof before its recursor reduces it
+
+Before reducing a recursor's major premise, both kernels eta-expand it when its type is a structure (lean4 PR #15351), and now also when the structure is a proposition whose recursor eliminates into every universe (its fields are then proofs). `And.rec f h` becomes `f h.1 h.2` whether or not `h` reduces: by proof irrelevance `h` is its expansion. A proof need not have a weak head normal form (the arena's `corner-cases/eta-struct-major-and-no-whnf` builds one from Coquand's paradox), and reducing it first did not terminate, in slean and in Lean v4.36.0 alike: the arena's one timeout (OQ1, settled Dec 12). The arena expects either verdict there and on `eta-struct-major-and`, which slean now accepts. A proposition whose recursor eliminates only into `Prop` (such as `Exists`) is not expanded: a projection of its data fields is not a term.
+
 ## Open questions
 
-- **OQ1 — `eta-struct-major-and-no-whnf`.** The one arena timeout: a structure-eta comparison whose major premise the kernel does not put in weak head normal form first. Decide whether to fix it or to keep it as a documented timeout.
+None.

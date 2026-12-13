@@ -319,7 +319,7 @@ impl<'a, const OVERLAY: bool> Vk<'a, OVERLAY> {
         if self.tag(major) != Tag::Str
             && let Some(induct) = self.major_induct(r)
         {
-            major = self.ctor_when_structure(induct, major)?;
+            major = self.ctor_when_structure(r, induct, major)?;
         }
         if self.debug {
             self.debug_ctx.push("iota-major");
@@ -411,10 +411,18 @@ impl<'a, const OVERLAY: bool> Vk<'a, OVERLAY> {
         }
     }
 
-    /// `to_cnstr_when_structure`: eta-expands a major premise of a structure type.
-    fn ctor_when_structure(&mut self, induct: NameId, e: V) -> R<V> {
+    /// `to_cnstr_when_structure`: eta-expands a major premise of a structure type. A
+    /// proposition is expanded too when the recursor eliminates into every universe (its
+    /// fields are then proofs; spec 014 DEC-13): the proof need not have a weak head normal
+    /// form (arena corner-cases/eta-struct-major-and-no-whnf), and by proof irrelevance it
+    /// is its expansion.
+    fn ctor_when_structure(&mut self, r: &RecursorVal, induct: NameId, e: V) -> R<V> {
         let Some(cv) = self.structure_ctor(induct) else {
             return Ok(e);
+        };
+        let large = match self.decl(induct) {
+            Some(ConstantInfo::Induct(v)) => r.cval.level_params.len() > v.cval.level_params.len(),
+            _ => false,
         };
         let (ctor, np, nf) = (cv.cval.name, cv.num_params, cv.num_fields);
         if let Some((c, _, _)) = self.const_head(e)
@@ -430,7 +438,7 @@ impl<'a, const OVERLAY: bool> Vk<'a, OVERLAY> {
         if i != induct {
             return Ok(e);
         }
-        if self.is_prop(e_type)? {
+        if !large && self.is_prop(e_type)? {
             return Ok(e);
         }
         let targs = self.args(e_type);
