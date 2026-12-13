@@ -173,23 +173,48 @@ struct Tls {
 
 thread_local! {
     static TLS: Tls = const { Tls { heartbeat: Cell::new(0), heap: Cell::new(empty_heap()) } };
-    /// Abandons the thread's heap when the thread exits.
-    static HEAP_OWNER: HeapOwner = const { HeapOwner };
 }
 
-struct HeapOwner;
+// An exiting thread abandons its heap from a POSIX thread-specific data destructor (spec 010
+// FR13): those run after the thread's thread-local destructors (C++'s and Rust's `thread_local!`,
+// glibc's `__call_tls_dtors`; dyld's terminators, themselves such a destructor, on macOS), which
+// may allocate: a heap abandoned by one of them was adopted again by a later one's allocation and
+// then never abandoned, and its segments leaked at every thread exit (daemon builds lost several
+// MB per request). A destructor that allocates after this one sets the key again, and the C
+// library runs the destructors again (up to `PTHREAD_DESTRUCTOR_ITERATIONS` rounds).
 
-impl Drop for HeapOwner {
-    fn drop(&mut self) {
-        let _ = TLS.try_with(|t| {
-            let h = t.heap.replace(empty_heap());
-            if h != empty_heap() {
-                // SAFETY: I3: the exiting thread's own live heap, out of its `TLS` so nothing
-                // allocates from it here again.
-                unsafe { abandon_heap(h) };
-            }
-        });
+/// The key whose value is the thread's heap, plus one (0: not created yet).
+static HEAP_KEY: AtomicUsize = AtomicUsize::new(0);
+
+fn heap_key() -> libc::pthread_key_t {
+    let k = HEAP_KEY.load(Ordering::Acquire);
+    if k != 0 {
+        return (k - 1) as libc::pthread_key_t;
     }
+    // SAFETY: `pthread_key_create` writes the key, with `abandon_at_exit` as its destructor; a key
+    // that lost the race to be the process's is deleted before anything used it.
+    unsafe {
+        let mut key: libc::pthread_key_t = 0;
+        if libc::pthread_key_create(&mut key, Some(abandon_at_exit)) != 0 {
+            crate::object::internal_panic(b"pthread_key_create failed");
+        }
+        match HEAP_KEY.compare_exchange(0, key as usize + 1, Ordering::AcqRel, Ordering::Acquire) {
+            Ok(_) => key,
+            Err(winner) => {
+                libc::pthread_key_delete(key);
+                (winner - 1) as libc::pthread_key_t
+            }
+        }
+    }
+}
+
+/// The thread-specific data destructor of `HEAP_KEY`: abandons the exiting thread's heap.
+unsafe extern "C" fn abandon_at_exit(h: *mut libc::c_void) {
+    // `TLS` has no destructor, so it is readable until the thread's thread-local block goes.
+    let _ = TLS.try_with(|t| t.heap.replace(empty_heap()));
+    // SAFETY: I3: the exiting thread's own live heap (the value `init_heap` set), out of its `TLS`
+    // so nothing allocates from it again; a later allocation installs a heap and sets the key anew.
+    unsafe { abandon_heap(h as *mut Heap) };
 }
 
 /// A unique id of the current thread (the address of its thread-local block, never 0).
@@ -798,9 +823,10 @@ unsafe fn init_heap() -> *mut Heap {
             adopted
         };
         TLS.with(|t| t.heap.set(heap));
-        // Registers the heap's abandonment at thread exit; a heap made while the thread's
-        // destructors run (Rust's global allocator) is not registered, and is abandoned by nobody.
-        let _ = HEAP_OWNER.try_with(|_| {});
+        // The heap is abandoned when the thread exits, after its thread-local destructors.
+        if libc::pthread_setspecific(heap_key(), heap as *const libc::c_void) != 0 {
+            crate::object::internal_panic(b"pthread_setspecific failed");
+        }
         heap
     }
 }
@@ -943,7 +969,16 @@ pub unsafe extern "C-unwind" fn mi_free(p: *mut libc::c_void) {
     unsafe { free_block(p as *mut u8) }
 }
 
+/// The segments mapped so far (they are never unmapped): the heap memory the process holds.
+static SEGMENT_COUNT: AtomicUsize = AtomicUsize::new(0);
+
+/// The number of segments the allocator has mapped (4 MiB each), for tests and statistics.
+pub fn segment_count() -> usize {
+    SEGMENT_COUNT.load(Ordering::Relaxed)
+}
+
 pub(crate) fn register_segment(seg: usize) {
+    SEGMENT_COUNT.fetch_add(1, Ordering::Relaxed);
     let mut head = SEGMENTS.lock();
     // SAFETY: `seg` is a new segment, not yet in the list.
     unsafe { (*(seg as *mut Segment)).registered_next = head.get() as *mut Segment };
