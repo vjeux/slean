@@ -2,5 +2,4 @@
 pub mod comm_ring;
 pub mod cutsat;
 pub mod linear;
-pub mod simproc;
 pub mod util;
