@@ -218,11 +218,33 @@ pub(crate) fn add_checked(
             }
             r
         }
-        Mode::Nbe => match check_caught(env, d) {
-            Verdict::Accept if decl_kind(d) != DeclKind::Inductive => env.add(d, false),
-            Verdict::Reject(m) => Err(crate::exception::exception(&format!("(kernel) {m}"))),
-            _ => reference(),
-        },
+        Mode::Nbe => {
+            // The reference counts unfoldings for `diagnostics` and reports a cancellation
+            // itself.
+            if env.get_diag().is_enabled() || crate::interrupt::cancel_requested() {
+                return reference();
+            }
+            DEPTH_LIMIT.with(|c| c.set(crate::interrupt::rec_depth_budget()));
+            let v = check_caught(env, d);
+            DEPTH_LIMIT.with(|c| c.set(None));
+            match v {
+                Verdict::Accept if decl_kind(d) != DeclKind::Inductive => env.add(d, false),
+                // A rejection the reference agrees with is reported as the reference reports it
+                // (its exception and message); one it does not is slean-kernel's, and logged.
+                Verdict::Reject(m) => match reference() {
+                    Err(e) => Err(e),
+                    Ok(_) => {
+                        log_line(&format!(
+                            "slean-kernel disagreement: {} reference=accept fast={}",
+                            decl_label(d),
+                            Verdict::Reject(m.clone()).label()
+                        ));
+                        Err(crate::exception::exception(&m))
+                    }
+                },
+                _ => reference(),
+            }
+        }
     }
 }
 
@@ -258,6 +280,8 @@ struct Dec<'s, B: TermsMut> {
     m: Memo,
     /// Decode theorems' values too (otherwise left out).
     theorems: bool,
+    /// The deepest expression decoded (its nesting).
+    max_depth: usize,
     /// Constants named by the decoded terms and not yet looked up.
     pending: Vec<Obj>,
     /// Constants already queued or looked up.
@@ -270,6 +294,7 @@ impl<'s, B: TermsMut> Dec<'s, B> {
             b,
             m,
             theorems,
+            max_depth: 0,
             pending: Vec::new(),
             queued: FxHashSet::default(),
         }
@@ -349,6 +374,7 @@ impl<'s, B: TermsMut> Dec<'s, B> {
         }
         let mut stack: Vec<(&Obj, bool)> = vec![(root, false)];
         while let Some(&(e, expanded)) = stack.last() {
+            self.max_depth = self.max_depth.max(stack.len());
             if self.m.exprs.contains_key(&e.addr()) {
                 stack.pop();
                 continue;
@@ -669,6 +695,9 @@ struct Known {
 }
 
 thread_local! {
+    /// Under `SLEAN_KERNEL=nbe`, the recursion depth the reference allows the current check: a
+    /// declaration nested deeper goes to the reference, which reports `deepRecursion`.
+    static DEPTH_LIMIT: std::cell::Cell<Option<usize>> = const { std::cell::Cell::new(None) };
     /// Each thread that adds declarations keeps its own (Lean objects stay on their thread).
     static KNOWN: std::cell::RefCell<Option<Known>> = const { std::cell::RefCell::new(None) };
 }
@@ -892,6 +921,13 @@ fn decode_with<B: TermsMut>(
                 crate::name::name_to_string(n)
             )));
         }
+    }
+    if let Some(limit) = DEPTH_LIMIT.with(|c| c.get())
+        && dec.max_depth > limit / 2
+    {
+        return Err(Verdict::Unsupported(
+            "a term nested near the reference's depth limit",
+        ));
     }
     let skip: FxHashSet<NameId> = own_names.iter().map(|n| dec.name(n)).collect();
     // A constant decoded for an earlier declaration under one of these names (one the elaborator

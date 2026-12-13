@@ -179,6 +179,13 @@ pub fn set_ticks(n: usize) {
     HEARTBEAT.with(|h| h.set(n));
 }
 
+/// The recursion depth past which the current scope's checks raise `deepRecursion`
+/// (`maxRecDepth` times the kernel's factor), if the scope bounds it.
+pub fn rec_depth_budget() -> Option<usize> {
+    let max = MAX_REC_DEPTH.with(|m| m.get());
+    (max > 0).then(|| max.saturating_mul(KERNEL_REC_DEPTH_FACTOR))
+}
+
 /// Whether the cancellation token of the current entry point's scope is set.
 pub fn cancel_requested() -> bool {
     CANCEL_TK.with(|c| c.borrow().as_ref().is_some_and(cancel_tk_is_set))
