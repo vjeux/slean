@@ -758,8 +758,8 @@ pub unsafe extern "C-unwind" fn lean_task_get(t: b_lean_obj_arg) -> b_lean_obj_r
                 crate::time_task::report_task_get_blocked_time(start.elapsed());
             }
             Some(m) => m.wait_for(lean_to_task(t)),
-            None => lean_internal_panic(
-                c"Task.get on an unfinished task without a task manager".as_ptr(),
+            None => crate::object::internal_panic(
+                b"Task.get on an unfinished task without a task manager",
             ),
         }
         (*lean_to_task(t)).m_value.load(Ordering::Acquire)
@@ -887,9 +887,8 @@ unsafe fn mk_option_some(v: lean_obj_arg) -> lean_obj_res {
 pub unsafe extern "C-unwind" fn lean_io_promise_new() -> lean_obj_res {
     unsafe {
         if tm().is_none() {
-            lean_internal_panic(
-                c"`IO.Promise.new` called before the task manager is running; this typically happens when called (directly or transitively, e.g. via `IO.CancelToken.new`) from an `initialize` block. Construct lazily on first use instead."
-                    .as_ptr(),
+            crate::object::internal_panic(
+                b"`IO.Promise.new` called before the task manager is running; this typically happens when called (directly or transitively, e.g. via `IO.CancelToken.new`) from an `initialize` block. Construct lazily on first use instead.",
             );
         }
         let o = lean_alloc_small_object(core::mem::size_of::<lean_task_object>() as u32);
@@ -912,7 +911,7 @@ pub unsafe extern "C-unwind" fn lean_io_promise_resolve(
 ) -> lean_obj_res {
     unsafe {
         let m = tm().unwrap_or_else(|| {
-            lean_internal_panic(c"promise resolved without a task manager".as_ptr())
+            crate::object::internal_panic(b"promise resolved without a task manager")
         });
         m.resolve((*lean_to_promise(promise)).m_result, mk_option_some(value));
     }

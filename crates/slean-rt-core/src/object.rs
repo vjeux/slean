@@ -9,6 +9,20 @@ use core::sync::atomic::{AtomicPtr, Ordering};
 use std::io::Write;
 use std::sync::atomic::AtomicBool;
 
+// The `unsafe` blocks of this file rely on `lean.h`'s object model, cited as O1-O4:
+// O1. A non-scalar `*mut lean_object` points to a live object whose header (`m_rc`, `m_cs_sz`,
+//     `m_other`, `m_tag`) gives its kind and layout: a constructor (tag up to `LeanMaxCtorTag`)
+//     holds `m_other` object fields, then its scalars; the other kinds (arrays, scalar arrays,
+//     strings, closures, thunks, refs, tasks, promises, externals, mpz numbers) have their
+//     `lean.h` structs.
+// O2. Ownership: an owned argument (`lean_obj_arg`) is consumed exactly once (passed on, stored
+//     or released); a borrowed one (`b_lean_obj_arg`) is neither released nor stored without an
+//     inc.
+// O3. Reference counts: `m_rc > 0` is single-threaded (plain updates), `< 0` multi-threaded
+//     (atomic updates), `0` persistent (neither counted nor freed).
+// O4. An object whose count reaches zero is reachable by nobody else: its fields are released
+//     and its block goes back to the allocator its kind and size name.
+
 // ---------------------------------------------------------------------------------------------
 // Panics
 
@@ -40,29 +54,31 @@ pub fn internal_panic(msg: &[u8]) -> ! {
     std::process::exit(1);
 }
 
+/// `lean_internal_panic` of `lean.h`: the C entry; Rust code calls `internal_panic`.
 #[abi]
-pub extern "C-unwind" fn lean_internal_panic(msg: *const c_char) -> ! {
+pub unsafe extern "C-unwind" fn lean_internal_panic(msg: *const c_char) -> ! {
+    // SAFETY: `msg` is a NUL-terminated string (the caller's contract).
     internal_panic(unsafe { core::ffi::CStr::from_ptr(msg) }.to_bytes())
 }
 
 #[abi]
 pub extern "C-unwind" fn lean_internal_panic_out_of_memory() -> ! {
-    lean_internal_panic(c"out of memory".as_ptr())
+    internal_panic(b"out of memory")
 }
 
 #[abi]
 pub extern "C-unwind" fn lean_internal_panic_unreachable() -> ! {
-    lean_internal_panic(c"unreachable code has been reached".as_ptr())
+    internal_panic(b"unreachable code has been reached")
 }
 
 #[abi]
 pub extern "C-unwind" fn lean_internal_panic_rc_overflow() -> ! {
-    lean_internal_panic(c"reference counter overflowed".as_ptr())
+    internal_panic(b"reference counter overflowed")
 }
 
 #[abi]
 pub extern "C-unwind" fn lean_internal_panic_overflow() -> ! {
-    lean_internal_panic(c"integer overflow in runtime computation".as_ptr())
+    internal_panic(b"integer overflow in runtime computation")
 }
 
 /// Reports a failed `assert` in C code compiled without `NDEBUG`.
@@ -72,6 +88,8 @@ pub unsafe extern "C-unwind" fn lean_notify_assert(
     line: i32,
     cond: *const c_char,
 ) {
+    // SAFETY: `file` and `cond` are NUL-terminated strings (`assert`'s expansion passes
+    // `__FILE__` and the stringized condition).
     let (file, cond) = unsafe {
         (
             core::ffi::CStr::from_ptr(file),
@@ -113,12 +131,15 @@ fn panic_eprintln(line: &[u8], force_stderr: bool) {
         raw_stderr(line);
         raw_stderr(b"\n");
     } else {
+        // SAFETY: a fresh string passed owned to Lean's stderr printer.
         unsafe { crate::io::io_eprintln(crate::string::mk_string_from_bytes(line)) };
     }
 }
 
 fn print_backtrace(force_stderr: bool) {
     #[cfg(target_env = "gnu")]
+    // SAFETY: `backtrace` fills at most `buf.len()` frames; `backtrace_symbols` returns null or
+    // one malloc'd block of `n` NUL-terminated strings, read then freed once.
     unsafe {
         let mut buf = [core::ptr::null_mut::<c_void>(); 100];
         let n = libc::backtrace(buf.as_mut_ptr(), buf.len() as i32);
@@ -159,6 +180,7 @@ fn lean_panic_impl(msg: &[u8], force_stderr: bool) {
 #[abi]
 pub unsafe extern "C-unwind" fn lean_panic(msg: *const c_char, force_stderr: bool) {
     lean_panic_impl(
+        // SAFETY: `msg` is a NUL-terminated string (the caller's contract).
         unsafe { core::ffi::CStr::from_ptr(msg) }.to_bytes(),
         force_stderr,
     )
@@ -169,6 +191,7 @@ pub unsafe extern "C-unwind" fn lean_panic_fn(
     default_val: lean_obj_arg,
     msg: lean_obj_arg,
 ) -> lean_obj_res {
+    // SAFETY: O2: `msg` is an owned string, read then released; `default_val` passes on owned.
     unsafe {
         lean_panic_impl(lean_string_bytes(msg), false);
         lean_dec(msg);
@@ -181,6 +204,7 @@ pub unsafe extern "C-unwind" fn lean_panic_fn_borrowed(
     default_val: b_lean_obj_arg,
     msg: lean_obj_arg,
 ) -> lean_obj_res {
+    // SAFETY: O2: the borrowed `default_val` gets the reference `lean_panic_fn` returns.
     unsafe {
         lean_inc(default_val);
         lean_panic_fn(default_val, msg)
@@ -189,7 +213,7 @@ pub unsafe extern "C-unwind" fn lean_panic_fn_borrowed(
 
 #[abi]
 pub extern "C-unwind" fn lean_sorry(_: u8) -> lean_obj_res {
-    lean_internal_panic(c"executed 'sorry'".as_ptr())
+    internal_panic(b"executed 'sorry'")
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -197,6 +221,7 @@ pub extern "C-unwind" fn lean_sorry(_: u8) -> lean_obj_res {
 
 #[abi]
 pub unsafe extern "C-unwind" fn lean_object_byte_size(o: *mut lean_object) -> usize {
+    // SAFETY: O1: `o` is a live object; its tag picks the size function of its layout.
     unsafe {
         match lean_ptr_tag(o) {
             LeanArray => lean_array_byte_size(o),
@@ -210,6 +235,7 @@ pub unsafe extern "C-unwind" fn lean_object_byte_size(o: *mut lean_object) -> us
 
 #[abi]
 pub unsafe extern "C-unwind" fn lean_object_data_byte_size(o: *mut lean_object) -> usize {
+    // SAFETY: as `lean_object_byte_size`.
     unsafe {
         match lean_ptr_tag(o) {
             LeanArray => lean_array_data_byte_size(o),
@@ -223,6 +249,7 @@ pub unsafe extern "C-unwind" fn lean_object_data_byte_size(o: *mut lean_object) 
 
 #[abi]
 pub unsafe extern "C-unwind" fn lean_free_object(o: *mut lean_object) {
+    // SAFETY: O4: `o` is dead (the caller's contract); its kind and size name its allocator.
     unsafe {
         match lean_ptr_tag(o) {
             LeanArray => crate::alloc::dealloc(o, lean_array_byte_size(o)),
@@ -240,11 +267,14 @@ pub unsafe extern "C-unwind" fn lean_free_object(o: *mut lean_object) {
 
 #[inline(always)]
 unsafe fn get_next(o: *mut lean_object) -> *mut lean_object {
+    // SAFETY: O4: `o` is a dead object on the worklist; its first 8 bytes (the header) hold the
+    // link.
     unsafe { ((o as *const u64).read() & 0x0000_ffff_ffff_ffff) as *mut lean_object }
 }
 
 #[inline(always)]
 unsafe fn set_next(o: *mut lean_object, n: *mut lean_object) {
+    // SAFETY: as `get_next`; the tag bytes are kept.
     unsafe {
         let p = o as *mut u64;
         p.write((p.read() & 0xffff_0000_0000_0000) | n as u64);
@@ -253,6 +283,7 @@ unsafe fn set_next(o: *mut lean_object, n: *mut lean_object) {
 
 #[inline(always)]
 unsafe fn push_back(todo: &mut *mut lean_object, v: *mut lean_object) {
+    // SAFETY: O4: `v` is dead (its count reached zero), so its header is the worklist's.
     unsafe { set_next(v, *todo) };
     *todo = v;
 }
@@ -262,6 +293,8 @@ unsafe fn dec_todo(o: *mut lean_object, todo: &mut *mut lean_object) {
     if lean_is_scalar(o) {
         return;
     }
+    // SAFETY: O3: a field of a dead object is released by the rule of its count (plain, atomic, or
+    // none when persistent); one reaching zero joins the worklist (O4).
     unsafe {
         let rc = lean_internal_get_rc(o);
         if rc > 1 {
@@ -281,6 +314,9 @@ unsafe fn lean_del_core_other(
     tag: u8,
     mut todo: *mut lean_object,
 ) -> *mut lean_object {
+    // SAFETY: O1, O4: `o` is dead and of kind `tag`: its object fields go to the worklist, its
+    // block back to its allocator (tasks and promises to the task manager, externals through
+    // their class's finalizer).
     unsafe {
         match tag {
             LeanClosure => {
@@ -336,6 +372,8 @@ unsafe fn lean_del_core_other(
 
 #[inline(always)]
 unsafe fn lean_del_core(o: *mut lean_object, mut todo: *mut lean_object) -> *mut lean_object {
+    // SAFETY: O1, O4: `o` is dead: a constructor's object fields go to the worklist and its small
+    // block back to the heap; other kinds go to `lean_del_core_other`.
     unsafe {
         let tag = lean_ptr_tag(o);
         if tag <= LeanMaxCtorTag {
@@ -353,6 +391,8 @@ unsafe fn lean_del_core(o: *mut lean_object, mut todo: *mut lean_object) -> *mut
 
 #[abi]
 pub unsafe extern "C-unwind" fn lean_inc_ref_huge_n(o: *mut lean_object, mut n: usize) {
+    // SAFETY: O3: a single-threaded count is updated in place (sticking at the overflow mark), a
+    // multi-threaded one atomically in chunks the atomic can take.
     unsafe {
         if lean_is_st(o) {
             let rc = lean_internal_get_rc(o);
@@ -373,6 +413,8 @@ pub unsafe extern "C-unwind" fn lean_inc_ref_huge_n(o: *mut lean_object, mut n: 
 
 #[abi]
 pub unsafe extern "C-unwind" fn lean_dec_ref_cold(mut o: *mut lean_object) {
+    // SAFETY: O3, O4: `o` is freed only when this release took its count to zero (exclusive, or
+    // the atomic decrement saw the last reference); the worklist frees what it reaches.
     unsafe {
         if lean_internal_get_rc(o) != 1 {
             if lean_is_never_freed(o) {
@@ -454,6 +496,8 @@ unsafe fn push_children(
             todo.push(c);
         }
     };
+    // SAFETY: O1: `o` is live and its tag picks its layout's children; an external object's class
+    // visits its children through a fresh closure of `on_external`, released after.
     unsafe {
         let tag = lean_ptr_tag(o);
         if tag <= LeanMaxCtorTag {
@@ -510,6 +554,7 @@ unsafe fn push_children(
 }
 
 unsafe extern "C-unwind" fn mark_persistent_fn(o: lean_obj_arg) -> lean_obj_res {
+    // SAFETY: an external object's child, live (its class's `foreach` contract).
     unsafe { lean_mark_persistent(o) };
     lean_box(0)
 }
@@ -518,6 +563,8 @@ unsafe extern "C-unwind" fn mark_persistent_fn(o: lean_obj_arg) -> lean_obj_res 
 pub unsafe extern "C-unwind" fn lean_mark_persistent(o: *mut lean_object) {
     let mut todo = Todo::new(o);
     while let Some(o) = todo.pop() {
+        // SAFETY: O1, O3: every object reached from the live `o` is live; zeroing its count makes
+        // it persistent, which nothing frees afterwards.
         unsafe {
             if !lean_is_scalar(o) && lean_has_rc(o) {
                 lean_internal_set_rc(o, 0);
@@ -529,6 +576,7 @@ pub unsafe extern "C-unwind" fn lean_mark_persistent(o: *mut lean_object) {
 }
 
 unsafe extern "C-unwind" fn mark_mt_fn(o: lean_obj_arg) -> lean_obj_res {
+    // SAFETY: an external object's child, owned here (its class's `foreach` contract).
     unsafe {
         lean_mark_mt(o);
         lean_dec(o);
@@ -538,12 +586,15 @@ unsafe extern "C-unwind" fn mark_mt_fn(o: lean_obj_arg) -> lean_obj_res {
 
 #[inline(always)]
 unsafe fn is_unshared(o: *mut lean_object) -> bool {
+    // SAFETY: O1: `o` is a live non-scalar object (the caller's contract).
     let rc = unsafe { lean_internal_get_rc(o) };
     rc > 0 || rc <= LEAN_RC_STUCK_ST
 }
 
 #[abi]
 pub unsafe extern "C-unwind" fn lean_mark_mt(o: *mut lean_object) {
+    // SAFETY: O1, O3: every object reached from `o` is live and, until marked, single-threaded
+    // (only this thread holds it), so its count turns multi-threaded in place.
     unsafe {
         if lean_is_scalar(o) || !is_unshared(o) {
             return;
@@ -572,6 +623,9 @@ pub unsafe extern "C-unwind" fn lean_mark_mt(o: *mut lean_object) {
 
 #[abi]
 pub unsafe extern "C-unwind" fn lean_thunk_get_core(t: b_lean_obj_arg) -> b_lean_obj_res {
+    // SAFETY: O1: `t` is a borrowed thunk; the thread that swaps its closure out runs it (owning
+    // it) and publishes the value, marked multi-threaded, with a SeqCst store the others wait for;
+    // the value lives as long as the thunk.
     unsafe {
         let th = lean_to_thunk(t);
         let c = (*th)
@@ -600,6 +654,7 @@ pub unsafe extern "C-unwind" fn lean_thunk_get_core(t: b_lean_obj_arg) -> b_lean
 
 #[abi]
 pub unsafe extern "C-unwind" fn lean_array_get_panic(def_val: lean_obj_arg) -> lean_obj_res {
+    // SAFETY: O2: `def_val` and a fresh message pass on owned.
     unsafe {
         lean_panic_fn(
             def_val,
@@ -613,6 +668,7 @@ pub unsafe extern "C-unwind" fn lean_array_set_panic(
     a: lean_obj_arg,
     v: lean_obj_arg,
 ) -> lean_obj_res {
+    // SAFETY: O2: the owned `v` is released; `a` and a fresh message pass on owned.
     unsafe {
         lean_dec(v);
         lean_panic_fn(a, crate::string::mk_string("Error: index out of bounds"))
@@ -628,6 +684,9 @@ pub unsafe extern "C-unwind" fn lean_copy_expand_array(
     a: lean_obj_arg,
     expand: bool,
 ) -> lean_obj_res {
+    // SAFETY: O1, O2: the owned array `a` is copied into a fresh one with room for its elements:
+    // moved when `a` is exclusive (its block freed without releasing them), else retained one by
+    // one before `a` is released.
     unsafe {
         let sz = lean_array_size(a);
         let mut cap = lean_array_capacity(a);
@@ -661,11 +720,10 @@ pub unsafe extern "C-unwind" fn lean_copy_expand_array_nonlinear(
     a: lean_obj_arg,
     expand: bool,
 ) -> lean_obj_res {
+    // SAFETY: as `lean_copy_expand_array`, whose arguments these are.
     unsafe {
         if lean_array_is_marked_linear(a) && should_abort_on_nonlinearity() {
-            lean_internal_panic(
-                c"array marked by `Array.markLinear` was used non-linearly".as_ptr(),
-            );
+            internal_panic(b"array marked by `Array.markLinear` was used non-linearly");
         }
         lean_copy_expand_array(a, expand)
     }
@@ -673,6 +731,8 @@ pub unsafe extern "C-unwind" fn lean_copy_expand_array_nonlinear(
 
 #[abi]
 pub unsafe extern "C-unwind" fn lean_array_push(a: lean_obj_arg, v: lean_obj_arg) -> lean_obj_res {
+    // SAFETY: O1, O2: the result is exclusive with room for one more element, which takes the
+    // owned `v`.
     unsafe {
         let r = if lean_is_exclusive(a) {
             if lean_array_capacity(a) > lean_array_size(a) {
@@ -696,6 +756,8 @@ pub unsafe extern "C-unwind" fn lean_array_push(a: lean_obj_arg, v: lean_obj_arg
 
 #[abi]
 pub unsafe extern "C-unwind" fn lean_copy_sarray(a: lean_obj_arg, cap: usize) -> lean_obj_res {
+    // SAFETY: O1, O2: the owned scalar array's bytes go into a fresh one of capacity `cap` (at
+    // least its size, the callers' contract), then `a` is released.
     unsafe {
         let esz = lean_sarray_elem_size(a);
         let sz = lean_sarray_size(a);
@@ -715,11 +777,10 @@ pub unsafe extern "C-unwind" fn lean_copy_sarray_nonlinear(
     a: lean_obj_arg,
     cap: usize,
 ) -> lean_obj_res {
+    // SAFETY: as `lean_copy_sarray`, whose arguments these are.
     unsafe {
         if lean_sarray_is_marked_linear(a) && should_abort_on_nonlinearity() {
-            lean_internal_panic(
-                c"scalar array marked by `markLinear` was used non-linearly".as_ptr(),
-            );
+            internal_panic(b"scalar array marked by `markLinear` was used non-linearly");
         }
         lean_copy_sarray(a, cap)
     }
@@ -731,6 +792,7 @@ pub unsafe extern "C-unwind" fn lean_sarray_ensure_capacity(
     min_cap: usize,
     exact: bool,
 ) -> lean_obj_res {
+    // SAFETY: O2: the owned `a` is returned or passed on owned.
     unsafe {
         let cap = lean_sarray_capacity(a);
         if min_cap <= cap {
@@ -748,6 +810,8 @@ pub unsafe extern "C-unwind" fn lean_sarray_eq_cold(
     a1: b_lean_obj_arg,
     a2: b_lean_obj_arg,
 ) -> bool {
+    // SAFETY: O1: two borrowed scalar arrays of the same element size and length (the caller,
+    // `lean_sarray_eq`, checked), whose data spans `len` bytes each.
     unsafe {
         let len = lean_sarray_elem_size(a1) as usize * lean_sarray_size(a1);
         core::slice::from_raw_parts(lean_sarray_cptr(a1), len)
@@ -757,6 +821,7 @@ pub unsafe extern "C-unwind" fn lean_sarray_eq_cold(
 
 #[abi]
 pub unsafe extern "C-unwind" fn lean_byte_array_push(a: lean_obj_arg, b: u8) -> lean_obj_res {
+    // SAFETY: O1, O2: the owned array comes back exclusive with room for one more byte.
     unsafe {
         let r = lean_sarray_ensure_exclusive(lean_sarray_ensure_capacity(
             a,
@@ -779,6 +844,10 @@ pub unsafe extern "C-unwind" fn lean_byte_array_copy_slice(
     o_len: lean_obj_arg,
     exact: bool,
 ) -> lean_obj_res {
+    // SAFETY: O1, O2: the `Nat` offsets and length are read (small or big, `lean_nat_to_size_t`)
+    // and clamped to the arrays' sizes; `dest` comes back exclusive with room for `new_dsz`
+    // bytes, so the copy stays inside both arrays (a distinct `src`, or the same bytes when
+    // `dest` was `src` and got copied).
     unsafe {
         let ssz = lean_sarray_size(src);
         let dsz = lean_sarray_size(dest);
@@ -802,6 +871,7 @@ pub unsafe extern "C-unwind" fn lean_byte_array_copy_slice(
 
 #[abi]
 pub unsafe extern "C-unwind" fn lean_float_array_push(a: lean_obj_arg, d: f64) -> lean_obj_res {
+    // SAFETY: O1, O2: the owned array comes back exclusive with room for one more float.
     unsafe {
         let r = lean_sarray_ensure_exclusive(lean_sarray_ensure_capacity(
             a,
@@ -820,6 +890,8 @@ pub unsafe extern "C-unwind" fn lean_float_array_push(a: lean_obj_arg, d: f64) -
 
 #[abi]
 pub unsafe extern "C-unwind" fn lean_name_eq(mut n1: b_lean_obj_arg, mut n2: b_lean_obj_arg) -> u8 {
+    // SAFETY: O1: two borrowed `Name`s: non-scalar ones are `str`/`num` cells (prefix, component,
+    // then the cached hash), walked prefix by prefix while both stay non-scalar.
     unsafe {
         if n1 == n2 {
             return 1;
@@ -854,11 +926,13 @@ pub unsafe extern "C-unwind" fn lean_name_eq(mut n1: b_lean_obj_arg, mut n2: b_l
 
 #[abi]
 pub unsafe extern "C-unwind" fn lean_closure_max_args(_: lean_obj_arg) -> lean_obj_res {
+    // SAFETY: a small `Nat` (a boxed scalar), no allocation.
     unsafe { lean_unsigned_to_nat(LEAN_CLOSURE_MAX_ARGS) }
 }
 
 #[abi]
 pub unsafe extern "C-unwind" fn lean_max_small_nat(_: lean_obj_arg) -> lean_obj_res {
+    // SAFETY: a fresh `Nat`.
     unsafe { lean_usize_to_nat(LEAN_MAX_SMALL_NAT) }
 }
 
@@ -867,6 +941,7 @@ pub unsafe extern "C-unwind" fn lean_max_small_nat(_: lean_obj_arg) -> lean_obj_
 
 #[abi]
 pub unsafe extern "C-unwind" fn lean_dbg_trace(s: lean_obj_arg, f: lean_obj_arg) -> lean_obj_res {
+    // SAFETY: O2: the owned string goes to the printer, the owned closure is applied once.
     unsafe {
         crate::io::io_eprintln(s);
         lean_apply_1(f, lean_box(0))
@@ -876,6 +951,7 @@ pub unsafe extern "C-unwind" fn lean_dbg_trace(s: lean_obj_arg, f: lean_obj_arg)
 #[abi]
 pub unsafe extern "C-unwind" fn lean_dbg_sleep(ms: u32, f: lean_obj_arg) -> lean_obj_res {
     std::thread::sleep(std::time::Duration::from_millis(ms as u64));
+    // SAFETY: O2: the owned closure is applied once.
     unsafe { lean_apply_1(f, lean_box(0)) }
 }
 
@@ -884,6 +960,8 @@ pub unsafe extern "C-unwind" fn lean_dbg_trace_if_shared(
     s: b_lean_obj_arg,
     a: lean_obj_arg,
 ) -> lean_obj_res {
+    // SAFETY: O1, O2: the borrowed string's bytes are copied into a fresh message; `a` is only
+    // inspected and returned owned.
     unsafe {
         if !lean_is_scalar(a) && !lean_is_exclusive(a) {
             let mut msg = b"shared RC ".to_vec();
@@ -897,6 +975,7 @@ pub unsafe extern "C-unwind" fn lean_dbg_trace_if_shared(
 #[abi]
 pub unsafe extern "C-unwind" fn lean_dbg_stack_trace(f: lean_obj_arg) -> lean_obj_res {
     print_backtrace(false);
+    // SAFETY: O2: the owned closure is applied once.
     unsafe { lean_apply_1(f, lean_box(0)) }
 }
 
@@ -919,6 +998,8 @@ pub extern "C-unwind" fn lean_register_external_class(
 // Once cells (closed terms initialized on first use)
 
 unsafe fn lock_simple_atomic(tok: *mut lean_once_cell_t) {
+    // SAFETY: `tok` is a once-cell token of compiled code, live for the process (the callers'
+    // contract); only its atomic lock word is touched.
     unsafe {
         while (*tok)
             .lock
@@ -931,6 +1012,7 @@ unsafe fn lock_simple_atomic(tok: *mut lean_once_cell_t) {
 }
 
 unsafe fn unlock_simple_atomic(tok: *mut lean_once_cell_t) {
+    // SAFETY: as `lock_simple_atomic`; the caller holds the lock.
     unsafe { (*tok).lock.store(0, Ordering::Release) }
 }
 
@@ -940,6 +1022,9 @@ pub unsafe extern "C-unwind" fn lean_obj_once_cold(
     tok: *mut lean_once_cell_t,
     init: unsafe extern "C-unwind" fn() -> *mut lean_object,
 ) -> *mut lean_object {
+    // SAFETY: `loc` and `tok` are a closed term's slot and once-cell token, live for the process
+    // (compiled code's contract); under the token's lock one thread runs `init`, makes its result
+    // persistent and publishes it (Release) before any reader sees the state (Acquire).
     unsafe {
         lock_simple_atomic(tok);
         if (*tok).state.load(Ordering::Acquire) != 1 {
@@ -956,6 +1041,7 @@ macro_rules! once_cold {
     ($($name:ident: $t:ty),* $(,)?) => {$(
         #[abi]
         pub unsafe extern "C-unwind" fn $name(loc: *mut $t, tok: *mut lean_once_cell_t, init: unsafe extern "C-unwind" fn() -> $t) -> $t {
+            // SAFETY: as `lean_obj_once_cold`, for a scalar closed term.
             unsafe {
                 lock_simple_atomic(tok);
                 if (*tok).state.load(Ordering::Acquire) != 1 {
@@ -979,6 +1065,7 @@ once_cold! {
 
 #[abi]
 pub unsafe extern "C-unwind" fn lean_st_mk_ref(a: lean_obj_arg) -> lean_obj_res {
+    // SAFETY: O1, O2: a fresh 16-byte ref cell (header and value), which takes the owned `a`.
     unsafe {
         let o = lean_alloc_small_object(16);
         lean_set_st_header(o, LeanRef as u32, 0);
@@ -989,12 +1076,15 @@ pub unsafe extern "C-unwind" fn lean_st_mk_ref(a: lean_obj_arg) -> lean_obj_res 
 
 #[inline(always)]
 unsafe fn mt_ref_val<'a>(r: *mut lean_object) -> &'a AtomicPtr<lean_object> {
+    // SAFETY: O1: `r` is a live ref cell (the caller's contract), whose value slot is aligned for
+    // an atomic pointer and lives as long as the borrow the callers hold.
     unsafe { AtomicPtr::from_ptr(&raw mut (*lean_to_ref(r)).m_value) }
 }
 
 /// Refs created during initialization are persistent and may be shared between threads.
 #[inline(always)]
 unsafe fn ref_maybe_mt(r: b_lean_obj_arg) -> bool {
+    // SAFETY: O1: `r` is a live ref cell (the caller's contract).
     unsafe { lean_is_mt(r) || lean_is_persistent(r) }
 }
 
@@ -1037,6 +1127,9 @@ const MT_SPINS: u32 = 1024;
 
 #[abi]
 pub unsafe extern "C-unwind" fn lean_st_ref_get(r: b_lean_obj_arg) -> lean_obj_res {
+    // SAFETY: O1, O3: a ref shared between threads is read by taking its value out of the slot
+    // (so no other thread frees it meanwhile), counting a new reference and putting it back; a
+    // thread-local ref is read in place.
     unsafe {
         if ref_maybe_mt(r) {
             // owning the slot's reference while counting a new one: another thread could otherwise
@@ -1056,6 +1149,8 @@ pub unsafe extern "C-unwind" fn lean_st_ref_get(r: b_lean_obj_arg) -> lean_obj_r
 
 #[abi]
 pub unsafe extern "C-unwind" fn lean_st_ref_take(r: b_lean_obj_arg) -> lean_obj_res {
+    // SAFETY: O1, O2: the slot's reference moves to the caller, leaving the slot null (taken out
+    // atomically when the ref is shared between threads).
     unsafe {
         if ref_maybe_mt(r) {
             mt_take(mt_ref_val(r))
@@ -1072,6 +1167,8 @@ pub unsafe extern "C-unwind" fn lean_st_ref_put(
     r: b_lean_obj_arg,
     a: lean_obj_arg,
 ) -> lean_obj_res {
+    // SAFETY: O1, O2, O3: the owned `a` goes into the slot (marked multi-threaded first when the
+    // ref is shared); the old value of a thread-local ref is released.
     unsafe {
         if ref_maybe_mt(r) {
             lean_mark_mt(a);
@@ -1092,6 +1189,9 @@ pub unsafe extern "C-unwind" fn lean_st_ref_swap(
     r: b_lean_obj_arg,
     a: lean_obj_arg,
 ) -> lean_obj_res {
+    // SAFETY: O1, O2, O3: the owned `a` replaces the slot's value, whose reference moves to the
+    // caller (atomically, waiting while another thread has the value out, when the ref is
+    // shared).
     unsafe {
         if ref_maybe_mt(r) {
             lean_mark_mt(a);
@@ -1110,7 +1210,7 @@ pub unsafe extern "C-unwind" fn lean_st_ref_swap(
         } else {
             let old = (*lean_to_ref(r)).m_value;
             if old.is_null() {
-                lean_internal_panic(c"null reference read".as_ptr());
+                internal_panic(b"null reference read");
             }
             (*lean_to_ref(r)).m_value = a;
             old
@@ -1125,12 +1225,14 @@ pub extern "C-unwind" fn lean_st_ref_ptr_eq(r1: b_lean_obj_arg, r2: b_lean_obj_a
 
 #[abi]
 pub unsafe extern "C-unwind" fn lean_runtime_mark_multi_threaded(a: lean_obj_arg) -> lean_obj_res {
+    // SAFETY: O2: the owned `a` is marked, then returned owned.
     unsafe { lean_mark_mt(a) };
     a
 }
 
 #[abi]
 pub unsafe extern "C-unwind" fn lean_runtime_mark_persistent(a: lean_obj_arg) -> lean_obj_res {
+    // SAFETY: O2: the owned `a` is marked, then returned owned.
     unsafe { lean_mark_persistent(a) };
     a
 }
