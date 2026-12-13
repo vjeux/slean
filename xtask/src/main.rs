@@ -12,6 +12,7 @@ mod calls_usage;
 mod cdn;
 mod ci_watch;
 mod closure_audit;
+mod compiler_book;
 mod compiler_diff;
 mod core_selftest;
 mod corpus;
@@ -98,6 +99,7 @@ fn usage() -> String {
     let tasks = [
         lean_build::USAGE,
         lean_patches::USAGE,
+        compiler_book::USAGE,
         compiler_diff::USAGE,
         export_diff::USAGE,
         lint_exceptions::USAGE,
@@ -194,6 +196,7 @@ fn main() {
         Some("lean-deps") => lean_build::deps(args),
         Some("lean-build") => lean_build::build(args),
         Some("lean-patches-check") => lean_patches::run(args),
+        Some("compiler-book") => compiler_book::run(args),
         Some("compiler-diff") => compiler_diff::run(args),
         Some("export-diff") => export_diff::run_cmd(args),
         Some("port-sigs") => lean_patches::port_sigs(args),

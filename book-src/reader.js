@@ -1,0 +1,72 @@
+// Each physical folio also carries detachable leaves. Navigation never needs
+// a network fetch, even when the containing frame has a different base URL.
+const main = document.getElementById('reader');
+const leaf = main.querySelector('article');
+const pages = new Map([leaf,...document.querySelector('#leaves').content.querySelectorAll('article')].map(a=>[a.dataset.chapter,a]));
+const anchors = new Map();
+for (const [slug,a] of pages) for (const el of a.querySelectorAll('[id]')) anchors.set(el.id,slug);
+let current=leaf.dataset.chapter;
+const stageNotes={
+  syntax:['Syntax',2,'Read <code>n + 1</code> as a tree with two operands and an operator. At this point <code>+</code> has a position and a precedence, but no chosen implementation.'],
+  elaboration:['Elaboration',4,'Resolve <code>n</code>, determine that the result is a natural number, and supply the missing arguments of addition. The product is a core expression, not a syntax tree.'],
+  search:['Proof search',5,'Elaboration asks for an addition instance; a tactic may also ask for a proof. Search returns candidate terms to the elaborator, not permissions to extend the logic.'],
+  environment:['Environments and imports',3,'An earlier module contributes the declaration of <code>Nat.add</code> and the instance that selects it. Imported extensions can even change how the next command is parsed.'],
+  kernel:['Kernel checking',6,'The checker compares the type of the reflexivity proof with <code>bump 0 = 1</code>. Unfolding and computation, not a test run, make the endpoints equal.'],
+  execution:['Compilation and execution',7,'Keep the computational content of <code>bump</code>, erase proof-only material, and lower operations to a calling convention. An interpreter or a native backend can now run the function.'],
+  storage:['Artifacts',8,'Record declarations and shared objects so another file can import them. A portable store names an object by an ID; a local region can make it available through ordinary memory loads.'],
+  objects:['Objects in memory',1,'Syntax, terms and environments are graphs of values. A uniquely owned object can often be updated in place; a shared one must preserve the old contents for its other reader.'],
+  workbench:['Whole-project tooling',9,'Lake orders module jobs. The editor retains command states; independent proof candidates can extend a shared import environment without inheriting one another’s declarations.']
+};
+const fileFor = slug=>slug==='introduction'?'index.html':`${slug}.html`;
+const fromFile = name=>name==='index.html'?'introduction':name.endsWith('.html')?name.slice(0,-5):null;
+const inSrcdoc = location.protocol==='about:' || location.protocol==='blob:' || location.protocol==='data:';
+function decode(s){try{return decodeURIComponent(s)}catch{return s}}
+function closeMenu(){document.querySelector('#contents').classList.remove('open');document.querySelector('#menu-button').setAttribute('aria-expanded','false');}
+function show(slug, anchor, focus, scroll=true){
+  const a=pages.get(slug); if(!a)return;
+  prepare(a);
+  closeMenu();
+  if(current!==slug){main.replaceChildren(a);current=slug;}
+  for(const link of document.querySelectorAll('#contents [data-chapter]')){
+    if(link.dataset.chapter===slug)link.setAttribute('aria-current','page');else link.removeAttribute('aria-current');
+  }
+  const sec=document.querySelector('#section-nav');sec.replaceChildren();
+  for(const h of a.querySelectorAll('h2[id]')){const l=document.createElement('a');l.textContent=h.textContent;l.href=`${fileFor(slug)}#${h.id}`;if(h.id===anchor)l.setAttribute('aria-current','location');sec.append(l);}
+  document.title=`${a.querySelector('h1').textContent} · The slean compiler book`;
+  const target=anchor?(document.getElementById(anchor)||a.querySelector('h1')):a.querySelector('h1');
+  if(focus){if(!target.hasAttribute('tabindex'))target.tabIndex=-1;target.focus({preventScroll:true});}
+  if(scroll){if(anchor)target.scrollIntoView({block:'start'});else window.scrollTo(0,0);}
+}
+function follow(slug,anchor,focus=true){
+  if(!pages.has(slug))return;
+  // A fragment on about:srcdoc can resolve against its embedder, replacing
+  // the document. Switch leaves synchronously; don't touch the host's URL.
+  if(!inSrcdoc){const hash='#'+encodeURIComponent(anchor||slug);if(location.hash!==hash){try{history.pushState(null,'',hash);}catch{location.hash=hash;}}}
+  show(slug,anchor,focus);
+}
+function readAddress(initial=false){const h=decode(location.hash.slice(1)); if(pages.has(h)){show(h,'',!initial);return;}if(anchors.has(h)){show(anchors.get(h),h,!initial);return;}show(document.body.dataset.start,'',!initial,!initial);}
+function renderPlate(f,s,m){const name=f.dataset.figure,def=plates.get(name);if(!def)return;const mode=def.modes[m];const step=mode.steps[s];f.dataset.step=String(s);f.dataset.mode=String(m);
+  f.querySelector('.diagram').innerHTML=svgFor(def,s,m);
+  const readout=f.querySelector('.plate-readout');readout.querySelector('strong').textContent=step[0];readout.querySelector('p').textContent=step[1];readout.querySelector('.progress').textContent=`Step ${s+1} of ${mode.steps.length}`;
+  f.querySelector('[data-act=step]').disabled=s===mode.steps.length-1;f.querySelector('[data-act=reset]').disabled=s===0;f.querySelector('[data-act=compare]').value=String(m);
+  const ol=f.querySelector('.transcript ol');ol.replaceChildren();for(const [t,n] of mode.steps){const li=document.createElement('li'),b=document.createElement('b');b.textContent=t+'. ';li.append(b,document.createTextNode(n));ol.append(li);}
+}
+function prepare(a){for(const f of a.querySelectorAll('.plate[data-figure]:not([data-figure=pipeline])')){if(f.dataset.ready)continue;const def=plates.get(f.dataset.figure);if(!def)throw Error(`Missing plate ${f.dataset.figure}`);const controls=document.querySelector('#plate-controls').content.cloneNode(true);const select=controls.querySelector('select');select.replaceChildren();def.modes.forEach((mode,i)=>select.add(new Option(mode.name,String(i))));f.querySelector('.plate-controls').append(controls);renderPlate(f,0,0);f.dataset.ready='true';}}
+window.addEventListener('click',e=>{
+  if(e.defaultPrevented||e.button!==0||e.metaKey||e.ctrlKey||e.altKey||e.shiftKey)return;
+  const el=e.target instanceof Element?e.target:null;if(!el)return;
+  if(el.closest('#menu-button')){const btn=document.querySelector('#menu-button');const isOpen=document.querySelector('#contents').classList.toggle('open');btn.setAttribute('aria-expanded',String(isOpen));return;}
+  const station=el.closest('[data-station]');if(station){const fig=station.closest('figure');fig.querySelectorAll('[data-station]').forEach(b=>b.setAttribute('aria-pressed',String(b===station)));const slug=station.dataset.station,[label,num,note]=stageNotes[slug];const info=fig.querySelector('.map-info');info.querySelector('.map-kicker').textContent='Selected stage · '+label;info.querySelector('p').innerHTML=note;info.querySelector('a').setAttribute('href',fileFor(slug));info.querySelector('a').textContent=`Read chapter ${num} →`;return;}
+  const action=el.closest('button[data-act]');if(action){const f=action.closest('[data-figure]'),m=+f.dataset.mode;renderPlate(f,action.dataset.act==='reset'?0:Math.min(+f.dataset.step+1,plates.get(f.dataset.figure).modes[m].steps.length-1),m);return;}
+  const link=el.closest('a[href]');if(!link){if(!el.closest('#contents'))closeMenu();return;}
+  const raw=link.getAttribute('href'),[file,frag='']=raw.split('#');const id=decode(frag),slug=file?fromFile(file):(anchors.get(id)||current);
+  if(!pages.has(slug))return;
+  // Real multi-page URLs and browser history on a static host. Inside an
+  // embed use the included leaves: a relative URL may name the host instead.
+  if(!inSrcdoc && window.self===window.top)return;
+  e.preventDefault();if(id==='reader'){closeMenu();main.focus();main.scrollIntoView();return;}follow(slug,id);
+},true);
+window.addEventListener('change',e=>{if(e.target.matches?.('select[data-act=compare]'))renderPlate(e.target.closest('figure'),0,+e.target.value)});
+window.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.querySelector('#contents').classList.contains('open')){closeMenu();document.querySelector('#menu-button').focus();}});
+window.addEventListener('hashchange',()=>readAddress());window.addEventListener('popstate',()=>readAddress());
+readAddress(true);

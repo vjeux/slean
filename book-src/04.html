@@ -1,0 +1,45 @@
+<p>Which addition does <code>+</code> call? What type does <code>1</code> have? The programmer did not say, but the kernel needs a term in which both questions have answers. Finding that term is <em>elaboration</em>. Here the result type and the type of one operand go a long way:</p>
+
+<pre><code>def bump (n : Nat) : Nat := n + 1
+theorem bump_zero : bump 0 = 1 := rfl</code></pre>
+
+<h2>Read the type in both directions</h2>
+<p>Start inside <code>bump</code>. Looking up <code>n</code> in the local context gives <code>Nat</code>: information flows up from a leaf. Reading the declaration gives an <em>expected type</em> of <code>Nat</code> for the body: information flows down from its use. The distinction matters even for an empty list. Inferring the element type by inspecting the elements of <code>[]</code> gets you nowhere. Checking <code>[]</code> against <code>List Bool</code> tells you which empty list to construct. Lean uses both directions rather than requiring every leaf to stand on its own.</p>
+
+<p>Addition is a method, <code>HAdd.hAdd</code>, with separate types for its left argument, right argument and result. The numeral is a call to <code>OfNat.ofNat</code>. Imagine labeling the three unknown types <code>?A</code>, <code>?B</code> and <code>?C</code>. The left argument imposes <code>?A = Nat</code>; the result must agree with <code>Nat</code>; the right argument needs a way to make a one at <code>?B</code>. These are constraints, not three independent guesses. In particular the result annotation alone doesn't imply that both operands are natural numbers. In this environment the constraints and instance synthesis produce the following body (universe arguments omitted):</p>
+
+<pre><code>@HAdd.hAdd Nat Nat Nat (@instHAdd Nat instAddNat) n
+  (@OfNat.ofNat Nat 1 (instOfNatNat 1))</code></pre>
+
+<p>The <code>@</code> exposes arguments that Lean normally supplies. The two instance arguments are values implementing operations, not instructions to look up a method at run time. Changing which instances are available can change the term constructed. The kernel receives the choice, not the overload set.</p>
+
+<p>No source language needs to infer all this. Requiring the fully explicit method call makes checking local and errors easier to place, at a substantial cost to the reader. A language with ordinary type variables might collect equations for a whole expression and solve them at the end. In Lean, a later constraint may need a type computed by an earlier argument, and that computation may itself be blocked on a hole. Carrying an expected type into a subterm and resuming blocked work lets inference exploit information while it is available.</p>
+
+<h2>What an unknown is allowed to become</h2>
+<p>A <em>metavariable</em> is a hole owned by the elaborator. It has a type, a record of the local variables available where it was created, and a place for an eventual assignment. Unification tries to make two expressions agree by assigning eligible holes. Compare <code>List ?A</code> with <code>List Nat</code>: the heads agree, so compare their arguments and record <code>?A := Nat</code>. Every occurrence of that hole now stands for the same type. The comparison has changed the elaborator's state, not the definition of <code>List</code>.</p>
+
+<!--figure:unify-->
+
+<p>Two tempting assignments have to fail for different reasons. If <code>?v : Nat</code> was created outside the binder for <code>n</code>, assigning <code>?v := n</code> would let a local name escape. Even though the types match, the scope check says no. If <code>?A</code> is a type, assigning <code>?A := List ?A</code> would make looking up its value expand forever. The <em>occurs check</em> follows other assignments too: an indirect cycle is still a cycle. slean's check skips expressions marked as containing no expression metavariables and remembers nodes already visited. Two references to one shared subtree need not buy two traversals.</p>
+
+<p>“Not yet” is different from “no.” An instance request for a numeral can be stuck because its target type is still a hole. Lean can postpone the request, learn the type from another argument, then retry. Backtracking solves a different problem: a candidate can make an assignment and then fail on a later requirement. For example, a candidate with result type <code>?A × ?A</code> cannot serve a request for <code>Nat × Bool</code>. Choosing <code>Nat</code> for the first component only exposes the mismatch at the second. Trying the next candidate in that altered context would let a rejected guess constrain the answer. Lean and slean keep branch-local metavariable state for this reason. Neither promises to solve arbitrary equations between unknown functions; a stuck obligation may ultimately require an annotation.</p>
+
+<h2>Reduce only what the comparison asks for</h2>
+<p>The proof <code>rfl</code> uses reflexivity: the same term equals itself. Its type here can be read as <code>bump 0 = bump 0</code>, whereas the requested type ends in <code>= 1</code>. No theorem about addition bridges the gap. Unfold <code>bump</code>, substitute <code>0</code> for <code>n</code>, and the chosen natural-number operations compute one. The two right-hand sides are <em>definitionally equal</em>. In contrast, <code>0 + n = n</code> for an unknown <code>n</code> is true but not settled this way: natural-number addition recurses on its second argument.</p>
+
+<!--figure:whnf-->
+
+<p>Put two computations in a pair: <code>(bump 0, bump (bump 0))</code>. Its <em>weak head normal form</em> (WHNF) is already that pair: the outer constructor is visible. Ask for WHNF of its first projection instead and the answer is <code>1</code>; nobody needed the second field. Eagerly reducing both fields to normal form would give <code>(1, 2)</code>, answering a question the projection never asked. WHNF is not itself an equality test: two pairs with the same constructor can still have different fields. Comparison can descend into fields as needed.</p>
+
+<p>Which definitions may be opened is the meta algorithm's <em>transparency</em> setting. At ordinary default transparency, meta-level WHNF of <code>bump 0</code> is <code>1</code>; at reducible-only transparency the ordinary <code>def bump</code> stays folded, so the answer is <code>bump 0</code>. The setting limits what this call will discover, not what arithmetic means. Stock Lean and slean's meta layer work on expressions with these policies, assignments and postponed constraints. Even a cached comparison must respect the configuration and what is known about the holes.</p>
+
+<h2>Finding a term is not checking it</h2>
+<p>The kernel checks the finished declaration; it does not infer a missing addition instance. Stock Lean's kernel reduces by substituting expressions. slean's standalone checker instead uses <em>normalization by evaluation</em> (NbE): a function value pairs a body with an environment, so applying it extends that environment instead of copying an argument into the body. The checker shares values and compares them on demand; it need not print or even build two full normal forms. WHNF says <em>how far</em> to reduce; NbE says <em>what to compute with</em>. They are not opposites. slean can also select this checker when adding a declaration, with fallback on a decline. That switch changes the checker, not the unifier that filled in <code>bump</code>.</p>
+
+<details class="sources"><summary>Source notes</summary>
+<ul>
+<li>Expected arguments and pending work: <code>crates/slean-elab/src/app.rs</code> (<code>ensure_arg_type</code>); <code>crates/slean-elab/src/synthetic_m_vars.rs</code> (<code>synthesize_synthetic_mvars_loop</code>, <code>resume_postponed</code>). Use <code>set_option pp.all true in #print bump</code> to inspect the instance arguments.</li>
+<li>Assignment, scope and cycles: <code>crates/slean-meta/src/expr_def_eq.rs</code> (<code>check_assignment</code>, <code>occurs_check</code>, <code>is_def_eq_app_fallback</code>). Reduction and transparency: <code>crates/slean-meta/src/whnf.rs</code> (<code>whnf_imp</code>) and <code>crates/slean-meta/src/get_unfoldable_const.rs</code> (<code>can_unfold_default_env</code>); cache policy in <code>specs/027-meta-core/spec.md</code>, FR2.</li>
+<li>Checker boundary: <code>crates/slean-kernel/src/nbe/mod.rs</code> (<code>Worker</code>), <code>crates/slean-kernel-lean/src/nbe_bridge.rs</code> and <code>specs/014-fast-kernel/spec.md</code>, FR6 and FR15.</li>
+</ul>
+</details>
