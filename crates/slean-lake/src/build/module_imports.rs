@@ -2186,6 +2186,11 @@ fn cache_output_artifacts_in(
     use_local: bool,
     postpones: bool,
 ) -> Result<Obj, crate::util::elog::Failed> {
+    // spec 038 FR2: a module held natively is not put in the artifact cache (its files are one
+    // `.slean`); its artifacts are computed as without the cache.
+    if crate::build::native_slean::held(m).is_some() {
+        return compute_artifacts_in(jm, m, is_module, postpones);
+    }
     use crate::config::module as md;
     let cache = jm.lake_cache();
     let save = |jm: &mut crate::build::job_m::JobM<'_>,
@@ -2460,6 +2465,9 @@ fn compute_artifacts_in(
     skip_ir: bool,
 ) -> Result<Obj, crate::util::elog::Failed> {
     use crate::config::module as md;
+    if let Some((held, name, dirs)) = crate::build::native_slean::held(m) {
+        return native_artifacts_in(jm, m, is_module, skip_ir, &held, &name, &dirs);
+    }
     let comp = |jm: &mut crate::build::job_m::JobM<'_>,
                 f: lean_types::init::system::file_path::FilePath,
                 ext: &str| {
@@ -4968,4 +4976,95 @@ pub fn prepare_lean_command(
         );
         eresult(0, j, log)
     })
+}
+
+/// spec 038 FR2: `Module.computeArtifacts` for a module held natively at `held`: its parts'
+/// artifacts name that file, each with its part's hash (the `.olean` file's bytes', so traces are
+/// Lake's), and its `.ilean`, C, bitcode and archive files are computed as Lake computes them.
+fn native_artifacts_in(
+    jm: &mut crate::build::job_m::JobM<'_>,
+    m: &Obj,
+    is_module: bool,
+    skip_ir: bool,
+    held: &slean_build::lake::slean_files::Held,
+    name: &str,
+    dirs: &[std::path::PathBuf],
+) -> Result<Obj, crate::util::elog::Failed> {
+    use crate::config::module as md;
+    let parts = match crate::build::native_slean::part_hashes(m, held, name, dirs) {
+        Ok(p) => p,
+        Err(e) => return Err(jm.log.error(&e)),
+    };
+    let file = crate::build::native_slean::held_file(held);
+    let mtime = crate::build::trace::get_file_m_time(&file).map_or_else(
+        |_| crate::build::trace::mtime_zero(),
+        lean_obj::Value::into_obj,
+    );
+    let part = |jm: &mut crate::build::job_m::JobM<'_>,
+                suffix: &str|
+     -> Result<Obj, crate::util::elog::Failed> {
+        let Some(&h) = parts.get(suffix) else {
+            return Err(jm.log.error(&format!(
+                "{}: {name} has no {suffix} part",
+                held.path().display()
+            )));
+        };
+        let descr = crate::config::artifact::artifact_with_ext(h, LString::new(&suffix[1..]));
+        Ok(crate::build::common::artifact(
+            descr,
+            file.clone(),
+            file.to_string().clone(),
+            mtime.clone(),
+        ))
+    };
+    let opt = |jm: &mut crate::build::job_m::JobM<'_>,
+               c: bool,
+               suffix: &str|
+     -> Result<Obj, crate::util::elog::Failed> {
+        if c {
+            Ok(LOption::some(part(jm, suffix)?).into_obj())
+        } else {
+            Ok(Obj::boxed(0))
+        }
+    };
+    let file_opt = |jm: &mut crate::build::job_m::JobM<'_>,
+                    c: bool,
+                    f: lean_types::init::system::file_path::FilePath,
+                    ext: &str|
+     -> Result<Obj, crate::util::elog::Failed> {
+        if c {
+            Ok(LOption::some(crate::build::common::compute_artifact_in(
+                jm,
+                &f,
+                &LString::new(ext),
+                false,
+            )?)
+            .into_obj())
+        } else {
+            Ok(Obj::boxed(0))
+        }
+    };
+    let olean = part(jm, ".olean")?;
+    let server = opt(jm, is_module, ".olean.server")?;
+    let private = opt(jm, is_module, ".olean.private")?;
+    let ilean = crate::build::common::compute_artifact_in(
+        jm,
+        &md::ilean_file(m.clone()),
+        &LString::new("ilean"),
+        false,
+    )?;
+    let ir_sig = opt(jm, is_module && !skip_ir, ".ir.sig")?;
+    let ir = opt(jm, is_module && !skip_ir, ".ir")?;
+    let c = file_opt(jm, !(is_module && skip_ir), md::c_file(m.clone()), "c")?;
+    let bc = file_opt(jm, has_llvm(), md::module_bc_file(m.clone()), "bc")?;
+    let ltar_file = md::module_ltar_file(m.clone());
+    let has_ltar = lean_calls::init::system::io::path_exists(&ltar_file);
+    let ltar = file_opt(jm, has_ltar, ltar_file, "ltar")?;
+    Ok(Obj::new_ctor(
+        0,
+        [olean, server, private, ilean, ir_sig, ir, c, bc, ltar],
+        1,
+    )
+    .u8(0, u8::from(is_module))
+    .finish())
 }

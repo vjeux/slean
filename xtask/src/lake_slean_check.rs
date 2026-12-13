@@ -19,7 +19,9 @@ pub const USAGE: &str = "  lake-slean-check [--slean BIN]
       code, messages, built and replayed modules), write the same traces (each module's depHash and
       part hashes; its content id beside them), replay everything when nothing changed, and
       rebuild after an edit what the `.olean` build rebuilds (a proof-only edit stops at the public
-      part); with SLEAN_OLEAN=1 as well, `.olean` files. BIN is a slean toolchain's lake (default
+      part); with SLEAN_OLEAN=1 as well, `.olean` files; and Lake's own build (a workspace that
+      goes to it) must write `.slean` files too, report and trace as with `.olean` files, and find
+      them built (a no-op, `--no-build`). BIN is a slean toolchain's lake (default
       target/slean-toolchain/bin/lake).
 ";
 
@@ -130,11 +132,12 @@ fn traces(dir: &Path) -> Result<Vec<(String, String, Option<String>)>, String> {
     Ok(out)
 }
 
-/// What a build reports that must match: its exit code, and its output's lines with the
+/// What a build reports that must match: its exit code, and its output's lines with the fixture's
 /// workspace's directory as `<ws>`, job numbers and durations cut, sorted (independent jobs finish in any
 /// order).
 fn comparable(o: &Outcome, ws: &Path) -> (i32, Vec<String>) {
-    let ws = ws.to_string_lossy();
+    // The fixture's directory (the workspace's and its dependency's parent).
+    let ws = ws.parent().unwrap_or(ws).to_string_lossy();
     let mut lines: Vec<String> = format!("{}{}", o.out, o.err)
         .replace(ws.as_ref(), "<ws>")
         .lines()
@@ -294,6 +297,43 @@ pub fn run(args: &Args) -> Result<(), String> {
         "SLEAN_OLEAN=1: .olean files",
         c1.code == 0 && cs.is_empty() && co.len() == 4,
         format!("{}{}\n.slean: {cs:?}\n.olean: {co:?}", c1.out, c1.err),
+    );
+    // 7. Lake's own build (a workspace whose path dependency has no manifest goes to it), natively.
+    let lake_ws = fixture(&scratch.join("lake-native"))?;
+    let lake_olean_ws = fixture(&scratch.join("lake-olean"))?;
+    let l1 = run_in(&lake_ws, &lake, &["build"], &native_env)?;
+    let l2 = run_in(&lake_olean_ws, &lake, &["build"], &olean_env)?;
+    let (mut ls, mut lo) = (Vec::new(), Vec::new());
+    for dir in [lake_ws.join(".lake"), scratch.join("lake-native/bar/.lake")] {
+        files_with(&dir, "slean", &mut ls);
+        files_with(&dir, "olean", &mut lo);
+    }
+    let same_traces =
+        strip(&traces(&lake_ws.join(".lake"))?) == strip(&traces(&lake_olean_ws.join(".lake"))?);
+    step(
+        7,
+        "Lake's own build: .slean files, as with .olean",
+        l1.code == 0
+            && comparable(&l1, &lake_ws) == comparable(&l2, &lake_olean_ws)
+            && ls.len() == 5
+            && lo.is_empty()
+            && same_traces,
+        format!(
+            "native:\n{}{}\n.olean:\n{}{}\n.slean: {ls:?}\n.olean: {lo:?}\nsame traces: {same_traces}",
+            l1.out, l1.err, l2.out, l2.err
+        ),
+    );
+    // 8. ... and its no-op, and `--no-build`, find them built.
+    let l3 = run_in(&lake_ws, &lake, &["build"], &native_env)?;
+    let l4 = run_in(&lake_ws, &lake, &["build", "--no-build"], &native_env)?;
+    step(
+        8,
+        "Lake's own build: no-op and --no-build",
+        l3.code == 0 && count(&l3, "Built") == 0 && l4.code == 0,
+        format!(
+            "no-op:\n{}{}\n--no-build:\n{}{}",
+            l3.out, l3.err, l4.out, l4.err
+        ),
     );
     if failures.is_empty() {
         Ok(())

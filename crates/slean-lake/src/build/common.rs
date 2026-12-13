@@ -547,7 +547,7 @@ fn set_read_only(file: &FilePath, exe: bool) -> Result<(), IoError> {
     chmod(file, (f << 6) | (f << 3) | f).map(|_| ())
 }
 
-fn artifact(descr: Obj, p: FilePath, name: LString, mtime: Obj) -> Obj {
+pub(crate) fn artifact(descr: Obj, p: FilePath, name: LString, mtime: Obj) -> Obj {
     Obj::new_ctor(0, [descr, p.into_obj(), name.into_obj(), mtime], 0).finish()
 }
 

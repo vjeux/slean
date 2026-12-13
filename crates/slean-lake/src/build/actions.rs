@@ -356,7 +356,21 @@ pub fn compile_lean_module(
             }
             Ok::<(), Failed>(())
         };
-        out_arg(log, &mut args, 1, "-o")?;
+        // spec 038 FR2: in native mode `lean` writes the module as its own `.slean` (all its parts),
+        // in place of the `.olean` files, which are removed (`lean` reads a module's own `.slean`
+        // only when its `.olean` does not exist).
+        match art(1) {
+            Some(o) if crate::build::native_slean::enabled() => {
+                for f in crate::build::native_slean::olean_files(&o) {
+                    let _ = std::fs::remove_file(f);
+                }
+                let out = crate::build::native_slean::output_file(&o);
+                create_parent_dirs(log, &out)?;
+                args.push("-o".to_string());
+                args.push(s(&out));
+            }
+            _ => out_arg(log, &mut args, 1, "-o")?,
+        }
         out_arg(log, &mut args, 4, "-i")?;
         let sc = setup.as_obj().ctor().expect("a ModuleSetup");
         let is_module = sc.u8(0) != 0;

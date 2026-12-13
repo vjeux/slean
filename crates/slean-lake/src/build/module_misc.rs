@@ -35,6 +35,10 @@ fn exists(p: &FilePath) -> bool {
 /// `Lake.Module.checkArtifactsExist self isModule skipIR`: whether every artifact the build
 /// produces is on disk (the IR and C ones only unless `skipIR`).
 pub fn check_artifacts_exist(m: Obj, is_module: bool, skip_ir: bool) -> bool {
+    // spec 038 FR2: a module held natively has its parts in its `.slean` (or a store).
+    if crate::build::native_slean::held(&m).is_some() {
+        return exists(&md::ilean_file(m.clone())) && (skip_ir || exists(&md::c_file(m.clone())));
+    }
     if !exists(&md::olean_file(m.clone())) || !exists(&md::ilean_file(m.clone())) {
         return false;
     }
@@ -107,6 +111,17 @@ fn later(a: SystemTime, b: SystemTime) -> SystemTime {
 }
 
 fn artifacts_m_time(m: &Obj, is_module: bool, skip_ir: bool) -> Result<SystemTime, IoError> {
+    // spec 038 FR2: a module held natively: its `.slean` (or store), `.ilean` and C file.
+    if let Some((held, _, _)) = crate::build::native_slean::held(m) {
+        let mut t = later(
+            mtime(md::ilean_file(m.clone()))?,
+            mtime(crate::build::native_slean::held_file(&held))?,
+        );
+        if !skip_ir {
+            t = later(t, mtime(md::c_file(m.clone()))?);
+        }
+        return Ok(t);
+    }
     let olean = mtime(md::olean_file(m.clone()))?;
     let mut t = later(mtime(md::ilean_file(m.clone()))?, olean);
     if has_llvm() {

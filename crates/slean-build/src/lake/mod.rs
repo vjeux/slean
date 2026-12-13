@@ -11,6 +11,7 @@ pub mod header;
 pub mod lean_json;
 pub mod native;
 pub mod offer;
+pub mod slean_files;
 pub mod toml;
 pub mod trace;
 pub mod workspace;
