@@ -40,7 +40,7 @@ struct OracleArgs {
     #[arg(long)]
     canary: bool,
     /// Don't write `<corpus>-latest.json` (runs that are not the corpus's latest state, such as
-    /// `--rust-bisect`'s).
+    /// `xtask corpus bisect`'s).
     #[arg(long)]
     no_latest: bool,
     /// Skip items whose id contains one of these substrings.
@@ -65,15 +65,6 @@ struct OracleArgs {
     /// selection.
     #[arg(long)]
     full_corpus: bool,
-    /// A debugging tool, not part of the gate: with --landing-gate, also run check mode on these
-    /// ported modules (comma-separated; SLEAN_RUST_CHECK) over the tests coverage selects for them,
-    /// within --gate-budget.
-    #[arg(long)]
-    gate_check: Option<String>,
-    /// The landing gate's check pass stops after this many seconds of wall time and passes on
-    /// what it checked (spec 004 FR2).
-    #[arg(long, default_value_t = 300)]
-    gate_budget: u64,
     /// Only the tests that reach these Lean modules (comma-separated; a trailing `*` matches a
     /// prefix), from the coverage index that `cargo xtask oracle coverage` builds.
     #[arg(long)]
@@ -104,23 +95,6 @@ struct OracleArgs {
     /// example. Results are cached per binary and environment.
     #[arg(long)]
     slean_env: Vec<String>,
-    /// Which of slean's Rust ports are switched in (`SLEAN_RUST`): `all`, `none`, a
-    /// comma-separated list of modules, or `each`: one run with every port off, then one per
-    /// port alone, compared with it (the per-module parity check).
-    #[arg(long)]
-    rust: Option<String>,
-    /// Which Rust ports break the selected items (spec 040 FR21): the items failing with every
-    /// port on are rerun with every port off (still failing: not a port), then with groups of
-    /// the switchable ports alone, split down to single modules, then with every port but the
-    /// culprits.
-    #[arg(long)]
-    rust_bisect: bool,
-    /// `--rust-bisect`: how many groups each group splits into (default 8).
-    #[arg(long, default_value_t = 8)]
-    bisect_fanout: usize,
-    /// `--rust-bisect`: how many configurations run at once (default 8), each with -j jobs.
-    #[arg(long, default_value_t = 8)]
-    bisect_parallel: usize,
     /// Keep each compiled module's output files under DIR/<module>/<side>/ (`mathlib-modules`,
     /// `lean-modules`), for a diff of the outputs that differ (spec 040 FR22). Use with a fresh
     /// `--slean-env SLEAN_ORACLE_RUN=<n>`: cached results compile nothing.
@@ -155,11 +129,6 @@ struct OracleArgs {
     /// per-agent porting rate (default: 24 hours ago).
     #[arg(long)]
     rate_since: Option<i64>,
-    /// Run the Lean original and the Rust port of these modules (`all`, or comma-separated
-    /// names) at every call and report every mismatch by module and function
-    /// (`SLEAN_RUST_CHECK`); any mismatch fails the run.
-    #[arg(long)]
-    rust_check: Option<String>,
     /// Only run the reference (and check it against the corpus's own expectations).
     #[arg(long)]
     reference_only: bool,
@@ -290,40 +259,6 @@ pub fn work_dir(explicit: Option<PathBuf>) -> PathBuf {
                 .join(".cache")
                 .join("slean-oracle")
         })
-}
-
-/// Prints what a check log holds and returns its number of mismatches. Fails when slean ran
-/// (`slean_runs` results computed) but no process logged that it ran with the check: a binary
-/// that ignores the switch must not pass as "0 mismatches".
-fn report_checks(log: &Path, slean_runs: usize) -> Result<usize, String> {
-    let c = slean_oracle::porting::read_check_log(log)?;
-    let total: usize = c.mismatches.iter().map(|x| x.2).sum();
-    println!(
-        "\ncross-checks: {} slean process(es) checked, {total} mismatch(es) (log {})",
-        c.processes,
-        log.display()
-    );
-    if c.processes == 0 && slean_runs > 0 {
-        return Err(format!(
-            "no slean process logged a check although slean ran {} item(s): does this binary implement the check switches?",
-            if slean_runs == usize::MAX {
-                "some".to_string()
-            } else {
-                slean_runs.to_string()
-            }
-        ));
-    }
-    if !c.mismatches.is_empty() {
-        println!("\n| module | function | mismatches | first |");
-        println!("|---|---|--:|---|");
-        for (module, function, n, first) in &c.mismatches {
-            println!(
-                "| {module} | {function} | {n} | {} |",
-                first.replace('|', "\\|")
-            );
-        }
-    }
-    Ok(total)
 }
 
 /// One run of a corpus among several (`--images`, `--variant`): its label, the variables added
@@ -490,9 +425,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             "oracle: Lean's tests need a niceness of at most 3 (tests/elab/async_systems_info.lean sets its priority to 3); this process runs at nice {n}: run it without `nice`"
         ));
     }
-    // A --rust-bisect parent runs nothing itself: its configurations run in work directories of
-    // their own (Dec 10: holding the lock here deadlocked them, each waiting for it).
-    let _corpus_lock = if corpus.name().starts_with("lean-tests") && !a.rust_bisect {
+    let _corpus_lock = if corpus.name().starts_with("lean-tests") {
         Some(lock_corpus(&work, corpus.name())?)
     } else {
         None
@@ -513,7 +446,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             None => build_slean()?,
         })
     };
-    let mut env = a
+    let env = a
         .slean_env
         .iter()
         .map(|kv| {
@@ -522,44 +455,6 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
                 .ok_or_else(|| format!("--slean-env {kv:?}: expected KEY=VALUE"))
         })
         .collect::<Result<Vec<_>, _>>()?;
-    // Checks (`--rust-check`, or the same switch set in the shell) log to a
-    // fresh file per run: being part of slean's environment, it also makes the run's slean
-    // results fresh, so that every item is checked (and logged) again. Every checked slean
-    // process logs a first line, so that a run whose processes ignored the switch is caught.
-    let rust_check = a.rust_check.clone().or_else(|| {
-        std::env::var(slean_oracle::slean::RUST_CHECK_ENV)
-            .ok()
-            .filter(|s| !s.is_empty())
-    });
-    // spec 004 FR27: check mode needs a toolchain built with it (`cargo xtask slean --crosscheck`):
-    // a default one would ignore the switch and pass every item unchecked.
-    if rust_check.is_some() || a.gate_check.is_some() {
-        if let Some(tc) = bin
-            .as_ref()
-            .and_then(|b| b.parent())
-            .and_then(|b| b.parent())
-        {
-            crate::util::require_crosscheck(tc, "--rust-check / --gate-check")?;
-        }
-    }
-    let check_log = if rust_check.is_some() {
-        let now = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map(|d| d.as_secs())
-            .unwrap_or(0);
-        let log = work
-            .join("checks")
-            .join(format!("{}-{now}.jsonl", a.corpus));
-        std::fs::create_dir_all(log.parent().unwrap()).map_err(|e| e.to_string())?;
-        let path = log.to_string_lossy().to_string();
-        if let Some(spec) = &rust_check {
-            env.push((slean_oracle::slean::RUST_CHECK_ENV.into(), spec.clone()));
-            env.push((slean_oracle::slean::RUST_CHECK_LOG_ENV.into(), path));
-        }
-        Some(log)
-    } else {
-        None
-    };
     let jobs = a.jobs.unwrap_or_else(|| {
         let n = std::thread::available_parallelism()
             .map(|n| n.get())
@@ -670,7 +565,6 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             c
         })
     };
-    let rust_env = |spec: &str| vec![(slean_oracle::slean::RUST_ENV.to_string(), spec.to_string())];
     // Several runs of the corpus with different slean environments, each compared with the
     // reference and with the first (the baseline): its regressions fail the run.
     let run_passes = |title: &str,
@@ -742,8 +636,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let var = |k: &str, v: &str| (k.to_string(), v.to_string());
     if a.landing_gate {
         let t_gate = std::time::Instant::now();
-        // spec 004 FR2 (DEC-3: throughput first): the whole corpus in plain mode. `--gate-check
-        // MODULES` (a debugging tool) adds check mode on the tests coverage selects for them.
+        // spec 004 FR2 (DEC-3: throughput first): plain mode.
         if bin.is_none() {
             return Err("--landing-gate needs slean (not --reference-only)".into());
         }
@@ -752,8 +645,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         let fast_tier = (corpus.name() == "lean-tests"
             && !a.full_corpus
             && patterns.is_empty()
-            && a.filter.is_empty()
-            && a.gate_check.is_none())
+            && a.filter.is_empty())
         .then(|| {
             crate::fast_gate::tier(&crate::fast_gate::changed_paths(
                 &crate::util::repo_root(),
@@ -832,157 +724,34 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             }
             None => None,
         };
-        let checked: Option<Vec<String>> = match &a.gate_check {
-            Some(g) => Some(slean_oracle::gate::gate_modules(Some(g), &patterns)?),
-            None => None,
+        // spec 004 FR2: the gate's lean-tests pass, in plain mode (check mode went with the
+        // compiled originals, Phase 1B step 4).
+        let ctx = make_ctx(vec![])?;
+        let pass_opts = Options {
+            full: a.full,
+            filter: a.filter.clone(),
+            exclude: a.exclude.clone(),
+            busy_ok: a.busy_ok,
+            affected: fast_selection.clone(),
         };
-        let modules: Vec<String> = checked.clone().unwrap_or_default();
-        // The check pass's tests: chosen after the plain pass, by coverage of the changed modules
-        // per second of their plain run (spec 004 FR2: up to 20 coverage-selected tests).
-        let gate_max = a.affected_max.unwrap_or(20);
-        let select_gate = |costs: &std::collections::BTreeMap<String, f64>| -> Result<(std::collections::BTreeSet<String>, String), String> {
-            let index = slean_oracle::coverage::Index::load(&work)?;
-            let sel = index.select_cheap(&modules, gate_max, costs);
-            if sel.modules.is_empty() {
-                return Err(format!(
-                    "no module of the coverage index matches {}",
-                    modules.join(", ")
-                ));
-            }
-            Ok((
-                sel.tests.clone(),
-                format!(
-                    "the landing gate's check pass: the {} of the {} tests reaching {} with the most coverage per second of their plain run",
-                    sel.tests.len(),
-                    sel.reaching,
-                    sel.modules.join(", ")
-                ),
-            ))
-        };
-        let nonce = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map(|d| d.as_secs())
-            .unwrap_or(0);
-        let logs = work
-            .join("checks")
-            .join(format!("{}-gate-{nonce}", corpus.name()));
-        std::fs::create_dir_all(&logs).map_err(|e| e.to_string())?;
-        let passes = slean_oracle::gate::landing_gate_passes(
-            &logs,
-            checked.as_ref().map(|m| m.join(",")).as_deref(),
+        let r = run::run(&ctx, corpus.as_ref(), &pass_opts, &modes)?;
+        r.write(
+            &work
+                .join("reports")
+                .join(format!("{}-gate-plain.json", corpus.name())),
+        )?;
+        println!("gate plain: {}", r.summary(a.details));
+        let mut reports: Vec<(String, slean_oracle::report::Report)> =
+            vec![("plain".to_string(), r)];
+        let runs: Vec<(String, Vec<Status>)> = reports
+            .iter()
+            .map(|(l, r)| (l.clone(), r.results.iter().map(|x| x.status).collect()))
+            .collect();
+        println!(
+            "\nLanding gate ({}): plain mode, {} items",
+            corpus.name(),
+            runs[0].1.len()
         );
-        let mut reports: Vec<(String, slean_oracle::report::Report)> = vec![];
-        let mut budget_spent = false;
-        for (label, extra, item_logs) in passes {
-            let mut ctx = make_ctx(extra)?;
-            ctx.item_logs = item_logs;
-            let affected = if label == "check" {
-                let costs: std::collections::BTreeMap<String, f64> = reports[0]
-                    .1
-                    .results
-                    .iter()
-                    .filter_map(|x| x.slean_usage.map(|u| (x.id.clone(), u.wall_s)))
-                    .collect();
-                Some(select_gate(&costs)?)
-            } else {
-                fast_selection.clone()
-            };
-            let pass_opts = Options {
-                full: a.full,
-                filter: a.filter.clone(),
-                exclude: a.exclude.clone(),
-                busy_ok: a.busy_ok,
-                affected,
-            };
-            // The check pass runs within a wall-time budget (spec 004 FR2): at the deadline its
-            // processes are stopped and the tests it did not finish are left unchecked.
-            if label == "check" {
-                slean_oracle::process::set_deadline(Some(
-                    std::time::Instant::now() + std::time::Duration::from_secs(a.gate_budget),
-                ));
-            }
-            let r = run::run(&ctx, corpus.as_ref(), &pass_opts, &modes);
-            if label == "check" {
-                budget_spent = slean_oracle::process::deadline()
-                    .is_some_and(|d| std::time::Instant::now() >= d);
-                slean_oracle::process::set_deadline(None);
-            }
-            let r = r?;
-            r.write(
-                &work
-                    .join("reports")
-                    .join(format!("{}-gate-{label}.json", corpus.name())),
-            )?;
-            println!("gate {label}: {}", r.summary(a.details));
-            reports.push((label, r));
-        }
-        // Check mode's per-item logs: a call returning a different result fails its item (spec
-        // 004 FR2); heartbeats are not compared (spec 004 FR11: deferred).
-        let mut unchecked = 0;
-        let (mut over_items, mut other_items, mut under, mut under_total, mut processes) =
-            (0, 0, 0, 0i64, 0);
-        let mut runs: Vec<(String, Vec<Status>)> = vec![];
-        for (label, r) in &reports {
-            let mut statuses = vec![];
-            for x in &r.results {
-                let mut status = x.status;
-                if label == "check" {
-                    let log = logs.join(format!("{}.log", slean_oracle::coverage::item_key(&x.id)));
-                    let text = std::fs::read_to_string(&log).unwrap_or_default();
-                    let c = slean_oracle::gate::read_item_check(&text);
-                    processes += c.processes;
-                    under += c.under;
-                    under_total += c.under_total;
-                    over_items += (!c.over.is_empty()) as usize;
-                    other_items += (!c.other.is_empty()) as usize;
-                    if let Some(why) = slean_oracle::gate::item_check_failure(&c) {
-                        if other_items <= a.details {
-                            println!("gate check: {}: {why} (log {})", x.id, log.display());
-                        }
-                        status = Status::Fail;
-                    } else if budget_spent && x.status == Status::Timeout {
-                        // Stopped by the budget: not checked, not failed.
-                        status = Status::NotRun;
-                        unchecked += 1;
-                    }
-                }
-                statuses.push(status);
-            }
-            runs.push((label.clone(), statuses));
-        }
-        if runs.len() == 1 {
-            println!(
-                "\nLanding gate ({}): plain mode, {} items (check mode: off; `--gate-check MODULES` adds it)",
-                corpus.name(),
-                runs[0].1.len()
-            );
-        } else {
-            println!(
-                "\nLanding gate ({}): plain mode {} items, check mode of {} on {} selected items ({} finished within the {} s budget, {unchecked} stopped unchecked); check mode: {processes} checked process(es), {other_items} item(s) with calls whose results differ{}; logs {}",
-                corpus.name(),
-                runs[0].1.len(),
-                modules.join(", "),
-                runs[1].1.len(),
-                runs[1].1.len() - unchecked,
-                a.gate_budget,
-                if over_items + under > 0 {
-                    format!(
-                        " ({over_items} item(s) with heartbeat overcharges and {under} undercharged call(s), {under_total} in total, reported only)"
-                    )
-                } else {
-                    String::new()
-                },
-                logs.display()
-            );
-            if processes == 0 && !runs[1].1.is_empty() {
-                // A check that did nothing: the corpus's items don't pass the per-item log
-                // variable to slean (spec 040 DEC-3), or check mode never engaged.
-                return Err(format!(
-                    "landing gate: check mode logged no checked process in {}: a check pass that checked nothing fails",
-                    logs.display()
-                ));
-            }
-        }
         // spec 004 FR2: the whole corpus runs; a decline beyond the standing ones fails the gate.
         if corpus.name().starts_with("lean-tests")
             && patterns.is_empty()
@@ -1338,104 +1107,10 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             Ok(())
         };
     }
-    if a.rust_bisect {
-        let Some(b) = &bin else {
-            return Err("--rust-bisect needs slean (not --reference-only)".into());
-        };
-        return crate::rust_bisect::main(
-            &work,
-            corpus.name(),
-            b,
-            &a.filter,
-            jobs,
-            a.bisect_fanout,
-            a.bisect_parallel,
-        );
-    }
-    if a.rust.as_deref() == Some("each") {
-        let Some(b) = &bin else {
-            return Err("--rust each needs slean (not --reference-only)".into());
-        };
-        // Complete ports and partial ones (real entry points in a module not fully ported): each
-        // switches with SLEAN_RUST.
-        let entries = slean_oracle::porting::port_entries(b)?;
-        let label = |m: &str| match entries.iter().find(|e| e.module == m) {
-            Some(e) if !e.ported => format!(
-                "{m} (partial: {} of {} entry points)",
-                e.real.unwrap_or(0),
-                e.required.unwrap_or(0)
-            ),
-            _ => m.to_string(),
-        };
-        let ported = slean_oracle::porting::switchable_modules(b)?;
-        if ported.is_empty() {
-            return Err(format!(
-                "{} reports no Rust ports (`slean --slean-ported`)",
-                b.display()
-            ));
-        }
-        // The baseline: every port switched off.
-        let base = run::run(&make_ctx(rust_env("none"))?, corpus.as_ref(), &opts, &modes)?;
-        base.write(
-            &work
-                .join("reports")
-                .join(format!("{}-rust-none.json", corpus.name())),
-        )?;
-        println!("{}", base.summary(0));
-        let mut table = vec![];
-        let mut total_regressions = 0;
-        for m in &ported {
-            let r = run::run(&make_ctx(rust_env(m))?, corpus.as_ref(), &opts, &modes)?;
-            r.write(
-                &work
-                    .join("reports")
-                    .join(format!("{}-rust-{m}.json", corpus.name())),
-            )?;
-            let reg = r.regressions(&base);
-            total_regressions += reg.len();
-            let count = |s: Status| r.results.iter().filter(|x| x.status == s).count();
-            table.push(format!(
-                "| {} | {} | {} | {} | {} | {} |",
-                label(m),
-                count(Status::Pass),
-                count(Status::Fail),
-                count(Status::Declined),
-                count(Status::Timeout) + count(Status::Error),
-                reg.len()
-            ));
-            for x in reg.iter().take(a.details) {
-                println!("{m}: regression: {x}");
-            }
-        }
-        println!(
-            "\nEach Rust port alone against every port off ({}, {} items):\n",
-            corpus.name(),
-            base.results.len()
-        );
-        println!("| port | pass | fail | declined | timeout/error | regressions |");
-        println!("|---|--:|--:|--:|--:|--:|");
-        for row in table {
-            println!("{row}");
-        }
-        let mut mismatches = 0;
-        if let Some(log) = &check_log {
-            mismatches = report_checks(log, usize::MAX)?;
-        }
-        return if total_regressions > 0 || mismatches > 0 {
-            Err(format!(
-                "{total_regressions} regression(s), {mismatches} cross-check mismatch(es)"
-            ))
-        } else {
-            Ok(())
-        };
-    }
     if let Some(n) = a.repeat {
         let mut failed: std::collections::BTreeMap<String, Vec<String>> = Default::default();
         for i in 0..n {
-            let mut extra = match &a.rust {
-                Some(spec) => rust_env(spec),
-                None => vec![],
-            };
+            let mut extra: Vec<(String, String)> = vec![];
             extra.push((
                 "SLEAN_ORACLE_RUN".to_string(),
                 format!("repeat-{}-{i}", std::process::id()),
@@ -1473,10 +1148,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             ))
         };
     }
-    let ctx = make_ctx(match &a.rust {
-        Some(spec) => rust_env(spec),
-        None => vec![],
-    })?;
+    let ctx = make_ctx(vec![])?;
     let report = run::run(&ctx, corpus.as_ref(), &opts, &modes)?;
     let latest = work
         .join("reports")
@@ -1495,13 +1167,6 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         );
     }
     println!("report: {}", latest.display());
-    if let Some(log) = &check_log {
-        let (_, slean_runs) = ctx.cache.stats("slean");
-        let n = report_checks(log, slean_runs)?;
-        if n > 0 {
-            return Err(format!("{n} cross-check mismatch(es)"));
-        }
-    }
     if let Some(b) = &a.baseline {
         let baseline = Report::read(b)?;
         let reg = report.regressions(&baseline);
