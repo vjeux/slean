@@ -11,6 +11,9 @@ pub const STORE: &str = "slean-core.slean";
 /// The marker a hydrated `lib/lean` holds, written once every file is in place.
 pub const MARKER: &str = ".slean-core-hydrated";
 
+/// The lock the first runs take beside the store, so that one of them hydrates.
+pub const LOCK: &str = ".slean-core.lock";
+
 /// Whether `lib_lean` still has to be hydrated: it holds the store and no marker.
 pub fn pending(lib_lean: &Path) -> bool {
     lib_lean.join(STORE).is_file() && !lib_lean.join(MARKER).exists()
@@ -20,6 +23,20 @@ pub fn pending(lib_lean: &Path) -> bool {
 /// into a directory beside it, moved into place file by file (a file already there is kept),
 /// then marked. A run that races another writes the same bytes, so either order is right.
 pub fn hydrate(lib_lean: &Path) -> Result<bool, String> {
+    if !pending(lib_lean) {
+        return Ok(false);
+    }
+    // The first `lake build` after an install starts many tools at once: one decodes, the others
+    // wait on the lock and then find the marker (perf-daemon).
+    let lock_path = lib_lean.join(LOCK);
+    let lock = std::fs::OpenOptions::new()
+        .create(true)
+        .truncate(false)
+        .write(true)
+        .open(&lock_path)
+        .map_err(|e| format!("{}: {e}", lock_path.display()))?;
+    lock.lock()
+        .map_err(|e| format!("{}: {e}", lock_path.display()))?;
     if !pending(lib_lean) {
         return Ok(false);
     }
@@ -71,8 +88,9 @@ pub fn own_lib_lean() -> Option<PathBuf> {
     Some(exe.parent()?.parent()?.join("lib").join("lean"))
 }
 
-/// Hydrates the running toolchain's Lean core if it has to be (FR8), reporting a failure on
-/// standard error once: run at the start of every tool, it costs one `stat` once hydrated.
+/// Hydrates the running toolchain's Lean core if it has to be (FR8): run at the start of every
+/// tool, it costs one `stat` once hydrated. It writes nothing to standard output or error unless it
+/// fails (the toolchain cannot then find `Init`); what it did goes to `SLEAN_CDN_LOG`.
 pub fn ensure_own() {
     let Some(lib) = own_lib_lean() else {
         return;
@@ -80,10 +98,53 @@ pub fn ensure_own() {
     if !pending(&lib) {
         return;
     }
-    if let Err(e) = hydrate(&lib) {
-        eprintln!(
+    match hydrate(&lib) {
+        Ok(true) => crate::log(&format!(
+            "slean-cdn: wrote the Lean core into {}",
+            lib.display()
+        )),
+        Ok(false) => {}
+        Err(e) => eprintln!(
             "slean: could not write the toolchain's Lean core into {}: {e}",
             lib.display()
+        ),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// spec 035 FR8: a toolchain with the store and no marker is pending; the first run moves the
+    /// hydrated files into `lib/lean`, keeping a file already there; the marker ends it.
+    #[test]
+    fn the_first_run_moves_the_core_into_place() {
+        let d = std::env::temp_dir().join(format!("slean-core-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        let (lib, hyd) = (d.join("lib/lean"), d.join("hydrated"));
+        std::fs::create_dir_all(lib.join("Init")).unwrap();
+        std::fs::create_dir_all(hyd.join("Init")).unwrap();
+        assert!(!pending(&lib), "no store");
+        std::fs::write(lib.join(STORE), b"store").unwrap();
+        assert!(pending(&lib));
+        std::fs::write(lib.join("Init/Core.ilean"), b"ilean").unwrap();
+        std::fs::write(lib.join("Init.olean"), b"kept").unwrap();
+        std::fs::write(hyd.join("Init.olean"), b"new").unwrap();
+        std::fs::write(hyd.join("Init/Core.olean"), b"core").unwrap();
+        move_tree(&hyd, &lib).unwrap();
+        assert_eq!(std::fs::read(lib.join("Init.olean")).unwrap(), b"kept");
+        assert_eq!(std::fs::read(lib.join("Init/Core.olean")).unwrap(), b"core");
+        assert_eq!(
+            std::fs::read(lib.join("Init/Core.ilean")).unwrap(),
+            b"ilean"
         );
+        std::fs::write(lib.join(MARKER), b"").unwrap();
+        assert!(!pending(&lib), "marked");
+        assert_eq!(
+            hydrate(&lib),
+            Ok(false),
+            "a marked toolchain is not hydrated again"
+        );
+        let _ = std::fs::remove_dir_all(d);
     }
 }

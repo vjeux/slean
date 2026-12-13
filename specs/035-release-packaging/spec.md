@@ -17,6 +17,7 @@ Lean users install and switch toolchains through `elan`. slean publishes immutab
 - **FR5 — Reproducible verification before publish.** Before any archive is published, `cargo xtask release verify` MUST unpack the archive into a fresh temporary directory the way `elan` does (stripping the leading directory), run a smoke check (`lean --version`, elaborating a file, `lake --version` and a small `lake build`) with no access to the build tree, and verify its SHA-256 checksum file.
 - **FR6 — Multi-platform assembly.** `cargo xtask release publish` MUST support creating a draft release from one machine (e.g. x86_64 Linux), attaching another platform's archive (e.g. `darwin_aarch64` built on vjeux's MacBook) plus combined `SHA256SUMS`, and publishing the release as latest once all intended platforms are attached.
 - **FR7 — Darwin arm64 support.** slean MUST build, pass smoke and unit tests, and produce a verified `darwin_aarch64` release archive on Apple Silicon macOS without requiring `sudo`.
+- **FR8 — Lean core as a store.** A release MAY carry its Lean core, the module files of `lib/lean` (`.olean`, `.olean.server`, `.olean.private`, `.ir.sig`, `.ir`), as one value-store database, `lib/lean/slean-core.slean` (spec 018 FR13). When it does, the build MUST check, before removing any of those files, that the store hydrates to each of them byte for byte, and the toolchain's first run MUST write them back into `lib/lean` before any tool reads it, keeping files already there.
 
 ## Verification plan
 
@@ -29,6 +30,7 @@ Lean users install and switch toolchains through `elan`. slean publishes immutab
 | FR5 | `xtask release` (verify: the checksum, then the smoke checks in a fresh directory with the build machine's home and checkout hidden under empty mounts) | integration |
 | FR6 | `a_release_assembles_from_two_machines` | unit |
 | FR7 | `xtask release` (verify of the darwin_aarch64 archive on Apple Silicon, its smoke checks under a Seatbelt profile hiding the build machine's home); `seatbelt_profile_hides_all_but_the_verify_directory`; `link_arguments_follow_the_linker`; `gate_links_read_lld_and_ld64_errors`; `word_locks_exclude_each_other`; `the_stack_low_end_is_below_this_frame`; `defined_symbols_are_c_names_in_elf_and_macho` | unit, integration |
+| FR8 | `xtask release` (build with --core-store: the byte-for-byte check; verify: the first run writes the Lean core); `the_first_run_moves_the_core_into_place` | unit, integration |
 
 ## Decision log
 
