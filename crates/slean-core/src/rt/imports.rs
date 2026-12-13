@@ -14,22 +14,68 @@ pub fn core_check_system(m: &mut CoreM<'_>, module: &str) -> CoreResult<()> {
     use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
     static MAX_HEARTBEATS: lean_obj::LeanLazy<Name> =
         lean_obj::LeanLazy::new(|| Name::str(Name::anonymous(), LString::new("maxHeartbeats")));
-    core_check_interrupted(m)?;
-    let max = m.ctx().to_cold().max_heartbeats().clone();
-    core_check_max_heartbeats_core(m, module, MAX_HEARTBEATS.get(), &max)
+    // The context's cold part read once for the token, the limit and the initial count.
+    let over = {
+        let cold = m.ctx().to_cold();
+        if cancel_token_set(cold) {
+            return Err(interrupt_exception());
+        }
+        let max = cold.max_heartbeats();
+        heartbeats_over(cold.init_heartbeats(), max).then(|| max.clone())
+    };
+    match over {
+        Some(max) => throw_max_heartbeat_at(m, module, MAX_HEARTBEATS.get(), &max),
+        None => Ok(()),
+    }
+}
+
+/// Whether the context's cancellation token is set (`IO.CancelToken.isSet`).
+fn cancel_token_set(cold: &lean_types::lean::core_m::Cold) -> bool {
+    use lean_types::lean::core_m::ColdApi as _;
+    cold.cancel_tk_q()
+        .get()
+        .is_some_and(lean_calls::init::system::cancel_token::is_set)
+}
+
+/// `Exception.internal interruptExceptionId`.
+fn interrupt_exception() -> Exception {
+    use lean_types::lean::data::kv_map::{KVMap, KVMapApi as _};
+    use lean_types::lean::exception::ExceptionApi as _;
+    let id = lc::exception::INTERRUPT_EXCEPTION_ID.get().clone();
+    Exception::internal(id, KVMap::mk(lean_types::List::nil()))
+}
+
+/// `checkMaxHeartbeatsCore`'s test: `max != 0` and more than `max` heartbeats since `init`
+/// (`IO.getNumHeartbeats - init`, `Nat` subtraction truncating at 0). The counter is the u64 that
+/// `IO.getNumHeartbeats` converts, read directly; with `init` and `max` scalars the test runs in
+/// u64, otherwise on `Nat`s.
+fn heartbeats_over(init: &Nat, max: &Nat) -> bool {
+    if max.is_zero() {
+        return false;
+    }
+    match (init.to_u64(), max.to_u64()) {
+        (Some(init), Some(max)) => slean_leanobj::abi::heartbeats().saturating_sub(init) > max,
+        _ => Nat::sub(&Nat::from_u64(slean_leanobj::abi::heartbeats()), init) > *max,
+    }
+}
+
+/// `throwMaxHeartbeat (.mkSimple moduleName) optionName max`.
+fn throw_max_heartbeat_at(
+    m: &mut CoreM<'_>,
+    module: &str,
+    option_name: &Name,
+    max: &Nat,
+) -> CoreResult<()> {
+    let mn = Name::str(Name::anonymous(), LString::new(module));
+    lc::core_m::throw_max_heartbeat(m, mn, option_name.clone(), max).map(drop)
 }
 
 /// `Lean.Core.checkInterrupted` (src/Lean/CoreM.lean): the interrupt exception once the
 /// context's cancellation token is set.
 pub fn core_check_interrupted(m: &mut CoreM<'_>) -> CoreResult<()> {
-    use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
-    use lean_types::lean::exception::ExceptionApi as _;
-    if let Some(tk) = m.ctx().to_cold().cancel_tk_q().get() {
-        if lean_calls::init::system::cancel_token::is_set(tk) {
-            use lean_types::lean::data::kv_map::{KVMap, KVMapApi as _};
-            let id = lc::exception::INTERRUPT_EXCEPTION_ID.get().clone();
-            return Err(Exception::internal(id, KVMap::mk(lean_types::List::nil())));
-        }
+    use lean_types::lean::core_m::ContextApi as _;
+    if cancel_token_set(m.ctx().to_cold()) {
+        return Err(interrupt_exception());
     }
     Ok(())
 }
@@ -44,14 +90,8 @@ pub fn core_check_max_heartbeats_core(
     max: &Nat,
 ) -> CoreResult<()> {
     use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
-    if max.is_zero() {
-        return Ok(());
-    }
-    let num = lean_calls::init::system::io::get_num_heartbeats();
-    let init = m.ctx().to_cold().init_heartbeats().clone();
-    if Nat::sub(&num, &init) > *max {
-        let mn = Name::str(Name::anonymous(), LString::new(module));
-        return lc::core_m::throw_max_heartbeat(m, mn, option_name.clone(), max).map(drop);
+    if heartbeats_over(m.ctx().to_cold().init_heartbeats(), max) {
+        return throw_max_heartbeat_at(m, module, option_name, max);
     }
     Ok(())
 }
