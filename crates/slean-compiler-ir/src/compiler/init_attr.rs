@@ -592,6 +592,8 @@ pub fn run_init_attr_for_mod(
         Vec::new()
     };
     all.extend(module_entries(REGULAR_INIT_ATTR.get()));
+    let t_run = std::time::Instant::now();
+    INIT_STATS[2].fetch_add(all.len() as u64, std::sync::atomic::Ordering::Relaxed);
     for e in &all {
         let (decl, init_decl) = (e.fst(), e.snd());
         if !init_runtime
@@ -611,6 +613,10 @@ pub fn run_init_attr_for_mod(
             lean_run_init(&env, opts, decl, init_decl)?;
         }
     }
+    INIT_STATS[1].fetch_add(
+        t_run.elapsed().as_nanos() as u64,
+        std::sync::atomic::Ordering::Relaxed,
+    );
     Ok(())
 }
 
@@ -648,12 +654,30 @@ pub fn run_init_attrs(
             "`enableInitializersExecution` must be run before calling `importModules (loadExts := true)`",
         )));
     }
+    let t0 = std::time::Instant::now();
     let mods = slean_env::environment::header(&env).modules().clone();
     for (i, m) in mods.iter().enumerate() {
         run_init_attr_for_mod(env.clone(), &opts, m.clone(), &Nat::from_u64(i as u64))?;
     }
+    if std::env::var_os("SLEAN_IMPORT_EXT_TIMES").is_some() {
+        let ld = |i: usize| INIT_STATS[i].load(std::sync::atomic::Ordering::Relaxed);
+        eprintln!(
+            "slean import: runInitAttrs {:.1} ms over {} modules: {} init entries, running them {:.1} ms",
+            t0.elapsed().as_secs_f64() * 1000.0,
+            mods.len(),
+            ld(2),
+            ld(1) as f64 / 1e6
+        );
+    }
     Ok(())
 }
+
+/// Local experiment: [unused, ns running inits, init entries].
+pub static INIT_STATS: [std::sync::atomic::AtomicU64; 3] = [
+    std::sync::atomic::AtomicU64::new(0),
+    std::sync::atomic::AtomicU64::new(0),
+    std::sync::atomic::AtomicU64::new(0),
+];
 
 lean_obj::global! {
     /// `interpretedModInits : IO.Ref NameSet` (this module's own; its initFn is ported above).
