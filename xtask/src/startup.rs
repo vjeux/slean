@@ -5,15 +5,13 @@
 
 use std::path::{Path, PathBuf};
 
-pub const USAGE: &str = "  startup [--slean BIN] [--write | --bisect [--off M,...]]
+pub const USAGE: &str = "  startup [--slean BIN] [--write | --write-import]
       `lean` on an empty file: the fewest retired user-space instructions of 3 runs after 2
       warm-up runs (the import image), against main's count in perf/startup.txt; fails over +5%
       (the landing gate runs the same check). --write records the count in perf/startup.txt.
       Then `import Lean` with SLEAN_IMAGES=0 against perf/import(-gate).txt, failing over +10%;
-      --write-import records that count alone.
-      --bisect switches groups of ported modules off (SLEAN_RUST) and names the modules that
-      cost startup instructions (every ported module but --off on is the reference). BIN
-      defaults to target/slean-toolchain/bin/lean.
+      --write-import records that count alone. BIN defaults to
+      target/slean-toolchain/bin/lean.
 ";
 
 /// The allowed growth over main's count, in percent.
@@ -50,11 +48,6 @@ fn runnable(slean: &Path) -> Result<PathBuf, String> {
 /// The fewest retired user-space instructions of `lean` (`slean`) on an empty file over 3 runs,
 /// after 2 warm-up runs that build and load the import image.
 pub fn measure(slean: &Path) -> Result<u64, String> {
-    measure_with(slean, None)
-}
-
-/// [`measure`] with `SLEAN_RUST` set to `rust` when given.
-pub fn measure_with(slean: &Path, rust: Option<&str>) -> Result<u64, String> {
     let slean = &runnable(slean)?;
     let dir = std::env::temp_dir().join(format!("slean-startup-{}", std::process::id()));
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
@@ -69,9 +62,6 @@ pub fn measure_with(slean: &Path, rust: Option<&str>) -> Result<u64, String> {
             .arg(slean)
             .arg(&file)
             .current_dir(&dir);
-        if let Some(r) = rust {
-            cmd.env("SLEAN_RUST", r);
-        }
         let o = cmd
             .output()
             .map_err(|e| format!("perf stat (the startup check needs perf): {e}"))?;
@@ -243,92 +233,6 @@ pub fn baseline_for(slean: &Path) -> &'static str {
         BASELINE
     }
 }
-/// `--bisect [--off M,...]`: which ported modules cost startup instructions. Every ported module
-/// but `--off` on is the reference; each group of 8 is switched off in turn (SLEAN_RUST) and
-/// groups saving more than 20 M instructions split down to single modules.
-fn bisect(slean: &Path, off: &[String]) -> Result<(), String> {
-    let o = std::process::Command::new(slean)
-        .arg("--slean-ported")
-        .output()
-        .map_err(|e| format!("{}: {e}", slean.display()))?;
-    let mut modules: Vec<String> = String::from_utf8_lossy(&o.stdout)
-        .lines()
-        .filter_map(|l| serde_json::from_str::<serde_json::Value>(l).ok())
-        .filter(|v| v["ported"] == true)
-        .filter_map(|v| v["module"].as_str().map(String::from))
-        .filter(|m| !off.contains(m))
-        .collect();
-    modules.sort();
-    modules.dedup();
-    let on = |ms: &[String]| -> Result<u64, String> {
-        let list = if ms.is_empty() {
-            "none".to_string()
-        } else {
-            ms.join(",")
-        };
-        measure_with(slean, Some(&list))
-    };
-    let all = on(&modules)?;
-    let none = on(&[])?;
-    println!(
-        "startup bisect: {} ports on: {:.3} G; every port off: {:.3} G",
-        modules.len(),
-        all as f64 / 1e9,
-        none as f64 / 1e9
-    );
-    let threshold: u64 = 20_000_000;
-    let mut queue: Vec<Vec<String>> = vec![modules.clone()];
-    let mut found: Vec<(String, u64)> = vec![];
-    while let Some(group) = queue.pop() {
-        let size = group.len().div_ceil(8).max(1);
-        for part in group.chunks(size) {
-            let rest: Vec<String> = modules
-                .iter()
-                .filter(|m| !part.contains(m))
-                .cloned()
-                .collect();
-            // A configuration can fail (a port reading a static another, switched-off one sets):
-            // it is skipped, named.
-            let saved = match on(&rest) {
-                Ok(n) => all.saturating_sub(n),
-                Err(_) => {
-                    println!(
-                        "startup bisect: {} ports ({} … {}) off: the binary fails; skipped",
-                        part.len(),
-                        part[0],
-                        part[part.len() - 1]
-                    );
-                    continue;
-                }
-            };
-            if saved < threshold {
-                continue;
-            }
-            if part.len() == 1 {
-                found.push((part[0].clone(), saved));
-            } else {
-                println!(
-                    "startup bisect: {} ports ({} … {}) save {:.3} G",
-                    part.len(),
-                    part[0],
-                    part[part.len() - 1],
-                    saved as f64 / 1e9
-                );
-                queue.push(part.to_vec());
-            }
-        }
-    }
-    found.sort_by_key(|(_, s)| std::cmp::Reverse(*s));
-    println!("\n| module | owner | startup instructions saved off |\n|---|---|--:|");
-    for (m, s) in found {
-        println!(
-            "| {m} | {} | {:.0} M |",
-            crate::porting::owner(&m),
-            s as f64 / 1e6
-        );
-    }
-    Ok(())
-}
 
 pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let args: Vec<String> = args.collect();
@@ -341,15 +245,6 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             || root.join("target/slean-toolchain/bin/lean"),
             PathBuf::from,
         );
-    if args.iter().any(|a| a == "--bisect") {
-        let off: Vec<String> = args
-            .iter()
-            .position(|a| a == "--off")
-            .and_then(|i| args.get(i + 1))
-            .map(|s| s.split(',').map(String::from).collect())
-            .unwrap_or_default();
-        return bisect(&slean, &off);
-    }
     if args.iter().any(|a| a == "--write-import") {
         // spec 004 FR2: records the image-less `import Lean` count alone (the empty file's
         // baseline is the gate's cap, re-recorded only by its owners' decision).

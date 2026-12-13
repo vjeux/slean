@@ -312,60 +312,6 @@ pub fn table(p: &Progress) -> String {
     s
 }
 
-/// What a cross-check log (`SLEAN_RUST_CHECK_LOG`) holds: how many slean processes ran with
-/// the check (each first appends `{"check": …}`),
-/// and the mismatches by module and function: (module, function, count, the first one's
-/// expected and actual values).
-#[derive(Debug, Default)]
-pub struct CheckLog {
-    pub processes: usize,
-    pub mismatches: Vec<(String, String, usize, String)>,
-}
-
-pub fn read_check_log(log: &Path) -> Result<CheckLog, String> {
-    let text = match std::fs::read_to_string(log) {
-        Ok(t) => t,
-        Err(_) => return Ok(CheckLog::default()),
-    };
-    let mut processes = 0;
-    let mut by: BTreeMap<(String, String), (usize, String)> = BTreeMap::new();
-    for l in text.lines() {
-        if l.trim().is_empty() {
-            continue;
-        }
-        let v: serde_json::Value =
-            serde_json::from_str(l).map_err(|e| format!("{}: {l:?}: {e}", log.display()))?;
-        if v.get("check").is_some() || v.get("crosscheck").is_some() {
-            processes += 1;
-            continue;
-        }
-        let s = |k: &str| match &v[k] {
-            serde_json::Value::String(s) => s.clone(),
-            serde_json::Value::Null => String::new(),
-            other => other.to_string(),
-        };
-        let e = by
-            .entry((s("module"), s("function")))
-            .or_insert((0, String::new()));
-        if e.0 == 0 {
-            e.1 = format!(
-                "call {}: expected {}, actual {}",
-                s("call"),
-                crate::slean::truncate(&s("expected"), 200),
-                crate::slean::truncate(&s("actual"), 200)
-            );
-        }
-        e.0 += 1;
-    }
-    Ok(CheckLog {
-        processes,
-        mismatches: by
-            .into_iter()
-            .map(|((m, f), (n, ex))| (m, f, n, ex))
-            .collect(),
-    })
-}
-
 pub fn progress(sizes: &BTreeMap<String, u64>, ported: &[String]) -> Progress {
     let mut p = Progress::default();
     // The directories under Lean/: components X with modules Lean.X.….
@@ -665,29 +611,6 @@ mod tests {
                 .unwrap_err()
                 .starts_with("line 1: the header")
         );
-    }
-
-    #[test]
-    fn mismatches_by_function() {
-        let dir = std::env::temp_dir().join(format!("slean-oracle-test-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
-        let log = dir.join("check.jsonl");
-        std::fs::write(
-            &log,
-            "{\"check\":\"all\",\"ported\":[\"Lean.PrivateName\"]}\n{\"module\":\"Lean.Parser.Basic\",\"function\":\"f\",\"call\":3,\"expected\":\"a\",\"actual\":\"b\"}\n{\"check\":\"all\",\"ported\":[\"Lean.PrivateName\"]}\n{\"module\":\"Lean.Parser.Basic\",\"function\":\"f\",\"call\":9,\"expected\":\"c\",\"actual\":\"d\"}\n{\"module\":\"Lean.Elab.App\",\"function\":\"g\",\"call\":1,\"expected\":1,\"actual\":2}\n{\"crosscheck\":\"1\"}\n",
-        )
-        .unwrap();
-        let c = read_check_log(&log).unwrap();
-        assert_eq!(c.processes, 3);
-        let m = c.mismatches;
-        assert_eq!(m.len(), 2);
-        assert_eq!(m[0].0, "Lean.Elab.App");
-        assert_eq!(m[0].3, "call 1: expected 1, actual 2");
-        assert_eq!((m[1].1.as_str(), m[1].2), ("f", 2));
-        assert_eq!(m[1].3, "call 3: expected a, actual b");
-        let none = read_check_log(&dir.join("missing.jsonl")).unwrap();
-        assert_eq!((none.processes, none.mismatches.len()), (0, 0));
-        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

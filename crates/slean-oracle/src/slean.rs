@@ -54,18 +54,6 @@ pub fn inherited_slean_vars() -> Vec<(String, String)> {
     v
 }
 
-/// Selects slean's Rust ports of Lean's implementation: `all`, `none` or a comma-separated
-/// list of module names (the oracle's `--rust`). Proposed in PORTING.md's terms; slean lists
-/// its ports with `slean --slean-ported` (see `crate::porting`).
-pub const RUST_ENV: &str = "SLEAN_RUST";
-
-/// Runs both the Lean original and the Rust port of the listed modules (`all`, or
-/// comma-separated module names) at every call, appending one JSON line per mismatch
-/// (`{"module","function","call","expected","actual"}`) to the file named by
-/// [`RUST_CHECK_LOG_ENV`], without changing the output (PORTING.md).
-pub const RUST_CHECK_ENV: &str = "SLEAN_RUST_CHECK";
-pub const RUST_CHECK_LOG_ENV: &str = "SLEAN_RUST_CHECK_LOG";
-
 impl Slean {
     pub fn new(bin: &Path) -> Result<Slean, String> {
         Slean::with_env(bin, vec![])
