@@ -4,5 +4,4 @@ pub mod external;
 pub mod main;
 pub mod normalize;
 pub mod prover;
-pub mod reflect;
 pub mod tactic_context;

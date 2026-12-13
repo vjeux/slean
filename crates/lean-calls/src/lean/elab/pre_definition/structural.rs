@@ -7,4 +7,3 @@ pub mod ind_pred;
 pub mod main;
 pub mod preprocess;
 pub mod rec_arg_info;
-pub mod smart_unfolding;
