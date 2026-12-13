@@ -574,6 +574,9 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     // spec 040 FR40: no by-name lookup whose names cannot be enumerated (seconds).
     eprintln!("pre-push: byname-check --check");
     crate::byname::check(&crate::util::repo_root())?;
+    // spec 016 FR55: lean-calls crossings into Lean/Lake only go down (seconds).
+    eprintln!("pre-push: direct-calls --check");
+    crate::direct_calls::check(&crate::util::repo_root())?;
     // spec 004 FR20: `xtask slean`'s ports consistency check, without compiling: a check-only push
     // cannot otherwise catch a union that `xtask slean` refuses (the coordinator, Dec 12).
     if crate::util::repo_root().join("target/slean/obj").is_dir() {
