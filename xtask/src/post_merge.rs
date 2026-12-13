@@ -272,6 +272,9 @@ pub fn image_hit(log: &str) -> bool {
 /// spec 011 / spec 004 FR6 (runtime, Dec 12): `import Mathlib` twice with a fresh image
 /// directory (`SLEAN_IMAGES=always`: the first run saves) must hit the image on the second run;
 /// a regression that silently falls back to an unsaveable import (or rejects the image) fails.
+/// It runs twice: with the save in the process (`SLEAN_IMAGE_SYNC=1`), and as users get it, the
+/// save in a background child (runtime's image-bg), the second run waiting until the image has landed
+/// (an `.img` and no `.saving` lock, at most 30 s; runtime, Dec 13).
 fn image_check(root: &Path, work: &Path) -> Result<String, String> {
     let mathlib = work.join("src/mathlib4");
     let lean = root.join("target/slean-toolchain/bin/lean");
@@ -288,34 +291,72 @@ fn image_check(root: &Path, work: &Path) -> Result<String, String> {
         paths.extend(pkgs.into_iter().map(|p| p.join(".lake/build/lib/lean")));
     }
     let lean_path = std::env::join_paths(&paths).map_err(|e| e.to_string())?;
-    let dir = std::env::temp_dir().join(format!("slean-image-check-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
+    let mut lines = vec![];
+    for sync in [true, false] {
+        let dir = std::env::temp_dir().join(format!(
+            "slean-image-check-{}-{}",
+            std::process::id(),
+            if sync { "sync" } else { "background" }
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        let r = image_check_in(&lean, &lean_path, &dir, sync);
+        let _ = std::fs::remove_dir_all(&dir);
+        lines.push(r?);
+    }
+    Ok(format!("post-merge: image check: {}", lines.join("; ")))
+}
+
+/// One image check in the fresh directory `dir` (see [`image_check`]).
+fn image_check_in(
+    lean: &Path,
+    lean_path: &std::ffi::OsStr,
+    dir: &Path,
+    sync: bool,
+) -> Result<String, String> {
+    let images = dir.join("images");
     // The image directory exists first: with SLEAN_IMAGES=always nothing else creates it, and a
     // save lock in a missing directory reads as `busy`.
-    std::fs::create_dir_all(dir.join("images")).map_err(|e| e.to_string())?;
+    std::fs::create_dir_all(&images).map_err(|e| e.to_string())?;
     std::fs::write(dir.join("check.lean"), "import Mathlib\n").map_err(|e| e.to_string())?;
+    let mode = if sync {
+        "in-process save"
+    } else {
+        "background save"
+    };
     let mut logs = vec![];
     let mut times = vec![];
     for run in 0..2 {
+        if run == 1 && !sync {
+            let since = std::time::Instant::now();
+            while !image_settled(&images) {
+                if since.elapsed() > std::time::Duration::from_secs(30) {
+                    return Err(format!(
+                        "image check ({mode}): no image landed within 30 s of the first `import Mathlib` exiting (first run's log: {:?})",
+                        logs[0]
+                    ));
+                }
+                std::thread::sleep(std::time::Duration::from_millis(100));
+            }
+        }
         let log = dir.join(format!("image-{run}.log"));
         let t = std::time::Instant::now();
-        let out = Command::new(&lean)
-            .arg("check.lean")
-            .current_dir(&dir)
-            .env("LEAN_PATH", &lean_path)
-            .env("SLEAN_IMAGE_DIR", dir.join("images"))
+        let mut cmd = Command::new(lean);
+        cmd.arg("check.lean")
+            .current_dir(dir)
+            .env("LEAN_PATH", lean_path)
+            .env("SLEAN_IMAGE_DIR", &images)
             .env("SLEAN_IMAGES", "always")
-            // The save stays in the process, so the image is on disk when the first run exits
-            // (runtime's background saves land about 1.5 s later).
-            .env("SLEAN_IMAGE_SYNC", "1")
-            .env("SLEAN_IMAGE_LOG", &log)
+            .env("SLEAN_IMAGE_LOG", &log);
+        if sync {
+            cmd.env("SLEAN_IMAGE_SYNC", "1");
+        }
+        let out = cmd
             .output()
             .map_err(|e| format!("{}: {e}", lean.display()))?;
         times.push(t.elapsed().as_secs_f64());
         if !out.status.success() {
-            let _ = std::fs::remove_dir_all(&dir);
             return Err(format!(
-                "image check: `import Mathlib` failed: {}",
+                "image check ({mode}): `import Mathlib` failed: {}",
                 String::from_utf8_lossy(&out.stderr)
                     .lines()
                     .take(5)
@@ -323,21 +364,36 @@ fn image_check(root: &Path, work: &Path) -> Result<String, String> {
                     .join(" | ")
             ));
         }
-        logs.push(std::fs::read_to_string(&log).unwrap_or_default());
+        logs.push(
+            std::fs::read_to_string(&log)
+                .unwrap_or_default()
+                .trim()
+                .to_string(),
+        );
     }
-    let _ = std::fs::remove_dir_all(&dir);
     if image_hit(&logs[1]) {
         Ok(format!(
-            "post-merge: image check: `import Mathlib` saved its image ({:.1} s) and hit it on the second run ({:.1} s)",
+            "{mode}: `import Mathlib` saved its image ({:.1} s) and hit it on the second run ({:.1} s)",
             times[0], times[1]
         ))
     } else {
         Err(format!(
-            "image check: the second `import Mathlib` didn't hit its image (first run's log: {:?}; second's: {:?})",
-            logs[0].trim(),
-            logs[1].trim()
+            "image check ({mode}): the second `import Mathlib` didn't hit its image (first run's log: {:?}; second's: {:?})",
+            logs[0], logs[1]
         ))
     }
+}
+
+/// Whether a background save has landed in `images`: an image file there, and no save lock.
+fn image_settled(images: &Path) -> bool {
+    let names: Vec<String> = std::fs::read_dir(images)
+        .map(|rd| {
+            rd.flatten()
+                .map(|e| e.file_name().to_string_lossy().into_owned())
+                .collect()
+        })
+        .unwrap_or_default();
+    names.iter().any(|n| n.ends_with(".img")) && !names.iter().any(|n| n.ends_with(".saving"))
 }
 
 #[cfg(test)]
@@ -360,6 +416,24 @@ mod tests {
         std::fs::write(root.join("lean-patches/0071-lake.patch"), "new").unwrap();
         assert!(super::lean_rebuild_needed(&root));
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// spec 004 FR6: the background-save image check waits until an image has landed: an `.img`
+    /// and no `.saving` lock (a saver's temporary file doesn't count).
+    #[test]
+    fn a_background_save_has_landed_once_its_lock_is_gone() {
+        let d = std::env::temp_dir().join(format!("slean-pm-settled-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        assert!(!super::image_settled(&d));
+        std::fs::write(d.join("k.tmp.42"), "").unwrap();
+        std::fs::write(d.join("k.saving"), "").unwrap();
+        assert!(!super::image_settled(&d));
+        std::fs::write(d.join("k.img"), "").unwrap();
+        assert!(!super::image_settled(&d));
+        std::fs::remove_file(d.join("k.saving")).unwrap();
+        assert!(super::image_settled(&d));
+        let _ = std::fs::remove_dir_all(&d);
     }
 
     /// spec 004 FR6: the image check passes only on a hit in the second run's log (positive
