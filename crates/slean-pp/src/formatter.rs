@@ -716,7 +716,7 @@ pub fn push_token(
             true
         } else {
             let tk2 = t.trim_start_matches(is_ascii_ws).to_owned();
-            let st = orig::parse_token(m, LString::new(&format!("{tk2}{lead_word}")))?;
+            let st = crate::pp_hand::parse_token(m, LString::new(&format!("{tk2}{lead_word}")))?;
             st.pos().byte_idx().to_small().unwrap_or(usize::MAX) > tk2.len()
         };
         if !insert_space {
@@ -820,7 +820,7 @@ pub fn ident_no_antiquot_formatter(m: &mut FormatterM<'_>) -> FResult<Obj> {
     check_kind(m, IDENT_KIND.get())?;
     let stx = get_cur(m);
     let SyntaxView::Ident { info, val, .. } = stx.view() else {
-        return orig::ident_no_antiquot_formatter(m);
+        return crate::entries::ident_no_antiquot_formatter(m);
     };
     let (info, id) = (
         info.clone(),
@@ -851,7 +851,7 @@ pub fn raw_ident_no_antiquot_formatter(m: &mut FormatterM<'_>) -> FResult<Obj> {
     check_kind(m, IDENT_KIND.get())?;
     let stx = get_cur(m);
     let SyntaxView::Ident { info, val, .. } = stx.view() else {
-        return orig::raw_ident_no_antiquot_formatter(m);
+        return crate::entries::raw_ident_no_antiquot_formatter(m);
     };
     let (info, s) = (
         info.clone(),
@@ -875,7 +875,7 @@ pub fn visit_atom(m: &mut FormatterM<'_>, k: Name) -> FResult<Obj> {
         _ => stx.clone(),
     };
     let SyntaxView::Atom { info, val } = atom.view() else {
-        return orig::visit_atom(m, k);
+        return crate::entries::visit_atom(m, k);
     };
     push_token(m, info.clone(), val.clone(), false)?;
     go_left(m);
@@ -1205,7 +1205,7 @@ pub fn format(
             if crate::delab_options::get_bool(&options, &name_of(&["pp", "oneline"]), false) {
                 let width =
                     slean_core::rt::options::get_nat(&options, &name_of(&["format", "width"]), 120);
-                f = orig::pretty(f, &Nat::small(width));
+                f = crate::formatter::one_line_pretty(f, &Nat::small(width));
             }
             Ok(lean_calls::init::data::format::basic::fill(f))
         },

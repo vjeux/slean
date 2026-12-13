@@ -117,7 +117,7 @@ fn with_app_fn_o(monad: Obj, reader: Obj, wr: Obj, x: Obj) -> Obj {
         let e = Expr::from_obj(e);
         descend_o(
             c[0].clone(),
-            lean_calls::lean::expr::app_fn_bang(&e),
+            slean_data::vocab::expr::app_fn_bang(&e),
             Nat::small(0),
             c[1].clone(),
         )
@@ -131,7 +131,7 @@ fn with_app_arg_o(monad: Obj, reader: Obj, wr: Obj, x: Obj) -> Obj {
         let e = Expr::from_obj(e);
         descend_o(
             c[0].clone(),
-            lean_calls::lean::expr::app_arg_bang(&e),
+            slean_data::vocab::expr::app_arg_bang(&e),
             Nat::small(1),
             c[1].clone(),
         )
@@ -167,7 +167,7 @@ fn with_app_fn_args_o(monad: Obj, reader: Obj, wr: Obj, xf: Obj, xa: Obj) -> Obj
     let caps = vec![monad.clone(), reader, wr, xf, xa];
     bind(&monad, ge, caps, |c, e| {
         let e = Expr::from_obj(e);
-        if !lean_calls::lean::expr::is_app(&e) {
+        if !slean_data::vocab::expr::is_app(&e) {
             return c[3].clone();
         }
         let (monad, reader, wr, xf, xa) = (
@@ -245,7 +245,7 @@ fn with_bounded_app_fn_o(monad: Obj, reader: Obj, wr: Obj, max_args: Nat, xf: Ob
     let caps = vec![monad.clone(), reader, wr, max_args.into_obj(), xf];
     bind(&monad, ge, caps, |c, e| {
         let e = Expr::from_obj(e);
-        let n = lean_calls::lean::expr::get_app_num_args(&e);
+        let n = slean_data::vocab::expr::get_app_num_args(&e);
         let max_args = Nat::from_obj(c[3].clone());
         let num_args = if max_args.le(&n) { max_args } else { n };
         let gp = get_pos(&c[0], &c[1]);
@@ -275,7 +275,7 @@ fn with_binding_domain_o(monad: Obj, reader: Obj, wr: Obj, x: Obj) -> Obj {
         let e = Expr::from_obj(e);
         descend_o(
             c[0].clone(),
-            lean_calls::lean::expr::binding_domain_bang(&e),
+            slean_data::vocab::expr::binding_domain_bang(&e),
             Nat::small(0),
             c[1].clone(),
         )
@@ -314,7 +314,7 @@ fn with_binding_body_prime_o(
                 bind(&c[0], vb, caps, |c, b| {
                     let e = Expr::from_obj(c[1].clone());
                     let body = lean_calls::lean::expr::instantiate1(
-                        &lean_calls::lean::expr::binding_body_bang(&e),
+                        &slean_data::vocab::expr::binding_body_bang(&e),
                         Expr::cast_ref(&c[2]),
                     );
                     let x = Closure::cast_ref(&c[3]).apply1(b);
@@ -326,8 +326,8 @@ fn with_binding_body_prime_o(
             lean_types::init::control::basic::MonadControlT::from_obj(c[2].clone()),
             Monad::from_obj(c[0].clone()),
             Name::from_obj(c[3].clone()),
-            lean_calls::lean::expr::binder_info(&e),
-            lean_calls::lean::expr::binding_domain_bang(&e),
+            slean_data::vocab::expr::binder_info(&e) as u8,
+            slean_data::vocab::expr::binding_domain_bang(&e),
             k.into_obj(),
             0,
         )
@@ -492,10 +492,10 @@ fn with_nary_fn_o(monad: Obj, reader: Obj, wr: Obj, x: Obj) -> Obj {
             |c, p| {
                 let e = Expr::from_obj(c[1].clone());
                 let new_pos = slean_data::vocab::sub_expr::push_nary_fn(
-                    &lean_calls::lean::expr::get_app_num_args(&e),
+                    &slean_data::vocab::expr::get_app_num_args(&e),
                     &Nat::from_obj(p),
                 );
-                let f = set_sub_expr(lean_calls::lean::expr::get_app_fn(&e), Some(new_pos));
+                let f = set_sub_expr(slean_data::vocab::expr::get_app_fn(&e), Some(new_pos));
                 with_reader(&c[0], f, c[2].clone())
             },
         )

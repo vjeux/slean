@@ -202,10 +202,10 @@ pub fn pp_const_name_with_infos(
     use slean_core::rt::core_m::CoreOps;
     let env = m.inner().env();
     // `Environment.find?` (skipRealize := false)
-    let found = lean_calls::lean::environment::environment_find_q_(env, const_name.clone(), false);
+    let found = slean_env::environment::find_q(env, const_name.clone(), false);
     if let Some(info) = found.get() {
         let levels: Vec<lean_types::lean::level::Level> =
-            lean_calls::lean::declaration::level_params(info)
+            slean_data::vocab::declaration::level_params(info)
                 .iter()
                 .map(|n| lean_types::lean::level::Level::param(n.clone()))
                 .collect();
@@ -244,14 +244,14 @@ pub fn pp_signature(
     use lean_types::lean::util::pp_ext::{FormatWithInfos, FormatWithInfosApi};
     let decl = slean_core::rt::monad_env::get_const_info(m, c.clone())?;
     let levels: Vec<lean_types::lean::level::Level> =
-        lean_calls::lean::declaration::level_params(&decl)
+        slean_data::vocab::declaration::level_params(&decl)
             .iter()
             .map(|n| lean_types::lean::level::Level::param(n.clone()))
             .collect();
     let e = Expr::r#const(c, lean_types::List::from_vec(levels));
     let opts = checked_options_meta(m);
     if crate::delab_options::get_bool(&opts, &cat(&["pp", "raw"]), false) {
-        let ty = lean_calls::lean::declaration::r_type(&decl);
+        let ty = slean_data::vocab::declaration::ci_type(&decl);
         let s = format!(
             "{} : {}",
             lean_calls::lean::expr::dbg_to_string(&e).as_str(),
@@ -449,7 +449,7 @@ pub fn of_format_with_infos_m(fmt: Obj) -> MessageData {
 pub fn of_const(e: Expr) -> MessageData {
     use lean_obj::Value as _;
     use lean_types::lean::data::kv_map::{DataValue, DataValueApi};
-    if !lean_calls::lean::expr::is_const(&e) {
+    if !slean_data::vocab::expr::is_const(&e) {
         use lean_types::init::data::format::basic::FormatApi;
         let header = MessageData::compose(
             slean_data::vocab::message_format::string_to_message_data_port(lean_obj::LString::new(
@@ -559,15 +559,15 @@ pub mod entries_basic {
             return Ok(p.clone());
         }
         let info = get_const_info(m, k.clone())?;
-        let ty = lean_calls::lean::declaration::r_type(&info);
+        let ty = slean_data::vocab::declaration::ci_type(&info);
         let lean_name = |s: &str| {
             Name::str(
                 Name::str(Name::anonymous(), lean_obj::LString::new("Lean")),
                 lean_obj::LString::new(s),
             )
         };
-        if lean_calls::lean::expr::is_const_of(&ty, &lean_name("ParserDescr"))
-            || lean_calls::lean::expr::is_const_of(&ty, &lean_name("TrailingParserDescr"))
+        if slean_data::vocab::expr::is_const_of(&ty, &lean_name("ParserDescr"))
+            || slean_data::vocab::expr::is_const_of(&ty, &lean_name("TrailingParserDescr"))
         {
             let d = eval_const(m, k, true)?;
             return <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&interp)

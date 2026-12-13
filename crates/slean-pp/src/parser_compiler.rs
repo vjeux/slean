@@ -128,7 +128,7 @@ pub fn parser_node_kind_q(m: &mut MetaM<'_>, e: Expr) -> R<Option<Name>> {
         return lambda_let_telescope(m, e, |m, _, b| parser_node_kind_q(m, b));
     }
     let app_of = |n: &[&str], arity: usize| {
-        lean_calls::lean::expr::is_app_of_arity(&e, &name(n), Nat::small(arity))
+        slean_data::vocab::expr::is_app_of_arity(&e, &name(n), Nat::small(arity))
     };
     if app_of(&["Lean", "Parser", "leadingNode"], 3)
         || app_of(&["Lean", "Parser", "trailingNode"], 4)
@@ -251,7 +251,7 @@ pub fn compile_parser_expr(
     }
     let c2 = lean_calls::init::prelude::name_append(c.clone(), ctx.var_name().clone());
     let cinfo = get_const_info(m, c.clone())?;
-    let cty = lean_calls::lean::declaration::r_type(&cinfo);
+    let cty = slean_data::vocab::declaration::ci_type(&cinfo);
     let result_ty = m.forall_telescope(cty.clone(), false, |_, _, b| Ok(b))?;
     if !(is_const_of(&result_ty, &name(&["Lean", "Parser", "TrailingParser"]))
         || is_const_of(&result_ty, &name(&["Lean", "Parser", "Parser"])))
@@ -270,7 +270,7 @@ pub fn compile_parser_expr(
         };
         return compile_parser_expr(m, ctx, builtin, force, e2);
     }
-    let Some(value) = lean_calls::lean::declaration::value_q(cinfo.clone(), false)
+    let Some(value) = slean_data::vocab::declaration::value_q(cinfo.clone(), false)
         .get()
         .cloned()
     else {
@@ -283,7 +283,7 @@ pub fn compile_parser_expr(
         ]);
         return throw_error(m, msg).map(Expr::from_obj);
     };
-    let imported = lean_calls::lean::environment::get_module_idx_for_q(&env, &c)
+    let imported = slean_env::environment::get_module_idx_for_q(&env, &c)
         .get()
         .is_some();
     if imported && !force {
@@ -326,7 +326,7 @@ pub fn compile_parser_expr(
     }
     if matches!(cty.view(), ExprView::Const { .. }) {
         if let Some(kind) =
-            parser_node_kind_q(m, lean_calls::lean::declaration::value_bang(&cinfo, false))?
+            parser_node_kind_q(m, slean_data::vocab::declaration::value_bang(&cinfo, false))?
         {
             use lean_types::lean::keyed_decls_attribute::{
                 DefApi as _, KeyedDeclsAttributeApi as _,
@@ -351,7 +351,13 @@ pub fn compile_parser_expr(
                     ])),
                 ]),
             );
-            lean_calls::lean::attributes::add(m.inner_mut(), c2.clone(), attr_name, stx, 0)?;
+            slean_env::attributes::attribute_add(
+                m.inner_mut(),
+                c2.clone(),
+                attr_name,
+                stx,
+                lean_types::lean::attributes::AttributeKind::from_repr(0),
+            )?;
         }
     }
     mk_call(m, c2)
@@ -797,16 +803,16 @@ fn with_exporting_core<T>(
     let (is_module, old) = {
         let env = m.env();
         (
-            lean_calls::lean::environment::header(&env).is_module(),
+            slean_env::environment::header(&env).is_module(),
             env.is_exporting(),
         )
     };
     if !is_module || old == is_exporting {
         return x(m);
     }
-    m.modify_env(|env| lean_calls::lean::environment::set_exporting(env, is_exporting));
+    m.modify_env(|env| slean_env::environment::set_exporting(env, is_exporting));
     let r = x(m);
-    m.modify_env(|env| lean_calls::lean::environment::set_exporting(env, old));
+    m.modify_env(|env| slean_env::environment::set_exporting(env, old));
     r
 }
 
@@ -869,7 +875,7 @@ pub fn register_parser_compiler_lam_1(
     let builtin = builtin != 0;
     with_exporting_core(m, false, |m| {
         let info = slean_core::rt::monad_env::get_const_info(m, const_name.clone())?;
-        let ty = lean_calls::lean::declaration::r_type(&info);
+        let ty = slean_data::vocab::declaration::ci_type(&info);
         let descr = name(&["Lean", "ParserDescr"]);
         let trailing = name(&["Lean", "TrailingParserDescr"]);
         let is_const_of =

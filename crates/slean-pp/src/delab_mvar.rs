@@ -59,7 +59,7 @@ fn get_delayed(
 
 /// `instantiateMVars e` in `MetaM`.
 fn instantiate_mvars(m: &mut MetaM<'_>, e: Expr) -> Expr {
-    if !lean_calls::lean::expr::has_m_var(&e) {
+    if !slean_data::vocab::expr::has_mvar(&e) {
         return e;
     }
     let r = slean_data::vocab::metavar_context::instantiate::instantiate_mvars_core(mctx(m), e);
@@ -191,15 +191,15 @@ pub fn check_delayed_mvar_assignment(
     };
     let mut seen: Vec<FVarId> = Vec::new();
     for (fvar, arg) in fvars.iter().zip(args.iter()) {
-        let fvar_id = lean_calls::lean::expr::fvar_id_bang(fvar);
+        let fvar_id = slean_data::vocab::expr::fvar_id_bang(fvar);
         let Some(ldecl) =
-            lean_calls::lean::local_context::find_f_var_q(mdecl.lctx().clone(), &mk_fvar(&fvar_id))
+            slean_data::vocab::local_context::find_fvar_q(mdecl.lctx().clone(), &mk_fvar(&fvar_id))
                 .get()
                 .cloned()
         else {
             return Ok(false);
         };
-        if !lean_calls::lean::local_context::has_value(&ldecl, false) {
+        if !slean_data::vocab::local_context::has_value(&ldecl, false) {
             let ExprView::Fvar { fvar_id: arg_id } = arg.view() else {
                 return Ok(false);
             };
@@ -218,14 +218,14 @@ pub fn get_delayed_mvar_id_pending(m: &mut MetaM<'_>, pending: MVarId) -> R<MVar
     let Some(e) = get_assignment(m, &pending) else {
         return Ok(pending);
     };
-    if !lean_calls::lean::expr::is_m_var(&lean_calls::lean::expr::get_app_fn_prime(&e)) {
+    if !slean_data::vocab::expr::is_mvar(&slean_data::vocab::expr::get_app_fn_prime(&e)) {
         return Ok(pending);
     }
-    let e = lean_calls::lean::expr::consume_m_data(&instantiate_mvars(m, e));
+    let e = slean_data::vocab::expr::consume_mdata(&instantiate_mvars(m, e));
     if let ExprView::Mvar { mvar_id } = e.view() {
         return Ok(mvar_id.clone());
     }
-    let f = lean_calls::lean::expr::get_app_fn_prime(&e);
+    let f = slean_data::vocab::expr::get_app_fn_prime(&e);
     let ExprView::Mvar { mvar_id } = f.view() else {
         return Ok(pending);
     };
@@ -296,7 +296,7 @@ fn decls(l: &LocalContext) -> Vec<LocalDecl> {
 }
 
 fn decl_fvar_id(d: &LocalDecl) -> FVarId {
-    lean_calls::lean::local_context::fvar_id(d)
+    slean_data::vocab::local_context::fvar_id(d)
 }
 
 /// `describeMVar.extraLCtxVars mdecl`.
@@ -304,7 +304,7 @@ fn extra_lctx_vars(m: &MetaM<'_>, mdecl: &MetavarDecl) -> String {
     let l = lctx(m);
     let ns: Vec<Name> = decls(mdecl.lctx())
         .iter()
-        .filter(|d| !lean_calls::lean::local_context::contains(&l, &decl_fvar_id(d)))
+        .filter(|d| !slean_data::vocab::local_context::contains(&l, &decl_fvar_id(d)))
         .map(lean_calls::lean::local_context::user_name)
         .collect();
     if ns.is_empty() {
@@ -324,9 +324,9 @@ fn absent_lctx_vars(m: &MetaM<'_>, mdecl: &MetavarDecl, init_indices: &Nat) -> S
     let ns: Vec<Name> = decls(&l)
         .iter()
         .filter(|d| {
-            let idx = lean_calls::lean::local_context::index(d);
+            let idx = slean_data::vocab::local_context::index(d);
             !(idx >= *init_indices
-                || lean_calls::lean::local_context::contains(mdecl.lctx(), &decl_fvar_id(d)))
+                || slean_data::vocab::local_context::contains(mdecl.lctx(), &decl_fvar_id(d)))
         })
         .map(lean_calls::lean::local_context::user_name)
         .collect();

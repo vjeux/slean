@@ -57,7 +57,7 @@ pub fn expr_kind(e: &Expr) -> Name {
         ExprView::Sort { .. } => kinds::SORT.get().clone(),
         ExprView::Const { decl_name, .. } => append(kinds::APP.get().clone(), decl_name),
         ExprView::App { r#fn, .. } => {
-            let f = lean_calls::lean::expr::get_app_fn(r#fn);
+            let f = slean_data::vocab::expr::get_app_fn(r#fn);
             match f.view() {
                 ExprView::Const { decl_name, .. } => append(kinds::APP.get().clone(), decl_name),
                 _ => kinds::APP.get().clone(),
@@ -134,7 +134,7 @@ pub fn omission_reason_to_string(r: &OmissionReason) -> String {
 /// (capped at 254, below the depth field's saturation).
 pub fn is_shallow_expression(threshold: &Nat, e: &Expr) -> bool {
     let t = threshold.to_u64().unwrap_or(u64::MAX).min(254);
-    u64::from(lean_calls::lean::expr::expr_approx_depth(e)) <= t
+    u64::from(slean_data::vocab::expr::approx_depth(e)) <= t
 }
 
 /// `Expr.isAtomic`.
@@ -722,7 +722,7 @@ fn throw_dont_know<T>(m: &mut DelabM<'_>, k: &Name) -> R<T> {
 
 /// `delab`: the delaborator's main loop.
 pub fn delab(m: &mut DelabM<'_>) -> R<TSyntax> {
-    lean_calls::lean::core_m::check_system(m.inner_mut().inner_mut(), LString::new("delab"))?;
+    slean_env::core_m_ops::check_system(m.inner_mut().inner_mut(), LString::new("delab"))?;
     let steps = m.with_state(|s| s.steps().clone());
     let opts = get_options_at_curr_pos(m)?;
     if steps >= crate::delab_options::get_pp_max_steps(&opts) {
@@ -756,7 +756,7 @@ pub fn delab(m: &mut DelabM<'_>) -> R<TSyntax> {
             let opts = get_options_at_curr_pos(m)?;
             crate::delab_options::get_pp_analysis_needs_type(&opts)
         }
-        && !lean_calls::lean::expr::is_m_data(&e);
+        && !slean_data::vocab::expr::is_mdata(&e);
     if ascribe {
         let ty = with_type(m, delab)?;
         let q = type_ascription(m, stx, ty);
@@ -844,8 +844,8 @@ fn body_uses_suggestion(
         let s2 = Name::from_obj(c[1].clone());
         let e = Expr::from_obj(args[0].clone());
         let hit = matches!(e.view(), ExprView::Fvar { .. })
-            && match lean_calls::lean::local_context::find_f_var_q(l2, &e).get() {
-                Some(d) => lean_calls::lean::local_context::user_name(d) == s2,
+            && match slean_data::vocab::local_context::find_fvar_q(l2, &e).get() {
+                Some(d) => slean_data::vocab::local_context::user_name(d) == s2,
                 None => false,
             };
         Obj::boxed(usize::from(hit))
@@ -1000,18 +1000,18 @@ pub fn with_sub_expr_at<T>(
 
 /// `withAppFn x`.
 pub fn with_app_fn<T>(m: &mut DelabM<'_>, x: impl FnOnce(&mut DelabM<'_>) -> R<T>) -> R<T> {
-    let f = lean_calls::lean::expr::app_fn_bang(&get_expr(m));
+    let f = slean_data::vocab::expr::app_fn_bang(&get_expr(m));
     descend(m, f, 0, x)
 }
 
 /// `withAppArg x`.
 pub fn with_app_arg<T>(m: &mut DelabM<'_>, x: impl FnOnce(&mut DelabM<'_>) -> R<T>) -> R<T> {
-    let a = lean_calls::lean::expr::app_arg_bang(&get_expr(m));
+    let a = slean_data::vocab::expr::app_arg_bang(&get_expr(m));
     descend(m, a, 1, x)
 }
 
 fn num_args(e: &Expr) -> usize {
-    lean_calls::lean::expr::get_app_num_args(e)
+    slean_data::vocab::expr::get_app_num_args(e)
         .to_small()
         .unwrap_or(usize::MAX)
 }
@@ -1033,7 +1033,7 @@ pub fn with_bounded_app_fn<T>(
 pub fn with_nary_fn<T>(m: &mut DelabM<'_>, x: impl FnOnce(&mut DelabM<'_>) -> R<T>) -> R<T> {
     let e = get_expr(m);
     let pos = get_pos(m).mul(&pow4(num_args(&e)));
-    with_sub_expr_at(m, lean_calls::lean::expr::get_app_fn(&e), pos, x)
+    with_sub_expr_at(m, slean_data::vocab::expr::get_app_fn(&e), pos, x)
 }
 
 /// `withNaryArg argIdx x`.
@@ -1105,7 +1105,7 @@ pub fn with_mdata_options<T>(m: &mut DelabM<'_>, x: impl FnOnce(&mut DelabM<'_>)
 
 /// `withMDatasOptions x`: `withMDataOptions` through every `mdata` layer.
 pub fn with_mdatas_options<T>(m: &mut DelabM<'_>, x: impl FnOnce(&mut DelabM<'_>) -> R<T>) -> R<T> {
-    if lean_calls::lean::expr::is_m_data(&get_expr(m)) {
+    if slean_data::vocab::expr::is_mdata(&get_expr(m)) {
         with_mdata_options(m, |m| with_mdatas_options(m, x))
     } else {
         x(m)
@@ -1181,8 +1181,8 @@ pub fn with_binding_body_prime<B, T>(
     let (bi, dom, body, _) = binder_parts(&e).unwrap_or_else(|| {
         (
             lean_types::lean::expr::BinderInfo::Default,
-            lean_calls::lean::expr::binding_domain_bang(&e),
-            lean_calls::lean::expr::binding_body_bang(&e),
+            slean_data::vocab::expr::binding_domain_bang(&e),
+            slean_data::vocab::expr::binding_body_bang(&e),
             Name::anonymous(),
         )
     });
@@ -1214,7 +1214,7 @@ pub fn with_binding_body<T>(
 
 /// `withBindingDomain x`.
 pub fn with_binding_domain<T>(m: &mut DelabM<'_>, x: impl FnOnce(&mut DelabM<'_>) -> R<T>) -> R<T> {
-    let d = lean_calls::lean::expr::binding_domain_bang(&get_expr(m));
+    let d = slean_data::vocab::expr::binding_domain_bang(&get_expr(m));
     descend(m, d, 0, x)
 }
 
@@ -1227,8 +1227,8 @@ pub fn with_binding_body_unused_name<T>(
     d: impl FnOnce(&mut DelabM<'_>, TSyntax) -> R<T>,
 ) -> R<T> {
     let e = get_expr(m);
-    let n0 = lean_calls::lean::expr::binding_name_bang(&e);
-    let body = lean_calls::lean::expr::binding_body_bang(&e);
+    let n0 = slean_data::vocab::expr::binding_name_bang(&e);
+    let body = slean_data::vocab::expr::binding_body_bang(&e);
     let n = get_unused_name(m, &n0, &body, preserve_name, avoid)?;
     let n2 = n.clone();
     with_binding_body_prime(m, n, move |m, fvar| mk_annotated_ident(m, n2, fvar), d)
@@ -1467,7 +1467,7 @@ pub fn delab_core<T>(
                 slean_data::data::options::get_in_pattern(&opts),
                 SubExpr::mk(e, Nat::small(1)),
                 Nat::small(0),
-                lean_calls::lean::local_context::num_indices(m.lctx().clone()),
+                slean_data::vocab::local_context::num_indices(m.lctx().clone()),
             );
             let init = State::mk(
                 Nat::small(0),

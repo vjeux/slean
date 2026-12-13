@@ -49,18 +49,17 @@ pub fn proj_info(m: &mut MetaM<'_>, c: &Name) -> R<Option<ProjInfo>> {
     };
     let is_from_class = slean_env::class::is_class(env.clone(), &s);
     // `getConstInfoInduct s`: a structure is an inductive type
-    let num_params =
-        match lean_calls::lean::environment::environment_find_q_(env.clone(), s.clone(), false)
-            .get()
-            .map(|ci| ci.view())
-        {
-            Some(ConstantInfoView::InductInfo { val }) => {
-                use lean_types::lean::declaration::InductiveValApi;
-                val.num_params().clone()
-            }
-            // `structure` registers only inductive types, so structure info implies an inductive
-            _ => return Ok(None),
-        };
+    let num_params = match slean_env::environment::find_q(env.clone(), s.clone(), false)
+        .get()
+        .map(|ci| ci.view())
+    {
+        Some(ConstantInfoView::InductInfo { val }) => {
+            use lean_types::lean::declaration::InductiveValApi;
+            val.num_params().clone()
+        }
+        // `structure` registers only inductive types, so structure info implies an inductive
+        _ => return Ok(None),
+    };
     if let Some(fi) = slean_env::structure::get_field_info_q(env, s, field.clone()).get() {
         return Ok(Some(ProjInfo {
             field,
@@ -84,11 +83,11 @@ pub fn proj_info(m: &mut MetaM<'_>, c: &Name) -> R<Option<ProjInfo>> {
 
 /// `testAppOf e c`: `e` is an application of `c`, possibly after `whnfD`.
 pub fn test_app_of(m: &mut MetaM<'_>, e: Expr, c: &Name) -> R<bool> {
-    if lean_calls::lean::expr::is_app_of(&e, c) {
+    if slean_data::vocab::expr::is_app_of(&e, c) {
         return Ok(true);
     }
     let e2 = slean_meta::meta_basic::exports::whnf_d(m, e)?;
-    Ok(lean_calls::lean::expr::is_app_of(&e2, c))
+    Ok(slean_data::vocab::expr::is_app_of(&e2, c))
 }
 
 /// `parentProj? explicit e`: the field of a parent projection applied to its structure.
@@ -96,14 +95,14 @@ pub fn parent_proj_q(m: &mut MetaM<'_>, explicit: bool, e: &Expr) -> R<Option<Na
     if !matches!(e.view(), ExprView::App { .. }) {
         return Ok(None);
     }
-    let f = lean_calls::lean::expr::get_app_fn(e);
+    let f = slean_data::vocab::expr::get_app_fn(e);
     let ExprView::Const { decl_name, .. } = f.view() else {
         return Ok(None);
     };
     let Some(info) = proj_info(m, decl_name)? else {
         return Ok(None);
     };
-    let n_args = lean_calls::lean::expr::get_app_num_args(e);
+    let n_args = slean_data::vocab::expr::get_app_num_args(e);
     if info.is_true_proj
         && info.is_parent_proj
         && (!explicit || info.num_params == Nat::small(0))
@@ -181,10 +180,10 @@ fn get_const_info(
 /// `isAppOfBaseName e baseName` (private): the head constant, without its private prefix, is
 /// `baseName` and accessible.
 fn is_app_of_base_name(m: &mut MetaM<'_>, e: &Expr, base_name: &Name) -> R<bool> {
-    let head = lean_calls::lean::expr::get_app_fn(&slean_data::vocab::expr2::cleanup_annotations(
+    let head = slean_data::vocab::expr::get_app_fn(&slean_data::vocab::expr2::cleanup_annotations(
         e.clone(),
     ));
-    match lean_calls::lean::expr::const_name_q(&head).get() {
+    match slean_data::vocab::expr::const_name_q(&head).get() {
         Some(c) => {
             if lean_calls::lean::private_name::private_to_user_name(c.clone()) != *base_name {
                 return Ok(false);
@@ -231,10 +230,10 @@ fn generalized_field_info(m: &mut MetaM<'_>, c: &Name, args: &[Expr]) -> R<Optio
         return Ok(None);
     }
     let info = get_const_info(m, c.clone())?;
-    let ty = lean_calls::lean::declaration::r_type(&info);
+    let ty = slean_data::vocab::declaration::ci_type(&info);
     m.forall_telescope_reducing_aux(ty, Some(args.len()), false, false, |m, params, _| {
         for (i, p) in params.iter().enumerate() {
-            let fvar_id = lean_calls::lean::expr::fvar_id_bang(p);
+            let fvar_id = slean_data::vocab::expr::fvar_id_bang(p);
             if slean_meta::meta_basic::exports::fvar_id_get_user_name(m, fvar_id.clone())?
                 == Name::str(Name::anonymous(), lean_obj::LString::new("motive"))
             {
@@ -271,7 +270,7 @@ pub fn field_notation_candidate_q(
     use_generalized: bool,
 ) -> R<Option<(Name, usize)>> {
     let env = env(m);
-    let head = lean_calls::lean::expr::consume_m_data(f);
+    let head = slean_data::vocab::expr::consume_mdata(f);
     let ExprView::Const { decl_name: c, .. } = head.view() else {
         return Ok(None);
     };

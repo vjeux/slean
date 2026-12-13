@@ -23,7 +23,7 @@ fn name(parts: &[&str]) -> Name {
 pub fn is_non_const_fun(motive: &Expr) -> bool {
     match motive.view() {
         ExprView::Lam { body, .. } => is_non_const_fun(body),
-        _ => lean_calls::lean::expr::has_loose_b_vars(motive),
+        _ => slean_data::vocab::expr::has_loose_bvars(motive),
     }
 }
 
@@ -43,7 +43,7 @@ pub fn is_type2_type(m: &mut MetaM<'_>, motive: &Expr) -> R<bool> {
 
 /// `isFOLike motive`: its head is a free variable or a constant.
 pub fn is_fo_like(motive: &Expr) -> bool {
-    let f = lean_calls::lean::expr::get_app_fn(motive);
+    let f = slean_data::vocab::expr::get_app_fn(motive);
     matches!(f.view(), ExprView::Fvar { .. } | ExprView::Const { .. })
 }
 
@@ -101,7 +101,7 @@ fn exists_level_mvar_in_level(
     l: &Level,
     p: &dyn Fn(&lean_types::lean::level::LevelMVarId) -> bool,
 ) -> bool {
-    if !lean_calls::lean::level::has_m_var_ex(l.clone()) {
+    if !slean_data::vocab::level::has_mvar_ex(l.clone()) {
         return false;
     }
     match l.view() {
@@ -188,10 +188,10 @@ pub fn type_unknown(m: &mut MetaM<'_>, e: &Expr) -> R<bool> {
 
 /// `TopDownAnalyze.isHBinOp e`: a heterogeneous binary operator application with six arguments.
 pub fn is_h_bin_op(e: &Expr) -> bool {
-    if lean_calls::lean::expr::get_app_num_args(e) != Nat::small(6) {
+    if slean_data::vocab::expr::get_app_num_args(e) != Nat::small(6) {
         return false;
     }
-    let f = lean_calls::lean::expr::get_app_fn(e);
+    let f = slean_data::vocab::expr::get_app_fn(e);
     let ExprView::Const { decl_name, .. } = f.view() else {
         return false;
     };
@@ -230,8 +230,8 @@ pub fn is_fun_like(m: &mut MetaM<'_>, e: &Expr) -> R<bool> {
 
 /// `TopDownAnalyze.isSubstLike e`: `Eq.ndrec` or `Eq.rec` with six arguments.
 pub fn is_subst_like(e: &Expr) -> bool {
-    lean_calls::lean::expr::is_app_of_arity(e, &name(&["Eq", "ndrec"]), Nat::small(6))
-        || lean_calls::lean::expr::is_app_of_arity(e, &name(&["Eq", "rec"]), Nat::small(6))
+    slean_data::vocab::expr::is_app_of_arity(e, &name(&["Eq", "ndrec"]), Nat::small(6))
+        || slean_data::vocab::expr::is_app_of_arity(e, &name(&["Eq", "rec"]), Nat::small(6))
 }
 
 /// `TopDownAnalyze.nameNotRoundtrippable.containsNum`.
@@ -254,7 +254,7 @@ pub fn name_not_roundtrippable(n: &Name) -> bool {
 /// `TopDownAnalyze.mvarName mvar`: the metavariable's user name.
 pub fn mvar_name(m: &mut MetaM<'_>, mvar: &Expr) -> R<Name> {
     use lean_types::lean::metavar_context::MetavarDeclApi;
-    let id = lean_calls::lean::expr::mvar_id_bang(mvar);
+    let id = slean_data::vocab::expr::mvar_id_bang(mvar);
     let decl = slean_meta::meta_basic::exports::mvar_id_get_decl(m, id)?;
     Ok(decl.user_name().clone())
 }
@@ -264,8 +264,8 @@ pub fn contains_bad_max(l: &Level) -> bool {
     match l.view() {
         LevelView::Succ { a0: a } => contains_bad_max(a),
         LevelView::Max { a0: a, a1: b } | LevelView::Imax { a0: a, a1: b } => {
-            (lean_calls::lean::level::has_param_ex(a.clone())
-                && lean_calls::lean::level::has_param_ex(b.clone()))
+            (slean_data::vocab::level::has_param_ex(a.clone())
+                && slean_data::vocab::level::has_param_ex(b.clone()))
                 || contains_bad_max(a)
                 || contains_bad_max(b)
         }
@@ -592,13 +592,13 @@ fn is_trivial_bottom_up(m: &MetaM<'_>, e: &Expr) -> bool {
             | ExprView::Sort { .. }
     ) || matches!(e.view(), ExprView::Lit { a0 } if matches!(a0.view(), LiteralView::NatVal { .. } | LiteralView::StrVal { .. }))
         || (tda_opts::get_pp_analyze_trust_of_nat(&opts)
-            && lean_calls::lean::expr::is_app_of_arity(
+            && slean_data::vocab::expr::is_app_of_arity(
                 e,
                 &name(&["OfNat", "ofNat"]),
                 Nat::small(3),
             ))
         || (tda_opts::get_pp_analyze_trust_of_scientific(&opts)
-            && lean_calls::lean::expr::is_app_of_arity(
+            && slean_data::vocab::expr::is_app_of_arity(
                 e,
                 &name(&["OfScientific", "ofScientific"]),
                 Nat::small(5),
@@ -730,10 +730,10 @@ fn with_binding_body(
 ) -> R<bool> {
     let e = cx.expr.clone();
     let bi = lean_types::lean::expr::BinderInfo::from_repr(
-        lean_calls::lean::expr::binding_info_bang(&e),
+        slean_data::vocab::expr::binding_info_bang(&e) as u8,
     );
-    let dom = lean_calls::lean::expr::binding_domain_bang(&e);
-    let body = lean_calls::lean::expr::binding_body_bang(&e);
+    let dom = slean_data::vocab::expr::binding_domain_bang(&e);
+    let body = slean_data::vocab::expr::binding_body_bang(&e);
     m.with_local_decl(Name::anonymous(), bi, dom, |m, fvar| {
         k(
             m,
@@ -792,7 +792,7 @@ fn analyze(m: &mut MetaM<'_>, cx: &ACtx, st: &mut AState, parent_is_app: bool) -
 
 /// `analyze.analyzePi`.
 fn analyze_pi(m: &mut MetaM<'_>, cx: &ACtx, st: &mut AState) -> R<()> {
-    let d = lean_calls::lean::expr::binding_domain_bang(&cx.expr);
+    let d = slean_data::vocab::expr::binding_domain_bang(&cx.expr);
     analyze(m, &cx.descend(d, 0).knowing(true, false), st, false)?;
     with_binding_body(m, cx, |m, cx| analyze(m, cx, st, false).map(|_| false)).map(|_| ())
 }
@@ -802,7 +802,7 @@ fn analyze_lam(m: &mut MetaM<'_>, cx: &ACtx, st: &mut AState) -> R<()> {
     if !cx.knows_type {
         annotate_bool(m, cx, st, &["pp", "funBinderTypes"])?;
     }
-    let d = lean_calls::lean::expr::binding_domain_bang(&cx.expr);
+    let d = slean_data::vocab::expr::binding_domain_bang(&cx.expr);
     analyze(m, &cx.descend(d, 0).knowing(true, false), st, false)?;
     with_binding_body(m, cx, |m, cx| analyze(m, cx, st, false).map(|_| false)).map(|_| ())
 }
@@ -962,7 +962,7 @@ fn analyze_app_staged(
     let force_regular_app = (tda_opts::get_pp_analyze_trust_subst(&opts)
         && is_subst_like(&cx.expr))
         || (tda_opts::get_pp_analyze_trust_subtype_mk(&analyze_opts(m))
-            && lean_calls::lean::expr::is_app_of_arity(
+            && slean_data::vocab::expr::is_app_of_arity(
                 &cx.expr,
                 &name(&["Subtype", "mk"]),
                 Nat::small(4),

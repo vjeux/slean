@@ -258,7 +258,7 @@ fn record_and_add_info(m: &mut CoreM<'_>, stx: &Syntax, decl: &Name) -> CoreResu
     use lean_types::lean::core_m::StateApi as _;
     use lean_types::lean::elab::info_tree::types::InfoStateApi as _;
     let env = m.with_state(|s| s.env().clone());
-    if !lean_calls::lean::environment::contains(env, decl.clone(), true) {
+    if !slean_env::environment::contains(env, decl.clone(), true) {
         return Ok(());
     }
     slean_env::extra_mod_uses::record_extra_mod_use_from_decl(m, decl, false)?;

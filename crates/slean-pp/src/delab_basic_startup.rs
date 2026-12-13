@@ -192,7 +192,7 @@ pub fn delab_eval_key_l(m: &mut CoreM<'_>, _builtin: u8, stx: Obj) -> CoreResult
         );
         slean_meta::info_core::push_info_leaf_core(m, Info::of_completion_info(info));
         let env = m.with_state(|s| s.env().clone());
-        if lean_calls::lean::environment::contains(env, c.clone(), true) {
+        if slean_env::environment::contains(env, c.clone(), true) {
             slean_env::extra_mod_uses::record_extra_mod_use_from_decl(m, &c, false)?;
             slean_meta::info_core::add_const_info_core(m, &stx2, &c, None)?;
         }

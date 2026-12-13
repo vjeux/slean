@@ -354,7 +354,7 @@ pub fn trailing_node_parenthesizer(
         let cat = m.ctx().cat().clone();
         let c = cat.clone();
         m.state().update(|st| st.with_cont_cat(c));
-        orig::category_parser_parenthesizer(m, cat, lhs_prec.clone())
+        crate::parenthesizer::entries2::category_parser_parenthesizer(m, cat, lhs_prec.clone())
     })
 }
 
@@ -754,7 +754,7 @@ pub fn parenthesize_category_core(
             let p = parenthesizer_for_kind_pap(kind(&stx).into_obj());
             orelse_parenthesizer(m, anti.into_obj(), p.into_obj())?;
         } else {
-            orig::parenthesizer_for_kind_unsafe(m, kind(&stx))?;
+            crate::for_kind::entries::parenthesizer_for_kind_unsafe(m, kind(&stx))?;
         }
         let cat2 = cat.clone();
         m.state().update(|s| s.with_cont_cat(cat2));

@@ -101,7 +101,7 @@ pub fn formatter_interpret_parser_descr(m: &mut CoreM<'_>, d: &ParserDescr) -> R
         ParserDescrView::Node { kind, p, .. } => {
             let p = formatter_interpret_parser_descr(m, p)?;
             fclo(vec![kind.clone().into_obj(), p], |m, c| {
-                fm::node_formatter(m, nm(&c[0]), c[1].clone())
+                crate::entries::node_formatter(m, nm(&c[0]), c[1].clone())
             })
         }
         ParserDescrView::NodeWithAntiquot { name, kind, p } => {
@@ -111,10 +111,10 @@ pub fn formatter_interpret_parser_descr(m: &mut CoreM<'_>, d: &ParserDescr) -> R
                 ex::mk_antiquot_formatter(m, st(&c[0]), nm(&c[1]), true, false)
             });
             let node = fclo(vec![k, p], |m, c| {
-                fm::node_formatter(m, nm(&c[0]), c[1].clone())
+                crate::entries::node_formatter(m, nm(&c[0]), c[1].clone())
             });
             fclo(vec![anti, node], |m, c| {
-                fm::with_antiquot_formatter(m, c[0].clone(), c[1].clone())
+                crate::entries::with_antiquot_formatter(m, c[0].clone(), c[1].clone())
             })
         }
         ParserDescrView::SepBy {
@@ -157,7 +157,13 @@ pub fn formatter_interpret_parser_descr(m: &mut CoreM<'_>, d: &ParserDescr) -> R
                 p,
             ];
             fclo(caps, |m, c| {
-                fm::trailing_node_formatter(m, nm(&c[0]), &nat(&c[1]), &nat(&c[2]), c[3].clone())
+                crate::entries::trailing_node_formatter(
+                    m,
+                    nm(&c[0]),
+                    &nat(&c[1]),
+                    &nat(&c[2]),
+                    c[3].clone(),
+                )
             })
         }
         ParserDescrView::Symbol { val } => fclo(vec![val.clone().into_obj()], |m, c| {
@@ -185,7 +191,7 @@ pub fn formatter_interpret_parser_descr(m: &mut CoreM<'_>, d: &ParserDescr) -> R
             run_decl_for(m, attr, decl_name.clone())?
         }
         ParserDescrView::Cat { cat_name, .. } => fclo(vec![cat_name.clone().into_obj()], |m, c| {
-            fm::category_parser_formatter(m, nm(&c[0]))
+            crate::entries::category_parser_formatter(m, nm(&c[0]))
         }),
         ParserDescrView::_Phantom(..) => unreachable!(),
     })
@@ -220,7 +226,14 @@ pub fn parenthesizer_interpret_parser_descr(m: &mut CoreM<'_>, d: &ParserDescr) 
             let p = parenthesizer_interpret_parser_descr(m, p)?;
             pclo(
                 vec![kind.clone().into_obj(), prec.clone().into_obj(), p],
-                |m, c| pz::leading_node_parenthesizer(m, nm(&c[0]), nat(&c[1]), c[2].clone()),
+                |m, c| {
+                    crate::paren_entries::leading_node_parenthesizer(
+                        m,
+                        nm(&c[0]),
+                        nat(&c[1]),
+                        c[2].clone(),
+                    )
+                },
             )
         }
         ParserDescrView::NodeWithAntiquot { name, kind, p } => {
@@ -230,10 +243,10 @@ pub fn parenthesizer_interpret_parser_descr(m: &mut CoreM<'_>, d: &ParserDescr) 
                 ex::mk_antiquot_parenthesizer(m, st(&c[0]), nm(&c[1]), true, false)
             });
             let node = pclo(vec![k, p], |m, c| {
-                pz::node_parenthesizer(m, nm(&c[0]), c[1].clone())
+                crate::paren_entries::node_parenthesizer(m, nm(&c[0]), c[1].clone())
             });
             pclo(vec![anti, node], |m, c| {
-                pz::with_antiquot_parenthesizer(m, c[0].clone(), c[1].clone())
+                crate::paren_entries::with_antiquot_parenthesizer(m, c[0].clone(), c[1].clone())
             })
         }
         ParserDescrView::SepBy {
@@ -276,7 +289,13 @@ pub fn parenthesizer_interpret_parser_descr(m: &mut CoreM<'_>, d: &ParserDescr) 
                 p,
             ];
             pclo(caps, |m, c| {
-                pz::trailing_node_parenthesizer(m, nm(&c[0]), nat(&c[1]), nat(&c[2]), c[3].clone())
+                crate::paren_entries::trailing_node_parenthesizer(
+                    m,
+                    nm(&c[0]),
+                    nat(&c[1]),
+                    nat(&c[2]),
+                    c[3].clone(),
+                )
             })
         }
         ParserDescrView::Symbol { val } => pclo(vec![val.clone().into_obj()], |m, c| {
@@ -306,7 +325,13 @@ pub fn parenthesizer_interpret_parser_descr(m: &mut CoreM<'_>, d: &ParserDescr) 
         }
         ParserDescrView::Cat { cat_name, rbp } => pclo(
             vec![cat_name.clone().into_obj(), rbp.clone().into_obj()],
-            |m, c| pz::category_parser_parenthesizer(m, nm(&c[0]), nat(&c[1])),
+            |m, c| {
+                crate::parenthesizer::entries2::category_parser_parenthesizer(
+                    m,
+                    nm(&c[0]),
+                    nat(&c[1]),
+                )
+            },
         ),
         ParserDescrView::_Phantom(..) => unreachable!(),
     })
