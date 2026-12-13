@@ -1368,6 +1368,66 @@ fn elab_fun_value_in_vars(
 }
 
 /// `elabFunValues`'s body inside the header's parameters.
+/// The elaboration of a definition body `val_stx` against `ty` (`elabTermEnsuringType`, the
+/// postponed metavariables synthesized, instantiated), in its body info context.
+fn elab_fun_value_body_term(
+    m: &mut TermM<'_>,
+    header: &DefViewElabHeader,
+    val_stx: &lean_types::init::prelude::Syntax,
+    ty: &Expr,
+) -> Result<Expr> {
+    let ctx = m.ctx().clone().with_tac_snap_q(header.tac_snap_q().clone());
+    let (vs1, vs2, vs3, ty2) = (
+        val_stx.clone(),
+        val_stx.clone(),
+        val_stx.clone(),
+        ty.clone(),
+    );
+    m.with_ctx(&ctx, move |m| {
+        let (x, _scope_x) =
+            crate::scoped::scoped_monadic_fn::<lean_types::monad::TermFamily>(0, move |m, _| {
+                (|| -> Result<Expr> {
+                    let v = crate::term::term_elab_m::elab_term_ensuring_type(
+                        m,
+                        vs1.clone(),
+                        LOption::some(ty2.clone()),
+                        true,
+                        true,
+                        LOption::none(),
+                    )?;
+                    crate::synthetic_m_vars::synthesize_synthetic_mvars_no_postponing(m, false)?;
+                    slean_meta::basic_misc::exports::instantiate_mvars_profiling(m.inner_mut(), v)
+                })()
+                .map(Value::into_obj)
+                .map_err(|e| e.into_obj())
+            });
+        let (mk_info, _scope_mk_info) = crate::scoped::scoped_monadic_fn::<
+            lean_types::monad::TermFamily,
+        >(1, move |_m, args| {
+            let e = Expr::from_obj(args.into_iter().next().expect("the value"));
+            let info = crate::term::term_elab_m::mk_body_info(vs2.clone(), LOption::some(e));
+            Ok(
+                <lean_types::init::core::Sum<
+                    lean_types::lean::elab::info_tree::types::Info,
+                    Obj,
+                > as lean_types::init::core::SumApi<_, _>>::inl(info)
+                .into_obj(),
+            )
+        });
+        let (mk_info_on_error, _scope_mk_info_on_error) =
+            crate::scoped::scoped_monadic_fn::<lean_types::monad::TermFamily>(0, move |_m, _| {
+                Ok(crate::term::term_elab_m::mk_body_info(vs3.clone(), LOption::none()).into_obj())
+            });
+        crate::term::term_elab_m::with_info_context_prime(
+            m,
+            val_stx.clone(),
+            x.into_obj(),
+            mk_info.into_obj(),
+            mk_info_on_error.into_obj(),
+        )
+    })
+}
+
 fn elab_fun_value_telescope(
     m: &mut TermM<'_>,
     header: &DefViewElabHeader,
@@ -1378,7 +1438,6 @@ fn elab_fun_value_telescope(
     ty: Expr,
 ) -> Result<Expr> {
     use lean_types::lean::elab::command::scope::ScopeApi;
-    use lean_types::lean::elab::term::term_elab_m::ContextApi as TermContextApi;
     use lean_types::lean::environment::{EnvironmentHeaderApi, LeanEnvironmentApi};
     use slean_core::rt::CoreOps;
     let view = header.to_def_view().clone();
@@ -1402,64 +1461,31 @@ fn elab_fun_value_telescope(
     let val = if use_proof_as_sorry(m.inner_mut().inner_mut(), view.kind())? {
         slean_meta::sorry::exports::mk_sorry(m.inner_mut(), ty.clone(), false)?
     } else {
-        let ctx = m.ctx().clone().with_tac_snap_q(header.tac_snap_q().clone());
-        let (vs1, vs2, vs3, ty2) = (
-            val_stx.clone(),
-            val_stx.clone(),
-            val_stx.clone(),
-            ty.clone(),
-        );
-        m.with_ctx(&ctx, move |m| {
-            let (x, _scope_x) = crate::scoped::scoped_monadic_fn::<lean_types::monad::TermFamily>(
-                0,
-                move |m, _| {
-                    (|| -> Result<Expr> {
-                        let v = crate::term::term_elab_m::elab_term_ensuring_type(
-                            m,
-                            vs1.clone(),
-                            LOption::some(ty2.clone()),
-                            true,
-                            true,
-                            LOption::none(),
-                        )?;
-                        crate::synthetic_m_vars::synthesize_synthetic_mvars_no_postponing(
-                            m, false,
-                        )?;
-                        slean_meta::basic_misc::exports::instantiate_mvars_profiling(
-                            m.inner_mut(),
-                            v,
-                        )
-                    })()
-                    .map(Value::into_obj)
-                    .map_err(|e| e.into_obj())
-                },
-            );
-            let (mk_info, _scope_mk_info) = crate::scoped::scoped_monadic_fn::<
-                lean_types::monad::TermFamily,
-            >(1, move |_m, args| {
-                let e = Expr::from_obj(args.into_iter().next().expect("the value"));
-                let info = crate::term::term_elab_m::mk_body_info(vs2.clone(), LOption::some(e));
-                Ok(
-                    <lean_types::init::core::Sum<
-                        lean_types::lean::elab::info_tree::types::Info,
-                        Obj,
-                    > as lean_types::init::core::SumApi<_, _>>::inl(info)
-                    .into_obj(),
-                )
-            });
-            let (mk_info_on_error, _scope_mk_info_on_error) = crate::scoped::scoped_monadic_fn::<
-                lean_types::monad::TermFamily,
-            >(0, move |_m, _| {
-                Ok(crate::term::term_elab_m::mk_body_info(vs3.clone(), LOption::none()).into_obj())
-            });
-            crate::term::term_elab_m::with_info_context_prime(
+        // spec 038 FR6 prototype (opt-in, `SLEAN_PROOF_CACHE`): a theorem's proof from the
+        // proof-term cache when the kernel accepts it, else elaborated (and stored).
+        let probe = if def_kind_is_theorem(view.kind()) {
+            crate::proof_cache::probe(
                 m,
-                val_stx.clone(),
-                x.into_obj(),
-                mk_info.into_obj(),
-                mk_info_on_error.into_obj(),
+                data.decl_name(),
+                data.level_names(),
+                vars,
+                &xs,
+                &ty,
+                &val_stx,
             )
-        })?
+        } else {
+            None
+        };
+        if let Some(v) = probe.as_ref().and_then(|p| p.hit(m)) {
+            v
+        } else {
+            let marks = probe.as_ref().map(|p| p.marks(m));
+            let v = elab_fun_value_body_term(m, header, &val_stx, &ty)?;
+            if let (Some(p), Some(marks)) = (&probe, marks) {
+                p.store(m, &v, marks);
+            }
+            v
+        }
     };
     let val = slean_meta::binding::exports::mk_lambda_fvars(
         m.inner_mut(),
