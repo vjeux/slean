@@ -371,12 +371,6 @@ type Pees = lean_types::lean::environment::PersistentEnvExtensionState<Obj, Obj>
 fn pees(s: Obj) -> Pees {
     Pees::from_obj(s)
 }
-/// `extDescrs[entryIdx]!`.
-fn ext_descr_bang<'e>(descrs: &'e LArray<Ext>, idx: &Nat) -> &'e Ext {
-    idx.to_u64()
-        .and_then(|i| descrs.get(i as usize))
-        .expect("an index of mkExtNameMap")
-}
 /// `a.set! i v` (out of range, `a` after the runtime's index panic).
 fn array_set_bang<T: Value>(a: LArray<T>, i: usize, v: T) -> LArray<T> {
     if i < a.len() {
@@ -403,25 +397,159 @@ pub fn set_imported_entries(
                 .into_obj()
         });
     }
-    let ext_name_idx = mk_ext_name_map(starting_at.clone())?;
+    let ext_name_idx = ExtByName::new(&ext_descrs, start);
+    // `{ s with importedEntries := s.importedEntries.set! modIdx entries }`, in place (spec 016
+    // FR49): a clone of the field made every `set!` copy the module-sized array, once per module
+    // and extension with entries
+    let place = |states: LArray<Obj>, entry_idx: usize, mod_idx: usize, e: &ImportedEntries| {
+        let d = ext_descrs
+            .get(entry_idx)
+            .expect("an index of the extensions");
+        let entries = e.snd().clone();
+        crate::environment::modify_state_impl_port(d.to_env_extension(), states, |s| {
+            pees(s)
+                .update_imported_entries(|ie| array_set_bang(ie, mod_idx, entries))
+                .into_obj()
+        })
+    };
+    let key = unplaced::key(&mods);
+    if start > 0
+        && let Some(left) = unplaced::take(key)
+    {
+        // A later pass over the same import's modules (extensions that `[init]` declarations
+        // registered): only the entries no earlier pass placed can belong to them.
+        // `SLEAN_IMPORT_RESCAN_CHECK=1`: the full rescan too, compared structurally.
+        let check = std::env::var_os("SLEAN_IMPORT_RESCAN_CHECK")
+            .is_some_and(|v| v == "1")
+            .then(|| states.clone());
+        let mut still = Vec::new();
+        for (mod_idx, e) in left {
+            match ext_name_idx.get(e.fst()) {
+                Some(entry_idx) => states = place(states, entry_idx, mod_idx, &e),
+                None => still.push((mod_idx, e)),
+            }
+        }
+        unplaced::put(key, still);
+        if let Some(mut full) = check {
+            for (mod_idx, m) in mods.iter().enumerate() {
+                for e in m.entries().iter() {
+                    if let Some(entry_idx) = ext_name_idx.get(e.fst()) {
+                        full = place(full, entry_idx, mod_idx, e);
+                    }
+                }
+            }
+            if let Some(d) = crate::parallel_import::graph_diff(full.as_obj(), states.as_obj()) {
+                eprintln!("slean: SLEAN_IMPORT_RESCAN_CHECK: the states differ ({d})");
+            }
+        }
+        return Ok(states);
+    }
+    let record = start == 0 && unplaced::recording(key);
+    let mut left = Vec::new();
     for (mod_idx, m) in mods.iter().enumerate() {
         for e in m.entries().iter() {
-            if let Some(entry_idx) = ext_name_idx.get(e.fst()) {
-                // `{ s with importedEntries := s.importedEntries.set! modIdx entries }`, in place
-                // (spec 016 FR49): a clone of the field made every `set!` copy the module-sized
-                // array, once per module and extension with entries
-                let d = ext_descr_bang(&ext_descrs, entry_idx);
-                let entries = e.snd().clone();
-                states =
-                    crate::environment::modify_state_impl_port(d.to_env_extension(), states, |s| {
-                        pees(s)
-                            .update_imported_entries(|ie| array_set_bang(ie, mod_idx, entries))
-                            .into_obj()
-                    });
+            match ext_name_idx.get(e.fst()) {
+                Some(entry_idx) => states = place(states, entry_idx, mod_idx, e),
+                None if record => left.push((mod_idx, e.clone())),
+                None => {}
             }
         }
     }
+    if record {
+        unplaced::put(key, left);
+    }
     Ok(states)
+}
+
+/// A module's entries of one extension: its name and the entries.
+type ImportedEntries = Prod<Name, LArray<Obj>>;
+
+/// `mkExtNameMap startingAt` for the lookups of [`set_imported_entries`] and
+/// [`set_imported_ir_entries`]: the persistent extensions from `start` on by their names' cached
+/// hashes, then `Name.beq` on a hash match, the last registered of equal names winning as in the
+/// `HashMap` `mkExtNameMap` builds. A lookup in that `HashMap` cost 260 ns per entry even with
+/// its data in cache, 62 to 90 ms over the 239 K entries of `import Mathlib`.
+struct ExtByName(slean_leanobj::fx::FxHashMap<u64, Vec<(Name, usize)>>);
+
+impl ExtByName {
+    fn new(descrs: &LArray<Ext>, start: usize) -> ExtByName {
+        use lean_containers::Key as _;
+        let mut m: slean_leanobj::fx::FxHashMap<u64, Vec<(Name, usize)>> = Default::default();
+        for (i, d) in descrs.iter().enumerate().skip(start) {
+            m.entry(d.name().key_hash())
+                .or_default()
+                .push((d.name().clone(), i));
+        }
+        ExtByName(m)
+    }
+
+    fn get(&self, n: &Name) -> Option<usize> {
+        use lean_containers::Key as _;
+        self.0
+            .get(&n.key_hash())?
+            .iter()
+            .rev()
+            .find(|(k, _)| n.key_eq(k))
+            .map(|(_, i)| *i)
+    }
+}
+
+/// The entries the first [`set_imported_entries`] pass of an import could not place (their
+/// extensions are registered later, by imported `[init]` declarations), kept for the import's
+/// later passes: each of those rescanned every entry of every module (200 K hash lookups on
+/// `import Mathlib`) to find the few that belong to the new extensions. Kept on the importing
+/// thread while [`finalize_import`] runs, for its module array only (by address and length; the
+/// array lives through the call).
+mod unplaced {
+    use super::*;
+    use std::cell::RefCell;
+
+    pub(super) type Key = (usize, usize);
+
+    thread_local! {
+        static UNPLACED: RefCell<Option<(Key, Option<Vec<(usize, ImportedEntries)>>)>> =
+            const { RefCell::new(None) };
+    }
+
+    pub(super) fn key(mods: &LArray<ModuleData>) -> Key {
+        (mods.as_obj().addr(), mods.len())
+    }
+
+    /// Records the first pass over `mods` until the guard is dropped.
+    pub(super) fn record(mods: &LArray<ModuleData>) -> Guard {
+        let prev = UNPLACED.with(|u| u.replace(Some((key(mods), None))));
+        Guard(prev)
+    }
+
+    pub(super) struct Guard(Option<(Key, Option<Vec<(usize, ImportedEntries)>>)>);
+
+    impl Drop for Guard {
+        fn drop(&mut self) {
+            let prev = self.0.take();
+            UNPLACED.with(|u| *u.borrow_mut() = prev);
+        }
+    }
+
+    pub(super) fn recording(k: Key) -> bool {
+        UNPLACED.with(|u| u.borrow().as_ref().is_some_and(|(key, _)| *key == k))
+    }
+
+    pub(super) fn take(k: Key) -> Option<Vec<(usize, ImportedEntries)>> {
+        UNPLACED.with(|u| match u.borrow_mut().as_mut() {
+            Some((key, left)) if *key == k => left.take(),
+            _ => None,
+        })
+    }
+
+    pub(super) fn put(k: Key, left: Vec<(usize, ImportedEntries)>) {
+        UNPLACED.with(|u| {
+            if let Some((key, slot)) = u.borrow_mut().as_mut()
+                && *key == k
+            {
+                *slot = Some(left);
+            }
+        })
+    }
 }
 /// `setImportedIREntries states mods`: as `setImportedEntries` for every extension, leaving the
 /// entries of extensions without any in `mods` empty.
@@ -431,12 +559,14 @@ pub fn set_imported_ir_entries(
 ) -> Result<LArray<Obj>, IoError> {
     let mut states = states;
     let ext_descrs = persistent_env_extensions();
-    let ext_name_idx = mk_ext_name_map(Nat::small(0))?;
+    let ext_name_idx = ExtByName::new(&ext_descrs, 0);
     for (mod_idx, m) in mods.iter().enumerate() {
         for e in m.entries().iter() {
             if let Some(entry_idx) = ext_name_idx.get(e.fst()) {
                 // `importedEntries` one array per module once the extension has entries
-                let d = ext_descr_bang(&ext_descrs, entry_idx);
+                let d = ext_descrs
+                    .get(entry_idx)
+                    .expect("an index of the extensions");
                 let entries = e.snd().clone();
                 let n = mods.len();
                 states =
@@ -1197,6 +1327,8 @@ pub fn finalize_import(
         exts.clone(),
         LArray::new(),
     );
+    // The entries this pass cannot place, kept for the loop's later passes (see `unplaced`).
+    let _unplaced = unplaced::record(&md_arr);
     let extensions = set_imported_entries(exts.clone(), md_arr.clone(), Nat::small(0))?;
     let server_is_main = level != OLeanLevel::Server;
     let ir_base_exts = set_imported_ir_entries(exts.clone(), LArray::from_vec(ir_data))?;
