@@ -41,6 +41,47 @@ fn decl_name(store: &slean_term::Frozen, d: &ExportDecl) -> String {
     }
 }
 
+/// The evaluation-based kernel's failures on records `only` of a closure's kernel input,
+/// every one (`keep_going`), checked on `threads` threads: `leanchecker`'s checks on the fast
+/// kernel (spec 014 FR16). The environment holds the theorems named in `opaque` without their
+/// values, so a check that would unfold one declines (spec 014 FR12); the records checked keep
+/// theirs. `Err` when the environment cannot be built (two records declare one name).
+pub fn check_records(
+    store: &slean_term::Frozen,
+    decls: &[ExportDecl],
+    only: Vec<usize>,
+    threads: usize,
+    opaque: &rustc_hash::FxHashSet<slean_term::NameId>,
+) -> Result<Vec<slean_kernel::CheckError>, slean_kernel::CheckError> {
+    let env = if opaque.is_empty() {
+        slean_kernel::build_env(store, decls)?
+    } else {
+        let blanked: Vec<ExportDecl> = decls
+            .iter()
+            .map(|d| match d {
+                ExportDecl::Constant(slean_term::decl::ConstantInfo::Thm(t))
+                    if opaque.contains(&t.cval.name) =>
+                {
+                    let mut t = t.clone();
+                    t.value = slean_term::ExprId::NONE;
+                    ExportDecl::Constant(slean_term::decl::ConstantInfo::Thm(t))
+                }
+                d => d.clone(),
+            })
+            .collect();
+        slean_kernel::build_env(store, &blanked)?
+    };
+    let opts = slean_kernel::CheckOptions {
+        threads: threads.clamp(1, 1024),
+        only: Some(only),
+        slowest: 0,
+        progress: None,
+        keep_going: true,
+        theorem_values: None,
+    };
+    Ok(slean_kernel::nbe::check_nbe_with_env(store, &env, decls, &opts).errors)
+}
+
 /// Runs the command; returns the exit code.
 pub fn main(args: &[String]) -> i32 {
     let mut roots = Vec::new();

@@ -26,6 +26,18 @@ slean-leanexport = { path = "../slean-leanexport" }
 slean-lake = { path = "../slean-lake" }
 # `init!`'s constant evaluator, registered at startup (spec 016 FR22), as for `lake`.
 slean-ir = { path = "../slean-ir" }
+# spec 014 FR16: the checks on the fast kernel (`SLEAN_KERNEL=nbe`): the closure decoded by
+# slean-olean, checked by slean-kcheck's evaluation-based kernel; slean-olean-abi for the header
+# flags slean's reader accepts.
+slean-olean = { path = "../slean-olean" }
+slean-olean-abi = { path = "../slean-olean-abi" }
+slean-term = { path = "../slean-term" }
+slean-kcheck = { path = "../slean-kcheck" }
+slean-kernel = { path = "../slean-kernel" }
+# The replay of a check the fast kernel gives no answer for runs on the reference kernel alone.
+slean-kernel-lean = { path = "../slean-kernel-lean" }
+rayon = "1.10"
+rustc-hash = "2"
 slean-coverage = { path = "../slean-coverage", optional = true }
 
 [features]

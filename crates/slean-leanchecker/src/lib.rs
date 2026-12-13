@@ -6,3 +6,4 @@
 #![forbid(unsafe_code)]
 
 pub mod driver;
+pub mod fast;

@@ -52,10 +52,19 @@ pub enum Mode {
     Nbe,
 }
 
+/// The mode, once read.
+static MODE: OnceLock<Mode> = OnceLock::new();
+
+/// Makes `addDecl` use the reference kernel alone in this process, whatever the environment says:
+/// `leanchecker` checks on the fast kernel without the bridge and replays with the reference
+/// kernel when that check has no answer (spec 014 FR16). Before the first `addDecl`.
+pub fn use_reference_kernel() {
+    let _ = MODE.set(Mode::Off);
+}
+
 /// The mode from the environment (read once).
 pub fn mode() -> Mode {
-    static M: OnceLock<Mode> = OnceLock::new();
-    *M.get_or_init(|| {
+    *MODE.get_or_init(|| {
         if std::env::var("SLEAN_KERNEL").is_ok_and(|v| v == "nbe") {
             Mode::Nbe
         } else if std::env::var("SLEAN_FAST_KERNEL_CHECK").is_ok_and(|v| v == "1") {

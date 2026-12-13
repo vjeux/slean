@@ -362,7 +362,7 @@ pub(crate) fn consume_type_annotations<T: TermsMut>(
 
 /// Structural equality ignoring binder names and binder infos (Lean's `==` on `expr`,
 /// `expr_eq_fn` without binder info comparison).
-pub(crate) fn expr_eqv<T: Terms>(st: &T, a: ExprId, b: ExprId) -> bool {
+pub fn expr_eqv<T: Terms>(st: &T, a: ExprId, b: ExprId) -> bool {
     fn go<T: Terms>(st: &T, a: ExprId, b: ExprId, seen: &mut FxHashMap<(u32, u32), ()>) -> bool {
         if a == b {
             return true;

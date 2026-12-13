@@ -30,6 +30,7 @@ pub mod nbe;
 pub mod tc;
 
 pub use env::Env;
+pub use expr::expr_eqv;
 pub use tc::{Checker, Failure, KernelError, R};
 
 use slean_term::decl::*;

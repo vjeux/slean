@@ -336,6 +336,71 @@ fn replay_task(m: &Name) -> lean_types::Task<Except<IoError, Obj>> {
     lean_calls::init::system::io::io_as_task::<Obj>(act.into_obj(), lean_obj::Nat::small(0))
 }
 
+/// spec 014 FR16: with `SLEAN_KERNEL=nbe`, the targets checked on the fast kernel
+/// ([`crate::fast::check`]); `true` when it accepted every check the reference makes, so the
+/// replay is skipped. `SLEAN_LEANCHECKER_STATS=1` says on stderr what it did.
+fn fast_path(sp: &List<FilePath>, targets: &[Name], fresh: bool) -> bool {
+    if !crate::fast::enabled() {
+        return false;
+    }
+    let stats = crate::fast::stats();
+    let search: Vec<std::path::PathBuf> = sp
+        .iter()
+        .map(|p| std::path::PathBuf::from(path_str(p)))
+        .collect();
+    let Some(names) = targets.iter().map(mod_name_of).collect::<Option<Vec<_>>>() else {
+        if stats {
+            eprintln!("leanchecker: replaying: a module name has a numeric component");
+        }
+        return false;
+    };
+    let threads = std::thread::available_parallelism().map_or(4, |n| n.get());
+    match crate::fast::check(&search, &names, fresh, threads) {
+        Ok(c) => {
+            if stats {
+                eprintln!(
+                    "leanchecker: the fast kernel accepted {} declarations of {} target modules \
+                     ({} modules read in {:.2?}, checked on {threads} threads in {:.2?}; \
+                     theorems declared again: {} with the same proof, {} with another)",
+                    c.records,
+                    targets.len(),
+                    c.modules,
+                    c.prepare,
+                    c.check,
+                    c.copies.0,
+                    c.copies.1
+                );
+            }
+            true
+        }
+        Err(why) => {
+            if stats {
+                eprintln!("leanchecker: replaying: {why}");
+            }
+            false
+        }
+    }
+}
+
+/// A module name's components (`None` for a numeric one, which `modToFilePath` rejects).
+fn mod_name_of(n: &Name) -> Option<Vec<String>> {
+    let mut parts = Vec::new();
+    let mut cur = n.clone();
+    loop {
+        let pre = match cur.view() {
+            lean_types::init::prelude::NameView::Anonymous => break,
+            lean_types::init::prelude::NameView::Str { pre, str } => {
+                parts.push(str.as_str().to_string());
+                pre.clone()
+            }
+            lean_types::init::prelude::NameView::Num { .. } => return None,
+        };
+        cur = pre;
+    }
+    parts.reverse();
+    Some(parts)
+}
+
 /// `checkOlean args fresh verbose silent`: the modules `args` name (prefixes, unless `fresh`;
 /// the current package without arguments) replayed, each in its own task (one module, replayed
 /// from scratch, under `fresh`).
@@ -400,6 +465,14 @@ pub fn check_olean(
                 list_str(&names)
             )));
         }
+        if fast_path(&sp, &target_modules, true) {
+            for m in &target_modules {
+                if verbose {
+                    println(&format!("replaying {} with --fresh", name_str(m)), silent)?;
+                }
+            }
+            return Ok(0);
+        }
         for m in &target_modules {
             if verbose {
                 println(&format!("replaying {} with --fresh", name_str(m)), silent)?;
@@ -407,6 +480,14 @@ pub fn check_olean(
             replay_from_fresh(m.clone())?;
         }
     } else {
+        if fast_path(&sp, &target_modules, false) {
+            for m in &target_modules {
+                if verbose {
+                    println(&format!("replaying {}", name_str(m)), silent)?;
+                }
+            }
+            return Ok(0);
+        }
         let tasks: Vec<(Name, lean_types::Task<Except<IoError, Obj>>)> = target_modules
             .iter()
             .map(|m| (m.clone(), replay_task(m)))
@@ -427,6 +508,9 @@ pub fn check_olean(
 /// `main args`: `leanchecker [-v|--verbose] [--fresh] [--silent] [modules…]`, or
 /// `leanchecker --from-export [--silent] <file>`.
 pub fn main(args: List<LString>) -> Result<u32, IoError> {
+    // spec 014 FR16: the fast kernel checks without the `addDecl` bridge; a replay is the
+    // reference's, on the reference kernel.
+    slean_kernel_lean::nbe_bridge::use_reference_kernel();
     let (flags, args): (Vec<String>, Vec<String>) = args
         .iter()
         .map(|s| s.as_str().to_string())

@@ -228,6 +228,31 @@ struct Unit {
 
 /// Decode the closure and build its kernel input.
 pub fn closure_decls(closure: &[ClosureModule]) -> Result<ClosureDecls> {
+    let ClosureInfos { store, infos } = closure_infos(closure)?;
+    let OrderedDecls {
+        decls,
+        module_of,
+        duplicates,
+    } = order_decls(&store, &infos, &|_, _, _| {})?;
+    Ok(ClosureDecls {
+        store,
+        decls,
+        module_of,
+        duplicates,
+    })
+}
+
+/// The constants of a closure in the kernel's representation, before [`order_decls`] groups
+/// them into records: every copy of a constant that several modules declare is here.
+pub struct ClosureInfos {
+    /// Every term of every constant (types, values, proofs).
+    pub store: Frozen,
+    /// Module `m`'s constants, in its `constants` order.
+    pub infos: Vec<Vec<decl::ConstantInfo>>,
+}
+
+/// Decode every constant of every module of the closure into one store.
+pub fn closure_infos(closure: &[ClosureModule]) -> Result<ClosureInfos> {
     // Every private constant of every module, values and proofs included.
     let store = Store::new();
     // An expression object of an image takes at least 24 bytes, so a sixteenth of the
@@ -255,22 +280,11 @@ pub fn closure_decls(closure: &[ClosureModule]) -> Result<ClosureDecls> {
         )
         .collect::<Result<_>>()?;
     let store = store.freeze();
-    let kernel: Vec<Vec<decl::ConstantInfo>> = decoded
+    let infos: Vec<Vec<decl::ConstantInfo>> = decoded
         .par_iter()
         .map(|cs| cs.iter().map(to_kernel).collect::<Result<_>>())
         .collect::<Result<_>>()?;
-    drop(decoded);
-    let OrderedDecls {
-        decls,
-        module_of,
-        duplicates,
-    } = order_decls(&store, &kernel, &|_, _, _| {})?;
-    Ok(ClosureDecls {
-        store,
-        decls,
-        module_of,
-        duplicates,
-    })
+    Ok(ClosureInfos { store, infos })
 }
 
 /// Declaration records in the kernel's order ([`order_decls`]).
