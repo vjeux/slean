@@ -31,6 +31,7 @@ Lean's tests, lean-bench and Mathlib show slean's compatibility and speed on cod
 - **FR14 — Finishing a tier with a newer toolchain.** `corpus run --resume REPORT --resume-any` MUST reuse REPORT's identical results even when another slean made them, each with a note naming that slean, and build every other package again.
 - **FR15 — Disk guard.** `corpus run` MUST stop before a package when the file system holding the cache has less than `--min-free-gb` (default 40) free, with its report written so that `--resume` continues (a full disk stalls every process on a shared machine, Dec 12).
 - **FR16 — Slices of very large packages.** `corpus slice MANIFEST --out MANIFEST [--max-modules N] [--slice-targets K]` MUST give each package without targets whose default library layout (a root `X.lean` with `X/` beside it) has more than N modules (default 1500) K module targets (default 40) spread evenly over its sorted modules, each built with its import closure, with a note saying so (the law tier: lexifina/lean-us-law has 84,152 modules, about 23 hours per side).
+- **FR17 — Production PGO toolchains and performance outlier tracking.** Corpus performance and compatibility sweeps MUST run against a production PGO toolchain (`cargo xtask slean --pgo` or a published PGO release archive, never an un-PGO'd `gate` build for reported performance numbers). Every banked report MUST keep the full `report.md` and raw JSON timing/memory data (wall time, CPU time, peak RSS, no-op rebuild times, and geomean speedups) and flag any agreeing package slower than the reference (`speedup < 1.0`) or using more than 1.25× peak RSS as an outlier for investigation (vjeux, Dec 13, 2026).
 - **FR12 — Packages on another Mathlib.** A workspace whose `lake-manifest.json` locks a Mathlib revision other than v4.36.0's MUST be moved to Mathlib v4.36.0 before it is prepared, so that both sides use the Mathlib cache that matches the toolchain they build with: Mathlib and every dependency Mathlib v4.36.0's manifest lists take that manifest's revisions, the ones the workspace lacks are added as inherited entries, and the workspace's own sources are untouched. The report MUST say so. A workspace that depends on Mathlib and whose `lean-toolchain` names another version gets v4.36.0's written there before Mathlib's cache is fetched (the cache tool refuses a mismatch; both sides build with v4.36.0 regardless).
 - **FR13 — Tiers from repository lists.** `corpus import-repos (--from-page URL | FILE) --out MANIFEST` MUST take the GitHub repositories a page or file links (once each), pin each one's default branch head, record the `lean-toolchain` and the Mathlib revision it declares, find its Lake project (the root, else the shallowest lakefile outside `.lake`), write the repositories that have one as a tier, and print how many repositories declare each toolchain and which were left out and why.
 
@@ -54,6 +55,7 @@ Lean's tests, lean-bench and Mathlib show slean's compatibility and speed on cod
 | FR14 | `xtask corpus run --resume … --resume-any` (reservoir tier) | corpus |
 | FR15 | `xtask corpus run` (reservoir tier) | corpus |
 | FR16 | `slices_pick_spread_modules_of_the_default_layout`; `xtask corpus slice` (law tier) | unit, corpus |
+| FR17 | `xtask corpus run` (production PGO toolchain, mega and pl-verif tiers) | corpus |
 
 ## Decision log
 
@@ -64,3 +66,7 @@ Both sides build at one path from one prepared tree, so paths in messages, trace
 ### DEC-2 — Manifests in the repository
 
 The tiers' manifests are checked in under `corpus/`, built from public data only (repository URLs, commits, Reservoir's v4.36.0 verification), so anyone can rerun a published corpus result; `corpus import` regenerates a manifest from a harvested package list. Dec 11, 2026.
+
+### DEC-3 — Production PGO builds for corpus performance tracking
+
+vjeux, Dec 13, 2026: "Yes please track performance and use prod builds". Compatibility sweeps previously ran un-PGO'd `gate` toolchains, which understate production speed by ~25–35% and left real-world slowdowns or RSS spikes buried in un-triaged logs. Corpus sweeps now run production PGO builds (published `v4.36.0-slean.*` PGO releases or `cargo xtask slean --pgo`), preserve full per-package wall/CPU/RSS/no-op timing data alongside verdicts, and surface any agreeing package with `speedup < 1.0` or RSS > 1.25× reference as a tracked performance outlier. Dec 13, 2026.
