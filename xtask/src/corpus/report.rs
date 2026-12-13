@@ -40,6 +40,10 @@ pub struct PackageResult {
     pub notes: Vec<String>,
 }
 
+/// The peak-RSS ratio (slean over the reference) above which an agreeing package is an outlier
+/// (FR17).
+pub const RSS_OUTLIER: f64 = 1.25;
+
 /// The run of `runs` that counts for timing (FR6, spec 005 FR1–FR2): the fastest without
 /// major faults, else the fastest.
 pub fn best(runs: &[SideRun]) -> Option<&SideRun> {
@@ -78,6 +82,44 @@ impl PackageResult {
         };
         let (r, s) = (fastest(&self.reference)?, fastest(&self.slean)?);
         (s > 0.0).then(|| r / s)
+    }
+
+    /// slean's peak RSS over the reference's (above 1: slean uses more memory), from the runs
+    /// that count for timing (FR6), only for a package whose builds agree (FR17).
+    pub fn rss_ratio(&self) -> Option<f64> {
+        if !matches!(self.verdict, Verdict::Identical | Verdict::SameFailure) {
+            return None;
+        }
+        let (r, s) = (best(&self.reference)?, best(&self.slean)?);
+        (r.usage.max_rss_kb > 0).then(|| s.usage.max_rss_kb as f64 / r.usage.max_rss_kb as f64)
+    }
+
+    /// Why an agreeing package is a performance outlier (FR17): slower than the reference
+    /// (speedup below 1) or above [`RSS_OUTLIER`] times its peak RSS; empty when it is neither.
+    pub fn outliers(&self) -> Vec<String> {
+        let mut why = vec![];
+        if let Some(x) = self.speedup().filter(|x| *x < 1.0) {
+            let wall =
+                |runs: &[SideRun]| best(runs).map(|r| secs(r.usage.wall_s)).unwrap_or_default();
+            why.push(format!(
+                "speedup {x:.2}x (reference {}, slean {})",
+                wall(&self.reference),
+                wall(&self.slean)
+            ));
+        }
+        if let Some(x) = self.rss_ratio().filter(|x| *x > RSS_OUTLIER) {
+            let rss = |runs: &[SideRun]| {
+                best(runs)
+                    .map(|r| gb(r.usage.max_rss_kb))
+                    .unwrap_or_default()
+            };
+            why.push(format!(
+                "peak RSS {x:.2}x (reference {} GB, slean {} GB)",
+                rss(&self.reference),
+                rss(&self.slean)
+            ));
+        }
+        why
     }
 
     /// How slean's `lake` ran: `native`, `delegated (why)`, or mixed, from its log.
@@ -250,6 +292,33 @@ impl Report {
                 noop_speedups.len()
             ));
         }
+        let rss: Vec<f64> = self.packages.iter().filter_map(|p| p.rss_ratio()).collect();
+        if let Some(g) = geomean(&rss) {
+            s.push_str(&format!(
+                "\nGeometric mean peak RSS ratio over the {} agreeing packages (slean / reference, below 1: slean uses less memory): {g:.3}x\n",
+                rss.len()
+            ));
+        }
+        // FR17: agreeing packages slower than the reference or heavier than RSS_OUTLIER times it.
+        let outliers: Vec<(&PackageResult, Vec<String>)> = self
+            .packages
+            .iter()
+            .map(|p| (p, p.outliers()))
+            .filter(|(_, w)| !w.is_empty())
+            .collect();
+        if outliers.is_empty() {
+            if !rss.is_empty() || !speedups.is_empty() {
+                s.push_str(&format!("\nPerformance outliers: none (every agreeing package is at least as fast as the reference and within {RSS_OUTLIER}x its peak RSS).\n"));
+            }
+        } else {
+            s.push_str(&format!(
+                "\n## Performance outliers ({} agreeing package(s) slower than the reference or above {RSS_OUTLIER}x its peak RSS)\n\n",
+                outliers.len()
+            ));
+            for (p, why) in outliers {
+                s.push_str(&format!("- **{}**: {}\n", p.name, why.join("; ")));
+            }
+        }
         // How slean's `lake` ran each build: native, or delegated to Lean's Lake and why.
         let mut paths: std::collections::BTreeMap<String, usize> = Default::default();
         for p in &self.packages {
@@ -376,6 +445,85 @@ mod tests {
         assert_eq!(p.speedup(), None);
         let all_faulty = [run(3.0, 500), run(2.0, 900)];
         assert_eq!(best(&all_faulty).unwrap().usage.wall_s, 2.0);
+    }
+
+    /// spec 041 FR17: an agreeing package slower than the reference or above 1.25x its peak RSS
+    /// is an outlier, named in the report's summary; a differing package is never one.
+    #[test]
+    fn outliers_are_agreeing_packages_slower_or_heavier_than_the_reference() {
+        let with_rss = |wall: f64, rss_gb: u64| {
+            let mut r = run(wall, 0);
+            r.usage.max_rss_kb = rss_gb * 1048576;
+            r
+        };
+        let p = |name: &str, r: SideRun, s: SideRun, verdict: Verdict| PackageResult {
+            name: name.into(),
+            key: String::new(),
+            rev: "0".repeat(40),
+            category: String::new(),
+            targets: vec![],
+            verdict,
+            problems: vec![],
+            prepared: None,
+            reference: vec![r],
+            reference_cached: false,
+            slean: vec![s],
+            olean_diffs: vec![],
+            notes: vec![],
+        };
+        let slow = p(
+            "a/slow",
+            with_rss(10.0, 4),
+            with_rss(20.0, 4),
+            Verdict::Identical,
+        );
+        let heavy = p(
+            "a/heavy",
+            with_rss(10.0, 4),
+            with_rss(5.0, 8),
+            Verdict::SameFailure,
+        );
+        let fine = p(
+            "a/fine",
+            with_rss(10.0, 4),
+            with_rss(5.0, 5),
+            Verdict::Identical,
+        );
+        let differs = p(
+            "a/differs",
+            with_rss(10.0, 4),
+            with_rss(40.0, 40),
+            Verdict::Differs,
+        );
+        assert_eq!(slow.outliers().len(), 1);
+        assert!(slow.outliers()[0].starts_with("speedup 0.50x"));
+        assert_eq!(heavy.rss_ratio(), Some(2.0));
+        assert!(heavy.outliers()[0].starts_with("peak RSS 2.00x"));
+        assert!(fine.outliers().is_empty());
+        assert!(differs.outliers().is_empty());
+        let report = |packages: Vec<PackageResult>| Report {
+            tier: "t".into(),
+            manifest: "m".into(),
+            reference: "r".into(),
+            slean: None,
+            jobs: 1,
+            rounds: 1,
+            cpus: None,
+            machine: "x".into(),
+            started_utc: "u".into(),
+            packages,
+        };
+        let md = report(vec![slow, heavy, fine.clone(), differs]).markdown();
+        assert!(md.contains("## Performance outliers (2 agreeing package(s)"));
+        assert!(md.contains("- **a/slow**: speedup 0.50x"));
+        assert!(md.contains("- **a/heavy**: peak RSS 2.00x (reference 4.00 GB, slean 8.00 GB)"));
+        assert!(!md.contains("**a/fine**"));
+        assert!(md.contains("Geometric mean peak RSS ratio over the 3 agreeing packages"));
+        assert!(
+            report(vec![fine])
+                .markdown()
+                .contains("Performance outliers: none")
+        );
     }
 
     /// spec 041 FR7: the table and totals come from the runs; no hostname reaches the report.

@@ -55,7 +55,7 @@ Lean's tests, lean-bench and Mathlib show slean's compatibility and speed on cod
 | FR14 | `xtask corpus run --resume … --resume-any` (reservoir tier) | corpus |
 | FR15 | `xtask corpus run` (reservoir tier) | corpus |
 | FR16 | `slices_pick_spread_modules_of_the_default_layout`; `xtask corpus slice` (law tier) | unit, corpus |
-| FR17 | `xtask corpus run` (production PGO toolchain, mega and pl-verif tiers) | corpus |
+| FR17 | `outliers_are_agreeing_packages_slower_or_heavier_than_the_reference`; `xtask corpus run` (production PGO toolchain, mega and pl-verif tiers) | unit, corpus |
 
 ## Decision log
 
