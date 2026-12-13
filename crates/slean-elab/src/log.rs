@@ -218,7 +218,6 @@ fn modify_env_per_scoped_ext(
         lean_types::lean::environment::LeanEnvironment,
     ) -> lean_types::lean::environment::LeanEnvironment,
 ) {
-    use lean_types::lean::elab::command::StateApi as _;
     let r = lean_obj::monad::LeanRef::<lean_obj::LArray<lean_obj::Obj>>::new(
         lean_calls::lean::scoped_env_extension::SCOPED_ENV_EXTENSIONS_REF
             .get()
@@ -228,8 +227,19 @@ fn modify_env_per_scoped_ext(
     for ext in r.get().iter() {
         let ext = AnyScopedExt::from_obj(ext.clone());
         m.state().update(|s| {
-            let env = f(ext, s.env().clone());
-            s.with_env(env)
+            // `modifyEnv (ext.… ·)`: the environment moved out of the state (field 0), so that the
+            // extension's state, the extensions array and the environment's own objects are
+            // updated in place when nothing else holds them (spec 021 FR10, as CoreM's
+            // `modify_env`). A clone of the field left the state holding the environment, so every
+            // scoped extension's update copied the whole extensions array at each `namespace`,
+            // `section` and `end`.
+            let mut o = s.into_obj();
+            {
+                let mut sm = o.make_mut().expect("Command.State: a constructor");
+                let env = lean_types::lean::environment::LeanEnvironment::from_obj(sm.take(0));
+                sm.set(0, f(ext, env).into_obj());
+            }
+            lean_types::lean::elab::command::State::from_obj(o)
         });
     }
 }
