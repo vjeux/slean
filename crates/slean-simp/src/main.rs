@@ -2250,7 +2250,7 @@ pub fn dsimp_goal(
                 )?;
                 return Ok((None, stats));
             }
-            if let Some((_, lhs, rhs)) = lean_calls::lean::util::recognizers::eq_q(
+            if let Some((_, lhs, rhs)) = slean_data::util::recognizers::eq_q(
                 &lean_calls::lean::expr::consume_m_data(&target_new),
             )
             .get()
@@ -2387,17 +2387,14 @@ pub mod exports {
     ) -> R<lean_obj::Obj> {
         use lean_types::lean::data::options::OptionApi as _;
         let uc = m.simp_ctx().user_config().clone();
-        if let Some(v) =
-            lean_calls::lean::data::options::options_get_q(inst.clone(), &uc, opt.name())
-                .get()
-                .cloned()
+        if let Some(v) = slean_data::data::options::options_get_q(inst.clone(), &uc, opt.name())
+            .get()
+            .cloned()
         {
             return Ok(v);
         }
-        let opts = lean_calls::lean::core_m::checked_options(m.meta_m().inner().ctx());
-        Ok(lean_calls::lean::data::options::option_get(
-            inst, &opts, &opt,
-        ))
+        let opts = slean_env::core_m_ops::checked_options(m.meta_m().inner().ctx());
+        Ok(slean_data::data::options::option_get(inst, &opts, &opt))
     }
     /// `getUserConfig`: the context's user options.
     pub fn get_user_config_e(m: &mut SimpM<'_>) -> R<lean_types::lean::data::options::Options> {

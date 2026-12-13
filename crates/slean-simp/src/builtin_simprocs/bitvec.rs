@@ -103,7 +103,7 @@ fn bit_vec_of_nat_config(m: &mut SimpM<'_>) -> bool {
 /// `toExpr' a`: `toExpr a` (`BitVec.ofNat`) when `bitVecOfNat`, else an `OfNat` numeral.
 fn to_expr_prime(m: &mut SimpM<'_>, n: &Nat, a: &BitVec) -> R<Expr> {
     if bit_vec_of_nat_config(m) {
-        let inst = lean_calls::lean::to_expr::inst_to_expr_bit_vec(n.clone());
+        let inst = slean_data::vocab::to_expr::instances::inst_to_expr_bit_vec(n.clone());
         let f = inst.to_expr().clone();
         Ok(Expr::from_obj(
             Closure::from_obj(f).apply1(a.clone().into_obj()),
@@ -1069,7 +1069,7 @@ pub mod exports {
             return Ok(dcontinue());
         };
         let size = lean_calls::init::prelude::pow(&Nat::small(2), &n);
-        let inst = lean_calls::lean::to_expr::inst_to_expr_fin(size);
+        let inst = slean_data::vocab::to_expr::instances::inst_to_expr_fin(size);
         let f = inst.to_expr().clone();
         Ok(TransformStep::done(Expr::from_obj(
             Closure::from_obj(f).apply1(v.into_obj()),

@@ -54,7 +54,7 @@ fn nat_value(m: &mut SimpM<'_>, e: &Expr) -> R<Option<Nat>> {
 
 /// `toExpr (v : Fin n)` through the compiled `ToExpr (Fin n)`.
 fn to_expr(n: &Nat, v: Nat) -> Expr {
-    let inst = lean_calls::lean::to_expr::inst_to_expr_fin(n.clone());
+    let inst = slean_data::vocab::to_expr::instances::inst_to_expr_fin(n.clone());
     let f = inst.to_expr().clone();
     Expr::from_obj(Closure::from_obj(f).apply1(v.into_obj()))
 }

@@ -15,7 +15,7 @@ slean_data::builtin_trace_classes! {
 /// `builtin_initialize … ← registerSimpAttr `seval` (Lean.Meta.Tactic.Simp.Attr): its `initFn`.
 pub fn init_fn_seval_simp_attr() -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error>
 {
-    lean_calls::lean::meta::tactic::simp::attr::register_simp_attr(
+    crate::attr::exports::register_simp_attr(
         lean_obj::Shared::new(slean_core::rt::names::name(&["seval"])).into_inner(),
         lean_obj::Shared::new(lean_obj::LString::new("symbolic evaluator theorem")).into_inner(),
         lean_obj::Shared::new(slean_core::rt::names::name(&[
@@ -31,7 +31,7 @@ pub fn init_fn_seval_simp_attr() -> Result<lean_obj::Obj, lean_types::init::syst
 /// `builtin_initialize … ← registerSimpAttr `simp` (Lean.Meta.Tactic.Simp.Attr): its `initFn`.
 pub fn init_fn_simp_simp_attr() -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error>
 {
-    lean_calls::lean::meta::tactic::simp::attr::register_simp_attr(
+    crate::attr::exports::register_simp_attr(
         lean_obj::Shared::new(slean_core::rt::names::name(&["simp"])).into_inner(),
         lean_obj::Shared::new(lean_obj::LString::new("simplification theorem")).into_inner(),
         lean_obj::Shared::new(slean_core::rt::names::name(&[
@@ -49,7 +49,7 @@ pub fn init_fn_congr_hypothesis_failed_exception_id() -> Result<
     lean_types::lean::internal_exception_id::InternalExceptionId,
     lean_types::init::system::io_error::Error,
 > {
-    lean_calls::lean::internal_exception_id::register_internal_exception_id(
+    slean_env::internal_exception_id::register_internal_exception_id(
         lean_obj::Shared::new(slean_core::rt::names::name(&["congrHypothesisFailed"])).into_inner(),
     )
 }
@@ -309,7 +309,7 @@ pub fn init_fn_simproc_decl_ext() -> Result<lean_obj::Obj, lean_types::init::sys
         )
         .into_obj()
     };
-    lean_calls::lean::environment::register_persistent_env_extension_unsafe(
+    slean_env::environment::register_persistent_env_extension_unsafe(
         &lean_types::init::prelude::Inhabited::mk(lean_obj::Shared::new(default).into_inner()),
         lean_obj::Shared::new(descr).into_inner(),
     )
@@ -324,7 +324,7 @@ fn register_simproc_attr_with(
     decl: &str,
 ) -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     use lean_types::OptionApi as _;
-    lean_calls::lean::meta::tactic::simp::simproc::register_simproc_attr(
+    crate::simproc::register_simproc_attr(
         lean_obj::Shared::new(slean_core::rt::names::name(&[attr])).into_inner(),
         lean_obj::Shared::new(lean_obj::LString::new(descr)).into_inner(),
         lean_types::Option::some(r.clone()),
