@@ -47,6 +47,10 @@ pub fn precheck() -> bool {
     *ON.get_or_init(|| std::env::var_os("SLEAN_PROOF_CACHE_PRECHECK").is_none_or(|v| v != "0"))
 }
 
+slean_core::static_name! {
+    ELAB_ASYNC = "Elab.async";
+}
+
 /// Whether to log each theorem's outcome (`SLEAN_PROOF_CACHE_LOG`).
 pub fn log_enabled() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
@@ -916,6 +920,15 @@ pub fn probe(
     if slean_record::recording_enabled() {
         return None;
     }
+    // Without `Elab.async` the linters do not see the messages of the body's snapshots, which
+    // decide whether an entry is written.
+    {
+        use slean_core::rt::CoreOps as _;
+        let opts = m.inner_mut().inner_mut().options().clone();
+        if !slean_data::data::options::get_bool(&opts, ELAB_ASYNC.get(), false) {
+            return None;
+        }
+    }
     let fvars = telescope(vars, xs);
     let closed_ty = slean_meta::binding::mk_forall_fvars(
         m.inner_mut(),
@@ -1590,9 +1603,14 @@ pub fn after_linters(m: &mut lean_types::monad::CommandM<'_>, stx: &Syntax, mark
         }
         kept = slean_data::data::persistent_array::push(kept, msg.clone());
     }
+    // Every message of the command (its elaboration's, reported before the linters ran, and
+    // the linters'): a stored body with one inside it is not written.
+    let all = slean_data::data::persistent_array::to_array(&PersistentArray::<Obj>::from_obj(
+        slean_data::vocab::message::reported_plus_unreported(log.clone()).into_obj(),
+    ));
     for p in &mine {
         if let PendingKind::Store { path, data } = &p.kind {
-            if !unreported.iter().skip(mark).any(|msg| inside(msg, p)) {
+            if !all.iter().any(|msg| inside(msg, p)) {
                 write_entry(path, data);
             }
         }
