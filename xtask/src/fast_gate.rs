@@ -235,6 +235,21 @@ pub fn subsystem_tests(
 /// Coverage-selected tests the fast gate adds for the changed Lean modules, at most.
 pub const COVERAGE_MAX: usize = 40;
 
+/// Crates whose lib tests don't link on main, with why: the fast gate skips their unit tests
+/// (a change can't be held for main's breakage) until their owners fix them; remove a line with
+/// its fix (compiler-ir, Dec 12: rust-lld leaves lean_nat_big_* and lean_io_eprintln undefined,
+/// since slean-rt-core's `abi` dev-dependency feature doesn't carry them).
+pub const UNIT_TESTS_UNLINKED: &[(&str, &str)] = &[
+    (
+        "slean-lake",
+        "lean_nat_big_add/_mul/_lt/_eq, lean_uint64_of_big_nat and lean_big_usize_to_nat undefined: dev-dependency slean-rt-core/abi; IR",
+    ),
+    (
+        "slean-compiler-ir",
+        "lean_io_eprintln undefined (an extern in slean-rt-core/io.rs); compiler-ir",
+    ),
+];
+
 /// spec 004 FR2: the unit tests of the touched crates (`cargo test -p … --lib`; xtask with its own
 /// profile).
 pub fn crate_tests(crates: &[String]) -> Result<(), String> {
@@ -255,10 +270,16 @@ pub fn crate_tests(crates: &[String]) -> Result<(), String> {
         // built (a gate-profile test build shares nothing with the toolchain's: 315 s cold).
         let mut a: Vec<String> = vec!["test".into(), "--lib".into()];
         for c in &rest {
+            if let Some((_, why)) = UNIT_TESTS_UNLINKED.iter().find(|(n, _)| n == c) {
+                println!("gate unit tests: {c} skipped: its lib tests don't link on main ({why})");
+                continue;
+            }
             a.push("-p".into());
             a.push(c.to_string());
         }
-        runs.push(a);
+        if a.len() > 2 {
+            runs.push(a);
+        }
     }
     for a in runs {
         let t = std::time::Instant::now();
@@ -455,5 +476,19 @@ mod tests {
             .map(|s| s.to_string())
             .collect()
         );
+    }
+}
+
+#[cfg(test)]
+mod unlinked_tests {
+    /// spec 004 FR2: the crates whose lib tests don't link on main are named with a reason, and
+    /// only crates of the workspace (positive control: a listed crate exists).
+    #[test]
+    fn unit_tests_skipped_for_main_are_real_crates_with_reasons() {
+        let root = crate::util::repo_root();
+        for (c, why) in super::UNIT_TESTS_UNLINKED {
+            assert!(root.join("crates").join(c).is_dir(), "{c}");
+            assert!(!why.is_empty());
+        }
     }
 }
