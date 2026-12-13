@@ -128,8 +128,16 @@ pub fn require_crosscheck(dir: &Path, what: &str) -> Result<(), String> {
 }
 
 /// Writes the build stamp of a toolchain just built from the tree at `root`, recording whether its
-/// ports have check mode (`crosscheck`, spec 004 FR27: `cargo xtask slean --crosscheck`).
-pub fn write_build_stamp(dir: &Path, root: &Path, crosscheck: bool) -> Result<(), String> {
+/// ports have check mode (`crosscheck`, spec 004 FR27: `cargo xtask slean --crosscheck`) and how
+/// its binary was linked (`link`, spec 002 FR28): `all-rust`, or `hybrid` (with the originals of
+/// the ported Lean modules, `--hybrid`), for the tools that need those originals (the selftests'
+/// differential runs) to know whether they are there.
+pub fn write_build_stamp(
+    dir: &Path,
+    root: &Path,
+    crosscheck: bool,
+    link: &str,
+) -> Result<(), String> {
     let commit = std::process::Command::new("git")
         .args(["rev-parse", "--short=12", "HEAD"])
         .current_dir(root)
@@ -145,6 +153,7 @@ pub fn write_build_stamp(dir: &Path, root: &Path, crosscheck: bool) -> Result<()
         "commit": commit,
         "built_unix": unix,
         "crosscheck": crosscheck,
+        "link": link,
     });
     std::fs::write(dir.join(BUILD_STAMP), stamp.to_string())
         .map_err(|e| format!("{}: {e}", dir.join(BUILD_STAMP).display()))
@@ -315,8 +324,16 @@ mod build_stamp_tests {
                 .unwrap_err()
                 .contains("other sources")
         );
-        write_build_stamp(&tc, &dir, false).unwrap();
+        write_build_stamp(&tc, &dir, false, "all-rust").unwrap();
         assert!(check_build_stamp(&tc, &k2).is_ok());
+        // spec 002 FR28: the stamp names how the binary was linked.
+        for link in ["all-rust", "hybrid"] {
+            write_build_stamp(&tc, &dir, false, link).unwrap();
+            let v: serde_json::Value =
+                serde_json::from_str(&std::fs::read_to_string(tc.join(BUILD_STAMP)).unwrap())
+                    .unwrap();
+            assert_eq!(v["link"].as_str(), Some(link));
+        }
         let _ = std::fs::remove_dir_all(&dir);
     }
 }
