@@ -105,3 +105,28 @@
 >=4.37 Lean.Meta.whnfCore = pending
 >=4.37 _private.Lean.Meta.WHNF.0.Lean.Meta.whnfCore.go = pending
 >=4.37 Lean.Meta.reduceRecMatcher? = pending
+# ---- elaborator core: held for v4.37, ArgsPacker (spec 036 FR2) ----
+# v4.37 packs mutual functions' arguments in a balanced tree of PSums (numLeft), so every ArgsPacker port that builds or takes apart the packing is held, not only the ones whose own source changed: a Rust port calling the v4.36 Rust packType/unpack would mix both layouts. Rust callers (slean-sym's uncurry_nd) forward.
+>=4.37 Lean.Meta.ArgsPacker.Unary.packType = pending
+>=4.37 Lean.Meta.ArgsPacker.Unary.pack = pending
+>=4.37 Lean.Meta.ArgsPacker.Unary.unpack = pending
+>=4.37 Lean.Meta.ArgsPacker.Unary.uncurryType = pending
+>=4.37 Lean.Meta.ArgsPacker.Unary.uncurry = pending
+>=4.37 Lean.Meta.ArgsPacker.Mutual.uncurryType = pending
+>=4.37 Lean.Meta.ArgsPacker.Mutual.uncurryTypeND = pending
+>=4.37 Lean.Meta.ArgsPacker.Mutual.uncurry = pending
+>=4.37 Lean.Meta.ArgsPacker.Mutual.curryType = pending
+>=4.37 Lean.Meta.ArgsPacker.pack = pending
+>=4.37 Lean.Meta.ArgsPacker.unpack = pending
+>=4.37 Lean.Meta.ArgsPacker.uncurryType = pending
+>=4.37 Lean.Meta.ArgsPacker.uncurry = pending
+>=4.37 Lean.Meta.ArgsPacker.uncurryWithType = pending
+>=4.37 Lean.Meta.ArgsPacker.uncurryND = pending
+>=4.37 Lean.Meta.ArgsPacker.curryProj = pending
+>=4.37 Lean.Meta.ArgsPacker.curryType = pending
+>=4.37 Lean.Meta.ArgsPacker.curry = pending
+>=4.37 Lean.Meta.ArgsPacker.curryParam = pending
+# ---- elaborator core: redone for v4.37 (spec 036 FR2) ----
+# getMatchLiberal's getAllValuesForKey reads v4.37's lazy and suffix trie nodes, which the Rust traversal sees through compat::discr_trie_force (the merged root; a suffix with its first key unfolded): the same values in the same order. cleanupNatOffsetMajor is the same code (its docstring names reduceRec).
+>=4.37 Lean.Meta.DiscrTree.getMatchLiberal = discr_tree::main::exports::get_match_liberal
+>=4.37 _private.Lean.Meta.WHNF.0.Lean.Meta.cleanupNatOffsetMajor = whnf::exports::cleanup_nat_offset_major
