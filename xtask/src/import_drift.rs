@@ -251,6 +251,76 @@ fn matching_open(b: &[u8], close: usize) -> Option<usize> {
     }
 }
 
+/// The `slean_version` gates in force at the start of each line of `text` (one forward pass: each
+/// `{` that opens an `if_ge_4_m!`/`if_lt_4_m!` block, or the first or `else` block of an
+/// `if_else_ge_4_m!(…)`, pushes its gate until its `}`).
+pub(crate) fn line_gates(text: &str) -> Vec<Vec<(bool, u32)>> {
+    let b = text.as_bytes();
+    let mut stack: Vec<Option<(bool, u32)>> = Vec::new();
+    let mut out = vec![Vec::new()];
+    let mut i = 0;
+    while i < b.len() {
+        let c = b[i];
+        // comments, string and char literals hold no braces of the code
+        if c == b'/' && b.get(i + 1) == Some(&b'/') {
+            while i < b.len() && b[i] != b'\n' {
+                i += 1;
+            }
+            continue;
+        }
+        if c == b'"' {
+            i += 1;
+            while i < b.len() && b[i] != b'"' {
+                if b[i] == b'\\' {
+                    i += 1;
+                } else if b[i] == b'\n' {
+                    out.push(stack.iter().flatten().copied().collect());
+                }
+                i += 1;
+            }
+            i += 1;
+            continue;
+        }
+        if c == b'\'' {
+            // `'x'` or `'\\x'` (a lifetime `'a` has no closing quote right after)
+            let end = if b.get(i + 1) == Some(&b'\\') {
+                i + 3
+            } else {
+                i + 2
+            };
+            if b.get(end) == Some(&b'\'') {
+                i = end + 1;
+                continue;
+            }
+        }
+        match c {
+            b'{' => {
+                let before = text[..i].trim_end();
+                let before = before.strip_suffix('(').unwrap_or(before).trim_end();
+                let gate = gate_macro(before).or_else(|| {
+                    let rest = before.strip_suffix("else")?.trim_end();
+                    let close = rest.strip_suffix('}').map(str::len)?;
+                    let open = matching_open(b, close)?;
+                    let head = text[..open].trim_end();
+                    let head = head.strip_suffix('(').unwrap_or(head).trim_end();
+                    match gate_macro(head).filter(|_| head.contains("if_else_ge_4_")) {
+                        Some((true, m)) => Some((false, m)),
+                        _ => None,
+                    }
+                });
+                stack.push(gate);
+            }
+            b'}' => {
+                stack.pop();
+            }
+            b'\n' => out.push(stack.iter().flatten().copied().collect()),
+            _ => {}
+        }
+        i += 1;
+    }
+    out
+}
+
 /// The symbols slean's generated glue for a version defines (`target/lean-abi/4.<minor>/`'s
 /// `exports`, `derived` and `constants`: `fn sym(`, `boxed sym;`, `global sym`).
 fn slean_exports(dir: &Path) -> std::collections::HashSet<String> {
@@ -374,7 +444,7 @@ fn unboxed<'a>(sigs: &'a HashMap<String, Sig>, symbol: &str) -> Option<&'a Sig> 
 /// `src/a.rs` is `mod a;` in `src/lib.rs` or `src/main.rs`): a module left out of a version's
 /// build (`if_lt_4_37! { pub mod grind; }`) imports nothing there. A module declared through a
 /// `#[path]` is not followed.
-fn module_gates(file: &Path, src: &Path) -> Vec<(bool, u32)> {
+pub(crate) fn module_gates(file: &Path, src: &Path) -> Vec<(bool, u32)> {
     let mut gates = Vec::new();
     let mut cur = file.to_path_buf();
     loop {
@@ -442,7 +512,7 @@ fn mod_decl(text: &str, name: &str) -> Option<usize> {
     None
 }
 
-fn compiled_for(gates: &[(bool, u32)], minor: u32) -> bool {
+pub(crate) fn compiled_for(gates: &[(bool, u32)], minor: u32) -> bool {
     gates
         .iter()
         .all(|&(ge, m)| if ge { minor >= m } else { minor < m })
@@ -774,5 +844,29 @@ mod module_gate_tests {
         assert_eq!(module_gates(&src.join("kept/deep.rs"), &src), vec![]);
         assert_eq!(module_gates(&src.join("newer.rs"), &src), vec![(true, 37)]);
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+}
+
+#[cfg(test)]
+mod line_gate_tests {
+    use super::*;
+
+    /// spec 036 FR2: the gates in force on each line, in one forward pass that skips braces in
+    /// comments, strings and char literals.
+    #[test]
+    fn line_gates_follow_blocks() {
+        let text = "fn a() {}\nslean_version::if_lt_4_37! {\n    fn held() { let s = \"{\"; let c = '{'; } // {\n}\nfn b<'a>(x: &'a str) {\n    let v = slean_version::if_else_ge_4_37!({\n        new()\n    } else {\n        old()\n    });\n}\n";
+        let g = line_gates(text);
+        assert_eq!(g[0], vec![]);
+        assert_eq!(g[2], vec![(false, 37)], "inside if_lt_4_37");
+        assert_eq!(g[3], vec![(false, 37)], "its closing line starts inside");
+        assert_eq!(
+            g[4],
+            vec![],
+            "braces in strings, chars and comments are skipped"
+        );
+        assert_eq!(g[6], vec![(true, 37)], "the first block of if_else_ge_4_37");
+        assert_eq!(g[8], vec![(false, 37)], "its else block");
+        assert_eq!(g[10], vec![]);
     }
 }
