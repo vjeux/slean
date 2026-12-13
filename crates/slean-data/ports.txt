@@ -2030,6 +2030,7 @@ Lean.Lsp.instFromJsonTextDocumentContentChangeEvent = data::lsp::inst_from_json_
 Lean.JsonRpc.instToJsonMessage = data::json_rpc::inst_to_json_message
 Lean.JsonRpc.instFromJsonMessage = data::json_rpc::inst_from_json_message
 Lean.Lsp.instForInModuleRefsProdRefIdentRefInfoOfMonad = data::lsp::inst_for_in_module_refs
+Lean.Lsp.instForInIdDeclsProdStringDeclInfo._lam_0 = data::lsp::inst_for_in_id_decls_lam_0
 Lean.Lsp.instFromJsonResolvableCompletionItemData = data::lsp_language_features::inst_from_json_resolvable_completion_item_data
 Lean.Lsp.instToJsonDocumentSymbol = data::lsp_language_features::inst_to_json_document_symbol
 Lean.Lsp.instToJsonDocumentSymbolResult = data::lsp_language_features::inst_to_json_document_symbol_result

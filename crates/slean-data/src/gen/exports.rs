@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 9e75598e8d0d3a12
+//! ports.txt fingerprint: dd580bb475834769
 
 lean_obj::export! {
     module lean = "Lean";
@@ -5029,8 +5029,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Data_Lsp_Basic, runtime_initialize_Lean_Data_JsonRpc, runtime_initialize_Lean_Data_DeclarationRange, runtime_initialize_Init_Data_Array_GetLit, runtime_initialize_Init_Omega] meta [];
     forward [
-        l_Lean_Lsp_instForInIdDeclsProdStringDeclInfo___lam__0(O, O, O, O) -> O; // Lean.Lsp.instForInIdDeclsProdStringDeclInfo._lam_0 def (Erased, @& TObject, TObject, Object) : TObject
-        l_Lean_Lsp_instForInIdDeclsProdStringDeclInfo___lam__0___boxed(O, O, O, O) -> O; // Lean.Lsp.instForInIdDeclsProdStringDeclInfo._lam_0 (boxed)
     ];
     aliases [];
     globals [];
@@ -5331,6 +5329,10 @@ lean_obj::export! {
     port "Lean.Lsp.instForInModuleRefsProdRefIdentRefInfoOfMonad" = crate::data::lsp::inst_for_in_module_refs {
         fn l_Lean_Lsp_instForInModuleRefsProdRefIdentRefInfoOfMonad(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>) -> lean_types::init::core::ForIn<lean_obj::Obj, lean_types::lean_std::data::tree_map::basic::TreeMap<lean_types::lean::data::lsp::internal::RefIdent, lean_types::lean::data::lsp::internal::RefInfo>>;
         red_arg l_Lean_Lsp_instForInModuleRefsProdRefIdentRefInfoOfMonad___redArg(x1);
+    }
+    port "Lean.Lsp.instForInIdDeclsProdStringDeclInfo._lam_0" = crate::data::lsp::inst_for_in_id_decls_lam_0 {
+        fn l_Lean_Lsp_instForInIdDeclsProdStringDeclInfo___lam__0(x0: _ O, x1: &lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Lsp_instForInIdDeclsProdStringDeclInfo___lam__0___boxed;
     }
     global l_Lean_Lsp_RefIdent_instFromJson = crate::data::lsp::ref_ident_inst_from_json;
     global l_Lean_Lsp_RefIdent_instToJson = crate::data::lsp::ref_ident_inst_to_json;

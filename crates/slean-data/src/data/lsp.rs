@@ -1876,3 +1876,33 @@ pub(crate) fn closure_fn(
 ) -> lean_obj::closure::Closure {
     lean_obj::closure::Closure::from_fn(arity, f)
 }
+
+/// `Lean.Lsp.instForInIdDeclsProdStringDeclInfo`'s `forIn` (`deriving ForIn Id` on `Decls :=
+/// Std.TreeMap String DeclInfo`; the instance closes over this function): the map's entries in
+/// key order as pairs given to `f` with the accumulator, stopping at the first `.done`
+/// (`Impl.forInStep` in `Id`), then the step's value.
+pub fn inst_for_in_id_decls_lam_0(
+    decls: &lean_obj::Obj,
+    init: lean_obj::Obj,
+    f: lean_obj::Obj,
+) -> lean_obj::Obj {
+    use lean_obj::Obj;
+    let f = lean_obj::closure::Closure::cast_ref(&f);
+    // `ForInStep.done b` is constructor 0, `.yield b` constructor 1.
+    let mut acc = init;
+    let entries: Vec<(Obj, Obj)> =
+        lean_containers::tree_map::raw::foldl(decls, Vec::new(), |mut v, k, x| {
+            v.push((k.clone(), x.clone()));
+            v
+        });
+    for (k, x) in entries {
+        let r = f.apply2(lean_types::Prod::<Obj, Obj>::new(k, x).into_obj(), acc);
+        let ctor = r.ctor().expect("ForInStep");
+        let (tag, value) = (ctor.tag(), ctor.field(0).clone());
+        acc = value;
+        if tag == 0 {
+            break;
+        }
+    }
+    acc
+}
