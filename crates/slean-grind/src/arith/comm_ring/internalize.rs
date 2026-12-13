@@ -27,7 +27,6 @@ use crate::arith::util::is_int_module_virtual_parent;
 use crate::handles::{Res, config, meta, trace_goal};
 use crate::meta_calls::{mk_eq, mk_expected_prop_hint};
 use lean_calls::lean::meta::tactic::grind::arith::comm_ring::types::RING_EXT;
-use lean_calls::lean::meta::tactic::grind::types::mark_term;
 use lean_containers::{PersistentArrayExt, PersistentHashMapExt, PersistentHashSetExt};
 use lean_obj::{Int, Nat, Value};
 use lean_types::init::grind::ring::comm_solver::Expr as RingExpr;
@@ -412,7 +411,11 @@ pub fn internalize(g: &mut GoalM<'_>, e: Expr, parent: LOption<Expr>) -> Res<()>
                 Ok(m!("[", of_text(&ids), "]: ", e2))
             })?;
             set_term_ring_id(m, e.clone())?;
-            mark_term(goal(m), RING_EXT.get().clone(), e.clone())?;
+            crate::solver_ext::entry_mark_term(
+                goal(m),
+                ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(RING_EXT.get().clone())),
+                e.clone(),
+            )?;
             modify_comm_ring_state(m, move |s| {
                 let rs = s.to_ring_state().clone();
                 let denote = PersistentHashMap::<ExprPtr, RingExpr>::cast_ref(rs.denote())
@@ -437,7 +440,11 @@ pub fn internalize(g: &mut GoalM<'_>, e: Expr, parent: LOption<Expr>) -> Res<()>
                 Ok(m!("semiring [", of_text(&ids), "]: ", e2))
             })?;
             set_term_semiring_id(s, e.clone())?;
-            mark_term(s.inner_mut(), RING_EXT.get().clone(), e.clone())?;
+            crate::solver_ext::entry_mark_term(
+                s.inner_mut(),
+                ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(RING_EXT.get().clone())),
+                e.clone(),
+            )?;
             modify_semiring_state(s, move |st| {
                 let denote = PersistentHashMap::<ExprPtr, RingExpr>::cast_ref(st.denote())
                     .clone()
@@ -457,7 +464,11 @@ pub fn internalize(g: &mut GoalM<'_>, e: Expr, parent: LOption<Expr>) -> Res<()>
                 Ok(m!("(non-comm) ring [", of_text(&ids), "]: ", e2))
             })?;
             set_term_non_comm_ring_id(n, e.clone())?;
-            mark_term(n.inner_mut(), RING_EXT.get().clone(), e.clone())?;
+            crate::solver_ext::entry_mark_term(
+                n.inner_mut(),
+                ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(RING_EXT.get().clone())),
+                e.clone(),
+            )?;
             modify_nc_ring_state(n, move |st| {
                 let denote = PersistentHashMap::<ExprPtr, RingExpr>::cast_ref(st.denote())
                     .clone()
@@ -477,7 +488,11 @@ pub fn internalize(g: &mut GoalM<'_>, e: Expr, parent: LOption<Expr>) -> Res<()>
                 Ok(m!("(non-comm) semiring [", of_text(&ids), "]: ", e2))
             })?;
             set_term_non_comm_semiring_id(n, e.clone())?;
-            mark_term(n.inner_mut(), RING_EXT.get().clone(), e.clone())?;
+            crate::solver_ext::entry_mark_term(
+                n.inner_mut(),
+                ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(RING_EXT.get().clone())),
+                e.clone(),
+            )?;
             modify_nc_semiring_state(n, move |st| {
                 let denote = PersistentHashMap::<ExprPtr, RingExpr>::cast_ref(st.denote())
                     .clone()

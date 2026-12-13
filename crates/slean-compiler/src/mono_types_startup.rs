@@ -70,7 +70,7 @@ fn map_declaration_export(env: Obj, s: &Obj) -> Obj {
 
 fn sync_map_declaration_extension(name: Name, export: Obj) -> Result<Obj, IoError> {
     use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
-    lean_calls::lean::env_extension::mk_map_declaration_extension::<Obj>(
+    slean_env::env_extension::mk_map_declaration_extension(
         Shared::new(name).into_inner(),
         AsyncMode::sync(),
         false,

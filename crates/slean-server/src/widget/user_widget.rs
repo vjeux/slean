@@ -569,12 +569,24 @@ pub(crate) fn add_panel_widget_env(
     kind: u8,
     ns: Name,
 ) -> lean_types::lean::environment::LeanEnvironment {
-    use lean_calls::lean::scoped_env_extension as sext;
     let entry: Prod<Hash, Name> = Prod::new(Boxed::new(h), n);
     match kind {
-        0 => sext::add_entry(panel_widgets_ext(), env, entry.into_obj()),
-        1 => sext::add_local_entry(panel_widgets_ext(), env, entry.into_obj()),
-        _ => sext::add_scoped_entry(panel_widgets_ext(), env, ns, entry.into_obj()),
+        0 => slean_env::scoped_env_extension::add_entry(
+            ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(panel_widgets_ext())),
+            env,
+            entry.into_obj(),
+        ),
+        1 => slean_env::scoped_env_extension::add_local_entry(
+            ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(panel_widgets_ext())),
+            env,
+            entry.into_obj(),
+        ),
+        _ => slean_env::scoped_env_extension::add_scoped_entry(
+            ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(panel_widgets_ext())),
+            env,
+            ns,
+            entry.into_obj(),
+        ),
     }
 }
 
@@ -607,7 +619,11 @@ pub(crate) fn modify_panel_widgets_state(
     env: lean_types::lean::environment::LeanEnvironment,
     f: Obj,
 ) -> lean_types::lean::environment::LeanEnvironment {
-    lean_calls::lean::scoped_env_extension::modify_state(panel_widgets_ext(), env, f)
+    slean_env::scoped_env_extension::modify_state(
+        ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(panel_widgets_ext())),
+        env,
+        f,
+    )
 }
 
 /// `modifyEnv fun env => panelWidgetsExt.modifyState env f`: `f` a Lean closure on the state.
@@ -709,7 +725,7 @@ pub fn eval_user_widget_definition_unsafe(
                 ty,
                 Name::from_obj(c[2].clone()),
             );
-            lean_calls::lean::exception::of_except::<Obj, LString, Obj>(
+            slean_env::exception::of_except(
                 Value::from_obj(c[0].clone()),
                 Value::from_obj(c[1].clone()),
                 Value::from_obj(string_to_message_data_pap().into_obj()),

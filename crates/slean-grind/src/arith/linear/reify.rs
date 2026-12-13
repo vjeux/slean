@@ -11,7 +11,6 @@ use super::var::mk_var;
 use crate::handles::{Res, config, meta, report_issue, throw_error, trace};
 use crate::meta_calls::{infer_type, is_def_eq_d};
 use lean_calls::lean::meta::tactic::grind::arith::linear::types::LINEAR_EXT;
-use lean_calls::lean::meta::tactic::grind::types::mark_term;
 use lean_obj::monad::MonadHandle;
 use lean_types::init::grind::ordered::linarith::Expr as LinExpr;
 use lean_types::init::prelude::Name;
@@ -486,7 +485,11 @@ pub fn internalize(g: &mut GoalM<'_>, e: Expr, parent: LOption<Expr>) -> Res<()>
             let e2 = e.clone();
             trace(m.inner_mut(), CLS_INTERNALIZE.get(), |_| Ok(m!(e2.clone())))?;
             set_term_struct_id(m, e.clone())?;
-            mark_term(m.inner_mut(), LINEAR_EXT.get().clone(), e.clone())?;
+            crate::solver_ext::entry_mark_term(
+                m.inner_mut(),
+                ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(LINEAR_EXT.get().clone())),
+                e.clone(),
+            )?;
             mark_vars(m, e.clone())
         });
     }
@@ -505,7 +508,11 @@ pub fn internalize(g: &mut GoalM<'_>, e: Expr, parent: LOption<Expr>) -> Res<()>
     trace(m.inner_mut(), CLS_INTERNALIZE.get(), |_| {
         Ok(m!(e3.clone(), " ==> ", e2.clone()))
     })?;
-    mark_term(m.inner_mut(), LINEAR_EXT.get().clone(), e)?;
+    crate::solver_ext::entry_mark_term(
+        m.inner_mut(),
+        ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(LINEAR_EXT.get().clone())),
+        e,
+    )?;
     Ok(())
 }
 

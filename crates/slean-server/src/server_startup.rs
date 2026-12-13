@@ -420,7 +420,7 @@ fn map_declaration_export(env: Obj, s: &Obj) -> Obj {
 pub fn init_fn_user_rpc_procedures() -> Result<Obj, IoError> {
     use lean_obj::Value as _;
     use lean_types::lean::environment::{AsyncBranch, AsyncMode, AsyncModeApi as _};
-    lean_calls::lean::env_extension::mk_map_declaration_extension::<Obj>(
+    slean_env::env_extension::mk_map_declaration_extension(
         lean_obj::Shared::new(slean_core::rt::names::name(&[
             "Lean",
             "Server",

@@ -317,7 +317,10 @@ pub fn apply_tactics(
     lemmas: List<Expr>,
     g: &MVarId,
 ) -> MetaResult<lean_types::lean::meta::iterator::Iterator<List<MVarId>>> {
-    let iter = lean_calls::lean::meta::iterator::of_list(m, lemmas)?;
+    let iter = slean_meta::iterator::exports::of_list(
+        m,
+        ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(lemmas)),
+    )?;
     let caps = vec![cfg.clone().into_obj(), g.clone().into_obj()];
     let f = Closure::from_monadic_fn_with::<MetaFamily>(caps, 1, move |m, caps, mut args| {
         let cfg = ApplyConfig::cast_ref(&caps[0]);

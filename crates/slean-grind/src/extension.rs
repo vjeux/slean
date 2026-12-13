@@ -189,5 +189,7 @@ pub fn mk_extension(name: Name) -> Result<Obj, lean_types::init::system::io_erro
         false,
         lean_types::Option::none(),
     );
-    lean_calls::lean::scoped_env_extension::register_simple_scoped_env_extension(descr)
+    slean_env::scoped_env_extension::register_simple_scoped_env_extension(
+        ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(descr)),
+    )
 }

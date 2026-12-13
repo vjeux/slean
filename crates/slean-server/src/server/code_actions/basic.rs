@@ -103,7 +103,7 @@ pub fn eval_code_action_provider_unsafe(
     inst_monad: lean_types::init::prelude::Monad<Obj>,
     decl_name: Name,
 ) -> Obj {
-    lean_calls::lean::monad_env::eval_const_check::<Obj>(
+    slean_env::monad_env::eval_const_check_m(
         inst_monad,
         inst_env,
         inst_err,

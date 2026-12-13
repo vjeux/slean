@@ -620,7 +620,7 @@ pub mod reserved {
         let m = MessageData::compose(m, text("` because `"));
         let m = MessageData::compose(m, of_const(reserved_name, true));
         let m = MessageData::compose(m, text("` has already been declared"));
-        lean_calls::lean::exception::throw_error::<Obj>(inst_monad, inst_error, m)
+        crate::exception::throw_error(inst_monad, inst_error, m)
     }
 
     /// `ensureReservedNameAvailable declName suffix`: throws when `declName ++ suffix` exists.
@@ -762,9 +762,7 @@ pub mod namespaces {
         } = stx.view()
         else {
             let msg = EXPECTED_IDENT.get().clone();
-            return lean_calls::lean::exception::throw_error_at::<Obj>(
-                inst_monad, inst_error, stx, msg,
-            );
+            return crate::exception::throw_error_at(inst_monad, inst_error, stx, msg);
         };
         let f = Closure::cast_ref(NAMESPACE_OF.get());
         let nss: Vec<Name> = preresolved
@@ -851,7 +849,7 @@ pub mod namespaces {
             }
             let k = core_lam_0_pap(p, r.into_obj());
             let msg = text_msg(format!("unknown namespace `{}`", name_str(id)));
-            let t = lean_calls::lean::exception::throw_error::<Obj>(
+            let t = crate::exception::throw_error(
                 Value::from_obj(inst_monad),
                 Value::from_obj(inst_error),
                 msg,
@@ -947,7 +945,7 @@ pub mod namespaces {
                 name_str(id),
                 items.join(", ")
             ));
-            lean_calls::lean::exception::throw_error::<Obj>(
+            crate::exception::throw_error(
                 Value::from_obj(inst_monad),
                 Value::from_obj(inst_error),
                 msg,
@@ -1455,7 +1453,7 @@ pub mod consts {
             m,
             slean_data::vocab::message::message_of_list(List::from_vec(items)),
         );
-        lean_calls::lean::exception::throw_error::<Obj>(inst_monad, inst_error, m)
+        crate::exception::throw_error(inst_monad, inst_error, m)
     }
 
     /// `ensureNonAmbiguous id cs`: the one candidate, else "ambiguous identifier" at `id`.
@@ -1514,7 +1512,7 @@ pub mod consts {
                 let msg = slean_data::vocab::message::message_of_format(
                     lean_types::init::data::format::basic::Format::text(LString::new(&text)),
                 );
-                lean_calls::lean::exception::throw_error_at::<Obj>(inst_monad, inst_error, id, msg)
+                crate::exception::throw_error_at(inst_monad, inst_error, id, msg)
             }
         }
     }
@@ -1604,7 +1602,7 @@ pub mod consts {
             k: Obj,
             ref_: Obj,
         ) -> Obj {
-            let t = lean_calls::lean::exception::throw_unknown_constant_at::<Obj>(
+            let t = crate::exception::throw_unknown_constant_at(
                 Value::from_obj(inst_monad),
                 Value::from_obj(inst_env),
                 Value::from_obj(inst_error),
@@ -1677,7 +1675,7 @@ pub mod const_stx {
             val, preresolved, ..
         } = stx.view()
         else {
-            return lean_calls::lean::exception::throw_error_at::<Obj>(
+            return crate::exception::throw_error_at(
                 inst_monad,
                 inst_error,
                 stx,
@@ -2236,14 +2234,14 @@ pub mod local_name {
                 curr_ns,
                 given_view,
             );
-            let r: Obj = lean_calls::lean::data::persistent_array::find_some_rev_m_q::<Obj, Obj>(
+            let r: Obj = slean_data::data::persistent_array::find_some_rev_m_q(
                 id.clone(),
                 Value::from_obj(decls.clone().into_obj()),
                 f.into_obj(),
             );
             if lean_types::Option::<Obj>::cast_ref(&r).get().is_none() && skip == 0 {
                 let f2 = lam_2_pap(r, c1, given_name.into_obj());
-                lean_calls::lean::data::persistent_array::find_some_rev_m_q::<Obj, Obj>(
+                slean_data::data::persistent_array::find_some_rev_m_q(
                     id,
                     Value::from_obj(decls.into_obj()),
                     f2.into_obj(),

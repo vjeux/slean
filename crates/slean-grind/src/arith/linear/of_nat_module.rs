@@ -11,7 +11,7 @@ use crate::handles::{Res, meta, report_issue, sym, throw_error};
 use crate::meta_calls::is_def_eq_d;
 use lean_calls::lean::meta::sym::sym_m::share_common;
 use lean_calls::lean::meta::tactic::grind::arith::linear::types::LINEAR_EXT;
-use lean_calls::lean::meta::tactic::grind::types::{grind_internalize, mark_term, preprocess};
+use lean_calls::lean::meta::tactic::grind::types::{grind_internalize, preprocess};
 use lean_containers::PersistentHashMapExt;
 use lean_obj::{LArray, Nat, Value};
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
@@ -154,7 +154,11 @@ fn mk_of_nat_module_var(m: &mut OfNatModuleM<'_>, e: Expr) -> Res<(Expr, Expr)> 
     let h = Expr::app(s.rfl_q().clone(), to_qe.clone());
     insert_term(m, e.clone(), Prod::new(to_qe.clone(), h.clone()));
     set_term_nat_struct_id(m, e.clone())?;
-    mark_term(m.inner_mut(), LINEAR_EXT.get().clone(), e)?;
+    crate::solver_ext::entry_mark_term(
+        m.inner_mut(),
+        ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(LINEAR_EXT.get().clone())),
+        e,
+    )?;
     Ok((to_qe, h))
 }
 

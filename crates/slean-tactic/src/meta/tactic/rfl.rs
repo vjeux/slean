@@ -348,7 +348,7 @@ pub mod startup {
         let descr = SimpleScopedEnvExtensionDescr::<Obj, Obj>::mk(
             name,
             add_entry.into_obj(),
-            lean_calls::lean::meta::discr_tree::basic::empty::<Obj>().into_obj(),
+            slean_meta::discr_tree::basic::exports::empty().into_obj(),
             finalize_import.into_obj(),
             export_entry.into_obj(),
             false,

@@ -510,7 +510,11 @@ pub fn reset_symbol_prio_ext(m: &mut lean_types::monad::CoreM<'_>) -> crate::han
             .into_obj()
     });
     slean_core::rt::core_m::CoreOps::modify_env(m, |env| {
-        lean_calls::lean::scoped_env_extension::modify_state(ext, env, f.into_obj())
+        slean_env::scoped_env_extension::modify_state(
+            ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(ext)),
+            env,
+            f.into_obj(),
+        )
     });
     Ok(())
 }

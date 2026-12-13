@@ -1438,7 +1438,11 @@ pub fn ext_attr_erase(
         lean_obj::closure::Closure::from_fn_with(vec![s.into_obj()], 1, |caps, _| caps[0].clone())
             .into_obj();
     slean_core::rt::core_m::CoreOps::modify_env(c, move |env| {
-        lean_calls::lean::scoped_env_extension::modify_state(ext, env, f)
+        slean_env::scoped_env_extension::modify_state(
+            ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(ext)),
+            env,
+            f,
+        )
     });
     Ok(lean_obj::Obj::boxed(0))
 }

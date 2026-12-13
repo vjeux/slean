@@ -104,7 +104,12 @@ pub fn register_deriving_handler(
             Some(l) => lean_types::List::cons(handler, l.clone()),
             None => lean_types::List::from_vec(vec![handler]),
         };
-        lean_calls::lean::data::name_map::basic::name_map_insert(m, class_name, hs).into_obj()
+        slean_data::data::name_map::basic::name_map_insert(
+            m,
+            class_name,
+            ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(hs)),
+        )
+        .into_obj()
     });
     Ok(())
 }

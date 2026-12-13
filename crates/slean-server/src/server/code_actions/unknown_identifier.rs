@@ -412,10 +412,10 @@ pub fn import_all_unknown_identifiers_code_action(
 
 /// `toSnapshotTree parsedSnap.elabSnap` (a `CommandElaboratingSnapshot`).
 fn to_snapshot_tree_elab(s: lean_obj::Obj) -> lean_types::lean::language::basic::SnapshotTree {
-    lean_calls::lean::language::basic::to_snapshot_tree(
-        lean_calls::lean::language::lean::types::INST_TO_SNAPSHOT_TREE_COMMAND_ELABORATING_SNAPSHOT
+    slean_elab::language::basic::to_snapshot_tree(
+        ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(lean_calls::lean::language::lean::types::INST_TO_SNAPSHOT_TREE_COMMAND_ELABORATING_SNAPSHOT
             .get()
-            .clone(),
+            .clone())),
         lean_obj::Value::from_obj(s),
     )
 }
@@ -437,10 +437,12 @@ fn fold_infos_in_range(
 
 /// `toSnapshotTree doc.initSnap` (a `HeaderParsedSnapshot`).
 fn to_snapshot_tree_header(s: lean_obj::Obj) -> lean_types::lean::language::basic::SnapshotTree {
-    lean_calls::lean::language::basic::to_snapshot_tree(
-        lean_calls::lean::language::lean::types::INST_TO_SNAPSHOT_TREE_HEADER_PARSED_SNAPSHOT
-            .get()
-            .clone(),
+    slean_elab::language::basic::to_snapshot_tree(
+        ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(
+            lean_calls::lean::language::lean::types::INST_TO_SNAPSHOT_TREE_HEADER_PARSED_SNAPSHOT
+                .get()
+                .clone(),
+        )),
         lean_obj::Value::from_obj(s),
     )
 }
@@ -587,7 +589,9 @@ pub fn wait_all_unknown_identifier_message_ranges(doc: &EditableDocument) -> Vec
             }
         });
     }
-    let cmd_snaps = lean_calls::lean::server::async_list::wait_all(core.cmd_snaps().clone());
+    let cmd_snaps = crate::server::async_list::wait_all(::lean_obj::Value::from_obj(
+        ::lean_obj::Value::into_obj(core.cmd_snaps().clone()),
+    ));
     let (cmd_snaps, _) = {
         let p =
             crate::server::server_task::get(lean_types::lean::server::server_task::ServerTask::<

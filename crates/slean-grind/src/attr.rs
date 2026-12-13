@@ -376,7 +376,11 @@ fn modify_ext_state(
         ExtensionState,
     >::from_obj(ext.clone());
     slean_core::rt::core_m::CoreOps::modify_env(m, |env| {
-        lean_calls::lean::scoped_env_extension::modify_state(ext, env, f.into_obj())
+        slean_env::scoped_env_extension::modify_state(
+            ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(ext)),
+            env,
+            f.into_obj(),
+        )
     });
 }
 
@@ -461,9 +465,9 @@ pub fn extension_erase_e_match_attr(
     use lean_types::lean::meta::tactic::grind::extension::ExtensionStateApi as _;
     use lean_types::lean::meta::tactic::grind::theorems::Theorems;
     let s = state(m.inner_mut(), &ext);
-    let ematch = lean_calls::lean::meta::tactic::grind::theorems::erase_decl(
+    let ematch = crate::theorems::erase_decl(
         m,
-        s.ematch().clone(),
+        ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(s.ematch().clone())),
         decl_name,
     )?;
     modify_ext_state_meta(m, &ext, ematch.into_obj(), |s, v| {
@@ -481,8 +485,11 @@ pub fn extension_erase_injective_attr(
     use lean_types::lean::meta::tactic::grind::extension::ExtensionStateApi as _;
     use lean_types::lean::meta::tactic::grind::theorems::Theorems;
     let s = state(m.inner_mut(), &ext);
-    let inj =
-        lean_calls::lean::meta::tactic::grind::theorems::erase_decl(m, s.inj().clone(), decl_name)?;
+    let inj = crate::theorems::erase_decl(
+        m,
+        ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(s.inj().clone())),
+        decl_name,
+    )?;
     modify_ext_state_meta(m, &ext, inj.into_obj(), |s, v| {
         s.with_inj(Theorems::from_obj(v))
     });

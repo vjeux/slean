@@ -270,8 +270,8 @@ pub fn register_cbv_simproc(c: &mut CoreM<'_>, decl_name: &Name, keys: Keys) -> 
             );
             s.with_new_entries(entries.into_obj()).into_obj()
         });
-        lean_calls::lean::environment::persistent_env_extension_modify_state(
-            ext,
+        slean_env::environment::persistent_modify_state(
+            ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(ext)),
             env,
             f.into_obj(),
             &mode,
@@ -491,9 +491,7 @@ fn get_cbv_simproc_from_decl(
         && lean_containers::name::quick_cmp(n, N_SYM_SIMPROC.get()) == std::cmp::Ordering::Equal
     {
         // `IO.ofExcept`: an evaluation error becomes `IO.userError`.
-        return match lean_calls::lean::environment::eval_const::<Obj>(env, opts, decl_name, true)
-            .view()
-        {
+        return match slean_env::environment::eval_const(env, opts, decl_name, true).view() {
             lean_types::init::prelude::ExceptView::Ok { a0 } => Ok(a0.clone()),
             lean_types::init::prelude::ExceptView::Error { a0 } => {
                 crate::helpers::io_user_error(a0.as_str())

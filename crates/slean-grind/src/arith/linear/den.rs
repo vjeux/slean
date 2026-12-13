@@ -8,7 +8,6 @@
 use super::linear_m::get_struct;
 use crate::handles::Res;
 use lean_calls::init::grind::ring::comm_solver::{cancel_var_prime, max_degree_of, mul_const};
-use lean_calls::lean::meta::tactic::grind::arith::linear::linear_m::throw_not_comm_ring;
 use lean_obj::monad::MonadHandle;
 use lean_obj::{Int, Nat};
 use lean_types::init::grind::ring::comm_solver::Poly as RingPoly;
@@ -39,7 +38,7 @@ fn cleanup<A: Clone>(
         return Ok(c);
     }
     let Some(ring_id) = s.ring_id_q().get().cloned() else {
-        return throw_not_comm_ring::<lean_obj::Obj>(m).map(|_| c);
+        return crate::arith::linear::linear_m::entry_throw_not_comm_ring(m).map(|_| c);
     };
     let ctx = RingContext::mk(ring_id, false);
     let mut r = RingM::new(&ctx, m.inner_mut().reborrow());

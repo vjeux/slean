@@ -4342,9 +4342,7 @@ pub fn inst_inhabited_persistent_env_extension(
     lean_types::init::prelude::Inhabited::from_obj(
         PersistentEnvExtension::<Obj, Obj, Obj>::mk(
             // `default`: `EnvExtension`'s derived instance
-            EnvExtension::from_obj(
-                lean_calls::lean::environment::inst_inhabited_env_extension::<Obj>().into_obj(),
-            ),
+            EnvExtension::from_obj(crate::derived::lean_inst_inhabited_env_extension().into_obj()),
             Name::anonymous(),
             ipee_lam_0_pap().into_obj(),
             ees_lam_0_pap0().into_obj(),
@@ -5190,12 +5188,11 @@ pub fn display_stats(
         "number of extensions:                  {}",
         LArray::<Obj>::cast_ref(&extensions).len()
     ))?;
-    let inst =
-        lean_calls::lean::environment::inst_inhabited_persistent_env_extension_state::<Obj, Obj>(
-            lean_calls::lean::environment::INST_INHABITED_ENV_EXTENSION_STATE
-                .get()
-                .clone(),
-        );
+    let inst = crate::environment::inst_inhabited_persistent_env_extension_state(
+        lean_calls::lean::environment::INST_INHABITED_ENV_EXTENSION_STATE
+            .get()
+            .clone(),
+    );
     let inst = Inhabited::<Obj>::from_obj(inst.into_obj());
     for descr in descrs.iter() {
         let ext = EnvExtension::<Obj>::from_obj(field(descr, 0));

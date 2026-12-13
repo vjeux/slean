@@ -202,8 +202,8 @@ fn modify_scopes(
         ),
         &op,
     );
-    env::persistent_env_extension_modify_state(
-        pext,
+    crate::environment::persistent_modify_state(
+        ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(pext)),
         env,
         f.into_obj(),
         &AsyncMode::local(),
@@ -364,8 +364,8 @@ pub fn add_local_entry(ext: Ext, env: LeanEnvironment, b: Obj) -> LeanEnvironmen
             .into_obj()
     });
     // `PersistentEnvExtension.modifyState`'s defaults: `bumpGen := true`.
-    env::persistent_env_extension_modify_state(
-        pext,
+    crate::environment::persistent_modify_state(
+        ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(pext)),
         env,
         f.into_obj(),
         &AsyncMode::local(),
@@ -523,8 +523,8 @@ pub fn modify_state(ext: Ext, env: LeanEnvironment, f: Obj) -> LeanEnvironment {
     });
     // `PersistentEnvExtension.modifyState`'s defaults: the extension's async mode,
     // `bumpGen := true`, `log := .missing`.
-    env::persistent_env_extension_modify_state(
-        pext,
+    crate::environment::persistent_modify_state(
+        ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(pext)),
         env,
         g.into_obj(),
         &mode,

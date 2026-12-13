@@ -1720,12 +1720,12 @@ pub fn handle_pre_request_special_cases_q(
                 &Value::from_obj(gp),
                 rc,
             )?;
-            let enc = lean_calls::lean::server::rpc::basic::inst_rpc_encodable_array(
-                lean_calls::lean::widget::interactive_diagnostic::inst_rpc_encodable_diagnostic_with(
-                    lean_calls::lean::widget::tagged_text::inst_rpc_encodable(
-                        lean_calls::lean::widget::interactive_diagnostic::INST_RPC_ENCODABLE_MSG_EMBED.get().clone(),
+            let enc = crate::server::rpc::basic::inst_rpc_encodable_array(
+                ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(crate::derive_rpc_generic::inst_diagnostic_with(
+                    crate::widget::tagged_text::inst_rpc_encodable(
+                        ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(lean_calls::lean::widget::interactive_diagnostic::INST_RPC_ENCODABLE_MSG_EMBED.get().clone())),
                     ),
-                ),
+                ))),
             );
             let mut out = None;
             LeanRef::<lean_types::lean::server::file_worker::utils::RpcSession>::new(
@@ -2124,18 +2124,20 @@ pub fn run_refresh_tasks(
                     }
                     continue;
                 }
-                let to_json =
-                    lean_calls::lean::data::json::from_to_json::basic::inst_to_json_option::<Nat>(
+                let to_json = slean_data::data::json_from_to::inst_to_json_option(
+                    ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(
                         lean_calls::lean::data::json::from_to_json::basic::INST_TO_JSON_NAT
                             .get()
                             .clone(),
-                    );
-                let from_json =
-                    lean_calls::lean::data::json::from_to_json::basic::inst_from_json_option::<Nat>(
+                    )),
+                );
+                let from_json = slean_data::data::json_from_to::inst_from_json_option(
+                    ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(
                         lean_calls::lean::data::json::from_to_json::basic::INST_FROM_JSON_NAT
                             .get()
                             .clone(),
-                    );
+                    )),
+                );
                 let _ = send_server_request(
                     Value::from_obj(to_json.into_obj()),
                     Value::from_obj(from_json.into_obj()),

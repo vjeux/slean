@@ -85,7 +85,9 @@ pub fn ref_info_to_lsp_ref_info(i: RefInfo, decls: Decls) -> Prod<LspRefInfo, De
                 0,
             );
             let ranges = ranges.get()?.clone();
-            Some(lean_calls::lean::data::lsp::internal::of_declaration_ranges(&ranges))
+            Some(slean_data::data::lsp::decl_info_of_declaration_ranges(
+                ::lean_obj::Value::cast_ref(::lean_obj::Value::as_obj(&ranges)),
+            ))
         })();
         if let Some(s) = &parent_decl_name_string
             && let Some(info) = parent_decl_info

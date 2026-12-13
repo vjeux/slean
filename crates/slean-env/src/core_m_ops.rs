@@ -1008,7 +1008,7 @@ fn wans_lam_1(m: &mut CoreM<'_>, act: &Obj, a: Obj, msg: &Obj) -> Result<Obj, Ex
         r?;
         return Ok(m.get_state().into_obj());
     }
-    let act = lean_calls::lean::util::trace::add_trace_as_messages::<Obj>(
+    let act = slean_data::util::trace::add_trace_as_messages(
         lean_calls::lean::core_m::INST_MONAD_OPTIONS_CORE_M
             .get()
             .clone(),

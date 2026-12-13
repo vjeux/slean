@@ -491,7 +491,7 @@ pub fn register_rpc_procedure(
     let meta_action = {
         let action = lean_obj::Shared::new(action.clone().into_obj());
         crate::support::closure_monadic_fn::<lean_types::monad::MetaFamily>(0, move |m, _| {
-            lean_calls::lean::elab::term::term_elab_m::run_prime::<Obj>(
+            slean_elab::term::term_elab_m::term_elab_m_run_prime(
                 m,
                 action.get().clone(),
                 {
@@ -504,7 +504,7 @@ pub fn register_rpc_procedure(
         })
     };
     let proc_ =
-        lean_types::lean::expr::Expr::from_obj(lean_calls::lean::meta::basic::run_prime::<Obj>(
+        lean_types::lean::expr::Expr::from_obj(slean_meta::basic_misc::exports::meta_m_run_prime(
             m,
             meta_action.into_obj(),
             slean_core::rt::defaults::meta_context(),

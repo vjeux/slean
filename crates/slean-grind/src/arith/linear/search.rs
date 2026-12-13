@@ -686,7 +686,9 @@ fn find_case(m: &mut LinearSearchM<'_>, dec_vars: &TreeSet<FVarId>) -> Res<Case>
         }
         let case = cases_pa(&s).get(n - 1).cloned().expect("in bounds");
         m.state().update(|s| {
-            let cases = lean_calls::lean::data::persistent_array::pop(cases_pa(&s).clone());
+            let cases = slean_data::data::persistent_array::pop(::lean_obj::Value::from_obj(
+                ::lean_obj::Value::into_obj(cases_pa(&s).clone()),
+            ));
             let dv = s.dec_vars().clone();
             SearchState::mk(cases.into_obj(), dv)
         });

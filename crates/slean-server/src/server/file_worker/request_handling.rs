@@ -1171,7 +1171,9 @@ pub mod handlers {
             Some(r) => crate::server::utils::syntax_range_to_lsp_range(text.clone(), r.clone()),
             None => LspRange::mk(position.clone(), position.clone()),
         };
-        let term = lean_calls::lean::server::rpc::basic::mk(ti);
+        let term = crate::server::rpc::basic::with_rpc_ref_mk(::lean_obj::Value::from_obj(
+            ::lean_obj::Value::into_obj(ti),
+        ));
         Ok(LOption::some(InteractiveTermGoal::mk(
             goal.to_interactive_goal_core().clone(),
             range,

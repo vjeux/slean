@@ -418,7 +418,7 @@ pub fn eval_guard_expr_cmd(
         };
         run(t).map(|()| Obj::boxed(0)).map_err(|e| e.into_obj())
     });
-    lean_calls::lean::elab::command::run_term_elab_m::<Obj>(c, k.into_obj()).map(drop)
+    slean_elab::command::run_term_elab_m(c, k.into_obj()).map(drop)
 }
 
 /// Entries for the generated exports (`ports.txt`): Lean's ABI shapes over the functions above.

@@ -29,8 +29,7 @@ fn throw_calc_failure_closure(steps: LArray<CalcStepView>) -> Closure {
     Closure::from_monadic_fn_local::<MetaFamily>(3, move |m, args| {
         let expected_type = Expr::from_obj(args[1].clone());
         let e = Expr::from_obj(args[2].clone());
-        lean_calls::lean::elab::calc::throw_calc_failure::<Obj>(m, &steps, expected_type, e)
-            .map_err(|e| e.into_obj())
+        slean_elab::calc::throw_calc_failure(m, &steps, expected_type, e).map_err(|e| e.into_obj())
     })
 }
 

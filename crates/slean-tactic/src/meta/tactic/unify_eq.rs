@@ -10,7 +10,6 @@ use crate::meta::tactic::util::{
 };
 use crate::meta::tactic::{assert, clear};
 use crate::names;
-use lean_calls::lean::meta::ctor_recognizer::is_constructor_app;
 use lean_obj::{LeanStatic, Nat};
 use lean_types::List;
 use lean_types::init::prelude::Name;
@@ -164,7 +163,7 @@ pub fn unify_eq_q(
             return Ok(Some(result(g, subst, 1)));
         }
         if slean_meta::dec_level::exports::is_constructor_app(m, a2.clone())?
-            && is_constructor_app(m, b2.clone())?
+            && slean_meta::dec_level::exports::is_constructor_app(m, b2.clone())?
         {
             let r = injection_core(m, mvar_id, eq_fvar_id)?;
             return match r.view() {

@@ -17,7 +17,6 @@ use crate::handles::Res;
 use crate::meta_calls::{infer_type, is_def_eq};
 use lean_calls::init::data::rat::basic as rat;
 use lean_calls::lean::meta::tactic::grind::arith::linear::types::LINEAR_EXT;
-use lean_calls::lean::meta::tactic::grind::types::has_term_at_root;
 use lean_containers::{HashMapExt, PersistentArrayExt, PersistentHashMapExt};
 use lean_obj::{Int, Nat, Value};
 use lean_types::init::data::rat::basic::Rat;
@@ -281,7 +280,11 @@ fn get_assignment_ext(s: &Struct, a: &Expr) -> Option<Rat> {
 
 /// `hasTheoryVar e` (private).
 pub fn has_theory_var(g: &mut GoalM<'_>, e: Expr) -> Res<bool> {
-    Ok(has_term_at_root(g, LINEAR_EXT.get(), e.clone())? || to_rat_value(&e).is_some())
+    Ok(crate::solver_ext::entry_has_term_at_root(
+        g,
+        ::lean_obj::Value::cast_ref(::lean_obj::Value::as_obj(LINEAR_EXT.get())),
+        e.clone(),
+    )? || to_rat_value(&e).is_some())
 }
 
 /// `isInterpreted e` (private).

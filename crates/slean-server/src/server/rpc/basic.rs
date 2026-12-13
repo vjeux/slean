@@ -271,7 +271,12 @@ pub fn inst_rpc_encodable_option(inst: RpcEncodable<Obj>) -> RpcEncodable<Obj> {
         let mut a = a.into_iter();
         let (j, st) = (a.next().unwrap(), a.next().unwrap());
         // `fromJson? j : Except String (Option Json)` (`Option.fromJson?`).
-        let jo = fj::option_from_json_q(fj::INST_FROM_JSON_JSON.get().clone(), Json::from_obj(j));
+        let jo = slean_data::data::json_from_to::option_from_json_q(
+            ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(
+                fj::INST_FROM_JSON_JSON.get().clone(),
+            )),
+            Json::from_obj(j),
+        );
         let j = match jo.view() {
             ExceptView::Ok { a0 } => match a0.get() {
                 None => {
@@ -317,16 +322,20 @@ pub fn inst_rpc_encodable_array(inst: RpcEncodable<Obj>) -> RpcEncodable<Obj> {
         let mut a = a.into_iter();
         let (j, st) = (a.next().unwrap(), a.next().unwrap());
         // `fromJson? b : Except String (Array Json)` (`Array.fromJson?`).
-        let elems =
-            match fj::array_from_json_q(fj::INST_FROM_JSON_JSON.get().clone(), Json::from_obj(j))
-                .view()
-            {
-                ExceptView::Ok { a0 } => a0.clone(),
-                ExceptView::Error { a0 } => {
-                    return Except::<LString, Obj>::error(a0.clone()).into_obj();
-                }
-                _ => unreachable!(),
-            };
+        let elems = match slean_data::data::json_from_to::array_from_json_q(
+            ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(
+                fj::INST_FROM_JSON_JSON.get().clone(),
+            )),
+            Json::from_obj(j),
+        )
+        .view()
+        {
+            ExceptView::Ok { a0 } => a0.clone(),
+            ExceptView::Error { a0 } => {
+                return Except::<LString, Obj>::error(a0.clone()).into_obj();
+            }
+            _ => unreachable!(),
+        };
         let mut out = Vec::new();
         for e in elems.iter() {
             match decode_with(inst2.get(), e.clone().into_obj(), st.clone()).view() {

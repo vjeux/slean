@@ -32,7 +32,7 @@ pub fn init_fn_reserved_name_predicates_ext()
     let r = lean_calls::lean::resolve_name::RESERVED_NAME_PREDICATES_REF
         .get()
         .clone();
-    lean_calls::lean::environment::register_env_extension::<lean_obj::Obj>(
+    crate::environment::register_env_extension(
         lean_obj::Shared::new(reserved_name_predicates_ext_mk_initial(r).into_obj()).into_inner(),
         <lean_types::Option<lean_obj::Obj> as lean_types::OptionApi<lean_obj::Obj>>::none(),
         AsyncMode::main_only(),

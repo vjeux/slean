@@ -203,8 +203,8 @@ pub(crate) fn simple_state_ref(
 fn modify_pair(ext: Obj, environment: LeanEnvironment, f: Obj) -> LeanEnvironment {
     let pext = Simple::from_obj(ext);
     let mode = pext.to_env_extension().async_mode().clone();
-    env::persistent_env_extension_modify_state(
-        pext,
+    crate::environment::persistent_modify_state(
+        ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(pext)),
         environment,
         f,
         &mode,
@@ -291,8 +291,8 @@ pub fn tag(ext: Obj, environment: LeanEnvironment, decl: Name) -> LeanEnvironmen
     write_key(&pext, &decl, decl.obj());
     let mode = pext.to_env_extension().async_mode().clone();
     slean_record::unrecorded(|| {
-        env::add_entry(
-            pext,
+        crate::environment::add_entry(
+            ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(pext)),
             environment,
             decl.clone().into_obj(),
             &mode,

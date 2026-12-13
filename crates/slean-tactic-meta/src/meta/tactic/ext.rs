@@ -102,7 +102,7 @@ pub fn ext_theorems_erase(
     d: lean_types::lean::meta::tactic::ext::ExtTheorems,
     decl_name: lean_types::init::prelude::Name,
 ) -> lean_obj::Obj {
-    use lean_obj::{Obj, Value};
+    use lean_obj::Value;
     use lean_types::init::prelude::Name;
     use lean_types::lean::meta::tactic::ext::ExtTheorems;
     use slean_tactic::generic::Monad;
@@ -117,7 +117,7 @@ pub fn ext_theorems_erase(
         slean_data::vocab::message_format::of_const_name_port(decl_name.clone(), false),
         "`: It does not have this attribute"
     );
-    let thrown = lean_calls::lean::exception::throw_error::<Obj>(monad.clone(), error, msg);
+    let thrown = slean_env::exception::throw_error(monad.clone(), error, msg);
     let caps = vec![monad.into_obj(), d.into_obj(), decl_name.into_obj()];
     m.bind_with(thrown, caps, |c, _| {
         let m = Monad(lean_types::init::prelude::Monad::from_obj(c[0].clone()));

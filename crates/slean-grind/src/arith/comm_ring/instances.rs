@@ -449,11 +449,13 @@ pub fn ring_mk_var_core(
         s.with_to_ring_state(rs.with_vars(vars.into_obj()).with_var_map(map.into_obj()))
     });
     crate::arith::comm_ring::ring_m::set_term_ring_id(m, e.clone())?;
-    lean_calls::lean::meta::tactic::grind::types::mark_term(
+    crate::solver_ext::entry_mark_term(
         m.inner_mut(),
-        lean_calls::lean::meta::tactic::grind::arith::comm_ring::types::RING_EXT
-            .get()
-            .clone(),
+        ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(
+            lean_calls::lean::meta::tactic::grind::arith::comm_ring::types::RING_EXT
+                .get()
+                .clone(),
+        )),
         e,
     )?;
     Ok(var)
@@ -577,11 +579,13 @@ pub fn entry_mk_var_semiring_lam(
         s.with_vars(v).with_var_map(mm)
     });
     crate::arith::comm_ring::semiring_m::set_term_semiring_id(m, e.clone())?;
-    lean_calls::lean::meta::tactic::grind::types::mark_term(
+    crate::solver_ext::entry_mark_term(
         m.inner_mut(),
-        lean_calls::lean::meta::tactic::grind::arith::comm_ring::types::RING_EXT
-            .get()
-            .clone(),
+        ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(
+            lean_calls::lean::meta::tactic::grind::arith::comm_ring::types::RING_EXT
+                .get()
+                .clone(),
+        )),
         e,
     )?;
     Ok(var.into_obj())
@@ -613,11 +617,13 @@ pub fn entry_mk_var_nc_ring_lam(
         s.with_vars(v).with_var_map(mm)
     });
     crate::arith::comm_ring::non_comm::set_term_non_comm_ring_id(m, e.clone())?;
-    lean_calls::lean::meta::tactic::grind::types::mark_term(
+    crate::solver_ext::entry_mark_term(
         m.inner_mut(),
-        lean_calls::lean::meta::tactic::grind::arith::comm_ring::types::RING_EXT
-            .get()
-            .clone(),
+        ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(
+            lean_calls::lean::meta::tactic::grind::arith::comm_ring::types::RING_EXT
+                .get()
+                .clone(),
+        )),
         e,
     )?;
     Ok(var.into_obj())
@@ -649,11 +655,13 @@ pub fn entry_mk_var_nc_semiring_lam(
         s.with_vars(v).with_var_map(mm)
     });
     crate::arith::comm_ring::non_comm::set_term_non_comm_semiring_id(m, e.clone())?;
-    lean_calls::lean::meta::tactic::grind::types::mark_term(
+    crate::solver_ext::entry_mark_term(
         m.inner_mut(),
-        lean_calls::lean::meta::tactic::grind::arith::comm_ring::types::RING_EXT
-            .get()
-            .clone(),
+        ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(
+            lean_calls::lean::meta::tactic::grind::arith::comm_ring::types::RING_EXT
+                .get()
+                .clone(),
+        )),
         e,
     )?;
     Ok(var.into_obj())

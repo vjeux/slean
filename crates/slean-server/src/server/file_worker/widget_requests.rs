@@ -672,9 +672,9 @@ pub mod popups {
         // `toText`: an expression's text, nothing for the other embeddings.
         let to_text = |e: &Obj| -> LString {
             match WMsgEmbed::cast_ref(e).view() {
-                WMsgEmbedView::Expr { a0 } => {
-                    lean_calls::lean::widget::tagged_text::strip_tags(a0.clone())
-                }
+                WMsgEmbedView::Expr { a0 } => crate::widget::tagged_text::strip_tags(
+                    ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(a0.clone())),
+                ),
                 _ => LString::new(""),
             }
         };
@@ -1044,9 +1044,9 @@ pub mod popups {
         /// embeddings.
         pub fn to_text_e(e: WMsgEmbed) -> LString {
             match e.view() {
-                WMsgEmbedView::Expr { a0 } => {
-                    lean_calls::lean::widget::tagged_text::strip_tags(a0.clone())
-                }
+                WMsgEmbedView::Expr { a0 } => crate::widget::tagged_text::strip_tags(
+                    ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(a0.clone())),
+                ),
                 _ => LString::new(""),
             }
         }

@@ -741,7 +741,7 @@ pub fn get_local_impure_decls(m: &mut CoreM<'_>) -> CoreResult<lean_obj::LArray<
     use slean_core::rt::core_m::CoreOps as _;
     let e = environment::EnvExtension::<Obj>::from_obj(IMPURE_EXT.get().as_obj().clone());
     let inst = empty_state_inst();
-    let st = lean_calls::lean::environment::get_state_unsafe::<Obj>(
+    let st = slean_env::environment::get_state_unsafe(
         &inst,
         &e,
         m.env(),

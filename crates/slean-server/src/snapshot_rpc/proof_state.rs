@@ -330,18 +330,15 @@ pub fn capture(
             *out2.lock().expect("capture result") = Some(c);
             Ok(Obj::boxed(0))
         });
-    lean_calls::lean::elab::info_tree::main::context_info_run_meta_m::<Obj>(
-        ci,
-        lctx,
-        act.into_obj(),
-    )
-    .map_err(|e| {
-        CaptureError::Internal(
-            lean_calls::init::system::io_error::to_string(e)
-                .as_str()
-                .into(),
-        )
-    })?;
+    slean_elab::info_tree::main::context_info_run_meta_m(ci, lctx, act.into_obj()).map_err(
+        |e| {
+            CaptureError::Internal(
+                lean_calls::init::system::io_error::to_string(e)
+                    .as_str()
+                    .into(),
+            )
+        },
+    )?;
     let c = out
         .lock()
         .expect("capture result")

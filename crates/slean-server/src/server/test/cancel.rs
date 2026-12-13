@@ -130,7 +130,7 @@ fn lift_io(t: &mut TacticM<'_>, act: impl Fn() -> Result<(), IoError> + 'static)
     let clo = Closure::from_fn_local(1, move |_| {
         est_out(act().map(|()| Obj::boxed(0)).map_err(Value::into_obj))
     });
-    lean_calls::lean::core_m::lift_io_core::<Obj>(core(t), clo.into_obj()).map(drop)
+    slean_env::core_m_ops::lift_io_core(core(t), clo.into_obj()).map(drop)
 }
 
 /// `IO.eprintln s` in `TacticM`.
@@ -331,14 +331,14 @@ fn log_meta(m: &mut MetaM<'_>, msg: &str) -> TResult<()> {
         .into_obj(),
     );
     use lean_calls::lean::core_m as cm;
-    let act = lean_calls::lean::log::log_at::<Obj>(
+    let act = slean_env::log::log_at(
         cm::INST_MONAD_CORE_M.get().clone(),
         cm::INST_MONAD_LOG_CORE_M.get().clone(),
         id_ctx,
         cm::INST_MONAD_OPTIONS_CORE_M.get().clone(),
         r,
         data,
-        2, // MessageSeverity.error
+        lean_types::lean::message::MessageSeverity::from_repr(2), // MessageSeverity.error
         false,
     );
     Closure::from_obj(act)
@@ -503,8 +503,7 @@ fn eprintln_term(m: &mut TermM<'_>, s: &'static str) -> TResult<()> {
                 .map_err(Value::into_obj),
         )
     });
-    lean_calls::lean::core_m::lift_io_core::<Obj>(m.inner_mut().inner_mut(), clo.into_obj())
-        .map(drop)
+    slean_env::core_m_ops::lift_io_core(m.inner_mut().inner_mut(), clo.into_obj()).map(drop)
 }
 
 /// `wait_for_unblock_async`: a snapshot task that waits for `unblock`, then "blocked".
@@ -681,7 +680,7 @@ pub fn elab_wait_for_cancel_once_command(c: &mut CommandM<'_>, stx: Syntax) -> T
                                 .map_err(Value::into_obj),
                             )
                         });
-                        lean_calls::lean::core_m::lift_io_core::<Obj>(core, clo.into_obj())?;
+                        slean_env::core_m_ops::lift_io_core(core, clo.into_obj())?;
                         log_info_core(core, "cancelled (should never be visible)")?;
                         let _ = pr::resolve(Obj::boxed(0), prom);
                         slean_env::core_m_ops::check_interrupted(core)?;
@@ -701,7 +700,7 @@ pub fn elab_wait_for_cancel_once_command(c: &mut CommandM<'_>, stx: Syntax) -> T
         })();
         r.map(|()| Obj::boxed(0)).map_err(Value::into_obj)
     });
-    lean_calls::lean::elab::command::lift_core_m::<Obj>(c, body.into_obj())
+    slean_elab::command::lift_core_m(c, body.into_obj())
 }
 
 // ----- The module's `meta initialize` references, as their `initFn`s (spec 002 FR24) -----

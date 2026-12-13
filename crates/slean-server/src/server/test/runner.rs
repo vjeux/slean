@@ -388,8 +388,12 @@ pub fn normalize_interactive_diagnostics(
         .iter()
         .map(|d| {
             let d = interactive_diagnostic_normalize_(d);
-            let r = lean_calls::lean::data::lsp::diagnostics::full_range(&d);
-            let t = lean_calls::lean::widget::tagged_text::strip_tags(d.message().clone());
+            let r = slean_data::data::lsp::diagnostic_full_range(::lean_obj::Value::cast_ref(
+                ::lean_obj::Value::as_obj(&d),
+            ));
+            let t = crate::widget::tagged_text::strip_tags(::lean_obj::Value::from_obj(
+                ::lean_obj::Value::into_obj(d.message().clone()),
+            ));
             (d, r, t)
         })
         .collect();
@@ -548,11 +552,13 @@ fn to_json_with(inst: Obj, a: Obj) -> Json {
 
 /// `toJson r?` for an `Option Lsp.Range`.
 fn to_json_option_range(r: &LOption<lean_types::lean::data::lsp::basic_aux::Range>) -> Json {
-    let inst = lean_calls::lean::data::json::from_to_json::basic::inst_to_json_option(
-        lean_calls::lean::data::lsp::basic_aux::INST_TO_JSON_RANGE
-            .get()
-            .clone(),
-    );
+    let inst = slean_data::data::json_from_to::inst_to_json_option(::lean_obj::Value::from_obj(
+        ::lean_obj::Value::into_obj(
+            lean_calls::lean::data::lsp::basic_aux::INST_TO_JSON_RANGE
+                .get()
+                .clone(),
+        ),
+    ));
     to_json_with(inst.into_obj(), r.clone().into_obj())
 }
 
@@ -588,7 +594,6 @@ type InteractiveDiagnostic =
 // `RunnerM := StateT RunnerState Ipc.IpcM`: Rust functions take the state by `&mut` and the
 // server process; the compiled entries thread it through `(α × RunnerState)`.
 
-use lean_calls::lean::data::lsp::ipc;
 use lean_types::init::system::io::Child;
 use lean_types::lean::data::json::from_to_json::basic::{FromJson, ToJson};
 use lean_types::lean::data::json_rpc::{
@@ -911,20 +916,14 @@ fn tagged_text_map_r<A: Value + Clone, B: Value>(
 /// `instFromJsonArray` at the element instance `inst`.
 fn from_json_array(inst: Obj) -> FromJson<Obj> {
     Value::from_obj(
-        lean_calls::lean::data::json::from_to_json::basic::inst_from_json_array::<Obj>(
-            Value::from_obj(inst),
-        )
-        .into_obj(),
+        slean_data::data::json_from_to::inst_from_json_array(Value::from_obj(inst)).into_obj(),
     )
 }
 
 /// `instToJsonArray` at the element instance `inst`.
 fn to_json_array(inst: Obj) -> ToJson<Obj> {
     Value::from_obj(
-        lean_calls::lean::data::json::from_to_json::basic::inst_to_json_array::<Obj>(
-            Value::from_obj(inst),
-        )
-        .into_obj(),
+        slean_data::data::json_from_to::inst_to_json_array(Value::from_obj(inst)).into_obj(),
     )
 }
 
@@ -1037,7 +1036,14 @@ fn write_notification(child: &Child, method: &str, params: Json) -> R<()> {
     let inst = lean_calls::lean::data::json::from_to_json::basic::INST_TO_JSON_JSON
         .get()
         .clone();
-    ipc::write_notification(inst, Notification::mk(LString::new(method), params), child)?;
+    slean_data::data::lsp_ipc::write_notification(
+        ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(inst)),
+        Notification::mk(
+            LString::new(method),
+            ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(params)),
+        ),
+        child,
+    )?;
     Ok(())
 }
 
@@ -1441,7 +1447,9 @@ fn process_goals_(s: &mut St, child: &Child) -> R<()> {
         for (term_name, term) in &terms {
             eprintln_str(&format!("Popups for type of {}:", term_name))?;
             tagged_text_for_m(s, child, term, &mut |s, child, i, subtree| {
-                let st = lean_calls::lean::widget::tagged_text::strip_tags(subtree.clone());
+                let st = crate::widget::tagged_text::strip_tags(::lean_obj::Value::from_obj(
+                    ::lean_obj::Value::into_obj(subtree.clone()),
+                ));
                 eprintln_str(&format!("Popup for {}:", st.as_str()))?;
                 let normalize =
                     |p: Obj| -> Obj { info_popup_normalize_(&InfoPopup::from_obj(p)).into_obj() };
@@ -1463,7 +1471,9 @@ fn process_goals_(s: &mut St, child: &Child) -> R<()> {
         for (term_name, term) in &terms {
             eprintln_str(&format!("GoToLoc responses for type of {}:", term_name))?;
             tagged_text_for_m(s, child, term, &mut |s, child, i, subtree| {
-                let st = lean_calls::lean::widget::tagged_text::strip_tags(subtree.clone());
+                let st = crate::widget::tagged_text::strip_tags(::lean_obj::Value::from_obj(
+                    ::lean_obj::Value::into_obj(subtree.clone()),
+                ));
                 eprintln_str(&format!("GoToLoc response for {}:", st.as_str()))?;
                 let params = GetGoToLocationParams::mk(
                     lean_types::lean::server::go_to::GoToKind::Definition,
@@ -1497,13 +1507,13 @@ fn process_term_goal_(s: &mut St, child: &Child) -> R<()> {
     use lean_types::lean::data::lsp::extra::{PlainTermGoalParams, PlainTermGoalParamsApi};
     let params = PlainTermGoalParams::mk(text_document_position(s));
     let from: FromJson<Obj> = Value::from_obj(
-        lean_calls::lean::data::json::from_to_json::basic::inst_from_json_option::<Obj>(erased(
+        slean_data::data::json_from_to::inst_from_json_option(erased(
             rc::INST_FROM_JSON_INTERACTIVE_TERM_GOAL.get(),
         ))
         .into_obj(),
     );
     let to: ToJson<Obj> = Value::from_obj(
-        lean_calls::lean::data::json::from_to_json::basic::inst_to_json_option::<Obj>(erased(
+        slean_data::data::json_from_to::inst_to_json_option(erased(
             rc::INST_TO_JSON_INTERACTIVE_TERM_GOAL.get(),
         ))
         .into_obj(),
@@ -1719,9 +1729,9 @@ fn process_module_hierarchy_imported_by_(s: &mut St, child: &Child) -> R<()> {
 
 /// `printOutputLn (toJson moduleHierarchy?)`.
 fn print_module_hierarchy(h: &LOption<lean_types::lean::data::lsp::ipc::ModuleHierarchy>) -> R<()> {
-    let inst = lean_calls::lean::data::json::from_to_json::basic::inst_to_json_option::<Obj>(
-        erased(lean_calls::lean::data::lsp::ipc::INST_TO_JSON_MODULE_HIERARCHY.get()),
-    );
+    let inst = slean_data::data::json_from_to::inst_to_json_option(erased(
+        lean_calls::lean::data::lsp::ipc::INST_TO_JSON_MODULE_HIERARCHY.get(),
+    ));
     print_output_ln(to_json_with(inst.into_obj(), h.clone().into_obj()))?;
     Ok(())
 }
@@ -2416,12 +2426,13 @@ pub mod consts {
                         ExceptView::Error { a0 } => return Err(a0.clone().into_obj()),
                         ExceptView::Ok { a0 } => a0.clone(),
                     };
-                let range_inst =
-                    fj::inst_from_json_option::<lean_types::lean::data::lsp::basic_aux::Range>(
+                let range_inst = slean_data::data::json_from_to::inst_from_json_option(
+                    ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(
                         lean_calls::lean::data::lsp::basic_aux::INST_FROM_JSON_RANGE
                             .get()
                             .clone(),
-                    );
+                    )),
+                );
                 let range = get_obj_val_as(range_inst.into_obj(), &j, "range")?;
                 Ok(panel_widget_instance(id, hash, props, range).into_obj())
             })())

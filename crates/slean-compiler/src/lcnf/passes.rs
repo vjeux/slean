@@ -368,8 +368,8 @@ pub fn add_pass(m: &mut CoreM<'_>, decl_name: Name) -> Res<()> {
     let async_mode = ext.to_env_extension().async_mode().clone();
     let entry = lean_types::Prod::new(decl_name, pm);
     m.modify_env(|env| {
-        lean_calls::lean::environment::add_entry(
-            ext,
+        slean_env::environment::add_entry(
+            ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(ext)),
             env,
             entry.into_obj(),
             &async_mode,

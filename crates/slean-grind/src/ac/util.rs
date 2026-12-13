@@ -10,7 +10,7 @@ use crate::handles::{Res, config, grind_ctx, meta, sym, throw_error, trace};
 use crate::meta_calls::get_level;
 use crate::meta_calls::{infer_type, is_def_eq, whnf};
 use lean_calls::lean::meta::tactic::grind::ac::types::AC_EXT;
-use lean_calls::lean::meta::tactic::grind::types::{grind_internalize, mark_term};
+use lean_calls::lean::meta::tactic::grind::types::grind_internalize;
 use lean_containers::{PersistentArrayExt, PersistentHashMapExt};
 use lean_obj::closure::Closure;
 use lean_obj::monad::MonadHandle;
@@ -307,7 +307,11 @@ pub fn mk_var(m: &mut ACM<'_>, e: Expr) -> Res<Nat> {
         s.with_vars(vars.into_obj()).with_var_map(vm.into_obj())
     });
     add_term_op_id(m, e.clone())?;
-    mark_term(m.inner_mut(), AC_EXT.get().clone(), e)?;
+    crate::solver_ext::entry_mark_term(
+        m.inner_mut(),
+        ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(AC_EXT.get().clone())),
+        e,
+    )?;
     Ok(var)
 }
 

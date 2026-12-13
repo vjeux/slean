@@ -121,7 +121,7 @@ pub fn init_fn_impure_ext() -> Result<Obj, IoError> {
     >;
     let initial = pure_initial(DeclExtState::empty().into_obj());
     let replay = replay_fn_pap(Obj::boxed(0), Obj::boxed(PHASE_IMPURE as usize));
-    lean_calls::lean::environment::register_env_extension::<Obj>(
+    slean_env::environment::register_env_extension(
         initial.into_obj(),
         lean_types::Option::some(replay.into_obj()),
         AsyncMode::sync(),

@@ -122,7 +122,7 @@ pub(crate) fn decl_set_contains(env: &LeanEnvironment, e: &EnvExtension<Obj>, n:
         )
         .into_obj(),
     );
-    let st = lean_calls::lean::environment::get_state_unsafe::<Obj>(
+    let st = slean_env::environment::get_state_unsafe(
         &inst,
         e,
         env.clone(),

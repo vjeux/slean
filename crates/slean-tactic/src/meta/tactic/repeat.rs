@@ -14,9 +14,6 @@
 //! spec 022 DEC-1).
 
 use crate::generic::Monad;
-use lean_calls::lean::exception::throw_error;
-use lean_calls::lean::metavar_context::is_assigned as mvar_is_assigned;
-use lean_calls::lean::util::monad_backtrack::observing_q;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LeanStatic, Nat, Obj, Value};
 use lean_types::containers::ListView;
@@ -72,12 +69,21 @@ impl Dicts {
 
 /// `g.isAssigned : m Bool`.
 fn is_assigned(d: &Dicts, g: &MVarId) -> Obj {
-    mvar_is_assigned::<Obj>(d.monad.0.clone(), d.mctx.clone(), g.clone())
+    slean_data::vocab::metavar_context::mvar_id_is_assigned(
+        d.monad.0.clone(),
+        d.mctx.clone(),
+        g.clone(),
+    )
 }
 
 /// `observing? x : m (Option α)`.
 fn observing(d: &Dicts, x: Obj) -> Obj {
-    observing_q::<Obj>(d.monad.0.clone(), d.backtrack.clone(), d.except.clone(), x)
+    slean_data::util::monad_backtrack::observing_q(
+        d.monad.0.clone(),
+        d.backtrack.clone(),
+        d.except.clone(),
+        x,
+    )
 }
 
 fn pair(a: Obj, b: Obj) -> Obj {
@@ -304,7 +310,7 @@ pub fn repeat1_generic(
             d.monad.pure(r.snd().clone())
         } else {
             let error = MonadError::<Obj>::cast_ref(&c[4]).clone();
-            throw_error::<Obj>(d.monad.0.clone(), error, NO_PROGRESS.get().clone())
+            slean_env::exception::throw_error(d.monad.0.clone(), error, NO_PROGRESS.get().clone())
         }
     })
 }

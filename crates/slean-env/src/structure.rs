@@ -688,7 +688,7 @@ pub mod generic {
         inst_env: MonadEnv<Obj>,
         n: Name,
     ) -> Obj {
-        let r = lean_calls::lean::structure::compute_structure_resolution_order::<Obj>(
+        let r = crate::structure::resolution_order::compute_structure_resolution_order(
             inst_monad.clone(),
             inst_env,
             n,
@@ -917,7 +917,7 @@ pub mod set_parents {
                         slean_data::vocab::message::message_of_name(n),
                     );
                     let m = MessageData::compose(m, MSG_POST.get().clone());
-                    lean_calls::lean::exception::throw_error::<Obj>(
+                    crate::exception::throw_error(
                         Value::from_obj(inst_monad),
                         MonadError::from_obj(inst_error),
                         m,

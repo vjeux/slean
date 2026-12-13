@@ -90,7 +90,7 @@ fn check_conjunct_status(g: &mut GoalM<'_>, e: &Expr, a: &Expr, b: &Expr) -> Res
 fn check_iff_status(g: &mut GoalM<'_>, e: &Expr, a: &Expr, b: &Expr) -> Res<SplitStatus> {
     if crate::goal_types::entry_is_eq_true(g, e.clone())? {
         let same = (crate::goal_types::entry_is_eq_true(g, a.clone())?
-            && is_eq_true(g, b.clone())?)
+            && crate::goal_types::entry_is_eq_true(g, b.clone())?)
             || (crate::goal_types::entry_is_eq_false(g, a.clone())? && is_eq_false(g, b.clone())?);
         Ok(if same {
             SplitStatus::resolved()

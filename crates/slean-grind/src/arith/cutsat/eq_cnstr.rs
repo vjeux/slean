@@ -24,7 +24,7 @@ use crate::handles::{
 use lean_calls::init::data::int::linear as poly_ops;
 use lean_calls::lean::data::persistent_array::set as parray_set;
 use lean_calls::lean::meta::sym::sym_m::share_common;
-use lean_calls::lean::meta::tactic::grind::types::{grind_internalize, mark_term};
+use lean_calls::lean::meta::tactic::grind::types::grind_internalize;
 use lean_containers::{PersistentArrayExt, PersistentHashMapExt, PersistentHashSetExt, TreeSetExt};
 use lean_obj::{Int, Nat, Value};
 use lean_types::init::data::int::linear::{Expr as LinExpr, Poly, PolyView};
@@ -1373,7 +1373,11 @@ fn internalize_nat_term(
         let m = NatToIntMap::from_obj(s.nat_to_int_map().clone()).insert(key2, eh2);
         s.with_nat_to_int_map(m.into_obj())
     });
-    mark_term(g, CUTSAT_EXT.get().clone(), e.clone())?;
+    crate::solver_ext::entry_mark_term(
+        g,
+        ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(CUTSAT_EXT.get().clone())),
+        e.clone(),
+    )?;
     let (head, args) = spine(eh.fst());
     if let Some([_, _, a]) = app_of(&head, &args, NAT_CAST.get(), 3)
         && lean_glue::instances::lean_expr_eqv(e.obj(), a.obj())
@@ -1465,7 +1469,11 @@ pub fn internalize(g: &mut GoalM<'_>, e: Expr, parent: &LOption<Expr>) -> Res<()
         return Ok(());
     }
     if let Some(arg) = embedding_arg(&e) {
-        mark_term(g, CUTSAT_EXT.get().clone(), arg)?;
+        crate::solver_ext::entry_mark_term(
+            g,
+            ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(CUTSAT_EXT.get().clone())),
+            arg,
+        )?;
     }
     let Some((k, ty)) = get_kind_and_type(&e) else {
         return Ok(());
@@ -1481,7 +1489,11 @@ pub fn internalize(g: &mut GoalM<'_>, e: Expr, parent: &LOption<Expr>) -> Res<()
         return Ok(());
     }
     if k == Kind::Num && can_be_evaluated(g, ty.clone())? {
-        mark_term(g, CUTSAT_EXT.get().clone(), e)?;
+        crate::solver_ext::entry_mark_term(
+            g,
+            ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(CUTSAT_EXT.get().clone())),
+            e,
+        )?;
         return Ok(());
     }
     if has_var(g, &e)? {

@@ -308,11 +308,13 @@ use lean_obj::Obj;
 
 /// `ringExt.markTerm e`.
 fn mark_ring_term(g: &mut GoalM<'_>, e: &Expr) -> Res<()> {
-    lean_calls::lean::meta::tactic::grind::types::mark_term(
+    crate::solver_ext::entry_mark_term(
         g,
-        lean_calls::lean::meta::tactic::grind::arith::comm_ring::types::RING_EXT
-            .get()
-            .clone(),
+        ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(
+            lean_calls::lean::meta::tactic::grind::arith::comm_ring::types::RING_EXT
+                .get()
+                .clone(),
+        )),
         e.clone(),
     )?;
     Ok(())

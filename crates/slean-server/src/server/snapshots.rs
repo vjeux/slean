@@ -125,7 +125,7 @@ pub fn snapshot_run_core_m(snap: Snapshot, doc: &DocumentMeta, c: Obj) -> Result
     let c = lean_obj::Shared::new(c);
     let lifted =
         crate::support::closure_monadic_fn::<lean_types::monad::CommandFamily>(0, move |m, _| {
-            command_calls::lift_core_m::<Obj>(m, c.get().clone()).map_err(Value::into_obj)
+            slean_elab::command::lift_core_m(m, c.get().clone()).map_err(Value::into_obj)
         });
     snapshot_run_command_elab_m(snap, doc, lifted.into_obj())
 }

@@ -12,7 +12,6 @@ use crate::handles::{
 use crate::meta_calls::get_level;
 use crate::meta_calls::infer_type;
 use crate::meta_calls::mk_eq_refl;
-use lean_calls::lean::meta::tactic::grind::types::goal_has_same_root;
 use lean_obj::{LArray, Nat};
 use lean_types::init::meta_types::TransparencyMode;
 use lean_types::init::prelude::Name;
@@ -265,10 +264,10 @@ fn mk_eq_congr_proof_core(g: &mut GoalM<'_>, lhs: &Expr, rhs: &Expr, symm: bool)
     let goal = get_goal(g);
     let ok = if symm {
         crate::goal_types::goal_has_same_root(&goal, &a1, &b2)
-            && goal_has_same_root(&goal, &b1, &a2)
+            && crate::goal_types::goal_has_same_root(&goal, &b1, &a2)
     } else {
         crate::goal_types::goal_has_same_root(&goal, &a1, &a2)
-            && goal_has_same_root(&goal, &b1, &b2)
+            && crate::goal_types::goal_has_same_root(&goal, &b1, &b2)
     };
     if !ok {
         let msg = if symm {

@@ -20,7 +20,6 @@ use crate::handles::{Res, grind, grind_ctx, meta, sym, trace};
 use crate::meta_calls::mk_eq_refl;
 use lean_calls::lean::meta::tactic::grind::arith::util::is_arith_term;
 use lean_calls::lean::meta::tactic::grind::order::types::ORDER_EXT;
-use lean_calls::lean::meta::tactic::grind::types::mark_term;
 use lean_containers::{PersistentArrayExt, PersistentHashMapExt};
 use lean_obj::monad::MonadHandle;
 use lean_obj::{Int, Nat, Value};
@@ -317,10 +316,18 @@ pub fn mk_node(m: &mut OrderM<'_>, e: Expr) -> Res<Nat> {
     });
     set_struct_id(m, e.clone())?;
     if crate::goal_types::already_internalized(m.inner_mut(), &e)? {
-        mark_term(m.inner_mut(), ORDER_EXT.get().clone(), e.clone())?;
+        crate::solver_ext::entry_mark_term(
+            m.inner_mut(),
+            ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(ORDER_EXT.get().clone())),
+            e.clone(),
+        )?;
     }
     if let Some(e2) = get_original_q(m.inner_mut(), e)?.get().cloned() {
-        mark_term(m.inner_mut(), ORDER_EXT.get().clone(), e2)?;
+        crate::solver_ext::entry_mark_term(
+            m.inner_mut(),
+            ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(ORDER_EXT.get().clone())),
+            e2,
+        )?;
     }
     Ok(node_id)
 }

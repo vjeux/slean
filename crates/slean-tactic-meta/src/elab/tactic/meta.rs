@@ -47,10 +47,10 @@ pub fn run_tactic(
             .map_err(Value::into_obj)
         });
         // `withSynthesize` (`postpone := .no`)
-        lean_calls::lean::elab::synthetic_m_vars::with_synthesize_imp::<List<MVarId>>(
+        slean_elab::synthetic_m_vars::with_synthesize_imp(
             t,
             k.into_obj(),
-            1,
+            lean_types::lean::elab::synthetic_m_vars::PostponeBehavior::from_repr(1),
         )
         .map(Value::into_obj)
         .map_err(Value::into_obj)

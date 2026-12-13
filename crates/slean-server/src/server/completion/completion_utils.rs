@@ -5,11 +5,9 @@
 //! symbols.
 
 use lean_calls::init::meta::defs as meta_defs_calls;
-use lean_calls::lean::data::name as name_calls;
-use lean_calls::lean::structure as structure_calls;
 use lean_obj::closure::Closure;
 use lean_obj::except::try_catch;
-use lean_obj::{LArray, LString, Nat, Obj, Value};
+use lean_obj::{LArray, LString, Nat, Value};
 use lean_types::init::prelude::{Name, NameView, PosRaw};
 use lean_types::lean::data::open_decl::{OpenDecl, OpenDeclView};
 use lean_types::lean::exception::Exception;
@@ -186,7 +184,7 @@ pub fn minimize_global_identifier_in_context(
         };
         if let Some(candidate) = candidate
             && slean_data::data::name::get_num_parts(&candidate)
-                < name_calls::get_num_parts(&minimized)
+                < slean_data::data::name::get_num_parts(&minimized)
         {
             minimized = candidate;
         }
@@ -245,7 +243,7 @@ fn get_all_parent_structures(
     m: &mut MetaM<'_>,
     type_name: Name,
 ) -> Result<LArray<Name>, Exception> {
-    let act = structure_calls::get_all_parent_structures::<Obj>(
+    let act = slean_env::structure::generic::get_all_parent_structures(
         lean_calls::lean::meta::basic::INST_MONAD_META_M
             .get()
             .clone(),

@@ -12,7 +12,7 @@ use lean_calls::lean::meta::int_inst_testers as int_inst;
 use lean_calls::lean::meta::nat_inst_testers as nat_inst;
 use lean_calls::lean::meta::sym::sym_m::share_common;
 use lean_calls::lean::meta::tactic::grind::arith::cutsat::util::le_cnstr_assert;
-use lean_calls::lean::meta::tactic::grind::types::{grind_internalize, mark_term};
+use lean_calls::lean::meta::tactic::grind::types::grind_internalize;
 use lean_containers::PersistentHashMapExt;
 use lean_obj::{Int, Nat, Value};
 use lean_types::init::data::int::linear::Poly;
@@ -111,7 +111,13 @@ pub fn mk_nat_var(g: &mut GoalM<'_>, e: Expr) -> Res<Prod<Expr, Expr>> {
     });
     let generation = crate::goal_types::get_generation(g, &e)?;
     grind_internalize(g, e2, generation, LOption::none())?;
-    mark_term(g, super::util::CUTSAT_EXT.get().clone(), e)?;
+    crate::solver_ext::entry_mark_term(
+        g,
+        ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(
+            super::util::CUTSAT_EXT.get().clone(),
+        )),
+        e,
+    )?;
     Ok(r)
 }
 

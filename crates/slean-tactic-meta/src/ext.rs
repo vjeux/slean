@@ -35,8 +35,8 @@ pub fn env_ext_modify_state<S: Value>(
     let f = Closure::from_fn_with(captures, 1, move |caps, mut args| {
         f(caps, S::from_obj(args.pop().expect("one argument"))).into_obj()
     });
-    lean_calls::lean::environment::env_extension_modify_state(
-        ext.clone(),
+    slean_env::environment::env_ext_modify_state(
+        ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(ext.clone())),
         env,
         f.into_obj(),
         &mode,
@@ -74,7 +74,11 @@ pub fn scoped_modify_state<A: Value, B: Value, S: Value>(
     let f = Closure::from_fn_with(captures, 1, move |caps, mut args| {
         f(caps, S::from_obj(args.pop().expect("one argument"))).into_obj()
     });
-    lean_calls::lean::scoped_env_extension::modify_state(ext.clone(), env, f.into_obj())
+    slean_env::scoped_env_extension::modify_state(
+        ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(ext.clone())),
+        env,
+        f.into_obj(),
+    )
 }
 
 /// `Name.anonymous`.

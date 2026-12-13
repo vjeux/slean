@@ -24,7 +24,11 @@ use lean_types::prelude::*;
 pub fn available_imports_to_import_trie(imports: &LArray<Name>) -> Obj {
     let mut trie = slean_data::data::name_trie::empty();
     for i in imports.iter() {
-        trie = trie_calls::insert(trie, i, i.clone());
+        trie = slean_data::data::name_trie::insert(
+            trie,
+            i,
+            ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(i.clone())),
+        );
     }
     trie
 }

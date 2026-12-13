@@ -1362,7 +1362,7 @@ pub mod m_entries {
     ) -> Result<CacheExtension<Obj, Obj>, lean_types::init::system::io_error::Error> {
         use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
         let replay = cache_replay_pap(beq.into_obj(), hash.into_obj(), inh.into_obj());
-        let ext = lean_calls::lean::environment::register_env_extension::<Obj>(
+        let ext = slean_env::environment::register_env_extension(
             eio_pure_pap(e(), e(), cache_empty()).into_obj(),
             lean_types::Option::some(replay.into_obj()),
             AsyncMode::sync(),

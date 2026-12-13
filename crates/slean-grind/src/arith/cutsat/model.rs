@@ -12,7 +12,6 @@ use crate::handles::{Res, get_goal, meta};
 use crate::meta_calls::{infer_type, is_def_eq};
 use lean_calls::init::data::rat::basic as rat;
 use lean_calls::lean::meta::tactic::grind::arith::cutsat::types::CUTSAT_EXT;
-use lean_calls::lean::meta::tactic::grind::types::has_term_at_root;
 use lean_obj::{Int, Nat};
 use lean_types::init::data::rat::basic::Rat;
 use lean_types::init::meta_types::TransparencyMode;
@@ -266,7 +265,11 @@ pub fn get_model_value_q(g: &mut GoalM<'_>, e: Expr) -> Res<LOption<Int>> {
 
 /// `hasTheoryVar e` (private).
 pub fn has_theory_var(g: &mut GoalM<'_>, e: Expr) -> Res<bool> {
-    has_term_at_root(g, CUTSAT_EXT.get(), e)
+    crate::solver_ext::entry_has_term_at_root(
+        g,
+        ::lean_obj::Value::cast_ref(::lean_obj::Value::as_obj(CUTSAT_EXT.get())),
+        e,
+    )
 }
 
 /// `isNonlinearTerm e` (private): a multiplication, division or modulo by a non-literal.

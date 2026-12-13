@@ -609,7 +609,7 @@ pub fn count_proof_over_app(
                     Ok(Nat::from_u64(n as u64).into_obj())
                 },
             );
-            mb::forall_telescope_reducing_aux_aux::<Nat>(
+            slean_meta::scoped::exports::forall_telescope_reducing_aux_aux(
                 meta,
                 false,
                 lean_types::Option::none(),
@@ -1831,7 +1831,6 @@ pub fn visit_lambda_go(
     ps: LArray<Param>,
     e_type: lean_types::Option<Expr>,
 ) -> Res<lean_types::Prod<LArray<Param>, lean_types::Prod<Expr, lean_types::Option<Expr>>>> {
-    use lean_calls::lean::compiler::borrowed_annotation::is_marked_borrowed;
     let mut e_type: Option<Expr> = e_type.get().cloned();
     let mut e = e;
     let mut xs = xs;
@@ -1858,7 +1857,9 @@ pub fn visit_lambda_go(
             Some((ty2, rest)) => {
                 let borrow =
                     slean_compiler_ir::compiler::borrowed_annotation::is_marked_borrowed(&ty)
-                        || is_marked_borrowed(&ty2);
+                        || slean_compiler_ir::compiler::borrowed_annotation::is_marked_borrowed(
+                            &ty2,
+                        );
                 e_type = Some(rest);
                 mk_param(m, binder_name, ty, borrow)?
             }

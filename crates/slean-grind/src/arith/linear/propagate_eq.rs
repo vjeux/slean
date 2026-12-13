@@ -179,7 +179,7 @@ pub fn in_same_struct_q(g: &mut GoalM<'_>, a: &Expr, b: &Expr) -> Res<LOption<Na
 fn ring_reify(m: &mut LinearM<'_>, e: Expr) -> Res<Option<RingExpr>> {
     let s = get_struct(m)?;
     let Some(ring_id) = s.ring_id_q().get().cloned() else {
-        return lean_calls::lean::meta::tactic::grind::arith::linear::linear_m::throw_not_comm_ring::<lean_obj::Obj>(m).map(|_| None);
+        return crate::arith::linear::linear_m::entry_throw_not_comm_ring(m).map(|_| None);
     };
     let ctx = RingContext::mk(ring_id, false);
     let mut r = RingM::new(&ctx, m.inner_mut().reborrow());

@@ -102,7 +102,12 @@ pub fn pred_add_entry(s: Obj, entry: Obj) -> Obj {
         .cloned()
         .unwrap_or_else(List::nil);
     let thms = List::cons(entry.snd().clone(), prev);
-    lean_calls::lean::data::name_map::basic::name_map_insert::<List<Obj>>(s, key, thms).into_obj()
+    slean_data::data::name_map::basic::name_map_insert(
+        s,
+        key,
+        ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(thms)),
+    )
+    .into_obj()
 }
 
 /// `homoPredExt`'s `exportEntry` (`initFn._lam_1`): the default, as `export_entry`.

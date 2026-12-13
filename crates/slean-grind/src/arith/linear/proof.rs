@@ -1509,7 +1509,7 @@ fn mk_ring_context(m: &mut LinearProofM<'_>, h: Expr) -> Res<Expr> {
     }
     let s = lm::get_struct(lin(m))?;
     let Some(ring_id) = s.ring_id_q().get().cloned() else {
-        return lean_calls::lean::meta::tactic::grind::arith::linear::linear_m::throw_not_comm_ring::<lean_obj::Obj>(lin(m)).map(|_| h);
+        return crate::arith::linear::linear_m::entry_throw_not_comm_ring(lin(m)).map(|_| h);
     };
     let rctx = lean_types::lean::meta::tactic::grind::arith::comm_ring::ring_m::Context::mk(
         ring_id, false,

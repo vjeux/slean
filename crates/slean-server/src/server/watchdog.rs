@@ -3018,17 +3018,18 @@ pub fn handle_request(
     params: Json,
     ctx: &ServerContext,
 ) -> Result<Obj, IoError> {
-    use lean_calls::lean::data::json::from_to_json::basic::{
-        inst_to_json_array, inst_to_json_option,
-    };
     use lean_calls::lean::data::lsp as lsp_calls;
     use lean_types::lean::data::json::from_to_json::basic::ToJson;
     let fj = |inst: Obj| FromJson::<Obj>::from_obj(inst);
     let arr = |inst: Obj| {
-        ToJson::<Obj>::from_obj(inst_to_json_array::<Obj>(ToJson::from_obj(inst)).into_obj())
+        ToJson::<Obj>::from_obj(
+            slean_data::data::json_from_to::inst_to_json_array(ToJson::from_obj(inst)).into_obj(),
+        )
     };
     let opt = |inst: Obj| {
-        ToJson::<Obj>::from_obj(inst_to_json_option::<Obj>(ToJson::from_obj(inst)).into_obj())
+        ToJson::<Obj>::from_obj(
+            slean_data::data::json_from_to::inst_to_json_option(ToJson::from_obj(inst)).into_obj(),
+        )
     };
     let handle = |from_json: FromJson<Obj>, to_json: ToJson<Obj>, handler: Obj| {
         handle_reference_request(from_json, to_json, id.clone(), params.clone(), handler, ctx)
@@ -3322,14 +3323,18 @@ pub fn init_and_run_watchdog(
         )),
     );
     // spec 032 FR1: the proof-state snapshot methods advertised in `capabilities.experimental`.
-    lean_calls::lean::data::lsp::communication::write_lsp_response(
-        lean_calls::lean::data::json::from_to_json::basic::INST_TO_JSON_JSON
-            .get()
-            .clone(),
+    slean_data::data::stream_io::write_lsp_response(
+        ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(
+            lean_calls::lean::data::json::from_to_json::basic::INST_TO_JSON_JSON
+                .get()
+                .clone(),
+        )),
         o.clone(),
         lean_types::lean::data::json_rpc::Response::mk(
             init_request.id().clone(),
-            crate::snapshot_rpc::initialize_result_json(result),
+            ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(
+                crate::snapshot_rpc::initialize_result_json(result),
+            )),
         ),
     )?;
     let params = init_request.param().clone();
@@ -3389,7 +3394,7 @@ pub fn init_and_run_watchdog_aux(ctx: &ServerContext) -> Result<Obj, IoError> {
         DidChangeWatchedFilesRegistrationOptions, FileSystemWatcher,
     };
     let r: Result<(), IoError> = (|| {
-        let _ = lean_calls::lean::data::lsp::communication::read_lsp_notification_as::<Obj>(
+        let _ = slean_data::data::stream_io::read_lsp_notification_as(
             ctx.h_in().clone(),
             LString::new("initialized"),
             FromJson::from_obj(

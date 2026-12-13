@@ -12,7 +12,7 @@ use crate::handles::{Res, instantiate_mvars, meta, report_issue, trace};
 use crate::meta_calls::infer_type;
 use crate::meta_calls::is_def_eq;
 use lean_calls::lean::meta::tactic::grind::arith::cutsat::var::propagate_nonlinear_term;
-use lean_calls::lean::meta::tactic::grind::types::{grind_internalize, mark_term};
+use lean_calls::lean::meta::tactic::grind::types::grind_internalize;
 use lean_containers::{PersistentArrayExt, PersistentHashMapExt};
 use lean_obj::{Int, LArray, Nat, Value};
 use lean_types::init::data::int::linear::Poly;
@@ -195,7 +195,11 @@ pub fn mk_var(g: &mut GoalM<'_>, e: Expr) -> Res<Nat> {
             .with_occurs(occurs.into_obj())
             .with_elim_eqs(elim.into_obj())
     });
-    mark_term(g, CUTSAT_EXT.get().clone(), e.clone())?;
+    crate::solver_ext::entry_mark_term(
+        g,
+        ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(CUTSAT_EXT.get().clone())),
+        e.clone(),
+    )?;
     assert_nat_cast(g, e.clone(), var.clone())?;
     assert_nonneg(g, e.clone(), var.clone())?;
     if is_nonlinear_term(meta(g), &e)? {

@@ -967,8 +967,9 @@ pub fn find_case(m: &mut SearchM<'_>, dec_vars: &FVarIdSet) -> Res<Case> {
         }
         let case = at(&cases, n.saturating_sub(1));
         m.inner_mut().state().update(|s| {
-            let c =
-                lean_calls::lean::data::persistent_array::pop(Cases::from_obj(s.cases().clone()));
+            let c = slean_data::data::persistent_array::pop(::lean_obj::Value::from_obj(
+                ::lean_obj::Value::into_obj(Cases::from_obj(s.cases().clone())),
+            ));
             s.with_cases(c.into_obj())
         });
         if dec_vars.contains(fvar_cmp, case.fvar_id()) {
