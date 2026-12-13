@@ -1269,6 +1269,13 @@ impl Decoded {
 
 /// The module table of a store: each module's name, the number of objects its chains need (the
 /// objects are numbered in closure order, so a module needs a prefix of them), and its chains.
+/// The modules a store holds, in its order, with their packages and chains, read from its module
+/// table alone (no column decoded; a delta store's too): what an index of stores lists (spec 037
+/// FR2; perf-db).
+pub fn modules(enc: &Encoded) -> Result<Vec<ModuleParts>> {
+    module_table(enc).map(|(_, m)| m)
+}
+
 fn module_table(enc: &Encoded) -> Result<(Vec<SegStart>, Vec<ModuleParts>)> {
     let n = enc.count as usize;
     // A delta store's objects are numbered after its base's.

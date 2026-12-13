@@ -23,18 +23,19 @@ pub const USAGE: &str =
       for each module, every file Lake wrote for it in its package's `.lake/build/lib/lean` and
       `.lake/build/ir` but the compacted regions the value store holds (spec 037 DEC-4), at
       `<package>/lib/lean/...` and `<package>/ir/...` (the workspace is its directory name).
-  cdn build --workspace DIR --toolchain DIR --project PROJECT --out DIR
+  cdn build --workspace DIR --toolchain DIR --project PROJECT --out DIR [--over STORE]
       Builds PROJECT's object and Lake files from the Lake workspace DIR with the release
-      toolchain DIR (spec 037 FR6): `lake build` there first, then one value-store database of
-      every module the workspace's packages built (each a root, proofs omitted), packed as
-      OUT/PROJECT.slean, and their Lake files as OUT/PROJECT.lake.tar.zst; prints the `cdn
+      toolchain DIR (spec 037 FR6): `lake build` there first, then the value store of every
+      module the workspace's packages built (each a root) on its own, OUT/PROJECT.slean, or with
+      --over, a delta over STORE (FR8: the toolchain's lib/lean/slean-core.slean), and their Lake files as OUT/PROJECT.lake.tar.zst; prints the `cdn
       publish` call that publishes both. Mathlib's needs ~40 GB of memory.
-  cdn get --base URL [--project PROJECT] --workspace DIR
+  cdn get --base URL [--project PROJECT] --workspace DIR [--over STORE]
       Fetches PROJECT's object and Lake files from the CDN release at URL (https or file), or,
       without --project, the object for the package revisions DIR's lake-manifest.json pins,
       checked (FR1, FR4), and puts them in the Lake workspace DIR without overwriting a file: each
       module's hydrated files and Lake files go to its package's `.lake/build` (DEC-4), so that
-      `lake build` replays it. The reference for lake's own use of the CDN.
+      `lake build` replays it. A delta store (FR8) decodes over STORE, the store it names (the
+      toolchain's lib/lean/slean-core.slean). The reference for lake's own use of the CDN.
   cdn entry FILE --project PROJECT
       Prints FILE's index entry and channel as JSON.
 ";
@@ -56,6 +57,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         "toolchain",
         "base",
         "mirror",
+        "over",
     ];
     let args = Args::parse(raw.into_iter().skip(1), &flags)?;
     args.check(&[&flags[..], &["dry-run"]].concat())?;
@@ -94,37 +96,42 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
 }
 
 /// A database file's channel and index entry (FR1, FR2): its digest and size, its value store's
-/// content id, its modules (sorted) and its roots.
+/// content id, its modules (sorted), and the store it is a delta over (FR8). `path` is a store
+/// file (`values::to_file`, what `cdn build` writes) or a whole database with a value store.
 fn entry_of(path: &Path, project: &str) -> Result<(Channel, Entry), String> {
-    let db = slean_db::Db::open(path).map_err(|e| format!("{}: {e}", path.display()))?;
-    let id = slean_db::values::stored_id(&db).ok_or_else(|| {
-        format!(
-            "{}: no value store (build the database with `slean-db build --values`, spec 037 FR1)",
-            path.display()
-        )
-    })?;
-    let mut modules: Vec<String> = (0..db.modules().len() as u32)
-        .map(|m| db.module_name(m))
+    let at = |e: &dyn std::fmt::Display| format!("{}: {e}", path.display());
+    let bytes = std::fs::read(path).map_err(|e| at(&e))?;
+    let header = slean_db::format::parse_header(&bytes).map_err(|e| at(&e))?;
+    let enc = slean_db::values::of_file(&bytes)
+        .map_err(|e| at(&e))?
+        .ok_or_else(|| at(&"no value store (`cdn build` writes one; spec 037 FR1)"))?;
+    drop(bytes);
+    let mut modules: Vec<String> = slean_db::values::modules(&enc)
+        .map_err(|e| at(&e))?
+        .into_iter()
+        .map(|m| m.name)
         .collect();
     modules.sort();
-    let roots = db.roots().iter().map(|&m| db.module_name(m)).collect();
+    modules.dedup();
     let channel = Channel {
-        lean_version: db.lean_version.clone(),
-        lean_githash: db.githash.clone(),
+        lean_version: header.lean_version,
+        lean_githash: header.githash,
         format: slean_db::format::VERSION,
         layout: LAYOUT,
     };
     let (size, digest) = slean_cdn::digest_file(path)?;
+    let hex = |b: &[u8]| b.iter().map(|x| format!("{x:02x}")).collect::<String>();
     let entry = Entry {
         project: project.to_string(),
         digest,
         size,
-        content_id: id.iter().map(|b| format!("{b:02x}")).collect(),
-        roots,
+        content_id: enc.content_id(),
+        roots: vec![],
         modules,
         modules_asset: None,
         lake_files: None,
         packages: vec![],
+        base: enc.base.map(|b| hex(&b.id)),
     };
     Ok((channel, entry))
 }
@@ -286,22 +293,50 @@ fn build(args: &Args) -> Result<(), String> {
     roots.dedup();
     let mut search = vec![toolchain.join("lib/lean")];
     search.extend(libs);
-    let opts = slean_db::BuildOptions {
-        proofs: slean_db::ProofsMode::Omit,
-        values: true,
-        block_size: 0,
-    };
+    let search = slean_olean::closure::SearchPath::new(search);
     let t = std::time::Instant::now();
-    let built = slean_db::build_with(&slean_olean::closure::SearchPath::new(search), &roots, opts)
-        .map_err(|e| format!("{project}: {e}"))?;
+    // The value store on its own (`values::to_file`: all a fetcher hydrates), or (`--over`, FR8)
+    // a delta over a base store, the toolchain's Lean core: the base's modules in its order, then
+    // the project's closure, whose modules the base has cost their table entries only.
+    let enc = match args.value("over") {
+        None => {
+            let closure = slean_olean::closure::open_closure(&search, &roots)
+                .map_err(|e| format!("{project}: {e}"))?;
+            slean_db::values::encode(&closure).map_err(|e| format!("{project}: {e}"))?
+        }
+        Some(b) => {
+            let base = slean_db::values::of_path(Path::new(b))
+                .map_err(|e| format!("{b}: {e}"))?
+                .ok_or_else(|| format!("{b}: no value store"))?;
+            let names: Vec<_> = slean_db::values::modules(&base)
+                .map_err(|e| format!("{b}: {e}"))?
+                .iter()
+                .map(|m| slean_olean::closure::mod_name(&m.name))
+                .collect();
+            let mut closure = slean_olean::closure::open_closure(&search, &names)
+                .map_err(|e| format!("{b}: {e}"))?;
+            if closure.iter().map(|m| &m.name).ne(names.iter()) {
+                return Err(format!(
+                    "{b}: its modules do not open in its order from this toolchain (spec 037 FR8)"
+                ));
+            }
+            let base_len = closure.len();
+            closure.extend(
+                slean_olean::closure::open_closure(&search, &roots)
+                    .map_err(|e| format!("{project}: {e}"))?,
+            );
+            slean_db::values::encode_delta(
+                &base,
+                base_len,
+                &closure,
+                None,
+                slean_db::values::SEGMENT,
+            )
+            .map_err(|e| format!("{project}: {e}"))?
+        }
+    };
+    let packed = slean_db::values::to_file(enc).map_err(|e| format!("{project}: {e}"))?;
     std::fs::create_dir_all(&out).map_err(|e| format!("{}: {e}", out.display()))?;
-    let raw = out.join(format!("{project}.sleandb.tmp"));
-    std::fs::write(&raw, &built.main).map_err(|e| format!("{}: {e}", raw.display()))?;
-    drop(built);
-    let db = slean_db::Db::open(&raw).map_err(|e| format!("{}: {e}", raw.display()))?;
-    let packed = slean_db::compact::pack(&db).map_err(|e| format!("{project}: {e}"))?;
-    drop(db);
-    let _ = std::fs::remove_file(&raw);
     let object = out.join(format!("{project}.slean"));
     std::fs::write(&object, &packed).map_err(|e| format!("{}: {e}", object.display()))?;
     eprintln!(
@@ -332,6 +367,67 @@ fn build(args: &Args) -> Result<(), String> {
         lake.display()
     );
     Ok(())
+}
+
+/// The directory of `object`'s hydrated modules (FR4), under the CDN cache by its content id, made
+/// once: decoded (a delta over `over`, the store it names, FR8), written under a temporary name and
+/// renamed into place.
+fn hydrate_object(object: &Path, entry: &Entry, over: Option<&str>) -> Result<PathBuf, String> {
+    let dir = slean_cdn::default_cache()
+        .join("hydrated")
+        .join(&entry.content_id);
+    let marker = dir.join(".slean-hydrated");
+    if marker.is_file() {
+        return Ok(dir);
+    }
+    let at = |p: &Path, e: &dyn std::fmt::Display| format!("{}: {e}", p.display());
+    let enc = slean_db::values::of_path(object)
+        .map_err(|e| at(object, &e))?
+        .ok_or_else(|| at(object, &"no value store"))?;
+    if enc.content_id() != entry.content_id {
+        return Err(at(
+            object,
+            &"not the content id its index entry names (FR1)",
+        ));
+    }
+    let dec = match enc.base {
+        None => slean_db::values::decode(&enc).map_err(|e| at(object, &e))?,
+        Some(b) => {
+            let base = over.ok_or_else(|| {
+                at(
+                    object,
+                    &"a delta store: --over names its base (spec 037 FR8)",
+                )
+            })?;
+            let base = Path::new(base);
+            let benc = slean_db::values::of_path(base)
+                .map_err(|e| at(base, &e))?
+                .ok_or_else(|| at(base, &"no value store"))?;
+            if benc.content_id_bytes() != b.id {
+                return Err(at(
+                    base,
+                    &"not the base this delta store names (spec 037 FR8)",
+                ));
+            }
+            let bdec = slean_db::values::decode(&benc).map_err(|e| at(base, &e))?;
+            drop(benc);
+            slean_db::values::Decoder::with_base(&enc, bdec, b.id)
+                .and_then(|d| d.finish())
+                .map_err(|e| at(object, &e))?
+        }
+    };
+    drop(enc);
+    let tmp = dir.with_extension(format!("tmp.{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&tmp);
+    dec.hydrate(&tmp).map_err(|e| at(&tmp, &e))?;
+    std::fs::write(tmp.join(".slean-hydrated"), b"").map_err(|e| at(&tmp, &e))?;
+    if std::fs::rename(&tmp, &dir).is_err() {
+        let _ = std::fs::remove_dir_all(&tmp);
+        if !marker.is_file() {
+            return Err(at(&dir, &"could not be put in place"));
+        }
+    }
+    Ok(dir)
 }
 
 /// `cdn get` (FR4, DEC-4): a project's object and Lake files into a workspace.
@@ -366,10 +462,7 @@ fn get(args: &Args) -> Result<(), String> {
     let lake = fetcher
         .fetch_lake_files(&entry)?
         .ok_or_else(|| format!("{project}: no Lake files in the index"))?;
-    let db = slean_db::Db::open(&object).map_err(|e| format!("{}: {e}", object.display()))?;
-    let hydrated = slean_db::values::hydrated_dir(&db).ok_or("no value store")?;
-    slean_db::values::hydrate_into(&db, &hydrated).map_err(|e| e.to_string())?;
-    drop(db);
+    let hydrated = hydrate_object(&object, &entry, args.value("over"))?;
     let build_of = |pkg: &str| {
         packages
             .iter()
@@ -884,6 +977,7 @@ mod tests {
             modules_asset: None,
             lake_files: None,
             packages: vec![],
+            base: None,
         }
     }
 

@@ -68,6 +68,10 @@ pub struct Entry {
     /// workspace whose `lake-manifest.json` pins every one of them at that revision can use it.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub packages: Vec<PackageRev>,
+    /// For a delta store (FR8), the content id of the store it is written against: the
+    /// toolchain's Lean core (spec 035 FR8), whose objects it does not repeat.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub base: Option<String>,
 }
 
 /// A Lake package at a git revision (DEC-5).
@@ -151,7 +155,10 @@ impl Index {
             ));
         }
         for e in &mut index.objects {
-            if !is_hex(&e.digest, 64) || !is_hex(&e.content_id, 32) {
+            if !is_hex(&e.digest, 64)
+                || !is_hex(&e.content_id, 32)
+                || e.base.as_deref().is_some_and(|b| !is_hex(b, 32))
+            {
                 return Err(format!(
                     "index.json: {}: a digest is 64 and a content id 32 lowercase hex digits (spec 037 FR1)",
                     e.project
@@ -439,6 +446,7 @@ mod tests {
             modules_asset: None,
             lake_files: None,
             packages: vec![],
+            base: None,
         }
     }
 
@@ -470,6 +478,7 @@ mod tests {
             modules_asset: None,
             lake_files: None,
             packages: vec![],
+            base: None,
         };
         let index = Index {
             schema: SCHEMA,
@@ -483,6 +492,13 @@ mod tests {
             ["Init", "Lean"],
             "modules are sorted"
         );
+        // FR8: a delta store's entry names its base by content id.
+        let mut delta = index.clone();
+        delta.objects[0].base = Some("c".repeat(32));
+        let back = Index::parse(&serde_json::to_string(&delta).unwrap(), KNOWN).unwrap();
+        assert_eq!(back.objects[0].base.as_deref(), Some(&*"c".repeat(32)));
+        delta.objects[0].base = Some("not a content id".into());
+        assert!(Index::parse(&serde_json::to_string(&delta).unwrap(), KNOWN).is_err());
         let mut v: serde_json::Value = serde_json::from_str(&json).unwrap();
         v["later_field"] = serde_json::json!(1);
         assert!(
@@ -579,6 +595,7 @@ mod tests {
             modules_asset: None,
             lake_files: None,
             packages,
+            base: None,
         };
         let index = Index {
             schema: SCHEMA,
