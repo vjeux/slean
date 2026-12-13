@@ -175,6 +175,29 @@ fn build(args: &Args) -> Result<(), String> {
             crate::release::MANIFEST
         ));
     }
+    let over = args.value("over").map(Path::new);
+    let (object, lake) = build_project(&ws, &toolchain, project, &out, over)?;
+    println!(
+        "cargo xtask cdn publish --repo OWNER/REPO --object {project}={} --lake-files {project}={}",
+        object.display(),
+        lake.display()
+    );
+    Ok(())
+}
+
+/// The object and Lake files of `project` (FR6) from the Lake workspace `ws`, after `toolchain`'s
+/// `lake build` there: its value store on its own, or a delta over `over` (FR8), and its Lake
+/// files, written to `out`, with the revisions it was built from beside the object (DEC-5).
+/// Returns the object's and the Lake files' paths. `cdn build` first checks that `toolchain` is a
+/// release's; integration checks building for a `file://` mirror may use any toolchain.
+pub(crate) fn build_project(
+    ws: &Path,
+    toolchain: &Path,
+    project: &str,
+    out: &Path,
+    over: Option<&Path>,
+) -> Result<(PathBuf, PathBuf), String> {
+    let (ws, toolchain, out) = (ws.to_path_buf(), toolchain.to_path_buf(), out.to_path_buf());
     let t = std::time::Instant::now();
     let st = std::process::Command::new(toolchain.join("bin/lake"))
         .arg("build")
@@ -209,14 +232,15 @@ fn build(args: &Args) -> Result<(), String> {
     // The value store on its own (`values::to_file`: all a fetcher hydrates), or (`--over`, FR8)
     // a delta over a base store, the toolchain's Lean core: the base's modules in its order, then
     // the project's closure, whose modules the base has cost their table entries only.
-    let enc = match args.value("over") {
+    let enc = match over {
         None => {
             let closure = slean_olean::closure::open_closure(&search, &roots)
                 .map_err(|e| format!("{project}: {e}"))?;
             slean_db::values::encode(&closure).map_err(|e| format!("{project}: {e}"))?
         }
-        Some(b) => {
-            let base = slean_db::values::of_path(Path::new(b))
+        Some(bp) => {
+            let b = bp.display();
+            let base = slean_db::values::of_path(bp)
                 .map_err(|e| format!("{b}: {e}"))?
                 .ok_or_else(|| format!("{b}: no value store"))?;
             let names: Vec<_> = slean_db::values::modules(&base)
@@ -272,12 +296,7 @@ fn build(args: &Args) -> Result<(), String> {
         files.len(),
         lake.display()
     );
-    println!(
-        "cargo xtask cdn publish --repo OWNER/REPO --object {project}={} --lake-files {project}={}",
-        object.display(),
-        lake.display()
-    );
-    Ok(())
+    Ok((object, lake))
 }
 
 /// `cdn get` (FR4, DEC-4): a project's object and Lake files into a workspace.
