@@ -480,6 +480,10 @@ fn exported_table() -> Result<&'static std::collections::HashMap<u64, String>, S
     static T: std::sync::OnceLock<Result<std::collections::HashMap<u64, String>, String>> =
         std::sync::OnceLock::new();
     T.get_or_init(|| {
+        // macOS: no ELF `.dynsym` to read; every address goes through `library_code_name`
+        if cfg!(target_os = "macos") {
+            return Ok(std::collections::HashMap::new());
+        }
         let me = dl_info(code_names as *const core::ffi::c_void).ok_or("no load address")?;
         let (syms, pie) = verify::exported_functions(Path::new("/proc/self/exe"))?;
         let bias = if pie { me.base as u64 } else { 0 };
@@ -496,6 +500,23 @@ fn exported_code(f: usize) -> bool {
         || library_code_name(f as u64, &loaded_libs()).is_some()
 }
 
+/// macOS (Mach-O, no ELF `.dynsym` to read): the name `dladdr` gives for exactly `f`, when it is a
+/// Lean function's and `dlsym` gives `f` back for it (the executable's functions too).
+#[cfg(target_os = "macos")]
+fn library_code_name(f: u64, _libs: &[slean_olean_abi::libs::LibInfo]) -> Option<String> {
+    match dl_info(f as *const core::ffi::c_void) {
+        Some(DlInfo {
+            symbol: Some((n, start)),
+            ..
+        }) if start as u64 == f && verify::is_code_name(&n) => {
+            let c = std::ffi::CString::new(n.as_str()).ok()?;
+            (lean_obj::dynsym::dlsym_addr(&c) as u64 == f).then_some(n)
+        }
+        _ => None,
+    }
+}
+
+#[cfg(not(target_os = "macos"))]
 /// The name of the code at `f` when a loaded library (an ahead-of-time compiled package, a
 /// plugin) exports it as a Lean function, and the process resolves that name to `f`: a load of
 /// the image (whose key holds the same libraries) finds the same code by the name. The library's
@@ -518,6 +539,7 @@ fn library_code_name(f: u64, libs: &[slean_olean_abi::libs::LibInfo]) -> Option<
 }
 
 /// The functions the library at `path` exports, by offset from its load address, read once.
+#[cfg(not(target_os = "macos"))]
 fn library_exports(path: &str) -> Option<std::sync::Arc<std::collections::HashMap<u64, String>>> {
     type Exports = std::sync::Arc<std::collections::HashMap<u64, String>>;
     static LIBS: std::sync::OnceLock<
