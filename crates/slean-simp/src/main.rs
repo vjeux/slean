@@ -56,7 +56,7 @@ fn get_arg(e: &Expr, i: usize) -> Expr {
             return arg.clone();
         }
     }
-    lc::expr::get_arg_bang(e, &Nat::small(i), &Nat::small(n))
+    slean_data::vocab::expr_odb::more_entries::get_arg_bang(e, &Nat::small(i), &Nat::small(n))
 }
 
 /// `isOfNatNatLit e`.
@@ -75,18 +75,18 @@ pub fn is_of_scientific_lit(e: &Expr) -> bool {
 
 /// `isCharLit e`.
 pub fn is_char_lit(e: &Expr) -> bool {
-    lc::expr::is_app_of_arity(e, N_CHAR_OF_NAT.get(), Nat::small(1))
-        && lc::expr::is_raw_nat_lit(&lc::expr::app_arg_bang(e))
+    slean_data::vocab::expr::is_app_of_arity(e, N_CHAR_OF_NAT.get(), Nat::small(1))
+        && slean_data::vocab::expr::is_raw_nat_lit(&slean_data::vocab::expr::app_arg_bang(e))
 }
 
 /// `foldRawNatLit e`.
 fn fold_raw_nat_lit(m: &mut SimpM<'_>, e: Expr) -> Expr {
-    match lc::expr::raw_nat_lit_q(e.clone()).get() {
+    match slean_data::vocab::expr::raw_nat_lit_q(e.clone()).get() {
         Some(n) => {
-            if lc::meta::tactic::simp::types::is_decl_to_unfold(m.simp_ctx(), N_OF_NAT.get()) {
+            if crate::types::exports::context_is_decl_to_unfold(m.simp_ctx(), N_OF_NAT.get()) {
                 e
             } else {
-                lc::expr::mk_nat_lit(n.clone())
+                slean_data::vocab::expr::mk_nat_lit(n.clone())
             }
         }
         None => e,
@@ -177,7 +177,7 @@ fn reduce_proj_fn_q(m: &mut SimpM<'_>, e: &Expr) -> R<Option<Expr>> {
         }
     };
     if proj_info.from_class() {
-        if lc::meta::tactic::simp::types::is_decl_to_unfold(m.simp_ctx(), &name) {
+        if crate::types::exports::context_is_decl_to_unfold(m.simp_ctx(), &name) {
             let e2 = m
                 .meta_m()
                 .with_transparency(slean_meta::basic::TransparencyMode::Instances, |m| {
@@ -232,17 +232,20 @@ pub(crate) fn reduce_fvar(m: &mut SimpM<'_>, e: Expr) -> R<Expr> {
     let fid = e.fvar_id().clone();
     let let_to_unfold =
         crate::simp_theorems::simp_theorems_array_is_let_decl_to_unfold(&thms, &fid);
-    if cfg.zeta_delta() || let_to_unfold || lc::local_context::is_implementation_detail(&decl) {
+    if cfg.zeta_delta()
+        || let_to_unfold
+        || slean_data::vocab::local_context::is_implementation_detail(&decl)
+    {
         if !cfg.zeta_delta() && let_to_unfold {
             use lean_types::lean::meta::tactic::simp::simp_theorems::OriginApi as _;
             st::record_simp_theorem(
                 m,
                 lean_types::lean::meta::tactic::simp::simp_theorems::Origin::fvar(
-                    lc::local_context::fvar_id(&decl),
+                    slean_data::vocab::local_context::fvar_id(&decl),
                 ),
             )?;
         }
-        match lc::local_context::value_q(&decl, false).get() {
+        match slean_data::vocab::local_context::value_q(&decl, false).get() {
             Some(v) => Ok(v.clone()),
             None => Ok(e),
         }
@@ -263,7 +266,7 @@ fn is_match_def(m: &mut MetaM<'_>, decl_name: &Name) -> R<bool> {
     };
     let mut e = val.value().clone();
     while expr_tag(&e) == expr_tag::LAM {
-        e = lc::expr::binding_body_bang(&e);
+        e = slean_data::vocab::expr::binding_body_bang(&e);
     }
     let f = e.get_app_fn();
     Ok(match f.const_name() {
@@ -295,7 +298,7 @@ fn unfold_q(m: &mut SimpM<'_>, e: &Expr) -> R<Option<Expr>> {
         ) {
             Ok(None)
         } else if m.meta_m().with_env_ref(|env| {
-            lc::meta::whnf::has_smart_unfolding_decl(env.clone(), f_name.clone())
+            slean_meta::whnf::exports::has_smart_unfolding_decl(env.clone(), f_name.clone())
         }) {
             unfold_definition_any_q(m.meta_m(), e)
         } else if is_match_def(m.meta_m(), &f_name)? {
@@ -312,16 +315,16 @@ fn unfold_q(m: &mut SimpM<'_>, e: &Expr) -> R<Option<Expr>> {
         } else {
             Ok(None)
         }
-    } else if lc::meta::tactic::simp::types::is_decl_to_unfold(&ctx, &f_name) {
+    } else if crate::types::exports::context_is_decl_to_unfold(&ctx, &f_name) {
         // `unfoldDeclToUnfold?`.
         let opts = m.meta_m().options().clone();
         let smart = option_bool(&opts, lc::meta::whnf::SMART_UNFOLDING.get());
         if ctx.config().unfold_partial_app()
             || (smart
                 && m.meta_m().with_env_ref(|env| {
-                    lc::environment::contains(
+                    slean_env::environment::contains(
                         env.clone(),
-                        lc::meta::whnf::mk_smart_unfolding_name_for(f_name.clone()),
+                        slean_meta::whnf::exports::mk_smart_unfolding_name_for(f_name.clone()),
                         false,
                     )
                 }))
@@ -334,10 +337,13 @@ fn unfold_q(m: &mut SimpM<'_>, e: &Expr) -> R<Option<Expr>> {
             else {
                 return Ok(None);
             };
-            let Some(value) = lc::declaration::value_q(cinfo, false).get().cloned() else {
+            let Some(value) = slean_data::vocab::declaration::value_q(cinfo, false)
+                .get()
+                .cloned()
+            else {
                 return Ok(None);
             };
-            let arity = lc::expr::get_num_head_lambdas(&value)
+            let arity = slean_data::vocab::expr2::get_num_head_lambdas(&value)
                 .to_small()
                 .unwrap_or(usize::MAX);
             if arity > e.get_app_num_args() {
@@ -358,10 +364,10 @@ fn reduce_step(m: &mut SimpM<'_>, e: Expr) -> R<Expr> {
         return Ok(m.meta_m().instantiate_mvars(e));
     }
     let r = with_simp_meta_config(m, |m| {
-        if cfg.beta() && lc::expr::is_head_beta_target_fn(false, &f) {
+        if cfg.beta() && slean_data::vocab::expr2::is_head_beta_target_fn(false, &f) {
             let mut rev = e.get_app_args();
             rev.reverse();
-            return Ok(Some(lc::expr::beta_rev(
+            return Ok(Some(slean_data::vocab::expr2::beta_rev(
                 f.clone(),
                 &LArray::from_vec(rev),
                 false,
@@ -389,13 +395,15 @@ fn reduce_step(m: &mut SimpM<'_>, e: Expr) -> R<Expr> {
         } = e.view()
         {
             if cfg.zeta() && (!nondep || cfg.zeta_have()) {
-                return Ok(Some(lc::meta::whnf::expand_let(
+                return Ok(Some(slean_meta::whnf::exports::expand_let(
                     body,
                     LArray::from_vec(vec![value.clone()]),
                     cfg.zeta_have(),
                 )));
-            } else if cfg.zeta_unused() && !lc::expr::has_loose_b_vars(body) {
-                return Ok(Some(lc::meta::whnf::consume_unused_let(body, false)));
+            } else if cfg.zeta_unused() && !slean_data::vocab::expr::has_loose_bvars(body) {
+                return Ok(Some(slean_meta::whnf::exports::consume_unused_let(
+                    body, false,
+                )));
             }
         }
         match unfold_q(m, &e)? {
@@ -519,7 +527,7 @@ fn with_new_fvar<T>(
     match m.meta_m().is_class(ty)? {
         Some(c) => {
             let decl = m.meta_m().get_fvar_local_decl(&fvar)?;
-            if lc::local_context::is_implementation_detail(&decl) {
+            if slean_data::vocab::local_context::is_implementation_detail(&decl) {
                 return k(m, fvar);
             }
             let insts = m.meta_m().local_instances().clone().push({
@@ -658,7 +666,7 @@ pub fn simp_proj(m: &mut SimpM<'_>, e: &Expr) -> R<SimpResult> {
     {
         return Ok(result_of(e2));
     }
-    let s = lc::expr::proj_expr_bang(e);
+    let s = slean_data::vocab::expr::proj_expr_bang(e);
     let ts = m.meta_m().infer_type(s.clone())?;
     let motive =
         m.meta_m()
@@ -669,7 +677,7 @@ pub fn simp_proj(m: &mut SimpM<'_>, e: &Expr) -> R<SimpResult> {
                     return Ok(None);
                 }
                 let eq = slean_meta::app_builder::exports::mk_eq(mm, e.clone(), p)?;
-                let motive = lc::meta::basic::mk_lambda_f_vars(
+                let motive = slean_meta::binding::exports::mk_lambda_fvars(
                     mm,
                     &LArray::from_vec(vec![sv]),
                     eq,
@@ -677,9 +685,9 @@ pub fn simp_proj(m: &mut SimpM<'_>, e: &Expr) -> R<SimpResult> {
                     true,
                     false,
                     true,
-                    BinderInfo::Implicit as u8,
+                    BinderInfo::Implicit,
                 )?;
-                if !lc::meta::check::is_type_correct(mm, motive.clone())? {
+                if !slean_meta::check::exports::is_type_correct(mm, motive.clone())? {
                     Ok(None)
                 } else {
                     Ok(Some(motive))
@@ -722,8 +730,8 @@ fn bool_text(b: bool) -> &'static str {
 /// `simpArrow e`.
 pub fn simp_arrow(m: &mut SimpM<'_>, e: &Expr) -> R<SimpResult> {
     trace_debug(m, || m!("arrow ", e.clone()))?;
-    let p = lc::expr::binding_domain_bang(e);
-    let q = lc::expr::binding_body_bang(e);
+    let p = slean_data::vocab::expr::binding_domain_bang(e);
+    let q = slean_data::vocab::expr::binding_body_bang(e);
     let rp = st::simp(m, p.clone())?;
     if is_tracing_enabled_for(m.meta_m().inner(), C_DEBUG_SIMP.get()) {
         let contextual = m.simp_ctx().config().contextual();
@@ -749,14 +757,14 @@ pub fn simp_arrow(m: &mut SimpM<'_>, e: &Expr) -> R<SimpResult> {
         && slean_meta::infer_type::is_prop(m.meta_m(), &q)?;
     if contextual {
         trace_debug(m, || m!("ctx arrow ", rp.expr().clone(), " -> ", q.clone()))?;
-        let name = lc::expr::binding_name_bang(e);
+        let name = slean_data::vocab::expr::binding_name_bang(e);
         with_local_decl(m, name, BinderInfo::Default, rp.expr().clone(), |m, h| {
             with_new_lemmas(m, std::slice::from_ref(&h), |m| {
                 let rq = st::simp(m, q.clone())?;
                 match proof_of(&rq) {
                     None => st::mk_imp_congr(m.meta_m(), e, &rp, &rq),
                     Some(hq) => {
-                        let hq = lc::meta::basic::mk_lambda_f_vars(
+                        let hq = slean_meta::binding::exports::mk_lambda_fvars(
                             m.meta_m(),
                             &LArray::from_vec(vec![h.clone()]),
                             hq,
@@ -764,18 +772,18 @@ pub fn simp_arrow(m: &mut SimpM<'_>, e: &Expr) -> R<SimpResult> {
                             true,
                             false,
                             true,
-                            BinderInfo::Implicit as u8,
+                            BinderInfo::Implicit,
                         )?;
                         let rp_proof = st::result_get_proof(m.meta_m(), &rp)?;
-                        if lc::expr::contains_f_var(rq.expr(), h.fvar_id()) {
-                            let e_new = lc::meta::basic::mk_forall_f_vars(
+                        if slean_data::vocab::expr2::contains_fvar(rq.expr(), h.fvar_id()) {
+                            let e_new = slean_meta::binding::exports::mk_forall_fvars(
                                 m.meta_m(),
                                 &LArray::from_vec(vec![h.clone()]),
                                 rq.expr().clone(),
                                 false,
                                 true,
                                 true,
-                                BinderInfo::Implicit as u8,
+                                BinderInfo::Implicit,
                             )?;
                             let pr = m.meta_m().with_transparency(
                                 slean_meta::basic::TransparencyMode::Default,
@@ -812,7 +820,7 @@ pub fn simp_arrow(m: &mut SimpM<'_>, e: &Expr) -> R<SimpResult> {
 pub fn simp_forall(m: &mut SimpM<'_>, e: &Expr) -> R<SimpResult> {
     with_parent(m, e, |m| {
         trace_debug(m, || m!("forall ", e.clone()))?;
-        if lc::expr::is_arrow(e) {
+        if slean_data::vocab::expr::is_arrow(e) {
             return simp_arrow(m, e);
         }
         if !slean_meta::infer_type::is_prop(m.meta_m(), e)? {
@@ -861,7 +869,7 @@ pub fn simp_forall(m: &mut SimpM<'_>, e: &Expr) -> R<SimpResult> {
                         let rb = st::simp(m, q)?;
                         let pr = st::result_get_proof(m.meta_m(), &rb)?;
                         let xs = LArray::from_vec(vec![a.clone()]);
-                        let h2 = lc::meta::basic::mk_lambda_f_vars(
+                        let h2 = slean_meta::binding::exports::mk_lambda_fvars(
                             m.meta_m(),
                             &xs,
                             pr,
@@ -869,9 +877,9 @@ pub fn simp_forall(m: &mut SimpM<'_>, e: &Expr) -> R<SimpResult> {
                             true,
                             false,
                             true,
-                            BinderInfo::Implicit as u8,
+                            BinderInfo::Implicit,
                         )?;
-                        let q2 = lc::meta::basic::mk_lambda_f_vars(
+                        let q2 = slean_meta::binding::exports::mk_lambda_fvars(
                             m.meta_m(),
                             &xs,
                             rb.expr().clone(),
@@ -879,16 +887,16 @@ pub fn simp_forall(m: &mut SimpM<'_>, e: &Expr) -> R<SimpResult> {
                             true,
                             false,
                             true,
-                            BinderInfo::Implicit as u8,
+                            BinderInfo::Implicit,
                         )?;
-                        let result = lc::meta::basic::mk_forall_f_vars(
+                        let result = slean_meta::binding::exports::mk_forall_fvars(
                             m.meta_m(),
                             &xs,
                             rb.expr().clone(),
                             false,
                             true,
                             true,
-                            BinderInfo::Implicit as u8,
+                            BinderInfo::Implicit,
                         )?;
                         let proof = [p1.clone(), p2.clone(), q1.clone(), q2, h1.clone(), h2]
                             .into_iter()
@@ -910,19 +918,19 @@ pub fn simp_forall(m: &mut SimpM<'_>, e: &Expr) -> R<SimpResult> {
                 let b = lc::expr::instantiate1(&body, &x);
                 let rb = st::simp(m, b)?;
                 let xs = LArray::from_vec(vec![x.clone()]);
-                let e_new = lc::meta::basic::mk_forall_f_vars(
+                let e_new = slean_meta::binding::exports::mk_forall_fvars(
                     m.meta_m(),
                     &xs,
                     rb.expr().clone(),
                     false,
                     true,
                     true,
-                    BinderInfo::Implicit as u8,
+                    BinderInfo::Implicit,
                 )?;
                 match proof_of(&rb) {
                     None => Ok(result_of(e_new)),
                     Some(h) => {
-                        let l = lc::meta::basic::mk_lambda_f_vars(
+                        let l = slean_meta::binding::exports::mk_lambda_fvars(
                             m.meta_m(),
                             &xs,
                             h,
@@ -930,7 +938,7 @@ pub fn simp_forall(m: &mut SimpM<'_>, e: &Expr) -> R<SimpResult> {
                             true,
                             false,
                             true,
-                            BinderInfo::Implicit as u8,
+                            BinderInfo::Implicit,
                         )?;
                         let pr = slean_meta::app_builder::exports::mk_forall_congr(m.meta_m(), l)?;
                         Ok(mk_result(e_new, Some(pr), true))
@@ -1003,12 +1011,14 @@ pub fn process_congr_hypothesis(m: &mut SimpM<'_>, h: &Expr, h_type: Expr) -> R<
         with_new_lemmas(m, &xs, |m| {
             let lhs = m
                 .meta_m()
-                .instantiate_mvars(lc::expr::app_arg_bang(&lc::expr::app_fn_bang(&h_type)));
+                .instantiate_mvars(slean_data::vocab::expr::app_arg_bang(
+                    &slean_data::vocab::expr::app_fn_bang(&h_type),
+                ));
             let r = st::simp(m, lhs.clone())?;
-            let rhs = lc::expr::app_arg_bang(&h_type);
+            let rhs = slean_data::vocab::expr::app_arg_bang(&h_type);
             let mv = rhs.get_app_fn().clone();
             let zs = rhs.get_app_args();
-            let val = lc::meta::basic::mk_lambda_f_vars(
+            let val = slean_meta::binding::exports::mk_lambda_fvars(
                 m.meta_m(),
                 &LArray::from_vec(zs),
                 r.expr().clone(),
@@ -1016,13 +1026,13 @@ pub fn process_congr_hypothesis(m: &mut SimpM<'_>, h: &Expr, h_type: Expr) -> R<
                 true,
                 false,
                 true,
-                BinderInfo::Implicit as u8,
+                BinderInfo::Implicit,
             )?;
             if !with_simp_meta_config(m, |m| m.meta_m().is_def_eq(mv, val))? {
                 return throw_congr_hypothesis_failed();
             }
             let mut proof = st::result_get_proof(m.meta_m(), &r)?;
-            if lc::expr::is_app_of(&h_type, N_IFF.get()) {
+            if slean_data::vocab::expr::is_app_of(&h_type, N_IFF.get()) {
                 let p = proof.clone();
                 proof = lean_obj::except::try_catch(
                     m,
@@ -1030,7 +1040,7 @@ pub fn process_congr_hypothesis(m: &mut SimpM<'_>, h: &Expr, h_type: Expr) -> R<
                     |_, _| throw_congr_hypothesis_failed(),
                 )?;
             }
-            let l = lc::meta::basic::mk_lambda_f_vars(
+            let l = slean_meta::binding::exports::mk_lambda_fvars(
                 m.meta_m(),
                 &LArray::from_vec(xs.clone()),
                 proof,
@@ -1038,7 +1048,7 @@ pub fn process_congr_hypothesis(m: &mut SimpM<'_>, h: &Expr, h_type: Expr) -> R<
                 true,
                 false,
                 true,
-                BinderInfo::Implicit as u8,
+                BinderInfo::Implicit,
             )?;
             if !m.meta_m().is_def_eq(h.clone(), l)? {
                 return throw_congr_hypothesis_failed();
@@ -1080,9 +1090,10 @@ pub fn try_simp_congr_theorem_q(
             if hyps.iter().any(|&i| i >= xs.len()) {
                 return Ok(None);
             }
-            let is_iff = lc::expr::is_app_of(&ty, N_IFF.get());
-            let lhs = lc::expr::app_arg_bang(&lc::expr::app_fn_bang(&ty));
-            let rhs = lc::expr::app_arg_bang(&ty);
+            let is_iff = slean_data::vocab::expr::is_app_of(&ty, N_IFF.get());
+            let lhs =
+                slean_data::vocab::expr::app_arg_bang(&slean_data::vocab::expr::app_fn_bang(&ty));
+            let rhs = slean_data::vocab::expr::app_arg_bang(&ty);
             let num_args = lhs.get_app_num_args();
             let mut e = e.clone();
             let mut extra_args: Vec<Expr> = Vec::new();
@@ -1177,9 +1188,13 @@ pub fn try_simp_congr_theorem_q(
                     None => return Ok(None),
                 }
             }
-            if lc::meta::has_assignable_m_var::has_assignable_m_var(m.meta_m(), proof.clone())?
-                || lc::meta::has_assignable_m_var::has_assignable_m_var(m.meta_m(), e_new.clone())?
-            {
+            if slean_meta::has_assignable_mvar::exports::has_assignable_mvar(
+                m.meta_m(),
+                proof.clone(),
+            )? || slean_meta::has_assignable_mvar::exports::has_assignable_mvar(
+                m.meta_m(),
+                e_new.clone(),
+            )? {
                 if is_tracing_enabled_for(m.meta_m().inner(), C_SIMP_CONGR.get()) {
                     add_trace(
                         m.meta_m(),
@@ -1258,8 +1273,7 @@ pub fn congr(m: &mut SimpM<'_>, e: &Expr) -> R<SimpResult> {
         let cs = crate::simp_congr_theorems::get(&congr_thms, name);
         for c in cs.iter() {
             if let Some(r) =
-                lc::meta::tactic::simp::main::try_simp_congr_theorem_q(m, c.clone(), e.clone())?
-                    .get()
+                crate::main::exports::try_simp_congr_theorem_q(m, c.clone(), e.clone())?.get()
             {
                 return Ok(r.clone());
             }
@@ -1319,11 +1333,11 @@ pub(crate) fn forall_meta_telescope_reducing(
             lean_types::lean::metavar_context::MetavarKind::Natural,
         )
     } else {
-        let t = lc::meta::basic::forall_meta_telescope_reducing(
+        let t = slean_meta::meta_telescope::exports::forall_meta_telescope_reducing(
             m,
             e,
             lean_types::Option::from_option(None),
-            0,
+            lean_types::lean::metavar_context::MetavarKind::from_repr(0),
         )?;
         Ok((
             t.fst().iter().cloned().collect(),
@@ -1339,7 +1353,7 @@ fn pre(m: &mut SimpM<'_>, e: Expr) -> R<Step> {
     if slean_leanobj::port::enabled("Lean.Meta.Tactic.Simp.Types") {
         crate::types::pre(m, e)
     } else {
-        lc::meta::tactic::simp::types::pre(m, e)
+        crate::types::exports::pre(m, e)
     }
 }
 
@@ -1347,7 +1361,7 @@ fn post(m: &mut SimpM<'_>, e: Expr) -> R<Step> {
     if slean_leanobj::port::enabled("Lean.Meta.Tactic.Simp.Types") {
         crate::types::post(m, e)
     } else {
-        lc::meta::tactic::simp::types::post(m, e)
+        crate::types::exports::post(m, e)
     }
 }
 
@@ -1481,7 +1495,7 @@ fn mvar_type(m: &mut MetaM<'_>, id: &MVarId) -> R<Expr> {
 
 /// `e.isFalse`: `False` up to annotations (`cleanupAnnotations`).
 fn is_false(e: &Expr) -> bool {
-    lc::expr::is_false(e.clone())
+    slean_data::vocab::expr2::is_false(e.clone())
 }
 
 /// `applySimpResultToTarget mvarId target r`: the goal with its target replaced by `r.expr`,
@@ -1603,7 +1617,7 @@ pub fn apply_simp_result_to_local_decl_core(
     };
     let decl = slean_meta::imports::fvar_id_get_decl(m, fvar_id.clone())?;
     if *decl.type_() != type_new {
-        let user_name = lc::local_context::user_name(&decl);
+        let user_name = slean_data::vocab::local_context::user_name(&decl);
         let mvar_id = lc::meta::tactic::assert::assert(m, mvar_id, user_name, type_new, value)?;
         let mvar_id = lc::meta::tactic::clear::try_clear(m, mvar_id, decl.fvar_id().clone())?;
         let p = lc::meta::tactic::intro::intro1_p(m, mvar_id)?;
@@ -1800,7 +1814,7 @@ slean_core::static_name! {
 /// `e.isTrue`: `True` up to annotations (`cleanupAnnotations`), as a simplified target wrapped in
 /// metadata still closes the goal.
 fn is_true(e: &Expr) -> bool {
-    lc::expr::is_true(e.clone())
+    slean_data::vocab::expr2::is_true(e.clone())
 }
 
 type Stats = lean_types::lean::meta::tactic::simp::types::Stats;
@@ -2055,7 +2069,7 @@ pub fn simp_goal(
                         None => return Ok((None, stats)),
                         Some((value, ty)) => {
                             to_assert.push(lean_types::lean::meta::tactic::assert::Hypothesis::mk(
-                                lean_calls::lean::local_context::user_name(&decl),
+                                slean_data::vocab::local_context::user_name(&decl),
                                 ty,
                                 value,
                                 lean_types::lean::expr::BinderInfo::Default,
@@ -2251,7 +2265,7 @@ pub fn dsimp_goal(
                 return Ok((None, stats));
             }
             if let Some((_, lhs, rhs)) = slean_data::util::recognizers::eq_q(
-                &lean_calls::lean::expr::consume_m_data(&target_new),
+                &slean_data::vocab::expr::consume_mdata(&target_new),
             )
             .get()
             .map(|t| {

@@ -136,10 +136,10 @@ pub fn origin_lt(a: &Origin, b: &Origin) -> bool {
                 inv: i2,
                 ..
             },
-        ) => lc::data::name::lt(n1, n2) || (name_eq(n1, n2) && !i1 && i2),
+        ) => slean_data::data::name::lt(n1, n2) || (name_eq(n1, n2) && !i1 && i2),
         (OriginView::Decl { .. }, _) => false,
         (_, OriginView::Decl { .. }) => true,
-        _ => lc::data::name::lt(&origin_key(a), &origin_key(b)),
+        _ => slean_data::data::name::lt(&origin_key(a), &origin_key(b)),
     }
 }
 
@@ -176,16 +176,16 @@ fn is_rfl_proof_core(
             proof = pbody;
             continue;
         }
-        if !lc::expr::is_app_of_arity(&ty, N_EQ.get(), Nat::small(3)) {
+        if !slean_data::vocab::expr::is_app_of_arity(&ty, N_EQ.get(), Nat::small(3)) {
             return Ok(false);
         }
-        if lc::expr::is_app_of_arity(&proof, N_EQ_REFL.get(), Nat::small(2))
-            || lc::expr::is_app_of_arity(&proof, N_RFL.get(), Nat::small(2))
+        if slean_data::vocab::expr::is_app_of_arity(&proof, N_EQ_REFL.get(), Nat::small(2))
+            || slean_data::vocab::expr::is_app_of_arity(&proof, N_RFL.get(), Nat::small(2))
         {
             return Ok(true);
         }
-        if lc::expr::is_app_of_arity(&proof, N_EQ_SYMM.get(), Nat::small(4)) {
-            proof = lc::expr::app_arg_bang(&proof);
+        if slean_data::vocab::expr::is_app_of_arity(&proof, N_EQ_SYMM.get(), Nat::small(4)) {
+            proof = slean_data::vocab::expr::app_arg_bang(&proof);
             continue;
         }
         let f = proof.get_app_fn();
@@ -254,16 +254,16 @@ fn without_exporting_core<T>(
     let (is_module, old) = {
         let env = m.env();
         (
-            lc::environment::header(&env).is_module(),
+            slean_env::environment::header(&env).is_module(),
             env.is_exporting(),
         )
     };
     if !is_module || !old {
         return k(m);
     }
-    m.modify_env(|env| lc::environment::set_exporting(env, false));
+    m.modify_env(|env| slean_env::environment::set_exporting(env, false));
     let r = k(m);
-    m.modify_env(|env| lc::environment::set_exporting(env, old));
+    m.modify_env(|env| slean_env::environment::set_exporting(env, old));
     r
 }
 
@@ -272,16 +272,18 @@ fn without_exporting<T>(m: &mut MetaM<'_>, k: impl FnOnce(&mut MetaM<'_>) -> R<T
     let (is_module, old) = {
         let env = m.env();
         (
-            lc::environment::header(&env).is_module(),
+            slean_env::environment::header(&env).is_module(),
             env.is_exporting(),
         )
     };
     if !is_module || !old {
         return k(m);
     }
-    slean_meta::imports::meta_modify_env(m, |env| lc::environment::set_exporting(env, false));
+    slean_meta::imports::meta_modify_env(m, |env| {
+        slean_env::environment::set_exporting(env, false)
+    });
     let r = k(m);
-    slean_meta::imports::meta_modify_env(m, |env| lc::environment::set_exporting(env, old));
+    slean_meta::imports::meta_modify_env(m, |env| slean_env::environment::set_exporting(env, old));
     r
 }
 
@@ -452,7 +454,7 @@ fn is_perm(m: &mut MetaM<'_>, s: &Expr, t: &Expr) -> R<bool> {
 }
 
 fn eq_q(e: &Expr) -> Option<(Expr, Expr, Expr)> {
-    lc::util::recognizers::eq_q(e).get().map(|p| {
+    slean_data::util::recognizers::eq_q(e).get().map(|p| {
         (
             p.fst().clone(),
             p.snd().fst().clone(),
@@ -496,7 +498,7 @@ fn should_preprocess(m: &mut MetaM<'_>, ty: Expr) -> R<bool> {
 }
 
 fn inline_expr(e: &Expr) -> MessageData {
-    lc::message::inline_expr(e.clone(), Nat::small(80))
+    slean_data::vocab::message_inline::inline_expr(e.clone(), Nat::small(80))
 }
 
 fn mk_const(n: &Name) -> Expr {
@@ -572,7 +574,7 @@ fn preprocess_go(
         }
         return Ok(vec![(e, ty)]);
     }
-    if let Some(p) = lc::util::recognizers::iff_q(&ty).get() {
+    if let Some(p) = slean_data::util::recognizers::iff_q(&ty).get() {
         let (lhs, rhs) = (p.fst().clone(), p.snd().clone());
         if is_global {
             check_bad_rewrite(m, &lhs, &rhs)?;
@@ -587,15 +589,15 @@ fn preprocess_go(
         let e = ab::mk_prop_ext(m, e)?;
         return Ok(vec![(e, ty)]);
     }
-    if let Some(p) = lc::util::recognizers::ne_q(&ty).get() {
+    if let Some(p) = slean_data::util::recognizers::ne_q(&ty).get() {
         let (lhs, rhs) = (p.snd().fst().clone(), p.snd().snd().clone());
         if inv {
             let eq = ab::mk_eq(m, lhs.clone(), rhs.clone())?;
-            let note = lc::message::note(m!(
+            let note = slean_data::vocab::message::message_note(m!(
                 "This simp theorem will rewrite",
                 inline_expr(&eq),
                 "to `",
-                lc::message::of_const_name(N_FALSE.get().clone(), false),
+                slean_data::vocab::message_format::of_const_name_port(N_FALSE.get().clone(), false),
                 "`, which should not be applied in the reverse direction"
             ));
             return throw_error(
@@ -606,11 +608,11 @@ fn preprocess_go(
                 ),
             );
         }
-        if lc::expr::is_const_of(&rhs, N_BOOL_TRUE.get()) {
+        if slean_data::vocab::expr::is_const_of(&rhs, N_BOOL_TRUE.get()) {
             let h = ab::mk_app_m(m, N_BOOL_OF_NOT_EQ_TRUE.get(), &[e])?;
             let t = ab::mk_eq(m, lhs, mk_const(N_BOOL_FALSE.get()))?;
             return Ok(vec![(h, t)]);
-        } else if lc::expr::is_const_of(&rhs, N_BOOL_FALSE.get()) {
+        } else if slean_data::vocab::expr::is_const_of(&rhs, N_BOOL_FALSE.get()) {
             let h = ab::mk_app_m(m, N_BOOL_OF_NOT_EQ_FALSE.get(), &[e])?;
             let t = ab::mk_eq(m, lhs, mk_const(N_BOOL_TRUE.get()))?;
             return Ok(vec![(h, t)]);
@@ -620,13 +622,13 @@ fn preprocess_go(
         let e = ab::mk_eq_false(m, e)?;
         return Ok(vec![(e, ty)]);
     }
-    if let Some(p) = lc::util::recognizers::not_q(&ty).get().cloned() {
+    if let Some(p) = slean_data::util::recognizers::not_q(&ty).get().cloned() {
         if inv {
-            let note = lc::message::note(m!(
+            let note = slean_data::vocab::message::message_note(m!(
                 "This simp theorem will rewrite",
                 inline_expr(&p),
                 "to `",
-                lc::message::of_const_name(N_FALSE.get().clone(), false),
+                slean_data::vocab::message_format::of_const_name_port(N_FALSE.get().clone(), false),
                 "`, which should not be applied in the reverse direction"
             ));
             return throw_error(
@@ -638,11 +640,11 @@ fn preprocess_go(
             );
         }
         if let Some((_, lhs, rhs)) = eq_q(&p) {
-            if lc::expr::is_const_of(&rhs, N_BOOL_TRUE.get()) {
+            if slean_data::vocab::expr::is_const_of(&rhs, N_BOOL_TRUE.get()) {
                 let h = ab::mk_app_m(m, N_BOOL_OF_NOT_EQ_TRUE.get(), &[e])?;
                 let t = ab::mk_eq(m, lhs, mk_const(N_BOOL_FALSE.get()))?;
                 return Ok(vec![(h, t)]);
-            } else if lc::expr::is_const_of(&rhs, N_BOOL_FALSE.get()) {
+            } else if slean_data::vocab::expr::is_const_of(&rhs, N_BOOL_FALSE.get()) {
                 let h = ab::mk_app_m(m, N_BOOL_OF_NOT_EQ_FALSE.get(), &[e])?;
                 let t = ab::mk_eq(m, lhs, mk_const(N_BOOL_TRUE.get()))?;
                 return Ok(vec![(h, t)]);
@@ -652,16 +654,16 @@ fn preprocess_go(
         let e = without_exporting(m, |m| ab::mk_eq_false(m, e))?;
         return Ok(vec![(e, ty)]);
     }
-    if let Some(p) = lc::util::recognizers::and_q(&ty).get() {
+    if let Some(p) = slean_data::util::recognizers::and_q(&ty).get() {
         let (t1, t2) = (p.fst().clone(), p.snd().clone());
-        let e1 = lc::expr::mk_proj(N_AND.get().clone(), Nat::small(0), e.clone());
-        let e2 = lc::expr::mk_proj(N_AND.get().clone(), Nat::small(1), e);
+        let e1 = slean_data::vocab::expr::mk_proj(N_AND.get().clone(), Nat::small(0), e.clone());
+        let e2 = slean_data::vocab::expr::mk_proj(N_AND.get().clone(), Nat::small(1), e);
         let mut r = preprocess_go(m, e1, t1, inv, is_global)?;
         r.extend(preprocess_go(m, e2, t2, inv, is_global)?);
         return Ok(r);
     }
     if inv {
-        let note = lc::message::note(m!(
+        let note = slean_data::vocab::message::message_note(m!(
             "This simp theorem will rewrite",
             inline_expr(&ty),
             "to `True`, which should not be applied in the reverse direction"
@@ -713,7 +715,7 @@ fn mk_simp_theorem_keys(
     check_lhs: bool,
 ) -> R<(LArray<Key>, bool)> {
     m.with_new_mctx_depth(false, |m| {
-        let r = lc::meta::basic::forall_meta_telescope_reducing(m, ty, lean_types::Option::none(), 0)?;
+        let r = slean_meta::meta_telescope::exports::forall_meta_telescope_reducing(m, ty, lean_types::Option::none(), lean_types::lean::metavar_context::MetavarKind::from_repr(0))?;
         let ty = r.snd().snd().clone();
         let ty = m.whnf_r(ty)?;
         let Some((_, lhs, rhs)) = eq_q(&ty) else {
@@ -750,10 +752,10 @@ fn check_rfl_transparency(m: &mut MetaM<'_>, origin: &Origin, ty: Expr) -> R<()>
     let key = origin_key(origin);
     m.forall_telescope_reducing(ty, true, true, |m, _, ty| {
         let ty = slean_data::vocab::expr2::cleanup_annotations(ty);
-        let sides = if lc::expr::is_app_of_arity(&ty, N_EQ.get(), Nat::small(3)) {
+        let sides = if slean_data::vocab::expr::is_app_of_arity(&ty, N_EQ.get(), Nat::small(3)) {
             let args = ty.get_app_args();
             Some((args[1].clone(), args[2].clone()))
-        } else if lc::expr::is_app_of_arity(&ty, N_IFF.get(), Nat::small(2)) {
+        } else if slean_data::vocab::expr::is_app_of_arity(&ty, N_IFF.get(), Nat::small(2)) {
             let args = ty.get_app_args();
             Some((args[0].clone(), args[1].clone()))
         } else {
@@ -999,7 +1001,7 @@ pub fn get_value(m: &mut MetaM<'_>, thm: &SimpTheorem) -> R<Expr> {
         us.push(m.mk_fresh_level_mvar()?);
     }
     Ok(
-        lc::util::instantiate_level_params::instantiate_level_params_array(
+        slean_meta::level_params::exports::instantiate_level_params_array(
             proof,
             thm.level_params().clone(),
             LArray::from_vec(us),
@@ -1100,7 +1102,7 @@ pub fn ignore_equations(m: &mut MetaM<'_>, decl_name: &Name) -> R<bool> {
 pub fn mk_simp_entry_of_decl_to_unfold(m: &mut MetaM<'_>, decl_name: &Name) -> R<Vec<SimpEntry>> {
     let mut entries = Vec::new();
     let info = slean_core::rt::monad_env::get_const_info(m, decl_name.clone())?;
-    if !lc::declaration::is_definition(&info) {
+    if !slean_data::vocab::declaration::is_definition(&info) {
         let env = m.env().clone();
         let kind = lc::original_const_kind::get_original_const_kind_q(env, decl_name.clone());
         // `ConstantKind.defn` is the first constructor.
@@ -1110,7 +1112,7 @@ pub fn mk_simp_entry_of_decl_to_unfold(m: &mut MetaM<'_>, decl_name: &Name) -> R
         {
             let msg = m!(
                 "Invalid simp theorem `",
-                lc::message::of_const_name(decl_name.clone(), false),
+                slean_data::vocab::message_format::of_const_name_port(decl_name.clone(), false),
                 "`: Expected a definition with an exposed body"
             );
             return throw_error(m, msg);
@@ -1118,7 +1120,7 @@ pub fn mk_simp_entry_of_decl_to_unfold(m: &mut MetaM<'_>, decl_name: &Name) -> R
     }
     if ignore_equations(m, decl_name)? {
         entries.push(SimpEntry::to_unfold(decl_name.clone()));
-    } else if let Some(eqns) = lc::meta::eqns::get_eqns_for_q(m, decl_name.clone())?
+    } else if let Some(eqns) = slean_meta::eqns::exports::get_eqns_for_q(m, decl_name.clone())?
         .get()
         .cloned()
     {
@@ -1132,10 +1134,7 @@ pub fn mk_simp_entry_of_decl_to_unfold(m: &mut MetaM<'_>, decl_name: &Name) -> R
             let thms = mk_simp_theorem_from_const(m, eqn, true, false, Nat::small(prio), false)?;
             entries.extend(thms.into_iter().map(SimpEntry::thm));
         }
-        if lc::meta::tactic::simp::simp_theorems::unfold_even_with_eqns(
-            m.inner_mut(),
-            decl_name.clone(),
-        )? {
+        if crate::simp_theorems::exports::unfold_even_with_eqns(m.inner_mut(), decl_name.clone())? {
             entries.push(SimpEntry::to_unfold(decl_name.clone()));
         }
     } else {
@@ -1517,7 +1516,7 @@ pub fn pp_origin(o: &Origin) -> MessageData {
             post,
             inv,
         } => {
-            let r = lc::message::of_const_name(decl_name.clone(), false);
+            let r = slean_data::vocab::message_format::of_const_name_port(decl_name.clone(), false);
             match (post, inv) {
                 (true, true) => m!("← ", r),
                 (true, false) => r,
@@ -1827,10 +1826,10 @@ pub mod exports {
         decl_name: Name,
     ) -> Result<bool, lean_types::lean::exception::Exception> {
         use slean_core::rt::core_m::CoreOps as _;
-        if lc::meta::whnf::has_smart_unfolding_decl(m.env(), decl_name.clone()) {
+        if slean_meta::whnf::exports::has_smart_unfolding_decl(m.env(), decl_name.clone()) {
             return Ok(true);
         }
-        if !lc::meta::rec_ext::is_recursive_definition(m, decl_name)? {
+        if !slean_meta::completion_name::exports::is_recursive_definition(m, decl_name)? {
             return Ok(true);
         }
         Ok(false)

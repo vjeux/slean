@@ -40,7 +40,7 @@ pub fn pp_origins(origins: &[Origin]) -> MessageData {
         .iter()
         .map(|o| m!("`", crate::simp_theorems::pp_origin(o), "`"))
         .collect();
-    lc::message::and_list(lean_types::List::from_vec(items))
+    slean_data::vocab::message::message_and_list(lean_types::List::from_vec(items))
 }
 
 /// `mkLoopWarningMsg thm`.
@@ -62,12 +62,15 @@ pub fn mk_loop_warning_msg(m: &mut MetaSimpM<'_>, thm: &SimpTheorem) -> MessageD
     if !others.is_empty() {
         msg = m!(
             msg,
-            lc::message::note(m!("Possibly caused by: ", pp_origins(&others)))
+            slean_data::vocab::message::message_note(m!(
+                "Possibly caused by: ",
+                pp_origins(&others)
+            ))
         );
     }
     m!(
         msg,
-        lc::message::hint_prime(m!(
+        slean_data::vocab::message::message_hint_prime(m!(
             "You can disable a simp theorem from the default simp set by passing `- theoremName` to `simp`."
         ))
     )
@@ -108,14 +111,14 @@ pub fn check_loops(
     if !should_check_loops(m.inner_mut(), force, &ctxt)? {
         return Ok(());
     }
-    if lc::expr::expr_has_f_var(thm.proof()) {
+    if slean_data::vocab::expr::has_fvar(thm.proof()) {
         return Ok(());
     }
     let v = crate::simp_theorems::get_value(m, &thm)?;
     let ty = m.infer_type(v)?;
     m.forall_telescope_reducing(ty, false, false, |m, _xs, ty| {
         let t = m.whnf(ty)?;
-        let rhs = lc::expr::app_arg_bang(&t);
+        let rhs = slean_data::vocab::expr::app_arg_bang(&t);
         let empty = crate::main::state_of_stats(
             lean_calls::lean::meta::tactic::simp::types::INST_INHABITED_STATS_DEFAULT.get(),
         );
@@ -134,7 +137,9 @@ pub fn check_loops(
                             "loop protection for ",
                             crate::simp_theorems::pp_origin(&origin),
                             ": got exception",
-                            slean_core::rt::message::indent_d(lc::exception::to_message_data(ex))
+                            slean_core::rt::message::indent_d(
+                                slean_env::exception::to_message_data(ex)
+                            )
                         );
                         slean_core::rt::trace::add_trace(sm, C_LOOP_PROTECTION.get(), msg)?;
                     }

@@ -97,7 +97,7 @@ fn origin_nat_map(
 /// `UsedSimps.insert s thmId`. Rust callers keep the compiled version until the batch's
 /// switch-on (`used_simps_insert_ported` is the port).
 pub fn used_simps_insert(s: UsedSimps, thm_id: Origin) -> UsedSimps {
-    lc::meta::tactic::simp::types::insert(s, thm_id)
+    crate::types::exports::used_simps_insert_e(s, thm_id)
 }
 
 /// `UsedSimps.insert s thmId`, ported: a new theorem gets the next insertion index.
@@ -170,7 +170,7 @@ pub fn record_tried_simp_theorem(m: &mut SimpM<'_>, thm_id: Origin) -> R<()> {
 /// `recordSimpTheorem thmId`. Rust callers keep the compiled version until the batch's
 /// switch-on (`record_simp_theorem_ported` is the port).
 pub fn record_simp_theorem(m: &mut SimpM<'_>, thm_id: Origin) -> R<()> {
-    lc::meta::tactic::simp::types::record_simp_theorem(m, thm_id).map(|_| ())
+    crate::types::exports::record_simp_theorem_e(m, thm_id).map(|_| ())
 }
 
 /// `recordSimpTheorem thmId`, ported: the diagnostics' use counter (a `modifyDiag`), then the
@@ -200,7 +200,8 @@ pub fn record_simp_theorem_ported(m: &mut SimpM<'_>, thm_id: Origin) -> R<()> {
             inv: false,
         } => {
             let (decl_name, post) = (decl_name.clone(), post);
-            match lc::meta::eqns::is_eqn_thm_q(m.meta_m().inner_mut(), &decl_name)?.get() {
+            match slean_meta::eqns::exports::is_eqn_thm_q(m.meta_m().inner_mut(), &decl_name)?.get()
+            {
                 Some(d) => Origin::decl(d.clone(), post, false),
                 None => thm_id,
             }
@@ -437,15 +438,20 @@ pub fn mk_imp_congr(
 }
 
 fn is_dummy_eq_rec(e: &Expr) -> bool {
-    (lc::expr::is_app_of_arity(e, N_EQ_REC.get(), Nat::small(6))
-        || lc::expr::is_app_of_arity(e, N_EQ_NDREC.get(), Nat::small(6)))
-        && lc::expr::is_app_of(&lc::expr::app_arg_bang(e), N_EQ_REFL.get())
+    (slean_data::vocab::expr::is_app_of_arity(e, N_EQ_REC.get(), Nat::small(6))
+        || slean_data::vocab::expr::is_app_of_arity(e, N_EQ_NDREC.get(), Nat::small(6)))
+        && slean_data::vocab::expr::is_app_of(
+            &slean_data::vocab::expr::app_arg_bang(e),
+            N_EQ_REFL.get(),
+        )
 }
 
 fn elim_dummy_eq_rec(e: &Expr) -> Expr {
     let mut e = e.clone();
     while is_dummy_eq_rec(&e) {
-        e = lc::expr::app_arg_bang(&lc::expr::app_fn_bang(&lc::expr::app_fn_bang(&e)));
+        e = slean_data::vocab::expr::app_arg_bang(&slean_data::vocab::expr::app_fn_bang(
+            &lc::expr::app_fn_bang(&e),
+        ));
     }
     e
 }
@@ -486,7 +492,7 @@ pub fn dsimp(m: &mut SimpM<'_>, e: Expr) -> R<Expr> {
 fn whnf_d_type_is_arrow(m: &mut MetaM<'_>, e: &Expr) -> R<bool> {
     let t = m.infer_type(e.clone())?;
     let t = m.whnf_d(t)?;
-    Ok(lc::expr::is_arrow(&t))
+    Ok(slean_data::vocab::expr::is_arrow(&t))
 }
 
 fn trace_app(m: &mut SimpM<'_>, i: usize, n: usize, a: &Expr, fwd: bool) -> R<()> {
@@ -564,7 +570,7 @@ fn mk_congr_fun_prime(m: &mut MetaM<'_>, e: &Expr, r: &SimpResult, a: Expr) -> R
             let u = slean_meta::infer_type::get_level(m, &alpha)?;
             let te = m.infer_type(e.clone())?;
             let v = slean_meta::infer_type::get_level(m, &te)?;
-            let f = lc::expr::app_fn_bang(e);
+            let f = slean_data::vocab::expr::app_fn_bang(e);
             let tf = m.infer_type(f.clone())?;
             let tf = m.whnf_d(tf)?;
             let ExprView::ForallE {
@@ -598,7 +604,7 @@ fn mk_congr_fun_prime(m: &mut MetaM<'_>, e: &Expr, r: &SimpResult, a: Expr) -> R
 
 /// `mkCongrPrefix declName e`.
 fn mk_congr_prefix(m: &mut MetaM<'_>, decl_name: &Name, e: &Expr) -> R<Expr> {
-    let alpha = m.infer_type(lc::expr::app_arg_bang(e))?;
+    let alpha = m.infer_type(slean_data::vocab::expr::app_arg_bang(e))?;
     let u = slean_meta::infer_type::get_level(m, &alpha)?;
     let beta = m.infer_type(e.clone())?;
     let v = slean_meta::infer_type::get_level(m, &beta)?;
@@ -617,7 +623,12 @@ fn mk_congr_arg_prime(m: &mut MetaM<'_>, e: &Expr, f: Expr, r: &SimpResult) -> R
                 e2,
                 Some(app_n(
                     h,
-                    vec![lc::expr::app_arg_bang(e), r.expr().clone(), f, ha],
+                    vec![
+                        slean_data::vocab::expr::app_arg_bang(e),
+                        r.expr().clone(),
+                        f,
+                        ha,
+                    ],
                 )),
                 true,
             ))
@@ -637,7 +648,7 @@ fn mk_congr_prime(m: &mut MetaM<'_>, e: &Expr, r1: &SimpResult, r2: &SimpResult)
                 Some(app_n(
                     h,
                     vec![
-                        lc::expr::app_fn_bang(e),
+                        slean_data::vocab::expr::app_fn_bang(e),
                         r1.expr().clone(),
                         hf,
                         r2.expr().clone(),
@@ -653,7 +664,7 @@ fn mk_congr_prime(m: &mut MetaM<'_>, e: &Expr, r1: &SimpResult, r2: &SimpResult)
                 Some(app_n(
                     h,
                     vec![
-                        lc::expr::app_arg_bang(e),
+                        slean_data::vocab::expr::app_arg_bang(e),
                         r2.expr().clone(),
                         r1.expr().clone(),
                         ha,
@@ -669,9 +680,9 @@ fn mk_congr_prime(m: &mut MetaM<'_>, e: &Expr, r1: &SimpResult, r2: &SimpResult)
                 Some(app_n(
                     h,
                     vec![
-                        lc::expr::app_fn_bang(e),
+                        slean_data::vocab::expr::app_fn_bang(e),
                         r1.expr().clone(),
-                        lc::expr::app_arg_bang(e),
+                        slean_data::vocab::expr::app_arg_bang(e),
                         r2.expr().clone(),
                         hf,
                         ha,
@@ -839,7 +850,11 @@ fn mk_congr_simp_go_q(
             .all(|(a, b)| a.get() == *b);
     if same {
         if is_tracing_enabled_for(m.inner(), C_CONGR_THM.get()) {
-            let msg = m!("used global `", lc::expr::get_app_fn(thm.proof()), "`");
+            let msg = m!(
+                "used global `",
+                slean_data::vocab::expr::get_app_fn(thm.proof()),
+                "`"
+            );
             add_trace(m, C_CONGR_THM.get(), msg)?;
         }
         Ok(Some(thm))
@@ -972,21 +987,21 @@ pub fn try_auto_congr_theorem_q(m: &mut SimpM<'_>, e: &Expr) -> R<Option<SimpRes
     let mut subst: Vec<Expr> = Vec::new();
     for ((arg, arg_new), kind) in args.iter().zip(args_new.iter()).zip(kinds.iter()) {
         proof = Expr::app(proof, arg.clone());
-        ty = lc::expr::binding_body_bang(&ty);
+        ty = slean_data::vocab::expr::binding_body_bang(&ty);
         match kind {
             K::Fixed => subst.push(arg_new.clone()),
             K::Cast => subst.push(arg.clone()),
             K::SubsingletonInst => {
                 subst.push(arg.clone());
                 let cls_new = lc::expr::instantiate_rev(
-                    &lc::expr::binding_domain_bang(&ty),
+                    &slean_data::vocab::expr::binding_domain_bang(&ty),
                     &LArray::from_vec(subst.clone()),
                 );
                 let t_arg = m.meta_m().infer_type(arg.clone())?;
                 let inst_new = if m.meta_m().is_def_eq(t_arg, cls_new.clone())? {
                     arg.clone()
                 } else {
-                    match lc::meta::synth_instance::try_synth_instance(
+                    match slean_meta::synth_instance::exports::try_synth_instance(
                         m.meta_m(),
                         cls_new.clone(),
                         lean_types::Option::from_option(None),
@@ -1008,7 +1023,7 @@ pub fn try_auto_congr_theorem_q(m: &mut SimpM<'_>, e: &Expr) -> R<Option<SimpRes
                 };
                 proof = Expr::app(proof, inst_new.clone());
                 subst.push(inst_new);
-                ty = lc::expr::binding_body_bang(&ty);
+                ty = slean_data::vocab::expr::binding_body_bang(&ty);
             }
             K::Eq => {
                 subst.push(arg.clone());
@@ -1018,7 +1033,7 @@ pub fn try_auto_congr_theorem_q(m: &mut SimpM<'_>, e: &Expr) -> R<Option<SimpRes
                 proof = Expr::app(Expr::app(proof, r.expr().clone()), arg_proof.clone());
                 subst.push(r.expr().clone());
                 subst.push(arg_proof);
-                ty = lc::expr::binding_body_bang(&lc::expr::binding_body_bang(&ty));
+                ty = slean_data::vocab::expr::binding_body_bang(&lc::expr::binding_body_bang(&ty));
             }
             _ => {
                 unreachable!("tryAutoCongrTheorem?: an argument kind of a simp congruence theorem")
@@ -1026,7 +1041,7 @@ pub fn try_auto_congr_theorem_q(m: &mut SimpM<'_>, e: &Expr) -> R<Option<SimpRes
         }
     }
     let inst = lc::expr::instantiate_rev(&ty, &LArray::from_vec(subst));
-    let Some(eq) = lc::util::recognizers::eq_q(&inst).get().cloned() else {
+    let Some(eq) = slean_data::util::recognizers::eq_q(&inst).get().cloned() else {
         unreachable!("tryAutoCongrTheorem?: an equality")
     };
     let rhs = eq.snd().snd().clone();
@@ -1077,7 +1092,7 @@ pub fn step_add_extra_args(m: &mut MetaM<'_>, s: &Step, extra_args: &[Expr]) -> 
 }
 
 fn mk_lambda_fvars(m: &mut MetaM<'_>, xs: &[Expr], e: Expr) -> R<Expr> {
-    lc::meta::basic::mk_lambda_f_vars(
+    slean_meta::binding::exports::mk_lambda_fvars(
         m,
         &LArray::from_vec(xs.to_vec()),
         e,
@@ -1085,19 +1100,19 @@ fn mk_lambda_fvars(m: &mut MetaM<'_>, xs: &[Expr], e: Expr) -> R<Expr> {
         true,
         false,
         true,
-        BinderInfo::Implicit as u8,
+        BinderInfo::Implicit,
     )
 }
 
 fn mk_forall_fvars(m: &mut MetaM<'_>, xs: &[Expr], e: Expr) -> R<Expr> {
-    lc::meta::basic::mk_forall_f_vars(
+    slean_meta::binding::exports::mk_forall_fvars(
         m,
         &LArray::from_vec(xs.to_vec()),
         e,
         false,
         true,
         true,
-        BinderInfo::Implicit as u8,
+        BinderInfo::Implicit,
     )
 }
 
@@ -1169,7 +1184,7 @@ pub fn context_set_zeta_delta_set(
 
 /// `c.setLctxInitIndices`: the current local context's `numIndices`.
 pub fn context_set_lctx_init_indices(m: &mut MetaM<'_>, c: Context) -> Context {
-    let n = lc::local_context::num_indices(m.lctx().clone());
+    let n = slean_data::vocab::local_context::num_indices(m.lctx().clone());
     c.with_lctx_init_indices(n)
 }
 
@@ -1205,7 +1220,7 @@ pub fn update_arith(
     if !c.arith() {
         return c;
     }
-    if lc::environment::contains(m.env(), N_EQ_OF_TO_NORM_POLY_EQ.get().clone(), true) {
+    if slean_env::environment::contains(m.env(), N_EQ_OF_TO_NORM_POLY_EQ.get().clone(), true) {
         c
     } else {
         c.with_arith(false)

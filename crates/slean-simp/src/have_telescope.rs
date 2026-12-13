@@ -108,18 +108,18 @@ fn with_existing_local_decl<T>(
     use lean_types::lean::meta::basic::ContextApi as _;
     use lean_types::lean::metavar_context::LocalInstanceApi as _;
     use slean_meta::basic::{LocalDeclExt as _, MetaOps as _};
-    let lctx = lc::local_context::add_decl(m.meta_m().lctx().clone(), decl.clone());
+    let lctx = slean_data::vocab::local_context::add_decl(m.meta_m().lctx().clone(), decl.clone());
     let ctx1 = slean_core::rt::core_m::copy_of(m.meta_m().ctx()).with_lctx(lctx);
     crate::main::with_meta_ctx(m, &ctx1, |m| {
         let mut insts = m.meta_m().local_instances().clone();
         let size = insts.len();
-        if !lc::local_context::is_implementation_detail(decl) {
+        if !slean_data::vocab::local_context::is_implementation_detail(decl) {
             if let Some(cn) = m.meta_m().is_class(decl.type_().clone())? {
                 let fid = decl.fvar_id().clone();
                 if !insts.iter().any(|li| li.fvar().fvar_id() == &fid) {
                     insts = insts.push(lean_types::lean::metavar_context::LocalInstance::mk(
                         cn,
-                        lc::local_context::to_expr(decl.clone()),
+                        slean_data::vocab::local_context::to_expr(decl.clone()),
                     ));
                 }
             }
@@ -146,8 +146,8 @@ fn simp_have_telescope_aux(
 ) -> R<SimpHaveResult> {
     if i < info.have_info.len() {
         let hinfo = &info.have_info[i];
-        let x = lc::local_context::to_expr(hinfo.decl.clone());
-        let val = lc::local_context::value(&hinfo.decl, true);
+        let x = slean_data::vocab::local_context::to_expr(hinfo.decl.clone());
+        let val = slean_data::vocab::local_context::value(&hinfo.decl, true);
         let ExprView::LetE {
             decl_name: n,
             r#type: t,
@@ -440,7 +440,7 @@ fn detect_simp_have_lemma(proof: &Expr, expr_type: &Expr, expr: &Expr) -> Option
     };
     let a = match_expr(proof, N_ID.get(), 2)?;
     let (eq, proof1) = (a[0].clone(), a[1].clone());
-    if !lc::expr::is_app_of_arity(&eq, N_EQ.get(), Nat::small(3)) {
+    if !slean_data::vocab::expr::is_app_of_arity(&eq, N_EQ.get(), Nat::small(3)) {
         return None;
     }
     let a = match_expr(&proof1, N_ID.get(), 2)?;

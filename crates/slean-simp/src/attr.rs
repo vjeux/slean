@@ -66,17 +66,17 @@ pub fn add_decl_to_unfold(
     if inv {
         let msg = m!(
             "Invalid `←` modifier: `",
-            lc::message::of_const_name(decl_name.clone(), false),
+            slean_data::vocab::message_format::of_const_name_port(decl_name.clone(), false),
             "` is a declaration name to be unfolded"
         );
-        let note = lc::message::note(m!(
+        let note = slean_data::vocab::message::message_note(m!(
             "The simplifier will automatically unfold definitions marked with the `[simp]` attribute, but it will not \"refold\" them"
         ));
         return slean_meta::imports::throw_error_meta(m, m!(msg, note));
     }
-    if lc::meta::tactic::simp::simp_theorems::ignore_equations(m.core_mut(), decl_name.clone())? {
+    if crate::simp_theorems::exports::ignore_equations(m.core_mut(), decl_name.clone())? {
         ext_add(m, ext, SimpEntry::to_unfold(decl_name.clone()), attr_kind);
-    } else if let Some(eqns) = lc::meta::eqns::get_eqns_for_q(m, decl_name.clone())?
+    } else if let Some(eqns) = slean_meta::eqns::exports::get_eqns_for_q(m, decl_name.clone())?
         .get()
         .cloned()
     {
@@ -97,10 +97,7 @@ pub fn add_decl_to_unfold(
             SimpEntry::to_unfold_thms(decl_name.clone(), eqns.clone()),
             attr_kind,
         );
-        if lc::meta::tactic::simp::simp_theorems::unfold_even_with_eqns(
-            m.core_mut(),
-            decl_name.clone(),
-        )? {
+        if crate::simp_theorems::exports::unfold_even_with_eqns(m.core_mut(), decl_name.clone())? {
             ext_add(m, ext, SimpEntry::to_unfold(decl_name.clone()), attr_kind);
         }
     } else {
@@ -141,11 +138,11 @@ pub fn context_mk_default(
     m: &mut MetaM<'_>,
 ) -> slean_meta::imports::MetaResult<lean_types::lean::meta::tactic::simp::types::Context> {
     let thms = get_simp_theorems(m.core_mut())?;
-    let congr = lc::meta::tactic::simp::simp_congr_theorems::get_simp_congr_theorems(m.core_mut())?;
+    let congr = crate::simp_congr_theorems::exports::get_simp_congr_theorems_core(m.core_mut())?;
     let config = lean_calls::init::meta_types::INST_INHABITED_CONFIG_DEFAULT
         .get()
         .clone();
-    lc::meta::tactic::simp::types::mk_context(
+    crate::types::exports::mk_context(
         m,
         config,
         LArray::from_vec(vec![thms]),
@@ -197,8 +194,8 @@ pub mod exports {
         decl_name: &Name,
     ) -> slean_core::rt::core_m::CoreResult<bool> {
         Ok(
-            lc::meta::tactic::simp::simproc::is_simproc(core, decl_name.clone())?
-                || lc::meta::tactic::simp::simproc::is_builtin_simproc(core, decl_name)?,
+            crate::simproc::exports::is_simproc(core, decl_name.clone())?
+                || crate::simproc::exports::is_builtin_simproc(core, decl_name)?,
         )
     }
 
@@ -234,16 +231,15 @@ pub mod exports {
                 let stx = lean_types::init::prelude::Syntax::cast_ref(&caps[3]);
                 let attr_kind = caps[4].unbox().unwrap_or(0) as u8;
                 if is_any_simproc(core, decl_name)? {
-                    let simproc_attr =
-                        lc::meta::tactic::simp::simproc::simp_attr_name_to_simproc_attr_name(
-                            attr_name.clone(),
-                        );
-                    lc::attributes::add(
+                    let simproc_attr = crate::simproc::exports::simp_attr_name_to_simproc_attr_name(
+                        attr_name.clone(),
+                    );
+                    slean_env::attributes::attribute_add(
                         core,
                         decl_name.clone(),
                         simproc_attr,
                         stx.clone(),
-                        attr_kind,
+                        lean_types::lean::attributes::AttributeKind::from_repr(attr_kind),
                     )?;
                     return Ok(());
                 }
@@ -311,7 +307,7 @@ pub mod exports {
             stx_kind(&stx_arg(&s1, 0)) == *N_SIMP_POST.get()
         };
         let inv = !stx_is_none(&stx_arg(stx, 2));
-        let prio = lc::attributes::get_attr_param_opt_prio(m.core_mut(), stx_arg(stx, 3))?;
+        let prio = slean_env::attributes::get_attr_param_opt_prio(m.core_mut(), stx_arg(stx, 3))?;
         let ty = info.sig().get().r#type().clone();
         if slean_meta::infer_type::is_prop(m, &ty)? {
             return crate::simp_theorems::meta_add_simp_theorem(
@@ -323,18 +319,27 @@ pub mod exports {
             let msg = MessageData::compose(
                 MessageData::compose(
                     MessageData::compose(
-                        lc::message::string_to_message_data(lean_obj::LString::new(
-                            "Cannot add `simp` attribute to `",
-                        )),
-                        lc::message::of_const_name(decl_name.clone(), false),
+                        slean_data::vocab::message_format::string_to_message_data_port(
+                            lean_obj::LString::new("Cannot add `simp` attribute to `"),
+                        ),
+                        slean_data::vocab::message_format::of_const_name_port(
+                            decl_name.clone(),
+                            false,
+                        ),
                     ),
-                    lc::message::string_to_message_data(lean_obj::LString::new(
-                        "`: It is not a proposition nor a definition (to unfold)",
-                    )),
+                    slean_data::vocab::message_format::string_to_message_data_port(
+                        lean_obj::LString::new(
+                            "`: It is not a proposition nor a definition (to unfold)",
+                        ),
+                    ),
                 ),
-                lc::message::note(lc::message::string_to_message_data(lean_obj::LString::new(
-                    "The `[simp]` attribute can be added to lemmas that should be automatically used by the simplifier and to definitions that the simplifier should automatically unfold",
-                ))),
+                slean_data::vocab::message::message_note(
+                    slean_data::vocab::message_format::string_to_message_data_port(
+                        lean_obj::LString::new(
+                            "The `[simp]` attribute can be added to lemmas that should be automatically used by the simplifier and to definitions that the simplifier should automatically unfold",
+                        ),
+                    ),
+                ),
             );
             return slean_meta::imports::throw_error_meta(m, msg);
         }
@@ -366,11 +371,10 @@ pub mod exports {
                 let attr_name = Name::cast_ref(&caps[0]);
                 let decl_name = Name::cast_ref(&caps[3]);
                 if is_any_simproc(core, decl_name)? {
-                    let simproc_attr =
-                        lc::meta::tactic::simp::simproc::simp_attr_name_to_simproc_attr_name(
-                            attr_name.clone(),
-                        );
-                    lc::attributes::erase(core, decl_name.clone(), simproc_attr)?;
+                    let simproc_attr = crate::simproc::exports::simp_attr_name_to_simproc_attr_name(
+                        attr_name.clone(),
+                    );
+                    slean_env::attributes::attribute_erase(core, decl_name.clone(), simproc_attr)?;
                     return Ok(());
                 }
                 type Ext = lean_types::lean::scoped_env_extension::ScopedEnvExtension<
@@ -424,7 +428,7 @@ pub mod exports {
             AttributeApplicationTime::AfterCompilation,
         );
         let attr = AttributeImpl::mk(core, add.into_obj(), erase.into_obj());
-        lc::attributes::register_builtin_attribute(attr).map(drop)
+        slean_env::attributes::register_builtin_attribute(attr).map(drop)
     }
 
     /// `registerSimpAttr attrName attrDescr ref`: the extension (`mkSimpExt ref`), its attribute

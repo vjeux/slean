@@ -43,8 +43,8 @@ fn split_extra_args(e: &Expr, num_extra_args: usize) -> (Expr, Vec<Expr>) {
     let mut extra_args = Vec::with_capacity(num_extra_args);
     let mut e = e.clone();
     for _ in 0..num_extra_args {
-        extra_args.push(lc::expr::app_arg_bang(&e));
-        e = lc::expr::app_fn_bang(&e);
+        extra_args.push(slean_data::vocab::expr::app_arg_bang(&e));
+        e = slean_data::vocab::expr::app_fn_bang(&e);
     }
     extra_args.reverse();
     (e, extra_args)
@@ -477,11 +477,9 @@ pub mod exports {
         Ok(super::is_builtin_simproc(m.env(), decl_name))
     }
     pub fn is_simproc(m: &mut slean_core::rt::core_m::CoreM<'_>, decl_name: Name) -> R<bool> {
-        Ok(
-            lc::meta::tactic::simp::simproc::get_simproc_decl_keys_q(m, decl_name)?
-                .get()
-                .is_some(),
-        )
+        Ok(crate::simproc::entry_get_simproc_decl_keys_q(m, decl_name)?
+            .get()
+            .is_some())
     }
     use super::*;
     type St = R<Step>;
@@ -751,7 +749,7 @@ fn bin_search_decl(
     decl_name: &Name,
 ) -> Option<lean_types::lean::meta::tactic::simp::simproc::SimprocDecl> {
     use lean_types::lean::meta::tactic::simp::simproc::{SimprocDecl, SimprocDeclApi};
-    let lt = |a: &Name, b: &Name| lc::data::name::quick_lt(a, b);
+    let lt = |a: &Name, b: &Name| slean_data::data::name::quick_lt(a, b);
     let n = es.len();
     if n == 0 {
         return None;
@@ -789,7 +787,7 @@ pub fn get_simproc_decl_keys_q(
     use slean_core::rt::core_m::CoreOps as _;
     let env = c.env().clone();
     let state = simproc_decl_state(&env);
-    let keys = match lc::environment::get_module_idx_for_q(&env, decl_name).get() {
+    let keys = match slean_env::environment::get_module_idx_for_q(&env, decl_name).get() {
         Some(mod_idx) => {
             let inst = lean_types::init::prelude::Inhabited::mk(
                 lc::meta::tactic::simp::simproc::INST_INHABITED_SIMPROC_DECL_EXT_STATE_DEFAULT
@@ -832,7 +830,7 @@ pub fn register_simproc(
     use lean_types::lean::meta::tactic::simp::simproc::SimprocDeclExtStateApi;
     use slean_core::rt::core_m::CoreOps as _;
     let env = c.env().clone();
-    if lc::environment::get_module_idx_for_q(&env, &decl_name)
+    if slean_env::environment::get_module_idx_for_q(&env, &decl_name)
         .get()
         .is_some()
     {
@@ -840,7 +838,7 @@ pub fn register_simproc(
             c,
             m!(
                 "Invalid simproc declaration `",
-                lc::message::of_const_name(decl_name.clone(), false),
+                slean_data::vocab::message_format::of_const_name_port(decl_name.clone(), false),
                 "`: This function is declared in an imported module"
             ),
         );
@@ -850,7 +848,7 @@ pub fn register_simproc(
             c,
             m!(
                 "Invalid simproc declaration `",
-                lc::message::of_const_name(decl_name.clone(), false),
+                slean_data::vocab::message_format::of_const_name_port(decl_name.clone(), false),
                 "`: This simproc has already been declared"
             ),
         );
@@ -929,7 +927,7 @@ pub fn get_simproc_from_decl_impl(
         let s = lean_calls::init::meta::defs::to_string(decl_name.clone(), true);
         return user_error(format!("Unknown constant `{}`", s.as_str()));
     };
-    let ty = lc::declaration::r_type(&info);
+    let ty = slean_data::vocab::declaration::ci_type(&info);
     if let ExprView::Const { decl_name: c, .. } = ty.view() {
         if c == N_SIMPROC_TYPE.get() {
             return Ok(Proc::inl(of_except(lc::environment::eval_const::<Obj>(
@@ -988,7 +986,10 @@ pub fn simprocs_add(
                             c,
                             m!(
                                 "Invalid `[simproc]` attribute: `",
-                                lc::message::of_const_name(decl_name.clone(), false),
+                                slean_data::vocab::message_format::of_const_name_port(
+                                    decl_name.clone(),
+                                    false
+                                ),
                                 "` is not a simproc"
                             ),
                         );
@@ -997,7 +998,7 @@ pub fn simprocs_add(
             } else {
                 use lean_types::init::data::format::basic::{Format, FormatApi};
                 let r = c.ctx().r#ref().clone();
-                let msg = lc::message::of_format(Format::text(
+                let msg = slean_data::vocab::message::message_of_format(Format::text(
                     lean_calls::init::system::io_error::to_string(err),
                 ));
                 return Err(lean_types::lean::exception::Exception::error(r, msg));
@@ -1009,7 +1010,7 @@ pub fn simprocs_add(
             c,
             m!(
                 "Invalid `[simproc]` attribute: `",
-                lc::message::of_const_name(decl_name.clone(), false),
+                slean_data::vocab::message_format::of_const_name_port(decl_name.clone(), false),
                 "` is not a simproc"
             ),
         );
@@ -1073,7 +1074,7 @@ pub fn get_simproc_extension_q(n: &Name) -> IoRes<lean_types::Option<SimprocExte
         return Ok(r);
     }
     get_simproc_extension_core_q(
-        &lc::meta::tactic::simp::simproc::simp_attr_name_to_simproc_attr_name(n.clone()),
+        &crate::simproc::exports::simp_attr_name_to_simproc_attr_name(n.clone()),
     )
 }
 
@@ -1100,7 +1101,7 @@ pub fn simproc_decl_lt(
     d2: &lean_types::lean::meta::tactic::simp::simproc::SimprocDecl,
 ) -> bool {
     use lean_types::lean::meta::tactic::simp::simproc::SimprocDeclApi;
-    lc::data::name::quick_lt(d1.decl_name(), d2.decl_name())
+    slean_data::data::name::quick_lt(d1.decl_name(), d2.decl_name())
 }
 
 /// `toSimprocEntry e` (`ImportM`): the entry with its declaration's procedure.
@@ -1153,7 +1154,7 @@ pub fn erase_simproc_attr(
             c,
             m!(
                 "`",
-                lc::message::of_const_name(decl_name.clone(), false),
+                slean_data::vocab::message_format::of_const_name_port(decl_name.clone(), false),
                 "` does not have a [simproc] attribute"
             ),
         );
@@ -1196,7 +1197,7 @@ pub fn add_simproc_attr_core(
         Err(err) => {
             use lean_types::init::data::format::basic::{Format, FormatApi};
             let r = c.ctx().r#ref().clone();
-            let msg = lc::message::of_format(Format::text(
+            let msg = slean_data::vocab::message::message_of_format(Format::text(
                 lean_calls::init::system::io_error::to_string(err),
             ));
             return Err(lean_types::lean::exception::Exception::error(r, msg));
@@ -1207,7 +1208,7 @@ pub fn add_simproc_attr_core(
             c,
             m!(
                 "Invalid `[simproc]` attribute: `",
-                lc::message::of_const_name(decl_name.clone(), false),
+                slean_data::vocab::message_format::of_const_name_port(decl_name.clone(), false),
                 "` is not a simproc"
             ),
         );
@@ -1234,7 +1235,12 @@ pub fn add_simproc_attr(
     stx: &lean_types::init::prelude::Syntax,
     attr_kind: lean_types::lean::attributes::AttributeKind,
 ) -> R<()> {
-    lc::attributes::ensure_attr_decl_is_meta(c, attr_name, decl_name.clone(), attr_kind as u8)?;
+    slean_env::attributes::ensure_attr_decl_is_meta(
+        c,
+        attr_name,
+        decl_name.clone(),
+        lean_types::lean::attributes::AttributeKind::from_repr(attr_kind as u8),
+    )?;
     let s1 = stx_arg(stx, 1);
     let post = if stx_is_none(&s1) {
         true
@@ -1407,7 +1413,7 @@ pub fn mk_simproc_attr(
     );
     let add = add_simproc_attr_pap(attr_name.into_obj(), ext.clone().into_obj()).into_obj();
     let erase = erase_simproc_attr_pap(ext.into_obj()).into_obj();
-    lc::attributes::register_builtin_attribute(AttributeImpl::mk(core, add, erase))?;
+    slean_env::attributes::register_builtin_attribute(AttributeImpl::mk(core, add, erase))?;
     Ok(())
 }
 
@@ -1495,11 +1501,17 @@ pub fn add_builtin(
             let tp = info_ty.clone();
             let msg = m!(
                 "Unexpected simproc type: Expected ",
-                lc::message::of_const_name(N_SIMPROC_TYPE.get().clone(), false),
+                slean_data::vocab::message_format::of_const_name_port(
+                    N_SIMPROC_TYPE.get().clone(),
+                    false
+                ),
                 " or ",
-                lc::message::of_const_name(N_DSIMPROC_TYPE.get().clone(), false),
+                slean_data::vocab::message_format::of_const_name_port(
+                    N_DSIMPROC_TYPE.get().clone(),
+                    false
+                ),
                 ", but `",
-                lc::message::of_const_name(decl_name.clone(), false),
+                slean_data::vocab::message_format::of_const_name_port(decl_name.clone(), false),
                 "` has type",
                 slean_core::rt::message::indent_expr(&tp)
             );
@@ -1527,14 +1539,14 @@ pub fn add_builtin(
             Expr::app(
                 Expr::app(
                     konst(&add_decl_name, vec![]),
-                    lc::to_expr::name_to_expr_aux(decl_name.clone()),
+                    slean_data::vocab::to_expr::name_to_expr_aux(decl_name.clone()),
                 ),
                 post_expr,
             ),
             proc_expr,
         );
         let core = m.inner_mut();
-        let init_decl_name = lc::core_m::mk_fresh_user_name(
+        let init_decl_name = slean_env::core_m_ops::mk_fresh_user_name(
             core,
             lean_calls::init::prelude::name_append(decl_name.clone(), N_DECLARE.get().clone()),
         )?;

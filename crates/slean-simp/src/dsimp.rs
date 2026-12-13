@@ -67,11 +67,23 @@ impl SimpT<'_, '_> {
                         ExprView::App { .. } => self.visit_app(m, &e),
                         ExprView::Mdata { expr, .. } => {
                             let b = self.visit(m, expr)?;
-                            self.visit_post(m, lc::expr::update_m_data_bang_impl(e.clone(), b))
+                            self.visit_post(
+                                m,
+                                slean_data::vocab::expr_odb::more_entries::update_mdata_bang_impl(
+                                    e.clone(),
+                                    b,
+                                ),
+                            )
                         }
                         ExprView::Proj { r#struct, .. } => {
                             let b = self.visit(m, r#struct)?;
-                            self.visit_post(m, lc::expr::update_proj_bang_impl(e.clone(), b))
+                            self.visit_post(
+                                m,
+                                slean_data::vocab::expr_odb::more_entries::update_proj_bang_impl(
+                                    e.clone(),
+                                    b,
+                                ),
+                            )
                         }
                         _ => self.visit_post(m, e.clone()),
                     }

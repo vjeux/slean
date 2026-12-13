@@ -69,7 +69,7 @@ fn init_entries(m: &mut MetaM<'_>, s: &mut State) -> R<()> {
             continue;
         }
         let local_decl = m.get_fvar_decl(h)?;
-        let proof = lc::local_context::to_expr(local_decl.clone());
+        let proof = slean_data::vocab::local_context::to_expr(local_decl.clone());
         let index_config = s.ctx.index_config().clone();
         simp_thms = crate::simp_theorems::simp_theorems_array_add_theorem(
             m,
@@ -123,7 +123,7 @@ fn simp_all_loop(m: &mut MetaM<'_>, s: &mut State) -> R<bool> {
             );
             let ctx = ctx.with_simp_theorems(without);
             let stats = s.stats();
-            let r = lc::meta::tactic::simp::main::meta_simp_step(
+            let r = crate::main::exports::meta_simp_step(
                 m,
                 s.mvar_id.clone(),
                 entry.proof.clone(),
@@ -181,7 +181,7 @@ fn simp_all_loop(m: &mut MetaM<'_>, s: &mut State) -> R<bool> {
         }
         let mvar_id = s.mvar_id.clone();
         let stats = s.stats();
-        let r = lc::meta::tactic::simp::main::simp_target(
+        let r = crate::main::exports::simp_target(
             m,
             mvar_id.clone(),
             s.ctx.clone(),
@@ -215,7 +215,7 @@ fn main(m: &mut MetaM<'_>, s: &mut State) -> R<Option<MVarId>> {
     let mut to_clear = Vec::new();
     let mut modified = false;
     for e in &s.entries {
-        if lc::expr::is_true(e.ty.clone()) {
+        if slean_data::vocab::expr2::is_true(e.ty.clone()) {
             to_clear.push(e.fvar_id.clone());
         } else if modified || e.ty != e.orig_type {
             to_clear.push(e.fvar_id.clone());

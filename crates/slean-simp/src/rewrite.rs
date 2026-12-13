@@ -208,7 +208,7 @@ pub fn synthesize_args(
             return Ok(false);
         }
         if m.meta_m().instantiate_mvars(x.clone()).is_mvar() {
-            if lc::meta::basic::is_class_q(m.meta_m(), ty.clone())?
+            if slean_meta::basic_misc::exports::is_class_q(m.meta_m(), ty.clone())?
                 .get()
                 .is_some()
                 && synthesize_instance(m, thm_id, x, &ty)?
@@ -228,7 +228,7 @@ pub fn synthesize_args(
 /// `synthesizeArgs.synthesizeInstance x type`.
 fn synthesize_instance(m: &mut SimpM<'_>, thm_id: &Origin, x: &Expr, ty: &Expr) -> R<bool> {
     use lean_types::lean::data::l_option::LOptionView;
-    let r = lc::meta::synth_instance::try_synth_instance(
+    let r = slean_meta::synth_instance::exports::try_synth_instance(
         m.meta_m(),
         ty.clone(),
         lean_types::Option::from_option(None),
@@ -322,7 +322,10 @@ fn try_theorem_core(
     match try_theorem_core_go(m, lhs, xs, bis, val, ty, stripped, thm)? {
         None => Ok(None),
         Some(r) => {
-            if lc::meta::has_assignable_m_var::has_assignable_m_var(m.meta_m(), r.expr().clone())? {
+            if slean_meta::has_assignable_mvar::exports::has_assignable_mvar(
+                m.meta_m(),
+                r.expr().clone(),
+            )? {
                 trace(m, C_REWRITE.get(), |_| {
                     m!(
                         pp_simp_theorem(thm),
@@ -367,14 +370,17 @@ fn try_theorem_core_compiled_args(
     let mut extra_args = Vec::with_capacity(num_extra_args);
     let mut e = e.clone();
     for _ in 0..num_extra_args {
-        extra_args.push(lc::expr::app_arg_bang(&e));
-        e = lc::expr::app_fn_bang(&e);
+        extra_args.push(slean_data::vocab::expr::app_arg_bang(&e));
+        e = slean_data::vocab::expr::app_fn_bang(&e);
     }
     extra_args.reverse();
     match try_theorem_core_go(m, lhs, xs, bis, val, ty, &e, thm)? {
         None => Ok(None),
         Some(r) => {
-            if lc::meta::has_assignable_m_var::has_assignable_m_var(m.meta_m(), r.expr().clone())? {
+            if slean_meta::has_assignable_mvar::exports::has_assignable_mvar(
+                m.meta_m(),
+                r.expr().clone(),
+            )? {
                 trace(m, C_REWRITE.get(), |_| {
                     m!(
                         pp_simp_theorem(thm),
@@ -419,7 +425,10 @@ fn try_theorem_core_go(
             None
         } else {
             let proof = m.meta_m().instantiate_mvars(app_n(val, xs));
-            if lc::meta::has_assignable_m_var::has_assignable_m_var(m.meta_m(), proof.clone())? {
+            if slean_meta::has_assignable_mvar::exports::has_assignable_mvar(
+                m.meta_m(),
+                proof.clone(),
+            )? {
                 trace(m, C_REWRITE.get(), |_| {
                     m!(
                         pp_simp_theorem(thm),
@@ -430,7 +439,7 @@ fn try_theorem_core_go(
             }
             Some(proof)
         };
-        let rhs = lc::expr::app_arg_bang(&m.meta_m().instantiate_mvars(ty.clone()));
+        let rhs = slean_data::vocab::expr::app_arg_bang(&m.meta_m().instantiate_mvars(ty.clone()));
         if m.meta_m().instantiate_mvars(e.clone()) == rhs {
             trace(m, C_DEBUG_SIMP.get(), |_| {
                 m!(
@@ -539,7 +548,7 @@ pub fn try_theorem_with_extra_args_q(
 ) -> R<Option<SimpResult>> {
     m.with_new_mctx_depth(false, |m| {
         let (val, xs, bis, ty) = theorem_telescope(m, thm)?;
-        let lhs = lc::expr::app_arg_bang(&lc::expr::app_fn_bang(&ty));
+        let lhs = slean_data::vocab::expr::app_arg_bang(&slean_data::vocab::expr::app_fn_bang(&ty));
         try_theorem_core(m, &lhs, &xs, &bis, &val, &ty, e, thm, num_extra_args)
     })
 }
@@ -548,7 +557,7 @@ pub fn try_theorem_with_extra_args_q(
 pub fn try_theorem_q(m: &mut SimpM<'_>, e: &Expr, thm: &SimpTheorem) -> R<Option<SimpResult>> {
     m.with_new_mctx_depth(false, |m| {
         let (val, xs, bis, ty) = theorem_telescope(m, thm)?;
-        let lhs = lc::expr::app_arg_bang(&lc::expr::app_fn_bang(&ty));
+        let lhs = slean_data::vocab::expr::app_arg_bang(&slean_data::vocab::expr::app_fn_bang(&ty));
         match try_theorem_core(m, &lhs, &xs, &bis, &val, &ty, e, thm, 0)? {
             Some(r) => Ok(Some(r)),
             None => {
@@ -672,7 +681,7 @@ fn check_def_eq_attr(m: &mut SimpM<'_>, thm: &SimpTheorem) -> R<()> {
         m.meta_m(),
         |o| {
             if recording {
-                lc::core_m::report_violation(o)
+                slean_env::globals::core_report_violation(o)
             } else {
                 slean_core::rt::imports::options_set_bool(o, name.clone(), false)
             }
@@ -717,7 +726,8 @@ fn rewrite_no_index_q(
         }
         let result = m.with_new_mctx_depth(false, |m| {
             let (val, xs, bis, ty) = theorem_telescope(m, &thm)?;
-            let lhs = lc::expr::app_arg_bang(&lc::expr::app_fn_bang(&ty));
+            let lhs =
+                slean_data::vocab::expr::app_arg_bang(&slean_data::vocab::expr::app_fn_bang(&ty));
             let lhs_num_args = lhs.get_app_num_args();
             try_theorem_core(
                 m,
@@ -848,7 +858,10 @@ pub fn simp_using_decide(m: &mut SimpM<'_>, e: &Expr) -> R<Step> {
     if !m.simp_ctx().config().decide() {
         return Ok(step_continue());
     }
-    if e.has_fvar() || e.has_mvar() || lc::expr::is_true(e.clone()) || lc::expr::is_false(e.clone())
+    if e.has_fvar()
+        || e.has_mvar()
+        || slean_data::vocab::expr2::is_true(e.clone())
+        || slean_data::vocab::expr2::is_false(e.clone())
     {
         return Ok(step_continue());
     }
@@ -865,7 +878,7 @@ pub fn simp_using_decide(m: &mut SimpM<'_>, e: &Expr) -> R<Step> {
             let mk = |m: &mut SimpM<'_>, value: &Name, prop: &Name, thm: &Name| -> R<Step> {
                 let c = Expr::r#const(value.clone(), List::nil());
                 let refl = slean_meta::app_builder::exports::mk_eq_refl(m.meta_m(), c)?;
-                let pr = [e.clone(), lc::expr::app_arg_bang(&d), refl]
+                let pr = [e.clone(), slean_data::vocab::expr::app_arg_bang(&d), refl]
                     .into_iter()
                     .fold(Expr::r#const(thm.clone(), List::nil()), Expr::app);
                 Ok(Step::done(mk_result(
@@ -956,12 +969,12 @@ pub fn simp_match_discrs_q(
     }
     let prefix_size = info.num_params().to_small().unwrap_or(usize::MAX) + 1;
     let n = num_args - prefix_size;
-    let f = lc::expr::strip_args_n(e, Nat::small(n));
+    let f = slean_data::vocab::expr::strip_args_n(e, Nat::small(n));
     let infos =
         slean_meta::fun_info::exports::get_fun_info_n_args(m.meta_m(), f.clone(), Nat::small(n))?
             .param_info()
             .clone();
-    let args = lc::expr::get_app_args_n(e.clone(), Nat::small(n));
+    let args = slean_data::vocab::expr_odb::entries::get_app_args_n(e.clone(), Nat::small(n));
     let mut r = st::result_of(f);
     let mut modified = false;
     let num_discrs = info.num_discrs().to_small().unwrap_or(usize::MAX);
@@ -980,7 +993,7 @@ pub fn simp_match_discrs_q(
         } else {
             let t = m.meta_m().infer_type(r.expr().clone())?;
             let t = m.meta_m().whnf_d(t)?;
-            if lc::expr::is_arrow(&t) {
+            if slean_data::vocab::expr::is_arrow(&t) {
                 let arg_new = st::simp(m, arg.clone())?;
                 if arg_new.expr() != &arg {
                     modified = true;
@@ -1133,7 +1146,7 @@ pub fn dpost_default(m: &mut SimpM<'_>, s: &SimprocsArray, e: &Expr) -> R<Transf
 /// `dischargeGround e`.
 pub fn discharge_ground(m: &mut SimpM<'_>, e: &Expr) -> R<Option<Expr>> {
     let r = st::simp(m, e.clone())?;
-    if lc::expr::is_true(r.expr().clone()) {
+    if slean_data::vocab::expr2::is_true(r.expr().clone()) {
         lean_obj::except::try_catch(
             m,
             |m| {
@@ -1153,8 +1166,8 @@ pub fn discharge_ground(m: &mut SimpM<'_>, e: &Expr) -> R<Option<Expr>> {
 /// `seval e`.
 pub fn seval(m: &mut SimpM<'_>, e: &Expr) -> R<SimpResult> {
     use lean_types::lean::meta::tactic::simp::types::UsedSimpsApi as _;
-    let methods = lc::meta::tactic::simp::rewrite::mk_s_eval_methods(m.meta_m().inner_mut())?;
-    let ctx = lc::meta::tactic::simp::rewrite::mk_s_eval_context(m.meta_m())?;
+    let methods = crate::rewrite::exports::mk_seval_methods(m.meta_m().inner_mut())?;
+    let ctx = crate::rewrite::exports::mk_seval_context(m.meta_m())?;
     let (cache_saved, used_saved) =
         m.with_simp_state(|s| (s.cache().clone(), s.used_theorems().clone()));
     let r = m.with_methods(&methods, |m| {
@@ -1223,7 +1236,7 @@ pub fn seval_ground(m: &mut SimpM<'_>, e: &Expr) -> R<Step> {
     let eqns = m
         .meta_m()
         .with_transparency(slean_meta::basic::TransparencyMode::Default, |mm| {
-            lc::meta::eqns::get_eqns_for_q(mm, decl_name.clone())
+            slean_meta::eqns::exports::get_eqns_for_q(mm, decl_name.clone())
         })?;
     if let Some(eqns) = eqns.get() {
         for eqn in eqns.iter() {
@@ -1245,15 +1258,19 @@ pub fn seval_ground(m: &mut SimpM<'_>, e: &Expr) -> R<Step> {
         }
     }
     let info = get_const_info(m, &decl_name)?;
-    let num_lps = lc::declaration::level_params(&info).len();
-    if !(lc::declaration::has_value(&info, false) && num_lps == lvls.len()) {
+    let num_lps = slean_data::vocab::declaration::level_params(&info).len();
+    if !(slean_data::vocab::declaration::has_value(&info, false) && num_lps == lvls.len()) {
         return Ok(step_continue());
     }
-    let f_body =
-        lc::core_m::instantiate_value_level_params(m.meta_m().inner_mut(), &info, lvls, false)?;
+    let f_body = slean_env::core_m_ops::instantiate_value_level_params(
+        m.meta_m().inner_mut(),
+        &info,
+        lvls,
+        false,
+    )?;
     let mut rev = e.get_app_args();
     rev.reverse();
-    let e_new = lc::expr::beta_rev(f_body, &LArray::from_vec(rev), true, false);
+    let e_new = slean_data::vocab::expr2::beta_rev(f_body, &LArray::from_vec(rev), true, false);
     trace(m, C_GROUND.get(), |_| {
         m!("delta, ", e.clone(), " => ", e_new.clone())
     })?;
@@ -1382,12 +1399,12 @@ pub fn is_eqn_thm_hypothesis(e: &Expr) -> bool {
                 body: b,
                 ..
             } => {
-                (lc::util::recognizers::is_eq(d)
-                    || lc::util::recognizers::is_h_eq(d)
+                (slean_data::util::recognizers::is_eq(d)
+                    || slean_data::util::recognizers::is_heq(d)
                     || lc::expr::has_loose_b_var(b, &Nat::small(0)))
                     && go(b)
             }
-            _ => lc::expr::is_false(e.clone()),
+            _ => slean_data::vocab::expr2::is_false(e.clone()),
         }
     }
     e.is_forall() && go(e)
@@ -1414,18 +1431,18 @@ fn discharge_using_assumption_q(m: &mut SimpM<'_>, e: &Expr) -> R<Option<Expr>> 
                 None => continue,
             }
         };
-        if lc::local_context::is_implementation_detail(&decl) {
+        if slean_data::vocab::local_context::is_implementation_detail(&decl) {
             continue;
         }
-        let index = lc::local_context::index(&decl)
+        let index = slean_data::vocab::local_context::index(&decl)
             .to_small()
             .unwrap_or(usize::MAX);
         if !contextual && index >= lctx_init_indices {
             continue;
         }
-        let ty = lc::local_context::r_type(&decl);
+        let ty = slean_data::vocab::local_context::ty(&decl);
         if with_simp_meta_config(m, |m| m.meta_m().is_def_eq(e.clone(), ty.clone()))? {
-            return Ok(Some(lc::local_context::to_expr(decl)));
+            return Ok(Some(slean_data::vocab::local_context::to_expr(decl)));
         }
     }
     Ok(None)
@@ -1439,7 +1456,7 @@ pub fn discharge_rfl(m: &mut SimpM<'_>, e: &Expr) -> R<Option<Expr>> {
             Ok((mm.ctx().clone(), xs.to_vec(), body))
         })?;
     crate::main::with_meta_ctx(m, &ctx, |m| {
-        let Some(eq) = lc::util::recognizers::eq_q(&body).get().cloned() else {
+        let Some(eq) = slean_data::util::recognizers::eq_q(&body).get().cloned() else {
             return Ok(None);
         };
         let t = eq.fst().clone();
@@ -1460,7 +1477,7 @@ pub fn discharge_rfl(m: &mut SimpM<'_>, e: &Expr) -> R<Option<Expr>> {
                 ),
                 a,
             );
-            let proof = lc::meta::basic::mk_lambda_f_vars(
+            let proof = slean_meta::binding::exports::mk_lambda_fvars(
                 m.meta_m(),
                 &LArray::from_vec(xs.clone()),
                 proof,
@@ -1468,7 +1485,7 @@ pub fn discharge_rfl(m: &mut SimpM<'_>, e: &Expr) -> R<Option<Expr>> {
                 true,
                 false,
                 true,
-                BinderInfo::Implicit as u8,
+                BinderInfo::Implicit,
             )?;
             return Ok(Some(proof));
         }
@@ -1478,14 +1495,13 @@ pub fn discharge_rfl(m: &mut SimpM<'_>, e: &Expr) -> R<Option<Expr>> {
 
 /// `dischargeDefault? e`.
 pub fn discharge_default_q(m: &mut SimpM<'_>, e: &Expr) -> R<Option<Expr>> {
-    let e = lc::expr::cleanup_annotations(e.clone());
+    let e = slean_data::vocab::expr2::cleanup_annotations(e.clone());
     if is_eqn_thm_hypothesis(&e) {
         if let Some(r) = discharge_using_assumption_q(m, &e)? {
             return Ok(Some(r));
         }
         if let Some(r) =
-            lc::meta::tactic::simp::rewrite::discharge_eqn_thm_hypothesis_q(m.meta_m(), e.clone())?
-                .get()
+            crate::rewrite::exports::discharge_eqn_thm_hypothesis_q(m.meta_m(), e.clone())?.get()
         {
             return Ok(Some(r.clone()));
         }
@@ -1500,7 +1516,7 @@ pub fn discharge_default_q(m: &mut SimpM<'_>, e: &Expr) -> R<Option<Expr>> {
         Ok(Some(
             [e, r.expr().clone(), pr, p].into_iter().fold(c, Expr::app),
         ))
-    } else if lc::expr::is_true(r.expr().clone()) {
+    } else if slean_data::vocab::expr2::is_true(r.expr().clone()) {
         let pr = st::result_get_proof(m.meta_m(), &r)?;
         Ok(Some(slean_meta::app_builder::exports::mk_of_eq_true(
             m.meta_m(),
@@ -1525,7 +1541,9 @@ pub fn discharge_eqn_thm_hypothesis_go_q(m: &mut MetaM<'_>, mvar_id: MVarId) -> 
                 use slean_meta::basic::LocalDeclExt as _;
                 let decl = slean_meta::imports::fvar_id_get_decl(m, fvar_id.clone())?;
                 let ty = decl.type_().clone();
-                if lc::util::recognizers::is_eq(&ty) || lc::util::recognizers::is_h_eq(&ty) {
+                if slean_data::util::recognizers::is_eq(&ty)
+                    || slean_data::util::recognizers::is_heq(&ty)
+                {
                     let acyclic = lean_obj::closure::Closure::from_monadic_fn::<
                         lean_types::monad::MetaFamily,
                     >(2, |_, _| Ok(lean_obj::Obj::boxed(0)));
@@ -1589,7 +1607,7 @@ pub fn discharge_eqn_thm_hypothesis_q(m: &mut MetaM<'_>, e: Expr) -> R<Option<Ex
         .with_custom_can_unfold_predicate_q(lean_types::Option::none())
         .with_keyed_config(keyed);
     m.with_meta_ctx(&ctx, |m| {
-        let g = lc::expr::mvar_id_bang(&mvar);
+        let g = slean_data::vocab::expr::mvar_id_bang(&mvar);
         match discharge_eqn_thm_hypothesis_go_q(m, g)? {
             None => Ok(Some(m.instantiate_mvars(mvar.clone()))),
             Some(_) => Ok(None),

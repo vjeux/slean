@@ -121,7 +121,7 @@ fn app_n(f: Expr, args: &[Expr]) -> Expr {
 }
 
 fn nat_lit(n: &Nat) -> Expr {
-    lc::expr::mk_nat_lit(n.clone())
+    slean_data::vocab::expr::mk_nat_lit(n.clone())
 }
 
 fn nat_usize(n: &Nat) -> usize {
@@ -162,7 +162,7 @@ fn prop() -> Expr {
 
 /// `mkExpectedPropHint p e`.
 fn hint(p: Expr, e: Expr) -> Expr {
-    lc::meta::app_builder::mk_expected_prop_hint(p, e)
+    slean_meta::app_builder::exports::mk_expected_prop_hint_e(p, e)
 }
 
 fn refl_true() -> Expr {
@@ -171,7 +171,7 @@ fn refl_true() -> Expr {
 
 /// `sortExprs es lt`: the sorted atoms and, for each original position, its new one.
 fn sort_exprs(es: &[Expr], lt: bool) -> (Vec<Expr>, Vec<usize>) {
-    let r = lc::util::sort_exprs::sort_exprs(LArray::from_vec(es.to_vec()), lt);
+    let r = slean_data::util::misc::sort_exprs(LArray::from_vec(es.to_vec()), lt);
     let sorted: Vec<Expr> = r.fst().iter().cloned().collect();
     // `sortExprs` returns the same objects, permuted: `perm[j]` is where `es[j]` went.
     let perm = es
@@ -247,15 +247,15 @@ pub mod util {
 
     /// `isNumeral e`.
     fn is_numeral(e: &Expr) -> bool {
-        if lc::expr::is_raw_nat_lit(e) {
+        if slean_data::vocab::expr::is_raw_nat_lit(e) {
             return true;
         }
         if let Some(a) = app_args(e, N_OF_NAT.get(), 3) {
-            return lc::expr::is_raw_nat_lit(&a[1]);
+            return slean_data::vocab::expr::is_raw_nat_lit(&a[1]);
         }
         if let Some(a) = app_args(e, N_NEG.get(), 3) {
             return match app_args(&a[2], N_OF_NAT.get(), 3) {
-                Some(b) => lc::expr::is_raw_nat_lit(&b[1]),
+                Some(b) => slean_data::vocab::expr::is_raw_nat_lit(&b[1]),
                 None => false,
             };
         }
@@ -392,14 +392,15 @@ pub mod nat {
         match e.view() {
             NExprView::Num { v } => nat_lit(v),
             NExprView::Var { i } => ctx.get(nat_usize(i)).cloned().unwrap_or_else(default_expr),
-            NExprView::Add { a, b } => {
-                lc::expr::mk_nat_add(linear_expr_to_arith(ctx, a), linear_expr_to_arith(ctx, b))
-            }
+            NExprView::Add { a, b } => slean_data::vocab::expr3::mk_nat_add(
+                linear_expr_to_arith(ctx, a),
+                linear_expr_to_arith(ctx, b),
+            ),
             NExprView::MulL { k, a } => {
-                lc::expr::mk_nat_mul(nat_lit(k), linear_expr_to_arith(ctx, a))
+                slean_data::vocab::expr3::mk_nat_mul(nat_lit(k), linear_expr_to_arith(ctx, a))
             }
             NExprView::MulR { a, k } => {
-                lc::expr::mk_nat_mul(linear_expr_to_arith(ctx, a), nat_lit(k))
+                slean_data::vocab::expr3::mk_nat_mul(linear_expr_to_arith(ctx, a), nat_lit(k))
             }
             _ => unreachable!("Nat.Internal.Linear.Expr has five constructors"),
         }
@@ -410,9 +411,9 @@ pub mod nat {
         let l = linear_expr_to_arith(ctx, c.lhs());
         let r = linear_expr_to_arith(ctx, c.rhs());
         if c.eq() {
-            lc::expr::mk_nat_eq(l, r)
+            slean_data::vocab::expr3::mk_nat_eq(l, r)
         } else {
-            lc::expr::mk_nat_le(l, r)
+            slean_data::vocab::expr3::mk_nat_le(l, r)
         }
     }
 
@@ -451,11 +452,14 @@ pub mod nat {
         };
         if let Some(a) = app_args_m(m, e, N_OF_NAT.get(), 3) {
             let (n, i) = (&a[1], &a[2]);
-            if lc::meta::nat_inst_testers::is_inst_of_nat_nat(m, i.clone())? {
+            if slean_meta::inst_testers::exports::nat_s_is_inst_of_nat_nat(m, i.clone())? {
                 return to_linear_expr_m(m, st, n);
             }
-            if lc::meta::basic::is_def_eq_i(m, i.clone(), lc::expr::mk_inst_of_nat_nat(n.clone()))?
-            {
+            if slean_meta::meta_basic::exports::is_def_eq_i(
+                m,
+                i.clone(),
+                slean_data::vocab::expr::mk_inst_of_nat_nat(n.clone()),
+            )? {
                 return to_linear_expr_m(m, st, n);
             }
             return as_var(m, st, e);
@@ -469,7 +473,7 @@ pub mod nat {
             return Ok(NExpr::add(x, y));
         }
         if let Some(a) = app_args_m(m, e, N_ADD.get(), 4) {
-            if lc::meta::nat_inst_testers::def_eq_is_inst_add_nat(m, a[1].clone())? {
+            if slean_meta::inst_testers::exports::nat_d_is_inst_add_nat(m, a[1].clone())? {
                 let x = to_linear_expr_m(m, st, &a[2])?;
                 let y = to_linear_expr_m(m, st, &a[3])?;
                 return Ok(NExpr::add(x, y));
@@ -477,7 +481,7 @@ pub mod nat {
             return as_var(m, st, e);
         }
         if let Some(a) = app_args_m(m, e, N_HADD.get(), 6) {
-            if lc::meta::nat_inst_testers::def_eq_is_inst_h_add_nat(m, a[3].clone())? {
+            if slean_meta::inst_testers::exports::nat_d_is_inst_h_add_nat(m, a[3].clone())? {
                 let x = to_linear_expr_m(m, st, &a[4])?;
                 let y = to_linear_expr_m(m, st, &a[5])?;
                 return Ok(NExpr::add(x, y));
@@ -488,13 +492,13 @@ pub mod nat {
             return mul(m, st, &a[0], &a[1]);
         }
         if let Some(a) = app_args_m(m, e, N_MUL.get(), 4) {
-            if lc::meta::nat_inst_testers::def_eq_is_inst_mul_nat(m, a[1].clone())? {
+            if slean_meta::inst_testers::exports::nat_d_is_inst_mul_nat(m, a[1].clone())? {
                 return mul(m, st, &a[2], &a[3]);
             }
             return as_var(m, st, e);
         }
         if let Some(a) = app_args_m(m, e, N_HMUL.get(), 6) {
-            if lc::meta::nat_inst_testers::def_eq_is_inst_h_mul_nat(m, a[3].clone())? {
+            if slean_meta::inst_testers::exports::nat_d_is_inst_h_mul_nat(m, a[3].clone())? {
                 return mul(m, st, &a[4], &a[5]);
             }
             return as_var(m, st, e);
@@ -524,7 +528,7 @@ pub mod nat {
             return Ok(mk(false, l, r));
         }
         if let Some(a) = app_args_m(m, e, N_LE.get(), 4) {
-            if !lc::meta::nat_inst_testers::def_eq_is_inst_le_nat(m, a[1].clone())? {
+            if !slean_meta::inst_testers::exports::nat_d_is_inst_l_e_nat(m, a[1].clone())? {
                 return Ok(None);
             }
             let l = to_linear_expr_m(m, st, &a[2])?;
@@ -532,7 +536,7 @@ pub mod nat {
             return Ok(mk(false, l, r));
         }
         if let Some(a) = app_args_m(m, e, N_LT.get(), 4) {
-            if !lc::meta::nat_inst_testers::def_eq_is_inst_lt_nat(m, a[1].clone())? {
+            if !slean_meta::inst_testers::exports::nat_d_is_inst_l_t_nat(m, a[1].clone())? {
                 return Ok(None);
             }
             let l = nlc::inc(to_linear_expr_m(m, st, &a[2])?);
@@ -540,7 +544,7 @@ pub mod nat {
             return Ok(mk(false, l, r));
         }
         if let Some(a) = app_args_m(m, e, N_GE.get(), 4) {
-            if !lc::meta::nat_inst_testers::def_eq_is_inst_le_nat(m, a[1].clone())? {
+            if !slean_meta::inst_testers::exports::nat_d_is_inst_l_e_nat(m, a[1].clone())? {
                 return Ok(None);
             }
             let l = to_linear_expr_m(m, st, &a[3])?;
@@ -548,7 +552,7 @@ pub mod nat {
             return Ok(mk(false, l, r));
         }
         if let Some(a) = app_args_m(m, e, N_GT.get(), 4) {
-            if !lc::meta::nat_inst_testers::def_eq_is_inst_lt_nat(m, a[1].clone())? {
+            if !slean_meta::inst_testers::exports::nat_d_is_inst_l_t_nat(m, a[1].clone())? {
                 return Ok(None);
             }
             let l = nlc::inc(to_linear_expr_m(m, st, &a[3])?);
@@ -612,7 +616,7 @@ pub mod nat {
                     refl_true(),
                 ],
             );
-            let h = hint(p, lc::expr::mk_prop_eq(lhs, r.clone()));
+            let h = hint(p, slean_data::vocab::expr3::mk_prop_eq(lhs, r.clone()));
             Ok(Some((r, h)))
         } else if nlc::is_valid(&c2) {
             let r = konst(N_TRUE.get());
@@ -624,7 +628,7 @@ pub mod nat {
                     refl_true(),
                 ],
             );
-            let h = hint(p, lc::expr::mk_prop_eq(lhs, r.clone()));
+            let h = hint(p, slean_data::vocab::expr3::mk_prop_eq(lhs, r.clone()));
             Ok(Some((r, h)))
         } else {
             let c2 = nlc::poly_cnstr_to_expr(c2);
@@ -639,7 +643,7 @@ pub mod nat {
                         refl_true(),
                     ],
                 );
-                let h = hint(p, lc::expr::mk_prop_eq(lhs, r.clone()));
+                let h = hint(p, slean_data::vocab::expr3::mk_prop_eq(lhs, r.clone()));
                 Ok(Some((r, h)))
             } else {
                 Ok(None)
@@ -649,13 +653,13 @@ pub mod nat {
 
     /// `simpCnstr? e`.
     pub fn simp_cnstr_q(m: &mut MetaM<'_>, e: &Expr) -> R<Option<(Expr, Expr)>> {
-        let Some(arg) = lc::util::recognizers::not_q(e).get().cloned() else {
+        let Some(arg) = slean_data::util::recognizers::not_q(e).get().cloned() else {
             return simp_cnstr_pos_q(m, e);
         };
         let mut e_new: Option<(Expr, Expr)> = None;
         let nat_le = |m: &mut MetaM<'_>, a: &Expr, b: &Expr| {
             let _ = m;
-            lc::expr::mk_nat_le(a.clone(), b.clone())
+            slean_data::vocab::expr3::mk_nat_le(a.clone(), b.clone())
         };
         let one = || nat_lit(&Nat::small(1));
         // `match_expr arg with` (a `do` element) and `let_expr Nat ← α | pure ()`.
@@ -663,7 +667,11 @@ pub mod nat {
             if app_args_m(m, &x[0], N_NAT.get(), 0).is_some() {
                 let (a, b) = (&x[2], &x[3]);
                 e_new = Some((
-                    nat_le(m, &lc::expr::mk_nat_add(b.clone(), one()), a),
+                    nat_le(
+                        m,
+                        &slean_data::vocab::expr3::mk_nat_add(b.clone(), one()),
+                        a,
+                    ),
                     app_n(konst(N_NAT_NOT_LE_EQ.get()), &[a.clone(), b.clone()]),
                 ));
             }
@@ -671,7 +679,11 @@ pub mod nat {
             if app_args_m(m, &x[0], N_NAT.get(), 0).is_some() {
                 let (a, b) = (&x[2], &x[3]);
                 e_new = Some((
-                    nat_le(m, &lc::expr::mk_nat_add(a.clone(), one()), b),
+                    nat_le(
+                        m,
+                        &slean_data::vocab::expr3::mk_nat_add(a.clone(), one()),
+                        b,
+                    ),
                     app_n(konst(N_NAT_NOT_GE_EQ.get()), &[a.clone(), b.clone()]),
                 ));
             }
@@ -746,7 +758,7 @@ pub mod nat {
         );
         let l = linear_expr_to_arith(&ctx, &e);
         let r = linear_expr_to_arith(&ctx, &e2);
-        let h = hint(p, lc::expr::mk_nat_eq(l, r.clone()));
+        let h = hint(p, slean_data::vocab::expr3::mk_nat_eq(l, r.clone()));
         Ok(Some((r, h)))
     }
 }
@@ -855,18 +867,20 @@ pub mod int {
         match e.view() {
             IExprView::Num { v } => int_to_expr(v),
             IExprView::Var { i } => ctx(i),
-            IExprView::Neg { a } => lc::expr::mk_int_neg(expr_denote_expr(ctx, a)),
-            IExprView::Add { a, b } => {
-                lc::expr::mk_int_add(expr_denote_expr(ctx, a), expr_denote_expr(ctx, b))
-            }
-            IExprView::Sub { a, b } => {
-                lc::expr::mk_int_sub(expr_denote_expr(ctx, a), expr_denote_expr(ctx, b))
-            }
+            IExprView::Neg { a } => slean_data::vocab::expr3::mk_int_neg(expr_denote_expr(ctx, a)),
+            IExprView::Add { a, b } => slean_data::vocab::expr3::mk_int_add(
+                expr_denote_expr(ctx, a),
+                expr_denote_expr(ctx, b),
+            ),
+            IExprView::Sub { a, b } => slean_data::vocab::expr3::mk_int_sub(
+                expr_denote_expr(ctx, a),
+                expr_denote_expr(ctx, b),
+            ),
             IExprView::MulL { k, a } => {
-                lc::expr::mk_int_mul(int_to_expr(k), expr_denote_expr(ctx, a))
+                slean_data::vocab::expr3::mk_int_mul(int_to_expr(k), expr_denote_expr(ctx, a))
             }
             IExprView::MulR { a, k } => {
-                lc::expr::mk_int_mul(expr_denote_expr(ctx, a), int_to_expr(k))
+                slean_data::vocab::expr3::mk_int_mul(expr_denote_expr(ctx, a), int_to_expr(k))
             }
             _ => unreachable!("Int.Internal.Linear.Expr has seven constructors"),
         }
@@ -878,7 +892,11 @@ pub mod int {
         match p.view() {
             IPolyView::Num { k } => int_to_expr(k),
             IPolyView::Add { k, v, p } if *k == int(1) => go(ctx, ctx(v), p),
-            IPolyView::Add { k, v, p } => go(ctx, lc::expr::mk_int_mul(int_to_expr(k), ctx(v)), p),
+            IPolyView::Add { k, v, p } => go(
+                ctx,
+                slean_data::vocab::expr3::mk_int_mul(int_to_expr(k), ctx(v)),
+                p,
+            ),
             _ => unreachable!("Int.Internal.Linear.Poly has two constructors"),
         }
     }
@@ -888,13 +906,16 @@ pub mod int {
         let go = poly_denote_expr_go;
         match p.view() {
             IPolyView::Num { k } if *k == int(0) => r,
-            IPolyView::Num { k } => lc::expr::mk_int_add(r, int_to_expr(k)),
+            IPolyView::Num { k } => slean_data::vocab::expr3::mk_int_add(r, int_to_expr(k)),
             IPolyView::Add { k, v, p } if *k == int(1) => {
-                go(ctx, lc::expr::mk_int_add(r, ctx(v)), p)
+                go(ctx, slean_data::vocab::expr3::mk_int_add(r, ctx(v)), p)
             }
             IPolyView::Add { k, v, p } => go(
                 ctx,
-                lc::expr::mk_int_add(r, lc::expr::mk_int_mul(int_to_expr(k), ctx(v))),
+                slean_data::vocab::expr3::mk_int_add(
+                    r,
+                    slean_data::vocab::expr3::mk_int_mul(int_to_expr(k), ctx(v)),
+                ),
                 p,
             ),
             _ => unreachable!("Int.Internal.Linear.Poly has two constructors"),
@@ -1073,7 +1094,7 @@ pub mod int {
         let Some(x) = app_args_m(m, e, N_DVD.get(), 4) else {
             return Ok(None);
         };
-        if !lc::meta::int_inst_testers::def_eq_is_inst_dvd_int(m, x[1].clone())? {
+        if !slean_meta::inst_testers::exports::int_d_is_inst_dvd_int(m, x[1].clone())? {
             return Ok(None);
         }
         let Some(k) = slean_meta::lit_values::get_int_value_q(m, &x[2])? else {
@@ -1309,14 +1330,17 @@ pub mod int {
         let Some((a, b, atoms)) = eq_cnstr_q(m, e)? else {
             return Ok(None);
         };
-        let e = lc::expr::mk_int_eq(
+        let e = slean_data::vocab::expr3::mk_int_eq(
             expr_denote_expr(&|x| atom(&atoms, x), &a),
             expr_denote_expr(&|x| atom(&atoms, x), &b),
         );
         let p = ilc::expr_norm(&IExpr::sub(a.clone(), b.clone()));
         let ctx = |m: &mut MetaM<'_>| to_context_expr(m, &atoms);
         let mk = |r: Expr, h: Expr, e: &Expr| {
-            Some((r.clone(), hint(h, lc::expr::mk_prop_eq(e.clone(), r))))
+            Some((
+                r.clone(),
+                hint(h, slean_data::vocab::expr3::mk_prop_eq(e.clone(), r)),
+            ))
         };
         if ilc::is_unsat_eq(&p) {
             let r = konst(N_FALSE.get());
@@ -1348,7 +1372,8 @@ pub mod int {
                     } if *k2 == int(-1)
                         && matches!(rest2.view(), IPolyView::Num { k } if *k == int(0)) =>
                     {
-                        let r = lc::expr::mk_int_eq(atom(&atoms, x), atom(&atoms, y));
+                        let r =
+                            slean_data::vocab::expr3::mk_int_eq(atom(&atoms, x), atom(&atoms, y));
                         if lc::expr::eqv(&r, &e) {
                             return Ok(None);
                         }
@@ -1367,7 +1392,8 @@ pub mod int {
                     }
                     IPolyView::Num { k } => {
                         let nk = k.neg();
-                        let r = lc::expr::mk_int_eq(atom(&atoms, x), int_to_expr(&nk));
+                        let r =
+                            slean_data::vocab::expr3::mk_int_eq(atom(&atoms, x), int_to_expr(&nk));
                         if lc::expr::eqv(&r, &e) {
                             return Ok(None);
                         }
@@ -1390,9 +1416,9 @@ pub mod int {
         }
         let k = gcd_coeffs_prime(&p);
         if k == Nat::small(1) {
-            let r = lc::expr::mk_int_eq(
+            let r = slean_data::vocab::expr3::mk_int_eq(
                 poly_denote_expr(&|x| atom(&atoms, x), &p),
-                lc::expr::mk_int_lit(&int(0)),
+                slean_data::vocab::expr3::mk_int_lit(&int(0)),
             );
             let h = app_n(
                 konst(N_IL_NORM_EQ.get()),
@@ -1409,9 +1435,9 @@ pub mod int {
         let ki = Int::of_nat(&k);
         if ilc::get_const(&p).emod(&ki) == int(0) {
             let p = ilc::div(&ki, p);
-            let r = lc::expr::mk_int_eq(
+            let r = slean_data::vocab::expr3::mk_int_eq(
                 poly_denote_expr(&|x| atom(&atoms, x), &p),
-                lc::expr::mk_int_lit(&int(0)),
+                slean_data::vocab::expr3::mk_int_lit(&int(0)),
             );
             let h = app_n(
                 konst(N_IL_NORM_EQ_COEFF.get()),
@@ -1446,18 +1472,22 @@ pub mod int {
         e: &Expr,
         check_if_modified: bool,
     ) -> R<Option<(Expr, Expr)>> {
-        let check_if_modified = lc::expr::is_app_of(e, N_LE.get()) && check_if_modified;
+        let check_if_modified =
+            slean_data::vocab::expr::is_app_of(e, N_LE.get()) && check_if_modified;
         let Some((a, b, atoms)) = le_cnstr_q(m, e)? else {
             return Ok(None);
         };
-        let e = lc::expr::mk_int_le(
+        let e = slean_data::vocab::expr3::mk_int_le(
             expr_denote_expr(&|x| atom(&atoms, x), &a),
             expr_denote_expr(&|x| atom(&atoms, x), &b),
         );
         let p = ilc::expr_norm(&IExpr::sub(a.clone(), b.clone()));
         let ctx = |m: &mut MetaM<'_>| to_context_expr(m, &atoms);
         let mk = |r: Expr, h: Expr, e: &Expr| {
-            Some((r.clone(), hint(h, lc::expr::mk_prop_eq(e.clone(), r))))
+            Some((
+                r.clone(),
+                hint(h, slean_data::vocab::expr3::mk_prop_eq(e.clone(), r)),
+            ))
         };
         if ilc::is_unsat_le(&p) {
             let r = konst(N_FALSE.get());
@@ -1480,9 +1510,9 @@ pub mod int {
         }
         let k = gcd_coeffs_prime(&p);
         if k == Nat::small(1) {
-            let r = lc::expr::mk_int_le(
+            let r = slean_data::vocab::expr3::mk_int_le(
                 poly_denote_expr(&|x| atom(&atoms, x), &p),
-                lc::expr::mk_int_lit(&int(0)),
+                slean_data::vocab::expr3::mk_int_lit(&int(0)),
             );
             let h = app_n(
                 konst(N_IL_NORM_LE.get()),
@@ -1499,9 +1529,9 @@ pub mod int {
         let ki = Int::of_nat(&k);
         let tight = ilc::get_const(&p).emod(&ki) != int(0);
         let p = ilc::div(&ki, p);
-        let r = lc::expr::mk_int_le(
+        let r = slean_data::vocab::expr3::mk_int_le(
             poly_denote_expr(&|x| atom(&atoms, x), &p),
-            lc::expr::mk_int_lit(&int(0)),
+            slean_data::vocab::expr3::mk_int_lit(&int(0)),
         );
         let thm = if tight {
             N_IL_NORM_LE_COEFF_TIGHT.get()
@@ -1524,16 +1554,19 @@ pub mod int {
 
     /// `simpRel? e`.
     pub fn simp_rel_q(m: &mut MetaM<'_>, e: &Expr) -> R<Option<(Expr, Expr)>> {
-        let Some(arg) = lc::util::recognizers::not_q(e).get().cloned() else {
+        let Some(arg) = slean_data::util::recognizers::not_q(e).get().cloned() else {
             return simp_le_q(m, e, true);
         };
-        let one = || lc::expr::mk_int_lit(&int(1));
+        let one = || slean_data::vocab::expr3::mk_int_lit(&int(1));
         let mut e_new: Option<(Expr, Expr)> = None;
         if let Some(x) = app_args_m(m, &arg, N_LE.get(), 4) {
             if app_args_m(m, &x[0], N_INT.get(), 0).is_some() {
                 let (lhs, rhs) = (&x[2], &x[3]);
                 e_new = Some((
-                    lc::expr::mk_int_le(lc::expr::mk_int_add(rhs.clone(), one()), lhs.clone()),
+                    slean_data::vocab::expr3::mk_int_le(
+                        slean_data::vocab::expr3::mk_int_add(rhs.clone(), one()),
+                        lhs.clone(),
+                    ),
                     app_n(konst(N_INT_NOT_LE_EQ.get()), &[lhs.clone(), rhs.clone()]),
                 ));
             }
@@ -1541,7 +1574,10 @@ pub mod int {
             if app_args_m(m, &x[0], N_INT.get(), 0).is_some() {
                 let (lhs, rhs) = (&x[2], &x[3]);
                 e_new = Some((
-                    lc::expr::mk_int_le(lc::expr::mk_int_add(lhs.clone(), one()), rhs.clone()),
+                    slean_data::vocab::expr3::mk_int_le(
+                        slean_data::vocab::expr3::mk_int_add(lhs.clone(), one()),
+                        rhs.clone(),
+                    ),
                     app_n(konst(N_INT_NOT_GE_EQ.get()), &[lhs.clone(), rhs.clone()]),
                 ));
             }
@@ -1549,7 +1585,7 @@ pub mod int {
             if app_args_m(m, &x[0], N_INT.get(), 0).is_some() {
                 let (lhs, rhs) = (&x[2], &x[3]);
                 e_new = Some((
-                    lc::expr::mk_int_le(rhs.clone(), lhs.clone()),
+                    slean_data::vocab::expr3::mk_int_le(rhs.clone(), lhs.clone()),
                     app_n(konst(N_INT_NOT_LT_EQ.get()), &[lhs.clone(), rhs.clone()]),
                 ));
             }
@@ -1557,7 +1593,7 @@ pub mod int {
             if app_args_m(m, &x[0], N_INT.get(), 0).is_some() {
                 let (lhs, rhs) = (&x[2], &x[3]);
                 e_new = Some((
-                    lc::expr::mk_int_le(lhs.clone(), rhs.clone()),
+                    slean_data::vocab::expr3::mk_int_le(lhs.clone(), rhs.clone()),
                     app_n(konst(N_INT_NOT_GT_EQ.get()), &[lhs.clone(), rhs.clone()]),
                 ));
             }
@@ -1586,8 +1622,10 @@ pub mod int {
         if d == int(0) {
             return Ok(None);
         }
-        let lhs =
-            lc::expr::mk_int_dvd(int_to_expr(&d), expr_denote_expr(&|x| atom(&atoms, x), &le));
+        let lhs = slean_data::vocab::expr3::mk_int_dvd(
+            int_to_expr(&d),
+            expr_denote_expr(&|x| atom(&atoms, x), &le),
+        );
         let p = ilc::expr_norm(&le);
         let g = ilc::gcd_coeffs(&p, d.clone());
         if ilc::get_const(&p).emod(&g) == int(0) {
@@ -1596,8 +1634,10 @@ pub mod int {
             if expr_beq(&le, &poly_to_expr(&p)) {
                 return Ok(None);
             }
-            let rhs =
-                lc::expr::mk_int_dvd(int_to_expr(&d2), poly_denote_expr(&|x| atom(&atoms, x), &p));
+            let rhs = slean_data::vocab::expr3::mk_int_dvd(
+                int_to_expr(&d2),
+                poly_denote_expr(&|x| atom(&atoms, x), &p),
+            );
             let h = if g == int(1) {
                 app_n(
                     konst(N_IL_NORM_DVD.get()),
@@ -1623,7 +1663,10 @@ pub mod int {
                     ],
                 )
             };
-            Ok(Some((rhs.clone(), hint(h, lc::expr::mk_prop_eq(lhs, rhs)))))
+            Ok(Some((
+                rhs.clone(),
+                hint(h, slean_data::vocab::expr3::mk_prop_eq(lhs, rhs)),
+            )))
         } else {
             let rhs = konst(N_FALSE.get());
             let h = app_n(
@@ -1635,7 +1678,10 @@ pub mod int {
                     refl_true(),
                 ],
             );
-            Ok(Some((rhs.clone(), hint(h, lc::expr::mk_prop_eq(lhs, rhs)))))
+            Ok(Some((
+                rhs.clone(),
+                hint(h, slean_data::vocab::expr3::mk_prop_eq(lhs, rhs)),
+            )))
         }
     }
 
@@ -1658,7 +1704,10 @@ pub mod int {
         );
         let l = expr_denote_expr(&|x| atom(&ctx, x), &e);
         let r = poly_denote_expr(&|x| atom(&ctx, x), &p);
-        Ok(Some((r.clone(), hint(h, lc::expr::mk_int_eq(l, r)))))
+        Ok(Some((
+            r.clone(),
+            hint(h, slean_data::vocab::expr3::mk_int_eq(l, r)),
+        )))
     }
 }
 

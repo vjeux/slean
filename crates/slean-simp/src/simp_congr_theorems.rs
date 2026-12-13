@@ -137,7 +137,7 @@ fn throw_error<T>(m: &mut MetaM<'_>, msg: MessageData) -> MetaResult<T> {
 }
 
 fn eq_or_iff(e: &Expr) -> Option<(Expr, Expr)> {
-    lc::util::recognizers::eq_or_iff_q(e)
+    slean_data::util::recognizers::eq_or_iff_q(e)
         .get()
         .map(|p| (p.fst().clone(), p.snd().clone()))
 }
@@ -164,7 +164,7 @@ pub fn mk_simp_congr_theorem(
             .fold(List::nil(), |l, n| List::cons(Level::param(n.clone()), l));
         let c = Expr::r#const(decl_name.clone(), us);
         let ct = m.infer_type(c)?;
-        let r = lc::meta::basic::forall_meta_telescope_reducing(m, ct, lean_types::Option::none(), 0)?;
+        let r = slean_meta::meta_telescope::exports::forall_meta_telescope_reducing(m, ct, lean_types::Option::none(), lean_types::lean::metavar_context::MetavarKind::from_repr(0))?;
         let xs: Vec<Expr> = r.fst().iter().cloned().collect();
         let bis: Vec<BinderInfo> = r.snd().fst().iter().map(|b| b.get()).collect();
         let ty = r.snd().snd().clone();

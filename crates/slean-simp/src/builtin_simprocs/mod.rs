@@ -85,11 +85,11 @@ fn match_expr(e: &Expr, c: &Name, n: usize) -> Option<Vec<Expr>> {
 }
 
 fn is_app_of_arity(e: &Expr, n: &Name, k: usize) -> bool {
-    lc::expr::is_app_of_arity(e, n, Nat::small(k))
+    slean_data::vocab::expr::is_app_of_arity(e, n, Nat::small(k))
 }
 
 fn app_fn_arg(e: &Expr) -> Expr {
-    lc::expr::app_arg_bang(&lc::expr::app_fn_bang(e))
+    slean_data::vocab::expr::app_arg_bang(&slean_data::vocab::expr::app_fn_bang(e))
 }
 
 /// The syntax of a `macro "<sym>" typeName:ident : command` declaring a family of simprocs

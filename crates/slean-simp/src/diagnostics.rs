@@ -30,17 +30,20 @@ slean_core::static_name! {
 fn origin_to_key(m: &mut MetaM<'_>, thm_id: &Origin) -> R<MessageData> {
     Ok(match thm_id.view() {
         OriginView::Decl { decl_name, .. } => {
-            if lc::environment::contains(m.env(), decl_name.clone(), false) {
-                m!(lc::message::of_const_name(decl_name.clone(), false))
+            if slean_env::environment::contains(m.env(), decl_name.clone(), false) {
+                m!(slean_data::vocab::message_format::of_const_name_port(
+                    decl_name.clone(),
+                    false
+                ))
             } else {
                 m!(
-                    lc::message::of_name(decl_name.clone()),
+                    slean_data::vocab::message::message_of_name(decl_name.clone()),
                     " (builtin simproc)"
                 )
             }
         }
         OriginView::Fvar { fvar_id } => m!(Expr::fvar(fvar_id.clone())),
-        _ => lc::message::of_name(crate::simp_theorems::origin_key(thm_id)),
+        _ => slean_data::vocab::message::message_of_name(crate::simp_theorems::origin_key(thm_id)),
     })
 }
 
@@ -52,7 +55,7 @@ fn collect_above_threshold(counters: &lean_obj::Obj, threshold: Nat) -> Vec<(Ori
     let lt = Closure::from_fn(2, |args| {
         let a = Origin::from_obj(args[0].clone());
         let b = Origin::from_obj(args[1].clone());
-        let r = lc::data::name::lt(
+        let r = slean_data::data::name::lt(
             &crate::simp_theorems::origin_key(&a),
             &crate::simp_theorems::origin_key(&b),
         );
