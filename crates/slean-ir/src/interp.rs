@@ -397,15 +397,18 @@ mod reuse_tests {
 }
 
 /// Runs (interpreted calls and loop iterations) of a function before it is compiled just in time
-/// (`SLEAN_JIT_THRESHOLD`, default 1024: a function compiled after fewer runs rarely runs long
-/// enough to win back its compilation, spec 015 FR12).
+/// (`SLEAN_JIT_THRESHOLD`, default 4096, spec 015 FR12). Tactic code (Mathlib's, interpreted)
+/// crosses 1024 runs in many short functions whose compilation is never won back: a Mathlib
+/// file of 8 tactics ran 5.2-5.3 G instructions at 1024, 4.88 G at 4096 (as without the JIT),
+/// while lean-bench core/interpreter's hot loops cost 12.56 G at 1024, 12.63 G at 4096, 12.94 G
+/// at 16384 (Dec 12, gate builds, same machine).
 fn jit_threshold() -> u32 {
     static T: OnceLock<u32> = OnceLock::new();
     *T.get_or_init(|| {
         std::env::var("SLEAN_JIT_THRESHOLD")
             .ok()
             .and_then(|s| s.parse().ok())
-            .unwrap_or(1024)
+            .unwrap_or(4096)
             .max(1)
     })
 }
