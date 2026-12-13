@@ -271,3 +271,90 @@ fn env_var_names() {
     assert!(!slean_rt::io::is_env_var_name(c""));
     assert!(!slean_rt::io::is_env_var_name(c"A=B"));
 }
+
+/// `IO.Process.SpawnArgs` with the standard streams inherited: `cmd args`, in `cwd` if given.
+unsafe fn spawn_args(
+    cmd: &str,
+    args: &[&str],
+    cwd: Option<&str>,
+) -> *mut slean_rt::lean::lean_object {
+    use slean_rt::lean::*;
+    use slean_rt::string::mk_string;
+    unsafe {
+        let stdio = lean_alloc_ctor(0, 0, 3);
+        for i in 0..3 {
+            lean_ctor_set_uint8(stdio, i, 1); // inherit
+        }
+        let mut arr = lean_alloc_array(0, args.len());
+        for a in args {
+            arr = lean_array_push(arr, mk_string(a));
+        }
+        let cwd = match cwd {
+            Some(d) => {
+                let o = lean_alloc_ctor(1, 1, 0);
+                lean_ctor_set(o, 0, mk_string(d));
+                o
+            }
+            None => lean_box(0),
+        };
+        let a = lean_alloc_ctor(0, 5, 2);
+        lean_ctor_set(a, 0, stdio);
+        lean_ctor_set(a, 1, mk_string(cmd));
+        lean_ctor_set(a, 2, arr);
+        lean_ctor_set(a, 3, cwd);
+        lean_ctor_set(a, 4, lean_alloc_array(0, 0));
+        lean_ctor_set_uint8(a, 5 * 8, 1); // inheritEnv
+        lean_ctor_set_uint8(a, 5 * 8 + 1, 0); // setsid
+        a
+    }
+}
+
+/// spec 036 FR3: under v4.37 (uv/process.cpp) a command that cannot start is `spawn`'s error, and so
+/// is a working directory that is not one, or a NUL byte in an argument; v4.36 started a child that
+/// exited with 255 after a message. A command that starts is waited for as before.
+#[test]
+fn spawn_reports_a_command_that_cannot_start() {
+    use slean_rt::lean::*;
+    unsafe {
+        let wait = |r: *mut lean_object| -> u32 {
+            let child = lean_io_result_get_value(r);
+            let w = slean_rt::process::lean_io_process_child_wait(lean_box(0), child);
+            let code = lean_unbox_uint32(lean_io_result_get_value(w));
+            lean_dec(w);
+            code
+        };
+        let r = slean_rt::process::lean_io_process_spawn(spawn_args("true", &[], None));
+        assert!(lean_io_result_is_ok(r));
+        assert_eq!(wait(r), 0);
+        lean_dec(r);
+        let missing = "/nonexistent/slean-no-such-command";
+        let r = slean_rt::process::lean_io_process_spawn(spawn_args(missing, &[], None));
+        if slean_version::LEAN_MINOR >= 37 {
+            assert!(!lean_io_result_is_ok(r), "the spawn's error");
+        } else {
+            assert!(lean_io_result_is_ok(r));
+            assert_eq!(wait(r), 255, "a child exiting with 255");
+        }
+        lean_dec(r);
+        let r = slean_rt::process::lean_io_process_spawn(spawn_args(
+            "true",
+            &[],
+            Some("/nonexistent/slean-no-such-dir"),
+        ));
+        if slean_version::LEAN_MINOR >= 37 {
+            assert!(
+                !lean_io_result_is_ok(r),
+                "the spawn's error, about the directory"
+            );
+        } else {
+            assert!(lean_io_result_is_ok(r));
+            assert_eq!(wait(r), 255);
+        }
+        lean_dec(r);
+        if slean_version::LEAN_MINOR >= 37 {
+            let r = slean_rt::process::lean_io_process_spawn(spawn_args("echo", &["a\0b"], None));
+            assert!(!lean_io_result_is_ok(r), "a NUL byte refused");
+            lean_dec(r);
+        }
+    }
+}
