@@ -349,27 +349,41 @@ impl<const OVERLAY: bool> Vk<'_, OVERLAY> {
         infer_only: bool,
     ) -> R<V> {
         let _ = e;
-        let mut args: smallvec::SmallVec<[ExprId; 16]> = smallvec::SmallVec::new();
-        // `n` is `e`'s node (an application): the walk reads only the nodes below it.
-        args.push(n.app_arg());
+        // The arguments, last first: up to `SPINE` in a fixed array (no bookkeeping per
+        // push), more in a vector. `n` is `e`'s node (an application): the walk reads only
+        // the nodes below it.
+        const SPINE: usize = 16;
+        let mut buf = [ExprId(0); SPINE];
+        let mut wide: Vec<ExprId> = Vec::new();
+        buf[0] = n.app_arg();
+        let mut k = 1;
         let mut f = n.app_fn();
         loop {
             let fnode = self.ex(f);
             if fnode.kind() != ExprKind::App {
                 break;
             }
-            args.push(fnode.app_arg());
+            if k < SPINE {
+                buf[k] = fnode.app_arg();
+            } else {
+                if k == SPINE {
+                    wide.extend_from_slice(&buf);
+                }
+                wide.push(fnode.app_arg());
+            }
+            k += 1;
             f = fnode.app_fn();
         }
-        args.reverse();
+        let rev: &[ExprId] = if k > SPINE { &wide } else { &buf[..k] };
+        let len = rev.len();
         let mut ft = self.infer(f, env, sub, infer_only)?;
         let mut i = 0;
-        while i < args.len() {
+        while i < len {
             let p = self.ensure_pi(ft)?;
             let pn = self.node(p);
             if pn.tag != Tag::Pi {
                 // The type of a lambda: its codomain is inferred, one argument at a time.
-                let a = args[i];
+                let a = rev[len - 1 - i];
                 let an = self.ex(a);
                 if !infer_only {
                     self.check_arg(a, &an, env, sub, V(pn.d))?;
@@ -395,7 +409,7 @@ impl<const OVERLAY: bool> Vk<'_, OVERLAY> {
             let mut tn = self.ex(ExprId(pn.a));
             let mut d = V(pn.d);
             loop {
-                let a = args[i];
+                let a = rev[len - 1 - i];
                 let an = self.ex(a);
                 if !infer_only {
                     self.check_arg(a, &an, env, sub, d)?;
@@ -409,7 +423,7 @@ impl<const OVERLAY: bool> Vk<'_, OVERLAY> {
                 };
                 tenv = self.push(tenv, x);
                 i += 1;
-                if i < args.len() && bn.kind() == ExprKind::Pi {
+                if i < len && bn.kind() == ExprKind::Pi {
                     tn = bn;
                     // The domain is needed only to check the next argument.
                     if !infer_only {
