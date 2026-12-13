@@ -31,11 +31,11 @@ Building Mathlib's `.olean` files takes hours, and `lake exe cache get` download
 
 | Req | Verification | Level |
 |---|---|---|
-| FR1 | TODO | unit |
-| FR2 | TODO | unit |
-| FR3 | TODO | unit |
-| FR4 | TODO | unit, integration |
-| FR5 | TODO | integration |
+| FR1 | `fetched_objects_are_verified_and_reused` | unit |
+| FR2 | `indexes_refuse_what_this_slean_cannot_read`; `objects_cover_imports_within_their_modules`; `indexes_are_fetched_and_checked` | unit |
+| FR3 | `channels_are_tagged_by_lean_format_and_layout`; TODO the publisher's refusal to replace an object | unit |
+| FR4 | `fetched_objects_are_verified_and_reused`; `interrupted_downloads_resume`; TODO lake's use, offline when nothing is to be built | unit, integration |
+| FR5 | `notes_go_to_the_named_log_only`; TODO lake's fallback to .olean files | unit, integration |
 | FR6 | TODO | unit |
 | FR7 | TODO | integration |
 

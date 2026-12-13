@@ -991,6 +991,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "slean-cdn"
+version = "0.0.0"
+dependencies = [
+ "blake3",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "slean-cli"
 version = "0.0.0"
 dependencies = [
