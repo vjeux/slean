@@ -869,6 +869,7 @@ pub unsafe fn save_image(
             // except a thunk of code the image cannot name (a Rust closure: spec 017 FR23's lazy
             // imported states, which restore the heartbeats they use)
             keep_lazy: exported_code,
+            replacements: Default::default(),
         };
         let pair = lean_alloc_ctor(0, 2, 0);
         lean_ctor_set(pair, 0, mk_string(fingerprint));

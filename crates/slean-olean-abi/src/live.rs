@@ -18,13 +18,49 @@ pub struct LiveGraph<'a> {
     /// only closures of exported Lean functions: a thunk of Rust code, such as a lazy imported
     /// extension state of spec 017 FR23, is evaluated when saved).
     pub keep_lazy: fn(usize) -> bool,
+    /// The replacements written for external objects (see [`Replacements`]).
+    pub replacements: &'a Replacements,
 }
 
-fn child(o: *mut lean_object) -> Child<usize> {
-    if lean_is_scalar(o) {
-        Child::Scalar(o as usize as u64)
-    } else {
-        Child::Obj(o as usize)
+/// The replacements of the external objects met so far (spec 003 FR15), by the external's
+/// address: made once per external, and held as long as the compactor that wrote them, whose
+/// table keys objects by address across the parts of a file.
+pub type Replacements =
+    std::cell::RefCell<rustc_hash::FxHashMap<usize, lean_obj::Shared<lean_obj::Obj>>>;
+
+impl LiveGraph<'_> {
+    /// The child at `o`, an external object with a replacement (`lean_obj::external`) being
+    /// that replacement, written in the external's place.
+    fn child(&self, o: *mut lean_object) -> Child<usize> {
+        if lean_is_scalar(o) {
+            return Child::Scalar(o as usize as u64);
+        }
+        // SAFETY: `o` is a live object reachable from the root being compacted (its header is
+        // readable).
+        if unsafe { lean_ptr_tag(o) } != LeanExternal {
+            return Child::Obj(o as usize);
+        }
+        self.replacement(o).unwrap_or(Child::Obj(o as usize))
+    }
+
+    /// The replacement of the external object `o`, if its value gives one.
+    fn replacement(&self, o: *mut lean_object) -> Option<Child<usize>> {
+        let mut reps = self.replacements.borrow_mut();
+        let r = match reps.entry(o as usize) {
+            std::collections::hash_map::Entry::Occupied(e) => e.into_mut(),
+            std::collections::hash_map::Entry::Vacant(e) => {
+                // SAFETY: `o` is a live object reachable from the root being compacted, alive
+                // for the call.
+                let r = unsafe { lean_obj::external::compact_as_raw(o) }?;
+                e.insert(lean_obj::Shared::new(r))
+            }
+        };
+        let r = r.get();
+        Some(if r.is_scalar() {
+            Child::Scalar(r.addr() as u64)
+        } else {
+            Child::Obj(r.addr())
+        })
     }
 }
 
@@ -44,7 +80,7 @@ impl ObjGraph for LiveGraph<'_> {
             Ok(match tag {
                 0..=LeanMaxCtorTag => {
                     let n = lean_ctor_num_objs(o);
-                    let fields = (0..n).map(|i| child(lean_ctor_get(o, i))).collect();
+                    let fields = (0..n).map(|i| self.child(lean_ctor_get(o, i))).collect();
                     let size = lean_object_byte_size(o);
                     let start = 8 + 8 * n as usize;
                     if size < start {
@@ -61,7 +97,7 @@ impl ObjGraph for LiveGraph<'_> {
                 LeanArray => {
                     let n = lean_array_size(o);
                     let p = lean_array_cptr(o);
-                    Node::Array((0..n).map(|i| child(*p.add(i))).collect())
+                    Node::Array((0..n).map(|i| self.child(*p.add(i))).collect())
                 }
                 LeanScalarArray => {
                     let elem = lean_sarray_elem_size(o);
@@ -93,23 +129,23 @@ impl ObjGraph for LiveGraph<'_> {
                         && lean_ptr_tag(c) == LeanClosure
                         && (self.keep_lazy)(lean_closure_fun(c) as usize)
                     {
-                        Node::LazyThunk(child(c))
+                        Node::LazyThunk(self.child(c))
                     } else {
-                        Node::Thunk(child(lean_thunk_get(o)))
+                        Node::Thunk(self.child(lean_thunk_get(o)))
                     }
                 }
-                LeanTask => Node::Task(child(lean_task_get(o))),
+                LeanTask => Node::Task(self.child(lean_task_get(o))),
                 LeanPromise => {
-                    Node::Promise(child((*lean_to_promise(o)).m_result as *mut lean_object))
+                    Node::Promise(self.child((*lean_to_promise(o)).m_result as *mut lean_object))
                 }
-                LeanRef => Node::Ref(child((*lean_to_ref(o)).m_value)),
+                LeanRef => Node::Ref(self.child((*lean_to_ref(o)).m_value)),
                 LeanClosure => {
                     let n = lean_closure_num_fixed(o);
                     let args = lean_closure_arg_cptr(o);
                     Node::Closure {
                         fun: lean_closure_fun(o) as usize as u64,
                         arity: lean_closure_arity(o) as u16,
-                        fixed: (0..n as usize).map(|i| child(*args.add(i))).collect(),
+                        fixed: (0..n as usize).map(|i| self.child(*args.add(i))).collect(),
                     }
                 }
                 LeanExternal => return Err(err("external objects cannot be compacted")),

@@ -249,7 +249,10 @@ pub(crate) const TIER1_BUDGETS: &[(&str, usize)] = &[
     // test-only reads.
     // +1 (Dec 12, runtime, Phase 2, coordinator-approved): `ArrayMut::as_mut_slice`, whose
     // `rotate_right` makes `ArrayMut::insert` one memmove (DiscrTree insertion at import).
-    ("lean-obj", 137),
+    // +7 (Dec 12, coordinator's OK, frontend's review): `lean_obj::external`, Rust values owned
+    // by external objects, one class per type, with the replacement a compactor writes in their
+    // place (spec 003 FR15).
+    ("lean-obj", 144),
     // Development-only instrumentation (sanitizer-coverage callbacks), not linked into slean.
     ("slean-coverage", 7),
     // perf-sat (Dec 12, coordinator's OK): CaDiCaL in process for bv_decide (spec 028 FR5): the
@@ -303,8 +306,10 @@ pub(crate) const TIER1_BUDGETS: &[(&str, usize)] = &[
     // (SAFETY.md tier 1: region mapping, object layouts), every block under a SAFETY comment or
     // its function's `# Safety` contract. +1 (Dec 12, coordinator's OK: AlreadyImported for Rust
     // callers); +1 (Dec 12, coordinator's OK: spec 017 FR22's object starts of a dependency
-    // validated in an earlier process, walked on demand).
-    ("slean-olean-abi", 60),
+    // validated in an earlier process, walked on demand). +2 (Dec 12, coordinator's OK, olean/db's):
+    // the compactor writes an external object as its value's replacement (an external child's tag
+    // read, `compact_as_raw`; spec 003 FR15).
+    ("slean-olean-abi", 62),
 ];
 
 /// Crates with `unsafe` not yet audited to the tier-1 standard (no SAFETY comment required yet),

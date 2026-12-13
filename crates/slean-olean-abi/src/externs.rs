@@ -27,6 +27,8 @@ pub struct SaveState {
     pub lazy_thunks: bool,
     /// Which of them may stay so ([`LiveGraph::keep_lazy`]).
     pub keep_lazy: fn(usize) -> bool,
+    /// The replacements written for external objects, held as long as the compactor.
+    pub replacements: crate::live::Replacements,
 }
 
 unsafe extern "C-unwind" fn finalize_state(p: *mut c_void) {
@@ -145,6 +147,7 @@ pub unsafe fn save_part(
         deps: &st.deps,
         lazy_thunks: st.lazy_thunks,
         keep_lazy: st.keep_lazy,
+        replacements: &st.replacements,
     };
     let mut out = header.to_bytes().to_vec();
     if !allow_closures {
@@ -205,6 +208,7 @@ pub unsafe fn new_state(
         libs: loaded_libs(),
         lazy_thunks: false,
         keep_lazy: |_| false,
+        replacements: Default::default(),
     }
 }
 

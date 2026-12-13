@@ -48,6 +48,7 @@ pub mod closure;
 pub mod containers;
 pub mod dynsym;
 pub mod except;
+pub mod external;
 pub mod ffi;
 pub mod graph;
 pub mod lean_h;

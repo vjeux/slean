@@ -420,6 +420,103 @@ fn fresh_objects_round_trip() {
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
+/// spec 003 FR15: an external object whose value gives a replacement is written as that
+/// replacement, once however often the graph reaches it (in a constructor and in an array here),
+/// and an external whose value gives none is refused.
+#[test]
+fn live_externals_compact_as_their_replacement() {
+    use lean_obj::Value;
+    use lean_obj::external::{ExternalClass, ExternalValue};
+    struct Replaced(u64);
+    impl ExternalValue for Replaced {
+        fn compact_as(&self) -> Option<lean_obj::Obj> {
+            Some(
+                lean_obj::Obj::new_ctor(
+                    2,
+                    [
+                        lean_obj::LString::new("replaced").into_obj(),
+                        lean_obj::Obj::boxed(self.0 as usize),
+                    ],
+                    0,
+                )
+                .finish(),
+            )
+        }
+    }
+    struct Opaque;
+    impl ExternalValue for Opaque {}
+    init();
+    let dir = temp_dir("external");
+    // SAFETY: builds objects with slean-rt and passes them through the externs.
+    unsafe {
+        let ext = lean_obj::ffi::into_raw(ExternalClass::<Replaced>::of().wrap(Replaced(5)));
+        lean_inc(ext);
+        let r = lean_alloc_ctor(0, 1, 0);
+        lean_ctor_set(r, 0, ext);
+        let root = mk_array(&[r, ext]);
+        lean_dec(r);
+        lean_dec(ext);
+        let key = mk_name("External.Module");
+        let deps = mk_array(&[]);
+        let f = dir.join("external.olean");
+        let fname = mk_str(f.to_str().unwrap());
+        let handle = io_value(lean_compacted_region_save(
+            fname,
+            key,
+            root,
+            deps,
+            lean_box(0),
+            0,
+            lean_box(0),
+        ))
+        .unwrap();
+        lean_dec(handle);
+        let pair = io_value(lean_compacted_region_read(fname, deps, lean_box(0))).unwrap();
+        let back = lean_ctor_get(pair, 0);
+        assert_eq!(lean_array_size(back), 2);
+        let in_ctor = lean_ctor_get(lean_array_get_core(back, 0), 0);
+        let in_array = lean_array_get_core(back, 1);
+        assert_eq!(in_ctor, in_array, "one replacement for the one external");
+        assert_eq!(lean_ptr_tag(in_array), 2);
+        assert_eq!(
+            CStr::from_ptr(lean_string_cstr(lean_ctor_get(in_array, 0)) as *const _)
+                .to_str()
+                .unwrap(),
+            "replaced"
+        );
+        assert_eq!(lean_ctor_get(in_array, 1), lean_box(5));
+        let region = lean_ctor_get(pair, 1);
+        lean_inc(region);
+        lean_dec(pair);
+        io_value(lean_compacted_region_free(region, lean_box(0))).unwrap();
+
+        let opaque = lean_obj::ffi::into_raw(ExternalClass::<Opaque>::of().wrap(Opaque));
+        let f2 = dir.join("opaque.olean");
+        let fname2 = mk_str(f2.to_str().unwrap());
+        let err = io_value(lean_compacted_region_save(
+            fname2,
+            key,
+            opaque,
+            deps,
+            lean_box(0),
+            0,
+            lean_box(0),
+        ))
+        .unwrap_err();
+        assert!(
+            err.contains("external objects cannot be compacted"),
+            "{err}"
+        );
+        lean_dec(opaque);
+        lean_dec(root);
+        lean_dec(fname);
+        lean_dec(fname2);
+        lean_dec(deps);
+        lean_dec(key);
+    }
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
 #[test]
 fn errors_are_leans() {
     init();
