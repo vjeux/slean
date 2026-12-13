@@ -360,11 +360,20 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             a.corpus = format!("lean-tests-smoke-{}", minor.minor_str());
         }
         if a.reference.is_none() {
+            // The version's first installed elan toolchain (v4.37.0, else v4.37.0-rc2 …).
             let home = std::env::var_os("HOME").unwrap_or_default();
-            let elan_tc = PathBuf::from(home).join(".elan/toolchains").join(format!(
-                "leanprover--lean4---v{}",
-                minor.default_version_str()
-            ));
+            let toolchains = PathBuf::from(home).join(".elan/toolchains");
+            let elan_tc = minor
+                .elan_toolchain_dirs()
+                .iter()
+                .map(|d| toolchains.join(d))
+                .find(|p| p.exists())
+                .unwrap_or_else(|| {
+                    toolchains.join(format!(
+                        "leanprover--lean4---v{}",
+                        minor.default_version_str()
+                    ))
+                });
             a.reference = Some(elan_tc);
             a.allow_other_reference = true;
         }
