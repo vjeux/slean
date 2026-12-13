@@ -550,12 +550,45 @@ pub fn get_norm_theorems(
 /// `Grind.getSimprocs`: the `seval` simprocs without `List.reduceReplicate` and `reduceCtorEq`,
 /// with grind's (match-discriminant, pre-match-condition, arithmetic, quantifier, equality,
 /// disjunction, `dite`, negation and reducible-unfolding simprocs) added in order.
+///
+/// The result depends on the environment only through `simprocSEvalExtension`'s state: every
+/// simproc added is an imported builtin whose procedure (`getSimprocFromDecl`) and keys
+/// (`getSimprocDeclKeys?`, the defining module's entries) the current module cannot change. So the
+/// last result is kept per thread with that state (by identity, the state kept alive) and returned
+/// while the environment's state is the same object: `[grind]` attributes and the normalizer call
+/// this once per theorem, and each rebuild re-inserted some 30 simprocs into their discrimination
+/// trees.
 pub fn get_simprocs(
     m: &mut MetaM<'_>,
 ) -> Res<lean_obj::LArray<lean_types::lean::meta::tactic::simp::types::Simprocs>> {
-    use lean_calls::lean::meta::tactic::simp::simproc::{
-        get_s_eval_simprocs, simprocs_add, simprocs_erase,
-    };
+    use lean_calls::lean::meta::tactic::simp::simproc::get_s_eval_simprocs;
+    type Procs = lean_obj::LArray<lean_types::lean::meta::tactic::simp::types::Simprocs>;
+    type Seval = lean_types::lean::meta::tactic::simp::types::Simprocs;
+    thread_local! {
+        static LAST: std::cell::RefCell<Option<(Seval, Procs)>> =
+            const { std::cell::RefCell::new(None) };
+    }
+    let seval = get_s_eval_simprocs(m.inner_mut())?;
+    let hit = LAST.with(|c| {
+        c.borrow().as_ref().and_then(|(k, v)| {
+            (lean_obj::Value::as_obj(k).addr() == lean_obj::Value::as_obj(&seval).addr())
+                .then(|| v.clone())
+        })
+    });
+    if let Some(v) = hit {
+        return Ok(v);
+    }
+    let v = build_simprocs(m, seval.clone())?;
+    LAST.with(|c| *c.borrow_mut() = Some((seval, v.clone())));
+    Ok(v)
+}
+
+/// `Grind.getSimprocs`'s construction from the `seval` simprocs.
+fn build_simprocs(
+    m: &mut MetaM<'_>,
+    s: lean_types::lean::meta::tactic::simp::types::Simprocs,
+) -> Res<lean_obj::LArray<lean_types::lean::meta::tactic::simp::types::Simprocs>> {
+    use lean_calls::lean::meta::tactic::simp::simproc::{simprocs_add, simprocs_erase};
     let nm = |parts: &[&str]| {
         parts.iter().fold(Name::anonymous(), |p, s| {
             Name::str(p, lean_obj::LString::new(s))
@@ -563,7 +596,6 @@ pub fn get_simprocs(
     };
     let g = |n: &str| nm(&["Lean", "Meta", "Grind", n]);
     let core = m.inner_mut();
-    let s = get_s_eval_simprocs(core)?;
     let s = simprocs_erase(s, nm(&["List", "reduceReplicate"]));
     let s = simprocs_erase(s, nm(&["reduceCtorEq"]));
     let s = simprocs_add(core, s, g("reduceCtorEqCheap"), true)?;
