@@ -76,6 +76,18 @@ impl<'a> Local<'a> {
         self.exprs.len()
     }
 
+    /// Whether no object has been added locally (every one interned was the base's).
+    pub fn is_empty(&self) -> bool {
+        self.names.is_empty()
+            && self.strs.is_empty()
+            && self.levels.is_empty()
+            && self.lists.is_empty()
+            && self.exprs.is_empty()
+            && self.nats.is_empty()
+            && self.mdatas.is_empty()
+            && self.syntaxes.is_empty()
+    }
+
     /// An estimate of the heap bytes held by local objects.
     pub fn local_bytes(&self) -> usize {
         self.exprs.capacity() * std::mem::size_of::<ExprNode>()

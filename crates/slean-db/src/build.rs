@@ -37,6 +37,8 @@ pub struct BuildStats {
     pub open_closure: Duration,
     pub decode_interfaces: Duration,
     pub freeze: Duration,
+    /// The store renumbered canonically and phase 1 run again against it.
+    pub renumber: Duration,
     pub fingerprints: Duration,
     pub encode_proofs: Duration,
     pub assemble: Duration,
@@ -243,196 +245,50 @@ pub fn build_with(search: &SearchPath, roots: &[ModName], opts: BuildOptions) ->
         })
         .unwrap_or_default();
 
-    // Phase 1: every module's interface terms into one shared store.
+    // Phase 1: every module's interface terms into one shared store (the records made here are
+    // made again below, against the renumbered store).
     let t = Instant::now();
     let store = Store::new();
-    let outs: Vec<ModOut> = closure
+    let first: Vec<ModOut> = closure
         .par_iter()
-        .map_init(
-            || store.builder(),
-            |b, m| -> Result<ModOut> {
-                let img = &m.image;
-                let mut sink = TermsSink(b);
-                let mut dec = slean_olean::decode::Decoder::new(img, &mut sink);
-                let mut consts = Vec::with_capacity(m.data.constants.len());
-                let mut index: FxHashMap<u64, usize> = FxHashMap::default();
-                let single = img.parts().len() == 1;
-                for &c in &m.data.constants {
-                    let (ci, proof) = dec
-                        .constant_opts(c, false)
-                        .map_err(|e| e.in_file(&m.path))?;
-                    let v = if single {
-                        vis::PRIVATE | vis::EXPORTED
-                    } else {
-                        vis::PRIVATE
-                    };
-                    index.insert(c.0, consts.len());
-                    consts.push((ci, proof, v));
-                }
-                if !single {
-                    let public = ModuleData::read(img, img.parts()[0].root())
-                        .map_err(|e| e.in_file(&m.path))?;
-                    for &c in &public.constants {
-                        match index.get(&c.0) {
-                            Some(&i) => consts[i].2 |= vis::EXPORTED,
-                            None => {
-                                let (ci, proof) = dec
-                                    .constant_opts(c, false)
-                                    .map_err(|e| e.in_file(&m.path))?;
-                                consts.push((ci, proof, vis::EXPORTED));
-                            }
-                        }
-                    }
-                }
-                // Instances and default instances (the private part's entries, a superset).
-                let mut insts = Vec::new();
-                if let Some(arr) = m.data.entries_of(img, "Lean.Meta.instanceExtension")? {
-                    let exported = exported_entries(m, "Lean.Meta.instanceExtension")?;
-                    let items: Vec<Ptr> = img.array(arr)?.collect();
-                    for (i, p) in items.into_iter().enumerate() {
-                        let e = dec
-                            .scoped_entry(p, |d, x| d.instance_entry(x))
-                            .map_err(|e| e.in_file(&m.path))?;
-                        let (scoped, ie) = match e {
-                            Scoped::Global(ie) => (NONE, ie),
-                            Scoped::Scoped(ns, ie) => (ns.0, ie),
-                        };
-                        if ie.keys.is_empty() {
-                            return Err(Error::Corrupt(format!(
-                                "{}: instance entry without keys",
-                                m.path.display()
-                            )));
-                        }
-                        let keys = ie
-                            .keys
-                            .iter()
-                            .map(|k| key_rec(&mut *dec.sink.0, k))
-                            .collect::<Result<Vec<_>>>()?;
-                        let synth = ie
-                            .synth_order
-                            .iter()
-                            .map(|&x| small(x, "synthOrder"))
-                            .collect::<Result<Vec<_>>>()?;
-                        let v = match &exported {
-                            None => vis::PRIVATE | vis::EXPORTED,
-                            Some(s) if s.contains(&p.0) => vis::PRIVATE | vis::EXPORTED,
-                            Some(_) => vis::PRIVATE,
-                        };
-                        let rec = InstRec {
-                            index: i as u32,
-                            val: ie.val.0,
-                            priority: small(ie.priority, "instance priority")?,
-                            global_name: ie.global_name.map_or(NONE, |n| n.0),
-                            scoped,
-                            attr_kind: ie.attr_kind,
-                            vis: v,
-                            ..InstRec::default()
-                        };
-                        insts.push((rec, keys, synth));
-                    }
-                }
-                let mut defaults = Vec::new();
-                if let Some(arr) = m
-                    .data
-                    .entries_of(img, "Lean.Meta.defaultInstanceExtension")?
-                {
-                    let exported = exported_entries(m, "Lean.Meta.defaultInstanceExtension")?;
-                    let items: Vec<Ptr> = img.array(arr)?.collect();
-                    for (i, p) in items.into_iter().enumerate() {
-                        let e = dec
-                            .default_instance_entry(p)
-                            .map_err(|e| e.in_file(&m.path))?;
-                        let v = match &exported {
-                            None => vis::PRIVATE | vis::EXPORTED,
-                            Some(s) if s.contains(&p.0) => vis::PRIVATE | vis::EXPORTED,
-                            Some(_) => vis::PRIVATE,
-                        };
-                        defaults.push(DefaultRec {
-                            module: 0,
-                            index: i as u32,
-                            class_name: e.class_name.0,
-                            instance_name: e.instance_name.0,
-                            priority: small(e.priority, "default instance priority")?,
-                            vis: u32::from(v),
-                        });
-                    }
-                }
-                // Simp sets: extensions whose entries all decode as scoped `SimpEntry`s (kept only if
-                // they do in every module, decided after this pass).
-                let mut simps = Vec::new();
-                let mut not_simp = Vec::new();
-                for &(ename, arr) in &m.data.entries {
-                    if img.name_is(ename, "Lean.Meta.instanceExtension")?
-                        || img.name_is(ename, "Lean.Meta.defaultInstanceExtension")?
-                    {
-                        continue;
-                    }
-                    let ext = dec.name(ename)?;
-                    let items: Vec<Ptr> = img.array(arr)?.collect();
-                    let mut decoded = Vec::with_capacity(items.len());
-                    for (i, p) in items.into_iter().enumerate() {
-                        match dec.scoped_entry(p, |d, x| d.simp_entry(x)) {
-                            Ok(e) => decoded.push((i, e)),
-                            Err(_) => break,
-                        }
-                    }
-                    if decoded.len() == img.obj(arr)?.array_len()? {
-                        let recs = decoded
-                            .into_iter()
-                            .map(|(i, e)| simp_rec(&mut *dec.sink.0, i, e))
-                            .collect::<Result<Vec<_>>>()
-                            .map_err(|e| Error::Corrupt(format!("{}: {e}", m.path.display())))?;
-                        simps.push((ext, recs));
-                    } else {
-                        not_simp.push(ext);
-                    }
-                }
-                // Fingerprints of every entry of every extension.
-                let mut ext_fps = Vec::new();
-                let mut memo = FxHashMap::default();
-                for &(ename, arr) in &m.data.entries {
-                    let ext = dec.name(ename)?;
-                    let fps = img
-                        .array(arr)?
-                        .map(|p| crate::fp::object_fp(img, p, &mut memo))
-                        .collect::<Result<Vec<_>>>()
-                        .map_err(|e| Error::Corrupt(format!("{}: {e}", m.path.display())))?;
-                    ext_fps.push((ext, fps));
-                }
-                drop(dec);
-                let mut name = NameId::ANONYMOUS;
-                for c in &m.name {
-                    name = b.mk_name_str(name, c);
-                }
-                let imports = imports_of(img, &m.data)?
-                    .into_iter()
-                    .zip(&m.data.imports)
-                    .map(|(n, i)| {
-                        let f = u8::from(i.import_all)
-                            | u8::from(i.is_exported) << 1
-                            | u8::from(i.is_meta) << 2;
-                        (n, f)
-                    })
-                    .collect();
-                Ok(ModOut {
-                    name,
-                    is_module: m.data.is_module,
-                    imports,
-                    consts,
-                    insts,
-                    defaults,
-                    simps,
-                    not_simp,
-                    ext_fps,
-                })
-            },
-        )
+        .map_init(|| store.builder(), |b, m| decode_module(b, m))
         .collect::<Result<_>>()?;
+    drop(first);
     stats.decode_interfaces = t.elapsed();
 
     let t = Instant::now();
     let frozen = store.freeze();
     stats.freeze = t.elapsed();
+
+    // Reproducible databases: the builders above handed out term ids in blocks, in the order their
+    // threads ran, so the store is renumbered in an order that depends only on its contents
+    // (slean-term's canonical order, through its compact form), and phase 1 runs again against
+    // it (every term found, none added), so that the records hold the canonical ids.
+    let t = Instant::now();
+    let frozen = {
+        let order = frozen.canonical_order();
+        let bytes =
+            slean_term::compact_to_bytes(&frozen.to_compact_in(&order)).map_err(Error::Corrupt)?;
+        drop(frozen);
+        slean_term::Frozen::open_mapped(std::sync::Arc::new(bytes)).map_err(Error::Corrupt)?
+    };
+    let outs: Vec<ModOut> = closure
+        .par_iter()
+        .map_init(
+            || frozen.local(),
+            |local, m| -> Result<ModOut> {
+                let out = decode_module(&mut *local, m)?;
+                if !local.is_empty() {
+                    return Err(Error::Corrupt(format!(
+                        "{}: a term missing from the renumbered store",
+                        m.path.display()
+                    )));
+                }
+                Ok(out)
+            },
+        )
+        .collect::<Result<_>>()?;
+    stats.renumber = t.elapsed();
 
     let t = Instant::now();
     let fps = crate::fp::OwnedFpTables::build(&frozen);
@@ -1002,4 +858,182 @@ fn encode_const(ci: &CI, module: u32, value: u32, v: u8, extra: &mut Vec<u32>) -
         }
     }
     Ok(rec)
+}
+
+/// Phase 1 of [`build_with`] for one module: its constants, instance and simp entries and extension
+/// fingerprints, their terms interned through `b`.
+fn decode_module<T: TermsMut>(b: &mut T, m: &ClosureModule) -> Result<ModOut> {
+    let img = &m.image;
+    let mut sink = TermsSink(b);
+    let mut dec = slean_olean::decode::Decoder::new(img, &mut sink);
+    let mut consts = Vec::with_capacity(m.data.constants.len());
+    let mut index: FxHashMap<u64, usize> = FxHashMap::default();
+    let single = img.parts().len() == 1;
+    for &c in &m.data.constants {
+        let (ci, proof) = dec
+            .constant_opts(c, false)
+            .map_err(|e| e.in_file(&m.path))?;
+        let v = if single {
+            vis::PRIVATE | vis::EXPORTED
+        } else {
+            vis::PRIVATE
+        };
+        index.insert(c.0, consts.len());
+        consts.push((ci, proof, v));
+    }
+    if !single {
+        let public =
+            ModuleData::read(img, img.parts()[0].root()).map_err(|e| e.in_file(&m.path))?;
+        for &c in &public.constants {
+            match index.get(&c.0) {
+                Some(&i) => consts[i].2 |= vis::EXPORTED,
+                None => {
+                    let (ci, proof) = dec
+                        .constant_opts(c, false)
+                        .map_err(|e| e.in_file(&m.path))?;
+                    consts.push((ci, proof, vis::EXPORTED));
+                }
+            }
+        }
+    }
+    // Instances and default instances (the private part's entries, a superset).
+    let mut insts = Vec::new();
+    if let Some(arr) = m.data.entries_of(img, "Lean.Meta.instanceExtension")? {
+        let exported = exported_entries(m, "Lean.Meta.instanceExtension")?;
+        let items: Vec<Ptr> = img.array(arr)?.collect();
+        for (i, p) in items.into_iter().enumerate() {
+            let e = dec
+                .scoped_entry(p, |d, x| d.instance_entry(x))
+                .map_err(|e| e.in_file(&m.path))?;
+            let (scoped, ie) = match e {
+                Scoped::Global(ie) => (NONE, ie),
+                Scoped::Scoped(ns, ie) => (ns.0, ie),
+            };
+            if ie.keys.is_empty() {
+                return Err(Error::Corrupt(format!(
+                    "{}: instance entry without keys",
+                    m.path.display()
+                )));
+            }
+            let keys = ie
+                .keys
+                .iter()
+                .map(|k| key_rec(&mut *dec.sink.0, k))
+                .collect::<Result<Vec<_>>>()?;
+            let synth = ie
+                .synth_order
+                .iter()
+                .map(|&x| small(x, "synthOrder"))
+                .collect::<Result<Vec<_>>>()?;
+            let v = match &exported {
+                None => vis::PRIVATE | vis::EXPORTED,
+                Some(s) if s.contains(&p.0) => vis::PRIVATE | vis::EXPORTED,
+                Some(_) => vis::PRIVATE,
+            };
+            let rec = InstRec {
+                index: i as u32,
+                val: ie.val.0,
+                priority: small(ie.priority, "instance priority")?,
+                global_name: ie.global_name.map_or(NONE, |n| n.0),
+                scoped,
+                attr_kind: ie.attr_kind,
+                vis: v,
+                ..InstRec::default()
+            };
+            insts.push((rec, keys, synth));
+        }
+    }
+    let mut defaults = Vec::new();
+    if let Some(arr) = m
+        .data
+        .entries_of(img, "Lean.Meta.defaultInstanceExtension")?
+    {
+        let exported = exported_entries(m, "Lean.Meta.defaultInstanceExtension")?;
+        let items: Vec<Ptr> = img.array(arr)?.collect();
+        for (i, p) in items.into_iter().enumerate() {
+            let e = dec
+                .default_instance_entry(p)
+                .map_err(|e| e.in_file(&m.path))?;
+            let v = match &exported {
+                None => vis::PRIVATE | vis::EXPORTED,
+                Some(s) if s.contains(&p.0) => vis::PRIVATE | vis::EXPORTED,
+                Some(_) => vis::PRIVATE,
+            };
+            defaults.push(DefaultRec {
+                module: 0,
+                index: i as u32,
+                class_name: e.class_name.0,
+                instance_name: e.instance_name.0,
+                priority: small(e.priority, "default instance priority")?,
+                vis: u32::from(v),
+            });
+        }
+    }
+    // Simp sets: extensions whose entries all decode as scoped `SimpEntry`s (kept only if
+    // they do in every module, decided after this pass).
+    let mut simps = Vec::new();
+    let mut not_simp = Vec::new();
+    for &(ename, arr) in &m.data.entries {
+        if img.name_is(ename, "Lean.Meta.instanceExtension")?
+            || img.name_is(ename, "Lean.Meta.defaultInstanceExtension")?
+        {
+            continue;
+        }
+        let ext = dec.name(ename)?;
+        let items: Vec<Ptr> = img.array(arr)?.collect();
+        let mut decoded = Vec::with_capacity(items.len());
+        for (i, p) in items.into_iter().enumerate() {
+            match dec.scoped_entry(p, |d, x| d.simp_entry(x)) {
+                Ok(e) => decoded.push((i, e)),
+                Err(_) => break,
+            }
+        }
+        if decoded.len() == img.obj(arr)?.array_len()? {
+            let recs = decoded
+                .into_iter()
+                .map(|(i, e)| simp_rec(&mut *dec.sink.0, i, e))
+                .collect::<Result<Vec<_>>>()
+                .map_err(|e| Error::Corrupt(format!("{}: {e}", m.path.display())))?;
+            simps.push((ext, recs));
+        } else {
+            not_simp.push(ext);
+        }
+    }
+    // Fingerprints of every entry of every extension.
+    let mut ext_fps = Vec::new();
+    let mut memo = FxHashMap::default();
+    for &(ename, arr) in &m.data.entries {
+        let ext = dec.name(ename)?;
+        let fps = img
+            .array(arr)?
+            .map(|p| crate::fp::object_fp(img, p, &mut memo))
+            .collect::<Result<Vec<_>>>()
+            .map_err(|e| Error::Corrupt(format!("{}: {e}", m.path.display())))?;
+        ext_fps.push((ext, fps));
+    }
+    drop(dec);
+    let mut name = NameId::ANONYMOUS;
+    for c in &m.name {
+        name = b.mk_name_str(name, c);
+    }
+    let imports = imports_of(img, &m.data)?
+        .into_iter()
+        .zip(&m.data.imports)
+        .map(|(n, i)| {
+            let f =
+                u8::from(i.import_all) | u8::from(i.is_exported) << 1 | u8::from(i.is_meta) << 2;
+            (n, f)
+        })
+        .collect();
+    Ok(ModOut {
+        name,
+        is_module: m.data.is_module,
+        imports,
+        consts,
+        insts,
+        defaults,
+        simps,
+        not_simp,
+        ext_fps,
+    })
 }

@@ -109,8 +109,14 @@ fn cmd_build(args: &[String]) -> slean_db::Result<()> {
         t.elapsed()
     );
     println!(
-        "  open closure {:.2?}, decode interfaces {:.2?}, freeze {:.2?}, fingerprints {:.2?}, encode proofs {:.2?}, assemble {:.2?}",
-        s.open_closure, s.decode_interfaces, s.freeze, s.fingerprints, s.encode_proofs, s.assemble
+        "  open closure {:.2?}, decode interfaces {:.2?}, freeze {:.2?}, renumber {:.2?}, fingerprints {:.2?}, encode proofs {:.2?}, assemble {:.2?}",
+        s.open_closure,
+        s.decode_interfaces,
+        s.freeze,
+        s.renumber,
+        s.fingerprints,
+        s.encode_proofs,
+        s.assemble
     );
     Ok(())
 }

@@ -16,6 +16,7 @@ use crate::mapped::{
     S_NATS, S_STR_ARENA, S_STR_ENTRIES, S_SYNTAXES, SECTIONS, assemble, boxed_sections,
     index_section, list_hole, padded, put_u32, put_u64, put_var, read_boxed, str_hole,
 };
+use crate::mdata::{DataValue, NatValue, Preresolved, SourceInfo, Substring, SyntaxNode};
 use crate::node::*;
 use crate::store::{
     Frozen, K_EXPR, K_LEVEL, K_LIST, K_MDATA, K_NAME, K_NAT, K_STR, K_SYNTAX, KINDS,
@@ -1088,6 +1089,61 @@ mod tests {
         store.freeze()
     }
 
+    /// The objects of [`sample`] interned in another order, by other builders.
+    fn sample_reordered() -> Frozen {
+        let store = Store::new();
+        let mut b1 = store.builder();
+        let mut b2 = store.builder();
+        let big = b1.mk_nat_lit(&(num_bigint::BigUint::from(1u8) << 100));
+        let lit = b2.mk_str_lit("hé");
+        let x = b1.mk_name_from_dotted("x.y");
+        let m = b1.intern_mdata(crate::KVMap(vec![(x, crate::DataValue::Bool(true))]));
+        let v0 = b2.mk_bvar(0);
+        let v1 = b2.mk_bvar(1);
+        let app = b2.mk_app(v1, v0);
+        let small = b2.mk_nat_small(7);
+        let u = b2.mk_name_from_dotted("u");
+        let pu = b1.mk_param(u);
+        let ls = b1.intern_levels(&[pu, pu]);
+        let c = b1.mk_const(u, ls);
+        let l = b1.mk_let(x, c, lit, app, true);
+        let p = b2.mk_proj(u, 2, l);
+        let z = b1.mk_name_num(x, 3);
+        let s = b2.mk_sort(pu);
+        let lam = b1.mk_lam(z, s, app, BinderInfo::InstImplicit);
+        let pi = b2.mk_pi(x, s, lam, BinderInfo::Implicit);
+        let md = b2.mk_mdata(m, pi);
+        let _ = (big, small, p, md);
+        drop((b1, b2));
+        store.freeze()
+    }
+
+    /// spec 018 FR11 (a database built twice is the same file): two stores holding the same objects,
+    /// interned in other orders by other builders, renumber to the same compact form
+    /// ([`Frozen::canonical_order`] depends only on contents); the renumbered store opens and
+    /// validates, and is its own canonical form.
+    #[test]
+    fn stores_with_the_same_objects_renumber_alike() {
+        let (f, g) = (sample(), sample_reordered());
+        assert_ne!(
+            f.to_compact(),
+            g.to_compact(),
+            "the two stores number their objects differently"
+        );
+        let cf = f.to_compact_in(&f.canonical_order());
+        let cg = g.to_compact_in(&g.canonical_order());
+        assert_eq!(cf, cg);
+        let back = compact_to_bytes(&cf).unwrap();
+        let mapped = Frozen::open_mapped(std::sync::Arc::new(back)).unwrap();
+        mapped.validate().unwrap();
+        assert_eq!(mapped.to_compact_in(&mapped.canonical_order()), cf);
+        assert_eq!(
+            mapped.to_compact(),
+            cf,
+            "the canonical numbering, unused slots left out"
+        );
+    }
+
     /// spec 018 FR11: a store's compact form unpacks to the store file `to_bytes` writes (every
     /// section the same, ids and unused slots kept), and is smaller; the sample has an expression
     /// whose child has a larger id (built after it is read).
@@ -1152,4 +1208,770 @@ mod tests {
         s[app + 1] = 0x7e;
         assert!(compact_to_bytes(&bad).is_err());
     }
+}
+
+/// A total order on a store's objects of each kind that depends only on their contents: their
+/// stored hashes, then their structure, children compared the same way (so that two stores holding
+/// the same objects order them alike, whatever ids interning handed out). Objects are hash-consed,
+/// so two different ids always compare unequal.
+struct Canon<'a> {
+    d: &'a crate::store::Data,
+}
+
+fn name_tag(v: &NameView) -> u8 {
+    match v {
+        NameView::Anonymous => 0,
+        NameView::Str(..) => 1,
+        NameView::Num(..) => 2,
+    }
+}
+
+fn level_tag(v: &LevelView) -> u8 {
+    match v {
+        LevelView::Zero => 0,
+        LevelView::Succ(_) => 1,
+        LevelView::Max(..) => 2,
+        LevelView::IMax(..) => 3,
+        LevelView::Param(_) => 4,
+        LevelView::MVar(_) => 5,
+    }
+}
+
+fn expr_tag(v: &ExprView) -> u8 {
+    match v {
+        ExprView::BVar(_) => E_BVAR,
+        ExprView::FVar(_) => E_FVAR,
+        ExprView::MVar(_) => E_MVAR,
+        ExprView::Sort(_) => E_SORT,
+        ExprView::Const(..) => E_CONST,
+        ExprView::App(..) => E_APP,
+        ExprView::Lam(..) => E_LAM,
+        ExprView::Pi(..) => E_PI,
+        ExprView::Let(..) => E_LET,
+        ExprView::NatSmall(_) => E_NAT_SMALL,
+        ExprView::NatBig(_) => E_NAT_BIG,
+        ExprView::Str(_) => E_STR,
+        ExprView::MData(..) => E_MDATA,
+        ExprView::Proj(..) => E_PROJ,
+    }
+}
+
+impl Canon<'_> {
+    fn str(&self, a: u32, b: u32) -> std::cmp::Ordering {
+        if a == b {
+            return std::cmp::Ordering::Equal;
+        }
+        let (x, y) = (self.d.strs.get(a), self.d.strs.get(b));
+        x.hash.cmp(&y.hash).then_with(|| {
+            x.as_str_in(self.d.str_base)
+                .cmp(y.as_str_in(self.d.str_base))
+        })
+    }
+
+    fn name(&self, a: u32, b: u32) -> std::cmp::Ordering {
+        if a == b {
+            return std::cmp::Ordering::Equal;
+        }
+        let (x, y) = (self.d.names.get(a), self.d.names.get(b));
+        x.hash
+            .cmp(&y.hash)
+            .then_with(|| match (x.view(), y.view()) {
+                (NameView::Str(p, s), NameView::Str(q, t)) => {
+                    self.name(p.0, q.0).then_with(|| self.str(s.0, t.0))
+                }
+                (NameView::Num(p, u), NameView::Num(q, v)) => self.name(p.0, q.0).then(u.cmp(&v)),
+                (u, v) => name_tag(&u).cmp(&name_tag(&v)),
+            })
+    }
+
+    fn level(&self, a: u32, b: u32) -> std::cmp::Ordering {
+        if a == b {
+            return std::cmp::Ordering::Equal;
+        }
+        let (x, y) = (self.d.levels.get(a), self.d.levels.get(b));
+        x.hash
+            .cmp(&y.hash)
+            .then_with(|| match (x.view(), y.view()) {
+                (LevelView::Succ(l), LevelView::Succ(m)) => self.level(l.0, m.0),
+                (LevelView::Max(p, q), LevelView::Max(r, s))
+                | (LevelView::IMax(p, q), LevelView::IMax(r, s)) => {
+                    self.level(p.0, r.0).then_with(|| self.level(q.0, s.0))
+                }
+                (LevelView::Param(p), LevelView::Param(q))
+                | (LevelView::MVar(p), LevelView::MVar(q)) => self.name(p.0, q.0),
+                (u, v) => level_tag(&u).cmp(&level_tag(&v)),
+            })
+    }
+
+    fn list(&self, a: u32, b: u32) -> std::cmp::Ordering {
+        if a == b {
+            return std::cmp::Ordering::Equal;
+        }
+        let (x, y) = (self.d.lists.get(a), self.d.lists.get(b));
+        x.hash.cmp(&y.hash).then_with(|| {
+            let (u, v) = (
+                x.as_slice_in(self.d.list_base),
+                y.as_slice_in(self.d.list_base),
+            );
+            u.len().cmp(&v.len()).then_with(|| {
+                u.iter()
+                    .zip(v)
+                    .map(|(l, m)| self.level(l.0, m.0))
+                    .find(|o| o.is_ne())
+                    .unwrap_or(std::cmp::Ordering::Equal)
+            })
+        })
+    }
+
+    fn nat(&self, a: u32, b: u32) -> std::cmp::Ordering {
+        if a == b {
+            return std::cmp::Ordering::Equal;
+        }
+        let (x, y) = (self.d.nats.get(a), self.d.nats.get(b));
+        x.hash.cmp(&y.hash).then_with(|| x.get().cmp(y.get()))
+    }
+
+    fn nat_value(&self, a: &NatValue, b: &NatValue) -> std::cmp::Ordering {
+        match (a, b) {
+            (NatValue::Small(x), NatValue::Small(y)) => x.cmp(y),
+            (NatValue::Big(x), NatValue::Big(y)) => self.nat(x.0, y.0),
+            (NatValue::Small(_), NatValue::Big(_)) => std::cmp::Ordering::Less,
+            (NatValue::Big(_), NatValue::Small(_)) => std::cmp::Ordering::Greater,
+        }
+    }
+
+    fn data_value(&self, a: &DataValue, b: &DataValue) -> std::cmp::Ordering {
+        let tag = |v: &DataValue| match v {
+            DataValue::String(_) => 0,
+            DataValue::Bool(_) => 1,
+            DataValue::Name(_) => 2,
+            DataValue::Nat(_) => 3,
+            DataValue::Int { .. } => 4,
+            DataValue::Syntax(_) => 5,
+        };
+        match (a, b) {
+            (DataValue::String(x), DataValue::String(y)) => self.str(x.0, y.0),
+            (DataValue::Bool(x), DataValue::Bool(y)) => x.cmp(y),
+            (DataValue::Name(x), DataValue::Name(y)) => self.name(x.0, y.0),
+            (DataValue::Nat(x), DataValue::Nat(y)) => self.nat_value(x, y),
+            (DataValue::Int { neg: n, mag: x }, DataValue::Int { neg: m, mag: y }) => {
+                n.cmp(m).then_with(|| self.nat_value(x, y))
+            }
+            (DataValue::Syntax(x), DataValue::Syntax(y)) => self.syntax(x.0, y.0),
+            (u, v) => tag(u).cmp(&tag(v)),
+        }
+    }
+
+    fn mdata(&self, a: u32, b: u32) -> std::cmp::Ordering {
+        if a == b {
+            return std::cmp::Ordering::Equal;
+        }
+        let (x, y) = (self.d.mdatas.get(a), self.d.mdatas.get(b));
+        x.hash.cmp(&y.hash).then_with(|| {
+            let (u, v) = (&x.get().0, &y.get().0);
+            u.len().cmp(&v.len()).then_with(|| {
+                u.iter()
+                    .zip(v)
+                    .map(|((k, p), (l, q))| self.name(k.0, l.0).then_with(|| self.data_value(p, q)))
+                    .find(|o| o.is_ne())
+                    .unwrap_or(std::cmp::Ordering::Equal)
+            })
+        })
+    }
+
+    fn substring(&self, a: &Substring, b: &Substring) -> std::cmp::Ordering {
+        self.str(a.str.0, b.str.0)
+            .then(a.start.cmp(&b.start))
+            .then(a.stop.cmp(&b.stop))
+    }
+
+    fn source_info(&self, a: &SourceInfo, b: &SourceInfo) -> std::cmp::Ordering {
+        let tag = |i: &SourceInfo| match i {
+            SourceInfo::Original { .. } => 0,
+            SourceInfo::Synthetic { .. } => 1,
+            SourceInfo::None => 2,
+        };
+        match (a, b) {
+            (
+                SourceInfo::Original {
+                    leading: l1,
+                    pos: p1,
+                    trailing: t1,
+                    end_pos: e1,
+                },
+                SourceInfo::Original {
+                    leading: l2,
+                    pos: p2,
+                    trailing: t2,
+                    end_pos: e2,
+                },
+            ) => self
+                .substring(l1, l2)
+                .then(p1.cmp(p2))
+                .then_with(|| self.substring(t1, t2))
+                .then(e1.cmp(e2)),
+            (
+                SourceInfo::Synthetic {
+                    pos: p1,
+                    end_pos: e1,
+                    canonical: c1,
+                },
+                SourceInfo::Synthetic {
+                    pos: p2,
+                    end_pos: e2,
+                    canonical: c2,
+                },
+            ) => p1.cmp(p2).then(e1.cmp(e2)).then(c1.cmp(c2)),
+            (u, v) => tag(u).cmp(&tag(v)),
+        }
+    }
+
+    fn syntax(&self, a: u32, b: u32) -> std::cmp::Ordering {
+        use std::cmp::Ordering::Equal;
+        if a == b {
+            return Equal;
+        }
+        let (x, y) = (self.d.syntaxes.get(a), self.d.syntaxes.get(b));
+        let tag = |s: &SyntaxNode| match s {
+            SyntaxNode::Missing => 0,
+            SyntaxNode::Node { .. } => 1,
+            SyntaxNode::Atom { .. } => 2,
+            SyntaxNode::Ident { .. } => 3,
+        };
+        let pre = |p: &Preresolved, q: &Preresolved| match (p, q) {
+            (Preresolved::Namespace(m), Preresolved::Namespace(n)) => self.name(m.0, n.0),
+            (Preresolved::Decl(m, fs), Preresolved::Decl(n, gs)) => self
+                .name(m.0, n.0)
+                .then(fs.len().cmp(&gs.len()))
+                .then_with(|| {
+                    fs.iter()
+                        .zip(gs)
+                        .map(|(f, g)| self.str(f.0, g.0))
+                        .find(|o| o.is_ne())
+                        .unwrap_or(Equal)
+                }),
+            (Preresolved::Namespace(_), _) => std::cmp::Ordering::Less,
+            (_, Preresolved::Namespace(_)) => std::cmp::Ordering::Greater,
+        };
+        x.hash.cmp(&y.hash).then_with(|| match (x.get(), y.get()) {
+            (
+                SyntaxNode::Node {
+                    info: i,
+                    kind: k,
+                    args: xs,
+                },
+                SyntaxNode::Node {
+                    info: j,
+                    kind: l,
+                    args: ys,
+                },
+            ) => self
+                .source_info(i, j)
+                .then_with(|| self.name(k.0, l.0))
+                .then(xs.len().cmp(&ys.len()))
+                .then_with(|| {
+                    xs.iter()
+                        .zip(ys)
+                        .map(|(p, q)| self.syntax(p.0, q.0))
+                        .find(|o| o.is_ne())
+                        .unwrap_or(Equal)
+                }),
+            (SyntaxNode::Atom { info: i, val: v }, SyntaxNode::Atom { info: j, val: w }) => {
+                self.source_info(i, j).then_with(|| self.str(v.0, w.0))
+            }
+            (
+                SyntaxNode::Ident {
+                    info: i,
+                    raw_val: r,
+                    val: v,
+                    preresolved: ps,
+                },
+                SyntaxNode::Ident {
+                    info: j,
+                    raw_val: s,
+                    val: w,
+                    preresolved: qs,
+                },
+            ) => self
+                .source_info(i, j)
+                .then_with(|| self.substring(r, s))
+                .then_with(|| self.name(v.0, w.0))
+                .then(ps.len().cmp(&qs.len()))
+                .then_with(|| {
+                    ps.iter()
+                        .zip(qs)
+                        .map(|(p, q)| pre(p, q))
+                        .find(|o| o.is_ne())
+                        .unwrap_or(Equal)
+                }),
+            (u, v) => tag(u).cmp(&tag(v)),
+        })
+    }
+
+    fn expr(&self, a: u32, b: u32) -> std::cmp::Ordering {
+        if a == b {
+            return std::cmp::Ordering::Equal;
+        }
+        let (x, y) = (self.d.exprs.get(a), self.d.exprs.get(b));
+        x.hash()
+            .cmp(&y.hash())
+            .then_with(|| match (x.view(), y.view()) {
+                (ExprView::BVar(i), ExprView::BVar(j)) => i.cmp(&j),
+                (ExprView::FVar(f), ExprView::FVar(g)) => self.name(f.0, g.0),
+                (ExprView::MVar(m), ExprView::MVar(n)) => self.name(m.0, n.0),
+                (ExprView::Sort(l), ExprView::Sort(m)) => self.level(l.0, m.0),
+                (ExprView::Const(c, ls), ExprView::Const(d, ms)) => {
+                    self.name(c.0, d.0).then_with(|| self.list(ls.0, ms.0))
+                }
+                (ExprView::App(f, p), ExprView::App(g, q)) => {
+                    self.expr(f.0, g.0).then_with(|| self.expr(p.0, q.0))
+                }
+                (ExprView::Lam(n, t, e, bi), ExprView::Lam(m, u, f, bj))
+                | (ExprView::Pi(n, t, e, bi), ExprView::Pi(m, u, f, bj)) => binder_bits(bi)
+                    .cmp(&binder_bits(bj))
+                    .then_with(|| self.name(n.0, m.0))
+                    .then_with(|| self.expr(t.0, u.0))
+                    .then_with(|| self.expr(e.0, f.0)),
+                (ExprView::Let(n, t, v, e, nd), ExprView::Let(m, u, w, f, ne)) => nd
+                    .cmp(&ne)
+                    .then_with(|| self.name(n.0, m.0))
+                    .then_with(|| self.expr(t.0, u.0))
+                    .then_with(|| self.expr(v.0, w.0))
+                    .then_with(|| self.expr(e.0, f.0)),
+                (ExprView::NatSmall(v), ExprView::NatSmall(w)) => v.cmp(&w),
+                (ExprView::NatBig(n), ExprView::NatBig(m)) => self.nat(n.0, m.0),
+                (ExprView::Str(s), ExprView::Str(t)) => self.str(s.0, t.0),
+                (ExprView::MData(m, e), ExprView::MData(n, f)) => {
+                    self.mdata(m.0, n.0).then_with(|| self.expr(e.0, f.0))
+                }
+                (ExprView::Proj(s, i, e), ExprView::Proj(t, j, f)) => self
+                    .name(s.0, t.0)
+                    .then(i.cmp(&j))
+                    .then_with(|| self.expr(e.0, f.0)),
+                (u, v) => expr_tag(&u).cmp(&expr_tag(&v)),
+            })
+    }
+}
+
+impl Frozen {
+    /// The ids of this store's objects of each kind (unused slots left out) in an order that
+    /// depends only on their contents ([`Canon`]: by stored hash, then by structure), the reserved
+    /// first object of the kinds that have one (`Name.anonymous`, `""`, `Level.zero`, `[]`) first:
+    /// two stores holding the same objects give the same order, whatever ids interning handed out
+    /// (several builders hand them out in blocks, in the order their threads ran).
+    pub fn canonical_order(&self) -> [Vec<u32>; KINDS] {
+        let d = &self.data;
+        let c = Canon { d };
+        let live = |k: usize| -> Vec<u32> {
+            (0..d.len(k))
+                .filter(|&i| match k {
+                    K_STR => !str_hole(d.strs.get(i), d.str_base),
+                    K_NAME => !d.names.get(i).is_hole(),
+                    K_LEVEL => d.levels.get(i).kind() != LevelKind::Hole,
+                    K_LIST => !list_hole(d.lists.get(i), d.list_base),
+                    K_EXPR => !d.exprs.get(i).is_hole(),
+                    K_NAT => !d.nats.get(i).ptr.is_null(),
+                    K_MDATA => !d.mdatas.get(i).ptr.is_null(),
+                    _ => !d.syntaxes.get(i).ptr.is_null(),
+                })
+                .collect()
+        };
+        // The children of an object of the same kind (the others are ordered on their own).
+        let kids = |k: usize, i: u32, out: &mut Vec<u32>| {
+            out.clear();
+            match k {
+                K_NAME => match d.names.get(i).view() {
+                    NameView::Str(p, _) | NameView::Num(p, _) => out.push(p.0),
+                    NameView::Anonymous => {}
+                },
+                K_LEVEL => {
+                    let (ks, n) = level_kids(&d.levels.get(i).view());
+                    out.extend_from_slice(&ks[..n]);
+                }
+                K_EXPR => {
+                    let (ks, n) = expr_kids(&d.exprs.get(i).view());
+                    out.extend_from_slice(&ks[..n]);
+                }
+                K_SYNTAX => {
+                    if let SyntaxNode::Node { args, .. } = d.syntaxes.get(i).get() {
+                        out.extend(args.iter().map(|a| a.0));
+                    }
+                }
+                _ => {}
+            }
+        };
+        std::array::from_fn(|k| {
+            let mut ids = live(k);
+            // Each object's height among its kind (one more than its tallest child's), so that
+            // children come first in the order (the renumbered store is built in one pass).
+            let mut h = vec![u32::MAX; d.len(k) as usize];
+            let mut stack: Vec<(u32, bool)> = Vec::new();
+            let mut ks: Vec<u32> = Vec::new();
+            for &i in &ids {
+                if h[i as usize] != u32::MAX {
+                    continue;
+                }
+                stack.push((i, false));
+                while let Some((x, expanded)) = stack.pop() {
+                    if h[x as usize] != u32::MAX {
+                        continue;
+                    }
+                    kids(k, x, &mut ks);
+                    if expanded {
+                        h[x as usize] = ks.iter().map(|&c| h[c as usize] + 1).max().unwrap_or(0);
+                    } else {
+                        stack.push((x, true));
+                        stack.extend(
+                            ks.iter()
+                                .filter(|&&c| h[c as usize] == u32::MAX)
+                                .map(|&c| (c, false)),
+                        );
+                    }
+                }
+            }
+            let reserved = matches!(k, K_STR | K_NAME | K_LEVEL | K_LIST);
+            let rest = if reserved && ids.first() == Some(&0) {
+                &mut ids[1..]
+            } else {
+                &mut ids[..]
+            };
+            rest.sort_unstable_by(|&a, &b| {
+                h[a as usize].cmp(&h[b as usize]).then_with(|| match k {
+                    K_STR => c.str(a, b),
+                    K_NAME => c.name(a, b),
+                    K_LEVEL => c.level(a, b),
+                    K_LIST => c.list(a, b),
+                    K_EXPR => c.expr(a, b),
+                    K_NAT => c.nat(a, b),
+                    K_MDATA => c.mdata(a, b),
+                    _ => c.syntax(a, b),
+                })
+            });
+            ids
+        })
+    }
+
+    /// The compact form ([`Frozen::to_compact`]) of this store renumbered: object `order[k][i]` of
+    /// kind `k` becomes object `i`, and every reference to it follows (free variables are taken as
+    /// names, the olean reader's meaning). Every object referenced must be in `order`; objects
+    /// left out are dropped. [`compact_to_bytes`] makes the renumbered store's file of it.
+    pub fn to_compact_in(&self, order: &[Vec<u32>; KINDS]) -> Vec<u8> {
+        let d = &self.data;
+        let new_of: [Vec<u32>; KINDS] = std::array::from_fn(|k| {
+            let mut v = vec![u32::MAX; d.len(k) as usize];
+            for (new, &old) in order[k].iter().enumerate() {
+                v[old as usize] = new as u32;
+            }
+            v
+        });
+        let id = |k: usize, old: u32| -> u32 {
+            new_of[k].get(old as usize).copied().unwrap_or(u32::MAX)
+        };
+        let n: [u32; KINDS] = std::array::from_fn(|k| order[k].len() as u32);
+        let mut streams: Vec<Vec<u8>> = vec![Vec::new(); 5];
+
+        let out = &mut streams[0];
+        for &old in &order[K_STR] {
+            let s = d.strs.get(old).as_str_in(d.str_base);
+            put_var(out, s.len() as u64 + 1);
+            out.extend_from_slice(s.as_bytes());
+        }
+
+        let out = &mut streams[1];
+        for (i, &old) in order[K_NAME].iter().enumerate() {
+            let i = i as u32;
+            match d.names.get(old).view() {
+                NameView::Anonymous => out.push(1),
+                NameView::Str(p, s) => {
+                    out.push(2);
+                    put_rel(out, i, id(K_NAME, p.0));
+                    put_var(out, u64::from(id(K_STR, s.0)));
+                }
+                NameView::Num(p, v) => {
+                    out.push(3);
+                    put_rel(out, i, id(K_NAME, p.0));
+                    put_var(out, v);
+                }
+            }
+        }
+
+        let out = &mut streams[2];
+        for (i, &old) in order[K_LEVEL].iter().enumerate() {
+            let i = i as u32;
+            match d.levels.get(old).view() {
+                LevelView::Zero => out.push(1),
+                LevelView::Succ(l) => {
+                    out.push(2);
+                    put_rel(out, i, id(K_LEVEL, l.0));
+                }
+                LevelView::Max(a, b) => {
+                    out.push(3);
+                    put_rel(out, i, id(K_LEVEL, a.0));
+                    put_rel(out, i, id(K_LEVEL, b.0));
+                }
+                LevelView::IMax(a, b) => {
+                    out.push(4);
+                    put_rel(out, i, id(K_LEVEL, a.0));
+                    put_rel(out, i, id(K_LEVEL, b.0));
+                }
+                LevelView::Param(p) => {
+                    out.push(5);
+                    put_var(out, u64::from(id(K_NAME, p.0)));
+                }
+                LevelView::MVar(m) => {
+                    out.push(6);
+                    put_var(out, u64::from(id(K_NAME, m.0)));
+                }
+            }
+        }
+
+        let out = &mut streams[3];
+        for &old in &order[K_LIST] {
+            let ls = d.lists.get(old).as_slice_in(d.list_base);
+            put_var(out, ls.len() as u64 + 1);
+            for l in ls {
+                put_var(out, u64::from(id(K_LEVEL, l.0)));
+            }
+        }
+
+        let out = &mut streams[4];
+        for (i, &old) in order[K_EXPR].iter().enumerate() {
+            let i = i as u32;
+            let e = |x: ExprId| id(K_EXPR, x.0);
+            match d.exprs.get(old).view() {
+                ExprView::BVar(v) => {
+                    out.push(E_BVAR);
+                    put_var(out, u64::from(v));
+                }
+                ExprView::FVar(f) => {
+                    out.push(E_FVAR);
+                    put_var(out, u64::from(id(K_NAME, f.0)));
+                }
+                ExprView::MVar(m) => {
+                    out.push(E_MVAR);
+                    put_var(out, u64::from(id(K_NAME, m.0)));
+                }
+                ExprView::Sort(l) => {
+                    out.push(E_SORT);
+                    put_var(out, u64::from(id(K_LEVEL, l.0)));
+                }
+                ExprView::Const(c, ls) => {
+                    out.push(E_CONST);
+                    put_var(out, u64::from(id(K_NAME, c.0)));
+                    put_var(out, u64::from(id(K_LIST, ls.0)));
+                }
+                ExprView::App(f, a) => {
+                    out.push(E_APP);
+                    put_rel(out, i, e(f));
+                    put_rel(out, i, e(a));
+                }
+                ExprView::Lam(x, t, b, bi) => {
+                    out.push(E_LAM | binder_bits(bi) << 4);
+                    put_var(out, u64::from(id(K_NAME, x.0)));
+                    put_rel(out, i, e(t));
+                    put_rel(out, i, e(b));
+                }
+                ExprView::Pi(x, t, b, bi) => {
+                    out.push(E_PI | binder_bits(bi) << 4);
+                    put_var(out, u64::from(id(K_NAME, x.0)));
+                    put_rel(out, i, e(t));
+                    put_rel(out, i, e(b));
+                }
+                ExprView::Let(x, t, v, b, non_dep) => {
+                    out.push(E_LET | u8::from(non_dep) << 4);
+                    put_var(out, u64::from(id(K_NAME, x.0)));
+                    put_rel(out, i, e(t));
+                    put_rel(out, i, e(v));
+                    put_rel(out, i, e(b));
+                }
+                ExprView::NatSmall(v) => {
+                    out.push(E_NAT_SMALL);
+                    put_var(out, v);
+                }
+                ExprView::NatBig(v) => {
+                    out.push(E_NAT_BIG);
+                    put_var(out, u64::from(id(K_NAT, v.0)));
+                }
+                ExprView::Str(s) => {
+                    out.push(E_STR);
+                    put_var(out, u64::from(id(K_STR, s.0)));
+                }
+                ExprView::MData(m, x) => {
+                    out.push(E_MDATA);
+                    put_var(out, u64::from(id(K_MDATA, m.0)));
+                    put_rel(out, i, e(x));
+                }
+                ExprView::Proj(s, idx, x) => {
+                    out.push(E_PROJ);
+                    put_var(out, u64::from(id(K_NAME, s.0)));
+                    put_var(out, u64::from(idx));
+                    put_rel(out, i, e(x));
+                }
+            }
+        }
+
+        streams.extend(boxed_sections_in(d, order, &id));
+        let mut out = Vec::new();
+        out.extend_from_slice(MAGIC);
+        put_u32(&mut out, crate::hash::HASH_VERSION);
+        for &c in &n {
+            put_u32(&mut out, c);
+        }
+        for s in &streams {
+            put_u64(&mut out, s.len() as u64);
+            out.extend_from_slice(s);
+        }
+        out
+    }
+}
+
+/// The natural number, metadata and syntax records of `boxed_sections` (the same layout), of the
+/// objects in `order`, references renumbered with `id`.
+fn boxed_sections_in(
+    d: &crate::store::Data,
+    order: &[Vec<u32>; KINDS],
+    id: &impl Fn(usize, u32) -> u32,
+) -> [Vec<u8>; 3] {
+    let nat_value = |out: &mut Vec<u8>, v: NatValue| match v {
+        NatValue::Small(x) => {
+            out.push(0);
+            put_var(out, x);
+        }
+        NatValue::Big(n) => {
+            out.push(1);
+            put_var(out, u64::from(id(K_NAT, n.0)));
+        }
+    };
+    let substring = |out: &mut Vec<u8>, s: &Substring| {
+        put_var(out, u64::from(id(K_STR, s.str.0)));
+        put_var(out, s.start);
+        put_var(out, s.stop);
+    };
+    let source_info = |out: &mut Vec<u8>, i: &SourceInfo| match i {
+        SourceInfo::Original {
+            leading,
+            pos,
+            trailing,
+            end_pos,
+        } => {
+            out.push(0);
+            substring(out, leading);
+            put_var(out, *pos);
+            substring(out, trailing);
+            put_var(out, *end_pos);
+        }
+        SourceInfo::Synthetic {
+            pos,
+            end_pos,
+            canonical,
+        } => {
+            out.push(1);
+            put_var(out, *pos);
+            put_var(out, *end_pos);
+            out.push(*canonical as u8);
+        }
+        SourceInfo::None => out.push(2),
+    };
+    let mut sections: [Vec<u8>; 3] = Default::default();
+    let out = &mut sections[0];
+    for &old in &order[K_NAT] {
+        let b = d.nats.get(old);
+        out.push(1);
+        put_u64(out, b.hash);
+        let limbs: Vec<u64> = b.get().iter_u64_digits().collect();
+        put_var(out, limbs.len() as u64);
+        for l in limbs {
+            put_u64(out, l);
+        }
+    }
+    let out = &mut sections[1];
+    for &old in &order[K_MDATA] {
+        let b = d.mdatas.get(old);
+        out.push(1);
+        put_u64(out, b.hash);
+        let m = b.get();
+        put_var(out, m.0.len() as u64);
+        for (k, v) in &m.0 {
+            put_var(out, u64::from(id(K_NAME, k.0)));
+            match v {
+                DataValue::String(s) => {
+                    out.push(0);
+                    put_var(out, u64::from(id(K_STR, s.0)));
+                }
+                DataValue::Bool(b) => {
+                    out.push(1);
+                    out.push(*b as u8);
+                }
+                DataValue::Name(x) => {
+                    out.push(2);
+                    put_var(out, u64::from(id(K_NAME, x.0)));
+                }
+                DataValue::Nat(x) => {
+                    out.push(3);
+                    nat_value(out, *x);
+                }
+                DataValue::Int { neg, mag } => {
+                    out.push(4);
+                    out.push(*neg as u8);
+                    nat_value(out, *mag);
+                }
+                DataValue::Syntax(s) => {
+                    out.push(5);
+                    put_var(out, u64::from(id(K_SYNTAX, s.0)));
+                }
+            }
+        }
+    }
+    let out = &mut sections[2];
+    for &old in &order[K_SYNTAX] {
+        let b = d.syntaxes.get(old);
+        out.push(1);
+        put_u64(out, b.hash);
+        match b.get() {
+            SyntaxNode::Missing => out.push(0),
+            SyntaxNode::Node { info, kind, args } => {
+                out.push(1);
+                source_info(out, info);
+                put_var(out, u64::from(id(K_NAME, kind.0)));
+                put_var(out, args.len() as u64);
+                for a in args {
+                    put_var(out, u64::from(id(K_SYNTAX, a.0)));
+                }
+            }
+            SyntaxNode::Atom { info, val } => {
+                out.push(2);
+                source_info(out, info);
+                put_var(out, u64::from(id(K_STR, val.0)));
+            }
+            SyntaxNode::Ident {
+                info,
+                raw_val,
+                val,
+                preresolved,
+            } => {
+                out.push(3);
+                source_info(out, info);
+                substring(out, raw_val);
+                put_var(out, u64::from(id(K_NAME, val.0)));
+                put_var(out, preresolved.len() as u64);
+                for p in preresolved {
+                    match p {
+                        Preresolved::Namespace(x) => {
+                            out.push(0);
+                            put_var(out, u64::from(id(K_NAME, x.0)));
+                        }
+                        Preresolved::Decl(x, fs) => {
+                            out.push(1);
+                            put_var(out, u64::from(id(K_NAME, x.0)));
+                            put_var(out, fs.len() as u64);
+                            for f in fs {
+                                put_var(out, u64::from(id(K_STR, f.0)));
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    sections
 }

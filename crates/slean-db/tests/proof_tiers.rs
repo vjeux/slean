@@ -157,19 +157,22 @@ fn interface_and_proof_tiers_resolve_like_one_database() {
         }
         paths.push(path);
     }
-    // Another build of the same closure has other term ids: its companion file is refused.
+    // Another build of the same closure is the same database (its term ids are canonical, spec 018
+    // FR2): its companion file attaches. Another closure's is refused.
     let other_build = write(&built("Init.Core", ProofsMode::Companion, 0), "other-build");
     let other_closure = write(
         &built("Init.Prelude", ProofsMode::Companion, 0),
         "other-closure",
     );
-    for other in [&other_build, &other_closure] {
-        let mut db = Db::open(&paths[1]).unwrap();
-        assert!(matches!(
-            db.attach_proofs(&Db::companion_path(other)),
-            Err(Error::ProofsMismatch(_))
-        ));
-    }
+    Db::open(&paths[1])
+        .unwrap()
+        .attach_proofs(&Db::companion_path(&other_build))
+        .unwrap();
+    let mut db = Db::open(&paths[1]).unwrap();
+    assert!(matches!(
+        db.attach_proofs(&Db::companion_path(&other_closure)),
+        Err(Error::ProofsMismatch(_))
+    ));
     // Its own companion file attaches (a build writes the pair together).
     Db::open_with_proofs(&other_build, &Db::companion_path(&other_build)).unwrap();
     // An interface-only database takes no companion file.
@@ -216,4 +219,40 @@ fn compressed_proofs_stay_within_the_cache_budget() {
     assert!(s.peak <= bound, "{s:?}");
     db.proof_store().unwrap().release_all();
     assert_eq!(db.proof_store().unwrap().cache_stats().bytes, 0);
+}
+
+/// spec 018 FR15: building the same closure twice gives the same database file, byte for byte,
+/// however the threads ran (term ids are canonical; the value store is in closure order): two
+/// builds of Init.Core with every tier (proofs inline, the value store), the second on a
+/// one-thread pool, are the same bytes, companion layouts included.
+#[test]
+fn a_database_builds_to_the_same_file_twice() {
+    let search = SearchPath::new(vec![lib_lean()]);
+    let opts = |proofs| BuildOptions {
+        proofs,
+        block_size: 0,
+        values: true,
+    };
+    let a = build_with(&search, &[mod_name("Init.Core")], opts(ProofsMode::Inline)).unwrap();
+    let pool = rayon::ThreadPoolBuilder::new()
+        .num_threads(1)
+        .build()
+        .unwrap();
+    let b = pool
+        .install(|| build_with(&search, &[mod_name("Init.Core")], opts(ProofsMode::Inline)))
+        .unwrap();
+    assert!(a.main == b.main, "two builds of Init.Core differ");
+    let c = build_with(
+        &search,
+        &[mod_name("Init.Core")],
+        opts(ProofsMode::Companion),
+    )
+    .unwrap();
+    let d = build_with(
+        &search,
+        &[mod_name("Init.Core")],
+        opts(ProofsMode::Companion),
+    )
+    .unwrap();
+    assert!(c.main == d.main && c.proofs == d.proofs);
 }
