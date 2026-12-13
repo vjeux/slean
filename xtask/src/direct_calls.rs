@@ -7,11 +7,14 @@ use crate::util;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
-pub const USAGE: &str = "  direct-calls --crate NAME [--own-only] [--write [--record]] | --check [--base REV] | --counts | --crate NAME --tidy-uses | --missing-deps [--crate NAME] | --crate NAME --record-existing
+pub const USAGE: &str = "  direct-calls --crate NAME [--own-only] [--write [--record]] | --check [--base REV] | --counts | --crate NAME --tidy-uses | --missing-deps [--crate NAME] | --classify [--crate NAME] | --crate NAME --record-existing
       --natives: with --crate, consider only @[extern] declarations' calls (their native fn).
       --record-existing: records the calls of ports the crate already makes directly (for its
       generators, as --write --record does for the calls it rewrites).
       --only DECL[,DECL...]: with --crate, consider only these declarations' calls.
+      --classify: what each counted reference needs to become direct (spec 016 FR58): its port or
+      storage in the crate or a direct dependency, a dependency's dependency, a crate it does not
+      reach, a crate depending on it, or none; totals, per crate, the edges and the top declarations.
       --missing-deps: per crate, the calls whose declaration a crate it does not depend on ports,
       by that crate (`(cycle)`: it depends on this one), so the dependencies to add for --write.
       The crate's fully qualified calls `lean_calls::<module>::<fn>` whose Lean declaration (the
@@ -66,7 +69,7 @@ pub fn decls_of(module: &str, text: &str) -> Vec<(String, String)> {
     let mut doc: Option<String> = None;
     for line in text.lines() {
         let t = line.trim();
-        if let Some(d) = t.strip_prefix("/// `").and_then(|r| r.strip_suffix('`')) {
+        if let Some(d) = doc_decl(t) {
             doc = Some(d.to_string());
             continue;
         }
@@ -76,6 +79,7 @@ pub fn decls_of(module: &str, text: &str) -> Vec<(String, String)> {
         if let Some(rest) = t.strip_prefix("pub fn ")
             && let Some(d) = doc.take()
         {
+            let rest = rest.strip_prefix("r#").unwrap_or(rest);
             let name: String = rest
                 .chars()
                 .take_while(|c| c.is_ascii_alphanumeric() || *c == '_')
@@ -91,6 +95,13 @@ pub fn decls_of(module: &str, text: &str) -> Vec<(String, String)> {
         doc = None;
     }
     out
+}
+
+/// The declaration a lean-calls item's doc line names: `/// `<decl>``, or `/// `<decl>` (<note>)` (a
+/// calls-aux.txt specialization); not a wrapper's line (`/// `<decl>` over a `MacroM` handle: ..`).
+pub(crate) fn doc_decl(t: &str) -> Option<&str> {
+    let (d, rest) = t.strip_prefix("/// `")?.split_once('`')?;
+    (rest.is_empty() || rest.starts_with(" (")).then_some(d)
 }
 
 /// Each lean-calls function's Lean declaration → the C symbol it calls (the `= "<symbol>"` its
@@ -148,15 +159,14 @@ pub fn symbols_of(text: &str) -> Vec<(String, String)> {
     out
 }
 
-/// The symbol a lean-calls item `... = "<symbol>";` names, once its text is complete.
+/// The symbol a lean-calls item `... = "<symbol>";` names, once its text is complete; a monadic
+/// item's symbol is followed by its C argument list (`= "lean_infer_type"(a0, m..4 owned(0, 1, 2, 3));`).
 fn item_symbol(text: &str) -> Option<String> {
-    let body = text.strip_suffix(';')?.trim_end();
-    let s = body.strip_suffix('"')?;
-    let start = s.rfind('"')?;
-    s[..start]
-        .trim_end()
-        .ends_with('=')
-        .then(|| s[start + 1..].to_string())
+    let body = text.strip_suffix(';')?;
+    let (_, rest) = body.rsplit_once("= \"")?;
+    let (sym, tail) = rest.split_once('"')?;
+    let tail = tail.trim();
+    (tail.is_empty() || (tail.starts_with('(') && tail.ends_with(')'))).then(|| sym.to_string())
 }
 
 /// Every crate's `native fn <symbol>(..) = <path>;` (the Rust function a C symbol is): symbol →
@@ -235,7 +245,59 @@ pub fn all_targets(root: &Path) -> BTreeMap<String, (String, String)> {
     for (decl, target) in native_targets(root) {
         all.entry(decl).or_insert(target);
     }
+    // An `@[extern]` declaration whose C symbol a port exports (`@[extern 6 "lean_infer_type"]
+    // opaque inferType`, implemented by `@[export lean_infer_type] def inferTypeImp`): that port.
+    let exported = exported_symbols(root);
+    let ported = all.clone();
+    for (decl, sym) in lean_calls_symbols(root) {
+        if all.contains_key(&decl) {
+            continue;
+        }
+        if let Some(t) = exported.get(&sym).and_then(|d| ported.get(d)) {
+            all.insert(decl, t.clone());
+        }
+    }
     all
+}
+
+/// The C symbol each port's generated glue defines its entry under (its `fn <symbol>(..)` line):
+/// symbol → the ported declaration, over every crate's `src/gen/exports.rs`.
+pub fn exported_symbols(root: &Path) -> BTreeMap<String, String> {
+    let mut out = BTreeMap::new();
+    for e in std::fs::read_dir(root.join("crates"))
+        .into_iter()
+        .flatten()
+        .flatten()
+    {
+        if let Ok(text) = std::fs::read_to_string(e.path().join("src/gen/exports.rs")) {
+            out.extend(exported_symbols_of(&text));
+        }
+    }
+    out
+}
+
+/// One glue file's ports: the symbol of each `port "<decl>" = .. {` block's first `fn` line → the
+/// declaration.
+pub fn exported_symbols_of(text: &str) -> Vec<(String, String)> {
+    let mut out = vec![];
+    let mut decl: Option<String> = None;
+    for line in text.lines() {
+        let t = line.trim_start();
+        if let Some(rest) = t.strip_prefix("port \"") {
+            decl = rest.split('"').next().map(str::to_string);
+            continue;
+        }
+        if let Some(rest) = t.strip_prefix("fn ")
+            && let Some(d) = decl.take()
+        {
+            let sym: String = rest
+                .chars()
+                .take_while(|c| c.is_ascii_alphanumeric() || *c == '_')
+                .collect();
+            out.push((sym, d));
+        }
+    }
+    out
 }
 
 /// The `@[extern]` declarations a `native fn` implements: each lean-calls function's declaration
@@ -504,6 +566,31 @@ pub fn turbofish(after: &str) -> &str {
     ""
 }
 
+/// The path written at the start of `s`: identifiers joined by `::`, a segment possibly a raw
+/// identifier (`r#match`), without the `::<` of a turbofish or anything after the last segment.
+pub(crate) fn path_text(s: &str) -> &str {
+    let b = s.as_bytes();
+    let ident = |c: u8| c.is_ascii_alphanumeric() || c == b'_';
+    let (mut i, mut end) = (0, 0);
+    loop {
+        let raw = if b[i..].starts_with(b"r#") { 2 } else { 0 };
+        let mut j = i + raw;
+        while j < b.len() && ident(b[j]) {
+            j += 1;
+        }
+        if j == i + raw {
+            break;
+        }
+        end = j;
+        if b[j..].starts_with(b"::") && b.get(j + 2).is_some_and(|&c| ident(c)) {
+            i = j + 2;
+        } else {
+            break;
+        }
+    }
+    &s[..end]
+}
+
 /// The rewrites of `text`'s lean-calls calls whose declaration a port has. A lean-calls function is
 /// generic over its result view, so a call's turbofish (`f::<T>(..)`) goes with the rewrite unless
 /// `generic` says the port takes generic parameters too.
@@ -532,17 +619,13 @@ pub fn rewrites_of(
         while let Some(p) = line[at..].find("lean_calls::") {
             let start = at + p;
             let rest = &line[start + "lean_calls::".len()..];
-            let path: String = rest
-                .chars()
-                .take_while(|c| c.is_ascii_alphanumeric() || *c == '_' || *c == ':')
-                .collect();
-            let path = path.trim_end_matches(':').to_string();
+            let path = path_text(rest);
             let after = &rest[path.len()..];
             at = start + "lean_calls::".len() + path.len();
             if !(after.starts_with('(') || after.starts_with("::<")) {
                 continue;
             }
-            let Some(decl) = calls.get(&path) else {
+            let Some(decl) = calls.get(&path.replace("r#", "")) else {
                 continue;
             };
             let Some(target) = ports.get(decl) else {
@@ -570,11 +653,11 @@ pub fn rewrites_of(
             .flat_map(|u| &u.names)
         {
             for at in name_uses(line, name) {
-                let rest: String = line[at + name.len()..]
-                    .chars()
-                    .take_while(|c| c.is_ascii_alphanumeric() || *c == '_' || *c == ':')
-                    .collect();
-                let rest = rest.trim_end_matches(':');
+                let tail = &line[at + name.len()..];
+                let rest = match tail.strip_prefix("::") {
+                    Some(t) if !path_text(t).is_empty() => format!("::{}", path_text(t)),
+                    _ => String::new(),
+                };
                 let after = &line[at + name.len() + rest.len()..];
                 if !(after.starts_with('(') || after.starts_with("::<")) {
                     continue;
@@ -586,7 +669,7 @@ pub fn rewrites_of(
                 }
                 let Some(path) = format!("{full}{rest}")
                     .strip_prefix("lean_calls::")
-                    .map(str::to_string)
+                    .map(|p| p.replace("r#", ""))
                 else {
                     continue;
                 };
@@ -1229,7 +1312,7 @@ fn write_record(
 pub const MARKER: &str = "// lean-calls:";
 
 /// The counted lean-calls prefixes: Lean's and Lake's declarations (Init and Std stay).
-const PREFIXES: [&str; 3] = [
+pub(crate) const PREFIXES: [&str; 3] = [
     "lean_calls::lean::",
     "lean_calls::lake::",
     "lean_calls::lean_export::",
@@ -1376,7 +1459,7 @@ fn use_tree(t: &str, prefix: &str, out: &mut Vec<(String, String)>) -> bool {
     if path.is_empty()
         || !path
             .chars()
-            .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == ':')
+            .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == ':' || c == '#')
     {
         return false;
     }
@@ -1394,7 +1477,7 @@ fn use_tree(t: &str, prefix: &str, out: &mut Vec<(String, String)>) -> bool {
 /// first segment (`lc::f`), called (`f(..)`, `f::<..>(..)`), or, for a constant's
 /// SCREAMING_CASE name, anywhere; never inside another identifier or after `.` or `::`. A local
 /// variable that happens to share a bound module's name (`expr`, `name`) is not a use.
-fn name_uses(line: &str, name: &str) -> Vec<usize> {
+pub(crate) fn name_uses(line: &str, name: &str) -> Vec<usize> {
     let ident = |c: char| c.is_ascii_alphanumeric() || c == '_';
     let constant = name.chars().any(|c| c.is_ascii_uppercase())
         && !name.chars().any(|c| c.is_ascii_lowercase());
@@ -1659,6 +1742,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let mut tidy = false;
     let mut explain = false;
     let mut missing = false;
+    let mut classify = false;
     let mut natives_only = false;
     let mut record_existing = false;
     let mut only: Option<BTreeSet<String>> = None;
@@ -1675,6 +1759,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             "--tidy-uses" => tidy = true,
             "--explain" => explain = true,
             "--missing-deps" => missing = true,
+            "--classify" => classify = true,
             "--natives" => natives_only = true,
             "--record-existing" => record_existing = true,
             "--only" => {
@@ -1687,6 +1772,13 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     }
     if check {
         return check_crossings(&util::repo_root(), &base);
+    }
+    if classify {
+        print!(
+            "{}",
+            crate::direct_calls_classify::report(&util::repo_root(), krate.as_deref())
+        );
+        return Ok(());
     }
     if missing {
         for (k, v) in missing_deps(&util::repo_root(), krate.as_deref()) {
@@ -2111,6 +2203,69 @@ mod tests {
             ..r.clone()
         };
         assert!(without_turbofish(&plain, "expected 0 generic arguments").is_none());
+    }
+
+    /// spec 016 FR54: a call under a module named by a raw identifier (`r#match`, `r#do`) is
+    /// rewritten (its key has no `r#`, as the lean-calls file path), and a calls-aux.txt item's doc
+    /// line names its declaration; a MacroM wrapper's does not.
+    /// spec 016 FR54: the symbol each port's glue defines its entry under, for the `@[extern]`
+    /// declarations a port implements through `@[export]`.
+    #[test]
+    fn exported_symbols_name_their_ports() {
+        let text = "lean_obj::export! {\n    port \"Lean.Meta.inferTypeImp\" = crate::infer_type::exports::infer_type_imp {\n        fn lean_infer_type(x0: lean_types::lean::expr::Expr, x1: void) -> eio lean_obj::Obj;\n        boxed lean_infer_type___boxed;\n    }\n    port \"Lean.Meta.f\" = crate::f {\n        fn l_Lean_Meta_f(x0: lean_obj::Obj) -> lean_obj::Obj;\n    }\n}\n";
+        assert_eq!(
+            symbols_of(
+                "    /// `Lean.Meta.inferType`\n    #[slot]\n    pub fn infer_type(m: &mut M<'_>, a0: Expr) -> R = \"lean_infer_type\"(a0, m..4 owned(0, 1, 2, 3));\n"
+            ),
+            [(
+                "Lean.Meta.inferType".to_string(),
+                "lean_infer_type".to_string()
+            )]
+        );
+        assert_eq!(
+            exported_symbols_of(text),
+            [
+                (
+                    "lean_infer_type".to_string(),
+                    "Lean.Meta.inferTypeImp".to_string()
+                ),
+                ("l_Lean_Meta_f".to_string(), "Lean.Meta.f".to_string())
+            ]
+        );
+    }
+
+    #[test]
+    fn raw_identifier_paths_and_calls_aux_docs() {
+        assert_eq!(
+            path_text("lean::meta::r#match::f::<T>(x)"),
+            "lean::meta::r#match::f"
+        );
+        assert_eq!(path_text("MAX_PREC.get()"), "MAX_PREC");
+        assert_eq!(path_text("::f"), "");
+        let calls: BTreeMap<String, String> = [(
+            "lean::meta::match::basic::get".to_string(),
+            "Lean.Meta.Match.get".to_string(),
+        )]
+        .into();
+        let ports: BTreeMap<String, String> = [(
+            "Lean.Meta.Match.get".to_string(),
+            "crate::m::get".to_string(),
+        )]
+        .into();
+        let src = "use lean_calls::lean::meta::r#match as lm;\nlet a = lean_calls::lean::meta::r#match::basic::get(x);\nlet b = lm::basic::get(y);\n";
+        let rs = rewrites_of(Path::new("a.rs"), src, &calls, &ports, &|_| false);
+        assert_eq!(rs.len(), 2, "{rs:?}");
+        assert_eq!(rs[0].from, "lean_calls::lean::meta::r#match::basic::get");
+        assert_eq!(rs[1].from, "lm::basic::get");
+        assert_eq!(
+            doc_decl("/// `Lean.throwError._at_.f.spec_0` (calls-aux.txt, checked)"),
+            Some("Lean.throwError._at_.f.spec_0")
+        );
+        assert_eq!(doc_decl("/// `Lean.Macro.f`"), Some("Lean.Macro.f"));
+        assert_eq!(
+            doc_decl("/// `Lean.Macro.f` over a `MacroM` handle: its context"),
+            None
+        );
     }
 
     #[test]

@@ -18,6 +18,7 @@ mod corpus;
 mod daemon_check;
 mod daemon_check_lake;
 mod direct_calls;
+mod direct_calls_classify;
 mod downstream;
 mod downstream_summary;
 mod elab_prof;
