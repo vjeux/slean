@@ -1413,7 +1413,18 @@ mod tests {
             Err(std::fs::TryLockError::WouldBlock)
         ));
         drop(first);
-        assert!(other.try_lock().is_ok(), "the lock goes with the run");
+        // A process another test forks in this window holds a copy of the lock's descriptor
+        // until its exec closes it (O_CLOEXEC), so the release can take a moment under the suite's
+        // load (IR, Dec 12: one failure in a full parallel run): wait for it, boundedly.
+        let mut released = other.try_lock().is_ok();
+        for _ in 0..100 {
+            if released {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(50));
+            released = other.try_lock().is_ok();
+        }
+        assert!(released, "the lock goes with the run");
         let _ = std::fs::remove_dir_all(&dir);
     }
 
