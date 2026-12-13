@@ -5,7 +5,6 @@
 
 use crate::environment::{add_entry, get_module_entries, get_module_idx_for_q};
 use crate::scoped_env_extension as scoped;
-use lean_calls::lean::reducibility_attrs::{REDUCIBILITY_CORE_EXT, REDUCIBILITY_EXTRA_EXT};
 use lean_containers::name::quick_cmp;
 use lean_containers::{SMapExt, TreeMapExt};
 use lean_obj::closure::Closure;
@@ -58,10 +57,16 @@ pub fn to_attr_string(s: ReducibilityStatus) -> LString {
 }
 
 fn core_ext() -> &'static CoreExt {
-    CoreExt::cast_ref(REDUCIBILITY_CORE_EXT.get().as_obj())
+    CoreExt::cast_ref(
+        crate::lean_globals::lean::reducibility_attrs::REDUCIBILITY_CORE_EXT
+            .get()
+            .as_obj(),
+    )
 }
 fn extra_ext() -> &'static ScopedEnvExtension<Obj, Obj, Obj> {
-    ScopedEnvExtension::<Obj, Obj, Obj>::cast_ref(REDUCIBILITY_EXTRA_EXT.get())
+    ScopedEnvExtension::<Obj, Obj, Obj>::cast_ref(
+        crate::lean_globals::lean::reducibility_attrs::REDUCIBILITY_EXTRA_EXT.get(),
+    )
 }
 fn status_of(o: &Obj) -> ReducibilityStatus {
     Status::cast_ref(o).get()
@@ -365,7 +370,7 @@ pub mod handler {
                     lean_types::lean::message::MessageDataContext::mk(
                         env_priv,
                         lean_types::lean::metavar_context::MetavarContext::cast_ref(
-                            lean_calls::lean::metavar_context::INST_INHABITED_METAVAR_CONTEXT
+                            slean_data::lean_globals::lean::metavar_context::INST_INHABITED_METAVAR_CONTEXT
                                 .get()
                                 .as_obj(),
                         )
@@ -415,7 +420,7 @@ pub mod handler {
             }
         }
         let msg = MessageData::tagged(
-            lean_calls::lean::exception::UNKNOWN_IDENTIFIER_MESSAGE_TAG
+            crate::lean_globals::lean::exception::UNKNOWN_IDENTIFIER_MESSAGE_TAG
                 .get()
                 .clone(),
             msg,
@@ -426,7 +431,7 @@ pub mod handler {
             m.ctx().r#ref().clone()
         };
         let act = lean_obj::closure::Closure::cast_ref(
-            lean_calls::lean::core_m::INST_ADD_MESSAGE_CONTEXT_CORE_M
+            crate::lean_globals::lean::core_m::INST_ADD_MESSAGE_CONTEXT_CORE_M
                 .get()
                 .as_obj(),
         )
@@ -525,7 +530,7 @@ pub mod handler {
         use ReducibilityStatus::*;
         let opts = m.ctx().to_cold().options().clone();
         let allow = {
-            let o = lean_calls::lean::reducibility_attrs::ALLOW_UNSAFE_REDUCIBILITY.get();
+            let o = crate::lean_globals::lean::reducibility_attrs::ALLOW_UNSAFE_REDUCIBILITY.get();
             let def = Value::as_obj(o.def_value()).unbox() == Some(1);
             slean_data::data::options::get_bool(&opts, o.name(), def)
         };

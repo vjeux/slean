@@ -37,7 +37,9 @@ fn cache_find(s: &Cache, key: &SparseCasesOnKey) -> Option<Name> {
 
 fn cache_state(env: &lean_types::lean::environment::LeanEnvironment) -> Cache {
     use lean_calls::lean::meta::constructions::sparse_cases_on as sc;
-    let ext = sc::SPARSE_CASES_ON_CACHE_EXT.get();
+    let ext =
+        crate::lean_globals::lean::meta::constructions::sparse_cases_on::SPARSE_CASES_ON_CACHE_EXT
+            .get();
     let empty: Cache = lean_calls::lean::data::persistent_hash_map::empty(
         sc::INST_B_EQ_SPARSE_CASES_ON_KEY.get(),
         sc::INST_HASHABLE_SPARSE_CASES_ON_KEY.get(),
@@ -212,12 +214,11 @@ pub fn mk_sparse_cases_on(m: &mut MetaM<'_>, ind_name: &Name, ctors: &[Name]) ->
     );
     add_decl(m, Declaration::defn_decl(decl))?;
     {
-        use lean_calls::lean::meta::constructions::sparse_cases_on as sc;
         // The state update is the compiled code's `_lam_0` over the key and the name: an async
         // extension may run it on another thread, where only a Lean closure's captures are
         // marked shared.
         let f = cache_lam_0_pap(key.clone().into_obj(), decl_name.clone().into_obj());
-        let ext = sc::SPARSE_CASES_ON_CACHE_EXT.get().clone();
+        let ext = crate::lean_globals::lean::meta::constructions::sparse_cases_on::SPARSE_CASES_ON_CACHE_EXT.get().clone();
         modify_env(m, |env| {
             let mode = ext.async_mode().clone();
             slean_env::environment::env_ext_modify_state(
@@ -244,9 +245,8 @@ pub fn mk_sparse_cases_on(m: &mut MetaM<'_>, ind_name: &Name, ctors: &[Name]) ->
     );
     let dn = decl_name.clone();
     modify_env(m, |env| {
-        use lean_calls::lean::meta::constructions::sparse_cases_on as sc;
         slean_core::rt::compat::map_ext_insert(
-            sc::SPARSE_CASES_ON_INFO_EXT.get().clone(),
+            crate::lean_globals::lean::meta::constructions::sparse_cases_on::SPARSE_CASES_ON_INFO_EXT.get().clone(),
             env,
             dn,
             info,
@@ -276,7 +276,9 @@ pub fn get_sparse_cases_on_info_core(
     use lean_types::lean::environment::{
         EnvExtensionApi, PersistentEnvExtension, PersistentEnvExtensionApi,
     };
-    let ext = sc::SPARSE_CASES_ON_INFO_EXT.get();
+    let ext =
+        crate::lean_globals::lean::meta::constructions::sparse_cases_on::SPARSE_CASES_ON_INFO_EXT
+            .get();
     let pext = PersistentEnvExtension::<lean_obj::Obj, lean_obj::Obj, lean_obj::Obj>::from_obj(
         ext.clone().into_obj(),
     );

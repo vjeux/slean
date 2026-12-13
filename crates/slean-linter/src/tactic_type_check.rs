@@ -332,12 +332,19 @@ fn log_lint(
     stx: Syntax,
     msg: MessageData,
 ) -> R<()> {
-    use lean_calls::lean::elab::command as cmd;
     let act = crate::init::log_lint_generic(
-        cmd::INST_MONAD_COMMAND_ELAB_M.get().clone(),
-        cmd::INST_MONAD_LOG_COMMAND_ELAB_M.get().clone(),
-        cmd::INST_ADD_MESSAGE_CONTEXT_COMMAND_ELAB_M.get().clone(),
-        cmd::INST_MONAD_OPTIONS_COMMAND_ELAB_M.get().clone(),
+        slean_elab::lean_globals::lean::elab::command::INST_MONAD_COMMAND_ELAB_M
+            .get()
+            .clone(),
+        slean_elab::lean_globals::lean::elab::command::INST_MONAD_LOG_COMMAND_ELAB_M
+            .get()
+            .clone(),
+        slean_elab::lean_globals::lean::elab::command::INST_ADD_MESSAGE_CONTEXT_COMMAND_ELAB_M
+            .get()
+            .clone(),
+        slean_elab::lean_globals::lean::elab::command::INST_MONAD_OPTIONS_COMMAND_ELAB_M
+            .get()
+            .clone(),
         opt,
         stx,
         msg,

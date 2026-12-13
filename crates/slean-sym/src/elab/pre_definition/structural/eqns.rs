@@ -357,7 +357,7 @@ fn go(m: &mut MetaM<'_>, decl_name: &Name, mvar_id: &MVarId) -> Res<()> {
                 lean_calls::lean::meta::tactic::simp::simp_congr_theorems::INST_INHABITED_SIMP_CONGR_THEOREMS_DEFAULT
                     .get()
                     .clone(),
-                lean_calls::lean::data::options::EMPTY.get().clone(),
+                slean_data::lean_globals::lean::data::options::EMPTY.get().clone(),
             )?;
             let r = lean_calls::lean::meta::tactic::simp::main::simp_target_star(
                 m,
@@ -471,7 +471,7 @@ pub fn register_eqns_info(
         decl_names.clone(),
         fixed_param_perms.clone(),
     );
-    let ext = lean_calls::lean::elab::pre_definition::structural::eqns::EQN_INFO_EXT
+    let ext = crate::lean_globals::lean::elab::pre_definition::structural::eqns::EQN_INFO_EXT
         .get()
         .clone();
     let n = pre_def.decl_name().clone();
@@ -497,12 +497,13 @@ fn eqn_info_find(
 ) -> Option<lean_types::lean::elab::pre_definition::structural::eqns::EqnInfo> {
     use lean_types::lean::env_extension::MapDeclarationExtensionApi;
     use lean_types::lean::environment::{EnvExtensionApi, PersistentEnvExtensionApi};
-    let ext = lean_calls::lean::elab::pre_definition::structural::eqns::EQN_INFO_EXT
+    let ext = crate::lean_globals::lean::elab::pre_definition::structural::eqns::EQN_INFO_EXT
         .get()
         .clone();
-    let inst = lean_calls::lean::elab::pre_definition::structural::eqns::INST_INHABITED_EQN_INFO
-        .get()
-        .clone();
+    let inst =
+        crate::lean_globals::lean::elab::pre_definition::structural::eqns::INST_INHABITED_EQN_INFO
+            .get()
+            .clone();
     let mode = ext
         .to_persistent_env_extension()
         .to_env_extension()

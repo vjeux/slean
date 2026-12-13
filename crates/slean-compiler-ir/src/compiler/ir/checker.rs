@@ -9,7 +9,6 @@ use crate::compiler::ir::basic::{
 };
 use crate::compiler::ir::compiler_m::find_env_decl_ref;
 use crate::compiler::ir::format::{format_ir_type, pretty};
-use lean_calls::lean::runtime::{MAX_CTOR_SCALARS_SIZE, MAX_CTOR_TAG, USIZE_SIZE};
 use lean_obj::{LArray, Nat, Obj};
 use lean_types::lean::compiler::ir::basic::{
     Arg, ArgView, Decl, DeclView, Expr, ExprView, FnBody, FnBodyView, IRType, IRTypeView,
@@ -265,7 +264,9 @@ impl Checker<'_> {
             ExprView::Ctor { i, ys } => {
                 let v = i.view();
                 let name = || crate::compiler::old::name_to_string(v.name);
-                if v.cidx > MAX_CTOR_TAG.get() && ctor_info_is_ref(i) {
+                if v.cidx > slean_core::lean_globals::lean::runtime::MAX_CTOR_TAG.get()
+                    && ctor_info_is_ref(i)
+                {
                     return self.throw_checker_error(
                         m,
                         &format!(
@@ -275,7 +276,7 @@ impl Checker<'_> {
                     );
                 }
                 let max_ctor_objs: Nat = slean_version::if_else_ge_4_36!({
-                    lean_calls::lean::runtime::MAX_CTOR_NUM_OBJS.get().clone()
+                    slean_core::lean_globals::lean::runtime::MAX_CTOR_NUM_OBJS.get().clone()
                 } else {
                     Nat::small(256)
                 });
@@ -292,7 +293,11 @@ impl Checker<'_> {
                         ),
                     );
                 }
-                if &v.ssize.add(&v.usize.mul(USIZE_SIZE.get())) > MAX_CTOR_SCALARS_SIZE.get() {
+                if &v.ssize.add(
+                    &v.usize
+                        .mul(slean_core::lean_globals::lean::runtime::USIZE_SIZE.get()),
+                ) > slean_core::lean_globals::lean::runtime::MAX_CTOR_SCALARS_SIZE.get()
+                {
                     return self.throw_checker_error(
                         m,
                         &format!("constructor '{}' has too many scalar fields", name()),

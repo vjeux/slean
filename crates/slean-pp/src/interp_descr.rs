@@ -77,8 +77,11 @@ fn nat(o: &Obj) -> lean_obj::Nat {
 /// `Formatter.interpretParserDescr d`.
 pub fn formatter_interpret_parser_descr(m: &mut CoreM<'_>, d: &ParserDescr) -> Res<Obj> {
     use lean_calls::lean::parser::extra as ex;
-    use lean_calls::lean::pretty_printer::formatter as fm;
-    let aliases = || fm::FORMATTER_ALIASES_REF.get().clone();
+    let aliases = || {
+        crate::lean_globals::lean::pretty_printer::formatter::FORMATTER_ALIASES_REF
+            .get()
+            .clone()
+    };
     Ok(match d.view() {
         ParserDescrView::Const { name } => {
             let r = slean_parser::safe::extension::alias_entries::get_const_alias(
@@ -195,7 +198,7 @@ pub fn formatter_interpret_parser_descr(m: &mut CoreM<'_>, d: &ParserDescr) -> R
             )
         }
         ParserDescrView::Parser { decl_name } => {
-            let attr = lean_obj::Value::as_obj(fm::COMBINATOR_FORMATTER_ATTRIBUTE.get()).clone();
+            let attr = lean_obj::Value::as_obj(crate::lean_globals::lean::pretty_printer::formatter::COMBINATOR_FORMATTER_ATTRIBUTE.get()).clone();
             run_decl_for(m, attr, decl_name.clone())?
         }
         ParserDescrView::Cat { cat_name, .. } => fclo(vec![cat_name.clone().into_obj()], |m, c| {
@@ -208,8 +211,11 @@ pub fn formatter_interpret_parser_descr(m: &mut CoreM<'_>, d: &ParserDescr) -> R
 /// `Parenthesizer.interpretParserDescr d`.
 pub fn parenthesizer_interpret_parser_descr(m: &mut CoreM<'_>, d: &ParserDescr) -> Res<Obj> {
     use lean_calls::lean::parser::extra as ex;
-    use lean_calls::lean::pretty_printer::parenthesizer as pz;
-    let aliases = || pz::PARENTHESIZER_ALIASES_REF.get().clone();
+    let aliases = || {
+        crate::lean_globals::lean::pretty_printer::parenthesizer::PARENTHESIZER_ALIASES_REF
+            .get()
+            .clone()
+    };
     Ok(match d.view() {
         ParserDescrView::Const { name } => {
             let r = slean_parser::safe::extension::alias_entries::get_const_alias(
@@ -336,7 +342,7 @@ pub fn parenthesizer_interpret_parser_descr(m: &mut CoreM<'_>, d: &ParserDescr) 
         }
         ParserDescrView::Parser { decl_name } => {
             let attr =
-                lean_obj::Value::as_obj(pz::COMBINATOR_PARENTHESIZER_ATTRIBUTE.get()).clone();
+                lean_obj::Value::as_obj(crate::lean_globals::lean::pretty_printer::parenthesizer::COMBINATOR_PARENTHESIZER_ATTRIBUTE.get()).clone();
             run_decl_for(m, attr, decl_name.clone())?
         }
         ParserDescrView::Cat { cat_name, rbp } => pclo(

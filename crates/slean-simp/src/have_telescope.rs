@@ -7,7 +7,6 @@
 
 use crate::runtime::*;
 use crate::types::{R, mk_result};
-use lean_calls::lean as lc;
 use lean_obj::{LArray, Nat};
 use lean_types::lean::meta::tactic::simp::types::Result as SimpResult;
 use slean_core::m;
@@ -564,7 +563,10 @@ pub fn simp_have_telescope(m: &mut SimpM<'_>, e: &Expr) -> R<SimpResult> {
                 use slean_core::rt::core_m::CoreOps as _;
                 m.meta_m().inner().options().clone()
             };
-            if crate::main::option_bool(&opts, lc::meta::tactic::simp::main::HAVE.get()) {
+            if crate::main::option_bool(
+                &opts,
+                crate::lean_globals::lean::meta::tactic::simp::main::HAVE.get(),
+            ) {
                 let all = lean_types::init::meta_types::TransparencyMode::All;
                 slean_meta::check::check(m.meta_m(), &e2, all)?;
                 slean_meta::check::check(m.meta_m(), &h, all)?;

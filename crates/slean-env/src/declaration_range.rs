@@ -5,7 +5,6 @@
 //! captures (`Dict::bind_with`, spec 003 FR13).
 
 use crate::env_extension::{map_contains, map_find, map_insert};
-use lean_calls::lean::declaration_range::{BUILTIN_DECL_RANGES, DECL_RANGE_EXT};
 use lean_containers::name::quick_cmp;
 use lean_obj::closure::Closure;
 use lean_obj::monad::LeanRef;
@@ -30,7 +29,12 @@ fn name_cmp(a: &Obj, b: &Obj) -> std::cmp::Ordering {
 
 /// `declRangeExt`.
 fn ext() -> MapDeclarationExtension<Obj> {
-    MapDeclarationExtension::<Obj>::cast_ref(DECL_RANGE_EXT.get().as_obj()).clone()
+    MapDeclarationExtension::<Obj>::cast_ref(
+        crate::lean_globals::lean::declaration_range::DECL_RANGE_EXT
+            .get()
+            .as_obj(),
+    )
+    .clone()
 }
 
 /// The `Inhabited DeclarationRanges` instance `find?` and `contains` take (and never read).
@@ -44,16 +48,20 @@ pub fn add_builtin_declaration_ranges(
     decl_name: Name,
     decl_ranges: DeclarationRanges,
 ) -> Result<(), IoError> {
-    LeanRef::<Obj>::new(BUILTIN_DECL_RANGES.get().clone())
-        .expect("builtinDeclRanges: an IO.Ref")
-        .modify(|m| {
-            lean_containers::tree_map::raw::insert(
-                &name_cmp,
-                m,
-                decl_name.into_obj(),
-                decl_ranges.into_obj(),
-            )
-        });
+    LeanRef::<Obj>::new(
+        crate::lean_globals::lean::declaration_range::BUILTIN_DECL_RANGES
+            .get()
+            .clone(),
+    )
+    .expect("builtinDeclRanges: an IO.Ref")
+    .modify(|m| {
+        lean_containers::tree_map::raw::insert(
+            &name_cmp,
+            m,
+            decl_name.into_obj(),
+            decl_ranges.into_obj(),
+        )
+    });
     Ok(())
 }
 
@@ -187,11 +195,19 @@ pub fn find_declaration_ranges_q(
                 return d.pure(ranges.into_obj());
             }
             // `return (← builtinDeclRanges.get (m := BaseIO)).find? declName`
-            let get = Closure::from_fn_with(vec![BUILTIN_DECL_RANGES.get().clone()], 1, |c, _| {
-                LeanRef::<Obj>::new(c[0].clone())
-                    .expect("builtinDeclRanges: an IO.Ref")
-                    .get()
-            });
+            let get = Closure::from_fn_with(
+                vec![
+                    crate::lean_globals::lean::declaration_range::BUILTIN_DECL_RANGES
+                        .get()
+                        .clone(),
+                ],
+                1,
+                |c, _| {
+                    LeanRef::<Obj>::new(c[0].clone())
+                        .expect("builtinDeclRanges: an IO.Ref")
+                        .get()
+                },
+            );
             let lifted = Closure::cast_ref(MonadLiftT::<Obj, Obj>::cast_ref(&c[2]).monad_lift())
                 .apply2(unit(), get.into_obj());
             d.bind_with(lifted, vec![c[0].clone(), c[3].clone()], |c, m| {
@@ -218,9 +234,13 @@ pub fn find_declaration_ranges_env(env: LeanEnvironment, decl: &Name) -> Option<
     if let Some(r) = find_core(env, key).get() {
         return Some(r.clone());
     }
-    let table = LeanRef::<Obj>::new(BUILTIN_DECL_RANGES.get().clone())
-        .expect("builtinDeclRanges: an IO.Ref")
-        .get();
+    let table = LeanRef::<Obj>::new(
+        crate::lean_globals::lean::declaration_range::BUILTIN_DECL_RANGES
+            .get()
+            .clone(),
+    )
+    .expect("builtinDeclRanges: an IO.Ref")
+    .get();
     lean_containers::tree_map::raw::get_entry(&name_cmp, &table, decl.as_obj())
         .map(|(_, v)| v.clone())
 }

@@ -57,7 +57,9 @@ pub fn meta_context() -> lean_types::lean::meta::basic::Context {
         ConfigWithKey::mk(config, key),
         false,
         lean_types::lean_std::data::tree_set::basic::TreeSet::from_obj(leaf()),
-        lean_calls::lean::local_context::EMPTY.get().clone(),
+        slean_data::lean_globals::lean::local_context::EMPTY
+            .get()
+            .clone(),
         LArray::new(),
         LOption::none(),
         Nat::small(0),
@@ -75,7 +77,7 @@ pub fn meta_state() -> lean_types::lean::meta::basic::State {
         Cache, CacheApi as _, Diagnostics, DiagnosticsApi as _, State, StateApi as _,
     };
     let mctx = lean_types::lean::metavar_context::MetavarContext::from_obj(
-        lean_calls::lean::metavar_context::INST_INHABITED_METAVAR_CONTEXT
+        slean_data::lean_globals::lean::metavar_context::INST_INHABITED_METAVAR_CONTEXT
             .get()
             .clone()
             .into_obj(),

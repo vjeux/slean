@@ -79,7 +79,7 @@ slean_version::if_ge_4_36! {
             if crate::bv_decide::normalize::bv_normalize(p, None)? {
                 // `.ok ⟨.solvedWithPreProcessing⟩` (`Result` is its certificate at runtime).
                 return Ok(Except::ok(
-                    lean_calls::lean::meta::tactic::bv_decide::prover::cegar::basic::SOLVED_WITH_PRE_PROCESSING
+                    crate::lean_globals::lean::meta::tactic::bv_decide::prover::cegar::basic::SOLVED_WITH_PRE_PROCESSING
                         .get()
                         .clone(),
                 ));

@@ -692,14 +692,14 @@ fn private_ctor_hint(
         lean_calls::init::prelude::get_head_info(modifiers_stx).view(),
         SourceInfoView::Original { .. }
     ) {
-        return Ok(lean_calls::lean::message::NIL.get().clone());
+        return Ok(slean_data::lean_globals::lean::message::NIL.get().clone());
     }
     let Some(range) =
         slean_data::vocab::syntax::get_range_with_trailing_q(&arg(modifiers_stx, 2), false)
             .get()
             .cloned()
     else {
-        return Ok(lean_calls::lean::message::NIL.get().clone());
+        return Ok(slean_data::lean_globals::lean::message::NIL.get().clone());
     };
     // `ctor.modifyArgs (·[2...4].toArray.modify 0 (·.modifyArgs (·[1...*])))`
     let (f, _scope_f) = slean_elab::scoped::scoped_fn(1, |a| {

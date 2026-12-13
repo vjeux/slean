@@ -7,7 +7,6 @@
 //! handles and lean-containers, calling compiled Lean through lean-calls and slean-meta's
 //! `SynthInstance`; its C entries are generated (`ports.txt`, `gen/exports.rs`).
 
-use lean_calls::lean::meta::sym::synth_instance::BUILTIN_INSTS;
 use lean_containers::{HashMapExt, PersistentHashMapExt};
 use lean_obj::Value;
 use lean_obj::except::catch_internal_id;
@@ -29,7 +28,12 @@ type Overrides = PersistentHashMap<Expr, Expr>;
 
 /// `getBuiltinInstance? type`: core's instance for `type` (`HAdd Int Int Int`, ...).
 pub fn get_builtin_instance_q(ty: &Expr) -> LOption<Expr> {
-    LOption::from_option(BUILTIN_INSTS.get().get(ty).cloned())
+    LOption::from_option(
+        crate::lean_globals::lean::meta::sym::synth_instance::BUILTIN_INSTS
+            .get()
+            .get(ty)
+            .cloned(),
+    )
 }
 
 /// `synthInstanceMeta? type`'s body: the builtin instance, else `synthInstanceCore? type none`
@@ -114,10 +118,17 @@ pub fn synth_instance_and_assign(s: &mut SymM<'_>, x: Expr, ty: Expr) -> Res<boo
 /// `builtinInsts` (private): core's instances of `Nat` and `Int` arithmetic and order, keyed by
 /// their class applications (`Std.HashMap.ofList`, inserted in order).
 pub fn builtin_insts() -> lean_types::lean_std::data::hash_map::basic::HashMap<Expr, Expr> {
-    use lean_calls::lean::expr as ce;
     use lean_types::lean::level::{Level, LevelApi};
-    let nat = || ce::NAT_MK_TYPE.get().clone();
-    let int = || ce::INT_MK_TYPE.get().clone();
+    let nat = || {
+        slean_data::lean_globals::lean::expr::NAT_MK_TYPE
+            .get()
+            .clone()
+    };
+    let int = || {
+        slean_data::lean_globals::lean::expr::INT_MK_TYPE
+            .get()
+            .clone()
+    };
     let c = |n: &str, levels: usize| {
         let name = n.split('.').fold(Name::anonymous(), |p, s| {
             Name::str(p, lean_obj::LString::new(s))
@@ -134,71 +145,190 @@ pub fn builtin_insts() -> lean_types::lean_std::data::hash_map::basic::HashMap<E
     let entries: Vec<(Expr, Expr)> = vec![
         (
             h("HAdd", nat(), nat(), nat()),
-            ce::NAT_MK_INST_H_ADD.get().clone(),
+            slean_data::lean_globals::lean::expr::NAT_MK_INST_H_ADD
+                .get()
+                .clone(),
         ),
         (
             h("HSub", nat(), nat(), nat()),
-            ce::NAT_MK_INST_H_SUB.get().clone(),
+            slean_data::lean_globals::lean::expr::NAT_MK_INST_H_SUB
+                .get()
+                .clone(),
         ),
         (
             h("HMul", nat(), nat(), nat()),
-            ce::NAT_MK_INST_H_MUL.get().clone(),
+            slean_data::lean_globals::lean::expr::NAT_MK_INST_H_MUL
+                .get()
+                .clone(),
         ),
         (
             h("HDiv", nat(), nat(), nat()),
-            ce::NAT_MK_INST_H_DIV.get().clone(),
+            slean_data::lean_globals::lean::expr::NAT_MK_INST_H_DIV
+                .get()
+                .clone(),
         ),
         (
             h("HMod", nat(), nat(), nat()),
-            ce::NAT_MK_INST_H_MOD.get().clone(),
+            slean_data::lean_globals::lean::expr::NAT_MK_INST_H_MOD
+                .get()
+                .clone(),
         ),
         (
             h("HPow", nat(), nat(), nat()),
-            ce::NAT_MK_INST_H_POW.get().clone(),
+            slean_data::lean_globals::lean::expr::NAT_MK_INST_H_POW
+                .get()
+                .clone(),
         ),
-        (u("Add", nat()), ce::NAT_MK_INST_ADD.get().clone()),
-        (u("Sub", nat()), ce::NAT_MK_INST_SUB.get().clone()),
-        (u("Mul", nat()), ce::NAT_MK_INST_MUL.get().clone()),
-        (u("Div", nat()), ce::NAT_MK_INST_DIV.get().clone()),
-        (u("Mod", nat()), ce::NAT_MK_INST_MOD.get().clone()),
-        (pow(nat(), nat()), ce::NAT_MK_INST_POW.get().clone()),
-        (u("NatPow", nat()), ce::MK_INST_NAT_POW.get().clone()),
-        (u("LT", nat()), ce::NAT_MK_INST_LT.get().clone()),
-        (u("LE", nat()), ce::NAT_MK_INST_LE.get().clone()),
+        (
+            u("Add", nat()),
+            slean_data::lean_globals::lean::expr::NAT_MK_INST_ADD
+                .get()
+                .clone(),
+        ),
+        (
+            u("Sub", nat()),
+            slean_data::lean_globals::lean::expr::NAT_MK_INST_SUB
+                .get()
+                .clone(),
+        ),
+        (
+            u("Mul", nat()),
+            slean_data::lean_globals::lean::expr::NAT_MK_INST_MUL
+                .get()
+                .clone(),
+        ),
+        (
+            u("Div", nat()),
+            slean_data::lean_globals::lean::expr::NAT_MK_INST_DIV
+                .get()
+                .clone(),
+        ),
+        (
+            u("Mod", nat()),
+            slean_data::lean_globals::lean::expr::NAT_MK_INST_MOD
+                .get()
+                .clone(),
+        ),
+        (
+            pow(nat(), nat()),
+            slean_data::lean_globals::lean::expr::NAT_MK_INST_POW
+                .get()
+                .clone(),
+        ),
+        (
+            u("NatPow", nat()),
+            slean_data::lean_globals::lean::expr::MK_INST_NAT_POW
+                .get()
+                .clone(),
+        ),
+        (
+            u("LT", nat()),
+            slean_data::lean_globals::lean::expr::NAT_MK_INST_LT
+                .get()
+                .clone(),
+        ),
+        (
+            u("LE", nat()),
+            slean_data::lean_globals::lean::expr::NAT_MK_INST_LE
+                .get()
+                .clone(),
+        ),
         (
             h("HAdd", int(), int(), int()),
-            ce::INT_MK_INST_H_ADD.get().clone(),
+            slean_data::lean_globals::lean::expr::INT_MK_INST_H_ADD
+                .get()
+                .clone(),
         ),
         (
             h("HSub", int(), int(), int()),
-            ce::INT_MK_INST_H_SUB.get().clone(),
+            slean_data::lean_globals::lean::expr::INT_MK_INST_H_SUB
+                .get()
+                .clone(),
         ),
         (
             h("HMul", int(), int(), int()),
-            ce::INT_MK_INST_H_MUL.get().clone(),
+            slean_data::lean_globals::lean::expr::INT_MK_INST_H_MUL
+                .get()
+                .clone(),
         ),
         (
             h("HDiv", int(), int(), int()),
-            ce::INT_MK_INST_H_DIV.get().clone(),
+            slean_data::lean_globals::lean::expr::INT_MK_INST_H_DIV
+                .get()
+                .clone(),
         ),
         (
             h("HMod", int(), int(), int()),
-            ce::INT_MK_INST_H_MOD.get().clone(),
+            slean_data::lean_globals::lean::expr::INT_MK_INST_H_MOD
+                .get()
+                .clone(),
         ),
         (
             h("HPow", int(), nat(), int()),
-            ce::INT_MK_INST_H_POW.get().clone(),
+            slean_data::lean_globals::lean::expr::INT_MK_INST_H_POW
+                .get()
+                .clone(),
         ),
-        (u("Add", int()), ce::INT_MK_INST_ADD.get().clone()),
-        (u("Sub", int()), ce::INT_MK_INST_SUB.get().clone()),
-        (u("Mul", int()), ce::INT_MK_INST_MUL.get().clone()),
-        (u("Div", int()), ce::INT_MK_INST_DIV.get().clone()),
-        (u("Mod", int()), ce::INT_MK_INST_MOD.get().clone()),
-        (pow(int(), nat()), ce::MK_INST_POW_NAT.get().clone()),
-        (u("NatPow", int()), ce::INT_MK_INST_POW.get().clone()),
-        (u("Neg", int()), ce::MK_INST_NEG.get().clone()),
-        (u("LT", int()), ce::INT_MK_INST_LT.get().clone()),
-        (u("LE", int()), ce::INT_MK_INST_LE.get().clone()),
+        (
+            u("Add", int()),
+            slean_data::lean_globals::lean::expr::INT_MK_INST_ADD
+                .get()
+                .clone(),
+        ),
+        (
+            u("Sub", int()),
+            slean_data::lean_globals::lean::expr::INT_MK_INST_SUB
+                .get()
+                .clone(),
+        ),
+        (
+            u("Mul", int()),
+            slean_data::lean_globals::lean::expr::INT_MK_INST_MUL
+                .get()
+                .clone(),
+        ),
+        (
+            u("Div", int()),
+            slean_data::lean_globals::lean::expr::INT_MK_INST_DIV
+                .get()
+                .clone(),
+        ),
+        (
+            u("Mod", int()),
+            slean_data::lean_globals::lean::expr::INT_MK_INST_MOD
+                .get()
+                .clone(),
+        ),
+        (
+            pow(int(), nat()),
+            slean_data::lean_globals::lean::expr::MK_INST_POW_NAT
+                .get()
+                .clone(),
+        ),
+        (
+            u("NatPow", int()),
+            slean_data::lean_globals::lean::expr::INT_MK_INST_POW
+                .get()
+                .clone(),
+        ),
+        (
+            u("Neg", int()),
+            slean_data::lean_globals::lean::expr::MK_INST_NEG
+                .get()
+                .clone(),
+        ),
+        (
+            u("LT", int()),
+            slean_data::lean_globals::lean::expr::INT_MK_INST_LT
+                .get()
+                .clone(),
+        ),
+        (
+            u("LE", int()),
+            slean_data::lean_globals::lean::expr::INT_MK_INST_LE
+                .get()
+                .clone(),
+        ),
     ];
     entries.into_iter().fold(
         lean_types::lean_std::data::hash_map::basic::HashMap::empty(),

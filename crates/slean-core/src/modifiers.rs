@@ -4,7 +4,6 @@
 use crate::private_name::{mk_private_name_core, private_to_user_name};
 use lean_calls::lean::env_extension::{is_tagged, tag};
 use lean_calls::lean::environment::main_module;
-use lean_calls::lean::modifiers::PROTECTED_EXT;
 use lean_obj::{Obj, Value};
 use lean_types::init::prelude::Name;
 use lean_types::lean::environment::{LeanEnvironment, PersistentEnvExtension};
@@ -13,7 +12,7 @@ use lean_types::prelude::*;
 /// `protectedExt : TagDeclarationExtension` (a `SimplePersistentEnvExtension`, represented by
 /// its `PersistentEnvExtension`).
 fn protected_ext() -> &'static Obj {
-    PROTECTED_EXT.get()
+    crate::lean_globals::lean::modifiers::PROTECTED_EXT.get()
 }
 
 /// `addProtected env n := protectedExt.tag env n`

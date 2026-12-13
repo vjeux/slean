@@ -88,7 +88,9 @@ fn app_n(f: Expr, args: &[Expr]) -> Expr {
 }
 
 fn rfl_true() -> Expr {
-    lean_calls::lean::expr::EAGER_REFL_BOOL_TRUE.get().clone()
+    slean_data::lean_globals::lean::expr::EAGER_REFL_BOOL_TRUE
+        .get()
+        .clone()
 }
 
 /// `run? type x`: `x` with the field structure of `type` (none when `type` is not a field of

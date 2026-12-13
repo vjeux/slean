@@ -52,7 +52,9 @@ pub fn add_const_info_core(
     let expr = Expr::r#const(n.clone(), lean_types::List::from_vec(us));
     let info = TermInfo::mk(
         ElabInfo::mk(Name::anonymous(), stx.clone()),
-        lean_calls::lean::local_context::EMPTY.get().clone(),
+        slean_data::lean_globals::lean::local_context::EMPTY
+            .get()
+            .clone(),
         lean_types::Option::from_option(expected_type.cloned()),
         expr,
         false,

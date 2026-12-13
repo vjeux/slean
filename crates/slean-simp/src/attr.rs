@@ -116,7 +116,7 @@ pub fn get_simp_theorems(
 > {
     use slean_core::rt::core_m::CoreOps as _;
     Ok(crate::simp_theorems::simp_extension_state(
-        lc::meta::tactic::simp::attr::SIMP_EXTENSION.get(),
+        crate::lean_globals::lean::meta::tactic::simp::attr::SIMP_EXTENSION.get(),
         m.env(),
     ))
 }
@@ -129,7 +129,7 @@ pub fn get_s_eval_theorems(
 > {
     use slean_core::rt::core_m::CoreOps as _;
     Ok(crate::simp_theorems::simp_extension_state(
-        lc::meta::tactic::simp::attr::SEVAL_SIMP_EXTENSION.get(),
+        crate::lean_globals::lean::meta::tactic::simp::attr::SEVAL_SIMP_EXTENSION.get(),
         m.env(),
     ))
 }
@@ -148,7 +148,9 @@ pub fn context_mk_default(
         config,
         LArray::from_vec(vec![thms]),
         congr,
-        lc::data::options::EMPTY.get().clone(),
+        slean_data::lean_globals::lean::data::options::EMPTY
+            .get()
+            .clone(),
     )
 }
 
@@ -245,10 +247,13 @@ pub mod exports {
                     return Ok(());
                 }
                 // `go.run {} {}` (MetaM.run with the default context and state, result dropped).
-                let ctx = lc::meta::basic::INST_INHABITED_CONTEXT_DEFAULT
+                let ctx =
+                    slean_meta::lean_globals::lean::meta::basic::INST_INHABITED_CONTEXT_DEFAULT
+                        .get()
+                        .clone();
+                let st = slean_meta::lean_globals::lean::meta::basic::INST_INHABITED_STATE_DEFAULT
                     .get()
                     .clone();
-                let st = lc::meta::basic::INST_INHABITED_STATE_DEFAULT.get().clone();
                 let go = lean_obj::closure::Closure::from_monadic_fn_with::<
                     lean_types::monad::MetaFamily,
                 >(
@@ -420,7 +425,7 @@ pub mod exports {
             AttributeImplCoreApi as _,
         };
         let leaf = lean_obj::Obj::boxed(1);
-        let default = lc::meta::tactic::simp::simp_theorems::INST_INHABITED_SIMP_THEOREMS_DEFAULT
+        let default = crate::lean_globals::lean::meta::tactic::simp::simp_theorems::INST_INHABITED_SIMP_THEOREMS_DEFAULT
             .get()
             .clone()
             .into_obj();
@@ -448,7 +453,8 @@ pub mod exports {
         mk_simp_attr(attr_name.clone(), attr_descr, ext.clone(), r#ref)?;
         type Map = lean_types::lean_std::data::hash_map::basic::HashMap<Name, lean_obj::Obj>;
         let r = lean_types::init::system::st::Ref::<lean_obj::Obj, Map>::cast_ref(
-            lc::meta::tactic::simp::simp_theorems::SIMP_EXTENSION_MAP_REF.get(),
+            crate::lean_globals::lean::meta::tactic::simp::simp_theorems::SIMP_EXTENSION_MAP_REF
+                .get(),
         );
         let map: Map = lean_calls::init::system::st::r_ref_take(r);
         let map = map.insert(attr_name, ext.clone());

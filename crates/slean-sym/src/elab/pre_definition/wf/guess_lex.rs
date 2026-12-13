@@ -318,7 +318,7 @@ pub fn to_termination_measures(
                                 Some(bm) => bm.to_termination_measure().r#fn().clone(),
                                 None => {
                                     crate::sym_m::lean_panic("Error: index out of bounds");
-                                    lean_calls::lean::elab::pre_definition::wf::guess_lex::INST_INHABITED_BASIC_MEASURE.get().default().to_termination_measure().r#fn().clone()
+                                    crate::lean_globals::lean::elab::pre_definition::wf::guess_lex::INST_INHABITED_BASIC_MEASURE.get().default().to_termination_measure().r#fn().clone()
                                 }
                             };
                             slean_data::vocab::expr2::beta(f, params_arr.clone())
@@ -1380,7 +1380,7 @@ pub fn report_termination_measures(
                 lean_obj::LString::new("Try this:"),
                 lean_types::Option::none(),
                 lean_types::lean::meta::hint::DiffGranularity::None as u8,
-                lean_calls::lean::message::NIL.get().clone(),
+                slean_data::lean_globals::lean::message::NIL.get().clone(),
             )?;
         }
     }
@@ -2167,7 +2167,7 @@ pub fn eval_rec_call(
             Some(x) => x.clone(),
             None => {
                 crate::sym_m::lean_panic("Error: index out of bounds");
-                lean_calls::lean::elab::pre_definition::wf::guess_lex::DEFAULT
+                crate::lean_globals::lean::elab::pre_definition::wf::guess_lex::DEFAULT
                     .get()
                     .clone()
             }

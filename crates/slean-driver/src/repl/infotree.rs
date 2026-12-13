@@ -419,7 +419,7 @@ pub fn used_constants(i: &lean_types::lean::elab::info_tree::types::TacticInfo) 
             .flat_map(|a| {
                 use lean_types::lean::util::collect_m_vars::StateApi as _;
                 let s = slean_data::util::collect_mvars::collect_mvars(
-                    lean_calls::lean::util::collect_m_vars::INST_INHABITED_STATE
+                    slean_data::lean_globals::lean::util::collect_m_vars::INST_INHABITED_STATE
                         .get()
                         .default()
                         .clone(),

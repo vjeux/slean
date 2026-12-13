@@ -42,7 +42,7 @@ fn grind_core<'b, 'a>(m: &'b mut GrindM<'a>) -> &'b mut CoreM<'a> {
 /// `grind.unusedLemmaThreshold`.
 fn unused_lemma_threshold(opts: &lean_types::lean::data::options::Options) -> usize {
     let (name, default) = slean_core::rt::imports::nat_option(
-        lean_calls::lean::meta::tactic::grind::types::UNUSED_LEMMA_THRESHOLD.get(),
+        crate::lean_globals::lean::meta::tactic::grind::types::UNUSED_LEMMA_THRESHOLD.get(),
     );
     slean_core::rt::options::get_nat(opts, &name, default)
 }
@@ -627,9 +627,8 @@ pub fn grind_m_run<R>(
                         let (name, default) = slean_core::rt::imports::bool_option(o);
                         slean_core::rt::options::get_bool(&opts, &name, default)
                     };
-                use lean_calls::lean::meta::tactic::grind::types as gt;
-                let debug = flag(gt::DEBUG.get());
-                let ematch_diag = flag(gt::DIAGNOSTICS.get());
+                let debug = flag(crate::lean_globals::lean::meta::tactic::grind::types::DEBUG.get());
+                let ematch_diag = flag(crate::lean_globals::lean::meta::tactic::grind::types::DIAGNOSTICS.get());
                 slean_sym::arith::types::set_exp_threshold(s, config.exp().clone())?;
                 let methods = crate::main_driver::mk_methods(
                     s.inner_mut().inner_mut(),
@@ -637,7 +636,7 @@ pub fn grind_m_run<R>(
                 )?;
                 let ctx = slean_version::if_else_ge_4_36!({
                     {
-                        let (sym_simp_methods, sym_dsimp_methods) = if flag(gt::NORMALIZER.get()) {
+                        let (sym_simp_methods, sym_dsimp_methods) = if flag(crate::lean_globals::lean::meta::tactic::grind::types::NORMALIZER.get()) {
                             use lean_types::lean::meta::sym::d_simp::d_simp_m::{
                                 Methods as DMethods, MethodsApi as _,
                             };

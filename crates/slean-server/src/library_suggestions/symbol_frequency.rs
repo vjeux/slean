@@ -17,10 +17,6 @@ use slean_core::rt::core_m::CoreOps as _;
 type R<T> = Result<T, Exception>;
 type LOption<T> = lean_types::Option<T>;
 
-use lean_calls::lean::library_suggestions::symbol_frequency::{
-    IMPORTED_RELEVANT_CONSTANTS_REF, SYMBOL_FREQUENCY_MAP_REF,
-};
-
 /// A `SharedCache` reference (a `builtin_initialize` global, persistent).
 fn cache_ref(r: &Obj) -> LeanRef<Obj> {
     LeanRef::new(r.clone()).expect("an IO.Ref")
@@ -28,7 +24,7 @@ fn cache_ref(r: &Obj) -> LeanRef<Obj> {
 
 fn interrupt() -> Exception {
     use lean_types::lean::exception::ExceptionApi as _;
-    let id = lean_calls::lean::exception::INTERRUPT_EXCEPTION_ID
+    let id = slean_env::lean_globals::lean::exception::INTERRUPT_EXCEPTION_ID
         .get()
         .clone();
     Exception::internal(id, Value::from_obj(Obj::boxed(0)))
@@ -163,10 +159,10 @@ pub(super) fn get_or_compute(
 /// `MetaM.run' x` from `CoreM`, on Meta.Context/State `{}`.
 fn run_meta<T>(core: &mut CoreM<'_>, f: impl FnOnce(&mut MetaM<'_>) -> R<T>) -> R<T> {
     use lean_obj::monad::MonadHandle as _;
-    let ctx = lean_calls::lean::meta::basic::INST_INHABITED_CONTEXT_DEFAULT
+    let ctx = slean_meta::lean_globals::lean::meta::basic::INST_INHABITED_CONTEXT_DEFAULT
         .get()
         .clone();
-    let st = lean_calls::lean::meta::basic::INST_INHABITED_STATE_DEFAULT
+    let st = slean_meta::lean_globals::lean::meta::basic::INST_INHABITED_STATE_DEFAULT
         .get()
         .clone();
     let (r, _) = lean_obj::monad::Layer::run(&ctx, st, core.reborrow(), |m2| {
@@ -182,7 +178,7 @@ fn run_meta<T>(core: &mut CoreM<'_>, f: impl FnOnce(&mut MetaM<'_>) -> R<T>) -> 
 pub fn imported_relevant_constants(
     c: &mut CoreM<'_>,
 ) -> R<LArray<lean_types::Prod<Name, LArray<Name>>>> {
-    let r = get_or_compute(c, IMPORTED_RELEVANT_CONSTANTS_REF.get(), &|c| {
+    let r = get_or_compute(c, crate::lean_globals::lean::library_suggestions::symbol_frequency::IMPORTED_RELEVANT_CONSTANTS_REF.get(), &|c| {
         with_uncounted_heartbeats(c, |c| {
             compute_imported_relevant_constants(c).map(Value::into_obj)
         })
@@ -291,21 +287,26 @@ fn compute_imported_relevant_constants(
 /// `Lean.LibrarySuggestions.symbolFrequencyMap`: how many imported theorem statements each constant
 /// is relevant to, computed and cached on first use.
 pub fn symbol_frequency_map(c: &mut CoreM<'_>) -> R<TreeMap<Name, Nat>> {
-    let r = get_or_compute(c, SYMBOL_FREQUENCY_MAP_REF.get(), &|c| {
-        with_uncounted_heartbeats(c, |c| {
-            let consts = imported_relevant_constants(c)?;
-            let cmp = |a: &Name, b: &Name| lean_containers::name::quick_cmp(a, b);
-            let mut acc = TreeMap::<Name, Nat>::empty();
-            for p in consts.iter() {
-                for n in p.snd().iter() {
-                    // `acc.alter n fun count => some (count.getD 0 + 1)`.
-                    let count = acc.get(cmp, n).cloned().unwrap_or_else(|| Nat::small(0));
-                    acc = acc.insert(cmp, n.clone(), count.add(&Nat::small(1)));
+    let r = get_or_compute(
+        c,
+        crate::lean_globals::lean::library_suggestions::symbol_frequency::SYMBOL_FREQUENCY_MAP_REF
+            .get(),
+        &|c| {
+            with_uncounted_heartbeats(c, |c| {
+                let consts = imported_relevant_constants(c)?;
+                let cmp = |a: &Name, b: &Name| lean_containers::name::quick_cmp(a, b);
+                let mut acc = TreeMap::<Name, Nat>::empty();
+                for p in consts.iter() {
+                    for n in p.snd().iter() {
+                        // `acc.alter n fun count => some (count.getD 0 + 1)`.
+                        let count = acc.get(cmp, n).cloned().unwrap_or_else(|| Nat::small(0));
+                        acc = acc.insert(cmp, n.clone(), count.add(&Nat::small(1)));
+                    }
                 }
-            }
-            Ok(acc.into_obj())
-        })
-    })?;
+                Ok(acc.into_obj())
+            })
+        },
+    )?;
     Ok(Value::from_obj(r))
 }
 

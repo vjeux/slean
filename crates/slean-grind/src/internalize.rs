@@ -162,7 +162,7 @@ pub fn update_app_map(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     update_indices_found(g, key.clone())?;
     if is_tracing_enabled(g, CLS_DEBUG_APP_MAP.get()) {
         let r = lean_calls::init::data::repr::repr(
-            lean_calls::lean::head_index::INST_REPR_HEAD_INDEX
+            slean_core::lean_globals::lean::head_index::INST_REPR_HEAD_INDEX
                 .get()
                 .clone(),
             key.clone(),

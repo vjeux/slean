@@ -22,10 +22,10 @@ lean_obj::import! {
 /// `MetaM.run' x` from `CoreM`, on Meta.Context/State `{}`.
 fn run_meta<T>(core: &mut CoreM<'_>, f: impl FnOnce(&mut MetaM<'_>) -> Res<T>) -> Res<T> {
     use lean_obj::monad::MonadHandle as _;
-    let ctx = lean_calls::lean::meta::basic::INST_INHABITED_CONTEXT_DEFAULT
+    let ctx = slean_meta::lean_globals::lean::meta::basic::INST_INHABITED_CONTEXT_DEFAULT
         .get()
         .clone();
-    let st = lean_calls::lean::meta::basic::INST_INHABITED_STATE_DEFAULT
+    let st = slean_meta::lean_globals::lean::meta::basic::INST_INHABITED_STATE_DEFAULT
         .get()
         .clone();
     let (r, _) = lean_obj::monad::Layer::run(&ctx, st, core.reborrow(), |m2| {
@@ -299,7 +299,7 @@ pub fn resume_compilation(
     use lean_types::lean::exception::ExceptionView;
     use lean_types::lean_std::data::tree_map::basic::TreeMap;
     use slean_core::rt::trace::TraceM as _;
-    let ext = lean_calls::lean::compiler::lcnf::main::POSTPONED_COMPILE_DECLS_EXT.get();
+    let ext = crate::lean_globals::lean::compiler::lcnf::main::POSTPONED_COMPILE_DECLS_EXT.get();
     // `getState` with its defaults: the extension's async mode, no async declaration.
     let mode = {
         let to_env_ext = ext
@@ -342,7 +342,7 @@ pub fn resume_compilation(
         move |_| opts,
         move |m| {
             let f = lean_obj::closure::Closure::from_obj(st_ref_get_c(
-                lean_calls::lean::core_m::COMPILE_DECLS_REF.get(),
+                slean_env::lean_globals::lean::core_m::COMPILE_DECLS_REF.get(),
             ));
             match f.call(m, vec![decl_names.into_obj(), base_opts.into_obj()]) {
                 Ok(_) => Ok(()),
@@ -704,7 +704,7 @@ fn run_body(
     use slean_core::rt::core_m::CoreOps as _;
     use slean_core::rt::trace::{add_trace, is_tracing_enabled_for};
     let pe = || {
-        let ext = lean_calls::lean::compiler::lcnf::main::POSTPONED_COMPILE_DECLS_EXT
+        let ext = crate::lean_globals::lean::compiler::lcnf::main::POSTPONED_COMPILE_DECLS_EXT
             .get()
             .clone();
         lean_types::lean::environment::PersistentEnvExtension::<Obj, PostponedCompileDecls, Obj>::from_obj(ext)

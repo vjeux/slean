@@ -71,9 +71,10 @@ fn meta_simp(
     use lean_types::lean::elab::tactic::simp::MkSimpContextResultApi as _;
     let (ctx, simprocs) = (r.ctx().clone(), r.simprocs().clone());
     crate::elab::tactic::simp::discharge_wrapper_with(t, r.discharge_wrapper(), move |t, d| {
-        let stats = lean_calls::lean::meta::tactic::simp::types::INST_INHABITED_STATS_DEFAULT
-            .get()
-            .clone();
+        let stats =
+            slean_simp::lean_globals::lean::meta::tactic::simp::types::INST_INHABITED_STATS_DEFAULT
+                .get()
+                .clone();
         let p = slean_simp::main::exports::meta_simp(
             meta(t),
             e,
@@ -126,9 +127,10 @@ fn d_simp(
     lean_types::lean::meta::tactic::simp::types::Stats,
 )> {
     use lean_types::lean::elab::tactic::simp::MkSimpContextResultApi as _;
-    let stats = lean_calls::lean::meta::tactic::simp::types::INST_INHABITED_STATS_DEFAULT
-        .get()
-        .clone();
+    let stats =
+        slean_simp::lean_globals::lean::meta::tactic::simp::types::INST_INHABITED_STATS_DEFAULT
+            .get()
+            .clone();
     let p = slean_simp::main::exports::meta_dsimp(
         meta(t),
         e,
@@ -165,7 +167,7 @@ fn suggest(t: &mut TacticM<'_>, tk: &Syntax, stx: Syntax) -> TacticResult<()> {
         lean_obj::LString::new("Try this:"),
         lean_types::Option::none(),
         lean_types::lean::meta::hint::DiffGranularity::None as u8,
-        lean_calls::lean::message::NIL.get().clone(),
+        slean_data::lean_globals::lean::message::NIL.get().clone(),
     )
     .map(drop)
 }

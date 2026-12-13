@@ -140,14 +140,17 @@ fn bool_to_expr(b: bool) -> Expr {
 /// `toExpr (i : Int)` (`instToExprInt`).
 fn int_to_expr(i: &Int) -> Expr {
     use lean_types::lean::to_expr::ToExprApi as _;
-    let inst = lc::to_expr::INST_TO_EXPR_INT.get();
+    let inst = slean_data::lean_globals::lean::to_expr::INST_TO_EXPR_INT.get();
     Expr::from_obj(Closure::from_obj(inst.to_expr().clone()).apply1(i.clone().into_obj()))
 }
 
 /// `(default : Expr)`, what `ctx[i]!` returns out of bounds (after its panic message).
 fn default_expr() -> Expr {
     use lean_types::init::prelude::InhabitedApi as _;
-    lc::expr::INST_INHABITED_EXPR.get().default().clone()
+    slean_data::lean_globals::lean::expr::INST_INHABITED_EXPR
+        .get()
+        .default()
+        .clone()
 }
 
 /// `Level.one`.
@@ -166,7 +169,9 @@ fn hint(p: Expr, e: Expr) -> Expr {
 }
 
 fn refl_true() -> Expr {
-    lc::expr::EAGER_REFL_BOOL_TRUE.get().clone()
+    slean_data::lean_globals::lean::expr::EAGER_REFL_BOOL_TRUE
+        .get()
+        .clone()
 }
 
 /// `sortExprs es lt`: the sorted atoms and, for each original position, its new one.
@@ -287,7 +292,11 @@ pub mod util {
             return is_supported_comm_ring_type(a[0]).then(|| a[0].clone());
         }
         if s.app_of(N_NAT_SUCC.get(), 1).is_some() {
-            return Some(lc::expr::NAT_MK_TYPE.get().clone());
+            return Some(
+                slean_data::lean_globals::lean::expr::NAT_MK_TYPE
+                    .get()
+                    .clone(),
+            );
         }
         None
     }
@@ -602,7 +611,13 @@ pub mod nat {
         } else {
             lc::data::r_array::of_array(LArray::from_vec(ctx.to_vec()))
         };
-        r_array_to_expr(m, lc::expr::NAT_MK_TYPE.get().clone(), a)
+        r_array_to_expr(
+            m,
+            slean_data::lean_globals::lean::expr::NAT_MK_TYPE
+                .get()
+                .clone(),
+            a,
+        )
     }
 
     /// `simpCnstrPos? e`.

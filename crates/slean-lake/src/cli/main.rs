@@ -1105,7 +1105,7 @@ fn mk_load_config_in(opts: &Obj) -> R<Obj> {
 
 /// `Lean.Options.empty` (a `KVMap`, the structure of its `NameMap`).
 fn empty_options() -> Obj {
-    lean_calls::lean::data::options::EMPTY
+    slean_data::lean_globals::lean::data::options::EMPTY
         .get()
         .clone()
         .into_obj()
@@ -2784,7 +2784,7 @@ fn lake_check_export_cmd(c: &mut Cli) -> R<()> {
         .collect();
     let env = io(import_modules_raw(
         LArray::from_vec(imports).into_obj(),
-        lean_calls::lean::data::options::EMPTY
+        slean_data::lean_globals::lean::data::options::EMPTY
             .get()
             .clone()
             .into_obj(),

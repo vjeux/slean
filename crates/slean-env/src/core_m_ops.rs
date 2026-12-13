@@ -144,7 +144,10 @@ pub fn set_message_log(m: &mut CoreM<'_>, messages: MessageLog) -> CoreResult<Ob
 }
 /// `Core.resetMessageLog`.
 pub fn reset_message_log(m: &mut CoreM<'_>) -> CoreResult<Obj> {
-    set_message_log(m, lean_calls::lean::message::EMPTY.get().clone())
+    set_message_log(
+        m,
+        slean_data::lean_globals::lean::message::EMPTY.get().clone(),
+    )
 }
 /// `Core.getMessageLog`.
 pub fn get_message_log(m: &mut CoreM<'_>) -> CoreResult<MessageLog> {
@@ -504,7 +507,7 @@ fn core_assert_failed<T>(decl: &str, line: u32, col: u32, msg: &str) -> Result<T
     core_panic(unit(), decl, line, col, msg);
     Err(Exception::error(
         lean_types::init::prelude::Syntax::missing(),
-        lean_calls::lean::message::INST_INHABITED_MESSAGE_DATA_DEFAULT
+        slean_data::lean_globals::lean::message::INST_INHABITED_MESSAGE_DATA_DEFAULT
             .get()
             .clone(),
     ))
@@ -814,13 +817,14 @@ pub fn wa_lam_1(
     use lean_types::lean::core_m::{Cold, ColdApi, ContextApi, State, StateApi};
     use lean_types::lean::data::options::{OptionApi, Options};
     let opts = Options::from_obj(opts);
-    let decl = lean_calls::lean::util::rec_depth::MAX_REC_DEPTH.get();
+    let decl = slean_data::lean_globals::lean::util::rec_depth::MAX_REC_DEPTH.get();
     let max_rec = slean_data::data::options::get_nat(
         &opts,
         decl.name(),
         decl.def_value().to_u64().unwrap_or(512),
     );
-    let inherited = st_ref_get_c(lean_calls::lean::util::trace::INHERITED_TRACE_OPTIONS.get());
+    let inherited =
+        st_ref_get_c(slean_data::lean_globals::lean::util::trace::INHERITED_TRACE_OPTIONS.get());
     let flags = crate::core_m::option_flags_of_options(&opts);
     let cold = Cold::mk(
         lean_obj::LString::from_obj(file_name),
@@ -953,7 +957,7 @@ pub fn wans_lam_0(_m: &mut CoreM<'_>, desc: Obj, _r: &Obj) -> Result<Obj, Except
 pub fn wans_lam_2(m: &mut CoreM<'_>, act: Obj, msg: Obj, a: Obj) -> Result<Obj, Exception> {
     use lean_types::prelude::*;
     let opts = checked_options(m.ctx());
-    let o = lean_calls::lean::core_m::STDERR_AS_MESSAGES.get();
+    let o = crate::lean_globals::lean::core_m::STDERR_AS_MESSAGES.get();
     let isolate = slean_core::rt::options::get_bool(&opts, o.name(), o.def_value().get());
     let (out, st) = crate::isolated_streams::with_isolated_streams_with(m, isolate, |m| {
         wans_lam_1(m, &act, a, &msg)
@@ -1033,17 +1037,19 @@ fn wans_lam_1(m: &mut CoreM<'_>, act: &Obj, a: Obj, msg: &Obj) -> Result<Obj, Ex
         return Ok(m.get_state().into_obj());
     }
     let act = slean_data::util::trace::add_trace_as_messages(
-        lean_calls::lean::core_m::INST_MONAD_OPTIONS_CORE_M
+        crate::lean_globals::lean::core_m::INST_MONAD_OPTIONS_CORE_M
             .get()
             .clone(),
-        lean_calls::lean::core_m::INST_MONAD_CORE_M.get().clone(),
-        lean_calls::lean::core_m::INST_MONAD_REF_CORE_M
+        crate::lean_globals::lean::core_m::INST_MONAD_CORE_M
             .get()
             .clone(),
-        lean_calls::lean::core_m::INST_MONAD_LOG_CORE_M
+        crate::lean_globals::lean::core_m::INST_MONAD_REF_CORE_M
             .get()
             .clone(),
-        lean_calls::lean::core_m::INST_MONAD_TRACE_CORE_M
+        crate::lean_globals::lean::core_m::INST_MONAD_LOG_CORE_M
+            .get()
+            .clone(),
+        crate::lean_globals::lean::core_m::INST_MONAD_TRACE_CORE_M
             .get()
             .clone(),
     );
@@ -1156,13 +1162,13 @@ fn core_without_exporting(
 
 /// `compileDeclsImpl decls` (private): the compiler `compileDeclsRef` holds, on `decls`.
 fn compile_decls_impl(m: &mut CoreM<'_>, decls: Obj) -> Result<Obj, Exception> {
-    let f = st_ref_get_c(lean_calls::lean::core_m::COMPILE_DECLS_REF.get());
+    let f = st_ref_get_c(crate::lean_globals::lean::core_m::COMPILE_DECLS_REF.get());
     <lean_obj::closure::Closure as lean_obj::Value>::from_obj(f)
         .call(
             m,
             vec![
                 decls,
-                lean_calls::lean::data::options::EMPTY
+                slean_data::lean_globals::lean::data::options::EMPTY
                     .get()
                     .clone()
                     .into_obj(),
@@ -1312,7 +1318,7 @@ pub fn compile_decls(
 /// `Elab.async.get opts`.
 pub(crate) fn elab_async(opts: &lean_types::lean::data::options::Options) -> bool {
     use lean_types::lean::data::options::OptionApi;
-    let decl = lean_calls::lean::core_m::R_ASYNC.get();
+    let decl = crate::lean_globals::lean::core_m::R_ASYNC.get();
     let def = lean_obj::Value::as_obj(decl.def_value()).unbox() == Some(1);
     slean_data::data::options::get_bool(opts, decl.name(), def)
 }
@@ -1392,7 +1398,9 @@ pub fn throw_max_heartbeat(
             ),
             slean_data::vocab::message::message_note(set_option),
         ),
-        lean_calls::lean::core_m::USE_DIAGNOSTIC_MSG.get().clone(),
+        crate::lean_globals::lean::core_m::USE_DIAGNOSTIC_MSG
+            .get()
+            .clone(),
     );
     let msg = MessageData::tagged(N_RUNTIME_MAX_HEARTBEATS.get().clone(), msg);
     Err(Exception::error(m.ctx().r#ref().clone(), msg))
@@ -1418,7 +1426,7 @@ fn core_sync_diag(st: &lean_obj::monad::LeanRef<Obj>, flags: u16) {
         st.set(
             s.with_env(env)
                 .with_cache(
-                    lean_calls::lean::core_m::INST_INHABITED_CACHE_DEFAULT
+                    crate::lean_globals::lean::core_m::INST_INHABITED_CACHE_DEFAULT
                         .get()
                         .clone(),
                 )
@@ -1441,7 +1449,7 @@ pub fn import_m_run_core_m(
     use lean_types::lean::environment::ContextApi as _;
     use lean_types::lean::exception::ExceptionView;
     let recorded_deps = slean_version::if_else_ge_4_36!({
-        lean_calls::lean::core_m::INST_INHABITED_RECORDED_DEPS_DEFAULT
+        crate::lean_globals::lean::core_m::INST_INHABITED_RECORDED_DEPS_DEFAULT
             .get()
             .clone()
             .into_obj()
@@ -1455,15 +1463,15 @@ pub fn import_m_run_core_m(
             .add(&Nat::small(1)),
         NameGenerator::mk(N_UNIQ.get().clone(), Nat::small(1)),
         DeclNameGenerator::mk(Name::anonymous(), Nat::small(1), lean_types::List::nil()),
-        lean_calls::lean::util::trace::INST_INHABITED_TRACE_STATE_DEFAULT
+        slean_data::lean_globals::lean::util::trace::INST_INHABITED_TRACE_STATE_DEFAULT
             .get()
             .clone(),
-        lean_calls::lean::core_m::INST_INHABITED_CACHE_DEFAULT
+        crate::lean_globals::lean::core_m::INST_INHABITED_CACHE_DEFAULT
             .get()
             .clone(),
         recorded_deps,
-        lean_calls::lean::message::EMPTY.get().clone(),
-        lean_calls::lean::elab::info_tree::types::INST_INHABITED_INFO_STATE_DEFAULT
+        slean_data::lean_globals::lean::message::EMPTY.get().clone(),
+        slean_data::lean_globals::lean::elab::info_tree::types::INST_INHABITED_INFO_STATE_DEFAULT
             .get()
             .clone(),
         LArray::new(),
@@ -1471,8 +1479,9 @@ pub fn import_m_run_core_m(
     let init_heartbeats = lean_calls::init::system::io::get_num_heartbeats();
     let st =
         lean_obj::monad::LeanRef::<Obj>::new(st_mk_ref_c(state.into_obj())).expect("the state ref");
-    let inherited = st_ref_get_c(lean_calls::lean::util::trace::INHERITED_TRACE_OPTIONS.get());
-    let rec_decl = lean_calls::lean::util::rec_depth::MAX_REC_DEPTH.get();
+    let inherited =
+        st_ref_get_c(slean_data::lean_globals::lean::util::trace::INHERITED_TRACE_OPTIONS.get());
+    let rec_decl = slean_data::lean_globals::lean::util::rec_depth::MAX_REC_DEPTH.get();
     let max_rec = |opts: &Options| {
         slean_data::data::options::get_nat(
             opts,
@@ -1480,7 +1489,9 @@ pub fn import_m_run_core_m(
             rec_decl.def_value().to_u64().unwrap_or(512),
         )
     };
-    let empty = lean_calls::lean::data::options::EMPTY.get().clone();
+    let empty = slean_data::lean_globals::lean::data::options::EMPTY
+        .get()
+        .clone();
     // `{ fileName := "<ImportM>", fileMap := default }` with every other field its default
     let flags = crate::core_m::option_flags_of_options(&empty);
     core_sync_diag(&st, flags);
@@ -1488,7 +1499,7 @@ pub fn import_m_run_core_m(
     let opts = ictx.opts().clone();
     let cold = Cold::mk(
         S_IMPORT_M.get().clone(),
-        lean_calls::lean::data::position::INST_INHABITED_FILE_MAP_DEFAULT
+        slean_data::lean_globals::lean::data::position::INST_INHABITED_FILE_MAP_DEFAULT
             .get()
             .clone(),
         opts.clone(),
@@ -1673,7 +1684,8 @@ static ID_FN: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| {
 /// diagnostics made consistent with them).
 pub(crate) fn with_consistent_ctx_raw(x: &Obj, ctx: Context, st: &Obj) -> Obj {
     use lean_types::lean::core_m::{ColdApi, ContextApi};
-    let inherited = st_ref_get_c(lean_calls::lean::util::trace::INHERITED_TRACE_OPTIONS.get());
+    let inherited =
+        st_ref_get_c(slean_data::lean_globals::lean::util::trace::INHERITED_TRACE_OPTIONS.get());
     let cold = ctx.to_cold().clone().with_inherited_trace_options(
         lean_types::lean_std::data::hash_set::basic::HashSet::from_obj(inherited),
     );

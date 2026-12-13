@@ -2,7 +2,6 @@
 //! positions) and its state's operations. `addClass` and its parameter checks stay Lean's.
 
 use crate::env_extension::simple_state_ref;
-use lean_calls::lean::class::CLASS_EXTENSION;
 use lean_containers::SMapExt;
 use lean_containers::name::quick_cmp;
 use lean_obj::{LArray, Nat, Obj, Value};
@@ -45,7 +44,7 @@ pub fn class_state_switch(s: ClassState) -> ClassState {
 }
 /// `classExtension.getState env`.
 fn class_state(env: &LeanEnvironment) -> ClassState {
-    let ext = CLASS_EXTENSION.get();
+    let ext = crate::lean_globals::lean::class::CLASS_EXTENSION.get();
     let mode = PersistentEnvExtension::<Obj, Obj, Obj>::cast_ref(ext)
         .to_env_extension()
         .async_mode()
@@ -225,7 +224,10 @@ pub fn add_class(
     let out_levels = compute_out_level_params(cv.r#type(), &out_params, cv.level_params());
     let nats = |v: &[usize]| LArray::from_vec(v.iter().map(|&x| Nat::from_u64(x as u64)).collect());
     let entry = ClassEntry::mk(cls_name.clone(), nats(&out_params), nats(&out_levels));
-    let ext = PersistentEnvExtension::<Obj, Obj, Obj>::cast_ref(CLASS_EXTENSION.get()).clone();
+    let ext = PersistentEnvExtension::<Obj, Obj, Obj>::cast_ref(
+        crate::lean_globals::lean::class::CLASS_EXTENSION.get(),
+    )
+    .clone();
     let mode = ext.to_env_extension().async_mode().clone();
     Except::ok(crate::environment::add_entry(
         ext,

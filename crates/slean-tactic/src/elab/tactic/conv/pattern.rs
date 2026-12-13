@@ -253,9 +253,10 @@ pub fn eval_pattern(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
                     .map_err(|e: Exception| e.into_obj())
             });
         let methods = calls::simp_methods(Some(pre_closure.into_obj()), None);
-        let stats = lean_calls::lean::meta::tactic::simp::types::INST_INHABITED_STATS_DEFAULT
-            .get()
-            .clone();
+        let stats =
+            slean_simp::lean_globals::lean::meta::tactic::simp::types::INST_INHABITED_STATS_DEFAULT
+                .get()
+                .clone();
         let r = slean_simp::main::exports::main(m, lhs, ctx, stats, methods)?;
         let result = r.fst().clone();
         let final_state = state.borrow().clone();

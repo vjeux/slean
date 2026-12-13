@@ -1635,7 +1635,7 @@ pub mod lctx_inst {
         let p = inst_monad.to_applicative().to_pure().pure().clone();
         let inh = inst_inhabited_of_monad(
             inst_monad.clone().into_obj(),
-            lean_calls::lean::local_context::INST_INHABITED_LOCAL_CONTEXT_DEFAULT
+            crate::lean_globals::lean::local_context::INST_INHABITED_LOCAL_CONTEXT_DEFAULT
                 .get()
                 .clone()
                 .into_obj(),

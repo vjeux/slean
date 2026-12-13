@@ -354,10 +354,14 @@ fn elaborating_snapshot(
 ) -> CommandElaboratingSnapshot {
     CommandElaboratingSnapshot::mk(
         to_snapshot,
-        default_task(lean_calls::lean::language::basic::INST_INHABITED_DYNAMIC_SNAPSHOT.get()),
+        default_task(
+            crate::lean_globals::lean::language::basic::INST_INHABITED_DYNAMIC_SNAPSHOT.get(),
+        ),
         result_snap,
         info_tree_snap,
-        default_task(lean_calls::lean::language::basic::INST_INHABITED_SNAPSHOT_TREE.get()),
+        default_task(
+            crate::lean_globals::lean::language::basic::INST_INHABITED_SNAPSHOT_TREE.get(),
+        ),
     )
 }
 
@@ -395,7 +399,9 @@ pub fn truncate_to_header(snap: HeaderParsedSnapshot) -> HeaderParsedSnapshot {
     let term_cmd = CommandParsedSnapshot::mk(
         base,
         Syntax::missing(),
-        lean_calls::lean::parser::module::DEFAULT.get().clone(),
+        slean_parser::lean_globals::lean::parser::module::DEFAULT
+            .get()
+            .clone(),
         elab_snap,
         LOption::none(),
     );
@@ -449,7 +455,7 @@ fn scope_head(
     cmd_state: &lean_types::lean::elab::command::State,
 ) -> lean_types::lean::elab::command::scope::Scope {
     lean_calls::init::data::list::basic_aux::head_bang(
-        lean_calls::lean::elab::command::scope::INST_INHABITED_SCOPE.get(),
+        crate::lean_globals::lean::elab::command::scope::INST_INHABITED_SCOPE.get(),
         cmd_state.scopes(),
     )
 }
@@ -525,7 +531,7 @@ pub fn process_do_elab(
     let stx = record_imports::slean_record_command_begin(begin_pos.byte_idx(), stx);
     // reset per-command state
     let init: CommandState = cmd_state
-        .with_messages(lean_calls::lean::message::EMPTY.get().clone())
+        .with_messages(slean_data::lean_globals::lean::message::EMPTY.get().clone())
         .with_trace_state(empty_traces())
         .with_snapshot_tasks(LArray::new());
     let init: CommandState = slean_version::if_else_ge_4_36!({
@@ -535,7 +541,7 @@ pub fn process_do_elab(
     });
     let snap_q = if bool_option(
         scope.opts(),
-        lean_calls::lean::core_m::CMDLINE_SNAPSHOTS.get(),
+        slean_env::lean_globals::lean::core_m::CMDLINE_SNAPSHOTS.get(),
     ) || !ELAB_SNAPSHOTS.load(std::sync::atomic::Ordering::Relaxed)
     {
         LOption::none()
@@ -559,7 +565,7 @@ pub fn process_do_elab(
     );
     let isolate_stderr = bool_option(
         scope.opts(),
-        lean_calls::lean::core_m::STDERR_AS_MESSAGES.get(),
+        slean_env::lean_globals::lean::core_m::STDERR_AS_MESSAGES.get(),
     );
     let (output, ((), cmd_state)) = with_isolated_streams(isolate_stderr, || {
         lean_obj::monad::Layer::run_io(&cmd_ctx, init, |m| {
@@ -609,13 +615,13 @@ pub fn process_do_elab(
     let leaf = lean_types::lean::language::basic::SnapshotLeaf::mk(empty_snapshot(&DO_ELAB_DESC));
     let dynamic = crate::language::basic::dynamic_snapshot_of_typed(
         lean_types::init::dynamic::TypeName::from_obj(
-            lean_calls::lean::language::basic::INST_TYPE_NAME_SNAPSHOT_LEAF
+            crate::lean_globals::lean::language::basic::INST_TYPE_NAME_SNAPSHOT_LEAF
                 .get()
                 .clone()
                 .into_obj(),
         ),
         lean_types::lean::language::basic::ToSnapshotTree::from_obj(
-            lean_calls::lean::language::basic::INST_TO_SNAPSHOT_TREE_SNAPSHOT_LEAF
+            crate::lean_globals::lean::language::basic::INST_TO_SNAPSHOT_TREE_SNAPSHOT_LEAF
                 .get()
                 .clone()
                 .into_obj(),
@@ -811,7 +817,7 @@ pub fn process_parse_cmd(
                 Value::from_obj(caps[0].clone()),
                 Value::from_obj(caps[1].clone()),
                 Value::from_obj(caps[2].clone()),
-                lean_calls::lean::message::EMPTY.get().clone(),
+                slean_data::lean_globals::lean::message::EMPTY.get().clone(),
             )
             .into_obj()
         },
@@ -968,7 +974,7 @@ impl ParseCmdElab {
 /// `inheritedTraceOptions.get`.
 fn inherited_trace_options() -> lean_types::lean_std::data::hash_set::basic::HashSet<Name> {
     lean_obj::monad::LeanRef::<lean_types::lean_std::data::hash_set::basic::HashSet<Name>>::new(
-        lean_calls::lean::util::trace::INHERITED_TRACE_OPTIONS
+        slean_data::lean_globals::lean::util::trace::INHERITED_TRACE_OPTIONS
             .get()
             .clone(),
     )
@@ -1009,13 +1015,15 @@ fn parse_cmd_elab(a: ParseCmdElab, ctx: &LeanProcessingContext) {
     let scope = scope_head(&a.cmd_state);
     let cmdline_snapshots = bool_option(
         scope.opts(),
-        lean_calls::lean::core_m::CMDLINE_SNAPSHOTS.get(),
+        slean_env::lean_globals::lean::core_m::CMDLINE_SNAPSHOTS.get(),
     );
     let is_terminal = slean_parser::safe::entries2::is_terminal_command(a.stx.clone());
     let (stx2, parser_state2) = if cmdline_snapshots && !is_terminal {
         (
             Syntax::missing(),
-            lean_calls::lean::parser::module::DEFAULT.get().clone(),
+            slean_parser::lean_globals::lean::parser::module::DEFAULT
+                .get()
+                .clone(),
         )
     } else {
         (a.stx.clone(), a.parser_state.clone())
@@ -1108,14 +1116,16 @@ fn parse_cmd_elab(a: ParseCmdElab, ctx: &LeanProcessingContext) {
     let mut reported_cmd_state = cmd_state.clone();
     let cmdline = bool_option(
         scope.opts(),
-        lean_calls::lean::core_m::CMDLINE_SNAPSHOTS.get(),
+        slean_env::lean_globals::lean::core_m::CMDLINE_SNAPSHOTS.get(),
     ) && !is_terminal;
     if cmdline {
         // discard all metadata apart from the environment; see `internal.cmdlineSnapshots`
         reported_cmd_state = crate::command::mk_state(
             reported_cmd_state.env().clone(),
-            lean_calls::lean::message::EMPTY.get().clone(),
-            lean_calls::lean::data::options::EMPTY.get().clone(),
+            slean_data::lean_globals::lean::message::EMPTY.get().clone(),
+            slean_data::lean_globals::lean::data::options::EMPTY
+                .get()
+                .clone(),
         )
         .with_max_rec_depth(Nat::small(0));
     }
@@ -1160,7 +1170,7 @@ fn parse_cmd_elab(a: ParseCmdElab, ctx: &LeanProcessingContext) {
                 info_st.trees(),
                 &Nat::small(0),
             );
-            let mut msg_log = lean_calls::lean::message::EMPTY.get().clone();
+            let mut msg_log = slean_data::lean_globals::lean::message::EMPTY.get().clone();
             let elab_info = mk_name(&["Elab", "info"]);
             if slean_data::util::trace::check_trace_option(
                 &inherited_trace_options(),
@@ -1175,7 +1185,7 @@ fn parse_cmd_elab(a: ParseCmdElab, ctx: &LeanProcessingContext) {
                     mk_name(&["trace"]),
                     MessageData::trace(
                         TraceData::mk(elab_info, LOption::none(), 0.0, 0.0, true, LString::new("")),
-                        lean_calls::lean::message::NIL.get().clone(),
+                        slean_data::lean_globals::lean::message::NIL.get().clone(),
                         LArray::from_vec(vec![slean_data::vocab::message::message_of_format(msg)]),
                     ),
                 );
@@ -1290,7 +1300,7 @@ fn core_state_of(
     let recorded_deps: Obj = slean_version::if_else_ge_4_36!({
         lean_types::lean::core_m::RecordedDeps::mk(
             LArray::new(),
-            lean_calls::lean::data::options::EMPTY.get().clone(),
+            slean_data::lean_globals::lean::data::options::EMPTY.get().clone(),
             LArray::new(),
             Nat::small(0),
             Nat::small(0),
@@ -1314,7 +1324,7 @@ fn core_state_of(
         empty_traces(),
         lean_types::lean::core_m::Cache::mk(PersistentHashMap::empty(), PersistentHashMap::empty()),
         recorded_deps,
-        lean_calls::lean::message::EMPTY.get().clone(),
+        slean_data::lean_globals::lean::message::EMPTY.get().clone(),
         lean_types::lean::elab::info_tree::types::InfoState::mk(
             true,
             PersistentHashMap::empty(),
@@ -1401,7 +1411,7 @@ fn parse_cmd_trace_task(
             let core_ctx = core_context_of(&ictx, Options::cast_ref(&caps[2]));
             let st = core_state_of(Value::from_obj(caps[3].clone()));
             let (r, s) = lean_obj::monad::Layer::run_io(&core_ctx, st, |m| {
-                lean_calls::lean::language::util::snapshot_tree_trace(m, tree)
+                crate::language::util::entries::trace(m, tree)
             });
             if r.is_err() {
                 return lean_types::Task::pure(SnapshotTree::mk(
@@ -1410,7 +1420,7 @@ fn parse_cmd_trace_task(
                 ))
                 .into_obj();
             }
-            let mut msg_log = lean_calls::lean::message::EMPTY.get().clone();
+            let mut msg_log = slean_data::lean_globals::lean::message::EMPTY.get().clone();
             for trace in
                 lean_calls::lean::data::persistent_array::to_array(s.trace_state().traces()).iter()
             {
@@ -1539,8 +1549,9 @@ fn process_header_body(
     };
     use lean_types::lean::language::lean::SetupImportsResult;
     let ictx = ctx.to_processing_context().to_input_context().clone();
-    let leaf_default =
-        || default_task(lean_calls::lean::language::basic::INST_INHABITED_SNAPSHOT_LEAF.get());
+    let leaf_default = || {
+        default_task(crate::lean_globals::lean::language::basic::INST_INHABITED_SNAPSHOT_LEAF.get())
+    };
     let r = Closure::cast_ref(setup_imports).apply3(
         stx.clone().into_obj(),
         ctx.to_processing_context().clone().into_obj(),
@@ -1560,7 +1571,7 @@ fn process_header_body(
         setup.imports().clone(),
         setup.is_module(),
         setup.opts().clone(),
-        lean_calls::lean::message::EMPTY.get().clone(),
+        slean_data::lean_globals::lean::message::EMPTY.get().clone(),
         ictx.clone(),
         setup.trust_level(),
         setup.plugins().clone(),
@@ -1629,7 +1640,9 @@ fn process_header_body(
             LOption::none(),
             ictx.file_map().clone(),
             slean_core::rt::imports::metavar_context_default(),
-            lean_calls::lean::data::options::EMPTY.get().clone(),
+            slean_data::lean_globals::lean::data::options::EMPTY
+                .get()
+                .clone(),
             Name::anonymous(),
             List::nil(),
             lean_types::init::meta_types::NameGenerator::mk(mk_name(&["_import"]), Nat::small(1)),

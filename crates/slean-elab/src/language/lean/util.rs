@@ -380,7 +380,10 @@ pub fn snapshot_tree_collect_messages_in_range(
             }),
         )
     });
-    let empty = lean_calls::lean::message::EMPTY.get().clone().into_obj();
+    let empty = slean_data::lean_globals::lean::message::EMPTY
+        .get()
+        .clone()
+        .into_obj();
     lean_types::Task::from_obj(fold_snaps(tree, empty, f.into_obj()))
 }
 

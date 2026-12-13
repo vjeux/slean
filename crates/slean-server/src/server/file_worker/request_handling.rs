@@ -502,7 +502,9 @@ pub mod handlers {
             env,
             decl_name,
             include_builtin,
-            lean_calls::lean::data::options::EMPTY.get().clone(),
+            slean_data::lean_globals::lean::data::options::EMPTY
+                .get()
+                .clone(),
             Name::from_obj(Obj::boxed(0)),
             List::nil(),
         )
@@ -535,7 +537,7 @@ pub mod handlers {
     pub(crate) fn from_json_resolvable_completion_item_data(
         j: lean_types::lean::data::json::basic::Json,
     ) -> Option<ResolvableCompletionItemData> {
-        let inst = lean_calls::lean::data::lsp::language_features::INST_FROM_JSON_RESOLVABLE_COMPLETION_ITEM_DATA.get().clone();
+        let inst = slean_data::lean_globals::lean::data::lsp::language_features::INST_FROM_JSON_RESOLVABLE_COMPLETION_ITEM_DATA.get().clone();
         let r: Except<LString, ResolvableCompletionItemData> =
             Value::from_obj(Closure::from_obj(inst.into_obj()).apply1(j.into_obj()));
         match r.view() {
@@ -785,9 +787,11 @@ pub mod handlers {
     ) -> Result<Obj, RequestError> {
         match lift_io(r)?.view() {
             ExceptView::Ok { a0 } => Ok(a0.clone()),
-            ExceptView::Error { .. } => Err(lean_calls::lean::server::requests::REQUEST_CANCELLED
-                .get()
-                .clone()),
+            ExceptView::Error { .. } => Err(
+                crate::lean_globals::lean::server::requests::REQUEST_CANCELLED
+                    .get()
+                    .clone(),
+            ),
             _ => unreachable!(),
         }
     }
@@ -1422,7 +1426,9 @@ pub mod handlers {
         } else {
             ci_with_mctx(ci, ti.mctx_before().clone())
         };
-        let empty_lctx = lean_calls::lean::local_context::EMPTY.get().clone();
+        let empty_lctx = slean_data::lean_globals::lean::local_context::EMPTY
+            .get()
+            .clone();
         let ti2 = Shared::new(ti.clone());
         let act =
             crate::support::closure_monadic_fn::<lean_types::monad::MetaFamily>(0, move |m, _| {
@@ -1626,7 +1632,7 @@ pub mod handlers {
         let mut ranges: Vec<LspRange> = Vec::new();
         let idents =
             crate::server::references::lsp_module_refs_find_at(refs.clone(), position, true);
-        let ord = lean_calls::lean::data::lsp::internal::INST_ORD_REF_IDENT
+        let ord = slean_data::lean_globals::lean::data::lsp::internal::INST_ORD_REF_IDENT
             .get()
             .clone()
             .into_obj();

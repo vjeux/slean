@@ -45,7 +45,7 @@ fn group(f: Format) -> Format {
 
 /// `format n` for a name (`ToFormat Name`).
 fn fmt_name(n: &Name) -> Format {
-    let inst = lc::data::format::INST_TO_FORMAT_NAME_LEAN
+    let inst = slean_data::lean_globals::lean::data::format::INST_TO_FORMAT_NAME_LEAN
         .get()
         .clone()
         .into_obj();

@@ -9,7 +9,6 @@
 use crate::basic::{MetaM, MetaOps};
 use crate::expr_match::safe::app_args_m;
 use crate::imports::MetaResult;
-use lean_calls::lean as lc;
 use lean_types::init::meta_types::TransparencyMode;
 use slean_core::rt::views::*;
 
@@ -263,42 +262,78 @@ pub mod nat_def_eq {
         if super::nat_structural::is_inst_add_nat(m, e)? {
             return Ok(true);
         }
-        is_def_eq_i(m, e, lc::expr::NAT_MK_INST_ADD.get().clone())
+        is_def_eq_i(
+            m,
+            e,
+            slean_data::lean_globals::lean::expr::NAT_MK_INST_ADD
+                .get()
+                .clone(),
+        )
     }
     /// `DefEq.isInstHAddNat e`.
     pub fn is_inst_h_add_nat(m: &mut MetaM<'_>, e: &Expr) -> R<bool> {
         if super::nat_structural::is_inst_h_add_nat(m, e)? {
             return Ok(true);
         }
-        is_def_eq_i(m, e, lc::expr::NAT_MK_INST_H_ADD.get().clone())
+        is_def_eq_i(
+            m,
+            e,
+            slean_data::lean_globals::lean::expr::NAT_MK_INST_H_ADD
+                .get()
+                .clone(),
+        )
     }
     /// `DefEq.isInstMulNat e`.
     pub fn is_inst_mul_nat(m: &mut MetaM<'_>, e: &Expr) -> R<bool> {
         if super::nat_structural::is_inst_mul_nat(m, e)? {
             return Ok(true);
         }
-        is_def_eq_i(m, e, lc::expr::NAT_MK_INST_MUL.get().clone())
+        is_def_eq_i(
+            m,
+            e,
+            slean_data::lean_globals::lean::expr::NAT_MK_INST_MUL
+                .get()
+                .clone(),
+        )
     }
     /// `DefEq.isInstHMulNat e`.
     pub fn is_inst_h_mul_nat(m: &mut MetaM<'_>, e: &Expr) -> R<bool> {
         if super::nat_structural::is_inst_h_mul_nat(m, e)? {
             return Ok(true);
         }
-        is_def_eq_i(m, e, lc::expr::NAT_MK_INST_H_MUL.get().clone())
+        is_def_eq_i(
+            m,
+            e,
+            slean_data::lean_globals::lean::expr::NAT_MK_INST_H_MUL
+                .get()
+                .clone(),
+        )
     }
     /// `DefEq.isInstLTNat e`.
     pub fn is_inst_l_t_nat(m: &mut MetaM<'_>, e: &Expr) -> R<bool> {
         if super::nat_structural::is_inst_l_t_nat(m, e)? {
             return Ok(true);
         }
-        is_def_eq_i(m, e, lc::expr::NAT_MK_INST_LT.get().clone())
+        is_def_eq_i(
+            m,
+            e,
+            slean_data::lean_globals::lean::expr::NAT_MK_INST_LT
+                .get()
+                .clone(),
+        )
     }
     /// `DefEq.isInstLENat e`.
     pub fn is_inst_l_e_nat(m: &mut MetaM<'_>, e: &Expr) -> R<bool> {
         if super::nat_structural::is_inst_l_e_nat(m, e)? {
             return Ok(true);
         }
-        is_def_eq_i(m, e, lc::expr::NAT_MK_INST_LE.get().clone())
+        is_def_eq_i(
+            m,
+            e,
+            slean_data::lean_globals::lean::expr::NAT_MK_INST_LE
+                .get()
+                .clone(),
+        )
     }
 }
 /// `Lean.Meta.DefEq`'s Int testers.
@@ -320,56 +355,104 @@ pub mod int_def_eq {
         if super::int_structural::is_inst_add_int(m, e)? {
             return Ok(true);
         }
-        is_def_eq_i(m, e, lc::expr::INT_MK_INST_ADD.get().clone())
+        is_def_eq_i(
+            m,
+            e,
+            slean_data::lean_globals::lean::expr::INT_MK_INST_ADD
+                .get()
+                .clone(),
+        )
     }
     /// `DefEq.isInstHAddInt e`.
     pub fn is_inst_h_add_int(m: &mut MetaM<'_>, e: &Expr) -> R<bool> {
         if super::int_structural::is_inst_h_add_int(m, e)? {
             return Ok(true);
         }
-        is_def_eq_i(m, e, lc::expr::INT_MK_INST_H_ADD.get().clone())
+        is_def_eq_i(
+            m,
+            e,
+            slean_data::lean_globals::lean::expr::INT_MK_INST_H_ADD
+                .get()
+                .clone(),
+        )
     }
     /// `DefEq.isInstSubInt e`.
     pub fn is_inst_sub_int(m: &mut MetaM<'_>, e: &Expr) -> R<bool> {
         if super::int_structural::is_inst_sub_int(m, e)? {
             return Ok(true);
         }
-        is_def_eq_i(m, e, lc::expr::INT_MK_INST_SUB.get().clone())
+        is_def_eq_i(
+            m,
+            e,
+            slean_data::lean_globals::lean::expr::INT_MK_INST_SUB
+                .get()
+                .clone(),
+        )
     }
     /// `DefEq.isInstHSubInt e`.
     pub fn is_inst_h_sub_int(m: &mut MetaM<'_>, e: &Expr) -> R<bool> {
         if super::int_structural::is_inst_h_sub_int(m, e)? {
             return Ok(true);
         }
-        is_def_eq_i(m, e, lc::expr::INT_MK_INST_H_SUB.get().clone())
+        is_def_eq_i(
+            m,
+            e,
+            slean_data::lean_globals::lean::expr::INT_MK_INST_H_SUB
+                .get()
+                .clone(),
+        )
     }
     /// `DefEq.isInstMulInt e`.
     pub fn is_inst_mul_int(m: &mut MetaM<'_>, e: &Expr) -> R<bool> {
         if super::int_structural::is_inst_mul_int(m, e)? {
             return Ok(true);
         }
-        is_def_eq_i(m, e, lc::expr::INT_MK_INST_MUL.get().clone())
+        is_def_eq_i(
+            m,
+            e,
+            slean_data::lean_globals::lean::expr::INT_MK_INST_MUL
+                .get()
+                .clone(),
+        )
     }
     /// `DefEq.isInstHMulInt e`.
     pub fn is_inst_h_mul_int(m: &mut MetaM<'_>, e: &Expr) -> R<bool> {
         if super::int_structural::is_inst_h_mul_int(m, e)? {
             return Ok(true);
         }
-        is_def_eq_i(m, e, lc::expr::INT_MK_INST_H_MUL.get().clone())
+        is_def_eq_i(
+            m,
+            e,
+            slean_data::lean_globals::lean::expr::INT_MK_INST_H_MUL
+                .get()
+                .clone(),
+        )
     }
     /// `DefEq.isInstLTInt e`.
     pub fn is_inst_l_t_int(m: &mut MetaM<'_>, e: &Expr) -> R<bool> {
         if super::int_structural::is_inst_l_t_int(m, e)? {
             return Ok(true);
         }
-        is_def_eq_i(m, e, lc::expr::INT_MK_INST_LT.get().clone())
+        is_def_eq_i(
+            m,
+            e,
+            slean_data::lean_globals::lean::expr::INT_MK_INST_LT
+                .get()
+                .clone(),
+        )
     }
     /// `DefEq.isInstLEInt e`.
     pub fn is_inst_l_e_int(m: &mut MetaM<'_>, e: &Expr) -> R<bool> {
         if super::int_structural::is_inst_l_e_int(m, e)? {
             return Ok(true);
         }
-        is_def_eq_i(m, e, lc::expr::INT_MK_INST_LE.get().clone())
+        is_def_eq_i(
+            m,
+            e,
+            slean_data::lean_globals::lean::expr::INT_MK_INST_LE
+                .get()
+                .clone(),
+        )
     }
     /// `DefEq.isInstDvdInt e`.
     pub fn is_inst_dvd_int(m: &mut MetaM<'_>, e: &Expr) -> R<bool> {

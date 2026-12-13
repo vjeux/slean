@@ -193,7 +193,10 @@ fn expr_panic(decl: &str, line: u64, col: u64, msg: &str) -> Expr {
         Nat::from_u64(col),
         &LString::new(msg),
     );
-    lean_calls::init::prelude::panic_core(lean_calls::lean::expr::INST_INHABITED_EXPR.get(), m)
+    lean_calls::init::prelude::panic_core(
+        crate::lean_globals::lean::expr::INST_INHABITED_EXPR.get(),
+        m,
+    )
 }
 
 /// `updateMData!Impl e newExpr`: `e` itself when its body is `newExpr` (pointer-equal).
@@ -476,7 +479,7 @@ pub mod app_spine_entries {
                 }
             }
             _ => lean_calls::init::prelude::panic_core(
-                lean_calls::lean::expr::INST_INHABITED_EXPR.get(),
+                crate::lean_globals::lean::expr::INST_INHABITED_EXPR.get(),
                 lean_obj::LString::new(
                     "PANIC at Lean.Expr.updateApp!Impl Lean.Expr:1864:18: application expected",
                 ),

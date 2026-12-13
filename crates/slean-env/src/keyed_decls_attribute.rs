@@ -566,9 +566,7 @@ pub fn init(
         AttributeImplCoreApi,
     };
     use lean_types::lean::keyed_decls_attribute::{DefApi, KeyedDeclsAttributeApi};
-    use lean_types::lean::scoped_env_extension::{
-        ScopedEnvExtensionDescr, ScopedEnvExtensionDescrApi,
-    };
+    use lean_types::lean::scoped_env_extension::ScopedEnvExtensionDescrApi;
     let after_compilation = || AttributeApplicationTime::AfterCompilation;
     let table_ref = st_mk_ref_k(Table::empty().into_obj());
     let d = lean_types::compat::scoped_env_ext_descr_mk::<Obj, Obj, Obj>(
@@ -646,7 +644,6 @@ pub fn eval_ident_key(
     m: &mut lean_types::monad::CoreM<'_>,
     stx: lean_types::init::prelude::Syntax,
 ) -> CoreResult<Name> {
-    use lean_calls::lean::core_m as cm;
     use lean_types::lean::core_m::StateApi as _;
     use lean_types::lean::elab::info_tree::types::InfoStateApi as _;
     let stx = crate::attributes::get_ident(m, stx)?;
@@ -656,9 +653,15 @@ pub fn eval_ident_key(
         crate::extra_mod_uses::record_extra_mod_use_from_decl(m, &kind, false)?;
         if m.with_state(|s| s.info_state().enabled()) {
             let act = lean_calls::lean::elab::info_tree::main::add_const_info::<Obj>(
-                cm::INST_MONAD_CORE_M.get().clone(),
-                cm::INST_MONAD_INFO_TREE_CORE_M.get().clone(),
-                cm::INST_MONAD_ENV_CORE_M.get().clone(),
+                crate::lean_globals::lean::core_m::INST_MONAD_CORE_M
+                    .get()
+                    .clone(),
+                crate::lean_globals::lean::core_m::INST_MONAD_INFO_TREE_CORE_M
+                    .get()
+                    .clone(),
+                crate::lean_globals::lean::core_m::INST_MONAD_ENV_CORE_M
+                    .get()
+                    .clone(),
                 crate::label_attribute::CORE_MONAD_ERROR.get().clone(),
                 stx,
                 kind.clone(),

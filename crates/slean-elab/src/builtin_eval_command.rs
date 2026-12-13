@@ -620,11 +620,11 @@ fn term_panic(_m: &mut lean_types::monad::TermM<'_>, msg: LString) -> R<()> {
 fn term_collect_axioms(m: &mut lean_types::monad::TermM<'_>, n: Name) -> R<lean_obj::LArray<Name>> {
     use lean_obj::Value as _;
     let act = collect_axioms_generic(
-        lean_calls::lean::core_m::INST_MONAD_CORE_M
+        slean_env::lean_globals::lean::core_m::INST_MONAD_CORE_M
             .get()
             .clone()
             .into_obj(),
-        lean_calls::lean::core_m::INST_MONAD_ENV_CORE_M
+        slean_env::lean_globals::lean::core_m::INST_MONAD_ENV_CORE_M
             .get()
             .clone()
             .into_obj(),
@@ -731,7 +731,9 @@ pub fn add_and_compile_expr_for_eval(
     let priv_name = slean_core::modifiers::mk_private_name(&env, decl_name);
     let scope = lean_types::lean::elab::command::scope::Scope::mk(
         LString::new(""),
-        lean_calls::lean::data::options::EMPTY.get().clone(),
+        slean_data::lean_globals::lean::data::options::EMPTY
+            .get()
+            .clone(),
         Name::anonymous(),
         lean_types::List::nil(),
         lean_types::List::nil(),
@@ -999,10 +1001,12 @@ fn term_eval_const(
     let env = m.inner().inner().with_state(|st| st.env().clone());
     if lean_calls::lean::monad_env::has_compile_error(env.clone(), decl.clone()) {
         return Err(Exception::internal(
-            lean_calls::lean::elab::exception::ABORT_COMMAND_EXCEPTION_ID
+            crate::lean_globals::lean::elab::exception::ABORT_COMMAND_EXCEPTION_ID
                 .get()
                 .clone(),
-            lean_calls::lean::data::kv_map::EMPTY.get().clone(),
+            slean_data::lean_globals::lean::data::kv_map::EMPTY
+                .get()
+                .clone(),
         ));
     }
     let opts = slean_env::core_m_ops::checked_options(m.inner().inner().ctx());
@@ -1301,10 +1305,10 @@ fn eval_term_body(
             slean_data::vocab::message::message_and_list(lean_types::List::from_vec(items));
         // `fvarIds.size.plural` (`""`, or `m!"s"`).
         let plural = if fvar_ids.len() == 1 {
-            lean_calls::lean::message::NIL.get().clone()
+            slean_data::lean_globals::lean::message::NIL.get().clone()
         } else {
             lean_types::lean::message::MessageData::compose(
-                lean_calls::lean::message::NIL.get().clone(),
+                slean_data::lean_globals::lean::message::NIL.get().clone(),
                 msg_text("s"),
             )
         };

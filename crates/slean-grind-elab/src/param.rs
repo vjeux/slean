@@ -710,7 +710,7 @@ pub fn process_param(
                 })?;
             }
             ensure_no_min_indexable(m.inner_mut(), min_indexable)?;
-            let ext = lean_calls::lean::meta::tactic::grind::attr::GRIND_EXT
+            let ext = slean_grind::lean_globals::lean::meta::tactic::grind::attr::GRIND_EXT
                 .get()
                 .clone();
             let all = slean_grind::e_match_theorem::extension_get_e_match_theorems(
@@ -1162,7 +1162,7 @@ pub fn get_preserved_params(
                         is_fact_decl(
                             m.inner_mut(),
                             n,
-                            lean_calls::lean::meta::tactic::grind::extension::INST_INHABITED_SYMBOL_PRIORITIES_DEFAULT.get().clone(),
+                            slean_grind::lean_globals::lean::meta::tactic::grind::extension::INST_INHABITED_SYMBOL_PRIORITIES_DEFAULT.get().clone(),
                         )
                     }
                     None => Ok(false),

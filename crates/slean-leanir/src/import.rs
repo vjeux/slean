@@ -106,7 +106,7 @@ fn import_env(setup: &ModuleSetup, mod_name: &Name, opts: &Options) -> IoResult<
     use lean_types::lean::setup::ModuleSetupApi as _;
     let imports = LArray::from_vec(vec![Import::mk(mod_name.clone(), true, true, false)]);
     let st = lean_calls::init::system::st::prim_mk_ref::<Obj, Obj>(
-        lc::environment::INST_INHABITED_IMPORT_STATE_DEFAULT
+        slean_env::lean_globals::lean::environment::INST_INHABITED_IMPORT_STATE_DEFAULT
             .get()
             .clone()
             .into_obj(),
@@ -155,8 +155,20 @@ pub(crate) fn run(
             opts = set_config_option(opts, arg)?;
         }
     }
-    opts = set_bool(opts, lc::compiler::options::IN_LEAN_IR.get().as_obj(), true);
-    opts = set_nat(opts, lc::core_m::MAX_HEARTBEATS.get().as_obj(), 0);
+    opts = set_bool(
+        opts,
+        slean_compiler_ir::lean_globals::lean::compiler::options::IN_LEAN_IR
+            .get()
+            .as_obj(),
+        true,
+    );
+    opts = set_nat(
+        opts,
+        slean_env::lean_globals::lean::core_m::MAX_HEARTBEATS
+            .get()
+            .as_obj(),
+        0,
+    );
     slean_data::util::path::init_search_path_internal()?;
     let env = {
         let (setup, mod_name, opts2) = (
@@ -252,7 +264,7 @@ pub(crate) fn core_run<R>(
     use lean_types::lean::core_m::{Cold, ColdApi as _, Context, ContextApi as _, State};
     let cold = Cold::mk(
         LString::new(file_name),
-        lc::data::position::INST_INHABITED_FILE_MAP_DEFAULT
+        slean_data::lean_globals::lean::data::position::INST_INHABITED_FILE_MAP_DEFAULT
             .get()
             .clone(),
         opts.clone(),
@@ -269,7 +281,9 @@ pub(crate) fn core_run<R>(
         lean_types::lean_std::data::hash_set::basic::HashSet::from_obj(
             lean_calls::init::system::st::r_ref_get_(
                 &lean_types::init::system::st::Ref::<Obj, Obj>::from_obj(
-                    lc::util::trace::INHERITED_TRACE_OPTIONS.get().clone(),
+                    slean_data::lean_globals::lean::util::trace::INHERITED_TRACE_OPTIONS
+                        .get()
+                        .clone(),
                 ),
             ),
         ),

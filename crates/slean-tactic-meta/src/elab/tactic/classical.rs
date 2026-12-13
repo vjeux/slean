@@ -42,7 +42,7 @@ fn classical_tactic<R>(t: &mut TacticM<'_>, k: impl FnOnce(&mut TacticM<'_>) -> 
     use lean_types::lean::scoped_env_extension::ScopedEnvExtension;
     let ext = || {
         ScopedEnvExtension::<Obj, Obj, Obj>::from_obj(
-            lean_calls::lean::meta::instances::INSTANCE_EXTENSION
+            slean_meta::lean_globals::lean::meta::instances::INSTANCE_EXTENSION
                 .get()
                 .clone(),
         )
@@ -74,7 +74,7 @@ fn modify_instance_scope(menv: &lean_types::lean::environment::MonadEnv<Obj>, pu
     let f = Closure::from_fn(1, move |mut args| {
         use lean_types::lean::scoped_env_extension::ScopedEnvExtension;
         let ext = ScopedEnvExtension::<Obj, Obj, Obj>::from_obj(
-            lean_calls::lean::meta::instances::INSTANCE_EXTENSION
+            slean_meta::lean_globals::lean::meta::instances::INSTANCE_EXTENSION
                 .get()
                 .clone(),
         );

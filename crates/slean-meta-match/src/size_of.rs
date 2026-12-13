@@ -1113,7 +1113,10 @@ pub fn mk_size_of_instances(m: &mut MetaM<'_>, type_name: &Name) -> R<()> {
         with_exporting(m, exporting, |m| {
             // The nested actions of the condition all run before it is tested.
             let has_size_of = has_const(m, SIZE_OF.get());
-            let gen_size_of = opt(lean_calls::lean::meta::size_of::GEN_SIZE_OF.get(), m);
+            let gen_size_of = opt(
+                crate::lean_globals::lean::meta::size_of::GEN_SIZE_OF.get(),
+                m,
+            );
             let is_pred =
                 slean_meta::basic_misc::exports::is_inductive_predicate(m, type_name.clone())?;
             let large = crate::constructions::cases_on::is_large_eliminating(m, type_name)?;
@@ -1202,7 +1205,10 @@ pub fn mk_size_of_instances(m: &mut MetaM<'_>, type_name: &Name) -> R<()> {
                             },
                         )?;
                     }
-                    if opt(lean_calls::lean::meta::size_of::GEN_SIZE_OF_SPEC.get(), m) {
+                    if opt(
+                        crate::lean_globals::lean::meta::size_of::GEN_SIZE_OF_SPEC.get(),
+                        m,
+                    ) {
                         mk_size_of_spec_theorems(m, &vec_of(ind_info.all()), &fns, &rec_map)?;
                     }
                     Ok(())

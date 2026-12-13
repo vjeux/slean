@@ -87,7 +87,6 @@ pub fn erase_code(pu: Purity, code: &Code, lctx: LCtx) -> LCtx {
 /// `LCtx.toLocalContext lctx pu`: params, then let declarations, then local functions, each map
 /// in its iteration order.
 pub fn to_local_context(lctx: &LCtx, pu: Purity) -> LocalContext {
-    use lean_calls::lean::local_context as lc;
     let (params, lets, funs) = match pu {
         Purity::Pure => (
             lctx.params_pure(),
@@ -101,7 +100,9 @@ pub fn to_local_context(lctx: &LCtx, pu: Purity) -> LocalContext {
         ),
     };
     let default_bi = lean_types::lean::expr::BinderInfo::Default;
-    let mut result = lc::EMPTY.get().clone();
+    let mut result = slean_data::lean_globals::lean::local_context::EMPTY
+        .get()
+        .clone();
     result = params.fold(result, |r, _, p| {
         let d = LocalDecl::cdecl(
             Nat::small(0),

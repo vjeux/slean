@@ -788,10 +788,12 @@ fn congr_unreachable<T>(decl: &str, line: usize, col: usize) -> MetaResult<T> {
         &lean_types::init::prelude::Inhabited::mk(Nat::small(0)),
         lean_obj::LString::new(&text),
     );
-    Err(lc::exception::INST_INHABITED_EXCEPTION
-        .get()
-        .default()
-        .clone())
+    Err(
+        slean_env::lean_globals::lean::exception::INST_INHABITED_EXCEPTION
+            .get()
+            .default()
+            .clone(),
+    )
 }
 
 /// The congruence theorem stored under the reserved name `thm_name` (realized first when not on
@@ -810,7 +812,7 @@ fn congr_theorem_for_reserved_name(
     }
     let proof = Expr::r#const(thm_name.clone(), levels);
     let ty = m.infer_type(proof.clone())?;
-    let ext = lc::meta::congr_theorems::CONGR_KINDS_EXT.get();
+    let ext = crate::lean_globals::lean::meta::congr_theorems::CONGR_KINDS_EXT.get();
     let async_mode = ext
         .to_persistent_env_extension()
         .to_env_extension()

@@ -447,7 +447,9 @@ pub fn with_tracking_zeta_delta<R>(
 ) -> MetaResult<R> {
     use lean_types::lean::meta::basic::{ContextApi as _, StateApi as _};
     let cache_saved = m.with_state(|s| s.cache().clone());
-    let empty = lc::meta::basic::INST_INHABITED_CACHE_DEFAULT.get().clone();
+    let empty = crate::lean_globals::lean::meta::basic::INST_INHABITED_CACHE_DEFAULT
+        .get()
+        .clone();
     m.state().update(|s| s.with_cache(empty));
     let ctx = slean_core::rt::core_m::copy_of(m.ctx()).with_track_zeta_delta(true);
     let r = m.with_ctx(&ctx, |m| {

@@ -81,7 +81,7 @@ pub(crate) fn ext_get_state(o: &Obj, env: LeanEnvironment) -> NameSet {
         lean_types::Prod::new(
             lean_types::List::<Name>::nil(),
             NameSet::from_obj(
-                lean_calls::lean::data::name_map::basic::NAME_SET_INST_INHABITED
+                slean_data::lean_globals::lean::data::name_map::basic::NAME_SET_INST_INHABITED
                     .get()
                     .clone()
                     .into_obj(),
@@ -130,7 +130,7 @@ pub(crate) fn name_set_contains(s: &NameSet, n: &Name) -> bool {
 
 /// `checkEMatchTheorem declName`.
 pub fn check_e_match_theorem(c: &mut lean_types::monad::CoreM<'_>, decl_name: Name) -> Res<()> {
-    let ext = lean_calls::lean::meta::tactic::grind::attr::GRIND_EXT
+    let ext = slean_grind::lean_globals::lean::meta::tactic::grind::attr::GRIND_EXT
         .get()
         .clone();
     if !slean_grind::e_match_theorem::extension_is_e_match_theorem(c, &ext, decl_name.clone())? {
@@ -189,7 +189,7 @@ pub fn elab_grind_lint_skip(c: &mut CommandM<'_>, stx: Syntax) -> Res<()> {
             .cloned()
             .collect();
         if suffix {
-            let ext = lean_calls::lean::elab::tactic::grind::lint::SKIP_SUFFIX_EXT
+            let ext = crate::lean_globals::lean::elab::tactic::grind::lint::SKIP_SUFFIX_EXT
                 .get()
                 .clone();
             for id in &ids {
@@ -207,7 +207,7 @@ pub fn elab_grind_lint_skip(c: &mut CommandM<'_>, stx: Syntax) -> Res<()> {
                 modify_env(m, |env| ext_add_entry(&ext, env, suffix_name));
             }
         } else {
-            let ext = lean_calls::lean::elab::tactic::grind::lint::SKIP_EXT
+            let ext = crate::lean_globals::lean::elab::tactic::grind::lint::SKIP_EXT
                 .get()
                 .clone();
             for id in &ids {
@@ -251,7 +251,7 @@ pub fn elab_grind_lint_mute(c: &mut CommandM<'_>, stx: Syntax) -> Res<()> {
             .iter()
             .cloned()
             .collect();
-        let ext = lean_calls::lean::elab::tactic::grind::lint::MUTE_EXT
+        let ext = crate::lean_globals::lean::elab::tactic::grind::lint::MUTE_EXT
             .get()
             .clone();
         for id in &ids {
@@ -320,7 +320,7 @@ pub fn mk_params(
     };
     let mut ematch = ext0.ematch().clone();
     let mute = ext_get_state(
-        &lean_calls::lean::elab::tactic::grind::lint::MUTE_EXT
+        &crate::lean_globals::lean::elab::tactic::grind::lint::MUTE_EXT
             .get()
             .clone(),
         m.inner().env(),
@@ -571,7 +571,7 @@ pub fn elab_grind_lint_inspect(c: &mut CommandM<'_>, stx: Syntax) -> Res<()> {
                         LString::new("Try this to display the actual theorem instances:"),
                         lean_types::Option::none(),
                         4,
-                        lean_calls::lean::message::NIL.get().clone(),
+                        slean_data::lean_globals::lean::message::NIL.get().clone(),
                     )?;
                 }
             }
@@ -592,18 +592,18 @@ pub fn get_theorems(
     use lean_types::lean::meta::tactic::grind::theorems::OriginView;
     use slean_core::rt::core_m::CoreOps;
     let skip = ext_get_state(
-        &lean_calls::lean::elab::tactic::grind::lint::SKIP_EXT
+        &crate::lean_globals::lean::elab::tactic::grind::lint::SKIP_EXT
             .get()
             .clone(),
         c.env(),
     );
     let skip_suffixes = ext_get_state(
-        &lean_calls::lean::elab::tactic::grind::lint::SKIP_SUFFIX_EXT
+        &crate::lean_globals::lean::elab::tactic::grind::lint::SKIP_SUFFIX_EXT
             .get()
             .clone(),
         c.env(),
     );
-    let ext = lean_calls::lean::meta::tactic::grind::attr::GRIND_EXT
+    let ext = slean_grind::lean_globals::lean::meta::tactic::grind::attr::GRIND_EXT
         .get()
         .clone();
     let thms = slean_grind::e_match_theorem::extension_get_e_match_theorems(c, &ext)?;
@@ -766,7 +766,7 @@ pub fn elab_grind_lint_check(c: &mut CommandM<'_>, stx: Syntax) -> Res<()> {
                     LString::new("Try this:"),
                     lean_types::Option::none(),
                     4,
-                    lean_calls::lean::message::NIL.get().clone(),
+                    slean_data::lean_globals::lean::message::NIL.get().clone(),
                 )?;
             }
             Ok(())

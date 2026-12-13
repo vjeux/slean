@@ -166,7 +166,7 @@ pub fn throw_kernel_exception<T>(m: &mut MetaM<'_>, ex: KernelException) -> R<T>
     use lean_types::lean::environment::ExceptionView;
     if matches!(ex.view(), ExceptionView::Interrupted) {
         use lean_types::lean::exception::{Exception, ExceptionApi};
-        let id = lean_calls::lean::exception::INTERRUPT_EXCEPTION_ID
+        let id = slean_env::lean_globals::lean::exception::INTERRUPT_EXCEPTION_ID
             .get()
             .clone();
         return Err(Exception::internal(

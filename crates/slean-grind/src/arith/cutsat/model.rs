@@ -11,7 +11,6 @@ use crate::arith::model_util::is_interpreted_term;
 use crate::handles::{Res, get_goal, meta};
 use crate::meta_calls::{infer_type, is_def_eq};
 use lean_calls::init::data::rat::basic as rat;
-use lean_calls::lean::meta::tactic::grind::arith::cutsat::types::CUTSAT_EXT;
 use lean_obj::{Int, Nat};
 use lean_types::init::data::rat::basic::Rat;
 use lean_types::init::meta_types::TransparencyMode;
@@ -267,7 +266,9 @@ pub fn get_model_value_q(g: &mut GoalM<'_>, e: Expr) -> Res<LOption<Int>> {
 pub fn has_theory_var(g: &mut GoalM<'_>, e: Expr) -> Res<bool> {
     crate::solver_ext::entry_has_term_at_root(
         g,
-        ::lean_obj::Value::cast_ref(::lean_obj::Value::as_obj(CUTSAT_EXT.get())),
+        ::lean_obj::Value::cast_ref(::lean_obj::Value::as_obj(
+            crate::lean_globals::lean::meta::tactic::grind::arith::cutsat::types::CUTSAT_EXT.get(),
+        )),
         e,
     )
 }
@@ -416,7 +417,12 @@ pub fn get_cutsat_assignment_q(goal: &Goal, node: &ENode) -> Res<LOption<Rat>> {
             ),
         );
     }
-    let ext = SolverExtension::<lean_obj::Obj>::from_obj(CUTSAT_EXT.get().clone().into_obj());
+    let ext = SolverExtension::<lean_obj::Obj>::from_obj(
+        crate::lean_globals::lean::meta::tactic::grind::arith::cutsat::types::CUTSAT_EXT
+            .get()
+            .clone()
+            .into_obj(),
+    );
     let Some(e) = crate::solver_ext::solver_extension_get_term(&ext, node)
         .get()
         .cloned()

@@ -178,7 +178,7 @@ fn get_pre_def(pre_defs: &LArray<PreDefinition>, i: usize) -> PreDefinition {
         Some(p) => p.clone(),
         None => lean_calls::init::prelude::panic_core(
             &lean_types::init::prelude::Inhabited::mk(
-                lean_calls::lean::elab::pre_definition::basic::DEFAULT
+                crate::lean_globals::lean::elab::pre_definition::basic::DEFAULT
                     .get()
                     .clone(),
             ),
@@ -221,10 +221,12 @@ fn log_error_at(m: &mut CoreM<'_>, r: &Syntax, msg: MessageData) -> MetaResult<(
 /// `throwAbortCommand`.
 fn throw_abort_command<T>() -> MetaResult<T> {
     Err(Exception::internal(
-        lean_calls::lean::elab::exception::ABORT_COMMAND_EXCEPTION_ID
+        crate::lean_globals::lean::elab::exception::ABORT_COMMAND_EXCEPTION_ID
             .get()
             .clone(),
-        lean_calls::lean::data::kv_map::EMPTY.get().clone(),
+        slean_data::lean_globals::lean::data::kv_map::EMPTY
+            .get()
+            .clone(),
     ))
 }
 
@@ -294,7 +296,7 @@ pub fn get_mvars_at_pre_def(
 ) -> MetaResult<LArray<MVarId>> {
     use lean_types::init::prelude::InhabitedApi;
     use lean_types::lean::util::collect_m_vars::StateApi as _;
-    let s = lean_calls::lean::util::collect_m_vars::INST_INHABITED_STATE
+    let s = slean_data::lean_globals::lean::util::collect_m_vars::INST_INHABITED_STATE
         .get()
         .default()
         .clone();
@@ -315,7 +317,7 @@ pub fn ensure_no_unassigned_level_mvars_at_pre_def(
     let v = instantiate_mvars(m.inner_mut(), pre_def.value().clone());
     let empty = {
         use lean_types::init::prelude::InhabitedApi;
-        lean_calls::lean::util::collect_level_m_vars::INST_INHABITED_STATE
+        slean_data::lean_globals::lean::util::collect_level_m_vars::INST_INHABITED_STATE
             .get()
             .default()
             .clone()
@@ -508,7 +510,7 @@ pub fn partition_pre_defs(pre_defs: LArray<PreDefinition>) -> LArray<LArray<PreD
             Some(p) => p.clone(),
             None => lean_calls::init::prelude::panic_core(
                 &lean_types::init::prelude::Inhabited::mk(
-                    lean_calls::lean::elab::pre_definition::basic::DEFAULT
+                    crate::lean_globals::lean::elab::pre_definition::basic::DEFAULT
                         .get()
                         .clone(),
                 ),
@@ -997,7 +999,11 @@ pub fn add_pre_definitions(
         .inner()
         .ctx()
         .clone()
-        .with_lctx(lean_calls::lean::local_context::EMPTY.get().clone())
+        .with_lctx(
+            slean_data::lean_globals::lean::local_context::EMPTY
+                .get()
+                .clone(),
+        )
         .with_local_instances(LArray::new());
     let doc_ctx = lean_obj::Shared::new(doc_ctx);
     let pre_defs = lean_obj::Shared::new(pre_defs);

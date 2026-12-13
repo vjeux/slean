@@ -109,7 +109,7 @@ pub fn register_trace_class(
     )?;
     if inherited {
         let r = lean_obj::monad::LeanRef::<HashSet<Name>>::new(
-            lean_calls::lean::util::trace::INHERITED_TRACE_OPTIONS
+            crate::lean_globals::lean::util::trace::INHERITED_TRACE_OPTIONS
                 .get()
                 .clone(),
         )
@@ -431,7 +431,7 @@ pub fn is_tracing_enabled_for_export(opts: Options, cls: Name) -> bool {
         return false;
     }
     let inherited = lean_obj::monad::LeanRef::<HashSet<Name>>::new(
-        lean_calls::lean::util::trace::INHERITED_TRACE_OPTIONS
+        crate::lean_globals::lean::util::trace::INHERITED_TRACE_OPTIONS
             .get()
             .clone(),
     )
@@ -1538,7 +1538,7 @@ pub fn add_trace_as_messages(
                             );
                             let node = MessageData::trace(
                                 data,
-                                lean_calls::lean::message::NIL.get().clone(),
+                                crate::lean_globals::lean::message::NIL.get().clone(),
                                 LArray::from_obj(p.field(1).clone()),
                             );
                             let data = MessageData::tagged(TRACE.get().clone(), node);

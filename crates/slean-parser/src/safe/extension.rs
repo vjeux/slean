@@ -328,8 +328,8 @@ use lean_types::lean::environment::LeanEnvironment;
 pub fn ext_state(env: &LeanEnvironment) -> State {
     use lean_types::lean::environment::{EnvExtensionApi, PersistentEnvExtensionApi};
     use lean_types::lean::scoped_env_extension::ScopedEnvExtensionApi;
-    let ext = lean_calls::lean::parser::extension::PARSER_EXTENSION.get();
-    let inh = lean_calls::lean::parser::extension::INST_INHABITED_STATE.get();
+    let ext = crate::lean_globals::lean::parser::extension::PARSER_EXTENSION.get();
+    let inh = crate::lean_globals::lean::parser::extension::INST_INHABITED_STATE.get();
     let async_mode = ext.ext().to_env_extension().async_mode();
     slean_core::rt::compat::scoped_ext_get_state(inh, ext, env.clone(), async_mode, false)
 }
@@ -364,7 +364,7 @@ pub fn get_syntax_node_kinds(env: &LeanEnvironment) -> List<Name> {
 /// `addSyntaxNodeKind env k`.
 pub fn add_syntax_node_kind(env: LeanEnvironment, k: Name) -> LeanEnvironment {
     use lean_types::lean::parser::extension::EntryApi;
-    let ext = lean_calls::lean::parser::extension::PARSER_EXTENSION
+    let ext = crate::lean_globals::lean::parser::extension::PARSER_EXTENSION
         .get()
         .clone();
     lean_calls::lean::scoped_env_extension::add_entry(ext, env, Entry::kind(k))
@@ -556,7 +556,7 @@ fn with_namespaces(
                         open_decls =
                             List::cons(OpenDecl::simple(ns.clone(), List::nil()), open_decls);
                     }
-                    let ext = lean_calls::lean::parser::extension::PARSER_EXTENSION
+                    let ext = crate::lean_globals::lean::parser::extension::PARSER_EXTENSION
                         .get()
                         .clone();
                     env = slean_env::scoped_env_extension::activate_scoped(
@@ -760,7 +760,7 @@ pub fn resolve_parser_name_core(
         return resolved;
     }
     use lean_types::lean::environment::EnvExtensionApi;
-    let ext = lean_calls::lean::parser::extension::ALIAS_EXTENSION.get();
+    let ext = crate::lean_globals::lean::parser::extension::ALIAS_EXTENSION.get();
     let inhabited = lean_types::init::prelude::Inhabited::from_obj(Obj::boxed(0));
     let aliases: Obj = slean_env::environment::get_state_unsafe(
         &inhabited,
@@ -1070,7 +1070,9 @@ pub fn run_parser_category(
     );
     let pmctx = ParserModuleContext::mk(
         env.clone(),
-        lean_calls::lean::data::options::EMPTY.get().clone(),
+        slean_data::lean_globals::lean::data::options::EMPTY
+            .get()
+            .clone(),
         Name::anonymous(),
         List::nil(),
     );
@@ -1115,7 +1117,7 @@ pub fn add_parser_category(
     if is_parser_category(&env, cat_name) {
         return error(category_already_defined(cat_name));
     }
-    let ext = lean_calls::lean::parser::extension::PARSER_EXTENSION
+    let ext = crate::lean_globals::lean::parser::extension::PARSER_EXTENSION
         .get()
         .clone();
     let entry = Entry::category(cat_name.clone(), decl_name.clone(), behavior);
@@ -1216,8 +1218,9 @@ fn builtin_ref<T: Value>(r: &Obj) -> IoResult<lean_obj::monad::LeanRef<T>> {
 
 /// `registerBuiltinNodeKind k`.
 pub fn register_builtin_node_kind(k: Name) -> IoResult<()> {
-    let r: lean_obj::monad::LeanRef<SyntaxNodeKindSet> =
-        builtin_ref(lean_calls::lean::parser::extension::BUILTIN_SYNTAX_NODE_KIND_SET_REF.get())?;
+    let r: lean_obj::monad::LeanRef<SyntaxNodeKindSet> = builtin_ref(
+        crate::lean_globals::lean::parser::extension::BUILTIN_SYNTAX_NODE_KIND_SET_REF.get(),
+    )?;
     r.modify(|s| s.insert(k, Obj::boxed(0)));
     Ok(())
 }
@@ -1322,7 +1325,7 @@ pub fn get_parser_alias_info(
 ) -> IoResult<lean_types::lean::parser::extension::ParserAliasInfo> {
     use lean_containers::TreeMapExt;
     let r: lean_obj::monad::LeanRef<NameMap<lean_types::lean::parser::extension::ParserAliasInfo>> =
-        builtin_ref(lean_calls::lean::parser::extension::PARSER_ALIASES2INFO_REF.get())?;
+        builtin_ref(crate::lean_globals::lean::parser::extension::PARSER_ALIASES2INFO_REF.get())?;
     Ok(r.get()
         .get(name_cmp, alias_name)
         .cloned()
@@ -1340,19 +1343,19 @@ pub fn register_alias(
     use lean_containers::TreeMapExt;
     use lean_types::lean::parser::extension::ParserAliasInfoApi;
     register_alias_core(
-        lean_calls::lean::parser::extension::PARSER_ALIASES_REF.get(),
+        crate::lean_globals::lean::parser::extension::PARSER_ALIASES_REF.get(),
         alias_name.clone(),
         p,
     )?;
     if let Some(k) = kind.get() {
         let r: lean_obj::monad::LeanRef<NameMap<Name>> =
-            builtin_ref(lean_calls::lean::parser::extension::PARSER_ALIAS2KIND_REF.get())?;
+            builtin_ref(crate::lean_globals::lean::parser::extension::PARSER_ALIAS2KIND_REF.get())?;
         let k = k.clone();
         let a = alias_name.clone();
         r.modify(|m| m.insert(name_cmp, a, k));
     }
     let r: lean_obj::monad::LeanRef<NameMap<lean_types::lean::parser::extension::ParserAliasInfo>> =
-        builtin_ref(lean_calls::lean::parser::extension::PARSER_ALIASES2INFO_REF.get())?;
+        builtin_ref(crate::lean_globals::lean::parser::extension::PARSER_ALIASES2INFO_REF.get())?;
     let info = info.with_decl_name(decl_name);
     r.modify(|m| m.insert(name_cmp, alias_name, info));
     Ok(())
@@ -1361,7 +1364,7 @@ pub fn register_alias(
 /// `isParserAlias aliasName`.
 pub fn is_parser_alias(alias_name: &Name) -> IoResult<bool> {
     Ok(get_alias(
-        lean_calls::lean::parser::extension::PARSER_ALIASES_REF.get(),
+        crate::lean_globals::lean::parser::extension::PARSER_ALIASES_REF.get(),
         alias_name,
     )?
     .is_some())
@@ -1371,7 +1374,7 @@ pub fn is_parser_alias(alias_name: &Name) -> IoResult<bool> {
 pub fn get_syntax_kind_of_parser_alias_q(alias_name: &Name) -> IoResult<LOption<Name>> {
     use lean_containers::TreeMapExt;
     let r: lean_obj::monad::LeanRef<NameMap<Name>> =
-        builtin_ref(lean_calls::lean::parser::extension::PARSER_ALIAS2KIND_REF.get())?;
+        builtin_ref(crate::lean_globals::lean::parser::extension::PARSER_ALIAS2KIND_REF.get())?;
     Ok(match r.get().get(name_cmp, alias_name) {
         Some(k) => LOption::some(k.clone()),
         None => LOption::none(),
@@ -1381,7 +1384,7 @@ pub fn get_syntax_kind_of_parser_alias_q(alias_name: &Name) -> IoResult<LOption<
 /// `registerParserAttributeHook hook`.
 pub fn register_parser_attribute_hook(hook: Obj) -> IoResult<()> {
     let r: lean_obj::monad::LeanRef<List<Obj>> =
-        builtin_ref(lean_calls::lean::parser::extension::PARSER_ATTRIBUTE_HOOKS.get())?;
+        builtin_ref(crate::lean_globals::lean::parser::extension::PARSER_ATTRIBUTE_HOOKS.get())?;
     r.modify(|hooks| {
         use lean_types::ListApi;
         List::cons(hook, hooks)
@@ -1454,7 +1457,7 @@ pub mod alias_entries {
     /// `ensureUnaryParserAlias`.
     pub fn ensure_unary_parser_alias(alias_name: Name) -> IoResult<()> {
         super::get_unary_alias(
-            lean_calls::lean::parser::extension::PARSER_ALIASES_REF.get(),
+            crate::lean_globals::lean::parser::extension::PARSER_ALIASES_REF.get(),
             alias_name,
         )
         .map(|_| ())
@@ -1462,7 +1465,7 @@ pub mod alias_entries {
     /// `ensureBinaryParserAlias`.
     pub fn ensure_binary_parser_alias(alias_name: Name) -> IoResult<()> {
         super::get_binary_alias(
-            lean_calls::lean::parser::extension::PARSER_ALIASES_REF.get(),
+            crate::lean_globals::lean::parser::extension::PARSER_ALIASES_REF.get(),
             alias_name,
         )
         .map(|_| ())
@@ -1470,7 +1473,7 @@ pub mod alias_entries {
     /// `ensureConstantParserAlias`.
     pub fn ensure_constant_parser_alias(alias_name: Name) -> IoResult<()> {
         super::get_const_alias(
-            lean_calls::lean::parser::extension::PARSER_ALIASES_REF.get(),
+            crate::lean_globals::lean::parser::extension::PARSER_ALIASES_REF.get(),
             alias_name,
         )
         .map(|_| ())
@@ -1503,8 +1506,9 @@ pub fn add_builtin_parser_category(
     decl_name: Name,
     behavior: lean_types::lean::parser::basic::LeadingIdentBehavior,
 ) -> IoResult<()> {
-    let r: lean_obj::monad::LeanRef<ParserCategories> =
-        builtin_ref(lean_calls::lean::parser::extension::BUILTIN_PARSER_CATEGORIES_REF.get())?;
+    let r: lean_obj::monad::LeanRef<ParserCategories> = builtin_ref(
+        crate::lean_globals::lean::parser::extension::BUILTIN_PARSER_CATEGORIES_REF.get(),
+    )?;
     let categories = r.get();
     let cat = ParserCategory::mk(
         decl_name,
@@ -1521,11 +1525,13 @@ pub fn add_builtin_parser_category(
 pub fn parser_extension_mk_initial() -> IoResult<State> {
     use lean_types::lean::parser::extension::StateApi;
     let tokens: lean_obj::monad::LeanRef<Trie<LString>> =
-        builtin_ref(lean_calls::lean::parser::extension::BUILTIN_TOKEN_TABLE.get())?;
-    let kinds: lean_obj::monad::LeanRef<SyntaxNodeKindSet> =
-        builtin_ref(lean_calls::lean::parser::extension::BUILTIN_SYNTAX_NODE_KIND_SET_REF.get())?;
-    let categories: lean_obj::monad::LeanRef<ParserCategories> =
-        builtin_ref(lean_calls::lean::parser::extension::BUILTIN_PARSER_CATEGORIES_REF.get())?;
+        builtin_ref(crate::lean_globals::lean::parser::extension::BUILTIN_TOKEN_TABLE.get())?;
+    let kinds: lean_obj::monad::LeanRef<SyntaxNodeKindSet> = builtin_ref(
+        crate::lean_globals::lean::parser::extension::BUILTIN_SYNTAX_NODE_KIND_SET_REF.get(),
+    )?;
+    let categories: lean_obj::monad::LeanRef<ParserCategories> = builtin_ref(
+        crate::lean_globals::lean::parser::extension::BUILTIN_PARSER_CATEGORIES_REF.get(),
+    )?;
     Ok(State::mk(tokens.get(), kinds.get(), categories.get()))
 }
 
@@ -1535,7 +1541,7 @@ pub fn update_builtin_tokens(info: &ParserInfo, decl_name: &Name) -> IoResult<()
     use lean_types::init::prelude::ExceptView;
     use lean_types::lean::data::trie::TrieApi;
     let r: lean_obj::monad::LeanRef<Trie<LString>> =
-        builtin_ref(lean_calls::lean::parser::extension::BUILTIN_TOKEN_TABLE.get())?;
+        builtin_ref(crate::lean_globals::lean::parser::extension::BUILTIN_TOKEN_TABLE.get())?;
     // `builtinTokenTable.swap {}`
     let mut taken = None;
     r.modify(|t| {
@@ -1568,15 +1574,17 @@ pub fn add_builtin_parser(
 ) -> IoResult<()> {
     use lean_types::lean::parser::types::{ParserApi, ParserInfoApi};
     let p = crate::safe::extension::eval_inside_quot(decl_name.clone(), p);
-    let r: lean_obj::monad::LeanRef<ParserCategories> =
-        builtin_ref(lean_calls::lean::parser::extension::BUILTIN_PARSER_CATEGORIES_REF.get())?;
+    let r: lean_obj::monad::LeanRef<ParserCategories> = builtin_ref(
+        crate::lean_globals::lean::parser::extension::BUILTIN_PARSER_CATEGORIES_REF.get(),
+    )?;
     let categories = r.get();
     let categories = io_of_except(add_parser(
         categories, &cat_name, &decl_name, leading, &p, &prio,
     ))?;
     r.set(categories);
-    let kinds: lean_obj::monad::LeanRef<SyntaxNodeKindSet> =
-        builtin_ref(lean_calls::lean::parser::extension::BUILTIN_SYNTAX_NODE_KIND_SET_REF.get())?;
+    let kinds: lean_obj::monad::LeanRef<SyntaxNodeKindSet> = builtin_ref(
+        crate::lean_globals::lean::parser::extension::BUILTIN_SYNTAX_NODE_KIND_SET_REF.get(),
+    )?;
     let collect = lean_obj::closure::Closure::from_obj(p.info().collect_kinds().clone());
     kinds.modify(|s| SyntaxNodeKindSet::from_obj(collect.apply1(s.into_obj())));
     update_builtin_tokens(p.info(), &decl_name)
@@ -1591,7 +1599,7 @@ pub fn run_parser_attribute_hooks(
 ) -> Result<(), lean_types::lean::exception::Exception> {
     use lean_types::lean::parser::extension::{ParserAttributeHook, ParserAttributeHookApi};
     let hooks: List<Obj> = match lean_obj::monad::LeanRef::<List<Obj>>::new(
-        lean_calls::lean::parser::extension::PARSER_ATTRIBUTE_HOOKS
+        crate::lean_globals::lean::parser::extension::PARSER_ATTRIBUTE_HOOKS
             .get()
             .clone(),
     ) {
@@ -1866,7 +1874,7 @@ pub fn add_token(
     let env = env_of(m);
     let tokens = ext_state(&env).tokens().clone();
     token_imports::of_except_attr(m, add_token_config(tokens, &tk).into_obj())?;
-    let ext = lean_calls::lean::parser::extension::PARSER_EXTENSION
+    let ext = crate::lean_globals::lean::parser::extension::PARSER_EXTENSION
         .get()
         .clone()
         .into_obj();
@@ -1970,7 +1978,7 @@ pub fn compile_parser_descr(
     ctx: &Obj,
 ) -> IoResult<Parser> {
     use lean_types::init::prelude::ParserDescrView as V;
-    let aliases = lean_calls::lean::parser::extension::PARSER_ALIASES_REF.get();
+    let aliases = crate::lean_globals::lean::parser::extension::PARSER_ALIASES_REF.get();
     let visit =
         |d: &lean_types::init::prelude::ParserDescr| compile_parser_descr(categories, d, ctx);
     Ok(match d.view() {
@@ -2246,7 +2254,7 @@ pub fn parser_attribute_add(
             return Ok(());
         }
         lean_types::init::prelude::ExceptView::Ok { .. } => {
-            let ext = lean_calls::lean::parser::extension::PARSER_EXTENSION
+            let ext = crate::lean_globals::lean::parser::extension::PARSER_EXTENSION
                 .get()
                 .clone()
                 .into_obj();
@@ -2279,7 +2287,7 @@ fn modify_env(
     f: impl FnOnce(LeanEnvironment) -> LeanEnvironment,
 ) {
     use lean_types::lean::core_m::StateApi as _;
-    let cache = lean_calls::lean::core_m::INST_INHABITED_CACHE_DEFAULT
+    let cache = slean_env::lean_globals::lean::core_m::INST_INHABITED_CACHE_DEFAULT
         .get()
         .clone();
     m.state().update(|s| {

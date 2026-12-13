@@ -7,7 +7,7 @@ use lean_types::lean::expr::Expr;
 use lean_types::lean::meta::tactic::grind::ac::types as act;
 
 fn expr_default() -> Expr {
-    lean_calls::lean::expr::INST_INHABITED_EXPR
+    slean_data::lean_globals::lean::expr::INST_INHABITED_EXPR
         .get()
         .default()
         .clone()

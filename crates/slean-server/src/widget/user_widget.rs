@@ -8,7 +8,6 @@
 
 #![forbid(unsafe_code)]
 
-use lean_calls::lean::widget::user_widget as uw_calls;
 use lean_containers::TreeMapExt as _;
 use lean_obj::closure::Closure;
 use lean_obj::monad::LeanRef;
@@ -39,8 +38,12 @@ pub(crate) fn cmp_hash(a: &Hash, b: &Hash) -> Ordering {
 }
 
 pub(crate) fn builtin_modules_ref() -> LeanRef<TreeMap<Hash, Prod<Name, Module>>> {
-    LeanRef::new(uw_calls::BUILTIN_MODULES_REF.get().clone())
-        .expect("builtinModulesRef is an IO.Ref")
+    LeanRef::new(
+        crate::lean_globals::lean::widget::user_widget::BUILTIN_MODULES_REF
+            .get()
+            .clone(),
+    )
+    .expect("builtinModulesRef is an IO.Ref")
 }
 
 /// `addBuiltinModule id m`.
@@ -61,7 +64,11 @@ fn panel_widgets_state(
     use lean_types::lean::environment::{EnvExtensionApi as _, PersistentEnvExtensionApi as _};
     use lean_types::lean::scoped_env_extension::{ScopedEnvExtension, ScopedEnvExtensionApi as _};
     let ext: ScopedEnvExtension<Obj, Obj, TreeMap<Hash, List<PanelWidgetsExtEntry>>> =
-        ScopedEnvExtension::from_obj(uw_calls::PANEL_WIDGETS_EXT.get().clone());
+        ScopedEnvExtension::from_obj(
+            crate::lean_globals::lean::widget::user_widget::PANEL_WIDGETS_EXT
+                .get()
+                .clone(),
+        );
     let inh = lean_types::init::prelude::Inhabited::mk(TreeMap::empty());
     let mode = ext.ext().to_env_extension().async_mode().clone();
     slean_core::rt::compat::scoped_ext_get_state(&inh, &ext, env, &mode, false)
@@ -97,7 +104,9 @@ pub(crate) fn module_registry_state(
     use lean_types::lean::environment::{
         EnvExtensionApi as _, PersistentEnvExtension, PersistentEnvExtensionApi as _,
     };
-    let ext_obj = uw_calls::MODULE_REGISTRY.get().clone();
+    let ext_obj = crate::lean_globals::lean::widget::user_widget::MODULE_REGISTRY
+        .get()
+        .clone();
     let ext: PersistentEnvExtension<Obj, Obj, Obj> =
         PersistentEnvExtension::from_obj(ext_obj.clone());
     let mode = ext.to_env_extension().async_mode().clone();
@@ -417,7 +426,9 @@ pub fn get_widgets(
                 r.map(Value::into_obj).map_err(Value::into_obj)
             });
             let ctx = ContextInfo::mk(cc, lean_types::Option::none(), LArray::new());
-            let lctx = lean_calls::lean::local_context::EMPTY.get().clone();
+            let lctx = slean_data::lean_globals::lean::local_context::EMPTY
+                .get()
+                .clone();
             // `ContextInfo.runMetaM … : IO _` lifted into `RequestM`: an IO error becomes a request
             // error.
             let r: Result<Obj, IoError> =
@@ -536,7 +547,9 @@ fn panel_widgets_ext() -> lean_types::lean::scoped_env_extension::ScopedEnvExten
     TreeMap<Hash, List<PanelWidgetsExtEntry>>,
 > {
     lean_types::lean::scoped_env_extension::ScopedEnvExtension::from_obj(
-        uw_calls::PANEL_WIDGETS_EXT.get().clone(),
+        crate::lean_globals::lean::widget::user_widget::PANEL_WIDGETS_EXT
+            .get()
+            .clone(),
     )
 }
 

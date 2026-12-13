@@ -422,14 +422,18 @@ pub fn search_path_dirs() -> Vec<String> {
 }
 
 fn search_path_ref() -> lean_obj::monad::LeanRef<lean_obj::Obj> {
-    lean_obj::monad::LeanRef::new(lean_calls::lean::util::path::SEARCH_PATH_REF.get().clone())
-        .expect("searchPathRef: an IO.Ref")
+    lean_obj::monad::LeanRef::new(
+        crate::lean_globals::lean::util::path::SEARCH_PATH_REF
+            .get()
+            .clone(),
+    )
+    .expect("searchPathRef: an IO.Ref")
 }
 
 slean_version::if_ge_4_36! {
     fn olean_root_cache_ref() -> lean_obj::monad::LeanRef<lean_obj::Obj> {
         lean_obj::monad::LeanRef::new(
-            lean_calls::lean::util::path::OLEAN_ROOT_CACHE_REF
+            crate::lean_globals::lean::util::path::OLEAN_ROOT_CACHE_REF
                 .get()
                 .clone(),
         )

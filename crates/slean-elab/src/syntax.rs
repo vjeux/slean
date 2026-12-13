@@ -1485,11 +1485,15 @@ pub fn elab_syntax(m: &mut CommandM<'_>, stx: &Syntax) -> Result<Name, Exception
         )?;
         let syntax_parser =
             lean_calls::init::prelude::mk_null_node(lean_obj::LArray::from_vec(sc.ps.clone()));
-        let max_prec = lean_calls::lean::parser::types::MAX_PREC.get().clone();
+        let max_prec = slean_parser::lean_globals::lean::parser::types::MAX_PREC
+            .get()
+            .clone();
         let prec_default = if is_atom_like_syntax(&syntax_parser) {
             max_prec
         } else {
-            lean_calls::lean::parser::types::LEAD_PREC.get().clone()
+            slean_parser::lean_globals::lean::parser::types::LEAD_PREC
+                .get()
+                .clone()
         };
         let prec = match &sc.prec {
             Some(p) => Nat::from_obj(es_imports::lift_macro_m(
@@ -1814,7 +1818,9 @@ pub fn declare_syntax_cat_quot_parser(
     let quot_symbol = LString::new(&format!("`({}| ", suffix.as_str()));
     let nm = lean_calls::init::prelude::name_append(cat_name.clone(), name(&["quot"]));
     let q = crate::macro_arg_util::command_quot(m);
-    let max_prec = lean_calls::lean::parser::types::MAX_PREC.get().clone();
+    let max_prec = slean_parser::lean_globals::lean::parser::types::MAX_PREC
+        .get()
+        .clone();
     let andthen = || quoted_name_lit(&q, "`andthen");
     let symbol_quot = cmd_paren(
         &q,

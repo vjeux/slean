@@ -24,8 +24,11 @@ fn get_param(
     env: &lean_types::lean::environment::LeanEnvironment,
     decl_name: &Name,
 ) -> Option<lean_types::lean::linter::deprecated::DeprecationEntry> {
-    use lean_calls::lean::linter::deprecated as d;
-    slean_env::attributes::get_param_ref(d::DEPRECATED_ATTR.get(), env, decl_name)
+    slean_env::attributes::get_param_ref(
+        crate::lean_globals::lean::linter::deprecated::DEPRECATED_ATTR.get(),
+        env,
+        decl_name,
+    )
 }
 
 /// `isDeprecated env declName`.
@@ -139,7 +142,7 @@ pub fn check_deprecated(m: &mut MetaM<'_>, decl_name: Name, allow_suggestion: bo
                                 of_const_name(&new_name, false),
                                 s(" x`)"),
                             ]),
-                            _ => lean_calls::lean::message::NIL.get().clone(),
+                            _ => slean_data::lean_globals::lean::message::NIL.get().clone(),
                         };
                         msg = MessageData::compose(
                             msg,
@@ -353,14 +356,14 @@ pub(crate) fn hint_suggestion(
 pub fn mk_since_hint(c: &mut slean_core::rt::core_m::CoreM<'_>, stx: Syntax) -> R<MessageData> {
     slean_version::if_lt_4_36! {
         let _ = (c, stx);
-        return Ok(lean_calls::lean::message::NIL.get().clone());
+        return Ok(slean_data::lean_globals::lean::message::NIL.get().clone());
     }
     use lean_types::lean::syntax::{Range, RangeApi};
     let Some(insert_pos) = lean_calls::init::prelude::syntax_get_tail_pos_q(&stx, true)
         .get()
         .cloned()
     else {
-        return Ok(lean_calls::lean::message::NIL.get().clone());
+        return Ok(slean_data::lean_globals::lean::message::NIL.get().clone());
     };
     let date = lift_io(c, current_date())?;
     let since = format!(

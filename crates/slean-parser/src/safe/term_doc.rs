@@ -110,11 +110,10 @@ pub fn add_recommended_spelling(
     rec: RecommendedSpelling,
     names: lean_obj::LArray<Name>,
 ) -> LeanEnvironment {
-    use lean_calls::lean::parser::term::doc::{
-        RECOMMENDED_SPELLING_BY_NAME_EXT, RECOMMENDED_SPELLING_EXT,
-    };
     use lean_types::lean::environment::{EnvExtensionApi as _, PersistentEnvExtensionApi as _};
-    let ext = RECOMMENDED_SPELLING_EXT.get().clone();
+    let ext = crate::lean_globals::lean::parser::term::doc::RECOMMENDED_SPELLING_EXT
+        .get()
+        .clone();
     let mode = ext.to_env_extension().async_mode().clone();
     let env = slean_core::rt::compat::persistent_ext_add_entry(
         ext,
@@ -124,7 +123,9 @@ pub fn add_recommended_spelling(
         Name::anonymous(),
         lean_types::compat::write_log_missing(),
     );
-    let ext = RECOMMENDED_SPELLING_BY_NAME_EXT.get().clone();
+    let ext = crate::lean_globals::lean::parser::term::doc::RECOMMENDED_SPELLING_BY_NAME_EXT
+        .get()
+        .clone();
     let mode = ext.to_env_extension().async_mode().clone();
     slean_core::rt::compat::persistent_ext_add_entry(
         ext,

@@ -26,7 +26,7 @@ pub fn inst_inhabited_linter_state() -> Inhabited<Obj> {
 static DEFAULT_EXCEPTION: LeanLazy<Exception> = LeanLazy::new(|| {
     Exception::error(
         lean_types::init::prelude::Syntax::missing(),
-        lean_calls::lean::message::INST_INHABITED_MESSAGE_DATA_DEFAULT
+        slean_data::lean_globals::lean::message::INST_INHABITED_MESSAGE_DATA_DEFAULT
             .get()
             .clone(),
     )
@@ -162,7 +162,7 @@ pub fn inst_add_error_message_context_command_elab_m() -> Obj {
         let msg = m.log_add_message_context(msg).map_err(Value::into_obj)?;
         let act = crate::util::add_macro_stack_red_arg(
             inst_monad_command_elab_m().into_obj(),
-            lean_calls::lean::elab::command::INST_MONAD_OPTIONS_COMMAND_ELAB_M
+            crate::lean_globals::lean::elab::command::INST_MONAD_OPTIONS_COMMAND_ELAB_M
                 .get()
                 .clone()
                 .into_obj(),
@@ -215,7 +215,7 @@ pub fn inst_to_snapshot_tree_macro_expanded_snapshot() -> Obj {
             .map(|t| {
                 Value::from_obj(crate::language::basic::task_transform(
                     Value::from_obj(
-                        lean_calls::lean::language::basic::INST_TO_SNAPSHOT_TREE_DYNAMIC_SNAPSHOT
+                        crate::lean_globals::lean::language::basic::INST_TO_SNAPSHOT_TREE_DYNAMIC_SNAPSHOT
                             .get()
                             .clone()
                             .into_obj(),

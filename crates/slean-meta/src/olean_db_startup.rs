@@ -111,7 +111,7 @@ pub fn init_fn_defeq_attr() -> Result<TagAttribute, IoError> {
 pub fn defeq_validate(m: &mut CoreM<'_>, decl: lean_obj::Obj) -> Result<Obj, Exception> {
     let decl = lean_types::init::prelude::Name::from_obj(decl);
     crate::def_eq_attrib::validate_def_eq_attr(m, decl.clone())?;
-    let attr = lean_calls::lean::def_eq_attrib::BACKWARD_DEFEQ_ATTR
+    let attr = crate::lean_globals::lean::def_eq_attrib::BACKWARD_DEFEQ_ATTR
         .get()
         .clone();
     slean_env::attributes::tag_attribute_set_tag_check(m, &attr, &decl)?;

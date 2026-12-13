@@ -1032,7 +1032,7 @@ pub fn fourier_motzkin_select(
     let get = |i: usize| -> FourierMotzkinData {
         data.get(i).cloned().unwrap_or_else(|| {
             calls::lean_panic("index out of bounds");
-            lean_calls::lean::elab::tactic::omega::core::INST_INHABITED_FOURIER_MOTZKIN_DATA
+            crate::lean_globals::lean::elab::tactic::omega::core::INST_INHABITED_FOURIER_MOTZKIN_DATA
                 .get()
                 .default()
                 .clone()
@@ -1184,7 +1184,7 @@ static OPTION_SOME_INT: lean_obj::LeanLazy<lean_types::lean::expr::Expr> =
 
 /// `toExpr (i : Int)` (`instToExprInt`).
 fn int_to_expr(i: &Int) -> lean_types::lean::expr::Expr {
-    let inst = lean_calls::lean::to_expr::INST_TO_EXPR_INT.get();
+    let inst = slean_data::lean_globals::lean::to_expr::INST_TO_EXPR_INT.get();
     lean_types::lean::expr::Expr::from_obj(
         Closure::from_obj(lean_types::lean::to_expr::ToExprApi::to_expr(inst).clone())
             .apply1(i.clone().into_obj()),
@@ -1252,7 +1252,11 @@ pub fn constraint_to_expr(s: &Constraint) -> lean_types::lean::expr::Expr {
 pub fn inst_to_expr_linear_combo()
 -> lean_types::lean::to_expr::ToExpr<lean_types::init::omega::linear_combo::LinearCombo> {
     use lean_types::lean::to_expr::{ToExpr, ToExprApi};
-    let f = to_expr_linear_combo_pap(lean_calls::lean::to_expr::INST_TO_EXPR_INT.get().clone());
+    let f = to_expr_linear_combo_pap(
+        slean_data::lean_globals::lean::to_expr::INST_TO_EXPR_INT
+            .get()
+            .clone(),
+    );
     ToExpr::mk(f.into_obj(), LINEAR_COMBO.get().clone())
 }
 

@@ -71,10 +71,10 @@ fn go(m: &mut MetaM<'_>, mvar_id: &MVarId, h: &Expr, lhs: &Expr, rhs: &Expr) -> 
                 m,
                 config,
                 LArray::from_vec(vec![simp_theorems]),
-                lean_calls::lean::meta::tactic::simp::simp_congr_theorems::INST_INHABITED_SIMP_CONGR_THEOREMS_DEFAULT
+                slean_simp::lean_globals::lean::meta::tactic::simp::simp_congr_theorems::INST_INHABITED_SIMP_CONGR_THEOREMS_DEFAULT
                     .get()
                     .clone(),
-                lean_calls::lean::data::options::EMPTY.get().clone(),
+                slean_data::lean_globals::lean::data::options::EMPTY.get().clone(),
             )?;
             let r = slean_simp::main::exports::simp_target(
                 m,
@@ -83,7 +83,7 @@ fn go(m: &mut MetaM<'_>, mvar_id: &MVarId, h: &Expr, lhs: &Expr, rhs: &Expr) -> 
                 LArray::new(),
                 lean_types::Option::none(),
                 true,
-                lean_calls::lean::meta::tactic::simp::types::INST_INHABITED_STATS_DEFAULT
+                slean_simp::lean_globals::lean::meta::tactic::simp::types::INST_INHABITED_STATS_DEFAULT
                     .get()
                     .clone(),
             )?;

@@ -1,7 +1,6 @@
 //! Port of `Lean.Server.FileSource` (`src/Lean/Server/FileSource.lean`): which document a request
 //! is about, and its `FileSource` instances (built here, spec 002 FR16).
 
-use lean_calls::lean::data::json::from_to_json::basic as fj;
 use lean_obj::{LString, Nat, Obj, Value};
 use lean_types::init::prelude::ExceptView;
 use lean_types::lean::data::json::basic::{Json, JsonView};
@@ -72,7 +71,7 @@ pub fn completion_item_get_file_source_bang(item: CompletionItem) -> LString {
 
 #[allow(dead_code)]
 fn _unused(_: Obj, _: Json) {
-    let _ = &fj::INST_FROM_JSON_JSON;
+    let _ = &slean_data::lean_globals::lean::data::json::from_to_json::basic::INST_FROM_JSON_JSON;
 }
 
 // The `FileSource` instances: `FileSource` has one field, so an instance is its function.

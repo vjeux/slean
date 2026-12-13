@@ -6,7 +6,6 @@
 
 use crate::environment::{contains, find_q, get_module_entries, get_module_idx_for_q};
 use lean_calls::init::prelude::name_append;
-use lean_calls::lean::structure::STRUCTURE_EXT;
 use lean_containers::PersistentHashMapExt;
 use lean_containers::name::quick_cmp;
 use lean_obj::{LArray, LString, LeanLazy, Nat, Obj, Value};
@@ -94,7 +93,11 @@ pub fn get_proj_fn_q(info: &StructureInfo, i: &Nat) -> LOption<Name> {
     )
 }
 fn ext() -> &'static Ext {
-    Ext::cast_ref(STRUCTURE_EXT.get().as_obj())
+    Ext::cast_ref(
+        crate::lean_globals::lean::structure::STRUCTURE_EXT
+            .get()
+            .as_obj(),
+    )
 }
 /// The `Inhabited (Unit × StructureState)` of `structureExt`'s reads: `((), {})`.
 fn state_inst() -> Inhabited<Obj> {
@@ -449,7 +452,7 @@ pub fn get_structure_resolution_order_q(
     use lean_types::lean::environment::{EnvExtension, EnvExtensionApi};
     use lean_types::lean::structure::{StructureResolutionState, StructureResolutionStateApi};
     let ext = EnvExtension::<Obj>::from_obj(
-        lean_calls::lean::structure::STRUCTURE_RESOLUTION_EXT
+        crate::lean_globals::lean::structure::STRUCTURE_RESOLUTION_EXT
             .get()
             .clone()
             .into_obj(),
@@ -760,7 +763,7 @@ pub mod generic {
         }
         /// `fun env => structureResolutionExt.modifyState env f`.
         pub fn set_order_lam_1(f: Obj, env: Obj) -> Obj {
-            let ext = lean_calls::lean::structure::STRUCTURE_RESOLUTION_EXT
+            let ext = crate::lean_globals::lean::structure::STRUCTURE_RESOLUTION_EXT
                 .get()
                 .clone();
             let mode = ext.async_mode().clone();
@@ -800,7 +803,7 @@ pub mod set_parents {
     static INH_STATE: LeanLazy<Obj> = LeanLazy::new(|| {
         Prod::<Obj, Obj>::new(
             Obj::boxed(0),
-            lean_calls::lean::structure::INST_INHABITED_STRUCTURE_STATE_DEFAULT
+            crate::lean_globals::lean::structure::INST_INHABITED_STRUCTURE_STATE_DEFAULT
                 .get()
                 .clone()
                 .into_obj(),
@@ -933,7 +936,7 @@ pub mod set_parents {
             inst_error: Obj,
             env: Obj,
         ) -> Obj {
-            let ext = STRUCTURE_EXT.get();
+            let ext = crate::lean_globals::lean::structure::STRUCTURE_EXT.get();
             let pext = PersistentEnvExtension::<Obj, Obj, Obj>::cast_ref(ext.as_obj());
             let env_ext = pext.to_env_extension().clone();
             let add_entry = pext.add_entry_fn().clone();

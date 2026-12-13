@@ -93,7 +93,9 @@ pub fn init_fn_pp_fns_ref() -> Result<Obj, IoError> {
         sh(lam_3()),
     );
     let r = lean_obj::monad::LeanRef::<PPFns>::new(
-        lean_calls::lean::util::pp_ext::PP_FNS_REF.get().clone(),
+        slean_env::lean_globals::lean::util::pp_ext::PP_FNS_REF
+            .get()
+            .clone(),
     )
     .expect("`Lean.ppFnsRef` is an `IO.Ref`");
     r.set(lean_obj::Shared::new(fns).into_inner());

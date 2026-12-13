@@ -287,7 +287,7 @@ fn to_lean_loption(
 pub fn throw_is_def_eq_stuck<T>() -> MetaResult<T> {
     use lean_types::lean::data::kv_map::{KVMap, KVMapApi as _};
     use lean_types::lean::exception::{Exception, ExceptionApi as _};
-    let id = lean_calls::lean::meta::basic::IS_DEF_EQ_STUCK_EXCEPTION_ID
+    let id = crate::lean_globals::lean::meta::basic::IS_DEF_EQ_STUCK_EXCEPTION_ID
         .get()
         .clone();
     Err(Exception::internal(id, KVMap::mk(lean_types::List::nil())))
@@ -483,11 +483,11 @@ pub fn pp_context_run_core_m(
             lean_obj::Obj,
             lean_obj::Obj,
         >(lean_types::init::system::st::Ref::cast_ref(
-            lean_calls::lean::util::trace::INHERITED_TRACE_OPTIONS.get(),
+            slean_data::lean_globals::lean::util::trace::INHERITED_TRACE_OPTIONS.get(),
         )));
     let cold = lean_types::lean::core_m::Cold::mk(
         lean_obj::LString::new("<PrettyPrinter>"),
-        lean_calls::lean::data::position::INST_INHABITED_FILE_MAP_DEFAULT
+        slean_data::lean_globals::lean::data::position::INST_INHABITED_FILE_MAP_DEFAULT
             .get()
             .clone(),
         opts.clone(),
@@ -518,7 +518,7 @@ pub fn pp_context_run_core_m(
             use lean_types::lean::core_m::{RecordedDeps, RecordedDepsApi as _};
             RecordedDeps::mk(
                 lean_obj::LArray::new(),
-                lean_calls::lean::data::options::EMPTY.get().clone(),
+                slean_data::lean_globals::lean::data::options::EMPTY.get().clone(),
                 lean_obj::LArray::new(),
                 lean_obj::Nat::small(0),
                 lean_obj::Nat::small(0),
@@ -549,7 +549,7 @@ pub fn pp_context_run_core_m(
         ),
         lean_types::lean::core_m::Cache::mk(empty_cache_map(), empty_cache_map()),
         recorded_deps,
-        lean_calls::lean::message::EMPTY.get().clone(),
+        slean_data::lean_globals::lean::message::EMPTY.get().clone(),
         <lean_types::lean::elab::info_tree::types::InfoState as lean_types::lean::elab::info_tree::types::InfoStateApi>::mk(
             true,
             lean_types::lean::data::persistent_hash_map::PersistentHashMap::empty(),
@@ -576,11 +576,11 @@ pub fn pp_context_run_meta_m(
     use lean_obj::monad::MonadHandle as _;
     use lean_types::lean::data::pp_context::PPContextApi as _;
     use lean_types::lean::meta::basic::{ContextApi as _, StateApi as _};
-    let ctx = lean_calls::lean::meta::basic::INST_INHABITED_CONTEXT_DEFAULT
+    let ctx = crate::lean_globals::lean::meta::basic::INST_INHABITED_CONTEXT_DEFAULT
         .get()
         .clone()
         .with_lctx(pp.lctx().clone());
-    let st = lean_calls::lean::meta::basic::INST_INHABITED_STATE_DEFAULT
+    let st = crate::lean_globals::lean::meta::basic::INST_INHABITED_STATE_DEFAULT
         .get()
         .clone()
         .with_mctx(pp.mctx().clone());
@@ -840,7 +840,7 @@ pub mod exports {
         use lean_types::lean::exception::ExceptionApi as _;
         let ex = lean_types::lean::exception::Exception::error(
             lean_types::init::prelude::Syntax::from_obj(Obj::boxed(0)),
-            lean_calls::lean::message::INST_INHABITED_MESSAGE_DATA_DEFAULT
+            slean_data::lean_globals::lean::message::INST_INHABITED_MESSAGE_DATA_DEFAULT
                 .get()
                 .clone(),
         );

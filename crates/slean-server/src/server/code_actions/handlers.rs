@@ -8,7 +8,6 @@
 #![forbid(unsafe_code)]
 
 use crate::server::requests::{self, run_request};
-use lean_calls::lean::server::code_actions::basic as basic_calls;
 use lean_containers::TreeMapExt as _;
 use lean_obj::closure::{Closure, est_out};
 use lean_obj::monad::LeanRef;
@@ -30,9 +29,13 @@ use slean_meta::prelude::{CoreM, CoreOps as _, CoreResult, TraceM as _};
 
 /// `builtinCodeActionProviders.get`.
 fn builtin_providers() -> TreeMap<Name, Obj> {
-    LeanRef::<TreeMap<Name, Obj>>::new(basic_calls::BUILTIN_CODE_ACTION_PROVIDERS.get().clone())
-        .expect("builtinCodeActionProviders is an IO.Ref")
-        .get()
+    LeanRef::<TreeMap<Name, Obj>>::new(
+        crate::lean_globals::lean::server::code_actions::basic::BUILTIN_CODE_ACTION_PROVIDERS
+            .get()
+            .clone(),
+    )
+    .expect("builtinCodeActionProviders is an IO.Ref")
+    .get()
 }
 
 /// `evalCodeActionProvider declName` in `CoreM`: `evalConstCheck CodeActionProvider
@@ -155,7 +158,9 @@ fn code_action_provider_names(env: lean_types::lean::environment::LeanEnvironmen
         EnvExtensionApi as _, PersistentEnvExtension, PersistentEnvExtensionApi as _,
     };
     use lean_types::lean_std::data::tree_set::basic::TreeSet;
-    let ext_obj = basic_calls::CODE_ACTION_PROVIDER_EXT.get().clone();
+    let ext_obj = crate::lean_globals::lean::server::code_actions::basic::CODE_ACTION_PROVIDER_EXT
+        .get()
+        .clone();
     let ext: PersistentEnvExtension<Obj, Obj, Obj> =
         PersistentEnvExtension::from_obj(ext_obj.clone());
     let mode = ext.to_env_extension().async_mode().clone();
@@ -217,7 +222,7 @@ pub fn handle_code_action_resolve(
     };
     let data = CodeActionResolveData::from_obj(requests::request_m_parse_request_params(
         Value::from_obj(
-            basic_calls::INST_FROM_JSON_CODE_ACTION_RESOLVE_DATA
+            crate::lean_globals::lean::server::code_actions::basic::INST_FROM_JSON_CODE_ACTION_RESOLVE_DATA
                 .get()
                 .clone()
                 .into_obj(),

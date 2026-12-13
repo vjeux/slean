@@ -130,9 +130,7 @@ pub fn register_simple_scoped_env_extension_ex(
 ) -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     use lean_obj::Value as _;
     use lean_obj::closure::Closure;
-    use lean_types::lean::scoped_env_extension::{
-        SimpleScopedEnvExtensionDescr, SimpleScopedEnvExtensionDescrApi as _,
-    };
+
     let add = Closure::from_fn_with(vec![], 2, move |_, args| {
         let mut it = args.into_iter();
         let s = it.next().expect("the state");
@@ -179,10 +177,10 @@ pub fn run_meta<T>(
     f: impl FnOnce(&mut crate::basic::MetaM<'_>) -> CoreR<T>,
 ) -> CoreR<T> {
     use lean_obj::monad::MonadHandle as _;
-    let ctx = lean_calls::lean::meta::basic::INST_INHABITED_CONTEXT_DEFAULT
+    let ctx = crate::lean_globals::lean::meta::basic::INST_INHABITED_CONTEXT_DEFAULT
         .get()
         .clone();
-    let st = lean_calls::lean::meta::basic::INST_INHABITED_STATE_DEFAULT
+    let st = crate::lean_globals::lean::meta::basic::INST_INHABITED_STATE_DEFAULT
         .get()
         .clone();
     let (r, _) = lean_obj::monad::Layer::run(&ctx, st, c.reborrow(), |m2| {

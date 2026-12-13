@@ -377,9 +377,8 @@ fn strings(a: LArray<LString>) -> Obj {
 /// `{sysroot, githash, ar : LeanInstall}`: the other fields at their defaults (`cc`, custom,
 /// and Lean's C and linker flags).
 fn lean_install_default(sysroot: &FilePath, githash: LString, ar: FilePath) -> [Obj; 21] {
-    use lean_calls::lean::compiler::ffi;
     let sub = |p: &str| join_fp(sysroot, p).into_obj();
-    let c_flags = ffi::GET_C_FLAGS_PRIME
+    let c_flags = slean_compiler_ir::lean_globals::lean::compiler::ffi::GET_C_FLAGS_PRIME
         .get()
         .clone()
         .push(LString::new("-Wno-unused-command-line-argument"));
@@ -795,7 +794,7 @@ pub fn inst_inhabited_elan_install() -> Obj {
 pub fn inst_inhabited_lean_install() -> Obj {
     let sysroot = empty_path;
     let c_flags = || {
-        lean_calls::lean::compiler::ffi::GET_C_FLAGS_PRIME
+        slean_compiler_ir::lean_globals::lean::compiler::ffi::GET_C_FLAGS_PRIME
             .get()
             .clone()
             .push(LString::new("-Wno-unused-command-line-argument"))

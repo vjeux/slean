@@ -73,7 +73,7 @@ pub fn get_lctx_id(m: &mut MetaM<'_>) -> Res<FVarId> {
                 "PANIC at Option.get! Init.Data.Option.BasicAux:22:14: value is none",
             );
             Ok(slean_data::vocab::local_context::fvar_id(
-                lean_calls::lean::local_context::INST_INHABITED_LOCAL_DECL
+                slean_data::lean_globals::lean::local_context::INST_INHABITED_LOCAL_DECL
                     .get()
                     .default(),
             ))
@@ -784,10 +784,12 @@ pub fn process_psigma_cases_on(
         crate::sym_m::lean_panic(
             "PANIC at _private.Lean.Elab.PreDefinition.WF.Fix.0.Lean.Elab.WF.processPSigmaCasesOn Lean.Elab.PreDefinition.WF.Fix:186:49: unreachable code has been reached",
         );
-        return Err(lean_calls::lean::exception::INST_INHABITED_EXCEPTION
-            .get()
-            .default()
-            .clone());
+        return Err(
+            slean_env::lean_globals::lean::exception::INST_INHABITED_EXCEPTION
+                .get()
+                .default()
+                .clone(),
+        );
     };
     let (u, v) = (u.clone(), v.clone());
     let alpha = get_bang(&args, 0);

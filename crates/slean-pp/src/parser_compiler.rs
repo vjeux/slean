@@ -517,9 +517,7 @@ pub fn register_combinator_attribute(
         AttributeApplicationTime, AttributeImpl, AttributeImplApi as _, AttributeImplCore,
         AttributeImplCoreApi as _,
     };
-    use lean_types::lean::env_extension::{
-        SimplePersistentEnvExtensionDescr, SimplePersistentEnvExtensionDescrApi as _,
-    };
+    use lean_types::lean::env_extension::SimplePersistentEnvExtensionDescrApi as _;
     use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
     use lean_types::lean::parser_compiler::attribute::{
         CombinatorAttribute, CombinatorAttributeApi as _,
@@ -559,7 +557,6 @@ pub fn register_combinator_attribute(
 /// `Lean.PrettyPrinter.registerParserCompilers` (src/Lean/PrettyPrinter.lean): the parenthesizer
 /// and formatter compilers.
 pub fn register_parser_compilers() -> Result<(), IoError> {
-    use lean_calls::lean::pretty_printer::{formatter as f, parenthesizer as p};
     let ctx =
         |var: &str,
          cat: &lean_types::lean::keyed_decls_attribute::KeyedDeclsAttribute<Obj>,
@@ -572,13 +569,13 @@ pub fn register_parser_compilers() -> Result<(), IoError> {
         };
     register_parser_compiler(ctx(
         "parenthesizer",
-        p::PARENTHESIZER_ATTRIBUTE.get(),
-        p::COMBINATOR_PARENTHESIZER_ATTRIBUTE.get(),
+        crate::lean_globals::lean::pretty_printer::parenthesizer::PARENTHESIZER_ATTRIBUTE.get(),
+        crate::lean_globals::lean::pretty_printer::parenthesizer::COMBINATOR_PARENTHESIZER_ATTRIBUTE.get(),
     ))?;
     register_parser_compiler(ctx(
         "formatter",
-        f::FORMATTER_ATTRIBUTE.get(),
-        f::COMBINATOR_FORMATTER_ATTRIBUTE.get(),
+        crate::lean_globals::lean::pretty_printer::formatter::FORMATTER_ATTRIBUTE.get(),
+        crate::lean_globals::lean::pretty_printer::formatter::COMBINATOR_FORMATTER_ATTRIBUTE.get(),
     ))
 }
 
@@ -818,10 +815,10 @@ fn run_meta_default<T>(
     f: impl FnOnce(&mut MetaM<'_>) -> Result<T, Exception>,
 ) -> Result<T, Exception> {
     use lean_obj::monad::MonadHandle as _;
-    let ctx = lean_calls::lean::meta::basic::INST_INHABITED_CONTEXT_DEFAULT
+    let ctx = slean_meta::lean_globals::lean::meta::basic::INST_INHABITED_CONTEXT_DEFAULT
         .get()
         .clone();
-    let st = lean_calls::lean::meta::basic::INST_INHABITED_STATE_DEFAULT
+    let st = slean_meta::lean_globals::lean::meta::basic::INST_INHABITED_STATE_DEFAULT
         .get()
         .clone();
     let (r, _) = lean_obj::monad::Layer::run(&ctx, st, core.reborrow(), |m2| {

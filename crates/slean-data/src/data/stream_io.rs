@@ -94,7 +94,7 @@ fn write_json_u(h: &Stream, j: Json) -> IoResult<Obj> {
     Ok(Obj::boxed(0))
 }
 fn from_json_message(j: &Json) -> Result<Message, LString> {
-    let inst = lean_calls::lean::data::json_rpc::INST_FROM_JSON_MESSAGE
+    let inst = crate::lean_globals::lean::data::json_rpc::INST_FROM_JSON_MESSAGE
         .get()
         .clone();
     let r = Closure::from_obj(inst.into_obj()).apply1(j.clone().into_obj());
@@ -105,7 +105,7 @@ fn from_json_message(j: &Json) -> Result<Message, LString> {
     }
 }
 fn to_json_message(m: Message) -> Json {
-    let inst = lean_calls::lean::data::json_rpc::INST_TO_JSON_MESSAGE
+    let inst = crate::lean_globals::lean::data::json_rpc::INST_TO_JSON_MESSAGE
         .get()
         .clone();
     Json::from_obj(Closure::from_obj(inst.into_obj()).apply1(m.into_obj()))

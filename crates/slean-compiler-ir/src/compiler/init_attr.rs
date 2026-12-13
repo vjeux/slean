@@ -2,7 +2,7 @@
 //! `@[builtin_init]` attributes and queries, `declareBuiltin`, and the interpreter-side initializer
 //! runs (`runInitAttrs`, `runInitAttrsForModules`, `runInitAttrForMod`).
 
-use lean_calls::lean::compiler::init_attr::{BUILTIN_INIT_ATTR, REGULAR_INIT_ATTR};
+use lean_calls::lean::compiler::init_attr::BUILTIN_INIT_ATTR;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::init::prelude::{Except, Name, NameView};
 use lean_types::init::system::io_error::Error as IoError;
@@ -138,12 +138,20 @@ pub fn get_init_fn_name_for_core_q(
 
 /// `Lean.getBuiltinInitFnNameFor?`.
 pub fn get_builtin_init_fn_name_for_q(env: LeanEnvironment, fn_: Name) -> LOption<Name> {
-    get_init_fn_name_for_core_q(env, BUILTIN_INIT_ATTR.get(), fn_)
+    get_init_fn_name_for_core_q(
+        env,
+        crate::lean_globals::lean::compiler::init_attr::BUILTIN_INIT_ATTR.get(),
+        fn_,
+    )
 }
 
 /// `Lean.getRegularInitFnNameFor?`.
 pub fn get_regular_init_fn_name_for_q(env: LeanEnvironment, fn_: Name) -> LOption<Name> {
-    get_init_fn_name_for_core_q(env, REGULAR_INIT_ATTR.get(), fn_)
+    get_init_fn_name_for_core_q(
+        env,
+        crate::lean_globals::lean::compiler::init_attr::REGULAR_INIT_ATTR.get(),
+        fn_,
+    )
 }
 
 /// `Lean.getInitFnNameFor?`: the builtin initializer, else the regular one.
@@ -166,12 +174,20 @@ pub fn is_io_unit_init_fn_core(
 
 /// `Lean.isIOUnitRegularInitFn`.
 pub fn is_io_unit_regular_init_fn(env: LeanEnvironment, fn_: Name) -> bool {
-    is_io_unit_init_fn_core(env, REGULAR_INIT_ATTR.get(), fn_)
+    is_io_unit_init_fn_core(
+        env,
+        crate::lean_globals::lean::compiler::init_attr::REGULAR_INIT_ATTR.get(),
+        fn_,
+    )
 }
 
 /// `Lean.isIOUnitBuiltinInitFn`.
 pub fn is_io_unit_builtin_init_fn(env: LeanEnvironment, fn_: Name) -> bool {
-    is_io_unit_init_fn_core(env, BUILTIN_INIT_ATTR.get(), fn_)
+    is_io_unit_init_fn_core(
+        env,
+        crate::lean_globals::lean::compiler::init_attr::BUILTIN_INIT_ATTR.get(),
+        fn_,
+    )
 }
 
 /// `Lean.isIOUnitInitFn`.
@@ -191,7 +207,11 @@ pub fn set_builtin_init_attr(
     init_fn_name: Name,
 ) -> Except<LString, LeanEnvironment> {
     slean_env::attributes::set_param(
-        crate::recast(BUILTIN_INIT_ATTR.get().clone()),
+        crate::recast(
+            crate::lean_globals::lean::compiler::init_attr::BUILTIN_INIT_ATTR
+                .get()
+                .clone(),
+        ),
         env,
         decl_name,
         init_fn_name.into_obj(),
@@ -201,7 +221,7 @@ pub fn set_builtin_init_attr(
 /// `Lean.getRegularInitAttrModIdxs`: the modules with `[init]` entries (in the `.olean` or the
 /// `.ir`), for `--incr-load`.
 pub fn get_regular_init_attr_mod_idxs(env: &LeanEnvironment) -> LArray<Nat> {
-    let attr = REGULAR_INIT_ATTR.get();
+    let attr = crate::lean_globals::lean::compiler::init_attr::REGULAR_INIT_ATTR.get();
     let ext = PersistentEnvExtension::<Obj, Obj, Obj>::cast_ref(attr.ext().as_obj());
     let n = slean_env::environment::header(env).modules().len();
     let mut idxs = Vec::with_capacity(n);
@@ -591,7 +611,9 @@ pub fn run_init_attr_for_mod(
     } else {
         Vec::new()
     };
-    all.extend(module_entries(REGULAR_INIT_ATTR.get()));
+    all.extend(module_entries(
+        crate::lean_globals::lean::compiler::init_attr::REGULAR_INIT_ATTR.get(),
+    ));
     for e in &all {
         let (decl, init_decl) = (e.fst(), e.snd());
         if !init_runtime

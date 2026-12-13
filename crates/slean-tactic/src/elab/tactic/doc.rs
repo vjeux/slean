@@ -90,7 +90,9 @@ fn doc_comment_markdown(c: &mut CommandM<'_>, doc: TSyntax) -> MetaResult<LStrin
         lean_calls::lean::elab::command::lift_term_elab_m(c, act.into_obj())?;
     let (text, subsections) = (r.fst().fst().clone(), r.fst().snd().clone());
     let v = VersoDocString::mk(Value::from_obj(text), Value::from_obj(subsections));
-    let inst = lean_calls::lean::doc_string::markdown::INST_TO_MARKDOWN_VERSO_DOC_STRING.get();
+    let inst =
+        slean_parser::lean_globals::lean::doc_string::markdown::INST_TO_MARKDOWN_VERSO_DOC_STRING
+            .get();
     let md = lean_obj::closure::Closure::from_obj(inst.to_markdown().clone()).apply1(v.into_obj());
     lean_calls::lean::elab::command::lift_core_m(c, markdown_run(md).into_obj())
 }
@@ -287,10 +289,10 @@ fn tactic_category(env: &LeanEnvironment) -> Option<ParserCategory> {
     use lean_containers::phash_map::PersistentHashMapExt;
     use lean_types::lean::parser::extension::StateApi;
     use lean_types::lean::scoped_env_extension::ScopedEnvExtensionApi;
-    let ext = lean_calls::lean::parser::extension::PARSER_EXTENSION.get();
+    let ext = slean_parser::lean_globals::lean::parser::extension::PARSER_EXTENSION.get();
     let mode = ext.ext().to_env_extension().async_mode().clone();
     let dflt = lean_types::init::prelude::Inhabited::from_obj(
-        lean_calls::lean::parser::extension::INST_INHABITED_STATE_DEFAULT
+        slean_parser::lean_globals::lean::parser::extension::INST_INHABITED_STATE_DEFAULT
             .get()
             .clone()
             .into_obj(),
@@ -415,7 +417,9 @@ fn show_parser_name(c: &mut CommandM<'_>, firsts: &Obj, n: &Name) -> MetaResult<
     let hover = slean_data::vocab::message_inline::hover::with_expr_hover(
         tok,
         Expr::r#const(n.clone(), params),
-        lean_calls::lean::local_context::EMPTY.get().clone(),
+        slean_data::lean_globals::lean::local_context::EMPTY
+            .get()
+            .clone(),
         lean_types::Option::none(),
         lean_types::Option::none(),
         lean_types::Option::none(),
@@ -447,7 +451,7 @@ pub fn elab_print_tac_tags(c: &mut CommandM<'_>, _stx: &Syntax) -> MetaResult<()
             let set = tree::get_entry(&name_cmp, &mapping, tag.as_obj())
                 .map(|(_, s)| s.clone())
                 .unwrap_or_else(|| {
-                    lean_calls::lean::data::name_map::basic::NAME_SET_EMPTY
+                    slean_data::lean_globals::lean::data::name_map::basic::NAME_SET_EMPTY
                         .get()
                         .clone()
                         .into_obj()
@@ -462,7 +466,7 @@ pub fn elab_print_tac_tags(c: &mut CommandM<'_>, _stx: &Syntax) -> MetaResult<()
     let firsts = first_tactic_tokens(&env);
     let show_docs = |d: Option<&LString>| -> MessageData {
         match d {
-            None => lean_calls::lean::message::NIL.get().clone(),
+            None => slean_data::lean_globals::lean::message::NIL.get().clone(),
             Some(d) => {
                 let lines: Vec<MessageData> = d.as_str().split('\n').map(text).collect();
                 m!(
@@ -485,11 +489,11 @@ pub fn elab_print_tac_tags(c: &mut CommandM<'_>, _stx: &Syntax) -> MetaResult<()
         let (name, user, docs) = (t.fst(), t.snd().fst(), t.snd().snd().get());
         // `showTactics name`
         let tactics = match tree::get_entry(&name_cmp, &mapping, name.as_obj()) {
-            None => lean_calls::lean::message::NIL.get().clone(),
+            None => slean_data::lean_globals::lean::message::NIL.get().clone(),
             Some((_, tacs)) => {
                 let mut tacs = name_set_keys(tacs);
                 if tacs.is_empty() {
-                    lean_calls::lean::message::NIL.get().clone()
+                    slean_data::lean_globals::lean::message::NIL.get().clone()
                 } else {
                     let key = |n: &Name| {
                         lean_calls::init::data::to_string::name::to_string(n.clone(), true)
@@ -515,7 +519,7 @@ pub fn elab_print_tac_tags(c: &mut CommandM<'_>, _stx: &Syntax) -> MetaResult<()
         let user_part = if name_s.as_str() != user.as_str() {
             m!(" — \"", text(user.as_str()), "\"")
         } else {
-            lean_calls::lean::message::NIL.get().clone()
+            slean_data::lean_globals::lean::message::NIL.get().clone()
         };
         let body = m!(
             m!(
@@ -556,7 +560,7 @@ pub fn all_tactic_docs(
             let set = tree::get_entry(&name_cmp, &tac_tags, tac.as_obj())
                 .map(|(_, s)| s.clone())
                 .unwrap_or_else(|| {
-                    lean_calls::lean::data::name_map::basic::NAME_SET_EMPTY
+                    slean_data::lean_globals::lean::data::name_map::basic::NAME_SET_EMPTY
                         .get()
                         .clone()
                         .into_obj()
@@ -596,7 +600,9 @@ pub fn all_tactic_docs(
             env.clone(),
             tac.clone(),
             true,
-            lean_calls::lean::data::options::EMPTY.get().clone(),
+            slean_data::lean_globals::lean::data::options::EMPTY
+                .get()
+                .clone(),
             crate::names::anonymous(),
             lean_types::List::nil(),
         ) {
@@ -617,7 +623,7 @@ pub fn all_tactic_docs(
         let tags = tree::get_entry(&name_cmp, &tac_tags, tac.as_obj())
             .map(|(_, s)| s.clone())
             .unwrap_or_else(|| {
-                lean_calls::lean::data::name_map::basic::NAME_SET_EMPTY
+                slean_data::lean_globals::lean::data::name_map::basic::NAME_SET_EMPTY
                     .get()
                     .clone()
                     .into_obj()

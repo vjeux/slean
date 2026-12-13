@@ -16,7 +16,6 @@ use crate::arith::model_util::is_interpreted_term;
 use crate::handles::Res;
 use crate::meta_calls::{infer_type, is_def_eq};
 use lean_calls::init::data::rat::basic as rat;
-use lean_calls::lean::meta::tactic::grind::arith::linear::types::LINEAR_EXT;
 use lean_containers::{HashMapExt, PersistentArrayExt, PersistentHashMapExt};
 use lean_obj::{Int, Nat, Value};
 use lean_types::init::data::rat::basic::Rat;
@@ -187,7 +186,10 @@ pub fn eval_term_at_q(
 }
 
 fn state_of_goal(goal: &Goal) -> Option<State> {
-    let id = LINEAR_EXT.get().id().to_small()?;
+    let id = crate::lean_globals::lean::meta::tactic::grind::arith::linear::types::LINEAR_EXT
+        .get()
+        .id()
+        .to_small()?;
     goal.to_goal_state()
         .sstates()
         .get(id)
@@ -282,7 +284,9 @@ fn get_assignment_ext(s: &Struct, a: &Expr) -> Option<Rat> {
 pub fn has_theory_var(g: &mut GoalM<'_>, e: Expr) -> Res<bool> {
     Ok(crate::solver_ext::entry_has_term_at_root(
         g,
-        ::lean_obj::Value::cast_ref(::lean_obj::Value::as_obj(LINEAR_EXT.get())),
+        ::lean_obj::Value::cast_ref(::lean_obj::Value::as_obj(
+            crate::lean_globals::lean::meta::tactic::grind::arith::linear::types::LINEAR_EXT.get(),
+        )),
         e.clone(),
     )? || to_rat_value(&e).is_some())
 }

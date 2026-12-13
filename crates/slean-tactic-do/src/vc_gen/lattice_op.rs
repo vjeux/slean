@@ -199,9 +199,10 @@ pub fn saturate_lattice_op(
         |_d, _args| Ok(SResult::rfl(false, false).into_obj()),
     );
     let methods = Methods::mk(rfl.clone().into_obj(), rfl.into_obj());
-    let config = lean_calls::lean::meta::sym::simp::simp_m::INST_INHABITED_CONFIG_DEFAULT
-        .get()
-        .clone();
+    let config =
+        slean_sym::lean_globals::lean::meta::sym::simp::simp_m::INST_INHABITED_CONFIG_DEFAULT
+            .get()
+            .clone();
     let mut cur = e0.clone();
     let mut proof_q: Option<Expr> = None;
     let mut fuel = fuel;

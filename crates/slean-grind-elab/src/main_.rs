@@ -933,7 +933,7 @@ pub fn eval_cutsat(t: &mut TacticM<'_>, stx: Syntax) -> Res<()> {
         lean_obj::LString::new("Try this:"),
         lean_types::Option::none(),
         4,
-        lean_calls::lean::message::NIL.get().clone(),
+        slean_data::lean_globals::lean::message::NIL.get().clone(),
     )?;
     let config = crate::config::elab_cutsat_config(
         t,
@@ -1261,7 +1261,7 @@ fn grind_trace_script(
     use lean_types::lean::meta::tactic::grind::types::ActionResultView;
     // `Grind.Action.checkTactic (warnOnly := true) >> (← Grind.Action.mkFinish)`
     let fin = match slean_grind::finish::entry_mk_finish(
-        lean_calls::lean::meta::tactic::grind::finish::MAX_ITERATIONS_DEFAULT
+        slean_grind::lean_globals::lean::meta::tactic::grind::finish::MAX_ITERATIONS_DEFAULT
             .get()
             .clone(),
     ) {
@@ -1397,7 +1397,7 @@ pub fn eval_grind_trace(t: &mut TacticM<'_>, stx: Syntax) -> Res<()> {
             lean_obj::LString::new("Try this:"),
             lean_types::Option::none(),
             4,
-            lean_calls::lean::message::NIL.get().clone(),
+            slean_data::lean_globals::lean::message::NIL.get().clone(),
         )
         .map(drop)
     } else {
@@ -1411,7 +1411,7 @@ pub fn eval_grind_trace(t: &mut TacticM<'_>, stx: Syntax) -> Res<()> {
             &lean_types::Option::none(),
             lean_types::Option::none(),
             4,
-            lean_calls::lean::message::NIL.get().clone(),
+            slean_data::lean_globals::lean::message::NIL.get().clone(),
         )
         .map(drop)
     }
@@ -1443,7 +1443,7 @@ pub fn elab_reset_grind_attrs(c: &mut lean_types::monad::CommandM<'_>, _stx: &Sy
                     Obj,
                     ExtensionState,
                 >::from_obj(
-                    lean_calls::lean::meta::tactic::grind::attr::GRIND_EXT
+                    slean_grind::lean_globals::lean::meta::tactic::grind::attr::GRIND_EXT
                         .get()
                         .clone(),
                 );
@@ -1941,7 +1941,7 @@ pub fn mk_grind_params(
         // `params.extensions[0]!` (the default extension state when there is none)
         let ext0 = match params.extensions().iter().next() {
             Some(e) => e.clone(),
-            None => lean_calls::lean::meta::tactic::grind::extension::INST_INHABITED_EXTENSION_STATE_DEFAULT.get().clone(),
+            None => slean_grind::lean_globals::lean::meta::tactic::grind::extension::INST_INHABITED_EXTENSION_STATE_DEFAULT.get().clone(),
         };
         let origins = slean_grind::theorems::get_origins(::lean_obj::Value::cast_ref(
             ::lean_obj::Value::as_obj(ext0.inj()),

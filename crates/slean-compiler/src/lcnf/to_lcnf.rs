@@ -165,11 +165,11 @@ fn lift_meta<T: Value>(
     use lean_obj::monad::MonadHandle as _;
     use lean_types::lean::meta::basic::ContextApi as _;
     let lctx = m.with_state(|s| s.lctx().clone());
-    let ctx = lean_calls::lean::meta::basic::INST_INHABITED_CONTEXT_DEFAULT
+    let ctx = slean_meta::lean_globals::lean::meta::basic::INST_INHABITED_CONTEXT_DEFAULT
         .get()
         .clone()
         .with_lctx(lctx);
-    let st = lean_calls::lean::meta::basic::INST_INHABITED_STATE_DEFAULT
+    let st = slean_meta::lean_globals::lean::meta::basic::INST_INHABITED_STATE_DEFAULT
         .get()
         .clone();
     let core = m.inner_mut().inner_mut();
@@ -370,7 +370,7 @@ fn apply_to_any(m: &mut ToLcnfM<'_>, ty: Expr) -> Expr {
                     |a: &FVarId, b: &FVarId| lean_containers::name::quick_cmp(a.name(), b.name()),
                     fvar_id,
                 ) {
-                    lean_calls::lean::compiler::lcnf::types::ANY_EXPR
+                    crate::lean_globals::lean::compiler::lcnf::types::ANY_EXPR
                         .get()
                         .clone()
                 } else {
@@ -498,7 +498,9 @@ fn run<T>(
         lean_types::lean::data::persistent_hash_map::PersistentHashMap::<Expr, Obj>::empty()
             .into_obj();
     let st = State::mk(
-        lean_calls::lean::local_context::EMPTY.get().clone(),
+        slean_data::lean_globals::lean::local_context::EMPTY
+            .get()
+            .clone(),
         cache,
         true,
         HashMapExt::empty(),
@@ -851,7 +853,7 @@ pub fn check_computable(m: &mut ToLcnfM<'_>, r: Name) -> Res<()> {
         return Ok(());
     }
     // `isNoncomputable env declName` at its default, `noncomputableExt.toEnvExtension.asyncMode`.
-    let ext = lean_calls::lean::compiler::noncomputable_attr::NONCOMPUTABLE_EXT
+    let ext = slean_compiler_ir::lean_globals::lean::compiler::noncomputable_attr::NONCOMPUTABLE_EXT
         .get()
         .downcast::<lean_types::lean::environment::kinds::PersistentEnvExtension<Obj, Obj, Obj>>()
         .expect("noncomputableExt is a PersistentEnvExtension");

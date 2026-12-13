@@ -86,10 +86,11 @@ fn around(a: &str, stx: &Syntax, b: &str) -> MessageData {
 pub fn from_doc_arg_doc_scope(t: &mut TermM<'_>, v: DocArg) -> R<DocScope> {
     match v.view() {
         DocArgView::Str { val: s } => {
-            let imports_fn = lean_calls::lean::elab::doc_string::builtin::scopes::IMPORTS_M
-                .get()
-                .r#fn()
-                .clone();
+            let imports_fn =
+                crate::lean_globals::lean::elab::doc_string::builtin::scopes::IMPORTS_M
+                    .get()
+                    .r#fn()
+                    .clone();
             let p = paps::andthen_fn(paps::whitespace().into_obj(), imports_fn).into_obj();
             let s = s.clone();
             let stx = crate::doc_string::add::term_with_ref(t, s.raw(), |t| {

@@ -8,7 +8,6 @@
 use crate::basic::{MetaM, MetaOps};
 use crate::imports::MetaResult;
 use crate::transform::Step;
-use lean_calls::lean as lc;
 use lean_obj::{LArray, Nat};
 use slean_core::m;
 use slean_core::rt::views::*;
@@ -190,7 +189,10 @@ fn panic_at<T: lean_obj::Value>(default: T, decl: &str, line: usize, col: usize,
 
 fn default_expr() -> Expr {
     use lean_types::init::prelude::InhabitedApi as _;
-    lc::expr::INST_INHABITED_EXPR.get().default().clone()
+    slean_data::lean_globals::lean::expr::INST_INHABITED_EXPR
+        .get()
+        .default()
+        .clone()
 }
 
 /// `toString e` (`Expr.dbgToString`).
@@ -279,10 +281,12 @@ pub fn gen_mk_closure(
             2,
             "assertion violation: !xs.isEmpty\n  ",
         );
-        return Err(lc::exception::INST_INHABITED_EXCEPTION
-            .get()
-            .default()
-            .clone());
+        return Err(
+            slean_env::lean_globals::lean::exception::INST_INHABITED_EXCEPTION
+                .get()
+                .default()
+                .clone(),
+        );
     }
     let f = lean_obj::closure::Closure::from_obj(mk);
     let mut acc = xs

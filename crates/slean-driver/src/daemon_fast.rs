@@ -6,7 +6,6 @@
 
 use lean_calls::lean::data::name_map::basic::find_q as name_map_find_q;
 use lean_calls::lean::data::persistent_array::to_array as pa_to_array;
-use lean_calls::lean::language::basic::{MAX_ERRORS, PRINT_MESSAGE_END_POS};
 use lean_calls::lean::message::message_data_kind;
 use lean_containers::PersistentHashMapExt;
 use lean_obj::graph::Walk;
@@ -250,7 +249,7 @@ pub fn changes(
     // `local` and `mainOnly`, the checked one's for `sync` and `async`.
     let exts = LArray::<EnvExtension<Obj>>::from_obj(
         lean_obj::monad::LeanRef::<Obj>::new(
-            lean_calls::lean::environment::ENV_EXTENSIONS_REF
+            slean_env::lean_globals::lean::environment::ENV_EXTENSIONS_REF
                 .get()
                 .clone(),
         )
@@ -481,7 +480,8 @@ pub struct Report<'a> {
 
 impl<'a> Report<'a> {
     pub fn new(opts: &'a Options, json: bool, severity_overrides: &'a Obj) -> Report<'a> {
-        let end_pos_opt = PRINT_MESSAGE_END_POS.get();
+        let end_pos_opt =
+            slean_elab::lean_globals::lean::language::basic::PRINT_MESSAGE_END_POS.get();
         let include_end_pos = slean_data::data::options::get_bool(
             opts,
             end_pos_opt.name(),
@@ -504,7 +504,7 @@ impl<'a> Report<'a> {
     }
 
     fn max_errors(&self) -> Nat {
-        let opt = MAX_ERRORS.get();
+        let opt = slean_elab::lean_globals::lean::language::basic::MAX_ERRORS.get();
         match slean_data::data::options::find_q(self.opts, opt.name()).get() {
             Some(v) => match v.view() {
                 DataValueView::OfNat { v } => v.clone(),

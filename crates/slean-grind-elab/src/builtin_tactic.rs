@@ -1366,7 +1366,7 @@ pub fn eval_cases_trace(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
             &lean_types::Option::none(),
             lean_types::Option::none(),
             4,
-            lean_calls::lean::message::NIL.get().clone(),
+            slean_data::lean_globals::lean::message::NIL.get().clone(),
         )
         .map(drop)
     })
@@ -1417,7 +1417,7 @@ pub fn eval_instantiate(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
                     && slean_tactic::syntax::is_ident(&arg(&inner, 1))
                 {
                     let ns = slean_tactic::syntax::get_id(&arg(&inner, 1));
-                    let ext = lean_calls::lean::meta::tactic::grind::attr::GRIND_EXT
+                    let ext = slean_grind::lean_globals::lean::meta::tactic::grind::attr::GRIND_EXT
                         .get()
                         .clone();
                     let scoped =

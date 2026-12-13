@@ -80,7 +80,9 @@ fn app_n(f: Expr, args: &[Expr]) -> Expr {
 
 /// `mkNatDiv a b` (private).
 pub fn mk_nat_div(a: Expr, b: Expr) -> Expr {
-    let inst = lean_calls::lean::expr::NAT_MK_INST_H_DIV.get().clone();
+    let inst = slean_data::lean_globals::lean::expr::NAT_MK_INST_H_DIV
+        .get()
+        .clone();
     app_n(
         Expr::r#const(HDIV_HDIV.get().clone(), levels(3)),
         &[nat_ty(), nat_ty(), nat_ty(), inst, a, b],
@@ -89,7 +91,9 @@ pub fn mk_nat_div(a: Expr, b: Expr) -> Expr {
 
 /// `mkNatMod a b` (private).
 pub fn mk_nat_mod(a: Expr, b: Expr) -> Expr {
-    let inst = lean_calls::lean::expr::NAT_MK_INST_H_MOD.get().clone();
+    let inst = slean_data::lean_globals::lean::expr::NAT_MK_INST_H_MOD
+        .get()
+        .clone();
     app_n(
         Expr::r#const(HMOD_HMOD.get().clone(), levels(3)),
         &[nat_ty(), nat_ty(), nat_ty(), inst, a, b],
@@ -290,7 +294,6 @@ pub fn structural_is_inst_h_mod_nat(m: &mut lean_types::monad::MetaM<'_>, e: &Ex
     app_args_m(m, &args[1], NAT_INST_MOD.get(), 0).is_some()
 }
 
-use lean_calls::lean::meta::tactic::grind::homomorphism as lh;
 use lean_containers::phash_set::PersistentHashSetExt;
 use lean_containers::tree_set::TreeSetExt;
 use lean_obj::{Obj, Value};
@@ -312,7 +315,11 @@ slean_sym::name! {
 
 fn ext_id() -> usize {
     use lean_types::lean::meta::tactic::grind::types::SolverExtensionApi;
-    lh::HOM_EXT.get().id().to_small().unwrap_or(usize::MAX)
+    crate::lean_globals::lean::meta::tactic::grind::homomorphism::HOM_EXT
+        .get()
+        .id()
+        .to_small()
+        .unwrap_or(usize::MAX)
 }
 
 /// `homExt.getState`.
@@ -390,7 +397,10 @@ fn mark_source_term(g: &mut GoalM<'_>, e: &Expr) -> Res<()> {
         return Ok(());
     };
     if tys.contains(quick_cmp, f) {
-        let ext = lh::HOM_EXT.get().as_obj().clone();
+        let ext = crate::lean_globals::lean::meta::tactic::grind::homomorphism::HOM_EXT
+            .get()
+            .as_obj()
+            .clone();
         let ext =
             lean_types::lean::meta::tactic::grind::types::SolverExtension::<Obj>::from_obj(ext);
         crate::solver_ext::solver_extension_mark_term(g, &ext, e.clone())?;
@@ -815,7 +825,7 @@ pub fn get_homo_theorems(
 ) -> Res<lean_types::lean::meta::sym::simp::theorems::Theorems> {
     slean_sym::simp::theorems::sym_simp_extension_get_theorems(
         m,
-        lean_calls::lean::meta::tactic::grind::homo::HOMO_EXT.get(),
+        crate::lean_globals::lean::meta::tactic::grind::homo::HOMO_EXT.get(),
     )
 }
 
@@ -824,7 +834,7 @@ pub fn get_homo_theorems(
 pub fn get_homo_source_types(m: &mut lean_types::monad::CoreM<'_>) -> Res<TreeSet<Name>> {
     Ok(TreeSet::from_obj(homo_ext_state(
         m,
-        lean_calls::lean::meta::tactic::grind::homo::HOMO_SOURCE_TYPES_EXT.get(),
+        crate::lean_globals::lean::meta::tactic::grind::homo::HOMO_SOURCE_TYPES_EXT.get(),
     )))
 }
 
@@ -833,7 +843,7 @@ pub fn get_homo_source_types(m: &mut lean_types::monad::CoreM<'_>) -> Res<TreeSe
 pub fn get_homo_pred_theorems(m: &mut lean_types::monad::CoreM<'_>) -> Res<Obj> {
     Ok(homo_ext_state(
         m,
-        lean_calls::lean::meta::tactic::grind::homo::HOMO_PRED_EXT.get(),
+        crate::lean_globals::lean::meta::tactic::grind::homo::HOMO_PRED_EXT.get(),
     ))
 }
 
@@ -923,7 +933,7 @@ pub fn add_homo_pred_attr(
         let entry = Prod::new(key.clone(), thm);
         crate::handles::scoped_env_extension_add(
             m,
-            lean_calls::lean::meta::tactic::grind::homo::HOMO_PRED_EXT.get(),
+            crate::lean_globals::lean::meta::tactic::grind::homo::HOMO_PRED_EXT.get(),
             entry.into_obj(),
             attr_kind,
         )
@@ -941,7 +951,7 @@ fn homo_validate(
     if let Some(f) = check_eq_injection_q(m, decl_name)? {
         crate::handles::scoped_env_extension_add(
             m,
-            lean_calls::lean::meta::tactic::grind::homo::HOMO_SOURCE_TYPES_EXT.get(),
+            crate::lean_globals::lean::meta::tactic::grind::homo::HOMO_SOURCE_TYPES_EXT.get(),
             f.into_obj(),
             attr_kind,
         )?;
@@ -964,7 +974,7 @@ pub fn add_homo_attr(
         let thm = slean_version::if_else_ge_4_36!({ thm.with_fallback(true) } else { thm });
         crate::handles::scoped_env_extension_add(
             m,
-            lean_calls::lean::meta::tactic::grind::homo::HOMO_EXT.get(),
+            crate::lean_globals::lean::meta::tactic::grind::homo::HOMO_EXT.get(),
             thm.into_obj(),
             attr_kind,
         )?;
@@ -982,7 +992,7 @@ pub fn add_homo_attr(
     );
     slean_sym::simp::attr::entry_add_sym_simp_decl(
         m,
-        lean_calls::lean::meta::tactic::grind::homo::HOMO_EXT
+        crate::lean_globals::lean::meta::tactic::grind::homo::HOMO_EXT
             .get()
             .clone(),
         decl_name,

@@ -121,7 +121,7 @@ pub fn record_original_const_kind(
     decl_name: Name,
     kind: lean_types::lean::environment::ConstantKind,
 ) -> LeanEnvironment {
-    let ext = lean_calls::lean::original_const_kind::PRIVATE_CONST_KINDS_EXT.get();
+    let ext = slean_core::lean_globals::lean::original_const_kind::PRIVATE_CONST_KINDS_EXT.get();
     crate::env_extension::map_insert(
         lean_types::lean::env_extension::MapDeclarationExtension::<Obj>::cast_ref(ext.as_obj())
             .clone(),
@@ -402,7 +402,7 @@ fn ad_throw_kex(m: &mut CoreM<'_>, ex: Obj) -> core::result::Result<Obj, CoreExc
     let kex = KernelException::from_obj(ex);
     if matches!(kex.view(), ExceptionView::Interrupted) {
         return Err(CoreException::internal(
-            lean_calls::lean::exception::INTERRUPT_EXCEPTION_ID
+            crate::lean_globals::lean::exception::INTERRUPT_EXCEPTION_ID
                 .get()
                 .clone(),
             // `{}`: no extra data
@@ -656,7 +656,8 @@ fn add_decl_core_body(
         };
     } else if exported.get().is_some() {
         // the original kind, unless `recordOriginalConstKind` kept it already
-        let ext = lean_calls::lean::original_const_kind::PRIVATE_CONST_KINDS_EXT.get();
+        let ext =
+            slean_core::lean_globals::lean::original_const_kind::PRIVATE_CONST_KINDS_EXT.get();
         let mext =
             lean_types::lean::env_extension::MapDeclarationExtension::<Obj>::cast_ref(ext.as_obj());
         let found = crate::env_extension::map_find(

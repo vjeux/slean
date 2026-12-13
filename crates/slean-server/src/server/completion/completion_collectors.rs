@@ -465,7 +465,9 @@ pub fn tactic_completion(
             .collect();
         Ok(LArray::from_vec(items).into_obj())
     });
-    let lctx = lean_calls::lean::local_context::EMPTY.get().clone();
+    let lctx = slean_data::lean_globals::lean::local_context::EMPTY
+        .get()
+        .clone();
     lean_calls::lean::elab::info_tree::main::context_info_run_meta_m(ctx, lctx, act.into_obj())
 }
 
@@ -1356,7 +1358,7 @@ pub fn option_completion(
                 v
             });
             let to_string = lean_obj::closure::Closure::from_obj(
-                lean_calls::lean::data::kv_map::INST_TO_STRING_DATA_VALUE
+                slean_data::lean_globals::lean::data::kv_map::INST_TO_STRING_DATA_VALUE
                     .get()
                     .clone()
                     .into_obj(),
@@ -1391,7 +1393,9 @@ pub fn option_completion(
             Ok(LArray::from_vec(items).into_obj())
         },
     );
-    let lctx = lean_calls::lean::local_context::EMPTY.get().clone();
+    let lctx = slean_data::lean_globals::lean::local_context::EMPTY
+        .get()
+        .clone();
     lean_calls::lean::elab::info_tree::main::context_info_run_meta_m(ctx, lctx, act.into_obj())
 }
 
@@ -1466,7 +1470,9 @@ pub fn error_name_completion(
             Ok(LArray::from_vec(items).into_obj())
         },
     );
-    let lctx = lean_calls::lean::local_context::EMPTY.get().clone();
+    let lctx = slean_data::lean_globals::lean::local_context::EMPTY
+        .get()
+        .clone();
     lean_calls::lean::elab::info_tree::main::context_info_run_meta_m(ctx, lctx, act.into_obj())
 }
 
@@ -1511,7 +1517,7 @@ pub fn complete_namespaces(
     use lean_types::lean::data::s_map::{SMap, SMapApi as _};
     use lean_types::lean::environment::{EnvExtensionApi as _, PersistentEnvExtensionApi as _};
     let env = meta(m).env();
-    let ext = lean_calls::lean::namespace::NAMESPACES_EXT.get();
+    let ext = slean_env::lean_globals::lean::namespace::NAMESPACES_EXT.get();
     let mode = ext.to_env_extension().async_mode().clone();
     let inh = lean_types::init::prelude::Inhabited::mk(SMap::empty());
     let st = slean_core::rt::compat::persistent_ext_get_state(

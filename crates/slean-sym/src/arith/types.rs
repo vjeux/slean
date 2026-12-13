@@ -7,7 +7,6 @@
 //! entries are generated (`ports.txt`, `gen/exports.rs`).
 
 use crate::loose_bvars_s::small;
-use lean_calls::lean::meta::sym::arith::types::ARITH_EXT;
 use lean_obj::{LArray, Nat, Obj};
 use lean_types::lean::exception::Exception;
 use lean_types::lean::meta::sym::arith::types::State;
@@ -18,7 +17,11 @@ type Res<T> = Result<T, Exception>;
 
 /// `arithExt`'s index in `Sym.State.extensions`.
 fn ext_id() -> usize {
-    small(ARITH_EXT.get().id())
+    small(
+        crate::lean_globals::lean::meta::sym::arith::types::ARITH_EXT
+            .get()
+            .id(),
+    )
 }
 
 /// `getArithState`: `arithExt.getState` (`extensions[arithExt.id]!`).

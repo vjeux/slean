@@ -10,7 +10,7 @@ type IoError = lean_types::init::system::io_error::Error;
 
 fn importing_ref() -> LeanRef<Obj> {
     LeanRef::new(
-        lean_calls::lean::importing_flag::IMPORTING_REF
+        crate::lean_globals::lean::importing_flag::IMPORTING_REF
             .get()
             .clone(),
     )
@@ -19,7 +19,7 @@ fn importing_ref() -> LeanRef<Obj> {
 
 fn run_initializers_ref() -> LeanRef<Obj> {
     LeanRef::new(
-        lean_calls::lean::importing_flag::RUN_INITIALIZERS_REF
+        crate::lean_globals::lean::importing_flag::RUN_INITIALIZERS_REF
             .get()
             .clone(),
     )

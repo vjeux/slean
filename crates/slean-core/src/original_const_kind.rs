@@ -3,7 +3,6 @@
 
 use lean_calls::lean::env_extension::find_q;
 use lean_calls::lean::environment::{find_async_q, set_exporting};
-use lean_calls::lean::original_const_kind::PRIVATE_CONST_KINDS_EXT;
 use lean_types::init::prelude::{Inhabited, Name};
 use lean_types::lean::environment::{AsyncMode, ConstantKind, LeanEnvironment};
 use lean_types::prelude::*;
@@ -20,7 +19,7 @@ pub fn get_original_const_kind_q(
 ) -> LOption<Boxed<ConstantKind>> {
     let found = find_q(
         Inhabited::mk(Boxed::new(ConstantKind::Defn)),
-        PRIVATE_CONST_KINDS_EXT.get(),
+        crate::lean_globals::lean::original_const_kind::PRIVATE_CONST_KINDS_EXT.get(),
         env.clone(),
         decl_name.clone(),
         &AsyncMode::local(),

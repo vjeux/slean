@@ -312,7 +312,9 @@ pub fn parse_header(
     let tokens = update_tokens(crate::safe::entries2::get_token_table(dummy_env.clone()));
     let pmctx = ParserModuleContext::mk(
         dummy_env,
-        lean_calls::lean::data::options::EMPTY.get().clone(),
+        slean_data::lean_globals::lean::data::options::EMPTY
+            .get()
+            .clone(),
         Name::anonymous(),
         List::nil(),
     );
@@ -330,7 +332,7 @@ pub fn parse_header(
     } else {
         stack_back(s.stx_stack())
     };
-    let mut messages = lean_calls::lean::message::EMPTY.get().clone();
+    let mut messages = slean_data::lean_globals::lean::message::EMPTY.get().clone();
     // `s.allErrors`: the recovered errors, then the final one
     for r in s.recovered_errors().iter() {
         let r: &Prod<PosRaw, Prod<SyntaxStack, Error>> = r;
@@ -401,7 +403,9 @@ pub fn test_parse_module_aux(
     use lean_types::lean::message::MessageLogApi as _;
     let pmctx = ParserModuleContext::mk(
         env,
-        lean_calls::lean::data::options::EMPTY.get().clone(),
+        slean_data::lean_globals::lean::data::options::EMPTY
+            .get()
+            .clone(),
         Name::anonymous(),
         List::nil(),
     );

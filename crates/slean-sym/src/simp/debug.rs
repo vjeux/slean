@@ -34,7 +34,7 @@ lean_obj::import! {
 /// discharging their hypotheses.
 pub fn mk_simproc_for(m: &mut MetaM<'_>, decl_names: &LArray<Name>, d: Obj) -> Res<Obj> {
     let mut thms: Theorems =
-        lean_calls::lean::meta::sym::simp::theorems::INST_INHABITED_THEOREMS_DEFAULT
+        crate::lean_globals::lean::meta::sym::simp::theorems::INST_INHABITED_THEOREMS_DEFAULT
             .get()
             .clone();
     for decl_name in decl_names.iter() {

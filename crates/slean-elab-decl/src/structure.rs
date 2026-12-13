@@ -30,7 +30,7 @@ use lean_types::{Prod, ProdApi};
 /// `StructView.ctor view`: the structure's one constructor view.
 pub fn struct_view_ctor(view: &StructView) -> CtorView {
     get_bang(view.to_inductive_view().ctors(), 0, || {
-        lean_calls::lean::elab::mutual_inductive::INST_INHABITED_CTOR_VIEW_DEFAULT
+        crate::lean_globals::lean::elab::mutual_inductive::INST_INHABITED_CTOR_VIEW_DEFAULT
             .get()
             .clone()
     })
@@ -293,7 +293,7 @@ pub fn set_source_inst_implicit(ty: Expr) -> Expr {
             ),
             {
                 use lean_types::init::prelude::InhabitedApi;
-                lean_calls::lean::expr::INST_INHABITED_EXPR
+                slean_data::lean_globals::lean::expr::INST_INHABITED_EXPR
                     .get()
                     .default()
                     .clone()
@@ -384,14 +384,15 @@ pub fn check_defaults(m: &mut TermM<'_>, field_infos: &LArray<StructFieldInfo>) 
     use lean_types::lean::elab::structure::StructFieldDefaultView;
     use lean_types::lean::util::collect_level_m_vars::StateApi as _;
     use lean_types::lean::util::collect_m_vars::StateApi as _;
-    let mut mvars = lean_calls::lean::util::collect_m_vars::INST_INHABITED_STATE
+    let mut mvars = slean_data::lean_globals::lean::util::collect_m_vars::INST_INHABITED_STATE
         .get()
         .default()
         .clone();
-    let mut lmvars = lean_calls::lean::util::collect_level_m_vars::INST_INHABITED_STATE
-        .get()
-        .default()
-        .clone();
+    let mut lmvars =
+        slean_data::lean_globals::lean::util::collect_level_m_vars::INST_INHABITED_STATE
+            .get()
+            .default()
+            .clone();
     for field_info in field_infos.iter() {
         if let Some(d) = field_info.resolved_default_q().get() {
             if let StructFieldDefaultView::OptParam { value } = d.view() {
@@ -428,7 +429,7 @@ pub fn check_resolution_order(m: &mut TermM<'_>, struct_name: Name) -> R<()> {
         StructureResolutionOrderConflictApi, StructureResolutionOrderResultApi,
     };
     use slean_core::rt::CoreOps;
-    let opt = lean_calls::lean::elab::structure::STRICT_RESOLUTION_ORDER.get();
+    let opt = crate::lean_globals::lean::elab::structure::STRICT_RESOLUTION_ORDER.get();
     let strict = slean_core::rt::options::get_bool(
         m.inner().inner().options(),
         opt.name(),
@@ -558,7 +559,7 @@ fn fvar_qc(
 
 fn field_at(s: &StructState, idx: &lean_obj::Nat) -> StructFieldInfo {
     get_bang(s.fields(), nat_usize(idx), || {
-        lean_calls::lean::elab::structure::INST_INHABITED_STRUCT_FIELD_INFO_DEFAULT
+        crate::lean_globals::lean::elab::structure::INST_INHABITED_STRUCT_FIELD_INFO_DEFAULT
             .get()
             .clone()
     })
@@ -1061,9 +1062,10 @@ fn instantiate_lctx_mvars(
         lean_types::lean::expr::FVarId,
         Name,
     >::from_obj(lctx.aux_decl_to_full_name().clone());
-    let mut out = lean_calls::lean::local_context::INST_INHABITED_LOCAL_CONTEXT_DEFAULT
-        .get()
-        .clone();
+    let mut out =
+        slean_data::lean_globals::lean::local_context::INST_INHABITED_LOCAL_CONTEXT_DEFAULT
+            .get()
+            .clone();
     let decls = lean_calls::lean::data::persistent_array::to_array(lctx.decls());
     for d in decls.iter().filter_map(|d| d.get().cloned()) {
         match d.view() {
@@ -1275,7 +1277,7 @@ static_names! {
 fn with_fresh_cache<T>(m: &mut TermM<'_>, x: impl FnOnce(&mut TermM<'_>) -> R<T>) -> R<T> {
     use lean_types::lean::meta::basic::StateApi as MetaStateApi;
     let saved = m.inner().with_state(|s| s.cache().clone());
-    let empty = lean_calls::lean::meta::basic::INST_INHABITED_CACHE_DEFAULT
+    let empty = slean_meta::lean_globals::lean::meta::basic::INST_INHABITED_CACHE_DEFAULT
         .get()
         .clone();
     m.inner_mut().state().update(|s| s.with_cache(empty));
@@ -1562,7 +1564,7 @@ pub fn mk_flat_ctor(
             MetaContextApi::with_local_instances(
                 MetaContextApi::with_lctx(
                     m.inner().ctx().clone(),
-                    lean_calls::lean::local_context::INST_INHABITED_LOCAL_CONTEXT_DEFAULT
+                    slean_data::lean_globals::lean::local_context::INST_INHABITED_LOCAL_CONTEXT_DEFAULT
                         .get()
                         .clone(),
                 ),
@@ -1785,7 +1787,7 @@ fn add_default(
     let empty = MetaContextApi::with_local_instances(
         MetaContextApi::with_lctx(
             m.inner().ctx().clone(),
-            lean_calls::lean::local_context::INST_INHABITED_LOCAL_CONTEXT_DEFAULT
+            slean_data::lean_globals::lean::local_context::INST_INHABITED_LOCAL_CONTEXT_DEFAULT
                 .get()
                 .clone(),
         ),
@@ -2112,7 +2114,7 @@ pub fn mk_remaining_projections(
                             );
                             panic_with(msg, {
                                 use lean_types::init::prelude::InhabitedApi;
-                                lean_calls::lean::expr::INST_INHABITED_EXPR
+                                slean_data::lean_globals::lean::expr::INST_INHABITED_EXPR
                                     .get()
                                     .default()
                                     .clone()
@@ -2412,13 +2414,13 @@ pub fn mk_delete_private_field_hint(
         lean_calls::init::prelude::get_head_info(&raw).view(),
         SourceInfoView::Original { .. }
     ) {
-        return Ok(lean_calls::lean::message::NIL.get().clone());
+        return Ok(slean_data::lean_globals::lean::message::NIL.get().clone());
     }
     let Some(range) = slean_data::vocab::syntax::get_range_with_trailing_q(&arg(&raw, 2), false)
         .get()
         .cloned()
     else {
-        return Ok(lean_calls::lean::message::NIL.get().clone());
+        return Ok(slean_data::lean_globals::lean::message::NIL.get().clone());
     };
     let preview = drop_leading_decl_modifiers_docstring(full_span);
     let msg = cat(
@@ -2502,10 +2504,11 @@ pub fn expand_ctor(
         } else {
             Visibility::Regular
         };
-        let modifiers = lean_calls::lean::elab::decl_modifiers::INST_INHABITED_MODIFIERS_DEFAULT
-            .get()
-            .clone()
-            .with_visibility(visibility);
+        let modifiers =
+            slean_elab::lean_globals::lean::elab::decl_modifiers::INST_INHABITED_MODIFIERS_DEFAULT
+                .get()
+                .clone()
+                .with_visibility(visibility);
         let decl_name = lean_calls::init::prelude::name_append(
             struct_decl_name.clone(),
             DEFAULT_CTOR_NAME.get().clone(),
@@ -2617,7 +2620,7 @@ fn mark_ctor_private_hint(
         lean_calls::init::prelude::get_head_info(ctor).view(),
         SourceInfoView::Original { .. }
     ) {
-        return Ok(lean_calls::lean::message::NIL.get().clone());
+        return Ok(slean_data::lean_globals::lean::message::NIL.get().clone());
     }
     let vis = arg(modifiers_stx, 2);
     let span_suggestion: Option<(Syntax, &str)> =
@@ -2651,7 +2654,7 @@ fn mark_ctor_private_hint(
             })
         };
     let Some((span, suggestion)) = span_suggestion else {
-        return Ok(lean_calls::lean::message::NIL.get().clone());
+        return Ok(slean_data::lean_globals::lean::message::NIL.get().clone());
     };
     let preview = drop_leading_decl_modifiers_docstring(ctor.clone());
     let s = hint_suggestion(
@@ -3218,7 +3221,7 @@ fn with_struct_field_k(
         .map(|idx| field_at(&s, idx));
     if let Some(existing) = existing {
         let opts = m.inner().inner().options();
-        let opt = lean_calls::lean::elab::structure::STRUCTURE_DIAMOND_WARNING.get();
+        let opt = crate::lean_globals::lean::elab::structure::STRUCTURE_DIAMOND_WARNING.get();
         if slean_data::data::options::option_get_bool(
             opts.clone(),
             opt.name().clone(),
@@ -3795,7 +3798,7 @@ fn with_struct_fields_go_fields(
     };
     let field_mvar = get_bang(&c.field_mvars, i, || {
         use lean_types::init::prelude::InhabitedApi;
-        lean_calls::lean::expr::INST_INHABITED_EXPR
+        slean_data::lean_globals::lean::expr::INST_INHABITED_EXPR
             .get()
             .default()
             .clone()
@@ -4354,8 +4357,8 @@ fn with_fields_step(
                     };
                     if n != 0 {
                         let list = lean_calls::lean_std::data::hash_map::basic::to_list(
-                            lean_calls::lean::expr::EXPR_INST_B_EQ.get(),
-                            lean_calls::lean::expr::EXPR_INST_HASHABLE.get(),
+                            slean_data::lean_globals::lean::expr::EXPR_INST_B_EQ.get(),
+                            slean_data::lean_globals::lean::expr::EXPR_INST_HASHABLE.get(),
                             overrides,
                         );
                         let items: Vec<MessageData> = list
@@ -4730,7 +4733,7 @@ pub fn resolve_field_defaults(
                             lean_calls::init::data::repr::inst_repr_prod_of_repr_tuple(
                                 lean_calls::init::meta::defs::NAME_INST_REPR.get().clone(),
                                 lean_calls::init::data::repr::inst_repr_tuple_of_repr(
-                                    lean_calls::lean::elab::structure::INST_REPR_STRUCT_FIELD_DEFAULT
+                                    crate::lean_globals::lean::elab::structure::INST_REPR_STRUCT_FIELD_DEFAULT
                                         .get()
                                         .clone(),
                                 ),
@@ -5358,7 +5361,7 @@ static INST_INHABITED_STRUCT_ELAB_M: lean_obj::LeanLazy<lean_obj::Obj> =
         use lean_types::lean::exception::{Exception, ExceptionApi as _};
         let ex = Exception::error(
             lean_types::init::prelude::Syntax::missing(),
-            lean_calls::lean::message::INST_INHABITED_MESSAGE_DATA_DEFAULT
+            slean_data::lean_globals::lean::message::INST_INHABITED_MESSAGE_DATA_DEFAULT
                 .get()
                 .clone(),
         );

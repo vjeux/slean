@@ -45,7 +45,7 @@ fn field(o: &Obj, i: usize) -> &Obj {
 fn single(msg: Obj) -> MessageLog {
     slean_data::vocab::message::add(
         lean_types::lean::message::BaseMessage::from_obj(msg),
-        lean_calls::lean::message::EMPTY.get().clone(),
+        slean_data::lean_globals::lean::message::EMPTY.get().clone(),
     )
 }
 
@@ -89,7 +89,7 @@ pub(crate) fn core_state(env: Obj) -> Obj {
         Value::from_obj(phash_map_empty()),
         Value::from_obj(phash_map_empty()),
     );
-    let messages = lean_calls::lean::message::EMPTY.get().clone();
+    let messages = slean_data::lean_globals::lean::message::EMPTY.get().clone();
     // `{ enabled := true, assignment := {}, lazyAssignment := {}, trees := {} }`
     let info_state = InfoState::mk(
         true,
@@ -103,7 +103,7 @@ pub(crate) fn core_state(env: Obj) -> Obj {
             let nat0 = || Nat::from_u64(0);
             let recorded_deps = RecordedDeps::mk(
                 LArray::new(),
-                lean_calls::lean::data::options::EMPTY.get().clone(),
+                slean_data::lean_globals::lean::data::options::EMPTY.get().clone(),
                 LArray::new(),
                 nat0(),
                 nat0(),
@@ -141,10 +141,12 @@ pub(crate) fn core_state(env: Obj) -> Obj {
 
 /// `{fileName, fileMap}`: the `Core.Context` of an input, every other field its default.
 pub(crate) fn core_context(file_name: Obj, file_map: Obj) -> Obj {
-    let options = lean_calls::lean::data::options::EMPTY.get().clone();
+    let options = slean_data::lean_globals::lean::data::options::EMPTY
+        .get()
+        .clone();
     // `maxRecDepth.get {}`: the option's default value.
     let max_rec_depth = field(
-        lean_calls::lean::util::rec_depth::MAX_REC_DEPTH
+        slean_data::lean_globals::lean::util::rec_depth::MAX_REC_DEPTH
             .get()
             .as_obj(),
         1,
@@ -152,7 +154,8 @@ pub(crate) fn core_context(file_name: Obj, file_map: Obj) -> Obj {
     .clone();
     let max_heartbeats = slean_env::core_m::get_max_heartbeats(&options);
     let flags = slean_env::core_m::option_flags_of_options(&options);
-    let inherited = ref_get(lean_calls::lean::util::trace::INHERITED_TRACE_OPTIONS.get());
+    let inherited =
+        ref_get(slean_data::lean_globals::lean::util::trace::INHERITED_TRACE_OPTIONS.get());
     let cold = Obj::new_ctor(
         0,
         [
@@ -229,7 +232,9 @@ pub fn load_toml(ictx: InputContext) -> Result<Obj, MessageLog> {
     };
     let pmctx = ParserModuleContext::mk(
         env.clone(),
-        lean_calls::lean::data::options::EMPTY.get().clone(),
+        slean_data::lean_globals::lean::data::options::EMPTY
+            .get()
+            .clone(),
         Name::anonymous(),
         List::nil(),
     );
@@ -271,10 +276,10 @@ pub fn load_toml(ictx: InputContext) -> Result<Obj, MessageLog> {
     );
     let sref = mk_ref(core_state(env.into_obj()));
     // `CoreM.run`: the kernel's diagnostics follow the options' `diagnostics`.
-    let diag =
-        slean_env::core_m::option_flags_of_options(lean_calls::lean::data::options::EMPTY.get())
-            & 512
-            != 0;
+    let diag = slean_env::core_m::option_flags_of_options(
+        slean_data::lean_globals::lean::data::options::EMPTY.get(),
+    ) & 512
+        != 0;
     let st = ref_get(&sref);
     let st_env = lean_types::lean::environment::LeanEnvironment::cast_ref(field(&st, 0)).clone();
     if slean_env::environment::kernel_is_diagnostics_enabled(&st_env) != diag {

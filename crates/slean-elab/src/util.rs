@@ -236,7 +236,7 @@ pub fn expand_macro_impl_q(
     type Ex = lean_types::init::prelude::Except<lean_types::init::prelude::Exception, Syntax>;
     let kind = lean_calls::init::prelude::get_kind(stx.clone());
     let entries = slean_env::keyed_decls_attribute::get_entries(
-        lean_calls::lean::elab::util::MACRO_ATTRIBUTE.get(),
+        crate::lean_globals::lean::elab::util::MACRO_ATTRIBUTE.get(),
         env,
         &kind,
     );
@@ -1174,7 +1174,7 @@ pub fn add_macro_stack_red_arg(
     let get_options = MonadOptions::<lean_obj::Obj>::cast_ref(&inst_options)
         .get_options()
         .clone();
-    let value_bool = lean_calls::lean::data::kv_map::INST_VALUE_BOOL
+    let value_bool = slean_data::lean_globals::lean::data::kv_map::INST_VALUE_BOOL
         .get()
         .clone()
         .into_obj();
@@ -1769,7 +1769,7 @@ pub fn lift_macro_m_with<H: MacroLiftM>(
             }
             // throwUnsupportedSyntax
             _ => lean_types::lean::exception::Exception::internal(
-                lean_calls::lean::elab::exception::UNSUPPORTED_SYNTAX_EXCEPTION_ID.get().clone(),
+                crate::lean_globals::lean::elab::exception::UNSUPPORTED_SYNTAX_EXCEPTION_ID.get().clone(),
                 <lean_types::lean::data::kv_map::KVMap as lean_types::lean::data::kv_map::KVMapApi>::mk(List::nil()),
             ),
         }),

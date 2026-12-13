@@ -4,7 +4,6 @@
 //!
 //! Stays compiled: the derived `TypeName InlayHint` instance, constructor eliminators.
 
-use lean_calls::lean::elab::info_tree::inlay_hints::INST_TYPE_NAME_INLAY_HINT;
 use lean_obj::closure::Closure;
 use lean_obj::{Obj, Value};
 use lean_types::Option as LOption;
@@ -25,7 +24,9 @@ pub fn inst_beq_inlay_hint_text_edit_beq(a: &InlayHintTextEdit, b: &InlayHintTex
 
 /// `InlayHint`'s `TypeName`: the type's name.
 fn type_name() -> &'static Obj {
-    INST_TYPE_NAME_INLAY_HINT.get().data()
+    crate::lean_globals::lean::elab::info_tree::inlay_hints::INST_TYPE_NAME_INLAY_HINT
+        .get()
+        .data()
 }
 
 /// `InlayHint.toCustomInfo i := { stx := .missing, value := .mk i }` (`Dynamic.mk` is the pair of

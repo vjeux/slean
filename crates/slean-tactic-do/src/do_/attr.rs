@@ -807,7 +807,7 @@ pub fn is_spec_invariant_type(
 ) -> bool {
     match get_app_fn(ty).view() {
         ExprView::Const { decl_name, .. } => lean_calls::lean::attributes::has_tag(
-            lean_calls::lean::elab::tactic::r#do::attr::SPEC_INVARIANT_ATTR.get(),
+            crate::lean_globals::lean::elab::tactic::r#do::attr::SPEC_INVARIANT_ATTR.get(),
             env.clone(),
             decl_name.clone(),
         ),
@@ -841,7 +841,7 @@ pub fn get_spec_simp_theorems(
 > {
     lean_calls::lean::meta::tactic::simp::simp_theorems::get_theorems(
         c,
-        lean_calls::lean::elab::tactic::r#do::attr::MVCGEN_SIMP_EXT.get(),
+        crate::lean_globals::lean::elab::tactic::r#do::attr::MVCGEN_SIMP_EXT.get(),
     )
 }
 
@@ -852,7 +852,8 @@ pub fn do_spec_extension_get_theorems(
 ) -> lean_types::lean::elab::tactic::r#do::attr::DoSpecAttrSpecTheorems {
     scoped_ext_get_state(
         c,
-        lean_calls::lean::elab::tactic::r#do::attr::SPEC_ATTR_INST_INHABITED_SPEC_THEOREMS.get(),
+        crate::lean_globals::lean::elab::tactic::r#do::attr::SPEC_ATTR_INST_INHABITED_SPEC_THEOREMS
+            .get(),
         ext,
     )
 }
@@ -863,7 +864,7 @@ pub fn do_get_spec_theorems(
 ) -> lean_types::lean::elab::tactic::r#do::attr::DoSpecAttrSpecTheorems {
     do_spec_extension_get_theorems(
         c,
-        lean_calls::lean::elab::tactic::r#do::attr::SPEC_ATTR_SPEC_ATTR.get(),
+        crate::lean_globals::lean::elab::tactic::r#do::attr::SPEC_ATTR_SPEC_ATTR.get(),
     )
 }
 
@@ -874,7 +875,7 @@ pub fn spec_extension_get_theorems(
 ) -> lean_types::lean::elab::tactic::r#do::attr::VCGenSpecAttrSpecTheorems {
     scoped_ext_get_state(
         c,
-        lean_calls::lean::elab::tactic::r#do::attr::SPEC_ATTR_INST_INHABITED_SPEC_THEOREMS_.get(),
+        crate::lean_globals::lean::elab::tactic::r#do::attr::SPEC_ATTR_INST_INHABITED_SPEC_THEOREMS_.get(),
         ext,
     )
 }
@@ -885,7 +886,7 @@ pub fn get_spec_theorems(
 ) -> lean_types::lean::elab::tactic::r#do::attr::VCGenSpecAttrSpecTheorems {
     spec_extension_get_theorems(
         c,
-        lean_calls::lean::elab::tactic::r#do::attr::SPEC_ATTR_SPEC_ATTR_.get(),
+        crate::lean_globals::lean::elab::tactic::r#do::attr::SPEC_ATTR_SPEC_ATTR_.get(),
     )
 }
 
@@ -1465,7 +1466,7 @@ pub fn spec_theorems_insert(
     e: VCGenSpecAttrSpecTheorem,
 ) -> VCGenSpecAttrSpecTheorems {
     use lean_types::lean::meta::sym::pattern::PatternApi;
-    let mctx = lean_calls::lean::metavar_context::INST_INHABITED_METAVAR_CONTEXT
+    let mctx = slean_data::lean_globals::lean::metavar_context::INST_INHABITED_METAVAR_CONTEXT
         .get()
         .default()
         .clone();

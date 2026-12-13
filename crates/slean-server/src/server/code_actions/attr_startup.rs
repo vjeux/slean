@@ -90,10 +90,6 @@ lean_obj::import! {
         "l___private_Lean_Server_CodeActions_Attr_0__Lean_CodeAction_initFn___lam__0_00___x40_Lean_Server_CodeActions_Attr_1324802641____hygCtx___hyg_2____boxed" / 8;
 }
 
-use lean_calls::lean::server::code_actions::attr::{
-    BUILTIN_CMD_CODE_ACTIONS, CMD_CODE_ACTION_EXT, HOLE_CODE_ACTION_EXT,
-};
-
 /// `#[]`, the extensions' exported entries' initial array (one shared closed term).
 static EMPTY: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| LArray::<Obj>::new().into_obj());
 
@@ -124,8 +120,7 @@ fn register_ext(
     use lean_types::OptionApi as _;
     use lean_types::lean::environment::{
         AsyncMode, AsyncModeApi as _, PersistentEnvExtensionDescr,
-        PersistentEnvExtensionDescrApi as _, PersistentEnvExtensionDescrCore,
-        PersistentEnvExtensionDescrCoreApi as _,
+        PersistentEnvExtensionDescrApi as _, PersistentEnvExtensionDescrCoreApi as _,
     };
     let core = lean_types::compat::persistent_env_ext_descr_core_mk::<Obj, Obj, Obj>(
         name(&["Lean", "CodeAction", ext_name]),
@@ -215,7 +210,9 @@ pub fn hole_mk_initial_l(init: Obj) -> Obj {
 /// (CommandCodeActionEntry × CommandCodeAction) (Array CommandCodeActionEntry ×
 /// CommandCodeActions) ← registerPersistentEnvExtension {…}`: its `initFn`.
 pub fn init_fn_cmd_code_action_ext() -> Result<CmdExt, IoError> {
-    let builtins = BUILTIN_CMD_CODE_ACTIONS.get().clone();
+    let builtins = crate::lean_globals::lean::server::code_actions::attr::BUILTIN_CMD_CODE_ACTIONS
+        .get()
+        .clone();
     register_ext(
         "cmdCodeActionExt",
         cmd_mk_initial_pap(builtins.clone()),
@@ -432,7 +429,9 @@ pub fn hole_attr_add_l(
         super::attr::mk_hole_code_action(decl.clone(), &ctx).map_err(|e| lift_io_error(m, e))?;
     add_entry(
         m,
-        HOLE_CODE_ACTION_EXT.get().as_obj(),
+        crate::lean_globals::lean::server::code_actions::attr::HOLE_CODE_ACTION_EXT
+            .get()
+            .as_obj(),
         pair(decl.into_obj(), act),
     );
     Ok(Obj::boxed(0))
@@ -499,7 +498,9 @@ pub fn cmd_attr_add_l(
     let entry = CommandCodeActionEntry::mk(decl, args);
     add_entry(
         m,
-        CMD_CODE_ACTION_EXT.get().as_obj(),
+        crate::lean_globals::lean::server::code_actions::attr::CMD_CODE_ACTION_EXT
+            .get()
+            .as_obj(),
         pair(entry.into_obj(), act),
     );
     Ok(Obj::boxed(0))

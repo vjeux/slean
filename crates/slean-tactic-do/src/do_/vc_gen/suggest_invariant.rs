@@ -1092,7 +1092,7 @@ pub fn suggest_invariant(
                                 lean_calls::init::meta_types::INST_INHABITED_CONFIG_DEFAULT.get().clone(),
                                 LArray::from_vec(vec![simp_thms]),
                                 congr,
-                                lean_calls::lean::data::options::EMPTY.get().clone(),
+                                slean_data::lean_globals::lean::data::options::EMPTY.get().clone(),
                             )?;
                             let simprocs = lean_calls::lean::meta::tactic::simp::simproc::simprocs_array_add(
                                 m.inner_mut(),

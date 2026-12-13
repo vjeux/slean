@@ -148,7 +148,8 @@ fn prove_eq_using(
         let methods = slean_simp::rewrite::mk_default_methods(m.inner_mut())?;
         // `{}`: empty caches, no used theorems, no steps.
         let state = slean_simp::main::state_of_stats(
-            lean_calls::lean::meta::tactic::simp::types::INST_INHABITED_STATS_DEFAULT.get(),
+            slean_simp::lean_globals::lean::meta::tactic::simp::types::INST_INHABITED_STATS_DEFAULT
+                .get(),
         );
         let (r, _) = lean_obj::monad::Layer::run(&ctx, state, m.reborrow(), |layer| {
             let mut sm = lean_obj::monad::ReaderLayer::new(&methods, layer.reborrow());
@@ -182,7 +183,7 @@ fn prove_eq_using_down(m: &mut MetaM<'_>, a: &Expr, b: &Expr) -> MetaResult<Opti
             Ok(m!("proving: ", eq))
         },
         |m| {
-            let ext = lean_calls::lean::meta::tactic::norm_cast::NORM_CAST_EXT.get();
+            let ext = crate::lean_globals::lean::meta::tactic::norm_cast::NORM_CAST_EXT.get();
             let s = slean_simp::simp_theorems::simp_extension_state(ext.down(), {
                 use slean_core::rt::core_m::CoreOps as _;
                 m.inner().env()
@@ -487,9 +488,10 @@ fn simp_main_post(
 ) -> MetaResult<SimpResult> {
     use lean_obj::Value;
     let methods = calls::simp_methods(None, Some(post.into_obj()));
-    let stats = lean_calls::lean::meta::tactic::simp::types::INST_INHABITED_STATS_DEFAULT
-        .get()
-        .clone();
+    let stats =
+        slean_simp::lean_globals::lean::meta::tactic::simp::types::INST_INHABITED_STATS_DEFAULT
+            .get()
+            .clone();
     let r = slean_simp::main::exports::main(m, e, ctx, stats, methods)?;
     Ok(r.fst().clone())
 }
@@ -518,7 +520,9 @@ pub fn derive(
                 m.inner_mut(),
             )?;
             let r = result_of(e);
-            let no_opts = lean_calls::lean::data::options::EMPTY.get().clone();
+            let no_opts = slean_data::lean_globals::lean::data::options::EMPTY
+                .get()
+                .clone();
             // step 1: pre-processing of numerals
             let (c1, g1, o1) = (config.clone(), congr.clone(), no_opts.clone());
             let r = with_phase(m, "pre-processing numerals", move |m| {
@@ -543,7 +547,7 @@ pub fn derive(
             // step 2: casts are moved upwards and eliminated
             let (c2, g2, o2) = (config.clone(), congr.clone(), no_opts.clone());
             let r = with_phase(m, "moving upward, splitting and eliminating", move |m| {
-                let ext = lean_calls::lean::meta::tactic::norm_cast::NORM_CAST_EXT.get();
+                let ext = crate::lean_globals::lean::meta::tactic::norm_cast::NORM_CAST_EXT.get();
                 let up = slean_simp::simp_theorems::simp_extension_state(ext.up(), {
                     use slean_core::rt::core_m::CoreOps as _;
                     m.inner().env()
@@ -569,7 +573,7 @@ pub fn derive(
             )?;
             // step 3: casts are squashed
             let r = with_phase(m, "squashing", move |m| {
-                let ext = lean_calls::lean::meta::tactic::norm_cast::NORM_CAST_EXT.get();
+                let ext = crate::lean_globals::lean::meta::tactic::norm_cast::NORM_CAST_EXT.get();
                 let squash = slean_simp::simp_theorems::simp_extension_state(ext.squash(), {
                     use slean_core::rt::core_m::CoreOps as _;
                     m.inner().env()
@@ -582,7 +586,7 @@ pub fn derive(
                     no_opts,
                 );
                 let stats =
-                    lean_calls::lean::meta::tactic::simp::types::INST_INHABITED_STATS_DEFAULT
+                    slean_simp::lean_globals::lean::meta::tactic::simp::types::INST_INHABITED_STATS_DEFAULT
                         .get()
                         .clone();
                 let p = slean_simp::main::exports::meta_simp(
@@ -709,7 +713,7 @@ pub fn eval_push_cast(
         lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::CoreFamily>(0, |c, _| {
             // `pushCastExt.getTheorems`: the extension's state in the environment.
             use slean_core::rt::core_m::CoreOps as _;
-            let ext = lean_calls::lean::meta::tactic::norm_cast::PUSH_CAST_EXT.get();
+            let ext = crate::lean_globals::lean::meta::tactic::norm_cast::PUSH_CAST_EXT.get();
             Ok::<_, lean_obj::Obj>(
                 slean_simp::simp_theorems::simp_extension_state(ext, c.env()).into_obj(),
             )
@@ -816,10 +820,10 @@ pub fn elab_add_elim(
         |core, caps, _| {
             use lean_obj::monad::MonadHandle as _;
             let id = lean_types::init::prelude::Syntax::cast_ref(&caps[0]).clone();
-            let ctx = lean_calls::lean::meta::basic::INST_INHABITED_CONTEXT_DEFAULT
+            let ctx = slean_meta::lean_globals::lean::meta::basic::INST_INHABITED_CONTEXT_DEFAULT
                 .get()
                 .clone();
-            let st = lean_calls::lean::meta::basic::INST_INHABITED_STATE_DEFAULT
+            let st = slean_meta::lean_globals::lean::meta::basic::INST_INHABITED_STATE_DEFAULT
                 .get()
                 .clone();
             let (r, _) = lean_obj::monad::Layer::run(&ctx, st, core.reborrow(), |m2| {

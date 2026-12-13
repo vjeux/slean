@@ -406,7 +406,7 @@ pub mod entries {
                 crate::lcnf::simp::add_trace(m, &c_info, msg)?;
             }
             let ext = <PersistentEnvExtension<Obj, SpecEntry, Obj> as Value>::cast_ref(
-                lean_calls::lean::compiler::lcnf::spec_info::SPEC_EXTENSION.get(),
+                crate::lean_globals::lean::compiler::lcnf::spec_info::SPEC_EXTENSION.get(),
             )
             .clone();
             let async_mode = ext.to_env_extension().async_mode().clone();
@@ -442,7 +442,7 @@ pub mod entries {
         decl_name: Name,
     ) -> lean_types::Option<SpecEntry> {
         let ext = <PersistentEnvExtension<Obj, SpecEntry, Obj> as Value>::cast_ref(
-            lean_calls::lean::compiler::lcnf::spec_info::SPEC_EXTENSION.get(),
+            crate::lean_globals::lean::compiler::lcnf::spec_info::SPEC_EXTENSION.get(),
         );
         // `Inhabited (List SpecEntry × SpecState)`: its default, `([], {})`.
         let dflt = lean_types::Prod::new(

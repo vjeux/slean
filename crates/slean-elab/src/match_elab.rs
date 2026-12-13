@@ -115,7 +115,6 @@ pub fn with_pattern_elab_config(m: &mut TermM<'_>, x: Obj) -> Result<Obj> {
 // conversion to dependent-elimination patterns, generalization, and the `match` elaborator.
 // All of it is ported (`precheckMatch` included).
 
-use lean_calls::lean::elab::r#match as compiled;
 use lean_obj::{LArray, LString};
 use lean_types::lean::elab::r#match::{
     Discr, DiscrApi, ElabMatchTypeAndDiscrsResult, ElabMatchTypeAndDiscrsResultApi,
@@ -1998,7 +1997,7 @@ pub fn collect_deps(
 ) -> Result<LArray<Expr>> {
     use lean_containers::TreeSetExt;
     use lean_types::lean::util::collect_f_vars::{State as CollectState, StateApi as _};
-    let mut s: CollectState = lean_calls::lean::util::collect_f_vars::DEFAULT
+    let mut s: CollectState = slean_data::lean_globals::lean::util::collect_f_vars::DEFAULT
         .get()
         .clone();
     for discr in discrs.iter() {
@@ -3149,7 +3148,9 @@ pub fn report_matcher_result_errors(
     use slean_core::rt::CoreOps;
     let cexs = result.counter_examples().clone();
     if !cexs.is_empty() {
-        let opt = lean_calls::lean::meta::r#match::r#match::MAX_COUNTER_EXAMPLES.get();
+        let opt =
+            slean_meta_match::lean_globals::lean::meta::r#match::r#match::MAX_COUNTER_EXAMPLES
+                .get();
         let default = opt
             .def_value()
             .to_u64()
@@ -3190,7 +3191,7 @@ pub fn report_matcher_result_errors(
         }
         return Ok(());
     }
-    let opt = compiled::IGNORE_UNUSED_ALTS.get();
+    let opt = crate::lean_globals::lean::elab::r#match::IGNORE_UNUSED_ALTS.get();
     let ignore = slean_core::rt::options::get_bool(
         m.inner().inner().options(),
         opt.name(),
@@ -3284,7 +3285,7 @@ pub fn is_match_unit_q(
     }
     let rhs0 = rhss.get(0).cloned().unwrap_or_else(|| {
         use lean_types::init::prelude::InhabitedApi;
-        lean_calls::lean::expr::INST_INHABITED_EXPR
+        slean_data::lean_globals::lean::expr::INST_INHABITED_EXPR
             .get()
             .default()
             .clone()
@@ -4017,7 +4018,7 @@ pub fn elab_match_alt_views_loop(
     );
     let discr = discrs.get(pattern_idx).cloned().unwrap_or_else(|| {
         use lean_types::init::prelude::InhabitedApi;
-        lean_calls::lean::elab::r#match::INST_INHABITED_DISCR
+        crate::lean_globals::lean::elab::r#match::INST_INHABITED_DISCR
             .get()
             .default()
             .clone()

@@ -8,7 +8,6 @@
 
 use crate::basic::{LOption, MetaM, MetaOps};
 use crate::imports::MetaResult;
-use lean_calls::lean as lc;
 use lean_obj::{LArray, LString};
 use lean_types::lean::data::l_option::LOption as LeanLOption;
 use slean_core::m;
@@ -354,7 +353,7 @@ pub fn coerce_monad_lift_q(m: &mut MetaM<'_>, e: &Expr, expected_type: &Expr) ->
     }
     let auto_lift = {
         use lean_types::lean::data::options::OptionApi as _;
-        let opt = lc::meta::coe::AUTO_LIFT.get();
+        let opt = crate::lean_globals::lean::meta::coe::AUTO_LIFT.get();
         let opts = m.options().clone();
         slean_data::data::options::get_bool(&opts, opt.name(), opt.def_value().get())
     };
@@ -501,7 +500,11 @@ pub fn coerce_q(m: &mut MetaM<'_>, expr: &Expr, expected_type: &Expr) -> R<LOpti
 
 /// `isCoeDecl env declName`: tagged `@[coe_decl]`.
 pub fn is_coe_decl(env: lean_types::lean::environment::LeanEnvironment, decl_name: Name) -> bool {
-    slean_env::attributes::has_tag(lc::meta::coe::COE_DECL_ATTR.get(), env, decl_name)
+    slean_env::attributes::has_tag(
+        crate::lean_globals::lean::meta::coe::COE_DECL_ATTR.get(),
+        env,
+        decl_name,
+    )
 }
 
 /// The compiled entries.

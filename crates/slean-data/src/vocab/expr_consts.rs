@@ -15,8 +15,8 @@ fn dotted(n: &str) -> Name {
 
 fn lvl(n: u32) -> Level {
     match n {
-        0 => lean_calls::lean::level::LEVEL_ZERO.get().clone(),
-        _ => lean_calls::lean::level::LEVEL_ONE.get().clone(),
+        0 => crate::lean_globals::lean::level::LEVEL_ZERO.get().clone(),
+        _ => crate::lean_globals::lean::level::LEVEL_ONE.get().clone(),
     }
 }
 

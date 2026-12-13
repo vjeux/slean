@@ -131,7 +131,7 @@ pub fn pp_ring_q(m: &mut MetaM<'_>, s: Obj) -> Res<(Option<MessageData>, Obj)> {
 /// reference (`liftIOCore`).
 fn get_state_core(m: &mut MetaM<'_>, goal: &Goal) -> Res<State> {
     use slean_core::rt::core_m::CoreOps;
-    let ext = lean_calls::lean::meta::tactic::grind::arith::comm_ring::types::RING_EXT
+    let ext = crate::lean_globals::lean::meta::tactic::grind::arith::comm_ring::types::RING_EXT
         .get()
         .clone();
     lean_calls::lean::meta::tactic::grind::types::get_state_core_impl::<State>(&ext, goal).map_err(
@@ -194,7 +194,7 @@ pub fn add_threshold_message(
     c: Config,
     msgs: LArray<MessageData>,
 ) -> Result<LArray<MessageData>, lean_types::init::system::io_error::Error> {
-    let ext = lean_calls::lean::meta::tactic::grind::arith::comm_ring::types::RING_EXT
+    let ext = crate::lean_globals::lean::meta::tactic::grind::arith::comm_ring::types::RING_EXT
         .get()
         .clone();
     let s: State =
@@ -317,7 +317,7 @@ impl<'b, 'a> slean_sym::arith::monad::ArithM<'a> for PpArith<'b, 'a> {
         Ok(match x.to_small().and_then(|i| vars.get(i)) {
             Some(v) => v.clone(),
             None => lean_calls::init::prelude::panic(
-                lean_calls::lean::expr::INST_INHABITED_EXPR.get(),
+                slean_data::lean_globals::lean::expr::INST_INHABITED_EXPR.get(),
                 lean_obj::LString::new(
                     "PANIC at outOfBounds Init.GetElem:18:2: index out of bounds",
                 ),

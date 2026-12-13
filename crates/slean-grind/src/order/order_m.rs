@@ -7,7 +7,6 @@
 //! export!.
 
 use crate::handles::{Res, panic_m, sym, throw_error};
-use lean_calls::lean::meta::tactic::grind::order::types::ORDER_EXT;
 use lean_containers::{PersistentArrayExt, PersistentHashMapExt};
 use lean_obj::closure::Closure;
 use lean_obj::monad::MonadHandle;
@@ -37,7 +36,11 @@ use slean_core::rt::message::indent_expr;
 const OUT_OF_BOUNDS: &str = "PANIC at outOfBounds Init.GetElem:18:2: index out of bounds";
 
 fn ext_id() -> usize {
-    ORDER_EXT.get().id().to_small().unwrap_or(usize::MAX)
+    crate::lean_globals::lean::meta::tactic::grind::order::types::ORDER_EXT
+        .get()
+        .id()
+        .to_small()
+        .unwrap_or(usize::MAX)
 }
 
 /// `get'`: the order solver's state in the goal (`orderExt.getState`).
@@ -136,7 +139,7 @@ static STRUCT_TEMPLATE: lean_obj::LeanLazy<Struct> = lean_obj::LeanLazy::new(|| 
         )
     } else {
         {
-            let e = lean_calls::lean::expr::INST_INHABITED_EXPR
+            let e = slean_data::lean_globals::lean::expr::INST_INHABITED_EXPR
                 .get()
                 .default()
                 .clone();

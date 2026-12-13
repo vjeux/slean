@@ -234,7 +234,7 @@ pub fn throw_abort_tactic<T>() -> Res<T> {
     use lean_types::lean::data::kv_map::{KVMap, KVMapApi};
     use lean_types::lean::exception::ExceptionApi;
     Err(Exception::internal(
-        lean_calls::lean::elab::exception::ABORT_TACTIC_EXCEPTION_ID
+        slean_elab::lean_globals::lean::elab::exception::ABORT_TACTIC_EXCEPTION_ID
             .get()
             .clone(),
         KVMap::mk(lean_types::List::nil()),

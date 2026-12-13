@@ -493,13 +493,14 @@ fn symbol_prio_state(
         lean_obj::Obj,
         lean_types::lean::meta::tactic::grind::extension::SymbolPriorities,
     >::from_obj(
-        lean_calls::lean::meta::tactic::grind::e_match_theorem::SYMBOL_PRIO_EXT
+        crate::lean_globals::lean::meta::tactic::grind::e_match_theorem::SYMBOL_PRIO_EXT
             .get()
             .clone(),
     );
     let async_mode = ext.ext().to_env_extension().async_mode().clone();
     slean_core::rt::compat::scoped_ext_get_state(
-        lean_calls::lean::meta::tactic::grind::extension::INST_INHABITED_SYMBOL_PRIORITIES.get(),
+        crate::lean_globals::lean::meta::tactic::grind::extension::INST_INHABITED_SYMBOL_PRIORITIES
+            .get(),
         &ext,
         slean_core::rt::core_m::CoreOps::env(m),
         &async_mode,
@@ -550,13 +551,13 @@ pub fn reset_symbol_prio_ext(m: &mut lean_types::monad::CoreM<'_>) -> crate::han
         lean_obj::Obj,
         lean_types::lean::meta::tactic::grind::extension::SymbolPriorities,
     >::from_obj(
-        lean_calls::lean::meta::tactic::grind::e_match_theorem::SYMBOL_PRIO_EXT
+        crate::lean_globals::lean::meta::tactic::grind::e_match_theorem::SYMBOL_PRIO_EXT
             .get()
             .clone(),
     );
     // `fun _ => {}`.
     let f = lean_obj::closure::Closure::from_fn(1, |_| {
-        lean_calls::lean::meta::tactic::grind::extension::INST_INHABITED_SYMBOL_PRIORITIES_DEFAULT
+        crate::lean_globals::lean::meta::tactic::grind::extension::INST_INHABITED_SYMBOL_PRIORITIES_DEFAULT
             .get()
             .clone()
             .into_obj()
@@ -584,7 +585,7 @@ pub fn add_symbol_priority_attr(
     let entry = SymbolPriorityEntry::mk(decl_name, prio);
     crate::handles::scoped_env_extension_add(
         m,
-        lean_calls::lean::meta::tactic::grind::e_match_theorem::SYMBOL_PRIO_EXT.get(),
+        crate::lean_globals::lean::meta::tactic::grind::e_match_theorem::SYMBOL_PRIO_EXT.get(),
         entry.into_obj(),
         attr_kind,
     )

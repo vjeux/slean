@@ -8,13 +8,13 @@
 
 use lean_obj::Nat;
 use lean_types::init::prelude::Name;
-use lean_types::lean::environment::{EnvironmentHeaderApi, LeanEnvironment};
+use lean_types::lean::environment::LeanEnvironment;
 use lean_types::prelude::*;
 
 /// `isGrindAnnotatedModule env modIdx`: the module was marked `grind_annotated`.
 pub fn is_grind_annotated_module(env: LeanEnvironment, mod_idx: &Nat) -> bool {
     let state = crate::lint::ext_get_state(
-        &lean_calls::lean::elab::tactic::grind::annotated::GRIND_ANNOTATED_EXT
+        &crate::lean_globals::lean::elab::tactic::grind::annotated::GRIND_ANNOTATED_EXT
             .get()
             .clone(),
         env.clone(),
@@ -63,9 +63,10 @@ pub fn elab_grind_annotated(
         }
         _ => {
             let mod_name = slean_elab::command::get_main_module(c)?;
-            let ext = lean_calls::lean::elab::tactic::grind::annotated::GRIND_ANNOTATED_EXT
-                .get()
-                .clone();
+            let ext =
+                crate::lean_globals::lean::elab::tactic::grind::annotated::GRIND_ANNOTATED_EXT
+                    .get()
+                    .clone();
             crate::register_sym_simp::command_modify_env(c, |env| {
                 crate::lint::ext_add_entry_pub(&ext, env, mod_name)
             });

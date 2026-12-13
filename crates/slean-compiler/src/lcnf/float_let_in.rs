@@ -422,12 +422,12 @@ pub mod entries {
         LeanDecision,
         lean_types::List<CodeDecl>,
     > {
-        use lean_calls::lean::compiler::lcnf::float_let_in::{
-            INST_B_EQ_DECISION, INST_HASHABLE_DECISION,
-        };
         use lean_calls::lean_std::data::hash_map::basic as hm;
         use lean_types::lean::compiler::lcnf::basic::CasesApi;
-        let (beq, hash) = (INST_B_EQ_DECISION.get(), INST_HASHABLE_DECISION.get());
+        let (beq, hash) = (
+            crate::lean_globals::lean::compiler::lcnf::float_let_in::INST_B_EQ_DECISION.get(),
+            crate::lean_globals::lean::compiler::lcnf::float_let_in::INST_HASHABLE_DECISION.get(),
+        );
         let cap = Nat::from_u64(cs.alts().len() as u64 + 1);
         let mut map = hm::empty_with_capacity(beq, hash, &cap);
         map = hm::insert(
@@ -467,7 +467,7 @@ pub mod entries {
             occurrence.into_obj(),
         );
         lean_calls::lean::compiler::lcnf::pass_manager::with_purity_check(
-            lean_calls::lean::compiler::lcnf::pass_manager::INST_INHABITED_PASS.get(),
+            crate::lean_globals::lean::compiler::lcnf::pass_manager::INST_INHABITED_PASS.get(),
             phase as u8,
             lean_types::lean::compiler::lcnf::basic::Purity::Pure as u8,
             k.into_obj(),
@@ -524,15 +524,16 @@ pub mod monad_entries {
     }
 
     fn arms_get(arms: &ArmsMap, d: &LeanDecision) -> List<CodeDecl> {
-        use lean_calls::lean::compiler::lcnf::float_let_in::{
-            INST_B_EQ_DECISION, INST_HASHABLE_DECISION,
-        };
         let nil = lean_types::init::prelude::Inhabited::<List<CodeDecl>>::from_obj(
             List::<CodeDecl>::nil().into_obj(),
         );
         lean_calls::lean_std::data::hash_map::basic::get_bang(
-            INST_B_EQ_DECISION.get().clone(),
-            INST_HASHABLE_DECISION.get().clone(),
+            crate::lean_globals::lean::compiler::lcnf::float_let_in::INST_B_EQ_DECISION
+                .get()
+                .clone(),
+            crate::lean_globals::lean::compiler::lcnf::float_let_in::INST_HASHABLE_DECISION
+                .get()
+                .clone(),
             &nil,
             arms,
             d.clone(),
@@ -540,12 +541,13 @@ pub mod monad_entries {
     }
 
     fn arms_insert(arms: ArmsMap, d: LeanDecision, v: List<CodeDecl>) -> ArmsMap {
-        use lean_calls::lean::compiler::lcnf::float_let_in::{
-            INST_B_EQ_DECISION, INST_HASHABLE_DECISION,
-        };
         lean_calls::lean_std::data::hash_map::basic::insert(
-            INST_B_EQ_DECISION.get().clone(),
-            INST_HASHABLE_DECISION.get().clone(),
+            crate::lean_globals::lean::compiler::lcnf::float_let_in::INST_B_EQ_DECISION
+                .get()
+                .clone(),
+            crate::lean_globals::lean::compiler::lcnf::float_let_in::INST_HASHABLE_DECISION
+                .get()
+                .clone(),
             arms,
             d,
             v,
@@ -556,7 +558,7 @@ pub mod monad_entries {
     fn decision_get_bang(map: &DecisionMap, f: &FVarId) -> LeanDecision {
         map.get(f).cloned().unwrap_or_else(|| {
             crate::panic_at(
-                lean_calls::lean::compiler::lcnf::float_let_in::DEFAULT
+                crate::lean_globals::lean::compiler::lcnf::float_let_in::DEFAULT
                     .get()
                     .clone(),
                 "Lean.Compiler.LCNF.FloatLetIn.float",

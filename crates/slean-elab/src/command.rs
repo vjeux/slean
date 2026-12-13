@@ -159,7 +159,9 @@ pub fn with_macro_expansion(
         },
         move |_| {
             Ok(Info::of_macro_expansion_info(MacroExpansionInfo::mk(
-                lean_calls::lean::local_context::EMPTY.get().clone(),
+                slean_data::lean_globals::lean::local_context::EMPTY
+                    .get()
+                    .clone(),
                 before_stx,
                 after_stx,
             )))
@@ -441,7 +443,7 @@ pub fn mk_info_tree(
         Info::of_command_info(CommandInfo::mk(ElabInfo::mk(elaborator, stx))),
         trees,
     );
-    let mctx = lean_calls::lean::metavar_context::INST_INHABITED_METAVAR_CONTEXT
+    let mctx = slean_data::lean_globals::lean::metavar_context::INST_INHABITED_METAVAR_CONTEXT
         .get()
         .default()
         .clone();
@@ -532,8 +534,11 @@ fn run_term_elab_m_body(
             );
             return crate::term::term_elab_m::without_auto_bound_implicit(m, k.into_obj());
         }
-        let sort0 =
-            slean_data::vocab::expr::mk_sort(lean_calls::lean::level::LEVEL_ZERO.get().clone());
+        let sort0 = slean_data::vocab::expr::mk_sort(
+            slean_data::lean_globals::lean::level::LEVEL_ZERO
+                .get()
+                .clone(),
+        );
         let ctx_type = slean_meta::for_each_expr::exports::mk_forall_fvars_prime(
             m.inner_mut(),
             xs.clone(),
@@ -560,7 +565,11 @@ fn run_term_elab_m_body(
             m.inner()
                 .ctx()
                 .clone()
-                .with_lctx(lean_calls::lean::local_context::EMPTY.get().clone())
+                .with_lctx(
+                    slean_data::lean_globals::lean::local_context::EMPTY
+                        .get()
+                        .clone(),
+                )
                 .with_local_instances(lean_obj::LArray::new())
         };
         crate::term::term_elab_m::with_meta_ctx(m, &meta_ctx, |m| {
@@ -751,8 +760,7 @@ pub fn inst_monad_ref_with_ref(m: &mut CommandM<'_>, r#ref: Obj, x: Obj) -> Comm
 
 /// `instMonadOptionsCommandElabM`: `MonadOptions CommandElabM` (both fields the same closure).
 pub fn inst_monad_options_command_elab_m() -> lean_types::lean::data::options::MonadOptions<Obj> {
-    use lean_types::lean::data::options::MonadOptionsApi as _;
-    let default = lean_calls::lean::elab::command::scope::INST_INHABITED_SCOPE
+    let default = crate::lean_globals::lean::elab::command::scope::INST_INHABITED_SCOPE
         .get()
         .clone()
         .into_obj();
@@ -769,7 +777,7 @@ pub fn inst_monad_options_get_options(m: &mut CommandM<'_>, _default: &Obj) -> C
 /// `instMonadTraceCommandElabM`: `MonadTrace CommandElabM`.
 pub fn inst_monad_trace_command_elab_m() -> lean_types::lean::util::trace::MonadTrace<Obj> {
     use lean_types::lean::util::trace::MonadTraceApi as _;
-    let inherited = lean_calls::lean::util::trace::INHERITED_TRACE_OPTIONS
+    let inherited = slean_data::lean_globals::lean::util::trace::INHERITED_TRACE_OPTIONS
         .get()
         .clone();
     lean_types::lean::util::trace::MonadTrace::mk(
@@ -818,7 +826,7 @@ pub fn inst_monad_macro_adapter_command_elab_m()
 -> lean_types::lean::elab::util::MonadMacroAdapter<Obj> {
     use lean_types::lean::elab::util::MonadMacroAdapterApi as _;
     lean_types::lean::elab::util::MonadMacroAdapter::mk(
-        lean_calls::lean::elab::command::INST_MONAD_QUOTATION_COMMAND_ELAB_M
+        crate::lean_globals::lean::elab::command::INST_MONAD_QUOTATION_COMMAND_ELAB_M
             .get()
             .clone(),
         macro_adapter_paps::get_next_macro_scope().into_obj(),
@@ -1086,7 +1094,7 @@ pub fn record_used_syntax_kinds(m: &mut CommandM<'_>, stx: Syntax) -> CommandRes
     use lean_types::init::prelude::SyntaxView;
     if let SyntaxView::Node { kind, .. } = stx.view() {
         let set = lean_obj::monad::LeanRef::<Obj>::new(
-            lean_calls::lean::parser::extension::BUILTIN_SYNTAX_NODE_KIND_SET_REF
+            slean_parser::lean_globals::lean::parser::extension::BUILTIN_SYNTAX_NODE_KIND_SET_REF
                 .get()
                 .clone(),
         )
@@ -1178,7 +1186,6 @@ pub fn profileit_m(
 /// `addTraceAsMessages` at `CommandElabM` (the compiled `wrapAsyncAsSnapshot`'s specialization):
 /// slean-data's port of the generic declaration over `CommandElabM`'s instances.
 pub fn add_trace_as_messages(m: &mut CommandM<'_>) -> CommandResult<()> {
-    use lean_calls::lean::elab::command as c;
     // No traces: nothing to log, and `getResetTraces`' reset leaves them empty as they are
     // (whether or not the profile is exported).
     if m.with_state(|s| {
@@ -1189,11 +1196,21 @@ pub fn add_trace_as_messages(m: &mut CommandM<'_>) -> CommandResult<()> {
         return Ok(());
     }
     let act = slean_data::util::trace::add_trace_as_messages(
-        c::INST_MONAD_OPTIONS_COMMAND_ELAB_M.get().clone(),
-        c::INST_MONAD_COMMAND_ELAB_M.get().clone(),
-        c::INST_MONAD_REF_COMMAND_ELAB_M.get().clone(),
-        c::INST_MONAD_LOG_COMMAND_ELAB_M.get().clone(),
-        c::INST_MONAD_TRACE_COMMAND_ELAB_M.get().clone(),
+        crate::lean_globals::lean::elab::command::INST_MONAD_OPTIONS_COMMAND_ELAB_M
+            .get()
+            .clone(),
+        crate::lean_globals::lean::elab::command::INST_MONAD_COMMAND_ELAB_M
+            .get()
+            .clone(),
+        crate::lean_globals::lean::elab::command::INST_MONAD_REF_COMMAND_ELAB_M
+            .get()
+            .clone(),
+        crate::lean_globals::lean::elab::command::INST_MONAD_LOG_COMMAND_ELAB_M
+            .get()
+            .clone(),
+        crate::lean_globals::lean::elab::command::INST_MONAD_TRACE_COMMAND_ELAB_M
+            .get()
+            .clone(),
     );
     Closure::from_obj(act)
         .call(m, vec![])
@@ -1366,7 +1383,7 @@ fn elab_command_go_node(m: &mut CommandM<'_>, stx: &Syntax, k: &Name) -> Command
     crate::deprecated_syntax::check_deprecated_syntax_with(env, stx, &macro_stack, |r, msg| {
         crate::log::log_lint_if(
             m,
-            lean_calls::lean::elab::deprecated_syntax::SYNTAX.get(),
+            crate::lean_globals::lean::elab::deprecated_syntax::SYNTAX.get(),
             r,
             msg,
         )
@@ -1394,7 +1411,7 @@ fn elab_command_go_node(m: &mut CommandM<'_>, stx: &Syntax, k: &Name) -> Command
         }
         None => {
             let entries = slean_env::keyed_decls_attribute::get_entries(
-                lean_calls::lean::elab::command::COMMAND_ELAB_ATTRIBUTE.get(),
+                crate::lean_globals::lean::elab::command::COMMAND_ELAB_ATTRIBUTE.get(),
                 s.env().clone(),
                 k,
             );
@@ -1513,7 +1530,7 @@ fn elab_expanded_commands(m: &mut CommandM<'_>, decl: &Name, stx_new: Syntax) ->
         Some(o)
     })();
     let dyn_tree = || {
-        lean_calls::lean::language::basic::INST_TO_SNAPSHOT_TREE_DYNAMIC_SNAPSHOT
+        crate::lean_globals::lean::language::basic::INST_TO_SNAPSHOT_TREE_DYNAMIC_SNAPSHOT
             .get()
             .clone()
     };
@@ -1634,9 +1651,10 @@ pub fn without_command_incrementality(
     let snap = ctx.snap_q().get().cloned();
     if cond {
         if let Some(old) = snap.as_ref().and_then(|s| s.old_q().get().cloned()) {
-            let inst = lean_calls::lean::language::basic::INST_TO_SNAPSHOT_TREE_DYNAMIC_SNAPSHOT
-                .get()
-                .clone();
+            let inst =
+                crate::lean_globals::lean::language::basic::INST_TO_SNAPSHOT_TREE_DYNAMIC_SNAPSHOT
+                    .get()
+                    .clone();
             lean_calls::lean::language::basic::cancel_rec(inst, old.val().clone());
         }
     }
@@ -1681,7 +1699,7 @@ fn linters_ref(r: &lean_obj::Obj) -> lean_obj::monad::LeanRef<lean_obj::LArray<O
 pub fn add_linter(
     l: lean_types::lean::elab::command::Linter,
 ) -> core::result::Result<(), lean_types::init::system::io_error::Error> {
-    let r = linters_ref(lean_calls::lean::elab::command::LINTERS_REF.get());
+    let r = linters_ref(crate::lean_globals::lean::elab::command::LINTERS_REF.get());
     let ls = r.get();
     r.set(ls.push(l.into_obj()));
     Ok(())
@@ -1691,7 +1709,7 @@ pub fn add_linter(
 pub fn add_module_linter(
     l: lean_types::lean::elab::command::ModuleLinter,
 ) -> core::result::Result<(), lean_types::init::system::io_error::Error> {
-    let r = linters_ref(lean_calls::lean::elab::command::MODULE_LINTERS_REF.get());
+    let r = linters_ref(crate::lean_globals::lean::elab::command::MODULE_LINTERS_REF.get());
     let ls = r.get();
     r.set(ls.push(l.into_obj()));
     Ok(())
@@ -1786,7 +1804,12 @@ pub fn mk_term_context(
 /// `mkMetaContext`: the default `Meta.Context` with first-order, context and quasi-pattern
 /// approximations on (the context `liftTermElabM` and the environment linters run in).
 pub fn mk_meta_context() -> lean_types::lean::meta::basic::Context {
-    meta_context_with(true, lean_calls::lean::local_context::EMPTY.get().clone())
+    meta_context_with(
+        true,
+        slean_data::lean_globals::lean::local_context::EMPTY
+            .get()
+            .clone(),
+    )
 }
 
 /// The default `Meta.Context` on `lctx`, with first-order, context and quasi-pattern
@@ -1826,7 +1849,7 @@ pub(crate) fn meta_context_with(
         slean_meta::basic_state::exports::config_to_config_with_key(config),
         false,
         lean_types::lean_std::data::tree_set::basic::TreeSet::from_obj(
-            lean_calls::lean::expr::INST_EMPTY_COLLECTION_F_VAR_ID_SET
+            slean_data::lean_globals::lean::expr::INST_EMPTY_COLLECTION_F_VAR_ID_SET
                 .get()
                 .clone()
                 .into_obj(),
@@ -1877,7 +1900,7 @@ pub fn mk_state(
     let max_rec_depth = {
         use lean_types::lean::data::kv_map::DataValueView;
         use lean_types::lean::data::options::OptionApi as _;
-        let o = lean_calls::lean::util::rec_depth::MAX_REC_DEPTH.get();
+        let o = slean_data::lean_globals::lean::util::rec_depth::MAX_REC_DEPTH.get();
         let found = slean_data::data::options::find_q(&opts, o.name());
         match found.get().map(|v| v.view()) {
             Some(DataValueView::OfNat { v }) => v.clone(),
@@ -1897,7 +1920,7 @@ pub fn mk_state(
         env,
         messages,
         lean_types::List::cons(scope, lean_types::List::nil()),
-        lean_calls::lean::data::name_map::basic::NAME_SET_EMPTY
+        slean_data::lean_globals::lean::data::name_map::basic::NAME_SET_EMPTY
             .get()
             .clone(),
         lean_calls::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
@@ -1929,7 +1952,7 @@ pub fn stateful_linter_prev_state_impl(l: &Obj, prev: &Obj) -> Obj {
     match l.to_small().and_then(|i| prev.get(i)) {
         Some(s) => s.clone(),
         None => lean_calls::init::prelude::panic_core(
-            lean_calls::lean::elab::command::INST_INHABITED_LINTER_STATE.get(),
+            crate::lean_globals::lean::elab::command::INST_INHABITED_LINTER_STATE.get(),
             lean_obj::LString::new("Error: index out of bounds"),
         ),
     }
@@ -2092,7 +2115,7 @@ pub fn wrap_async_as_snapshot_wrapped(
     use lean_types::lean::util::trace::TraceState;
     use lean_types::prelude::*;
     let opts = get_scope(m)?.opts().clone();
-    let o = lean_calls::lean::core_m::STDERR_AS_MESSAGES.get();
+    let o = slean_env::lean_globals::lean::core_m::STDERR_AS_MESSAGES.get();
     let isolate = slean_core::rt::options::get_bool(&opts, o.name(), o.def_value().get());
     let (out, st) = crate::isolated_streams::with_isolated_streams_with(m, isolate, |m| {
         let tid = slean_rt::io::lean_io_get_tid();
@@ -2154,7 +2177,7 @@ pub fn wrap_async_as_snapshot_run(f: Obj, desc: Obj, ctx: &Obj, a: Obj) -> Obj {
     let out = Closure::cast_ref(&f).apply2(a, Obj::boxed(0));
     let c = out.ctor().expect("an EST.Out");
     let tree = if c.tag() != 0 {
-        lean_calls::lean::language::basic::INST_INHABITED_SNAPSHOT_TREE_DEFAULT
+        crate::lean_globals::lean::language::basic::INST_INHABITED_SNAPSHOT_TREE_DEFAULT
             .get()
             .clone()
     } else {
@@ -2287,7 +2310,7 @@ pub fn lift_term_elab_m_with<A>(
     );
     let meta_state = crate::info_tree::main::meta_state_with_mctx(
         lean_types::lean::metavar_context::MetavarContext::from_obj(
-            lean_calls::lean::metavar_context::INST_INHABITED_METAVAR_CONTEXT
+            slean_data::lean_globals::lean::metavar_context::INST_INHABITED_METAVAR_CONTEXT
                 .get()
                 .clone()
                 .into_obj(),
@@ -2409,7 +2432,7 @@ fn elab_command_top_level_body(m: &mut CommandM<'_>, stx: &Syntax) -> CommandRes
     // `{ st with messages := {}, infoState := { enabled := st.infoState.enabled } }`
     m.state().update(|s| {
         let enabled = s.info_state().enabled();
-        s.with_messages(lean_calls::lean::message::EMPTY.get().clone())
+        s.with_messages(slean_data::lean_globals::lean::message::EMPTY.get().clone())
             .with_info_state(InfoState::mk(
                 enabled,
                 lean_types::lean::data::persistent_hash_map::PersistentHashMap::empty(),
@@ -2422,7 +2445,7 @@ fn elab_command_top_level_body(m: &mut CommandM<'_>, stx: &Syntax) -> CommandRes
     record_used_syntax_kinds(m, stx.clone())?;
     if let Some(snap) = m.ctx().snap_q().get().cloned() {
         use lean_types::init::prelude::InhabitedApi as _;
-        let default = lean_calls::lean::language::basic::INST_INHABITED_DYNAMIC_SNAPSHOT
+        let default = crate::lean_globals::lean::language::basic::INST_INHABITED_DYNAMIC_SNAPSHOT
             .get()
             .default()
             .clone();
@@ -2484,11 +2507,13 @@ pub fn throw_error<T>(
     let opts = get_scope(m)?.opts().clone();
     // The environment not recording dependencies (`addMessageContextPartial`: rendering only).
     let env = slean_env::environment::set_recording_deps(m.with_state(|s| s.env().clone()), false);
-    let mctx = lean_calls::lean::metavar_context::INST_INHABITED_METAVAR_CONTEXT
+    let mctx = slean_data::lean_globals::lean::metavar_context::INST_INHABITED_METAVAR_CONTEXT
         .get()
         .default()
         .clone();
-    let lctx = lean_calls::lean::local_context::EMPTY.get().clone();
+    let lctx = slean_data::lean_globals::lean::local_context::EMPTY
+        .get()
+        .clone();
     let msg = MessageData::with_context(MessageDataContext::mk(env, mctx, lctx, opts.clone()), msg);
     let msg = crate::util::add_macro_stack_msg(&opts, msg, ctx.macro_stack());
     Err(Exception::error(r, msg))
@@ -2504,7 +2529,7 @@ pub fn log_exception(m: &mut CommandM<'_>, ex: Exception) -> CommandResult<()> {
 /// incremental elaborator or tagged `@[incremental]`.
 pub fn is_incremental_elab(m: &mut CommandM<'_>, decl: &Name) -> CommandResult<bool> {
     let builtin = lean_obj::monad::LeanRef::<Obj>::new(
-        lean_calls::lean::elab::term::BUILTIN_INCREMENTAL_ELABS
+        crate::lean_globals::lean::elab::term::BUILTIN_INCREMENTAL_ELABS
             .get()
             .clone(),
     )
@@ -2518,7 +2543,7 @@ pub fn is_incremental_elab(m: &mut CommandM<'_>, decl: &Name) -> CommandResult<b
     }
     let env = m.with_state(|s| s.env().clone());
     Ok(slean_env::attributes::has_tag(
-        lean_calls::lean::elab::term::INCREMENTAL_ATTR.get(),
+        crate::lean_globals::lean::elab::term::INCREMENTAL_ATTR.get(),
         env,
         decl.clone(),
     ))
@@ -2638,7 +2663,7 @@ impl crate::util::MacroLiftM for lean_types::monad::CommandM<'_> {
         let inherited = lean_obj::monad::LeanRef::<
             lean_types::lean_std::data::hash_set::basic::HashSet<Name>,
         >::new(
-            lean_calls::lean::util::trace::INHERITED_TRACE_OPTIONS
+            slean_data::lean_globals::lean::util::trace::INHERITED_TRACE_OPTIONS
                 .get()
                 .clone(),
         )

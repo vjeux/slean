@@ -16,7 +16,7 @@ type Expl = lean_types::lean::error_explanation::ErrorExplanation;
 
 /// `errorExplanationExt.getState env`: the explanations by name.
 fn table(env: &LeanEnvironment) -> TreeMap<Name, Obj> {
-    let ext = lean_calls::lean::error_explanation::ERROR_EXPLANATION_EXT.get();
+    let ext = crate::lean_globals::lean::error_explanation::ERROR_EXPLANATION_EXT.get();
     let mode = PersistentEnvExtension::<Obj, Obj, Obj>::cast_ref(ext)
         .to_env_extension()
         .async_mode()

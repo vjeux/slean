@@ -115,7 +115,7 @@ pub mod aux_entries {
                         )
                     });
                     return lean_calls::init::prelude::panic_core(
-                        lean_calls::lean::expr::INST_INHABITED_EXPR.get(),
+                        crate::lean_globals::lean::expr::INST_INHABITED_EXPR.get(),
                         MSG.get().clone(),
                     );
                 }
@@ -129,7 +129,7 @@ pub fn inst_to_expr_int_mk_nat(n: lean_obj::Nat) -> lean_types::lean::expr::Expr
     use crate::vocab::expr::{mk_app3, mk_raw_nat_lit};
     // `instToExprInt.mkNat._closed_5/_8/_11`: built once.
     static OF_NAT0: lean_obj::LeanLazy<Expr> = lean_obj::LeanLazy::new(|| {
-        let zero = lean_calls::lean::level::LEVEL_ZERO.get().clone();
+        let zero = crate::lean_globals::lean::level::LEVEL_ZERO.get().clone();
         mk_const(
             super::closed::mk_name("OfNat.ofNat"),
             lean_types::List::from_vec(vec![zero]),

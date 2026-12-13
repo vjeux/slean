@@ -649,7 +649,10 @@ mod delta {
 
     /// `Core.resetMessageLog`: `{}` (the reported-message count kept? no: an empty log).
     pub(super) fn reset_message_log(m: &mut TermM<'_>) {
-        set_message_log(m, lean_calls::lean::message::EMPTY.get().clone());
+        set_message_log(
+            m,
+            slean_data::lean_globals::lean::message::EMPTY.get().clone(),
+        );
     }
 
     /// `throwDeltaDeriveFailure className declName msg? suffix`.
@@ -806,7 +809,7 @@ mod delta {
         let state = slean_elab::term::term_elab_m::save_state(m)?;
         let val_ty = m.inner_mut().infer_type(val.clone())?;
         let mut any_def_eq_success = false;
-        let mut messages = lean_calls::lean::message::EMPTY.get().clone();
+        let mut messages = slean_data::lean_globals::lean::message::EMPTY.get().clone();
         for (i, (x, bi)) in g.xs.iter().zip(g.bis).enumerate() {
             if *bi != BinderInfo::Default {
                 continue;

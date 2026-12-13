@@ -18,7 +18,7 @@ slean_data::builtin_options! {
 /// `checkExponent n warning`: `n ≤ exponentiation.threshold` (the option's access recorded);
 /// above it, `false` and at most one `unsafe.exponentiation` warning in the message log.
 pub fn check_exponent(m: &mut CoreM<'_>, n: Nat, warning: bool) -> Result<bool, Exception> {
-    let opt = lean_calls::lean::util::safe_exponentiation::THRESHOLD
+    let opt = crate::lean_globals::lean::util::safe_exponentiation::THRESHOLD
         .get()
         .clone();
     let threshold: Nat = crate::core_m_ops::get_recorded_option_nat(m, &opt)?;

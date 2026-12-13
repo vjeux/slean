@@ -193,7 +193,7 @@ pub fn elab_get_config(m: &mut TermM<'_>, stx: Syntax, expected: Opt<Expr>) -> R
         use lean_types::lean::data::kv_map::{KVMap, KVMapApi};
         use lean_types::lean::exception::ExceptionApi;
         return Err(Exception::internal(
-            lean_calls::lean::elab::exception::UNSUPPORTED_SYNTAX_EXCEPTION_ID
+            slean_elab::lean_globals::lean::elab::exception::UNSUPPORTED_SYNTAX_EXCEPTION_ID
                 .get()
                 .clone(),
             KVMap::mk({

@@ -48,7 +48,7 @@ pub fn elab_simproc_pattern(m: &mut MetaM<'_>, stx: &Syntax) -> Res<Expr> {
         .map(Value::into_obj)
         .map_err(Value::into_obj)
     });
-    let st = lean_calls::lean::elab::term::term_elab_m::INST_INHABITED_STATE_DEFAULT
+    let st = slean_elab::lean_globals::lean::elab::term::term_elab_m::INST_INHABITED_STATE_DEFAULT
         .get()
         .clone();
     let r: lean_types::Prod<Expr, lean_types::lean::elab::term::term_elab_m::TermState> =

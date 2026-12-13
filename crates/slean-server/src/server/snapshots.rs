@@ -51,7 +51,7 @@ pub fn snapshot_info_tree(s: Snapshot) -> InfoTree {
         );
         return lean_calls::init::prelude::panic_core::<InfoTree>(
             &lean_types::init::prelude::Inhabited::from_obj(
-                lean_calls::lean::elab::info_tree::types::INST_INHABITED_INFO_TREE_DEFAULT
+                slean_data::lean_globals::lean::elab::info_tree::types::INST_INHABITED_INFO_TREE_DEFAULT
                     .get()
                     .clone()
                     .into_obj(),
@@ -71,7 +71,7 @@ pub fn snapshot_info_tree(s: Snapshot) -> InfoTree {
             );
             lean_calls::init::prelude::panic_core::<InfoTree>(
                 &lean_types::init::prelude::Inhabited::from_obj(
-                    lean_calls::lean::elab::info_tree::types::INST_INHABITED_INFO_TREE_DEFAULT
+                    slean_data::lean_globals::lean::elab::info_tree::types::INST_INHABITED_INFO_TREE_DEFAULT
                         .get()
                         .clone()
                         .into_obj(),

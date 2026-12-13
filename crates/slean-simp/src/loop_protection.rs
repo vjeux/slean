@@ -87,7 +87,7 @@ pub fn should_check_loops(m: &mut CoreM<'_>, force: bool, ctxt: &Context) -> Cor
     }
     let o = slean_core::rt::log::get_linter_options(m);
     Ok(lc::linter::init::get_linter_value(
-        lc::meta::tactic::simp::loop_protection::LOOPING_SIMP_ARGS.get(),
+        crate::lean_globals::lean::meta::tactic::simp::loop_protection::LOOPING_SIMP_ARGS.get(),
         &o,
     ))
 }
@@ -120,7 +120,7 @@ pub fn check_loops(
         let t = m.whnf(ty)?;
         let rhs = slean_data::vocab::expr::app_arg_bang(&t);
         let empty = crate::main::state_of_stats(
-            lean_calls::lean::meta::tactic::simp::types::INST_INHABITED_STATS_DEFAULT.get(),
+            crate::lean_globals::lean::meta::tactic::simp::types::INST_INHABITED_STATS_DEFAULT.get(),
         );
         let thm2 = thm.clone();
         crate::types::simp_m_run_with(m, ctxt.clone(), empty, methods.clone(), |sm| {
@@ -150,7 +150,7 @@ pub fn check_loops(
                         // `Linter.logLint linter.loopingSimpArgs (← getRef) msg`.
                         use lean_types::lean::data::options::OptionApi as _;
                         let r = slean_core::rt::core_m::CoreOps::ref_(sm.meta_m().inner());
-                        let opt = lc::meta::tactic::simp::loop_protection::LOOPING_SIMP_ARGS
+                        let opt = crate::lean_globals::lean::meta::tactic::simp::loop_protection::LOOPING_SIMP_ARGS
                             .get()
                             .clone();
                         slean_core::rt::log::log_lint(sm, opt.name(), &r, warn)?;

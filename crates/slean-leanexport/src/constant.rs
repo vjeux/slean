@@ -46,7 +46,7 @@ fn find_bang(ctx: &Context, n: &Name) -> ConstantInfo {
         Some(c) => c,
         None => {
             lean_panic("PANIC at Option.get! Init.Data.Option.BasicAux:22:14: value is none");
-            lean_calls::lean::declaration::INST_INHABITED_CONSTANT_INFO
+            slean_data::lean_globals::lean::declaration::INST_INHABITED_CONSTANT_INFO
                 .get()
                 .default()
                 .clone()

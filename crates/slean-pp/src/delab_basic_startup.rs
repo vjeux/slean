@@ -187,7 +187,9 @@ pub fn delab_eval_key_l(m: &mut CoreM<'_>, _builtin: u8, stx: Obj) -> CoreResult
             stx2.clone(),
             c.clone(),
             false,
-            lean_calls::lean::local_context::EMPTY.get().clone(),
+            slean_data::lean_globals::lean::local_context::EMPTY
+                .get()
+                .clone(),
             lean_types::Option::none(),
         );
         slean_meta::info_core::push_info_leaf_core(m, Info::of_completion_info(info));

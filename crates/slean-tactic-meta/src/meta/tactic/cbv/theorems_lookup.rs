@@ -17,8 +17,6 @@ use slean_meta::basic::MetaOps;
 use slean_meta::imports::MetaResult;
 use slean_sym::simp::theorems::mk_theorem_from_decl;
 
-use lean_calls::lean::meta::tactic::cbv::theorems_lookup as orig;
-
 /// `Theorems.insertMany thms toInsert`.
 pub fn theorems_insert_many(thms: Theorems, to_insert: &[Theorem]) -> Theorems {
     to_insert.iter().fold(thms, |thms, t| {
@@ -28,18 +26,20 @@ pub fn theorems_insert_many(thms: Theorems, to_insert: &[Theorem]) -> Theorems {
 
 /// `{}` for `Theorems` (`Inhabited`'s default: both trees empty).
 fn empty_theorems() -> Theorems {
-    lean_calls::lean::meta::sym::simp::theorems::INST_INHABITED_THEOREMS_DEFAULT
+    slean_sym::lean_globals::lean::meta::sym::simp::theorems::INST_INHABITED_THEOREMS_DEFAULT
         .get()
         .clone()
 }
 
 fn ext() -> EnvExtension<CbvTheoremsLookupState> {
-    orig::CBV_THEOREMS_LOOKUP.get().clone()
+    crate::lean_globals::lean::meta::tactic::cbv::theorems_lookup::CBV_THEOREMS_LOOKUP
+        .get()
+        .clone()
 }
 
 fn get_cache(m: &mut MetaM<'_>) -> CbvTheoremsLookupState {
     crate::ext::env_ext_get_state(
-        orig::INST_INHABITED_CBV_THEOREMS_LOOKUP_STATE.get(),
+        crate::lean_globals::lean::meta::tactic::cbv::theorems_lookup::INST_INHABITED_CBV_THEOREMS_LOOKUP_STATE.get(),
         &ext(),
         m.env(),
     )

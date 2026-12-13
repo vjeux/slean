@@ -15,7 +15,6 @@ use crate::meta::tactic::util::{throw_error, throw_tactic_ex};
 use crate::names;
 use crate::runtime::{TacticCtxOps, TacticOps, TacticResult};
 use crate::syntax;
-use lean_calls::lean::elab::exception::UNSUPPORTED_SYNTAX_EXCEPTION_ID;
 use lean_calls::lean::elab::term::term_elab_m as term_calls;
 use lean_obj::{LArray, LeanStatic, Nat};
 use lean_types::List;
@@ -80,7 +79,9 @@ fn meta<'a, 'b>(t: &'a mut TacticM<'b>) -> &'a mut MetaM<'b> {
 /// `throwUnsupportedSyntax`.
 pub fn throw_unsupported_syntax<T>() -> TacticResult<T> {
     Err(Exception::internal(
-        UNSUPPORTED_SYNTAX_EXCEPTION_ID.get().clone(),
+        slean_elab::lean_globals::lean::elab::exception::UNSUPPORTED_SYNTAX_EXCEPTION_ID
+            .get()
+            .clone(),
         KVMap::mk(List::nil()),
     ))
 }

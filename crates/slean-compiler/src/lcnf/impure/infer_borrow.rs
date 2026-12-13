@@ -73,11 +73,11 @@ impl PMap {
 
 /// `Key`'s derived `BEq` and `Hashable` instances, as `Std.HashMap`'s operations receive them.
 fn with_key_ops<T>(f: impl FnOnce(&lean_containers::key::Instances<'_>) -> T) -> T {
-    let beq = lean_calls::lean::compiler::lcnf::infer_borrow::INST_B_EQ_KEY
+    let beq = crate::lean_globals::lean::compiler::lcnf::infer_borrow::INST_B_EQ_KEY
         .get()
         .as_obj()
         .clone();
-    let hash = lean_calls::lean::compiler::lcnf::infer_borrow::INST_HASHABLE_KEY
+    let hash = crate::lean_globals::lean::compiler::lcnf::infer_borrow::INST_HASHABLE_KEY
         .get()
         .as_obj()
         .clone();

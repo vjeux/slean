@@ -475,7 +475,9 @@ fn simp_post(m: &mut MetaM<'_>, e: Expr) -> MetaResult<SimpResult> {
         lean_calls::init::meta_types::NEUTRAL_CONFIG.get().clone(),
         LArray::new(),
         congr,
-        lean_calls::lean::data::options::EMPTY.get().clone(),
+        slean_data::lean_globals::lean::data::options::EMPTY
+            .get()
+            .clone(),
     )?;
     let post_closure = Closure::from_monadic_fn::<MetaSimpFamily>(1, |sm, mut args| {
         let e = Expr::from_obj(args.pop().expect("one argument"));
@@ -484,9 +486,10 @@ fn simp_post(m: &mut MetaM<'_>, e: Expr) -> MetaResult<SimpResult> {
             .map_err(|e: Exception| e.into_obj())
     });
     let methods = calls::simp_methods(None, Some(post_closure.into_obj()));
-    let stats = lean_calls::lean::meta::tactic::simp::types::INST_INHABITED_STATS_DEFAULT
-        .get()
-        .clone();
+    let stats =
+        slean_simp::lean_globals::lean::meta::tactic::simp::types::INST_INHABITED_STATS_DEFAULT
+            .get()
+            .clone();
     let r = slean_simp::main::exports::main(m, e, ctx, stats, methods)?;
     Ok(r.fst().clone())
 }

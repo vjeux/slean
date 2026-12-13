@@ -334,7 +334,7 @@ impl ConfigState {
             self.source.take(),
             &self.fields,
         ));
-        self.seen_fields = lean_calls::lean::data::name_map::basic::NAME_SET_EMPTY
+        self.seen_fields = slean_data::lean_globals::lean::data::name_map::basic::NAME_SET_EMPTY
             .get()
             .clone();
         self.fields = Vec::new();
@@ -419,7 +419,7 @@ fn elab_config_item(
     let info = <lean_types::lean::elab::info_tree::types::CompletionInfo as lean_types::lean::elab::info_tree::types::CompletionInfoApi>::field_id(
         option_stx.clone(),
         lean_types::Option::some(option.clone()),
-        lean_calls::lean::local_context::EMPTY.get().clone(),
+        slean_data::lean_globals::lean::local_context::EMPTY.get().clone(),
         struct_name.clone(),
     );
     slean_elab::info_tree::main::add_completion_info(t, info);
@@ -532,7 +532,9 @@ pub fn elab_config(
             let recover = c[1].unbox() != Some(0);
             let items = LArray::<ConfigItemView>::cast_ref(&c[2]).clone();
             // `withLCtx {} {} (withSaveInfoContext body)`.
-            let empty = lean_calls::lean::local_context::EMPTY.get().clone();
+            let empty = slean_data::lean_globals::lean::local_context::EMPTY
+                .get()
+                .clone();
             with_lctx_term(t, empty, LArray::new(), |t| {
                 slean_tactic::elab::tactic::basic::with_save_info_context_term(t, |t| {
                     elab_config_body(t, &struct_name, recover, &items)
@@ -556,7 +558,7 @@ fn elab_config_body(
 ) -> Res<Expr> {
     let mut st = ConfigState {
         source: None,
-        seen_fields: lean_calls::lean::data::name_map::basic::NAME_SET_EMPTY
+        seen_fields: slean_data::lean_globals::lean::data::name_map::basic::NAME_SET_EMPTY
             .get()
             .clone(),
         fields: Vec::new(),

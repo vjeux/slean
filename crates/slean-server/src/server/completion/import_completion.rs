@@ -91,7 +91,7 @@ pub fn collect_available_imports_from_lake() -> Result<LOption<LArray<Name>>, Io
                     let r = lean_calls::lean::data::json::from_to_json::basic::array_from_json_q::<
                         Name,
                     >(
-                        lean_calls::lean::data::json::from_to_json::basic::INST_FROM_JSON_NAME
+                        slean_data::lean_globals::lean::data::json::from_to_json::basic::INST_FROM_JSON_NAME
                             .get()
                             .clone(),
                         j.clone(),
@@ -133,7 +133,7 @@ pub fn add_completion_item_data(
     completion_list: CompletionList,
 ) -> CompletionList {
     let data = ResolvableCompletionItemData::mk(uri, pos, LOption::none(), LOption::none());
-    let to_json = lean_calls::lean::data::lsp::language_features::INST_TO_JSON_RESOLVABLE_COMPLETION_ITEM_DATA
+    let to_json = slean_data::lean_globals::lean::data::lsp::language_features::INST_TO_JSON_RESOLVABLE_COMPLETION_ITEM_DATA
         .get()
         .clone();
     let j = Json::from_obj(Closure::from_obj(to_json.into_obj()).apply1(data.into_obj()));

@@ -135,7 +135,7 @@ fn type_check_note(m: &mut MetaM<'_>, e: &Expr, ex: Exception) -> MetaResult<Exc
                                 e2.clone(),
                                 lean_types::init::meta_types::TransparencyMode::Implicit,
                             )?;
-                            Ok(lean_calls::lean::message::NIL.get().clone())
+                            Ok(slean_data::lean_globals::lean::message::NIL.get().clone())
                         },
                         |_, ex: Exception| {
                             let full = calls::exception_to_message_data(&ex);
@@ -362,7 +362,7 @@ pub fn fold_rw_rules_seq<A: Clone>(
                     } else {
                         let unfold = lean_types::init::prelude::Name::str(
                             decl_name.clone(),
-                            lean_calls::lean::meta::eqns::UNFOLD_THM_SUFFIX
+                            slean_meta::lean_globals::lean::meta::eqns::UNFOLD_THM_SUFFIX
                                 .get()
                                 .clone(),
                         );

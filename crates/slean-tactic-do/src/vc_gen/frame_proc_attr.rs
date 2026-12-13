@@ -103,7 +103,7 @@ pub fn add_frame_proc_attr(
     };
     // `frameProcExt.add (declName, fp) kind`: `modifyEnv (·.addCore …)` at the current namespace.
     let ns = core_ctx.to_cold().curr_namespace().clone();
-    let ext = lean_calls::lean::elab::tactic::vc_gen::frame_proc_attr::FRAME_PROC_EXT
+    let ext = crate::lean_globals::lean::elab::tactic::vc_gen::frame_proc_attr::FRAME_PROC_EXT
         .get()
         .clone();
     let entry = Prod::new(decl_name.clone(), fp);

@@ -201,7 +201,7 @@ impl P<'_> {
                 match parsed.view() {
                     ExceptView::Ok { a0 } => {
                         let inst = Closure::from_obj(
-                            lean_calls::lean::data::json_rpc::INST_FROM_JSON_MESSAGE
+                            crate::lean_globals::lean::data::json_rpc::INST_FROM_JSON_MESSAGE
                                 .get()
                                 .clone()
                                 .into_obj(),
@@ -500,9 +500,10 @@ fn string_from_json(j: Json) -> Result<Obj, LString> {
 }
 
 fn structured_from_json(j: Json) -> Result<Obj, LString> {
-    let inst = lean_calls::lean::data::json::from_to_json::basic::INST_FROM_JSON_STRUCTURED
-        .get()
-        .clone();
+    let inst =
+        crate::lean_globals::lean::data::json::from_to_json::basic::INST_FROM_JSON_STRUCTURED
+            .get()
+            .clone();
     match Except::<LString, Obj>::from_obj(Closure::from_obj(inst.into_obj()).apply1(j.into_obj()))
         .view()
     {

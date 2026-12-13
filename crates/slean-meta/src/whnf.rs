@@ -1322,7 +1322,7 @@ fn is_proj_inst(m: &MetaM<'_>, n: &Name) -> bool {
     // (no lean-calls crossing, nothing cloned)
     use lean_types::lean::env_extension::MapDeclarationExtension;
     use lean_types::lean::proj_fns::{ProjectionFunctionInfo, ProjectionFunctionInfoApi as _};
-    let ext = lc::proj_fns::PROJECTION_FN_INFO_EXT.get();
+    let ext = slean_core::lean_globals::lean::proj_fns::PROJECTION_FN_INFO_EXT.get();
     let mode = ext
         .to_persistent_env_extension()
         .to_env_extension()

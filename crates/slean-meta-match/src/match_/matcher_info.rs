@@ -151,11 +151,11 @@ pub fn extension_get_matcher_info_q(env: &Environment, decl_name: &Name) -> Opti
     if !s.as_str().starts_with("match_") {
         return None;
     }
-    let ext = lean_calls::lean::meta::r#match::matcher_info::EXTENSION.get();
+    let ext = crate::lean_globals::lean::meta::r#match::matcher_info::EXTENSION.get();
     let async_mode = ext_async_mode(ext);
     let st: State = lean_calls::lean::env_extension::get_state(
         lean_obj::Value::from_obj(
-            lean_calls::lean::meta::r#match::matcher_info::INST_INHABITED_STATE
+            crate::lean_globals::lean::meta::r#match::matcher_info::INST_INHABITED_STATE
                 .get()
                 .clone()
                 .into_obj(),
@@ -177,7 +177,7 @@ pub fn extension_add_matcher_info(
     info: MatcherInfo,
 ) -> Environment {
     use lean_types::lean::environment::PersistentEnvExtension;
-    let ext = lean_calls::lean::meta::r#match::matcher_info::EXTENSION.get();
+    let ext = crate::lean_globals::lean::meta::r#match::matcher_info::EXTENSION.get();
     let async_mode = ext_async_mode(ext);
     slean_core::rt::compat::persistent_ext_add_entry(
         PersistentEnvExtension::<lean_obj::Obj, Entry, lean_obj::Obj>::from_obj(ext.clone()),
@@ -197,7 +197,7 @@ pub fn get_matcher_info_core_q(env: &Environment, decl_name: &Name) -> Option<Ma
 /// `markMatcherLike env declName`: `matcherLikeExt.tag env declName`.
 pub fn mark_matcher_like(env: Environment, decl_name: &Name) -> Environment {
     slean_env::env_extension::tag(
-        lean_calls::lean::meta::r#match::matcher_info::MATCHER_LIKE_EXT
+        crate::lean_globals::lean::meta::r#match::matcher_info::MATCHER_LIKE_EXT
             .get()
             .clone(),
         env,
@@ -208,7 +208,7 @@ pub fn mark_matcher_like(env: Environment, decl_name: &Name) -> Environment {
 /// `isMatcherLikeCore env declName`: `matcherLikeExt.isTagged env declName` (at the extension's
 /// async mode).
 pub fn is_matcher_like_core(env: &Environment, decl_name: &Name) -> bool {
-    let ext = lean_calls::lean::meta::r#match::matcher_info::MATCHER_LIKE_EXT.get();
+    let ext = crate::lean_globals::lean::meta::r#match::matcher_info::MATCHER_LIKE_EXT.get();
     let async_mode = ext_async_mode(ext);
     slean_env::env_extension::is_tagged(ext, env.clone(), decl_name.clone(), &async_mode)
 }

@@ -19,7 +19,6 @@ use crate::meta::tactic::util::throw_error;
 use crate::names;
 use crate::runtime::{TacticOps, TacticResult};
 use crate::syntax;
-use lean_calls::lean::elab::exception::UNSUPPORTED_SYNTAX_EXCEPTION_ID;
 use lean_obj::{LArray, LeanStatic};
 use lean_types::List;
 use lean_types::init::prelude::{Name, Syntax};
@@ -228,7 +227,7 @@ pub fn eval_choice_aux(t: &mut TacticM<'_>, choice_stx: &Syntax, i: usize) -> Ta
         t,
         {
             use lean_types::lean::internal_exception_id::InternalExceptionIdApi;
-            UNSUPPORTED_SYNTAX_EXCEPTION_ID
+            slean_elab::lean_globals::lean::elab::exception::UNSUPPORTED_SYNTAX_EXCEPTION_ID
                 .get()
                 .idx()
                 .to_small()
@@ -1451,7 +1450,7 @@ pub fn sep_go_even(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     };
     if syntax::args(stx).iter().next().is_none() {
         if let Some(snap) = t.inner().ctx().tac_snap_q().get() {
-            let dflt = lean_calls::lean::elab::term::term_elab_m::INST_INHABITED_TACTIC_PARSED_SNAPSHOT_DEFAULT.get().clone();
+            let dflt = slean_elab::lean_globals::lean::elab::term::term_elab_m::INST_INHABITED_TACTIC_PARSED_SNAPSHOT_DEFAULT.get().clone();
             let _ = lean_calls::init::system::promise::resolve(dflt, snap.new());
         }
         return Ok(());
@@ -1689,7 +1688,9 @@ fn snapshot_with_desc(desc: lean_obj::LString) -> lean_types::lean::language::ba
     use lean_types::lean::util::trace::{TraceState, TraceStateApi};
     Snapshot::mk(
         desc,
-        lean_calls::lean::language::basic::EMPTY.get().clone(),
+        slean_elab::lean_globals::lean::language::basic::EMPTY
+            .get()
+            .clone(),
         lean_types::Option::none(),
         TraceState::mk(0, lean_calls::lean::data::persistent_array::empty()),
         false,
@@ -1718,7 +1719,7 @@ fn promise_result_d_parsed(
     p: &lean_types::init::system::promise::Promise<ParsedSnap>,
 ) -> lean_obj::Obj {
     let dflt =
-        lean_calls::lean::elab::term::term_elab_m::INST_INHABITED_TACTIC_PARSED_SNAPSHOT_DEFAULT
+        slean_elab::lean_globals::lean::elab::term::term_elab_m::INST_INHABITED_TACTIC_PARSED_SNAPSHOT_DEFAULT
             .get()
             .clone();
     crate::elab::tactic::basic::promise_result_d_with(p, dflt)
@@ -1729,7 +1730,7 @@ fn promise_result_d_finished(
         lean_types::lean::elab::term::term_elab_m::TacticFinishedSnapshot,
     >,
 ) -> lean_obj::Obj {
-    let inst = lean_calls::lean::elab::term::term_elab_m::INST_INHABITED_TACTIC_FINISHED_SNAPSHOT
+    let inst = slean_elab::lean_globals::lean::elab::term::term_elab_m::INST_INHABITED_TACTIC_FINISHED_SNAPSHOT
         .get()
         .clone();
     let dflt = lean_types::lean::elab::term::term_elab_m::TacticFinishedSnapshot::from_obj(
@@ -2940,7 +2941,7 @@ fn is_null_node(s: &Syntax) -> bool {
 /// scope pushed or popped, one `modifyEnv` each.
 fn push_or_pop_scope(t: &mut TacticM<'_>, push: bool) {
     let exts = lean_obj::monad::LeanRef::<lean_obj::LArray<lean_obj::Obj>>::new(
-        lean_calls::lean::scoped_env_extension::SCOPED_ENV_EXTENSIONS_REF
+        slean_env::lean_globals::lean::scoped_env_extension::SCOPED_ENV_EXTENSIONS_REF
             .get()
             .clone(),
     )

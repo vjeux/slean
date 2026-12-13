@@ -154,7 +154,9 @@ fn with_type_o(monad: Obj, reader: Obj, wr: Obj, lift: Obj, x: Obj) -> Obj {
             descend_o(
                 c[0].clone(),
                 Expr::from_obj(t),
-                lean_calls::lean::sub_expr::TYPE_COORD.get().clone(),
+                slean_data::lean_globals::lean::sub_expr::TYPE_COORD
+                    .get()
+                    .clone(),
                 c[1].clone(),
             )
         })
@@ -525,7 +527,7 @@ fn with_nary_arg_o(monad: Obj, reader: Obj, wr: Obj, arg_idx: Nat, x: Obj) -> Ob
             let arg = match arg_idx.to_small().and_then(|i| args.get(i)) {
                 Some(a) => a.clone(),
                 None => lean_calls::init::prelude::panic::<Expr>(
-                    lean_calls::lean::expr::INST_INHABITED_EXPR.get(),
+                    slean_data::lean_globals::lean::expr::INST_INHABITED_EXPR.get(),
                     LString::new("Error: index out of bounds"),
                 ),
             };

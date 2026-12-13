@@ -11,7 +11,6 @@ use crate::lcnf::impure::simple_ground_expr::{
     get_simple_ground_expr_ref, is_simple_ground_decl_ref, uint64_to_byte_array_le_rs,
 };
 use crate::to_ir_type::{ImpureType, impure_type};
-use lean_calls::lean::runtime::CLOSURE_MAX_ARGS;
 use lean_obj::{LArray, LString, Nat, Obj};
 use lean_types::init::prelude::{Name, NameApi, NameView};
 use lean_types::lean::compiler::extern_attr::ExternEntryView;
@@ -238,7 +237,7 @@ fn params_without_void(ps: &LArray<Param>) -> Vec<Param> {
 }
 
 fn closure_max_args() -> usize {
-    CLOSURE_MAX_ARGS
+    slean_core::lean_globals::lean::runtime::CLOSURE_MAX_ARGS
         .get()
         .to_u64()
         .map_or(usize::MAX, |n| n as usize)
@@ -291,10 +290,12 @@ fn unreachable_err<T>(decl: &str, line: u32, col: u32) -> Res<T> {
         col,
         "unreachable code has been reached",
     );
-    Err(lean_calls::lean::exception::INST_INHABITED_EXCEPTION
-        .get()
-        .default()
-        .clone())
+    Err(
+        slean_env::lean_globals::lean::exception::INST_INHABITED_EXCEPTION
+            .get()
+            .default()
+            .clone(),
+    )
 }
 
 impl Emit {
@@ -2118,7 +2119,7 @@ pub fn emit_c_for_decls(m: &mut CoreM<'_>, mod_name: Name, decls: &LArray<Name>)
         crate::lcnf::config_options::entries::to_config_options(&opts),
     );
     let st = lean_types::lean::compiler::lcnf::compiler_m::State::mk(
-        lean_calls::lean::compiler::lcnf::l_ctx::DEFAULT
+        crate::lean_globals::lean::compiler::lcnf::l_ctx::DEFAULT
             .get()
             .clone(),
         Nat::small(1),

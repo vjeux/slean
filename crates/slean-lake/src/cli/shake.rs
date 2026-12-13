@@ -1477,7 +1477,7 @@ pub fn visit_module(
                 let st = Obj::new_ctor(
                     0,
                     [
-                        lean_calls::lean::data::options::EMPTY
+                        slean_data::lean_globals::lean::data::options::EMPTY
                             .get()
                             .clone()
                             .into_obj(),
@@ -1667,7 +1667,7 @@ pub fn run(args_obj: Obj, src_search_path: Obj) -> Result<u32, IoError> {
         Obj,
         lean_types::lean::environment::ImportState,
     >(lean_types::lean::environment::ImportState::from_obj(
-        lean_calls::lean::environment::INST_INHABITED_IMPORT_STATE
+        slean_env::lean_globals::lean::environment::INST_INHABITED_IMPORT_STATE
             .get()
             .as_obj()
             .clone(),
@@ -1686,7 +1686,9 @@ pub fn run(args_obj: Obj, src_search_path: Obj) -> Result<u32, IoError> {
     let env = slean_env::module_data::finalize_import(
         &s,
         imps,
-        lean_calls::lean::data::options::EMPTY.get().clone(),
+        slean_data::lean_globals::lean::data::options::EMPTY
+            .get()
+            .clone(),
         0,
         true,
         false,
@@ -1841,7 +1843,7 @@ fn syntax_pos(stx: &Obj, tail: bool) -> usize {
 /// initializes); the environment and the extension's `Std.HashMap Name (Array ModuleIdx)`.
 fn init_indirect_mod_uses(env: LeanEnvironment) -> Result<(LeanEnvironment, Obj), IoError> {
     use lean_containers::hash_map::HashMapExt;
-    let ext = lean_calls::lean::extra_mod_uses::INDIRECT_MOD_USE_EXT
+    let ext = slean_env::lean_globals::lean::extra_mod_uses::INDIRECT_MOD_USE_EXT
         .get()
         .clone();
     let env_ext =
@@ -1872,7 +1874,7 @@ fn init_indirect_mod_uses(env: LeanEnvironment) -> Result<(LeanEnvironment, Obj)
         0,
         [
             env.clone().into_obj(),
-            lean_calls::lean::data::options::EMPTY
+            slean_data::lean_globals::lean::data::options::EMPTY
                 .get()
                 .clone()
                 .into_obj(),

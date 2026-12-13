@@ -104,7 +104,9 @@ pub fn process_input(
         true,
         PosRaw::mk(Nat::small(input.len())),
     );
-    let opts = lean_calls::lean::data::options::EMPTY.get().clone();
+    let opts = slean_data::lean_globals::lean::data::options::EMPTY
+        .get()
+        .clone();
     match cmd_state {
         None => {
             let r = lean_calls::lean::parser::module::parse_header(input_ctx.clone())?;

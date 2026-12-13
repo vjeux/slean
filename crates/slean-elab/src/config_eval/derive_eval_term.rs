@@ -116,7 +116,9 @@ pub fn resolve_dotted_atomic_name_for_const_namespace(
         CompletionInfo::dot_id(
             id.clone(),
             n.clone(),
-            lean_calls::lean::local_context::EMPTY.get().clone(),
+            slean_data::lean_globals::lean::local_context::EMPTY
+                .get()
+                .clone(),
             lean_types::Option::some(ty),
         ),
     );

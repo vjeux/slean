@@ -94,7 +94,9 @@ pub(crate) fn pa_map<T: Value>(
 
 /// `LocalContext.empty`, a constant of Lean.LocalContext.
 pub(crate) fn empty_lctx() -> LocalContext {
-    lean_calls::lean::local_context::EMPTY.get().clone()
+    slean_data::lean_globals::lean::local_context::EMPTY
+        .get()
+        .clone()
 }
 
 /// `p a` for a Lean predicate closure (`α → Bool`): the boxed `Bool` it returns.
@@ -316,10 +318,11 @@ fn array_map_changed<T: Value>(
 /// `Info.ofCustomInfo { stx := .missing, value := Dynamic.mk (⟨⟩ : LinterInfoGroup) }` (a closed
 /// term; `Dynamic.mk` is the pair of the type's name and the value).
 static LINTER_INFO_GROUP_INFO: LeanLazy<Info> = LeanLazy::new(|| {
-    let type_name = lean_calls::lean::elab::info_tree::basic::INST_TYPE_NAME_LINTER_INFO_GROUP
-        .get()
-        .clone()
-        .into_obj();
+    let type_name =
+        crate::lean_globals::lean::elab::info_tree::basic::INST_TYPE_NAME_LINTER_INFO_GROUP
+            .get()
+            .clone()
+            .into_obj();
     let value = Prod::<Obj, Obj>::new(type_name, Obj::boxed(0)).into_obj();
     Info::of_custom_info(CustomInfo::mk(Syntax::missing(), value))
 });

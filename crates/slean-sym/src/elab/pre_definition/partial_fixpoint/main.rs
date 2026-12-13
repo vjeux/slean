@@ -91,10 +91,12 @@ pub fn replace_rec_apps(
         crate::sym_m::lean_panic(
             "PANIC at _private.Lean.Elab.PreDefinition.PartialFixpoint.Main.0.Lean.Elab.replaceRecApps Lean.Elab.PreDefinition.PartialFixpoint.Main:25:2: assertion violation: recFnNames.size = fixedParamPerms.perms.size\n  ",
         );
-        return Err(lean_calls::lean::exception::INST_INHABITED_EXCEPTION
-            .get()
-            .default()
-            .clone());
+        return Err(
+            slean_env::lean_globals::lean::exception::INST_INHABITED_EXCEPTION
+                .get()
+                .default()
+                .clone(),
+        );
     }
     let t = m.infer_type(f.clone())?;
     let n = Nat::from_u64(rec_fn_names.len() as u64);

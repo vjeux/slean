@@ -4,7 +4,6 @@
 //! (`compileInductives`).
 
 use crate::to_ir_type::name1;
-use lean_calls::lean::compiler::lcnf::to_impure_type::{CTOR_LAYOUT_EXT, IMPURE_TYPE_EXT};
 // `MAX_CTOR_NUM_OBJS` only exists in >= v4.36 (spec 036 FR4).
 use lean_obj::{LArray, Nat, Obj, Value};
 use lean_types::init::prelude::{Inhabited, InhabitedApi, Name};
@@ -105,11 +104,19 @@ fn map_find(ext: &MapDeclarationExtension<Obj>, env: LeanEnvironment, name: Name
 }
 
 fn impure_type_ext() -> &'static MapDeclarationExtension<Obj> {
-    MapDeclarationExtension::<Obj>::cast_ref(IMPURE_TYPE_EXT.get().as_obj())
+    MapDeclarationExtension::<Obj>::cast_ref(
+        crate::lean_globals::lean::compiler::lcnf::to_impure_type::IMPURE_TYPE_EXT
+            .get()
+            .as_obj(),
+    )
 }
 
 fn ctor_layout_ext() -> &'static MapDeclarationExtension<Obj> {
-    MapDeclarationExtension::<Obj>::cast_ref(CTOR_LAYOUT_EXT.get().as_obj())
+    MapDeclarationExtension::<Obj>::cast_ref(
+        crate::lean_globals::lean::compiler::lcnf::to_impure_type::CTOR_LAYOUT_EXT
+            .get()
+            .as_obj(),
+    )
 }
 
 /// Whether `name` is an inductive type of the environment.
@@ -144,7 +151,7 @@ pub fn compute_impure_type(m: &mut CoreM<'_>, name: Name) -> Res<Expr> {
             // `unreachable!` at ToImpureType.lean 93:61: the panic, then `CoreM`'s `default`
             // (throwing the default exception).
             let e = slean_compiler_ir::panic_at(
-                lean_calls::lean::exception::INST_INHABITED_EXCEPTION
+                slean_env::lean_globals::lean::exception::INST_INHABITED_EXCEPTION
                     .get()
                     .default()
                     .clone(),
@@ -202,10 +209,10 @@ fn has_relevant_field(m: &mut CoreM<'_>, ctor_type: Expr, num_params: usize) -> 
             .map_err(Value::into_obj)
         },
     );
-    let ctx = lean_calls::lean::meta::basic::INST_INHABITED_CONTEXT_DEFAULT
+    let ctx = slean_meta::lean_globals::lean::meta::basic::INST_INHABITED_CONTEXT_DEFAULT
         .get()
         .clone();
-    let st = lean_calls::lean::meta::basic::INST_INHABITED_STATE_DEFAULT
+    let st = slean_meta::lean_globals::lean::meta::basic::INST_INHABITED_STATE_DEFAULT
         .get()
         .clone();
     let (r, _) = lean_obj::monad::Layer::run(&ctx, st, m.reborrow(), |m2| {
@@ -386,7 +393,7 @@ pub fn ctor_field_info_spill_depth(f: &CtorFieldInfo) -> Nat {
 /// `Lean.Compiler.LCNF.spillLinkIdx`: `maxCtorNumObjs - 1`.
 pub fn spill_link_idx() -> Nat {
     slean_version::if_else_ge_4_36!({
-        lean_calls::lean::runtime::MAX_CTOR_NUM_OBJS
+        slean_core::lean_globals::lean::runtime::MAX_CTOR_NUM_OBJS
             .get()
             .sub(&Nat::small(1))
     } else {
@@ -398,7 +405,7 @@ pub fn spill_link_idx() -> Nat {
 pub fn num_spill_objs(num_objs: &Nat) -> Nat {
     let _ = num_objs;
     slean_version::if_else_ge_4_36!({
-        if num_objs <= lean_calls::lean::runtime::MAX_CTOR_NUM_OBJS.get() {
+        if num_objs <= slean_core::lean_globals::lean::runtime::MAX_CTOR_NUM_OBJS.get() {
             Nat::small(0)
         } else {
             num_objs.sub(&Nat::small(1)).div(&spill_link_idx())
@@ -601,10 +608,10 @@ fn run_meta<T>(
     f: impl FnOnce(&mut lean_types::monad::MetaM<'_>) -> Res<T>,
 ) -> Res<T> {
     use lean_obj::monad::MonadHandle as _;
-    let ctx = lean_calls::lean::meta::basic::INST_INHABITED_CONTEXT_DEFAULT
+    let ctx = slean_meta::lean_globals::lean::meta::basic::INST_INHABITED_CONTEXT_DEFAULT
         .get()
         .clone();
-    let st = lean_calls::lean::meta::basic::INST_INHABITED_STATE_DEFAULT
+    let st = slean_meta::lean_globals::lean::meta::basic::INST_INHABITED_STATE_DEFAULT
         .get()
         .clone();
     let (r, _) = lean_obj::monad::Layer::run(&ctx, st, m.reborrow(), |m2| {

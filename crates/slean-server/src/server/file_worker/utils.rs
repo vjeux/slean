@@ -316,13 +316,13 @@ pub fn rpc_session_new(
 }
 
 fn rpc_ref_beq() -> lean_types::init::prelude::BEq<Boxed<usize>> {
-    lean_calls::lean::server::rpc::basic::INST_B_EQ_RPC_REF
+    crate::lean_globals::lean::server::rpc::basic::INST_B_EQ_RPC_REF
         .get()
         .clone()
 }
 
 fn rpc_ref_hash() -> lean_types::init::prelude::Hashable<Boxed<usize>> {
-    lean_calls::lean::server::rpc::basic::INST_HASHABLE_RPC_REF
+    crate::lean_globals::lean::server::rpc::basic::INST_HASHABLE_RPC_REF
         .get()
         .clone()
 }

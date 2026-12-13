@@ -72,9 +72,10 @@ pub fn io_process_commands_incrementally_go(
         let messages = crate::language::basic::get_all(tree)
             .iter()
             .map(|s| s.diagnostics().msg_log().clone())
-            .fold(lean_calls::lean::message::EMPTY.get().clone(), |a, b| {
-                slean_data::vocab::message::message_log_append(a, b)
-            });
+            .fold(
+                slean_data::lean_globals::lean::message::EMPTY.get().clone(),
+                |a, b| slean_data::vocab::message::message_log_append(a, b),
+            );
         let trees: Vec<lean_types::lean::elab::info_tree::types::InfoTree> = commands
             .iter()
             .filter_map(|c| {
@@ -144,7 +145,11 @@ pub fn process(
     let s = io_process_commands(
         input_ctx,
         ModuleParserState::mk(PosRaw::mk(Nat::small(0)), false, true),
-        crate::command::mk_state(env, lean_calls::lean::message::EMPTY.get().clone(), opts),
+        crate::command::mk_state(
+            env,
+            slean_data::lean_globals::lean::message::EMPTY.get().clone(),
+            opts,
+        ),
     )?;
     Ok(Prod::new(
         s.command_state().env().clone(),
@@ -595,7 +600,7 @@ pub fn run_frontend(
         input, file_name, true, end_pos,
     );
     let bool_value = || {
-        lean_calls::lean::data::kv_map::INST_VALUE_BOOL
+        slean_data::lean_globals::lean::data::kv_map::INST_VALUE_BOOL
             .get()
             .clone()
     };
@@ -692,7 +697,7 @@ pub fn run_frontend(
     };
     let mut env = cmd_state.env().clone();
     let final_opts = lean_calls::init::data::list::basic_aux::head_bang(
-        lean_calls::lean::elab::command::scope::INST_INHABITED_SCOPE.get(),
+        crate::lean_globals::lean::elab::command::scope::INST_INHABITED_SCOPE.get(),
         cmd_state.scopes(),
     )
     .opts()
@@ -877,7 +882,7 @@ pub fn run_frontend(
             &slean_data::data::json::compress(Value::from_obj(json)),
         )?;
     }
-    let profiler_output = lean_calls::lean::util::trace::OUTPUT.get();
+    let profiler_output = slean_data::lean_globals::lean::util::trace::OUTPUT.get();
     let out = match slean_data::data::options::find_q(&opts, profiler_output.name()).get() {
         Some(v) => match v.view() {
             lean_types::lean::data::kv_map::DataValueView::OfString { v } => Some(v.clone()),
@@ -907,7 +912,10 @@ pub fn run_frontend(
                 lean_calls::lean::util::profiler::firefox_profile_to_json(profile),
             ),
         )?;
-    } else if bool_option(&final_opts, lean_calls::lean::util::trace::SERVE.get()) {
+    } else if bool_option(
+        &final_opts,
+        slean_data::lean_globals::lean::util::trace::SERVE.get(),
+    ) {
         let profile = export(&snaps)?;
         slean_data::util::profiler_server::profile_serve(slean_data::data::json::compress(
             ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(
@@ -1060,7 +1068,7 @@ pub fn frontend_process_command(m: &mut FrontendM<'_>) -> Result<bool, IoError> 
     let ictx = frontend_get_input_context(m)?;
     let pstate = frontend_get_parser_state(m)?;
     let scope = lean_calls::init::data::list::basic_aux::head_bang(
-        lean_calls::lean::elab::command::scope::INST_INHABITED_SCOPE.get(),
+        crate::lean_globals::lean::elab::command::scope::INST_INHABITED_SCOPE.get(),
         cmd_state.scopes(),
     );
     let pmctx = lean_types::lean::parser::types::ParserModuleContext::mk(

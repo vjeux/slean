@@ -29,7 +29,7 @@ fn is_tagged(ext: &Obj, env: &Environment, n: &Name) -> bool {
 /// `addToCompletionBlackList env declName`.
 pub fn add_to_completion_black_list(env: Environment, decl_name: Name) -> Environment {
     slean_env::env_extension::tag(
-        lc::meta::completion_name::COMPLETION_BLACK_LIST_EXT
+        crate::lean_globals::lean::meta::completion_name::COMPLETION_BLACK_LIST_EXT
             .get()
             .clone(),
         env,
@@ -43,7 +43,9 @@ fn is_internal_name_modulo_private(n: &Name) -> bool {
     loop {
         match n.view() {
             NameView::Str { pre, str: s } => {
-                if s.as_str().starts_with('_') && *n != *lc::private_name::PRIVATE_HEADER.get() {
+                if s.as_str().starts_with('_')
+                    && *n != *slean_core::lean_globals::lean::private_name::PRIVATE_HEADER.get()
+                {
                     return true;
                 }
                 n = pre;
@@ -68,8 +70,11 @@ static EQ_NDREC_ON: lean_obj::LeanLazy<Name> = lean_obj::LeanLazy::new(|| eq_nam
 /// `isAuxRecursor env declName` (Lean/AuxRecursor.lean), the environment borrowed: tagged, or
 /// ``Eq.ndrec``, ``Eq.ndrec_symm``, ``Eq.ndrecOn``.
 pub(crate) fn is_aux_recursor(env: &Environment, n: &Name) -> bool {
-    is_tagged(lc::aux_recursor::AUX_REC_EXT.get(), env, n)
-        || *n == *EQ_NDREC.get()
+    is_tagged(
+        slean_core::lean_globals::lean::aux_recursor::AUX_REC_EXT.get(),
+        env,
+        n,
+    ) || *n == *EQ_NDREC.get()
         || *n == *EQ_NDREC_SYMM.get()
         || *n == *EQ_NDREC_ON.get()
 }
@@ -78,8 +83,11 @@ pub(crate) fn is_aux_recursor(env: &Environment, n: &Name) -> bool {
 /// environment borrowed.
 fn is_no_confusion(env: &Environment, n: &Name) -> bool {
     use lean_types::lean::env_extension::MapDeclarationExtension;
-    let ext =
-        MapDeclarationExtension::<Obj>::cast_ref(lc::aux_recursor::NO_CONFUSION_EXT.get().obj());
+    let ext = MapDeclarationExtension::<Obj>::cast_ref(
+        slean_core::lean_globals::lean::aux_recursor::NO_CONFUSION_EXT
+            .get()
+            .obj(),
+    );
     let mode = ext
         .to_persistent_env_extension()
         .to_env_extension()
@@ -130,7 +138,7 @@ fn is_blacklisted(env: &Environment, decl_name: &Name) -> bool {
         || is_no_confusion(env, decl_name)
         || is_rec_core(env, decl_name)
         || is_tagged(
-            lc::meta::completion_name::COMPLETION_BLACK_LIST_EXT.get(),
+            crate::lean_globals::lean::meta::completion_name::COMPLETION_BLACK_LIST_EXT.get(),
             env,
             decl_name,
         )
@@ -146,14 +154,24 @@ pub fn allow_completion(env: &Environment, decl_name: &Name) -> bool {
 pub fn mark_as_recursive(m: &mut CoreM<'_>, decl_name: &Name) {
     let n = decl_name.clone();
     m.modify_env(|env| {
-        slean_env::env_extension::tag(lc::meta::rec_ext::REC_EXT.get().clone(), env, n)
+        slean_env::env_extension::tag(
+            crate::lean_globals::lean::meta::rec_ext::REC_EXT
+                .get()
+                .clone(),
+            env,
+            n,
+        )
     });
 }
 
 /// `isRecursiveDefinition declName`.
 pub fn is_recursive_definition(m: &CoreM<'_>, decl_name: &Name) -> bool {
     let env = m.with_state(|s| lean_types::lean::core_m::StateApi::env(s).clone());
-    is_tagged(lc::meta::rec_ext::REC_EXT.get(), &env, decl_name)
+    is_tagged(
+        crate::lean_globals::lean::meta::rec_ext::REC_EXT.get(),
+        &env,
+        decl_name,
+    )
 }
 
 /// The compiled entries.

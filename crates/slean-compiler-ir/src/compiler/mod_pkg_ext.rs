@@ -2,7 +2,6 @@
 //! module, and the symbol stem of a compiled constant, with the per-module extension
 //! (`registerModuleEnvExtension`, `ModuleEnvExtension.getStateByIdx?`) and its registration.
 
-use lean_calls::lean::compiler::mod_pkg_ext::MOD_PKG_EXT;
 use lean_obj::{LString, Nat, Obj, Value};
 use lean_types::init::prelude::{Inhabited, InhabitedApi, Name};
 use lean_types::lean::environment::{
@@ -14,7 +13,7 @@ use lean_types::{Option as LOption, OptionApi};
 type Ext = PersistentEnvExtension<Obj, Obj, Obj>;
 
 fn ext() -> &'static Ext {
-    Ext::cast_ref(MOD_PKG_EXT.get())
+    Ext::cast_ref(crate::lean_globals::lean::compiler::mod_pkg_ext::MOD_PKG_EXT.get())
 }
 
 /// `Option PkgId`'s `Inhabited` default, `none`.
@@ -99,8 +98,7 @@ pub fn register_module_env_extension_red_arg(
 ) -> Result<Obj, lean_types::init::system::io_error::Error> {
     use lean_types::lean::environment::{
         AsyncMode, AsyncModeApi as _, PersistentEnvExtensionDescr,
-        PersistentEnvExtensionDescrApi as _, PersistentEnvExtensionDescrCore,
-        PersistentEnvExtensionDescrCoreApi as _,
+        PersistentEnvExtensionDescrApi as _, PersistentEnvExtensionDescrCoreApi as _,
     };
     let core = lean_types::compat::persistent_env_ext_descr_core_mk::<Obj, Obj, Obj>(
         name,

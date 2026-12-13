@@ -11,8 +11,9 @@ use lean_types::monad::TermM;
 
 /// `backward.do.legacy.get (← getOptions)`.
 fn legacy(m: &TermM<'_>) -> bool {
-    let (name, default) =
-        slean_core::rt::imports::bool_option(lean_calls::lean::elab::r#do::switch::LEGACY.get());
+    let (name, default) = slean_core::rt::imports::bool_option(
+        crate::lean_globals::lean::elab::r#do::switch::LEGACY.get(),
+    );
     use lean_types::lean::core_m::{ColdApi, ContextApi};
     let opts = m.inner().inner().ctx().to_cold().options();
     slean_core::rt::options::get_bool(opts, &name, default)

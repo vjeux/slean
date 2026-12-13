@@ -180,7 +180,7 @@ pub fn parenthesizer_eval_key_l(m: &mut CoreM<'_>, builtin: u8, stx: Obj) -> Cor
     selection = "162:26-162:56"
 )]
 pub fn init_fn_category_parenthesizer_attribute() -> Result<KeyedDeclsAttribute<Obj>, IoError> {
-    let inh = lean_calls::lean::parser::extension::INST_INHABITED_STATE
+    let inh = slean_parser::lean_globals::lean::parser::extension::INST_INHABITED_STATE
         .get()
         .clone()
         .into_obj();

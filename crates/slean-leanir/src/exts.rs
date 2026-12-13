@@ -93,7 +93,10 @@ fn init_ext(ext: &Obj, inst: Obj, env: Environment) -> IoResult<Environment> {
         0,
         [
             env.clone().into_obj(),
-            lc::data::options::EMPTY.get().clone().into_obj(),
+            slean_data::lean_globals::lean::data::options::EMPTY
+                .get()
+                .clone()
+                .into_obj(),
         ],
         0,
     )
@@ -118,7 +121,7 @@ lean_obj::global! {
 /// The four extensions `initExt` rebuilds: `CSimp.ext.ext`, `instanceExtension.ext`,
 /// `classExtension` and `Match.Extension.extension`.
 pub(crate) fn init_extensions(env: Environment) -> IoResult<Environment> {
-    let csimp = lc::compiler::c_simp_attr::EXT
+    let csimp = slean_compiler_ir::lean_globals::lean::compiler::c_simp_attr::EXT
         .get()
         .ctor()
         .expect("a ScopedEnvExtension")
@@ -133,7 +136,7 @@ pub(crate) fn init_extensions(env: Environment) -> IoResult<Environment> {
         .clone();
     let env = init_ext(&inst, INSTANCES_DEFAULT.get().clone(), env)?;
     let env = init_ext(
-        lc::class::CLASS_EXTENSION.get(),
+        slean_env::lean_globals::lean::class::CLASS_EXTENSION.get(),
         CLASS_STATE_DEFAULT.get().clone(),
         env,
     )?;
@@ -144,7 +147,9 @@ pub(crate) fn init_extensions(env: Environment) -> IoResult<Environment> {
 pub(crate) fn add_extern_sigs(env: Environment, mod_idx: &Nat) -> Environment {
     use lean_types::lean::compiler::lcnf::basic::SignatureApi as _;
     let ext = PersistentEnvExtension::<Obj, Obj, Obj>::from_obj(
-        lc::compiler::lcnf::phase_ext::IMPURE_SIG_EXT.get().clone(),
+        slean_compiler::lean_globals::lean::compiler::lcnf::phase_ext::IMPURE_SIG_EXT
+            .get()
+            .clone(),
     );
     let inst = lean_types::init::prelude::Inhabited::from_obj(Obj::boxed(0));
     let decls = slean_env::environment::get_module_entries(
@@ -191,7 +196,9 @@ const OLEAN_EXPORTED: u8 = 0;
 /// `declMapExt` filled with the module's IR declarations of `@[extern]` functions (boxed forms
 /// by their unboxed name), so the set of local declarations is the one `lean` compiled.
 pub(crate) fn fill_decl_map(env: Environment, mod_idx: &Nat) -> Environment {
-    let ext = lc::compiler::ir::compiler_m::DECL_MAP_EXT.get().clone();
+    let ext = slean_compiler_ir::lean_globals::lean::compiler::ir::compiler_m::DECL_MAP_EXT
+        .get()
+        .clone();
     let inst = inhabited_persistent_state(Obj::boxed(0));
     let is = get_state(&inst, &ext, &env);
     let c = is.ctor().expect("a PersistentEnvExtensionState");
@@ -281,7 +288,10 @@ pub(crate) fn core_state_of_env(env: Environment) -> lean_types::lean::core_m::S
         0,
         [
             LArray::<Obj>::from_vec(Vec::new()).into_obj(),
-            lc::data::options::EMPTY.get().clone().into_obj(),
+            slean_data::lean_globals::lean::data::options::EMPTY
+                .get()
+                .clone()
+                .into_obj(),
             LArray::<Obj>::from_vec(Vec::new()).into_obj(),
             Nat::from_u64(0).into_obj(),
             Nat::from_u64(0).into_obj(),
@@ -295,7 +305,7 @@ pub(crate) fn core_state_of_env(env: Environment) -> lean_types::lean::core_m::S
         [
             parray_empty().into_obj(),
             parray_empty().into_obj(),
-            lc::data::name_map::basic::NAME_SET_EMPTY
+            slean_data::lean_globals::lean::data::name_map::basic::NAME_SET_EMPTY
                 .get()
                 .clone()
                 .into_obj(),

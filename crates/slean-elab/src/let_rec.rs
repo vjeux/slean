@@ -376,7 +376,7 @@ pub fn elab_let_rec_decl_values(
             for (i, id) in binder_ids.iter().enumerate() {
                 let x = xs2.get(i).cloned().unwrap_or_else(|| {
                     use lean_types::init::prelude::InhabitedApi;
-                    lean_calls::lean::expr::INST_INHABITED_EXPR
+                    slean_data::lean_globals::lean::expr::INST_INHABITED_EXPR
                         .get()
                         .default()
                         .clone()

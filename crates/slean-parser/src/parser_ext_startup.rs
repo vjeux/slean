@@ -21,7 +21,7 @@ pub fn init_fn_alias_extension() -> Result<Obj, IoError> {
     use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
     slean_env::environment::register_env_extension(
         sh(alias_extension_mk_initial(
-            lean_calls::lean::parser::extension::PARSER_ALIASES_REF
+            crate::lean_globals::lean::parser::extension::PARSER_ALIASES_REF
                 .get()
                 .clone(),
         )
@@ -52,9 +52,7 @@ pub fn alias_extension_lam_0(r: &Obj) -> Obj {
 /// `_lam_0` and `_lam_1`).
 pub fn init_fn_parser_extension() -> Result<Obj, IoError> {
     use lean_types::OptionApi as _;
-    use lean_types::lean::scoped_env_extension::{
-        ScopedEnvExtensionDescr, ScopedEnvExtensionDescrApi as _,
-    };
+
     let descr = lean_types::compat::scoped_env_ext_descr_mk::<Obj, Obj, Obj>(
         sh(slean_core::rt::names::name(&[
             "Lean",

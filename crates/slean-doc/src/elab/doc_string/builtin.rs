@@ -6,7 +6,6 @@
 //! instances of the `Data.*` structures and the parsers stay compiled.
 
 use crate::elab::doc_string::{self as ds, Inl};
-use lean_calls::lean::elab::doc_string::builtin as c;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::init::prelude::{Name, NameApi, NameView, Syntax, SyntaxApi, TSyntax, TSyntaxApi};
 use lean_types::lean::doc_string::extension::{ElabInline, ElabInlineApi};
@@ -67,7 +66,7 @@ pub fn check_name_exists_r(core: &mut CoreM<'_>, d: Obj) -> R<()> {
         POSTPONED_NAME = "Lean.Doc.PostponedName";
     }
     let inst =
-        lean_calls::lean::elab::doc_string::builtin::postponed::INST_TYPE_NAME_POSTPONED_NAME.get();
+        crate::lean_globals::lean::elab::doc_string::builtin::postponed::INST_TYPE_NAME_POSTPONED_NAME.get();
     let Some(v) = ds::dynamic_get(&d, inst.data()) else {
         let msg = m!(
             "internal error: expected a `",
@@ -217,7 +216,9 @@ pub fn name_r(m: &mut DocM<'_>, full: LOption<TSyntax>, scope: Obj, xs: Obj) -> 
                         unreachable!("a local's expression is a free variable");
                     };
                     let data = Local::mk(x.clone(), fvar_id.clone(), lctx, ty);
-                    let inst = c::INST_TYPE_NAME_LOCAL.get();
+                    let inst =
+                        crate::lean_globals::lean::elab::doc_string::builtin::INST_TYPE_NAME_LOCAL
+                            .get();
                     return Ok(inline_custom(
                         inst.data(),
                         data.into_obj(),
@@ -311,7 +312,8 @@ pub fn name_r(m: &mut DocM<'_>, full: LOption<TSyntax>, scope: Obj, xs: Obj) -> 
                     }
                 }
             };
-            let inst = c::INST_TYPE_NAME_CONST.get();
+            let inst =
+                crate::lean_globals::lean::elab::doc_string::builtin::INST_TYPE_NAME_CONST.get();
             Ok(inline_custom(
                 inst.data(),
                 Const::mk(x).into_obj(),
@@ -326,7 +328,7 @@ pub fn name_r(m: &mut DocM<'_>, full: LOption<TSyntax>, scope: Obj, xs: Obj) -> 
                 Some(r) => lean_calls::init::prelude::get_id(r.raw()),
                 None => x,
             };
-            let inst = lean_calls::lean::elab::doc_string::builtin::postponed::INST_TYPE_NAME_POSTPONED_NAME.get();
+            let inst = crate::lean_globals::lean::elab::doc_string::builtin::postponed::INST_TYPE_NAME_POSTPONED_NAME.get();
             let check = ds::dynamic_mk(inst.data(), PostponedName::mk(nm).into_obj());
             let r = ds::get_ref(m);
             let index = ds::add_deferred_check(m, check, mods.clone(), &r)?;
@@ -493,7 +495,8 @@ pub fn module_r(m: &mut DocM<'_>, checked: bool, xs: Obj) -> R<Inl> {
             )?;
         }
     }
-    let inst = c::INST_TYPE_NAME_MODULE_NAME.get();
+    let inst =
+        crate::lean_globals::lean::elab::doc_string::builtin::INST_TYPE_NAME_MODULE_NAME.get();
     Ok(inline_custom(
         inst.data(),
         ModuleName::mk(x).into_obj(),
@@ -858,7 +861,8 @@ pub fn syntax_cat(m: &mut DocM<'_>, xs: Obj) -> R<Inl> {
     let c_name = lean_calls::init::prelude::get_id(&x);
     let text = ds::name_to_string(&c_name);
     if validate_cat_r(m, &TSyntax::mk(x))? {
-        let inst = c::INST_TYPE_NAME_SYNTAX_CAT.get();
+        let inst =
+            crate::lean_globals::lean::elab::doc_string::builtin::INST_TYPE_NAME_SYNTAX_CAT.get();
         Ok(inline_custom(
             inst.data(),
             SyntaxCat::mk(c_name).into_obj(),
@@ -887,7 +891,8 @@ pub fn syntax(m: &mut DocM<'_>, cat: TSyntax, xs: Obj) -> R<Inl> {
         let cat = lean_calls::init::prelude::get_id(cat.raw());
         let stx = parse_verso_code(m, category_parser_fn(cat.clone()), &s)?;
         introduce_antiquotes_r(m, &stx)?;
-        let inst = c::INST_TYPE_NAME_SYNTAX.get();
+        let inst =
+            crate::lean_globals::lean::elab::doc_string::builtin::INST_TYPE_NAME_SYNTAX.get();
         Ok(inline_custom(
             inst.data(),
             DataSyntax::mk(cat, stx).into_obj(),
@@ -1530,7 +1535,7 @@ pub fn conv(m: &mut DocM<'_>, xs: Obj) -> R<Inl> {
         )?;
         match first {
             Ok(t) => {
-                let inst = c::INST_TYPE_NAME_CONV_TACTIC.get();
+                let inst = crate::lean_globals::lean::elab::doc_string::builtin::INST_TYPE_NAME_CONV_TACTIC.get();
                 return Ok(inline_custom(
                     inst.data(),
                     ConvTactic::mk(t).into_obj(),
@@ -1655,7 +1660,9 @@ pub fn attr(m: &mut DocM<'_>, xs: Obj) -> R<Inl> {
         )?;
         match first {
             Ok(stx) => {
-                let inst = c::INST_TYPE_NAME_ATTRIBUTES.get();
+                let inst =
+                    crate::lean_globals::lean::elab::doc_string::builtin::INST_TYPE_NAME_ATTRIBUTES
+                        .get();
                 return Ok(inline_custom(
                     inst.data(),
                     Attributes::mk(stx).into_obj(),
@@ -1678,7 +1685,9 @@ pub fn attr(m: &mut DocM<'_>, xs: Obj) -> R<Inl> {
         )?;
         match second {
             Ok(stx) => {
-                let inst = c::INST_TYPE_NAME_ATTRIBUTE.get();
+                let inst =
+                    crate::lean_globals::lean::elab::doc_string::builtin::INST_TYPE_NAME_ATTRIBUTE
+                        .get();
                 return Ok(inline_custom(
                     inst.data(),
                     Attribute::mk(stx).into_obj(),
@@ -1919,7 +1928,7 @@ names! {
 pub fn manual(m: &mut DocM<'_>, domain: TSyntax, name: &LString, content: Obj) -> R<Inl> {
     let content = LArray::<TSyntax>::from_obj(content);
     let dom_str = ds::name_to_string(&lean_calls::init::prelude::get_id(domain.raw()));
-    let domains = lean_calls::lean::doc_string::links::MANUAL_DOMAINS.get();
+    let domains = slean_parser::lean_globals::lean::doc_string::links::MANUAL_DOMAINS.get();
     if !domains.iter().any(|d| d.as_str() == dom_str.as_str()) {
         let suggs = domains.iter().cloned().map(ds::hint_suggestion).collect();
         let r = domain.raw().clone();
@@ -2151,7 +2160,8 @@ pub fn tactic(m: &mut DocM<'_>, checked: u8, xs: Obj) -> R<Inl> {
                 found.clone(),
                 LOption::none(),
             )?;
-            let inst = c::INST_TYPE_NAME_TACTIC.get();
+            let inst =
+                crate::lean_globals::lean::elab::doc_string::builtin::INST_TYPE_NAME_TACTIC.get();
             return Ok(inline_custom(
                 inst.data(),
                 Tactic::mk(found).into_obj(),
@@ -2475,7 +2485,8 @@ pub fn lean_role(m: &mut DocM<'_>, r#type: LOption<TSyntax>, xs: Obj) -> R<Inl> 
     })?;
     if lean_containers::persistent_array::PersistentArrayExt::size(&trees) > 0 {
         let tm = lean_term_data(m, trees, stx)?;
-        let inst = c::INST_TYPE_NAME_LEAN_TERM.get();
+        let inst =
+            crate::lean_globals::lean::elab::doc_string::builtin::INST_TYPE_NAME_LEAN_TERM.get();
         Ok(inline_custom(inst.data(), tm, vec![Inl::code(code)]))
     } else {
         Ok(Inl::code(code))
@@ -2504,7 +2515,8 @@ pub fn lean_term(m: &mut DocM<'_>, code: &TSyntax) -> R<Blk> {
     })?;
     if lean_containers::persistent_array::PersistentArrayExt::size(&trees) > 0 {
         let tm = lean_term_data(m, trees, stx)?;
-        let inst = c::INST_TYPE_NAME_LEAN_TERM.get();
+        let inst =
+            crate::lean_globals::lean::elab::doc_string::builtin::INST_TYPE_NAME_LEAN_TERM.get();
         Ok(block_custom(inst.data(), tm, vec![Blk::code(text)]))
     } else {
         Ok(Blk::code(text))
@@ -2678,7 +2690,7 @@ pub fn option(m: &mut DocM<'_>, xs: Obj) -> R<Inl> {
                             Prod::new(val_str, LOption::some(val_hl)),
                         ];
                         let data = SetOption::mk(DocCode::mk(LArray::from_vec(entries)));
-                        let inst = c::INST_TYPE_NAME_SET_OPTION.get();
+                        let inst = crate::lean_globals::lean::elab::doc_string::builtin::INST_TYPE_NAME_SET_OPTION.get();
                         Ok(inline_custom(
                             inst.data(),
                             data.into_obj(),
@@ -2706,7 +2718,7 @@ pub fn option(m: &mut DocM<'_>, xs: Obj) -> R<Inl> {
                             )),
                         );
                         let data = DataOption::mk(option_name.clone(), decl.decl_name().clone());
-                        let inst = c::INST_TYPE_NAME_OPTION.get();
+                        let inst = crate::lean_globals::lean::elab::doc_string::builtin::INST_TYPE_NAME_OPTION.get();
                         Ok(inline_custom(
                             inst.data(),
                             data.into_obj(),
@@ -2778,7 +2790,7 @@ pub fn output(
         Suggestion as TryThisSuggestion, SuggestionApi as _, SuggestionText, SuggestionTextApi,
     };
     let env = ds::get_env(m);
-    let ext = lean_calls::lean::elab::doc_string::builtin::LEAN_OUTPUT_EXT.get();
+    let ext = crate::lean_globals::lean::elab::doc_string::builtin::LEAN_OUTPUT_EXT.get();
     let inh = lean_types::init::prelude::Inhabited::<Obj>::from_obj(
         lean_containers::tree_map::raw::empty(),
     );
@@ -2993,7 +3005,8 @@ pub fn assert(m: &mut DocM<'_>, xs: Obj) -> R<Inl> {
     })?;
     if lean_containers::persistent_array::PersistentArrayExt::size(&trees) > 0 {
         let tm = lean_term_data(m, trees, stx)?;
-        let inst = c::INST_TYPE_NAME_LEAN_TERM.get();
+        let inst =
+            crate::lean_globals::lean::elab::doc_string::builtin::INST_TYPE_NAME_LEAN_TERM.get();
         Ok(inline_custom(inst.data(), tm, vec![Inl::code(code)]))
     } else {
         Ok(Inl::code(code))
@@ -3145,7 +3158,8 @@ pub fn assert_prime(m: &mut DocM<'_>, xs: &Obj) -> R<Inl> {
             let ht = highlight::highlight_syntax(m, trees, ty_stx)?;
             code = doc_code_append(doc_code_append_str(code, " : "), &ht);
         }
-        let inst = c::INST_TYPE_NAME_LEAN_TERM.get();
+        let inst =
+            crate::lean_globals::lean::elab::doc_string::builtin::INST_TYPE_NAME_LEAN_TERM.get();
         Ok(inline_custom(
             inst.data(),
             LeanTerm::mk(code).into_obj(),
@@ -3406,8 +3420,10 @@ pub fn lean(
         // `{ env, maxRecDepth, scopes }`: the other fields' defaults are `mkState`'s.
         let mut cmd_state = slean_elab::command::mk_state(
             env.clone(),
-            lean_calls::lean::message::EMPTY.get().clone(),
-            lean_calls::lean::data::options::EMPTY.get().clone(),
+            slean_data::lean_globals::lean::message::EMPTY.get().clone(),
+            slean_data::lean_globals::lean::data::options::EMPTY
+                .get()
+                .clone(),
         )
         .with_scopes(scopes)
         .with_max_rec_depth(max_rec_depth);
@@ -3415,7 +3431,7 @@ pub fn lean(
         let mut cmds: Vec<Syntax> = Vec::new();
         loop {
             let scope = lean_calls::init::data::list::basic_aux::head_bang(
-                lean_calls::lean::elab::command::scope::INST_INHABITED_SCOPE.get(),
+                slean_elab::lean_globals::lean::elab::command::scope::INST_INHABITED_SCOPE.get(),
                 cmd_state.scopes(),
             );
             let pmctx = ParserModuleContext::mk(
@@ -3530,7 +3546,9 @@ pub fn lean(
                     )
                 },
             );
-            let ext = c::LEAN_OUTPUT_EXT.get().clone();
+            let ext = crate::lean_globals::lean::elab::doc_string::builtin::LEAN_OUTPUT_EXT
+                .get()
+                .clone();
             let env = ds::get_env(m);
             use lean_types::lean::environment::EnvExtensionApi as _;
             let am = ext.async_mode().clone();
@@ -3551,7 +3569,9 @@ pub fn lean(
         if lean_containers::persistent_array::PersistentArrayExt::size(&trees) > 0 {
             let null = lean_calls::init::prelude::mk_null_node(LArray::from_vec(cmds));
             let hl = LeanBlock::mk(highlight::highlight_syntax(m, trees, null)?);
-            let inst = c::INST_TYPE_NAME_LEAN_BLOCK.get();
+            let inst =
+                crate::lean_globals::lean::elab::doc_string::builtin::INST_TYPE_NAME_LEAN_BLOCK
+                    .get();
             Ok(block_custom(
                 inst.data(),
                 hl.into_obj(),
@@ -3634,12 +3654,19 @@ fn cmd_log_info(
     tok: Option<Syntax>,
     msg: MessageData,
 ) -> R<Obj> {
-    use lean_calls::lean::elab::command as cmd;
     let (monad, log, ctx, opts) = (
-        cmd::INST_MONAD_COMMAND_ELAB_M.get().clone(),
-        cmd::INST_MONAD_LOG_COMMAND_ELAB_M.get().clone(),
-        cmd::INST_ADD_MESSAGE_CONTEXT_COMMAND_ELAB_M.get().clone(),
-        cmd::INST_MONAD_OPTIONS_COMMAND_ELAB_M.get().clone(),
+        slean_elab::lean_globals::lean::elab::command::INST_MONAD_COMMAND_ELAB_M
+            .get()
+            .clone(),
+        slean_elab::lean_globals::lean::elab::command::INST_MONAD_LOG_COMMAND_ELAB_M
+            .get()
+            .clone(),
+        slean_elab::lean_globals::lean::elab::command::INST_ADD_MESSAGE_CONTEXT_COMMAND_ELAB_M
+            .get()
+            .clone(),
+        slean_elab::lean_globals::lean::elab::command::INST_MONAD_OPTIONS_COMMAND_ELAB_M
+            .get()
+            .clone(),
     );
     let action = match tok {
         Some(tok) => slean_env::log::log_info_at(monad, log, ctx, opts, tok, msg),
@@ -3738,13 +3765,15 @@ fn validate_option_value(
             &LString::new("value is none"),
         );
         lean_calls::init::prelude::panic_core(
-            &lean_calls::lean::expr::INST_INHABITED_EXPR.get().clone(),
+            &slean_data::lean_globals::lean::expr::INST_INHABITED_EXPR
+                .get()
+                .clone(),
             msg,
         )
     });
     // `toMessageData found`: `.ofFormat (format found)` (`instToFormatDataValue`: strings quoted).
     let fmt = lean_obj::closure::Closure::cast_ref(
-        lean_calls::lean::data::format::INST_TO_FORMAT_DATA_VALUE
+        slean_data::lean_globals::lean::data::format::INST_TO_FORMAT_DATA_VALUE
             .get()
             .as_obj(),
     )
@@ -3773,7 +3802,7 @@ fn validate_option_value(
 /// extension's entries for `ns` activated (`modifyEnv` per extension, `MetaM`'s).
 fn activate_scoped(m: &mut DocM<'_>, ns: &Name) {
     let exts = lean_obj::monad::LeanRef::<LArray<Obj>>::new(
-        lean_calls::lean::scoped_env_extension::SCOPED_ENV_EXTENSIONS_REF
+        slean_env::lean_globals::lean::scoped_env_extension::SCOPED_ENV_EXTENSIONS_REF
             .get()
             .clone(),
     )

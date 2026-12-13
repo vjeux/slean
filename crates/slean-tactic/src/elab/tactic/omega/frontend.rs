@@ -244,7 +244,7 @@ pub fn succ_q(e: &Expr) -> Option<Expr> {
     }
     if calls::name_beq(decl_name, N_HADD.get()) && args.len() == 6 {
         let one = closed!({
-            let inst = lean_calls::lean::to_expr::INST_TO_EXPR_NAT.get();
+            let inst = slean_data::lean_globals::lean::to_expr::INST_TO_EXPR_NAT.get();
             Expr::from_obj(
                 Closure::from_obj(lean_types::lean::to_expr::ToExprApi::to_expr(inst).clone())
                     .apply1(Nat::small(1).into_obj()),
@@ -792,7 +792,7 @@ fn coeffs_to_expr(c: &List<Int>) -> Expr {
 }
 
 fn int_to_expr(i: &Int) -> Expr {
-    let inst = lean_calls::lean::to_expr::INST_TO_EXPR_INT.get();
+    let inst = slean_data::lean_globals::lean::to_expr::INST_TO_EXPR_INT.get();
     Expr::from_obj(
         Closure::from_obj(lean_types::lean::to_expr::ToExprApi::to_expr(inst).clone())
             .apply1(i.clone().into_obj()),
@@ -800,7 +800,7 @@ fn int_to_expr(i: &Int) -> Expr {
 }
 
 fn nat_to_expr(n: &Nat) -> Expr {
-    let inst = lean_calls::lean::to_expr::INST_TO_EXPR_NAT.get();
+    let inst = slean_data::lean_globals::lean::to_expr::INST_TO_EXPR_NAT.get();
     Expr::from_obj(
         Closure::from_obj(lean_types::lean::to_expr::ToExprApi::to_expr(inst).clone())
             .apply1(n.clone().into_obj()),
@@ -2075,8 +2075,8 @@ static META_PROBLEM_TRIVIAL: lean_obj::LeanLazy<
 > = lean_obj::LeanLazy::new(|| {
     use lean_types::lean::elab::tactic::omega::frontend::{MetaProblem, MetaProblemApi};
     let processed = lean_calls::lean_std::data::hash_set::basic::empty_with_capacity(
-        lean_calls::lean::expr::EXPR_INST_B_EQ.get(),
-        lean_calls::lean::expr::EXPR_INST_HASHABLE.get(),
+        slean_data::lean_globals::lean::expr::EXPR_INST_B_EQ.get(),
+        slean_data::lean_globals::lean::expr::EXPR_INST_HASHABLE.get(),
         &Nat::small(8),
     );
     MetaProblem::mk(problem_default(), List::nil(), List::nil(), processed)

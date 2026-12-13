@@ -2,7 +2,6 @@
 //! adapted to the ports' Rust types), and the small helpers Lean's code gets from `Expr`,
 //! `Name` and the containers.
 
-use lean_calls::lean::meta::basic as meta_basic;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::init::prelude::Name;
@@ -280,8 +279,12 @@ pub fn meta_instances() -> (
     lean_types::lean::metavar_context::MonadMCtx<Obj>,
 ) {
     (
-        meta_basic::INST_MONAD_META_M.get().clone(),
-        meta_basic::INST_MONAD_M_CTX_META_M.get().clone(),
+        slean_meta::lean_globals::lean::meta::basic::INST_MONAD_META_M
+            .get()
+            .clone(),
+        slean_meta::lean_globals::lean::meta::basic::INST_MONAD_M_CTX_META_M
+            .get()
+            .clone(),
     )
 }
 

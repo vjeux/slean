@@ -158,10 +158,12 @@ fn realize_value_unreachable<T>(line: u32, col: u32) -> MetaResult<T> {
             "PANIC at Lean.Meta.realizeValue Lean.Meta.Basic:{line}:{col}: unreachable code has been reached"
         )),
     );
-    Err(lc::exception::INST_INHABITED_EXCEPTION
-        .get()
-        .default()
-        .clone())
+    Err(
+        slean_env::lean_globals::lean::exception::INST_INHABITED_EXCEPTION
+            .get()
+            .default()
+            .clone(),
+    )
 }
 
 /// The Core context `realizeValue` and `realizeConst` hand to their realization:
@@ -174,7 +176,10 @@ fn realization_core_context(m: &MetaM<'_>) -> lean_types::lean::core_m::Context 
     let file_map = cold.file_map().clone();
     // `initHeartbeats := (← IO.getNumHeartbeats)`.
     let init_heartbeats = lean_calls::init::system::io::get_num_heartbeats();
-    let opts = lc::data::options::INST_INHABITED.get().default().clone();
+    let opts = slean_data::lean_globals::lean::data::options::INST_INHABITED
+        .get()
+        .default()
+        .clone();
     let cold = lean_types::lean::core_m::Cold::mk(
         file_name,
         file_map,
@@ -270,7 +275,7 @@ pub fn realize_value(
     };
     let Some(res) = lean_calls::init::dynamic::get_q_impl(
         &res,
-        lc::meta::basic::INST_TYPE_NAME_REALIZE_VALUE_RESULT.get(),
+        crate::lean_globals::lean::meta::basic::INST_TYPE_NAME_REALIZE_VALUE_RESULT.get(),
     )
     .get()
     .cloned() else {
@@ -391,7 +396,8 @@ pub fn realize_const(
             slean_env::core_m_ops::log_snapshot_task(m.inner_mut(), task)?;
             if let Some(res) = lean_calls::init::dynamic::get_q_impl(
                 &dyn_,
-                lc::meta::basic::INST_TYPE_NAME_REALIZE_CONSTANT_RESULT.get(),
+                crate::lean_globals::lean::meta::basic::INST_TYPE_NAME_REALIZE_CONSTANT_RESULT
+                    .get(),
             )
             .get()
             .cloned()
@@ -418,7 +424,7 @@ fn core_state_of(
     use lean_types::init::meta_types::{NameGenerator, NameGeneratorApi as _};
     use lean_types::lean::core_m::{DeclNameGenerator, DeclNameGeneratorApi as _, StateApi as _};
     let recorded_deps = slean_version::if_else_ge_4_36!({
-        lc::core_m::INST_INHABITED_RECORDED_DEPS_DEFAULT
+        slean_env::lean_globals::lean::core_m::INST_INHABITED_RECORDED_DEPS_DEFAULT
             .get()
             .clone()
             .into_obj()
@@ -435,13 +441,15 @@ fn core_state_of(
             Nat::small(1),
         ),
         DeclNameGenerator::mk(Name::anonymous(), Nat::small(1), lean_types::List::nil()),
-        lean_calls::lean::util::trace::INST_INHABITED_TRACE_STATE_DEFAULT
+        slean_data::lean_globals::lean::util::trace::INST_INHABITED_TRACE_STATE_DEFAULT
             .get()
             .clone(),
-        lc::core_m::INST_INHABITED_CACHE_DEFAULT.get().clone(),
+        slean_env::lean_globals::lean::core_m::INST_INHABITED_CACHE_DEFAULT
+            .get()
+            .clone(),
         recorded_deps,
-        lc::message::EMPTY.get().clone(),
-        lc::elab::info_tree::types::INST_INHABITED_INFO_STATE_DEFAULT
+        slean_data::lean_globals::lean::message::EMPTY.get().clone(),
+        slean_data::lean_globals::lean::elab::info_tree::types::INST_INHABITED_INFO_STATE_DEFAULT
             .get()
             .clone(),
         lean_obj::LArray::new(),
@@ -516,13 +524,22 @@ fn with_isolated_streams<T>(
 
 /// `addTraceAsMessages` (at CoreM: it only reads and writes the Core state).
 fn add_trace_as_messages(m: &mut MetaM<'_>) -> MetaResult<()> {
-    use lean_calls::lean::core_m as cm;
     let act = slean_data::util::trace::add_trace_as_messages(
-        cm::INST_MONAD_OPTIONS_CORE_M.get().clone(),
-        cm::INST_MONAD_CORE_M.get().clone(),
-        cm::INST_MONAD_REF_CORE_M.get().clone(),
-        cm::INST_MONAD_LOG_CORE_M.get().clone(),
-        cm::INST_MONAD_TRACE_CORE_M.get().clone(),
+        slean_env::lean_globals::lean::core_m::INST_MONAD_OPTIONS_CORE_M
+            .get()
+            .clone(),
+        slean_env::lean_globals::lean::core_m::INST_MONAD_CORE_M
+            .get()
+            .clone(),
+        slean_env::lean_globals::lean::core_m::INST_MONAD_REF_CORE_M
+            .get()
+            .clone(),
+        slean_env::lean_globals::lean::core_m::INST_MONAD_LOG_CORE_M
+            .get()
+            .clone(),
+        slean_env::lean_globals::lean::core_m::INST_MONAD_TRACE_CORE_M
+            .get()
+            .clone(),
     );
     Closure::from_obj(act)
         .call(m.inner_mut(), vec![])
@@ -546,10 +563,13 @@ fn run_realization(
                 vec![caps[0].clone()],
                 0,
                 |core, caps, _| {
-                    let mctx = lc::meta::basic::INST_INHABITED_CONTEXT_DEFAULT
+                    let mctx =
+                        crate::lean_globals::lean::meta::basic::INST_INHABITED_CONTEXT_DEFAULT
+                            .get()
+                            .clone();
+                    let mst = crate::lean_globals::lean::meta::basic::INST_INHABITED_STATE_DEFAULT
                         .get()
                         .clone();
-                    let mst = lc::meta::basic::INST_INHABITED_STATE_DEFAULT.get().clone();
                     crate::basic_misc::exports::meta_m_run_prime(core, caps[0].clone(), mctx, mst)
                         .map_err(Value::into_obj)
                 },
@@ -571,7 +591,7 @@ fn run_realization(
 
 fn stderr_as_messages(opts: &lean_types::lean::data::options::Options) -> bool {
     use lean_types::lean::data::options::OptionApi as _;
-    let o = lc::core_m::STDERR_AS_MESSAGES.get();
+    let o = slean_env::lean_globals::lean::core_m::STDERR_AS_MESSAGES.get();
     slean_data::data::options::get_bool(opts, o.name(), o.def_value().get())
 }
 
@@ -583,7 +603,7 @@ pub mod exports {
         use lean_types::lean::exception::ExceptionApi as _;
         lean_types::lean::exception::Exception::error(
             lean_types::init::prelude::Syntax::from_obj(Obj::boxed(0)),
-            lc::message::INST_INHABITED_MESSAGE_DATA_DEFAULT
+            slean_data::lean_globals::lean::message::INST_INHABITED_MESSAGE_DATA_DEFAULT
                 .get()
                 .clone(),
         )
@@ -661,7 +681,7 @@ pub mod exports {
             }
         };
         lean_calls::init::dynamic::mk_impl(
-            lc::meta::basic::INST_TYPE_NAME_REALIZE_VALUE_RESULT
+            crate::lean_globals::lean::meta::basic::INST_TYPE_NAME_REALIZE_VALUE_RESULT
                 .get()
                 .clone(),
             result,
@@ -784,7 +804,7 @@ pub mod exports {
         let desc = || lean_obj::LString::new("Lean.Meta.realizeConst.realizeAndReport");
         let mk_dyn = |r: RealizeConstantResult| {
             lean_calls::init::dynamic::mk_impl(
-                lc::meta::basic::INST_TYPE_NAME_REALIZE_CONSTANT_RESULT
+                crate::lean_globals::lean::meta::basic::INST_TYPE_NAME_REALIZE_CONSTANT_RESULT
                     .get()
                     .clone(),
                 r,

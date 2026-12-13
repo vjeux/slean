@@ -20,7 +20,7 @@ pub fn init_fn_dup_namespace() -> Result<(), IoError> {
 /// UnnecessarySeqFocus.lean's `builtin_initialize multigoalKindsRef : IO.Ref Lean.NameSet ←
 /// IO.mkRef {}`.
 pub fn init_fn_multigoal_kinds_ref() -> Result<Obj, IoError> {
-    let empty = lean_calls::lean::data::name_map::basic::NAME_SET_EMPTY
+    let empty = slean_data::lean_globals::lean::data::name_map::basic::NAME_SET_EMPTY
         .get()
         .clone()
         .into_obj();

@@ -652,7 +652,7 @@ fn keeping_cache(
     use lean_types::lean::meta::basic::StateApi as _;
     let saved = m.with_state(|s| s.cache().clone());
     if fresh {
-        let empty = lean_calls::lean::meta::basic::INST_INHABITED_CACHE_DEFAULT
+        let empty = crate::lean_globals::lean::meta::basic::INST_INHABITED_CACHE_DEFAULT
             .get()
             .clone();
         m.state().update(|s| s.with_cache(empty));
@@ -2055,7 +2055,7 @@ pub fn with_instances_type_check_note(
                     &e,
                     lean_types::init::meta_types::TransparencyMode::Implicit,
                 )?;
-                Ok(lean_calls::lean::message::NIL.get().clone())
+                Ok(slean_data::lean_globals::lean::message::NIL.get().clone())
             },
             |_, ex: Exception| {
                 let msg = slean_core::m!(
@@ -2081,12 +2081,12 @@ fn default_instances_state(
     env: &lean_types::lean::environment::LeanEnvironment,
 ) -> lean_types::lean::meta::instances::DefaultInstances {
     use lean_types::lean::environment::{EnvExtensionApi as _, PersistentEnvExtensionApi as _};
-    let ext_obj = lean_calls::lean::meta::instances::DEFAULT_INSTANCE_EXTENSION.get();
+    let ext_obj = crate::lean_globals::lean::meta::instances::DEFAULT_INSTANCE_EXTENSION.get();
     let ext =
         lean_types::lean::environment::PersistentEnvExtension::<Obj, Obj, Obj>::cast_ref(ext_obj);
     let am = ext.to_env_extension().async_mode().clone();
     lean_calls::lean::env_extension::get_state(
-        lean_calls::lean::meta::instances::INST_INHABITED_DEFAULT_INSTANCES
+        crate::lean_globals::lean::meta::instances::INST_INHABITED_DEFAULT_INSTANCES
             .get()
             .clone(),
         ext_obj,

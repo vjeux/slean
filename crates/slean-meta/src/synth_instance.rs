@@ -51,7 +51,7 @@ pub fn get_max_heartbeats(opts: &Options) -> Nat {
 /// callers move to it when its batch switches on.
 pub fn get_max_heartbeats_ported(opts: &Options) -> Nat {
     use lean_types::lean::data::options::OptionApi as _;
-    let opt = lean_calls::lean::meta::synth_instance::MAX_HEARTBEATS.get();
+    let opt = crate::lean_globals::lean::meta::synth_instance::MAX_HEARTBEATS.get();
     let v = match slean_core::rt::imports::options_find(opts, opt.name()).get() {
         Some(dv) => match dv.view() {
             DataValueView::OfNat { v } => v.clone(),
@@ -1678,7 +1678,6 @@ pub mod exports {
 pub mod cache {
     use super::*;
     use crate::basic::TransparencyMode;
-    use lean_calls::lean as lc;
     use lean_containers::{PersistentHashMapExt, PersistentHashSetExt};
     use lean_obj::closure::Closure;
     use lean_types::lean::meta::synth_instance::PreprocessResult;
@@ -1895,7 +1894,9 @@ pub mod cache {
             return Ok(true);
         }
         let mut s = slean_data::util::collect_fvars::collect_fvars(
-            lc::util::collect_f_vars::DEFAULT.get().clone(),
+            slean_data::lean_globals::lean::util::collect_f_vars::DEFAULT
+                .get()
+                .clone(),
             result.clone(),
         );
         let mut i = 0;
@@ -1951,7 +1952,7 @@ pub mod cache {
             (None, None) => true,
             (Some(x), Some(y)) => {
                 let beq = Closure::from_obj(
-                    lc::data::kv_map::INST_B_EQ_DATA_VALUE
+                    slean_data::lean_globals::lean::data::kv_map::INST_B_EQ_DATA_VALUE
                         .get()
                         .clone()
                         .into_obj(),
@@ -2033,7 +2034,7 @@ pub mod cache {
 
     /// `a == b` on options (`instBEqOptions`).
     fn same_options(a: &Options, b: &Options) -> bool {
-        let beq = Closure::from_obj(lc::data::options::INST_B_EQ.get().clone().into_obj());
+        let beq = Closure::from_obj(slean_data::lean_globals::lean::data::options::INST_B_EQ.get().clone().into_obj());
         beq.apply2(a.clone().into_obj(), b.clone().into_obj())
             .unbox()
             == Some(1)
@@ -2180,7 +2181,7 @@ pub mod cache {
             return Ok(());
         }
         let ids = slean_data::util::collect_fvars::collect_fvars(
-            lc::util::collect_f_vars::DEFAULT.get().clone(),
+            slean_data::lean_globals::lean::util::collect_f_vars::DEFAULT.get().clone(),
             e.clone(),
         );
         for id in ids.fvar_ids().iter() {

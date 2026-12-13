@@ -660,7 +660,7 @@ fn modify_env(
     meta(s).inner_mut().modify_env(f);
     meta(s).state().update(|ms| {
         ms.with_cache(
-            lean_calls::lean::meta::basic::INST_INHABITED_CACHE_DEFAULT
+            slean_meta::lean_globals::lean::meta::basic::INST_INHABITED_CACHE_DEFAULT
                 .get()
                 .clone(),
         )
@@ -690,7 +690,7 @@ fn with_tracking_zeta_delta<R>(
     let cache_saved = meta(s).with_state(|ms| ms.cache().clone());
     meta(s).state().update(|ms| {
         ms.with_cache(
-            lean_calls::lean::meta::basic::INST_INHABITED_CACHE_DEFAULT
+            slean_meta::lean_globals::lean::meta::basic::INST_INHABITED_CACHE_DEFAULT
                 .get()
                 .clone(),
         )

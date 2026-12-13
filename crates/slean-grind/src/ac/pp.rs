@@ -128,7 +128,7 @@ fn pp_struct_q(s: &Struct) -> Res<Option<MessageData>> {
 /// `pp? goal`: the AC diagnostics, one node per operator with content (alone, or under an
 /// `Operators` node).
 pub fn pp_q(_m: &mut MetaM<'_>, goal: &Goal) -> Res<Option<MessageData>> {
-    let ext = lean_calls::lean::meta::tactic::grind::ac::types::AC_EXT.get();
+    let ext = crate::lean_globals::lean::meta::tactic::grind::ac::types::AC_EXT.get();
     // `acExt.getStateCore goal`: `goal.sstates[ext.id]!`.
     let Some(st) = ext
         .id()

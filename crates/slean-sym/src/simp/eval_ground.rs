@@ -19,7 +19,6 @@ use crate::name;
 use crate::simp::simp_m::{Res, meta, mk_rfl_result_cd, sym};
 use crate::sym_m::{get_false_expr, get_true_expr, share};
 use lean_calls::init::data::bit_vec::basic as bv;
-use lean_calls::lean::expr::{EAGER_REFL_BOOL_FALSE, EAGER_REFL_BOOL_TRUE};
 use lean_obj::{Int, LString, Nat};
 use lean_types::init::prelude::{BitVec, Name};
 use lean_types::lean::expr::{Expr, ExprView, LiteralView};
@@ -474,9 +473,13 @@ fn pred_step(
         h = Expr::app(h, n.clone());
     }
     let refl_b = if r {
-        EAGER_REFL_BOOL_TRUE.get().clone()
+        slean_data::lean_globals::lean::expr::EAGER_REFL_BOOL_TRUE
+            .get()
+            .clone()
     } else {
-        EAGER_REFL_BOOL_FALSE.get().clone()
+        slean_data::lean_globals::lean::expr::EAGER_REFL_BOOL_FALSE
+            .get()
+            .clone()
     };
     let h = Expr::app(Expr::app(Expr::app(h, a.clone()), b.clone()), refl_b);
     let e = if r {
@@ -719,9 +722,13 @@ fn eval_beq(d: &mut SimpM<'_>, alpha: &Expr, a: &Expr, b: &Expr, ne: bool) -> Re
 fn bool_step(d: &mut SimpM<'_>, r: bool) -> Res<SResult> {
     let e = share(sym(d), to_expr(&Val::Bool(r)))?;
     let h = if r {
-        EAGER_REFL_BOOL_TRUE.get().clone()
+        slean_data::lean_globals::lean::expr::EAGER_REFL_BOOL_TRUE
+            .get()
+            .clone()
     } else {
-        EAGER_REFL_BOOL_FALSE.get().clone()
+        slean_data::lean_globals::lean::expr::EAGER_REFL_BOOL_FALSE
+            .get()
+            .clone()
     };
     Ok(done(e, h))
 }

@@ -6,7 +6,6 @@ use crate::lcnf::basic::{
     code_update_jmp, code_update_let, code_update_return, code_update_unreach,
     let_value_update_args, let_value_update_fvar, let_value_update_proj, map_mono_m,
 };
-use lean_calls::lean::compiler::lcnf::types::ERASED_EXPR;
 use lean_containers::hash_map::HashMapExt;
 use lean_obj::{LArray, Nat};
 use lean_types::init::prelude::Name;
@@ -69,7 +68,9 @@ pub(crate) fn norm_expr_go(s: &FVarSubst, e: &Expr, translator: bool) -> Expr {
                         norm_expr_go(s, expr, translator)
                     }
                 }
-                ArgView::Erased => ERASED_EXPR.get().clone(),
+                ArgView::Erased => crate::lean_globals::lean::compiler::lcnf::types::ERASED_EXPR
+                    .get()
+                    .clone(),
             },
             None => e.clone(),
         },

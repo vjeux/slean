@@ -170,7 +170,9 @@ pub fn eval_impossible(
     let rest_goals = get_unsolved_goals(t);
     let neg_mvar = slean_meta::meta_basic::mk_fresh_expr_mvar_at(
         meta(t),
-        lean_calls::lean::local_context::EMPTY.get().clone(),
+        slean_data::lean_globals::lean::local_context::EMPTY
+            .get()
+            .clone(),
         LArray::new(),
         neg_type.clone(),
         lean_types::lean::metavar_context::MetavarKind::SyntheticOpaque as u8,

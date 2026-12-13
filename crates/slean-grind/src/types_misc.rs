@@ -476,7 +476,7 @@ pub fn methods_ref_to_methods(
 pub fn empty_sc() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         lean_calls::init::share_common::mk_state_impl(
-            lean_calls::lean::util::share_common::OBJECT_FACTORY
+            slean_data::lean_globals::lean::util::share_common::OBJECT_FACTORY
                 .get()
                 .clone(),
         )

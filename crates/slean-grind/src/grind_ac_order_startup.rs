@@ -74,7 +74,7 @@ fn ext_of(e: &Obj) -> &lean_types::lean::meta::tactic::grind::types::SolverExten
 pub fn init_fn_ac_set_methods() -> IoResult {
     crate::types_solvers::solver_extension_set_methods(
         ext_of(
-            lean_calls::lean::meta::tactic::grind::ac::types::AC_EXT
+            crate::lean_globals::lean::meta::tactic::grind::ac::types::AC_EXT
                 .get()
                 .as_obj(),
         ),
@@ -95,7 +95,7 @@ pub fn init_fn_order_set_methods() -> IoResult {
     let ret_false = order_return_bool(Obj::boxed(0)).into_obj();
     crate::types_solvers::solver_extension_set_methods(
         ext_of(
-            lean_calls::lean::meta::tactic::grind::order::types::ORDER_EXT
+            crate::lean_globals::lean::meta::tactic::grind::order::types::ORDER_EXT
                 .get()
                 .as_obj(),
         ),

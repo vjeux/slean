@@ -12,8 +12,6 @@ use crate::calls;
 use crate::meta::tactic::util::{throw_error, throw_tactic_ex};
 use crate::names;
 use crate::runtime::{TacticOps, TacticResult};
-use lean_calls::lean::elab::exception::ABORT_TACTIC_EXCEPTION_ID;
-use lean_calls::lean::elab::tactic::basic as basic_calls;
 use lean_obj::{LArray, LeanStatic, Nat};
 use lean_types::List;
 use lean_types::containers::ListView;
@@ -101,7 +99,9 @@ pub fn throw_no_goals_to_be_solved<T>(t: &mut TacticM<'_>) -> TacticResult<T> {
 /// `throwAbortTactic`: the internal exception `done` and friends end with.
 pub fn throw_abort_tactic<T>() -> TacticResult<T> {
     Err(Exception::internal(
-        ABORT_TACTIC_EXCEPTION_ID.get().clone(),
+        slean_elab::lean_globals::lean::elab::exception::ABORT_TACTIC_EXCEPTION_ID
+            .get()
+            .clone(),
         KVMap::mk(List::nil()),
     ))
 }
@@ -430,7 +430,7 @@ pub fn mk_initial_tactic_info(t: &mut TacticM<'_>, stx: &Syntax) -> lean_obj::Ob
 /// `isAbortTacticException ex`.
 fn is_abort_tactic_exception(ex: &Exception) -> bool {
     use lean_types::lean::exception::ExceptionView;
-    matches!(ex.view(), ExceptionView::Internal { id, .. } if { use lean_types::lean::internal_exception_id::InternalExceptionIdApi; calls::nat_to_usize(id.idx()) == calls::nat_to_usize(ABORT_TACTIC_EXCEPTION_ID.get().idx()) })
+    matches!(ex.view(), ExceptionView::Internal { id, .. } if { use lean_types::lean::internal_exception_id::InternalExceptionIdApi; calls::nat_to_usize(id.idx()) == calls::nat_to_usize(slean_elab::lean_globals::lean::elab::exception::ABORT_TACTIC_EXCEPTION_ID.get().idx()) })
 }
 
 /// `Tactic.run mvarId x`: runs `x` on the single goal `mvarId` (in its context, with no pending
@@ -745,7 +745,8 @@ fn eval_tactic_body(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
                             |r, msg| {
                                 log_lint_if(
                                     t,
-                                    lean_calls::lean::elab::deprecated_syntax::SYNTAX.get(),
+                                    slean_elab::lean_globals::lean::elab::deprecated_syntax::SYNTAX
+                                        .get(),
                                     r,
                                     msg,
                                 )
@@ -754,12 +755,12 @@ fn eval_tactic_body(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
                     }
                     let env = meta(t).env();
                     let eval_fns = slean_env::keyed_decls_attribute::get_entries(
-                        basic_calls::TACTIC_ELAB_ATTRIBUTE.get(),
+                        crate::lean_globals::lean::elab::tactic::basic::TACTIC_ELAB_ATTRIBUTE.get(),
                         env.clone(),
                         &kind,
                     );
                     let macros = slean_env::keyed_decls_attribute::get_entries(
-                        lean_calls::lean::elab::util::MACRO_ATTRIBUTE.get(),
+                        slean_elab::lean_globals::lean::elab::util::MACRO_ATTRIBUTE.get(),
                         env,
                         &kind,
                     );
@@ -865,7 +866,7 @@ pub fn handle_ex(
     use lean_types::lean::internal_exception_id::InternalExceptionIdApi;
     let _ = stx;
     let no_fallback = slean_env::attributes::has_tag(
-        basic_calls::NO_FALLBACK_ATTR.get(),
+        crate::lean_globals::lean::elab::tactic::basic::NO_FALLBACK_ATTR.get(),
         meta(t).env(),
         decl_name.clone(),
     );
@@ -885,16 +886,20 @@ pub fn handle_ex(
         }
         ExceptionView::Internal { id, .. } => {
             let id = calls::nat_to_usize(id.idx());
-            if id
+            if id == calls::nat_to_usize(
+                slean_elab::lean_globals::lean::elab::exception::UNSUPPORTED_SYNTAX_EXCEPTION_ID
+                    .get()
+                    .idx(),
+            ) {
+                t.restore(s, true)?;
+                k(t, failures)
+            } else if id
                 == calls::nat_to_usize(
-                    lean_calls::lean::elab::exception::UNSUPPORTED_SYNTAX_EXCEPTION_ID
+                    slean_elab::lean_globals::lean::elab::exception::ABORT_TACTIC_EXCEPTION_ID
                         .get()
                         .idx(),
                 )
             {
-                t.restore(s, true)?;
-                k(t, failures)
-            } else if id == calls::nat_to_usize(ABORT_TACTIC_EXCEPTION_ID.get().idx()) {
                 if no_fallback {
                     return Err(ex);
                 }
@@ -976,7 +981,9 @@ fn expand_eval_snapshot() -> lean_types::lean::language::basic::Snapshot {
         lean_calls::init::data::to_string::name::to_string(N_EXPAND_EVAL_DECL.get().clone(), true);
     Snapshot::mk(
         desc,
-        lean_calls::lean::language::basic::EMPTY.get().clone(),
+        slean_elab::lean_globals::lean::language::basic::EMPTY
+            .get()
+            .clone(),
         lean_types::Option::none(),
         TraceState::mk(0, lean_calls::lean::data::persistent_array::empty()),
         false,
@@ -992,7 +999,7 @@ fn promise_result_d(
 ) -> lean_obj::Obj {
     use lean_obj::Value;
     let dflt =
-        lean_calls::lean::elab::term::term_elab_m::INST_INHABITED_TACTIC_PARSED_SNAPSHOT_DEFAULT
+        slean_elab::lean_globals::lean::elab::term::term_elab_m::INST_INHABITED_TACTIC_PARSED_SNAPSHOT_DEFAULT
             .get()
             .clone();
     let f = lean_obj::closure::Closure::from_fn_with(vec![dflt.into_obj()], 1, |c, mut args| {
@@ -1135,7 +1142,7 @@ fn expand_eval_incremental(
         finished,
     );
     let transform = lean_types::lean::language::basic::SnapshotTreeTransform::from_obj(
-        lean_calls::lean::language::basic::INST_INHABITED_SNAPSHOT_TREE_TRANSFORM_DEFAULT
+        slean_elab::lean_globals::lean::language::basic::INST_INHABITED_SNAPSHOT_TREE_TRANSFORM_DEFAULT
             .get()
             .clone()
             .into_obj(),
@@ -1710,7 +1717,7 @@ pub mod exports {
         use lean_types::lean::exception::ExceptionApi;
         let ex = Exception::error(
             Syntax::from_obj(Obj::boxed(0)),
-            lean_calls::lean::message::INST_INHABITED_MESSAGE_DATA_DEFAULT
+            slean_data::lean_globals::lean::message::INST_INHABITED_MESSAGE_DATA_DEFAULT
                 .get()
                 .clone(),
         );
@@ -2269,7 +2276,7 @@ fn is_incremental_elab(t: &mut TacticM<'_>, decl: &Name) -> bool {
     let builtin = lean_obj::monad::LeanRef::<
         lean_types::lean_std::data::tree_set::basic::TreeSet<Name>,
     >::new(
-        lean_calls::lean::elab::term::BUILTIN_INCREMENTAL_ELABS
+        slean_elab::lean_globals::lean::elab::term::BUILTIN_INCREMENTAL_ELABS
             .get()
             .clone(),
     )
@@ -2280,7 +2287,7 @@ fn is_incremental_elab(t: &mut TacticM<'_>, decl: &Name) -> bool {
     }
     let env = slean_core::rt::core_m::CoreOps::env(meta(t).inner());
     slean_env::attributes::has_tag(
-        lean_calls::lean::elab::term::INCREMENTAL_ATTR.get(),
+        slean_elab::lean_globals::lean::elab::term::INCREMENTAL_ATTR.get(),
         env,
         decl.clone(),
     )
@@ -2297,7 +2304,7 @@ pub fn add_macro_stack(
     use lean_types::lean::elab::util::MacroStackElemApi as _;
     use lean_types::lean::message::MessageDataApi as _;
     use slean_core::rt::message::{indent_d, of_format, of_syntax, of_text};
-    let opt = lean_calls::lean::elab::util::MACRO_STACK.get();
+    let opt = slean_elab::lean_globals::lean::elab::util::MACRO_STACK.get();
     if !slean_core::rt::options::get_bool(opts, opt.name(), opt.def_value().get()) {
         return msg;
     }
@@ -2401,7 +2408,7 @@ pub fn reset_meta_cache_if_env_changed(
     use lean_types::lean::meta::basic::StateApi as _;
     let after = slean_core::rt::core_m::CoreOps::env(t.inner().inner().inner());
     if !lean_obj::Value::as_obj(&after).ptr_eq(lean_obj::Value::as_obj(before)) {
-        let cache = lean_calls::lean::meta::basic::INST_INHABITED_CACHE_DEFAULT
+        let cache = slean_meta::lean_globals::lean::meta::basic::INST_INHABITED_CACHE_DEFAULT
             .get()
             .clone();
         meta(t).state().update(|s| s.with_cache(cache));
@@ -2422,7 +2429,7 @@ mod tactic_m_monad_paps {
 pub fn inst_monad_tactic_m() -> lean_types::init::prelude::Monad<lean_obj::Obj> {
     use lean_obj::Value as _;
     use lean_types::init::prelude::{Applicative, ApplicativeApi as _, Monad, MonadApi as _};
-    let term = lean_calls::lean::elab::term::term_elab_m::INST_MONAD_TERM_ELAB_M
+    let term = slean_elab::lean_globals::lean::elab::term::term_elab_m::INST_MONAD_TERM_ELAB_M
         .get()
         .clone();
     let inner = lean_calls::init::control::state_ref::inst_monad(term);

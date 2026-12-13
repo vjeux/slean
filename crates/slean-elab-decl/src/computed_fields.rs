@@ -427,7 +427,7 @@ pub fn override_cases_on(m: &mut ComputedFieldsM<'_>) -> R<()> {
     let value = mm.with_ctx(&tctx, move |mm| -> R<Expr> {
         let default_expr = || {
             use lean_types::init::prelude::InhabitedApi;
-            lean_calls::lean::expr::INST_INHABITED_EXPR
+            slean_data::lean_globals::lean::expr::INST_INHABITED_EXPR
                 .get()
                 .default()
                 .clone()
@@ -830,7 +830,7 @@ pub fn set_computed_fields(
         for n in names.iter() {
             let env = m.inner().env();
             if !slean_env::attributes::has_tag(
-                lean_calls::lean::elab::computed_fields::COMPUTED_FIELD_ATTR.get(),
+                crate::lean_globals::lean::elab::computed_fields::COMPUTED_FIELD_ATTR.get(),
                 env,
                 n.clone(),
             ) {

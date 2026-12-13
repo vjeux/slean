@@ -219,12 +219,12 @@ type AttrMap = lean_types::lean_std::data::hash_map::basic::HashMap<
 /// `attributeExtension.getState env`'s map.
 fn attribute_map(env: &LeanEnvironment) -> AttrMap {
     use lean_types::lean::attributes::{AttributeExtensionState, AttributeExtensionStateApi};
-    let ext = lean_calls::lean::attributes::ATTRIBUTE_EXTENSION.get();
+    let ext = crate::lean_globals::lean::attributes::ATTRIBUTE_EXTENSION.get();
     let ext = Ext::cast_ref(ext.as_obj());
     let mode = ext.to_env_extension().async_mode().clone();
     let s = crate::environment::persistent_state_ref(
         || {
-            lean_calls::lean::attributes::INST_INHABITED_ATTRIBUTE_EXTENSION_STATE_DEFAULT
+            crate::lean_globals::lean::attributes::INST_INHABITED_ATTRIBUTE_EXTENSION_STATE_DEFAULT
                 .get()
                 .clone()
                 .into_obj()
@@ -476,7 +476,7 @@ pub fn get_num_builtin_attributes_impl()
 -> Result<lean_obj::Nat, lean_types::init::system::io_error::Error> {
     use lean_containers::HashMapExt;
     let r = lean_obj::monad::LeanRef::new(
-        lean_calls::lean::attributes::ATTRIBUTE_MAP_REF
+        crate::lean_globals::lean::attributes::ATTRIBUTE_MAP_REF
             .get()
             .clone(),
     )
@@ -493,18 +493,18 @@ pub fn update_env_attributes_impl(
     use lean_containers::HashMapExt;
     use lean_types::lean::attributes::{AttributeExtensionState, AttributeExtensionStateApi};
     let r = lean_obj::monad::LeanRef::new(
-        lean_calls::lean::attributes::ATTRIBUTE_MAP_REF
+        crate::lean_globals::lean::attributes::ATTRIBUTE_MAP_REF
             .get()
             .clone(),
     )
     .expect("attributeMapRef: an IO.Ref");
     let map = AttrMap::from_obj(r.get());
-    let ext = lean_calls::lean::attributes::ATTRIBUTE_EXTENSION.get();
+    let ext = crate::lean_globals::lean::attributes::ATTRIBUTE_EXTENSION.get();
     let ext = Ext::cast_ref(ext.as_obj());
     let mode = ext.to_env_extension().async_mode().clone();
     let s = AttributeExtensionState::from_obj(crate::environment::persistent_state_ref(
         || {
-            lean_calls::lean::attributes::INST_INHABITED_ATTRIBUTE_EXTENSION_STATE_DEFAULT
+            crate::lean_globals::lean::attributes::INST_INHABITED_ATTRIBUTE_EXTENSION_STATE_DEFAULT
                 .get()
                 .clone()
                 .into_obj()
@@ -555,7 +555,7 @@ pub fn mk_attribute_impl_of_entry(
     use lean_types::lean::attributes::{AttributeExtensionOLeanEntryApi, AttributeImpl};
     type Table = lean_types::lean_std::data::hash_map::basic::HashMap<Name, Obj>;
     let r = lean_obj::monad::LeanRef::new(
-        lean_calls::lean::attributes::ATTRIBUTE_IMPL_BUILDER_TABLE_REF
+        crate::lean_globals::lean::attributes::ATTRIBUTE_IMPL_BUILDER_TABLE_REF
             .get()
             .clone(),
     )
@@ -698,7 +698,7 @@ pub fn register_builtin_attribute(
     use lean_containers::HashMapExt;
     use lean_types::lean::attributes::{AttributeImplApi, AttributeImplCoreApi};
     let r = lean_obj::monad::LeanRef::new(
-        lean_calls::lean::attributes::ATTRIBUTE_MAP_REF
+        crate::lean_globals::lean::attributes::ATTRIBUTE_MAP_REF
             .get()
             .clone(),
     )
@@ -729,7 +729,7 @@ pub fn register_attribute_impl_builder(
     use lean_containers::HashMapExt;
     type Table = lean_types::lean_std::data::hash_map::basic::HashMap<Name, Obj>;
     let r = lean_obj::monad::LeanRef::new(
-        lean_calls::lean::attributes::ATTRIBUTE_IMPL_BUILDER_TABLE_REF
+        crate::lean_globals::lean::attributes::ATTRIBUTE_IMPL_BUILDER_TABLE_REF
             .get()
             .clone(),
     )
@@ -794,7 +794,7 @@ pub(crate) fn core_throw_error<T>(m: &mut lean_types::monad::CoreM<'_>, msg: Md)
     use lean_types::lean::exception::{Exception, ExceptionApi};
     let r = m.ctx().r#ref().clone();
     let act = lean_obj::closure::Closure::cast_ref(
-        lean_calls::lean::core_m::INST_ADD_MESSAGE_CONTEXT_CORE_M
+        crate::lean_globals::lean::core_m::INST_ADD_MESSAGE_CONTEXT_CORE_M
             .get()
             .as_obj(),
     )
@@ -1111,7 +1111,7 @@ pub fn register_tag_attribute(
     };
     use lean_types::lean::environment::{
         PersistentEnvExtensionDescr, PersistentEnvExtensionDescrApi,
-        PersistentEnvExtensionDescrCore, PersistentEnvExtensionDescrCoreApi,
+        PersistentEnvExtensionDescrCoreApi,
     };
     let empty = || TagSet::empty().into_obj();
     let core = lean_types::compat::persistent_env_ext_descr_core_mk::<Obj, Obj, Obj>(
@@ -1276,7 +1276,7 @@ pub fn register_parametric_attribute_ext(
 ) -> Result<ParamExt, lean_types::init::system::io_error::Error> {
     use lean_types::lean::environment::{
         AsyncMode, PersistentEnvExtensionDescr, PersistentEnvExtensionDescrApi,
-        PersistentEnvExtensionDescrCore, PersistentEnvExtensionDescrCoreApi,
+        PersistentEnvExtensionDescrCoreApi,
     };
     let empty = || RPAE_EMPTY_STATE.get().clone();
     let core = lean_types::compat::persistent_env_ext_descr_core_mk::<Obj, Obj, Obj>(
@@ -1606,7 +1606,7 @@ pub fn register_enum_attributes(
     };
     use lean_types::lean::environment::{
         AsyncMode, PersistentEnvExtensionDescr, PersistentEnvExtensionDescrApi,
-        PersistentEnvExtensionDescrCore, PersistentEnvExtensionDescrCoreApi,
+        PersistentEnvExtensionDescrCoreApi,
     };
     let empty = || ParamMap::empty().into_obj();
     let core = lean_types::compat::persistent_env_ext_descr_core_mk::<Obj, Obj, Obj>(
@@ -1669,7 +1669,7 @@ pub fn get_builtin_attribute_impl(
 {
     use lean_containers::HashMapExt;
     let r = lean_obj::monad::LeanRef::new(
-        lean_calls::lean::attributes::ATTRIBUTE_MAP_REF
+        crate::lean_globals::lean::attributes::ATTRIBUTE_MAP_REF
             .get()
             .clone(),
     )
@@ -1785,7 +1785,7 @@ pub fn register_attribute_of_builder(
             )),
         ));
     }
-    let ext = lean_calls::lean::attributes::ATTRIBUTE_EXTENSION.get();
+    let ext = crate::lean_globals::lean::attributes::ATTRIBUTE_EXTENSION.get();
     let pext = lean_types::lean::environment::PersistentEnvExtension::<Obj, Obj, Obj>::cast_ref(
         ext.as_obj(),
     )
@@ -1819,7 +1819,7 @@ pub mod rest_entries {
     }
     fn attr_map() -> AttrMap {
         let r = lean_obj::monad::LeanRef::new(
-            lean_calls::lean::attributes::ATTRIBUTE_MAP_REF
+            crate::lean_globals::lean::attributes::ATTRIBUTE_MAP_REF
                 .get()
                 .clone(),
         )
@@ -1883,7 +1883,7 @@ pub mod rest_entries {
                 slean_data::vocab::message::message_of_name(p.clone()),
                 s("`"),
             ]),
-            None => lean_calls::lean::message::NIL.get().clone(),
+            None => slean_data::lean_globals::lean::message::NIL.get().clone(),
         };
         let msg = comp(vec![
             s("Cannot add attribute `["),
@@ -2016,7 +2016,7 @@ pub fn attribute_extension_add_imported(
         AttributeImplCoreApi as _,
     };
     let r = lean_obj::monad::LeanRef::new(
-        lean_calls::lean::attributes::ATTRIBUTE_MAP_REF
+        crate::lean_globals::lean::attributes::ATTRIBUTE_MAP_REF
             .get()
             .clone(),
     )

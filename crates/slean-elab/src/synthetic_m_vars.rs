@@ -211,13 +211,14 @@ pub(crate) mod typed {
         env: &lean_types::lean::environment::LeanEnvironment,
     ) -> lean_types::lean::meta::instances::DefaultInstances {
         use lean_types::lean::environment::{EnvExtensionApi as _, PersistentEnvExtensionApi as _};
-        let ext_obj = lean_calls::lean::meta::instances::DEFAULT_INSTANCE_EXTENSION.get();
+        let ext_obj =
+            slean_meta::lean_globals::lean::meta::instances::DEFAULT_INSTANCE_EXTENSION.get();
         let ext = lean_types::lean::environment::PersistentEnvExtension::<Obj, Obj, Obj>::cast_ref(
             ext_obj,
         );
         let am = ext.to_env_extension().async_mode().clone();
         lean_calls::lean::env_extension::get_state(
-            lean_calls::lean::meta::instances::INST_INHABITED_DEFAULT_INSTANCES
+            slean_meta::lean_globals::lean::meta::instances::INST_INHABITED_DEFAULT_INSTANCES
                 .get()
                 .clone(),
             ext_obj,
@@ -1558,7 +1559,7 @@ pub fn resume_postponed(
                 Err(ex) => match ex.view() {
                     ExceptionView::Internal { id, .. } => {
                         if id.as_obj().unbox()
-                            == lean_calls::lean::elab::exception::POSTPONE_EXCEPTION_ID
+                            == crate::lean_globals::lean::elab::exception::POSTPONE_EXCEPTION_ID
                                 .get()
                                 .as_obj()
                                 .unbox()
@@ -1835,7 +1836,7 @@ fn run_tactic_core(
     let is_no_longer_exporting = was_exporting
         && {
             let opts = slean_env::core_m_ops::checked_options(m.inner().inner().ctx());
-            let decl = lean_calls::lean::elab::synthetic_m_vars::PROOFS_IN_PUBLIC.get();
+            let decl = crate::lean_globals::lean::elab::synthetic_m_vars::PROOFS_IN_PUBLIC.get();
             !crate::options::get_bool_option(&opts, decl.name(), decl.def_value().get())
         }
         && {

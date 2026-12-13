@@ -73,7 +73,7 @@ pub fn add_sym_simp_decl(
 
 /// `getSymSimpTheorems`: the default set's theorems (`symSimpExtension.getTheorems`).
 pub fn get_sym_simp_theorems(m: &mut slean_core::rt::core_m::CoreM<'_>) -> Res<Theorems> {
-    let ext = lean_calls::lean::meta::sym::simp::attr::SYM_SIMP_EXTENSION
+    let ext = crate::lean_globals::lean::meta::sym::simp::attr::SYM_SIMP_EXTENSION
         .get()
         .clone();
     crate::simp::theorems::sym_simp_extension_get_theorems(m, &ext)
@@ -120,10 +120,10 @@ fn run_meta<T>(
     f: impl FnOnce(&mut MetaM<'_>) -> Res<T>,
 ) -> Res<T> {
     use lean_obj::monad::MonadHandle as _;
-    let ctx = lean_calls::lean::meta::basic::INST_INHABITED_CONTEXT_DEFAULT
+    let ctx = slean_meta::lean_globals::lean::meta::basic::INST_INHABITED_CONTEXT_DEFAULT
         .get()
         .clone();
-    let st = lean_calls::lean::meta::basic::INST_INHABITED_STATE_DEFAULT
+    let st = slean_meta::lean_globals::lean::meta::basic::INST_INHABITED_STATE_DEFAULT
         .get()
         .clone();
     let (r, _) = lean_obj::monad::Layer::run(&ctx, st, core.reborrow(), |m2| f(&mut m2.reborrow()));
@@ -214,7 +214,7 @@ pub fn register_sym_simp_attr(
         Obj,
         lean_types::lean_std::data::hash_map::basic::HashMap<Name, Obj>,
     >::cast_ref(
-        lean_calls::lean::meta::sym::simp::theorems::SYM_SIMP_EXTENSION_MAP_REF.get()
+        crate::lean_globals::lean::meta::sym::simp::theorems::SYM_SIMP_EXTENSION_MAP_REF.get(),
     );
     let map = lean_calls::init::system::st::r_ref_take(cell);
     let _ = lean_calls::init::system::st::r_ref_put_(cell, map.insert(attr_name, ext.clone()));

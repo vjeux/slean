@@ -249,7 +249,13 @@ pub fn elab_state_ref_t(
     ) {
         m_stx = arg(&m_stx, 1);
     }
-    let one = || slean_data::vocab::expr::mk_sort(lean_calls::lean::level::LEVEL_ONE.get().clone());
+    let one = || {
+        slean_data::vocab::expr::mk_sort(
+            slean_data::lean_globals::lean::level::LEVEL_ONE
+                .get()
+                .clone(),
+        )
+    };
     let arrow = slean_env::core_m_ops::mk_arrow(m.inner_mut().inner_mut(), one(), one())?;
     let mon = elab_term(m, m_stx, LOption::some(arrow), true, true)?;
     let omega = slean_meta::meta_basic::exports::mk_fresh_expr_mvar(

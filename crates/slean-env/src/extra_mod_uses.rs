@@ -25,7 +25,7 @@ pub fn get_indirect_mod_uses(
 ) -> LArray<lean_types::lean::extra_mod_uses::IndirectModUse> {
     LArray::from_obj(
         module_entries(
-            lean_calls::lean::extra_mod_uses::INDIRECT_MOD_USE_EXT.get(),
+            crate::lean_globals::lean::extra_mod_uses::INDIRECT_MOD_USE_EXT.get(),
             env,
             mod_idx,
         )
@@ -39,7 +39,7 @@ pub fn get_extra_mod_uses(
 ) -> LArray<lean_types::lean::extra_mod_uses::ExtraModUse> {
     LArray::from_obj(
         module_entries(
-            lean_calls::lean::extra_mod_uses::EXTRA_MOD_USES.get(),
+            crate::lean_globals::lean::extra_mod_uses::EXTRA_MOD_USES.get(),
             env,
             mod_idx,
         )
@@ -49,7 +49,7 @@ pub fn get_extra_mod_uses(
 /// `isExtraRevModUse env modIdx`: the module recorded a reverse use of itself.
 pub fn is_extra_rev_mod_use(env: &LeanEnvironment, mod_idx: &Nat) -> bool {
     !module_entries(
-        lean_calls::lean::extra_mod_uses::IS_EXTRA_REV_MOD_USE_EXT.get(),
+        crate::lean_globals::lean::extra_mod_uses::IS_EXTRA_REV_MOD_USE_EXT.get(),
         env,
         mod_idx,
     )
@@ -163,7 +163,7 @@ pub fn record_extra_mod_use_core_in(
 ) -> CoreResult<()> {
     let env = m.host_env();
     let entry = ExtraModUse::mk(module.clone(), env.is_exporting(), is_meta);
-    let ext = lean_calls::lean::extra_mod_uses::EXTRA_MOD_USES
+    let ext = crate::lean_globals::lean::extra_mod_uses::EXTRA_MOD_USES
         .get()
         .clone();
     // spec 030 FR3: the check reads the one use, not the whole set (keyed by the use's content),
@@ -295,7 +295,7 @@ pub fn record_extra_mod_use_from_decl_in(
     use lean_containers::HashMapExt;
     type Indirect = lean_types::lean_std::data::hash_map::basic::HashMap<Name, LArray<Nat>>;
     let indirect = Indirect::from_obj(simple_state_local(
-        lean_calls::lean::extra_mod_uses::INDIRECT_MOD_USE_EXT.get(),
+        crate::lean_globals::lean::extra_mod_uses::INDIRECT_MOD_USE_EXT.get(),
         &env,
         EMPTY_MAP.get().clone(),
     ));
@@ -309,7 +309,7 @@ pub fn record_extra_mod_use_from_decl_in(
                 let d = lean_types::init::prelude::Inhabited::<
                     lean_types::lean::environment::EffectiveImport,
                 >::from_obj(
-                    lean_calls::lean::environment::INST_INHABITED_EFFECTIVE_IMPORT_DEFAULT
+                    crate::lean_globals::lean::environment::INST_INHABITED_EFFECTIVE_IMPORT_DEFAULT
                         .get()
                         .clone()
                         .into_obj(),
@@ -453,7 +453,7 @@ pub fn record_indirect_mod_use(
             LString::from_obj(c[N_INSTS].clone()),
             Name::from_obj(c[N_INSTS + 1].clone()),
         );
-        let ext = lean_calls::lean::extra_mod_uses::INDIRECT_MOD_USE_EXT
+        let ext = crate::lean_globals::lean::extra_mod_uses::INDIRECT_MOD_USE_EXT
             .get()
             .clone();
         let entries = crate::env_extension::simple_get_entries(
@@ -508,7 +508,7 @@ fn record_extra_mod_use_core_m(c: &[Obj], module: Name, is_meta: bool, hint: Nam
         // `if !(extraModUses.getState (asyncMode := .local) (← getEnv)).contains entry`
         Dict::of(&c[I_MONAD]).bind_with(get_env_m(c), caps, |c, env| {
             let entry = ExtraModUse::from_obj(c[N_INSTS + 3].clone());
-            let ext = lean_calls::lean::extra_mod_uses::EXTRA_MOD_USES
+            let ext = crate::lean_globals::lean::extra_mod_uses::EXTRA_MOD_USES
                 .get()
                 .clone();
             let state = simple_state_local(
@@ -623,7 +623,7 @@ pub fn record_extra_mod_use_from_decl_m(
         use lean_containers::HashMapExt;
         type Indirect = lean_types::lean_std::data::hash_map::basic::HashMap<Name, LArray<Nat>>;
         let indirect = Indirect::from_obj(simple_state_local(
-            lean_calls::lean::extra_mod_uses::INDIRECT_MOD_USE_EXT.get(),
+            crate::lean_globals::lean::extra_mod_uses::INDIRECT_MOD_USE_EXT.get(),
             &env,
             EMPTY_MAP.get().clone(),
         ));
@@ -638,7 +638,7 @@ pub fn record_extra_mod_use_from_decl_m(
                         let d = lean_types::init::prelude::Inhabited::<
                             lean_types::lean::environment::EffectiveImport,
                         >::from_obj(
-                            lean_calls::lean::environment::INST_INHABITED_EFFECTIVE_IMPORT_DEFAULT
+                            crate::lean_globals::lean::environment::INST_INHABITED_EFFECTIVE_IMPORT_DEFAULT
                                 .get()
                                 .clone()
                                 .into_obj(),
@@ -687,7 +687,7 @@ pub fn record_extra_mod_use_from_decl_m(
 /// `copyExtraModUses src dest` (Lean/ExtraModUses.lean): each `extraModUses` entry `src` recorded
 /// (`.local`), in order, added to `dest` unless `dest`'s state has it already.
 pub fn copy_extra_mod_uses(src: LeanEnvironment, dest: LeanEnvironment) -> LeanEnvironment {
-    let ext = lean_calls::lean::extra_mod_uses::EXTRA_MOD_USES
+    let ext = crate::lean_globals::lean::extra_mod_uses::EXTRA_MOD_USES
         .get()
         .clone();
     let entries = crate::env_extension::simple_get_entries(

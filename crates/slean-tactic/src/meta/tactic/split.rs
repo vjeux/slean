@@ -70,7 +70,7 @@ pub fn is_discr_gen_exception(ex: &Exception) -> bool {
     match ex.view() {
         ExceptionView::Internal { id, .. } => {
             *id.idx()
-                == *lean_calls::lean::meta::tactic::split::DISCR_GEN_EX_ID
+                == *crate::lean_globals::lean::meta::tactic::split::DISCR_GEN_EX_ID
                     .get()
                     .idx()
         }
@@ -510,8 +510,8 @@ fn generalize_match_discrs(
                         )
                     })?;
                     return Err(Exception::internal(
-                        lean_calls::lean::meta::tactic::split::DISCR_GEN_EX_ID.get().clone(),
-                        lean_calls::lean::data::kv_map::EMPTY.get().clone(),
+                        crate::lean_globals::lean::meta::tactic::split::DISCR_GEN_EX_ID.get().clone(),
+                        slean_data::lean_globals::lean::data::kv_map::EMPTY.get().clone(),
                     ));
                 }
                 Ok((target_new, rfls.to_vec()))
@@ -966,7 +966,9 @@ pub fn get_simp_match_context(
         config,
         LArray::new(),
         congr,
-        lean_calls::lean::data::options::EMPTY.get().clone(),
+        slean_data::lean_globals::lean::data::options::EMPTY
+            .get()
+            .clone(),
     )
 }
 

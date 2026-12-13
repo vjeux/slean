@@ -302,7 +302,7 @@ pub fn from_json_inlay_hint_tooltip(j: Obj) -> Obj {
     match j.view() {
         JsonView::Str { s } => ok(lf::InlayHintTooltip::plaintext(s.clone())),
         JsonView::Obj { .. } => {
-            let inst = lean_calls::lean::data::lsp::basic::INST_FROM_JSON_MARKUP_CONTENT
+            let inst = crate::lean_globals::lean::data::lsp::basic::INST_FROM_JSON_MARKUP_CONTENT
                 .get()
                 .clone();
             let r = Except::<LString, Obj>::from_obj(
@@ -327,7 +327,7 @@ pub fn to_json_inlay_hint_tooltip(t: Obj) -> Obj {
     match lf::InlayHintTooltip::from_obj(t).view() {
         lf::InlayHintTooltipView::Plaintext { text } => Json::str(text.clone()).into_obj(),
         lf::InlayHintTooltipView::Markdown { markup } => {
-            let inst = lean_calls::lean::data::lsp::basic::INST_TO_JSON_MARKUP_CONTENT
+            let inst = crate::lean_globals::lean::data::lsp::basic::INST_TO_JSON_MARKUP_CONTENT
                 .get()
                 .clone();
             lean_obj::closure::Closure::from_obj(inst.into_obj()).apply1(markup.clone().into_obj())
@@ -645,7 +645,7 @@ pub fn inst_to_json_document_symbol_result() -> Obj {
 
 /// `Lean.Lsp.instFromJsonInlayHintLabel`: its function closed over `FromJson InlayHintLabelPart`.
 pub fn inst_from_json_inlay_hint_label() -> Obj {
-    let inst = lean_calls::lean::data::lsp::language_features::INST_FROM_JSON_INLAY_HINT_LABEL_PART
+    let inst = crate::lean_globals::lean::data::lsp::language_features::INST_FROM_JSON_INLAY_HINT_LABEL_PART
         .get()
         .clone()
         .into_obj();
@@ -655,10 +655,11 @@ pub fn inst_from_json_inlay_hint_label() -> Obj {
 
 /// `Lean.Lsp.instToJsonInlayHintLabel`: its function closed over `ToJson InlayHintLabelPart`.
 pub fn inst_to_json_inlay_hint_label() -> Obj {
-    let inst = lean_calls::lean::data::lsp::language_features::INST_TO_JSON_INLAY_HINT_LABEL_PART
-        .get()
-        .clone()
-        .into_obj();
+    let inst =
+        crate::lean_globals::lean::data::lsp::language_features::INST_TO_JSON_INLAY_HINT_LABEL_PART
+            .get()
+            .clone()
+            .into_obj();
     let inst = lean_obj::Shared::new(inst);
     closure1(move |l| to_json_inlay_hint_label(inst.get().clone(), l))
 }

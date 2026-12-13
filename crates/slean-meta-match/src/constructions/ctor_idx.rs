@@ -178,7 +178,7 @@ pub fn mk_ctor_idx(m: &mut MetaM<'_>, ind_name: &Name) -> R<()> {
 fn mk_ctor_idx_core(m: &mut MetaM<'_>, ind_name: &Name) -> R<()> {
     use super::ConstantInfoOwnedExt;
     let (oname, odefault) = slean_core::rt::imports::bool_option(
-        lean_calls::lean::meta::constructions::ctor_idx::GEN_CTOR_IDX.get(),
+        crate::lean_globals::lean::meta::constructions::ctor_idx::GEN_CTOR_IDX.get(),
     );
     if !get_bool(m.options(), &oname, odefault) {
         return Ok(());

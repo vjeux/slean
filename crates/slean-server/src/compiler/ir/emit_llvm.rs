@@ -64,7 +64,8 @@ fn jp_str(j: &JoinPointId) -> String {
 }
 
 fn ir_type_str(t: &IRType) -> String {
-    let inst = lean_calls::lean::compiler::ir::format::INST_TO_STRING_IR_TYPE.get();
+    let inst =
+        slean_compiler_ir::lean_globals::lean::compiler::ir::format::INST_TO_STRING_IR_TYPE.get();
     LString::from_obj(
         lean_obj::closure::Closure::cast_ref(inst.as_obj()).apply1(t.clone().into_obj()),
     )
@@ -73,7 +74,8 @@ fn ir_type_str(t: &IRType) -> String {
 }
 
 fn expr_str(e: &Expr) -> String {
-    let inst = lean_calls::lean::compiler::ir::format::INST_TO_STRING_EXPR.get();
+    let inst =
+        slean_compiler_ir::lean_globals::lean::compiler::ir::format::INST_TO_STRING_EXPR.get();
     LString::from_obj(
         lean_obj::closure::Closure::cast_ref(inst.as_obj()).apply1(e.clone().into_obj()),
     )
@@ -82,7 +84,8 @@ fn expr_str(e: &Expr) -> String {
 }
 
 fn decl_str(d: &Decl) -> String {
-    let inst = lean_calls::lean::compiler::ir::format::INST_TO_STRING_DECL.get();
+    let inst =
+        slean_compiler_ir::lean_globals::lean::compiler::ir::format::INST_TO_STRING_DECL.get();
     LString::from_obj(
         lean_obj::closure::Closure::cast_ref(inst.as_obj()).apply1(d.clone().into_obj()),
     )
@@ -1196,7 +1199,7 @@ impl M {
 
 /// `closureMaxArgs`.
 fn closure_max_args() -> usize {
-    nat_usize(lean_calls::lean::runtime::CLOSURE_MAX_ARGS.get())
+    nat_usize(slean_core::lean_globals::lean::runtime::CLOSURE_MAX_ARGS.get())
 }
 
 /// `toHexDigit c`.
@@ -2213,7 +2216,7 @@ pub fn ensure_has_default_prime(alts: LArray<Alt>) -> LArray<Alt> {
         Some(a) => a,
         None => lean_calls::init::prelude::panic_core(
             &lean_types::init::prelude::Inhabited::<Alt>::from_obj(
-                lean_calls::lean::compiler::ir::basic::INST_INHABITED_ALT_DEFAULT_1
+                slean_compiler_ir::lean_globals::lean::compiler::ir::basic::INST_INHABITED_ALT_DEFAULT_1
                     .get()
                     .clone()
                     .into_obj(),
@@ -2447,7 +2450,7 @@ impl M {
                 let param = match params.get(i as usize) {
                     Some(p) => p.clone(),
                     None => lean_calls::init::prelude::panic_core(
-                        &lean_calls::lean::compiler::ir::basic::INST_INHABITED_PARAM
+                        &slean_compiler_ir::lean_globals::lean::compiler::ir::basic::INST_INHABITED_PARAM
                             .get()
                             .clone(),
                         LString::new("Error: index out of bounds"),
@@ -3222,7 +3225,7 @@ impl M {
         let ci = match slean_env::environment::find_q(env.clone(), main_name.clone(), false).get() {
             Some(ci) => ci.clone(),
             None => lean_calls::init::prelude::panic_core(
-                &lean_calls::lean::declaration::INST_INHABITED_CONSTANT_INFO
+                &slean_data::lean_globals::lean::declaration::INST_INHABITED_CONSTANT_INFO
                     .get()
                     .clone(),
                 LString::new("PANIC at Option.get! Init.Data.Option.BasicAux:22:14: value is none"),

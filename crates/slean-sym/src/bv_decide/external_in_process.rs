@@ -274,7 +274,7 @@ fn verdict(m: &mut CoreM<'_>, outcome: Outcome) -> Res<SolverResult> {
         Outcome::Timeout => throw_sat_timeout(m),
         Outcome::Interrupted => {
             use lean_types::lean::data::kv_map::{KVMap, KVMapApi as _};
-            let id = lean_calls::lean::exception::INTERRUPT_EXCEPTION_ID
+            let id = slean_env::lean_globals::lean::exception::INTERRUPT_EXCEPTION_ID
                 .get()
                 .clone();
             Err(Exception::internal(id, KVMap::mk(lean_types::List::nil())))

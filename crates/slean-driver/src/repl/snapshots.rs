@@ -46,7 +46,11 @@ impl ProofSnapshot {
         root_goals: Option<Vec<MVarId>>,
         types: Vec<Expr>,
     ) -> Result<ProofSnapshot, IoError> {
-        let lctx = lctx.unwrap_or_else(|| lean_calls::lean::local_context::EMPTY.get().clone());
+        let lctx = lctx.unwrap_or_else(|| {
+            slean_data::lean_globals::lean::local_context::EMPTY
+                .get()
+                .clone()
+        });
         // The captures: the goals, the types, and the environment (none or one).
         let captures = vec![
             LArray::<Obj>::from_vec(goals.iter().map(|g| g.clone().into_obj()).collect())
@@ -103,7 +107,7 @@ impl ProofSnapshot {
             core_context: core_m::Context::from_obj(parts[1].clone()),
             meta_state: meta::State::from_obj(parts[2].clone()),
             meta_context: meta::Context::from_obj(parts[3].clone()),
-            term_state: lean_calls::lean::elab::term::term_elab_m::INST_INHABITED_STATE_DEFAULT
+            term_state: slean_elab::lean_globals::lean::elab::term::term_elab_m::INST_INHABITED_STATE_DEFAULT
                 .get()
                 .clone(),
             root_goals: root_goals.unwrap_or_else(|| goals.clone()),
@@ -201,7 +205,9 @@ pub fn context_pp_goals(ctx: &ContextInfo, goals: &[MVarId]) -> Result<String, I
     let gs = LArray::<Obj>::from_vec(goals.iter().map(|g| g.clone().into_obj()).collect());
     let r = run_meta_m_in(
         ctx,
-        lean_calls::lean::local_context::EMPTY.get().clone(),
+        slean_data::lean_globals::lean::local_context::EMPTY
+            .get()
+            .clone(),
         vec![gs.into_obj()],
         |m, caps| {
             let nl = || Format::text(lean_obj::LString::new("\n"));
@@ -230,7 +236,9 @@ pub fn pp_tactic(
     use lean_types::init::data::format::basic::{Format, FormatApi as _};
     let r = run_meta_m_in(
         ctx,
-        lean_calls::lean::local_context::EMPTY.get().clone(),
+        slean_data::lean_globals::lean::local_context::EMPTY
+            .get()
+            .clone(),
         vec![stx.clone().into_obj()],
         |m, caps| {
             let tstx = lean_types::init::prelude::TSyntax::from_obj(caps[0].clone());

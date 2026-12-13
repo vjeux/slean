@@ -1701,7 +1701,7 @@ pub fn get_max_height(env: LeanEnvironment, e: Expr) -> u32 {
 }
 fn max_height(env: &LeanEnvironment, e: &Expr) -> u32 {
     use lean_types::lean::expr::ExprView;
-    let ext = lean_calls::lean::environment::DEF_HEIGHT_OVERRIDE_EXT.get();
+    let ext = crate::lean_globals::lean::environment::DEF_HEIGHT_OVERRIDE_EXT.get();
     let mode = ext.async_mode().clone();
     let overrides = env_state_ref(
         || HEIGHT_DEFAULT.get().clone(),
@@ -2262,7 +2262,7 @@ pub fn mk_fallback_const_info(const_name: Name, kind: ConstantKind) -> ConstantI
             );
             lean_calls::init::prelude::panic_core(
                 &Inhabited::mk(ConstantInfo::from_obj(
-                    lean_calls::lean::declaration::INST_INHABITED_CONSTANT_INFO
+                    slean_data::lean_globals::lean::declaration::INST_INHABITED_CONSTANT_INFO
                         .get()
                         .clone()
                         .into_obj(),
@@ -2332,12 +2332,12 @@ fn add_sync_async_const(env: LeanEnvironment, info: ConstantInfo) -> LeanEnviron
     use lean_types::lean::environment::{AsyncConstApi as _, VisibilityMapApi as _};
     let dyn_ = lean_types::Prod::<Name, Obj>::new(
         Name::cast_ref(
-            lean_calls::lean::environment::INST_TYPE_NAME_ASYNC_CONSTS
+            crate::lean_globals::lean::environment::INST_TYPE_NAME_ASYNC_CONSTS
                 .get()
                 .as_obj(),
         )
         .clone(),
-        lean_calls::lean::environment::INST_INHABITED_ASYNC_CONSTS_DEFAULT
+        crate::lean_globals::lean::environment::INST_INHABITED_ASYNC_CONSTS_DEFAULT
             .get()
             .clone()
             .into_obj(),
@@ -2369,7 +2369,7 @@ type ExtIoError = lean_types::init::system::io_error::Error;
 
 fn env_extensions_ref() -> lean_obj::monad::LeanRef<Obj> {
     lean_obj::monad::LeanRef::new(
-        lean_calls::lean::environment::ENV_EXTENSIONS_REF
+        crate::lean_globals::lean::environment::ENV_EXTENSIONS_REF
             .get()
             .clone(),
     )
@@ -2379,7 +2379,7 @@ fn env_extensions_ref() -> lean_obj::monad::LeanRef<Obj> {
 slean_version::if_ge_4_36! {
     fn num_tracked_exts_ref() -> lean_obj::monad::LeanRef<Obj> {
         lean_obj::monad::LeanRef::new(
-            lean_calls::lean::environment::NUM_TRACKED_EXTS_REF
+            crate::lean_globals::lean::environment::NUM_TRACKED_EXTS_REF
                 .get()
                 .clone(),
         )
@@ -2498,7 +2498,7 @@ pub fn register_persistent_env_extension_unsafe(
     };
     let core = descr.to_persistent_env_extension_descr_core().clone();
     let p_exts_ref = lean_obj::monad::LeanRef::new(
-        lean_calls::lean::environment::PERSISTENT_ENV_EXTENSIONS_REF
+        crate::lean_globals::lean::environment::PERSISTENT_ENV_EXTENSIONS_REF
             .get()
             .clone(),
     )
@@ -2944,7 +2944,7 @@ pub fn set_def_height_override(
     decl_name: Name,
     height: u32,
 ) -> LeanEnvironment {
-    let ext = lean_calls::lean::environment::DEF_HEIGHT_OVERRIDE_EXT
+    let ext = crate::lean_globals::lean::environment::DEF_HEIGHT_OVERRIDE_EXT
         .get()
         .clone();
     let mode = ext.async_mode().clone();
@@ -3119,7 +3119,7 @@ pub fn aca_lam_5(inst: Obj, v: Obj) -> Obj {
     use lean_types::lean::environment::{ConstPromiseValApi, VisibilityMapApi};
     let c = match LOption::<lean_types::lean::environment::ConstPromiseVal>::from_obj(v).get() {
         Some(v) => v.nested_consts().public().clone().into_obj(),
-        None => lean_calls::lean::environment::INST_INHABITED_ASYNC_CONSTS_DEFAULT
+        None => crate::lean_globals::lean::environment::INST_INHABITED_ASYNC_CONSTS_DEFAULT
             .get()
             .clone()
             .into_obj(),
@@ -3132,7 +3132,7 @@ pub fn aca_lam_6(inst: Obj, v: Obj) -> Obj {
     use lean_types::lean::environment::{ConstPromiseValApi, VisibilityMapApi};
     let c = match LOption::<lean_types::lean::environment::ConstPromiseVal>::from_obj(v).get() {
         Some(v) => v.nested_consts().private().clone().into_obj(),
-        None => lean_calls::lean::environment::INST_INHABITED_ASYNC_CONSTS_DEFAULT
+        None => crate::lean_globals::lean::environment::INST_INHABITED_ASYNC_CONSTS_DEFAULT
             .get()
             .clone()
             .into_obj(),
@@ -3533,13 +3533,13 @@ pub fn commit_check_env(
 /// importRealizationCtx? := none }`, every other field its default.
 pub fn of_kernel_env(env: KernelEnvironment) -> LeanEnvironment {
     use lean_types::lean::environment::{VisibilityMap, VisibilityMapApi};
-    let consts = lean_calls::lean::environment::INST_INHABITED_ASYNC_CONSTS_DEFAULT
+    let consts = crate::lean_globals::lean::environment::INST_INHABITED_ASYNC_CONSTS_DEFAULT
         .get()
         .clone();
     let exts = env.extensions().clone();
     let checked = lean_obj::LTask::pure(env.clone());
     let decl_change_log = slean_version::if_else_ge_4_36!({
-        lean_calls::lean::environment::INST_INHABITED_DECL_CHANGE_LOG_DEFAULT
+        crate::lean_globals::lean::environment::INST_INHABITED_DECL_CHANGE_LOG_DEFAULT
             .get()
             .clone()
             .into_obj()
@@ -4203,7 +4203,7 @@ pub fn rc_lam_3(
         realize_opts,
         {
             use lean_types::lean::data::options::OptionApi;
-            lean_calls::lean::environment::SKIP_KERNEL_TC
+            crate::lean_globals::lean::environment::SKIP_KERNEL_TC
                 .get()
                 .name()
                 .clone()
@@ -4245,7 +4245,7 @@ pub fn rc_lam_3(
         Obj,
         Obj,
     >::cast_ref(
-        lean_calls::lean::environment::ENV_EXTENSIONS_REF
+        crate::lean_globals::lean::environment::ENV_EXTENSIONS_REF
             .get()
             .as_obj(),
     ));
@@ -4504,7 +4504,7 @@ pub fn replay_kernel_port(
             .map(|c| c.const_info().name().clone())
             .collect::<Vec<_>>(),
     );
-    let inh = lean_calls::lean::environment::INST_INHABITED_ENV_EXTENSION_STATE.get();
+    let inh = crate::lean_globals::lean::environment::INST_INHABITED_ENV_EXTENSION_STATE.get();
     for e in exts.iter() {
         if let Some(replay) = e.replay_q().get() {
             let s_old = get_state_impl_port(inh, e, old.extensions());
@@ -4979,14 +4979,14 @@ fn async_consts_of_dynamic(dynamic: &Obj) -> AsyncConsts {
     // a `Dynamic` is a `Name × NonScalar`, and a `TypeName` instance its type's name
     let p = lean_types::Prod::<Name, Obj>::cast_ref(dynamic);
     let type_name = Name::cast_ref(
-        lean_calls::lean::environment::INST_TYPE_NAME_ASYNC_CONSTS
+        crate::lean_globals::lean::environment::INST_TYPE_NAME_ASYNC_CONSTS
             .get()
             .data(),
     );
     if p.fst() == type_name {
         AsyncConsts::from_obj(p.snd().clone())
     } else {
-        lean_calls::lean::environment::INST_INHABITED_ASYNC_CONSTS
+        crate::lean_globals::lean::environment::INST_INHABITED_ASYNC_CONSTS
             .get()
             .default()
             .clone()
@@ -5006,7 +5006,7 @@ pub fn ensure_gens_array_size_port(gens: LArray<Nat>) -> LArray<Nat> {
     slean_version::if_else_ge_4_36!({
         {
             let n = lean_obj::monad::LeanRef::<Nat>::new(
-                lean_calls::lean::environment::NUM_TRACKED_EXTS_REF
+                crate::lean_globals::lean::environment::NUM_TRACKED_EXTS_REF
                     .get()
                     .clone(),
             )
@@ -5409,7 +5409,7 @@ pub fn display_stats(
     let field = |o: &Obj, i: usize| o.ctor().expect("a structure").field(i).clone();
     let descrs: LArray<Obj> = LArray::from_obj(
         lean_obj::monad::LeanRef::<Obj>::new(
-            lean_calls::lean::environment::PERSISTENT_ENV_EXTENSIONS_REF
+            crate::lean_globals::lean::environment::PERSISTENT_ENV_EXTENSIONS_REF
                 .get()
                 .clone(),
         )
@@ -5471,7 +5471,7 @@ pub fn display_stats(
         LArray::<Obj>::cast_ref(&extensions).len()
     ))?;
     let inst = crate::environment::inst_inhabited_persistent_env_extension_state(
-        lean_calls::lean::environment::INST_INHABITED_ENV_EXTENSION_STATE
+        crate::lean_globals::lean::environment::INST_INHABITED_ENV_EXTENSION_STATE
             .get()
             .clone(),
     );

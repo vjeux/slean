@@ -32,7 +32,7 @@ type CommandResult<T> = Result<T, Exception>;
 /// `{}` : `MetavarContext` (its `Inhabited` instance's value).
 fn mctx_empty() -> lean_types::lean::metavar_context::MetavarContext {
     lean_types::lean::metavar_context::MetavarContext::cast_ref(
-        lean_calls::lean::metavar_context::INST_INHABITED_METAVAR_CONTEXT
+        slean_data::lean_globals::lean::metavar_context::INST_INHABITED_METAVAR_CONTEXT
             .get()
             .as_obj(),
     )
@@ -51,7 +51,9 @@ pub fn add_message_context(m: &mut CommandM<'_>, msg: MessageData) -> CommandRes
         MessageDataContext::mk(
             env,
             mctx_empty(),
-            lean_calls::lean::local_context::EMPTY.get().clone(),
+            slean_data::lean_globals::lean::local_context::EMPTY
+                .get()
+                .clone(),
             opts,
         ),
         msg,
@@ -78,7 +80,7 @@ pub fn add_macro_stack_with(
 ) -> MessageData {
     use lean_types::lean::data::options::OptionApi;
     use lean_types::lean::elab::util::MacroStackElemApi;
-    let o = lean_calls::lean::elab::util::MACRO_STACK.get();
+    let o = crate::lean_globals::lean::elab::util::MACRO_STACK.get();
     if !slean_data::data::options::option_get_bool(opts, o.name().clone(), o.def_value().get()) {
         return msg;
     }
@@ -212,7 +214,7 @@ fn modify_env_per_scoped_ext(
     ) -> lean_types::lean::environment::LeanEnvironment,
 ) {
     let r = lean_obj::monad::LeanRef::<lean_obj::LArray<lean_obj::Obj>>::new(
-        lean_calls::lean::scoped_env_extension::SCOPED_ENV_EXTENSIONS_REF
+        slean_env::lean_globals::lean::scoped_env_extension::SCOPED_ENV_EXTENSIONS_REF
             .get()
             .clone(),
     )
@@ -302,9 +304,9 @@ pub fn add_declaration_ranges<M: EnvFileMapM>(
         return;
     }
     let env = m.env();
-    let ext = lean_calls::lean::declaration_range::DECL_RANGE_EXT.get();
+    let ext = slean_env::lean_globals::lean::declaration_range::DECL_RANGE_EXT.get();
     let default = lean_types::init::prelude::Inhabited::from_obj(
-        lean_calls::lean::data::declaration_range::INST_INHABITED_DECLARATION_RANGES_DEFAULT
+        slean_data::lean_globals::lean::data::declaration_range::INST_INHABITED_DECLARATION_RANGES_DEFAULT
             .get()
             .clone()
             .into_obj(),
@@ -576,7 +578,9 @@ pub fn add_const_info(
     let expr = mk_const_with_level_params(m, n)?;
     let info = TermInfo::mk(
         ElabInfo::mk(Name::anonymous(), stx.clone()),
-        lean_calls::lean::local_context::EMPTY.get().clone(),
+        slean_data::lean_globals::lean::local_context::EMPTY
+            .get()
+            .clone(),
         expected_type,
         expr,
         false,
@@ -813,7 +817,7 @@ pub fn term_record_indirect_mod_use(
     };
     use lean_types::lean::extra_mod_uses::{IndirectModUse, IndirectModUseApi};
     let env = m.trace_core().with_state(|s| s.env().clone());
-    let ext = lean_calls::lean::extra_mod_uses::INDIRECT_MOD_USE_EXT.get();
+    let ext = slean_env::lean_globals::lean::extra_mod_uses::INDIRECT_MOD_USE_EXT.get();
     let entries: lean_types::List<IndirectModUse> =
         lean_calls::lean::env_extension::get_entries::<IndirectModUse, lean_obj::Obj>(
             lean_types::init::prelude::Inhabited::from_obj(lean_obj::Obj::boxed(0)),
@@ -1202,7 +1206,7 @@ pub(crate) fn elab_visibility_with<H>(
     let s =
         |t: &str| slean_data::vocab::message_format::string_to_message_data_port(LString::new(t));
     let is_module = || slean_env::environment::header(&env).is_module();
-    let opt = lean_calls::lean::elab::decl_modifiers::REDUNDANT_VISIBILITY.get();
+    let opt = crate::lean_globals::lean::elab::decl_modifiers::REDUNDANT_VISIBILITY.get();
     if lean_calls::init::prelude::is_of_kind(v.clone(), VISIBILITY_PRIVATE.get()) {
         if original() && is_module() && !env.is_exporting() {
             log_lint_if(
@@ -1257,7 +1261,9 @@ pub fn term_add_const_info(
     let expr = term_mk_const_with_level_params(m, n)?;
     let info = TermInfo::mk(
         ElabInfo::mk(Name::anonymous(), stx.clone()),
-        lean_calls::lean::local_context::EMPTY.get().clone(),
+        slean_data::lean_globals::lean::local_context::EMPTY
+            .get()
+            .clone(),
         expected_type,
         expr,
         false,

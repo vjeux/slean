@@ -239,7 +239,9 @@ pub fn close_goal_with_values_eq(g: &mut GoalM<'_>, lhs: Expr, rhs: Expr) -> Res
         ExprView::App { arg, .. } => arg.clone(),
         _ => d.clone(),
     };
-    let rfl_false = lean_calls::lean::expr::EAGER_REFL_BOOL_FALSE.get().clone();
+    let rfl_false = slean_data::lean_globals::lean::expr::EAGER_REFL_BOOL_FALSE
+        .get()
+        .clone();
     let p_eq_false = [p.clone(), d_inst, rfl_false].into_iter().fold(
         Expr::r#const(EQ_FALSE_OF_DECIDE.get().clone(), List::nil()),
         Expr::app,

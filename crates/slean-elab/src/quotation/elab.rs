@@ -905,7 +905,7 @@ fn check_private_in_public(
 ) -> R<()> {
     use lean_types::lean::data::options::OptionApi as _;
     use lean_types::lean::environment::LeanEnvironmentApi as _;
-    let o = lean_calls::lean::resolve_name::WARN.get();
+    let o = slean_env::lean_globals::lean::resolve_name::WARN.get();
     if env.is_exporting()
         && slean_core::private_name::is_private_name(id)
         && slean_data::data::options::option_get_bool(

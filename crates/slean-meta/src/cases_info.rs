@@ -6,7 +6,6 @@
 
 use crate::basic::{MetaM, MetaOps};
 use crate::imports::MetaResult;
-use lean_calls::lean as lc;
 use lean_obj::monad::Layer;
 use lean_obj::{LArray, LString, Nat};
 use lean_types::init::data::range::polymorphic::p_range::{Rco, RcoApi as _};
@@ -29,10 +28,12 @@ fn panic_at<T>(line: usize, col: usize, msg: &str) -> R<T> {
         LString::new(&text),
     );
     use lean_types::init::prelude::InhabitedApi as _;
-    Err(lc::exception::INST_INHABITED_EXCEPTION
-        .get()
-        .default()
-        .clone())
+    Err(
+        slean_env::lean_globals::lean::exception::INST_INHABITED_EXCEPTION
+            .get()
+            .default()
+            .clone(),
+    )
 }
 
 fn idx_of(xs: &[Expr], e: &Expr) -> Option<usize> {
@@ -170,10 +171,12 @@ pub fn get_cases_info_q(core: &mut CoreM<'_>, decl_name: &Name) -> CoreResult<Op
     use lean_obj::monad::MonadHandle as _;
     // `MetaM.run'` with the default context and state (`{}`, which the derived `Inhabited`
     // instances build). `getConstVal` runs in the same `CoreM`, before the telescope.
-    let ctx = lc::meta::basic::INST_INHABITED_CONTEXT_DEFAULT
+    let ctx = crate::lean_globals::lean::meta::basic::INST_INHABITED_CONTEXT_DEFAULT
         .get()
         .clone();
-    let st = lc::meta::basic::INST_INHABITED_STATE_DEFAULT.get().clone();
+    let st = crate::lean_globals::lean::meta::basic::INST_INHABITED_STATE_DEFAULT
+        .get()
+        .clone();
     let (r, _) = Layer::run(&ctx, st, core.reborrow(), |m2| {
         let mut m3 = m2.reborrow();
         let m: &mut MetaM<'_> = &mut m3;

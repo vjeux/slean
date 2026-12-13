@@ -52,10 +52,12 @@ pub fn unfold_lhs(m: &mut MetaM<'_>, decl_name: &Name, mvar_id: &MVarId) -> Res<
             crate::sym_m::lean_panic(
                 "PANIC at _private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.unfoldLHS Lean.Elab.PreDefinition.Eqns:49:53: unreachable code has been reached",
             );
-            return Err(lean_calls::lean::exception::INST_INHABITED_EXCEPTION
-                .get()
-                .default()
-                .clone());
+            return Err(
+                slean_env::lean_globals::lean::exception::INST_INHABITED_EXCEPTION
+                    .get()
+                    .default()
+                    .clone(),
+            );
         };
         let target_new = slean_meta::app_builder::exports::mk_eq(m, lhs_new, rhs)?;
         let mvar_new = slean_meta::imports::mk_fresh_expr_mvar(
@@ -128,7 +130,9 @@ pub fn remove_unused_eqn_hypotheses(
     let mut ty = decl_type.clone();
     let mut value = decl_value.clone();
     let mut xs: Vec<Expr> = Vec::new();
-    let mut lctx: LocalContext = lean_calls::lean::local_context::EMPTY.get().clone();
+    let mut lctx: LocalContext = slean_data::lean_globals::lean::local_context::EMPTY
+        .get()
+        .clone();
     loop {
         let ExprView::Lam {
             binder_name,
@@ -162,7 +166,7 @@ pub fn remove_unused_eqn_hypotheses(
     let xs_arr = LArray::from_vec(xs.clone());
     let ty = slean_leanobj::instantiate::instantiate_rev(&ty, &xs_arr);
     let value = slean_leanobj::instantiate::instantiate_rev(&value, &xs_arr);
-    let empty = lean_calls::lean::util::collect_f_vars::DEFAULT
+    let empty = slean_data::lean_globals::lean::util::collect_f_vars::DEFAULT
         .get()
         .clone();
     let mut s = slean_data::util::collect_fvars::collect_fvars(
@@ -407,7 +411,7 @@ pub fn find_match_to_split_q(
                     Some(d) => d.clone(),
                     None => {
                         crate::sym_m::lean_panic("Error: index out of bounds");
-                        lean_calls::lean::expr::INST_INHABITED_EXPR
+                        slean_data::lean_globals::lean::expr::INST_INHABITED_EXPR
                             .get()
                             .default()
                             .clone()
@@ -435,7 +439,7 @@ pub fn find_match_to_split_q(
                     Some(a) => a.clone(),
                     None => {
                         crate::sym_m::lean_panic("Error: index out of bounds");
-                        lean_calls::lean::expr::INST_INHABITED_EXPR
+                        slean_data::lean_globals::lean::expr::INST_INHABITED_EXPR
                             .get()
                             .default()
                             .clone()
@@ -685,7 +689,7 @@ pub fn save_eqn_collect_deps(
 ) -> Res<(FVarIdSet, Vec<FVarId>)> {
     use lean_containers::tree_set::TreeSetExt;
     use lean_types::lean::util::collect_f_vars::StateApi;
-    let empty = lean_calls::lean::util::collect_f_vars::DEFAULT
+    let empty = slean_data::lean_globals::lean::util::collect_f_vars::DEFAULT
         .get()
         .clone();
     let s = slean_data::util::collect_fvars::collect_fvars(empty, ty);
@@ -774,7 +778,7 @@ fn save_eqn(m: &mut MetaM<'_>, g: &MVarId, out: &mut Vec<Expr>) -> Res<()> {
     use lean_types::lean::util::collect_f_vars::StateApi;
     let ty = with_context(m, g, |m| {
         let target = get_type_prime(m, g)?;
-        let empty = lean_calls::lean::util::collect_f_vars::DEFAULT
+        let empty = slean_data::lean_globals::lean::util::collect_f_vars::DEFAULT
             .get()
             .clone();
         let mut st = slean_data::util::collect_fvars::collect_fvars(empty, target.clone());
@@ -1095,7 +1099,7 @@ pub fn mk_eqns(m: &mut MetaM<'_>, decl_name: Name, decl_names: LArray<Name>) -> 
         })?;
         let suffix = format!(
             "{}{}",
-            lean_calls::lean::meta::eqns::EQN_THM_SUFFIX_BASE_PREFIX
+            slean_meta::lean_globals::lean::meta::eqns::EQN_THM_SUFFIX_BASE_PREFIX
                 .get()
                 .as_str(),
             i + 1
@@ -1161,7 +1165,9 @@ pub fn get_eqns_for_q(m: &mut MetaM<'_>, decl_name: Name) -> Res<lean_types::Opt
     let eq1 = slean_meta::eqns::exports::mk_eq_like_name_for(
         m.env(),
         decl_name.clone(),
-        lean_calls::lean::meta::eqns::EQN1_THM_SUFFIX.get().clone(),
+        slean_meta::lean_globals::lean::meta::eqns::EQN1_THM_SUFFIX
+            .get()
+            .clone(),
     );
     let o = slean_meta::eqns::exports::mk_simple_eq_thm(m, decl_name, eq1)?;
     Ok(match o.get() {
@@ -1336,7 +1342,7 @@ pub fn mk_eqn_proof_go(m: &mut MetaM<'_>, decl_name: &Name, mvar_id: &MVarId) ->
                 lean_calls::lean::meta::tactic::simp::simp_congr_theorems::INST_INHABITED_SIMP_CONGR_THEOREMS_DEFAULT
                     .get()
                     .clone(),
-                lean_calls::lean::data::options::EMPTY.get().clone(),
+                slean_data::lean_globals::lean::data::options::EMPTY.get().clone(),
             )?;
             let r = lean_calls::lean::meta::tactic::simp::main::simp_target_star(
                 m,

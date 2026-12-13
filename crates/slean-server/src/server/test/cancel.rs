@@ -12,7 +12,6 @@ use lean_types::prelude::*;
 use lean_types::{Boxed, Option as LOption};
 
 use lean_calls::init::system::{cancel_token as tk, promise as pr};
-use lean_calls::lean::server::test::cancel as refs;
 
 /// `ST.Ref.modifyGet r f`: `f` runs on the value taken out of the reference.
 fn modify_get<T: Value, R>(r: &LeanRef<T>, f: impl FnOnce(T) -> (R, T)) -> R {
@@ -49,7 +48,8 @@ impl KeyOps for StrKeyOps {
 /// `getUnblockedCancelTk`: the shared token `unblock` sets, created on first use.
 pub fn get_unblocked_cancel_tk() -> CancelToken {
     let fresh = tk::new();
-    let r: LeanRef<LOption<CancelToken>> = lean_ref(refs::UNBLOCKED_CANCEL_TK_REF.get());
+    let r: LeanRef<LOption<CancelToken>> =
+        lean_ref(crate::lean_globals::lean::server::test::cancel::UNBLOCKED_CANCEL_TK_REF.get());
     modify_get(&r, |old| match old.get() {
         Some(t) => (t.clone(), old.clone()),
         None => (fresh.clone(), LOption::some(fresh.clone())),
@@ -59,7 +59,8 @@ pub fn get_unblocked_cancel_tk() -> CancelToken {
 /// `mkTestTask label`: a fresh promise registered under `label`, or `none` when one is.
 pub fn mk_test_task(label: LString) -> LOption<Promise<Obj>> {
     let prom: Promise<Obj> = pr::new();
-    let r: LeanRef<Obj> = lean_ref(refs::TEST_TASKS_REF.get());
+    let r: LeanRef<Obj> =
+        lean_ref(crate::lean_globals::lean::server::test::cancel::TEST_TASKS_REF.get());
     modify_get(&r, |m| {
         if hm::find_entry(&StrKeyOps, &m, &label.clone().into_obj()).is_some() {
             (LOption::none(), m)
@@ -74,7 +75,8 @@ pub fn mk_test_task(label: LString) -> LOption<Promise<Obj>> {
 /// `getSyncPromise label`: the promise registered under `label`, registering a fresh one.
 pub fn get_sync_promise(label: LString) -> Promise<Obj> {
     let fresh: Promise<Obj> = pr::new();
-    let r: LeanRef<Obj> = lean_ref(refs::SYNC_PROMISES_REF.get());
+    let r: LeanRef<Obj> =
+        lean_ref(crate::lean_globals::lean::server::test::cancel::SYNC_PROMISES_REF.get());
     modify_get(&r, |m| {
         match hm::find_entry(&StrKeyOps, &m, &label.clone().into_obj()) {
             Some((_, p)) => (Promise::from_obj(p.clone()), m),
@@ -117,10 +119,12 @@ fn core<'a, 'b>(t: &'b mut TacticM<'a>) -> &'b mut CoreM<'a> {
 /// `throwUnsupportedSyntax`.
 fn unsupported_syntax<T>() -> TResult<T> {
     Err(Exception::internal(
-        lean_calls::lean::elab::exception::UNSUPPORTED_SYNTAX_EXCEPTION_ID
+        slean_elab::lean_globals::lean::elab::exception::UNSUPPORTED_SYNTAX_EXCEPTION_ID
             .get()
             .clone(),
-        lean_calls::lean::data::kv_map::EMPTY.get().clone(),
+        slean_data::lean_globals::lean::data::kv_map::EMPTY
+            .get()
+            .clone(),
     ))
 }
 
@@ -154,7 +158,8 @@ fn label_of(stx: &Syntax) -> LString {
 
 /// `testTasksRef.get |>.get? label`.
 fn test_task(label: &LString) -> Option<Obj> {
-    let r: LeanRef<Obj> = lean_ref(refs::TEST_TASKS_REF.get());
+    let r: LeanRef<Obj> =
+        lean_ref(crate::lean_globals::lean::server::test::cancel::TEST_TASKS_REF.get());
     let m = r.get();
     hm::find_entry(&StrKeyOps, &m, &label.clone().into_obj()).map(|(_, t)| t.clone())
 }
@@ -330,12 +335,17 @@ fn log_meta(m: &mut MetaM<'_>, msg: &str) -> TResult<()> {
         })
         .into_obj(),
     );
-    use lean_calls::lean::core_m as cm;
     let act = slean_env::log::log_at(
-        cm::INST_MONAD_CORE_M.get().clone(),
-        cm::INST_MONAD_LOG_CORE_M.get().clone(),
+        slean_env::lean_globals::lean::core_m::INST_MONAD_CORE_M
+            .get()
+            .clone(),
+        slean_env::lean_globals::lean::core_m::INST_MONAD_LOG_CORE_M
+            .get()
+            .clone(),
         id_ctx,
-        cm::INST_MONAD_OPTIONS_CORE_M.get().clone(),
+        slean_env::lean_globals::lean::core_m::INST_MONAD_OPTIONS_CORE_M
+            .get()
+            .clone(),
         r,
         data,
         lean_types::lean::message::MessageSeverity::from_repr(2), // MessageSeverity.error
@@ -366,7 +376,7 @@ fn unreachable_at<T>(elab: &str, line: usize, col: usize) -> TResult<T> {
     );
     // `instInhabitedException`: `Inhabited` is a one-field structure, so the instance is its value.
     Err(Exception::from_obj(
-        lean_calls::lean::exception::INST_INHABITED_EXCEPTION
+        slean_env::lean_globals::lean::exception::INST_INHABITED_EXCEPTION
             .get()
             .clone()
             .into_obj(),
@@ -454,7 +464,12 @@ pub fn elab_wait_for_cancel_once(t: &mut TacticM<'_>, stx: Syntax) -> TResult<Ob
         return unsupported_syntax();
     }
     let prom: Promise<Obj> = pr::new();
-    if let Some(task) = take_once(refs::ONCE_REF.get(), &prom).get() {
+    if let Some(task) = take_once(
+        crate::lean_globals::lean::server::test::cancel::ONCE_REF.get(),
+        &prom,
+    )
+    .get()
+    {
         let _: Obj = lean_calls::init::system::io::io_wait(task.clone());
         return Ok(Obj::boxed(0));
     }
@@ -593,7 +608,12 @@ pub fn elab_wait_for_cancel_once_async(t: &mut TacticM<'_>, stx: Syntax) -> TRes
         return unsupported_syntax();
     }
     let prom: Promise<Obj> = pr::new();
-    if let Some(task) = take_once(refs::ONCE_REF.get(), &prom).get() {
+    if let Some(task) = take_once(
+        crate::lean_globals::lean::server::test::cancel::ONCE_REF.get(),
+        &prom,
+    )
+    .get()
+    {
         let _: Obj = lean_calls::init::system::io::io_wait(task.clone());
         return Ok(Obj::boxed(0));
     }
@@ -618,7 +638,12 @@ pub fn elab_wait_for_main_cancel_once_async(t: &mut TacticM<'_>, stx: Syntax) ->
         return unsupported_syntax();
     }
     let prom: Promise<Obj> = pr::new();
-    if let Some(task) = take_once(refs::ONCE_REF.get(), &prom).get() {
+    if let Some(task) = take_once(
+        crate::lean_globals::lean::server::test::cancel::ONCE_REF.get(),
+        &prom,
+    )
+    .get()
+    {
         let _: Obj = lean_calls::init::system::io::io_wait(task.clone());
         return Ok(Obj::boxed(0));
     }
@@ -649,7 +674,12 @@ pub fn elab_wait_for_cancel_once_command(c: &mut CommandM<'_>, stx: Syntax) -> T
     let body = Closure::from_monadic_fn::<lean_types::monad::CoreFamily>(0, |core, _| {
         let r: TResult<()> = (|| {
             let prom: Promise<Obj> = pr::new();
-            if let Some(task) = take_once(refs::CMD_ONCE_REF.get(), &prom).get() {
+            if let Some(task) = take_once(
+                crate::lean_globals::lean::server::test::cancel::CMD_ONCE_REF.get(),
+                &prom,
+            )
+            .get()
+            {
                 let _: Obj = lean_calls::init::system::io::io_wait(task.clone());
                 return Ok(());
             }

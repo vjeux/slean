@@ -278,7 +278,7 @@ pub fn use_proof_as_sorry(m: &mut lean_types::monad::CoreM<'_>, k: DefKind) -> R
     use lean_types::lean::data::options::OptionApi as _;
     if def_kind_is_theorem(k) {
         let opts = slean_env::core_m_ops::checked_options(m.ctx());
-        let decl = lean_calls::lean::elab::mutual_def::PROOF_AS_SORRY.get();
+        let decl = crate::lean_globals::lean::elab::mutual_def::PROOF_AS_SORRY.get();
         if crate::options::get_bool_option(&opts, decl.name(), decl.def_value().get()) {
             let env = m.with_state(|s| s.env().clone());
             if slean_env::environment::contains(env, SORRY_AX.get().clone(), false) {
@@ -492,7 +492,7 @@ pub fn remove_unused_vars(
     >,
 > {
     // `collectUsed`: `Expr.collectFVars` instantiates metavariables first.
-    let mut used = lean_calls::lean::util::collect_f_vars::DEFAULT
+    let mut used = slean_data::lean_globals::lean::util::collect_f_vars::DEFAULT
         .get()
         .clone();
     let collect = |m: &mut TermM<'_>,
@@ -1065,7 +1065,7 @@ pub fn with_header_sec_vars(
         let ty = slean_data::vocab::local_context::ty(&ldecl);
         let used = collect(
             m,
-            lean_calls::lean::util::collect_f_vars::DEFAULT
+            slean_data::lean_globals::lean::util::collect_f_vars::DEFAULT
                 .get()
                 .clone(),
             ty,
@@ -1303,7 +1303,7 @@ fn elab_fun_value_core(
     let data = header.to_def_view_elab_header_data().clone();
     let val_stx = decl_val_to_term(m, view.value().clone(), data.r#type().clone())?;
     let opts = slean_env::core_m_ops::checked_options(m.inner().inner().ctx());
-    let old_sec = lean_calls::lean::elab::mutual_def::OLD_SECTION_VARS
+    let old_sec = crate::lean_globals::lean::elab::mutual_def::OLD_SECTION_VARS
         .get()
         .clone();
     let old_section_vars =
@@ -1457,7 +1457,7 @@ fn elab_fun_value_telescope(
             .cloned()
             .unwrap_or_else(|| {
                 use lean_types::init::prelude::InhabitedApi;
-                lean_calls::lean::expr::INST_INHABITED_EXPR
+                slean_data::lean_globals::lean::expr::INST_INHABITED_EXPR
                     .get()
                     .default()
                     .clone()
@@ -1548,7 +1548,7 @@ fn elab_fun_value_telescope(
     }
     // `getLinterOptions` (slean-core's port, at `MetaM`)
     let linter_opts = slean_core::rt::log::get_linter_options(m.inner_mut());
-    let unused_opt = lean_calls::lean::elab::mutual_def::UNUSED_SECTION_VARS
+    let unused_opt = crate::lean_globals::lean::elab::mutual_def::UNUSED_SECTION_VARS
         .get()
         .clone();
     if lean_calls::lean::linter::init::get_linter_value(&unused_opt, &linter_opts)
@@ -1725,7 +1725,7 @@ pub fn mk_tac_task(
                     let node = lean_calls::init::prelude::mk_null_node(LArray::from_vec(elems));
                     let stx_q = LOption::some(node);
                     let range = crate::language::basic::default_reporting_range(&stx_q);
-                    let dflt = lean_calls::lean::elab::term::term_elab_m::INST_INHABITED_TACTIC_PARSED_SNAPSHOT_DEFAULT
+                    let dflt = crate::lean_globals::lean::elab::term::term_elab_m::INST_INHABITED_TACTIC_PARSED_SNAPSHOT_DEFAULT
                         .get()
                         .clone();
                     let task = promise_result_d(tac_promise, dflt);
@@ -1736,7 +1736,7 @@ pub fn mk_tac_task(
         }
     }
     let dflt =
-        lean_calls::lean::elab::term::term_elab_m::INST_INHABITED_TACTIC_PARSED_SNAPSHOT_DEFAULT
+        crate::lean_globals::lean::elab::term::term_elab_m::INST_INHABITED_TACTIC_PARSED_SNAPSHOT_DEFAULT
             .get()
             .clone();
     lean_calls::init::system::promise::resolve(dflt, tac_promise);
@@ -2473,7 +2473,7 @@ pub fn command_elab_mutual_def(
             if let Some(old) = snap.old_q().get() {
                 if !had_old {
                     let inst =
-                        lean_calls::lean::language::basic::INST_TO_SNAPSHOT_TREE_DYNAMIC_SNAPSHOT
+                        crate::lean_globals::lean::language::basic::INST_TO_SNAPSHOT_TREE_DYNAMIC_SNAPSHOT
                             .get()
                             .clone();
                     lean_calls::lean::language::basic::cancel_rec(inst, old.val().clone());
@@ -2568,7 +2568,9 @@ pub fn log_goals_accomplished_snapshot_task(
     use lean_types::lean::message::BaseMessageApi;
     use lean_types::lean::util::trace::{TraceState, TraceStateApi};
     let opts = slean_env::core_m_ops::checked_options(m.inner().inner().ctx());
-    let in_server = lean_calls::lean::core_m::IN_SERVER.get().clone();
+    let in_server = slean_env::lean_globals::lean::core_m::IN_SERVER
+        .get()
+        .clone();
     if !crate::options::get_bool_option(&opts, in_server.name(), in_server.def_value().get()) {
         return Ok(());
     }
@@ -2910,13 +2912,14 @@ fn elab_mutual_def_go_body(
     if views.len() == 1 && expanded.len() == 1 {
         let view = views.get(0).cloned().expect("a view");
         let decl_id = expanded.get(0).cloned().expect("a declaration id");
-        let header0 = headers
-            .get(0)
-            .cloned()
-            .unwrap_or_else(|| lean_calls::lean::elab::mutual_def::DEFAULT.get().clone());
-        if opt_bool(lean_calls::lean::core_m::R_ASYNC.get())
+        let header0 = headers.get(0).cloned().unwrap_or_else(|| {
+            crate::lean_globals::lean::elab::mutual_def::DEFAULT
+                .get()
+                .clone()
+        });
+        if opt_bool(slean_env::lean_globals::lean::core_m::R_ASYNC.get())
             && def_kind_is_theorem(view.kind())
-            && !opt_bool(lean_calls::lean::elab::mutual_def::OLD_SECTION_VARS.get())
+            && !opt_bool(crate::lean_globals::lean::elab::mutual_def::OLD_SECTION_VARS.get())
             && !slean_data::vocab::expr::has_mvar(&header_type(&header0))
         {
             crate::mutual_def::elab_mutual_def_elab_async(
@@ -2945,7 +2948,8 @@ fn elab_mutual_def_go_body(
         let is_class = slean_meta::basic_misc::exports::is_class_q(m.inner_mut(), ty.clone())?
             .get()
             .is_some();
-        if !opt_bool(lean_calls::lean::elab::mutual_def::CLASS_DEF_REDUCIBILITY.get()) || !is_class
+        if !opt_bool(crate::lean_globals::lean::elab::mutual_def::CLASS_DEF_REDUCIBILITY.get())
+            || !is_class
         {
             continue;
         }
@@ -3036,7 +3040,9 @@ pub fn elab_mutual_def_process_deriving(
                     let ctx = MetaContextApi::with_local_instances(
                         MetaContextApi::with_lctx(
                             m.inner().ctx().clone(),
-                            lean_calls::lean::local_context::EMPTY.get().clone(),
+                            slean_data::lean_globals::lean::local_context::EMPTY
+                                .get()
+                                .clone(),
                         ),
                         LArray::new(),
                     );
@@ -3172,9 +3178,9 @@ fn finish_elab_in_funs(
         crate::options::get_bool_option(&opts, o.name(), o.def_value().get())
     };
     let warn_expose_on_private =
-        opt_bool(lean_calls::lean::elab::mutual_def::EXPOSE_ON_PRIVATE.get());
+        opt_bool(crate::lean_globals::lean::elab::mutual_def::EXPOSE_ON_PRIVATE.get());
     let warn_redundant_expose =
-        opt_bool(lean_calls::lean::elab::mutual_def::REDUNDANT_EXPOSE.get());
+        opt_bool(crate::lean_globals::lean::elab::mutual_def::REDUNDANT_EXPOSE.get());
     let is_module = slean_env::environment::header(&env).is_module();
     let is_exporting = env.is_exporting();
     let warn_at =
@@ -3256,7 +3262,7 @@ fn finish_elab_in_funs(
             m,
             move |opts| {
                 if any_theorem {
-                    let o = lean_calls::lean::resolve_name::PRIVATE_IN_PUBLIC
+                    let o = slean_env::lean_globals::lean::resolve_name::PRIVATE_IN_PUBLIC
                         .get()
                         .clone();
                     slean_data::data::options::set_bool(opts, o.name().clone(), false)
@@ -3396,7 +3402,7 @@ fn finish_elab_core(
         m.inner().ctx().local_instances().clone(),
     );
     let opts = slean_env::core_m_ops::checked_options(m.inner().inner().ctx());
-    let old_sec = lean_calls::lean::elab::mutual_def::OLD_SECTION_VARS
+    let old_sec = crate::lean_globals::lean::elab::mutual_def::OLD_SECTION_VARS
         .get()
         .clone();
     let all_theorems = headers
@@ -3573,9 +3579,10 @@ pub fn fill_holes_from_where_finally(
                 .map(|_| lean_obj::Obj::boxed(0))
                 .map_err(|e| e.into_obj())
             });
-            let st = lean_calls::lean::elab::term::term_elab_m::INST_INHABITED_STATE_DEFAULT
-                .get()
-                .clone();
+            let st =
+                crate::lean_globals::lean::elab::term::term_elab_m::INST_INHABITED_STATE_DEFAULT
+                    .get()
+                    .clone();
             crate::term::term_elab_m::term_elab_m_run_prime(
                 m.inner_mut(),
                 inner.into_obj(),
@@ -3725,7 +3732,7 @@ pub fn elab_mutual_def_elab_async(
     }
     let opts = slean_env::core_m_ops::checked_options(m.inner().inner().ctx());
     let private_in_public = {
-        let o = lean_calls::lean::resolve_name::PRIVATE_IN_PUBLIC.get();
+        let o = slean_env::lean_globals::lean::resolve_name::PRIVATE_IN_PUBLIC.get();
         crate::options::get_bool_option(&opts, o.name(), o.def_value().get())
     };
     let exported_kind = if !is_private || private_in_public {
@@ -3774,9 +3781,10 @@ pub fn elab_mutual_def_elab_async(
     };
     let info_promise: lean_types::init::system::promise::Promise<InfoTree> =
         lean_calls::init::system::promise::new();
-    let dflt_tree = lean_calls::lean::elab::info_tree::types::INST_INHABITED_INFO_TREE_DEFAULT
-        .get()
-        .clone();
+    let dflt_tree =
+        slean_data::lean_globals::lean::elab::info_tree::types::INST_INHABITED_INFO_TREE_DEFAULT
+            .get()
+            .clone();
     let lazy = promise_result_d(&info_promise, dflt_tree);
     let hole = info_hole.clone();
     m.inner_mut().inner_mut().state().update(move |s| {
@@ -3860,7 +3868,7 @@ pub fn elab_mutual_def_elab_async(
     let checked = m.inner().inner().env().checked().clone();
     // runs on the kernel task's thread: no capture (spec 003 FR13)
     let f = Closure::from_fn(2, |_| {
-        lean_calls::lean::language::basic::INST_INHABITED_SNAPSHOT_TREE_DEFAULT
+        crate::lean_globals::lean::language::basic::INST_INHABITED_SNAPSHOT_TREE_DEFAULT
             .get()
             .clone()
             .into_obj()
@@ -3933,7 +3941,7 @@ fn elab_async_commit_signature(
     let s = slean_data::util::collect_level_params::collect_level_params(
         {
             use lean_types::init::prelude::InhabitedApi;
-            lean_calls::lean::util::collect_level_params::INST_INHABITED_STATE
+            slean_data::lean_globals::lean::util::collect_level_params::INST_INHABITED_STATE
                 .get()
                 .default()
                 .clone()
@@ -3959,7 +3967,7 @@ fn elab_async_commit_signature(
     };
     let opts = slean_env::core_m_ops::checked_options(m.inner().inner().ctx());
     let let_to_have = {
-        let o = lean_calls::lean::elab::pre_definition::basic::LET_TO_HAVE.get();
+        let o = crate::lean_globals::lean::elab::pre_definition::basic::LET_TO_HAVE.get();
         crate::options::get_bool_option(&opts, o.name(), o.def_value().get())
     };
     let ty = if let_to_have {
@@ -4009,7 +4017,7 @@ fn elab_async_body(
     let fin = (|| -> Result<()> {
         slean_meta::diagnostics::exports::report_diag(m.inner_mut())?;
         // must introduce a node to fill the hole with several info trees
-        let tn = lean_calls::lean::elab::mutual_def::INST_TYPE_NAME_ASYNC_BODY_INFO
+        let tn = crate::lean_globals::lean::elab::mutual_def::INST_TYPE_NAME_ASYNC_BODY_INFO
             .get()
             .clone();
         let dynamic = lean_types::Prod::new(tn.into_obj(), lean_obj::Obj::boxed(0));
