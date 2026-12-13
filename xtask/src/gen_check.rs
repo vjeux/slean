@@ -131,19 +131,15 @@ pub fn generators(root: &Path) -> Vec<Generator> {
             outputs: strs(&["crates/slean-rt-core/src/apply_gen.rs"]),
         },
     ];
-    // Every `--emit` and `--emit-pp` file grammar-gen wrote, in any crate (paths follow the output's
-    // crate). The `--emit-init` outputs don't regenerate as committed yet (their callees' arities come
-    // from lean-calls, which drops what is called directly): perf/OPPORTUNITIES.md, "grammar-gen
-    // regenerates every output".
-    for (rel, flag, module) in grammar_outputs(root)
-        .into_iter()
-        .filter(|(_, flag, _)| flag != "--emit-init")
-    {
+    // Every file grammar-gen wrote, in any crate (`--emit`, `--emit-pp`, `--emit-init`; paths follow
+    // the output's crate).
+    for (rel, flag, module) in grammar_outputs(root) {
         let krate = crate::grammar_gen::out_crate(Some(Path::new(&rel)));
         out.push(Generator {
             name: match flag.as_str() {
                 "--emit" => format!("grammar {module}"),
-                _ => format!("grammar pp {module}"),
+                "--emit-pp" => format!("grammar pp {module}"),
+                _ => format!("grammar init {module}"),
             },
             args: vec![
                 "grammar-gen".into(),

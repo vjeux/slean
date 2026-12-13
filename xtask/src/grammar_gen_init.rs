@@ -184,7 +184,10 @@ fn value(
         (c, 0) => match calls.get(c) {
             Some(g) if g.is_static => Value::Global(c.to_string()),
             Some(_) => Value::Fun(c.to_string()),
-            None => return Err(format!("{c}: not in lean-calls")),
+            // Not in lean-calls (nothing calls it through lean-calls, so its item was dropped): a
+            // function as a value, whose symbol and arity its module's IR gives (`closure_of`, which
+            // leaves the initFn out if the IR has no such function).
+            None => Value::Fun(c.to_string()),
         },
         (c, n) => match calls.get(c) {
             Some(g) if !g.is_static => {
@@ -260,6 +263,10 @@ fn statements(
             }
         }
         f if STATEMENTS.contains(&f) => {
+            // The statement's function is called through its lean-calls item (or the record's port).
+            if !calls.contains_key(f) {
+                return Err(format!("{f}: not in lean-calls"));
+            }
             let vals = explicit(index, f, &args)?
                 .into_iter()
                 .map(|x| value(a, index, calls, x))
@@ -614,8 +621,10 @@ pub fn emit_init_module(
                 .enumerate()
                 .map(|(i, v)| {
                     let mut e = emit_value(v, &calls, &paps);
-                    // an enumerator passed as its scalar (`u8`)
+                    // an enumerator passed as its scalar (`u8`) to a lean-calls function; a port the
+                    // record names directly takes the enum itself
                     if matches!(v, Value::Enum(_))
+                        && callee.path.starts_with("lean_calls::")
                         && callee.types.get(i).is_some_and(|t| t.trim() == "u8")
                     {
                         e = format!("{e} as u8");
