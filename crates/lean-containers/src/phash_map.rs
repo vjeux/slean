@@ -38,6 +38,15 @@ pub(crate) fn empty_entries() -> Obj {
     Obj::new_ctor(0, [LArray::replicate(BRANCHING, null()).into_obj()], 0).finish()
 }
 
+/// `PersistentHashMap.empty` (and `PersistentHashSet.empty`, the same object: a set is its map):
+/// a closed term in compiled Lean, so one shared object, which an insert copies (as it copies
+/// Lean's); built once here instead of a 32-entry node at every call. A placeholder such as
+/// `std::mem::replace(&mut s, PersistentHashSet::empty())` then allocates nothing.
+pub(crate) fn shared_empty() -> Obj {
+    static EMPTY: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(empty_entries);
+    EMPTY.get().clone()
+}
+
 /// A node, fields borrowed.
 enum NodeRef<'a> {
     Entries(&'a LArray<Obj>),
@@ -535,10 +544,7 @@ pub trait PersistentHashMapExt<K: Key, V: Value>: Sized {
 
 impl<K: Key, V: Value> PersistentHashMapExt<K, V> for PersistentHashMap<K, V> {
     fn empty() -> Self {
-        // `{}` is a closed term in compiled Lean: one shared object, which an insert copies (as
-        // it copies Lean's); built once here instead of a 32-entry node at every call
-        static EMPTY: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(empty_entries);
-        Self::from_obj(EMPTY.get().clone())
+        Self::from_obj(shared_empty())
     }
     fn is_empty(&self) -> bool {
         is_empty_obj(self.obj())

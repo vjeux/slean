@@ -3,7 +3,7 @@
 
 use crate::key::Key;
 use crate::phash_map::{
-    empty_entries, erase_obj, find_entry_obj, foldl_obj, insert_obj, is_empty_obj,
+    erase_obj, find_entry_obj, foldl_obj, insert_obj, is_empty_obj, shared_empty,
 };
 use lean_obj::Obj;
 use lean_types::lean::data::persistent_hash_set::PersistentHashSet;
@@ -28,7 +28,7 @@ pub trait PersistentHashSetExt<K: Key>: Sized {
 
 impl<K: Key> PersistentHashSetExt<K> for PersistentHashSet<K> {
     fn empty() -> Self {
-        Self::from_obj(empty_entries())
+        Self::from_obj(shared_empty())
     }
     fn is_empty(&self) -> bool {
         is_empty_obj(self.obj())
