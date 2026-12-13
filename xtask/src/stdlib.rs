@@ -1740,7 +1740,11 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
         // The module compiled with its replaced functions weak (above).
         let obj = weak_objects.get(&u.module).unwrap_or(&u.o);
         let locations = crate::symbols::object_symbol_locations(obj)?;
-        let zeroed = crate::symbols::object_data_symbols(obj)?;
+        // (Mach-O: from the plain object, as the recompile chose its aliases: there `#pragma weak`
+        // moves a zero-initialized global into `__DATA,__data`, and a weak global taken for
+        // initialized data was renamed on top of its alias, a duplicate `slean_lean_` symbol and an
+        // original initializing its own copy, so slean read the global unset at startup.)
+        let zeroed = crate::symbols::object_data_symbols(if mach_o { &u.o } else { obj })?;
         let mut renamed = String::new();
         let mut args = vec![format!("--redefine-syms={}", map.display())];
         for s in defs.iter().filter(|s| replaced.contains(*s)) {
