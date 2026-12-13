@@ -22,20 +22,28 @@ pub fn official_base_url(channel: &crate::Channel) -> String {
     )
 }
 
-/// Where to fetch `channel`'s objects from, as [`ENV`] says: `None` when fetching is off.
+/// Where to fetch `channel`'s objects from, as [`ENV`] says (spec 037 FR4, on by default): the
+/// official repository's channel release when unset, empty or `1`; `None` (off) for `0`, `off` or
+/// `false`; any other value is a channel release's URL.
 pub fn base_url(channel: &crate::Channel) -> Option<String> {
     base_url_for(std::env::var(ENV).ok().as_deref(), channel)
 }
 
 fn base_url_for(value: Option<&str>, channel: &crate::Channel) -> Option<String> {
     match value.map(str::trim) {
-        None | Some("" | "0") => None,
-        Some("1") => Some(official_base_url(channel)),
+        None | Some("" | "1") => Some(official_base_url(channel)),
+        Some(v)
+            if ["0", "off", "false"]
+                .iter()
+                .any(|o| v.eq_ignore_ascii_case(o)) =>
+        {
+            None
+        }
         Some(url) => Some(url.trim_end_matches('/').to_string()),
     }
 }
 
-/// The raw value of [`ENV`], if set (prefer [`base_url`], which reads `1` and `0`).
+/// The raw value of [`ENV`], if set (prefer [`base_url`], which reads its default and its off values).
 pub fn base_url_from_env() -> Option<String> {
     std::env::var(ENV).ok().filter(|v| !v.trim().is_empty())
 }
@@ -487,23 +495,33 @@ mod tests {
         let _ = std::fs::remove_dir_all(d);
     }
 
-    /// spec 037 FR4: fetching is opt-in: `SLEAN_CDN` unset, empty or `0` is off, `1` is the official
-    /// repository's channel release, anything else a channel release's URL (a mirror).
+    /// spec 037 FR4: fetching is on by default: `SLEAN_CDN` unset, empty or `1` is the official
+    /// repository's channel release, `0`, `off` or `false` (any case) is off, anything else a
+    /// channel release's URL (a mirror).
     #[test]
-    fn fetching_is_opt_in() {
+    fn fetching_is_on_by_default_with_opt_out() {
         let ch = crate::Channel {
             lean_version: "4.36.0".into(),
             lean_githash: "0".repeat(40),
             format: 6,
             layout: 2,
         };
-        for off in [None, Some(""), Some("0"), Some(" ")] {
+        for off in [
+            Some("0"),
+            Some("off"),
+            Some("false"),
+            Some(" OFF "),
+            Some("False"),
+        ] {
             assert_eq!(base_url_for(off, &ch), None, "{off:?}");
         }
-        assert_eq!(
-            base_url_for(Some("1"), &ch).as_deref(),
-            Some("https://github.com/vjeux/slean-cdn/releases/download/v4.36.0-f6.2")
-        );
+        for on in [None, Some(""), Some(" "), Some("1")] {
+            assert_eq!(
+                base_url_for(on, &ch).as_deref(),
+                Some("https://github.com/vjeux/slean-cdn/releases/download/v4.36.0-f6.2"),
+                "{on:?}"
+            );
+        }
         assert_eq!(
             base_url_for(Some("file:///srv/mirror/v4.36.0-f6.2/"), &ch).as_deref(),
             Some("file:///srv/mirror/v4.36.0-f6.2")

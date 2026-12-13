@@ -116,14 +116,22 @@ pub fn main() -> ! {
         .map(|a| a.into_string().ok())
         .collect();
     let mut relayed = None;
-    if let Some(utf8) = utf8 {
-        // `lake build` through the warm daemon, when `SLEAN_DAEMON` asks (spec 030 FR19).
-        if let Some(code) = slean_build::daemon::client::route_lake(&utf8) {
+    // spec 037 FR4: `--no-cdn`, slean's own option, fetches nothing; Lean's Lake never sees it.
+    let mut no_cdn = false;
+    if let Some(mut utf8) = utf8 {
+        no_cdn = slean_build::lake::cdn::take_no_cdn(&mut utf8);
+        if no_cdn {
+            relayed = Some(utf8.clone());
+        }
+        // `lake build` through the warm daemon, when `SLEAN_DAEMON` asks (spec 030 FR19); not with
+        // `--no-cdn`, which only this process knows.
+        if !no_cdn && let Some(code) = slean_build::daemon::client::route_lake(&utf8) {
             std::process::exit(code);
         }
         match slean_build::lake::native::try_lake(&utf8) {
             slean_build::lake::native::Lake::Ran(code) => std::process::exit(code),
-            slean_build::lake::native::Lake::Delegate(args) => relayed = args,
+            // Without arguments of its own, Lean's Lake gets these (`--no-cdn` taken out).
+            slean_build::lake::native::Lake::Delegate(args) => relayed = args.or(relayed),
         }
     }
     let program = std::env::args_os().next().unwrap_or_default();

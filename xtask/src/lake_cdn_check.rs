@@ -18,7 +18,9 @@ pub const USAGE: &str = "  lake-cdn-check [--slean BIN] [--reference LAKE]
       revisions, cloned unbuilt (`lake update`). With SLEAN_CDN naming the mirror, slean's
       `lake build` must install the published dependency's modules (SLEAN_CDN_LOG) and build only
       the other dependency's and the workspace's own, and Lean's `lake build -v` must then replay
-      the published one; a second build must fetch nothing (FR4: no network once built). Without SLEAN_CDN, and with SLEAN_CDN naming a missing mirror, slean's
+      the published one; a second build must fetch nothing (FR4: no network once built). With
+      SLEAN_CDN=0 (fetching is on by default), with SLEAN_CDN naming a missing mirror, and with
+      `lake build --no-cdn` and the mirror named (nothing fetched), slean's
       build must be Lean's, exit code, stdout and stderr (the workspace's directory as `<ws>`,
       durations and job numbers aside, lines in any order) (FR5). With SLEAN_NATIVE_SLEAN=1 as well
       (spec 038 FR2), the object must be installed as the dependency's `.store.slean`, nothing
@@ -303,10 +305,11 @@ pub fn run(args: &Args) -> Result<(), String> {
     let lean_ws = copy("lean")?;
     let theirs = run_in(&lean_ws, &reference, &["build"], &[])?;
     let plain_ws = copy("plain")?;
-    let plain = run_in(&plain_ws, &lake, &["build"], &[])?;
+    // Fetching is on by default (FR4): `SLEAN_CDN=0` turns it off.
+    let plain = run_in(&plain_ws, &lake, &["build"], &[("SLEAN_CDN", "0")])?;
     let plain_same = same(&plain, &plain_ws, &theirs, &lean_ws);
     println!(
-        " 4. no SLEAN_CDN                exit {}  {}",
+        " 4. SLEAN_CDN=0                 exit {}  {}",
         plain.code,
         if plain_same {
             "same as Lean's"
@@ -316,7 +319,7 @@ pub fn run(args: &Args) -> Result<(), String> {
     );
     if !plain_same {
         failures.push(format!(
-            "without SLEAN_CDN:\n{}{}\nLean's:\n{}{}",
+            "with SLEAN_CDN=0:\n{}{}\nLean's:\n{}{}",
             plain.out, plain.err, theirs.out, theirs.err
         ));
     }
@@ -352,6 +355,39 @@ pub fn run(args: &Args) -> Result<(), String> {
             missing.out, missing.err
         ));
     }
+    // `lake build --no-cdn` (FR4): nothing fetched though a mirror is named; Lean's Lake, which
+    // does not know the option, never sees it.
+    let nocdn_ws = copy("nocdn")?;
+    let nocdn_log = scratch.join("nocdn.log");
+    let nocdn_log_s = nocdn_log.display().to_string();
+    let nocdn = run_in(
+        &nocdn_ws,
+        &lake,
+        &["build", "--no-cdn"],
+        &[
+            ("SLEAN_CDN", channel.as_str()),
+            ("SLEAN_CDN_LOG", nocdn_log_s.as_str()),
+            ("XDG_CACHE_HOME", cache_s.as_str()),
+        ],
+    )?;
+    let nocdn_same = same(&nocdn, &nocdn_ws, &theirs, &lean_ws) && lines(&nocdn_log) == 0;
+    println!(
+        " 6. lake build --no-cdn         exit {}  {}",
+        nocdn.code,
+        if nocdn_same {
+            "same as Lean's, nothing fetched"
+        } else {
+            "DIFFERENT"
+        }
+    );
+    if !nocdn_same {
+        failures.push(format!(
+            "lake build --no-cdn with a mirror named:\n{}{}\nSLEAN_CDN_LOG lines: {}",
+            nocdn.out,
+            nocdn.err,
+            lines(&nocdn_log)
+        ));
+    }
     // spec 038 FR2: a native build gets the object as the dependency's store, nothing hydrated.
     let native_ws = copy("native")?;
     let native_log = scratch.join("native.log");
@@ -377,7 +413,7 @@ pub fn run(args: &Args) -> Result<(), String> {
         && !hydrated
         && nlog.contains("installed");
     println!(
-        " 6. native, SLEAN_CDN           exit {}  {}",
+        " 7. native, SLEAN_CDN           exit {}  {}",
         n1.code,
         if stored {
             "the dependency's store installed, nothing hydrated, only Extra and Consumer built"
@@ -397,7 +433,7 @@ pub fn run(args: &Args) -> Result<(), String> {
     let n2 = run_in(&native_ws, &lake, &["build"], &native_env)?;
     let quiet = n2.code == 0 && !n2.out.contains("Built") && lines(&native_log) == before;
     println!(
-        " 7. native, no-op               exit {}  {}",
+        " 8. native, no-op               exit {}  {}",
         n2.code,
         if quiet {
             "nothing fetched or built"

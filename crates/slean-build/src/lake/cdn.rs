@@ -71,8 +71,28 @@ pub fn fill(plan: &Plan) -> bool {
     )
 }
 
+/// `lake --no-cdn` (spec 037 FR4): this process fetches nothing, whatever `SLEAN_CDN` says.
+static DISABLED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Turns fetching off for this process (`lake --no-cdn`).
+pub fn disable() {
+    DISABLED.store(true, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// Removes `--no-cdn` from `lake`'s arguments (Lean's Lake does not know it), turning fetching
+/// off when it was there; whether it was.
+pub fn take_no_cdn(args: &mut Vec<String>) -> bool {
+    let before = args.len();
+    args.retain(|a| a != "--no-cdn");
+    let found = args.len() != before;
+    if found {
+        disable();
+    }
+    found
+}
+
 fn fill_if(unbuilt: usize, what: &str, ws: &Path, toolchain: &Toolchain) -> bool {
-    if unbuilt == 0 {
+    if unbuilt == 0 || DISABLED.load(std::sync::atomic::Ordering::Relaxed) {
         return false;
     }
     // The channel this toolchain reads (FR2): its Lean, this slean's database format and layout.
@@ -82,7 +102,8 @@ fn fill_if(unbuilt: usize, what: &str, ws: &Path, toolchain: &Toolchain) -> bool
         format: slean_db::format::VERSION,
         layout: slean_db::values::LAYOUT,
     };
-    // `SLEAN_CDN`: unset, empty or `0` off, `1` the official repository, else a release URL.
+    // `SLEAN_CDN` (FR4, on by default): unset, empty or `1` the official repository; `0`, `off` or
+    // `false` off; else a channel release URL.
     let Some(base) = slean_cdn::install::base_url(&channel) else {
         return false;
     };

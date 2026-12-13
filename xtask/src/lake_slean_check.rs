@@ -36,6 +36,8 @@ fn run_in(dir: &Path, exe: &Path, args: &[&str], env: &[(&str, &str)]) -> Result
     let o = Command::new(exe)
         .args(args)
         .current_dir(dir)
+        // No CDN (spec 037 FR4: on by default): these checks build everything themselves.
+        .env("SLEAN_CDN", "0")
         .env_remove("SLEAN_NATIVE_SLEAN")
         .env_remove("SLEAN_OLEAN")
         .env_remove("SLEAN_DAEMON")
