@@ -1478,6 +1478,7 @@ fn elab_fun_value_telescope(
                 &xs,
                 &ty,
                 &val_stx,
+                view.r#ref(),
             )
         } else {
             None

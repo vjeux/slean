@@ -307,6 +307,7 @@ pub fn realize_const(
     realize: Obj,
 ) -> MetaResult<()> {
     note_realized(&const_name);
+    let _nested = RealizeDepth::enter();
     let env = m.env();
     if slean_env::environment::contains_on_branch(&env, &const_name) {
         return Ok(());
@@ -880,9 +881,31 @@ thread_local! {
     /// [`recording_realized`] call runs (spec 038 FR6: a cached proof replays them).
     static REALIZED: std::cell::RefCell<Option<Vec<lean_types::init::prelude::Name>>> =
         const { std::cell::RefCell::new(None) };
+    /// How many `realize_const` calls are running on this thread: only the outermost is
+    /// recorded, since replaying it realizes the nested ones as it did (a splitter realized
+    /// alone would be compiled, unlike one realized for an equation lemma).
+    static DEPTH: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+}
+
+struct RealizeDepth;
+
+impl RealizeDepth {
+    fn enter() -> RealizeDepth {
+        DEPTH.with(|d| d.set(d.get() + 1));
+        RealizeDepth
+    }
+}
+
+impl Drop for RealizeDepth {
+    fn drop(&mut self) {
+        DEPTH.with(|d| d.set(d.get().saturating_sub(1)));
+    }
 }
 
 fn note_realized(n: &lean_types::init::prelude::Name) {
+    if DEPTH.with(|d| d.get()) > 0 {
+        return;
+    }
     REALIZED.with(|r| {
         if let Some(v) = r.borrow_mut().as_mut() {
             v.push(n.clone());
