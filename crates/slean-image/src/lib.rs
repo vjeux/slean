@@ -1360,11 +1360,23 @@ pub unsafe extern "C" fn slean_import_image_save(
             // the first miss of a key only leaves a marker (unless `SLEAN_IMAGES=always`)
             let seen = path.with_extension("seen");
             let always = std::env::var_os("SLEAN_IMAGES").is_some_and(|v| v == "always");
-            if !always && !seen.exists() {
-                std::fs::create_dir_all(seen.parent()?).ok()?;
-                std::fs::write(&seen, b"").ok()?;
-                log_event("marker", &fp);
-                return None;
+            if !always {
+                // spec 011 FR12: saved on a key's recurrence, not by a second module of the build
+                // that first saw it
+                let build = build_epoch().unwrap_or_default();
+                match recurrence(std::fs::read(&seen).ok().as_deref(), &build) {
+                    Sighting::First => {
+                        std::fs::create_dir_all(seen.parent()?).ok()?;
+                        std::fs::write(&seen, build.as_bytes()).ok()?;
+                        log_event("marker", &fp);
+                        return None;
+                    }
+                    Sighting::SameBuild => {
+                        log_event("same-build", &fp);
+                        return None;
+                    }
+                    Sighting::Recurrence => {}
+                }
             }
             // spec 011 FR10: one process saves a key at a time; the others skip without waiting.
             let Some(_lock) = SaveLock::acquire(&path) else {
@@ -1399,6 +1411,49 @@ pub unsafe extern "C" fn slean_import_image_save(
         })();
         lean_io_result_mk_ok(lean_box(usize::from(saved.is_some())))
     }
+}
+
+/// How a save sees its key's first-sighting marker (spec 011 FR12).
+#[derive(Debug, PartialEq, Eq)]
+pub enum Sighting {
+    /// No marker: this is the key's first sighting (the marker is written).
+    First,
+    /// A marker of this process's own Lake build: another module of the build saw the key first.
+    SameBuild,
+    /// A marker from another build, or from outside Lake: the key recurs, the image is saved.
+    Recurrence,
+}
+
+/// The sighting a save of a key makes with the key's marker holding `marker` (`None`: no marker),
+/// in the build `build` ([`build_epoch`], empty outside Lake).
+pub fn recurrence(marker: Option<&[u8]>, build: &str) -> Sighting {
+    match marker {
+        None => Sighting::First,
+        Some(m) if !build.is_empty() && m == build.as_bytes() => Sighting::SameBuild,
+        Some(_) => Sighting::Recurrence,
+    }
+}
+
+/// The Lake build this process belongs to, when its parent is Lake: the parent's pid, its start
+/// time (since boot, in clock ticks) and the boot's id, so that no later process, build or boot
+/// shares it. `None` when the parent is not Lake (`lean` run by hand, the language server): a key
+/// then recurs on its next sighting, as before.
+pub fn build_epoch() -> Option<String> {
+    // `/proc/<pid>/stat`: the fields after the command name's closing parenthesis, from the
+    // third (`state`): `ppid` is the fourth field, `starttime` the twenty-second.
+    let fields = |pid: &str| -> Option<Vec<String>> {
+        let s = std::fs::read_to_string(format!("/proc/{pid}/stat")).ok()?;
+        let rest = s.get(s.rfind(')')? + 1..)?;
+        Some(rest.split_whitespace().map(str::to_owned).collect())
+    };
+    let ppid = fields("self")?.get(1)?.clone();
+    let comm = std::fs::read_to_string(format!("/proc/{ppid}/comm")).ok()?;
+    if comm.trim_end() != "lake" {
+        return None;
+    }
+    let start = fields(&ppid)?.get(19)?.clone();
+    let boot = std::fs::read_to_string("/proc/sys/kernel/random/boot_id").unwrap_or_default();
+    Some(format!("lake {ppid} {start} {}", boot.trim()))
 }
 
 /// `slean_import_image_load` and `_save`, for a binary that must keep them in its link (in place
@@ -1470,5 +1525,74 @@ mod save_lock_tests {
         assert!(SaveLock::acquire(&image).is_none());
         drop(again);
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+}
+
+#[cfg(test)]
+mod epoch_tests {
+    use super::*;
+
+    /// spec 011 FR12: a key's first sighting writes its marker; another module of the same Lake
+    /// build does not save it; another build, or a run outside Lake, does.
+    #[test]
+    fn a_key_recurs_only_from_another_build() {
+        let a = "lake 4242 777 boot";
+        let b = "lake 4243 778 boot";
+        assert_eq!(recurrence(None, a), Sighting::First);
+        assert_eq!(recurrence(None, ""), Sighting::First);
+        assert_eq!(recurrence(Some(a.as_bytes()), a), Sighting::SameBuild);
+        assert_eq!(recurrence(Some(a.as_bytes()), b), Sighting::Recurrence);
+        assert_eq!(recurrence(Some(a.as_bytes()), ""), Sighting::Recurrence);
+        assert_eq!(recurrence(Some(b""), a), Sighting::Recurrence);
+        // outside Lake (`lean` by hand): the next sighting saves, as before
+        assert_eq!(recurrence(Some(b""), ""), Sighting::Recurrence);
+    }
+
+    /// spec 011 FR12: the build of a process started by Lake is Lake's (its pid first); a process
+    /// whose parent is not Lake has none. The test runs itself as `lake` (a symbolic link of that
+    /// name to its binary), which runs it once more as the child.
+    #[test]
+    fn build_epoch_names_a_lake_parent_only() {
+        let me = std::env::current_exe().unwrap();
+        let this = "epoch_tests::build_epoch_names_a_lake_parent_only";
+        let run = |exe: &Path, role: &str| {
+            std::process::Command::new(exe)
+                .args(["--exact", this, "--nocapture", "--test-threads=1"])
+                .env("SLEAN_EPOCH_ROLE", role)
+                .output()
+                .unwrap()
+        };
+        match std::env::var("SLEAN_EPOCH_ROLE").as_deref() {
+            Ok("child") => println!("\nEPOCH:{}", build_epoch().unwrap_or_default()),
+            Ok("lake") => {
+                let child = run(&me, "child");
+                let out = String::from_utf8_lossy(&child.stdout);
+                let epoch = out
+                    .lines()
+                    .find_map(|l| l.split_once("EPOCH:").map(|(_, e)| e))
+                    .unwrap_or_else(|| {
+                        panic!("no line: {out} {}", String::from_utf8_lossy(&child.stderr))
+                    });
+                assert!(
+                    epoch.starts_with(&format!("lake {} ", std::process::id())),
+                    "{epoch:?}"
+                );
+            }
+            _ => {
+                assert_eq!(build_epoch(), None, "a test's parent is not Lake");
+                let dir = std::env::temp_dir().join(format!("slean-epoch-{}", std::process::id()));
+                std::fs::create_dir_all(&dir).unwrap();
+                let lake = dir.join("lake");
+                let _ = std::fs::remove_file(&lake);
+                std::os::unix::fs::symlink(&me, &lake).unwrap();
+                let out = run(&lake, "lake");
+                std::fs::remove_dir_all(&dir).unwrap();
+                assert!(
+                    out.status.success(),
+                    "{}",
+                    String::from_utf8_lossy(&out.stdout)
+                );
+            }
+        }
     }
 }
