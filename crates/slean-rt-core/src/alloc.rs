@@ -128,8 +128,7 @@ struct Heap {
 //     for where the entry point takes one.
 
 struct SyncCell<T>(T);
-// SAFETY: the two statics wrapped are `EMPTY_PAGE`/`EMPTY_HEAP`, never written (I3), and the
-// registries' `Mutex`es, which are `Sync` themselves.
+// SAFETY: the only statics wrapped are `EMPTY_PAGE`/`EMPTY_HEAP`, never written (I3).
 unsafe impl<T> Sync for SyncCell<T> {}
 
 static EMPTY_PAGE: SyncCell<Page> = SyncCell(Page {
@@ -697,7 +696,60 @@ unsafe fn free_remote(seg: *mut Segment, pg: *mut Page, b: *mut Block) {
 // ---------------------------------------------------------------------------------------------
 // Heaps
 
-static ABANDONED: SyncCell<std::sync::Mutex<usize>> = SyncCell(std::sync::Mutex::new(0));
+/// A lock around one word that never allocates. std's `Mutex` boxes a pthread mutex when first
+/// locked on Darwin, and from this allocator (Rust's global allocator in slean's binaries) that
+/// allocation came back here and locked the same `Mutex` again, until the stack overflowed before
+/// `main` (spec 035 FR7). The critical sections are a few loads and stores, or one segment walk.
+struct WordLock {
+    locked: AtomicBool,
+    word: AtomicUsize,
+}
+
+impl WordLock {
+    const fn new(word: usize) -> WordLock {
+        WordLock {
+            locked: AtomicBool::new(false),
+            word: AtomicUsize::new(word),
+        }
+    }
+
+    fn lock(&self) -> WordGuard<'_> {
+        let mut spins = 0u32;
+        while self
+            .locked
+            .compare_exchange_weak(false, true, Ordering::Acquire, Ordering::Relaxed)
+            .is_err()
+        {
+            spins += 1;
+            if spins < 64 {
+                core::hint::spin_loop();
+            } else {
+                std::thread::yield_now();
+            }
+        }
+        WordGuard(self)
+    }
+}
+
+struct WordGuard<'a>(&'a WordLock);
+
+impl WordGuard<'_> {
+    fn get(&self) -> usize {
+        self.0.word.load(Ordering::Relaxed)
+    }
+
+    fn set(&mut self, word: usize) {
+        self.0.word.store(word, Ordering::Relaxed);
+    }
+}
+
+impl Drop for WordGuard<'_> {
+    fn drop(&mut self) {
+        self.0.locked.store(false, Ordering::Release);
+    }
+}
+
+static ABANDONED: WordLock = WordLock::new(0);
 
 #[cold]
 unsafe fn init_heap() -> *mut Heap {
@@ -708,10 +760,10 @@ unsafe fn init_heap() -> *mut Heap {
         let tid = thread_id();
         // Adopt an abandoned heap if there is one.
         let adopted = {
-            let mut head = ABANDONED.0.lock().unwrap();
-            let h = *head as *mut Heap;
+            let mut head = ABANDONED.lock();
+            let h = head.get() as *mut Heap;
             if !h.is_null() {
-                *head = (*h).abandoned_next as usize;
+                head.set((*h).abandoned_next as usize);
             }
             h
         };
@@ -746,11 +798,11 @@ unsafe fn init_heap() -> *mut Heap {
 /// Segments of a heap: we track them through their pages' queues is not enough, so we keep a
 /// global registry of all segments with their heap: a list through the segments themselves (the
 /// allocator allocates nothing for its own bookkeeping, as it can be Rust's global allocator).
-static SEGMENTS: SyncCell<std::sync::Mutex<usize>> = SyncCell(std::sync::Mutex::new(0));
+static SEGMENTS: WordLock = WordLock::new(0);
 
 unsafe fn for_each_segment(heap: *mut Heap, mut f: impl FnMut(*mut Segment)) {
-    let head = SEGMENTS.0.lock().unwrap();
-    let mut seg = *head as *mut Segment;
+    let head = SEGMENTS.lock();
+    let mut seg = head.get() as *mut Segment;
     while !seg.is_null() {
         // SAFETY: I1: the registry, walked under its lock, links live segments only.
         unsafe {
@@ -768,9 +820,9 @@ unsafe fn abandon_heap(heap: *mut Heap) {
     unsafe {
         for_each_segment(heap, |seg| (*seg).owner.store(0, Ordering::SeqCst));
         (*heap).tid = 0;
-        let mut head = ABANDONED.0.lock().unwrap();
-        (*heap).abandoned_next = *head as *mut Heap;
-        *head = heap as usize;
+        let mut head = ABANDONED.lock();
+        (*heap).abandoned_next = head.get() as *mut Heap;
+        head.set(heap as usize);
     }
 }
 
@@ -882,10 +934,10 @@ pub unsafe extern "C-unwind" fn mi_free(p: *mut libc::c_void) {
 }
 
 pub(crate) fn register_segment(seg: usize) {
-    let mut head = SEGMENTS.0.lock().unwrap();
+    let mut head = SEGMENTS.lock();
     // SAFETY: `seg` is a new segment, not yet in the list.
-    unsafe { (*(seg as *mut Segment)).registered_next = *head as *mut Segment };
-    *head = seg;
+    unsafe { (*(seg as *mut Segment)).registered_next = head.get() as *mut Segment };
+    head.set(seg);
 }
 
 /// slean-rt's heap as Rust's global allocator, for binaries whose runtime is slean-rt: blocks of
@@ -1047,6 +1099,29 @@ mod stress {
         for (p, sz, tag) in live {
             release(p, sz, tag);
         }
+    }
+
+    /// spec 010 FR4, spec 035 FR7: the allocator's own locks (the abandoned heaps, the segment
+    /// registry) exclude each other without allocating, as std's `Mutex` does on Darwin.
+    #[test]
+    fn word_locks_exclude_each_other() {
+        static LOCK: super::WordLock = super::WordLock::new(0);
+        let threads: Vec<_> = (0..4)
+            .map(|_| {
+                std::thread::spawn(|| {
+                    for _ in 0..10_000 {
+                        let mut g = LOCK.lock();
+                        let v = g.get();
+                        std::hint::black_box(v);
+                        g.set(v + 1);
+                    }
+                })
+            })
+            .collect();
+        for t in threads {
+            t.join().unwrap();
+        }
+        assert_eq!(LOCK.lock().get(), 40_000);
     }
 
     /// Blocks allocated on one thread and freed on others, while the owner keeps allocating.
