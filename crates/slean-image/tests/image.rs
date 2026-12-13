@@ -1002,3 +1002,42 @@ fn thunks_of_rust_code_are_forced_when_saved() {
         std::fs::remove_dir_all(&dir).unwrap();
     }
 }
+
+/// spec 011 FR16: an image is compacted where it overlaps no dependency region. The address its
+/// fingerprint picked first lies in one here, so it is saved at another and maps back whole.
+#[test]
+fn an_image_never_overlaps_its_dependency_regions() {
+    init();
+    unsafe {
+        let region = read_prelude();
+        let regions = mk_array(vec![region]);
+        let orig = sample_graph(lean_array_get_core(regions, 0));
+        let dir = temp_dir("overlap");
+        let path = dir.join("o.img");
+        let first = slean_image::image_base("fp-o", &[], 1 << 30);
+        // a region where the first address is (mapped nowhere: no object of the graph is in it)
+        let taken = slean_olean_abi::RegionView {
+            begin: first + (1 << 16),
+            size: 1 << 20,
+            base_addr: first + (1 << 16),
+        };
+        let mut deps = dep_regions(regions);
+        deps.push(taken);
+        save_image(&path, "fp-o", orig, deps.clone()).unwrap();
+        let bytes = std::fs::read(&path).unwrap();
+        let base = u64::from_le_bytes(bytes[80..88].try_into().unwrap()) as usize;
+        assert_ne!(base, first);
+        assert!(base + bytes.len() <= taken.base_addr || base >= taken.base_addr + taken.size);
+        let img = load_image(&path, "fp-o", deps).expect("image loads");
+        check_graph(img, orig);
+        // without the region, the first address is the one taken
+        let path2 = dir.join("o2.img");
+        save_image(&path2, "fp-o", orig, dep_regions(regions)).unwrap();
+        let bytes = std::fs::read(&path2).unwrap();
+        assert_eq!(
+            u64::from_le_bytes(bytes[80..88].try_into().unwrap()) as usize,
+            first
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}

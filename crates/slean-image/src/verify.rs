@@ -808,6 +808,18 @@ pub fn validate(
     if len / 8 > u32::MAX as usize {
         return Err("image too large".into());
     }
+    // spec 011 FR16: a pointer into a dependency region inside the image's range would read as a
+    // pointer into the image
+    if let Some(&(b, size)) = deps
+        .iter()
+        .find(|&&(b, size)| addr < b.saturating_add(size) && b < addr + len)
+    {
+        return Err(format!(
+            "the image's range [{addr:#x}, {:#x}) overlaps the dependency region [{b:#x}, {:#x})",
+            addr + len,
+            b + size
+        ));
+    }
     // The layout: every object's offset (in words), sized from its header and inside the data.
     let mut objects: Vec<u32> = Vec::new();
     let mut starts = vec![0u64; len / 512 + 1];
@@ -1002,6 +1014,26 @@ mod tests {
         assert!(keys.iter().all(|k| *k == Some(first)), "{keys:?}");
         assert_eq!(load_key_at(&path), Some(first));
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// spec 011 FR16: an image whose range overlaps a dependency region is refused, by name: its
+    /// pointers into the region could not be told from its own (an `import Mathlib` image refused
+    /// before as holding "a pointer that is not an earlier object of the image").
+    #[test]
+    fn an_image_overlapping_a_dependency_region_is_refused() {
+        let data = [0u8; 64];
+        let addr = 0x1000_0000usize;
+        let e = validate(&data, addr, &[(addr + 32, 4096)], &[], None).unwrap_err();
+        assert!(e.contains("overlaps the dependency region"), "{e}");
+        // adjacent regions do not overlap
+        let e = validate(
+            &data,
+            addr,
+            &[(addr + 64, 4096), (addr - 4096, 4096)],
+            &[],
+            None,
+        );
+        assert!(e.is_err_and(|e| !e.contains("overlaps")));
     }
 
     fn key() -> [u8; 32] {

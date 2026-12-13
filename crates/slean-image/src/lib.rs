@@ -851,6 +851,43 @@ unsafe fn fix_dep_refs(buffer: *mut u8, size: usize, moved: &[RegionView]) -> bo
     }
 }
 
+/// spec 011 FR16: the address an image of `fingerprint` is compacted at: the first of its candidate
+/// addresses (`base_address` of the fingerprint's hash, then of its hash with 1, 2, ...) whose
+/// `window` bytes overlap none of the dependency regions `deps` (base address, size). The first
+/// candidate is the one every image had before: a 262 MB `import Mathlib` image at a hash-chosen
+/// address overlapped one of its 8,700 dependency regions for about 1 binary in 50, and could never
+/// be saved (its pointers into the region read as pointers into the image).
+pub fn image_base(fingerprint: &str, deps: &[(usize, usize)], window: usize) -> usize {
+    let (n, base) = (0u64..)
+        .map(|n| {
+            let mut h = std::hash::DefaultHasher::new();
+            h.write(fingerprint.as_bytes());
+            if n > 0 {
+                h.write_u64(n);
+            }
+            (n, base_address(h.finish()) as usize)
+        })
+        .find(|&(_, base)| base != 0 && !overlaps(base, window, deps))
+        .expect("a free window among the candidates");
+    if std::env::var_os("SLEAN_IMAGE_STATS").is_some() {
+        eprintln!(
+            "slean-image: compacting at candidate {n} ({base:#x}){}",
+            if n > 0 {
+                ": the earlier ones overlap a dependency region"
+            } else {
+                ""
+            }
+        );
+    }
+    base
+}
+
+/// Whether `[base, base + len)` overlaps one of the regions `deps` (base address, size).
+fn overlaps(base: usize, len: usize, deps: &[(usize, usize)]) -> bool {
+    deps.iter()
+        .any(|&(b, size)| base < b.saturating_add(size) && b < base.saturating_add(len))
+}
+
 /// Snapshot `root` into the image file `path` (written to a temporary name and renamed into
 /// place), with `fingerprint` checked again on load. Objects of `deps` are referenced, not
 /// copied. Fails on objects that cannot be compacted (external objects).
@@ -873,29 +910,39 @@ pub unsafe fn save_image(
         // where the image's references into the dependencies point: their base addresses
         let deps_at_base: Vec<(usize, usize)> =
             deps.iter().map(|d| (d.base_addr, d.size)).collect();
-        let mut h = std::hash::DefaultHasher::new();
-        h.write(fingerprint.as_bytes());
-        let mut compactor = Compactor::new(base_address(h.finish()));
-        compactor.allow_closures = true;
-        let mut st = SaveState {
-            compactor,
-            deps,
-            libs: loaded_libs(),
-            // an unevaluated thunk stays unevaluated: forcing it at save time would move its
-            // evaluation (and allocations, i.e. heartbeats) out of the command that forces it
-            lazy_thunks: true,
-            // except a thunk of code the image cannot name (a Rust closure: spec 017 FR23's lazy
-            // imported states, which restore the heartbeats they use)
-            keep_lazy: exported_code,
-            replacements: Default::default(),
+        // spec 011 FR16: compacted where it overlaps no dependency region, which its pointers into
+        // the dependencies could otherwise not be told from its own: a window of 1 GiB first, then,
+        // should the image be larger and overlap one, a window twice its size
+        let mut window = 1usize << 30;
+        let bytes = loop {
+            let base = image_base(fingerprint, &deps_at_base, window);
+            let mut compactor = Compactor::new(base as u64);
+            compactor.allow_closures = true;
+            let mut st = SaveState {
+                compactor,
+                deps: deps.clone(),
+                libs: loaded_libs(),
+                // an unevaluated thunk stays unevaluated: forcing it at save time would move its
+                // evaluation (and allocations, i.e. heartbeats) out of the command that forces it
+                lazy_thunks: true,
+                // except a thunk of code the image cannot name (a Rust closure: spec 017 FR23's
+                // lazy imported states, which restore the heartbeats they use)
+                keep_lazy: exported_code,
+                replacements: Default::default(),
+            };
+            let pair = lean_alloc_ctor(0, 2, 0);
+            lean_ctor_set(pair, 0, mk_string(fingerprint));
+            lean_inc(root);
+            lean_ctor_set(pair, 1, root);
+            let bytes = save_part(&mut st, pair, true);
+            lean_dec(pair);
+            let bytes = bytes?;
+            if bytes.len() <= window || !overlaps(base, bytes.len(), &deps_at_base) {
+                break bytes;
+            }
+            window = bytes.len() * 2;
         };
-        let pair = lean_alloc_ctor(0, 2, 0);
-        lean_ctor_set(pair, 0, mk_string(fingerprint));
-        lean_inc(root);
-        lean_ctor_set(pair, 1, root);
-        let bytes = save_part(&mut st, pair, true);
-        lean_dec(pair);
-        let mut bytes = bytes?;
+        let mut bytes = bytes;
         let t = std::time::Instant::now();
         append_dep_refs(&mut bytes)?;
         // spec 003 FR14: the whole graph validated as it will be mapped (at its base address, the
