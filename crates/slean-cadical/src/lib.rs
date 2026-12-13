@@ -35,9 +35,24 @@ unsafe extern "C" {
     fn solver_configure(s: *mut CSolver, name: *const c_char) -> bool;
     #[link_name = "_ZN7CaDiCaL6Solver15set_long_optionEPKc"]
     fn solver_set_long_option(s: *mut CSolver, arg: *const c_char) -> bool;
-    #[link_name = "_ZN7CaDiCaL6Solver11trace_proofEP8_IO_FILEPKc"]
+    // `FILE` mangles as glibc's `struct _IO_FILE`, and as Darwin's `struct __sFILE` (spec 035 FR7).
+    #[cfg_attr(
+        not(target_vendor = "apple"),
+        link_name = "_ZN7CaDiCaL6Solver11trace_proofEP8_IO_FILEPKc"
+    )]
+    #[cfg_attr(
+        target_vendor = "apple",
+        link_name = "_ZN7CaDiCaL6Solver11trace_proofEP7__sFILEPKc"
+    )]
     fn solver_trace_proof(s: *mut CSolver, file: *mut CFile, name: *const c_char) -> bool;
-    #[link_name = "_ZN7CaDiCaL6Solver11read_dimacsEP8_IO_FILEPKcRii"]
+    #[cfg_attr(
+        not(target_vendor = "apple"),
+        link_name = "_ZN7CaDiCaL6Solver11read_dimacsEP8_IO_FILEPKcRii"
+    )]
+    #[cfg_attr(
+        target_vendor = "apple",
+        link_name = "_ZN7CaDiCaL6Solver11read_dimacsEP7__sFILEPKcRii"
+    )]
     fn solver_read_dimacs(
         s: *mut CSolver,
         file: *mut CFile,
