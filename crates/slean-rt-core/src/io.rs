@@ -1350,8 +1350,9 @@ pub unsafe extern "C-unwind" fn lean_get_windows_local_timezone_id_at(_tm: u64) 
 }
 
 /// Unit tests link without Lean's `Init`: with the `abi` feature every exported function is kept,
-/// so the `Init` functions the runtime calls need definitions there. They are never called.
-#[cfg(all(test, feature = "abi"))]
+/// so the `Init` functions the runtime calls need definitions there. They are never called. Other
+/// crates' unit tests get them with the `test-stubs` feature (a dev-dependency's).
+#[cfg(all(any(test, feature = "test-stubs"), feature = "abi"))]
 mod init_for_tests {
     macro_rules! absent {
         ($($name:ident),* $(,)?) => {$(

@@ -58,4 +58,7 @@ asan = ["memcheck", "slean-rt/asan"]
 
 [dev-dependencies]
 # The runtime's C ABI, so tests can build Lean objects (as lean-types' tests do).
-slean-rt-core = { path = "../slean-rt-core", features = ["abi"] }
+slean-rt-core = { path = "../slean-rt-core", features = ["abi", "test-stubs"] }
+# slean-rt-std's C entries (big-number arithmetic), which lean-obj's inline arithmetic calls:
+# slean-rt's `abi` sets slean-rt-std's.
+slean-rt = { path = "../slean-rt", features = ["abi"] }
