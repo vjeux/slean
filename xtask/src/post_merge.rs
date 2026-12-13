@@ -113,6 +113,22 @@ pub fn new_failures(now: &[String], before: &[String]) -> Vec<String> {
         .collect()
 }
 
+/// spec 004 FR6: the oracle run that judges one bisection step: the new failures only, and
+/// `--strict`, so that a step where any of them still fails exits non-zero (Dec 13: without it
+/// every step exited 0, read as good, and the bisection named the newest commit, perf-jit's
+/// ec80863e, for grind failures its parent had too).
+pub fn bisect_command(fresh: &[String]) -> Vec<String> {
+    let mut c: Vec<String> = ["oracle", "lean-tests", "--strict", "--no-latest"]
+        .into_iter()
+        .map(String::from)
+        .collect();
+    for id in fresh {
+        c.push("--filter".into());
+        c.push(id.clone());
+    }
+    c
+}
+
 /// The first bad commit of `commits` (oldest first, all after a good commit, the last bad):
 /// `bad(i)` tests the i-th; at most log2(n) tests.
 pub fn first_bad(
@@ -195,11 +211,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         )?;
         let commits: Vec<String> = list.lines().map(String::from).collect();
         if commits.len() > 1 {
-            let mut filters: Vec<String> = vec!["oracle".into(), "lean-tests".into()];
-            for id in &fresh {
-                filters.push("--filter".into());
-                filters.push(id.clone());
-            }
+            let filters = bisect_command(&fresh);
             let i = first_bad(commits.len(), |i| {
                 let c = &commits[i];
                 if !build(&root, c)? {
@@ -399,6 +411,19 @@ fn image_settled(images: &Path) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 004 FR6: a bisection step's oracle run fails when any new failure still fails: it is
+    /// `--strict` and selects exactly the new failures.
+    #[test]
+    fn bisection_steps_fail_on_any_remaining_failure() {
+        let c = super::bisect_command(&["tests/elab/grind_inj.lean".to_string()]);
+        assert_eq!(&c[..2], ["oracle", "lean-tests"]);
+        assert!(c.iter().any(|a| a == "--strict"));
+        assert!(
+            c.windows(2)
+                .any(|w| w[0] == "--filter" && w[1] == "tests/elab/grind_inj.lean")
+        );
+    }
 
     /// spec 004 FR6: a cycle rebuilds Lean when main's lean-patches differ from the Lean build's
     /// record, and not when they agree (positive control).
