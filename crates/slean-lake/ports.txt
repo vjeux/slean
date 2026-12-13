@@ -3447,10 +3447,10 @@ Lake.NConfigDecl.targetConfig? = config::target_config::n_config_decl_target_con
 Lake.FacetConfig.name = config::facet_config::facet_config_name
 Lake.KFacetConfig.run = config::facet_config::k_facet_config_run
 Lake.Script.run = config::script::script_run
-# pending (batch off until the landing gate): _private.Lake.CLI.Shake.0.Lake.Shake.NeedsKind.priv = cli::shake::needs_kind_priv
-# pending (batch off until the landing gate): _private.Lake.CLI.Shake.0.Lake.Shake.NeedsKind.pub = cli::shake::needs_kind_pub
-# pending (batch off until the landing gate): _private.Lake.CLI.Shake.0.Lake.Shake.NeedsKind.metaPriv = cli::shake::needs_kind_meta_priv
-# pending (batch off until the landing gate): _private.Lake.CLI.Shake.0.Lake.Shake.NeedsKind.metaPub = cli::shake::needs_kind_meta_pub
+_private.Lake.CLI.Shake.0.Lake.Shake.NeedsKind.priv = cli::shake::needs_kind_priv
+_private.Lake.CLI.Shake.0.Lake.Shake.NeedsKind.pub = cli::shake::needs_kind_pub
+_private.Lake.CLI.Shake.0.Lake.Shake.NeedsKind.metaPriv = cli::shake::needs_kind_meta_priv
+_private.Lake.CLI.Shake.0.Lake.Shake.NeedsKind.metaPub = cli::shake::needs_kind_meta_pub
 Lake.BuildSpec.fetch = cli::build::build_spec_fetch
 Lake.BuildSpec.query = cli::build::build_spec_query
 Lake.buildSpecs = cli::build::build_specs
@@ -4069,10 +4069,6 @@ Lake.registerOrderedTagAttribute._lam_8 = util::ordered_tag_attribute::rota_lam_
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): _private.Lake.CLI.Main.0.Lake.lake.help
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): _private.Lake.CLI.Main.0.Lake.lakeCli
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): _private.Lake.CLI.Main.0.Lake.lake
-# unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): _private.Lake.CLI.Shake.0.Lake.Shake.NeedsKind.priv
-# unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): _private.Lake.CLI.Shake.0.Lake.Shake.NeedsKind.pub
-# unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): _private.Lake.CLI.Shake.0.Lake.Shake.NeedsKind.metaPriv
-# unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): _private.Lake.CLI.Shake.0.Lake.Shake.NeedsKind.metaPub
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): _private.Lake.CLI.Shake.0.Lake.Shake.NeedsKind.all
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): _private.Lake.CLI.Shake.0.Lake.Shake.State.mods
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): _private.Lake.CLI.Shake.0.Lake.Shake.getDepConstName?
@@ -4533,8 +4529,8 @@ Lake.instInhabitedConfigLang = gen_constants::c_l_lake_instinhabitedconfiglang
 Lake.Backend.instInhabited = gen_constants::c_l_lake_backend_instinhabited
 Lake.LeanExeConfig.instConfigInfo = gen_constants::c_l_lake_leanexeconfig_instconfiginfo
 Lake.LeanExeConfig._fields = gen_constants::c_l_lake_leanexeconfig_fields
-# pending (generated constants, off until their landing gate): Lake.configDecl = gen_constants::c_l_lake_configdecl
-# pending (generated constants, off until their landing gate): Lake.configField = gen_constants::c_l_lake_configfield
+Lake.configDecl = gen_constants::c_l_lake_configdecl
+Lake.configField = gen_constants::c_l_lake_configfield
 Lake.instInhabitedPackage = gen_constants::c_l_lake_instinhabitedpackage
 Lake.instInhabitedPackage.default = gen_constants::c_l_lake_instinhabitedpackage_default
 Lake.PackageConfig.bootstrap._proj._redArg._lam_0 = gen_constants::d_l_lake_packageconfig_bootstrap_proj_redarg_lam_0
@@ -4663,8 +4659,8 @@ Lake.PackageConfig.leanLibDir._proj._redArg._lam_1 = gen_constants::d_l_lake_pac
 Lake.PackageConfig.reservoir._proj._redArg._lam_2 = gen_constants::d_l_lake_packageconfig_reservoir_proj_redarg_lam_2
 Lake.instInhabitedPathPatDescr = gen_constants::c_l_lake_instinhabitedpathpatdescr
 Lake.instInhabitedPathPatDescr.default = gen_constants::c_l_lake_instinhabitedpathpatdescr_default
-# pending (generated constants, off until their landing gate): Lake.instInhabitedScript = gen_constants::c_l_lake_instinhabitedscript
-# pending (generated constants, off until their landing gate): Lake.instInhabitedScript.default = gen_constants::c_l_lake_instinhabitedscript_default
+Lake.instInhabitedScript = gen_constants::c_l_lake_instinhabitedscript
+Lake.instInhabitedScript.default = gen_constants::c_l_lake_instinhabitedscript_default
 Lake.instTypeNameScriptFn = gen_constants::c_l_lake_insttypenamescriptfn
 Lake.instTypeNameScriptFn.unsafe_1 = gen_constants::c_l_lake_insttypenamescriptfn_unsafe_1
 Lake.DSL.instCoeInputDirCommandCommand = gen_constants::c_l_lake_dsl_instcoeinputdircommandcommand

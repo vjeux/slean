@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: eaf8b0a304e7146e
+//! ports.txt fingerprint: c0cfb9161fc377f4
 
 lean_obj::export! {
     module lean_compiler_lcnf = "Lean.Compiler.LCNF";
@@ -4292,7 +4292,7 @@ lean_obj::export! {
     phases runtime [runtime_initialize_Lean_Compiler_LCNF_CompilerM, runtime_initialize_Init_Data_Fin_Lemmas, runtime_initialize_Init_Omega] meta [];
     forward [
     ];
-    aliases [l_Lean_Compiler_LCNF_instInhabitedPassInstaller, l_Lean_Compiler_LCNF_instInhabitedPassInstaller_default];
+    aliases [];
     globals [];
     scalar_globals [];
     init_steps runtime [constant l_Lean_Compiler_LCNF_instLTPhase "Lean.Compiler.LCNF.instLTPhase", constant l_Lean_Compiler_LCNF_instLEPhase "Lean.Compiler.LCNF.instLEPhase"] meta [constant l_Lean_Compiler_LCNF_Pass_phaseInv___autoParam "Lean.Compiler.LCNF.Pass.phaseInv._autoParam"];
@@ -4395,6 +4395,8 @@ lean_obj::export! {
         fn l_Lean_Compiler_LCNF_Pass_mkPerDeclaration___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_obj::Obj via lean_types::monad::CompilerM<'_>;
         boxed l_Lean_Compiler_LCNF_Pass_mkPerDeclaration___lam__0___boxed;
     }
+    global l_Lean_Compiler_LCNF_instInhabitedPassInstaller = crate::gen_constants::c_l_lean_compiler_lcnf_instinhabitedpassinstaller;
+    global l_Lean_Compiler_LCNF_instInhabitedPassInstaller_default = crate::gen_constants::c_l_lean_compiler_lcnf_instinhabitedpassinstaller_default;
     global l_Lean_Compiler_LCNF_Pass_phaseInv___autoParam = crate::gen_constants::c_l_lean_compiler_lcnf_pass_phaseinv_autoparam;
 }
 
@@ -7684,12 +7686,6 @@ lean_obj::export! {
         fn l_Std_DHashMap_Internal_AssocList_get_x3f___at___00Std_DHashMap_Internal_Raw_u2080_Const_get_x3f___at___00Lean_recordExtraModUseFromDecl___at___00__private_Lean_Compiler_LCNF_Visibility_0__Lean_Compiler_LCNF_checkTemplateVisibility_go_spec__1_spec__4_spec__9___redArg(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
         boxed l_Std_DHashMap_Internal_AssocList_get_x3f___at___00Std_DHashMap_Internal_Raw_u2080_Const_get_x3f___at___00Lean_recordExtraModUseFromDecl___at___00__private_Lean_Compiler_LCNF_Visibility_0__Lean_Compiler_LCNF_checkTemplateVisibility_go_spec__1_spec__4_spec__9___redArg___boxed;
     }
-}
-
-lean_obj::export! {
-    pending lean_compiler_lcnf_passmanager_pending;
-    global l_Lean_Compiler_LCNF_instInhabitedPassInstaller = crate::gen_constants::c_l_lean_compiler_lcnf_instinhabitedpassinstaller;
-    global l_Lean_Compiler_LCNF_instInhabitedPassInstaller_default = crate::gen_constants::c_l_lean_compiler_lcnf_instinhabitedpassinstaller_default;
 }
 
 lean_obj::export! {

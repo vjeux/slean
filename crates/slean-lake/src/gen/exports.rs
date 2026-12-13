@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 37ee8c74db3e783a
+//! ports.txt fingerprint: 68b56e02546f5668
 
 lean_obj::export! {
     module lake_build_actions = "Lake.Build.Actions";
@@ -4726,6 +4726,10 @@ lean_obj::export! {
         fn l___private_Lake_CLI_Shake_0__Lake_Shake_Needs_modify(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
         boxed l___private_Lake_CLI_Shake_0__Lake_Shake_Needs_modify___boxed;
     }
+    global l___private_Lake_CLI_Shake_0__Lake_Shake_NeedsKind_priv = crate::cli::shake::needs_kind_priv;
+    global l___private_Lake_CLI_Shake_0__Lake_Shake_NeedsKind_pub = crate::cli::shake::needs_kind_pub;
+    global l___private_Lake_CLI_Shake_0__Lake_Shake_NeedsKind_metaPriv = crate::cli::shake::needs_kind_meta_priv;
+    global l___private_Lake_CLI_Shake_0__Lake_Shake_NeedsKind_metaPub = crate::cli::shake::needs_kind_meta_pub;
     port "_private.Lake.CLI.Shake.0.Lake.Shake.instOrdImport_lake._lam_0" = crate::cli::shake::import_key_lam {
         fn l___private_Lake_CLI_Shake_0__Lake_Shake_instOrdImport__lake___lam__0(x0: lean_obj::Obj) -> lean_obj::Obj;
     }
@@ -7879,7 +7883,7 @@ lean_obj::export! {
     phases runtime [runtime_initialize_Lake_Util_Binder, runtime_initialize_Lake_Config_MetaClasses, runtime_initialize_Lean_Parser_Command] meta [runtime_initialize_Lake_Util_Binder, runtime_initialize_Lean_Parser_Command, runtime_initialize_Lake_Util_Name];
     forward [
     ];
-    aliases [l_Lake_configDecl, l_Lake_configField];
+    aliases [];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
@@ -7903,6 +7907,8 @@ lean_obj::export! {
         fn l_Lake_expandConfigDecl(x0: lean_types::init::prelude::Syntax, x1: &lean_types::init::prelude::Context, x2: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_types::init::prelude::Syntax>;
         boxed l_Lake_expandConfigDecl___boxed;
     }
+    global l_Lake_configDecl = crate::gen_constants::c_l_lake_configdecl;
+    global l_Lake_configField = crate::gen_constants::c_l_lake_configfield;
 }
 
 lean_obj::export! {
@@ -9985,7 +9991,7 @@ lean_obj::export! {
     phases runtime [runtime_initialize_Init_Dynamic, runtime_initialize_Init_System_IO, runtime_initialize_Lake_Util_Exit, runtime_initialize_Lake_Config_Context] meta [];
     forward [
     ];
-    aliases [l_Lake_instInhabitedScript, l_Lake_instInhabitedScript_default];
+    aliases [];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
@@ -9997,6 +10003,8 @@ lean_obj::export! {
         fn l_Lake_Script_run(x0: lean_types::List<lean_obj::LString>, x1: lean_obj::Obj, x2: &lean_obj::Obj, x3: void) -> eio u32;
         boxed l_Lake_Script_run___boxed;
     }
+    global l_Lake_instInhabitedScript = crate::gen_constants::c_l_lake_instinhabitedscript;
+    global l_Lake_instInhabitedScript_default = crate::gen_constants::c_l_lake_instinhabitedscript_default;
     global l_Lake_instTypeNameScriptFn = crate::gen_constants::c_l_lake_insttypenamescriptfn;
     global l_Lake_instTypeNameScriptFn_unsafe__1 = crate::gen_constants::c_l_lake_insttypenamescriptfn_unsafe_1;
 }
@@ -17103,26 +17111,6 @@ lean_obj::export! {
     global l_Lake_versionStringCore = crate::version::version_string_core;
     global l_Lake_versionString = crate::version::version_string;
     global l_Lake_uiVersionString = crate::version::ui_version_string;
-}
-
-lean_obj::export! {
-    pending lake_cli_shake_pending;
-    global l___private_Lake_CLI_Shake_0__Lake_Shake_NeedsKind_priv = crate::cli::shake::needs_kind_priv;
-    global l___private_Lake_CLI_Shake_0__Lake_Shake_NeedsKind_pub = crate::cli::shake::needs_kind_pub;
-    global l___private_Lake_CLI_Shake_0__Lake_Shake_NeedsKind_metaPriv = crate::cli::shake::needs_kind_meta_priv;
-    global l___private_Lake_CLI_Shake_0__Lake_Shake_NeedsKind_metaPub = crate::cli::shake::needs_kind_meta_pub;
-}
-
-lean_obj::export! {
-    pending lake_config_meta_pending;
-    global l_Lake_configDecl = crate::gen_constants::c_l_lake_configdecl;
-    global l_Lake_configField = crate::gen_constants::c_l_lake_configfield;
-}
-
-lean_obj::export! {
-    pending lake_config_script_pending;
-    global l_Lake_instInhabitedScript = crate::gen_constants::c_l_lake_instinhabitedscript;
-    global l_Lake_instInhabitedScript_default = crate::gen_constants::c_l_lake_instinhabitedscript_default;
 }
 
 lean_obj::export! {

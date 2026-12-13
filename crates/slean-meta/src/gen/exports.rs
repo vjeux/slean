@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 1cbd2ce89402528c
+//! ports.txt fingerprint: 952634d61f48b993
 
 lean_obj::export! {
     module lean_defeqattrib = "Lean.DefEqAttrib";
@@ -4684,6 +4684,7 @@ lean_obj::export! {
         fn l_Lean_Meta_registerInstance(x0: lean_types::init::prelude::Name, x1: u8 as lean_types::lean::attributes::AttributeKind, x2: lean_obj::Nat, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio () via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Meta_registerInstance___boxed;
     }
+    global l___private_Lean_Meta_Instances_0__Lean_Meta_warnClassDefReducibility = crate::synth_instance_startup::warn_class_def_reducibility;
     port "Lean.Meta.addInstanceEntry" = crate::instances::exports::add_instance_entry {
         fn l_Lean_Meta_addInstanceEntry(x0: lean_types::lean::meta::instances::Instances, x1: lean_types::lean::meta::instances::InstanceEntry) -> lean_types::lean::meta::instances::Instances;
     }
@@ -7581,11 +7582,6 @@ lean_obj::export! {
         fn l___private_Lean_Util_InstantiateLevelParams_0__Lean_Expr_getParamSubstArray(x0: &lean_obj::LArray<lean_types::init::prelude::Name>, x1: &lean_obj::LArray<lean_types::lean::level::Level>, x2: &lean_types::init::prelude::Name, x3: lean_obj::Nat) -> lean_types::Option<lean_types::lean::level::Level>;
         boxed l___private_Lean_Util_InstantiateLevelParams_0__Lean_Expr_getParamSubstArray___boxed;
     }
-}
-
-lean_obj::export! {
-    pending lean_meta_instances_pending;
-    global l___private_Lean_Meta_Instances_0__Lean_Meta_warnClassDefReducibility = crate::synth_instance_startup::warn_class_def_reducibility;
 }
 
 lean_obj::export! {

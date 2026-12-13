@@ -32,60 +32,60 @@ _private.Lean.Environment.0.Lean.EnvExtension.modifyStateImpl = environment::mod
 _private.Lean.Environment.0.Lean.EnvExtension.modifyStateCore._redArg._lam_0 = environment::msc_lam_0
 Lean.PersistentEnvExtension.addEntry = environment::add_entry
 Lean.Environment.registerConstAdded = environment::register_const_added
-# pending (net loss while callers are compiled: core/simp −0.84 G, core/grind −0.65 G with it off, Dec 9): Lean.Environment.find? = environment::find_q
-# pending (net loss while callers are compiled: core/simp −0.84 G, core/grind −0.65 G with it off, Dec 9): Lean.Environment.findAsync? = environment::find_async_q
-# pending (net loss while callers are compiled: core/simp −0.84 G, core/grind −0.65 G with it off, Dec 9): Lean.Environment.findConstVal? = environment::find_const_val_q
+Lean.Environment.find? = environment::find_q
+Lean.Environment.findAsync? = environment::find_async_q
+Lean.Environment.findConstVal? = environment::find_const_val_q
 Lean.InternalExceptionId.toString = internal_exception_id::to_string
 Lean.InternalExceptionId.getName = internal_exception_id::get_name
 Lean.getSanitizeNames = hygiene::get_sanitize_names
-# compiled (hot accessor: the export wrapper costs more than its body, oracle Dec 9): Lean.Kernel.Environment.find? = environment::kernel_find_q
+Lean.Kernel.Environment.find? = environment::kernel_find_q
 _private.Lean.Environment.0.Lean.Kernel.Environment.markQuotInit = environment::kernel_mark_quot_init
-# compiled (hot accessor: the export wrapper costs more than its body, oracle Dec 9): _private.Lean.Environment.0.Lean.Kernel.Environment.isQuotInit = environment::kernel_is_quot_init
+_private.Lean.Environment.0.Lean.Kernel.Environment.isQuotInit = environment::kernel_is_quot_init
 _private.Lean.Environment.0.Lean.Kernel.Environment.add = environment::kernel_add
-# compiled (hot accessor: the export wrapper costs more than its body, oracle Dec 9): Lean.Kernel.Environment.Diagnostics.isEnabled = environment::diag_is_enabled
+Lean.Kernel.Environment.Diagnostics.isEnabled = environment::diag_is_enabled
 Lean.Kernel.Environment.enableDiag = environment::enable_diag
 Lean.Kernel.Environment.isDiagnosticsEnabled = environment::is_diagnostics_enabled
 Lean.Kernel.Environment.resetDiag = environment::reset_diag
-# compiled (hot accessor: the export wrapper costs more than its body, oracle Dec 9): Lean.Kernel.Environment.Diagnostics.recordUnfold = environment::record_unfold
-# compiled (hot accessor: the export wrapper costs more than its body, oracle Dec 9): Lean.Kernel.Environment.getDiagnostics = environment::get_diagnostics
-# compiled (hot accessor: the export wrapper costs more than its body, oracle Dec 9): Lean.Kernel.Environment.setDiagnostics = environment::set_diagnostics
-# compiled (hot accessor: the export wrapper costs more than its body, oracle Dec 9): Lean.ConstantKind.ofConstantInfo = environment::constant_kind_of
-# compiled (hot accessor: the export wrapper costs more than its body, oracle Dec 9): Lean.AsyncConstantInfo.toConstantVal = environment::aci_to_constant_val
-# compiled (hot accessor: the export wrapper costs more than its body, oracle Dec 9): Lean.AsyncConstantInfo.toConstantInfo = environment::aci_to_constant_info
-# compiled (hot accessor: the export wrapper costs more than its body, oracle Dec 9): Lean.AsyncConstantInfo.ofConstantInfo = environment::aci_of_constant_info
-# compiled (hot accessor: the export wrapper costs more than its body, oracle Dec 9): Lean.AsyncConstantInfo.isUnsafe = environment::aci_is_unsafe
+Lean.Kernel.Environment.Diagnostics.recordUnfold = environment::record_unfold
+Lean.Kernel.Environment.getDiagnostics = environment::get_diagnostics
+Lean.Kernel.Environment.setDiagnostics = environment::set_diagnostics
+Lean.ConstantKind.ofConstantInfo = environment::constant_kind_of
+Lean.AsyncConstantInfo.toConstantVal = environment::aci_to_constant_val
+Lean.AsyncConstantInfo.toConstantInfo = environment::aci_to_constant_info
+Lean.AsyncConstantInfo.ofConstantInfo = environment::aci_of_constant_info
+Lean.AsyncConstantInfo.isUnsafe = environment::aci_is_unsafe
 _private.Lean.Environment.0.Lean.Environment.findAsyncCore? = environment::find_async_core_q
-# compiled (hot accessor: the export wrapper costs more than its body, oracle Dec 9): Lean.DeclChangeLog.push = environment::decl_change_log_push
+Lean.DeclChangeLog.push = environment::decl_change_log_push
 Lean.DeclChangeLog.allSince = environment::decl_change_log_all_since
-# compiled (hot accessor: the export wrapper costs more than its body, oracle Dec 9): Lean.Environment.trackedGen = environment::tracked_gen
-# compiled (hot accessor: the export wrapper costs more than its body, oracle Dec 9): Lean.Environment.header = environment::header
-# compiled (hot accessor: the export wrapper costs more than its body, oracle Dec 9): Lean.Environment.imports = environment::imports
-# compiled (hot accessor: the export wrapper costs more than its body, oracle Dec 9): Lean.Environment.allImportedModuleNames = environment::all_imported_module_names
-# compiled (hot accessor: the export wrapper costs more than its body, oracle Dec 9): Lean.Environment.toKernelEnv = environment::to_kernel_env
-# compiled (hot accessor: the export wrapper costs more than its body, oracle Dec 9): Lean.Environment.setExporting = environment::set_exporting
-# compiled (hot accessor: the export wrapper costs more than its body, oracle Dec 9): Lean.Environment.constAddedGen = environment::const_added_gen
+Lean.Environment.trackedGen = environment::tracked_gen
+Lean.Environment.header = environment::header
+Lean.Environment.imports = environment::imports
+Lean.Environment.allImportedModuleNames = environment::all_imported_module_names
+Lean.Environment.toKernelEnv = environment::to_kernel_env
+Lean.Environment.setExporting = environment::set_exporting
+Lean.Environment.constAddedGen = environment::const_added_gen
 Lean.Environment.logDeclChange = environment::log_decl_change
 Lean.Environment.checkDeclChangeLog = environment::check_decl_change_log
-# compiled (hot accessor: the export wrapper costs more than its body, oracle Dec 9): Lean.Environment.markRecordingStart = environment::mark_recording_start
-# compiled (hot accessor: the export wrapper costs more than its body, oracle Dec 9): Lean.Environment.raiseRecordingConstGen = environment::raise_recording_const_gen
-# compiled (hot accessor: the export wrapper costs more than its body, oracle Dec 9): Lean.Environment.setRecordingDeps = environment::set_recording_deps
-# compiled (hot accessor: the export wrapper costs more than its body, oracle Dec 9): Lean.Environment.asyncPrefix? = environment::async_prefix_q
-# compiled (hot accessor: the export wrapper costs more than its body, oracle Dec 9): Lean.Environment.isRealizing = environment::is_realizing
-# compiled (hot accessor: the export wrapper costs more than its body, oracle Dec 9): Lean.Environment.importEnv? = environment::import_env_q
-# compiled (hot accessor: the export wrapper costs more than its body, oracle Dec 9): Lean.Environment.unlockAsync = environment::unlock_async
-# compiled (hot accessor: the export wrapper costs more than its body, oracle Dec 9): Lean.Environment.constants = environment::constants
-# compiled (hot accessor: the export wrapper costs more than its body, oracle Dec 9): Lean.Environment.const2ModIdx = environment::const2_mod_idx
+Lean.Environment.markRecordingStart = environment::mark_recording_start
+Lean.Environment.raiseRecordingConstGen = environment::raise_recording_const_gen
+Lean.Environment.setRecordingDeps = environment::set_recording_deps
+Lean.Environment.asyncPrefix? = environment::async_prefix_q
+Lean.Environment.isRealizing = environment::is_realizing
+Lean.Environment.importEnv? = environment::import_env_q
+Lean.Environment.unlockAsync = environment::unlock_async
+Lean.Environment.constants = environment::constants
+Lean.Environment.const2ModIdx = environment::const2_mod_idx
 Lean.Environment.hasExposedBody = environment::has_exposed_body
-# compiled (hot accessor: the export wrapper costs more than its body, oracle Dec 9): Lean.Environment.getModuleIdxFor? = environment::get_module_idx_for_q
-# compiled (hot accessor: the export wrapper costs more than its body, oracle Dec 9): Lean.Environment.isImportedConst = environment::is_imported_const
+Lean.Environment.getModuleIdxFor? = environment::get_module_idx_for_q
+Lean.Environment.isImportedConst = environment::is_imported_const
 Lean.Environment.areRealizationsEnabledForConst = environment::are_realizations_enabled_for_const
-# pending (net loss while callers are compiled: core/simp −0.84 G, core/grind −0.65 G with it off, Dec 9): Lean.Environment.contains = environment::contains
+Lean.Environment.contains = environment::contains
 Lean.Environment.containsOnBranch = environment::contains_on_branch
 Lean.Environment.realizationEnvContains = environment::realization_env_contains
-# compiled (hot accessor: the export wrapper costs more than its body, oracle Dec 9): Lean.Environment.mainModule = environment::main_module
+Lean.Environment.mainModule = environment::main_module
 Lean.Environment.isConstructor = environment::is_constructor
 Lean.Environment.isSafeDefinition = environment::is_safe_definition
-# compiled (hot accessor: the export wrapper costs more than its body, oracle Dec 9): Lean.Environment.getModuleIdx? = environment::get_module_idx_q
+Lean.Environment.getModuleIdx? = environment::get_module_idx_q
 Lean.ConstantVal.instantiateTypeLevelParams = environment::constant_val_instantiate_type_level_params
 Lean.ConstantInfo.instantiateTypeLevelParams = environment::instantiate_type_level_params
 Lean.ConstantInfo.instantiateValueLevelParams! = environment::instantiate_value_level_params_bang
@@ -123,7 +123,7 @@ Lean.isInstanceReducible = reducibility_attrs::is_instance_reducible
 Lean.setReducibilityStatus = reducibility_attrs::set_reducibility_status
 Lean.setReducibleAttribute = reducibility_attrs::set_reducible_attribute
 Lean.setIrreducibleAttribute = reducibility_attrs::set_irreducible_attribute
-# compiled (hot accessor: the export wrapper costs more than its body, oracle Dec 9): Lean.ClassEntry.lt = class::class_entry_lt
+Lean.ClassEntry.lt = class::class_entry_lt
 Lean.ClassState.addEntry = class::class_state_add_entry
 Lean.ClassState.switch = class::class_state_switch
 _private.Lean.Class.0.Lean.initFn._@.Lean.Class.2142862903._hygCtx._hyg.2 = olean_db_startup::init_fn_class_extension
@@ -164,24 +164,24 @@ Lean.getPathToBaseStructure? = structure::get_path_to_base_structure_q
 Lean.isNonRecStructure = structure::is_non_rec_structure
 Lean.getNonRecStructureCtor? = structure::get_non_rec_structure_ctor_q
 Lean.getNonRecStructureNumFields = structure::get_non_rec_structure_num_fields
-# compiled (hot accessor: the export wrapper costs more than its body, oracle Dec 9): Lean.DeclNameGenerator.ofPrefix = core_m::decl_name_gen_of_prefix
-# compiled (hot accessor: the export wrapper costs more than its body, oracle Dec 9): Lean.DeclNameGenerator.next = core_m::decl_name_gen_next
+Lean.DeclNameGenerator.ofPrefix = core_m::decl_name_gen_of_prefix
+Lean.DeclNameGenerator.next = core_m::decl_name_gen_next
 _private.Lean.CoreM.0.Lean.DeclNameGenerator.idxs = core_m::decl_name_gen_idxs
 Lean.DeclNameGenerator.mkChild = core_m::decl_name_gen_mk_child
-# compiled (hot accessor: the export wrapper costs more than its body, meta2 A/B Dec 11): Lean.Core.getMaxHeartbeats = core_m::get_max_heartbeats
-# compiled (hot accessor: the export wrapper costs more than its body, meta2 A/B Dec 11): Lean.getDiag = core_m::get_diag
-# compiled (hot accessor: the export wrapper costs more than its body, meta2 A/B Dec 11): Lean.OptionFlags.ofOptions = core_m::option_flags_of_options
-# compiled (hot accessor: the export wrapper costs more than its body, meta2 A/B Dec 11): _private.Lean.CoreM.0.Lean.OptionFlags.flag = core_m::option_flags_flag
-# compiled (hot accessor: the export wrapper costs more than its body, meta2 A/B Dec 11): Lean.OptionFlags.respectTransparency = core_m::option_flags_respect_transparency
-# compiled (hot accessor: the export wrapper costs more than its body, meta2 A/B Dec 11): Lean.OptionFlags.respectTransparencyTypes = core_m::option_flags_respect_transparency_types
-# compiled (hot accessor: the export wrapper costs more than its body, meta2 A/B Dec 11): Lean.OptionFlags.respectTransparencyInstanceSearchTypes = core_m::option_flags_respect_transparency_instance_search_types
-# compiled (hot accessor: the export wrapper costs more than its body, meta2 A/B Dec 11): Lean.OptionFlags.implicitBump = core_m::option_flags_implicit_bump
-# compiled (hot accessor: the export wrapper costs more than its body, meta2 A/B Dec 11): Lean.OptionFlags.reducibleClassField = core_m::option_flags_reducible_class_field
-# compiled (hot accessor: the export wrapper costs more than its body, meta2 A/B Dec 11): Lean.OptionFlags.lazyProjDelta = core_m::option_flags_lazy_proj_delta
-# compiled (hot accessor: the export wrapper costs more than its body, meta2 A/B Dec 11): Lean.OptionFlags.lazyWhnfCore = core_m::option_flags_lazy_whnf_core
-# compiled (hot accessor: the export wrapper costs more than its body, meta2 A/B Dec 11): Lean.OptionFlags.smartUnfolding = core_m::option_flags_smart_unfolding
-# compiled (hot accessor: the export wrapper costs more than its body, meta2 A/B Dec 11): Lean.OptionFlags.throwOnStuckAfterApp = core_m::option_flags_throw_on_stuck_after_app
-# compiled (hot accessor: the export wrapper costs more than its body, meta2 A/B Dec 11): Lean.OptionFlags.diag = core_m::option_flags_diag
+Lean.Core.getMaxHeartbeats = core_m::get_max_heartbeats
+Lean.getDiag = core_m::get_diag
+Lean.OptionFlags.ofOptions = core_m::option_flags_of_options
+_private.Lean.CoreM.0.Lean.OptionFlags.flag = core_m::option_flags_flag
+Lean.OptionFlags.respectTransparency = core_m::option_flags_respect_transparency
+Lean.OptionFlags.respectTransparencyTypes = core_m::option_flags_respect_transparency_types
+Lean.OptionFlags.respectTransparencyInstanceSearchTypes = core_m::option_flags_respect_transparency_instance_search_types
+Lean.OptionFlags.implicitBump = core_m::option_flags_implicit_bump
+Lean.OptionFlags.reducibleClassField = core_m::option_flags_reducible_class_field
+Lean.OptionFlags.lazyProjDelta = core_m::option_flags_lazy_proj_delta
+Lean.OptionFlags.lazyWhnfCore = core_m::option_flags_lazy_whnf_core
+Lean.OptionFlags.smartUnfolding = core_m::option_flags_smart_unfolding
+Lean.OptionFlags.throwOnStuckAfterApp = core_m::option_flags_throw_on_stuck_after_app
+Lean.OptionFlags.diag = core_m::option_flags_diag
 Lean.Exception.isMaxHeartbeat = core_m::is_max_heartbeat
 Lean.Exception.isRuntime = core_m::is_runtime
 Lean.isReservedName = resolve_name::is_reserved_name
@@ -214,15 +214,15 @@ Lean.Core.Context.setOptions = core_m_ops::context_set_options
 Lean.Core.mkFreshUserName = core_m_ops::mk_fresh_user_name
 Lean.mkArrow = core_m_ops::mk_arrow
 Lean.mkArrowN = core_m_ops::mk_arrow_n
-# pending (net loss while callers are compiled: +695 M core/simp, Dec 9): Lean.Core.setMessageLog = core_m_ops::set_message_log
-# pending (net loss while callers are compiled: +695 M core/simp, Dec 9): Lean.Core.resetMessageLog = core_m_ops::reset_message_log
-# pending (net loss while callers are compiled: +695 M core/simp, Dec 9): Lean.Core.getMessageLog = core_m_ops::get_message_log
-# pending (net loss while callers are compiled: +695 M core/simp, Dec 9): Lean.Core.getAndEmptyMessageLog = core_m_ops::get_and_empty_message_log
-# pending (net loss while callers are compiled: +695 M core/simp, Dec 9): Lean.Core.saveState = core_m_ops::save_state
-# pending (net loss while callers are compiled: +695 M core/simp, Dec 9): Lean.Core.SavedState.restore = core_m_ops::saved_state_restore
-# pending (net loss while callers are compiled: +695 M core/simp, Dec 9): Lean.Core.instantiateTypeLevelParams = core_m_ops::instantiate_type_level_params
-# pending (net loss while callers are compiled: +695 M core/simp, Dec 9): Lean.Core.instantiateValueLevelParams = core_m_ops::instantiate_value_level_params
-# pending (net loss while callers are compiled: +695 M core/simp, Dec 9): Lean.logMessageKind = core_m_ops::log_message_kind
+Lean.Core.setMessageLog = core_m_ops::set_message_log
+Lean.Core.resetMessageLog = core_m_ops::reset_message_log
+Lean.Core.getMessageLog = core_m_ops::get_message_log
+Lean.Core.getAndEmptyMessageLog = core_m_ops::get_and_empty_message_log
+Lean.Core.saveState = core_m_ops::save_state
+Lean.Core.SavedState.restore = core_m_ops::saved_state_restore
+Lean.Core.instantiateTypeLevelParams = core_m_ops::instantiate_type_level_params
+Lean.Core.instantiateValueLevelParams = core_m_ops::instantiate_value_level_params
+Lean.logMessageKind = core_m_ops::log_message_kind
 Lean.getProjFnInfoForField? = structure::get_proj_fn_info_for_field_q
 Lean.isAutoDeclOrPrivate_Internal = auto_decl::is_auto_decl_or_private_internal
 List.elem._at_.Lean.isAutoDeclOrPrivate_Internal.spec_0 = auto_decl::list_elem_string
@@ -376,14 +376,14 @@ _private.Lean.Environment.0.Lean.Environment.enterAsyncRealizing = environment::
 _private.Lean.Environment.0.Lean.Environment.mkFallbackConstInfo = environment::mk_fallback_const_info
 Lean.Environment.addDeclCore = environment::add_decl_core
 
-# compiled (hot accessor: the export wrapper costs more than its body, meta2 A/B Dec 11): Lean.Core.checkMaxHeartbeatsCore = core_m_ops::check_max_heartbeats_core
+Lean.Core.checkMaxHeartbeatsCore = core_m_ops::check_max_heartbeats_core
 _private.Lean.CoreM.0.Lean.recordOptionAccess = core_m_ops::record_option_access
 Lean.recordExtGenAccess = core_m_ops::record_ext_gen_access
 Lean.compileDecl = core_m_ops::compile_decl
-# compiled (hot accessor: the export wrapper costs more than its body, meta2 A/B Dec 11): Lean.Core.checkInterrupted = core_m_ops::check_interrupted
-# compiled (hot accessor: the export wrapper costs more than its body, meta2 A/B Dec 11): Lean.Core.checkMaxHeartbeats = core_m_ops::check_max_heartbeats
-# compiled (hot accessor: the export wrapper costs more than its body, meta2 A/B Dec 11): Lean.Core.checkSystem = core_m_ops::check_system
-# compiled (hot accessor: the export wrapper costs more than its body, meta2 A/B Dec 11): Lean.isDiagnosticsEnabled = core_m_ops::is_diagnostics_enabled
+Lean.Core.checkInterrupted = core_m_ops::check_interrupted
+Lean.Core.checkMaxHeartbeats = core_m_ops::check_max_heartbeats
+Lean.Core.checkSystem = core_m_ops::check_system
+Lean.isDiagnosticsEnabled = core_m_ops::is_diagnostics_enabled
 Lean.Core.withFreshMacroScope = core_m_ops::with_fresh_macro_scope
 _private.Lean.CoreM.0.Lean.mapErrorImp = core_m_ops::map_error_imp
 Lean.Core.modifyCache = core_m_ops::modify_cache
@@ -966,7 +966,6 @@ _private.Lean.BuiltinDocAttr.0.Lean.initFn._regBuiltin._private.Lean.BuiltinDocA
 # unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.withIncRecDepth
 # unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.withIncRecDepth._redArg
 # unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.SimplePersistentEnvExtension.instInhabited._redArg
-# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Core.SavedState.restore
 # unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Core.SavedState.restore._redArg
 # unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Core.mapError
 # unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Core.mapError._redArg
@@ -974,7 +973,6 @@ _private.Lean.BuiltinDocAttr.0.Lean.initFn._regBuiltin._private.Lean.BuiltinDocA
 # unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Core.prependError._redArg
 # unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Core.withIncRecDepth
 # unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Core.withIncRecDepth._redArg
-# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.DeclNameGenerator.next
 # unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.catchInternalId
 # unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.catchInternalId._redArg
 # unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.catchInternalIds
@@ -989,7 +987,6 @@ _private.Lean.BuiltinDocAttr.0.Lean.initFn._regBuiltin._private.Lean.BuiltinDocA
 # unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.instMonadRuntimeExceptionReaderT._redArg
 # unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.instMonadRuntimeExceptionStateRefT'
 # unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.instMonadRuntimeExceptionStateRefT'._redArg
-# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.logMessageKind
 # unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.logMessageKind._redArg
 # unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.mapCoreM
 # unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.mapCoreM._redArg
@@ -1013,7 +1010,6 @@ _private.Lean.BuiltinDocAttr.0.Lean.initFn._regBuiltin._private.Lean.BuiltinDocA
 # unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.ConstantKind.quot.elim._redArg
 # unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.ConstantKind.recursor.elim._redArg
 # unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.ConstantKind.thm.elim._redArg
-# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.DeclChangeLog.push
 # unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.EnvExtension.AsyncMode.async.elim._redArg
 # unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.EnvExtension.AsyncMode.ctorElim._redArg
 # unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.EnvExtension.AsyncMode.local.elim._redArg
@@ -1026,21 +1022,12 @@ _private.Lean.BuiltinDocAttr.0.Lean.initFn._regBuiltin._private.Lean.BuiltinDocA
 # unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Environment.Visibility.ctorElim._redArg
 # unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Environment.Visibility.private.elim._redArg
 # unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Environment.Visibility.public.elim._redArg
-# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Environment.constAddedGen
 # unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Environment.dbgFormatAsyncState
 # unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Environment.dbgFormatCheckedSyncState
 Lean.Environment.displayStats = environment::display_stats
 # unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Environment.findTask
-# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Environment.importEnv?
-# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Environment.isRealizing
-# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Environment.markRecordingStart
-# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Environment.raiseRecordingConstGen
-# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Environment.toKernelEnv
 # unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.ImportStateM.run
 # unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.ImportStateM.run._redArg
-# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Kernel.Environment.Diagnostics.recordUnfold
-# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Kernel.Environment.getDiagnostics
-# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Kernel.Environment.setDiagnostics
 # unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Kernel.Exception.alreadyDeclared.elim._redArg
 # unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Kernel.Exception.appTypeMismatch.elim._redArg
 # unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Kernel.Exception.declHasFVars.elim._redArg
@@ -1066,23 +1053,10 @@ Lean.Environment.displayStats = environment::display_stats
 # unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.instGetElem?ArrayModuleIdxLtNatToNatSize._redArg
 # unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.instGetElemArrayModuleIdxLtNatToNatSize
 # unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.instGetElemArrayModuleIdxLtNatToNatSize._redArg
-# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): _private.Lean.CoreM.0.Lean.OptionFlags.flag
-# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.OptionFlags.respectTransparency
-# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.OptionFlags.respectTransparencyTypes
-# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.OptionFlags.respectTransparencyInstanceSearchTypes
-# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.OptionFlags.implicitBump
-# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.OptionFlags.reducibleClassField
-# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.OptionFlags.lazyProjDelta
-# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.OptionFlags.lazyWhnfCore
-# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.OptionFlags.smartUnfolding
-# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.OptionFlags.throwOnStuckAfterApp
-# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.OptionFlags.diag
 # unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): _private.Lean.CoreM.0.Lean.Core.mkFreshNameImp
-# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.Core.checkInterrupted
 # unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): _private.Lean.CoreM.0.Lean.supportedRecursors
 # unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): _private.Lean.CoreM.0.Lean.checkUnsupported
 # unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): _private.Lean.CoreM.0.Lean.compileDeclsImpl
-# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.getDiag
 # unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): _private.Lean.Environment.0.Lean.AsyncConst.aconsts
 # unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): _private.Lean.Environment.0.Lean.AsyncConsts.findRecTask
 # unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): _private.Lean.Environment.0.Lean.VisibilityMap.get
@@ -1115,7 +1089,6 @@ Lean.copyExtraModUses = extra_mod_uses::copy_extra_mod_uses
 # unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.getErrorExplanationsSorted._redArg
 # unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.hasErrorExplanation
 # unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.hasErrorExplanation._redArg
-# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.ClassEntry.lt
 # unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): _private.Lean.Class.0.Lean.checkOutParam
 # unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): _private.Lean.Class.0.Lean.computeOutLevelParams
 # unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.Unhygienic.run._redArg
@@ -1540,21 +1513,10 @@ List.foldl._at_.List.foldl._at_.Std.Format.joinSep._at_.Array.repr._at_.Array.re
 # unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.PostprocessTraces.instInhabitedTracePostprocessor
 # unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.PostprocessTraces.instInhabitedTraceTree
 # ---- generated constants: `cargo xtask abi-gen --constants` (spec 016 FR46); do not edit ----
-# pending (generated constants, off until their landing gate): Lean.instInhabitedAttributeImpl = gen_constants::c_l_lean_instinhabitedattributeimpl
-# pending (generated constants, off until their landing gate): Lean.instInhabitedAttributeImpl.default = gen_constants::c_l_lean_instinhabitedattributeimpl_default
+Lean.instInhabitedAttributeImpl = gen_constants::c_l_lean_instinhabitedattributeimpl
+Lean.instInhabitedAttributeImpl.default = gen_constants::c_l_lean_instinhabitedattributeimpl_default
 Lean.instInhabitedTagAttribute = gen_constants::c_l_lean_instinhabitedtagattribute
 Lean.instInhabitedTagAttribute.default = gen_constants::c_l_lean_instinhabitedtagattribute_default
-Lean.Core.getMessageLog._redArg = gen_constants::d_l_lean_core_getmessagelog_redarg
-Lean.Core.instantiateTypeLevelParams._redArg = gen_constants::d_l_lean_core_instantiatetypelevelparams_redarg
-List.beq._at_.Lean.Core.instantiateTypeLevelParams.spec_2 = gen_constants::d_l_list_beq_at_00lean_core_instantiatetypelevelparams_spec_2
-Lean.PersistentHashMap.insert._at_.Lean.Core.instantiateTypeLevelParams.spec_0._redArg = gen_constants::d_l_lean_persistenthashmap_insert_at_00lean_core_instantiatetypelevelparams_spec_0_redarg
-Lean.PersistentHashMap.insertAux._at_.Lean.PersistentHashMap.insert._at_.Lean.Core.instantiateTypeLevelParams.spec_0.spec_0._redArg = gen_constants::d_l_lean_persistenthashmap_insertaux_at_00lean_persistenthashmap_insert_at_00lean_core_instantiatetypelevelparams_spec_0_spec_0_redarg
-_private.Lean.Data.PersistentHashMap.0.Lean.PersistentHashMap.insertAux.traverse._at_.Lean.PersistentHashMap.insertAux._at_.Lean.PersistentHashMap.insert._at_.Lean.Core.instantiateTypeLevelParams.spec_0.spec_0.spec_2._redArg = gen_constants::d_l_private_lean_data_persistenthashmap_0_lean_persistenthashmap_insertaux_traverse_at_00lean_persistenthashmap_insertaux_at_00lean_persistenthashmap_insert_at_00lean_core_instantiatetypelevelparams_spec_0_spec_0_spec_2_redarg
-Lean.PersistentHashMap.insertAtCollisionNode._at_.Lean.PersistentHashMap.insertAux._at_.Lean.PersistentHashMap.insert._at_.Lean.Core.instantiateTypeLevelParams.spec_0.spec_0.spec_1._redArg = gen_constants::d_l_lean_persistenthashmap_insertatcollisionnode_at_00lean_persistenthashmap_insertaux_at_00lean_persistenthashmap_insert_at_00lean_core_instantiatetypelevelparams_spec_0_spec_0_spec_1_redarg
-Lean.PersistentHashMap.insertAtCollisionNodeAux._at_.Lean.PersistentHashMap.insertAtCollisionNode._at_.Lean.PersistentHashMap.insertAux._at_.Lean.PersistentHashMap.insert._at_.Lean.Core.instantiateTypeLevelParams.spec_0.spec_0.spec_1.spec_4._redArg = gen_constants::d_l_lean_persistenthashmap_insertatcollisionnodeaux_at_00lean_persistenthashmap_insertatcollisionnode_at_00lean_persistenthashmap_insertaux_at_00lean_persistenthashmap_insert_at_00lean_core_instantiatetypelevelparams_spec_0_spec_0_spec_1_spec_4_redarg
-Lean.PersistentHashMap.find?._at_.Lean.Core.instantiateTypeLevelParams.spec_1._redArg = gen_constants::d_l_lean_persistenthashmap_find_x3f_at_00lean_core_instantiatetypelevelparams_spec_1_redarg
-Lean.PersistentHashMap.findAux._at_.Lean.PersistentHashMap.find?._at_.Lean.Core.instantiateTypeLevelParams.spec_1.spec_2._redArg = gen_constants::d_l_lean_persistenthashmap_findaux_at_00lean_persistenthashmap_find_x3f_at_00lean_core_instantiatetypelevelparams_spec_1_spec_2_redarg
-Lean.PersistentHashMap.findAtAux._at_.Lean.PersistentHashMap.findAux._at_.Lean.PersistentHashMap.find?._at_.Lean.Core.instantiateTypeLevelParams.spec_1.spec_2.spec_5._redArg = gen_constants::d_l_lean_persistenthashmap_findataux_at_00lean_persistenthashmap_findaux_at_00lean_persistenthashmap_find_x3f_at_00lean_core_instantiatetypelevelparams_spec_1_spec_2_spec_5_redarg
 Lean.addTraceAsMessages._at_.Lean.Core.wrapAsyncAsSnapshot.spec_0 = gen_constants::d_l_lean_addtraceasmessages_at_00lean_core_wrapasyncassnapshot_spec_0
 _private.Lean.Util.Trace.0.Lean.getResetTraces._at_.Lean.Core.wrapAsyncAsSnapshot.spec_2._redArg = gen_constants::d_l_private_lean_util_trace_0_lean_getresettraces_at_00lean_core_wrapasyncassnapshot_spec_2_redarg
 _private.Init.Data.Array.QSort.Basic.0.Array.qsort.sort._at_.Lean.addTraceAsMessages._at_.Lean.Core.wrapAsyncAsSnapshot.spec_0.spec_5._redArg = gen_constants::d_l_private_init_data_array_qsort_basic_0_array_qsort_sort_at_00lean_addtraceasmessages_at_00lean_core_wrapasyncassnapshot_spec_0_spec_5_redarg
@@ -1606,6 +1568,6 @@ Lean.instFromJsonImportArtifacts = gen_constants::c_l_lean_instfromjsonimportart
 Lean.instToJsonImportArtifacts = gen_constants::c_l_lean_insttojsonimportartifacts
 Lean.instToStringImport = gen_constants::c_l_lean_insttostringimport
 _private.Lean.Util.CollectAxioms.0.Lean.instInhabitedExportedAxiomsState = gen_constants::c_l_private_lean_util_collectaxioms_0_lean_instinhabitedexportedaxiomsstate
-# pending (generated constants, off until their landing gate): Lean.instInhabitedPPFns = gen_constants::c_l_lean_instinhabitedppfns
-# pending (generated constants, off until their landing gate): Lean.instInhabitedPPFns.default = gen_constants::c_l_lean_instinhabitedppfns_default
+Lean.instInhabitedPPFns = gen_constants::c_l_lean_instinhabitedppfns
+Lean.instInhabitedPPFns.default = gen_constants::c_l_lean_instinhabitedppfns_default
 # ---- end of generated constants ----
