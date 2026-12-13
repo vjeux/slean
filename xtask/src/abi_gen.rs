@@ -1765,12 +1765,17 @@ fn write_exports(
             // `Lean.Meta.Tactic.BVDecide.*` (pre-SymM) and `Lean.Compiler.LCNF.ToLCNF` (51 diffs
             // in 4.35 vs 4.34) and `slean-lake` (106 drifted Lake decls; compiled `libLake.a`
             // runs via `lake_main`) run as compiled originals on <= v4.34 (spec 036 FR4).
+            // So does `slean-elab-do`: v4.35 reworked the `do` elaborator (erased projections,
+            // loop invariants, `MutVar` state, forwarders); 32 of its ports differ in v4.34.1 (31
+            // in v4.33.1), 20 are gone, and Rust callers reach the changed ones from nearly every
+            // other module of the crate (port-drift --base 4.36, --callers).
             let skip_34: Vec<String> = by_module
                 .keys()
                 .filter(|m| {
                     m.starts_with("Lean.Meta.Tactic.BVDecide")
                         || m.as_str() == "Lean.Compiler.LCNF.ToLCNF"
                         || krate == "slean-lake"
+                        || krate == "slean-elab-do"
                 })
                 .cloned()
                 .collect();
