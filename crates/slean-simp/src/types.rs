@@ -450,7 +450,7 @@ fn elim_dummy_eq_rec(e: &Expr) -> Expr {
     let mut e = e.clone();
     while is_dummy_eq_rec(&e) {
         e = slean_data::vocab::expr::app_arg_bang(&slean_data::vocab::expr::app_fn_bang(
-            &lc::expr::app_fn_bang(&e),
+            &slean_data::vocab::expr::app_fn_bang(&e),
         ));
     }
     e
@@ -1029,7 +1029,9 @@ pub fn try_auto_congr_theorem_q(m: &mut SimpM<'_>, e: &Expr) -> R<Option<SimpRes
                 proof = Expr::app(Expr::app(proof, r.expr().clone()), arg_proof.clone());
                 subst.push(r.expr().clone());
                 subst.push(arg_proof);
-                ty = slean_data::vocab::expr::binding_body_bang(&lc::expr::binding_body_bang(&ty));
+                ty = slean_data::vocab::expr::binding_body_bang(
+                    &slean_data::vocab::expr::binding_body_bang(&ty),
+                );
             }
             _ => {
                 unreachable!("tryAutoCongrTheorem?: an argument kind of a simp congruence theorem")

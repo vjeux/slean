@@ -197,7 +197,12 @@ fn perm_get(perm: &[usize], i: &Nat) -> Nat {
 /// `RArray.toExpr ty id a`.
 fn r_array_to_expr(m: &mut MetaM<'_>, ty: Expr, a: RArray<Expr>) -> R<Expr> {
     let id = Closure::from_fn(1, |mut args| args.remove(0));
-    lc::data::r_array::to_expr(m, ty, id.into_obj(), a)
+    slean_data::data::rarray::to_expr(
+        m,
+        ty,
+        id.into_obj(),
+        ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(a)),
+    )
 }
 
 /// The `ToLinear` state: atoms up to `isDefEq` (`KExprMap`) and their order.

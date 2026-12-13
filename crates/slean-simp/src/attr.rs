@@ -59,7 +59,8 @@ pub fn add_decl_to_unfold(
     prio: &Nat,
     attr_kind: u8,
 ) -> R<bool> {
-    let kind = lc::original_const_kind::get_original_const_kind_q(m.env(), decl_name.clone());
+    let kind =
+        slean_core::original_const_kind::get_original_const_kind_q(m.env(), decl_name.clone());
     if !matches!(kind.get().map(|k| k.get()), Some(ConstantKind::Defn)) {
         return Ok(false);
     }
@@ -395,7 +396,11 @@ pub mod exports {
                 let f = const_state_pap(s.into_obj());
                 let ext = ext.clone();
                 core.modify_env(|env| {
-                    lc::scoped_env_extension::modify_state(ext, env, f.into_obj())
+                    slean_env::scoped_env_extension::modify_state(
+                        ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(ext)),
+                        env,
+                        f.into_obj(),
+                    )
                 });
                 Ok(())
             },

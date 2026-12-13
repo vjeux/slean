@@ -549,7 +549,7 @@ type IoRes<T> = Result<T, lean_types::init::system::io_error::Error>;
 
 /// `toString (privateToUserName declName)`.
 fn user_name_string(decl_name: &Name) -> String {
-    let n = lc::private_name::private_to_user_name(decl_name.clone());
+    let n = slean_core::private_name::private_to_user_name(decl_name.clone());
     lean_calls::init::meta::defs::to_string(n, true)
         .as_str()
         .to_string()
@@ -930,12 +930,12 @@ pub fn get_simproc_from_decl_impl(
     let ty = slean_data::vocab::declaration::ci_type(&info);
     if let ExprView::Const { decl_name: c, .. } = ty.view() {
         if c == N_SIMPROC_TYPE.get() {
-            return Ok(Proc::inl(of_except(lc::environment::eval_const::<Obj>(
+            return Ok(Proc::inl(of_except(slean_env::environment::eval_const(
                 env, opts, decl_name, true,
             ))?));
         }
         if c == N_DSIMPROC_TYPE.get() {
-            return Ok(Proc::inr(of_except(lc::environment::eval_const::<Obj>(
+            return Ok(Proc::inr(of_except(slean_env::environment::eval_const(
                 env, opts, decl_name, true,
             ))?));
         }
@@ -1388,8 +1388,7 @@ pub fn mk_simproc_ext(name: Name, ref_q: lean_types::Option<Obj>) -> IoRes<Simpr
         false,
         lean_types::Option::none(),
     );
-    let ext =
-        lc::scoped_env_extension::register_scoped_env_extension_unsafe::<Obj, Obj, Obj>(descr)?;
+    let ext = slean_env::scoped_env_extension::register_scoped_env_extension_unsafe(descr)?;
     Ok(Value::from_obj(ext.into_obj()))
 }
 

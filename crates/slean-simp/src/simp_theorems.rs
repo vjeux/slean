@@ -881,7 +881,7 @@ pub fn meta_add_simp_theorem(
 ) -> R<()> {
     use lean_types::lean::meta::tactic::simp::simp_theorems::SimpEntryApi as _;
     // `attrKind != .local`: `AttributeKind.local` is constructor 1.
-    let exporting = attr_kind != 1 && !lc::private_name::is_private_name(decl_name);
+    let exporting = attr_kind != 1 && !slean_core::private_name::is_private_name(decl_name);
     let thms = slean_meta::imports::with_exporting(m, exporting, |m| {
         mk_simp_theorem_from_const(m, decl_name, post, inv, prio, true)
     })?;
@@ -1093,7 +1093,7 @@ pub fn mk_dsimp_theorem(
 pub fn ignore_equations(m: &mut MetaM<'_>, decl_name: &Name) -> R<bool> {
     let env = m.env().clone();
     Ok(
-        lc::proj_fns::environment_is_projection_fn(env.clone(), decl_name.clone())
+        slean_core::proj_fns::is_projection_fn(env.clone(), decl_name.clone())
             || lc::reducibility_attrs::get_reducibility_status_core(env, decl_name.clone()) == 0,
     )
 }
@@ -1104,7 +1104,8 @@ pub fn mk_simp_entry_of_decl_to_unfold(m: &mut MetaM<'_>, decl_name: &Name) -> R
     let info = slean_core::rt::monad_env::get_const_info(m, decl_name.clone())?;
     if !slean_data::vocab::declaration::is_definition(&info) {
         let env = m.env().clone();
-        let kind = lc::original_const_kind::get_original_const_kind_q(env, decl_name.clone());
+        let kind =
+            slean_core::original_const_kind::get_original_const_kind_q(env, decl_name.clone());
         // `ConstantKind.defn` is the first constructor.
         if kind
             .get()
@@ -1371,7 +1372,7 @@ pub(crate) fn erase_attr_m(
         of_name(&origin_key(thm_id)),
         "` does not have the `[simp]` attribute"
     );
-    let act = lc::log::log_warning::<lean_obj::Obj>(
+    let act = slean_env::log::log_warning(
         cm::INST_MONAD_CORE_M.get().clone(),
         cm::INST_MONAD_LOG_CORE_M.get().clone(),
         cm::INST_ADD_MESSAGE_CONTEXT_CORE_M.get().clone(),
@@ -1656,7 +1657,7 @@ pub mod exports {
             _ => Name::anonymous(),
         };
         let some = || lean_types::Option::some(e.clone()).into_obj();
-        if lc::private_name::is_private_name(&decl_name) {
+        if slean_core::private_name::is_private_name(&decl_name) {
             let none = lean_types::Option::<lean_obj::Obj>::none().into_obj();
             lean_obj::Obj::new_ctor(0, [none.clone(), none, some()], 0).finish()
         } else {
@@ -1693,7 +1694,9 @@ pub mod exports {
             false,
             lean_types::Option::none(),
         );
-        lc::scoped_env_extension::register_simple_scoped_env_extension(descr)
+        slean_env::scoped_env_extension::register_simple_scoped_env_extension(
+            ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(descr)),
+        )
     }
 
     /// `ppOrigin o` at a monad `m` (its `Monad` dictionary): `pure` of the message.
@@ -1778,7 +1781,7 @@ pub mod exports {
             of_name(&super::origin_key(&thm_id)),
             "` does not have the `[simp]` attribute"
         );
-        let warn = lc::log::log_warning::<lean_obj::Obj>(monad.clone(), log, add_ctx, opts, msg);
+        let warn = slean_env::log::log_warning(monad.clone(), log, add_ctx, opts, msg);
         let cont = lean_obj::closure::Closure::from_fn_with(
             vec![monad.clone().into_obj(), d.into_obj()],
             1,
@@ -1960,7 +1963,7 @@ pub mod exports {
         use slean_core::rt::core_m::CoreOps as _;
         let env = m.env().clone();
         Ok(
-            lc::proj_fns::environment_is_projection_fn(env.clone(), n.clone())
+            slean_core::proj_fns::is_projection_fn(env.clone(), n.clone())
                 || lc::reducibility_attrs::get_reducibility_status_core(env, n) == 0,
         )
     }

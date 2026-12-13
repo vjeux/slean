@@ -156,7 +156,7 @@ fn reduce_proj_fn_q(m: &mut SimpM<'_>, e: &Expr) -> R<Option<Expr>> {
     let Some(proj_info) = m
         .meta_m()
         .with_env_ref(|env| {
-            lc::proj_fns::environment_get_projection_fn_info_q(env.clone(), name.clone())
+            slean_core::proj_fns::get_projection_fn_info_q(env.clone(), name.clone())
         })
         .get()
         .cloned()
@@ -283,7 +283,7 @@ fn unfold_q(m: &mut SimpM<'_>, e: &Expr) -> R<Option<Expr>> {
     let is_proj = m
         .meta_m()
         .with_env_ref(|env| {
-            lc::proj_fns::environment_get_projection_fn_info_q(env.clone(), f_name.clone())
+            slean_core::proj_fns::get_projection_fn_info_q(env.clone(), f_name.clone())
         })
         .get()
         .is_some();
@@ -1451,8 +1451,10 @@ pub fn simp_impl(m: &mut SimpM<'_>, e: Expr) -> R<SimpResult> {
             return Ok(result_of(e.clone()));
         }
         if is_tracing_enabled_for(m.meta_m().inner(), C_SIMP_HEADS.get()) {
-            let h = lc::head_index::to_head_index(e.clone());
-            let msg = slean_core::rt::message::of_format(lc::head_index::repr(h, &Nat::small(0)));
+            let h = slean_core::head_index::to_head_index(e.clone());
+            let msg = slean_core::rt::message::of_format(
+                slean_core::derived::lean_inst_repr_head_index_repr(h, &Nat::small(0)),
+            );
             add_trace(m.meta_m(), C_SIMP_HEADS.get(), msg)?;
         }
         simp_loop(m, &e)
