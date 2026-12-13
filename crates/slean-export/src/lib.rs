@@ -502,6 +502,12 @@ fn read_fast_with(
     let (tx, rx) = mpsc::channel::<(usize, Chunk)>();
     let (btx, brx) = mpsc::channel::<(u32, u32, u32, Chunk)>();
     let brx = std::sync::Mutex::new(brx);
+    let (jtx, jrx) = mpsc::channel::<(u32, u32)>();
+    let jrx = std::sync::Mutex::new(jrx);
+    // The rests of built chunks waiting for the chunks before, and whether a thread is
+    // building rests.
+    type Rests = (BTreeMap<u32, (u32, Vec<u32>)>, bool);
+    let rests: std::sync::Mutex<Rests> = std::sync::Mutex::new((BTreeMap::new(), false));
     std::thread::scope(|s| {
         for _ in 0..threads {
             let (next, bail, store, maps, records_at) = (&next, &bail, &store, &maps, &records_at);
@@ -558,7 +564,11 @@ fn read_fast_with(
             });
         }
         drop(ftx);
-        let builder = {
+        // Fixed chunks are published in order here and built on a few threads (spec 014
+        // FR13): each builds at once what it can of its chunk (expressions whose children are
+        // built), then, once the chunks before are built, the rest.
+        let builders = threads.clamp(1, 8);
+        let publisher = {
             let (bail, store) = (&bail, &store);
             s.spawn(move || {
                 let mut fixed: BTreeMap<u32, (u32, u32, bool)> = BTreeMap::new();
@@ -572,14 +582,55 @@ fn read_fast_with(
                             continue;
                         }
                         store.bulk_publish_exprs(hi);
-                        if store.bulk_build_exprs(lo, hi).is_err() {
+                        if jtx.send((lo, hi)).is_err() {
                             bail.store(true, Ordering::Relaxed);
                         }
                     }
                 }
-                std::time::Instant::now()
             })
         };
+        let build_threads: Vec<_> = (0..builders)
+            .map(|_| {
+                let (bail, store, jrx, rests) = (&bail, &store, &jrx, &rests);
+                s.spawn(move || {
+                    loop {
+                        let job = jrx.lock().unwrap_or_else(|p| p.into_inner()).recv();
+                        let Ok((lo, hi)) = job else { break };
+                        if bail.load(Ordering::Relaxed) {
+                            continue;
+                        }
+                        let Ok(rest) = store.bulk_build_exprs_ready(lo, hi) else {
+                            bail.store(true, Ordering::Relaxed);
+                            continue;
+                        };
+                        // The rests are built in chunk order, by whichever thread finds the
+                        // next one ready and no other thread building rests: a thread whose
+                        // chunk comes too early leaves its rest and takes the next chunk.
+                        let mut q = rests.lock().unwrap_or_else(|p| p.into_inner());
+                        q.0.insert(lo, (hi, rest));
+                        if q.1 {
+                            continue;
+                        }
+                        q.1 = true;
+                        loop {
+                            let next = store.bulk_built();
+                            let Some((hi, rest)) = q.0.remove(&next) else {
+                                q.1 = false;
+                                break;
+                            };
+                            drop(q);
+                            if bail.load(Ordering::Relaxed)
+                                || store.bulk_build_exprs_rest(next, hi, &rest).is_err()
+                            {
+                                bail.store(true, Ordering::Relaxed);
+                            }
+                            q = rests.lock().unwrap_or_else(|p| p.into_inner());
+                        }
+                    }
+                    std::time::Instant::now()
+                })
+            })
+            .collect();
         let mut pending: BTreeMap<usize, Chunk> = BTreeMap::new();
         'chunks: for (k, c) in rx.iter() {
             pending.insert(k, c);
@@ -620,7 +671,12 @@ fn read_fast_with(
         }
         t_parsed = std::time::Instant::now();
         drop(btx);
-        t_built = builder.join().expect("builder thread");
+        publisher.join().expect("publisher thread");
+        t_built = build_threads
+            .into_iter()
+            .map(|h| h.join().expect("builder thread"))
+            .max()
+            .unwrap_or(t_parsed);
     });
     if bail.load(Ordering::Relaxed)
         || consumed != n_chunks

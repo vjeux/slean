@@ -163,40 +163,126 @@ impl Store {
     /// ([`Store::bulk_publish_exprs`]); other threads may still write expressions from
     /// that bound on.
     pub fn bulk_build_exprs(&self, lo: u32, hi: u32) -> Result<(), String> {
+        self.bulk_build_check(lo, hi);
+        let block = self.expr_block(hi);
+        let built = self.data.bulk_built.load(Ordering::Relaxed);
+        assert_eq!(lo, built, "bulk builds must cover the ids in order");
+        self.build_ids(lo..hi, hi, block)?;
+        self.data.bulk_built.store(hi, Ordering::Release);
+        Ok(())
+    }
+
+    /// The first pass of a concurrent build (spec 014 FR13): the ranges of ids are built on
+    /// several threads, each range by one thread. Computes the cached data of each
+    /// expression of `lo..hi` (published, [`Store::bulk_publish_exprs`]) whose children are
+    /// built: below the store's built bound ([`Store::bulk_built`]) or earlier in the range
+    /// and built by this pass. Returns the others, in id order, for
+    /// [`Store::bulk_build_exprs_rest`]. Checks that each expression is written and refers
+    /// only to smaller ids.
+    pub fn bulk_build_exprs_ready(&self, lo: u32, hi: u32) -> Result<Vec<u32>, String> {
+        self.bulk_build_check(lo, hi);
+        let block = self.expr_block(hi);
+        let mut left = Left {
+            lo,
+            pending: vec![0u64; (hi - lo).div_ceil(64) as usize],
+            rest: Vec::new(),
+        };
+        let mut at = lo;
+        while at < hi {
+            let ready = self.data.bulk_built.load(Ordering::Acquire);
+            if ready >= lo {
+                // The ranges before are built: what is left of this one is built in id
+                // order, the expressions left so far first (they are all before `at`).
+                self.build_ids(left.rest.iter().copied(), hi, block)?;
+                self.build_ids(at..hi, hi, block)?;
+                return Ok(Vec::new());
+            }
+            // A block at a time: find the expressions to leave (a child before the range
+            // and not built, or left), then build the runs between them.
+            let end = (at + 4096).min(hi);
+            let first = left.rest.len();
+            for id in at..end {
+                let Some(raw) = self.data.exprs.try_get(id) else {
+                    continue;
+                };
+                let Ok((kids, n)) = kids_of(raw, id) else {
+                    continue;
+                };
+                // Children in the range wait only once some expression of it is left.
+                let wait = if left.rest.is_empty() {
+                    kids[..n]
+                        .iter()
+                        .fold(false, |w, &k| w | (k < lo && k >= ready))
+                } else {
+                    kids[..n].iter().any(|&k| left.waits(k, ready))
+                };
+                if wait {
+                    left.leave(id);
+                }
+            }
+            let mut run = at;
+            for i in first..left.rest.len() {
+                let id = left.rest[i];
+                self.build_ids(run..id, hi, block)?;
+                run = id + 1;
+            }
+            self.build_ids(run..end, hi, block)?;
+            at = end;
+        }
+        Ok(left.rest)
+    }
+
+    /// The second pass of a concurrent build: computes the cached data of `rest`, the first
+    /// pass's result for `lo..hi`, and raises the built bound to `hi`. Every expression below
+    /// `lo` must be built (the built bound is `lo`: the caller waits for the ranges before).
+    pub fn bulk_build_exprs_rest(&self, lo: u32, hi: u32, rest: &[u32]) -> Result<(), String> {
+        let block = self.expr_block(hi);
+        let built = self.data.bulk_built.load(Ordering::Acquire);
+        assert_eq!(lo, built, "the ranges before must be built");
+        self.build_ids(rest.iter().copied(), hi, block)?;
+        self.data.bulk_built.store(hi, Ordering::Release);
+        Ok(())
+    }
+
+    /// The expressions below this bound are built (an Acquire load: their cached data can be
+    /// read).
+    pub fn bulk_built(&self) -> u32 {
+        self.data.bulk_built.load(Ordering::Acquire)
+    }
+
+    /// The expressions' contiguous block up to `hi` (`Store::reserve_exprs`), if they are in
+    /// one (checking takes a look at every chunk: once a call).
+    fn expr_block(&self, hi: u32) -> Option<(*const ExprNode, usize)> {
+        self.data.exprs.contiguous(hi)
+    }
+
+    fn bulk_build_check(&self, lo: u32, hi: u32) {
         assert_eq!(
             self.data.len(K_EXPR),
             0,
             "bulk loading needs a store without expressions"
         );
         // Acquire, pairing with the Release in `bulk_publish_exprs`: every write to an id
-        // below `hi` happens before the reads below, and none follows them.
+        // below `hi` happens before the reads of the build, and none follows them.
         let written = self.data.bulk_written.load(Ordering::Acquire);
         assert!(
-            hi <= written,
+            lo <= hi && hi <= written,
             "expressions {written}..{hi} are not published"
         );
-        let built = self.data.bulk_built.load(Ordering::Relaxed);
-        assert_eq!(lo, built, "bulk builds must cover the ids in order");
+    }
+
+    /// Computes the cached data of the expressions `ids` (increasing, below `hi`, published
+    /// and built by no other thread), each written and referring only to smaller ids whose
+    /// data is computed, in place. `block` is the expressions' contiguous block up to `hi`
+    /// ([`Store::expr_block`]), if they are in one.
+    fn build_ids(
+        &self,
+        ids: impl Iterator<Item = u32>,
+        hi: u32,
+        block: Option<(*const ExprNode, usize)>,
+    ) -> Result<(), String> {
         let env = Env(&self.data);
-        // The children a node may have, and an error unless they are earlier ids.
-        let kids_of = |raw: &ExprNode, id: u32| -> Result<(), String> {
-            if raw.kind == ExprKind::Hole {
-                return Err(format!("expression {id} is missing"));
-            }
-            let (kids, nkids): ([u32; 3], usize) = match raw.kind {
-                ExprKind::App => ([raw.a, raw.b, 0], 2),
-                ExprKind::Lam | ExprKind::Pi => ([raw.b, raw.c, 0], 2),
-                ExprKind::Let => ([raw.b, raw.c, raw.d], 3),
-                ExprKind::Proj => ([raw.c, 0, 0], 1),
-                ExprKind::MData => ([raw.b, 0, 0], 1),
-                _ => ([0, 0, 0], 0),
-            };
-            if kids[..nkids].iter().any(|&k| k >= id) {
-                return Err(format!("expression {id} refers to a later expression"));
-            }
-            Ok(())
-        };
-        if let Some((base, _)) = self.data.exprs.contiguous(hi) {
+        if let Some((base, _)) = block {
             // One contiguous block (`Store::reserve_exprs`): nodes are read and written
             // in place, children are read directly, and the children of a node a little
             // ahead are prefetched (the walk is sequential; its time goes to reading
@@ -204,7 +290,7 @@ impl Store {
             // `hi` on may still be written.
             let flat = FlatEnv { env, base };
             let base = base.cast_mut();
-            for id in lo..hi {
+            for id in ids {
                 #[cfg(target_arch = "x86_64")]
                 if id + PREFETCH_AHEAD < hi {
                     // SAFETY: inside the block and below `hi` (published, so no longer
@@ -212,8 +298,10 @@ impl Store {
                     unsafe { prefetch_kids(base, id + PREFETCH_AHEAD, hi) };
                 }
                 // SAFETY: `id < hi`, inside the block. Its writers are done (the Acquire
-                // load above), and until `bulk_index_exprs_and_publish` this pass is the
-                // only reader and writer of the published nodes.
+                // load of `bulk_build_check`), and until `bulk_index_exprs_and_publish` only
+                // the thread building its range reads and writes it; its children are read
+                // once built (after the Acquire loads of the built bound, or this thread's
+                // own writes).
                 let raw = unsafe { *base.add(id as usize) };
                 kids_of(&raw, id)?;
                 let node = ExprNode::build(raw.view(), &flat);
@@ -221,7 +309,7 @@ impl Store {
                 unsafe { base.add(id as usize).write(node) };
             }
         } else {
-            for id in lo..hi {
+            for id in ids {
                 let Some(&raw) = self.data.exprs.try_get(id) else {
                     return Err(format!("expression {id} is missing"));
                 };
@@ -230,7 +318,6 @@ impl Store {
                 self.data.exprs.write(id, node);
             }
         }
-        self.data.bulk_built.store(hi, Ordering::Relaxed);
         Ok(())
     }
 
@@ -617,6 +704,64 @@ mod tests {
         }
     }
 
+    /// spec 014 FR13: building the ranges on several threads (each range's ready
+    /// expressions at once, the rest once the ranges before are built) gives the nodes of a
+    /// single pass, for every range size, with and without a contiguous block.
+    #[test]
+    fn concurrent_ranges_match_one_pass() {
+        let r = Store::new();
+        let terms = reference(&r);
+        let pos = |e: ExprId| terms.iter().position(|&t| t == e).expect("earlier term") as u32;
+        let raws: Vec<RawExpr> = terms.iter().map(|&e| raw_of(&r, e, &pos)).collect();
+        let n = raws.len() as u32;
+        for reserve in [false, true] {
+            let (one, res) = bulk(reserve, &[]);
+            res.expect("bulk load");
+            for step in 1..=n {
+                let s = Store::new();
+                atoms(&s);
+                if reserve {
+                    s.reserve_exprs(n);
+                }
+                write_raws(&s, 0, &raws);
+                s.bulk_publish_exprs(n);
+                let ranges: Vec<(u32, u32)> = (0..n)
+                    .step_by(step as usize)
+                    .map(|lo| (lo, (lo + step).min(n)))
+                    .collect();
+                let next = std::sync::atomic::AtomicUsize::new(0);
+                std::thread::scope(|sc| {
+                    for _ in 0..3 {
+                        let (s, ranges, next) = (&s, &ranges, &next);
+                        sc.spawn(move || {
+                            loop {
+                                let k = next.fetch_add(1, Ordering::Relaxed);
+                                let Some(&(lo, hi)) = ranges.get(k) else {
+                                    break;
+                                };
+                                let rest = s.bulk_build_exprs_ready(lo, hi).expect("build");
+                                while s.bulk_built() < lo {
+                                    std::thread::yield_now();
+                                }
+                                s.bulk_build_exprs_rest(lo, hi, &rest).expect("rest");
+                            }
+                        });
+                    }
+                });
+                assert_eq!(s.bulk_built(), n);
+                s.bulk_index_exprs_and_publish(n, 2).expect("index");
+                for i in 0..n {
+                    let (want, got) = (one.expr(ExprId(i)), s.expr(ExprId(i)));
+                    assert_eq!(got.hash(), want.hash(), "term {i}, ranges of {step}");
+                    assert_eq!(got.loose_bvar_range(), want.loose_bvar_range());
+                    assert_eq!(got.flags(), want.flags());
+                    assert_eq!(got.support_mask(), want.support_mask());
+                    assert_eq!(got.view(), want.view());
+                }
+            }
+        }
+    }
+
     /// spec 014 FR5: an expression referring to an id of a later range is rejected.
     #[test]
     fn bulk_in_ranges_rejects_a_forward_reference() {
@@ -679,4 +824,56 @@ mod tests {
             }
         }
     }
+}
+
+/// The expressions a concurrent build's first pass leaves for later
+/// ([`Store::bulk_build_exprs_ready`]).
+struct Left {
+    lo: u32,
+    /// One bit for each expression of the range: left.
+    pending: Vec<u64>,
+    rest: Vec<u32>,
+}
+
+impl Left {
+    /// Whether child `k` of an expression of the range is not built: before the range and
+    /// not below `ready` (the built bound), or in the range and left. A child that is not an
+    /// earlier id is the build's to report.
+    #[inline(always)]
+    fn waits(&self, k: u32, ready: u32) -> bool {
+        if k < self.lo {
+            return k >= ready;
+        }
+        let i = (k - self.lo) as usize;
+        self.pending
+            .get(i / 64)
+            .is_some_and(|w| w >> (i % 64) & 1 != 0)
+    }
+
+    fn leave(&mut self, id: u32) {
+        let i = (id - self.lo) as usize;
+        self.pending[i / 64] |= 1 << (i % 64);
+        self.rest.push(id);
+    }
+}
+
+/// The children of expression `id`'s raw node, and an error unless it is written and they are
+/// earlier ids.
+#[inline(always)]
+fn kids_of(raw: &ExprNode, id: u32) -> Result<([u32; 3], usize), String> {
+    if raw.kind == ExprKind::Hole {
+        return Err(format!("expression {id} is missing"));
+    }
+    let (kids, n): ([u32; 3], usize) = match raw.kind {
+        ExprKind::App => ([raw.a, raw.b, 0], 2),
+        ExprKind::Lam | ExprKind::Pi => ([raw.b, raw.c, 0], 2),
+        ExprKind::Let => ([raw.b, raw.c, raw.d], 3),
+        ExprKind::Proj => ([raw.c, 0, 0], 1),
+        ExprKind::MData => ([raw.b, 0, 0], 1),
+        _ => ([0, 0, 0], 0),
+    };
+    if kids[..n].iter().any(|&k| k >= id) {
+        return Err(format!("expression {id} refers to a later expression"));
+    }
+    Ok((kids, n))
 }
