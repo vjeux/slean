@@ -164,7 +164,21 @@ pub fn mk_module_data(
         header.imports().clone(),
         const_names,
         constants,
-        lean_calls::lean::environment::get_ir_extra_const_names(env.clone(), level as u8, false),
+        // v4.37: every olean part carries the same IR, so a module lists the exported level's
+        // extra constants in each (the `.ir` part lists the rest).
+        lean_calls::lean::environment::get_ir_extra_const_names(
+            env.clone(),
+            if slean_version::TARGET.minor() >= 37 {
+                if header.is_module() {
+                    OLeanLevel::Exported as u8
+                } else {
+                    OLeanLevel::Private as u8
+                }
+            } else {
+                level as u8
+            },
+            false,
+        ),
         entries,
     ))
 }
@@ -187,8 +201,13 @@ pub fn mk_ir_data(env: LeanEnvironment) -> ModuleData {
     )
 }
 
-/// `writeModule env fname writeIR`.
+/// `writeModule env fname writeIR`. v4.37 adds the constant tries to each part before saving
+/// (`ModuleData.setupTries`), which this port does not build: there Lean's compiled function runs
+/// (held by ports-compat).
 pub fn write_module(env: LeanEnvironment, fname: FilePath, write_ir: bool) -> Result<Obj, IoError> {
+    if slean_version::TARGET.minor() >= 37 {
+        return lean_calls::lean::environment::write_module(env, fname, write_ir);
+    }
     let header = crate::environment::header_ref(&env);
     let main = header.main_module().clone();
     if header.is_module() {
@@ -228,10 +247,16 @@ pub fn write_module(env: LeanEnvironment, fname: FilePath, write_ir: bool) -> Re
 }
 
 /// `saveModuleDataParts mod parts`: each part saved after the previous ones (`Compactor` chain).
+/// v4.37 first adds each part's constant tries (`ModuleData.setupTries`): there Lean's compiled
+/// function runs (held by ports-compat).
 pub fn save_module_data_parts(
     m: &Name,
     parts: &LArray<Prod<FilePath, ModuleData>>,
 ) -> Result<Obj, IoError> {
+    slean_version::if_ge_4_37! {
+        return save_module_data_parts_v4_37(m, parts.clone());
+    }
+    #[allow(unreachable_code)]
     let mut cs: LOption<Obj> = LOption::none();
     for p in parts.iter() {
         // `unsafe CompactedRegion.save fname mod data #[] cs`
@@ -1567,4 +1592,11 @@ pub fn throw_already_imported_v4_37(
         show(cname).as_str(),
         show(const_mod_name).as_str()
     )))
+}
+
+slean_version::if_ge_4_37! {
+    lean_obj::import! {
+        /// v4.37's `saveModuleDataParts mod parts` (`mod` borrowed).
+        fn save_module_data_parts_v4_37(m: &Name, parts: LArray<Prod<FilePath, ModuleData>>) -> Result<Obj, IoError> = "l_Lean_saveModuleDataParts";
+    }
 }

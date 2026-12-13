@@ -4930,6 +4930,11 @@ pub fn list_to_string_names(xs: lean_obj::Obj) -> lean_obj::LString {
 pub fn display_stats(
     env: LeanEnvironment,
 ) -> Result<(), lean_types::init::system::io_error::Error> {
+    // v4.37 counts the imported constants by a traversal of their trees and drops the buckets
+    // line: there Lean's compiled function runs (held by ports-compat).
+    if slean_version::TARGET.minor() >= 37 {
+        return lean_calls::lean::environment::display_stats(env).map(drop);
+    }
     use lean_types::init::data::format::basic::{Format, FormatApi as _, FormatView};
     use lean_types::lean::compacted_region::CompactedRegionApi as _;
     use lean_types::lean::environment::EnvironmentHeaderApi as _;
