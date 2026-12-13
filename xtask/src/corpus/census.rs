@@ -293,3 +293,116 @@ mod tests {
         assert!(s.contains(&"     1  leanprover/lean4:v4.24.0".to_string()));
     }
 }
+
+/// The modules of a package's default library layout at a revision, from its tree's paths: for
+/// each `X.lean` at the package's root with a directory `X/` beside it (Lake's default layout,
+/// `srcDir = "."`), `X` and every `X/…/Y.lean` as `X.….Y`. Sorted.
+pub fn layout_modules(paths: &[String], subdir: Option<&str>) -> Vec<String> {
+    let prefix = subdir
+        .map(|s| format!("{}/", s.trim_end_matches('/')))
+        .unwrap_or_default();
+    let rel: Vec<&str> = paths
+        .iter()
+        .filter_map(|p| p.strip_prefix(prefix.as_str()))
+        .filter(|p| !p.split('/').any(|c| c == ".lake"))
+        .collect();
+    let dirs: std::collections::BTreeSet<&str> = rel
+        .iter()
+        .filter_map(|p| p.split_once('/').map(|(d, _)| d))
+        .collect();
+    let roots: std::collections::BTreeSet<&str> = rel
+        .iter()
+        .filter(|p| !p.contains('/'))
+        .filter_map(|p| p.strip_suffix(".lean"))
+        .filter(|s| *s != "lakefile" && dirs.contains(s))
+        .collect();
+    let mut mods: Vec<String> = rel
+        .iter()
+        .filter_map(|p| p.strip_suffix(".lean"))
+        .filter(|stem| roots.contains(stem.split('/').next().unwrap_or("")))
+        .map(|stem| stem.replace('/', "."))
+        .collect();
+    mods.sort();
+    mods
+}
+
+/// `n` items spread evenly over `v` (all of `v` when it has at most `n`).
+pub fn spread(v: &[String], n: usize) -> Vec<String> {
+    if v.len() <= n || n == 0 {
+        return v.to_vec();
+    }
+    (0..n).map(|i| v[i * v.len() / n].clone()).collect()
+}
+
+/// `corpus slice` (spec 041 FR16): each package without targets whose default library layout
+/// has more than `max` modules builds `count` of them instead, spread over the sorted list (each
+/// with its import closure), and says so in its notes. Returns a line per package sliced.
+pub fn slice(m: &mut Manifest, max: usize, count: usize) -> Vec<String> {
+    let idx: Vec<usize> = (0..m.packages.len())
+        .filter(|&i| m.packages[i].targets.is_empty())
+        .collect();
+    let found = crate::util::par_map(&idx, 8, |&i| {
+        let p = &m.packages[i];
+        tree_paths(&p.url, &p.rev).map(|paths| layout_modules(&paths, p.subdir.as_deref()))
+    });
+    let mut lines = vec![];
+    for (&i, mods) in idx.iter().zip(found) {
+        let Some(mods) = mods else {
+            lines.push(format!(
+                "{}: tree not listed, left whole",
+                m.packages[i].name
+            ));
+            continue;
+        };
+        if mods.len() <= max {
+            continue;
+        }
+        let picks = spread(&mods, count);
+        let p = &mut m.packages[i];
+        p.targets = picks.iter().map(|t| format!("+{t}")).collect();
+        let note = format!(
+            "slice: {} of its {} modules, spread over them, with their import closures",
+            picks.len(),
+            mods.len()
+        );
+        lines.push(format!("{}: {note}", p.name));
+        p.notes = Some(match p.notes.take() {
+            Some(n) => format!("{n}; {note}"),
+            None => note,
+        });
+    }
+    lines
+}
+
+#[cfg(test)]
+mod slice_tests {
+    use super::*;
+
+    /// spec 041 FR16: a package's modules are those of its default layout (a root `X.lean` with
+    /// `X/` beside it), and a slice spreads its picks evenly over them.
+    #[test]
+    fn slices_pick_spread_modules_of_the_default_layout() {
+        let paths: Vec<String> = [
+            "lakefile.toml",
+            "Law.lean",
+            "Law/A.lean",
+            "Law/B/C.lean",
+            "scripts/gen.lean",
+            "Other.lean",
+            "sub/Pkg.lean",
+            "sub/Pkg/X.lean",
+            ".lake/packages/m/M.lean",
+        ]
+        .iter()
+        .map(|s| s.to_string())
+        .collect();
+        assert_eq!(
+            layout_modules(&paths, None),
+            vec!["Law", "Law.A", "Law.B.C"]
+        );
+        assert_eq!(layout_modules(&paths, Some("sub")), vec!["Pkg", "Pkg.X"]);
+        let v: Vec<String> = (0..10).map(|i| format!("M{i}")).collect();
+        assert_eq!(spread(&v, 3), vec!["M0", "M3", "M6"]);
+        assert_eq!(spread(&v, 20).len(), 10);
+    }
+}

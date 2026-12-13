@@ -76,6 +76,12 @@ struct CorpusArgs {
     /// is usually the faster lead).
     #[arg(long)]
     explain_oleans: bool,
+    /// `slice`: packages with more modules than this build a slice of them.
+    #[arg(long, default_value_t = 1500)]
+    max_modules: usize,
+    /// `slice`: how many modules a sliced package builds (with their import closures).
+    #[arg(long, default_value_t = 40)]
+    slice_targets: usize,
     /// `import-repos`: take the repositories a web page links.
     #[arg(long)]
     from_page: Option<String>,
@@ -276,6 +282,23 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             for l in oleandiff::run(x, y, 8)? {
                 println!("{l}");
             }
+            Ok(())
+        }
+        "slice" => {
+            let input = a
+                .files
+                .first()
+                .ok_or("usage: cargo xtask corpus slice MANIFEST --out MANIFEST [--max-modules N] [--slice-targets K]")?;
+            let text =
+                std::fs::read_to_string(input).map_err(|e| format!("{}: {e}", input.display()))?;
+            let mut m: manifest::Manifest =
+                serde_json::from_str(&text).map_err(|e| format!("{}: {e}", input.display()))?;
+            for l in census::slice(&mut m, a.max_modules, a.slice_targets) {
+                println!("{l}");
+            }
+            let out = a.out.clone().ok_or("corpus slice: --out MANIFEST")?;
+            let text = serde_json::to_string_pretty(&m).map_err(|e| e.to_string())?;
+            std::fs::write(&out, text + "\n").map_err(|e| format!("{}: {e}", out.display()))?;
             Ok(())
         }
         "import-repos" => {
