@@ -190,10 +190,13 @@ fn verdict(e: Exit) -> &'static str {
     }
 }
 
-pub const BUILD_USAGE: &str = "  kbench-build [--portable] [--pgo] [--train FILE]... [--out FILE]
+pub const BUILD_USAGE: &str =
+    "  kbench-build [--portable] [--pgo] [--kcheck] [--train FILE]... [--out FILE]
       Build `slean` the way it is benchmarked: the `dist` profile (fat LTO, one codegen
       unit) for this machine's CPU (--portable: for the default target), in target/kbench
       (target/kbench-portable, target/kbench-pgo), and print its path (or copy it to FILE).
+      --kcheck: build slean-kcheck instead (the kernel and reader alone: no Lean, elan or C++
+      to build, as the Lean Kernel Arena builds a checker).
       --pgo: profile-guided, from slean-kcheck (the kernel and reader alone, which build
       with instrumentation) checking the --train exports (default: the arena's lean-bench
       exports, ~/kb/arena/tests/lean-bench). Needs the llvm-tools rustup component.
@@ -203,12 +206,14 @@ pub const BUILD_USAGE: &str = "  kbench-build [--portable] [--pgo] [--train FILE
 pub fn build(mut args: impl Iterator<Item = String>) -> Result<(), String> {
     let mut portable = false;
     let mut pgo = false;
+    let mut kcheck = false;
     let mut train: Vec<PathBuf> = Vec::new();
     let mut out: Option<PathBuf> = None;
     while let Some(a) = args.next() {
         match a.as_str() {
             "--portable" => portable = true,
             "--pgo" => pgo = true,
+            "--kcheck" => kcheck = true,
             "--train" => train.push(PathBuf::from(args.next().ok_or("--train needs a file")?)),
             "--out" => out = Some(PathBuf::from(args.next().ok_or("--out needs a file")?)),
             s => return Err(format!("unknown argument {s}\n{BUILD_USAGE}")),
@@ -231,8 +236,13 @@ pub fn build(mut args: impl Iterator<Item = String>) -> Result<(), String> {
         let profile = pgo_profile(&root, &flags, &train)?;
         flags.push_str(&format!(" -Cprofile-use={}", profile.display()));
     }
-    cargo_dist(&root, "slean-cli", &target, &flags)?;
-    let bin = target.join("dist/slean");
+    let (package, bin) = if kcheck {
+        ("slean-kcheck", "dist/slean-kcheck")
+    } else {
+        ("slean-cli", "dist/slean")
+    };
+    cargo_dist(&root, package, &target, &flags)?;
+    let bin = target.join(bin);
     match out {
         Some(o) => {
             std::fs::copy(&bin, &o).map_err(|e| format!("{}: {e}", o.display()))?;
