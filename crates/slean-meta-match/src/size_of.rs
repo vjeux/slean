@@ -89,7 +89,7 @@ fn mk_local_instances_loop<T>(
         None => mk_local_instances_loop(m, params, i + 1, insts, k),
         Some(inst_type) => {
             let inst_name =
-                lean_calls::lean::core_m::mk_fresh_user_name(m.inner_mut(), INST.get().clone())?;
+                slean_env::core_m_ops::mk_fresh_user_name(m.inner_mut(), INST.get().clone())?;
             m.with_local_decl(inst_name, BinderInfo::InstImplicit, inst_type, |m, inst| {
                 let mut insts = insts;
                 insts.push(inst);
@@ -935,7 +935,7 @@ fn get_attribute_impl(
     attr_name: &Name,
 ) -> R<lean_types::lean::attributes::AttributeImpl> {
     use lean_types::init::prelude::ExceptView;
-    let r = lean_calls::lean::attributes::get_attribute_impl(m.env().clone(), attr_name.clone());
+    let r = slean_env::attributes::get_attribute_impl(m.env().clone(), attr_name.clone());
     match r.view() {
         ExceptView::Ok { a0 } => Ok(a0.clone()),
         ExceptView::Error { a0 } => {

@@ -81,7 +81,7 @@ pub fn get_const_val(m: &mut MetaM<'_>, n: &Name) -> R<ConstantVal> {
 
 /// `hasConst constName` at `MetaM`.
 pub fn has_const(m: &MetaM<'_>, n: &Name) -> bool {
-    lean_calls::lean::environment::contains(m.env().clone(), n.clone(), false)
+    slean_env::environment::contains(m.env().clone(), n.clone(), false)
 }
 
 /// `mkDefinitionValInferringUnsafe name levelParams type value hints` (`Lean/Environment.lean`).
@@ -94,8 +94,8 @@ pub fn mk_definition_val_inferring_unsafe(
     hints: ReducibilityHints,
 ) -> DefinitionVal {
     let env = m.env().clone();
-    let safety = if lean_calls::lean::environment::has_unsafe(env.clone(), &ty)
-        || lean_calls::lean::environment::has_unsafe(env, &value)
+    let safety = if slean_env::environment::has_unsafe(env.clone(), &ty)
+        || slean_env::environment::has_unsafe(env, &value)
     {
         DefinitionSafety::Unsafe
     } else {
@@ -112,7 +112,7 @@ pub fn mk_definition_val_inferring_unsafe(
 
 /// `addDecl decl` (`Lean/AddDecl.lean`).
 pub fn add_decl(m: &mut MetaM<'_>, decl: Declaration) -> R<()> {
-    lean_calls::lean::add_decl::lean_add_decl(m.inner_mut(), decl, false).map(drop)
+    slean_env::add_decl::add_decl(m.inner_mut(), decl, false).map(drop)
 }
 
 /// `modifyEnv f` at `MetaM`.
@@ -158,7 +158,7 @@ pub fn add_protected(m: &mut MetaM<'_>, decl_name: &Name) {
 
 /// `enableRealizationsForConst n` (`Lean/CoreM.lean`).
 pub fn enable_realizations_for_const(m: &mut MetaM<'_>, n: &Name) -> R<()> {
-    lean_calls::lean::core_m::enable_realizations_for_const(m.inner_mut(), n.clone()).map(drop)
+    slean_env::core_m_ops::core_enable_realizations_for_const(m.inner_mut(), n.clone()).map(drop)
 }
 
 /// `throwKernelException ex` (`Lean/Exception.lean`) at `MetaM`.

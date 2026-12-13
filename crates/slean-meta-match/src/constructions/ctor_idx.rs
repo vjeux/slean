@@ -31,7 +31,7 @@ pub fn is_ctor_idx_core_q(
     if s != "ctorIdx" {
         return None;
     }
-    match lean_calls::lean::environment::environment_find_q_(env.clone(), ind_name.clone(), false)
+    match slean_env::environment::find_q(env.clone(), ind_name.clone(), false)
         .get()?
         .view_owned()
     {
@@ -61,16 +61,14 @@ pub fn with_exporting<T>(
 ) -> R<T> {
     let env = m.env().clone();
     let old = env.is_exporting();
-    if !lean_calls::lean::environment::header(&env).is_module() || old == is_exporting {
+    if !slean_env::environment::header(&env).is_module() || old == is_exporting {
         return x(m);
     }
     modify_env(m, |env| {
-        lean_calls::lean::environment::set_exporting(env, is_exporting)
+        slean_env::environment::set_exporting(env, is_exporting)
     });
     let r = x(m);
-    modify_env(m, |env| {
-        lean_calls::lean::environment::set_exporting(env, old)
-    });
+    modify_env(m, |env| slean_env::environment::set_exporting(env, old));
     r
 }
 
@@ -113,7 +111,7 @@ pub fn set_inline_attribute(m: &mut MetaM<'_>, decl_name: &Name, kind: u8) -> R<
 
 /// `compileDecl decl` (`logErrors := true`).
 pub fn compile_decl(m: &mut MetaM<'_>, decl: Declaration) -> R<()> {
-    lean_calls::lean::core_m::compile_decl(m.inner_mut(), decl, true).map(drop)
+    slean_env::core_m_ops::compile_decl(m.inner_mut(), decl, true).map(drop)
 }
 
 /// `isMarkedMeta env n`, then `modifyEnv (markMeta · n)`.
@@ -273,10 +271,7 @@ fn mk_ctor_idx_core(m: &mut MetaM<'_>, ind_name: &Name) -> R<()> {
                         xx.push(x);
                         mk_lambda_fvars(m, &xx, value)
                     })?;
-                let h = lean_calls::lean::environment::get_max_height(
-                    m.env().clone(),
-                    decl_value.clone(),
-                );
+                let h = slean_env::environment::get_max_height(m.env().clone(), decl_value.clone());
                 let hints = ReducibilityHints::regular(h.wrapping_add(1));
                 let decl = Declaration::defn_decl(mk_definition_val_inferring_unsafe(
                     m,

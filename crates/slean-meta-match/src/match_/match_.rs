@@ -2008,7 +2008,7 @@ fn matcher_cache_state(env: &lean_types::lean::environment::LeanEnvironment) -> 
     );
     let inst: lean_types::init::prelude::Inhabited<lean_obj::Obj> =
         Value::from_obj(empty.into_obj());
-    let s: lean_obj::Obj = lean_calls::lean::environment::get_state_unsafe(
+    let s: lean_obj::Obj = slean_env::environment::get_state_unsafe(
         &inst,
         ext,
         env.clone(),
@@ -2057,8 +2057,7 @@ pub fn mk_matcher_aux_definition(
     let expr_args = vec_of_array(result.expr_args());
     let mk_matcher_const = |n: Name| mk_app_n(mk_const(n, level_args.clone()), &expr_args);
     use lean_types::lean::environment::EnvironmentHeaderApi as _;
-    let is_private =
-        lean_calls::lean::environment::header(&env).is_module() && is_private_name(name);
+    let is_private = slean_env::environment::header(&env).is_module() && is_private_name(name);
     let key = MatcherKey::mk(result.value().clone(), compile, is_private);
     let mut name_new = None;
     if !is_splitter {
@@ -2133,7 +2132,7 @@ pub fn mk_matcher_aux_definition(
                     let ext = mm::MATCHER_EXT.get().clone();
                     crate::constructions::modify_env(m, |env| {
                         let mode = ext.async_mode().clone();
-                        lean_calls::lean::environment::env_extension_modify_state(
+                        slean_env::environment::env_ext_modify_state(
                             ext,
                             env,
                             f.into_obj(),
@@ -2434,7 +2433,7 @@ pub fn get_mk_matcher_input_in_context(
         &slean_core::rt::monad_env::get_const_info(m, (&matcher_name).clone())?,
     );
     let us = list(vec_of_array(ma.matcher_levels()));
-    let matcher_type = lean_calls::lean::core_m::instantiate_type_level_params(
+    let matcher_type = slean_env::core_m_ops::instantiate_type_level_params(
         m.inner_mut(),
         matcher_const.clone(),
         us,

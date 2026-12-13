@@ -1145,7 +1145,7 @@ pub mod generic_transform {
     }
     /// `throwError msg` in `n`.
     fn throw_n(c: &[Obj], msg: MessageData) -> Obj {
-        lean_calls::lean::exception::throw_error::<Obj>(
+        slean_env::exception::throw_error(
             Value::from_obj(c[MONAD].clone()),
             Value::from_obj(c[MERR].clone()),
             msg,

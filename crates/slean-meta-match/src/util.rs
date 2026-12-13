@@ -2,7 +2,6 @@
 //! adapted to the ports' Rust types), and the small helpers Lean's code gets from `Expr`,
 //! `Name` and the containers.
 
-use lean_calls::lean::core_m as core_calls;
 use lean_calls::lean::meta::basic as meta_basic;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
@@ -519,7 +518,7 @@ pub fn depends_on(m: &mut MetaM<'_>, e: &Expr, fvar: &FVarId) -> R<bool> {
 
 /// `(← getEnv).find? n`.
 pub fn env_find(m: &MetaM<'_>, n: &Name) -> Option<ConstantInfo> {
-    lean_calls::lean::environment::environment_find_q_(m.env(), n.clone(), false)
+    slean_env::environment::find_q(m.env(), n.clone(), false)
         .get()
         .cloned()
 }
@@ -590,12 +589,12 @@ pub fn mk_lambda_fvars(m: &mut MetaM<'_>, xs: &[Expr], e: Expr) -> R<Expr> {
 
 /// `mkArrow d b`.
 pub fn mk_arrow(m: &mut MetaM<'_>, d: Expr, b: Expr) -> R<Expr> {
-    core_calls::mk_arrow(m.inner_mut(), d, b)
+    slean_env::core_m_ops::mk_arrow(m.inner_mut(), d, b)
 }
 
 /// `mkArrowN ds e`.
 pub fn mk_arrow_n(m: &mut MetaM<'_>, ds: &[Expr], e: Expr) -> R<Expr> {
-    core_calls::mk_arrow_n(m.inner_mut(), &larray(ds), e)
+    slean_env::core_m_ops::mk_arrow_n(m.inner_mut(), &larray(ds), e)
 }
 
 /// `mkEqHEq a b`.

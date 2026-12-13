@@ -43,7 +43,7 @@ fn cache_state(env: &lean_types::lean::environment::LeanEnvironment) -> Cache {
         sc::INST_HASHABLE_SPARSE_CASES_ON_KEY.get(),
     );
     let inst: lean_types::init::prelude::Inhabited<Obj> = Value::from_obj(empty.into_obj());
-    let s: Obj = lean_calls::lean::environment::get_state_unsafe(
+    let s: Obj = slean_env::environment::get_state_unsafe(
         &inst,
         ext,
         env.clone(),
@@ -57,7 +57,7 @@ fn cache_state(env: &lean_types::lean::environment::LeanEnvironment) -> Cache {
 /// `mkSparseCasesOn indName ctors`: the sparse `casesOn` for `ctors` (cached per key).
 pub fn mk_sparse_cases_on(m: &mut MetaM<'_>, ind_name: &Name, ctors: &[Name]) -> R<Name> {
     let env = m.env().clone();
-    let is_private = lean_calls::lean::environment::header(&env).is_module() && !env.is_exporting();
+    let is_private = slean_env::environment::header(&env).is_module() && !env.is_exporting();
     let key = SparseCasesOnKey::mk(
         ind_name.clone(),
         LArray::from_vec(ctors.to_vec()),
@@ -156,8 +156,7 @@ pub fn mk_sparse_cases_on(m: &mut MetaM<'_>, ind_name: &Name, ctors: &[Name]) ->
         let e = slean_data::vocab::declaration::value_bang(&cases_on_info, false);
         let e = mk_app_n(e, &params);
         let motive2 = {
-            let n =
-                lean_calls::lean::core_m::mk_fresh_user_name(m.inner_mut(), ELSE.get().clone())?;
+            let n = slean_env::core_m_ops::mk_fresh_user_name(m.inner_mut(), ELSE.get().clone())?;
             let body = Expr::forall_e(
                 n,
                 catch_all_type,
@@ -221,7 +220,7 @@ pub fn mk_sparse_cases_on(m: &mut MetaM<'_>, ind_name: &Name, ctors: &[Name]) ->
         let ext = sc::SPARSE_CASES_ON_CACHE_EXT.get().clone();
         modify_env(m, |env| {
             let mode = ext.async_mode().clone();
-            lean_calls::lean::environment::env_extension_modify_state(
+            slean_env::environment::env_ext_modify_state(
                 ext,
                 env,
                 f.into_obj(),

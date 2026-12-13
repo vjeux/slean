@@ -826,7 +826,7 @@ fn mk_no_confusion_enum_type(m: &mut MetaM<'_>, enum_name: &Name) -> R<()> {
     };
     let lps = info.to_constant_val().level_params().clone();
     let us = list(levels(&lps));
-    let v = lean_calls::lean::core_m::mk_fresh_user_name(m.inner_mut(), V.get().clone())?;
+    let v = slean_env::core_m_ops::mk_fresh_user_name(m.inner_mut(), V.get().clone())?;
     let enum_type = mk_const(enum_name.clone(), us.clone());
     let sort_v = Expr::sort(Level::param(v.clone()));
     let num_ctors = info.ctors().len();
@@ -876,7 +876,7 @@ fn mk_no_confusion_enum_no_confusion(m: &mut MetaM<'_>, enum_name: &Name) -> R<(
     };
     let lps = info.to_constant_val().level_params().clone();
     let us = list(levels(&lps));
-    let v = lean_calls::lean::core_m::mk_fresh_user_name(m.inner_mut(), V.get().clone())?;
+    let v = slean_env::core_m_ops::mk_fresh_user_name(m.inner_mut(), V.get().clone())?;
     let enum_type = mk_const(enum_name.clone(), us.clone());
     let sort_v = Expr::sort(Level::param(v.clone()));
     let ctor_idx = mk_const(super::ctor_idx_name(enum_name), us.clone());

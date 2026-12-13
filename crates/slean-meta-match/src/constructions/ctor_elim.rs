@@ -119,7 +119,7 @@ pub fn mk_ctor_elim_type_name(ind_name: &Name) -> Name {
 
 /// `addAndCompile decl`.
 pub fn add_and_compile(m: &mut MetaM<'_>, decl: Declaration) -> R<()> {
-    lean_calls::lean::add_decl::add_and_compile(m.inner_mut(), decl, true, false).map(drop)
+    slean_env::add_decl::add_and_compile(m.inner_mut(), decl, true, false).map(drop)
 }
 
 fn raw_nat(i: usize) -> Expr {

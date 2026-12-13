@@ -83,8 +83,8 @@ pub mod exports {
         m.modify_env(|env| {
             use lean_types::lean::environment::EnvExtensionApi;
             let mode = ext.async_mode().clone();
-            lean_calls::lean::environment::env_extension_modify_state(
-                ext,
+            slean_env::environment::env_ext_modify_state(
+                ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(ext)),
                 env,
                 f.into_obj(),
                 &mode,

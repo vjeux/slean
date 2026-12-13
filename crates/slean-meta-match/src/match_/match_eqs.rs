@@ -408,7 +408,7 @@ fn thm_decl(name: Name, level_params: List<Name>, ty: Expr, value: Expr) -> Decl
 }
 
 fn add_decl(m: &mut MetaM<'_>, decl: Declaration) -> R<()> {
-    lean_calls::lean::add_decl::lean_add_decl(m.inner_mut(), decl, false).map(drop)
+    slean_env::add_decl::add_decl(m.inner_mut(), decl, false).map(drop)
 }
 
 struct MatchDeclParts {
@@ -634,7 +634,7 @@ pub fn get_equations_for_impl_go(
                     splitter_name.clone(),
                     lean_types::lean::compiler::inline_attrs::InlineAttributeKind::from_repr(0),
                 )?;
-                lean_calls::lean::core_m::compile_decl(m.inner_mut(), decl, false)?;
+                slean_env::core_m_ops::compile_decl(m.inner_mut(), decl, false)?;
             }
             let result = MatchEqns::mk(
                 LArray::from_vec(eqn_names),
@@ -748,7 +748,7 @@ pub fn gen_match_congr_eqns_impl_go(m: &mut MetaM<'_>, match_decl_name: &Name) -
                                     &nat(heq_pos),
                                     heqs.len(),
                                 )?;
-                                if !lean_calls::lean::environment::contains(
+                                if !slean_env::environment::contains(
                                     m.env().clone(),
                                     thm_name.clone(),
                                     false,

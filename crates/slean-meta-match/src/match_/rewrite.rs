@@ -304,7 +304,7 @@ fn rw_matcher_core(
                                 "Could not un-HEq `",
                                 p,
                                 "`:",
-                                indent_d(lean_calls::lean::exception::to_message_data(ex)),
+                                indent_d(slean_env::exception::to_message_data(ex)),
                                 " "
                             ),
                         )
@@ -374,7 +374,7 @@ pub fn rw_matcher(m: &mut MetaM<'_>, alt_idx: usize, e: &Expr) -> R<SimpResult> 
                     "Failed to apply ",
                     of_const_name(&eqn_thm),
                     ":",
-                    indent_d(lean_calls::lean::exception::to_message_data(ex))
+                    indent_d(slean_env::exception::to_message_data(ex))
                 )
             })?;
             Ok(result(e.clone(), None))

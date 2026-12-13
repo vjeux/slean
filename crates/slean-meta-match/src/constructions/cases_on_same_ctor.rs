@@ -86,7 +86,7 @@ pub fn set_tag(
     };
     let env = m.env().clone();
     let attr_name = attr.attr().to_attribute_impl_core().name().clone();
-    if lean_calls::lean::environment::get_module_idx_for_q(&env, decl)
+    if slean_env::environment::get_module_idx_for_q(&env, decl)
         .get()
         .is_some()
     {
@@ -104,9 +104,13 @@ pub fn set_tag(
     let ext = attr.ext().clone();
     let env_ext = ext.to_env_extension().clone();
     let mode = env_ext.async_mode().clone();
-    if !lean_calls::lean::environment::async_may_modify(&env_ext, env.clone(), decl.clone(), &mode)
-    {
-        let async_prefix = match lean_calls::lean::environment::async_prefix_q(env.clone()).get() {
+    if !slean_env::environment::env_ext_async_may_modify(
+        ::lean_obj::Value::cast_ref(::lean_obj::Value::as_obj(&env_ext)),
+        env.clone(),
+        decl.clone(),
+        &mode,
+    ) {
+        let async_prefix = match slean_env::environment::async_prefix_q(env.clone()).get() {
             Some(p) => m!(" `", p, "`"),
             None => format_nil(),
         };

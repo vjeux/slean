@@ -141,7 +141,7 @@ fn sparse_cases_on_info_export(env: lean_obj::Obj, s: &lean_obj::Obj) -> lean_ob
     let exported: Vec<lean_obj::Obj> = pairs
         .iter()
         .filter(|(n, _)| {
-            lean_calls::lean::environment::has_exposed_body(
+            slean_env::environment::has_exposed_body(
                 env.clone(),
                 lean_types::init::prelude::Name::cast_ref(n).clone(),
             )
@@ -388,10 +388,10 @@ pub fn match_pattern_attr_validate(
     };
     let switch = {
         use lean_types::lean::environment::EnvironmentHeaderApi as _;
-        lean_calls::lean::environment::header(&env).is_module()
+        slean_env::environment::header(&env).is_module()
     } && old != is_exporting;
     if switch {
-        c.modify_env(|env| lean_calls::lean::environment::set_exporting(env, is_exporting));
+        c.modify_env(|env| slean_env::environment::set_exporting(env, is_exporting));
     }
     let r = (|| -> CoreR<lean_obj::Obj> {
         let info = slean_core::rt::monad_env::get_const_info(c, name.clone())?;
@@ -408,7 +408,7 @@ pub fn match_pattern_attr_validate(
         Ok(lean_obj::Obj::boxed(0))
     })();
     if switch {
-        c.modify_env(|env| lean_calls::lean::environment::set_exporting(env, old));
+        c.modify_env(|env| slean_env::environment::set_exporting(env, old));
     }
     r
 }
@@ -439,7 +439,7 @@ pub fn match_pattern_attr_validate(
 pub fn init_fn_match_pattern_attr()
 -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
-    lean_calls::lean::attributes::register_tag_attribute(
+    slean_env::attributes::register_tag_attribute(
         lean_obj::Shared::new(slean_core::rt::names::name(&["match_pattern"])).into_inner(),
         lean_obj::Shared::new(lean_obj::LString::new(
             "mark that a definition can be used in a pattern (remark: the dependent pattern matching compiler will unfold the definition)",
@@ -449,7 +449,7 @@ pub fn init_fn_match_pattern_attr()
             .into_inner(),
         lean_obj::Shared::new(slean_core::rt::names::name(&["Lean", "matchPatternAttr"]))
             .into_inner(),
-        0,
+        lean_types::lean::attributes::AttributeApplicationTime::from_repr(0),
         AsyncMode::main_only(),
         true,
     )
@@ -523,7 +523,7 @@ pub fn init_fn_matcher_extension()
         let entries = args.pop().expect("three arguments");
         let _state = args.pop();
         let env = LeanEnvironment::from_obj(args.pop().expect("three arguments"));
-        let exporting = lean_calls::lean::environment::set_exporting(env, true);
+        let exporting = slean_env::environment::set_exporting(env, true);
         let all: Vec<lean_obj::Obj> = lean_types::List::<lean_obj::Obj>::from_obj(entries)
             .iter()
             .cloned()
@@ -531,7 +531,7 @@ pub fn init_fn_matcher_extension()
         let exported: Vec<lean_obj::Obj> = all
             .iter()
             .filter(|e| {
-                lean_calls::lean::environment::contains(
+                slean_env::environment::contains(
                     exporting.clone(),
                     Entry::cast_ref(e).name().clone(),
                     false,
@@ -553,7 +553,7 @@ pub fn init_fn_matcher_extension()
         lean_types::Option::none(),
         true,
     );
-    lean_calls::lean::env_extension::register_simple_persistent_env_extension(
+    slean_env::env_extension::register_simple_persistent_env_extension(
         &lean_types::init::prelude::Inhabited::mk(S::empty().into_obj()),
         lean_obj::Shared::new(descr).into_inner(),
     )

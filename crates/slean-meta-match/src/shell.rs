@@ -521,15 +521,13 @@ fn process_core(
                     some(LString::new(&s[pos + 1..])),
                 ),
             };
-            lift_io(lean_calls::lean::load_dynlib::load_plugin(path, init_fn))?;
+            lift_io(slean_env::load_dynlib::load_plugin(path, init_fn))?;
             let forwarded = forward(&opts, format!("-p{}", arg.as_str()));
             return Ok(opts.with_forwarded_args(forwarded));
         }
         'l' => {
             let arg = arg_of("l", &opt_arg)?;
-            lift_io(lean_calls::lean::load_dynlib::load_dynlib(file_path(
-                arg.clone(),
-            )))?;
+            lift_io(slean_env::load_dynlib::load_dynlib(file_path(arg.clone())))?;
             let forwarded = forward(&opts, format!("-l{}", arg.as_str()));
             return Ok(opts.with_forwarded_args(forwarded));
         }
@@ -597,8 +595,8 @@ fn get_nat_option(opt: &lean_types::lean::data::options::Option<Nat>, opts: &Opt
 fn core_context(file_name: LString) -> lean_types::lean::core_m::Context {
     use lean_types::lean::core_m::{Cold, ColdApi, Context, ContextApi};
     let options = opts_api::empty();
-    let max_heartbeats = lean_calls::lean::core_m::get_max_heartbeats(&options);
-    let option_flags = lean_calls::lean::core_m::of_options(&options);
+    let max_heartbeats = slean_env::core_m::get_max_heartbeats(&options);
+    let option_flags = slean_env::core_m::option_flags_of_options(&options);
     let cold = Cold::mk(
         file_name,
         lean_calls::lean::data::position::INST_INHABITED_FILE_MAP_DEFAULT
@@ -816,7 +814,7 @@ pub fn shell_main(args: lean_types::List<LString>, opts: ShellOptions) -> IoResu
         None => contents,
     };
     let setup_q = match opts.setup_file_name_q().get() {
-        Some(p) => Some(lean_calls::lean::setup::load(p)?),
+        Some(p) => Some(slean_env::setup::module_setup_load(p)?),
         None => None,
     };
     let main_module_name = match (&setup_q, &file_name_q) {

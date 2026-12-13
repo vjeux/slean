@@ -124,7 +124,7 @@ pub fn mk_cases_on(m: &mut MetaM<'_>, decl_name: &Name) -> R<()> {
             let decl = match mk_cases_on_via_projs_q(m, decl_name)? {
                 Some(d) => Declaration::defn_decl(d),
                 None => {
-                    let kenv = lean_calls::lean::environment::to_kernel_env(m.env().clone());
+                    let kenv = slean_env::environment::to_kernel_env(m.env().clone());
                     let r = lean_calls::lean::meta::constructions::cases_on::mk_cases_on_imp(
                         kenv, decl_name,
                     );

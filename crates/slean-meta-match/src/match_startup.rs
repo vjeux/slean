@@ -49,7 +49,7 @@ pub fn init_fn_matcher_ext() -> Result<lean_obj::Obj, lean_types::init::system::
     let n = Name::str(n, lean_obj::LString::new("Meta"));
     let n = Name::str(n, lean_obj::LString::new("Match"));
     let n = Name::str(n, lean_obj::LString::new("matcherExt"));
-    lean_calls::lean::environment::register_env_extension::<lean_obj::Obj>(
+    slean_env::environment::register_env_extension(
         lean_obj::Shared::new(matcher_ext_mk_initial(empty.into_obj()).into_obj()).into_inner(),
         <lean_types::Option<lean_obj::Obj> as lean_types::OptionApi<lean_obj::Obj>>::none(),
         AsyncMode::local(),

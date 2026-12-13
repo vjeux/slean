@@ -268,7 +268,7 @@ pub mod generic {
         {
             return d.pure(none());
         }
-        let get_info = lean_calls::lean::monad_env::get_const_info::<Obj>(
+        let get_info = slean_env::monad_env::get_const_info(
             Value::from_obj(c[0].clone()),
             Value::from_obj(c[1].clone()),
             Value::from_obj(c[2].clone()),
@@ -354,7 +354,7 @@ pub mod generic {
     /// `fun ctor => do let .ctorInfo info ← getConstInfo ctor | panic! …; return { numFields … }`,
     /// appended to the accumulator (captures `[MonadEnv, MonadError]`).
     fn ctor_alt_info(d: &Dict, caps: &[Obj], acc: Obj, ctor: &Obj) -> Obj {
-        let get = lean_calls::lean::monad_env::get_const_info::<Obj>(
+        let get = slean_env::monad_env::get_const_info(
             Value::from_obj(d.inst()),
             Value::from_obj(caps[0].clone()),
             Value::from_obj(caps[1].clone()),

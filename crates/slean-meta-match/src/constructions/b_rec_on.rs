@@ -337,8 +337,8 @@ fn with_local_decls_d<T>(
 fn mk_thm_or_unsafe_def(m: &MetaM<'_>, thm: TheoremVal) -> Declaration {
     let env = m.env().clone();
     let cval = thm.to_constant_val().clone();
-    if lean_calls::lean::environment::has_unsafe(env.clone(), cval.r#type())
-        || lean_calls::lean::environment::has_unsafe(env, thm.value())
+    if slean_env::environment::has_unsafe(env.clone(), cval.r#type())
+        || slean_env::environment::has_unsafe(env, thm.value())
     {
         Declaration::defn_decl(DefinitionVal::mk(
             cval,

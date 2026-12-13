@@ -140,7 +140,7 @@ fn injection_any(
                             "injectionAnyFailed at ",
                             user_name,
                             ", error\n",
-                            lean_calls::lean::exception::to_message_data(ex)
+                            slean_env::exception::to_message_data(ex)
                         )
                     })?;
                 }

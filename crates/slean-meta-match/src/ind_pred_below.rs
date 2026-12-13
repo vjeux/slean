@@ -130,7 +130,7 @@ fn fvar_user_name(m: &mut MetaM<'_>, x: &Expr) -> R<Name> {
 }
 
 fn fresh_user_name(m: &mut MetaM<'_>, n: &Name) -> R<Name> {
-    lean_calls::lean::core_m::mk_fresh_user_name(m.inner_mut(), n.clone())
+    slean_env::core_m_ops::mk_fresh_user_name(m.inner_mut(), n.clone())
 }
 
 /// `mkBelowInductive.go minorArgs body i vars`.
@@ -1108,7 +1108,7 @@ pub mod exports {
 /// `mkAuxDeclName kind` (`Lean/CoreM.lean`), run at `CoreM`'s instances (`MetaM`'s lift them).
 pub fn mk_aux_decl_name(m: &mut MetaM<'_>, kind: &Name) -> R<Name> {
     use lean_calls::lean::core_m as c;
-    let act = c::mk_aux_decl_name::<lean_obj::Obj>(
+    let act = slean_env::core_m_ops::mk_aux_decl_name(
         c::INST_MONAD_CORE_M.get().clone(),
         c::INST_MONAD_ENV_CORE_M.get().clone(),
         c::INST_MONAD_DECL_NAME_GENERATOR_CORE_M.get().clone(),
