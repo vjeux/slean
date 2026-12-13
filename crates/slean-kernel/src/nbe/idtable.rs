@@ -1,7 +1,8 @@
 //! The hash-consing indexes of a worker's values and environments.
 
 /// The ids of a worker's values (or environments) by their 32-bit hash: an open-addressing
-/// table with linear probing, kept at most half full. A slot holds an id plus one (0: empty)
+/// table with linear probing, sized to be half full and grown at three quarters (a session
+/// overshoots its value count by up to a declaration's values). A slot holds an id plus one (0: empty)
 /// and the id's hash, so a probe compares hashes before it reads a node, and growing rehashes
 /// no node. Entries are never removed: a session empties the table whole ([`IdTable::reset`]).
 ///
@@ -55,7 +56,7 @@ impl IdTable {
     /// Adds `id`, which the table does not hold, under `h32`.
     #[inline(always)]
     pub(crate) fn insert(&mut self, h32: u32, id: u32) {
-        if (self.len + 1) * 2 > self.slots.len() {
+        if (self.len + 1) * 4 > self.slots.len() * 3 {
             self.grow();
         }
         let mut i = self.home(h32);
