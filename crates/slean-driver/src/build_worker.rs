@@ -46,6 +46,11 @@ pub fn main(args: &[String]) -> i32 {
 }
 
 fn serve_main(_args: Obj) -> Result<Obj, Obj> {
+    // The module files the jobs read, read once (`SLEAN_BUILD_WORKER_KEEP_PARTS=0` reads them
+    // for every job, as new processes do).
+    if std::env::var_os("SLEAN_BUILD_WORKER_KEEP_PARTS").is_none_or(|v| v != "0") {
+        slean_env::module_data::kept_parts::keep_read_parts();
+    }
     let path = SOCKET.get().expect("set before Lean starts");
     let _ = std::fs::remove_file(path);
     let listener = match UnixListener::bind(path) {

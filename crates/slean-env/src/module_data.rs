@@ -312,6 +312,10 @@ pub fn save_module_data_parts(
 pub fn read_module_data_parts(
     fnames: &LArray<FilePath>,
 ) -> Result<LArray<Prod<ModuleData, CompactedRegion>>, IoError> {
+    let key = kept_parts::key(fnames);
+    if let Some(parts) = key.as_ref().and_then(kept_parts::get) {
+        return Ok(parts);
+    }
     let mut dep_regions: LArray<CompactedRegion> = LArray::new();
     let mut result = LArray::new();
     for fname in fnames.iter() {
@@ -319,7 +323,65 @@ pub fn read_module_data_parts(
         dep_regions = dep_regions.push(part.snd().clone());
         result = result.push(part);
     }
+    if let Some(key) = key {
+        kept_parts::put(key, &result);
+    }
     Ok(result)
+}
+
+/// spec 030 FR20: in a process that compiles one module after another (`slean --build-worker`),
+/// the parts of the module files it has read, reused for a file with the same path, device,
+/// inode, size and modification time instead of mapped and read again: a new process reads each
+/// file once too, and a region is never freed. Off until [`keep_read_parts`].
+pub mod kept_parts {
+    use super::*;
+    use std::collections::HashMap;
+    use std::sync::Mutex;
+    use std::sync::atomic::{AtomicBool, Ordering};
+
+    static ON: AtomicBool = AtomicBool::new(false);
+
+    /// A file as it was read: path, device, inode, size, modification time.
+    type FileKey = (String, u64, u64, u64, i64, i64);
+
+    type Parts = LArray<Prod<ModuleData, CompactedRegion>>;
+
+    fn kept() -> &'static Mutex<HashMap<Vec<FileKey>, lean_obj::Shared<Parts>>> {
+        static K: std::sync::OnceLock<Mutex<HashMap<Vec<FileKey>, lean_obj::Shared<Parts>>>> =
+            std::sync::OnceLock::new();
+        K.get_or_init(Default::default)
+    }
+
+    /// Turns the reuse on, for the rest of the process.
+    pub fn keep_read_parts() {
+        ON.store(true, Ordering::Relaxed);
+    }
+
+    /// The key of a module's part files, when the reuse is on and every file is there.
+    pub(super) fn key(fnames: &LArray<FilePath>) -> Option<Vec<FileKey>> {
+        use std::os::unix::fs::MetadataExt;
+        if !ON.load(Ordering::Relaxed) {
+            return None;
+        }
+        fnames
+            .iter()
+            .map(|f| {
+                let p = f.to_string().as_str().to_string();
+                let m = std::fs::metadata(&p).ok()?;
+                Some((p, m.dev(), m.ino(), m.size(), m.mtime(), m.mtime_nsec()))
+            })
+            .collect()
+    }
+
+    pub(super) fn get(key: &Vec<FileKey>) -> Option<Parts> {
+        kept().lock().ok()?.get(key).map(|s| s.get().clone())
+    }
+
+    pub(super) fn put(key: Vec<FileKey>, parts: &Parts) {
+        if let Ok(mut k) = kept().lock() {
+            k.insert(key, lean_obj::Shared::new(parts.clone()));
+        }
+    }
 }
 /// `saveModuleData fname mod data`.
 pub fn save_module_data(fname: &FilePath, m: &Name, data: &ModuleData) -> Result<Obj, IoError> {
