@@ -2787,14 +2787,33 @@ pub fn eval_const(
     check_meta: bool,
 ) -> StrExcept {
     use lean_types::init::prelude::{ExceptApi, ExceptView};
+    let t0 = std::time::Instant::now();
     if check_meta {
         let r = lean_calls::lean::environment::eval_check_meta(env.clone(), const_name.clone());
         if let ExceptView::Error { a0 } = r.view() {
             return StrExcept::error(a0.clone());
         }
     }
-    lean_calls::lean::environment::eval_const_core::<Obj>(env, opts, const_name)
+    let t1 = std::time::Instant::now();
+    let r = lean_calls::lean::environment::eval_const_core::<Obj>(env, opts, const_name);
+    EVAL_STATS[0].fetch_add(
+        (t1 - t0).as_nanos() as u64,
+        std::sync::atomic::Ordering::Relaxed,
+    );
+    EVAL_STATS[1].fetch_add(
+        t1.elapsed().as_nanos() as u64,
+        std::sync::atomic::Ordering::Relaxed,
+    );
+    EVAL_STATS[2].fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    r
 }
+
+/// Local experiment: nanoseconds in evalCheckMeta, in evalConstCore, and the number of calls.
+pub static EVAL_STATS: [std::sync::atomic::AtomicU64; 3] = [
+    std::sync::atomic::AtomicU64::new(0),
+    std::sync::atomic::AtomicU64::new(0),
+    std::sync::atomic::AtomicU64::new(0),
+];
 
 fn name_to_string(n: &Name) -> String {
     lean_calls::init::data::to_string::name::to_string(n.clone(), true)

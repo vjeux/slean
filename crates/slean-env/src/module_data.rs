@@ -1503,6 +1503,14 @@ pub fn finalize_persistent_extensions_loop(
                     times.len(),
                     total
                 );
+                let s = &crate::environment::EVAL_STATS;
+                let ld = |i: usize| s[i].load(std::sync::atomic::Ordering::Relaxed);
+                eprintln!(
+                    "  evalConst so far: {} calls, checkMeta {:.1} ms, evalConstCore {:.1} ms",
+                    ld(2),
+                    ld(0) as f64 / 1e6,
+                    ld(1) as f64 / 1e6
+                );
                 for (ms, n) in times.iter().take(25) {
                     eprintln!("  {ms:8.2} ms  {n}");
                 }
