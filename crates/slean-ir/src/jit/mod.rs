@@ -920,7 +920,9 @@ impl Jit {
     /// interpreter's native lookup uses; Lean's C backend also names `main` `_lean_main`).
     fn c_name(&self, d: &Decl) -> String {
         let n = d.name();
-        if let Some(e) = self.env.export_name(n) {
+        if let Some(e) = self.env.export_name(n)
+            && !refused_symbol(&e)
+        {
             return e;
         }
         self.env.symbol_stem(n)
@@ -2514,4 +2516,22 @@ mod frame_tests {
         }
         assert!(std::panic::catch_unwind(|| panic!("unwinds")).is_err());
     }
+}
+
+/// spec 003 FR14 (gap 6): whether `name`, an `@[export]` name a file chose, is a function or
+/// variable of the C library or the system's other libraries, which [`abi::lookup_native`]
+/// refuses (`system`, `getpid`, ...). Code under such a name would be bound there: object code's
+/// references to exported names stay preemptible (spec 015 FR13), so the dynamic loader would
+/// resolve them to the system library's definition, which comes first in the process's scope,
+/// and run it. Such a declaration is compiled under its own symbol instead.
+fn refused_symbol(name: &str) -> bool {
+    static C: std::sync::OnceLock<std::sync::RwLock<crate::code::FxMap<String, bool>>> =
+        std::sync::OnceLock::new();
+    let c = C.get_or_init(Default::default);
+    if let Some(&r) = c.read().unwrap().get(name) {
+        return r;
+    }
+    let r = !abi::lookup_symbol(name).is_null() && abi::lookup_native(name).is_null();
+    c.write().unwrap().insert(name.to_string(), r);
+    r
 }
