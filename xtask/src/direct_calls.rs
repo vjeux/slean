@@ -1813,12 +1813,27 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     if !fmt.success() {
         return Err(format!("cargo fmt -p {krate} failed"));
     }
-    if record {
-        let n = write_record(
-            &root,
-            &krate,
-            kept.iter().map(|r| (r.decl.clone(), r.to.clone())),
-        )?;
+    // A rewrite inside a grammar-gen output is recorded even without --record: the generator reads
+    // the record, and gen-check would otherwise regenerate the call through lean-calls again.
+    let generated: Vec<&Rewrite> = kept
+        .iter()
+        .filter(|r| {
+            std::fs::read_to_string(&r.file)
+                .is_ok_and(|t| crate::gen_check::grammar_output(&t).is_some())
+        })
+        .collect();
+    if record || !generated.is_empty() {
+        let entries: Vec<(String, String)> = if record {
+            kept.iter()
+                .map(|r| (r.decl.clone(), r.to.clone()))
+                .collect()
+        } else {
+            generated
+                .iter()
+                .map(|r| (r.decl.clone(), r.to.clone()))
+                .collect()
+        };
+        let n = write_record(&root, &krate, entries.into_iter())?;
         println!("direct-calls: {n} declaration(s) in crates/{krate}/{RECORD}");
     }
     println!(
