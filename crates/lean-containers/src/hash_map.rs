@@ -26,16 +26,27 @@ fn cons(k: Obj, v: Obj, tail: Obj) -> Obj {
     Obj::new_ctor(1, [k, v, tail], 0).finish()
 }
 
-/// A bucket's cell, fields borrowed: `None` for `nil`.
+/// A bucket's cell, fields borrowed: `None` for `nil`. Always inlined into the bucket walks: a
+/// cell is then read with its header loads and one field-count test, without a call or a returned
+/// tuple in memory.
+#[inline(always)]
 fn cell(l: &Obj) -> Option<(&Obj, &Obj, &Obj)> {
     if l.unbox() == Some(0) {
         return None;
     }
-    let c = l
-        .ctor()
-        .filter(|c| c.tag() == 1 && c.has_shape(3, 0))
-        .unwrap_or_else(|| panic!("Std.HashMap: not an AssocList: {l:?}"));
-    Some((c.field(0), c.field(1), c.field(2)))
+    match l.ctor() {
+        Some(c) if c.tag() == 1 => match c.fields() {
+            [k, v, tail] => Some((k, v, tail)),
+            _ => not_an_assoc_list(l),
+        },
+        _ => not_an_assoc_list(l),
+    }
+}
+
+#[cold]
+#[inline(never)]
+fn not_an_assoc_list(l: &Obj) -> ! {
+    panic!("Std.HashMap: not an AssocList: {l:?}")
 }
 
 /// `mkIdx sz hash`: `scrambleHash hash`, then its low bits.
@@ -46,15 +57,37 @@ fn mk_idx(hash: u64, buckets: usize) -> usize {
 }
 
 /// The map's size and buckets, borrowed.
+#[inline]
 pub(crate) fn raw(m: &Obj) -> (usize, &LArray<Obj>) {
-    let c = m
-        .ctor()
-        .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
-        .unwrap_or_else(|| panic!("Std.HashMap: not a map: {m:?}"));
-    let size = Nat::cast_ref(c.field(0))
+    let (size, buckets) = map_fields(m);
+    let size = Nat::cast_ref(size)
         .to_small()
         .expect("a hash map's size fits a scalar");
-    (size, LArray::cast_ref(c.field(1)))
+    (size, LArray::cast_ref(buckets))
+}
+
+/// The map's buckets alone, for the lookups and folds, which never read the size.
+#[inline(always)]
+fn buckets_of(m: &Obj) -> &LArray<Obj> {
+    LArray::cast_ref(map_fields(m).1)
+}
+
+/// The `Raw` constructor's two fields (`size`, `buckets`), borrowed.
+#[inline(always)]
+fn map_fields(m: &Obj) -> (&Obj, &Obj) {
+    match m.ctor() {
+        Some(c) if c.tag() == 0 => match c.fields() {
+            [size, buckets] => (size, buckets),
+            _ => not_a_map(m),
+        },
+        _ => not_a_map(m),
+    }
+}
+
+#[cold]
+#[inline(never)]
+fn not_a_map(m: &Obj) -> ! {
+    panic!("Std.HashMap: not a map: {m:?}")
 }
 
 /// `AssocList.getKey? a l` with its value: the stored key on the left of `==`.
@@ -77,7 +110,7 @@ pub(crate) fn find_entry_with<'a>(
     m: &'a Obj,
     k: &Obj,
 ) -> Option<(&'a Obj, &'a Obj)> {
-    let (_, buckets) = raw(m);
+    let buckets = buckets_of(m);
     let i = mk_idx(ops.hash(k), buckets.len());
     find_in(ops, buckets.get(i).expect("in bounds"), k)
 }
@@ -212,7 +245,7 @@ pub(crate) fn fold_obj<K: Value, V: Value, A>(
     mut acc: A,
     mut f: impl FnMut(A, &K, &V) -> A,
 ) -> A {
-    let (_, buckets) = raw(m);
+    let buckets = buckets_of(m);
     for b in buckets.iter() {
         let mut l = b;
         while let Some((k, v, tail)) = cell(l) {

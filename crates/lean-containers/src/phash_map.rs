@@ -53,17 +53,24 @@ enum NodeRef<'a> {
     Collision(&'a LArray<Obj>, &'a LArray<Obj>),
 }
 
+/// Always inlined into the walks, like [`entry_ref_of`]: one constructor read and one field-count
+/// test per node, the panics out of line.
+#[inline(always)]
 fn node(n: &Obj) -> NodeRef<'_> {
-    let c = n
-        .ctor()
-        .unwrap_or_else(|| panic!("PersistentHashMap: not a node: {n:?}"));
-    match c.tag() {
-        0 if c.has_shape(1, 0) => NodeRef::Entries(LArray::cast_ref(c.field(0))),
-        1 if c.has_shape(2, 0) => {
-            NodeRef::Collision(LArray::cast_ref(c.field(0)), LArray::cast_ref(c.field(1)))
-        }
-        t => panic!("PersistentHashMap: node constructor {t}"),
+    match n.ctor() {
+        Some(c) => match (c.tag(), c.fields()) {
+            (0, [es]) => NodeRef::Entries(LArray::cast_ref(es)),
+            (1, [ks, vs]) => NodeRef::Collision(LArray::cast_ref(ks), LArray::cast_ref(vs)),
+            _ => not_a_node(n),
+        },
+        None => not_a_node(n),
     }
+}
+
+#[cold]
+#[inline(never)]
+fn not_a_node(n: &Obj) -> ! {
+    panic!("PersistentHashMap: not a node: {n:?}")
 }
 
 /// An entry, fields borrowed.
@@ -73,18 +80,27 @@ enum EntryRef<'a> {
     Ref(&'a Obj),
 }
 
+/// Always inlined into the walks (a lookup reads one entry per level): the constructor read and
+/// one field-count test, the panics out of line.
+#[inline(always)]
 fn entry_ref_of(e: &Obj) -> EntryRef<'_> {
     if e.unbox() == Some(NULL) {
         return EntryRef::Null;
     }
-    let c = e
-        .ctor()
-        .unwrap_or_else(|| panic!("PersistentHashMap: not an entry: {e:?}"));
-    match c.tag() {
-        0 if c.has_shape(2, 0) => EntryRef::Entry(c.field(0), c.field(1)),
-        1 if c.has_shape(1, 0) => EntryRef::Ref(c.field(0)),
-        t => panic!("PersistentHashMap: entry constructor {t}"),
+    match e.ctor() {
+        Some(c) => match (c.tag(), c.fields()) {
+            (0, [k, v]) => EntryRef::Entry(k, v),
+            (1, [n]) => EntryRef::Ref(n),
+            _ => not_an_entry(e),
+        },
+        None => not_an_entry(e),
     }
+}
+
+#[cold]
+#[inline(never)]
+fn not_an_entry(e: &Obj) -> ! {
+    panic!("PersistentHashMap: not an entry: {e:?}")
 }
 
 /// Element `i` of an array of objects (in bounds by the node's invariants).
