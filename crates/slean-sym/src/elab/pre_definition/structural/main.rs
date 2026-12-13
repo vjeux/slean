@@ -314,11 +314,11 @@ pub fn elim_mutual_recursion(
                 // `setReducibleAttribute fName` (`setReducibilityStatus fName .reducible`).
                 let fname3 = f_name.clone();
                 slean_meta::imports::meta_modify_env(m, move |e| {
-                    lean_calls::lean::reducibility_attrs::set_reducibility_status_core(
+                    slean_env::reducibility_attrs::set_reducibility_status_core(
                         e,
                         fname3,
-                        0,
-                        0,
+                        lean_types::lean::reducibility_attrs::ReducibilityStatus::from_repr(0),
+                        lean_types::lean::attributes::AttributeKind::from_repr(0),
                         Name::anonymous(),
                     )
                 });

@@ -105,7 +105,7 @@ fn forall_bounded_telescope_ctx(
             .into_obj())
         },
     );
-    let r = lean_calls::lean::meta::basic::forall_bounded_telescope_imp::<Obj>(
+    let r = slean_meta::scoped::exports::forall_bounded_telescope_imp(
         m,
         ty,
         LOption::some(Nat::from_u64(max as u64)),

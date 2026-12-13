@@ -81,7 +81,7 @@ pub(crate) fn get_local_decl_from_user_name(m: &mut DoElabM<'_>, n: Name) -> R<L
 
 /// `inferType e` (lifted from `MetaM`).
 pub(crate) fn infer_type(m: &mut DoElabM<'_>, e: Expr) -> R<Expr> {
-    lean_calls::lean::meta::basic::infer_type(dm::meta(m), e)
+    slean_meta::infer_type::exports::infer_type_imp(dm::meta(m), e)
 }
 
 /// `isDefEq a b` (lifted from `MetaM`).
@@ -710,7 +710,7 @@ pub fn do_elem_cont_mk_bind_unless_pure(m: &mut DoElabM<'_>, dec: DoElemCont, e:
         decl_kind,
         |m, x_fvar| {
             let body = Expr::from_obj(dm::run(m, &k, vec![])?);
-            let body_p = lean_calls::lean::expr::consume_m_data(&body);
+            let body_p = slean_data::vocab::expr::consume_mdata(&body);
             let ops = ops(m);
             // First try to contract `e >>= pure` into `e`.
             if let Some(pure_arg) = is_pure_app_q(&ops, body_p.clone()) {
@@ -930,7 +930,7 @@ pub(crate) fn with_erased_projs_r(
 
 /// `mkErasedMkApp e`: `Erased.mk e`.
 pub fn mk_erased_mk_app(m: &mut lean_types::monad::MetaM<'_>, e: Expr) -> R<Expr> {
-    let t = lean_calls::lean::meta::basic::infer_type(m, e.clone())?;
+    let t = slean_meta::infer_type::exports::infer_type_imp(m, e.clone())?;
     let u = slean_meta::infer_type::exports::get_level(m, t.clone())?;
     Ok(slean_data::vocab::expr::mk_app2(
         slean_data::vocab::expr::mk_const(name_of(&["Erased", "mk"]), List::from_vec(vec![u])),

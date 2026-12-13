@@ -1111,7 +1111,7 @@ pub fn realize_ext_theorem(t: &mut TermM<'_>, struct_name: &Name, flat: bool) ->
                     )?;
                     let n = ext_name.clone();
                     slean_meta::imports::meta_modify_env(t.inner_mut(), move |env| {
-                        lean_calls::lean::modifiers::add_protected(env, n)
+                        slean_core::modifiers::add_protected(env, n)
                     });
                     let r = slean_core::rt::core_m::CoreOps::ref_(t.inner().inner());
                     slean_elab::log::add_declaration_ranges_from_syntax(
@@ -1177,7 +1177,7 @@ pub fn realize_ext_iff_theorem(t: &mut TermM<'_>, ext_name: &Name) -> TermRes<Na
                         if !name_is_atomic(ext_iff_name) {
                             let n = ext_iff_name.clone();
                             slean_meta::imports::meta_modify_env(t.inner_mut(), move |env| {
-                                lean_calls::lean::modifiers::add_protected(env, n)
+                                slean_core::modifiers::add_protected(env, n)
                             });
                         }
                         let r = slean_core::rt::core_m::CoreOps::ref_(t.inner().inner());

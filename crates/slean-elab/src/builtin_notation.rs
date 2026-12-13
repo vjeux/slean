@@ -30,7 +30,11 @@ fn name_beq(a: &Name, b: &Name) -> bool {
 }
 
 fn throw<T>(m: &mut TermM<'_>, msg: MessageData) -> TermResult<T> {
-    term_throw_error(m, msg).map(|_| unreachable!("throwError returns no value"))
+    crate::term::term_elab_m::throw_error_spec(
+        m,
+        ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(msg)),
+    )
+    .map(|_| unreachable!("throwError returns no value"))
 }
 
 fn text(s: &str) -> MessageData {
@@ -498,7 +502,10 @@ pub fn elab_anonymous_ctor(
         "This notation can only be used when the expected type is an inductive type with a single constructor",
     ));
     let throw = |m: &mut TermM<'_>, msg: MessageData| -> TermResult<Expr> {
-        term_throw_error(m, msg)?;
+        crate::term::term_elab_m::throw_error_spec(
+            m,
+            ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(msg)),
+        )?;
         unreachable!("throwError returns no value")
     };
     let unknown =
@@ -506,7 +513,7 @@ pub fn elab_anonymous_ctor(
     let Some(expected_type) = expected_type_q.get().cloned() else {
         return throw(m, text(unknown));
     };
-    let expected_type = lean_calls::lean::meta::basic::whnf(m.inner_mut(), expected_type)?;
+    let expected_type = slean_meta::whnf::exports::whnf_imp(m.inner_mut(), expected_type)?;
     let head = slean_data::vocab::expr::get_app_fn(&expected_type);
     if slean_data::vocab::expr::is_mvar(&head) {
         return throw(m, text(unknown));
@@ -1215,7 +1222,10 @@ pub fn elab_subst(
             .expect("nonempty")
     };
     let throw = |m: &mut TermM<'_>, msg: MessageData| -> TermResult<Expr> {
-        term_throw_error(m, msg)?;
+        crate::term::term_elab_m::throw_error_spec(
+            m,
+            ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(msg)),
+        )?;
         unreachable!("throwError returns no value")
     };
     let expected_type_q =
@@ -1246,7 +1256,7 @@ pub fn elab_subst(
         .get()
         .cloned()
     else {
-        let hint = lean_calls::lean::identifier_suggestion::hint_auto_implicit_failure(
+        let hint = crate::identifier_suggestion::hint_auto_implicit_failure(
             m,
             &heq,
             LString::new("an equality"),
@@ -1270,7 +1280,7 @@ pub fn elab_subst(
     let has_loose = |e: &Expr| slean_data::vocab::expr::has_loose_bvars(e);
     let Some(expected_type) = expected_type_q.get().cloned() else {
         let h = elab_term(m, h_stx, LOption::none(), true, true)?;
-        let h_type = lean_calls::lean::meta::basic::infer_type(m.inner_mut(), h.clone())?;
+        let h_type = slean_meta::infer_type::exports::infer_type_imp(m.inner_mut(), h.clone())?;
         let mut h_type_abst = slean_meta::kabstract::exports::kabstract(
             m.inner_mut(),
             h_type.clone(),
@@ -1371,7 +1381,7 @@ pub fn elab_subst(
                 }
                 Err(ex) => {
                     let h_type =
-                        lean_calls::lean::meta::basic::infer_type(m.inner_mut(), h.clone())?;
+                        slean_meta::infer_type::exports::infer_type_imp(m.inner_mut(), h.clone())?;
                     let h_type_abst = slean_meta::kabstract::exports::kabstract(
                         m.inner_mut(),
                         h_type,

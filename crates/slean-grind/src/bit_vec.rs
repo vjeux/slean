@@ -191,7 +191,7 @@ fn unary_op(
             b.clone(),
         ],
     );
-    let h = lean_calls::lean::meta::tactic::grind::types::mk_eq_proof(g, a, a_root)?;
+    let h = crate::proof::mk_eq_proof(g, a, a_root)?;
     let proof = app_n(proof, &[h, eq_refl(e_type, b.clone())]);
     crate::goal_types::push_eq(g, e.clone(), b, proof)
 }
@@ -231,8 +231,8 @@ fn bin_op(
             b.clone(),
         ],
     );
-    let h1 = lean_calls::lean::meta::tactic::grind::types::mk_eq_proof(g, a1, r1)?;
-    let h2 = lean_calls::lean::meta::tactic::grind::types::mk_eq_proof(g, a2, r2)?;
+    let h1 = crate::proof::mk_eq_proof(g, a1, r1)?;
+    let h2 = crate::proof::mk_eq_proof(g, a2, r2)?;
     let proof = app_n(proof, &[h1, h2, eq_refl(e_type, b.clone())]);
     crate::goal_types::push_eq(g, e.clone(), b, proof)
 }
@@ -859,8 +859,8 @@ pub fn propagate_bv_get_elem(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
             b.clone(),
         ],
     );
-    let hx = lean_calls::lean::meta::tactic::grind::types::mk_eq_proof(g, x.clone(), x_root)?;
-    let hi = lean_calls::lean::meta::tactic::grind::types::mk_eq_proof(g, i.clone(), i_root)?;
+    let hx = crate::proof::mk_eq_proof(g, x.clone(), x_root)?;
+    let hi = crate::proof::mk_eq_proof(g, i.clone(), i_root)?;
     let proof = app_n(proof, &[hx, hi, h3]);
     crate::goal_types::push_eq(g, e, b, proof)
 }

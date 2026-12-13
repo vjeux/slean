@@ -151,7 +151,10 @@ fn throw_error_at<T>(
     msg: MessageData,
 ) -> TermResult<T> {
     crate::term::term_elab_m::with_ref(m, stx, |m| {
-        lean_calls::lean::elab::term::term_elab_m::term_throw_error(m, msg)
+        crate::term::term_elab_m::throw_error_spec(
+            m,
+            ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(msg)),
+        )
     })?;
     unreachable!("throwError returns no value")
 }
@@ -263,7 +266,7 @@ pub fn elab_check_tactic(m: &mut lean_types::monad::CommandM<'_>, stx: Syntax) -
                 },
                 1,
             )?;
-            let ty = lean_calls::lean::meta::basic::infer_type(m.inner_mut(), u.clone())?;
+            let ty = slean_meta::infer_type::exports::infer_type_imp(m.inner_mut(), u.clone())?;
             let mvar_id = mk_check_goal(m, u, ty.clone())?;
             let exp_term = crate::term::term_elab_m::elab_term(
                 m,
@@ -370,7 +373,7 @@ pub fn elab_check_tactic_failure(
                 true,
                 true,
             )?;
-            let ty = lean_calls::lean::meta::basic::infer_type(m.inner_mut(), val.clone())?;
+            let ty = slean_meta::infer_type::exports::infer_type_imp(m.inner_mut(), val.clone())?;
             let mvar_id = mk_check_goal(m, val, ty)?;
             // `try (Term.withoutErrToSorry (some <$> act)) catch _ => pure none`
             let gls = lean_obj::except::try_catch(

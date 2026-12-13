@@ -246,7 +246,7 @@ fn generalized_field_info(m: &mut MetaM<'_>, c: &Name, args: &[Expr]) -> R<Optio
                 if !explicit {
                     return Ok(None);
                 }
-                let arg_ty = lean_calls::lean::meta::basic::infer_type(m, args[i].clone())?;
+                let arg_ty = slean_meta::infer_type::exports::infer_type_imp(m, args[i].clone())?;
                 let arg_ty = m.instantiate_mvars(arg_ty);
                 if !is_app_of_base_name(m, &arg_ty, &base_name)? {
                     return Ok(None);
@@ -293,7 +293,7 @@ pub fn field_notation_candidate_q(
         if np >= args.len() {
             return Ok(None);
         }
-        let t = lean_calls::lean::meta::basic::infer_type(m, args[np].clone())?;
+        let t = slean_meta::infer_type::exports::infer_type_imp(m, args[np].clone())?;
         if !test_app_of(m, t, &prefix)? {
             return Ok(None);
         }

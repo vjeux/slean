@@ -7,7 +7,6 @@
 use crate::handles::{Res, get_enode, meta, sym, trace_goal};
 use crate::meta_calls::{mk_eq, mk_eq_refl, mk_expected_prop_hint};
 use lean_calls::lean::meta::sym::sym_m::share_common;
-use lean_calls::lean::meta::tactic::grind::types::grind_internalize;
 use lean_obj::Nat;
 use lean_types::Option as LOption;
 use lean_types::lean::expr::{Expr, ExprView};
@@ -78,7 +77,7 @@ pub fn propagate_proj_eq(g: &mut GoalM<'_>, parent: Expr) -> Res<()> {
             share_common(sym(g), Expr::app(r#fn.clone(), ctor.clone()))?
         };
         let generation = crate::goal_types::get_generation(g, &parent)?;
-        grind_internalize(g, parent_new.clone(), generation, LOption::none())?;
+        crate::internalize::internalize_impl(g, parent_new.clone(), generation, LOption::none())?;
         parent_new
     };
     trace_goal(g, CLS_PROJ.get(), |_| Ok(m!(parent_new.clone())))?;

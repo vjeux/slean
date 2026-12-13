@@ -8,13 +8,10 @@
 
 use super::linear_m::{get_prime, modify_struct_with, modify_with, run};
 use super::var::mk_var;
-use crate::arith::comm_ring::ring_m::get_comm_ring;
-use crate::arith::cutsat::util::is_cutsat_type;
 use crate::handles::{Res, config, meta, report_issue, sym, throw_error};
 use crate::meta_calls::is_def_eq_d;
 use lean_calls::lean::meta::sym::canon::sym_canon;
 use lean_calls::lean::meta::sym::sym_m::share_common;
-use lean_calls::lean::meta::tactic::grind::types::grind_internalize;
 use lean_containers::{PersistentArrayExt, PersistentHashMapExt, PersistentHashSetExt, TreeSetExt};
 use lean_obj::monad::MonadHandle;
 use lean_obj::{LArray, Nat, Value};
@@ -147,7 +144,7 @@ pub fn internalize_fn(g: &mut GoalM<'_>, f: Expr) -> Res<Expr> {
 /// `preprocessConst c` (private).
 pub fn preprocess_const(g: &mut GoalM<'_>, e: Expr) -> Res<Expr> {
     let e = preprocess(g, e)?;
-    grind_internalize(g, e.clone(), Nat::small(0), LOption::none())?;
+    crate::internalize::internalize_impl(g, e.clone(), Nat::small(0), LOption::none())?;
     Ok(e)
 }
 
@@ -155,7 +152,7 @@ pub fn preprocess_const(g: &mut GoalM<'_>, e: Expr) -> Res<Expr> {
 pub fn internalize_const(g: &mut GoalM<'_>, e: Expr) -> Res<Expr> {
     let e = sym_canon(sym(g), e)?;
     let e = share_common(sym(g), e)?;
-    grind_internalize(g, e.clone(), Nat::small(0), LOption::none())?;
+    crate::internalize::internalize_impl(g, e.clone(), Nat::small(0), LOption::none())?;
     Ok(e)
 }
 

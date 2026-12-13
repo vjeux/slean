@@ -1150,7 +1150,7 @@ pub fn aci_is_unsafe(c: AsyncConstantInfo) -> bool {
 }
 type NameMapOf<V> = TreeMap<Name, V>;
 fn private_to_user_name(n: &Name) -> Name {
-    lean_calls::lean::private_name::private_to_user_name(n.clone())
+    slean_core::private_name::private_to_user_name(n.clone())
 }
 /// `AsyncConsts.find? aconsts declName`, borrowed from the map (the environment's objects are
 /// shared between threads, so every reference count change is an atomic operation).

@@ -25,8 +25,11 @@ static NAMESPACE: LeanLazy<Name> =
 
 fn throw<T>(m: &mut CommandM<'_>, s: &str) -> CommandResult<T> {
     let msg = slean_data::vocab::message_format::string_to_message_data_port(LString::new(s));
-    lean_calls::lean::elab::command::command_throw_error(m, msg)
-        .map(|_| unreachable!("throwError returns no value"))
+    crate::command::throw_error_spec(
+        m,
+        ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(msg)),
+    )
+    .map(|_| unreachable!("throwError returns no value"))
 }
 
 /// `addScope isNewNamespace header newNamespace isNoncomputable isPublic isMeta attrs`: a new scope
@@ -998,7 +1001,7 @@ pub fn elab_check_core(
                 if slean_data::util::sorry::is_synthetic_sorry(&e) {
                     return Ok(());
                 }
-                let ty = lean_calls::lean::meta::basic::infer_type(m.inner_mut(), e.clone())?;
+                let ty = slean_meta::infer_type::exports::infer_type_imp(m.inner_mut(), e.clone())?;
                 let msg = MessageData::compose(
                     MessageData::compose(
                         slean_data::vocab::message_format::of_expr_port(e),
@@ -1064,8 +1067,11 @@ fn throw_error_at<T>(
     msg: lean_types::lean::message::MessageData,
 ) -> CommandResult<T> {
     with_ref_cmd(m, r, |m| {
-        lean_calls::lean::elab::command::command_throw_error(m, msg)
-            .map(|_| unreachable!("throwError returns no value"))
+        crate::command::throw_error_spec(
+            m,
+            ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(msg)),
+        )
+        .map(|_| unreachable!("throwError returns no value"))
     })
 }
 
@@ -1134,8 +1140,11 @@ pub fn elab_module_doc(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
             let msg = slean_data::vocab::message_format::string_to_message_data_port(LString::new(
                 "Can't add Markdown-format module docs because there is already Verso-format content present.",
             ));
-            return lean_calls::lean::elab::command::command_throw_error(m, msg)
-                .map(|_| unreachable!("throwError returns no value"));
+            return crate::command::throw_error_spec(
+                m,
+                ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(msg)),
+            )
+            .map(|_| unreachable!("throwError returns no value"));
         }
     }
     match body.view() {
@@ -1412,8 +1421,11 @@ fn throw_msg<T>(
     m: &mut CommandM<'_>,
     msg: lean_types::lean::message::MessageData,
 ) -> CommandResult<T> {
-    lean_calls::lean::elab::command::command_throw_error(m, msg)
-        .map(|_| unreachable!("throwError returns no value"))
+    crate::command::throw_error_spec(
+        m,
+        ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(msg)),
+    )
+    .map(|_| unreachable!("throwError returns no value"))
 }
 
 /// `throwMissingName name`: `end` without the current scope's name, with the hint adding it.

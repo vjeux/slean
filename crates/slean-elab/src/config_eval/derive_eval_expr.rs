@@ -414,7 +414,6 @@ fn meta_eval_instance_cmd(
     type_ref: &Syntax,
     ty: &Expr,
 ) -> R<Syntax> {
-    use lean_types::lean::environment::EnvironmentHeaderApi as _;
     use lean_types::lean::expr::ExprView;
     let type_name = match ty.view() {
         ExprView::Const { decl_name, us } if us.iter().next().is_none() => decl_name.clone(),
@@ -602,7 +601,7 @@ fn eval_expr_cmds(
         if !super::derive_helpers::use_ctor(&ival, ctor_name) {
             continue;
         }
-        let ct = lean_calls::lean::meta::basic::infer_type(
+        let ct = slean_meta::infer_type::exports::infer_type_imp(
             t.inner_mut(),
             Expr::r#const(ctor_name.clone(), lean_types::List::nil()),
         )?;

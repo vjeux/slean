@@ -370,7 +370,7 @@ pub fn with_local_decl<T>(
         bi,
         kind,
     );
-    let fvar = lean_calls::lean::expr::mk_f_var(fvar_id);
+    let fvar = slean_data::vocab::expr::mk_fvar(fvar_id);
     with_lctx_prime(m, lctx, |m| with_new_fvar(m, fvar, ty, k))
 }
 
@@ -404,7 +404,7 @@ pub fn with_let_decl<T>(
         nondep,
         lean_types::lean::local_context::LocalDeclKind::from_repr(kind),
     );
-    let fvar = lean_calls::lean::expr::mk_f_var(fvar_id);
+    let fvar = slean_data::vocab::expr::mk_fvar(fvar_id);
     with_lctx_prime(m, lctx, |m| with_new_fvar(m, fvar, ty, k))
 }
 

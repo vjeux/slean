@@ -603,8 +603,13 @@ fn fold_and_collect_core(
                 &on_remaining,
             )?;
             let ih_matcher_app =
-                lm::r#match::matcher_app::transform::infer_match_type(m, ih_matcher_app)?;
-            ihs.push(lm::r#match::matcher_app::basic::to_expr(ih_matcher_app));
+                slean_meta_match::match_::matcher_app::transform::exports::infer_match_type(
+                    m,
+                    ih_matcher_app,
+                )?;
+            ihs.push(
+                slean_meta_match::match_::matcher_app::basic::exports::to_expr(ih_matcher_app),
+            );
 
             // When folding the calls, keep the extra argument the translation added to the matcher.
             let (o, n, r) = (
@@ -646,7 +651,9 @@ fn fold_and_collect_core(
                 &on_alt,
                 &on_remaining,
             )?;
-            return Ok(lm::r#match::matcher_app::basic::to_expr(matcher_app2));
+            return Ok(
+                slean_meta_match::match_::matcher_app::basic::exports::to_expr(matcher_app2),
+            );
         }
     }
 
@@ -1166,11 +1173,11 @@ pub fn rw_fun(m: &mut MetaM<'_>, names: &[Name], e: &Expr) -> MetaResult<SimpRes
 
 /// `rwIfWith h` and `rwMatcher altIdx` (compiled, Lean.Meta.Match.Rewrite).
 fn rw_if_with(m: &mut MetaM<'_>, h: &Expr, e: &Expr) -> MetaResult<SimpResult> {
-    lm::r#match::rewrite::rw_if_with(m, h.clone(), e.clone())
+    slean_meta_match::match_::rewrite::exports::rw_if_with(m, h.clone(), e.clone())
 }
 
 fn rw_matcher(m: &mut MetaM<'_>, alt_idx: &Nat, e: &Expr) -> MetaResult<SimpResult> {
-    lm::r#match::rewrite::rw_matcher(m, alt_idx.clone(), e.clone())
+    slean_meta_match::match_::rewrite::exports::rw_matcher(m, alt_idx.clone(), e.clone())
 }
 
 /// The `onParams` closure of the `M2` transforms: `(foldAndCollect oldIH newIH isRecCall ·)`.
@@ -1517,7 +1524,7 @@ fn build_induction_body_core(
                 &on_alt,
                 &on_remaining,
             )?;
-            return Ok(lm::r#match::matcher_app::basic::to_expr(r));
+            return Ok(slean_meta_match::match_::matcher_app::basic::exports::to_expr(r));
         }
 
         // A match not refining the parameter, still split into separate cases.
@@ -2824,7 +2831,7 @@ fn derive_induction_structural_body(
             );
         };
         let (brec_on_name, us) = (brec_on_name.clone(), us.clone());
-        if !lean_calls::lean::aux_recursor::is_b_rec_on_recursor(m.env(), brec_on_name.clone()) {
+        if !slean_core::aux_recursor::is_b_rec_on_recursor(m.env(), brec_on_name.clone()) {
             return throw(
                 m,
                 m!(
@@ -3447,10 +3454,15 @@ fn refined_arguments_go(
     if let ExprView::Const { decl_name, .. } = f.view() {
         let env = m.env();
         if let Some(info) = slean_meta::imports::get_matcher_info_q(&env, decl_name) {
-            use lean_calls::lean::meta::r#match::matcher_info as mi;
-            let d = slean_tactic::calls::nat_to_usize(&mi::get_first_discr_pos(&info));
-            let a = slean_tactic::calls::nat_to_usize(&mi::get_first_alt_pos(&info));
-            let ar = slean_tactic::calls::nat_to_usize(&mi::arity(&info));
+            let d = slean_tactic::calls::nat_to_usize(
+                &slean_meta_match::match_::matcher_info::exports::get_first_discr_pos(&info),
+            );
+            let a = slean_tactic::calls::nat_to_usize(
+                &slean_meta_match::match_::matcher_info::exports::get_first_alt_pos(&info),
+            );
+            let ar = slean_tactic::calls::nat_to_usize(
+                &slean_meta_match::match_::matcher_info::exports::arity(&info),
+            );
             for scrut in slice(&args, d, a) {
                 if let Some(i) = xs
                     .iter()

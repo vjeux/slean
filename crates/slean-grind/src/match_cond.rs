@@ -15,7 +15,6 @@ use crate::meta_calls::{infer_type, is_def_eq, is_def_eq_d};
 use lean_calls::init::meta::defs::append_index_after;
 use lean_calls::lean::meta::sym::sym_m::share_common;
 use lean_calls::lean::meta::tactic::contradiction::mk_gen_diseq_mask;
-use lean_calls::lean::meta::tactic::grind::types::mk_h_eq_proof;
 use lean_obj::{LArray, Nat};
 use lean_types::init::prelude::Name;
 use lean_types::lean::expr::{BinderInfo, Expr, ExprView};
@@ -374,7 +373,7 @@ fn mk_proof_go(g: &mut GoalM<'_>, outer: &Expr, h: Expr) -> Res<Option<Expr>> {
         return Ok(None);
     }
     let h = if is_heq {
-        let p = mk_h_eq_proof(g, rs.clone(), lhs.clone())?;
+        let p = crate::proof::mk_heq_proof(g, rs.clone(), lhs.clone())?;
         let t = slean_meta::app_builder::exports::mk_heq_trans(meta(g), p, h)?;
         slean_meta::app_builder::exports::mk_eq_of_heq(meta(g), t, false)?
     } else {

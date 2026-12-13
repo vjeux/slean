@@ -8,7 +8,6 @@
 use crate::handles::Res;
 use crate::meta_calls::mk_eq_refl;
 use crate::meta_calls::{infer_type, is_def_eq};
-use lean_calls::lean::meta::basic::checked_assign;
 use lean_containers::{HashSetExt, PersistentHashMapExt};
 use lean_obj::LArray;
 use lean_types::expr_data::ExprDataApi;
@@ -187,7 +186,11 @@ fn eq_res_core(m: &mut MetaM<'_>, prop: Expr, proof: Expr) -> Res<Option<(Expr, 
             };
             if is_def_eq(m, lhs.clone(), rhs.clone())? {
                 let refl = mk_eq_refl(m, lhs.clone())?;
-                if !checked_assign(m, mvar_id(mv).clone(), refl)? {
+                if !slean_meta::expr_def_eq::exports::checked_assign_impl(
+                    m,
+                    mvar_id(mv).clone(),
+                    refl,
+                )? {
                     return Ok(None);
                 }
                 progress = true;

@@ -172,7 +172,7 @@ fn lift_term_elab_m(
         crate::support::closure_monadic_fn::<lean_types::monad::TermFamily>(0, move |m, _| {
             f(m).map(|()| Obj::boxed(0)).map_err(Value::into_obj)
         });
-    lean_calls::lean::elab::command::lift_term_elab_m::<Obj>(m, action.into_obj()).map(|_| ())
+    slean_elab::command::lift_term_elab_m(m, action.into_obj()).map(|_| ())
 }
 
 /// One `showWidgetSpec` of `show_panel_widgets`.

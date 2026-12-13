@@ -7,7 +7,7 @@
 
 use crate::handles::{Res, panic_m, throw_error};
 
-use lean_calls::lean::meta::tactic::grind::types::{is_eqv, mk_eq_proof};
+use lean_calls::lean::meta::tactic::grind::types::is_eqv;
 use lean_types::init::prelude::Name;
 use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::monad::GoalM;
@@ -62,7 +62,7 @@ pub fn mk_diseq_proof_using(g: &mut GoalM<'_>, a: Expr, b: Expr, eq: Expr) -> Re
     let h = if a.ptr_eq(&c) {
         h
     } else {
-        let hac = mk_eq_proof(g, a.clone(), c.clone())?;
+        let hac = crate::proof::mk_eq_proof(g, a.clone(), c.clone())?;
         apps(
             konst(NE_OF_NE_OF_EQ_LEFT.get()),
             [alpha.clone(), a.clone(), c.clone(), d.clone(), hac, h],
@@ -71,7 +71,7 @@ pub fn mk_diseq_proof_using(g: &mut GoalM<'_>, a: Expr, b: Expr, eq: Expr) -> Re
     if b.ptr_eq(&d) {
         Ok(h)
     } else {
-        let hbd = mk_eq_proof(g, b.clone(), d.clone())?;
+        let hbd = crate::proof::mk_eq_proof(g, b.clone(), d.clone())?;
         Ok(apps(
             konst(NE_OF_NE_OF_EQ_RIGHT.get()),
             [alpha, b, a, d, hbd, h],

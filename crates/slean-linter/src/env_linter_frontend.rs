@@ -156,9 +156,9 @@ fn mk_const_with_level_params(m: &mut CoreM<'_>, n: &Name) -> R<Expr> {
                 .collect();
             Ok(Expr::r#const(n.clone(), lean_types::List::from_vec(us)))
         }
-        None => lean_calls::lean::elab::info_tree::main::throw_unknown_constant_at_add_const_info(
+        None => slean_elab::info_tree::main::throw_unknown_constant_spec(
             m,
-            n.clone(),
+            ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(n.clone())),
         )
         .map(|_| unreachable!("throwUnknownConstant returned")),
     }
@@ -219,9 +219,9 @@ fn find_module_of_q(m: &mut CoreM<'_>, decl: &Name) -> R<Option<Name>> {
         .get()
         .is_none()
     {
-        lean_calls::lean::elab::info_tree::main::throw_unknown_constant_at_add_const_info(
+        slean_elab::info_tree::main::throw_unknown_constant_spec(
             m,
-            decl.clone(),
+            ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(decl.clone())),
         )?;
     }
     Ok(slean_env::environment::get_module_idx_for_q(&env, decl)
@@ -820,9 +820,6 @@ pub mod basic_startup {
         lean_types::lean::environment::PersistentEnvExtension<Obj, Obj, Obj>,
         lean_types::init::system::io_error::Error,
     > {
-        use lean_types::lean::env_extension::{
-            SimplePersistentEnvExtensionDescr, SimplePersistentEnvExtensionDescrApi as _,
-        };
         use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
         let add_entry_fn = Closure::from_fn(2, |mut args| {
             let e = args.pop().expect("two arguments");

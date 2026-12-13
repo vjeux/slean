@@ -48,7 +48,7 @@ slean_version::if_lt_4_36! {
         cmds: LArray<Syntax>,
     ) -> CommandResult<()> {
         crate::command_linters::entries::run_linters_async(m, stx.clone())?;
-        if lean_calls::lean::parser::module::is_terminal_command(stx) {
+        if slean_parser::safe::entries2::is_terminal_command(stx) {
             crate::command_linters::run_module_linters_async(m, cmds)?;
         }
         Ok(())
@@ -60,7 +60,7 @@ slean_version::if_lt_4_36! {
         cmds: LArray<Syntax>,
     ) -> CommandResult<()> {
         crate::command::elab_command_top_level(m, stx.clone())?;
-        if lean_calls::lean::parser::module::is_terminal_command(stx) {
+        if slean_parser::safe::entries2::is_terminal_command(stx) {
             crate::command_linters::run_module_linters_async(m, cmds)?;
         }
         Ok(())

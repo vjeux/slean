@@ -303,7 +303,7 @@ pub fn with_app_n(
         return Ok(slean_data::vocab::expr::mk_app_n(e2, &rest));
     }
     let missing = n - args.len();
-    let ty = lean_calls::lean::meta::basic::infer_type(m, e.clone())?;
+    let ty = slean_meta::infer_type::exports::infer_type_imp(m, e.clone())?;
     m.forall_telescope_reducing_aux(ty, Some(missing), false, false, |m, xs, _| {
         if xs.len() < missing {
             let msg = slean_core::rt::message::of_str("Failed to eta-expand partial application");
@@ -350,7 +350,7 @@ pub fn pack_calls(
 ) -> Res<Expr> {
     use lean_types::lean::expr::ExprView;
     use slean_meta::transform::Step;
-    let f_type = lean_calls::lean::meta::basic::infer_type(m, new_f.clone())?;
+    let f_type = slean_meta::infer_type::exports::infer_type_imp(m, new_f.clone())?;
     let ExprView::ForallE {
         binder_type: domain,
         ..

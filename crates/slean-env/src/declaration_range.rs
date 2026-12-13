@@ -174,8 +174,8 @@ pub fn find_declaration_ranges_q(
             let d = Dict::of(&c[0]);
             let decl = Name::cast_ref(&c[3]).clone();
             let env = LeanEnvironment::cast_ref(&c[4]).clone();
-            let parent = lean_calls::lean::aux_recursor::is_aux_recursor(env.clone(), decl.clone())
-                || lean_calls::lean::aux_recursor::is_no_confusion(env.clone(), decl.clone())
+            let parent = slean_core::aux_recursor::is_aux_recursor(env.clone(), decl.clone())
+                || slean_core::aux_recursor::is_no_confusion(env.clone(), decl.clone())
                 || is_rec.unbox().unwrap_or(0) != 0;
             let key = if parent {
                 slean_data::data::name::get_prefix(&decl)
@@ -207,8 +207,8 @@ pub fn find_declaration_ranges_q(
 /// (`declareBuiltinDocStringAndRanges`): the steps of [`find_declaration_ranges_q`], the builtin
 /// table read directly (added by kernel perf for `Lean.BuiltinDocAttr`).
 pub fn find_declaration_ranges_env(env: LeanEnvironment, decl: &Name) -> Option<Obj> {
-    let parent = lean_calls::lean::aux_recursor::is_aux_recursor(env.clone(), decl.clone())
-        || lean_calls::lean::aux_recursor::is_no_confusion(env.clone(), decl.clone())
+    let parent = slean_core::aux_recursor::is_aux_recursor(env.clone(), decl.clone())
+        || slean_core::aux_recursor::is_no_confusion(env.clone(), decl.clone())
         || crate::monad_env::is_rec_core(env.clone(), decl.clone());
     let key = if parent {
         slean_data::data::name::get_prefix(decl)

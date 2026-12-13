@@ -10,7 +10,6 @@ use crate::handles::{Res, config, grind_ctx, meta, sym, throw_error, trace};
 use crate::meta_calls::get_level;
 use crate::meta_calls::{infer_type, is_def_eq, whnf};
 use lean_calls::lean::meta::tactic::grind::ac::types::AC_EXT;
-use lean_calls::lean::meta::tactic::grind::types::grind_internalize;
 use lean_containers::{PersistentArrayExt, PersistentHashMapExt};
 use lean_obj::closure::Closure;
 use lean_obj::monad::MonadHandle;
@@ -427,7 +426,12 @@ pub fn get_op_id_q_go(g: &mut GoalM<'_>, op: Expr) -> Res<LOption<Nat>> {
                 let neutral = meta(g).instantiate_mvars(neutral);
                 let neutral = crate::simp::preprocess_light(g, neutral)?;
                 let generation = crate::goal_types::get_generation(g, &op)?;
-                grind_internalize(g, neutral.clone(), generation, LOption::none())?;
+                crate::internalize::internalize_impl(
+                    g,
+                    neutral.clone(),
+                    generation,
+                    LOption::none(),
+                )?;
                 (LOption::some(identity_inst), LOption::some(neutral))
             }
             None => (LOption::none(), LOption::none()),

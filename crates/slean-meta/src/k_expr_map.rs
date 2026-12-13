@@ -6,7 +6,6 @@
 
 use crate::basic::{MetaM, MetaOps};
 use crate::imports::MetaResult;
-use lean_calls::lean as lc;
 use lean_containers::PersistentHashMapExt as _;
 use lean_obj::Value;
 use lean_types::lean::data::assoc_list::{AssocList, AssocListApi as _, AssocListView};
@@ -23,7 +22,7 @@ pub fn find_q<T: Value + Clone>(
     map: &KExprMap<T>,
     e: &Expr,
 ) -> MetaResult<Option<T>> {
-    let k = lc::head_index::to_head_index(e.clone());
+    let k = slean_core::head_index::to_head_index(e.clone());
     let Some(ps) = Map::<T>::cast_ref(map.map()).find(&k).cloned() else {
         return Ok(None);
     };
@@ -72,7 +71,7 @@ pub fn insert<T: Value + Clone>(
     e: &Expr,
     v: T,
 ) -> MetaResult<KExprMap<T>> {
-    let k = lc::head_index::to_head_index(e.clone());
+    let k = slean_core::head_index::to_head_index(e.clone());
     let found = Map::<T>::cast_ref(map.map()).find(&k).cloned();
     let phm = Map::<T>::from_obj(map.into_obj());
     let r = match found {

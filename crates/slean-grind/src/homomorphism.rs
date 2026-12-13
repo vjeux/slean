@@ -496,7 +496,7 @@ pub fn process_new_eq(g: &mut GoalM<'_>, a: Expr, b: Expr) -> Res<()> {
     let Some((eq, t, h_eq_prop)) = rewrite_eq(g, &a, &b)? else {
         return Ok(());
     };
-    let pf = lean_calls::lean::meta::tactic::grind::types::mk_eq_proof(g, a.clone(), b.clone())?;
+    let pf = crate::proof::mk_eq_proof(g, a.clone(), b.clone())?;
     let fact = slean_meta::app_builder::exports::mk_eq_mp_core(
         crate::handles::meta(g),
         eq.clone(),

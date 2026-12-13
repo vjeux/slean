@@ -651,9 +651,9 @@ pub fn type_q(m: &mut MetaM<'_>, i: Info) -> Result<LOption<Expr>, Exception> {
         _ => return Ok(LOption::none()),
     };
     drop(i);
-    Ok(LOption::some(lean_calls::lean::meta::basic::infer_type(
-        m, e,
-    )?))
+    Ok(LOption::some(
+        slean_meta::infer_type::exports::infer_type_imp(m, e)?,
+    ))
 }
 
 /// `MonadLift IO CoreM` (`liftIOCore`): an IO error becomes `Exception.error ref (toString e)`.
@@ -846,7 +846,7 @@ pub fn fmt_term_and_module_q(
             if matches!(e.view(), ExprView::Sort { .. }) {
                 return Ok(none());
             }
-            let tp = lean_calls::lean::meta::basic::infer_type(m, e.clone())?;
+            let tp = slean_meta::infer_type::exports::infer_type_imp(m, e.clone())?;
             let tp = {
                 use slean_meta::basic::MetaOps as _;
                 m.instantiate_mvars(tp)
@@ -881,7 +881,7 @@ pub fn fmt_term_and_module_q(
             Ok(Prod::new(LOption::some(f), LOption::none()))
         }
         InfoView::OfFieldInfo { i: fi } => {
-            let tp = lean_calls::lean::meta::basic::infer_type(m, fi.val().clone())?;
+            let tp = slean_meta::infer_type::exports::infer_type_imp(m, fi.val().clone())?;
             let tp_fmt = slean_meta::basic_misc::exports::pp_expr(m, tp)?;
             let name =
                 lean_calls::init::data::to_string::name::to_string(fi.field_name().clone(), true);

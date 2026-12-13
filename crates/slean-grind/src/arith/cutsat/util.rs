@@ -819,7 +819,7 @@ pub fn poly_norm_comm_ring_q(
             &p1,
         )?;
         let e1 = crate::simp::preprocess_light(r.inner_mut(), e1)?;
-        lean_calls::lean::meta::tactic::grind::types::grind_internalize(
+        crate::internalize::internalize_impl(
             r.inner_mut(),
             e1.clone(),
             generation,

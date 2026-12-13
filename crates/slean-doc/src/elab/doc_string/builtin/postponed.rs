@@ -86,7 +86,7 @@ pub fn collect(env: LeanEnvironment, in_package: Obj) -> LArray<Prod<Name, Defer
     use lean_types::init::prelude::Inhabited;
     let ext = deferred_check_ext();
     let mut out = Vec::new();
-    let header = lean_calls::lean::environment::header(&env);
+    let header = slean_env::environment::header(&env);
     let module_names = lean_types::compat::env_header_module_names(&header);
     for (i, m) in module_names.iter().enumerate() {
         if in_package_of(&in_package, m) {
@@ -103,7 +103,7 @@ pub fn collect(env: LeanEnvironment, in_package: Obj) -> LArray<Prod<Name, Defer
             out.extend(entries.iter().map(|c| Prod::new(m.clone(), c.clone())));
         }
     }
-    let m = lean_calls::lean::environment::main_module(&env);
+    let m = slean_env::environment::main_module(&env);
     if in_package_of(&in_package, &m) {
         let inh =
             Inhabited::<LArray<DeferredCheck>>::from_obj(LArray::<DeferredCheck>::new().into_obj());
@@ -143,7 +143,7 @@ pub fn run(
             .async_mode()
             .clone();
         let inh = Inhabited::<Obj>::from_obj(lean_containers::tree_map::raw::empty());
-        lean_calls::lean::env_extension::get_state(
+        slean_env::env_extension::simple_get_state(
             inh,
             ext,
             env.clone(),
@@ -154,7 +154,7 @@ pub fn run(
     let builtins = lean_obj::monad::LeanRef::<Obj>::new(c::BUILTIN_HANDLERS.get().clone())
         .expect("builtinHandlers is an IO.Ref")
         .get();
-    let header = lean_calls::lean::environment::header(&env);
+    let header = slean_env::environment::header(&env);
     let mut module_names = lean_containers::tree_map::raw::empty();
     for n in lean_types::compat::env_header_module_names(&header).iter() {
         module_names = lean_containers::tree_map::raw::insert(
@@ -220,7 +220,7 @@ pub fn run(
                     |_, e: Exception| Ok(Some(e)),
                 )?;
                 if let Some(e) = r {
-                    let msg = lean_calls::lean::exception::to_message_data(e);
+                    let msg = slean_env::exception::to_message_data(e);
                     failures.push(Prod::new(m, Prod::new(c, msg)));
                 }
             }
@@ -245,9 +245,9 @@ pub fn get_handler_unsafe(core: &mut lean_types::monad::CoreM<'_>, decl_name: Na
         return Err(slean_elab::exception::abort_command_exception());
     }
     let opts = slean_core::rt::compat::core_ctx_checked_options(core.ctx());
-    let r = Except::<lean_obj::LString, Obj>::from_obj(
-        lean_calls::lean::environment::eval_const_check(env, &opts, type_name, decl_name),
-    );
+    let r = Except::<lean_obj::LString, Obj>::from_obj(slean_env::environment::eval_const_check(
+        env, &opts, type_name, decl_name,
+    ));
     let err = match r.view() {
         ExceptView::Ok { a0 } => return Ok(a0.clone()),
         ExceptView::Error { a0 } => a0.clone(),

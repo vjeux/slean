@@ -22,7 +22,6 @@ use lean_calls::init::data::bit_vec::basic as bv;
 use lean_calls::init::data::bit_vec::basic_aux as bva;
 use lean_calls::init::data::fin::basic as fin;
 use lean_calls::init::data::rat::basic as rat;
-use lean_calls::lean::expr::mk_nat_lit;
 use lean_obj::{Int, Nat};
 use lean_types::init::data::rat::basic::Rat;
 use lean_types::init::prelude::{BitVec, Fin, Name};
@@ -427,7 +426,7 @@ pub(crate) fn to_expr(v: &Val) -> Expr {
             c0(BITVEC_OF_NAT.get()),
             &[
                 slean_data::vocab::expr::mk_nat_lit(n.clone()),
-                mk_nat_lit(a.clone()),
+                slean_data::vocab::expr::mk_nat_lit(a.clone()),
             ],
         ),
         Val::U8(a) => of_nat_lit(

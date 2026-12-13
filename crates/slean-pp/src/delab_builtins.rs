@@ -2826,8 +2826,7 @@ pub fn delab_do_elems(m: &mut DelabM<'_>) -> Result<Vec<Syntax>, Exception> {
         return with_app_arg(m, move |m| {
             let cur = get_expr(m);
             let ExprView::Lam { body, .. } = cur.view() else {
-                return lean_calls::lean::pretty_printer::delaborator::basic::failure::<Obj>(m)
-                    .map(|_| Vec::new());
+                return crate::delab_basic::entries8::failure(m).map(|_| Vec::new());
             };
             let body = body.clone();
             with_binding_body_unused_name(m, false, &empty_name_set(), move |m, n| {
@@ -4009,7 +4008,8 @@ fn instantiate_struct_default_value_fn_q(
         let (t, b) = (binder_type.clone(), body.clone());
         // without levels, unification solves the universe metavariables
         if levels.get().is_none() {
-            let pty = lean_calls::lean::meta::basic::infer_type(m.inner_mut(), param.clone())?;
+            let pty =
+                slean_meta::infer_type::exports::infer_type_imp(m.inner_mut(), param.clone())?;
             if !slean_meta::meta_basic::exports::is_expr_def_eq(m.inner_mut(), pty, t)? {
                 return none();
             }
@@ -4033,7 +4033,8 @@ fn instantiate_struct_default_value_fn_q(
                 let Some(v) = lean_types::Option::<Expr>::from_obj(r).get().cloned() else {
                     return none();
                 };
-                let vty = lean_calls::lean::meta::basic::infer_type(m.inner_mut(), v.clone())?;
+                let vty =
+                    slean_meta::infer_type::exports::infer_type_imp(m.inner_mut(), v.clone())?;
                 if !slean_meta::meta_basic::exports::is_expr_def_eq(m.inner_mut(), vty, d)? {
                     return none();
                 }
@@ -4153,8 +4154,7 @@ fn collect_struct_fields(
                 .get()
                 .cloned()
         else {
-            return lean_calls::lean::pretty_printer::delaborator::basic::failure::<Obj>(m)
-                .map(|_| (i, fv, fs));
+            return crate::delab_basic::entries8::failure(m).map(|_| (i, fv, fs));
         };
         let e = get_expr(m);
         insert_field_value(&mut fv, field_name.clone(), e.clone());
@@ -4290,8 +4290,7 @@ pub fn delab_structure_instance(m: &mut DelabM<'_>) -> RS {
         let mut xf = |_: &mut DelabM<'_>| Ok(());
         let mut xa = |m: &mut DelabM<'_>, (): ()| {
             if opt(m, crate::delab_options::get_pp_analysis_named_arg)? {
-                return lean_calls::lean::pretty_printer::delaborator::basic::failure::<Obj>(m)
-                    .map(|_| ());
+                return crate::delab_basic::entries8::failure(m).map(|_| ());
             }
             Ok(())
         };
@@ -4956,7 +4955,7 @@ pub fn delab_const_with_signature(m: &mut DelabM<'_>, universes: bool) -> RS {
             delab_const,
         )
     })?;
-    let ty = lean_calls::lean::meta::basic::infer_type(m.inner_mut(), e)?;
+    let ty = slean_meta::infer_type::exports::infer_type_imp(m.inner_mut(), e)?;
     descend(m, ty, 1, move |m| {
         delab_forall_params_with_signature(m, &mut |m, groups, ty| {
             let info = ref_info(m);
@@ -5052,13 +5051,13 @@ fn skipping_binders<T: lean_obj::Value>(
         return skipping_visit_lambda(m, num_params, h_names, i, var_names, x);
     }
     // eta expand `e`
-    let ty = lean_calls::lean::meta::basic::infer_type(m.inner_mut(), e.clone())?;
+    let ty = slean_meta::infer_type::exports::infer_type_imp(m.inner_mut(), e.clone())?;
     let e2 = m
         .inner_mut()
         .forall_telescope_reducing(ty, false, false, |mm, xs, _| {
             let xs_arr = LArray::from_vec(xs.to_vec());
             let unit_thunk = xs.len() == 1 && {
-                let t = lean_calls::lean::meta::basic::infer_type(mm, xs[0].clone())?;
+                let t = slean_meta::infer_type::exports::infer_type_imp(mm, xs[0].clone())?;
                 slean_data::vocab::expr::is_const_of(&t, &name(&["Unit"]))
             };
             let body = if unit_thunk {
@@ -5206,10 +5205,9 @@ fn delab_app_match_core(
         let pos = crate::delab_basic::get_pos(m)
             .mul(&Nat::small(4))
             .add(&Nat::small(3));
-        let ety = lean_calls::lean::meta::basic::infer_type(m.inner_mut(), e)?;
+        let ety = slean_meta::infer_type::exports::infer_type_imp(m.inner_mut(), e)?;
         if !m.inner_mut().is_def_eq(mty.clone(), ety)? {
-            return lean_calls::lean::pretty_printer::delaborator::basic::failure::<Obj>(m)
-                .map(|_| unreachable_state());
+            return crate::delab_basic::entries8::failure(m).map(|_| unreachable_state());
         }
         Ok(AppMatchState {
             matcher_ty: (mty, pos),
@@ -5348,8 +5346,10 @@ fn delab_app_match_core(
             crate::delab_basic::forall_telescope_reducing(m, e, |m, after_params, _| {
                 let mut all = Vec::new();
                 for (idx, alt) in after_params.iter().skip(1 + n_discrs).enumerate() {
-                    let alt_ty =
-                        lean_calls::lean::meta::basic::infer_type(m.inner_mut(), alt.clone())?;
+                    let alt_ty = slean_meta::infer_type::exports::infer_type_imp(
+                        m.inner_mut(),
+                        alt.clone(),
+                    )?;
                     // `pos.pushNthBindingDomain (1 + discrs.size + idx)`
                     let mut p = crate::delab_basic::get_pos(m);
                     for _ in 0..(1 + n_discrs + idx) {

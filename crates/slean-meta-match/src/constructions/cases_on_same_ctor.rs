@@ -261,7 +261,7 @@ pub fn mk_cases_on_same_ctor_het(m: &mut MetaM<'_>, decl_name: &Name, ind_name: 
     })?;
     let dn = decl_name.clone();
     modify_env(m, |env| {
-        lean_calls::lean::meta::r#match::matcher_info::mark_matcher_like(env, dn)
+        crate::match_::matcher_info::env_entries::mark_matcher_like(env, dn)
     });
     mark_aux_recursor(m, decl_name);
     let dn = decl_name.clone();
@@ -591,7 +591,7 @@ pub fn mk_cases_on_same_ctor(m: &mut MetaM<'_>, decl_name: &Name, ind_name: &Nam
                                         super::ctor_idx::with_exporting(m, exporting, |m| add_decl(m, decl.clone()))?;
                                         elab_as_elim_set_tag(m, decl_name)?;
                                         let dn = decl_name.clone();
-                                        modify_env(m, |env| lean_calls::lean::meta::r#match::matcher_info::extension_add_matcher_info(env, dn, matcher_info));
+                                        modify_env(m, |env| crate::match_::matcher_info::env_entries::extension_add_matcher_info(env, dn, matcher_info));
                                         super::ctor_idx::set_inline_attribute(m, decl_name, 0)?;
                                         enable_realizations_for_const(m, decl_name)?;
                                         super::ctor_idx::compile_decl(m, decl)

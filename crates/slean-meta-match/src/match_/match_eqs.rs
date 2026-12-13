@@ -641,7 +641,7 @@ pub fn get_equations_for_impl_go(
                 splitter_name.clone(),
                 splitter_match_info,
             );
-            lean_calls::lean::meta::r#match::match_eqs_ext::register_match_eqns(
+            crate::match_::match_eqs_ext::exports::register_match_eqns(
                 m.inner_mut(),
                 match_decl_name.clone(),
                 result,

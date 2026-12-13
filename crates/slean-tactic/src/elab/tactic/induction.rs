@@ -809,7 +809,7 @@ pub fn get_elim_name_info(
         let elim_name = if induction {
             slean_data::vocab::declaration::mk_rec_name(ind_name.clone())
         } else {
-            lean_calls::lean::aux_recursor::mk_cases_on_name(ind_name.clone())
+            slean_core::aux_recursor::mk_cases_on_name(ind_name.clone())
         };
         get_elim_info(meta(t), &elim_name, Some(&ind_name))
     } else {
@@ -1407,8 +1407,7 @@ fn with_tactic_info_context_rs(
         let x = x.borrow_mut().take().expect("run once");
         x(t).map(|()| Obj::boxed(0)).map_err(|e| e.into_obj())
     });
-    lean_calls::lean::elab::tactic::basic::with_tactic_info_context::<Obj>(t, stx, act.into_obj())
-        .map(drop)
+    crate::elab::tactic::basic::exports::with_tactic_info_context(t, stx, act.into_obj()).map(drop)
 }
 
 fn null_node(args: Vec<Syntax>) -> Syntax {
@@ -1620,7 +1619,7 @@ fn expand_or_focus(
                     .map(|()| Obj::boxed(0))
                     .map_err(|e| e.into_obj())
             });
-        return lean_calls::lean::elab::tactic::basic::with_macro_expansion::<Obj>(
+        return crate::elab::tactic::basic::exports::with_macro_expansion(
             t,
             stx.clone(),
             stx_new,

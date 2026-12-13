@@ -85,7 +85,7 @@ fn is(f: &Name, n: &'static lean_obj::LeanLazy<Name>, args: &[Expr], arity: usiz
 
 /// `Meta.whnf e`.
 fn whnf(m: &mut MetaM<'_>, e: Expr) -> R<Expr> {
-    lean_calls::lean::meta::basic::whnf(m, e)
+    slean_meta::whnf::exports::whnf_imp(m, e)
 }
 
 /// `.app (.const ``ParserDescr.const []) (toExpr ``Parser.skip)`.
@@ -666,7 +666,7 @@ pub fn kind_has_atoms_r(t: &mut TermM<'_>, k: Name, atoms: &List<LString>) -> R<
         PARSER_DESCR_T = "Lean.ParserDescr";
     }
     let env = t.inner().inner().env();
-    let Some(ci) = lean_calls::lean::environment::environment_find_q_(env, k.clone(), false)
+    let Some(ci) = slean_env::environment::find_q(env, k.clone(), false)
         .get()
         .cloned()
     else {
@@ -739,7 +739,7 @@ pub fn with_atom_r(
     };
     let mut found = Vec::new();
     for k in category_kinds(&cat_contents) {
-        let d = lean_calls::lean::environment::environment_find_q_(env.clone(), k.clone(), false)
+        let d = slean_env::environment::find_q(env.clone(), k.clone(), false)
             .get()
             .cloned()
             .and_then(|ci| {
@@ -1456,7 +1456,7 @@ pub(crate) fn eval_const_check_term(
         return Err(slean_elab::exception::abort_command_exception());
     }
     let opts = slean_core::rt::compat::core_ctx_checked_options(t.inner().inner().ctx());
-    let r = Except::<LString, Obj>::from_obj(lean_calls::lean::environment::eval_const_check(
+    let r = Except::<LString, Obj>::from_obj(slean_env::environment::eval_const_check(
         env, &opts, type_name, const_name,
     ));
     let err = match r.view() {
@@ -1488,8 +1488,8 @@ pub fn named_parser_has_atom_prefix_unsafe(
     })();
     match r {
         Err(e)
-            if !lean_calls::lean::exception::is_interrupt(&e)
-                && !lean_calls::lean::core_m::is_runtime(e.clone()) =>
+            if !slean_env::exception::is_interrupt(&e)
+                && !slean_env::core_m::is_runtime(e.clone()) =>
         {
             Ok(false)
         }
@@ -1514,8 +1514,8 @@ pub fn parser_descr_name_has_atoms_unsafe(
     })();
     match r {
         Err(e)
-            if !lean_calls::lean::exception::is_interrupt(&e)
-                && !lean_calls::lean::core_m::is_runtime(e.clone()) =>
+            if !slean_env::exception::is_interrupt(&e)
+                && !slean_env::core_m::is_runtime(e.clone()) =>
         {
             Ok(false)
         }

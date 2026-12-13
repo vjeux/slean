@@ -9,7 +9,6 @@
 use crate::handles::Res;
 use lean_calls::init::meta::defs::is_inaccessible_user_name;
 use lean_calls::init::prelude::has_macro_scopes;
-use lean_calls::lean::meta::r#match::matcher_info::is_matcher_core;
 use lean_containers::{Key, PersistentHashMapExt};
 use lean_obj::{Nat, Value};
 use lean_types::expr_data::ExprDataApi;
@@ -79,7 +78,10 @@ pub fn get_anchor(g: &mut GrindM<'_>, e: Expr) -> Res<u64> {
     let a = match e.view() {
         ExprView::Const { decl_name, .. } => {
             let env = slean_core::rt::core_m::CoreOps::env(meta_of(g).inner_mut());
-            if is_matcher_core(env, decl_name.clone()) {
+            if slean_meta_match::match_::matcher_info::exports::is_matcher_core(
+                env,
+                decl_name.clone(),
+            ) {
                 0
             } else {
                 hash_name(decl_name)

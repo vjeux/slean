@@ -315,7 +315,7 @@ pub fn mk_message_data(
             meta_restore(m, s2)?;
         }
     }
-    let ty = lean_calls::lean::meta::basic::infer_type(m, e)?;
+    let ty = slean_meta::infer_type::exports::infer_type_imp(m, e)?;
     let msg = lean_types::lean::message::MessageData::compose(
         slean_data::vocab::message_format::string_to_message_data_port(LString::new(
             "Could not synthesize a `ToExpr`, `Repr`, or `ToString` instance for type",
@@ -422,8 +422,8 @@ pub fn mk_format(
     }
     let opts = slean_env::core_m_ops::checked_options(m.inner().ctx());
     if slean_data::data::options::get_bool(&opts, &name(&["eval", "derive", "repr"]), true) {
-        let ty = lean_calls::lean::meta::basic::infer_type(m, e.clone())?;
-        let ty = lean_calls::lean::meta::basic::whnf(m, ty)?;
+        let ty = slean_meta::infer_type::exports::infer_type_imp(m, e.clone())?;
+        let ty = slean_meta::whnf::exports::whnf_imp(m, ty)?;
         let f = slean_data::vocab::expr::get_app_fn(&ty);
         // `.const name _` (`Expr` constructor 4).
         let head = lean_obj::Value::as_obj(&f)
@@ -445,7 +445,7 @@ pub fn mk_format(
             }
         }
     }
-    let ty = lean_calls::lean::meta::basic::infer_type(m, e)?;
+    let ty = slean_meta::infer_type::exports::infer_type_imp(m, e)?;
     let msg = lean_types::lean::message::MessageData::compose(
         msg_text("could not synthesize a `Repr` or `ToString` instance for type"),
         slean_data::vocab::message_format::indent_expr_port(ty),
@@ -462,7 +462,7 @@ pub fn mk_fresh_monad_app(
     n: Name,
 ) -> R<lean_types::lean::expr::Expr> {
     let c = slean_meta::meta_basic::exports::mk_const_with_fresh_mvar_levels(m, n)?;
-    let ty = lean_calls::lean::meta::basic::infer_type(m, c.clone())?;
+    let ty = slean_meta::infer_type::exports::infer_type_imp(m, c.clone())?;
     let r = slean_meta::meta_telescope::exports::forall_meta_bounded_telescope(
         m,
         ty,

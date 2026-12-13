@@ -370,10 +370,10 @@ pub fn exec_verso_blocks(
                     None => run(t),
                 }
             })?;
-        let msgs2 = cm::get_and_empty_message_log(t.inner_mut().inner_mut())?;
+        let msgs2 = slean_env::core_m_ops::get_and_empty_message_log(t.inner_mut().inner_mut())?;
         Ok((val, msgs2))
     })();
-    cm::set_message_log(t.inner_mut().inner_mut(), msgs)?;
+    slean_env::core_m_ops::set_message_log(t.inner_mut().inner_mut(), msgs)?;
     let (val, msgs2) = r?;
     for message in slean_data::vocab::message::to_array(&msgs2).iter() {
         let r = t.inner().inner().ctx().r#ref().clone();
@@ -411,7 +411,6 @@ pub fn verso_doc_string_of_text(
     binders: Syntax,
     doc_comment: LString,
 ) -> R<VersoDocResult> {
-    use lean_calls::lean::parser::types as pt;
     use slean_core::rt::CoreOps;
     let env = t.inner().inner().env();
     let file_name = t.inner().inner().ctx().to_cold().file_name().clone();
@@ -440,7 +439,9 @@ pub fn verso_doc_string_of_text(
         }
         return Ok(empty_result());
     }
-    let doc = TSyntax::mk(pt::back(s.stx_stack()));
+    let doc = TSyntax::mk(slean_parser::safe::entries::syntax_stack_back(
+        s.stx_stack(),
+    ));
     let blocks = slean_version::if_else_ge_4_36!({
         lean_calls::lean::doc_string::syntax::get_verso_blocks(&doc)
     } else {
@@ -581,7 +582,7 @@ pub fn verso_doc_string_from_string(
 fn check_not_imported(t: &mut TermM<'_>, decl_name: &lean_types::init::prelude::Name) -> R<()> {
     use slean_core::rt::CoreOps;
     let env = t.inner().inner().env();
-    if lean_calls::lean::environment::get_module_idx_for_q(&env, decl_name)
+    if slean_env::environment::get_module_idx_for_q(&env, decl_name)
         .get()
         .is_some()
     {
@@ -850,7 +851,7 @@ pub fn add_markdown_doc_string_term(
         return Ok(());
     }
     let env = t.inner().inner().env();
-    if lean_calls::lean::environment::get_module_idx_for_q(&env, &decl_name)
+    if slean_env::environment::get_module_idx_for_q(&env, &decl_name)
         .get()
         .is_some()
     {
@@ -954,7 +955,9 @@ pub fn add_verso_mod_doc_string_core_term(
     use slean_core::rt::CoreOps;
     let env = t.inner().inner().env();
     let main = slean_parser::safe::doc_extension::rest::get_main_module_doc(env.clone());
-    if !lean_calls::lean::data::persistent_array::is_empty(&main) {
+    if !slean_data::data::persistent_array::is_empty(::lean_obj::Value::cast_ref(
+        ::lean_obj::Value::as_obj(&main),
+    )) {
         let msg = slean_data::vocab::message_format::string_to_message_data_port(ls(
             "Can't add Verso-format module docs because there is already Markdown-format content present.",
         ));
@@ -1004,7 +1007,7 @@ pub fn remove_doc_string_core_term(
     use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
     use slean_core::rt::CoreOps;
     let env = t.inner().inner().env();
-    if lean_calls::lean::environment::get_module_idx_for_q(&env, &decl_name)
+    if slean_env::environment::get_module_idx_for_q(&env, &decl_name)
         .get()
         .is_some()
     {

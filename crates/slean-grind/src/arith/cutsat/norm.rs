@@ -8,7 +8,6 @@ use super::var::mk_var;
 use crate::handles::{Res, meta, sym};
 use lean_calls::lean::meta::int_inst_testers as int_inst;
 use lean_calls::lean::meta::sym::sym_m::share_common;
-use lean_calls::lean::meta::tactic::grind::types::grind_internalize;
 use lean_obj::Nat;
 use lean_types::Option as LOption;
 use lean_types::init::data::int::linear::Expr as LinExpr;
@@ -32,7 +31,12 @@ pub fn to_linear_expr(g: &mut GoalM<'_>, e: Expr, generation: Nat) -> Res<LinExp
     let to_var = |g: &mut GoalM<'_>, e: &Expr| -> Res<LinExpr> {
         let e = share_common(sym(g), e.clone())?;
         if !crate::goal_types::already_internalized(g, &e)? {
-            grind_internalize(g, e.clone(), generation.clone(), LOption::none())?;
+            crate::internalize::internalize_impl(
+                g,
+                e.clone(),
+                generation.clone(),
+                LOption::none(),
+            )?;
         }
         Ok(LinExpr::var(mk_var(g, e)?))
     };

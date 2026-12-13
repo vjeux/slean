@@ -54,7 +54,7 @@ fn expand_coe(m: &mut MetaM<'_>, e: Expr) -> R<(Expr, List<Name>)> {
 /// `recProjTarget e nm`: through projection functions (`(f a b c).fst.snd` gives `f`).
 fn rec_proj_target(m: &mut MetaM<'_>, e: &Expr, nm: Name) -> R<Name> {
     use lean_types::lean::proj_fns::ProjectionFunctionInfoApi as _;
-    let Some(info) = lc::proj_fns::environment_get_projection_fn_info_q(m.env(), nm.clone())
+    let Some(info) = slean_core::proj_fns::get_projection_fn_info_q(m.env(), nm.clone())
         .get()
         .cloned()
     else {

@@ -130,7 +130,7 @@ pub fn conjunctive_args_opt_env_q(
         }
     }
     let env = env?;
-    let info = lean_calls::lean::meta::r#match::matcher_info::get_matcher_info_core_q(
+    let info = slean_meta_match::match_::matcher_info::env_entries::get_matcher_info_core_q(
         env.clone(),
         c.clone(),
     );

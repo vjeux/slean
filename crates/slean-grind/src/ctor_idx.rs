@@ -8,7 +8,6 @@ use crate::handles::{Res, core, meta, panic_m, sym};
 use crate::meta_calls::infer_type;
 use crate::meta_calls::{mk_eq, mk_expected_prop_hint};
 use lean_calls::lean::meta::sym::sym_m::share_common;
-use lean_calls::lean::meta::tactic::grind::types::{grind_internalize, mk_eq_proof};
 use lean_obj::Nat;
 use lean_types::init::prelude::Name;
 use lean_types::lean::expr::{Expr, ExprView};
@@ -125,11 +124,11 @@ pub fn propagate_ctor_idx_up(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
         sym(g),
         slean_data::vocab::expr::mk_nat_lit(con_info.cidx().clone()),
     )?;
-    grind_internalize(g, e2.clone(), Nat::small(0), LOption::none())?;
+    crate::internalize::internalize_impl(g, e2.clone(), Nat::small(0), LOption::none())?;
     let ExprView::App { r#fn: e_fn, .. } = e.view() else {
         unreachable!("an application");
     };
-    let h = mk_eq_proof(g, a, a_node.self_().clone())?;
+    let h = crate::proof::mk_eq_proof(g, a, a_node.self_().clone())?;
     let h = slean_meta::app_builder::exports::mk_congr_arg(meta(g), e_fn.clone(), h)?;
     let eq = mk_eq(meta(g), e.clone(), e2.clone())?;
     crate::goal_types::push_eq(g, e, e2, mk_expected_prop_hint(h, eq))?;

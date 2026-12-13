@@ -409,7 +409,7 @@ pub fn with_logging_handler(
     inst6: lean_obj::Obj,
     ex: lean_obj::Obj,
 ) -> lean_obj::Obj {
-    lean_calls::lean::elab::util::log_exception_red_arg(inst1, inst2, inst4, inst5, inst6, ex)
+    crate::util::log_exception_red_arg(inst1, inst2, inst4, inst5, inst6, ex)
 }
 
 /// `withLogging x` without its erased monad (its `_redArg`): `try x catch ex => logException ex`.
@@ -447,7 +447,7 @@ pub fn throw_error_with_nested_errors_nested(
     inst_log: lean_obj::Obj,
     ex: lean_obj::Obj,
 ) -> lean_obj::Obj {
-    lean_calls::lean::elab::util::nested_exception_to_message_data_red_arg(inst_monad, inst_log, ex)
+    crate::util::nested_exception_to_message_data_red_arg(inst_monad, inst_log, ex)
 }
 
 /// `throwErrorWithNestedErrors`'s `throwError "{msg}, errors {toMessageList msgs}"` (its `_lam_1`).

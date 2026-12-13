@@ -8,7 +8,6 @@
 use crate::handles::{Res, core, meta, report_issue, sym};
 use crate::meta_calls::{infer_type, is_def_eq_d};
 use crate::meta_calls::{mk_eq, mk_expected_prop_hint};
-use lean_calls::lean::meta::tactic::grind::types::{grind_internalize, mk_eq_proof};
 use lean_obj::{LArray, LString, Nat};
 use lean_types::init::meta_types::TransparencyMode;
 use lean_types::init::prelude::Name;
@@ -69,8 +68,8 @@ fn propagate_inj_eqs(g: &mut GoalM<'_>, eqs: &Expr, proof: Expr, generation: &Na
     };
     let lhs = crate::simp::preprocess_light(g, lhs)?;
     let rhs = crate::simp::preprocess_light(g, rhs)?;
-    grind_internalize(g, lhs.clone(), generation.clone(), LOption::none())?;
-    grind_internalize(g, rhs.clone(), generation.clone(), LOption::none())?;
+    crate::internalize::internalize_impl(g, lhs.clone(), generation.clone(), LOption::none())?;
+    crate::internalize::internalize_impl(g, rhs.clone(), generation.clone(), LOption::none())?;
     if is_heq {
         let t = slean_meta::app_builder::exports::mk_heq(meta(g), lhs.clone(), rhs.clone())?;
         crate::goal_types::push_heq(g, lhs, rhs, mk_expected_prop_hint(proof, t))?;
@@ -139,7 +138,7 @@ fn propagate_ctor_homo(g: &mut GoalM<'_>, alpha: &Expr, a: &Expr, b: &Expr) -> R
             .to_small()
             .unwrap_or(0);
         let mut mask: Vec<LOption<Expr>> = vec![LOption::none(); n];
-        let h = mk_eq_proof(g, a.clone(), b.clone())?;
+        let h = crate::proof::mk_eq_proof(g, a.clone(), b.clone())?;
         let t = mk_eq(meta(g), a.clone(), b.clone())?;
         let hint = slean_meta::app_builder::exports::mk_expected_type_hint(meta(g), h, t)?;
         // `mask.set! (n-1) …`: out of bounds (n = 0) leaves the array unchanged.
@@ -164,7 +163,7 @@ fn propagate_ctor_homo(g: &mut GoalM<'_>, alpha: &Expr, a: &Expr, b: &Expr) -> R
         return Ok(());
     }
     let false_expr = slean_sym::sym_m::get_false_expr(sym(g))?;
-    let h = mk_eq_proof(g, a.clone(), b.clone())?;
+    let h = crate::proof::mk_eq_proof(g, a.clone(), b.clone())?;
     let p = slean_meta::app_builder::exports::mk_no_confusion(meta(g), false_expr, h)?;
     crate::types_misc::close_goal(g, p)?;
     Ok(())

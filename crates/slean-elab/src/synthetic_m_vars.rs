@@ -1166,7 +1166,7 @@ pub fn synthesize_synthetic_mvar(
                     m.inner_mut(),
                     lean_types::init::meta_types::TransparencyMode::Default,
                     |m| {
-                        let ty = lean_calls::lean::meta::basic::infer_type(m, e2)?;
+                        let ty = slean_meta::infer_type::exports::infer_type_imp(m, e2)?;
                         slean_meta::meta_basic::exports::is_expr_def_eq(m, ty, et2)
                     },
                 )?;
@@ -1360,7 +1360,8 @@ pub fn report_stuck_synthetic_mvar(
                     ),
                     None => lean_types::Option::none(),
                 };
-                let ety = lean_calls::lean::meta::basic::infer_type(m.inner_mut(), e.clone())?;
+                let ety =
+                    slean_meta::infer_type::exports::infer_type_imp(m.inner_mut(), e.clone())?;
                 crate::term::term_elab_m::throw_type_mismatch_error(
                     m.inner_mut(),
                     &header,
@@ -1640,7 +1641,8 @@ pub fn synthesize_using_default_prio_synthesize_using_default_instance(
             m.inner_mut(),
             default_instance.clone(),
         )?;
-        let cty = lean_calls::lean::meta::basic::infer_type(m.inner_mut(), candidate.clone())?;
+        let cty =
+            slean_meta::infer_type::exports::infer_type_imp(m.inner_mut(), candidate.clone())?;
         // `MetavarKind.natural` = 0.
         let tele = slean_meta::meta_telescope::exports::forall_meta_telescope_reducing(
             m.inner_mut(),
@@ -1656,8 +1658,9 @@ pub fn synthesize_using_default_prio_synthesize_using_default_instance(
             if !slean_core::rt::trace::is_tracing_enabled_for(m.inner().inner(), &cls) {
                 return Ok(());
             }
-            let mv_ty = lean_calls::lean::meta::basic::infer_type(m.inner_mut(), mv.clone())?;
-            let c_ty = lean_calls::lean::meta::basic::infer_type(m.inner_mut(), candidate.clone())?;
+            let mv_ty = slean_meta::infer_type::exports::infer_type_imp(m.inner_mut(), mv.clone())?;
+            let c_ty =
+                slean_meta::infer_type::exports::infer_type_imp(m.inner_mut(), candidate.clone())?;
             let text = |s: &str| {
                 slean_data::vocab::message_format::string_to_message_data_port(
                     lean_obj::LString::new(s),

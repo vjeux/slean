@@ -601,7 +601,7 @@ fn throw_text(inst_monad: &lean_obj::Obj, inst_err: &lean_obj::Obj, msg: LString
     let msg = slean_data::vocab::message::message_of_format(
         lean_types::init::data::format::basic::Format::text(msg),
     );
-    lean_calls::lean::exception::throw_error(
+    slean_env::exception::throw_error(
         lean_obj::Value::from_obj(inst_monad.clone()),
         lean_obj::Value::from_obj(inst_err.clone()),
         msg,
@@ -676,7 +676,7 @@ pub fn parse_quoted_str_lit_generic(
                     let msg = slean_data::vocab::message_format::string_to_message_data_port(
                         LString::new("Not a quoted string literal"),
                     );
-                    return lean_calls::lean::exception::throw_error_at(
+                    return slean_env::exception::throw_error_at(
                         Value::from_obj(c[0].clone()),
                         Value::from_obj(c[3].clone()),
                         raw,

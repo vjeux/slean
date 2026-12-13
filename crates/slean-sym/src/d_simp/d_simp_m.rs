@@ -170,13 +170,13 @@ pub fn with_local_decl_s<R>(
     use slean_meta::basic::MetaOps;
     let m = meta(d);
     let fvar_id = m.mk_fresh_fvar_id();
-    let lctx = lean_calls::lean::local_context::mk_local_decl(
+    let lctx = slean_data::vocab::local_context::mk_local_decl(
         m.lctx().clone(),
         fvar_id.clone(),
         n,
         ty.clone(),
-        bi as u8,
-        0,
+        lean_types::lean::expr::BinderInfo::from_repr(bi as u8),
+        lean_types::lean::local_context::LocalDeclKind::from_repr(0),
     );
     let ctx = m.ctx().clone().with_lctx(lctx);
     with_meta_ctx(d, &ctx, |d| with_new_fvar(d, fvar_id, ty, k))

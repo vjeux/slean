@@ -273,7 +273,7 @@ pub fn poly_to_int_module_expr(
 ) -> Res<lean_types::lean::expr::Expr> {
     let e = poly_denote_as_int_module_expr(m, p)?;
     let e = crate::simp::preprocess_light(m.inner_mut(), e)?;
-    lean_calls::lean::meta::tactic::grind::types::grind_internalize(
+    crate::internalize::internalize_impl(
         m.inner_mut(),
         e.clone(),
         generation,

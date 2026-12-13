@@ -666,7 +666,7 @@ pub fn ring_eq_cnstr_to_expr_proof(m: &mut LinearProofM<'_>, c2: &RingEqCnstr) -
             let l = mk_ring_expr_decl(m, &ra)?;
             let r = mk_ring_expr_decl(m, &rb)?;
             let p = mk_ring_poly_decl(m, c2.p())?;
-            let pf = lean_calls::lean::meta::tactic::grind::types::mk_eq_proof(goal(m), a, b)?;
+            let pf = crate::proof::mk_eq_proof(goal(m), a, b)?;
             Ok(app_n(hp, &[l, r, p, rfl_true(), pf]))
         }
         RingEqCnstrProofView::Symm { c } => {
@@ -844,11 +844,7 @@ fn of_nat_eq(m: &mut LinearProofM<'_>, id: &Nat, a: &Expr, b: &Expr) -> Res<Expr
         let ns = crate::arith::linear::of_nat_module::get_nat_struct(om)?;
         let ab = crate::arith::linear::of_nat_module::of_nat_module(om, a.clone())?;
         let bb = crate::arith::linear::of_nat_module::of_nat_module(om, b.clone())?;
-        let pf = lean_calls::lean::meta::tactic::grind::types::mk_eq_proof(
-            om.inner_mut(),
-            a.clone(),
-            b.clone(),
-        )?;
+        let pf = crate::proof::mk_eq_proof(om.inner_mut(), a.clone(), b.clone())?;
         Ok(app_n(
             Expr::r#const(OF_EQ.get().clone(), List::from_vec(vec![ns.u().clone()])),
             &[
@@ -1024,7 +1020,7 @@ fn ineq_core(m: &mut LinearProofM<'_>, c2: &IneqCnstr) -> Res<Expr> {
             let l = mk_expr_decl(m, &la)?;
             let r = mk_expr_decl(m, &lb)?;
             let p = mk_poly_decl(m, c2.p())?;
-            let pf = lean_calls::lean::meta::tactic::grind::types::mk_eq_proof(goal(m), a, b)?;
+            let pf = crate::proof::mk_eq_proof(goal(m), a, b)?;
             Ok(app_n(hp, &[l, r, p, rfl_true(), pf]))
         }
         IneqCnstrProofView::OfEqOfNat {
@@ -1214,7 +1210,7 @@ fn eq_core(m: &mut LinearProofM<'_>, c2: &EqCnstr) -> Res<Expr> {
             let l = mk_expr_decl(m, &lhs)?;
             let r = mk_expr_decl(m, &rhs)?;
             let p = mk_poly_decl(m, c2.p())?;
-            let pf = lean_calls::lean::meta::tactic::grind::types::mk_eq_proof(goal(m), a, b)?;
+            let pf = crate::proof::mk_eq_proof(goal(m), a, b)?;
             Ok(app_n(hp, &[l, r, p, rfl_true(), pf]))
         }
         EqCnstrProofView::CoreCommRing { .. } => {

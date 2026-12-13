@@ -26,7 +26,7 @@ pub fn is_non_const_fun(motive: &Expr) -> bool {
 
 /// `isType2Type motive`: its type is `Sort u → Sort v`.
 pub fn is_type2_type(m: &mut MetaM<'_>, motive: &Expr) -> R<bool> {
-    let ty = lean_calls::lean::meta::basic::infer_type(m, motive.clone())?;
+    let ty = slean_meta::infer_type::exports::infer_type_imp(m, motive.clone())?;
     Ok(match ty.view() {
         ExprView::ForallE {
             binder_type, body, ..
@@ -179,7 +179,7 @@ pub fn val_unknown(m: &mut MetaM<'_>, e: &Expr) -> R<bool> {
 
 /// `TopDownAnalyze.typeUnknown e` (private).
 pub fn type_unknown(m: &mut MetaM<'_>, e: &Expr) -> R<bool> {
-    let ty = lean_calls::lean::meta::basic::infer_type(m, e.clone())?;
+    let ty = slean_meta::infer_type::exports::infer_type_imp(m, e.clone())?;
     val_unknown(m, &ty)
 }
 
@@ -221,7 +221,7 @@ pub fn is_higher_order(m: &mut MetaM<'_>, ty: &Expr) -> R<bool> {
 /// `TopDownAnalyze.isFunLike e`: its type has at least one binder (after reduction).
 pub fn is_fun_like(m: &mut MetaM<'_>, e: &Expr) -> R<bool> {
     use slean_meta::basic::MetaOps;
-    let ty = lean_calls::lean::meta::basic::infer_type(m, e.clone())?;
+    let ty = slean_meta::infer_type::exports::infer_type_imp(m, e.clone())?;
     m.forall_telescope_reducing(ty, false, false, |_, xs, _| Ok(!xs.is_empty()))
 }
 

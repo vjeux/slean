@@ -701,7 +701,7 @@ pub fn eval_list_expr(m: &mut MetaM<'_>, ev: &Obj, e: &Expr, did_whnf: bool) -> 
             super::basic::imports::throw_error_meta(m, msg)?;
             unreachable!("throwError returned");
         }
-        e = lean_calls::lean::meta::basic::whnf(m, e)?;
+        e = slean_meta::whnf::exports::whnf_imp(m, e)?;
         did_whnf = true;
     }
 }

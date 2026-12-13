@@ -8,7 +8,7 @@
 //! export!.
 
 use super::ring_m::{get_prime, modify_with};
-use super::types::{CompatCommSemiringState as SemiringState, state_get_semiring as get_semiring};
+use super::types::CompatCommSemiringState as SemiringState;
 use crate::handles::{Res, report_issue, sym, throw_error};
 use lean_containers::PersistentHashMapExt;
 use lean_obj::{Nat, Value};
@@ -195,7 +195,7 @@ fn denote_as_ring_expr_go(
                 crate::handles::sym(m.inner_mut()),
                 Expr::app(to_q, v),
             )?;
-            lean_calls::lean::meta::tactic::grind::types::grind_internalize(
+            crate::internalize::internalize_impl(
                 m.inner_mut(),
                 e.clone(),
                 gen_.clone(),

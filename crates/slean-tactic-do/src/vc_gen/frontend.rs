@@ -586,7 +586,7 @@ pub fn with_pattern_elab(
         let ctx = m.ctx().clone().with_ignore_tc_failures(true);
         let k2 = k.clone();
         m.with_ctx(&ctx, |m| {
-            lean_calls::lean::elab::term::term_elab_m::without_err_to_sorry_imp::<lean_obj::Obj>(
+            slean_elab::term::term_elab_m::without_err_to_sorry_imp(
                 m,
                 lean_obj::Value::into_obj(k2),
             )

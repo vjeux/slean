@@ -75,7 +75,7 @@ pub fn eval_expr_core(
             });
         }
         let fresh = slean_env::core_m_ops::mk_fresh_user_name(m.core_mut(), N_TMP.get().clone())?;
-        let name = lc::modifiers::mk_private_name(&m.env(), fresh);
+        let name = slean_core::modifiers::mk_private_name(&m.env(), fresh);
         let value = m.instantiate_mvars(value.clone());
         let us: Vec<Name> = {
             use lean_types::lean::util::collect_level_params::StateApi as _;
@@ -107,7 +107,7 @@ pub fn eval_expr_core(
         let n = name.clone();
         crate::imports::meta_modify_env(m, |env| lc::compiler::meta_attr::mark_meta(env, n));
         let checked = m.env().checked().clone();
-        lc::core_m::trace_block::<Obj>(
+        slean_env::core_m_ops::trace_block(
             m.core_mut(),
             LString::new("compiler env"),
             Value::from_obj(checked.into_obj()),

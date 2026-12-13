@@ -226,7 +226,7 @@ pub fn process_id(m: &mut M<'_>, stx: Syntax) -> R<Syntax> {
             match info.get().map(|i| i.view()) {
                 Some(ConstantInfoView::CtorInfo { .. }) => process_ctor(m, stx),
                 Some(_) => {
-                    if lean_calls::lean::meta::r#match::match_pattern_attr::has_match_pattern_attribute(
+                    if slean_meta_match::match_::match_pattern_attr::exports::has_match_pattern_attribute(
                         env,
                         decl_name.clone(),
                     ) {
@@ -367,7 +367,7 @@ pub fn process_ctor_app_core(
         }
         _ => {
             let env = m.inner().inner().inner().with_state(|s| s.env().clone());
-            if lean_calls::lean::meta::r#match::match_pattern_attr::has_match_pattern_attribute(
+            if slean_meta_match::match_::match_pattern_attr::exports::has_match_pattern_attribute(
                 env, f_name,
             ) {
                 let ctx = mk(LOption::none());
@@ -686,7 +686,7 @@ fn collect_core(m: &mut M<'_>, stx: Syntax) -> R<Syntax> {
             use slean_core::rt::CoreOps;
             m.inner().inner().inner().env()
         };
-        if !lean_calls::lean::meta::r#match::match_pattern_attr::has_match_pattern_attribute(
+        if !slean_meta_match::match_::match_pattern_attr::exports::has_match_pattern_attribute(
             env, f_name,
         ) {
             return throw_ctor_expected_t(m, LOption::none());
@@ -1080,7 +1080,7 @@ pub(crate) fn throw_ctor_expected_t<T>(m: &mut M<'_>, ident: LOption<Syntax>) ->
             return;
         }
         if slean_env::environment::is_constructor(env.clone(), c.clone())
-            || lean_calls::lean::meta::r#match::match_pattern_attr::has_match_pattern_attribute(
+            || slean_meta_match::match_::match_pattern_attr::exports::has_match_pattern_attribute(
                 env.clone(),
                 c.clone(),
             )

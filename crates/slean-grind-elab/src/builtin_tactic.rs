@@ -1832,7 +1832,7 @@ pub fn eval_nested_tactic(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
                                 Syntax::from_obj(caps[0].clone()),
                                 Syntax::from_obj(caps[1].clone()),
                             );
-                            lean_calls::lean::elab::tactic::basic::with_tactic_info_context::<Obj>(
+                            slean_tactic::elab::tactic::basic::exports::with_tactic_info_context(
                                 tac,
                                 mk_null_node(vec![tk, arr]),
                                 k.into_obj(),

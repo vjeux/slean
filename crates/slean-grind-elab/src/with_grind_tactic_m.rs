@@ -76,7 +76,7 @@ pub fn with_grind_tactic_m(
         })();
         r.map_err(|e| e.into_obj())
     });
-    lean_calls::lean::elab::command::lift_term_elab_m::<Obj>(c, x.into_obj())
+    slean_elab::command::lift_term_elab_m(c, x.into_obj())
 }
 
 /// The export of `withGrindTacticM`: `k` is the Lean closure.

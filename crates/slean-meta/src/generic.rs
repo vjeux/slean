@@ -2175,7 +2175,7 @@ pub fn instances_erase(
             slean_data::vocab::message_format::of_const_name_port(decl_name, false),
             "` does not have [instance] attribute"
         );
-        lean_calls::lean::exception::throw_error::<Obj>(monad.clone(), err, msg)
+        slean_env::exception::throw_error(monad.clone(), err, msg)
     };
     let cont = Closure::from_fn_with(
         vec![monad.clone().into_obj(), erased.into_obj()],

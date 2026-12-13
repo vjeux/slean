@@ -113,7 +113,7 @@ pub fn register_builtin_cbv_simproc(
     }
     let r = builtin_decls_ref();
     if HashMap::<Name, Keys>::cast_ref(r.get().keys().as_obj()).contains(decl_name) {
-        let user = lean_calls::lean::private_name::private_to_user_name(decl_name.clone());
+        let user = slean_core::private_name::private_to_user_name(decl_name.clone());
         return crate::helpers::io_user_error(&format!(
             "Invalid builtin cbv simproc declaration `{}`: It has already been declared",
             crate::helpers::name_to_string(&user)
@@ -347,7 +347,7 @@ pub fn add_cbv_simproc_builtin_attr_core(
 ) -> Result<(), IoError> {
     let decls = builtin_decls_ref().get();
     let Some(keys) = decls.keys().get(decl_name).cloned() else {
-        let user = lean_calls::lean::private_name::private_to_user_name(decl_name.clone());
+        let user = slean_core::private_name::private_to_user_name(decl_name.clone());
         return crate::helpers::io_user_error(&format!(
             "Invalid `[builtin_cbv_simproc]` attribute: `{}` is not a builtin cbv simproc",
             crate::helpers::name_to_string(&user)
@@ -429,7 +429,7 @@ pub fn cbv_simproc_dispatch(
         if erased.contains(&decl_name) {
             continue;
         }
-        let simproc_name = lean_calls::lean::private_name::private_to_user_name(decl_name);
+        let simproc_name = slean_core::private_name::private_to_user_name(decl_name);
         let simproc_name = lean_calls::init::meta::defs::replace_prefix(
             simproc_name,
             PREFIX_SYM_SIMP.get(),
@@ -501,7 +501,7 @@ fn get_cbv_simproc_from_decl(
     }
     crate::helpers::io_user_error(&format!(
         "Cbv simproc `{}` has an unexpected type: Expected `Simproc`, but found `{}`",
-        crate::helpers::name_to_string(&lean_calls::lean::private_name::private_to_user_name(
+        crate::helpers::name_to_string(&slean_core::private_name::private_to_user_name(
             decl_name.clone()
         )),
         slean_leanobj::print::dbg_to_string(&ty).as_str()

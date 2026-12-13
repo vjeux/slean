@@ -63,7 +63,7 @@ fn get_major_pos_if_aux_recursor_q(
     if major_pos.is_some() {
         return Ok(major_pos);
     }
-    if !lc::aux_recursor::is_aux_recursor(m.env(), decl_name.clone()) {
+    if !slean_core::aux_recursor::is_aux_recursor(m.env(), decl_name.clone()) {
         return Ok(None);
     }
     let NameView::Str { pre: p, str: s } = decl_name.view() else {

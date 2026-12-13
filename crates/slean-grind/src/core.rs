@@ -19,7 +19,6 @@ use crate::types_solvers::{
     pending_solver_propagations_propagate as propagate_pending, solvers_internalize,
     solvers_merge_terms, solvers_new_diseq, solvers_new_eq,
 };
-use lean_calls::lean::meta::tactic::grind::types::{grind_internalize, mk_eq_proof};
 use lean_containers::key::KeyOps;
 use lean_containers::{PersistentArrayExt, PersistentHashMapExt};
 use lean_obj::{LArray, LString, Nat, Obj, Value};
@@ -234,7 +233,7 @@ pub fn close_goal_with_true_eq_false(g: &mut GoalM<'_>) -> Res<()> {
 /// `closeGoalWithValuesEq lhs rhs` (private): distinct values decided different.
 pub fn close_goal_with_values_eq(g: &mut GoalM<'_>, lhs: Expr, rhs: Expr) -> Res<()> {
     let p = mk_eq(meta(g), lhs.clone(), rhs.clone())?;
-    let hp = mk_eq_proof(g, lhs, rhs)?;
+    let hp = crate::proof::mk_eq_proof(g, lhs, rhs)?;
     let d = slean_meta::app_builder::exports::mk_decide(meta(g), p.clone())?;
     let d_inst = match d.view() {
         ExprView::App { arg, .. } => arg.clone(),
@@ -699,19 +698,19 @@ pub fn add_new_eq(
 ) -> Res<()> {
     let eq = mk_eq(meta(g), lhs.clone(), rhs.clone())?;
     store_fact(g, eq.clone());
-    grind_internalize(
+    crate::internalize::internalize_impl(
         g,
         lhs.clone(),
         generation.clone(),
         LOption::some(eq.clone()),
     )?;
-    grind_internalize(g, rhs.clone(), generation, LOption::some(eq))?;
+    crate::internalize::internalize_impl(g, rhs.clone(), generation, LOption::some(eq))?;
     add_eq_core(g, lhs, rhs, proof, false)
 }
 
 /// `addFactStep.goFact p isNeg`: a proposition equated with `True` or `False`.
 fn go_fact(g: &mut GoalM<'_>, p: Expr, is_neg: bool, proof: &Expr, generation: &Nat) -> Res<()> {
-    grind_internalize(g, p.clone(), generation.clone(), LOption::none())?;
+    crate::internalize::internalize_impl(g, p.clone(), generation.clone(), LOption::none())?;
     if is_neg {
         let f = slean_sym::sym_m::get_false_expr(sym(g))?;
         let h = slean_meta::app_builder::exports::mk_eq_false(meta(g), proof.clone())?;
@@ -764,13 +763,23 @@ fn go_eq(
     generation: &Nat,
 ) -> Res<()> {
     if is_neg {
-        grind_internalize(g, p.clone(), generation.clone(), LOption::none())?;
+        crate::internalize::internalize_impl(g, p.clone(), generation.clone(), LOption::none())?;
         let f = slean_sym::sym_m::get_false_expr(sym(g))?;
         let h = slean_meta::app_builder::exports::mk_eq_false(meta(g), proof.clone())?;
         return add_eq_core(g, p, f, h, false);
     }
-    grind_internalize(g, lhs.clone(), generation.clone(), LOption::some(p.clone()))?;
-    grind_internalize(g, rhs.clone(), generation.clone(), LOption::some(p.clone()))?;
+    crate::internalize::internalize_impl(
+        g,
+        lhs.clone(),
+        generation.clone(),
+        LOption::some(p.clone()),
+    )?;
+    crate::internalize::internalize_impl(
+        g,
+        rhs.clone(),
+        generation.clone(),
+        LOption::some(p.clone()),
+    )?;
     solvers_internalize(g, p, LOption::none())?;
     add_eq_core(g, lhs, rhs, proof.clone(), is_heq)
 }
@@ -998,7 +1007,7 @@ pub fn propagate_beta(g: &mut GoalM<'_>, lams: &LArray<Expr>, fns: &LArray<Expr>
                 };
                 let (f1, a1) = (r#fn.clone(), arg.clone());
                 let generation = crate::goal_types::get_generation(g, &parent)?;
-                grind_internalize(g, curr.clone(), generation, LOption::none())?;
+                crate::internalize::internalize_impl(g, curr.clone(), generation, LOption::none())?;
                 args.push(a1);
                 curr = f1;
             }
@@ -1084,7 +1093,7 @@ pub fn propagate_unit_const_funs(
         let val = crate::simp::preprocess_light(g, dv)?;
         let lhs = slean_leanobj::instantiate::instantiate1(&b1, &val);
         let rhs = slean_leanobj::instantiate::instantiate1(&b2, &val);
-        let h = mk_eq_proof(g, l1[0].clone(), l2[0].clone())?;
+        let h = crate::proof::mk_eq_proof(g, l1[0].clone(), l2[0].clone())?;
         let cf = slean_meta::app_builder::exports::mk_congr_fun(meta(g), h, val)?;
         let eq = mk_eq(meta(g), lhs, rhs)?;
         let p = crate::meta_calls::mk_expected_prop_hint(cf, eq);

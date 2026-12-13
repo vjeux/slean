@@ -158,7 +158,7 @@ fn lift_term(
         0,
         move |m, caps, _| x(m, caps).map(|()| Obj::boxed(0)).map_err(|e| e.into_obj()),
     );
-    lean_calls::lean::elab::command::lift_term_elab_m::<Obj>(c, k.into_obj()).map(drop)
+    slean_elab::command::lift_term_elab_m(c, k.into_obj()).map(drop)
 }
 
 /// `modifyEnv f` at `TermElabM`.
@@ -588,7 +588,7 @@ pub fn get_theorems(
     in_module: bool,
 ) -> Res<lean_types::List<Name>> {
     use lean_containers::TreeSetExt;
-    use lean_types::lean::environment::EnvironmentHeaderApi;
+
     use lean_types::lean::meta::tactic::grind::theorems::OriginView;
     use slean_core::rt::core_m::CoreOps;
     let skip = ext_get_state(
@@ -607,7 +607,9 @@ pub fn get_theorems(
         .get()
         .clone();
     let thms = slean_grind::e_match_theorem::extension_get_e_match_theorems(c, &ext)?;
-    let origins = lean_calls::lean::meta::tactic::grind::theorems::get_origins(&thms);
+    let origins = slean_grind::theorems::get_origins(::lean_obj::Value::cast_ref(
+        ::lean_obj::Value::as_obj(&thms),
+    ));
     let env = c.env();
     let suffixes: Vec<Name> = skip_suffixes.foldl(Vec::new(), |mut acc, n| {
         acc.push(n.clone());

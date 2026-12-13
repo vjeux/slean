@@ -634,7 +634,7 @@ pub fn mk_import_text(ctx: &ContextInfo, module: &Name) -> String {
         let env = ctx.to_command_context_info().env().clone();
         if slean_compiler_ir::compiler::meta_attr::is_marked_meta(env, parent_decl.clone()) {
             text = format!("meta {text}");
-            if !lean_calls::lean::private_name::is_private_name(parent_decl) {
+            if !slean_core::private_name::is_private_name(parent_decl) {
                 text = format!("public {text}");
             }
         } else if ctx.to_command_context_info().env().is_exporting() {

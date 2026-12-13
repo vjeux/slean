@@ -1663,7 +1663,7 @@ impl<T> RecApps<'_, T> {
                     return self.process_app(m, param, e);
                 };
                 let refined =
-                    lean_calls::lean::meta::r#match::matcher_app::transform::refine_through_q(
+                    slean_meta_match::match_::matcher_app::transform::exports::refine_through_q(
                         m,
                         matcher_app.clone(),
                         param.clone(),
@@ -1675,12 +1675,13 @@ impl<T> RecApps<'_, T> {
                     self.r#loop(m, param, d)?;
                 }
                 let alts: Vec<Expr> = matcher_app.alts().iter().cloned().collect();
-                let nums: Vec<Nat> = lean_calls::lean::meta::r#match::matcher_info::alt_num_params(
-                    matcher_app.to_matcher_info().clone(),
-                )
-                .iter()
-                .cloned()
-                .collect();
+                let nums: Vec<Nat> =
+                    slean_meta_match::match_::matcher_info::exports::alt_num_params(
+                        matcher_app.to_matcher_info().clone(),
+                    )
+                    .iter()
+                    .cloned()
+                    .collect();
                 let aps: Vec<Expr> = alt_params.iter().cloned().collect();
                 for ((alt, num), alt_param) in alts.iter().zip(nums.iter()).zip(aps.iter()) {
                     let num_u = num.to_u64().unwrap_or(u64::MAX) as usize;

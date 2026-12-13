@@ -22,7 +22,6 @@ use super::semiring_m::{get_comm_semiring, get_semiring_state};
 use super::types::{poly_derivation_p, semiring_m_run};
 use crate::handles::{Res, meta, panic_m, throw_error};
 use crate::var_rename::{found_vars_to_array, mk_var_rename};
-use lean_calls::lean::meta::tactic::grind::types::mk_eq_proof;
 use lean_containers::key::Instances;
 use lean_containers::{HashMapExt, HashSetExt, PersistentArrayExt};
 use lean_obj::monad::{MonadHandle, ReaderLayer, StateLayer};
@@ -467,7 +466,7 @@ fn to_expr_proof_core(pm: &mut PM<'_>, c: EqCnstr) -> Res<Expr> {
             let x1 = mk_expr_decl(pm, ra.clone())?;
             let x2 = mk_expr_decl(pm, rb.clone())?;
             let x3 = mk_poly_decl(pm, c.p().clone())?;
-            let x5 = mk_eq_proof(goal_of(pm), a.clone(), b.clone())?;
+            let x5 = crate::proof::mk_eq_proof(goal_of(pm), a.clone(), b.clone())?;
             Ok(apps(h, [x1, x2, x3, refl_true(), x5]))
         }
         EqCnstrProofView::CoreS {
@@ -481,7 +480,7 @@ fn to_expr_proof_core(pm: &mut PM<'_>, c: EqCnstr) -> Res<Expr> {
             let h1 = mk_semiring_prefix(pm, OF_EQ.get().clone())?;
             let y1 = mk_s_expr_decl(pm, sa.clone())?;
             let y2 = mk_s_expr_decl(pm, sb.clone())?;
-            let y3 = mk_eq_proof(goal_of(pm), a.clone(), b.clone())?;
+            let y3 = crate::proof::mk_eq_proof(goal_of(pm), a.clone(), b.clone())?;
             let h1 = apps(h1, [y1, y2, y3]);
             let h = mk_step_prefix(pm, CORE.get().clone(), CORE_C.get().clone())?;
             let x1 = mk_expr_decl(pm, ra.clone())?;

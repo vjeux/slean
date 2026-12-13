@@ -1039,7 +1039,7 @@ pub fn preprocess_pattern(m: &mut MetaM<'_>, pat: Expr, normalize_pattern: bool)
     let pat = slean_sym::sym_m::entry_unfold_reducible(m, pat)?;
     let pat = if normalize_pattern {
         let cfg = crate::e_match_theorem::norm_config();
-        let n = lean_calls::lean::meta::tactic::grind::util::normalize(m, pat, cfg)?;
+        let n = crate::normalizer::normalize_imp(m, pat, cfg)?;
         slean_sym::eta::eta_reduce_all(m.inner_mut(), n)?
     } else {
         pat

@@ -435,8 +435,7 @@ pub fn get_proj_fn_info_for_field_q(
     let Some(proj) = get_proj_fn_for_field_q(env.clone(), s, f).get().cloned() else {
         return LOption::none();
     };
-    match lean_calls::lean::proj_fns::environment_get_projection_fn_info_q(env, proj.clone()).get()
-    {
+    match slean_core::proj_fns::get_projection_fn_info_q(env, proj.clone()).get() {
         Some(info) => LOption::some(lean_types::Prod::new(proj, info.clone())),
         None => LOption::none(),
     }

@@ -210,10 +210,7 @@ fn compute_imported_relevant_constants(
         .into_iter()
         .filter(|n| {
             !super::basic::is_denied_premise(env.clone(), n.clone(), false)
-                && lean_calls::lean::original_const_kind::was_originally_theorem(
-                    env.clone(),
-                    n.clone(),
-                )
+                && slean_core::original_const_kind::was_originally_theorem(env.clone(), n.clone())
         })
         .collect();
     let cancel_tk = c.ctx().to_cold().cancel_tk_q().clone();

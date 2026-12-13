@@ -8,7 +8,6 @@
 
 use crate::handles::{Res, get_goal, meta, sym, trace};
 use lean_calls::lean::meta::sym::sym_m::share_common;
-use lean_calls::lean::meta::tactic::grind::types::grind_internalize;
 use lean_containers::PersistentHashMapExt;
 use lean_containers::key::KeyOps;
 use lean_obj::{Nat, Obj, Value};
@@ -130,7 +129,7 @@ pub fn mk_inj_eq(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     };
     let inv_app = Expr::app(inv, e.clone());
     let generation = crate::goal_types::get_generation(g, &e)?;
-    grind_internalize(g, inv_app.clone(), generation, LOption::none())?;
+    crate::internalize::internalize_impl(g, inv_app.clone(), generation, LOption::none())?;
     let (i2, a2) = (inv_app.clone(), a.clone());
     trace(g, CLS_INJ.get(), |_| Ok(m!(i2.clone(), ", ", a2.clone())))?;
     crate::goal_types::push_eq(g, inv_app, a.clone(), Expr::app(heq, a))?;
@@ -211,7 +210,7 @@ pub fn propagate_inj(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     } else {
         let f2 = crate::simp::preprocess_light(g, f2)?;
         let generation = crate::goal_types::get_generation(g, &e)?;
-        grind_internalize(g, f2.clone(), generation, LOption::none())?;
+        crate::internalize::internalize_impl(g, f2.clone(), generation, LOption::none())?;
         f2
     };
     let h = crate::goal_types::mk_eq_true_proof(g, e.clone())?;
@@ -245,7 +244,7 @@ fn push_char_eq(g: &mut GoalM<'_>, e: Expr, ty: Expr, fc: Expr, n: Expr, h1: Exp
         [ty, e.clone(), fc, n.clone(), h1, refl],
     );
     let generation = crate::goal_types::get_generation(g, &e)?;
-    grind_internalize(g, n.clone(), generation, LOption::some(e.clone()))?;
+    crate::internalize::internalize_impl(g, n.clone(), generation, LOption::some(e.clone()))?;
     crate::goal_types::push_eq(g, e, n, h)?;
     Ok(())
 }

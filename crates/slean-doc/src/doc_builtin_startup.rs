@@ -52,9 +52,7 @@ fn name_cmp(a: &Name, b: &Name) -> std::cmp::Ordering {
 /// `asyncMode := .mainOnly`).
 pub fn init_fn_handler_ext() -> Result<Obj, IoError> {
     use lean_types::OptionApi as _;
-    use lean_types::lean::env_extension::{
-        SimplePersistentEnvExtensionDescr, SimplePersistentEnvExtensionDescrApi as _,
-    };
+
     use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
     let descr = lean_types::compat::simple_persistent_env_ext_descr_mk::<Obj, Obj>(
         sh(slean_core::rt::names::name(&[
@@ -72,7 +70,7 @@ pub fn init_fn_handler_ext() -> Result<Obj, IoError> {
         false,
     );
     let inhabited = lean_types::init::prelude::Inhabited::<Obj>::from_obj(Obj::boxed(1));
-    lean_calls::lean::env_extension::register_simple_persistent_env_extension(&inhabited, sh(descr))
+    slean_env::env_extension::register_simple_persistent_env_extension(&inhabited, sh(descr))
         .map(lean_obj::Value::into_obj)
 }
 

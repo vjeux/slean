@@ -99,33 +99,37 @@ fn import_of(module: Name) -> Import {
 /// into the environment of its imports.
 pub fn replay_from_imports(module: Name) -> Result<(), IoError> {
     let m_file = lean_calls::lean::util::path::find_o_lean(module.clone())?;
-    let parts = if !lean_calls::init::system::io::path_exists(&m_file)
-        && !slean_db::native::olean_only()
-    {
-        // spec 038 FR3: a module held natively (its directory's store, its own `.slean`) has no
-        // `.olean`: its parts are read as `lean`'s imports read them (the same error when it is
-        // not held at all).
-        slean_env::module_data::read_module_data_parts_of_mod(module.clone())?
-    } else {
-        if !lean_calls::init::system::io::path_exists(&m_file) {
-            return Err(user_error(format!(
-                "object file '{}' of module {} does not exist",
-                path_str(&m_file),
-                name_str(&module)
-            )));
-        }
-        let mut fnames = vec![m_file.clone()];
-        let s_file = lean_calls::lean::environment::adjust_file_name(m_file.clone(), OLEAN_SERVER);
-        if lean_calls::init::system::io::path_exists(&s_file) {
-            fnames.push(s_file);
-            let p_file =
-                lean_calls::lean::environment::adjust_file_name(m_file.clone(), OLEAN_PRIVATE);
-            if lean_calls::init::system::io::path_exists(&p_file) {
-                fnames.push(p_file);
+    let parts =
+        if !lean_calls::init::system::io::path_exists(&m_file) && !slean_db::native::olean_only() {
+            // spec 038 FR3: a module held natively (its directory's store, its own `.slean`) has no
+            // `.olean`: its parts are read as `lean`'s imports read them (the same error when it is
+            // not held at all).
+            slean_env::module_data::read_module_data_parts_of_mod(module.clone())?
+        } else {
+            if !lean_calls::init::system::io::path_exists(&m_file) {
+                return Err(user_error(format!(
+                    "object file '{}' of module {} does not exist",
+                    path_str(&m_file),
+                    name_str(&module)
+                )));
             }
-        }
-        lean_calls::lean::environment::read_module_data_parts(&LArray::from_vec(fnames))?
-    };
+            let mut fnames = vec![m_file.clone()];
+            let s_file = slean_env::module_data::adjust_file_name(
+                m_file.clone(),
+                lean_types::lean::environment::OLeanLevel::from_repr(OLEAN_SERVER),
+            );
+            if lean_calls::init::system::io::path_exists(&s_file) {
+                fnames.push(s_file);
+                let p_file = slean_env::module_data::adjust_file_name(
+                    m_file.clone(),
+                    lean_types::lean::environment::OLeanLevel::from_repr(OLEAN_PRIVATE),
+                );
+                if lean_calls::init::system::io::path_exists(&p_file) {
+                    fnames.push(p_file);
+                }
+            }
+            slean_env::module_data::read_module_data_parts(&LArray::from_vec(fnames))?
+        };
     let parts: Vec<_> = parts.iter().cloned().collect();
     let Some(first) = parts.first() else {
         return Err(user_error("failed to read module data".to_string()));
@@ -134,23 +138,23 @@ pub fn replay_from_imports(module: Name) -> Result<(), IoError> {
     let imports = module_data.imports().clone();
     // `importModulesCore mod.imports |>.run`: from an empty `ImportState`.
     let state = lean_calls::init::system::st::prim_mk_ref::<Obj, ImportState>(empty_import_state());
-    lean_calls::lean::environment::import_modules_core(
+    slean_env::module_data::import_modules_core(
         &imports,
-        OLEAN_PRIVATE,
+        lean_types::lean::environment::OLeanLevel::from_repr(OLEAN_PRIVATE),
         empty_name_map(),
         false,
         false,
         &state,
     )?;
     let s = lean_calls::init::system::st::r_ref_get_(&state);
-    let env = lean_calls::lean::environment::finalize_import(
+    let env = slean_env::module_data::finalize_import(
         &s,
         imports,
         empty_options(),
         0,
         false,
         false,
-        OLEAN_PRIVATE,
+        lean_types::lean::environment::OLeanLevel::from_repr(OLEAN_PRIVATE),
         true,
         false,
     )?;
@@ -159,7 +163,7 @@ pub fn replay_from_imports(module: Name) -> Result<(), IoError> {
     for (name, ci) in last.const_names().iter().zip(last.constants().iter()) {
         new_constants = new_constants.insert(name.clone(), ci.clone());
     }
-    let kenv = lean_calls::lean::environment::to_kernel_env(env.clone());
+    let kenv = slean_env::environment::to_kernel_env(env.clone());
     kernel_replay(new_constants, kenv)?;
     // spec 017 FR9: Lean's IR decs these before the call; their headers live in the regions
     // freed next (the module's own parts, the import state).
@@ -167,7 +171,7 @@ pub fn replay_from_imports(module: Name) -> Result<(), IoError> {
     drop(module_data);
     drop(s);
     drop(state);
-    lean_calls::lean::environment::free_regions(env)?;
+    slean_env::free_regions::free_regions(env)?;
     Ok(())
 }
 
@@ -194,28 +198,28 @@ fn empty_options() -> lean_types::lean::data::options::Options {
 /// `replayFromFresh module`: every constant of the module's environment replayed into an empty
 /// one (`withImportModules #[{module}] {}`).
 pub fn replay_from_fresh(module: Name) -> Result<(), IoError> {
-    let env = lean_calls::lean::environment::import_modules(
+    let env = slean_env::module_data::import_modules(
         LArray::from_vec(vec![import_of(module)]),
         empty_options(),
         0,
         LArray::from_vec(Vec::new()),
         false,
         false,
-        OLEAN_PRIVATE,
+        lean_types::lean::environment::OLeanLevel::from_repr(OLEAN_PRIVATE),
         empty_name_map(),
     )?;
     // `try act env finally env.freeRegions`.
     let r = (|| -> Result<(), IoError> {
-        let empty = lean_calls::lean::environment::mk_empty_environment(0)?;
-        let constants = lean_calls::lean::environment::constants(env.clone());
+        let empty = slean_env::environment::mk_empty_environment(0)?;
+        let constants = slean_env::environment::constants(env.clone());
         let map1: HashMap<Name, ConstantInfo> = {
             use lean_types::lean::data::s_map::SMapApi;
             constants.map1().clone()
         };
-        kernel_replay(map1, lean_calls::lean::environment::to_kernel_env(empty))?;
+        kernel_replay(map1, slean_env::environment::to_kernel_env(empty))?;
         Ok(())
     })();
-    lean_calls::lean::environment::free_regions(env)?;
+    slean_env::free_regions::free_regions(env)?;
     r
 }
 
@@ -252,8 +256,8 @@ pub fn check_export(args: &[String], silent: bool) -> Result<u32, IoError> {
     // reference resolved only against the compiled LeanExport object)
     let export_env =
         slean_leanexport::parse::parse_stream(lean_calls::init::system::io::of_handle(handle))?;
-    let env = lean_calls::lean::environment::mk_empty_environment(0)?;
-    let mut kernel_env = lean_calls::lean::environment::to_kernel_env(env);
+    let env = slean_env::environment::mk_empty_environment(0)?;
+    let mut kernel_env = slean_env::environment::to_kernel_env(env);
     let orig_const_map: HashMap<Name, ConstantInfo> = {
         use lean_types::lean_export::parse::ExportedEnvApi;
         export_env.const_map().clone()

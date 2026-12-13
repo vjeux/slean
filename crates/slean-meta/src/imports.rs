@@ -125,7 +125,14 @@ pub fn local_context_mk_local_decl(
     bi: BinderInfo,
     kind: u8,
 ) -> LocalContext {
-    lc::local_context::mk_local_decl(lctx, id, user_name, ty, bi as u8, kind)
+    slean_data::vocab::local_context::mk_local_decl(
+        lctx,
+        id,
+        user_name,
+        ty,
+        lean_types::lean::expr::BinderInfo::from_repr(bi as u8),
+        lean_types::lean::local_context::LocalDeclKind::from_repr(kind),
+    )
 }
 
 /// `Lean.LocalContext.mkLetDecl lctx fvarId userName type value nondep kind`.

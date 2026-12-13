@@ -72,7 +72,14 @@ pub(crate) fn local_decl_ctx(
     kind: u8,
 ) -> R<(MetaContext, Expr)> {
     binder_ctx(m, |m, k| {
-        lean_calls::lean::meta::basic::with_local_decl_imp::<Obj>(m, n, bi, ty, k, kind)
+        slean_meta::scoped::exports::with_local_decl_imp(
+            m,
+            n,
+            lean_types::lean::expr::BinderInfo::from_repr(bi),
+            ty,
+            k,
+            lean_types::lean::local_context::LocalDeclKind::from_repr(kind),
+        )
     })
 }
 
@@ -85,14 +92,14 @@ pub(crate) fn whnf_all(m: &mut MetaM<'_>, e: Expr) -> R<Expr> {
     if slean_meta::basic_state::exports::context_config(&ctx).transparency()
         == TransparencyMode::All
     {
-        return lean_calls::lean::meta::basic::whnf(m, e);
+        return slean_meta::whnf::exports::whnf_imp(m, e);
     }
     let keyed = slean_meta::basic_state::exports::config_with_key_set_transparency(
         TransparencyMode::All,
         ctx.keyed_config().clone(),
     );
     let ctx = MetaContextApi::with_keyed_config(ctx, keyed);
-    m.with_ctx(&ctx, move |m| lean_calls::lean::meta::basic::whnf(m, e))
+    m.with_ctx(&ctx, move |m| slean_meta::whnf::exports::whnf_imp(m, e))
 }
 
 /// The Meta context, free variables and body a compiled telescope gives its continuation: `run`
@@ -149,8 +156,7 @@ pub(crate) fn with_decl_name<T: Value>(
         crate::scoped::scoped_monadic_fn::<lean_types::monad::TermFamily>(0, move |m, _| {
             x(m).map(|v| v.into_obj()).map_err(|e| e.into_obj())
         });
-    let r =
-        lean_calls::lean::elab::term::term_elab_m::with_decl_name::<Obj>(m, name, k.into_obj())?;
+    let r = crate::term::term_elab_m::with_decl_name(m, name, k.into_obj())?;
     Ok(T::from_obj(r))
 }
 
@@ -378,7 +384,7 @@ pub(crate) fn lambda_bounded_telescope_ctx(
         None => lean_types::Option::none(),
     };
     telescope_ctx(m, |m, k| {
-        lean_calls::lean::meta::basic::lambda_telescope_imp::<Obj>(
+        slean_meta::scoped::exports::lambda_telescope_imp(
             m, e, true, false, true, false, &max, k, cleanup,
         )
     })

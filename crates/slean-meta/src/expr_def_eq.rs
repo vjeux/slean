@@ -468,7 +468,7 @@ fn is_eta_unassigned_mvar(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<bool> {
 /// `trySynthPending e`.
 fn try_synth_pending(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<bool> {
     match crate::whnf::get_stuck_mvar_q(m, e)? {
-        Some(id) => lc::meta::basic::synth_pending(m, id),
+        Some(id) => crate::synth_instance::exports::synth_pending_imp(m, id),
         None => Ok(false),
     }
 }
@@ -772,7 +772,7 @@ fn synth_instance_typed_mvar_and_unify(
 ) -> MetaResult<bool> {
     crate::meta_basic::checkpoint_def_eq(m, true, |m| {
         let id = mvar_id(mvar).expect("a metavariable").clone();
-        if !lc::meta::basic::synth_pending(m, id)? {
+        if !crate::synth_instance::exports::synth_pending_imp(m, id)? {
             if is_diagnostics_enabled(m) {
                 let ty = m.infer_type(mvar.clone())?;
                 trace(m, C_DIAGNOSTICS.get(), |_| {
@@ -2282,7 +2282,7 @@ fn is_non_trivial_regular(
         }
         H::Abbrev => {
             let name = info.to_constant_val().name().clone();
-            match lc::proj_fns::environment_get_projection_fn_info_q(m.env(), name).get() {
+            match slean_core::proj_fns::get_projection_fn_info_q(m.env(), name).get() {
                 Some(p) => Ok(p.from_class()
                     && flags(m) & FLAG_REDUCIBLE_CLASS_FIELD != 0
                     && m.transparency() == TransparencyMode::Reducible),
@@ -2487,7 +2487,7 @@ fn proj_fn_info(
     m: &MetaM<'_>,
     n: &Name,
 ) -> Option<lean_types::lean::proj_fns::ProjectionFunctionInfo> {
-    lc::proj_fns::environment_get_projection_fn_info_q(m.env(), n.clone())
+    slean_core::proj_fns::get_projection_fn_info_q(m.env(), n.clone())
         .get()
         .cloned()
 }
@@ -2845,7 +2845,7 @@ fn is_def_eq_quick_other(m: &mut MetaM<'_>, t: &Expr, s: &Expr) -> MetaResult<LB
             LBool::Undef => {
                 if m.config_ref().is_def_eq_stuck_ex() {
                     trace(m, C_STUCK.get(), |_| Ok(m!(t.clone(), " =?= ", s.clone())))?;
-                    lc::meta::basic::throw_is_def_eq_stuck::<lean_obj::Obj>(m).map(|_| LBool::False)
+                    crate::basic_misc::exports::throw_is_def_eq_stuck_obj(m).map(|_| LBool::False)
                 } else {
                     Ok(LBool::False)
                 }
@@ -2902,14 +2902,14 @@ fn unstuck_mvar(
                     m!("found stuck MVar ", mv, " : ", ty),
                 )?;
             }
-            if lc::meta::basic::synth_pending(m, id.clone())? {
+            if crate::synth_instance::exports::synth_pending_imp(m, id.clone())? {
                 let e = m.instantiate_mvars(e.clone());
                 success_k(m, e)
             } else {
                 if m.config_ref().is_def_eq_stuck_ex() {
                     let d = crate::meta_basic::mvar_id_get_decl(m, &id)?;
                     if m.with_mctx_ref(|mctx| d.depth() < mctx.depth()) {
-                        return lc::meta::basic::throw_is_def_eq_stuck::<lean_obj::Obj>(m)
+                        return crate::basic_misc::exports::throw_is_def_eq_stuck_obj(m)
                             .map(|_| false);
                     }
                 }
@@ -3280,7 +3280,7 @@ fn is_def_eq_app_fallback(m: &mut MetaM<'_>, t: &Expr, s: &Expr) -> MetaResult<b
         return Ok(true);
     }
     if r.is_none() {
-        return lc::meta::basic::throw_is_def_eq_stuck::<lean_obj::Obj>(m).map(|_| false);
+        return crate::basic_misc::exports::throw_is_def_eq_stuck_obj(m).map(|_| false);
     }
     Ok(false)
 }

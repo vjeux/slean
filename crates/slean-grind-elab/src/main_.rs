@@ -208,7 +208,7 @@ pub fn elab_grind_locals(
     for c in slean_env::environment::get_local_constant_infos(&env, true).iter() {
         let name = c.name().clone();
         if slean_data::data::name::is_internal_detail(name.clone())
-            && !lean_calls::lean::private_name::is_private_name(&name)
+            && !slean_core::private_name::is_private_name(&name)
         {
             continue;
         }
@@ -1447,12 +1447,16 @@ pub fn elab_reset_grind_attrs(c: &mut lean_types::monad::CommandM<'_>, _stx: &Sy
                         .get()
                         .clone(),
                 );
-                lean_calls::lean::scoped_env_extension::modify_state(ext, env, f.into_obj())
+                slean_env::scoped_env_extension::modify_state(
+                    ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(ext)),
+                    env,
+                    f.into_obj(),
+                )
             });
             Ok(Obj::boxed(0))
         },
     );
-    lean_calls::lean::elab::command::lift_term_elab_m::<Obj>(c, x.into_obj()).map(drop)
+    slean_elab::command::lift_term_elab_m(c, x.into_obj()).map(drop)
 }
 
 slean_sym::name! {
@@ -1704,7 +1708,7 @@ pub fn elab_grind_pattern_go(
             .map_err(|e| e.into_obj())
         },
     );
-    lean_calls::lean::elab::command::lift_term_elab_m::<Obj>(c, x.into_obj()).map(drop)
+    slean_elab::command::lift_term_elab_m(c, x.into_obj()).map(drop)
 }
 
 /// The `liftTermElabM` body of `elabGrindPattern.go`.
@@ -1939,7 +1943,9 @@ pub fn mk_grind_params(
             Some(e) => e.clone(),
             None => lean_calls::lean::meta::tactic::grind::extension::INST_INHABITED_EXTENSION_STATE_DEFAULT.get().clone(),
         };
-        let origins = lean_calls::lean::meta::tactic::grind::theorems::get_origins(ext0.inj());
+        let origins = slean_grind::theorems::get_origins(::lean_obj::Value::cast_ref(
+            ::lean_obj::Value::as_obj(ext0.inj()),
+        ));
         let pps: Vec<lean_types::lean::message::MessageData> = origins
             .iter()
             .map(|o| slean_grind::theorems::pp(o.clone()))
@@ -2032,7 +2038,7 @@ fn elab_init_grind_norm_body(c: &mut lean_types::monad::CommandM<'_>, stx: &Synt
             r.map(|()| Obj::boxed(0)).map_err(|e| e.into_obj())
         },
     );
-    lean_calls::lean::elab::command::lift_term_elab_m::<Obj>(c, x.into_obj()).map(drop)
+    slean_elab::command::lift_term_elab_m(c, x.into_obj()).map(drop)
 }
 
 /// `grindParamsPos`: the position of the parameter list in the `grind` tactic's syntax.

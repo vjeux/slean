@@ -75,13 +75,13 @@ pub fn should_generate_code(m: &mut CoreM<'_>, decl_name: &Name) -> Res<bool> {
     {
         return Ok(false);
     }
-    if lean_calls::lean::meta::r#match::matcher_info::is_matcher_core(
+    if slean_meta_match::match_::matcher_info::exports::is_matcher_core(
         env.clone(),
         decl_name.clone(),
     ) {
         return Ok(false);
     }
-    if lean_calls::lean::meta::r#match::matcher_info::is_matcher_like_core(
+    if slean_meta_match::match_::matcher_info::env_entries::is_matcher_like_core(
         env.clone(),
         decl_name.clone(),
     ) {

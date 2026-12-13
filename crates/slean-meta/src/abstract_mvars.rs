@@ -188,13 +188,13 @@ impl State {
                 self.emap_log.push((mvar_id.clone(), fvar.clone()));
                 self.fvars.push(fvar.clone());
                 self.mvars.push(e.clone());
-                self.lctx = lc::local_context::mk_local_decl(
+                self.lctx = slean_data::vocab::local_context::mk_local_decl(
                     self.lctx.clone(),
                     fvar_id,
                     user_name,
                     ty,
-                    0,
-                    0,
+                    lean_types::lean::expr::BinderInfo::from_repr(0),
+                    lean_types::lean::local_context::LocalDeclKind::from_repr(0),
                 );
                 fvar
             }

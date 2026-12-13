@@ -133,7 +133,7 @@ pub fn has_bad_index_dep_q(
     indices: &LArray<Expr>,
 ) -> MetaResult<LOption<Prod<Expr, Expr>>> {
     for index in indices.iter() {
-        let index_type = lean_calls::lean::meta::basic::infer_type(m, index.clone())?;
+        let index_type = slean_meta::infer_type::exports::infer_type_imp(m, index.clone())?;
         for y in ys.iter() {
             if !indices.iter().any(|i| expr_eq(i, y))
                 && slean_meta::expr_def_eq::expr_depends_on(m, &index_type, &fvar_id(y))?
@@ -419,7 +419,6 @@ fn args_in_group_body(
     rec_arg_info: &RecArgInfo,
 ) -> MetaResult<LOption<RecArgInfo>> {
     use lean_calls::lean::elab::pre_definition::fixed_params::build_args;
-    use lean_calls::lean::meta::basic::infer_type;
     use lean_types::lean::elab::pre_definition::structural::ind_group_info::{
         IndGroupInfoApi, IndGroupInstApi,
     };
@@ -432,7 +431,10 @@ fn args_in_group_body(
     let start = info.all().len();
     let end = idx(&crate::pre_definition::structural::ind_group_info::num_motives(info));
     for (nested_type_former, ind_idx) in nested_type_formers.iter().zip(start..end.max(start)) {
-        let x_type = infer_type(m, x.clone())?;
+        let x_type = slean_meta::infer_type::exports::infer_type_imp(
+            m,
+            ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(x.clone())),
+        )?;
         let x_type = slean_meta::meta_basic::exports::whnf_d(m, x_type)?;
         let t = slean_meta::meta_telescope::exports::forall_meta_telescope(
             m,

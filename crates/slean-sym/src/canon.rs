@@ -467,8 +467,7 @@ fn canon_inst_core(s: &mut SymM<'_>, it: bool, e: &Expr, ty: &Expr, report: bool
     if let ExprView::Const { decl_name, .. } = e.get_app_fn().view() {
         let env = meta(s).inner().env();
         if let Some(info) =
-            lean_calls::lean::proj_fns::environment_get_projection_fn_info_q(env, decl_name.clone())
-                .get()
+            slean_core::proj_fns::get_projection_fn_info_q(env, decl_name.clone()).get()
         {
             if is_app(e) && info.from_class() {
                 return canon_app_default(s, it, e);
@@ -856,10 +855,9 @@ fn post_reduce(s: &mut SymM<'_>, it: bool, e: Expr) -> Res<Expr> {
         };
     }
     let env = meta(s).inner().env();
-    if let Some(info) =
-        lean_calls::lean::proj_fns::environment_get_projection_fn_info_q(env, decl_name.clone())
-            .get()
-            .cloned()
+    if let Some(info) = slean_core::proj_fns::get_projection_fn_info_q(env, decl_name.clone())
+        .get()
+        .cloned()
     {
         return Ok(reduce_proj_fn_q(s, &info, &e)?.unwrap_or(e));
     }
@@ -909,7 +907,7 @@ fn canon_app(s: &mut SymM<'_>, it: bool, e: &Expr) -> Res<Expr> {
         return canon_app_and_post(s, it, e);
     };
     let env = meta(s).inner().env();
-    if lean_calls::lean::meta::r#match::matcher_info::is_matcher_core(env, decl_name.clone()) {
+    if slean_meta_match::match_::matcher_info::exports::is_matcher_core(env, decl_name.clone()) {
         canon_match(s, it, e)
     } else {
         canon_app_and_post(s, it, e)

@@ -16,7 +16,7 @@ lean_obj::export! {
 
 /// `GuessLex.solve` through its generic symbol.
 pub fn solve_orig(monad: Monad<Obj>, measures: LArray<Obj>, calls: LArray<Obj>) -> Obj {
-    lean_calls::lean::elab::pre_definition::wf::guess_lex::solve::<Obj, Obj>(monad, measures, calls)
+    crate::elab::pre_definition::wf::guess_lex::entry_solve_generic(monad, measures, calls)
 }
 
 /// The entry points, referenced so that the linker keeps them.

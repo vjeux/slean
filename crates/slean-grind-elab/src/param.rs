@@ -112,10 +112,12 @@ pub fn params_contains_e_match(params: &Params, decl_name: Name) -> bool {
 /// `Params.isInjectiveTheorem params declName`.
 pub fn params_is_injective_theorem(params: &Params, decl_name: Name) -> bool {
     let o = Origin::decl(decl_name);
-    params
-        .extensions()
-        .iter()
-        .any(|ext| lean_calls::lean::meta::tactic::grind::theorems::contains(ext.inj(), &o))
+    params.extensions().iter().any(|ext| {
+        slean_grind::theorems::contains(
+            ::lean_obj::Value::cast_ref(::lean_obj::Value::as_obj(ext.inj())),
+            &o,
+        )
+    })
 }
 
 /// `Params.eraseEMatchCore params declName`.
@@ -133,7 +135,7 @@ pub fn params_erase_e_match_core(params: Params, decl_name: Name) -> Params {
 /// must be marked.
 pub fn params_erase_e_match(m: &mut MetaM<'_>, params: Params, decl_name: Name) -> Res<Params> {
     let env = m.inner().env();
-    if !lean_calls::lean::original_const_kind::was_originally_theorem(env, decl_name.clone()) {
+    if !slean_core::original_const_kind::was_originally_theorem(env, decl_name.clone()) {
         match lean_calls::lean::meta::eqns::get_eqns_for_q(m, decl_name.clone())?.get().cloned() {
             Some(eqns) => {
                 if !eqns.iter().all(|eqn| params_contains_e_match(&params, eqn.clone())) {
@@ -704,9 +706,7 @@ pub fn process_param(
         AttrKindView::Ematch { k } if matches!(k.view(), EMatchTheoremKindView::User) => {
             if !only {
                 with_ref_term(m, &p_stx, |m| {
-                    lean_calls::lean::meta::tactic::grind::attr::throw_invalid_usr_modifier::<Obj>(
-                        m.inner_mut().inner_mut(),
-                    )
+                    slean_grind::attr::throw_invalid_usr_modifier(m.inner_mut().inner_mut())
                 })?;
             }
             ensure_no_min_indexable(m.inner_mut(), min_indexable)?;
@@ -1391,7 +1391,7 @@ pub fn process_term_param(
         let Some((level_params, proof, proof_holes_only)) = thm else {
             return Ok(params);
         };
-        let ty = lean_calls::lean::meta::basic::infer_type(m.inner_mut(), proof.clone())?;
+        let ty = slean_meta::infer_type::exports::infer_type_imp(m.inner_mut(), proof.clone())?;
         if !slean_meta::infer_type::exports::is_prop(m.inner_mut(), ty.clone())? {
             return throw_error_meta(
                 m.inner_mut(),

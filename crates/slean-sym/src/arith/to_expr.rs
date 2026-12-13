@@ -37,7 +37,7 @@ pub fn mk_context(
     zero: &Expr,
     vars: &[Expr],
 ) -> Result<Expr, lean_types::lean::exception::Exception> {
-    let u = lean_calls::lean::meta::dec_level::get_dec_level(m, ty.clone())?;
+    let u = slean_meta::dec_level::exports::get_dec_level(m, ty.clone())?;
     let leaf = Expr::r#const(RARRAY_LEAF.get().clone(), List::from_vec(vec![u.clone()]));
     let branch = Expr::r#const(RARRAY_BRANCH.get().clone(), List::from_vec(vec![u]));
     fn go(leaf: &Expr, branch: &Expr, ty: &Expr, vars: &[Expr], lb: usize, ub: usize) -> Expr {

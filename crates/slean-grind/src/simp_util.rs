@@ -543,7 +543,7 @@ pub fn get_norm_theorems(
         UNFOLD_BOOL_XOR.get(),
         UNFOLD_NE.get(),
     ] {
-        if lean_calls::lean::environment::contains(env.clone(), n.clone(), false) {
+        if slean_env::environment::contains(env.clone(), n.clone(), false) {
             thms = st::add_decl_to_unfold(m, thms, n.clone())?;
         }
     }

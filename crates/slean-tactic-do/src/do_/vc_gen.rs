@@ -1951,12 +1951,11 @@ pub fn with_local_specs<R>(
         let fvar = slean_data::vocab::expr::fvar_id_bang(x);
         // `try … catch ex => match ex with | .internal .. => throw ex | .error .. => loop (i + 1)`
         let r = (|| {
-            let thm =
-                lean_calls::lean::elab::tactic::r#do::attr::spec_attr_mk_spec_theorem_from_local_(
-                    meta(v),
-                    fvar.clone(),
-                    Nat::small(100),
-                )?;
+            let thm = crate::do_::attr::exports::do_mk_spec_theorem_from_local(
+                meta(v),
+                fvar.clone(),
+                Nat::small(100),
+            )?;
             trace(v, TRACE_VCGEN.get(), || {
                 m!("adding ", do_spec_proof_message(&thm))
             })?;
@@ -2133,7 +2132,7 @@ pub fn elab_mvcgen(
     use lean_types::lean::elab::tactic::r#do::vc_gen::basic::{Fuel, FuelApi};
     use lean_types::lean_std::tactic::r#do::syntax::ConfigApi as VCGenConfigApi;
     slean_tactic::elab::tactic::basic::with_main_context(t, |t| {
-        let ctx = lean_calls::lean::elab::tactic::r#do::vc_gen::basic::mk_spec_context(
+        let ctx = crate::do_::vc_gen::basic::exports::mk_spec_context(
             t,
             crate::util::arg(stx, 1),
             &crate::util::arg(stx, 2),

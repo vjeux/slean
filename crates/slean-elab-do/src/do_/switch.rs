@@ -26,7 +26,7 @@ fn legacy(m: &TermM<'_>) -> bool {
 )]
 pub fn elab_do(m: &mut TermM<'_>, stx: Syntax, expected_type_q: LOption<Expr>) -> R<Expr> {
     if legacy(m) {
-        lean_calls::lean::elab::r#do::legacy::elab_do(m, stx, expected_type_q)
+        crate::do_::legacy::elab_do(m, stx, expected_type_q)
     } else {
         crate::do_::basic::elab_do(m, stx, expected_type_q)
     }
@@ -40,7 +40,7 @@ pub fn elab_do(m: &mut TermM<'_>, stx: Syntax, expected_type_q: LOption<Expr>) -
 )]
 pub fn elab_term_nested_action(m: &mut TermM<'_>, stx: Syntax, ty: &LOption<Expr>) -> R<Expr> {
     if legacy(m) {
-        lean_calls::lean::elab::r#do::legacy::elab_nested_action(m, &stx, ty)
+        crate::do_::legacy::elab_nested_action(m, &stx, ty)
     } else {
         crate::do_::basic::elab_nested_action(m, stx, ty)
     }

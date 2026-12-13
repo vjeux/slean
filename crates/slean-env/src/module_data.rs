@@ -1186,10 +1186,9 @@ pub fn finalize_import(
     use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
     use lean_types::lean::data::s_map::{SMap, SMapApi};
     use lean_types::lean::environment::{
-        Diagnostics, DiagnosticsApi, EffectiveImport, EffectiveImportApi, EnvironmentHeader,
-        EnvironmentHeaderApi, ImportStateApi, ImportedModuleApi, KernelEnvironment,
-        KernelEnvironmentApi, LeanEnvironmentApi, RealizationContext, RealizationContextApi,
-        VisibilityMap, VisibilityMapApi,
+        Diagnostics, DiagnosticsApi, EffectiveImport, EffectiveImportApi, EnvironmentHeaderApi,
+        ImportStateApi, ImportedModuleApi, KernelEnvironmentApi, LeanEnvironmentApi,
+        RealizationContext, RealizationContextApi, VisibilityMap, VisibilityMapApi,
     };
     let modules: Vec<ImportedModule> = s
         .module_names()
@@ -1636,7 +1635,7 @@ pub fn finalize_persistent_extensions_loop(
         let s = fpe_get_state(e, &env);
         let s = PersistentEnvExtensionState::<Obj, Obj>::cast_ref(&s).clone();
         let prev_size = persistent_env_extensions().len();
-        let prev_attr_size = lean_calls::lean::environment::get_num_builtin_attributes()?;
+        let prev_attr_size = crate::attributes::get_num_builtin_attributes_impl()?;
         let ctx = lean_types::lean::environment::Context::mk(env.clone(), opts.clone());
         let ext_idx = {
             use lean_types::lean::environment::EnvExtensionApi;
@@ -1708,7 +1707,7 @@ pub fn finalize_persistent_extensions_loop(
         }
         env = crate::environment::ensure_extensions_array_size(env)?;
         if persistent_env_extensions().len() > prev_size
-            || lean_calls::lean::environment::get_num_builtin_attributes()? > prev_attr_size
+            || crate::attributes::get_num_builtin_attributes_impl()? > prev_attr_size
         {
             // the step imported a user-defined extension (the `init` attribute's): its imported
             // entries, then the attributes' environment
@@ -1719,7 +1718,7 @@ pub fn finalize_persistent_extensions_loop(
                 lean_obj::Nat::small(prev_size),
             )?;
             env = crate::environment::set_checked_sync(env, kenv.with_extensions(exts));
-            env = lean_calls::lean::environment::update_env_attributes(env)?;
+            env = crate::attributes::update_env_attributes_impl(env)?;
         }
         i += 1;
     }

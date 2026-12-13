@@ -387,7 +387,7 @@ pub fn simp_match(d: &mut SimpM<'_>, decl_name: &Name, e: Expr) -> Res<SResult> 
         return Ok(SResult::step(e2, h, false, false));
     }
     let env = meta(d).inner().env();
-    let info = lean_calls::lean::meta::r#match::matcher_info::get_matcher_info_core_q(
+    let info = slean_meta_match::match_::matcher_info::env_entries::get_matcher_info_core_q(
         env,
         decl_name.clone(),
     );

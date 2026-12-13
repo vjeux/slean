@@ -902,12 +902,11 @@ pub fn term_info_format(
     let caps = vec![info.into_obj(), ctx.clone().into_obj()];
     let k =
         Closure::from_monadic_fn_with::<lean_types::monad::MetaFamily>(caps, 0, |mm, caps, _| {
-            use lean_calls::lean::meta::basic::infer_type;
             let info = TermInfo::from_obj(caps[0].clone());
             let ctx2 =
                 lean_types::lean::elab::info_tree::types::ContextInfo::from_obj(caps[1].clone());
             let e = info.expr().clone();
-            let ty = match infer_type(mm, e.clone())
+            let ty = match slean_meta::infer_type::exports::infer_type_imp(mm, e.clone())
                 .and_then(|t| slean_meta::basic_misc::exports::pp_expr(mm, t))
             {
                 Ok(f) => f,
@@ -955,13 +954,12 @@ pub fn field_info_format(
     let caps = vec![info.into_obj(), ctx.clone().into_obj()];
     let k =
         Closure::from_monadic_fn_with::<lean_types::monad::MetaFamily>(caps, 0, |mm, caps, _| {
-            use lean_calls::lean::meta::basic::infer_type;
             let info =
                 lean_types::lean::elab::info_tree::types::FieldInfo::from_obj(caps[0].clone());
             let ctx2 =
                 lean_types::lean::elab::info_tree::types::ContextInfo::from_obj(caps[1].clone());
             let val = info.val().clone();
-            let ty = infer_type(mm, val.clone())
+            let ty = slean_meta::infer_type::exports::infer_type_imp(mm, val.clone())
                 .and_then(|t| slean_meta::basic_misc::exports::pp_expr(mm, t))
                 .map_err(|e| e.into_obj())?;
             let fv = slean_meta::basic_misc::exports::pp_expr(mm, val).map_err(|e| e.into_obj())?;
@@ -2153,9 +2151,8 @@ pub fn with_save_info_context_red_arg(
     inst_file_map: lean_obj::Obj,
     x: lean_obj::Obj,
 ) -> lean_obj::Obj {
-    use lean_calls::lean::elab::info_tree::main as im;
     let (to_bind, to_pure) = monad_ops(&inst_monad);
-    let save = im::command_context_info_save_red_arg(
+    let save = crate::info_tree::main::save_red_arg(
         inst_monad.clone(),
         inst_env,
         inst_mctx,
@@ -2169,7 +2166,13 @@ pub fn with_save_info_context_red_arg(
         save,
         save_info_paps::command_ctx(to_pure).into_obj(),
     );
-    im::with_saved_partial_info_context_red_arg(inst_monad, inst_info_tree, inst_finally, x, ctx_q)
+    crate::info_tree::main::with_saved_partial_info_context_red_arg(
+        inst_monad,
+        inst_info_tree,
+        inst_finally,
+        x,
+        ctx_q,
+    )
 }
 
 /// `withSaveAutoImplicitInfoContext`'s `return some (.autoImplicitCtx autoImplicits)` (its `_lam_0`).
@@ -2203,7 +2206,7 @@ pub fn with_save_auto_implicit_info_context_red_arg(
         get_auto_implicits,
         save_info_paps::auto_implicit_ctx(to_pure).into_obj(),
     );
-    lean_calls::lean::elab::info_tree::main::with_saved_partial_info_context_red_arg(
+    crate::info_tree::main::with_saved_partial_info_context_red_arg(
         inst_monad,
         inst_info_tree,
         inst_finally,
@@ -2370,7 +2373,7 @@ pub fn with_save_parent_decl_info_context_red_arg(
         get_parent_decl_name_q,
         parent_decl_paps::parent_decl_ctx(to_pure).into_obj(),
     );
-    lean_calls::lean::elab::info_tree::main::with_saved_partial_info_context_red_arg(
+    crate::info_tree::main::with_saved_partial_info_context_red_arg(
         inst_monad,
         inst_info_tree,
         inst_finally,

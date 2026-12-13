@@ -1331,10 +1331,9 @@ mod process {
                                     let inst_name =
                                         lean_calls::init::prelude::name_append_core(&ns, base);
                                     let mut inst_name = mk_unused_base_name(m, &ns, inst_name);
-                                    if lean_calls::lean::private_name::is_private_name(&decl_name) {
-                                        inst_name = lean_calls::lean::modifiers::mk_private_name(
-                                            &env, inst_name,
-                                        );
+                                    if slean_core::private_name::is_private_name(&decl_name) {
+                                        inst_name =
+                                            slean_core::modifiers::mk_private_name(&env, inst_name);
                                     }
                                     let is_meta = {
                                         use lean_types::lean::elab::term::term_elab_m::ContextApi as _;

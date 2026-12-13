@@ -6,7 +6,6 @@ use crate::namespace::register_namespace;
 use crate::resolve_name::is_reserved_name;
 use crate::structure::is_subobject_field_q;
 use lean_calls::init::prelude::has_macro_scopes;
-use lean_calls::lean::private_name::private_to_user_name;
 use lean_obj::LString;
 use lean_types::init::prelude::{Name, NameApi, NameView};
 use lean_types::lean::declaration::ConstantInfoView;
@@ -112,7 +111,7 @@ pub fn is_namespace_name(n: &Name) -> bool {
 /// `registerNamePrefixes env name`: each string prefix of the user-facing name registered as a
 /// namespace, unless the last component starts with `_`.
 pub fn register_name_prefixes(env: LeanEnvironment, name: Name) -> LeanEnvironment {
-    let name = private_to_user_name(name);
+    let name = slean_core::private_name::private_to_user_name(name);
     let NameView::Str { str: s, .. } = name.view() else {
         return env;
     };

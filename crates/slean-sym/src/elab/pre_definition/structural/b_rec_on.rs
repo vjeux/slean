@@ -648,7 +648,7 @@ fn replace_loop(
                         )
                     })?;
                     let matcher_app = matcher_app.clone();
-                    match lean_calls::lean::meta::r#match::matcher_app::transform::add_arg_q(
+                    match slean_meta_match::match_::matcher_app::transform::exports::add_arg_q(
                         m,
                         matcher_app,
                         below.clone(),
@@ -659,7 +659,7 @@ fn replace_loop(
                             use lean_types::lean::meta::r#match::matcher_app::basic::MatcherAppApi;
                             let ma = ma.clone();
                             let alts: Vec<Expr> = ma.alts().iter().cloned().collect();
-                            let nums: Vec<Nat> = lean_calls::lean::meta::r#match::matcher_app::basic::alt_num_params(ma.clone()).iter().cloned().collect();
+                            let nums: Vec<Nat> = slean_meta_match::match_::matcher_app::basic::exports::alt_num_params(ma.clone()).iter().cloned().collect();
                             let mut alts_new = Vec::with_capacity(alts.len());
                             for (alt, num_params) in alts.iter().zip(nums.iter()) {
                                 let np = num_params.to_usize().unwrap_or(usize::MAX);
@@ -705,7 +705,7 @@ fn replace_loop(
                                 alts_new.push(a);
                             }
                             let ma2 = ma.with_alts(LArray::from_vec(alts_new));
-                            Ok(lean_calls::lean::meta::r#match::matcher_app::basic::to_expr(ma2))
+                            Ok(slean_meta_match::match_::matcher_app::basic::exports::to_expr(ma2))
                         }
                         None => {
                             trace(m, cls(), || of_str("`matcherApp.addArg?` failed"))?;
@@ -846,13 +846,13 @@ pub fn mk_brec_on_f(
         let (n, below_type) = (binder_name.clone(), binder_type.clone());
         // `withLocalDeclNoLocalInstanceUpdate`.
         let fvar_id = m.mk_fresh_fvar_id();
-        let lctx = lean_calls::lean::local_context::mk_local_decl(
+        let lctx = slean_data::vocab::local_context::mk_local_decl(
             m.lctx().clone(),
             fvar_id.clone(),
             n,
             below_type,
-            binder_info as u8,
-            0,
+            lean_types::lean::expr::BinderInfo::from_repr(binder_info as u8),
+            lean_types::lean::local_context::LocalDeclKind::from_repr(0),
         );
         m.with_lctx(lctx, |m| {
             let below = Expr::fvar(fvar_id);

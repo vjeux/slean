@@ -19,7 +19,7 @@ pub fn mk_spec_theorem_name(
 ) -> Name {
     let thm_name = Name::str(inst_name.clone(), suffix.clone());
     if private_specs {
-        lc::modifiers::mk_private_name(env, thm_name)
+        slean_core::modifiers::mk_private_name(env, thm_name)
     } else {
         thm_name
     }
@@ -374,10 +374,10 @@ pub fn is_spec_thm_name_for(env: &Environment, name: &Name) -> Option<Name> {
     if let Some(p) = spec_thm_name_for_prefix(env, name, p, s) {
         return Some(p);
     }
-    if !lc::private_name::is_private_name(p) {
+    if !slean_core::private_name::is_private_name(p) {
         return None;
     }
-    let up = lc::private_name::private_to_user_name(p.clone());
+    let up = slean_core::private_name::private_to_user_name(p.clone());
     spec_thm_name_for_prefix(env, name, &up, s)
 }
 

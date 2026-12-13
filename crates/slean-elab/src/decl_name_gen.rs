@@ -340,7 +340,7 @@ fn winnow_visit_core(
             }
             let f = slean_data::vocab::expr::get_app_fn(e);
             let args = slean_data::vocab::expr::get_app_args(e.clone());
-            let mut fty = lean_calls::lean::meta::basic::infer_type(m, f.clone())?;
+            let mut fty = slean_meta::infer_type::exports::infer_type_imp(m, f.clone())?;
             let mut j: u64 = 0;
             let mut e2 = winnow_visit(m, cache, &f)?;
             for (i, arg) in args.iter().enumerate() {

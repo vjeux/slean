@@ -115,10 +115,13 @@ pub fn forall_telescope_compatible_aux(
             .into_iter()
             .reduce(MessageData::compose)
             .expect("nonempty");
-        lean_calls::lean::elab::app::throw_error_at_get_elab_elim_expr_info(m, msg)
+        crate::app::throw_error_meta_spec(
+            m,
+            ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(msg)),
+        )
     };
-    let t1 = lean_calls::lean::meta::basic::whnf(m, type1)?;
-    let t2 = lean_calls::lean::meta::basic::whnf(m, type2)?;
+    let t1 = slean_meta::whnf::exports::whnf_imp(m, type1)?;
+    let t2 = slean_meta::whnf::exports::whnf_imp(m, type2)?;
     match (t1.view(), t2.view()) {
         (
             ExprView::ForallE {

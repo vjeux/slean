@@ -390,7 +390,7 @@ pub mod handler {
                             i,
                         );
                         let md = slean_data::vocab::message::message_of_name(md);
-                        if lean_calls::lean::private_name::is_private_name(&n) {
+                        if slean_core::private_name::is_private_name(&n) {
                             cat(vec![
                                 text("A private declaration `"),
                                 c,

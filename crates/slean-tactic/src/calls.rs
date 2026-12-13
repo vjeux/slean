@@ -4,7 +4,6 @@
 
 use lean_calls::init::meta::defs as init_meta_defs;
 use lean_calls::init::prelude as init_prelude;
-use lean_calls::lean::local_context as lctx_calls;
 use lean_calls::lean::meta::basic as meta_basic;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
@@ -438,13 +437,15 @@ pub fn lctx_mk_local_decl(
     ty: Expr,
     bi: BinderInfo,
 ) -> LocalContext {
-    lctx_calls::mk_local_decl(
+    slean_data::vocab::local_context::mk_local_decl(
         lctx,
         fvar,
         user_name,
         ty,
-        bi as u8,
-        LocalDeclKind::Default as u8 as u8,
+        lean_types::lean::expr::BinderInfo::from_repr(bi as u8),
+        lean_types::lean::local_context::LocalDeclKind::from_repr(
+            LocalDeclKind::Default as u8 as u8,
+        ),
     )
 }
 
@@ -715,7 +716,7 @@ pub fn find_mvar_decl(
 
 /// `mvarId.checkedAssign val`: assigns unless the occurs check or the local context forbids it.
 pub fn checked_assign(m: &mut MetaM<'_>, id: &MVarId, val: Expr) -> MetaResult<bool> {
-    meta_basic::checked_assign(m, id.clone(), val)
+    slean_meta::expr_def_eq::exports::checked_assign_impl(m, id.clone(), val)
 }
 
 /// `getMVars e`: the unassigned metavariables of `e`.

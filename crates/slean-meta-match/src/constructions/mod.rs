@@ -129,11 +129,11 @@ pub fn modify_env(
 pub fn set_reducibility_status(m: &mut MetaM<'_>, decl_name: &Name, s: u8) {
     let n = decl_name.clone();
     modify_env(m, |env| {
-        lean_calls::lean::reducibility_attrs::set_reducibility_status_core(
+        slean_env::reducibility_attrs::set_reducibility_status_core(
             env,
             n,
-            s,
-            0,
+            lean_types::lean::reducibility_attrs::ReducibilityStatus::from_repr(s),
+            lean_types::lean::attributes::AttributeKind::from_repr(0),
             crate::names::anonymous(),
         )
     })

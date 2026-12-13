@@ -8,7 +8,6 @@
 use crate::handles::{Res, config, core, get_goal, grind_ctx, meta, sym, throw_error, trace};
 use crate::meta_calls::mk_eq;
 use crate::meta_calls::{infer_type, is_def_eq, is_def_eq_d};
-use lean_calls::lean::meta::tactic::grind::types::{mk_eq_proof, mk_h_eq_proof as mk_heq_proof};
 use lean_containers::{PersistentArrayExt, PersistentHashMapExt};
 use lean_obj::{Nat, Value};
 use lean_types::init::meta_types::TransparencyMode;
@@ -770,33 +769,33 @@ pub fn is_inconsistent(g: &mut GoalM<'_>) -> Res<bool> {
 /// `mkEqHEqProof a b`.
 pub fn mk_eq_heq_proof(g: &mut GoalM<'_>, a: Expr, b: Expr) -> Res<Expr> {
     if has_same_type(meta(g), a.clone(), b.clone())? {
-        return mk_eq_proof(g, a, b);
+        return crate::proof::mk_eq_proof(g, a, b);
     }
-    mk_heq_proof(g, a, b)
+    crate::proof::mk_heq_proof(g, a, b)
 }
 
 /// `mkEqTrueProof a`.
 pub fn mk_eq_true_proof(g: &mut GoalM<'_>, a: Expr) -> Res<Expr> {
     let t = slean_sym::sym_m::get_true_expr(sym(g))?;
-    mk_eq_proof(g, a, t)
+    crate::proof::mk_eq_proof(g, a, t)
 }
 
 /// `mkEqFalseProof a`.
 pub fn mk_eq_false_proof(g: &mut GoalM<'_>, a: Expr) -> Res<Expr> {
     let f = slean_sym::sym_m::get_false_expr(sym(g))?;
-    mk_eq_proof(g, a, f)
+    crate::proof::mk_eq_proof(g, a, f)
 }
 
 /// `mkEqBoolTrueProof a`.
 pub fn mk_eq_bool_true_proof(g: &mut GoalM<'_>, a: Expr) -> Res<Expr> {
     let t = slean_sym::sym_m::get_bool_true_expr(sym(g))?;
-    mk_eq_proof(g, a, t)
+    crate::proof::mk_eq_proof(g, a, t)
 }
 
 /// `mkEqBoolFalseProof a`.
 pub fn mk_eq_bool_false_proof(g: &mut GoalM<'_>, a: Expr) -> Res<Expr> {
     let f = slean_sym::sym_m::get_bool_false_expr(sym(g))?;
-    mk_eq_proof(g, a, f)
+    crate::proof::mk_eq_proof(g, a, f)
 }
 
 /// `markAsInconsistent`.

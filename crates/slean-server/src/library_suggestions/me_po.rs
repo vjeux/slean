@@ -298,7 +298,7 @@ pub fn mepo_selector(
         let name = slean_data::vocab::declaration::ci_name(ci);
         Ok(
             !super::basic::is_denied_premise(env.clone(), name.clone(), false)
-                && lean_calls::lean::original_const_kind::was_originally_theorem(env.clone(), name),
+                && slean_core::original_const_kind::was_originally_theorem(env.clone(), name),
         )
     };
     let max = config

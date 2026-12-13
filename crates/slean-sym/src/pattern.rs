@@ -21,7 +21,6 @@ use crate::offset::{is_nat_value, is_offset_opt, is_offset_opt2, to_offset};
 use crate::sym_m::{
     is_def_eq_i, lean_panic, share, share_common, share_common_without_checks_fresh, throw_error,
 };
-use lean_calls::lean::level::level_beq;
 use lean_containers::{PersistentArrayExt, PersistentHashMapExt};
 use lean_obj::{LArray, Nat, Value};
 use lean_types::Option as LOption;
@@ -809,7 +808,7 @@ pub fn is_level_def_eq_s(m: &mut MetaM<'_>, u: &Level, v: &Level) -> Res<bool> {
     let try_normalize_first = |m: &mut MetaM<'_>, k: &dyn Fn(&mut MetaM<'_>) -> Res<bool>| {
         let u2 = subst_assigned_mvars_and_normalize(m, u);
         let v2 = subst_assigned_mvars_and_normalize(m, v);
-        if !slean_leanobj::level::level_eq(&u2, u) || !level_beq(&v2, v) {
+        if !slean_leanobj::level::level_eq(&u2, u) || !slean_leanobj::level::level_eq(&v2, v) {
             is_level_def_eq_s(m, &u2, &v2)
         } else {
             k(m)
@@ -939,8 +938,14 @@ fn binding_go(
             let d2 = instantiate_rev_s(s, &d2, &subst)?;
             let fvar_id = meta(s).mk_fresh_fvar_id();
             let fvar = mk_fvar_s(s, fvar_id.clone())?;
-            let lctx =
-                lean_calls::lean::local_context::mk_local_decl(lctx, fvar_id, n, d1.clone(), 0, 0);
+            let lctx = slean_data::vocab::local_context::mk_local_decl(
+                lctx,
+                fvar_id,
+                n,
+                d1.clone(),
+                lean_types::lean::expr::BinderInfo::from_repr(0),
+                lean_types::lean::local_context::LocalDeclKind::from_repr(0),
+            );
             let env = meta(s).inner().env();
             let local_insts = match crate::is_class::is_class(env, &d1).get() {
                 Some(class_name) => {

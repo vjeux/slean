@@ -86,7 +86,7 @@ pub fn split_core(
             crate::split::cases_with_trace(g, mvar_id.clone(), em)?
         } else if {
             let env = slean_core::rt::core_m::CoreOps::env(crate::handles::core(g));
-            lean_calls::lean::meta::r#match::matcher_info::is_matcher_app_core(env, &c_expr)
+            slean_meta_match::match_::matcher_info::exports::is_matcher_app_core(env, &c_expr)
         } {
             lean_types::List::from_vec(crate::cases_match::cases_match(
                 meta(g),

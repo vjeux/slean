@@ -8,8 +8,6 @@ use lean_calls::init::meta::defs::append_index_after;
 use lean_calls::init::prelude::{
     erase_macro_scopes, has_macro_scopes, lean_add_macro_scope, name_append,
 };
-use lean_calls::lean::modifiers::mk_private_name;
-use lean_calls::lean::private_name::{is_private_name, private_to_user_name};
 use lean_calls::lean::util::instantiate_level_params::instantiate_level_params;
 use lean_containers::name::quick_cmp;
 use lean_containers::{PersistentHashMapExt, TreeSetExt};
@@ -50,18 +48,25 @@ fn curr(env: &LeanEnvironment, g: &DeclNameGenerator, base: &Name) -> Name {
         .fold(base.clone(), |n, i| append_index_after(n, i.clone()));
     if crate::environment::header_ref(env).is_module()
         && !env.is_exporting()
-        && !is_private_name(&n)
+        && !slean_core::private_name::is_private_name(&n)
     {
-        n = mk_private_name(env, n);
+        n = slean_core::modifiers::mk_private_name(env, n);
     }
     n
 }
 /// `DeclNameGenerator.mkUniqueName.isConflict n` (privacy ignored).
 fn is_conflict(env: &LeanEnvironment, private_env: &LeanEnvironment, n: &Name) -> bool {
     contains_on_branch(private_env, n)
-        || (is_private_name(n) && contains_on_branch(private_env, &private_to_user_name(n.clone())))
-        || (!is_private_name(n)
-            && contains_on_branch(private_env, &mk_private_name(env, n.clone())))
+        || (slean_core::private_name::is_private_name(n)
+            && contains_on_branch(
+                private_env,
+                &slean_core::private_name::private_to_user_name(n.clone()),
+            ))
+        || (!slean_core::private_name::is_private_name(n)
+            && contains_on_branch(
+                private_env,
+                &slean_core::modifiers::mk_private_name(env, n.clone()),
+            ))
 }
 /// `DeclNameGenerator.mkUniqueName env g infix`: `<prefix>.<infix>_<indices>`, the first not on
 /// the branch.
@@ -1430,7 +1435,7 @@ pub fn import_m_run_core_m(
 ) -> Result<Obj, lean_types::init::system::io_error::Error> {
     use lean_types::init::meta_types::{NameGenerator, NameGeneratorApi};
     use lean_types::lean::core_m::{
-        Cold, ColdApi, ContextApi, DeclNameGenerator, DeclNameGeneratorApi, State, StateApi,
+        Cold, ColdApi, ContextApi, DeclNameGenerator, DeclNameGeneratorApi, StateApi,
     };
     use lean_types::lean::data::options::{OptionApi, Options};
     use lean_types::lean::environment::ContextApi as _;

@@ -55,12 +55,12 @@ fn calc_relation(e: &Expr) -> Option<(Expr, Expr, Expr)> {
 
 /// `getRelUniv r`: the universe of the relation's codomain sort.
 pub fn get_rel_univ(m: &mut MetaM<'_>, r: Expr) -> Result<lean_types::lean::level::Level> {
-    let r_type = lean_calls::lean::meta::basic::infer_type(m, r)?;
+    let r_type = slean_meta::infer_type::exports::infer_type_imp(m, r)?;
     let r_type2 = r_type.clone();
     // `forallTelescopeReducing rType fun _ sort => …` (MetaM's telescope).
     use slean_meta::basic::MetaOps as _;
     m.forall_telescope_reducing(r_type, false, false, move |m, _, sort| {
-        let s = lean_calls::lean::meta::basic::whnf(m, sort)?;
+        let s = slean_meta::whnf::exports::whnf_imp(m, sort)?;
         match s.view() {
             ExprView::Sort { u } => Ok(u.clone()),
             _ => {
@@ -113,9 +113,9 @@ pub fn mk_calc_trans(
     };
     let u = get_rel_univ(m, r.clone())?;
     let v = get_rel_univ(m, s.clone())?;
-    let alpha = lean_calls::lean::meta::basic::infer_type(m, a.clone())?;
-    let beta = lean_calls::lean::meta::basic::infer_type(m, b.clone())?;
-    let gamma = lean_calls::lean::meta::basic::infer_type(m, c.clone())?;
+    let alpha = slean_meta::infer_type::exports::infer_type_imp(m, a.clone())?;
+    let beta = slean_meta::infer_type::exports::infer_type_imp(m, b.clone())?;
+    let gamma = slean_meta::infer_type::exports::infer_type_imp(m, c.clone())?;
     let u1 = slean_meta::infer_type::exports::get_level(m, alpha.clone())?;
     let u2 = slean_meta::infer_type::exports::get_level(m, beta.clone())?;
     let u3 = slean_meta::infer_type::exports::get_level(m, gamma.clone())?;
@@ -196,7 +196,7 @@ pub fn mk_calc_trans(
 
 /// `m!"{e} : {← inferType e}"` under `indentD`.
 fn typed_expr_msg(m: &mut MetaM<'_>, e: &Expr) -> Result<MessageData> {
-    let ty = lean_calls::lean::meta::basic::infer_type(m, e.clone())?;
+    let ty = slean_meta::infer_type::exports::infer_type_imp(m, e.clone())?;
     Ok(slean_data::vocab::message::indent_d(compose_all([
         slean_data::vocab::message_format::of_expr_port(e.clone()),
         text(" : "),
@@ -215,8 +215,10 @@ pub fn elab_calc_steps(
         let term_stx: Syntax = step.term().raw().clone();
         let stx = match &prev_rhs_q {
             Some(prev_rhs) => {
-                let ty =
-                    lean_calls::lean::meta::basic::infer_type(m.inner_mut(), prev_rhs.clone())?;
+                let ty = slean_meta::infer_type::exports::infer_type_imp(
+                    m.inner_mut(),
+                    prev_rhs.clone(),
+                )?;
                 annotate_first_hole_with_type(m, step.term().clone(), ty)?
                     .raw()
                     .clone()
@@ -332,8 +334,8 @@ pub fn throw_calc_failure(
                 }
                 let p = slean_meta::check::exports::add_pp_explicit_to_expose_diff(m, x, ex)?;
                 let (x, ex) = (p.fst().clone(), p.snd().clone());
-                let xt = lean_calls::lean::meta::basic::infer_type(m, x.clone())?;
-                let ext = lean_calls::lean::meta::basic::infer_type(m, ex.clone())?;
+                let xt = slean_meta::infer_type::exports::infer_type_imp(m, x.clone())?;
+                let ext = slean_meta::infer_type::exports::infer_type_imp(m, ex.clone())?;
                 let p = slean_meta::check::exports::add_pp_explicit_to_expose_diff(m, xt, ext)?;
                 let (xt, ext) = (p.fst().clone(), p.snd().clone());
                 let side = if is_left {

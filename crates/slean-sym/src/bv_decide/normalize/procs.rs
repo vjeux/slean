@@ -243,8 +243,7 @@ pub fn dsimp_proj_q(
         use slean_core::rt::core_m::CoreOps;
         d.meta_m().inner().env()
     };
-    let info_q =
-        lean_calls::lean::proj_fns::environment_get_projection_fn_info_q(env, decl_name.clone());
+    let info_q = slean_core::proj_fns::get_projection_fn_info_q(env, decl_name.clone());
     let Some(info) = info_q.get() else {
         return Ok(DR::rfl(false));
     };

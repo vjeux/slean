@@ -7,9 +7,8 @@ use crate::env_extension::{is_tagged, simple_state_ref};
 use crate::environment::{contains, contains_off_branch, contains_on_branch};
 use lean_calls::init::meta::defs::replace_prefix;
 use lean_calls::init::prelude::{extract_macro_scopes, name_append, review};
-use lean_calls::lean::modifiers::{PROTECTED_EXT, mk_private_name};
+use lean_calls::lean::modifiers::PROTECTED_EXT;
 
-use lean_calls::lean::private_name::mk_private_name_core;
 use lean_calls::lean::resolve_name::{ALIAS_EXTENSION, RESERVED_NAME_PREDICATES_EXT};
 use lean_containers::SMapExt;
 use lean_obj::closure::Closure;
@@ -208,7 +207,7 @@ fn resolve_private_name(env: &LeanEnvironment, opts: &Options, n: &Name) -> Opti
     {
         return None;
     }
-    let prv = mk_private_name(env, n.clone());
+    let prv = slean_core::modifiers::mk_private_name(env, n.clone());
     if contains_decl_or_reserved(env, &prv) {
         return Some(prv);
     }
@@ -217,7 +216,10 @@ fn resolve_private_name(env: &LeanEnvironment, opts: &Options, n: &Name) -> Opti
         return None;
     }
     header.import_all_modules().iter().find_map(|i| {
-        let c = mk_private_name_core(i.to_import().module().clone(), n.clone());
+        let c = slean_core::private_name::mk_private_name_core(
+            i.to_import().module().clone(),
+            n.clone(),
+        );
         contains_decl_or_reserved(env, &c).then_some(c)
     })
 }
@@ -1263,10 +1265,7 @@ pub mod global {
         ) -> Obj {
             let env = LeanEnvironment::cast_ref(env);
             let id = Name::from_obj(id);
-            if is_exporting(env)
-                && lean_calls::lean::private_name::is_private_name(&id)
-                && warn != 0
-            {
+            if is_exporting(env) && slean_core::private_name::is_private_name(&id) && warn != 0 {
                 let m = MessageData::compose(
                     MSG_PRE.get().clone(),
                     slean_data::vocab::message_format::of_const_name_port(id, false),
@@ -1315,7 +1314,7 @@ pub mod global {
         /// `fun p => isPrivateName p.1`.
         pub fn rgn_lam_0(p: &Obj) -> u8 {
             let p = Prod::<Name, Obj>::cast_ref(p);
-            lean_calls::lean::private_name::is_private_name(p.fst()) as u8
+            slean_core::private_name::is_private_name(p.fst()) as u8
         }
         /// `fun _ => pure res`.
         pub fn rgn_lam_1(p: Obj, res: Obj, _unit: Obj) -> Obj {
@@ -1998,7 +1997,7 @@ pub mod inaccessible {
         n: Name,
     ) -> Obj {
         let pure = inst_monad.to_applicative().to_pure().pure().clone();
-        if !lean_calls::lean::private_name::is_private_name(&n) {
+        if !slean_core::private_name::is_private_name(&n) {
             return pure_bool(&pure, false);
         }
         let bind = inst_monad.to_bind().bind().clone();
@@ -2348,11 +2347,10 @@ pub mod local_name {
             let given_view = MacroScopesView::from_obj(given_view);
             let curr_ns = Name::from_obj(curr_ns);
             let full_view = extract_macro_scopes(full);
-            let user =
-                lean_calls::lean::private_name::private_to_user_name_q(full_view.name().clone())
-                    .get()
-                    .cloned()
-                    .unwrap_or_else(|| full_view.name().clone());
+            let user = slean_core::private_name::private_to_user_name_q(full_view.name().clone())
+                .get()
+                .cloned()
+                .unwrap_or_else(|| full_view.name().clone());
             let full_view = full_view.with_name(user);
             let full_name = review(full_view.clone());
             if is_prefix_of(&curr_ns, &full_name) {
@@ -2700,7 +2698,7 @@ pub mod unresolve {
         if lean_calls::init::prelude::has_macro_scopes(&n) {
             return d.pure(none());
         }
-        let n = lean_calls::lean::private_name::private_to_user_name(n);
+        let n = slean_core::private_name::private_to_user_name(n);
         let comps: Vec<Name> = slean_data::data::name::components_rev(n)
             .iter()
             .cloned()
@@ -2798,7 +2796,7 @@ pub mod unresolve {
         filter: Obj,
     ) -> Obj {
         let view = extract_macro_scopes(n0.clone());
-        let n1 = lean_calls::lean::private_name::private_to_user_name(view.name().clone());
+        let n1 = slean_core::private_name::private_to_user_name(view.name().clone());
         let view_q = lean_types::Option::<MacroScopesView>::from_option(Some(view)).into_obj();
         let n0 = n0.into_obj();
         if full_names {
@@ -3019,9 +3017,7 @@ lean_obj::import! {
 /// defaults spelled out (`name := decl_name%`, `toArrayFn := fun es => es.toArray`, no
 /// `exportEntriesFnEx?` or `replay?`, `asyncMode := .mainOnly`, `logWrites := false`).
 pub fn init_fn_alias_extension() -> Result<Obj, lean_types::init::system::io_error::Error> {
-    use lean_types::lean::env_extension::{
-        SimplePersistentEnvExtensionDescr, SimplePersistentEnvExtensionDescrApi as _,
-    };
+    use lean_types::lean::env_extension::SimplePersistentEnvExtensionDescrApi as _;
     use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
     use lean_types::{OptionApi as _, init::prelude::InhabitedApi as _};
     let name = lean_obj::Shared::new(slean_core::rt::names::name(&["Lean", "aliasExtension"]))

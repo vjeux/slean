@@ -246,7 +246,7 @@ pub fn mk_ematch_eq_theorem_core(
         let pat = crate::emt_collect::preprocess_pattern(m, pat, normalize_pattern)?;
         if slean_core::rt::trace::is_tracing_enabled_for(m.inner(), CLS_PATTERN.get()) {
             let cfg = crate::e_match_theorem::norm_config();
-            let n = lean_calls::lean::meta::tactic::grind::util::normalize(m, pat.clone(), cfg)?;
+            let n = crate::normalizer::normalize_imp(m, pat.clone(), cfg)?;
             let p = pat.clone();
             trace(m, || {
                 m!("mkEMatchEqTheoremCore: after preprocessing: ", p, ", ", n)

@@ -24,8 +24,11 @@ fn text(s: &str) -> MessageData {
 }
 
 fn throw_error<T>(m: &mut TermM<'_>, msg: MessageData) -> Result<T> {
-    lean_calls::lean::elab::term::term_elab_m::term_throw_error(m, msg)
-        .map(|_| unreachable!("throwError returns no value"))
+    crate::term::term_elab_m::throw_error_spec(
+        m,
+        ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(msg)),
+    )
+    .map(|_| unreachable!("throwError returns no value"))
 }
 
 /// `throwIllFormedSyntax`.
@@ -433,8 +436,10 @@ pub fn elab_num_lit(
                 );
                 return throw_error(m, msg);
             }
-            let ty =
-                lean_calls::lean::meta::basic::infer_type(m.inner_mut(), expected_type.clone())?;
+            let ty = slean_meta::infer_type::exports::infer_type_imp(
+                m.inner_mut(),
+                expected_type.clone(),
+            )?;
             let msg = MessageData::compose(
                 MessageData::compose(
                     MessageData::compose(
@@ -624,7 +629,7 @@ pub fn elab_type_of(
     _expected_type_q: &LOption<Expr>,
 ) -> Result<Expr> {
     let e = tem::elab_term(m, arg(stx, 1), LOption::none(), true, true)?;
-    lean_calls::lean::meta::basic::infer_type(m.inner_mut(), e)
+    slean_meta::infer_type::exports::infer_type_imp(m.inner_mut(), e)
 }
 
 /// `mkSilentAnnotationIfHole e`: `e` under a `_silent` annotation when it is a tactic block or
@@ -660,7 +665,7 @@ pub fn elab_ensure_type_of(
         return throw_ill_formed(m);
     };
     let ref_term = tem::elab_term(m, arg(stx, 1), LOption::none(), true, true)?;
-    let ref_term_type = lean_calls::lean::meta::basic::infer_type(m.inner_mut(), ref_term)?;
+    let ref_term_type = slean_meta::infer_type::exports::infer_type_imp(m.inner_mut(), ref_term)?;
     let e = tem::elab_term_ensuring_type(
         m,
         arg(stx, 3),
@@ -911,7 +916,7 @@ pub fn elab_wait_if_type_mvar(
     }
     let (n, b) = (arg(&stx, 2), arg(&stx, 4));
     let mv = get_mvar_from_user_name(m.inner_mut(), &n)?;
-    let t = lean_calls::lean::meta::basic::infer_type(m.inner_mut(), mv)?;
+    let t = slean_meta::infer_type::exports::infer_type_imp(m.inner_mut(), mv)?;
     tem::try_postpone_if_mvar(m, t)?;
     tem::elab_term(m, b, expected_type_q, true, true)
 }
@@ -999,7 +1004,7 @@ pub fn elab_let_mvar(
         return throw_error(m, msg);
     }
     let e = tem::elab_term(m, e, LOption::none(), true, true)?;
-    let t = lean_calls::lean::meta::basic::infer_type(m.inner_mut(), e.clone())?;
+    let t = slean_meta::infer_type::exports::infer_type_imp(m.inner_mut(), e.clone())?;
     let mvar = slean_meta::meta_basic::exports::mk_fresh_expr_mvar(
         m.inner_mut(),
         LOption::some(t),
@@ -1131,12 +1136,8 @@ pub fn elab_with_decl_name(
                     .map_err(|e| e.into_obj())
                 },
             );
-            lean_calls::lean::elab::term::term_elab_m::with_decl_name::<lean_obj::Obj>(
-                m,
-                id.clone(),
-                lean_obj::Value::into_obj(x),
-            )
-            .map_err(|e| e.into_obj())
+            crate::term::term_elab_m::with_decl_name(m, id.clone(), lean_obj::Value::into_obj(x))
+                .map_err(|e| e.into_obj())
         },
     );
     let r = lean_calls::lean::elab::builtin_term::with_macro_expansion_at_elab_with_decl_name(
@@ -1167,7 +1168,10 @@ pub fn elab_bad_cdot(
     if atom.as_str() == "." {
         let lctx = m.inner().ctx().lctx().clone();
         let info = CompletionInfo::dot_id(stx, Name::anonymous(), lctx, expected_type_q);
-        lean_calls::lean::elab::builtin_term::add_completion_info_at_elab_completion(m, info)?;
+        crate::app::add_completion_info_term_spec(
+            m,
+            ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(info)),
+        )?;
     }
     throw_error(
         m,
@@ -1281,7 +1285,7 @@ pub fn resynth_inst_implicit_args(m: &mut TermM<'_>, ty: Expr) -> Result<Expr> {
         .iter()
         .cloned()
         .collect();
-    let fty = lean_calls::lean::meta::basic::infer_type(m.inner_mut(), f.clone())?;
+    let fty = slean_meta::infer_type::exports::infer_type_imp(m.inner_mut(), f.clone())?;
     let r = slean_meta::meta_telescope::exports::forall_meta_telescope(
         m.inner_mut(),
         fty,
@@ -1296,7 +1300,7 @@ pub fn resynth_inst_implicit_args(m: &mut TermM<'_>, ty: Expr) -> Result<Expr> {
             .map(|b| lean_types::BoxedApi::get(b) == BinderInfo::InstImplicit)
             .unwrap_or(false)
         {
-            let t = lean_calls::lean::meta::basic::infer_type(m.inner_mut(), mv.clone())?;
+            let t = slean_meta::infer_type::exports::infer_type_imp(m.inner_mut(), mv.clone())?;
             let inst = crate::term::term_elab_m::mk_inst_mvar(m, t, LOption::none())?;
             lean_calls::lean::elab::builtin_term::assign_at_elab_synthetic_hole(m, id, inst)?;
         } else {
@@ -1535,12 +1539,7 @@ pub fn elab_open(m: &mut TermM<'_>, stx: Syntax, expected_type_q: LOption<Expr>)
         );
         let r = m.with_inner(
             |meta| meta.map_inner(|core| core.rebind(&core_ctx)),
-            |m| {
-                lean_calls::lean::elab::builtin_term::with_save_info_context_at_elab_open(
-                    m,
-                    k.into_obj(),
-                )
-            },
+            |m| crate::builtin_term::with_save_info_context_spec(m, k.into_obj()),
         )?;
         Ok(Expr::from_obj(r))
     })();
@@ -1571,7 +1570,10 @@ pub fn elab_decl_name(
                             "invalid `decl_name%` macro, the declaration name is not available",
                         ),
                     );
-                    lean_calls::lean::elab::term::term_elab_m::term_throw_error(m, msg)?;
+                    crate::term::term_elab_m::throw_error_spec(
+                        m,
+                        ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(msg)),
+                    )?;
                     unreachable!("throwError returns no value")
                 };
                 use lean_types::init::meta::defs::QuoteApi as _;
@@ -1776,7 +1778,10 @@ pub fn elab_infer_instance_as(
             ),
             note,
         );
-        lean_calls::lean::elab::term::term_elab_m::term_throw_error(m, msg)?;
+        crate::term::term_elab_m::throw_error_spec(
+            m,
+            ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(msg)),
+        )?;
         unreachable!("throwError returns no value")
     };
     let k1 = lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::TermFamily>(
@@ -1901,10 +1906,7 @@ pub fn elab_set_option(
                     .map_err(|e| e.into_obj())
                 },
             );
-            let r = lean_calls::lean::elab::builtin_term::with_save_info_context_at_elab_open(
-                m,
-                x.into_obj(),
-            );
+            let r = crate::builtin_term::with_save_info_context_spec(m, x.into_obj());
             // `finally`: the diagnostics report, whose error wins.
             if is_diag {
                 slean_meta::diagnostics::exports::report_diag(m.inner_mut())?;

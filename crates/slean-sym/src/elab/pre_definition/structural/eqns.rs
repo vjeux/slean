@@ -85,7 +85,7 @@ fn find_go(m: &mut MetaM<'_>, e: &Expr, k: &mut FindK<'_>) -> Res<(Expr, Expr)> 
     if let ExprView::Const { decl_name, .. } = f.view() {
         use slean_core::rt::core_m::CoreOps;
         let env = m.inner().env();
-        if lean_calls::lean::aux_recursor::is_b_rec_on_recursor(env, decl_name.clone()) {
+        if slean_core::aux_recursor::is_b_rec_on_recursor(env, decl_name.clone()) {
             let ft = m.infer_type(f.clone())?;
             let arity = m.forall_telescope(ft, false, |_, ys, _| Ok(ys.len()))?;
             if arity <= xs.len() {

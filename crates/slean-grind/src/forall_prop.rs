@@ -12,7 +12,6 @@ use crate::meta_calls::infer_type;
 use crate::meta_calls::mk_eq_refl;
 use crate::meta_calls::{get_level, is_prop};
 use lean_calls::init::meta::defs::append_index_after;
-use lean_calls::lean::meta::tactic::grind::types::{grind_internalize, preprocess};
 use lean_containers::PersistentArrayExt;
 use lean_obj::{LArray, Nat, Value};
 use lean_types::init::prelude::Name;
@@ -99,11 +98,11 @@ pub fn propagate_forall_prop_up(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
         &q,
         &slean_meta::app_builder::exports::mk_of_eq_true_core_e(p.clone(), h1.clone()),
     );
-    let r = preprocess(g, qh1)?;
+    let r = crate::simp::preprocess_impl(g, qh1)?;
     let qlam = Expr::lam(n, p.clone(), q, bi);
     let q2 = r.expr().clone();
     let generation = crate::goal_types::get_generation(g, &e)?;
-    grind_internalize(g, q2.clone(), generation, LOption::none())?;
+    crate::internalize::internalize_impl(g, q2.clone(), generation, LOption::none())?;
     let (q3, e2) = (q2.clone(), e.clone());
     trace_goal(g, CLS_FORALL.get(), |_| {
         Ok(m!("q': ", q3.clone(), " for", indent_expr(&e2)))

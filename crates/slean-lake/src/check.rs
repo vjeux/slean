@@ -245,11 +245,13 @@ pub fn check_axioms(
 /// `Lake.Check.definitionHoleMatches challengeHole solutionHole`: equal constant values and
 /// safety (`DefinitionVal`: [toConstantVal, value, hints, safety, all]).
 pub fn definition_hole_matches(challenge: &Obj, solution: &Obj) -> bool {
-    use lean_calls::lean::declaration as d;
     let cv = |o: &Obj| lean_types::lean::declaration::ConstantVal::cast_ref(field(o, 0)).clone();
     let safety = |o: &Obj| o.ctor().expect("a DefinitionVal").u8(0);
     slean_data::derived::lean_inst_beq_constant_val_beq(&cv(challenge), &cv(solution))
-        && d::inst_b_eq_definition_safety_beq(safety(challenge), safety(solution))
+        && slean_data::derived::lean_inst_beq_definition_safety_beq(
+            lean_types::lean::declaration::DefinitionSafety::from_repr(safety(challenge)),
+            lean_types::lean::declaration::DefinitionSafety::from_repr(safety(solution)),
+        )
 }
 
 /// `Lake.Check.compareAt challenge solution theoremTargets definitionTargets primitive`: the

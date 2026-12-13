@@ -829,7 +829,7 @@ pub fn module_query_match_compare(m1: &ModuleQueryMatch, m2: &ModuleQueryMatch) 
 /// `Lean.Server.Watchdog.matchAgainstQuery? query decl`: how well `decl` (or its names under the
 /// query's open namespaces) matches the query.
 pub fn match_against_query_q(query: &LeanModuleQuery, decl: Name) -> LOption<ModuleQueryMatch> {
-    if lean_calls::lean::private_name::is_private_name(&decl) {
+    if slean_core::private_name::is_private_name(&decl) {
         return LOption::none();
     }
     let mut best = match_against_query_match_decl_q(
@@ -1877,7 +1877,7 @@ fn call_hierarchy_data_json(module: Name, name: Name) -> Json {
 
 /// `privateToUserName? n |>.getD n`, as a string.
 fn user_label(n: &Name) -> LString {
-    let label = lean_calls::lean::private_name::private_to_user_name_q(n.clone())
+    let label = slean_core::private_name::private_to_user_name_q(n.clone())
         .get()
         .cloned()
         .unwrap_or_else(|| n.clone());
@@ -2683,7 +2683,7 @@ pub fn handle_workspace_symbol(
     let query = lean_obj::Shared::new(p.query().clone());
     let filter_map_ident = crate::support::closure_fn(1, move |a| {
         let ident = Name::from_obj(crate::support::arg1(a));
-        let ident = lean_calls::lean::private_name::private_to_user_name_q(ident.clone())
+        let ident = slean_core::private_name::private_to_user_name_q(ident.clone())
             .get()
             .cloned()
             .unwrap_or(ident);
@@ -3897,11 +3897,10 @@ pub mod hashed {
                 ),
             };
             let parent_decl_name = lean_calls::init::meta::defs::string_to_name(name_s);
-            let label =
-                lean_calls::lean::private_name::private_to_user_name_q(parent_decl_name.clone())
-                    .get()
-                    .cloned()
-                    .unwrap_or_else(|| parent_decl_name.clone());
+            let label = slean_core::private_name::private_to_user_name_q(parent_decl_name.clone())
+                .get()
+                .cloned()
+                .unwrap_or_else(|| parent_decl_name.clone());
             let data =
                 crate::derived::lean_server_watchdog_inst_to_json_call_hierarchy_item_data_to_json(
                     CallHierarchyItemData::mk(r.module().clone(), parent_decl_name),

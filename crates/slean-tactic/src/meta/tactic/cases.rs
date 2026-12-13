@@ -416,7 +416,7 @@ fn mk_cases_context_q(m: &mut MetaM<'_>, major_fvar_id: &FVarId) -> MetaResult<O
         return Ok(None);
     }
     let ival_name = ival.view().to_constant_val.view().name.clone();
-    if !contains(&lean_calls::lean::aux_recursor::mk_cases_on_name(ival_name)) {
+    if !contains(&slean_core::aux_recursor::mk_cases_on_name(ival_name)) {
         return Ok(None);
     }
     let indices = args[args.len() - num_indices..].to_vec();
@@ -661,7 +661,7 @@ fn induction_cases_on(
         {
             NAME_NAT_CASES_AUX_ON.get().clone()
         } else {
-            lean_calls::lean::aux_recursor::mk_cases_on_name(ind_name)
+            slean_core::aux_recursor::mk_cases_on_name(ind_name)
         };
         let s = induction(m, mvar_id, major_fvar_id, &cases_on, given_names)?;
         Ok(to_cases_subgoals(s, &ctors, major_fvar_id, &us, &params))

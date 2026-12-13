@@ -120,7 +120,15 @@ fn scoped_add(core: &mut CoreM<'_>, ext: Obj, b: Obj) -> R<()> {
     let ns = core.ctx().to_cold().curr_namespace().clone();
     let ext =
         lean_types::lean::scoped_env_extension::ScopedEnvExtension::<Obj, Obj, Obj>::from_obj(ext);
-    core.modify_env(|env| lean_calls::lean::scoped_env_extension::add_core(env, ext, b, 0, ns));
+    core.modify_env(|env| {
+        slean_env::scoped_env_extension::add_core(
+            env,
+            ext,
+            b,
+            lean_types::lean::attributes::AttributeKind::from_repr(0),
+            ns,
+        )
+    });
     Ok(())
 }
 
@@ -798,7 +806,7 @@ fn register(
     let erase = erase_pap().apply1(attr_name.into_obj());
     let attr = AttributeImpl::mk(core, add, erase);
     let attr = lean_obj::Shared::new(attr).into_inner();
-    lean_calls::lean::attributes::register_builtin_attribute(attr).map(|_| Obj::boxed(0))
+    slean_env::attributes::register_builtin_attribute(attr).map(|_| Obj::boxed(0))
 }
 
 macro_rules! attr_init_fns {

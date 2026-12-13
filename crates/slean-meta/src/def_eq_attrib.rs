@@ -163,7 +163,7 @@ fn explanation(lhs: Expr, rhs: Expr, config: Obj) -> MessageData {
 /// `validateDefEqAttr declName`: `declName`'s type must be an equality whose sides are
 /// definitionally equal (`isDefEqCareful`), else the lazily explained error.
 pub fn validate_def_eq_attr(core: &mut CoreM<'_>, decl_name: Name) -> CoreResult<()> {
-    let act = lc::monad_env::get_const_val::<Obj>(
+    let act = slean_env::monad_env::get_const_val(
         lc::core_m::INST_MONAD_CORE_M.get().clone(),
         lc::core_m::INST_MONAD_ENV_CORE_M.get().clone(),
         CORE_MONAD_ERROR.get().clone(),
@@ -235,7 +235,7 @@ static CORE_MONAD_ERROR: LeanLazy<MonadError<Obj>> = LeanLazy::new(|| {
             .get()
             .clone(),
         lc::core_m::INST_MONAD_REF_CORE_M.get().clone(),
-        lc::exception::inst_add_error_message_context_of_add_message_context_of_monad::<Obj>(
+        slean_env::exception::inst_add_error_message_context(
             lc::core_m::INST_ADD_MESSAGE_CONTEXT_CORE_M.get().clone(),
             cm.get().clone(),
         ),
@@ -273,7 +273,7 @@ pub fn infer_def_eq_attr(m: &mut MetaM<'_>, decl_name: Name) -> MetaResult<()> {
         let strict = with_eq_lhs_rhs_core(m, ty, |m, lhs, rhs| {
             m.with_transparency(TransparencyMode::Implicit, |m| m.is_def_eq(lhs, rhs))
         })?;
-        let exporting = !lc::private_name::is_private_name(&decl_name);
+        let exporting = !slean_core::private_name::is_private_name(&decl_name);
         let n = decl_name.clone();
         lean_obj::except::try_catch(
             m,

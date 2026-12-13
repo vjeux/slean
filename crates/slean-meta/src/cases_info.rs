@@ -164,7 +164,7 @@ fn cases_info_body(
 
 /// `getCasesInfo? declName`.
 pub fn get_cases_info_q(core: &mut CoreM<'_>, decl_name: &Name) -> CoreResult<Option<CasesInfo>> {
-    if !lc::aux_recursor::is_cases_on_like(core.env().clone(), decl_name.clone()) {
+    if !slean_core::aux_recursor::is_cases_on_like(core.env().clone(), decl_name.clone()) {
         return Ok(None);
     }
     use lean_obj::monad::MonadHandle as _;

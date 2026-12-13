@@ -13,7 +13,6 @@
 
 use super::ring_m::modify_with;
 use crate::handles::Res;
-use lean_calls::lean::meta::tactic::grind::arith::comm_ring::types as lt;
 use lean_obj::monad::{MonadHandle, ReaderLayer};
 use lean_obj::{LArray, Nat, Value};
 use lean_types::init::grind::ring::comm_solver::Poly;

@@ -87,9 +87,6 @@ lean_obj::import! {
 /// other fields their defaults (`finalizeImport := id`, every `.olean` level exporting the entry,
 /// no `entryDecl?`, `trackGen`/`logWrites` false).
 fn register(name: &str, add_entry: Closure, initial: Obj, export: Closure) -> Result<Obj, IoError> {
-    use lean_types::lean::scoped_env_extension::{
-        SimpleScopedEnvExtensionDescr, SimpleScopedEnvExtensionDescrApi as _,
-    };
     let descr = lean_types::compat::simple_scoped_env_ext_descr_mk::<Obj, Obj>(
         doc_name(name),
         add_entry.into_obj(),
@@ -101,7 +98,7 @@ fn register(name: &str, add_entry: Closure, initial: Obj, export: Closure) -> Re
         lean_types::Option::none(),
     );
     let descr = lean_obj::Shared::new(descr).into_inner();
-    lean_calls::lean::scoped_env_extension::register_simple_scoped_env_extension(descr)
+    slean_env::scoped_env_extension::register_simple_scoped_env_extension(descr)
 }
 
 /// `builtin_initialize codeSuggestionExt : SimpleScopedEnvExtension Name NameSet ←

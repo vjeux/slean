@@ -59,7 +59,7 @@ fn bv_enums_reserved_name_predicate_ref(
         return false;
     };
     if suffix.as_str() == MATCH_EQ_COND_SUFFIX {
-        lean_calls::lean::meta::r#match::matcher_info::is_matcher_core(env.clone(), decl)
+        slean_meta_match::match_::matcher_info::exports::is_matcher_core(env.clone(), decl)
     } else {
         true
     }
@@ -136,7 +136,7 @@ pub fn init_fn_bv_enums_reserved_name_action()
         };
         let s = s.as_str().to_string();
         if s == MATCH_EQ_COND_SUFFIX {
-            if lean_calls::lean::meta::r#match::matcher_info::is_matcher_core(env, p.clone()) {
+            if slean_meta_match::match_::matcher_info::exports::is_matcher_core(env, p.clone()) {
                 run_meta(c, |m| en::get_match_eq_cond_for(m, &p))?;
                 return Ok(true);
             }

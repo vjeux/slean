@@ -149,7 +149,14 @@ pub fn remove_unused_eqn_hypotheses(
         let fvar_id = crate::elab::pre_definition::util::core_mk_fresh_fvar_id(m);
         ty = slean_data::vocab::expr::binding_body_bang(&ty);
         xs.push(Expr::fvar(fvar_id.clone()));
-        lctx = lean_calls::lean::local_context::mk_local_decl(lctx, fvar_id, n, d, bi as u8, 0);
+        lctx = slean_data::vocab::local_context::mk_local_decl(
+            lctx,
+            fvar_id,
+            n,
+            d,
+            lean_types::lean::expr::BinderInfo::from_repr(bi as u8),
+            lean_types::lean::local_context::LocalDeclKind::from_repr(0),
+        );
         value = b;
     }
     let xs_arr = LArray::from_vec(xs.clone());
@@ -345,13 +352,13 @@ pub fn should_use_simp_match(m: &mut MetaM<'_>, e: &Expr) -> Res<bool> {
         }
         keep.push(e.clone());
         if let Some(info) =
-            lean_calls::lean::meta::r#match::matcher_info::is_matcher_app_core_q(env.clone(), &e)
+            slean_meta_match::match_::matcher_info::exports::is_matcher_app_core_q(env.clone(), &e)
                 .get()
                 .cloned()
         {
             let (_, args) = get_app(&e);
             let lo = nat_usize(
-                &lean_calls::lean::meta::r#match::matcher_info::get_first_discr_pos(&info),
+                &slean_meta_match::match_::matcher_info::exports::get_first_discr_pos(&info),
             );
             let hi = lo
                 .saturating_add(nat_usize(info.num_discrs()))
@@ -385,13 +392,13 @@ pub fn find_match_to_split_q(
             return 1;
         }
         if let Some(info) =
-            lean_calls::lean::meta::r#match::matcher_info::is_matcher_app_core_q(env.clone(), e)
+            slean_meta_match::match_::matcher_info::exports::is_matcher_app_core_q(env.clone(), e)
                 .get()
                 .cloned()
         {
             let (_, args) = get_app(e);
             let lo = nat_usize(
-                &lean_calls::lean::meta::r#match::matcher_info::get_first_discr_pos(&info),
+                &slean_meta_match::match_::matcher_info::exports::get_first_discr_pos(&info),
             );
             let n = nat_usize(info.num_discrs());
             let mut has_fvar_discr = false;
@@ -417,9 +424,10 @@ pub fn find_match_to_split_q(
             if decl_names.is_empty() || deep_recursive_split {
                 return 0;
             }
-            let lo =
-                nat_usize(&lean_calls::lean::meta::r#match::matcher_info::get_first_alt_pos(&info));
-            let n = nat_usize(&lean_calls::lean::meta::r#match::matcher_info::num_alts(
+            let lo = nat_usize(
+                &slean_meta_match::match_::matcher_info::exports::get_first_alt_pos(&info),
+            );
+            let n = nat_usize(&slean_meta_match::match_::matcher_info::exports::num_alts(
                 &info,
             ));
             for i in lo..lo.saturating_add(n) {
@@ -448,7 +456,7 @@ pub fn find_match_to_split_q(
         match e.get_app_fn().view() {
             ExprView::Const { decl_name, .. } => {
                 if decl_name.key_eq(WELL_FOUNDED_FIX.get())
-                    || lean_calls::lean::aux_recursor::is_b_rec_on_recursor(
+                    || slean_core::aux_recursor::is_b_rec_on_recursor(
                         env.clone(),
                         decl_name.clone(),
                     )
@@ -542,7 +550,8 @@ pub fn simp_eqn_type(m: &mut MetaM<'_>, eqn_type: &Expr) -> Res<Expr> {
         slean_core::rt::trace::trace(m, ELAB_DEFINITION.get(), || {
             c(of_str("simpEqnType type: "), of_expr(&t0))
         })?;
-        let mut ty = lean_calls::lean::meta::r#match::named_patterns::unfold_named_pattern(m, ty)?;
+        let mut ty =
+            slean_meta_match::match_::named_patterns::exports::unfold_named_pattern(m, ty)?;
         let mut eliminated: Vec<FVarId> = Vec::new();
         for y in ys.iter().rev() {
             let y_ty = m.infer_type(y.clone())?;

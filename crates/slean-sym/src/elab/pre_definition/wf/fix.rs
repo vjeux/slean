@@ -352,21 +352,25 @@ impl Rec<'_> {
                 else {
                     return self.process_app(m, f, &e);
                 };
-                let Some(ma) = lean_calls::lean::meta::r#match::matcher_app::transform::add_arg_q(
-                    m,
-                    ma,
-                    f.clone(),
-                )?
-                .get()
-                .cloned() else {
+                let Some(ma) =
+                    slean_meta_match::match_::matcher_app::transform::exports::add_arg_q(
+                        m,
+                        ma,
+                        f.clone(),
+                    )?
+                    .get()
+                    .cloned()
+                else {
                     return self.process_app(m, f, &e);
                 };
                 let alts: Vec<Expr> = ma.alts().iter().cloned().collect();
                 let nums: Vec<Nat> =
-                    lean_calls::lean::meta::r#match::matcher_app::basic::alt_num_params(ma.clone())
-                        .iter()
-                        .cloned()
-                        .collect();
+                    slean_meta_match::match_::matcher_app::basic::exports::alt_num_params(
+                        ma.clone(),
+                    )
+                    .iter()
+                    .cloned()
+                    .collect();
                 let mut alts_new = Vec::with_capacity(alts.len());
                 for (alt, num_params) in alts.iter().zip(nums.iter()) {
                     let np = num_params.to_usize().unwrap_or(usize::MAX);
@@ -408,7 +412,7 @@ impl Rec<'_> {
                 let ma2 = ma
                     .with_alts(LArray::from_vec(alts_new))
                     .with_discrs(LArray::from_vec(discrs_new));
-                Ok(lean_calls::lean::meta::r#match::matcher_app::basic::to_expr(ma2))
+                Ok(slean_meta_match::match_::matcher_app::basic::exports::to_expr(ma2))
             }
             _ => {
                 lean_calls::lean::elab::pre_definition::basic::ensure_no_rec_fn(

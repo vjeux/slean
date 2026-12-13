@@ -755,7 +755,7 @@ pub(crate) mod cmd {
             return cont(c);
         }
         let scopes = c.with_state(|s| s.scopes().clone());
-        if !lean_calls::lean::private_name::is_private_name(type_name) {
+        if !slean_core::private_name::is_private_name(type_name) {
             // `getScope`: `scopes.head!`
             // (The default scope of an empty list has no attributes.)
             let has_expose = match scopes.iter().next() {

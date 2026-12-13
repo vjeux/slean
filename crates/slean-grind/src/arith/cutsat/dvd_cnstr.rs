@@ -186,7 +186,7 @@ fn assert_body(g: &mut GoalM<'_>, c: DvdCnstr) -> Res<()> {
     if *c.d() == int(0) {
         // `0 ∣ p` is `p = 0`: the model search assumes `d ≠ 0` for stored constraints.
         let c2 = EqCnstr::mk(c.p().clone(), EqCnstrProof::of_zero_dvd(c));
-        lean_calls::lean::meta::tactic::grind::arith::cutsat::util::eq_cnstr_assert(g, c2)?;
+        crate::arith::cutsat::eq_cnstr::eq_assert(g, c2)?;
         return Ok(());
     }
     let d1 = c.d().clone();

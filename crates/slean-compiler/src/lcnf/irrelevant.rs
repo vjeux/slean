@@ -128,7 +128,7 @@ fn relevant_ctor_fields_go(
         mm.forall_telescope_reducing(ty, false, false, |mm, xs, _| {
             let mut out = Vec::new();
             for x in xs.iter().skip(num_params) {
-                let t = lean_calls::lean::meta::basic::infer_type(mm, x.clone())?;
+                let t = slean_meta::infer_type::exports::infer_type_imp(mm, x.clone())?;
                 let c = lean_obj::closure::Closure::from_obj(trivial.clone());
                 let b = c
                     .call(mm, vec![t.into_obj()])

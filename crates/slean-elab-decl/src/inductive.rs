@@ -16,7 +16,7 @@ use lean_types::prelude::*;
 
 /// `isInductiveFamily numParams indFVar`: the type former has indices.
 pub fn is_inductive_family(m: &mut TermM<'_>, num_params: Nat, ind_f_var: Expr) -> R<bool> {
-    let ty = lean_calls::lean::meta::basic::infer_type(m.inner_mut(), ind_f_var)?;
+    let ty = slean_meta::infer_type::exports::infer_type_imp(m.inner_mut(), ind_f_var)?;
     let (_, xs, _) = term::forall_telescope_reducing_ctx(m.inner_mut(), ty, false, false)?;
     Ok(xs.len() > nat_usize(&num_params))
 }
@@ -140,7 +140,7 @@ pub fn reorder_ctor_args(m: &mut MetaM<'_>, ctor_type: Expr) -> R<Expr> {
             lean_types::lean::expr::BinderInfo::Implicit,
         )?;
         let c = slean_data::vocab::expr::get_app_fn(&ty);
-        let c_ty = lean_calls::lean::meta::basic::infer_type(m, c)?;
+        let c_ty = slean_meta::infer_type::exports::infer_type_imp(m, c)?;
         let c_ty = term::instantiate_mvars(m, c_ty);
         let binder_names = get_arrow_binder_names(c_ty);
         let names: Vec<Name> = binder_names.iter().take(n_prefix).cloned().collect();
@@ -918,7 +918,7 @@ pub fn throw_unexpected_resulting_type_not_type(
         vec![resulting_type.clone().into_obj()],
         0,
         |m, caps, _| {
-            lean_calls::lean::meta::basic::infer_type(m, Expr::cast_ref(&caps[0]).clone())
+            slean_meta::infer_type::exports::infer_type_imp(m, Expr::cast_ref(&caps[0]).clone())
                 .map(|t| slean_data::vocab::message_format::indent_expr_port(t).into_obj())
                 .map_err(|e| e.into_obj())
         },

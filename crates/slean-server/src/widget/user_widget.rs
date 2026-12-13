@@ -550,13 +550,13 @@ fn add_panel_widget(
     kind: u8,
 ) -> Obj {
     let entry: Prod<Hash, Name> = Prod::new(Boxed::new(h), n);
-    lean_calls::lean::scoped_env_extension::add(
+    slean_env::scoped_env_extension::add(
         inst_monad,
         inst_resolve,
         inst_menv,
-        panel_widgets_ext(),
+        ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(panel_widgets_ext())),
         entry.into_obj(),
-        kind,
+        lean_types::lean::attributes::AttributeKind::from_repr(kind),
     )
 }
 

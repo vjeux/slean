@@ -437,14 +437,14 @@ fn whnf_all(m: &mut MetaM<'_>, e: Expr) -> R<Expr> {
     use lean_types::init::meta_types::TransparencyMode;
     use lean_types::lean::meta::basic::{ConfigApi as _, ConfigWithKeyApi as _, ContextApi as _};
     if m.ctx().keyed_config().config().transparency() == TransparencyMode::All {
-        return lean_calls::lean::meta::basic::whnf(m, e);
+        return slean_meta::whnf::exports::whnf_imp(m, e);
     }
     let kc = slean_meta::basic_state::exports::config_with_key_set_transparency(
         TransparencyMode::All,
         m.ctx().keyed_config().clone(),
     );
     let ctx = slean_core::rt::core_m::copy_of(m.ctx()).with_keyed_config(kc);
-    m.with_ctx(&ctx, |m| lean_calls::lean::meta::basic::whnf(m, e))
+    m.with_ctx(&ctx, |m| slean_meta::whnf::exports::whnf_imp(m, e))
 }
 
 fn is_prop(m: &mut MetaM<'_>, e: &Expr) -> R<bool> {
@@ -498,7 +498,7 @@ fn is_prop_former_type_go(m: &mut MetaM<'_>, ty: Expr, xs: Vec<Expr>) -> R<bool>
 
 /// `isPropFormer e`: `e`'s type is a proposition former type.
 pub fn is_prop_former(m: &mut MetaM<'_>, e: &Expr) -> R<bool> {
-    let ty = lean_calls::lean::meta::basic::infer_type(m, e.clone())?;
+    let ty = slean_meta::infer_type::exports::infer_type_imp(m, e.clone())?;
     is_prop_former_type(m, &ty)
 }
 

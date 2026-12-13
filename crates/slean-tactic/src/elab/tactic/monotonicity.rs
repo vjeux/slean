@@ -520,7 +520,7 @@ pub fn solve_mono_step(m: &mut MetaM<'_>, k: &FailK, goal: &MVarId) -> MetaResul
             }
         }
         let info: Option<MatcherInfo> =
-            lean_calls::lean::meta::r#match::matcher_info::is_matcher_app_core_q(
+            slean_meta_match::match_::matcher_info::exports::is_matcher_app_core_q(
                 m.env().clone(),
                 &e,
             )
@@ -529,7 +529,7 @@ pub fn solve_mono_step(m: &mut MetaM<'_>, k: &FailK, goal: &MVarId) -> MetaResul
         if let Some(info) = info {
             let args = e.get_app_args();
             let first = calls::nat_to_usize(
-                &lean_calls::lean::meta::r#match::matcher_info::get_first_discr_pos(&info),
+                &slean_meta_match::match_::matcher_info::exports::get_first_discr_pos(&info),
             );
             let candidate = (first..first + calls::nat_to_usize(info.num_discrs()))
                 .all(|i| args.get(i).is_some_and(|a| a.loose_bvar_range() == 0));

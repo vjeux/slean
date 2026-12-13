@@ -31,12 +31,10 @@ fn mk_simple(s: &LString) -> Name {
 
 /// `normPrivateName? declName`.
 pub fn norm_private_name_q(m: &mut MetaM<'_>, decl_name: &Name) -> R<Option<Name>> {
-    match lean_calls::lean::private_name::private_to_user_name_q(decl_name.clone()).get() {
+    match slean_core::private_name::private_to_user_name_q(decl_name.clone()).get() {
         None => Ok(Some(decl_name.clone())),
         Some(user_name) => {
-            if lean_calls::lean::modifiers::mk_private_name(&m.env(), user_name.clone())
-                == *decl_name
-            {
+            if slean_core::modifiers::mk_private_name(&m.env(), user_name.clone()) == *decl_name {
                 Ok(Some(user_name.clone()))
             } else {
                 Ok(None)
@@ -161,7 +159,7 @@ pub fn truncate(id: &Name, new_len: usize) -> Name {
 pub fn strip_private_prefix(n: &Name) -> Name {
     match n.view() {
         NameView::Num { i, .. } if i.to_small() == Some(0) => {
-            if lean_calls::lean::private_name::is_private_prefix(n) {
+            if slean_core::private_name::is_private_prefix(n) {
                 Name::anonymous()
             } else {
                 n.clone()
@@ -221,7 +219,7 @@ pub fn is_def_eq_to_app_of(m: &mut MetaM<'_>, e: Expr, decl_name: &Name) -> R<bo
             ExprView::Const {
                 decl_name: name, ..
             } => {
-                let user = lean_calls::lean::private_name::private_to_user_name_q(name.clone())
+                let user = slean_core::private_name::private_to_user_name_q(name.clone())
                     .get()
                     .cloned();
                 user.unwrap_or_else(|| name.clone()) == *decl_name

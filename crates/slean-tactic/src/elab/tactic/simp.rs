@@ -1312,7 +1312,7 @@ pub fn elab_simp_locals(
     entries.reverse();
     for (name, ci) in entries {
         if slean_data::data::name::is_internal_detail(name.clone())
-            && !lean_calls::lean::private_name::is_private_name(&name)
+            && !slean_core::private_name::is_private_name(&name)
         {
             continue;
         }
@@ -1486,7 +1486,7 @@ pub fn mk_simp_only(
                 let (decl_name, post, inv) = (decl_name.clone(), post, inv);
                 if slean_env::environment::contains(env.clone(), decl_name.clone(), false)
                     && (inv || !builtins.contains(&decl_name))
-                    && !lean_calls::lean::meta::r#match::match_eqs_ext::is_match_eqn_theorem(
+                    && !slean_meta_match::match_::match_eqs_ext::exports::is_match_eqn_theorem(
                         env.clone(),
                         decl_name.clone(),
                     )

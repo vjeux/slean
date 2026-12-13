@@ -857,7 +857,8 @@ pub fn is_prop_candidate(
             let fields = m.with_ctx(&ctx, |m| -> R<Vec<bool>> {
                 let mut out = Vec::new();
                 for field in ctor_params.iter().skip(np) {
-                    let field_ty = lean_calls::lean::meta::basic::infer_type(m, field.clone())?;
+                    let field_ty =
+                        slean_meta::infer_type::exports::infer_type_imp(m, field.clone())?;
                     let field_ty = term::instantiate_mvars(m, field_ty);
                     let ok = if slean_meta::infer_type::exports::is_proof(m, field.clone())? {
                         let fvars = ind_f_vars.clone();
@@ -1180,7 +1181,7 @@ pub fn propagate_universes_to_constructors(
                 term::forall_telescope_reducing_ctx(mm, ctor.r#type().clone(), false, false)?;
             mm.with_ctx(&ctx, |mm| -> R<()> {
                 for ctor_arg in ctor_args.iter().skip(np) {
-                    let ty = lean_calls::lean::meta::basic::infer_type(mm, ctor_arg.clone())?;
+                    let ty = slean_meta::infer_type::exports::infer_type_imp(mm, ctor_arg.clone())?;
                     let l = slean_meta::infer_type::exports::get_level(mm, ty)?;
                     let v = term::instantiate_level_mvars(mm, l);
                     let v = slean_data::vocab::level::normalize(&v);
@@ -1486,8 +1487,10 @@ pub fn check_resulting_universes(
             )?;
             with_meta_ctx(m, &ctx, |m| -> R<()> {
                 for ctor_arg in ctor_args.iter().skip(np) {
-                    let ty =
-                        lean_calls::lean::meta::basic::infer_type(m.inner_mut(), ctor_arg.clone())?;
+                    let ty = slean_meta::infer_type::exports::infer_type_imp(
+                        m.inner_mut(),
+                        ctor_arg.clone(),
+                    )?;
                     let l = slean_meta::infer_type::exports::get_level(m.inner_mut(), ty.clone())?;
                     let v = term::instantiate_level_mvars(m.inner_mut(), l);
                     let v = slean_data::vocab::level::normalize(&v);
@@ -2587,7 +2590,7 @@ pub fn ensure_no_unassigned_level_m_vars_at_inductives(
                     let (ctx, args, ctype) = term::forall_telescope_ctx(m.inner_mut(), ct, false)?;
                     term::with_meta_ctx(m, &ctx, |m| {
                         for arg in args.iter() {
-                            let arg_ty = lean_calls::lean::meta::basic::infer_type(
+                            let arg_ty = slean_meta::infer_type::exports::infer_type_imp(
                                 m.inner_mut(),
                                 arg.clone(),
                             )?;
@@ -2779,8 +2782,7 @@ fn with_decl_name_t<T: Value>(
         slean_elab::scoped::scoped_monadic_fn::<lean_types::monad::TermFamily>(0, move |m, _| {
             x(m).map(|v| v.into_obj()).map_err(|e| e.into_obj())
         });
-    let r =
-        lean_calls::lean::elab::term::term_elab_m::with_decl_name::<Obj>(m, name, k.into_obj())?;
+    let r = slean_elab::term::term_elab_m::with_decl_name(m, name, k.into_obj())?;
     Ok(T::from_obj(r))
 }
 
@@ -2793,7 +2795,7 @@ fn lift_term_elab_m<T: Value>(
         slean_elab::scoped::scoped_monadic_fn::<lean_types::monad::TermFamily>(0, move |m, _| {
             x(m).map(|v| v.into_obj()).map_err(|e| e.into_obj())
         });
-    let r = lean_calls::lean::elab::command::lift_term_elab_m::<Obj>(m, k.into_obj())?;
+    let r = slean_elab::command::lift_term_elab_m(m, k.into_obj())?;
     Ok(T::from_obj(r))
 }
 
@@ -3309,7 +3311,7 @@ pub fn compute_fixed_index_bit_mask(
                 }
             }
             for x in xs.iter().skip(np) {
-                let x_type = lean_calls::lean::meta::basic::infer_type(m, x.clone())?;
+                let x_type = slean_meta::infer_type::exports::infer_type_imp(m, x.clone())?;
                 let ifv = ind_fvars.clone();
                 let cond = move |e: &Expr| {
                     let head = slean_data::vocab::expr::get_app_fn(e);
@@ -3836,7 +3838,7 @@ pub fn acc_level_at_ctor(
     type_lmvar_ids: &LArray<lean_types::lean::level::LevelMVarId>,
     s: AccLevelState,
 ) -> R<Prod<Obj, AccLevelState>> {
-    let ty = lean_calls::lean::meta::basic::infer_type(m.inner_mut(), ctor_param.clone())?;
+    let ty = slean_meta::infer_type::exports::infer_type_imp(m.inner_mut(), ctor_param.clone())?;
     let l = slean_meta::infer_type::exports::get_level(m.inner_mut(), ty)?;
     let u = term::instantiate_level_mvars(m.inner_mut(), l);
     let mut acc = s;

@@ -585,7 +585,7 @@ fn visit_struct_body(
                 })?;
                 continue;
             }
-            let field_ty = lean_calls::lean::meta::basic::infer_type(m.inner_mut(), proj)?;
+            let field_ty = slean_meta::infer_type::exports::infer_type_imp(m.inner_mut(), proj)?;
             let exact_handler_q = handler_trie_find_q(&trie, &key, Kind::Exact);
             let mut has_exact = exact_handler_q
                 .as_ref()

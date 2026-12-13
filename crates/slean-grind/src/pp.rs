@@ -326,7 +326,7 @@ pub fn is_support_app(m: &mut MetaM<'_>, e: &Expr) -> Res<bool> {
         || decl_name == ITE.get()
         || decl_name == DITE.get()
         || decl_name == CAST.get()
-        || lean_calls::lean::meta::r#match::matcher_info::is_matcher_core(env, decl_name.clone()))
+        || slean_meta_match::match_::matcher_info::exports::is_matcher_core(env, decl_name.clone()))
 }
 
 /// `ppEqc eqc children`.

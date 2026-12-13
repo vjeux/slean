@@ -8,7 +8,6 @@
 use crate::handles::{Res, sym};
 use crate::meta_calls::get_level;
 use crate::meta_calls::{infer_type, is_def_eq, whnf};
-use lean_calls::lean::meta::tactic::grind::types::mk_eq_proof;
 use lean_containers::PersistentHashMapExt;
 use lean_obj::Value;
 use lean_types::expr_data::ExprDataApi;
@@ -161,7 +160,7 @@ pub fn propagate_refl_cmp(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
         return Ok(());
     }
     let oeq = slean_sym::sym_m::get_ordering_eq_expr(sym(g))?;
-    let h = mk_eq_proof(g, a.clone(), b.clone())?;
+    let h = crate::proof::mk_eq_proof(g, a.clone(), b.clone())?;
     crate::goal_types::push_eq(g, e, oeq, apps(thm, [a, b, h]))?;
     Ok(())
 }
@@ -179,7 +178,7 @@ pub fn propagate_lawful_eq_cmp(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
         return Ok(());
     }
     let (a, b) = bin_args(&e);
-    let h = mk_eq_proof(g, e, oeq)?;
+    let h = crate::proof::mk_eq_proof(g, e, oeq)?;
     crate::goal_types::push_eq(g, a.clone(), b.clone(), apps(thm, [a, b, h]))?;
     Ok(())
 }

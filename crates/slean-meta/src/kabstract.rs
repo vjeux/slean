@@ -6,7 +6,6 @@
 
 use crate::basic::{MetaM, MetaOps};
 use crate::imports::MetaResult;
-use lean_calls::lean as lc;
 use lean_obj::{LArray, Nat};
 use lean_types::expr_data::ExprDataApi as _;
 use lean_types::init::meta_types::{Occurrences, OccurrencesView};
@@ -81,9 +80,9 @@ impl Abstracter<'_> {
         if e.loose_bvar_range() > 0 {
             return self.visit_children(m, e, offset);
         }
-        let hi = lc::head_index::to_head_index(e.clone());
-        if !lc::head_index::beq(&hi, &self.p_head_idx)
-            || lc::head_index::head_num_args(e) != self.p_num_args
+        let hi = slean_core::head_index::to_head_index(e.clone());
+        if !slean_core::derived::lean_inst_beq_head_index_beq(&hi, &self.p_head_idx)
+            || slean_core::head_index::head_num_args(e) != self.p_num_args
         {
             return self.visit_children(m, e, offset);
         }
@@ -114,8 +113,8 @@ pub fn kabstract(m: &mut MetaM<'_>, e: &Expr, p: &Expr, occs: &Occurrences) -> M
     }
     let mut a = Abstracter {
         p,
-        p_head_idx: lc::head_index::to_head_index(p.clone()),
-        p_num_args: lc::head_index::head_num_args(p),
+        p_head_idx: slean_core::head_index::to_head_index(p.clone()),
+        p_num_args: slean_core::head_index::head_num_args(p),
         occs,
         next: 1,
     };

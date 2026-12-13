@@ -11,7 +11,6 @@ use crate::handles::{Res, meta, report_issue, sym, throw_error};
 use crate::meta_calls::is_def_eq_d;
 use lean_calls::lean::meta::sym::sym_m::share_common;
 use lean_calls::lean::meta::tactic::grind::arith::linear::types::LINEAR_EXT;
-use lean_calls::lean::meta::tactic::grind::types::{grind_internalize, preprocess};
 use lean_containers::PersistentHashMapExt;
 use lean_obj::{LArray, Nat, Value};
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
@@ -150,7 +149,12 @@ fn mk_of_nat_module_var(m: &mut OfNatModuleM<'_>, e: Expr) -> Res<(Expr, Expr)> 
         Expr::app(s.to_q_fn().clone(), e.clone()),
     )?;
     let generation = crate::goal_types::get_generation(m.inner_mut(), &e)?;
-    grind_internalize(m.inner_mut(), to_qe.clone(), generation, LOption::none())?;
+    crate::internalize::internalize_impl(
+        m.inner_mut(),
+        to_qe.clone(),
+        generation,
+        LOption::none(),
+    )?;
     let h = Expr::app(s.rfl_q().clone(), to_qe.clone());
     insert_term(m, e.clone(), Prod::new(to_qe.clone(), h.clone()));
     set_term_nat_struct_id(m, e.clone())?;
@@ -281,7 +285,7 @@ pub fn of_nat_module(m: &mut OfNatModuleM<'_>, e: Expr) -> Res<Prod<Expr, Expr>>
         return Ok(r.clone());
     }
     let (e2, h) = of_nat_module_prime(m, e.clone())?;
-    let r = preprocess(m.inner_mut(), e2)?;
+    let r = crate::simp::preprocess_impl(m.inner_mut(), e2)?;
     let (e2, h) = match r.proof_q().get() {
         Some(proof) => {
             let proof = proof.clone();
@@ -293,7 +297,7 @@ pub fn of_nat_module(m: &mut OfNatModuleM<'_>, e: Expr) -> Res<Prod<Expr, Expr>>
         None => (r.expr().clone(), h),
     };
     let generation = crate::goal_types::get_generation(m.inner_mut(), &e)?;
-    grind_internalize(
+    crate::internalize::internalize_impl(
         m.inner_mut(),
         e2.clone(),
         generation,

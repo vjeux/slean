@@ -89,8 +89,11 @@ pub fn elab_name_const(m: &mut TermM<'_>, stx: Syntax, expected: Opt<Expr>) -> R
         let msg = slean_data::vocab::message_format::string_to_message_data_port(LString::new(
             "`__name__` can only be used after the `package` declaration",
         ));
-        return lean_calls::lean::elab::term::term_elab_m::term_throw_error(m, msg)
-            .map(|_| unreachable!("throwError returns no value"));
+        return slean_elab::term::term_elab_m::throw_error_spec(
+            m,
+            ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(msg)),
+        )
+        .map(|_| unreachable!("throwError returns no value"));
     }
     let (idx, pkg_name) = name_ext_state_of(env);
     let name_stx = if pkg_name.as_obj().unbox() == Some(0) {

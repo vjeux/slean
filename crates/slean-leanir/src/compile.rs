@@ -82,7 +82,11 @@ pub(crate) fn compile_postponed(
             for e in &decls {
                 for n in decl_names(e).iter() {
                     let opts = m.options().clone();
-                    let r = lc::compiler::lcnf::main::resume_compilation(m, n.clone(), opts);
+                    let r = slean_compiler::lcnf::main_decls::driver_entries::resume_compilation(
+                        m,
+                        n.clone(),
+                        opts,
+                    );
                     add_trace_as_messages(m)?;
                     r?;
                 }

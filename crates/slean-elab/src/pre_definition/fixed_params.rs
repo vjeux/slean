@@ -509,7 +509,7 @@ pub fn get_param_rev_deps(
                 _ => unreachable!("a telescope's variables are free variables"),
             };
             for j in i + 1..xs.len() {
-                let ty = lean_calls::lean::meta::basic::infer_type(
+                let ty = slean_meta::infer_type::exports::infer_type_imp(
                     m,
                     xs.get(j).cloned().expect("in range"),
                 )?;
@@ -1245,7 +1245,7 @@ fn forall_telescope_impl_go(
     };
     match p.get().cloned() {
         None => {
-            let ty = lean_calls::lean::meta::basic::whnf(m, ty)?;
+            let ty = slean_meta::whnf::exports::whnf_imp(m, ty)?;
             if !slean_data::vocab::expr::is_forall(&ty) {
                 return panic_forall_telescope_impl(m, 329, 6, "assertion violation: type.isForall\n      ");
             }

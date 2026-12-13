@@ -42,10 +42,7 @@ pub fn get_bit_vec_size(domain_size: &Nat) -> Nat {
 
 /// `mkRealizedName env declName suffix`: `declName.suffix`, private.
 pub fn mk_realized_name(env: &LeanEnvironment, decl_name: &Name, suffix: &str) -> Name {
-    lean_calls::lean::modifiers::mk_private_name(
-        env,
-        Name::str(decl_name.clone(), LString::new(suffix)),
-    )
+    slean_core::modifiers::mk_private_name(env, Name::str(decl_name.clone(), LString::new(suffix)))
 }
 
 /// `isRealizedName?.isSupportedSuffix s`.
@@ -67,7 +64,7 @@ pub fn is_realized_name_q(env: &LeanEnvironment, name: &Name) -> Option<(Name, L
     let unexported = slean_env::environment::set_exporting(env.clone(), false);
     let cands = [
         p.clone(),
-        lean_calls::lean::private_name::private_to_user_name(p.clone()),
+        slean_core::private_name::private_to_user_name(p.clone()),
     ];
     let decl_name = cands
         .into_iter()

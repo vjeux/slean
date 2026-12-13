@@ -226,7 +226,7 @@ fn instantiate(m: &mut MetaM<'_>, e: Expr) -> Expr {
 
 /// `inferType e`.
 fn infer_type(m: &mut MetaM<'_>, e: Expr) -> R<Expr> {
-    lean_calls::lean::meta::basic::infer_type(m, e)
+    slean_meta::infer_type::exports::infer_type_imp(m, e)
 }
 
 /// `xs[a:b]` (clamped as `Array.extract` does).

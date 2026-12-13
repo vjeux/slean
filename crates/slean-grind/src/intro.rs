@@ -304,13 +304,13 @@ fn intro_next_step(
             let r = preprocess_hypothesis(g, p.clone())?;
             let clean = mk_clean_name(g, name.clone(), r.expr())?;
             let lctx = meta(g).ctx().lctx().clone();
-            let lctx = lean_calls::lean::local_context::mk_local_decl(
+            let lctx = slean_data::vocab::local_context::mk_local_decl(
                 lctx,
                 fvar_id.clone(),
                 clean,
                 r.expr().clone(),
-                bi as u8,
-                0,
+                lean_types::lean::expr::BinderInfo::from_repr(bi as u8),
+                lean_types::lean::local_context::LocalDeclKind::from_repr(0),
             );
             let mut insts: Vec<lean_types::lean::metavar_context::LocalInstance> =
                 meta(g).ctx().local_instances().iter().cloned().collect();

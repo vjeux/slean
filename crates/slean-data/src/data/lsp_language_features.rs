@@ -285,11 +285,8 @@ pub fn to_json_document_symbol_go(sym: lf::DocumentSymbol) -> Json {
 /// `Lean.Lsp.instToJsonDocumentSymbolResult._lam_0 inst dsr`: `toJson dsr.syms` (`DocumentSymbolResult`
 /// has one field), `inst` the symbols' instance.
 pub fn to_json_document_symbol_result(inst: Obj, dsr: Obj) -> Obj {
-    lean_calls::lean::data::json::from_to_json::basic::array_to_json::<Obj>(
-        Value::from_obj(inst),
-        LArray::from_obj(dsr),
-    )
-    .into_obj()
+    crate::data::json_from_to::array_to_json(Value::from_obj(inst), LArray::from_obj(dsr))
+        .into_obj()
 }
 
 /// `Lean.Lsp.instToJsonFoldingRangeKind._lam_0`: `"comment"`, `"imports"`, `"region"`.
@@ -348,10 +345,7 @@ pub fn from_json_inlay_hint_label(inst: Obj, j: Obj) -> Obj {
     match j.view() {
         JsonView::Str { s } => ok(lf::InlayHintLabel::name(s.clone())),
         JsonView::Arr { .. } => {
-            let r = lean_calls::lean::data::json::from_to_json::basic::array_from_json_q::<Obj>(
-                Value::from_obj(inst),
-                j.clone(),
-            );
+            let r = crate::data::json_from_to::array_from_json_q(Value::from_obj(inst), j.clone());
             match r.view() {
                 ExceptView::Ok { a0 } => ok(lf::InlayHintLabel::parts(Value::from_obj(
                     a0.clone().into_obj(),
@@ -367,13 +361,11 @@ pub fn from_json_inlay_hint_label(inst: Obj, j: Obj) -> Obj {
 pub fn to_json_inlay_hint_label(inst: Obj, l: Obj) -> Obj {
     match lf::InlayHintLabel::from_obj(l).view() {
         lf::InlayHintLabelView::Name { n } => Json::str(n.clone()).into_obj(),
-        lf::InlayHintLabelView::Parts { p } => {
-            lean_calls::lean::data::json::from_to_json::basic::array_to_json::<Obj>(
-                Value::from_obj(inst),
-                LArray::from_obj(p.clone().into_obj()),
-            )
-            .into_obj()
-        }
+        lf::InlayHintLabelView::Parts { p } => crate::data::json_from_to::array_to_json(
+            Value::from_obj(inst),
+            LArray::from_obj(p.clone().into_obj()),
+        )
+        .into_obj(),
         _ => unreachable!(),
     }
 }

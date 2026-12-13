@@ -1953,7 +1953,6 @@ pub mod arg_parts {
 // ---------------------------------------------------------------------------------------------
 // Part 5: the inline parsers (lines 270-318 and 1060-1385)
 
-use lean_calls::lean::doc_string::syntax as dsyn;
 use lean_types::lean::doc_string::parser::{InlineCtxt, InlineCtxtApi};
 
 fn ok_then(s: ParserState, f: impl FnOnce(ParserState) -> ParserState) -> ParserState {

@@ -365,7 +365,7 @@ fn mk_new_target(m: &mut MetaM<'_>, cx: &NewTarget<'_>, e: &Expr) -> MetaResult<
         let app = app.with_discrs(LArray::from_vec(cx.discr_vars.to_vec()));
         cx.found.set(true);
         let alt_num_params =
-            lean_calls::lean::meta::r#match::matcher_app::basic::alt_num_params(app.clone());
+            slean_meta_match::match_::matcher_app::basic::exports::alt_num_params(app.clone());
         let mut alts_new = Vec::new();
         for (i, alt) in app.alts().iter().enumerate() {
             let anp = alt_num_params
@@ -421,7 +421,7 @@ fn mk_new_target(m: &mut MetaM<'_>, cx: &NewTarget<'_>, e: &Expr) -> MetaResult<
         }
         let app = app.with_alts(LArray::from_vec(alts_new));
         Ok(Step::Done(
-            lean_calls::lean::meta::r#match::matcher_app::basic::to_expr(app),
+            slean_meta_match::match_::matcher_app::basic::exports::to_expr(app),
         ))
     };
     let e = m.instantiate_mvars(e.clone());
@@ -452,17 +452,17 @@ fn generalize_match_discrs(
             let ids = discrs.iter().filter_map(fvar_of).collect();
             return Ok((ids, Vec::new(), mvar_id.clone()));
         }
-        let info = lean_calls::lean::meta::r#match::matcher_info::get_matcher_info_core_q(
+        let info = slean_meta_match::match_::matcher_info::env_entries::get_matcher_info_core_q(
             m.env().clone(),
             matcher_decl_name.clone(),
         )
         .get()
         .cloned()
         .expect("unreachable code: a matcher's info");
-        let num_discr_eqs = lean_calls::lean::meta::r#match::matcher_info::get_num_discr_eqs(&info)
+        let num_discr_eqs = slean_meta_match::match_::matcher_info::exports::get_num_discr_eqs(&info)
             .to_small()
             .unwrap_or(usize::MAX);
-        let arity = lean_calls::lean::meta::r#match::matcher_info::arity(&info);
+        let arity = slean_meta_match::match_::matcher_info::exports::arity(&info);
         let (target_new, rfls) = m.forall_telescope(motive_type.clone(), false, |m, discr_vars, _| {
             with_eqs(m, discrs, discr_vars, |m, eqs, rfls| {
                 let found = std::cell::Cell::new(false);
@@ -545,7 +545,7 @@ pub fn apply_match_splitter(
     params: &[Expr],
     discrs: &[Expr],
 ) -> MetaResult<List<MVarId>> {
-    let info = lean_calls::lean::meta::r#match::matcher_info::get_matcher_info_core_q(
+    let info = slean_meta_match::match_::matcher_info::env_entries::get_matcher_info_core_q(
         m.env().clone(),
         matcher_decl_name.clone(),
     )
@@ -559,10 +559,11 @@ pub fn apply_match_splitter(
         );
         return throw_internal_misuse_error(m, msg);
     };
-    let match_eqns: MatchEqns = lean_calls::lean::meta::r#match::match_eqs::get_equations_for_impl(
-        m,
-        matcher_decl_name.clone(),
-    )?;
+    let match_eqns: MatchEqns =
+        slean_meta_match::match_::match_eqs::exports::get_equations_for_impl(
+            m,
+            matcher_decl_name.clone(),
+        )?;
     let splitter_pre = crate::expr_util::mk_app_n(
         Expr::r#const(
             match_eqns.splitter_name().clone(),
@@ -655,7 +656,7 @@ pub fn apply_match_splitter(
         .cloned()
         .collect();
     let num_discr_eqs =
-        nat(&lean_calls::lean::meta::r#match::matcher_info::get_num_discr_eqs(&info));
+        nat(&slean_meta_match::match_::matcher_info::exports::get_num_discr_eqs(&info));
     m.with_mvar_context(&g, |m| {
         let motive = calls::mk_lambda_fvars(m, &discrs_new, mvar_type.clone())?;
         let mut args = vec![motive];
@@ -728,7 +729,7 @@ pub fn split_match(m: &mut MetaM<'_>, mvar_id: &MVarId, e: &Expr) -> MetaResult<
             return throw_internal_misuse_error(m, msg);
         };
         let match_eqns: MatchEqns =
-            lean_calls::lean::meta::r#match::match_eqs::get_equations_for_impl(
+            slean_meta_match::match_::match_eqs::exports::get_equations_for_impl(
                 m,
                 app.matcher_name().clone(),
             )?;
@@ -1021,7 +1022,7 @@ pub fn simp_match_pre(
     };
     use slean_core::rt::core_m::CoreOps as _;
     let env = s.inner().inner().inner().env();
-    if !lean_calls::lean::meta::r#match::matcher_info::is_matcher_app_core(env, &e) {
+    if !slean_meta_match::match_::matcher_info::exports::is_matcher_app_core(env, &e) {
         return Ok(Step::r#continue(lean_types::Option::none()));
     }
     let matcher =

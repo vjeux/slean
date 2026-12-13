@@ -245,9 +245,13 @@ fn write_typed_request<P: Value>(
 
 /// `FromJson (Option (Array α))` from `α`'s instance.
 fn option_array_inst(inst: Obj) -> FromJson<Obj> {
-    use lean_calls::lean::data::json::from_to_json::basic as fj;
-    let arr = fj::inst_from_json_array::<Obj>(FromJson::from_obj(inst));
-    FromJson::from_obj(fj::inst_from_json_option(arr).into_obj())
+    let arr = crate::data::json_from_to::inst_from_json_array(FromJson::from_obj(inst));
+    FromJson::from_obj(
+        crate::data::json_from_to::inst_from_json_option(::lean_obj::Value::from_obj(
+            ::lean_obj::Value::into_obj(arr),
+        ))
+        .into_obj(),
+    )
 }
 
 fn string_set_contains(s: &TreeSet<LString>, k: &LString) -> bool {
@@ -623,9 +627,9 @@ fn prepare_module_hierarchy(
         LeanPrepareModuleHierarchyParams::mk(TextDocumentIdentifier::mk(uri)),
         child,
     )?;
-    let inst = lean_calls::lean::data::json::from_to_json::basic::inst_from_json_option(
-        ex::INST_FROM_JSON_LEAN_MODULE.get().clone(),
-    );
+    let inst = crate::data::json_from_to::inst_from_json_option(::lean_obj::Value::from_obj(
+        ::lean_obj::Value::into_obj(ex::INST_FROM_JSON_LEAN_MODULE.get().clone()),
+    ));
     let r = read_response_as(
         num_id(request_no),
         FromJson::from_obj(inst.into_obj()),
@@ -664,11 +668,13 @@ fn expand_module_hierarchy_go(
         mk_params(item.module().clone()),
         child,
     )?;
-    let inst = lean_calls::lean::data::json::from_to_json::basic::inst_from_json_array(
-        lean_calls::lean::data::lsp::extra::INST_FROM_JSON_LEAN_IMPORT
-            .get()
-            .clone(),
-    );
+    let inst = crate::data::json_from_to::inst_from_json_array(::lean_obj::Value::from_obj(
+        ::lean_obj::Value::into_obj(
+            lean_calls::lean::data::lsp::extra::INST_FROM_JSON_LEAN_IMPORT
+                .get()
+                .clone(),
+        ),
+    ));
     let r = read_response_as(
         num_id(&request_no),
         FromJson::from_obj(inst.into_obj()),

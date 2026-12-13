@@ -162,8 +162,11 @@ pub fn expand_decl_id(
             {
                 let msg = crate::exception::already_declared_universe_level_msg(id);
                 return crate::term::term_elab_m::with_ref(m, id_stx, |m| {
-                    lean_calls::lean::elab::term::term_elab_m::term_throw_error(m, msg)
-                        .map(|_| unreachable!("throwError returns no value"))
+                    crate::term::term_elab_m::throw_error_spec(
+                        m,
+                        ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(msg)),
+                    )
+                    .map(|_| unreachable!("throwError returns no value"))
                 });
             }
             level_names = lean_types::List::cons(id, level_names);
@@ -367,7 +370,10 @@ fn term_throw<T>(
     m: &mut lean_types::monad::TermM<'_>,
     msg: lean_types::lean::message::MessageData,
 ) -> TermR<T> {
-    lean_calls::lean::elab::term::term_elab_m::term_throw_error(m, msg)?;
+    crate::term::term_elab_m::throw_error_spec(
+        m,
+        ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(msg)),
+    )?;
     unreachable!("throwError returned")
 }
 
@@ -432,13 +438,13 @@ fn check_not_already_declared_body(
             ),
         };
     }
-    let reserved_user = lean_calls::lean::environment::is_reserved_name(
+    let reserved_user = slean_env::resolve_name::is_reserved_name(
         env.clone(),
         slean_core::private_name::private_to_user_name(decl_name.clone()),
     );
     if reserved_user || {
         let cur = term_env(m);
-        lean_calls::lean::environment::is_reserved_name(
+        slean_env::resolve_name::is_reserved_name(
             env.clone(),
             slean_core::modifiers::mk_private_name(&cur, decl_name.clone()),
         )

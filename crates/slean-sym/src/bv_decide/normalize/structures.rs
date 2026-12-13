@@ -265,7 +265,7 @@ fn get_const_val(
 fn mk_const_app_with_mvars(m: &mut lean_types::monad::MetaM<'_>, decl_name: Name) -> Res<Expr> {
     use lean_types::ProdApi;
     let c = slean_meta::meta_basic::exports::mk_const_with_fresh_mvar_levels(m, decl_name)?;
-    let ty = lean_calls::lean::meta::basic::infer_type(m, c.clone())?;
+    let ty = slean_meta::infer_type::exports::infer_type_imp(m, c.clone())?;
     let r = slean_meta::meta_telescope::exports::forall_meta_telescope_reducing(
         m,
         ty,

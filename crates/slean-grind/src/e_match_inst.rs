@@ -12,7 +12,6 @@
 use crate::goal_types::{already_internalized, get_generation, is_eqv};
 use crate::handles::{Res, grind, meta, panic_m, sym, trace_goal};
 use crate::meta_calls::{infer_type, is_def_eq_d};
-use lean_calls::lean::meta::basic::checked_assign;
 use lean_obj::{LArray, Nat, Obj};
 use lean_types::expr_data::ExprDataApi;
 use lean_types::init::prelude::Name;
@@ -145,30 +144,21 @@ fn mk_generalized_pattern_eq_proof(
     let rhs_c = rhs.clone();
     let proof = without_modifying_state(goal(m), |g| {
         let generation = get_generation(g, &lhs_c)?;
-        lean_calls::lean::meta::tactic::grind::types::grind_internalize(
-            g,
-            rhs_c.clone(),
-            generation,
-            LOption::none(),
-        )?;
+        crate::internalize::internalize_impl(g, rhs_c.clone(), generation, LOption::none())?;
         crate::core::process_to_do(g)?;
         if is_eqv(g, &lhs_c, &rhs_c)? {
             if heq {
-                Ok(Some(
-                    lean_calls::lean::meta::tactic::grind::types::mk_h_eq_proof(
-                        g,
-                        lhs_c.clone(),
-                        rhs_c.clone(),
-                    )?,
-                ))
+                Ok(Some(crate::proof::mk_heq_proof(
+                    g,
+                    lhs_c.clone(),
+                    rhs_c.clone(),
+                )?))
             } else {
-                Ok(Some(
-                    lean_calls::lean::meta::tactic::grind::types::mk_eq_proof(
-                        g,
-                        lhs_c.clone(),
-                        rhs_c.clone(),
-                    )?,
-                ))
+                Ok(Some(crate::proof::mk_eq_proof(
+                    g,
+                    lhs_c.clone(),
+                    rhs_c.clone(),
+                )?))
             }
         } else {
             Ok(None)
@@ -203,7 +193,11 @@ fn assign_generalized_pattern_proof(
     eq_proof: Expr,
     origin: &Origin,
 ) -> Res<bool> {
-    if checked_assign(meta_m(m), mvar_id.clone(), eq_proof.clone())? {
+    if slean_meta::expr_def_eq::exports::checked_assign_impl(
+        meta_m(m),
+        mvar_id.clone(),
+        eq_proof.clone(),
+    )? {
         return Ok(true);
     }
     let o = origin_pp(origin);
@@ -338,7 +332,11 @@ fn process_unassigned(
         }
     };
     if is_def_eq_d(meta_m(m), mvar_type.clone(), v_type.clone())? {
-        if !checked_assign(meta_m(m), mvar_id.clone(), v.clone())? {
+        if !slean_meta::expr_def_eq::exports::checked_assign_impl(
+            meta_m(m),
+            mvar_id.clone(),
+            v.clone(),
+        )? {
             return unassign_or_fail(m, c);
         }
         return Ok(true);
@@ -357,7 +355,7 @@ fn process_unassigned(
             CAST.get().clone(),
             LArray::from_vec(vec![heq, v.clone()]),
         )?;
-        if !checked_assign(meta_m(m), mvar_id, v2)? {
+        if !slean_meta::expr_def_eq::exports::checked_assign_impl(meta_m(m), mvar_id, v2)? {
             return unassign_or_fail(m, c);
         }
         Ok(true)

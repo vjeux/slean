@@ -124,7 +124,7 @@ pub fn try_postpone_if_discr_type_is_m_var(m: &mut TermM<'_>, discrs: &Obj) -> R
             return throw_unsupported_syntax();
         };
         let d = slean_elab::term::term_elab_m::elab_term(m, term, LOption::none(), true, true)?;
-        let d_type = lean_calls::lean::meta::basic::infer_type(m.inner_mut(), d.clone())?;
+        let d_type = slean_meta::infer_type::exports::infer_type_imp(m.inner_mut(), d.clone())?;
         let dt = d_type.clone();
         term_trace(m, |m| {
             let i = lean_calls::lean::elab::term::term_elab_m::term_instantiate_mvars(m, dt)?;
@@ -209,10 +209,9 @@ pub fn elab_patterns(
     let m = &mut t;
     let mut patterns = Vec::new();
     let mut match_type = match_type;
-    let pattern_stxs =
-        lean_calls::lean::elab::r#match::check_num_patterns(m, num_discrs, pattern_stxs)?;
+    let pattern_stxs = slean_elab::match_elab::check_num_patterns(m, num_discrs, pattern_stxs)?;
     for pattern_stx in pattern_stxs.iter() {
-        match_type = lean_calls::lean::meta::basic::whnf(m.inner_mut(), match_type)?;
+        match_type = slean_meta::whnf::exports::whnf_imp(m.inner_mut(), match_type)?;
         let (discr_type, body) = match match_type.view() {
             ExprView::ForallE {
                 binder_type, body, ..
@@ -241,7 +240,7 @@ pub fn elab_patterns(
                 )?
                 .into_obj())
             });
-            lean_calls::lean::elab::r#match::with_pattern_elab_config::<Obj>(m, inner.into_obj())
+            slean_elab::match_elab::with_pattern_elab_config(m, inner.into_obj())
         });
         let pattern = Expr::from_obj(slean_elab::synthetic_m_vars::with_synthesize_imp(
             m,
@@ -295,7 +294,7 @@ pub fn with_elaborated_lhs(
             );
             Closure::cast_ref(&k).call(m, vec![alt_lhs.into_obj()])
         });
-    lean_calls::lean::elab::r#match::with_dep_elim_patterns::<Obj>(
+    slean_elab::match_elab::with_dep_elim_patterns(
         m,
         pattern_var_decls,
         patterns,
@@ -376,7 +375,7 @@ pub fn elab_match_alt(
                             .map_err(lean_types::lean::exception::Exception::from_obj)
                     })
                 });
-                lean_calls::lean::elab::r#match::with_eqs::<Obj>(
+                slean_elab::match_elab::with_eqs(
                     m,
                     discrs2.clone(),
                     alt_lhs.patterns().clone(),
@@ -394,11 +393,7 @@ pub fn elab_match_alt(
             )
         });
         Ok(Prod::<AltLHS, Expr>::from_obj(
-            lean_calls::lean::elab::r#match::with_pattern_vars::<Obj>(
-                dm::term(m),
-                pattern_vars,
-                k1.into_obj(),
-            )?,
+            slean_elab::match_elab::with_pattern_vars(dm::term(m), pattern_vars, k1.into_obj())?,
         ))
     })
 }
@@ -416,8 +411,7 @@ pub fn elab_match_alts(
         let st = lean_types::init::prelude::State::from_obj(args[1].clone());
         // `DoMatchAltView := Term.MatchAltView ``doSeq`
         let k = List::from_vec(vec![name_of(&["Lean", "Parser", "Term", "doSeq"])]);
-        lean_calls::lean::elab::r#match::expand_macros_in_patterns(&k, alts.clone(), ctx, st)
-            .into_obj()
+        slean_elab::match_elab::expand_macros_in_patterns(&k, alts.clone(), ctx, st).into_obj()
     });
     let alts =
         LArray::<MatchAltView>::from_obj(slean_elab::util::lift_macro_m(m, &expand.into_obj())?);
@@ -469,7 +463,7 @@ pub fn compile_match(
         LOption::none(),
     );
     let matcher_result = lean_calls::lean::meta::r#match::r#match::mk_matcher(dm::meta(m), input)?;
-    lean_calls::lean::elab::r#match::report_matcher_result_errors(
+    slean_elab::match_elab::report_matcher_result_errors(
         dm::term(m),
         &lhss,
         matcher_result.clone(),
@@ -570,10 +564,7 @@ pub fn elab_do_match_core(
                     lean_types::lean::elab::synthetic_m_vars::PostponeBehavior::from_repr(0),
                     false,
                 )?;
-                let lhss = lean_calls::lean::elab::r#match::instantiate_alt_lh_ss(
-                    dm::term(m),
-                    lhss.clone(),
-                )?;
+                let lhss = slean_elab::match_elab::instantiate_alt_lhss(dm::term(m), lhss.clone())?;
                 Ok(Prod::new(
                     discrs,
                     Prod::new(match_type.clone(), Prod::new(lhss, rhss.clone())),
@@ -683,7 +674,7 @@ pub fn expand_non_atomic_discrs_q(m: &mut DoElabM<'_>, discrs: &Obj) -> R<LOptio
     // matchDiscr := leading_parser optional (ident >> ":") >> termParser
     let mut all_atomic = true;
     for discr in discrs.iter() {
-        if !lean_calls::lean::elab::r#match::is_atomic_discr(dm::term(m), arg(discr, 1))? {
+        if !slean_elab::match_elab::is_atomic_discr(dm::term(m), arg(discr, 1))? {
             all_atomic = false;
             break;
         }
@@ -697,7 +688,7 @@ pub fn expand_non_atomic_discrs_q(m: &mut DoElabM<'_>, discrs: &Obj) -> R<LOptio
         let Some((h_q, term)) = match_discr(discr) else {
             return throw_unsupported_syntax();
         };
-        if lean_calls::lean::elab::r#match::is_atomic_discr(dm::term(m), term.clone())? {
+        if slean_elab::match_elab::is_atomic_discr(dm::term(m), term.clone())? {
             new_discrs.push(discr.clone());
         } else {
             if slean_core::rt::trace::is_tracing_enabled_for(dm::core(m), ELAB_DO_MATCH.get()) {
@@ -844,8 +835,7 @@ pub fn elab_do_match(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<Ex
         if is_kind(&d0, &K_MATCH_DISCR) && matches_null(&arg(&d0, 0), 0) {
             let discr = arg(&d0, 1);
             // The nested `(← Term.isPatternVar y)` runs before the condition.
-            let pattern_var =
-                lean_calls::lean::elab::r#match::is_pattern_var(dm::term(m), y.clone())?;
+            let pattern_var = slean_elab::match_elab::is_pattern_var(dm::term(m), y.clone())?;
             if alts.len() == 1 && pattern_var {
                 // `(doSeq| let $y:ident := $discr; do $(⟨seq⟩))`
                 let q = Q::of_core(dm::core_ctx(m));
@@ -936,7 +926,7 @@ pub fn elab_do_match(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<Ex
     let views: Vec<MatchAltView> = alts
         .iter()
         .filter_map(|a| {
-            lean_calls::lean::elab::r#match::get_match_alt(&k, a.clone())
+            slean_elab::match_elab::get_match_alt(&k, a.clone())
                 .get()
                 .cloned()
         })
@@ -1219,7 +1209,7 @@ fn mk_dep_match_motive(m: &mut TermM<'_>, discrs: &LArray<Discr>, body: Expr) ->
                 &earlier,
             )
         };
-        let user_name = lean_calls::lean::elab::r#match::mk_user_name_for(m, discr.expr().clone())?;
+        let user_name = slean_elab::match_elab::mk_user_name_for(m, discr.expr().clone())?;
         // `.default` binder
         match_type = slean_data::vocab::expr::mk_forall(
             user_name,

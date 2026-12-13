@@ -8,7 +8,6 @@
 
 use lean_calls::init::meta::defs as mdefs;
 use lean_calls::init::prelude as cp;
-use lean_calls::lean::doc_string::syntax as dsyn;
 use lean_obj::{LArray, LString, Nat, Value};
 use lean_types::containers::Prod;
 use lean_types::init::prelude::{

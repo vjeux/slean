@@ -111,7 +111,7 @@ pub fn get_key_args(m: &mut MetaM<'_>, e: Expr, is_match: bool, root: bool) -> R
                 if lc::reducibility_attrs::get_reducibility_status_core(env.clone(), c.clone())
                     == REDUCIBILITY_REDUCIBLE
                 {
-                    lc::meta::basic::throw_is_def_eq_stuck::<Obj>(m)?;
+                    crate::basic_misc::exports::throw_is_def_eq_stuck_obj(m)?;
                 } else if let Some(info) =
                     lc::meta::r#match::matcher_info::is_matcher_app_core_q(env.clone(), &e).get()
                 {
@@ -122,11 +122,11 @@ pub fn get_key_args(m: &mut MetaM<'_>, e: Expr, is_match: bool, root: bool) -> R
                     let num = info.num_discrs().to_u64().unwrap_or(u64::MAX) as usize;
                     for arg in args.iter().skip(start).take(num) {
                         if arg.has_expr_mvar() {
-                            lc::meta::basic::throw_is_def_eq_stuck::<Obj>(m)?;
+                            crate::basic_misc::exports::throw_is_def_eq_stuck_obj(m)?;
                         }
                     }
                 } else if slean_env::monad_env::is_rec_core(env, c.clone()) {
-                    lc::meta::basic::throw_is_def_eq_stuck::<Obj>(m)?;
+                    crate::basic_misc::exports::throw_is_def_eq_stuck_obj(m)?;
                 }
             }
             let nargs = e.get_app_num_args();
@@ -530,7 +530,7 @@ pub fn init_entry_mk_sub_entry(
 fn is_accessible_private_name(env: &Environment, decl_name: &Name) -> bool {
     use lean_types::lean::environment::{EffectiveImportApi as _, EnvironmentHeaderApi as _};
     use lean_types::lean::setup::ImportApi as _;
-    if !lc::private_name::is_private_name(decl_name) {
+    if !slean_core::private_name::is_private_name(decl_name) {
         return false;
     }
     match slean_env::environment::get_module_idx_for_q(env, decl_name).get() {

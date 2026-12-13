@@ -2144,7 +2144,7 @@ pub fn mk_matcher_aux_definition(
                     });
                     let (n, mi) = (name.clone(), mi.clone());
                     crate::constructions::modify_env(m, |env| {
-                        lean_calls::lean::meta::r#match::matcher_info::extension_add_matcher_info(
+                        crate::match_::matcher_info::env_entries::extension_add_matcher_info(
                             env, n, mi,
                         )
                     });

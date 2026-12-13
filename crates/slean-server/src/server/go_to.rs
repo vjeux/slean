@@ -8,11 +8,9 @@
 use crate::server::utils::{document_uri_from_module_q, syntax_range_to_lsp_range};
 use crate::support;
 use lean_calls::init::prelude as prelude_calls;
-use lean_calls::lean::aux_recursor as aux_calls;
 use lean_calls::lean::declaration_range as range_calls;
 use lean_calls::lean::elab::info_tree::main as info_main;
 use lean_calls::lean::env_extension as ext_calls;
-use lean_calls::lean::proj_fns as proj_calls;
 use lean_containers::tree_map::TreeMapExt;
 use lean_obj::closure::Closure;
 use lean_obj::monad::{LeanRef, MonadHandle, ReaderLayer};
@@ -159,8 +157,7 @@ pub fn get_instance_projection_arg_reduce_to_projection_q(
     let ExprView::Const { decl_name: n, .. } = head.view() else {
         return Ok(LOption::none());
     };
-    if let Some(proj_info) = proj_calls::environment_get_projection_fn_info_q(env, n.clone()).get()
-    {
+    if let Some(proj_info) = slean_core::proj_fns::get_projection_fn_info_q(env, n.clone()).get() {
         return Ok(LOption::some(Prod::new(e.clone(), proj_info.clone())));
     }
     match slean_meta::whnf::exports::unfold_definition_q(m, e, false)?.get() {
@@ -227,8 +224,8 @@ pub fn go_to_m_run(
 /// ranges.
 fn find_declaration_ranges_q(m: &mut GoToM<'_>, decl_name: &Name) -> Option<DeclarationRanges> {
     let env = m.inner().env();
-    let target = if aux_calls::is_aux_recursor(env.clone(), decl_name.clone())
-        || aux_calls::is_no_confusion(env.clone(), decl_name.clone())
+    let target = if slean_core::aux_recursor::is_aux_recursor(env.clone(), decl_name.clone())
+        || slean_core::aux_recursor::is_no_confusion(env.clone(), decl_name.clone())
         || slean_env::monad_env::is_rec_core(env.clone(), decl_name.clone())
     {
         match decl_name.view() {

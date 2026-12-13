@@ -118,8 +118,8 @@ pub fn nested_exception_to_message_data<'a, H: TraceM<'a>>(
         .unwrap_or_else(|| {
             lean_types::init::prelude::PosRaw::from_obj(lean_obj::Nat::small(0).into_obj())
         });
-    let ex_ref = lean_calls::lean::exception::get_ref(ex);
-    let ex_msg = lean_calls::lean::exception::to_message_data(ex.clone());
+    let ex_ref = slean_env::exception::get_ref(ex);
+    let ex_msg = slean_env::exception::to_message_data(ex.clone());
     match lean_calls::init::prelude::syntax_get_pos_q(&ex_ref, false).get() {
         None => ex_msg,
         Some(ex_pos)

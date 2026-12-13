@@ -24,7 +24,6 @@ use crate::handles::{
 use lean_calls::init::data::int::linear as poly_ops;
 use lean_calls::lean::data::persistent_array::set as parray_set;
 use lean_calls::lean::meta::sym::sym_m::share_common;
-use lean_calls::lean::meta::tactic::grind::types::grind_internalize;
 use lean_containers::{PersistentArrayExt, PersistentHashMapExt, PersistentHashSetExt, TreeSetExt};
 use lean_obj::{Int, Nat, Value};
 use lean_types::init::data::int::linear::{Expr as LinExpr, Poly, PolyView};
@@ -626,7 +625,7 @@ fn propagate_nonlinear_div_mod(g: &mut GoalM<'_>, x: &Nat, div: bool) -> Res<boo
         };
         let t = share_common(sym(g), t)?;
         let generation = crate::goal_types::get_generation(g, &e)?;
-        grind_internalize(g, t.clone(), generation, LOption::none())?;
+        crate::internalize::internalize_impl(g, t.clone(), generation, LOption::none())?;
         let y = mk_var(g, t)?;
         let p = Poly::add(
             int(1),
@@ -1215,10 +1214,15 @@ fn expand_div_mod(g: &mut GoalM<'_>, a: &Expr, b: &Int) -> Res<()> {
         let generation = crate::goal_types::get_generation(g, a)?;
         let internalize = |g: &mut GoalM<'_>, t: Expr| -> Res<Expr> {
             let t = share_common(sym(g), t)?;
-            grind_internalize(g, t.clone(), generation.clone(), LOption::none())?;
+            crate::internalize::internalize_impl(
+                g,
+                t.clone(),
+                generation.clone(),
+                LOption::none(),
+            )?;
             Ok(t)
         };
-        grind_internalize(g, b2.clone(), generation.clone(), LOption::none())?;
+        crate::internalize::internalize_impl(g, b2.clone(), generation.clone(), LOption::none())?;
         let ediv = internalize(
             g,
             slean_data::vocab::expr3::mk_int_div(a.clone(), b2.clone()),
@@ -1388,7 +1392,7 @@ fn internalize_nat_term(
     let p = poly_ops::expr_norm(&e2);
     let nat_cast_e = share_common(sym(g), slean_data::vocab::expr3::mk_int_nat_cast(e.clone()))?;
     let generation = crate::goal_types::get_generation(g, e)?;
-    grind_internalize(g, nat_cast_e.clone(), generation, LOption::none())?;
+    crate::internalize::internalize_impl(g, nat_cast_e.clone(), generation, LOption::none())?;
     let x = mk_var(g, nat_cast_e)?;
     let x2 = x.clone();
     modify(g, |s| {
@@ -1527,7 +1531,7 @@ pub fn internalize(g: &mut GoalM<'_>, e: Expr, parent: &LOption<Expr>) -> Res<()
     let marker = share_common(sym(g), marker)?;
     if !crate::goal_types::already_internalized(g, &marker)? {
         let generation = crate::goal_types::get_generation(g, &e)?;
-        grind_internalize(g, marker, generation, LOption::none())?;
+        crate::internalize::internalize_impl(g, marker, generation, LOption::none())?;
     }
     Ok(())
 }

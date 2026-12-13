@@ -11,8 +11,6 @@ use crate::handles::{Res, meta, sym};
 use lean_calls::lean::meta::int_inst_testers as int_inst;
 use lean_calls::lean::meta::nat_inst_testers as nat_inst;
 use lean_calls::lean::meta::sym::sym_m::share_common;
-use lean_calls::lean::meta::tactic::grind::arith::cutsat::util::le_cnstr_assert;
-use lean_calls::lean::meta::tactic::grind::types::grind_internalize;
 use lean_containers::PersistentHashMapExt;
 use lean_obj::{Int, Nat, Value};
 use lean_types::init::data::int::linear::Poly;
@@ -110,7 +108,7 @@ pub fn mk_nat_var(g: &mut GoalM<'_>, e: Expr) -> Res<Prod<Expr, Expr>> {
         s.with_nat_to_int_map(m.into_obj())
     });
     let generation = crate::goal_types::get_generation(g, &e)?;
-    grind_internalize(g, e2, generation, LOption::none())?;
+    crate::internalize::internalize_impl(g, e2, generation, LOption::none())?;
     crate::solver_ext::entry_mark_term(
         g,
         ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(
@@ -125,7 +123,7 @@ pub fn mk_nat_var(g: &mut GoalM<'_>, e: Expr) -> Res<Prod<Expr, Expr>> {
 fn nat_image(g: &mut GoalM<'_>, e: &Expr, e2: Expr) -> Res<Expr> {
     let e2 = share_common(sym(g), e2)?;
     let generation = crate::goal_types::get_generation(g, e)?;
-    grind_internalize(g, e2.clone(), generation, LOption::none())?;
+    crate::internalize::internalize_impl(g, e2.clone(), generation, LOption::none())?;
     Ok(e2)
 }
 
@@ -241,7 +239,7 @@ pub fn assert_nat_cast(g: &mut GoalM<'_>, e: Expr, x: Nat) -> Res<()> {
     }
     mk_nat_var(g, a.clone())?;
     let c = LeCnstr::mk(neg_var_poly(x), LeCnstrProof::of_nat_nonneg(a.clone()));
-    le_cnstr_assert(g, c)?;
+    crate::arith::cutsat::le_cnstr::assert(g, c)?;
     Ok(())
 }
 
@@ -338,7 +336,7 @@ pub fn assert_nonneg(g: &mut GoalM<'_>, e: Expr, x: Nat) -> Res<()> {
     };
     let h = apps(konst(NONNEG_TO_POLY.get()), [e, h]);
     let c = LeCnstr::mk(neg_var_poly(x), LeCnstrProof::bound(h));
-    le_cnstr_assert(g, c)?;
+    crate::arith::cutsat::le_cnstr::assert(g, c)?;
     Ok(())
 }
 

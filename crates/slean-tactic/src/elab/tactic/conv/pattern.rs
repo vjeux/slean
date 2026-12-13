@@ -69,9 +69,9 @@ pub fn match_pattern(
 
 /// `matchPattern?.go? e`.
 fn match_go(m: &mut MetaM<'_>, pattern: &Expr, e: &Expr) -> MetaResult<Option<(Expr, Vec<Expr>)>> {
-    let hi_e = lean_calls::lean::head_index::to_head_index(e.clone());
-    let hi_p = lean_calls::lean::head_index::to_head_index(pattern.clone());
-    if !lean_calls::lean::head_index::beq(&hi_e, &hi_p) {
+    let hi_e = slean_core::head_index::to_head_index(e.clone());
+    let hi_p = slean_core::head_index::to_head_index(pattern.clone());
+    if !slean_core::derived::lean_inst_beq_head_index_beq(&hi_e, &hi_p) {
         return Ok(None);
     }
     if calls::is_def_eq_guarded(m, pattern.clone(), e.clone())? {

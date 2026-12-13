@@ -6,7 +6,6 @@
 //! lean-calls; its C entries are generated (`ports.txt`, `gen/exports.rs`).
 
 use crate::name;
-use lean_calls::lean::meta::basic::infer_type as meta_infer_type;
 use lean_calls::lean::meta::sym::sym_m::share_common_inc;
 use lean_containers::PersistentHashMapExt;
 use lean_obj::Value;
@@ -76,7 +75,7 @@ pub fn mk_eq_refl(s: &mut SymM<'_>, e: Expr) -> Res<Expr> {
 
 /// `inferTypeWithoutCache e`: `Meta.inferType e` without `MetaM`'s type cache.
 pub fn infer_type_without_cache(m: &mut MetaM<'_>, e: Expr) -> Res<Expr> {
-    without_cache(m, |m| meta_infer_type(m, e))
+    without_cache(m, |m| slean_meta::infer_type::exports::infer_type_imp(m, e))
 }
 
 /// `getLevelWithoutCache type`: `Meta.getLevel type` without `MetaM`'s type cache.

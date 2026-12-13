@@ -435,7 +435,7 @@ fn get_key(m: &mut MetaM<'_>, e: Expr, is_match: bool, root: bool) -> MetaResult
                     decl_name.clone(),
                 ) == REDUCIBILITY_REDUCIBLE
                 {
-                    lc::meta::basic::throw_is_def_eq_stuck::<Obj>(m)?;
+                    crate::basic_misc::exports::throw_is_def_eq_stuck_obj(m)?;
                 } else if let Some(info) =
                     lc::meta::r#match::matcher_info::is_matcher_app_core_q(env.clone(), &e).get()
                 {
@@ -446,11 +446,11 @@ fn get_key(m: &mut MetaM<'_>, e: Expr, is_match: bool, root: bool) -> MetaResult
                     let num = small(info.num_discrs());
                     for arg in args.iter().skip(first).take(num) {
                         if arg.has_expr_mvar() {
-                            lc::meta::basic::throw_is_def_eq_stuck::<Obj>(m)?;
+                            crate::basic_misc::exports::throw_is_def_eq_stuck_obj(m)?;
                         }
                     }
                 } else if slean_env::monad_env::is_rec_core(env, decl_name.clone()) {
-                    lc::meta::basic::throw_is_def_eq_stuck::<Obj>(m)?;
+                    crate::basic_misc::exports::throw_is_def_eq_stuck_obj(m)?;
                 }
             }
             Key::r#const(decl_name.clone(), Nat::small(e.get_app_num_args()))

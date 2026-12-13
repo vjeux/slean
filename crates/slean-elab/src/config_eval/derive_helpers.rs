@@ -112,7 +112,7 @@ pub fn extra_deps(m: &mut TermM<'_>, type_ref: &Syntax, ty: &Expr) -> R<Vec<Expr
             if !use_ctor(&ival, ctor) {
                 continue;
             }
-            let ct = lean_calls::lean::meta::basic::infer_type(
+            let ct = slean_meta::infer_type::exports::infer_type_imp(
                 m.inner_mut(),
                 Expr::r#const(ctor.clone(), lean_types::List::nil()),
             )?;
@@ -141,7 +141,8 @@ pub fn extra_deps(m: &mut TermM<'_>, type_ref: &Syntax, ty: &Expr) -> R<Vec<Expr
                 return fail(m, msg);
             }
             for x in xs {
-                let x_ty = lean_calls::lean::meta::basic::infer_type(m.inner_mut(), x.clone())?;
+                let x_ty =
+                    slean_meta::infer_type::exports::infer_type_imp(m.inner_mut(), x.clone())?;
                 if slean_data::vocab::expr::has_mvar(&x_ty) {
                     let msg = cat(vec![
                         md("Field `"),

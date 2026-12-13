@@ -89,8 +89,7 @@ fn reduce_head_go(
             }
             ExprView::Const { decl_name, .. } => {
                 let env = meta_s(s).env();
-                if lean_calls::lean::proj_fns::environment_is_projection_fn(env, decl_name.clone())
-                {
+                if slean_core::proj_fns::is_projection_fn(env, decl_name.clone()) {
                     let app = mk_app_rev(&f, &rargs);
                     let Some(e2) = slean_meta_unfold_definition_q(meta_s(s), app)? else {
                         return Ok(last_reduction);

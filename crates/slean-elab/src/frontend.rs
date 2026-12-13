@@ -527,9 +527,7 @@ fn run_frontend_setup(
             let opts = slean_data::data::options::merge_by(
                 keep_second.into_obj(),
                 opts,
-                lean_calls::lean::util::lean_options::lean_options_to_options(
-                    setup.options().clone(),
-                ),
+                slean_data::util::lean_options::to_options(setup.options().clone()),
             );
             let stx_is_module = crate::import::header_is_module(stx);
             SetupImportsResult::mk(
@@ -894,7 +892,7 @@ pub fn run_frontend(
                     .iter()
                     .map(|s| s.traces().clone())
                     .collect();
-            lean_calls::lean::util::profiler::firefox_profile_export(
+            slean_data::util::profiler::profile_export(
                 lean_calls::init::data::to_string::name::to_string(main_module_name.clone(), true),
                 start_time,
                 &LArray::from_vec(trace_states),
@@ -911,11 +909,11 @@ pub fn run_frontend(
         )?;
     } else if bool_option(&final_opts, lean_calls::lean::util::trace::SERVE.get()) {
         let profile = export(&snaps)?;
-        lean_calls::lean::util::profiler_server::firefox_profile_serve(
-            slean_data::data::json::compress(
-                lean_calls::lean::util::profiler::firefox_profile_to_json(profile),
-            ),
-        )?;
+        slean_data::util::profiler_server::profile_serve(slean_data::data::json::compress(
+            ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(
+                slean_data::derived::lean_firefox_inst_to_json_profile_to_json(profile),
+            )),
+        ))?;
     }
     // no point in freeing the snapshot graph and all referenced data this close to process exit
     lean_calls::init::system::io::forget(snaps);

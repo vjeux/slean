@@ -687,7 +687,7 @@ lean_obj::import! {
 pub fn entry_mk_sym_simp_ext_lam_0(_env: &Obj, thm: Obj) -> Obj {
     use lean_obj::Value;
     let e = Theorem::cast_ref(&thm).expr();
-    let private = matches!(e.view(), ExprView::Const { decl_name, .. } if lean_calls::lean::private_name::is_private_name(decl_name));
+    let private = matches!(e.view(), ExprView::Const { decl_name, .. } if slean_core::private_name::is_private_name(decl_name));
     let some = || Obj::new_ctor(1, [thm.clone()], 0).finish();
     if private {
         Obj::new_ctor(0, [Obj::boxed(0), Obj::boxed(0), some()], 0).finish()
@@ -719,7 +719,7 @@ pub fn mk_sym_simp_ext(name: Name) -> Result<Obj, lean_types::init::system::io_e
         false,
         lean_types::Option::none(),
     );
-    lean_calls::lean::scoped_env_extension::register_simple_scoped_env_extension::<Obj, Obj>(descr)
+    slean_env::scoped_env_extension::register_simple_scoped_env_extension(descr)
 }
 
 /// `mkSymSimpExt name`.

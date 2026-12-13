@@ -611,8 +611,12 @@ fn update_atoms_assignment(m: &mut ReifyM<'_>) -> Res<Expr> {
         )
         .into_obj()
     });
-    let e =
-        lean_calls::lean::data::r_array::to_expr(reify_meta(m), packed_type, pack.into_obj(), ras)?;
+    let e = slean_data::data::rarray::to_expr(
+        reify_meta(m),
+        packed_type,
+        pack.into_obj(),
+        ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(ras)),
+    )?;
     let e = crate::sym_m::share_common(reify_sym(m), e)?;
     let cached = lean_types::Option::some(e.clone());
     m.state().update(|s| {

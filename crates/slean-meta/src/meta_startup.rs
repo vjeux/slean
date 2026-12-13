@@ -848,7 +848,7 @@ pub fn init_fn_instance_extension()
             let public = InstanceEntry::cast_ref(&e)
                 .global_name_q()
                 .get()
-                .is_some_and(|n| !lean_calls::lean::private_name::is_private_name(n));
+                .is_some_and(|n| !slean_core::private_name::is_private_name(n));
             let some = lean_types::Option::<lean_obj::Obj>::some(e).into_obj();
             if public {
                 OLeanEntries::<lean_obj::Obj>::mk(some.clone(), some.clone(), some)
@@ -965,9 +965,7 @@ pub fn init_fn_default_instance_extension()
     use lean_obj::closure::Closure;
     use lean_obj::{LArray, Value as _};
     use lean_types::init::prelude::InhabitedApi as _;
-    use lean_types::lean::env_extension::{
-        SimplePersistentEnvExtensionDescr, SimplePersistentEnvExtensionDescrApi as _,
-    };
+    use lean_types::lean::env_extension::SimplePersistentEnvExtensionDescrApi as _;
     use lean_types::lean::environment::{
         AsyncMode, AsyncModeApi as _, LeanEnvironment, OLeanEntries, OLeanEntriesApi as _,
     };
@@ -1208,10 +1206,8 @@ pub fn init_fn_recursor_attribute()
         false,
         recursor_attr_filter_export_pap(lean_obj::Obj::boxed(0)).into_obj(),
     );
-    lean_calls::lean::attributes::register_parametric_attribute::<lean_obj::Obj>(
-        lean_obj::Shared::new(imp).into_inner(),
-    )
-    .map(lean_obj::Value::into_obj)
+    slean_env::attributes::register_parametric_attribute(lean_obj::Shared::new(imp).into_inner())
+        .map(lean_obj::Value::into_obj)
 }
 
 lean_obj::import! {
@@ -1295,7 +1291,7 @@ pub fn init_fn_method_specs_attr()
         lean_obj::Shared::new(filter).into_inner(),
         true,
     )?;
-    lean_calls::lean::attributes::register_parametric_attribute_for_ext::<lean_obj::Obj>(
+    slean_env::attributes::register_parametric_attribute_for_ext(
         lean_obj::Shared::new(imp).into_inner(),
         ext,
     )

@@ -179,10 +179,7 @@ pub fn elab_do_try(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<Expr
     // We cannot use join points because `tryCatch` and `tryFinally` are never tail-resumptive,
     // so we need to pack up our effects and unpack them after the `try`.
     let mi = dm::ctx(m).monad_info().clone();
-    let info = lean_calls::lean::elab::r#do::infer_control_info::infer_control_info_elem(
-        dm::term(m),
-        stx,
-    )?;
+    let info = crate::do_::infer_control_info::infer_control_info_elem(dm::term(m), stx)?;
     let lifter = effect_forwarder_of_cont(m, &info, dec)?;
     let body = effect_forwarder_lift_r(m, lifter.clone(), |m, dec| {
         elab_do_seq(m, try_seq, dec, true)

@@ -183,7 +183,7 @@ pub fn is_match_eq_like_decl_name(m: &mut CoreM<'_>, decl_name: Name) -> Res<boo
         return Ok(true);
     }
     let env = slean_core::rt::core_m::CoreOps::env(m);
-    Ok(lean_calls::lean::meta::r#match::match_eqs_ext::is_match_eqn_theorem(env, decl_name))
+    Ok(slean_meta_match::match_::match_eqs_ext::exports::is_match_eqn_theorem(env, decl_name))
 }
 
 /// `Goal.getActiveMatchEqTheorems goal`: the active E-matching theorems from `match` equations.

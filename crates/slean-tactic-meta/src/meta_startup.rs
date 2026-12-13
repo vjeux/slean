@@ -147,7 +147,7 @@ pub fn init_fn_cbv_eval_ext() -> Result<lean_obj::Obj, lean_types::init::system:
             let some = lean_types::Option::<lean_obj::Obj>::some(e).into_obj();
             match crate::meta::tactic::cbv::cbv_eval_ext::theorem_decl_name(entry.thm()) {
                 None => OLeanEntries::<lean_obj::Obj>::mk(none.clone(), none.clone(), none),
-                Some(n) if lean_calls::lean::private_name::is_private_name(&n) => {
+                Some(n) if slean_core::private_name::is_private_name(&n) => {
                     OLeanEntries::<lean_obj::Obj>::mk(none.clone(), none, some)
                 }
                 Some(_) => OLeanEntries::<lean_obj::Obj>::mk(some.clone(), some.clone(), some),
@@ -486,7 +486,7 @@ pub fn init_fn_cbv_simproc_decl_ext()
     use lean_types::lean::environment::{
         AsyncMode, AsyncModeApi as _, OLeanEntries, OLeanEntriesApi as _,
         PersistentEnvExtensionDescr, PersistentEnvExtensionDescrApi as _,
-        PersistentEnvExtensionDescrCore, PersistentEnvExtensionDescrCoreApi as _,
+        PersistentEnvExtensionDescrCoreApi as _,
     };
     use lean_types::lean::meta::discr_tree::types::Key;
     use lean_types::lean::meta::tactic::cbv::cbv_simproc::{
@@ -575,9 +575,7 @@ pub fn init_fn_cbv_simproc_extension()
         CbvSimprocEntry, CbvSimprocEntryApi as _, CbvSimprocOLeanEntry,
         CbvSimprocOLeanEntryApi as _, CbvSimprocs,
     };
-    use lean_types::lean::scoped_env_extension::{
-        ScopedEnvExtensionDescr, ScopedEnvExtensionDescrApi as _,
-    };
+
     let mk_initial = Closure::from_fn(1, |_| {
         let r = lean_obj::monad::LeanRef::<lean_obj::Obj>::new(
             lean_calls::lean::meta::tactic::cbv::cbv_simproc::BUILTIN_CBV_SIMPROCS_REF

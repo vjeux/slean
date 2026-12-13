@@ -61,11 +61,11 @@ pub fn add_pre_def_attributes(m: &mut TermM<'_>, pre_defs: LArray<PreDefinition>
             // `setIrreducibleAttribute`: `setReducibilityStatus declName .irreducible`
             let n = pre_def.decl_name().clone();
             slean_meta::imports::meta_modify_env(m.inner_mut(), |env| {
-                lean_calls::lean::reducibility_attrs::set_reducibility_status_core(
+                slean_env::reducibility_attrs::set_reducibility_status_core(
                     env,
                     n,
-                    lean_types::lean::reducibility_attrs::ReducibilityStatus::Irreducible as u8,
-                    lean_types::lean::attributes::AttributeKind::Global as u8,
+                    lean_types::lean::reducibility_attrs::ReducibilityStatus::Irreducible,
+                    lean_types::lean::attributes::AttributeKind::Global,
                     Name::anonymous(),
                 )
             });

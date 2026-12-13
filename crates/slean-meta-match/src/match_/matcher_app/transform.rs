@@ -71,13 +71,13 @@ fn with_local_decl_no_local_instance_update<T>(
 ) -> R<T> {
     let fvar_id = m.mk_fresh_fvar_id();
     let ctx = m.context().clone();
-    let lctx = lean_calls::lean::local_context::mk_local_decl(
+    let lctx = slean_data::vocab::local_context::mk_local_decl(
         ctx.lctx().clone(),
         fvar_id.clone(),
         name.clone(),
         ty.clone(),
-        bi as u8,
-        0,
+        lean_types::lean::expr::BinderInfo::from_repr(bi as u8),
+        lean_types::lean::local_context::LocalDeclKind::from_repr(0),
     );
     let ctx = ctx.with_lctx(lctx);
     m.with_meta_ctx(&ctx, |m| x(m, mk_fvar(&fvar_id)))

@@ -101,7 +101,7 @@ pub fn preprocess_impl(g: &mut GoalM<'_>, e: Expr) -> Res<SimpResult> {
 /// `pushNewFact' prop proof generation`: the fact preprocessed (its proof cast along the
 /// rewrite) and queued.
 pub fn push_new_fact_prime(g: &mut GoalM<'_>, prop: Expr, proof: Expr, generation: Nat) -> Res<()> {
-    let r = lean_calls::lean::meta::tactic::grind::types::preprocess(g, prop.clone())?;
+    let r = crate::simp::preprocess_impl(g, prop.clone())?;
     let prop2 = r.expr().clone();
     let proof = match r.proof_q().get() {
         Some(h) => [prop.clone(), prop2.clone(), h.clone(), proof]

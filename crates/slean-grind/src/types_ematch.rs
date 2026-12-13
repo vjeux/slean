@@ -122,9 +122,9 @@ pub fn activate_next_guard(
 ) -> Res<ActivateNextGuardResult> {
     let gs: Vec<TheoremGuard> = guards.iter().cloned().collect();
     for (i, guard) in gs.iter().enumerate() {
-        let r = lean_calls::lean::meta::tactic::grind::types::preprocess(g, guard.e().clone())?;
+        let r = crate::simp::preprocess_impl(g, guard.e().clone())?;
         let e = r.expr().clone();
-        lean_calls::lean::meta::tactic::grind::types::grind_internalize(
+        crate::internalize::internalize_impl(
             g,
             e.clone(),
             generation.clone(),

@@ -83,10 +83,10 @@ fn check_not_already_declared_body(
         return crate::port_util::throw_error(m, msg);
     }
     let private = slean_core::modifiers::mk_private_name(env, decl_name.clone());
-    if lean_calls::lean::environment::is_reserved_name(
+    if slean_env::resolve_name::is_reserved_name(
         env.clone(),
         slean_core::private_name::private_to_user_name(decl_name.clone()),
-    ) || lean_calls::lean::environment::is_reserved_name(env.clone(), private.clone())
+    ) || slean_env::resolve_name::is_reserved_name(env.clone(), private.clone())
     {
         let msg = slean_core::m!("`", of_const_name(decl_name, false), "` is a reserved name");
         return crate::port_util::throw_error(m, msg);

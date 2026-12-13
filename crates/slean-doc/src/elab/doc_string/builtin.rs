@@ -91,12 +91,12 @@ pub fn get_qualified(m: &mut DocM<'_>, x: &Name) -> R<LArray<Name>> {
         return Ok(LArray::new());
     }
     let env = ds::get_env(m);
-    let consts = lean_calls::lean::environment::constants(env);
+    let consts = slean_env::environment::constants(env);
     let names = crate::elab::doc_string::smap_const_list(&consts.into_obj());
     let mut out = Vec::new();
     for p in names.iter() {
         let y = p.fst();
-        if !lean_calls::lean::private_name::is_private_name(y)
+        if !slean_core::private_name::is_private_name(y)
             && slean_data::data::name::is_suffix_of(x, y)
         {
             out.push(y.clone());
@@ -198,7 +198,7 @@ pub fn name_r(m: &mut DocM<'_>, full: LOption<TSyntax>, scope: Obj, xs: Obj) -> 
             if let Some(p) = local.get() {
                 let (e, fields) = (p.fst().clone(), p.snd().clone());
                 let ty = ds::lift(m, |t| {
-                    lean_calls::lean::meta::basic::infer_type(t.inner_mut(), e.clone())
+                    slean_meta::infer_type::exports::infer_type_imp(t.inner_mut(), e.clone())
                 })?;
                 if fields.is_nil() {
                     let lctx = ds::get_state(m).lctx().clone();
@@ -298,11 +298,11 @@ pub fn name_r(m: &mut DocM<'_>, full: LOption<TSyntax>, scope: Obj, xs: Obj) -> 
                                             )
                                         })?
                                     };
-                                    let em = lean_calls::lean::exception::to_message_data(err);
+                                    let em = slean_env::exception::to_message_data(err);
                                     ds::log_error_at(m, s.raw(), m!(em, h))?;
                                 }
                                 _ => {
-                                    let em = lean_calls::lean::exception::to_message_data(err);
+                                    let em = slean_env::exception::to_message_data(err);
                                     ds::log_error_at(m, s.raw(), em)?;
                                 }
                             }
@@ -390,11 +390,9 @@ pub fn module_r(m: &mut DocM<'_>, checked: bool, xs: Obj) -> R<Inl> {
     let n = mk_ident_from_prime(s.raw(), x.clone());
     if checked {
         let env = ds::get_env(m);
-        let header = lean_calls::lean::environment::header(&env);
+        let header = slean_env::environment::header(&env);
         let module_names = lean_types::compat::env_header_module_names(&header);
-        if x != lean_calls::lean::environment::main_module(&env)
-            && !module_names.iter().any(|y| *y == x)
-        {
+        if x != slean_env::environment::main_module(&env) && !module_names.iter().any(|y| *y == x) {
             let ss = similar_names_r(&x, &module_names);
             let r = ds::get_ref(m);
             let unchecked = match slean_parser::safe::view::inline_view_of(&r)
@@ -657,9 +655,8 @@ pub fn suggest_cat_r(m: &mut DocM<'_>, code: TSyntax) -> R<LArray<Obj>> {
 
 /// `suggestModule code`: `module` when the code is the name of an imported module.
 pub fn suggest_module_r(m: &mut DocM<'_>, code: TSyntax) -> R<LArray<Obj>> {
-    use lean_types::lean::environment::EnvironmentHeaderApi;
     let env = ds::get_env(m);
-    let header = lean_calls::lean::environment::header(&env);
+    let header = slean_env::environment::header(&env);
     let s = slean_parser::safe::doc_syntax::entries::get_verso_code(&code);
     Ok(
         if lean_types::compat::env_header_module_names(&header)
@@ -734,13 +731,13 @@ fn introduce_antiquotes_visit(m: &mut DocM<'_>, stx: &Syntax) -> R<()> {
     };
     let lctx = ds::get_state(m).lctx().clone();
     let fv = ds::lift(m, |t| crate::elab::doc_string::mk_fresh_fvar_id_term(t))?;
-    let lctx = lean_calls::lean::local_context::mk_local_decl(
+    let lctx = slean_data::vocab::local_context::mk_local_decl(
         lctx,
         fv.clone(),
         lean_calls::init::prelude::get_id(&name),
         ty.clone(),
-        0,
-        0,
+        lean_types::lean::expr::BinderInfo::from_repr(0),
+        lean_types::lean::local_context::LocalDeclKind::from_repr(0),
     );
     {
         let (name, lctx2, ty) = (name.clone(), lctx.clone(), ty.clone());
@@ -1136,13 +1133,13 @@ pub fn given_r(
                 false,
                 lean_types::lean::local_context::LocalDeclKind::from_repr(0),
             ),
-            None => lean_calls::lean::local_context::mk_local_decl(
+            None => slean_data::vocab::local_context::mk_local_decl(
                 lctx,
                 fv.clone(),
                 x_id.clone(),
                 ty2.clone(),
-                0,
-                0,
+                lean_types::lean::expr::BinderInfo::from_repr(0),
+                lean_types::lean::local_context::LocalDeclKind::from_repr(0),
             ),
         };
         let (lc, ty6, x2) = (lctx.clone(), ty2.clone(), x.clone());
@@ -1232,20 +1229,20 @@ pub fn given_instance_r(m: &mut DocM<'_>, show: bool, xs: Obj) -> R<Inl> {
         let (user_name, has_user_name) = if lean_calls::init::prelude::is_missing(&name_colon_opt) {
             let base = ds::name_append(INST.get(), &class_name);
             let n = ds::lift(m, |t| {
-                lean_calls::lean::core_m::mk_fresh_user_name(t.inner_mut().inner_mut(), base)
+                slean_env::core_m_ops::mk_fresh_user_name(t.inner_mut().inner_mut(), base)
             })?;
             (n, false)
         } else {
             (lean_calls::init::prelude::get_id(&name_colon_opt), true)
         };
         let fv = ds::lift(m, |t| crate::elab::doc_string::mk_fresh_fvar_id_term(t))?;
-        lctx = lean_calls::lean::local_context::mk_local_decl(
+        lctx = slean_data::vocab::local_context::mk_local_decl(
             lctx,
             fv.clone(),
             user_name,
             ty2.clone(),
-            3,
-            0,
+            lean_types::lean::expr::BinderInfo::from_repr(3),
+            lean_types::lean::local_context::LocalDeclKind::from_repr(0),
         );
         local_instances =
             local_instances.push(LocalInstance::mk(class_name, Expr::fvar(fv.clone())));
@@ -1708,12 +1705,12 @@ pub fn attr_validate_attr(m: &mut DocM<'_>, stx: Syntax) -> R<()> {
         &lean_calls::init::prelude::get_id(&at(&stx, 0)),
     );
     let env = ds::get_env(m);
-    if lean_calls::lean::attributes::is_attribute(env.clone(), &attr_name) {
+    if slean_env::attributes::is_attribute(env.clone(), &attr_name) {
         return Ok(());
     }
     let name_str = ds::name_to_string(&attr_name);
     let threshold = std::cmp::max(2, name_str.as_str().chars().count() / 3);
-    let mut attrs: Vec<(LString, Nat)> = lean_calls::lean::attributes::get_attribute_names(env)
+    let mut attrs: Vec<(LString, Nat)> = slean_env::attributes::get_attribute_names(env)
         .iter()
         .filter_map(|x| {
             let x = ds::name_to_string(x);
@@ -2017,9 +2014,7 @@ pub fn suggest_attr(m: &mut DocM<'_>, code: &TSyntax) -> R<CodeSuggestions> {
                     &lean_calls::init::prelude::get_id(&at(&stx, 0)),
                 );
                 let env = ds::get_env(m);
-                Ok(Some(lean_calls::lean::attributes::is_attribute(
-                    env, &attr_name,
-                )))
+                Ok(Some(slean_env::attributes::is_attribute(env, &attr_name)))
             } else {
                 Ok(Some(true))
             }
@@ -2359,9 +2354,15 @@ pub fn with_save_info_context<T>(m: &mut DocM<'_>, x: impl FnOnce(&mut DocM<'_>)
     let r = x(m);
     let st = ds::term(m).get_info_state();
     let mut trees: Vec<InfoTree> = Vec::new();
-    for tree in lean_calls::lean::data::persistent_array::to_array(st.trees()).iter() {
-        let tree =
-            lean_calls::lean::elab::info_tree::basic::substitute(tree.clone(), st.assignment());
+    for tree in slean_data::data::persistent_array::to_array(::lean_obj::Value::cast_ref(
+        ::lean_obj::Value::as_obj(st.trees()),
+    ))
+    .iter()
+    {
+        let tree = slean_elab::info_tree::basic::substitute(
+            ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(tree.clone())),
+            st.assignment(),
+        );
         let ctx = command_context_info_save(m);
         trees.push(InfoTree::context(
             PartialContextInfo::command_ctx(ctx),
@@ -2597,13 +2598,13 @@ pub fn option(m: &mut DocM<'_>, xs: Obj) -> R<Inl> {
             },
         )?;
         let on_error = |m: &mut DocM<'_>, e: Exception| -> R<Inl> {
-            let r0 = lean_calls::lean::exception::get_ref(&e);
+            let r0 = slean_env::exception::get_ref(&e);
             let r1 = if lean_calls::init::prelude::is_missing(&r0) {
                 ds::get_ref(m)
             } else {
                 r0
             };
-            ds::log_error_at(m, &r1, lean_calls::lean::exception::to_message_data(e))?;
+            ds::log_error_at(m, &r1, slean_env::exception::to_message_data(e))?;
             Ok(Inl::code(code.clone()))
         };
         match spec.view() {
@@ -2965,7 +2966,7 @@ pub fn assert(m: &mut DocM<'_>, xs: Obj) -> R<Inl> {
             })?
         };
         let e = ds::lift(m, |t| {
-            lean_calls::lean::meta::basic::whnf(t.inner_mut(), ty)
+            slean_meta::whnf::exports::whnf_imp(t.inner_mut(), ty)
         })?;
         match ds::lift(m, |t| match_eq(t.inner_mut(), e))? {
             Some((lhs, rhs)) => {
@@ -3082,11 +3083,11 @@ pub fn assert_prime(m: &mut DocM<'_>, xs: &Obj) -> R<Inl> {
         if !eq {
             let wl = {
                 let l = lhs.clone();
-                ds::lift(m, |t| lean_calls::lean::meta::basic::whnf(t.inner_mut(), l))?
+                ds::lift(m, |t| slean_meta::whnf::exports::whnf_imp(t.inner_mut(), l))?
             };
             let wr = {
                 let r = rhs.clone();
-                ds::lift(m, |t| lean_calls::lean::meta::basic::whnf(t.inner_mut(), r))?
+                ds::lift(m, |t| slean_meta::whnf::exports::whnf_imp(t.inner_mut(), r))?
             };
             let rl = {
                 let l = lhs.clone();
@@ -3281,7 +3282,7 @@ pub fn lean_run_command(
     let cmd_state = match r {
         Err(e) => {
             let e = Exception::from_obj(e);
-            ds::log_error(m, lean_calls::lean::exception::to_message_data(e))?;
+            ds::log_error(m, slean_env::exception::to_message_data(e))?;
             cmd_state
         }
         Ok(_) => st,
@@ -3641,8 +3642,8 @@ fn cmd_log_info(
         cmd::INST_MONAD_OPTIONS_COMMAND_ELAB_M.get().clone(),
     );
     let action = match tok {
-        Some(tok) => lean_calls::lean::log::log_info_at::<Obj>(monad, log, ctx, opts, tok, msg),
-        None => lean_calls::lean::log::log_info::<Obj>(monad, log, ctx, opts, msg),
+        Some(tok) => slean_env::log::log_info_at(monad, log, ctx, opts, tok, msg),
+        None => slean_env::log::log_info(monad, log, ctx, opts, msg),
     };
     lean_obj::closure::Closure::from_obj(action)
         .call(cm, vec![])
@@ -3784,11 +3785,7 @@ fn activate_scoped(m: &mut DocM<'_>, ns: &Name) {
                 ext.clone(),
             );
         slean_meta::imports::meta_modify_env(crate::elab::doc_string::term(m).inner_mut(), |env| {
-            lean_calls::lean::scoped_env_extension::scoped_env_extension_activate_scoped(
-                ext,
-                env,
-                ns.clone(),
-            )
+            slean_env::scoped_env_extension::activate_scoped(ext, env, ns.clone())
         });
     }
 }

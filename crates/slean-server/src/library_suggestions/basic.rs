@@ -741,7 +741,7 @@ pub fn is_denied_premise(
         return true;
     }
     if slean_data::data::name::is_internal_detail(name.clone())
-        && !(allow_private && lean_calls::lean::private_name::is_private_name(&name))
+        && !(allow_private && slean_core::private_name::is_private_name(&name))
     {
         return true;
     }
@@ -887,8 +887,7 @@ pub fn current_file(
         if is_denied_premise(env.clone(), name.clone(), true) {
             continue;
         }
-        if lean_calls::lean::original_const_kind::was_originally_theorem(env.clone(), name.clone())
-        {
+        if slean_core::original_const_kind::was_originally_theorem(env.clone(), name.clone()) {
             out.push(Suggestion::mk(name, 1.0, lean_types::Option::none()));
         }
     }
@@ -1043,7 +1042,7 @@ pub fn elab_set_library_suggestions(
 ) -> R<()> {
     use lean_types::init::prelude::{Preresolved, PreresolvedApi as _, Syntax, SyntaxApi as _};
     use lean_types::lean::elab::command::{ContextApi as _, StateApi as _};
-    use lean_types::lean::environment::EnvironmentHeaderApi as _;
+
     use slean_elab::quot::{Quot, name as qn};
     if !lean_calls::init::prelude::is_of_kind(
         stx.clone(),

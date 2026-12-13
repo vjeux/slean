@@ -5,7 +5,6 @@
 
 use crate::server::file_worker::utils::atomically;
 use lean_calls::lean::linter::deprecated as deprecated_calls;
-use lean_calls::lean::original_const_kind as original_calls;
 use lean_calls::lean::server::completion::eligible_header_decls as ehd_calls;
 use lean_containers::hash_map::HashMapExt;
 use lean_containers::phash_map::PersistentHashMapExt;
@@ -64,7 +63,7 @@ fn is_enum_type(m: &mut MetaM<'_>, decl_name: &Name) -> Result<bool, Exception> 
 
 /// `isProjectionFn declName` at `MetaM`: `(getEnv).isProjectionFn declName`.
 fn is_projection_fn(env: LeanEnvironment, decl_name: &Name) -> bool {
-    lean_calls::lean::proj_fns::environment_is_projection_fn(env, decl_name.clone())
+    slean_core::proj_fns::is_projection_fn(env, decl_name.clone())
 }
 
 /// `Lean.Server.Completion.getCompletionKindForDecl constInfo` (MetaM).
@@ -84,7 +83,7 @@ pub fn get_completion_kind_for_decl(
         } else {
             Ok(CompletionItemKind::Struct)
         }
-    } else if original_calls::was_originally_theorem(env.clone(), name.clone()) {
+    } else if slean_core::original_const_kind::was_originally_theorem(env.clone(), name.clone()) {
         Ok(CompletionItemKind::Event)
     } else if is_projection_fn(env, &name) {
         Ok(CompletionItemKind::Field)

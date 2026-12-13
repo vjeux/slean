@@ -126,7 +126,7 @@ pub fn with_fun_types_go(
     };
     let (ctx, xs, body) = crate::port_util::lambda_telescope_ctx(m, value, false)?;
     m.with_ctx(&ctx, |m| {
-        let ty = lean_calls::lean::meta::basic::infer_type(m, body)?;
+        let ty = slean_meta::infer_type::exports::infer_type_imp(m, body)?;
         let ty = slean_data::vocab::expr2::head_beta(ty);
         let fun_type = slean_meta::binding::exports::mk_lambda_fvars(
             m,
@@ -138,7 +138,7 @@ pub fn with_fun_types_go(
             true,
             lean_types::lean::expr::BinderInfo::from_repr(1),
         )?;
-        let fun_type_ty = lean_calls::lean::meta::basic::infer_type(m, fun_type.clone())?;
+        let fun_type_ty = slean_meta::infer_type::exports::infer_type_imp(m, fun_type.clone())?;
         let next = i.add(&Nat::from_u64(1));
         let name = lean_calls::init::meta::defs::append_index_after(
             crate::options::name_of(&["funType"]),
@@ -502,7 +502,7 @@ fn ind_pred_loop(
                 lean_types::lean::message::MessageData::compose(
                     msg_str("matcherApp before adding below transformation:\n"),
                     slean_data::vocab::message_format::of_expr_port(
-                        lean_calls::lean::meta::r#match::matcher_app::basic::to_expr(ma),
+                        slean_meta_match::match_::matcher_app::basic::exports::to_expr(ma),
                     ),
                 )
             })?;

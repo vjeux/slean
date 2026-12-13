@@ -138,7 +138,7 @@ pub fn mk_recall_suggestion(m: &mut MetaM<'_>, decl_name: Name) -> R<LString> {
         .map(|p| Level::param(p.clone()))
         .collect();
     let e = Expr::r#const(decl_name, List::from_vec(levels));
-    let r = lean_calls::lean::pretty_printer::delaborator::basic::delab_core::<Syntax>(
+    let r = slean_pp::delab_basic::entries7::delab_core(
         m,
         e,
         lean_types::lean_std::data::tree_map::basic::TreeMap::from_obj(Obj::boxed(1)),

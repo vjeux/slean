@@ -917,9 +917,7 @@ pub fn compute_m_var_beta_potential_for_s_pred(
             let mut last_success = 0usize;
             let xs_arr = LArray::from_vec(xs.to_vec());
             let mut bound_assignments =
-                lean_calls::lean::elab::tactic::r#do::attr::count_b_var_dependent_m_vars(
-                    m, &xs_arr, &e,
-                )?;
+                crate::do_::attr::exports::count_bvar_dependent_mvars(m, &xs_arr, &e)?;
             while crate::util::is_app_of_arity(&sigmas, LIST_CONS.get(), 3) {
                 n += 1;
                 let sigma = crate::util::get_app_args(&sigmas)[1].clone();
@@ -936,10 +934,7 @@ pub fn compute_m_var_beta_potential_for_s_pred(
                         .clone(),
                 )?;
                 e = r.fst().expr().clone();
-                let count =
-                    lean_calls::lean::elab::tactic::r#do::attr::count_b_var_dependent_m_vars(
-                        m, &xs_arr, &e,
-                    )?;
+                let count = crate::do_::attr::exports::count_bvar_dependent_mvars(m, &xs_arr, &e)?;
                 if count < bound_assignments
                     || matches!(
                         slean_data::vocab::expr::get_app_fn_prime(&e).view(),

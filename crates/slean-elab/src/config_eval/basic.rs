@@ -291,7 +291,7 @@ pub fn with_whnf<T>(
                 m,
                 id,
                 |m| {
-                    let w = lean_calls::lean::meta::basic::whnf(m, e.clone())?;
+                    let w = slean_meta::whnf::exports::whnf_imp(m, e.clone())?;
                     f(m, w)
                 },
                 |m, _| {

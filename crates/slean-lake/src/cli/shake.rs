@@ -451,7 +451,7 @@ impl State {
             return *b;
         }
         let b = slean_env::environment::contains(self.env.clone(), c.clone(), false)
-            && lean_calls::lean::environment::is_reserved_name(self.env.clone(), c.clone());
+            && slean_env::resolve_name::is_reserved_name(self.env.clone(), c.clone());
         self.reserved.borrow_mut().insert(key, b);
         b
     }

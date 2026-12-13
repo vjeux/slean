@@ -28,12 +28,9 @@ fn find_fvar(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<FVarId>> {
     };
     let decl_name = decl_name.clone();
     let args = e.get_app_args();
-    let proj = lean_calls::lean::proj_fns::environment_get_projection_fn_info_q(
-        m.env().clone(),
-        decl_name.clone(),
-    )
-    .get()
-    .cloned();
+    let proj = slean_core::proj_fns::get_projection_fn_info_q(m.env().clone(), decl_name.clone())
+        .get()
+        .cloned();
     if let Some(info) = proj {
         let n = calls::nat_to_usize(info.num_params());
         return if n < args.len() {

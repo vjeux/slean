@@ -375,7 +375,7 @@ fn ctor_case(
     eval_term_def: &Syntax,
     ctor: &Name,
 ) -> R<(LString, Syntax)> {
-    let ct = lean_calls::lean::meta::basic::infer_type(
+    let ct = slean_meta::infer_type::exports::infer_type_imp(
         m.inner_mut(),
         Expr::r#const(ctor.clone(), lean_types::List::nil()),
     )?;

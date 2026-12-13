@@ -502,7 +502,7 @@ pub fn get_struct_name(
     let Some(expected_type) = expected_type_q.get().cloned() else {
         return use_source(m);
     };
-    let expected_type = lean_calls::lean::meta::basic::whnf(m.inner_mut(), expected_type)?;
+    let expected_type = slean_meta::whnf::exports::whnf_imp(m.inner_mut(), expected_type)?;
     let head = slean_data::vocab::expr::get_app_fn(&expected_type);
     let ExprView::Const {
         decl_name: const_name,
@@ -517,8 +517,11 @@ pub fn get_struct_name(
             text("invalid {...} notation, structure type expected"),
             slean_data::vocab::message_format::indent_expr_port(expected_type),
         );
-        return lean_calls::lean::elab::term::term_elab_m::term_throw_error(m, msg)
-            .map(|_| unreachable!("throwError returns no value"));
+        return crate::term::term_elab_m::throw_error_spec(
+            m,
+            ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(msg)),
+        )
+        .map(|_| unreachable!("throwError returns no value"));
     }
     Ok(lean_types::Prod::new(
         const_name.clone(),
@@ -642,8 +645,8 @@ pub fn get_struct_sources(
                     false,
                 )?;
                 let src_type =
-                    lean_calls::lean::meta::basic::infer_type(m.inner_mut(), src.clone())?;
-                let src_type = lean_calls::lean::meta::basic::whnf(m.inner_mut(), src_type)?;
+                    slean_meta::infer_type::exports::infer_type_imp(m.inner_mut(), src.clone())?;
+                let src_type = slean_meta::whnf::exports::whnf_imp(m.inner_mut(), src_type)?;
                 crate::term::term_elab_m::try_postpone_if_mvar(m, src_type.clone())?;
                 let struct_name =
                     slean_meta::structure::exports::get_structure_name(m.inner_mut(), &src_type)?;
@@ -755,9 +758,11 @@ pub fn mk_ctor_header(
             ..
         } = ty.view()
         else {
-            return lean_calls::lean::elab::term::term_elab_m::term_throw_error(
+            return crate::term::term_elab_m::throw_error_spec(
                 m,
-                text("unexpected constructor type"),
+                ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(text(
+                    "unexpected constructor type",
+                ))),
             )
             .map(|_| unreachable!("throwError returns no value"));
         };
@@ -1398,8 +1403,11 @@ pub fn elab_struct_inst_view(
                 ),
                 text("` is marked as private"),
             );
-            return lean_calls::lean::elab::term::term_elab_m::term_throw_error(m, msg)
-                .map(|_| unreachable!("throwError returns no value"));
+            return crate::term::term_elab_m::throw_error_spec(
+                m,
+                ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(msg)),
+            )
+            .map(|_| unreachable!("throwError returns no value"));
         }
         let hdr = mk_ctor_header(m, ctor_val, struct_type_q)?;
         let recover = m.ctx().err_to_sorry();
@@ -2243,7 +2251,10 @@ fn process_proj_aux(
 
 /// `throwError msg` in `StructInstM`, as the exception it throws.
 fn throw_struct_inst_error(m: &mut StructInstM<'_>, msg: MessageData) -> Exception {
-    match lean_calls::lean::elab::term::term_elab_m::term_throw_error(m.inner_mut(), msg) {
+    match crate::term::term_elab_m::throw_error_spec(
+        m.inner_mut(),
+        ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(msg)),
+    ) {
         Err(e) => e,
         Ok(_) => unreachable!("throwError returned"),
     }
@@ -3102,7 +3113,7 @@ fn synth_opt_param_fields_body(
                     field_type.clone(),
                     selected_type.clone(),
                 )? {
-                    if lean_calls::lean::meta::basic::checked_assign(
+                    if slean_meta::expr_def_eq::exports::checked_assign_impl(
                         meta,
                         mvar_id,
                         selected_val.clone(),
@@ -3411,8 +3422,11 @@ pub fn get_struct_name_throw_unknown_expected_type(
     m: &mut lean_types::monad::TermM<'_>,
 ) -> Result<lean_types::Prod<Name, LOption<Expr>>> {
     let msg = text("invalid {...} notation, expected type is not known");
-    lean_calls::lean::elab::term::term_elab_m::term_throw_error(m, msg)
-        .map(|_| unreachable!("throwError returns no value"))
+    crate::term::term_elab_m::throw_error_spec(
+        m,
+        ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(msg)),
+    )
+    .map(|_| unreachable!("throwError returns no value"))
 }
 
 /// `getStructName.throwUnexpectedExpectedType type kind`.
@@ -3432,8 +3446,11 @@ pub fn get_struct_name_throw_unexpected_expected_type(
         " type is not of the form (C ...)",
         slean_data::vocab::message_format::indent_expr_port(ty)
     );
-    lean_calls::lean::elab::term::term_elab_m::term_throw_error(m, msg)
-        .map(|_| unreachable!("throwError returns no value"))
+    crate::term::term_elab_m::throw_error_spec(
+        m,
+        ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(msg)),
+    )
+    .map(|_| unreachable!("throwError returns no value"))
 }
 
 /// `getStructName.useSource ()`: the first explicit source's structure, else the error for the

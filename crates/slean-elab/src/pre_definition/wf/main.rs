@@ -52,7 +52,10 @@ fn trace_wf(m: &mut TermM<'_>, msg: impl FnOnce() -> MessageData) -> R<()> {
 
 /// `throwError msg` in `TermElabM` (message context and macro stack).
 fn throw_error<T>(m: &mut TermM<'_>, msg: MessageData) -> R<T> {
-    lean_calls::lean::elab::term::term_elab_m::term_throw_error(m, msg)?;
+    crate::term::term_elab_m::throw_error_spec(
+        m,
+        ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(msg)),
+    )?;
     unreachable!("throwError returned")
 }
 

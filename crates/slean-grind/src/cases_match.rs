@@ -279,7 +279,7 @@ pub fn cases_match(m: &mut MetaM<'_>, mvar_id: MVarId, e: Expr) -> Res<Vec<MVarI
                 *slot = l;
             }
         }
-        let eqns = lean_calls::lean::meta::r#match::match_eqs_ext::get_equations_for(
+        let eqns = slean_meta_match::match_::match_eqs::exports::get_equations_for_impl(
             m,
             app.matcher_name().clone(),
         )?;

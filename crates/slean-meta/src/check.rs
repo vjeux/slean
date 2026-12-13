@@ -521,7 +521,7 @@ pub fn mk_unfold_axioms_note(
             let before = orig.find(&n).cloned().unwrap_or_else(|| Nat::small(0));
             let count = count.sub(&before);
             let is_defn = matches!(
-                lc::original_const_kind::get_original_const_kind_q(env.clone(), n.clone())
+                slean_core::original_const_kind::get_original_const_kind_q(env.clone(), n.clone())
                     .get()
                     .map(|k| k.get()),
                 Some(lean_types::lean::environment::ConstantKind::Defn)
@@ -773,7 +773,7 @@ fn expose_diff_app(m: &mut MetaM<'_>, a: Expr, b: Expr) -> MetaResult<(Expr, Exp
         return Ok((a, b));
     }
     if slean_data::vocab::expr::get_app_fn_prime(&a).is_mvar()
-        || lc::expr::get_app_fn_prime(&b).is_mvar()
+        || slean_data::vocab::expr::get_app_fn_prime(&b).is_mvar()
     {
         return Ok((a, b));
     }

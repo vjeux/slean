@@ -10,7 +10,6 @@ use crate::arith::comm_ring::ring_id::{
 };
 use crate::goal_types::{get_root, push_eq};
 use crate::handles::{Res, meta, sym};
-use lean_calls::lean::meta::tactic::grind::types::{grind_internalize, mk_eq_proof};
 use lean_obj::Nat;
 use lean_types::init::prelude::Name;
 use lean_types::lean::expr::{Expr, ExprView};
@@ -115,9 +114,9 @@ pub fn propagate_nat_bin_op(
         sym(g),
         slean_data::vocab::expr::mk_nat_lit(k),
     )?;
-    grind_internalize(g, r.clone(), Nat::small(0), LOption::none())?;
-    let ha = mk_eq_proof(g, a.clone(), a_root.clone())?;
-    let hb = mk_eq_proof(g, b.clone(), b_root.clone())?;
+    crate::internalize::internalize_impl(g, r.clone(), Nat::small(0), LOption::none())?;
+    let ha = crate::proof::mk_eq_proof(g, a.clone(), a_root.clone())?;
+    let hb = crate::proof::mk_eq_proof(g, b.clone(), b_root.clone())?;
     let rfl = lean_calls::lean::expr::EAGER_REFL_BOOL_TRUE.get().clone();
     let h = app(
         Expr::r#const(congr_thm_name.clone(), List::nil()),
@@ -291,7 +290,7 @@ pub fn propagate_mul(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     let b_root = get_root(g, &b)?;
     if let Some(n) = is_of_nat_q(meta(g), &a_root)?.get().cloned() {
         if n == Nat::small(0) {
-            let h = mk_eq_proof(g, a.clone(), a_root.clone())?;
+            let h = crate::proof::mk_eq_proof(g, a.clone(), a_root.clone())?;
             let pf = app(
                 Expr::r#const(ZERO_MUL_CONGR.get().clone(), lv()),
                 &[a1, semiring_inst, a, b, h],
@@ -299,7 +298,7 @@ pub fn propagate_mul(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
             return push_eq(g, e, a_root, pf);
         }
         if n == Nat::small(1) {
-            let h = mk_eq_proof(g, a.clone(), a_root.clone())?;
+            let h = crate::proof::mk_eq_proof(g, a.clone(), a_root.clone())?;
             let pf = app(
                 Expr::r#const(ONE_MUL_CONGR.get().clone(), lv()),
                 &[a1, semiring_inst, a, b.clone(), h],
@@ -310,7 +309,7 @@ pub fn propagate_mul(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     }
     if let Some(n) = is_of_nat_q(meta(g), &b_root)?.get().cloned() {
         if n == Nat::small(0) {
-            let h = mk_eq_proof(g, b.clone(), b_root.clone())?;
+            let h = crate::proof::mk_eq_proof(g, b.clone(), b_root.clone())?;
             let pf = app(
                 Expr::r#const(MUL_ZERO_CONGR.get().clone(), lv()),
                 &[a1, semiring_inst, a, b, h],
@@ -318,7 +317,7 @@ pub fn propagate_mul(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
             return push_eq(g, e, b_root, pf);
         }
         if n == Nat::small(1) {
-            let h = mk_eq_proof(g, b.clone(), b_root.clone())?;
+            let h = crate::proof::mk_eq_proof(g, b.clone(), b_root.clone())?;
             let pf = app(
                 Expr::r#const(MUL_ONE_CONGR.get().clone(), lv()),
                 &[a1, semiring_inst, a.clone(), b, h],

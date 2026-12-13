@@ -137,7 +137,7 @@ pub fn split_match_or_cases_on(
     if {
         use slean_core::rt::core_m::CoreOps;
         let env = m.inner().env();
-        lean_calls::lean::meta::r#match::matcher_info::is_matcher_app_core(env, e)
+        slean_meta_match::match_::matcher_info::exports::is_matcher_app_core(env, e)
     } {
         return lean_calls::lean::meta::tactic::split::split_match(m, mvar_id.clone(), e.clone());
     }
@@ -500,7 +500,7 @@ pub fn mk_match_arg_pusher(
     use slean_core::rt::core_m::CoreOps;
     let env = m.inner().env();
     let name = lean_calls::init::prelude::name_append(
-        lean_calls::lean::modifiers::mk_private_name(&env, matcher_name.clone()),
+        slean_core::modifiers::mk_private_name(&env, matcher_name.clone()),
         ARG_PUSHER.get().clone(),
     );
     // run by realizeConst, maybe elsewhere: its Lean values are captures (spec 003 FR13)
@@ -562,11 +562,11 @@ fn mk_match_arg_pusher_body(
     };
     let num_params = nat_usize(matcher_info.num_params());
     let num_discrs = nat_usize(matcher_info.num_discrs());
-    let num_alts = nat_usize(&lean_calls::lean::meta::r#match::matcher_info::num_alts(
+    let num_alts = nat_usize(&slean_meta_match::match_::matcher_info::exports::num_alts(
         matcher_info,
     ));
     let alt_num_params =
-        lean_calls::lean::meta::r#match::matcher_info::alt_num_params(matcher_info.clone());
+        slean_meta_match::match_::matcher_info::exports::alt_num_params(matcher_info.clone());
     let level_params = matcher_val.level_params().clone();
     let matcher_ty = matcher_val.r#type().clone();
     m.forall_telescope_reducing_aux(matcher_ty, Some(num_params.saturating_add(1)), false, false, |m, xs, _| {

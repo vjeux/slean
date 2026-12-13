@@ -5,7 +5,6 @@
 use crate::basic::{MetaM, MetaOps};
 use crate::imports::{self as lean, MetaResult};
 use crate::infer_type::LBool;
-use lean_calls::lean as lc;
 use lean_types::lean::level::LevelMVarId;
 use slean_core::m;
 use slean_core::rt::message::MessageData;
@@ -360,8 +359,12 @@ pub fn is_level_def_eq_aux_impl(m: &mut MetaM<'_>, lhs: Level, rhs: Level) -> Me
 }
 
 fn level_def_eq_body(m: &mut MetaM<'_>, lhs: &Level, rhs: &Level) -> MetaResult<bool> {
-    if slean_data::vocab::level::get_level_offset(lhs) == lc::level::get_level_offset(rhs) {
-        return Ok(slean_data::vocab::level::get_offset(lhs) == lc::level::get_offset(rhs));
+    if slean_data::vocab::level::get_level_offset(lhs)
+        == slean_data::vocab::level::get_level_offset(rhs)
+    {
+        return Ok(
+            slean_data::vocab::level::get_offset(lhs) == slean_data::vocab::level::get_offset(rhs)
+        );
     }
     let l2 = lean::instantiate_level_mvars(m, lhs.clone());
     let l2 = slean_data::vocab::level::normalize(&l2);
@@ -383,7 +386,7 @@ fn level_def_eq_body(m: &mut MetaM<'_>, lhs: &Level, rhs: &Level) -> MetaResult<
             && (level_mvar_id(lhs).is_some() || level_mvar_id(rhs).is_some())
         {
             trace(m, C_STUCK.get(), || m!(lhs.clone(), " =?= ", rhs.clone()))?;
-            return lc::meta::basic::throw_is_def_eq_stuck::<lean_obj::Obj>(m).map(|_| false);
+            return crate::basic_misc::exports::throw_is_def_eq_stuck_obj(m).map(|_| false);
         }
         return Ok(false);
     }

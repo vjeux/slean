@@ -114,7 +114,7 @@ fn use_loop_mut_vars(m: &mut TermM<'_>, l: &Loop, e: Option<Expr>) -> R<Vec<Expr
         )?;
         let v = mut_var_state_value(m.inner_mut(), x)?;
         // ForIn forces the mut tuple into the universe mi.u: that of the do block result type.
-        let ty = lean_calls::lean::meta::basic::infer_type(m.inner_mut(), v.clone())?;
+        let ty = slean_meta::infer_type::exports::infer_type_imp(m.inner_mut(), v.clone())?;
         let u = slean_meta::dec_level::exports::get_dec_level(m.inner_mut(), ty)?;
         slean_meta::meta_basic::exports::is_level_def_eq(m.inner_mut(), u, l.mi.u().clone())?;
         defs.push(v);

@@ -416,9 +416,7 @@ fn core_state_of(
     env: lean_types::lean::environment::LeanEnvironment,
 ) -> lean_types::lean::core_m::State {
     use lean_types::init::meta_types::{NameGenerator, NameGeneratorApi as _};
-    use lean_types::lean::core_m::{
-        DeclNameGenerator, DeclNameGeneratorApi as _, State, StateApi as _,
-    };
+    use lean_types::lean::core_m::{DeclNameGenerator, DeclNameGeneratorApi as _, StateApi as _};
     let recorded_deps = slean_version::if_else_ge_4_36!({
         lc::core_m::INST_INHABITED_RECORDED_DEPS_DEFAULT
             .get()
@@ -519,7 +517,7 @@ fn with_isolated_streams<T>(
 /// `addTraceAsMessages` (at CoreM: it only reads and writes the Core state).
 fn add_trace_as_messages(m: &mut MetaM<'_>) -> MetaResult<()> {
     use lean_calls::lean::core_m as cm;
-    let act = lc::util::trace::add_trace_as_messages::<Obj>(
+    let act = slean_data::util::trace::add_trace_as_messages(
         cm::INST_MONAD_OPTIONS_CORE_M.get().clone(),
         cm::INST_MONAD_CORE_M.get().clone(),
         cm::INST_MONAD_REF_CORE_M.get().clone(),
@@ -556,7 +554,8 @@ fn run_realization(
                         .map_err(Value::into_obj)
                 },
             );
-            lc::core_m::with_consistent_ctx::<Obj>(core, inner.into_obj()).map_err(Value::into_obj)
+            slean_env::core_m_ops::with_consistent_ctx(core, inner.into_obj())
+                .map_err(Value::into_obj)
         },
     );
     let r = lean_calls::init::system::io::mk_ref(core_state_of(env));
@@ -708,9 +707,9 @@ pub mod exports {
     ) -> MetaResult<Obj> {
         let (out, r) = super::with_isolated_streams(m, isolate, |m| {
             let r = (|| -> MetaResult<Obj> {
-                let private = lc::private_name::is_private_name(const_name);
+                let private = slean_core::private_name::is_private_name(const_name);
                 let name_prefix = if private {
-                    lc::modifiers::mk_private_name(env0, const_name.clone())
+                    slean_core::modifiers::mk_private_name(env0, const_name.clone())
                 } else {
                     const_name.clone()
                 };

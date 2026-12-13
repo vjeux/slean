@@ -9,7 +9,6 @@
 use crate::handles::{Res, get_enode, meta, sym};
 use crate::meta_calls::{mk_eq, mk_eq_refl};
 use lean_calls::lean::meta::sym::sym_m::share_common;
-use lean_calls::lean::meta::tactic::grind::types::{grind_internalize, mk_h_eq_proof, preprocess};
 use lean_obj::LArray;
 use lean_types::lean::expr::{BinderInfo, Expr, ExprView};
 use lean_types::lean::level::Level;
@@ -683,7 +682,7 @@ pub fn propagate_beq_down(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
         );
         let eq = share_common(sym(g), eq)?;
         let gen_a = crate::goal_types::get_generation(g, &a)?;
-        grind_internalize(g, eq.clone(), gen_a, LOption::none())?;
+        crate::internalize::internalize_impl(g, eq.clone(), gen_a, LOption::none())?;
         let ff = slean_sym::sym_m::get_bool_false_expr(sym(g))?;
         let h = crate::proof::mk_eq_proof(g, e.clone(), ff)?;
         crate::goal_types::push_eq_false(
@@ -757,7 +756,7 @@ pub fn propagate_heq_up(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
         return Ok(());
     };
     if crate::goal_types::is_eqv(g, &a, &b)? {
-        let h = mk_h_eq_proof(g, a, b)?;
+        let h = crate::proof::mk_heq_proof(g, a, b)?;
         crate::goal_types::push_eq_true(
             g,
             e.clone(),
@@ -787,7 +786,7 @@ fn apply_congr_fun(
         rhs = crate::simp::preprocess_light(g, rhs)?;
     }
     let generation = crate::goal_types::get_generation(g, e)?;
-    grind_internalize(g, rhs.clone(), generation, LOption::some(e.clone()))?;
+    crate::internalize::internalize_impl(g, rhs.clone(), generation, LOption::some(e.clone()))?;
     if ite {
         crate::goal_types::entry_register_parent(g, e.clone(), rhs.clone())?;
     }
@@ -886,7 +885,7 @@ pub fn propagate_dite(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
             arg_bang(&args, 3)?,
             slean_meta::app_builder::exports::mk_of_eq_true_core_e(cond, h1.clone()),
         );
-        let p = preprocess(g, ah1)?;
+        let p = crate::simp::preprocess_impl(g, ah1)?;
         let (r, h2) = simp_result_parts(g, &p)?;
         let h = apps(
             app_range(cu(DITE_COND_EQ_TRUE.get(), const_levels(&f)), 0, 5, &args),
@@ -899,7 +898,7 @@ pub fn propagate_dite(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
             arg_bang(&args, 4)?,
             slean_meta::app_builder::exports::mk_of_eq_false_core_e(cond, h1.clone()),
         );
-        let p = preprocess(g, bh1)?;
+        let p = crate::simp::preprocess_impl(g, bh1)?;
         let (r, h2) = simp_result_parts(g, &p)?;
         let h = apps(
             app_range(cu(DITE_COND_EQ_FALSE.get(), const_levels(&f)), 0, 5, &args),

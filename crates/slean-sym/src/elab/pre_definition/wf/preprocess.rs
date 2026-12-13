@@ -407,7 +407,7 @@ pub mod simprocs {
             return Ok(dcontinue());
         };
         let env = meta(m).inner().env();
-        if !lean_calls::lean::proj_fns::environment_is_projection_fn(env, decl_name.clone()) {
+        if !slean_core::proj_fns::is_projection_fn(env, decl_name.clone()) {
             return Ok(dcontinue());
         }
         let e2 = mk_wf_param(meta(m), &Expr::app(r#fn.clone(), a2))?;
@@ -458,7 +458,7 @@ pub mod simprocs {
         let ma2 = ma
             .with_discrs(LArray::from_vec(discrs2))
             .with_alts(LArray::from_vec(alts2));
-        let e2 = lean_calls::lean::meta::r#match::matcher_app::basic::to_expr(ma2);
+        let e2 = slean_meta_match::match_::matcher_app::basic::exports::to_expr(ma2);
         Ok(TransformStep::r#continue(lean_types::Option::some(e2)))
     }
 

@@ -91,7 +91,7 @@ pub fn try_elab_forward_app_q(
     let forwarder = crate::do_::control::effect_forwarder_of_cont(m, &body_info, dec)?;
     // `controlAtTermElabM fun runInBase => do …`
     // The binders take their types from the wrapper's body slot.
-    let ty = lean_calls::lean::meta::basic::infer_type(dm::meta(m), forwarded.clone())?;
+    let ty = slean_meta::infer_type::exports::infer_type_imp(dm::meta(m), forwarded.clone())?;
     let slot_type =
         lean_calls::lean::elab::term::term_elab_m::term_instantiate_mvars(dm::term(m), ty)?;
     // `(← `(_))`
@@ -197,7 +197,7 @@ pub fn validate_forwarder(
     let alpha_id = slean_data::vocab::expr::mvar_id_bang(&alpha_ret);
     // `argMentionsAlpha arg`
     let arg_mentions_alpha = move |m: &mut MetaM<'_>, arg: Expr| -> R<Option<Expr>> {
-        let ty = lean_calls::lean::meta::basic::infer_type(m, arg)?;
+        let ty = slean_meta::infer_type::exports::infer_type_imp(m, arg)?;
         let i = slean_meta::basic::MetaOps::instantiate_mvars(m, ty.clone());
         // `(← instantiateMVars ty).findMVar? (· == alphaRet.mvarId!) |>.isSome`
         if find_mvar(&i, &alpha_id) {
@@ -207,7 +207,7 @@ pub fn validate_forwarder(
         }
     };
     let ama = std::rc::Rc::new(arg_mentions_alpha);
-    let fwd_ty = lean_calls::lean::meta::basic::infer_type(m, forwarded.clone())?;
+    let fwd_ty = slean_meta::infer_type::exports::infer_type_imp(m, forwarded.clone())?;
     let (pt, ha, ama1) = (probe_type.clone(), head_app.clone(), ama.clone());
     // the telescope's body under its binders, as a Rust continuation
     slean_meta::basic::MetaOps::forall_telescope_reducing(
@@ -238,7 +238,7 @@ pub fn validate_forwarder(
             Ok(())
         },
     )?;
-    let fn_ty = lean_calls::lean::meta::basic::infer_type(
+    let fn_ty = slean_meta::infer_type::exports::infer_type_imp(
         m,
         slean_data::vocab::expr::get_app_fn(&probe_expr),
     )?;

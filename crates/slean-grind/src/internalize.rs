@@ -25,7 +25,6 @@ use crate::meta_calls::{get_level, is_prop, type_former_type_level};
 use crate::meta_calls::{infer_type, is_def_eq_d, whnf};
 use crate::split_info::{add_lookahead_candidate, add_split_candidate};
 use crate::types_solvers::solvers_internalize;
-use lean_calls::lean::meta::tactic::grind::types::grind_internalize;
 use lean_containers::Key;
 use lean_containers::key::KeyOps;
 use lean_obj::{LArray, Nat, Obj, Value};
@@ -229,7 +228,7 @@ pub fn check_and_add_split_candidate(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
             }
             if cfg.split_match() {
                 let env = slean_core::rt::core_m::CoreOps::env(core(g));
-                if lean_calls::lean::meta::r#match::matcher_info::is_matcher_app_core(env, &e) {
+                if slean_meta_match::match_::matcher_info::exports::is_matcher_app_core(env, &e) {
                     let r = slean_meta::whnf::exports::reduce_matcher_q(meta(g), &e)?;
                     if matches!(r.view(), ReduceMatcherResultView::Reduced { .. }) {
                         return Ok(());
@@ -375,7 +374,7 @@ pub fn try_eta(g: &mut GoalM<'_>, e: Expr, generation: Nat) -> Res<()> {
         return Ok(());
     }
     let e2 = lean_calls::lean::meta::sym::sym_m::share_common(sym(g), e2)?;
-    grind_internalize(g, e2.clone(), generation, LOption::none())?;
+    crate::internalize::internalize_impl(g, e2.clone(), generation, LOption::none())?;
     let pf = mk_eq_refl(meta(g), e.clone())?;
     push_eq(g, e, e2, pf)
 }
@@ -588,13 +587,13 @@ pub fn internalize_of_nat_fin_bit_vec_literal(
         return Ok(());
     };
     let (alpha, inst) = (alpha.clone(), inst.clone());
-    grind_internalize(
+    crate::internalize::internalize_impl(
         g,
         alpha.clone(),
         generation.clone(),
         LOption::some(e.clone()),
     )?;
-    grind_internalize(
+    crate::internalize::internalize_impl(
         g,
         inst.clone(),
         generation.clone(),
@@ -698,7 +697,12 @@ fn add_split_candidates_for_ext_found(
                 &[ty.clone(), arg.clone(), other.arg().clone()],
             );
             let eq = lean_calls::lean::meta::sym::sym_m::share_common(sym(g), eq)?;
-            grind_internalize(g, eq.clone(), generation.clone(), LOption::none())?;
+            crate::internalize::internalize_impl(
+                g,
+                eq.clone(),
+                generation.clone(),
+                LOption::none(),
+            )?;
             let eq2 = eq.clone();
             trace_goal(g, CLS_EXT_CANDIDATE.get(), |_| Ok(m!(eq2.clone())))?;
             let source = grind_ctx(g).split_source().clone();
@@ -1195,7 +1199,7 @@ pub fn add_match_eqns(g: &mut GoalM<'_>, f: Expr, generation: Nat) -> Res<()> {
     };
     let decl_name = decl_name.clone();
     let env = slean_core::rt::core_m::CoreOps::env(core(g));
-    if !lean_calls::lean::meta::r#match::matcher_info::is_matcher_core(env, decl_name.clone()) {
+    if !slean_meta_match::match_::matcher_info::exports::is_matcher_core(env, decl_name.clone()) {
         return Ok(());
     }
     let names = g.with_state(|goal| goal.to_goal_state().ematch().match_eq_names().clone());
@@ -1216,8 +1220,10 @@ pub fn add_match_eqns(g: &mut GoalM<'_>, f: Expr, generation: Nat) -> Res<()> {
             )
         });
     }
-    let eqns =
-        lean_calls::lean::meta::r#match::match_eqs_ext::gen_match_congr_eqns(meta(g), decl_name)?;
+    let eqns = slean_meta_match::match_::match_eqs::exports::gen_match_congr_eqns_impl(
+        meta(g),
+        decl_name,
+    )?;
     for eqn in eqns.iter() {
         let thm =
             crate::emt_eq::mk_ematch_eq_theorem(meta(g), eqn.clone(), false, true, false, false)?;

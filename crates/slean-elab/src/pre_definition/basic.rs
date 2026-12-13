@@ -96,8 +96,11 @@ pub fn get_level_params_pre_decls(
     match r.view() {
         ExceptView::Error { a0: msg } => {
             let msg = slean_data::vocab::message::message_of_format(Format::text(msg.clone()));
-            lean_calls::lean::elab::term::term_elab_m::term_throw_error(m, msg)
-                .map(|_| unreachable!("throwError returns no value"))
+            crate::term::term_elab_m::throw_error_spec(
+                m,
+                ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(msg)),
+            )
+            .map(|_| unreachable!("throwError returns no value"))
         }
         ExceptView::Ok { a0: level_params } => Ok(level_params.clone()),
         _ => unreachable!("Except has two constructors"),
@@ -787,8 +790,9 @@ pub fn check_codomains_level(m: &mut MetaM<'_>, pre_defs: LArray<PreDefinition>)
                         return Ok(());
                     }
                     with_pp_sanitize_names_off(m, |m| {
-                        let t0 = lean_calls::lean::meta::basic::infer_type(m, type0.clone())?;
-                        let ti = lean_calls::lean::meta::basic::infer_type(m, type_i.clone())?;
+                        let t0 = slean_meta::infer_type::exports::infer_type_imp(m, type0.clone())?;
+                        let ti =
+                            slean_meta::infer_type::exports::infer_type_imp(m, type_i.clone())?;
                         let msg = msg_cat(&[
                             text(
                                 "invalid mutual definition, result types must be in the same universe ",

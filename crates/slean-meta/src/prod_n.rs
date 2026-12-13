@@ -141,7 +141,9 @@ pub fn get_prod_fields(
 pub fn mk_pprod(m: &mut MetaM<'_>, e1: &Expr, e2: &Expr) -> R<Expr> {
     let l1 = crate::infer_type::get_level(m, e1)?;
     let l2 = crate::infer_type::get_level(m, e2)?;
-    if slean_data::vocab::level::is_always_zero(&l1) && lc::level::is_always_zero(&l2) {
+    if slean_data::vocab::level::is_always_zero(&l1)
+        && slean_data::vocab::level::is_always_zero(&l2)
+    {
         Ok(app_n(konst(N_AND.get(), &[]), &[e1.clone(), e2.clone()]))
     } else {
         Ok(app_n(
@@ -157,7 +159,9 @@ pub fn mk_pprod_mk(m: &mut MetaM<'_>, e1: &Expr, e2: &Expr) -> R<Expr> {
     let t2 = m.infer_type(e2.clone())?;
     let l1 = crate::infer_type::get_level(m, &t1)?;
     let l2 = crate::infer_type::get_level(m, &t2)?;
-    if slean_data::vocab::level::is_always_zero(&l1) && lc::level::is_always_zero(&l2) {
+    if slean_data::vocab::level::is_always_zero(&l1)
+        && slean_data::vocab::level::is_always_zero(&l2)
+    {
         Ok(app_n(
             konst(N_AND_INTRO.get(), &[]),
             &[t1, t2, e1.clone(), e2.clone()],

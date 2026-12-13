@@ -446,13 +446,13 @@ fn with_binder<R>(
             nondep,
             lean_types::lean::local_context::LocalDeclKind::from_repr(0),
         ),
-        None => lean_calls::lean::local_context::mk_local_decl(
+        None => slean_data::vocab::local_context::mk_local_decl(
             lctx,
             fvar_id,
             n,
             ty,
-            BinderInfo::Default as u8,
-            0,
+            BinderInfo::Default,
+            lean_types::lean::local_context::LocalDeclKind::from_repr(0),
         ),
     };
     let mctx = meta(s)

@@ -471,7 +471,7 @@ pub fn process_offset(
                             crate::handles::sym(goal(m)),
                             e2,
                         )?;
-                        lean_calls::lean::meta::tactic::grind::types::grind_internalize(
+                        crate::internalize::internalize_impl(
                             goal(m),
                             e2.clone(),
                             n.generation().add(&Nat::small(1)),
@@ -502,7 +502,7 @@ pub fn process_offset(
                     crate::handles::sym(goal(m)),
                     e2,
                 )?;
-                lean_calls::lean::meta::tactic::grind::types::grind_internalize(
+                crate::internalize::internalize_impl(
                     goal(m),
                     e2.clone(),
                     n.generation().add(&Nat::small(1)),

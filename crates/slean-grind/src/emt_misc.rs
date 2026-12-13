@@ -209,15 +209,15 @@ pub fn is_match_congr_eq_decl_name(m: &mut CoreM<'_>, decl_name: &Name) -> Res<b
     let NameView::Str { pre, str } = decl_name.view() else {
         return Ok(false);
     };
-    if !lean_calls::lean::meta::r#match::basic::is_congr_eqn_reserved_name_suffix(str.clone()) {
+    if !slean_meta_match::match_::basic::exports::is_congr_eqn_reserved_name_suffix(str.clone()) {
         return Ok(false);
     }
     let env = slean_core::rt::core_m::CoreOps::env(m);
-    if lean_calls::lean::meta::r#match::matcher_info::is_matcher_core(env.clone(), pre.clone()) {
+    if slean_meta_match::match_::matcher_info::exports::is_matcher_core(env.clone(), pre.clone()) {
         return Ok(true);
     }
     let user = slean_core::private_name::private_to_user_name(pre.clone());
-    Ok(lean_calls::lean::meta::r#match::matcher_info::is_matcher_core(env, user))
+    Ok(slean_meta_match::match_::matcher_info::exports::is_matcher_core(env, user))
 }
 
 // C entry signatures (owned arguments where the compiled code passes them owned).

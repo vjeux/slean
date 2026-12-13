@@ -33,7 +33,6 @@ use super::types::{
     modify_comm_ring_state, non_comm_ring_m_run, non_comm_semiring_m_run, poly_derivation_p,
     ring_m_run, semiring_m_run, with_check_coeff_dvd,
 };
-use crate::arith::comm_ring::ring_m::get_one;
 use crate::arith::comm_ring::types::{
     CompatRingState as RingState, CompatSemiringState as SemiringState,
 };
@@ -44,7 +43,6 @@ use crate::meta_calls::mk_eq;
 use lean_calls::init::grind::ring::comm_solver as cs;
 use lean_calls::lean::meta::sym::canon::sym_canon;
 use lean_calls::lean::meta::sym::sym_m::share_common;
-use lean_calls::lean::meta::tactic::grind::types::grind_internalize;
 use lean_containers::{PersistentArrayExt, PersistentHashMapExt, PersistentHashSetExt, TreeSetExt};
 use lean_obj::{Int, Nat, Value};
 use lean_types::containers::ListView;
@@ -993,7 +991,7 @@ pub fn diseq_to_eq(m: &mut RingM<'_>, a: Expr, b: Expr) -> Res<()> {
     let e_inv = pre(goal(m), Expr::app(inv_fn, e.clone()))?;
     let mul_fn = slean_sym::arith::functions::get_mul_fn(&mut super::arith_insts::RingArith(m))?;
     let lhs = pre(goal(m), Expr::app(Expr::app(mul_fn, e), e_inv))?;
-    grind_internalize(goal(m), lhs.clone(), generation, LOption::none())?;
+    crate::internalize::internalize_impl(goal(m), lhs.clone(), generation, LOption::none())?;
     trace(goal(m), CLS_RABINOWITSCH.get(), |_| Ok(m!(lhs)))?;
     let one = crate::arith::comm_ring::ring_m::get_one(m)?;
     let h = crate::diseq::mk_diseq_proof(goal(m), a.clone(), b.clone())?;
@@ -1034,7 +1032,7 @@ pub fn diseq_zero_to_eq(m: &mut RingM<'_>, a: Expr, b: Expr) -> Res<()> {
     let a_inv = pre(goal(m), Expr::app(inv_fn, a.clone()))?;
     let mul_fn = slean_sym::arith::functions::get_mul_fn(&mut super::arith_insts::RingArith(m))?;
     let lhs = pre(goal(m), Expr::app(Expr::app(mul_fn, a.clone()), a_inv))?;
-    grind_internalize(goal(m), lhs.clone(), generation, LOption::none())?;
+    crate::internalize::internalize_impl(goal(m), lhs.clone(), generation, LOption::none())?;
     trace(goal(m), CLS_RABINOWITSCH.get(), |_| Ok(m!(lhs)))?;
     let one = crate::arith::comm_ring::ring_m::get_one(m)?;
     let h = crate::diseq::mk_diseq_proof(goal(m), a.clone(), b)?;

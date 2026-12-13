@@ -100,7 +100,7 @@ pub fn add_sub_goal_as_vc(v: &mut DoVCGenM<'_>, goal: &MVarId) -> MetaResult<()>
     // Here we make `mvar` a synthetic opaque goal upon discharge failure.
     calls::set_kind(v.inner_mut(), goal, MetavarKind::SyntheticOpaque);
     let env = v.inner_mut().env();
-    if lean_calls::lean::elab::tactic::r#do::attr::is_spec_invariant_type(env, &ty) {
+    if crate::do_::attr::exports::is_spec_invariant_type(env, &ty) {
         v.state().update(|s| {
             let invs = s.invariants().clone().push(goal.clone());
             s.with_invariants(invs)
@@ -217,8 +217,7 @@ fn reduce_proj_beta_go(
         }
         ExprView::Const { decl_name, .. } => {
             let env = m.env();
-            let s =
-                lean_calls::lean::proj_fns::get_projection_structure_name_q(env, decl_name.clone());
+            let s = slean_core::proj_fns::get_projection_structure_name_q(env, decl_name.clone());
             match s.get() {
                 // only reduce fst and snd for now
                 Some(n) if crate::util::name_eq(n, PROD.get()) => {
@@ -384,7 +383,7 @@ pub fn mk_spec_context(
     use lean_types::lean::elab::tactic::simp::MkSimpContextResultApi;
     use lean_types::lean_std::tactic::r#do::syntax::{Config, ConfigApi};
     use slean_tactic::runtime::TacticOps;
-    let config = lean_calls::lean::elab::tactic::r#do::vc_gen::basic::elab_config(
+    let config = crate::do_::vc_gen::basic::exports::elab_config(
         t,
         opt_config.clone(),
         Config::mk(

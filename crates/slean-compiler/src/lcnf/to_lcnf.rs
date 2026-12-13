@@ -316,7 +316,7 @@ fn with_expected_type<R>(
 fn infer_type(m: &mut ToLcnfM<'_>, e: &Expr) -> Res<Expr> {
     let e = e.clone();
     lift_meta(m, move |meta| {
-        lean_calls::lean::meta::basic::infer_type(meta, e.clone())
+        slean_meta::infer_type::exports::infer_type_imp(meta, e.clone())
     })
 }
 
@@ -798,7 +798,7 @@ pub fn mk_proof_over_app_go(
 /// definitions).
 pub fn mk_proof_over_app(m: &mut lean_types::monad::MetaM<'_>, e: Expr, n: Nat) -> Res<Expr> {
     use slean_meta::basic::MetaOps as _;
-    let mut ty = lean_calls::lean::meta::basic::infer_type(m, e.clone())?;
+    let mut ty = slean_meta::infer_type::exports::infer_type_imp(m, e.clone())?;
     let k = n.to_u64().unwrap_or(u64::MAX);
     if get_num_head_foralls(&ty) < k {
         let max = usize::try_from(k).unwrap_or(usize::MAX);
@@ -2679,10 +2679,10 @@ pub fn visit_no_confusion(m: &mut ToLcnfM<'_>, e: Expr) -> Res<Arg> {
                 NoConfusionInfoView::Regular { lhs, rhs, .. } => {
                     let (lhs, rhs) = (at(&args, idx(lhs)), at(&args, idx(rhs)));
                     let lhs = lift_meta(m, move |meta| {
-                        lean_calls::lean::meta::basic::whnf(meta, lhs.clone())
+                        slean_meta::whnf::exports::whnf_imp(meta, lhs.clone())
                     })?;
                     let rhs = lift_meta(m, move |meta| {
-                        lean_calls::lean::meta::basic::whnf(meta, rhs.clone())
+                        slean_meta::whnf::exports::whnf_imp(meta, rhs.clone())
                     })?;
                     let lhs = lift_meta(m, move |meta| {
                         slean_meta::whnf::exports::to_ctor_if_lit(meta, lhs.clone())

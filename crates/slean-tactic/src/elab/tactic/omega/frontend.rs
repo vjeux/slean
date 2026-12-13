@@ -2042,7 +2042,7 @@ pub fn eval_omega(
             })())
         },
     );
-    lean_calls::lean::elab::tactic::basic::or_else::<Obj>(t, first.into_obj(), second.into_obj())?;
+    crate::elab::tactic::basic::exports::or_else(t, first.into_obj(), second.into_obj())?;
     Ok(())
 }
 

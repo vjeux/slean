@@ -523,13 +523,13 @@ pub fn instantiate_lctx_mvars(
                         full_name,
                     );
                 } else {
-                    out = lean_calls::lean::local_context::mk_local_decl(
+                    out = slean_data::vocab::local_context::mk_local_decl(
                         out,
                         fvar_id.clone(),
                         user_name.clone(),
                         ty,
-                        bi as u8,
-                        kind as u8,
+                        lean_types::lean::expr::BinderInfo::from_repr(bi as u8),
+                        lean_types::lean::local_context::LocalDeclKind::from_repr(kind as u8),
                     );
                 }
             }

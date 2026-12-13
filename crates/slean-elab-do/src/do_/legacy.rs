@@ -787,9 +787,9 @@ pub fn concat_with(m: &mut ToCodeBlockM<'_>, c: CodeBlock, do_elems: List<Syntax
     let Some(next_do_elem) = do_elems.iter().next().cloned() else {
         return Ok(c);
     };
-    let k = lean_calls::lean::elab::r#do::legacy::do_seq_to_code(m, do_elems)?;
+    let k = crate::do_::legacy::do_seq_to_code(m, do_elems)?;
     let r = next_do_elem;
-    lean_calls::lean::elab::r#do::legacy::concat(m.inner_mut(), c, &r, LOption::none(), k)
+    crate::do_::legacy::concat(m.inner_mut(), c, &r, LOption::none(), k)
 }
 
 /// `ToCodeBlock.doIfToCode doIf doElems`.
@@ -799,15 +799,11 @@ pub fn do_if_to_code(
     do_elems: List<Syntax>,
 ) -> R<CodeBlock> {
     let view = mk_do_if_view(do_if);
-    let then_branch = lean_calls::lean::elab::r#do::legacy::do_seq_to_code(
-        m,
-        get_do_seq_elems(view.then_branch().clone()),
-    )?;
-    let else_branch = lean_calls::lean::elab::r#do::legacy::do_seq_to_code(
-        m,
-        get_do_seq_elems(view.else_branch().clone()),
-    )?;
-    let ite = lean_calls::lean::elab::r#do::legacy::r_do_mk_ite(
+    let then_branch =
+        crate::do_::legacy::do_seq_to_code(m, get_do_seq_elems(view.then_branch().clone()))?;
+    let else_branch =
+        crate::do_::legacy::do_seq_to_code(m, get_do_seq_elems(view.else_branch().clone()))?;
+    let ite = crate::do_::legacy::mk_ite(
         m.inner_mut(),
         view.r#ref().clone(),
         view.opt_ident().clone(),
@@ -828,10 +824,9 @@ pub fn do_unless_to_code(
     tcb_with_ref(m, do_unless, |m| {
         let cond = arg(&du, 1);
         let do_seq = arg(&du, 3);
-        let body =
-            lean_calls::lean::elab::r#do::legacy::do_seq_to_code(m, get_do_seq_elems(do_seq))?;
+        let body = crate::do_::legacy::do_seq_to_code(m, get_do_seq_elems(do_seq))?;
         let unless_code = CodeBlock::from_obj(tcb_lift_macro(m, move |ctx, st| {
-            lean_calls::lean::elab::r#do::legacy::mk_unless(cond.clone(), &body, ctx, st).into_obj()
+            crate::do_::legacy::mk_unless(cond.clone(), &body, ctx, st).into_obj()
         })?);
         concat_with(m, unless_code, do_elems)
     })
@@ -862,16 +857,15 @@ pub fn do_match_to_code(
     for match_alt in match_alts {
         let patterns = arg(&arg(&match_alt, 1), 0);
         let pats = lean_calls::init::meta::defs::get_sep_args(&patterns);
-        let vars =
-            lean_calls::lean::elab::r#do::legacy::get_patterns_vars_ex(m.inner_mut(), &pats)?;
+        let vars = crate::do_::legacy::get_patterns_vars_ex(m.inner_mut(), &pats)?;
         tcb_with_ref(m, &patterns, |m| check_not_shadowing_mutable(m, &vars))?;
         let rhs = arg(&match_alt, 3);
-        let rhs = lean_calls::lean::elab::r#do::legacy::do_seq_to_code(m, get_do_seq_elems(rhs))?;
+        let rhs = crate::do_::legacy::do_seq_to_code(m, get_do_seq_elems(rhs))?;
         alts.push(lean_types::lean::elab::r#do::legacy::Alt::<CodeBlock>::mk(
             match_alt, vars, patterns, rhs,
         ));
     }
-    let match_code = lean_calls::lean::elab::r#do::legacy::mk_match(
+    let match_code = crate::do_::legacy::mk_match(
         m.inner_mut(),
         r,
         gen_param,
@@ -891,10 +885,7 @@ pub fn to_code_block_run(
 ) -> R<CodeBlock> {
     let ctx = ToCodeBlockContext::mk(do_stx.clone(), mm, return_type, VarSet::empty(), false);
     let mut t = lean_obj::monad::ReaderLayer::new(&ctx, lean_obj::monad::MonadHandle::reborrow(m));
-    lean_calls::lean::elab::r#do::legacy::do_seq_to_code(
-        &mut t,
-        get_do_seq_elems(get_do_seq(&do_stx)),
-    )
+    crate::do_::legacy::do_seq_to_code(&mut t, get_do_seq_elems(get_do_seq(&do_stx)))
 }
 
 static ELAB_DO: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Elab", "do"]));
@@ -988,7 +979,7 @@ pub fn extend_updated_vars_aux_update(m: &mut TermM<'_>, ws: &VarSet, c: Code) -
                 .any(|alt| alt.vars().iter().any(|x| ws_has(ws, x)))
             {
                 // If a pattern variable is shadowing a variable in ws, we `pullExitPoints`
-                return lean_calls::lean::elab::r#do::legacy::pull_exit_points(m, c.clone());
+                return crate::do_::legacy::pull_exit_points(m, c.clone());
             }
             let (r, g, ds, t) = (
                 r#ref.clone(),
@@ -1017,7 +1008,7 @@ pub fn extend_updated_vars_aux_update(m: &mut TermM<'_>, ws: &VarSet, c: Code) -
                     .iter()
                     .any(|x| ws_has(ws, x))
             }) {
-                return lean_calls::lean::elab::r#do::legacy::pull_exit_points(m, c.clone());
+                return crate::do_::legacy::pull_exit_points(m, c.clone());
             }
             let (r, d, e) = (r#ref.clone(), discr.clone(), else_branch.clone());
             let alts: Vec<AltExpr<Code>> = alts.iter().cloned().collect();
@@ -1041,7 +1032,7 @@ pub fn extend_updated_vars_aux_update(m: &mut TermM<'_>, ws: &VarSet, c: Code) -
                 if ws_has(ws, h) {
                     // if the `h` at `if h : c then t else e` shadows a variable in `ws`, we
                     // `pullExitPoints`
-                    return lean_calls::lean::elab::r#do::legacy::pull_exit_points(m, c.clone());
+                    return crate::do_::legacy::pull_exit_points(m, c.clone());
                 }
             }
             let (r, h, o, cnd, t, e) = (
@@ -1067,7 +1058,7 @@ pub fn extend_updated_vars_aux_update(m: &mut TermM<'_>, ws: &VarSet, c: Code) -
         CodeView::Decl { xs, do_elem, k } => {
             if xs.iter().any(|x| ws_has(ws, x)) {
                 // One the declared variables is shadowing a variable in `ws`
-                return lean_calls::lean::elab::r#do::legacy::pull_exit_points(m, c.clone());
+                return crate::do_::legacy::pull_exit_points(m, c.clone());
             }
             let (xs, stx, k) = (xs.clone(), do_elem.clone(), k.clone());
             Ok(Code::decl(
@@ -1430,7 +1421,7 @@ pub fn do_return_to_code(
         let arg_opt = arg(&dr, 1);
         let a = if lean_calls::init::meta::defs::is_none(&arg_opt) {
             Syntax::from_obj(tcb_lift_macro(m, |c, st| {
-                lean_calls::lean::elab::r#do::legacy::mk_unit(c, st).into_obj()
+                crate::do_::legacy::mk_unit(c, st).into_obj()
             })?)
         } else {
             arg(&arg_opt, 0)
@@ -1464,7 +1455,7 @@ pub fn do_match_expr_to_code(
         let fun_name = arg(&pat, 1);
         let pvars = lean_calls::init::prelude::get_args(&arg(&pat, 2));
         let rhs = arg(&alt, 3);
-        let rhs = lean_calls::lean::elab::r#do::legacy::do_seq_to_code(m, get_do_seq_elems(rhs))?;
+        let rhs = crate::do_::legacy::do_seq_to_code(m, get_do_seq_elems(rhs))?;
         new_alts.push(AltExpr::<CodeBlock>::mk(
             r.clone(),
             LOption::from_option(var_q),
@@ -1474,8 +1465,7 @@ pub fn do_match_expr_to_code(
         ));
     }
     let else_seq = arg(&arg(&arg(&do_match_expr, 4), 1), 3);
-    let else_branch =
-        lean_calls::lean::elab::r#do::legacy::do_seq_to_code(m, get_do_seq_elems(else_seq))?;
+    let else_branch = crate::do_::legacy::do_seq_to_code(m, get_do_seq_elems(else_seq))?;
     let match_code = mk_match_expr(m.inner_mut(), r, meta, discr, larray(new_alts), else_branch)?;
     concat_with(m, match_code, do_elems)
 }
@@ -1515,7 +1505,7 @@ pub fn do_seq_to_code(m: &mut ToCodeBlockM<'_>, do_elems: List<Syntax>) -> R<Cod
     let elems: Vec<Syntax> = do_elems.iter().cloned().collect();
     let Some((do_elem, rest)) = elems.split_first() else {
         return Ok(CodeBlock::from_obj(tcb_lift_macro(m, |c, st| {
-            lean_calls::lean::elab::r#do::legacy::mk_pure_unit_action(c, st).into_obj()
+            crate::do_::legacy::mk_pure_unit_action(c, st).into_obj()
         })?));
     };
     let do_elem = do_elem.clone();

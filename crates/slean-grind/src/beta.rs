@@ -6,7 +6,6 @@
 
 use crate::handles::{Res, get_enode, grind, meta, trace_goal};
 use crate::meta_calls::mk_eq;
-use lean_calls::lean::meta::tactic::grind::types::mk_eq_proof;
 use lean_obj::{LArray, Nat};
 use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::lean::meta::tactic::grind::types::{EMatchDiagSource, ENode, SplitSource};
@@ -108,7 +107,7 @@ pub fn propagate_beta_eqs(
         }
         let lhs = args.iter().cloned().fold(f.clone(), Expr::app);
         if crate::goal_types::has_same_type(meta(g), f.clone(), lam.clone())? {
-            let mut h = mk_eq_proof(g, f.clone(), lam.clone())?;
+            let mut h = crate::proof::mk_eq_proof(g, f.clone(), lam.clone())?;
             for arg in args.iter() {
                 h = slean_meta::app_builder::exports::mk_congr_fun(meta(g), h, arg.clone())?;
             }

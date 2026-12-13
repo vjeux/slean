@@ -135,10 +135,10 @@ pub fn copy_private_unfold_theorem(m: &mut MetaM<'_>, decl_name: Name) -> Res<Op
                     lean_obj::LString::new("Error: index out of bounds"),
                 ),
             };
-            let unfold_name = lean_calls::lean::private_name::mk_private_name_core(
+            let unfold_name = slean_core::private_name::mk_private_name_core(
                 module,
                 Name::str(
-                    lean_calls::lean::private_name::private_to_user_name(decl_name.clone()),
+                    slean_core::private_name::private_to_user_name(decl_name.clone()),
                     lean_obj::LString::new("eq_def"),
                 ),
             );

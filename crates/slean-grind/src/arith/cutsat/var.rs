@@ -11,8 +11,6 @@ use super::util::{CUTSAT_EXT, at, elim_eqs, get, idx, modify, var_map, vars};
 use crate::handles::{Res, instantiate_mvars, meta, report_issue, trace};
 use crate::meta_calls::infer_type;
 use crate::meta_calls::is_def_eq;
-use lean_calls::lean::meta::tactic::grind::arith::cutsat::var::propagate_nonlinear_term;
-use lean_calls::lean::meta::tactic::grind::types::grind_internalize;
 use lean_containers::{PersistentArrayExt, PersistentHashMapExt};
 use lean_obj::{Int, LArray, Nat, Value};
 use lean_types::init::data::int::linear::Poly;
@@ -89,7 +87,7 @@ type NonlinearOccs = PersistentHashMap<Nat, List<Nat>>;
 fn register_nonlinear_occ(g: &mut GoalM<'_>, arg: Expr, x: &Nat) -> Res<()> {
     let y = mk_var(g, arg)?;
     if at(elim_eqs(&get(g)?), idx(&y)).get().is_some()
-        && propagate_nonlinear_term(g, y.clone(), x.clone())?
+        && crate::arith::cutsat::eq_cnstr::propagate_nonlinear_term(g, y.clone(), x.clone())?
     {
         return Ok(());
     }
@@ -137,7 +135,7 @@ fn register_nonlinear_occs_at(g: &mut GoalM<'_>, e: &Expr, x: &Nat) -> Res<()> {
         {
             let b2 = mk_nat_var(g, b.clone())?.fst().clone();
             let generation = crate::goal_types::get_generation(g, b)?;
-            grind_internalize(g, b2.clone(), generation, LOption::none())?;
+            crate::internalize::internalize_impl(g, b2.clone(), generation, LOption::none())?;
             register_nonlinear_occ(g, b2, x)?;
         }
     }

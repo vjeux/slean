@@ -2,7 +2,6 @@
 //! and each command, and running elaboration monads on it.
 
 use lean_calls::init::prelude as prelude_calls;
-use lean_calls::lean::elab::command as command_calls;
 use lean_calls::lean::parser::module as module_calls;
 use lean_containers::persistent_array::PersistentArrayExt;
 use lean_obj::monad::LeanRef;
@@ -140,7 +139,7 @@ pub fn snapshot_run_term_elab_m(
     let c = lean_obj::Shared::new(c);
     let lifted =
         crate::support::closure_monadic_fn::<lean_types::monad::CommandFamily>(0, move |m, _| {
-            command_calls::lift_term_elab_m::<Obj>(m, c.get().clone()).map_err(Value::into_obj)
+            slean_elab::command::lift_term_elab_m(m, c.get().clone()).map_err(Value::into_obj)
         });
     snapshot_run_command_elab_m(snap, doc, lifted.into_obj())
 }

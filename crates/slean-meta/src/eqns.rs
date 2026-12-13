@@ -66,7 +66,7 @@ pub fn decl_from_eq_like_name(env: &Environment, name: &Name) -> Option<(Name, S
     let env_ne = slean_env::environment::set_exporting(env.clone(), false);
     for p in [
         pre.clone(),
-        lc::private_name::private_to_user_name(pre.clone()),
+        slean_core::private_name::private_to_user_name(pre.clone()),
     ] {
         if slean_env::environment::is_safe_definition(env_ne.clone(), p.clone())
             && !lc::meta::r#match::matcher_info::is_matcher_core(env.clone(), p.clone())
@@ -84,7 +84,7 @@ pub fn mk_eq_like_name_for(env: &Environment, decl_name: &Name, suffix: &str) ->
     if is_exposed {
         name
     } else {
-        lc::modifiers::mk_private_name(env, name)
+        slean_core::modifiers::mk_private_name(env, name)
     }
 }
 

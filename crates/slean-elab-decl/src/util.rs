@@ -372,11 +372,11 @@ pub(crate) fn set_reducibility_status(
     status: u8,
 ) {
     slean_meta::imports::meta_modify_env(m, |env| {
-        lean_calls::lean::reducibility_attrs::set_reducibility_status_core(
+        slean_env::reducibility_attrs::set_reducibility_status_core(
             env,
             decl_name,
-            status,
-            lean_types::lean::attributes::AttributeKind::Global as u8,
+            lean_types::lean::reducibility_attrs::ReducibilityStatus::from_repr(status),
+            lean_types::lean::attributes::AttributeKind::Global,
             Name::anonymous(),
         )
     });

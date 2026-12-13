@@ -346,10 +346,8 @@ pub fn rw_matcher(m: &mut MetaM<'_>, alt_idx: usize, e: &Expr) -> R<SimpResult> 
         return Ok(result(e.clone(), None));
     }
     let matcher_decl_name = const_name(get_app_fn(e)).expect("constName!").clone();
-    let eqns = lean_calls::lean::meta::r#match::match_eqs_ext::gen_match_congr_eqns(
-        m,
-        matcher_decl_name.clone(),
-    )?;
+    let eqns =
+        crate::match_::match_eqs::exports::gen_match_congr_eqns_impl(m, matcher_decl_name.clone())?;
     if alt_idx >= eqns.len() {
         let n = eqns.len();
         trace(m, MATCH_DEBUG.get(), || {

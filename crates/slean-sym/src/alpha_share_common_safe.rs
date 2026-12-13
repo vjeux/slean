@@ -6,7 +6,6 @@
 //! lean-calls; its C entries are generated (`ports.txt`, `gen/exports.rs`).
 
 use crate::expr_ptr::{hash_ptr_expr, is_same_expr};
-use lean_calls::lean::proj_fns::environment_is_projection_fn;
 use lean_containers::{HashMapExt, Key, PersistentHashSetExt};
 use lean_obj::{HashEq, Nat, Value};
 use lean_types::init::prelude::{Name, Result as EResult};
@@ -195,7 +194,7 @@ pub fn is_unfold_reducible_candidate_ref(env: &LeanEnvironment, decl_name: &Name
         == lean_types::lean::reducibility_attrs::ReducibilityStatus::Reducible
         && !is_grind_gadget(decl_name)
         // `Environment.isProjectionFn` has no hand port: the generated original, called owned
-        && !environment_is_projection_fn(env.clone(), decl_name.clone())
+        && !slean_core::proj_fns::is_projection_fn(env.clone(), decl_name.clone())
 }
 
 /// `isReducible ctx declName` (private).

@@ -182,8 +182,7 @@ pub fn reduce_proj_of_ctor(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Expr> {
     let ExprView::Const { decl_name: fn_, .. } = get_app_fn(e).view() else {
         return Ok(e.clone());
     };
-    let info =
-        lean_calls::lean::proj_fns::environment_get_projection_fn_info_q(m.env(), fn_.clone());
+    let info = slean_core::proj_fns::get_projection_fn_info_q(m.env(), fn_.clone());
     let Some(info) = info.get() else {
         return Ok(e.clone());
     };
@@ -806,7 +805,7 @@ fn split_rule_body(
                 .iter()
                 .map(|x| slean_data::vocab::expr3::eta(x.clone()))
                 .collect();
-            lean_calls::lean::meta::r#match::matcher_app::basic::to_expr(
+            slean_meta_match::match_::matcher_app::basic::exports::to_expr(
                 matcher_app.clone().with_alts(LArray::from_vec(alts)),
             )
         }
@@ -985,7 +984,7 @@ fn split_alt(
         );
     };
     let alt_params: Vec<Expr> =
-        lean_calls::lean::meta::r#match::matcher_app::transform::all(alt_fvars)
+        slean_meta_match::match_::matcher_app::transform::exports::all(alt_fvars)
             .iter()
             .cloned()
             .collect();

@@ -5,7 +5,6 @@
 //! compiled original under `SLEAN_RUST=none`, the generated entry otherwise). The test compares the
 //! two. No `unsafe`: the entries are `export!`'s generated glue. spec 022 FR10.
 
-use lean_calls::lean::pretty_printer::delaborator::sub_expr as orig;
 use lean_obj::{Nat, Obj};
 use lean_types::init::control::basic::MonadControlT;
 use lean_types::init::prelude::{
@@ -62,19 +61,19 @@ lean_obj::export! {
 
 /// `descend` through its generic symbol.
 pub fn descend_orig(wr: Wr, child: Expr, idx: Nat, x: Obj) -> Obj {
-    orig::descend::<Obj>(wr, child, idx, x)
+    crate::sub_expr_generic::entries::descend(wr, child, idx, x)
 }
 /// `withAppFn` through its generic symbol.
 pub fn with_app_fn_orig(monad: M, reader: Rd, wr: Wr, x: Obj) -> Obj {
-    orig::with_app_fn::<Obj>(monad, reader, wr, x)
+    crate::sub_expr_generic::entries::with_app_fn(monad, reader, wr, x)
 }
 /// `withAppArg` through its generic symbol.
 pub fn with_app_arg_orig(monad: M, reader: Rd, wr: Wr, x: Obj) -> Obj {
-    orig::with_app_arg::<Obj>(monad, reader, wr, x)
+    crate::sub_expr_generic::entries::with_app_arg(monad, reader, wr, x)
 }
 /// `withType` through its generic symbol.
 pub fn with_type_orig(monad: M, reader: Rd, wr: Wr, lift: MonadLiftT<Obj, Obj>, x: Obj) -> Obj {
-    orig::with_type::<Obj>(monad, reader, wr, lift, x)
+    crate::sub_expr_generic::entries::with_type(monad, reader, wr, lift, x)
 }
 /// `withAppFnArgs` through its generic symbol.
 pub fn with_app_fn_args_orig(monad: M, reader: Rd, wr: Wr, xf: Obj, xa: Obj) -> Obj {
@@ -89,15 +88,15 @@ pub fn with_bounded_app_fn_args_orig(
     xf: Obj,
     xa: Obj,
 ) -> Obj {
-    orig::with_bounded_app_fn_args::<Obj>(monad, reader, wr, max_args, xf, xa)
+    crate::sub_expr_generic::entries::with_bounded_app_fn_args(monad, reader, wr, max_args, xf, xa)
 }
 /// `withBoundedAppFn` through its generic symbol.
 pub fn with_bounded_app_fn_orig(monad: M, reader: Rd, wr: Wr, max_args: Nat, xf: Obj) -> Obj {
-    orig::with_bounded_app_fn::<Obj>(monad, reader, wr, max_args, xf)
+    crate::sub_expr_generic::entries::with_bounded_app_fn(monad, reader, wr, max_args, xf)
 }
 /// `withBindingDomain` through its generic symbol.
 pub fn with_binding_domain_orig(monad: M, reader: Rd, wr: Wr, x: Obj) -> Obj {
-    orig::with_binding_domain::<Obj>(monad, reader, wr, x)
+    crate::sub_expr_generic::entries::with_binding_domain(monad, reader, wr, x)
 }
 /// `withBindingBody'` through its generic symbol.
 pub fn with_binding_body_prime_orig(
@@ -109,11 +108,11 @@ pub fn with_binding_body_prime_orig(
     v: Obj,
     x: Obj,
 ) -> Obj {
-    orig::with_binding_body_prime::<Obj>(monad, reader, wr, control, n, v, x)
+    crate::sub_expr_generic::entries::with_binding_body_prime(monad, reader, wr, control, n, v, x)
 }
 /// `withBindingBody` through its generic symbol.
 pub fn with_binding_body_orig(monad: M, reader: Rd, wr: Wr, control: Ctl, n: Name, x: Obj) -> Obj {
-    orig::with_binding_body::<Obj>(monad, reader, wr, control, n, x)
+    crate::sub_expr_generic::entries::with_binding_body(monad, reader, wr, control, n, x)
 }
 /// `withProj` through its generic symbol.
 pub fn with_proj_orig(inhabited: Inhabited<Obj>, monad: M, reader: Rd, wr: Wr, x: Obj) -> Obj {
@@ -152,15 +151,15 @@ pub fn with_let_body_orig(
     control: Ctl,
     x: Obj,
 ) -> Obj {
-    orig::with_let_body::<Obj, Obj>(inhabited, monad, reader, wr, control, x)
+    crate::sub_expr_generic::entries::with_let_body(inhabited, monad, reader, wr, control, x)
 }
 /// `withNaryFn` through its generic symbol.
 pub fn with_nary_fn_orig(monad: M, reader: Rd, wr: Wr, x: Obj) -> Obj {
-    orig::with_nary_fn::<Obj>(monad, reader, wr, x)
+    crate::sub_expr_generic::entries::with_nary_fn(monad, reader, wr, x)
 }
 /// `withNaryArg` through its generic symbol.
 pub fn with_nary_arg_orig(monad: M, reader: Rd, wr: Wr, arg_idx: Nat, x: Obj) -> Obj {
-    orig::with_nary_arg::<Obj>(monad, reader, wr, arg_idx, x)
+    crate::sub_expr_generic::entries::with_nary_arg(monad, reader, wr, arg_idx, x)
 }
 /// `nextExtraPos` through its generic symbol.
 pub fn next_extra_pos_orig(monad: M, state: MonadStateOf<Obj>) -> Obj {

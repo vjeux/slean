@@ -11,7 +11,6 @@ use crate::anchor::{anchor_ref_matches, split_info_get_anchor};
 use crate::handles::{Res, config, grind, meta, report_issue, trace_goal};
 use crate::meta_calls::infer_type;
 use crate::util::{is_dite, is_ite};
-use lean_calls::lean::meta::r#match::matcher_info::{is_matcher_app_core_q, num_alts};
 use lean_calls::lean::meta::tactic::grind::types::{is_eq_false, is_eq_true};
 use lean_containers::HashMapExt;
 use lean_obj::{Nat, Value};
@@ -167,8 +166,14 @@ fn check_default_split_status(g: &mut GoalM<'_>, e: &Expr) -> Res<SplitStatus> {
         return Ok(SplitStatus::resolved());
     }
     let env = slean_core::rt::core_m::CoreOps::env(crate::handles::core(g));
-    if let Some(info) = is_matcher_app_core_q(env, e).get() {
-        return Ok(SplitStatus::ready(num_alts(info), false, false));
+    if let Some(info) =
+        slean_meta_match::match_::matcher_info::exports::is_matcher_app_core_q(env, e).get()
+    {
+        return Ok(SplitStatus::ready(
+            slean_meta_match::match_::matcher_info::exports::num_alts(info),
+            false,
+            false,
+        ));
     }
     let f = app_fn(e);
     if let ExprView::Const { decl_name, .. } = f.view()

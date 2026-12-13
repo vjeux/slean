@@ -551,7 +551,7 @@ pub fn descend<T>(
 /// `withType x`: `x` on the type of the current subexpression, at its phantom type position.
 pub fn with_type<T>(m: &mut DelabM<'_>, x: impl FnOnce(&mut DelabM<'_>) -> R<T>) -> R<T> {
     let e = get_expr(m);
-    let ty = lean_calls::lean::meta::basic::infer_type(m.inner_mut(), e)?;
+    let ty = slean_meta::infer_type::exports::infer_type_imp(m.inner_mut(), e)?;
     descend(m, ty, 3, x)
 }
 

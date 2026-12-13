@@ -279,7 +279,14 @@ pub(crate) fn local_decl_ctx(
     kind: u8,
 ) -> R<(MetaContext, Expr)> {
     binder_ctx(m, |m, k| {
-        lean_calls::lean::meta::basic::with_local_decl_imp::<Obj>(m, n, bi, ty, k, kind)
+        slean_meta::scoped::exports::with_local_decl_imp(
+            m,
+            n,
+            lean_types::lean::expr::BinderInfo::from_repr(bi),
+            ty,
+            k,
+            lean_types::lean::local_context::LocalDeclKind::from_repr(kind),
+        )
     })
 }
 
@@ -437,7 +444,6 @@ pub(crate) fn with_options<T>(
     f: impl FnOnce(lean_types::lean::data::options::Options) -> lean_types::lean::data::options::Options,
     x: impl FnOnce(&mut TermM<'_>) -> T,
 ) -> T {
-    use lean_types::lean::core_m::ContextApi as CoreContextApi;
     use slean_core::rt::CoreOps;
     let recording = lean_types::compat::core_ctx_is_recording_deps(m.inner().inner().ctx());
     let f: Box<

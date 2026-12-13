@@ -1122,11 +1122,13 @@ fn elab_declaration_body(
             )
             .map(drop)
         } else {
-            lean_calls::lean::elab::command::command_throw_error(
+            crate::command::throw_error_spec(
                 m,
-                slean_data::vocab::message_format::string_to_message_data_port(
-                    lean_obj::LString::new("unexpected declaration"),
-                ),
+                ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(
+                    slean_data::vocab::message_format::string_to_message_data_port(
+                        lean_obj::LString::new("unexpected declaration"),
+                    ),
+                )),
             )
             .map(drop)
         };
@@ -1205,7 +1207,7 @@ pub fn elab_attr(
                 .map_err(|e| e.into_obj())
         });
         crate::builtin_command::with_ref_cmd(m, &r, |m| {
-            lean_calls::lean::elab::command::lift_term_elab_m::<lean_obj::Obj>(m, k.into_obj())
+            crate::command::lift_term_elab_m(m, k.into_obj())
         })?;
     }
     Ok(())

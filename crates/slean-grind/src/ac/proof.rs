@@ -393,7 +393,7 @@ fn eq_cnstr_to_expr_proof_core(m: &mut ACProofM<'_>, c: &EqCnstr) -> Res<Expr> {
             let er = mk_expr_decl(m, &eb)?;
             let sl = mk_seq_decl(m, c.lhs())?;
             let sr = mk_seq_decl(m, c.rhs())?;
-            let p = lean_calls::lean::meta::tactic::grind::types::mk_eq_proof(goal(m), a, b)?;
+            let p = crate::proof::mk_eq_proof(goal(m), a, b)?;
             Ok(app_n(h, &[el, er, sl, sr, rfl_true(), p]))
         }
         EqCnstrProofView::Refl { s } => {

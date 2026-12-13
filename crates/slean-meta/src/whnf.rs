@@ -671,7 +671,7 @@ pub fn get_stuck_mvar_q(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<MVarId
                         }
                         let args = e.get_app_args();
                         let env = m.env();
-                        if let Some(proj_info) = lc::proj_fns::environment_get_projection_fn_info_q(
+                        if let Some(proj_info) = slean_core::proj_fns::get_projection_fn_info_q(
                             env.clone(),
                             f_name.clone(),
                         )
@@ -700,7 +700,7 @@ pub fn get_stuck_mvar_q(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<MVarId
                             }
                             Ok(None)
                         } else if let Some(aux) =
-                            lc::proj_fns::environment_get_aux_parent_projection_info_q(
+                            slean_core::proj_fns::get_aux_parent_projection_info_q(
                                 env,
                                 f_name.clone(),
                             )
@@ -1303,7 +1303,7 @@ fn su_go_match(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<Expr>> {
                 let Some(mvar_id) = get_stuck_mvar_q(m, &e2)? else {
                     return Ok(None);
                 };
-                if !lc::meta::basic::synth_pending(m, mvar_id)? {
+                if !crate::synth_instance::exports::synth_pending_imp(m, mvar_id)? {
                     return Ok(None);
                 }
             }
@@ -1892,7 +1892,7 @@ pub fn reduce_proj_of_q(
     let ExprView::Const { decl_name, .. } = e.get_app_fn().view() else {
         return Ok(None);
     };
-    match lc::proj_fns::get_projection_structure_name_q(m.env(), decl_name.clone()).get() {
+    match slean_core::proj_fns::get_projection_structure_name_q(m.env(), decl_name.clone()).get() {
         Some(s) if p(s) => unfold_definition_q(m, e, false),
         _ => Ok(None),
     }

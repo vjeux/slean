@@ -434,7 +434,7 @@ pub fn add_instance(
                 );
                 slean_core::rt::log::log_warning(m, msg)?;
             }
-        } else if lc::original_const_kind::was_originally_defn(m.env(), decl_name.clone()) {
+        } else if slean_core::original_const_kind::was_originally_defn(m.env(), decl_name.clone()) {
             let msg = m!(
                 "instance `",
                 slean_core::rt::message::of_name(decl_name),
@@ -443,7 +443,7 @@ pub fn add_instance(
             slean_core::rt::log::log_warning(m, msg)?;
         }
     }
-    let proj_info = lc::proj_fns::environment_get_projection_fn_info_q(m.env(), decl_name.clone());
+    let proj_info = slean_core::proj_fns::get_projection_fn_info_q(m.env(), decl_name.clone());
     let synth_order = compute_synth_order(m, &c, proj_info.get())?;
     let entry = InstanceEntry::mk(
         keys,
@@ -467,7 +467,13 @@ pub fn register_instance(
     // `setReducibilityStatus declName .instanceReducible`: `modifyEnv` with `.global` and no namespace.
     let n = decl_name.clone();
     crate::imports::meta_modify_env(m, |env| {
-        lc::reducibility_attrs::set_reducibility_status_core(env, n, 4, 0, Name::anonymous())
+        slean_env::reducibility_attrs::set_reducibility_status_core(
+            env,
+            n,
+            lean_types::lean::reducibility_attrs::ReducibilityStatus::from_repr(4),
+            lean_types::lean::attributes::AttributeKind::from_repr(0),
+            Name::anonymous(),
+        )
     });
     add_instance(m, decl_name, attr_kind, prio)
 }

@@ -672,10 +672,7 @@ macro_rules! pm_instance {
             for mv in mvars.iter() {
                 let id = crate::util::mvar_id_bang(mv);
                 let ty = get_type(m, &id)?;
-                if lean_calls::lean::elab::tactic::r#do::attr::is_spec_invariant_type(
-                    env.clone(),
-                    &ty,
-                ) {
+                if crate::do_::attr::exports::is_spec_invariant_type(env.clone(), &ty) {
                     calls::set_kind(m, &id, MetavarKind::SyntheticOpaque);
                 }
             }

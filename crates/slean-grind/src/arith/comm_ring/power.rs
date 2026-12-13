@@ -7,7 +7,6 @@
 
 use crate::handles::get_enode;
 use crate::handles::{Res, meta};
-use lean_calls::lean::meta::tactic::grind::types::{grind_internalize, mk_eq_proof, preprocess};
 use lean_calls::lean::meta::tactic::simp::types::get_proof as result_get_proof;
 use lean_types::Option as LOption;
 use lean_types::lean::expr::{Expr, ExprView};
@@ -79,9 +78,14 @@ pub fn propagate_power(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
                 let l = Expr::app(Expr::app(pw_fn.clone(), a.clone()), b1.clone());
                 let r = Expr::app(Expr::app(pw_fn, a.clone()), b22.clone());
                 let r = slean_meta::app_builder::exports::mk_mul(meta(g), l, r)?;
-                let r = preprocess(g, r)?;
+                let r = crate::simp::preprocess_impl(g, r)?;
                 let generation = crate::goal_types::get_generation(g, &e)?;
-                grind_internalize(g, r.expr().clone(), generation, LOption::none())?;
+                crate::internalize::internalize_impl(
+                    g,
+                    r.expr().clone(),
+                    generation,
+                    LOption::none(),
+                )?;
                 if let Some(h) = crate::arith::simproc::mk_semiring_thm(
                     meta(g),
                     POW_ADD_CONGR.get().clone(),
@@ -90,7 +94,7 @@ pub fn propagate_power(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
                 .get()
                 .cloned()
                 {
-                    let hb = mk_eq_proof(g, b.clone(), b2.clone())?;
+                    let hb = crate::proof::mk_eq_proof(g, b.clone(), b2.clone())?;
                     let hr = result_get_proof(meta(g), r.clone())?;
                     let h = [a.clone(), r.expr().clone(), b.clone(), b1, b22, hb, hr]
                         .into_iter()

@@ -490,7 +490,7 @@ impl Using {
     /// `mkInstanceCmd?`: the auxiliary definition added and compiled, then the instance command;
     /// `none` when no default value could be built.
     fn mk_instance_cmd_q(&self, t: &mut TermM<'_>) -> MetaResult<Option<Syntax>> {
-        let is_exporting = !lean_calls::lean::private_name::is_private_name(&self.ctor_name);
+        let is_exporting = !slean_core::private_name::is_private_name(&self.ctor_name);
         with_exporting_term(t, is_exporting, |t| self.mk_instance_cmd_q_body(t))
     }
 

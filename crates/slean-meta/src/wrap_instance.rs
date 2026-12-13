@@ -244,7 +244,13 @@ fn without_exporting<T>(
 fn set_reducibility_status(m: &mut MetaM<'_>, n: &Name, s: u8) {
     let n = n.clone();
     crate::imports::meta_modify_env(m, |env| {
-        lc::reducibility_attrs::set_reducibility_status_core(env, n, s, 0, Name::anonymous())
+        slean_env::reducibility_attrs::set_reducibility_status_core(
+            env,
+            n,
+            lean_types::lean::reducibility_attrs::ReducibilityStatus::from_repr(s),
+            lean_types::lean::attributes::AttributeKind::from_repr(0),
+            Name::anonymous(),
+        )
     });
 }
 

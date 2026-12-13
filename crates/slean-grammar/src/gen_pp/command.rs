@@ -11815,7 +11815,7 @@ fn pp_c653(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     {
         {
             {
-                lean_calls::lean::parser::r#do::left_arrow_formatter(m).map(drop)?;
+                crate::gen_pp::r_do::term_left_arrow_formatter(m).map(drop)?;
                 crate::gen_pp::extra::lean_pp_space_formatter(m).map(drop)
             }?;
             crate::gen_pp::term_basic::term_type_spec_formatter(m).map(drop)
@@ -11838,7 +11838,7 @@ fn pp_c655(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     {
         {
             {
-                lean_calls::lean::parser::r#do::do_seq_formatter(m).map(drop)?;
+                crate::gen_pp::r_do::term_do_seq_formatter(m).map(drop)?;
                 crate::gen_pp::extra::optional_formatter(m, PP_C654.get().clone()).map(drop)
             }?;
             command_initialize_keyword_formatter(m)
@@ -17380,7 +17380,7 @@ fn pp_c1097(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     {
         {
             {
-                lean_calls::lean::parser::r#do::left_arrow_parenthesizer(m).map(drop)?;
+                crate::gen_pp::r_do::term_left_arrow_parenthesizer(m).map(drop)?;
                 crate::gen_pp::extra::pp_space_parenthesizer(m).map(drop)
             }?;
             crate::gen_pp::term_basic::term_type_spec_parenthesizer(m).map(drop)
@@ -17403,7 +17403,7 @@ fn pp_c1099(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     {
         {
             {
-                lean_calls::lean::parser::r#do::do_seq_parenthesizer(m).map(drop)?;
+                crate::gen_pp::r_do::term_do_seq_parenthesizer(m).map(drop)?;
                 crate::gen_pp::extra::optional_parenthesizer(m, PP_C1098.get().clone()).map(drop)
             }?;
             command_initialize_keyword_parenthesizer(m)

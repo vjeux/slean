@@ -24,8 +24,11 @@ fn text(s: &str) -> MessageData {
 }
 
 fn throw_error<T>(m: &mut TermM<'_>, msg: &str) -> Result<T> {
-    lean_calls::lean::elab::term::term_elab_m::term_throw_error(m, text(msg))
-        .map(|_| unreachable!("throwError returns no value"))
+    crate::term::term_elab_m::throw_error_spec(
+        m,
+        ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(text(msg))),
+    )
+    .map(|_| unreachable!("throwError returns no value"))
 }
 
 fn name_beq(a: &Name, b: &Name) -> bool {
@@ -463,8 +466,11 @@ pub fn check_let_recs_to_lift_types(
             );
             let r = to_lift.r#ref().clone();
             return crate::term::term_elab_m::with_ref(m, &r, |m| {
-                lean_calls::lean::elab::term::term_elab_m::term_throw_error(m, msg)
-                    .map(|_| unreachable!("throwError returns no value"))
+                crate::term::term_elab_m::throw_error_spec(
+                    m,
+                    ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(msg)),
+                )
+                .map(|_| unreachable!("throwError returns no value"))
             });
         }
     }
@@ -2885,12 +2891,12 @@ fn elab_mutual_def_go_body(
                 // .global .anonymous`
                 let n = header.to_def_view_elab_header_data().decl_name().clone();
                 slean_meta::imports::meta_modify_env(m.inner_mut(), |env| {
-                    lean_calls::lean::reducibility_attrs::set_reducibility_status_core(
+                    slean_env::reducibility_attrs::set_reducibility_status_core(
                         env,
                         n,
-                        lean_types::lean::reducibility_attrs::ReducibilityStatus::InstanceReducible
-                            as u8,
-                        lean_types::lean::attributes::AttributeKind::Global as u8,
+                        lean_types::lean::reducibility_attrs::ReducibilityStatus::from_repr(lean_types::lean::reducibility_attrs::ReducibilityStatus::InstanceReducible
+                            as u8),
+                        lean_types::lean::attributes::AttributeKind::Global,
                         Name::anonymous(),
                     )
                 });

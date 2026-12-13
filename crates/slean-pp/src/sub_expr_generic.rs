@@ -322,14 +322,16 @@ fn with_binding_body_prime_o(
                 })
             },
         );
-        lean_calls::lean::meta::basic::with_local_decl::<Obj>(
+        slean_meta::generic::with_local_decl(
             lean_types::init::control::basic::MonadControlT::from_obj(c[2].clone()),
             Monad::from_obj(c[0].clone()),
             Name::from_obj(c[3].clone()),
-            slean_data::vocab::expr::binder_info(&e) as u8,
+            lean_types::lean::expr::BinderInfo::from_repr(
+                slean_data::vocab::expr::binder_info(&e) as u8
+            ),
             slean_data::vocab::expr::binding_domain_bang(&e),
             k.into_obj(),
-            0,
+            lean_types::lean::local_context::LocalDeclKind::from_repr(0),
         )
     })
 }
@@ -458,7 +460,7 @@ fn with_let_body_o(inhabited: Obj, monad: Obj, reader: Obj, wr: Obj, control: Ob
                         descend_o(c[0].clone(), b, Nat::small(2), c[2].clone())
                     },
                 );
-                lean_calls::lean::meta::basic::with_let_decl::<Obj>(
+                slean_meta::generic::with_let_decl(
                     lean_types::init::control::basic::MonadControlT::from_obj(c[2].clone()),
                     Monad::from_obj(c[0].clone()),
                     decl_name.clone(),
@@ -466,7 +468,7 @@ fn with_let_body_o(inhabited: Obj, monad: Obj, reader: Obj, wr: Obj, control: Ob
                     value.clone(),
                     k.into_obj(),
                     nondep,
-                    0,
+                    lean_types::lean::local_context::LocalDeclKind::from_repr(0),
                 )
             }
             _ => unreachable(

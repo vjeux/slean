@@ -18,7 +18,6 @@ use super::var::to_poly;
 use crate::handles::{Res, config, meta, report_issue, trace, with_inc_rec_depth};
 use lean_calls::init::data::int::linear as poly_ops;
 use lean_calls::lean::data::persistent_array::set as parray_set;
-use lean_calls::lean::meta::tactic::grind::arith::cutsat::util::eq_cnstr_assert;
 use lean_containers::PersistentArrayExt;
 use lean_obj::{Int, Nat, Value};
 use lean_types::List;
@@ -203,7 +202,7 @@ fn find_eq(g: &mut GoalM<'_>, c: &LeCnstr) -> Res<bool> {
         let pp = eq_pp(g, eq.clone())?;
         Ok(m!("new eq: ", pp))
     })?;
-    eq_cnstr_assert(g, eq)?;
+    crate::arith::cutsat::eq_cnstr::eq_assert(g, eq)?;
     Ok(true)
 }
 

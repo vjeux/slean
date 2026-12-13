@@ -5,7 +5,6 @@
 //! Safe code over lean-types handles and lean-containers, calling compiled Lean through
 //! lean-calls; its C entries are generated (`ports.txt`, `gen/exports.rs`).
 
-use lean_calls::lean::local_context::index as decl_index;
 use lean_containers::PersistentHashMapExt;
 use lean_obj::Value;
 use lean_types::Option as LOption;
@@ -29,7 +28,9 @@ fn max(m: &mut MetaM<'_>, a: LOption<FVarId>, b: LOption<FVarId>) -> Res<LOption
     let d1 = slean_meta::meta_basic::exports::fvar_id_get_decl(m, x.clone())?;
     let d2 = slean_meta::meta_basic::exports::fvar_id_get_decl(m, y.clone())?;
     Ok(
-        if slean_data::vocab::local_context::index(&d1) > decl_index(&d2) {
+        if slean_data::vocab::local_context::index(&d1)
+            > slean_data::vocab::local_context::index(&d2)
+        {
             a
         } else {
             b

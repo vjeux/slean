@@ -1004,7 +1004,7 @@ pub fn push_type_into_reassignment(
             m,
             elab.into_obj(),
         )?;
-        let ty = lean_calls::lean::meta::basic::infer_type(m.inner_mut(), e)?;
+        let ty = slean_meta::infer_type::exports::infer_type_imp(m.inner_mut(), e)?;
         let pat_type =
             Syntax::from_obj(slean_elab::term::term_elab_m::expr_to_syntax(m, ty)?.into_obj());
         let q = Q::of_core(m.inner().inner().ctx());

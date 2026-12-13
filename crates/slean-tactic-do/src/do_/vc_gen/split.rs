@@ -63,7 +63,7 @@ pub fn alt_infos(info: &SplitInfo) -> Vec<(usize, Expr)> {
         SplitInfoView::Dite { e } => vec![(1, arg(e, 3)), (1, arg(e, 4))],
         SplitInfoView::Cond { e } => vec![(0, arg(e, 2)), (0, arg(e, 3))],
         SplitInfoView::Matcher { matcher_app } => {
-            let nums = lean_calls::lean::meta::r#match::matcher_app::basic::alt_num_params(
+            let nums = slean_meta_match::match_::matcher_app::basic::exports::alt_num_params(
                 matcher_app.clone(),
             );
             let alts = matcher_app.alts();
@@ -90,7 +90,7 @@ pub fn expr(info: &SplitInfo) -> Expr {
             e.clone()
         }
         SplitInfoView::Matcher { matcher_app } => {
-            lean_calls::lean::meta::r#match::matcher_app::basic::to_expr(matcher_app.clone())
+            slean_meta_match::match_::matcher_app::basic::exports::to_expr(matcher_app.clone())
         }
         _ => unreachable!(),
     }
@@ -164,7 +164,7 @@ pub fn rw_if_or_matcher(m: &mut MetaM<'_>, idx: &Nat, e: &Expr) -> MetaResult<Si
                 m!("Failed to find proof for if condition ", c),
             );
         };
-        lean_calls::lean::meta::r#match::rewrite::rw_if_with(m, Expr::fvar(fv), e.clone())
+        slean_meta_match::match_::rewrite::exports::rw_if_with(m, Expr::fvar(fv), e.clone())
     } else if is_app_of(e, COND.get()) {
         let c = arg(e, 1);
         let b = if is_zero {
@@ -184,9 +184,9 @@ pub fn rw_if_or_matcher(m: &mut MetaM<'_>, idx: &Nat, e: &Expr) -> MetaResult<Si
                 m!("Failed to find proof for cond condition ", h),
             );
         };
-        lean_calls::lean::meta::r#match::rewrite::rw_if_with(m, Expr::fvar(fv), e.clone())
+        slean_meta_match::match_::rewrite::exports::rw_if_with(m, Expr::fvar(fv), e.clone())
     } else {
-        lean_calls::lean::meta::r#match::rewrite::rw_matcher(m, idx.clone(), e.clone())
+        slean_meta_match::match_::rewrite::exports::rw_matcher(m, idx.clone(), e.clone())
     }
 }
 
@@ -416,7 +416,7 @@ pub fn with_abstract<R>(
                     let discrs = discrs.clone();
                     Box::new(move |m: &mut MetaM<'_>, prior: &[Expr]| {
                         let mut ty =
-                            lean_calls::lean::meta::basic::infer_type(m, discrs[i].clone())?;
+                            slean_meta::infer_type::exports::infer_type_imp(m, discrs[i].clone())?;
                         for j in 0..i {
                             if matches!(discrs[j].view(), ExprView::Fvar { .. }) {
                                 let p = prior

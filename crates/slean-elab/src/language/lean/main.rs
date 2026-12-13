@@ -579,7 +579,7 @@ pub fn process_do_elab(
             })();
             if let Err(ex) = r {
                 slean_version::if_else_ge_4_36!({
-                    let _ = lean_calls::lean::elab::command::log_exception_at_run_linters(m, ex);
+                    let _ = crate::command::log_exception_spec(m, ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(ex)));
                 } else {
                     let _ = crate::log::log_exception(m, &ex);
                 });

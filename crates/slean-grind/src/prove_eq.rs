@@ -14,9 +14,7 @@ use crate::meta_calls::get_level;
 use crate::meta_calls::infer_type;
 use lean_calls::init::meta::defs::append_index_after;
 use lean_calls::lean::meta::sym::sym_m::share_common;
-use lean_calls::lean::meta::tactic::grind::types::{
-    already_internalized, grind_internalize, mk_h_eq_proof,
-};
+use lean_calls::lean::meta::tactic::grind::types::already_internalized;
 use lean_containers::HashMapExt;
 use lean_obj::{LArray, Nat};
 use lean_types::lean::expr::{BinderInfo, Expr, ExprView};
@@ -41,7 +39,7 @@ fn ensure_internalized(g: &mut GoalM<'_>, e: Expr) -> Res<Expr> {
     }
     let e = meta(g).instantiate_mvars(e);
     let e = crate::simp::preprocess_light(g, e)?;
-    grind_internalize(g, e.clone(), Nat::small(0), LOption::none())?;
+    crate::internalize::internalize_impl(g, e.clone(), Nat::small(0), LOption::none())?;
     Ok(e)
 }
 
@@ -328,7 +326,7 @@ pub fn prove_eq_q(g: &mut GoalM<'_>, lhs: Expr, rhs: Expr, abstract_: bool) -> R
 pub fn prove_heq_q(g: &mut GoalM<'_>, lhs: Expr, rhs: Expr) -> Res<LOption<Expr>> {
     if crate::goal_types::already_internalized(g, &lhs)? && already_internalized(g, &rhs)? {
         if crate::goal_types::is_eqv(g, &lhs, &rhs)? {
-            return Ok(LOption::some(mk_h_eq_proof(g, lhs, rhs)?));
+            return Ok(LOption::some(crate::proof::mk_heq_proof(g, lhs, rhs)?));
         }
         return Ok(LOption::none());
     }
@@ -339,6 +337,6 @@ pub fn prove_heq_q(g: &mut GoalM<'_>, lhs: Expr, rhs: Expr) -> Res<LOption<Expr>
         if !crate::goal_types::is_eqv(g, &lhs, &rhs)? {
             return Ok(LOption::none());
         }
-        Ok(LOption::some(mk_h_eq_proof(g, lhs, rhs)?))
+        Ok(LOption::some(crate::proof::mk_heq_proof(g, lhs, rhs)?))
     })
 }

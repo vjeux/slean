@@ -969,7 +969,7 @@ pub fn mk_enum_of_nat_thm(m: &mut MetaM<'_>, decl_name: &Name) -> MetaResult<()>
             let mut cases_levels = vec![lean_types::lean::level::Level::zero()];
             cases_levels.extend(levels.iter().cloned());
             let cases_on = cnst(
-                &lean_calls::lean::aux_recursor::mk_cases_on_name(decl_name.clone()),
+                &slean_core::aux_recursor::mk_cases_on_name(decl_name.clone()),
                 &cases_levels,
             );
             let mut value = Expr::app(Expr::app(cases_on, motive), x.clone());

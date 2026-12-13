@@ -734,7 +734,7 @@ pub fn push_let_recs(
             );
             let t = to_lift.r#type().clone();
             m.with_ctx(&ctx, move |m| {
-                let s = lean_calls::lean::meta::basic::infer_type(m, t)?;
+                let s = slean_meta::infer_type::exports::infer_type_imp(m, t)?;
                 Ok(slean_data::vocab::expr::is_prop(&s))
             })
         };

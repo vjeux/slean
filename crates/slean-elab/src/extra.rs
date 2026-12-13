@@ -491,7 +491,7 @@ pub fn to_expr(m: &mut TermM<'_>, tree: Tree, expected_type_q: LOption<Expr>) ->
     let tree = apply_coe(m, tree, max_type.clone(), false)?;
     let result = to_expr_core(m, tree)?;
     if !r.has_unknown() {
-        let ty = lean_calls::lean::meta::basic::infer_type(m.inner_mut(), result.clone())?;
+        let ty = slean_meta::infer_type::exports::infer_type_imp(m.inner_mut(), result.clone())?;
         slean_meta::basic_misc::exports::is_def_eq_guarded(m.inner_mut(), ty, max_type)?;
     }
     let res2 = result.clone();
@@ -598,9 +598,11 @@ pub fn elab_default_or_nonempty(
 ) -> Result<Expr> {
     tem::try_postpone_if_none_or_mvar(m, expected_type_q.clone())?;
     let Some(expected_type) = expected_type_q.get().cloned() else {
-        return lean_calls::lean::elab::term::term_elab_m::term_throw_error(
+        return crate::term::term_elab_m::throw_error_spec(
             m,
-            text("invalid 'default_or_ofNonempty%', expected type is not known"),
+            ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(text(
+                "invalid 'default_or_ofNonempty%', expected type is not known",
+            ))),
         )
         .map(|_| unreachable!("throwError returns no value"));
     };
@@ -632,8 +634,11 @@ pub fn elab_default_or_nonempty(
                 "\n\nIf this type is defined using the 'structure' or 'inductive' command, you can try adding a 'deriving Nonempty' clause to it.",
             ),
         ]);
-        return lean_calls::lean::elab::term::term_elab_m::term_throw_error(m, msg)
-            .map(|_| unreachable!("throwError returns no value"));
+        return crate::term::term_elab_m::throw_error_spec(
+            m,
+            ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(msg)),
+        )
+        .map(|_| unreachable!("throwError returns no value"));
     }
     slean_meta::sorry::exports::mk_labeled_sorry(m.inner_mut(), expected_type, false, true)
 }
@@ -662,7 +667,7 @@ pub fn elab_bin_rel_core_to_bool_if_necessary(
     e: Expr,
 ) -> Result<Expr> {
     if no_prop {
-        let t = lean_calls::lean::meta::basic::infer_type(m.inner_mut(), e.clone())?;
+        let t = slean_meta::infer_type::exports::infer_type_imp(m.inner_mut(), e.clone())?;
         if is_prop_at_new_depth(m, t)? {
             return crate::term::term_elab_m::ensure_has_type(
                 m,
@@ -723,7 +728,8 @@ pub fn elab_bin_rel_core(
             let rhs = tem::with_ref(m, &rhs_stx, |m| {
                 elab_bin_rel_core_to_bool_if_necessary(m, no_prop, rhs)
             })?;
-            let lhs_type = lean_calls::lean::meta::basic::infer_type(m.inner_mut(), lhs.clone())?;
+            let lhs_type =
+                slean_meta::infer_type::exports::infer_type_imp(m.inner_mut(), lhs.clone())?;
             let rhs = tem::with_ref(m, &rhs_stx, |m| {
                 crate::term::term_elab_m::ensure_has_type(
                     m,
@@ -1167,7 +1173,7 @@ fn elab_for_in_core(
     tem::try_postpone_if_none_or_mvar(m, expected_type_q.clone())?;
     let col_e = tem::elab_term(m, col, LOption::none(), true, true)?;
     let mon = get_monad_for_in(m, expected_type_q.clone())?;
-    let col_type = lean_calls::lean::meta::basic::infer_type(m.inner_mut(), col_e.clone())?;
+    let col_type = slean_meta::infer_type::exports::infer_type_imp(m.inner_mut(), col_e.clone())?;
     let u = slean_meta::meta_basic::exports::mk_fresh_level_mvar(m.inner_mut())?;
     let sort = slean_data::vocab::expr::mk_sort(slean_data::vocab::level::mk_level_succ(u));
     let elem_type = slean_meta::meta_basic::exports::mk_fresh_expr_mvar(

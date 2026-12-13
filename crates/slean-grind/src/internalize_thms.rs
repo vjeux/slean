@@ -92,7 +92,7 @@ fn internalize_pattern(
                     LArray::from_vec(us),
                 )
             } else {
-                lean_calls::lean::meta::tactic::grind::types::grind_internalize(
+                crate::internalize::internalize_impl(
                     g,
                     e.clone(),
                     generation.clone(),

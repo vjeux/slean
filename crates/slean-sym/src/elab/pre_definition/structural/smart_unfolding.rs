@@ -131,7 +131,7 @@ fn visit(m: &mut MetaM<'_>, decl_name: &Name, rec_arg_pos: &Nat, e: &Expr) -> Re
             }
             let alts: Vec<Expr> = ma.alts().iter().cloned().collect();
             let nums: Vec<Nat> =
-                lean_calls::lean::meta::r#match::matcher_app::basic::alt_num_params(ma.clone())
+                slean_meta_match::match_::matcher_app::basic::exports::alt_num_params(ma.clone())
                     .iter()
                     .cloned()
                     .collect();
@@ -166,7 +166,7 @@ fn visit(m: &mut MetaM<'_>, decl_name: &Name, rec_arg_pos: &Nat, e: &Expr) -> Re
                 alts_new.push(a);
             }
             let ma2 = ma.with_alts(LArray::from_vec(alts_new));
-            let ex = lean_calls::lean::meta::r#match::matcher_app::basic::to_expr(ma2);
+            let ex = slean_meta_match::match_::matcher_app::basic::exports::to_expr(ma2);
             Ok(slean_meta::whnf::exports::mark_smart_unfolding_match(ex))
         }
         _ => Ok(e.clone()),

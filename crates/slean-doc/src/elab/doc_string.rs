@@ -582,14 +582,13 @@ pub fn with_save_restore_term_state<T>(
     t: &mut TermM<'_>,
     act: impl FnOnce(&mut TermM<'_>) -> R<T>,
 ) -> R<T> {
-    use lean_calls::lean::core_m as core_calls;
     let term_st = slean_elab::term::term_elab_m::save_state(t)?;
-    core_calls::reset_message_log(t.inner_mut().inner_mut())?;
+    slean_env::core_m_ops::reset_message_log(t.inner_mut().inner_mut())?;
     let r = act(t);
-    let msgs = core_calls::get_message_log(t.inner_mut().inner_mut())?;
+    let msgs = slean_env::core_m_ops::get_message_log(t.inner_mut().inner_mut())?;
     slean_elab::term::term_elab_m::saved_state_restore(t, term_st, false)?;
-    let now = core_calls::get_message_log(t.inner_mut().inner_mut())?;
-    core_calls::set_message_log(
+    let now = slean_env::core_m_ops::get_message_log(t.inner_mut().inner_mut())?;
+    slean_env::core_m_ops::set_message_log(
         t.inner_mut().inner_mut(),
         slean_data::vocab::message::message_log_append(now, msgs),
     )?;
@@ -611,7 +610,7 @@ pub fn without_modifying_env<T>(t: &mut TermM<'_>, x: impl FnOnce(&mut TermM<'_>
     use slean_core::rt::CoreOps;
     let env = t.inner().inner().env();
     let saved = env.clone();
-    let env = lean_calls::lean::environment::unlock_async(env);
+    let env = slean_env::environment::unlock_async(env);
     slean_meta::imports::meta_modify_env(t.inner_mut(), |_| env);
     let r = x(t);
     slean_meta::imports::meta_modify_env(t.inner_mut(), |_| saved);
@@ -730,7 +729,7 @@ pub fn doc_m_exec<T: Value>(
     use slean_core::rt::CoreOps;
     without_modifying_env(t, |t| {
         let env = t.inner().inner().env();
-        let consts = lean_calls::lean::environment::constants(env);
+        let consts = slean_env::environment::constants(env);
         let ci = smap_find_const(consts.as_obj(), &decl_name);
         let Some(ci) = ci.get().cloned() else {
             let msg = m!(
@@ -796,7 +795,6 @@ pub fn doc_m_exec_build_context(
         LArray<lean_types::lean::metavar_context::LocalInstance>,
     >,
 > {
-    use lean_calls::lean::local_context as lc;
     use lean_types::lean::elab::term::term_elab_m::ContextApi as _;
     use lean_types::lean::expr::{Expr, ExprApi, ExprView};
     use lean_types::lean::meta::basic::ContextApi as _;
@@ -859,7 +857,7 @@ pub fn doc_m_exec_build_context(
             i += 1;
         }
         ty = with_lctx(t, lctx.clone(), local_instances.clone(), |t| {
-            lean_calls::lean::meta::basic::whnf(t.inner_mut(), ty)
+            slean_meta::whnf::exports::whnf_imp(t.inner_mut(), ty)
         })?;
         match ty.view() {
             ExprView::ForallE {
@@ -883,8 +881,14 @@ pub fn doc_m_exec_build_context(
                         if lean_calls::init::prelude::get_kind(x2.clone()) == *HOLE.get() {
                             x = None;
                         } else if lean_calls::init::prelude::get_id(&x2) == y {
-                            lctx =
-                                lc::mk_local_decl(lctx, fv.clone(), y.clone(), bty.clone(), 0, 0);
+                            lctx = slean_data::vocab::local_context::mk_local_decl(
+                                lctx,
+                                fv.clone(),
+                                y.clone(),
+                                bty.clone(),
+                                lean_types::lean::expr::BinderInfo::from_repr(0),
+                                lean_types::lean::local_context::LocalDeclKind::from_repr(0),
+                            );
                             let fve = Expr::fvar(fv.clone());
                             let lctx2 = lctx.clone();
                             with_lctx(t, lctx.clone(), local_instances.clone(), |t| {
@@ -906,8 +910,14 @@ pub fn doc_m_exec_build_context(
                     }
                     Some(_) => {
                         if bi == lean_types::lean::expr::BinderInfo::InstImplicit {
-                            lctx =
-                                lc::mk_local_decl(lctx, fv.clone(), y.clone(), bty.clone(), 0, 0);
+                            lctx = slean_data::vocab::local_context::mk_local_decl(
+                                lctx,
+                                fv.clone(),
+                                y.clone(),
+                                bty.clone(),
+                                lean_types::lean::expr::BinderInfo::from_repr(0),
+                                lean_types::lean::local_context::LocalDeclKind::from_repr(0),
+                            );
                             ty = slean_leanobj::instantiate::instantiate1(&body, &Expr::fvar(fv));
                             x = None;
                             continue;
@@ -915,7 +925,14 @@ pub fn doc_m_exec_build_context(
                     }
                     None => {}
                 }
-                lctx = lc::mk_local_decl(lctx, fv.clone(), y, bty, 0, 0);
+                lctx = slean_data::vocab::local_context::mk_local_decl(
+                    lctx,
+                    fv.clone(),
+                    y,
+                    bty,
+                    lean_types::lean::expr::BinderInfo::from_repr(0),
+                    lean_types::lean::local_context::LocalDeclKind::from_repr(0),
+                );
                 ty = slean_leanobj::instantiate::instantiate1(&body, &Expr::fvar(fv));
             }
             ExprView::Mdata { expr: e, .. } => {
@@ -1198,7 +1215,7 @@ pub fn name_append(a: &Name, b: &Name) -> Name {
 /// Lean, at `CoreM` here; nothing calls it).
 pub fn name_or_builtin_name(c: &lean_types::monad::CoreM<'_>, x: &Name) -> Name {
     use slean_core::rt::core_m::CoreOps;
-    if lean_calls::lean::environment::contains(c.env(), x.clone(), true) {
+    if slean_env::environment::contains(c.env(), x.clone(), true) {
         x.clone()
     } else {
         lean_calls::init::prelude::name_append(LEAN_DOC.get().clone(), x.clone())
@@ -1396,7 +1413,7 @@ pub fn suggestion_name(t: &mut TermM<'_>, name: Name) -> R<Name> {
     }
     use slean_core::rt::CoreOps;
     let env = t.inner().inner().env();
-    if lean_calls::lean::environment::contains(env, name.clone(), false) {
+    if slean_env::environment::contains(env, name.clone(), false) {
         slean_env::resolve_name::direct::unresolve_name_global_avoiding_locals(t, &name, false)
     } else {
         Ok(name)
@@ -1839,9 +1856,10 @@ pub fn elab_block_with_space(s: LString) -> LString {
 /// as Markdown.
 fn markdown_title(m: &mut DocM<'_>, title: &LArray<Inl>) -> R<LString> {
     use lean_calls::lean::doc_string::markdown as md;
-    let inst = md::inst_to_markdown_inline_of_markdown_inline(
-        md::INST_MARKDOWN_INLINE_ELAB_INLINE.get().clone(),
-    );
+    let inst =
+        slean_parser::safe::markdown::render::inst_to_markdown_inline(::lean_obj::Value::from_obj(
+            ::lean_obj::Value::into_obj(md::INST_MARKDOWN_INLINE_ELAB_INLINE.get().clone()),
+        ));
     let act = Closure::from_obj(inst.into_obj()).apply1(Inl::concat(title.clone()).into_obj());
     lift(m, |t| {
         slean_parser::safe::markdown::render::run_prime(t.inner_mut().inner_mut(), act)
@@ -2160,8 +2178,8 @@ pub fn elab_blocks_prime(
                 m,
                 |m| elab_block(m, x.clone()).map(Some),
                 |m, e| {
-                    let r = lean_calls::lean::exception::get_ref(&e);
-                    log_error_at(m, &r, lean_calls::lean::exception::to_message_data(e))?;
+                    let r = slean_env::exception::get_ref(&e);
+                    log_error_at(m, &r, slean_env::exception::to_message_data(e))?;
                     Ok(None)
                 },
             )? {
@@ -2461,12 +2479,12 @@ pub fn without_exporting<T>(m: &mut DocM<'_>, x: impl FnOnce(&mut DocM<'_>) -> R
     use lean_types::lean::environment::{EnvironmentHeaderApi, LeanEnvironmentApi};
     let env = get_env(m);
     let old = env.is_exporting();
-    if !lean_calls::lean::environment::header(&env).is_module() || !old {
+    if !slean_env::environment::header(&env).is_module() || !old {
         return x(m);
     }
     // `modifyEnv` is `MetaM`'s (lifted): the Core and Meta caches reset.
     slean_meta::imports::meta_modify_env(term(m).inner_mut(), |e| {
-        lean_calls::lean::environment::set_exporting(e, false)
+        slean_env::environment::set_exporting(e, false)
     });
     let r = x(m);
     slean_meta::imports::meta_modify_env(term(m).inner_mut(), |e| {
@@ -2627,7 +2645,7 @@ pub fn check_doc_ext_meta(
     use lean_types::lean::environment::EnvironmentHeaderApi;
     use slean_core::rt::CoreOps;
     let env = core.env();
-    let header = lean_calls::lean::environment::header(&env);
+    let header = slean_env::environment::header(&env);
     if header.is_module()
         && !lean_calls::lean::compiler::meta_attr::is_marked_meta(env, decl.clone())
     {
@@ -2652,7 +2670,7 @@ fn find_const(
     env: lean_types::lean::environment::LeanEnvironment,
     decl_name: &Name,
 ) -> Option<lean_types::lean::declaration::ConstantInfo> {
-    let consts = lean_calls::lean::environment::constants(env);
+    let consts = slean_env::environment::constants(env);
     smap_find_const(consts.as_obj(), decl_name).get().cloned()
 }
 
@@ -3003,7 +3021,7 @@ pub fn gen_wrapper(
                         &Nat::small(0),
                         &Nat::small(1),
                     );
-                    let e = lean_calls::lean::meta::basic::whnf(t.inner_mut(), d)?;
+                    let e = slean_meta::whnf::exports::whnf_imp(t.inner_mut(), d)?;
                     // `match_expr e with | true | false`.
                     let e2 = slean_meta::scoped::exports::instantiate_mvars_if_mvar_app(
                         t.inner_mut(),
@@ -3071,10 +3089,10 @@ pub fn gen_wrapper(
         }
         None => gen_wrapper_build(t.inner_mut(), &decl_name, 0, &arg_spec, Vec::new(), None)?,
     };
-    let parser_ty = lean_calls::lean::meta::basic::infer_type(t.inner_mut(), parser.clone())?;
+    let parser_ty = slean_meta::infer_type::exports::infer_type_imp(t.inner_mut(), parser.clone())?;
     let name = name_append(&decl_name, GET_ARGS.get());
     let env = t.inner().inner().env();
-    match lean_calls::lean::environment::environment_find_q_(env, name.clone(), false)
+    match slean_env::environment::find_q(env, name.clone(), false)
         .get()
         .cloned()
     {
@@ -3115,7 +3133,7 @@ pub fn gen_wrapper(
                 DefinitionSafety::Safe,
                 List::from_vec(vec![name.clone()]),
             );
-            lean_calls::lean::add_decl::add_and_compile(
+            slean_env::add_decl::add_and_compile(
                 t.inner_mut().inner_mut(),
                 Declaration::defn_decl(val),
                 true,
@@ -3464,7 +3482,7 @@ pub fn from_doc_arg_message_severity(
                 |t| realize_with_info(t, &x),
                 |t, e: Exception| {
                     let h = severity_hint(t, x.raw().clone())?;
-                    let msg = m!(lean_calls::lean::exception::to_message_data(e), h);
+                    let msg = m!(slean_env::exception::to_message_data(e), h);
                     term_throw_at(t, x.raw(), msg)
                 },
             )?;
@@ -4246,7 +4264,7 @@ pub fn mk_md_renderer_wrapper(
         DefinitionSafety::Safe,
         List::cons(wrapper_name.clone(), List::nil()),
     );
-    lean_calls::lean::add_decl::add_and_compile(
+    slean_env::add_decl::add_and_compile(
         m.inner_mut(),
         Declaration::defn_decl(val),
         true,
@@ -4627,7 +4645,7 @@ pub fn name_or_builtin_name_generic(
             args.pop().expect("the environment"),
         );
         let x = Name::from_obj(c[0].clone());
-        let n = if lean_calls::lean::environment::contains(env, x.clone(), true) {
+        let n = if slean_env::environment::contains(env, x.clone(), true) {
             x
         } else {
             lean_calls::init::prelude::name_append(LEAN_DOC.get().clone(), x)
@@ -4707,7 +4725,7 @@ pub(crate) fn add_const_info<'a, H: crate::log::ErrorContext<'a>>(
         use slean_core::rt::core_m::CoreOps as _;
         h.trace_core().env().clone()
     };
-    let val = lean_calls::lean::environment::find_const_val_q(env, n.clone(), false);
+    let val = slean_env::environment::find_const_val_q(env, n.clone(), false);
     let Some(val) = val.get().cloned() else {
         return crate::log::throw_unknown_constant(h, &n);
     };
@@ -4766,7 +4784,7 @@ fn term_eval_const(t: &mut TermM<'_>, n: &Name) -> R<Obj> {
     }
     // `getOptions` (CoreM's: checked inside a computation recording its dependencies).
     let opts = slean_core::rt::compat::core_ctx_checked_options(t.inner().inner().ctx());
-    match lean_calls::lean::environment::eval_const::<Obj>(&env, &opts, n, true).view() {
+    match slean_env::environment::eval_const(&env, &opts, n, true).view() {
         ExceptView::Ok { a0 } => Ok(a0.clone()),
         ExceptView::Error { a0 } => crate::log::throw_error(
             t,

@@ -7,7 +7,6 @@
 
 use crate::basic::{MetaM, MetaOps};
 use crate::imports::MetaResult;
-use lean_calls::lean as lc;
 use lean_obj::{Nat, Value as _};
 use slean_core::m;
 use slean_core::rt::views::*;
@@ -85,7 +84,7 @@ fn get_projected_expr(
         return Ok(None);
     }
     if let ExprView::Const { decl_name: f, .. } = e.get_app_fn().view() {
-        let info = lc::proj_fns::environment_get_projection_fn_info_q(m.env(), f.clone());
+        let info = slean_core::proj_fns::get_projection_fn_info_q(m.env(), f.clone());
         if let Some(info) = info.get() {
             use lean_types::lean::proj_fns::ProjectionFunctionInfoApi as _;
             if info.ctor_name() == ctor
@@ -296,7 +295,7 @@ pub fn mk_projections(
                         let r = pd.r#ref().clone();
                         let proj_name = pd.proj_name().clone();
                         let overrides = pd.param_info_overrides().clone();
-                        let is_private = lc::private_name::is_private_name(&proj_name);
+                        let is_private = slean_core::private_name::is_private_name(&proj_name);
                         let ct = ctor_type.clone();
                         let lctx = lctx.clone();
                         let lvls = lvls.clone();
@@ -402,11 +401,11 @@ pub fn mk_projections(
                                     if !inst_implicit {
                                         let pn = proj_name.clone();
                                         crate::imports::meta_modify_env(m, move |env| {
-                                            lc::reducibility_attrs::set_reducibility_status_core(
+                                            slean_env::reducibility_attrs::set_reducibility_status_core(
                                                 env,
                                                 pn,
-                                                lean_types::lean::reducibility_attrs::ReducibilityStatus::Reducible as u8,
-                                                0,
+                                                lean_types::lean::reducibility_attrs::ReducibilityStatus::Reducible,
+                                                lean_types::lean::attributes::AttributeKind::from_repr(0),
                                                 Name::anonymous(),
                                             )
                                         });
@@ -416,7 +415,7 @@ pub fn mk_projections(
                             })?;
                             let pn = proj_name.clone();
                             crate::imports::meta_modify_env(m, move |env| {
-                                lc::proj_fns::add_projection_fn_info(
+                                slean_core::proj_fns::add_projection_fn_info(
                                     env,
                                     pn,
                                     ctor_name,

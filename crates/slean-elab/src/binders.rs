@@ -7,7 +7,6 @@ use crate::term::term_elab_m::{
     elab_type, register_custom_error_if_mvar, register_level_mvar_error_expr_info,
 };
 use lean_calls::init::prelude::get_arg;
-use lean_calls::lean::message::of_name;
 use lean_obj::closure::Closure;
 use lean_obj::{HashEq, LArray, LString, LeanLazy, Nat, Obj, Value};
 use lean_types::Option as LOption;
@@ -42,8 +41,11 @@ fn kind_is(stx: &Syntax, k: &Name) -> bool {
 /// `throwErrorAt ref msg` in `TermElabM`.
 fn throw_at<T>(m: &mut TermM<'_>, r: &Syntax, msg: MessageData) -> TermResult<T> {
     crate::term::term_elab_m::with_ref(m, r, |m| {
-        lean_calls::lean::elab::term::term_elab_m::term_throw_error(m, msg)
-            .map(|_| unreachable!("throwError returns no value"))
+        crate::term::term_elab_m::throw_error_spec(
+            m,
+            ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(msg)),
+        )
+        .map(|_| unreachable!("throwError returns no value"))
     })
 }
 
@@ -401,7 +403,7 @@ pub fn to_binder_views(m: &mut TermM<'_>, stx: Syntax) -> TermResult<LArray<Bind
 /// or has forward dependencies.
 pub fn check_local_instance_parameters(m: &mut TermM<'_>, r#type: Expr) -> TermResult<()> {
     use lean_types::lean::expr::{BinderInfo, ExprView};
-    let w = lean_calls::lean::meta::basic::whnf(m.inner_mut(), r#type)?;
+    let w = slean_meta::whnf::exports::whnf_imp(m.inner_mut(), r#type)?;
     let ExprView::ForallE {
         binder_name,
         binder_type,
@@ -423,8 +425,11 @@ pub fn check_local_instance_parameters(m: &mut TermM<'_>, r#type: Expr) -> TermR
                 "\ndoes not have forward dependencies, type class resolution cannot use this kind of local instance because it will not be able to infer a value for this parameter.",
             ),
         );
-        return lean_calls::lean::elab::term::term_elab_m::term_throw_error(m, msg)
-            .map(|_| unreachable!("throwError returns no value"));
+        return crate::term::term_elab_m::throw_error_spec(
+            m,
+            ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(msg)),
+        )
+        .map(|_| unreachable!("throwError returns no value"));
     }
     let b = body.clone();
     let k = Closure::from_monadic_fn_local::<TermFamily>(1, move |m, args| {
@@ -677,13 +682,13 @@ pub fn fun_binders_elab_fun_binder_views(
             let s = s.with_fvars(fvars);
             let id = lean_calls::init::prelude::get_id(binder_view.id());
             let kind = slean_core::rt::compat::local_decl_kind_of_binder_name(&id);
-            let lctx = lean_calls::lean::local_context::mk_local_decl(
+            let lctx = slean_data::vocab::local_context::mk_local_decl(
                 s.lctx().clone(),
-                fvar_id.clone(),
+                ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(fvar_id.clone())),
                 id,
                 r#type.clone(),
-                binder_view.bi() as u8,
-                kind,
+                lean_types::lean::expr::BinderInfo::from_repr(binder_view.bi() as u8),
+                lean_types::lean::local_context::LocalDeclKind::from_repr(kind),
             );
             crate::term::term_elab_m::add_term_info_prime(
                 m,
@@ -706,7 +711,9 @@ pub fn fun_binders_elab_fun_binder_views(
                 Some(class_name) if kind == 0 => {
                     let insts = s.local_insts().clone().push(LocalInstance::mk(
                         class_name.clone(),
-                        lean_calls::lean::expr::mk_f_var(fvar_id),
+                        slean_data::vocab::expr::mk_fvar(::lean_obj::Value::from_obj(
+                            ::lean_obj::Value::into_obj(fvar_id),
+                        )),
                     ));
                     fun_binders_elab_fun_binder_views(
                         m,
@@ -810,9 +817,11 @@ pub fn elab_let_decl_aux(
     use lean_types::ProdApi;
     if config.generalize() {
         if config.postpone_value() {
-            return lean_calls::lean::elab::term::term_elab_m::term_throw_error(
+            return crate::term::term_elab_m::throw_error_spec(
                 m,
-                text("`+postponeValue` and `+generalize` are incompatible"),
+                ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(text(
+                    "`+postponeValue` and `+generalize` are incompatible",
+                ))),
             )
             .map(|_| unreachable!("throwError returns no value"));
         }
@@ -933,7 +942,10 @@ pub fn elab_let_decl_aux(
         MessageData::compose(
             MessageData::compose(
                 MessageData::compose(
-                    MessageData::compose(of_name(n1), text(" : ")),
+                    MessageData::compose(
+                        slean_data::vocab::message::message_of_name(n1),
+                        text(" : "),
+                    ),
                     slean_data::vocab::message_format::of_expr_port(t1),
                 ),
                 text(" := "),
@@ -992,9 +1004,11 @@ pub fn elab_let_decl_aux(
                 )?;
                 if !slean_meta::meta_basic::exports::is_expr_def_eq(m.inner_mut(), val3.clone(), v)?
                 {
-                    return lean_calls::lean::elab::term::term_elab_m::term_throw_error(
+                    return crate::term::term_elab_m::throw_error_spec(
                         m,
-                        text("unexpected error when elaborating 'let'"),
+                        ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(text(
+                            "unexpected error when elaborating 'let'",
+                        ))),
                     )
                     .map(|_| ());
                 }
@@ -1022,8 +1036,11 @@ fn let_elab_body(
         let no_type =
             || text("failed to elaborate with `+generalize`, expected type is not available");
         let Some(expected_type) = expected_type_q.get().cloned() else {
-            return lean_calls::lean::elab::term::term_elab_m::term_throw_error(m, no_type())
-                .map(|_| unreachable!("throwError returns no value"));
+            return crate::term::term_elab_m::throw_error_spec(
+                m,
+                ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(no_type())),
+            )
+            .map(|_| unreachable!("throwError returns no value"));
         };
         let expected_type =
             lean_calls::lean::elab::term::term_elab_m::term_instantiate_mvars(m, expected_type)?;
@@ -1054,8 +1071,11 @@ fn let_elab_body(
                     slean_data::vocab::message_format::of_expr_port(motive),
                 ),
             );
-            return lean_calls::lean::elab::term::term_elab_m::term_throw_error(m, msg)
-                .map(|_| unreachable!("throwError returns no value"));
+            return crate::term::term_elab_m::throw_error_spec(
+                m,
+                ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(msg)),
+            )
+            .map(|_| unreachable!("throwError returns no value"));
         }
         expected_type_q = LOption::some(motive);
     }
@@ -1409,7 +1429,7 @@ pub fn check_match_alt_pattern_counts(
     let views: Vec<_> = alts
         .iter()
         .filter_map(|a| {
-            lean_calls::lean::elab::r#match::get_match_alt(&kinds, a.clone())
+            crate::match_elab::get_match_alt(&kinds, a.clone())
                 .get()
                 .cloned()
         })
@@ -2432,9 +2452,11 @@ pub fn elab_let_decl_core(
             return elab_let_decl_aux(m, id, LArray::new(), ty, val, body, expected_type_q, config);
         }
         let throw = |m: &mut TermM<'_>, s: &str| -> TermResult<Expr> {
-            lean_calls::lean::elab::term::term_elab_m::term_throw_error(
+            crate::term::term_elab_m::throw_error_spec(
                 m,
-                slean_data::vocab::message_format::string_to_message_data_port(LString::new(s)),
+                ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(
+                    slean_data::vocab::message_format::string_to_message_data_port(LString::new(s)),
+                )),
             )?;
             unreachable!("throwError returns no value")
         };

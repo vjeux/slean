@@ -138,13 +138,13 @@ fn is_candidate(
     }
     if ctx.kind.consider_match() {
         let info: Option<MatcherInfo> =
-            lean_calls::lean::meta::r#match::matcher_info::is_matcher_app_core_q(env.clone(), e)
+            slean_meta_match::match_::matcher_info::exports::is_matcher_app_core_q(env.clone(), e)
                 .get()
                 .cloned();
         if let Some(info) = info {
             let args = e.get_app_args();
             let first =
-                nat(&lean_calls::lean::meta::r#match::matcher_info::get_first_discr_pos(&info));
+                nat(&slean_meta_match::match_::matcher_info::exports::get_first_discr_pos(&info));
             for i in first..first + nat(info.num_discrs()) {
                 if args
                     .get(i)
@@ -156,7 +156,9 @@ fn is_candidate(
                     return None;
                 }
             }
-            let arity = nat(&lean_calls::lean::meta::r#match::matcher_info::arity(&info));
+            let arity = nat(&slean_meta_match::match_::matcher_info::exports::arity(
+                &info,
+            ));
             return ret(get_bounded_app_fn(e, args.len().saturating_sub(arity)));
         }
     }

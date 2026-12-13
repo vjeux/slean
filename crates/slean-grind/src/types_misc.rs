@@ -136,12 +136,7 @@ pub fn close_goal(g: &mut GoalM<'_>, false_proof: Expr) -> Res<()> {
 pub fn internalize_local_decl(g: &mut GoalM<'_>, local_decl: LocalDecl) -> Res<()> {
     let e = slean_data::vocab::local_context::to_expr(local_decl);
     let e = lean_calls::lean::meta::sym::sym_m::share_common(sym(g), e)?;
-    lean_calls::lean::meta::tactic::grind::types::grind_internalize(
-        g,
-        e,
-        Nat::small(0),
-        LOption::none(),
-    )?;
+    crate::internalize::internalize_impl(g, e, Nat::small(0), LOption::none())?;
     crate::core::process_to_do(g)
 }
 

@@ -600,7 +600,7 @@ pub fn mk_injective_theorems(m: &mut MetaM<'_>, decl_name: &Name) -> R<()> {
             LArray::new(),
             |m| {
                 for ctor in &ctors {
-                    with_exporting(m, !lc::private_name::is_private_name(ctor), |m| {
+                    with_exporting(m, !slean_core::private_name::is_private_name(ctor), |m| {
                         let ctor_val = get_const_info_ctor(m, ctor)?;
                         if usize_of(ctor_val.num_fields()) > 0 {
                             mk_injective_theorem(m, &ctor_val)?;

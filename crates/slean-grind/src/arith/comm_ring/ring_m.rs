@@ -10,7 +10,6 @@
 
 use super::types::{
     CompatCommRingState as CommRingState, CompatCommRingStateApi as CommRingStateApi,
-    state_get_ring as get_ring,
 };
 use crate::handles::{Res, config, report_issue, sym, throw_error};
 use lean_calls::lean::meta::sym::canon::sym_canon;
@@ -282,7 +281,7 @@ pub fn get_one(m: &mut RingM<'_>) -> Res<Expr> {
     .find(&ExprPtr::mk(one.clone()))
     .is_some();
     if !denoted {
-        lean_calls::lean::meta::tactic::grind::types::grind_internalize(
+        crate::internalize::internalize_impl(
             m.inner_mut(),
             one.clone(),
             Nat::small(0),

@@ -9,7 +9,6 @@
 use crate::alpha_share_builder::mk_app_n_s;
 use crate::instantiate_s::{beta_rev_s, instantiate_rev_s};
 use crate::sym_m::{share, share_common};
-use lean_calls::lean::proj_fns::environment_get_projection_fn_info_q;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, Value};
 use lean_types::Option as LOption;
@@ -100,7 +99,7 @@ pub fn reduce_proj_app_q(s: &mut SymM<'_>, e: &Expr) -> Res<LOption<Expr>> {
         return Ok(LOption::none());
     };
     let env = s.inner().inner().env();
-    let Some(info) = environment_get_projection_fn_info_q(env, decl_name.clone())
+    let Some(info) = slean_core::proj_fns::get_projection_fn_info_q(env, decl_name.clone())
         .get()
         .cloned()
     else {
