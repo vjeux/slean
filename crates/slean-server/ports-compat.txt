@@ -1,3 +1,31 @@
+# v4.37 rewrote semantic highlighting (tokens carry a source range and LSP modifiers instead of syntax): every port of the module is held there and the Rust module is left out, so Lean's compiled code serves it (perf-elab-kernel)
+>=4.37 Lean.Server.FileWorker.computeAbsoluteLspSemanticTokens = pending
+>=4.37 _private.Lean.Server.FileWorker.SemanticHighlighting.0.Lean.Server.FileWorker.HandleOverlapState.insertSurrounding = pending
+>=4.37 _private.Lean.Server.FileWorker.SemanticHighlighting.0.Lean.Server.FileWorker.HandleOverlapState.insertSurrounding.go = pending
+>=4.37 _private.Lean.Server.FileWorker.SemanticHighlighting.0.Lean.Server.FileWorker.HandleOverlapState.untilToken = pending
+>=4.37 _private.Lean.Server.FileWorker.SemanticHighlighting.0.Lean.Server.FileWorker.HandleOverlapState.untilToken.takeBest = pending
+>=4.37 _private.Lean.Server.FileWorker.SemanticHighlighting.0.Lean.Server.FileWorker.HandleOverlapState.untilToken.better = pending
+>=4.37 _private.Lean.Server.FileWorker.SemanticHighlighting.0.Lean.Server.FileWorker.HandleOverlapState.token = pending
+>=4.37 Lean.Server.FileWorker.handleOverlappingSemanticTokens = pending
+>=4.37 Lean.Server.FileWorker.computeDeltaLspSemanticTokens = pending
+>=4.37 Lean.Server.FileWorker.computeSemanticTokens = pending
+>=4.37 Lean.Server.FileWorker.handleSemanticTokensFull = pending
+>=4.37 Lean.Server.FileWorker.handleSemanticTokensDidChange = pending
+>=4.37 Lean.Server.FileWorker.handleSemanticTokensRange = pending
+>=4.37 Lean.Server.FileWorker.dbgShowTokens = pending
+>=4.37 Lean.Server.FileWorker.collectSyntaxBasedSemanticTokens = pending
+>=4.37 Lean.Server.FileWorker.collectInfoBasedSemanticTokens = pending
+>=4.37 Lean.Server.FileWorker.keywordSemanticTokenMap = pending
+>=4.37 _private.Lean.Server.FileWorker.SemanticHighlighting.0.Lean.Server.FileWorker.collectVersoTokens = pending
+>=4.37 _private.Lean.Server.FileWorker.SemanticHighlighting.0.Lean.Server.FileWorker.collectVersoTokens.go = pending
+>=4.37 _private.Lean.Server.FileWorker.SemanticHighlighting.0.Lean.Server.FileWorker.collectVersoTokens.tok = pending
+>=4.37 _private.Lean.Server.FileWorker.SemanticHighlighting.0.Lean.Server.FileWorker.collectVersoTokens.codeLine = pending
+>=4.37 _private.Lean.Server.FileWorker.SemanticHighlighting.0.Lean.Server.FileWorker.collectVersoTokens.goArg = pending
+>=4.37 _private.Lean.Server.FileWorker.SemanticHighlighting.0.Lean.Server.FileWorker.collectVersoTokens.goTarget = pending
+>=4.37 _private.Lean.Server.FileWorker.SemanticHighlighting.0.Lean.Server.FileWorker.collectVersoTokens.goCode = pending
+>=4.37 _private.Lean.Server.FileWorker.SemanticHighlighting.0.Lean.Server.FileWorker.collectVersoTokens.goItem = pending
+>=4.37 _private.Lean.Server.FileWorker.SemanticHighlighting.0.Lean.Server.FileWorker.collectVersoTokens.goDelimited = pending
+>=4.37 _private.Lean.Server.FileWorker.SemanticHighlighting.0.Lean.Server.FileWorker.collectVersoTokens.goDesc = pending
 # Multi-version C-ABI trampolines for slean-server (spec 036 FR2, FR4).
 # Read ONLY by `cargo xtask abi-gen --exports --lean-version <V>` when V != 4.36.
 <=4.35 _private.Lean.Server.FileWorker.SemanticHighlighting.0.Lean.Server.FileWorker.collectVersoTokens = compat_entries::collect_verso_tokens_entry

@@ -1782,6 +1782,7 @@ dependencies = [
  "slean-data",
  "slean-elab",
  "slean-env",
+ "slean-lean-core",
  "slean-leanobj",
  "slean-meta",
  "slean-rt",

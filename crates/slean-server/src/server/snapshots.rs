@@ -99,7 +99,7 @@ pub fn snapshot_run_command_elab_m(
         None => PosRaw::mk(Nat::small(0)),
     };
     // `firstFrontendMacroScope` is `reservedMacroScope + 1 = 1`.
-    let ctx = CommandContext::mk(
+    let ctx = lean_types::compat::command_context_mk(
         doc.uri().clone(),
         doc.text().clone(),
         Nat::small(0),
