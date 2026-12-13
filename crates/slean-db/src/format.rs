@@ -111,6 +111,10 @@ pub mod sec {
     pub const VALUES_LENS: u32 = 71;
     pub const VALUES_BODIES: u32 = 72;
     pub const VALUES_REFS: u32 = 73;
+    /// A delta value store's base (spec 018 FR14): the base store's content id (16 bytes) and object
+    /// count (`u32`); the store's objects are numbered after the base's, and its references reach
+    /// them.
+    pub const VALUES_BASE: u32 = 74;
 }
 
 /// The name of section `id` (as in [`sec`]), for statistics.
@@ -163,6 +167,7 @@ pub fn section_name(id: u32) -> &'static str {
         sec::VALUES_LENS => "VALUES_LENS",
         sec::VALUES_BODIES => "VALUES_BODIES",
         sec::VALUES_REFS => "VALUES_REFS",
+        sec::VALUES_BASE => "VALUES_BASE",
         _ => "?",
     }
 }

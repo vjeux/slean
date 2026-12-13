@@ -1289,15 +1289,52 @@ fn cmd_store(args: &[String]) -> slean_db::Result<()> {
         .map(mod_name)
         .collect();
     let search = search_path(args);
-    let closure = open_closure(&search, &roots)?;
+    // `--base=<database>`: a delta store against that database's value store (spec 018 FR14): the
+    // base's closure (its module table's modules, in order), then the roots' closure.
+    let base = match opt(args, "--base=") {
+        None => None,
+        Some(p) => {
+            let db = Db::open(Path::new(&p))?;
+            let b = slean_db::values::of_db(&db)?
+                .ok_or_else(|| slean_db::Error::Unsupported(format!("{p}: no value store")))?;
+            Some(b)
+        }
+    };
+    let mut closure = Vec::new();
+    let mut base_len = 0;
+    if let Some(b) = &base {
+        let names: Vec<_> = slean_db::values::Decoder::new(b)?
+            .decoded()
+            .modules
+            .iter()
+            .map(|m| mod_name(&m.name))
+            .collect();
+        closure = open_closure(&search, &names)?;
+        if closure.iter().map(|m| &m.name).ne(names.iter()) {
+            return Err(slean_db::Error::Unsupported(
+                "the base's modules do not open in its order".into(),
+            ));
+        }
+        base_len = closure.len();
+    }
+    closure.extend(open_closure(&search, &roots)?);
     let t = Instant::now();
     let check = args.iter().any(|a| a == "--check");
     let mut trace = Vec::new();
-    let enc = slean_db::values::encode_traced(
-        &closure,
-        check.then_some(&mut trace),
-        slean_db::values::SEGMENT,
-    )?;
+    let enc = match &base {
+        None => slean_db::values::encode_traced(
+            &closure,
+            check.then_some(&mut trace),
+            slean_db::values::SEGMENT,
+        )?,
+        Some(b) => slean_db::values::encode_delta(
+            b,
+            base_len,
+            &closure,
+            check.then_some(&mut trace),
+            slean_db::values::SEGMENT,
+        )?,
+    };
     let t_enc = t.elapsed();
     let z = |b: &[u8]| {
         ruzstd::encoding::compress_to_vec(b, ruzstd::encoding::CompressionLevel::Fastest).len()
@@ -1316,13 +1353,28 @@ fn cmd_store(args: &[String]) -> slean_db::Result<()> {
     }
     println!(
         "{} modules, {} objects: {total} bytes in zstd, encoded in {t_enc:.2?}",
-        closure.len(),
+        closure.len() - base_len,
         enc.count
     );
+    if let Some(b) = &base {
+        println!(
+            "  (a delta over a base of {} objects, {} bytes of columns)",
+            b.count,
+            b.lens.len() + b.bodies.len() + b.refs.len() + b.modules.len()
+        );
+    }
     let t = Instant::now();
-    let dec = slean_db::values::decode(&enc)?;
+    let dec = match &base {
+        None => slean_db::values::decode(&enc)?,
+        Some(b) => slean_db::values::Decoder::with_base(
+            &enc,
+            slean_db::values::decode(b)?,
+            b.content_id_bytes(),
+        )?
+        .finish()?,
+    };
     println!("decoded in {:.2?}", t.elapsed());
-    if check {
+    if check && base.is_none() {
         // The first value whose decoded node is not its object's (children compared by content).
         for (id, &(mi, ci, addr)) in trace.iter().enumerate() {
             if ci != 0 {
@@ -1372,9 +1424,12 @@ fn cmd_store(args: &[String]) -> slean_db::Result<()> {
                 break;
             }
         }
+    }
+    if check {
         let t = Instant::now();
         let (mut same, mut differ, mut bytes) = (0usize, 0usize, 0usize);
-        for (i, m) in closure.iter().enumerate() {
+        // The module table's modules: a delta store's are the closure's after its base's.
+        for (i, m) in closure[base_len..].iter().enumerate() {
             let stem = m.path.with_extension("");
             for (suffix, f) in dec.module_files(i)? {
                 let mut p = stem.clone().into_os_string();
@@ -1410,11 +1465,18 @@ fn cmd_store(args: &[String]) -> slean_db::Result<()> {
             t.elapsed()
         );
     }
+    // `--out=<file>`: the store on its own (spec 018 FR14), a delta store with its base named.
+    if let Some(out) = opt(args, "--out=") {
+        let bytes = slean_db::values::to_file(enc)?;
+        std::fs::write(&out, &bytes).map_err(|e| slean_db::Error::Io(PathBuf::from(&out), e))?;
+        println!("{out}: {} bytes", bytes.len());
+    }
     Ok(())
 }
 
-/// `hydrate <file> --out=<dir>`: every module file of the database's value store (spec 018 FR13)
-/// written under `<dir>`.
+/// `hydrate <file> [--base=<file>] --out=<dir>`: every module file of the database's value store
+/// (spec 018 FR13) written under `<dir>`; a delta store (FR14) decoded over the value store of
+/// `--base`.
 fn cmd_hydrate(args: &[String]) -> slean_db::Result<()> {
     let file = args
         .iter()
@@ -1422,11 +1484,25 @@ fn cmd_hydrate(args: &[String]) -> slean_db::Result<()> {
         .ok_or_else(|| slean_db::Error::Unsupported("hydrate <file> --out=<dir>".into()))?;
     let out = opt(args, "--out=")
         .ok_or_else(|| slean_db::Error::Unsupported("hydrate needs --out=<dir>".into()))?;
-    let db = Db::open(Path::new(file))?;
     let t = Instant::now();
-    let enc = slean_db::values::of_db(&db)?
-        .ok_or_else(|| slean_db::Error::Unsupported(format!("{file}: no value store")))?;
-    let dec = slean_db::values::decode(&enc)?;
+    let store = |p: &str| -> slean_db::Result<slean_db::values::Encoded> {
+        let b = std::fs::read(p).map_err(|e| slean_db::Error::Io(PathBuf::from(p), e))?;
+        slean_db::values::of_file(&b)?
+            .ok_or_else(|| slean_db::Error::Unsupported(format!("{p}: no value store")))
+    };
+    let enc = store(file)?;
+    let dec = match opt(args, "--base=") {
+        None => slean_db::values::decode(&enc)?,
+        Some(p) => {
+            let base = store(&p)?;
+            slean_db::values::Decoder::with_base(
+                &enc,
+                slean_db::values::decode(&base)?,
+                base.content_id_bytes(),
+            )?
+            .finish()?
+        }
+    };
     let t_dec = t.elapsed();
     let n = dec.hydrate(Path::new(out))?;
     println!(

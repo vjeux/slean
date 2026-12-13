@@ -244,6 +244,70 @@ fn a_module_hydrates_from_a_prefix_of_the_store() {
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
+/// spec 018 FR14: a delta store holds what its base lacks. Init.Core's closure written against
+/// Init.Prelude's store holds exactly the objects Init.Core's own store has beyond the base's, in
+/// smaller columns; decoded over the base it gives back every module's files (the base's module
+/// included), byte for byte. A delta refuses another base and a plain decoder, and a base that is
+/// not the store of the closure's first modules is refused.
+#[test]
+fn a_delta_store_holds_what_its_base_lacks() {
+    use slean_db::values::{Decoder, encode_delta, encode_segmented};
+    let search = SearchPath::new(vec![lib_lean()]);
+    let base_closure = open_closure(&search, &[mod_name("Init.Prelude")]).unwrap();
+    let base = encode_segmented(&base_closure, 4096).unwrap();
+    let full_closure = open_closure(&search, &[mod_name("Init.Core")]).unwrap();
+    let full = encode_segmented(&full_closure, 4096).unwrap();
+    let mut both = open_closure(&search, &[mod_name("Init.Prelude")]).unwrap();
+    let base_len = both.len();
+    both.extend(open_closure(&search, &[mod_name("Init.Core")]).unwrap());
+    let delta = encode_delta(&base, base_len, &both, None, 4096).unwrap();
+    let b = delta.base.expect("a delta store names its base");
+    assert_eq!((b.id, b.count), (base.content_id_bytes(), base.count));
+    // On its own in a file, with its base named.
+    let file = slean_db::values::to_file(delta.clone()).unwrap();
+    let back = slean_db::values::of_file(&file).unwrap().unwrap();
+    assert_eq!(back.base, delta.base);
+    assert_eq!(back.content_id_bytes(), delta.content_id_bytes());
+    assert_eq!(base.count + delta.count, full.count);
+    let size = |e: &slean_db::values::Encoded| e.lens.len() + e.bodies.len() + e.refs.len();
+    assert!(
+        size(&delta) < size(&full),
+        "{} vs {}",
+        size(&delta),
+        size(&full)
+    );
+    // Decoded over its base: every module of the closure, byte for byte.
+    let dec = Decoder::with_base(&delta, decode(&base).unwrap(), base.content_id_bytes())
+        .unwrap()
+        .finish()
+        .unwrap();
+    assert_eq!(dec.len(), full.count as usize);
+    assert_eq!(dec.modules.len(), full_closure.len());
+    let dir = std::env::temp_dir().join(format!("slean-delta-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    dec.hydrate(&dir).unwrap();
+    let mut files = 0;
+    for f in walk(&dir) {
+        let rel = f.strip_prefix(&dir).unwrap();
+        assert_eq!(
+            std::fs::read(&f).unwrap(),
+            std::fs::read(lib_lean().join(rel)).unwrap(),
+            "{}",
+            rel.display()
+        );
+        files += 1;
+    }
+    assert!(files >= 5 * full_closure.len(), "{files} files");
+    std::fs::remove_dir_all(&dir).unwrap();
+    // Another base, or no base, is refused.
+    assert!(Decoder::with_base(&delta, decode(&base).unwrap(), [0; 16]).is_err());
+    assert!(decode(&delta).is_err());
+    // A base that is not the store of the closure's first modules is refused.
+    let core = open_closure(&search, &[mod_name("Init.Core")]).unwrap();
+    assert!(encode_delta(&base, core.len(), &core, None, 4096).is_err());
+    assert!(encode_delta(&full, base_len, &both, None, 4096).is_err());
+}
+
 fn walk(d: &std::path::Path) -> Vec<PathBuf> {
     let mut out = Vec::new();
     for e in std::fs::read_dir(d).unwrap().flatten() {

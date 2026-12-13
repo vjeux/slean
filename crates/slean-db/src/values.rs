@@ -23,7 +23,7 @@
 use crate::error::{Error, Result};
 use crate::refcode::{self, Ref, RefCtx};
 use rustc_hash::FxHashMap;
-use slean_olean::closure::ClosureModule;
+use slean_olean::closure::{ClosureModule, ModName};
 use slean_olean::image::{
     Obj, TAG_ARRAY, TAG_MAX_CTOR, TAG_MPZ, TAG_SCALAR_ARRAY, TAG_STRING, TAG_THUNK,
 };
@@ -455,6 +455,24 @@ pub const DATA_SUFFIXES: [&str; 3] = [".olean", ".olean.server", ".olean.private
 pub const IR_SUFFIXES: [&str; 2] = [".ir.sig", ".ir"];
 
 /// The IR chain next to the `.olean` file `olean` (`X.ir.sig`, `X.ir`), if the module has one.
+/// Whether the module parts next to the `.olean` files `a` and `b` are the same files or have the
+/// same bytes (the data parts and the IR's).
+fn same_files(a: &std::path::Path, b: &std::path::Path) -> bool {
+    if a == b {
+        return true;
+    }
+    ["olean", "olean.server", "olean.private", "ir.sig", "ir"]
+        .iter()
+        .all(|ext| {
+            let (x, y) = (a.with_extension(ext), b.with_extension(ext));
+            match (std::fs::read(&x), std::fs::read(&y)) {
+                (Ok(p), Ok(q)) => p == q,
+                (Err(_), Err(_)) => !x.exists() && !y.exists(),
+                _ => false,
+            }
+        })
+}
+
 fn ir_chain(olean: &std::path::Path) -> Result<Option<Image>> {
     let sig = olean.with_extension("ir.sig");
     let ir = olean.with_extension("ir");
@@ -517,10 +535,20 @@ fn entry_of(path: &std::path::Path, name: &[String]) -> (String, String) {
     (d, package)
 }
 
+/// The store a delta store is written against (spec 018 FR14): its content id and object count.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Base {
+    pub id: [u8; 16],
+    pub count: u32,
+}
+
 /// An encoded value store: its columns and module table.
 #[derive(Clone, Debug, Default)]
 pub struct Encoded {
+    /// The objects this store holds (a delta store's are numbered after its base's).
     pub count: u32,
+    /// A delta store's base (spec 018 FR14).
+    pub base: Option<Base>,
     /// Objects per segment: the move-to-front list starts over (ids in order) at each segment, so
     /// that segments decode in parallel.
     pub segment: u32,
@@ -827,13 +855,58 @@ pub fn encode_traced(
     trace: Option<&mut Vec<(u32, u8, u64)>>,
     segment: usize,
 ) -> Result<Encoded> {
+    encode_impl(closure, trace, segment, None)
+}
+
+/// spec 018 FR14: the delta store of `closure` against `base`, the store of `closure`'s first
+/// `base_len` modules (refused otherwise): the base's objects keep their ids, and only the objects
+/// after them are written, with the module table of the modules after the base's (a whole
+/// project's closure after the base's gives a store of the whole project: its modules the base has
+/// cost their module table entries only).
+pub fn encode_delta(
+    base: &Encoded,
+    base_len: usize,
+    closure: &[ClosureModule],
+    trace: Option<&mut Vec<(u32, u8, u64)>>,
+    segment: usize,
+) -> Result<Encoded> {
+    encode_impl(closure, trace, segment, Some((base, base_len)))
+}
+
+fn encode_impl(
+    closure: &[ClosureModule],
+    trace: Option<&mut Vec<(u32, u8, u64)>>,
+    segment: usize,
+    base: Option<(&Encoded, usize)>,
+) -> Result<Encoded> {
     let segment = segment.max(1);
     use rayon::prelude::*;
+    // A delta store: a module after the base's whose files are a base module's (the same name and
+    // bytes) is that module, its chains the base's (an unchanged module costs its table entry).
+    let base_len = base.map_or(0, |b| b.1);
+    let alias: Vec<Option<usize>> = {
+        let by_name: FxHashMap<&ModName, usize> = closure[..base_len.min(closure.len())]
+            .iter()
+            .enumerate()
+            .map(|(i, m)| (&m.name, i))
+            .collect();
+        closure
+            .par_iter()
+            .enumerate()
+            .map(|(mi, m)| {
+                let &bi = by_name.get(&m.name).filter(|_| mi >= base_len)?;
+                same_files(&closure[bi].path, &m.path).then_some(bi)
+            })
+            .collect()
+    };
     // Pass 1: the chains (each module's data chain, then its IR chain), in parallel.
     let per_module: Vec<Vec<ChainObjs>> = closure
         .par_iter()
         .enumerate()
         .map(|(mi, m)| -> Result<Vec<ChainObjs>> {
+            if alias[mi].is_some() {
+                return Ok(Vec::new());
+            }
             let mut v = vec![chain_objs(mi as u32, false, &m.image, &m.path)?];
             if let Some(ir) = ir_chain(&m.path)? {
                 v.push(chain_objs(mi as u32, true, &ir, &m.path)?);
@@ -896,8 +969,40 @@ pub fn encode_traced(
         ends[ch.module as usize] = reps.len() as u32;
     }
     drop(table);
+    for (mi, a) in alias.iter().enumerate() {
+        if let Some(bi) = *a {
+            ends[mi] = ends[bi];
+        }
+    }
+    // A delta store: the objects of the base's modules keep their ids (they are numbered first, the
+    // same as in the base's own store, which its module table's bounds confirm).
+    let first = match base {
+        None => 0,
+        Some((b, base_len)) => {
+            let first = if base_len == 0 {
+                0
+            } else {
+                ends[base_len - 1] as usize
+            };
+            let (_, bm) = module_table(b)?;
+            let same = b.base.is_none()
+                && b.count as usize == first
+                && bm.len() == base_len
+                && bm
+                    .iter()
+                    .zip(closure)
+                    .zip(&ends)
+                    .all(|((m, c), &e)| m.name == c.name.join(".") && m.end == e);
+            if !same {
+                return Err(corrupt(
+                    "the base store is not the store of the closure's first modules",
+                ));
+            }
+            first
+        }
+    };
     if let Some(t) = trace {
-        t.extend(reps.iter().map(|&(ci, li)| {
+        t.extend(reps[first..].iter().map(|&(ci, li)| {
             let ch = &chains[ci as usize];
             (ch.module, u8::from(ch.ir), ch.addrs[li as usize])
         }));
@@ -907,7 +1012,11 @@ pub fn encode_traced(
     // take up a segment knowing only where it starts: segments decode in parallel.
     let count = reps.len();
     let mut enc = Encoded {
-        count: count as u32,
+        count: (count - first) as u32,
+        base: base.map(|(b, _)| Base {
+            id: b.content_id_bytes(),
+            count: first as u32,
+        }),
         segment: segment as u32,
         ..Encoded::default()
     };
@@ -920,9 +1029,9 @@ pub fn encode_traced(
     let mut fen = Fenwick::new(0);
     let mut now = 0usize;
     let mut seg = 0u32;
-    for id in 0..count {
-        if id % segment == 0 {
-            seg = (id / segment) as u32;
+    for id in first..count {
+        if (id - first) % segment == 0 {
+            seg = ((id - first) / segment) as u32;
             cuts.push(out.len());
             seg_starts.push((enc.lens.len(), enc.bodies.len(), out.len()));
             let end = (id + segment).min(count);
@@ -987,7 +1096,7 @@ pub fn encode_traced(
     }
     // The search-path entries the modules came from, by their packages' names.
     let mut entries: Vec<(String, String)> = Vec::new();
-    let entry_ids: Vec<u32> = closure
+    let entry_ids: Vec<u32> = closure[base_len..]
         .iter()
         .map(|m| {
             let e = entry_of(&m.path, &m.name);
@@ -1004,16 +1113,22 @@ pub fn encode_traced(
     for (_, package) in &entries {
         put_str(&mut enc.modules, package);
     }
-    // The module table: each module's bound, entry, chains, their headers and roots.
+    // The module table: each module's bound, entry, chains, their headers and roots (a delta
+    // store's: the modules after its base's).
+    let mut range = vec![(0usize, 0usize); closure.len()];
     let mut ci = 0;
-    for (mi, m) in closure.iter().enumerate() {
-        put_str(&mut enc.modules, &m.name.join("."));
-        put_var(&mut enc.modules, u64::from(ends[mi]));
-        put_var(&mut enc.modules, u64::from(entry_ids[mi]));
+    for (mi, r) in range.iter_mut().enumerate() {
         let start = ci;
         while ci < chains.len() && chains[ci].module == mi as u32 {
             ci += 1;
         }
+        *r = (start, ci);
+    }
+    for (mi, m) in closure.iter().enumerate().skip(base_len) {
+        put_str(&mut enc.modules, &m.name.join("."));
+        put_var(&mut enc.modules, u64::from(ends[mi]));
+        put_var(&mut enc.modules, u64::from(entry_ids[mi - base_len]));
+        let (start, ci) = range[alias[mi].unwrap_or(mi)];
         put_var(&mut enc.modules, (ci - start) as u64);
         for (k, ch) in chains[start..ci].iter().enumerate() {
             enc.modules.push(u8::from(ch.ir));
@@ -1137,6 +1252,8 @@ impl Decoded {
 /// objects are numbered in closure order, so a module needs a prefix of them), and its chains.
 fn module_table(enc: &Encoded) -> Result<(Vec<SegStart>, Vec<ModuleParts>)> {
     let n = enc.count as usize;
+    // A delta store's objects are numbered after its base's.
+    let first = enc.base.map_or(0, |b| b.count as usize);
     let seg = (enc.segment as usize).max(1);
     let mut m = Cursor {
         b: &enc.modules,
@@ -1154,7 +1271,7 @@ fn module_table(enc: &Encoded) -> Result<(Vec<SegStart>, Vec<ModuleParts>)> {
     let mut segs = Vec::with_capacity(nsegs);
     for k in 0..nsegs {
         let s = SegStart {
-            id: k * seg,
+            id: first + k * seg,
             lens: m.var()? as usize,
             bodies: m.var()? as usize,
             refs: m.var()? as usize,
@@ -1183,7 +1300,7 @@ fn module_table(enc: &Encoded) -> Result<(Vec<SegStart>, Vec<ModuleParts>)> {
         let name = string(&mut m)?;
         let end = u32::try_from(m.var()?)
             .ok()
-            .filter(|&e| e as usize <= n && e >= prev_end)
+            .filter(|&e| e as usize <= first + n && (enc.base.is_some() || e >= prev_end))
             .ok_or_else(|| corrupt("a module's object bound"))?;
         prev_end = end;
         let entry = u32::try_from(m.var()?)
@@ -1270,6 +1387,8 @@ struct SegOut {
 /// malformed store is refused.
 pub struct Decoder<'a> {
     enc: &'a Encoded,
+    /// The id of the store's first object (a delta store's base's object count, else 0).
+    first: usize,
     blocks: Vec<refcode::Block>,
     segs: Vec<SegStart>,
     /// Segments decoded so far.
@@ -1296,7 +1415,40 @@ impl<'a> Decoder<'a> {
     /// A decoder at the store's first object (its module table read, where each segment starts
     /// found from `lens` and `bodies`).
     pub fn new(enc: &'a Encoded) -> Result<Decoder<'a>> {
+        if enc.base.is_some() {
+            return Err(corrupt("a delta store decodes over its base"));
+        }
         let n = enc.count as usize;
+        let mut d = Decoded {
+            tags: Vec::with_capacity(n),
+            kid_at: Vec::with_capacity(n + 1),
+            kids: Vec::new(),
+            data_at: Vec::with_capacity(n + 1),
+            data: Vec::new(),
+            modules: Vec::new(),
+        };
+        d.kid_at.push(0);
+        d.data_at.push(0);
+        Decoder::start(enc, d)
+    }
+
+    /// spec 018 FR14: a decoder of the delta store `enc` over its base's objects (`base`, the base
+    /// store of content id `base_id` decoded): the delta's objects are numbered after them, and its
+    /// module table is the decoded one.
+    pub fn with_base(enc: &'a Encoded, base: Decoded, base_id: [u8; 16]) -> Result<Decoder<'a>> {
+        let want = Base {
+            id: base_id,
+            count: u32::try_from(base.len()).map_err(|_| corrupt("too many objects"))?,
+        };
+        if enc.base != Some(want) {
+            return Err(corrupt("a delta store over another base"));
+        }
+        Decoder::start(enc, base)
+    }
+
+    /// A decoder of `enc` continuing `d` (its objects, numbered before the store's).
+    fn start(enc: &'a Encoded, mut d: Decoded) -> Result<Decoder<'a>> {
+        let first = d.len();
         let blocks = refcode::blocks(&enc.refs)?;
         let total: usize = blocks.iter().map(|b| b.refs).sum();
         let (segs, modules) = module_table(enc)?;
@@ -1325,18 +1477,11 @@ impl<'a> Decoder<'a> {
         {
             return Err(corrupt("a segment table that does not fit the columns"));
         }
-        let mut d = Decoded {
-            tags: Vec::with_capacity(n),
-            kid_at: Vec::with_capacity(n + 1),
-            kids: Vec::with_capacity(total),
-            data_at: Vec::with_capacity(n + 1),
-            data: Vec::new(),
-            modules,
-        };
-        d.kid_at.push(0);
-        d.data_at.push(0);
+        d.kids.reserve(total);
+        d.modules = modules;
         Ok(Decoder {
             enc,
+            first,
             blocks,
             segs,
             done: 0,
@@ -1359,7 +1504,7 @@ impl<'a> Decoder<'a> {
     /// parallel, then their derived fields in id order.
     pub fn advance_to(&mut self, end: usize) -> Result<()> {
         use rayon::prelude::*;
-        let end = end.min(self.enc.count as usize);
+        let end = end.min(self.total()).saturating_sub(self.first);
         let seg = (self.enc.segment as usize).max(1);
         let need = end.div_ceil(seg).min(self.segs.len());
         if need <= self.done {
@@ -1398,16 +1543,20 @@ impl<'a> Decoder<'a> {
 
     /// Decodes the rest.
     pub fn finish(mut self) -> Result<Decoded> {
-        self.advance_to(self.enc.count as usize)?;
+        self.advance_to(self.total())?;
         Ok(self.d)
+    }
+
+    /// The objects there are once decoded: the base's, then the store's.
+    fn total(&self) -> usize {
+        self.first + self.enc.count as usize
     }
 
     /// Decodes segment `k` on its own: its references' blocks with their contexts, then its
     /// objects, replaying the move-to-front list from its start (every earlier object at its id).
     fn segment(&self, k: usize) -> Result<SegOut> {
         let s = self.segs[k];
-        let n = self.enc.count as usize;
-        let end_id = self.segs.get(k + 1).map_or(n, |t| t.id);
+        let end_id = self.segs.get(k + 1).map_or(self.total(), |t| t.id);
         let end_refs = self
             .segs
             .get(k + 1)
@@ -1705,15 +1854,70 @@ impl Decoder<'_> {
 
 /// The value store `db` carries (spec 018 FR13), if it has one.
 pub fn of_db(db: &crate::Db) -> Result<Option<Encoded>> {
+    of_sections(|id| Ok(db.section_bytes(id).map(<[u8]>::to_vec)))
+}
+
+/// spec 018 FR14: the value store of a database file's bytes (a whole database, or a store on its
+/// own as [`to_file`] writes one), if it has one.
+pub fn of_file(b: &[u8]) -> Result<Option<Encoded>> {
+    let h = crate::format::parse_header(b)?;
+    of_sections(|id| {
+        let Some(i) = h.sections.iter().position(|s| s.0 == id) else {
+            return Ok(None);
+        };
+        let (r, c) = (h.sections[i].1.clone(), h.codecs[i]);
+        let stored = b.get(r).ok_or_else(|| corrupt("a section past the file"))?;
+        if c == crate::format::codec::RAW {
+            Ok(Some(stored.to_vec()))
+        } else {
+            Ok(Some(
+                crate::format::decode_section(id, c, stored)?
+                    .as_bytes()
+                    .to_vec(),
+            ))
+        }
+    })
+}
+
+/// spec 018 FR14: a value store on its own, as a database file of its sections alone (the form a
+/// store ships in: a toolchain's, which only hydrates, or a delta store), under the Lean version and
+/// githash of its first module's files; its columns compressed but the references (range-coded
+/// already).
+pub fn to_file(enc: Encoded) -> Result<Vec<u8>> {
+    use crate::format::{codec, sec};
+    let (_, modules) = module_table(&enc)?;
+    let (v, g) = modules
+        .first()
+        .and_then(|m| m.chains.first())
+        .map_or((String::new(), String::new()), |c| {
+            (c.lean_version.clone(), c.githash.clone())
+        });
+    let coded: Vec<(u32, u32, Vec<u8>)> = enc
+        .into_sections()
+        .into_iter()
+        .map(|(id, b)| {
+            if id == sec::VALUES_REFS || id == sec::VALUES_BASE {
+                (id, codec::RAW, b)
+            } else {
+                (
+                    id,
+                    codec::ZSTD,
+                    crate::format::encode_section(codec::ZSTD, &b),
+                )
+            }
+        })
+        .collect();
+    let stored: Vec<(u32, u32, &[u8])> = coded.iter().map(|(i, c, b)| (*i, *c, &b[..])).collect();
+    Ok(crate::format::assemble_coded(&v, &g, &stored))
+}
+
+/// The value store of a database's sections (`section` gives one by id, if present).
+fn of_sections(section: impl Fn(u32) -> Result<Option<Vec<u8>>>) -> Result<Option<Encoded>> {
     use crate::format::sec;
-    let Some(m) = db.section_bytes(sec::VALUES_MODULES) else {
+    let Some(m) = section(sec::VALUES_MODULES)? else {
         return Ok(None);
     };
-    let col = |id| {
-        db.section_bytes(id)
-            .map(<[u8]>::to_vec)
-            .ok_or_else(|| corrupt("a column missing"))
-    };
+    let col = |id| section(id)?.ok_or_else(|| corrupt("a column missing"));
     if m.len() < 24 {
         return Err(corrupt(
             "a module table without its count, content id and segment",
@@ -1724,8 +1928,17 @@ pub fn of_db(db: &crate::Db) -> Result<Option<Encoded>> {
     if segment == 0 {
         return Err(corrupt("a segment of no objects"));
     }
+    let base = match section(sec::VALUES_BASE)?.as_deref() {
+        None => None,
+        Some(b) if b.len() == 20 => Some(Base {
+            id: b[..16].try_into().unwrap(),
+            count: u32::from_le_bytes(b[16..].try_into().unwrap()),
+        }),
+        Some(_) => return Err(corrupt("a base section of the wrong size")),
+    };
     Ok(Some(Encoded {
         count,
+        base,
         segment,
         modules: m[24..].to_vec(),
         lens: col(sec::VALUES_LENS)?,
@@ -1742,12 +1955,18 @@ impl Encoded {
         m.extend_from_slice(&self.content_id_bytes());
         m.extend_from_slice(&self.segment.to_le_bytes());
         m.extend_from_slice(&self.modules);
-        vec![
+        let mut out = vec![
             (sec::VALUES_MODULES, m),
             (sec::VALUES_LENS, self.lens),
             (sec::VALUES_BODIES, self.bodies),
             (sec::VALUES_REFS, self.refs),
-        ]
+        ];
+        if let Some(b) = self.base {
+            let mut s = b.id.to_vec();
+            s.extend_from_slice(&b.count.to_le_bytes());
+            out.push((sec::VALUES_BASE, s));
+        }
+        out
     }
 
     /// A hash of the store's content (its columns and module table), in hexadecimal: the name of
@@ -1761,6 +1980,12 @@ impl Encoded {
         let mut h = blake3::Hasher::new();
         h.update(&self.count.to_le_bytes());
         h.update(&self.segment.to_le_bytes());
+        // A delta store's base is part of its content (a plain store's id is unchanged).
+        if let Some(b) = &self.base {
+            h.update(b"base");
+            h.update(&b.id);
+            h.update(&b.count.to_le_bytes());
+        }
         for c in [&self.modules, &self.lens, &self.bodies, &self.refs] {
             h.update(&(c.len() as u64).to_le_bytes());
             h.update(c);
