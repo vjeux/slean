@@ -16,11 +16,6 @@ use slean_frontend as _;
 use slean_lake as _;
 use slean_leanexport as _;
 
-/// With slean-rt as the runtime, Rust allocations go to its heap (as `slean`'s).
-#[cfg(feature = "slean-runtime")]
-#[global_allocator]
-static GLOBAL: slean_rt::alloc::RustAlloc = slean_rt::alloc::RustAlloc;
-
 #[cfg(slean_lake_linked)]
 fn run(args: Vec<CString>) -> i32 {
     // Keep slean-ir's interpreter entry points in the link: Lake evaluates lakefiles.
@@ -57,7 +52,9 @@ fn run(_args: Vec<CString>) -> i32 {
 #[cfg(feature = "coverage")]
 use slean_coverage as _;
 
-fn main() {
+/// `lake`'s `main`: this package's executable runs it, and so does the multi-call `lean`
+/// started as `lake` (spec 004 FR26).
+pub fn main() -> ! {
     slean_panic::install_hook();
     // `init!` steps compute some constants with the interpreter (spec 016 FR22); registered before
     // any of Lean's initializers runs.

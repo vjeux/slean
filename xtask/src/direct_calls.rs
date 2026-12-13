@@ -758,6 +758,65 @@ pub fn increases(
         .collect()
 }
 
+/// The files renamed from one crate to another between `base` and `HEAD` (`git diff -M`), as
+/// (old crate, new crate, the file's crossings at `base`).
+fn renamed_across_crates(root: &Path, base: &str) -> Result<Vec<(String, String, usize)>, String> {
+    let diff = std::process::Command::new("git")
+        .args([
+            "diff",
+            "--name-status",
+            "-M",
+            "--diff-filter=R",
+            base,
+            "HEAD",
+            "--",
+            "crates",
+        ])
+        .current_dir(root)
+        .output()
+        .map_err(|e| e.to_string())?;
+    if !diff.status.success() {
+        return Err(format!(
+            "git diff -M {base} HEAD: {}",
+            String::from_utf8_lossy(&diff.stderr)
+        ));
+    }
+    let mut out = Vec::new();
+    for line in String::from_utf8_lossy(&diff.stdout).lines() {
+        let mut f = line.split('\t');
+        let (Some(_), Some(old), Some(new)) = (f.next(), f.next(), f.next()) else {
+            continue;
+        };
+        let (Some(from), Some(to)) = (counted(old), counted(new)) else {
+            continue;
+        };
+        if from == to {
+            continue;
+        }
+        let text = std::process::Command::new("git")
+            .args(["show", &format!("{base}:{old}")])
+            .current_dir(root)
+            .output()
+            .map_err(|e| e.to_string())?;
+        out.push((
+            from,
+            to,
+            crossings_in(&String::from_utf8_lossy(&text.stdout)),
+        ));
+    }
+    Ok(out)
+}
+
+/// The counts at the base with each renamed file's crossings under its new crate: moving a file
+/// to another crate moves its crossings, it adds none (spec 016 FR55).
+pub fn carry_renames(at_base: &mut BTreeMap<String, usize>, moved: &[(String, String, usize)]) {
+    for (from, to, n) in moved {
+        let f = at_base.entry(from.clone()).or_default();
+        *f = f.saturating_sub(*n);
+        *at_base.entry(to.clone()).or_default() += n;
+    }
+}
+
 /// `--check` (pre-push, spec 016 FR55): no crate holds more crossings than at `base` (the
 /// commit the push lands on), so they only go down whatever lands meanwhile.
 pub fn check_crossings(root: &Path, base: &str) -> Result<(), String> {
@@ -775,7 +834,8 @@ pub fn check_crossings(root: &Path, base: &str) -> Result<(), String> {
         ));
     }
     let mb = String::from_utf8_lossy(&mb.stdout).trim().to_string();
-    let at_base = crossings_at(root, &mb)?;
+    let mut at_base = crossings_at(root, &mb)?;
+    carry_renames(&mut at_base, &renamed_across_crates(root, &mb)?);
     let head = crossings(root);
     let grew = increases(&at_base, &head);
     if !grew.is_empty() {
@@ -1123,6 +1183,34 @@ mod tests {
         assert_eq!(
             increases(&base, &head),
             vec![("b".to_string(), 5, 4), ("c".to_string(), 1, 0)]
+        );
+    }
+
+    /// spec 016 FR55: a file renamed into another crate (a crate split, a new crate) brings its
+    /// crossings along; only crossings beyond those grow a crate.
+    #[test]
+    fn renamed_files_carry_their_crossings() {
+        let mut base: BTreeMap<String, usize> = [("cli".to_string(), 123), ("x".to_string(), 2)]
+            .into_iter()
+            .collect();
+        carry_renames(&mut base, &[("cli".to_string(), "driver".to_string(), 120)]);
+        let head = |cli: usize, driver: usize| -> BTreeMap<String, usize> {
+            [
+                ("cli".to_string(), cli),
+                ("driver".to_string(), driver),
+                ("x".to_string(), 2),
+            ]
+            .into_iter()
+            .collect()
+        };
+        assert!(increases(&base, &head(3, 120)).is_empty());
+        assert_eq!(
+            increases(&base, &head(3, 121)),
+            vec![("driver".to_string(), 121, 120)]
+        );
+        assert_eq!(
+            increases(&base, &head(4, 120)),
+            vec![("cli".to_string(), 4, 3)]
         );
     }
 

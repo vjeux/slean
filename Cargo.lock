@@ -994,31 +994,10 @@ dependencies = [
 name = "slean-cli"
 version = "0.0.0"
 dependencies = [
- "lean-calls",
- "lean-containers",
- "lean-obj",
- "lean-types",
- "nix",
  "serde_json",
- "slean-build",
- "slean-coverage",
- "slean-elab",
- "slean-env",
- "slean-export",
- "slean-frontend",
- "slean-grind",
- "slean-ir",
- "slean-kcheck",
+ "slean-driver",
  "slean-kernel",
- "slean-leanobj",
- "slean-meta",
- "slean-meta-match",
- "slean-olean",
- "slean-olean-abi",
- "slean-panic",
  "slean-rt",
- "slean-snapshot-client",
- "slean-term",
 ]
 
 [[package]]
@@ -1120,6 +1099,42 @@ dependencies = [
  "slean-parser",
  "slean-rt",
  "slean-rt-std",
+]
+
+[[package]]
+name = "slean-driver"
+version = "0.0.0"
+dependencies = [
+ "lean-calls",
+ "lean-containers",
+ "lean-obj",
+ "lean-types",
+ "nix",
+ "serde_json",
+ "slean-build",
+ "slean-coverage",
+ "slean-elab",
+ "slean-env",
+ "slean-export",
+ "slean-frontend",
+ "slean-grind",
+ "slean-ir",
+ "slean-kcheck",
+ "slean-kernel",
+ "slean-lake-bin",
+ "slean-leanc",
+ "slean-leanchecker-bin",
+ "slean-leanexport-bin",
+ "slean-leanir",
+ "slean-leanobj",
+ "slean-meta",
+ "slean-meta-match",
+ "slean-olean",
+ "slean-olean-abi",
+ "slean-panic",
+ "slean-rt",
+ "slean-snapshot-client",
+ "slean-term",
 ]
 
 [[package]]

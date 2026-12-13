@@ -286,9 +286,37 @@ pub fn register_symbol(name: &str, addr: usize) {
         .insert(name.to_string(), addr);
 }
 
+/// The compiled code this process does not resolve by name (spec 004 FR26): `(exact names,
+/// prefixes)`. The multi-call binary running as one tool hides the packages of the other tools,
+/// which that tool's own executable did not link: their initializers would make the interpreter
+/// and `runModInit` treat those modules as native here (spec 015 FR16) and run their code with
+/// their `builtin_initialize` state never set up.
+static HIDDEN: OnceLock<(Vec<String>, Vec<String>)> = OnceLock::new();
+
+/// Hides `exact` names and names starting with one of `prefixes` from [`lookup_symbol`] (see
+/// [`HIDDEN`]); the first call wins.
+pub fn hide_symbols(exact: Vec<String>, prefixes: Vec<String>) {
+    let _ = HIDDEN.set((exact, prefixes));
+}
+
+/// Whether `name` is one of `exact` or starts with one of `prefixes`.
+pub fn hidden_by(exact: &[String], prefixes: &[String], name: &str) -> bool {
+    exact.iter().any(|e| e == name) || prefixes.iter().any(|p| name.starts_with(p.as_str()))
+}
+
+/// Whether [`hide_symbols`] hides `name`.
+pub fn is_hidden(name: &str) -> bool {
+    HIDDEN
+        .get()
+        .is_some_and(|(exact, prefixes)| hidden_by(exact, prefixes, name))
+}
+
 /// Looks a symbol up among the registered ones, then in the running process and every library it
-/// loaded globally.
+/// loaded globally; a name [`hide_symbols`] hides is not found.
 pub fn lookup_symbol(name: &str) -> *mut c_void {
+    if is_hidden(name) {
+        return std::ptr::null_mut();
+    }
     if let Some(&p) = registered_symbols().read().unwrap().get(name) {
         return p as *mut c_void;
     }
@@ -1279,5 +1307,25 @@ mod mapping_tests {
     fn the_c_library_s_functions_are_mapped_from_its_file() {
         let f = super::mapped_file(super::lookup_symbol("memcpy") as usize).expect("a file");
         assert!(f.to_string_lossy().contains("libc"), "{}", f.display());
+    }
+}
+
+#[cfg(test)]
+mod hidden_tests {
+    /// spec 004 FR26: the multi-call binary running as `lean` hides the other tools' packages
+    /// from by-name lookups: Lake's module initializers (the package's own and its modules', by
+    /// prefix) and declarations, but not a user module whose name merely starts with `Lake`, nor
+    /// Lean's own code.
+    #[test]
+    fn other_tools_packages_are_hidden() {
+        let exact = vec!["initialize_Lake".to_string()];
+        let prefixes = vec!["initialize_Lake_".to_string(), "l_Lake_".to_string()];
+        let hidden = |n: &str| super::hidden_by(&exact, &prefixes, n);
+        assert!(hidden("initialize_Lake"));
+        assert!(hidden("initialize_Lake_Config_Env"));
+        assert!(hidden("l_Lake_cli"));
+        assert!(!hidden("initialize_Lakefile"));
+        assert!(!hidden("initialize_Lean"));
+        assert!(!hidden("l_Lean_Elab_Command_elabCommand"));
     }
 }

@@ -482,8 +482,22 @@ fn build_stubbed(
         }
     }
     let bin = toolchain.join("bin/lean");
+    // spec 004 FR26: the toolchain's other tools are links to its multi-call `lean`; they stay the
+    // toolchain's own (Lean's library linked), as when they were binaries of their own, through
+    // its binary kept as `lean-hybrid`, while `lean` becomes the all-Rust binary.
+    let tools: Vec<&str> = crate::stdlib::MULTICALL_TOOLS
+        .iter()
+        .copied()
+        .filter(|t| std::fs::read_link(toolchain.join("bin").join(t)).is_ok())
+        .collect();
     // The link's output replaces the hard link (never writes through it into the toolchain).
-    let _ = std::fs::remove_file(&bin);
+    if tools.is_empty() {
+        let _ = std::fs::remove_file(&bin);
+    } else {
+        std::fs::rename(&bin, toolchain.join("bin/lean-hybrid"))
+            .map_err(|e| format!("{}: {e}", bin.display()))?;
+        crate::stdlib::link_tools(&toolchain.join("bin"), &tools, "lean-hybrid", false)?;
+    }
     // spec 040 FR43: the stubs resolve the link's references only.
     let script = tmp.join(format!("all-rust-{tag}.ver"));
     std::fs::write(&script, version_script(&all_rust_hidden(root, syms)))

@@ -911,14 +911,44 @@ pub(crate) fn fmt_g3(x: f64) -> String {
     crate::float::format_g(x, 3)
 }
 
+/// The tool a multi-call binary runs as (`lake`, `leanchecker`, … as the name of the link in
+/// `bin/` it was started through): `IO.appPath` is then the executable's directory joined with
+/// that name, the path the tool's own executable has in Lean's toolchain (spec 004 FR26).
+static APP_NAME: std::sync::OnceLock<std::ffi::OsString> = std::sync::OnceLock::new();
+
+/// Sets the tool this process runs as, for `IO.appPath` (see [`APP_NAME`]); the first call wins.
+pub fn set_app_name(name: &std::ffi::OsStr) {
+    let _ = APP_NAME.set(name.to_os_string());
+}
+
+/// `IO.appPath` for an executable at `exe` (resolved, as `/proc/self/exe` gives it) running as
+/// the tool `name`: `exe` itself, or the file `name` beside it when the binary runs as another
+/// tool. A toolchain behind a symbolic link gives the resolved path, as Lean's own executables do.
+pub fn app_path_as(exe: std::path::PathBuf, name: Option<&std::ffi::OsStr>) -> std::path::PathBuf {
+    match name {
+        Some(n) if exe.file_name() != Some(n) => exe.with_file_name(n),
+        _ => exe,
+    }
+}
+
+/// The tool among `tools` that a multi-call binary's program name (`argv[0]`, a path or a bare
+/// name) names by its file name, if any (spec 004 FR26).
+pub fn tool_named<'a>(program: &std::ffi::OsStr, tools: &[&'a str]) -> Option<&'a str> {
+    let name = std::path::Path::new(program).file_name()?.to_str()?;
+    tools.iter().copied().find(|t| *t == name)
+}
+
 #[abi]
 pub unsafe extern "C-unwind" fn lean_io_app_path() -> lean_obj_res {
     // SAFETY: fresh strings and results.
     unsafe {
         match std::env::current_exe() {
-            Ok(p) => lean_io_result_mk_ok(crate::string::mk_string_from_bytes(
-                p.as_os_str().as_encoded_bytes(),
-            )),
+            Ok(p) => {
+                let p = app_path_as(p, APP_NAME.get().map(|n| n.as_os_str()));
+                lean_io_result_mk_ok(crate::string::mk_string_from_bytes(
+                    p.as_os_str().as_encoded_bytes(),
+                ))
+            }
             Err(_) => io_result_mk_error_str("failed to locate application"),
         }
     }
@@ -1438,5 +1468,39 @@ pub unsafe extern "C-unwind" fn lean_byteslice_beq(a: b_lean_obj_arg, b: b_lean_
         let pa = core::slice::from_raw_parts(lean_sarray_cptr(xa).add(sa), na);
         let pb = core::slice::from_raw_parts(lean_sarray_cptr(xb).add(sb), na);
         (pa == pb) as u8
+    }
+}
+
+#[cfg(test)]
+mod app_path_tests {
+    /// spec 004 FR26: a multi-call binary started through `bin/lake` reports `bin/lake` as its
+    /// path (Lake exports it as `LAKE` and runs it again), and its own path as itself.
+    #[test]
+    fn app_path_is_the_tools_own() {
+        use std::path::PathBuf;
+        let exe = PathBuf::from("/toolchain/bin/lean");
+        let lake: &std::ffi::OsStr = "lake".as_ref();
+        let lean: &std::ffi::OsStr = "lean".as_ref();
+        assert_eq!(
+            super::app_path_as(exe.clone(), Some(lake)),
+            PathBuf::from("/toolchain/bin/lake")
+        );
+        assert_eq!(super::app_path_as(exe.clone(), Some(lean)), exe);
+        assert_eq!(super::app_path_as(exe.clone(), None), exe);
+    }
+
+    /// spec 004 FR26: the multi-call binary runs the tool its program name names (a path or a
+    /// bare name), and none (`lean` itself) for any other name.
+    #[test]
+    fn program_names_choose_the_tool() {
+        let tools = ["lake", "leanexport", "leanchecker", "leanir"];
+        let name = |p: &str| super::tool_named(std::ffi::OsStr::new(p), &tools);
+        assert_eq!(name("/toolchain/bin/lake"), Some("lake"));
+        assert_eq!(name("leanchecker"), Some("leanchecker"));
+        assert_eq!(name("./leanexport"), Some("leanexport"));
+        assert_eq!(name("bin/leanir"), Some("leanir"));
+        assert_eq!(name("/toolchain/bin/lean"), None);
+        assert_eq!(name("slean"), None);
+        assert_eq!(name("/toolchain/bin/lake-wrapper"), None);
     }
 }

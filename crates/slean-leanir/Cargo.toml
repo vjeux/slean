@@ -1,14 +1,13 @@
 [package]
 name = "slean-leanir"
-description = "leanir, Lean's code generator as a separate process, on slean"
+description = "leanir, Lean's code generator as a separate process, on slean (spec 004 FR26: the multi-call `lean` runs its `main` when started as `leanir`)"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
 
-[[bin]]
-name = "leanir"
-path = "src/main.rs"
+[lib]
+path = "src/lib.rs"
 
 [dependencies]
 lean-obj = { path = "../lean-obj" }

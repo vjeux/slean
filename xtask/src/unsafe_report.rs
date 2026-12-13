@@ -344,6 +344,7 @@ pub(crate) const FORBID: &[&str] = &[
     "slean-sat-lean",
     "slean-lake-bin",
     "slean-leanexport-bin",
+    "slean-driver",
     // spec 003 DEC-4: no hand-written unsafe, forbid(unsafe_code) already in their lib.rs
     "slean-core",
     "slean-elab-do",

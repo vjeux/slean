@@ -1,14 +1,13 @@
 [package]
 name = "slean-leanexport-bin"
-description = "slean's `leanexport` binary, over slean-leanexport: a package of its own, so that the link arguments `cargo xtask slean` writes relink it without rebuilding slean-leanexport's library"
+description = "slean's `leanexport` `main` (spec 004 FR26: the multi-call `lean` runs it when started as `leanexport`), over slean-leanexport"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
 
-[[bin]]
-name = "leanexport"
-path = "src/main.rs"
+[lib]
+path = "src/lib.rs"
 
 [dependencies]
 slean-leanexport = { path = "../slean-leanexport" }

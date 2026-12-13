@@ -15,9 +15,6 @@ mod leanir;
 use slean_frontend as _;
 
 /// With slean-rt as the runtime, Rust allocations go to its heap (as `slean`'s and `lake`'s).
-#[cfg(feature = "slean-runtime")]
-#[global_allocator]
-static GLOBAL: slean_rt::alloc::RustAlloc = slean_rt::alloc::RustAlloc;
 
 // The coverage hooks Lean's instrumented C calls (`cargo xtask slean --coverage`).
 #[cfg(feature = "coverage")]
@@ -99,8 +96,10 @@ mod linked {
     }
 }
 
+/// `leanir`'s `main`: this package's executable runs it, and so does the multi-call `lean`
+/// started as `leanir` (spec 004 FR26).
 #[cfg(slean_leanir_linked)]
-fn main() {
+pub fn main() -> ! {
     slean_panic::install_hook();
     // `init!` steps compute some constants with the interpreter (spec 016 FR22); registered before
     // any of Lean's initializers runs.
@@ -122,8 +121,9 @@ fn main() {
     std::process::exit(linked::run());
 }
 
+/// `leanir`'s `main` without Lean's library: it only says so.
 #[cfg(not(slean_leanir_linked))]
-fn main() {
+pub fn main() -> ! {
     eprintln!("leanir: built without Lean's library (build it with `cargo xtask slean`)");
     std::process::exit(1);
 }

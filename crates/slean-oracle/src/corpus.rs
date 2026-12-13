@@ -975,14 +975,35 @@ pub fn test_toolchain(
         std::fs::create_dir_all(dir.join("src")).map_err(|e| e.to_string())?;
         std::os::unix::fs::symlink(src, dir.join("src").join("lean")).map_err(|e| e.to_string())?;
     }
-    for e in std::fs::read_dir(ref_dir.join("bin")).map_err(|e| e.to_string())? {
+    link_test_bin(
+        &ref_dir.join("bin"),
+        slean.map(|sl| sl.bin.as_path()),
+        slean.and_then(|sl| sl.lake.as_deref()),
+        &bin,
+    )?;
+    std::fs::write(dir.join(".ready"), "").map_err(|e| e.to_string())?;
+    Ok(dir)
+}
+
+/// A test toolchain's `bin`: the reference's executables, with slean's binary as `lean` and
+/// slean's own `lake` (when it has one) as `lake`, each hard-linked (or copied).
+fn link_test_bin(
+    reference_bin: &Path,
+    slean_bin: Option<&Path>,
+    slean_lake: Option<&Path>,
+    bin: &Path,
+) -> Result<(), String> {
+    for e in std::fs::read_dir(reference_bin).map_err(|e| e.to_string())? {
         let e = e.map_err(|e| e.to_string())?;
         let name = e.file_name();
         let to = bin.join(&name);
-        let from = match (&slean, name.to_str()) {
-            (Some(sl), Some("lean")) => sl.bin.clone(),
-            // slean's own lake, when it has one.
-            (Some(sl), Some("lake")) if sl.lake.is_some() => sl.lake.clone().unwrap(),
+        let from = match (name.to_str(), slean_bin, slean_lake) {
+            (Some("lean"), Some(b), _) => b.to_path_buf(),
+            // slean's own lake: a link to slean's multi-call binary (spec 004 FR26) is linked as
+            // the file it names, so that the tool keeps its own name here.
+            (Some("lake"), Some(_), Some(lake)) => {
+                std::fs::canonicalize(lake).unwrap_or_else(|_| lake.to_path_buf())
+            }
             _ => e.path(),
         };
         // Hard links (or copies): a program that finds its siblings from its own path must
@@ -992,8 +1013,7 @@ pub fn test_toolchain(
             std::fs::copy(&from, &to).map_err(|e| format!("{}: {e}", to.display()))?;
         }
     }
-    std::fs::write(dir.join(".ready"), "").map_err(|e| e.to_string())?;
-    Ok(dir)
+    Ok(())
 }
 
 /// The toolchain directory whose `lean` is slean, for commands outside Lean's test suite.
@@ -2145,6 +2165,51 @@ pub fn check(ctx: &Ctx, item: &Item, sides: Option<&ScriptSides>) -> ItemResult 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 004 FR26: when slean's `lake` is a link to its multi-call binary, the test
+    /// toolchain's `bin/lake` is that binary under the name `lake` (a hard link to the file the
+    /// link names, not a link back), so the process started as `lake` runs Lake; `lean` is slean's
+    /// binary and the other executables are the reference's.
+    #[test]
+    fn a_linked_lake_keeps_its_name() {
+        use std::os::unix::fs::MetadataExt;
+        let tmp = std::env::temp_dir().join(format!("slean-test-bin-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&tmp);
+        let reference = tmp.join("reference/bin");
+        std::fs::create_dir_all(&reference).unwrap();
+        for name in ["lean", "lake", "leanc"] {
+            std::fs::write(reference.join(name), format!("reference {name}")).unwrap();
+        }
+        let slean = tmp.join("slean/bin");
+        std::fs::create_dir_all(&slean).unwrap();
+        std::fs::write(slean.join("lean"), "slean multi-call binary").unwrap();
+        std::os::unix::fs::symlink("lean", slean.join("lake")).unwrap();
+        let bin = tmp.join("test-toolchain/bin");
+        std::fs::create_dir_all(&bin).unwrap();
+        link_test_bin(
+            &reference,
+            Some(&slean.join("lean")),
+            Some(&slean.join("lake")),
+            &bin,
+        )
+        .unwrap();
+        let lake = std::fs::symlink_metadata(bin.join("lake")).unwrap();
+        assert!(
+            lake.is_file(),
+            "bin/lake is a file of its own name, not a link"
+        );
+        let binary = std::fs::metadata(slean.join("lean")).unwrap();
+        assert_eq!(lake.ino(), binary.ino(), "bin/lake is slean's binary");
+        assert_eq!(
+            std::fs::read_to_string(bin.join("lean")).unwrap(),
+            "slean multi-call binary"
+        );
+        assert_eq!(
+            std::fs::read_to_string(bin.join("leanc")).unwrap(),
+            "reference leanc"
+        );
+        let _ = std::fs::remove_dir_all(&tmp);
+    }
 
     /// spec 040 FR32: a failed slean run that produced nothing in almost no CPU time is a
     /// transient failure (never cached, run once more); a real failure or the reference is not.

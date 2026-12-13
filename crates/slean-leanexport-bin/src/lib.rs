@@ -11,10 +11,6 @@ use slean_frontend as _;
 // The library this binary runs (its driver is called only when LeanExport is linked).
 use slean_leanexport as _;
 
-#[cfg(feature = "slean-runtime")]
-#[global_allocator]
-static GLOBAL: slean_rt::alloc::RustAlloc = slean_rt::alloc::RustAlloc;
-
 #[cfg(feature = "coverage")]
 use slean_coverage as _;
 
@@ -64,7 +60,9 @@ fn run() -> i32 {
     1
 }
 
-fn main() {
+/// `leanexport`'s `main`: this package's executable runs it, and so does the multi-call `lean`
+/// started as `leanexport` (spec 004 FR26).
+pub fn main() -> ! {
     slean_panic::install_hook();
     slean_leanobj::port::set_constant_evaluator(slean_ir::interp::eval_constant_for_init);
     std::process::exit(run());
