@@ -41,13 +41,13 @@ pub fn is_match_value(m: &mut MetaM<'_>, e: &Expr) -> R<bool> {
     if lv::get_uint64_value_q(m, &e)?.is_some() {
         return Ok(true);
     }
-    if lean_calls::lean::meta::lit_values::get_float_value_q(m, e.clone())?
+    if slean_meta::lit_values::exports::get_float_value_q(m, e.clone())?
         .get()
         .is_some()
     {
         return Ok(true);
     }
-    if lean_calls::lean::meta::lit_values::get_float32_value_q(m, e)?
+    if slean_meta::lit_values::exports::get_float32_value_q(m, e)?
         .get()
         .is_some()
     {

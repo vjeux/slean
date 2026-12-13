@@ -88,7 +88,7 @@ fn opt_bool(
 
 /// `mkNatLit n` (`toExpr n`).
 fn mk_nat_lit(n: &Nat) -> Expr {
-    lean_calls::lean::expr::mk_nat_lit(n.clone())
+    slean_data::vocab::expr::mk_nat_lit(n.clone())
 }
 
 fn mk_raw_nat_lit(n: &Nat) -> Expr {
@@ -232,8 +232,11 @@ fn mk_splitter_hyps(
         for overlapping_idx in overlaps_overlapping(overlaps, &nat(idx)) {
             let oi = small(&overlapping_idx);
             let not_alt = not_alts.get(oi).cloned().unwrap_or_else(default_expr);
-            let h =
-                lean_calls::lean::meta::basic::instantiate_forall(m, not_alt, &larray(&patterns))?;
+            let h = slean_meta::basic_misc::exports::instantiate_forall(
+                m,
+                not_alt,
+                &larray(&patterns),
+            )?;
             if let Some(h) = simp_h_q(m, &h, patterns.len())? {
                 not_alt_idxs.push(oi);
                 hs.push(h);
@@ -319,7 +322,7 @@ fn with_alts_loop<T>(
     let minor_type = if has_params {
         minor_type
     } else {
-        lean_calls::lean::expr::mk_simple_thunk_type(minor_type)
+        slean_data::vocab::expr::mk_simple_thunk_type(minor_type)
     };
     let minor_name = append_index_after(H.get(), idx + 1);
     trace(m, MATCH_DEBUG.get(), || {
@@ -722,7 +725,7 @@ fn solve_cnstrs_go(m: &mut MetaM<'_>, mvar_id: &MVarId, alt: Alt, st: &mut State
                 trace(m, MATCH_MATCH.get(), || {
                     m!("assignGoalOf failed ", e_type, " =?= ", target_type)
                 })?;
-                let msg = lean_calls::lean::meta::check::mk_has_type_but_is_expected_msg(
+                let msg = slean_meta::check::exports::mk_has_type_but_is_expected_msg(
                     m,
                     e_type.clone(),
                     target_type.clone(),
@@ -759,7 +762,7 @@ fn solve_cnstrs_go(m: &mut MetaM<'_>, mvar_id: &MVarId, alt: Alt, st: &mut State
 
 /// `isCtorIdxHasNotBit? e`: `x` of a `ctorIdx x ≠ k`-style hypothesis.
 fn is_ctor_idx_has_not_bit_q(e: &Expr) -> Option<FVarId> {
-    let app = lean_calls::lean::meta::has_not_bit::is_has_not_bit_q(e.clone())
+    let app = slean_meta::small_utils::exports::is_has_not_bit_q(e.clone())
         .get()?
         .clone();
     if !is_app(&app) {
@@ -929,7 +932,7 @@ fn throw_cases_exception<T>(m: &mut MetaM<'_>, p: &Problem, ex: Exception) -> R<
                     "- <constructor> = <constructor>, examples: List.cons x xs = List.cons y ys, and List.cons x xs = List.nil",
                 ),
             );
-            let msg = lean_calls::lean::message::compose_preserving_kind(msg.clone(), tail);
+            let msg = slean_data::vocab::message::compose_preserving_kind(msg.clone(), tail);
             Err(Exception::error(r#ref.clone(), msg))
         }
         _ => Err(ex),
@@ -1469,12 +1472,9 @@ fn expand_fin_value_pattern(m: &mut MetaM<'_>, p: Problem) -> R<Problem> {
         let new = match first_pattern(alt).map(|p| p.view()) {
             Some(PatternView::Val { e }) => match slean_meta::lit_values::get_fin_value_q(m, e)? {
                 Some((n, v)) => {
-                    let lt = lean_calls::lean::meta::app_builder::meta_mk_lt(
-                        m,
-                        mk_nat_lit(&v),
-                        mk_nat_lit(&n),
-                    )?;
-                    let h = lean_calls::lean::meta::app_builder::mk_decide_proof(m, lt)?;
+                    let lt =
+                        slean_meta::app_builder::exports::mk_lt(m, mk_nat_lit(&v), mk_nat_lit(&n))?;
+                    let h = slean_meta::app_builder::exports::mk_decide_proof(m, lt)?;
                     let pat = ctor_pattern(
                         FIN_MK.get(),
                         vec![mk_nat_lit(&n)],
@@ -1556,7 +1556,7 @@ fn check_next_pattern_types(m: &mut MetaM<'_>, p: &Problem) -> R<()> {
                     let x_type = infer_type(m, &x)?;
                     let e_type = infer_type(m, &e)?;
                     if !is_def_eq(m, &x_type, &e_type)? {
-                        let msg = lean_calls::lean::meta::check::mk_has_type_but_is_expected_msg(
+                        let msg = slean_meta::check::exports::mk_has_type_but_is_expected_msg(
                             m,
                             e_type,
                             x_type,
@@ -1616,7 +1616,7 @@ pub fn is_ex_falso_transition(m: &mut MetaM<'_>, p: &Problem) -> R<bool> {
     if p.alts().is_nil() {
         with_goal_of(m, p, |m| {
             let target_type = get_mvar_type(m, p.mvar_id())?;
-            Ok(!lean_calls::lean::expr::is_false(target_type))
+            Ok(!slean_data::vocab::expr2::is_false(target_type))
         })
     } else {
         Ok(false)
@@ -1912,7 +1912,7 @@ pub fn mk_matcher_input_num_discrs(input: &MkMatcherInput) -> usize {
 
 fn collect_expr(m: &mut MetaM<'_>, s: CollectState, e: &Expr) -> CollectState {
     let e = instantiate_mvars(m, e.clone());
-    lean_calls::lean::util::collect_f_vars::collect_f_vars(s, e)
+    slean_data::util::collect_fvars::collect_fvars(s, e)
 }
 
 fn collect_pattern(m: &mut MetaM<'_>, s: CollectState, p: &Pattern) -> CollectState {
@@ -1962,7 +1962,7 @@ pub fn collect_dependencies(m: &mut MetaM<'_>, input: &MkMatcherInput) -> R<Tree
             s = collect_pattern(m, s, p);
         }
     }
-    let s = lean_calls::lean::meta::collect_f_vars::add_dependencies(m, s)?;
+    let s = slean_meta::collect_fvars::exports::add_dependencies(m, s)?;
     Ok(s.fvar_set().clone())
 }
 
@@ -1977,7 +1977,7 @@ pub fn with_clean_lctx_for<T>(
     let mut lctx = lctx0.clone();
     for d in lctx_decls(&lctx0).iter().rev() {
         if !s.contains(fvar_id_cmp, d.fvar_id()) {
-            lctx = lean_calls::lean::local_context::erase(lctx, d.fvar_id());
+            lctx = slean_data::vocab::local_context::erase(lctx, d.fvar_id());
         }
     }
     use lean_types::lean::metavar_context::LocalInstanceApi;
@@ -2047,12 +2047,8 @@ pub fn mk_matcher_aux_definition(
         lean_calls::lean::meta::r#match::r#match::GEN_MATCHER_CODE.get(),
         m,
     );
-    let result = lean_calls::lean::meta::closure::mk_value_type_closure(
-        m,
-        ty.clone(),
-        value.clone(),
-        false,
-    )?;
+    let result =
+        slean_meta::closure::exports::mk_value_type_closure(m, ty.clone(), value.clone(), false)?;
     let env = m.env().clone();
     let level_args = list(vec_of_array(result.level_args()));
     let expr_args = vec_of_array(result.expr_args());
@@ -2210,7 +2206,8 @@ fn mk_matcher_result(
         )
     })?;
     let u_elim_pos = get_u_elim_pos_q(m, &levels, u_elim_gen)?;
-    let _ = lean_calls::lean::meta::basic::is_level_def_eq(m, u_elim_gen.clone(), u_elim.clone())?;
+    let _ =
+        slean_meta::meta_basic::exports::is_level_def_eq(m, u_elim_gen.clone(), u_elim.clone())?;
     let overlaps = st.overlaps.clone().unwrap_or_else(overlaps_empty);
     let add_matcher = match add_matcher {
         Some(f) => {
@@ -2442,7 +2439,7 @@ pub fn get_mk_matcher_input_in_context(
     let mut ps = vec_of_array(ma.params());
     ps.push(ma.motive().clone());
     let matcher_type =
-        lean_calls::lean::meta::basic::instantiate_forall(m, matcher_type, &larray(&ps))?;
+        slean_meta::basic_misc::exports::instantiate_forall(m, matcher_type, &larray(&ps))?;
     let u = match info.u_elim_pos_q().get() {
         Some(idx) => {
             let lps = vec_of(matcher_const.level_params());
@@ -2469,7 +2466,7 @@ pub fn get_mk_matcher_input_in_context(
         },
     )?;
     let matcher_type =
-        lean_calls::lean::meta::basic::instantiate_forall(m, matcher_type, ma.discrs())?;
+        slean_meta::basic_misc::exports::instantiate_forall(m, matcher_type, ma.discrs())?;
     let lhss = m.forall_telescope_reducing_aux(
         matcher_type,
         Some(ma.alts().len()),

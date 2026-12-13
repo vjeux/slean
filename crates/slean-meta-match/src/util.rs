@@ -260,12 +260,12 @@ pub fn is_private_name(n: &Name) -> bool {
 
 /// `a.isSuffixOf b` on names.
 pub fn name_is_suffix_of(a: &Name, b: &Name) -> bool {
-    lean_calls::lean::data::name::is_suffix_of(a, b)
+    slean_data::data::name::is_suffix_of(a, b)
 }
 
 /// `n.getPrefix`.
 pub fn name_get_prefix(n: &Name) -> Name {
-    lean_calls::lean::data::name::get_prefix(n)
+    slean_data::data::name::get_prefix(n)
 }
 
 // ----- MetaM -----
@@ -510,7 +510,7 @@ pub fn is_def_eq_guarded(m: &mut MetaM<'_>, a: &Expr, b: &Expr) -> R<bool> {
 
 /// `getLevel type`.
 pub fn get_level(m: &mut MetaM<'_>, ty: &Expr) -> R<Level> {
-    lean_calls::lean::meta::infer_type::get_level(m, ty.clone())
+    slean_meta::infer_type::exports::get_level(m, ty.clone())
 }
 
 /// `dependsOn e fvarId`.
@@ -725,17 +725,21 @@ pub fn replace_fvar_id(e: &Expr, id: &FVarId, v: &Expr) -> Expr {
 
 /// `localDecl.replaceFVarId fvarId e`.
 pub fn local_decl_replace_fvar_id(d: &LocalDecl, id: &FVarId, v: &Expr) -> LocalDecl {
-    lean_calls::lean::local_context::local_decl_replace_f_var_id(id.clone(), v, d.clone())
+    slean_data::vocab::local_context::odb_entries::local_decl_replace_fvar_id(
+        id.clone(),
+        v,
+        d.clone(),
+    )
 }
 
 /// `MessageData.ofConstName c`.
 pub fn of_const_name(c: &Name) -> MessageData {
-    lean_calls::lean::message::of_const_name(c.clone(), false)
+    slean_data::vocab::message_format::of_const_name_port(c.clone(), false)
 }
 
 /// `MessageData.joinSep msgs sep`.
 pub fn join_sep(msgs: Vec<MessageData>, sep: MessageData) -> MessageData {
-    lean_calls::lean::message::join_sep(List::from_vec(msgs), sep)
+    slean_data::vocab::message::message_join_sep(List::from_vec(msgs), sep)
 }
 
 /// `MessageData.ofList msgs`.

@@ -147,10 +147,8 @@ pub fn mk_sparse_cases_on(m: &mut MetaM<'_>, ind_name: &Name, ctors: &[Name]) ->
             a.extend(indices.iter().cloned());
             a.push(major.clone());
             let ctor_idx_app = mk_app_n(mk_const(ctor_idx_name.clone(), us.clone()), &a);
-            let hyp = lean_calls::lean::meta::has_not_bit::mk_has_not_bit(
-                ctor_idx_app,
-                &overlapping_idxs,
-            );
+            let hyp =
+                slean_meta::small_utils::exports::mk_has_not_bit(ctor_idx_app, &overlapping_idxs);
             with_local_decl_d(m, H.get().clone(), hyp, |m, h| {
                 mk_forall_fvars(m, &[h], mk_app_n(motive.clone(), &ism))
             })?
@@ -171,7 +169,7 @@ pub fn mk_sparse_cases_on(m: &mut MetaM<'_>, ind_name: &Name, ctors: &[Name]) ->
         let e = Expr::app(e, motive2);
         let e = mk_app_n(e, &indices);
         let e = Expr::app(e, major.clone());
-        let alt_types = vec_of_array(&lean_calls::lean::meta::infer_type::infer_argument_types_n(
+        let alt_types = vec_of_array(&slean_meta::infer_type::exports::infer_argument_types_n(
             m,
             nat(ind_ctors.len()),
             e.clone(),
@@ -186,7 +184,7 @@ pub fn mk_sparse_cases_on(m: &mut MetaM<'_>, ind_name: &Name, ctors: &[Name]) ->
                 } else {
                     let ctor_info = get_const_info_ctor(m, ctor)?;
                     let idx = ctor_info.cidx().clone();
-                    let p = lean_calls::lean::meta::has_not_bit::mk_has_not_bit_proof(
+                    let p = slean_meta::small_utils::exports::mk_has_not_bit_proof(
                         m,
                         Expr::lit(lean_types::lean::expr::Literal::nat_val(idx)),
                         &overlapping_idxs,
@@ -196,7 +194,7 @@ pub fn mk_sparse_cases_on(m: &mut MetaM<'_>, ind_name: &Name, ctors: &[Name]) ->
             })?);
         }
         let e = mk_app_n(e, &alts);
-        let e = lean_calls::lean::meta::transform::beta_reduce(m.inner_mut(), e)?;
+        let e = slean_meta::transform::exports::beta_reduce(m.inner_mut(), e)?;
         let mut fv = params.clone();
         fv.push(motive.clone());
         fv.extend(indices.iter().cloned());

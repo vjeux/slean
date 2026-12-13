@@ -43,9 +43,11 @@ pub fn max_levels(m: &mut MetaM<'_>, es: &[Expr]) -> R<Level> {
     let mut max_level = get_level(m, &es[0])?;
     for e in &es[1..] {
         let l = get_level(m, e)?;
-        max_level = lean_calls::lean::level::mk_level_max_prime(max_level, l);
+        max_level = slean_data::vocab::level::mk_level_max_prime(max_level, l);
     }
-    Ok(reassoc_max(&lean_calls::lean::level::normalize(&max_level)))
+    Ok(reassoc_max(&slean_data::vocab::level::normalize(
+        &max_level,
+    )))
 }
 
 /// `mkPULift r t`.
@@ -95,14 +97,14 @@ pub fn mk_pulift_down(m: &mut MetaM<'_>, e: &Expr) -> R<Expr> {
 pub fn mk_nat_lookup_table_lifting(m: &mut MetaM<'_>, n: &Expr, es: &[Expr]) -> R<Expr> {
     let u = max_levels(m, es)?;
     let one = Level::succ(Level::zero());
-    let u2 = reassoc_max(&lean_calls::lean::level::normalize(
-        &lean_calls::lean::level::mk_level_max_prime(u.clone(), one),
+    let u2 = reassoc_max(&slean_data::vocab::level::normalize(
+        &slean_data::vocab::level::mk_level_max_prime(u.clone(), one),
     ));
     let mut lifted = Vec::new();
     for e in es {
         lifted.push(mk_pulift(m, &u, e)?);
     }
-    lean_calls::lean::meta::nat_table::mk_nat_lookup_table(
+    slean_meta::small_utils::exports::mk_nat_lookup_table(
         m,
         n.clone(),
         Expr::sort(u2),
@@ -171,7 +173,7 @@ fn mk_ctor_elim_type(m: &mut MetaM<'_>, ind_name: &Name) -> R<()> {
     add_and_compile(m, Declaration::defn_decl(dv))?;
     let n = decl_name.clone();
     modify_env(m, |env| {
-        lean_calls::lean::meta::completion_name::add_to_completion_black_list(env, n)
+        slean_meta::completion_name::exports::add_to_completion_black_list(env, n)
     });
     add_protected(m, &decl_name);
     set_reducible_attribute(m, &decl_name);
@@ -244,7 +246,7 @@ fn mk_ind_ctor_elim(m: &mut MetaM<'_>, ind_name: &Name) -> R<()> {
                                     &[mk_const0(NAT.get()), ctor_idx.clone(), raw_nat(i)],
                                 );
                                 with_local_decl_d(m, H.get().clone(), heq, |m, h2| {
-                                    let e = lean_calls::lean::meta::app_builder::mk_eq_nd_rec(
+                                    let e = slean_meta::app_builder::exports::mk_eq_nd_rec(
                                         m,
                                         k_type_f.clone(),
                                         k.clone(),
@@ -284,7 +286,7 @@ fn mk_ind_ctor_elim(m: &mut MetaM<'_>, ind_name: &Name) -> R<()> {
     mark_aux_recursor(m, &decl_name);
     let n = decl_name.clone();
     modify_env(m, |env| {
-        lean_calls::lean::meta::completion_name::add_to_completion_black_list(env, n)
+        slean_meta::completion_name::exports::add_to_completion_black_list(env, n)
     });
     add_protected(m, &decl_name);
     set_reducible_attribute(m, &decl_name);
@@ -304,7 +306,7 @@ pub fn mk_ctor_elim(m: &mut MetaM<'_>, ind_name: &Name) -> R<()> {
     if ind_val.ctors().len() <= 1 {
         return Ok(());
     }
-    if lean_calls::lean::meta::infer_type::is_prop_former_type(
+    if slean_meta::infer_type::exports::is_prop_former_type(
         m,
         ind_val.to_constant_val().r#type().clone(),
     )? {
@@ -403,7 +405,7 @@ fn mk_constructor_elim(m: &mut MetaM<'_>, ind_name: &Name) -> R<()> {
         });
         let n = decl_name.clone();
         modify_env(m, |env| {
-            lean_calls::lean::meta::completion_name::add_to_completion_black_list(env, n)
+            slean_meta::completion_name::exports::add_to_completion_black_list(env, n)
         });
         add_protected(m, &decl_name);
         super::cases_on_same_ctor::set_tag(

@@ -107,7 +107,7 @@ fn rec_levels(m: &mut MetaM<'_>, rec_name: &Name, lps: &List<Name>) -> R<(Level,
 fn major_level(m: &mut MetaM<'_>, major: &Expr) -> R<Level> {
     let t = infer_type(m, major)?;
     let tt = infer_type(m, &t)?;
-    match lean_calls::lean::meta::infer_type::type_former_type_level(m, tt)?.get() {
+    match slean_meta::infer_type::exports::type_former_type_level(m, tt)?.get() {
         Some(l) => Ok(l.clone()),
         None => throw_error(
             m,
@@ -201,13 +201,13 @@ pub fn mk_below(m: &mut MetaM<'_>, ind_name: &Name) -> R<()> {
             if !ind_val.is_rec() {
                 return Ok(());
             }
-            if lean_calls::lean::meta::infer_type::is_prop_former_type(
+            if slean_meta::infer_type::exports::is_prop_former_type(
                 m,
                 ind_val.to_constant_val().r#type().clone(),
             )? {
                 return Ok(());
             }
-            let rec_name = lean_calls::lean::declaration::mk_rec_name(ind_name.clone());
+            let rec_name = slean_data::vocab::declaration::mk_rec_name(ind_name.clone());
             let below_name = lean_calls::lean::aux_recursor::mk_below_name(ind_name.clone());
             let np = small(ind_val.num_params());
             mk_below_from_rec(m, &rec_name, np, &below_name)?;
@@ -554,13 +554,13 @@ pub fn mk_b_rec_on(m: &mut MetaM<'_>, ind_name: &Name) -> R<()> {
             if !ind_val.is_rec() {
                 return Ok(());
             }
-            if lean_calls::lean::meta::infer_type::is_prop_former_type(
+            if slean_meta::infer_type::exports::is_prop_former_type(
                 m,
                 ind_val.to_constant_val().r#type().clone(),
             )? {
                 return Ok(());
             }
-            let rec_name = lean_calls::lean::declaration::mk_rec_name(ind_name.clone());
+            let rec_name = slean_data::vocab::declaration::mk_rec_name(ind_name.clone());
             let brec_on_name = lean_calls::lean::aux_recursor::mk_b_rec_on_name(ind_name.clone());
             let np = small(ind_val.num_params());
             let all = vec_of(ind_val.all());

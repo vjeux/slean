@@ -70,7 +70,7 @@ pub fn pattern_to_expr(m: &mut MetaM<'_>, p: &Pattern, annotate: bool) -> R<Expr
     match p.view() {
         PatternView::Inaccessible { e } => {
             if annotate {
-                Ok(lean_calls::lean::expr::mk_inaccessible(e.clone()))
+                Ok(slean_data::vocab::expr3::mk_inaccessible(e.clone()))
             } else {
                 Ok(e.clone())
             }
@@ -90,7 +90,7 @@ pub fn pattern_to_expr(m: &mut MetaM<'_>, p: &Pattern, annotate: bool) -> R<Expr
             for x in xs.iter() {
                 es.push(pattern_to_expr(m, x, annotate)?);
             }
-            lean_calls::lean::meta::app_builder::mk_array_lit(m, r#type.clone(), list(es))
+            slean_meta::app_builder::exports::mk_array_lit(m, r#type.clone(), list(es))
         }
         PatternView::Ctor {
             ctor_name,
@@ -455,10 +455,10 @@ pub fn counter_examples_to_message_data(cexs: &LArray<List<Example>>) -> Message
 /// `toPattern e`: the pattern an expression occurring as an argument of a `match` motive
 /// application denotes.
 pub fn to_pattern(m: &mut MetaM<'_>, e: &Expr) -> R<Pattern> {
-    if let Some(t) = lean_calls::lean::expr::inaccessible_q(e).get() {
+    if let Some(t) = slean_data::vocab::expr3::inaccessible_q(e).get() {
         return Ok(Pattern::inaccessible(t.clone()));
     }
-    if let Some(p) = lean_calls::lean::util::recognizers::array_lit_q(e).get() {
+    if let Some(p) = slean_data::util::recognizers::array_lit_q(e).get() {
         let alpha = p.fst().clone();
         let mut pats = Vec::new();
         for lit in p.snd().iter() {

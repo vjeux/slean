@@ -194,7 +194,7 @@ pub fn simp_h(m: &mut MetaM<'_>, mvar_id: &MVarId, num_eqs: usize) -> R<Option<M
         let ty = get_mvar_type(m, mvar_id)?;
         let num_vars =
             m.forall_telescope(ty, false, |_, ys, _| Ok(ys.len().saturating_sub(num_eqs)))?;
-        let fvar_ids = lean_calls::lean::local_context::get_f_var_ids(m.lctx());
+        let fvar_ids = slean_data::vocab::local_context::get_fvar_ids(m.lctx());
         let mvar_id = clear::try_clear_many(m, mvar_id.clone(), &fvar_ids)?;
         let r = intro::intro_n(
             m,

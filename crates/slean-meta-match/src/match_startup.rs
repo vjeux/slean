@@ -24,7 +24,7 @@ pub fn init_fn_trace_classes() -> Result<lean_obj::Obj, lean_types::init::system
         2,
     );
     for last in ["match", "debug", "unify"] {
-        lean_calls::lean::util::trace::register_trace_class(
+        slean_data::util::trace::register_trace_class(
             lean_obj::Shared::new(slean_core::rt::names::name(&["Meta", "Match", last]))
                 .into_inner(),
             false,

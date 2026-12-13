@@ -257,7 +257,7 @@ pub fn mk_cases_on_same_ctor_het(m: &mut MetaM<'_>, decl_name: &Name, ind_name: 
     mark_aux_recursor(m, decl_name);
     let dn = decl_name.clone();
     modify_env(m, |env| {
-        lean_calls::lean::meta::completion_name::add_to_completion_black_list(env, dn)
+        slean_meta::completion_name::exports::add_to_completion_black_list(env, dn)
     });
     add_protected(m, decl_name);
     elab_as_elim_set_tag(m, decl_name)?;
@@ -287,10 +287,7 @@ fn occurs_or_in_type(
                         Some(decl) => {
                             use slean_meta::basic::LocalDeclExt;
                             s == *e2
-                                || lean_calls::lean::util::find_expr::occurs(
-                                    e2.clone(),
-                                    decl.type_(),
-                                )
+                                || slean_data::util::find_expr::occurs(e2.clone(), decl.type_())
                         }
                         None => s == *e2,
                     }
@@ -299,7 +296,7 @@ fn occurs_or_in_type(
             };
             lean_obj::Obj::boxed(r as usize)
         });
-    lean_calls::lean::util::find_expr::find_q(&p.into_obj(), t)
+    slean_data::util::find_expr::find_q(&p.into_obj(), t)
         .get()
         .is_some()
 }
@@ -318,7 +315,7 @@ fn occurs_in_ctor_type_mask(m: &mut MetaM<'_>, ctor_name: &Name) -> R<Vec<bool>>
             m.forall_telescope_reducing_aux(ctor_ret, Some(nf), false, false, |m, ys, ctor_ret| {
                 let ctor_ret = whnf(m, &ctor_ret)?;
                 let ctor_ret =
-                    lean_calls::lean::meta::transform::beta_reduce(m.inner_mut(), ctor_ret)?;
+                    slean_meta::transform::exports::beta_reduce(m.inner_mut(), ctor_ret)?;
                 let lctx = m.lctx().clone();
                 Ok(ys
                     .iter()
@@ -340,12 +337,12 @@ fn with_shared_ctor_indices<T>(
     m.forall_telescope_reducing(ctor_type, false, false, |m, zs, ctor_ret| {
         let zs = zs.to_vec();
         let ctor_ret = whnf(m, &ctor_ret)?;
-        let ctor_ret = lean_calls::lean::meta::transform::beta_reduce(m.inner_mut(), ctor_ret)?;
+        let ctor_ret = slean_meta::transform::exports::beta_reduce(m.inner_mut(), ctor_ret)?;
         let ind_name = const_name(get_app_fn(&ctor_ret))
             .cloned()
             .unwrap_or_else(crate::names::anonymous);
         let ind_info = get_const_info_induct(m, &ind_name)?;
-        let indices = vec_of_array(&lean_calls::lean::expr::get_app_args_n(
+        let indices = vec_of_array(&slean_data::vocab::expr_odb::entries::get_app_args_n(
             ctor_ret,
             ind_info.num_indices().clone(),
         ));
@@ -371,7 +368,7 @@ fn with_shared_ctor_indices<T>(
                 }
                 (Some((false, mask2)), Some((_, todo2))) => {
                     let t0 = infer_type(m, &mk_app_n(ctor.clone(), &zs2))?;
-                    let t = lean_calls::lean::meta::basic::whnf_forall(m, t0)?;
+                    let t = slean_meta::meta_basic::exports::whnf_forall(m, t0)?;
                     let n = lean_calls::init::meta::defs::append_after(
                         lean_calls::lean::expr::binding_name_bang(&t),
                         LString::new("'"),
@@ -499,7 +496,7 @@ pub fn mk_cases_on_same_ctor(m: &mut MetaM<'_>, decl_name: &Name, ind_name: &Nam
                                 let (nt, ai) = with_shared_ctor_indices(m, &ctor, |m, zs12, is2, fields1, fields2| {
                                     let ctor_app1 = mk_app_n(ctor.clone(), &fields1);
                                     let ctor_app2 = mk_app_n(ctor.clone(), &fields2);
-                                    let rf = mk_eq_refl(m, lean_calls::lean::expr::mk_nat_lit(nat(i)))?;
+                                    let rf = mk_eq_refl(m, slean_data::vocab::expr::mk_nat_lit(nat(i)))?;
                                     let e = mk_app_n(motive.clone(), &concat(&[&is2, &[ctor_app1, ctor_app2, rf]]));
                                     let e = mk_forall_fvars(m, &zs12, e)?;
                                     let e = if zs12.is_empty() { mk_arrow(m, mk_const0(UNIT.get()), e)? } else { e };
@@ -531,7 +528,7 @@ pub fn mk_cases_on_same_ctor(m: &mut MetaM<'_>, decl_name: &Name, ind_name: &Nam
                                         cases_on2 = Expr::app(cases_on2, motive2);
                                         cases_on2 = mk_app_n(cases_on2, &concat(&[&is_, std::slice::from_ref(&x1), &is_, std::slice::from_ref(&x2)]));
                                         cases_on2 = Expr::app(cases_on2, heq.clone());
-                                        let alt_types2 = vec_of_array(&lean_calls::lean::meta::infer_type::infer_argument_types_n(m, nat(num_ctors), cases_on2.clone())?);
+                                        let alt_types2 = vec_of_array(&slean_meta::infer_type::exports::infer_argument_types_n(m, nat(num_ctors), cases_on2.clone())?);
                                         let mut alts2 = Vec::new();
                                         for (i, ctor_name) in ctors.iter().enumerate() {
                                             let ctor = mk_app_n(mk_const(ctor_name.clone(), list(us.clone())), &params);
@@ -539,7 +536,7 @@ pub fn mk_cases_on_same_ctor(m: &mut MetaM<'_>, decl_name: &Name, ind_name: &Nam
                                             alts2.push(m.forall_telescope(ctor_type.clone(), false, |m, zs1, _| {
                                                 let zs1 = zs1.to_vec();
                                                 m.forall_telescope(ctor_type.clone(), false, |m, zs2, _| {
-                                                    let alt_type = lean_calls::lean::meta::basic::instantiate_forall(m, alt_types2[i].clone(), &larray(&concat(&[&zs1, zs2])))?;
+                                                    let alt_type = slean_meta::basic_misc::exports::instantiate_forall(m, alt_types2[i].clone(), &larray(&concat(&[&zs1, zs2])))?;
                                                     let alt = mk_fresh_expr_synthetic_opaque_mvar(m, alt_type, crate::names::anonymous())?;
                                                     let goal = mvar_id_of(&alt);
                                                     let r = lean_calls::lean::meta::tactic::cases::unify_eqs_q(m, nat(new_refls.len()), goal, subst_empty(), lean_types::Option::none())?;

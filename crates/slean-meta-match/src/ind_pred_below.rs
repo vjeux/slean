@@ -234,7 +234,7 @@ fn with_b_rec_on_args_go2(
             let n = fresh_user_name(m, IH.get())?;
             return with_local_decl_d(m, n, ih_type_to_below_type(&ty, cx), |m, new_ih| {
                 let proof = m.forall_telescope(ty.clone(), false, |m, args, body| {
-                    let f = lean_calls::lean::expr::update_fn(body.clone(), &new_minors[i2]);
+                    let f = slean_data::vocab::expr3::update_fn(body.clone(), &new_minors[i2]);
                     let proof = Expr::app(f, mk_app_n(new_ih.clone(), args));
                     mk_lambda_fvars(m, args, proof)
                 })?;
@@ -420,7 +420,7 @@ pub fn mk_below(m: &mut MetaM<'_>, ind_name: &Name) -> R<()> {
         default_trace_result,
         move |_, _| Ok(m!(of_name(&msg_name))),
         |m| {
-            if !lean_calls::lean::meta::basic::is_inductive_predicate(m, ind_name.clone())? {
+            if !slean_meta::basic_misc::exports::is_inductive_predicate(m, ind_name.clone())? {
                 return Ok(());
             }
             let ind_val = get_const_info_induct(m, ind_name)?;
@@ -432,7 +432,7 @@ pub fn mk_below(m: &mut MetaM<'_>, ind_name: &Name) -> R<()> {
             let large_elim = rec_val.to_constant_val().level_params().len() > level_params.len();
             let t = if large_elim {
                 let c = rec_val.to_constant_val();
-                lean_calls::lean::util::instantiate_level_params::instantiate_level_params(
+                slean_meta::level_params::exports::instantiate_level_params(
                     c.r#type(),
                     c.level_params().clone(),
                     List::cons(Level::zero(), List::nil()),
@@ -641,12 +641,11 @@ fn convert_to_below(
                         &name_append(below_ind_name, &short_ctor_name),
                     )?;
                     let bc = below_ctor.to_constant_val().clone();
-                    let ty =
-                        lean_calls::lean::util::instantiate_level_params::instantiate_level_params(
-                            bc.r#type(),
-                            bc.level_params().clone(),
-                            us.clone(),
-                        );
+                    let ty = slean_meta::level_params::exports::instantiate_level_params(
+                        bc.r#type(),
+                        bc.level_params().clone(),
+                        us.clone(),
+                    );
                     let mut field_exprs = Vec::new();
                     for f in &fields {
                         field_exprs.push(pattern_to_expr(m, f, false)?);
@@ -662,12 +661,12 @@ fn convert_to_below(
                             "}"
                         )
                     })?;
-                    let ty = lean_calls::lean::meta::basic::instantiate_forall(
+                    let ty = slean_meta::basic_misc::exports::instantiate_forall(
                         m,
                         ty,
                         &larray(bx.below_params),
                     )?;
-                    let ty = lean_calls::lean::meta::basic::instantiate_forall(
+                    let ty = slean_meta::basic_misc::exports::instantiate_forall(
                         m,
                         ty,
                         &larray(&field_exprs),
@@ -915,7 +914,7 @@ pub fn mk_below_matcher(
                 old_var_counts.iter().map(|_| Vec::new()).collect();
             while i > 0 {
                 i -= 1;
-                let discr = lean_calls::lean::meta::whnf::whnf_core(m, discrs[i].clone())?;
+                let discr = slean_meta::whnf::exports::whnf_core(m, discrs[i].clone())?;
                 let ExprView::Fvar { fvar_id: var } = get_app_fn(&discr).view() else {
                     continue;
                 };
@@ -997,9 +996,9 @@ pub fn mk_below_matcher(
                     })?;
                     let fvars: Vec<Expr> = fdecls.iter().map(local_decl_to_expr).collect();
                     let old_vars = fvars[..old_count.min(fvars.len())].to_vec();
-                    let t = lean_calls::lean::expr::beta(alt.clone(), larray(&old_vars));
+                    let t = slean_data::vocab::expr2::beta(alt.clone(), larray(&old_vars));
                     let t = if old_count == 0 && !has_eqns && !fvars.is_empty() {
-                        lean_calls::lean::expr::beta_rev(
+                        slean_data::vocab::expr2::beta_rev(
                             t,
                             &larray(&[mk_const0(UNIT_UNIT.get())]),
                             false,

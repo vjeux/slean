@@ -121,7 +121,7 @@ fn update_alts(
             let xs_arr = larray(xs);
             let d = lean_obj::except::try_catch(
                 m,
-                |m| lean_calls::lean::meta::basic::instantiate_forall(m, d.clone(), &xs_arr),
+                |m| slean_meta::basic_misc::exports::instantiate_forall(m, d.clone(), &xs_arr),
                 |m, _| {
                     throw_error(
                         m,
@@ -131,7 +131,7 @@ fn update_alts(
                     )
                 },
             )?;
-            let d = lean_calls::lean::meta::basic::whnf_forall(m, d)?;
+            let d = slean_meta::meta_basic::exports::whnf_forall(m, d)?;
             let ExprView::ForallE {
                 binder_name: n,
                 binder_type: t,
@@ -213,8 +213,11 @@ pub fn add_arg(m: &mut MetaM<'_>, ma: &MatcherApp, e: &Expr) -> R<MatcherApp> {
             let discr = &discrs[i];
             if is_fvar(discr) {
                 let motive_arg = motive_args.get(i).cloned().unwrap_or_else(default_expr);
-                e_type_abst =
-                    lean_calls::lean::expr::replace_f_var(&e_type_abst, discr.clone(), &motive_arg);
+                e_type_abst = slean_data::vocab::expr2::replace_fvar(
+                    &e_type_abst,
+                    discr.clone(),
+                    &motive_arg,
+                );
             }
         }
         let motive_body = mk_arrow(m, e_type_abst, motive_body)?;
@@ -227,7 +230,7 @@ pub fn add_arg(m: &mut MetaM<'_>, ma: &MatcherApp, e: &Expr) -> R<MatcherApp> {
         };
         let motive = mk_lambda_fvars(m, motive_args, motive_body)?;
         let aux = mk_aux(ma, &matcher_levels, motive.clone());
-        if !lean_calls::lean::meta::check::is_type_correct(m, aux.clone())? {
+        if !slean_meta::check::exports::is_type_correct(m, aux.clone())? {
             return throw_error(
                 m,
                 m!(
@@ -295,7 +298,7 @@ pub fn refine_through(m: &mut MetaM<'_>, ma: &MatcherApp, e: &Expr) -> R<Vec<Exp
         };
         let motive = mk_lambda_fvars(m, motive_args, e_eq)?;
         let aux = mk_aux(ma, &matcher_levels, motive);
-        if !lean_calls::lean::meta::check::is_type_correct(m, aux.clone())? {
+        if !slean_meta::check::exports::is_type_correct(m, aux.clone())? {
             return throw_error(
                 m,
                 m!(
@@ -323,7 +326,7 @@ pub fn refine_through(m: &mut MetaM<'_>, ma: &MatcherApp, e: &Expr) -> R<Vec<Exp
                             ),
                         );
                     }
-                    let body = lean_calls::lean::expr::get_arg_bang(&body, &Nat::small(2), &nat(get_app_num_args(&body)));
+                    let body = slean_data::vocab::expr_odb::more_entries::get_arg_bang(&body, &Nat::small(2), &nat(get_app_num_args(&body)));
                     mk_lambda_fvars(m, fvs, body)
                 })?);
             }
@@ -349,7 +352,7 @@ fn with_user_names_impl<T>(
     let ctx = m.ctx().clone();
     let mut lctx: LocalContext = ctx.lctx().clone();
     for (fvar, name) in fvars.iter().zip(names.iter()) {
-        lctx = lean_calls::lean::local_context::local_context_set_user_name(
+        lctx = slean_data::vocab::local_context::lctx_set_user_name(
             lctx,
             fvar_id_of(fvar),
             name.clone(),
@@ -423,11 +426,11 @@ fn forall_bounded_telescope<T>(
 }
 
 fn instantiate_forall(m: &mut MetaM<'_>, ty: &Expr, ps: &[Expr]) -> R<Expr> {
-    lean_calls::lean::meta::basic::instantiate_forall(m, ty.clone(), &larray_of(ps))
+    slean_meta::basic_misc::exports::instantiate_forall(m, ty.clone(), &larray_of(ps))
 }
 
 fn instantiate_lambda(m: &mut MetaM<'_>, e: &Expr, ps: &[Expr]) -> R<Expr> {
-    lean_calls::lean::meta::basic::instantiate_lambda(m, e.clone(), &larray_of(ps))
+    slean_meta::basic_misc::exports::instantiate_lambda(m, e.clone(), &larray_of(ps))
 }
 
 /// `assert! c`'s failure at `Lean/Meta/Match/MatcherApp/Transform.lean` (the message as Lean's
@@ -528,7 +531,7 @@ pub fn transform(
                     } else {
                         let heq = mk_eq_heq(m, discr.clone(), arg.clone())?;
                         body = mk_arrow(m, heq.clone(), body)?;
-                        add_heqs.push(Some(lean_calls::lean::util::recognizers::is_h_eq(&heq)));
+                        add_heqs.push(Some(slean_data::util::recognizers::is_heq(&heq)));
                         infos2.push(DiscrInfo::mk(lean_types::Option::some(Name::from_obj(
                             lean_obj::Obj::boxed(0),
                         ))));
@@ -896,7 +899,7 @@ pub fn infer_match_type(m: &mut MetaM<'_>, ma: &MatcherApp) -> R<MatcherApp> {
                     lean_calls::lean::meta::tactic::util::admit(m, goal.clone(), true).map(drop)
                 },
             )?;
-            lean_calls::lean::meta::app_builder::mk_eq_mpr(m, proof, alt.clone())
+            slean_meta::app_builder::exports::mk_eq_mpr(m, proof, alt.clone())
         };
     transform(
         m,
@@ -914,7 +917,7 @@ pub fn infer_match_type(m: &mut MetaM<'_>, ma: &MatcherApp) -> R<MatcherApp> {
 
 /// `fvar.fvarId!.getUserName`.
 fn fvar_user_name(m: &mut MetaM<'_>, x: &Expr) -> R<Name> {
-    lean_calls::lean::meta::basic::get_user_name(m, fvar_id_of(x))
+    slean_meta::meta_basic::exports::fvar_id_get_user_name(m, fvar_id_of(x))
 }
 
 /// `e.hasAnyFVar (· == id)`.
@@ -1061,7 +1064,7 @@ pub mod generic {
                 .map_err(Value::into_obj)
             },
         );
-        lean_calls::lean::meta::basic::map_meta_m(inst_control, inst_monad, f.into_obj(), k)
+        slean_meta::generic::map_meta_m_e(inst_control, inst_monad, f.into_obj(), k)
     }
 }
 
@@ -1384,7 +1387,7 @@ pub mod generic_transform {
                             } else {
                                 let heq = mk_eq_heq(m, discr.clone(), arg.clone())?;
                                 body = mk_arrow(m, heq.clone(), body)?;
-                                let is_heq = lean_calls::lean::util::recognizers::is_h_eq(&heq);
+                                let is_heq = slean_data::util::recognizers::is_heq(&heq);
                                 add_heqs.push(Obj::boxed(if is_heq { 2 } else { 1 }));
                                 infos2.push(DiscrInfo::mk(lean_types::Option::some(
                                     Name::from_obj(Obj::boxed(0)),

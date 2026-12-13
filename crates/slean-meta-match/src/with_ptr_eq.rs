@@ -207,7 +207,7 @@ fn check_inductive(
             }
         };
         let cv = ctor_val.to_constant_val();
-        let ctor_type = lean_calls::lean::util::instantiate_level_params::instantiate_level_params(
+        let ctor_type = slean_meta::level_params::exports::instantiate_level_params(
             cv.r#type(),
             cv.level_params().clone(),
             us.clone(),

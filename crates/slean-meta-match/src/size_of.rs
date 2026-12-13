@@ -413,7 +413,7 @@ pub fn mk_size_of_fns(m: &mut MetaM<'_>, type_name: &Name) -> R<(Vec<Name>, Vec<
     let mut i = 1;
     for ind_type_name in &all {
         let size_of_name = append_index_after(&base_name, i);
-        let rec_name = lean_calls::lean::declaration::mk_rec_name(ind_type_name.clone());
+        let rec_name = slean_data::vocab::declaration::mk_rec_name(ind_type_name.clone());
         mk_size_of_fn(m, &rec_name, &size_of_name)?;
         rec_map.push((rec_name, size_of_name.clone()));
         result.push(size_of_name);
@@ -421,7 +421,7 @@ pub fn mk_size_of_fns(m: &mut MetaM<'_>, type_name: &Name) -> R<(Vec<Name>, Vec<
     }
     for j in 0..small(ind_info.num_nested()) {
         let rec_name = append_index_after(
-            &lean_calls::lean::declaration::mk_rec_name(head.clone()),
+            &slean_data::vocab::declaration::mk_rec_name(head.clone()),
             j + 1,
         );
         let size_of_name = append_index_after(&base_name, i);
@@ -604,11 +604,11 @@ fn rec_to_size_of(m: &mut MetaM<'_>, cx: &Ctx, e: &Expr) -> R<Expr> {
 }
 
 fn whnf_i(m: &mut MetaM<'_>, e: &Expr) -> R<Expr> {
-    lean_calls::lean::meta::basic::whnf_i(m, e.clone())
+    slean_meta::meta_basic::exports::whnf_i(m, e.clone())
 }
 
 fn nat_add_q(e: &Expr) -> Option<(Expr, Expr)> {
-    lean_calls::lean::util::recognizers::nat_add_q(e)
+    slean_data::util::recognizers::nat_add_q(e)
         .get()
         .map(|p| (p.fst().clone(), p.snd().clone()))
 }
@@ -685,7 +685,7 @@ fn mk_size_of_aux_lemma_proof_mk_size_of(
             ),
             ys,
         );
-        if lean_calls::lean::meta::check::is_type_correct(m, candidate.clone())? {
+        if slean_meta::check::exports::is_type_correct(m, candidate.clone())? {
             return Ok(candidate);
         }
     }
@@ -717,7 +717,7 @@ fn mk_size_of_aux_lemma_proof(
     };
     let us = us.clone();
     let rec_name =
-        lean_calls::lean::declaration::mk_rec_name(info.to_constant_val().name().clone());
+        slean_data::vocab::declaration::mk_rec_name(info.to_constant_val().name().clone());
     let rec_info = get_const_info_rec(m, &rec_name)?;
     let r = mk_const(rec_name.clone(), List::cons(Level::zero(), us));
     let r = mk_app_n(r, &slice(&major_type_args, 0, small(info.num_params())));
@@ -756,9 +756,8 @@ fn mk_size_of_aux_lemma_proof(
                         let minor =
                             m.forall_telescope_reducing(mt, false, false, |m, ys, target| {
                                 let target = whnf(m, &target)?;
-                                let Some(p) = lean_calls::lean::util::recognizers::eq_q(&target)
-                                    .get()
-                                    .cloned()
+                                let Some(p) =
+                                    slean_data::util::recognizers::eq_q(&target).get().cloned()
                                 else {
                                     return throw_failed(m, cx);
                                 };
@@ -767,14 +766,13 @@ fn mk_size_of_aux_lemma_proof(
                                     let rf = mk_eq_refl(m, rhs)?;
                                     return mk_lambda_fvars(m, ys, rf);
                                 }
-                                let lhs = lean_calls::lean::meta::whnf::unfold_definition(m, lhs)?;
+                                let lhs = slean_meta::whnf::exports::unfold_definition(m, lhs)?;
                                 let ctor_app = app_arg(&rhs);
                                 let spec_lemma = mk_size_of_spec_lemma_instance(m, &ctor_app)?;
                                 let st = infer(m, &spec_lemma)?;
                                 let spec_eq = whnf(m, &st)?;
-                                let Some(q) = lean_calls::lean::util::recognizers::eq_q(&spec_eq)
-                                    .get()
-                                    .cloned()
+                                let Some(q) =
+                                    slean_data::util::recognizers::eq_q(&spec_eq).get().cloned()
                                 else {
                                     return throw_failed(m, cx);
                                 };
@@ -871,7 +869,7 @@ pub fn spec_nested_main(m: &mut MetaM<'_>, cx: &Ctx, lhs: &Expr, rhs: &Expr) -> 
         return mk_eq_refl(m, rhs.clone());
     }
     let lhs = whnf_i(m, lhs)?;
-    let lhs = lean_calls::lean::meta::whnf::unfold_definition(m, lhs)?;
+    let lhs = slean_meta::whnf::exports::unfold_definition(m, lhs)?;
     spec_nested_loop(m, cx, &lhs, rhs)
 }
 
@@ -1108,7 +1106,7 @@ pub fn mk_size_of_instances(m: &mut MetaM<'_>, type_name: &Name) -> R<()> {
             let has_size_of = has_const(m, SIZE_OF.get());
             let gen_size_of = opt(lean_calls::lean::meta::size_of::GEN_SIZE_OF.get(), m);
             let is_pred =
-                lean_calls::lean::meta::basic::is_inductive_predicate(m, type_name.clone())?;
+                slean_meta::basic_misc::exports::is_inductive_predicate(m, type_name.clone())?;
             let large = crate::constructions::cases_on::is_large_eliminating(m, type_name)?;
             if !(has_size_of && gen_size_of && !is_pred && large) {
                 return Ok(());

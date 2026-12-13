@@ -33,7 +33,7 @@ pub fn case_value(
         let tag = get_tag(m, mvar_id)?;
         tactic_util::check_not_assigned(m, mvar_id.clone(), CASE_VALUE.get().clone())?;
         let target = get_mvar_type(m, mvar_id)?;
-        let v = lean_calls::lean::meta::lit_values::norm_lit_value(m, value.clone())?;
+        let v = slean_meta::lit_values::exports::norm_lit_value(m, value.clone())?;
         let x_eq_value = mk_eq(m, mk_fvar(fvar_id), v)?;
         let x_neq_value = Expr::app(mk_const0(NOT.get()), x_eq_value.clone());
         let then_target = Expr::forall_e(
@@ -54,7 +54,7 @@ pub fn case_value(
             some(then_mvar.clone()),
             some(else_mvar.clone()),
         ]);
-        let val = lean_calls::lean::meta::app_builder::mk_app_opt_m(m, DITE.get().clone(), args)?;
+        let val = slean_meta::app_builder::exports::mk_app_opt_m(m, DITE.get().clone(), args)?;
         assign(m, mvar_id, val);
         Ok((mvar_id_of(&then_mvar), mvar_id_of(&else_mvar)))
     })

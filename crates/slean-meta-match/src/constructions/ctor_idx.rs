@@ -150,7 +150,7 @@ fn mk_ctor_idx_impl(
     add_decl(m, decl.clone())?;
     let n = impl_name.clone();
     modify_env(m, |env| {
-        lean_calls::lean::meta::completion_name::add_to_completion_black_list(env, n)
+        slean_meta::completion_name::exports::add_to_completion_black_list(env, n)
     });
     add_protected(m, &impl_name);
     mark_meta_like(m, ind_name, &impl_name);
@@ -189,7 +189,7 @@ fn mk_ctor_idx_core(m: &mut MetaM<'_>, ind_name: &Name) -> R<()> {
         unreachable!()
     };
     let ind_cval = info.to_constant_val().clone();
-    if lean_calls::lean::meta::infer_type::is_prop_former_type(m, ind_cval.r#type().clone())? {
+    if slean_meta::infer_type::exports::is_prop_former_type(m, ind_cval.r#type().clone())? {
         return Ok(());
     }
     let cases_on_name = lean_calls::lean::aux_recursor::mk_cases_on_name(ind_name.clone());
@@ -239,7 +239,7 @@ fn mk_ctor_idx_core(m: &mut MetaM<'_>, ind_name: &Name) -> R<()> {
                             value = Expr::app(value, x.clone());
                             for c in &ctors {
                                 let c_info = get_const_info_ctor(m, c)?;
-                                let c_type = lean_calls::lean::meta::basic::instantiate_forall(
+                                let c_type = slean_meta::basic_misc::exports::instantiate_forall(
                                     m,
                                     c_info.to_constant_val().r#type().clone(),
                                     &larray(&params),
@@ -284,7 +284,7 @@ fn mk_ctor_idx_core(m: &mut MetaM<'_>, ind_name: &Name) -> R<()> {
                 add_decl(m, decl.clone())?;
                 let n = decl_name.clone();
                 modify_env(m, |env| {
-                    lean_calls::lean::meta::completion_name::add_to_completion_black_list(env, n)
+                    slean_meta::completion_name::exports::add_to_completion_black_list(env, n)
                 });
                 add_protected(m, &decl_name);
                 mark_meta_like(m, ind_name, &decl_name);

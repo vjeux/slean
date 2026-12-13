@@ -44,9 +44,8 @@ pub fn get_array_arg_type(m: &mut MetaM<'_>, a: &Expr) -> R<Expr> {
 
 /// `mkArrayGetLit a i n h`.
 fn mk_array_get_lit(m: &mut MetaM<'_>, a: &Expr, i: usize, n: usize, h: &Expr) -> R<Expr> {
-    let lt =
-        lean_calls::lean::meta::app_builder::meta_mk_lt(m, mk_raw_nat_lit(i), mk_raw_nat_lit(n))?;
-    let lt_prf = lean_calls::lean::meta::app_builder::mk_decide_proof(m, lt)?;
+    let lt = slean_meta::app_builder::exports::mk_lt(m, mk_raw_nat_lit(i), mk_raw_nat_lit(n))?;
+    let lt_prf = slean_meta::app_builder::exports::mk_decide_proof(m, lt)?;
     mk_app_m(
         m,
         ARRAY_GET_LIT.get(),
@@ -95,7 +94,7 @@ fn intro_array_lit_loop(
         )
     } else {
         let xs_lit =
-            lean_calls::lean::meta::app_builder::mk_array_lit(m, alpha.clone(), list(xs.clone()))?;
+            slean_meta::app_builder::exports::mk_array_lit(m, alpha.clone(), list(xs.clone()))?;
         let a_eq_xs_lit = mk_eq(m, a.clone(), xs_lit)?;
         let a_eq_lit_prf = mk_app_m(
             m,

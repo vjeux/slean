@@ -36,7 +36,7 @@ pub fn get_sparse_cases_on_eq(m: &mut MetaM<'_>, sparse_cases_on_name: &Name) ->
                 .map_err(Value::into_obj)
         },
     );
-    lean_calls::lean::meta::basic::realize_const(
+    slean_meta::realize::exports::realize_const(
         m,
         sparse_cases_on_name.clone(),
         thm_name.clone(),
@@ -47,7 +47,7 @@ pub fn get_sparse_cases_on_eq(m: &mut MetaM<'_>, sparse_cases_on_name: &Name) ->
 
 /// `getSparseCasesOnEq.realize sparseCasesOnName thmName`: proves and declares the theorem.
 pub fn realize(m: &mut MetaM<'_>, sparse_cases_on_name: &Name, thm_name: &Name) -> R<()> {
-    let info_q = lean_calls::lean::meta::constructions::sparse_cases_on::get_sparse_cases_on_info(
+    let info_q = crate::constructions::sparse_cases_on::queries::get_sparse_cases_on_info(
         m.inner_mut(),
         sparse_cases_on_name.clone(),
     )?;
@@ -166,7 +166,7 @@ pub fn realize(m: &mut MetaM<'_>, sparse_cases_on_name: &Name, thm_name: &Name) 
                             m.with_mvar_context(&mvar_id, |m| {
                                 let ht = infer_type(m, &hyp)?;
                                 let Some(prf) =
-                                    lean_calls::lean::meta::has_not_bit::refutable_has_not_bit_q(
+                                    slean_meta::small_utils::exports::refutable_has_not_bit_q(
                                         m, ht,
                                     )?
                                     .get()
@@ -179,7 +179,7 @@ pub fn realize(m: &mut MetaM<'_>, sparse_cases_on_name: &Name, thm_name: &Name) 
                                     );
                                 };
                                 let target = get_mvar_type(m, &mvar_id)?;
-                                let v = lean_calls::lean::meta::app_builder::mk_absurd(
+                                let v = slean_meta::app_builder::exports::mk_absurd(
                                     m,
                                     target,
                                     prf,

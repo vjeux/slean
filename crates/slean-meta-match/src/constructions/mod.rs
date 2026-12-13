@@ -177,7 +177,7 @@ pub fn throw_kernel_exception<T>(m: &mut MetaM<'_>, ex: KernelException) -> R<T>
         ));
     }
     let opts = m.options().clone();
-    let msg = lean_calls::lean::message::exception_to_message_data(ex, opts);
+    let msg = slean_data::vocab::message_format::kernel_exception_to_message_data(ex, opts);
     throw_error(m, msg)
 }
 

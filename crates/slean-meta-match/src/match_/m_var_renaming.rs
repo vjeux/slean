@@ -76,7 +76,7 @@ pub fn apply(s: &MVarRenaming, e: &Expr) -> Expr {
         };
         lean_types::Option::from_option(r).into_obj()
     });
-    lean_calls::lean::util::replace_expr::replace(&f.into_obj(), e)
+    slean_data::util::replace_expr::expr_replace(&f.into_obj(), e)
 }
 
 /// The compiled entries.

@@ -289,7 +289,7 @@ pub fn init_fn_sparse_cases_on_eq_reserved_name_action()
         if !crate::constructions::sparse_cases_on_eq::exports::is_name(env, name.clone()) {
             return Ok(false);
         }
-        let prefix = lean_calls::lean::data::name::get_prefix(&name);
+        let prefix = slean_data::data::name::get_prefix(&name);
         let name2 = run_meta(c, |m| {
             crate::constructions::sparse_cases_on_eq::get_sparse_cases_on_eq(m, &prefix)
         })?;
@@ -336,7 +336,7 @@ pub fn match_pattern_attr_validate(
         if !lean_calls::lean::declaration::is_definition(&info) {
             let msg = slean_core::m!(
                 "invalid `@[match_pattern]` attribute, `",
-                lean_calls::lean::message::of_const_name(name.clone(), false),
+                slean_data::vocab::message_format::of_const_name_port(name.clone(), false),
                 "` is not an exposed definition"
             );
             let r = c.ref_();

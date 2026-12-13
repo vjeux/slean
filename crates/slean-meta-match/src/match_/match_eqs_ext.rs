@@ -35,7 +35,7 @@ pub fn is_match_eqn_theorem(env: &LeanEnvironment, decl_name: &Name) -> bool {
     let NameView::Str { str, .. } = n.view() else {
         return false;
     };
-    if !lean_calls::lean::meta::eqns::is_eqn_like_suffix(str.clone()) {
+    if !slean_meta::eqns::exports::is_eqn_like_suffix(str.clone()) {
         return false;
     }
     let ext = lean_calls::lean::meta::r#match::match_eqs_ext::MATCH_EQNS_EXT.get();

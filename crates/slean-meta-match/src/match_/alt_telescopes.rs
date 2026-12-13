@@ -19,7 +19,7 @@ crate::name! {
 }
 
 fn whnf_forall(m: &mut MetaM<'_>, e: &Expr) -> R<Expr> {
-    lean_calls::lean::meta::basic::whnf_forall(m, e.clone())
+    slean_meta::meta_basic::exports::whnf_forall(m, e.clone())
 }
 
 /// `withReplaceFVarId fvarId e x`: `x` with `fvarId` replaced by `e` in the local context, and
@@ -31,7 +31,7 @@ pub fn with_replace_fvar_id<T>(
     x: impl FnOnce(&mut MetaM<'_>) -> R<T>,
 ) -> R<T> {
     let ctx = m.context().clone();
-    let lctx = lean_calls::lean::local_context::local_context_replace_f_var_id(
+    let lctx = slean_data::vocab::local_context::lctx_replace_fvar_id(
         fvar_id.clone(),
         e.clone(),
         ctx.lctx().clone(),
@@ -61,7 +61,7 @@ fn is_named_pattern_proof(ty: &Expr, h: &Expr) -> bool {
         };
         Obj::boxed(r as usize)
     });
-    lean_calls::lean::util::find_expr::find_q(&p.into_obj(), ty)
+    slean_data::util::find_expr::find_q(&p.into_obj(), ty)
         .get()
         .is_some()
 }
@@ -123,7 +123,7 @@ pub fn forall_alt_vars_telescope_go<T>(
                     .map(|a| if *a == lhs { rhs.clone() } else { a.clone() })
                     .collect();
                 let arg = mk_eq_refl(m, rhs.clone())?;
-                let type_new = lean_calls::lean::expr::replace_f_var(&type_new, lhs.clone(), &rhs);
+                let type_new = slean_data::vocab::expr2::replace_fvar(&type_new, lhs.clone(), &rhs);
                 return with_replace_fvar_id(m, &fvar_id_of(&lhs), &rhs, |m| {
                     with_replace_fvar_id(m, &fvar_id_of(&y), &arg, |m| {
                         args.push(arg.clone());
@@ -179,7 +179,7 @@ pub fn forall_alt_vars_telescope<T>(
         let ty = whnf_forall(m, alt_type)?;
         let ty = unfold_named_pattern(m, &ty)?;
         let unit = mk_const0(UNIT_UNIT.get());
-        let ty = lean_calls::lean::meta::basic::instantiate_forall(
+        let ty = slean_meta::basic_misc::exports::instantiate_forall(
             m,
             ty,
             &larray(std::slice::from_ref(&unit)),

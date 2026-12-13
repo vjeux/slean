@@ -21,7 +21,7 @@ pub fn is_large_eliminating(m: &mut MetaM<'_>, decl_name: &Name) -> R<bool> {
     };
     let rec_info = slean_core::rt::monad_env::get_const_info(
         m,
-        lean_calls::lean::declaration::mk_rec_name(decl_name.clone()),
+        slean_data::vocab::declaration::mk_rec_name(decl_name.clone()),
     )?;
     let rec_lps = lean_calls::lean::declaration::to_constant_val(&rec_info)
         .level_params()
@@ -39,7 +39,7 @@ pub fn is_cases_on_via_projs(m: &mut MetaM<'_>, decl_name: &Name) -> R<bool> {
     if !(ind_val.ctors().len() == 1 && small(ind_val.num_indices()) == 0 && !ind_val.is_rec()) {
         return Ok(false);
     }
-    if !lean_calls::lean::meta::infer_type::is_prop_former_type(
+    if !slean_meta::infer_type::exports::is_prop_former_type(
         m,
         ind_val.to_constant_val().r#type().clone(),
     )? {
@@ -57,7 +57,7 @@ pub fn mk_cases_on_via_projs_q(m: &mut MetaM<'_>, decl_name: &Name) -> R<Option<
     let ind_val = get_const_info_induct(m, decl_name)?;
     let rec_info = get_const_info_rec(
         m,
-        &lean_calls::lean::declaration::mk_rec_name(decl_name.clone()),
+        &slean_data::vocab::declaration::mk_rec_name(decl_name.clone()),
     )?;
     let ctor0 = ind_val
         .ctors()

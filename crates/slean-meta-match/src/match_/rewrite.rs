@@ -41,7 +41,7 @@ fn mk_not(c: &Expr) -> Expr {
 /// `rwIfWith hc e`: `e` (an `ite`, `dite` or `cond`) rewritten with the hypothesis `hc`, or `e`
 /// unchanged without a proof.
 pub fn rw_if_with(m: &mut MetaM<'_>, hc: &Expr, e: &Expr) -> R<SimpResult> {
-    let e2 = lean_calls::lean::meta::basic::instantiate_m_vars_if_m_var_app(m, e.clone())?;
+    let e2 = slean_meta::scoped::exports::instantiate_mvars_if_mvar_app(m, e.clone())?;
     let (head, args) = spine(&e2);
     if let Some(a) = app_of(&head, &args, ITE.get(), 5) {
         let (alpha, c, h, t, f) = (&a[0], &a[1], &a[2], &a[3], &a[4]);
@@ -92,7 +92,7 @@ pub fn rw_if_with(m: &mut MetaM<'_>, hc: &Expr, e: &Expr) -> R<SimpResult> {
                     f.clone(),
                 ],
             );
-            let v = lean_calls::lean::expr::beta(t.clone(), larray(std::slice::from_ref(hc)));
+            let v = slean_data::vocab::expr2::beta(t.clone(), larray(std::slice::from_ref(hc)));
             return Ok(result(v, Some(p)));
         }
         let ht = infer_type(m, hc)?;
@@ -108,7 +108,7 @@ pub fn rw_if_with(m: &mut MetaM<'_>, hc: &Expr, e: &Expr) -> R<SimpResult> {
                     f.clone(),
                 ],
             );
-            let v = lean_calls::lean::expr::beta(f.clone(), larray(std::slice::from_ref(hc)));
+            let v = slean_data::vocab::expr2::beta(f.clone(), larray(std::slice::from_ref(hc)));
             return Ok(result(v, Some(p)));
         }
     } else if let Some(a) = app_of(&head, &args, COND.get(), 4) {
@@ -292,7 +292,7 @@ fn rw_matcher_core(
                 let p = proof.clone();
                 lean_obj::except::try_catch(
                     m,
-                    |m| lean_calls::lean::meta::app_builder::mk_eq_of_h_eq(m, p.clone(), true),
+                    |m| slean_meta::app_builder::exports::mk_eq_of_heq(m, p.clone(), true),
                     |m, ex| {
                         throw_error(
                             m,
@@ -322,10 +322,10 @@ pub fn rw_matcher(m: &mut MetaM<'_>, alt_idx: usize, e: &Expr) -> R<SimpResult> 
     if is_app_of(e, PSUM_CASES_ON.get()) || is_app_of(e, PSIGMA_CASES_ON.get()) {
         let mut e = e.clone();
         loop {
-            if let Some(e2) = lean_calls::lean::meta::whnf::reduce_rec_matcher_q(m, &e)?.get() {
-                e = lean_calls::lean::expr::head_beta(e2.clone());
+            if let Some(e2) = slean_meta::whnf::exports::reduce_rec_matcher_q(m, &e)?.get() {
+                e = slean_data::vocab::expr2::head_beta(e2.clone());
             } else {
-                let e2 = lean_calls::lean::expr::head_beta(e.clone());
+                let e2 = slean_data::vocab::expr2::head_beta(e.clone());
                 if e != e2 {
                     e = e2;
                 } else {

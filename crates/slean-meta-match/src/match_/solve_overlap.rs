@@ -36,7 +36,7 @@ pub fn contradiction_quick(m: &mut MetaM<'_>, mvar_id: &MVarId) -> R<bool> {
                 let key = ExprKey(p);
                 if let Some(p_fvar_id) = pos_map.get(&key).cloned() {
                     let target = get_mvar_type(m, mvar_id)?;
-                    let v = lean_calls::lean::meta::app_builder::mk_absurd(
+                    let v = slean_meta::app_builder::exports::mk_absurd(
                         m,
                         target,
                         mk_fvar(&p_fvar_id),
@@ -47,11 +47,11 @@ pub fn contradiction_quick(m: &mut MetaM<'_>, mvar_id: &MVarId) -> R<bool> {
                 }
                 neg_map.insert(key, local_decl.fvar_id().clone());
             }
-            if lean_calls::lean::meta::infer_type::is_prop(m, ty.clone())? {
+            if slean_meta::infer_type::exports::is_prop(m, ty.clone())? {
                 let key = ExprKey(ty);
                 if let Some(n_fvar_id) = neg_map.get(&key).cloned() {
                     let target = get_mvar_type(m, mvar_id)?;
-                    let v = lean_calls::lean::meta::app_builder::mk_absurd(
+                    let v = slean_meta::app_builder::exports::mk_absurd(
                         m,
                         target,
                         local_decl_to_expr(&local_decl),

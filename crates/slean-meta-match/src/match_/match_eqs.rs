@@ -142,7 +142,7 @@ fn unfold_elim_offset(m: &mut MetaM<'_>, mvar_id: &MVarId) -> R<MVarId> {
         let e = Expr::from_obj(args.pop().expect("one argument"));
         Obj::boxed(is_const_of(&e, NAT_INTERNAL_ELIM_OFFSET.get()) as usize)
     });
-    if lean_calls::lean::util::find_expr::find_q(&p.into_obj(), &target)
+    if slean_data::util::find_expr::find_q(&p.into_obj(), &target)
         .get()
         .is_none()
     {
@@ -178,7 +178,7 @@ fn or_else<T>(
 fn whnf_core_closure() -> Obj {
     Closure::from_monadic_fn::<lean_types::monad::MetaFamily>(1, |m, mut args| {
         let e = Expr::from_obj(args.pop().expect("one argument"));
-        lean_calls::lean::meta::whnf::whnf_core(m, e)
+        slean_meta::whnf::exports::whnf_core(m, e)
             .map(Value::into_obj)
             .map_err(Value::into_obj)
     })
@@ -217,11 +217,11 @@ fn prove_cond_eq_thm_go(
                                     |m| {
                                         or_else(
                                             m,
-                                            |m| Ok(vec_of_array(&lean_calls::lean::meta::split_sparse_cases_on::reduce_sparse_cases_on(m, mv.clone())?)),
+                                            |m| Ok(vec_of_array(&slean_meta::split_sparse_cases_on::exports::reduce_sparse_cases_on(m, mv.clone())?)),
                                             |m| {
                                                 or_else(
                                                     m,
-                                                    |m| Ok(vec_of_array(&lean_calls::lean::meta::split_sparse_cases_on::split_sparse_cases_on(m, mv.clone())?)),
+                                                    |m| Ok(vec_of_array(&slean_meta::split_sparse_cases_on::exports::split_sparse_cases_on(m, mv.clone())?)),
                                                     |m| prove_cond_eq_thm_go_rest(m, match_decl_name, mv),
                                                 )
                                             },
@@ -380,7 +380,7 @@ fn with_new_alts_go<T>(
     if let Some(alt) = alts.get(i) {
         let alt_local_decl = m.get_fvar_local_decl(alt)?;
         let type_new =
-            lean_calls::lean::expr::replace_f_vars(alt_local_decl.type_(), discrs, patterns);
+            slean_data::vocab::expr2::replace_fvars(alt_local_decl.type_(), discrs, patterns);
         m.with_local_decl(
             local_decl_user_name(&alt_local_decl),
             alt_local_decl.binder_info(),
@@ -464,7 +464,7 @@ fn overlap_hyps(
             .get(small(&overlapped_by))
             .cloned()
             .unwrap_or_else(default_expr);
-        let h = lean_calls::lean::meta::basic::instantiate_forall(m, not_alt, &larray(patterns))?;
+        let h = slean_meta::basic_misc::exports::instantiate_forall(m, not_alt, &larray(patterns))?;
         if let Some(h) = simp_h_q(m, &h, patterns.len())? {
             hs.push(h);
         }
@@ -593,7 +593,7 @@ pub fn get_equations_for_impl_go(
                 Obj::boxed(is_named_pattern(&e) as usize)
             });
             let needs_splitter = !overlaps_is_empty(match_info.overlaps())
-                || lean_calls::lean::util::find_expr::find_q(&named.into_obj(), cval.r#type())
+                || slean_data::util::find_expr::find_q(&named.into_obj(), cval.r#type())
                     .get()
                     .is_some();
             if needs_splitter {
@@ -717,7 +717,7 @@ pub fn gen_match_congr_eqns_impl_go(m: &mut MetaM<'_>, match_decl_name: &Name) -
                                     ]),
                                 );
                                 let thm_type =
-                                    lean_calls::lean::meta::app_builder::mk_h_eq(m, lhs, rhs)?;
+                                    slean_meta::app_builder::exports::mk_heq(m, lhs, rhs)?;
                                 let thm_type = mk_arrow_n(m, &hs, thm_type)?;
                                 let thm_type = mk_forall_fvars(
                                     m,
@@ -814,7 +814,7 @@ pub fn get_equations_for_impl(m: &mut MetaM<'_>, match_decl_name: &Name) -> R<Ma
             .map(|()| Obj::boxed(0))
             .map_err(Value::into_obj)
     });
-    lean_calls::lean::meta::basic::realize_const(
+    slean_meta::realize::exports::realize_const(
         m,
         match_decl_name.clone(),
         splitter_name.clone(),
@@ -866,7 +866,7 @@ pub fn gen_match_congr_eqns_impl(m: &mut MetaM<'_>, match_decl_name: &Name) -> R
             .map(|()| Obj::boxed(0))
             .map_err(Value::into_obj)
     });
-    lean_calls::lean::meta::basic::realize_const(
+    slean_meta::realize::exports::realize_const(
         m,
         match_decl_name.clone(),
         first_eqn_name,

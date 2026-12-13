@@ -43,7 +43,7 @@ fn concat(parts: &[&[Expr]]) -> Vec<Expr> {
 }
 
 fn beta(f: Expr, args: &[Expr]) -> Expr {
-    lean_calls::lean::expr::beta(f, larray(args))
+    slean_data::vocab::expr2::beta(f, larray(args))
 }
 
 /// `withPrimedNames xs k`: `k` with a `'` appended to the user names of `xs`.
@@ -60,7 +60,7 @@ pub fn with_primed_names<T>(
                 local_decl_user_name(&decl),
                 LString::new("'"),
             );
-            lctx = lean_calls::lean::local_context::local_context_set_user_name(
+            lctx = slean_data::vocab::local_context::lctx_set_user_name(
                 lctx,
                 decl.fvar_id().clone(),
                 n,
@@ -120,7 +120,7 @@ pub fn mk_no_confusion_ctor_arg(m: &mut MetaM<'_>, ctor_name: &Name, p: &Expr) -
                         with_primed_names(m, &fields2, |m| {
                             let mut t = p.clone();
                             for (f1, f2) in fields1.iter().rev().zip(fields2.iter().rev()) {
-                                if lean_calls::lean::meta::infer_type::is_proof(m, f1.clone())? {
+                                if slean_meta::infer_type::exports::is_proof(m, f1.clone())? {
                                     continue;
                                 }
                                 let name = lean_calls::init::meta::defs::append_after(
@@ -247,18 +247,18 @@ pub fn mk_no_confusion_type(m: &mut MetaM<'_>, ind_name: &Name) -> R<()> {
                     let e = mk_app_n(e0.clone(), &xs1);
                     let d1 = binding_domain(&whnf_d(m, &t1)?);
                     let motive1 = m.forall_telescope(d1, false, |m, ys, _| mk_lambda_fvars(m, ys, p_type.clone()))?;
-                    let t1 = lean_calls::lean::meta::basic::instantiate_forall(m, t1.clone(), &larray(std::slice::from_ref(&motive1)))?;
+                    let t1 = slean_meta::basic_misc::exports::instantiate_forall(m, t1.clone(), &larray(std::slice::from_ref(&motive1)))?;
                     let e = Expr::app(e, motive1.clone());
                     let d2 = binding_domain(&whnf_d(m, &t2)?);
                     let motive2 = m.forall_telescope(d2, false, |m, ys, _| mk_lambda_fvars(m, ys, p_type.clone()))?;
-                    let t2 = lean_calls::lean::meta::basic::instantiate_forall(m, t2.clone(), &larray(std::slice::from_ref(&motive2)))?;
+                    let t2 = slean_meta::basic_misc::exports::instantiate_forall(m, t2.clone(), &larray(std::slice::from_ref(&motive2)))?;
                     m.forall_telescope_reducing_aux(t1, Some(ni + 1), false, false, |m, ysx1, t1| {
                         let ysx1 = ysx1.to_vec();
                         m.forall_telescope_reducing_aux(t2.clone(), Some(ni + 1), false, false, |m, ysx2, _| {
                             let ysx2 = ysx2.to_vec();
                             with_primed_names(m, &ysx2, |m| {
                                 let e = mk_app_n(e.clone(), &ysx1);
-                                let alt_types = vec_of_array(&lean_calls::lean::meta::infer_type::arrow_domains_n(m, nat(info.ctors().len()), t1.clone())?);
+                                let alt_types = vec_of_array(&slean_meta::infer_type::exports::arrow_domains_n(m, nat(info.ctors().len()), t1.clone())?);
                                 let mut alts = Vec::new();
                                 for (i, alt_type) in alt_types.iter().enumerate() {
                                     let alt = m.forall_telescope(alt_type.clone(), false, |m, zs1, _| {
@@ -296,7 +296,7 @@ pub fn mk_no_confusion_type(m: &mut MetaM<'_>, ind_name: &Name) -> R<()> {
                                             let alt = mk_const(cases_on_name.clone(), cons_level(Level::succ(v.clone()), &us));
                                             let alt = mk_app_n(alt, &concat(&[&xs2, std::slice::from_ref(&motive2), &ysx2]));
                                             let t2 = infer_type(m, &alt)?;
-                                            let alt_types2 = vec_of_array(&lean_calls::lean::meta::infer_type::arrow_domains_n(m, nat(info.ctors().len()), t2)?);
+                                            let alt_types2 = vec_of_array(&slean_meta::infer_type::exports::arrow_domains_n(m, nat(info.ctors().len()), t2)?);
                                             let mut alts2 = Vec::new();
                                             for (j, alt_type2) in alt_types2.iter().enumerate() {
                                                 alts2.push(m.forall_telescope(alt_type2.clone(), false, |m, zs2, _| {
@@ -337,7 +337,7 @@ pub fn mk_no_confusion_type(m: &mut MetaM<'_>, ind_name: &Name) -> R<()> {
     add_decl(m, Declaration::defn_decl(dv))?;
     let n = decl_name.clone();
     modify_env(m, |env| {
-        lean_calls::lean::meta::completion_name::add_to_completion_black_list(env, n)
+        slean_meta::completion_name::exports::add_to_completion_black_list(env, n)
     });
     add_protected(m, &decl_name);
     set_reducible_attribute(m, &decl_name);
@@ -545,9 +545,9 @@ pub fn mk_no_confusion_core_imp(m: &mut MetaM<'_>, ind_name: &Name) -> R<()> {
                                     beta(k_type, &concat(&[&params1, &fs1, &params1, &fs1]));
                                 with_local_decl_d(m, K.get().clone(), k_type.clone(), |m, k| {
                                     let mut e = k.clone();
-                                    let n = lean_calls::lean::expr::get_num_head_foralls(&k_type);
+                                    let n = slean_data::vocab::expr::get_num_head_foralls(&k_type);
                                     let eqns = vec_of_array(
-                                        &lean_calls::lean::meta::infer_type::arrow_domains_n(
+                                        &slean_meta::infer_type::exports::arrow_domains_n(
                                             m,
                                             n,
                                             k_type.clone(),
@@ -555,12 +555,12 @@ pub fn mk_no_confusion_core_imp(m: &mut MetaM<'_>, ind_name: &Name) -> R<()> {
                                     );
                                     for eqn in &eqns {
                                         if let Some(r) =
-                                            lean_calls::lean::util::recognizers::eq_q(eqn).get()
+                                            slean_data::util::recognizers::eq_q(eqn).get()
                                         {
                                             let x = r.snd().fst().clone();
                                             e = Expr::app(e, mk_eq_refl(m, x)?);
                                         } else if let Some(r) =
-                                            lean_calls::lean::util::recognizers::heq_q(eqn).get()
+                                            slean_data::util::recognizers::heq_q(eqn).get()
                                         {
                                             let x = r.snd().fst().clone();
                                             e = Expr::app(e, mk_heq_refl(m, x)?);
@@ -625,7 +625,7 @@ pub fn mk_no_confusion_core_imp(m: &mut MetaM<'_>, ind_name: &Name) -> R<()> {
 }
 
 fn whnf_forall(m: &mut MetaM<'_>, e: &Expr) -> R<Expr> {
-    lean_calls::lean::meta::basic::whnf_forall(m, e.clone())
+    slean_meta::meta_basic::exports::whnf_forall(m, e.clone())
 }
 
 /// `mkNoConfusionCtors declName`: the per-constructor `ctor.noConfusion` lemmas.
@@ -638,7 +638,7 @@ pub fn mk_no_confusion_ctors(m: &mut MetaM<'_>, decl_name: &Name) -> R<()> {
     if !super::cases_on::is_large_eliminating(m, decl_name)? {
         return Ok(());
     }
-    if lean_calls::lean::meta::infer_type::is_prop_former_type(
+    if slean_meta::infer_type::exports::is_prop_former_type(
         m,
         ind_val.to_constant_val().r#type().clone(),
     )? {
@@ -646,7 +646,7 @@ pub fn mk_no_confusion_ctors(m: &mut MetaM<'_>, decl_name: &Name) -> R<()> {
     }
     let rec_info = slean_core::rt::monad_env::get_const_info(
         m,
-        lean_calls::lean::declaration::mk_rec_name(decl_name.clone()),
+        slean_data::vocab::declaration::mk_rec_name(decl_name.clone()),
     )?;
     let rec_cval = lean_calls::lean::declaration::to_constant_val(&rec_info);
     let no_confusion_name = Name::str(decl_name.clone(), LString::new("noConfusion"));
@@ -680,9 +680,9 @@ pub fn mk_no_confusion_ctors(m: &mut MetaM<'_>, decl_name: &Name) -> R<()> {
                                 let ctor1 = mk_app_n(mk_const(ctor.clone(), list(us.clone())), &concat(&[&xs, &fields1]));
                                 let ctor2 = mk_app_n(mk_const(ctor.clone(), list(us.clone())), &concat(&[&xs, &fields2]));
                                 let t1 = infer_type(m, &ctor1)?;
-                                let is1 = vec_of_array(&lean_calls::lean::expr::get_app_args_n(whnf(m, &t1)?, nat(ni)));
+                                let is1 = vec_of_array(&slean_data::vocab::expr_odb::entries::get_app_args_n(whnf(m, &t1)?, nat(ni)));
                                 let t2 = infer_type(m, &ctor2)?;
-                                let is2 = vec_of_array(&lean_calls::lean::expr::get_app_args_n(whnf(m, &t2)?, nat(ni)));
+                                let is2 = vec_of_array(&slean_data::vocab::expr_odb::entries::get_app_args_n(whnf(m, &t2)?, nat(ni)));
                                 let mut a = is1.clone();
                                 a.push(ctor1.clone());
                                 let mut b = is2.clone();
@@ -708,10 +708,10 @@ pub fn mk_no_confusion_ctors(m: &mut MetaM<'_>, decl_name: &Name) -> R<()> {
                                             let et = infer_type(m, &e)?;
                                             let d = binding_domain(&whnf_forall(m, &et)?);
                                             let eq = whnf(m, &d)?;
-                                            if let Some(r) = lean_calls::lean::util::recognizers::heq_q(&eq).get() {
+                                            if let Some(r) = slean_data::util::recognizers::heq_q(&eq).get() {
                                                 let i = r.snd().fst().clone();
                                                 e = Expr::app(e, mk_heq_refl(m, i)?);
-                                            } else if let Some(r) = lean_calls::lean::util::recognizers::eq_q(&eq).get() {
+                                            } else if let Some(r) = slean_data::util::recognizers::eq_q(&eq).get() {
                                                 let i = r.snd().fst().clone();
                                                 e = Expr::app(e, mk_eq_refl(m, i)?);
                                             } else {
@@ -722,23 +722,23 @@ pub fn mk_no_confusion_ctors(m: &mut MetaM<'_>, decl_name: &Name) -> R<()> {
                                                         "mkNoConfusion: unexpected equality `",
                                                         eq,
                                                         "` as next argument to",
-                                                        lean_calls::lean::message::inline_expr(et, Nat::small(30))
+                                                        slean_data::vocab::message_inline::inline_expr(et, Nat::small(30))
                                                     ),
                                                 );
                                             }
                                         }
                                         for eq in &eqs {
                                             let et = infer_type(m, &e)?;
-                                            let needs_heq = lean_calls::lean::util::recognizers::is_h_eq(&binding_domain(&whnf_forall(m, &et)?));
+                                            let needs_heq = slean_data::util::recognizers::is_heq(&binding_domain(&whnf_forall(m, &et)?));
                                             let eq_t = infer_type(m, eq)?;
-                                            if needs_heq && lean_calls::lean::util::recognizers::is_eq(&eq_t) {
-                                                e = Expr::app(e, lean_calls::lean::meta::app_builder::mk_h_eq_of_eq(m, eq.clone())?);
+                                            if needs_heq && slean_data::util::recognizers::is_eq(&eq_t) {
+                                                e = Expr::app(e, slean_meta::app_builder::exports::mk_heq_of_eq(m, eq.clone())?);
                                             } else {
                                                 e = Expr::app(e, eq.clone());
                                             }
                                         }
                                         e = Expr::app(e, k.clone());
-                                        e = lean_calls::lean::meta::app_builder::mk_expected_type_hint(m, e, p.clone())?;
+                                        e = slean_meta::app_builder::exports::mk_expected_type_hint(m, e, p.clone())?;
                                         let mut zs = concat(&[&xs, std::slice::from_ref(&p), &fields1, &fields2, &eqvs]);
                                         zs.push(k);
                                         e = mk_lambda_fvars(m, &zs, e)?;
@@ -748,7 +748,7 @@ pub fn mk_no_confusion_ctors(m: &mut MetaM<'_>, decl_name: &Name) -> R<()> {
                                         add_decl(m, Declaration::defn_decl(dv))?;
                                         set_reducible_attribute(m, &name);
                                         let arity = np + 1 + 2 * nf + eqvs.len();
-                                        let fields = lean_calls::lean::expr::get_num_head_foralls(&k_type);
+                                        let fields = slean_data::vocab::expr::get_num_head_foralls(&k_type);
                                         modify_env(m, |env| {
                                             lean_calls::lean::aux_recursor::mark_no_confusion(env, name, NoConfusionInfo::per_ctor(nat(arity), fields))
                                         });
@@ -775,7 +775,7 @@ pub fn mk_no_confusion_core(m: &mut MetaM<'_>, decl_name: &Name) -> R<()> {
     if !super::cases_on::is_large_eliminating(m, decl_name)? {
         return Ok(());
     }
-    if lean_calls::lean::meta::infer_type::is_prop_former_type(
+    if slean_meta::infer_type::exports::is_prop_former_type(
         m,
         ind_val.to_constant_val().r#type().clone(),
     )? {
@@ -924,7 +924,7 @@ fn mk_no_confusion_enum_no_confusion(m: &mut MetaM<'_>, enum_name: &Name) -> R<(
                                         lean_types::Option::some(y.clone()),
                                         lean_types::Option::some(h.clone()),
                                     ]);
-                                    lean_calls::lean::meta::app_builder::mk_app_opt_m(
+                                    slean_meta::app_builder::exports::mk_app_opt_m(
                                         m,
                                         NO_CONFUSION_ENUM.get().clone(),
                                         args,

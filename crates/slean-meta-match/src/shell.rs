@@ -720,20 +720,20 @@ pub fn write_file_atomically(
 
 /// `shellMain args opts` (`lean_shell_main`): `lean`'s main after option processing.
 pub fn shell_main(args: lean_types::List<LString>, opts: ShellOptions) -> IoResult<u32> {
-    let lean_opts = lean_calls::lean::data::options::merge_by(
+    let lean_opts = slean_data::data::options::merge_by(
         merge_lam_0_pap().into_obj(),
         opts.lean_opts().clone(),
         sh::get_option_overrides(unit()),
     );
     let opts = opts.with_lean_opts(lean_opts);
     if opts.print_prefix() {
-        let dir = lean_calls::lean::util::path::get_build_dir()?;
+        let dir = slean_data::util::path::get_build_dir()?;
         println(dir.to_string().clone())?;
         return Ok(0);
     }
     if opts.print_lib_dir() {
-        let dir = lean_calls::lean::util::path::get_build_dir()?;
-        let lib = lean_calls::lean::util::path::get_lib_dir(dir)?;
+        let dir = slean_data::util::path::get_build_dir()?;
+        let lib = slean_data::util::path::get_lib_dir(dir)?;
         println(lib.to_string().clone())?;
         return Ok(0);
     }
@@ -824,7 +824,7 @@ pub fn shell_main(args: lean_types::List<LString>, opts: ShellOptions) -> IoResu
             use lean_types::lean::setup::ModuleSetupApi;
             setup.name().clone()
         }
-        (None, Some(f)) => match lean_calls::lean::util::path::module_name_of_file_name(
+        (None, Some(f)) => match slean_data::util::path::module_name_of_file_name(
             file_path(f.clone()),
             opts.root_dir_q().clone(),
         ) {
