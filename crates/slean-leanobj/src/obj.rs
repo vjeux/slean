@@ -30,18 +30,31 @@ pub trait ObjRefExt {
 }
 
 impl ObjRefExt for ObjRef {
-    #[inline]
+    #[inline(always)]
     fn field(&self, i: u32) -> &ObjRef {
-        self.ctor().expect("a constructor object").field(i as usize)
+        match self.ctor() {
+            Some(c) => c.field(i as usize),
+            None => not_a_ctor(),
+        }
     }
-    #[inline]
+    #[inline(always)]
     fn ctor_tag(&self) -> u8 {
-        self.tag().expect("an object")
+        match self.tag() {
+            Some(t) => t,
+            None => not_a_ctor(),
+        }
     }
     #[inline]
     fn is_shared(&self) -> bool {
         !self.is_exclusive()
     }
+}
+
+/// The accessors' panic on a scalar or runtime object, out of line so the reads inline.
+#[cold]
+#[inline(never)]
+fn not_a_ctor() -> ! {
+    panic!("a constructor object expected")
 }
 
 /// Expression kinds, in `Lean.Expr`'s constructor order (C++ `expr_kind`).
@@ -187,13 +200,16 @@ pub trait ExprExt {
 }
 
 impl ExprExt for Expr {
-    #[inline]
+    #[inline(always)]
     fn kind(&self) -> ExprKind {
         EXPR_KINDS[self.obj().ctor_tag() as usize]
     }
-    #[inline]
+    #[inline(always)]
     fn data(&self) -> u64 {
-        self.obj().ctor().expect("an expression").u64(0)
+        match self.obj().ctor() {
+            Some(c) => c.u64(0),
+            None => not_a_ctor(),
+        }
     }
     #[inline]
     fn is_shared(&self) -> bool {
@@ -203,7 +219,7 @@ impl ExprExt for Expr {
     fn is_likely_unshared(&self) -> bool {
         self.obj().is_likely_unshared()
     }
-    #[inline]
+    #[inline(always)]
     fn obj_field(&self, i: u32) -> &ObjRef {
         self.obj().field(i)
     }
@@ -230,9 +246,11 @@ pub struct ExprNode<'a> {
 }
 
 impl<'a> ExprNode<'a> {
-    #[inline]
+    #[inline(always)]
     pub fn of(e: &'a Expr) -> ExprNode<'a> {
-        let c = e.obj().ctor().expect("an expression");
+        let Some(c) = e.obj().ctor() else {
+            not_a_ctor()
+        };
         ExprNode {
             kind: EXPR_KINDS[c.tag() as usize],
             data: c.u64(0),
@@ -240,7 +258,7 @@ impl<'a> ExprNode<'a> {
         }
     }
     /// Field `i` as an expression.
-    #[inline]
+    #[inline(always)]
     pub fn expr(&self, i: usize) -> &'a Expr {
         Expr::cast_ref(&self.fields[i])
     }

@@ -53,22 +53,23 @@ impl Obj {
         lean_is_scalar(self.ptr).then(|| lean_unbox(self.ptr))
     }
 
-    #[inline]
+    #[inline(always)]
     pub fn is_scalar(&self) -> bool {
         lean_is_scalar(self.ptr)
     }
 
     /// The object's tag (constructor index, or the kind of a runtime object), `None` for a
     /// scalar.
-    #[inline]
+    #[inline(always)]
     pub fn tag(&self) -> Option<u8> {
         // SAFETY: `ptr` is a valid object (checked not scalar), whose header is readable.
         (!self.is_scalar()).then(|| unsafe { lean_ptr_tag(self.ptr) })
     }
 
     /// The constructor object's checked view, `None` for a scalar or a runtime object (array,
-    /// string, closure, thunk, ...).
-    #[inline]
+    /// string, closure, thunk, ...). Always inlined: the view then lives in registers, and a
+    /// traversal's per-node read is the header loads and the bounds tests alone.
+    #[inline(always)]
     pub fn ctor(&self) -> Option<Ctor<'_>> {
         let tag = self.tag()?;
         if tag > LeanMaxCtorTag {
@@ -255,6 +256,20 @@ impl std::fmt::Debug for Obj {
     }
 }
 
+/// [`Ctor::field`]'s panic, out of line so the read itself inlines into hot loops.
+#[cold]
+#[inline(never)]
+fn field_out_of_range(i: usize, num_objs: usize) -> ! {
+    panic!("field {i} of a constructor with {num_objs} fields")
+}
+
+/// The scalar reads' panic, out of line like [`field_out_of_range`].
+#[cold]
+#[inline(never)]
+fn scalar_out_of_range(off: usize, size: usize, scalar_size: usize) -> ! {
+    panic!("scalar bytes {off}..{} of {scalar_size}", off + size)
+}
+
 /// A checked view of a constructor object: its fields and scalar area, bounds-checked.
 #[derive(Clone, Copy)]
 pub struct Ctor<'a> {
@@ -287,7 +302,7 @@ impl<'a> Ctor<'a> {
 
     /// The object fields (borrowed), bounds-checked once: a slice pattern (`let [f, a] =
     /// c.fields() else { .. }`) reads a constructor's fields with one length test.
-    #[inline]
+    #[inline(always)]
     pub fn fields(&self) -> &'a [Obj] {
         // SAFETY: the constructor's `num_objs` field slots hold valid objects owned by it, which
         // `'a` keeps alive; `Obj` is `repr(transparent)` over the pointer.
@@ -300,22 +315,19 @@ impl<'a> Ctor<'a> {
     }
 
     /// Object field `i` (borrowed). Panics when out of range.
-    #[inline]
+    #[inline(always)]
     pub fn field(&self, i: usize) -> &'a Obj {
         match self.fields().get(i) {
             Some(f) => f,
-            None => panic!("field {i} of a constructor with {} fields", self.num_objs),
+            None => field_out_of_range(i, self.num_objs),
         }
     }
 
-    #[inline]
+    #[inline(always)]
     fn scalar_ptr(&self, off: usize, size: usize) -> *const u8 {
-        assert!(
-            off + size <= self.scalar_size,
-            "scalar bytes {off}..{} of {}",
-            off + size,
-            self.scalar_size
-        );
+        if off + size > self.scalar_size {
+            scalar_out_of_range(off, size, self.scalar_size);
+        }
         // SAFETY: the range is inside the object's scalar area.
         unsafe { lean_ctor_scalar_cptr(self.obj.ptr).add(off) }
     }
@@ -336,7 +348,7 @@ impl<'a> Ctor<'a> {
         // SAFETY: checked in range.
         unsafe { (self.scalar_ptr(off, 4) as *const u32).read_unaligned() }
     }
-    #[inline]
+    #[inline(always)]
     pub fn u64(&self, off: usize) -> u64 {
         // SAFETY: checked in range.
         unsafe { (self.scalar_ptr(off, 8) as *const u64).read_unaligned() }
